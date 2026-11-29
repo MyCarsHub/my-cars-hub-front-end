@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { afterEach } from 'vitest';
 import { provideRouter } from '@angular/router';
 import { LandingComponent } from './landing.component';
 
@@ -33,7 +34,7 @@ describe('LandingComponent', () => {
     fixture.detectChanges();
     const host: HTMLElement = fixture.nativeElement;
     const fragments = Array.from(
-      host.querySelectorAll<HTMLAnchorElement>('header nav a'),
+      host.querySelectorAll<HTMLAnchorElement>('.lp-a header nav a'),
     )
       .map((a) => a.getAttribute('href') ?? '')
       .filter((href) => href.includes('#'))
@@ -46,7 +47,7 @@ describe('LandingComponent', () => {
       return Array.from(host.querySelectorAll('[id]')).indexOf(section!);
     });
 
-    expect(fragments).toContain('simulador');
+    expect(fragments).toContain('planos');
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
   });
 
@@ -54,7 +55,7 @@ describe('LandingComponent', () => {
     fixture.detectChanges();
     const host: HTMLElement = fixture.nativeElement;
     const fragments = Array.from(
-      host.querySelectorAll<HTMLAnchorElement>('header nav a'),
+      host.querySelectorAll<HTMLAnchorElement>('.lp-a header nav a'),
     )
       .map((a) => a.getAttribute('href') ?? '')
       .filter((href) => href.includes('#'))
@@ -64,6 +65,34 @@ describe('LandingComponent', () => {
     for (const fragment of fragments) {
       expect(host.querySelector(`#${fragment}`)).toBeTruthy();
     }
+  });
+
+  describe('teste A/B', () => {
+    afterEach(() => sessionStorage.clear());
+
+    it('as duas versões vão no HTML, a A primeiro (é a que o Google lê)', () => {
+      fixture.detectChanges();
+      const host: HTMLElement = fixture.nativeElement;
+      const a = host.querySelector('.lp-a');
+      const b = host.querySelector('app-landing-b.lp-b');
+      expect(a).toBeTruthy();
+      expect(b).toBeTruthy();
+      expect(a!.compareDocumentPosition(b!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('o botão de voltar ao topo é da versão A (na B ele cobria os planos)', () => {
+      fixture.detectChanges();
+      const host: HTMLElement = fixture.nativeElement;
+      expect(host.querySelector('.lp-a .fab-logo')).toBeTruthy();
+      expect(host.querySelector('.lp-b .fab-logo')).toBeNull();
+    });
+
+    it('guarda versão e seção do clique que leva ao login', () => {
+      fixture.detectChanges();
+      const host: HTMLElement = fixture.nativeElement;
+      host.querySelector<HTMLElement>('.lp-b [data-cta="final"] a')!.click();
+      expect(sessionStorage.getItem('mch:lp-cta')).toBe('lp-a-final');
+    });
   });
 
   /**

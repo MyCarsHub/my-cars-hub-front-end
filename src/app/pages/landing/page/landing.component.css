@@ -7,6 +7,12 @@
 
 :host { display: block; }
 
+/* Teste A/B: a versão A é o padrão do HTML prerenderizado (e a que o Google lê);
+   `public/lp-variant.js` marca `<html data-lp="b">` antes da primeira pintura. */
+.lp-b { display: none; }
+:host-context(html[data-lp='b']) .lp-a { display: none; }
+:host-context(html[data-lp='b']) .lp-b { display: block; }
+
 /* =========================================================
    FAB — back-to-top com o logo (interativo, só o ícone).
    ========================================================= */

@@ -1,0 +1,204 @@
+<!--
+  Versão B da landing (teste A/B de 27/11). Desenho aprovado no canvas "Landing nova (27/11)".
+  Dúvidas e rodapé são os MESMOS componentes da versão A. Os planos usam a grade da tela de
+  Assinatura do app (`app-plan-grid`, via `landing-plans-b`), com os preços e textos de
+  `landing-plan-columns.ts`, o mesmo arquivo da A: o teste compara a apresentação, não o conteúdo.
+  Âncoras com prefixo `b-`: as duas versões estão no HTML ao mesmo tempo e a A vem primeiro.
+-->
+<header class="nav">
+  <div class="wrap nav-row">
+    <a class="logo" routerLink="/" aria-label="MyCarsHub, início">
+      <img src="svg/logo-my-cars-hub-complete.svg" alt="" width="127" height="30" />
+    </a>
+    <nav class="links" aria-label="Seções">
+      <a href="#b-produto">Produto</a>
+      <a href="#b-acessos">Acessos</a>
+      <a href="#b-planos">Planos</a>
+      <a href="#b-duvidas">Dúvidas</a>
+    </nav>
+    <a class="lnk" routerLink="/login" data-cta="entrar">Acessar</a>
+    <a class="btn-s" routerLink="/login" data-cta="nav">Começar grátis</a>
+  </div>
+</header>
+
+<main>
+  <div class="wrap hero-wrap">
+    <section class="hero" id="b-top" data-cta="hero">
+      <h1 class="hd h1">A locadora inteira em um lugar.</h1>
+      <p class="hsub">
+        <b>Chega de cobrar motorista no WhatsApp toda segunda.</b>
+        Cobrança por Pix, contrato, vistoria e multas, tudo pelo celular.
+        <b>Para você, para o seu gerente e para o seu motorista.</b>
+      </p>
+      <div class="ctas">
+        <a class="btn-p" routerLink="/login">Começar 14 dias grátis</a>
+      </div>
+      <p class="micro">Sem cartão. Até 3 carros no teste.</p>
+      <div class="dots">
+        <img
+          ngSrc="landing-b/ph-hero-crop.jpg"
+          width="1200"
+          height="800"
+          alt="Carro visto de frente, formado por pontos de luz"
+        />
+        <canvas #dotsCanvas aria-hidden="true"></canvas>
+      </div>
+    </section>
+  </div>
+
+  <section class="state">
+    <div class="wrap">
+      <p>
+        Feito para quem aluga carro para motorista de aplicativo.
+        <span>Do primeiro carro à frota inteira.</span>
+      </p>
+    </div>
+  </section>
+
+  <section id="b-dores" data-cta="dores" aria-labelledby="b-dores-titulo">
+    <app-landing-pains />
+  </section>
+
+  <section id="b-produto" aria-label="O que o MyCarsHub faz">
+    <div class="wrap tiles">
+      <article class="tile full">
+        <h2 class="hd">Cobrança por Pix.</h2>
+        <p>
+          Você cria o aluguel e as cobranças saem pela sua conta Asaas. Quando o motorista paga,
+          fica marcado como pago.
+        </p>
+        <div class="shots combo">
+          <div class="desk" aria-hidden="true">
+            <img ngSrc="landing-b/desk-cobrancas.jpg" width="1268" height="648" alt="" />
+          </div>
+          <div class="ph">
+            <img ngSrc="landing-b/cel-cobrancas.png" width="378" height="775"
+              alt="Cronograma de cobrança de um aluguel no MyCarsHub: quatro semanas pagas e quatro pendentes" />
+          </div>
+          <div class="ph x2">
+            <img ngSrc="landing-b/cel-novo-aluguel.png" width="378" height="775"
+              alt="Novo aluguel no MyCarsHub: cobrança por semana de R$ 650,00, com desconto e parcelas opcionais" />
+          </div>
+        </div>
+      </article>
+      <article class="tile full" id="b-semana" data-cta="semana">
+        <h2 class="hd">Veja a semana passar.</h2>
+        <p>
+          Um aluguel de exemplo, de R$ 650 por semana. Diga o que o motorista fez e veja o que
+          acontece no MyCarsHub.
+        </p>
+        <app-landing-week />
+      </article>
+      <article class="tile inv">
+        <h2 class="hd">Contrato.</h2>
+        <p>Mande o seu contrato uma vez. A IA marca os campos e ele sai preenchido em cada aluguel.</p>
+        <div class="shots">
+          <div class="ph">
+            <img ngSrc="landing-b/cel-contrato.png" width="378" height="775"
+              alt="Tela Contrato do MyCarsHub, com o contrato em uso e a opção de ajustar com IA" />
+          </div>
+        </div>
+      </article>
+      <article class="tile">
+        <h2 class="hd">Multas e vencimentos.</h2>
+        <p>Cada multa no carro e no aluguel certos. Seguro, CNH e manutenção avisam antes de vencer.</p>
+        <div class="shots">
+          <div class="ph">
+            <img ngSrc="landing-b/cel-painel.png" width="378" height="679"
+              alt="Painel do MyCarsHub com faturado, recebido, ocupação e valor em atraso" />
+          </div>
+        </div>
+      </article>
+      <article class="tile full" id="b-vistoria" data-cta="vistoria">
+        <h2 class="hd">Vistorias.</h2>
+        <p>
+          Agende a vistoria uma vez. No dia, o motorista recebe o aviso, faz pelo celular e você só
+          aprova.
+        </p>
+        <app-landing-inspection />
+      </article>
+      <article class="tile inv full">
+        <h2 class="hd">Frota.</h2>
+        <p>Cada carro com status, documentos e histórico.</p>
+        <div class="shots">
+          <div class="ph">
+            <img ngSrc="landing-b/cel-frota.png" width="378" height="775"
+              alt="Tela Veículos do MyCarsHub, com cada carro e o status: alugado ou disponível" />
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="sec" id="b-acessos">
+    <div class="wrap">
+      <h2 class="hd h2 ctr">Você, seu gerente e seu motorista.</h2>
+      <p class="lead ctr">Você convida. Cada um entra com o próprio login e vê só o que precisa.</p>
+      <div class="tiles three">
+        <article class="tile inv">
+          <h3 class="hd">Dono</h3>
+          <p>Vê tudo: frota, dinheiro, equipe e a assinatura.</p>
+          <div class="shots">
+            <div class="ph">
+              <img ngSrc="landing-b/cel-painel.png" width="378" height="679" alt="Painel do dono no MyCarsHub" />
+            </div>
+          </div>
+        </article>
+        <article class="tile">
+          <h3 class="hd">Gerente</h3>
+          <p>Cuida da operação com você: aluguéis, cobranças, carros, vistorias e multas.</p>
+          <div class="shots">
+            <div class="ph">
+              <img ngSrc="landing-b/cel-alugueis.png" width="378" height="775" alt="Tela Aluguéis, usada pelo gerente" />
+            </div>
+          </div>
+        </article>
+        <article class="tile">
+          <h3 class="hd">Motorista</h3>
+          <p>Paga pelo Pix, faz a vistoria pelo celular e acompanha ganhos e custos.</p>
+          <div class="shots">
+            <div class="ph">
+              <img ngSrc="landing-b/cap-motorista.png" width="375" height="790"
+                alt="Painel do motorista no MyCarsHub, com o lucro do dia" />
+            </div>
+          </div>
+        </article>
+      </div>
+      <p class="incl ctr">Usuários ilimitados em todos os planos.</p>
+    </div>
+  </section>
+
+  <section class="sec" id="b-comunidade" data-cta="comunidade">
+    <div class="wrap">
+      <div class="community">
+        <div>
+          <h2 class="hd">Feito junto com quem aluga carro.</h2>
+          <p>
+            Na Comunidade dos Locadores, no WhatsApp, a gente troca ideia sobre contrato, calote,
+            multa e manutenção, e decide o que entra no MyCarsHub.
+          </p>
+        </div>
+        <a class="btn-w" [href]="communityUrl" target="_blank" rel="noopener">Entrar na comunidade</a>
+      </div>
+    </div>
+  </section>
+
+  <div id="b-planos" data-cta="planos">
+    <app-landing-plans-b />
+  </div>
+
+  <div id="b-duvidas">
+    <app-landing-faq />
+  </div>
+
+  <div class="wrap">
+    <section class="final" id="b-final" data-cta="final">
+      <img src="svg/logo-my-cars-hub.svg" alt="" width="112" height="52" aria-hidden="true" />
+      <h2 class="hd h2">Leu até aqui.<br />Agora teste com um carro seu.</h2>
+      <a class="btn-p" routerLink="/login">Começar 14 dias grátis</a>
+      <p>Sem cartão. Cancele quando quiser.</p>
+    </section>
+  </div>
+</main>
+
+<app-landing-footer />

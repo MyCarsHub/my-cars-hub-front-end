@@ -15,6 +15,10 @@
        nao inline: a CSP de producao nao aceita script inline (ver o bloco do gtag abaixo).
        A chave e a regra vivem em `ThemeService` — ver `public/theme-init.js`. -->
   <script src="/theme-init.js"></script>
+  <!-- Teste A/B da landing: marca `<html data-lp="a|b">` antes da primeira pintura, para a
+       versao certa aparecer sem piscar. Mesmo motivo do arquivo separado: a CSP nao aceita
+       script inline. Ver `public/lp-variant.js` e `pages/landing/ab/lp-variant.ts`. -->
+  <script src="/lp-variant.js"></script>
   <meta name="theme-color" content="#EB3F00">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="svg/logo-my-cars-hub.svg">
