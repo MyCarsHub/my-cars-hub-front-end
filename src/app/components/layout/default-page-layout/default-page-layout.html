@@ -43,6 +43,8 @@
             <p class="text-base sm:text-lg text-fg-muted mt-1.5">
                 {{ description }}
             </p>
+            <!-- Slot opcional EMBAIXO da descricao (ex.: origem da empresa no admin). Vazio não ocupa nada. -->
+            <ng-content select="[pageSubtitle]"></ng-content>
         </div>
         <!-- Slot opcional à direita do título (ex.: Editar e Excluir). Vazio não ocupa nada. -->
         <ng-content select="[pageActions]"></ng-content>

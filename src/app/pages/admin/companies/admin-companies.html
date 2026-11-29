@@ -127,6 +127,8 @@
                   <app-status-chip size="sm" [tone]="st.tone" data-testid="company-status-chip">{{ st.label }}</app-status-chip>
                 }
               </span>
+              <!-- Rastreio de canal: embaixo do segmento (canvas CanalEmpresas). -->
+              <span class="text-xs text-fg-subtle whitespace-normal" data-testid="cell-origin">Origem: <b class="font-semibold text-fg">{{ origin(row) }}</b></span>
             </span>
           </ng-template>
 

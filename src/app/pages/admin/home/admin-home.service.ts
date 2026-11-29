@@ -5,6 +5,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import type { AdminCompanyListItem } from '../../../types/admin-company.types';
 import type {
+  AcquisitionFunnel,
   AdminHome,
   AdminHomeRange,
   AdminHomeScope,
@@ -41,6 +42,13 @@ export class AdminHomeService {
   usage(range: AdminHomeRange, scope: AdminHomeScope): Observable<AdminUsage> {
     return this.http.get<AdminUsage>(`${API}/admin/metrics/usage`, {
       params: rangeParams(range).set('scope', scope),
+    });
+  }
+
+  /** Rastreio de canal: de onde vieram as empresas criadas no período, do cadastro ao pagante. */
+  acquisitionFunnel(range: AdminHomeRange, includeInternal: boolean): Observable<AcquisitionFunnel> {
+    return this.http.get<AcquisitionFunnel>(`${API}/admin/acquisition/funnel`, {
+      params: rangeParams(range).set('includeInternal', String(includeInternal)),
     });
   }
 

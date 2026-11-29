@@ -74,6 +74,16 @@ function setup(opts: Setup = {}) {
     ),
     companies: vi.fn(() => of({ content: [], page: 0, size: 20, total: 0 })),
     movements: vi.fn(() => of({ content: [], page: 0, size: 10, total: 0 })),
+    acquisitionFunnel: vi.fn((range: AdminHomeRange) =>
+      of({
+        from: range.from,
+        to: range.to,
+        includeInternal: false,
+        total: { source: null, medium: null, referralCode: null, companies: 0, withVehicle: 0, withRental: 0, paying: 0 },
+        channels: [],
+        referralCodes: [],
+      }),
+    ),
   };
   const revenueSvc = { fetch: vi.fn(() => NEVER) };
   TestBed.resetTestingModule();
@@ -237,6 +247,15 @@ describe('AdminHome v2 — chips, período e escopo', () => {
       expect.objectContaining({ from: '2026-11-01', to: '2026-11-18', includeInternal: false }),
     );
     expect(flat(host.querySelector('[data-range-text]'))).toBe('01/11/2026 a 18/11/2026');
+  });
+
+  it('"De onde vêm os clientes" fica logo depois do funil e pede o mesmo período e escopo', () => {
+    const { host, homeSvc } = setup();
+    expect(homeSvc.acquisitionFunnel).toHaveBeenLastCalledWith(MONTH_TO_DATE, false);
+    const funnel = host.querySelector('[data-funnel]');
+    const acquisition = host.querySelector('[data-acquisition-funnel]');
+    expect(acquisition).not.toBeNull();
+    expect(funnel!.compareDocumentPosition(acquisition!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('a linha de datas mostra o intervalo que o SERVIDOR usou', () => {

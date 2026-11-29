@@ -21,6 +21,7 @@ import { PageTitleStrategy } from './services/page-title.strategy';
 import { ImpersonationService } from './services/impersonation.service';
 import { TenantCachesService } from './services/tenant-caches.service';
 import { ThemeService } from './services/theme.service';
+import { AcquisitionSourceService } from './services/acquisition-source.service';
 import { TelemetryErrorHandler } from './services/telemetry-error-handler';
 import { environment } from '../environments/environment';
 
@@ -48,6 +49,9 @@ export const appConfig: ApplicationConfig = {
       inject(TenantCachesService);
       // Mantém o tema em dia desde o boot (o `theme-init.js` já pintou o primeiro quadro).
       inject(ThemeService);
+      // Rastreio de canal: le utm/ref da URL de chegada antes de qualquer
+      // redirecionamento do router. Fora do navegador nao faz nada.
+      inject(AcquisitionSourceService).capture();
     }),
     { provide: TitleStrategy, useClass: PageTitleStrategy },
     provideServiceWorker('ngsw-worker.js', {
