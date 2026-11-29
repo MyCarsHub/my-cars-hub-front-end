@@ -50,6 +50,7 @@ import { todayInBusinessTz } from '../../utils/business-clock';
 import { MONEY_AXIS_FLOOR_CENTS } from '../../utils/money-axis';
 import { TRIAL_ENDING_CHIP_DAYS, trialEndingQueryParams } from './segments/segment-copy';
 import { COSTS_ACTION_PARAM, COSTS_ROUTE, costsShortcutParams, type CostsShortcut } from './costs/costs-link';
+import { HomeAcquisition } from './home/home-acquisition';
 import { AdminHomeService } from './home/admin-home.service';
 import {
   ADMIN_HOME_DEFAULT_SCOPE,
@@ -192,6 +193,7 @@ function queryKey(range: AdminHomeRange, scope: AdminHomeScope): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DefaultPageLayout,
+    HomeAcquisition,
     ActionsMenu,
     DataListMenuItem,
     PageCard,

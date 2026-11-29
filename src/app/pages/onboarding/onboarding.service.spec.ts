@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { OnboardingService } from './onboarding.service';
 import { SessionService } from '../../services/session.service';
 import { NotificationService } from '../../services/notification.service';
+import { AcquisitionSourceService } from '../../services/acquisition-source.service';
 
 /**
  * Ensures loadState() never traps the user on an empty card: on any HTTP error
@@ -178,5 +179,58 @@ describe('OnboardingService.checkCnpjAvailability', () => {
     service.checkCnpjAvailability('12.345.678/0001-95').subscribe({ error: () => undefined });
 
     expect(httpPost).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('OnboardingService.finish — origem de aquisição', () => {
+  let httpPost: ReturnType<typeof vi.fn>;
+  let acquisition: { payload: ReturnType<typeof vi.fn>; clear: ReturnType<typeof vi.fn> };
+  let service: OnboardingService;
+
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+    httpPost = vi.fn().mockReturnValue(
+      of({ message: 'ok', token: 'jwt', companyId: 'c1', companyName: 'Acme', role: 'OWNER' }),
+    );
+    acquisition = { payload: vi.fn().mockReturnValue(null), clear: vi.fn() };
+    TestBed.configureTestingModule({
+      providers: [
+        OnboardingService,
+        { provide: HttpClient, useValue: { get: vi.fn(), post: httpPost } },
+        {
+          provide: SessionService,
+          useValue: { setOnboardingCompleted: vi.fn(), setToken: vi.fn(), setItem: vi.fn() },
+        },
+        { provide: AcquisitionSourceService, useValue: acquisition },
+      ],
+    });
+    service = TestBed.inject(OnboardingService);
+  });
+
+  it('manda a origem guardada no corpo e limpa o navegador depois do sucesso', () => {
+    const origin = { source: 'tiktok', medium: 'bio', campaign: null, ref: null, firstSeenAt: null };
+    acquisition.payload.mockReturnValue(origin);
+
+    service.finish().subscribe();
+
+    const [url, body] = httpPost.mock.calls[0];
+    expect(url).toMatch(/\/onboarding\/finish$/);
+    expect(body).toEqual({ acquisition: origin });
+    expect(acquisition.clear).toHaveBeenCalled();
+  });
+
+  it('sem origem o corpo continua {}', () => {
+    service.finish().subscribe();
+
+    expect(httpPost.mock.calls[0][1]).toEqual({});
+  });
+
+  it('falha no finish não apaga a origem (a próxima tentativa ainda a envia)', () => {
+    acquisition.payload.mockReturnValue({ source: 'tiktok', medium: 'bio', campaign: null, ref: null, firstSeenAt: null });
+    httpPost.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+
+    service.finish().subscribe({ error: () => undefined });
+
+    expect(acquisition.clear).not.toHaveBeenCalled();
   });
 });

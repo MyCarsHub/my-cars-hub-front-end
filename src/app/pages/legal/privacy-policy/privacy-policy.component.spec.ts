@@ -95,6 +95,31 @@ describe('PrivacyPolicyComponent — secao de cookies (GA4)', () => {
   });
 
   /** A revogacao tem de ACONTECER, nao so estar escrita. */
+  it('PT: descreve a origem guardada, onde, por quanto tempo e para quem', async () => {
+    const text = await visit('pt');
+
+    expect(text).toContain('acquisitionSource');
+    expect(text).toContain('utm_source');
+    expect(text).toContain('?ref=');
+    expect(text).toContain('nunca o endereço completo');
+    expect(text).toContain('localStorage por até 90 dias');
+    expect(text).toContain('sessionStorage e some quando você fecha a aba');
+    expect(text).toContain('registrada na empresa enquanto ela existir');
+    expect(text).toContain('não é enviada a terceiros');
+  });
+
+  it('EN: descreve a origem guardada, onde, por quanto tempo e para quem', async () => {
+    const text = await visit('en');
+
+    expect(text).toContain('acquisitionSource');
+    expect(text).toContain('?ref=');
+    expect(text).toContain('never the full address');
+    expect(text).toContain('localStorage for up to 90 days');
+    expect(text).toContain('sessionStorage and is gone when you close the tab');
+    expect(text).toContain('recorded on the company for as long as it exists');
+    expect(text).toContain('not sent to third parties');
+  });
+
   it('o botao de revogar devolve o consentimento para indeciso', async () => {
     localStorage.setItem('analyticsConsent', 'granted');
     TestBed.resetTestingModule();

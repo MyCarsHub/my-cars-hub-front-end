@@ -76,6 +76,8 @@ export interface AdminCompanyListItem {
   healthReason?: CompanyHealthReason;
   /** Segmentos (18/11/2026): segmento, sinais, prazo e próxima ação. Opcional: backend anterior não manda. */
   engagement?: CompanyEngagement | null;
+  /** Rastreio de canal: de onde a empresa veio. Nulo/ausente = sem origem registrada. */
+  acquisition?: CompanyAcquisition | null;
 }
 
 export interface AdminCompanySubscriptionSnapshot {
@@ -304,4 +306,20 @@ export interface AdminCompanyDetail {
   engagement?: CompanyEngagement | null;
   /** Segmentos (18/11/2026): primeira página da atividade (`category=ALL`, 20 itens). */
   activity?: PagedResponse<ActivityItem> | null;
+  /** Rastreio de canal: a mesma origem da lista. */
+  acquisition?: CompanyAcquisition | null;
+}
+
+/**
+ * Origem de aquisicao da empresa (`company_acquisitions`): o primeiro toque com
+ * canal/meio do link marcado (ou o site de onde a pessoa chegou) e o codigo de
+ * indicacao. Qualquer campo pode faltar; empresa sem origem vem com `acquisition` nulo.
+ */
+export interface CompanyAcquisition {
+  source: string | null;
+  medium: string | null;
+  campaign: string | null;
+  referralCode: string | null;
+  /** ISO-8601; quando o navegador viu o primeiro toque. */
+  firstSeenAt: string | null;
 }

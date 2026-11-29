@@ -323,3 +323,27 @@ export interface PlatformMovementsPage {
   total: number;
   meta?: { from: string; to: string };
 }
+
+/** Uma linha do funil por canal (`GET /admin/acquisition/funnel`). */
+export interface AcquisitionFunnelRow {
+  /** Canal; nulo = sem origem (e nas linhas de total e de código). */
+  source: string | null;
+  medium: string | null;
+  /** Só nas linhas por código de indicação. */
+  referralCode: string | null;
+  companies: number;
+  withVehicle: number;
+  withRental: number;
+  /** Paga hoje um plano: a mesma regra do "Funil de assinatura". */
+  paying: number;
+}
+
+/** Funil por canal da Visão geral: empresas criadas entre `from` e `to` (dias de São Paulo). */
+export interface AcquisitionFunnel {
+  from: string;
+  to: string;
+  includeInternal: boolean;
+  total: AcquisitionFunnelRow;
+  channels: AcquisitionFunnelRow[];
+  referralCodes: AcquisitionFunnelRow[];
+}
