@@ -1,8 +1,10 @@
-<div class="landing-root" id="top">
+<div class="landing-root" id="top" (click)="onLandingClick($event)">
+  <!-- Teste A/B: as duas versões vão no HTML; `public/lp-variant.js` marca
+       `<html data-lp>` antes da pintura e o CSS deste componente esconde a outra. -->
+  <div class="lp-a">
   <app-landing-nav />
   <main>
     <app-landing-hero />
-    <app-landing-simulator />
     <app-landing-stats />
     <app-landing-problem />
     <app-landing-solution />
@@ -32,4 +34,7 @@
       </svg>
     </span>
   </button>
+  </div>
+
+  <app-landing-b class="lp-b" />
 </div>

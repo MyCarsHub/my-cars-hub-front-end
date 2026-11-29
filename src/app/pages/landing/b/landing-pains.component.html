@@ -1,0 +1,37 @@
+<div class="wrap">
+  <h2 class="hd ttl" id="b-dores-titulo">Reconhece alguma dessas?</h2>
+  <p class="lead">Toque em cada uma para ver como fica no MyCarsHub.</p>
+
+  <div class="seg" role="group" aria-label="Mostrar todas as frases">
+    <button type="button" [attr.aria-pressed]="!allFlipped()" (click)="showAll(false)">Hoje</button>
+    <button type="button" [attr.aria-pressed]="allFlipped()" (click)="showAll(true)">
+      Com o MyCarsHub
+    </button>
+    <span class="seg-knob" [class.on]="allFlipped()" aria-hidden="true"></span>
+  </div>
+</div>
+
+<ul class="rail" aria-labelledby="b-dores-titulo">
+  @for (pain of pains; track pain.id) {
+    <li>
+      <button
+        type="button"
+        class="card"
+        [class.after]="isFlipped(pain.id)"
+        [attr.aria-pressed]="isFlipped(pain.id)"
+        (click)="toggle(pain.id)"
+      >
+        <span class="face face-today" [attr.aria-hidden]="isFlipped(pain.id)">
+          <span class="chip">Hoje</span>
+          <span class="say">“{{ pain.today }}”</span>
+          <span class="hint">Ver como fica</span>
+        </span>
+        <span class="face face-after" [attr.aria-hidden]="!isFlipped(pain.id)">
+          <span class="chip chip-brand">{{ pain.feature }}</span>
+          <span class="say">{{ pain.after }}</span>
+          <span class="hint">Voltar</span>
+        </span>
+      </button>
+    </li>
+  }
+</ul>

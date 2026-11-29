@@ -1,0 +1,54 @@
+<ol class="grid" aria-label="Cobranças do aluguel de exemplo, semana a semana">
+  @for (w of weeks(); track $index + w; let i = $index) {
+    <li class="cell" [class]="w">
+      @if (w === 'late') {
+        <button
+          type="button"
+          class="cell-btn"
+          [attr.aria-label]="'Semana ' + (i + 1) + ' em atraso. Simular o Pix chegando'"
+          (click)="receiveLate(i)"
+        >
+          <span class="wk">Semana {{ i + 1 }}</span>
+          <span class="chip">{{ stateLabel(w) }}</span>
+        </button>
+      } @else {
+        <span class="wk">Semana {{ i + 1 }}</span>
+        @if (w === 'future') {
+          <span class="chip chip-empty" aria-label="ainda não chegou">{{ priceLabel }}</span>
+        } @else {
+          <span class="chip">{{ stateLabel(w) }}</span>
+        }
+      }
+    </li>
+  }
+</ol>
+
+<p class="tip" [class.show]="hasLate()">
+  Toque na semana em atraso para simular o Pix chegando: ela vira paga sozinha.
+</p>
+
+<div class="actions">
+  @if (done()) {
+    <button type="button" class="btn ghost" (click)="restart()">Recomeçar</button>
+  } @else {
+    <button type="button" class="btn pay" (click)="answer('paid')">Motorista pagou</button>
+    <button type="button" class="btn ghost" (click)="answer('late')">Atrasou</button>
+  }
+</div>
+
+<dl class="stats">
+  <div>
+    <dt>Recebido</dt>
+    <dd>{{ receivedLabel() }}</dd>
+  </div>
+  <div>
+    <dt>Em atraso</dt>
+    <dd [class.red]="hasLate()">{{ overdueLabel() }}</dd>
+  </div>
+  <div>
+    <dt>Mensagens de cobrança que você mandou</dt>
+    <dd>0</dd>
+  </div>
+</dl>
+
+<p class="sr-only" aria-live="polite">{{ announcement() }}</p>

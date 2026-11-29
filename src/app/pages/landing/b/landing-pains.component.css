@@ -1,0 +1,256 @@
+/* Dores da versão B. As cores vêm do host da versão B (`--b-*`), que é o ancestral.
+   No celular os cartões correm de lado (com o próximo aparecendo, para convidar o dedo);
+   no computador viram uma grade de três. Virado, o cartão fica PINTADO de laranja. */
+
+:host {
+  --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Vem logo depois da frase de abertura, que já tem o próprio respiro. */
+  padding: 8px 0 56px;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 16px;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.hd {
+  font-family: 'Sora', sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1.06;
+  margin: 0;
+  text-wrap: balance;
+  color: var(--b-ink, #101010);
+}
+.ttl {
+  font-size: 32px;
+}
+.lead {
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--b-mut, #5c5c5c);
+  margin: 14px auto 0;
+  max-width: 40ch;
+}
+
+/* ---------- chave do topo (estilo iOS) ---------- */
+.seg {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 24px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #e2e2e2;
+}
+.seg button {
+  position: relative;
+  z-index: 1;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font: 600 16px/1 'DM Sans', system-ui, sans-serif;
+  color: var(--b-mut, #5c5c5c);
+  cursor: pointer;
+  transition: color 0.3s var(--ease-ios);
+  white-space: nowrap;
+}
+.seg button[aria-pressed='true'] {
+  color: var(--b-ink, #101010);
+}
+.seg button:focus-visible {
+  outline: 3px solid #f63b04;
+  outline-offset: 2px;
+}
+.seg-knob {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  transition: transform 0.45s var(--ease-ios);
+}
+.seg-knob.on {
+  transform: translateX(100%);
+}
+
+/* ---------- cartões ---------- */
+.rail {
+  list-style: none;
+  margin: 28px 0 0;
+  padding: 0 16px 8px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 82%;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 16px;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.rail::-webkit-scrollbar {
+  display: none;
+}
+.rail li {
+  scroll-snap-align: start;
+  display: flex;
+}
+
+.card {
+  display: grid;
+  width: 100%;
+  min-height: 236px;
+  padding: 26px 22px 22px;
+  border: 0;
+  border-radius: 28px;
+  background: var(--b-card, #fff);
+  color: var(--b-ink, #101010);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 0.45s var(--ease-ios),
+    transform 0.2s var(--ease-ios);
+}
+.card:active {
+  transform: scale(0.97);
+}
+.card:focus-visible {
+  outline: 3px solid #f63b04;
+  outline-offset: 3px;
+}
+.card.after {
+  background: #f63b04;
+  color: #fff;
+}
+
+/* As duas faces ocupam a mesma célula: a altura é a da maior e nada pula ao virar. */
+.face {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  transition:
+    opacity 0.35s var(--ease-ios),
+    transform 0.45s var(--ease-ios),
+    visibility 0s linear 0s;
+}
+.face-after,
+.card.after .face-today {
+  opacity: 0;
+  transform: translateY(12px);
+  visibility: hidden;
+  transition:
+    opacity 0.25s var(--ease-ios),
+    transform 0.45s var(--ease-ios),
+    visibility 0s linear 0.25s;
+}
+.card.after .face-after {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  transition:
+    opacity 0.35s var(--ease-ios) 0.08s,
+    transform 0.45s var(--ease-ios) 0.08s,
+    visibility 0s linear 0s;
+}
+
+.chip {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #ededed;
+  color: var(--b-mut, #5c5c5c);
+}
+.chip-brand {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+.say {
+  font-family: 'Sora', sans-serif;
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+  text-wrap: pretty;
+}
+.hint {
+  margin-top: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #f63b04;
+}
+.hint::after {
+  content: '→';
+  transition: transform 0.3s var(--ease-ios);
+}
+.face-after .hint {
+  color: #fff;
+}
+.face-after .hint::after {
+  content: '↺';
+}
+.card:hover .face-today .hint::after {
+  transform: translateX(3px);
+}
+
+@media (min-width: 900px) {
+  :host {
+    padding: 0 0 120px;
+  }
+  .wrap {
+    padding: 0 40px;
+  }
+  .ttl {
+    font-size: 48px;
+  }
+  .lead {
+    font-size: 19px;
+  }
+  .rail {
+    max-width: 1400px;
+    margin: 40px auto 0;
+    padding: 0 40px;
+    box-sizing: border-box;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-columns: auto;
+    overflow: visible;
+  }
+  .card {
+    min-height: 260px;
+    padding: 34px 30px 28px;
+    border-radius: 32px;
+  }
+  .say {
+    font-size: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .face,
+  .face-after,
+  .card.after .face-today,
+  .card.after .face-after,
+  .seg-knob {
+    transition: none;
+  }
+}

@@ -1,0 +1,78 @@
+/* Planos da versão B. Os cartões e a chave Mensal/Anual são os da Assinatura do app
+   (`app-plan-grid`); aqui só o cabeçalho e o bloco branco que os segura, como os outros
+   blocos da B. */
+
+:host {
+  padding: 96px 16px 0;
+  max-width: 1400px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+.box {
+  background: var(--b-card, #fff);
+  border-radius: 28px;
+  padding: 44px 16px 24px;
+  overflow: hidden;
+}
+
+.head {
+  text-align: center;
+}
+.free {
+  display: inline-block;
+  font-size: 15px;
+  font-weight: 700;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: #f63b04;
+  color: #fff;
+}
+.ttl {
+  font-family: 'Sora', sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1.06;
+  font-size: 32px;
+  margin: 18px 0 0;
+  text-wrap: balance;
+  color: var(--b-ink, #101010);
+}
+.lead {
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--b-mut, #5c5c5c);
+  margin: 12px auto 20px;
+  max-width: 36ch;
+}
+
+.trust {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 18px;
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--b-mut, #5c5c5c);
+}
+
+@media (min-width: 900px) {
+  :host {
+    padding: 150px 40px 0;
+  }
+  .box {
+    border-radius: 36px;
+    padding: 72px 40px 40px;
+  }
+  .ttl {
+    font-size: 48px;
+  }
+  .lead {
+    font-size: 21px;
+    margin-bottom: 28px;
+  }
+  .trust {
+    margin-top: 32px;
+  }
+}
