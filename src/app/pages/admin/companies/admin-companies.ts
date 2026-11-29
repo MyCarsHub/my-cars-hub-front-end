@@ -39,6 +39,7 @@ import { TrialExtensionSheet } from './trial-extension-sheet';
 import { TodayStrip, type CompanyActionTarget } from './today-strip';
 import { companyStatusChip } from './company-status';
 import type { AdminCompanyListItem } from '../../../types/admin-company.types';
+import { originShort } from './company-acquisition';
 import {
   COMPANY_SEGMENTS,
   type CompanySegment,
@@ -290,6 +291,11 @@ export class AdminCompanies implements OnInit {
   }
 
   // ---- Linha ---------------------------------------------------------------------------
+
+  /** Rastreio de canal: "tiktok / bio", "Indicação MANOLO" ou "Sem origem". */
+  protected origin(company: AdminCompanyListItem): string {
+    return originShort(company.acquisition);
+  }
 
   protected chip(company: AdminCompanyListItem) {
     return segmentChip(company.engagement?.segment);

@@ -26,6 +26,17 @@
     </span>
   }
 
+  <!-- Rastreio de canal: de onde a empresa veio, embaixo de "Cliente desde" (canvas CanalDetalhe). -->
+  @if (detail()) {
+    <p pageSubtitle class="mt-1 text-sm text-fg-muted" data-testid="origin-line">
+      @if (origin().main; as main) {
+        Veio de <b class="font-semibold text-fg">{{ main }}</b>@for (extra of origin().extras; track extra) {<span> · {{ extra }}</span>}
+      } @else {
+        {{ noOrigin }}
+      }
+    </p>
+  }
+
   <!-- ⋮ do topo: conversa, depois conta. Estender teste fica apagado fora de teste.
        Um nó por bloco condicional: com dois, o Angular não projeta no slot. -->
   @if (detail(); as company) {

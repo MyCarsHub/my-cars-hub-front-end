@@ -3,6 +3,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, tap, catchError, finalize, throwError, timeout, map, of } from 'rxjs';
 import { OnboardingData, OnboardingState, OnboardingStepPayload } from './onboarding.types';
 import { SessionService } from '../../services/session.service';
+import { AcquisitionSourceService } from '../../services/acquisition-source.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { environment } from '../../../environments/environment';
 import { normalizeDocument } from '../../utils/document-mask';
@@ -57,6 +58,7 @@ export class OnboardingService {
   private readonly http = inject(HttpClient);
   private readonly sessionService = inject(SessionService);
   private readonly apiErrors = inject(ApiErrorService);
+  private readonly acquisition = inject(AcquisitionSourceService);
 
   /** Local cache of backend state — backend is source of truth */
   private readonly _state = signal<OnboardingState>({ ...INITIAL_STATE });
@@ -204,8 +206,14 @@ export class OnboardingService {
   finish(): Observable<OnboardingFinishResponse | null> {
     this.loading.set(true);
     this.loadError.set(null);
-    return this.http.post<OnboardingFinishResponse>(`${API_BASE}/finish`, {}).pipe(
+    // Rastreio de canal: a origem guardada desde a primeira visita vai junto; sem
+    // origem o corpo continua `{}`. O back limpa os valores e nunca recusa por eles.
+    const acquisition = this.acquisition.payload();
+    const body = acquisition ? { acquisition } : {};
+    return this.http.post<OnboardingFinishResponse>(`${API_BASE}/finish`, body).pipe(
       tap((response) => {
+        // A empresa ja tem a origem: o navegador nao precisa guardar mais.
+        this.acquisition.clear();
         this._state.update((s) => ({ ...s, isCompleted: true }));
         this.sessionService.setOnboardingCompleted(true);
         // Backend agora retorna JWT já com companyId — elimina race com /auth/me.
@@ -223,6 +231,8 @@ export class OnboardingService {
         if (err.status === 409 || errorText.includes('já finalizado')) {
           // Not a failure for the user: swallow it AND claim it so the safety net stays quiet.
           this.apiErrors.claim(err);
+          // Empresa ja existia: a origem nao tem mais onde entrar.
+          this.acquisition.clear();
           this._state.update((s) => ({ ...s, isCompleted: true }));
           this.sessionService.setOnboardingCompleted(true);
           return of(null);
