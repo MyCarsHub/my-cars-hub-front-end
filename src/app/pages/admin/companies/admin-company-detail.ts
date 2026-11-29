@@ -74,6 +74,7 @@ import { maskCep, normalizeCep } from '../../../utils/cep-mask';
 import { planDisplayName } from '../../../utils/plan-grid-copy';
 import { gatewayLabel } from '../billing/gateway-label';
 import { companyStatusChip } from './company-status';
+import { NO_ORIGIN_LONG, originDetail } from './company-acquisition';
 
 /** Texto e tom de `app-status-chip`: a cor da situação mora só no chip. */
 interface ChipStyle {
@@ -333,6 +334,10 @@ export class AdminCompanyDetail implements OnInit, OnDestroy {
     const sub = this.detail()?.subscription;
     return sub ? this.planLabel(sub.planName, sub.planCode) : null;
   });
+
+  /** Rastreio de canal: "Veio de tiktok / bio · 1º clique em 20/11/2026", ou sem origem. */
+  protected readonly origin = computed(() => originDetail(this.detail()?.acquisition));
+  protected readonly noOrigin = NO_ORIGIN_LONG;
 
   /** "Cliente desde 24/09/2026 · renova em 30/11 · Campinas, SP". */
   protected readonly headerLine = computed(() => {

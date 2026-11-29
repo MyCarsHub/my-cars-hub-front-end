@@ -333,6 +333,9 @@
       </app-page-card>
     </div>
 
+    <!-- Rastreio de canal: de onde vêm os clientes, logo abaixo do funil (canvas CanalFunil, 27/11). -->
+    <app-home-acquisition [range]="range()" [includeInternal]="includeInternal()" />
+
     <!-- A receita da plataforma segue o MESMO período (sem pílulas próprias). -->
     <app-admin-revenue-section [showMrr]="false" [range]="range()" />
 
