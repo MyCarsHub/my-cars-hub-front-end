@@ -1,0 +1,25 @@
+<section class="box" aria-labelledby="b-planos-titulo">
+  <header class="head">
+    <span class="free">{{ trialDays }} dias grátis, sem cartão</span>
+    <h2 class="ttl" id="b-planos-titulo">Do primeiro carro à frota inteira.</h2>
+    <p class="lead">
+      Comece com {{ trialDays }} dias grátis. Depois, o plano acompanha o tamanho da sua frota.
+    </p>
+  </header>
+
+  <app-plan-grid
+    [columns]="columns()"
+    [cycle]="cycle()"
+    [savings]="savings"
+    [pills]="true"
+    (cycleChange)="setCycle($event)"
+    (choose)="choose($event)"
+  />
+
+  <p class="trust" data-testid="pricing-trust">
+    <span>{{ trialDays }} dias grátis</span>
+    <span>Sem cartão no teste</span>
+    <span>Cancele quando quiser</span>
+    <span>Usuários ilimitados</span>
+  </p>
+</section>

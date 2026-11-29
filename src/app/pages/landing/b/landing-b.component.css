@@ -1,0 +1,506 @@
+/* Versão B da landing — medidas tiradas do canvas "Landing nova (27/11)".
+   Páginas públicas são sempre claras (`public/theme-init.js`): fundo #F0F0F0, cards brancos.
+   O bloco de abertura e o fechamento são pretos de propósito. */
+
+:host {
+  --b-bg: #f0f0f0;
+  --b-card: #ffffff;
+  --b-ink: #101010;
+  --b-mut: #5c5c5c;
+  display: block;
+  background: var(--b-bg);
+  color: var(--b-ink);
+  font-family: 'DM Sans', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
+.hd {
+  font-family: 'Sora', sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1.06;
+  margin: 0;
+  text-wrap: balance;
+  color: var(--b-ink);
+}
+/* A landing tem uma regra global que pinta h1/h2/h3 de preto; nos blocos escuros a cor
+   precisa ser explícita. */
+.hero .hd,
+.tile.inv .hd,
+.final .hd {
+  color: #f4f4f5;
+}
+.community .hd {
+  color: #ffffff;
+}
+
+/* ---------- menu ---------- */
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--b-bg);
+}
+.nav-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 60px;
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-right: auto;
+  min-height: 44px;
+  text-decoration: none;
+}
+.logo img {
+  display: block;
+  height: 26px;
+  width: auto;
+}
+.links {
+  display: none;
+}
+.links a,
+.lnk {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 14.5px;
+  text-decoration: none;
+}
+.links a {
+  color: var(--b-mut);
+}
+.lnk {
+  color: var(--b-ink);
+  font-weight: 600;
+}
+.btn-s {
+  display: none;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--b-ink);
+  color: #f4f4f5;
+  font-weight: 600;
+  font-size: 14.5px;
+  text-decoration: none;
+}
+
+/* ---------- botões ---------- */
+.btn-p,
+.btn-w {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 26px;
+  border-radius: 999px;
+  font-family: 'Sora', sans-serif;
+  font-weight: 700;
+  font-size: 19px;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.btn-p {
+  background: #f63b04;
+  color: #fff;
+}
+.btn-w {
+  background: #fff;
+  color: #101010;
+}
+.btn-p:focus-visible,
+.btn-w:focus-visible,
+.btn-s:focus-visible,
+.lnk:focus-visible,
+.links a:focus-visible,
+.logo:focus-visible {
+  outline: 3px solid #f63b04;
+  outline-offset: 3px;
+}
+
+/* ---------- abertura ---------- */
+.hero {
+  background: #000;
+  color: #f4f4f5;
+  border-radius: 28px;
+  overflow: hidden;
+  text-align: center;
+  padding: 56px 20px 0;
+}
+.h1 {
+  font-size: 38px;
+  max-width: 12ch;
+  margin: 0 auto;
+}
+.hsub {
+  font-size: 17px;
+  line-height: 1.5;
+  color: #a1a1aa;
+  max-width: 36ch;
+  margin: 18px auto 0;
+}
+.hsub b {
+  color: #f4f4f5;
+  font-weight: 500;
+}
+.ctas {
+  margin-top: 26px;
+}
+.micro {
+  font-size: 13.5px;
+  color: #a1a1aa;
+  margin: 10px 0 0;
+}
+.dots {
+  position: relative;
+  width: calc(100% + 40px);
+  margin: 20px -20px 0;
+  aspect-ratio: 3 / 2;
+}
+.dots img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.2;
+  filter: grayscale(1);
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 55%, #000 55%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 50% at 50% 55%, #000 55%, transparent 100%);
+}
+.dots canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+}
+
+/* ---------- frase ---------- */
+.state {
+  padding: 88px 0;
+  text-align: center;
+}
+.state p {
+  font-family: 'Sora', sans-serif;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  font-size: 27px;
+  margin: 0 auto;
+  max-width: 21ch;
+}
+.state span {
+  color: var(--b-mut);
+}
+
+/* ---------- blocos ---------- */
+.tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.tile {
+  background: var(--b-card);
+  border-radius: 28px;
+  padding: 48px 20px 0;
+  text-align: center;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.tile h2 {
+  font-size: 30px;
+}
+.tile h3 {
+  font-size: 28px;
+}
+.tile p {
+  font-size: 17px;
+  line-height: 1.45;
+  color: var(--b-mut);
+  margin: 12px 0 0;
+  max-width: 34ch;
+}
+.tile.inv {
+  background: #101010;
+  color: #f4f4f5;
+}
+.tile.inv p {
+  color: #a1a1aa;
+}
+.shots {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 36px;
+  height: 400px;
+  overflow: hidden;
+  width: 100%;
+}
+.ph {
+  width: 232px;
+  flex: none;
+  align-self: flex-start;
+  border-radius: 34px;
+  padding: 7px;
+  background: #1b1b1d;
+  box-shadow: 0 0 0 1px #2e2e31;
+}
+.ph img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 27px;
+}
+.ph.x2 {
+  display: none;
+}
+.desk {
+  display: none;
+}
+/* ---------- acessos ---------- */
+.sec {
+  padding: 96px 0 0;
+}
+.h2 {
+  font-size: 32px;
+}
+.lead {
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--b-mut);
+  margin: 14px 0 0;
+  max-width: 44ch;
+}
+.ctr {
+  text-align: center;
+  margin-left: auto;
+  margin-right: auto;
+}
+.three {
+  margin-top: 36px;
+}
+.incl {
+  font-size: 15px;
+  color: var(--b-mut);
+  margin-top: 16px;
+}
+
+/* ---------- comunidade ---------- */
+.community {
+  background: #f63b04;
+  color: #fff;
+  border-radius: 28px;
+  padding: 40px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  align-items: flex-start;
+}
+.community h2 {
+  font-size: 30px;
+}
+.community p {
+  font-size: 17px;
+  line-height: 1.5;
+  margin: 12px 0 0;
+  max-width: 46ch;
+}
+
+/* ---------- fechamento ---------- */
+.final {
+  background: #000;
+  color: #f4f4f5;
+  border-radius: 28px;
+  text-align: center;
+  padding: 72px 20px;
+  margin: 96px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.final .h2 {
+  margin: 26px auto 0;
+}
+.final .btn-p {
+  margin-top: 28px;
+}
+.final p {
+  font-size: 15px;
+  color: #a1a1aa;
+  margin: 14px 0 0;
+}
+
+/* ================= computador ================= */
+@media (min-width: 900px) {
+  .wrap {
+    padding: 0 40px;
+  }
+  .nav-row {
+    height: 68px;
+  }
+  .logo {
+    margin-right: 28px;
+  }
+  .links {
+    display: flex;
+    margin-right: auto;
+  }
+  .btn-s {
+    display: inline-flex;
+  }
+  .hero {
+    padding: 96px 40px 0;
+    border-radius: 36px;
+  }
+  .h1 {
+    font-size: 64px;
+  }
+  .hsub {
+    font-size: 21px;
+    max-width: 40ch;
+    margin-top: 22px;
+  }
+  .ctas {
+    margin-top: 32px;
+  }
+  .dots {
+    width: 100%;
+    max-width: 920px;
+    margin: 28px auto 0;
+  }
+  .state {
+    padding: 160px 0;
+  }
+  .state p {
+    font-size: 48px;
+  }
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tile {
+    padding: 72px 40px 0;
+    border-radius: 36px;
+  }
+  .tile.full {
+    grid-column: span 2;
+  }
+  .tile h2 {
+    font-size: 48px;
+  }
+  .tile p {
+    font-size: 21px;
+    margin-top: 14px;
+  }
+  .shots {
+    height: 480px;
+    gap: 28px;
+    margin-top: 48px;
+  }
+  .ph {
+    width: 270px;
+    border-radius: 40px;
+    padding: 8px;
+  }
+  .ph img {
+    border-radius: 32px;
+  }
+  .ph.x2 {
+    display: block;
+  }
+  /* Cobrança no computador: a tela de computador atrás, o celular na frente. */
+  .shots.combo {
+    position: relative;
+    justify-content: center;
+    align-items: flex-start;
+  }
+  .desk {
+    display: block;
+    width: min(760px, 62%);
+    flex: none;
+    margin-top: 40px;
+    margin-right: -120px;
+    border-radius: 18px;
+    overflow: hidden;
+    background: #0e0e0e;
+    box-shadow: 0 0 0 1px #2e2e31, 0 30px 80px rgba(0, 0, 0, 0.25);
+  }
+  .desk img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .shots.combo .ph {
+    position: relative;
+    z-index: 1;
+  }
+  .shots.combo .ph.x2 {
+    display: none;
+  }
+  .sec {
+    padding: 150px 0 0;
+  }
+  .h2 {
+    font-size: 48px;
+  }
+  .lead {
+    font-size: 19px;
+  }
+  .three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: 56px;
+  }
+  .three .tile {
+    padding: 56px 28px 0;
+  }
+  .three .tile h3 {
+    font-size: 36px;
+  }
+  .three .tile p {
+    font-size: 18px;
+  }
+  .three .shots {
+    height: 420px;
+  }
+  .community {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 64px 56px;
+    border-radius: 36px;
+  }
+  .community h2 {
+    font-size: 40px;
+  }
+  .final {
+    padding: 120px 40px;
+    margin: 150px 0 96px;
+    border-radius: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-p,
+  .btn-w {
+    transition: none;
+  }
+}

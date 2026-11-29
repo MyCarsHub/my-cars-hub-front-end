@@ -22,7 +22,6 @@ describe('LandingNavComponent', () => {
     const anchors = Array.from(host.querySelectorAll<HTMLAnchorElement>('nav a'));
     const targets = anchors.map((a) => a.getAttribute('href'));
     expect(targets).toEqual([
-      '/#simulador',
       '/#problema',
       '/#solucao',
       '/#funcionalidades',
@@ -38,7 +37,6 @@ describe('LandingNavComponent', () => {
       (a) => a.textContent?.trim(),
     );
     expect(labels).toEqual([
-      'Simulador',
       'Problema',
       'Solução',
       'Funcionalidades',

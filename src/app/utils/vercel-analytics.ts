@@ -1,4 +1,5 @@
-import { inject } from '@vercel/analytics';
+import { inject, type BeforeSend } from '@vercel/analytics';
+import { readVariant, tagAnalyticsUrl } from '../pages/landing/ab/lp-variant';
 
 /**
  * Liga o Vercel Web Analytics — coleta cookieless de pageviews, sem consentimento extra.
@@ -13,15 +14,32 @@ import { inject } from '@vercel/analytics';
  * same-origin na Vercel, então o CSP atual (`script-src 'self'`, `connect-src 'self'`)
  * já os cobre. SPA: o script detecta `pushState` sozinho — nada de hook no Router.
  *
+ * `beforeSend` marca o teste A/B da landing em `utm_content` (só no que vai para o
+ * Vercel; a URL do navegador não muda). Ver `pages/landing/ab/lp-variant.ts`.
+ *
  * @returns true se o script foi injetado, false se pulou (dev).
  */
 export function initVercelAnalytics(
   isProduction: boolean,
   injectFn: typeof inject = inject,
+  win: Window | undefined = typeof window === 'undefined' ? undefined : window,
 ): boolean {
   if (!isProduction) {
     return false;
   }
-  injectFn({ mode: 'production' });
+  injectFn({ mode: 'production', beforeSend: landingAbBeforeSend(win) });
   return true;
+}
+
+export function landingAbBeforeSend(win: Window | undefined): BeforeSend {
+  return (event) => {
+    if (!win) return event;
+    let storage: Storage | null = null;
+    try {
+      storage = win.sessionStorage;
+    } catch {
+      storage = null;
+    }
+    return { ...event, url: tagAnalyticsUrl(event.url, readVariant(win.document), storage) };
+  };
 }
