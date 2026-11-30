@@ -5,27 +5,18 @@ import { PlanIntentService } from '../../../services/plan-intent.service';
 import { landingPlanColumns } from '../landing-plan-columns';
 import { LandingPlansBComponent } from './landing-plans-b.component';
 
-class IntersectionObserverStub {
-  observe(): void {}
-  unobserve(): void {}
-  disconnect(): void {}
-}
-
 describe('LandingPlansBComponent', () => {
   let fixture: ComponentFixture<LandingPlansBComponent>;
   let remember: ReturnType<typeof vi.fn>;
   let navigate: ReturnType<typeof vi.fn>;
   const host = () => fixture.nativeElement as HTMLElement;
-  const card = (tier: string) => host().querySelector<HTMLElement>(`.pl[data-tier=${tier}]`)!;
+  const card = (tier: string) => host().querySelector<HTMLElement>(`.plan[data-tier=${tier}]`)!;
   const click = (sel: string) => {
     host().querySelector<HTMLButtonElement>(sel)!.click();
     fixture.detectChanges();
   };
 
   beforeEach(async () => {
-    (
-      globalThis as unknown as { IntersectionObserver: typeof IntersectionObserverStub }
-    ).IntersectionObserver = IntersectionObserverStub;
     remember = vi.fn();
     navigate = vi.fn();
     await TestBed.configureTestingModule({
@@ -39,28 +30,39 @@ describe('LandingPlansBComponent', () => {
     fixture.detectChanges();
   });
 
-  it('usa a grade da Assinatura do app, com os cinco planos e os preços da versão A', () => {
-    expect(host().querySelector('app-plan-grid')).toBeTruthy();
+  it('mostra os cinco planos com os nomes e preços da versão A, o Pro pintado e recomendado', () => {
     const cols = landingPlanColumns(false);
-    expect(Array.from(host().querySelectorAll('.pl')).map((p) => p.getAttribute('data-tier'))).toEqual(
+    expect(Array.from(host().querySelectorAll('.plan')).map((p) => p.getAttribute('data-tier'))).toEqual(
       cols.map((c) => c.tier),
     );
-    expect(card('PRO').textContent).toContain(cols.find((c) => c.tier === 'PRO')!.price);
-    expect(card('PRO').classList).toContain('feat');
+    for (const col of cols) {
+      expect(card(col.tier).textContent).toContain(col.name);
+      expect(card(col.tier).textContent).toContain(col.price);
+    }
+    expect(card('PRO').classList).toContain('pro');
+    expect(card('PRO').querySelector('.badge')?.textContent).toContain('Recomendado');
+    expect(card('PRO').textContent).toContain('por mês');
   });
 
-  it('o anual troca os preços e acende o verde da grade, como no app', () => {
+  it('o anual acende a chave verde e mostra o preço por ano com o equivalente por mês', () => {
     click('[data-testid=cycle-yearly]');
-    expect(host().querySelector('app-plan-grid')?.classList).toContain('yr');
-    expect(host().querySelector('[data-testid=cycle-yearly]')?.getAttribute('aria-checked')).toBe('true');
+    const yearly = host().querySelector('[data-testid=cycle-yearly]')!;
+    expect(yearly.classList).toContain('on');
+    expect(yearly.getAttribute('aria-pressed')).toBe('true');
+    expect(host().querySelector('[data-testid=cycle-monthly]')?.getAttribute('aria-pressed')).toBe(
+      'false',
+    );
     expect(card('PRO').textContent).toContain('1.499');
-    expect(card('PRO').textContent).toContain('R$ 124,92 por mês');
+    expect(card('PRO').textContent).toContain('por ano');
+    expect(card('PRO').querySelector('.ym')?.textContent).toContain('R$ 124,92 por mês');
+    expect(card('TRIAL').querySelector('.ym')).toBeNull();
+    expect(card('ENTERPRISE').querySelector('.ym')).toBeNull();
   });
 
-  it('deixa os 14 dias grátis visíveis no topo e na linha de confiança', () => {
-    expect(host().querySelector('.free')?.textContent).toContain('14 dias grátis');
+  it('deixa os 14 dias grátis e o que todo plano inclui visíveis', () => {
+    expect(host().querySelector('.lead')?.textContent).toContain('14 dias grátis');
     expect(host().querySelector('[data-testid=pricing-trust]')?.textContent).toContain(
-      'Sem cartão no teste',
+      'Todo plano inclui',
     );
   });
 

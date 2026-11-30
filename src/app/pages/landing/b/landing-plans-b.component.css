@@ -1,40 +1,23 @@
-/* Planos da versão B. Os cartões e a chave Mensal/Anual são os da Assinatura do app
-   (`app-plan-grid`); aqui só o cabeçalho e o bloco branco que os segura, como os outros
-   blocos da B. */
+/* Planos da versão B: medidas do bloco "Do primeiro carro à frota inteira." do canvas
+   "Landing nova (27/11)", versão clara. No anual a chave e o preço por mês ficam verdes
+   (#0A7854, o verde sólido do anual na Assinatura do app). */
 
 :host {
   padding: 96px 16px 0;
   max-width: 1400px;
   margin: 0 auto;
   box-sizing: border-box;
+  line-height: 1.3;
 }
 
-.box {
-  background: var(--b-card, #fff);
-  border-radius: 28px;
-  padding: 44px 16px 24px;
-  overflow: hidden;
-}
-
-.head {
-  text-align: center;
-}
-.free {
-  display: inline-block;
-  font-size: 15px;
-  font-weight: 700;
-  padding: 8px 14px;
-  border-radius: 999px;
-  background: #f63b04;
-  color: #fff;
-}
 .ttl {
   font-family: 'Sora', sans-serif;
   font-weight: 600;
   letter-spacing: -0.045em;
   line-height: 1.06;
   font-size: 32px;
-  margin: 18px 0 0;
+  margin: 0;
+  max-width: 16ch;
   text-wrap: balance;
   color: var(--b-ink, #101010);
 }
@@ -42,37 +25,204 @@
   font-size: 17px;
   line-height: 1.5;
   color: var(--b-mut, #5c5c5c);
-  margin: 12px auto 20px;
-  max-width: 36ch;
+  margin: 14px 0 0;
+  max-width: 44ch;
 }
 
-.trust {
+.seg {
+  display: inline-flex;
+  background: var(--b-card, #fff);
+  border-radius: 999px;
+  padding: 4px;
+  margin-top: 24px;
+}
+.seg button {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: var(--b-mut, #5c5c5c);
+  font: 600 16px 'DM Sans', sans-serif;
+  cursor: pointer;
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease;
+}
+.seg button.on {
+  background: var(--b-ink, #101010);
+  color: #f4f4f5;
+}
+.seg button.y.on {
+  background: #0a7854;
+  color: #fff;
+}
+
+.plans {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 20px;
+}
+.plan {
+  background: var(--b-card, #fff);
+  color: var(--b-ink, #101010);
+  border-radius: 18px;
+  padding: 22px;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px 18px;
-  margin: 8px 0 0;
+  flex-direction: column;
+  gap: 6px;
+  transition: transform 0.25s ease;
+}
+.plan:hover {
+  transform: translateY(-6px);
+}
+.nm {
+  font-family: 'Sora', sans-serif;
+  font-weight: 600;
+  font-size: 19px;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+.tl {
+  font-size: 14px;
+  color: var(--b-mut, #5c5c5c);
+  margin: 0;
+}
+.pr {
+  font-family: 'Sora', sans-serif;
+  font-weight: 600;
+  font-size: 34px;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+  margin: 10px 0 0;
+}
+.pr small {
+  display: block;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--b-mut, #5c5c5c);
+  letter-spacing: 0;
+  margin-top: 2px;
+}
+.pr small.ym {
+  color: #0a7854;
+  font-weight: 700;
+}
+.ent .pr {
+  font-size: 26px;
+}
+.cap {
   font-size: 15px;
   font-weight: 600;
+  margin: 4px 0 16px;
+}
+.cta {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border: 0;
+  border-radius: 999px;
+  font: 600 16px 'DM Sans', sans-serif;
+  background: var(--b-bg, #f0f0f0);
+  color: var(--b-ink, #101010);
+  cursor: pointer;
+}
+.trial .cta {
+  background: var(--b-ink, #101010);
+  color: #f4f4f5;
+}
+
+/* Pro: cartão pintado de laranja sólido, texto branco. */
+.plan.pro {
+  background: #f63b04;
+  color: #fff;
+}
+.pro .tl,
+.pro .pr small {
+  color: #fff;
+}
+.pro .pr small.ym {
+  color: #fff;
+}
+.pro .cta {
+  background: #fff;
+  color: #101010;
+}
+.badge {
+  align-self: flex-start;
+  background: #fff;
+  color: #101010;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+/* No celular o Pro vem primeiro, depois o teste. */
+.pro {
+  order: -2;
+}
+.trial {
+  order: -1;
+}
+
+.seg button:focus-visible,
+.cta:focus-visible {
+  outline: 3px solid #f63b04;
+  outline-offset: 3px;
+}
+.pro .cta:focus-visible {
+  outline-color: #101010;
+}
+
+.incl {
+  font-size: 15px;
   color: var(--b-mut, #5c5c5c);
+  margin: 16px 0 0;
+  line-height: 1.5;
+}
+.incl b {
+  color: var(--b-ink, #101010);
+  font-weight: 600;
 }
 
 @media (min-width: 900px) {
   :host {
     padding: 150px 40px 0;
   }
-  .box {
-    border-radius: 36px;
-    padding: 72px 40px 40px;
-  }
   .ttl {
     font-size: 48px;
+    max-width: none;
   }
   .lead {
-    font-size: 21px;
-    margin-bottom: 28px;
+    font-size: 19px;
   }
-  .trust {
+  .plans {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
     margin-top: 32px;
+  }
+  .pro,
+  .trial {
+    order: 0;
+  }
+  .plan {
+    padding: 24px;
+    min-height: 330px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan,
+  .seg button {
+    transition: none;
+  }
+  .plan:hover {
+    transform: none;
   }
 }

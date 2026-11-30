@@ -1,24 +1,34 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { PLAN_PRICES } from '../landing-plans';
-import {
-  chooseLandingPlan,
-  landingPlanColumns,
-  landingProSavings,
-} from '../landing-plan-columns';
+import { chooseLandingPlan, landingPlanColumns } from '../landing-plan-columns';
 import { PlanIntentService } from '../../../services/plan-intent.service';
-import { BillingCycle } from '../../../types/billing.types';
-import { PlanColumn, PlanGrid } from '../../billing/plan-grid';
+import { PlanTier } from '../../../utils/plan-limits';
+
+/** Um cartão de plano como a versão B desenha. */
+interface PlanCard {
+  tier: PlanTier;
+  name: string;
+  pitch: string;
+  price: string;
+  /** "por mês", "por ano" ou, sem preço fixo, a frase de baixo ("14 dias, sem cartão"). */
+  per: string;
+  /** No anual, o equivalente por mês ("R$ 124,92 por mês"), pintado de verde. */
+  yearlyMonth: string | null;
+  cap: string;
+  cta: string;
+  ctaAria: string;
+}
 
 /**
- * Planos da versão B: a MESMA grade da tela de Assinatura do app (`app-plan-grid`), com os
- * cartões, a chave Mensal/Anual e o verde sólido no anual que o app já mostra (pedido do
- * dono, 29/11: "reproduza o que o app já mostra"). Só o cabeçalho é da landing B.
- * Preços e textos saem de `landingPlanColumns`, os mesmos da versão A.
+ * Planos da versão B: o bloco "Do primeiro carro à frota inteira." do canvas "Landing nova
+ * (27/11)", aprovado pelo dono em 30/11 ("assim fica bom"): cinco cartões, o Pro pintado de
+ * laranja com "Recomendado", e a chave Mensal/Anual que fica verde no anual (pedido do dono).
+ * Nomes, frases e preços saem de `landingPlanColumns`, os mesmos da versão A; a capacidade e o
+ * suporte prioritário vêm das linhas da grade do app, nunca digitados aqui.
  */
 @Component({
   selector: 'app-landing-plans-b',
-  imports: [PlanGrid],
   templateUrl: './landing-plans-b.component.html',
   styleUrl: './landing-plans-b.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -28,17 +38,34 @@ export class LandingPlansBComponent {
   private readonly router = inject(Router);
   private readonly planIntent = inject(PlanIntentService);
 
-  protected readonly cycle = signal<BillingCycle>('MONTHLY');
-  protected readonly savings = landingProSavings();
+  protected readonly yearly = signal(false);
   protected readonly trialDays = PLAN_PRICES.trialDays;
 
-  protected readonly columns = computed(() => landingPlanColumns(this.cycle() === 'YEARLY'));
+  protected readonly cards = computed<PlanCard[]>(() => {
+    const yearly = this.yearly();
+    return landingPlanColumns(yearly).map((col) => {
+      const capacity = col.rows[0]?.label ?? '';
+      const priority = col.rows.some((r) => r.label === 'Suporte prioritário');
+      const fixedPrice = col.per !== null;
+      return {
+        tier: col.tier,
+        name: col.name,
+        pitch: col.pitch,
+        price: fixedPrice ? `R$ ${col.price}` : col.price,
+        per: fixedPrice ? (col.per === '/ano' ? 'por ano' : 'por mês') : col.sub,
+        yearlyMonth: yearly && fixedPrice ? col.sub : null,
+        cap: priority ? `${capacity}, suporte prioritário` : capacity,
+        cta: col.ctaLabel,
+        ctaAria: col.ctaAria,
+      };
+    });
+  });
 
-  protected setCycle(c: BillingCycle): void {
-    this.cycle.set(c);
+  protected setYearly(on: boolean): void {
+    this.yearly.set(on);
   }
 
-  protected choose(col: PlanColumn): void {
-    chooseLandingPlan(col.tier, this.router, this.planIntent);
+  protected choose(tier: PlanTier): void {
+    chooseLandingPlan(tier, this.router, this.planIntent);
   }
 }
