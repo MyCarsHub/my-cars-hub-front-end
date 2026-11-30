@@ -375,7 +375,7 @@
   /* No computador, "Sem cartão" fica embaixo do carro (pedido do dono, artboard
      LpAberturaHoje); no celular continua embaixo do botão. */
   .hero {
-    padding: 96px 40px 0;
+    padding: 40px 40px 0;
     border-radius: 36px;
     display: flex;
     flex-direction: column;
@@ -385,23 +385,27 @@
     order: 1;
     margin: 10px 0 48px;
   }
-  /* Título em duas linhas: numa linha só ele passa de 14em; com 12ch quebrava em três. */
+  /* Título numa linha só, como o dono deixou no canvas (LpAberturaHoje). Onde a tela não
+     comporta, o text-wrap: balance divide em duas linhas parecidas. */
   .h1 {
     font-size: 64px;
-    max-width: 11em;
+    max-width: none;
   }
+  /* Subtítulo em duas linhas largas: cada linha a menos é carro a mais na primeira tela. */
   .hsub {
     font-size: 21px;
-    max-width: 40ch;
-    margin-top: 22px;
+    max-width: 46em;
+    margin-top: 18px;
   }
   .ctas {
-    margin-top: 32px;
+    margin-top: 24px;
   }
+  /* O carro inteiro na primeira tela (pedido do dono, 30/11): a largura sai da altura que
+     sobra abaixo do botão (menu + texto ocupam ~350px quando o título cabe numa linha), com
+     piso para telas baixas e teto no tamanho de antes. A tela dele é 1536x695 úteis. */
   .dots {
-    width: 100%;
-    max-width: 920px;
-    margin: 28px auto 0;
+    width: min(100%, 920px, max(420px, calc((100svh - 350px) * 1.5)));
+    margin: 16px auto 0;
   }
   .state {
     padding: 160px 0;
