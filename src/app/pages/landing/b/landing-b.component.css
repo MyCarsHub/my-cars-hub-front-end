@@ -94,8 +94,8 @@
   min-height: 40px;
   padding: 0 16px;
   border-radius: 999px;
-  background: var(--b-ink);
-  color: #f4f4f5;
+  background: #f63b04;
+  color: #fff;
   font-weight: 600;
   font-size: 14.5px;
   text-decoration: none;
@@ -162,6 +162,10 @@
 }
 .ctas {
   margin-top: 26px;
+}
+/* O botão da abertura é verde (pedido do dono no canvas, 30/11); o do fechamento segue laranja. */
+.hero .btn-p {
+  background: #0a7854;
 }
 .micro {
   font-size: 13.5px;
@@ -368,12 +372,23 @@
   .btn-s {
     display: inline-flex;
   }
+  /* No computador, "Sem cartão" fica embaixo do carro (pedido do dono, artboard
+     LpAberturaHoje); no celular continua embaixo do botão. */
   .hero {
     padding: 96px 40px 0;
     border-radius: 36px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
   }
+  .micro {
+    order: 1;
+    margin: 10px 0 48px;
+  }
+  /* Título em duas linhas: numa linha só ele passa de 14em; com 12ch quebrava em três. */
   .h1 {
     font-size: 64px;
+    max-width: 11em;
   }
   .hsub {
     font-size: 21px;

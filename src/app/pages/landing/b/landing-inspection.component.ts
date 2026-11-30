@@ -4,6 +4,7 @@ import {
   INSPECTION_FREQUENCY_OPTIONS,
   InspectionFrequency,
 } from '../../../types/inspection-schedule.types';
+import { RENTAL_PHOTO_ANGLES } from '../../../types/rental.types';
 
 /** Quantas vistorias cada frequência gera em um ano, para um carro. */
 export const INSPECTIONS_PER_YEAR: Readonly<Record<InspectionFrequency, number>> = {
@@ -16,13 +17,26 @@ export const INSPECTIONS_PER_YEAR: Readonly<Record<InspectionFrequency, number>>
   YEARLY: 1,
 };
 
-/** As fotos do exemplo. No app são 14 ângulos e o hodômetro; aqui, quatro. */
+/**
+ * As fotos reais do exemplo, na ordem das posições do app. Só estas quatro existem; as outras
+ * dez posições aparecem com o nome e uma câmera (pedido do dono, 30/11).
+ */
 export const SAMPLE_PHOTOS = [
   { src: 'landing-b/ph-frente.jpg', w: 700, h: 467, label: 'Frente', time: '09:14' },
+  { src: 'landing-b/ph-traseira.jpg', w: 700, h: 393, label: 'Traseira', time: '09:14' },
   { src: 'landing-b/ph-lateral.jpg', w: 700, h: 465, label: 'Lateral esquerda', time: '09:15' },
-  { src: 'landing-b/ph-traseira.jpg', w: 700, h: 393, label: 'Traseira', time: '09:15' },
   { src: 'landing-b/ph-painel.jpg', w: 700, h: 466, label: 'Painel', time: '09:16' },
 ] as const;
+
+/**
+ * As 14 posições da vistoria, com os nomes e a ordem do app (`RENTAL_PHOTO_ANGLES`, a mesma
+ * lista que a tela de vistoria usa). `photo` é o índice em `SAMPLE_PHOTOS`, ou -1 sem foto.
+ */
+export const INSPECTION_SLOTS: ReadonlyArray<{ label: string; photo: number }> =
+  RENTAL_PHOTO_ANGLES.map(({ label }) => ({
+    label,
+    photo: SAMPLE_PHOTOS.findIndex((p) => p.label === label),
+  }));
 
 export const INSPECTION_STEPS = [
   'Você agenda',
@@ -51,6 +65,7 @@ export class LandingInspectionComponent {
   protected readonly steps = INSPECTION_STEPS;
   protected readonly options = INSPECTION_FREQUENCY_OPTIONS;
   protected readonly photos = SAMPLE_PHOTOS;
+  protected readonly slots = INSPECTION_SLOTS;
 
   protected readonly step = signal(0);
   protected readonly frequency = signal<InspectionFrequency>('WEEKLY');
