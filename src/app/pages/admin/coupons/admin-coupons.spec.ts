@@ -35,6 +35,9 @@ const APPLIED: AdminCoupon = {
   ...CODE,
   couponId: 'c-sub',
   mode: 'APPLIED_TO_SUBSCRIPTION',
+  // A janela do desconto direto conta a partir da criação; data fixa fazia o cupom "Encerrar"
+  // sozinho quando o calendário passava dela. Criado hoje, ele está sempre dentro da janela.
+  createdAt: new Date().toISOString().slice(0, 19),
   amountOffCents: null,
   percentOff: 20,
   durationMonths: 1,
