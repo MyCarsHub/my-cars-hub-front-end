@@ -225,44 +225,57 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 8px;
 }
 .shot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.frame {
   position: relative;
-  aspect-ratio: 3 / 2;
-  border-radius: 14px;
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
   overflow: hidden;
   background: #fff;
+  color: #8a8a8a;
   display: grid;
   place-items: center;
 }
-.shot img {
+.frame img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   animation: in 0.45s var(--ease-ios);
 }
 .slot {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
-  color: #8a8a8a;
+  line-height: 1.25;
+  color: #101010;
+}
+.slot .i {
+  color: #5c5c5c;
+  font-weight: 500;
+  margin-right: 4px;
 }
 .stamp {
   position: absolute;
-  left: 6px;
-  right: 6px;
-  bottom: 6px;
+  left: 4px;
+  right: 4px;
+  bottom: 4px;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 3px;
 }
 .stamp span {
-  padding: 3px 7px;
+  padding: 2px 6px;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.72);
   color: #fff;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -350,7 +363,8 @@
     padding: 28px;
   }
   .shots {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 16px 10px;
   }
   .btn {
     flex: none;
@@ -364,7 +378,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .panel,
-  .shot img,
+  .frame img,
   .chip.ok,
   .chip.bad {
     animation: none;

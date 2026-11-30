@@ -6,6 +6,7 @@ import {
   LandingInspectionComponent,
   SAMPLE_PHOTOS,
 } from './landing-inspection.component';
+import { RENTAL_PHOTO_ANGLES } from '../../../types/rental.types';
 
 describe('LandingInspectionComponent', () => {
   let fixture: ComponentFixture<LandingInspectionComponent>;
@@ -63,6 +64,19 @@ describe('LandingInspectionComponent', () => {
     expect(host().querySelectorAll('.stamp').length).toBe(SAMPLE_PHOTOS.length);
     click(byText('.btn', 'Enviar para você aprovar'));
     expect(current()).toContain('Você aprova');
+  });
+
+  it('mostra as 14 posições do app, na ordem do app, e só as 4 com foto real se preenchem', () => {
+    click(byText('.step', '3'));
+    const labels = Array.from(host().querySelectorAll('.shot .slot')).map((el) =>
+      (el.textContent ?? '').replace(/^\s*\d+/, '').trim(),
+    );
+    expect(labels).toEqual(RENTAL_PHOTO_ANGLES.map((a) => a.label));
+    for (let i = 0; i < SAMPLE_PHOTOS.length; i++) click(byText('.btn', 'Tirar foto'));
+    expect(host().querySelectorAll('.shot.done').length).toBe(SAMPLE_PHOTOS.length);
+    expect(host().querySelectorAll('.shot:not(.done) svg').length).toBe(
+      RENTAL_PHOTO_ANGLES.length - SAMPLE_PHOTOS.length,
+    );
   });
 
   it('aprovar e recusar mudam só o chip, e recusar diz que o motorista refaz', () => {

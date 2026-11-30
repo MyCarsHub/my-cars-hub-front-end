@@ -1,25 +1,68 @@
-<section class="box" aria-labelledby="b-planos-titulo">
-  <header class="head">
-    <span class="free">{{ trialDays }} dias grátis, sem cartão</span>
-    <h2 class="ttl" id="b-planos-titulo">Do primeiro carro à frota inteira.</h2>
-    <p class="lead">
-      Comece com {{ trialDays }} dias grátis. Depois, o plano acompanha o tamanho da sua frota.
-    </p>
-  </header>
+<section class="sec" aria-labelledby="b-planos-titulo">
+  <h2 class="ttl" id="b-planos-titulo">Do primeiro carro à frota inteira.</h2>
+  <p class="lead">
+    Comece com {{ trialDays }} dias grátis, sem cartão. Depois, o plano acompanha o tamanho da
+    frota.
+  </p>
 
-  <app-plan-grid
-    [columns]="columns()"
-    [cycle]="cycle()"
-    [savings]="savings"
-    [pills]="true"
-    (cycleChange)="setCycle($event)"
-    (choose)="choose($event)"
-  />
+  <div class="seg" role="group" aria-label="Período">
+    <button
+      type="button"
+      data-testid="cycle-monthly"
+      [class.on]="!yearly()"
+      [attr.aria-pressed]="!yearly()"
+      (click)="setYearly(false)"
+    >
+      Mensal
+    </button>
+    <button
+      type="button"
+      data-testid="cycle-yearly"
+      class="y"
+      [class.on]="yearly()"
+      [attr.aria-pressed]="yearly()"
+      (click)="setYearly(true)"
+    >
+      Anual
+    </button>
+  </div>
 
-  <p class="trust" data-testid="pricing-trust">
-    <span>{{ trialDays }} dias grátis</span>
-    <span>Sem cartão no teste</span>
-    <span>Cancele quando quiser</span>
-    <span>Usuários ilimitados</span>
+  <div class="plans" role="list">
+    @for (c of cards(); track c.tier) {
+      <article
+        class="plan"
+        role="listitem"
+        [attr.data-tier]="c.tier"
+        [class.pro]="c.tier === 'PRO'"
+        [class.trial]="c.tier === 'TRIAL'"
+        [class.ent]="c.tier === 'ENTERPRISE'"
+      >
+        @if (c.tier === 'PRO') {
+          <span class="badge">Recomendado</span>
+        }
+        <h3 class="nm">{{ c.name }}</h3>
+        <p class="tl">{{ c.pitch }}</p>
+        <p class="pr">
+          {{ c.price }}<small>{{ c.per }}</small>
+          @if (c.yearlyMonth) {
+            <small class="ym">{{ c.yearlyMonth }}</small>
+          }
+        </p>
+        <p class="cap">{{ c.cap }}</p>
+        <button
+          type="button"
+          class="cta"
+          [attr.data-testid]="'plan-cta-' + c.tier"
+          [attr.aria-label]="c.ctaAria"
+          (click)="choose(c.tier)"
+        >
+          {{ c.cta }}
+        </button>
+      </article>
+    }
+  </div>
+
+  <p class="incl" data-testid="pricing-trust">
+    <b>Todo plano inclui:</b> cobrança, contrato, vistoria, acesso do gerente e do motorista.
   </p>
 </section>

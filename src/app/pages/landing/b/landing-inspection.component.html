@@ -61,23 +61,32 @@
     }
     @case (2) {
       <div class="panel">
-        <ul class="shots">
-          @for (p of photos; track p.src; let i = $index) {
-            <li class="shot" [class.done]="i < taken()">
-              @if (i < taken()) {
-                <img [ngSrc]="p.src" [width]="p.w" [height]="p.h" [alt]="'Foto de vistoria: ' + p.label" />
-                <span class="stamp">
-                  <span>Hoje, {{ p.time }}</span>
-                  <span>Local salvo</span>
-                </span>
-              } @else {
-                <span class="slot">{{ p.label }}</span>
-              }
+        <ul class="shots" aria-label="As 14 fotos da vistoria">
+          @for (slot of slots; track slot.label; let i = $index) {
+            @let p = slot.photo >= 0 ? photos[slot.photo] : null;
+            <li class="shot" [class.done]="p !== null && slot.photo < taken()">
+              <span class="frame">
+                @if (p !== null && slot.photo < taken()) {
+                  <img [ngSrc]="p.src" [width]="p.w" [height]="p.h" [alt]="'Foto de vistoria: ' + p.label" />
+                  <span class="stamp">
+                    <span>Hoje, {{ p.time }}</span>
+                    <span>Local salvo</span>
+                  </span>
+                } @else {
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 8h3l2-3h8l2 3h3v11H3z" />
+                    <circle cx="12" cy="13" r="3.5" />
+                  </svg>
+                }
+              </span>
+              <span class="slot"><span class="i">{{ i + 1 }}</span>{{ slot.label }}</span>
             </li>
           }
         </ul>
         <p class="note">
-          Cada foto sai com a hora e o local. No app são 14 fotos e o hodômetro; aqui, 4 de exemplo.
+          Cada foto sai com a hora e o local. São {{ slots.length }} posições; aqui, {{ photos.length }}
+          têm foto de exemplo.
         </p>
         <button type="button" class="btn pay" (click)="shoot()">
           {{ allTaken() ? 'Enviar para você aprovar' : 'Tirar foto: ' + nextPhoto() }}
@@ -90,7 +99,7 @@
           <div class="review-top">
             <div>
               <p class="mail-subj">Vistoria do Onix</p>
-              <p class="mail-body">{{ photos.length }} fotos, enviadas hoje pelo motorista</p>
+              <p class="mail-body">Fotos enviadas hoje pelo motorista</p>
             </div>
             @if (verdict() === 'approved') {
               <span class="chip ok">Aprovada</span>
