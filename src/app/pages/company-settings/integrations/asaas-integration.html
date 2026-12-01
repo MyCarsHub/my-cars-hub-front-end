@@ -121,6 +121,7 @@
           </section>
 
           <div class="c5 stack">
+            <ng-container *ngTemplateOutlet="previousCard" />
             <section class="card preview enter-up" style="--stagger-i: 1" aria-labelledby="asaas-preview-h">
               <div class="ch"><h2 id="asaas-preview-h">O que muda quando ligar</h2></div>
               <div class="flow" [class.lit]="keyCheck().ok" [style.--p]="keyCheck().ok ? 1 : 0" data-testid="asaas-preview">
@@ -299,56 +300,7 @@
           }
 
           <div class="c4 stack">
-            <!-- conta anterior (V170): só quando a empresa trocou de conta Asaas -->
-            @if (previousAccount(); as prev) {
-              <section class="card enter-up" style="--stagger-i: 3" aria-labelledby="asaas-prev-h" data-testid="asaas-previous">
-                <div class="ch">
-                  <h2 id="asaas-prev-h">Conta anterior</h2>
-                  @if (prev.retired) {
-                    <app-status-chip tone="neutral" data-testid="asaas-previous-chip">Desligada</app-status-chip>
-                  } @else {
-                    <app-status-chip tone="amber" data-testid="asaas-previous-chip">Terminando</app-status-chip>
-                  }
-                </div>
-                <div class="prev-who">
-                  <b>{{ prev.name }}</b>
-                  @if (prev.doc) { <span>{{ prev.doc }}</span> }
-                </div>
-                @if (prev.retired) {
-                  <p class="note" data-testid="asaas-previous-note">{{ prev.retiredNote }}</p>
-                } @else {
-                  <div class="kv" data-testid="asaas-previous-numbers">
-                    <div><span>Aluguéis terminando nela</span><b>{{ prev.rentals }}</b></div>
-                    <div><span>Cobranças abertas</span><b>{{ prev.openCharges }}</b></div>
-                    @if (prev.lastDue) {
-                      <div><span>Última vence</span><b>{{ prev.lastDue }}</b></div>
-                    }
-                    @if (prev.balance) {
-                      <div data-testid="asaas-previous-balance"><span>Saldo</span><b>{{ prev.balance }}</b></div>
-                    }
-                  </div>
-                  <p class="note" data-testid="asaas-previous-note">
-                    Esses aluguéis continuam cobrando nela até terminar, com renovação, ajuste e caução. Os pagamentos dão baixa aqui normalmente. Quando a última cobrança for paga, ela desliga sozinha.
-                  </p>
-                  @if (prev.rentals > 0) {
-                    @if (prev.preview.length > 0) {
-                      <button type="button" class="linkrow" aria-haspopup="dialog" data-testid="asaas-previous-rentals"
-                        (click)="openPreviousRentals()">
-                        <span class="tile"><svg appAsaasIcon="clock"></svg></span>
-                        <span class="t"><b>{{ prev.linkLabel }}</b>@if (prev.linkSub) { <small>{{ prev.linkSub }}</small> }</span>
-                        <svg class="chev" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1 1l6 6-6 6" /></svg>
-                      </button>
-                    } @else {
-                      <a class="linkrow" routerLink="/alugueis" [queryParams]="{ status: 'ACTIVE' }" data-testid="asaas-previous-rentals">
-                        <span class="tile"><svg appAsaasIcon="clock"></svg></span>
-                        <span class="t"><b>{{ prev.linkLabel }}</b></span>
-                        <svg class="chev" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1 1l6 6-6 6" /></svg>
-                      </a>
-                    }
-                  }
-                }
-              </section>
-            }
+            <ng-container *ngTemplateOutlet="previousCard" />
 
             <!-- taxas: some quando o Asaas não informou nada -->
             @if (fees().length > 0 || feesPaid()) {
@@ -417,6 +369,59 @@
 </app-default-page-layout>
 
 <!-- ============================================================== modelos -->
+<!-- Conta anterior (V170): também no estado desligado, se a anterior ainda cobra. -->
+<ng-template #previousCard>
+  @if (previousAccount(); as prev) {
+    <section class="card enter-up" style="--stagger-i: 3" aria-labelledby="asaas-prev-h" data-testid="asaas-previous">
+      <div class="ch">
+        <h2 id="asaas-prev-h">Conta anterior</h2>
+        @if (prev.retired) {
+          <app-status-chip tone="neutral" data-testid="asaas-previous-chip">Desligada</app-status-chip>
+        } @else {
+          <app-status-chip tone="amber" data-testid="asaas-previous-chip">Terminando</app-status-chip>
+        }
+      </div>
+      <div class="prev-who">
+        <b>{{ prev.name }}</b>
+        @if (prev.doc) { <span>{{ prev.doc }}</span> }
+      </div>
+      @if (prev.retired) {
+        <p class="note" data-testid="asaas-previous-note">{{ prev.retiredNote }}</p>
+      } @else {
+        <div class="kv" data-testid="asaas-previous-numbers">
+          <div><span>Aluguéis terminando nela</span><b>{{ prev.rentals }}</b></div>
+          <div><span>Cobranças abertas</span><b>{{ prev.openCharges }}</b></div>
+          @if (prev.lastDue) {
+            <div><span>Última vence</span><b>{{ prev.lastDue }}</b></div>
+          }
+          @if (prev.balance) {
+            <div data-testid="asaas-previous-balance"><span>Saldo</span><b>{{ prev.balance }}</b></div>
+          }
+        </div>
+        <p class="note" data-testid="asaas-previous-note">
+          Esses aluguéis continuam cobrando nela até terminar, com renovação, ajuste e caução. Os pagamentos dão baixa aqui normalmente. Quando a última cobrança for paga, ela desliga sozinha.
+        </p>
+        @if (prev.rentals > 0) {
+          @if (prev.preview.length > 0) {
+            <button type="button" class="linkrow" aria-haspopup="dialog" data-testid="asaas-previous-rentals"
+              (click)="openPreviousRentals()">
+              <span class="tile"><svg appAsaasIcon="clock"></svg></span>
+              <span class="t"><b>{{ prev.linkLabel }}</b>@if (prev.linkSub) { <small>{{ prev.linkSub }}</small> }</span>
+              <svg class="chev" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1 1l6 6-6 6" /></svg>
+            </button>
+          } @else {
+            <a class="linkrow" routerLink="/alugueis" [queryParams]="{ status: 'ACTIVE' }" data-testid="asaas-previous-rentals">
+              <span class="tile"><svg appAsaasIcon="clock"></svg></span>
+              <span class="t"><b>{{ prev.linkLabel }}</b></span>
+              <svg class="chev" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1 1l6 6-6 6" /></svg>
+            </a>
+          }
+        }
+      }
+    </section>
+  }
+</ng-template>
+
 <ng-template #plate let-p>
   <span class="plate" role="img" [attr.aria-label]="'Placa ' + p">
     <i aria-hidden="true"><span>BR</span><span>BRASIL</span></i><span aria-hidden="true">{{ p }}</span>

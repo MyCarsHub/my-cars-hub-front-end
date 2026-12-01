@@ -110,21 +110,18 @@ export interface AsaasAccountChange {
   currentBalanceCents: number | null;
 }
 
-/** V170 — corpo do 409 de confirmação (`AsaasAccountChangeConflictDto`). */
-export interface AsaasAccountChangeConflict {
-  code: string;
-  message: string | null;
-  accountChange: AsaasAccountChange | null;
-}
+/**
+ * V170 — o 409 do `POST .../asaas` que pede confirmação: o corpo (`AsaasAccountChangeConflictDto`)
+ * traz `code`, `message` e `accountChange`. Os outros 409 da troca seguem pelo erro do campo.
+ */
+export const ASAAS_ACCOUNT_CHANGE_NEEDS_CONFIRMATION = 'ASAAS_ACCOUNT_CHANGE_NEEDS_CONFIRMATION';
 
-/** V170 — códigos dos 409 da troca de conta (`POST .../asaas`). */
-export const ASAAS_ACCOUNT_CODES = {
-  needsConfirmation: 'ASAAS_ACCOUNT_CHANGE_NEEDS_CONFIRMATION',
-  previousStillOpen: 'ASAAS_PREVIOUS_ACCOUNT_STILL_OPEN',
-  checkInconclusive: 'ASAAS_ACCOUNT_CHECK_INCONCLUSIVE',
-  openCharges: 'ASAAS_ACCOUNT_CHANGE_OPEN_CHARGES',
-  concurrentChange: 'ASAAS_CONCURRENT_CHANGE',
-} as const;
+/**
+ * Query param que abre a página do Asaas já com a folha "Trocar a chave" (o aviso de troca de
+ * documento nas Configurações). Aqui, e não no componente, para quem linka não puxar a página.
+ */
+export const ASAAS_OPEN_KEY_PARAM = 'trocar';
+export const ASAAS_OPEN_KEY_VALUE = 'chave';
 
 /** V170 — `RentalAsaasAccountDto`: em qual conta Asaas o aluguel recebe. */
 export type RentalAsaasAccountKind = 'CURRENT' | 'PREVIOUS' | 'RETIRED';

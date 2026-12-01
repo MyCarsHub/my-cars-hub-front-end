@@ -173,15 +173,18 @@ describe('RentalDetail — conta Asaas do aluguel (V170)', () => {
     expect(text(fixture.nativeElement as HTMLElement)).not.toContain('Cobra na conta Asaas');
   });
 
-  it('leitura falhou (404): a linha não existe e a tela segue', async () => {
-    const { fixture } = await mount({ accountStatus: 404 });
+  it('leitura falhou (404): a conta FOI pedida, a linha não existe e a tela segue', async () => {
+    const { fixture, urls } = await mount({ accountStatus: 404 });
+    expect(urls.filter((u) => u === ACCOUNT_URL)).toHaveLength(1);
     expect(row(fixture)).toBeNull();
     expect(text(fixture.nativeElement as HTMLElement)).toContain('Valores');
   });
 
-  it('motorista: nem pede a conta (o servidor responderia 404)', async () => {
-    const { fixture, urls } = await mount({ role: 'DRIVER' });
-    expect(urls).not.toContain(ACCOUNT_URL);
-    expect(row(fixture)).toBeNull();
+  it('motorista: nem pede a conta (o servidor responderia 404); o dono, no mesmo aluguel, pede', async () => {
+    const owner = await mount({ role: 'OWNER', accountStatus: 404 });
+    expect(owner.urls).toContain(ACCOUNT_URL);
+    const driver = await mount({ role: 'DRIVER' });
+    expect(driver.urls).not.toContain(ACCOUNT_URL);
+    expect(row(driver.fixture)).toBeNull();
   });
 });

@@ -29,7 +29,9 @@ import { formatDayMonth, parseServerTime } from '../../../utils/server-time';
 import { AsaasIntegrationService } from './asaas-integration.service';
 import { AsaasIcon, AsaasIconName } from './asaas-integration.icons';
 import {
-  ASAAS_ACCOUNT_CODES,
+  ASAAS_ACCOUNT_CHANGE_NEEDS_CONFIRMATION,
+  ASAAS_OPEN_KEY_PARAM,
+  ASAAS_OPEN_KEY_VALUE,
   ASAAS_SWITCH_CODES,
   AsaasAccountChange,
   AsaasEnvironment,
@@ -68,12 +70,6 @@ type Sheet =
   | 'confirm-account'
   | 'previous-rentals';
 
-/**
- * Query param que abre a página já com a folha "Trocar a chave" (vem do aviso de troca de
- * documento nas Configurações). Só vale para quem pode trocar a chave e com o Asaas ligado.
- */
-export const ASAAS_OPEN_KEY_PARAM = 'trocar';
-export const ASAAS_OPEN_KEY_VALUE = 'chave';
 type PageState = 'loading' | 'error' | 'denied' | 'empty' | 'data';
 
 interface FlowStep {
@@ -662,7 +658,7 @@ export class AsaasIntegration implements OnInit {
   /** O 409 `ASAAS_ACCOUNT_CHANGE_NEEDS_CONFIRMATION` com os números; qualquer outro, `null`. */
   private accountChangeOf(err: HttpErrorResponse): AsaasAccountChange | null {
     if (err.status !== 409) return null;
-    if (parseApiError(err).code !== ASAAS_ACCOUNT_CODES.needsConfirmation) return null;
+    if (parseApiError(err).code !== ASAAS_ACCOUNT_CHANGE_NEEDS_CONFIRMATION) return null;
     const body = err.error as { accountChange?: AsaasAccountChange | null } | null;
     return body && typeof body === 'object' && body.accountChange ? body.accountChange : null;
   }

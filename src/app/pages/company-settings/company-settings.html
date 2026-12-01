@@ -151,15 +151,15 @@
                                            focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600" />
                             </app-form-field>
 
-                            <!-- V170 — trocar CPF ↔ CNPJ não troca a conta do Asaas: avisa e leva até lá. -->
+                            <!-- V170 — trocar CPF ↔ CNPJ não troca a conta do Asaas. Em edição, sem
+                                 link: sair agora perderia o documento digitado. -->
                             @if (documentTypeChange(); as change) {
                             <app-alert-banner variant="warning" data-testid="company-document-asaas-warning">
                                 Os contratos novos saem com o {{ change.to }}. Os que já foram assinados continuam
-                                com o {{ change.from }}. O Asaas continua cobrando na conta do {{ change.from }} até
-                                você trocar a chave.
-                                <a routerLink="/configuracoes/integracoes/asaas" [queryParams]="{ trocar: 'chave' }"
-                                    data-testid="company-document-asaas-link"
-                                    class="inline-flex items-center min-h-[44px] font-semibold underline">Trocar a conta do Asaas</a>
+                                com o {{ change.from }}.
+                                @if (asaasConnected()) {
+                                <span data-testid="company-document-asaas-part">Depois de salvar, troque a conta do Asaas.</span>
+                                }
                             </app-alert-banner>
                             }
                         </div>
@@ -187,6 +187,20 @@
                             </p>
                             <p class="mt-1 text-fg font-medium tabular-nums break-all">{{ document }}</p>
                         </div>
+                        }
+
+                        <!-- V170 — salvou uma troca CPF ↔ CNPJ: agora sim o link, até sair da página. -->
+                        @if (savedDocumentTypeChange(); as change) {
+                        <app-alert-banner class="md:col-span-2" variant="warning" data-testid="company-document-asaas-saved">
+                            Os contratos novos saem com o {{ change.to }}. Os que já foram assinados continuam
+                            com o {{ change.from }}.
+                            @if (asaasConnected()) {
+                            O Asaas continua cobrando na conta do {{ change.from }} até você trocar a chave.
+                            <a routerLink="/configuracoes/integracoes/asaas" [queryParams]="asaasKeyParams"
+                                data-testid="company-document-asaas-link"
+                                class="inline-flex items-center min-h-[44px] font-semibold underline">Trocar a conta do Asaas</a>
+                            }
+                        </app-alert-banner>
                         }
 
                         }

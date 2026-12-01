@@ -11,6 +11,12 @@ import {
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
+import { AsaasIntegrationService } from './integrations/asaas-integration.service';
+import {
+  ASAAS_OPEN_KEY_PARAM,
+  ASAAS_OPEN_KEY_VALUE,
+} from './integrations/asaas-integration.types';
 import { RouterLink } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
@@ -169,7 +175,12 @@ export class CompanySettings implements OnInit {
 
   ngOnInit(): void {
     // Só OWNER edita os dados cadastrais — sem o formulário, o GET não tem consumidor.
-    if (this.isOwner) this.reload();
+    if (this.isOwner) {
+      this.reload();
+      // V170 — o aviso de troca de documento só fala do Asaas com ele ligado. Leitura quieta:
+      // falha = não sabemos, e o aviso fica só com a frase dos contratos.
+      this.asaas.loadQuietly();
+    }
   }
 
   protected readonly companyInfo = signal<CompanyFullResponse | null>(null);
@@ -185,11 +196,14 @@ export class CompanySettings implements OnInit {
   });
 
   /**
-   * V170 — o tipo do documento DIGITADO, só quando o formato está completo (11 dígitos = CPF,
-   * 14 caracteres no formato de CNPJ = CNPJ). Pela metade não decide nada.
+   * V170 — o tipo do documento DIGITADO, só com o campo VÁLIDO (formato e dígitos verificadores):
+   * os 11 primeiros dígitos de um CNPJ numérico não passam por CPF no meio da digitação.
+   * Os validadores rodam antes de `valueChanges` emitir, então `valid` aqui é o do valor novo.
    */
   private readonly typedDocumentValue = toSignal(
-    this.companyForm.controls.documentValue.valueChanges,
+    this.companyForm.controls.documentValue.valueChanges.pipe(
+      map((v) => (this.companyForm.controls.documentValue.valid ? v : '')),
+    ),
     { initialValue: '' },
   );
   private readonly typedDocumentType = computed<'CPF' | 'CNPJ' | null>(() => {
@@ -199,10 +213,15 @@ export class CompanySettings implements OnInit {
     return null;
   });
 
+  // ------------------------------------------- aviso CPF ↔ CNPJ (V170)
+  private readonly asaas = inject(AsaasIntegrationService);
+  /** O Asaas está ligado (status lido em silêncio no `ngOnInit`). */
+  protected readonly asaasConnected = computed(() => this.asaas.status()?.connected === true);
+  protected readonly asaasKeyParams = { [ASAAS_OPEN_KEY_PARAM]: ASAAS_OPEN_KEY_VALUE };
+
   /**
-   * V170 — aviso âmbar quando o documento troca de tipo (CPF ↔ CNPJ): os contratos novos saem
-   * com o documento novo, mas o Asaas segue cobrando na conta do antigo até a chave ser trocada.
-   * Só na tela: nada muda no salvar. Mesmo tipo (CPF por outro CPF) não avisa.
+   * Em edição: o documento digitado (válido) é do outro tipo. A frase dos contratos aparece
+   * sempre; a do Asaas só com ele ligado, e SEM link (sair agora perderia o que foi digitado).
    */
   protected readonly documentTypeChange = computed<{ from: string; to: string } | null>(() => {
     if (!this.editing()) return null;
@@ -211,6 +230,12 @@ export class CompanySettings implements OnInit {
     if (!to || (from !== 'CPF' && from !== 'CNPJ') || from === to) return null;
     return { from, to };
   });
+
+  /**
+   * Depois de salvar uma troca de tipo: o aviso fica no cartão (com o link para trocar a chave,
+   * se o Asaas está ligado) até a pessoa sair da página.
+   */
+  protected readonly savedDocumentTypeChange = signal<{ from: string; to: string } | null>(null);
 
   /** Copy overrides for the inline message resolver. */
   protected readonly nameMessages: Readonly<Record<string, string>> = {
@@ -369,6 +394,11 @@ export class CompanySettings implements OnInit {
       .subscribe({
         next: (response) => {
           this.saving.set(false);
+          const from = (this.companyInfo()?.documentType ?? '').toUpperCase();
+          const to = (response.documentType ?? '').toUpperCase();
+          if ((from === 'CPF' || from === 'CNPJ') && (to === 'CPF' || to === 'CNPJ') && from !== to) {
+            this.savedDocumentTypeChange.set({ from, to });
+          }
           this.applyCompany(response);
           // Salvou: não há mais nada pendente, então o cartão volta a ser leitura.
           this.leaveEdit();

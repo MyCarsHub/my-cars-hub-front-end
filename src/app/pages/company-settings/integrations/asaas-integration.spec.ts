@@ -915,6 +915,21 @@ describe('AsaasIntegration', () => {
       expect(q('asaas-account-change')).toBeNull();
     });
 
+    it('toque duplo em "Trocar de conta": um POST só', async () => {
+      await pasteInChangeKey();
+      const confirm = q<HTMLButtonElement>('asaas-account-confirm')!;
+      // sem detectChanges entre os toques: o botão ainda não está desabilitado, quem segura é a guarda
+      confirm.click();
+      confirm.click();
+      const posts = http.match({ method: 'POST', url: BASE });
+      expect(posts.length).toBe(1);
+      posts[0].flush(AFTER);
+      http.expectOne(OVERVIEW).flush(FULL);
+      await settle();
+      await new Promise((resolve) => setTimeout(resolve, 260));
+      await settle();
+    });
+
     it('"Voltar" não chama nada e devolve a folha da chave, com a chave colada', async () => {
       await pasteInChangeKey();
       q<HTMLButtonElement>('asaas-account-back')!.click();
@@ -972,6 +987,13 @@ describe('AsaasIntegration', () => {
         lastDueDate: '2027-02-14',
       },
     };
+
+    it('Asaas desligado, mas a anterior ainda cobrando: o card aparece no estado desligado', async () => {
+      await open(OWNER_TOKEN, { ...NOT_CONNECTED, previousAccount: PREVIOUS.previousAccount });
+      expect(q('asaas-key')).not.toBeNull(); // estado desligado, com os passos
+      expect(q('asaas-previous')).not.toBeNull();
+      expect(text(q('asaas-previous-chip'))).toContain('Terminando');
+    });
 
     it('sem previousAccount (empresa que nunca trocou): o card não existe', async () => {
       await open(OWNER_TOKEN, CONNECTED, FULL);
@@ -1119,9 +1141,15 @@ describe('AsaasIntegration', () => {
       expect(q('asaas-key')).toBeNull();
     });
 
-    it('sessão "ver como empresa" (só leitura): não abre a folha', async () => {
+    it('sessão "ver como empresa" (só leitura): o pedido é consumido (sai da URL), mas a folha não abre', async () => {
+      const navigate = vi.spyOn(Router.prototype, 'navigate').mockResolvedValue(true);
       await open(SUPPORT_TOKEN, CONNECTED, FULL, { trocar: 'chave' });
+      expect(navigate).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({ queryParams: { trocar: null }, replaceUrl: true }),
+      );
       expect(q('asaas-key')).toBeNull();
+      navigate.mockRestore();
     });
   });
 });
