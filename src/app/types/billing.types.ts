@@ -218,7 +218,15 @@ export interface BillingSummary {
     vehicleLimit: number | null;
     contactOnly: boolean;
   } | null;
-  usage: { vehicles: number; vehicleLimit: number | null };
+  usage: {
+    vehicles: number;
+    /** Teto do PLANO, sem bônus. */
+    vehicleLimit: number | null;
+    /** Veículos bônus dados pelo admin que valem agora (01/12/2026); nulo/ausente sem bônus. */
+    bonusVehicles?: number | null;
+    /** Último dia do bônus (`yyyy-MM-dd`); nulo quando vale até o admin tirar. */
+    bonusEndsAt?: string | null;
+  };
   trialEndsAt: string | null;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;

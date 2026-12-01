@@ -74,6 +74,11 @@ import { maskCep, normalizeCep } from '../../../utils/cep-mask';
 import { planDisplayName } from '../../../utils/plan-grid-copy';
 import { gatewayLabel } from '../billing/gateway-label';
 import { companyStatusChip } from './company-status';
+import { VehicleBonusSheet } from './vehicle-bonus-sheet';
+import { PLAN_CAPACITY } from '../../../utils/plan-limits';
+import { planTierOf } from '../../../utils/plan-features';
+import { activeBonus, bonusUntilAdmin } from '../../../utils/vehicle-bonus';
+import type { AdminVehicleBonus } from '../../../types/admin-company.types';
 import { NO_ORIGIN_LONG, originDetail } from './company-acquisition';
 
 /** Texto e tom de `app-status-chip`: a cor da situação mora só no chip. */
@@ -185,6 +190,7 @@ export interface SubscriptionRow {
     AlertBanner,
     SupportEditEntry,
     TrialExtensionSheet,
+    VehicleBonusSheet,
     RouterLink,
     BarChart,
     ActionsMenu,
@@ -467,6 +473,7 @@ export class AdminCompanyDetail implements OnInit, OnDestroy {
         label: 'Desconto',
         value: discount === null || discount === undefined ? '—' : discount === 0 ? 'Sem desconto' : formatBrl(discount),
       },
+      ...this.bonusRows(),
       { label: 'Cobrado de verdade', value: moneyOrDash(sub.chargedCents) },
       {
         label: 'Forma de pagamento',
@@ -474,6 +481,13 @@ export class AdminCompanyDetail implements OnInit, OnDestroy {
       },
     ];
   });
+
+  /** "Veículos bônus: +5 · até você tirar" (ou "· até 31/03/2027"); sem bônus, nenhuma linha. */
+  private bonusRows(): SubscriptionRow[] {
+    const bonus = this.vehicleBonus();
+    if (!bonus) return [];
+    return [{ label: 'Veículos bônus', value: `+${bonus.quantity} · ${bonusUntilAdmin(bonus.endsAt)}` }];
+  }
 
   protected readonly registrationSections = computed<RegistrationSection[]>(() => {
     const reg = this.detail()?.registration;
@@ -619,17 +633,92 @@ export class AdminCompanyDetail implements OnInit, OnDestroy {
     ];
   });
 
-  /** Os quatro números da operação que sempre importam, em blocos compactos. */
+  /**
+   * Os quatro números da operação que sempre importam, em blocos compactos. O de veículos diz o
+   * teto ao lado ("de 25", ou "de 25 + 5 bônus" com bônus), quando a tela sabe o teto do plano.
+   */
   protected readonly operationTiles = computed(() => {
     const ops = this.detail()?.operations;
     if (!ops) return [];
+    const limit = this.planVehicleLimit();
+    const bonus = this.bonusQuantity();
+    const vehiclesOf =
+      limit === null ? null : `de ${COUNT_FORMATTER.format(limit)}${bonus > 0 ? ` + ${bonus} bônus` : ''}`;
     return [
-      { key: 'vehicles', label: 'Veículos ativos', value: COUNT_FORMATTER.format(ops.vehicles.activeTotal) },
-      { key: 'drivers', label: 'Motoristas', value: COUNT_FORMATTER.format(ops.drivers.total) },
-      { key: 'rentals', label: 'Aluguéis ativos', value: COUNT_FORMATTER.format(ops.rentals.activeTotal) },
-      { key: 'contracts', label: 'Contratos', value: COUNT_FORMATTER.format(ops.contracts.total) },
+      { key: 'vehicles', label: 'Veículos ativos', value: COUNT_FORMATTER.format(ops.vehicles.activeTotal), of: vehiclesOf },
+      { key: 'drivers', label: 'Motoristas', value: COUNT_FORMATTER.format(ops.drivers.total), of: null },
+      { key: 'rentals', label: 'Aluguéis ativos', value: COUNT_FORMATTER.format(ops.rentals.activeTotal), of: null },
+      { key: 'contracts', label: 'Contratos', value: COUNT_FORMATTER.format(ops.contracts.total), of: null },
     ];
   });
+
+  // ---- Veículos bônus (01/12/2026) ----------------------------------------------------
+
+  /** O bônus que vale agora; vencido (`active: false`) ou zerado conta como sem bônus. */
+  protected readonly vehicleBonus = computed<AdminVehicleBonus | null>(() => {
+    const bonus = this.detail()?.vehicleBonus ?? null;
+    return bonus && bonus.active && activeBonus(bonus.quantity) > 0 ? bonus : null;
+  });
+
+  protected readonly bonusQuantity = computed(() => activeBonus(this.vehicleBonus()?.quantity));
+
+  /**
+   * Teto de veículos do plano, SEM o bônus. O detalhe do admin não traz o teto na resposta, então
+   * ele sai de `PLAN_CAPACITY` pelo tier do plano (a mesma cópia da tabela `plans` que a landing usa);
+   * plano que a tela não reconhece fica sem teto, e a tela omite o "de N" em vez de inventar.
+   */
+  protected readonly planVehicleLimit = computed<number | null>(() => {
+    const sub = this.detail()?.subscription;
+    if (!sub) return null;
+    const tier = planTierOf(sub.planName) ?? planTierOf(sub.planCode?.split('_')[0]);
+    return tier ? PLAN_CAPACITY[tier].vehicles : null;
+  });
+
+  /** Veículos que contam no teto: os ativos (arquivados não contam). */
+  protected readonly activeVehicles = computed(() => this.detail()?.operations?.vehicles.activeTotal ?? null);
+
+  /** Chip do cabeçalho: "+5 veículos bônus". */
+  protected readonly bonusChipLabel = computed(() => {
+    const n = this.bonusQuantity();
+    if (n <= 0) return null;
+    return n === 1 ? '+1 veículo bônus' : `+${n} veículos bônus`;
+  });
+
+  /** Linha de baixo do item do ⋮: "Pro 25 · está com 25", ou o bônus de hoje. */
+  protected readonly bonusMenuHint = computed(() => {
+    const bonus = this.vehicleBonus();
+    if (bonus) return `+${bonus.quantity} ${bonusUntilAdmin(bonus.endsAt)}`;
+    const limit = this.planVehicleLimit();
+    const vehicles = this.activeVehicles();
+    const plan = this.planChipLabel();
+    if (limit === null || vehicles === null || !plan) return 'Veículos a mais por cima do plano';
+    return `${plan} ${limit} · está com ${vehicles}`;
+  });
+
+  protected readonly vehicleBonusOpen = signal(false);
+
+  protected openVehicleBonus(): void {
+    this.vehicleBonusOpen.set(true);
+  }
+
+  protected closeVehicleBonus(): void {
+    this.vehicleBonusOpen.set(false);
+  }
+
+  protected onVehicleBonusSaved(bonus: AdminVehicleBonus): void {
+    const company = this.detail();
+    if (company) this.companiesService.patchVehicleBonus(company.id, bonus);
+    const n = bonus.quantity;
+    this.notifications.success(
+      `Bônus salvo: +${n} ${n === 1 ? 'veículo' : 'veículos'} ${bonusUntilAdmin(bonus.endsAt)}.`,
+    );
+  }
+
+  protected onVehicleBonusRemoved(): void {
+    const company = this.detail();
+    if (company) this.companiesService.patchVehicleBonus(company.id, null);
+    this.notifications.success('Bônus tirado. O limite volta ao do plano.');
+  }
 
   /** Grupos sem nenhum número: ficam recolhidos atrás de "ver tudo", em vez de meia tela de zeros. */
   protected readonly zeroGroupNames = computed(() =>

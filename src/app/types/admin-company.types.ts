@@ -308,6 +308,22 @@ export interface AdminCompanyDetail {
   activity?: PagedResponse<ActivityItem> | null;
   /** Rastreio de canal: a mesma origem da lista. */
   acquisition?: CompanyAcquisition | null;
+  /** Veículos bônus dados pelo admin (01/12/2026); nulo sem bônus. Opcional: backend anterior não envia. */
+  vehicleBonus?: AdminVehicleBonus | null;
+}
+
+/**
+ * Veículos a mais por cima do teto do plano, dados pelo admin da plataforma. Soma ao plano e continua
+ * somando se a empresa mudar de plano. `endsAt` nulo = vale até alguém tirar.
+ */
+export interface AdminVehicleBonus {
+  quantity: number;
+  /** `yyyy-MM-dd` (último dia em que vale) ou nulo. */
+  endsAt: string | null;
+  reason: string | null;
+  grantedAt: string | null;
+  /** Falso depois de `endsAt`: o registro fica, o limite volta ao do plano. */
+  active: boolean;
 }
 
 /**

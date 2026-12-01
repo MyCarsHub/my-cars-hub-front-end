@@ -56,7 +56,10 @@
           <div class="meta">
             <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Termina em {{ trialEndLabel() }}</span>
             @if (usage(); as u) {
-              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 17h2v-4l-2-5H5L3 13v4h2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>{{ u.vehicles }} de {{ u.limit }} veículos</span>
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 17h2v-4l-2-5H5L3 13v4h2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg><span data-testid="trial-usage">{{ u.vehicles }} de {{ u.limit }}@if (u.bonus) {<i class="bonus-tag"> + {{ u.bonus }} bônus</i>} veículos</span></span>
+              @if (u.bonusUntil) {
+                <span data-testid="trial-bonus-until">Bônus até {{ u.bonusUntil }}</span>
+              }
             }
           </div>
         }
@@ -80,9 +83,12 @@
           </div>
           @if (usage(); as u) {
             <div class="usage">
-              <div class="u-h"><b>Veículos</b><span class="mono">{{ u.vehicles }} de {{ u.limit }}</span></div>
-              <div class="bar drain" role="progressbar" aria-label="Veículos cadastrados" [attr.aria-valuenow]="u.vehicles"
-                aria-valuemin="0" [attr.aria-valuemax]="u.limit"><i [style.width.%]="u.pct"></i></div>
+              <div class="u-h"><b>Veículos</b><span class="mono" data-testid="hero-usage">{{ u.vehicles }} de {{ u.limit }}@if (u.bonus) {<i class="bonus-tag"> + {{ u.bonus }} bônus</i>}</span></div>
+              <div class="bar drain" [class.split]="u.bonus > 0" role="progressbar" aria-label="Veículos cadastrados" [attr.aria-valuenow]="u.vehicles"
+                aria-valuemin="0" [attr.aria-valuemax]="u.total" data-testid="hero-usage-bar"><i [style.width.%]="u.pct"></i>@if (u.bonus) {<i class="bonus" [style.width.%]="u.bonusPct"></i>}</div>
+              @if (u.bonus) {
+                <p class="bonus-line" data-testid="hero-bonus-line">Bônus de {{ u.bonus }} {{ u.bonus === 1 ? 'veículo' : 'veículos' }}{{ u.bonusUntil ? ', até ' + u.bonusUntil : '' }}</p>
+              }
             </div>
           }
           @if (canReactivate()) {
@@ -288,9 +294,17 @@
         <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18M3 12h18M3 17h10"/></svg></span>
         <span class="t"><b>{{ planName() || 'Sem plano' }}@if (planName()) {<span class="mini-pill v">Seu plano</span>}</b>
           @if (usage(); as u) {
-            <small>{{ u.vehicles }} de {{ u.limit }} veículos</small>
-            <span class="meter" role="progressbar" aria-label="Veículos cadastrados" [attr.aria-valuenow]="u.vehicles"
-              aria-valuemin="0" [attr.aria-valuemax]="u.limit"><i [style.transform]="'scaleX(' + u.pct / 100 + ')'"></i></span>
+            <small data-testid="plan-usage">{{ u.vehicles }} de {{ u.limit }}@if (u.bonus) {<i class="bonus-tag"> + {{ u.bonus }} bônus</i>} veículos</small>
+            @if (u.bonus) {
+              <span class="meter split" role="progressbar" aria-label="Veículos cadastrados" [attr.aria-valuenow]="u.vehicles"
+                aria-valuemin="0" [attr.aria-valuemax]="u.total" data-testid="plan-usage-meter"><i [style.width.%]="u.pct"></i><i class="bonus" [style.width.%]="u.bonusPct"></i></span>
+              @if (u.bonusUntil) {
+                <small data-testid="plan-bonus-until">Bônus até {{ u.bonusUntil }}</small>
+              }
+            } @else {
+              <span class="meter" role="progressbar" aria-label="Veículos cadastrados" [attr.aria-valuenow]="u.vehicles"
+                aria-valuemin="0" [attr.aria-valuemax]="u.limit"><i [style.transform]="'scaleX(' + u.pct / 100 + ')'"></i></span>
+            }
           }
           @if (scheduledChangeLine(); as line) {
             <small data-testid="scheduled-change">{{ line }}</small>
@@ -431,7 +445,7 @@
             <div appListRow class="row">
               <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2v-4l-2-5H5L3 13v4h2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg></span>
               <span class="t"><b>Limite no teste</b></span>
-              <span class="v">{{ trialVehicleLimit() }} veículos</span>
+              <span class="v">{{ trialVehicleLimit() }} veículos@if (trialVehicleBonus()) {<span> + {{ trialVehicleBonus() }} bônus</span>}</span>
             </div>
           </app-list-group>
         </div>
@@ -530,7 +544,7 @@
     }
     @case ('plans') {
       <app-bottom-sheet title="Mudar de plano" size="xl"
-        [subtitle]="usage() ? 'Você usa ' + usage()!.vehicles + ' de ' + usage()!.limit + ' veículos do ' + planName() + '.' : null"
+        [subtitle]="plansSubtitle()"
         (closed)="closeSheet()">
         <ng-container *ngTemplateOutlet="planDataRetry" />
         <app-plan-grid [columns]="planColumns()" [cycle]="cycle()" [savings]="yearlySavingsBadge()"

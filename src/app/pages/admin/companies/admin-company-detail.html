@@ -15,6 +15,9 @@
       @if (planChipLabel(); as plan) {
         <app-status-chip data-testid="plan-chip">{{ plan }}</app-status-chip>
       }
+      @if (bonusChipLabel(); as bonusChip) {
+        <app-status-chip tone="orange" data-testid="vehicle-bonus-chip">{{ bonusChip }}</app-status-chip>
+      }
       @if (companyChip(); as chip) {
         @if (company.status !== 'ACTIVE') {
           <app-status-chip [tone]="chip.tone" data-testid="company-status">{{ chip.label }}</app-status-chip>
@@ -107,6 +110,14 @@
             [queryParams]="{ empresa: company.id }"
             data-testid="create-coupon-link"
           ><span class="font-semibold text-fg">Criar cupom</span></a>
+        }
+        @if (caps.can('empresa.gerir')) {
+          <button type="button" dataListMenuItem data-testid="action-vehicle-bonus" (click)="openVehicleBonus()">
+            <span class="flex flex-col">
+              <span class="font-semibold text-fg">{{ vehicleBonus() ? 'Veículos bônus' : 'Dar veículos bônus' }}</span>
+              <small class="text-xs text-fg-subtle">{{ bonusMenuHint() }}</small>
+            </span>
+          </button>
         }
         <button
           type="button"
@@ -299,7 +310,8 @@
                 @for (tile of operationTiles(); track tile.key) {
                   <div class="flex min-w-0 flex-col gap-0.5 rounded-xl bg-surface-muted px-3.5 py-3" [attr.data-op-tile]="tile.key">
                     <span class="text-xs text-fg-subtle">{{ tile.label }}</span>
-                    <b class="text-xl font-bold tabular-nums text-fg">{{ tile.value }}</b>
+                    <b class="text-xl font-bold tabular-nums text-fg">{{ tile.value }}@if (tile.of) {<small
+                      class="ml-1 text-xs font-semibold text-primary-700 dark:text-primary-400" [attr.data-testid]="'op-tile-of-' + tile.key">{{ tile.of }}</small>}</b>
                   </div>
                 }
               </div>
@@ -655,6 +667,20 @@
       [trialEndsAt]="company.subscription?.trialEndsAt ?? null"
       (closed)="closeTrialExtension()"
       (extended)="onTrialExtended($event)"
+    />
+  }
+
+  @if (vehicleBonusOpen() && detail(); as company) {
+    <app-vehicle-bonus-sheet
+      [companyId]="company.id"
+      [companyName]="company.name"
+      [planLabel]="planChipLabel() ?? 'plano'"
+      [planLimit]="planVehicleLimit()"
+      [vehicles]="activeVehicles()"
+      [current]="vehicleBonus()"
+      (saved)="onVehicleBonusSaved($event)"
+      (removed)="onVehicleBonusRemoved()"
+      (closed)="closeVehicleBonus()"
     />
   }
 

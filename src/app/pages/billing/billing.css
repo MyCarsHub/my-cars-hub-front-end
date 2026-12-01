@@ -263,3 +263,13 @@ app-list-group[flat] + * { margin-top: 0; }
 .plan-retry { margin-bottom: 16px; gap: 10px; }
 .upgrade-note { margin: 12px 0 0; font-size: 15px; line-height: 1.5; color: var(--color-fg-soft); }
 .upgrade-fleet { margin-top: 14px; }
+
+/* Veículos bônus (01/12/2026): "+ 5 bônus" em laranja; a barra mede plano + bônus e pinta a faixa
+   do bônus ainda livre num tom mais leve do mesmo traço. */
+.bonus-tag { font-style: normal; font-weight: 600; color: var(--v-o-text); }
+.bar.split, .meter.split { display: flex; }
+.bar.split > i, .meter.split > i { flex: none; border-radius: 0; }
+.bar.split > i:first-child, .meter.split > i:first-child { border-radius: 9px 0 0 9px; }
+.bar.split > i.bonus { background: var(--color-primary-500); opacity: 0.35; animation: none; }
+.meter.split > i.bonus { background: var(--color-fg); opacity: 0.3; }
+.bonus-line { margin: 8px 0 0; font-size: 13px; color: var(--b-muted); }

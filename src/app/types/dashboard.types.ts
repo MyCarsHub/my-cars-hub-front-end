@@ -68,7 +68,10 @@ export interface AlertsDto {
 
 export interface FleetDto {
     vehiclesTotal: number;
+    /** Teto EFETIVO: plano + bônus de veículos que vale agora. */
     vehicleLimit: number | null;
+    /** Parte de `vehicleLimit` que é bônus do admin (01/12/2026); nulo/ausente sem bônus. */
+    vehicleBonus?: number | null;
     /** Recorte operacional: motoristas `AVAILABLE`/`WORKING`. */
     driversActive: number;
     /**
