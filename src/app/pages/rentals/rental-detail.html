@@ -261,6 +261,16 @@
                 Inclui {{ formatCurrency(caucaoInAgreementCents()) }} da caução, que passou a ser cobrada no acordo.
               </p>
             }
+            <!-- V170 — em qual conta Asaas o aluguel cobra; só quando a empresa tem duas contas. -->
+            @if (asaasAccountRow(); as acc) {
+              <div class="pt-2" data-testid="values-asaas-account">
+                <span class="block text-xs uppercase tracking-wide text-fg-faint font-semibold">Cobra na conta Asaas</span>
+                <span class="block mt-1 font-semibold text-fg break-words">{{ acc.value }}</span>
+                @if (acc.note) {
+                  <span class="block mt-0.5 text-sm text-fg-muted">{{ acc.note }}</span>
+                }
+              </div>
+            }
           </div>
         </app-page-card>
       </div>
