@@ -52,9 +52,17 @@ export function planBlockerMessage(blocker: { code?: string | null; message?: st
 }
 
 /**
+ * V170 — cobrança nova num aluguel cuja conta Asaas já foi desligada (409). A frase do servidor
+ * é a orientação (falar com o suporte) e cita a conta de propósito: passa como veio, mesmo com
+ * o nome do provedor.
+ */
+export const RENTAL_ACCOUNT_RETIRED_CODE = 'ASAAS_RENTAL_ACCOUNT_RETIRED';
+
+/**
  * Texto da recusa para a LOCADORA. Código conhecido usa a nossa frase (sem nome de
  * provedor nem jargão); desconhecido cai no texto do servidor — só se ele não citar o
- * provedor — e por fim no `fallback`.
+ * provedor — e por fim no `fallback`. Exceção: `RENTAL_ACCOUNT_RETIRED_CODE` passa o texto
+ * do servidor inteiro.
  */
 export function flexErrorMessage(
   err: unknown,
@@ -63,6 +71,7 @@ export function flexErrorMessage(
   fallback = 'Não foi possível concluir. Tente de novo.',
 ): string {
   const code = apiErrorCode(err);
+  if (code === RENTAL_ACCOUNT_RETIRED_CODE && serverMessage.trim()) return serverMessage.trim();
   if (code && byCode[code]) return byCode[code];
   if (code && PLAN_ERROR_MESSAGES[code]) {
     const body = (err as HttpErrorResponse).error as { message?: string } | null;

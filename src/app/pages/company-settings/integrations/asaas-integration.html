@@ -323,16 +323,28 @@
                     @if (prev.lastDue) {
                       <div><span>Última vence</span><b>{{ prev.lastDue }}</b></div>
                     }
+                    @if (prev.balance) {
+                      <div data-testid="asaas-previous-balance"><span>Saldo</span><b>{{ prev.balance }}</b></div>
+                    }
                   </div>
                   <p class="note" data-testid="asaas-previous-note">
                     Esses aluguéis continuam cobrando nela até terminar, com renovação, ajuste e caução. Os pagamentos dão baixa aqui normalmente. Quando a última cobrança for paga, ela desliga sozinha.
                   </p>
                   @if (prev.rentals > 0) {
-                    <a class="linkrow" routerLink="/alugueis" [queryParams]="{ status: 'ACTIVE' }" data-testid="asaas-previous-rentals">
-                      <span class="tile"><svg appAsaasIcon="clock"></svg></span>
-                      <span class="t"><b>{{ prev.linkLabel }}</b></span>
-                      <svg class="chev" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1 1l6 6-6 6" /></svg>
-                    </a>
+                    @if (prev.preview.length > 0) {
+                      <button type="button" class="linkrow" aria-haspopup="dialog" data-testid="asaas-previous-rentals"
+                        (click)="openPreviousRentals()">
+                        <span class="tile"><svg appAsaasIcon="clock"></svg></span>
+                        <span class="t"><b>{{ prev.linkLabel }}</b>@if (prev.linkSub) { <small>{{ prev.linkSub }}</small> }</span>
+                        <svg class="chev" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1 1l6 6-6 6" /></svg>
+                      </button>
+                    } @else {
+                      <a class="linkrow" routerLink="/alugueis" [queryParams]="{ status: 'ACTIVE' }" data-testid="asaas-previous-rentals">
+                        <span class="tile"><svg appAsaasIcon="clock"></svg></span>
+                        <span class="t"><b>{{ prev.linkLabel }}</b></span>
+                        <svg class="chev" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1 1l6 6-6 6" /></svg>
+                      </a>
+                    }
                   }
                 }
               </section>
@@ -536,6 +548,31 @@
           <button type="button" class="btn ghost press" data-testid="asaas-account-back"
             [disabled]="saving()" (click)="backFromAccountChange()">Voltar</button>
         </div>
+      </app-bottom-sheet>
+    }
+  }
+  @case ('previous-rentals') {
+    @if (previousAccount(); as prev) {
+      <app-bottom-sheet title="Aluguéis na conta anterior" subtitle="Cobram nela até terminar." (closed)="onSheetClosed()">
+        <div class="rows" data-testid="asaas-previous-rentals-sheet">
+          @for (x of prev.preview; track x.id) {
+            <a class="r" [routerLink]="['/alugueis', x.id]" data-testid="asaas-previous-rental">
+              <span class="t">
+                <b>{{ x.driver }}</b>
+                @if (x.plate) {
+                  <small><ng-container *ngTemplateOutlet="plate; context: { $implicit: x.plate }" /></small>
+                }
+              </span>
+              <svg class="chev" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1 1l6 6-6 6" /></svg>
+            </a>
+          }
+        </div>
+        @if (prev.moreThanPreview > 0) {
+          <a class="linkrow" routerLink="/alugueis" [queryParams]="{ status: 'ACTIVE' }" data-testid="asaas-previous-rentals-more">
+            <span class="t"><b>E mais {{ prev.moreThanPreview }}</b><small>Ver na lista de aluguéis</small></span>
+            <svg class="chev" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1 1l6 6-6 6" /></svg>
+          </a>
+        }
       </app-bottom-sheet>
     }
   }

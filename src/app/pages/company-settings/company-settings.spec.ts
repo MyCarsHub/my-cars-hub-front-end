@@ -1001,7 +1001,8 @@ describe('CompanySettings — edição dos dados da empresa', () => {
       expect(copy).toContain('O Asaas continua cobrando na conta do CPF até você trocar a chave.');
       const link = warning!.querySelector('a');
       expect(link?.textContent?.trim()).toBe('Trocar a conta do Asaas');
-      expect(link?.getAttribute('href')).toBe('/configuracoes/integracoes/asaas');
+      // abre a página do Asaas já com a folha "Trocar a chave"
+      expect(link?.getAttribute('href')).toBe('/configuracoes/integracoes/asaas?trocar=chave');
     });
 
     it('CNPJ → CPF: o mesmo aviso, com os tipos invertidos', () => {

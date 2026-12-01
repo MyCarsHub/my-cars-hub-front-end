@@ -2,7 +2,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { Router, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { environment } from '../../../../environments/environment';
@@ -125,6 +125,7 @@ describe('AsaasIntegration', () => {
     token: string,
     status: AsaasIntegrationStatus,
     overview?: AsaasOverview,
+    queryParams?: Record<string, string>,
   ): Promise<void> {
     sessionStorage.setItem('token', token);
     TestBed.configureTestingModule({
@@ -134,6 +135,9 @@ describe('AsaasIntegration', () => {
         provideNoopAnimations(),
         provideHttpClient(),
         provideHttpClientTesting(),
+        ...(queryParams
+          ? [{ provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(queryParams) } } }]
+          : []),
       ],
     });
     fixture = TestBed.createComponent(AsaasIntegration);
@@ -1021,6 +1025,103 @@ describe('AsaasIntegration', () => {
       expect(q('asaas-previous-numbers')).toBeNull();
       expect(q('asaas-previous-rentals')).toBeNull();
       expect(text(q('asaas-previous-note'))).toContain('desligou sozinha em 20/12');
+    });
+  });
+
+  describe('conta anterior: saldo e aluguéis (rentalsPreview)', () => {
+    const WITH_PREVIEW: AsaasIntegrationStatus = {
+      ...CONNECTED,
+      previousAccount: {
+        status: 'PREVIOUS',
+        environment: 'PRODUCTION',
+        accountName: 'Locadora Exemplo',
+        accountDocumentMasked: 'CPF •••.456.789-••',
+        statusChangedAt: '2026-12-01T12:00:00',
+        rentals: 3,
+        openCharges: 32,
+        lastDueDate: '2027-02-14',
+        balanceCents: 312000,
+        rentalsPreview: [
+          { id: '11111111-1111-1111-1111-111111111111', driverName: 'Rafael Souza', plate: 'TES2T02' },
+          { id: '22222222-2222-2222-2222-222222222222', driverName: 'Ana Lima', plate: 'QWE1R23' },
+          { id: '33333333-3333-3333-3333-333333333333', driverName: 'Bruno Alves', plate: null },
+        ],
+      },
+    };
+
+    it('saldo lido: linha "Saldo" com o valor; null: a linha some', async () => {
+      await open(OWNER_TOKEN, WITH_PREVIEW, FULL);
+      expect(text(q('asaas-previous-balance'))).toContain('Saldo');
+      expect(text(q('asaas-previous-balance'))).toContain('R$ 3.120,00');
+      TestBed.resetTestingModule();
+      await open(
+        OWNER_TOKEN,
+        { ...WITH_PREVIEW, previousAccount: { ...WITH_PREVIEW.previousAccount!, balanceCents: null } },
+        FULL,
+      );
+      expect(q('asaas-previous-balance')).toBeNull();
+    });
+
+    it('"Ver os 3 aluguéis" com os dois primeiros nomes; abre a folha com placa e motorista, cada um leva ao aluguel', async () => {
+      await open(OWNER_TOKEN, WITH_PREVIEW, FULL);
+      const link = q<HTMLButtonElement>('asaas-previous-rentals')!;
+      expect(text(link)).toContain('Ver os 3 aluguéis');
+      expect(text(link)).toContain('Rafael Souza, Ana Lima e mais 1');
+      link.click();
+      await settle();
+      const rows = Array.from(host().querySelectorAll<HTMLAnchorElement>('[data-testid="asaas-previous-rental"]'));
+      expect(rows.map((r) => text(r).trim())).toEqual([
+        expect.stringContaining('Rafael Souza'),
+        expect.stringContaining('Ana Lima'),
+        expect.stringContaining('Bruno Alves'),
+      ]);
+      expect(rows[0].querySelector('.plate')?.getAttribute('aria-label')).toBe('Placa TES2T02');
+      expect(rows[2].querySelector('.plate')).toBeNull();
+      expect(rows[1].getAttribute('href')).toBe('/alugueis/22222222-2222-2222-2222-222222222222');
+      // a lista curta cobre o total: nada de "E mais"
+      expect(q('asaas-previous-rentals-more')).toBeNull();
+    });
+
+    it('total maior que a lista curta: "E mais N" leva à lista de aluguéis', async () => {
+      await open(
+        OWNER_TOKEN,
+        { ...WITH_PREVIEW, previousAccount: { ...WITH_PREVIEW.previousAccount!, rentals: 25 } },
+        FULL,
+      );
+      const link = q<HTMLButtonElement>('asaas-previous-rentals')!;
+      expect(text(link)).toContain('Rafael Souza, Ana Lima e mais 23');
+      link.click();
+      await settle();
+      expect(text(q('asaas-previous-rentals-more'))).toContain('E mais 22');
+      expect(q('asaas-previous-rentals-more')!.getAttribute('href')).toBe('/alugueis?status=ACTIVE');
+    });
+
+    it('dois aluguéis: "Rafael Souza e Ana Lima"', async () => {
+      const two = WITH_PREVIEW.previousAccount!.rentalsPreview!.slice(0, 2);
+      await open(
+        OWNER_TOKEN,
+        { ...WITH_PREVIEW, previousAccount: { ...WITH_PREVIEW.previousAccount!, rentals: 2, rentalsPreview: two } },
+        FULL,
+      );
+      expect(text(q('asaas-previous-rentals'))).toContain('Rafael Souza e Ana Lima');
+    });
+  });
+
+  describe('chegando pelo aviso das Configurações (?trocar=chave)', () => {
+    it('ligado: a folha "Trocar a chave" já abre', async () => {
+      await open(OWNER_TOKEN, CONNECTED, FULL, { trocar: 'chave' });
+      expect(q('asaas-key')).not.toBeNull();
+      expect(text(host())).toContain('Cole a chave nova.');
+    });
+
+    it('sem o parâmetro: nenhuma folha aberta', async () => {
+      await open(OWNER_TOKEN, CONNECTED, FULL);
+      expect(q('asaas-key')).toBeNull();
+    });
+
+    it('sessão "ver como empresa" (só leitura): não abre a folha', async () => {
+      await open(SUPPORT_TOKEN, CONNECTED, FULL, { trocar: 'chave' });
+      expect(q('asaas-key')).toBeNull();
     });
   });
 });

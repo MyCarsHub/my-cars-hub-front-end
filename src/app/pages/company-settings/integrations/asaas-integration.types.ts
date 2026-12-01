@@ -69,6 +69,21 @@ export interface AsaasPreviousAccount {
   openCharges: number;
   /** `yyyy-MM-dd`: último vencimento em aberto nela; `null` sem nenhum. */
   lastDueDate: string | null;
+  /**
+   * Saldo dela em centavos, lido com a chave DELA. `null` quando RETIRED, quando o Asaas não
+   * respondeu a tempo ou para quem não é OWNER/MANAGER. Opcional: backend anterior não manda.
+   */
+  balanceCents?: number | null;
+  /** Até 20 aluguéis que ainda cobram nela, mais antigos primeiro (`rentals` é o total). */
+  rentalsPreview?: AsaasPreviousAccountRental[] | null;
+}
+
+/** Um aluguel que ainda cobra na conta anterior (`AsaasPreviousAccountDto.RentalItem`). */
+export interface AsaasPreviousAccountRental {
+  /** UUID do aluguel. */
+  id: string;
+  driverName: string | null;
+  plate: string | null;
 }
 
 export interface ConnectAsaasRequest {

@@ -11,7 +11,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { BackLink } from '../../../components/core/back-link/back-link';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
 import { ConfirmDialog } from '../../../components/core/confirm-dialog/confirm-dialog';
@@ -60,7 +60,20 @@ const ASAAS_KEYS_URL = 'https://www.asaas.com/customerApiAccessToken/index';
 /** Página inicial do Asaas: a criação de conta parte dela. */
 const ASAAS_SIGNUP_URL = 'https://www.asaas.com/';
 
-type Sheet = 'menu' | 'confirm-switch' | 'change-key' | 'how-to' | 'confirm-account';
+type Sheet =
+  | 'menu'
+  | 'confirm-switch'
+  | 'change-key'
+  | 'how-to'
+  | 'confirm-account'
+  | 'previous-rentals';
+
+/**
+ * Query param que abre a página já com a folha "Trocar a chave" (vem do aviso de troca de
+ * documento nas Configurações). Só vale para quem pode trocar a chave e com o Asaas ligado.
+ */
+export const ASAAS_OPEN_KEY_PARAM = 'trocar';
+export const ASAAS_OPEN_KEY_VALUE = 'chave';
 type PageState = 'loading' | 'error' | 'denied' | 'empty' | 'data';
 
 interface FlowStep {
@@ -106,12 +119,29 @@ interface PreviousAccountView {
   lastDue: string | null;
   retiredNote: string;
   linkLabel: string;
+  /** "Rafael Souza, Ana Lima e mais 1"; `null` sem a lista (backend anterior). */
+  linkSub: string | null;
+  /** `null` quando não leu (o card esconde a linha). */
+  balance: string | null;
+  /** A lista curta da folha; vazia = o link leva à lista de aluguéis. */
+  preview: { id: string; driver: string; plate: string | null }[];
+  /** Quantos ficaram de fora da lista curta (o total vem em `rentals`). */
+  moreThanPreview: number;
 }
 
 interface FeeView {
   icon: AsaasIconName;
   label: string;
   value: string;
+}
+
+/** "Rafael Souza, Ana Lima e mais 1": os dois primeiros nomes e quantos faltam do total. */
+function previewSubtitle(preview: { driver: string }[], total: number): string | null {
+  if (preview.length === 0) return null;
+  const names = preview.slice(0, 2).map((r) => r.driver);
+  const rest = Math.max(0, total - names.length);
+  if (rest > 0) return `${names.join(', ')} e mais ${rest}`;
+  return names.length === 2 ? `${names[0]} e ${names[1]}` : names[0];
 }
 
 function plural(n: number, one: string, many: string): string {
@@ -431,8 +461,7 @@ export class AsaasIntegration implements OnInit {
   // ------------------------------------------------------- conta anterior (V170)
   /**
    * Card "Conta anterior", direto do `previousAccount` do status. Ausente = a empresa nunca
-   * trocou de conta: nada aparece. O saldo da anterior não vem no contrato, então a linha
-   * "Saldo" do desenho não existe aqui (não se inventa número).
+   * trocou de conta: nada aparece. "Saldo" só quando o servidor leu (`balanceCents` não nulo).
    */
   protected readonly previousAccount = computed<PreviousAccountView | null>(() => {
     const p = this.status()?.previousAccount;
@@ -440,6 +469,11 @@ export class AsaasIntegration implements OnInit {
     const testes = p.environment === 'SANDBOX' ? 'Testes' : null;
     const doc = [p.accountDocumentMasked?.trim() || null, testes].filter(Boolean).join(' · ');
     const at = p.status === 'RETIRED' ? parseServerTime(p.statusChangedAt) : null;
+    const preview = (p.rentalsPreview ?? []).map((r) => ({
+      id: r.id,
+      driver: r.driverName?.trim() || 'Motorista',
+      plate: r.plate?.trim() || null,
+    }));
     return {
       retired: p.status === 'RETIRED',
       name: p.accountName?.trim() || 'Conta anterior',
@@ -449,8 +483,17 @@ export class AsaasIntegration implements OnInit {
       lastDue: p.lastDueDate ? fullDate(p.lastDueDate) : null,
       retiredNote: `A última cobrança foi paga e ela desligou sozinha${at ? ` em ${formatDayMonth(at)}` : ''}. Nada mais cobra nela.`,
       linkLabel: p.rentals === 1 ? 'Ver o aluguel' : `Ver os ${p.rentals} aluguéis`,
+      linkSub: previewSubtitle(preview, p.rentals),
+      balance: p.balanceCents != null ? formatCents(p.balanceCents) : null,
+      preview,
+      moreThanPreview: Math.max(0, p.rentals - preview.length),
     };
   });
+
+  /** "Ver os N aluguéis": com a lista curta abre a folha; sem ela, a lista de aluguéis. */
+  protected openPreviousRentals(): void {
+    this.sheet.set('previous-rentals');
+  }
 
   // ------------------------------------------------------------- ambiente
   protected readonly showEnvironment = computed(
@@ -486,9 +529,32 @@ export class AsaasIntegration implements OnInit {
   protected readonly showDisconnect = signal(false);
   private readonly sheetRef = viewChild(BottomSheet);
 
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  /** Pedido de abrir "Trocar a chave" assim que o status chegar (ver `ASAAS_OPEN_KEY_PARAM`). */
+  private openKeyOnLoad = false;
+
   ngOnInit(): void {
+    this.openKeyOnLoad =
+      this.route.snapshot.queryParamMap.get(ASAAS_OPEN_KEY_PARAM) === ASAAS_OPEN_KEY_VALUE;
     this.service.forgetOverview();
     this.loadAll();
+  }
+
+  /**
+   * Abre a folha da chave uma vez, se pedida pela URL, e tira o parâmetro (recarregar a página
+   * não reabre). Desligado não precisa: o campo já está na página. Só leitura não troca chave.
+   */
+  private consumeOpenKeyRequest(connected: boolean): void {
+    if (!this.openKeyOnLoad) return;
+    this.openKeyOnLoad = false;
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { [ASAAS_OPEN_KEY_PARAM]: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+    if (connected && !this.readOnly) this.openChangeKey();
   }
 
   protected loadAll(): void {
@@ -499,6 +565,7 @@ export class AsaasIntegration implements OnInit {
       next: (s) => {
         this.statusLoaded.set(true);
         if (s.connected) this.loadOverview();
+        this.consumeOpenKeyRequest(s.connected);
       },
       error: (err: HttpErrorResponse) => {
         this.apiErrors.claim(err);
