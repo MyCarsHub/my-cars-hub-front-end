@@ -159,8 +159,10 @@ export interface PlanChangePreview {
   /** `null` sem desconto ativo. */
   discountAfterChange: 'KEPT' | 'LOST' | null;
   vehicleCount: number | null;
-  /** `null` também quando o plano de destino não tem teto. */
+  /** Teto do PLANO de destino, sem bônus. `null` também quando o plano de destino não tem teto. */
   targetVehicleLimit: number | null;
+  /** Bônus de veículos que segue valendo no plano de destino (01/12/2026); nulo/ausente sem bônus. */
+  targetVehicleBonus?: number | null;
   fleetOverLimit: boolean | null;
 }
 
@@ -218,7 +220,15 @@ export interface BillingSummary {
     vehicleLimit: number | null;
     contactOnly: boolean;
   } | null;
-  usage: { vehicles: number; vehicleLimit: number | null };
+  usage: {
+    vehicles: number;
+    /** Teto do PLANO, sem bônus. */
+    vehicleLimit: number | null;
+    /** Veículos bônus dados pelo admin que valem agora (01/12/2026); nulo/ausente sem bônus. */
+    bonusVehicles?: number | null;
+    /** Último dia do bônus (`yyyy-MM-dd`); nulo quando vale até o admin tirar. */
+    bonusEndsAt?: string | null;
+  };
   trialEndsAt: string | null;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;

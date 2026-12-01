@@ -7,6 +7,7 @@ import {
   AdminCompanyDetail,
   AdminCompanyListItem,
   AdminCompanyStatus,
+  AdminVehicleBonus,
 } from '../../types/admin-company.types';
 import type { CompanyEngagement, CompanySegment, SegmentCounts } from '../../types/admin-segments.types';
 
@@ -201,6 +202,12 @@ export class AdminCompaniesService {
     this._companies.update((list) => list.map((c) => (c.id === id ? { ...c, engagement } : c)));
     const detail = this._detail();
     if (detail?.id === id) this._detail.set({ ...detail, engagement });
+  }
+
+  /** Depois de dar, trocar ou tirar o bônus de veículos: o detalhe aberto troca sem recarregar. */
+  patchVehicleBonus(id: string, vehicleBonus: AdminVehicleBonus | null): void {
+    const detail = this._detail();
+    if (detail?.id === id) this._detail.set({ ...detail, vehicleBonus });
   }
 
   clearDetail(): void {

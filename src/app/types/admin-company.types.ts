@@ -101,6 +101,11 @@ export interface AdminCompanySubscriptionSnapshot {
   discountCents?: number | null;
   /** FEAT-0480 — DERIVADO, só Stripe; nulo nos demais casos. */
   paymentMethod?: 'PIX' | 'CARD' | null;
+  /**
+   * Teto de veículos do PLANO, sem bônus (01/12/2026). `null` = plano sem teto (ou sem plano);
+   * ausente (`undefined`) = backend anterior ao campo.
+   */
+  vehicleLimit?: number | null;
 }
 
 export interface AdminCompanyMember {
@@ -308,6 +313,27 @@ export interface AdminCompanyDetail {
   activity?: PagedResponse<ActivityItem> | null;
   /** Rastreio de canal: a mesma origem da lista. */
   acquisition?: CompanyAcquisition | null;
+  /** Veículos bônus dados pelo admin (01/12/2026); nulo sem bônus. Opcional: backend anterior não envia. */
+  vehicleBonus?: AdminVehicleBonus | null;
+  /**
+   * Veículos que ocupam vaga no teto: a MESMA contagem da trava de cadastro (não vendidos, ou
+   * vendidos ainda alugados; arquivados contam). Ausente em backend anterior ao campo.
+   */
+  vehicleSlotsUsed?: number;
+}
+
+/**
+ * Veículos a mais por cima do teto do plano, dados pelo admin da plataforma. Soma ao plano e continua
+ * somando se a empresa mudar de plano. `endsAt` nulo = vale até alguém tirar.
+ */
+export interface AdminVehicleBonus {
+  quantity: number;
+  /** `yyyy-MM-dd` (último dia em que vale) ou nulo. */
+  endsAt: string | null;
+  reason: string | null;
+  grantedAt: string | null;
+  /** Falso depois de `endsAt`: o registro fica, o limite volta ao do plano. */
+  active: boolean;
 }
 
 /**

@@ -26,6 +26,7 @@ import { SegmentedTabs } from '../../components/core/segmented-tabs/segmented-ta
 import { BillingChipTonePipe } from './billing-chip-tone.pipe';
 import { ApiErrorService } from '../../services/api-error.service';
 import { PLAN_CAPACITY, PlanTier } from '../../utils/plan-limits';
+import { activeBonus, bonusDay, vehicleUsageBar, vehicleUsageText } from '../../utils/vehicle-bonus';
 import { PLAN_TIER_ORDER, planTierOf } from '../../utils/plan-features';
 import { PLAN_COPY, planRows } from '../../utils/plan-grid-copy';
 import {
@@ -1834,16 +1835,35 @@ export class Billing implements OnInit, OnDestroy {
     return Math.max(0, Math.min(100, (left / total) * 100));
   });
 
+  /**
+   * Uso de veículos. `limit` é o teto do PLANO; `bonus` são os veículos bônus que o admin deu e
+   * valem agora (zero sem bônus). A barra mede sobre plano + bônus: `pct` é o que está em uso e
+   * `bonusPct` a faixa do bônus ainda livre. `bonusUntil` é "31/03/2027", ou nulo sem data de fim.
+   */
   protected readonly usage = computed(() => {
     const sum = this.summary();
     if (!sum) return null;
     const limit = sum.usage.vehicleLimit ?? sum.plan?.vehicleLimit ?? null;
     if (limit == null) return null;
+    const bonus = activeBonus(sum.usage.bonusVehicles);
+    const bar = vehicleUsageBar(sum.usage.vehicles, limit, bonus);
     return {
       vehicles: sum.usage.vehicles,
       limit,
-      pct: Math.max(0, Math.min(100, limit > 0 ? (sum.usage.vehicles / limit) * 100 : 0)),
+      bonus,
+      total: bar.total,
+      pct: bar.usedPct,
+      bonusPct: bar.bonusPct,
+      bonusUntil: bonus > 0 ? bonusDay(sum.usage.bonusEndsAt) : null,
     };
+  });
+
+  /** Subtítulo de "Mudar de plano": "Você usa 25 de 25 veículos do Pro + 5 bônus." */
+  protected readonly plansSubtitle = computed(() => {
+    const u = this.usage();
+    if (!u) return null;
+    const bonus = u.bonus > 0 ? ` + ${u.bonus} bônus` : '';
+    return `Você usa ${u.vehicles} de ${u.limit} veículos do ${this.planName()}${bonus}.`;
   });
 
   protected readonly trialEnd = computed(() =>
@@ -1865,6 +1885,8 @@ export class Billing implements OnInit, OnDestroy {
   protected readonly trialVehicleLimit = computed(
     () => this.summary()?.usage.vehicleLimit ?? PLAN_CAPACITY.TRIAL.vehicles,
   );
+  /** Bônus de veículos que vale no teste (zero sem bônus). */
+  protected readonly trialVehicleBonus = computed(() => activeBonus(this.summary()?.usage.bonusVehicles));
 
   protected readonly cycleLabel = computed(() => {
     const period = this.summary()?.plan?.period ?? this.currentPlan()?.period ?? 'MONTHLY';
@@ -2001,7 +2023,7 @@ export class Billing implements OnInit, OnDestroy {
           {
             cls: 'now',
             date: `Hoje, ${formatDayMonth(now)}`,
-            label: u ? `${u.vehicles} de ${u.limit} veículos` : 'Plano ativo',
+            label: u ? `${vehicleUsageText(u.vehicles, u.limit, u.bonus)} veículos` : 'Plano ativo',
           },
           { cls: '', date: dayMonth, label: ending ? 'Fim do acesso' : 'Próxima cobrança' },
         ],

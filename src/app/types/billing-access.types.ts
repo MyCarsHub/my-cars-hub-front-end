@@ -22,6 +22,7 @@ export interface AccessStatusPlan {
   name: string;
   period: PlanPeriod;
   price: number;
+  /** Teto EFETIVO: plano + bônus de veículos que vale agora (01/12/2026). */
   maxVehicles: number | null;
   maxDrivers: number | null;
 }
