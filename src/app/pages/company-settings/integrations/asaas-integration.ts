@@ -29,16 +29,20 @@ import { formatDayMonth, parseServerTime } from '../../../utils/server-time';
 import { AsaasIntegrationService } from './asaas-integration.service';
 import { AsaasIcon, AsaasIconName } from './asaas-integration.icons';
 import {
+  ASAAS_ACCOUNT_CODES,
   ASAAS_SWITCH_CODES,
+  AsaasAccountChange,
   AsaasEnvironment,
   AsaasIntegrationStatus,
   AsaasReceipt,
+  ConnectAsaasRequest,
 } from './asaas-integration.types';
 import {
   cardFeeLabel,
   centsParts,
   checkAsaasKey,
   currentMonthName,
+  fullDate,
   dayLabel,
   formatCents,
   noticeLabel,
@@ -56,7 +60,7 @@ const ASAAS_KEYS_URL = 'https://www.asaas.com/customerApiAccessToken/index';
 /** Página inicial do Asaas: a criação de conta parte dela. */
 const ASAAS_SIGNUP_URL = 'https://www.asaas.com/';
 
-type Sheet = 'menu' | 'confirm-switch' | 'change-key' | 'how-to';
+type Sheet = 'menu' | 'confirm-switch' | 'change-key' | 'how-to' | 'confirm-account';
 type PageState = 'loading' | 'error' | 'denied' | 'empty' | 'data';
 
 interface FlowStep {
@@ -79,6 +83,29 @@ interface ReceiptView {
   when: string;
   amount: string;
   rentalId: string | null;
+}
+
+/** V170 — a folha "Essa chave é de outra conta". */
+interface AccountChangeView {
+  currentName: string;
+  currentDoc: string | null;
+  newName: string;
+  newDoc: string | null;
+  /** O segundo ponto: quem fica na conta de agora. Negrito + resto da frase. */
+  stayingBold: string;
+  stayingRest: string;
+}
+
+/** V170 — card "Conta anterior". */
+interface PreviousAccountView {
+  retired: boolean;
+  name: string;
+  doc: string | null;
+  rentals: number;
+  openCharges: number;
+  lastDue: string | null;
+  retiredNote: string;
+  linkLabel: string;
 }
 
 interface FeeView {
@@ -401,6 +428,30 @@ export class AsaasIntegration implements OnInit {
   });
   protected readonly feesPaidLabel = `Pagas em ${this.monthName}`;
 
+  // ------------------------------------------------------- conta anterior (V170)
+  /**
+   * Card "Conta anterior", direto do `previousAccount` do status. Ausente = a empresa nunca
+   * trocou de conta: nada aparece. O saldo da anterior não vem no contrato, então a linha
+   * "Saldo" do desenho não existe aqui (não se inventa número).
+   */
+  protected readonly previousAccount = computed<PreviousAccountView | null>(() => {
+    const p = this.status()?.previousAccount;
+    if (!p) return null;
+    const testes = p.environment === 'SANDBOX' ? 'Testes' : null;
+    const doc = [p.accountDocumentMasked?.trim() || null, testes].filter(Boolean).join(' · ');
+    const at = p.status === 'RETIRED' ? parseServerTime(p.statusChangedAt) : null;
+    return {
+      retired: p.status === 'RETIRED',
+      name: p.accountName?.trim() || 'Conta anterior',
+      doc: doc || null,
+      rentals: p.rentals,
+      openCharges: p.openCharges,
+      lastDue: p.lastDueDate ? fullDate(p.lastDueDate) : null,
+      retiredNote: `A última cobrança foi paga e ela desligou sozinha${at ? ` em ${formatDayMonth(at)}` : ''}. Nada mais cobra nela.`,
+      linkLabel: p.rentals === 1 ? 'Ver o aluguel' : `Ver os ${p.rentals} aluguéis`,
+    };
+  });
+
   // ------------------------------------------------------------- ambiente
   protected readonly showEnvironment = computed(
     () => this.isAdmin && this.connected() && Array.isArray(this.status()?.environments),
@@ -421,6 +472,14 @@ export class AsaasIntegration implements OnInit {
   private readonly keyValue = toSignal(this.keyControl.valueChanges, { initialValue: '' });
   protected readonly keyCheck = computed(() => checkAsaasKey(this.keyValue(), this.isAdmin));
   protected readonly connectError = signal<string | null>(null);
+
+  // ------------------------------------------------- troca de conta (V170)
+  /** O pedido que voltou 409 de confirmação: a segunda chamada repete o corpo com a confirmação. */
+  private pendingConnect: ConnectAsaasRequest | null = null;
+  /** De qual folha a confirmação veio: "Voltar" devolve a pessoa para ela, com a chave colada. */
+  private confirmFrom: Sheet | null = null;
+  protected readonly accountChange = signal<AccountChangeView | null>(null);
+  protected readonly accountChangeError = signal<string | null>(null);
 
   // ---------------------------------------------------------------- folhas
   protected readonly sheet = signal<Sheet | null>(null);
@@ -492,7 +551,8 @@ export class AsaasIntegration implements OnInit {
     if (!check.ok || !check.environment) return;
     const environment = check.environment;
     this.connectError.set(null);
-    this.service.connect({ accessToken: this.keyControl.value.trim(), environment }).subscribe({
+    const request: ConnectAsaasRequest = { accessToken: this.keyControl.value.trim(), environment };
+    this.service.connect(request).subscribe({
       next: (status) => {
         const storedInactive =
           status.activeEnvironment !== undefined && status.activeEnvironment !== environment;
@@ -515,6 +575,13 @@ export class AsaasIntegration implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         this.apiErrors.claim(err);
+        const change = this.accountChangeOf(err);
+        if (change) {
+          // V170: a chave é de OUTRA conta. Nada mudou ainda: a folha mostra a troca e só
+          // "Trocar de conta" repete o pedido com a confirmação.
+          this.openAccountChange(request, change);
+          return;
+        }
         this.connectError.set(
           err.status === 400
             ? 'O Asaas não aceitou essa chave. Confira se copiou a chave inteira.'
@@ -522,6 +589,75 @@ export class AsaasIntegration implements OnInit {
         );
       },
     });
+  }
+
+  // ------------------------------------------------- troca de conta (V170)
+  /** O 409 `ASAAS_ACCOUNT_CHANGE_NEEDS_CONFIRMATION` com os números; qualquer outro, `null`. */
+  private accountChangeOf(err: HttpErrorResponse): AsaasAccountChange | null {
+    if (err.status !== 409) return null;
+    if (parseApiError(err).code !== ASAAS_ACCOUNT_CODES.needsConfirmation) return null;
+    const body = err.error as { accountChange?: AsaasAccountChange | null } | null;
+    return body && typeof body === 'object' && body.accountChange ? body.accountChange : null;
+  }
+
+  private openAccountChange(request: ConnectAsaasRequest, c: AsaasAccountChange): void {
+    this.pendingConnect = request;
+    this.confirmFrom = this.sheet();
+    this.accountChangeError.set(null);
+    const staying =
+      c.rentalsStaying > 0
+        ? c.rentalsStaying === 1
+          ? { bold: 'O aluguel em andamento', rest: 'continua' }
+          : { bold: `Os ${c.rentalsStaying} aluguéis em andamento`, rest: 'continuam' }
+        : c.openCharges === 1
+          ? { bold: 'A cobrança aberta', rest: 'continua' }
+          : { bold: `As ${c.openCharges} cobranças abertas`, rest: 'continuam' };
+    this.accountChange.set({
+      currentName: c.currentAccountName?.trim() || 'Conta de hoje',
+      currentDoc: c.currentAccountDocumentMasked?.trim() || null,
+      newName: c.newAccountName?.trim() || 'Conta da chave nova',
+      newDoc: c.newAccountDocumentMasked?.trim() || null,
+      stayingBold: staying.bold,
+      stayingRest: ` ${staying.rest} na conta de agora até terminar, com renovação, ajuste e caução.`,
+    });
+    this.sheet.set('confirm-account');
+  }
+
+  /** "Trocar de conta": o mesmo pedido, agora com `confirmAccountChange: true`. */
+  protected confirmAccountChange(): void {
+    const request = this.pendingConnect;
+    if (this.readOnly || !request || this.saving()) return;
+    this.accountChangeError.set(null);
+    this.service.connect({ ...request, confirmAccountChange: true }).subscribe({
+      next: (status) => {
+        this.pendingConnect = null;
+        this.confirmFrom = null;
+        this.notifications.push(
+          status.webhookStatus === 'FAILED' ? 'warning' : 'success',
+          status.webhookStatus === 'FAILED'
+            ? 'Conta trocada, mas o aviso de pagamento não foi registrado. Veja o caminho do dinheiro.'
+            : 'Conta trocada. Aluguéis novos cobram na conta nova.',
+        );
+        this.keyControl.reset('');
+        this.closeSheet();
+        if (status.connected) this.loadOverview();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.accountChangeError.set(
+          this.apiErrors.messageFor(err, 'Não deu para trocar de conta agora. Tente de novo.'),
+        );
+      },
+    });
+  }
+
+  /** "Voltar": nada muda; volta para a folha da chave, com a chave ainda colada. */
+  protected backFromAccountChange(): void {
+    if (this.saving()) return;
+    const from = this.confirmFrom;
+    this.pendingConnect = null;
+    this.confirmFrom = null;
+    if (from === 'change-key') this.sheet.set('change-key');
+    else this.closeSheet();
   }
 
   // ---------------------------------------------------------------- menu ⋮
@@ -537,6 +673,8 @@ export class AsaasIntegration implements OnInit {
 
   protected onSheetClosed(): void {
     this.sheet.set(null);
+    this.pendingConnect = null;
+    this.confirmFrom = null;
   }
 
   /**

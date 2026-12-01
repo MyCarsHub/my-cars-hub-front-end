@@ -45,11 +45,81 @@ export interface AsaasIntegrationStatus {
   activeEnvironment?: AsaasEnvironment | null;
   /** Só PLATFORM_ADMIN: as chaves guardadas, uma por ambiente. */
   environments?: AsaasEnvironmentCredential[];
+  /**
+   * V170 — card "Conta anterior". Ausente quando a empresa nunca trocou de conta (a resposta
+   * das demais empresas é a de antes).
+   */
+  previousAccount?: AsaasPreviousAccount;
+}
+
+/** V170 — `PREVIOUS` ainda atende aluguéis; `RETIRED` saiu sozinha (aparece por 30 dias). */
+export type AsaasPreviousAccountStatus = 'PREVIOUS' | 'RETIRED';
+
+/** V170 — `AsaasPreviousAccountDto`. Documento só mascarado; nunca a chave. */
+export interface AsaasPreviousAccount {
+  status: AsaasPreviousAccountStatus;
+  environment: AsaasEnvironment;
+  accountName: string | null;
+  accountDocumentMasked: string | null;
+  /** Quando virou a anterior (PREVIOUS) ou saiu (RETIRED); UTC sem sufixo. */
+  statusChangedAt: string | null;
+  /** Aluguéis que ainda cobram nela (0 quando RETIRED). */
+  rentals: number;
+  /** Cobranças em aberto nela (0 quando RETIRED). */
+  openCharges: number;
+  /** `yyyy-MM-dd`: último vencimento em aberto nela; `null` sem nenhum. */
+  lastDueDate: string | null;
 }
 
 export interface ConnectAsaasRequest {
   accessToken: string;
   environment: AsaasEnvironment;
+  /**
+   * V170 — segunda chamada da troca de conta: confirma que a chave é de OUTRA conta. Ausente na
+   * primeira (o servidor responde 409 `ASAAS_ACCOUNT_CHANGE_NEEDS_CONFIRMATION` com os números).
+   */
+  confirmAccountChange?: boolean;
+}
+
+/** V170 — `AsaasAccountChangeDto`: o que a folha de confirmação da troca de conta mostra. */
+export interface AsaasAccountChange {
+  currentAccountName: string | null;
+  currentAccountDocumentMasked: string | null;
+  newAccountName: string | null;
+  newAccountDocumentMasked: string | null;
+  rentalsStaying: number;
+  openCharges: number;
+  /** `yyyy-MM-dd` ou `null`. */
+  lastDueDate: string | null;
+  /** `null` quando o Asaas não respondeu. */
+  currentBalanceCents: number | null;
+}
+
+/** V170 — corpo do 409 de confirmação (`AsaasAccountChangeConflictDto`). */
+export interface AsaasAccountChangeConflict {
+  code: string;
+  message: string | null;
+  accountChange: AsaasAccountChange | null;
+}
+
+/** V170 — códigos dos 409 da troca de conta (`POST .../asaas`). */
+export const ASAAS_ACCOUNT_CODES = {
+  needsConfirmation: 'ASAAS_ACCOUNT_CHANGE_NEEDS_CONFIRMATION',
+  previousStillOpen: 'ASAAS_PREVIOUS_ACCOUNT_STILL_OPEN',
+  checkInconclusive: 'ASAAS_ACCOUNT_CHECK_INCONCLUSIVE',
+  openCharges: 'ASAAS_ACCOUNT_CHANGE_OPEN_CHARGES',
+  concurrentChange: 'ASAAS_CONCURRENT_CHANGE',
+} as const;
+
+/** V170 — `RentalAsaasAccountDto`: em qual conta Asaas o aluguel recebe. */
+export type RentalAsaasAccountKind = 'CURRENT' | 'PREVIOUS' | 'RETIRED';
+
+export interface RentalAsaasAccount {
+  /** Só mostrar a linha quando `true`: com uma conta só, é sempre a atual. */
+  companyHasTwoAccounts: boolean;
+  account: RentalAsaasAccountKind;
+  accountName: string | null;
+  accountDocumentMasked: string | null;
 }
 
 /** Códigos do `PUT .../active-environment` (corpo `code` do erro). */

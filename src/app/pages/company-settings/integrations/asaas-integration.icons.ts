@@ -15,7 +15,11 @@ export type AsaasIconName =
   | 'key'
   | 'help'
   | 'plug'
-  | 'wa';
+  | 'wa'
+  | 'plus'
+  | 'clock'
+  | 'power'
+  | 'arrow-down';
 
 /**
  * Ícones da página do Asaas (os mesmos do desenho aprovado). Decorativos: o texto ao
@@ -89,6 +93,20 @@ export type AsaasIconName =
       }
       @case ('plug') {
         <svg:path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8z" stroke-width="1.8" />
+      }
+      @case ('plus') {
+        <svg:path d="M12 5v14M5 12h14" stroke-width="2.2" />
+      }
+      @case ('clock') {
+        <svg:circle cx="12" cy="12" r="9" />
+        <svg:path d="M12 7v5l3 2" />
+      }
+      @case ('power') {
+        <svg:path d="M12 3v9" />
+        <svg:path d="M6.3 7.3a8 8 0 1 0 11.4 0" />
+      }
+      @case ('arrow-down') {
+        <svg:path d="M12 5v14M6 13l6 6 6-6" />
       }
       @case ('wa') {
         <svg:path

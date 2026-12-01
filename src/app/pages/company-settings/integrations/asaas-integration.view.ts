@@ -139,6 +139,11 @@ export function shortDate(isoDay: string): string {
   return `${isoDay.slice(8, 10)}/${isoDay.slice(5, 7)}`;
 }
 
+/** `yyyy-MM-dd` → `dd/MM/yyyy`, sem passar por `Date` (dia de calendário, sem fuso). */
+export function fullDate(isoDay: string): string {
+  return `${isoDay.slice(8, 10)}/${isoDay.slice(5, 7)}/${isoDay.slice(0, 4)}`;
+}
+
 /** `2026-11-26T11:22:00` → `hoje, 11:22` (sem hora quando ela não veio). */
 export function noticeLabel(isoDateTime: string, now: Date = new Date()): string {
   const day = dayLabel(isoDateTime, now).toLowerCase();
