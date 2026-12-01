@@ -25,7 +25,8 @@ export const VEHICLE_BONUS_MIN = 1;
 export const VEHICLE_BONUS_MAX = 500;
 /** Bônus sugerido ao abrir a folha sem bônus. */
 const VEHICLE_BONUS_DEFAULT = 5;
-const REASON_MAX = 255;
+/** O mesmo teto do servidor (`VehicleBonusRequestDto.MAX_REASON_LENGTH`). */
+const REASON_MAX = 200;
 
 const FIELD =
   'w-full min-h-12 rounded-xl border border-edge-field bg-surface px-3 text-base text-fg ' +
@@ -61,7 +62,7 @@ const FIELD =
               type="button"
               aria-label="Menos um"
               data-testid="bonus-minus"
-              class="press grid size-[52px] shrink-0 place-items-center rounded-xl bg-surface-muted text-2xl font-bold text-fg
+              class="press grid size-[52px] shrink-0 place-items-center rounded-xl border border-edge-field bg-surface text-2xl font-bold text-fg
                      disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
               [disabled]="quantity() <= min || busy()"
               (click)="step(-1)"
@@ -84,7 +85,7 @@ const FIELD =
               type="button"
               aria-label="Mais um"
               data-testid="bonus-plus"
-              class="press grid size-[52px] shrink-0 place-items-center rounded-xl bg-surface-muted text-2xl font-bold text-fg
+              class="press grid size-[52px] shrink-0 place-items-center rounded-xl border border-edge-field bg-surface text-2xl font-bold text-fg
                      disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
               [disabled]="quantity() >= max || busy()"
               (click)="step(1)"
@@ -139,7 +140,7 @@ const FIELD =
           />
         </label>
 
-        <div class="flex items-center justify-between gap-3 rounded-2xl bg-surface-muted px-4 py-3.5" data-testid="bonus-summary" aria-live="polite">
+        <div class="flex items-center justify-between gap-3 py-1" data-testid="bonus-summary" aria-live="polite">
           <span class="text-sm text-fg-subtle">Limite dela fica<br />{{ summaryLine() }}</span>
           @if (newLimit() !== null) {
             <b class="text-[26px] font-bold tabular-nums text-fg" data-testid="bonus-new-limit">{{ newLimit() }}</b>
@@ -201,8 +202,13 @@ export class VehicleBonusSheet implements OnInit {
   readonly planLabel = input<string>('plano');
   /** Teto do plano, sem bônus; nulo quando a tela não sabe. */
   readonly planLimit = input<number | null>(null);
-  /** Veículos que ela tem hoje (ativos). */
+  /** Veículos que ela tem hoje, para o texto (a contagem do teto quando o servidor manda). */
   readonly vehicles = input<number | null>(null);
+  /**
+   * Veículos que ocupam vaga no teto (`vehicleSlotsUsed`), a mesma contagem da trava. Só com ela
+   * o aviso de "tirar deixa acima do plano" sai; nula, o aviso não aparece em vez de chutar.
+   */
+  readonly slotsUsed = input<number | null>(null);
   /** Bônus que vale agora, ou nulo. */
   readonly current = input<AdminVehicleBonus | null>(null);
   /** Relógio injetável para os testes. */
@@ -302,7 +308,7 @@ export class VehicleBonusSheet implements OnInit {
   /** Só com bônus dado e a frota já acima do plano: tirar deixa a empresa acima do teto. */
   protected readonly removalWarning = computed<string | null>(() => {
     const plan = this.planLimit();
-    const vehicles = this.vehicles();
+    const vehicles = this.slotsUsed();
     if (!this.existing() || plan === null || vehicles === null || vehicles <= plan) return null;
     return (
       `Se tirar o bônus agora, ela fica com ${vehicles} carros num plano de ${plan}. ` +

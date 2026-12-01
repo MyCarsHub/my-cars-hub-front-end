@@ -264,9 +264,9 @@ app-list-group[flat] + * { margin-top: 0; }
 .upgrade-note { margin: 12px 0 0; font-size: 15px; line-height: 1.5; color: var(--color-fg-soft); }
 .upgrade-fleet { margin-top: 14px; }
 
-/* Veículos bônus (01/12/2026): "+ 5 bônus" em laranja; a barra mede plano + bônus e pinta a faixa
+/* Veículos bônus (01/12/2026): "+ 5 bônus" em texto neutro (cor só no chip); a barra mede plano + bônus e pinta a faixa
    do bônus ainda livre num tom mais leve do mesmo traço. */
-.bonus-tag { font-style: normal; font-weight: 600; color: var(--v-o-text); }
+.bonus-tag { font-style: normal; font-weight: 600; color: inherit; }
 .bar.split, .meter.split { display: flex; }
 .bar.split > i, .meter.split > i { flex: none; border-radius: 0; }
 .bar.split > i:first-child, .meter.split > i:first-child { border-radius: 9px 0 0 9px; }

@@ -31,6 +31,7 @@ const company = (
   vehicleBonus: AdminVehicleBonus | null,
   activeVehicles = 25,
   sub: { planName?: string; planCode?: string; vehicleLimit?: number | null } = {},
+  extra: { vehicleSlotsUsed?: number; omitVehicleLimit?: boolean } = {},
 ): AdminCompanyDetailDto =>
   ({
     id: 'co-1',
@@ -57,7 +58,7 @@ const company = (
       chargedCents: 10000,
       discountCents: 4990,
       paymentMethod: 'CARD',
-      vehicleLimit: sub.vehicleLimit === undefined ? 25 : sub.vehicleLimit,
+      ...(extra.omitVehicleLimit ? {} : { vehicleLimit: sub.vehicleLimit === undefined ? 25 : sub.vehicleLimit }),
     },
     members: [],
     chargeIntegration: null,
@@ -82,6 +83,7 @@ const company = (
     },
     internal: false,
     vehicleBonus,
+    ...('vehicleSlotsUsed' in extra ? { vehicleSlotsUsed: extra.vehicleSlotsUsed } : {}),
   }) as unknown as AdminCompanyDetailDto;
 
 describe('AdminCompanyDetail: veículos bônus', () => {
@@ -217,16 +219,50 @@ describe('AdminCompanyDetail: veículos bônus', () => {
       expect(squash(byTest(el, 'op-tile-of-vehicles')?.textContent)).toBe('de 40 + 5 bônus');
     });
 
-    it('nulo do servidor cai no teto do tier do plano', () => {
+    it('null do servidor é plano sem teto: sem "de N", sem cair na tabela', () => {
       const { el } = render(company(null, 25, { vehicleLimit: null }));
+      expect(byTest(el, 'op-tile-of-vehicles')).toBeNull();
+      expect(menuItem(el)).toBe('Dar veículos bônus | Veículos a mais por cima do plano');
+    });
+
+    it('campo ausente (backend anterior) cai no teto do tier do plano', () => {
+      const { el } = render(company(null, 25, {}, { omitVehicleLimit: true }));
       expect(squash(byTest(el, 'op-tile-of-vehicles')?.textContent)).toBe('de 25');
       expect(menuItem(el)).toBe('Dar veículos bônus | Pro 25 · está com 25');
     });
 
-    it('nulo e plano desconhecido: sem "de N", nada inventado', () => {
-      const { el } = render(company(null, 25, { vehicleLimit: null, planName: 'LEGADO', planCode: 'LEGADO_X' }));
+    it('ausente e plano desconhecido: sem "de N", nada inventado', () => {
+      const { el } = render(company(null, 25, { planName: 'LEGADO', planCode: 'LEGADO_X' }, { omitVehicleLimit: true }));
       expect(byTest(el, 'op-tile-of-vehicles')).toBeNull();
       expect(menuItem(el)).toBe('Dar veículos bônus | Veículos a mais por cima do plano');
+    });
+  });
+
+  describe('contagem do teto (vehicleSlotsUsed)', () => {
+    const tile = (el: HTMLElement): HTMLElement | null => el.querySelector('[data-op-tile="vehicles"]');
+
+    it('com o campo, o bloco, o "está com N" e o aviso da folha usam a contagem da trava', () => {
+      const { fixture, el } = render(company(BONUS, 20, {}, { vehicleSlotsUsed: 27 }));
+      expect(squash(tile(el)?.querySelector('span')?.textContent)).toBe('Veículos');
+      expect(squash(tile(el)?.querySelector('b')?.firstChild?.textContent)).toBe('27');
+      byTest(el, 'action-vehicle-bonus')?.click();
+      fixture.detectChanges();
+      expect(squash(byTest(el, 'bonus-remove-warning')?.textContent)).toContain('ela fica com 27 carros num plano de 25');
+    });
+
+    it('sem bônus, o "está com N" também usa a contagem da trava', () => {
+      const { el } = render(company(null, 20, {}, { vehicleSlotsUsed: 23 }));
+      expect(menuItem(el)).toBe('Dar veículos bônus | Pro 25 · está com 23');
+    });
+
+    it('sem o campo, cai nos ativos e a folha não mostra aviso', () => {
+      const { fixture, el } = render(company(BONUS, 28));
+      expect(squash(tile(el)?.querySelector('span')?.textContent)).toBe('Veículos ativos');
+      expect(squash(tile(el)?.querySelector('b')?.firstChild?.textContent)).toBe('28');
+      byTest(el, 'action-vehicle-bonus')?.click();
+      fixture.detectChanges();
+      expect(byTest(el, 'vehicle-bonus-sheet')).not.toBeNull();
+      expect(byTest(el, 'bonus-remove-warning')).toBeNull();
     });
   });
 

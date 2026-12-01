@@ -1138,6 +1138,27 @@ describe('Billing: upgrade decidido pelo servidor', () => {
       expect((byTest(el, 'upgrade-confirm') as HTMLButtonElement).disabled).toBe(false);
     });
 
+    it('com bônus de veículos, o teto diz "N + B bônus" e trava na soma', () => {
+      billing.planChangePreview.mockReturnValue(
+        of(schedule('LOWER_PLAN', { vehicleCount: 22, fleetOverLimit: true, targetVehicleBonus: 5 })),
+      );
+      const { el } = choose(STARTER);
+      const warning = textOf(el, 'upgrade-fleet');
+      expect(warning).toContain('o Starter vai até 15 + 5 bônus');
+      expect(warning).toContain('até a frota ficar abaixo de 20');
+    });
+
+    it('bônus nulo ou zero mantém a frase do plano', () => {
+      billing.planChangePreview.mockReturnValue(
+        of(schedule('LOWER_PLAN', { vehicleCount: 22, fleetOverLimit: true, targetVehicleBonus: 0 })),
+      );
+      const { el } = choose(STARTER);
+      const warning = textOf(el, 'upgrade-fleet');
+      expect(warning).toContain('o Starter vai até 15.');
+      expect(warning).toContain('abaixo de 15');
+      expect(warning).not.toContain('bônus');
+    });
+
     it('dentro do limite não avisa', () => {
       billing.planChangePreview.mockReturnValue(of(schedule('LOWER_PLAN')));
       const { el } = choose(STARTER);

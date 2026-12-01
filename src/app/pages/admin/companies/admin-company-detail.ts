@@ -645,7 +645,12 @@ export class AdminCompanyDetail implements OnInit, OnDestroy {
     const vehiclesOf =
       limit === null ? null : `de ${COUNT_FORMATTER.format(limit)}${bonus > 0 ? ` + ${bonus} bônus` : ''}`;
     return [
-      { key: 'vehicles', label: 'Veículos ativos', value: COUNT_FORMATTER.format(ops.vehicles.activeTotal), of: vehiclesOf },
+      {
+        key: 'vehicles',
+        label: this.slotsUsed() === null ? 'Veículos ativos' : 'Veículos',
+        value: COUNT_FORMATTER.format(this.activeVehicles() ?? ops.vehicles.activeTotal),
+        of: vehiclesOf,
+      },
       { key: 'drivers', label: 'Motoristas', value: COUNT_FORMATTER.format(ops.drivers.total), of: null },
       { key: 'rentals', label: 'Aluguéis ativos', value: COUNT_FORMATTER.format(ops.rentals.activeTotal), of: null },
       { key: 'contracts', label: 'Contratos', value: COUNT_FORMATTER.format(ops.contracts.total), of: null },
@@ -663,20 +668,34 @@ export class AdminCompanyDetail implements OnInit, OnDestroy {
   protected readonly bonusQuantity = computed(() => activeBonus(this.vehicleBonus()?.quantity));
 
   /**
-   * Teto de veículos do plano, SEM o bônus: `subscription.vehicleLimit` do servidor. Só quando ele
-   * vem nulo (backend anterior) a tela cai em `PLAN_CAPACITY` pelo tier do plano; plano que ela
-   * não reconhece fica sem teto, e a tela omite o "de N" em vez de inventar.
+   * Teto de veículos do plano, SEM o bônus: `subscription.vehicleLimit` do servidor; `null` é plano
+   * sem teto, e a tela omite o "de N". Só quando o campo NÃO vem (`undefined`, backend anterior) a
+   * tela cai em `PLAN_CAPACITY` pelo tier do plano; plano que ela não reconhece fica sem teto.
    */
   protected readonly planVehicleLimit = computed<number | null>(() => {
     const sub = this.detail()?.subscription;
     if (!sub) return null;
-    if (typeof sub.vehicleLimit === 'number') return sub.vehicleLimit;
+    if (sub.vehicleLimit !== undefined) return sub.vehicleLimit;
     const tier = planTierOf(sub.planName) ?? planTierOf(sub.planCode?.split('_')[0]);
     return tier ? PLAN_CAPACITY[tier].vehicles : null;
   });
 
-  /** Veículos que contam no teto: os ativos (arquivados não contam). */
-  protected readonly activeVehicles = computed(() => this.detail()?.operations?.vehicles.activeTotal ?? null);
+  /**
+   * `vehicleSlotsUsed`: a contagem que a trava de cadastro usa (não vendidos, ou vendidos ainda
+   * alugados; arquivados CONTAM). Nula quando o backend ainda não manda o campo.
+   */
+  protected readonly slotsUsed = computed(() => {
+    const slots = this.detail()?.vehicleSlotsUsed;
+    return typeof slots === 'number' ? slots : null;
+  });
+
+  /**
+   * Veículos para comparar com o teto: a contagem da trava quando o servidor manda; sem ela, os
+   * ativos (`status <> INACTIVE`), só uma aproximação (conta vendidos, ignora arquivados).
+   */
+  protected readonly activeVehicles = computed(
+    () => this.slotsUsed() ?? this.detail()?.operations?.vehicles.activeTotal ?? null,
+  );
 
   /** Chip do cabeçalho: "+5 veículos bônus". */
   protected readonly bonusChipLabel = computed(() => {

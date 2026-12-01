@@ -24,7 +24,9 @@ describe('VehicleBonusSheet', () => {
   let save: ReturnType<typeof vi.fn>;
   let remove: ReturnType<typeof vi.fn>;
 
-  function mount(opts: { current?: AdminVehicleBonus | null; vehicles?: number; planLimit?: number | null } = {}) {
+  function mount(
+    opts: { current?: AdminVehicleBonus | null; vehicles?: number; slotsUsed?: number | null; planLimit?: number | null } = {},
+  ) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [VehicleBonusSheet],
@@ -43,6 +45,7 @@ describe('VehicleBonusSheet', () => {
     fixture.componentRef.setInput('planLabel', 'Pro');
     fixture.componentRef.setInput('planLimit', opts.planLimit === undefined ? 25 : opts.planLimit);
     fixture.componentRef.setInput('vehicles', opts.vehicles ?? 25);
+    fixture.componentRef.setInput('slotsUsed', opts.slotsUsed === undefined ? (opts.vehicles ?? 25) : opts.slotsUsed);
     fixture.componentRef.setInput('current', opts.current ?? null);
     fixture.componentRef.setInput('now', NOW);
     fixture.detectChanges();
@@ -189,6 +192,7 @@ describe('VehicleBonusSheet', () => {
       expect(q<HTMLInputElement>(f, 'bonus-quantity').value).toBe('5');
       expect(q<HTMLInputElement>(f, 'bonus-ends').value).toBe('2027-03-31');
       expect(q<HTMLInputElement>(f, 'bonus-reason').value).toBe('Parceria Clube do Manolo');
+      expect(q<HTMLInputElement>(f, 'bonus-reason').maxLength).toBe(200);
       expect(q<HTMLButtonElement>(f, 'bonus-submit').textContent?.trim()).toBe('Salvar');
       expect(q(f, 'bonus-remove')?.textContent?.trim()).toBe('Tirar o bônus');
       expect(q(f, 'bonus-cancel')).toBeNull();
@@ -208,6 +212,15 @@ describe('VehicleBonusSheet', () => {
 
     it('dentro do plano, sem aviso', () => {
       expect(q(mount({ current: BONUS, vehicles: 20 }), 'bonus-remove-warning')).toBeNull();
+    });
+
+    it('o aviso usa a contagem do teto (slotsUsed), não a do texto', () => {
+      const f = mount({ current: BONUS, vehicles: 20, slotsUsed: 27 });
+      expect(q(f, 'bonus-remove-warning')?.textContent).toContain('ela fica com 27 carros num plano de 25');
+    });
+
+    it('sem a contagem do teto, nenhum aviso (não chuta)', () => {
+      expect(q(mount({ current: BONUS, vehicles: 28, slotsUsed: null }), 'bonus-remove-warning')).toBeNull();
     });
 
     it('Salvar troca o bônus com o PUT', () => {
