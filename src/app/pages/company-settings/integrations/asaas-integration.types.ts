@@ -45,11 +45,93 @@ export interface AsaasIntegrationStatus {
   activeEnvironment?: AsaasEnvironment | null;
   /** Só PLATFORM_ADMIN: as chaves guardadas, uma por ambiente. */
   environments?: AsaasEnvironmentCredential[];
+  /**
+   * V170 — card "Conta anterior". Ausente quando a empresa nunca trocou de conta (a resposta
+   * das demais empresas é a de antes).
+   */
+  previousAccount?: AsaasPreviousAccount;
+}
+
+/** V170 — `PREVIOUS` ainda atende aluguéis; `RETIRED` saiu sozinha (aparece por 30 dias). */
+export type AsaasPreviousAccountStatus = 'PREVIOUS' | 'RETIRED';
+
+/** V170 — `AsaasPreviousAccountDto`. Documento só mascarado; nunca a chave. */
+export interface AsaasPreviousAccount {
+  status: AsaasPreviousAccountStatus;
+  environment: AsaasEnvironment;
+  accountName: string | null;
+  accountDocumentMasked: string | null;
+  /** Quando virou a anterior (PREVIOUS) ou saiu (RETIRED); UTC sem sufixo. */
+  statusChangedAt: string | null;
+  /** Aluguéis que ainda cobram nela (0 quando RETIRED). */
+  rentals: number;
+  /** Cobranças em aberto nela (0 quando RETIRED). */
+  openCharges: number;
+  /** `yyyy-MM-dd`: último vencimento em aberto nela; `null` sem nenhum. */
+  lastDueDate: string | null;
+  /**
+   * Saldo dela em centavos, lido com a chave DELA. `null` quando RETIRED, quando o Asaas não
+   * respondeu a tempo ou para quem não é OWNER/MANAGER. Opcional: backend anterior não manda.
+   */
+  balanceCents?: number | null;
+  /** Até 20 aluguéis que ainda cobram nela, mais antigos primeiro (`rentals` é o total). */
+  rentalsPreview?: AsaasPreviousAccountRental[] | null;
+}
+
+/** Um aluguel que ainda cobra na conta anterior (`AsaasPreviousAccountDto.RentalItem`). */
+export interface AsaasPreviousAccountRental {
+  /** UUID do aluguel. */
+  id: string;
+  driverName: string | null;
+  plate: string | null;
 }
 
 export interface ConnectAsaasRequest {
   accessToken: string;
   environment: AsaasEnvironment;
+  /**
+   * V170 — segunda chamada da troca de conta: confirma que a chave é de OUTRA conta. Ausente na
+   * primeira (o servidor responde 409 `ASAAS_ACCOUNT_CHANGE_NEEDS_CONFIRMATION` com os números).
+   */
+  confirmAccountChange?: boolean;
+}
+
+/** V170 — `AsaasAccountChangeDto`: o que a folha de confirmação da troca de conta mostra. */
+export interface AsaasAccountChange {
+  currentAccountName: string | null;
+  currentAccountDocumentMasked: string | null;
+  newAccountName: string | null;
+  newAccountDocumentMasked: string | null;
+  rentalsStaying: number;
+  openCharges: number;
+  /** `yyyy-MM-dd` ou `null`. */
+  lastDueDate: string | null;
+  /** `null` quando o Asaas não respondeu. */
+  currentBalanceCents: number | null;
+}
+
+/**
+ * V170 — o 409 do `POST .../asaas` que pede confirmação: o corpo (`AsaasAccountChangeConflictDto`)
+ * traz `code`, `message` e `accountChange`. Os outros 409 da troca seguem pelo erro do campo.
+ */
+export const ASAAS_ACCOUNT_CHANGE_NEEDS_CONFIRMATION = 'ASAAS_ACCOUNT_CHANGE_NEEDS_CONFIRMATION';
+
+/**
+ * Query param que abre a página do Asaas já com a folha "Trocar a chave" (o aviso de troca de
+ * documento nas Configurações). Aqui, e não no componente, para quem linka não puxar a página.
+ */
+export const ASAAS_OPEN_KEY_PARAM = 'trocar';
+export const ASAAS_OPEN_KEY_VALUE = 'chave';
+
+/** V170 — `RentalAsaasAccountDto`: em qual conta Asaas o aluguel recebe. */
+export type RentalAsaasAccountKind = 'CURRENT' | 'PREVIOUS' | 'RETIRED';
+
+export interface RentalAsaasAccount {
+  /** Só mostrar a linha quando `true`: com uma conta só, é sempre a atual. */
+  companyHasTwoAccounts: boolean;
+  account: RentalAsaasAccountKind;
+  accountName: string | null;
+  accountDocumentMasked: string | null;
 }
 
 /** Códigos do `PUT .../active-environment` (corpo `code` do erro). */

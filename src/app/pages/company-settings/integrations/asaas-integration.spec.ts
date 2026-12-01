@@ -2,7 +2,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { Router, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { environment } from '../../../../environments/environment';
@@ -125,6 +125,7 @@ describe('AsaasIntegration', () => {
     token: string,
     status: AsaasIntegrationStatus,
     overview?: AsaasOverview,
+    queryParams?: Record<string, string>,
   ): Promise<void> {
     sessionStorage.setItem('token', token);
     TestBed.configureTestingModule({
@@ -134,6 +135,9 @@ describe('AsaasIntegration', () => {
         provideNoopAnimations(),
         provideHttpClient(),
         provideHttpClientTesting(),
+        ...(queryParams
+          ? [{ provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(queryParams) } } }]
+          : []),
       ],
     });
     fixture = TestBed.createComponent(AsaasIntegration);
@@ -823,6 +827,329 @@ describe('AsaasIntegration', () => {
       expect(row.querySelector('.plate')).toBeNull();
       expect(text(row)).not.toContain('null');
       expect(row.tagName).toBe('DIV');
+    });
+  });
+
+  // ------------------------------------------------- conta atual + anterior (V170)
+  describe('troca de conta: chave de outra conta (409 de confirmação)', () => {
+    const CHANGE = {
+      currentAccountName: 'Locadora Exemplo',
+      currentAccountDocumentMasked: 'CPF •••.456.789-••',
+      newAccountName: 'Locadora Exemplo LTDA',
+      newAccountDocumentMasked: 'CNPJ 12.345.678/0001-90',
+      rentalsStaying: 3,
+      openCharges: 32,
+      lastDueDate: '2027-02-14',
+      currentBalanceCents: 312000,
+    };
+    const NEEDS_CONFIRMATION = {
+      code: 'ASAAS_ACCOUNT_CHANGE_NEEDS_CONFIRMATION',
+      message: 'Essa chave é de outra conta Asaas.',
+      accountChange: CHANGE,
+    };
+    const AFTER: AsaasIntegrationStatus = {
+      ...CONNECTED,
+      previousAccount: {
+        status: 'PREVIOUS',
+        environment: 'PRODUCTION',
+        accountName: 'Locadora Exemplo',
+        accountDocumentMasked: 'CPF •••.456.789-••',
+        statusChangedAt: '2026-12-01T12:00:00',
+        rentals: 3,
+        openCharges: 32,
+        lastDueDate: '2027-02-14',
+      },
+    };
+
+    async function pasteInChangeKey(): Promise<void> {
+      await open(OWNER_TOKEN, CONNECTED, FULL);
+      q<HTMLButtonElement>('asaas-menu')!.click();
+      await settle();
+      q<HTMLButtonElement>('asaas-menu-key')!.click();
+      await settle();
+      await typeKey(PROD_KEY);
+      q<HTMLButtonElement>('asaas-connect')!.click();
+      const first = http.expectOne({ method: 'POST', url: BASE });
+      // a primeira chamada só pergunta: sem a confirmação no corpo
+      expect(first.request.body).toEqual({ accessToken: PROD_KEY, environment: 'PRODUCTION' });
+      first.flush(NEEDS_CONFIRMATION, { status: 409, statusText: 'Conflict' });
+      await settle();
+    }
+
+    it('o 409 abre a folha "Essa chave é de outra conta" com as duas contas e os três pontos', async () => {
+      await pasteInChangeKey();
+      expect(q('asaas-account-change')).not.toBeNull();
+      expect(text(host())).toContain('Essa chave é de outra conta');
+      expect(text(q('asaas-account-current'))).toContain('Locadora Exemplo');
+      expect(text(q('asaas-account-current'))).toContain('CPF •••.456.789-••');
+      expect(text(q('asaas-account-new'))).toContain('Locadora Exemplo LTDA');
+      expect(text(q('asaas-account-new'))).toContain('CNPJ 12.345.678/0001-90');
+      expect(text(q('asaas-account-staying'))).toContain('Os 3 aluguéis em andamento continuam na conta de agora');
+      expect(text(host())).toContain('Aluguéis novos cobram na conta nova.');
+      expect(text(host())).toContain('vira Conta anterior e desliga sozinha');
+      // nada de erro: a troca ainda não foi pedida
+      expect(q('asaas-connect-error')).toBeNull();
+      expect(q('asaas-key')).toBeNull();
+      expect(toasts()).toEqual([]);
+    });
+
+    it('"Trocar de conta" repete o pedido com confirmAccountChange=true e mostra a conta anterior', async () => {
+      await pasteInChangeKey();
+      q<HTMLButtonElement>('asaas-account-confirm')!.click();
+      const second = http.expectOne({ method: 'POST', url: BASE });
+      expect(second.request.body).toEqual({
+        accessToken: PROD_KEY,
+        environment: 'PRODUCTION',
+        confirmAccountChange: true,
+      });
+      second.flush(AFTER);
+      http.expectOne(OVERVIEW).flush(FULL);
+      await settle();
+      expect(toasts()).toContainEqual({
+        kind: 'success',
+        message: 'Conta trocada. Aluguéis novos cobram na conta nova.',
+      });
+      expect(q('asaas-previous')).not.toBeNull();
+      await new Promise((resolve) => setTimeout(resolve, 260));
+      await settle();
+      expect(q('asaas-account-change')).toBeNull();
+    });
+
+    it('toque duplo em "Trocar de conta": um POST só', async () => {
+      await pasteInChangeKey();
+      const confirm = q<HTMLButtonElement>('asaas-account-confirm')!;
+      // sem detectChanges entre os toques: o botão ainda não está desabilitado, quem segura é a guarda
+      confirm.click();
+      confirm.click();
+      const posts = http.match({ method: 'POST', url: BASE });
+      expect(posts.length).toBe(1);
+      posts[0].flush(AFTER);
+      http.expectOne(OVERVIEW).flush(FULL);
+      await settle();
+      await new Promise((resolve) => setTimeout(resolve, 260));
+      await settle();
+    });
+
+    it('"Voltar" não chama nada e devolve a folha da chave, com a chave colada', async () => {
+      await pasteInChangeKey();
+      q<HTMLButtonElement>('asaas-account-back')!.click();
+      await settle();
+      http.expectNone({ method: 'POST', url: BASE });
+      expect(q('asaas-account-change')).toBeNull();
+      expect(q<HTMLInputElement>('asaas-key')!.value).toBe(PROD_KEY);
+    });
+
+    it('a confirmação recusada (409 de outro código) fica na folha, com a mensagem do servidor', async () => {
+      await pasteInChangeKey();
+      q<HTMLButtonElement>('asaas-account-confirm')!.click();
+      http
+        .expectOne({ method: 'POST', url: BASE })
+        .flush(
+          { code: 'ASAAS_PREVIOUS_ACCOUNT_STILL_OPEN', message: 'A conta anterior ainda tem cobranças.' },
+          { status: 409, statusText: 'Conflict' },
+        );
+      await settle();
+      expect(q('asaas-account-change')).not.toBeNull();
+      expect(text(q('asaas-account-change-error'))).toContain('A conta anterior ainda tem cobranças.');
+    });
+
+    it('outro 409 na primeira chamada não abre a folha: vira o erro do campo, como antes', async () => {
+      await open(OWNER_TOKEN, CONNECTED, FULL);
+      q<HTMLButtonElement>('asaas-menu')!.click();
+      await settle();
+      q<HTMLButtonElement>('asaas-menu-key')!.click();
+      await settle();
+      await typeKey(PROD_KEY);
+      q<HTMLButtonElement>('asaas-connect')!.click();
+      http
+        .expectOne({ method: 'POST', url: BASE })
+        .flush(
+          { code: 'ASAAS_ACCOUNT_CHECK_INCONCLUSIVE', message: 'Não deu para conferir a conta agora.' },
+          { status: 409, statusText: 'Conflict' },
+        );
+      await settle();
+      expect(q('asaas-account-change')).toBeNull();
+      expect(text(q('asaas-connect-error'))).toContain('Não deu para conferir a conta agora.');
+    });
+  });
+
+  describe('card "Conta anterior" (previousAccount do status)', () => {
+    const PREVIOUS: AsaasIntegrationStatus = {
+      ...CONNECTED,
+      previousAccount: {
+        status: 'PREVIOUS',
+        environment: 'PRODUCTION',
+        accountName: 'Locadora Exemplo',
+        accountDocumentMasked: 'CPF •••.456.789-••',
+        statusChangedAt: '2026-12-01T12:00:00',
+        rentals: 3,
+        openCharges: 32,
+        lastDueDate: '2027-02-14',
+      },
+    };
+
+    it('Asaas desligado, mas a anterior ainda cobrando: o card aparece no estado desligado', async () => {
+      await open(OWNER_TOKEN, { ...NOT_CONNECTED, previousAccount: PREVIOUS.previousAccount });
+      expect(q('asaas-key')).not.toBeNull(); // estado desligado, com os passos
+      expect(q('asaas-previous')).not.toBeNull();
+      expect(text(q('asaas-previous-chip'))).toContain('Terminando');
+    });
+
+    it('sem previousAccount (empresa que nunca trocou): o card não existe', async () => {
+      await open(OWNER_TOKEN, CONNECTED, FULL);
+      expect(q('asaas-previous')).toBeNull();
+    });
+
+    it('PREVIOUS: "Terminando", a conta, os números, a nota e "Ver os 3 aluguéis"', async () => {
+      await open(OWNER_TOKEN, PREVIOUS, FULL);
+      const card = q('asaas-previous')!;
+      expect(card).not.toBeNull();
+      expect(text(q('asaas-previous-chip'))).toContain('Terminando');
+      expect(text(card)).toContain('Locadora Exemplo');
+      expect(text(card)).toContain('CPF •••.456.789-••');
+      const rows = Array.from(q('asaas-previous-numbers')!.children).map((row) =>
+        Array.from(row.children).map((cell) => text(cell).trim()),
+      );
+      // o saldo da anterior não vem no contrato: a linha "Saldo" não é inventada
+      expect(rows).toEqual([
+        ['Aluguéis terminando nela', '3'],
+        ['Cobranças abertas', '32'],
+        ['Última vence', '14/02/2027'],
+      ]);
+      expect(text(q('asaas-previous-note'))).toContain('desliga sozinha');
+      const link = q<HTMLAnchorElement>('asaas-previous-rentals')!;
+      expect(text(link)).toContain('Ver os 3 aluguéis');
+      expect(link.getAttribute('href')).toBe('/alugueis?status=ACTIVE');
+    });
+
+    it('sem vencimento em aberto e um aluguel só: some "Última vence", e o link fica no singular', async () => {
+      await open(OWNER_TOKEN, {
+        ...PREVIOUS,
+        previousAccount: { ...PREVIOUS.previousAccount!, rentals: 1, lastDueDate: null },
+      }, FULL);
+      expect(text(q('asaas-previous-numbers'))).not.toContain('Última vence');
+      expect(text(q('asaas-previous-rentals'))).toContain('Ver o aluguel');
+    });
+
+    it('RETIRED: "Desligada", sem números nem link', async () => {
+      await open(OWNER_TOKEN, {
+        ...PREVIOUS,
+        previousAccount: {
+          ...PREVIOUS.previousAccount!,
+          status: 'RETIRED',
+          rentals: 0,
+          openCharges: 0,
+          lastDueDate: null,
+          statusChangedAt: '2026-12-20T15:00:00',
+        },
+      }, FULL);
+      expect(text(q('asaas-previous-chip'))).toContain('Desligada');
+      expect(q('asaas-previous-numbers')).toBeNull();
+      expect(q('asaas-previous-rentals')).toBeNull();
+      expect(text(q('asaas-previous-note'))).toContain('desligou sozinha em 20/12');
+    });
+  });
+
+  describe('conta anterior: saldo e aluguéis (rentalsPreview)', () => {
+    const WITH_PREVIEW: AsaasIntegrationStatus = {
+      ...CONNECTED,
+      previousAccount: {
+        status: 'PREVIOUS',
+        environment: 'PRODUCTION',
+        accountName: 'Locadora Exemplo',
+        accountDocumentMasked: 'CPF •••.456.789-••',
+        statusChangedAt: '2026-12-01T12:00:00',
+        rentals: 3,
+        openCharges: 32,
+        lastDueDate: '2027-02-14',
+        balanceCents: 312000,
+        rentalsPreview: [
+          { id: '11111111-1111-1111-1111-111111111111', driverName: 'Rafael Souza', plate: 'TES2T02' },
+          { id: '22222222-2222-2222-2222-222222222222', driverName: 'Ana Lima', plate: 'QWE1R23' },
+          { id: '33333333-3333-3333-3333-333333333333', driverName: 'Bruno Alves', plate: null },
+        ],
+      },
+    };
+
+    it('saldo lido: linha "Saldo" com o valor; null: a linha some', async () => {
+      await open(OWNER_TOKEN, WITH_PREVIEW, FULL);
+      expect(text(q('asaas-previous-balance'))).toContain('Saldo');
+      expect(text(q('asaas-previous-balance'))).toContain('R$ 3.120,00');
+      TestBed.resetTestingModule();
+      await open(
+        OWNER_TOKEN,
+        { ...WITH_PREVIEW, previousAccount: { ...WITH_PREVIEW.previousAccount!, balanceCents: null } },
+        FULL,
+      );
+      expect(q('asaas-previous-balance')).toBeNull();
+    });
+
+    it('"Ver os 3 aluguéis" com os dois primeiros nomes; abre a folha com placa e motorista, cada um leva ao aluguel', async () => {
+      await open(OWNER_TOKEN, WITH_PREVIEW, FULL);
+      const link = q<HTMLButtonElement>('asaas-previous-rentals')!;
+      expect(text(link)).toContain('Ver os 3 aluguéis');
+      expect(text(link)).toContain('Rafael Souza, Ana Lima e mais 1');
+      link.click();
+      await settle();
+      const rows = Array.from(host().querySelectorAll<HTMLAnchorElement>('[data-testid="asaas-previous-rental"]'));
+      expect(rows.map((r) => text(r).trim())).toEqual([
+        expect.stringContaining('Rafael Souza'),
+        expect.stringContaining('Ana Lima'),
+        expect.stringContaining('Bruno Alves'),
+      ]);
+      expect(rows[0].querySelector('.plate')?.getAttribute('aria-label')).toBe('Placa TES2T02');
+      expect(rows[2].querySelector('.plate')).toBeNull();
+      expect(rows[1].getAttribute('href')).toBe('/alugueis/22222222-2222-2222-2222-222222222222');
+      // a lista curta cobre o total: nada de "E mais"
+      expect(q('asaas-previous-rentals-more')).toBeNull();
+    });
+
+    it('total maior que a lista curta: "E mais N" leva à lista de aluguéis', async () => {
+      await open(
+        OWNER_TOKEN,
+        { ...WITH_PREVIEW, previousAccount: { ...WITH_PREVIEW.previousAccount!, rentals: 25 } },
+        FULL,
+      );
+      const link = q<HTMLButtonElement>('asaas-previous-rentals')!;
+      expect(text(link)).toContain('Rafael Souza, Ana Lima e mais 23');
+      link.click();
+      await settle();
+      expect(text(q('asaas-previous-rentals-more'))).toContain('E mais 22');
+      expect(q('asaas-previous-rentals-more')!.getAttribute('href')).toBe('/alugueis?status=ACTIVE');
+    });
+
+    it('dois aluguéis: "Rafael Souza e Ana Lima"', async () => {
+      const two = WITH_PREVIEW.previousAccount!.rentalsPreview!.slice(0, 2);
+      await open(
+        OWNER_TOKEN,
+        { ...WITH_PREVIEW, previousAccount: { ...WITH_PREVIEW.previousAccount!, rentals: 2, rentalsPreview: two } },
+        FULL,
+      );
+      expect(text(q('asaas-previous-rentals'))).toContain('Rafael Souza e Ana Lima');
+    });
+  });
+
+  describe('chegando pelo aviso das Configurações (?trocar=chave)', () => {
+    it('ligado: a folha "Trocar a chave" já abre', async () => {
+      await open(OWNER_TOKEN, CONNECTED, FULL, { trocar: 'chave' });
+      expect(q('asaas-key')).not.toBeNull();
+      expect(text(host())).toContain('Cole a chave nova.');
+    });
+
+    it('sem o parâmetro: nenhuma folha aberta', async () => {
+      await open(OWNER_TOKEN, CONNECTED, FULL);
+      expect(q('asaas-key')).toBeNull();
+    });
+
+    it('sessão "ver como empresa" (só leitura): o pedido é consumido (sai da URL), mas a folha não abre', async () => {
+      const navigate = vi.spyOn(Router.prototype, 'navigate').mockResolvedValue(true);
+      await open(SUPPORT_TOKEN, CONNECTED, FULL, { trocar: 'chave' });
+      expect(navigate).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({ queryParams: { trocar: null }, replaceUrl: true }),
+      );
+      expect(q('asaas-key')).toBeNull();
+      navigate.mockRestore();
     });
   });
 });

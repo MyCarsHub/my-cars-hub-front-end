@@ -225,6 +225,16 @@ a.r:active { opacity: 0.7; }
 .envnote { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 13.5px; color: var(--color-fg-muted); }
 .envnote span { white-space: nowrap; }
 
+/* ---------- conta anterior (V170): nome, números e nota, separados por espaço ---------- */
+.prev-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.prev-who b { font-size: 15.5px; font-weight: 600; color: var(--color-fg); overflow-wrap: anywhere; }
+.prev-who span { font-size: 13.5px; color: var(--color-fg-muted); }
+.kv { display: flex; flex-direction: column; gap: 2px; margin: 0 -8px; }
+.kv > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px; min-height: 44px; font-size: 15px; }
+.kv > div span { color: var(--color-fg-muted); }
+.kv > div b { font-family: var(--font-mono); font-weight: 600; white-space: nowrap; color: var(--color-fg); font-variant-numeric: tabular-nums; }
+.note { margin: 0; font-size: 14px; line-height: 1.45; color: var(--color-fg-muted); }
+
 /* ---------- folhas ---------- */
 .menu { display: flex; flex-direction: column; margin: 0 -20px; }
 .menu .tile.alert { color: var(--a-red); }
@@ -235,6 +245,18 @@ a.r:active { opacity: 0.7; }
   .sheet-actions:not(.one) { grid-template-columns: 1fr 1fr; }
   .sheet-actions:not(.one) .btn.primary { order: 2; }
 }
+/* troca de conta (V170): de → para, no fundo da página dentro da folha (dois tons) */
+.swap { display: flex; flex-direction: column; gap: 8px; }
+.acc { background: var(--color-canvas); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.acc .k { font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--color-fg-subtle); }
+.acc b { font-size: 16px; line-height: 24px; font-weight: 600; color: var(--color-fg); overflow-wrap: anywhere; }
+.acc span:not(.k) { font-size: 14px; color: var(--color-fg-muted); }
+.arrow { width: 20px; height: 20px; align-self: center; color: var(--color-fg-faint); }
+.what { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.what li { display: flex; gap: 12px; align-items: flex-start; font-size: 15px; line-height: 22px; color: var(--color-fg-muted); }
+.what li b { color: var(--color-fg); font-weight: 600; }
+.what .tile { width: 32px; height: 32px; border-radius: 10px; }
+.what .tile svg { width: 16px; height: 16px; }
 .howto { margin: 0; padding: 0 0 0 20px; display: grid; gap: 12px; color: var(--color-fg); }
 .howto b { display: block; font-size: 15.5px; font-weight: 600; }
 .howto span { display: block; font-size: 14px; color: var(--color-fg-muted); }

@@ -42,6 +42,8 @@ import { ExternalNavigationService } from '../../services/external-navigation.se
 import { NotificationService } from '../../services/notification.service';
 import { RentalProgressChecklist } from './documents/rental-progress-checklist';
 import { RentalService } from './rental.service';
+import { AsaasIntegrationService } from '../company-settings/integrations/asaas-integration.service';
+import { RentalAsaasAccount } from '../company-settings/integrations/asaas-integration.types';
 import { VehiclesService } from '../../services/vehicles.service';
 import { DriverService } from '../../services/driver.service';
 import { SessionService } from '../../services/session.service';
@@ -688,6 +690,7 @@ export class RentalDetail implements OnInit {
         }
         this.loadHistory(r.id);
         this.loadAgreements(r);
+        this.loadAsaasAccount(r.id);
       },
       error: (err: HttpErrorResponse) => {
         this.error.set(this.apiErrors.messageFor(err, 'Aluguel não encontrado.'));
@@ -695,6 +698,40 @@ export class RentalDetail implements OnInit {
       },
     });
   }
+
+  // ----------------------------------------------- conta Asaas do aluguel (V170)
+  private readonly asaasIntegration = inject(AsaasIntegrationService);
+  private readonly asaasAccount = signal<RentalAsaasAccount | null>(null);
+
+  /**
+   * Em qual conta Asaas o aluguel cobra. Só aparece quando a empresa tem duas contas
+   * (`companyHasTwoAccounts`): com uma só, é sempre a atual e a linha seria ruído. O motorista
+   * não pede (o servidor responde 404 para ele); falha da leitura só esconde a linha.
+   */
+  private loadAsaasAccount(rentalId: string): void {
+    this.asaasAccount.set(null);
+    if (this.isDriver) return;
+    this.asaasIntegration.rentalAccount(rentalId).subscribe({
+      next: (a) => this.asaasAccount.set(a ?? null),
+      error: (err: unknown) => this.apiErrors.claim(err),
+    });
+  }
+
+  protected readonly asaasAccountRow = computed<{ value: string; note: string | null } | null>(
+    () => {
+      const a = this.asaasAccount();
+      if (a?.companyHasTwoAccounts !== true) return null;
+      const which = a.account === 'CURRENT' ? 'Conta atual' : 'Conta anterior';
+      const doc = a.accountDocumentMasked?.trim();
+      const note =
+        a.account === 'PREVIOUS'
+          ? 'Fica nela até o fim, com renovação e ajustes.'
+          : a.account === 'RETIRED'
+            ? 'Essa conta já desligou: todas as cobranças dela foram pagas.'
+            : null;
+      return { value: doc ? `${which} · ${doc}` : which, note };
+    },
+  );
 
   /**
    * O MOTORISTA, lido do TOKEN — a mesma fonte do `roleGuard`. Decide quais chamadas de
