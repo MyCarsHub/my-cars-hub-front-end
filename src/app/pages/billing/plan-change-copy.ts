@@ -3,6 +3,7 @@ import { parseApiError } from '../../services/api-error';
 import { formatBRL } from '../../types/dashboard.types';
 import { PlanChangePreview, PlanChangeReason, PlanPeriod } from '../../types/billing.types';
 import { formatFullDate, parseServerTime } from '../../utils/server-time';
+import { activeBonus } from '../../utils/vehicle-bonus';
 
 /** A recusa da descida traz a data no `message`: a frase do servidor é a que vale. */
 export const DOWNGRADE_LOCKED_CODE = 'DOWNGRADE_LOCKED_UNTIL_PAID';
@@ -95,12 +96,16 @@ function promise(preview: PlanChangePreview): { date: string; next: number } | n
 
 function offerNotes(preview: PlanChangePreview): Pick<PlanOfferCopy, 'discountNote' | 'fleetNote'> {
   const limit = preview.targetVehicleLimit;
+  // O bônus de veículos soma ao plano novo: "vai até 15 + 5 bônus", e o teto que trava é 20.
+  const bonus = activeBonus(preview.targetVehicleBonus);
+  const reach = limit !== null && bonus > 0 ? `${limit} + ${bonus} bônus` : `${limit}`;
+  const ceiling = limit !== null ? limit + bonus : null;
   return {
     discountNote:
       preview.discountAfterChange === 'LOST' ? 'O desconto atual não continua no novo plano.' : null,
     fleetNote:
       preview.fleetOverLimit && limit !== null
-        ? `Sua frota tem ${preview.vehicleCount} veículos e o ${planLabel(preview.planName)} vai até ${limit}. Nenhum veículo é removido e todos continuam editáveis. Só não dá para adicionar novos até a frota ficar abaixo de ${limit}.`
+        ? `Sua frota tem ${preview.vehicleCount} veículos e o ${planLabel(preview.planName)} vai até ${reach}. Nenhum veículo é removido e todos continuam editáveis. Só não dá para adicionar novos até a frota ficar abaixo de ${ceiling}.`
         : null,
   };
 }
