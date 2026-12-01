@@ -10,6 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
@@ -181,6 +182,34 @@ export class CompanySettings implements OnInit {
   protected readonly companyForm = this.fb.group({
     name: ['', [Validators.required, Validators.maxLength(200)]],
     documentValue: ['', [documentShapeValidator(), documentCheckDigitValidator()]],
+  });
+
+  /**
+   * V170 — o tipo do documento DIGITADO, só quando o formato está completo (11 dígitos = CPF,
+   * 14 caracteres no formato de CNPJ = CNPJ). Pela metade não decide nada.
+   */
+  private readonly typedDocumentValue = toSignal(
+    this.companyForm.controls.documentValue.valueChanges,
+    { initialValue: '' },
+  );
+  private readonly typedDocumentType = computed<'CPF' | 'CNPJ' | null>(() => {
+    const raw = normalizeDocument(this.typedDocumentValue());
+    if (/^\d{11}$/.test(raw)) return 'CPF';
+    if (/^[A-Z0-9]{12}\d{2}$/.test(raw)) return 'CNPJ';
+    return null;
+  });
+
+  /**
+   * V170 — aviso âmbar quando o documento troca de tipo (CPF ↔ CNPJ): os contratos novos saem
+   * com o documento novo, mas o Asaas segue cobrando na conta do antigo até a chave ser trocada.
+   * Só na tela: nada muda no salvar. Mesmo tipo (CPF por outro CPF) não avisa.
+   */
+  protected readonly documentTypeChange = computed<{ from: string; to: string } | null>(() => {
+    if (!this.editing()) return null;
+    const to = this.typedDocumentType();
+    const from = (this.companyInfo()?.documentType ?? '').toUpperCase();
+    if (!to || (from !== 'CPF' && from !== 'CNPJ') || from === to) return null;
+    return { from, to };
   });
 
   /** Copy overrides for the inline message resolver. */

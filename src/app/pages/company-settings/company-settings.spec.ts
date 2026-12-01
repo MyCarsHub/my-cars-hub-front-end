@@ -978,4 +978,58 @@ describe('CompanySettings — edição dos dados da empresa', () => {
       expect(owner.textContent).not.toContain('Equipe');
     });
   });
+
+  // V170 — trocar o tipo do documento não troca a conta do Asaas: o aviso só aparece aí.
+  describe('aviso do Asaas ao trocar CPF ↔ CNPJ', () => {
+    const warningOf = (fixture: ComponentFixture<CompanySettings>): HTMLElement | null =>
+      fixture.nativeElement.querySelector('[data-testid="company-document-asaas-warning"]');
+
+    function typeDocument(fixture: ComponentFixture<CompanySettings>, component: Harness, v: string): void {
+      component.companyForm.get('documentValue')?.setValue(v);
+      fixture.detectChanges();
+    }
+
+    it('CPF → CNPJ: aviso âmbar com os dois tipos e o link "Trocar a conta do Asaas"', () => {
+      const { fixture, component } = renderEditing();
+      expect(warningOf(fixture)).toBeNull();
+      typeDocument(fixture, component, CNPJ);
+      const warning = warningOf(fixture);
+      expect(warning).not.toBeNull();
+      const copy = (warning?.textContent ?? '').replace(/\s+/g, ' ');
+      expect(copy).toContain('Os contratos novos saem com o CNPJ.');
+      expect(copy).toContain('Os que já foram assinados continuam com o CPF.');
+      expect(copy).toContain('O Asaas continua cobrando na conta do CPF até você trocar a chave.');
+      const link = warning!.querySelector('a');
+      expect(link?.textContent?.trim()).toBe('Trocar a conta do Asaas');
+      expect(link?.getAttribute('href')).toBe('/configuracoes/integracoes/asaas');
+    });
+
+    it('CNPJ → CPF: o mesmo aviso, com os tipos invertidos', () => {
+      getInfoCompany = vi.fn().mockReturnValue(of(COMPANY_CNPJ));
+      const { fixture, component } = renderEditing();
+      typeDocument(fixture, component, CPF);
+      const copy = (warningOf(fixture)?.textContent ?? '').replace(/\s+/g, ' ');
+      expect(copy).toContain('Os contratos novos saem com o CPF.');
+      expect(copy).toContain('conta do CNPJ');
+    });
+
+    it('mesmo tipo (CNPJ por outro CNPJ), documento pela metade ou campo vazio: sem aviso', () => {
+      getInfoCompany = vi.fn().mockReturnValue(of(COMPANY_CNPJ));
+      const { fixture, component } = renderEditing();
+      typeDocument(fixture, component, OTHER_CNPJ);
+      expect(warningOf(fixture)).toBeNull();
+      typeDocument(fixture, component, '012.345');
+      expect(warningOf(fixture)).toBeNull();
+      typeDocument(fixture, component, '');
+      expect(warningOf(fixture)).toBeNull();
+    });
+
+    it('é só aviso: salvar continua mandando o documento como antes', () => {
+      updateCompany.mockReturnValue(of(COMPANY_CNPJ));
+      const { fixture, component } = renderEditing();
+      typeDocument(fixture, component, CNPJ);
+      component.save();
+      expect(payloadOf(0)).toEqual({ name: 'Locadora Alfa', documentValue: '12345678000195' });
+    });
+  });
 });

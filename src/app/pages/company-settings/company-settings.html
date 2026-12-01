@@ -150,6 +150,17 @@
                                            uppercase placeholder:normal-case
                                            focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600" />
                             </app-form-field>
+
+                            <!-- V170 — trocar CPF ↔ CNPJ não troca a conta do Asaas: avisa e leva até lá. -->
+                            @if (documentTypeChange(); as change) {
+                            <app-alert-banner variant="warning" data-testid="company-document-asaas-warning">
+                                Os contratos novos saem com o {{ change.to }}. Os que já foram assinados continuam
+                                com o {{ change.from }}. O Asaas continua cobrando na conta do {{ change.from }} até
+                                você trocar a chave.
+                                <a routerLink="/configuracoes/integracoes/asaas"
+                                    class="inline-flex items-center min-h-[44px] font-semibold underline">Trocar a conta do Asaas</a>
+                            </app-alert-banner>
+                            }
                         </div>
 
                         } @else {
