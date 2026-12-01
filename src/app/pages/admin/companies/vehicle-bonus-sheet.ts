@@ -21,8 +21,8 @@ import { bonusUntilAdmin } from '../../../utils/vehicle-bonus';
 
 /** Menor bônus aceito: um veículo. Tirar tudo é o botão "Tirar o bônus", não o zero. */
 export const VEHICLE_BONUS_MIN = 1;
-/** Teto só contra dedo escorregado no campo; não é regra comercial. */
-export const VEHICLE_BONUS_MAX = 999;
+/** O mesmo teto do servidor (`company_vehicle_bonuses.quantity`, 1 a 500). */
+export const VEHICLE_BONUS_MAX = 500;
 /** Bônus sugerido ao abrir a folha sem bônus. */
 const VEHICLE_BONUS_DEFAULT = 5;
 const REASON_MAX = 255;

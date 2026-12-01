@@ -101,6 +101,8 @@ export interface AdminCompanySubscriptionSnapshot {
   discountCents?: number | null;
   /** FEAT-0480 — DERIVADO, só Stripe; nulo nos demais casos. */
   paymentMethod?: 'PIX' | 'CARD' | null;
+  /** Teto de veículos do PLANO, sem bônus (01/12/2026); nulo em plano sem teto ou backend anterior. */
+  vehicleLimit?: number | null;
 }
 
 export interface AdminCompanyMember {

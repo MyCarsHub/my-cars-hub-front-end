@@ -663,13 +663,14 @@ export class AdminCompanyDetail implements OnInit, OnDestroy {
   protected readonly bonusQuantity = computed(() => activeBonus(this.vehicleBonus()?.quantity));
 
   /**
-   * Teto de veículos do plano, SEM o bônus. O detalhe do admin não traz o teto na resposta, então
-   * ele sai de `PLAN_CAPACITY` pelo tier do plano (a mesma cópia da tabela `plans` que a landing usa);
-   * plano que a tela não reconhece fica sem teto, e a tela omite o "de N" em vez de inventar.
+   * Teto de veículos do plano, SEM o bônus: `subscription.vehicleLimit` do servidor. Só quando ele
+   * vem nulo (backend anterior) a tela cai em `PLAN_CAPACITY` pelo tier do plano; plano que ela
+   * não reconhece fica sem teto, e a tela omite o "de N" em vez de inventar.
    */
   protected readonly planVehicleLimit = computed<number | null>(() => {
     const sub = this.detail()?.subscription;
     if (!sub) return null;
+    if (typeof sub.vehicleLimit === 'number') return sub.vehicleLimit;
     const tier = planTierOf(sub.planName) ?? planTierOf(sub.planCode?.split('_')[0]);
     return tier ? PLAN_CAPACITY[tier].vehicles : null;
   });

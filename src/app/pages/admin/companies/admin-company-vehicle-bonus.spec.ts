@@ -27,7 +27,11 @@ const BONUS: AdminVehicleBonus = {
   active: true,
 };
 
-const company = (vehicleBonus: AdminVehicleBonus | null, activeVehicles = 25): AdminCompanyDetailDto =>
+const company = (
+  vehicleBonus: AdminVehicleBonus | null,
+  activeVehicles = 25,
+  sub: { planName?: string; planCode?: string; vehicleLimit?: number | null } = {},
+): AdminCompanyDetailDto =>
   ({
     id: 'co-1',
     name: 'Clube do Manolo',
@@ -38,8 +42,8 @@ const company = (vehicleBonus: AdminVehicleBonus | null, activeVehicles = 25): A
     modifiedAt: null,
     subscription: {
       id: 'sub-1',
-      planCode: 'PRO_MONTHLY_STRIPE',
-      planName: 'PRO',
+      planCode: sub.planCode ?? 'PRO_MONTHLY_STRIPE',
+      planName: sub.planName ?? 'PRO',
       status: 'ACTIVE',
       billingCycle: 'MONTHLY',
       gateway: 'stripe',
@@ -53,6 +57,7 @@ const company = (vehicleBonus: AdminVehicleBonus | null, activeVehicles = 25): A
       chargedCents: 10000,
       discountCents: 4990,
       paymentMethod: 'CARD',
+      vehicleLimit: sub.vehicleLimit === undefined ? 25 : sub.vehicleLimit,
     },
     members: [],
     chargeIntegration: null,
@@ -203,6 +208,25 @@ describe('AdminCompanyDetail: veículos bônus', () => {
       expect(byTest(el, 'vehicle-bonus-chip')).toBeNull();
       expect(squash(byTest(el, 'op-tile-of-vehicles')?.textContent)).toBe('de 25');
       expect(menuItem(el)).toBe('Dar veículos bônus | Pro 25 · está com 25');
+    });
+  });
+
+  describe('teto do plano', () => {
+    it('vem do servidor (subscription.vehicleLimit), não da tabela do front', () => {
+      const { el } = render(company(BONUS, 28, { vehicleLimit: 40 }));
+      expect(squash(byTest(el, 'op-tile-of-vehicles')?.textContent)).toBe('de 40 + 5 bônus');
+    });
+
+    it('nulo do servidor cai no teto do tier do plano', () => {
+      const { el } = render(company(null, 25, { vehicleLimit: null }));
+      expect(squash(byTest(el, 'op-tile-of-vehicles')?.textContent)).toBe('de 25');
+      expect(menuItem(el)).toBe('Dar veículos bônus | Pro 25 · está com 25');
+    });
+
+    it('nulo e plano desconhecido: sem "de N", nada inventado', () => {
+      const { el } = render(company(null, 25, { vehicleLimit: null, planName: 'LEGADO', planCode: 'LEGADO_X' }));
+      expect(byTest(el, 'op-tile-of-vehicles')).toBeNull();
+      expect(menuItem(el)).toBe('Dar veículos bônus | Veículos a mais por cima do plano');
     });
   });
 

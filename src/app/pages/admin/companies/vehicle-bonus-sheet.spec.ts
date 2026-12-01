@@ -145,6 +145,10 @@ describe('VehicleBonusSheet', () => {
       expect(q<HTMLButtonElement>(f, 'bonus-submit').disabled).toBe(true);
       expect(q(f, 'bonus-quantity-error').textContent).toContain('Informe quantos veículos');
 
+      type(f, 'bonus-quantity', '501');
+      expect(q<HTMLButtonElement>(f, 'bonus-submit').disabled).toBe(true);
+      expect(q(f, 'bonus-quantity-error').textContent).toContain('No máximo 500');
+
       type(f, 'bonus-quantity', '3');
       type(f, 'bonus-ends', '2026-11-30');
       expect(q<HTMLButtonElement>(f, 'bonus-submit').disabled).toBe(true);
