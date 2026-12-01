@@ -43,4 +43,11 @@ describe('flex-errors', () => {
     ).toContain('valor mínimo por parcela');
     expect(flexErrorMessage(err(null, 'O Asaas caiu.'), AGREEMENT_ERROR_MESSAGES, 'O Asaas caiu.')).not.toContain('Asaas');
   });
+
+  it('V170 — conta do aluguel desligada (409 ASAAS_RENTAL_ACCOUNT_RETIRED): a frase do servidor passa inteira', () => {
+    const server =
+      'A conta Asaas deste aluguel foi desligada no MyCarsHub, porque não tinha mais nada em aberto. ' +
+      'Nenhuma cobrança nova é criada nela. Fale com o suporte do MyCarsHub.';
+    expect(flexErrorMessage(err('ASAAS_RENTAL_ACCOUNT_RETIRED', server), AGREEMENT_ERROR_MESSAGES, server)).toBe(server);
+  });
 });

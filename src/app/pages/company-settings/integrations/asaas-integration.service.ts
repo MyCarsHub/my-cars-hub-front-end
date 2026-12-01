@@ -10,6 +10,7 @@ import {
   AsaasIntegrationStatus,
   AsaasOverview,
   ConnectAsaasRequest,
+  RentalAsaasAccount,
 } from './asaas-integration.types';
 
 const BASE = `${environment.apiUrl}/companies/current/integrations/asaas`;
@@ -28,6 +29,7 @@ const DISCONNECTED: AsaasIntegrationStatus = {
  *   POST   /companies/current/integrations/asaas                    -> AsaasIntegrationStatus
  *   POST   /companies/current/integrations/asaas/webhook            -> AsaasIntegrationStatus
  *   PUT    /companies/current/integrations/asaas/active-environment -> AsaasIntegrationStatus (só admin)
+ *   GET    /companies/current/integrations/asaas/rentals/{id}/account -> RentalAsaasAccount (sem estado)
  *   DELETE /companies/current/integrations/asaas                    -> 204
  *
  * ## Estado por empresa
@@ -217,6 +219,18 @@ export class AsaasIntegrationService {
         tap((res) => this.setStatus(res, epoch)),
         finalize(() => this._switching.set(false)),
       );
+  }
+
+  /**
+   * V170 — em qual conta Asaas o aluguel recebe. Sem estado no serviço: é do detalhe do aluguel,
+   * que só mostra a linha com `companyHasTwoAccounts`. A tela é dona de todo erro desta leitura
+   * (404 para aluguel de outra empresa ou motorista): sem toast, a linha só não aparece.
+   */
+  rentalAccount(rentalId: string): Observable<RentalAsaasAccount> {
+    return this.http.get<RentalAsaasAccount>(
+      `${BASE}/rentals/${encodeURIComponent(rentalId)}/account`,
+      { context: new HttpContext().set(OWNED_HTTP_ERRORS, true) },
+    );
   }
 
   disconnect(): Observable<void> {

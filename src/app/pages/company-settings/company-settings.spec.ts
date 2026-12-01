@@ -13,6 +13,9 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { SERVER_ERROR_KEY } from '../../services/validation-messages';
 import type { CompanyFullResponse } from '../../types/company-full-response.type';
 import type { UpdateCompanyRequest } from '../../types/company-settings.types';
+import { signal } from '@angular/core';
+import { AsaasIntegrationService } from './integrations/asaas-integration.service';
+import type { AsaasIntegrationStatus } from './integrations/asaas-integration.types';
 
 /**
  * `PUT /v1/companies/me`: name and document are both freely editable. The document may
@@ -57,6 +60,9 @@ describe('CompanySettings — edição dos dados da empresa', () => {
   let session: Record<string, string>;
   /** Papel do TOKEN quando ele deve DIVERGIR do espelho; `undefined` = acompanha. */
   let tokenRole: string | null | undefined;
+  /** V170 — status do Asaas que a tela lê em silêncio (`null` = não lido). */
+  let asaasStatus: ReturnType<typeof signal<AsaasIntegrationStatus | null>>;
+  let asaasLoadQuietly: ReturnType<typeof vi.fn>;
 
   /** The component surface the specs drive. Members are `protected` on purpose. */
   interface Harness {
@@ -78,6 +84,10 @@ describe('CompanySettings — edição dos dados da empresa', () => {
         {
           provide: CompanyService,
           useValue: { getInfoCompany, updateCompany },
+        },
+        {
+          provide: AsaasIntegrationService,
+          useValue: { status: asaasStatus, loadQuietly: asaasLoadQuietly },
         },
         {
           provide: SessionService,
@@ -163,6 +173,8 @@ describe('CompanySettings — edição dos dados da empresa', () => {
     updateCompany = vi.fn().mockReturnValue(of(COMPANY_CPF));
     notifySuccess = vi.fn();
     notifyError = vi.fn();
+    asaasStatus = signal<AsaasIntegrationStatus | null>(null);
+    asaasLoadQuietly = vi.fn();
   });
 
   afterEach(() => {
@@ -976,6 +988,114 @@ describe('CompanySettings — edição dos dados da empresa', () => {
       expect(owner.querySelector('a[href="/configuracoes/convites"]')).toBeNull();
       expect(owner.textContent).not.toContain('Convites');
       expect(owner.textContent).not.toContain('Equipe');
+    });
+  });
+
+  // V170 — trocar o tipo do documento não troca a conta do Asaas.
+  describe('aviso ao trocar CPF ↔ CNPJ', () => {
+    const CONNECTED: AsaasIntegrationStatus = {
+      connected: true,
+      environment: 'PRODUCTION',
+      connectedAt: null,
+      lastVerifiedAt: null,
+    };
+    const byId = (fixture: ComponentFixture<CompanySettings>, id: string): HTMLElement | null =>
+      fixture.nativeElement.querySelector(`[data-testid="${id}"]`);
+    const copyOf = (el: HTMLElement | null): string => (el?.textContent ?? '').replace(/\s+/g, ' ');
+
+    function typeDocument(fixture: ComponentFixture<CompanySettings>, component: Harness, v: string): void {
+      component.companyForm.get('documentValue')?.setValue(v);
+      fixture.detectChanges();
+    }
+
+    it('lê o status do Asaas em silêncio ao abrir', () => {
+      render();
+      expect(asaasLoadQuietly).toHaveBeenCalledTimes(1);
+    });
+
+    it('em edição, CPF → CNPJ com Asaas ligado: frase dos contratos + "Depois de salvar", SEM link', () => {
+      asaasStatus.set(CONNECTED);
+      const { fixture, component } = renderEditing();
+      expect(byId(fixture, 'company-document-asaas-warning')).toBeNull();
+      typeDocument(fixture, component, CNPJ);
+      const copy = copyOf(byId(fixture, 'company-document-asaas-warning'));
+      expect(copy).toContain('Os contratos novos saem com o CNPJ.');
+      expect(copy).toContain('Os que já foram assinados continuam com o CPF.');
+      expect(copy).toContain('Depois de salvar, troque a conta do Asaas.');
+      expect(byId(fixture, 'company-document-asaas-warning')!.querySelector('a')).toBeNull();
+    });
+
+    it('em edição, sem Asaas ligado: só a frase dos contratos', () => {
+      const { fixture, component } = renderEditing();
+      typeDocument(fixture, component, CNPJ);
+      expect(copyOf(byId(fixture, 'company-document-asaas-warning'))).toContain('Os contratos novos saem com o CNPJ.');
+      expect(byId(fixture, 'company-document-asaas-part')).toBeNull();
+    });
+
+    it('CNPJ → CPF: os tipos invertidos', () => {
+      getInfoCompany = vi.fn().mockReturnValue(of(COMPANY_CNPJ));
+      const { fixture, component } = renderEditing();
+      typeDocument(fixture, component, CPF);
+      expect(copyOf(byId(fixture, 'company-document-asaas-warning'))).toContain('Os contratos novos saem com o CPF.');
+    });
+
+    it('empresa com CNPJ digitando um CNPJ numérico novo: nenhum aviso em nenhum caractere (sem piscar CPF)', () => {
+      getInfoCompany = vi.fn().mockReturnValue(of(COMPANY_CNPJ));
+      asaasStatus.set(CONNECTED);
+      const { fixture, component } = renderEditing();
+      const digits = '12345678000195';
+      for (let i = 1; i <= digits.length; i++) {
+        typeDocument(fixture, component, digits.slice(0, i));
+        expect(byId(fixture, 'company-document-asaas-warning'), `após ${i} caracteres`).toBeNull();
+      }
+    });
+
+    it('mesmo tipo, pela metade, inválido ou vazio: sem aviso', () => {
+      getInfoCompany = vi.fn().mockReturnValue(of(COMPANY_CNPJ));
+      const { fixture, component } = renderEditing();
+      typeDocument(fixture, component, OTHER_CNPJ);
+      expect(byId(fixture, 'company-document-asaas-warning')).toBeNull();
+      typeDocument(fixture, component, '012.345');
+      expect(byId(fixture, 'company-document-asaas-warning')).toBeNull();
+      typeDocument(fixture, component, '111.111.111-12');
+      expect(byId(fixture, 'company-document-asaas-warning')).toBeNull();
+      typeDocument(fixture, component, '');
+      expect(byId(fixture, 'company-document-asaas-warning')).toBeNull();
+    });
+
+    it('salvou CPF → CNPJ com Asaas ligado: aviso com o link que abre a folha da chave, e salvar mandou o documento', () => {
+      asaasStatus.set(CONNECTED);
+      updateCompany.mockReturnValue(of(COMPANY_CNPJ));
+      const { fixture, component } = renderEditing();
+      typeDocument(fixture, component, CNPJ);
+      component.save();
+      fixture.detectChanges();
+      expect(payloadOf(0)).toEqual({ name: 'Locadora Alfa', documentValue: '12345678000195' });
+      expect(component.editing()).toBe(false);
+      const saved = byId(fixture, 'company-document-asaas-saved');
+      expect(copyOf(saved)).toContain('O Asaas continua cobrando na conta do CPF até você trocar a chave.');
+      const link = byId(fixture, 'company-document-asaas-link');
+      expect(link?.textContent?.trim()).toBe('Trocar a conta do Asaas');
+      expect(link?.getAttribute('href')).toBe('/configuracoes/integracoes/asaas?trocar=chave');
+    });
+
+    it('salvou a troca sem Asaas ligado: só a frase dos contratos, sem link', () => {
+      updateCompany.mockReturnValue(of(COMPANY_CNPJ));
+      const { fixture, component } = renderEditing();
+      typeDocument(fixture, component, CNPJ);
+      component.save();
+      fixture.detectChanges();
+      expect(copyOf(byId(fixture, 'company-document-asaas-saved'))).toContain('Os contratos novos saem com o CNPJ.');
+      expect(byId(fixture, 'company-document-asaas-link')).toBeNull();
+    });
+
+    it('salvou sem trocar de tipo: nenhum aviso depois', () => {
+      asaasStatus.set(CONNECTED);
+      updateCompany.mockReturnValue(of(COMPANY_CPF));
+      const { fixture, component } = renderEditing();
+      component.save();
+      fixture.detectChanges();
+      expect(byId(fixture, 'company-document-asaas-saved')).toBeNull();
     });
   });
 });

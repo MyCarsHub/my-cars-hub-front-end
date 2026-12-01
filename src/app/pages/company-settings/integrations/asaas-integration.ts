@@ -11,7 +11,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { BackLink } from '../../../components/core/back-link/back-link';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
 import { ConfirmDialog } from '../../../components/core/confirm-dialog/confirm-dialog';
@@ -29,16 +29,22 @@ import { formatDayMonth, parseServerTime } from '../../../utils/server-time';
 import { AsaasIntegrationService } from './asaas-integration.service';
 import { AsaasIcon, AsaasIconName } from './asaas-integration.icons';
 import {
+  ASAAS_ACCOUNT_CHANGE_NEEDS_CONFIRMATION,
+  ASAAS_OPEN_KEY_PARAM,
+  ASAAS_OPEN_KEY_VALUE,
   ASAAS_SWITCH_CODES,
+  AsaasAccountChange,
   AsaasEnvironment,
   AsaasIntegrationStatus,
   AsaasReceipt,
+  ConnectAsaasRequest,
 } from './asaas-integration.types';
 import {
   cardFeeLabel,
   centsParts,
   checkAsaasKey,
   currentMonthName,
+  fullDate,
   dayLabel,
   formatCents,
   noticeLabel,
@@ -56,7 +62,14 @@ const ASAAS_KEYS_URL = 'https://www.asaas.com/customerApiAccessToken/index';
 /** Página inicial do Asaas: a criação de conta parte dela. */
 const ASAAS_SIGNUP_URL = 'https://www.asaas.com/';
 
-type Sheet = 'menu' | 'confirm-switch' | 'change-key' | 'how-to';
+type Sheet =
+  | 'menu'
+  | 'confirm-switch'
+  | 'change-key'
+  | 'how-to'
+  | 'confirm-account'
+  | 'previous-rentals';
+
 type PageState = 'loading' | 'error' | 'denied' | 'empty' | 'data';
 
 interface FlowStep {
@@ -81,10 +94,50 @@ interface ReceiptView {
   rentalId: string | null;
 }
 
+/** V170 — a folha "Essa chave é de outra conta". */
+interface AccountChangeView {
+  currentName: string;
+  currentDoc: string | null;
+  newName: string;
+  newDoc: string | null;
+  /** O segundo ponto: quem fica na conta de agora. Negrito + resto da frase. */
+  stayingBold: string;
+  stayingRest: string;
+}
+
+/** V170 — card "Conta anterior". */
+interface PreviousAccountView {
+  retired: boolean;
+  name: string;
+  doc: string | null;
+  rentals: number;
+  openCharges: number;
+  lastDue: string | null;
+  retiredNote: string;
+  linkLabel: string;
+  /** "Rafael Souza, Ana Lima e mais 1"; `null` sem a lista (backend anterior). */
+  linkSub: string | null;
+  /** `null` quando não leu (o card esconde a linha). */
+  balance: string | null;
+  /** A lista curta da folha; vazia = o link leva à lista de aluguéis. */
+  preview: { id: string; driver: string; plate: string | null }[];
+  /** Quantos ficaram de fora da lista curta (o total vem em `rentals`). */
+  moreThanPreview: number;
+}
+
 interface FeeView {
   icon: AsaasIconName;
   label: string;
   value: string;
+}
+
+/** "Rafael Souza, Ana Lima e mais 1": os dois primeiros nomes e quantos faltam do total. */
+function previewSubtitle(preview: { driver: string }[], total: number): string | null {
+  if (preview.length === 0) return null;
+  const names = preview.slice(0, 2).map((r) => r.driver);
+  const rest = Math.max(0, total - names.length);
+  if (rest > 0) return `${names.join(', ')} e mais ${rest}`;
+  return names.length === 2 ? `${names[0]} e ${names[1]}` : names[0];
 }
 
 function plural(n: number, one: string, many: string): string {
@@ -401,6 +454,43 @@ export class AsaasIntegration implements OnInit {
   });
   protected readonly feesPaidLabel = `Pagas em ${this.monthName}`;
 
+  // ------------------------------------------------------- conta anterior (V170)
+  /**
+   * Card "Conta anterior", direto do `previousAccount` do status. Ausente = a empresa nunca
+   * trocou de conta: nada aparece. "Saldo" só quando o servidor leu (`balanceCents` não nulo).
+   */
+  protected readonly previousAccount = computed<PreviousAccountView | null>(() => {
+    const p = this.status()?.previousAccount;
+    if (!p) return null;
+    const testes = p.environment === 'SANDBOX' ? 'Testes' : null;
+    const doc = [p.accountDocumentMasked?.trim() || null, testes].filter(Boolean).join(' · ');
+    const at = p.status === 'RETIRED' ? parseServerTime(p.statusChangedAt) : null;
+    const preview = (p.rentalsPreview ?? []).map((r) => ({
+      id: r.id,
+      driver: r.driverName?.trim() || 'Motorista',
+      plate: r.plate?.trim() || null,
+    }));
+    return {
+      retired: p.status === 'RETIRED',
+      name: p.accountName?.trim() || 'Conta anterior',
+      doc: doc || null,
+      rentals: p.rentals,
+      openCharges: p.openCharges,
+      lastDue: p.lastDueDate ? fullDate(p.lastDueDate) : null,
+      retiredNote: `A última cobrança foi paga e ela desligou sozinha${at ? ` em ${formatDayMonth(at)}` : ''}. Nada mais cobra nela.`,
+      linkLabel: p.rentals === 1 ? 'Ver o aluguel' : `Ver os ${p.rentals} aluguéis`,
+      linkSub: previewSubtitle(preview, p.rentals),
+      balance: p.balanceCents != null ? formatCents(p.balanceCents) : null,
+      preview,
+      moreThanPreview: Math.max(0, p.rentals - preview.length),
+    };
+  });
+
+  /** "Ver os N aluguéis": com a lista curta abre a folha; sem ela, a lista de aluguéis. */
+  protected openPreviousRentals(): void {
+    this.sheet.set('previous-rentals');
+  }
+
   // ------------------------------------------------------------- ambiente
   protected readonly showEnvironment = computed(
     () => this.isAdmin && this.connected() && Array.isArray(this.status()?.environments),
@@ -422,14 +512,45 @@ export class AsaasIntegration implements OnInit {
   protected readonly keyCheck = computed(() => checkAsaasKey(this.keyValue(), this.isAdmin));
   protected readonly connectError = signal<string | null>(null);
 
+  // ------------------------------------------------- troca de conta (V170)
+  /** O pedido que voltou 409 de confirmação: a segunda chamada repete o corpo com a confirmação. */
+  private pendingConnect: ConnectAsaasRequest | null = null;
+  /** De qual folha a confirmação veio: "Voltar" devolve a pessoa para ela, com a chave colada. */
+  private confirmFrom: Sheet | null = null;
+  protected readonly accountChange = signal<AccountChangeView | null>(null);
+  protected readonly accountChangeError = signal<string | null>(null);
+
   // ---------------------------------------------------------------- folhas
   protected readonly sheet = signal<Sheet | null>(null);
   protected readonly showDisconnect = signal(false);
   private readonly sheetRef = viewChild(BottomSheet);
 
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  /** Pedido de abrir "Trocar a chave" assim que o status chegar (ver `ASAAS_OPEN_KEY_PARAM`). */
+  private openKeyOnLoad = false;
+
   ngOnInit(): void {
+    this.openKeyOnLoad =
+      this.route.snapshot.queryParamMap.get(ASAAS_OPEN_KEY_PARAM) === ASAAS_OPEN_KEY_VALUE;
     this.service.forgetOverview();
     this.loadAll();
+  }
+
+  /**
+   * Abre a folha da chave uma vez, se pedida pela URL, e tira o parâmetro (recarregar a página
+   * não reabre). Desligado não precisa: o campo já está na página. Só leitura não troca chave.
+   */
+  private consumeOpenKeyRequest(connected: boolean): void {
+    if (!this.openKeyOnLoad) return;
+    this.openKeyOnLoad = false;
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { [ASAAS_OPEN_KEY_PARAM]: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+    if (connected && !this.readOnly) this.openChangeKey();
   }
 
   protected loadAll(): void {
@@ -440,6 +561,7 @@ export class AsaasIntegration implements OnInit {
       next: (s) => {
         this.statusLoaded.set(true);
         if (s.connected) this.loadOverview();
+        this.consumeOpenKeyRequest(s.connected);
       },
       error: (err: HttpErrorResponse) => {
         this.apiErrors.claim(err);
@@ -492,7 +614,8 @@ export class AsaasIntegration implements OnInit {
     if (!check.ok || !check.environment) return;
     const environment = check.environment;
     this.connectError.set(null);
-    this.service.connect({ accessToken: this.keyControl.value.trim(), environment }).subscribe({
+    const request: ConnectAsaasRequest = { accessToken: this.keyControl.value.trim(), environment };
+    this.service.connect(request).subscribe({
       next: (status) => {
         const storedInactive =
           status.activeEnvironment !== undefined && status.activeEnvironment !== environment;
@@ -515,6 +638,13 @@ export class AsaasIntegration implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         this.apiErrors.claim(err);
+        const change = this.accountChangeOf(err);
+        if (change) {
+          // V170: a chave é de OUTRA conta. Nada mudou ainda: a folha mostra a troca e só
+          // "Trocar de conta" repete o pedido com a confirmação.
+          this.openAccountChange(request, change);
+          return;
+        }
         this.connectError.set(
           err.status === 400
             ? 'O Asaas não aceitou essa chave. Confira se copiou a chave inteira.'
@@ -522,6 +652,75 @@ export class AsaasIntegration implements OnInit {
         );
       },
     });
+  }
+
+  // ------------------------------------------------- troca de conta (V170)
+  /** O 409 `ASAAS_ACCOUNT_CHANGE_NEEDS_CONFIRMATION` com os números; qualquer outro, `null`. */
+  private accountChangeOf(err: HttpErrorResponse): AsaasAccountChange | null {
+    if (err.status !== 409) return null;
+    if (parseApiError(err).code !== ASAAS_ACCOUNT_CHANGE_NEEDS_CONFIRMATION) return null;
+    const body = err.error as { accountChange?: AsaasAccountChange | null } | null;
+    return body && typeof body === 'object' && body.accountChange ? body.accountChange : null;
+  }
+
+  private openAccountChange(request: ConnectAsaasRequest, c: AsaasAccountChange): void {
+    this.pendingConnect = request;
+    this.confirmFrom = this.sheet();
+    this.accountChangeError.set(null);
+    const staying =
+      c.rentalsStaying > 0
+        ? c.rentalsStaying === 1
+          ? { bold: 'O aluguel em andamento', rest: 'continua' }
+          : { bold: `Os ${c.rentalsStaying} aluguéis em andamento`, rest: 'continuam' }
+        : c.openCharges === 1
+          ? { bold: 'A cobrança aberta', rest: 'continua' }
+          : { bold: `As ${c.openCharges} cobranças abertas`, rest: 'continuam' };
+    this.accountChange.set({
+      currentName: c.currentAccountName?.trim() || 'Conta de hoje',
+      currentDoc: c.currentAccountDocumentMasked?.trim() || null,
+      newName: c.newAccountName?.trim() || 'Conta da chave nova',
+      newDoc: c.newAccountDocumentMasked?.trim() || null,
+      stayingBold: staying.bold,
+      stayingRest: ` ${staying.rest} na conta de agora até terminar, com renovação, ajuste e caução.`,
+    });
+    this.sheet.set('confirm-account');
+  }
+
+  /** "Trocar de conta": o mesmo pedido, agora com `confirmAccountChange: true`. */
+  protected confirmAccountChange(): void {
+    const request = this.pendingConnect;
+    if (this.readOnly || !request || this.saving()) return;
+    this.accountChangeError.set(null);
+    this.service.connect({ ...request, confirmAccountChange: true }).subscribe({
+      next: (status) => {
+        this.pendingConnect = null;
+        this.confirmFrom = null;
+        this.notifications.push(
+          status.webhookStatus === 'FAILED' ? 'warning' : 'success',
+          status.webhookStatus === 'FAILED'
+            ? 'Conta trocada, mas o aviso de pagamento não foi registrado. Veja o caminho do dinheiro.'
+            : 'Conta trocada. Aluguéis novos cobram na conta nova.',
+        );
+        this.keyControl.reset('');
+        this.closeSheet();
+        if (status.connected) this.loadOverview();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.accountChangeError.set(
+          this.apiErrors.messageFor(err, 'Não deu para trocar de conta agora. Tente de novo.'),
+        );
+      },
+    });
+  }
+
+  /** "Voltar": nada muda; volta para a folha da chave, com a chave ainda colada. */
+  protected backFromAccountChange(): void {
+    if (this.saving()) return;
+    const from = this.confirmFrom;
+    this.pendingConnect = null;
+    this.confirmFrom = null;
+    if (from === 'change-key') this.sheet.set('change-key');
+    else this.closeSheet();
   }
 
   // ---------------------------------------------------------------- menu ⋮
@@ -537,6 +736,8 @@ export class AsaasIntegration implements OnInit {
 
   protected onSheetClosed(): void {
     this.sheet.set(null);
+    this.pendingConnect = null;
+    this.confirmFrom = null;
   }
 
   /**
