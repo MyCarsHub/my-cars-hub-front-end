@@ -1,15 +1,18 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
+import { OWNED_HTTP_ERRORS } from '../../../services/http-errors.context';
 import {
   AdminActionRequest,
   AdminCancelChargeRequest,
   AdminCancelChargeResult,
   AdminReceivedOutsideRequest,
   AdminChargeActionResult,
-  AdminChargeTab,
+  AdminChargeFilters,
   AdminChargesPage,
+  AdminChargesQuery,
+  AdminRetryableCharges,
   AsaasComparison,
   AsaasCustomerSyncResult,
   DriverNameCorrectionResult,
@@ -25,13 +28,24 @@ import {
 export class AdminChargesService {
   private readonly http = inject(HttpClient);
 
-  list(tab: AdminChargeTab, includeInternal: boolean, page = 0, size = 20): Observable<AdminChargesPage> {
-    const params = new HttpParams()
-      .set('tab', tab)
-      .set('includeInternal', String(includeInternal))
-      .set('page', String(page))
-      .set('size', String(size));
+  /** A lista paginada, com os filtros e a ordem da barra (vazio não vai na URL). */
+  list(query: AdminChargesQuery): Observable<AdminChargesPage> {
+    let params = filterParams(query, query.includeInternal)
+      .set('tab', query.tab)
+      .set('page', String(query.page ?? 0))
+      .set('size', String(query.size ?? 20));
+    if (query.sort) params = params.set('sort', query.sort);
     return this.http.get<AdminChargesPage>(`${environment.apiUrl}/admin/charges`, { params });
+  }
+
+  /**
+   * Todas as que podem tentar de novo com estes filtros, em todas as páginas (o servidor limita
+   * a quantidade de itens; `total` conta todas). Alimenta "Selecionar todas que podem".
+   */
+  retryable(filters: AdminChargeFilters, includeInternal: boolean): Observable<AdminRetryableCharges> {
+    return this.http.get<AdminRetryableCharges>(`${environment.apiUrl}/admin/charges/retryable`, {
+      params: filterParams(filters, includeInternal),
+    });
   }
 
   compareWithAsaas(chargeId: string): Observable<AsaasComparison> {
@@ -52,6 +66,18 @@ export class AdminChargesService {
     return this.http.post<AdminChargeActionResult>(
       `${environment.apiUrl}/admin/charges/${chargeId}/retry`,
       body,
+    );
+  }
+
+  /**
+   * "Tentar de novo" de uma cobrança dentro do lote: a mesma chamada, mas a tela é dona do erro
+   * (o resultado vai no chip da linha, sem um aviso solto por cobrança que falhou).
+   */
+  retryInBatch(chargeId: string, body: AdminActionRequest): Observable<AdminChargeActionResult> {
+    return this.http.post<AdminChargeActionResult>(
+      `${environment.apiUrl}/admin/charges/${chargeId}/retry`,
+      body,
+      { context: new HttpContext().set(OWNED_HTTP_ERRORS, true) },
     );
   }
 
@@ -79,4 +105,21 @@ export class AdminChargesService {
       body,
     );
   }
+}
+
+/** Só os filtros preenchidos entram na URL. */
+function filterParams(filters: AdminChargeFilters, includeInternal: boolean): HttpParams {
+  let params = new HttpParams().set('includeInternal', String(includeInternal));
+  const entries: [keyof AdminChargeFilters, string | null | undefined][] = [
+    ['q', filters.q?.trim()],
+    ['status', filters.status],
+    ['kind', filters.kind],
+    ['companyId', filters.companyId],
+    ['dueFrom', filters.dueFrom],
+    ['dueTo', filters.dueTo],
+  ];
+  for (const [key, value] of entries) {
+    if (value) params = params.set(key, value);
+  }
+  return params;
 }

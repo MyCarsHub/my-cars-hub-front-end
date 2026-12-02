@@ -2,6 +2,21 @@
   title="Cobranças"
   description="Cobranças que falharam e atrasadas, de todas as empresas."
 >
+  <!-- ⋮ do topo (canvas LoteMenu): um item só, ativo na aba Com falha. Nenhum botão solto. -->
+  @if (canBatch()) {
+    <div pageActions class="flex justify-end" data-testid="charges-top-menu">
+      <app-actions-menu label="Ações da página" [menuWidth]="264">
+        <button
+          type="button"
+          dataListMenuItem
+          data-testid="menu-start-selection"
+          [disabled]="tab() !== 'FAILED' || selecting()"
+          (click)="startSelection()"
+        >Selecionar para tentar de novo</button>
+      </app-actions-menu>
+    </div>
+  }
+
   <app-page-card title="Lista">
     <div class="p-3 sm:p-4 space-y-4">
       <app-pill-tabs
@@ -22,10 +37,50 @@
       </p>
 
       <app-list-toolbar
-        [search]="false"
+        searchLabel="Buscar empresa"
+        searchPlaceholder="Buscar empresa…"
+        [query]="query()"
+        [searchDebounce]="300"
         [resultCount]="data()?.total ?? null"
         [resultNoun]="['cobrança', 'cobranças']"
+        [filtersActive]="filtersActive()"
+        (queryChange)="setQuery($event)"
+        (clearFilters)="clearFilters()"
       >
+        <select listFilterSelect aria-label="Situação" data-testid="filter-status"
+                (change)="setStatus($any($event.target).value)">
+          <option value="" [selected]="statusFilter() === ''">Situação: Todas</option>
+          @for (o of statusOptions; track o.value) {
+            <option [value]="o.value" [selected]="statusFilter() === o.value">Situação: {{ o.label }}</option>
+          }
+        </select>
+        <select listFilterSelect aria-label="Tipo" data-testid="filter-kind"
+                (change)="setKind($any($event.target).value)">
+          <option value="" [selected]="kindFilter() === ''">Tipo: Todos</option>
+          @for (o of kindOptions; track o.value) {
+            <option [value]="o.value" [selected]="kindFilter() === o.value">Tipo: {{ o.label }}</option>
+          }
+        </select>
+        <select listFilterSelect aria-label="Empresa" data-testid="filter-company"
+                (change)="setCompany($any($event.target).value)">
+          <option value="" [selected]="companyFilter() === ''">Empresa: Todas</option>
+          @for (o of companyOptions(); track o.companyId) {
+            <option [value]="o.companyId" [selected]="companyFilter() === o.companyId">Empresa: {{ o.companyName }}</option>
+          }
+        </select>
+        <select listFilterSelect aria-label="Vencimento" data-testid="filter-due"
+                (change)="setDuePreset($any($event.target).value)">
+          <option value="" [selected]="duePreset() === ''">Vencimento: Qualquer data</option>
+          @for (o of dueOptions; track o.value) {
+            <option [value]="o.value" [selected]="duePreset() === o.value">Vencimento: {{ o.label }}</option>
+          }
+        </select>
+        <select listFilterSelect aria-label="Ordenar" data-testid="sort"
+                (change)="setSort($any($event.target).value)">
+          @for (o of sortOptions; track o.value) {
+            <option [value]="o.value" [selected]="sort() === o.value">Ordenar: {{ o.label }}</option>
+          }
+        </select>
         <label listFilters class="inline-flex items-center gap-3 min-h-[44px] cursor-pointer select-none">
           <input
             type="checkbox"
@@ -36,7 +91,32 @@
           />
           <span class="text-base text-fg-soft">Incluir empresas internas</span>
         </label>
+
+        @if (duePreset() === 'CUSTOM') {
+          <div listFiltersBelow class="grid grid-cols-2 gap-3 sm:max-w-[420px]" data-testid="due-range">
+            <app-date-field label="De" [value]="dueFrom()" [max]="dueTo() || null" (valueChange)="setDueFrom($event)" />
+            <app-date-field label="Até" [value]="dueTo()" [min]="dueFrom() || null" (valueChange)="setDueTo($event)" />
+          </div>
+        }
       </app-list-toolbar>
+
+      <!-- Modo seleção (canvas LoteSelecao): marca só o que o filtro de agora deixa, em todas as páginas. -->
+      @if (selecting()) {
+        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1" data-testid="select-all-row">
+          <label class="inline-flex items-center gap-3 min-h-[44px] text-base font-semibold text-fg cursor-pointer select-none">
+            <input
+              type="checkbox"
+              data-testid="select-all"
+              class="h-5 w-5 accent-primary-500 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+              [checked]="allPicked()"
+              [disabled]="selectableCount() === 0"
+              (change)="toggleAll()"
+            />
+            <span>Selecionar todas que podem ({{ selectableCount() }})</span>
+          </label>
+          <p class="text-xs text-fg-subtle" data-testid="select-all-note">{{ selectAllNote() }}</p>
+        </div>
+      }
 
       @if (error(); as err) {
         <app-alert-banner variant="error">
@@ -53,7 +133,7 @@
           [rows]="items()"
           [rowId]="rowId"
           [loading]="loading() && items().length === 0"
-          [emptyText]="tab() === 'FAILED' ? 'Nenhuma cobrança com falha.' : 'Nenhuma cobrança atrasada.'"
+          [emptyText]="emptyText()"
           ariaLabel="Cobranças"
           [actionsLabel]="kebabLabel"
           [hasActions]="rowHasActions"
@@ -65,7 +145,24 @@
           (pageChange)="goTo($event)"
         >
           <ng-template dataListCell="company" let-item>
-            <div class="min-w-0 font-normal">
+            <div class="flex items-start gap-1 min-w-0 font-normal">
+            @if (selecting()) {
+              <label
+                class="flex-none grid place-items-center w-11 h-11 -ml-3 -mt-2.5 lg:mt-0 cursor-pointer has-[:disabled]:cursor-not-allowed"
+                [attr.title]="canPick(item) ? null : 'Vencida: não entra (vencida é prova)'"
+              >
+                <input
+                  type="checkbox"
+                  data-testid="row-pick"
+                  class="h-5 w-5 m-0 accent-primary-500 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                  [attr.aria-label]="pickLabel(item)"
+                  [checked]="isPicked(item)"
+                  [disabled]="!canPick(item)"
+                  (change)="togglePick(item)"
+                />
+              </label>
+            }
+            <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <a
                   [routerLink]="['/admin/companies', item.companyId]"
@@ -93,6 +190,10 @@
                   Motivo: {{ item.failureReason ?? item.failureCode }}
                 </p>
               }
+              @if (selecting() && !canPick(item)) {
+                <p class="mt-1 text-xs font-semibold text-fg-muted" data-testid="row-blocked">{{ blockedLabel(item) }}</p>
+              }
+            </div>
             </div>
           </ng-template>
 
@@ -143,6 +244,37 @@
     </div>
   </app-page-card>
 
+  <!-- Barra do lote: contagem + total, Cancelar e Tentar de novo. Gruda no pé da tela. -->
+  @if (selecting()) {
+    <div
+      role="region"
+      aria-label="Cobranças selecionadas"
+      data-testid="batch-bar"
+      class="enter-up sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 mt-6 flex flex-wrap items-center gap-3
+             rounded-2xl bg-surface p-3 shadow-[0_12px_40px_rgba(0,0,0,0.18)] dark:shadow-[0_-8px_32px_rgba(0,0,0,0.6)]"
+    >
+      <span class="flex-[1_1_200px] text-base font-semibold text-fg tabular-nums" data-testid="batch-bar-text">{{ barText() }}</span>
+      <div class="flex flex-[1_1_220px] sm:flex-none justify-end gap-2">
+        <button
+          type="button"
+          data-testid="batch-cancel"
+          class="press flex-1 sm:flex-none min-h-11 px-4 rounded-xl bg-surface-sunken text-sm font-semibold text-fg-body
+                 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+          (click)="cancelSelection()"
+        >Cancelar</button>
+        <button
+          type="button"
+          data-testid="batch-run"
+          class="press flex-1 sm:flex-none min-h-11 px-4 rounded-xl bg-primary-500 text-sm font-semibold text-white
+                 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400
+                 disabled:opacity-40 disabled:cursor-not-allowed"
+          [disabled]="pickedCount() === 0"
+          (click)="runBatch()"
+        >Tentar de novo</button>
+      </div>
+    </div>
+  }
+
   @if (sheetItem(); as current) {
     <app-charge-actions-sheet
       [item]="current"
@@ -150,6 +282,14 @@
       (closed)="closeActions()"
       (changed)="onActionChanged()"
       (openRental)="viewRentalFromSheet(current)"
+    />
+  }
+
+  @if (batch(); as charges) {
+    <app-charge-retry-batch-sheet
+      [charges]="charges"
+      (finished)="onBatchFinished()"
+      (closed)="onBatchClosed()"
     />
   }
 </app-default-page-layout>
