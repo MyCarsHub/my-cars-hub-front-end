@@ -105,21 +105,20 @@ export function stateForError(err: unknown): { state: BatchRetryState; message: 
           [attr.aria-valuenow]="settled()"
         >
           <i
-            class="block h-full rounded-full bg-primary-500 transition-[width] duration-300 ease-[cubic-bezier(.32,.72,0,1)] motion-reduce:transition-none"
+            class="block h-full rounded-full bg-primary-500 transition-all duration-300 motion-reduce:transition-none"
             [style.width.%]="percent()"
           ></i>
         </div>
         <p class="text-sm text-fg-subtle" role="status" aria-live="polite" data-testid="batch-summary">{{ summary() }}</p>
         <ul class="flex flex-col gap-1" role="list">
           @for (row of rows(); track row.charge.chargeId) {
-            <li class="flex items-center gap-3 min-h-[52px]" data-testid="batch-row" [attr.data-state]="row.state">
+            <li class="flex items-center gap-3 min-h-12" data-testid="batch-row" [attr.data-state]="row.state">
               <span class="flex-1 min-w-0 flex flex-col">
                 <b class="text-sm font-semibold text-fg break-words">{{ row.charge.companyName }}</b>
-                <span class="text-[13px] text-fg-subtle tabular-nums">{{ dueText(row.charge.dueDate) }} · {{ row.charge.amountCents | brl }}</span>
+                <span class="text-xs text-fg-subtle tabular-nums">{{ dueText(row.charge.dueDate) }} · {{ row.charge.amountCents | brl }}</span>
               </span>
               <app-status-chip
                 size="sm"
-                class="max-w-[55%]"
                 [tone]="tone(row)"
                 [wrap]="row.state === 'message' || row.state === 'info'"
                 data-testid="batch-chip"

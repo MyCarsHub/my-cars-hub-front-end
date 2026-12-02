@@ -93,7 +93,7 @@
         </label>
 
         @if (duePreset() === 'CUSTOM') {
-          <div listFiltersBelow class="grid grid-cols-2 gap-3 sm:max-w-[420px]" data-testid="due-range">
+          <div listFiltersBelow class="grid grid-cols-2 gap-3 sm:max-w-md" data-testid="due-range">
             <app-date-field label="De" [value]="dueFrom()" [max]="dueTo() || null" (valueChange)="setDueFrom($event)" />
             <app-date-field label="Até" [value]="dueTo()" [min]="dueFrom() || null" (valueChange)="setDueTo($event)" />
           </div>
@@ -107,7 +107,7 @@
             <input
               type="checkbox"
               data-testid="select-all"
-              class="h-5 w-5 accent-primary-500 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+              class="h-5 w-5 rounded border-edge-field text-primary-500 focus:ring-primary-400 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               [checked]="allPicked()"
               [disabled]="selectableCount() === 0"
               (change)="toggleAll()"
@@ -148,13 +148,13 @@
             <div class="flex items-start gap-1 min-w-0 font-normal">
             @if (selecting()) {
               <label
-                class="flex-none grid place-items-center w-11 h-11 -ml-3 -mt-2.5 lg:mt-0 cursor-pointer has-[:disabled]:cursor-not-allowed"
+                class="flex-none flex items-center justify-center w-11 h-11 -ml-3 -mt-2 lg:mt-0 cursor-pointer"
                 [attr.title]="canPick(item) ? null : 'Vencida: não entra (vencida é prova)'"
               >
                 <input
                   type="checkbox"
                   data-testid="row-pick"
-                  class="h-5 w-5 m-0 accent-primary-500 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                  class="h-5 w-5 rounded border-edge-field text-primary-500 focus:ring-primary-400 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                   [attr.aria-label]="pickLabel(item)"
                   [checked]="isPicked(item)"
                   [disabled]="!canPick(item)"
@@ -250,11 +250,10 @@
       role="region"
       aria-label="Cobranças selecionadas"
       data-testid="batch-bar"
-      class="enter-up sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 mt-6 flex flex-wrap items-center gap-3
-             rounded-2xl bg-surface p-3 shadow-[0_12px_40px_rgba(0,0,0,0.18)] dark:shadow-[0_-8px_32px_rgba(0,0,0,0.6)]"
+      class="enter-up sticky bottom-3 z-20 mt-6 flex flex-wrap items-center gap-3 rounded-2xl bg-surface p-3 shadow-2xl"
     >
-      <span class="flex-[1_1_200px] text-base font-semibold text-fg tabular-nums" data-testid="batch-bar-text">{{ barText() }}</span>
-      <div class="flex flex-[1_1_220px] sm:flex-none justify-end gap-2">
+      <span class="flex-1 min-w-0 text-base font-semibold text-fg tabular-nums whitespace-nowrap" data-testid="batch-bar-text">{{ barText() }}</span>
+      <div class="flex w-full sm:w-auto justify-end gap-2">
         <button
           type="button"
           data-testid="batch-cancel"
