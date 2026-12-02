@@ -35,6 +35,9 @@ const STATUS: FilterChipOption<Status>[] = [
           <option>Papel: Todos</option>
         </select>
       }
+      @if (withBelow()) {
+        <div listFiltersBelow data-below>De / Até</div>
+      }
     </app-list-toolbar>
   `,
 })
@@ -44,6 +47,7 @@ class Host {
   readonly debounce = signal(0);
   readonly withPills = signal(true);
   readonly withSelect = signal(true);
+  readonly withBelow = signal(false);
   readonly status = signal<Status>('ALL');
   readonly count = signal<number | null>(12);
   readonly active = signal(false);
@@ -83,6 +87,18 @@ describe('ListToolbar', () => {
     expect(select).not.toBeNull();
     expect(select.className).toContain('min-h-[44px]');
     expect(select.className).toContain('text-base');
+  });
+
+  it('puts a listFiltersBelow element on its own line, under the search line and above the count', () => {
+    const { el, fixture, host } = render();
+    expect(el.querySelector('[data-below]')).toBeNull();
+    host.withBelow.set(true);
+    fixture.detectChanges();
+    const below = el.querySelector('[data-below]')!;
+    expect(below).not.toBeNull();
+    expect(el.querySelector('[data-list-selects]')!.contains(below)).toBe(false);
+    const results = el.querySelector('[data-list-results]')!;
+    expect(below.compareDocumentPosition(results) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('emits each keystroke without debounce', () => {
