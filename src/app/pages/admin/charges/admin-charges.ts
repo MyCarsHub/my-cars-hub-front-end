@@ -397,6 +397,7 @@ export class AdminCharges implements OnInit {
   protected setSort(value: string): void {
     this.sort.set((value || null) as AdminChargeSort | null);
     this.page.set(0);
+    if (this.selecting()) this.retryable.set(null);
     this.load();
     if (this.selecting()) this.loadRetryable();
   }
@@ -415,7 +416,11 @@ export class AdminCharges implements OnInit {
   /** Filtro mudou: volta à primeira página; no modo seleção, limpa a escolha e recalcula quem pode. */
   private applyFilters(): void {
     this.page.set(0);
-    if (this.selecting()) this.picked.set(new Map());
+    if (this.selecting()) {
+      // Nem a escolha nem o "Selecionar todas" do filtro anterior valem enquanto o novo carrega.
+      this.picked.set(new Map());
+      this.retryable.set(null);
+    }
     this.load();
     if (this.selecting()) this.loadRetryable();
   }
@@ -442,7 +447,7 @@ export class AdminCharges implements OnInit {
   }
 
   protected togglePick(item: AdminChargeListItem): void {
-    if (!this.canPick(item)) return;
+    if (this.loading() || !this.canPick(item)) return;
     const next = new Map(this.picked());
     if (next.has(item.chargeId)) {
       next.delete(item.chargeId);
@@ -461,6 +466,7 @@ export class AdminCharges implements OnInit {
 
   /** "Selecionar todas que podem": exatamente as que o filtro de agora deixa, em todas as páginas. */
   protected toggleAll(): void {
+    if (this.loading()) return;
     if (this.allPicked()) {
       this.picked.set(new Map());
       return;
@@ -504,7 +510,7 @@ export class AdminCharges implements OnInit {
         (a.dueDate ?? '9999-12-31').localeCompare(b.dueDate ?? '9999-12-31') ||
         a.companyName.localeCompare(b.companyName, 'pt-BR'),
     );
-    if (list.length === 0) return;
+    if (list.length === 0 || this.loading()) return;
     this.batch.set(list);
   }
 

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorService } from '../../../services/api-error.service';
@@ -314,18 +314,61 @@ describe('AdminCharges: filtros, ordem e lote', () => {
     expect(retryable).toHaveBeenLastCalledWith(expect.any(Object), false, 'AMOUNT_DESC');
   });
 
-  it('"Selecionar todas que podem" deixa a escolha IGUAL ao conjunto do filtro de agora', () => {
-    retryable.mockReturnValue(of({ items: [RETRYABLE.items[1]], total: 1 }));
+  it('"Selecionar todas que podem" SUBSTITUI a escolha pelo conjunto do filtro de agora (não soma)', () => {
+    // Com teto, o servidor não diz quais ficam de fora: ch-1 (fora dos itens) pode ser marcada à mão.
+    retryable.mockReturnValue(of({ items: [RETRYABLE.items[1]], total: 340 }));
     const { q, fixture, startSelection } = render();
     startSelection();
+    (q('[data-testid="row-pick"]') as HTMLInputElement).click();
+    fixture.detectChanges();
+    expect(q('[data-testid="batch-bar-text"]')?.textContent).toContain('1 selecionada');
 
     (q('[data-testid="select-all"]') as HTMLInputElement).click();
     fixture.detectChanges();
+
+    // Somar daria "2 selecionadas · R$ 1.000,00".
     expect(q('[data-testid="batch-bar-text"]')?.textContent?.replace(/\s/g, ' ')).toContain('1 selecionada · R$ 250,00');
+    expect((q('[data-testid="row-pick"]') as HTMLInputElement).checked).toBe(false);
 
     (q('[data-testid="select-all"]') as HTMLInputElement).click();
     fixture.detectChanges();
     expect(q('[data-testid="batch-bar-text"]')?.textContent).toContain('0 selecionadas');
+  });
+
+  it('enquanto o filtro novo carrega, nada do filtro anterior pode ser marcado nem rodado', () => {
+    const { q, pick, fixture, startSelection } = render();
+    startSelection();
+    // As respostas do filtro novo ainda não chegaram (Render frio).
+    list.mockReturnValue(new Subject());
+    retryable.mockReturnValue(new Subject());
+
+    pick('[data-testid="filter-company"]', 'co-2');
+
+    const selectAll = q('[data-testid="select-all"]') as HTMLInputElement;
+    expect(selectAll.disabled).toBe(true);
+    expect(q('[data-testid="select-all-row"]')?.textContent).toContain('Selecionar todas que podem (0)');
+    const box = q('[data-testid="row-pick"]') as HTMLInputElement;
+    expect(box.disabled).toBe(true);
+    selectAll.click();
+    box.click();
+    fixture.detectChanges();
+    expect(q('[data-testid="batch-bar-text"]')?.textContent).toContain('0 selecionadas');
+    expect((q('[data-testid="batch-run"]') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('trocar Ordenar mantém a escolha mas trava o lote até a lista nova chegar', () => {
+    const { q, pick, fixture, startSelection } = render();
+    startSelection();
+    (q('[data-testid="row-pick"]') as HTMLInputElement).click();
+    fixture.detectChanges();
+    list.mockReturnValue(new Subject());
+    retryable.mockReturnValue(new Subject());
+
+    pick('[data-testid="sort"]', 'AMOUNT_DESC');
+
+    expect(q('[data-testid="batch-bar-text"]')?.textContent).toContain('1 selecionada');
+    expect((q('[data-testid="batch-run"]') as HTMLButtonElement).disabled).toBe(true);
+    expect((q('[data-testid="select-all"]') as HTMLInputElement).disabled).toBe(true);
   });
 
   it('com a lista inteira do servidor, linha que ele não devolveu fica com a caixa apagada', () => {

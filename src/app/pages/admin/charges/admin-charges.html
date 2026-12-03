@@ -110,7 +110,7 @@
               data-testid="select-all"
               class="h-5 w-5 rounded border-edge-field text-primary-500 focus:ring-primary-400 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               [checked]="allPicked()"
-              [disabled]="selectableCount() === 0"
+              [disabled]="selectableCount() === 0 || loading()"
               (change)="toggleAll()"
             />
             <span>Selecionar todas que podem ({{ selectableCount() }})</span>
@@ -158,7 +158,7 @@
                   class="h-5 w-5 rounded border-edge-field text-primary-500 focus:ring-primary-400 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                   [attr.aria-label]="pickLabel(item)"
                   [checked]="isPicked(item)"
-                  [disabled]="!canPick(item)"
+                  [disabled]="!canPick(item) || loading()"
                   (change)="togglePick(item)"
                 />
               </label>
@@ -268,7 +268,7 @@
           class="press flex-1 sm:flex-none min-h-11 px-4 rounded-xl bg-primary-500 text-sm font-semibold text-white
                  focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400
                  disabled:opacity-40 disabled:cursor-not-allowed"
-          [disabled]="pickedCount() === 0"
+          [disabled]="pickedCount() === 0 || loading()"
           (click)="runBatch()"
         >Tentar de novo</button>
       </div>
