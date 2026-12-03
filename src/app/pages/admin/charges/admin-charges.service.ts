@@ -10,6 +10,7 @@ import {
   AdminReceivedOutsideRequest,
   AdminChargeActionResult,
   AdminChargeFilters,
+  AdminChargeSort,
   AdminChargesPage,
   AdminChargesQuery,
   AdminRetryableCharges,
@@ -42,10 +43,15 @@ export class AdminChargesService {
    * Todas as que podem tentar de novo com estes filtros, em todas as páginas (o servidor limita
    * a quantidade de itens; `total` conta todas). Alimenta "Selecionar todas que podem".
    */
-  retryable(filters: AdminChargeFilters, includeInternal: boolean): Observable<AdminRetryableCharges> {
-    return this.http.get<AdminRetryableCharges>(`${environment.apiUrl}/admin/charges/retryable`, {
-      params: filterParams(filters, includeInternal),
-    });
+  retryable(
+    filters: AdminChargeFilters,
+    includeInternal: boolean,
+    sort: AdminChargeSort | null = null,
+  ): Observable<AdminRetryableCharges> {
+    // A mesma ordem da lista: acima do teto, "as primeiras N" são as que o admin está vendo.
+    let params = filterParams(filters, includeInternal);
+    if (sort) params = params.set('sort', sort);
+    return this.http.get<AdminRetryableCharges>(`${environment.apiUrl}/admin/charges/retryable`, { params });
   }
 
   compareWithAsaas(chargeId: string): Observable<AsaasComparison> {

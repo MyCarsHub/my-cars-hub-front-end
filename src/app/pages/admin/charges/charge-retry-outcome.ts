@@ -6,6 +6,7 @@ import type { AdminChargeActionResult } from '../../../types/admin-charges.types
  * - `generated`: `RETRIED`, a new charge at Asaas;
  * - `adopted`: `RETRIED` with `adoptedExisting`, the charge already existed at Asaas and was linked;
  * - `other`: any other success outcome (ALREADY_PAID, ALREADY_REFUNDED, SKIPPED), nothing generated;
+ *   `message` is the server's hint or, as the server sends none, the pt-BR text of the outcome;
  * - `slow`: Asaas unavailable, or another try still in flight: try later;
  * - `error`: any other refusal; `message` is the server's own words.
  */
@@ -26,6 +27,19 @@ export const RETRY_OUTCOME_TEXT = {
 
 export const RETRY_FALLBACK_ERROR = 'Não foi possível tentar de novo.';
 
+/**
+ * Sucesso sem gerar nada, em português. O servidor manda `hint = null` no RETRY, então é ESTE
+ * texto que aparece; o código cru (ALREADY_PAID…) nunca chega à tela.
+ */
+export const RETRY_OTHER_OUTCOME_TEXT: Readonly<Record<string, string>> = {
+  ALREADY_PAID: 'Já estava paga',
+  ALREADY_REFUNDED: 'Já estava estornada',
+  SKIPPED: 'Não precisou',
+};
+
+/** Um desfecho de sucesso que esta tela ainda não conhece. */
+export const RETRY_UNKNOWN_OUTCOME_TEXT = 'Nada foi gerado';
+
 /** Error codes that mean "Asaas is slow, try later": unavailable, or another try in flight (120 s). */
 const SLOW_CODES = new Set(['ASAAS_UNAVAILABLE', 'RETRY_IN_FLIGHT']);
 
@@ -33,7 +47,10 @@ export function retryResultOutcome(res: AdminChargeActionResult): RetryOutcomeRe
   if (res.outcome === 'RETRIED') {
     return { outcome: res.adoptedExisting ? 'adopted' : 'generated', message: null };
   }
-  return { outcome: 'other', message: res.hint || res.outcome || null };
+  return {
+    outcome: 'other',
+    message: res.hint || RETRY_OTHER_OUTCOME_TEXT[res.outcome] || RETRY_UNKNOWN_OUTCOME_TEXT,
+  };
 }
 
 export function retryErrorOutcome(err: unknown): RetryOutcomeResult {

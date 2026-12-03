@@ -53,15 +53,24 @@ describe('AdminChargesService (filtros e lote)', () => {
   });
 
   it('retryable leva os mesmos filtros e as internas, sem aba nem página', () => {
-    service.retryable({ companyId: 'co-1', status: 'FAILED' }, true).subscribe();
+    service.retryable({ companyId: 'co-1', status: 'FAILED' }, true, 'AMOUNT_DESC').subscribe();
 
     const req = http.expectOne((r) => r.url === `${environment.apiUrl}/admin/charges/retryable`);
     expect(req.request.params.get('companyId')).toBe('co-1');
     expect(req.request.params.get('status')).toBe('FAILED');
     expect(req.request.params.get('includeInternal')).toBe('true');
+    expect(req.request.params.get('sort')).toBe('AMOUNT_DESC');
     expect(req.request.params.has('tab')).toBe(false);
     expect(req.request.params.has('page')).toBe(false);
     req.flush({ items: [], total: 0 });
+  });
+
+  it('sem ordem escolhida não vai sort (vale o padrão da aba no servidor)', () => {
+    service.list({ tab: 'FAILED', includeInternal: false, sort: null }).subscribe();
+    service.retryable({}, false, null).subscribe();
+    const reqs = http.match(() => true);
+    expect(reqs.map((r) => r.request.params.has('sort'))).toEqual([false, false]);
+    reqs.forEach((r) => r.flush({}));
   });
 
   it('o retry do lote é o mesmo POST, com o erro sendo da tela (sem aviso solto)', () => {

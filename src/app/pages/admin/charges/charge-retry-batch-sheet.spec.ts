@@ -133,13 +133,16 @@ describe('ChargeRetryBatchSheet (tentar de novo em lote)', () => {
     expect(stateForResult(GENERATED).state).toBe('reissued');
     expect(stateForResult(ADOPTED).state).toBe('synced');
     expect(stateForResult(result('RETRIED')).state).toBe('reissued');
-    for (const outcome of ['ALREADY_PAID', 'ALREADY_REFUNDED', 'SKIPPED']) {
-      expect(stateForResult(result(outcome, 'O Asaas já tinha o pagamento.'))).toEqual({
-        state: 'info',
-        message: 'O Asaas já tinha o pagamento.',
-      });
+    // O servidor manda hint = null no RETRY: o chip é o texto em português, nunca o código cru.
+    const pt: Record<string, string> = {
+      ALREADY_PAID: 'Já estava paga',
+      ALREADY_REFUNDED: 'Já estava estornada',
+      SKIPPED: 'Não precisou',
+    };
+    for (const [outcome, text] of Object.entries(pt)) {
+      expect(stateForResult(result(outcome))).toEqual({ state: 'info', message: text });
     }
-    expect(stateForResult(result('SKIPPED'))).toEqual({ state: 'info', message: 'SKIPPED' });
+    expect(stateForResult(result('SOMETHING_NEW'))).toEqual({ state: 'info', message: 'Nada foi gerado' });
     expect(stateForError(slow('ASAAS_UNAVAILABLE', 400)).state).toBe('slow');
     expect(stateForError(slow('RETRY_IN_FLIGHT', 409)).state).toBe('slow');
     expect(stateForError(new HttpErrorResponse({ status: 500 }))).toEqual({
@@ -148,12 +151,16 @@ describe('ChargeRetryBatchSheet (tentar de novo em lote)', () => {
     });
   });
 
-  it('sucesso sem gerar fica num chip neutro com o motivo do servidor', () => {
+  it('sucesso sem gerar (hint nulo, como o servidor manda) fica num chip neutro em português', () => {
     const { el, answer } = render();
-    answer(0, result('ALREADY_PAID', 'O Asaas já tinha o pagamento.'));
-    const chip = el.querySelector('[data-testid="batch-row"]') as HTMLElement;
-    expect(chip.dataset['state']).toBe('info');
-    expect(chip.textContent).toContain('O Asaas já tinha o pagamento.');
-    expect(el.querySelector('[data-testid="batch-summary"]')?.textContent).toContain('1 sem gerar');
+    answer(0, result('ALREADY_PAID'));
+    answer(1, result('SKIPPED'));
+    const rows = Array.from(el.querySelectorAll('[data-testid="batch-row"]')) as HTMLElement[];
+    expect(rows[0].dataset['state']).toBe('info');
+    expect(rows[0].textContent).toContain('Já estava paga');
+    expect(rows[1].textContent).toContain('Não precisou');
+    expect(el.textContent).not.toContain('ALREADY_PAID');
+    expect(el.textContent).not.toContain('SKIPPED');
+    expect(el.querySelector('[data-testid="batch-summary"]')?.textContent).toContain('2 sem gerar');
   });
 });

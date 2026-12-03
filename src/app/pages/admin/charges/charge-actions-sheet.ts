@@ -397,15 +397,14 @@ export class ChargeActionsSheet implements OnInit {
   protected outcomeText(r: AdminChargeActionResult): string {
     if (r.action === 'RETRY') {
       // Mesmo mapeamento do lote (charge-retry-outcome.ts): adotada no Asaas não é "gerada".
-      const result = retryResultOutcome(r).outcome;
+      const { outcome: result, message } = retryResultOutcome(r);
       if (result === 'adopted') {
         return `${RETRY_OUTCOME_TEXT.adopted}: a cobrança ficou ligada à que já estava lá, com o mesmo vencimento. Nada foi duplicado.`;
       }
-      return result === 'generated' || r.done
-        ? 'Cobrança gerada de novo no Asaas, com o mesmo vencimento.'
-        : r.outcome === 'ALREADY_PAID'
-          ? 'O Asaas já tinha o pagamento: a cobrança foi baixada, nada foi emitido.'
-          : 'Nada foi emitido (' + r.outcome + ').';
+      if (result === 'generated' || r.done) return 'Cobrança gerada de novo no Asaas, com o mesmo vencimento.';
+      if (r.outcome === 'ALREADY_PAID') return 'O Asaas já tinha o pagamento: a cobrança foi baixada, nada foi emitido.';
+      // O mesmo texto do chip do lote, nunca o código cru.
+      return `Nada foi emitido: ${message ?? ''}.`;
     }
     if (r.done) {
       return (

@@ -50,7 +50,7 @@ import {
   CHARGE_SORT_OPTIONS,
   CHARGE_STATUS_OPTIONS,
   type ChargeDuePreset,
-  DEFAULT_CHARGE_SORT,
+  defaultSortLabel,
   dueRange,
   monthBoundsIso,
 } from './charge-list-filters';
@@ -156,8 +156,10 @@ export class AdminCharges implements OnInit {
   protected readonly dueOptions = CHARGE_DUE_OPTIONS;
   protected readonly sortOptions = CHARGE_SORT_OPTIONS;
 
-  /** Hoje em São Paulo: base de Hoje / Próximos 7 dias / Este mês. */
-  private readonly today = todayInSaoPaulo();
+  /** Hoje em São Paulo, lido a cada carga: a página aberta depois da meia-noite vê o dia novo. */
+  private today(): string {
+    return todayInSaoPaulo();
+  }
   protected readonly query = signal('');
   protected readonly statusFilter = signal('');
   protected readonly kindFilter = signal('');
@@ -165,7 +167,10 @@ export class AdminCharges implements OnInit {
   protected readonly duePreset = signal<ChargeDuePreset>('');
   protected readonly dueFrom = signal('');
   protected readonly dueTo = signal('');
-  protected readonly sort = signal<AdminChargeSort>(DEFAULT_CHARGE_SORT);
+  /** `null` = o admin não escolheu: não vai `sort` e vale a ordem padrão da aba no servidor. */
+  protected readonly sort = signal<AdminChargeSort | null>(null);
+  /** O texto do "Ordenar" padrão: a ordem que o servidor aplica em cada aba. */
+  protected readonly defaultSortLabel = computed(() => defaultSortLabel(this.tab()));
 
   /** Empresas do select (a selecionada fica, mesmo que a resposta nova não a traga). */
   protected readonly companyOptions = computed(() => {
@@ -176,8 +181,13 @@ export class AdminCharges implements OnInit {
   });
   private pickedCompanyName: string | null = null;
 
-  protected readonly filters = computed<AdminChargeFilters>(() => {
-    const range = dueRange(this.duePreset(), this.today, { from: this.dueFrom(), to: this.dueTo() });
+  /** Os filtros de agora (função, não `computed`: "hoje" muda à meia-noite sem nenhum sinal mudar). */
+  protected filters(): AdminChargeFilters {
+    // De > Até (ou data pela metade) não vai ao servidor por nenhuma recarga: sem intervalo até corrigir.
+    const range =
+      this.duePreset() === 'CUSTOM' && !this.customRangeValid()
+        ? { dueFrom: null, dueTo: null }
+        : dueRange(this.duePreset(), this.today(), { from: this.dueFrom(), to: this.dueTo() });
     return {
       q: this.query().trim() || null,
       status: this.statusFilter() || null,
@@ -185,7 +195,7 @@ export class AdminCharges implements OnInit {
       companyId: this.companyFilter() || null,
       ...range,
     };
-  });
+  }
 
   /** Algum filtro fora do padrão: mostra "Limpar filtros" (a ordem e as internas não contam). */
   protected readonly filtersActive = computed(
@@ -201,7 +211,11 @@ export class AdminCharges implements OnInit {
   /** Mesma permissão do "Tentar de novo" de uma cobrança. */
   protected readonly canBatch = computed(() => this.caps.can('cobranca.agir'));
   protected readonly selecting = signal(false);
-  /** Escolhidas, por id: sobrevivem à troca de página e de filtro. */
+  /**
+   * Escolhidas, por id. Sobrevivem à troca de página e de Ordenar; qualquer filtro (busca,
+   * Situação, Tipo, Empresa, Vencimento, internas) e a aba LIMPAM a seleção: o lote nunca roda
+   * o que a lista de agora não mostra.
+   */
   protected readonly picked = signal<ReadonlyMap<string, AdminRetryableCharge>>(new Map());
   /** As que podem tentar de novo com os filtros de agora, em todas as páginas. */
   protected readonly retryable = signal<AdminRetryableCharges | null>(null);
@@ -242,13 +256,14 @@ export class AdminCharges implements OnInit {
     if (r.total > r.items.length) {
       parts.push(`Marca as primeiras ${r.items.length} de ${r.total}; rode o lote de novo para as outras.`);
     }
+    // O servidor exclui vencidas, ajustes e outros casos; a conta não diz qual, então não nomeia causa.
     const blocked = Math.max(0, (this.data()?.total ?? 0) - r.total);
     parts.push(
       blocked === 0
         ? 'Todas da lista podem tentar de novo.'
         : blocked === 1
-          ? '1 vencida fica de fora: vencida é prova.'
-          : `${blocked} vencidas ficam de fora: vencida é prova.`,
+          ? '1 não pode ser tentada de novo.'
+          : `${blocked} não podem ser tentadas de novo.`,
     );
     return parts.join(' ');
   });
@@ -350,7 +365,7 @@ export class AdminCharges implements OnInit {
   protected setDuePreset(value: string): void {
     const preset = value as ChargeDuePreset;
     if (preset === 'CUSTOM' && !this.dueFrom() && !this.dueTo()) {
-      const month = monthBoundsIso(this.today);
+      const month = monthBoundsIso(this.today());
       this.dueFrom.set(month.from);
       this.dueTo.set(month.to);
     }
@@ -369,7 +384,7 @@ export class AdminCharges implements OnInit {
   }
 
   /** Datas completas (ou vazias) e De ≤ Até; senão espera o admin terminar de digitar. */
-  private customRangeValid(): boolean {
+  protected customRangeValid(): boolean {
     const iso = /^\d{4}-\d{2}-\d{2}$/;
     const from = this.dueFrom();
     const to = this.dueTo();
@@ -378,10 +393,12 @@ export class AdminCharges implements OnInit {
     return !from || !to || from <= to;
   }
 
+  /** Ordenar não é filtro: mantém a seleção; no modo seleção, o teto do servidor segue a ordem nova. */
   protected setSort(value: string): void {
-    this.sort.set(value as AdminChargeSort);
+    this.sort.set((value || null) as AdminChargeSort | null);
     this.page.set(0);
     this.load();
+    if (this.selecting()) this.loadRetryable();
   }
 
   protected clearFilters(): void {
@@ -395,9 +412,10 @@ export class AdminCharges implements OnInit {
     this.applyFilters();
   }
 
-  /** Filtro mudou: volta à primeira página; no modo seleção, recalcula quem pode. */
+  /** Filtro mudou: volta à primeira página; no modo seleção, limpa a escolha e recalcula quem pode. */
   private applyFilters(): void {
     this.page.set(0);
+    if (this.selecting()) this.picked.set(new Map());
     this.load();
     if (this.selecting()) this.loadRetryable();
   }
@@ -424,7 +442,7 @@ export class AdminCharges implements OnInit {
   }
 
   protected togglePick(item: AdminChargeListItem): void {
-    if (!canRetryCharge(item)) return;
+    if (!this.canPick(item)) return;
     const next = new Map(this.picked());
     if (next.has(item.chargeId)) {
       next.delete(item.chargeId);
@@ -455,16 +473,29 @@ export class AdminCharges implements OnInit {
   protected blockedLabel(item: AdminChargeListItem): string {
     if (item.kind === 'ADJUSTMENT') return 'Ajuste: fica de fora do lote';
     if (item.dueDate !== null && item.daysOverdue > 0) return 'Venceu: fica de fora do lote';
-    return 'Fica de fora do lote';
+    return 'Não pode ser tentada de novo: fica de fora do lote';
   }
 
   protected pickLabel(item: AdminChargeListItem): string {
     return `Selecionar ${item.companyName}, ${this.dueDate(item.dueDate)}, ${formatBrl(item.amountCents)}`;
   }
 
+  /**
+   * A regra local (FAILED, no prazo, não ajuste) e, quando o servidor devolveu a lista INTEIRA das
+   * que podem (sem teto), também estar nela: o que o servidor recusa por outro motivo fica apagado.
+   */
   protected canPick(item: AdminChargeListItem): boolean {
-    return canRetryCharge(item);
+    if (!canRetryCharge(item)) return false;
+    const ids = this.retryableIds();
+    return ids === null || ids.has(item.chargeId);
   }
+
+  /** Ids que podem, quando a resposta está completa; `null` = não sabemos (carregando, erro ou teto). */
+  private readonly retryableIds = computed<ReadonlySet<string> | null>(() => {
+    const r = this.retryable();
+    if (!r || r.total > r.items.length) return null;
+    return new Set(r.items.map((c) => c.chargeId));
+  });
 
   /** Roda pela ordem de vencimento (o mais próximo primeiro). */
   protected runBatch(): void {
@@ -491,7 +522,7 @@ export class AdminCharges implements OnInit {
     this.retryableError.set(null);
     this.retryableSub?.unsubscribe();
     this.retryableSub = this.service
-      .retryable(this.filters(), this.includeInternal())
+      .retryable(this.filters(), this.includeInternal(), this.sort())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => this.retryable.set(res),

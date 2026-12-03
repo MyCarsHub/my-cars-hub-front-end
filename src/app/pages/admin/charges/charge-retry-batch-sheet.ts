@@ -97,7 +97,7 @@ export function stateForError(err: unknown): { state: BatchRetryState; message: 
     >
       <div class="flex flex-col gap-3" data-testid="batch-retry-sheet" [attr.data-done]="!running()">
         <div
-          class="h-2 rounded-full bg-surface-strong overflow-hidden"
+          class="h-2 rounded-full bg-surface-strong dark:bg-placeholder-fill overflow-hidden"
           role="progressbar"
           aria-label="Andamento"
           aria-valuemin="0"

@@ -273,6 +273,15 @@ describe('ChargeActionsSheet', () => {
     expect(q(confirmRetry(), 'action-result')?.textContent).toContain('O Asaas já tinha o pagamento');
   });
 
+  it('tentar de novo: ALREADY_REFUNDED sem hint diz o texto em português, nunca o código', () => {
+    service['retry'].mockReturnValue(
+      of({ chargeId: 'ch-1', action: 'RETRY', outcome: 'ALREADY_REFUNDED', status: 'REFUNDED', done: false, hint: null }),
+    );
+    const text = q(confirmRetry(), 'action-result')?.textContent ?? '';
+    expect(text).toContain('Já estava estornada');
+    expect(text).not.toContain('ALREADY_REFUNDED');
+  });
+
   for (const [status, code] of [[400, 'ASAAS_UNAVAILABLE'], [409, 'RETRY_IN_FLIGHT']] as const) {
     it(`tentar de novo: ${code} (${status}) diz "Asaas lento, tente depois"`, () => {
       service['retry'].mockReturnValue(

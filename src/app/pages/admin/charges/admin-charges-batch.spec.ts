@@ -66,6 +66,15 @@ const RETRYABLE: AdminRetryableCharges = {
   total: 2,
 };
 
+type Harness = {
+  fixture: { detectChanges(): void };
+  q: <T extends Element = HTMLElement>(sel: string) => T | null;
+  pick: (sel: string, value: string) => void;
+  search: (text: string) => void;
+  toggleInternal: () => void;
+  startSelection: () => void;
+};
+
 describe('AdminCharges: filtros, ordem e lote', () => {
   let list: ReturnType<typeof vi.fn>;
   let retryable: ReturnType<typeof vi.fn>;
@@ -73,7 +82,7 @@ describe('AdminCharges: filtros, ordem e lote', () => {
   let granted: Set<AdminCapabilityCode> | null;
 
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     // 02/12/2026 às 01:30 em UTC ainda é 01/12 em São Paulo.
     vi.setSystemTime(new Date('2026-12-02T01:30:00Z'));
     granted = null;
@@ -119,7 +128,20 @@ describe('AdminCharges: filtros, ordem e lote', () => {
       (document.querySelector('[data-testid="menu-start-selection"]') as HTMLButtonElement).click();
       fixture.detectChanges();
     };
-    return { fixture, el, q, pick, startSelection };
+    const search = (text: string) => {
+      const input = q<HTMLInputElement>('[data-list-search]')!;
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+    };
+    const toggleInternal = () => {
+      const box = q<HTMLInputElement>('[data-testid="toggle-internal"]')!;
+      box.checked = !box.checked;
+      box.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    };
+    return { fixture, el, q, pick, startSelection, search, toggleInternal };
   }
 
   it('cada select manda o filtro ao servidor e volta à primeira página', () => {
@@ -133,6 +155,18 @@ describe('AdminCharges: filtros, ordem e lote', () => {
     expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ companyId: 'co-2' }));
     pick('[data-testid="sort"]', 'AMOUNT_DESC');
     expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ sort: 'AMOUNT_DESC' }));
+  });
+
+  it('sem escolher Ordenar não vai sort (ordem padrão da aba) e o select mostra esse padrão', () => {
+    const { q, pick } = render();
+    expect(list.mock.calls[0][0].sort).toBeNull();
+    const sort = q<HTMLSelectElement>('[data-testid="sort"]')!;
+    expect(sort.selectedOptions[0].textContent).toContain('Vencimento, mais tarde primeiro (padrão)');
+
+    pick('[data-testid="sort"]', 'DUE_ASC');
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ sort: 'DUE_ASC' }));
+    pick('[data-testid="sort"]', '');
+    expect(list.mock.calls.at(-1)![0].sort).toBeNull();
   });
 
   it('Vencimento conta os dias em São Paulo: Hoje, Próximos 7 dias, Este mês', () => {
@@ -198,7 +232,7 @@ describe('AdminCharges: filtros, ordem e lote', () => {
 
     startSelection();
 
-    expect(retryable).toHaveBeenCalledWith(expect.objectContaining({ q: null, status: null }), false);
+    expect(retryable).toHaveBeenCalledWith(expect.objectContaining({ q: null, status: null }), false, null);
     const cards = Array.from(el.querySelectorAll('[data-card]')) as HTMLElement[];
     expect(cards[0].querySelector('app-actions-menu')).toBeNull();
     const boxes = cards.map((c) => c.querySelector('[data-testid="row-pick"]') as HTMLInputElement);
@@ -206,7 +240,8 @@ describe('AdminCharges: filtros, ordem e lote', () => {
     expect(boxes[1].disabled).toBe(true);
     expect(cards[1].querySelector('[data-testid="row-blocked"]')?.textContent).toContain('Venceu: fica de fora do lote');
     expect(q('[data-testid="select-all-row"]')?.textContent).toContain('Selecionar todas que podem (2)');
-    expect(q('[data-testid="select-all-note"]')?.textContent).toContain('1 vencida fica de fora: vencida é prova.');
+    expect(q('[data-testid="select-all-note"]')?.textContent).toContain('1 não pode ser tentada de novo.');
+    expect(q('[data-testid="select-all-note"]')?.textContent).not.toContain('vencida');
     expect((q('[data-testid="batch-run"]') as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -232,11 +267,74 @@ describe('AdminCharges: filtros, ordem e lote', () => {
     expect(q('[data-testid="select-all-note"]')?.textContent).toContain('Marca as primeiras 2 de 340');
   });
 
-  it('filtro mudou no modo seleção: recalcula quem pode com o filtro novo', () => {
-    const { pick, startSelection } = render();
+  it('filtro mudou no modo seleção: limpa a escolha e recalcula quem pode com o filtro novo', () => {
+    const { q, pick, fixture, startSelection } = render();
     startSelection();
+    (q('[data-testid="row-pick"]') as HTMLInputElement).click();
+    fixture.detectChanges();
+    expect(q('[data-testid="batch-bar-text"]')?.textContent).toContain('1 selecionada');
+
     pick('[data-testid="filter-company"]', 'co-1');
-    expect(retryable).toHaveBeenLastCalledWith(expect.objectContaining({ companyId: 'co-1' }), false);
+
+    expect(retryable).toHaveBeenLastCalledWith(expect.objectContaining({ companyId: 'co-1' }), false, null);
+    expect(q('[data-testid="batch-bar-text"]')?.textContent).toContain('0 selecionadas');
+    expect((q('[data-testid="batch-run"]') as HTMLButtonElement).disabled).toBe(true);
+    expect((q('[data-testid="row-pick"]') as HTMLInputElement).checked).toBe(false);
+  });
+
+  for (const [name, change] of [
+    ['busca', (h: Harness) => h.search('manolo')],
+    ['Situação', (h: Harness) => h.pick('[data-testid="filter-status"]', 'FAILED')],
+    ['Tipo', (h: Harness) => h.pick('[data-testid="filter-kind"]', 'CAUCAO')],
+    ['Vencimento', (h: Harness) => h.pick('[data-testid="filter-due"]', 'TODAY')],
+    ['internas', (h: Harness) => h.toggleInternal()],
+  ] as const) {
+    it(`trocar ${name} no modo seleção limpa a escolha`, () => {
+      const h = render();
+      h.startSelection();
+      (h.q('[data-testid="select-all"]') as HTMLInputElement).click();
+      h.fixture.detectChanges();
+      expect(h.q('[data-testid="batch-bar-text"]')?.textContent).toContain('2 selecionadas');
+
+      change(h);
+
+      expect(h.q('[data-testid="batch-bar-text"]')?.textContent).toContain('0 selecionadas');
+    });
+  }
+
+  it('trocar só Ordenar mantém a escolha e pede o teto na ordem nova', () => {
+    const { q, pick, startSelection, fixture } = render();
+    startSelection();
+    (q('[data-testid="row-pick"]') as HTMLInputElement).click();
+    fixture.detectChanges();
+
+    pick('[data-testid="sort"]', 'AMOUNT_DESC');
+
+    expect(q('[data-testid="batch-bar-text"]')?.textContent).toContain('1 selecionada');
+    expect(retryable).toHaveBeenLastCalledWith(expect.any(Object), false, 'AMOUNT_DESC');
+  });
+
+  it('"Selecionar todas que podem" deixa a escolha IGUAL ao conjunto do filtro de agora', () => {
+    retryable.mockReturnValue(of({ items: [RETRYABLE.items[1]], total: 1 }));
+    const { q, fixture, startSelection } = render();
+    startSelection();
+
+    (q('[data-testid="select-all"]') as HTMLInputElement).click();
+    fixture.detectChanges();
+    expect(q('[data-testid="batch-bar-text"]')?.textContent?.replace(/\s/g, ' ')).toContain('1 selecionada · R$ 250,00');
+
+    (q('[data-testid="select-all"]') as HTMLInputElement).click();
+    fixture.detectChanges();
+    expect(q('[data-testid="batch-bar-text"]')?.textContent).toContain('0 selecionadas');
+  });
+
+  it('com a lista inteira do servidor, linha que ele não devolveu fica com a caixa apagada', () => {
+    retryable.mockReturnValue(of({ items: [RETRYABLE.items[1]], total: 1 }));
+    const { el, startSelection } = render();
+    startSelection();
+    const card = el.querySelector('[data-card]') as HTMLElement;
+    expect((card.querySelector('[data-testid="row-pick"]') as HTMLInputElement).disabled).toBe(true);
+    expect(card.querySelector('[data-testid="row-blocked"]')?.textContent).toContain('Não pode ser tentada de novo');
   });
 
   it('Tentar de novo abre a folha, roda pelo vencimento e recarrega a lista; fechar sai da seleção', () => {
@@ -254,15 +352,10 @@ describe('AdminCharges: filtros, ordem e lote', () => {
     expect(document.querySelector('[data-testid="batch-retry-sheet"]')).not.toBeNull();
 
     (document.querySelector('[data-testid="batch-close"]') as HTMLButtonElement).click();
-    vi.useRealTimers();
-    return new Promise<void>((resolve) =>
-      setTimeout(() => {
-        fixture.detectChanges();
-        expect(q('[data-testid="batch-bar"]')).toBeNull();
-        expect(document.querySelector('[data-testid="batch-retry-sheet"]')).toBeNull();
-        resolve();
-      }, 400),
-    );
+    vi.advanceTimersByTime(400);
+    fixture.detectChanges();
+    expect(q('[data-testid="batch-bar"]')).toBeNull();
+    expect(document.querySelector('[data-testid="batch-retry-sheet"]')).toBeNull();
   });
 
   it('Cancelar sai da seleção e o ⋮ da linha volta', () => {

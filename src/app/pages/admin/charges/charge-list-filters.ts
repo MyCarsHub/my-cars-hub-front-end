@@ -1,4 +1,4 @@
-import type { AdminChargeSort } from '../../../types/admin-charges.types';
+import type { AdminChargeSort, AdminChargeTab } from '../../../types/admin-charges.types';
 
 /** Atalhos do select "Vencimento". `''` = qualquer data; `CUSTOM` abre De / Até. */
 export type ChargeDuePreset = '' | 'TODAY' | 'NEXT_7_DAYS' | 'THIS_MONTH' | 'CUSTOM';
@@ -25,8 +25,8 @@ export const CHARGE_DUE_OPTIONS: readonly ChargeOption<Exclude<ChargeDuePreset, 
 
 /** O select "Ordenar" (como o de Meus aluguéis do motorista): cada campo nos dois sentidos. */
 export const CHARGE_SORT_OPTIONS: readonly ChargeOption<AdminChargeSort>[] = [
-  { value: 'DUE_ASC', label: 'Vencimento, mais próximo' },
-  { value: 'DUE_DESC', label: 'Vencimento, mais distante' },
+  { value: 'DUE_ASC', label: 'Vencimento, mais cedo primeiro' },
+  { value: 'DUE_DESC', label: 'Vencimento, mais tarde primeiro' },
   { value: 'AMOUNT_DESC', label: 'Valor, maior primeiro' },
   { value: 'AMOUNT_ASC', label: 'Valor, menor primeiro' },
   { value: 'COMPANY_ASC', label: 'Empresa, A a Z' },
@@ -37,7 +37,15 @@ export const CHARGE_SORT_OPTIONS: readonly ChargeOption<AdminChargeSort>[] = [
   { value: 'STATUS_DESC', label: 'Situação, Z a A' },
 ];
 
-export const DEFAULT_CHARGE_SORT: AdminChargeSort = 'DUE_ASC';
+/**
+ * Sem `sort` o servidor usa a ordem padrão da aba (AdminChargeSort.defaultFor): Com falha = a mais
+ * tarde primeiro (é a que ainda pode estar no prazo); Atrasadas = a mais cedo primeiro.
+ */
+export function defaultSortLabel(tab: AdminChargeTab): string {
+  const value: AdminChargeSort = tab === 'FAILED' ? 'DUE_DESC' : 'DUE_ASC';
+  const label = CHARGE_SORT_OPTIONS.find((o) => o.value === value)?.label ?? '';
+  return `${label} (padrão)`;
+}
 
 /** `yyyy-MM-dd` + n dias (conta no calendário, sem fuso: a data já é a de São Paulo). */
 export function addDaysIso(iso: string, days: number): string {
