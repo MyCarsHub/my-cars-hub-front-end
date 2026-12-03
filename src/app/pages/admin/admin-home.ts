@@ -71,6 +71,7 @@ import {
   vendorColors,
 } from './home/admin-home.view';
 import { COMPANY_CSV_COLUMNS, HomeCompanies } from './home/home-companies';
+import { HomeCashCalendar } from './home/home-cash-calendar';
 import { HomeMovements } from './home/home-movements';
 import { HomeUpcoming } from './home/home-upcoming';
 import { HomeActivityMap, HomeRoles, HomeTopUsers, HomeUfs } from './home/home-usage';
@@ -208,6 +209,7 @@ function queryKey(range: AdminHomeRange, scope: AdminHomeScope): string {
     AdminRevenueSection,
     HomeCompanies,
     HomeMovements,
+    HomeCashCalendar,
     HomeUpcoming,
     HomeRoles,
     HomeActivityMap,

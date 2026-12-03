@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FinancialCalendar } from './financial-calendar';
-import type { CashflowEventDto } from '../../../types/dashboard.types';
+import type { CashflowEventDto } from '../../types/dashboard.types';
 
 /**
  * Parity with the owner's canvas: single-letter weekdays, compact square cells with the day
