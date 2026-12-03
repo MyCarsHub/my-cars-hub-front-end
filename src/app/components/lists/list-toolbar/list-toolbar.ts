@@ -36,6 +36,7 @@ let nextId = 0;
  *
  * 1. Search (`type=search`, 44px, magnifier on the left, 16px text) + any projected
  *    `select[listFilterSelect]` on the same line (stacked on the phone).
+ *    An element marked `listFiltersBelow` goes on its own line under it (fields a select opens).
  * 2. One row of situation pills (`app-filter-chip-group`, scrollable on the phone; active =
  *    solid orange). Situation only: other dimensions go in a select, never in a second pill row.
  * 3. Results count ("12 resultados", `role=status`) and "Limpar filtros" when any filter is on.
@@ -92,6 +93,9 @@ let nextId = 0;
           <ng-content select="select, [listFilters]" />
         </div>
       </div>
+
+      <!-- A second line that a select opens (e.g. "Vencimento: Escolher datas" → De / Até). -->
+      <ng-content select="[listFiltersBelow]" />
 
       @if (statusOptions(); as options) {
         <app-filter-chip-group

@@ -34,6 +34,64 @@ export interface AdminChargesPage {
   total: number;
   failedCount: number;
   overdueCount: number;
+  /** Empresas para o select "Empresa" (ausente num servidor anterior aos filtros). */
+  companyOptions?: AdminChargeCompanyOption[];
+}
+
+export interface AdminChargeCompanyOption {
+  companyId: string;
+  companyName: string;
+}
+
+/** Ordem da lista (`sort`); ausente = ordem padrão do servidor. */
+export type AdminChargeSort =
+  | 'DUE_ASC'
+  | 'DUE_DESC'
+  | 'AMOUNT_DESC'
+  | 'AMOUNT_ASC'
+  | 'COMPANY_ASC'
+  | 'COMPANY_DESC'
+  | 'KIND_ASC'
+  | 'KIND_DESC'
+  | 'STATUS_ASC'
+  | 'STATUS_DESC';
+
+/** Filtros da lista; os mesmos valem para `GET /admin/charges/retryable`. Vazio = sem filtro. */
+export interface AdminChargeFilters {
+  /** Busca por nome da empresa. */
+  q?: string | null;
+  status?: string | null;
+  kind?: string | null;
+  companyId?: string | null;
+  /** yyyy-MM-dd, inclusivo. */
+  dueFrom?: string | null;
+  /** yyyy-MM-dd, inclusivo. */
+  dueTo?: string | null;
+}
+
+export interface AdminChargesQuery extends AdminChargeFilters {
+  tab: AdminChargeTab;
+  includeInternal: boolean;
+  page?: number;
+  size?: number;
+  sort?: AdminChargeSort | null;
+}
+
+/** Uma cobrança que pode tentar de novo agora (FAILED, no prazo), para o lote. */
+export interface AdminRetryableCharge {
+  chargeId: string;
+  companyName: string;
+  driverName: string | null;
+  kind: string;
+  amountCents: number;
+  /** yyyy-MM-dd */
+  dueDate: string | null;
+}
+
+/** `GET /admin/charges/retryable`: até um teto de itens; `total` conta todas as que podem. */
+export interface AdminRetryableCharges {
+  items: AdminRetryableCharge[];
+  total: number;
 }
 
 // ---------------------------------------------------------------- admin v2 P1
@@ -92,6 +150,11 @@ export interface AdminChargeActionResult {
   status: string | null;
   done: boolean;
   hint: string | null;
+  /**
+   * Só no `RETRIED` do "Tentar de novo": `true` = o Asaas já tinha a cobrança e ela foi adotada,
+   * `false` = gerada agora. Ausente num servidor anterior a este campo.
+   */
+  adoptedExisting?: boolean;
 }
 
 export interface DriverNameCorrectionResult {

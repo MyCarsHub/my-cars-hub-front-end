@@ -42,6 +42,7 @@ import {
   isOverdueCharge,
 } from './charge-action-rules';
 import { AdminCapabilitiesService } from '../../../services/admin-capabilities.service';
+import { RETRY_OUTCOME_TEXT, retryErrorOutcome, retryResultOutcome } from './charge-retry-outcome';
 
 
 export type ChargeActionMode = 'menu' | 'compare' | 'received' | 'retry' | 'name' | 'sync' | 'cancel';
@@ -270,7 +271,9 @@ export class ChargeActionsSheet implements OnInit {
         );
         break;
       case 'retry':
-        this.run(this.service.retry(item.chargeId, body), (r) => this.actionResult.set(r), true);
+        this.run(this.service.retry(item.chargeId, body), (r) => this.actionResult.set(r), true, (err) =>
+          retryErrorOutcome(err).outcome === 'slow' ? `${RETRY_OUTCOME_TEXT.slow}. Nada foi alterado.` : null,
+        );
         break;
       case 'name':
         this.run(
@@ -393,11 +396,15 @@ export class ChargeActionsSheet implements OnInit {
 
   protected outcomeText(r: AdminChargeActionResult): string {
     if (r.action === 'RETRY') {
-      return r.done
-        ? 'Cobrança gerada de novo no Asaas, com o mesmo vencimento.'
-        : r.outcome === 'ALREADY_PAID'
-          ? 'O Asaas já tinha o pagamento: a cobrança foi baixada, nada foi emitido.'
-          : 'Nada foi emitido (' + r.outcome + ').';
+      // Mesmo mapeamento do lote (charge-retry-outcome.ts): adotada no Asaas não é "gerada".
+      const { outcome: result, message } = retryResultOutcome(r);
+      if (result === 'adopted') {
+        return `${RETRY_OUTCOME_TEXT.adopted}: a cobrança ficou ligada à que já estava lá, com o mesmo vencimento. Nada foi duplicado.`;
+      }
+      if (result === 'generated' || r.done) return 'Cobrança gerada de novo no Asaas, com o mesmo vencimento.';
+      if (r.outcome === 'ALREADY_PAID') return 'O Asaas já tinha o pagamento: a cobrança foi baixada, nada foi emitido.';
+      // O mesmo texto do chip do lote, nunca o código cru.
+      return `Nada foi emitido: ${message ?? ''}.`;
     }
     if (r.done) {
       return (
@@ -409,7 +416,13 @@ export class ChargeActionsSheet implements OnInit {
     return r.hint ?? 'Nada foi registrado (' + r.outcome + ').';
   }
 
-  private run<T>(call: Observable<T>, onOk: (res: T) => void, changesData: boolean): void {
+  /** `errorText`: a text of the action's own for this error, or null to keep the generic one. */
+  private run<T>(
+    call: Observable<T>,
+    onOk: (res: T) => void,
+    changesData: boolean,
+    errorText?: (err: HttpErrorResponse) => string | null,
+  ): void {
     this.busy.set(true);
     this.error.set(null);
     call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -420,7 +433,9 @@ export class ChargeActionsSheet implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         this.busy.set(false);
-        this.error.set(this.apiErrors.messageFor(err, 'Não foi possível concluir. Nada foi alterado.'));
+        const own = errorText?.(err) ?? null;
+        if (own) this.apiErrors.claim(err);
+        this.error.set(own ?? this.apiErrors.messageFor(err, 'Não foi possível concluir. Nada foi alterado.'));
         // O erro mora no topo da folha; traz ele à vista se a pessoa rolou até o fim.
         setTimeout(() =>
           this.host.nativeElement

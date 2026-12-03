@@ -85,7 +85,7 @@ describe('AdminCharges (Cobranças)', () => {
   it('abre em "Com falha", sem internas, com as contagens das duas abas', () => {
     const el: HTMLElement = render().nativeElement;
 
-    expect(list).toHaveBeenCalledWith('FAILED', false, 0);
+    expect(list).toHaveBeenCalledWith(expect.objectContaining({ tab: 'FAILED', includeInternal: false, page: 0 }));
     expect(el.querySelector('[data-testid="tab-failed"]')?.textContent).toContain('9');
     expect(el.querySelector('[data-testid="tab-overdue"]')?.textContent).toContain('4');
   });
@@ -256,7 +256,7 @@ describe('AdminCharges (Cobranças)', () => {
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector('[data-pager-text]')?.textContent).toContain('45 cobranças');
     (el.querySelector('[data-page-next]') as HTMLButtonElement).click();
-    expect(list).toHaveBeenLastCalledWith('FAILED', false, 1);
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ tab: 'FAILED', includeInternal: false, page: 1 }));
   });
 
   it('trocar de aba e incluir internas recarrega com os parâmetros certos', () => {
@@ -264,11 +264,11 @@ describe('AdminCharges (Cobranças)', () => {
     const el: HTMLElement = fixture.nativeElement;
 
     (el.querySelector('[data-testid="tab-overdue"]') as HTMLButtonElement).click();
-    expect(list).toHaveBeenLastCalledWith('OVERDUE', false, 0);
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ tab: 'OVERDUE', includeInternal: false, page: 0 }));
 
     const toggle = el.querySelector('[data-testid="toggle-internal"]') as HTMLInputElement;
     toggle.checked = true;
     toggle.dispatchEvent(new Event('change'));
-    expect(list).toHaveBeenLastCalledWith('OVERDUE', true, 0);
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ tab: 'OVERDUE', includeInternal: true, page: 0 }));
   });
 });
