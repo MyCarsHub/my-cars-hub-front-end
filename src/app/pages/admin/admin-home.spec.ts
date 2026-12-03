@@ -73,6 +73,14 @@ function setup(opts: Setup = {}) {
       }),
     ),
     companies: vi.fn(() => of({ content: [], page: 0, size: 20, total: 0 })),
+    cashCalendar: vi.fn((month: string) =>
+      of({
+        month,
+        events: [],
+        totals: { inCents: 0, outCents: 0, balanceCents: 0, customerPaidCents: 0 },
+        payoutsUnavailable: false,
+      }),
+    ),
     movements: vi.fn(() => of({ content: [], page: 0, size: 10, total: 0 })),
     acquisitionFunnel: vi.fn((range: AdminHomeRange) =>
       of({
@@ -149,6 +157,19 @@ afterEach(() => vi.useRealTimers());
 
 describe('AdminHome v2 — cartões', () => {
   beforeEach(() => TestBed.resetTestingModule());
+
+  it('Calendário financeiro: largura inteira, depois de Próximos vencimentos e antes de Movimentações, com o próprio mês', () => {
+    const { host, homeSvc } = setup();
+    const pairs = host.querySelector('[data-home-usage-pairs]')!;
+    const calendar = host.querySelector('app-home-cash-calendar')!;
+    const movements = host.querySelector('app-home-movements')!;
+    expect(calendar).not.toBeNull();
+    // Irmão da dupla de colunas (não dentro dela): largura inteira.
+    expect(pairs.contains(calendar)).toBe(false);
+    expect(pairs.compareDocumentPosition(calendar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(calendar.compareDocumentPosition(movements) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(homeSvc.cashCalendar).toHaveBeenCalledWith('2026-11');
+  });
 
   it('mostra os 10 cartões na ordem do desenho', () => {
     const { host } = setup();

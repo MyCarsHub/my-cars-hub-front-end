@@ -267,6 +267,32 @@ export class ActionsMenu {
       ? Math.max(anchor.top - TRIGGER_GAP - Math.min(height, maxHeight), EDGE_MARGIN)
       : anchor.bottom + TRIGGER_GAP;
 
-    this.position.set({ top, left, width, maxHeight });
+    const origin = this.fixedOrigin(view);
+    this.position.set({ top: top - origin.top, left: left - origin.left, width, maxHeight });
+  }
+
+  /**
+   * Canto (em coordenadas de viewport) do bloco de contenção do painel `fixed`. Um ancestral com
+   * `transform`/`will-change: transform`/`filter` vira esse bloco: a folha inferior anima o painel
+   * com `transform`, e um ⋮ dentro dela abria deslocado pela altura da folha. Sem esse ancestral,
+   * o canto é a própria viewport (0, 0) e nada muda.
+   */
+  private fixedOrigin(view: Window): { top: number; left: number } {
+    let el = this.triggerRef().nativeElement.parentElement;
+    while (el && el !== this.document.body && el !== this.document.documentElement) {
+      const cs = view.getComputedStyle(el);
+      const has = (v: string | undefined) => !!v && v !== 'none';
+      if (
+        has(cs.transform) ||
+        has(cs.perspective) ||
+        has(cs.filter) ||
+        /(transform|perspective|filter)/.test(cs.willChange ?? '')
+      ) {
+        const rect = el.getBoundingClientRect();
+        return { top: rect.top + el.clientTop, left: rect.left + el.clientLeft };
+      }
+      el = el.parentElement;
+    }
+    return { top: 0, left: 0 };
   }
 }

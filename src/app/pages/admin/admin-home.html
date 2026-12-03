@@ -403,6 +403,9 @@
       </div>
     </div>
 
+    <!-- Calendário financeiro: o caixa da plataforma por dia, com o próprio mês (não segue o período). -->
+    <app-home-cash-calendar />
+
     @if (movementsRange(); as m) {
       <app-home-movements [scope]="scope()" [from]="m.from" [to]="m.to" />
     }
