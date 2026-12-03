@@ -1,7 +1,6 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Subject, catchError, map, of, switchMap } from 'rxjs';
 
@@ -61,6 +60,7 @@ const DESKTOP_QUERY = '(min-width: 1024px)';
           [events]="calendarEvents()"
           [labels]="labels"
           [totals]="totals()"
+          [totalsPending]="!data()"
           [describeDay]="describe"
           [selectedDate]="selected()"
           (daySelect)="pick($event)"
@@ -81,12 +81,12 @@ const DESKTOP_QUERY = '(min-width: 1024px)';
           </div>
           <!-- Computador: o dia escolhido fica no cartão, ao lado da grade. -->
           <div calendarAside class="hidden lg:flex flex-col gap-4 min-w-0" data-day-panel>
-            <div class="flex flex-col gap-0.5">
+            <div class="flex flex-col gap-0.5" aria-live="polite">
               <p class="text-xs text-fg-subtle uppercase tracking-wide">Detalhes do dia</p>
               <b class="text-base font-semibold text-fg">{{ selectedTitle() ?? 'Nenhum dia escolhido' }}</b>
             </div>
             @if (selected()) {
-              <ng-container [ngTemplateOutlet]="dayBody" />
+              <ng-container [ngTemplateOutlet]="dayBody" [ngTemplateOutletContext]="{ menus: true }" />
             } @else {
               <p class="text-sm text-fg-subtle text-center py-6">
                 Escolha um dia no calendário para ver depósitos, pagamentos dos clientes e custos.
@@ -97,7 +97,10 @@ const DESKTOP_QUERY = '(min-width: 1024px)';
       </div>
     </app-page-card>
 
-    <ng-template #dayBody>
+    <!-- menus: o ⋮ das linhas só no painel do computador. Na folha do celular as linhas ficam sem ⋮:
+         a folha anima com transform e o menu (fixed) abriria deslocado; nenhuma folha do app tem ⋮
+         dentro hoje. -->
+    <ng-template #dayBody let-menus="menus">
       @if (rows().length) {
         @if (summary(); as s) {
           <div class="flex flex-col gap-0.5" data-day-summary>
@@ -116,8 +119,8 @@ const DESKTOP_QUERY = '(min-width: 1024px)';
             <div
               role="listitem"
               class="flex items-start gap-2 rounded-xl bg-surface-sunken py-3 pl-4 min-w-0"
-              [class.pr-1]="r.action"
-              [class.pr-4]="!r.action"
+              [class.pr-2]="menus && r.action"
+              [class.pr-4]="!(menus && r.action)"
               data-day-row
             >
               <div class="flex-1 min-w-0 flex flex-col items-start gap-0.5">
@@ -135,7 +138,7 @@ const DESKTOP_QUERY = '(min-width: 1024px)';
                 data-day-amount
                 >{{ r.amount }}</span
               >
-              @if (r.action) {
+              @if (menus && r.action) {
                 <div class="-mt-3">
                   <app-actions-menu [label]="'Ações de ' + r.title + ', ' + r.amount">
                     @if (r.action === 'costs') {
@@ -180,7 +183,7 @@ const DESKTOP_QUERY = '(min-width: 1024px)';
             </div>
           </header>
           <div class="px-5 py-4 flex flex-col gap-4">
-            <ng-container [ngTemplateOutlet]="dayBody" />
+            <ng-container [ngTemplateOutlet]="dayBody" [ngTemplateOutletContext]="{ menus: false }" />
           </div>
         </div>
       </app-bottom-sheet>
@@ -206,13 +209,15 @@ export class HomeCashCalendar {
 
   private readonly events = computed(() => this.data()?.events ?? []);
   protected readonly calendarEvents = computed(() => this.events().map(toCalendarEvent));
-  protected readonly totals = computed<CalendarTotals>(() => {
+  /** Nulo enquanto carrega ou depois de um erro: os cartõezinhos mostram "—", nunca R$ 0. */
+  protected readonly totals = computed<CalendarTotals | null>(() => {
     const t = this.data()?.totals;
-    return { inCents: t?.inCents ?? 0, outCents: t?.outCents ?? 0, balanceCents: t?.balanceCents ?? 0 };
+    return t ? { inCents: t.inCents, outCents: t.outCents, balanceCents: t.balanceCents } : null;
   });
-  protected readonly paidLine = computed(
-    () => `Pago pelos clientes no mês: ${formatBrl(this.data()?.totals.customerPaidCents ?? 0)}`,
-  );
+  protected readonly paidLine = computed(() => {
+    const t = this.data()?.totals;
+    return `Pago pelos clientes no mês: ${t ? formatBrl(t.customerPaidCents) : '—'}`;
+  });
   protected readonly describe = (date: string, day: number): string => describeCashDay(this.events(), date, day);
 
   protected readonly rows = computed(() => {
@@ -227,7 +232,9 @@ export class HomeCashCalendar {
     const d = this.selected();
     return d ? cashDayTitle(d) : null;
   });
-  protected readonly sheetDate = computed(() => (this.desktop() ? null : this.selected()));
+  /** A folha abre só quando o dia é tocado no celular; mudar de largura não a abre sozinha. */
+  private readonly sheetOpen = signal(false);
+  protected readonly sheetDate = computed(() => (this.sheetOpen() && !this.desktop() ? this.selected() : null));
 
   private readonly requests = new Subject<string>();
 
@@ -265,7 +272,7 @@ export class HomeCashCalendar {
   /** Mês da grade (`YYYY-MM`): busca o mês e larga o dia de outro mês. */
   protected loadMonth(month: string): void {
     this.month.set(month);
-    if (this.selected()?.slice(0, 7) !== month) this.selected.set(null);
+    if (this.selected()?.slice(0, 7) !== month) this.close();
     this.data.set(null);
     this.requests.next(month);
   }
@@ -277,9 +284,11 @@ export class HomeCashCalendar {
 
   protected pick(date: string): void {
     this.selected.set(date);
+    this.sheetOpen.set(!this.desktop());
   }
 
   protected close(): void {
     this.selected.set(null);
+    this.sheetOpen.set(false);
   }
 }

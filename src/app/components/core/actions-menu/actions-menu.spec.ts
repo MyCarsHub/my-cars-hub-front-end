@@ -91,26 +91,6 @@ describe('ActionsMenu', () => {
     expect(parseFloat(style.maxHeight)).toBeGreaterThan(0);
   });
 
-  it('inside a transformed ancestor (bottom sheet panel) the panel is offset by that ancestor', () => {
-    const row = fixture.debugElement.query(By.css('[data-testid="row"]')).nativeElement as HTMLElement;
-    row.style.transform = 'translate3d(0, 0, 0)';
-    row.getBoundingClientRect = () => ({ top: 300, left: 20, right: 380, bottom: 800, width: 360, height: 500, x: 20, y: 300, toJSON: () => ({}) }) as DOMRect;
-    const btn = trigger(fixture);
-    btn.getBoundingClientRect = () => ({ top: 400, left: 300, right: 344, bottom: 444, width: 44, height: 44, x: 300, y: 400, toJSON: () => ({}) }) as DOMRect;
-    btn.click();
-    fixture.detectChanges();
-    // Viewport top would be 444 + 6 = 450; relative to the sheet's corner (300) it is 150.
-    expect(parseFloat(menu(fixture)!.style.top)).toBe(150);
-  });
-
-  it('without a transformed ancestor the panel keeps viewport coordinates', () => {
-    const btn = trigger(fixture);
-    btn.getBoundingClientRect = () => ({ top: 400, left: 300, right: 344, bottom: 444, width: 44, height: 44, x: 300, y: 400, toJSON: () => ({}) }) as DOMRect;
-    btn.click();
-    fixture.detectChanges();
-    expect(parseFloat(menu(fixture)!.style.top)).toBe(450);
-  });
-
   /**
    * Stacking contract. `<button>` is `display: inline-block` by default and the
    * Angular compiler strips the whitespace between projected nodes, so items

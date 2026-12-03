@@ -12,6 +12,8 @@ import {
 /** Whole reais (`R$ 48.200`), the tile format of the canvas; cents live in the day sheet. */
 const WHOLE = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0, maximumFractionDigits: 0 });
 const wholeBRL = (cents: number): string => WHOLE.format(Math.round(cents / 100));
+/** Placeholder of a tile without a value (the KPI cards' `placeholder="dash"`). */
+const DASH = '—';
 
 /**
  * What the grid needs from an event: the day, the direction (green or red dot) and the amount.
@@ -79,6 +81,19 @@ export interface DayCell {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [NgTemplateOutlet],
     templateUrl: './financial-calendar.html',
+    styles: `
+        @media (min-width: 1024px) {
+            .fc-split {
+                display: grid;
+                grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+                gap: 1.5rem;
+                align-items: start;
+            }
+            .fc-tall {
+                min-height: 72px;
+            }
+        }
+    `,
 })
 export class FinancialCalendar implements OnInit {
     /** All cashflow events for the current window (any subset of dates). */
@@ -92,6 +107,9 @@ export class FinancialCalendar implements OnInit {
 
     /** Month totals from the server; `null` sums the visible month's events (rental). */
     readonly totals = input<CalendarTotals | null>(null);
+
+    /** The caller's totals are loading or failed: the tiles show a dash, never a made-up R$ 0. */
+    readonly totalsPending = input(false);
 
     /** Accessible name of a day cell; `null` keeps "Dia 3, 1 recebimento, 1 pagamento". */
     readonly describeDay = input<((date: string, dayOfMonth: number) => string) | null>(null);
@@ -209,26 +227,30 @@ export class FinancialCalendar implements OnInit {
         return { inCents, outCents, inCount, outCount, balance: inCents - outCents };
     });
 
-    protected readonly inLabel = computed(() => wholeBRL(this.totals()?.inCents ?? this.monthSummary().inCents));
-    protected readonly outLabel = computed(() => wholeBRL(this.totals()?.outCents ?? this.monthSummary().outCents));
+    protected readonly inLabel = computed(() =>
+        this.totalsPending() ? DASH : wholeBRL(this.totals()?.inCents ?? this.monthSummary().inCents),
+    );
+    protected readonly outLabel = computed(() =>
+        this.totalsPending() ? DASH : wholeBRL(this.totals()?.outCents ?? this.monthSummary().outCents),
+    );
     protected readonly balanceLabel = computed(() =>
-        wholeBRL(this.totals()?.balanceCents ?? this.monthSummary().balance),
+        this.totalsPending() ? DASH : wholeBRL(this.totals()?.balanceCents ?? this.monthSummary().balance),
     );
 
     protected readonly platform = computed(() => this.variant() === 'platform');
 
     /*
      * Variant classes written out in full so Tailwind finds them in the source. Rental: the board
-     * fills the card's height (cells stretch). Platform: fixed 72px desktop cells beside the day
-     * list, Entradas in green and Saídas in plain text (the admin canvas).
+     * fills the card's height (cells stretch). Platform: fixed-height desktop cells beside the day
+     * list, Entradas in green and Saídas in plain text (the admin canvas). The two platform-only
+     * layout rules (`fc-split`, `fc-tall`) live in this component's styles, so they ship in its lazy
+     * chunk instead of growing the global, initial stylesheet.
      */
-    protected readonly split = computed(() =>
-        this.platform() ? 'min-w-0 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-6 lg:items-start' : 'contents',
-    );
+    protected readonly split = computed(() => (this.platform() ? 'min-w-0 fc-split' : 'contents'));
     protected readonly mainCol = computed(() => (this.platform() ? 'min-w-0 flex flex-col' : 'contents'));
     protected readonly boardFill = computed(() => (this.platform() ? '' : 'lg:flex-1 lg:min-h-0'));
     protected readonly gridFill = computed(() => (this.platform() ? '' : 'lg:flex-1 lg:min-h-0 lg:auto-rows-fr'));
-    protected readonly cellHeight = computed(() => (this.platform() ? 'lg:min-h-[72px]' : 'lg:min-h-[2.375rem]'));
+    protected readonly cellHeight = computed(() => (this.platform() ? 'fc-tall' : 'lg:min-h-[2.375rem]'));
     protected readonly inTone = computed(() =>
         this.platform()
             ? 'text-emerald-700 dark:text-emerald-300'

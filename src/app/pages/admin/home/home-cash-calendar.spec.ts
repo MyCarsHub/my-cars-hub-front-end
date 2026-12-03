@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorService } from '../../../services/api-error.service';
@@ -167,11 +167,11 @@ describe('HomeCashCalendar', () => {
     expect(rows[0].querySelector('app-status-chip span')).toBeNull();
   });
 
-  it('every row action lives in a kebab: Custos for a cost, Stripe for a deposit', () => {
+  it('desktop day list: every row action lives in a kebab (Custos for a cost, Stripe for a deposit)', () => {
     const { fixture, host } = render();
     cell(host, 1).click();
     fixture.detectChanges();
-    const rows = Array.from(document.querySelectorAll<HTMLElement>('[data-day-sheet] [data-day-row]'));
+    const rows = Array.from(host.querySelectorAll<HTMLElement>('[data-day-panel] [data-day-row]'));
     const open = (row: HTMLElement) => {
       row.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click();
       fixture.detectChanges();
@@ -185,6 +185,39 @@ describe('HomeCashCalendar', () => {
     expect(costs.getAttribute('href')).toBe('/admin/custos');
   });
 
+  it('mobile sheet rows carry no kebab (no sheet in the app nests one yet)', () => {
+    const { fixture, host } = render();
+    cell(host, 1).click();
+    fixture.detectChanges();
+    const sheet = document.querySelector('[data-day-sheet]')!;
+    expect(sheet.querySelectorAll('[data-day-row]').length).toBe(3);
+    expect(sheet.querySelector('button[aria-haspopup="menu"]')).toBeNull();
+  });
+
+  it('while the month loads the tiles show a dash, never R$ 0', () => {
+    const pending = new Subject<AdminCashCalendar>();
+    const { fixture, host } = render(() => pending);
+    expect(tile(host, 'in')).toMatch(/^Entradas\s*—$/);
+    expect(tile(host, 'out')).toMatch(/^Saídas\s*—$/);
+    expect(tile(host, 'balance')).toMatch(/^Saldo\s*—$/);
+    expect(plain(host.querySelector('[data-customer-paid]')!.textContent)).toBe('Pago pelos clientes no mês: —');
+    pending.next(CALENDAR);
+    fixture.detectChanges();
+    expect(tile(host, 'in')).toMatch(/^Entradas\s*R\$ 21\.996$/);
+  });
+
+  it('the older month never overwrites the newer one (fast arrows)', () => {
+    const nov = new Subject<AdminCashCalendar>();
+    const dec = new Subject<AdminCashCalendar>();
+    const { fixture, host } = render((m) => (m === '2026-12' ? dec : nov));
+    host.querySelector<HTMLButtonElement>('button[aria-label="Mês anterior"]')!.click();
+    fixture.detectChanges();
+    nov.next({ ...CALENDAR, month: '2026-11', totals: { ...CALENDAR.totals, inCents: 100_000 } });
+    dec.next(CALENDAR);
+    fixture.detectChanges();
+    expect(tile(host, 'in')).toMatch(/^Entradas\s*R\$ 1\.000$/);
+  });
+
   it('an empty day says so', () => {
     const { fixture, host } = render();
     cell(host, 2).click();
@@ -192,8 +225,17 @@ describe('HomeCashCalendar', () => {
     expect(plain(document.querySelector('[data-day-sheet]')!.textContent)).toContain('Nenhum depósito ou custo neste dia.');
   });
 
-  it('a failed request shows the retry banner', () => {
-    const { host } = render(() => throwError(() => new Error('boom')));
+  it('a failed request shows the retry banner with dashes in the tiles, and retry reloads', () => {
+    let fail = true;
+    const { fixture, host, svc } = render(() => (fail ? throwError(() => new Error('boom')) : of(CALENDAR)));
     expect(plain(host.textContent)).toContain('Não foi possível carregar o calendário.');
+    expect(tile(host, 'in')).toMatch(/^Entradas\s*—$/);
+    expect(tile(host, 'balance')).toMatch(/^Saldo\s*—$/);
+    fail = false;
+    Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find((b) => plain(b.textContent) === 'Tentar novamente')!.click();
+    fixture.detectChanges();
+    expect(svc.cashCalendar).toHaveBeenCalledTimes(2);
+    expect(svc.cashCalendar).toHaveBeenLastCalledWith('2026-12');
+    expect(tile(host, 'in')).toMatch(/^Entradas\s*R\$ 21\.996$/);
   });
 });
