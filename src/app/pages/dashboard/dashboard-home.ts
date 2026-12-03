@@ -30,7 +30,7 @@ import { AlertChip } from './components/alert-chip';
 import { FailedChargeNotices } from './components/failed-charge-notices';
 import { MonthlyResultChart, shortBrl } from './components/monthly-result-chart';
 import { OffenderRow } from './components/top-offenders-table';
-import { FinancialCalendar } from './components/financial-calendar';
+import { FinancialCalendar } from '../../components/financial-calendar/financial-calendar';
 import { CashflowDaySheet } from './components/cashflow-day-sheet';
 import { CashAccumulationResponse } from '../../types/cash-accumulation.types';
 import { cashAccumulationView, monthName } from '../../utils/cash-accumulation-view';

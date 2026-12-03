@@ -279,6 +279,46 @@ export interface AdminUpcoming {
   payablesTotalCents: number | null;
 }
 
+// ------------------------------------------------------------------ calendário financeiro (caixa da plataforma)
+
+/**
+ * `CUSTOMER_PAYMENT`: assinatura paga pela empresa (dia do pagamento). `PAYOUT`: depósito do Stripe
+ * no banco (ao vivo). `COST`: custo da plataforma pelo vencimento.
+ */
+export type CashCalendarKind = 'CUSTOMER_PAYMENT' | 'PAYOUT' | 'COST';
+
+export interface CashCalendarEvent {
+  /** Dia civil em São Paulo, `yyyy-MM-dd`. */
+  date: string;
+  kind: CashCalendarKind;
+  /** Depósito: o status do Stripe em maiúsculo (PAID, IN_TRANSIT, PENDING, FAILED, CANCELED); os demais, nulo. */
+  status: string | null;
+  amountCents: number;
+  /** Empresa, "Depósito do Stripe" ou fornecedor. */
+  label: string;
+  /** Plano ou serviço; nulo quando não há. */
+  detail: string | null;
+}
+
+export interface CashCalendarTotals {
+  /** Só depósitos (PAID, IN_TRANSIT, PENDING). */
+  inCents: number;
+  /** Custos. */
+  outCents: number;
+  balanceCents: number;
+  /** O que as empresas pagaram no mês: fora do saldo (chega pelos depósitos). */
+  customerPaidCents: number;
+}
+
+/** `GET /admin/finance/calendar?month=YYYY-MM`. */
+export interface AdminCashCalendar {
+  month: string;
+  events: CashCalendarEvent[];
+  totals: CashCalendarTotals;
+  /** O Stripe não respondeu: nenhum depósito na lista e `inCents` zero. */
+  payoutsUnavailable: boolean;
+}
+
 // ------------------------------------------------------------------ companies (§3, aditivos)
 
 export type CompanyHealth = 'HEALTHY' | 'ATTENTION' | 'AT_RISK';
