@@ -6,6 +6,7 @@ import { environment } from '../../../../environments/environment';
 import type { AdminCompanyListItem } from '../../../types/admin-company.types';
 import type {
   AcquisitionFunnel,
+  AdminCashCalendar,
   AdminHome,
   AdminHomeRange,
   AdminHomeScope,
@@ -55,6 +56,13 @@ export class AdminHomeService {
   upcoming(scope: AdminHomeScope, days = 30): Observable<AdminUpcoming> {
     return this.http.get<AdminUpcoming>(`${API}/admin/finance/upcoming`, {
       params: new HttpParams().set('days', String(days)).set('scope', scope),
+    });
+  }
+
+  /** O caixa da plataforma por dia num mês (`YYYY-MM`): depósitos, pagamentos dos clientes e custos. */
+  cashCalendar(month: string): Observable<AdminCashCalendar> {
+    return this.http.get<AdminCashCalendar>(`${API}/admin/finance/calendar`, {
+      params: new HttpParams().set('month', month),
     });
   }
 
