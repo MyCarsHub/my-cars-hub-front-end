@@ -237,6 +237,55 @@ describe('ChargeActionsSheet', () => {
     expect(changed).not.toHaveBeenCalled();
   });
 
+  /** Confirma "Tentar de novo" e devolve a folha depois da resposta. */
+  function confirmRetry() {
+    const fixture = render({ status: 'FAILED', daysOverdue: 0 }, 'retry');
+    const el: HTMLElement = fixture.nativeElement;
+    (el.querySelector('[data-testid="reason-GATEWAY_FAILURE"] input') as HTMLInputElement).click();
+    fixture.detectChanges();
+    (q(el, 'action-confirm') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    return el;
+  }
+
+  it('tentar de novo: RETRIED gerada diz "gerada de novo"', () => {
+    service['retry'].mockReturnValue(
+      of({ chargeId: 'ch-1', action: 'RETRY', outcome: 'RETRIED', status: 'PENDING', done: true, hint: null, adoptedExisting: false }),
+    );
+    const text = q(confirmRetry(), 'action-result')?.textContent ?? '';
+    expect(text).toContain('Cobrança gerada de novo no Asaas');
+    expect(text).not.toContain('Já existia no Asaas');
+  });
+
+  it('tentar de novo: RETRIED adotada diz "Já existia no Asaas", nunca "gerada"', () => {
+    service['retry'].mockReturnValue(
+      of({ chargeId: 'ch-1', action: 'RETRY', outcome: 'RETRIED', status: 'PENDING', done: true, hint: null, adoptedExisting: true }),
+    );
+    const text = q(confirmRetry(), 'action-result')?.textContent ?? '';
+    expect(text).toContain('Já existia no Asaas');
+    expect(text).not.toContain('gerada');
+  });
+
+  it('tentar de novo: ALREADY_PAID mantém o texto de hoje', () => {
+    service['retry'].mockReturnValue(
+      of({ chargeId: 'ch-1', action: 'RETRY', outcome: 'ALREADY_PAID', status: 'PAID', done: false, hint: null }),
+    );
+    expect(q(confirmRetry(), 'action-result')?.textContent).toContain('O Asaas já tinha o pagamento');
+  });
+
+  for (const [status, code] of [[400, 'ASAAS_UNAVAILABLE'], [409, 'RETRY_IN_FLIGHT']] as const) {
+    it(`tentar de novo: ${code} (${status}) diz "Asaas lento, tente depois"`, () => {
+      service['retry'].mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status, error: { code, message: 'mensagem técnica do servidor' } })),
+      );
+      const el = confirmRetry();
+      const text = q(el, 'action-error')?.textContent ?? '';
+      expect(text).toContain('Asaas lento, tente depois');
+      expect(text).not.toContain('mensagem técnica do servidor');
+      expect(q(el, 'action-result')).toBeNull();
+    });
+  }
+
   it('corrigir nome → oferece "Atualizar no Asaas" → PUT do cliente com o mesmo motivo', () => {
     const fixture = render({}, 'name');
     const el: HTMLElement = fixture.nativeElement;

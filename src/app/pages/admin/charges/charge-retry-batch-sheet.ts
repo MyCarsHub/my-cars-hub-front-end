@@ -15,13 +15,18 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
 import { StatusChip, type StatusChipTone } from '../../../components/core/status-chip/status-chip';
 import { BrlPipe } from '../../../pipes/brl.pipe';
-import { parseApiError } from '../../../services/api-error';
 import { ApiErrorService } from '../../../services/api-error.service';
 import type {
   AdminChargeActionResult,
   AdminRetryableCharge,
 } from '../../../types/admin-charges.types';
 import { AdminChargesService } from './admin-charges.service';
+import {
+  RETRY_FALLBACK_ERROR,
+  RETRY_OUTCOME_TEXT,
+  retryErrorOutcome,
+  retryResultOutcome,
+} from './charge-retry-outcome';
 
 /**
  * Where one charge of the batch stands. `info` (a success that generated nothing: already paid,
@@ -47,32 +52,27 @@ export interface BatchRetryRow {
 const CHIP: Record<Exclude<BatchRetryState, 'message' | 'info'>, { text: string; tone: StatusChipTone }> = {
   queued: { text: 'Na fila', tone: 'neutral' },
   running: { text: 'Tentando agora', tone: 'orange' },
-  reissued: { text: 'Gerada', tone: 'green' },
-  synced: { text: 'Já existia no Asaas', tone: 'blue' },
-  slow: { text: 'Asaas lento, tente depois', tone: 'amber' },
+  reissued: { text: RETRY_OUTCOME_TEXT.generated, tone: 'green' },
+  synced: { text: RETRY_OUTCOME_TEXT.adopted, tone: 'blue' },
+  slow: { text: RETRY_OUTCOME_TEXT.slow, tone: 'amber' },
   skipped: { text: 'Não tentada', tone: 'neutral' },
 };
 
-const FALLBACK_ERROR = 'Não foi possível tentar de novo.';
+const FALLBACK_ERROR = RETRY_FALLBACK_ERROR;
 
-/**
- * The outcome of a successful POST: `RETRIED` is "Gerada", or "Já existia no Asaas" when the
- * existing Asaas charge was adopted. Any other outcome (ALREADY_PAID, ALREADY_REFUNDED, SKIPPED)
- * shows the server's hint in a neutral chip.
- */
+/** The batch's state for a successful POST (the mapping itself lives in `charge-retry-outcome.ts`). */
 export function stateForResult(res: AdminChargeActionResult): { state: BatchRetryState; message: string | null } {
-  if (res.outcome === 'RETRIED') return { state: res.adoptedExisting ? 'synced' : 'reissued', message: null };
-  return { state: 'info', message: res.hint || res.outcome || FALLBACK_ERROR };
+  const { outcome, message } = retryResultOutcome(res);
+  if (outcome === 'generated') return { state: 'reissued', message: null };
+  if (outcome === 'adopted') return { state: 'synced', message: null };
+  return { state: 'info', message: message ?? FALLBACK_ERROR };
 }
 
-/** Codes that mean "Asaas is slow, try later": unavailable, or another try still in flight. */
-const SLOW_CODES = new Set(['ASAAS_UNAVAILABLE', 'RETRY_IN_FLIGHT']);
-
-/** A failed POST: ASAAS_UNAVAILABLE / RETRY_IN_FLIGHT = "Asaas lento"; anything else shows the server's message. */
+/** The batch's state for a failed POST: "Asaas lento" or the server's message. */
 export function stateForError(err: unknown): { state: BatchRetryState; message: string | null } {
-  const parsed = parseApiError(err);
-  if (parsed.code && SLOW_CODES.has(parsed.code)) return { state: 'slow', message: null };
-  return { state: 'message', message: parsed.message || FALLBACK_ERROR };
+  const { outcome, message } = retryErrorOutcome(err);
+  if (outcome === 'slow') return { state: 'slow', message: null };
+  return { state: 'message', message: message ?? FALLBACK_ERROR };
 }
 
 /**
