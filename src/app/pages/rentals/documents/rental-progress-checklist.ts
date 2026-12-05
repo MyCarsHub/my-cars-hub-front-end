@@ -15,6 +15,7 @@ import { RentalContractSource, RentalStatus } from '../../../types/rental.types'
 import { RentalService } from '../rental.service';
 import { RentalContractCard } from './rental-contract-card';
 import { RentalInspectionCard } from './rental-inspection-card';
+import { RentalPhotoRouteService, routeProgress } from './rental-photo-route';
 
 type StepKey = 'RESERVED' | 'CONTRACT' | 'CHECKIN' | 'ACTIVATE' | 'CHECKOUT';
 type StepState = 'pending' | 'progress' | 'done' | 'blocked';
@@ -192,10 +193,10 @@ const STEP_TO_QUERY: Record<StepKey, string> = {
                       />
                     }
                     @case ('checkin') {
-                      <app-rental-inspection-card [rentalId]="rentalId()" kind="CHECKIN" />
+                      <app-rental-inspection-card [rentalId]="rentalId()" [vehicleId]="vehicleId()" kind="CHECKIN" />
                     }
                     @case ('checkout') {
-                      <app-rental-inspection-card [rentalId]="rentalId()" kind="CHECKOUT" />
+                      <app-rental-inspection-card [rentalId]="rentalId()" [vehicleId]="vehicleId()" kind="CHECKOUT" />
                     }
                   }
                 </div>
@@ -214,10 +215,13 @@ export class RentalProgressChecklist implements OnInit {
   }
 
   private readonly rentalService = inject(RentalService);
+  private readonly photoRoutes = inject(RentalPhotoRouteService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
   readonly rentalId = input.required<string>();
+  /** O veículo do aluguel: o card de vistoria pede por ele o roteiro de fotos (carro ou moto). */
+  readonly vehicleId = input<string | null>(null);
   readonly status = input.required<RentalStatus>();
   readonly automaticCharge = input<boolean | undefined>(false);
   /** Repassado ao card de contrato — habilita o botão "Já Assinado" só em MANUAL. */
@@ -245,6 +249,9 @@ export class RentalProgressChecklist implements OnInit {
       const id = this.rentalId();
       if (id) this.rentalService.loadRentalState(id);
     });
+    // O roteiro de fotos do veículo (carro 14; moto 12 + 2 opcionais) — a mesma leitura que
+    // os cards de vistoria usam. Sem resposta, o checklist fica no de carro, como sempre.
+    effect(() => this.photoRoutes.load(this.vehicleId()));
   }
 
   protected readonly steps = computed<Step[]>(() => {
@@ -262,9 +269,14 @@ export class RentalProgressChecklist implements OnInit {
         signature?.status === 'REFUSED' ||
         signature?.status === 'EXPIRED');
     const checkinPdfDone = docs.some((d) => d.kind === 'CHECKIN');
-    const checkinPhotoCount = checkinPhotos.length;
+    // CARRO: todas as fotos sobre os 14, como sempre. MOTO: só as obrigatórias sobre as do
+    // roteiro — uma opcional (banco, baú) nunca conta nem falta.
+    const photoRoute = this.photoRoutes.route(this.vehicleId())();
+    const checkin = routeProgress(photoRoute, checkinPhotos);
+    const checkinPhotoCount = checkin.done;
     const checkoutPdfDone = docs.some((d) => d.kind === 'CHECKOUT');
-    const checkoutPhotoCount = checkoutPhotos.length;
+    const checkout = routeProgress(photoRoute, checkoutPhotos);
+    const checkoutPhotoCount = checkout.done;
     const startedThenCanceled = status === 'CANCELED' && this.wasActivated();
     const isActive = status === 'ACTIVE' || status === 'COMPLETED' || startedThenCanceled;
     const isCompleted = status === 'COMPLETED' || startedThenCanceled;
@@ -316,9 +328,9 @@ export class RentalProgressChecklist implements OnInit {
         ? { label: 'aguardando fotos', tone: 'amber' }
         : checkinPdfDone
           ? { label: 'PDF gerado', tone: 'emerald' }
-          : checkinPhotoCount >= 14
-            ? { label: '14/14 fotos', tone: 'emerald' }
-            : { label: `${checkinPhotoCount}/14 fotos`, tone: 'amber' };
+          : checkinPhotoCount >= checkin.total
+            ? { label: `${checkin.total}/${checkin.total} fotos`, tone: 'emerald' }
+            : { label: `${checkinPhotoCount}/${checkin.total} fotos`, tone: 'amber' };
 
     const checkoutState: StepState = checkoutPdfDone
       ? 'done'
@@ -330,9 +342,9 @@ export class RentalProgressChecklist implements OnInit {
         ? { label: 'aguardando fotos', tone: 'amber' }
         : checkoutPdfDone
           ? { label: 'PDF gerado', tone: 'emerald' }
-          : checkoutPhotoCount >= 14
-            ? { label: '14/14 fotos', tone: 'emerald' }
-            : { label: `${checkoutPhotoCount}/14 fotos`, tone: 'amber' };
+          : checkoutPhotoCount >= checkout.total
+            ? { label: `${checkout.total}/${checkout.total} fotos`, tone: 'emerald' }
+            : { label: `${checkoutPhotoCount}/${checkout.total} fotos`, tone: 'amber' };
 
     const activateState: StepState = isActive ? 'done' : canActivate ? 'pending' : 'blocked';
     const activateBadge: StepBadge | null = startedThenCanceled
@@ -376,8 +388,8 @@ export class RentalProgressChecklist implements OnInit {
         description: checkinPdfDone
           ? 'Laudo em PDF gerado.'
           : checkinPhotoCount > 0
-            ? `${checkinPhotoCount} de 14 fotos enviadas. Gere o PDF quando terminar.`
-            : 'Fotografe os 14 ângulos do veículo e gere o laudo.',
+            ? `${checkinPhotoCount} de ${checkin.total} fotos enviadas. Gere o PDF quando terminar.`
+            : `Fotografe os ${checkin.total} ângulos do veículo e gere o laudo.`,
         state: checkinState,
         visible: true,
         panel: 'checkin',
@@ -415,7 +427,7 @@ export class RentalProgressChecklist implements OnInit {
         description: checkoutPdfDone
           ? 'Laudo em PDF gerado.'
           : checkoutPhotoCount > 0
-            ? `${checkoutPhotoCount} de 14 fotos enviadas.`
+            ? `${checkoutPhotoCount} de ${checkout.total} fotos enviadas.`
             : 'Após a devolução do veículo, fotografe e gere o laudo de devolução.',
         state: checkoutState,
         visible: isActive,

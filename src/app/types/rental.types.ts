@@ -742,7 +742,15 @@ export type RentalPhotoAngle =
   | 'DASHBOARD'
   | 'ODOMETER'
   | 'FRONT_SEAT'
-  | 'REAR_SEAT';
+  | 'REAR_SEAT'
+  // Moto (V175): só aparecem em vistoria de veículo `MOTORCYCLE`.
+  | 'FRONT_WHEEL'
+  | 'REAR_WHEEL'
+  | 'CHAIN'
+  | 'EXHAUST'
+  | 'HANDLEBAR'
+  | 'SEAT'
+  | 'TOP_CASE';
 
 /**
  * Ordem canônica de renderização dos 14 slots — casa com o enum e o grid do PDF
@@ -763,6 +771,35 @@ export const RENTAL_PHOTO_ANGLES: Array<{ value: RentalPhotoAngle; label: string
   { value: 'ODOMETER', label: 'Hodômetro' },
   { value: 'FRONT_SEAT', label: 'Banco dianteiro' },
   { value: 'REAR_SEAT', label: 'Banco traseiro' },
+];
+
+/**
+ * As fotos OBRIGATÓRIAS da moto, na ordem do roteiro — espelho de
+ * `InspectionPhotoSetEnum.MOTORCYCLE` no backend, com os rótulos de `AngleLabels`.
+ *
+ * Não é o roteiro de quem decide: a vistoria traz o dela (`requiredAngles` /
+ * `optionalAngles`) e o aluguel pergunta ao servidor (`photo-set`). Esta lista é o
+ * VOCABULÁRIO — nome e ordem — e a reserva quando o servidor não respondeu o roteiro.
+ */
+export const MOTORCYCLE_PHOTO_ANGLES: Array<{ value: RentalPhotoAngle; label: string }> = [
+  { value: 'FRONT', label: 'Frente' },
+  { value: 'BACK', label: 'Traseira' },
+  { value: 'LEFT', label: 'Lateral esquerda' },
+  { value: 'RIGHT', label: 'Lateral direita' },
+  { value: 'FRONT_WHEEL', label: 'Pneu dianteiro' },
+  { value: 'REAR_WHEEL', label: 'Pneu traseiro' },
+  { value: 'ENGINE', label: 'Motor' },
+  { value: 'CHAIN', label: 'Corrente e relação' },
+  { value: 'EXHAUST', label: 'Escapamento' },
+  { value: 'HANDLEBAR', label: 'Guidão, manetes e retrovisores' },
+  { value: 'DASHBOARD', label: 'Painel' },
+  { value: 'ODOMETER', label: 'Hodômetro' },
+];
+
+/** As fotos OPCIONAIS da moto: aceitas no envio, nunca cobradas para finalizar. */
+export const MOTORCYCLE_OPTIONAL_PHOTO_ANGLES: Array<{ value: RentalPhotoAngle; label: string }> = [
+  { value: 'SEAT', label: 'Banco' },
+  { value: 'TOP_CASE', label: 'Baú ou bag de entrega' },
 ];
 
 /**

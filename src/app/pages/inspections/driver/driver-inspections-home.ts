@@ -59,6 +59,10 @@ const HERO_TONES: Readonly<Record<DriverInspectionHero['tone'], string>> = {
 })
 export class DriverInspectionsHome {
   readonly state = input.required<'loading' | 'error' | 'ready'>();
+  /** A frase do topo: carro por padrao; a lista troca para moto quando as vistorias sao de moto. */
+  readonly description = input(
+    'Tire as 14 fotos do carro pelo celular. A locadora confere e aprova.',
+  );
   readonly errorMessage = input<string | null>(null);
   /** `null` while what the hero depends on is still loading. */
   readonly hero = input<DriverInspectionHero | null>(null);

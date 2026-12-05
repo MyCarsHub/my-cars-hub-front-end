@@ -45,6 +45,7 @@ import {
   kindWord,
   odometerView,
 } from './inspection-view';
+import { isMotorcycle, requiredTotalOf } from './angle-label';
 import { INSPECTIONS_ROOT } from './driver/driver-inspection-guide';
 import { DetailField, DriverInspectionDetail } from './driver/driver-inspection-detail';
 import { InspectionPhotoStamp } from './inspection-photo-stamp';
@@ -179,12 +180,20 @@ export class InspectionReview implements OnInit {
     return current ? odometerView(current) : null;
   });
 
-  /** Os quadros: 14 angulos, com ou sem foto. Vazio ate as fotos chegarem. */
+  /** "deste carro" / "desta moto" — a frase do motorista nomeia o veiculo da vistoria. */
+  protected readonly thisVehicle = computed(() =>
+    isMotorcycle(this.inspection()?.vehicleType) ? 'desta moto' : 'deste carro',
+  );
+
+  /** Os quadros do roteiro (carro: 14; moto: obrigatorias + opcionais), com ou sem foto. */
   protected readonly frames = computed<AngleFrame[]>(() => {
     const list = this.photos();
     if (list === null) return [];
     const current = this.inspection();
-    return buildFrames(list, current?.requiredAngles, current?.photoLocationEnabled === true);
+    return buildFrames(list, current?.requiredAngles, current?.photoLocationEnabled === true, {
+      vehicleType: current?.vehicleType,
+      optionalAngles: current?.optionalAngles,
+    });
   });
 
   /** A localizacao das fotos esta ligada: a pagina explica a hora e o local de cada foto. */
@@ -195,11 +204,23 @@ export class InspectionReview implements OnInit {
   /** Alguma foto tem hora gravada (fotos antigas nao tem): so entao o aviso faz sentido. */
   protected readonly hasStamps = computed(() => this.frames().some((f) => f.when !== null));
 
+  /** So as OBRIGATORIAS contam: foto opcional (moto) nao entra em "N de total" nem falta. */
   protected readonly receivedCount = computed(
-    () => this.frames().filter((f) => f.hasPhoto).length,
+    () => this.frames().filter((f) => !f.optional && f.hasPhoto).length,
   );
-  protected readonly totalCount = computed(() => this.frames().length);
+  protected readonly totalCount = computed(() => this.frames().filter((f) => !f.optional).length);
   protected readonly missingCount = computed(() => this.totalCount() - this.receivedCount());
+
+  /**
+   * O total para as FRASES, antes e depois de as fotos chegarem: os quadros quando ja existem;
+   * antes deles, a lista da vistoria (ou o catalogo do tipo). Moto nunca le "14" aqui.
+   */
+  protected readonly expectedTotal = computed(() => {
+    const fromFrames = this.totalCount();
+    if (fromFrames > 0) return fromFrames;
+    const current = this.inspection();
+    return requiredTotalOf(current ?? {});
+  });
 
   /** "14 de 14 ângulos enviados. O laudo…" / "9 de 14 ângulos enviados. Faltam 5 fotos." */
   protected readonly photoSummary = computed(() => {
@@ -245,7 +266,8 @@ export class InspectionReview implements OnInit {
     const photosOk =
       this.photos() !== null &&
       frames.length > 0 &&
-      frames.every((f) => f.hasPhoto && f.signedUrl !== null);
+      // Opcional SEM foto nao segura a aprovacao; com foto, tem de estar visivel como as outras.
+      frames.every((f) => (f.optional && !f.hasPhoto) || (f.hasPhoto && f.signedUrl !== null));
     const odometerOk = this.inspection()?.odometerKm != null;
     return !(photosOk && odometerOk);
   });
@@ -256,7 +278,7 @@ export class InspectionReview implements OnInit {
 
   protected readonly pendingMessage = computed(() => {
     const first = this.driverFirstName() ?? 'O motorista';
-    const total = this.totalCount() || 14;
+    const total = this.expectedTotal();
     const got = this.photos() !== null ? this.receivedCount() : (this.inspection()?.photoCount ?? 0);
     return `Aguardando ${first} enviar as ${total} fotos e o hodômetro pelo celular (${got}/${total}).`;
   });
@@ -390,7 +412,11 @@ export class InspectionReview implements OnInit {
       if (attempts++ === 0 && known) return of(known);
       return this.service.photos(this.id()).pipe(
         map((list) => {
-          const fresh = buildFrames(list ?? [], this.inspection()?.requiredAngles).find(
+          const current = this.inspection();
+          const fresh = buildFrames(list ?? [], current?.requiredAngles, false, {
+            vehicleType: current?.vehicleType,
+            optionalAngles: current?.optionalAngles,
+          }).find(
             (f) => f.angle === angle,
           )?.signedUrl;
           if (!fresh) throw new Error('photo-url-unavailable');

@@ -75,7 +75,7 @@
           </a>
           } @else if (canRedo() === 'no') {
             <p data-driver-redo-elsewhere class="text-sm leading-relaxed text-rose-900 dark:text-rose-200">
-              Esta não é a vistoria mais recente deste carro. Para saber o que fazer agora, veja
+              Esta não é a vistoria mais recente {{ thisVehicle() }}. Para saber o que fazer agora, veja
               <a [routerLink]="listLink()" class="underline font-semibold">Vistorias</a>.
             </p>
           } @else if (canRedo() === 'unknown') {

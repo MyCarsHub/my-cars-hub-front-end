@@ -1,4 +1,5 @@
-
+import type { RentalPhotoAngle } from './rental.types';
+import type { VehicleType } from './vehicle.types';
 
 /**
  * Vistoria avulsa — a MESMA vistoria que hoje vive presa ao aluguel, vista de
@@ -95,6 +96,36 @@ export interface Inspection {
    * local; a hora continua.
    */
   readonly photoLocationEnabled?: boolean;
+  /**
+   * V175 — o tipo do veiculo, lido AGORA do cadastro. Ausente = servidor anterior a moto, e
+   * a tela trata como carro (o comportamento de antes). Quem decide e `isMotorcycle`.
+   */
+  readonly vehicleType?: VehicleType;
+  /**
+   * V175 — fotos OPCIONAIS do tipo (moto: `SEAT`, `TOP_CASE`; carro: vazio). Aceitas no envio
+   * e NUNCA cobradas: "faltam N fotos" conta so `requiredAngles`.
+   */
+  readonly optionalAngles?: readonly string[];
+}
+
+/** Um angulo do roteiro, como `GET /v1/inspections/by-vehicle/{id}/photo-set` devolve. */
+export interface InspectionPhotoSetAngle {
+  readonly angle: RentalPhotoAngle;
+  /** O MESMO nome do laudo. */
+  readonly label: string;
+}
+
+/**
+ * `GET /v1/inspections/by-vehicle/{vehicleId}/photo-set` — o CATALOGO de fotos do tipo do
+ * veiculo, na ordem do roteiro. Carro: os 14 de sempre e nenhum opcional.
+ *
+ * So OWNER/MANAGER: o motorista leva 403 nesta rota e le `vehicleType`/`optionalAngles` da
+ * propria vistoria.
+ */
+export interface InspectionPhotoSet {
+  readonly vehicleType: VehicleType;
+  readonly required: readonly InspectionPhotoSetAngle[];
+  readonly optional: readonly InspectionPhotoSetAngle[];
 }
 
 /**
@@ -276,6 +307,17 @@ export interface InspectionListItem {
    * (ou a assinatura falhou). E reassinada a cada carga: NUNCA use como chave de `@for`.
    */
   readonly frontPhotoUrl?: string | null;
+  /**
+   * A linha da lista e o MESMO `InspectionDto` do detalhe: o roteiro e o que ja tem foto vem
+   * junto. E daqui que a contagem "N/total" tira o total da MOTO (`photoCount` conta tambem as
+   * opcionais, entao nao serve de "obrigatorias feitas").
+   */
+  readonly requiredAngles?: readonly string[];
+  readonly capturedAngles?: readonly string[];
+  /** V175 — ver `Inspection.vehicleType`. */
+  readonly vehicleType?: VehicleType;
+  /** V175 — ver `Inspection.optionalAngles`. */
+  readonly optionalAngles?: readonly string[];
   /*
    * TRÊS CAMPOS SAÍRAM DAQUI, e nenhum por descuido — nenhum tem coluna atrás.
    *

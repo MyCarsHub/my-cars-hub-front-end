@@ -15,6 +15,7 @@ import {
 import { DriverResponse } from '../../types/driver.types';
 import { LoggerService } from '../../services/logger.service';
 import { Vehicle } from '../../types/vehicle.types';
+import { angleLabel } from '../inspections/angle-label';
 import { formatPersonName, formatPlate, formatVehicleLabel } from '../../utils/display-format';
 
 /**
@@ -63,6 +64,11 @@ export interface InspectionPdfContext {
   rental: RentalResponseDto;
   vehicle: Pick<Vehicle, 'plate' | 'brand' | 'model' | 'yearModel' | 'hodometer'> | null;
   driver: Pick<DriverResponse, 'name'> | null;
+  /**
+   * O roteiro do veículo, na ordem em que o laudo imprime (moto: as 12 + as opcionais).
+   * Ausente = {@link RENTAL_PHOTO_ANGLES}, o roteiro de carro de sempre.
+   */
+  angles?: ReadonlyArray<{ value: RentalPhotoAngle; label: string }>;
 }
 
 const IDLE: InspectionPdfProgress = { step: 'idle', current: 0, total: 0, message: '' };
@@ -283,7 +289,11 @@ export class InspectionPdfService {
 
     // Ordered list of the angles the operator actually uploaded. Angles never
     // uploaded are simply omitted from the PDF (no photo, nothing to report).
-    const orderedPhotos = this.orderPhotos(photos);
+    const orderedPhotos = this.orderPhotos(
+      photos,
+      context.angles ?? RENTAL_PHOTO_ANGLES,
+      context.angles !== undefined,
+    );
 
     // A photo row that exists but carries no `signedUrl` (expired signature,
     // storage row without an object, backend serialization gap) cannot be
@@ -555,19 +565,30 @@ export class InspectionPdfService {
   }
 
   /**
-   * Preserves {@link RENTAL_PHOTO_ANGLES} canonical order and pairs each
+   * Preserves the vehicle's route order ({@link RENTAL_PHOTO_ANGLES} for a car) and pairs each
    * angle with the operator-visible label. Duplicates for the same angle
    * (shouldn't happen — backend replaces on upload) collapse to the last.
    */
   private orderPhotos(
     photos: RentalPhotoDto[],
+    angles: ReadonlyArray<{ value: RentalPhotoAngle; label: string }>,
+    custom: boolean,
   ): Array<{ photo: RentalPhotoDto; label: string }> {
     const byAngle = new Map<RentalPhotoAngle, RentalPhotoDto>();
     for (const p of photos) byAngle.set(p.angle, p);
     const out: Array<{ photo: RentalPhotoDto; label: string }> = [];
-    for (const a of RENTAL_PHOTO_ANGLES) {
+    for (const a of angles) {
       const p = byAngle.get(a.value);
       if (p) out.push({ photo: p, label: a.label });
+    }
+    // Foto de ângulo FORA do roteiro (o tipo do veículo mudou depois dela) não some do laudo:
+    // vai para o fim, como no laudo do servidor. Só quando o card mandou o roteiro — sem ele
+    // (carro de sempre) o PDF fica exatamente como era.
+    if (custom) {
+      const listed = new Set<string>(angles.map((a) => a.value));
+      for (const [angle, p] of byAngle) {
+        if (!listed.has(angle)) out.push({ photo: p, label: angleLabel(angle) });
+      }
     }
     return out;
   }
