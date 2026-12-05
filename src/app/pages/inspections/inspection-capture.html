@@ -50,6 +50,7 @@
   <app-driver-inspection-wizard
     [inspectionId]="inspection()!.id"
     [plate]="inspection()!.vehiclePlate ?? null"
+    [vehicleType]="inspection()!.vehicleType ?? null"
     [status]="status()"
     [slots]="wizardSlots()"
     [busy]="uploading()"
@@ -432,7 +433,7 @@
               controlId="capture-odometer"
               [required]="true"
               [control]="odometerControl"
-              [messages]="odometerMessages"
+              [messages]="odometerMessages()"
               [hint]="odometerHint()"
             >
               <input

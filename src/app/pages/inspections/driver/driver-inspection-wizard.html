@@ -59,7 +59,7 @@
           }
         </div>
         <p class="text-[15px] leading-relaxed text-fg-muted">
-          Ao refazer, abrimos uma vistoria nova com as {{ total() || 14 }} fotos em branco.
+          Ao refazer, abrimos uma vistoria nova com as {{ redoTotal() }} fotos em branco.
           Esta fica guardada como recusada.
         </p>
         @if (recaptureError(); as message) {
@@ -94,7 +94,7 @@
           @if (status() === 'APPROVED') {
             A locadora aprovou esta vistoria. O laudo em PDF está nos detalhes.
           } @else {
-            Suas {{ total() }} fotos e o hodômetro foram para a locadora. Você recebe um aviso
+            Suas {{ takenCount() }} fotos e o hodômetro foram para a locadora. Você recebe um aviso
             quando ela aprovar ou pedir ajustes.
           }
         </p>
@@ -133,7 +133,7 @@
             <div class="flex-1 py-4 flex flex-col gap-4">
               <div class="flex flex-col gap-1">
                 <span data-wizard-step class="text-xs font-semibold uppercase tracking-wider text-primary-700 dark:text-primary-400">
-                  Foto {{ step() + 1 }} de {{ total() }}
+                  {{ stepLabel() }}
                 </span>
                 <h2 data-wizard-angle class="text-[26px] font-bold tracking-tight leading-tight text-fg">
                   {{ slot.label }}
@@ -233,6 +233,19 @@
                     <span class="size-14 rounded-full bg-primary-500"></span>
                   </button>
                 </div>
+                @if (slot.optional) {
+                  <button
+                    type="button"
+                    data-wizard-skip
+                    (click)="skipOptional()"
+                    [disabled]="busy()"
+                    class="w-full min-h-12 rounded-xl border border-edge bg-surface px-6 text-[15px]
+                           font-semibold text-fg hover:bg-surface-muted disabled:opacity-60
+                           focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                  >
+                    Pular esta foto
+                  </button>
+                }
                 @if (step() > 0) {
                   <button
                     type="button"
@@ -359,6 +372,7 @@
             </div>
             <div data-review-grid class="grid grid-cols-3 gap-2.5">
               @for (slot of slots(); track slot.angle; let i = $index) {
+                @if (slot.done) {
                 <button
                   type="button"
                   data-review-tile
@@ -376,6 +390,22 @@
                   </span>
                   <span class="text-xs leading-tight text-emerald-900 dark:text-emerald-200">{{ slot.label }}</span>
                 </button>
+                } @else {
+                  <!-- Only an OPTIONAL angle reaches the review without a photo (the required ones
+                       gate it). It reads as "not taken", never as done, and a tap takes it now. -->
+                  <button
+                    type="button"
+                    data-review-tile-optional
+                    (click)="redoAngle(i)"
+                    [attr.aria-label]="'Tirar foto: ' + slot.label"
+                    class="aspect-square rounded-xl border border-dashed border-edge-strong bg-surface p-1.5 flex
+                           flex-col items-center justify-center gap-1 text-center hover:border-primary-400
+                           focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                  >
+                    <span class="text-xs leading-tight text-fg-body">{{ slot.label }}</span>
+                    <span class="text-xs leading-tight text-fg-muted">Sem foto</span>
+                  </button>
+                }
               }
             </div>
             <div class="rounded-xl bg-surface-sunken px-4 py-3 flex items-center justify-between gap-3">

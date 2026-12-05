@@ -200,7 +200,9 @@ export class InspectionsList implements OnInit {
   // -------------------------------------------------- vistoria avulsa / motorista
 
   /** Opcoes do seletor de veiculo — alimentam o dialogo de agendamento e a porta do dono. */
-  protected readonly vehicleOptions = signal<Array<{ id: string; label: string }>>([]);
+  protected readonly vehicleOptions = signal<
+    Array<{ id: string; label: string; motorcycle: boolean }>
+  >([]);
 
   /** Os carros dos alugueis ATIVOS do motorista, e em que ponto a busca esta. */
   protected readonly driverVehicles = signal<DriverVehicle[]>([]);
@@ -297,6 +299,7 @@ export class InspectionsList implements OnInit {
       items.map((v) => ({
         id: v.id,
         label: [formatPlate(v.plate, { hyphen: false, empty: '' }), formatModel(v.model)].filter(Boolean).join(' · '),
+        motorcycle: v.type === 'MOTORCYCLE',
       }));
     const fetchPage = (page: number) =>
       this.vehicles.list({ page, size: VEHICLE_PAGE_SIZE, sort: 'plate_asc' });
@@ -534,6 +537,31 @@ export class InspectionsList implements OnInit {
    */
   protected readonly heroCards = signal<InspectionCardView[] | null>(null);
 
+  /**
+   * A frase do topo da area do motorista. Carro: a de sempre. Quando TODAS as vistorias que
+   * ele tem sao de moto, a frase fala da moto e do total dela — a tela nao tem outra fonte do
+   * tipo (o aluguel nao traz o tipo do veiculo), entao sem vistoria nenhuma fica a de carro.
+   */
+  protected readonly driverDescription = computed(() => {
+    const moto = this.driverMotorcycle();
+    if (moto) {
+      return moto.total
+        ? `Tire as ${moto.total} fotos da moto pelo celular. A locadora confere e aprova.`
+        : 'Tire as fotos da moto pelo celular. A locadora confere e aprova.';
+    }
+    return 'Tire as 14 fotos do carro pelo celular. A locadora confere e aprova.';
+  });
+
+  /**
+   * O motorista so tem vistorias de MOTO: `{ total }` vem do roteiro de uma delas (`null` se
+   * nenhuma trouxe a contagem). `null` = carro, misto ou ainda sem vistoria — o texto de antes.
+   */
+  private readonly driverMotorcycle = computed<{ total: number | null } | null>(() => {
+    const cards = this.heroCards() ?? [];
+    if (cards.length === 0 || !cards.every((c) => c.motorcycle)) return null;
+    return { total: cards.find((c) => c.photos)?.photos?.total ?? null };
+  });
+
   private loadRejectionReason(): void {
     const latest = this.heroCards()?.[0];
     if (!latest || latest.status !== 'REJECTED') {
@@ -602,10 +630,11 @@ export class InspectionsList implements OnInit {
     // "Tentar novamente") is the state. Never "Começar" over an inspection we could not see.
     const cards = this.heroCards();
     if (cards === null) return null;
-    const total = INSPECTION_ANGLE_TOTAL;
 
     const pending = cards.find((c) => c.status === 'PENDING');
     if (pending) {
+      // O total e o do veiculo da vistoria (carro 14, moto 12), nunca um numero fixo.
+      const total = pending.photos?.total ?? INSPECTION_ANGLE_TOTAL;
       const got = pending.photos?.got;
       return {
         tone: 'primary',
@@ -665,13 +694,22 @@ export class InspectionsList implements OnInit {
       tone: 'primary',
       label: 'Vistoria do seu aluguel',
       title: single && cars[0].plate ? `Vistoria do ${cars[0].plate}` : 'Vistoria do seu carro',
-      sub: `São ${total} fotos e o número do hodômetro. Leva uns 5 minutos.`,
+      sub: this.startSub(),
       actions: cars.map((car) => ({
         label: single ? 'Começar vistoria' : `Começar vistoria · ${car.plate ?? car.label}`,
         vehicleId: car.vehicleId,
       })),
     };
   });
+
+  /** "São N fotos…": o total da moto quando as vistorias dele dizem moto; senao o de carro. */
+  private startSub(): string {
+    const moto = this.driverMotorcycle();
+    const total = moto ? moto.total : INSPECTION_ANGLE_TOTAL;
+    return total
+      ? `São ${total} fotos e o número do hodômetro. Leva uns 5 minutos.`
+      : 'São as fotos do roteiro e o número do hodômetro. Leva uns 5 minutos.';
+  }
 
   /** The hero's own failure: only when the answer depended on the active rental. */
   protected readonly driverHeroError = computed(() =>

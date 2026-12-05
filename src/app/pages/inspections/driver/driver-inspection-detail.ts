@@ -43,6 +43,8 @@ export class DriverInspectionDetail {
   readonly captureLink = input<readonly string[]>([]);
   /** The refusal can be redone from here only when it is the vehicle's most recent inspection. */
   readonly canRedo = input<'yes' | 'no' | 'unknown' | null>(null);
+  /** "deste carro" / "desta moto": a frase de refazer nomeia o veiculo da vistoria. */
+  readonly thisVehicle = input('deste carro');
 
   readonly retry = output<void>();
   readonly retryPhotos = output<void>();

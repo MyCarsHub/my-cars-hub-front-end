@@ -156,7 +156,7 @@
       [required]="true"
       [control]="form.controls.startDate"
       [messages]="dateMessages"
-      hint="O motorista tira as 14 fotos e informa o hodômetro nessa data."
+      [hint]="dateHint()"
     >
       <input
         appFieldControl
