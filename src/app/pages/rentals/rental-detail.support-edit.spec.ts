@@ -265,20 +265,17 @@ describe('RentalDetail — ações do administrador na sessão de EDIÇÃO (FEAT
     expect(byTestId(fixture, 'support-cancel')).toBeNull();
   });
 
-  it('cancelar com a opção das vencidas marcada envia removeOverdueCharges=true', async () => {
+  it('cancelar não oferece "remover também as vencidas": a vencida é prova e sai false', async () => {
     const { fixture, http } = await mount('EDIT');
 
     await click(fixture, 'support-cancel');
-    const box = el(fixture).querySelector(
-      '[role="dialog"] input[type="checkbox"]',
-    ) as HTMLInputElement;
-    box.click();
-    await settle(fixture);
+    expect(el(fixture).querySelector('[role="dialog"] input[type="checkbox"]')).toBeNull();
+    expect(dialogText(fixture)).not.toContain('Remover também');
     dialogButton(fixture, 'Cancelar aluguel').click();
     await settle(fixture);
 
     const req = http.expectOne(`${BASE}/${RENTAL_ID}/cancel`);
-    expect(req.request.body).toEqual({ removeOverdueCharges: true });
+    expect(req.request.body).toEqual({ removeOverdueCharges: false });
   });
 
   it('excluir: o diálogo avisa que só vale depois de cancelar e o DELETE sai sem o reconhecimento', async () => {
@@ -466,16 +463,14 @@ describe('RentalDetail — ações do administrador na sessão de EDIÇÃO (FEAT
     expect(http.match((r) => r.method === 'DELETE').length).toBe(1);
   });
 
-  it('os 3 diálogos destrutivos usam a variante grande: 16px, checkbox de 44px, foco no botão seguro', async () => {
+  it('os 3 diálogos destrutivos usam a variante grande: 16px, sem opt-in das vencidas, foco no botão seguro', async () => {
     const { fixture, http } = await mount('EDIT', { status: 'CANCELED' });
 
     await click(fixture, 'support-delete');
     let dlg = el(fixture).querySelector('[role="dialog"]') as HTMLElement;
     expect(dlg.querySelector('#confirm-dialog-description')?.className).toContain('text-base');
-    expect(dlg.querySelector('label')?.className).toContain('min-h-[44px]');
-    expect(dlg.querySelector('label span:last-child span:last-child')?.className).not.toContain(
-      'text-xs',
-    );
+    // Na sessão de suporte a vencida é prova: o excluir não oferece apagá-la.
+    expect(dlg.querySelector('input[type="checkbox"]')).toBeNull();
     expect(document.activeElement?.textContent).toContain('Voltar');
 
     dialogButton(fixture, 'Excluir').click();
@@ -718,5 +713,211 @@ describe('rental-form na sessão de EDIÇÃO — rotas de escrita sem toast (FEA
 
     http.expectNone(`${BASE}/preflight`);
     expect(warning).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('RentalDetail — cobrança vencida é prova na sessão de suporte (OVERDUE_CHARGE_IS_PROOF)', () => {
+  /** Aluguel ATIVO no prazo, com uma parcela vencida e não paga no Asaas. */
+  const ACTIVE_WITH_OVERDUE: Partial<RentalResponseDto> = {
+    endDate: '2099-12-31',
+    charges: [
+      {
+        id: 'c-overdue',
+        kind: 'RENTAL_PERIOD',
+        amount: 10_000,
+        status: 'PENDING',
+        provider: 'ASAAS',
+        externalId: 'pay_overdue',
+        checkoutUrl: null,
+        paidAt: null,
+        dueDate: '2020-01-10',
+        periodIndex: 1,
+      },
+    ],
+  };
+
+  const NO_FEE = {
+    chargeId: null,
+    overdue: false,
+    overdueDays: 0,
+    dailyRate: 0,
+    multiplierBps: 10_000,
+    graceHours: 0,
+    amount: 0,
+    dueAt: '2100-01-01T00:00:00',
+    returnedAt: '2026-10-23T12:00:00',
+  };
+
+  const PROOF_MESSAGE =
+    'Modo edição: cobrança vencida é prova da dívida e não pode ser cancelada, apagada nem ' +
+    'gerada de novo pelo suporte. Vencidas: parcela 1, vencida em 10/01/2020.';
+
+  function conflict(): [{ code: string; message: string }, { status: number; statusText: string }] {
+    return [
+      { code: 'OVERDUE_CHARGE_IS_PROOF', message: PROOF_MESSAGE },
+      { status: 409, statusText: 'Conflict' },
+    ];
+  }
+
+  function outerButton(fixture: ComponentFixture<unknown>, label: string): HTMLButtonElement {
+    const found = (Array.from(el(fixture).querySelectorAll('button')) as HTMLButtonElement[]).find(
+      (b) => (b.textContent ?? '').trim() === label && !b.closest('[role="dialog"]'),
+    );
+    if (!found) throw new Error(`botão "${label}" não encontrado fora do dialog`);
+    return found;
+  }
+
+  async function openComplete(
+    fixture: ComponentFixture<RentalDetail>,
+    http: HttpTestingController,
+  ): Promise<void> {
+    outerButton(fixture, 'Concluir aluguel').click();
+    await settle(fixture);
+    await new Promise((r) => setTimeout(r, 300));
+    http.expectOne((r) => r.method === 'GET' && r.url.includes('/overdue-preview')).flush(NO_FEE);
+    await settle(fixture);
+  }
+
+  function dialogCheckboxLabels(fixture: ComponentFixture<unknown>): string[] {
+    return Array.from(el(fixture).querySelectorAll('[role="dialog"] label'))
+      .filter((l) => l.querySelector('input[type="checkbox"]'))
+      .map((l) => (l.textContent ?? '').replace(/\s+/g, ' ').trim());
+  }
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+  });
+  afterEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+  });
+
+  it('dono: o concluir continua oferecendo "apagar também as vencidas" e o envia quando marcado', async () => {
+    const { fixture, http } = await mount('OWNER', ACTIVE_WITH_OVERDUE);
+
+    await openComplete(fixture, http);
+    expect(dialogText(fixture)).toContain('salvo se você marcar a opção abaixo');
+    const labels = dialogCheckboxLabels(fixture);
+    expect(labels.some((t) => t.includes('Apagar também as cobranças vencidas'))).toBe(true);
+
+    const box = Array.from(el(fixture).querySelectorAll('[role="dialog"] label'))
+      .find((l) => (l.textContent ?? '').includes('Apagar também as cobranças vencidas'))!
+      .querySelector('input[type="checkbox"]') as HTMLInputElement;
+    box.click();
+    await settle(fixture);
+    dialogButton(fixture, 'Concluir aluguel').click();
+    await settle(fixture);
+
+    const req = http.expectOne(`${BASE}/${RENTAL_ID}/complete`);
+    expect(req.request.body.removeOverdueCharges).toBe(true);
+  });
+
+  it('dono: o excluir continua oferecendo "apagar também as vencidas"', async () => {
+    const { fixture } = await mount('OWNER', ACTIVE_WITH_OVERDUE);
+
+    // Desktop e celular renderizam o mesmo kebab; qualquer um abre o mesmo diálogo.
+    const kebabDelete = (
+      Array.from(el(fixture).querySelectorAll('button')) as HTMLButtonElement[]
+    ).filter((b) => (b.textContent ?? '').trim() === 'Excluir' && !b.closest('[role="dialog"]'));
+    expect(kebabDelete.length).toBeGreaterThan(0);
+    kebabDelete[0].click();
+    await settle(fixture);
+
+    expect(dialogText(fixture)).toContain('Apagar também as cobranças vencidas');
+    expect(dialogText(fixture)).toContain('salvo se você marcar a opção abaixo');
+  });
+
+  it('suporte: o concluir não oferece apagar as vencidas e envia removeOverdueCharges=false', async () => {
+    const { fixture, http } = await mount('EDIT', ACTIVE_WITH_OVERDUE);
+
+    await openComplete(fixture, http);
+    expect(dialogText(fixture)).toContain('As vencidas e não pagas permanecem cobráveis.');
+    expect(dialogText(fixture)).not.toContain('opção abaixo');
+    expect(dialogText(fixture)).not.toContain('Apagar também as cobranças vencidas');
+
+    dialogButton(fixture, 'Concluir aluguel').click();
+    await settle(fixture);
+    const req = http.expectOne(`${BASE}/${RENTAL_ID}/complete`);
+    expect(req.request.body.removeOverdueCharges).toBe(false);
+  });
+
+  it('suporte: 409 no concluir mostra o texto do servidor, sem ação extra', async () => {
+    const { fixture, http } = await mount('EDIT', ACTIVE_WITH_OVERDUE);
+
+    await openComplete(fixture, http);
+    dialogButton(fixture, 'Concluir aluguel').click();
+    await settle(fixture);
+    http.expectOne(`${BASE}/${RENTAL_ID}/complete`).flush(...conflict());
+    await settle(fixture);
+
+    expect(el(fixture).textContent).toContain('Vencidas: parcela 1, vencida em 10/01/2020.');
+    expect(el(fixture).querySelector('[role="dialog"]')).toBeNull();
+    http.expectNone((r) => r.method !== 'GET');
+  });
+
+  it('suporte: o cancelar e o excluir do administrador não oferecem apagar as vencidas', async () => {
+    const { fixture, http } = await mount('EDIT', ACTIVE_WITH_OVERDUE);
+
+    await click(fixture, 'support-cancel');
+    expect(dialogCheckboxLabels(fixture)).toEqual([]);
+    expect(dialogText(fixture)).toContain('prova da dívida');
+    dialogButton(fixture, 'Voltar').click();
+    await settle(fixture);
+
+    await click(fixture, 'support-delete');
+    expect(dialogCheckboxLabels(fixture)).toEqual([]);
+    dialogButton(fixture, 'Excluir').click();
+    await settle(fixture);
+    const req = http.expectOne((r) => r.method === 'DELETE');
+    expect(req.request.params.get('removeOverdueCharges')).toBe('false');
+  });
+
+  it.each([
+    ['support-cancel', 'Cancelar aluguel'],
+    ['support-delete', 'Excluir'],
+  ])(
+    'suporte: 409 OVERDUE_CHARGE_IS_PROOF em %s mostra o texto do servidor, sem atalho nem dica',
+    async (trigger, confirmLabel) => {
+      const { fixture, http } = await mount('EDIT', ACTIVE_WITH_OVERDUE);
+
+      await click(fixture, trigger);
+      dialogButton(fixture, confirmLabel).click();
+      await settle(fixture);
+      http.expectOne((r) => r.method === 'POST' || r.method === 'DELETE').flush(...conflict());
+      await settle(fixture);
+
+      const banner = byTestId(fixture, 'support-action-error');
+      expect(banner?.textContent).toContain('Vencidas: parcela 1, vencida em 10/01/2020.');
+      expect(banner?.querySelectorAll('button').length).toBe(0);
+      expect(byTestId(fixture, 'support-cancel-first')).toBeNull();
+      expect(byTestId(fixture, 'support-action-hint')).toBeNull();
+      expect(el(fixture).querySelector('[role="dialog"]')).toBeNull();
+    },
+  );
+
+  it('suporte: 409 OVERDUE_OR_DISPUTED no excluir não leva a "cancelar removendo vencidas"', async () => {
+    const { fixture, http } = await mount('EDIT', ACTIVE_WITH_OVERDUE);
+
+    await click(fixture, 'support-delete');
+    dialogButton(fixture, 'Excluir').click();
+    await settle(fixture);
+    http
+      .expectOne((r) => r.method === 'DELETE')
+      .flush(
+        {
+          code: 'OPEN_CHARGES_MUST_BE_CANCELED_FIRST',
+          reason: 'OVERDUE_OR_DISPUTED',
+          message: 'A vencida é prova da dívida e o suporte não a remove.',
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await settle(fixture);
+
+    expect(byTestId(fixture, 'support-action-error')?.textContent).toContain('prova da dívida');
+    expect(byTestId(fixture, 'support-cancel-first')).toBeNull();
+    // Mesmo pelo botão "Cancelar aluguel" do bloco, o diálogo não tem o opt-in das vencidas.
+    await click(fixture, 'support-cancel');
+    expect(dialogCheckboxLabels(fixture)).toEqual([]);
   });
 });

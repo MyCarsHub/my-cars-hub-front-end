@@ -136,6 +136,12 @@ export class EndRentalDialog {
    * retida (NONE).
    */
   allowAutomaticRefund = input<boolean>(true);
+  /**
+   * `false` na sessão de suporte ("Ver como"): ali a cobrança vencida é prova da dívida e o
+   * backend recusa removê-la (409 `OVERDUE_CHARGE_IS_PROOF`), então o opt-in "apagar também as
+   * vencidas" some e o pedido sai sempre com `removeOverdueCharges: false`.
+   */
+  allowRemoveOverdue = input<boolean>(true);
 
   confirmed = output<EndRentalDialogPayload>();
   cancelled = output<void>();
@@ -311,7 +317,9 @@ export class EndRentalDialog {
     const base =
       'As cobranças em aberto que ainda não venceram serão apagadas no Asaas. As já pagas permanecem e não são estornadas.';
     return this.hasOverdueUnpaidCharges()
-      ? `${base} As vencidas e não pagas permanecem cobráveis, salvo se você marcar a opção abaixo.`
+      ? this.allowRemoveOverdue()
+        ? `${base} As vencidas e não pagas permanecem cobráveis, salvo se você marcar a opção abaixo.`
+        : `${base} As vencidas e não pagas permanecem cobráveis.`
       : base;
   });
 
@@ -607,7 +615,7 @@ export class EndRentalDialog {
     const reason = this.reason().trim();
     const payload: EndRentalDialogPayload = {
       date: chosen,
-      removeOverdueCharges: this.removeOverdueCharges(),
+      removeOverdueCharges: this.allowRemoveOverdue() && this.removeOverdueCharges(),
     };
     // Mesmíssimo `computed` que alimentou a prévia — é o que garante que o valor
     // cobrado seja o valor mostrado.

@@ -413,13 +413,19 @@ export class RentalDetail implements OnInit {
     if (!r || !shouldWarnAboutGatewayCharges(r.charges, this.todayIso())) {
       return `${base} ${fim}`;
     }
-    const vencidas = this.hasOverdueUnpaidCharges()
-      ? ' As vencidas e não pagas permanecem cobráveis, salvo se você marcar a opção abaixo.'
-      : '';
+    const vencidas = !this.hasOverdueUnpaidCharges()
+      ? ''
+      : this.supportSession()
+        ? ' As vencidas e não pagas permanecem cobráveis.'
+        : ' As vencidas e não pagas permanecem cobráveis, salvo se você marcar a opção abaixo.';
     return `${base} As cobranças em aberto que ainda não venceram serão apagadas no Asaas; as já pagas permanecem e não são estornadas.${vencidas} ${fim}`;
   });
 
   protected readonly deleteRemoveOverdue = signal(false);
+  /** O opt-in do excluir só aparece com vencida no gateway e fora da sessão de suporte. */
+  protected readonly offerRemoveOverdue = computed(
+    () => this.hasOverdueUnpaidCharges() && !this.supportSession(),
+  );
 
   protected readonly statusInfo = computed(() => {
     const r = this.rental();
@@ -442,6 +448,14 @@ export class RentalDetail implements OnInit {
    */
   private readonly impersonation = inject(ImpersonationService);
   protected readonly editSession = computed(() => this.impersonation.editMode?.() === true);
+  /**
+   * Sessão de suporte ("Ver como", leitura OU edição). Vem do estado da impersonação, nunca do
+   * papel: o token de impersonação não tem claim `role` e o papel derivado dele é
+   * `IMPERSONATED_ROLE` (OWNER), então um teste por papel trataria o suporte como dono. Nela a
+   * cobrança vencida é prova da dívida (409 `OVERDUE_CHARGE_IS_PROOF`): o opt-in "apagar também
+   * as vencidas" some de cancelar, concluir e excluir e o pedido sai sempre com `false`.
+   */
+  protected readonly supportSession = computed(() => this.impersonation.active?.() === true);
   protected readonly supportDeleteRemovals = signal<readonly RentalChargeRemovalDto[] | null>(null);
   /**
    * Cancelar, concluir e ativar são do operador: para o motorista o backend responde 403,
@@ -925,7 +939,8 @@ export class RentalDetail implements OnInit {
     if (!r || this.deleting()) return;
     this.actionError.set(null);
     this.deleting.set(true);
-    this.rentalService.remove(r.id, this.deleteRemoveOverdue()).subscribe({
+    const removeOverdue = this.offerRemoveOverdue() && this.deleteRemoveOverdue();
+    this.rentalService.remove(r.id, removeOverdue).subscribe({
       next: () => {
         this.notifications.push('success', 'Aluguel excluído.');
         this.router.navigate(['/alugueis']);
