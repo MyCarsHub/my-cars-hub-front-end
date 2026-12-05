@@ -83,6 +83,29 @@ export class VehiclesList implements OnInit {
    */
   protected readonly soldFilter = signal(false);
   protected readonly sort = signal<VehicleFilters['sort']>('plate_asc');
+
+  /**
+   * Detran passo 1 — quantos carros da frota atual estão sem RENAVAM, UF ou documento do
+   * dono (`null` = ainda não se sabe; o aviso não aparece). Vem do `total` do recorte
+   * `missingDetranData=true`, lido à parte da página na tela.
+   */
+  protected readonly missingDetranCount = signal<number | null>(null);
+  /**
+   * "Ver só esses": a lista mostra só os carros com dado faltando. Não entra no contador
+   * de "Filtros": o próprio aviso, visível, diz que o recorte está ligado.
+   */
+  protected readonly onlyMissingDetran = signal(false);
+
+  /** O aviso some quando todos têm os dados e no modo Vendidos (vendido não é consultado). */
+  protected readonly showDetranBanner = computed(() => {
+    const count = this.missingDetranCount();
+    return !this.soldFilter() && count !== null && count > 0;
+  });
+
+  protected readonly detranBannerLead = computed(() => {
+    const n = this.missingDetranCount() ?? 0;
+    return n === 1 ? '1 carro sem RENAVAM ou UF:' : `${n} carros sem RENAVAM ou UF:`;
+  });
   protected readonly pageSize = signal(20);
 
   /**
@@ -173,6 +196,28 @@ export class VehiclesList implements OnInit {
 
   ngOnInit(): void {
     this.reload(0);
+    this.loadMissingDetranCount();
+  }
+
+  /** "Ver só esses" ↔ "Mostrar todos". */
+  protected toggleOnlyMissingDetran(): void {
+    this.onlyMissingDetran.update((on) => !on);
+    this.reload(0);
+  }
+
+  /** Falha é silenciosa: sem a contagem o aviso só não aparece, a lista segue. */
+  private loadMissingDetranCount(): void {
+    this.vehiclesService.countMissingDetranData().subscribe({
+      next: (count) => {
+        this.missingDetranCount.set(count);
+        // Recorte ligado e nada mais faltando: volta à lista inteira em vez de uma vazia.
+        if (count === 0 && this.onlyMissingDetran()) {
+          this.onlyMissingDetran.set(false);
+          this.reload(0);
+        }
+      },
+      error: (err: HttpErrorResponse) => this.apiErrors.claim(err),
+    });
   }
 
   protected onSearchSubmit(): void {
@@ -198,6 +243,9 @@ export class VehiclesList implements OnInit {
   protected onSoldFilterChange(sold: boolean): void {
     this.soldFilter.set(sold);
     if (sold) this.statusFilter.set('');
+    // Vendido não é consultado (o back também o tira do recorte): no modo Vendidos o
+    // "Ver só esses" ligado devolveria lista vazia sem explicação.
+    if (sold) this.onlyMissingDetran.set(false);
     this.reload(0);
   }
 
@@ -206,6 +254,7 @@ export class VehiclesList implements OnInit {
     this.typeFilter.set('');
     this.statusFilter.set('');
     this.soldFilter.set(false);
+    this.onlyMissingDetran.set(false);
     this.sort.set('plate_asc');
     this.reload(0);
   }
@@ -241,6 +290,7 @@ export class VehiclesList implements OnInit {
         status: this.statusFilter() || undefined,
         // Ausente na operação; `true` só quando o operador pede os vendidos.
         sold: this.soldFilter() || undefined,
+        missingDetranData: this.onlyMissingDetran() || undefined,
         sort: this.sort(),
         page,
         size: this.pageSize(),
@@ -293,6 +343,14 @@ export class VehiclesList implements OnInit {
     return Math.round((expiry - startOfToday) / 86400000);
   }
 
+  /**
+   * Chip "Falta dado para consultar". Vendido nunca acende: o back já devolve `false`
+   * (rodada 2 do back) e a guarda aqui mantém isso na janela de deploy.
+   */
+  protected showDetranChip(v: VehicleListItem): boolean {
+    return v.missingDetranData === true && !v.sold;
+  }
+
   protected showIpvaOverdue(v: VehicleListItem): boolean {
     if (v.ipvaStatus === 'PAID') return false;
     return v.ipvaStatus === 'OVERDUE' || v.ipvaExpired === true;
@@ -334,6 +392,7 @@ export class VehiclesList implements OnInit {
         this.deletingVehicle.set(null);
         this.notify.success(`Veículo «${this.formatPlate(vehicle.plate)}» removido.`);
         this.reload(this.page());
+        this.loadMissingDetranCount();
       },
       error: (err: HttpErrorResponse) => {
         this.deleting.set(false);

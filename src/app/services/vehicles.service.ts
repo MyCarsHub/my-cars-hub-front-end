@@ -107,6 +107,8 @@ export class VehiclesService {
     if (filters.availableForRental) params = params.set('availableForRental', 'true');
     // Só manda quando pedido: ausência = listagem operacional (sem vendidos).
     if (filters.sold) params = params.set('sold', 'true');
+    // Detran passo 1 — "Ver só esses". Ausente = sem recorte.
+    if (filters.missingDetranData) params = params.set('missingDetranData', 'true');
     if (filters.includeCurrentRentalId)
       params = params.set('includeCurrentRentalId', filters.includeCurrentRentalId);
     // Par indivisível: o backend responde 400 se receber só uma das pontas.
@@ -130,6 +132,31 @@ export class VehiclesService {
       }),
       finalize(() => this._loading.set(false)),
     );
+  }
+
+  /**
+   * Detran passo 1 — quantos carros da frota atual estão sem dado para a consulta
+   * (RENAVAM, UF ou o documento do dono). É o `total` de uma página de um item do
+   * recorte `missingDetranData=true`; o back já deixa os vendidos de fora.
+   *
+   * Não passa pelo estado da lista (`items`/`total`): a contagem do aviso é uma
+   * leitura à parte e não pode trocar a página que está na tela.
+   *
+   * `OWNED_HTTP_ERRORS`: é enriquecimento — se falhar, o aviso só não aparece. Sem a
+   * marca, uma queda de rede daria dois toasts (o da lista e o desta contagem); a
+   * sessão vencida (401) continua com o interceptor.
+   */
+  countMissingDetranData(): Observable<number> {
+    const params = new HttpParams()
+      .set('missingDetranData', 'true')
+      .set('page', '0')
+      .set('size', '1');
+    return this.http
+      .get<PagedResponse<VehicleListItem>>(BASE, {
+        params,
+        context: new HttpContext().set(OWNED_HTTP_ERRORS, true),
+      })
+      .pipe(map((res) => res.total ?? 0));
   }
 
   /** `includePhoto` é opt-in, como na lista: quem omite não paga a ida ao storage. */

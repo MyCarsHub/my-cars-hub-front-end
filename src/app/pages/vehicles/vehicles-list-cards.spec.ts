@@ -61,6 +61,7 @@ describe('VehiclesList — cards com miniatura', () => {
             size: signal(20),
             total: signal(initial.length),
             list: listSpy,
+            countMissingDetranData: vi.fn().mockReturnValue(of(0)),
             remove: vi.fn().mockReturnValue(of(void 0)),
             updateStatus: vi.fn().mockReturnValue(of(base)),
           },

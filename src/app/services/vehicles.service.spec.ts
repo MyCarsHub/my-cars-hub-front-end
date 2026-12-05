@@ -145,6 +145,40 @@ describe('VehiclesService — contrato de fio da listagem (FIX-0263/0264)', () =
     expect(soldReq.request.params.get('sold')).toBe('true');
     soldReq.flush({ content: [], page: 0, size: 20, total: 0 });
   });
+
+  it('Detran passo 1: `missingDetranData` só vai quando pedido ("Ver só esses")', () => {
+    service.list().subscribe();
+    const plain = httpMock.expectOne((r) => r.method === 'GET' && r.url === BASE);
+    expect(plain.request.params.has('missingDetranData')).toBe(false);
+    plain.flush({ content: [], page: 0, size: 20, total: 0 });
+
+    service.list({ missingDetranData: true }).subscribe();
+    const only = httpMock.expectOne((r) => r.method === 'GET' && r.url === BASE);
+    expect(only.request.params.get('missingDetranData')).toBe('true');
+    only.flush({ content: [], page: 0, size: 20, total: 0 });
+  });
+
+  it('Detran passo 1: a contagem do aviso é o `total` de uma página de 1, sem mexer na lista', () => {
+    service.list().subscribe();
+    httpMock
+      .expectOne((r) => r.method === 'GET' && r.url === BASE)
+      .flush({ content: [wireItem], page: 0, size: 20, total: 1 });
+
+    let count: number | undefined;
+    service.countMissingDetranData().subscribe((n) => (count = n));
+    const req = httpMock.expectOne((r) => r.method === 'GET' && r.url === BASE);
+    expect(req.request.params.get('missingDetranData')).toBe('true');
+    expect(req.request.params.get('size')).toBe('1');
+    expect(req.request.params.get('page')).toBe('0');
+    // Enriquecimento: falha não vira toast (OWNED), 401 segue com o interceptor.
+    expect(req.request.context.get(OWNED_HTTP_ERRORS)).toBe(true);
+    req.flush({ content: [], page: 0, size: 1, total: 47 });
+
+    expect(count).toBe(47);
+    // A página que está na tela continua a mesma.
+    expect(service.items().length).toBe(1);
+    expect(service.total()).toBe(1);
+  });
 });
 
 /**
