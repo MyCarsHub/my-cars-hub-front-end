@@ -460,6 +460,103 @@
               class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums
                      focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60" />
           </app-form-field>
+
+          <!-- Detran passo 1 (canvas 03/12, rodada 2): no cadastro nasce com a UF do
+               endereço da locadora; editável, porque o carro pode ser de outro estado. -->
+          <app-form-field
+            label="UF do emplacamento"
+            controlId="veiculo-plate-uf"
+            [control]="form.controls.plateUf"
+            [hint]="plateUfHint()"
+          >
+            <select
+              appFieldControl
+              data-plate-uf
+              formControlName="plateUf"
+              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60"
+            >
+              <option value="">Selecione…</option>
+              @for (uf of ufOptions; track uf) {
+                <option [value]="uf">{{ uf }}</option>
+              }
+            </select>
+          </app-form-field>
+
+          <!-- Cartões de rádio do canvas (DetranFormCel/Desk): selecionado só com borda e anel
+               laranja, sem fundo tingido; empilhados no celular, lado a lado no computador.
+               Rádio nativo (sr-only): setas do teclado e leitor de tela de graça. Vendido:
+               `form.disable()` não alcança estes rádios, por isso o `[disabled]` explícito. -->
+          <div class="md:col-span-2" data-document-owner>
+            <fieldset>
+              <legend class="block text-sm font-medium text-fg-soft mb-1.5">
+                Em nome de quem está o documento do carro?
+              </legend>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                @for (opt of ownerOptions(); track opt.value) {
+                  @let selected = ownerChoice() === opt.value;
+                  <label
+                    [attr.data-owner-option]="opt.value"
+                    class="flex items-center gap-3 min-h-[50px] px-4 py-3 rounded-xl border bg-surface-muted
+                           text-fg-body cursor-pointer transition-colors
+                           has-[:focus-visible]:outline-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-600
+                           has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60"
+                    [class]="selected ? 'border-primary-500 ring-1 ring-primary-500' : 'border-edge-field'"
+                  >
+                    <input
+                      type="radio"
+                      class="sr-only"
+                      name="veiculo-document-owner"
+                      [value]="opt.value"
+                      [checked]="selected"
+                      [disabled]="sold()"
+                      (change)="onOwnerChoice(opt.value)"
+                    />
+                    <span
+                      aria-hidden="true"
+                      class="grid place-items-center size-5 shrink-0 rounded-full border-2"
+                      [class]="selected ? 'border-primary-500' : 'border-edge-field'"
+                    >
+                      @if (selected) {
+                        <span class="block size-2.5 rounded-full bg-primary-500"></span>
+                      }
+                    </span>
+                    <span class="min-w-0">
+                      <span class="block text-base">{{ opt.label }}</span>
+                      <span class="block text-[13px] text-fg-subtle mt-0.5">{{ opt.hint }}</span>
+                    </span>
+                  </label>
+                }
+              </div>
+            </fieldset>
+
+            @if (ownerChoice() === 'THIRD_PARTY') {
+              <app-form-field
+                class="mt-4"
+                label="CPF ou CNPJ do dono do carro"
+                controlId="veiculo-owner-document"
+                [control]="form.controls.ownerDocument"
+                [messages]="ownerDocumentMessages"
+                [hint]="ownerDocumentHint()"
+              >
+                <input
+                  appFieldControl
+                  data-owner-document
+                  formControlName="ownerDocument"
+                  type="text"
+                  inputmode="text"
+                  autocomplete="off"
+                  autocapitalize="characters"
+                  spellcheck="false"
+                  maxlength="18"
+                  [placeholder]="ownerDocumentMasked() ?? 'Digite o CPF ou o CNPJ'"
+                  (input)="onOwnerDocumentInput($event)"
+                  class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tracking-wider tabular-nums
+                         uppercase placeholder:normal-case placeholder:tracking-normal
+                         focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60" />
+              </app-form-field>
+            }
+          </div>
         </div>
       </app-page-card>
 

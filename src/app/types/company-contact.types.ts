@@ -69,4 +69,6 @@ export const EMPTY_COMPANY_CONTACT: CompanyContact = {
 export interface CompanyContactSnapshot {
   name: string;
   contact: CompanyContact;
+  /** `"CPF"` ou `"CNPJ"` da locadora; `null`/ausente quando o back não informou. */
+  documentType?: string | null;
 }
