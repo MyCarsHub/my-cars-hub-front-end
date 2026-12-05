@@ -76,12 +76,15 @@ describe('EndRentalDialog — opt-in removeOverdueCharges', () => {
     template: `<app-end-rental-dialog
       [open]="open()"
       [rental]="rental"
-      [intent]="'cancel'"
+      [intent]="intent()"
+      [allowRemoveOverdue]="allowRemoveOverdue()"
       (confirmed)="last.set($event)"
     />`,
   })
   class Host {
     readonly open = signal(true);
+    readonly intent = signal<'cancel' | 'complete'>('cancel');
+    readonly allowRemoveOverdue = signal(true);
     readonly rental = rental;
     readonly last = signal<EndRentalDialogPayload | null>(null);
   }
@@ -150,6 +153,52 @@ describe('EndRentalDialog — opt-in removeOverdueCharges', () => {
     expect(text).toContain('salvo se você marcar a opção abaixo');
     expect(text).toContain('permanecem cobráveis');
     expect(text).toContain('não são estornadas');
+  });
+
+  /**
+   * Sessão de suporte ("Ver como"): a cobrança vencida é prova da dívida e o backend recusa
+   * removê-la (409 `OVERDUE_CHARGE_IS_PROOF`). A tela passa `allowRemoveOverdue=false`.
+   */
+  it.each(['cancel', 'complete'] as const)(
+    'suporte (%s): sem o opt-in, sem a promessa da "opção abaixo" e emite sempre false',
+    async (intent) => {
+      const fixture = TestBed.createComponent(Host);
+      fixture.componentInstance.intent.set(intent);
+      fixture.componentInstance.allowRemoveOverdue.set(false);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const root = fixture.nativeElement as HTMLElement;
+      const text = root.textContent ?? '';
+
+      expect(text).not.toContain('Apagar também as cobranças vencidas');
+      expect(text).not.toContain('opção abaixo');
+      expect(text).toContain('As vencidas e não pagas permanecem cobráveis.');
+
+      // Mesmo com o sinal interno marcado por qualquer caminho, o payload sai false. Só no
+      // cancelar: o concluir espera a prévia da multa antes de liberar o botão.
+      if (intent !== 'cancel') return;
+      const dialog = fixture.debugElement.children[0].componentInstance as unknown as {
+        removeOverdueCharges: { set: (v: boolean) => void };
+        onConfirm: () => void;
+      };
+      dialog.removeOverdueCharges.set(true);
+      dialog.onConfirm();
+      expect(fixture.componentInstance.last()?.removeOverdueCharges).toBe(false);
+    },
+  );
+
+  it('dono (padrão): o opt-in continua lá para cancelar e concluir', async () => {
+    for (const intent of ['cancel', 'complete'] as const) {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({ imports: [Host], providers: [provideNoopAnimations()] });
+      const fixture = TestBed.createComponent(Host);
+      fixture.componentInstance.intent.set(intent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(text, intent).toContain('Apagar também as cobranças vencidas');
+      expect(text, intent).toContain('salvo se você marcar a opção abaixo');
+    }
   });
 });
 

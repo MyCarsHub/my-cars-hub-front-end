@@ -16,6 +16,7 @@ import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { SessionService } from '../../services/session.service';
+import { isImpersonationToken } from '../company-settings/integrations/asaas-integration.viewer';
 import { RentalService } from './rental.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { DriverService } from '../../services/driver.service';
@@ -159,6 +160,14 @@ export class RentalsList implements OnInit {
    * vencidas e não pagas. Reaberto sempre desmarcado (`askAction`).
    */
   protected readonly removeOverdueCharges = signal(false);
+  /**
+   * Sessão de suporte ("Ver como"), lida do claim `impersonation` do token ANTES de qualquer papel:
+   * o token de impersonação não tem claim `role` e o papel derivado dele é `IMPERSONATED_ROLE`
+   * (OWNER), então um teste por papel trataria o suporte como dono. Nela a cobrança vencida é
+   * prova da dívida (409 `OVERDUE_CHARGE_IS_PROOF`): o opt-in "apagar também as vencidas" some e o
+   * pedido sai sempre com `false`. Lido uma vez, como `isDriver`: trocar de sessão sai desta tela.
+   */
+  private readonly supportSession = isImpersonationToken(this.session.getToken());
 
   protected readonly totalPages = computed(() => {
     const t = this.total();
@@ -212,7 +221,7 @@ export class RentalsList implements OnInit {
    */
   protected readonly dialogOptionLabel = computed(() => {
     const action = this.pendingAction();
-    return action === 'cancel' || action === 'delete'
+    return (action === 'cancel' || action === 'delete') && !this.supportSession
       ? 'Apagar também as cobranças vencidas e não pagas'
       : '';
   });
@@ -466,6 +475,11 @@ export class RentalsList implements OnInit {
     this.pendingRental.set(r);
   }
 
+  /** O que vai no pedido: na sessão de suporte, sempre `false`. */
+  private sendRemoveOverdue(): boolean {
+    return !this.supportSession && this.removeOverdueCharges();
+  }
+
   protected onRemoveOverdueChange(checked: boolean): void {
     this.removeOverdueCharges.set(checked);
   }
@@ -506,14 +520,14 @@ export class RentalsList implements OnInit {
         break;
       case 'cancel':
         this.rentalService
-          .cancel(r.id, { removeOverdueCharges: this.removeOverdueCharges() })
+          .cancel(r.id, { removeOverdueCharges: this.sendRemoveOverdue() })
           .subscribe({
             next: () => onSuccess('Aluguel cancelado.'),
             error: (err) => onError(err, 'Não foi possível cancelar o aluguel.'),
           });
         break;
       case 'delete':
-        this.rentalService.remove(r.id, this.removeOverdueCharges()).subscribe({
+        this.rentalService.remove(r.id, this.sendRemoveOverdue()).subscribe({
           next: () => onSuccess('Aluguel excluído.'),
           error: (err) => onError(err, 'Não foi possível excluir o aluguel.'),
         });
