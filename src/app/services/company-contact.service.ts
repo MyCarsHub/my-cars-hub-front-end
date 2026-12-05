@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -13,6 +13,8 @@ import {
 /** O recorte da resposta de `/v1/companies/{id}` e `/v1/companies/me` que interessa aqui. */
 interface CompanyContactResponse {
   name: string;
+  /** `"CPF"` ou `"CNPJ"`. Só leitura: o formulário de veículo diz de qual documento se trata. */
+  documentType?: string | null;
   contact?: CompanyContact | null;
 }
 
@@ -42,15 +44,18 @@ export class CompanyContactService {
    *
    * Sem claim utilizável não há requisição: adivinhar a empresa aqui seria
    * arriscar mostrar (e depois sobrescrever) o tenant errado.
+   *
+   * `context` é opcional e só existe para quem lê por enriquecimento (o formulário de
+   * veículo marca a leitura com `OWNED_HTTP_ERRORS`: a falha não vira toast).
    */
-  load(): Observable<CompanyContactSnapshot> {
+  load(context?: HttpContext): Observable<CompanyContactSnapshot> {
     const companyId = this.session.getCompanyIdFromToken();
     if (!companyId) {
       return throwError(() => new Error('Sessão sem empresa no token.'));
     }
 
     return this.http
-      .get<CompanyContactResponse>(`${environment.apiUrl}/companies/${companyId}`)
+      .get<CompanyContactResponse>(`${environment.apiUrl}/companies/${companyId}`, { context })
       .pipe(map(toSnapshot));
   }
 
@@ -88,5 +93,6 @@ function toSnapshot(response: CompanyContactResponse): CompanyContactSnapshot {
   return {
     name: response.name ?? '',
     contact: response.contact ?? EMPTY_COMPANY_CONTACT,
+    documentType: response.documentType ?? null,
   };
 }

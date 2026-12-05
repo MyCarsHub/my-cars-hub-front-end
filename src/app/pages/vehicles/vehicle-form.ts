@@ -7,9 +7,9 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import {
   AbstractControl,
   FormBuilder,
@@ -99,6 +99,32 @@ import { VehicleBrandPipe } from '../../pipes/vehicle-brand.pipe';
 import { VehicleModelPipe } from '../../pipes/vehicle-model.pipe';
 import { maskKm } from '../rentals/rental-create/cards/terms-rules';
 import { intOf } from '../rentals/rental-wizard/wizard-format';
+import { CompanyContactService } from '../../services/company-contact.service';
+import { BR_UFS } from '../../utils/br-ufs';
+import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
+import {
+  applyMaskedDocumentInput,
+  documentCheckDigitValidator,
+  documentShapeValidator,
+  maskDocument,
+  normalizeDocument,
+} from '../../utils/document-mask';
+
+/** Detran passo 1 — as duas respostas de "Em nome de quem está o documento do carro?". */
+type DocumentOwnerChoice = 'COMPANY' | 'THIRD_PARTY';
+
+interface DocumentOwnerOption {
+  value: DocumentOwnerChoice;
+  label: string;
+  hint: string;
+}
+
+/** Ajuda da UF quando ela veio do endereço da locadora (canvas Detran passo 1, rodada 2). */
+const UF_FROM_COMPANY_HINT =
+  'Veio do endereço da sua empresa. Troque se o carro for emplacado em outro estado.';
+/** Ajuda da UF quando não há o que pré-preencher (locadora sem endereço) ou ela foi trocada. */
+const UF_FROM_CRLV_HINT =
+  'A placa Mercosul não mostra o estado. Veja no documento do carro (CRLV).';
 
 const PLATE_PATTERN = /^([A-Z]{3}[0-9]{4}|[A-Z]{3}[0-9][A-Z][0-9]{2})$/;
 const CHASSIS_PATTERN = /^[A-HJ-NPR-Z0-9]{17}$/;
@@ -220,6 +246,7 @@ export class VehicleForm implements OnInit {
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly session = inject(SessionService);
+  private readonly companyContact = inject(CompanyContactService);
 
   /**
    * Chaves das integrações (FIPE / placa). Hoje AMBAS desligadas por ordem do
@@ -279,6 +306,28 @@ export class VehicleForm implements OnInit {
   protected readonly renavamMessages: Readonly<Record<string, string>> = {
     pattern: 'RENAVAM deve ter entre 9 e 11 dígitos.',
   };
+  protected readonly ownerDocumentMessages: Readonly<Record<string, string>> = {
+    documentShape: 'Informe um CPF (11 dígitos) ou um CNPJ (14 caracteres).',
+    documentInvalid: 'Documento inválido. Confira os números digitados.',
+  };
+
+  // ---- Detran passo 1: UF do emplacamento + dono do documento ------------
+  protected readonly ufOptions = BR_UFS;
+
+  /** UF do endereço da locadora (Minha empresa), já validada contra as 27 siglas. */
+  private readonly companyUf = signal<string | null>(null);
+  private readonly companyName = signal('');
+  private readonly companyDocumentType = signal<string | null>(null);
+
+  /** O que está gravado no servidor (edição). O PUT só leva o que MUDOU. */
+  private storedPlateUf = '';
+  private storedOwnerIsCompany = true;
+
+  /**
+   * Documento do dono como a leitura devolve: SEMPRE mascarado. Só aparece como ajuda —
+   * nunca volta no PUT (o back responde 400), e o campo vazio quer dizer "manter".
+   */
+  protected readonly ownerDocumentMasked = signal<string | null>(null);
 
   /**
    * Chassi/RENAVAM como estão gravados no servidor (`''` = sem valor). O PUT só os carrega
@@ -499,9 +548,64 @@ export class VehicleForm implements OnInit {
       // sinal, então negativo já é recusado como formato.
       purchasePrice: ['', [ptBrMoneyValidator({ optional: true })]],
       fuel: ['' as VehicleFuel | ''],
+      // Detran passo 1 — nenhum dos três é obrigatório: sem eles o carro salva e fica com
+      // o chip "Falta dado para consultar" na lista.
+      plateUf: [''],
+      documentOwnerIsCompany: [true],
+      ownerDocument: ['', [documentShapeValidator(), documentCheckDigitValidator()]],
     },
     { validators: [yearRangeValidator] },
   );
+
+  private readonly plateUfValue = toSignal(this.form.controls.plateUf.valueChanges, {
+    initialValue: this.form.controls.plateUf.value,
+  });
+  private readonly ownerIsCompanyValue = toSignal(
+    this.form.controls.documentOwnerIsCompany.valueChanges,
+    { initialValue: this.form.controls.documentOwnerIsCompany.value },
+  );
+
+  protected readonly ownerChoice = computed<DocumentOwnerChoice>(() =>
+    this.ownerIsCompanyValue() ? 'COMPANY' : 'THIRD_PARTY',
+  );
+
+  /** As duas opções do canvas; a primeira diz de quem é o documento usado. */
+  protected readonly ownerOptions = computed<DocumentOwnerOption[]>(() => {
+    const name = this.companyName().trim();
+    const type = this.companyDocumentType();
+    // Sem tipo informado, o texto não arrisca "CNPJ" para uma locadora que pode ser CPF.
+    const doc = type === 'CPF' || type === 'CNPJ' ? `o ${type}` : 'o documento';
+    return [
+      {
+        value: 'COMPANY',
+        label: 'Da minha empresa',
+        hint: name ? `Usa ${doc} da ${name}` : 'Usa o documento da sua empresa',
+      },
+      {
+        value: 'THIRD_PARTY',
+        label: 'De outra pessoa ou empresa',
+        hint: 'Digite o CPF ou o CNPJ do dono',
+      },
+    ];
+  });
+
+  /**
+   * A ajuda "Veio do endereço da sua empresa" só é verdade enquanto o campo mostra a UF
+   * da locadora; trocada (ou sem endereço), volta a ajuda do CRLV.
+   */
+  protected readonly plateUfHint = computed(() => {
+    const companyUf = this.companyUf();
+    return companyUf !== null && this.plateUfValue() === companyUf
+      ? UF_FROM_COMPANY_HINT
+      : UF_FROM_CRLV_HINT;
+  });
+
+  /** Edição com documento gravado: o campo vazio mantém o atual. */
+  protected readonly ownerDocumentHint = computed(() => {
+    const masked = this.ownerDocumentMasked();
+    const base = 'Usado só para consultar os débitos no Detran. Fica guardado com criptografia.';
+    return masked ? `Já informado: ${masked}. Deixe em branco para manter. ${base}` : base;
+  });
 
   protected readonly financingForm = this.fb.nonNullable.group({
     contractDate: ['', [Validators.required]],
@@ -565,6 +669,56 @@ export class VehicleForm implements OnInit {
       // desligada o formulário nasce (e permanece) no manual de sempre.
       this.enterFipeMode();
     }
+    this.loadCompanyForDetran(id === null);
+  }
+
+  /**
+   * Detran passo 1 — nome, tipo de documento e UF da locadora (Minha empresa).
+   *
+   * No CADASTRO a UF do emplacamento já nasce com a UF do endereço da locadora; a pessoa
+   * troca se o carro for de outro estado. Na edição o campo mostra o que está gravado.
+   * Falha aqui é silenciosa: o formulário funciona sem esses textos, só sem o atalho.
+   * `OWNED_HTTP_ERRORS` tira o toast de 0/403/5xx e a rede de segurança de 4xx (o 401
+   * segue com o interceptor); o `claim` no erro é a segunda metade da mesma promessa.
+   */
+  private loadCompanyForDetran(prefillUf: boolean): void {
+    this.companyContact.load(new HttpContext().set(OWNED_HTTP_ERRORS, true)).subscribe({
+      next: (snapshot) => {
+        this.companyName.set(snapshot.name ?? '');
+        this.companyDocumentType.set(snapshot.documentType ?? null);
+        const uf = (snapshot.contact?.addressUf ?? '').trim().toUpperCase();
+        if (!BR_UFS.includes(uf)) return;
+        this.companyUf.set(uf);
+        // Só preenche o que a pessoa ainda não mexeu: a resposta pode chegar depois de ela
+        // já ter escolhido outra UF.
+        const control = this.form.controls.plateUf;
+        if (prefillUf && !this.isEdit() && !control.dirty && control.value === '') {
+          control.setValue(uf);
+        }
+      },
+      error: (err: unknown) => {
+        // Sem empresa no token ou falha de rede: segue sem pré-preencher, sem toast.
+        this.apiErrors.claim(err);
+      },
+    });
+  }
+
+  /** "Em nome de quem está o documento do carro?" — os rádios não são um controle do form. */
+  protected onOwnerChoice(choice: string | null): void {
+    if (this.sold()) return;
+    const isCompany = choice !== 'THIRD_PARTY';
+    const control = this.form.controls.documentOwnerIsCompany;
+    if (control.value === isCompany) return;
+    control.setValue(isCompany);
+    control.markAsDirty();
+    // O documento do terceiro só existe com "De outra pessoa ou empresa": um valor meio
+    // digitado (e inválido) não pode travar o salvar de quem voltou para a empresa.
+    if (isCompany) this.form.controls.ownerDocument.reset('');
+  }
+
+  protected onOwnerDocumentInput(event: Event): void {
+    if (this.sold()) return;
+    applyMaskedDocumentInput(event, this.form.controls.ownerDocument, maskDocument);
   }
 
   // ---- Catálogo FIPE (FEAT-0084) ----------------------------------------
@@ -879,6 +1033,7 @@ export class VehicleForm implements OnInit {
         // Antes do patchValue: a validação que ele dispara já compara com o gravado.
         this.storedChassis = v.chassis ?? '';
         this.storedRenavam = v.renavam ?? '';
+        this.rememberDetranFields(v);
         this.form.patchValue({
           plate: v.plate,
           type: v.type,
@@ -894,6 +1049,10 @@ export class VehicleForm implements OnInit {
           purchaseDate: v.purchaseDate ?? '',
           purchasePrice: v.purchasePrice != null ? formatPtBrMoney(v.purchasePrice) : '',
           fuel: (v.fuel ?? '') as VehicleFuel | '',
+          plateUf: this.storedPlateUf,
+          documentOwnerIsCompany: this.storedOwnerIsCompany,
+          // Nunca o mascarado: o campo vazio quer dizer "manter o documento gravado".
+          ownerDocument: '',
         });
         this.legacyIpva = {
           amount: v.ipvaAmount ?? null,
@@ -909,6 +1068,13 @@ export class VehicleForm implements OnInit {
         this.loading.set(false);
       },
     });
+  }
+
+  /** O que o servidor tem gravado dos campos do Detran vira a base do "só manda o que mudou". */
+  private rememberDetranFields(v: Vehicle): void {
+    this.storedPlateUf = (v.plateUf ?? '').toUpperCase();
+    this.storedOwnerIsCompany = v.documentOwnerIsCompany ?? true;
+    this.ownerDocumentMasked.set(v.ownerDocumentMasked ?? null);
   }
 
   /** Edição: traz as parcelas de todos os exercícios só para o resumo do card de IPVA. */
@@ -1233,6 +1399,7 @@ export class VehicleForm implements OnInit {
         ...commonPayload,
         ...(chassis !== this.storedChassis ? { chassis } : {}),
         ...(renavam !== this.storedRenavam ? { renavam } : {}),
+        ...this.detranUpdateFields(raw.plateUf, raw.documentOwnerIsCompany, raw.ownerDocument),
       };
       const vehicleId = this.editingId()!; // isEdit() === true garante o id.
       this.saveChildren(this.vehiclesService.update(vehicleId, payload));
@@ -1241,12 +1408,47 @@ export class VehicleForm implements OnInit {
         ...commonPayload,
         chassis: raw.chassis?.trim() || null,
         renavam: raw.renavam?.trim() || null,
+        ...this.detranCreateFields(raw.plateUf, raw.documentOwnerIsCompany, raw.ownerDocument),
       };
       this.saveChildren(
         // O gate de ativação para de interceptar assim que o POST passa.
         this.vehiclesService.create(createPayload).pipe(tap(() => this.activation.markHasVehicles())),
       );
     }
+  }
+
+  /** Cadastro: UF vazia e documento vazio ficam de fora (o carro salva com o chip). */
+  private detranCreateFields(
+    plateUf: string,
+    ownerIsCompany: boolean,
+    ownerDocument: string,
+  ): Pick<CreateVehicleRequest, 'plateUf' | 'documentOwnerIsCompany' | 'ownerDocument'> {
+    const document = normalizeDocument(ownerDocument);
+    return {
+      ...(plateUf ? { plateUf } : {}),
+      documentOwnerIsCompany: ownerIsCompany,
+      ...(!ownerIsCompany && document ? { ownerDocument: document } : {}),
+    };
+  }
+
+  /**
+   * Edição, na convenção de chassi/RENAVAM: só vai o que mudou. A UF apagada vai como
+   * `""` (limpa); o documento só vai quando a pessoa DIGITOU um novo — o mascarado da
+   * leitura nunca volta, e o campo vazio mantém o gravado.
+   */
+  private detranUpdateFields(
+    plateUf: string,
+    ownerIsCompany: boolean,
+    ownerDocument: string,
+  ): Pick<UpdateVehicleRequest, 'plateUf' | 'documentOwnerIsCompany' | 'ownerDocument'> {
+    const document = normalizeDocument(ownerDocument);
+    return {
+      ...(plateUf !== this.storedPlateUf ? { plateUf } : {}),
+      ...(ownerIsCompany !== this.storedOwnerIsCompany
+        ? { documentOwnerIsCompany: ownerIsCompany }
+        : {}),
+      ...(!ownerIsCompany && document ? { ownerDocument: document } : {}),
+    };
   }
 
   /**
@@ -1305,6 +1507,9 @@ export class VehicleForm implements OnInit {
           // não reenvia chassi/RENAVAM que não mudaram desde então.
           this.storedChassis = v.chassis ?? '';
           this.storedRenavam = v.renavam ?? '';
+          this.rememberDetranFields(v);
+          // Já gravado: um retry não reenvia o mesmo documento.
+          this.form.controls.ownerDocument.setValue('', { emitEvent: false });
         }),
         switchMap((v) => this.financingStep(v)),
         switchMap((v) => this.insuranceStep(v)),

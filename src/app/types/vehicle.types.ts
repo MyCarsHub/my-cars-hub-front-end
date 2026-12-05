@@ -70,6 +70,12 @@ export interface VehicleListItem {
   photoSource?: VehiclePhotoSource | null;
   /** "Bloquear sempre" (dono, 21/11): o aluguel RESERVED/ACTIVE que prende o carro; `null` = livre. */
   openRental?: OpenRental | null;
+  /**
+   * Detran passo 1: falta RENAVAM, UF ou (documento em nome de terceiro) o documento do
+   * dono. Acende o chip "Falta dado para consultar". Opcional para a janela de deploy em
+   * que o front novo fala com um back anterior ao campo.
+   */
+  missingDetranData?: boolean;
 }
 
 /** Espelha `VehicleListItemDto.PHOTO_SOURCE_*`. */
@@ -166,6 +172,17 @@ export interface Vehicle {
   photoSource?: VehiclePhotoSource | null;
   createdDate: string;
   modifyDate: string | null;
+  /** Detran passo 1 — UF do emplacamento (sigla maiúscula) ou `null`. */
+  plateUf?: string | null;
+  /** `true` = documento do carro em nome da própria locadora ("Da minha empresa"). */
+  documentOwnerIsCompany?: boolean;
+  ownerDocumentType?: 'CPF' | 'CNPJ' | null;
+  /**
+   * Documento do dono, SEMPRE mascarado (ex.: `***.***.**X-25`). O valor inteiro nunca
+   * sai da API — e por isso o formulário nunca o reenvia (o back responde 400).
+   */
+  ownerDocumentMasked?: string | null;
+  missingDetranData?: boolean;
 }
 
 /**
@@ -202,6 +219,12 @@ export interface CreateVehicleRequest {
   ipvaDueDate?: string | null;
   ipvaStatus?: IpvaStatus | null;
   fuel?: VehicleFuel | null;
+  /** Detran passo 1. Ausente ou `""` = sem UF. */
+  plateUf?: string | null;
+  /** Ausente = `true` ("Da minha empresa"). */
+  documentOwnerIsCompany?: boolean;
+  /** CPF ou CNPJ do dono; só vale com `documentOwnerIsCompany: false`. */
+  ownerDocument?: string | null;
 }
 
 export interface UpdateVehicleRequest {
@@ -232,6 +255,18 @@ export interface UpdateVehicleRequest {
    */
   chassis?: string | null;
   renavam?: string | null;
+  /**
+   * Detran passo 1, mesma convenção de chassi/RENAVAM: `null`/ausente = não mexe,
+   * `""` = limpa, valor = troca.
+   */
+  plateUf?: string | null;
+  /** `null`/ausente = não mexe. Voltar a `true` apaga o documento do terceiro. */
+  documentOwnerIsCompany?: boolean | null;
+  /**
+   * `null`/ausente = mantém o gravado. Só vai quando a pessoa DIGITOU um documento novo:
+   * o mascarado da leitura nunca volta (o back responde 400).
+   */
+  ownerDocument?: string | null;
 }
 
 export interface CreateFinancingRequest {
@@ -260,6 +295,11 @@ export interface VehicleFilters {
    * propósito: a tela do dia a dia não deve carregar carro que saiu da frota.
    */
   sold?: boolean;
+  /**
+   * Detran passo 1 — "Ver só esses": `true` traz só os carros com dado faltando para a
+   * consulta (o back já deixa os vendidos de fora). Ausente = sem recorte.
+   */
+  missingDetranData?: boolean;
   type?: VehicleType | '';
   status?: VehicleStatus | '';
   sort?: string;

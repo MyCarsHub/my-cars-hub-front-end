@@ -8,7 +8,14 @@ import type {
   InspectionListItem,
   InspectionPhoto,
 } from '../../types/inspection.types';
-import { angleLabel } from './angle-label';
+import {
+  angleLabel,
+  catalogFor,
+  isMotorcycle,
+  requiredTotalOf,
+  slotLabel,
+  sortByMotorcycleRoute,
+} from './angle-label';
 import { photoStamp } from './photo-stamp';
 import { formatVehicleLabel, formatPlate } from '../../utils/display-format';
 
@@ -25,8 +32,9 @@ import { formatVehicleLabel, formatPlate } from '../../utils/display-format';
  */
 
 /**
- * O produto exige EXATAMENTE 14 fotos, uma por angulo. A lista nao recebe o roteiro da
- * vistoria (so o detalhe o retrata), entao o denominador do "N/14" e a lista canonica.
+ * O denominador do "N/total" do CARRO: o tamanho de `RENTAL_PHOTO_ANGLES`, como sempre foi
+ * (mesmo quando a lista traz `requiredAngles`). A MOTO usa a lista da propria vistoria — ver
+ * `photoProgress` e `requiredTotalOf`.
  */
 export const INSPECTION_ANGLE_TOTAL = RENTAL_PHOTO_ANGLES.length;
 
@@ -127,17 +135,44 @@ export interface InspectionCardView {
   readonly frontPhotoUrl: string | null;
   readonly status: InspectionListItem['status'];
   readonly rentalId: string | null;
+  /** O veiculo e moto (V175); ausente/carro = `false`, o caminho de antes. */
+  readonly motorcycle: boolean;
+}
+
+/**
+ * "N de total" de uma linha.
+ *
+ * CARRO: a conta de antes, sem mudanca nenhuma — `photoCount` sobre `INSPECTION_ANGLE_TOTAL`.
+ *
+ * MOTO: o total e a lista da propria vistoria (`requiredAngles`; sem ela, o catalogo da moto)
+ * e o feito conta so as obrigatorias com foto — `photoCount` inclui as opcionais, e "14/12" ou
+ * "completa" com a corrente faltando seriam mentira. Sem `capturedAngles`, `photoCount`
+ * limitado ao total.
+ */
+export function photoProgress(
+  item: Pick<
+    InspectionListItem,
+    'photoCount' | 'vehicleType' | 'requiredAngles' | 'capturedAngles'
+  >,
+): { readonly got: number; readonly total: number; readonly incomplete: boolean } | null {
+  if (typeof item.photoCount !== 'number') return null;
+  if (!isMotorcycle(item.vehicleType)) {
+    return {
+      got: item.photoCount,
+      total: INSPECTION_ANGLE_TOTAL,
+      incomplete: item.photoCount < INSPECTION_ANGLE_TOTAL,
+    };
+  }
+  const total = requiredTotalOf(item);
+  const required = item.requiredAngles?.length ? item.requiredAngles : catalogFor('MOTORCYCLE').required;
+  const got = item.capturedAngles
+    ? required.filter((angle) => item.capturedAngles?.includes(angle)).length
+    : Math.min(item.photoCount, total);
+  return { got, total, incomplete: got < total };
 }
 
 export function toCardView(item: InspectionListItem): InspectionCardView {
-  const photos =
-    typeof item.photoCount === 'number'
-      ? {
-          got: item.photoCount,
-          total: INSPECTION_ANGLE_TOTAL,
-          incomplete: item.photoCount < INSPECTION_ANGLE_TOTAL,
-        }
-      : null;
+  const photos = photoProgress(item);
   return {
     id: item.id,
     plate: formatPlate(item.vehiclePlate?.trim(), { hyphen: false, empty: 'Veículo não identificado' }),
@@ -149,6 +184,7 @@ export function toCardView(item: InspectionListItem): InspectionCardView {
     frontPhotoUrl: item.frontPhotoUrl || null,
     status: item.status,
     rentalId: item.rentalId,
+    motorcycle: isMotorcycle(item.vehicleType),
   };
 }
 
@@ -172,6 +208,17 @@ export interface AngleFrame {
   readonly whereMissing: boolean;
   /** Link do mapa quando so ha a coordenada. */
   readonly mapUrl: string | null;
+  /**
+   * Foto OPCIONAL do roteiro (moto: banco, bau). Nao conta em "N de total" nem segura a
+   * aprovacao sem foto; o rotulo ja vem marcado "(opcional)".
+   */
+  readonly optional: boolean;
+}
+
+/** O que diz qual roteiro desenhar. Ausente = carro, o caminho de antes. */
+export interface FrameSet {
+  readonly vehicleType?: string | null;
+  readonly optionalAngles?: readonly string[] | null;
 }
 
 /*
@@ -197,10 +244,15 @@ export function buildFrames(
   photos: readonly InspectionPhoto[],
   requiredAngles: readonly string[] | null | undefined,
   locationEnabled = false,
+  set: FrameSet = {},
 ): AngleFrame[] {
   const byAngle = new Map<string, InspectionPhoto>();
   for (const photo of photos) {
     byAngle.set(LEGACY[photo.angle] ?? photo.angle, photo);
+  }
+
+  if (isMotorcycle(set.vehicleType)) {
+    return buildMotorcycleFrames(byAngle, requiredAngles, set.optionalAngles, locationEnabled);
   }
 
   const canonical = RENTAL_PHOTO_ANGLES.map((a) => a.value as string);
@@ -211,22 +263,58 @@ export function buildFrames(
   const ordered = [...required].sort((a, b) => order(a, canonical) - order(b, canonical));
   const extras = [...byAngle.keys()].filter((a) => !ordered.includes(a));
 
-  return [...ordered, ...extras].map((angle) => {
-    const photo = byAngle.get(angle) ?? null;
-    const stamp = photoStamp(photo, locationEnabled);
-    return {
-      angle,
-      label: angleLabel(angle),
-      hasPhoto: photo !== null,
-      signedUrl: photo?.signedUrl ?? null,
-      photoId: photo?.id ?? null,
-      takenAt: photo ? formatDateTime(photo.createdDate) : null,
-      when: stamp.when,
-      where: stamp.where,
-      whereMissing: stamp.whereMissing,
-      mapUrl: stamp.mapUrl,
-    };
-  });
+  return [...ordered, ...extras].map((angle) => toFrame(angle, byAngle, locationEnabled, false));
+}
+
+/**
+ * Os quadros da MOTO: as obrigatorias do retrato, as opcionais do tipo (sempre visiveis,
+ * marcadas, com ou sem foto) e qualquer outro angulo com foto, tudo na ordem do roteiro.
+ */
+function buildMotorcycleFrames(
+  byAngle: ReadonlyMap<string, InspectionPhoto>,
+  requiredAngles: readonly string[] | null | undefined,
+  optionalAngles: readonly string[] | null | undefined,
+  locationEnabled: boolean,
+): AngleFrame[] {
+  // Reserva: moto sem lista usa o catalogo DA MOTO, nunca os 14 de carro.
+  const catalog = catalogFor('MOTORCYCLE');
+  const required = sortByMotorcycleRoute(
+    requiredAngles && requiredAngles.length > 0 ? requiredAngles : catalog.required,
+  );
+  const optional = sortByMotorcycleRoute(
+    (optionalAngles ?? catalog.optional).filter((a) => !required.includes(a)),
+  );
+  const extras = sortByMotorcycleRoute(
+    [...byAngle.keys()].filter((a) => !required.includes(a) && !optional.includes(a)),
+  );
+  return [
+    ...required.map((a) => toFrame(a, byAngle, locationEnabled, false)),
+    ...optional.map((a) => toFrame(a, byAngle, locationEnabled, true)),
+    ...extras.map((a) => toFrame(a, byAngle, locationEnabled, false)),
+  ];
+}
+
+function toFrame(
+  angle: string,
+  byAngle: ReadonlyMap<string, InspectionPhoto>,
+  locationEnabled: boolean,
+  optional: boolean,
+): AngleFrame {
+  const photo = byAngle.get(angle) ?? null;
+  const stamp = photoStamp(photo, locationEnabled);
+  return {
+    angle,
+    label: optional ? slotLabel(angle, true) : angleLabel(angle),
+    hasPhoto: photo !== null,
+    signedUrl: photo?.signedUrl ?? null,
+    photoId: photo?.id ?? null,
+    takenAt: photo ? formatDateTime(photo.createdDate) : null,
+    when: stamp.when,
+    where: stamp.where,
+    whereMissing: stamp.whereMissing,
+    mapUrl: stamp.mapUrl,
+    optional,
+  };
 }
 
 function order(angle: string, canonical: readonly string[]): number {

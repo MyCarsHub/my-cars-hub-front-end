@@ -39,7 +39,7 @@ function conflictReason(err: HttpErrorResponse): string | null {
 
 const CANCEL_MESSAGE =
   'Cobranças pendentes ou falhadas são removidas do Asaas. ' +
-  'Cobranças vencidas e não pagas são MANTIDAS, a menos que você marque a opção abaixo. ' +
+  'Cobranças vencidas e não pagas são MANTIDAS: são prova da dívida e o suporte não as remove. ' +
   'Cobranças já pagas ficam intocadas, sem estorno.';
 const DELETE_MESSAGE =
   'Excluir apaga o aluguel e não dá para desfazer. ' +
@@ -52,6 +52,11 @@ const ACK_MESSAGE =
  * FEAT-0347 — ações do admin na sessão de EDIÇÃO: cancelar (inclusive aluguel ATIVO) e excluir.
  * A tela só renderiza este componente em modo edição; o dono/gerente nunca o vê.
  * O desfecho de cada cobrança vem do servidor (`chargeRemovals`) e é mostrado como veio.
+ *
+ * Sem opt-in "remover também as vencidas": na sessão de suporte a cobrança vencida é prova da
+ * dívida e o servidor recusa removê-la (409 `OVERDUE_CHARGE_IS_PROOF`, com a lista das vencidas
+ * na mensagem). O pedido sai sempre com `removeOverdueCharges: false` e a recusa aparece no
+ * banner de erro, sem ação extra.
  */
 @Component({
   selector: 'app-support-rental-actions',
@@ -82,7 +87,6 @@ export class SupportRentalActions {
   protected readonly cancelOpen = signal(false);
   protected readonly deleteOpen = signal(false);
   protected readonly ackOpen = signal(false);
-  protected readonly removeOverdue = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   /** 409: há cobrança aberta no Asaas; a saída é cancelar o aluguel primeiro. */
@@ -94,7 +98,6 @@ export class SupportRentalActions {
   protected readonly showCancelFirst = computed(() => this.needsCancelFirst() && this.canCancel());
 
   protected askCancel(): void {
-    this.removeOverdue.set(false);
     this.error.set(null);
     this.hint.set(null);
     this.needsCancelFirst.set(false);
@@ -102,7 +105,6 @@ export class SupportRentalActions {
   }
 
   protected askDelete(): void {
-    this.removeOverdue.set(false);
     this.error.set(null);
     this.needsCancelFirst.set(false);
     this.cancelResult.set(null);
@@ -120,7 +122,7 @@ export class SupportRentalActions {
   protected confirmCancel(): void {
     if (this.busy()) return;
     this.busy.set(true);
-    this.rentalService.supportCancel(this.rental().id, this.removeOverdue()).subscribe({
+    this.rentalService.supportCancel(this.rental().id, false).subscribe({
       next: (res) => {
         this.busy.set(false);
         this.cancelOpen.set(false);
@@ -148,7 +150,7 @@ export class SupportRentalActions {
     this.busy.set(true);
     this.rentalService
       .supportRemove(this.rental().id, {
-        removeOverdueCharges: this.removeOverdue(),
+        removeOverdueCharges: false,
         acknowledgePaidChargesLoss,
       })
       .subscribe({

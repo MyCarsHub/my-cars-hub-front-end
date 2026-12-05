@@ -19,6 +19,7 @@ import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import type { InspectionStatus } from '../../../types/inspection.types';
 import { formatPtBrNumber } from '../../../utils/ptbr-number';
 import { angleGuide, kmProblem, maskKm, parseKm, pastedKm } from './driver-inspection-guide';
+import { catalogFor } from '../angle-label';
 
 /** One angle of the script as the guided capture draws it. */
 export interface WizardSlot {
@@ -32,6 +33,11 @@ export interface WizardSlot {
   readonly phase: 'compressing' | 'uploading' | null;
   readonly failure: string | null;
   readonly canRetry: boolean;
+  /**
+   * OPTIONAL photo (motorcycle: seat, top case). It never counts in "N de total", never blocks
+   * the send, and its step offers "Pular". Absent = required, as every car angle is.
+   */
+  readonly optional?: boolean;
 }
 
 type View = 'cap' | 'odo' | 'review';
@@ -60,6 +66,8 @@ export class DriverInspectionWizard {
   /** Changes when the page swaps inspections (redo): the steps start over. */
   readonly inspectionId = input.required<string>();
   readonly plate = input<string | null>(null);
+  /** `MOTORCYCLE` picks the motorcycle's guide copy; anything else is the car's. */
+  readonly vehicleType = input<string | null>(null);
   readonly status = input.required<InspectionStatus>();
   readonly slots = input.required<readonly WizardSlot[]>();
   /** Some photo is compressing or uploading: the camera waits (one upload at a time). */
@@ -79,17 +87,32 @@ export class DriverInspectionWizard {
   readonly redo = output<void>();
   readonly leave = output<void>();
 
-  protected readonly total = computed(() => this.slots().length);
-  protected readonly doneCount = computed(() => this.slots().filter((s) => s.done).length);
+  /** The REQUIRED angles: only they count in "N de total" and gate the send. */
+  private readonly required = computed(() => this.slots().filter((s) => !s.optional));
+  protected readonly total = computed(() => this.required().length);
+  protected readonly doneCount = computed(() => this.required().filter((s) => s.done).length);
+  /** How many blank photos a redo opens: this script's, or the vehicle type's catalog. */
+  protected readonly redoTotal = computed(
+    () => this.total() || catalogFor(this.vehicleType()).required.length,
+  );
+  /** Every photo on the server, optional ones included — what "Suas N fotos" talks about. */
+  protected readonly takenCount = computed(() => this.slots().filter((s) => s.done).length);
   protected readonly allDone = computed(
     () => this.total() > 0 && this.doneCount() === this.total(),
   );
+
+  /** Optional angles the driver chose to skip in this inspection; a redo starts over. */
+  private readonly skipped = linkedSignal<string, ReadonlySet<string>>({
+    source: this.inspectionId,
+    computation: () => new Set<string>(),
+  });
 
   /** The angle on screen. Starts at the first one without a photo. */
   protected readonly step = linkedSignal<string, number>({
     source: this.inspectionId,
     computation: () => {
-      const first = untracked(this.slots).findIndex((s) => !s.done);
+      // The first missing REQUIRED angle: an optional one never holds the reopening.
+      const first = untracked(this.slots).findIndex((s) => !s.done && !s.optional);
       return first === -1 ? 0 : first;
     },
   });
@@ -97,8 +120,9 @@ export class DriverInspectionWizard {
   protected readonly view = linkedSignal<string, View>({
     source: this.inspectionId,
     computation: () => {
-      const slots = untracked(this.slots);
-      return slots.length > 0 && slots.every((s) => s.done) ? 'odo' : 'cap';
+      // Every REQUIRED photo taken: reopening goes to the odometer, optional ones or not.
+      const required = untracked(this.slots).filter((s) => !s.optional);
+      return required.length > 0 && required.every((s) => s.done) ? 'odo' : 'cap';
     },
   });
 
@@ -128,7 +152,7 @@ export class DriverInspectionWizard {
   );
   protected readonly guide = computed(() => {
     const slot = this.current();
-    return slot ? angleGuide(slot.angle, slot.label) : null;
+    return slot ? angleGuide(slot.angle, slot.label, this.vehicleType()) : null;
   });
 
   /** The page's banner, unless it repeats the failure already shown under this photo. */
@@ -143,12 +167,22 @@ export class DriverInspectionWizard {
     return !!slot && (slot.done || slot.uploading || !!slot.thumbUrl || !!slot.failure);
   });
 
-  /** The next angle without a photo after the current one, wrapping; `-1` = none left. */
+  /** "Foto 3 de 12", or "Foto opcional" on an optional angle (they come after the required). */
+  protected readonly stepLabel = computed(() =>
+    this.current()?.optional ? 'Foto opcional' : `Foto ${this.step() + 1} de ${this.total()}`,
+  );
+
+  /**
+   * The next angle without a photo after the current one, wrapping; `-1` = none left. An
+   * optional angle the driver skipped is not "missing" any more.
+   */
   private nextMissing(from: number): number {
     const slots = this.slots();
+    const skipped = this.skipped();
     for (let k = 1; k <= slots.length; k++) {
       const i = (from + k) % slots.length;
-      if (!slots[i].done) return i;
+      const slot = slots[i];
+      if (!slot.done && !(slot.optional && skipped.has(slot.angle))) return i;
     }
     return -1;
   }
@@ -159,14 +193,18 @@ export class DriverInspectionWizard {
 
   /** One segment per angle: orange with photo, light orange on screen, grey otherwise. */
   protected readonly segments = computed(() =>
-    this.slots().map((slot, i) => ({
-      angle: slot.angle,
-      tone: slot.done
-        ? 'bg-primary-500'
-        : i === this.step() && this.view() === 'cap'
-          ? 'bg-primary-200 dark:bg-primary-500/25'
-          : 'bg-surface-strong',
-    })),
+    this.slots()
+      .map((slot, i) => ({
+        angle: slot.angle,
+        optional: slot.optional === true,
+        tone: slot.done
+          ? 'bg-primary-500'
+          : i === this.step() && this.view() === 'cap'
+            ? 'bg-primary-200 dark:bg-primary-500/25'
+            : 'bg-surface-strong',
+      }))
+      // The bar is the "N de total": only REQUIRED angles. Optional ones have no segment.
+      .filter((segment) => !segment.optional),
   );
 
   protected readonly title = computed(() => {
@@ -183,7 +221,7 @@ export class DriverInspectionWizard {
   });
 
   protected readonly exitMessage = computed(() => {
-    const done = this.doneCount();
+    const done = this.takenCount();
     return done === 0
       ? 'Você continua de onde parou quando voltar.'
       : `${done === 1 ? 'Sua foto já foi enviada' : `Suas ${done} fotos já foram enviadas`} e você continua de onde parou.`;
@@ -228,6 +266,18 @@ export class DriverInspectionWizard {
 
   protected usePhoto(): void {
     if (!this.current()?.done) return;
+    this.advance();
+  }
+
+  /** "Pular esta foto": only an OPTIONAL angle without a photo can be skipped. */
+  protected skipOptional(): void {
+    const slot = this.current();
+    if (!slot?.optional || slot.done || this.busy()) return;
+    this.skipped.update((set) => new Set([...set, slot.angle]));
+    this.advance();
+  }
+
+  private advance(): void {
     const next = this.nextMissing(this.step());
     if (next === -1) {
       this.view.set(kmProblem(parseKm(this.km()), this.previousKm()) === null ? 'review' : 'odo');

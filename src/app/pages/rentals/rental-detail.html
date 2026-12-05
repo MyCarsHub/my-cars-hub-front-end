@@ -107,6 +107,7 @@
       <app-rental-progress-checklist
         [canActivateAction]="!isDriver"
         [rentalId]="r.id"
+        [vehicleId]="r.vehicleId"
         [status]="r.status"
         [automaticCharge]="r.automaticCharge"
         [contractSource]="r.contractSource"
@@ -1281,6 +1282,7 @@
     [rental]="r"
     [busy]="cancelBusy()"
     intent="cancel"
+    [allowRemoveOverdue]="!supportSession()"
     (confirmed)="confirmCancel($event)"
     (cancelled)="cancelCancel()"
   />
@@ -1291,6 +1293,7 @@
     [busy]="completeBusy()"
     intent="complete"
     [allowAutomaticRefund]="!editSession()"
+    [allowRemoveOverdue]="!supportSession()"
     [overduePreview]="overduePreview()"
     [overduePreviewLoading]="overduePreviewLoading()"
     [overduePreviewError]="overduePreviewError()"
@@ -1308,10 +1311,10 @@
   [busy]="deleting()"
   variant="danger"
   [optionLabel]="
-    hasOverdueUnpaidCharges() ? 'Apagar também as cobranças vencidas e não pagas' : ''
+    offerRemoveOverdue() ? 'Apagar também as cobranças vencidas e não pagas' : ''
   "
   [optionHint]="
-    hasOverdueUnpaidCharges() ? 'Elas somem do Asaas e deixam de ser cobráveis por lá.' : ''
+    offerRemoveOverdue() ? 'Elas somem do Asaas e deixam de ser cobráveis por lá.' : ''
   "
   [optionChecked]="deleteRemoveOverdue()"
   (optionCheckedChange)="onDeleteRemoveOverdueChange($event)"

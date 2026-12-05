@@ -64,10 +64,6 @@
   variant="danger"
   size="large"
   [busy]="busy()"
-  optionLabel="Remover também as cobranças vencidas e não pagas"
-  optionHint="Elas somem do Asaas e deixam de ser cobráveis por lá."
-  [optionChecked]="removeOverdue()"
-  (optionCheckedChange)="removeOverdue.set($event)"
   (confirmed)="confirmCancel()"
   (cancelled)="closeDialogs()"
 />
@@ -81,10 +77,6 @@
   variant="danger"
   size="large"
   [busy]="busy()"
-  optionLabel="Remover também as cobranças vencidas e não pagas"
-  optionHint="Elas somem do Asaas e deixam de ser cobráveis por lá."
-  [optionChecked]="removeOverdue()"
-  (optionCheckedChange)="removeOverdue.set($event)"
   (confirmed)="confirmDelete()"
   (cancelled)="closeDialogs()"
 />
