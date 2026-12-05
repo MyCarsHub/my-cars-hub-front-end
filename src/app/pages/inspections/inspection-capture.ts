@@ -42,7 +42,13 @@ import { formatKm } from './inspection-view';
 // `rentals` — e o contrato dela (`label` entra, `captured`/`cancelled` saem) já é
 // exatamente o que esta tela precisa.
 import { LiveCameraSheet } from '../rentals/documents/live-camera-sheet';
-import { angleLabel } from './angle-label';
+import {
+  angleLabel,
+  catalogFor,
+  isMotorcycle,
+  slotLabel,
+  sortByMotorcycleRoute,
+} from './angle-label';
 import { DriverInspectionWizard, WizardSlot } from './driver/driver-inspection-wizard';
 import { INSPECTIONS_ROOT } from './driver/driver-inspection-guide';
 
@@ -89,6 +95,8 @@ interface AngleSlot {
   readonly failure: string | null;
   /** `true` quando reenviar o MESMO arquivo adianta (falha de rede, nao de tamanho). */
   readonly canRetry: boolean;
+  /** Foto OPCIONAL (moto: banco, bau): aparece marcada e nunca segura o envio. */
+  readonly optional: boolean;
 }
 
 /** Uma foto que nao subiu, guardada por angulo para reenviar sem refotografar. */
@@ -205,19 +213,23 @@ export class InspectionCapture implements OnInit, OnDestroy {
     nonNullable: true,
     validators: [odometerValidator],
   });
-  protected readonly odometerMessages = {
-    required: 'Informe o hodômetro atual do carro.',
+  /** "do carro" / "da moto": as frases do hodometro falam do veiculo da vistoria. */
+  private readonly ofVehicle = computed(() =>
+    isMotorcycle(this.inspection()?.vehicleType) ? 'da moto' : 'do carro',
+  );
+
+  protected readonly odometerMessages = computed(() => ({
+    required: `Informe o hodômetro atual ${this.ofVehicle()}.`,
     pattern: 'Digite só os números do hodômetro, em km. Ex.: 82109.',
     min: 'O hodômetro precisa ser maior que zero.',
     max: 'Esse valor passa do limite de 5.000.000 km. Confira o número.',
-  };
+  }));
 
   /** A linha de apoio do campo: onde ler o numero e, se o servidor soube, o ultimo registro. */
   protected readonly odometerHint = computed(() => {
     const previous = formatKm(this.inspection()?.previousOdometerKm);
-    return previous
-      ? `Digite o número que aparece no painel do carro. Último registro do veículo: ${previous}.`
-      : 'Digite o número que aparece no painel do carro.';
+    const where = `Digite o número que aparece no painel ${this.ofVehicle()}.`;
+    return previous ? `${where} Último registro do veículo: ${previous}.` : where;
   });
 
   /**
@@ -339,7 +351,12 @@ export class InspectionCapture implements OnInit, OnDestroy {
     null,
   );
 
-  /** Os ângulos vêm da VISTORIA (retrato do roteiro no dia), nunca de lista fixa. */
+  /**
+   * Os ângulos vêm da VISTORIA (retrato do roteiro no dia), nunca de lista fixa.
+   *
+   * CARRO: o retrato, como sempre veio. MOTO: o retrato na ordem do roteiro da moto e, no
+   * fim, as opcionais do tipo (`optionalAngles`) — fotografáveis, marcadas, nunca cobradas.
+   */
   protected readonly slots = computed<AngleSlot[]>(() => {
     const current = this.inspection();
     if (!current) return [];
@@ -348,9 +365,26 @@ export class InspectionCapture implements OnInit, OnDestroy {
     const preview = this.previewByAngle();
     const sending = this.sending();
     const failed = this.failures();
-    return current.requiredAngles.map((angle) => ({
+    const moto = isMotorcycle(current.vehicleType);
+    // Moto sem lista (nunca deveria) usa o catalogo DA MOTO: nunca os 14 de carro.
+    const catalog = catalogFor(current.vehicleType);
+    const own = current.requiredAngles ?? [];
+    const required = moto
+      ? sortByMotorcycleRoute(own.length > 0 ? own : catalog.required)
+      : own;
+    const optional = moto
+      ? sortByMotorcycleRoute(
+          (current.optionalAngles ?? catalog.optional).filter((angle) => !required.includes(angle)),
+        )
+      : [];
+    const route = [
+      ...required.map((angle) => ({ angle, optional: false })),
+      ...optional.map((angle) => ({ angle, optional: true })),
+    ];
+    return route.map(({ angle, optional: isOptional }) => ({
       angle,
-      label: angleLabel(angle),
+      label: isOptional ? slotLabel(angle, true) : angleLabel(angle),
+      optional: isOptional,
       done: done.has(angle),
       previewUrl: preview[angle] ?? null,
       signedUrl: signed[angle] ?? null,
@@ -361,14 +395,17 @@ export class InspectionCapture implements OnInit, OnDestroy {
     }));
   });
 
-  protected readonly doneCount = computed(() => this.slots().filter((s) => s.done).length);
-  protected readonly totalCount = computed(() => this.slots().length);
+  /** As OBRIGATORIAS: so elas contam em "N de total" e decidem se da para finalizar. */
+  private readonly requiredSlots = computed(() => this.slots().filter((s) => !s.optional));
+
+  protected readonly doneCount = computed(() => this.requiredSlots().filter((s) => s.done).length);
+  protected readonly totalCount = computed(() => this.requiredSlots().length);
   protected readonly isComplete = computed(
     () => this.totalCount() > 0 && this.doneCount() === this.totalCount(),
   );
 
-  /** Os angulos que ainda nao tem foto — o que o passo de finalizar tem de nomear. */
-  protected readonly missingSlots = computed(() => this.slots().filter((s) => !s.done));
+  /** Os angulos que ainda nao tem foto — o que o passo de finalizar tem de nomear. Opcional nao falta. */
+  protected readonly missingSlots = computed(() => this.requiredSlots().filter((s) => !s.done));
 
   protected readonly missingSummary = computed(() => {
     const missing = this.missingSlots().length;
@@ -379,7 +416,8 @@ export class InspectionCapture implements OnInit, OnDestroy {
 
   protected readonly activeLabel = computed(() => {
     const angle = this.activeAngle();
-    return angle ? angleLabel(angle) : '';
+    if (!angle) return '';
+    return this.slots().find((s) => s.angle === angle)?.label ?? angleLabel(angle);
   });
 
   /** The same slots, in the shape the driver's guided capture draws. */
@@ -393,6 +431,7 @@ export class InspectionCapture implements OnInit, OnDestroy {
       phase: slot.phase,
       failure: slot.failure,
       canRetry: slot.canRetry,
+      optional: slot.optional,
     })),
   );
 

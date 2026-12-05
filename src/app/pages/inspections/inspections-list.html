@@ -5,6 +5,7 @@
 @if (isDriver) {
   <app-driver-inspections-home
     [state]="driverState()"
+    [description]="driverDescription()"
     [errorMessage]="error()"
     [hero]="driverHero()"
     [heroError]="driverHeroError()"

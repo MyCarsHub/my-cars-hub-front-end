@@ -197,6 +197,41 @@
         </div>
       </div>
 
+      <!-- Detran passo 1 (canvas 03/12): aviso com a contagem e o recorte "Ver só esses".
+           Some quando todos os carros têm os dados e no modo Vendidos. -->
+      @if (showDetranBanner()) {
+        <!-- Desenho do canvas (DetranListaCel/Desk): fundo tingido sem borda e o ícone (i).
+             Não é o `app-alert-banner`, que tem borda e não tem ícone. -->
+        <div
+          data-detran-banner
+          role="status"
+          class="flex items-start gap-3 rounded-[14px] px-4 py-3.5 text-sm leading-snug
+                 bg-sky-100 dark:bg-sky-500/15 text-sky-800 dark:text-sky-200"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+            aria-hidden="true" class="shrink-0">
+            <circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" />
+          </svg>
+          <div class="flex flex-col gap-0.5 flex-1 min-w-0">
+            <span>
+              <b class="font-bold">{{ detranBannerLead() }}</b>
+              complete para ligar a consulta de multas, IPVA e licenciamento no Detran.
+            </span>
+            <button
+              type="button"
+              data-detran-only-toggle
+              (click)="toggleOnlyMissingDetran()"
+              [attr.aria-pressed]="onlyMissingDetran()"
+              class="self-start min-h-11 -mt-1 -mb-3 px-0.5 font-bold underline underline-offset-2 rounded-sm
+                     focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+            >
+              {{ onlyMissingDetran() ? 'Mostrar todos' : 'Ver só esses' }}
+            </button>
+          </div>
+        </div>
+      }
+
       <!--
         Falha de CARREGAMENTO da lista, com saída: «Tentar novamente» refaz a MESMA
         página com os MESMOS filtros. Sem o botão, o único conserto era recarregar a aba.
@@ -273,7 +308,7 @@
               <!-- FEAT-0080: frota vazia ≠ filtro sem resultado. Sem q/tipo/status
                    ativos, o vazio é a ausência do primeiro veículo — este é o
                    lembrete persistente de quem pulou o gate de ativação. -->
-              @if (search().trim() || typeFilter() || statusFilter()) {
+              @if (search().trim() || typeFilter() || statusFilter() || onlyMissingDetran()) {
                 <p data-vehicles-empty-filtered class="text-sm text-fg-subtle">Nenhum veículo encontrado com esses filtros.</p>
                 <ng-container *ngTemplateOutlet="clearFiltersButton" />
               } @else {
@@ -395,7 +430,7 @@
                     Licenciamento {{ formatDate(vehicle.licensingExpiration) }}
                   </p>
 
-                  @if (licensingBadge(vehicle.licensingExpiration) || showIpvaOverdue(vehicle)) {
+                  @if (licensingBadge(vehicle.licensingExpiration) || showIpvaOverdue(vehicle) || showDetranChip(vehicle)) {
                     <div class="flex flex-wrap items-center gap-1.5">
                       @if (licensingBadge(vehicle.licensingExpiration); as badge) {
                         <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium"
@@ -406,6 +441,16 @@
                       @if (showIpvaOverdue(vehicle)) {
                         <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-red-100 dark:bg-red-500/15 text-red-800 dark:text-red-200">
                           IPVA vencido
+                        </span>
+                      }
+                      @if (showDetranChip(vehicle)) {
+                        <!-- Detran passo 1: laranja da marca, só no chip. -->
+                        <span
+                          data-detran-missing-chip
+                          class="inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold
+                                 bg-primary-50 dark:bg-primary-500/15 text-primary-700 dark:text-primary-300"
+                        >
+                          Falta dado para consultar
                         </span>
                       }
                     </div>

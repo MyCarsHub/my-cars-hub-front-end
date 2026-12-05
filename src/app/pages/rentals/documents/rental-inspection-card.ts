@@ -26,8 +26,9 @@ import { LoggerService } from '../../../services/logger.service';
 import { NotificationService } from '../../../services/notification.service';
 import { DriverService } from '../../../services/driver.service';
 import { VehiclesService } from '../../../services/vehicles.service';
+import { OPTIONAL_LABEL_SUFFIX } from '../../inspections/angle-label';
+import { RentalPhotoRouteService, RouteAngle, anglesOutsideRoute } from './rental-photo-route';
 import {
-  RENTAL_PHOTO_ANGLES,
   RentalDocumentDto,
   RentalPhotoAngle,
   RentalPhotoDto,
@@ -49,9 +50,21 @@ const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
  */
 const PHOTO_BATCH_WINDOW_MS = 1200;
 
+/** Sufixo de uma foto cujo ângulo não está no roteiro da moto (foto de antes da troca de tipo). */
+const OUTSIDE_ROUTE_SUFFIX = ' (fora do roteiro)';
+
 interface Slot {
   angle: RentalPhotoAngle;
   label: string;
+  /** O nome do ângulo sem marca nenhuma — é o que o laudo em PDF imprime. */
+  name: string;
+  /** Foto OPCIONAL (moto: banco, baú): marcada no rótulo e fora do "N/total". */
+  optional: boolean;
+  /**
+   * Foto cujo ângulo está FORA do roteiro (moto com foto de carro de antes da troca de tipo).
+   * Aparece no fim, só para ver: o servidor recusa trocar um ângulo que o veículo não pede.
+   */
+  outside: boolean;
   photo: RentalPhotoDto | null;
   uploading: boolean;
   /** 0-100 durante o upload; nulo quando browser não expõe total. */
@@ -62,7 +75,8 @@ interface Slot {
 
 /**
  * Card de vistoria (check-in ou check-out). Grid 2 col mobile, 3 col em sm, 4
- * col em lg — cobre os 14 ângulos definidos no {@link RentalPhotoAngle}. Clicar
+ * col em lg — cobre o roteiro do veículo (`RentalPhotoRouteService`: carro = os
+ * ângulos de `RENTAL_PHOTO_ANGLES`; moto = as obrigatórias + opcionais do servidor). Clicar
  * em qualquer slot abre o picker; upload substitui a foto anterior do mesmo
  * ângulo. Botão "Gerar PDF" fica destacado assim que existe pelo menos 1 foto
  * — o backend valida se o kind é permitido pro status atual.
@@ -129,12 +143,30 @@ interface Slot {
           Tire uma foto de cada ângulo do veículo. O laudo em PDF é gerado a partir dessas fotos.
         </p>
 
+        @if (routeFailed()) {
+          <div data-route-error class="flex flex-col gap-2">
+            <app-alert-banner
+              variant="error"
+              message="Não conseguimos confirmar quais fotos este veículo pede. Se ele for moto, tente novamente antes de fotografar."
+            />
+            <button
+              type="button"
+              (click)="retryRoute()"
+              class="self-start min-h-11 px-4 rounded-xl border border-edge bg-surface text-sm
+                     font-semibold text-fg-soft hover:bg-surface-muted focus:outline-none
+                     focus-visible:ring-2 focus-visible:ring-primary-400"
+            >
+              Tentar novamente
+            </button>
+          </div>
+        }
+
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
           @for (slot of slots(); track slot.angle) {
             <button
               type="button"
               (click)="openPicker(slot.angle, $event)"
-              [disabled]="slot.uploading"
+              [disabled]="slot.uploading || slot.outside"
               class="group relative aspect-square rounded-xl border-2 border-dashed border-edge-strong
                      hover:border-primary-400 bg-surface-muted overflow-hidden text-left
                      transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
@@ -207,7 +239,7 @@ interface Slot {
               @if (generating()) {
                 {{ pdfProgress().message || 'Gerando PDF…' }}
               } @else {
-                Gerar novamente ({{ completedCount() }}/14)
+                Gerar novamente ({{ completedCount() }}/{{ requiredTotal() }})
               }
             </button>
           } @else {
@@ -222,7 +254,7 @@ interface Slot {
               @if (generating()) {
                 {{ pdfProgress().message || 'Gerando PDF…' }}
               } @else {
-                Gerar PDF do laudo ({{ completedCount() }}/14)
+                Gerar PDF do laudo ({{ completedCount() }}/{{ requiredTotal() }})
               }
             </button>
           }
@@ -327,6 +359,7 @@ interface Slot {
 export class RentalInspectionCard implements OnInit, OnDestroy {
   private readonly rentalService = inject(RentalService);
   private readonly vehiclesService = inject(VehiclesService);
+  private readonly photoRoutes = inject(RentalPhotoRouteService);
   private readonly driverService = inject(DriverService);
   private readonly inspectionPdfService = inject(InspectionPdfService);
   private readonly notifications = inject(NotificationService);
@@ -341,6 +374,11 @@ export class RentalInspectionCard implements OnInit, OnDestroy {
 
   readonly rentalId = input.required<string>();
   readonly kind = input.required<RentalPhotoKind>();
+  /**
+   * O veículo do aluguel: é por ele que o card pergunta o roteiro de fotos ao servidor (carro
+   * 14, moto 12 + 2 opcionais). Ausente = o roteiro de carro de sempre.
+   */
+  readonly vehicleId = input<string | null>(null);
   readonly changed = output<void>();
 
   protected pending: RentalPhotoAngle | null = null;
@@ -366,54 +404,9 @@ export class RentalInspectionCard implements OnInit, OnDestroy {
     () => this.snapshot()?.documents.find((d) => d.kind === this.kind()) ?? null,
   );
 
-  protected readonly slotStatus = signal<Record<RentalPhotoAngle, boolean>>({
-    FRONT: false,
-    BACK: false,
-    LEFT: false,
-    RIGHT: false,
-    FRONT_LEFT_TIRE: false,
-    FRONT_RIGHT_TIRE: false,
-    REAR_LEFT_TIRE: false,
-    REAR_RIGHT_TIRE: false,
-    ENGINE: false,
-    TRUNK: false,
-    DASHBOARD: false,
-    ODOMETER: false,
-    FRONT_SEAT: false,
-    REAR_SEAT: false,
-  });
-  protected readonly slotProgress = signal<Record<RentalPhotoAngle, number | null>>({
-    FRONT: null,
-    BACK: null,
-    LEFT: null,
-    RIGHT: null,
-    FRONT_LEFT_TIRE: null,
-    FRONT_RIGHT_TIRE: null,
-    REAR_LEFT_TIRE: null,
-    REAR_RIGHT_TIRE: null,
-    ENGINE: null,
-    TRUNK: null,
-    DASHBOARD: null,
-    ODOMETER: null,
-    FRONT_SEAT: null,
-    REAR_SEAT: null,
-  });
-  protected readonly slotPreview = signal<Record<RentalPhotoAngle, string | null>>({
-    FRONT: null,
-    BACK: null,
-    LEFT: null,
-    RIGHT: null,
-    FRONT_LEFT_TIRE: null,
-    FRONT_RIGHT_TIRE: null,
-    REAR_LEFT_TIRE: null,
-    REAR_RIGHT_TIRE: null,
-    ENGINE: null,
-    TRUNK: null,
-    DASHBOARD: null,
-    ODOMETER: null,
-    FRONT_SEAT: null,
-    REAR_SEAT: null,
-  });
+  protected readonly slotStatus = signal<Partial<Record<RentalPhotoAngle, boolean>>>({});
+  protected readonly slotProgress = signal<Partial<Record<RentalPhotoAngle, number | null>>>({});
+  protected readonly slotPreview = signal<Partial<Record<RentalPhotoAngle, string | null>>>({});
   private readonly uploadSubs = new Map<RentalPhotoAngle, Subscription>();
   /** Fotos confirmadas aguardando o fechamento do lote (ver `PHOTO_BATCH_WINDOW_MS`). */
   private photoBatchCount = 0;
@@ -455,22 +448,51 @@ export class RentalInspectionCard implements OnInit, OnDestroy {
       : 'Remover PDF da vistoria de devolução?',
   );
 
+  /**
+   * O roteiro do veículo (`RentalPhotoRouteService`, uma leitura para checklist e cards).
+   * Começa no de CARRO e só troca quando o servidor diz moto: o carro nunca depende da chamada.
+   */
+  private readonly route = computed(() => this.photoRoutes.route(this.vehicleId())());
+  /** A leitura do roteiro falhou: o card mostra o de carro e oferece "Tentar novamente". */
+  protected readonly routeFailed = computed(() => this.photoRoutes.failed(this.vehicleId())());
+
   protected readonly slots = computed<Slot[]>(() => {
-    const map = new Map(this.photos().map((p) => [p.angle, p]));
+    const route = this.route();
+    const photos = this.photos();
+    const map = new Map(photos.map((p) => [p.angle, p]));
     const status = this.slotStatus();
     const progress = this.slotProgress();
     const preview = this.slotPreview();
-    return RENTAL_PHOTO_ANGLES.map((a) => ({
+    const toSlot = (a: RouteAngle, optional: boolean, outside = false): Slot => ({
       angle: a.value,
-      label: a.label,
+      label: optional
+        ? `${a.label}${OPTIONAL_LABEL_SUFFIX}`
+        : outside
+          ? `${a.label}${OUTSIDE_ROUTE_SUFFIX}`
+          : a.label,
+      name: a.label,
+      optional,
+      outside,
       photo: map.get(a.value) ?? null,
       uploading: status[a.value] ?? false,
       progress: progress[a.value] ?? null,
       previewUrl: preview[a.value] ?? null,
-    }));
+    });
+    // Moto: foto de ângulo fora do roteiro NÃO some — vai para o fim, como no laudo do servidor.
+    // Carro fica exatamente como antes (os 14).
+    const outside = route.motorcycle ? anglesOutsideRoute(route, photos) : [];
+    return [
+      ...route.required.map((a) => toSlot(a, false)),
+      ...route.optional.map((a) => toSlot(a, true)),
+      ...outside.map((a) => toSlot(a, false, true)),
+    ];
   });
 
-  protected readonly completedCount = computed(() => this.slots().filter((s) => s.photo).length);
+  /** Só as OBRIGATÓRIAS contam no "N/total" do botão; opcional não falta. */
+  protected readonly completedCount = computed(
+    () => this.slots().filter((s) => !s.optional && !s.outside && s.photo).length,
+  );
+  protected readonly requiredTotal = computed(() => this.route().required.length);
 
   constructor() {
     // Move o foco pro primeiro botão assim que a folha renderiza.
@@ -482,6 +504,12 @@ export class RentalInspectionCard implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.rentalService.loadRentalState(this.rentalId());
+    // Uma leitura por veículo: o checklist normalmente já pediu, e aí isto não faz nada.
+    this.photoRoutes.load(this.vehicleId());
+  }
+
+  protected retryRoute(): void {
+    this.photoRoutes.load(this.vehicleId(), true);
   }
 
   /**
@@ -743,6 +771,11 @@ export class RentalInspectionCard implements OnInit, OnDestroy {
     const rentalId = this.rentalId();
     const kind = this.kind();
     const photos = this.photos();
+    // MOTO: a ordem do laudo é a dos quadros (roteiro, opcionais, as de fora no fim).
+    // CARRO: sem roteiro explícito, o PDF fica exatamente como era.
+    const angles = this.route().motorcycle
+      ? this.slots().map((slot) => ({ value: slot.angle, label: slot.name }))
+      : undefined;
 
     forkJoin({
       rental: this.rentalService.getById(rentalId),
@@ -760,7 +793,12 @@ export class RentalInspectionCard implements OnInit, OnDestroy {
           }),
         ),
         switchMap(({ rental, vehicle, driver }) =>
-          this.inspectionPdfService.generateAndUpload(rentalId, kind, { rental, vehicle, driver }, photos),
+          this.inspectionPdfService.generateAndUpload(
+            rentalId,
+            kind,
+            { rental, vehicle, driver, angles },
+            photos,
+          ),
         ),
       )
       .subscribe({

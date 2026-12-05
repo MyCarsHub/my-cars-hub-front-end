@@ -21,6 +21,7 @@
     [listLink]="root"
     [captureLink]="captureLink()"
     [canRedo]="canRedo()"
+    [thisVehicle]="thisVehicle()"
     (retry)="load()"
     (retryPhotos)="loadPhotos()"
     (openPhoto)="openViewer($event)"
@@ -387,7 +388,7 @@
         <app-page-card title="Sua decisão">
           <div data-decision class="px-4 sm:px-6 pb-5 sm:pb-6 space-y-4">
             <p class="text-sm text-fg-muted leading-relaxed">
-              Aprove se as {{ totalCount() || 14 }} fotos e o hodômetro estão corretos. Se
+              Aprove se as {{ expectedTotal() }} fotos e o hodômetro estão corretos. Se
               recusar, o motorista é avisado e refaz a vistoria inteira.
             </p>
 
@@ -479,7 +480,7 @@
 
             @if (!rejecting() && approveBlocked()) {
               <p id="approve-note" data-approve-note class="text-xs text-fg-subtle">
-                Aprovar fica disponível quando as {{ totalCount() || 14 }} fotos e o hodômetro
+                Aprovar fica disponível quando as {{ expectedTotal() }} fotos e o hodômetro
                 estiverem enviados.
               </p>
             }
@@ -513,7 +514,7 @@
                 {{ pdfName() }}
               </span>
               <span class="text-xs text-fg-subtle">
-                Laudo gerado a partir das {{ totalCount() || 14 }} fotos{{
+                Laudo gerado a partir das {{ expectedTotal() }} fotos{{
                   photoLocationEnabled() ? ', com hora e local de cada uma.' : ''
                 }}
               </span>

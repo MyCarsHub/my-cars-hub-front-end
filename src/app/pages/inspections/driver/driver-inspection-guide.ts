@@ -67,12 +67,78 @@ const GUIDES: Readonly<Record<string, AngleGuide>> = {
 };
 
 /**
+ * The motorcycle's copy (V175), per angle of its script. A car angle is never looked up here:
+ * a motorcycle inspection only carries motorcycle angles, and an unknown one falls back to
+ * the label sentence below like any other.
+ */
+const MOTORCYCLE_GUIDES: Readonly<Record<string, AngleGuide>> = {
+  FRONT: {
+    frame: 'a frente da moto',
+    tip: 'Fique a uns 2 metros, de frente, com a moto inteira no quadro.',
+  },
+  BACK: {
+    frame: 'a traseira da moto',
+    tip: 'Fique a uns 2 metros, atrás da moto, com a placa visível.',
+  },
+  LEFT: {
+    frame: 'a lateral esquerda',
+    tip: 'Posicione-se de lado e enquadre a moto inteira, da roda da frente à de trás.',
+  },
+  RIGHT: {
+    frame: 'a lateral direita',
+    tip: 'Posicione-se do outro lado e enquadre a moto inteira.',
+  },
+  FRONT_WHEEL: {
+    frame: 'o pneu dianteiro',
+    tip: 'Chegue perto até o pneu e a roda da frente ocuparem o quadro.',
+  },
+  REAR_WHEEL: {
+    frame: 'o pneu traseiro',
+    tip: 'Chegue perto até o pneu e a roda de trás ocuparem o quadro.',
+  },
+  ENGINE: { frame: 'o motor', tip: 'Fotografe o motor pela lateral, com boa luz.' },
+  CHAIN: {
+    frame: 'a corrente e a relação',
+    tip: 'Agache ao lado da roda de trás e fotografe a corrente e a coroa.',
+  },
+  EXHAUST: {
+    frame: 'o escapamento',
+    tip: 'Fotografe o escapamento inteiro, da saída do motor até a ponteira.',
+  },
+  HANDLEBAR: {
+    frame: 'o guidão',
+    tip: 'Fotografe o guidão de frente, com as manetes e os dois retrovisores.',
+  },
+  DASHBOARD: {
+    frame: 'o painel',
+    tip: 'Ligue a moto e fotografe o painel com os avisos visíveis.',
+  },
+  ODOMETER: GUIDES['ODOMETER'],
+  SEAT: {
+    frame: 'o banco',
+    tip: 'Foto opcional. Fotografe o banco inteiro, de cima.',
+  },
+  TOP_CASE: {
+    frame: 'o baú ou a bag',
+    tip: 'Foto opcional. Fotografe o baú ou a bag de entrega, se a moto tiver.',
+  },
+};
+
+/**
  * The guide for an angle. The script is configurable per company, so an angle the prototype
  * never named still gets a sentence built from its label instead of an empty hint.
+ *
+ * `vehicleType` picks the copy: `MOTORCYCLE` reads the motorcycle's; anything else (absent
+ * included) is the car's, exactly as before.
  */
-export function angleGuide(angle: string, label: string): AngleGuide {
+export function angleGuide(
+  angle: string,
+  label: string,
+  vehicleType: string | null = null,
+): AngleGuide {
+  const guides = vehicleType === 'MOTORCYCLE' ? MOTORCYCLE_GUIDES : GUIDES;
   return (
-    GUIDES[angle] ?? {
+    guides[angle] ?? {
       frame: label.toLowerCase(),
       tip: `Fotografe ${label.toLowerCase()} com boa luz e sem reflexo.`,
     }

@@ -10,6 +10,7 @@ import {
   InspectionFilters,
   InspectionListItem,
   InspectionPhoto,
+  InspectionPhotoSet,
   InspectionReviewResult,
   InspectionSummary,
   PhotoCaptureMeta,
@@ -134,6 +135,19 @@ export class InspectionsService {
    */
   getOne(id: string): Observable<Inspection> {
     return this.http.get<Inspection>(`${BASE}/${id}`);
+  }
+
+  /**
+   * `GET /v1/inspections/by-vehicle/{vehicleId}/photo-set` — as fotos que o veiculo pede pelo
+   * TIPO dele (carro: 14; moto: 12 obrigatorias + 2 opcionais), na ordem do roteiro.
+   *
+   * E o catalogo, nao o retrato: numa vistoria ja aberta vale o `requiredAngles` dela. O
+   * motorista leva 403 aqui — as telas dele leem os campos da propria vistoria.
+   */
+  photoSet(vehicleId: string): Observable<InspectionPhotoSet> {
+    return this.http.get<InspectionPhotoSet>(
+      `${BASE}/by-vehicle/${encodeURIComponent(vehicleId)}/photo-set`,
+    );
   }
 
   /**

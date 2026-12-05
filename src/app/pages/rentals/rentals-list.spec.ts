@@ -4,7 +4,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { of, throwError } from 'rxjs';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { RentalsList } from './rentals-list';
 import { RentalService } from './rental.service';
@@ -203,6 +203,134 @@ describe('RentalsList — menu de ações', () => {
     expect(component.removeOverdueCharges()).toBe(false);
     component.confirmDialog();
     expect(cancelSpy).toHaveBeenCalledWith('r-1', { removeOverdueCharges: false });
+  });
+
+  /** Token com o claim `impersonation` e SEM `role`, como o backend emite no "Ver como". */
+  function signInAsSupport(): void {
+    const payload = {
+      impersonation: true,
+      mode: 'EDIT',
+      exp: Math.floor(Date.now() / 1000) + 3600,
+    };
+    const b64 = btoa(JSON.stringify(payload))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+    sessionStorage.setItem('token', `header.${b64}.signature`);
+  }
+
+  function signInAsOwner(): void {
+    const payload = { role: 'OWNER', exp: Math.floor(Date.now() / 1000) + 3600 };
+    const b64 = btoa(JSON.stringify(payload))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+    sessionStorage.setItem('token', `header.${b64}.signature`);
+  }
+
+  function dialogCheckboxes(host: HTMLElement): HTMLInputElement[] {
+    return Array.from(
+      host.querySelectorAll<HTMLInputElement>('[role="dialog"] input[type="checkbox"]'),
+    );
+  }
+
+  describe('cobrança vencida é prova na sessão de suporte (OVERDUE_CHARGE_IS_PROOF)', () => {
+    afterEach(() => sessionStorage.clear());
+
+    it.each(['cancel', 'delete'] as const)(
+      'dono: %s oferece "apagar também as vencidas" e envia true quando marcado',
+      (action) => {
+        signInAsOwner();
+        const fixture = TestBed.createComponent(RentalsList);
+        fixture.detectChanges();
+        const component = fixture.componentInstance as unknown as {
+          askAction: (a: 'delete' | 'cancel', r: RentalListItemDto, ev: Event) => void;
+          onRemoveOverdueChange: (checked: boolean) => void;
+          confirmDialog: () => void;
+        };
+
+        component.askAction(action, rental, new Event('click'));
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        expect(dialogCheckboxes(host).length).toBe(1);
+        expect(host.querySelector('[role="dialog"]')?.textContent).toContain(
+          'Apagar também as cobranças vencidas',
+        );
+
+        component.onRemoveOverdueChange(true);
+        component.confirmDialog();
+        if (action === 'delete') {
+          expect(removeSpy).toHaveBeenCalledWith('r-1', true);
+        } else {
+          expect(cancelSpy).toHaveBeenCalledWith('r-1', { removeOverdueCharges: true });
+        }
+      },
+    );
+
+    it.each(['cancel', 'delete'] as const)(
+      'suporte (claim impersonation, sem role): %s não oferece o opt-in e envia sempre false',
+      (action) => {
+        signInAsSupport();
+        const fixture = TestBed.createComponent(RentalsList);
+        fixture.detectChanges();
+        const component = fixture.componentInstance as unknown as {
+          askAction: (a: 'delete' | 'cancel', r: RentalListItemDto, ev: Event) => void;
+          onRemoveOverdueChange: (checked: boolean) => void;
+          confirmDialog: () => void;
+        };
+
+        component.askAction(action, rental, new Event('click'));
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.querySelector('[role="dialog"]')).not.toBeNull();
+        expect(dialogCheckboxes(host)).toEqual([]);
+        expect(host.querySelector('[role="dialog"]')?.textContent).not.toContain('Apagar também');
+
+        // Mesmo que algo marque o sinal, o pedido não leva a remoção da vencida.
+        component.onRemoveOverdueChange(true);
+        component.confirmDialog();
+        if (action === 'delete') {
+          expect(removeSpy).toHaveBeenCalledWith('r-1', false);
+        } else {
+          expect(cancelSpy).toHaveBeenCalledWith('r-1', { removeOverdueCharges: false });
+        }
+      },
+    );
+
+    it('suporte: 409 OVERDUE_CHARGE_IS_PROOF mostra o texto do servidor, sem ação extra', () => {
+      signInAsSupport();
+      cancelSpy.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: {
+                code: 'OVERDUE_CHARGE_IS_PROOF',
+                message: 'Modo edição: cobrança vencida é prova da dívida. Vencidas: parcela 1.',
+              },
+            }),
+        ),
+      );
+      const fixture = TestBed.createComponent(RentalsList);
+      fixture.detectChanges();
+      const component = fixture.componentInstance as unknown as {
+        askAction: (a: 'cancel', r: RentalListItemDto, ev: Event) => void;
+        confirmDialog: () => void;
+      };
+
+      component.askAction('cancel', rental, new Event('click'));
+      component.confirmDialog();
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const banner = Array.from(host.querySelectorAll('app-alert-banner')).find((b) =>
+        b.textContent?.includes('Vencidas: parcela 1.'),
+      );
+      expect(banner).toBeDefined();
+      expect(banner?.querySelectorAll('button').length).toBe(0);
+      expect(host.querySelector('[role="dialog"]')).toBeNull();
+      expect(cancelSpy).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('erro do servidor mantém o aluguel na lista e mostra a mensagem inline', () => {

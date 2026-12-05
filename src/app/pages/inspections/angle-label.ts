@@ -1,4 +1,8 @@
-import { RENTAL_PHOTO_ANGLES } from '../../types/rental.types';
+import {
+  MOTORCYCLE_OPTIONAL_PHOTO_ANGLES,
+  MOTORCYCLE_PHOTO_ANGLES,
+  RENTAL_PHOTO_ANGLES,
+} from '../../types/rental.types';
 
 /**
  * Rótulo do ângulo EM PORTUGUÊS — o backend manda a chave, a pessoa lê o nome.
@@ -27,6 +31,10 @@ import { RENTAL_PHOTO_ANGLES } from '../../types/rental.types';
  */
 const LABELS: ReadonlyMap<string, string> = new Map([
   ...RENTAL_PHOTO_ANGLES.map(({ value, label }) => [value, label] as const),
+  // Moto: as chaves que a moto divide com o carro (FRONT, ENGINE…) têm o MESMO nome nas
+  // duas listas, então só as exclusivas da moto entram de fato aqui.
+  ...MOTORCYCLE_PHOTO_ANGLES.map(({ value, label }) => [value, label] as const),
+  ...MOTORCYCLE_OPTIONAL_PHOTO_ANGLES.map(({ value, label }) => [value, label] as const),
   /*
    * Apelidos LEGADOS: linhas gravadas antes das migrações V62/V63 ainda trazem
    * `*_PANEL` onde hoje se grava `*_TIRE` (o backend resolve os dois em
@@ -77,4 +85,81 @@ export function angleLabel(angle: string): string {
 export function angleOrder(angle: string): number {
   const index = RENTAL_PHOTO_ANGLES.findIndex(({ value }) => value === angle);
   return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+}
+
+/**
+ * O veículo é moto. Tipo ausente (servidor anterior à V175) é o veículo de antes: carro.
+ * É o ÚNICO teste de tipo das telas de vistoria — carro segue exatamente o caminho de antes.
+ */
+export function isMotorcycle(vehicleType: string | null | undefined): boolean {
+  return vehicleType === 'MOTORCYCLE';
+}
+
+/** Sufixo do rótulo de uma foto opcional: aparece em todo quadro, botão e leitor de tela. */
+export const OPTIONAL_LABEL_SUFFIX = ' (opcional)';
+
+/** O rótulo exibido: o nome do ângulo, marcado quando a foto é opcional. */
+export function slotLabel(angle: string, optional: boolean): string {
+  return optional ? `${angleLabel(angle)}${OPTIONAL_LABEL_SUFFIX}` : angleLabel(angle);
+}
+
+/** A ordem do roteiro da MOTO: obrigatórias e depois opcionais (`InspectionPhotoSetEnum`). */
+const MOTORCYCLE_ROUTE: readonly string[] = [
+  ...MOTORCYCLE_PHOTO_ANGLES.map(({ value }) => value),
+  ...MOTORCYCLE_OPTIONAL_PHOTO_ANGLES.map(({ value }) => value),
+];
+
+/**
+ * Ordena ângulos pelo roteiro da moto. `requiredAngles` chega em ordem ALFABÉTICA (é como
+ * o servidor guarda o retrato); a moto foi desenhada para ser fotografada na ordem do
+ * roteiro, como o laudo a imprime. Ângulo fora do roteiro vai para o fim, na ordem em que veio.
+ */
+export function sortByMotorcycleRoute(angles: readonly string[]): string[] {
+  const position = (angle: string): number => {
+    const index = MOTORCYCLE_ROUTE.indexOf(angle);
+    return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+  };
+  return [...angles].sort((a, b) => position(a) - position(b));
+}
+
+/** As chaves do CATALOGO do tipo, na ordem do roteiro. Espelho de `InspectionPhotoSetEnum`. */
+export interface AngleCatalog {
+  readonly required: readonly string[];
+  readonly optional: readonly string[];
+}
+
+const CAR_CATALOG: AngleCatalog = {
+  required: RENTAL_PHOTO_ANGLES.map(({ value }) => value),
+  optional: [],
+};
+
+const MOTORCYCLE_CATALOG: AngleCatalog = {
+  required: MOTORCYCLE_PHOTO_ANGLES.map(({ value }) => value),
+  optional: MOTORCYCLE_OPTIONAL_PHOTO_ANGLES.map(({ value }) => value),
+};
+
+/**
+ * O catalogo do tipo — so a RESERVA para quando a vistoria nao trouxe a propria lista.
+ *
+ * A regra de reserva e uma so: moto nunca cai nos 14 de carro. Os 14 de carro valem para
+ * `CAR` e para a vistoria LEGADA, sem tipo nenhum.
+ */
+export function catalogFor(vehicleType: string | null | undefined): AngleCatalog {
+  return isMotorcycle(vehicleType) ? MOTORCYCLE_CATALOG : CAR_CATALOG;
+}
+
+/**
+ * Quantas fotos OBRIGATORIAS as FRASES e contagens dizem.
+ *
+ * CARRO (e vistoria sem tipo): o tamanho de `RENTAL_PHOTO_ANGLES`, exatamente como antes da
+ * moto — mesmo com uma lista propria na vistoria. MOTO: a lista da vistoria; sem ela, o
+ * catalogo da moto. Moto nunca le o total de carro.
+ */
+export function requiredTotalOf(inspection: {
+  readonly vehicleType?: string | null;
+  readonly requiredAngles?: readonly string[] | null;
+}): number {
+  if (!isMotorcycle(inspection.vehicleType)) return CAR_CATALOG.required.length;
+  const own = inspection.requiredAngles ?? [];
+  return own.length > 0 ? own.length : MOTORCYCLE_CATALOG.required.length;
 }

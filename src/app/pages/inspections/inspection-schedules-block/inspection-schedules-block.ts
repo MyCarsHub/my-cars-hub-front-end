@@ -37,6 +37,7 @@ import {
 import { todayInBusinessTz } from '../../../utils/business-clock';
 import { MembersSheet } from '../../company-settings/members/members-sheet';
 import { formatDate, pluralize } from '../inspection-view';
+import { MOTORCYCLE_PHOTO_ANGLES } from '../../../types/rental.types';
 
 type Scope = 'FLEET' | 'ONE';
 
@@ -104,7 +105,9 @@ function fromTomorrow(control: AbstractControl): ValidationErrors | null {
 })
 export class InspectionSchedulesBlock implements OnInit {
   /** Placas/modelos para nomear o veiculo — a lista de agendamentos so traz o id. */
-  readonly vehicleOptions = input<ReadonlyArray<{ id: string; label: string }>>([]);
+  readonly vehicleOptions = input<
+    ReadonlyArray<{ id: string; label: string; motorcycle?: boolean }>
+  >([]);
 
   private readonly fb = inject(FormBuilder);
   private readonly schedules = inject(InspectionScheduleService);
@@ -214,6 +217,24 @@ export class InspectionSchedulesBlock implements OnInit {
       : null;
   });
   protected readonly canTurnOff = computed(() => this.turnOffTarget() !== null);
+
+  /**
+   * A ajuda da data. Carro (e frota só de carros): a frase de sempre. Uma moto escolhida fala
+   * das fotos da moto; uma frota com moto deixa de prometer um número que nem todos tiram.
+   */
+  protected readonly dateHint = computed(() => {
+    const v = this.value();
+    const options = this.vehicleOptions();
+    if (v.scope !== 'FLEET') {
+      const chosen = options.find((o) => o.id === v.vehicleId);
+      if (chosen?.motorcycle) {
+        return `O motorista tira as ${MOTORCYCLE_PHOTO_ANGLES.length} fotos da moto e informa o hodômetro nessa data.`;
+      }
+    } else if (options.some((o) => o.motorcycle)) {
+      return 'O motorista tira as fotos do veículo e informa o hodômetro nessa data.';
+    }
+    return 'O motorista tira as 14 fotos e informa o hodômetro nessa data.';
+  });
 
   protected readonly turnOffMessage = computed(() =>
     this.turnOffTarget()?.kind === 'VEHICLE'
