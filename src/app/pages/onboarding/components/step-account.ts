@@ -1,0 +1,310 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  inject,
+  input,
+  OnInit,
+  output,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { OnboardingData } from '../onboarding.types';
+import { FieldControl, FormField } from '../../../components/form-field/form-field';
+import { stripDigits } from '../../../utils/format';
+import {
+  applyMaskedDocumentInput,
+  cnpjShapeValidator,
+  cpfShapeValidator,
+  maskCnpj,
+  maskCpf,
+  normalizeCpf,
+  normalizeDocument,
+} from '../../../utils/document-mask';
+import { cpfValidator } from '../../../utils/validators/cpf.validator';
+import { cnpjValidator } from '../../../utils/validators/cnpj.validator';
+import { applyMaskedPhoneInput, maskPhone } from '../../../utils/phone-mask';
+
+const PHONE_PATTERN = /^\(?\d{2}\)?\s?9?\d{4}-?\d{4}$|^\d{10,11}$/;
+
+/**
+ * Passo 1 de 4, "Criar sua conta": personal data and the company on ONE screen (canvas
+ * "Onboarding: passos unificados (07/12)", OnbUnConta). It replaces the three screens that
+ * asked for the same fields (`step-personal`, `step-company`, `step-document`) and keeps
+ * their validators, masks and the shape of what they emitted, so the backend receives the
+ * exact same payload.
+ *
+ * The name comes from the Google profile the session already holds (`googleName`) when the
+ * onboarding row has none yet.
+ *
+ * CNPJ has been alphanumeric since July 2026 (12 alphanumeric positions + 2 numeric check
+ * digits): the value stays a STRING end to end, never a number.
+ */
+@Component({
+  selector: 'app-step-account',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ReactiveFormsModule, FormField, FieldControl],
+  template: `
+    <h2 class="text-xl font-bold text-gray-900 dark:text-fg mb-1 focus:outline-none" tabindex="-1">
+      Seus dados e a empresa
+    </h2>
+    <p class="text-sm text-gray-600 dark:text-fg-muted mb-6">
+      Sem CNPJ, a empresa fica no seu CPF. O telefone é para o suporte falar com você.
+    </p>
+
+    <form [formGroup]="form" class="space-y-4" (ngSubmit)="$event.preventDefault()">
+      <app-form-field
+        label="Nome completo"
+        controlId="ob-name"
+        [required]="true"
+        [control]="form.controls.name"
+        [messages]="nameMessages"
+        [describedByExtra]="nameFromGoogle() ? 'ob-name-google' : ''"
+      >
+        <input
+          appFieldControl
+          formControlName="name"
+          type="text"
+          autocomplete="name"
+          class="w-full min-h-11 px-4 py-2.5 border rounded-lg text-base transition-shadow
+                 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          placeholder="Seu nome completo"
+        />
+      </app-form-field>
+      @if (nameFromGoogle()) {
+        <p id="ob-name-google" class="-mt-2 text-[13px] leading-[18px] text-gray-500 dark:text-fg-subtle">
+          Veio da sua conta Google.
+        </p>
+      }
+
+      <app-form-field
+        label="CPF"
+        controlId="ob-cpf"
+        [required]="true"
+        [control]="form.controls.cpf"
+        [messages]="cpfMessages"
+      >
+        <input
+          appFieldControl
+          formControlName="cpf"
+          type="text"
+          autocomplete="off"
+          inputmode="numeric"
+          class="w-full min-h-11 px-4 py-2.5 border rounded-lg text-base transition-shadow
+                 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          placeholder="000.000.000-00"
+          maxlength="14"
+          (input)="onCpfInput($event)"
+        />
+      </app-form-field>
+
+      <app-form-field
+        label="Telefone"
+        controlId="ob-phone"
+        [required]="true"
+        [control]="form.controls.phoneNumber"
+        [messages]="phoneMessages"
+      >
+        <input
+          appFieldControl
+          formControlName="phoneNumber"
+          type="tel"
+          autocomplete="tel"
+          inputmode="tel"
+          class="w-full min-h-11 px-4 py-2.5 border rounded-lg text-base transition-shadow
+                 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          placeholder="(00) 00000-0000"
+          maxlength="15"
+          (input)="onPhoneInput($event)"
+        />
+      </app-form-field>
+
+      <app-form-field
+        label="Nome da empresa"
+        controlId="ob-company-name"
+        [required]="true"
+        [control]="form.controls.companyName"
+        [messages]="companyNameMessages"
+      >
+        <input
+          appFieldControl
+          formControlName="companyName"
+          type="text"
+          autocomplete="organization"
+          class="w-full min-h-11 px-4 py-2.5 border rounded-lg text-base transition-shadow
+                 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          placeholder="Ex: Transportadora São Paulo"
+        />
+      </app-form-field>
+
+      <label
+        class="flex min-h-11 items-center gap-3 px-4 py-3 rounded-lg cursor-pointer border transition-colors"
+        [class]="
+          hasCnpj()
+            ? 'border-primary-500 bg-primary-low dark:bg-primary-500/15'
+            : 'border-gray-200 bg-canvas dark:border-edge-strong'
+        "
+        for="ob-has-cnpj"
+      >
+        <input
+          id="ob-has-cnpj"
+          type="checkbox"
+          formControlName="hasCnpj"
+          class="w-5 h-5 shrink-0 accent-primary-500 rounded"
+        />
+        <span class="text-sm font-medium text-gray-700 dark:text-fg-soft">Minha empresa possui CNPJ</span>
+      </label>
+
+      @if (hasCnpj()) {
+        <app-form-field
+          label="CNPJ"
+          controlId="ob-cnpj"
+          [required]="true"
+          [control]="form.controls.cnpj"
+          [messages]="cnpjMessages"
+        >
+          <input
+            appFieldControl
+            formControlName="cnpj"
+            type="text"
+            inputmode="text"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+            class="w-full min-h-11 px-4 py-2.5 border rounded-lg text-base transition-shadow uppercase
+                   placeholder:normal-case
+                   focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            placeholder="00.000.000/0000-00"
+            maxlength="18"
+            (input)="onCnpjInput($event)"
+          />
+        </app-form-field>
+      }
+    </form>
+  `,
+})
+export class StepAccount implements OnInit {
+  readonly initialData = input<OnboardingData>({});
+  /** Name of the Google profile (`/auth/me` at sign-in), used when the row has none. */
+  readonly googleName = input<string>('');
+  readonly formChange = output<Partial<OnboardingData>>();
+  readonly isValid = output<boolean>();
+
+  private readonly fb = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Copy overrides per validator key for the `app-form-field` message resolver. */
+  protected readonly nameMessages: Readonly<Record<string, string>> = {
+    required: 'Nome é obrigatório.',
+  };
+  protected readonly cpfMessages: Readonly<Record<string, string>> = {
+    required: 'CPF é obrigatório.',
+    cpfShape: 'CPF inválido. Use o formato 000.000.000-00.',
+    cpfInvalid: 'CPF inválido.',
+  };
+  protected readonly phoneMessages: Readonly<Record<string, string>> = {
+    required: 'Telefone é obrigatório.',
+    pattern: 'Telefone inválido. Use DDD + número.',
+  };
+  protected readonly companyNameMessages: Readonly<Record<string, string>> = {
+    required: 'Nome da empresa é obrigatório.',
+  };
+  protected readonly cnpjMessages: Readonly<Record<string, string>> = {
+    required: 'Informe o CNPJ.',
+    cnpjShape: 'CNPJ inválido. Use 14 caracteres, como 00.000.000/0000-00.',
+    cnpjInvalid: 'CNPJ inválido. Confira os caracteres digitados.',
+  };
+
+  readonly form = this.fb.nonNullable.group({
+    name: ['', Validators.required],
+    cpf: ['', [Validators.required, cpfShapeValidator(), cpfValidator()]],
+    phoneNumber: ['', [Validators.required, Validators.pattern(PHONE_PATTERN)]],
+    companyName: ['', Validators.required],
+    hasCnpj: [false],
+    cnpj: [''],
+  });
+
+  protected readonly hasCnpj = signal(false);
+
+  /** "Veio da sua conta Google." stays while the field still holds the Google name. */
+  protected readonly nameFromGoogle = signal(false);
+
+  ngOnInit(): void {
+    const data = this.initialData();
+    const google = this.googleName().trim();
+    const name = data.name?.trim() ? data.name : google;
+    // Backend returns RAW digits / document — re-mask on hydration so the fields show
+    // `000.000.000-00`, `(00) 00000-0000` and `00.000.000/0000-00`. Validators normalize.
+    this.form.patchValue({
+      name,
+      cpf: maskCpf(data.cpf ?? ''),
+      phoneNumber: maskPhone(data.phoneNumber ?? ''),
+      companyName: data.companyName ?? '',
+      hasCnpj: data.hasCnpj ?? false,
+      cnpj: maskCnpj(data.cnpj ?? ''),
+    });
+    this.applyCnpjValidators(this.form.controls.hasCnpj.value);
+    this.hasCnpj.set(this.form.controls.hasCnpj.value);
+    this.nameFromGoogle.set(google !== '' && name === google);
+
+    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      const val = this.form.getRawValue();
+      this.applyCnpjValidators(val.hasCnpj);
+      this.hasCnpj.set(val.hasCnpj);
+      this.nameFromGoogle.set(google !== '' && val.name === google);
+      this.emit();
+    });
+
+    // The container is ready on the next tick; emit the hydrated state once there, so a
+    // prefilled form is not judged by the empty one.
+    setTimeout(() => this.emit());
+  }
+
+  /** Mark all fields touched so validation messages appear. */
+  markAllTouched(): void {
+    this.form.markAllAsTouched();
+  }
+
+  /**
+   * Same shape the three old steps emitted: RAW digits for CPF and phone (a leading zero
+   * survives as a string), the canonical CNPJ when declared, `''` when not.
+   */
+  private emit(): void {
+    const val = this.form.getRawValue();
+    this.formChange.emit({
+      name: val.name,
+      cpf: normalizeCpf(val.cpf),
+      phoneNumber: stripDigits(val.phoneNumber),
+      companyName: val.companyName,
+      hasCnpj: val.hasCnpj,
+      cnpj: val.hasCnpj ? normalizeDocument(val.cnpj) : '',
+    });
+    this.isValid.emit(this.form.valid);
+  }
+
+  private applyCnpjValidators(hasCnpj: boolean): void {
+    const ctrl = this.form.controls.cnpj;
+    if (hasCnpj) {
+      ctrl.setValidators([Validators.required, cnpjShapeValidator(), cnpjValidator()]);
+    } else {
+      ctrl.clearValidators();
+    }
+    ctrl.updateValueAndValidity({ emitEvent: false });
+  }
+
+  /** Progressive CPF mask, caret preserved. */
+  protected onCpfInput(event: Event): void {
+    applyMaskedDocumentInput(event, this.form.controls.cpf, maskCpf);
+  }
+
+  /** Progressive phone mask, caret preserved. */
+  protected onPhoneInput(event: Event): void {
+    applyMaskedPhoneInput(event, this.form.controls.phoneNumber);
+  }
+
+  /** Progressive alphanumeric CNPJ mask, caret preserved. */
+  protected onCnpjInput(event: Event): void {
+    applyMaskedDocumentInput(event, this.form.controls.cnpj, maskCnpj);
+  }
+}

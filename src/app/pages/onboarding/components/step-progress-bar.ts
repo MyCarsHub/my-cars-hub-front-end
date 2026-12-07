@@ -1,44 +1,43 @@
-import { ChangeDetectionStrategy, Component, input, computed } from '@angular/core';
-import { STEP_CONFIGS } from '../onboarding.types';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { JOURNEY_STEPS, JOURNEY_TOTAL } from '../onboarding.types';
 
+/**
+ * The 4-part bar of the path ("Passo X de 4"), with the current step's name on the left.
+ * Canvas "Onboarding: passos unificados (07/12)", OnbUnConta and OnbUnBemVindo.
+ */
 @Component({
   selector: 'app-onboarding-progress-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <!-- Segmented progress bar -->
-    <div class="flex items-center gap-1.5 mb-5" role="progressbar"
-         [attr.aria-valuenow]="currentStep()"
-         [attr.aria-valuemin]="1"
-         [attr.aria-valuemax]="totalSteps()"
-         [attr.aria-label]="'Passo ' + currentStep() + ' de ' + totalSteps()">
-      @for (n of stepsArray(); track n) {
-        <div class="h-1.5 flex-1 rounded-full transition-all duration-500 ease-out"
-             [class.bg-primary-500]="n <= currentStep()"
-             [class.bg-gray-200]="n > currentStep()" [class.dark:bg-surface-strong]="n > currentStep()">
-        </div>
+    <div
+      class="flex items-center gap-1.5 mb-5"
+      role="progressbar"
+      [attr.aria-valuenow]="currentStep()"
+      aria-valuemin="1"
+      [attr.aria-valuemax]="total"
+      [attr.aria-label]="label()"
+    >
+      @for (n of steps; track n) {
+        <div
+          class="h-1.5 flex-1 rounded-full transition-colors duration-500 ease-out"
+          [class]="n <= currentStep() ? 'bg-primary-500' : 'bg-gray-200 dark:bg-canvas'"
+        ></div>
       }
     </div>
 
-    <!-- Step label -->
-    <div class="flex items-center justify-between mb-1">
-      <div class="flex items-center gap-2">
-        <span class="text-sm font-semibold text-gray-800 dark:text-fg-body">{{ currentConfig().title }}</span>
-      </div>
-      <span class="text-xs text-gray-400 dark:text-fg-faint font-medium tabular-nums">
-        {{ currentStep() }}/{{ totalSteps() }}
-      </span>
+    <div class="flex items-center justify-between gap-3">
+      <span class="text-sm font-semibold text-gray-800 dark:text-fg-body">{{ title() }}</span>
+      <span class="text-xs font-medium text-gray-500 dark:text-fg-subtle tabular-nums">{{ label() }}</span>
     </div>
   `,
 })
 export class OnboardingProgressBar {
+  /** 1-based position in the path. */
   readonly currentStep = input.required<number>();
-  readonly totalSteps = input.required<number>();
 
-  protected readonly stepsArray = computed(() =>
-    Array.from({ length: this.totalSteps() }, (_, i) => i + 1),
-  );
+  protected readonly total = JOURNEY_TOTAL;
+  protected readonly steps = Array.from({ length: JOURNEY_TOTAL }, (_, i) => i + 1);
 
-  protected readonly currentConfig = computed(() => {
-    return STEP_CONFIGS.find((c) => c.step === this.currentStep()) ?? STEP_CONFIGS[0];
-  });
+  protected readonly title = computed(() => JOURNEY_STEPS[this.currentStep() - 1] ?? JOURNEY_STEPS[0]);
+  protected readonly label = computed(() => `Passo ${this.currentStep()} de ${JOURNEY_TOTAL}`);
 }

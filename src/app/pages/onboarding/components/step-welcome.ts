@@ -1,22 +1,21 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { OnboardingTrialLine } from './trial-line';
 
-/** Para onde o wizard navega depois do `/onboarding/finish`. */
+/** Where the welcome screen sends the person once the account exists. */
 export type WelcomeDestination = 'vehicle' | 'dashboard';
 
 /**
- * Passo 4 — conclusão do onboarding e condutor da ativação (FIX-0271 +
- * FEAT-0080). Os "próximos passos" deixaram de ser texto morto: a ação
- * principal leva ao cadastro do primeiro veículo (espelha o padrão visual do
- * `quick-action-card`) e "Pular por enquanto" é a saída discreta para o
- * dashboard. Ambas passam pelo MESMO `finish` do container — o wizard sempre
- * conclui no backend antes de navegar.
+ * Bem-vindo, já no Passo 2 de 4 (canvas "Onboarding: passos unificados (07/12)",
+ * OnbUnBemVindo). The account was created by "Criar conta" on the screen before, so there is
+ * no "Voltar" here and no call to the backend: both actions only navigate.
  *
- * Verde de sucesso: `success-50/100` só como preenchimento e `success-700`
- * no ícone (contraste — nunca `success-500` atrás/na frente de texto).
+ * Verde de sucesso: `success-50/100` só como preenchimento e `success-700` no ícone
+ * (contraste — nunca `success-500` atrás/na frente de texto).
  */
 @Component({
   selector: 'app-step-welcome',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [OnboardingTrialLine],
   template: `
     <div class="py-2">
       <div class="flex flex-col items-center text-center mb-7">
@@ -35,10 +34,11 @@ export type WelcomeDestination = 'vehicle' | 'dashboard';
           Sua conta está pronta
         </h2>
         <p class="text-sm text-gray-600 dark:text-fg-muted leading-relaxed max-w-[38ch]">
-          Falta um passo para o painel trabalhar para você: cadastrar o primeiro veículo da
-          sua frota.
+          Passo 1 de 4 feito. Agora é o passo 2: cadastrar o primeiro carro da sua frota.
         </p>
       </div>
+
+      <app-onboarding-trial-line class="mb-3" [until]="trialUntil()" [vehicles]="trialVehicles()" />
 
       <button
         type="button"
@@ -46,10 +46,8 @@ export type WelcomeDestination = 'vehicle' | 'dashboard';
                text-left transition-all min-h-[64px]
                hover:border-primary-500 hover:shadow-sm
                focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500
-               focus-visible:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed"
-        [disabled]="loading()"
-        [attr.aria-busy]="loading()"
-        (click)="finish.emit('vehicle')"
+               focus-visible:ring-offset-2"
+        (click)="choose.emit('vehicle')"
       >
         <span
           class="w-10 h-10 shrink-0 rounded-lg bg-primary-50 dark:bg-primary-500/10 text-primary-500 dark:text-primary-400
@@ -66,26 +64,19 @@ export type WelcomeDestination = 'vehicle' | 'dashboard';
         </span>
         <span class="flex-1 min-w-0">
           <span class="block text-sm font-semibold text-gray-900 dark:text-fg">
-            Cadastrar meu primeiro veículo
+            Cadastrar o 1º carro
           </span>
           <span class="block text-xs text-gray-500 dark:text-fg-subtle">
-            Destrava o painel, os alertas e as cobranças.
+            Só a placa e o básico. O resto fica para depois.
           </span>
         </span>
-        @if (loading()) {
-          <span
-            class="w-5 h-5 shrink-0 border-2 border-primary-500 border-t-transparent rounded-full animate-spin"
-            aria-hidden="true"
-          ></span>
-        } @else {
-          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
-            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round" aria-hidden="true"
-            class="shrink-0 text-gray-400 dark:text-fg-faint group-hover:text-primary-500 dark:group-hover:text-primary-400 transition-colors">
-            <line x1="5" y1="12" x2="19" y2="12" />
-            <polyline points="12 5 19 12 12 19" />
-          </svg>
-        }
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
+          fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+          stroke-linejoin="round" aria-hidden="true"
+          class="shrink-0 text-gray-400 dark:text-fg-faint group-hover:text-primary-500 dark:group-hover:text-primary-400 transition-colors">
+          <line x1="5" y1="12" x2="19" y2="12" />
+          <polyline points="12 5 19 12 12 19" />
+        </svg>
       </button>
 
       <div class="mt-4 text-center">
@@ -93,10 +84,8 @@ export type WelcomeDestination = 'vehicle' | 'dashboard';
           type="button"
           class="min-h-11 px-3 py-2 text-sm font-medium text-gray-500 dark:text-fg-subtle rounded-lg
                  hover:text-gray-800 dark:hover:text-fg-body hover:bg-gray-100 dark:hover:bg-surface-sunken transition-colors
-                 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 dark:focus-visible:ring-neutral-500
-                 disabled:opacity-40 disabled:cursor-not-allowed"
-          [disabled]="loading()"
-          (click)="finish.emit('dashboard')"
+                 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 dark:focus-visible:ring-neutral-500"
+          (click)="choose.emit('dashboard')"
         >
           Pular por enquanto
         </button>
@@ -105,14 +94,8 @@ export type WelcomeDestination = 'vehicle' | 'dashboard';
   `,
 })
 export class StepWelcome {
-  readonly isValid = output<boolean>();
-  readonly finish = output<WelcomeDestination>();
-  readonly loading = input<boolean>(false);
-
-  ngOnInit(): void {
-    // This step is always valid
-    setTimeout(() => {
-      this.isValid.emit(true);
-    });
-  }
+  /** "21/12". */
+  readonly trialUntil = input.required<string>();
+  readonly trialVehicles = input.required<number>();
+  readonly choose = output<WelcomeDestination>();
 }
