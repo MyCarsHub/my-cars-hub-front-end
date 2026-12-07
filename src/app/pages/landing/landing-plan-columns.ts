@@ -6,6 +6,7 @@ import { PLAN_COPY, planRows } from '../../utils/plan-grid-copy';
 import { PlanIntentService } from '../../services/plan-intent.service';
 import type { PlanColumn } from '../billing/plan-grid';
 import { environment } from '../../../environments/environment';
+import { SIGNUP_QUERY } from '../google-login/login-mode';
 
 /**
  * As colunas de planos que a landing anuncia, nas duas versões do teste A/B.
@@ -27,7 +28,7 @@ export function landingPlanColumns(yearly: boolean): PlanColumn[] {
       price: 'Grátis',
       per: null,
       sub: `${PLAN_PRICES.trialDays} dias, sem cartão`,
-      cta: 'Criar conta grátis',
+      cta: 'Começar 14 dias grátis',
     },
     STARTER: {
       ...paid(PLAN_PRICES.starterMonthly, PLAN_PRICES.starterYearlyTotal),
@@ -93,11 +94,12 @@ export function chooseLandingPlan(
       return;
     }
     planIntent.remember('TRIAL');
-    router.navigate(['/login']);
+    router.navigate(['/login'], { queryParams: SIGNUP_QUERY });
     return;
   }
   planIntent.remember(tier);
-  router.navigate(['/login']);
+  // Todo botão de plano é cadastro: o login abre no modo "Comece seus 14 dias grátis".
+  router.navigate(['/login'], { queryParams: SIGNUP_QUERY });
 }
 
 /** "79,90", "299", "1.599" — o "R$" a tela desenha menor. */
