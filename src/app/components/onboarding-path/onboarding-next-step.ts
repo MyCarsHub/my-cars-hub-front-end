@@ -1,6 +1,7 @@
 import { Location } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { of, switchMap } from 'rxjs';
 import { RouterLink } from '@angular/router';
 
 import { StatusChip } from '../core/status-chip/status-chip';
@@ -46,15 +47,17 @@ let nextId = 0;
  * - O 1º aluguel da empresa: o cartão de caminho completo.
  * - Qualquer outro caso (caminho já feito, motorista antes do carro, erro de rede): nada.
  *
- * Só aparece quando a navegação veio da tela de cadastro com `onboardingNextState()`: quem abre o
- * detalhe por outro caminho não vê o cartão e não dispara as três consultas.
+ * Só aparece quando a navegação veio da tela de cadastro com `onboardingNextState()`, ou quando a
+ * própria tela diz que acabou de salvar (`justSaved`, o "Aluguel criado" do Novo aluguel, que não
+ * navega): quem abre o detalhe por outro caminho não vê o cartão e não dispara as três consultas.
  */
 @Component({
   selector: 'app-onboarding-next-step',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, StatusChip, OnboardingPathBar],
   styleUrls: ['../core/create-card/create-card.css', './onboarding-next-step.css'],
-  host: { class: 'block' },
+  // Sem cartão, o host some de vez: a margem que a tela põe nele não vira um buraco.
+  host: { class: 'block', '[class.hidden]': '!view()' },
   template: `
     @if (view(); as v) {
       @switch (v.kind) {
@@ -132,21 +135,26 @@ export class OnboardingNextStep {
   readonly savedVehicleId = input<string | null>(null);
   /** O nome do motorista salvo (detalhe do motorista): entra na frase do passo 4. */
   readonly savedDriverName = input<string | null>(null);
+  /** A tela acabou de salvar sem navegar (o "Aluguel criado" do Novo aluguel). */
+  readonly justSaved = input(false);
 
   protected readonly titleId = `ob-next-${++nextId}`;
   protected readonly stepLabel = onboardingStepLabel;
   protected readonly stepText = onboardingStepText;
 
   /** Veio da tela de cadastro? Lido uma vez: o cartão some quando a pessoa sai da tela. */
-  private readonly armed = isArmed(inject(Location).getState());
+  private readonly armedByState = isArmed(inject(Location).getState());
+  private readonly armed = computed(() => this.armedByState || this.justSaved());
+  private readonly path = inject(OnboardingPathService);
 
   protected readonly achievements =
     isFeatureInSession(inject(SessionService).getItem('features'), COMPANY_ACHIEVEMENTS_KEY) &&
     !inject(ImpersonationService).active();
 
-  private readonly status = this.armed
-    ? toSignal(inject(OnboardingPathService).status(), { initialValue: null })
-    : signal<OnboardingPathStatus | null>(null).asReadonly();
+  private readonly status = toSignal(
+    toObservable(this.armed).pipe(switchMap((on) => (on ? this.path.status() : of(null)))),
+    { initialValue: null },
+  );
 
   protected readonly savedChip = computed(() =>
     this.saved() === 'driver' ? 'Motorista salvo' : 'Carro salvo',

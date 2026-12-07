@@ -76,6 +76,7 @@ import {
 } from '../../components/documents/pending-documents-block';
 import { StepProgress } from '../../components/core/step-progress/step-progress';
 import { createProgress, progressDone } from '../../components/core/step-progress/progress';
+import { onboardingNextState } from '../../components/onboarding-path/onboarding-path';
 
 /** Blocks that are optional at registration but must be empty or complete (see `requiredUnlessOptional`). */
 const ADDRESS_KEYS = ['cep', 'street', 'district', 'city', 'uf'] as const;
@@ -853,7 +854,7 @@ export class DriverForm implements OnInit {
       this.notifications.success(
         hadPendingUploads ? 'Motorista salvo e documentos enviados.' : 'Motorista salvo.',
       );
-      this.router.navigate(['/motoristas', driver.id]);
+      this.openDriver(driver.id);
       return;
     }
     if (outcome.kind === 'sent') {
@@ -872,16 +873,28 @@ export class DriverForm implements OnInit {
         });
         return;
       }
-      this.router.navigate(['/motoristas', driver.id]);
+      this.openDriver(driver.id);
       return;
     }
     if (outcome.kind === 'not-sent') {
       this.notifications.info(outcome.message + docs);
-      this.router.navigate(['/motoristas', driver.id]);
+      this.openDriver(driver.id);
       return;
     }
     // Refused invite: the driver IS saved, so say it and offer the next step right here.
     this.inviteResult.set({ driverId: driver.id, message: outcome.message + docs, inviteId: outcome.inviteId });
+  }
+
+  /**
+   * Abre o detalhe do motorista salvo. No cadastro vai com o `state` do onboarding v2: o detalhe
+   * mostra o cartão "Próximo passo" enquanto o caminho de 4 passos não terminou.
+   */
+  private openDriver(id: string): void {
+    if (this.creating) {
+      this.router.navigate(['/motoristas', id], { state: onboardingNextState() });
+    } else {
+      this.router.navigate(['/motoristas', id]);
+    }
   }
 
   /** "Reenviar convite": the existing resend endpoint, only when the invite row exists. */
@@ -894,7 +907,7 @@ export class DriverForm implements OnInit {
       next: () => {
         this.resending.set(false);
         this.notifications.success('Convite reenviado.');
-        this.router.navigate(['/motoristas', result.driverId]);
+        this.openDriver(result.driverId);
       },
       error: (err: HttpErrorResponse) => {
         this.resending.set(false);
@@ -907,12 +920,12 @@ export class DriverForm implements OnInit {
   protected finishSent(): void {
     const sent = this.sentInvite();
     this.sentInvite.set(null);
-    if (sent) this.router.navigate(['/motoristas', sent.driverId]);
+    if (sent) this.openDriver(sent.driverId);
   }
 
   protected openSavedDriver(): void {
     const result = this.inviteResult();
-    if (result) this.router.navigate(['/motoristas', result.driverId]);
+    if (result) this.openDriver(result.driverId);
   }
 
   /**

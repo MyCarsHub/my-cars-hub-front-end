@@ -24,6 +24,12 @@ class Host {
   readonly saved = signal<OnboardingSaved>('vehicle');
 }
 
+@Component({
+  imports: [OnboardingNextStep],
+  template: `<app-onboarding-next-step saved="rental" [justSaved]="true" />`,
+})
+class JustSavedHost {}
+
 const API = environment.apiUrl;
 
 describe('OnboardingNextStep — cartão de próximo passo (OnbUnProx*)', () => {
@@ -194,5 +200,14 @@ describe('OnboardingNextStep — cartão de próximo passo (OnbUnProx*)', () => 
     http.expectOne((r) => r.url === `${API}/vehicles`).flush({}, { status: 500, statusText: 'x' });
     fixture.detectChanges();
     expect(text(fixture).trim()).toBe('');
+  });
+
+  it('justSaved (o "Aluguel criado" que não navega) arma o cartão sem o state', () => {
+    vi.spyOn(TestBed.inject(Location), 'getState').mockReturnValue({});
+    const fixture = TestBed.createComponent(JustSavedHost);
+    fixture.detectChanges();
+    answer(1, 1, 1);
+    fixture.detectChanges();
+    expect(text(fixture)).toContain('Você completou os 4 passos.');
   });
 });
