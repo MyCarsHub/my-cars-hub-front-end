@@ -1,0 +1,36 @@
+/* Barra de etapas das telas de criação (saiu de rental-create.css sem mudar valor).
+   Presa no topo do conteúdo enquanto a página rola (celular e computador); verde Hub. */
+.rc-evo {
+  --rc-e: cubic-bezier(0.32, 0.72, 0, 1);
+  position: sticky; top: 0; z-index: 20; display: flex; flex-direction: column; gap: 8px;
+  background: var(--color-canvas); margin: -8px -16px 0; padding: 8px 16px;
+}
+.rc-evh { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.rc-evh span:first-child {
+  font-size: 13px; line-height: 20px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--color-fg-subtle);
+}
+.rc-evh span:last-child { font-size: 14px; line-height: 20px; color: var(--color-success-800); }
+.dark .rc-evh span:last-child { color: var(--color-success-500); }
+.rc-evh b { font-weight: 700; }
+/* Um segmento por card, quantos a tela tiver (o Novo aluguel tem 8). */
+.rc-evb { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.rc-evb i {
+  display: block; height: 10px; border-radius: 5px; background: var(--color-surface);
+  transition: background-color 300ms var(--rc-e), box-shadow 300ms var(--rc-e);
+}
+.rc-evb i.done { background: var(--color-success-500); }
+.rc-evb i.current { background: transparent; box-shadow: inset 0 0 0 2px var(--color-success-500); }
+
+@media (min-width: 640px) {
+  .rc-evo { margin-inline: -24px; padding-inline: 24px; }
+}
+
+@media (min-width: 1024px) {
+  .rc-evo { margin-inline: -40px; padding-inline: 40px; }
+  .rc-evh span:first-child { font-size: 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rc-evb i { transition: none; }
+}

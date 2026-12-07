@@ -64,7 +64,17 @@
       </div>
     </section>
   } @else {
-    <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-4 sm:space-y-6">
+    <form [formGroup]="form" (ngSubmit)="submit()" class="rc-page">
+
+      <!-- Barra de etapas do Novo aluguel (core/step-progress), só no cadastro. Conta os
+           cards com campo obrigatório: Identidade, Contato e Status (que já abre pronto). -->
+      @if (creating) {
+        <app-step-progress
+          label="Progresso do cadastro"
+          [progress]="progress()"
+          data-testid="create-progress"
+        />
+      }
 
       @if (error(); as formError) {
         <app-alert-banner variant="error" [message]="formError" />
@@ -77,111 +87,297 @@
         </app-alert-banner>
       }
 
-      <!-- ====== Informações Pessoais ====== -->
-      <app-page-card title="Informações pessoais">
-        <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-          <app-form-field
-            class="md:col-span-2"
-            [control]="form.controls.name"
-            [messages]="nameMessages"
-          >
-            <app-primary-input label="Nome completo" [required]="true" placeholder="Ex: João da Silva" formControlName="name" />
-          </app-form-field>
+      <!-- ====== Identidade (nome, CPF/CNPJ, RG, nacionalidade, estado civil) ====== -->
+      <section class="rc-card" aria-labelledby="motorista-card-identidade">
+        <h2 class="rc-ch" id="motorista-card-identidade">Identidade</h2>
+        <div class="rc-cb">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+            <app-form-field
+              class="md:col-span-2"
+              [control]="form.controls.name"
+              [messages]="nameMessages"
+            >
+              <app-primary-input label="Nome completo" [required]="true" placeholder="Ex: João da Silva" formControlName="name" />
+            </app-form-field>
 
-          <app-form-field
-            class="md:col-span-2"
-            label="RG"
-            controlId="motorista-rg"
-            [required]="!creating"
-            [control]="form.controls.rg"
-            [messages]="rgMessages"
-          >
-            <input
-              appFieldControl
-              type="text"
-              inputmode="numeric"
-              placeholder="12.345.678-9"
-              maxlength="13"
-              [value]="rgDisplay()"
-              (input)="onRgInput($event)"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
-          </app-form-field>
+            <div formGroupName="document" class="contents">
+              <app-form-field
+                label="Tipo de documento"
+                controlId="motorista-doc-tipo"
+                [required]="true"
+                [control]="form.controls.document.controls.type"
+              >
+                <select
+                  appFieldControl
+                  formControlName="type"
+                  class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+                         focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60">
+                  <option value="CPF">CPF</option>
+                  <option value="CNPJ">CNPJ</option>
+                </select>
+              </app-form-field>
 
-          <app-form-field
-            label="Nacionalidade"
-            controlId="motorista-nacionalidade"
-            [control]="form.controls.nationality"
-            [messages]="nationalityMessages"
-          >
-            <input
-              appFieldControl
-              type="text"
-              formControlName="nationality"
-              maxlength="60"
-              placeholder="Ex: brasileiro(a)"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
-          </app-form-field>
+              <app-form-field
+                label="Número do documento"
+                controlId="motorista-doc-valor"
+                [required]="true"
+                [hint]="isEdit() ? 'Documento não pode ser alterado após a criação.' : ''"
+                [control]="form.controls.document.controls.value"
+                [messages]="documentMessages"
+              >
+                <input
+                  appFieldControl
+                  type="text"
+                  placeholder="11 - 14 dígitos"
+                  maxlength="14"
+                  autocapitalize="characters"
+                  [value]="documentDisplay()"
+                  (input)="onDocumentInput($event)"
+                  [disabled]="isEdit()"
+                  class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tracking-wider
+                         focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60" />
+              </app-form-field>
+            </div>
 
-          <app-form-field
-            label="Estado civil"
-            controlId="motorista-estado-civil"
-            [control]="form.controls.maritalStatus"
-          >
-            <select
-              appFieldControl
-              formControlName="maritalStatus"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors">
-              <option value="">—</option>
-              @for (opt of maritalStatuses; track opt.value) {
-                <option [value]="opt.value">{{ opt.label }}</option>
-              }
-            </select>
-          </app-form-field>
+            <app-form-field
+              class="md:col-span-2"
+              label="RG"
+              controlId="motorista-rg"
+              [required]="!creating"
+              [control]="form.controls.rg"
+              [messages]="rgMessages"
+            >
+              <input
+                appFieldControl
+                type="text"
+                inputmode="numeric"
+                placeholder="12.345.678-9"
+                maxlength="13"
+                [value]="rgDisplay()"
+                (input)="onRgInput($event)"
+                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+                       focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
+            </app-form-field>
+
+            <app-form-field
+              label="Nacionalidade"
+              controlId="motorista-nacionalidade"
+              [control]="form.controls.nationality"
+              [messages]="nationalityMessages"
+            >
+              <input
+                appFieldControl
+                type="text"
+                formControlName="nationality"
+                maxlength="60"
+                placeholder="Ex: brasileiro(a)"
+                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+                       focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
+            </app-form-field>
+
+            <app-form-field
+              label="Estado civil"
+              controlId="motorista-estado-civil"
+              [control]="form.controls.maritalStatus"
+            >
+              <select
+                appFieldControl
+                formControlName="maritalStatus"
+                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+                       focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors">
+                <option value="">—</option>
+                @for (opt of maritalStatuses; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
+            </app-form-field>
+          </div>
         </div>
-      </app-page-card>
+      </section>
 
       <!-- ====== Contato ====== -->
-      <app-page-card title="Contato">
-        <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6" formGroupName="contact">
-          <app-form-field
-            [control]="form.controls.contact.controls.email"
-            [messages]="emailMessages"
-            [hint]="creating ? 'O convite de acesso será enviado para este e-mail' : ''"
-          >
-            <app-primary-input label="E-mail" [required]="true" type="email" placeholder="motorista@empresa.com" formControlName="email" />
-          </app-form-field>
+      <section class="rc-card" aria-labelledby="motorista-card-contato">
+        <h2 class="rc-ch" id="motorista-card-contato">Contato</h2>
+        <div class="rc-cb">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6" formGroupName="contact">
+            <app-form-field
+              [control]="form.controls.contact.controls.email"
+              [messages]="emailMessages"
+              [hint]="creating ? 'O convite de acesso será enviado para este e-mail' : ''"
+            >
+              <app-primary-input label="E-mail" [required]="true" type="email" placeholder="motorista@empresa.com" formControlName="email" />
+            </app-form-field>
 
-          <app-form-field
-            label="Telefone"
-            controlId="motorista-phone"
-            [required]="true"
-            [control]="form.controls.contact.controls.phone"
-            [messages]="phoneMessages"
-          >
-            <input
-              appFieldControl
-              type="tel"
-              inputmode="numeric"
-              placeholder="(11) 98765-4321"
-              maxlength="15"
-              [value]="phoneDisplay()"
-              (beforeinput)="onPhoneBeforeInput($event)"
-              (input)="onPhoneInput($event)"
-              class="w-full bg-surface rounded-xl border px-4 py-3
-                     focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-colors" />
-          </app-form-field>
+            <app-form-field
+              label="Telefone"
+              controlId="motorista-phone"
+              [required]="true"
+              [control]="form.controls.contact.controls.phone"
+              [messages]="phoneMessages"
+            >
+              <input
+                appFieldControl
+                type="tel"
+                inputmode="numeric"
+                placeholder="(11) 98765-4321"
+                maxlength="15"
+                [value]="phoneDisplay()"
+                (beforeinput)="onPhoneBeforeInput($event)"
+                (input)="onPhoneInput($event)"
+                class="w-full bg-surface rounded-xl border px-4 py-3
+                       focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-colors" />
+            </app-form-field>
+          </div>
         </div>
-      </app-page-card>
+      </section>
+
+      <!-- ====== CNH ====== -->
+      <section class="rc-card" aria-labelledby="motorista-card-cnh">
+        <h2 class="rc-ch" id="motorista-card-cnh">Carteira de habilitação</h2>
+        <div class="rc-cb">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+            <app-form-field
+              label="Número da CNH"
+              controlId="motorista-cnh"
+              [required]="!creating"
+              [control]="form.controls.licenseNumber"
+              [messages]="licenseNumberMessages"
+            >
+              <input
+                appFieldControl
+                type="text"
+                placeholder="Ex: A1B2C3D4E5F"
+                maxlength="11"
+                autocapitalize="characters"
+                [value]="licenseDisplay()"
+                (input)="onLicenseInput($event)"
+                class="w-full bg-surface rounded-xl border px-4 py-3 tracking-wider
+                       focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-colors" />
+            </app-form-field>
+
+            <app-form-field
+              label="Categoria"
+              controlId="motorista-categoria"
+              [required]="!creating"
+              [control]="form.controls.licenseCategory"
+              [messages]="licenseCategoryMessages"
+            >
+              <select
+                appFieldControl
+                formControlName="licenseCategory"
+                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+                       focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors">
+                <option value="">—</option>
+                @for (cat of categories; track cat) {
+                  <option [value]="cat">{{ cat }}</option>
+                }
+              </select>
+            </app-form-field>
+
+            <app-form-field
+              label="Vencimento"
+              controlId="motorista-vencimento"
+              [required]="!creating"
+              [control]="form.controls.licenseExpiry"
+              [messages]="licenseExpiryMessages"
+            >
+              <input
+                appFieldControl
+                type="date"
+                formControlName="licenseExpiry"
+                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+                       focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
+            </app-form-field>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====== Endereço ====== -->
+      <section class="rc-card" aria-labelledby="motorista-card-endereco">
+        <h2 class="rc-ch" id="motorista-card-endereco">Endereço</h2>
+        <div class="rc-cb">
+          <div class="grid grid-cols-1 md:grid-cols-6 gap-4 sm:gap-6" formGroupName="address">
+            <app-form-field
+              class="md:col-span-2"
+              label="CEP"
+              controlId="motorista-cep"
+              [required]="!creating"
+              [hint]="cepLoading() ? 'Buscando endereço…' : ''"
+              [control]="form.controls.address.controls.cep"
+              [messages]="cepMessages"
+            >
+              <input
+                appFieldControl
+                type="text"
+                formControlName="cep"
+                placeholder="00000-000"
+                maxlength="9"
+                (blur)="onCepBlur()"
+                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+                       focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
+            </app-form-field>
+
+            <app-form-field
+              class="md:col-span-4"
+              [control]="form.controls.address.controls.street"
+              [messages]="streetMessages"
+            >
+              <app-primary-input label="Rua" [required]="!creating" placeholder="Rua das Flores" formControlName="street" />
+            </app-form-field>
+
+            <div class="md:col-span-2">
+              <app-primary-input label="Número" placeholder="123" formControlName="number" />
+            </div>
+
+            <div class="md:col-span-4">
+              <app-primary-input label="Complemento" placeholder="Apto 4, bloco B" formControlName="complement" />
+            </div>
+
+            <app-form-field
+              class="md:col-span-3"
+              [control]="form.controls.address.controls.district"
+              [messages]="districtMessages"
+            >
+              <app-primary-input label="Bairro" [required]="!creating" placeholder="Centro" formControlName="district" />
+            </app-form-field>
+
+            <app-form-field
+              class="md:col-span-2"
+              [control]="form.controls.address.controls.city"
+              [messages]="cityMessages"
+            >
+              <app-primary-input label="Cidade" [required]="!creating" placeholder="São Paulo" formControlName="city" />
+            </app-form-field>
+
+            <app-form-field
+              label="UF"
+              controlId="motorista-uf"
+              [required]="!creating"
+              [control]="form.controls.address.controls.uf"
+              [messages]="ufMessages"
+            >
+              <select
+                appFieldControl
+                formControlName="uf"
+                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+                       focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors">
+                <option value="">—</option>
+                @for (uf of ufs; track uf) {
+                  <option [value]="uf">{{ uf }}</option>
+                }
+              </select>
+            </app-form-field>
+          </div>
+        </div>
+      </section>
 
       <!-- ====== Contatos de terceiros (opcional) — cadastro E edição: no cadastro a lista
            viaja DENTRO do POST /drivers (`thirdPartyContacts`); na edição o PUT leva a lista
            inteira (mesma chave) e substitui o conjunto. Máx. 3 blocos; a ordem dos blocos é a
            ordem de exibição no detalhe (o servidor preserva a ordem enviada). ====== -->
-      <app-page-card title="Contatos de terceiros (opcional)">
-        <div class="p-4 sm:p-6 space-y-4">
+      <section class="rc-card" aria-labelledby="motorista-card-terceiros">
+        <h2 class="rc-ch" id="motorista-card-terceiros">Contatos de terceiros (opcional)</h2>
+        <div class="rc-cb">
           <p class="text-sm text-fg-muted">
             Pessoas de referência do motorista — até {{ maxContacts }} contatos, exibidos no
             detalhe na ordem em que forem adicionados.
@@ -289,186 +485,7 @@
             </p>
           }
         </div>
-      </app-page-card>
-
-      <!-- ====== Endereço ====== -->
-      <app-page-card title="Endereço">
-        <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-6 gap-4 sm:gap-6" formGroupName="address">
-          <app-form-field
-            class="md:col-span-2"
-            label="CEP"
-            controlId="motorista-cep"
-            [required]="!creating"
-            [hint]="cepLoading() ? 'Buscando endereço…' : ''"
-            [control]="form.controls.address.controls.cep"
-            [messages]="cepMessages"
-          >
-            <input
-              appFieldControl
-              type="text"
-              formControlName="cep"
-              placeholder="00000-000"
-              maxlength="9"
-              (blur)="onCepBlur()"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
-          </app-form-field>
-
-          <app-form-field
-            class="md:col-span-4"
-            [control]="form.controls.address.controls.street"
-            [messages]="streetMessages"
-          >
-            <app-primary-input label="Rua" [required]="!creating" placeholder="Rua das Flores" formControlName="street" />
-          </app-form-field>
-
-          <div class="md:col-span-2">
-            <app-primary-input label="Número" placeholder="123" formControlName="number" />
-          </div>
-
-          <div class="md:col-span-4">
-            <app-primary-input label="Complemento" placeholder="Apto 4, bloco B" formControlName="complement" />
-          </div>
-
-          <app-form-field
-            class="md:col-span-3"
-            [control]="form.controls.address.controls.district"
-            [messages]="districtMessages"
-          >
-            <app-primary-input label="Bairro" [required]="!creating" placeholder="Centro" formControlName="district" />
-          </app-form-field>
-
-          <app-form-field
-            class="md:col-span-2"
-            [control]="form.controls.address.controls.city"
-            [messages]="cityMessages"
-          >
-            <app-primary-input label="Cidade" [required]="!creating" placeholder="São Paulo" formControlName="city" />
-          </app-form-field>
-
-          <app-form-field
-            label="UF"
-            controlId="motorista-uf"
-            [required]="!creating"
-            [control]="form.controls.address.controls.uf"
-            [messages]="ufMessages"
-          >
-            <select
-              appFieldControl
-              formControlName="uf"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors">
-              <option value="">—</option>
-              @for (uf of ufs; track uf) {
-                <option [value]="uf">{{ uf }}</option>
-              }
-            </select>
-          </app-form-field>
-        </div>
-      </app-page-card>
-
-      <!-- ====== CNH ====== -->
-      <app-page-card title="Carteira de habilitação">
-        <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-          <app-form-field
-            label="Número da CNH"
-            controlId="motorista-cnh"
-            [required]="!creating"
-            [control]="form.controls.licenseNumber"
-            [messages]="licenseNumberMessages"
-          >
-            <input
-              appFieldControl
-              type="text"
-              placeholder="Ex: A1B2C3D4E5F"
-              maxlength="11"
-              autocapitalize="characters"
-              [value]="licenseDisplay()"
-              (input)="onLicenseInput($event)"
-              class="w-full bg-surface rounded-xl border px-4 py-3 tracking-wider
-                     focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-colors" />
-          </app-form-field>
-
-          <app-form-field
-            label="Categoria"
-            controlId="motorista-categoria"
-            [required]="!creating"
-            [control]="form.controls.licenseCategory"
-            [messages]="licenseCategoryMessages"
-          >
-            <select
-              appFieldControl
-              formControlName="licenseCategory"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors">
-              <option value="">—</option>
-              @for (cat of categories; track cat) {
-                <option [value]="cat">{{ cat }}</option>
-              }
-            </select>
-          </app-form-field>
-
-          <app-form-field
-            label="Vencimento"
-            controlId="motorista-vencimento"
-            [required]="!creating"
-            [control]="form.controls.licenseExpiry"
-            [messages]="licenseExpiryMessages"
-          >
-            <input
-              appFieldControl
-              type="date"
-              formControlName="licenseExpiry"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
-          </app-form-field>
-        </div>
-      </app-page-card>
-
-      <!-- ====== Associações ====== -->
-      <app-page-card title="Associações">
-        <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-          <div formGroupName="document" class="space-y-4">
-            <app-form-field
-              label="Tipo de documento"
-              controlId="motorista-doc-tipo"
-              [required]="true"
-              [control]="form.controls.document.controls.type"
-            >
-              <select
-                appFieldControl
-                formControlName="type"
-                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                       focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60">
-                <option value="CPF">CPF</option>
-                <option value="CNPJ">CNPJ</option>
-              </select>
-            </app-form-field>
-
-            <app-form-field
-              label="Número do documento"
-              controlId="motorista-doc-valor"
-              [required]="true"
-              [hint]="isEdit() ? 'Documento não pode ser alterado após a criação.' : ''"
-              [control]="form.controls.document.controls.value"
-              [messages]="documentMessages"
-            >
-              <input
-                appFieldControl
-                type="text"
-                placeholder="11 - 14 dígitos"
-                maxlength="14"
-                autocapitalize="characters"
-                [value]="documentDisplay()"
-                (input)="onDocumentInput($event)"
-                [disabled]="isEdit()"
-                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tracking-wider
-                       focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60" />
-            </app-form-field>
-          </div>
-
-        </div>
-      </app-page-card>
+      </section>
 
       <!-- ====== Documentos (opcional) — só no cadastro; bloco decidido pela ROTA, ver
            canAttachDocuments. Vem ANTES do Status na coluna única do mobile, como no
@@ -478,7 +495,8 @@
            gesto (seletor + validação pelas regras compartilhadas); o form segue dono do
            estado — UM arquivo por tipo, substituição, `sent` do retry, banner de erro. -->
       @if (canAttachDocuments) {
-        <app-page-card title="Documentos (opcional)">
+        <section class="rc-card" aria-labelledby="motorista-card-documentos">
+          <h2 class="rc-ch" id="motorista-card-documentos">Documentos (opcional)</h2>
           <app-pending-documents-block
             description="Toque em um tipo para anexar os documentos do motorista. São aceitos PDF, JPG ou PNG até 10MB cada."
             [slots]="documentSlots()"
@@ -488,12 +506,13 @@
             (fileRejected)="onDocRejected($event)"
             (fileRemoved)="removePendingFile($event)"
           />
-        </app-page-card>
+        </section>
       }
 
       <!-- ====== Status ====== -->
-      <app-page-card title="Status">
-        <div class="p-4 sm:p-6">
+      <section class="rc-card" aria-labelledby="motorista-card-status">
+        <h2 class="rc-ch" id="motorista-card-status">Status</h2>
+        <div class="rc-cb">
           <app-form-field
             label="Situação atual"
             controlId="motorista-status"
@@ -511,7 +530,7 @@
             </select>
           </app-form-field>
         </div>
-      </app-page-card>
+      </section>
 
       <!-- ====== Ações ====== -->
       <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3">
