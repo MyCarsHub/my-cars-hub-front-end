@@ -1,0 +1,19 @@
+/* Coluna e cartões das telas de criação (Novo aluguel, Novo motorista). Saiu de
+   rental-create.css sem mudar valor. Dois tons só (fundo da página e cartão), sem linha
+   divisória: separação por espaço. */
+.rc-page { display: flex; flex-direction: column; gap: 12px; }
+
+/* Cartão: sem borda, sem `overflow: hidden` (a lista e o calendário flutuam por cima no computador). */
+.rc-card { background: var(--color-surface); border-radius: 16px; }
+.rc-ch { margin: 0; padding: 20px 16px; font-size: 16px; line-height: 24px; font-weight: 600; color: var(--color-fg-body); }
+.rc-ch:focus { outline: none; }
+/* "Ir" e "Mudar" rolam até o título do card: ele para logo abaixo da barra de etapas presa
+   no topo (8 + 20 + 8 + 10 + 8 = 54px de barra, mais um respiro). */
+.rc-ch { scroll-margin-top: 68px; }
+.rc-cb { display: flex; flex-direction: column; gap: 16px; padding: 0 16px 16px; }
+
+@media (min-width: 1024px) {
+  .rc-page { gap: 24px; }
+  .rc-ch { padding: 20px 24px; }
+  .rc-cb { padding: 0 24px 24px; gap: 24px; }
+}

@@ -6,6 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -73,10 +74,20 @@ import {
   PendingDocumentsBlock,
   PendingSlotView,
 } from '../../components/documents/pending-documents-block';
+import { StepProgress } from '../../components/core/step-progress/step-progress';
+import { createProgress, progressDone } from '../../components/core/step-progress/progress';
 
 /** Blocks that are optional at registration but must be empty or complete (see `requiredUnlessOptional`). */
 const ADDRESS_KEYS = ['cep', 'street', 'district', 'city', 'uf'] as const;
 const LICENSE_KEYS = ['licenseNumber', 'licenseCategory', 'licenseExpiry'] as const;
+
+/**
+ * Barra de etapas do cadastro: só os cards com campo obrigatório no cadastro, na ordem da tela
+ * (Identidade, Contato, Status). CNH, Endereço, contatos de terceiros e anexos são opcionais no
+ * cadastro e ficam de fora. O Status já abre preenchido: só conta quando os de cima estão prontos,
+ * para a barra abrir em 0% (mesma regra dos cards opcionais do Novo aluguel).
+ */
+const PROGRESS_PREFILLED: ReadonlySet<number> = new Set([2]);
 
 const CATEGORIES: LicenseCategory[] = ['A', 'B', 'C', 'D', 'E', 'AB', 'AC', 'AD', 'AE'];
 const STATUSES: Array<{ value: DriverStatus; label: string }> = (
@@ -147,8 +158,10 @@ type ThirdPartyContactGroup = FormGroup<{
     FieldControl,
     InviteShare,
     PendingDocumentsBlock,
+    StepProgress,
   ],
   templateUrl: './driver-form.html',
+  styleUrl: '../../components/core/create-card/create-card.css',
 })
 export class DriverForm implements OnInit {
   private readonly driverService = inject(DriverService);
@@ -345,6 +358,23 @@ export class DriverForm implements OnInit {
     // FEAT-0067 — até 3 blocos {nome, telefone}. Dentro do form de propósito:
     // um contato meio-preenchido invalida o submit como qualquer outro campo.
     thirdPartyContacts: this.fb.array<ThirdPartyContactGroup>([]),
+  });
+
+  /** Muda a cada evento do form (valor, status): faz o `progress` reler a validade dos campos. */
+  private readonly formEvents = toSignal(this.form.events, { initialValue: null });
+
+  /**
+   * "Etapa X de 3" do cadastro. Pronto = nenhum campo do card inválido; campo desabilitado
+   * (o CPF/CNPJ trancado depois do POST) não conta como pendente.
+   */
+  protected readonly progress = computed(() => {
+    this.formEvents();
+    const c = this.form.controls;
+    const identity = [c.name, c.document, c.rg, c.nationality, c.maritalStatus].every(
+      (ctrl) => !ctrl.invalid,
+    );
+    const ready = [identity, !c.contact.invalid, !c.status.invalid];
+    return createProgress(progressDone(ready, PROGRESS_PREFILLED));
   });
 
   /**
