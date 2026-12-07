@@ -85,8 +85,10 @@ describe('PaywallDialog — texto por papel', () => {
 
   it('dono: mantem o texto e o CTA de cada motivo', () => {
     const trial = render('TRIAL_EXPIRED', true);
-    expect(title(trial)).toBe('Seu período de teste terminou');
-    expect(body(trial)).toBe('Assine o PRO para continuar usando o MyCarsHub.');
+    expect(title(trial)).toBe('Seu teste grátis terminou');
+    expect(body(trial)).toBe(
+      'Escolha um plano para continuar. Seus carros, motoristas e aluguéis continuam salvos.',
+    );
     expect(cta(trial)?.textContent?.trim()).toBe('Ver planos');
 
     // Atraso (mockup 07): quem deve vai para o pagamento, não para a grade de planos.
@@ -152,5 +154,27 @@ describe('PaywallDialog — texto por papel', () => {
       el.querySelector<HTMLElement>('[aria-hidden="true"].absolute')?.click();
       expect(dismissed).toHaveLength(0);
     }
+  });
+  /**
+   * Canvas "Onboarding: fluxo revisado (07/12)", OnbFxTestePaywallProp: os planos reais no
+   * lugar de "Assine o PRO", com os mesmos preços e carros da landing.
+   */
+  it('teste vencido: lista Starter, Pro e Scale com carros e preço do mês', () => {
+    const el = render('TRIAL_EXPIRED', true);
+    const rows = Array.from(el.querySelectorAll('[data-paywall-plans] li')).map((li) =>
+      (li.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    );
+    expect(rows).toEqual([
+      'StarterAté 15 carros R$ 79,90 por mês',
+      'ProAté 25 carros R$ 149,90 por mês',
+      'ScaleAté 90 carros R$ 299,00 por mês',
+    ]);
+    expect(el.textContent).not.toContain('PRO');
+  });
+
+  it('a lista de planos é só do teste vencido do dono', () => {
+    expect(render('TRIAL_EXPIRED', false).querySelector('[data-paywall-plans]')).toBeNull();
+    expect(render('PAST_DUE', true).querySelector('[data-paywall-plans]')).toBeNull();
+    expect(render('CANCELED', true).querySelector('[data-paywall-plans]')).toBeNull();
   });
 });
