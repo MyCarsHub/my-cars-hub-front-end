@@ -178,6 +178,66 @@ describe('TourService (dicas por tela)', () => {
     expect(service.action()?.label).toBe('Abrir relatórios');
   });
 
+  it('Contrato: presa ao cartão "Contrato atual", a ação leva ao editor e põe o foco nele', async () => {
+    el('div', { 'data-contract-current': '' });
+    const title = el('h2', { id: 'contract-esteira-title', tabindex: '-1' });
+    service.onNavigate('/configuracoes/contratos');
+    await shown();
+    expect(service.tip()?.title).toBe('Contrato pronto');
+    expect(service.action()?.label).toBe('Montar o contrato');
+
+    service.act();
+    expect(title.scrollIntoView).toHaveBeenCalled();
+    expect(document.activeElement).toBe(title);
+  });
+
+  it('Contrato não aparece para o gerente', () => {
+    el('div', { 'data-contract-current': '' });
+    signInAs('MANAGER');
+    service.onNavigate('/configuracoes/contratos');
+    expect(service.holdsOverlays()).toBe(false);
+  });
+
+  it('Roadmap: presa ao "Nova Sugestão", e a ação toca nele', async () => {
+    signInAs('MANAGER');
+    const button = el('button', { 'data-roadmap-new': '' });
+    const click = vi.spyOn(button, 'click');
+    service.onNavigate('/roadmap');
+    await shown();
+    expect(service.tip()?.title).toBe('Peça o que falta');
+    expect(service.target()).toBe(button);
+
+    service.act();
+    expect(click).toHaveBeenCalledOnce();
+  });
+
+  it('desligar as seis primeiras não basta para o dono: Contrato e Roadmap também contam', async () => {
+    localStorage.setItem(
+      'mch:tips-off:user-1',
+      JSON.stringify(['alerts', 'rentals', 'vehicles', 'drivers', 'reports']),
+    );
+    el('section', { 'data-kpi-grid': '' });
+    service.onNavigate('/dashboard');
+    await shown();
+    service.never();
+    http.expectNone(TOUR_SEEN_URL);
+    expect(session.hasSeenTour()).toBe(false);
+  });
+
+  it('gerente: com as dele desligadas (sem Financeiro e Contrato), grava o tour-seen', async () => {
+    signInAs('MANAGER');
+    localStorage.setItem(
+      'mch:tips-off:user-1',
+      JSON.stringify(['dashboard', 'alerts', 'rentals', 'vehicles', 'drivers']),
+    );
+    el('button', { 'data-roadmap-new': '' });
+    service.onNavigate('/roadmap');
+    await shown();
+    service.never();
+    http.expectOne(TOUR_SEEN_URL).flush(null);
+    expect(session.hasSeenTour()).toBe(true);
+  });
+
   it('o motorista não vê dica (como hoje: o tour nunca abria para ele)', () => {
     el('section', { 'data-kpi-grid': '' });
     signInAs('DRIVER');
@@ -302,7 +362,7 @@ describe('TourService (dicas por tela)', () => {
   it('desligadas TODAS as dicas do papel, grava o tour-seen global (silencioso)', async () => {
     localStorage.setItem(
       'mch:tips-off:user-1',
-      JSON.stringify(['alerts', 'rentals', 'vehicles', 'drivers', 'reports']),
+      JSON.stringify(['alerts', 'rentals', 'vehicles', 'drivers', 'reports', 'contract', 'roadmap']),
     );
     el('section', { 'data-kpi-grid': '' });
     service.onNavigate('/dashboard');

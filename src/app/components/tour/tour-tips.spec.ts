@@ -20,7 +20,7 @@ describe('dicas × menu', () => {
     }
   });
 
-  it('as seis telas pedidas: Dashboard (resumo e sino), Aluguéis, Frota, Motoristas e Financeiro', () => {
+  it('as telas: Dashboard (resumo e sino), Aluguéis, Frota, Motoristas, Financeiro, Contrato e Roadmap', () => {
     expect(TOUR_TIPS.map((t) => `${t.id}@${t.path}`)).toEqual([
       'dashboard@/dashboard',
       'alerts@/dashboard',
@@ -28,7 +28,18 @@ describe('dicas × menu', () => {
       'vehicles@/veiculos',
       'drivers@/motoristas',
       'reports@/gastos',
+      'contract@/configuracoes/contratos',
+      'roadmap@/roadmap',
     ]);
+  });
+
+  it('sem dica do Asaas: o lembrete "Quando puder" do checklist cobre a conexão', () => {
+    expect(TOUR_TIPS.some((t) => t.path.startsWith('/configuracoes/integracoes'))).toBe(false);
+  });
+
+  it('Contrato é só do dono; Roadmap, de dono e gerente (os papéis dos passos de antes)', () => {
+    expect(TOUR_TIPS.find((t) => t.id === 'contract')?.roles).toEqual(['OWNER']);
+    expect(TOUR_TIPS.find((t) => t.id === 'roadmap')?.roles).toEqual(['OWNER', 'MANAGER']);
   });
 
   it('nenhuma dica é para o motorista', () => {

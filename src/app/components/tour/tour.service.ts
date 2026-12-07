@@ -177,9 +177,13 @@ export class TourService {
       case 'route':
         void this.router.navigateByUrl(action.route);
         return;
-      case 'click':
-        target?.querySelector<HTMLElement>(action.selector)?.click();
+      case 'click': {
+        const element = target?.matches(action.selector)
+          ? target
+          : target?.querySelector<HTMLElement>(action.selector);
+        element?.click();
         return;
+      }
       case 'scroll': {
         const block = this.document.querySelector<HTMLElement>(action.selector);
         if (!block) return;

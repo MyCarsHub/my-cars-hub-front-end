@@ -33,9 +33,11 @@ export type TourAnchor = (typeof TOUR_ANCHORS)[keyof typeof TOUR_ANCHORS];
  * O que o botão de ação de uma dica faz.
  *
  * - `route`: abre a tela da ação (ex.: "Criar aluguel" vai a `/alugueis/novo`).
- * - `click`: toca num elemento DENTRO do alvo destacado. É o "Ver detalhes" do carro: o
- *   destino depende de qual carro está na tela, e o próprio cartão já sabe para onde ir.
- * - `scroll`: leva a vista até um bloco da mesma tela (o "Comece por aqui" do Dashboard).
+ * - `click`: toca no próprio alvo, quando ele casa com `selector`, ou num elemento DENTRO dele.
+ *   É o "Ver detalhes" do carro (o destino depende de qual carro está na tela, e o próprio
+ *   cartão já sabe para onde ir) e o "Nova Sugestão" do Roadmap.
+ * - `scroll`: leva a vista até um bloco da mesma tela (o "Comece por aqui" do Dashboard, o
+ *   editor do contrato) e põe o foco nele.
  *   Sem o bloco na tela, a dica sai sem botão de ação em vez de prometer o que não existe.
  */
 export type TipAction =
@@ -55,7 +57,15 @@ export interface TipAnchor {
   readonly action: TipAction | null;
 }
 
-export type TipId = 'dashboard' | 'rentals' | 'vehicles' | 'drivers' | 'reports' | 'alerts';
+export type TipId =
+  | 'dashboard'
+  | 'rentals'
+  | 'vehicles'
+  | 'drivers'
+  | 'reports'
+  | 'alerts'
+  | 'contract'
+  | 'roadmap';
 
 /**
  * Dica contextual (redesenho do onboarding, 07/12, prancha `OnbUnDica`): o tour numerado virou
@@ -82,7 +92,8 @@ export interface TourTip {
  *
  * As âncoras são atributos que as telas JÁ emitem (`data-kpi-grid`, `data-vehicle-card`,
  * `data-expenses-kpis`, `data-tour="alerts"`) ou o link "Novo …" do cabeçalho da lista, para a
- * dica não precisar mexer nas telas. Trocar um desses atributos sem trocar aqui não quebra
+ * dica não precisar mexer nas telas. Contrato e Roadmap não tinham nada estável: ganharam um
+ * atributo só (`data-contract-current`, `data-roadmap-new`). Trocar um desses atributos sem trocar aqui não quebra
  * nada: a dica daquela tela só deixa de aparecer (ver `TourService`).
  */
 export const TOUR_TIPS: readonly TourTip[] = [
@@ -168,6 +179,37 @@ export const TOUR_TIPS: readonly TourTip[] = [
       {
         selector: '[data-expenses-kpis]',
         action: { kind: 'route', label: 'Abrir relatórios', route: '/relatorios' },
+      },
+    ],
+  },
+  {
+    // Aprovada pelo dono em 07/12. Presa ao cartão "Contrato atual"; a ação leva ao editor
+    // logo abaixo (a "esteira", onde o modelo é montado ou trocado).
+    id: 'contract',
+    path: '/configuracoes/contratos',
+    title: 'Contrato pronto',
+    body: 'Monte o modelo uma vez e cada novo aluguel já nasce com o contrato gerado.',
+    roles: ['OWNER'],
+    anchors: [
+      {
+        selector: '[data-contract-current]',
+        action: { kind: 'scroll', label: 'Montar o contrato', selector: '#contract-esteira-title' },
+      },
+    ],
+  },
+  {
+    // Aprovada pelo dono em 07/12. Na aba Roadmap de Novidades; o texto de antes perdeu o
+    // "Em Novidades, na aba Roadmap," porque a dica já mora ali. A ação é o próprio botão de
+    // sugerir, com o texto dele.
+    id: 'roadmap',
+    path: '/roadmap',
+    title: 'Peça o que falta',
+    body: 'Sugira melhorias e vote nas ideias dos outros — é daí que sai o que construímos.',
+    roles: ['OWNER', 'MANAGER'],
+    anchors: [
+      {
+        selector: '[data-roadmap-new]',
+        action: { kind: 'click', label: 'Nova Sugestão', selector: '[data-roadmap-new]' },
       },
     ],
   },
