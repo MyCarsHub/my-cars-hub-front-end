@@ -22,7 +22,7 @@
     <!-- Selos (canvas de 07/12): "Comece por aqui", nível e faixa de selos. Só com a chave
          COMPANY_ACHIEVEMENTS; desligada, nada aqui é desenhado. -->
     @if (achievements(); as a) {
-        <app-dashboard-achievements [data]="a" />
+        <app-dashboard-achievements [data]="a" [isOwner]="isOwner()" />
     }
 
     <!-- FEAT-0080: lembrete pós-pulo — convite, não alarme. Some após o 1º cadastro.

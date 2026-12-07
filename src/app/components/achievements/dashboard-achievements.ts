@@ -139,6 +139,11 @@ export class DashboardAchievements {
   readonly data = input.required<CompanyAchievements>();
   /** "Ver todos" leva às Configurações da Empresa, rota de dono e gerente. */
   readonly canSeeAll = input(true);
+  /**
+   * Só o dono salva os dados da empresa (`PUT /companies/me` é de dono): o lembrete
+   * "Completar os dados da empresa" não aparece para o gerente.
+   */
+  readonly isOwner = input(false);
 
   protected readonly showChecklist = computed(() => !this.data().checklist.completed);
 
@@ -171,7 +176,9 @@ export class DashboardAchievements {
   /** Lembretes ainda não feitos, na ordem do pedido. */
   protected readonly reminders = computed(() =>
     REMINDER_ORDER.filter(
-      (code) => this.data().reminders?.find((r) => r.code === code)?.done === false,
+      (code) =>
+        (code !== 'COMPANY_PROFILE' || this.isOwner()) &&
+        this.data().reminders?.find((r) => r.code === code)?.done === false,
     ).map((code) => ({ code, ...REMINDER_COPY[code] })),
   );
 

@@ -243,6 +243,14 @@ describe('DashboardHome — selos e "Comece por aqui" (canvas de 07/12)', () => 
     expect(order).toEqual(['data-checklist', 'data-reminders', 'data-company-level']);
   });
 
+  it('gerente não vê "Completar os dados da empresa" (só o dono salva), mas vê o do Asaas', () => {
+    const { fixture, host, http } = render({ flag: true, role: 'MANAGER' });
+    http.expectOne(URL).flush(starter());
+    fixture.detectChanges();
+    expect(host.querySelector('[data-reminder="AUTO_CHARGE"]')).not.toBeNull();
+    expect(host.querySelector('[data-reminder="COMPANY_PROFILE"]')).toBeNull();
+  });
+
   it('lembrete feito some; todos feitos (ou back-end sem o campo) = sem o bloco', () => {
     const { fixture, host, http } = render({ flag: true });
     const data = starter();
