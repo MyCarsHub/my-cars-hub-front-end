@@ -95,9 +95,23 @@ function isAchievements(body: unknown): body is CompanyAchievements {
   return (
     !!b.level &&
     typeof b.level.code === 'string' &&
+    isNextLevel(b.level.next) &&
     !!b.checklist &&
     Array.isArray(b.checklist.steps) &&
     Array.isArray(b.seals)
+  );
+}
+
+/** `next` é `null` (último nível) ou traz código, nome e a lista do que falta. */
+function isNextLevel(next: unknown): boolean {
+  if (next === null) return true;
+  if (!next || typeof next !== 'object') return false;
+  const n = next as { code?: unknown; name?: unknown; missingSeals?: unknown };
+  return (
+    typeof n.code === 'string' &&
+    typeof n.name === 'string' &&
+    Array.isArray(n.missingSeals) &&
+    n.missingSeals.every((s) => typeof s === 'string')
   );
 }
 
