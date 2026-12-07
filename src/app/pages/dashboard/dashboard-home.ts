@@ -2,9 +2,12 @@ import { DOCUMENT } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
+    Injector,
     computed,
+    effect,
     inject,
     signal,
+    untracked,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -252,14 +255,17 @@ export class DashboardHome {
      * nem buscado e a tela fica exatamente como antes (`injectAchievementsEnabled`). GET falho
      * também = como antes.
      */
-    private readonly achievementsOn = this.isOperator() && injectAchievementsEnabled();
+    private readonly achievementsEnabled = injectAchievementsEnabled();
+    private readonly achievementsOn = computed(
+        () => this.isOperator() && this.achievementsEnabled(),
+    );
 
-    private readonly achievementsService = this.achievementsOn
-        ? inject(AchievementsService)
-        : null;
+    /** Só existe com a chave ligada: desligada, nem o serviço nem o GET entram na tela. */
+    private readonly achievementsService = signal<AchievementsService | null>(null);
+    private readonly injector = inject(Injector);
 
-    protected readonly achievements = computed(
-        () => this.achievementsService?.current() ?? null,
+    protected readonly achievements = computed(() =>
+        this.achievementsOn() ? (this.achievementsService()?.current() ?? null) : null,
     );
 
     /** O checklist ocupa o lugar do lembrete de frota vazia enquanto aparece. */
@@ -271,7 +277,18 @@ export class DashboardHome {
     constructor() {
         const eligible = !this.session.isPlatformAdmin() && this.isOperator();
 
-        this.achievementsService?.load();
+        // A chave pode ligar depois (troca de empresa relê `features`): busca quando ligar.
+        effect(() => {
+            if (!this.achievementsOn()) return;
+            untracked(() => {
+                let service = this.achievementsService();
+                if (!service) {
+                    service = this.injector.get(AchievementsService);
+                    this.achievementsService.set(service);
+                }
+                service.load();
+            });
+        });
 
         /**
          * FEAT-0103 — o ROI por veiculo e OPERADOR: o backend responde 403 para

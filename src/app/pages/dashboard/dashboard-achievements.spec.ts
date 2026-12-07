@@ -16,6 +16,7 @@ import { SessionService } from '../../services/session.service';
 import type { DashboardSummaryDto } from '../../types/dashboard.types';
 import type { CompanyAchievements } from '../../types/achievements.types';
 import { environment } from '../../../environments/environment';
+import { markFeaturesChanged } from '../../services/features-session';
 
 const URL = `${environment.apiUrl}/companies/me/achievements`;
 
@@ -120,7 +121,7 @@ describe('DashboardHome — selos e "Comece por aqui" (canvas de 07/12)', () => 
           provide: FleetActivationService,
           useValue: { hasVehicles: vi.fn().mockReturnValue(of(opts.hasVehicles ?? false)) },
         },
-        { provide: FeatureFlagsService, useValue: { companyAchievements: signal(opts.flag) } },
+        { provide: FeatureFlagsService, useValue: { companyAchievements: () => opts.flag } },
         {
           provide: SessionService,
           useValue: {
@@ -309,6 +310,20 @@ describe('DashboardHome — selos e "Comece por aqui" (canvas de 07/12)', () => 
     expect(host.querySelector('[data-dashboard-achievements]')).toBeNull();
     expect(host.querySelector('[data-activation-reminder]')).not.toBeNull();
     expect(host.querySelector('[data-kpi-grid]')).not.toBeNull();
+  });
+
+  it('a chave que liga depois (troca de empresa relê features) monta o bloco sem recarregar', () => {
+    const opts = { flag: false };
+    const { fixture, host, http } = render(opts);
+    http.expectNone(URL);
+    expect(host.querySelector('[data-dashboard-achievements]')).toBeNull();
+
+    opts.flag = true;
+    markFeaturesChanged();
+    fixture.detectChanges();
+    http.expectOne(URL).flush(starter());
+    fixture.detectChanges();
+    expect(host.querySelector('[data-checklist]')).not.toBeNull();
   });
 
   it('motorista não vê nem consulta', () => {
