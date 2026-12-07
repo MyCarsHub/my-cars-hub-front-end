@@ -189,7 +189,8 @@ describe('DashboardHome — selos e "Comece por aqui" (canvas de 07/12)', () => 
     expect(car.textContent).toContain('Agora');
     const cta = car.querySelector('a')!;
     expect(cta.classList).toContain('pr');
-    expect(cta.getAttribute('href')).toBe('/veiculos/novo');
+    // o formulário simplificado do 1º carro (feat/onboarding-v2-steps)
+    expect(cta.getAttribute('href')).toBe('/veiculos/novo?ativacao=1');
     expect(cta.textContent!.trim()).toBe('Cadastrar carro');
     // a dica do motorista só aparece quando ele é o passo atual
     expect(checklist.querySelector('[data-step="FIRST_DRIVER"]')!.textContent).not.toContain(

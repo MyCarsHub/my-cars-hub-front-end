@@ -71,7 +71,7 @@ import { SealComponent } from './seal';
                     <p class="ck-d">{{ step.hint }}</p>
                   }
                   @if (!step.done && step.link) {
-                    <a class="ck-btn" [class.pr]="step.current" [routerLink]="step.link">{{ step.action }}</a>
+                    <a class="ck-btn" [class.pr]="step.current" [routerLink]="step.link" [queryParams]="step.query">{{ step.action }}</a>
                   }
                 </div>
               }

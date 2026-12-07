@@ -106,6 +106,8 @@ interface StepCopy {
   /** Rótulo e destino do botão; `null` no passo que nunca fica pendente (a conta). */
   action: string | null;
   link: string | null;
+  /** Parâmetros do destino (`?ativacao=1` abre o formulário simplificado do 1º carro). */
+  query: Record<string, string> | null;
 }
 
 export const STEP_COPY: Record<ChecklistItem, StepCopy> = {
@@ -115,6 +117,7 @@ export const STEP_COPY: Record<ChecklistItem, StepCopy> = {
     hint: null,
     action: null,
     link: null,
+    query: null,
   },
   FIRST_VEHICLE: {
     title: '2. Cadastrar o 1º carro',
@@ -122,6 +125,7 @@ export const STEP_COPY: Record<ChecklistItem, StepCopy> = {
     hint: null,
     action: 'Cadastrar carro',
     link: '/veiculos/novo',
+    query: { ativacao: '1' },
   },
   FIRST_DRIVER: {
     title: '3. Cadastrar o 1º motorista',
@@ -129,6 +133,7 @@ export const STEP_COPY: Record<ChecklistItem, StepCopy> = {
     hint: 'Com o motorista cadastrado, você já cria o aluguel.',
     action: 'Cadastrar motorista',
     link: '/motoristas/novo',
+    query: null,
   },
   FIRST_RENTAL: {
     title: '4. Criar o 1º aluguel',
@@ -136,6 +141,7 @@ export const STEP_COPY: Record<ChecklistItem, StepCopy> = {
     hint: null,
     action: 'Criar aluguel',
     link: '/alugueis/novo',
+    query: null,
   },
 };
 
