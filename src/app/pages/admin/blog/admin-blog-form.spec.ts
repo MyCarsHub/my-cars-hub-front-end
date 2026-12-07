@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
-import { throwError } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { AdminBlogForm } from './admin-blog-form';
@@ -159,5 +159,53 @@ describe('AdminBlogForm — erros de campo vindos do backend', () => {
       expect(c.className).toContain('text-base');
       expect(c.className).not.toContain('text-sm');
     }
+  });
+});
+
+/**
+ * Security audit 2026-11-29, B4: the "last saved" preview renders the same API `bodyHtml` as
+ * the public page, so it must go through Angular's sanitizer too, never a bypass.
+ */
+describe('AdminBlogForm — preview sanitization', () => {
+  it('neutralizes a javascript: link in the saved-body preview', async () => {
+    TestBed.resetTestingModule();
+    const post = {
+      id: '22222222-2222-2222-2222-222222222222',
+      slug: 'post',
+      title: 'Post',
+      excerpt: null,
+      coverUrl: null,
+      category: 'OPERACAO',
+      status: 'DRAFT',
+      publishedAt: null,
+      createdDate: '2026-07-01T09:00:00Z',
+      modifyDate: null,
+      authorId: null,
+      readingMinutes: 1,
+      metaDescription: null,
+      bodyMarkdown: '[clique](javascript:alert(1))',
+      bodyHtml: '<p><a href="javascript:alert(document.domain)">clique</a></p>',
+    };
+    await TestBed.configureTestingModule({
+      imports: [AdminBlogForm],
+      providers: [
+        provideRouter([]),
+        ApiErrorService,
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => post.id } } } },
+        {
+          provide: BlogService,
+          useValue: { create: vi.fn(), update: vi.fn(), publish: vi.fn(), findByIdAdmin: () => of(post) },
+        },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(AdminBlogForm);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('.prose a');
+    expect(link).not.toBeNull();
+    expect((link?.getAttribute('href') ?? '').toLowerCase().startsWith('javascript:')).toBe(false);
   });
 });

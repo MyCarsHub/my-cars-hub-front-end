@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { convertToParamMap } from '@angular/router';
 import { of } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -106,14 +106,15 @@ describe('OauthSuccess routing (systemRole aware)', () => {
     await TestBed.configureTestingModule({
       imports: [OauthSuccess],
       providers: [
-        provideHttpClient(),
+        // The only entry is the `?code=` exchange; it answers with the session JWT.
+        { provide: HttpClient, useValue: { post: vi.fn(() => of({ token: 'exchanged-jwt' })) } },
         { provide: Router, useValue: { navigate, navigateByUrl } },
         { provide: AuthService, useValue: authService },
         { provide: SessionService, useValue: sessionService },
         {
           provide: ActivatedRoute,
           useValue: {
-            snapshot: { queryParamMap: convertToParamMap({ token: 'legacy-jwt' }) },
+            snapshot: { queryParamMap: convertToParamMap({ code: 'one-time-code' }) },
           },
         },
       ],
@@ -245,5 +246,53 @@ describe('OauthSuccess routing (systemRole aware)', () => {
     );
     expect(navigateByUrl).not.toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['/dashboard']);
+  });
+});
+
+/**
+ * Security audit 2026-11-29, M1 (login CSRF): the callback used to accept a raw JWT as
+ * `?token=`, so anyone could send a victim `/oauth-success?token=<attacker's JWT>` and sign
+ * them into the attacker's account. The back end only ever redirects with `?code=`, so the
+ * page must ignore `?token=` completely: no session write, no `/auth/me`, back to `/login`.
+ */
+describe('OauthSuccess — a raw ?token= in the URL is ignored', () => {
+  it('does not store the token and sends the user to /login', async () => {
+    const navigate = vi.fn();
+    const post = vi.fn();
+    const getMe = vi.fn();
+    const sessionService = {
+      clear: vi.fn(),
+      setToken: vi.fn(),
+      getItem: vi.fn(() => null),
+      setItem: vi.fn(),
+      getUserId: vi.fn(() => null),
+      takeReturnUrl: vi.fn(() => null),
+      preserveAcrossRelogin: vi.fn(() => () => undefined),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [OauthSuccess],
+      providers: [
+        { provide: HttpClient, useValue: { post } },
+        { provide: Router, useValue: { navigate, navigateByUrl: vi.fn() } },
+        { provide: AuthService, useValue: { getMe } },
+        { provide: SessionService, useValue: sessionService },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { queryParamMap: convertToParamMap({ token: 'attacker-jwt' }) },
+          },
+        },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(OauthSuccess);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(sessionService.setToken).not.toHaveBeenCalled();
+    expect(getMe).not.toHaveBeenCalled();
+    expect(post).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(['/login']);
   });
 });

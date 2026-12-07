@@ -348,3 +348,48 @@ describe('BlogDetail — mensagem de erro (FIX-0325)', () => {
     expect(notifyError).toHaveBeenCalledWith('Sem dono.');
   });
 });
+
+/**
+ * Security audit 2026-11-29, B4: `bodyHtml` comes from the API, and commonmark renders
+ * `[x](javascript:...)` verbatim. The page must run it through Angular's sanitizer instead of
+ * trusting it, so an unsafe URL never reaches the DOM as a live `href`.
+ */
+describe('BlogDetail — body sanitization', () => {
+  async function renderBody(bodyHtml: string): Promise<HTMLElement> {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'blog/:slug', component: BlogDetail }]),
+        { provide: BlogService, useValue: { findBySlug: () => of({ ...POST, bodyHtml }) } },
+      ],
+    });
+    const harness = await RouterTestingHarness.create(`/blog/${POST.slug}`);
+    const prose = (harness.routeNativeElement as HTMLElement).querySelector<HTMLElement>('.prose');
+    if (!prose) throw new Error('post body (.prose) was not rendered');
+    return prose;
+  }
+
+  it('neutralizes a javascript: link in the post body', async () => {
+    const prose = await renderBody('<p><a href="javascript:alert(document.domain)">clique</a></p>');
+
+    const href = prose.querySelector('a')?.getAttribute('href') ?? '';
+    expect(href.toLowerCase().startsWith('javascript:')).toBe(false);
+    expect(prose.textContent).toContain('clique');
+  });
+
+  /** Control: what commonmark legitimately emits must survive the sanitizer untouched. */
+  it('keeps ordinary links, images, code classes and list starts', async () => {
+    const prose = await renderBody(
+      '<p><a href="https://mycarshub.app.br/blog" title="Blog">blog</a></p>' +
+        '<p><img src="https://example.com/a.png" alt="capa" /></p>' +
+        '<pre><code class="language-ts">const a = 1;</code></pre>' +
+        '<ol start="3"><li>três</li></ol>',
+    );
+
+    expect(prose.querySelector('a')?.getAttribute('href')).toBe('https://mycarshub.app.br/blog');
+    expect(prose.querySelector('a')?.getAttribute('title')).toBe('Blog');
+    expect(prose.querySelector('img')?.getAttribute('src')).toBe('https://example.com/a.png');
+    expect(prose.querySelector('img')?.getAttribute('alt')).toBe('capa');
+    expect(prose.querySelector('code')?.getAttribute('class')).toBe('language-ts');
+    expect(prose.querySelector('ol')?.getAttribute('start')).toBe('3');
+  });
+});

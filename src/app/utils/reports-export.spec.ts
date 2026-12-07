@@ -16,6 +16,9 @@ vi.mock('jspdf', () => ({
     getNumberOfPages() {
       return 1;
     }
+    getCurrentPageInfo() {
+      return { pageNumber: 1 };
+    }
     setPage() {}
     save() {}
     /** Marca do dublê: o teste confere que é ele, e não o jsPDF real, que está em uso. */
@@ -27,7 +30,9 @@ vi.mock('jspdf-autotable', () => ({
     captured.pdfTables.push({ head: opts.head, body: opts.body });
   },
 }));
-vi.mock('./report-pdf-logo', () => ({ PDF_TABLE_TOP_MARGIN: 20, stampLogoOnEveryPage: () => undefined }));
+// `./report-pdf-logo` is NOT mocked: the `@angular/build:unit-test` builder (21.2+) rejects
+// `vi.mock` on a relative import. The module is pure (a data URI plus calls on `doc`), and the
+// jsPDF double above answers everything it calls.
 vi.mock('xlsx', () => ({
   utils: {
     book_new: () => ({}),
