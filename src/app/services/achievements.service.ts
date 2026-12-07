@@ -28,6 +28,7 @@ export class AchievementsService {
     null,
   );
   private inFlight: Subscription | null = null;
+  private inFlightCompany: string | null = null;
 
   /** O valor da empresa ativa; `null` enquanto não chegou, depois de falhar ou de outra empresa. */
   current(): CompanyAchievements | null {
@@ -39,9 +40,21 @@ export class AchievementsService {
   load(): void {
     const companyId = this.session.getCompanyIdFromToken();
     this.inFlight?.unsubscribe();
+    this.inFlightCompany = companyId;
     this.inFlight = this.fetch().subscribe((data) => {
       this.state.set(data ? { companyId, data } : null);
     });
+  }
+
+  /**
+   * Busca só se ainda não há valor desta empresa nem busca em andamento (o selo do menu, que
+   * monta junto com o Dashboard e não deve repetir o GET dele).
+   */
+  ensureLoaded(): void {
+    if (this.current()) return;
+    const busy = !!this.inFlight && !this.inFlight.closed;
+    if (busy && this.inFlightCompany === this.session.getCompanyIdFromToken()) return;
+    this.load();
   }
 
   /** Selo da locadora no painel do motorista; `null` quando a chamada falha. */
