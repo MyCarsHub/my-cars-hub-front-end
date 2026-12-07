@@ -28,6 +28,9 @@ export class AchievementsService {
     null,
   );
   private inFlight: Subscription | null = null;
+  private readonly _loading = signal(false);
+  /** Uma busca em andamento (a tela segura o que depende da resposta, sem piscar). */
+  readonly loading = this._loading.asReadonly();
   private inFlightCompany: string | null = null;
 
   /** O valor da empresa ativa; `null` enquanto não chegou, depois de falhar ou de outra empresa. */
@@ -41,8 +44,10 @@ export class AchievementsService {
     const companyId = this.session.getCompanyIdFromToken();
     this.inFlight?.unsubscribe();
     this.inFlightCompany = companyId;
+    this._loading.set(true);
     this.inFlight = this.fetch().subscribe((data) => {
       this.state.set(data ? { companyId, data } : null);
+      this._loading.set(false);
     });
   }
 

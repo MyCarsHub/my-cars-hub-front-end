@@ -1,4 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { CompanyAchievements } from '../../types/achievements.types';
@@ -123,7 +135,12 @@ import { SealComponent } from './seal';
             >
           }
         </div>
-        <ul class="strip" tabindex="0" aria-labelledby="dash-seals-title">
+        <ul
+          #strip
+          class="strip"
+          [attr.tabindex]="stripScrolls() ? 0 : null"
+          aria-labelledby="dash-seals-title"
+        >
           @for (seal of seals(); track seal.code) {
             <li [class.off]="!seal.earned">
               <app-seal [art]="seal.code" [earned]="seal.earned" [size]="64" />
@@ -181,6 +198,28 @@ export class DashboardAchievements {
         this.data().reminders?.find((r) => r.code === code)?.done === false,
     ).map((code) => ({ code, ...REMINDER_COPY[code] })),
   );
+
+  private readonly strip = viewChild<ElementRef<HTMLElement>>('strip');
+  /**
+   * A faixa só entra no Tab quando rola (celular). No computador ela cabe inteira e não rola:
+   * uma parada de Tab ali não leva a nada.
+   */
+  protected readonly stripScrolls = signal(false);
+
+  constructor() {
+    const doc = inject(DOCUMENT);
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      const win = doc.defaultView;
+      const measure = (): void => {
+        const el = this.strip()?.nativeElement;
+        this.stripScrolls.set(!!el && el.scrollWidth > el.clientWidth);
+      };
+      measure();
+      win?.addEventListener('resize', measure);
+      destroyRef.onDestroy(() => win?.removeEventListener('resize', measure));
+    });
+  }
 
   protected readonly seals = computed(() => orderedSeals(this.data()));
   protected readonly earnedCount = computed(() => this.seals().filter((s) => s.earned).length);

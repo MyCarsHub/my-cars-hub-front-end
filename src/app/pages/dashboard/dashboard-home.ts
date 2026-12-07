@@ -274,6 +274,21 @@ export class DashboardHome {
         return !!a && !a.checklist.completed;
     });
 
+    /**
+     * Com a chave ligada, o lembrete de frota vazia espera a resposta dos selos: senão ele
+     * aparecia e logo era trocado pelo checklist (piscada). Falha libera o lembrete.
+     */
+    private readonly achievementsPending = computed(() => {
+        if (!this.achievementsOn()) return false;
+        const service = this.achievementsService();
+        return !service || service.loading();
+    });
+
+    protected readonly showFleetReminder = computed(
+        () =>
+            this.showActivationReminder() && !this.achievementsPending() && !this.checklistShown(),
+    );
+
     constructor() {
         const eligible = !this.session.isPlatformAdmin() && this.isOperator();
 

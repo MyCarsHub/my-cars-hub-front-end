@@ -326,6 +326,30 @@ describe('DashboardHome — selos e "Comece por aqui" (canvas de 07/12)', () => 
     expect(host.querySelector('[data-checklist]')).not.toBeNull();
   });
 
+  it('chave ligada: o lembrete de frota vazia espera a resposta dos selos (não pisca)', () => {
+    const { fixture, host, http } = render({ flag: true });
+    // fleet check já respondeu "sem carro", mas os selos ainda não
+    expect(host.querySelector('[data-activation-reminder]')).toBeNull();
+    http.expectOne(URL).flush(starter());
+    fixture.detectChanges();
+    expect(host.querySelector('[data-activation-reminder]')).toBeNull();
+    expect(host.querySelector('[data-checklist]')).not.toBeNull();
+  });
+
+  it('faixa de selos: fora do Tab quando cabe (computador), no Tab quando rola (celular)', () => {
+    const { fixture, host, http } = render({ flag: true });
+    http.expectOne(URL).flush(starter());
+    fixture.detectChanges();
+    const strip = host.querySelector<HTMLElement>('[data-seal-strip] ul')!;
+    expect(strip.hasAttribute('tabindex')).toBe(false);
+
+    Object.defineProperty(strip, 'scrollWidth', { configurable: true, value: 480 });
+    Object.defineProperty(strip, 'clientWidth', { configurable: true, value: 358 });
+    window.dispatchEvent(new Event('resize'));
+    fixture.detectChanges();
+    expect(strip.getAttribute('tabindex')).toBe('0');
+  });
+
   it('motorista não vê nem consulta', () => {
     const { host, http } = render({ flag: true, role: 'DRIVER' });
     http.expectNone(URL);

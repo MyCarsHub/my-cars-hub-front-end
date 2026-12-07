@@ -26,8 +26,9 @@
     }
 
     <!-- FEAT-0080: lembrete pós-pulo — convite, não alarme. Some após o 1º cadastro.
-         Com o checklist na tela, o passo 1 dele faz o mesmo convite: o lembrete sai. -->
-    @if (showActivationReminder() && !checklistShown()) {
+         Com o checklist na tela, o passo do carro faz o mesmo convite: o lembrete sai (e,
+         com a chave ligada, espera a resposta dos selos para não piscar). -->
+    @if (showFleetReminder()) {
         <app-alert-banner variant="info" class="mb-4" data-activation-reminder>
             Sua frota ainda está vazia — cadastre o primeiro veículo para o painel, os alertas e
             as cobranças trabalharem com dados reais.
