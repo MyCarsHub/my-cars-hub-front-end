@@ -13,6 +13,14 @@ class Host {
   readonly progress = signal(createProgress([true, false, false]));
 }
 
+@Component({
+  imports: [StepProgress],
+  template: `<app-step-progress label="Progresso dos primeiros passos" tone="checklist" [progress]="progress" />`,
+})
+class ChecklistHost {
+  readonly progress = createProgress([true, false, false, false]);
+}
+
 describe('StepProgress — a barra de etapas compartilhada', () => {
   function render() {
     const fixture = TestBed.createComponent(Host);
@@ -43,6 +51,24 @@ describe('StepProgress — a barra de etapas compartilhada', () => {
       'current',
       'todo',
     ]);
+  });
+
+  it('padrão (telas de criação): sem a variante do checklist, continua "Etapa"', () => {
+    const { bar } = render();
+    expect(bar.classList.contains('rc-evo--list')).toBe(false);
+    expect(bar.textContent).toContain('Etapa 2 de 3');
+  });
+
+  it('tone="checklist" (Dashboard, prancha OnbUnDash): variante própria e "Passo X de N"', () => {
+    const fixture = TestBed.createComponent(ChecklistHost);
+    fixture.detectChanges();
+    const bar = (fixture.nativeElement as HTMLElement).querySelector('app-step-progress')!;
+    expect(bar.classList.contains('rc-evo')).toBe(true);
+    expect(bar.classList.contains('rc-evo--list')).toBe(true);
+    expect(bar.getAttribute('aria-valuetext')).toBe('Passo 2 de 4');
+    expect(bar.textContent).toContain('Passo 2 de 4');
+    expect(bar.textContent).not.toContain('Etapa');
+    expect(bar.textContent).toContain('25% concluído');
   });
 
   it('progressDone: card que já abre pronto só conta quando os de cima estão prontos', () => {

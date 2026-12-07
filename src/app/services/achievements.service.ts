@@ -1,0 +1,95 @@
+import { HttpClient, HttpContext } from '@angular/common/http';
+import { Injectable, inject, signal } from '@angular/core';
+import { Observable, Subscription, catchError, map, of } from 'rxjs';
+
+import { environment } from '../../environments/environment';
+import { CompanyAchievements, DriverCompanyBadge } from '../types/achievements.types';
+import { OWNED_HTTP_ERRORS } from './http-errors.context';
+import { SessionService } from './session.service';
+
+/**
+ * Selos, nível e checklist da locadora (`GET /companies/me/achievements`) e o selo que o
+ * motorista vê (`GET /driver/company-badge`).
+ *
+ * Falha é silenciosa por contrato do dono: a tela esconde os blocos e segue como hoje, sem
+ * toast (`OWNED_HTTP_ERRORS` tira o feedback genérico; 401 continua com o interceptor).
+ *
+ * Um estado só para a empresa ativa: o Dashboard e as Configurações chamam `load()` ao abrir,
+ * e o selo do menu lê o mesmo sinal, então o nível do menu acompanha o que a tela acabou de
+ * buscar. A empresa dona do valor é guardada: trocar de empresa descarta o valor antigo.
+ */
+@Injectable({ providedIn: 'root' })
+export class AchievementsService {
+  private readonly http = inject(HttpClient);
+  private readonly session = inject(SessionService);
+  private readonly base = environment.apiUrl;
+
+  private readonly state = signal<{ companyId: string | null; data: CompanyAchievements } | null>(
+    null,
+  );
+  private inFlight: Subscription | null = null;
+
+  /** O valor da empresa ativa; `null` enquanto não chegou, depois de falhar ou de outra empresa. */
+  current(): CompanyAchievements | null {
+    const s = this.state();
+    return s && s.companyId === this.session.getCompanyIdFromToken() ? s.data : null;
+  }
+
+  /** Busca de novo (cada abertura de tela). Falha zera o valor: os blocos somem. */
+  load(): void {
+    const companyId = this.session.getCompanyIdFromToken();
+    this.inFlight?.unsubscribe();
+    this.inFlight = this.fetch().subscribe((data) => {
+      this.state.set(data ? { companyId, data } : null);
+    });
+  }
+
+  /** Selo da locadora no painel do motorista; `null` quando a chamada falha. */
+  driverBadge(): Observable<DriverCompanyBadge | null> {
+    return this.http
+      .get<DriverCompanyBadge>(`${this.base}/driver/company-badge`, { context: this.context() })
+      .pipe(
+        map((badge) => (isBadge(badge) ? badge : null)),
+        catchError(() => of(null)),
+      );
+  }
+
+  private fetch(): Observable<CompanyAchievements | null> {
+    return this.http
+      .get<CompanyAchievements>(`${this.base}/companies/me/achievements`, {
+        context: this.context(),
+      })
+      .pipe(
+        // `reminders` ausente (back-end anterior) = nenhum lembrete, não falha.
+        map((body) =>
+          isAchievements(body)
+            ? { ...body, reminders: Array.isArray(body.reminders) ? body.reminders : [] }
+            : null,
+        ),
+        catchError(() => of(null)),
+      );
+  }
+
+  private context(): HttpContext {
+    return new HttpContext().set(OWNED_HTTP_ERRORS, true);
+  }
+}
+
+/** Corpo com a forma esperada; outra forma = trata como falha (esconde, nunca quebra a tela). */
+function isAchievements(body: unknown): body is CompanyAchievements {
+  if (!body || typeof body !== 'object') return false;
+  const b = body as Partial<CompanyAchievements>;
+  return (
+    !!b.level &&
+    typeof b.level.code === 'string' &&
+    !!b.checklist &&
+    Array.isArray(b.checklist.steps) &&
+    Array.isArray(b.seals)
+  );
+}
+
+function isBadge(body: unknown): body is DriverCompanyBadge {
+  if (!body || typeof body !== 'object') return false;
+  const b = body as Partial<DriverCompanyBadge>;
+  return typeof b.companyName === 'string' && typeof b.verified === 'boolean';
+}

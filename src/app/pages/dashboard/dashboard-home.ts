@@ -42,6 +42,9 @@ import { PillTabs, PillTabOption } from '../../components/core/pill-tabs/pill-ta
 import { DetailDialog } from '../../components/core/detail-dialog/detail-dialog';
 import { QuickActionCard } from './components/quick-action-card';
 import { NotificationBellStore } from '../../components/notification-bell/notification-bell.store';
+import { injectAchievementsEnabled } from '../../services/achievements-gate';
+import { AchievementsService } from '../../services/achievements.service';
+import { DashboardAchievements } from '../../components/achievements/dashboard-achievements';
 
 /** Delta comparativo entre janela atual e imediatamente anterior. */
 export interface DeltaInfo {
@@ -121,6 +124,7 @@ function monthLong(key: string): string {
         KpiCard,
         ExpenseBreakdown,
         CardSkeleton,
+        DashboardAchievements,
     ],
     templateUrl: './dashboard-home.html',
 })
@@ -238,8 +242,33 @@ export class DashboardHome {
         return role === 'OWNER' || role === 'MANAGER';
     });
 
+    /**
+     * Selos e "Comece por aqui" (canvas de 07/12), atrás da chave `COMPANY_ACHIEVEMENTS`.
+     * Dono e gerente (o admin da plataforma entra pela própria empresa: a chave é por conta e
+     * é ela que decide; a sessão de suporte fica de fora). Chave desligada: nada é injetado
+     * nem buscado e a tela fica exatamente como antes (`injectAchievementsEnabled`). GET falho
+     * também = como antes.
+     */
+    private readonly achievementsOn = this.isOperator() && injectAchievementsEnabled();
+
+    private readonly achievementsService = this.achievementsOn
+        ? inject(AchievementsService)
+        : null;
+
+    protected readonly achievements = computed(
+        () => this.achievementsService?.current() ?? null,
+    );
+
+    /** O checklist ocupa o lugar do lembrete de frota vazia enquanto aparece. */
+    protected readonly checklistShown = computed(() => {
+        const a = this.achievements();
+        return !!a && !a.checklist.completed;
+    });
+
     constructor() {
         const eligible = !this.session.isPlatformAdmin() && this.isOperator();
+
+        this.achievementsService?.load();
 
         /**
          * FEAT-0103 — o ROI por veiculo e OPERADOR: o backend responde 403 para
