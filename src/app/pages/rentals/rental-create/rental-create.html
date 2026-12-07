@@ -8,26 +8,11 @@
   description="Reserve um veículo para um motorista. Você escolhe se registra manualmente ou já dispara cobrança via Asaas."
 >
   <div class="rc-page">
-    <div
-      class="rc-evo"
-      role="progressbar"
-      aria-label="Progresso do aluguel"
-      aria-valuemin="0"
-      [attr.aria-valuemax]="progress().total"
-      [attr.aria-valuenow]="progress().done"
-      [attr.aria-valuetext]="progress().done + ' de ' + progress().total + ' cards prontos'"
+    <app-step-progress
+      label="Progresso do aluguel"
+      [progress]="progress()"
       data-testid="create-progress"
-    >
-      <div class="rc-evh">
-        <span>Etapa {{ progress().step }} de {{ progress().total }}</span>
-        <span><b>{{ progress().percent }}%</b> concluído</span>
-      </div>
-      <div class="rc-evb" aria-hidden="true">
-        @for (s of progress().segments; track $index) {
-          <i [class]="s"></i>
-        }
-      </div>
-    </div>
+    />
 
     @if (draftRestored()) {
       <div role="status" class="rc-draft" data-testid="draft-restored">

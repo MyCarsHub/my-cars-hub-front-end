@@ -104,6 +104,7 @@ import {
 } from './create-plan';
 import { caucaoPreview, chargesPreview } from './create-preview';
 import { CREATE_CARDS, createProgress, progressDone } from './create-progress';
+import { StepProgress } from '../../../components/core/step-progress/step-progress';
 import {
   PeriodValue,
   caucaoAmounts,
@@ -186,9 +187,10 @@ export function initialsOf(name: string): string {
     ConfirmSheet,
     BlockedSheet,
     CreatedView,
+    StepProgress,
   ],
   templateUrl: './rental-create.html',
-  styleUrl: './rental-create.css',
+  styleUrls: ['../../../components/core/create-card/create-card.css', './rental-create.css'],
   // Sem encapsulamento: os cards usam as classes `rc-*` desta folha (uma folha só, no orçamento).
   encapsulation: ViewEncapsulation.None,
 })

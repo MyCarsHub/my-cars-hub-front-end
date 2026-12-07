@@ -1222,3 +1222,145 @@ describe('DriverForm — nacionalidade e estado civil', () => {
     ]);
   });
 });
+
+/**
+ * Ordem aprovada pelo dono (07/12): Identidade (nome, CPF/CNPJ, RG, nacionalidade, estado civil),
+ * Contato, CNH, Endereço, contatos de terceiros, anexos, Status. O card "Associações" saiu: o
+ * CPF/CNPJ mora na Identidade. A barra de etapas do Novo aluguel aparece só no cadastro.
+ */
+describe('DriverForm — ordem dos cards e barra de etapas', () => {
+  const stored = {
+    id: 'drv-7',
+    createdDate: '2025-01-01T00:00:00Z',
+    modifyDate: null,
+    companyId: 'co-1',
+    userId: null,
+    name: 'Fulano',
+    rg: '123456789',
+    document: { type: 'CPF', value: '52998224725' },
+    address: {
+      street: 'Rua A', number: '10', complement: null,
+      district: 'Centro', cep: '01001000', city: 'SP', uf: 'SP',
+    },
+    contact: { email: 'a@b.com', phone: '11987654321' },
+    licenseNumber: 'ABC12345678',
+    licenseCategory: 'B',
+    licenseExpiry: '2030-01-01',
+    status: 'AVAILABLE',
+    isAppDriver: false,
+    thirdPartyContacts: [],
+  } as DriverResponse;
+
+  let fixture: ReturnType<typeof TestBed.createComponent<DriverForm>>;
+
+  function setup(driver: DriverResponse | null): void {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [DriverForm],
+      providers: [
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { paramMap: { get: (k: string) => (k === 'id' && driver ? driver.id : null) } },
+          },
+        },
+        {
+          provide: DriverService,
+          useValue: {
+            getOne: vi.fn().mockReturnValue(driver ? of(driver) : EMPTY),
+            create: vi.fn().mockReturnValue(EMPTY),
+            update: vi.fn().mockReturnValue(EMPTY),
+          },
+        },
+        { provide: CepService, useValue: { lookup: vi.fn().mockReturnValue(of(null)) } },
+      ],
+    });
+    fixture = TestBed.createComponent(DriverForm);
+    fixture.detectChanges();
+  }
+
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const titles = (): string[] =>
+    Array.from(host().querySelectorAll('form .rc-card > h2')).map((h) => h.textContent?.trim() ?? '');
+  const bar = (): HTMLElement | null => host().querySelector('[data-testid="create-progress"]');
+  const patch = (v: unknown): void => {
+    (fixture.componentInstance as unknown as { form: { patchValue: (x: unknown) => void } }).form.patchValue(v);
+    fixture.detectChanges();
+  };
+
+  it('no cadastro, os cards seguem a ordem aprovada e o card Associações não existe', () => {
+    setup(null);
+    expect(titles()).toEqual([
+      'Identidade',
+      'Contato',
+      'Carteira de habilitação',
+      'Endereço',
+      'Contatos de terceiros (opcional)',
+      'Documentos (opcional)',
+      'Status',
+    ]);
+    expect(host().textContent).not.toContain('Associações');
+    expect(host().textContent).not.toContain('Informações pessoais');
+  });
+
+  it('o CPF/CNPJ fica dentro da Identidade, entre o nome e o RG', () => {
+    setup(null);
+    const identity = host().querySelector<HTMLElement>('section[aria-labelledby="motorista-card-identidade"]')!;
+    expect(identity).not.toBeNull();
+    const ids = Array.from(identity.querySelectorAll('[id^="motorista-"]')).map((e) => e.id);
+    expect(ids).toContain('motorista-doc-tipo');
+    expect(ids).toContain('motorista-doc-valor');
+    expect(ids.indexOf('motorista-doc-valor')).toBeLessThan(ids.indexOf('motorista-rg'));
+    expect(ids.slice(ids.indexOf('motorista-rg'))).toEqual(
+      expect.arrayContaining(['motorista-nacionalidade', 'motorista-estado-civil']),
+    );
+    const text = (identity.textContent ?? '').replace(/\s+/g, ' ');
+    expect(text.indexOf('Nome completo')).toBeLessThan(text.indexOf('Tipo de documento'));
+    expect(text.indexOf('Tipo de documento')).toBeLessThan(text.indexOf('Número do documento'));
+  });
+
+  it('a barra abre em "Etapa 1 de 3 / 0%" e anda com Identidade e Contato', () => {
+    setup(null);
+    expect(bar()).not.toBeNull();
+    expect(bar()!.getAttribute('role')).toBe('progressbar');
+    expect(bar()!.getAttribute('aria-label')).toBe('Progresso do cadastro');
+    expect(bar()!.textContent).toContain('Etapa 1 de 3');
+    expect(bar()!.textContent).toContain('0% concluído');
+    expect(Array.from(bar()!.querySelectorAll('.rc-evb i')).map((i) => i.className)).toEqual([
+      'current',
+      'todo',
+      'todo',
+    ]);
+
+    patch({ name: 'João da Silva', document: { type: 'CPF', value: '52998224725' } });
+    expect(bar()!.textContent).toContain('Etapa 2 de 3');
+    expect(bar()!.textContent).toContain('33% concluído');
+
+    patch({ contact: { email: 'joao@empresa.com', phone: '11987654321' } });
+    expect(bar()!.textContent).toContain('Etapa 3 de 3');
+    expect(bar()!.textContent).toContain('100% concluído');
+    expect(bar()!.getAttribute('aria-valuetext')).toBe('3 de 3 cards prontos');
+  });
+
+  it('CPF inválido segura a Identidade, mesmo com o nome preenchido', () => {
+    setup(null);
+    patch({ name: 'João da Silva', document: { type: 'CPF', value: '11111111111' } });
+    expect(bar()!.textContent).toContain('Etapa 1 de 3');
+    expect(bar()!.textContent).toContain('0% concluído');
+  });
+
+  it('na edição não há barra de etapas e a ordem é a mesma (sem o card de anexos)', () => {
+    setup(stored);
+    expect(bar()).toBeNull();
+    expect(titles()).toEqual([
+      'Identidade',
+      'Contato',
+      'Carteira de habilitação',
+      'Endereço',
+      'Contatos de terceiros (opcional)',
+      'Status',
+    ]);
+    expect(host().textContent).not.toContain('Associações');
+  });
+});
