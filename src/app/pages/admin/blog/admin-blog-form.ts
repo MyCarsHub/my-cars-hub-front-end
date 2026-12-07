@@ -2,7 +2,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { BackLink } from '../../../components/core/back-link/back-link';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../../components/core/page-card/page-card';
@@ -53,7 +52,6 @@ export class AdminBlogForm implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly sanitizer = inject(DomSanitizer);
 
   protected readonly categories = BLOG_CATEGORIES;
   protected readonly editing = signal(false);
@@ -63,7 +61,8 @@ export class AdminBlogForm implements OnInit {
 
   protected readonly id = signal<string | null>(null);
   protected readonly status = signal<'DRAFT' | 'PUBLISHED'>('DRAFT');
-  protected readonly bodyHtmlPreview = signal<SafeHtml>('');
+  /** Raw API `bodyHtml`; Angular's sanitizer runs on `[innerHTML]` (no bypass, audit B4). */
+  protected readonly bodyHtmlPreview = signal('');
   /** Chip de situação do post em edição (cor só no chip). */
   protected readonly statusChip = computed(() => blogStatus(this.status()));
   /** "Publicado em 18/11/2026 às 14:32 · editado em …", no fuso do negócio. */
@@ -229,7 +228,7 @@ export class AdminBlogForm implements OnInit {
       bodyMarkdown: p.bodyMarkdown,
       metaDescription: p.metaDescription ?? '',
     });
-    this.bodyHtmlPreview.set(this.sanitizer.bypassSecurityTrustHtml(p.bodyHtml));
+    this.bodyHtmlPreview.set(p.bodyHtml);
   }
 
   private slugify(s: string): string {

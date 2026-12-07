@@ -18,7 +18,6 @@ import {
     onboardingCompleteGuard,
 } from './pages/onboarding/onboarding.guard';
 import { inviteOnboardingGuard } from './pages/invite-onboarding/invite-onboarding.guard';
-import { CompanySettings } from './pages/company-settings/company-settings';
 import { TenantSwitchPivot } from './components/core/tenant-switch-pivot/tenant-switch-pivot';
 
 /** O caminho antigo da gerência abre o segmento Gerência da página única do veículo. */
@@ -850,7 +849,12 @@ export const routes: Routes = [
                             {
                                 path: '',
                                 pathMatch: 'full',
-                                component: CompanySettings,
+                                // Lazy like every sibling: as a static import this page sat in the
+                                // initial bundle of every visit (~20 kB), landing page included.
+                                loadComponent: () =>
+                                    import('./pages/company-settings/company-settings').then(
+                                        (m) => m.CompanySettings
+                                    ),
                                 canActivate: [roleGuard(['OWNER', 'MANAGER'])],
                                 data: { pageTitle: 'Configurações' },
                             },
