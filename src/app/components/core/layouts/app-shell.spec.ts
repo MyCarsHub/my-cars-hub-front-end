@@ -187,7 +187,7 @@ describe('AppShell — paywall por papel', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     expect(el.querySelector('#paywall-title')?.textContent).toContain(
-      'Seu período de teste terminou',
+      'Seu teste grátis terminou',
     );
     expect(cta(el)?.textContent).toContain('Ver planos');
     cta(el)?.click();
