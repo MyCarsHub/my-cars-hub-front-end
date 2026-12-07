@@ -41,6 +41,9 @@
 
   @if (rental(); as r) {
     <div class="space-y-4 sm:space-y-6">
+      <!-- Onboarding v2 (OnbUnProxAluguel): o 1º aluguel criado pelo formulário fecha o caminho
+           de 4 passos. Aberto pela lista, não aparece nem consulta nada. -->
+      <app-onboarding-next-step saved="rental" />
       <!-- Falha de OPERAÇÃO (cancelar/concluir/ativar/excluir/caução/cobranças). -->
       <!-- tabindex=-1: alvo de foco programático (ver `actionErrorBanner` no TS),
            não entra na ordem de tabulação. -->

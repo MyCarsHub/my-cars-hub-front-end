@@ -2164,7 +2164,7 @@ describe('RentalForm — confirmação da cobrança automática', () => {
 
       expect(createSpy).toHaveBeenCalledTimes(1);
       expect(createSpy.mock.calls[0][0]).toEqual(previewed);
-      expect(navigateSpy).toHaveBeenCalledWith(['/alugueis', 'rental-novo']);
+      expect(navigateSpy).toHaveBeenCalledWith(['/alugueis', 'rental-novo'], { state: { onboardingNextStep: true } });
     });
 
     it('duplo clique no confirmar: desabilita, mostra "Criando…" e cria uma vez só', () => {
@@ -2318,21 +2318,21 @@ describe('RentalForm — confirmação da cobrança automática', () => {
       confirmWith({ id: 'rental-novo', chargeSync: sync });
 
       expect(navigateSpy).toHaveBeenCalledWith(['/alugueis', 'rental-novo'], {
-        state: { chargeSync: sync },
+        state: { onboardingNextStep: true, chargeSync: sync },
       });
     });
 
-    it('sem falhas: navegação de sempre, sem state', () => {
+    it('sem falhas: sem chargeSync no state (só o do onboarding v2)', () => {
       confirmWith({
         id: 'rental-novo',
         chargeSync: { requested: 4, created: 4, failed: 0, local: 0 },
       });
-      expect(navigateSpy).toHaveBeenCalledWith(['/alugueis', 'rental-novo']);
+      expect(navigateSpy).toHaveBeenCalledWith(['/alugueis', 'rental-novo'], { state: { onboardingNextStep: true } });
     });
 
     it('resposta sem chargeSync (backend antigo) não quebra', () => {
       confirmWith({ id: 'rental-novo' });
-      expect(navigateSpy).toHaveBeenCalledWith(['/alugueis', 'rental-novo']);
+      expect(navigateSpy).toHaveBeenCalledWith(['/alugueis', 'rental-novo'], { state: { onboardingNextStep: true } });
     });
   });
 });

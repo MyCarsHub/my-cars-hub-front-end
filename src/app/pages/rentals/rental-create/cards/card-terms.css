@@ -74,6 +74,15 @@
 .dark .rt-pv, .dark .rt-warn p b { color: var(--color-primary-400); }
 .rt-pv:focus-visible { outline: 2px solid var(--color-primary-400); outline-offset: 2px; }
 
+/* Lembrete de uma linha do Asaas (onboarding v2, prancha OnbFxCobrPropSemAsaas): nunca trava. */
+.rt-new { margin: 0; font-size: 14px; line-height: 20px; color: var(--color-fg-body); }
+.rt-new a {
+  display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--color-primary-700);
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.dark .rt-new a { color: var(--color-primary-400); }
+.rt-new a:focus-visible { outline: 2px solid var(--color-primary-400); outline-offset: 2px; }
+
 @media (min-width: 1024px) {
   /* Duas colunas no computador (pranchas CondD1–D3); usada em card-terms.html. */
   .rt-g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }

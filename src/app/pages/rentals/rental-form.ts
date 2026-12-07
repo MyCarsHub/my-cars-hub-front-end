@@ -100,6 +100,7 @@ import { DriverListItem } from '../../types/driver.types';
 import { formatPlate } from '../../utils/display-format';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
+import { onboardingNextState } from '../../components/onboarding-path/onboarding-path';
 
 const CONTACT_STILL_INCOMPLETE_COPY =
   'Os dados de contato da locadora ainda estão incompletos. Confira em Configurações > Dados de contato e tente de novo.';
@@ -973,7 +974,16 @@ export class RentalForm implements OnInit {
     // asaasStatus() null, o que o template não distingue de "não configurada" e
     // que produzia o diálogo bloqueante sobre uma integração saudável para todo
     // usuário abaixo de MANAGER.
+    //
+    // Onboarding v2 (07/12): no cadastro, "Cobrança automática" já vem LIGADA quando a conta
+    // Asaas está conectada (e desligada quando não está). Rascunho restaurado e chave já mexida
+    // vencem o padrão. Nada aqui muda o fluxo do Asaas: é só o valor inicial da chave.
     this.asaasService.load().subscribe({
+      next: () => {
+        if (id || this.draftRestored()) return;
+        const automatic = this.form.controls.automaticCharge;
+        if (!automatic.dirty) automatic.setValue(this.asaasConnected());
+      },
       error: (err: HttpErrorResponse) => this.apiErrors.claim(err),
     });
 
@@ -1676,13 +1686,15 @@ export class RentalForm implements OnInit {
         // Parte das cobranças pode não ter sido criada no Asaas: o aluguel existe,
         // então o usuário vai ao detalhe e o aviso viaja junto. Sem falha, a
         // navegação é a de sempre.
+        // O `state` do onboarding v2 vai sempre: no 1º aluguel da empresa o detalhe mostra o
+        // cartão de caminho completo (OnbUnProxAluguel); nos outros, nada.
         const sync = r.chargeSync;
         if (sync && sync.failed > 0) {
           this.router.navigate(['/alugueis', r.id], {
-            state: { [RENTAL_CHARGE_SYNC_STATE_KEY]: sync },
+            state: { ...onboardingNextState(), [RENTAL_CHARGE_SYNC_STATE_KEY]: sync },
           });
         } else {
-          this.router.navigate(['/alugueis', r.id]);
+          this.router.navigate(['/alugueis', r.id], { state: onboardingNextState() });
         }
       },
       error: (err: HttpErrorResponse) => {

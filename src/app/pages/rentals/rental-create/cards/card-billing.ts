@@ -84,6 +84,13 @@ import { InfoTip } from '../../../../components/info-tip/info-tip';
             <span>Nada é enviado para ele. Você marca cada cobrança como paga quando receber.</span>
           </span>
         </div>
+        <!-- Onboarding v2 (prancha OnbFxCobrPropSemAsaas): só um lembrete de uma linha, que nunca
+             trava. Para quem não é o dono nada muda. -->
+        @if (isOwner() && asaasKnown() && !asaasConnected()) {
+          <p class="rt-new" data-testid="billing-connect-reminder">
+            Para a cobrança sair sozinha, <a routerLink="/configuracoes/integracoes/asaas">conecte o Asaas</a>.
+          </p>
+        }
         @if (autoLocked()) {
           <p class="rt-hint" data-testid="billing-ask-owner">
             Para usar cobranças automáticas, peça ao dono da conta para conectar o Asaas.
@@ -99,6 +106,11 @@ export class CardBilling {
   readonly automatic = input(false);
   readonly asaasConnected = input(false);
   readonly isOwner = input(false);
+  /**
+   * O status do Asaas já chegou? Antes dele `asaasConnected` é falso para todo mundo, e o lembrete
+   * de conectar piscaria para quem já está conectado.
+   */
+  readonly asaasKnown = input(true);
 
   readonly automaticChange = output<boolean>();
 
