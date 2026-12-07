@@ -21,8 +21,10 @@ interface OauthExchangeResponse {
  * Callback do login OAuth. Recebe {@code ?code=} da URL, troca por JWT via
  * {@code POST /v1/auth/oauth-exchange} (o JWT NUNCA aparece na URL).
  *
- * Fallback pra {@code ?token=} legado enquanto backend não estiver 100% no
- * novo fluxo — remover em N deploys.
+ * Só o {@code ?code=} é aceito. O antigo fallback {@code ?token=<JWT>} foi removido
+ * (auditoria de segurança 29/11, M1): ele permitia login CSRF, porque qualquer um podia
+ * mandar a vítima para {@code /oauth-success?token=<JWT do atacante>}. O back-end
+ * (`OauthGoogleController`) só redireciona com {@code ?code=}.
  */
 @Component({
   selector: 'app-oauth-success',
@@ -41,16 +43,9 @@ export class OauthSuccess implements OnInit {
   ngOnInit(): void {
     const params = this.route.snapshot.queryParamMap;
     const code = params.get('code');
-    const legacyToken = params.get('token');
 
     if (code) {
       this.exchangeCodeForToken(code);
-      return;
-    }
-
-    // Fallback pro fluxo antigo (deprecado). Remover após alguns deploys.
-    if (legacyToken) {
-      this.completeLogin(legacyToken);
       return;
     }
 
