@@ -15,6 +15,7 @@ import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import {
   AbstractControl,
   FormBuilder,
+  FormGroup,
   ReactiveFormsModule,
   ValidationErrors,
   ValidatorFn,
@@ -281,7 +282,15 @@ export class VehicleForm implements OnInit {
   protected readonly showIpva = signal(false);
   /** Parcelas que já existem no servidor (edição): só o resumo; nunca são tocadas daqui. */
   protected readonly ipvaExisting = signal<IpvaExistingSummary | null>(null);
-  private ipvaQueue: IpvaDraft[] = [];
+  private readonly ipvaQueue = signal<IpvaDraft[]>([]);
+  /**
+   * Os quatro campos do IPVA só travam o salvar com o bloco aberto e SEM fila pendente: depois
+   * de uma falha parcial o retry reenvia a fila, não o grupo. É a MESMA leitura do `submit()` e
+   * do `*` dos campos — as duas pontas não têm como divergir.
+   */
+  protected readonly ipvaSeriesRequired = computed(
+    () => this.showIpva() && this.ipvaQueue().length === 0,
+  );
 
   /**
    * Campos planos legados (ipvaAmount/ipvaDueDate/ipvaStatus). O backend ainda os aceita e,
@@ -1126,7 +1135,7 @@ export class VehicleForm implements OnInit {
 
   /** O bloco de IPVA só é enviado quando aberto (ou quando sobrou fila de um envio que falhou). */
   protected willSubmitIpva(): boolean {
-    return this.showIpva() || this.ipvaQueue.length > 0;
+    return this.showIpva() || this.ipvaQueue().length > 0;
   }
 
   /** Edição: acha o anexo PHOTO e pede a URL assinada para a miniatura. */
@@ -1360,7 +1369,7 @@ export class VehicleForm implements OnInit {
       this.form.markAllAsTouched();
       this.bannerSource = this.form;
       this.error.set('Verifique os campos destacados e tente novamente.');
-      this.focusFirstInvalid();
+      this.revealAndFocusFirstInvalid(this.form);
       return;
     }
     // Vale tanto na criação quanto na edição: se o usuário abriu o bloco, ele é validado.
@@ -1368,23 +1377,23 @@ export class VehicleForm implements OnInit {
       this.financingForm.markAllAsTouched();
       this.bannerSource = this.financingForm;
       this.error.set('Verifique os campos do financiamento.');
-      this.focusFirstInvalid();
+      this.revealAndFocusFirstInvalid(this.financingForm);
       return;
     }
     if (this.willSubmitInsurance() && this.insuranceForm.invalid) {
       this.insuranceForm.markAllAsTouched();
       this.bannerSource = this.insuranceForm;
       this.error.set('Verifique os campos do seguro.');
-      this.focusFirstInvalid();
+      this.revealAndFocusFirstInvalid(this.insuranceForm);
       return;
     }
 
     // Fila pendente de um envio que falhou: o grupo já foi consumido, não revalida.
-    if (this.showIpva() && this.ipvaQueue.length === 0 && this.ipvaSeries.invalid) {
+    if (this.ipvaSeriesRequired() && this.ipvaSeries.invalid) {
       this.ipvaSeries.markAllAsTouched();
       this.bannerSource = this.ipvaSeries;
       this.error.set('Verifique os campos do IPVA.');
-      this.focusFirstInvalid();
+      this.revealAndFocusFirstInvalid(this.ipvaSeries);
       return;
     }
 
@@ -1487,13 +1496,26 @@ export class VehicleForm implements OnInit {
   }
 
   /**
+   * 1º carro (`?ativacao=1`): campo que trava o salvar nunca fica escondido em "Mais detalhes
+   * depois". Se o controle inválido não está na tela (nada recebeu o foco) e o cartão está
+   * fechado, o cartão abre e o foco vai ao campo. Erro só do GRUPO (ex.: faixa de anos) não
+   * abre nada: ele aparece sob os anos, que estão sempre à vista.
+   */
+  private revealAndFocusFirstInvalid(group: FormGroup): void {
+    if (this.focusFirstInvalid() || !this.compact()) return;
+    if (!Object.values(group.controls).some((control) => control.invalid)) return;
+    this.moreDetails.set(true);
+    afterNextRender(() => this.focusFirstInvalid(), { injector: this.injector });
+  }
+
+  /**
    * Move o foco para o primeiro controle inválido em ordem de documento.
    * Controles ligados por `formControlName` carregam a classe `ng-invalid` no
    * próprio elemento (ou no host `app-primary-input`); placa/chassi/RENAVAM são
    * ligados manualmente (`[value]`/`(input)`) e são resolvidos pelo id + estado
    * do control.
    */
-  private focusFirstInvalid(): void {
+  private focusFirstInvalid(): boolean {
     const manualControls: ReadonlyArray<[string, AbstractControl]> = [
       ['veiculo-plate', this.form.controls.plate],
       ['veiculo-chassis', this.form.controls.chassis],
@@ -1514,6 +1536,7 @@ export class VehicleForm implements OnInit {
       return manual !== undefined && manual[1].invalid;
     });
     target?.focus();
+    return target !== undefined;
   }
 
   /**
@@ -1605,10 +1628,10 @@ export class VehicleForm implements OnInit {
    * reenvia o que faltou. Sequencial e parando na primeira falha.
    */
   private ipvaStep(v: Vehicle): Observable<Vehicle> {
-    if (this.ipvaQueue.length === 0 && this.showIpva()) {
-      this.ipvaQueue = ipvaSeriesFromGroup(this.ipvaSeries) ?? [];
+    if (this.ipvaQueue().length === 0 && this.showIpva()) {
+      this.ipvaQueue.set(ipvaSeriesFromGroup(this.ipvaSeries) ?? []);
     }
-    const pending = [...this.ipvaQueue];
+    const pending = [...this.ipvaQueue()];
     if (pending.length === 0) return of(v);
     return from(pending).pipe(
       concatMap((draft) =>
@@ -1617,7 +1640,7 @@ export class VehicleForm implements OnInit {
           amountCents: draft.amountCents,
         }).pipe(
           tap(() => {
-            this.ipvaQueue = this.ipvaQueue.filter((d) => d !== draft);
+            this.ipvaQueue.update((queue) => queue.filter((d) => d !== draft));
           }),
         ),
       ),
