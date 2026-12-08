@@ -5,36 +5,28 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TourSpotlight } from './tour-spotlight';
 import { TourService } from './tour.service';
-import { TOUR_STEPS, TourStep } from './tour.types';
+import { TOUR_TIPS, TipAction, TourTip } from './tour.types';
 
 /**
- * Dublê do `TourService` com a superfície EXATA que o template consome. O
- * serviço real resolve alvos no DOM com esperas de animação; aqui o interesse é
- * outro — o que o balão renderiza e o que o teclado dispara.
+ * Dublê do `TourService` com a superfície EXATA que o balão consome: a dica aberta, a ação
+ * resolvida e as três saídas.
  */
-function makeTourStub(steps: readonly TourStep[]) {
-  const index = signal(0);
-  const target = signal<HTMLElement | null>(null);
+function makeTourStub(tip: TourTip) {
   return {
-    index,
-    target,
+    target: signal<HTMLElement | null>(null),
     active: signal(true),
-    // `busy` é sinal no serviço real (`tour.service.ts`) e os botões de
-    // navegação o leem no template. Um dublê sem ele explode a renderização.
-    busy: signal(false),
-    total: () => steps.length,
-    currentStep: () => steps[index()] ?? null,
-    isFirst: () => index() === 0,
-    isLast: () => index() === steps.length - 1,
-    next: vi.fn(async () => index.set(index() + 1)),
-    back: vi.fn(async () => index.set(index() - 1)),
-    skip: vi.fn(),
-    // Consumidos fora do template: `abandon` no `onDestroy` (limpeza da
-    // fixture) e `revalidateTarget` no `resize`.
+    tip: signal<TourTip | null>(tip),
+    action: signal<TipAction | null>(tip.anchors[0].action),
+    act: vi.fn(),
+    later: vi.fn(),
+    never: vi.fn(),
+    // Consumidos fora do template: `abandon` no `onDestroy` e `revalidateTarget` no `resize`.
     abandon: vi.fn(),
-    revalidateTarget: vi.fn(async () => undefined),
+    revalidateTarget: vi.fn(),
   };
 }
+
+const RENTALS = TOUR_TIPS.find((t) => t.id === 'rentals')!;
 
 describe('TourSpotlight', () => {
   let fixture: ComponentFixture<TourSpotlight>;
@@ -46,7 +38,7 @@ describe('TourSpotlight', () => {
     anchorEl.textContent = 'Dashboard';
     document.body.appendChild(anchorEl);
 
-    tour = makeTourStub(TOUR_STEPS);
+    tour = makeTourStub(RENTALS);
 
     await TestBed.configureTestingModule({
       imports: [TourSpotlight],
@@ -65,7 +57,7 @@ describe('TourSpotlight', () => {
     expect(dialog()).toBeNull();
   });
 
-  it('monta um diálogo modal rotulado pelo título e descrito pelo corpo do passo', async () => {
+  it('monta um diálogo modal rotulado pelo título e descrito pelo corpo da dica', async () => {
     tour.target.set(anchorEl);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -76,11 +68,11 @@ describe('TourSpotlight', () => {
 
     const titleId = panel?.getAttribute('aria-labelledby');
     const bodyId = panel?.getAttribute('aria-describedby');
-    expect(document.getElementById(titleId ?? '')?.textContent?.trim()).toBe(TOUR_STEPS[0].title);
-    expect(document.getElementById(bodyId ?? '')?.textContent?.trim()).toBe(TOUR_STEPS[0].body);
+    expect(document.getElementById(titleId ?? '')?.textContent?.trim()).toBe(RENTALS.title);
+    expect(document.getElementById(bodyId ?? '')?.textContent?.trim()).toBe(RENTALS.body);
   });
 
-  it('leva o foco para o balão a cada passo, para o leitor de tela anunciar o texto antes dos botões', async () => {
+  it('leva o foco para o balão, para o leitor de tela anunciar o texto antes dos botões', async () => {
     tour.target.set(anchorEl);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -103,7 +95,7 @@ describe('TourSpotlight', () => {
     await fixture.whenStable();
     expect(document.activeElement).toBe(dialog());
 
-    // Concluir/Pular/`Esc` desembocam todos aqui: o tour deixa de estar ativo.
+    // Ação, "Lembrar depois", "Não mostrar mais" e `Esc` desembocam todos aqui.
     tour.active.set(false);
     fixture.detectChanges();
 
@@ -111,7 +103,7 @@ describe('TourSpotlight', () => {
     trigger.remove();
   });
 
-  it('esconde "Voltar" no primeiro passo e chama "Concluir" no último', async () => {
+  it('sem contador: a ação da dica e as duas saídas, nada de "Pular", "Voltar" ou "Próximo"', async () => {
     tour.target.set(anchorEl);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -121,15 +113,31 @@ describe('TourSpotlight', () => {
         .queryAll(By.css('[role="dialog"] button'))
         .map((b) => (b.nativeElement as HTMLElement).textContent?.trim());
 
-    expect(labels()).toEqual(['Pular', 'Próximo']);
+    expect(labels()).toEqual(['Criar aluguel', 'Lembrar depois', 'Não mostrar mais']);
+    expect(dialog()?.textContent).not.toMatch(/\d+ de \d+/);
 
-    tour.index.set(TOUR_STEPS.length - 1);
+    tour.action.set(null);
     fixture.detectChanges();
-
-    expect(labels()).toEqual(['Pular', 'Voltar', 'Concluir']);
+    expect(labels()).toEqual(['Lembrar depois', 'Não mostrar mais']);
   });
 
-  it('Escape pula o tour', async () => {
+  it('cada botão chama a sua saída', async () => {
+    tour.target.set(anchorEl);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const button = (attr: string) =>
+      fixture.debugElement.query(By.css(`[${attr}]`)).nativeElement as HTMLButtonElement;
+    button('data-tip-action').click();
+    button('data-tip-later').click();
+    button('data-tip-never').click();
+
+    expect(tour.act).toHaveBeenCalledOnce();
+    expect(tour.later).toHaveBeenCalledOnce();
+    expect(tour.never).toHaveBeenCalledOnce();
+  });
+
+  it('Escape vale "Lembrar depois"', async () => {
     tour.target.set(anchorEl);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -138,7 +146,8 @@ describe('TourSpotlight', () => {
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
     );
 
-    expect(tour.skip).toHaveBeenCalledOnce();
+    expect(tour.later).toHaveBeenCalledOnce();
+    expect(tour.never).not.toHaveBeenCalled();
   });
 
   /**
@@ -154,7 +163,7 @@ describe('TourSpotlight', () => {
     await fixture.whenStable();
 
     let connectedAoPerguntar: boolean | null = null;
-    tour.revalidateTarget.mockImplementation(async () => {
+    tour.revalidateTarget.mockImplementation(() => {
       connectedAoPerguntar = anchorEl.isConnected;
     });
 

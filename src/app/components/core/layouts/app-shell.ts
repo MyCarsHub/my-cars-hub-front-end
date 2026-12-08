@@ -299,19 +299,18 @@ export class AppShell implements OnInit, OnDestroy {
     });
     effect(() => this.pastDue.hidden.set(this.currentUrl().startsWith('/billing')));
 
-    // Tour guiado: só no dashboard, nunca dentro de `/onboarding` (o wizard
-    // obrigatório) — a checagem de URL cobre os dois casos de uma vez. O
-    // efeito reavalia a cada navegação; a trava de "uma vez por aba" e a
-    // decisão de quem merece ver o tour vivem no próprio serviço.
-    effect(() => {
-      if (!this.currentUrl().startsWith('/dashboard')) return;
-      this.tour.maybeAutoStart();
-    });
+    // Dicas (uma por tela) e Novidades num efeito SÓ, nesta ordem: a dica decide primeiro se
+    // a visita é dela, e enquanto for (procurando a âncora, aberta, ou fechada nesta visita)
+    // as Novidades esperam a próxima navegação. Uma camada por visita (redesenho de 07/12).
+    // Quem merece ver cada dica, e em que tela, vive no próprio serviço.
+    //
     // Novidades do produto: a mais antiga não lida, uma por sessão, no popup de avisos. Fora
     // do onboarding (ainda sem empresa) e fora de `/admin` (lá quem está é o admin da
     // plataforma). Vale para dono, gerente e motorista; o serviço ignora a sessão de suporte.
     effect(() => {
       const url = this.currentUrl();
+      this.tour.onNavigate(url);
+      if (this.tour.holdsOverlays()) return;
       if (url.startsWith('/onboarding') || isAdminAreaUrl(url)) return;
       if (!this.session.isOnboardingCompleted()) return;
       try {
