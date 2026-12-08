@@ -1,0 +1,207 @@
+<app-default-page-layout
+  title="Notas fiscais"
+  description="Uma nota por fatura paga. Emita, anexe o PDF e a locadora recebe por e-mail."
+>
+  <section class="grid grid-cols-2 gap-3" aria-label="Resumo das notas" data-testid="nf-summary">
+    <div
+      app-kpi-card
+      data-testid="nf-kpi-pending"
+      label="Faltam emitir"
+      numberFormat="integer"
+      [anchored]="true"
+      [stagger]="0"
+      [loading]="loading() && !summary()"
+      [value]="summary()?.pendingCount ?? null"
+      [detail]="pendingAmount()"
+    ></div>
+    <div
+      app-kpi-card
+      data-testid="nf-kpi-sent"
+      label="Enviadas no mês"
+      numberFormat="integer"
+      [anchored]="true"
+      [stagger]="1"
+      [loading]="loading() && !summary()"
+      [value]="summary()?.sentThisMonthCount ?? null"
+    ></div>
+  </section>
+
+  <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
+    <app-page-card title="Faturas pagas">
+      <div class="p-3 sm:p-4 space-y-4">
+        <app-pill-tabs
+          [options]="tabs()"
+          [value]="filter()"
+          ariaLabel="Filtrar notas"
+          (selected)="setFilter($event)"
+        />
+
+        @if (error(); as err) {
+          <app-alert-banner variant="error" [message]="err" />
+          <button
+            type="button"
+            class="press min-h-11 rounded-xl bg-surface-sunken px-4 text-sm font-semibold text-fg-body
+                   focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+            data-testid="nf-retry"
+            (click)="reload()"
+          >
+            Tentar novamente
+          </button>
+        } @else {
+          <app-data-list
+            [fit]="true"
+            data-testid="nf-list"
+            [columns]="columns"
+            [rows]="items()"
+            [rowId]="rowId"
+            [loading]="loading() && !list()"
+            [emptyText]="emptyText()"
+            ariaLabel="Faturas de assinatura pagas e a nota fiscal de cada uma"
+            cardsBelow="lg"
+            [rowTarget]="canManage()"
+            [animateRows]="true"
+            [actionsLabel]="actionsLabel"
+            [hasActions]="rowHasActions()"
+            (rowActivate)="onRow($event)"
+          >
+            <ng-template dataListCell="company" let-item>
+              <span class="block font-semibold text-fg break-words whitespace-normal">{{ item.companyName }}</span>
+              <span class="block text-xs font-normal text-fg-subtle whitespace-normal">{{ detail(item) }}</span>
+            </ng-template>
+
+            <ng-template dataListActions let-item>
+              @if (canIssue(item)) {
+                <button type="button" dataListMenuItem="primary" data-testid="nf-act-issue" (click)="openIssue(item)">
+                  {{ item.status === 'CANCELLED' ? 'Emitir a nota de novo' : 'Emitir a nota' }}
+                </button>
+              }
+              @if (hasPdf(item)) {
+                <button type="button" dataListMenuItem data-testid="nf-act-pdf" (click)="openPdf(item)">
+                  Baixar PDF
+                </button>
+              }
+              @if (isLive(item)) {
+                <button type="button" dataListMenuItem data-testid="nf-act-resend" (click)="resend(item)">
+                  <span class="flex flex-col">
+                    <span class="font-semibold text-fg">
+                      Reenviar e-mail
+                    </span>
+                    <small class="text-xs text-fg-subtle">{{ sentLine(item) }}</small>
+                  </span>
+                </button>
+                <button type="button" dataListMenuItem data-testid="nf-act-replace" (click)="askReplace(item)">
+                  <span class="flex flex-col">
+                    <span class="font-semibold text-fg">Trocar o PDF</span>
+                    <small class="text-xs text-fg-subtle">Para nota substituída no Emissor</small>
+                  </span>
+                </button>
+              }
+              @if (invoiceUrl(item); as url) {
+                <a dataListMenuItem data-testid="nf-act-invoice" [href]="url" target="_blank" rel="noopener noreferrer">
+                  <span class="flex flex-col">
+                    <span class="font-semibold text-fg">Ver fatura<span class="sr-only"> (abre o Stripe em nova aba)</span></span>
+                    <small class="text-xs text-fg-subtle">{{ invoiceLine(item) }}</small>
+                  </span>
+                </a>
+              }
+              @if (isLive(item)) {
+                <button type="button" dataListMenuItem="danger" data-testid="nf-act-cancel" (click)="askCancel(item)">
+                  <span class="flex flex-col">
+                    <span class="font-semibold">Marcar como cancelada</span>
+                    <small class="text-xs text-fg-subtle">Cancele antes no Emissor; pede confirmação</small>
+                  </span>
+                </button>
+              }
+            </ng-template>
+          </app-data-list>
+        }
+      </div>
+    </app-page-card>
+
+    @if (wide()) {
+      <aside class="lg:sticky lg:top-6" aria-label="Emitir nota fiscal" data-testid="nf-panel">
+        <section class="flex flex-col gap-4 rounded-3xl bg-surface p-5">
+          @if (selected(); as item) {
+            <div class="flex items-start justify-between gap-3">
+              <h2 class="min-w-0 text-lg font-bold text-fg break-words" data-testid="nf-panel-title">
+                Nota de {{ item.companyName }}
+              </h2>
+              <button
+                type="button"
+                class="press -mr-2 -mt-1 inline-flex size-11 shrink-0 items-center justify-center rounded-full
+                       text-fg-subtle hover:text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                aria-label="Fechar"
+                [disabled]="issueBusy()"
+                data-testid="nf-panel-close"
+                (click)="closeIssue()"
+              >
+                <svg viewBox="0 0 20 20" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round" />
+                </svg>
+              </button>
+            </div>
+            <app-service-invoice-issue
+              [item]="item"
+              [canManage]="canManage()"
+              (busyChange)="issueBusy.set($event)"
+              (finished)="onIssued()"
+            />
+          } @else {
+            <h2 class="text-lg font-bold text-fg">Emitir uma nota</h2>
+            @if (canManage()) {
+              <p class="text-[15px] leading-relaxed text-fg-muted" data-testid="nf-panel-empty">
+                Escolha na lista uma fatura que falta nota. Os dados para o Emissor Nacional aparecem aqui,
+                com o campo para anexar o PDF.
+              </p>
+            } @else {
+              <p class="text-[15px] leading-relaxed text-fg-muted" data-testid="nf-panel-read-only">
+                Só quem gerencia as notas fiscais emite e envia. Aqui você acompanha a lista.
+              </p>
+            }
+          }
+        </section>
+      </aside>
+    } @else {
+      @if (selected(); as item) {
+      <app-bottom-sheet
+        [title]="'Nota de ' + item.companyName"
+        [busy]="issueBusy()"
+        [quietScroll]="true"
+        (closed)="closeIssue()"
+      >
+        <app-service-invoice-issue
+          [item]="item"
+              [canManage]="canManage()"
+          (busyChange)="issueBusy.set($event)"
+          (finished)="onIssued()"
+        />
+      </app-bottom-sheet>
+      }
+    }
+  </div>
+
+  <input
+    #replaceInput
+    type="file"
+    accept="application/pdf,.pdf"
+    class="sr-only"
+    tabindex="-1"
+    aria-hidden="true"
+    data-testid="nf-replace-input"
+    (change)="onReplaceFile($event)"
+  />
+
+  <app-back-link link="/admin" label="Voltar para o painel admin" />
+</app-default-page-layout>
+
+<app-confirm-dialog
+  [open]="cancelling() !== null"
+  title="Marcar como cancelada?"
+  [message]="cancelMessage()"
+  confirmLabel="Marcar como cancelada"
+  cancelLabel="Manter a nota"
+  variant="danger"
+  [busy]="cancelBusy()"
+  (confirmed)="confirmCancel()"
+  (cancelled)="dismissCancel()"
+/>

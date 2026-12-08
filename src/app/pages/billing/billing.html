@@ -24,6 +24,14 @@
     </div>
   }
 
+  <!-- Nota fiscal: sem endereço no cadastro a nota das faturas não pode ser emitida. -->
+  @if (companyAddressMissing()) {
+    <div role="status" class="notice warn col" data-testid="billing-address-missing">
+      <p>Complete o endereço da empresa para receber a nota fiscal das suas faturas.</p>
+      <a routerLink="/configuracoes/contato" class="link self-start" data-testid="billing-address-link">Completar o endereço</a>
+    </div>
+  }
+
   <!-- Só falhas de CARGA; falhas de ação ficam onde a ação está. -->
   @if (error(); as loadError) {
     <app-alert-banner variant="error" [message]="loadError" class="block mb-4" />
@@ -324,15 +332,32 @@
 
   <ng-template #invoiceRows let-list>
     @for (inv of list; track inv.ref) {
-      <button type="button" appListRow class="row" (click)="openInvoice(inv)" [attr.aria-label]="'Fatura de ' + invoiceDate(inv) + ', ' + invoiceAmount(inv) + ', ' + invoiceStatus(inv)">
-        <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>
-        <span class="t"><b>{{ invoiceDate(inv) }}</b>
-          @if (inv.status === 'OPEN') { <span class="inv-chip"><app-status-chip tone="orange" size="sm">Em aberto</app-status-chip></span> }
-          @else { <small>{{ invoiceStatus(inv) }}</small> }
-        </span>
-        <span class="v inv-amt">{{ invoiceAmount(inv) }}</span>
-        <svg class="chev" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>
-      </button>
+      @if (inv.serviceInvoiceAvailable) {
+        <!-- Com nota: a linha abre a fatura e o botão "Nota" fica ao lado (botão não vai dentro de botão). -->
+        <div appListRow class="row inv-has-note" data-testid="inv-row-note">
+          <button type="button" class="inv-open" (click)="openInvoice(inv)" [attr.aria-label]="'Fatura de ' + invoiceDate(inv) + ', ' + invoiceAmount(inv) + ', ' + invoiceStatus(inv)">
+            <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>
+            <span class="t"><b>{{ invoiceDate(inv) }}</b><small>{{ invoiceStatus(inv) }}</small></span>
+          </button>
+          <span class="inv-note-end">
+            <span class="v inv-amt">{{ invoiceAmount(inv) }}</span>
+            <button type="button" class="nfl" (click)="openServiceInvoice(inv)" [attr.aria-label]="'Baixar nota fiscal de ' + invoiceDate(inv)" data-testid="inv-note">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+              Nota
+            </button>
+          </span>
+        </div>
+      } @else {
+        <button type="button" appListRow class="row" (click)="openInvoice(inv)" [attr.aria-label]="'Fatura de ' + invoiceDate(inv) + ', ' + invoiceAmount(inv) + ', ' + invoiceStatus(inv)">
+          <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>
+          <span class="t"><b>{{ invoiceDate(inv) }}</b>
+            @if (inv.status === 'OPEN') { <span class="inv-chip"><app-status-chip tone="orange" size="sm">Em aberto</app-status-chip></span> }
+            @else { <small>{{ invoiceStatus(inv) }}</small> }
+          </span>
+          <span class="v inv-amt">{{ invoiceAmount(inv) }}</span>
+          <svg class="chev" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>
+        </button>
+      }
     }
   </ng-template>
 
@@ -357,13 +382,21 @@
                 <td><app-status-chip size="sm" [tone]="invoiceChip(inv).cls | billingChipTone">{{ invoiceChip(inv).label }}</app-status-chip></td>
                 <td class="r mono">{{ invoiceAmount(inv) }}</td>
                 <td class="r">
-                  @if (canPayRow(inv)) {
-                    <button type="button" class="btn primary sm" (click)="payNow()" data-testid="inv-pay">Pagar</button>
-                  } @else if (inv.pdfUrl || inv.hostedUrl) {
-                    <button type="button" class="icbtn" (click)="openInvoice(inv)" [attr.aria-label]="'Abrir fatura de ' + invoiceDate(inv)">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
-                    </button>
-                  }
+                  <span class="inv-acts">
+                    @if (inv.serviceInvoiceAvailable) {
+                      <button type="button" class="nfl" (click)="openServiceInvoice(inv)" [attr.aria-label]="'Baixar nota fiscal de ' + invoiceDate(inv)" data-testid="inv-note-desk">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+                        Nota
+                      </button>
+                    }
+                    @if (canPayRow(inv)) {
+                      <button type="button" class="btn primary sm" (click)="payNow()" data-testid="inv-pay">Pagar</button>
+                    } @else if (inv.pdfUrl || inv.hostedUrl) {
+                      <button type="button" class="icbtn" (click)="openInvoice(inv)" [attr.aria-label]="'Abrir fatura de ' + invoiceDate(inv)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+                      </button>
+                    }
+                  </span>
                 </td>
               </tr>
             }

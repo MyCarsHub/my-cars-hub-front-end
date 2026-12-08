@@ -95,6 +95,14 @@ export const ADMIN_MENU: readonly AdminMenuGroup[] = [
         capability: 'ver',
       },
       {
+        // Uma NFS-e por fatura de assinatura paga; o servidor exige ADMIN como em /admin/billing.
+        id: 'service-invoices',
+        label: 'Notas fiscais',
+        route: '/admin/notas-fiscais',
+        icon: 'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5',
+        capability: 'ver',
+      },
+      {
         id: 'coupons',
         label: 'Cupons',
         route: '/admin/cupons',

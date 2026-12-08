@@ -1,0 +1,199 @@
+<p class="text-[15px] leading-relaxed text-fg-muted" data-testid="nf-issue-lead">
+  Fatura de {{ paidDay() }} paga. Copie os dados no Emissor Nacional, emita e anexe o PDF aqui.
+</p>
+
+@if (addressMissing()) {
+  <p
+    role="status"
+    class="rounded-2xl bg-amber-100 px-4 py-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200"
+    data-testid="nf-missing-address"
+  >
+    <b class="font-semibold">Falta o endereço da empresa.</b> A locadora precisa completar o endereço
+    no cadastro antes de a nota ser emitida. Enviar e salvar ficam desligados até lá.
+  </p>
+}
+
+<h3 class="text-xs font-bold uppercase tracking-wider text-fg-subtle">1. Dados para o Emissor</h3>
+
+@if (loadError(); as err) {
+  <app-alert-banner variant="error" [message]="err" />
+  <button
+    type="button"
+    class="press min-h-12 self-start rounded-xl border border-edge px-5 text-base font-semibold text-fg
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+    data-testid="nf-issue-retry"
+    (click)="retry()"
+  >
+    Tentar de novo
+  </button>
+} @else if (loading()) {
+  <div class="flex flex-col gap-2" aria-busy="true" aria-label="Carregando os dados da nota">
+    @for (i of [0, 1, 2, 3]; track i) {
+      <div class="h-[60px] rounded-2xl bg-canvas animate-pulse motion-reduce:animate-none"></div>
+    }
+  </div>
+} @else {
+  <div class="flex flex-col gap-2" data-testid="nf-issue-fields">
+    @for (f of fields(); track f.key) {
+      <div
+        class="flex min-h-[60px] items-center gap-3 rounded-2xl py-2.5 pl-4 pr-2.5"
+        [class]="f.missing ? 'bg-amber-100 dark:bg-amber-500/10' : 'bg-canvas'"
+        [attr.data-testid]="'nf-field-' + f.key"
+      >
+        <span class="min-w-0 flex-1">
+          <span class="block text-[12.5px] font-semibold text-fg-subtle">{{ f.label }}</span>
+          <b
+            class="block text-[15px] font-semibold leading-snug [overflow-wrap:anywhere]"
+            [class]="f.missing ? 'text-amber-800 dark:text-amber-200' : 'text-fg'"
+            [class.tabular-nums]="f.mono"
+          >{{ f.value }}</b>
+        </span>
+        @if (f.copy) {
+          <button
+            type="button"
+            class="press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-surface px-3 text-[13.5px]
+                   font-semibold text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+            [attr.aria-label]="'Copiar ' + f.label"
+            [attr.data-testid]="'nf-copy-' + f.key"
+            (click)="copy(f)"
+          >
+            @if (copied() === f.key) {
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
+              Copiado
+            } @else {
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" />
+              </svg>
+              Copiar
+            }
+          </button>
+        }
+      </div>
+    }
+  </div>
+  <p class="sr-only" aria-live="polite">{{ copied() ? 'Copiado.' : '' }}</p>
+}
+
+<a
+  [href]="emissorUrl"
+  target="_blank"
+  rel="noopener noreferrer"
+  class="press flex min-h-12 items-center justify-center gap-2 rounded-xl border border-edge px-5 text-base
+         font-semibold text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+  data-testid="nf-emissor-link"
+>
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+  </svg>
+  Abrir o Emissor Nacional
+  <span class="sr-only">(abre em nova aba)</span>
+</a>
+
+<!-- Anexar, enviar e salvar pedem `nota_fiscal.gerir` (o servidor confere de novo). -->
+@if (canManage()) {
+  <h3 class="mt-1.5 text-xs font-bold uppercase tracking-wider text-fg-subtle">2. Anexar a nota</h3>
+
+  <label
+    [attr.for]="inputId"
+    class="flex cursor-pointer items-center gap-3 rounded-2xl border-[1.5px] bg-canvas px-3.5 py-4
+           has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-400"
+    [class]="file() ? 'border-solid border-emerald-500' : 'border-dashed border-edge'"
+    data-testid="nf-upload"
+  >
+    <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-surface text-fg" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" />
+      </svg>
+    </span>
+    <span class="min-w-0 flex-1">
+      @if (file(); as f) {
+        <b class="block truncate text-[15px] font-semibold text-fg" data-testid="nf-file-name">{{ f.name }}</b>
+        <small class="block text-[13.5px] text-fg-muted">{{ fileDetail() }}</small>
+      } @else {
+        <b class="block text-[15px] font-semibold text-fg">Anexar o PDF da nota</b>
+        <small class="block text-[13.5px] text-fg-muted">Escolha o arquivo baixado do Emissor</small>
+      }
+    </span>
+    @if (file()) {
+      <span class="inline-flex h-10 shrink-0 items-center rounded-xl bg-surface px-3 text-[13.5px] font-semibold text-fg">
+        Trocar
+      </span>
+    }
+    <input
+      [id]="inputId"
+      type="file"
+      accept="application/pdf,.pdf"
+      class="sr-only"
+      [attr.aria-describedby]="fileError() ? inputId + '-err' : null"
+      data-testid="nf-file-input"
+      (change)="onFile($event)"
+    />
+  </label>
+  @if (fileError(); as msg) {
+    <p [id]="inputId + '-err'" class="text-sm text-rose-700 dark:text-rose-300" data-testid="nf-file-error">{{ msg }}</p>
+  }
+
+  <label [attr.for]="numberId" class="flex flex-col gap-1">
+    <span class="text-sm font-medium text-fg-muted">Número da nota (opcional)</span>
+    <input
+      [id]="numberId"
+      type="text"
+      inputmode="numeric"
+      autocomplete="off"
+      maxlength="20"
+      placeholder="Ex.: 15"
+      [value]="noteNumber()"
+      (input)="onNumber($event)"
+      data-testid="nf-number"
+      class="min-h-12 w-full rounded-xl border border-edge-field bg-surface px-3 text-base text-fg tabular-nums
+             focus:outline-none focus:ring-2 focus:ring-primary-400"
+    />
+  </label>
+
+  @if (data()) {
+    @if (recipient(); as to) {
+      <p class="flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300" data-testid="nf-recipient">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
+        <span class="min-w-0 [overflow-wrap:anywhere]">Vai para {{ to }}</span>
+      </p>
+    } @else {
+      <p class="rounded-2xl bg-amber-100 px-4 py-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200" data-testid="nf-no-recipient">
+        A empresa não tem e-mail cadastrado. Salve sem enviar e mande a nota você mesmo.
+      </p>
+    }
+  }
+
+  @if (saveError(); as msg) {
+    <app-alert-banner variant="error" [message]="msg" data-testid="nf-save-error" />
+  }
+
+  <div class="grid gap-2.5">
+    <button
+      type="button"
+      class="press min-h-12 rounded-xl bg-primary-500 px-5 text-base font-semibold text-white hover:bg-primary-600
+             disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+      [disabled]="!canSend()"
+      data-testid="nf-send"
+      (click)="submit(true)"
+    >
+      {{ saving() === 'send' ? 'Enviando…' : 'Enviar para a locadora' }}
+    </button>
+    <button
+      type="button"
+      class="press min-h-12 rounded-xl border border-edge px-5 text-base font-semibold text-fg hover:bg-surface-muted
+             disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+      [disabled]="!canSave()"
+      data-testid="nf-save"
+      (click)="submit(false)"
+    >
+      {{ saving() === 'save' ? 'Salvando…' : 'Salvar sem enviar' }}
+    </button>
+  </div>
+} @else {
+  <p class="text-sm text-fg-muted" data-testid="nf-read-only">Só quem gerencia as notas fiscais anexa e envia.</p>
+}

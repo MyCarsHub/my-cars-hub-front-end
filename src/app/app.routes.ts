@@ -1135,6 +1135,15 @@ export const routes: Routes = [
                                 data: { pageTitle: 'Assinaturas' },
                             },
                             {
+                                // NFS-e da assinatura (fase 1, manual); o servidor exige ADMIN.
+                                path: 'notas-fiscais',
+                                loadComponent: () =>
+                                    import(
+                                        './pages/admin/service-invoices/admin-service-invoices'
+                                    ).then((m) => m.AdminServiceInvoices),
+                                data: { pageTitle: 'Notas fiscais' },
+                            },
+                            {
                                 // Lista para quem le; criar e desativar exigem cupom.gerir.
                                 path: 'cupons',
                                 loadComponent: () =>
