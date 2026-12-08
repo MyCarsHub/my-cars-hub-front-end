@@ -979,11 +979,7 @@ export class RentalForm implements OnInit {
     // Asaas está conectada (e desligada quando não está). Rascunho restaurado e chave já mexida
     // vencem o padrão. Nada aqui muda o fluxo do Asaas: é só o valor inicial da chave.
     this.asaasService.load().subscribe({
-      next: () => {
-        if (id || this.draftRestored()) return;
-        const automatic = this.form.controls.automaticCharge;
-        if (!automatic.dirty) automatic.setValue(this.asaasConnected());
-      },
+      next: () => this.applyAsaasDefault(),
       error: (err: HttpErrorResponse) => this.apiErrors.claim(err),
     });
 
@@ -1257,6 +1253,22 @@ export class RentalForm implements OnInit {
     if (this.hasContractTemplate()) {
       this.form.controls.useContractTemplate.setValue(true);
     }
+    // O formulário em branco volta com os MESMOS padrões do cadastro, o do Asaas incluído.
+    this.applyAsaasDefault();
+  }
+
+  /**
+   * Onboarding v2 (07/12): no cadastro, "Cobrança automática" começa ligada com o Asaas conectado
+   * e desligada sem ele. Nunca vale na edição (o aluguel já tem o seu valor), nem sobre um rascunho
+   * restaurado (a escolha salva vence), nem sobre a chave que a pessoa já mexeu, nem antes de o
+   * status do Asaas chegar.
+   */
+  private applyAsaasDefault(): void {
+    if (this.editingId() !== null || this.draftRestored()) return;
+    if (this.asaasStatus() === null) return;
+    const automatic = this.form.controls.automaticCharge;
+    if (automatic.dirty) return;
+    automatic.setValue(this.asaasConnected());
   }
 
   /** Saída intencional do fluxo — o rascunho não deve sobreviver. */
