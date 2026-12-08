@@ -146,7 +146,9 @@ describe('Company switcher', () => {
     sessionStorage.clear();
   });
 
-  it('is hidden with one membership and no invites: the header is not a button', async () => {
+  // Onboarding not completed in this fixture, so "Adicionar locadora" is not offered either
+  // (company-switcher.add-company.spec.ts covers the OWNER/MANAGER with one company).
+  it('is hidden with one membership, no invites and nothing to add: the header is not a button', async () => {
     startAs('co-alfa', 'OWNER', [alfa]);
     await mount();
     layout.ensureMembershipsLoaded();
