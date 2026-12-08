@@ -12,6 +12,13 @@ export interface OnboardingState {
   step: number;
   isCompleted: boolean;
   data: OnboardingData;
+  /**
+   * Name of the user's Google account, for the name prefill and the "Veio da sua conta
+   * Google." hint. `null` when the account has no Google identity or no name: then the field
+   * starts empty and nothing claims Google. Never stored in `data`; it only becomes the
+   * user's name if they keep it and the form sends it as `data.name`.
+   */
+  googleName?: string | null;
 }
 
 export interface OnboardingStepPayload {

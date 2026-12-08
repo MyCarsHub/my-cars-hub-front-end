@@ -35,7 +35,7 @@ const PHONE_PATTERN = /^\(?\d{2}\)?\s?9?\d{4}-?\d{4}$|^\d{10,11}$/;
  * their validators, masks and the shape of what they emitted, so the backend receives the
  * exact same payload.
  *
- * The name comes from the Google profile the session already holds (`googleName`) when the
+ * The name comes from the Google account (`googleName` of `GET /onboarding`) when the
  * onboarding row has none yet.
  *
  * CNPJ has been alphanumeric since July 2026 (12 alphanumeric positions + 2 numeric check
@@ -186,7 +186,7 @@ const PHONE_PATTERN = /^\(?\d{2}\)?\s?9?\d{4}-?\d{4}$|^\d{10,11}$/;
 })
 export class StepAccount implements OnInit {
   readonly initialData = input<OnboardingData>({});
-  /** Name of the Google profile (`/auth/me` at sign-in), used when the row has none. */
+  /** `googleName` of `GET /onboarding`, used when the row has no name yet. Empty = none. */
   readonly googleName = input<string>('');
   readonly formChange = output<Partial<OnboardingData>>();
   readonly isValid = output<boolean>();

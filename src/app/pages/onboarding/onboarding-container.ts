@@ -141,10 +141,11 @@ export class OnboardingContainer implements OnInit {
   });
 
   /**
-   * Name of the Google profile. `/oauth-success` runs `/auth/me` before sending a new user
-   * here, and the temporary token's name is the Google one, so the session already has it.
+   * Name of the Google account, from `GET /onboarding` (`googleName`). The back-end answers
+   * `null` for an account without a Google identity, so a local account never sees its name
+   * presented as Google's: the field starts empty and there is no hint.
    */
-  protected readonly googleName = this.session.getItem('name') ?? '';
+  protected readonly googleName = computed(() => this.svc.state().googleName ?? '');
 
   /** Accumulated form data — what the account form emitted last. */
   private readonly pendingData = signal<OnboardingData>({});

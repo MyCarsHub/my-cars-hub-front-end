@@ -36,6 +36,8 @@ const FINISH_OK = { token: 'jwt', companyId: 'c-1', companyName: 'Locadora Alfa'
 
 interface Options {
   data?: OnboardingData;
+  /** `googleName` of `GET /onboarding`. */
+  googleName?: string | null;
   sessionName?: string | null;
   intent?: string | null;
   accessStatus?: AccessStatus | null;
@@ -78,6 +80,12 @@ function render(options: Options = {}) {
           checkingCnpj,
           loadError: signal<string | null>(null),
           formData: signal(data),
+          state: signal({
+            step: 1,
+            isCompleted: false,
+            data,
+            googleName: options.googleName ?? null,
+          } as OnboardingState),
           loadState: vi
             .fn()
             .mockReturnValue(of({ step: 1, isCompleted: false, data } as OnboardingState)),
@@ -215,11 +223,22 @@ describe('OnboardingContainer — a tela "Criar sua conta"', () => {
     );
   });
 
-  it('preenche o nome com o do Google que a sessão já tem', () => {
-    const r = render({ data: {}, sessionName: 'Marcos Silva' });
+  it('preenche o nome com o googleName que o back-end devolve', () => {
+    const r = render({ data: {}, googleName: 'Marcos Silva' });
 
     expect(accountForm(r)?.get('name')?.value).toBe('Marcos Silva');
     expect(squash(r.host.textContent)).toContain('Veio da sua conta Google.');
+  });
+
+  /**
+   * O back-end devolve `googleName: null` para conta sem identidade Google: o nome da
+   * sessão (de `/auth/me`) não pode ser apresentado como "da sua conta Google".
+   */
+  it('googleName null: campo vazio e sem dica, mesmo com nome na sessão', () => {
+    const r = render({ data: {}, googleName: null, sessionName: 'Conta Local' });
+
+    expect(accountForm(r)?.get('name')?.value).toBe('');
+    expect(squash(r.host.textContent)).not.toContain('Veio da sua conta Google.');
   });
 
   it('com campo faltando, anuncia o motivo e não chama nada', () => {

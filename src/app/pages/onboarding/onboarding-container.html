@@ -85,7 +85,7 @@
       @switch (phase()) {
       @case ('account') {
       <div class="step-animate-forward">
-        <app-step-account [initialData]="formData()" [googleName]="googleName"
+        <app-step-account [initialData]="formData()" [googleName]="googleName()"
           (formChange)="onStepFormChange($event)" (isValid)="onStepValidityChange($event)" />
       </div>
       }
