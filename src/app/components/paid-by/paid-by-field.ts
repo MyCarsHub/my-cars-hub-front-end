@@ -1,4 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ViewEncapsulation,
+  computed,
+  input,
+} from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
 import { map, startWith, switchMap } from 'rxjs';
@@ -30,6 +36,20 @@ const OPTIONS: readonly SegmentedToggleOption<ExpensePaidBy>[] = EXPENSE_PAID_BY
   activeShadow: ACTIVE_SHADOW,
 }));
 
+/**
+ * Tom `brand`: o mesmo seletor da Frequência do Novo aluguel — pílula marcada em laranja
+ * sólido com texto branco, que aparece igual nos dois temas. O neutro de cima usa
+ * `--color-surface`, que no escuro é a mesma cor do card (a opção marcada sumia).
+ */
+const BRAND_OPTIONS: readonly SegmentedToggleOption<ExpensePaidBy>[] = EXPENSE_PAID_BY_VALUES.map(
+  (value) => ({
+    value,
+    label: EXPENSE_PAID_BY_LABELS[value],
+    activeBackground: 'var(--color-primary-500)',
+    activeShadow: 'none',
+  }),
+);
+
 let nextId = 0;
 
 /**
@@ -43,25 +63,67 @@ let nextId = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [SegmentedToggle],
   host: { class: 'block' },
+  // Sem encapsulamento: as regras do tom `brand` alcançam o trilho do `app-segmented-toggle`
+  // (outra view). Ficam presas à classe `paid-by-seg`, que só o tom `brand` usa.
+  encapsulation: ViewEncapsulation.None,
+  // Mesmos valores do `.rc-seg` do Novo aluguel (rental-create/cards/card-form.css):
+  // três partes do mesmo tamanho, cantos de 12px no trilho e 9px na pílula.
+  styles: `
+    .paid-by-seg { display: block; }
+    .paid-by-seg [role='radiogroup'] {
+      display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; border-radius: 12px; padding: 4px;
+    }
+    .paid-by-seg [role='radio'] { justify-content: center; border-radius: 9px; padding-inline: 4px; }
+  `,
   template: `
-    <p class="block text-sm font-medium text-fg-soft mb-1.5" [id]="labelId">Quem pagou?</p>
-    <app-segmented-toggle
-      class="w-full sm:w-auto"
-      [options]="options"
-      [value]="value()"
-      [ariaLabelledby]="labelId"
-      activeClass="text-fg"
-      textClass="text-base"
-      (selectionChange)="select($event)"
-    />
-    <p class="text-xs text-fg-muted mt-1">{{ hint() }}</p>
+    @if (!labelledby()) {
+      <p class="block text-sm font-medium text-fg-soft mb-1.5" [id]="labelId">Quem pagou?</p>
+    }
+    @if (tone() === 'brand') {
+      <app-segmented-toggle
+        class="paid-by-seg"
+        data-testid="paid-by"
+        [options]="brandOptions"
+        [value]="value()"
+        [ariaLabelledby]="groupLabelledby()"
+        containerClass="border border-edge-field"
+        activeClass="text-white"
+        inactiveClass="text-fg-muted hover:text-fg"
+        textClass="text-base"
+        (selectionChange)="select($event)"
+      />
+      <p class="text-sm text-fg-subtle mt-1">{{ hint() }}</p>
+    } @else {
+      <app-segmented-toggle
+        class="w-full sm:w-auto"
+        [options]="options"
+        [value]="value()"
+        [ariaLabelledby]="groupLabelledby()"
+        activeClass="text-fg"
+        textClass="text-base"
+        (selectionChange)="select($event)"
+      />
+      <p class="text-xs text-fg-muted mt-1">{{ hint() }}</p>
+    }
   `,
 })
 export class PaidByField {
   readonly control = input.required<FormControl<ExpensePaidBy>>();
+  /**
+   * `neutral` (padrão) é o de sempre, usado em multa e sinistro. `brand` é o da manutenção
+   * (canvas de 08/12): o seletor laranja da Frequência do Novo aluguel.
+   */
+  readonly tone = input<'neutral' | 'brand'>('neutral');
+  /**
+   * Id de um título que já diz "Quem pagou?" (o card da manutenção). Com ele, o rótulo
+   * próprio some e o grupo é nomeado por esse título.
+   */
+  readonly labelledby = input<string | null>(null);
 
   protected readonly options = OPTIONS;
+  protected readonly brandOptions = BRAND_OPTIONS;
   protected readonly labelId = `paid-by-label-${++nextId}`;
+  protected readonly groupLabelledby = computed(() => this.labelledby() ?? this.labelId);
 
   protected readonly value = toSignal(
     toObservable(this.control).pipe(
