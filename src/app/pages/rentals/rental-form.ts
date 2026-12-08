@@ -100,6 +100,7 @@ import { DriverListItem } from '../../types/driver.types';
 import { formatPlate } from '../../utils/display-format';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
+import { onboardingNextState } from '../../components/onboarding-path/onboarding-path';
 
 const CONTACT_STILL_INCOMPLETE_COPY =
   'Os dados de contato da locadora ainda estão incompletos. Confira em Configurações > Dados de contato e tente de novo.';
@@ -965,6 +966,16 @@ export class RentalForm implements OnInit {
     // segundo round-trip.
     if (!id) this.restoreDraft();
 
+    // Como no Novo aluguel em uma página: o "Novo aluguel" do carro chega com `?vehicleId=` e o
+    // "Criar aluguel" do motorista com `?driverId=`, e eles já vêm escolhidos. O rascunho vence.
+    if (!id && !this.draftRestored()) {
+      const query = this.route.snapshot.queryParamMap;
+      const vehicleId = query?.get('vehicleId');
+      const driverId = query?.get('driverId');
+      if (vehicleId) this.form.controls.vehicleId.setValue(vehicleId);
+      if (driverId) this.form.controls.driverId.setValue(driverId);
+    }
+
     this.loadPickers();
 
     // Load Asaas integration status so we can show a warning when the user
@@ -973,7 +984,12 @@ export class RentalForm implements OnInit {
     // asaasStatus() null, o que o template não distingue de "não configurada" e
     // que produzia o diálogo bloqueante sobre uma integração saudável para todo
     // usuário abaixo de MANAGER.
+    //
+    // Onboarding v2 (07/12): no cadastro, "Cobrança automática" já vem LIGADA quando a conta
+    // Asaas está conectada (e desligada quando não está). Rascunho restaurado e chave já mexida
+    // vencem o padrão. Nada aqui muda o fluxo do Asaas: é só o valor inicial da chave.
     this.asaasService.load().subscribe({
+      next: () => this.applyAsaasDefault(),
       error: (err: HttpErrorResponse) => this.apiErrors.claim(err),
     });
 
@@ -1247,6 +1263,22 @@ export class RentalForm implements OnInit {
     if (this.hasContractTemplate()) {
       this.form.controls.useContractTemplate.setValue(true);
     }
+    // O formulário em branco volta com os MESMOS padrões do cadastro, o do Asaas incluído.
+    this.applyAsaasDefault();
+  }
+
+  /**
+   * Onboarding v2 (07/12): no cadastro, "Cobrança automática" começa ligada com o Asaas conectado
+   * e desligada sem ele. Nunca vale na edição (o aluguel já tem o seu valor), nem sobre um rascunho
+   * restaurado (a escolha salva vence), nem sobre a chave que a pessoa já mexeu, nem antes de o
+   * status do Asaas chegar.
+   */
+  private applyAsaasDefault(): void {
+    if (this.editingId() !== null || this.draftRestored()) return;
+    if (this.asaasStatus() === null) return;
+    const automatic = this.form.controls.automaticCharge;
+    if (automatic.dirty) return;
+    automatic.setValue(this.asaasConnected());
   }
 
   /** Saída intencional do fluxo — o rascunho não deve sobreviver. */
@@ -1676,13 +1708,15 @@ export class RentalForm implements OnInit {
         // Parte das cobranças pode não ter sido criada no Asaas: o aluguel existe,
         // então o usuário vai ao detalhe e o aviso viaja junto. Sem falha, a
         // navegação é a de sempre.
+        // O `state` do onboarding v2 vai sempre: no 1º aluguel da empresa o detalhe mostra o
+        // cartão de caminho completo (OnbUnProxAluguel); nos outros, nada.
         const sync = r.chargeSync;
         if (sync && sync.failed > 0) {
           this.router.navigate(['/alugueis', r.id], {
-            state: { [RENTAL_CHARGE_SYNC_STATE_KEY]: sync },
+            state: { ...onboardingNextState(), [RENTAL_CHARGE_SYNC_STATE_KEY]: sync },
           });
         } else {
-          this.router.navigate(['/alugueis', r.id]);
+          this.router.navigate(['/alugueis', r.id], { state: onboardingNextState() });
         }
       },
       error: (err: HttpErrorResponse) => {

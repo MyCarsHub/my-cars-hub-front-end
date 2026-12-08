@@ -138,7 +138,11 @@
               <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
             </svg>
           </div>
-          <p class="text-sm text-fg-subtle">Nenhum motorista encontrado com esses filtros.</p>
+          @if (hasFilters()) {
+            <p class="text-sm text-fg-subtle" data-testid="drivers-empty">Nenhum motorista encontrado com esses filtros.</p>
+          } @else {
+            <p class="text-sm text-fg-subtle" data-testid="drivers-empty">Nenhum motorista cadastrado.</p>
+          }
           <a routerLink="/motoristas/novo"
             class="inline-flex items-center gap-2 text-sm font-medium text-primary-700 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-400">
             Cadastrar primeiro motorista

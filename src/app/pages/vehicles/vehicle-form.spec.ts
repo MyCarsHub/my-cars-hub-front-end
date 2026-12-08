@@ -735,7 +735,7 @@ describe('VehicleForm — documentos no cadastro', () => {
     expect(uploadDocument.mock.calls[0]).toEqual([NEW_ID, 'CRLV', crlvFile]);
     expect(uploadDocument.mock.calls[1]).toEqual([NEW_ID, 'OTHER', fotoFile]);
     expect(notifySuccess).toHaveBeenCalledWith('2 documentos anexados ao veículo.');
-    expect(navigate).toHaveBeenCalledWith(['/veiculos', NEW_ID]);
+    expect(navigate).toHaveBeenCalledWith(['/veiculos', NEW_ID], { state: { onboardingNextStep: true } });
   });
 
   it('falha de um upload mantém o veículo criado e o reenvio sobe SÓ o que faltou', () => {
@@ -778,7 +778,7 @@ describe('VehicleForm — documentos no cadastro', () => {
     expect(update.mock.calls[0][0]).toBe(NEW_ID);
     expect(uploadDocument).toHaveBeenCalledTimes(3);
     expect(uploadDocument.mock.calls[2]).toEqual([NEW_ID, 'OTHER', fotoFile]);
-    expect(navigate).toHaveBeenCalledWith(['/veiculos', NEW_ID]);
+    expect(navigate).toHaveBeenCalledWith(['/veiculos', NEW_ID], { state: { onboardingNextStep: true } });
   });
 
   /**
@@ -1050,7 +1050,7 @@ describe('VehicleForm — valor total do veículo (FEAT-0059)', () => {
 
     expect(create).toHaveBeenCalledTimes(1);
     expect(create.mock.calls[0][0]).toMatchObject({ purchasePrice: 4_500_050 });
-    expect(navigate).toHaveBeenCalledWith(['/veiculos', 'veh-novo']);
+    expect(navigate).toHaveBeenCalledWith(['/veiculos', 'veh-novo'], { state: { onboardingNextStep: true } });
   });
 
   it('cadastro: campo vazio vai como null, nunca 0', async () => {
@@ -1388,31 +1388,102 @@ describe('VehicleForm — gate de ativação (FEAT-0080)', () => {
     });
   }
 
-  it('mostra a faixa com "Pular por enquanto" sob ?ativacao=1 — e só aí', () => {
-    const withBanner = render(true);
-    const banner = withBanner.fixture.nativeElement.querySelector('[data-activation-notice]');
-    expect(banner).not.toBeNull();
-    expect(banner?.textContent).toContain('Cadastre seu primeiro veículo para destravar o painel.');
-    expect(banner?.textContent).toContain('Pular por enquanto');
+  it('sob ?ativacao=1 mostra a barra "Passo 2 de 4" (OnbUnCarro) — e só aí', () => {
+    const withBar = render(true);
+    const bar = withBar.fixture.nativeElement.querySelector('[data-activation-notice]') as HTMLElement;
+    expect(bar).not.toBeNull();
+    expect(bar.textContent).toContain('Passo 2 de 4');
+    expect(bar.textContent).toContain('Cadastrar o 1º carro');
+    expect(bar.getAttribute('role')).toBe('progressbar');
+    expect(bar.getAttribute('aria-valuetext')).toBe('Passo 2 de 4: Cadastrar o 1º carro');
+    expect(bar.querySelectorAll('i.done').length).toBe(1);
+    expect(bar.querySelectorAll('i.current').length).toBe(1);
+    // A faixa azul antiga saiu.
+    expect(withBar.fixture.nativeElement.textContent).not.toContain(
+      'Cadastre seu primeiro veículo para destravar o painel.',
+    );
 
     const without = render(false);
     expect(without.fixture.nativeElement.querySelector('[data-activation-notice]')).toBeNull();
   });
 
-  it('"Pular por enquanto" registra o pulo (senão o gate devolve para cá) e navega ao dashboard', () => {
+  it('"Pular por enquanto" ocupa o lugar do Cancelar: registra o pulo e vai ao dashboard', () => {
     const { fixture, navigate } = render(true);
+    const el = fixture.nativeElement as HTMLElement;
 
-    const skipBtn = Array.from(
-      fixture.nativeElement.querySelectorAll(
-        '[data-activation-notice] button',
-      ) as NodeListOf<HTMLButtonElement>,
-    ).find((b) => b.textContent?.includes('Pular por enquanto'));
-    expect(skipBtn).toBeTruthy();
-    skipBtn!.click();
+    const buttons = Array.from(el.querySelectorAll('button')) as HTMLButtonElement[];
+    expect(buttons.some((b) => b.textContent?.trim() === 'Cancelar')).toBe(false);
+    const skipBtn = el.querySelector('[data-activation-skip]') as HTMLButtonElement;
+    expect(skipBtn.textContent?.trim()).toBe('Pular por enquanto');
+    skipBtn.click();
 
     expect(skip).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith(['/dashboard']);
     expect(create).not.toHaveBeenCalled();
+  });
+
+  it('fora do 1º carro o "Cancelar" continua e volta à lista', () => {
+    const { fixture, navigate } = render(false);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-activation-skip]')).toBeNull();
+    const cancel = (Array.from(el.querySelectorAll('button')) as HTMLButtonElement[]).find(
+      (b) => b.textContent?.trim() === 'Cancelar',
+    );
+    cancel!.click();
+    expect(navigate).toHaveBeenCalledWith(['/veiculos']);
+  });
+
+  it('1º carro: só os obrigatórios; o resto espera em "Mais detalhes depois"', () => {
+    const { fixture } = render(true);
+    const el = fixture.nativeElement as HTMLElement;
+
+    // Obrigatórios à vista.
+    for (const id of ['veiculo-plate', 'veiculo-type', 'veiculo-hodometer']) {
+      expect(el.querySelector(`#${id}`)).not.toBeNull();
+    }
+    // Opcionais fora.
+    for (const id of [
+      'veiculo-color',
+      'veiculo-fuel',
+      'veiculo-chassis',
+      'veiculo-licensing-expiration',
+      'veiculo-purchase-date',
+      'veiculo-purchase-price',
+    ]) {
+      expect(el.querySelector(`#${id}`)).toBeNull();
+    }
+    expect(el.textContent).not.toContain('Documentação');
+    expect(el.textContent).not.toContain('IPVA (opcional)');
+    expect(el.textContent).not.toContain('Financiamento (opcional)');
+    expect(el.textContent).not.toContain('Seguro (opcional)');
+    expect(el.textContent).not.toContain('Documentos (opcional)');
+
+    const card = el.querySelector('[data-more-details]') as HTMLElement;
+    expect(card.textContent).toContain('Mais detalhes depois');
+    expect(card.textContent).toContain('Opcional');
+    expect(card.textContent).toContain(
+      'Cor, combustível, foto, documentação, licenciamento, compra, IPVA, financiamento, seguro e documentos.',
+    );
+    const open = card.querySelector('button') as HTMLButtonElement;
+    expect(open.textContent?.trim()).toBe('Preencher agora');
+    expect(open.getAttribute('aria-expanded')).toBe('false');
+
+    open.click();
+    fixture.detectChanges();
+
+    expect(el.querySelector('[data-more-details]')).toBeNull();
+    expect(el.querySelector('#veiculo-color')).not.toBeNull();
+    expect(el.querySelector('#veiculo-purchase-price')).not.toBeNull();
+    expect(el.textContent).toContain('Documentação');
+    expect(el.textContent).toContain('Seguro (opcional)');
+  });
+
+  it('fora do 1º carro o formulário vem inteiro, sem "Mais detalhes depois"', () => {
+    const { fixture } = render(false);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-more-details]')).toBeNull();
+    expect(el.querySelector('#veiculo-color')).not.toBeNull();
+    expect(el.textContent).toContain('Documentação');
   });
 
   it('o POST de criação chama markHasVehicles() — o gate para de interceptar na hora', () => {
@@ -1424,7 +1495,10 @@ describe('VehicleForm — gate de ativação (FEAT-0080)', () => {
 
     expect(create).toHaveBeenCalledTimes(1);
     expect(markHasVehicles).toHaveBeenCalledTimes(1);
-    expect(navigate).toHaveBeenCalledWith(['/veiculos', 'v-9']);
+    // O detalhe abre com o cartão "Próximo passo" (onboarding v2).
+    expect(navigate).toHaveBeenCalledWith(['/veiculos', 'v-9'], {
+      state: { onboardingNextStep: true },
+    });
   });
 
   it('POST que falha NÃO marca o cache', () => {

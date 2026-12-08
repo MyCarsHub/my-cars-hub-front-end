@@ -169,7 +169,7 @@ describe('VehicleForm — foto do veículo', () => {
         uploadDocument.mock.invocationCallOrder[0],
       );
       expect(notifySuccess).toHaveBeenCalledWith('Foto do veículo salva.');
-      expect(navigate).toHaveBeenCalledWith(['/veiculos', NEW_ID]);
+      expect(navigate).toHaveBeenCalledWith(['/veiculos', NEW_ID], { state: { onboardingNextStep: true } });
     });
 
     it('cria SEM foto: nenhum envio de anexo e o fluxo é o de sempre', () => {
@@ -180,7 +180,7 @@ describe('VehicleForm — foto do veículo', () => {
       expect(create).toHaveBeenCalledTimes(1);
       expect(uploadDocument).not.toHaveBeenCalled();
       expect(deleteDocument).not.toHaveBeenCalled();
-      expect(navigate).toHaveBeenCalledWith(['/veiculos', NEW_ID]);
+      expect(navigate).toHaveBeenCalledWith(['/veiculos', NEW_ID], { state: { onboardingNextStep: true } });
     });
 
     it('a falha da foto NÃO perde o veículo: avisa, oferece reenviar e o reenvio sobe só a foto', async () => {

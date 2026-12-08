@@ -38,6 +38,7 @@ const VEHICLES = [
 let vehiclesList: (params: Record<string, unknown>) => Observable<unknown>;
 let driversList: (params: Record<string, unknown>) => Observable<unknown>;
 let queryVehicleId: string | null = null;
+let queryDriverId: string | null = null;
 let preflight: Mock;
 let chargePreview: Mock;
 let createSpy: Mock;
@@ -77,7 +78,10 @@ function providers(): unknown[] {
       useValue: {
         snapshot: {
           paramMap: { get: () => null },
-          queryParamMap: { get: (k: string) => (k === 'vehicleId' ? queryVehicleId : null) },
+          queryParamMap: {
+            get: (k: string) =>
+              k === 'vehicleId' ? queryVehicleId : k === 'driverId' ? queryDriverId : null,
+          },
         },
       },
     },
@@ -101,6 +105,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-11-20T12:00:00-03:00'));
   sessionStorage.clear();
   queryVehicleId = null;
+  queryDriverId = null;
   vehiclesList = () => of({ content: VEHICLES, page: 0, size: 500, total: 3 });
   driversList = () => of({ content: DRIVERS, page: 0, size: 500, total: 3 });
   preflight = vi.fn(() => of({ ok: true, issues: [], warnings: [], limits: null }));
@@ -324,6 +329,12 @@ describe('RentalCreate — Novo aluguel em uma página', () => {
     await mount();
     expect(cmp()['form'].controls.vehicleId.value).toBe('veh-1');
     expect(byId('vehicle')!.textContent).toContain('RDC-4A21 · Chevrolet Onix 1.0');
+  });
+
+  it('o "Criar aluguel" do detalhe do motorista chega com ?driverId= e o motorista já vem escolhido', async () => {
+    queryDriverId = 'drv-1';
+    await mount();
+    expect(cmp()['form'].controls.driverId.value).toBe('drv-1');
   });
 
   it('rascunho por usuário e empresa, em chave nova: sair e voltar devolve a página; "Começar do zero" apaga', async () => {
