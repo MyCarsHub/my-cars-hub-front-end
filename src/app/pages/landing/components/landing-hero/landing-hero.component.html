@@ -52,6 +52,7 @@
       <div class="reveal flex flex-wrap items-center gap-4 mt-1" style="transition-delay: 180ms;">
         <a
           routerLink="/login"
+          [queryParams]="{ modo: 'cadastro' }"
           class="group relative isolate overflow-hidden inline-flex items-center gap-2 px-[22px] py-3.5 rounded-full font-body font-semibold text-[15px] tracking-[-0.005em] text-white min-h-[48px] shadow-[0_1px_0_0_rgba(255,255,255,0.18)_inset,0_8px_22px_-6px_rgba(235,63,0,0.45)] hover:-translate-y-px hover:shadow-[0_1px_0_0_rgba(255,255,255,0.18)_inset,0_14px_32px_-8px_rgba(235,63,0,0.55)] active:translate-y-0 transition-all duration-300 w-full sm:w-auto justify-center"
           style="background: linear-gradient(135deg, #FF5722 0%, #EB3F00 55%, #C93300 100%); background-size: 200% 100%; background-position: 0% 50%;"
           onmouseover="this.style.backgroundPosition='100% 50%'"

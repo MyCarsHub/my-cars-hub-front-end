@@ -63,6 +63,15 @@ export class PlanIntentService {
     return PAID.includes(stored ?? '') ? (stored as PlanIntent) : null;
   }
 
+  /**
+   * Lê SEM apagar. Para quem só MARCA a escolha na tela (o paywall do teste vencido,
+   * "Sua escolha"): marcar não é usar, e a intenção continua valendo para quem a consome.
+   */
+  peek(): PlanIntent | null {
+    const stored = this.session.getItem(KEY);
+    return PAID.includes(stored ?? '') ? (stored as PlanIntent) : null;
+  }
+
   forget(): void {
     this.session.removeItem(KEY);
   }

@@ -1,14 +1,26 @@
 <!-- Full-screen backdrop -->
-<div class="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-md p-4" @backdropFade
+<div class="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 dark:bg-canvas backdrop-blur-md p-4" @backdropFade
   role="presentation">
   <!-- Card -->
   <div class="onboarding-card bg-surface rounded-2xl w-full max-w-[500px] max-h-[92vh] flex flex-col shadow-2xl"
     @cardEnter role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
-    <!-- Header (sticky) -->
-    <div class="px-5 sm:px-8 pt-6 sm:pt-7 pb-4 sm:pb-5 border-b border-gray-100 dark:border-edge-soft">
-      <div class="flex items-center gap-2 mb-5">
+    <!-- Header: logo, "Sair" and the 4-step bar. No divider line (canvas OnbUnConta). -->
+    <div class="px-5 sm:px-8 pt-6 sm:pt-7 pb-4">
+      <div class="flex items-center gap-2 mb-5 min-h-6">
         <img src="svg/logo-my-cars-hub.svg" alt="" aria-hidden="true" class="h-5" />
         <span class="text-base font-bold text-gray-900 dark:text-fg" id="onboarding-title">MyCarsHub</span>
+        <button type="button" data-onboarding-logout
+          class="ml-auto flex items-center gap-1.5 min-h-11 px-2.5 rounded-lg text-sm font-medium text-gray-600 dark:text-fg-muted
+                 hover:text-gray-900 dark:hover:text-fg-body hover:bg-gray-100 dark:hover:bg-surface-sunken transition-colors
+                 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 dark:focus-visible:ring-neutral-500
+                 disabled:opacity-40"
+          [disabled]="busy()" (click)="onLogout()">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
+          </svg>
+          Sair
+        </button>
       </div>
 
       <!-- A escolha feita na landing, devolvida para a pessoa. Só aparece quando
@@ -22,11 +34,11 @@
       }
 
       @if (loaded()) {
-      <app-onboarding-progress-bar [currentStep]="currentStep()" [totalSteps]="totalSteps" />
+      <app-onboarding-progress-bar [currentStep]="journeyStep()" />
       } @else {
-      <!-- Progress bar skeleton -->
+      <!-- Progress bar skeleton: the same 4 parts as the bar it stands for -->
       <div class="flex gap-1.5 mb-5">
-        @for (n of [1, 2, 3, 4, 5]; track n) {
+        @for (n of [1, 2, 3, 4]; track n) {
         <div class="h-1.5 flex-1 rounded-full bg-gray-200 dark:bg-placeholder-fill animate-pulse"></div>
         }
       </div>
@@ -34,11 +46,11 @@
       }
     </div>
 
-    <!-- Scrollable step content -->
-    <div class="flex-1 overflow-y-auto px-5 sm:px-8 py-5 sm:py-6 relative">
+    <!-- Scrollable content -->
+    <div class="flex-1 overflow-y-auto px-5 sm:px-8 py-5 relative">
 
-      <!-- Saving overlay (shows while POST is in flight) -->
-      @if (loading() && loaded()) {
+      <!-- Saving overlay (shows while a POST is in flight) -->
+      @if (busy() && loaded()) {
       <div class="absolute inset-0 bg-surface/70 backdrop-blur-[2px] flex items-center justify-center z-10 rounded-b-2xl"
         aria-live="polite" aria-label="Salvando...">
         <div class="flex flex-col items-center gap-3">
@@ -49,7 +61,6 @@
       </div>
       }
 
-      <!-- Error banner -->
       @if (error(); as wizardError) {
       <app-alert-banner class="mb-4" variant="error" [message]="wizardError" />
       }
@@ -70,68 +81,45 @@
       </div>
       }
 
-      <!-- Step content — only rendered AFTER loadState() resolves so ngOnInit gets correct data -->
       @if (loaded()) {
-      <div [class]="direction() === 'forward' ? 'step-animate-forward' : 'step-animate-backward'">
-        @switch (currentStep()) {
-        @case (1) {
-        <app-step-personal [initialData]="formData()" (formChange)="onStepFormChange($event)"
-          (isValid)="onStepValidityChange($event)" />
-        }
-        @case (2) {
-        <app-step-company [initialData]="formData()" (formChange)="onStepFormChange($event)"
-          (isValid)="onStepValidityChange($event)" />
-        }
-        @case (3) {
-        <app-step-document [initialData]="formData()" (formChange)="onStepFormChange($event)"
-          (isValid)="onStepValidityChange($event)" />
-        }
-        @case (4) {
-        <app-step-welcome (isValid)="onStepValidityChange($event)" [loading]="loading()" (finish)="onFinish($event)" />
-        }
-        }
+      @switch (phase()) {
+      @case ('account') {
+      <div class="step-animate-forward">
+        <app-step-account [initialData]="formData()" [googleName]="googleName()"
+          (formChange)="onStepFormChange($event)" (isValid)="onStepValidityChange($event)" />
       </div>
+      }
+      @case ('welcome') {
+      <div class="step-animate-forward">
+        <app-step-welcome [trialUntil]="trial().until" [trialVehicles]="trial().vehicles"
+          (choose)="onWelcomeChoice($event)" />
+      </div>
+      }
+      }
       }
     </div>
 
-    <!-- Footer navigation (sticky). Rendered on every step: the last step keeps "Voltar"
-         (its own CTA lives inside app-step-welcome). -->
-    @if (!isFirstStep() || !isLastStep()) {
-    <div class="px-5 sm:px-8 py-4 sm:py-5 border-t border-gray-100 dark:border-edge-soft">
-      <!-- Why "Próximo" is blocked — referenced by aria-describedby, announced politely -->
+    <!-- Footer of the form: the trial, why the button is blocked, and "Criar conta".
+         The welcome screen has its own actions and no footer. -->
+    @if (phase() === 'account') {
+    <div class="px-5 sm:px-8 py-4 sm:py-5">
+      <app-onboarding-trial-line class="mb-3" [until]="trial().until" [vehicles]="trial().vehicles" />
+
       @if (nextBlockedReason(); as blockedReason) {
       <p id="onboarding-next-hint" class="text-xs text-gray-500 dark:text-fg-subtle mb-3" aria-live="polite">
         {{ blockedReason }}
       </p>
       }
 
-      <div class="flex items-center gap-2" [class.justify-between]="!isFirstStep() && !isLastStep()"
-        [class.justify-end]="isFirstStep()">
-        @if (!isFirstStep()) {
-        <button type="button" class="flex items-center gap-2 min-h-11 text-sm font-medium text-gray-500 dark:text-fg-subtle
-                   hover:text-gray-800 dark:hover:text-fg-body transition-colors px-3 py-2 rounded-lg
-                   hover:bg-gray-100 dark:hover:bg-surface-sunken focus:outline-none focus-visible:ring-2
-                   focus-visible:ring-gray-400 dark:focus-visible:ring-neutral-500 disabled:opacity-40" (click)="onBack()" [disabled]="busy()"
-          aria-label="Voltar para o passo anterior">
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="19" y1="12" x2="5" y2="12" />
-            <polyline points="12 19 5 12 12 5" />
-          </svg>
-          Voltar
-        </button>
-        }
-
-        @if (!isLastStep()) {
-        <button type="button" class="flex items-center gap-2 min-h-11 px-5 py-2.5 rounded-lg text-sm font-semibold
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" data-onboarding-create
+          class="flex items-center gap-2 min-h-11 px-5 py-2.5 rounded-lg text-sm font-semibold
                  text-white transition-all duration-200 focus:outline-none
                  focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
-          [class.bg-primary-500]="stepValid() && !busy() && loaded()"
-          [class.hover:bg-primary-600]="stepValid() && !busy() && loaded()"
-          [class.shadow-sm]="stepValid() && !busy() && loaded()"
-          [class.bg-gray-300]="!stepValid() || busy() || !loaded()" [class.dark:bg-neutral-600]="!stepValid() || busy() || !loaded()"
-          [class.cursor-not-allowed]="!stepValid() || busy() || !loaded()"
-          [disabled]="busy() || !loaded()" (click)="onNext()" [attr.aria-busy]="busy()"
+          [class]="stepValid() && !busy() && loaded()
+            ? 'bg-primary-500 hover:bg-primary-600 shadow-sm'
+            : 'bg-neutral-600 cursor-not-allowed'"
+          [disabled]="busy() || !loaded()" (click)="onCreateAccount()" [attr.aria-busy]="busy()"
           [attr.aria-disabled]="!stepValid() || busy() || !loaded()"
           [attr.aria-describedby]="nextBlockedReason() ? 'onboarding-next-hint' : null">
           {{ nextLabel() }}
@@ -141,7 +129,6 @@
             <polyline points="12 5 19 12 12 19" />
           </svg>
         </button>
-        }
       </div>
     </div>
     }

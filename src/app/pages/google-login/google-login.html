@@ -1,16 +1,6 @@
+<!-- Fundo laranja liso (canvas "Onboarding: fluxo revisado (07/12)", 1b/1c): sem brilho, grade,
+     logos flutuando nem a divisória "Acesso seguro". O cartão fica branco nos dois temas. -->
 <main class="login-page">
-  <!-- Ambient: gradient laranja + grid + glow -->
-  <div class="login-glow" aria-hidden="true"></div>
-  <div class="login-grid" aria-hidden="true"></div>
-
-  <!-- Logo icons flutuando ao redor (só o símbolo) — reforça identidade -->
-  <div class="login-marks" aria-hidden="true">
-    <img class="login-mark login-mark--1" src="svg/logo-my-cars-hub.svg" alt="" />
-    <img class="login-mark login-mark--2" src="svg/logo-my-cars-hub.svg" alt="" />
-    <img class="login-mark login-mark--3" src="svg/logo-my-cars-hub.svg" alt="" />
-    <img class="login-mark login-mark--4" src="svg/logo-my-cars-hub.svg" alt="" />
-  </div>
-
   <section class="login-card" aria-labelledby="login-title">
     <a class="login-back" href="/" aria-label="Voltar para o site">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -24,12 +14,26 @@
     </a>
 
     <div class="login-intro">
-      <h1 id="login-title">
-        Acesse sua
-        <span class="hl">locadora</span>
-      </h1>
-      <p>Entre com sua conta Google. Sem senha, sem cadastro chato.</p>
+      @if (signup()) {
+        <h1 id="login-title" data-login-mode="cadastro">
+          Comece seus 14 dias
+          <span class="hl">grátis</span>
+        </h1>
+        <p>Use sua conta Google, sem cartão. Depois você cadastra a empresa.</p>
+      } @else {
+        <h1 id="login-title" data-login-mode="entrar">
+          Acesse sua
+          <span class="hl">locadora</span>
+        </h1>
+        <p>Entre com a mesma conta Google do cadastro.</p>
+      }
     </div>
+
+    @if (googleFailed()) {
+      <p class="login-error" role="alert" data-login-error>
+        Não foi possível entrar com o Google. Tente de novo.
+      </p>
+    }
 
     <button
       class="login-google"
@@ -50,11 +54,15 @@
       }
     </button>
 
-    <div class="login-divider" aria-hidden="true">
-      <span></span>
-      <small>Acesso seguro</small>
-      <span></span>
-    </div>
+    <!-- Uma linha leva de um modo ao outro, na mesma rota. -->
+    @if (signup()) {
+      <p class="login-alt">Já tem conta? <a routerLink="/login">Entrar</a></p>
+    } @else {
+      <p class="login-alt">
+        Ainda não tem conta?
+        <a routerLink="/login" [queryParams]="signupQuery">Começar 14 dias grátis</a>
+      </p>
+    }
 
     <!-- Os dois documentos abrem em aba nova: ler os termos no meio do consentimento
          não pode custar o fluxo de login pela metade. Mesmo idioma de `signup.html`. -->

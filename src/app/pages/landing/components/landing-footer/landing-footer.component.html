@@ -14,7 +14,7 @@
         <h3 class="font-display font-bold text-[11px] tracking-[0.12em] uppercase text-brand m-0 mb-4">Produto</h3>
         <a href="#funcionalidades" class="block text-white/70 no-underline text-sm py-1.5 hover:text-white hover:translate-x-0.5 transition-all duration-200">Funcionalidades</a>
         <a href="#planos" class="block text-white/70 no-underline text-sm py-1.5 hover:text-white hover:translate-x-0.5 transition-all duration-200">Planos</a>
-        <a routerLink="/login" class="block text-white/70 no-underline text-sm py-1.5 hover:text-white hover:translate-x-0.5 transition-all duration-200">Trial gratuito</a>
+        <a routerLink="/login" [queryParams]="{ modo: 'cadastro' }" class="block text-white/70 no-underline text-sm py-1.5 hover:text-white hover:translate-x-0.5 transition-all duration-200">Começar 14 dias grátis</a>
       </div>
       <div>
         <h3 class="font-display font-bold text-[11px] tracking-[0.12em] uppercase text-brand m-0 mb-4">Empresa</h3>
@@ -47,6 +47,6 @@
 
   <div class="max-w-[1200px] mx-auto mt-6 flex flex-wrap items-center justify-between gap-3 text-[13px] text-white/50">
     <span>© {{ year }} MyCarsHub. Todos os direitos reservados.</span>
-    <a routerLink="/login" class="text-brand no-underline font-semibold hover:text-brand-light transition-colors duration-200">Acessar plataforma →</a>
+    <a routerLink="/login" class="text-brand no-underline font-semibold hover:text-brand-light transition-colors duration-200">Entrar</a>
   </div>
 </footer>

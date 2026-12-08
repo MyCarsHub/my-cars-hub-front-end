@@ -2,17 +2,57 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
   output,
 } from '@angular/core';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { BlockReason } from '../../types/billing-access.types';
+import { PLAN_CAPACITY } from '../../utils/plan-limits';
+import { PLAN_PRICES } from '../../pages/landing/landing-plans';
+import { PlanIntent, PlanIntentService } from '../../services/plan-intent.service';
 
 interface PaywallCopy {
   title: string;
   body: string;
   cta: string;
 }
+
+/** One paid plan as the trial-over sheet lists it: "Starter · Até 15 carros · R$ 79,90 por mês". */
+interface PaywallPlanRow {
+  tier: PlanIntent;
+  name: string;
+  cap: string;
+  price: string;
+}
+
+const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+
+/**
+ * The real plans instead of "Assine o PRO" (canvas "Onboarding: fluxo revisado (07/12)",
+ * OnbFxTestePaywallProp). Prices and caps come from the same copies of the `plans` table the
+ * landing reads (`PLAN_PRICES`, `PLAN_CAPACITY`): never typed here.
+ */
+const TRIAL_OVER_PLANS: readonly PaywallPlanRow[] = [
+  {
+    tier: 'STARTER',
+    name: 'Starter',
+    cap: `Até ${PLAN_CAPACITY.STARTER.vehicles} carros`,
+    price: BRL.format(PLAN_PRICES.starterMonthly),
+  },
+  {
+    tier: 'PRO',
+    name: 'Pro',
+    cap: `Até ${PLAN_CAPACITY.PRO.vehicles} carros`,
+    price: BRL.format(PLAN_PRICES.proMonthly),
+  },
+  {
+    tier: 'SCALE',
+    name: 'Scale',
+    cap: `Até ${PLAN_CAPACITY.SCALE.vehicles} carros`,
+    price: BRL.format(PLAN_PRICES.scaleMonthly),
+  },
+];
 
 const CTA_SEE_PLANS = 'Ver planos';
 const CTA_UNDERSTOOD = 'Entendi';
@@ -113,8 +153,8 @@ export class PaywallDialog {
     switch (this.reason()) {
       case 'TRIAL_EXPIRED':
         return {
-          title: 'Seu período de teste terminou',
-          body: 'Assine o PRO para continuar usando o MyCarsHub.',
+          title: 'Seu teste grátis terminou',
+          body: 'Escolha um plano para continuar. Seus carros, motoristas e aluguéis continuam salvos.',
           cta: CTA_SEE_PLANS,
         };
       case 'PAYMENT_FAILED':
@@ -151,6 +191,22 @@ export class PaywallDialog {
         };
     }
   });
+
+  private readonly planIntent = inject(PlanIntentService);
+
+  /**
+   * "Sua escolha" (canvas 7d): o plano pago que a pessoa escolheu na landing, lido do mesmo
+   * armazenamento da intenção (`PlanIntentService`), sem apagá-lo. Relido quando a folha
+   * abre ou o motivo muda. Sem intenção guardada, nenhuma linha é marcada.
+   */
+  protected readonly chosenTier = computed<PlanIntent | null>(() =>
+    this.open() && this.trialPlans().length ? this.planIntent.peek() : null,
+  );
+
+  /** Dono com o teste vencido: a folha lista os planos reais acima de "Ver planos". */
+  protected readonly trialPlans = computed<readonly PaywallPlanRow[]>(() =>
+    this.canRegularize() && this.reason() === 'TRIAL_EXPIRED' ? TRIAL_OVER_PLANS : [],
+  );
 
   protected onConfirm(): void {
     if (this.canRegularize()) this.confirmed.emit();

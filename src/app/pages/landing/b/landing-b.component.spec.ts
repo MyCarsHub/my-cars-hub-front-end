@@ -39,13 +39,20 @@ describe('LandingBComponent', () => {
     expect(host().querySelector('.hsub')?.textContent).toContain('para o seu gerente e para o seu motorista');
   });
 
-  it('todo botão de cadastro leva ao login e tem o lugar marcado para a medição', () => {
+  it('todo botão de cadastro leva ao login no modo cadastro e tem o lugar marcado para a medição', () => {
     const ctas = Array.from(host().querySelectorAll<HTMLAnchorElement>('a.btn-p, a.btn-s'));
     expect(ctas.length).toBeGreaterThanOrEqual(3);
     for (const a of ctas) {
-      expect(a.getAttribute('href')).toBe('/login');
+      expect(a.getAttribute('href')).toBe('/login?modo=cadastro');
+      expect(a.textContent?.trim()).toBe('Começar 14 dias grátis');
       expect(a.closest('[data-cta]')).not.toBeNull();
     }
+  });
+
+  it('o botão de entrada diz "Entrar" e abre o login sem modo', () => {
+    const entrar = host().querySelector<HTMLAnchorElement>('a.lnk');
+    expect(entrar?.textContent?.trim()).toBe('Entrar');
+    expect(entrar?.getAttribute('href')).toBe('/login');
   });
 
   it('todas as âncoras do menu existem dentro da versão B', () => {

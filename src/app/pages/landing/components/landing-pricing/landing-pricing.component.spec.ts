@@ -175,14 +175,14 @@ describe('LandingPricingComponent — guarda o plano escolhido (FIX-0291)', () =
    * duas divergem.
    */
   it('o trial tambem avisa o servico, que e quem decide apagar', () => {
-    clickCta('Criar conta grátis');
+    clickCta('Começar 14 dias grátis');
 
     expect(remember).toHaveBeenCalledWith('TRIAL');
   });
 
-  it('continua navegando para o login depois de guardar', () => {
+  it('continua navegando para o login, no modo cadastro, depois de guardar', () => {
     clickCta('Assinar Pro');
 
-    expect(navigate).toHaveBeenCalledWith(['/login']);
+    expect(navigate).toHaveBeenCalledWith(['/login'], { queryParams: { modo: 'cadastro' } });
   });
 });
