@@ -18,6 +18,7 @@ import type { CompanyAchievements } from '../../types/achievements.types';
 import { environment } from '../../../environments/environment';
 import { markFeaturesChanged } from '../../services/features-session';
 import { VEHICLE_LOOKUPS } from '../vehicles/vehicle-lookups.flags';
+import { ChecklistSheetStore } from '../../components/achievements/checklist-sheet.store';
 
 const URL = `${environment.apiUrl}/companies/me/achievements`;
 
@@ -98,7 +99,7 @@ const SUMMARY = {
   topOffenders: { vehicles: [], drivers: [] },
 } as unknown as DashboardSummaryDto;
 
-describe('DashboardHome — selos e "Comece por aqui" (canvas de 07/12)', () => {
+describe('DashboardHome — selos e "Próximo passo" (canvas de 07/12; opção A de 08/12)', () => {
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
   function render(opts: {
@@ -157,7 +158,7 @@ describe('DashboardHome — selos e "Comece por aqui" (canvas de 07/12)', () => 
     expect(host.querySelector('[data-activation-reminder]')).not.toBeNull();
   });
 
-  it('chave ligada, empresa nova: 4 passos com a conta feita, "Passo 2 de 4", e substitui o lembrete', () => {
+  it('chave ligada, empresa nova: nada acima dos números; o nível ganha "Próximo passo" do carro', () => {
     const { fixture, host, http } = render({ flag: true });
     http.expectOne(URL).flush(starter());
     fixture.detectChanges();
@@ -166,122 +167,66 @@ describe('DashboardHome — selos e "Comece por aqui" (canvas de 07/12)', () => 
     expect(block).not.toBeNull();
     expect(host.querySelector('[data-activation-reminder]')).toBeNull();
 
-    const checklist = block!.querySelector('[data-checklist]')!;
-    expect(checklist.textContent).toContain('Comece por aqui');
-    expect(checklist.textContent).toContain('Passo 2 de 4');
-    expect(checklist.textContent).toContain('25%');
-    const bar = checklist.querySelector('app-step-progress')!;
-    expect(bar.classList).toContain('rc-evo--list');
-    expect(bar.getAttribute('aria-valuetext')).toBe('Passo 2 de 4');
-    expect(checklist.textContent).toContain('Quatro passos até o primeiro aluguel.');
-    expect(checklist.textContent).not.toContain('Etapa');
-    expect(Array.from(bar.querySelectorAll('.rc-evb i')).map((i) => i.className)).toEqual([
-      'done',
-      'current',
-      'todo',
-      'todo',
-    ]);
+    // Opção A (08/12): o "Comece por aqui" e o "Quando puder" saem do topo; o bloco vem depois
+    // dos números.
+    const kpis = host.querySelector('[data-kpi-grid]')!;
+    expect(kpis.compareDocumentPosition(block!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(host.textContent).not.toContain('Comece por aqui');
+    expect(host.querySelector('[data-reminders]')).toBeNull();
+    expect(host.querySelector('app-step-progress')).toBeNull();
 
-    const titles = Array.from(checklist.querySelectorAll('h3')).map((h) => h.textContent!.trim());
-    expect(titles).toEqual([
-      '1. Criar sua conta',
-      '2. Cadastrar o 1º carro',
-      '3. Cadastrar o 1º motorista',
-      '4. Criar o 1º aluguel',
-    ]);
-
-    const account = checklist.querySelector('[data-step="ACCOUNT"]')!;
-    expect(account.textContent).toContain('Feito');
-    expect(account.textContent).toContain('Seus dados e os da empresa.');
-    expect(account.querySelector('a')).toBeNull();
-
-    const car = checklist.querySelector('[data-step="FIRST_VEHICLE"]')!;
-    expect(car.textContent).toContain('Agora');
-    const cta = car.querySelector('a')!;
+    // a linha do próximo passo mora no cartão do nível (e é a âncora da dica do Dashboard)
+    const step = host.querySelector('[data-company-level] [data-checklist]')!;
+    expect(step).not.toBeNull();
+    expect(step.querySelector('.nx')!.textContent!.replace(/\s+/g, ' ').trim()).toBe(
+      'Próximo passo: Cadastrar o 1º carro',
+    );
+    const cta = step.querySelector<HTMLAnchorElement>('[data-next-step]')!;
     expect(cta.classList).toContain('pr');
-    // o formulário simplificado do 1º carro (feat/onboarding-v2-steps)
     expect(cta.getAttribute('href')).toBe('/veiculos/novo?ativacao=1');
     expect(cta.textContent!.trim()).toBe('Cadastrar carro');
-    // a dica do motorista só aparece quando ele é o passo atual
-    expect(checklist.querySelector('[data-step="FIRST_DRIVER"]')!.textContent).not.toContain(
-      'Com o motorista cadastrado',
-    );
-
-    expect(
-      checklist.querySelector('[data-step="FIRST_DRIVER"] a')!.getAttribute('href'),
-    ).toBe('/motoristas/novo');
-    const rental = checklist.querySelector('[data-step="FIRST_RENTAL"] a')!;
-    expect(rental.getAttribute('href')).toBe('/alugueis/novo');
-    expect(rental.classList).not.toContain('pr');
-    // o Asaas não é mais passo
-    expect(checklist.textContent).not.toContain('Asaas');
+    const open = step.querySelector<HTMLButtonElement>('[data-open-steps]')!;
+    expect(open.tagName).toBe('BUTTON');
+    expect(open.textContent!.trim()).toBe('Ver os passos');
+    expect(open.getAttribute('aria-haspopup')).toBe('dialog');
   });
 
-  it('carro feito: "Passo 3 de 4", 50%, o motorista é o atual', () => {
+  it('"Ver os passos" abre a folha dos passos', () => {
+    const { fixture, host, http } = render({ flag: true });
+    http.expectOne(URL).flush(starter());
+    fixture.detectChanges();
+    const store = TestBed.inject(ChecklistSheetStore);
+    expect(store.isOpen()).toBe(false);
+    host.querySelector<HTMLButtonElement>('[data-open-steps]')!.click();
+    expect(store.isOpen()).toBe(true);
+    store.close();
+  });
+
+  it('carro feito: "Próximo passo: Cadastrar o 1º motorista", com o botão do motorista', () => {
     const { fixture, host, http } = render({ flag: true });
     const data = starter();
     data.checklist.steps[0] = { code: 'FIRST_VEHICLE', done: true };
     http.expectOne(URL).flush(data);
     fixture.detectChanges();
-    const checklist = host.querySelector('[data-checklist]')!;
-    expect(checklist.textContent).toContain('Passo 3 de 4');
-    expect(checklist.textContent).toContain('50%');
-    expect(checklist.querySelector('[data-step="FIRST_VEHICLE"]')!.textContent).toContain('Feito');
-    const driver = checklist.querySelector('[data-step="FIRST_DRIVER"]')!;
-    expect(driver.textContent).toContain('Agora');
-    expect(driver.textContent).toContain('Com o motorista cadastrado, você já cria o aluguel.');
-    expect(driver.querySelector('a')!.classList).toContain('pr');
+    const step = host.querySelector('[data-checklist]')!;
+    expect(step.textContent!.replace(/\s+/g, ' ')).toContain(
+      'Próximo passo: Cadastrar o 1º motorista',
+    );
+    const cta = step.querySelector('[data-next-step]')!;
+    expect(cta.getAttribute('href')).toBe('/motoristas/novo');
+    expect(cta.textContent!.trim()).toBe('Cadastrar motorista');
   });
 
-  it('"Quando puder": Asaas e dados da empresa como lembretes, fora da barra, com link', () => {
-    const { fixture, host, http } = render({ flag: true });
-    http.expectOne(URL).flush(starter());
-    fixture.detectChanges();
-    const later = host.querySelector('[data-reminders]')!;
-    expect(later.textContent).toContain('Quando puder');
-    expect(later.textContent).toContain('Não conta nos passos e não trava nada.');
-    const asaas = later.querySelector('[data-reminder="AUTO_CHARGE"]')!;
-    expect(asaas.querySelector('b')!.textContent).toBe('Ligar a cobrança automática (Asaas)');
-    expect(asaas.textContent).toContain('O motorista paga sozinho e você não precisa cobrar.');
-    expect(asaas.getAttribute('href')).toBe('/configuracoes/integracoes/asaas');
-    const profile = later.querySelector('[data-reminder="COMPANY_PROFILE"]')!;
-    expect(profile.querySelector('b')!.textContent).toBe('Completar os dados da empresa');
-    expect(profile.textContent).toContain('Aparecem no contrato e nas cobranças.');
-    expect(profile.getAttribute('href')).toBe('/configuracoes');
-    // a checklist vem antes dos lembretes, e os lembretes antes do nível
-    const order = Array.from(
-      host.querySelectorAll('[data-checklist], [data-reminders], [data-company-level]'),
-    ).map((el) => ['data-checklist', 'data-reminders', 'data-company-level'].find((a) => el.hasAttribute(a)));
-    expect(order).toEqual(['data-checklist', 'data-reminders', 'data-company-level']);
-  });
-
-  it('gerente não vê "Completar os dados da empresa" (só o dono salva), mas vê o do Asaas', () => {
-    const { fixture, host, http } = render({ flag: true, role: 'MANAGER' });
-    http.expectOne(URL).flush(starter());
-    fixture.detectChanges();
-    expect(host.querySelector('[data-reminder="AUTO_CHARGE"]')).not.toBeNull();
-    expect(host.querySelector('[data-reminder="COMPANY_PROFILE"]')).toBeNull();
-  });
-
-  it('lembrete feito some; todos feitos (ou back-end sem o campo) = sem o bloco', () => {
+  it('motorista feito também: "Próximo passo: Criar o 1º aluguel"', () => {
     const { fixture, host, http } = render({ flag: true });
     const data = starter();
-    data.reminders = [
-      { code: 'AUTO_CHARGE', done: true },
-      { code: 'COMPANY_PROFILE', done: false },
-    ];
+    data.checklist.steps[0] = { code: 'FIRST_VEHICLE', done: true };
+    data.checklist.steps[1] = { code: 'FIRST_DRIVER', done: true };
     http.expectOne(URL).flush(data);
     fixture.detectChanges();
-    expect(host.querySelector('[data-reminder="AUTO_CHARGE"]')).toBeNull();
-    expect(host.querySelector('[data-reminder="COMPANY_PROFILE"]')).not.toBeNull();
-
-    const second = render({ flag: true });
-    const old = starter() as Partial<CompanyAchievements>;
-    delete old.reminders;
-    second.http.expectOne(URL).flush(old);
-    second.fixture.detectChanges();
-    expect(second.host.querySelector('[data-reminders]')).toBeNull();
-    expect(second.host.querySelector('[data-checklist]')).not.toBeNull();
+    const step = host.querySelector('[data-checklist]')!;
+    expect(step.textContent!.replace(/\s+/g, ' ')).toContain('Próximo passo: Criar o 1º aluguel');
+    expect(step.querySelector('[data-next-step]')!.getAttribute('href')).toBe('/alugueis/novo');
   });
 
   it('nível e faixa de selos logo abaixo, com o que falta para o próximo nível', () => {
@@ -304,13 +249,15 @@ describe('DashboardHome — selos e "Comece por aqui" (canvas de 07/12)', () => 
     expect(seeAll.getAttribute('href')).toBe('/configuracoes#selos');
   });
 
-  it('checklist concluído: some o "Comece por aqui", ficam nível e selos', () => {
+  it('checklist concluído: some o "Próximo passo", ficam nível e selos', () => {
     const { fixture, host, http } = render({ flag: true, hasVehicles: true });
     const data = starter();
     data.checklist = { steps: data.checklist.steps.map((s) => ({ ...s, done: true })), completed: true };
     http.expectOne(URL).flush(data);
     fixture.detectChanges();
     expect(host.querySelector('[data-checklist]')).toBeNull();
+    expect(host.querySelector('[data-open-steps]')).toBeNull();
+    expect(host.querySelector('[data-company-level]')).not.toBeNull();
     expect(host.querySelector('[data-seal-strip]')).not.toBeNull();
   });
 
@@ -359,24 +306,6 @@ describe('DashboardHome — selos e "Comece por aqui" (canvas de 07/12)', () => 
     window.dispatchEvent(new Event('resize'));
     fixture.detectChanges();
     expect(strip.getAttribute('tabindex')).toBe('0');
-  });
-
-  it('busca pela placa desligada (hoje): o passo do carro não promete a placa', () => {
-    const { fixture, host, http } = render({ flag: true });
-    http.expectOne(URL).flush(starter());
-    fixture.detectChanges();
-    const car = host.querySelector('[data-step="FIRST_VEHICLE"]')!;
-    expect(car.textContent).toContain('Só os dados básicos. O resto fica para depois.');
-    expect(car.textContent).not.toContain('placa');
-  });
-
-  it('busca pela placa ligada: volta o texto da prancha', () => {
-    const { fixture, host, http } = render({ flag: true, plateLookup: true });
-    http.expectOne(URL).flush(starter());
-    fixture.detectChanges();
-    expect(host.querySelector('[data-step="FIRST_VEHICLE"]')!.textContent).toContain(
-      'Digite a placa e o resto vem preenchido.',
-    );
   });
 
   it('motorista não vê nem consulta', () => {

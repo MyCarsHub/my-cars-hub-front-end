@@ -574,6 +574,23 @@ export class Sidebar {
     );
   });
 
+  /**
+   * Checklist "Comece por aqui" (canvas "Checklist: onde fica", 08/12, opção A): o chip
+   * "Passo X de 4" embaixo do bloco da empresa e a folha dos passos, desenhada aqui fora da
+   * gaveta para abrir em qualquer tela. Mesma chave e mesmo import sob demanda do selo.
+   */
+  protected readonly checklist = signal<{ chip: Type<unknown>; host: Type<unknown> } | null>(null);
+  protected readonly checklistHostInputs = computed(() => ({
+    isOwner: this.menuRole() === 'OWNER',
+  }));
+  private readonly loadChecklist = effect(() => {
+    if (!this.levelSealOn() || untracked(this.checklist)) return;
+    import('../achievements/sidebar-checklist').then(
+      (m) => this.checklist.set({ chip: m.SidebarStepChip, host: m.ChecklistSheetHost }),
+      () => undefined,
+    );
+  });
+
   /** Movimento reduzido pedido pelo sistema: as animações do menu ficam desligadas. */
   protected readonly reducedMotion =
     typeof window !== 'undefined' &&

@@ -60,6 +60,9 @@
 .seg i.on { background: var(--color-success-500); }
 .nx { margin: 0; font-size: 15px; line-height: 22px; color: var(--color-fg-body); }
 .nx b { font-weight: 700; color: var(--color-fg); }
+/* "Próximo passo" no cartão do nível (canvas "Checklist: onde fica", 08/12, opção A). */
+.lv-step { display: flex; flex-direction: column; gap: 12px; }
+.lv-step .lv-lnk { align-self: flex-start; }
 
 .sl-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sl-t { display: flex; align-items: baseline; gap: 8px; }

@@ -1,0 +1,16 @@
+/* Folha "Comece por aqui" (pranchas ChkACelFolha e ChkADeskFolha, 08/12). O corpo da
+   app-bottom-sheet já tem 16px em cima e embaixo; a prancha fecha com 20px no celular e 24px
+   no computador. Separação só por espaço. */
+.ck-in { display: flex; flex-direction: column; gap: 24px; padding-bottom: 4px; }
+
+/* Dentro de uma superfície (a folha): o fundo da página, como na seção Selos das
+   Configurações; os botões neutros ficam no tom do cartão. Cores por token: segue o tema. */
+.ck-in .rc-card, .ck-in .ck-rl { background: var(--color-canvas); }
+.ck-in .ck-btn:not(.pr) { background: var(--color-surface); }
+.ck-in .ck-btn:not(.pr):hover { background: var(--color-surface-strong); }
+/* O trilho da barra (a barra é de outro componente, sem encapsulamento). */
+:host ::ng-deep .rc-evb i:not(.done):not(.current) { background: var(--color-canvas); }
+
+@media (min-width: 1024px) {
+  .ck-in { padding-bottom: 8px; }
+}
