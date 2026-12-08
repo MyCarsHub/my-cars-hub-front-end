@@ -16,6 +16,13 @@ export type BlockReason =
 
 import { PlanPeriod } from './billing.types';
 
+/**
+ * Why a company added through "Adicionar locadora" is locked before its first payment:
+ * `AWAITING_PAYMENT` (the person who registered it pays) or `AWAITING_OWNER_PAYMENT` (the
+ * invited owner pays). `null`/absent for every other company.
+ */
+export type AddedCompanyBlockedReason = 'AWAITING_PAYMENT' | 'AWAITING_OWNER_PAYMENT';
+
 export interface AccessStatusPlan {
   id: string;
   code: string;
@@ -34,4 +41,6 @@ export interface AccessStatus {
   plan: AccessStatusPlan | null;
   blocked: boolean;
   reason: BlockReason | null;
+  /** Added company waiting for its first payment; drives the blocking sheet, not the paywall. */
+  blockedReason?: AddedCompanyBlockedReason | null;
 }
