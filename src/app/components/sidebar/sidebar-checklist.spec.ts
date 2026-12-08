@@ -4,7 +4,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router, provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { Sidebar } from './sidebar';
 import { LayoutStore, Tenant } from '../core/layouts/layout.store';
@@ -54,6 +54,13 @@ function starter(completed = false): CompanyAchievements {
  * empresa (`ChkADesk`, `ChkACelMenu`), que abre a folha dos passos (`ChkACelFolha`).
  */
 describe('Sidebar — chip "Passo X de 4" e a folha dos passos', () => {
+  // O menu traz o chip por `import()`. Carregado aqui antes, o `import()` do menu resolve na
+  // hora: com a suíte inteira rodando em paralelo, a primeira carga passava das voltas do
+  // `settle` e o primeiro teste não achava o chip.
+  beforeAll(async () => {
+    await import('../achievements/sidebar-checklist');
+  });
+
   beforeEach(() => {
     TestBed.resetTestingModule();
     sessionStorage.clear();
