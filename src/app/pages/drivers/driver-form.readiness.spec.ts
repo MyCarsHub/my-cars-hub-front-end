@@ -117,13 +117,60 @@ describe('DriverForm — trava no aluguel', () => {
     expect(update).not.toHaveBeenCalled();
   });
 
-  it('edição completa manda endereço e CNH como antes', () => {
-    const { update, c } = setup(complete);
+  describe('PUT: omitido = manter, vazio explícito = limpar (review 08/12 M5)', () => {
+    it('nada mexido: RG, endereço e CNH ficam fora do PUT (nada se apaga sem querer)', () => {
+      const { update, c } = setup(complete);
+      c.form.patchValue({ name: 'João Pedro Alves Filho' });
+      c.submit();
+      const payload = update.mock.calls[0][1] as UpdateDriverRequest;
+      expect(payload.name).toBe('João Pedro Alves Filho');
+      expect('rg' in payload).toBe(false);
+      expect('address' in payload).toBe(false);
+      expect('licenseNumber' in payload).toBe(false);
+      expect('licenseCategory' in payload).toBe(false);
+      expect('licenseExpiry' in payload).toBe(false);
+    });
+
+    it('mexeu: o bloco vai inteiro, com o valor novo', () => {
+      const { update, c } = setup(complete);
+      c.form.patchValue({ address: { number: '20' }, licenseCategory: 'AB' });
+      c.submit();
+      const payload = update.mock.calls[0][1] as UpdateDriverRequest;
+      expect(payload.address).toEqual(expect.objectContaining({ cep: '01001000', number: '20', uf: 'SP' }));
+      expect(payload.licenseNumber).toBe('04512378910');
+      expect(payload.licenseCategory).toBe('AB');
+      expect(payload.licenseExpiry).toBe('2030-01-01');
+      expect('rg' in payload).toBe(false);
+    });
+
+    it('esvaziou de propósito: endereço null, CNH vazia e RG vazio limpam', () => {
+      const { update, c, fixture } = setup(complete);
+      c.form.patchValue({
+        rg: '',
+        address: { cep: '', street: '', number: '', complement: '', district: '', city: '', uf: '' },
+        licenseNumber: '',
+        licenseCategory: '',
+        licenseExpiry: '',
+      });
+      // The marks (`[required]` on each field) follow the block on change detection, as in the app.
+      fixture.detectChanges();
+      c.submit();
+      expect(update).toHaveBeenCalledTimes(1);
+      const payload = update.mock.calls[0][1] as UpdateDriverRequest;
+      expect(payload.address).toBeNull();
+      expect(payload.licenseNumber).toBe('');
+      expect(payload.licenseCategory).toBeNull();
+      expect(payload.licenseExpiry).toBeNull();
+      expect(payload.rg).toBe('');
+    });
+  });
+
+  it('RG é opcional na edição: sem asterisco e o formulário salva sem ele', () => {
+    const { update, c, el } = setup({ ...complete, rg: null } as unknown as DriverResponse);
+    expect(el.querySelector('#motorista-rg')!.getAttribute('aria-required')).not.toBe('true');
     c.submit();
-    const payload = update.mock.calls[0][1] as UpdateDriverRequest;
-    expect(payload.address?.cep).toBe('01001000');
-    expect(payload.licenseNumber).toBe('04512378910');
-    expect(payload.licenseCategory).toBe('B');
+    expect(update).toHaveBeenCalledTimes(1);
+    expect('rg' in (update.mock.calls[0][1] as object)).toBe(false);
   });
 
   it('veio do "Completar" com ?abrir=cnh: a linha de volta fica logo acima da CNH e, ao salvar, volta ao aluguel', () => {

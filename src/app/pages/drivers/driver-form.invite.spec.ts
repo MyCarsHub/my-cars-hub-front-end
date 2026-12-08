@@ -236,7 +236,7 @@ describe('DriverForm - register and invite', () => {
     });
 
     // Trava no aluguel (08/12): editing follows the registering rule — empty blocks are optional.
-    it('editing: empty address and CNH are not marked (optional, like registering); RG stays marked; no helper line', async () => {
+    it('editing: empty address, CNH and RG are not marked (optional, like registering); no helper line', async () => {
       await router.navigateByUrl('/motoristas/drv-1/editar');
       harness.detectChanges();
       backend.expectOne(byUrl(`${DRIVERS}/drv-1`)).flush(
@@ -254,7 +254,7 @@ describe('DriverForm - register and invite', () => {
       await settle();
       expect(address().map(marked)).toEqual([false, false, false, false, false]);
       expect(license().map(marked)).toEqual([false, false, false]);
-      expect(marked(byId('motorista-rg'))).toBe(true);
+      expect(marked(byId('motorista-rg'))).toBe(false);
       expect(dom().querySelector('[data-testid="address-optional-hint"]')).toBeNull();
       expect(dom().querySelector('[data-testid="cnh-optional-hint"]')).toBeNull();
     });

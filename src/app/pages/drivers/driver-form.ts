@@ -91,6 +91,8 @@ type DriverOpenBlock = 'cnh' | 'endereco';
 /** Blocks that are optional at registration but must be empty or complete (see `requiredUnlessOptional`). */
 const ADDRESS_KEYS = ['cep', 'street', 'district', 'city', 'uf'] as const;
 const LICENSE_KEYS = ['licenseNumber', 'licenseCategory', 'licenseExpiry'] as const;
+/** Every address field, the optional ones included: what "the user changed the address" compares. */
+const ADDRESS_ALL_KEYS = ['cep', 'street', 'number', 'complement', 'district', 'city', 'uf'] as const;
 
 /**
  * A block is "started" once any of its fields has a non-blank value. Single source for both the
@@ -220,9 +222,9 @@ export class DriverForm implements OnInit {
   /**
    * Registering (route has no id). "Cadastrar motorista" registers the driver AND sends the
    * invite, so only name, CPF and a contact (e-mail required) are mandatory: RG, address and CNH
-   * are optional here and the driver completes them at the first access. Editing keeps RG
-   * required; address and CNH are optional there too since the rental-readiness rule (08/12):
-   * each block empty or complete, and only creating a rental is blocked when one is missing.
+   * are optional here and the driver completes them at the first access. Editing too, since the
+   * rental-readiness rule (08/12): RG, address and CNH optional, each block empty or complete,
+   * and only creating a rental is blocked when one is missing.
    */
   protected readonly creating = this.canAttachDocuments;
 
@@ -345,7 +347,8 @@ export class DriverForm implements OnInit {
 
   protected readonly form = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(180)]],
-    rg: ['', this.creating ? [Validators.maxLength(10)] : [Validators.required, Validators.maxLength(10)]],
+    // Optional when registering AND editing (trava no aluguel, review 08/12 M4).
+    rg: ['', [Validators.maxLength(10)]],
     nationality: ['', [Validators.maxLength(MAX_NATIONALITY_LENGTH)]],
     maritalStatus: ['' as MaritalStatus | '', []],
     document: this.fb.nonNullable.group({
@@ -464,6 +467,18 @@ export class DriverForm implements OnInit {
     if (!v) return true;
     return type === 'CNPJ' ? !isValidCnpj(v) : !isValidCpf(v);
   }
+
+  /**
+   * RG, address and CNH as the GET returned them (edit). The PUT contract is omit = keep,
+   * explicit empty = clear: a field the user did not touch is left out, so nothing is cleared
+   * by accident; one the user emptied goes as empty, so it can be cleared on purpose.
+   * `null` before a load (the PUT retry right after a POST sends what is on screen).
+   */
+  private loadedOptional: {
+    rg: string;
+    address: Record<(typeof ADDRESS_ALL_KEYS)[number], string>;
+    license: { number: string; category: string; expiry: string };
+  } | null = null;
 
   /** Brings the block the rental asked for into view once the driver is on screen. */
   private revealOpenBlock(): void {
@@ -725,6 +740,20 @@ export class DriverForm implements OnInit {
           status: driver.status,
         });
         this.loadContacts(driver.thirdPartyContacts);
+        const a = this.form.controls.address.getRawValue();
+        this.loadedOptional = {
+          rg: rgDigits,
+          address: {
+            cep: a.cep.trim(),
+            street: a.street.trim(),
+            number: (a.number ?? '').trim(),
+            complement: (a.complement ?? '').trim(),
+            district: a.district.trim(),
+            city: a.city.trim(),
+            uf: a.uf.toUpperCase(),
+          },
+          license: { number: licenseRaw, category: driver.licenseCategory ?? '', expiry: driver.licenseExpiry ?? '' },
+        };
         if (this.storedDocumentInvalid(driver.document.type ?? 'CPF', driver.document.value ?? '')) {
           this.documentFixable.set(true);
           this.form.controls.document.enable({ emitEvent: false });
@@ -859,15 +888,32 @@ export class DriverForm implements OnInit {
       : {};
 
     if (this.isEdit()) {
-      // The PUT still requires RG (edit-mode validator); address and CNH may stay empty.
+      // PUT contract: omitted = keep, explicit empty = clear (see `loadedOptional`).
+      const loaded = this.loadedOptional;
+      const rgChanged = loaded ? rgDigits !== loaded.rg : rgDigits !== '';
+      const addressChanged = loaded
+        ? ADDRESS_ALL_KEYS.some((key) => {
+            const v = (raw.address[key] ?? '').trim();
+            return (key === 'uf' ? v.toUpperCase() : v) !== loaded.address[key];
+          })
+        : hasAddress;
+      const licenseChanged = loaded
+        ? raw.licenseNumber.trim() !== loaded.license.number ||
+          raw.licenseCategory !== loaded.license.category ||
+          raw.licenseExpiry !== loaded.license.expiry
+        : hasLicense;
       const payload: UpdateDriverRequest = {
         name: raw.name.trim(),
-        rg: rgDigits || null,
+        ...(rgChanged ? { rg: rgDigits } : {}),
         nationality,
         maritalStatus,
-        ...(hasAddress ? { address: addressPayload } : {}),
+        ...(addressChanged ? { address: hasAddress ? addressPayload : null } : {}),
         contact: contactPayload,
-        ...licensePayload,
+        ...(licenseChanged
+          ? hasLicense
+            ? licensePayload
+            : { licenseNumber: '', licenseCategory: null, licenseExpiry: null }
+          : {}),
         status: raw.status,
         // Só quando o usuário mexeu nos contatos nesta edição: a lista inteira SUBSTITUI o
         // conjunto (vazia apaga todos). Intocados, ficam fora do PUT e o servidor os mantém.
