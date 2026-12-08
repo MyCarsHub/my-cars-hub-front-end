@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { FormControl } from '@angular/forms';
 import { PaidByField } from './paid-by-field';
 import { PaidByBadge } from './paid-by-badge';
+import { SegmentedToggle } from '../segmented-toggle/segmented-toggle';
 import { ExpensePaidBy } from '../../types/expense-paid-by.types';
 
 @Component({
@@ -102,5 +104,14 @@ describe('PaidByField / PaidByBadge (V123 — Quem pagou?)', () => {
     await fixture.whenStable();
     expect(el.textContent).toContain('Pago pelo dono');
     expect(el.textContent).not.toContain('Pago pelo motorista');
+  });
+
+  it('keeps the neutral marking by default (fines and incidents stay as they were)', () => {
+    const toggle = fixture.debugElement.query(By.directive(SegmentedToggle));
+    const options = (toggle.componentInstance as SegmentedToggle<ExpensePaidBy>).options();
+    expect(options.every((o) => o.activeBackground === 'var(--color-surface)')).toBe(true);
+    expect(checked()?.className).toContain('text-fg');
+    expect(checked()?.className).not.toContain('text-white');
+    expect(el.querySelector('p[id^="paid-by-label-"]')?.textContent).toBe('Quem pagou?');
   });
 });

@@ -24,7 +24,8 @@ import {
   Validators,
 } from '@angular/forms';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
-import { PageCard } from '../../components/core/page-card/page-card';
+import { StepProgress } from '../../components/core/step-progress/step-progress';
+import { createProgress, progressDone } from '../../components/core/step-progress/progress';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { ApiErrorService } from '../../services/api-error.service';
@@ -84,6 +85,13 @@ type ItemGroup = FormGroup<{
  * arredondado.
  */
 const HODOMETER_DECIMALS = 0;
+
+/**
+ * Índices dos cards da barra de etapas (Veículo e data, O que foi feito, Valores) que já abrem
+ * prontos: Valores abre com 0,00 nos três campos, então só conta quando os de cima estão prontos
+ * e a tela abre em 0%, como no canvas.
+ */
+const PROGRESS_PREFILLED: ReadonlySet<number> = new Set([2]);
 
 /**
  * Todo campo numérico desta tela é `type="text"` + `inputmode`, nunca `type="number"`.
@@ -199,7 +207,7 @@ function hodometerValidator(required: boolean): ValidatorFn {
     VehicleLabelPipe,
     ReactiveFormsModule,
     DefaultPageLayout,
-    PageCard,
+    StepProgress,
     AlertBanner,
     FormField,
     FieldControl,
@@ -207,6 +215,8 @@ function hodometerValidator(required: boolean): ValidatorFn {
     PaidByField,
   ],
   templateUrl: './maintenance-form.html',
+  // Cartões das telas de criação (`rc-page`, `rc-card`, `rc-ch`, `rc-cb`), como no Novo motorista.
+  styleUrl: '../../components/core/create-card/create-card.css',
 })
 export class MaintenanceForm implements OnInit {
   private readonly maintenancesService = inject(MaintenancesService);
@@ -239,6 +249,9 @@ export class MaintenanceForm implements OnInit {
 
   /** O bloco de anexos só existe no CADASTRO — na edição quem anexa é o detalhe. */
   protected readonly showDocuments = computed(() => !this.startedAsEdit());
+
+  /** A barra de etapas também é só do cadastro: em Editar não aparece, como no Novo motorista. */
+  protected readonly showProgress = computed(() => !this.startedAsEdit());
 
   /** Arquivos escolhidos e ainda NÃO enviados. Some da fila conforme sobem. */
   protected readonly pendingDocs = signal<PendingMaintenanceDoc[]>([]);
@@ -347,6 +360,28 @@ export class MaintenanceForm implements OnInit {
 
   protected readonly hasItems = computed(() => this.breakdown().lineTotals.length > 0);
 
+  /** Muda a cada evento do form (valor, status, validade): faz o `progress` reler os campos. */
+  private readonly formEvents = toSignal(this.form.events, { initialValue: null });
+
+  /**
+   * "Etapa X de 3": conta só os cards com campo obrigatório. Pronto = nenhum campo do card
+   * inválido; o veículo desabilitado na edição não conta como pendente. Valores também exige
+   * o desconto dentro do total, a mesma trava do envio.
+   */
+  protected readonly progress = computed(() => {
+    this.formEvents();
+    const c = this.form.controls;
+    const vehicleAndDate = [c.vehicleId, c.serviceDate, c.status, c.hodometerReading].every(
+      (ctrl) => !ctrl.invalid,
+    );
+    const work = [c.type, c.description, c.items].every((ctrl) => !ctrl.invalid);
+    const values =
+      [c.labourReais, c.discountReais, c.surchargeReais, c.surchargeNote].every(
+        (ctrl) => !ctrl.invalid,
+      ) && this.readBreakdown().totalCents >= 0;
+    return createProgress(progressDone([vehicleAndDate, work, values], PROGRESS_PREFILLED));
+  });
+
   /** Espelha o status escolhido para o template reagir sem lógica inline. */
   protected readonly currentStatus = signal<MaintenanceStatus>('SCHEDULED');
 
@@ -364,7 +399,7 @@ export class MaintenanceForm implements OnInit {
   protected readonly hodometerHint = computed(() =>
     this.hodometerRequired()
       ? 'Leitura no momento do serviço, em km inteiros. Ex: 150.000'
-      : 'Só é exigido quando o status for “Realizada”. Deixe em branco se ainda não sabe. Ex: 150.000',
+      : 'Só é exigido quando o status for “Concluída”. Deixe em branco se ainda não sabe. Ex: 150.000',
   );
 
   /** Dica do hodômetro previsto — a mesma gramática, o mesmo exemplo. */
