@@ -16,7 +16,8 @@ import { RouterLink } from '@angular/router';
 import { CompanyAchievements } from '../../types/achievements.types';
 import { SEAL_COPY, orderedSeals } from './achievements-copy';
 import { ChecklistSheetStore } from './checklist-sheet.store';
-import { checklistView } from './checklist-view';
+import { ChecklistReminders } from './checklist-reminders';
+import { checklistReminders, checklistView } from './checklist-view';
 import { CompanyLevel } from './company-level';
 import { SealComponent } from './seal';
 import { VEHICLE_LOOKUPS } from '../../pages/vehicles/vehicle-lookups.flags';
@@ -25,12 +26,13 @@ import { VEHICLE_LOOKUPS } from '../../pages/vehicles/vehicle-lookups.flags';
  * Nível e faixa de selos no Dashboard, logo abaixo dos números (canvas "Checklist: onde fica",
  * 08/12, opção A: `ChkACel` e `ChkADesk`). Enquanto o checklist não termina, o cartão do nível
  * ganha "Próximo passo: <passo>", o botão desse passo e "Ver os passos", que abre a folha com
- * os quatro passos e o "Quando puder" (`ChecklistSheet`, desenhada pelo menu).
+ * os quatro passos e o "Quando puder" (`ChecklistSheet`, desenhada pelo menu). Com os 4
+ * passos feitos, os lembretes "Quando puder" ainda pendentes ficam no cartão do nível.
  */
 @Component({
   selector: 'app-dashboard-achievements',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, CompanyLevel, SealComponent],
+  imports: [RouterLink, CompanyLevel, SealComponent, ChecklistReminders],
   styleUrl: './achievements.css',
   host: { class: 'flex flex-col gap-6 mb-6', 'data-dashboard-achievements': '' },
   template: `
@@ -52,6 +54,10 @@ import { VEHICLE_LOOKUPS } from '../../pages/vehicles/vehicle-lookups.flags';
               Ver os passos
             </button>
           </div>
+        } @else if (laterReminders().length) {
+          <!-- Com os 4 passos feitos a folha não abre mais: os lembretes "Quando puder" ainda
+               pendentes ficam aqui, uma linha cada, com o mesmo texto e link da folha. -->
+          <app-checklist-reminders [reminders]="laterReminders()" data-reminders />
         }
       </app-company-level>
       <section class="lv" aria-labelledby="dash-seals-title" data-seal-strip>
@@ -87,6 +93,8 @@ export class DashboardAchievements {
   readonly data = input.required<CompanyAchievements>();
   /** "Ver todos" leva às Configurações da Empresa, rota de dono e gerente. */
   readonly canSeeAll = input(true);
+  /** Só o dono salva os dados da empresa: o lembrete deles não aparece para o gerente. */
+  readonly isOwner = input(false);
 
   /** A busca pela placa está ligada? Desligada, o passo do carro não promete a placa. */
   private readonly plateLookup = inject(VEHICLE_LOOKUPS).plateLookup;
@@ -94,6 +102,11 @@ export class DashboardAchievements {
 
   /** O primeiro passo não feito; `null` com os 4 passos feitos (a linha some). */
   protected readonly next = computed(() => checklistView(this.data(), this.plateLookup).next);
+
+  /** Lembretes ainda pendentes, só depois dos 4 passos (antes, eles estão na folha). */
+  protected readonly laterReminders = computed(() =>
+    this.data().checklist.completed ? checklistReminders(this.data(), this.isOwner()) : [],
+  );
 
   protected openSteps(): void {
     this.sheet.open();

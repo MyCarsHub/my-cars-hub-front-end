@@ -261,6 +261,50 @@ describe('DashboardHome — selos e "Próximo passo" (canvas de 07/12; opção A
     expect(host.querySelector('[data-seal-strip]')).not.toBeNull();
   });
 
+  it('4 passos feitos: os lembretes "Quando puder" pendentes ficam no cartão do nível, com o link da folha', () => {
+    const { fixture, host, http } = render({ flag: true, hasVehicles: true });
+    const data = starter();
+    data.checklist = { steps: data.checklist.steps.map((s) => ({ ...s, done: true })), completed: true };
+    http.expectOne(URL).flush(data);
+    fixture.detectChanges();
+    const rows = host.querySelector('[data-company-level] [data-reminders]')!;
+    expect(rows).not.toBeNull();
+    const asaas = rows.querySelector('[data-reminder="AUTO_CHARGE"]')!;
+    expect(asaas.querySelector('b')!.textContent).toBe('Ligar a cobrança automática (Asaas)');
+    expect(asaas.textContent).toContain('O motorista paga sozinho e você não precisa cobrar.');
+    expect(asaas.getAttribute('href')).toBe('/configuracoes/integracoes/asaas');
+    const profile = rows.querySelector('[data-reminder="COMPANY_PROFILE"]')!;
+    expect(profile.querySelector('b')!.textContent).toBe('Completar os dados da empresa');
+    expect(profile.getAttribute('href')).toBe('/configuracoes');
+    // a linha de atalho de sempre
+    expect(asaas.classList).toContain('ck-lr');
+    expect(host.querySelector('[data-checklist]')).toBeNull();
+  });
+
+  it('4 passos feitos, gerente: só o lembrete do Asaas', () => {
+    const { fixture, host, http } = render({ flag: true, hasVehicles: true, role: 'MANAGER' });
+    const data = starter();
+    data.checklist = { steps: data.checklist.steps.map((s) => ({ ...s, done: true })), completed: true };
+    http.expectOne(URL).flush(data);
+    fixture.detectChanges();
+    expect(host.querySelector('[data-reminder="AUTO_CHARGE"]')).not.toBeNull();
+    expect(host.querySelector('[data-reminder="COMPANY_PROFILE"]')).toBeNull();
+  });
+
+  it('4 passos feitos e nenhum lembrete pendente: o cartão não mostra nada a mais', () => {
+    const { fixture, host, http } = render({ flag: true, hasVehicles: true });
+    const data = starter();
+    data.checklist = { steps: data.checklist.steps.map((s) => ({ ...s, done: true })), completed: true };
+    data.reminders = [
+      { code: 'AUTO_CHARGE', done: true },
+      { code: 'COMPANY_PROFILE', done: true },
+    ];
+    http.expectOne(URL).flush(data);
+    fixture.detectChanges();
+    expect(host.querySelector('[data-reminders]')).toBeNull();
+    expect(host.querySelector('[data-company-level] a')).toBeNull();
+  });
+
   it('GET falho: esconde tudo em silêncio e o lembrete volta', () => {
     const { fixture, host, http } = render({ flag: true });
     http.expectOne(URL).flush({ message: 'x' }, { status: 500, statusText: 'Server Error' });

@@ -5,7 +5,7 @@
 
 /* Dentro de uma superfície (a folha): o fundo da página, como na seção Selos das
    Configurações; os botões neutros ficam no tom do cartão. Cores por token: segue o tema. */
-.ck-in .rc-card, .ck-in .ck-rl { background: var(--color-canvas); }
+.ck-in .rc-card { background: var(--color-canvas); }
 .ck-in .ck-btn:not(.pr) { background: var(--color-surface); }
 .ck-in .ck-btn:not(.pr):hover { background: var(--color-surface-strong); }
 /* O trilho da barra (a barra é de outro componente, sem encapsulamento). */

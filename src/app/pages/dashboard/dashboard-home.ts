@@ -245,6 +245,9 @@ export class DashboardHome {
         return role === 'OWNER' || role === 'MANAGER';
     });
 
+    /** Dono (mesma fonte, o token): só ele vê o lembrete dos dados da empresa. */
+    protected readonly isOwner = computed(() => this.session.getCompanyRoleFromToken() === 'OWNER');
+
     /**
      * Selos e "Comece por aqui" (canvas de 07/12), atrás da chave `COMPANY_ACHIEVEMENTS`.
      * Dono e gerente (o admin da plataforma entra pela própria empresa: a chave é por conta e

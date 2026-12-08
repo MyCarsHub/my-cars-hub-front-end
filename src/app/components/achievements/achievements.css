@@ -28,7 +28,11 @@
 }
 
 /* "Quando puder" (prancha OnbUnDash): um cartão com as linhas de atalho, separadas por espaço. */
-.ck-rl { padding: 8px; gap: 4px; display: flex; flex-direction: column; }
+/* Sempre dentro de uma superfície (folha dos passos, cartão do nível): fundo da página. */
+.ck-rl {
+  padding: 8px; gap: 4px; display: flex; flex-direction: column;
+  background: var(--color-canvas); border-radius: 16px;
+}
 .ck-lr {
   display: flex; align-items: center; gap: 12px; border-radius: 12px; padding: 12px;
   color: var(--color-fg); text-decoration: none;
