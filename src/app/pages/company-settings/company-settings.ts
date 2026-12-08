@@ -28,7 +28,8 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { clearServerErrors } from '../../services/api-error';
 import { CompanyFullResponse } from '../../types/company-full-response.type';
-import { PageCard } from '../../components/core/page-card/page-card';
+import { StatusChip } from '../../components/core/status-chip/status-chip';
+import { companyStatusChip } from './company-status';
 import { CompanyOwner, CompanyStats } from '../../types/company-settings.types';
 import {
   applyMaskedDocumentInput,
@@ -66,10 +67,9 @@ function centre(element: HTMLElement | null): void {
  * ## Leitura por padrão, edição sob demanda
  *
  * O cartão institucional abre em SOMENTE-LEITURA: nome e documento saem como legenda
- * em caixa alta miúda + valor, o mesmo tratamento que "Data de fundação" e "Status da
- * conta" já usavam ali. O botão "Editar" (slot `cardActions` do `app-page-card`, mesmo
- * lugar do toggle de `billing.html`) troca para o formulário reativo, que é o MESMO de
- * antes — nenhum validador, payload ou endpoint mudou.
+ * em caixa alta miúda + valor, o mesmo tratamento de "Status da conta". O botão "Editar",
+ * no alto do card, troca para o formulário reativo, que é o MESMO de antes — nenhum
+ * validador, payload ou endpoint mudou.
  *
  * "Cancelar" não é só esconder os campos: ele reconstrói o formulário a partir de
  * `companyInfo()` (`resetFormFromCompany`), então o que o usuário digitou e não salvou
@@ -108,7 +108,7 @@ function centre(element: HTMLElement | null): void {
  * Os `@if (isOwner)` que sobraram no template são defesa em profundidade, para o caso de
  * alguém afrouxar o guard — não o controle de acesso principal. Eles recortam os blocos
  * cujo endpoint exige OWNER: o formulário Informações Institucionais
- * (`PUT /v1/companies/me`) com o cartão de atalho Contato ao lado, e o cartão do
+ * (`PUT /v1/companies/me`) com o atalho Dados de contato dentro dele, e o cartão do
  * proprietário. O `GET` da empresa segue o mesmo recorte: sem o formulário não há o que
  * preencher, e assim nenhuma requisição que voltaria 403 chega a sair.
  *
@@ -130,8 +130,9 @@ function centre(element: HTMLElement | null): void {
  *
  * A rota `configuracoes/convites` e o `InvitesService` nunca deixaram de existir.
  *
- * Fora do OWNER o grid vira uma coluna só (não há coluna lateral) — é o layout desse
- * cenário de defesa em profundidade, não um caminho que o produto ofereça.
+ * Layout (canvas "Configurações da empresa: arrumar (08/12)"): uma coluna de `rc-card` no
+ * celular e no computador, na ordem Informações Institucionais, Integrações, Proprietário e
+ * Selos.
  */
 @Component({
   selector: 'app-company-settings',
@@ -143,11 +144,11 @@ function centre(element: HTMLElement | null): void {
     AlertBanner,
     FormField,
     FieldControl,
-    PageCard,
+    StatusChip,
     CompanySeals,
   ],
   templateUrl: './company-settings.html',
-  styleUrl: './company-settings.css',
+  styleUrls: ['../../components/core/create-card/create-card.css', './company-settings.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CompanySettings implements OnInit {
@@ -273,6 +274,9 @@ export class CompanySettings implements OnInit {
    * isso `applyCompany` não precisa de um `if (editing())`, que seria código morto.
    */
   protected readonly canEdit = computed(() => this.companyInfo() !== null);
+
+  /** "Status da conta" em português; `null` (sem linha) para status ausente ou desconhecido. */
+  protected readonly statusChip = computed(() => companyStatusChip(this.companyInfo()?.status));
 
   /**
    * Linha somente-leitura do documento. Vazia enquanto o GET não voltou — sem valor não

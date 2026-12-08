@@ -515,7 +515,7 @@ describe('CompanySettings — edição dos dados da empresa', () => {
    * e um selo de status vazio — uma lasca verde de ~28x8px.
    */
   describe('estado vazio', () => {
-    it('omite data de fundação, status e "desde" enquanto o GET não voltou', () => {
+    it('omite status e "desde" enquanto o GET não voltou', () => {
       getInfoCompany = vi.fn().mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
 
       const { fixture } = render();
@@ -526,12 +526,74 @@ describe('CompanySettings — edição dos dados da empresa', () => {
       expect(text).not.toContain('No MyCarsHub desde');
     });
 
-    it('mostra as três linhas quando a empresa carrega', () => {
+    it('mostra status e "desde" quando a empresa carrega', () => {
       const { fixture } = render();
       const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-      expect(text).toContain('Data de fundação');
-      expect(text).toContain('ACTIVE');
+      expect(text).toContain('Status da conta');
+      expect(text).toContain('No MyCarsHub desde');
+      expect(text).toContain('01/01/2025');
+    });
+  });
+
+  /**
+   * Pedido do dono (08/12): o status em português, por um mapa tipado com todos os valores
+   * de `CompanyStatusEnum`, e nunca o enum cru na tela.
+   */
+  describe('status da conta em português', () => {
+    function statusText(fixture: ComponentFixture<CompanySettings>): string | null {
+      const row = (fixture.nativeElement as HTMLElement).querySelector('[data-company-status]');
+      return row ? (row.querySelector('app-status-chip')?.textContent ?? '').trim() : null;
+    }
+
+    it.each([
+      ['ACTIVE', 'Ativa'],
+      ['SUSPENDED', 'Suspensa'],
+      ['CANCELLED', 'Cancelada'],
+    ])('%s → "%s", sem o valor cru', (status, label) => {
+      getInfoCompany = vi.fn().mockReturnValue(of({ ...COMPANY_CPF, status }));
+      const { fixture } = render();
+
+      expect(statusText(fixture)).toBe(label);
+      // Sem a data de fundação ao lado, o status ocupa a linha toda a partir de md.
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-company-status]')!.classList,
+      ).toContain('md:col-span-2');
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(status);
+    });
+
+    it('status desconhecido: a linha some em vez de mostrar o enum cru', () => {
+      getInfoCompany = vi.fn().mockReturnValue(of({ ...COMPANY_CPF, status: 'ARCHIVED' }));
+      const { fixture } = render();
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+      expect(statusText(fixture)).toBeNull();
+      expect(text).not.toContain('ARCHIVED');
+      expect(text).not.toContain('Status da conta');
+    });
+
+    it('o chip é só texto no fundo tingido, sem contorno', () => {
+      const { fixture } = render();
+      const chip = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-company-status] app-status-chip',
+      );
+
+      expect(chip?.className).toContain('bg-emerald-100');
+      expect(chip?.className).not.toMatch(/(^|\s)border(\s|-)/);
+    });
+  });
+
+  /**
+   * Pedido do dono (08/12): o sistema não guarda data de fundação, e a linha mostrava o
+   * `createdDate` (dia em que a conta foi criada). Sem data real, a linha não aparece; a
+   * mesma data segue em "No MyCarsHub desde".
+   */
+  describe('data de fundação', () => {
+    it('não mostra "Data de fundação" com a data de criação da conta', () => {
+      const { fixture } = render();
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+      expect(text).not.toContain('Data de fundação');
       expect(text).toContain('No MyCarsHub desde');
     });
   });
@@ -874,19 +936,60 @@ describe('CompanySettings — edição dos dados da empresa', () => {
   describe('ordem dos cartões', () => {
     function cardTitles(fixture: ComponentFixture<CompanySettings>): string[] {
       const host = fixture.nativeElement as HTMLElement;
-      return Array.from(host.querySelectorAll('app-page-card h2')).map((h) =>
+      return Array.from(host.querySelectorAll('.rc-card h2')).map((h) =>
         (h.textContent ?? '').trim(),
       );
     }
 
-    it('OWNER: Informações Institucionais → Contato → Integrações', () => {
+    it('OWNER: Informações Institucionais → Integrações → Proprietário da Organização', () => {
       const { fixture } = render();
 
-      expect(cardTitles(fixture).slice(0, 3)).toEqual([
+      expect(cardTitles(fixture)).toEqual([
         'Informações Institucionais',
-        'Contato',
         'Integrações',
+        'Proprietário da Organização',
       ]);
+    });
+
+    it('todos os cards são `rc-card` (create-card.css) numa coluna só (`rc-page`)', () => {
+      const { fixture } = render();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('app-page-card')).toBeNull();
+      const column = host.querySelector('.rc-page');
+      expect(column).not.toBeNull();
+      expect(column!.className).not.toContain('grid-cols');
+    });
+
+    it('o atalho "Dados de contato" fica dentro de Informações Institucionais e some em edição', () => {
+      const { fixture, component } = render();
+      const host = fixture.nativeElement as HTMLElement;
+      const firstCard = host.querySelector('.rc-card')!;
+
+      const link = firstCard.querySelector('a[href="/configuracoes/contato"]');
+      expect(link).not.toBeNull();
+      expect(link!.textContent).toContain('Dados de contato');
+      expect(link!.textContent).toContain('Telefone, e-mail, endereço e representante legal.');
+
+      component.startEdit();
+      fixture.detectChanges();
+      expect(host.querySelector('a[href="/configuracoes/contato"]')).toBeNull();
+    });
+
+    it('a frase do topo só fala do que a página tem', () => {
+      const { fixture } = render();
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+      expect(text).toContain('Gerencie os dados, o contato e as integrações da sua empresa.');
+      expect(text).not.toContain('plano e segurança');
+    });
+
+    it('o selo "Owner" não tem contorno', () => {
+      const { fixture } = render();
+      const badge = (fixture.nativeElement as HTMLElement).querySelector('[data-owner-badge]');
+
+      expect(badge?.textContent?.trim()).toBe('Owner');
+      expect(badge?.className).not.toMatch(/(^|\s)border(\s|-)/);
     });
 
     it('MANAGER: só Integrações, sem cartão institucional nem de contato', () => {
@@ -916,12 +1019,14 @@ describe('CompanySettings — edição dos dados da empresa', () => {
    * MANAGER abaixo cobre; ele não descreve um caminho que o produto ofereça.
    */
   describe('papéis', () => {
-    it('OWNER vê o formulário da empresa e o atalho de contato', () => {
-      const { fixture } = renderEditing();
+    it('OWNER vê o atalho de contato e o formulário da empresa', () => {
+      const { fixture, component } = render();
       const host = fixture.nativeElement as HTMLElement;
 
-      expect(host.querySelector('#company-name')).not.toBeNull();
       expect(host.querySelector('a[href="/configuracoes/contato"]')).not.toBeNull();
+      component.startEdit();
+      fixture.detectChanges();
+      expect(host.querySelector('#company-name')).not.toBeNull();
       expect(getInfoCompany).toHaveBeenCalled();
     });
 
@@ -964,7 +1069,9 @@ describe('CompanySettings — edição dos dados da empresa', () => {
       // CONTROLE POSITIVO embutido: se a montagem não renderizasse nada, estas
       // três falhariam em vez de passar a vazio.
       expect(host.querySelector('#company-name')).not.toBeNull();
-      expect(host.querySelector('a[href="/configuracoes/contato"]')).not.toBeNull();
+      // O atalho de contato some em edição (canvas 08/12); o card do proprietário é o
+      // outro bloco só do dono.
+      expect(host.querySelector('[data-owner-badge]')).not.toBeNull();
       expect(getInfoCompany).toHaveBeenCalled();
     });
 
