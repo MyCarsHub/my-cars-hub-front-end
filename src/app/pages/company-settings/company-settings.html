@@ -177,9 +177,11 @@
                              a conta foi criada, que já aparece em "No MyCarsHub desde". -->
 
                         <!-- Status em português, pelo mapa tipado de `company-status.ts`. Valor
-                             desconhecido não vira chip com o enum cru: a linha some. -->
+                             desconhecido não vira chip com o enum cru: a linha some. Ocupa a
+                             linha toda a partir de md: sem a data de fundação ao lado, meia
+                             linha ficaria vazia. -->
                         @if (statusChip(); as chip) {
-                        <div data-company-status>
+                        <div data-company-status class="md:col-span-2">
                             <p class="text-xs font-semibold text-fg-subtle uppercase tracking-wider">
                                 Status da conta
                             </p>

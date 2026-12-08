@@ -555,6 +555,10 @@ describe('CompanySettings — edição dos dados da empresa', () => {
       const { fixture } = render();
 
       expect(statusText(fixture)).toBe(label);
+      // Sem a data de fundação ao lado, o status ocupa a linha toda a partir de md.
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-company-status]')!.classList,
+      ).toContain('md:col-span-2');
       expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(status);
     });
 

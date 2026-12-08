@@ -105,6 +105,7 @@ describe('CompanySettings — seção Selos (canvas de 07/12)', () => {
     expect(titles).toEqual(['Integrações', 'Selos']);
     expect(host.querySelector('.rc-page')!.lastElementChild!.tagName).toBe('APP-COMPANY-SEALS');
     expect(section.classList).toContain('rc-card');
+    expect(host.querySelector('app-company-seals')!.classList).not.toContain('hidden');
 
     expect(section.querySelector('[data-company-level]')!.textContent).toContain('Nível 1 de 3');
 
@@ -149,6 +150,8 @@ describe('CompanySettings — seção Selos (canvas de 07/12)', () => {
     http.expectOne(URL).flush({}, { status: 503, statusText: 'Unavailable' });
     fixture.detectChanges();
     expect(host.querySelector('[data-company-seals]')).toBeNull();
+    // O host vazio fica `display: none` e não soma o gap da coluna no fim da página.
+    expect(host.querySelector('app-company-seals')!.classList).toContain('hidden');
     expect(host.textContent).toContain('Integrações');
   });
 });

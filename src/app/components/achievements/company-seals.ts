@@ -47,7 +47,14 @@ interface SealRow {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [StatusChip, CompanyLevel, SealComponent],
   styleUrls: ['../core/create-card/create-card.css', './achievements.css'],
-  host: { class: 'block scroll-mt-20', id: 'selos' },
+  // Sem dado (GET pendente ou falho) o host fica `hidden`: um filho `display: none` não conta
+  // no `gap` da coluna da página, então não sobra espaço vazio no fim.
+  host: {
+    class: 'scroll-mt-20',
+    id: 'selos',
+    '[class.block]': '!!data()',
+    '[class.hidden]': '!data()',
+  },
   template: `
     @if (data(); as d) {
       <section class="rc-card" data-company-seals aria-labelledby="seals-title">
