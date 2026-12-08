@@ -28,7 +28,11 @@
 }
 
 /* "Quando puder" (prancha OnbUnDash): um cartão com as linhas de atalho, separadas por espaço. */
-.ck-rl { padding: 8px; gap: 4px; display: flex; flex-direction: column; }
+/* Sempre dentro de uma superfície (folha dos passos, cartão do nível): fundo da página. */
+.ck-rl {
+  padding: 8px; gap: 4px; display: flex; flex-direction: column;
+  background: var(--color-canvas); border-radius: 16px;
+}
 .ck-lr {
   display: flex; align-items: center; gap: 12px; border-radius: 12px; padding: 12px;
   color: var(--color-fg); text-decoration: none;
@@ -60,6 +64,9 @@
 .seg i.on { background: var(--color-success-500); }
 .nx { margin: 0; font-size: 15px; line-height: 22px; color: var(--color-fg-body); }
 .nx b { font-weight: 700; color: var(--color-fg); }
+/* "Próximo passo" no cartão do nível (canvas "Checklist: onde fica", 08/12, opção A). */
+.lv-step { display: flex; flex-direction: column; gap: 12px; }
+.lv-step .lv-lnk { align-self: flex-start; }
 
 .sl-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sl-t { display: flex; align-items: baseline; gap: 8px; }

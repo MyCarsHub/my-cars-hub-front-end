@@ -162,7 +162,8 @@ export class CompanySeals {
   private scrolled = false;
 
   constructor() {
-    this.service.load();
+    // Busca a cada abertura; se o menu acabou de pedir nesta navegação, usa a mesma resposta.
+    this.service.refresh();
 
     effect(() => {
       if (!this.data() || this.scrolled || this.route.snapshot.fragment !== 'selos') return;

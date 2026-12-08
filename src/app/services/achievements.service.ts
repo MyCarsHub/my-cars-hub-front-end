@@ -52,6 +52,17 @@ export class AchievementsService {
   }
 
   /**
+   * Busca de novo, a menos que já haja uma busca desta empresa em andamento: o Dashboard, as
+   * Configurações e o menu (a cada navegação, para o "Passo X de 4" não envelhecer) pedem no
+   * mesmo instante, e assim sai no máximo um GET por navegação.
+   */
+  refresh(): void {
+    const busy = !!this.inFlight && !this.inFlight.closed;
+    if (busy && this.inFlightCompany === this.session.getCompanyIdFromToken()) return;
+    this.load();
+  }
+
+  /**
    * Busca só se ainda não há valor desta empresa nem busca em andamento (o selo do menu, que
    * monta junto com o Dashboard e não deve repetir o GET dele).
    */
