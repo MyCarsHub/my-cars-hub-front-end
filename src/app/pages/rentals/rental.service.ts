@@ -251,6 +251,7 @@ export class RentalService {
     let params = new HttpParams().set('start', query.start);
     if (query.driverId) params = params.set('driverId', query.driverId);
     if (query.vehicleId) params = params.set('vehicleId', query.vehicleId);
+    if (query.contractMode) params = params.set('contractMode', query.contractMode);
     return this.http.get<RentalReadinessResponse>(`${BASE}/readiness`, { params });
   }
 

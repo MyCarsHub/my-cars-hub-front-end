@@ -1340,7 +1340,7 @@ describe('RentalCreate — Novo aluguel em uma página', () => {
       expect(readiness).not.toHaveBeenCalled();
       patch({ startDate: '2026-11-24' });
       await render();
-      expect(readiness).toHaveBeenLastCalledWith({ driverId: 'drv-2', vehicleId: 'veh-1', start: '2026-11-24' });
+      expect(readiness).toHaveBeenLastCalledWith({ driverId: 'drv-2', vehicleId: 'veh-1', start: '2026-11-24', contractMode: 'MANUAL' });
       expect(byId('driver-missing')!.textContent).toContain(
         'Faltam dados do motorista: CNH vencida em 10/11/2026, endereço (usado no contrato)',
       );
@@ -1355,6 +1355,16 @@ describe('RentalCreate — Novo aluguel em uma página', () => {
       // A escolha fica; não é o "não está livre".
       expect(cmp()['form'].controls.driverId.value).toBe('drv-2');
       expect(card1()).not.toContain('não está livre');
+    });
+
+    it('o modo do contrato vai junto: "Você envia o PDF" pede MANUAL; o modelo pede AUTO de novo', async () => {
+      await mount();
+      patch({ driverId: 'drv-2', startDate: '2026-11-24', useContractTemplate: false });
+      await render();
+      expect(readiness).toHaveBeenLastCalledWith(expect.objectContaining({ driverId: 'drv-2', contractMode: 'MANUAL' }));
+      patch({ useContractTemplate: true });
+      await render();
+      expect(readiness).toHaveBeenLastCalledWith(expect.objectContaining({ driverId: 'drv-2', contractMode: 'AUTO' }));
     });
 
     it('card 1 com dado faltando não conta como pronto na barra; sem falta, conta', async () => {

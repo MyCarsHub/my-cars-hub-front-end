@@ -919,6 +919,8 @@ export interface RentalReadinessQuery {
   vehicleId?: string;
   /** yyyy-MM-dd. */
   start: string;
+  /** The rental's contract choice: with `MANUAL` ("Você envia o PDF") no contract field is checked. */
+  contractMode?: RentalContractSource;
 }
 
 /** Corpo do preflight: o do create, mais `rentalId` quando for edição. */

@@ -628,10 +628,15 @@ export class RentalCreate implements OnInit {
   private readonly readiness = signal<{ key: string; missing: readonly RentalMissing[] } | null>(null);
   private readinessSeq = 0;
 
-  /** `driverId|vehicleId|start`; `''` = nothing to ask (no choice or no start date). */
+  /**
+   * `driverId|vehicleId|start|contractMode`; `''` = nothing to ask (no choice or no start date).
+   * The contract choice of card 6 goes along: with "Você envia o PDF" (MANUAL) the server checks
+   * no contract field, so no "(usado no contrato)" warning (review 08/12 M1).
+   */
   private readonly readinessKey = computed(() => {
-    const { driverId, vehicleId, startDate } = this.v();
-    return (driverId || vehicleId) && startDate ? `${driverId}|${vehicleId}|${startDate}` : '';
+    const { driverId, vehicleId, startDate, useContractTemplate } = this.v();
+    const mode = useContractTemplate ? 'AUTO' : 'MANUAL';
+    return (driverId || vehicleId) && startDate ? `${driverId}|${vehicleId}|${startDate}|${mode}` : '';
   });
 
   /** The answer for what is on screen now (a late answer for an older choice shows nothing). */
@@ -675,8 +680,9 @@ export class RentalCreate implements OnInit {
       this.readiness.set(null);
       return;
     }
-    const [driverId, vehicleId, start] = key.split('|');
-    this.rentalService.readiness({ driverId, vehicleId, start }).subscribe({
+    const [driverId, vehicleId, start, mode] = key.split('|');
+    const contractMode = mode === 'AUTO' ? 'AUTO' : 'MANUAL';
+    this.rentalService.readiness({ driverId, vehicleId, start, contractMode }).subscribe({
       next: (res) => {
         if (seq === this.readinessSeq) this.readiness.set({ key, missing: uniqueMissing(readMissing(res?.missing)) });
       },
