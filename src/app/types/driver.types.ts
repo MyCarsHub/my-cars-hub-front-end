@@ -223,6 +223,11 @@ export interface UpdateDriverRequest {
   /** "" limpa o valor guardado; null/omitido o preserva (PUT). No POST, "" vira null. */
   nationality?: string | null;
   maritalStatus?: MaritalStatus | '' | null;
+  /**
+   * Only to correct a stored CPF/CNPJ that fails the check digit (review 08/12 H2); a valid
+   * document is never sent and stays as created.
+   */
+  document?: { type: 'CPF' | 'CNPJ'; value: string };
   /** Trava no aluguel (08/12): the record may stay without address/CNH; sent only when filled. */
   address?: AddressPayload;
   contact: ContactPayload;

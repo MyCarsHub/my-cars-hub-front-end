@@ -40,6 +40,16 @@ function isExpired(m: RentalMissing): boolean {
   return m.reason === 'EXPIRED' || m.field === 'CNH_EXPIRED';
 }
 
+/** The document the record has but fails the check digit ("CPF inválido"); `detail` is the older form. */
+function isInvalidDocument(m: RentalMissing): boolean {
+  return (m.field === 'CPF' || m.field === 'CNPJ') && (m.reason === 'INVALID' || m.detail === 'INVALID');
+}
+
+/** "CPF" / "CNPJ" as the screen writes it. */
+function documentLabel(m: RentalMissing): string {
+  return m.field === 'CNPJ' ? 'CNPJ' : 'CPF';
+}
+
 /** The list rows (prancha AlugFaltaListaMotorista / AlugFaltaListaVeiculo). */
 export function driverStatusReason(status: DriverStatus | null | undefined): string | null {
   return status === 'SUSPENDED' ? 'Suspenso' : null;
@@ -76,6 +86,7 @@ interface FieldWords {
 
 const FIELD_WORDS: Readonly<Record<string, FieldWords>> = {
   CPF: { label: 'CPF', feminine: false },
+  CNPJ: { label: 'CNPJ', feminine: false },
   NAME: { label: 'nome', feminine: false },
   CNH_NUMBER: { label: 'número da CNH', feminine: false },
   CNH_CATEGORY: { label: 'categoria da CNH', feminine: true },
@@ -116,6 +127,7 @@ function cardItem(m: RentalMissing): string {
     const day = brDay(m.detail);
     return day ? `CNH vencida em ${day}` : 'CNH vencida';
   }
+  if (isInvalidDocument(m)) return `${documentLabel(m)} inválido`;
   const words = FIELD_WORDS[m.field];
   const label = words?.label ?? UNKNOWN_CARD_LABEL;
   const used = usedSuffix(m, words?.feminine ?? false);
@@ -214,6 +226,10 @@ export function missingSentence(m: RentalMissing, names: MissingNames, status?: 
     return { bold: '', text: lostText(m.subject, m.subject === 'DRIVER' ? 'não está disponível' : phrase), ariaLabel: '' };
   }
   const owner = ownerOf(m, names);
+  if (isInvalidDocument(m)) {
+    const label = documentLabel(m);
+    return { bold: `${label} ${owner} inválido`, text: '.', ariaLabel: `Completar o ${label} ${owner}` };
+  }
   if (isExpired(m)) {
     const day = brDay(m.detail);
     return {
@@ -244,7 +260,7 @@ export function missingSentence(m: RentalMissing, names: MissingNames, status?: 
 export function uniqueMissing(missing: readonly RentalMissing[]): RentalMissing[] {
   const seen = new Set<string>();
   return missing.filter((m) => {
-    const key = `${m.subject}|${m.id}|${isExpired(m) ? 'CNH_EXPIRED' : m.field}|${m.reason}`;
+    const key = `${m.subject}|${m.id}|${isExpired(m) ? 'CNH_EXPIRED' : m.field}|${isInvalidDocument(m) ? 'INVALID' : m.reason}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

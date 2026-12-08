@@ -154,6 +154,25 @@ describe('DriverForm — trava no aluguel', () => {
     },
   );
 
+  it('documento gravado inválido: o campo fica editável e o PUT leva a correção', () => {
+    const { update, c, el } = setup({ ...complete, document: { type: 'CPF', value: '11111111112' } } as DriverResponse);
+    const input = el.querySelector<HTMLInputElement>('#motorista-doc-valor')!;
+    expect(input.disabled).toBe(false);
+    expect(el.textContent).not.toContain('Documento não pode ser alterado após a criação.');
+    c.form.patchValue({ document: { type: 'CPF', value: '52998224725' } });
+    c.submit();
+    const payload = update.mock.calls[0][1] as UpdateDriverRequest;
+    expect(payload.document).toEqual({ type: 'CPF', value: '52998224725' });
+  });
+
+  it('documento gravado válido: continua travado e o PUT não leva documento', () => {
+    const { update, c, el } = setup(complete);
+    expect(el.querySelector<HTMLInputElement>('#motorista-doc-valor')!.disabled).toBe(true);
+    expect(el.textContent).toContain('Documento não pode ser alterado após a criação.');
+    c.submit();
+    expect('document' in (update.mock.calls[0][1] as object)).toBe(false);
+  });
+
   it('CNH vencida: "Venceu em … Com a CNH vencida, o aluguel não pode ser criado."', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-08T12:00:00-03:00'));

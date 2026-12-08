@@ -72,6 +72,7 @@ import {
 import { DRIVER_STATUS_META } from '../../utils/status-maps';
 import { BR_UFS } from '../../utils/br-ufs';
 import { isValidCpf } from '../../utils/validators/cpf.validator';
+import { isValidCnpj } from '../../utils/validators/cnpj.validator';
 import { formatDocumentSize } from '../../components/documents/document-file-rules';
 import {
   PendingDocumentsBlock,
@@ -451,6 +452,19 @@ export class DriverForm implements OnInit {
     return v === 'cnh' || v === 'endereco' ? v : null;
   })();
 
+  /**
+   * The stored CPF/CNPJ fails the check digit (or is empty): the document is editable in this
+   * edit, the one correction the back-end accepts on the PUT (review 08/12 H2). A valid stored
+   * document stays locked, as before.
+   */
+  protected readonly documentFixable = signal(false);
+
+  private storedDocumentInvalid(type: 'CPF' | 'CNPJ', value: string): boolean {
+    const v = (value ?? '').trim();
+    if (!v) return true;
+    return type === 'CNPJ' ? !isValidCnpj(v) : !isValidCpf(v);
+  }
+
   /** Brings the block the rental asked for into view once the driver is on screen. */
   private revealOpenBlock(): void {
     if (!this.openBlock) return;
@@ -711,6 +725,12 @@ export class DriverForm implements OnInit {
           status: driver.status,
         });
         this.loadContacts(driver.thirdPartyContacts);
+        if (this.storedDocumentInvalid(driver.document.type ?? 'CPF', driver.document.value ?? '')) {
+          this.documentFixable.set(true);
+          this.form.controls.document.enable({ emitEvent: false });
+          this.form.controls.document.controls.value.updateValueAndValidity();
+          this.form.controls.document.controls.value.markAsTouched();
+        }
         this.loading.set(false);
         this.revealOpenBlock();
       },
@@ -852,6 +872,10 @@ export class DriverForm implements OnInit {
         // Só quando o usuário mexeu nos contatos nesta edição: a lista inteira SUBSTITUI o
         // conjunto (vazia apaga todos). Intocados, ficam fora do PUT e o servidor os mantém.
         ...(this.contactsChanged ? { thirdPartyContacts: contactsPayload } : {}),
+        // Only the correction of an invalid stored document travels; a valid one stays locked.
+        ...(this.documentFixable()
+          ? { document: { type: raw.document.type, value: raw.document.value.trim() } }
+          : {}),
       };
       this.saveChildren(this.driverService.update(this.editingId()!, payload));
     } else {
@@ -909,6 +933,7 @@ export class DriverForm implements OnInit {
           // `updateValueAndValidity()` sobe ao grupo enquanto `value` ainda
           // está habilitado — e reescreve o status do grupo para VALID.
           this.form.controls.document.disable({ emitEvent: false });
+          this.documentFixable.set(false);
           // Contatos de terceiros ficam editáveis: o que foi salvo vira a base, e o
           // PUT do retry só leva `thirdPartyContacts` se o usuário mexer neles depois.
           this.contactsChanged = false;

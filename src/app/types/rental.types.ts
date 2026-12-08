@@ -891,7 +891,8 @@ export type RentalMissingKnownField =
   | 'MARITAL_STATUS'
   | 'NATIONALITY';
 
-export type RentalMissingReason = 'MISSING' | 'EXPIRED' | 'SUSPENDED' | 'UNAVAILABLE';
+/** `INVALID`: the CPF/CNPJ is stored but fails the check digit. */
+export type RentalMissingReason = 'MISSING' | 'EXPIRED' | 'INVALID' | 'SUSPENDED' | 'UNAVAILABLE';
 
 export interface RentalMissing {
   subject: RentalMissingSubject;

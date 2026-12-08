@@ -93,6 +93,27 @@ describe('rental-readiness', () => {
     );
   });
 
+  it('CPF/CNPJ with reason INVALID: "CPF inválido" in the card and the sheet, "Completar" opens the driver form', () => {
+    const invalid = m({ field: 'CPF', reason: 'INVALID', usedBy: 'ALWAYS' });
+    expect(cardWarningText([invalid], 'DRIVER')).toBe('Faltam dados do motorista: CPF inválido');
+    expect(missingSentence(invalid, names)).toEqual({
+      bold: 'CPF de João Pedro Alves inválido',
+      text: '.',
+      ariaLabel: 'Completar o CPF de João Pedro Alves',
+    });
+    expect(completeLink(invalid, '/alugueis/novo')).toEqual({
+      commands: ['/motoristas', 'drv-1', 'editar'],
+      queryParams: { voltar: '/alugueis/novo' },
+    });
+    // The older form (reason MISSING + detail INVALID) reads the same.
+    expect(cardWarningText([m({ field: 'CPF', detail: 'INVALID', usedBy: 'ALWAYS' })], 'DRIVER')).toBe(
+      'Faltam dados do motorista: CPF inválido',
+    );
+    expect(cardWarningText([m({ field: 'CNPJ', reason: 'INVALID', usedBy: 'ALWAYS' })], 'DRIVER')).toBe(
+      'Faltam dados do motorista: CNPJ inválido',
+    );
+  });
+
   it('completeLink: driver form on the block, vehicle form with the existing param, voltar only when safe', () => {
     expect(completeLink(m({ field: 'CNH_NUMBER' }), '/alugueis/novo')).toEqual({
       commands: ['/motoristas', 'drv-1', 'editar'],
