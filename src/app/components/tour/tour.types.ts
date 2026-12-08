@@ -36,13 +36,16 @@ export type TourAnchor = (typeof TOUR_ANCHORS)[keyof typeof TOUR_ANCHORS];
  * - `click`: toca no próprio alvo, quando ele casa com `selector`, ou num elemento DENTRO dele.
  *   É o "Ver detalhes" do carro (o destino depende de qual carro está na tela, e o próprio
  *   cartão já sabe para onde ir) e o "Nova Sugestão" do Roadmap.
- * - `scroll`: leva a vista até um bloco da mesma tela (o "Comece por aqui" do Dashboard, o
- *   editor do contrato) e põe o foco nele.
- *   Sem o bloco na tela, a dica sai sem botão de ação em vez de prometer o que não existe.
+ * - `press`: põe o foco e toca num controle da MESMA tela, fora do alvo: o "Ver os passos" do
+ *   cartão do nível no Dashboard, que abre a folha dos passos (e a folha devolve o foco a ele).
+ * - `scroll`: leva a vista até um bloco da mesma tela (o editor do contrato) e põe o foco nele.
+ *   Sem o bloco (ou o controle, em `press`) na tela, a dica sai sem botão de ação em vez de
+ *   prometer o que não existe.
  */
 export type TipAction =
   | { readonly kind: 'route'; readonly label: string; readonly route: string }
   | { readonly kind: 'click'; readonly label: string; readonly selector: string }
+  | { readonly kind: 'press'; readonly label: string; readonly selector: string }
   | { readonly kind: 'scroll'; readonly label: string; readonly selector: string };
 
 /**
@@ -106,7 +109,8 @@ export const TOUR_TIPS: readonly TourTip[] = [
     anchors: [
       {
         selector: '[data-kpi-grid]',
-        action: { kind: 'scroll', label: 'Ver os passos', selector: '[data-checklist]' },
+        // O mesmo botão "Ver os passos" do cartão do nível: abre a folha dos passos.
+        action: { kind: 'press', label: 'Ver os passos', selector: '[data-open-steps]' },
       },
     ],
   },

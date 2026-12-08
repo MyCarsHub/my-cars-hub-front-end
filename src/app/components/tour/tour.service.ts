@@ -184,6 +184,12 @@ export class TourService {
         element?.click();
         return;
       }
+      case 'press': {
+        const control = this.document.querySelector<HTMLElement>(action.selector);
+        control?.focus({ preventScroll: true });
+        control?.click();
+        return;
+      }
       case 'scroll': {
         const block = this.document.querySelector<HTMLElement>(action.selector);
         if (!block) return;
@@ -274,9 +280,12 @@ export class TourService {
       if (!element) continue;
       if (anchor.when && !this.document.querySelector(anchor.when)) continue;
       const action = anchor.action;
-      // Ação de rolagem sem o bloco na tela (o "Comece por aqui" desligado ou já concluído):
-      // a dica sai sem botão de ação, em vez de um botão que não leva a lugar algum.
-      if (action?.kind === 'scroll' && !this.document.querySelector(action.selector)) {
+      // Ação sem o bloco ou o controle na tela (o checklist desligado ou já concluído): a dica
+      // sai sem botão de ação, em vez de um botão que não leva a lugar algum.
+      if (
+        (action?.kind === 'scroll' || action?.kind === 'press') &&
+        !this.document.querySelector(action.selector)
+      ) {
         return { element, action: null };
       }
       return { element, action };

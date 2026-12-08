@@ -19,12 +19,6 @@
         </div>
     }
 
-    <!-- Selos (canvas de 07/12): "Comece por aqui", nível e faixa de selos. Só com a chave
-         COMPANY_ACHIEVEMENTS; desligada, nada aqui é desenhado. -->
-    @if (achievements(); as a) {
-        <app-dashboard-achievements [data]="a" [isOwner]="isOwner()" />
-    }
-
     <!-- FEAT-0080: lembrete pós-pulo — convite, não alarme. Some após o 1º cadastro.
          Com o checklist na tela, o passo do carro faz o mesmo convite: o lembrete sai (e,
          com a chave ligada, espera a resposta dos selos para não piscar). -->
@@ -251,6 +245,19 @@
             [detail]="overdueDetailLabel()"
         ><svg kpiIcon xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z M12 9v4 M12 17h.01" /></svg></div>
     </section>
+
+    <!-- Selos (canvas "Checklist: onde fica", 08/12, opção A): nada acima dos números; o nível
+         (com o "Próximo passo" enquanto o checklist não termina) e a faixa de selos vêm logo
+         abaixo deles. Os 4 passos e o "Quando puder" ficam na folha que o menu desenha. Só com
+         a chave COMPANY_ACHIEVEMENTS; desligada, nada aqui é desenhado. -->
+    @if (achievements(); as a) {
+        <app-dashboard-achievements
+            [data]="a"
+            [isOwner]="isOwner()"
+            [openStepsOnArrival]="openStepsOnArrival()"
+            (arrivalHandled)="openStepsOnArrival.set(false)"
+        />
+    }
 
     <!-- Período: UM seletor de período (o mês do gráfico é o toque na barra, não outro seletor). -->
     <div class="mb-3 flex flex-col gap-1">

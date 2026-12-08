@@ -7,7 +7,8 @@ import { SealComponent } from './seal';
 /**
  * Cartão "Seu nível" (canvas de 07/12): selo do nível em 64 px, nome, "Nível N de 3", a barra
  * de três segmentos e o que falta para o próximo. No Dashboard é um cartão; nas Configurações
- * fica dentro da seção Selos (por isso o título pode ser h2 ou h3).
+ * fica dentro da seção Selos (por isso o título pode ser h2 ou h3). O conteúdo projetado entra
+ * no fim do cartão (a linha "Próximo passo" do Dashboard).
  */
 @Component({
   selector: 'app-company-level',
@@ -42,6 +43,8 @@ import { SealComponent } from './seal';
           }
         </p>
       }
+      <!-- O Dashboard põe aqui o "Próximo passo" (canvas de 08/12, opção A). -->
+      <ng-content />
     </section>
   `,
 })
