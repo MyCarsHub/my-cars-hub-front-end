@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { environment } from '../../../environments/environment';
@@ -191,6 +191,11 @@ describe('OnboardingNextStep — cartão de próximo passo (OnbUnProx*)', () => 
     const link = fixture.nativeElement.querySelector('[data-testid="onboarding-steps-link"]') as HTMLAnchorElement;
     expect(link.textContent?.trim()).toBe('Ver os 4 passos');
     expect(link.getAttribute('href')).toBe('/dashboard');
+    // leva a marca de uma vez que faz o Dashboard abrir a folha dos passos
+    const nav = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    link.click();
+    expect(nav).toHaveBeenCalledTimes(1);
+    expect(nav.mock.calls[0][1]?.state).toEqual({ openChecklistSheet: true });
   });
 
   it('erro numa das consultas: nenhum cartão, sem quebrar a tela', () => {

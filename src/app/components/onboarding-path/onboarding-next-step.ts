@@ -13,6 +13,7 @@ import { RouterLink } from '@angular/router';
 
 import { StatusChip } from '../core/status-chip/status-chip';
 import { injectAchievementsEnabled } from '../../services/achievements-gate';
+import { OPEN_CHECKLIST_STATE_KEY } from '../achievements/checklist-sheet.store';
 import {
   OnboardingPathService,
   OnboardingPathStatus,
@@ -124,7 +125,7 @@ let nextId = 0;
               }
               <a class="ob-btn" [routerLink]="v.link" [queryParams]="v.query" data-testid="onboarding-cta">{{ v.cta }}</a>
               @if (achievements()) {
-                <a class="ob-lnk" routerLink="/dashboard" data-testid="onboarding-steps-link">Ver os 4 passos</a>
+                <a class="ob-lnk" routerLink="/dashboard" [state]="openStepsState" data-testid="onboarding-steps-link">Ver os 4 passos</a>
               }
             </div>
           </section>
@@ -146,6 +147,8 @@ export class OnboardingNextStep {
   readonly justSaved = input(false);
 
   protected readonly titleId = `ob-next-${++nextId}`;
+  /** "Ver os 4 passos": o Dashboard abre a folha dos passos ao chegar (uma vez só). */
+  protected readonly openStepsState = { [OPEN_CHECKLIST_STATE_KEY]: true };
   protected readonly stepLabel = onboardingStepLabel;
   protected readonly stepText = onboardingStepText;
 

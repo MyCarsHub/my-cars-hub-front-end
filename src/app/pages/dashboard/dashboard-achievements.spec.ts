@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
@@ -107,6 +108,8 @@ describe('DashboardHome — selos e "Próximo passo" (canvas de 07/12; opção A
     role?: string;
     hasVehicles?: boolean;
     plateLookup?: boolean;
+    /** `history.state` na chegada (o "Ver os 4 passos" põe a marca da folha). */
+    state?: Record<string, unknown>;
   }) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -145,10 +148,13 @@ describe('DashboardHome — selos e "Próximo passo" (canvas de 07/12; opção A
         },
       ],
     });
+    const location = TestBed.inject(Location);
+    vi.spyOn(location, 'getState').mockReturnValue(opts.state ?? null);
+    const replaceState = vi.spyOn(location, 'replaceState').mockImplementation(() => undefined);
     const fixture = TestBed.createComponent(DashboardHome);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
-    return { fixture, host: fixture.nativeElement as HTMLElement, http };
+    return { fixture, host: fixture.nativeElement as HTMLElement, http, replaceState };
   }
 
   it('chave desligada: nada novo, nenhum GET, e o lembrete de frota vazia continua', () => {
@@ -200,6 +206,44 @@ describe('DashboardHome — selos e "Próximo passo" (canvas de 07/12; opção A
     host.querySelector<HTMLButtonElement>('[data-open-steps]')!.click();
     expect(store.isOpen()).toBe(true);
     store.close();
+  });
+
+  it('chegou pelo "Ver os 4 passos": abre a folha uma vez e apaga a marca', () => {
+    const { fixture, http, replaceState } = render({
+      flag: true,
+      state: { openChecklistSheet: true, navigationId: 3 },
+    });
+    http.expectOne(URL).flush(starter());
+    fixture.detectChanges();
+    const store = TestBed.inject(ChecklistSheetStore);
+    expect(store.isOpen()).toBe(true);
+    // a marca sai do history.state (o resto fica): não reabre no Voltar nem na recarga
+    expect(replaceState).toHaveBeenCalledTimes(1);
+    expect(replaceState.mock.calls[0][2]).toEqual({ navigationId: 3 });
+    store.close();
+  });
+
+  it('sem a marca, a folha não abre sozinha', () => {
+    const { fixture, http, replaceState } = render({ flag: true, state: { navigationId: 2 } });
+    http.expectOne(URL).flush(starter());
+    fixture.detectChanges();
+    expect(TestBed.inject(ChecklistSheetStore).isOpen()).toBe(false);
+    expect(replaceState).not.toHaveBeenCalled();
+  });
+
+  it('com a marca e os 4 passos feitos: só apaga a marca, nada abre', () => {
+    const { fixture, http, replaceState } = render({
+      flag: true,
+      hasVehicles: true,
+      state: { openChecklistSheet: true },
+    });
+    const data = starter();
+    data.checklist = { steps: data.checklist.steps.map((s) => ({ ...s, done: true })), completed: true };
+    http.expectOne(URL).flush(data);
+    fixture.detectChanges();
+    expect(TestBed.inject(ChecklistSheetStore).isOpen()).toBe(false);
+    expect(replaceState).toHaveBeenCalledTimes(1);
+    expect(replaceState.mock.calls[0][2]).toEqual({});
   });
 
   it('carro feito: "Próximo passo: Cadastrar o 1º motorista", com o botão do motorista', () => {
