@@ -95,7 +95,7 @@ describe('TourService (dicas por tela)', () => {
 
   it('mostra a dica do Dashboard presa ao resumo, sem contador, com "Ver os passos" quando o checklist está na tela', async () => {
     el('section', { 'data-kpi-grid': '' });
-    el('section', { 'data-checklist': '' });
+    el('button', { 'data-open-steps': '' });
 
     service.onNavigate('/dashboard');
     expect(service.holdsOverlays()).toBe(true);
@@ -104,6 +104,17 @@ describe('TourService (dicas por tela)', () => {
     expect(service.tip()?.title).toBe('Seu resumo do dia');
     expect(service.target()?.hasAttribute('data-kpi-grid')).toBe(true);
     expect(service.action()?.label).toBe('Ver os passos');
+  });
+
+  it('"Ver os passos" da dica toca no "Ver os passos" do cartão do nível (abre a folha), com o foco nele', async () => {
+    el('section', { 'data-kpi-grid': '' });
+    const button = el('button', { 'data-open-steps': '' }) as HTMLButtonElement;
+    const click = vi.spyOn(button, 'click');
+    service.onNavigate('/dashboard');
+    await shown();
+    service.act();
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(button);
   });
 
   it('sem o checklist na tela, a dica do Dashboard sai sem botão de ação', async () => {
