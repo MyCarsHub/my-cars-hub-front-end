@@ -25,3 +25,12 @@ button, select, input {
 .border-primary-low {
     border-color: var(--color-primary-low);
 }
+
+/* Cabeçalho de card com ação (o "Editar" de Informações Institucionais): o título do
+   `rc-card` com o botão ao lado, no mesmo recuo do `.rc-ch` de create-card.css. */
+.cs-hr { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 16px; }
+.cs-hr .rc-ch { padding: 0; }
+
+@media (min-width: 1024px) {
+    .cs-hr { padding: 20px 24px; }
+}

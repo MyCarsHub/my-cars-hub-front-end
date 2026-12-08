@@ -90,7 +90,7 @@ describe('CompanySettings — seção Selos (canvas de 07/12)', () => {
     expect(host.querySelector('app-company-seals')).toBeNull();
   });
 
-  it('chave ligada: depois de Integrações, nível, níveis, selos com o que falta e o selo do motorista', () => {
+  it('chave ligada: último card, com nível, níveis, selos com o que falta e o selo do motorista', () => {
     const { fixture, host, http } = render(true);
     http.expectOne(URL).flush(STARTER);
     fixture.detectChanges();
@@ -99,8 +99,12 @@ describe('CompanySettings — seção Selos (canvas de 07/12)', () => {
     expect(section).not.toBeNull();
     expect(section.textContent).toContain('Selos');
 
-    const titles = Array.from(host.querySelectorAll('app-page-card h2')).map((h) => h.textContent!.trim());
-    expect(titles.indexOf('Selos')).toBe(titles.indexOf('Integrações') + 1);
+    // Canvas 08/12: Selos é o último card da coluna, no mesmo `rc-card` dos outros. (Este
+    // render é MANAGER, sem os cards do OWNER; a ordem completa está em company-settings.spec.)
+    const titles = Array.from(host.querySelectorAll('.rc-card h2.rc-ch')).map((h) => h.textContent!.trim());
+    expect(titles).toEqual(['Integrações', 'Selos']);
+    expect(host.querySelector('.rc-page')!.lastElementChild!.tagName).toBe('APP-COMPANY-SEALS');
+    expect(section.classList).toContain('rc-card');
 
     expect(section.querySelector('[data-company-level]')!.textContent).toContain('Nível 1 de 3');
 
