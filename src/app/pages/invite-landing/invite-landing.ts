@@ -24,6 +24,7 @@ import {
   inviteFlowErrorCode,
 } from '../../services/invite-flow-errors';
 import { InviteOnboardingTokenStore } from '../../services/invite-onboarding-token.store';
+import { AddCompanyService } from '../../services/add-company.service';
 import { LoginService } from '../../services/loginService';
 import { SessionService } from '../../services/session.service';
 import { homeRouteForRole } from '../../utils/home-route';
@@ -114,6 +115,7 @@ export class InviteLanding implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly loginService = inject(LoginService);
   private readonly onboardingToken = inject(InviteOnboardingTokenStore);
+  private readonly addCompany = inject(AddCompanyService);
 
   private token = '';
   private joinWatchdog: ReturnType<typeof setTimeout> | null = null;
@@ -221,6 +223,8 @@ export class InviteLanding implements OnInit {
         this.submitting.set(false);
         // Its own slot, never the normal auth token: this credential only opens onboarding.
         this.onboardingToken.set(response.onboardingToken);
+        // Owner invite of an added company: the wizard opens on "A locadora" with this.
+        this.addCompany.writeInviteAdditional(response.additional);
         this.session.removeItem(PENDING_INVITE_TOKEN_KEY);
         this.memberReady = true;
         this.goTo(ONBOARDING_PATH);

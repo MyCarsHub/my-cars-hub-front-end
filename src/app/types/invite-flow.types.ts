@@ -1,3 +1,5 @@
+import { InviteAdditionalCompany } from './add-company.types';
+
 /**
  * Contract of the invite flow:
  * `POST /v1/invites/validate|accept|accept-as-member` and `/v1/invite-onboarding/**`.
@@ -39,6 +41,8 @@ export interface InviteValidateResponse {
   email?: string;
   /** Not in the backend contract; the "Convidado por" row renders only when it shows up. */
   inviterName?: string;
+  /** Owner invite of a company added through "Adicionar locadora"; absent otherwise. */
+  additional?: InviteAdditionalCompany | null;
 }
 
 export interface InviteAcceptResponse {
@@ -47,6 +51,8 @@ export interface InviteAcceptResponse {
   roleLabel: string;
   companyName: string;
   next: InviteNext;
+  /** Owner invite of a company added through "Adicionar locadora"; absent otherwise. */
+  additional?: InviteAdditionalCompany | null;
 }
 
 /**

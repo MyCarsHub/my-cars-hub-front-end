@@ -10,6 +10,7 @@ import { INVITE_JOIN_TIMEOUT_MS, InviteLanding } from './invite-landing';
 import { inviteOnboardingGuard } from '../invite-onboarding/invite-onboarding.guard';
 import { INVITE_RESUME_STATE_KEY, PENDING_INVITE_TOKEN_KEY } from '../invites/invite-session';
 import { authInterceptor } from '../../services/auth.interceptor';
+import { INVITE_ADDITIONAL_KEY } from '../../services/add-company.service';
 import { INVITE_ONBOARDING_TOKEN_KEY } from '../../services/invite-onboarding-token.store';
 import { LoginService } from '../../services/loginService';
 import { environment } from '../../../environments/environment';
@@ -398,6 +399,29 @@ describe('InviteLanding (/convite)', () => {
       expect(sessionStorage.getItem(INVITE_ONBOARDING_TOKEN_KEY)).toBe('onb-token');
       expect(sessionStorage.getItem('token')).toBe('normal-session-of-someone-else');
       expect(sessionStorage.getItem('selectedCompanyId')).toBeNull();
+    });
+
+    it('keeps the "additional" of an owner invite (Adicionar locadora) for the "A locadora" step of the wizard', async () => {
+      const additional = { companyName: 'Locadora Rota Sul', planCode: 'PRO', discountedPrice: 134.91, payer: 'OWNER' };
+      await openWithValidate(pending());
+      typeCpf(VALID_CPF);
+      submitForm();
+      acceptRequest().flush({
+        onboardingToken: 'onb-token',
+        role: 'OWNER',
+        roleLabel: 'Dono',
+        companyName: 'Locadora Rota Sul',
+        next: 'MANAGER_ONBOARDING',
+        additional,
+      });
+      await settle();
+      expect(JSON.parse(sessionStorage.getItem(INVITE_ADDITIONAL_KEY) ?? 'null')).toEqual(additional);
+    });
+
+    it('a plain invite leaves no "additional" behind', async () => {
+      sessionStorage.setItem(INVITE_ADDITIONAL_KEY, '{"companyName":"stale"}');
+      await acceptWith('MANAGER_ONBOARDING');
+      expect(sessionStorage.getItem(INVITE_ADDITIONAL_KEY)).toBeNull();
     });
 
     it('navigates to the manager onboarding and drops the stashed invite token', async () => {
