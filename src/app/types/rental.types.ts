@@ -889,7 +889,11 @@ export type RentalMissingKnownField =
   | 'CHASSIS'
   | 'COLOR'
   | 'MARITAL_STATUS'
-  | 'NATIONALITY';
+  | 'NATIONALITY'
+  | 'EMAIL'
+  | 'PHONE'
+  | 'MILEAGE'
+  | 'FUEL';
 
 /** `INVALID`: the CPF/CNPJ is stored but fails the check digit. */
 export type RentalMissingReason = 'MISSING' | 'EXPIRED' | 'INVALID' | 'SUSPENDED' | 'UNAVAILABLE';

@@ -69,6 +69,31 @@ describe('rental-readiness', () => {
     );
   });
 
+  it('EMAIL, PHONE, MILEAGE and FUEL have their own words (never the generic label)', () => {
+    const list = [
+      m({ field: 'EMAIL' }),
+      m({ field: 'PHONE' }),
+      m({ subject: 'VEHICLE', id: 'veh-1', field: 'MILEAGE' }),
+      m({ subject: 'VEHICLE', id: 'veh-1', field: 'FUEL' }),
+    ];
+    expect(cardWarningText(list, 'DRIVER')).toBe(
+      'Faltam dados do motorista: e-mail (usado no contrato), telefone (usado no contrato)',
+    );
+    expect(cardWarningText(list, 'VEHICLE')).toBe(
+      'Faltam dados do veículo: quilometragem (usada no contrato), combustível (usado no contrato)',
+    );
+    expect(missingSentence(list[0], names).bold).toBe('Falta o e-mail de João Pedro Alves');
+    expect(missingSentence(list[1], names).bold).toBe('Falta o telefone de João Pedro Alves');
+    expect(missingSentence(list[2], names)).toEqual({
+      bold: 'Falta a quilometragem do RDC-4A21',
+      text: ', usada no contrato.',
+      ariaLabel: 'Completar a quilometragem do RDC-4A21',
+    });
+    expect(missingSentence(list[3], names).bold).toBe('Falta o combustível do RDC-4A21');
+    expect(completeLink(list[2], '/alugueis/novo')!.queryParams).toEqual({ abrir: 'quilometragem', voltar: '/alugueis/novo' });
+    expect(completeLink(list[3], '/alugueis/novo')!.queryParams).toEqual({ abrir: 'combustivel', voltar: '/alugueis/novo' });
+  });
+
   it('sheet sentences match the canvas (AlugFaltaCriar)', () => {
     expect(missingSentence(m({ field: 'CNH_EXPIRED', reason: 'EXPIRED', usedBy: 'ALWAYS', detail: '2026-11-10' }), names)).toEqual({
       bold: 'CNH de João Pedro Alves vencida',

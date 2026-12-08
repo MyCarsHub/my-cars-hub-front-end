@@ -103,6 +103,10 @@ const FIELD_WORDS: Readonly<Record<string, FieldWords>> = {
   COLOR: { label: 'cor', feminine: true },
   MARITAL_STATUS: { label: 'estado civil', feminine: false },
   NATIONALITY: { label: 'nacionalidade', feminine: true },
+  EMAIL: { label: 'e-mail', feminine: false },
+  PHONE: { label: 'telefone', feminine: false },
+  MILEAGE: { label: 'quilometragem', feminine: true },
+  FUEL: { label: 'combustível', feminine: false },
 };
 
 /** A field the screen does not know yet: generic words, never a broken line. */
@@ -167,6 +171,8 @@ const VEHICLE_BLOCK: Readonly<Record<string, string>> = {
   RENAVAM: 'renavam',
   CHASSIS: 'chassi',
   COLOR: 'cor',
+  MILEAGE: 'quilometragem',
+  FUEL: 'combustivel',
 };
 
 export function completeLink(m: RentalMissing, returnUrl: string | null): CompleteLink | null {
