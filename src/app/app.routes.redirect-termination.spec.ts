@@ -101,7 +101,9 @@ describe('app.routes — redirect de guard termina (FIX-0579)', () => {
   }
 
   const SESSIONS: Array<{ label: string; token: Record<string, unknown> | null }> = [
-    { label: 'token vencido', token: { role: 'OWNER', exp: Math.floor(Date.now() / 1000) - 60 } },
+    // Vencido só pelo relógio LOCAL: desde o incidente 2026-12-08 o papel continua sendo lido
+    // (quem decide o vencimento é o 401 do servidor), e o laço segue sem poder voltar.
+    { label: 'token vencido pelo relógio local', token: { role: 'OWNER', exp: Math.floor(Date.now() / 1000) - 60 } },
     { label: 'PLATFORM_ADMIN sem papel de empresa', token: { system_role: 'PLATFORM_ADMIN' } },
     { label: 'papel nulo sem claim', token: {} },
     { label: 'DRIVER', token: { role: 'DRIVER' } },
