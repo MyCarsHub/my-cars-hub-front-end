@@ -154,6 +154,49 @@ describe('BillingSuccess', () => {
     c.ngOnDestroy();
   });
 
+  // ---------------------------------------------------------------------------
+  // Adicionar locadora (canvas 08/12, artboard 6b): back from the card checkout, the session
+  // is already in the new company and the page says so instead of bouncing to the dashboard.
+  // ---------------------------------------------------------------------------
+
+  it('back from the checkout of an ADDED company: "Agora você está na …", no auto-redirect', () => {
+    queryParams['plan'] = 'PRO_MONTHLY_STRIPE';
+    store['selectedCompanyId'] = 'co-new';
+    store['addCompanyReturn'] = JSON.stringify({
+      companyId: 'co-new',
+      companyName: 'Locadora Rota Sul',
+      previousCompanyName: 'Locadora Exemplo',
+      ownerEmail: null,
+    });
+    subscriptionSignal.set(sub({ status: 'ACTIVE', planCode: 'PRO_MONTHLY_STRIPE', planName: 'Pro' }));
+
+    const fixture = TestBed.createComponent(BillingSuccess);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.textContent).toContain('Seu plano Pro está ativo na Locadora Rota Sul.');
+    expect(el.querySelector('[data-testid="added-company-now-in"]')?.textContent).toContain(
+      'Agora você está na Locadora Rota Sul',
+    );
+    expect(el.textContent).toContain('Para voltar à Locadora Exemplo, abra Suas empresas no menu.');
+    expect(router.navigate).not.toHaveBeenCalledWith(['/dashboard']);
+    expect(store['addCompanyReturn']).toBeUndefined();
+    fixture.destroy();
+  });
+
+  it('a note of ANOTHER company does not change the page', () => {
+    queryParams['plan'] = 'PRO_MONTHLY_STRIPE';
+    store['selectedCompanyId'] = 'co-a';
+    store['addCompanyReturn'] = JSON.stringify({ companyId: 'co-new', companyName: 'X', previousCompanyName: '' });
+    subscriptionSignal.set(sub({ status: 'ACTIVE', planCode: 'PRO_MONTHLY_STRIPE', planName: 'Pro' }));
+
+    const fixture = TestBed.createComponent(BillingSuccess);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="added-company-now-in"]')).toBeNull();
+    expect(router.navigate).toHaveBeenCalledWith(['/dashboard']);
+    fixture.destroy();
+  });
+
   it('recovers from the timeout state through the same escape hatch', () => {
     store['billingCheckoutPlanCode'] = 'BUSINESS_MONTHLY_STRIPE';
     // Nothing ACTIVE yet: neither confirmed nor "unconfirmed" — just slow.

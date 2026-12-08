@@ -18,6 +18,11 @@ import {
 import { BillingAccessService } from '../../../services/billing-access.service';
 import { SessionService } from '../../../services/session.service';
 import { SubscriptionResponse } from '../../../types/billing.types';
+import {
+  ADD_COMPANY_RETURN_KEY,
+  AddCompanyReturnNote,
+  parseAddCompanyReturnNote,
+} from '../../../services/add-company-return-note';
 
 /**
  * `unconfirmed` is deliberately NOT called "abandoned": from the browser we can
@@ -77,6 +82,11 @@ export class BillingSuccess implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
 
   protected readonly state = signal<State>('polling');
+  /**
+   * Back from the card checkout of "Adicionar locadora" (canvas artboard 6b): the session is
+   * already in the new company, and the page says so ("Agora você está na …").
+   */
+  protected readonly addedCompany = signal<AddCompanyReturnNote | null>(null);
   protected readonly subscription = this.billingService.subscription;
 
   private timeoutHandle: ReturnType<typeof setTimeout> | null = null;
@@ -95,6 +105,10 @@ export class BillingSuccess implements OnInit, OnDestroy {
   private firstUnconfirmedAt: number | null = null;
 
   ngOnInit(): void {
+    const note = parseAddCompanyReturnNote(this.session.getItem(ADD_COMPANY_RETURN_KEY));
+    if (note && note.companyId === this.session.getItem('selectedCompanyId')) {
+      this.addedCompany.set(note);
+    }
     this.checkoutPlanCode = this.resolveTargetPlanCode();
     // The gateway always returns to this page, so this page owns the cleanup.
     // Leaving the marker behind made a later visit to /billing re-enter
@@ -200,9 +214,11 @@ export class BillingSuccess implements OnInit, OnDestroy {
           // Re-fetch access-status so the guard/paywall unblock immediately,
           // then bounce the user to the default landing route.
           this.access.invalidate();
+          // 6b is a page to read ("Agora você está na …"), not a pass-through.
+          if (this.addedCompany()) this.session.removeItem(ADD_COMPANY_RETURN_KEY);
           this.access.refresh().subscribe({
             next: () => {
-              if (!this.access.isBlocked()) {
+              if (!this.access.isBlocked() && !this.addedCompany()) {
                 this.router.navigate(['/dashboard']);
               }
             },
