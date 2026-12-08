@@ -71,7 +71,10 @@ describe('SessionService.getSystemRoleFromToken / isPlatformAdmin', () => {
     expect(service.isPlatformAdmin()).toBe(false);
   });
 
-  it('returns USER for an expired token (fail-closed)', () => {
+  // Incident 2026-12-08: expiry is the SERVER's call (401 TOKEN_EXPIRED). The local clock can be
+  // hours off, so a token past `exp` by the local clock still yields its claims.
+  // See session.client-clock.spec.ts.
+  it('does NOT decide expiry by the local clock: a past `exp` still yields the claim', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-07-24T12:00:00Z'));
     const expiredExp = Math.floor(Date.now() / 1000) - 60;
@@ -79,7 +82,22 @@ describe('SessionService.getSystemRoleFromToken / isPlatformAdmin', () => {
       'token',
       buildToken({ system_role: 'PLATFORM_ADMIN', exp: expiredExp }),
     );
-    expect(service.isPlatformAdmin()).toBe(false);
+    expect(service.isPlatformAdmin()).toBe(true);
+    // ...and the advisory helper is the only place that still reads `exp` locally.
+    expect(service.isTokenPastExpiryByLocalClock()).toBe(true);
+  });
+
+  it('isTokenPastExpiryByLocalClock: false without token, malformed, without `exp` or before it', () => {
+    expect(service.isTokenPastExpiryByLocalClock()).toBe(false);
+    sessionStorage.setItem('token', 'not-a-jwt');
+    expect(service.isTokenPastExpiryByLocalClock()).toBe(false);
+    sessionStorage.setItem('token', buildToken({ system_role: 'USER' }));
+    expect(service.isTokenPastExpiryByLocalClock()).toBe(false);
+    sessionStorage.setItem(
+      'token',
+      buildToken({ system_role: 'USER', exp: Math.floor(Date.now() / 1000) + 3600 }),
+    );
+    expect(service.isTokenPastExpiryByLocalClock()).toBe(false);
   });
 
   it('returns PLATFORM_ADMIN for a non-expired token', () => {
@@ -280,12 +298,14 @@ describe('SessionService.getCompanyRoleFromToken', () => {
     expect(service.getCompanyRoleFromToken()).toBeNull();
   });
 
-  it('nega quando o token esta expirado', () => {
+  // Incidente 2026-12-08: vencimento é do servidor (401 TOKEN_EXPIRED), não do relógio do
+  // cliente. Ver session.client-clock.spec.ts.
+  it('NAO decide vencimento pelo relogio local: `exp` no passado ainda devolve o papel', () => {
     sessionStorage.setItem(
       'token',
       buildToken({ role: 'OWNER', exp: Math.floor(Date.now() / 1000) - 60 }),
     );
-    expect(service.getCompanyRoleFromToken()).toBeNull();
+    expect(service.getCompanyRoleFromToken()).toBe('OWNER');
   });
 
   it('nega quando o token esta malformado', () => {

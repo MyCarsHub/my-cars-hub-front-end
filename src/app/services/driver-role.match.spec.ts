@@ -33,14 +33,19 @@ describe('driverRoleMatch', () => {
     expect(run()).toBe(false);
   });
 
-  it('é falso sem token, com token vencido e com o espelho adulterado', () => {
-    expect(run()).toBe(false);
-
-    sessionStorage.setItem('token', token({ role: 'DRIVER', exp: 1 }));
+  it('é falso sem token e com o espelho adulterado', () => {
     expect(run()).toBe(false);
 
     sessionStorage.setItem('token', token({ role: 'OWNER' }));
     sessionStorage.setItem('selectedRole', 'DRIVER');
     expect(run()).toBe(false);
+  });
+
+  // Incidente 2026-12-08: o relógio do cliente não decide vencimento (pode estar horas errado).
+  // O motorista com `exp` no passado pelo relógio local continua motorista; se o token venceu
+  // de verdade, o 401 TOKEN_EXPIRED da primeira chamada desloga (error.interceptor).
+  it('`exp` no passado pelo relógio local não tira o papel de motorista', () => {
+    sessionStorage.setItem('token', token({ role: 'DRIVER', exp: 1 }));
+    expect(run()).toBe(true);
   });
 });

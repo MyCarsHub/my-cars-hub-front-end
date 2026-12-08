@@ -12,8 +12,9 @@ import { SessionService } from './session.service';
  * an owner never lands on the driver's.
  *
  * The role comes from the TOKEN, the same source as `roleGuard` and the sidebar. A token that
- * is absent, expired or role-less is NOT a driver: it falls through to the generic page, whose
- * parent guards (`authGuard`) already handle that session.
+ * is absent or role-less is NOT a driver: it falls through to the generic page, whose parent
+ * guards (`authGuard`) already handle that session. Expiry is the server's call (401), never the
+ * local clock's — see `SessionService.getSystemRoleFromToken`.
  */
 export const driverRoleMatch: CanMatchFn = () =>
   inject(SessionService).getCompanyRoleFromToken() === 'DRIVER';

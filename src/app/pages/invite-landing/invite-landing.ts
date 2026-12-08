@@ -317,6 +317,10 @@ export class InviteLanding implements OnInit {
   /** `true` only when the tab's session is the account the invite was sent to. */
   private sessionIsTheInvitee(): boolean {
     if (!this.session.getToken()) return false;
+    // A token the local clock calls expired goes the Google way: joining with it could earn a 401
+    // that drops the invite. Advisory only — Google works either way, so a wrong clock costs one
+    // round-trip, never a loop (the 2026-12-08 incident).
+    if (this.session.isTokenPastExpiryByLocalClock()) return false;
     return sameEmail(this.session.getEmailFromToken(), this.details()?.email);
   }
 
