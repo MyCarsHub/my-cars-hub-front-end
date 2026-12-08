@@ -7,6 +7,9 @@ import {
   input,
   untracked,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router } from '@angular/router';
+import { filter } from 'rxjs';
 
 import { AchievementsService } from '../../services/achievements.service';
 import { FeatureFlagsService } from '../../services/feature-flags.service';
@@ -95,6 +98,10 @@ export class SidebarStepChip {
 /**
  * Onde a folha dos passos é desenhada: no menu, fora da gaveta do celular, para abrir em
  * qualquer tela (pelo chip do menu ou pelo "Ver os passos" do Dashboard).
+ *
+ * Também mantém o checklist em dia fora do Dashboard: enquanto há passo pendente, busca de
+ * novo a cada navegação (o carro salvo leva ao detalhe dele, e o chip passa a "Passo 3 de 4")
+ * e quando a folha abre. `refresh()` junta os pedidos do mesmo instante num GET só.
  */
 @Component({
   selector: 'app-checklist-sheet-host',
@@ -114,8 +121,25 @@ export class ChecklistSheetHost {
 
   protected readonly store = inject(ChecklistSheetStore);
   protected readonly data = openChecklist();
+  private readonly service = inject(AchievementsService);
 
   constructor() {
+    inject(Router)
+      .events.pipe(
+        filter((e) => e instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => {
+        if (untracked(this.data)) this.service.refresh();
+      });
+
+    let wasOpen = false;
+    effect(() => {
+      const open = this.store.isOpen();
+      if (open && !wasOpen) untracked(() => this.service.refresh());
+      wasOpen = open;
+    });
+
     // Sem o que mostrar (troca de empresa, GET falho, passos feitos), a folha não fica
     // "aberta" escondida para reaparecer sozinha depois.
     effect(() => {

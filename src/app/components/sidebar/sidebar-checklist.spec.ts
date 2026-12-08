@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { Sidebar } from './sidebar';
@@ -107,6 +107,11 @@ describe('Sidebar — chip "Passo X de 4" e a folha dos passos', () => {
     return ctx;
   }
 
+  /** A folha abre: o checklist busca de novo (um GET). */
+  function refreshed(data: unknown = starter()) {
+    TestBed.inject(HttpTestingController).expectOne(URL).flush(data as object);
+  }
+
   it('chave fora da lista: sem chip, sem folha e sem GET', async () => {
     const { fixture, host } = setup({ role: 'OWNER', listed: false });
     await settle(fixture);
@@ -140,6 +145,8 @@ describe('Sidebar — chip "Passo X de 4" e a folha dos passos', () => {
     expect(host.querySelector('[data-checklist-sheet]')).toBeNull();
     host.querySelector<HTMLButtonElement>('[data-step-chip]')!.click();
     fixture.detectChanges();
+    refreshed();
+    fixture.detectChanges();
     const sheet = host.querySelector('[data-checklist-sheet]')!;
     expect(sheet).not.toBeNull();
     expect(host.querySelector('[role="dialog"] h2')!.textContent!.trim()).toBe('Comece por aqui');
@@ -153,6 +160,8 @@ describe('Sidebar — chip "Passo X de 4" e a folha dos passos', () => {
     const { fixture, host } = await loaded({ role: 'MANAGER', listed: true });
     host.querySelector<HTMLButtonElement>('[data-step-chip]')!.click();
     fixture.detectChanges();
+    refreshed();
+    fixture.detectChanges();
     expect(host.querySelector('[data-reminder="AUTO_CHARGE"]')).not.toBeNull();
     expect(host.querySelector('[data-reminder="COMPANY_PROFILE"]')).toBeNull();
   });
@@ -160,6 +169,8 @@ describe('Sidebar — chip "Passo X de 4" e a folha dos passos', () => {
   it('o "Ver os passos" do Dashboard (a mesma folha) abre pelo menu', async () => {
     const { fixture, host } = await loaded({ role: 'OWNER', listed: true });
     TestBed.inject(ChecklistSheetStore).open();
+    fixture.detectChanges();
+    refreshed();
     fixture.detectChanges();
     expect(host.querySelector('[data-checklist-sheet]')).not.toBeNull();
   });
@@ -171,10 +182,40 @@ describe('Sidebar — chip "Passo X de 4" e a folha dos passos', () => {
     expect(drawer.contains(chip)).toBe(true);
     chip.click();
     fixture.detectChanges();
+    refreshed();
+    fixture.detectChanges();
     expect(layout.isMobileOpen()).toBe(false);
     const sheet = host.querySelector('[data-checklist-sheet]')!;
     expect(sheet).not.toBeNull();
     expect(sheet.closest('aside')).toBeNull();
+  });
+
+  it('navegar depois de um passo atualiza o chip (um GET por navegação)', async () => {
+    const { fixture, host } = await loaded({ role: 'OWNER', listed: true });
+    expect(host.querySelector('[data-step-chip]')!.textContent!.trim()).toBe('Passo 3 de 4');
+
+    // motorista salvo: o cadastro leva ao detalhe dele
+    await TestBed.inject(Router).navigateByUrl('/motoristas/m-1');
+    const data = starter();
+    data.checklist.steps[1] = { code: 'FIRST_DRIVER', done: true };
+    TestBed.inject(HttpTestingController).expectOne(URL).flush(data);
+    await settle(fixture);
+    expect(host.querySelector('[data-step-chip]')!.textContent!.trim()).toBe('Passo 4 de 4');
+
+    // abrir a folha logo depois mostra o passo novo, sem cadastrar o motorista de novo
+    host.querySelector<HTMLButtonElement>('[data-step-chip]')!.click();
+    fixture.detectChanges();
+    refreshed(data);
+    fixture.detectChanges();
+    expect(host.querySelector('[data-step="FIRST_DRIVER"]')!.textContent).toContain('Feito');
+    expect(host.querySelector('[data-step="FIRST_RENTAL"]')!.textContent).toContain('Agora');
+  });
+
+  it('com os 4 passos feitos, navegar não busca de novo', async () => {
+    const { fixture } = await loaded({ role: 'OWNER', listed: true }, starter(true));
+    await TestBed.inject(Router).navigateByUrl('/alugueis');
+    await settle(fixture);
+    TestBed.inject(HttpTestingController).expectNone(URL);
   });
 
   it('os 4 passos feitos: o chip some (e a folha não abre)', async () => {
@@ -182,6 +223,8 @@ describe('Sidebar — chip "Passo X de 4" e a folha dos passos', () => {
     expect(host.querySelector('[data-step-chip]')).toBeNull();
     const store = TestBed.inject(ChecklistSheetStore);
     store.open();
+    fixture.detectChanges();
+    refreshed(starter(true));
     fixture.detectChanges();
     expect(host.querySelector('[data-checklist-sheet]')).toBeNull();
     expect(store.isOpen()).toBe(false);

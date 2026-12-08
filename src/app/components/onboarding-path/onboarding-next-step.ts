@@ -2,10 +2,13 @@ import { Location } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
+  untracked,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { of, switchMap } from 'rxjs';
@@ -13,6 +16,7 @@ import { RouterLink } from '@angular/router';
 
 import { StatusChip } from '../core/status-chip/status-chip';
 import { injectAchievementsEnabled } from '../../services/achievements-gate';
+import { AchievementsService } from '../../services/achievements.service';
 import { OPEN_CHECKLIST_STATE_KEY } from '../achievements/checklist-sheet.store';
 import {
   OnboardingPathService,
@@ -172,7 +176,16 @@ export class OnboardingNextStep {
     { initialValue: null },
   );
 
+  private readonly injector = inject(Injector);
+
   constructor() {
+    // Um passo acabou de ser salvo: o checklist do menu ("Passo X de 4") busca de novo. Com a
+    // navegação o menu já pediu, e `refresh()` não repete o GET; o "Aluguel criado" não navega.
+    effect(() => {
+      if (!this.armed() || !this.achievements()) return;
+      untracked(() => this.injector.get(AchievementsService).refresh());
+    });
+
     if (!this.armedByState) return;
     afterNextRender(() => {
       const rest: Record<string, unknown> = { ...(this.location.getState() as Record<string, unknown>) };

@@ -301,7 +301,9 @@ export class DashboardHome {
                     service = this.injector.get(AchievementsService);
                     this.achievementsService.set(service);
                 }
-                service.load();
+                // Busca a cada abertura; se o menu acabou de pedir nesta navegação (ele
+                // atualiza o "Passo X de 4"), usa a mesma resposta: um GET por navegação.
+                service.refresh();
             });
         });
 

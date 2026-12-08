@@ -31,6 +31,7 @@ class Host {
 class JustSavedHost {}
 
 const API = environment.apiUrl;
+const ACHIEVEMENTS = `${API}/companies/me/achievements`;
 
 describe('OnboardingNextStep — cartão de próximo passo (OnbUnProx*)', () => {
   let http: HttpTestingController;
@@ -166,6 +167,8 @@ describe('OnboardingNextStep — cartão de próximo passo (OnbUnProx*)', () => 
     TestBed.inject(SessionService).setItem('features', JSON.stringify(['COMPANY_ACHIEVEMENTS']));
     const fixture = setup('rental');
     answer(1, 1, 1);
+    // o passo salvo atualiza o checklist do menu
+    http.expectOne(ACHIEVEMENTS);
     fixture.detectChanges();
 
     const t = text(fixture);
@@ -187,6 +190,7 @@ describe('OnboardingNextStep — cartão de próximo passo (OnbUnProx*)', () => 
     TestBed.inject(SessionService).setItem('features', JSON.stringify(['COMPANY_ACHIEVEMENTS']));
     const fixture = setup('vehicle');
     answer(1, 0, 0);
+    http.expectOne(ACHIEVEMENTS);
     fixture.detectChanges();
     const link = fixture.nativeElement.querySelector('[data-testid="onboarding-steps-link"]') as HTMLAnchorElement;
     expect(link.textContent?.trim()).toBe('Ver os 4 passos');
@@ -214,6 +218,22 @@ describe('OnboardingNextStep — cartão de próximo passo (OnbUnProx*)', () => 
     answer(1, 1, 1);
     fixture.detectChanges();
     expect(text(fixture)).toContain('Você completou os 4 passos.');
+  });
+
+  it('passo salvo com a chave: o checklist do menu busca de novo (também no "Aluguel criado", que não navega)', () => {
+    TestBed.inject(SessionService).setItem('features', JSON.stringify(['COMPANY_ACHIEVEMENTS']));
+    vi.spyOn(TestBed.inject(Location), 'getState').mockReturnValue({});
+    const fixture = TestBed.createComponent(JustSavedHost);
+    fixture.detectChanges();
+    http.expectOne(ACHIEVEMENTS);
+    answer(1, 1, 1);
+    fixture.detectChanges();
+    http.expectNone(ACHIEVEMENTS);
+  });
+
+  it('sem a chave ou sem passo salvo: nenhum GET do checklist', () => {
+    setup('vehicle', false);
+    http.expectNone(ACHIEVEMENTS);
   });
 
   it('mostra uma vez só: apaga a chave do history.state (Voltar e recarga não trazem o cartão)', () => {
