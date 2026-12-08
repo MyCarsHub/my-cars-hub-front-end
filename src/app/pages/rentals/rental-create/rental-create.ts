@@ -37,9 +37,27 @@ import {
   RentalBillingFrequency,
   RentalChargePreviewDto,
   RentalChargeSyncDto,
+  RentalMissing,
   RentalPreflightItem,
   RentalPreflightRequest,
 } from '../../../types/rental.types';
+import {
+  RENTAL_CREATE_URL,
+  cardCompleteLink,
+  cardWarningText,
+  completeLink,
+  driverLostPhrase,
+  driverStatusReason,
+  isStatusBlock,
+  lostText,
+  missingFromError,
+  missingSentence,
+  readMissing,
+  safeReturnUrl,
+  uniqueMissing,
+  vehicleLostPhrase,
+  vehicleStatusReason,
+} from '../rental-readiness';
 import { PLAN_ERROR_MESSAGES, apiErrorCode, companySafe, planBlockerMessage } from '../charges-flex/flex-errors';
 import { readPreflightError } from '../rental-preflight';
 import { openRentalConflicts, openRentalMessage, openRentalReason } from '../open-rental';
@@ -81,7 +99,7 @@ import { RentalCreateRaw, buildCreateBody, buildPreflightBody } from '../rental-
 import { FUEL_OTHER, brl, decimalOf, dShort, intOf, periodWords } from '../rental-wizard/wizard-format';
 import { CardCaucao } from './cards/card-caucao';
 import { CardCharges, WeekItem } from './cards/card-charges';
-import { CardDriverVehicle } from './cards/card-driver-vehicle';
+import { CardDriverVehicle, PickerWarning } from './cards/card-driver-vehicle';
 import { CardPeriod } from './cards/card-period';
 import {
   CaucaoPartGroup,
@@ -510,7 +528,10 @@ export class RentalCreate implements OnInit {
     this.withServer(7, ALWAYS_COMPLETE),
   ]);
 
-  protected readonly progress = computed(() => createProgress(progressDone(this.cardStatus().map((s) => s.complete))));
+  /** Trava no aluguel: card 1 only counts as done in the step bar when nothing is missing. */
+  protected readonly progress = computed(() =>
+    createProgress(progressDone(this.cardStatus().map((s, i) => s.complete && (i !== 0 || this.readyForRental())))),
+  );
   protected readonly missing = computed(() => missingRows(this.cardStatus()));
 
   protected readonly sentence = computed(() =>
@@ -530,6 +551,9 @@ export class RentalCreate implements OnInit {
   private readonly freeVehicleIds = signal<ReadonlySet<string> | null>(null);
   protected readonly driverLost = signal(false);
   protected readonly vehicleLost = signal(false);
+  /** Why the choice fell, when it is the record's status ("está suspenso"); `null` = not free on these dates. */
+  protected readonly driverLostPhrase = signal<string | null>(null);
+  protected readonly vehicleLostPhrase = signal<string | null>(null);
   protected readonly pickersFailed = signal(false);
   private allRequest = 0;
   private freeRequest = 0;
@@ -544,24 +568,36 @@ export class RentalCreate implements OnInit {
     const free = this.freeDriverIds();
     return this.drivers().map((d) => {
       const name = formatPersonName(d.name);
-      // "Bloquear sempre": com aluguel em aberto (qualquer data) fica apagado, com o motivo.
-      const reason = openRentalReason(d.openRental);
+      // Suspenso fica apagado com o motivo real (prancha AlugFaltaListaMotorista); "Bloquear
+      // sempre": com aluguel em aberto (qualquer data) também, com o motivo.
+      const reason = driverStatusReason(d.status) ?? openRentalReason(d.openRental);
       return {
         id: d.id,
         title: name,
         initials: initialsOf(name),
-        busy: !!reason || (!!free && !free.has(d.id)),
+        busy: !!reason || this.notFree(d, free),
         busyReason: reason,
       };
     });
   });
+
+  /**
+   * Outside the period's free list. The free list also leaves out whoever has an incomplete
+   * record (`registrationStatus`): that driver is NOT busy — they can be picked and get the
+   * "Faltam dados" warning instead of the wrong "não está livre nessas datas" (trava, 08/12).
+   */
+  private notFree(d: DriverListItem, free: ReadonlySet<string> | null): boolean {
+    if (!free || free.has(d.id)) return false;
+    return !d.registrationStatus || d.registrationStatus === 'COMPLETE';
+  }
 
   protected readonly vehicleOptions = computed<SearchSelectOption[]>(() => {
     const free = this.freeVehicleIds();
     return this.vehicles()
       .filter((c) => !c.sold)
       .map((c) => {
-        const reason = openRentalReason(c.openRental);
+        // Em manutenção / Inativo ficam apagados com o motivo real (prancha AlugFaltaListaVeiculo).
+        const reason = vehicleStatusReason(c.status) ?? openRentalReason(c.openRental);
         return {
           id: c.id,
           title: formatPlate(c.plate),
@@ -587,7 +623,103 @@ export class RentalCreate implements OnInit {
     return out;
   });
 
+  // ------------------------------------------------------------------ trava no aluguel (08/12)
+  /** What the chosen driver/vehicle lack for this start date, per request key; `null` = not asked or failed. */
+  private readonly readiness = signal<{ key: string; missing: readonly RentalMissing[] } | null>(null);
+  private readinessSeq = 0;
+
+  /** `driverId|vehicleId|start`; `''` = nothing to ask (no choice or no start date). */
+  private readonly readinessKey = computed(() => {
+    const { driverId, vehicleId, startDate } = this.v();
+    return (driverId || vehicleId) && startDate ? `${driverId}|${vehicleId}|${startDate}` : '';
+  });
+
+  /** The answer for what is on screen now (a late answer for an older choice shows nothing). */
+  private readonly currentMissing = computed<readonly RentalMissing[]>(() => {
+    const r = this.readiness();
+    return r && r.key === this.readinessKey() ? r.missing : [];
+  });
+
+  /** Nothing missing for the current choice: card 1 may count as done. */
+  protected readonly readyForRental = computed(() => this.currentMissing().length === 0);
+
+  /** Where "Completar" comes back to: this page (the draft brings everything back). */
+  private returnUrl(): string {
+    let url: string | null = null;
+    try {
+      url = safeReturnUrl(this.router.url);
+    } catch {
+      url = null;
+    }
+    return url ?? RENTAL_CREATE_URL;
+  }
+
+  private warningFor(subject: 'DRIVER' | 'VEHICLE'): PickerWarning | null {
+    const missing = this.currentMissing();
+    const text = cardWarningText(missing, subject);
+    if (text) return { text, link: cardCompleteLink(missing, subject, this.returnUrl()) };
+    const block = missing.find((m) => m.subject === subject && isStatusBlock(m));
+    if (!block) return null;
+    const vehicleStatus = this.vehicles().find((c) => c.id === block.id)?.status;
+    const phrase =
+      subject === 'DRIVER' ? driverLostPhrase('SUSPENDED') : (vehicleLostPhrase(block.detail) ?? vehicleLostPhrase(vehicleStatus));
+    return { text: lostText(subject, phrase ?? 'não está disponível'), link: null };
+  }
+
+  protected readonly driverWarning = computed(() => this.warningFor('DRIVER'));
+  protected readonly vehicleWarning = computed(() => this.warningFor('VEHICLE'));
+
+  private loadReadiness(key: string): void {
+    const seq = ++this.readinessSeq;
+    if (!key) {
+      this.readiness.set(null);
+      return;
+    }
+    const [driverId, vehicleId, start] = key.split('|');
+    this.rentalService.readiness({ driverId, vehicleId, start }).subscribe({
+      next: (res) => {
+        if (seq === this.readinessSeq) this.readiness.set({ key, missing: uniqueMissing(readMissing(res?.missing)) });
+      },
+      // Background check: on failure no warning (the preflight and the create still refuse).
+      error: (err: unknown) => {
+        this.apiErrors.claim(err);
+        if (seq === this.readinessSeq) this.readiness.set(null);
+      },
+    });
+  }
+
+  /** The `missing` items as the "Não dá para criar ainda" sheet lines, each with its "Completar". */
+  private missingReasons(missing: readonly RentalMissing[]): BlockReason[] {
+    const names = { driverName: (id: string) => this.driverNameOf(id), plate: (id: string) => this.plateOf(id) };
+    const back = this.returnUrl();
+    return uniqueMissing(missing).map((m, i) => {
+      const status = m.subject === 'VEHICLE' ? this.vehicles().find((c) => c.id === m.id)?.status : null;
+      const sentence = missingSentence(m, names, status);
+      const link = completeLink(m, back);
+      return {
+        key: `missing-${m.subject}-${m.field}-${i}`,
+        bold: sentence.bold,
+        text: sentence.text,
+        card: 0,
+        link: link ? { label: 'Completar', commands: link.commands, queryParams: link.queryParams, ariaLabel: sentence.ariaLabel } : null,
+      };
+    });
+  }
+
+  /** The server said what is missing: the card warnings follow it, and the sheet opens. */
+  private openMissingSheet(missing: readonly RentalMissing[]): void {
+    const key = this.readinessKey();
+    if (key) this.readiness.set({ key, missing: uniqueMissing(missing) });
+    this.confirmOpen.set(false);
+    this.blockReasons.set(this.missingReasons(missing));
+  }
+
   constructor() {
+    // Motorista, veículo ou início mudou: pergunta de novo o que falta para alugar.
+    effect(() => {
+      const key = this.readinessKey();
+      untracked(() => this.loadReadiness(key));
+    });
     // A 1ª cobrança nasce igual ao início e o acompanha, até o usuário escolher outra data.
     let lastStart = '';
     this.form.controls.startDate.valueChanges.pipe(takeUntilDestroyed()).subscribe((start) => {
@@ -739,7 +871,30 @@ export class RentalCreate implements OnInit {
     this.loadFree();
   }
 
-  /** Todos os motoristas (menos os suspensos) e carros: a lista existe antes do período. */
+  /**
+   * A choice (restored draft, `?driverId=`/`?vehicleId=`) whose record cannot be rented at all —
+   * suspended driver, vehicle in maintenance or inactive — falls, saying the real reason.
+   */
+  private dropBlockedChoice(): void {
+    const driverId = this.form.controls.driverId.value;
+    const driver = driverId ? this.drivers().find((d) => d.id === driverId) : undefined;
+    const dPhrase = driverLostPhrase(driver?.status);
+    if (dPhrase) {
+      this.programmatic(() => this.form.controls.driverId.setValue(''));
+      this.driverLost.set(true);
+      this.driverLostPhrase.set(dPhrase);
+    }
+    const vehicleId = this.form.controls.vehicleId.value;
+    const vehicle = vehicleId ? this.vehicles().find((c) => c.id === vehicleId) : undefined;
+    const vPhrase = vehicleLostPhrase(vehicle?.status);
+    if (vPhrase) {
+      this.programmatic(() => this.form.controls.vehicleId.setValue(''));
+      this.vehicleLost.set(true);
+      this.vehicleLostPhrase.set(vPhrase);
+    }
+  }
+
+  /** Todos os motoristas e carros: a lista existe antes do período. */
   private loadAll(): void {
     const id = ++this.allRequest;
     const fail = (err: unknown): void => {
@@ -749,13 +904,18 @@ export class RentalCreate implements OnInit {
     };
     this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).subscribe({
       next: (res) => {
-        if (id === this.allRequest) this.vehicles.set(res.content ?? []);
+        if (id !== this.allRequest) return;
+        this.vehicles.set(res.content ?? []);
+        this.dropBlockedChoice();
       },
       error: fail,
     });
     this.driverService.list({ size: 500, sort: 'name_asc' }).subscribe({
       next: (res) => {
-        if (id === this.allRequest) this.drivers.set((res.content ?? []).filter((d) => d.status !== 'SUSPENDED'));
+        if (id !== this.allRequest) return;
+        // Suspensos ficam na lista, apagados com o motivo (trava, 08/12).
+        this.drivers.set(res.content ?? []);
+        this.dropBlockedChoice();
       },
       error: fail,
     });
@@ -789,8 +949,10 @@ export class RentalCreate implements OnInit {
         this.freeVehicleIds.set(ids);
         const sel = this.form.controls.vehicleId.value;
         const lost = !!sel && !ids.has(sel);
+        const status = this.vehicles().find((c) => c.id === sel)?.status;
         if (lost) this.programmatic(() => this.form.controls.vehicleId.setValue(''));
         this.vehicleLost.set(lost);
+        this.vehicleLostPhrase.set(lost ? vehicleLostPhrase(status) : null);
       },
       error: fail,
     });
@@ -800,9 +962,12 @@ export class RentalCreate implements OnInit {
         const ids = new Set((res.content ?? []).filter((d) => d.status !== 'SUSPENDED').map((d) => d.id));
         this.freeDriverIds.set(ids);
         const sel = this.form.controls.driverId.value;
-        const lost = !!sel && !ids.has(sel);
+        const picked = sel ? this.drivers().find((d) => d.id === sel) : undefined;
+        // Incomplete record: stays picked, with the "Faltam dados" warning (see `notFree`).
+        const lost = !!sel && (picked ? this.notFree(picked, ids) || picked.status === 'SUSPENDED' : !ids.has(sel));
         if (lost) this.programmatic(() => this.form.controls.driverId.setValue(''));
         this.driverLost.set(lost);
+        this.driverLostPhrase.set(lost ? driverLostPhrase(picked?.status) : null);
       },
       error: fail,
     });
@@ -812,12 +977,14 @@ export class RentalCreate implements OnInit {
   protected setDriver(id: string): void {
     this.form.controls.driverId.setValue(id);
     this.driverLost.set(false);
+    this.driverLostPhrase.set(null);
     this.markTouched('driverId');
   }
 
   protected setVehicle(id: string): void {
     this.form.controls.vehicleId.setValue(id);
     this.vehicleLost.set(false);
+    this.vehicleLostPhrase.set(null);
     this.markTouched('vehicleId');
   }
 
@@ -1120,15 +1287,26 @@ export class RentalCreate implements OnInit {
         switchMap((res) => {
           if (seq !== this.checkSeq) return of(null);
           const issues = res.issues ?? [];
+          const missing = readMissing(res.missing);
           if (issues.some((i) => i.severity !== 'WARNING')) {
             this.applyServerIssues(issues);
+            // Both lists: the sheet shows the missing data after the other refusals.
+            if (missing.length) this.blockReasons.update((r) => [...(r ?? []), ...this.missingReasons(missing)]);
+            return of(null);
+          }
+          if (missing.length) {
+            this.openMissingSheet(missing);
             return of(null);
           }
           return this.rentalService.chargePreview(body);
         }),
         catchError((err: unknown) => {
           this.apiErrors.claim(err);
-          if (seq === this.checkSeq) this.checkFailed.set(true);
+          const missing = missingFromError(err);
+          if (seq === this.checkSeq) {
+            if (missing) this.openMissingSheet(missing);
+            else this.checkFailed.set(true);
+          }
           return of(null);
         }),
       )
@@ -1255,6 +1433,13 @@ export class RentalCreate implements OnInit {
       return;
     }
     this.saving.set(false);
+    // Trava no aluguel: the create 409 says what is missing; same sheet, each with "Completar".
+    const missing = missingFromError(err);
+    if (missing) {
+      this.apiErrors.claim(err);
+      this.openMissingSheet(missing);
+      return;
+    }
     const parsed = readPreflightError(err);
     if (parsed && parsed.issues.length) {
       this.apiErrors.claim(err);

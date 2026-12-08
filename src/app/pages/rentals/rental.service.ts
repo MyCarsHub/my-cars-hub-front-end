@@ -24,6 +24,8 @@ import {
   RentalListItemDto,
   RentalPreflightRequest,
   RentalPreflightResponse,
+  RentalReadinessQuery,
+  RentalReadinessResponse,
   RentalPhotoAngle,
   RentalPhotoDto,
   RentalPhotoKind,
@@ -239,6 +241,17 @@ export class RentalService {
    */
   preflight(payload: RentalPreflightRequest): Observable<RentalPreflightResponse> {
     return this.http.post<RentalPreflightResponse>(`${BASE}/preflight`, payload);
+  }
+
+  /**
+   * Rental readiness: what the chosen driver and/or vehicle lack for a rental starting on
+   * `start`. Read-only; the same `missing` list the preflight and the create 409 carry.
+   */
+  readiness(query: RentalReadinessQuery): Observable<RentalReadinessResponse> {
+    let params = new HttpParams().set('start', query.start);
+    if (query.driverId) params = params.set('driverId', query.driverId);
+    if (query.vehicleId) params = params.set('vehicleId', query.vehicleId);
+    return this.http.get<RentalReadinessResponse>(`${BASE}/readiness`, { params });
   }
 
   update(id: string, payload: RentalUpdateRequest): Observable<RentalResponseDto> {

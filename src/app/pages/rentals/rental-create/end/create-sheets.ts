@@ -148,9 +148,10 @@ export class ConfirmSheet {
       <div class="sh" data-testid="blocked-sheet">
         @for (r of reasons(); track r.key) {
           <div class="bad">
-            <p>{{ r.text }}</p>
+            <p>@if (r.bold) {<b>{{ r.bold }}</b>}{{ r.text }}</p>
             @if (r.link; as link) {
-              <a class="sh-lnk" [routerLink]="link.commands">{{ link.label }}</a>
+              <a class="sh-lnk" [routerLink]="link.commands" [queryParams]="link.queryParams ?? null"
+                [attr.aria-label]="link.ariaLabel || null" [attr.data-testid]="'blocked-link-' + r.key">{{ link.label }}</a>
             }
           </div>
         }
@@ -165,6 +166,8 @@ export class ConfirmSheet {
     ${SHARED_STYLES}
     .bad { display: flex; flex-direction: column; gap: 4px; background: var(--color-canvas); border-radius: 14px; padding: 14px 16px; }
     .bad p { margin: 0; font-size: 15px; line-height: 22px; color: var(--color-fg-body); }
+    .bad b { font-weight: 600; color: var(--color-fg); }
+    a.sh-lnk { display: inline-flex; align-items: center; }
   `,
 })
 export class BlockedSheet {

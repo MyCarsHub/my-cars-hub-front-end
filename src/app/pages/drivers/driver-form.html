@@ -87,6 +87,12 @@
         </app-alert-banner>
       }
 
+      <!-- Trava no aluguel (prancha AlugFaltaCompletar): veio do "Completar" do aluguel. A linha
+           fica logo acima do bloco aberto (ou no topo, sem bloco), para aparecer na rolagem. -->
+      @if (returnUrl && !creating && !openBlock) {
+        <p class="text-sm text-fg-muted" data-testid="return-to-rental">Voltar para o aluguel depois de salvar</p>
+      }
+
       <!-- ====== Identidade (nome, CPF/CNPJ, RG, nacionalidade, estado civil) ====== -->
       <section class="rc-card" aria-labelledby="motorista-card-identidade">
         <h2 class="rc-ch" id="motorista-card-identidade">Identidade</h2>
@@ -231,8 +237,12 @@
         </div>
       </section>
 
+      @if (returnUrl && !creating && openBlock === 'cnh') {
+        <p class="text-sm text-fg-muted" data-testid="return-to-rental">Voltar para o aluguel depois de salvar</p>
+      }
+
       <!-- ====== CNH ====== -->
-      <section class="rc-card" aria-labelledby="motorista-card-cnh">
+      <section class="rc-card scroll-mt-4" aria-labelledby="motorista-card-cnh">
         <h2 class="rc-ch" id="motorista-card-cnh">Carteira de habilitação</h2>
         <div class="rc-cb">
           @if (creating) {
@@ -294,11 +304,20 @@
                        focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
             </app-form-field>
           </div>
+          @if (licenseExpiredText(); as expired) {
+            <p class="text-sm font-medium text-rose-700 dark:text-rose-300" role="status" data-testid="cnh-expired">
+              {{ expired }}
+            </p>
+          }
         </div>
       </section>
 
+      @if (returnUrl && !creating && openBlock === 'endereco') {
+        <p class="text-sm text-fg-muted" data-testid="return-to-rental">Voltar para o aluguel depois de salvar</p>
+      }
+
       <!-- ====== Endereço ====== -->
-      <section class="rc-card" aria-labelledby="motorista-card-endereco">
+      <section class="rc-card scroll-mt-4" aria-labelledby="motorista-card-endereco">
         <h2 class="rc-ch" id="motorista-card-endereco">Endereço</h2>
         <div class="rc-cb">
           @if (creating) {

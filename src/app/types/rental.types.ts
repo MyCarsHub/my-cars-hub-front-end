@@ -856,6 +856,64 @@ export interface RentalPreflightResponse {
   issues: RentalPreflightItem[];
   warnings: RentalPreflightItem[];
   limits: RentalPreflightLimits | null;
+  /** Rental readiness: the driver/vehicle data the rental needs and does not have. Absent on an older backend. */
+  missing?: RentalMissing[];
+}
+
+// ---------------------------------------------------------------------------
+// Rental readiness ("trava no aluguel", 08/12). The driver and vehicle records may stay
+// incomplete; only creating the rental is blocked when it lacks something it uses. The same
+// `missing` list comes from `GET /rentals/readiness`, the preflight and the create 409.
+// ---------------------------------------------------------------------------
+
+export type RentalMissingSubject = 'DRIVER' | 'VEHICLE';
+
+/**
+ * Known values. The backend may send others: the screen shows a generic label for them
+ * (`rental-readiness.ts`), so the type stays an open string.
+ */
+export type RentalMissingKnownField =
+  | 'CPF'
+  | 'NAME'
+  | 'CNH_NUMBER'
+  | 'CNH_CATEGORY'
+  | 'CNH_EXPIRY'
+  | 'CNH_EXPIRED'
+  | 'PLATE'
+  | 'BRAND'
+  | 'MODEL'
+  | 'YEAR'
+  | 'ADDRESS'
+  | 'RG'
+  | 'RENAVAM'
+  | 'CHASSIS'
+  | 'COLOR'
+  | 'MARITAL_STATUS'
+  | 'NATIONALITY';
+
+export type RentalMissingReason = 'MISSING' | 'EXPIRED' | 'SUSPENDED' | 'UNAVAILABLE';
+
+export interface RentalMissing {
+  subject: RentalMissingSubject;
+  /** Id of the driver or vehicle. */
+  id: string;
+  field: string;
+  reason: RentalMissingReason;
+  /** `ALWAYS` = every rental needs it; `CONTRACT` = the company's contract template uses it. */
+  usedBy: 'ALWAYS' | 'CONTRACT';
+  /** Extra data, e.g. the expiry date (yyyy-MM-dd) of an expired CNH. */
+  detail: string | null;
+}
+
+export interface RentalReadinessResponse {
+  missing: RentalMissing[];
+}
+
+export interface RentalReadinessQuery {
+  driverId?: string;
+  vehicleId?: string;
+  /** yyyy-MM-dd. */
+  start: string;
 }
 
 /** Corpo do preflight: o do create, mais `rentalId` quando for edição. */

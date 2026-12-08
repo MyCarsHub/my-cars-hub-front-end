@@ -223,11 +223,12 @@ export interface UpdateDriverRequest {
   /** "" limpa o valor guardado; null/omitido o preserva (PUT). No POST, "" vira null. */
   nationality?: string | null;
   maritalStatus?: MaritalStatus | '' | null;
-  address: AddressPayload;
+  /** Trava no aluguel (08/12): the record may stay without address/CNH; sent only when filled. */
+  address?: AddressPayload;
   contact: ContactPayload;
-  licenseNumber: string;
-  licenseCategory: LicenseCategory;
-  licenseExpiry: string;
+  licenseNumber?: string;
+  licenseCategory?: LicenseCategory;
+  licenseExpiry?: string;
   status: DriverStatus;
   /**
    * Mesmo nome do POST e da resposta. Ausente/null mantém o conjunto gravado; uma lista (até

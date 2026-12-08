@@ -84,6 +84,15 @@ import { AsaasIntegrationService } from '../company-settings/integrations/asaas-
 import { ContractTemplateService } from '../company-settings/contract-template/contract-template-service';
 import { RentalDraftService } from './rental-draft.service';
 import {
+  RENTAL_CREATE_URL,
+  completeLink,
+  missingFromError,
+  missingSentence,
+  readMissing,
+  uniqueMissing,
+} from './rental-readiness';
+import type { RentalMissing } from '../../types/rental.types';
+import {
   BILLING_FREQUENCY_OPTIONS,
   CreateRentalRequest,
   RENTAL_CHARGE_SYNC_STATE_KEY,
@@ -381,8 +390,30 @@ export class RentalForm implements OnInit {
   /** O aluguel carregado já tinha o % ao mês definido (esvaziar o campo = zerar). */
   private readonly interestPercentLoaded = signal(false);
 
+  /**
+   * Trava no aluguel (08/12): the driver/vehicle data the rental needs and does not have, from
+   * the preflight (or the create 409). Blocks like any other refusal; each line has "Completar".
+   */
+  protected readonly preflightMissing = signal<RentalMissing[]>([]);
+
+  protected readonly missingLines = computed(() => {
+    const names = {
+      driverName: (id: string) => this.drivers().find((d) => d.id === id)?.name ?? '',
+      plate: (id: string) => {
+        const plate = this.vehicles().find((v) => v.id === id)?.plate;
+        return plate ? formatPlate(plate) : '';
+      },
+    };
+    // Only the create comes back here; the edit links open the form without a return.
+    const back = this.isEdit() ? null : RENTAL_CREATE_URL;
+    return uniqueMissing(this.preflightMissing()).map((m, i) => {
+      const status = m.subject === 'VEHICLE' ? this.vehicles().find((v) => v.id === m.id)?.status : null;
+      return { key: `${m.subject}-${m.field}-${i}`, sentence: missingSentence(m, names, status), link: completeLink(m, back) };
+    });
+  });
+
   protected readonly preflightBlockingCount = computed(
-    () => actionableIssues(this.preflightIssues(), this.requiredVisible()).length,
+    () => actionableIssues(this.preflightIssues(), this.requiredVisible()).length + this.missingLines().length,
   );
   protected readonly preflightBlocked = computed(() => this.preflightBlockingCount() > 0);
 
@@ -505,6 +536,7 @@ export class RentalForm implements OnInit {
         // (o create/edit ainda recusa com a mesma lista) e avisa, sem culpar o usuário.
         this.preflightUnavailable.set(true);
         this.preflightWarnings.set([]);
+        this.preflightMissing.set([]);
         this.chargeSchedule.set([]);
         this.requiredVisible.set(false);
         this.showIssues([]);
@@ -513,6 +545,7 @@ export class RentalForm implements OnInit {
       this.preflightUnavailable.set(false);
       this.requiredVisible.set(false);
       this.preflightWarnings.set(result.response.warnings ?? []);
+      this.preflightMissing.set(readMissing(result.response.missing));
       if (result.response.limits) this.preflightLimits.set(result.response.limits);
       this.showIssues(result.response.issues ?? []);
       if (result.schedule) this.chargeSchedule.set(result.schedule);
@@ -524,7 +557,12 @@ export class RentalForm implements OnInit {
       switchMap((response): Observable<PreflightRun> => {
         // A prévia por cobrança só faz sentido na criação, com o formulário limpo dos
         // dois lados: o backend aceitou e os validadores locais também.
-        if (this.isEdit() || (response.issues ?? []).length > 0 || this.form.invalid) {
+        if (
+          this.isEdit() ||
+          (response.issues ?? []).length > 0 ||
+          readMissing(response.missing).length > 0 ||
+          this.form.invalid
+        ) {
           return of({ response, schedule: [] });
         }
         const payload = this.buildCreatePayload();
@@ -579,6 +617,15 @@ export class RentalForm implements OnInit {
    * o caminho comum já mostra) — assim a tela nunca fica muda.
    */
   private claimPreflightError(err: HttpErrorResponse): boolean {
+    // Trava no aluguel: a 409 with `missing` lands in the same summary, with "Completar".
+    const missing = missingFromError(err);
+    if (missing) {
+      this.apiErrors.claim(err);
+      this.preflightMissing.set(missing);
+      this.error.set(null);
+      this.revealFirstProblem();
+      return true;
+    }
     const parsed = readPreflightError(err);
     if (!parsed || actionableIssues(parsed.issues, true).length === 0) return false;
     this.apiErrors.claim(err);

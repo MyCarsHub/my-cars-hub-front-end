@@ -427,6 +427,52 @@ describe('RentalForm — preflight (FIX-0754)', () => {
     expect(el('form')!.className).toContain('[&_app-form-field_p]:text-base');
   });
 
+  describe('trava no aluguel (08/12): "missing" do preflight e do 409', () => {
+    const MISSING = [
+      { subject: 'DRIVER', id: 'drv-1', field: 'ADDRESS', reason: 'MISSING', usedBy: 'CONTRACT', detail: null },
+      { subject: 'VEHICLE', id: 'veh-1', field: 'RENAVAM', reason: 'MISSING', usedBy: 'CONTRACT', detail: null },
+    ];
+
+    it('preflight com "missing": o resumo lista cada dado com "Completar" e o botão fica impedido', async () => {
+      mount();
+      preflight.mockReturnValue(of({ ok: false, issues: [], warnings: [], limits: LIMITS, missing: MISSING }));
+      await change({ ...VALID });
+      const items = Array.from(fixture.nativeElement.querySelectorAll('[data-testid="preflight-missing"]')) as HTMLElement[];
+      expect(items.map((i) => i.querySelector('span')!.textContent?.trim())).toEqual([
+        'Falta o endereço de Maria, usado no contrato.',
+        'Falta o RENAVAM do ABC-1234, usado no contrato.',
+      ]);
+      const link = items[0].querySelector('a')!;
+      expect(link.textContent?.trim()).toBe('Completar');
+      expect(link.getAttribute('href')).toBe('/motoristas/drv-1/editar?abrir=endereco&voltar=%2Falugueis%2Fnovo');
+      expect(submitButton().disabled).toBe(true);
+      expect(text('[data-testid="preflight-blocked"]')).toContain('Corrija os 2 problemas');
+      expect(chargePreview).not.toHaveBeenCalled();
+      cmp().submit();
+      expect(createSpy).not.toHaveBeenCalled();
+    });
+
+    it('preflight sem "missing" (servidor antigo) não bloqueia', async () => {
+      mount();
+      await change({ ...VALID });
+      expect(el('[data-testid="preflight-missing"]')).toBeNull();
+      expect(submitButton().disabled).toBe(false);
+    });
+
+    it('409 do create com "missing": o mesmo resumo, sem erro genérico', async () => {
+      mount();
+      await change({ ...VALID });
+      createSpy.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409, error: { code: 'RENTAL_NOT_READY', missing: [MISSING[0]] } })),
+      );
+      cmp().submit();
+      fixture.detectChanges();
+      expect(createSpy).toHaveBeenCalledTimes(1);
+      expect(text('[data-testid="preflight-missing"]')).toContain('Falta o endereço de Maria, usado no contrato.');
+      expect(el('app-alert-banner')).toBeNull();
+    });
+  });
+
   describe('400 do create', () => {
     function badRequest(issues: RentalPreflightItem[]): Observable<never> {
       return throwError(

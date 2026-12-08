@@ -1,7 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
   OnInit,
+  afterNextRender,
   computed,
   inject,
   signal,
@@ -77,6 +80,12 @@ import {
 import { StepProgress } from '../../components/core/step-progress/step-progress';
 import { createProgress, progressDone } from '../../components/core/step-progress/progress';
 import { onboardingNextState } from '../../components/onboarding-path/onboarding-path';
+import { RETURN_PARAM, safeReturnUrl } from '../rentals/rental-readiness';
+import { OPEN_BLOCK_PARAM } from '../../types/fleet-finance.types';
+import { todayInBusinessTz } from '../../utils/business-clock';
+
+/** `?abrir=` of the rental's "Completar": the block the form opens on (trava no aluguel, 08/12). */
+type DriverOpenBlock = 'cnh' | 'endereco';
 
 /** Blocks that are optional at registration but must be empty or complete (see `requiredUnlessOptional`). */
 const ADDRESS_KEYS = ['cep', 'street', 'district', 'city', 'uf'] as const;
@@ -210,8 +219,9 @@ export class DriverForm implements OnInit {
   /**
    * Registering (route has no id). "Cadastrar motorista" registers the driver AND sends the
    * invite, so only name, CPF and a contact (e-mail required) are mandatory: RG, address and CNH
-   * are optional here and the driver completes them at the first access. Editing keeps them
-   * required because `PUT /drivers/{id}` still requires them.
+   * are optional here and the driver completes them at the first access. Editing keeps RG
+   * required; address and CNH are optional there too since the rental-readiness rule (08/12):
+   * each block empty or complete, and only creating a rental is blocked when one is missing.
    */
   protected readonly creating = this.canAttachDocuments;
 
@@ -389,32 +399,70 @@ export class DriverForm implements OnInit {
   });
 
   /**
-   * Required when editing; when registering, required only once any sibling of the same block
-   * (address or CNH) is filled, so a block is either empty or complete. `ctrl.parent` is read
+   * Required only once any sibling of the same block (address or CNH) is filled, so a block is
+   * either empty or complete — when registering AND when editing (trava no aluguel, 08/12: the
+   * record may stay incomplete; only creating a rental is blocked). `ctrl.parent` is read
    * lazily: the validator also runs during construction, before the parent exists.
    */
   private requiredUnlessOptional(keys: readonly string[]): ValidatorFn {
     return (ctrl: AbstractControl) => {
-      if (!this.creating) return Validators.required(ctrl);
       if (String(ctrl.value ?? '').trim() !== '') return null;
       return blockStarted(ctrl.parent, keys) ? { required: true } : null;
     };
   }
 
   /**
-   * Required mark (`*` + `aria-required`) of the address fields: always when editing; when
-   * registering, only once the block is started — the same rule as `requiredUnlessOptional`.
+   * Required mark (`*` + `aria-required`) of the address fields: only once the block is
+   * started — the same rule as `requiredUnlessOptional`, registering or editing.
    */
   protected readonly addressRequired = computed(() => {
     this.formEvents();
-    return !this.creating || blockStarted(this.form.controls.address, ADDRESS_KEYS);
+    return blockStarted(this.form.controls.address, ADDRESS_KEYS);
   });
 
   /** Same as `addressRequired`, for the CNH block (whose fields live on the form root). */
   protected readonly licenseRequired = computed(() => {
     this.formEvents();
-    return !this.creating || blockStarted(this.form, LICENSE_KEYS);
+    return blockStarted(this.form, LICENSE_KEYS);
   });
+
+  private readonly today = todayInBusinessTz();
+
+  /**
+   * "Venceu em 10/11/2026. Com a CNH vencida, o aluguel não pode ser criado." under the expiry
+   * (prancha AlugFaltaCompletar); `null` while the date is today or later, or empty.
+   */
+  protected readonly licenseExpiredText = computed(() => {
+    this.formEvents();
+    const value = this.form.controls.licenseExpiry.value;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? '');
+    if (!m || value >= this.today) return null;
+    return `Venceu em ${m[3]}/${m[2]}/${m[1]}. Com a CNH vencida, o aluguel não pode ser criado.`;
+  });
+
+  // ---- trava no aluguel (08/12): "Completar" of the rental opens here and comes back
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  /** The rental to go back to after saving (only `/alugueis/novo…`, see `safeReturnUrl`). */
+  protected readonly returnUrl = safeReturnUrl(this.route.snapshot.queryParamMap?.get(RETURN_PARAM));
+  /** The block the rental said is missing: the form scrolls to it, with the return line above. */
+  protected readonly openBlock: DriverOpenBlock | null = (() => {
+    const v = this.route.snapshot.queryParamMap?.get(OPEN_BLOCK_PARAM);
+    return v === 'cnh' || v === 'endereco' ? v : null;
+  })();
+
+  /** Brings the block the rental asked for into view once the driver is on screen. */
+  private revealOpenBlock(): void {
+    if (!this.openBlock) return;
+    const id = this.openBlock === 'cnh' ? 'motorista-card-cnh' : 'motorista-card-endereco';
+    afterNextRender(
+      () => {
+        const anchor = this.host.nativeElement.querySelector<HTMLElement>('[data-testid="return-to-rental"]');
+        (anchor ?? this.host.nativeElement.querySelector<HTMLElement>(`#${id}`))?.scrollIntoView?.({ block: 'start' });
+      },
+      { injector: this.injector },
+    );
+  }
 
   /**
    * Required mark of a contact's relationship follows its validator: a legacy contact (saved
@@ -549,10 +597,9 @@ export class DriverForm implements OnInit {
       this.form.controls.document.controls.value.updateValueAndValidity();
     });
 
-    if (this.creating) {
-      this.linkBlock(this.form.controls.address, ADDRESS_KEYS);
-      this.linkBlock(this.form, LICENSE_KEYS);
-    }
+    // Registering and editing alike: each block is empty or complete.
+    this.linkBlock(this.form.controls.address, ADDRESS_KEYS);
+    this.linkBlock(this.form, LICENSE_KEYS);
 
     const id = this.route.snapshot.paramMap.get('id');
     if (id) {
@@ -665,6 +712,7 @@ export class DriverForm implements OnInit {
         });
         this.loadContacts(driver.thirdPartyContacts);
         this.loading.set(false);
+        this.revealOpenBlock();
       },
       error: (err: HttpErrorResponse) => {
         this.error.set(this.apiErrors.messageFor(err, 'Motorista não encontrado.'));
@@ -778,18 +826,28 @@ export class DriverForm implements OnInit {
       relationship: c.relationship || null,
     }));
 
+    // Address and CNH travel only when their block is filled (the validators make a block
+    // empty-or-complete), on the POST and on the PUT alike (trava no aluguel, 08/12).
+    const hasAddress = ADDRESS_KEYS.some((key) => raw.address[key].trim() !== '');
+    const hasLicense = raw.licenseNumber.trim() !== '';
+    const licensePayload = hasLicense
+      ? {
+          licenseNumber: raw.licenseNumber.trim(),
+          licenseCategory: raw.licenseCategory as LicenseCategory,
+          licenseExpiry: raw.licenseExpiry,
+        }
+      : {};
+
     if (this.isEdit()) {
-      // The PUT still requires RG, address and CNH; the validators of the edit mode guarantee them.
+      // The PUT still requires RG (edit-mode validator); address and CNH may stay empty.
       const payload: UpdateDriverRequest = {
         name: raw.name.trim(),
         rg: rgDigits || null,
         nationality,
         maritalStatus,
-        address: addressPayload,
+        ...(hasAddress ? { address: addressPayload } : {}),
         contact: contactPayload,
-        licenseNumber: raw.licenseNumber.trim(),
-        licenseCategory: raw.licenseCategory as LicenseCategory,
-        licenseExpiry: raw.licenseExpiry,
+        ...licensePayload,
         status: raw.status,
         // Só quando o usuário mexeu nos contatos nesta edição: a lista inteira SUBSTITUI o
         // conjunto (vazia apaga todos). Intocados, ficam fora do PUT e o servidor os mantém.
@@ -797,10 +855,7 @@ export class DriverForm implements OnInit {
       };
       this.saveChildren(this.driverService.update(this.editingId()!, payload));
     } else {
-      // Exactly what the backend DTO takes: address and CNH travel only when their block is
-      // complete (the validators make a block empty-or-complete); there is no `userId`.
-      const hasAddress = ADDRESS_KEYS.some((key) => raw.address[key].trim() !== '');
-      const hasLicense = raw.licenseNumber.trim() !== '';
+      // Exactly what the backend DTO takes; there is no `userId`.
       const payload: CreateDriverRequest = {
         name: raw.name.trim(),
         ...(rgDigits ? { rg: rgDigits } : {}),
@@ -810,13 +865,7 @@ export class DriverForm implements OnInit {
         ...(maritalStatus ? { maritalStatus } : {}),
         ...(hasAddress ? { address: addressPayload } : {}),
         contact: contactPayload,
-        ...(hasLicense
-          ? {
-              licenseNumber: raw.licenseNumber.trim(),
-              licenseCategory: raw.licenseCategory as LicenseCategory,
-              licenseExpiry: raw.licenseExpiry,
-            }
-          : {}),
+        ...licensePayload,
         status: raw.status,
         document: {
           type: raw.document.type,
@@ -920,6 +969,11 @@ export class DriverForm implements OnInit {
    * mostra o cartão "Próximo passo" enquanto o caminho de 4 passos não terminou.
    */
   private openDriver(id: string): void {
+    // Came from the rental's "Completar": back to the rental (its draft restores the page).
+    if (!this.creating && this.returnUrl) {
+      this.router.navigateByUrl(this.returnUrl);
+      return;
+    }
     if (this.creating) {
       this.router.navigate(['/motoristas', id], { state: onboardingNextState() });
     } else {
