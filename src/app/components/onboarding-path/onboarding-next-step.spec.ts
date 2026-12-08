@@ -210,4 +210,24 @@ describe('OnboardingNextStep — cartão de próximo passo (OnbUnProx*)', () => 
     fixture.detectChanges();
     expect(text(fixture)).toContain('Você completou os 4 passos.');
   });
+
+  it('mostra uma vez só: apaga a chave do history.state (Voltar e recarga não trazem o cartão)', () => {
+    const location = TestBed.inject(Location);
+    vi.spyOn(location, 'getState').mockReturnValue({ [ONBOARDING_NEXT_STATE_KEY]: true, navigationId: 3 });
+    vi.spyOn(location, 'path').mockReturnValue('/veiculos/v-1');
+    const replace = vi.spyOn(location, 'replaceState').mockImplementation(() => undefined);
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    answer(1, 0, 0);
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain('Próximo: cadastrar o 1º motorista');
+    expect(replace).toHaveBeenCalledWith('/veiculos/v-1', '', { navigationId: 3 });
+  });
+
+  it('sem o state, não mexe no histórico', () => {
+    const replace = vi.spyOn(TestBed.inject(Location), 'replaceState');
+    setup('vehicle', false);
+    expect(replace).not.toHaveBeenCalled();
+  });
 });

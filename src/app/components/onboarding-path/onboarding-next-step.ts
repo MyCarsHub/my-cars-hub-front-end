@@ -1,5 +1,12 @@
 import { Location } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+} from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { of, switchMap } from 'rxjs';
 import { RouterLink } from '@angular/router';
@@ -142,8 +149,12 @@ export class OnboardingNextStep {
   protected readonly stepLabel = onboardingStepLabel;
   protected readonly stepText = onboardingStepText;
 
-  /** Veio da tela de cadastro? Lido uma vez: o cartão some quando a pessoa sai da tela. */
-  private readonly armedByState = isArmed(inject(Location).getState());
+  private readonly location = inject(Location);
+  /**
+   * Veio da tela de cadastro? Lido UMA vez e apagado do `history.state` logo depois: o cartão
+   * some quando a pessoa sai da tela e não volta no Voltar nem na recarga (canvas, 07/12).
+   */
+  private readonly armedByState = isArmed(this.location.getState());
   private readonly armed = computed(() => this.armedByState || this.justSaved());
   private readonly path = inject(OnboardingPathService);
 
@@ -155,6 +166,15 @@ export class OnboardingNextStep {
     toObservable(this.armed).pipe(switchMap((on) => (on ? this.path.status() : of(null)))),
     { initialValue: null },
   );
+
+  constructor() {
+    if (!this.armedByState) return;
+    afterNextRender(() => {
+      const rest: Record<string, unknown> = { ...(this.location.getState() as Record<string, unknown>) };
+      delete rest[ONBOARDING_NEXT_STATE_KEY];
+      this.location.replaceState(this.location.path(), '', rest);
+    });
+  }
 
   protected readonly savedChip = computed(() =>
     this.saved() === 'driver' ? 'Motorista salvo' : 'Carro salvo',
