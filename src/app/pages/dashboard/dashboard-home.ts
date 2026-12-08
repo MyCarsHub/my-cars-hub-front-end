@@ -282,7 +282,10 @@ export class DashboardHome {
         this.achievementsOn() ? (this.achievementsService()?.current() ?? null) : null,
     );
 
-    /** O checklist ocupa o lugar do lembrete de frota vazia enquanto aparece. */
+    /**
+     * Checklist ainda aberto: o lembrete de frota vazia sai, porque o "Próximo passo" do cartão
+     * do nível (com o botão "Cadastrar carro") já faz o mesmo convite.
+     */
     protected readonly checklistShown = computed(() => {
         const a = this.achievements();
         return !!a && !a.checklist.completed;
@@ -290,7 +293,7 @@ export class DashboardHome {
 
     /**
      * Com a chave ligada, o lembrete de frota vazia espera a resposta dos selos: senão ele
-     * aparecia e logo era trocado pelo checklist (piscada). Falha libera o lembrete.
+     * aparecia e logo sumia quando o checklist chegava (piscada). Falha libera o lembrete.
      */
     private readonly achievementsPending = computed(() => {
         if (!this.achievementsOn()) return false;
