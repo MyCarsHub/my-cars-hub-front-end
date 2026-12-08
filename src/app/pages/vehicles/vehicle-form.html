@@ -26,6 +26,12 @@
         <app-alert-banner variant="error" [message]="formError" />
       }
 
+      <!-- Trava no aluguel (08/12): veio do "Completar" do aluguel. No RENAVAM/chassi a linha fica
+           acima de Documentação; nos outros campos, no topo. -->
+      @if (returnUrl && !returnOpensDocs) {
+        <p class="text-sm text-fg-muted" data-testid="return-to-rental">Voltar para o aluguel depois de salvar</p>
+      }
+
       <!-- Veículo VENDIDO (FIX-0250): o aviso vem antes de tudo e explica o
            formulário travado, com a MESMA frase do detalhe. Coluna única, texto
            quebra — sem scroll horizontal no mobile. -->
@@ -418,6 +424,9 @@
       }
 
       @if (!compact()) {
+      @if (returnUrl && returnOpensDocs) {
+        <p class="text-sm text-fg-muted" data-testid="return-to-rental">Voltar para o aluguel depois de salvar</p>
+      }
       <!-- ====== Documentação ====== -->
       <app-page-card title="Documentação">
         <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">

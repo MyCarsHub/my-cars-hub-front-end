@@ -105,6 +105,7 @@ import {
   PendingSlotView,
 } from '../../components/documents/pending-documents-block';
 import { OPEN_BLOCK_PARAM } from '../../types/fleet-finance.types';
+import { RETURN_PARAM, safeReturnUrl } from '../rentals/rental-readiness';
 import { VehicleBrandPipe } from '../../pipes/vehicle-brand.pipe';
 import { VehicleModelPipe } from '../../pipes/vehicle-model.pipe';
 import { maskKm } from '../rentals/rental-create/cards/terms-rules';
@@ -321,6 +322,38 @@ export class VehicleForm implements OnInit {
   protected readonly pathText = onboardingStepText(2);
   /** O POST deste formulário passou: o detalhe abre com o cartão de próximo passo. */
   private createdHere = false;
+
+  // ---- trava no aluguel (08/12): the rental's "Completar" opens here and comes back
+  /** The rental to go back to after saving: editing only, and only `/alugueis/novo…` (`safeReturnUrl`). */
+  protected readonly returnUrl =
+    this.route.snapshot.paramMap.get('id') !== null
+      ? safeReturnUrl(this.route.snapshot.queryParamMap?.get(RETURN_PARAM))
+      : null;
+  /** `?abrir=renavam|chassi`: the missing field lives in Documentação; the return line goes above it. */
+  protected readonly returnOpensDocs = ['renavam', 'chassi'].includes(
+    this.route.snapshot.queryParamMap?.get(OPEN_BLOCK_PARAM) ?? '',
+  );
+
+  /** After saving an existing vehicle: back to the rental when it came from "Completar", else the detail. */
+  private openVehicle(id: string): void {
+    if (!this.createdHere && this.returnUrl) {
+      this.router.navigateByUrl(this.returnUrl);
+      return;
+    }
+    this.router.navigate(['/veiculos', id]);
+  }
+
+  /** Brings the return line (above Documentação) into view once the vehicle is on screen. */
+  private revealReturnLine(): void {
+    if (!this.returnUrl || !this.returnOpensDocs) return;
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>('[data-testid="return-to-rental"]')
+          ?.scrollIntoView?.({ block: 'start' }),
+      { injector: this.injector },
+    );
+  }
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -1059,6 +1092,7 @@ export class VehicleForm implements OnInit {
         } else {
           // Só depois de saber se o carro foi vendido: vendido não abre bloco nenhum.
           this.openBlockFromQuery(this.route.snapshot.queryParamMap.get(OPEN_BLOCK_PARAM));
+          this.revealReturnLine();
         }
         // Antes do patchValue: a validação que ele dispara já compara com o gravado.
         this.storedChassis = v.chassis ?? '';
@@ -1274,7 +1308,7 @@ export class VehicleForm implements OnInit {
         next: () => {
           this.saving.set(false);
           this.notifications.success('Foto do veículo salva.');
-          this.router.navigate(['/veiculos', id]);
+          this.openVehicle(id);
         },
       });
   }
@@ -1282,7 +1316,7 @@ export class VehicleForm implements OnInit {
   /** Desiste da foto: o veículo já está salvo, segue para o detalhe. */
   protected continueWithoutPhoto(): void {
     const id = this.editingId();
-    if (id) this.router.navigate(['/veiculos', id]);
+    if (id) this.openVehicle(id);
   }
 
   /**
@@ -1581,7 +1615,7 @@ export class VehicleForm implements OnInit {
           if (this.createdHere) {
             this.router.navigate(['/veiculos', v.id], { state: onboardingNextState() });
           } else {
-            this.router.navigate(['/veiculos', v.id]);
+            this.openVehicle(v.id);
           }
         },
         error: (err: HttpErrorResponse) => this.handleError(err),
