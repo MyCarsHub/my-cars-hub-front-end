@@ -45,6 +45,7 @@ import {
 } from '../../services/billing.service';
 import { BillingAccessService } from '../../services/billing-access.service';
 import { ExternalNavigationService } from '../../services/external-navigation.service';
+import { DocumentPreviewService } from '../../components/document-preview/document-preview.service';
 import { LoggerService } from '../../services/logger.service';
 import { NotificationService } from '../../services/notification.service';
 import { SessionService } from '../../services/session.service';
@@ -292,6 +293,7 @@ export class Billing implements OnInit, OnDestroy {
   private readonly access = inject(BillingAccessService);
   private readonly session = inject(SessionService);
   private readonly externalNav = inject(ExternalNavigationService);
+  private readonly documentPreview = inject(DocumentPreviewService);
   private readonly notifications = inject(NotificationService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly logger = inject(LoggerService);
@@ -1896,6 +1898,10 @@ export class Billing implements OnInit, OnDestroy {
   });
 
   protected readonly invoices = computed(() => this.summary()?.invoices ?? []);
+  /** Sem endereço no cadastro não sai nota fiscal das faturas: a página avisa e leva ao Contato. */
+  protected readonly companyAddressMissing = computed(
+    () => this.summary()?.companyAddressMissing === true,
+  );
   protected readonly recentInvoices = computed(() => this.invoices().slice(0, 3));
 
   protected readonly payTitle = computed(() => {
@@ -2509,6 +2515,19 @@ export class Billing implements OnInit, OnDestroy {
   protected openInvoice(inv: BillingInvoice): void {
     const url = inv.hostedUrl ?? inv.pdfUrl;
     if (url) this.externalNav.openExternal(url);
+  }
+
+  /** "Nota": o PDF da nota fiscal da fatura no visualizador de documentos (o padrão do app). */
+  protected openServiceInvoice(inv: BillingInvoice): void {
+    if (!inv.serviceInvoiceAvailable) return;
+    const day = this.invoiceDate(inv);
+    this.documentPreview.open({
+      source: () => this.billingService.serviceInvoiceUrl(inv.ref),
+      fileName: `nota-fiscal-${day.replace(/\//g, '-')}.pdf`,
+      title: 'Nota fiscal',
+      caption: `Fatura de ${day}`,
+      errorMessage: 'Não foi possível abrir a nota fiscal. Tente de novo.',
+    });
   }
 
   // ------------------------------------------------------------- plan grid
