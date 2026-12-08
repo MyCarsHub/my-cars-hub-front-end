@@ -50,9 +50,9 @@ import {
   driverStatusReason,
   isStatusBlock,
   lostText,
-  missingFromError,
   missingSentence,
   readMissing,
+  refusalFromError,
   safeReturnUrl,
   uniqueMissing,
   vehicleLostPhrase,
@@ -713,11 +713,21 @@ export class RentalCreate implements OnInit {
   }
 
   /** The server said what is missing: the card warnings follow it, and the sheet opens. */
-  private openMissingSheet(missing: readonly RentalMissing[]): void {
+  private openMissingSheet(missing: readonly RentalMissing[], issues: readonly RentalPreflightItem[] = []): void {
     const key = this.readinessKey();
     if (key) this.readiness.set({ key, missing: uniqueMissing(missing) });
     this.confirmOpen.set(false);
-    this.blockReasons.set(this.missingReasons(missing));
+    // The other refusals that came along (subscription, a busy driver or car) first, each in its
+    // field as usual; then the missing data — one sheet with both (review 08/12 M3).
+    let reasons: BlockReason[] = [];
+    const blocking = issues.filter((i) => i.severity !== 'WARNING');
+    if (blocking.length) {
+      const read = readServerIssues(blocking, this.form.controls.driverId.value);
+      this.lastValues = this.serverWatch();
+      this.serverFieldErrors.set(read.fields);
+      reasons = read.reasons;
+    }
+    this.blockReasons.set([...reasons, ...this.missingReasons(missing)]);
   }
 
   constructor() {
@@ -1294,23 +1304,22 @@ export class RentalCreate implements OnInit {
           if (seq !== this.checkSeq) return of(null);
           const issues = res.issues ?? [];
           const missing = readMissing(res.missing);
-          if (issues.some((i) => i.severity !== 'WARNING')) {
-            this.applyServerIssues(issues);
-            // Both lists: the sheet shows the missing data after the other refusals.
-            if (missing.length) this.blockReasons.update((r) => [...(r ?? []), ...this.missingReasons(missing)]);
+          // Both lists in one sheet: the other refusals, then the missing data.
+          if (missing.length) {
+            this.openMissingSheet(missing, issues);
             return of(null);
           }
-          if (missing.length) {
-            this.openMissingSheet(missing);
+          if (issues.some((i) => i.severity !== 'WARNING')) {
+            this.applyServerIssues(issues);
             return of(null);
           }
           return this.rentalService.chargePreview(body);
         }),
         catchError((err: unknown) => {
           this.apiErrors.claim(err);
-          const missing = missingFromError(err);
+          const refusal = refusalFromError(err);
           if (seq === this.checkSeq) {
-            if (missing) this.openMissingSheet(missing);
+            if (refusal) this.openMissingSheet(refusal.missing, refusal.issues);
             else this.checkFailed.set(true);
           }
           return of(null);
@@ -1440,10 +1449,10 @@ export class RentalCreate implements OnInit {
     }
     this.saving.set(false);
     // Trava no aluguel: the create 409 says what is missing; same sheet, each with "Completar".
-    const missing = missingFromError(err);
-    if (missing) {
+    const refusal = refusalFromError(err);
+    if (refusal) {
       this.apiErrors.claim(err);
-      this.openMissingSheet(missing);
+      this.openMissingSheet(refusal.missing, refusal.issues);
       return;
     }
     const parsed = readPreflightError(err);

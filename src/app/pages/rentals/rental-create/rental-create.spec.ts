@@ -1467,6 +1467,47 @@ describe('RentalCreate — Novo aluguel em uma página', () => {
       expect(byId('driver-missing')).not.toBeNull();
     });
 
+    it('409 com "missing" E "issues": a folha mostra os dois, a outra recusa primeiro', async () => {
+      createSpy.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: {
+                code: 'RENTAL_DATA_MISSING',
+                missing: [MISSING[2]],
+                issues: [{ field: 'vehicleId', code: 'VEHICLE_BUSY', message: 'O carro já está em outro aluguel nessas datas.', acceptedValue: null, severity: 'BLOCKING' }],
+              },
+            }),
+        ),
+      );
+      await mount();
+      await fillAll();
+      await click('create-submit');
+      await click('confirm-create');
+      const lines = Array.from(byId('blocked-sheet')!.querySelectorAll('.bad p')).map((p) => p.textContent?.trim());
+      expect(lines).toEqual(['O carro já está em outro aluguel nessas datas.', 'Falta o RENAVAM do RDC-4A21, usado no contrato.']);
+      expect(el().querySelector('app-rc-driver-vehicle')!.textContent).toContain('já está em outro aluguel');
+    });
+
+    it('preflight com "missing" E "issues": os dois na mesma folha', async () => {
+      preflight.mockReturnValue(
+        of({
+          ok: false,
+          issues: [{ field: null, code: 'ASAAS_KEY_REVOKED', message: 'x', acceptedValue: null, severity: 'BLOCKING' }],
+          warnings: [],
+          limits: null,
+          missing: [MISSING[1]],
+        }),
+      );
+      await mount();
+      await fillAll();
+      await click('create-submit');
+      const sheet = byId('blocked-sheet')!.textContent ?? '';
+      expect(sheet).toContain('Refaça a ligação');
+      expect(sheet).toContain('Falta o endereço de João Pedro Alves, usado no contrato.');
+    });
+
     it('409 do create com "missing": a mesma folha, nada criado', async () => {
       createSpy.mockReturnValue(
         throwError(() => new HttpErrorResponse({ status: 409, error: { code: 'RENTAL_NOT_READY', missing: [MISSING[2]] } })),

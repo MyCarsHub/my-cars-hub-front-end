@@ -3,7 +3,7 @@ import { Params } from '@angular/router';
 
 import { OPEN_BLOCK_PARAM } from '../../types/fleet-finance.types';
 import { DriverStatus } from '../../types/driver.types';
-import { RentalMissing, RentalMissingSubject } from '../../types/rental.types';
+import { RentalMissing, RentalMissingSubject, RentalPreflightItem } from '../../types/rental.types';
 import { VehicleStatus } from '../../types/vehicle.types';
 
 /**
@@ -287,8 +287,31 @@ export function readMissing(raw: unknown): RentalMissing[] {
 
 /** The `missing` list of a refused preflight/create (409), or `null` when the body has none. */
 export function missingFromError(err: unknown): RentalMissing[] | null {
+  return refusalFromError(err)?.missing ?? null;
+}
+
+/** Only well-formed preflight items (`code` and `message`), as the 400 reader does. */
+function readIssues(raw: unknown): RentalPreflightItem[] {
+  if (!Array.isArray(raw)) return [];
+  return (raw as Array<Partial<RentalPreflightItem> | null>)
+    .filter((i) => typeof i?.code === 'string' && typeof i?.message === 'string')
+    .map((i) => ({
+      field: typeof i?.field === 'string' ? i.field : null,
+      code: i?.code as string,
+      message: i?.message as string,
+      acceptedValue: typeof i?.acceptedValue === 'string' ? i.acceptedValue : null,
+      severity: i?.severity === 'WARNING' ? ('WARNING' as const) : ('BLOCKING' as const),
+    }));
+}
+
+/**
+ * The 409 `RENTAL_DATA_MISSING` body: the `missing` items AND the other refusals (`issues`) that
+ * came with them — both go to the screen, so completing the data never hides a second refusal
+ * (review 08/12 M3). `null` when the body has no `missing`.
+ */
+export function refusalFromError(err: unknown): { missing: RentalMissing[]; issues: RentalPreflightItem[] } | null {
   if (!(err instanceof HttpErrorResponse)) return null;
-  const body = err.error as { missing?: unknown } | null;
-  const list = readMissing(body?.missing);
-  return list.length ? list : null;
+  const body = err.error as { missing?: unknown; issues?: unknown } | null;
+  const missing = readMissing(body?.missing);
+  return missing.length ? { missing, issues: readIssues(body?.issues) } : null;
 }

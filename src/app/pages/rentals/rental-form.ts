@@ -86,9 +86,9 @@ import { RentalDraftService } from './rental-draft.service';
 import {
   RENTAL_CREATE_URL,
   completeLink,
-  missingFromError,
   missingSentence,
   readMissing,
+  refusalFromError,
   uniqueMissing,
 } from './rental-readiness';
 import type { RentalMissing } from '../../types/rental.types';
@@ -617,11 +617,14 @@ export class RentalForm implements OnInit {
    * o caminho comum já mostra) — assim a tela nunca fica muda.
    */
   private claimPreflightError(err: HttpErrorResponse): boolean {
-    // Trava no aluguel: a 409 with `missing` lands in the same summary, with "Completar".
-    const missing = missingFromError(err);
-    if (missing) {
+    // Trava no aluguel: a 409 with `missing` lands in the same summary, with "Completar", and
+    // the other refusals that came along (`issues`) show as usual — never one hiding the other.
+    const refusal = refusalFromError(err);
+    if (refusal) {
       this.apiErrors.claim(err);
-      this.preflightMissing.set(missing);
+      this.preflightMissing.set(refusal.missing);
+      this.requiredVisible.set(true);
+      this.showIssues(refusal.issues);
       this.error.set(null);
       this.revealFirstProblem();
       return true;

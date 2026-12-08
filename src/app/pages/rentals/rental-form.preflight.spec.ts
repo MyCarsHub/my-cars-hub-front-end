@@ -459,6 +459,29 @@ describe('RentalForm — preflight (FIX-0754)', () => {
       expect(submitButton().disabled).toBe(false);
     });
 
+    it('409 com "missing" E "issues": o resumo mostra os dois', async () => {
+      mount();
+      await change({ ...VALID });
+      createSpy.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: {
+                code: 'RENTAL_DATA_MISSING',
+                missing: [MISSING[0]],
+                issues: [item({ field: null, code: 'SUBSCRIPTION_BLOCKED', message: 'A assinatura está bloqueada.' })],
+              },
+            }),
+        ),
+      );
+      cmp().submit();
+      fixture.detectChanges();
+      const summary = text('[data-testid="preflight-summary"]') ?? '';
+      expect(summary).toContain('A assinatura está bloqueada.');
+      expect(summary).toContain('Falta o endereço de Maria, usado no contrato.');
+    });
+
     it('409 do create com "missing": o mesmo resumo, sem erro genérico', async () => {
       mount();
       await change({ ...VALID });
