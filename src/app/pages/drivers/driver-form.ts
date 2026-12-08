@@ -83,6 +83,16 @@ const ADDRESS_KEYS = ['cep', 'street', 'district', 'city', 'uf'] as const;
 const LICENSE_KEYS = ['licenseNumber', 'licenseCategory', 'licenseExpiry'] as const;
 
 /**
+ * A block is "started" once any of its fields has a non-blank value. Single source for both the
+ * validator (`requiredUnlessOptional`) and the required marks (`addressRequired` /
+ * `licenseRequired`), so what the screen marks and what the form demands cannot drift apart.
+ */
+function blockStarted(parent: AbstractControl | null, keys: readonly string[]): boolean {
+  if (!parent) return false;
+  return keys.some((key) => String(parent.get(key)?.value ?? '').trim() !== '');
+}
+
+/**
  * Barra de etapas do cadastro: só os cards com campo obrigatório no cadastro, na ordem da tela
  * (Identidade, Contato, Status). CNH, Endereço, contatos de terceiros e anexos são opcionais no
  * cadastro e ficam de fora. O Status já abre preenchido: só conta quando os de cima estão prontos,
@@ -387,11 +397,31 @@ export class DriverForm implements OnInit {
     return (ctrl: AbstractControl) => {
       if (!this.creating) return Validators.required(ctrl);
       if (String(ctrl.value ?? '').trim() !== '') return null;
-      const parent = ctrl.parent;
-      if (!parent) return null;
-      const started = keys.some((key) => String(parent.get(key)?.value ?? '').trim() !== '');
-      return started ? { required: true } : null;
+      return blockStarted(ctrl.parent, keys) ? { required: true } : null;
     };
+  }
+
+  /**
+   * Required mark (`*` + `aria-required`) of the address fields: always when editing; when
+   * registering, only once the block is started — the same rule as `requiredUnlessOptional`.
+   */
+  protected readonly addressRequired = computed(() => {
+    this.formEvents();
+    return !this.creating || blockStarted(this.form.controls.address, ADDRESS_KEYS);
+  });
+
+  /** Same as `addressRequired`, for the CNH block (whose fields live on the form root). */
+  protected readonly licenseRequired = computed(() => {
+    this.formEvents();
+    return !this.creating || blockStarted(this.form, LICENSE_KEYS);
+  });
+
+  /**
+   * Required mark of a contact's relationship follows its validator: a legacy contact (saved
+   * before the field existed) only gets `Validators.required` once it is edited (`contactGroup`).
+   */
+  protected relationshipRequired(group: ThirdPartyContactGroup): boolean {
+    return group.controls.relationship.hasValidator(Validators.required);
   }
 
   /** Re-run the "empty or complete" validators of a block when any sibling changes. */
