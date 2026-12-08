@@ -100,7 +100,10 @@ let nextId = 0;
               valueText="Os 4 passos prontos"
             />
             @if (achievements) {
-              <a class="ob-lnk" routerLink="/configuracoes" data-testid="onboarding-seals">Ver os selos</a>
+              <!-- #selos: a seção de selos das Configurações rola até ela mesma (ramo dos selos). -->
+              <a class="ob-lnk" routerLink="/configuracoes" fragment="selos" data-testid="onboarding-seals"
+                >Ver os selos</a
+              >
             }
           </section>
         }

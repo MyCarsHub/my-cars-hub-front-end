@@ -173,7 +173,7 @@ describe('OnboardingNextStep — cartão de próximo passo (OnbUnProx*)', () => 
     expect(t).toContain('Primeiro aluguel');
     expect(t).toContain('Você completou os 4 passos e chegou ao Nível 2: Locadora ativa.');
     const link = fixture.nativeElement.querySelector('[data-testid="onboarding-seals"]') as HTMLAnchorElement;
-    expect(link.getAttribute('href')).toBe('/configuracoes');
+    expect(link.getAttribute('href')).toBe('/configuracoes#selos');
   });
 
   it('segundo aluguel em diante: nenhum cartão', () => {
