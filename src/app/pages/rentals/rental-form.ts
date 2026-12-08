@@ -966,6 +966,16 @@ export class RentalForm implements OnInit {
     // segundo round-trip.
     if (!id) this.restoreDraft();
 
+    // Como no Novo aluguel em uma página: o "Novo aluguel" do carro chega com `?vehicleId=` e o
+    // "Criar aluguel" do motorista com `?driverId=`, e eles já vêm escolhidos. O rascunho vence.
+    if (!id && !this.draftRestored()) {
+      const query = this.route.snapshot.queryParamMap;
+      const vehicleId = query?.get('vehicleId');
+      const driverId = query?.get('driverId');
+      if (vehicleId) this.form.controls.vehicleId.setValue(vehicleId);
+      if (driverId) this.form.controls.driverId.setValue(driverId);
+    }
+
     this.loadPickers();
 
     // Load Asaas integration status so we can show a warning when the user

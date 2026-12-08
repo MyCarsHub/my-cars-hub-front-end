@@ -23,7 +23,10 @@ describe('RentalForm — padrão da cobrança automática pelo Asaas', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<RentalForm>>;
 
   type Toggle = { value: boolean; setValue(v: boolean): void; markAsDirty(): void };
-  type FormLike = { form: { controls: { automaticCharge: Toggle } } };
+  type Picker = { value: string };
+  type FormLike = {
+    form: { controls: { automaticCharge: Toggle; vehicleId: Picker; driverId: Picker } };
+  };
 
   interface MountOptions {
     connected: boolean | null;
@@ -32,6 +35,8 @@ describe('RentalForm — padrão da cobrança automática pelo Asaas', () => {
     editing?: { automaticCharge: boolean };
     /** O status do Asaas chega quando o teste mandar (`next`). */
     later?: Subject<{ connected: boolean }>;
+    /** Query string da rota (`?vehicleId=` / `?driverId=`). */
+    query?: Record<string, string>;
   }
 
   function mount(opts: MountOptions): void {
@@ -64,12 +69,33 @@ describe('RentalForm — padrão da cobrança automática pelo Asaas', () => {
           useValue: {
             snapshot: {
               paramMap: { get: () => (rental ? rental.id : null) },
-              queryParamMap: { get: () => null },
+              queryParamMap: { get: (k: string) => opts.query?.[k] ?? null },
             },
           },
         },
-        { provide: VehiclesService, useValue: { list: () => of({ content: [], page: 0, size: 500, total: 0 }) } },
-        { provide: DriverService, useValue: { list: () => of({ content: [], page: 0, size: 500, total: 0 }) } },
+        // Os escolhidos precisam estar livres na lista: o formulário solta o que não está nela.
+        {
+          provide: VehiclesService,
+          useValue: {
+            list: () =>
+              of({ content: [{ id: 'veh-7', plate: 'RSL4B21', brand: 'Hyundai', model: 'HB20' }], page: 0, size: 500, total: 1 }),
+          },
+        },
+        {
+          provide: DriverService,
+          useValue: {
+            list: () =>
+              of({
+                content: [
+                  { id: 'drv-1', name: 'Carlos Mendes', status: 'ACTIVE' },
+                  { id: 'drv-7', name: 'Ana Lima', status: 'ACTIVE' },
+                ],
+                page: 0,
+                size: 500,
+                total: 2,
+              }),
+          },
+        },
         { provide: CompanyContactGate, useValue: { ensureComplete: () => of(true) } },
         {
           provide: RentalService,
@@ -181,5 +207,19 @@ describe('RentalForm — padrão da cobrança automática pelo Asaas', () => {
     fixture.detectChanges();
 
     expect(automatic()).toBe(true);
+  });
+
+  it('?vehicleId= e ?driverId= já chegam escolhidos, como no Novo aluguel em uma página', () => {
+    mount({ connected: true, query: { vehicleId: 'veh-7', driverId: 'drv-7' } });
+    const controls = (fixture.componentInstance as unknown as FormLike).form.controls;
+    expect(controls.vehicleId.value).toBe('veh-7');
+    expect(controls.driverId.value).toBe('drv-7');
+  });
+
+  it('o rascunho vence a query string', () => {
+    vi.spyOn(RentalDraftService.prototype, 'load').mockReturnValue({ driverId: 'drv-1' } as never);
+    mount({ connected: true, query: { driverId: 'drv-7' } });
+    const controls = (fixture.componentInstance as unknown as FormLike).form.controls;
+    expect(controls.driverId.value).toBe('drv-1');
   });
 });
