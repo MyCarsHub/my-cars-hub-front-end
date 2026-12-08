@@ -33,6 +33,7 @@ import { isAdminAreaUrl } from '../../../pages/admin/shell/admin-menu';
 import { ThemeService } from '../../../services/theme.service';
 import { PastDueBannerStore } from '../../past-due-banner/past-due-banner';
 import { formatDayMonthTime, parseServerTime } from '../../../utils/server-time';
+import { trialChipLabel } from '../../../utils/trial-chip';
 import { AsaasTestModeBar } from '../../asaas-test-mode-bar/asaas-test-mode-bar';
 
 /** The path of a router URL: query string and fragment left out. */
@@ -107,7 +108,7 @@ const PAST_DUE_SNOOZE_MS = 24 * 60 * 60 * 1000;
         <app-admin-sidebar />
       } @else {
         <!-- Gaveta do celular como diálogo modal: foco entra, Tab preso, Esc fecha (review M4). -->
-        <app-sidebar [modalDrawer]="true" />
+        <app-sidebar [modalDrawer]="true" [trialLabel]="trialLabel()" />
       }
       <!--
         Computador (menu novo, prancha 6): o tema e o sino ficam numa FAIXA PRÓPRIA no topo do
@@ -184,6 +185,18 @@ export class AppShell implements OnInit, OnDestroy {
 
   /** Reserva de espaço para a barra de impersonação — ver o comentário no template. */
   protected readonly impersonating = inject(ImpersonationService).active;
+
+  /**
+   * "Teste · N dias" no bloco da empresa (prancha `OnbFxTesteMenuProp`, 07/12), para dono e
+   * gerente no plano de teste. Vem do `access-status` que este shell já carrega: nenhuma
+   * chamada nova. Não depende de chave de liberação.
+   */
+  protected readonly trialLabel = computed(() => {
+    const status = this.access.status();
+    const role = this.session.getCompanyRoleFromToken();
+    if (role !== 'OWNER' && role !== 'MANAGER') return null;
+    return trialChipLabel(status, Date.now());
+  });
 
   protected readonly paywallOpen = signal(false);
   /**

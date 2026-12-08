@@ -3,7 +3,11 @@ import { Injectable, computed, inject } from '@angular/core';
 import { SessionService } from './session.service';
 import { SessionResetRegistry } from './session-reset.registry';
 import { ImpersonationService } from './impersonation.service';
-import { featuresSessionVersion, markFeaturesChanged } from './features-session';
+import {
+  COMPANY_ACHIEVEMENTS_FEATURE,
+  featuresSessionVersion,
+  markFeaturesChanged,
+} from './features-session';
 
 /**
  * Chave de `sessionStorage` com a lista crua (JSON) devolvida por `GET /auth/me`. Quem
@@ -14,6 +18,13 @@ export const FEATURES_SESSION_KEY = 'features';
 
 /** FEAT-0573 — Cobranças flexíveis (plano na criação, acordo, recebida por fora). */
 export const CHARGES_FLEX_FEATURE = 'CHARGES_FLEX';
+
+/**
+ * Selos, nível e checklist "Comece por aqui" da locadora (canvas de 07/12): Dashboard, menu,
+ * Configurações da Empresa e o selo "Locadora verificada" no painel do motorista. Mora em
+ * `features-session.ts` porque o menu (bundle inicial) também a lê.
+ */
+export { COMPANY_ACHIEVEMENTS_FEATURE };
 
 /**
  * Recursos liberados por conta, lidos do campo aditivo `features` de `GET /auth/me`.
@@ -40,6 +51,11 @@ export class FeatureFlagsService {
 
   readonly chargesFlex = computed(
     () => !this.impersonation.active() && this.features().includes(CHARGES_FLEX_FEATURE),
+  );
+
+  /** Mesma regra do `chargesFlex`: só pela lista da conta, e nunca na sessão de suporte. */
+  readonly companyAchievements = computed(
+    () => !this.impersonation.active() && this.features().includes(COMPANY_ACHIEVEMENTS_FEATURE),
   );
 
   constructor() {

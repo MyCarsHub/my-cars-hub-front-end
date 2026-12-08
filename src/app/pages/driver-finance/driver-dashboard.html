@@ -146,7 +146,12 @@
           cobrança (ou a atrasada) e «Como pagar», que leva ao aluguel, onde se paga.
         -->
         @if (rentalId(); as id) {
-          <app-driver-next-charge [rentalId]="id" data-cover />
+          <app-driver-next-charge [rentalId]="id" data-cover>
+            <!-- Selos (canvas de 07/12): só com a chave COMPANY_ACHIEVEMENTS. -->
+            @if (companyBadgeOn()) {
+              <app-driver-company-badge nextChargeBadge />
+            }
+          </app-driver-next-charge>
         }
       </div>
 

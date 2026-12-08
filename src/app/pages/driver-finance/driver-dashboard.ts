@@ -57,6 +57,8 @@ import { DriverOverdueNotice } from '../driver-area/rental/driver-overdue-notice
 import { LedgerEntrySheet } from './ledger-entry-sheet';
 import { ArrowSelect } from './arrow-select';
 import { PlatePipe } from '../../pipes/plate.pipe';
+import { DriverCompanyBadge } from '../../components/achievements/driver-company-badge';
+import { injectAchievementsEnabled } from '../../services/achievements-gate';
 
 const WEEKDAY_HEAD = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
@@ -95,7 +97,17 @@ function latest<K, V>(requests: Subject<K>, call: (key: K) => Observable<V>) {
 @Component({
   selector: 'app-driver-dashboard',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PlatePipe, AlertBanner, ArrowSelect, DriverNextCharge, DriverOverdueNotice, LedgerEntrySheet, MembersSheet, RouterLink],
+  imports: [
+    PlatePipe,
+    AlertBanner,
+    ArrowSelect,
+    DriverNextCharge,
+    DriverOverdueNotice,
+    LedgerEntrySheet,
+    MembersSheet,
+    RouterLink,
+    DriverCompanyBadge,
+  ],
   providers: [DriverFinanceClock],
   host: { class: 'block' },
   templateUrl: './driver-dashboard.html',
@@ -106,6 +118,8 @@ export class DriverDashboard {
   private readonly clock = inject(DriverFinanceClock);
   private readonly destroyRef = inject(DestroyRef);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  /** Selo "Locadora verificada" no "Aluguel da semana" (canvas de selos, 07/12). */
+  protected readonly companyBadgeOn = injectAchievementsEnabled();
   private readonly sheet = viewChild.required(LedgerEntrySheet);
   private readonly heroAction = viewChild<ElementRef<HTMLElement>>('heroAction');
 

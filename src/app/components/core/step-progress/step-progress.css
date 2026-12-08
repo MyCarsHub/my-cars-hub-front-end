@@ -31,6 +31,13 @@
   .rc-evh span:first-child { font-size: 14px; }
 }
 
+/* Checklist do Dashboard (tone="checklist"): no fluxo, texto normal, etapa atual laranja
+   sólido (o verde fica só como preenchimento). Especificidade maior que as regras acima,
+   inclusive as das media queries. */
+.rc-evo.rc-evo--list { position: static; z-index: auto; margin: 0; padding: 0; background: transparent; }
+.rc-evo.rc-evo--list .rc-evh span:last-child { color: var(--color-fg-body); }
+.rc-evo.rc-evo--list .rc-evb i.current { background: var(--color-primary-500); box-shadow: none; }
+
 @media (prefers-reduced-motion: reduce) {
   .rc-evb i { transition: none; }
 }

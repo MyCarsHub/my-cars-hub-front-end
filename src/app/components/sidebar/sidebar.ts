@@ -8,9 +8,11 @@ import {
   effect,
   inject,
   input,
+  untracked,
   viewChild,
+  type Type,
 } from '@angular/core';
-import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
@@ -34,6 +36,11 @@ import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { NewsUnreadBadgeStore } from '../../services/news-unread-badge.store';
 import { ClickOutsideDirective } from '../../utils/directives/click-outside.directive';
 import { AuthService } from '../../services/auth.service';
+import {
+  COMPANY_ACHIEVEMENTS_FEATURE,
+  featuresSessionVersion,
+  isFeatureListed,
+} from '../../services/features-session';
 
 export interface NavItem {
   route?: string;
@@ -393,7 +400,15 @@ function initialsOf(name: string): string {
 @Component({
   selector: 'app-sidebar',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PersonNamePipe, NgTemplateOutlet, RouterLink, RouterLinkActive, CompanySwitcher, ClickOutsideDirective],
+  imports: [
+    PersonNamePipe,
+    NgTemplateOutlet,
+    RouterLink,
+    RouterLinkActive,
+    CompanySwitcher,
+    ClickOutsideDirective,
+    NgComponentOutlet,
+  ],
   host: { '(document:keydown.escape)': 'onEscape()', '[@.disabled]': 'reducedMotion' },
   templateUrl: './sidebar.html',
   styleUrl: './sidebar.css',
@@ -457,6 +472,11 @@ export class Sidebar {
   /** Gaveta do celular como diálogo modal (Tab preso, Esc fecha, foco volta ao ☰). */
   readonly modalDrawer = input(false);
   readonly menuLabel = input('Menu principal');
+  /**
+   * "Teste · N dias" ao lado do papel, no bloco da empresa (prancha `OnbFxTesteMenuProp`).
+   * Quem monta calcula a partir do `access-status` já carregado; `null` = sem chip.
+   */
+  readonly trialLabel = input<string | null>(null);
 
   protected readonly layout = inject(LayoutStore);
   private readonly doc = inject(DOCUMENT);
@@ -522,6 +542,37 @@ export class Sidebar {
 
   /** Bloco da empresa (papel em cinza, menu novo) ou cartão da área (papel em laranja, como era). */
   protected readonly isCompanyCard = computed(() => this.headerCard() === null);
+
+  /**
+   * Selo do nível ao lado do nome da empresa (canvas de selos, 07/12), só para dono e gerente
+   * e só quando a lista `features` da sessão cita `COMPANY_ACHIEVEMENTS`. O selo em si vem num
+   * import sob demanda (fora do bundle inicial); desligado, o bloco da empresa fica como antes.
+   */
+  protected readonly levelSealOn = computed(() => {
+    featuresSessionVersion();
+    const role = this.menuRole();
+    return (
+      this.isCompanyCard() &&
+      (role === 'OWNER' || role === 'MANAGER') &&
+      isFeatureListed(this.session.getItem('features'), COMPANY_ACHIEVEMENTS_FEATURE)
+    );
+  });
+
+  /**
+   * O componente do selo, importado sob demanda na primeira vez que a chave aparece: fica num
+   * pedaço próprio do build, fora do bundle inicial. Chave desligada = nada é importado.
+   */
+  protected readonly levelSeal = signal<Type<unknown> | null>(null);
+  protected readonly levelSealInputs = computed(() => ({
+    companyId: this.layout.selectedTenant().id,
+  }));
+  private readonly loadLevelSeal = effect(() => {
+    if (!this.levelSealOn() || untracked(this.levelSeal)) return;
+    import('../achievements/sidebar-level-seal').then(
+      (m) => this.levelSeal.set(m.SidebarLevelSeal),
+      () => undefined,
+    );
+  });
 
   /** Movimento reduzido pedido pelo sistema: as animações do menu ficam desligadas. */
   protected readonly reducedMotion =
