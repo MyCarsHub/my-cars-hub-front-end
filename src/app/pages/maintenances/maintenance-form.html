@@ -9,165 +9,153 @@
       Carregando…
     </div>
   } @else {
-    <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-4 sm:space-y-6">
+    <!--
+      Canvas de 08/12 ("Nova manutenção: fluxo com barra"): os cartões das telas de criação
+      (core/create-card), um assunto por card, e a barra de etapas do Novo aluguel.
+    -->
+    <form [formGroup]="form" (ngSubmit)="submit()" class="rc-page">
+      <!-- Barra de etapas, só no cadastro (em Editar não aparece, como no Novo motorista).
+           Conta os cards com campo obrigatório: Veículo e data, O que foi feito e Valores. -->
+      @if (showProgress()) {
+        <app-step-progress
+          label="Progresso da manutenção"
+          [progress]="progress()"
+          data-testid="create-progress"
+        />
+      }
+
       @if (error(); as formError) {
         <app-alert-banner variant="error" [message]="formError" />
       }
 
-      <app-page-card title="Veículo e serviço">
-        <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-          <app-form-field
-            label="Veículo"
-            controlId="maint-vehicle"
-            [required]="true"
-            [hint]="isEdit() ? 'Veículo não pode ser alterado.' : ''"
-            [control]="form.controls.vehicleId"
-            [messages]="vehicleMessages"
-          >
-            <select
-              appFieldControl
-              formControlName="vehicleId"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60"
+      <!-- ====== Veículo e data ====== -->
+      <section class="rc-card" aria-labelledby="maint-card-vehicle" data-card="vehicle">
+        <h2 class="rc-ch" id="maint-card-vehicle">Veículo e data</h2>
+        <div class="rc-cb">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+            <app-form-field
+              label="Veículo"
+              controlId="maint-vehicle"
+              [required]="true"
+              [hint]="isEdit() ? 'Veículo não pode ser alterado.' : ''"
+              [control]="form.controls.vehicleId"
+              [messages]="vehicleMessages"
             >
-              <option value="">Selecione…</option>
-              @for (v of vehicles(); track v.id) {
-                <option [value]="v.id">{{ v.plate | plate: false }} · {{ v.brand | vehicleLabel: v.model }}</option>
-              }
-            </select>
-          </app-form-field>
+              <select
+                appFieldControl
+                formControlName="vehicleId"
+                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60"
+              >
+                <option value="">Selecione…</option>
+                @for (v of vehicles(); track v.id) {
+                  <option [value]="v.id">{{ v.plate | plate: false }} · {{ v.brand | vehicleLabel: v.model }}</option>
+                }
+              </select>
+            </app-form-field>
 
-          <app-form-field
-            label="Tipo"
-            controlId="maint-type"
-            [required]="true"
-            [control]="form.controls.type"
-            [messages]="typeMessages"
-          >
-            <select
-              appFieldControl
-              formControlName="type"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+            <app-form-field
+              label="Data do serviço"
+              controlId="maint-date"
+              [required]="true"
+              [control]="form.controls.serviceDate"
+              [messages]="serviceDateMessages"
             >
-              @for (opt of typeOptions; track opt.value) {
-                <option [value]="opt.value">{{ opt.label }}</option>
-              }
-            </select>
-          </app-form-field>
+              <input
+                appFieldControl
+                type="date"
+                formControlName="serviceDate"
+                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+              />
+            </app-form-field>
 
-          <app-form-field
-            class="md:col-span-2"
-            label="Descrição"
-            controlId="maint-desc"
-            [required]="true"
-            [control]="form.controls.description"
-            [messages]="descriptionMessages"
-          >
-            <input
-              appFieldControl
-              type="text"
-              maxlength="300"
-              formControlName="description"
-              placeholder="Ex: Troca de óleo e filtros"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-            />
-          </app-form-field>
-
-          <app-form-field
-            label="Data do serviço"
-            controlId="maint-date"
-            [required]="true"
-            [control]="form.controls.serviceDate"
-            [messages]="serviceDateMessages"
-          >
-            <input
-              appFieldControl
-              type="date"
-              formControlName="serviceDate"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-            />
-          </app-form-field>
-
-          <app-form-field
-            label="Status"
-            controlId="maint-status"
-            [required]="true"
-            [control]="form.controls.status"
-            [messages]="statusMessages"
-          >
-            <select
-              appFieldControl
-              formControlName="status"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+            <app-form-field
+              label="Status"
+              controlId="maint-status"
+              [required]="true"
+              [control]="form.controls.status"
+              [messages]="statusMessages"
             >
-              @for (opt of statusOptions; track opt.value) {
-                <option [value]="opt.value">{{ opt.label }}</option>
-              }
-            </select>
-          </app-form-field>
+              <select
+                appFieldControl
+                formControlName="status"
+                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+              >
+                @for (opt of statusOptions; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
+            </app-form-field>
+
+            <app-form-field
+              label="Hodômetro (km)"
+              controlId="maint-hodo"
+              [required]="hodometerRequired()"
+              [hint]="hodometerHint()"
+              [control]="form.controls.hodometerReading"
+              [messages]="hodometerMessages"
+            >
+              <!--
+                type="text" e nao type="number": o detalhe imprime "150.000 km" e
+                redigitar isso num input numerico entregava 150 — mil vezes menos, sem
+                recusa e sem mensagem. E digitar "150,000" fazia o sanitizador do
+                navegador ZERAR o campo na frente do usuario. inputmode="numeric"
+                (nao "decimal") porque km e inteiro: nao ha virgula a digitar.
+              -->
+              <input
+                appFieldControl
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                formControlName="hodometerReading"
+                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+              />
+            </app-form-field>
+          </div>
         </div>
-      </app-page-card>
+      </section>
 
-      <app-page-card title="Medições e fornecedor">
-        <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-          <app-form-field
-            label="Hodômetro (km)"
-            controlId="maint-hodo"
-            [required]="hodometerRequired()"
-            [hint]="hodometerHint()"
-            [control]="form.controls.hodometerReading"
-            [messages]="hodometerMessages"
-          >
-            <!--
-              type="text" e nao type="number": o detalhe imprime "150.000 km" e
-              redigitar isso num input numerico entregava 150 — mil vezes menos, sem
-              recusa e sem mensagem. E digitar "150,000" fazia o sanitizador do
-              navegador ZERAR o campo na frente do usuario. inputmode="numeric"
-              (nao "decimal") porque km e inteiro: nao ha virgula a digitar.
-            -->
-            <input
-              appFieldControl
-              type="text"
-              inputmode="numeric"
-              autocomplete="off"
-              formControlName="hodometerReading"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-            />
-          </app-form-field>
+      <!-- ====== O que foi feito ====== -->
+      <section class="rc-card" aria-labelledby="maint-card-work" data-card="work">
+        <h2 class="rc-ch" id="maint-card-work">O que foi feito</h2>
+        <div class="rc-cb">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+            <app-form-field
+              label="Tipo"
+              controlId="maint-type"
+              [required]="true"
+              [control]="form.controls.type"
+              [messages]="typeMessages"
+            >
+              <select
+                appFieldControl
+                formControlName="type"
+                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+              >
+                @for (opt of typeOptions; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
+            </app-form-field>
 
-          <app-form-field
-            label="Fornecedor"
-            controlId="maint-provider"
-            [control]="form.controls.provider"
-          >
-            <input
-              appFieldControl
-              type="text"
-              maxlength="120"
-              formControlName="provider"
-              placeholder="Ex: Oficina do Zé"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-            />
-          </app-form-field>
+            <app-form-field
+              class="md:col-span-2"
+              label="Descrição"
+              controlId="maint-desc"
+              [required]="true"
+              [control]="form.controls.description"
+              [messages]="descriptionMessages"
+            >
+              <input
+                appFieldControl
+                type="text"
+                maxlength="300"
+                formControlName="description"
+                placeholder="Ex: Troca de óleo e filtros"
+                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+              />
+            </app-form-field>
+          </div>
 
-          <app-form-field
-            label="Nota fiscal"
-            controlId="maint-invoice"
-            [control]="form.controls.invoiceNumber"
-          >
-            <input
-              appFieldControl
-              type="text"
-              maxlength="60"
-              formControlName="invoiceNumber"
-              placeholder="Ex: NF-12345"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-            />
-          </app-form-field>
-        </div>
-      </app-page-card>
-
-      <app-page-card title="Custos">
-        <div class="p-4 sm:p-6 space-y-6">
           <!--
             Peças. O FormArray abre VAZIO de propósito: peça é opcional, e uma linha em
             branco obrigatória diria o contrário ao usuário logo na abertura da tela.
@@ -306,10 +294,31 @@
               </button>
             }
           </div>
+        </div>
+      </section>
 
-          <div
-            class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 border-t border-edge-soft pt-5"
-          >
+      <!-- ====== Quem pagou? ======
+           Card só dele, antes de Valores. Seletor laranja da Frequência do Novo aluguel;
+           meia largura no computador. As opções, as frases e o valor gravado são os de sempre. -->
+      <section class="rc-card" aria-labelledby="maint-card-paid-by" data-card="paid-by">
+        <h2 class="rc-ch" id="maint-card-paid-by">Quem pagou?</h2>
+        <div class="rc-cb">
+          <!-- Duas colunas no computador, o seletor só na primeira: meia largura menos meio gap. -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-6">
+            <app-paid-by-field
+              tone="brand"
+              labelledby="maint-card-paid-by"
+              [control]="form.controls.paidBy"
+            />
+          </div>
+        </div>
+      </section>
+
+      <!-- ====== Valores ====== -->
+      <section class="rc-card" aria-labelledby="maint-card-values" data-card="values">
+        <h2 class="rc-ch" id="maint-card-values">Valores</h2>
+        <div class="rc-cb">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
             <app-form-field
               label="Mão de obra (R$)"
               controlId="maint-labour"
@@ -379,19 +388,17 @@
             </app-form-field>
           </div>
 
-          <!-- Total ao vivo: calculado a cada tecla, nunca digitado. -->
-          <div
-            class="rounded-xl border border-primary-100 dark:border-primary-500/20 bg-primary-50/40 dark:bg-primary-500/10 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
-          >
+          <!-- Total ao vivo: calculado a cada tecla, nunca digitado. Última linha do card,
+               sem caixa tingida. -->
+          <div class="flex items-end justify-between gap-3 pt-2">
             <div>
-              <p class="text-xs uppercase tracking-wide text-primary-700 dark:text-primary-400 font-semibold">
-                Custo total
-              </p>
-              <p class="text-xs text-fg-subtle mt-0.5">
-                Peças + mão de obra − desconto + acréscimos
-              </p>
+              <p class="text-sm font-semibold text-fg-body">Custo total</p>
+              <p class="text-xs text-fg-subtle">Peças + mão de obra − desconto + acréscimos</p>
             </div>
-            <p class="text-2xl font-semibold text-primary-700 dark:text-primary-400 tabular-nums" aria-live="polite">
+            <p
+              class="shrink-0 text-2xl font-semibold text-primary-700 dark:text-primary-400 tabular-nums"
+              aria-live="polite"
+            >
               {{ totalLabel() }}
             </p>
           </div>
@@ -402,45 +409,114 @@
             </p>
           }
         </div>
-      </app-page-card>
+      </section>
 
-      <app-page-card title="Próxima manutenção (opcional)">
-        <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+      <!-- ====== Fornecedor e comprovantes ====== -->
+      <section class="rc-card" aria-labelledby="maint-card-provider" data-card="provider">
+        <h2 class="rc-ch" id="maint-card-provider">Fornecedor e comprovantes</h2>
+        <div class="rc-cb">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+            <app-form-field
+              label="Fornecedor"
+              controlId="maint-provider"
+              [control]="form.controls.provider"
+            >
+              <input
+                appFieldControl
+                type="text"
+                maxlength="120"
+                formControlName="provider"
+                placeholder="Ex: Oficina do Zé"
+                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+              />
+            </app-form-field>
+
+            <app-form-field
+              label="Nota fiscal"
+              controlId="maint-invoice"
+              [control]="form.controls.invoiceNumber"
+            >
+              <input
+                appFieldControl
+                type="text"
+                maxlength="60"
+                formControlName="invoiceNumber"
+                placeholder="Ex: NF-12345"
+                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+              />
+            </app-form-field>
+          </div>
+        </div>
+
+        <!--
+          Anexos no CADASTRO (FEAT-0055). Só aparece quando a tela NÃO foi aberta
+          como edição: na edição quem anexa é o card do detalhe. A condição é
+          `showDocuments()` e não `!isEdit()` de propósito — `isEdit()` vira true
+          assim que a manutenção é criada, e o bloco sumiria justamente quando o
+          usuário precisa reenviar um anexo que falhou.
+        -->
+        @if (showDocuments()) {
+          <!-- Miolo compartilhado (FIX-0233): UMA nota fiscal por manutenção —
+               escolher de novo substitui; mais notas = manutenções por evento.
+               A frase do "enviados depois" fica: o pending mode mostra a fila,
+               mas não diz sozinho QUANDO ela sobe. -->
+          <app-pending-documents-block
+            class="-mt-4 lg:-mt-6"
+            description="Toque em um tipo para anexar os documentos da manutenção. São aceitos PDF, JPG ou PNG até 10MB cada. Os arquivos são enviados depois que a manutenção for salva."
+            [slots]="documentSlots()"
+            [disabled]="saving()"
+            sentNote="Gerencie pelo detalhe da manutenção."
+            (filePicked)="onDocFilePicked($event)"
+            (fileRejected)="onDocRejected($event)"
+            (fileRemoved)="removePendingDoc($event)"
+          />
+        }
+      </section>
+
+      <!-- ====== Próxima manutenção (opcional) ====== -->
+      <section class="rc-card" aria-labelledby="maint-card-next" data-card="next">
+        <h2 class="rc-ch" id="maint-card-next">Próxima manutenção (opcional)</h2>
+        <div class="rc-cb">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+            <app-form-field
+              label="Data prevista"
+              controlId="maint-next-date"
+              [control]="form.controls.nextServiceDate"
+            >
+              <input
+                appFieldControl
+                type="date"
+                formControlName="nextServiceDate"
+                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+              />
+            </app-form-field>
+
+            <app-form-field
+              label="Hodômetro previsto (km)"
+              controlId="maint-next-hodo"
+              [hint]="nextHodometerHint"
+              [control]="form.controls.nextServiceHodometer"
+              [messages]="hodometerMessages"
+            >
+              <!-- Mesma gramatica do hodometro atual: km inteiro, ponto e milhar. -->
+              <input
+                appFieldControl
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                formControlName="nextServiceHodometer"
+                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+              />
+            </app-form-field>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====== Observações ====== -->
+      <section class="rc-card" aria-labelledby="maint-card-notes" data-card="notes">
+        <h2 class="rc-ch" id="maint-card-notes">Observações</h2>
+        <div class="rc-cb">
           <app-form-field
-            label="Data prevista"
-            controlId="maint-next-date"
-            [control]="form.controls.nextServiceDate"
-          >
-            <input
-              appFieldControl
-              type="date"
-              formControlName="nextServiceDate"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-            />
-          </app-form-field>
-
-          <app-form-field
-            label="Hodômetro previsto (km)"
-            controlId="maint-next-hodo"
-            [hint]="nextHodometerHint"
-            [control]="form.controls.nextServiceHodometer"
-            [messages]="hodometerMessages"
-          >
-            <!-- Mesma gramatica do hodometro atual: km inteiro, ponto e milhar. -->
-            <input
-              appFieldControl
-              type="text"
-              inputmode="numeric"
-              autocomplete="off"
-              formControlName="nextServiceHodometer"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-            />
-          </app-form-field>
-
-          <app-paid-by-field class="md:col-span-2" [control]="form.controls.paidBy" />
-
-          <app-form-field
-            class="md:col-span-2"
             label="Observações"
             controlId="maint-notes"
             [control]="form.controls.notes"
@@ -453,32 +529,7 @@
             ></textarea>
           </app-form-field>
         </div>
-      </app-page-card>
-
-      <!--
-        Anexos no CADASTRO (FEAT-0055). Só aparece quando a tela NÃO foi aberta
-        como edição: na edição quem anexa é o card do detalhe. A condição é
-        `showDocuments()` e não `!isEdit()` de propósito — `isEdit()` vira true
-        assim que a manutenção é criada, e o bloco sumiria justamente quando o
-        usuário precisa reenviar um anexo que falhou.
-      -->
-      @if (showDocuments()) {
-        <app-page-card title="Documentos (opcional)">
-          <!-- Miolo compartilhado (FIX-0233): UMA nota fiscal por manutenção —
-               escolher de novo substitui; mais notas = manutenções por evento.
-               A frase do "enviados depois" fica: o pending mode mostra a fila,
-               mas não diz sozinho QUANDO ela sobe. -->
-          <app-pending-documents-block
-            description="Toque em um tipo para anexar os documentos da manutenção. São aceitos PDF, JPG ou PNG até 10MB cada. Os arquivos são enviados depois que a manutenção for salva."
-            [slots]="documentSlots()"
-            [disabled]="saving()"
-            sentNote="Gerencie pelo detalhe da manutenção."
-            (filePicked)="onDocFilePicked($event)"
-            (fileRejected)="onDocRejected($event)"
-            (fileRemoved)="removePendingDoc($event)"
-          />
-        </app-page-card>
-      }
+      </section>
 
       <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3">
         <button
