@@ -779,6 +779,16 @@ describe('DriverForm — contatos de terceiros (FEAT-0067)', () => {
       });
     });
 
+    it('a marca de obrigatório do parentesco segue a validação: legado só ganha ao ser editado', () => {
+      const marked = (i: number) => relationshipSelect(i).getAttribute('aria-required') === 'true';
+      // Legado intocado salva sem parentesco: nada de `*` prometendo o que o form não cobra.
+      expect(marked(0)).toBe(false);
+      expect(marked(1)).toBe(true);
+
+      typeInto(nameInput(0), 'Maria da Silva Santos');
+      expect(marked(0)).toBe(true);
+    });
+
     it('adiciona, edita e remove: o PUT leva o conjunto final, na ordem dos blocos', () => {
       blocks()[0]
         .querySelector<HTMLButtonElement>('button[aria-label="Remover contato 1"]')
@@ -943,6 +953,12 @@ describe('DriverForm — erros de campo vindos do backend', () => {
       licenseExpiry: '2030-01-01',
       status: 'AVAILABLE',
     });
+    // Render the filled form before submitting, as a user's typing does. In registration the
+    // address/CNH marks follow the values, and on Rua/Bairro/Cidade the `[required]` binding of
+    // `app-primary-input` also drives Angular's `RequiredValidator` (its selector matches
+    // `[required][formControlName]`): its first render after the patch re-validates the form,
+    // which would otherwise land AFTER the server error and clear it.
+    fixture.detectChanges();
   }
 
   function submit(): void {

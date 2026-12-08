@@ -235,11 +235,16 @@
       <section class="rc-card" aria-labelledby="motorista-card-cnh">
         <h2 class="rc-ch" id="motorista-card-cnh">Carteira de habilitação</h2>
         <div class="rc-cb">
+          @if (creating) {
+            <p class="text-sm text-fg-muted" data-testid="cnh-optional-hint">
+              Opcional agora. Se começar, preencha os campos marcados.
+            </p>
+          }
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
             <app-form-field
               label="Número da CNH"
               controlId="motorista-cnh"
-              [required]="!creating"
+              [required]="licenseRequired()"
               [control]="form.controls.licenseNumber"
               [messages]="licenseNumberMessages"
             >
@@ -258,7 +263,7 @@
             <app-form-field
               label="Categoria"
               controlId="motorista-categoria"
-              [required]="!creating"
+              [required]="licenseRequired()"
               [control]="form.controls.licenseCategory"
               [messages]="licenseCategoryMessages"
             >
@@ -277,7 +282,7 @@
             <app-form-field
               label="Vencimento"
               controlId="motorista-vencimento"
-              [required]="!creating"
+              [required]="licenseRequired()"
               [control]="form.controls.licenseExpiry"
               [messages]="licenseExpiryMessages"
             >
@@ -296,12 +301,17 @@
       <section class="rc-card" aria-labelledby="motorista-card-endereco">
         <h2 class="rc-ch" id="motorista-card-endereco">Endereço</h2>
         <div class="rc-cb">
+          @if (creating) {
+            <p class="text-sm text-fg-muted" data-testid="address-optional-hint">
+              Opcional agora. Se começar, preencha os campos marcados.
+            </p>
+          }
           <div class="grid grid-cols-1 md:grid-cols-6 gap-4 sm:gap-6" formGroupName="address">
             <app-form-field
               class="md:col-span-2"
               label="CEP"
               controlId="motorista-cep"
-              [required]="!creating"
+              [required]="addressRequired()"
               [hint]="cepLoading() ? 'Buscando endereço…' : ''"
               [control]="form.controls.address.controls.cep"
               [messages]="cepMessages"
@@ -322,7 +332,7 @@
               [control]="form.controls.address.controls.street"
               [messages]="streetMessages"
             >
-              <app-primary-input label="Rua" [required]="!creating" placeholder="Rua das Flores" formControlName="street" />
+              <app-primary-input label="Rua" [required]="addressRequired()" placeholder="Rua das Flores" formControlName="street" />
             </app-form-field>
 
             <div class="md:col-span-2">
@@ -338,7 +348,7 @@
               [control]="form.controls.address.controls.district"
               [messages]="districtMessages"
             >
-              <app-primary-input label="Bairro" [required]="!creating" placeholder="Centro" formControlName="district" />
+              <app-primary-input label="Bairro" [required]="addressRequired()" placeholder="Centro" formControlName="district" />
             </app-form-field>
 
             <app-form-field
@@ -346,13 +356,13 @@
               [control]="form.controls.address.controls.city"
               [messages]="cityMessages"
             >
-              <app-primary-input label="Cidade" [required]="!creating" placeholder="São Paulo" formControlName="city" />
+              <app-primary-input label="Cidade" [required]="addressRequired()" placeholder="São Paulo" formControlName="city" />
             </app-form-field>
 
             <app-form-field
               label="UF"
               controlId="motorista-uf"
-              [required]="!creating"
+              [required]="addressRequired()"
               [control]="form.controls.address.controls.uf"
               [messages]="ufMessages"
             >
@@ -448,7 +458,7 @@
                 <app-form-field
                   label="Grau de parentesco"
                   [controlId]="'motorista-contato-terceiro-parentesco-' + i"
-                  [required]="true"
+                  [required]="relationshipRequired(group)"
                   [control]="group.controls.relationship"
                   [messages]="relationshipMessages"
                 >

@@ -176,6 +176,89 @@ describe('DriverForm - register and invite', () => {
     });
   });
 
+  /**
+   * The `*` and `aria-required` come from the same `required` input of the field, so
+   * `aria-required` on the control is the measurable proxy for the visible asterisk.
+   */
+  describe('required marks of the optional blocks (address, CNH)', () => {
+    const marked = (el: HTMLElement) => el.getAttribute('aria-required') === 'true';
+    const address = () => [
+      byId<HTMLInputElement>('motorista-cep'),
+      labelled('Rua'),
+      labelled('Bairro'),
+      labelled('Cidade'),
+      byId<HTMLSelectElement>('motorista-uf'),
+    ];
+    const license = () => [
+      byId<HTMLInputElement>('motorista-cnh'),
+      byId<HTMLSelectElement>('motorista-categoria'),
+      byId<HTMLInputElement>('motorista-vencimento'),
+    ];
+
+    it('registering: no mark on an untouched block, and the helper line explains why', () => {
+      expect(address().map(marked)).toEqual([false, false, false, false, false]);
+      expect(license().map(marked)).toEqual([false, false, false]);
+      const copy = 'Opcional agora. Se começar, preencha os campos marcados.';
+      expect(dom().querySelector('[data-testid="address-optional-hint"]')?.textContent?.trim()).toBe(copy);
+      expect(dom().querySelector('[data-testid="cnh-optional-hint"]')?.textContent?.trim()).toBe(copy);
+    });
+
+    it('filling only the CEP marks CEP, Rua, Bairro, Cidade and UF; clearing it removes the marks', async () => {
+      await type(byId('motorista-cep'), '01001-000');
+      expect(address().map(marked)).toEqual([true, true, true, true, true]);
+      expect(license().map(marked)).toEqual([false, false, false]);
+
+      await type(byId('motorista-cep'), '');
+      expect(address().map(marked)).toEqual([false, false, false, false, false]);
+    });
+
+    it('starting the CNH block (any field) marks all three; clearing it removes the marks', async () => {
+      await type(byId('motorista-categoria'), 'B');
+      expect(license().map(marked)).toEqual([true, true, true]);
+      expect(address().map(marked)).toEqual([false, false, false, false, false]);
+
+      await type(byId('motorista-categoria'), '');
+      expect(license().map(marked)).toEqual([false, false, false]);
+
+      await type(byId('motorista-cnh'), 'A1B2C3D4E5F');
+      expect(license().map(marked)).toEqual([true, true, true]);
+      await type(byId('motorista-cnh'), '');
+      expect(license().map(marked)).toEqual([false, false, false]);
+    });
+
+    it('a started block that blocks the submit shows the mark on every field it names', async () => {
+      await fillMinimum();
+      await type(byId('motorista-cep'), '01001-000');
+      await submit();
+      backend.expectNone((r) => r.method === 'POST');
+      expect(text()).toContain('Informe a rua.');
+      expect(marked(labelled('Rua'))).toBe(true);
+    });
+
+    it('editing: every address and CNH field stays marked, even empty, and there is no helper line', async () => {
+      await router.navigateByUrl('/motoristas/drv-1/editar');
+      harness.detectChanges();
+      backend.expectOne(byUrl(`${DRIVERS}/drv-1`)).flush(
+        driverResponse({
+          name: 'João da Silva',
+          rg: null,
+          document: { type: 'CPF', value: VALID_CPF },
+          address: null,
+          licenseNumber: null,
+          licenseCategory: null,
+          licenseExpiry: null,
+          status: 'AVAILABLE',
+        }),
+      );
+      await settle();
+      expect(address().map(marked)).toEqual([true, true, true, true, true]);
+      expect(license().map(marked)).toEqual([true, true, true]);
+      expect(marked(byId('motorista-rg'))).toBe(true);
+      expect(dom().querySelector('[data-testid="address-optional-hint"]')).toBeNull();
+      expect(dom().querySelector('[data-testid="cnh-optional-hint"]')).toBeNull();
+    });
+  });
+
   describe('invite outcome', () => {
     async function register(invite: Record<string, unknown> | undefined): Promise<void> {
       await fillMinimum();
