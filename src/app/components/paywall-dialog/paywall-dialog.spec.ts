@@ -1,9 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PaywallDialog } from './paywall-dialog';
 import type { BlockReason } from '../../types/billing-access.types';
+import { PlanIntentService } from '../../services/plan-intent.service';
 
 /**
  * The paywall speaks to two audiences: the OWNER, who can open `/billing`, and everyone
@@ -165,9 +166,9 @@ describe('PaywallDialog — texto por papel', () => {
       (li.textContent ?? '').replace(/\s+/g, ' ').trim(),
     );
     expect(rows).toEqual([
-      'StarterAté 15 carros R$ 79,90 por mês',
-      'ProAté 25 carros R$ 149,90 por mês',
-      'ScaleAté 90 carros R$ 299,00 por mês',
+      'Starter Até 15 carros R$ 79,90 por mês',
+      'Pro Até 25 carros R$ 149,90 por mês',
+      'Scale Até 90 carros R$ 299,00 por mês',
     ]);
     expect(el.textContent).not.toContain('PRO');
   });
@@ -176,5 +177,49 @@ describe('PaywallDialog — texto por papel', () => {
     expect(render('TRIAL_EXPIRED', false).querySelector('[data-paywall-plans]')).toBeNull();
     expect(render('PAST_DUE', true).querySelector('[data-paywall-plans]')).toBeNull();
     expect(render('CANCELED', true).querySelector('[data-paywall-plans]')).toBeNull();
+  });
+});
+
+/**
+ * Canvas 7d: o plano escolhido na landing ganha "Sua escolha". Vem do armazenamento da
+ * intenção (`PlanIntentService`), lido sem apagar; sem intenção, nada é marcado.
+ */
+describe('PaywallDialog — "Sua escolha" no teste vencido', () => {
+  function render(intent: string | null, reason: BlockReason = 'TRIAL_EXPIRED'): HTMLElement {
+    const peek = vi.fn(() => intent);
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [PaywallDialog],
+      providers: [provideNoopAnimations(), { provide: PlanIntentService, useValue: { peek } }],
+    });
+    const fixture = TestBed.createComponent(PaywallDialog);
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('reason', reason);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function markedRow(el: HTMLElement): string | null {
+    const chip = el.querySelector('[data-paywall-choice]');
+    if (!chip) return null;
+    expect(chip.textContent?.trim()).toBe('Sua escolha');
+    return (chip.closest('li')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  }
+
+  it('marca a linha do plano escolhido na landing', () => {
+    expect(markedRow(render('PRO'))).toMatch(/^Pro Sua escolha/);
+    expect(render('PRO').querySelectorAll('[data-paywall-choice]')).toHaveLength(1);
+  });
+
+  it('vale para qualquer plano pago', () => {
+    expect(markedRow(render('SCALE'))).toMatch(/^Scale Sua escolha/);
+  });
+
+  it('sem intenção guardada, nenhuma linha é marcada', () => {
+    expect(markedRow(render(null))).toBeNull();
+  });
+
+  it('fora do teste vencido não há lista nem marca', () => {
+    expect(markedRow(render('PRO', 'PAST_DUE'))).toBeNull();
   });
 });
