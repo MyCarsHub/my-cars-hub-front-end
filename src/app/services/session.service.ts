@@ -194,9 +194,23 @@ export class SessionService {
    * reveal the admin menu). The `sessionStorage.systemRole` cache remains for
    * display/analytics contexts, but authorization decisions come from the JWT.
    *
-   * Fail-closed: any decode error, missing claim, or expired token returns
-   * 'USER'. Signature is not verified client-side (impossible without the HMAC
-   * secret); if the token is forged the backend rejects the request with 401.
+   * Fail-closed: any decode error or missing claim returns 'USER'. Signature is
+   * not verified client-side (impossible without the HMAC secret); if the token
+   * is forged the backend rejects the request with 401.
+   *
+   * ## Why `exp` is NOT checked here (nor in the other `*FromToken` getters)
+   *
+   * Comparing `exp` with `Date.now()` compares the SERVER's clock with the
+   * CUSTOMER's. Tokens live one hour and carry no `iat`, so a PC whose clock or
+   * timezone is off by an hour reads a token issued a second ago as expired: the
+   * role becomes `null`, `roleGuard` sends the user to `/login` without any HTTP
+   * call, and login lands on `/login` again — a loop no one can leave (incident
+   * 2026-12-08, "Fkm login loop"). Expiry is the server's call: an expired token
+   * gets 401 `TOKEN_EXPIRED`, and `error.interceptor.ts` clears the session and
+   * goes to `/login`. A really expired token therefore opens the route, the
+   * screen's first request is refused, and the user lands on `/login` once —
+   * the FIX-0579 loop cannot come back, because the role is no longer `null`.
+   * `exp` cannot be a defence either: whoever forges a payload also forges `exp`.
    */
   getSystemRoleFromToken(): 'USER' | 'PLATFORM_ADMIN' {
     if (!this.isBrowser) {
@@ -214,11 +228,7 @@ export class SessionService {
       const payloadJson = this.base64UrlDecode(parts[1]);
       const payload = JSON.parse(payloadJson) as {
         system_role?: unknown;
-        exp?: unknown;
       };
-      if (typeof payload.exp === 'number' && payload.exp * 1000 < Date.now()) {
-        return 'USER';
-      }
       return payload.system_role === 'PLATFORM_ADMIN' ? 'PLATFORM_ADMIN' : 'USER';
     } catch {
       return 'USER';
@@ -237,8 +247,9 @@ export class SessionService {
    * cima de outra. Quem precisa que leitura e escrita caiam no mesmo tenant lê
    * daqui, não do sessionStorage.
    *
-   * Fail-closed: token ausente, malformado ou expirado devolve `null`, e a tela
-   * trata isso como "não deu para carregar" em vez de chutar uma empresa.
+   * Fail-closed: token ausente ou malformado devolve `null`, e a tela trata isso
+   * como "não deu para carregar" em vez de chutar uma empresa. Vencimento NÃO é
+   * decidido aqui (relógio do cliente) — ver `getSystemRoleFromToken`.
    */
   getCompanyIdFromToken(): string | null {
     if (!this.isBrowser) {
@@ -255,11 +266,7 @@ export class SessionService {
       }
       const payload = JSON.parse(this.base64UrlDecode(parts[1])) as {
         companyId?: unknown;
-        exp?: unknown;
       };
-      if (typeof payload.exp === 'number' && payload.exp * 1000 < Date.now()) {
-        return null;
-      }
       return typeof payload.companyId === 'string' && payload.companyId.length > 0
         ? payload.companyId
         : null;
@@ -292,9 +299,11 @@ export class SessionService {
    * `selectedRole`. O papel efetivo vem de `IMPERSONATED_ROLE`, e continua não
    * concedendo escrita nenhuma: o backend recusa toda mutação da sessão.
    *
-   * Fail-closed: token ausente, malformado, expirado ou sem o claim devolve
-   * `null`, e quem chama trata `null` como NEGAR. Papel desconhecido não vira
-   * permissão por omissão.
+   * Fail-closed: token ausente, malformado ou sem o claim devolve `null`, e quem
+   * chama trata `null` como NEGAR. Papel desconhecido não vira permissão por
+   * omissão. Vencimento NÃO é decidido aqui: com o relógio do cliente adiantado,
+   * um token recém-emitido virava `null` e o `roleGuard` mandava ao `/login` em
+   * laço — ver `getSystemRoleFromToken`.
    */
   getCompanyRoleFromToken(): string | null {
     if (!this.isBrowser) {
@@ -311,12 +320,8 @@ export class SessionService {
       }
       const payload = JSON.parse(this.base64UrlDecode(parts[1])) as {
         role?: unknown;
-        exp?: unknown;
         [key: string]: unknown;
       };
-      if (typeof payload.exp === 'number' && payload.exp * 1000 < Date.now()) {
-        return null;
-      }
       // PRECEDÊNCIA, e ela é deliberada: o ramo da impersonação vem ANTES da
       // leitura de `role`. Hoje é indiferente, porque o token de impersonação
       // não carrega `role` (o backend o omite) — mas se algum dia carregar os
@@ -341,8 +346,9 @@ export class SessionService {
    * ou para outro tenant). Quem decide "esta aba já está logada como o convidado?" lê daqui,
    * não do espelho editável.
    *
-   * Fail-closed: token ausente, malformado, expirado ou de impersonação devolve `null`. Um
-   * token de suporte nunca é "a conta do convidado".
+   * Fail-closed: token ausente, malformado ou de impersonação devolve `null`. Um token de
+   * suporte nunca é "a conta do convidado". Vencimento NÃO é decidido aqui (relógio do
+   * cliente) — ver `getSystemRoleFromToken` e `isTokenPastExpiryByLocalClock`.
    */
   getIdentityFromToken(): { id: string | null; name: string | null; email: string | null } | null {
     if (!this.isBrowser) {
@@ -361,12 +367,8 @@ export class SessionService {
         sub?: unknown;
         name?: unknown;
         email?: unknown;
-        exp?: unknown;
         [key: string]: unknown;
       };
-      if (typeof payload.exp === 'number' && payload.exp * 1000 < Date.now()) {
-        return null;
-      }
       if (payload[IMPERSONATION_CLAIM] === true) {
         return null;
       }
@@ -381,6 +383,25 @@ export class SessionService {
   /** E-mail da conta do token da sessão, ou `null`. Ver {@link getIdentityFromToken}. */
   getEmailFromToken(): string | null {
     return this.getIdentityFromToken()?.email ?? null;
+  }
+
+  /**
+   * `true` when the token's `exp` is behind the LOCAL clock. ADVISORY ONLY: the local clock can be
+   * hours off, so this must never deny a route, clear a session or redirect — that is how the
+   * 2026-12-08 login loop happened (see `getSystemRoleFromToken`). It may only pick between two
+   * paths that BOTH work whatever it answers, e.g. the invite page choosing "join with the tab's
+   * session" vs "sign in with Google first" (a wrong answer costs one extra Google round-trip).
+   */
+  isTokenPastExpiryByLocalClock(): boolean {
+    const token = this.getToken();
+    const parts = token?.split('.') ?? [];
+    if (parts.length !== 3) return false;
+    try {
+      const payload = JSON.parse(this.base64UrlDecode(parts[1])) as { exp?: unknown };
+      return typeof payload.exp === 'number' && payload.exp * 1000 < Date.now();
+    } catch {
+      return false;
+    }
   }
 
   private base64UrlDecode(input: string): string {

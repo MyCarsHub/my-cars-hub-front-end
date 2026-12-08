@@ -525,6 +525,19 @@ describe('InviteLanding (/convite)', () => {
       expect(router.url).toBe('/dashboard');
     });
 
+    it('the invitee whose token the local clock calls expired goes through Google (advisory, never a loop)', async () => {
+      sessionStorage.setItem(
+        'token',
+        jwt({ sub: 'u1', email: 'patricia@exemplo.com.br', exp: Math.floor(Date.now() / 1000) - 60 }),
+      );
+      await openWithValidate(pending({ accountKind: 'EXISTING', email: 'patricia@exemplo.com.br' }));
+
+      acceptButton().click();
+
+      expect(loginWithGoogle).toHaveBeenCalledTimes(1);
+      backend.expectNone(byUrl(`${API}/invites/accept-as-member`));
+    });
+
     it('without an invite e-mail the shortcut is not taken (nothing to compare)', async () => {
       sessionStorage.setItem(
         'token',

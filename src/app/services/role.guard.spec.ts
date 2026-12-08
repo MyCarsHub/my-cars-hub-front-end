@@ -83,14 +83,18 @@ describe('roleGuard — papel vindo do token', () => {
     expect(denied(run(['OWNER', 'MANAGER', 'DRIVER']))).toBe(true);
   });
 
-  it('nega quando o token expirou, mesmo com o espelho intacto', () => {
+  /**
+   * Incidente 2026-12-08: o relogio do cliente nao decide vencimento. Com o PC adiantado, um
+   * token recem-emitido parecia vencido e o guard mandava ao /login em laco. Token vencido de
+   * verdade passa aqui e leva 401 TOKEN_EXPIRED na primeira chamada (error.interceptor desloga).
+   */
+  it('`exp` no passado pelo relogio local NAO nega: o servidor decide o vencimento', () => {
     sessionStorage.setItem(
       'token',
       buildToken({ role: 'OWNER', exp: Math.floor(Date.now() / 1000) - 60 }),
     );
-    sessionStorage.setItem('selectedRole', 'OWNER');
 
-    expect(denied(run(['OWNER']))).toBe(true);
+    expect(run(['OWNER'])).toBe(true);
   });
 
   /**
@@ -230,14 +234,10 @@ describe('roleGuard - mensagem de negacao (FIX-0387)', () => {
     expect(messages()).toHaveLength(0);
   });
 
-  it('token expirado tambem nega em silencio', () => {
-    sessionStorage.setItem(
-      'token',
-      buildToken({ role: 'MANAGER', exp: Math.floor(Date.now() / 1000) - 60 }),
-    );
+  it('token sem claim de papel tambem nega em silencio', () => {
+    sessionStorage.setItem('token', buildToken({ companyId: 'c-1' }));
 
-    run(['OWNER'], '/billing');
-
+    expect(run(['OWNER'], '/billing')).toBeInstanceOf(UrlTree);
     expect(messages()).toHaveLength(0);
   });
 
