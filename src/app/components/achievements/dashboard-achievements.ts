@@ -46,6 +46,7 @@ import { VEHICLE_LOOKUPS } from '../../pages/vehicles/vehicle-lookups.flags';
             <p class="nx">Próximo passo: <b>{{ n.name }}</b></p>
             <a class="ck-btn pr" [routerLink]="n.link" [queryParams]="n.query" data-next-step>{{ n.action }}</a>
             <button
+              #openStepsButton
               type="button"
               class="lv-lnk text-primary-700 dark:text-primary-400"
               aria-haspopup="dialog"
@@ -125,11 +126,17 @@ export class DashboardAchievements {
   private openStepsIfArrived(): void {
     afterNextRender(() => {
       if (!this.openStepsOnArrival()) return;
-      if (this.next()) this.sheet.open();
+      if (this.next()) {
+        // Sem quem abriu (veio de outra tela): o foco fica no "Ver os passos" antes de a folha
+        // abrir, e é para ele que a folha devolve o foco ao fechar.
+        this.openStepsButton()?.nativeElement.focus({ preventScroll: true });
+        this.sheet.open();
+      }
       this.arrivalHandled.emit();
     });
   }
 
+  private readonly openStepsButton = viewChild<ElementRef<HTMLButtonElement>>('openStepsButton');
   private readonly strip = viewChild<ElementRef<HTMLElement>>('strip');
   /**
    * A faixa só entra no Tab quando rola (celular). No computador ela cabe inteira e não rola:

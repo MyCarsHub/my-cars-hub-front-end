@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Sidebar } from './sidebar';
 import { LayoutStore, Tenant } from '../core/layouts/layout.store';
 import { ChecklistSheetStore } from '../achievements/checklist-sheet.store';
+import { BOTTOM_SHEET_LEAVE_MS } from '../core/bottom-sheet/bottom-sheet';
 import { environment } from '../../../environments/environment';
 import type { CompanyAchievements } from '../../types/achievements.types';
 
@@ -216,6 +217,52 @@ describe('Sidebar — chip "Passo X de 4" e a folha dos passos', () => {
     await TestBed.inject(Router).navigateByUrl('/alugueis');
     await settle(fixture);
     TestBed.inject(HttpTestingController).expectNone(URL);
+  });
+
+  async function closeSheet(fixture: { detectChanges(): void }, host: HTMLElement) {
+    host.querySelector<HTMLButtonElement>('[data-testid="bottom-sheet-close"]')!.click();
+    await new Promise((resolve) => setTimeout(resolve, BOTTOM_SHEET_LEAVE_MS + 40));
+    fixture.detectChanges();
+  }
+
+  it('computador: o foco entra na folha e volta para o chip ao fechar', async () => {
+    const { fixture, host } = await loaded({ role: 'OWNER', listed: true });
+    const chip = host.querySelector<HTMLButtonElement>('[data-step-chip]')!;
+    chip.focus();
+    chip.click();
+    fixture.detectChanges();
+    refreshed();
+    fixture.detectChanges();
+    expect(host.querySelector('[role="dialog"]')!.contains(document.activeElement)).toBe(true);
+
+    await closeSheet(fixture, host);
+    expect(host.querySelector('[data-checklist-sheet]')).toBeNull();
+    expect(document.activeElement).toBe(chip);
+  });
+
+  it('gaveta do celular: o chip some com a gaveta, e o foco volta para o botão do menu', async () => {
+    const { fixture, host, layout } = await loaded({ role: 'OWNER', listed: true, mobile: true });
+    // a gaveta reabre a partir do botão do menu (o ☰ mora na barra de topo, fora do menu)
+    layout.isMobileOpen.set(false);
+    fixture.detectChanges();
+    const burger = document.createElement('button');
+    burger.textContent = 'Abrir menu';
+    document.body.appendChild(burger);
+    burger.focus();
+    layout.isMobileOpen.set(true);
+    await settle(fixture);
+
+    const chip = host.querySelector<HTMLButtonElement>('[data-step-chip]')!;
+    chip.focus();
+    chip.click();
+    fixture.detectChanges();
+    refreshed();
+    await settle(fixture);
+    expect(layout.isMobileOpen()).toBe(false);
+    expect(host.querySelector('[role="dialog"]')!.contains(document.activeElement)).toBe(true);
+
+    await closeSheet(fixture, host);
+    expect(document.activeElement).toBe(burger);
   });
 
   it('os 4 passos feitos: o chip some (e a folha não abre)', async () => {
