@@ -97,9 +97,12 @@ const FIELD_WORDS: Readonly<Record<string, FieldWords>> = {
 /** A field the screen does not know yet: generic words, never a broken line. */
 const UNKNOWN_CARD_LABEL = 'outro dado do cadastro';
 
-/** yyyy-MM-dd → dd/MM/yyyy; anything else → `null`. */
+/**
+ * The ISO date of the shared contract (`yyyy-MM-dd`, see `RentalMissing.detail`) → dd/MM/yyyy;
+ * anything else → `null` (the sentence then reads without the date, never a wrong one).
+ */
 function brDay(iso: string | null): string | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '');
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso ?? '');
   return m ? `${m[3]}/${m[2]}/${m[1]}` : null;
 }
 

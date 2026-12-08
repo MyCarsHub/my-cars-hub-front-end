@@ -901,7 +901,11 @@ export interface RentalMissing {
   reason: RentalMissingReason;
   /** `ALWAYS` = every rental needs it; `CONTRACT` = the company's contract template uses it. */
   usedBy: 'ALWAYS' | 'CONTRACT';
-  /** Extra data, e.g. the expiry date (yyyy-MM-dd) of an expired CNH. */
+  /**
+   * Extra data. Shared contract with the back-end (`RentalMissingItemDto.detail`): the expiry date
+   * of an expired CNH as ISO `yyyy-MM-dd` (the same format as the `start` param);
+   * `MAINTENANCE` / `INACTIVE` for an unavailable vehicle. Pinned by `rental-readiness.contract.spec.ts`.
+   */
   detail: string | null;
 }
 
