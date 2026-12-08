@@ -339,8 +339,13 @@
                 min="1900"
                 max="2100"
                 aria-required="true"
+                [attr.aria-invalid]="fieldInvalid(['yearManufacture'])"
+                [attr.aria-describedby]="fieldInvalid(['yearManufacture']) ? 'veiculo-year-manufacture-error' : null"
                 class="w-full bg-surface-muted border border-edge-field rounded-xl px-3 py-3 text-fg-body tabular-nums
                        focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
+              @if (yearError('yearManufacture'); as message) {
+                <p id="veiculo-year-manufacture-error" role="alert" class="text-xs text-rose-600 dark:text-rose-300 mt-1">{{ message }}</p>
+              }
             </div>
             <div>
               <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-year-model">Ano modelo <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span></label>
@@ -351,8 +356,13 @@
                 min="1900"
                 max="2100"
                 aria-required="true"
+                [attr.aria-invalid]="fieldInvalid(['yearModel'])"
+                [attr.aria-describedby]="fieldInvalid(['yearModel']) ? 'veiculo-year-model-error' : null"
                 class="w-full bg-surface-muted border border-edge-field rounded-xl px-3 py-3 text-fg-body tabular-nums
                        focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
+              @if (yearError('yearModel'); as message) {
+                <p id="veiculo-year-model-error" role="alert" class="text-xs text-rose-600 dark:text-rose-300 mt-1">{{ message }}</p>
+              }
             </div>
           </div>
 

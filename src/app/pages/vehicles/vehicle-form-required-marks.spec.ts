@@ -364,4 +364,45 @@ describe('VehicleForm — o * acompanha o que trava o salvar', () => {
       expect(el().querySelector('[data-more-details]')).not.toBeNull();
     });
   });
+
+  describe('Ano fabricação / Ano modelo: * e mensagem de obrigatório na linha', () => {
+    for (const ativacao of [false, true]) {
+      it(ativacao ? 'no 1º carro' : 'no cadastro normal', async () => {
+        await setup(ativacao);
+        fillVehicle();
+        fixture.detectChanges();
+        for (const id of ['veiculo-year-manufacture', 'veiculo-year-model']) {
+          expect(marked(el().querySelector<HTMLElement>(`#${id}`)!)).toEqual({ star: true, aria: true });
+          expect(el().querySelector(`#${id}-error`)).toBeNull();
+        }
+
+        api().form.patchValue({ yearManufacture: null, yearModel: null });
+        fixture.detectChanges();
+        api().submit();
+        fixture.detectChanges();
+
+        expect(create).not.toHaveBeenCalled();
+        const manufacture = el().querySelector<HTMLElement>('#veiculo-year-manufacture')!;
+        const model = el().querySelector<HTMLElement>('#veiculo-year-model')!;
+        const manufactureError = el().querySelector('#veiculo-year-manufacture-error');
+        const modelError = el().querySelector('#veiculo-year-model-error');
+        expect(manufactureError?.textContent?.trim()).toBe('Informe o ano de fabricação.');
+        expect(modelError?.textContent?.trim()).toBe('Informe o ano do modelo.');
+        // Na linha do próprio campo, ligada a ele.
+        expect(manufacture.parentElement?.contains(manufactureError)).toBe(true);
+        expect(manufacture.getAttribute('aria-invalid')).toBe('true');
+        expect(manufacture.getAttribute('aria-describedby')).toBe('veiculo-year-manufacture-error');
+        expect(model.getAttribute('aria-describedby')).toBe('veiculo-year-model-error');
+        // Os anos estão sempre à vista: o 1º carro não abre "Mais detalhes depois" por eles.
+        expect(api().moreDetails()).toBe(false);
+
+        api().form.patchValue({ yearManufacture: 2022, yearModel: 1800 });
+        fixture.detectChanges();
+        expect(el().querySelector('#veiculo-year-manufacture-error')).toBeNull();
+        expect(el().querySelector('#veiculo-year-model-error')?.textContent?.trim()).toBe(
+          'Informe um ano entre 1900 e 2100.',
+        );
+      });
+    }
+  });
 });

@@ -1916,6 +1916,15 @@ export class VehicleForm implements OnInit {
     };
   }
 
+  /** Mensagem na linha dos anos (obrigatórios): vazio pede o ano; fora de 1900–2100, a faixa. */
+  protected yearError(name: 'yearManufacture' | 'yearModel'): string | null {
+    if (!this.fieldInvalid([name])) return null;
+    if (this.form.controls[name].hasError('required')) {
+      return name === 'yearManufacture' ? 'Informe o ano de fabricação.' : 'Informe o ano do modelo.';
+    }
+    return 'Informe um ano entre 1900 e 2100.';
+  }
+
   protected hasYearRangeError(): boolean {
     return (
       this.form.hasError('yearModelRange') &&
