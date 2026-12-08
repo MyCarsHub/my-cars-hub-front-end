@@ -183,6 +183,18 @@ export class BillingService {
   }
 
   /**
+   * Botão "Nota" das Faturas: signed URL curta do PDF da nota fiscal daquela fatura (`ref` = id
+   * da fatura). O servidor só entrega a nota da empresa do token (403/404 fora dela); o
+   * visualizador de documentos mostra a falha no lugar, então o erro é da tela.
+   */
+  serviceInvoiceUrl(ref: string): Observable<{ url: string }> {
+    return this.http.get<{ url: string }>(
+      `${API_BASE}/invoices/${encodeURIComponent(ref)}/service-invoice`,
+      { context: new HttpContext().set(OWNED_HTTP_ERRORS, true) },
+    );
+  }
+
+  /**
    * "Pagar com Pix": o Pix da fatura em aberto. A fatura vem da assinatura do
    * token no servidor — nunca do cliente. Reabrir com o código vivo devolve o mesmo.
    */

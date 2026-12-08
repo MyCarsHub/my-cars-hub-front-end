@@ -253,6 +253,11 @@ export interface BillingSummary {
   actions: BillingAction[];
   payWith: string[];
   providerDetailsAvailable: boolean;
+  /**
+   * A empresa não tem endereço no cadastro: sem ele não sai nota fiscal das faturas. Ausente em
+   * servidor anterior à nota = sem aviso.
+   */
+  companyAddressMissing?: boolean;
 }
 
 export interface BillingInvoice {
@@ -265,6 +270,11 @@ export interface BillingInvoice {
   cardLast4: string | null;
   pdfUrl: string | null;
   hostedUrl: string | null;
+  /**
+   * Há nota fiscal (NFS-e) desta fatura para baixar: anexada, não cancelada. Ausente em servidor
+   * anterior à nota = sem botão "Nota".
+   */
+  serviceInvoiceAvailable?: boolean;
 }
 
 /**

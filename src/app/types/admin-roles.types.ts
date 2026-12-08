@@ -25,7 +25,9 @@ export type AdminCapabilityCode =
   | 'blog'
   | 'plataforma.operar'
   | 'custo.gerir'
-  | 'novidades.gerir';
+  | 'novidades.gerir'
+  /** Notas fiscais: emitir, anexar, enviar, trocar, cancelar e ler o PDF. Só o Dono. */
+  | 'nota_fiscal.gerir';
 
 export interface AdminSelf {
   userId: string;
