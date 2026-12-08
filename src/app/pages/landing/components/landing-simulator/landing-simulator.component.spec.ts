@@ -110,12 +110,12 @@ describe('LandingSimulatorComponent', () => {
     expect(planilha?.getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('CTA aponta para /login', () => {
+  it('CTA abre o login no modo cadastro', () => {
     const { host } = render();
     const cta = Array.from(host.querySelectorAll('a')).find((a) =>
       a.textContent?.includes('Quero minhas horas de volta'),
     );
-    expect(cta?.getAttribute('href')).toBe('/login');
+    expect(cta?.getAttribute('href')).toBe('/login?modo=cadastro');
   });
 
   it('aria-valuetext acompanha o slider (plural e singular)', () => {

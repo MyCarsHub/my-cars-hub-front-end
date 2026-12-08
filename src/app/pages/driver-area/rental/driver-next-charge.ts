@@ -32,10 +32,12 @@ import { DRIVER_RENTAL_TODAY, buildHero, dayMonth, weekday } from './driver-rent
       aria-labelledby="driver-next-charge-title"
       data-driver-next-charge
     >
-      <div class="px-4 sm:px-6 pt-5 pb-1">
+      <div class="px-4 sm:px-6 pt-5 pb-1 flex flex-col gap-1.5">
         <h2 id="driver-next-charge-title" class="text-base font-semibold text-fg-body">
           Aluguel da semana
         </h2>
+        <!-- Selos (canvas de 07/12): quem monta pode pôr aqui a locadora verificada. -->
+        <ng-content select="[nextChargeBadge]" />
       </div>
       <div class="px-4 sm:px-6 pt-3 pb-4 sm:pb-6">
         @if (failed()) {

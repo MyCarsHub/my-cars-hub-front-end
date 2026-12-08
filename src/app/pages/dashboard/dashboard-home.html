@@ -19,8 +19,16 @@
         </div>
     }
 
-    <!-- FEAT-0080: lembrete pós-pulo — convite, não alarme. Some após o 1º cadastro. -->
-    @if (showActivationReminder()) {
+    <!-- Selos (canvas de 07/12): "Comece por aqui", nível e faixa de selos. Só com a chave
+         COMPANY_ACHIEVEMENTS; desligada, nada aqui é desenhado. -->
+    @if (achievements(); as a) {
+        <app-dashboard-achievements [data]="a" [isOwner]="isOwner()" />
+    }
+
+    <!-- FEAT-0080: lembrete pós-pulo — convite, não alarme. Some após o 1º cadastro.
+         Com o checklist na tela, o passo do carro faz o mesmo convite: o lembrete sai (e,
+         com a chave ligada, espera a resposta dos selos para não piscar). -->
+    @if (showFleetReminder()) {
         <app-alert-banner variant="info" class="mb-4" data-activation-reminder>
             Sua frota ainda está vazia — cadastre o primeiro veículo para o painel, os alertas e
             as cobranças trabalharem com dados reais.

@@ -28,6 +28,8 @@ import { RentalService } from '../rentals/rental.service';
 import { RentalListItemDto } from '../../types/rental.types';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { formatPersonName } from '../../utils/display-format';
+import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
+import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-next-step';
 
 @Component({
   selector: 'app-driver-detail',
@@ -44,6 +46,8 @@ import { formatPersonName } from '../../utils/display-format';
     InviteShare,
     DriverDocumentsCard,
     DriverContactsCard,
+    ActionsMenu,
+    OnboardingNextStep,
   ],
   templateUrl: './driver-detail.html',
 })

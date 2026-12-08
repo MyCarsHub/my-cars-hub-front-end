@@ -92,6 +92,8 @@ describe('firstVehicleGuard (FEAT-0080)', () => {
     httpMock = TestBed.inject(HttpTestingController);
     session = TestBed.inject(SessionService);
     sessionStorage.clear();
+    // O pulo mora no localStorage (por empresa): sem limpar, vazaria entre os testes.
+    localStorage.clear();
     setRole('OWNER');
     session.setItem('selectedCompanyId', 'empresa-a');
   });
@@ -99,6 +101,8 @@ describe('firstVehicleGuard (FEAT-0080)', () => {
   afterEach(() => {
     httpMock.verify();
     sessionStorage.clear();
+    // O pulo mora no localStorage (por empresa): sem limpar, vazaria entre os testes.
+    localStorage.clear();
   });
 
   it('sem veículo → redireciona para /veiculos/novo?ativacao=1', async () => {

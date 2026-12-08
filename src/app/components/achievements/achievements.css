@@ -1,0 +1,119 @@
+/* Selos, nível e "Comece por aqui" (canvas "Onboarding: selos exclusivos e onde aparecem",
+   07/12). Valores da prancha; cores por token, então o claro e o escuro seguem o tema (cartão
+   na superfície, sobre o fundo da página, sem cinza aninhado). Sem linha divisória e sem
+   bolinha de status: separação por espaço. */
+
+/* ===== Comece por aqui ===== */
+.ck-sec { display: flex; flex-direction: column; gap: 12px; }
+.ck-h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; color: var(--color-fg); }
+.ck-sub { margin: 2px 0 0; font-size: 14px; line-height: 20px; color: var(--color-fg-muted); }
+.ck-grid { display: flex; flex-direction: column; gap: 12px; }
+.ck-card { display: flex; flex-direction: column; min-width: 0; }
+.ck-hr { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 16px; }
+.ck-hr .rc-ch { padding: 0; }
+.ck-cb { flex: 1; }
+.ck-d { margin: 0; font-size: 14px; line-height: 20px; color: var(--color-fg-subtle); }
+.ck-btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+  min-height: 48px; padding: 12px 20px; border-radius: 12px; font-size: 16px; line-height: 24px;
+  font-weight: 600; text-decoration: none; color: var(--color-fg); background: var(--color-canvas);
+  transition: background-color 200ms ease, transform 200ms ease;
+}
+.ck-btn:hover { background: var(--color-surface-strong); }
+.ck-btn.pr { color: #FFFFFF; background: var(--color-primary-500); }
+.ck-btn.pr:hover { background: var(--color-primary-600); }
+.ck-btn:active { transform: scale(0.98); }
+.ck-btn:focus-visible, .lv-lnk:focus-visible, .strip:focus-visible {
+  outline: 2px solid var(--color-primary-400); outline-offset: 2px;
+}
+
+/* "Quando puder" (prancha OnbUnDash): um cartão com as linhas de atalho, separadas por espaço. */
+.ck-rl { padding: 8px; gap: 4px; display: flex; flex-direction: column; }
+.ck-lr {
+  display: flex; align-items: center; gap: 12px; border-radius: 12px; padding: 12px;
+  color: var(--color-fg); text-decoration: none;
+}
+.ck-lt { flex: 1; min-width: 0; }
+.ck-lt b { display: block; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--color-fg); }
+.ck-lt span { display: block; font-size: 12px; line-height: 16px; color: var(--color-fg-subtle); }
+.ck-lr:focus-visible { outline: 2px solid var(--color-primary-400); outline-offset: -2px; }
+
+/* ===== Nível + selos ===== */
+.lvrow { display: flex; flex-direction: column; gap: 12px; }
+.lv {
+  background: var(--color-surface); border-radius: 16px; padding: 20px 16px;
+  display: flex; flex-direction: column; gap: 16px; min-width: 0;
+}
+.lv-top { display: flex; align-items: center; gap: 16px; }
+.lv-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lv-eb {
+  font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.05em;
+  text-transform: uppercase; color: var(--color-fg-subtle);
+}
+.lv-nm {
+  margin: 0; font-family: 'Sora', 'DM Sans', sans-serif; font-size: 18px; line-height: 26px;
+  font-weight: 700; color: var(--color-fg);
+}
+.lv-of { font-size: 14px; line-height: 20px; color: var(--color-fg-muted); }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.seg i { display: block; height: 8px; border-radius: 8px; background: var(--color-canvas); }
+.seg i.on { background: var(--color-success-500); }
+.nx { margin: 0; font-size: 15px; line-height: 22px; color: var(--color-fg-body); }
+.nx b { font-weight: 700; color: var(--color-fg); }
+
+.sl-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sl-t { display: flex; align-items: baseline; gap: 8px; }
+.sl-n { font-size: 14px; line-height: 20px; color: var(--color-fg-muted); }
+.lv-lnk {
+  display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; line-height: 20px;
+  font-weight: 600; text-decoration: none; border-radius: 8px;
+}
+/* Celular: a faixa rola para o lado (aparecem 4 inteiros e o começo do 5º). */
+.strip {
+  display: flex; gap: 10px; overflow-x: auto; margin: 0 -16px; padding: 0 16px;
+  list-style: none; scrollbar-width: none; border-radius: 8px;
+}
+.strip::-webkit-scrollbar { display: none; }
+.strip li {
+  flex: none; width: 72px; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  text-align: center;
+}
+.strip li span { font-size: 12px; line-height: 16px; color: var(--color-fg-soft); }
+.strip li.off span { color: var(--color-fg-subtle); }
+
+@media (min-width: 1024px) {
+  .ck-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+  .ck-hr { padding: 20px 24px; }
+  .ck-cb .ck-btn { margin-top: auto; }
+  .lvrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; align-items: stretch; }
+  .strip { justify-content: space-between; gap: 8px; margin: 0; padding: 0; overflow: visible; }
+  .strip li { width: 80px; }
+}
+
+/* ===== Lista de selos (Configurações) ===== */
+.sx { display: flex; flex-direction: column; gap: 20px; }
+.lv.lv-in { background: var(--color-canvas); }
+.lv-in .seg i { background: var(--color-surface); }
+.lv-in .seg i.on { background: var(--color-success-500); }
+.sx-g { display: flex; flex-direction: column; gap: 12px; }
+.sx-l { display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.sr { display: flex; align-items: flex-start; gap: 12px; }
+.sr-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding-top: 2px; }
+.sr.s64 .sr-tx { padding-top: 8px; }
+.sr-tx b { font-size: 15px; line-height: 22px; font-weight: 600; color: var(--color-fg); }
+.sr-tx span { font-size: 14px; line-height: 20px; color: var(--color-fg-muted); }
+.sr-tx em { font-style: normal; font-size: 14px; line-height: 20px; color: var(--color-fg-body); }
+.sr-chip { margin-top: 1px; }
+.sr.s64 .sr-chip { margin-top: 9px; }
+.bar { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.bar-t { flex: 1; height: 6px; border-radius: 8px; background: var(--color-canvas); overflow: hidden; }
+.bar-t i { display: block; height: 100%; border-radius: 8px; background: var(--color-success-500); }
+.bar-v {
+  font-size: 13px; line-height: 20px; color: var(--color-fg-subtle); white-space: nowrap;
+  min-width: 112px; text-align: right;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ck-btn { transition: none; }
+  .ck-btn:active { transform: none; }
+}

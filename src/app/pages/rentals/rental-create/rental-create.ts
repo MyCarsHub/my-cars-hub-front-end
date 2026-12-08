@@ -119,6 +119,7 @@ import {
   rateHint,
   wholeWeeksEnd,
 } from './create-rules';
+import { OnboardingNextStep } from '../../../components/onboarding-path/onboarding-next-step';
 
 interface CreateDraft {
   v: 1;
@@ -188,6 +189,7 @@ export function initialsOf(name: string): string {
     BlockedSheet,
     CreatedView,
     StepProgress,
+    OnboardingNextStep,
   ],
   templateUrl: './rental-create.html',
   styleUrls: ['../../../components/core/create-card/create-card.css', './rental-create.css'],
@@ -677,6 +679,8 @@ export class RentalCreate implements OnInit {
   private readonly contractTemplateService = inject(ContractTemplateService);
   protected readonly isOwner = this.session.getCompanyRoleFromToken() === 'OWNER';
   protected readonly asaasConnected = computed(() => this.asaasService.status()?.connected === true);
+  /** O status já chegou (404 vira "não ligado"): só então o lembrete de conectar pode aparecer. */
+  protected readonly asaasKnown = computed(() => this.asaasService.status() !== null);
   protected readonly hasContractTemplate = signal(false);
   /** O usuário escolheu como cobrar / o contrato: a resposta que chega depois não muda a escolha. */
   private automaticTouched = false;
@@ -687,6 +691,9 @@ export class RentalCreate implements OnInit {
     // O "Novo aluguel" da página do carro chega com `?vehicleId=`: o carro já vem escolhido.
     const vehicleId = this.route.snapshot?.queryParamMap?.get('vehicleId');
     if (!restored && vehicleId) this.programmatic(() => this.form.controls.vehicleId.setValue(vehicleId));
+    // O "Criar aluguel" do detalhe do motorista chega com `?driverId=`: o motorista já vem escolhido.
+    const driverId = this.route.snapshot?.queryParamMap?.get('driverId');
+    if (!restored && driverId) this.programmatic(() => this.form.controls.driverId.setValue(driverId));
     this.draftReady = true;
     this.loadAll();
     // Padrões do passo a passo: com a cobrança por Pix ligada, "Cobranças automáticas"; com

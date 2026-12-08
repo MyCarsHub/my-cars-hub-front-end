@@ -115,6 +115,7 @@ import {
   RECEIVED_OUTSIDE_REASON_OPTIONS,
   ReceivedOutsideRequestDto,
 } from '../../types/agreement.types';
+import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-next-step';
 
 /** Recebida por fora não se desfaz (mesma frase do backend, sem depender de ele chegar até aqui). */
 const UNMARK_RECEIVED_OUTSIDE_COPY =
@@ -124,6 +125,7 @@ const UNMARK_RECEIVED_OUTSIDE_COPY =
   selector: 'app-rental-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    OnboardingNextStep,
     PersonNamePipe,
     BackLink,
     DefaultPageLayout,

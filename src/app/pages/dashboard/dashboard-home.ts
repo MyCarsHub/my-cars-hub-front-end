@@ -2,9 +2,12 @@ import { DOCUMENT } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
+    Injector,
     computed,
+    effect,
     inject,
     signal,
+    untracked,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -42,6 +45,9 @@ import { PillTabs, PillTabOption } from '../../components/core/pill-tabs/pill-ta
 import { DetailDialog } from '../../components/core/detail-dialog/detail-dialog';
 import { QuickActionCard } from './components/quick-action-card';
 import { NotificationBellStore } from '../../components/notification-bell/notification-bell.store';
+import { injectAchievementsEnabled } from '../../services/achievements-gate';
+import { AchievementsService } from '../../services/achievements.service';
+import { DashboardAchievements } from '../../components/achievements/dashboard-achievements';
 
 /** Delta comparativo entre janela atual e imediatamente anterior. */
 export interface DeltaInfo {
@@ -121,6 +127,7 @@ function monthLong(key: string): string {
         KpiCard,
         ExpenseBreakdown,
         CardSkeleton,
+        DashboardAchievements,
     ],
     templateUrl: './dashboard-home.html',
 })
@@ -238,8 +245,65 @@ export class DashboardHome {
         return role === 'OWNER' || role === 'MANAGER';
     });
 
+    /** Dono (mesma fonte, o token): só ele vê o lembrete dos dados da empresa. */
+    protected readonly isOwner = computed(() => this.session.getCompanyRoleFromToken() === 'OWNER');
+
+    /**
+     * Selos e "Comece por aqui" (canvas de 07/12), atrás da chave `COMPANY_ACHIEVEMENTS`.
+     * Dono e gerente (o admin da plataforma entra pela própria empresa: a chave é por conta e
+     * é ela que decide; a sessão de suporte fica de fora). Chave desligada: nada é injetado
+     * nem buscado e a tela fica exatamente como antes (`injectAchievementsEnabled`). GET falho
+     * também = como antes.
+     */
+    private readonly achievementsEnabled = injectAchievementsEnabled();
+    private readonly achievementsOn = computed(
+        () => this.isOperator() && this.achievementsEnabled(),
+    );
+
+    /** Só existe com a chave ligada: desligada, nem o serviço nem o GET entram na tela. */
+    private readonly achievementsService = signal<AchievementsService | null>(null);
+    private readonly injector = inject(Injector);
+
+    protected readonly achievements = computed(() =>
+        this.achievementsOn() ? (this.achievementsService()?.current() ?? null) : null,
+    );
+
+    /** O checklist ocupa o lugar do lembrete de frota vazia enquanto aparece. */
+    protected readonly checklistShown = computed(() => {
+        const a = this.achievements();
+        return !!a && !a.checklist.completed;
+    });
+
+    /**
+     * Com a chave ligada, o lembrete de frota vazia espera a resposta dos selos: senão ele
+     * aparecia e logo era trocado pelo checklist (piscada). Falha libera o lembrete.
+     */
+    private readonly achievementsPending = computed(() => {
+        if (!this.achievementsOn()) return false;
+        const service = this.achievementsService();
+        return !service || service.loading();
+    });
+
+    protected readonly showFleetReminder = computed(
+        () =>
+            this.showActivationReminder() && !this.achievementsPending() && !this.checklistShown(),
+    );
+
     constructor() {
         const eligible = !this.session.isPlatformAdmin() && this.isOperator();
+
+        // A chave pode ligar depois (troca de empresa relê `features`): busca quando ligar.
+        effect(() => {
+            if (!this.achievementsOn()) return;
+            untracked(() => {
+                let service = this.achievementsService();
+                if (!service) {
+                    service = this.injector.get(AchievementsService);
+                    this.achievementsService.set(service);
+                }
+                service.load();
+            });
+        });
 
         /**
          * FEAT-0103 — o ROI por veiculo e OPERADOR: o backend responde 403 para

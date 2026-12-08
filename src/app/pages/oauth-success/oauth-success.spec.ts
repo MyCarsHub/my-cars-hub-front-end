@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { convertToParamMap } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { OauthSuccess } from './oauth-success';
@@ -294,5 +294,65 @@ describe('OauthSuccess — a raw ?token= in the URL is ignored', () => {
     expect(getMe).not.toHaveBeenCalled();
     expect(post).not.toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['/login']);
+  });
+});
+
+/**
+ * Falha na troca do código: antes voltava ao /login em silêncio e a pessoa não sabia se
+ * tinha falhado ou se a página só recarregou. Agora volta com `?erro=google`, que o login lê.
+ */
+describe('OauthSuccess — falha na troca volta ao login com o motivo', () => {
+  async function run(post: ReturnType<typeof vi.fn>): Promise<{
+    navigate: ReturnType<typeof vi.fn>;
+    clear: ReturnType<typeof vi.fn>;
+  }> {
+    const navigate = vi.fn();
+    const clear = vi.fn();
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [OauthSuccess],
+      providers: [
+        { provide: HttpClient, useValue: { post } },
+        { provide: Router, useValue: { navigate, navigateByUrl: vi.fn() } },
+        { provide: AuthService, useValue: { getMe: vi.fn() } },
+        {
+          provide: SessionService,
+          useValue: {
+            clear,
+            setToken: vi.fn(),
+            getItem: vi.fn(() => null),
+            setItem: vi.fn(),
+            getUserId: vi.fn(() => null),
+            takeReturnUrl: vi.fn(() => null),
+            preserveAcrossRelogin: vi.fn(() => () => undefined),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParamMap: convertToParamMap({ code: 'abc' }) } },
+        },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(OauthSuccess);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    return { navigate, clear };
+  }
+
+  it('erro do servidor → limpa a sessão e volta com ?erro=google', async () => {
+    const { navigate, clear } = await run(vi.fn(() => throwError(() => new Error('boom'))));
+    expect(clear).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(['/login'], {
+      queryParams: { erro: 'google' },
+      replaceUrl: true,
+    });
+  });
+
+  it('resposta sem token → volta com ?erro=google', async () => {
+    const { navigate } = await run(vi.fn(() => of({})));
+    expect(navigate).toHaveBeenCalledWith(['/login'], {
+      queryParams: { erro: 'google' },
+      replaceUrl: true,
+    });
   });
 });

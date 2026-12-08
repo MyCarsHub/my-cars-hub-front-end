@@ -370,6 +370,12 @@
 
             </app-page-card>
 
+            <!-- Selos (canvas de 07/12): nível, níveis, selos e o selo do motorista. Só com a
+                 chave COMPANY_ACHIEVEMENTS; desligada, a página fica como antes. -->
+            @if (sealsOn()) {
+            <app-company-seals />
+            }
+
         </div>
 
         @if (isOwner) {

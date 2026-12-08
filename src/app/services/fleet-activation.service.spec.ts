@@ -94,3 +94,50 @@ describe('FleetActivationService — corrida markHasVehicles vs consulta em voo'
     expect(second).toBe(false);
   });
 });
+
+/**
+ * Onboarding v2 (07/12): "Pular por enquanto" vale para a EMPRESA, não para a aba.
+ */
+describe('FleetActivationService — pulo por empresa, persistente', () => {
+  let session: SessionService;
+
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    sessionStorage.clear();
+    localStorage.clear();
+    session = TestBed.inject(SessionService);
+    session.setItem('selectedCompanyId', 'empresa-a');
+  });
+
+  afterEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+  });
+
+  it('o pulo sobrevive ao fim da aba (sessionStorage zerado)', () => {
+    TestBed.inject(FleetActivationService).skip();
+    sessionStorage.clear();
+    session.setItem('selectedCompanyId', 'empresa-a');
+
+    expect(TestBed.inject(FleetActivationService).hasSkipped()).toBe(true);
+    expect(localStorage.getItem('firstVehicleSkipped:empresa-a')).toBe('true');
+  });
+
+  it('pular na empresa A não libera a empresa B', () => {
+    const service = TestBed.inject(FleetActivationService);
+    service.skip();
+    session.setItem('selectedCompanyId', 'empresa-b');
+
+    expect(service.hasSkipped()).toBe(false);
+  });
+
+  it('sem empresa selecionada nada é gravado', () => {
+    session.removeItem('selectedCompanyId');
+    TestBed.inject(FleetActivationService).skip();
+
+    expect(localStorage.length).toBe(0);
+  });
+});

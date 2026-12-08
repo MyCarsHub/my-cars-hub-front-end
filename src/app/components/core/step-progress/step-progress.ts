@@ -21,6 +21,7 @@ import { CreateProgress } from './progress';
   encapsulation: ViewEncapsulation.None,
   host: {
     class: 'rc-evo',
+    '[class.rc-evo--list]': "tone() === 'checklist'",
     role: 'progressbar',
     'aria-valuemin': '0',
     '[attr.aria-label]': 'label()',
@@ -30,7 +31,7 @@ import { CreateProgress } from './progress';
   },
   template: `
     <div class="rc-evh">
-      <span>Etapa {{ progress().step }} de {{ progress().total }}</span>
+      <span>{{ word() }} {{ progress().step }} de {{ progress().total }}</span>
       <span
         ><b>{{ progress().percent }}%</b> concluído</span
       >
@@ -46,8 +47,24 @@ export class StepProgress {
   readonly progress = input.required<CreateProgress>();
   /** Nome acessível da barra ("Progresso do aluguel"). */
   readonly label = input.required<string>();
+  /**
+   * `checklist` = o "Comece por aqui" do Dashboard (canvas de 07/12): a barra não fica presa
+   * no topo, diz "Passo X de N", o "% concluído" usa a cor normal do texto e o passo atual é
+   * laranja sólido.
+   * O padrão (`create`) é o das telas de criação, sem mudança.
+   */
+  readonly tone = input<'create' | 'checklist'>('create');
 
-  protected readonly valueText = computed(
-    () => `${this.progress().done} de ${this.progress().total} cards prontos`,
+  /**
+   * "Passo" no checklist (a mesma palavra do onboarding e dos cartões "próximo passo"); "Etapa"
+   * nas telas de criação, como sempre foi.
+   */
+  protected readonly word = computed(() => (this.tone() === 'checklist' ? 'Passo' : 'Etapa'));
+
+  /** Checklist: "Passo 2 de 4", como na prancha `OnbUnDash`. */
+  protected readonly valueText = computed(() =>
+    this.tone() === 'checklist'
+      ? `Passo ${this.progress().step} de ${this.progress().total}`
+      : `${this.progress().done} de ${this.progress().total} cards prontos`,
   );
 }

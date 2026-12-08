@@ -2,7 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
   OnInit,
+  afterNextRender,
   computed,
   inject,
   signal,
@@ -66,6 +68,14 @@ import { FipeOption, FipeService } from '../../services/fipe.service';
 import { VEHICLE_LOOKUPS } from './vehicle-lookups.flags';
 import { LoggerService } from '../../services/logger.service';
 import { FleetActivationService } from '../../services/fleet-activation.service';
+import { OnboardingPathBar } from '../../components/onboarding-path/onboarding-path-bar';
+import { StatusChip } from '../../components/core/status-chip/status-chip';
+import {
+  ONBOARDING_STEPS,
+  onboardingNextState,
+  onboardingStepLabel,
+  onboardingStepText,
+} from '../../components/onboarding-path/onboarding-path';
 import {
   CreateInsuranceRequest,
   InsuranceCoverage,
@@ -230,6 +240,8 @@ function yearRangeValidator(group: AbstractControl): ValidationErrors | null {
     RouterLink,
     PendingDocumentsBlock,
     VehiclePhotoField,
+    OnboardingPathBar,
+    StatusChip,
   ],
   templateUrl: './vehicle-form.html',
 })
@@ -247,6 +259,7 @@ export class VehicleForm implements OnInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly session = inject(SessionService);
   private readonly companyContact = inject(CompanyContactService);
+  private readonly injector = inject(Injector);
 
   /**
    * Chaves das integrações (FIPE / placa). Hoje AMBAS desligadas por ordem do
@@ -291,6 +304,23 @@ export class VehicleForm implements OnInit {
    */
   protected readonly fromActivation = signal(false);
   protected readonly isEdit = computed(() => this.editingId() !== null);
+
+  /**
+   * Onboarding v2 (prancha `OnbUnCarro`, 07/12): no 1º carro, só os obrigatórios. O resto
+   * (cor, combustível, foto, documentação, licenciamento, compra, IPVA, financiamento, seguro
+   * e documentos) espera no cartão fechado "Mais detalhes depois", até a pessoa abrir.
+   */
+  protected readonly moreDetails = signal(false);
+  protected readonly compact = computed(
+    () => this.fromActivation() && !this.isEdit() && !this.moreDetails(),
+  );
+  /** A barra "Passo 2 de 4" / "Cadastrar o 1º carro" do topo do 1º carro. */
+  protected readonly pathStep = 2;
+  protected readonly pathLeading = onboardingStepLabel(2);
+  protected readonly pathTrailing = ONBOARDING_STEPS[1];
+  protected readonly pathText = onboardingStepText(2);
+  /** O POST deste formulário passou: o detalhe abre com o cartão de próximo passo. */
+  private createdHere = false;
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -1412,7 +1442,12 @@ export class VehicleForm implements OnInit {
       };
       this.saveChildren(
         // O gate de ativação para de interceptar assim que o POST passa.
-        this.vehiclesService.create(createPayload).pipe(tap(() => this.activation.markHasVehicles())),
+        this.vehiclesService.create(createPayload).pipe(
+          tap(() => {
+            this.activation.markHasVehicles();
+            this.createdHere = true;
+          }),
+        ),
       );
     }
   }
@@ -1492,7 +1527,11 @@ export class VehicleForm implements OnInit {
    * outro POST /vehicles, cadastrando o veículo DUPLICADO. Com o id setado o
    * reenvio vira PUT do mesmo veículo + retry só do filho que falhou.
    */
-  /** "Pular por enquanto" da faixa de ativação: registra o pulo (senão o gate devolve para cá) e vai ao dashboard. */
+  /**
+   * "Pular por enquanto" do 1º carro: registra o pulo (senão o gate devolve para cá) e vai ao
+   * dashboard. No 1º carro ele ocupa o lugar do "Cancelar", que levava a `/veiculos` e o gate
+   * devolvia ao formulário (o laço do atrito 7).
+   */
   protected skipActivation(): void {
     this.activation.skip();
     this.router.navigate(['/dashboard']);
@@ -1537,7 +1576,13 @@ export class VehicleForm implements OnInit {
           if (this.photoSaved) {
             this.notifications.success('Foto do veículo salva.');
           }
-          this.router.navigate(['/veiculos', v.id]);
+          // Cadastro (inclusive o retry depois de um filho que falhou): o detalhe abre com o
+          // cartão "Próximo passo", que só aparece enquanto o caminho de 4 passos não terminou.
+          if (this.createdHere) {
+            this.router.navigate(['/veiculos', v.id], { state: onboardingNextState() });
+          } else {
+            this.router.navigate(['/veiculos', v.id]);
+          }
         },
         error: (err: HttpErrorResponse) => this.handleError(err),
       });
@@ -1783,6 +1828,15 @@ export class VehicleForm implements OnInit {
     if (formMessage) return `${head} ${formMessage}`;
     if (hasFieldErrors) return `${head} Verifique os campos destacados e tente novamente.`;
     return `${head} ${CHILD_RETRY_HINT}`;
+  }
+
+  /** "Preencher agora" do cartão "Mais detalhes depois": abre o resto e leva o foco à Cor. */
+  protected showMoreDetails(): void {
+    this.moreDetails.set(true);
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>('#veiculo-color')?.focus(),
+      { injector: this.injector },
+    );
   }
 
   protected cancel(): void {

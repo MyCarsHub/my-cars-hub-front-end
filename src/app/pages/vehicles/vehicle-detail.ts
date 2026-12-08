@@ -62,6 +62,7 @@ import { formatSaleDate, saleReleasesSlotNote, soldLockReason as soldLockReasonF
 import { formatPlate, formatVehicleLabel } from '../../utils/display-format';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
+import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-next-step';
 
 const TYPE_LABEL: Record<VehicleType, string> = { CAR: 'Carro', MOTORCYCLE: 'Moto' };
 
@@ -115,6 +116,7 @@ export function ipvaYearFromQuery(value: string | null): number | null {
     VehiclePendencias,
     VehicleRentalHero,
     SellVehicleDialog,
+    OnboardingNextStep,
   ],
   templateUrl: './vehicle-detail.html',
 })
