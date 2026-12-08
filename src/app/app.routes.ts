@@ -175,6 +175,15 @@ export const routes: Routes = [
                     ),
             },
             {
+                // "Adicionar locadora" (canvas 08/12): fora do `billingAccessGuard` de propósito,
+                // para quem está numa locadora bloqueada também poder adicionar outra.
+                path: 'adicionar-locadora',
+                canActivate: [onboardingGuard, roleGuard(['OWNER', 'MANAGER'])],
+                loadComponent: () =>
+                    import('./pages/add-company/add-company').then((m) => m.AddCompany),
+                data: { pageTitle: 'Adicionar locadora' },
+            },
+            {
                 path: '',
                 // Ordem importa: firstVehicleGuard assume onboarding concluído
                 // (roda depois do onboardingGuard) e exclui /billing para não

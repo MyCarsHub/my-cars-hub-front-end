@@ -1,0 +1,389 @@
+<!-- Same window as the onboarding (canvas v2): backdrop, card, logo, bar "Passo X de N". -->
+<div class="fixed inset-0 z-[100] flex items-start sm:items-center justify-center overflow-y-auto bg-black/40 dark:bg-canvas backdrop-blur-md p-4"
+  role="presentation">
+  <div class="bg-surface rounded-2xl w-full max-w-[500px] my-auto flex flex-col shadow-2xl"
+    role="dialog" aria-modal="true" aria-labelledby="add-company-title" data-testid="add-company">
+    <div class="px-5 sm:px-8 pt-6 sm:pt-7 pb-4">
+      <div class="flex items-center gap-2 mb-5 min-h-6">
+        <img src="svg/logo-my-cars-hub.svg" alt="" aria-hidden="true" class="h-5" />
+        <span class="text-base font-bold text-gray-900 dark:text-fg" id="add-company-title">MyCarsHub</span>
+        @if (phase() === 'steps') {
+        <button type="button" data-add-company-cancel
+          class="ml-auto flex items-center gap-1.5 min-h-11 px-2.5 rounded-lg text-sm font-medium text-gray-600 dark:text-fg-muted
+                 hover:text-gray-900 dark:hover:text-fg-body hover:bg-gray-100 dark:hover:bg-surface-sunken transition-colors
+                 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 dark:focus-visible:ring-neutral-500
+                 disabled:opacity-40"
+          [disabled]="busy()" (click)="cancel()">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+          Cancelar
+        </button>
+        }
+      </div>
+
+      <app-onboarding-path-bar
+        variant="onboarding"
+        [step]="stepNumber()"
+        [segmentCount]="total()"
+        [leading]="stepTitle()"
+        [trailing]="stepLabel()"
+        [label]="stepLabel()"
+        [valueText]="stepLabel()"
+      />
+    </div>
+
+    <div class="px-5 sm:px-8 py-5">
+      @if (error(); as message) {
+      <app-alert-banner class="mb-4 block" variant="error" [message]="message" />
+      }
+
+      @if (phase() === 'invite-sent') {
+      <!-- v2·6: o passo 4 enviou o convite. -->
+      <div class="step-in" data-testid="add-company-invite-sent">
+        <div class="flex flex-col items-center text-center mb-7" role="status">
+          <div class="w-14 h-14 rounded-full bg-success-500 text-white flex items-center justify-center mb-4" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          </div>
+          <h2 class="text-2xl font-bold text-fg mb-2">Convite enviado</h2>
+          <p class="text-sm leading-[22px] text-fg-muted max-w-[38ch]">
+            Mandamos o convite para {{ invite().email }}. A {{ invite().companyName }} abre quando ele aceitar e
+            pagar o 1º mês com cartão.
+          </p>
+        </div>
+        <ul class="flex flex-col gap-2">
+          <li class="flex flex-col min-h-14 justify-center rounded-xl bg-canvas px-4 py-3">
+            <b class="text-[15px] leading-[22px] font-semibold text-fg-body">Dono</b>
+            <span class="text-[13px] leading-[18px] text-fg-subtle">{{ invite().email }}, depois de aceitar</span>
+          </li>
+          <li class="flex flex-col min-h-14 justify-center rounded-xl bg-canvas px-4 py-3">
+            <b class="text-[15px] leading-[22px] font-semibold text-fg-body">Você</b>
+            <span class="text-[13px] leading-[18px] text-fg-subtle">Gerenciador</span>
+          </li>
+          @if (invite().planTitle) {
+          <li class="flex flex-col min-h-14 justify-center rounded-xl bg-canvas px-4 py-3">
+            <b class="text-[15px] leading-[22px] font-semibold text-fg-body">{{ invite().planTitle }}</b>
+            <span class="text-[13px] leading-[18px] text-fg-subtle">{{ invite().planDetail }}</span>
+          </li>
+          }
+        </ul>
+      </div>
+      } @else {
+      @switch (step()) {
+      @case ('ownership') {
+      <div class="step-in">
+        <h2 class="text-xl font-bold text-fg mb-1">Essa locadora é sua ou de outra pessoa?</h2>
+        <p class="text-sm text-fg-muted mb-6">Define quem fica como dono e quem pode pagar.</p>
+        <div class="flex flex-col gap-2" role="radiogroup" aria-label="Essa locadora é sua ou de outra pessoa?"
+          [attr.aria-describedby]="choiceError() ? 'ac-choice-error' : null">
+          <label class="flex items-start gap-3 min-h-[50px] px-4 py-3 rounded-xl border cursor-pointer bg-surface
+                        has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-400"
+            [class]="ownership() === 'SELF' ? 'border-primary-500 ring-1 ring-primary-500' : 'border-edge-strong'">
+            <input type="radio" name="ac-ownership" value="SELF" class="sr-only" [checked]="ownership() === 'SELF'"
+              (change)="chooseOwnership('SELF')" />
+            <ng-container *ngTemplateOutlet="dot; context: { $implicit: ownership() === 'SELF' }" />
+            <span class="flex-1 min-w-0">
+              <b class="block text-base font-semibold text-fg-body">É minha</b>
+              <span class="block mt-0.5 text-[13px] leading-[18px] text-fg-subtle">Você fica como dono e paga a assinatura.</span>
+            </span>
+          </label>
+          <label class="flex items-start gap-3 min-h-[50px] px-4 py-3 rounded-xl border cursor-pointer bg-surface
+                        has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-400"
+            [class]="ownership() === 'THIRD_PARTY' ? 'border-primary-500 ring-1 ring-primary-500' : 'border-edge-strong'">
+            <input type="radio" name="ac-ownership" value="THIRD_PARTY" class="sr-only"
+              [checked]="ownership() === 'THIRD_PARTY'" (change)="chooseOwnership('THIRD_PARTY')" />
+            <ng-container *ngTemplateOutlet="dot; context: { $implicit: ownership() === 'THIRD_PARTY' }" />
+            <span class="flex-1 min-w-0">
+              <b class="block text-base font-semibold text-fg-body">É de outra pessoa</b>
+              <span class="block mt-0.5 text-[13px] leading-[18px] text-fg-subtle">O dono recebe um convite. Ao aceitar, vira o dono e você fica como gerenciador.</span>
+            </span>
+          </label>
+        </div>
+      </div>
+      }
+
+      @case ('data') {
+      <div class="step-in">
+        <h2 class="text-xl font-bold text-fg mb-1">Dados da locadora</h2>
+        <p class="text-sm text-fg-muted mb-6">Vão no cadastro e no contrato da locadora nova.</p>
+        <form [formGroup]="form" class="flex flex-col gap-4" (ngSubmit)="next()" novalidate>
+          <app-form-field label="Nome da empresa" controlId="ac-name" [required]="true" [control]="form.controls.name" [messages]="m.name">
+            <input appFieldControl formControlName="name" type="text" autocomplete="organization" maxlength="200"
+              placeholder="Ex: Transportadora São Paulo" [class]="inputClass" />
+          </app-form-field>
+
+          <label for="ac-has-cnpj"
+            class="flex min-h-11 items-center gap-3 px-4 py-3 rounded-lg cursor-pointer border transition-colors"
+            [class]="hasCnpj() ? 'border-primary-500 bg-primary-low dark:bg-primary-500/15' : 'border-gray-200 bg-canvas dark:border-edge-strong'">
+            <input id="ac-has-cnpj" type="checkbox" formControlName="hasCnpj" class="w-5 h-5 shrink-0 accent-primary-500 rounded" />
+            <span class="text-sm font-medium text-gray-700 dark:text-fg-soft">A locadora possui CNPJ</span>
+          </label>
+
+          @if (hasCnpj()) {
+          <app-form-field label="CNPJ" controlId="ac-cnpj" [required]="true" [control]="form.controls.cnpj" [messages]="m.cnpj">
+            <input appFieldControl formControlName="cnpj" type="text" inputmode="text" autocomplete="off" autocapitalize="characters"
+              spellcheck="false" maxlength="18" placeholder="00.000.000/0000-00" (input)="onCnpjInput($event)"
+              [class]="inputClass + ' uppercase placeholder:normal-case'" />
+          </app-form-field>
+          } @else if (needsOwnerCpf()) {
+          <app-form-field label="CPF do dono" controlId="ac-owner-cpf" [required]="true" [control]="form.controls.ownerCpf"
+            [messages]="m.cpf" hint="Sem CNPJ, a locadora fica no CPF do dono.">
+            <input appFieldControl formControlName="ownerCpf" type="text" inputmode="numeric" autocomplete="off" maxlength="14"
+              placeholder="000.000.000-00" (input)="onCpfInput($event)" [class]="inputClass" />
+          </app-form-field>
+          }
+
+          <app-form-field label="CEP" controlId="ac-cep" [required]="true" [hint]="cepHint()" [control]="form.controls.cep" [messages]="m.cep">
+            <input appFieldControl formControlName="cep" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="9"
+              placeholder="00000-000" (input)="onCepInput($event)" [class]="inputClass" />
+          </app-form-field>
+
+          <app-form-field label="Rua" controlId="ac-street" [required]="true" [control]="form.controls.street" [messages]="m.required">
+            <input appFieldControl formControlName="street" type="text" autocomplete="address-line1" maxlength="180" [class]="inputClass" />
+          </app-form-field>
+
+          <div class="grid grid-cols-2 gap-4">
+            <app-form-field class="min-w-0" label="Número" controlId="ac-number" [required]="true" [control]="form.controls.number" [messages]="m.required">
+              <input appFieldControl formControlName="number" type="text" autocomplete="address-line2" maxlength="20" [class]="inputClass" />
+            </app-form-field>
+            <app-form-field class="min-w-0" label="Complemento" controlId="ac-complement" [control]="form.controls.complement">
+              <input appFieldControl formControlName="complement" type="text" maxlength="120" [class]="inputClass" />
+            </app-form-field>
+          </div>
+
+          <app-form-field label="Bairro" controlId="ac-district" [control]="form.controls.district">
+            <input appFieldControl formControlName="district" type="text" maxlength="120" [class]="inputClass" />
+          </app-form-field>
+
+          <div class="grid grid-cols-3 gap-4">
+            <app-form-field class="col-span-2 min-w-0" label="Cidade" controlId="ac-city" [required]="true" [control]="form.controls.city" [messages]="m.required">
+              <input appFieldControl formControlName="city" type="text" autocomplete="address-level2" maxlength="120" [class]="inputClass" />
+            </app-form-field>
+            <app-form-field class="min-w-0" label="UF" controlId="ac-uf" [required]="true" [control]="form.controls.uf" [messages]="m.uf">
+              <input appFieldControl formControlName="uf" type="text" autocomplete="address-level1" maxlength="2" [class]="inputClass + ' uppercase'" />
+            </app-form-field>
+          </div>
+        </form>
+      </div>
+      }
+
+      @case ('email') {
+      <div class="step-in">
+        <h2 class="text-xl font-bold text-fg mb-1">E-mail do dono</h2>
+        <p class="text-sm text-fg-muted mb-6">Ele recebe um convite. Ao aceitar, vira o dono e você fica como gerenciador.</p>
+        <form [formGroup]="form" (ngSubmit)="next()" novalidate>
+          <app-form-field label="E-mail do dono" controlId="ac-owner-email" [required]="true" [control]="form.controls.ownerEmail" [messages]="m.email">
+            <input appFieldControl formControlName="ownerEmail" type="email" inputmode="email" autocomplete="off" maxlength="180"
+              placeholder="nome@empresa.com.br" [class]="inputClass" />
+          </app-form-field>
+        </form>
+      </div>
+      }
+
+      @case ('plan') {
+      <div class="step-in">
+        <h2 class="text-xl font-bold text-fg mb-1">Escolha o plano</h2>
+        <p class="text-sm text-fg-muted mb-6">Não tem teste grátis. A locadora abre no 1º pagamento.</p>
+        <ng-container *ngTemplateOutlet="plans" />
+        @if (monthly()) {
+        <p class="mt-4 text-sm text-fg-subtle" data-testid="ac-plan-line">
+          Você paga com cartão no próximo passo: <b class="font-semibold text-fg">{{ monthly() }}</b> {{ discountNote() }}. A
+          nota fiscal sai no nome da locadora.
+        </p>
+        }
+      </div>
+      }
+
+      @case ('planPayer') {
+      <div class="step-in">
+        <h2 class="text-xl font-bold text-fg mb-1">Plano e quem paga</h2>
+        <p class="text-sm text-fg-muted mb-6">Não tem teste grátis. A locadora abre no 1º pagamento.</p>
+        <div class="flex flex-col gap-4">
+          <ng-container *ngTemplateOutlet="plans" />
+          <div>
+            <p class="text-sm font-medium text-fg-soft mb-2" id="ac-payer-legend">Quem paga a assinatura?</p>
+            <div class="flex flex-col gap-2" role="radiogroup" aria-labelledby="ac-payer-legend">
+              <label class="flex items-start gap-3 min-h-[50px] px-4 py-3 rounded-xl border cursor-pointer bg-surface
+                            has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-400"
+                [class]="payer() === 'ME' ? 'border-primary-500 ring-1 ring-primary-500' : 'border-edge-strong'">
+                <input type="radio" name="ac-payer" value="ME" class="sr-only" [checked]="payer() === 'ME'" (change)="choosePayer('ME')" />
+                <ng-container *ngTemplateOutlet="dot; context: { $implicit: payer() === 'ME' }" />
+                <span class="flex-1 min-w-0">
+                  <b class="block text-base font-semibold text-fg-body">Eu pago</b>
+                  <span class="block mt-0.5 text-[13px] leading-[18px] text-fg-subtle">Com cartão, no próximo passo. A nota fiscal sai no seu nome.</span>
+                  @if (monthly()) {
+                  <span class="block mt-2 text-sm text-fg-muted"><b class="text-[15px] font-semibold text-fg">{{ monthly() }}</b> {{ discountNote() }}</span>
+                  }
+                </span>
+              </label>
+              <label class="flex items-start gap-3 min-h-[50px] px-4 py-3 rounded-xl border cursor-pointer bg-surface
+                            has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-400"
+                [class]="payer() === 'OWNER' ? 'border-primary-500 ring-1 ring-primary-500' : 'border-edge-strong'">
+                <input type="radio" name="ac-payer" value="OWNER" class="sr-only" [checked]="payer() === 'OWNER'" (change)="choosePayer('OWNER')" />
+                <ng-container *ngTemplateOutlet="dot; context: { $implicit: payer() === 'OWNER' }" />
+                <span class="flex-1 min-w-0">
+                  <b class="block text-base font-semibold text-fg-body">O dono paga</b>
+                  <span class="block mt-0.5 text-[13px] leading-[18px] text-fg-subtle">Com cartão, quando aceitar o convite. A nota fiscal sai no nome da locadora.</span>
+                  @if (monthly()) {
+                  <span class="block mt-2 text-sm text-fg-muted"><b class="text-[15px] font-semibold text-fg">{{ monthly() }}</b> {{ discountNote() }}</span>
+                  }
+                </span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+      }
+
+      @case ('payment') {
+      <div class="step-in">
+        <h2 class="text-xl font-bold text-fg mb-1">Pagamento</h2>
+        <p class="text-sm text-fg-muted mb-6">Só com cartão. A locadora abre assim que o pagamento for confirmado.</p>
+        @if (summary(); as s) {
+        <ul class="flex flex-col gap-2 mb-4" data-testid="ac-summary">
+          <li class="flex flex-col min-h-14 justify-center rounded-xl bg-canvas px-4 py-3">
+            <b class="text-[15px] leading-[22px] font-semibold text-fg-body">{{ s.company }}</b>
+            <span class="text-[13px] leading-[18px] text-fg-subtle">{{ s.plan }}</span>
+          </li>
+          <li class="flex flex-col min-h-14 justify-center rounded-xl bg-canvas px-4 py-3">
+            <b class="text-[15px] leading-[22px] font-semibold text-fg-body">{{ s.today }}</b>
+            <span class="text-[13px] leading-[18px] text-fg-subtle">{{ s.later }}</span>
+          </li>
+          <li class="flex flex-col min-h-14 justify-center rounded-xl bg-canvas px-4 py-3">
+            <b class="text-[15px] leading-[22px] font-semibold text-fg-body">Nota fiscal</b>
+            <span class="text-[13px] leading-[18px] text-fg-subtle">{{ s.invoice }}</span>
+          </li>
+        </ul>
+        }
+        <p class="flex items-center gap-3 rounded-xl bg-canvas px-3.5 py-3 text-sm text-fg-body">
+          <ng-container *ngTemplateOutlet="infoIcon" />
+          <span>O cartão é informado na página segura da Stripe.</span>
+        </p>
+      </div>
+      }
+      }
+
+      @if (choiceError()) {
+      <p id="ac-choice-error" role="alert" class="mt-3 text-sm text-rose-700 dark:text-rose-300">Escolha uma opção.</p>
+      }
+      }
+    </div>
+
+    <div class="px-5 sm:px-8 py-4 sm:py-5">
+      @if (phase() === 'invite-sent') {
+      <button type="button" (click)="goToCreated()" [disabled]="busy()" [attr.aria-busy]="busy() ? 'true' : null"
+        data-testid="ac-go-created"
+        class="w-full flex items-center justify-center min-h-12 px-5 rounded-lg text-base font-semibold text-white bg-primary-500
+               hover:bg-primary-600 disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2">
+        Ir para a {{ invite().companyName }}
+      </button>
+      <button type="button" (click)="backToPrevious()" [disabled]="busy()" data-testid="ac-back-previous"
+        class="block mx-auto mt-4 min-h-11 px-3 rounded-lg text-sm font-medium text-fg-subtle hover:text-fg-soft
+               focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+        Voltar para a {{ previousCompanyName }}
+      </button>
+      } @else {
+      @if (step() === 'ownership') {
+      <p class="flex items-center gap-3 rounded-xl bg-gray-50 dark:bg-canvas px-3.5 py-3 mb-3 text-sm text-gray-800 dark:text-fg-body" data-testid="ac-no-trial">
+        <ng-container *ngTemplateOutlet="infoIcon" />
+        <span>Sem teste grátis: a locadora abre no <b class="font-semibold text-gray-900 dark:text-fg">1º pagamento</b>, já com
+          <b class="font-semibold text-gray-900 dark:text-fg">10% de desconto</b>.</span>
+      </p>
+      }
+      <div class="flex items-center gap-2" [class.justify-between]="stepIndex() > 0" [class.justify-end]="stepIndex() === 0">
+        @if (stepIndex() > 0) {
+        <button type="button" (click)="back()" [disabled]="busy()" data-testid="ac-back"
+          class="flex items-center gap-2 min-h-11 px-3 rounded-lg text-sm font-medium text-gray-600 dark:text-fg-subtle
+                 hover:bg-gray-100 dark:hover:bg-surface-sunken disabled:opacity-40
+                 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5M11 6l-6 6 6 6" />
+          </svg>
+          Voltar
+        </button>
+        }
+        <button type="button" (click)="next()" [disabled]="busy()" [attr.aria-busy]="busy() ? 'true' : null"
+          data-testid="ac-next"
+          class="flex items-center gap-2 min-h-11 px-5 py-2.5 rounded-lg text-sm font-semibold text-white bg-primary-500
+                 hover:bg-primary-600 disabled:opacity-60 disabled:cursor-wait
+                 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2">
+          {{ busy() ? 'Aguarde…' : nextLabel() }}
+          @if (step() === 'payment') {
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M7 17L17 7M8 7h9v9" />
+          </svg>
+          } @else {
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+          }
+        </button>
+      </div>
+      }
+    </div>
+  </div>
+</div>
+
+<!-- Os 3 planos, com os 10% já aplicados pelo servidor e o preço cheio em "era". -->
+<ng-template #plans>
+  @if (pricingLoading()) {
+  <p class="text-sm text-fg-subtle" role="status">Carregando planos…</p>
+  } @else if (pricingError(); as message) {
+  <app-alert-banner variant="error" [message]="message" />
+  <button type="button" (click)="loadPricing()"
+    class="mt-3 min-h-11 rounded-lg px-4 text-base font-semibold text-primary-700 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-500/10
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+    Tentar de novo
+  </button>
+  } @else {
+  <div>
+    <p class="text-sm font-medium text-fg-soft mb-2" id="ac-plan-legend">Plano</p>
+    <div class="flex flex-col gap-2" role="radiogroup" aria-labelledby="ac-plan-legend" data-testid="ac-plans">
+      @for (plan of planCards(); track plan.code) {
+      <label class="flex items-start gap-3 min-h-[50px] px-4 py-3 rounded-xl border cursor-pointer bg-surface
+                    has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-400"
+        [class]="planCode() === plan.code ? 'border-primary-500 ring-1 ring-primary-500' : 'border-edge-strong'">
+        <input type="radio" name="ac-plan" class="sr-only" [value]="plan.code" [checked]="planCode() === plan.code"
+          (change)="choosePlan(plan.code)" />
+        <ng-container *ngTemplateOutlet="dot; context: { $implicit: planCode() === plan.code }" />
+        <span class="flex-1 min-w-0">
+          <b class="block text-base font-semibold text-fg-body">{{ plan.name }}</b>
+          @if (plan.cap) {
+          <span class="block mt-0.5 text-[13px] leading-[18px] text-fg-subtle">{{ plan.cap }}</span>
+          }
+        </span>
+        <span class="shrink-0 text-right whitespace-nowrap text-[15px] leading-6 font-semibold text-fg">
+          {{ plan.price }}
+          <span class="block text-xs font-normal text-fg-subtle">{{ plan.was }}</span>
+        </span>
+      </label>
+      }
+    </div>
+  </div>
+  }
+</ng-template>
+
+<ng-template #dot let-on>
+  <span class="mt-0.5 w-5 h-5 shrink-0 rounded-full border-2 flex items-center justify-center"
+    [class]="on ? 'border-primary-500' : 'border-fg-faint'" aria-hidden="true">
+    @if (on) {
+    <span class="w-2.5 h-2.5 rounded-full bg-primary-500"></span>
+    }
+  </span>
+</ng-template>
+
+<ng-template #infoIcon>
+  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+    class="shrink-0 text-primary-600 dark:text-[#FA602E]">
+    <circle cx="12" cy="12" r="10" />
+    <path d="M12 16v-4M12 8h.01" />
+  </svg>
+</ng-template>
