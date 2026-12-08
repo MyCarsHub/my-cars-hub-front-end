@@ -71,6 +71,6 @@ describe('LandingPlansBComponent', () => {
     expect(remember).toHaveBeenLastCalledWith('TRIAL');
     click('[data-testid=plan-cta-PRO]');
     expect(remember).toHaveBeenLastCalledWith('PRO');
-    expect(navigate).toHaveBeenCalledWith(['/login']);
+    expect(navigate).toHaveBeenCalledWith(['/login'], { queryParams: { modo: 'cadastro' } });
   });
 });

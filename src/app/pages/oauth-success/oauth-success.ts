@@ -13,6 +13,15 @@ import { homeRouteForRole } from '../../utils/home-route';
 /** The exchange is one small POST; past this the screen leaves for /login instead of spinning. */
 const EXCHANGE_TIMEOUT_MS = 20_000;
 
+/**
+ * Query param the login screen reads to explain a failed Google sign-in. Before it, every
+ * failure here (exchange error, timeout, no token, `/auth/me` error) went back to `/login`
+ * in silence, and the person could not tell a failure from a page that simply reloaded.
+ * The value is a fixed code, never the server message: nothing personal reaches the URL.
+ */
+export const LOGIN_ERROR_PARAM = 'erro';
+export const LOGIN_ERROR_GOOGLE = 'google';
+
 interface OauthExchangeResponse {
   token: string;
 }
@@ -61,14 +70,14 @@ export class OauthSuccess implements OnInit {
       .subscribe({
         next: (res) => {
           if (!res?.token) {
-            this.router.navigate(['/login']);
+            this.failToLogin();
             return;
           }
           this.completeLogin(res.token);
         },
         error: () => {
           this.sessionService.clear();
-          this.router.navigate(['/login']);
+          this.failToLogin();
         },
       });
   }
@@ -145,8 +154,16 @@ export class OauthSuccess implements OnInit {
       },
       error: () => {
         this.sessionService.clear();
-        this.router.navigate(['/login']);
+        this.failToLogin();
       },
+    });
+  }
+
+  /** Back to the login screen WITH the reason, so it can say the sign-in failed. */
+  private failToLogin(): void {
+    this.router.navigate(['/login'], {
+      queryParams: { [LOGIN_ERROR_PARAM]: LOGIN_ERROR_GOOGLE },
+      replaceUrl: true,
     });
   }
 }

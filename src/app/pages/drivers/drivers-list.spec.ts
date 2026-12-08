@@ -157,3 +157,51 @@ describe('DriversList — menu de ações', () => {
     expect(errorSpy).not.toHaveBeenCalled();
   });
 });
+
+/** Atrito 11 do mapa do onboarding (07/12): a lista vazia só fala em "filtros" quando há filtro. */
+describe('DriversList — lista vazia', () => {
+  function mount() {
+    TestBed.configureTestingModule({
+      imports: [DriversList],
+      providers: [
+        provideRouter([]),
+        provideNoopAnimations(),
+        {
+          provide: DriverService,
+          useValue: {
+            items: signal<DriverListItem[]>([]),
+            loading: signal(false),
+            error: signal<string | null>(null),
+            page: signal(0),
+            size: signal(20),
+            total: signal(0),
+            list: vi.fn().mockReturnValue(of({ content: [], total: 0 })),
+          },
+        },
+        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
+      ],
+    });
+    const fixture = TestBed.createComponent(DriversList);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  const empty = (fixture: { nativeElement: HTMLElement }) =>
+    fixture.nativeElement.querySelector('[data-testid="drivers-empty"]')?.textContent?.trim();
+
+  it('sem filtro: "Nenhum motorista cadastrado." e o atalho para o primeiro', () => {
+    const fixture = mount();
+    expect(empty(fixture)).toBe('Nenhum motorista cadastrado.');
+    expect(fixture.nativeElement.textContent).not.toContain('com esses filtros');
+    expect(fixture.nativeElement.textContent).toContain('Cadastrar primeiro motorista');
+  });
+
+  it('com filtro aplicado: continua falando dos filtros', () => {
+    const fixture = mount();
+    (fixture.componentInstance as unknown as { statusFilter: { set(v: string): void } }).statusFilter.set(
+      'SUSPENDED',
+    );
+    fixture.detectChanges();
+    expect(empty(fixture)).toBe('Nenhum motorista encontrado com esses filtros.');
+  });
+});

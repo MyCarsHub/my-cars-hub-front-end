@@ -73,12 +73,30 @@ describe('OnboardingService.loadState error handling', () => {
 
     service.loadState().subscribe();
 
-    expect(service.state()).toEqual(beState);
+    expect(service.state()).toEqual({ ...beState, googleName: null });
     expect(notifyError).not.toHaveBeenCalled();
   });
 
+  it('keeps the googleName the back-end sends, for the name prefill', () => {
+    httpGet.mockReturnValue(of({ step: 1, isCompleted: false, data: {}, googleName: 'Marcos Silva' }));
+
+    service.loadState().subscribe();
+
+    expect(service.state().googleName).toBe('Marcos Silva');
+  });
+
+  it('googleName absent or null (no Google identity) stays null', () => {
+    httpGet.mockReturnValue(of({ step: 1, isCompleted: false, data: {}, googleName: null }));
+    service.loadState().subscribe();
+    expect(service.state().googleName).toBeNull();
+
+    httpGet.mockReturnValue(of({ step: 1, isCompleted: false, data: {} }));
+    service.loadState().subscribe();
+    expect(service.state().googleName).toBeNull();
+  });
+
   it('does NOT reset populated state when a subsequent load errors', () => {
-    const beState = { step: 3, isCompleted: false, data: { fullName: 'Ada' } };
+    const beState = { step: 3, isCompleted: false, data: { fullName: 'Ada' }, googleName: null };
     httpGet.mockReturnValueOnce(of(beState));
     service.loadState().subscribe();
     expect(service.state()).toEqual(beState);

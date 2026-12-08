@@ -23,6 +23,12 @@ class Host {
   readonly changes: boolean[] = [];
 }
 
+@Component({
+  imports: [CardBilling],
+  template: `<app-rc-billing [automatic]="false" [asaasConnected]="false" [asaasKnown]="false" [isOwner]="true" />`,
+})
+class UnknownHost {}
+
 describe('CardBilling — card 7 · Cobrança (igual ao Contrato)', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<Host>>;
   const host = (): Host => fixture.componentInstance;
@@ -105,5 +111,30 @@ describe('CardBilling — card 7 · Cobrança (igual ao Contrato)', () => {
     expect(flat(q('[data-testid="billing-ask-owner"]'))).toBe(
       'Para usar cobranças automáticas, peça ao dono da conta para conectar o Asaas.',
     );
+  });
+
+  it('desligada, dono e sem Asaas: o lembrete de uma linha leva à página do Asaas', async () => {
+    await mount({ auto: false, connected: false, owner: true });
+    const line = q('[data-testid="billing-connect-reminder"]');
+    expect(flat(line)).toBe('Para a cobrança sair sozinha, conecte o Asaas.');
+    expect(line!.querySelector('a')!.getAttribute('href')).toBe('/configuracoes/integracoes/asaas');
+    // Lembrete, não trava: a chave continua livre para ligar.
+    expect(sw().getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('sem lembrete com o Asaas conectado, e sem mudança para quem não é o dono', async () => {
+    await mount({ auto: false, connected: true, owner: true });
+    expect(q('[data-testid="billing-connect-reminder"]')).toBeNull();
+    TestBed.resetTestingModule();
+    await mount({ auto: false, connected: false, owner: false });
+    expect(q('[data-testid="billing-connect-reminder"]')).toBeNull();
+    expect(q('[data-testid="billing-ask-owner"]')).not.toBeNull();
+  });
+
+  it('antes de o status do Asaas chegar, nada de lembrete (não pisca para quem está conectado)', async () => {
+    TestBed.configureTestingModule({ imports: [UnknownHost], providers: [provideRouter([])] });
+    const f = TestBed.createComponent(UnknownHost);
+    f.detectChanges();
+    expect((f.nativeElement as HTMLElement).querySelector('[data-testid="billing-connect-reminder"]')).toBeNull();
   });
 });

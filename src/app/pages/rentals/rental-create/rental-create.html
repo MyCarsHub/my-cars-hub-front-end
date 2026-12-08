@@ -1,5 +1,7 @@
 @if (done(); as d) {
   <app-default-page-layout title="Aluguel criado" [description]="d.subtitle">
+    <!-- Onboarding v2 (OnbUnProxAluguel): no 1º aluguel da empresa, o caminho completo. -->
+    <app-onboarding-next-step class="mb-5" saved="rental" [justSaved]="true" />
     <app-rc-created [model]="d" (open)="openRental()" (again)="restart()" />
   </app-default-page-layout>
 } @else {
@@ -140,6 +142,7 @@
       <app-rc-billing
         [automatic]="v().automaticCharge"
         [asaasConnected]="asaasConnected()"
+        [asaasKnown]="asaasKnown()"
         [isOwner]="isOwner"
         (automaticChange)="setAutomatic($event)"
       />

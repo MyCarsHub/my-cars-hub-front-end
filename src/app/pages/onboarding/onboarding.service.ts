@@ -50,6 +50,7 @@ function normalizeState(s: OnboardingState): OnboardingState {
     step,
     isCompleted: !!s?.isCompleted,
     data: s?.data ?? {},
+    googleName: typeof s?.googleName === 'string' ? s.googleName : null,
   };
 }
 

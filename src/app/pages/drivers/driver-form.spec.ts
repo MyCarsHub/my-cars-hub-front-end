@@ -260,7 +260,7 @@ describe('DriverForm — anexos no cadastro (FEAT-0054)', () => {
     // Um único toast cobrindo motorista + anexos — nunca dois seguidos.
     expect(success).toHaveBeenCalledTimes(1);
     expect(success).toHaveBeenCalledWith('Motorista salvo e documentos enviados.');
-    expect(navigate).toHaveBeenCalledWith(['/motoristas', 'drv-9']);
+    expect(navigate).toHaveBeenCalledWith(['/motoristas', 'drv-9'], { state: { onboardingNextStep: true } });
   });
 
   it('sem anexos, o fluxo antigo fica intacto: POST e navegação, nenhum upload', () => {
@@ -269,7 +269,7 @@ describe('DriverForm — anexos no cadastro (FEAT-0054)', () => {
 
     expect(create).toHaveBeenCalledTimes(1);
     expect(uploadDocument).not.toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledWith(['/motoristas', 'drv-9']);
+    expect(navigate).toHaveBeenCalledWith(['/motoristas', 'drv-9'], { state: { onboardingNextStep: true } });
   });
 
   it('falha de um anexo: motorista salvo é anunciado, sem navegar; o retry faz PUT (nunca 2º POST) e sobe só o que faltou', () => {
@@ -312,7 +312,7 @@ describe('DriverForm — anexos no cadastro (FEAT-0054)', () => {
     // …e o reenvio sobe APENAS o anexo que tinha faltado.
     expect(uploadDocument).toHaveBeenCalledTimes(1);
     expect(uploadDocument).toHaveBeenCalledWith('drv-9', 'ADDRESS_PROOF', proof);
-    expect(navigate).toHaveBeenCalledWith(['/motoristas', 'drv-9']);
+    expect(navigate).toHaveBeenCalledWith(['/motoristas', 'drv-9'], { state: { onboardingNextStep: true } });
   });
 
   it('recusa arquivo de tipo não permitido e acima de 10MB antes de qualquer envio', () => {
@@ -667,7 +667,7 @@ describe('DriverForm — contatos de terceiros (FEAT-0067)', () => {
       { fullName: 'Maria da Silva', phone: '11987654321', relationship: 'MOTHER' },
       { fullName: 'José Souza', phone: '1132654321', relationship: 'MALE_FRIEND' },
     ]);
-    expect(navigate).toHaveBeenCalledWith(['/motoristas', 'drv-9']);
+    expect(navigate).toHaveBeenCalledWith(['/motoristas', 'drv-9'], { state: { onboardingNextStep: true } });
   });
 
   it('o grau de parentesco é obrigatório no contato novo e lista os 15 graus do dono', () => {

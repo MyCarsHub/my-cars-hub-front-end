@@ -256,6 +256,24 @@ describe('DriverDetail — convidar a partir do cadastro', () => {
     expect(buttons('Convidar').length).toBe(2);
   });
 
+  it('"Criar aluguel" mora no ⋮ (celular e desktop) e abre o Novo aluguel com o motorista', async () => {
+    await setup(baseDriver);
+
+    const triggers = Array.from(
+      host().querySelectorAll('app-actions-menu button[aria-label="Ações do motorista"]'),
+    ) as HTMLButtonElement[];
+    expect(triggers.length).toBe(2);
+    // Não é um botão solto: só aparece com o menu aberto.
+    expect(host().querySelector('[data-testid="driver-create-rental"]')).toBeNull();
+
+    triggers[0].click();
+    fixture.detectChanges();
+    const item = host().querySelector('[data-testid="driver-create-rental"]') as HTMLAnchorElement;
+    expect(item.getAttribute('role')).toBe('menuitem');
+    expect(item.textContent?.trim()).toBe('Criar aluguel');
+    expect(item.getAttribute('href')).toBe(`/alugueis/novo?driverId=${DRIVER_ID}`);
+  });
+
   it('avisa para quem foi, com o e-mail, depois de criar', async () => {
     await setup(baseDriver);
 

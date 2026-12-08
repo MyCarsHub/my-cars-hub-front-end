@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
 import { LoginService } from '../../services/loginService';
 import { GoogleLogin } from './google-login';
@@ -78,5 +79,73 @@ describe('GoogleLogin', () => {
         expect(anchor(label).getAttribute('rel')).toContain('noopener');
       }
     });
+  });
+});
+
+/**
+ * Cadastro × entrar (canvas "Onboarding: fluxo revisado (07/12)", 1b/1c): a mesma rota, o
+ * mesmo botão do Google, textos diferentes. Quem veio de "Começar 14 dias grátis" não pode ser
+ * recebido como quem já tem conta.
+ */
+describe('GoogleLogin — modos cadastro e entrar', () => {
+  async function open(url: string): Promise<HTMLElement> {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: LoginService, useValue: { loginWithGoogle: vi.fn() } },
+        provideRouter([{ path: 'login', component: GoogleLogin }]),
+      ],
+    });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url, GoogleLogin);
+    harness.detectChanges();
+    return harness.routeNativeElement as HTMLElement;
+  }
+
+  function text(el: HTMLElement, selector: string): string {
+    return (el.querySelector(selector)?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  }
+
+  it('?modo=cadastro mostra o convite dos 14 dias e leva para entrar', async () => {
+    const el = await open('/login?modo=cadastro');
+
+    expect(text(el, 'h1')).toBe('Comece seus 14 dias grátis');
+    expect(text(el, '.login-intro p')).toBe(
+      'Use sua conta Google, sem cartão. Depois você cadastra a empresa.',
+    );
+    expect(text(el, '.login-alt')).toBe('Já tem conta? Entrar');
+    expect(el.querySelector('.login-alt a')?.getAttribute('href')).toBe('/login');
+  });
+
+  it('sem modo é o entrar, com o caminho para o cadastro', async () => {
+    const el = await open('/login');
+
+    expect(text(el, 'h1')).toBe('Acesse sua locadora');
+    expect(text(el, '.login-intro p')).toBe('Entre com a mesma conta Google do cadastro.');
+    expect(text(el, '.login-alt')).toBe('Ainda não tem conta? Começar 14 dias grátis');
+    expect(el.querySelector('.login-alt a')?.getAttribute('href')).toBe('/login?modo=cadastro');
+  });
+
+  it('o botão do Google diz o mesmo nos dois modos e a divisória "Acesso seguro" saiu', async () => {
+    for (const url of ['/login', '/login?modo=cadastro']) {
+      const el = await open(url);
+      expect(text(el, 'button.login-google')).toBe('Continuar com o Google');
+      expect(el.textContent).not.toContain('Acesso seguro');
+    }
+  });
+
+  it('falha na volta do Google aparece em texto, anunciada', async () => {
+    const el = await open('/login?erro=google');
+
+    const alert = el.querySelector('[data-login-error]');
+    expect(alert?.getAttribute('role')).toBe('alert');
+    expect(text(el, '[data-login-error]')).toBe(
+      'Não foi possível entrar com o Google. Tente de novo.',
+    );
+  });
+
+  it('sem erro, não há aviso', async () => {
+    const el = await open('/login');
+    expect(el.querySelector('[data-login-error]')).toBeNull();
   });
 });

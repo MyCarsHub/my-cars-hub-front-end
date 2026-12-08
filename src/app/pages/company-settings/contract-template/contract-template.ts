@@ -69,7 +69,7 @@ type LoadState = 'loading' | 'ready' | 'error';
             </app-alert-banner>
           }
           @case ('ready') {
-            <div class="enter-up rounded-[20px] transition-shadow duration-700"
+            <div class="enter-up rounded-[20px] transition-shadow duration-700" data-contract-current
               [class]="savedNow() ? 'saved-glow' : ''">
             <app-page-card title="Contrato atual">
               <span cardIcon aria-hidden="true" class="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-300">

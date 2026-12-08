@@ -102,6 +102,18 @@ export class DriversList implements OnInit {
 
   protected readonly pageNumber = computed(() => this.page() + 1);
 
+  /**
+   * Algum filtro aplicado? A lista vazia só fala em "filtros" quando há filtro (atrito 11 do
+   * mapa do onboarding, 07/12): a empresa sem motorista nenhum via "com esses filtros".
+   */
+  protected readonly hasFilters = computed(
+    () =>
+      this.search().trim() !== '' ||
+      this.statusFilter() !== '' ||
+      this.categoryFilter() !== '' ||
+      this.expiryBefore() !== '',
+  );
+
   ngOnInit(): void {
     this.reload(0);
   }

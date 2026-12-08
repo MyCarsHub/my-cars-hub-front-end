@@ -40,6 +40,8 @@ import {
 import { LayoutStore } from '../../components/core/layouts/layout.store';
 import { UserCompanies } from '../../types/user-companies';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
+import { CompanySeals } from '../../components/achievements/company-seals';
+import { injectAchievementsEnabled } from '../../services/achievements-gate';
 
 const SAVE_FALLBACK = 'Não foi possível salvar os dados da empresa.';
 
@@ -142,6 +144,7 @@ function centre(element: HTMLElement | null): void {
     FormField,
     FieldControl,
     PageCard,
+    CompanySeals,
   ],
   templateUrl: './company-settings.html',
   styleUrl: './company-settings.css',
@@ -172,6 +175,9 @@ export class CompanySettings implements OnInit {
    * guard que já deixou a pessoa entrar.
    */
   protected readonly isOwner = this.sessionService.getCompanyRoleFromToken() === 'OWNER';
+
+  /** Seção Selos (canvas de 07/12): só com a chave `COMPANY_ACHIEVEMENTS`. */
+  protected readonly sealsOn = injectAchievementsEnabled();
 
   ngOnInit(): void {
     // Só OWNER edita os dados cadastrais — sem o formulário, o GET não tem consumidor.

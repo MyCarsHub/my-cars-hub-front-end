@@ -817,6 +817,18 @@
           <app-alert-banner variant="info" data-testid="charge-plan-manual-note"
             message="Como cobrar funciona igual: valor cheio, desconto e parcelas. As cobranças ficam só registradas aqui e você marca cada uma como paga quando receber." />
         }
+
+        <!-- Onboarding v2 (prancha OnbFxCobrPropSemAsaas): desligada e sem Asaas, só um lembrete
+             de uma linha para o dono. Nunca trava; para quem não é o dono nada muda. -->
+        @if (!isEdit() && !automaticChargeOn() && isOwner && asaasStatus() !== null && !asaasConnected()) {
+          <p class="text-sm text-fg-body" data-testid="billing-connect-reminder">
+            Para a cobrança sair sozinha,
+            <a routerLink="/configuracoes/integracoes/asaas"
+              class="inline-flex items-center min-h-11 font-semibold underline underline-offset-[3px]
+                     text-primary-700 dark:text-primary-400 rounded
+                     focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">conecte o Asaas</a>.
+          </p>
+        }
       </div>
     </app-page-card>
 

@@ -32,6 +32,20 @@
             }
           </div>
         </div>
+        <!-- Ações do motorista no ⋮ (regra do dono: toda ação no kebab). No celular, ao lado do
+             nome; no computador, junto das ações do topo. -->
+        <div class="ml-auto shrink-0 lg:hidden">
+          <app-actions-menu label="Ações do motorista">
+            <a
+              role="menuitem"
+              routerLink="/alugueis/novo"
+              [queryParams]="{ driverId: d.id }"
+              data-testid="driver-create-rental"
+              class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">
+              Criar aluguel
+            </a>
+          </app-actions-menu>
+        </div>
       </div>
 
       <!-- Desktop actions (top-right) -->
@@ -64,12 +78,26 @@
           [editRouterLink]="['/motoristas', d.id, 'editar']"
           (delete)="askDelete()"
         />
+        <app-actions-menu label="Ações do motorista">
+          <a
+            role="menuitem"
+            routerLink="/alugueis/novo"
+            [queryParams]="{ driverId: d.id }"
+            data-testid="driver-create-rental"
+            class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">
+            Criar aluguel
+          </a>
+        </app-actions-menu>
       </div>
     </div>
 
     @if (actionError(); as actionMessage) {
       <app-alert-banner class="mb-4" variant="error" [message]="actionMessage" />
     }
+
+    <!-- Onboarding v2 (OnbUnProxMotorista): só depois de cadastrar, enquanto o caminho de 4
+         passos não terminou. Aberto pela lista, não aparece nem consulta nada. -->
+    <app-onboarding-next-step class="mb-4" saved="driver" [savedDriverName]="d.name" />
 
     <!-- O link so existe na resposta da criacao: aparece aqui, some ao concluir. -->
     @if (sentInvite(); as sent) {

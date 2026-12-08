@@ -11,6 +11,7 @@ import { companyRoleLabel } from '../../../utils/role-labels';
 import { sortByRolePriority } from '../../../services/company-role-priority';
 import { homeRouteForRole } from '../../../utils/home-route';
 import { IMPERSONATION_STATE_KEY } from '../../../services/impersonation.context';
+import { markFeaturesChanged } from '../../../services/features-session';
 
 export interface Tenant {
   id: string;
@@ -277,6 +278,12 @@ export class LayoutStore {
     const companyChanged = this.sessionService.getItem('selectedCompanyId') !== tenant.id;
     if (companyChanged) {
       this.tenantCaches.resetAll();
+      // `features` era da empresa ANTERIOR (o servidor decide pela empresa do token). Zera
+      // antes de as telas da nova montarem: nada liberado até o `/auth/me` da troca
+      // (`refreshTenantsFromServer`) regravar a lista certa, e aí as telas reagem. Sem isto
+      // uma chave da empresa A valia na B (GETs recusados) e a da B só chegava num reload.
+      this.sessionService.setItem('features', '[]');
+      markFeaturesChanged();
     }
 
     this.sessionService.setItem('selectedCompanyId', tenant.id);

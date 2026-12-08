@@ -40,6 +40,19 @@ describe('PlanIntentService — a travessia completa (FIX-0291)', () => {
     sessionStorage.clear();
   });
 
+  /** O paywall so MARCA a escolha ("Sua escolha"): ler nao pode apagar. */
+  it('peek le sem apagar, e so devolve plano pago', () => {
+    expect(planIntent.peek()).toBeNull();
+
+    planIntent.remember('SCALE');
+    expect(planIntent.peek()).toBe('SCALE');
+    expect(planIntent.peek()).toBe('SCALE');
+    expect(planIntent.consume()).toBe('SCALE');
+
+    session.setItem('planIntent', 'ENTERPRISE');
+    expect(planIntent.peek()).toBeNull();
+  });
+
   /**
    * A TRAVESSIA INTEIRA, e nao so a escrita: escolher na landing, atravessar o
    * wipe do login, e ser lida no onboarding. Era exatamente aqui que a escolha

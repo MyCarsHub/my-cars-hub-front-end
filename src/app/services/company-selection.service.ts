@@ -7,6 +7,7 @@ import { SessionService } from './session.service';
 import { InviteOnboardingTokenStore } from './invite-onboarding-token.store';
 import { MeResponse } from '../types/me-response.type';
 import { UserCompanies } from '../types/user-companies';
+import { markFeaturesChanged } from './features-session';
 
 export interface SelectCompanyResponse {
   token?: string;
@@ -116,6 +117,16 @@ export class CompanySelectionService {
    */
   refreshCompaniesFromMe(): Observable<UserCompanies[]> {
     return this.http.get<MeResponse>(`${environment.apiUrl}/auth/me`).pipe(
+      // `features` é decidido pela empresa do TOKEN (a nova, depois da troca): regravado aqui
+      // para as chaves de liberação gradual (COMPANY_ACHIEVEMENTS, CHARGES_FLEX) seguirem a
+      // empresa ativa. Mesma regra do login: ausente/nulo = nada liberado.
+      tap((me) => {
+        this.session.setItem(
+          'features',
+          JSON.stringify(Array.isArray(me?.features) ? me.features : []),
+        );
+        markFeaturesChanged();
+      }),
       // `Array.isArray` e nao um `?? []` solto: uma resposta com `companies`
       // em outra forma (uma string, por exemplo) passaria pelo `.length` abaixo
       // medindo CARACTERES, e o valor sujo entraria no armazenamento como se

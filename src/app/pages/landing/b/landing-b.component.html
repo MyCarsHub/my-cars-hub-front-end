@@ -16,8 +16,8 @@
       <a href="#b-planos">Planos</a>
       <a href="#b-duvidas">Dúvidas</a>
     </nav>
-    <a class="lnk" routerLink="/login" data-cta="entrar">Acessar</a>
-    <a class="btn-s" routerLink="/login" data-cta="nav">Começar grátis</a>
+    <a class="lnk" routerLink="/login" data-cta="entrar">Entrar</a>
+    <a class="btn-s" routerLink="/login" [queryParams]="{ modo: 'cadastro' }" data-cta="nav">Começar 14 dias grátis</a>
   </div>
 </header>
 
@@ -31,7 +31,7 @@
         <b>Para você, para o seu gerente e para o seu motorista.</b>
       </p>
       <div class="ctas">
-        <a class="btn-p" routerLink="/login">Começar 14 dias grátis</a>
+        <a class="btn-p" routerLink="/login" [queryParams]="{ modo: 'cadastro' }">Começar 14 dias grátis</a>
       </div>
       <p class="micro">Sem cartão. Até 3 carros no teste.</p>
       <div class="dots">
@@ -195,7 +195,7 @@
     <section class="final" id="b-final" data-cta="final">
       <img src="svg/logo-my-cars-hub.svg" alt="" width="112" height="52" aria-hidden="true" />
       <h2 class="hd h2">Leu até aqui.<br />Agora teste com um carro seu.</h2>
-      <a class="btn-p" routerLink="/login">Começar 14 dias grátis</a>
+      <a class="btn-p" routerLink="/login" [queryParams]="{ modo: 'cadastro' }">Começar 14 dias grátis</a>
       <p>Sem cartão. Cancele quando quiser.</p>
     </section>
   </div>

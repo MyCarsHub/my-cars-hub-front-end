@@ -1,7 +1,6 @@
 /* =========================================================
-   Login — seguindo padrões da landing.
-   Bg laranja gradient full. Card branco centralizado.
-   Logo icons flutuando ao redor pra reforçar identidade.
+   Login — canvas "Onboarding: fluxo revisado (07/12)", 1b/1c.
+   Fundo laranja liso, cartão branco centralizado (nos dois temas).
    ========================================================= */
 :host {
   display: block;
@@ -12,10 +11,13 @@
   --brand-hover: #d63600;
   --brand-strong: #C93300;
   --brand-light: #FF5722;
-  --brand-gradient: linear-gradient(135deg, #FF5722 0%, #EB3F00 55%, #C93300 100%);
+  /* Laranja da marca, liso. */
+  --brand-solid: #F63B04;
+  /* Texto e links sobre o branco: #C22F00 passa AA (o #EB3F00 de antes não passava). */
+  --link: #C22F00;
   --paper: #FFFFFF;
   --ink: #0A0A0A;
-  --muted: #666666;
+  --muted: #525252;
   --rule: #ECECEC;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -28,56 +30,9 @@
   place-items: center;
   overflow: hidden;
   padding: 40px 20px;
-  background: var(--brand-gradient);
+  background: var(--brand-solid);
   color: var(--ink);
   font-family: var(--font-body);
-}
-
-/* Glow radial estático — profundidade sem giro. */
-.login-glow {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background:
-    radial-gradient(ellipse 55% 45% at 15% 10%, rgba(255,255,255,0.25), transparent 55%),
-    radial-gradient(ellipse 55% 45% at 85% 90%, rgba(0,0,0,0.25), transparent 55%);
-  pointer-events: none;
-}
-
-/* Grid pattern branco translúcido — textura industrial. */
-.login-grid {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background-image:
-    linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px);
-  background-size: 56px 56px;
-  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 50%, black 30%, transparent 80%);
-  mask-image: radial-gradient(ellipse 80% 70% at 50% 50%, black 30%, transparent 80%);
-  pointer-events: none;
-}
-
-/* Logo marks flutuando — só o símbolo, várias opacidades/tamanhos. */
-.login-marks {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-}
-.login-mark {
-  position: absolute;
-  filter: brightness(0) invert(1);
-  opacity: 0.14;
-  animation: markFloat 12s var(--ease-out) infinite;
-}
-.login-mark--1 { top: 8%;  left: 6%;  width: 80px;  animation-delay: 0s;    }
-.login-mark--2 { top: 20%; right: 8%; width: 60px;  animation-delay: -3s;   opacity: 0.10; }
-.login-mark--3 { bottom: 12%; left: 10%; width: 100px; animation-delay: -6s; opacity: 0.08; }
-.login-mark--4 { bottom: 18%; right: 6%; width: 70px; animation-delay: -9s; opacity: 0.12; }
-@keyframes markFloat {
-  0%, 100% { transform: translate(0, 0) rotate(-4deg); }
-  50%      { transform: translate(-14px, -18px) rotate(6deg); }
 }
 
 /* Card central */
@@ -104,16 +59,17 @@
 
 .login-back {
   position: absolute;
-  top: 16px;
-  left: 16px;
+  top: 8px;
+  left: 8px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  min-height: 44px;
   font-size: 12.5px;
   font-weight: 600;
   color: var(--muted);
   text-decoration: none;
-  padding: 6px 10px;
+  padding: 0 12px;
   border-radius: 999px;
   transition: color 180ms var(--ease-out), background 180ms var(--ease-out);
 }
@@ -147,7 +103,7 @@
   margin: 0;
 }
 .login-intro h1 .hl {
-  color: var(--brand);
+  color: var(--brand-solid);
   font-style: italic;
   display: inline;
   background-image: linear-gradient(180deg, transparent 60%, rgba(235,63,0,0.18) 60%, rgba(235,63,0,0.18) 92%, transparent 92%);
@@ -221,18 +177,6 @@
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.login-divider {
-  display: grid;
-  width: 100%;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 12px;
-  margin: 4px 0 0;
-  color: var(--muted);
-}
-.login-divider span { height: 1px; background: var(--rule); }
-.login-divider small { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
-
 .login-terms {
   font-size: 12.5px;
   color: var(--muted);
@@ -242,23 +186,49 @@
   max-width: 340px;
 }
 .login-terms a {
-  color: var(--brand);
+  color: var(--link);
   text-decoration: none;
   font-weight: 600;
   transition: color 180ms var(--ease-out);
 }
-.login-terms a:hover { color: var(--brand-hover); text-decoration: underline; }
+.login-terms a:hover { text-decoration: underline; }
+
+/* "Já tem conta? Entrar" / "Ainda não tem conta? Começar 14 dias grátis". */
+.login-alt {
+  font-size: 14px;
+  line-height: 20px;
+  color: #404040;
+  text-align: center;
+  margin: -12px 0 0;
+}
+.login-alt a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--link);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Falha na volta do Google: texto sobre o branco, sem bolinha nem borda. */
+.login-error {
+  width: 100%;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #FEF2F2;
+  color: #B91C1C;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: center;
+}
 
 @media (min-width: 640px) {
   .login-page { padding: 56px 24px; }
   .login-card { padding: 44px 40px; gap: 26px; }
 }
 
-@media (max-width: 480px) {
-  .login-mark--2, .login-mark--4 { display: none; }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .login-mark { animation: none; }
   .login-card { animation: none; }
 }

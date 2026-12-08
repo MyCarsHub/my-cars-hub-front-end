@@ -1,5 +1,6 @@
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, PLATFORM_ID, inject } from '@angular/core';
 import { Observable, finalize, map, of, shareReplay, switchMap, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { PagedResponse } from '../types/paged.types';
@@ -28,13 +29,16 @@ const SKIP_KEY = 'firstVehicleSkipped';
  * passa por `SessionService.clear()` (`LayoutStore.commitTenant` só regrava as
  * chaves), então a troca é detectada comparando a empresa dona do cache com a
  * selecionada — chave mudou, cache e in-flight são descartados. O pulo vive no
- * sessionStorage sufixado pela empresa, então morre no fim da sessão da aba e
- * nunca vaza de uma empresa para outra.
+ * localStorage sufixado pela empresa (onboarding v2, 07/12): vale para a
+ * EMPRESA neste aparelho, sobrevive ao fim da aba e nunca vaza de uma empresa
+ * para outra.
  */
 @Injectable({ providedIn: 'root' })
 export class FleetActivationService {
   private readonly http = inject(HttpClient);
   private readonly session = inject(SessionService);
+  private readonly document = inject(DOCUMENT);
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
   /** `null` = ainda não perguntamos ao backend para esta empresa. */
   private cached: boolean | null = null;
@@ -116,9 +120,10 @@ export class FleetActivationService {
   }
 
   /**
-   * "Pular por enquanto": vale a sessão da aba (sessionStorage) e só para a
-   * empresa ativa. Na próxima sessão o gate volta a conduzir — o lembrete
-   * persistente entre visitas.
+   * "Pular por enquanto": vale para a EMPRESA ativa, não para a aba (onboarding
+   * v2, 07/12 — o pulo por aba fazia o gate voltar a cada sessão). Mora no
+   * localStorage com a empresa no sufixo da chave, como a escolha do tema: não
+   * existe flag no servidor para isso, e o gate é growth, não segurança.
    *
    * Sem empresa selecionada NÃO há gravação: um pulo numa chave sem sufixo
    * ficaria ilegível assim que uma empresa fosse selecionada — pulo
@@ -127,11 +132,34 @@ export class FleetActivationService {
   skip(): void {
     const company = this.company();
     if (company === null) return;
-    this.session.setItem(`${SKIP_KEY}:${company}`, 'true');
+    this.writeSkip(`${SKIP_KEY}:${company}`);
   }
 
   hasSkipped(): boolean {
     const company = this.company();
-    return company !== null && this.session.getItem(`${SKIP_KEY}:${company}`) === 'true';
+    if (company === null) return false;
+    const key = `${SKIP_KEY}:${company}`;
+    // O pulo antigo (por aba, no sessionStorage) ainda vale até a aba fechar.
+    return this.readSkip(key) || this.session.getItem(key) === 'true';
+  }
+
+  /** localStorage pode lançar (modo privado, storage desligado): sem registro, o gate volta. */
+  private readSkip(key: string): boolean {
+    if (!this.isBrowser) return false;
+    try {
+      return this.document.defaultView?.localStorage.getItem(key) === 'true';
+    } catch {
+      return false;
+    }
+  }
+
+  private writeSkip(key: string): void {
+    if (!this.isBrowser) return;
+    try {
+      this.document.defaultView?.localStorage.setItem(key, 'true');
+    } catch {
+      // Sem storage o pulo não fica gravado; cai no sessionStorage para valer ao menos na aba.
+      this.session.setItem(key, 'true');
+    }
   }
 }

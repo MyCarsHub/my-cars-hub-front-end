@@ -63,7 +63,7 @@ const EMPTY_BALLOON: Balloon = {
 };
 
 /**
- * Holofote ancorado do tour do produto.
+ * Holofote ancorado das dicas do produto (uma por tela, prancha `OnbUnDica`).
  *
  * <h4>Como o escurecimento funciona</h4>
  * Não há recorte de verdade (nem `clip-path`, nem SVG mask): o recorte é um
@@ -77,8 +77,7 @@ const EMPTY_BALLOON: Balloon = {
  * O buraco NÃO é clicável: um container `inset-0` engole todos os cliques,
  * inclusive os de dentro do recorte. Isso é deliberado — deixar passar clique
  * no item de menu destacado dispararia o `onNavClick()` da sidebar, que fecha o
- * drawer no mobile e derrubaria o alvo do passo seguinte no meio do tour. O
- * avanço acontece só pelos botões do balão.
+ * drawer no mobile. A saída é só pelos botões do balão ou pelo Esc.
  *
  * <h4>Rolagem</h4>
  * O tour NÃO trava a rolagem do body. Além de o `AppShell` já a travar enquanto
@@ -117,14 +116,6 @@ export class TourSpotlight {
 
   /** Overlay montado: precisa de tour ativo E de um alvo já resolvido. */
   protected readonly mounted = computed(() => this.tour.active() && this.tour.target() !== null);
-
-  protected readonly stepLabel = computed(() => `${this.tour.index() + 1} de ${this.tour.total()}`);
-
-  protected readonly dots = computed(() =>
-    Array.from({ length: this.tour.total() }, (_, i) => i),
-  );
-
-  protected readonly nextLabel = computed(() => (this.tour.isLast() ? 'Concluir' : 'Próximo'));
 
   /**
    * Quem tinha o foco antes do overlay montar. O balão toma o foco a cada passo
@@ -167,7 +158,7 @@ export class TourSpotlight {
           this.reposition();
           return;
         }
-        void this.tour.revalidateTarget();
+        this.tour.revalidateTarget();
       },
       { injector: this.injector },
     );
@@ -177,7 +168,7 @@ export class TourSpotlight {
     // Guarda e devolve o foco. Roda ANTES do efeito que mede porque o foco vai
     // para o balão dentro do `afterNextRender` dali — capturar depois já
     // gravaria o próprio balão. A devolução cobre TODAS as saídas de uma vez
-    // (Concluir, Pular, `Esc`, e o abandono por logout), porque todas passam
+    // (ação, Lembrar depois, Não mostrar mais, `Esc`, e o abandono por logout), porque todas passam
     // por `mounted()` virando falso.
     effect(() => {
       if (this.mounted()) {
@@ -196,11 +187,9 @@ export class TourSpotlight {
     });
 
     effect(() => {
-      // `index()` é lido de propósito mesmo sem ser usado: dois passos que
-      // resolvessem para o MESMO elemento não mudariam `target()` (sinais
-      // comparam por identidade) e o balão ficaria medido e focado no passo
-      // anterior. Ler o índice garante uma remedição por passo.
-      this.tour.index();
+      // `tip()` é lido de propósito mesmo sem ser usado: duas dicas presas ao MESMO
+      // elemento não mudariam `target()` (sinais comparam por identidade).
+      this.tour.tip();
       const target = this.tour.target();
       const panel = this.panelRef();
       if (!target || !panel) return;
@@ -267,16 +256,16 @@ export class TourSpotlight {
     element.focus({ preventScroll: true });
   }
 
-  protected onNext(): void {
-    void this.tour.next();
+  protected onAction(): void {
+    this.tour.act();
   }
 
-  protected onBack(): void {
-    void this.tour.back();
+  protected onLater(): void {
+    this.tour.later();
   }
 
-  protected onSkip(): void {
-    this.tour.skip();
+  protected onNever(): void {
+    this.tour.never();
   }
 
   /**
@@ -297,14 +286,14 @@ export class TourSpotlight {
   }
 
   /**
-   * Escape pula o tour; Tab circula dentro do balão. O handler vive no
+   * Escape vale "Lembrar depois" (prancha 6c); Tab circula dentro do balão. O handler vive no
    * container do overlay porque o foco já está preso ali dentro — não há para
    * onde o Tab escapar sem passar por aqui.
    */
   protected onKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
       event.preventDefault();
-      this.onSkip();
+      this.onLater();
       return;
     }
     if (event.key !== 'Tab') return;
