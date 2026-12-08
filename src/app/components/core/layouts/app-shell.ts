@@ -8,6 +8,8 @@ import {
   OnDestroy,
   OnInit,
   signal,
+  Type,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -35,6 +37,7 @@ import { PastDueBannerStore } from '../../past-due-banner/past-due-banner';
 import { formatDayMonthTime, parseServerTime } from '../../../utils/server-time';
 import { trialChipLabel } from '../../../utils/trial-chip';
 import { AsaasTestModeBar } from '../../asaas-test-mode-bar/asaas-test-mode-bar';
+import { NgComponentOutlet } from '@angular/common';
 
 /** The path of a router URL: query string and fragment left out. */
 function urlPath(url: string): string {
@@ -55,7 +58,7 @@ const PAST_DUE_SNOOZE_MS = 24 * 60 * 60 * 1000;
 @Component({
   selector: 'app-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, Sidebar, AdminSidebar, PaywallDialog, NoticesPopup, NotificationBell, TourSpotlight, DriverTopBar, ThemeToggle, AsaasTestModeBar],
+  imports: [RouterOutlet, Sidebar, AdminSidebar, PaywallDialog, NoticesPopup, NotificationBell, TourSpotlight, DriverTopBar, ThemeToggle, AsaasTestModeBar, NgComponentOutlet],
   animations: [
     trigger('contentMargin', [
       // As MESMAS constantes da largura da sidebar: margem e coluna não podem divergir (o
@@ -155,6 +158,12 @@ const PAST_DUE_SNOOZE_MS = 24 * 60 * 60 * 1000;
       (contactSupport)="goToSupport()"
       (acknowledged)="paywallOpen.set(false)"
     />
+    <!-- Locadora adicionada esperando o 1º pagamento: folha própria, carregada sob demanda. -->
+    @if (addedBlockReason(); as reason) {
+      @if (addedBlockSheet(); as sheet) {
+        <ng-container *ngComponentOutlet="sheet; inputs: { reason: reason }" />
+      }
+    }
     <!--
       Fora do main de propósito: o holofote usa coordenadas de viewport
       (position: fixed) e precisa cobrir o drawer do mobile, que também é
@@ -258,7 +267,8 @@ export class AppShell implements OnInit, OnDestroy {
     // session/day (brief §5.3).
     effect(() => {
       const blocked = this.access.isBlocked();
-      if (!blocked) {
+      // A company added through "Adicionar locadora" has its own waiting sheet.
+      if (!blocked || this.access.blockedReason() !== null) {
         this.paywallOpen.set(false);
         return;
       }
@@ -322,6 +332,30 @@ export class AppShell implements OnInit, OnDestroy {
       }
     });
   }
+
+  /**
+   * Locadora adicionada esperando o 1º pagamento. A folha sai do caminho enquanto "Suas
+   * empresas" está aberta, que é para onde o "Trocar de empresa" dela leva.
+   */
+  protected readonly addedBlockReason = computed(() => {
+    const reason = this.access.blockedReason();
+    if (!reason || this.adminArea()) return null;
+    return this.layout.isTenantOpen() ? null : reason;
+  });
+
+  /**
+   * A folha, importada sob demanda na primeira vez que uma locadora adicionada aparece
+   * bloqueada: fica num pedaço próprio do build, fora do bundle inicial (mesmo padrão do selo
+   * da sidebar). Um `@defer` aqui tornaria o shell assíncrono para todos os testes que o montam.
+   */
+  protected readonly addedBlockSheet = signal<Type<unknown> | null>(null);
+  private readonly loadAddedBlockSheet = effect(() => {
+    if (!this.addedBlockReason() || untracked(this.addedBlockSheet)) return;
+    import('../../added-company-block/added-company-block-sheet').then(
+      (m) => this.addedBlockSheet.set(m.AddedCompanyBlockSheet),
+      () => undefined,
+    );
+  });
 
   /** Em `/admin/**` a mesma casca mostra o menu da administração, de largura fixa. */
   protected readonly adminArea = computed(() => isAdminAreaUrl(this.currentUrl()));
