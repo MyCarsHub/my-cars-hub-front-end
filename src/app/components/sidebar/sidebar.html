@@ -29,6 +29,13 @@
 </aside>
 }
 
+<!-- Folha "Comece por aqui": fora das duas barras, para sobreviver ao fechamento da gaveta. -->
+@if (levelSealOn()) {
+  @if (checklist(); as c) {
+  <ng-container *ngComponentOutlet="c.host; inputs: checklistHostInputs()" />
+  }
+}
+
 <!-- ==================== SIDEBAR CONTENT TEMPLATE ==================== -->
 <ng-template #sidebarContent>
   <!-- ===== LOGO (+ Fechar, no celular) ===== -->
@@ -74,6 +81,7 @@
       </svg>
       }
     </button>
+    <ng-container *ngTemplateOutlet="stepChip" />
 
     <!-- The list opens inside the sidebar, desktop and phone drawer alike (same list, same place). -->
     @if (layout.isTenantOpen() && !collapsedDesk()) {
@@ -88,8 +96,19 @@
       [title]="collapsedDesk() ? cardTitle(headerView()) : ''">
       <ng-container *ngTemplateOutlet="tenantHeader" />
     </div>
+    <ng-container *ngTemplateOutlet="stepChip" />
     }
   </div>
+
+  <!-- Checklist (canvas "Checklist: onde fica", 08/12): "Passo X de 4" numa linha própria,
+       alinhado com o nome da empresa; abre a folha dos passos. Some com os 4 passos feitos. -->
+  <ng-template #stepChip>
+    @if (!collapsedDesk() && levelSealOn()) {
+      @if (checklist(); as c) {
+      <ng-container *ngComponentOutlet="c.chip; inputs: levelSealInputs()" />
+      }
+    }
+  </ng-template>
 
   <ng-template #tenantHeader>
     @if (collapsedDesk() && levelSealOn()) {
