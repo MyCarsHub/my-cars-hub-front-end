@@ -472,6 +472,11 @@ export class Sidebar {
   /** Gaveta do celular como diálogo modal (Tab preso, Esc fecha, foco volta ao ☰). */
   readonly modalDrawer = input(false);
   readonly menuLabel = input('Menu principal');
+  /**
+   * "Teste · N dias" ao lado do papel, no bloco da empresa (prancha `OnbFxTesteMenuProp`).
+   * Quem monta calcula a partir do `access-status` já carregado; `null` = sem chip.
+   */
+  readonly trialLabel = input<string | null>(null);
 
   protected readonly layout = inject(LayoutStore);
   private readonly doc = inject(DOCUMENT);

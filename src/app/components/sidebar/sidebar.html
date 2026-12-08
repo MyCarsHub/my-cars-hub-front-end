@@ -120,7 +120,9 @@
       <p class="text-[13px] leading-[18px] truncate" data-header-role
         [class.text-fg-subtle]="isCompanyCard()"
         [class.text-primary-700]="!isCompanyCard()" [class.dark:text-primary-400]="!isCompanyCard()"
-        [class.font-medium]="!isCompanyCard()">{{ role }}</p>
+        [class.font-medium]="!isCompanyCard()">{{ role }}@if (isCompanyCard() && trialLabel(); as trial) {<span
+          class="inline-flex items-center rounded-lg px-2 ml-2 text-xs leading-5 font-semibold whitespace-nowrap bg-canvas text-fg-soft"
+          data-trial-chip>{{ trial }}</span>}</p>
       }
     </div>
     }
