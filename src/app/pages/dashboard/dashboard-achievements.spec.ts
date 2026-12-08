@@ -17,6 +17,7 @@ import type { DashboardSummaryDto } from '../../types/dashboard.types';
 import type { CompanyAchievements } from '../../types/achievements.types';
 import { environment } from '../../../environments/environment';
 import { markFeaturesChanged } from '../../services/features-session';
+import { VEHICLE_LOOKUPS } from '../vehicles/vehicle-lookups.flags';
 
 const URL = `${environment.apiUrl}/companies/me/achievements`;
 
@@ -100,7 +101,12 @@ const SUMMARY = {
 describe('DashboardHome — selos e "Comece por aqui" (canvas de 07/12)', () => {
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
-  function render(opts: { flag: boolean; role?: string; hasVehicles?: boolean }) {
+  function render(opts: {
+    flag: boolean;
+    role?: string;
+    hasVehicles?: boolean;
+    plateLookup?: boolean;
+  }) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [DashboardHome],
@@ -122,6 +128,10 @@ describe('DashboardHome — selos e "Comece por aqui" (canvas de 07/12)', () => 
           useValue: { hasVehicles: vi.fn().mockReturnValue(of(opts.hasVehicles ?? false)) },
         },
         { provide: FeatureFlagsService, useValue: { companyAchievements: () => opts.flag } },
+        {
+          provide: VEHICLE_LOOKUPS,
+          useValue: { fipeCatalog: false, plateLookup: opts.plateLookup ?? false },
+        },
         {
           provide: SessionService,
           useValue: {
@@ -349,6 +359,24 @@ describe('DashboardHome — selos e "Comece por aqui" (canvas de 07/12)', () => 
     window.dispatchEvent(new Event('resize'));
     fixture.detectChanges();
     expect(strip.getAttribute('tabindex')).toBe('0');
+  });
+
+  it('busca pela placa desligada (hoje): o passo do carro não promete a placa', () => {
+    const { fixture, host, http } = render({ flag: true });
+    http.expectOne(URL).flush(starter());
+    fixture.detectChanges();
+    const car = host.querySelector('[data-step="FIRST_VEHICLE"]')!;
+    expect(car.textContent).toContain('Só os dados básicos. O resto fica para depois.');
+    expect(car.textContent).not.toContain('placa');
+  });
+
+  it('busca pela placa ligada: volta o texto da prancha', () => {
+    const { fixture, host, http } = render({ flag: true, plateLookup: true });
+    http.expectOne(URL).flush(starter());
+    fixture.detectChanges();
+    expect(host.querySelector('[data-step="FIRST_VEHICLE"]')!.textContent).toContain(
+      'Digite a placa e o resto vem preenchido.',
+    );
   });
 
   it('motorista não vê nem consulta', () => {

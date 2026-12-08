@@ -20,6 +20,7 @@ import { StatusChip } from '../core/status-chip/status-chip';
 import {
   CHECKLIST_API_ORDER,
   ChecklistItem,
+  FIRST_VEHICLE_WITHOUT_PLATE,
   REMINDER_COPY,
   REMINDER_ORDER,
   SEAL_COPY,
@@ -28,6 +29,7 @@ import {
 } from './achievements-copy';
 import { CompanyLevel } from './company-level';
 import { SealComponent } from './seal';
+import { VEHICLE_LOOKUPS } from '../../pages/vehicles/vehicle-lookups.flags';
 
 /**
  * Topo do Dashboard com a liberação de selos ligada (pranchas `SelosDashCel` e `SelosDashDesk`):
@@ -180,11 +182,17 @@ export class DashboardAchievements {
 
   protected readonly progress = computed(() => createProgress(this.done()));
 
+  /** A busca pela placa está ligada? Desligada, o passo do carro não promete a placa. */
+  private readonly plateLookup = inject(VEHICLE_LOOKUPS).plateLookup;
+
   protected readonly steps = computed(() => {
     const segments = this.progress().segments;
     return this.items.map((code, i) => ({
       code,
       ...STEP_COPY[code],
+      ...(code === 'FIRST_VEHICLE' && !this.plateLookup
+        ? { description: FIRST_VEHICLE_WITHOUT_PLATE }
+        : {}),
       done: this.done()[i],
       current: segments[i] === 'current',
     }));

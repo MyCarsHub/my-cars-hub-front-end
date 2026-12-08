@@ -146,6 +146,12 @@ export const STEP_COPY: Record<ChecklistItem, StepCopy> = {
 };
 
 /**
+ * Descrição do passo do carro enquanto a busca pela placa está desligada
+ * (`VEHICLE_LOOKUPS.plateLookup`): o texto da prancha promete a placa, que hoje não existe.
+ */
+export const FIRST_VEHICLE_WITHOUT_PLATE = 'Só os dados básicos. O resto fica para depois.';
+
+/**
  * "Quando puder" (prancha `OnbUnDash`): lembretes fora da barra, cada um só enquanto não está
  * feito.
  */
