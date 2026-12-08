@@ -1,4 +1,4 @@
-import { DOCUMENT, Location } from '@angular/common';
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,6 +8,7 @@ import {
   computed,
   inject,
   input,
+  output,
   signal,
   viewChild,
 } from '@angular/core';
@@ -15,7 +16,7 @@ import { RouterLink } from '@angular/router';
 
 import { CompanyAchievements } from '../../types/achievements.types';
 import { SEAL_COPY, orderedSeals } from './achievements-copy';
-import { ChecklistSheetStore, OPEN_CHECKLIST_STATE_KEY } from './checklist-sheet.store';
+import { ChecklistSheetStore } from './checklist-sheet.store';
 import { ChecklistReminders } from './checklist-reminders';
 import { checklistReminders, checklistView } from './checklist-view';
 import { CompanyLevel } from './company-level';
@@ -112,20 +113,20 @@ export class DashboardAchievements {
     this.sheet.open();
   }
 
-  private readonly location = inject(Location);
-
   /**
-   * Veio do "Ver os 4 passos" (cartão de próximo passo)? Abre a folha uma vez e apaga a marca
-   * do `history.state`: não reabre no Voltar nem na recarga. Com os 4 passos feitos, só apaga.
+   * O Dashboard chegou pelo "Ver os 4 passos" (cartão de próximo passo): abre a folha uma vez,
+   * no primeiro desenho do cartão. Quem apaga a marca do `history.state` é o Dashboard, mesmo
+   * com o GET falho (aí este bloco nem monta). Com os 4 passos feitos, nada abre.
    */
-  private openStepsOnArrival(): void {
-    const state = this.location.getState();
-    if (!isRecord(state) || state[OPEN_CHECKLIST_STATE_KEY] !== true) return;
+  readonly openStepsOnArrival = input(false);
+  /** O pedido de chegada foi atendido (ou não havia passo): o Dashboard o descarta. */
+  readonly arrivalHandled = output<void>();
+
+  private openStepsIfArrived(): void {
     afterNextRender(() => {
+      if (!this.openStepsOnArrival()) return;
       if (this.next()) this.sheet.open();
-      const rest: Record<string, unknown> = { ...state };
-      delete rest[OPEN_CHECKLIST_STATE_KEY];
-      this.location.replaceState(this.location.path(), '', rest);
+      this.arrivalHandled.emit();
     });
   }
 
@@ -139,7 +140,7 @@ export class DashboardAchievements {
   constructor() {
     const doc = inject(DOCUMENT);
     const destroyRef = inject(DestroyRef);
-    this.openStepsOnArrival();
+    this.openStepsIfArrived();
     afterNextRender(() => {
       const win = doc.defaultView;
       const measure = (): void => {
@@ -158,8 +159,4 @@ export class DashboardAchievements {
   protected sealName(code: keyof typeof SEAL_COPY): string {
     return SEAL_COPY[code].name;
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
 }

@@ -223,6 +223,26 @@ describe('DashboardHome — selos e "Próximo passo" (canvas de 07/12; opção A
     store.close();
   });
 
+  it('com a marca e o GET falho: a marca sai mesmo assim (não reabre num Voltar depois)', () => {
+    const { fixture, host, http, replaceState } = render({
+      flag: true,
+      state: { openChecklistSheet: true, navigationId: 4 },
+    });
+    http.expectOne(URL).flush({ message: 'x' }, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    expect(host.querySelector('[data-dashboard-achievements]')).toBeNull();
+    expect(replaceState).toHaveBeenCalledTimes(1);
+    expect(replaceState.mock.calls[0][2]).toEqual({ navigationId: 4 });
+    expect(TestBed.inject(ChecklistSheetStore).isOpen()).toBe(false);
+  });
+
+  it('com a marca e a chave desligada: a marca sai, nada abre', () => {
+    const { replaceState } = render({ flag: false, state: { openChecklistSheet: true } });
+    expect(replaceState).toHaveBeenCalledTimes(1);
+    expect(replaceState.mock.calls[0][2]).toEqual({});
+    expect(TestBed.inject(ChecklistSheetStore).isOpen()).toBe(false);
+  });
+
   it('sem a marca, a folha não abre sozinha', () => {
     const { fixture, http, replaceState } = render({ flag: true, state: { navigationId: 2 } });
     http.expectOne(URL).flush(starter());

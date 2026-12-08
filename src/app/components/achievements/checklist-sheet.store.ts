@@ -7,6 +7,22 @@ import { Injectable, signal } from '@angular/core';
  */
 export const OPEN_CHECKLIST_STATE_KEY = 'openChecklistSheet';
 
+/** O `history.state` traz o pedido de abrir a folha? */
+export function hasOpenChecklistMark(state: unknown): state is Record<string, unknown> {
+  return (
+    typeof state === 'object' &&
+    state !== null &&
+    (state as Record<string, unknown>)[OPEN_CHECKLIST_STATE_KEY] === true
+  );
+}
+
+/** O mesmo `history.state` sem o pedido (o resto, como `navigationId`, fica). */
+export function withoutOpenChecklistMark(state: Record<string, unknown>): Record<string, unknown> {
+  const rest = { ...state };
+  delete rest[OPEN_CHECKLIST_STATE_KEY];
+  return rest;
+}
+
 /**
  * A folha "Comece por aqui" está aberta? (canvas "Checklist: onde fica", 08/12, opção A.)
  *

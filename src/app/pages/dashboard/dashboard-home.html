@@ -251,7 +251,12 @@
          abaixo deles. Os 4 passos e o "Quando puder" ficam na folha que o menu desenha. Só com
          a chave COMPANY_ACHIEVEMENTS; desligada, nada aqui é desenhado. -->
     @if (achievements(); as a) {
-        <app-dashboard-achievements [data]="a" [isOwner]="isOwner()" />
+        <app-dashboard-achievements
+            [data]="a"
+            [isOwner]="isOwner()"
+            [openStepsOnArrival]="openStepsOnArrival()"
+            (arrivalHandled)="openStepsOnArrival.set(false)"
+        />
     }
 
     <!-- Período: UM seletor de período (o mês do gráfico é o toque na barra, não outro seletor). -->

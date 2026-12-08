@@ -1,8 +1,9 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, Location } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
     Injector,
+    afterNextRender,
     computed,
     effect,
     inject,
@@ -48,6 +49,10 @@ import { NotificationBellStore } from '../../components/notification-bell/notifi
 import { injectAchievementsEnabled } from '../../services/achievements-gate';
 import { AchievementsService } from '../../services/achievements.service';
 import { DashboardAchievements } from '../../components/achievements/dashboard-achievements';
+import {
+    hasOpenChecklistMark,
+    withoutOpenChecklistMark,
+} from '../../components/achievements/checklist-sheet.store';
 
 /** Delta comparativo entre janela atual e imediatamente anterior. */
 export interface DeltaInfo {
@@ -245,6 +250,15 @@ export class DashboardHome {
         return role === 'OWNER' || role === 'MANAGER';
     });
 
+    private readonly location = inject(Location);
+    /**
+     * Chegou pelo "Ver os 4 passos" (cartão de próximo passo)? O bloco de selos abre a folha
+     * uma vez quando monta. A marca sai do `history.state` logo no primeiro desenho, monte o
+     * bloco ou não (GET falho, chave desligada): não reabre no Voltar nem na recarga.
+     */
+    private readonly arrivalState = this.location.getState();
+    protected readonly openStepsOnArrival = signal(hasOpenChecklistMark(this.arrivalState));
+
     /** Dono (mesma fonte, o token): só ele vê o lembrete dos dados da empresa. */
     protected readonly isOwner = computed(() => this.session.getCompanyRoleFromToken() === 'OWNER');
 
@@ -291,6 +305,13 @@ export class DashboardHome {
 
     constructor() {
         const eligible = !this.session.isPlatformAdmin() && this.isOperator();
+
+        const arrival = this.arrivalState;
+        if (hasOpenChecklistMark(arrival)) {
+            afterNextRender(() =>
+                this.location.replaceState(this.location.path(), '', withoutOpenChecklistMark(arrival)),
+            );
+        }
 
         // A chave pode ligar depois (troca de empresa relê `features`): busca quando ligar.
         effect(() => {
