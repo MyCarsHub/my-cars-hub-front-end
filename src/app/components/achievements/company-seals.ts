@@ -12,7 +12,6 @@ import { ActivatedRoute } from '@angular/router';
 
 import { AchievementsService } from '../../services/achievements.service';
 import { CompanyLevelCode, Seal, SealCode } from '../../types/achievements.types';
-import { PageCard } from '../core/page-card/page-card';
 import { StatusChip } from '../core/status-chip/status-chip';
 import {
   LEVEL_ART,
@@ -38,30 +37,30 @@ interface SealRow {
 
 /**
  * Seção "Selos" das Configurações da Empresa (prancha `SelosConfigCel`): o nível atual, os três
- * níveis, os seis selos com o que falta e o selo que o motorista vê. Fica depois de Integrações.
+ * níveis, os seis selos com o que falta e o selo que o motorista vê. É o último card da página
+ * (canvas "Configurações da empresa: arrumar (08/12)"), no mesmo `rc-card` dos outros.
  * Sem dado (GET falho) a seção não aparece. `/configuracoes#selos` ("Ver todos" do Dashboard)
  * rola até ela.
  */
 @Component({
   selector: 'app-company-seals',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageCard, StatusChip, CompanyLevel, SealComponent],
-  styleUrl: './achievements.css',
-  host: { class: 'block scroll-mt-20', id: 'selos' },
+  imports: [StatusChip, CompanyLevel, SealComponent],
+  styleUrls: ['../core/create-card/create-card.css', './achievements.css'],
+  // Sem dado (GET pendente ou falho) o host fica `hidden`: um filho `display: none` não conta
+  // no `gap` da coluna da página, então não sobra espaço vazio no fim.
+  host: {
+    class: 'scroll-mt-20',
+    id: 'selos',
+    '[class.block]': '!!data()',
+    '[class.hidden]': '!data()',
+  },
   template: `
     @if (data(); as d) {
-      <app-page-card title="Selos" data-company-seals>
-        <div cardIcon class="p-2 bg-primary-low dark:bg-primary-500/15 rounded-lg">
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-            class="text-primary-500 dark:text-primary-400" aria-hidden="true">
-            <circle cx="12" cy="10" r="6" />
-            <path d="M8.5 14.8 7 22l5-2.5 5 2.5-1.5-7.2" />
-            <path d="M9.5 10l1.7 1.7 3.3-3.3" />
-          </svg>
-        </div>
+      <section class="rc-card" data-company-seals aria-labelledby="seals-title">
+        <h2 class="rc-ch" id="seals-title">Selos</h2>
 
-        <div class="px-4 pb-4 sm:px-6 sm:pb-6">
+        <div class="rc-cb">
           <div class="sx">
             <app-company-level [data]="d" heading="h3" headingId="seals-level-title" [inset]="true" />
 
@@ -123,7 +122,7 @@ interface SealRow {
             </div>
           </div>
         </div>
-      </app-page-card>
+      </section>
     }
   `,
 })
