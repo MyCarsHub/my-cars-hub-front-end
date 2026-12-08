@@ -34,7 +34,14 @@
       }
 
       @if (loaded()) {
-      <app-onboarding-progress-bar [currentStep]="journeyStep()" />
+      <app-onboarding-path-bar
+        variant="onboarding"
+        [step]="journeyStep()"
+        [leading]="journeyTitle()"
+        [trailing]="journeyLabel()"
+        [label]="journeyLabel()"
+        [valueText]="journeyText()"
+      />
       } @else {
       <!-- Progress bar skeleton: the same 4 parts as the bar it stands for -->
       <div class="flex gap-1.5 mb-5">

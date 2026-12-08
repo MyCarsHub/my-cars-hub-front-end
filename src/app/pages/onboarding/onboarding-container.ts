@@ -17,7 +17,12 @@ import { animate, style, transition, trigger } from '@angular/animations';
 import { HttpErrorResponse } from '@angular/common/http';
 import { OnboardingService } from './onboarding.service';
 import { ACCOUNT_STEP, OnboardingData } from './onboarding.types';
-import { OnboardingProgressBar } from './components/step-progress-bar';
+import { OnboardingPathBar } from '../../components/onboarding-path/onboarding-path-bar';
+import {
+  ONBOARDING_STEPS,
+  onboardingStepLabel,
+  onboardingStepText,
+} from '../../components/onboarding-path/onboarding-path';
 import { StepAccount } from './components/step-account';
 import { StepWelcome, WelcomeDestination } from './components/step-welcome';
 import { OnboardingTrialLine } from './components/trial-line';
@@ -78,7 +83,7 @@ type OnboardingPhase = 'account' | 'welcome';
 @Component({
   selector: 'app-onboarding-container',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [OnboardingProgressBar, StepAccount, StepWelcome, OnboardingTrialLine, AlertBanner],
+  imports: [OnboardingPathBar, StepAccount, StepWelcome, OnboardingTrialLine, AlertBanner],
   templateUrl: './onboarding-container.html',
   styleUrl: './onboarding-container.css',
   animations: [
@@ -121,6 +126,13 @@ export class OnboardingContainer implements OnInit {
 
   /** Position in the 4-step path: the form is step 1, the welcome screen announces step 2. */
   protected readonly journeyStep = computed(() => (this.phase() === 'account' ? 1 : 2));
+  /** "Criar sua conta" / "Cadastrar o 1º carro": o nome do passo, da fonte única do caminho. */
+  protected readonly journeyTitle = computed(
+    () => ONBOARDING_STEPS[this.journeyStep() - 1] ?? ONBOARDING_STEPS[0],
+  );
+  /** "Passo 1 de 4". */
+  protected readonly journeyLabel = computed(() => onboardingStepLabel(this.journeyStep()));
+  protected readonly journeyText = computed(() => onboardingStepText(this.journeyStep()));
 
   /**
    * O plano que a pessoa escolheu na landing, consumido UMA vez na entrada.

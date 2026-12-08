@@ -1,6 +1,8 @@
 /**
  * O caminho de 4 passos do onboarding v2 (canvas "Onboarding: passos unificados (07/12)"): os
- * mesmos nomes e a mesma contagem ("Passo X de 4") em todo lugar.
+ * mesmos nomes e a mesma contagem ("Passo X de 4") em todo lugar. Fonte única: a tela de
+ * onboarding, a barra do caminho, o cartão de próximo passo e o checklist "Comece por aqui" do
+ * Dashboard leem daqui.
  */
 export const ONBOARDING_STEPS = [
   'Criar sua conta',
@@ -31,23 +33,4 @@ export const ONBOARDING_NEXT_STATE_KEY = 'onboardingNextStep';
 /** O `state` da navegação de depois de salvar: `router.navigate([...], { state: … })`. */
 export function onboardingNextState(): Record<string, true> {
   return { [ONBOARDING_NEXT_STATE_KEY]: true };
-}
-
-/**
- * A chave `COMPANY_ACHIEVEMENTS` (selos, nível e o checklist "Comece por aqui" do Dashboard)
- * está na lista da sessão? Lida aqui, crua, porque o `FeatureFlagsService` ainda não a conhece
- * nesta base (ela entra com o ramo `feat/company-achievements`). Os links "Ver os 4 passos" e
- * "Ver os selos" e o selo do cartão final só aparecem com ela: sem o checklist e os selos, eles
- * apontariam para nada.
- */
-export const COMPANY_ACHIEVEMENTS_KEY = 'COMPANY_ACHIEVEMENTS';
-
-export function isFeatureInSession(raw: string | null, feature: string): boolean {
-  if (!raw) return false;
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) && parsed.includes(feature);
-  } catch {
-    return false;
-  }
 }

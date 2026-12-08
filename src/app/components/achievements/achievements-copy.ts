@@ -6,6 +6,7 @@ import {
   Seal,
   SealCode,
 } from '../../types/achievements.types';
+import { ONBOARDING_STEPS } from '../onboarding-path/onboarding-path';
 import { SealArt } from './seal';
 
 /**
@@ -110,9 +111,10 @@ interface StepCopy {
   query: Record<string, string> | null;
 }
 
+/** Os nomes dos passos vêm de `ONBOARDING_STEPS`, a fonte única do caminho de 4 passos. */
 export const STEP_COPY: Record<ChecklistItem, StepCopy> = {
   ACCOUNT: {
-    title: '1. Criar sua conta',
+    title: `1. ${ONBOARDING_STEPS[0]}`,
     description: 'Seus dados e os da empresa.',
     hint: null,
     action: null,
@@ -120,7 +122,7 @@ export const STEP_COPY: Record<ChecklistItem, StepCopy> = {
     query: null,
   },
   FIRST_VEHICLE: {
-    title: '2. Cadastrar o 1º carro',
+    title: `2. ${ONBOARDING_STEPS[1]}`,
     description: 'Digite a placa e o resto vem preenchido.',
     hint: null,
     action: 'Cadastrar carro',
@@ -128,7 +130,7 @@ export const STEP_COPY: Record<ChecklistItem, StepCopy> = {
     query: { ativacao: '1' },
   },
   FIRST_DRIVER: {
-    title: '3. Cadastrar o 1º motorista',
+    title: `3. ${ONBOARDING_STEPS[2]}`,
     description: null,
     hint: 'Com o motorista cadastrado, você já cria o aluguel.',
     action: 'Cadastrar motorista',
@@ -136,7 +138,7 @@ export const STEP_COPY: Record<ChecklistItem, StepCopy> = {
     query: null,
   },
   FIRST_RENTAL: {
-    title: '4. Criar o 1º aluguel',
+    title: `4. ${ONBOARDING_STEPS[3]}`,
     description: null,
     hint: null,
     action: 'Criar aluguel',

@@ -12,19 +12,16 @@ import { of, switchMap } from 'rxjs';
 import { RouterLink } from '@angular/router';
 
 import { StatusChip } from '../core/status-chip/status-chip';
-import { ImpersonationService } from '../../services/impersonation.service';
+import { injectAchievementsEnabled } from '../../services/achievements-gate';
 import {
   OnboardingPathService,
   OnboardingPathStatus,
   OnboardingPathVehicle,
 } from '../../services/onboarding-path.service';
-import { SessionService } from '../../services/session.service';
 import { formatPersonName, formatPlate, formatVehicleLabel } from '../../utils/display-format';
 import { OnboardingPathBar } from './onboarding-path-bar';
 import {
-  COMPANY_ACHIEVEMENTS_KEY,
   ONBOARDING_NEXT_STATE_KEY,
-  isFeatureInSession,
   onboardingStepLabel,
   onboardingStepText,
 } from './onboarding-path';
@@ -70,7 +67,7 @@ let nextId = 0;
       @switch (v.kind) {
         @case ('done') {
           <section class="rc-card ob-card" [attr.aria-labelledby]="titleId" data-testid="onboarding-done">
-            @if (achievements) {
+            @if (achievements()) {
               <div class="ob-seal">
                 <svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Selo Primeiro aluguel">
                   <polygon points="32.00,3.50 56.68,17.75 56.68,46.25 32.00,60.50 7.32,46.25 7.32,17.75"
@@ -99,7 +96,7 @@ let nextId = 0;
               label="Comece por aqui"
               valueText="Os 4 passos prontos"
             />
-            @if (achievements) {
+            @if (achievements()) {
               <!-- #selos: a seção de selos das Configurações rola até ela mesma (ramo dos selos). -->
               <a class="ob-lnk" routerLink="/configuracoes" fragment="selos" data-testid="onboarding-seals"
                 >Ver os selos</a
@@ -126,7 +123,7 @@ let nextId = 0;
                 <p class="ob-d">{{ v.description }}</p>
               }
               <a class="ob-btn" [routerLink]="v.link" [queryParams]="v.query" data-testid="onboarding-cta">{{ v.cta }}</a>
-              @if (achievements) {
+              @if (achievements()) {
                 <a class="ob-lnk" routerLink="/dashboard" data-testid="onboarding-steps-link">Ver os 4 passos</a>
               }
             </div>
@@ -161,9 +158,11 @@ export class OnboardingNextStep {
   private readonly armed = computed(() => this.armedByState || this.justSaved());
   private readonly path = inject(OnboardingPathService);
 
-  protected readonly achievements =
-    isFeatureInSession(inject(SessionService).getItem('features'), COMPANY_ACHIEVEMENTS_KEY) &&
-    !inject(ImpersonationService).active();
+  /**
+   * Links "Ver os 4 passos" / "Ver os selos" e o selo do cartão final: a mesma leitura da chave
+   * `COMPANY_ACHIEVEMENTS` do checklist e dos selos (desligada também na sessão de suporte).
+   */
+  protected readonly achievements = injectAchievementsEnabled();
 
   private readonly status = toSignal(
     toObservable(this.armed).pipe(switchMap((on) => (on ? this.path.status() : of(null)))),

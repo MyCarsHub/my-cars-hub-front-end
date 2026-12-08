@@ -2,9 +2,10 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { signal } from '@angular/core';
 import { of } from 'rxjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CompanySettings } from './company-settings';
 import { CompanyService } from '../../services/company.service';
@@ -37,6 +38,38 @@ const STARTER: CompanyAchievements = {
   ],
 };
 
+/** Tudo o que a página pede, menos o roteador (cada bloco monta o seu). */
+function pageProviders(listed: boolean) {
+  return [
+    provideHttpClient(),
+    provideHttpClientTesting(),
+    ApiErrorService,
+    {
+      provide: CompanyService,
+      useValue: { getInfoCompany: vi.fn().mockReturnValue(of(null)), updateCompany: vi.fn() },
+    },
+    {
+      provide: AsaasIntegrationService,
+      useValue: { status: signal(null), loadQuietly: vi.fn() },
+    },
+    { provide: FeatureFlagsService, useValue: { companyAchievements: signal(true) } },
+    {
+      provide: SessionService,
+      useValue: {
+        getItem: (key: string) =>
+          key === 'features' && listed ? JSON.stringify(['COMPANY_ACHIEVEMENTS']) : null,
+        setItem: vi.fn(),
+        getCompanyRoleFromToken: () => 'MANAGER',
+        getCompanyIdFromToken: () => 'c-1',
+      },
+    },
+    {
+      provide: NotificationService,
+      useValue: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn(), push: vi.fn() },
+    },
+  ];
+}
+
 describe('CompanySettings — seção Selos (canvas de 07/12)', () => {
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
@@ -44,35 +77,7 @@ describe('CompanySettings — seção Selos (canvas de 07/12)', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [CompanySettings],
-      providers: [
-        provideRouter([]),
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        ApiErrorService,
-        {
-          provide: CompanyService,
-          useValue: { getInfoCompany: vi.fn().mockReturnValue(of(null)), updateCompany: vi.fn() },
-        },
-        {
-          provide: AsaasIntegrationService,
-          useValue: { status: signal(null), loadQuietly: vi.fn() },
-        },
-        { provide: FeatureFlagsService, useValue: { companyAchievements: signal(true) } },
-        {
-          provide: SessionService,
-          useValue: {
-            getItem: (key: string) =>
-              key === 'features' && listed ? JSON.stringify(['COMPANY_ACHIEVEMENTS']) : null,
-            setItem: vi.fn(),
-            getCompanyRoleFromToken: () => 'MANAGER',
-            getCompanyIdFromToken: () => 'c-1',
-          },
-        },
-        {
-          provide: NotificationService,
-          useValue: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn(), push: vi.fn() },
-        },
-      ],
+      providers: [provideRouter([]), ...pageProviders(listed)],
     });
     const fixture = TestBed.createComponent(CompanySettings);
     fixture.detectChanges();
@@ -141,5 +146,53 @@ describe('CompanySettings — seção Selos (canvas de 07/12)', () => {
     fixture.detectChanges();
     expect(host.querySelector('[data-company-seals]')).toBeNull();
     expect(host.textContent).toContain('Integrações');
+  });
+});
+
+/**
+ * "Ver os selos" (cartão de caminho completo) e "Ver todos" (Dashboard) abrem
+ * `/configuracoes#selos`: a página abre e rola até a seção Selos assim que ela tem dado.
+ */
+describe('CompanySettings — /configuracoes#selos rola até a seção Selos', () => {
+  const scrolled: HTMLElement[] = [];
+
+  beforeEach(() => {
+    scrolled.length = 0;
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolled.push(this);
+    };
+  });
+
+  afterEach(() => {
+    TestBed.inject(HttpTestingController).verify();
+    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+  });
+
+  async function open(url: string) {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'configuracoes', component: CompanySettings }]),
+        ...pageProviders(true),
+      ],
+    });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url);
+    TestBed.inject(HttpTestingController).expectOne(URL).flush(STARTER);
+    harness.detectChanges();
+    TestBed.tick();
+    return harness.routeNativeElement as HTMLElement;
+  }
+
+  it('com #selos: rola até a seção (id="selos"), uma vez', async () => {
+    const host = await open('/configuracoes#selos');
+    const section = host.querySelector('#selos');
+    expect(section?.querySelector('[data-company-seals]')).not.toBeNull();
+    expect(scrolled).toEqual([section]);
+  });
+
+  it('sem fragmento: a página abre no topo, sem rolar', async () => {
+    await open('/configuracoes');
+    expect(scrolled).toEqual([]);
   });
 });
