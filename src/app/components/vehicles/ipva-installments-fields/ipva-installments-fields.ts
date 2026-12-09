@@ -22,6 +22,11 @@ import { IpvaSeriesGroup, MAX_IPVA_SERIES, ipvaSeriesFromGroup } from './ipva-se
 })
 export class IpvaInstallmentsFields {
   readonly group = input.required<IpvaSeriesGroup>();
+  /**
+   * Pinta o `*` dos quatro campos. Quem decide é o formulário dono do grupo, com a mesma
+   * leitura que trava o salvar (ex.: retry com fila pendente não cobra o grupo).
+   */
+  readonly required = input(true);
 
   protected readonly maxInstallments = MAX_IPVA_SERIES;
 
