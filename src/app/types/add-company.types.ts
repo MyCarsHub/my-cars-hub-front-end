@@ -65,19 +65,26 @@ export interface AdditionalCheckoutResponse {
 }
 
 /**
- * `additional` of the invite validate/accept responses: the invite makes the person the OWNER
- * of a company somebody else registered.
+ * `additional` of `POST /v1/invites/validate` and `POST /v1/invites/accept-as-member`: the invite
+ * makes the person the OWNER of a company somebody else registered.
  *
- * `document`, `address` and `inviterName` are NOT in the agreed contract yet; the "Confira a
- * locadora" card shows each row only when the backend sends it (same rule as `inviterName` of
- * `InviteValidateResponse`).
+ * Before the accept (the public landing) the backend sends only what lets the owner recognise
+ * the company: the masked document, city and UF; `companyAddress` is `null` there and comes in
+ * full only in the accept response. `discountPercent` is the discount that holds TODAY (0 once
+ * the creator no longer manages the company), and `discountedPrice` is the matching price.
  */
 export interface InviteAdditionalCompany {
   companyName: string;
   planCode: string;
   discountedPrice: number;
+  /** Who pays, seen from the creator: `ME` = the creator, `OWNER` = the invited owner. */
   payer: AddCompanyPayer;
-  document?: string | null;
-  address?: string | null;
-  inviterName?: string | null;
+  /** The CNPJ with only the last two digits visible, or a masked CPF. */
+  companyDocumentMasked?: string | null;
+  companyCity?: string | null;
+  companyUf?: string | null;
+  /** Full one-line address; only in the accept response. */
+  companyAddress?: string | null;
+  creatorName?: string | null;
+  discountPercent?: number | null;
 }

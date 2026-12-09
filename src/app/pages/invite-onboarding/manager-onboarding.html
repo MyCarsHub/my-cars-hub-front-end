@@ -20,21 +20,21 @@
         <div
           class="mt-4 flex items-center gap-1.5"
           role="progressbar"
-          [attr.aria-valuenow]="displayStep()"
+          [attr.aria-valuenow]="step()"
           aria-valuemin="1"
-          [attr.aria-valuemax]="totalSteps()"
-          [attr.aria-label]="'Passo ' + displayStep() + ' de ' + totalSteps()"
+          [attr.aria-valuemax]="totalSteps"
+          [attr.aria-label]="'Passo ' + step() + ' de ' + totalSteps"
         >
-          @for (n of stepNumbers(); track n) {
+          @for (n of stepNumbers; track n) {
             <div
               class="h-1.5 flex-1 rounded-full transition-colors"
-              [class.bg-primary-500]="n <= displayStep()"
-              [class.bg-surface-strong]="n > displayStep()"
+              [class.bg-primary-500]="n <= step()"
+              [class.bg-surface-strong]="n > step()"
             ></div>
           }
         </div>
         <div class="mt-2 flex items-center justify-between text-sm text-fg-muted">
-          <span>Passo {{ displayStep() }} de {{ totalSteps() }}</span>
+          <span>Passo {{ step() }} de {{ totalSteps }}</span>
           <span>{{ title() }}</span>
         </div>
       }
@@ -67,126 +67,6 @@
     }
 
     @case ('wizard') {
-      @if (stage() !== 'wizard' && additionalView(); as a) {
-      <main class="flex-1 px-4 py-6">
-        <div class="mx-auto w-full max-w-lg flex flex-col gap-4">
-          @if (errorMessage(); as message) {
-            <app-alert-banner variant="error" [message]="message" />
-          }
-          @if (stage() === 'company') {
-            <div data-testid="invite-company-step">
-              <h1 class="text-2xl font-bold text-fg">Confira a locadora</h1>
-              <p class="mt-2 text-sm text-fg-muted">
-                @if (a.inviterName) {
-                  {{ a.inviterName }} cadastrou estes dados. Você corrige depois, em Configurações.
-                } @else {
-                  Você corrige depois, em Configurações.
-                }
-              </p>
-            </div>
-
-            @if (a.document || a.address) {
-              <section class="rounded-2xl bg-surface p-4 flex flex-col gap-3" aria-labelledby="inv-c1">
-                <h2 id="inv-c1" class="text-base font-semibold text-fg">{{ a.companyName }}</h2>
-                @if (a.document) {
-                  <div>
-                    <p class="text-sm text-fg-subtle">CNPJ</p>
-                    <p class="text-base text-fg-body">{{ a.document }}</p>
-                  </div>
-                }
-                @if (a.address) {
-                  <div>
-                    <p class="text-sm text-fg-subtle">Endereço</p>
-                    <p class="text-base text-fg-body">{{ a.address }}</p>
-                  </div>
-                }
-              </section>
-            }
-
-            <section class="rounded-2xl bg-surface p-4 flex flex-col gap-3" aria-labelledby="inv-c2">
-              <h2 id="inv-c2" class="text-base font-semibold text-fg">Quem administra</h2>
-              <div class="flex items-center gap-3">
-                <span class="w-10 h-10 rounded-full shrink-0 flex items-center justify-center text-sm font-semibold bg-primary-500 text-white" aria-hidden="true">{{ ownInitial() }}</span>
-                <span class="flex flex-col min-w-0"><b class="text-base font-semibold text-fg">Você</b><span class="text-sm text-fg-subtle">Dono</span></span>
-              </div>
-              @if (a.inviterName) {
-                <div class="flex items-center gap-3">
-                  <span class="w-10 h-10 rounded-full shrink-0 flex items-center justify-center text-sm font-semibold bg-canvas text-fg-soft" aria-hidden="true">{{ a.inviterName.charAt(0).toUpperCase() }}</span>
-                  <span class="flex flex-col min-w-0"><b class="text-base font-semibold text-fg truncate">{{ a.inviterName }}</b><span class="text-sm text-fg-subtle">Gerenciador</span></span>
-                </div>
-              }
-            </section>
-
-            <section class="rounded-2xl bg-surface p-4 flex flex-col gap-3" aria-labelledby="inv-c3">
-              <h2 id="inv-c3" class="text-base font-semibold text-fg">Assinatura</h2>
-              <div>
-                <p class="text-sm text-fg-subtle">Plano</p>
-                <p class="text-base text-fg-body">{{ a.plan }}</p>
-              </div>
-              @if (ownerPays()) {
-                <div>
-                  <p class="text-sm text-fg-subtle">Você paga</p>
-                  <p class="text-base text-fg-body">{{ a.monthly }}</p>
-                </div>
-                <p class="text-sm text-fg-subtle">
-                  Sem teste grátis: a locadora abre no 1º pagamento, no último passo. A nota fiscal sai no nome da locadora.
-                </p>
-              }
-            </section>
-          } @else {
-            <div data-testid="invite-payment-step">
-              <h1 class="text-2xl font-bold text-fg">Pagamento</h1>
-              <p class="mt-2 text-sm text-fg-muted">
-                Só com cartão. A {{ a.companyName }} abre assim que o pagamento for confirmado.
-              </p>
-            </div>
-            <section class="rounded-2xl bg-surface p-4 flex flex-col gap-3" aria-labelledby="inv-p1">
-              <h2 id="inv-p1" class="text-base font-semibold text-fg">Assinatura</h2>
-              <div><p class="text-sm text-fg-subtle">Plano</p><p class="text-base text-fg-body">{{ a.plan }}</p></div>
-              <div><p class="text-sm text-fg-subtle">Hoje</p><p class="text-base text-fg-body">{{ a.today }}</p></div>
-              <div><p class="text-sm text-fg-subtle">Depois</p><p class="text-base text-fg-body">{{ a.monthly }}</p></div>
-              <div><p class="text-sm text-fg-subtle">Nota fiscal</p><p class="text-base text-fg-body">{{ a.invoice }}</p></div>
-            </section>
-            <p class="flex items-center gap-3 rounded-xl bg-surface px-3.5 py-3 text-sm text-fg-body">
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0 text-primary-600 dark:text-[#FA602E]">
-                <circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" />
-              </svg>
-              <span>O cartão é informado na página segura da Stripe.</span>
-            </p>
-          }
-
-          <div class="flex flex-col gap-2">
-            @if (stage() === 'company') {
-              <button type="button" (click)="confirmCompany()" data-testid="invite-company-accept"
-                class="w-full min-h-12 inline-flex items-center justify-center rounded-xl bg-primary-700 text-white text-base font-semibold px-5 py-3
-                       hover:bg-primary-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-700 focus-visible:ring-offset-2">
-                Aceitar e continuar
-              </button>
-              <button type="button" (click)="declineInvite()" data-testid="invite-decline"
-                class="mx-auto min-h-11 px-3 rounded-lg text-sm font-medium text-fg-subtle hover:text-fg-soft
-                       focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600">
-                Recusar convite
-              </button>
-            } @else {
-              <button type="button" (click)="payWithCard()" [disabled]="paying()" [attr.aria-busy]="paying() ? 'true' : null"
-                data-testid="invite-pay-card"
-                class="w-full min-h-12 inline-flex items-center justify-center gap-2 rounded-xl bg-primary-700 text-white text-base font-semibold px-5 py-3
-                       hover:bg-primary-800 disabled:opacity-60 disabled:cursor-wait focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-700 focus-visible:ring-offset-2">
-                {{ paying() ? 'Abrindo…' : 'Pagar com cartão' }}
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9" /></svg>
-              </button>
-              <button type="button" (click)="backToCompany()" [disabled]="paying()"
-                class="mx-auto min-h-11 px-3 rounded-lg text-sm font-medium text-fg-subtle hover:text-fg-soft
-                       focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600">
-                Voltar
-              </button>
-            }
-          </div>
-        </div>
-      </main>
-      } @else {
       <main class="flex-1 px-4 py-6">
         <div class="mx-auto w-full max-w-lg">
           <!-- Steps 1 and 2 stay in the DOM (only hidden): the controls keep their server-side
@@ -366,17 +246,6 @@
         <div class="mx-auto w-full max-w-lg flex items-center gap-3">
           @switch (step()) {
             @case (1) {
-              @if (additional()) {
-                <button
-                  type="button"
-                  (click)="back()"
-                  class="min-h-12 min-w-11 inline-flex items-center justify-center rounded-xl px-4 py-3
-                         text-base font-semibold text-fg-body hover:bg-surface-sunken
-                         focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
-                >
-                  Voltar
-                </button>
-              }
               <button
                 type="button"
                 (click)="next()"
@@ -429,7 +298,6 @@
           }
         </div>
       </footer>
-      }
     }
   }
 </div>

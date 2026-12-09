@@ -29,3 +29,9 @@ export function planDisplayName(planCode: string | null | undefined): string {
 export function discountWhile(percent: number, who: string): string {
   return `(${percent}% de desconto enquanto ${who} administrar)`;
 }
+
+/** "08/12" for a local ISO date-time ("2026-12-08T13:00:00"); empty for anything else. */
+export function shortDate(iso: string | null | undefined): string {
+  const match = /^\d{4}-(\d{2})-(\d{2})/.exec(iso ?? '');
+  return match ? `${match[2]}/${match[1]}` : '';
+}

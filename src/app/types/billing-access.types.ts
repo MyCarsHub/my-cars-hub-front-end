@@ -23,6 +23,19 @@ import { PlanPeriod } from './billing.types';
  */
 export type AddedCompanyBlockedReason = 'AWAITING_PAYMENT' | 'AWAITING_OWNER_PAYMENT';
 
+/**
+ * The owner invite of an added company, only with `blockedReason = AWAITING_OWNER_PAYMENT`.
+ * `ownerEmail` comes whole only to the person who registered the company; every other member
+ * gets it masked ("jo***@rotasul.com.br"). Dates are local ISO without zone.
+ */
+export interface AddedCompanyAwaitingOwner {
+  ownerEmail: string | null;
+  inviteSentAt: string | null;
+  inviteExpiresAt: string | null;
+  /** The owner refused: the creator should fix the e-mail (a resend answers 409). */
+  ownerDeclined: boolean;
+}
+
 export interface AccessStatusPlan {
   id: string;
   code: string;
@@ -43,4 +56,6 @@ export interface AccessStatus {
   reason: BlockReason | null;
   /** Added company waiting for its first payment; drives the blocking sheet, not the paywall. */
   blockedReason?: AddedCompanyBlockedReason | null;
+  /** Only with `blockedReason = AWAITING_OWNER_PAYMENT`. */
+  additional?: AddedCompanyAwaitingOwner | null;
 }

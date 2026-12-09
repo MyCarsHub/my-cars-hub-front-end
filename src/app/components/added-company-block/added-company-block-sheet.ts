@@ -21,7 +21,7 @@ import { NotificationService } from '../../services/notification.service';
 import { SessionService } from '../../services/session.service';
 import { AddedCompanyBlockedReason } from '../../types/billing-access.types';
 import { AdditionalCompanyPricing } from '../../types/add-company.types';
-import { discountWhile, formatBrl, planDisplayName } from '../../utils/add-company-copy';
+import { discountWhile, formatBrl, planDisplayName, shortDate } from '../../utils/add-company-copy';
 
 const RESEND_FALLBACK = 'Não foi possível reenviar o convite. Tente novamente.';
 const EMAIL_FALLBACK = 'Não foi possível corrigir o e-mail do dono. Tente novamente.';
@@ -70,6 +70,9 @@ const CHECKOUT_FALLBACK = 'Não foi possível iniciar o pagamento. Tente novamen
             <h2 id="added-block-title" class="text-xl font-bold text-fg">{{ title() }}</h2>
             @if (body(); as text) {
               <p class="text-sm leading-[22px] text-fg-muted" data-testid="added-block-body">{{ text }}</p>
+            }
+            @if (inviteDates(); as dates) {
+              <p class="text-sm text-fg-subtle" data-testid="added-block-dates">{{ dates }}</p>
             }
           </div>
 
@@ -130,7 +133,7 @@ const CHECKOUT_FALLBACK = 'Não foi possível iniciar o pagamento. Tente novamen
             </form>
           } @else {
             <div class="flex flex-col gap-2">
-              @if (awaitingOwner()) {
+              @if (canResend()) {
                 <button
                   type="button"
                   (click)="resend()"
@@ -142,7 +145,7 @@ const CHECKOUT_FALLBACK = 'Não foi possível iniciar o pagamento. Tente novamen
                 >
                   {{ busy() ? 'Enviando…' : 'Reenviar convite' }}
                 </button>
-              } @else {
+              } @else if (canPay()) {
                 <button
                   type="button"
                   (click)="pay()"
@@ -164,7 +167,7 @@ const CHECKOUT_FALLBACK = 'Não foi possível iniciar o pagamento. Tente novamen
               >
                 Trocar de empresa
               </button>
-              @if (awaitingOwner()) {
+              @if (canFixEmail()) {
                 <button
                   type="button"
                   (click)="editEmail()"
@@ -197,7 +200,10 @@ export class AddedCompanyBlockSheet implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly editingEmail = signal(false);
   private readonly pricing = signal<AdditionalCompanyPricing[]>([]);
-  private readonly ownerEmail = signal<string | null>(null);
+  /** E-mail from the per-tab note written at creation; access-status' own e-mail wins. */
+  private readonly notedOwnerEmail = signal<string | null>(null);
+  /** Set after "Corrigir o e-mail do dono" saved, until access-status is read again. */
+  private readonly savedOwnerEmail = signal<string | null>(null);
 
   protected readonly emailControl = new FormControl('', {
     nonNullable: true,
@@ -210,18 +216,62 @@ export class AddedCompanyBlockSheet implements OnInit {
 
   protected readonly awaitingOwner = computed(() => this.reason() === 'AWAITING_OWNER_PAYMENT');
   private readonly companyName = computed(() => this.layout.selectedTenant().name);
+  /** `additional` of access-status: the owner invite (only with AWAITING_OWNER_PAYMENT). */
+  private readonly invite = computed(() =>
+    this.awaitingOwner() ? (this.access.status()?.additional ?? null) : null,
+  );
+  private readonly ownerEmail = computed(
+    () => this.savedOwnerEmail() ?? this.invite()?.ownerEmail?.trim() ?? this.notedOwnerEmail(),
+  );
+  private readonly role = computed(() => {
+    this.layout.selectedTenant();
+    return this.session.getCompanyRoleFromToken();
+  });
+  /**
+   * The invited owner, after accepting, is the OWNER of this company; before the accept the only
+   * OWNER is the creator, who is the one person access-status sends the e-mail to unmasked.
+   */
+  private readonly viewerIsOwner = computed(
+    () => this.awaitingOwner() && this.role() === 'OWNER' && !!this.invite()?.ownerEmail?.includes('***'),
+  );
+  /** The creator turns MANAGER when the owner accepts: nothing left to resend or fix. */
+  private readonly ownerAccepted = computed(
+    () => this.awaitingOwner() && (this.viewerIsOwner() || this.role() === 'MANAGER'),
+  );
+  private readonly ownerDeclined = computed(() => this.invite()?.ownerDeclined === true);
+
+  /** A resend after the accept or the refusal answers 409. */
+  protected readonly canResend = computed(
+    () => this.awaitingOwner() && !this.ownerAccepted() && !this.ownerDeclined(),
+  );
+  protected readonly canFixEmail = computed(() => this.awaitingOwner() && !this.ownerAccepted());
+  protected readonly canPay = computed(() => !this.awaitingOwner() || this.viewerIsOwner());
 
   protected readonly title = computed(() =>
-    this.awaitingOwner() ? 'Aguardando o pagamento do dono' : 'Aguardando o pagamento',
+    this.awaitingOwner() && !this.viewerIsOwner() ? 'Aguardando o pagamento do dono' : 'Aguardando o pagamento',
   );
 
   protected readonly body = computed(() => {
-    if (!this.awaitingOwner()) {
+    if (this.canPay()) {
       return 'Só com cartão. A locadora abre assim que o pagamento for confirmado.';
     }
+    if (this.ownerAccepted()) return `A ${this.companyName()} abre quando o dono pagar o 1º mês.`;
     const email = this.ownerEmail();
+    if (this.ownerDeclined()) {
+      return `${email || 'O dono'} recusou o convite. Corrija o e-mail para mandar um convite novo.`;
+    }
     if (!email) return null;
     return `A ${this.companyName()} abre quando ${email} aceitar o convite e pagar o 1º mês.`;
+  });
+
+  /** "Convite enviado em 08/12 · Vale até 15/12", while the invite is still open. */
+  protected readonly inviteDates = computed(() => {
+    if (!this.canResend()) return null;
+    const sent = shortDate(this.invite()?.inviteSentAt);
+    const until = shortDate(this.invite()?.inviteExpiresAt);
+    const parts = [sent ? `Convite enviado em ${sent}` : '', until ? `Vale até ${until}` : ''];
+    const line = parts.filter(Boolean).join(' · ');
+    return line || null;
   });
 
   /** "Pro, pago pelo dono" / "R$ 134,91/mês (10% de desconto enquanto você administrar)". */
@@ -234,13 +284,13 @@ export class AddedCompanyBlockSheet implements OnInit {
     const detail = row
       ? `${formatBrl(price)}/mês ${discountWhile(row.discountPercent, 'você')}`
       : `${formatBrl(price)}/mês`;
-    return { title: this.awaitingOwner() ? `${name}, pago pelo dono` : name, detail };
+    return { title: this.awaitingOwner() && !this.viewerIsOwner() ? `${name}, pago pelo dono` : name, detail };
   });
 
   ngOnInit(): void {
     const companyId = this.companyId();
     const note = this.service.readReturnNote();
-    if (note && note.companyId === companyId) this.ownerEmail.set(note.ownerEmail);
+    if (note && note.companyId === companyId) this.notedOwnerEmail.set(note.ownerEmail);
     this.service
       .pricing()
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -290,7 +340,9 @@ export class AddedCompanyBlockSheet implements OnInit {
     this.service.updateOwnerEmail(companyId, email).subscribe({
       next: () => {
         this.busy.set(false);
-        this.ownerEmail.set(email);
+        this.savedOwnerEmail.set(email);
+        // The new invite clears the refusal and moves the dates: read access-status again.
+        this.access.refresh().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => void 0 });
         const note = this.service.readReturnNote();
         if (note && note.companyId === companyId) {
           this.service.writeReturnNote({ ...note, ownerEmail: email });
@@ -304,7 +356,7 @@ export class AddedCompanyBlockSheet implements OnInit {
     });
   }
 
-  /** Payer ME: the card checkout of this company, in this tab; Stripe brings the person back. */
+  /** The payer (the creator, or the owner who accepted): the card checkout of this company, in this tab; Stripe brings the person back. */
   protected pay(): void {
     const companyId = this.companyId();
     if (!companyId || this.busy()) return;

@@ -4,7 +4,6 @@ import { Observable, map } from 'rxjs';
 
 import { environment } from '../../environments/environment';
 import {
-  InviteAdditionalCompany,
   AdditionalCheckoutResponse,
   AdditionalCompanyPricing,
   CreateAdditionalCompanyRequest,
@@ -21,13 +20,6 @@ const COMPANIES = `${environment.apiUrl}/companies`;
 
 export { ADD_COMPANY_RETURN_KEY } from './add-company-return-note';
 export type { AddCompanyReturnNote } from './add-company-return-note';
-
-/**
- * `additional` of the invite accept, kept from the invite landing to `/convite/cadastro`,
- * whose own `GET /invite-onboarding` does not carry it. Read once when the wizard opens: the
- * sign-in at the end of the wizard clears the session storage.
- */
-export const INVITE_ADDITIONAL_KEY = 'inviteAdditional';
 
 /** HTTP side of "Adicionar locadora". No state: the page and the blocking sheet hold their own. */
 @Injectable({ providedIn: 'root' })
@@ -82,32 +74,5 @@ export class AddCompanyService {
 
   clearReturnNote(): void {
     this.session.removeItem(ADD_COMPANY_RETURN_KEY);
-  }
-
-  writeInviteAdditional(additional: InviteAdditionalCompany | null | undefined): void {
-    if (additional) this.session.setItem(INVITE_ADDITIONAL_KEY, JSON.stringify(additional));
-    else this.session.removeItem(INVITE_ADDITIONAL_KEY);
-  }
-
-  readInviteAdditional(): InviteAdditionalCompany | null {
-    const raw = this.session.getItem(INVITE_ADDITIONAL_KEY);
-    if (!raw) return null;
-    try {
-      const value = JSON.parse(raw) as Partial<InviteAdditionalCompany> | null;
-      if (!value || typeof value.companyName !== 'string' || typeof value.planCode !== 'string') {
-        return null;
-      }
-      return {
-        companyName: value.companyName,
-        planCode: value.planCode,
-        discountedPrice: typeof value.discountedPrice === 'number' ? value.discountedPrice : 0,
-        payer: value.payer === 'OWNER' ? 'OWNER' : 'ME',
-        document: value.document ?? null,
-        address: value.address ?? null,
-        inviterName: value.inviterName ?? null,
-      };
-    } catch {
-      return null;
-    }
   }
 }

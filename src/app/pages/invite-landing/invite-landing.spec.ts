@@ -10,7 +10,8 @@ import { INVITE_JOIN_TIMEOUT_MS, InviteLanding } from './invite-landing';
 import { inviteOnboardingGuard } from '../invite-onboarding/invite-onboarding.guard';
 import { INVITE_RESUME_STATE_KEY, PENDING_INVITE_TOKEN_KEY } from '../invites/invite-session';
 import { authInterceptor } from '../../services/auth.interceptor';
-import { INVITE_ADDITIONAL_KEY } from '../../services/add-company.service';
+import { AddCompanyService } from '../../services/add-company.service';
+import { CHECKOUT_PLAN_CODE_KEY } from '../../services/billing.service';
 import { INVITE_ONBOARDING_TOKEN_KEY } from '../../services/invite-onboarding-token.store';
 import { LoginService } from '../../services/loginService';
 import { environment } from '../../../environments/environment';
@@ -401,29 +402,6 @@ describe('InviteLanding (/convite)', () => {
       expect(sessionStorage.getItem('selectedCompanyId')).toBeNull();
     });
 
-    it('keeps the "additional" of an owner invite (Adicionar locadora) for the "A locadora" step of the wizard', async () => {
-      const additional = { companyName: 'Locadora Rota Sul', planCode: 'PRO', discountedPrice: 134.91, payer: 'OWNER' };
-      await openWithValidate(pending());
-      typeCpf(VALID_CPF);
-      submitForm();
-      acceptRequest().flush({
-        onboardingToken: 'onb-token',
-        role: 'OWNER',
-        roleLabel: 'Dono',
-        companyName: 'Locadora Rota Sul',
-        next: 'MANAGER_ONBOARDING',
-        additional,
-      });
-      await settle();
-      expect(JSON.parse(sessionStorage.getItem(INVITE_ADDITIONAL_KEY) ?? 'null')).toEqual(additional);
-    });
-
-    it('a plain invite leaves no "additional" behind', async () => {
-      sessionStorage.setItem(INVITE_ADDITIONAL_KEY, '{"companyName":"stale"}');
-      await acceptWith('MANAGER_ONBOARDING');
-      expect(sessionStorage.getItem(INVITE_ADDITIONAL_KEY)).toBeNull();
-    });
-
     it('navigates to the manager onboarding and drops the stashed invite token', async () => {
       await acceptWith('MANAGER_ONBOARDING');
 
@@ -797,6 +775,151 @@ describe('InviteLanding (/convite)', () => {
           'Você já faz parte de Locadora Alfa',
         );
       });
+    });
+  });
+
+  /**
+   * Owner invite of a company added through "Adicionar locadora": Google only (the CPF accept
+   * answers 409 for it), "Recusar convite" before the accept, and the card payment after it.
+   */
+  describe('owner invite of an added company', () => {
+    const ADDITIONAL = {
+      companyName: 'Locadora Rota Sul',
+      planCode: 'PRO_MONTHLY_STRIPE',
+      discountedPrice: 134.91,
+      payer: 'OWNER' as const,
+      companyDocumentMasked: '**.***.***/****-81',
+      companyCity: 'Itapevi',
+      companyUf: 'SP',
+      companyAddress: null,
+      creatorName: 'Marcos Silva',
+      discountPercent: 10,
+    };
+    const ownerInvite = (accountKind: 'NEW' | 'EXISTING' = 'NEW') =>
+      pending({
+        companyName: 'Locadora Rota Sul',
+        roleLabel: 'Proprietário',
+        accountKind,
+        email: 'joao@rotasul.com.br',
+        additional: ADDITIONAL,
+      });
+    const declineRequest = () => backend.expectOne(byUrl(`${API}/invites/decline`));
+    const button = (id: string) => dom().querySelector<HTMLButtonElement>(`[data-testid="${id}"]`);
+
+    it('a NEW account is never offered the CPF: only Google, with the hint, and the masked company', async () => {
+      await openWithValidate(ownerInvite('NEW'));
+
+      expect(dom().querySelector('input#invite-cpf')).toBeNull();
+      expect(dom().querySelector('h1')?.textContent).toContain('Confira a locadora');
+      expect(text()).toContain(
+        'Para aceitar, entre com uma conta Google — qualquer e-mail pode virar uma conta Google.',
+      );
+      expect(text()).toContain('Marcos Silva cadastrou a Locadora Rota Sul');
+      expect(dom().querySelector('[data-testid="owner-document"]')?.textContent?.trim()).toBe('**.***.***/****-81');
+      expect(text()).toMatch(/CNPJ\s*\*\*\./);
+      expect(dom().querySelector('[data-testid="owner-address"]')?.textContent?.trim()).toBe('Itapevi/SP');
+      expect(dom().querySelector('[data-testid="owner-monthly"]')?.textContent?.trim()).toBe('R$ 134,91/mês');
+      expect(text()).toContain('(10% de desconto enquanto Marcos Silva administrar)');
+
+      const labels = Array.from(dom().querySelectorAll('button')).map((b) => b.textContent?.trim());
+      expect(labels).toEqual(['Entrar com Google', 'Recusar convite']);
+    });
+
+    it('"Entrar com Google" stashes the token and hands the tab to Google, whatever accountKind says', async () => {
+      await openWithValidate(ownerInvite('NEW'));
+      sessionStorage.removeItem(PENDING_INVITE_TOKEN_KEY);
+      button('owner-accept')!.click();
+      expect(sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY)).toBe('tok-123');
+      expect(loginWithGoogle).toHaveBeenCalledTimes(1);
+      backend.expectNone(byUrl(`${API}/invites/accept`));
+    });
+
+    it('"Recusar convite" POSTs the token in the BODY to /invites/decline and ends on "Convite recusado"', async () => {
+      await openWithValidate(ownerInvite());
+      button('owner-decline')!.click();
+      harness.detectChanges();
+
+      const req = declineRequest();
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({ token: 'tok-123' });
+      expect(req.request.url).not.toContain('tok-123');
+      req.flush(null, { status: 204, statusText: 'No Content' });
+      await settle();
+
+      expect(dom().querySelector('[data-testid="invite-declined"]')).not.toBeNull();
+      expect(text()).toContain('Você não entrou na Locadora Rota Sul.');
+      expect(sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY)).toBeNull();
+    });
+
+    it('a refusal of an invite already accepted shows the "used" screen', async () => {
+      await openWithValidate(ownerInvite());
+      button('owner-decline')!.click();
+      declineRequest().flush(
+        { code: 'INVITE_ALREADY_USED', message: 'x' },
+        { status: 409, statusText: 'Conflict' },
+      );
+      await settle();
+      expect(dom().querySelector('[data-testid="invite-declined"]')).toBeNull();
+      expect(dom().querySelector('[data-testid="invite-owner"]')).toBeNull();
+    });
+
+    it('back from Google: accept-as-member answers ADDITIONAL_COMPANY and the owner who pays lands on "Pagamento"', async () => {
+      const goToCheckout = vi
+        .spyOn(TestBed.inject(AddCompanyService), 'goToCheckout')
+        .mockImplementation(() => undefined);
+      sessionStorage.setItem('token', jwt({ sub: 'u1', exp: 4_000_000_000 }));
+      sessionStorage.setItem(PENDING_INVITE_TOKEN_KEY, 'tok-123');
+      await open('/convite', { [INVITE_RESUME_STATE_KEY]: true });
+      validateRequest().flush(ownerInvite('NEW'));
+      await settle();
+
+      backend.expectOne(byUrl(`${API}/invites/accept-as-member`)).flush({
+        accessToken: jwt({ companyId: 'co-new', role: 'OWNER', exp: 4_000_000_000 }),
+        role: 'OWNER',
+        roleLabel: 'Proprietário',
+        companyName: 'Locadora Rota Sul',
+        next: 'ADDITIONAL_COMPANY',
+        additional: {
+          ...ADDITIONAL,
+          companyAddress: 'Avenida Rio Branco, 1200, Galpão 2 – Centro – Itapevi/SP – CEP 06653-020',
+        },
+      });
+      await settle();
+
+      expect(dom().querySelector('[data-testid="invite-owner-payment"]')).not.toBeNull();
+      expect(dom().querySelector('[data-testid="owner-payment-address"]')?.textContent?.trim()).toBe(
+        'Avenida Rio Branco, 1200, Galpão 2 – Centro – Itapevi/SP – CEP 06653-020',
+      );
+      expect(text()).toContain('No nome da locadora: CNPJ **.***.***/****-81');
+      expect(sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY)).toBeNull();
+      expect(text()).not.toMatch(/pix/i);
+
+      button('owner-pay-card')!.click();
+      harness.detectChanges();
+      const req = backend.expectOne(byUrl(`${API}/companies/co-new/additional/checkout`));
+      expect(req.request.method).toBe('POST');
+      req.flush({ checkoutUrl: 'https://checkout.stripe.com/c/pay/cs_owner' });
+      expect(goToCheckout).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/cs_owner');
+      expect(sessionStorage.getItem(CHECKOUT_PLAN_CODE_KEY)).toBe('PRO_MONTHLY_STRIPE');
+    });
+
+    it('ADDITIONAL_COMPANY when the creator pays: straight into the app', async () => {
+      sessionStorage.setItem('token', jwt({ sub: 'u1', exp: 4_000_000_000 }));
+      sessionStorage.setItem(PENDING_INVITE_TOKEN_KEY, 'tok-123');
+      await open('/convite', { [INVITE_RESUME_STATE_KEY]: true });
+      validateRequest().flush(ownerInvite('EXISTING'));
+      await settle();
+
+      backend.expectOne(byUrl(`${API}/invites/accept-as-member`)).flush({
+        accessToken: jwt({ companyId: 'co-new', role: 'OWNER', exp: 4_000_000_000 }),
+        role: 'OWNER',
+        roleLabel: 'Proprietário',
+        companyName: 'Locadora Rota Sul',
+        next: 'ADDITIONAL_COMPANY',
+        additional: { ...ADDITIONAL, payer: 'ME' },
+      });
+      await settle();
+      expect(router.url).toBe('/dashboard');
     });
   });
 });
