@@ -297,11 +297,13 @@ export function rentedHero(
   };
 }
 
-/** O carro parado: pátio, oficina ou inativo. Sempre laranja, nunca cinza. */
+/** O carro parado: pátio, oficina, inativo ou sinistro. Sempre laranja, nunca cinza. */
 export interface IdleHero {
   readonly kind: 'idle';
   readonly label: string;
   readonly big: string;
+  /** Só no Sinistro: o que foi escrito em "O que aconteceu?", mostrado entre aspas. */
+  readonly quote?: string | null;
   readonly line: string;
   readonly action: {
     readonly label: string;
@@ -361,6 +363,8 @@ export function idleHero(
           query: null,
         },
       };
+    case 'SINISTRO':
+      return sinistroHero(rentals, null);
     case 'INACTIVE':
       return {
         kind: 'idle',
@@ -409,6 +413,44 @@ export function idleHero(
       };
     }
   }
+}
+
+/** O registro em Sinistros que explica o status: o aberto mais recente do carro. */
+export interface SinistroRecord {
+  /** `description` do registro; nula ou vazia quando não há o que citar. */
+  readonly note: string | null;
+  /** ISO date-time; o encerramento grava o dia escolhido ao meio-dia. */
+  readonly occurredAt: string;
+  readonly rentalId: string | null;
+}
+
+/**
+ * O texto que o servidor grava quando "O que aconteceu?" vem vazio. Ele não foi escrito por
+ * ninguém, então não aparece entre aspas como se fosse a fala do operador.
+ */
+export const SINISTRO_DEFAULT_DESCRIPTION = 'Sinistro registrado ao encerrar o aluguel.';
+
+/**
+ * O carro em Sinistro (prancha SinDetalhe, 09/12). Sem registro aberto (status trocado à mão,
+ * ou a leitura falhou) sobra a frase de como sair dele; sem aluguel no registro, sem botão.
+ */
+export function sinistroHero(rentals: IdleRentals, record: SinistroRecord | null): IdleHero {
+  const note = record?.note?.trim() ?? '';
+  const since = record
+    ? record.rentalId
+      ? `Desde ${fullDate(record.occurredAt.slice(0, 10))}, quando o aluguel foi encerrado. `
+      : `Desde ${fullDate(record.occurredAt.slice(0, 10))}. `
+    : '';
+  return {
+    kind: 'idle',
+    label: 'Sinistro',
+    big: 'Fora da frota',
+    quote: note && note !== SINISTRO_DEFAULT_DESCRIPTION ? note : null,
+    line: `${since}Não aparece no Novo aluguel até você liberar em Ações.${rentalsNote(rentals)}`,
+    action: record?.rentalId
+      ? { label: 'Ver aluguel', icon: 'key', link: ['/alugueis', record.rentalId], query: null }
+      : null,
+  };
 }
 
 /** A reserva que vem primeiro: a lista vem por criação, não pela data do aluguel. */

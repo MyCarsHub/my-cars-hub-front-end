@@ -484,6 +484,16 @@
                         class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">
                         Editar
                       </a>
+                      @if (canRelease(vehicle)) {
+                        <button
+                          type="button"
+                          role="menuitem"
+                          [disabled]="transitioningId() === vehicle.id"
+                          (click)="transitionStatus(vehicle, 'AVAILABLE', $event)"
+                          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-emerald-800 dark:text-emerald-200 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 min-h-[44px] disabled:opacity-50 text-left">
+                          Liberar para aluguel
+                        </button>
+                      }
                       @if (canGoMaintenance(vehicle)) {
                         <button
                           type="button"

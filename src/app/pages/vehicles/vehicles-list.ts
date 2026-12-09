@@ -416,7 +416,19 @@ export class VehiclesList implements OnInit {
   }
 
   protected canGoMaintenance(vehicle: VehicleListItem): boolean {
-    return vehicle.status === 'AVAILABLE' || vehicle.status === 'INACTIVE';
+    return (
+      vehicle.status === 'AVAILABLE' ||
+      vehicle.status === 'INACTIVE' ||
+      vehicle.status === 'SINISTRO'
+    );
+  }
+
+  /**
+   * Sair do Sinistro tem nome próprio e vem primeiro no ⋮ (prancha SinLista, 09/12): é a
+   * pergunta que o operador vem responder. O destino é o mesmo de "Marcar disponível".
+   */
+  protected canRelease(vehicle: VehicleListItem): boolean {
+    return vehicle.status === 'SINISTRO';
   }
 
   protected canGoAvailable(vehicle: VehicleListItem): boolean {
@@ -424,7 +436,11 @@ export class VehiclesList implements OnInit {
   }
 
   protected canGoInactive(vehicle: VehicleListItem): boolean {
-    return vehicle.status === 'AVAILABLE' || vehicle.status === 'MAINTENANCE';
+    return (
+      vehicle.status === 'AVAILABLE' ||
+      vehicle.status === 'MAINTENANCE' ||
+      vehicle.status === 'SINISTRO'
+    );
   }
 
   protected transitionStatus(

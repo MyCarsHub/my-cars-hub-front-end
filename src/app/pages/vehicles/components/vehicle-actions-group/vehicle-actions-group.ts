@@ -34,7 +34,7 @@ export const SOLD_LOCK_HINT = 'Desfaça a venda para alterar';
         >
           <span class="tile" aria-hidden="true"><app-vehicle-icon name="check" /></span>
           <span class="t">
-            <b>Marcar disponível</b>
+            <b>{{ availableLabel() }}</b>
             @if (lockReason()) { <small>{{ soldHint }}</small> }
           </span>
           @if (!lockReason()) { <app-list-chevron /> }
@@ -108,8 +108,13 @@ export class VehicleActionsGroup {
 
   protected readonly canGoAvailable = computed(() => {
     const s = this.status();
-    return s === 'MAINTENANCE' || s === 'INACTIVE';
+    return s === 'MAINTENANCE' || s === 'INACTIVE' || s === 'SINISTRO';
   });
+
+  /** Do Sinistro o carro volta "para aluguel": é a frase da prancha SinDetalhe (09/12). */
+  protected readonly availableLabel = computed(() =>
+    this.status() === 'SINISTRO' ? 'Liberar para aluguel' : 'Marcar disponível',
+  );
 
   protected readonly statusLock = computed(
     () => this.lockReason() ?? (this.status() === 'RENTED' ? RENTED_LOCK_REASON : null),

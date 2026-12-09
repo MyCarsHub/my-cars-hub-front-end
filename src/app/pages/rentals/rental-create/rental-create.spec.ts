@@ -1332,6 +1332,25 @@ describe('RentalCreate — Novo aluguel em uma página', () => {
       expect(byId('vehicle-veh-1')!.getAttribute('aria-disabled')).not.toBe('true');
     });
 
+    it('lista de veículos: em Sinistro aparece apagado com o motivo "Sinistro" (prancha SinPicker)', async () => {
+      vehiclesList = () =>
+        of({
+          content: [
+            { ...VEHICLES[0], status: 'AVAILABLE' },
+            { id: 'veh-s', plate: 'GHT3D91', brand: 'Renault', model: 'Kwid', sold: false, status: 'SINISTRO' },
+          ],
+          page: 0,
+          size: 500,
+          total: 2,
+        });
+      await mount();
+      byId<HTMLButtonElement>('vehicle')!.click();
+      await render();
+      expect(byId('vehicle-veh-s')!.getAttribute('aria-disabled')).toBe('true');
+      expect(byId('vehicle-veh-s')!.textContent).toContain('Sinistro');
+      expect(byId('vehicle-veh-1')!.getAttribute('aria-disabled')).not.toBe('true');
+    });
+
     it('sem data de início não pergunta; com motorista, veículo e início, mostra o aviso de cada um com "Completar"', async () => {
       readiness.mockReturnValue(of({ missing: MISSING }));
       await mount();

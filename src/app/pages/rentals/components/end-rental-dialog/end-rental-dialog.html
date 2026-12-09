@@ -274,6 +274,62 @@
           </p>
         </div>
 
+        <!--
+          Como o carro fica (prancha SinFim, 09/12). Entre o porquê e o dinheiro: quando →
+          por quê → carro → caução → consequências. Abre sempre em "Disponível", que é o que
+          o encerramento fazia antes desta pergunta.
+        -->
+        <fieldset class="space-y-2" data-testid="vehicle-outcome">
+          <legend class="block text-sm font-medium text-fg-soft mb-1.5">Como o carro fica?</legend>
+          @for (opt of vehicleOutcomeOptions; track opt.value) {
+            <label
+              class="flex items-start gap-3 rounded-lg border border-edge bg-surface px-3 py-2 cursor-pointer"
+              [class.ring-2]="vehicleOutcome() === opt.value"
+              [class.ring-primary-400]="vehicleOutcome() === opt.value"
+              [class.border-primary-400]="vehicleOutcome() === opt.value"
+            >
+              <input
+                type="radio"
+                name="vehicle-outcome"
+                [value]="opt.value"
+                [checked]="vehicleOutcome() === opt.value"
+                (change)="onVehicleOutcomeChange(opt.value)"
+                [disabled]="busy()"
+                class="mt-1 accent-primary-500"
+              />
+              <span class="flex-1 min-w-0">
+                <span class="block text-sm font-medium text-fg-body">{{ opt.title }}</span>
+                <span class="block text-xs text-fg-subtle">{{ opt.description }}</span>
+              </span>
+            </label>
+          }
+        </fieldset>
+
+        @if (isSinistro()) {
+          <div>
+            <label for="end-sinistro-note" class="block text-sm font-medium text-fg-soft mb-1.5">
+              O que aconteceu? (opcional)
+            </label>
+            <!-- text-base: abaixo de 16px o iOS dá zoom no campo. -->
+            <textarea
+              id="end-sinistro-note"
+              rows="2"
+              [attr.maxlength]="sinistroNoteMax"
+              [value]="sinistroNote()"
+              (input)="onSinistroNoteInput($event)"
+              [disabled]="busy()"
+              aria-describedby="end-sinistro-note-hint"
+              placeholder="Ex.: pegou fogo no motor na rodovia."
+              class="w-full bg-surface-muted border border-edge-field rounded-xl px-4 py-3 text-base text-fg-body
+                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400
+                     focus-visible:border-primary-400 transition-colors disabled:opacity-60 resize-none"
+            ></textarea>
+            <p id="end-sinistro-note-hint" class="mt-1 text-[11px] text-fg-faint text-right tabular-nums">
+              {{ sinistroNote().length }}/{{ sinistroNoteMax }}
+            </p>
+          </div>
+        }
+
         <!-- Devolução da caução -->
         @if (showRefundSection()) {
           <div class="rounded-xl border border-edge bg-surface-muted/60 p-3 sm:p-4 space-y-3">
@@ -458,8 +514,9 @@
           </label>
         }
 
-        <p class="text-xs text-fg-subtle border-t border-edge-soft pt-3">
+        <p class="text-xs text-fg-subtle border-t border-edge-soft pt-3" data-testid="end-preview">
           {{ previewLabel() }}
+          <b class="font-semibold text-fg-soft">{{ vehicleOutcomePhrase() }}</b>
         </p>
       </div>
 

@@ -24,7 +24,9 @@ import {
 import {
   CaucaoRefundMethod,
   CaucaoRefundPayload,
+  EndRentalVehicleOutcome,
   RentalResponseDto,
+  SINISTRO_NOTE_MAX,
 } from '../../../../types/rental.types';
 import { nowHhMmInBusinessTz, todayInBusinessTz } from '../../../../utils/business-clock';
 
@@ -43,9 +45,62 @@ export interface EndRentalDialogPayload {
   caucaoRefund?: CaucaoRefundPayload;
   /** Opt-in: apagar também no Asaas as cobranças vencidas e não pagas. */
   removeOverdueCharges: boolean;
+  /** "Como o carro fica?". `AVAILABLE` é o comportamento de antes desta pergunta. */
+  vehicleOutcome: EndRentalVehicleOutcome;
+  /** "O que aconteceu?": só com `SINISTRO`, e só quando escrito. */
+  sinistroNote?: string;
 }
 
 export type EndRentalIntent = 'complete' | 'cancel';
+
+/**
+ * O pedaço do corpo de complete/cancel que diz como o carro fica. `AVAILABLE` não viaja:
+ * ausente é o padrão do servidor, e o pedido de quem não mexeu na pergunta fica igual ao
+ * de antes dela.
+ */
+export function vehicleOutcomeFields(
+  event: Pick<EndRentalDialogPayload, 'vehicleOutcome' | 'sinistroNote'>,
+): { vehicleOutcome?: EndRentalVehicleOutcome; sinistroNote?: string } {
+  // Ausente também é o padrão: um chamador antigo que não conhece a pergunta não muda nada.
+  if (!event.vehicleOutcome || event.vehicleOutcome === 'AVAILABLE') return {};
+  const fields: { vehicleOutcome: EndRentalVehicleOutcome; sinistroNote?: string } = {
+    vehicleOutcome: event.vehicleOutcome,
+  };
+  if (event.vehicleOutcome === 'SINISTRO' && event.sinistroNote) {
+    fields.sinistroNote = event.sinistroNote;
+  }
+  return fields;
+}
+
+/** As três respostas de "Como o carro fica?", na ordem da prancha SinFim (09/12). */
+export const VEHICLE_OUTCOME_OPTIONS: ReadonlyArray<{
+  value: EndRentalVehicleOutcome;
+  title: string;
+  description: string;
+}> = [
+  {
+    value: 'AVAILABLE',
+    title: 'Disponível',
+    description: 'Volta para a lista e pode ser alugado de novo.',
+  },
+  {
+    value: 'MAINTENANCE',
+    title: 'Em manutenção',
+    description: 'Fica fora dos aluguéis até você liberar.',
+  },
+  {
+    value: 'SINISTRO',
+    title: 'Sinistro (fogo, roubo, batida)',
+    description: 'Fica bloqueado até você liberar na página do carro.',
+  },
+];
+
+/** O fim da frase do rodapé: o operador lê o destino do carro antes de confirmar. */
+const VEHICLE_OUTCOME_PHRASE: Record<EndRentalVehicleOutcome, string> = {
+  AVAILABLE: '· o carro fica disponível.',
+  MAINTENANCE: '· o carro vai para manutenção.',
+  SINISTRO: '· o carro fica em Sinistro.',
+};
 
 /**
  * Estado real da caução no encerramento. Deriva do que o backend consegue
@@ -176,6 +231,16 @@ export class EndRentalDialog {
   protected readonly refundAmountCents = signal<number>(0);
   /** Opt-in destrutivo — sempre reaberto desmarcado (ver `effect` no construtor). */
   protected readonly removeOverdueCharges = signal<boolean>(false);
+  /** Sempre reaberto em `AVAILABLE`: é o que o encerramento fazia antes da pergunta. */
+  protected readonly vehicleOutcome = signal<EndRentalVehicleOutcome>('AVAILABLE');
+  protected readonly sinistroNote = signal<string>('');
+
+  protected readonly vehicleOutcomeOptions = VEHICLE_OUTCOME_OPTIONS;
+  protected readonly sinistroNoteMax = SINISTRO_NOTE_MAX;
+  protected readonly isSinistro = computed(() => this.vehicleOutcome() === 'SINISTRO');
+  protected readonly vehicleOutcomePhrase = computed(
+    () => VEHICLE_OUTCOME_PHRASE[this.vehicleOutcome()],
+  );
 
   protected readonly minDate = computed(() => this.rental().startDate);
   protected readonly maxDate = computed(() => this.today());
@@ -511,6 +576,8 @@ export class EndRentalDialog {
         this.returnTime.set(nowHhMmInBusinessTz());
         this.reason.set('');
         this.removeOverdueCharges.set(false);
+        this.vehicleOutcome.set('AVAILABLE');
+        this.sinistroNote.set('');
         // O "ciente" nunca sobrevive a uma reabertura: o valor pode ter mudado.
         this.overdueAck.set(false);
         this.overdueBlindAck.set(false);
@@ -588,6 +655,15 @@ export class EndRentalDialog {
     this.reason.set(value.slice(0, 500));
   }
 
+  protected onVehicleOutcomeChange(outcome: EndRentalVehicleOutcome): void {
+    this.vehicleOutcome.set(outcome);
+  }
+
+  protected onSinistroNoteInput(event: Event): void {
+    const value = (event.target as HTMLTextAreaElement).value;
+    this.sinistroNote.set(value.slice(0, SINISTRO_NOTE_MAX));
+  }
+
   protected onRemoveOverdueToggle(event: Event): void {
     this.removeOverdueCharges.set((event.target as HTMLInputElement).checked);
   }
@@ -616,7 +692,11 @@ export class EndRentalDialog {
     const payload: EndRentalDialogPayload = {
       date: chosen,
       removeOverdueCharges: this.allowRemoveOverdue() && this.removeOverdueCharges(),
+      vehicleOutcome: this.vehicleOutcome(),
     };
+    // A nota escrita e depois abandonada (troca para outra opção) não viaja.
+    const note = this.sinistroNote().trim();
+    if (this.isSinistro() && note.length > 0) payload.sinistroNote = note;
     // Mesmíssimo `computed` que alimentou a prévia — é o que garante que o valor
     // cobrado seja o valor mostrado.
     if (this.isComplete()) {
