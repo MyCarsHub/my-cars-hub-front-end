@@ -1,6 +1,7 @@
 import { RedirectFunction, Router, Routes } from '@angular/router';
 import { authGuard } from './services/auth-guard';
 import { roleGuard } from './services/role.guard';
+import { billingRoleGuard } from './pages/billing/billing-role.guard';
 import { openDueAlertsGuard } from './components/notification-bell/open-due-alerts.guard';
 import { adminGuard } from './services/admin.guard';
 import { capabilityGuard } from './services/admin-capability.guard';
@@ -173,6 +174,15 @@ export const routes: Routes = [
                     import('./pages/onboarding/onboarding-container').then(
                         (m) => m.OnboardingContainer
                     ),
+            },
+            {
+                // "Adicionar locadora" (canvas 08/12): fora do `billingAccessGuard` de propósito,
+                // para quem está numa locadora bloqueada também poder adicionar outra.
+                path: 'adicionar-locadora',
+                canActivate: [onboardingGuard, roleGuard(['OWNER', 'MANAGER'])],
+                loadComponent: () =>
+                    import('./pages/add-company/add-company').then((m) => m.AddCompany),
+                data: { pageTitle: 'Adicionar locadora' },
             },
             {
                 path: '',
@@ -942,7 +952,7 @@ export const routes: Routes = [
                     },
                     {
                         path: 'billing',
-                        canActivate: [roleGuard(['OWNER'])],
+                        canActivate: [billingRoleGuard],
                         children: [
                             {
                                 path: '',

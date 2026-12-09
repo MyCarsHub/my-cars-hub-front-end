@@ -1,13 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { signal } from '@angular/core';
-import { NEVER, of } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BillingSuccess } from './billing-success';
 import { BillingService } from '../../../services/billing.service';
 import { BillingAccessService } from '../../../services/billing-access.service';
 import { SessionService } from '../../../services/session.service';
+import { CompanySelectionService } from '../../../services/company-selection.service';
+import { LayoutStore } from '../../../components/core/layouts/layout.store';
 import { SubscriptionResponse } from '../../../types/billing.types';
 
 const sub = (over: Partial<SubscriptionResponse>): SubscriptionResponse => ({
@@ -47,6 +49,12 @@ describe('BillingSuccess', () => {
   let router: { navigate: ReturnType<typeof vi.fn> };
   /** Mutable per test — read lazily by the ActivatedRoute stub below. */
   let queryParams: Record<string, string>;
+  let selection: { select: ReturnType<typeof vi.fn>; refreshCompaniesFromMe: ReturnType<typeof vi.fn> };
+  let layout: {
+    refreshTenants: ReturnType<typeof vi.fn>;
+    tenants: () => { id: string; name: string; role: string; initial: string }[];
+    enterCreatedCompany: ReturnType<typeof vi.fn>;
+  };
 
   const build = (): Probe =>
     TestBed.createComponent(BillingSuccess).componentInstance as unknown as Probe;
@@ -61,6 +69,18 @@ describe('BillingSuccess', () => {
       loadSubscription: vi.fn(() => of(subscriptionSignal())),
     };
     access = { invalidate: vi.fn(), refresh: vi.fn(() => of(null)), isBlocked: () => false };
+    selection = {
+      select: vi.fn(() => {
+        store['selectedCompanyId'] = 'co-new';
+        return of('tok');
+      }),
+      refreshCompaniesFromMe: vi.fn(() => of(null)),
+    };
+    layout = {
+      refreshTenants: vi.fn(),
+      tenants: () => [{ id: 'co-new', name: 'Locadora Rota Sul', role: 'MANAGER', initial: 'L' }],
+      enterCreatedCompany: vi.fn(),
+    };
     // `events` / `createUrlTree` / `serializeUrl` are what `routerLink` in the
     // success template needs when the view actually renders.
     router = {
@@ -74,6 +94,8 @@ describe('BillingSuccess', () => {
       providers: [
         { provide: BillingService, useValue: billing },
         { provide: BillingAccessService, useValue: access },
+        { provide: CompanySelectionService, useValue: selection },
+        { provide: LayoutStore, useValue: layout },
         { provide: Router, useValue: router },
         {
           provide: ActivatedRoute,
@@ -91,6 +113,7 @@ describe('BillingSuccess', () => {
             getItem: vi.fn((k: string) => store[k] ?? null),
             setItem: vi.fn((k: string, v: string) => void (store[k] = v)),
             removeItem: vi.fn((k: string) => void delete store[k]),
+            getCompanyRoleFromToken: vi.fn(() => 'MANAGER'),
           },
         },
       ],
@@ -99,6 +122,55 @@ describe('BillingSuccess', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  describe('back from an added company checkout (company=<id>)', () => {
+    it('in another company: switches to the paid one first, then reads ITS subscription', () => {
+      store['selectedCompanyId'] = 'co-old';
+      queryParams = { plan: 'PRO_MONTHLY_STRIPE', company: 'co-new' };
+      subscriptionSignal.set(sub({ status: 'ACTIVE', planCode: 'PRO_MONTHLY_STRIPE' }));
+
+      const c = build();
+      c.ngOnInit();
+
+      expect(selection.select).toHaveBeenCalledWith('co-new');
+      expect(layout.enterCreatedCompany).toHaveBeenCalledWith(
+        { id: 'co-new', name: 'Locadora Rota Sul', role: 'MANAGER', initial: 'L' },
+        false,
+      );
+      expect(selection.select.mock.invocationCallOrder[0]).toBeLessThan(
+        billing.loadSubscription.mock.invocationCallOrder[0],
+      );
+      expect(c.state()).toBe('active');
+      c.ngOnDestroy();
+    });
+
+    it('a failed switch never polls: the other company could look paid', () => {
+      store['selectedCompanyId'] = 'co-old';
+      queryParams = { plan: 'PRO_MONTHLY_STRIPE', company: 'co-new' };
+      selection.select.mockReturnValue(throwError(() => new Error('403')));
+      subscriptionSignal.set(sub({ status: 'ACTIVE', planCode: 'PRO_MONTHLY_STRIPE' }));
+
+      const c = build();
+      c.ngOnInit();
+
+      expect(billing.loadSubscription).not.toHaveBeenCalled();
+      expect(c.state()).toBe('unknown');
+      c.ngOnDestroy();
+    });
+
+    it('already in the paid company: no switch', () => {
+      store['selectedCompanyId'] = 'co-new';
+      queryParams = { plan: 'PRO_MONTHLY_STRIPE', company: 'co-new' };
+      subscriptionSignal.set(sub({ status: 'ACTIVE', planCode: 'PRO_MONTHLY_STRIPE' }));
+
+      const c = build();
+      c.ngOnInit();
+
+      expect(selection.select).not.toHaveBeenCalled();
+      expect(billing.loadSubscription).toHaveBeenCalled();
+      c.ngOnDestroy();
+    });
   });
 
   // ---------------------------------------------------------------------------
@@ -152,6 +224,49 @@ describe('BillingSuccess', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/dashboard']);
 
     c.ngOnDestroy();
+  });
+
+  // ---------------------------------------------------------------------------
+  // Adicionar locadora (canvas 08/12, artboard 6b): back from the card checkout, the session
+  // is already in the new company and the page says so instead of bouncing to the dashboard.
+  // ---------------------------------------------------------------------------
+
+  it('back from the checkout of an ADDED company: "Agora você está na …", no auto-redirect', () => {
+    queryParams['plan'] = 'PRO_MONTHLY_STRIPE';
+    store['selectedCompanyId'] = 'co-new';
+    store['addCompanyReturn'] = JSON.stringify({
+      companyId: 'co-new',
+      companyName: 'Locadora Rota Sul',
+      previousCompanyName: 'Locadora Exemplo',
+      ownerEmail: null,
+    });
+    subscriptionSignal.set(sub({ status: 'ACTIVE', planCode: 'PRO_MONTHLY_STRIPE', planName: 'Pro' }));
+
+    const fixture = TestBed.createComponent(BillingSuccess);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.textContent).toContain('Seu plano Pro está ativo na Locadora Rota Sul.');
+    expect(el.querySelector('[data-testid="added-company-now-in"]')?.textContent).toContain(
+      'Agora você está na Locadora Rota Sul',
+    );
+    expect(el.textContent).toContain('Para voltar à Locadora Exemplo, abra Suas empresas no menu.');
+    expect(router.navigate).not.toHaveBeenCalledWith(['/dashboard']);
+    expect(store['addCompanyReturn']).toBeUndefined();
+    fixture.destroy();
+  });
+
+  it('a note of ANOTHER company does not change the page', () => {
+    queryParams['plan'] = 'PRO_MONTHLY_STRIPE';
+    store['selectedCompanyId'] = 'co-a';
+    store['addCompanyReturn'] = JSON.stringify({ companyId: 'co-new', companyName: 'X', previousCompanyName: '' });
+    subscriptionSignal.set(sub({ status: 'ACTIVE', planCode: 'PRO_MONTHLY_STRIPE', planName: 'Pro' }));
+
+    const fixture = TestBed.createComponent(BillingSuccess);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="added-company-now-in"]')).toBeNull();
+    expect(router.navigate).toHaveBeenCalledWith(['/dashboard']);
+    fixture.destroy();
   });
 
   it('recovers from the timeout state through the same escape hatch', () => {

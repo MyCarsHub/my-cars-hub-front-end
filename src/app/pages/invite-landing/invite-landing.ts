@@ -24,6 +24,9 @@ import {
   inviteFlowErrorCode,
 } from '../../services/invite-flow-errors';
 import { InviteOnboardingTokenStore } from '../../services/invite-onboarding-token.store';
+import { AddCompanyService } from '../../services/add-company.service';
+import { ApiErrorService } from '../../services/api-error.service';
+import { CHECKOUT_PLAN_CODE_KEY } from '../../services/billing.service';
 import { LoginService } from '../../services/loginService';
 import { SessionService } from '../../services/session.service';
 import { homeRouteForRole } from '../../utils/home-route';
@@ -31,6 +34,8 @@ import {
   InviteAcceptAsMemberResponse,
   InviteValidateResponse,
 } from '../../types/invite-flow.types';
+import { InviteAdditionalCompany } from '../../types/add-company.types';
+import { discountWhile, formatBrl, planCapLabel, planDisplayName } from '../../utils/add-company-copy';
 import { applyMaskedDocumentInput, cpfShapeValidator, maskCpf, normalizeCpf } from '../../utils/document-mask';
 import { cpfValidator } from '../../utils/validators/cpf.validator';
 import { INVITE_RESUME_STATE_KEY, PENDING_INVITE_TOKEN_KEY } from '../invites/invite-session';
@@ -54,6 +59,9 @@ export const INVITE_VALIDATE_TIMEOUT_MS = 15_000;
 const SLOW_COPY =
   'A resposta demorou mais do que o esperado. Confira sua conexão e tente de novo.';
 
+const CHECKOUT_FALLBACK = 'Não foi possível iniciar o pagamento. Tente novamente.';
+const DECLINE_FALLBACK = 'Não foi possível recusar o convite. Tente novamente.';
+
 const ONBOARDING_PATH = '/convite/cadastro';
 const APP_PATH = '/dashboard';
 
@@ -61,6 +69,9 @@ type LandingView =
   | 'loading'
   | 'form'
   | 'existing'
+  | 'owner'
+  | 'owner-payment'
+  | 'declined'
   | 'joining'
   | 'linked'
   | 'expired'
@@ -88,6 +99,11 @@ const sameEmail = (a: string | null | undefined, b: string | null | undefined): 
  *  4. Existing account: "Aceitar convite" is the first action. A tab already signed in as the
  *     invitee goes straight to `accept-as-member`; otherwise Google login comes AFTER the
  *     click, `OauthSuccess` returns here with the resume flag and the page finishes on its own.
+ *  5. Owner invite of a company added through "Adicionar locadora" (`validate.additional`):
+ *     Google only, whatever `accountKind` says (the CPF accept answers 409 for it). "Confira a
+ *     locadora" shows the masked data with "Recusar convite" (`POST /invites/decline`, only
+ *     possible BEFORE the accept); `accept-as-member` answers `ADDITIONAL_COMPANY`, and when the
+ *     owner pays, the page ends on "Pagamento" (card checkout).
  */
 @Component({
   selector: 'app-invite-landing',
@@ -114,6 +130,8 @@ export class InviteLanding implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly loginService = inject(LoginService);
   private readonly onboardingToken = inject(InviteOnboardingTokenStore);
+  private readonly addCompany = inject(AddCompanyService);
+  private readonly apiErrors = inject(ApiErrorService);
 
   private token = '';
   private joinWatchdog: ReturnType<typeof setTimeout> | null = null;
@@ -146,6 +164,39 @@ export class InviteLanding implements OnInit {
   protected readonly roleLabel = computed(() => this.details()?.roleLabel ?? '');
   protected readonly inviterName = computed(() => this.details()?.inviterName?.trim() ?? '');
   protected readonly inviteeEmail = computed(() => this.details()?.email?.trim() ?? '');
+
+  /** Owner invite: the landing's `additional`, then the accept's (with the full address). */
+  protected readonly additional = signal<InviteAdditionalCompany | null>(null);
+  protected readonly busy = signal(false);
+  protected readonly actionError = signal<string | null>(null);
+  /** This tab already holds the invitee's own session: the button accepts, no Google step. */
+  protected readonly signedInAsInvitee = signal(false);
+  protected readonly ownerPays = computed(() => this.additional()?.payer === 'OWNER');
+
+  /** Rows of "Confira a locadora" and "Pagamento"; each optional row renders only when sent. */
+  protected readonly ownerView = computed(() => {
+    const a = this.additional();
+    if (!a) return null;
+    const name = planDisplayName(a.planCode);
+    const cap = planCapLabel(a.planCode);
+    const doc = a.companyDocumentMasked?.trim() || null;
+    const creator = a.creatorName?.trim() || null;
+    const place = [a.companyCity?.trim(), a.companyUf?.trim()].filter(Boolean).join('/');
+    const percent = a.discountPercent ?? 0;
+    return {
+      companyName: a.companyName,
+      documentLabel: doc && doc.includes('/') ? 'CNPJ' : 'CPF',
+      document: doc,
+      address: a.companyAddress?.trim() || place || null,
+      creatorName: creator,
+      creatorInitial: creator ? creator.charAt(0).toUpperCase() : '',
+      plan: cap ? `${name} · ${cap}` : name,
+      monthly: `${formatBrl(a.discountedPrice)}/mês`,
+      today: formatBrl(a.discountedPrice),
+      discount: percent > 0 && creator ? discountWhile(percent, creator) : null,
+      invoice: doc && doc.includes('/') ? `No nome da locadora: CNPJ ${doc}` : 'No nome da locadora',
+    };
+  });
 
   protected readonly cpf = new FormControl('', {
     nonNullable: true,
@@ -266,6 +317,55 @@ export class InviteLanding implements OnInit {
     this.document.defaultView?.location.assign(this.linkedTarget());
   }
 
+  /** "Recusar convite" (owner invite, before the accept): cancels it and tells the creator. */
+  protected declineInvite(): void {
+    if (this.busy() || this.redirecting()) return;
+    this.busy.set(true);
+    this.actionError.set(null);
+    this.pending = this.flow.decline(this.token).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.session.removeItem(PENDING_INVITE_TOKEN_KEY);
+        this.view.set('declined');
+      },
+      error: (err: unknown) => {
+        this.busy.set(false);
+        if (this.changeScreenFor(err)) return;
+        this.actionError.set(this.apiErrors.messageFor(err, DECLINE_FALLBACK));
+      },
+    });
+  }
+
+  /** "Pagar com cartão": the card checkout of the company the session now belongs to. */
+  protected payWithCard(): void {
+    const companyId = this.session.getCompanyIdFromToken();
+    if (this.busy() || !companyId) return;
+    this.busy.set(true);
+    this.actionError.set(null);
+    this.pending = this.addCompany.checkout(companyId).subscribe({
+      next: (url) => {
+        if (!url) {
+          this.busy.set(false);
+          this.actionError.set(CHECKOUT_FALLBACK);
+          return;
+        }
+        const planCode = this.additional()?.planCode;
+        if (planCode) this.session.setItem(CHECKOUT_PLAN_CODE_KEY, planCode);
+        this.addCompany.goToCheckout(url);
+      },
+      error: (err: unknown) => {
+        this.busy.set(false);
+        this.actionError.set(this.apiErrors.messageFor(err, CHECKOUT_FALLBACK));
+      },
+    });
+  }
+
+  /** "Agora não" on "Pagamento": into the app, whose waiting sheet offers the payment again. */
+  protected payLater(): void {
+    if (this.busy()) return;
+    this.goTo(APP_PATH);
+  }
+
   private validate(): void {
     this.pending?.unsubscribe();
     this.view.set('loading');
@@ -300,6 +400,19 @@ export class InviteLanding implements OnInit {
         return;
       case 'PENDING':
         break;
+    }
+
+    // Owner invite of an added company: never the CPF form (`/accept` answers 409 for it).
+    const owner = details.additional ?? null;
+    this.additional.set(owner);
+    if (owner) {
+      if (this.resumed && this.session.getToken()) {
+        this.joinAsMember();
+        return;
+      }
+      this.signedInAsInvitee.set(this.sessionIsTheInvitee());
+      this.view.set('owner');
+      return;
     }
 
     if (details.accountKind !== 'EXISTING') {
@@ -367,6 +480,19 @@ export class InviteLanding implements OnInit {
 
       this.flow.signIn(response.accessToken, { name: response.companyName, role: response.role });
       this.memberReady = true;
+
+      if (response.next === 'ADDITIONAL_COMPANY') {
+        this.session.removeItem(PENDING_INVITE_TOKEN_KEY);
+        if (response.additional) this.additional.set(response.additional);
+        if (this.ownerPays()) {
+          // The company opens on the 1st payment, and the owner is the one who pays.
+          this.clearJoinWatchdog();
+          this.view.set('owner-payment');
+          return;
+        }
+        this.goTo(APP_PATH);
+        return;
+      }
       // The role the invite granted decides where the app opens: a driver lands on his own
       // panel instead of being bounced off /dashboard with an "exclusive area" notice.
       this.goTo(response.role === 'DRIVER' ? homeRouteForRole(response.role) : APP_PATH);

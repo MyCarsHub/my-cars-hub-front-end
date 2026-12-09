@@ -24,10 +24,12 @@ function jwt(payload: Record<string, unknown>): string {
  */
 describe('billingAccessGuard', () => {
   let blocked: boolean;
+  let added: string | null;
 
   beforeEach(() => {
     sessionStorage.clear();
     blocked = true;
+    added = null;
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -38,6 +40,7 @@ describe('billingAccessGuard', () => {
             load: () => of(null),
             isBlocked: () => blocked,
             reason: () => 'TRIAL_EXPIRED',
+            blockedReason: () => added,
           },
         },
       ],
@@ -71,6 +74,15 @@ describe('billingAccessGuard', () => {
     sessionStorage.setItem('token', jwt({ exp: 4_000_000_000 }));
     expect(run('/dashboard')).toBe(true);
   });
+
+  it.each(['AWAITING_PAYMENT', 'AWAITING_OWNER_PAYMENT'])(
+    'an added company waiting for its 1st payment (%s) keeps even the OWNER in place: the shell sheet blocks, not /billing',
+    (reason) => {
+      added = reason;
+      as('OWNER');
+      expect(run('/dashboard')).toBe(true);
+    },
+  );
 
   it('lets everybody through when the company is not blocked', () => {
     blocked = false;

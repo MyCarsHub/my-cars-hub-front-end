@@ -34,6 +34,9 @@ export const billingAccessGuard: CanActivateChildFn = (_route, state) => {
   }
 
   const decide = () => {
+    // Added company waiting for its first payment: the shell's waiting sheet blocks the app;
+    // `/billing` would offer the plans checkout, not the one this company was created with.
+    if (access.blockedReason() !== null) return true;
     if (!access.isBlocked()) return true;
     if (isAllowlisted(state.url)) return true;
     /*

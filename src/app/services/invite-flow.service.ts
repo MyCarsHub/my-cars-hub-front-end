@@ -61,6 +61,14 @@ export class InviteFlowService {
   }
 
   /** `GET /v1/invite-onboarding` - the interceptor attaches the onboarding token. */
+  /**
+   * Owner invite of an added company: "Recusar convite". Public and blind to Authorization; the
+   * token goes in the BODY, never in the URL (audit 29/11). 204, also when repeated.
+   */
+  decline(token: string): Observable<void> {
+    return this.http.post<void>(`${INVITES}/decline`, { token }, { context: owned() });
+  }
+
   loadOnboarding(): Observable<InviteOnboardingContext> {
     return this.http.get<InviteOnboardingContext>(ONBOARDING, { context: owned() });
   }
