@@ -16,7 +16,10 @@ import {
   CHECKOUT_PLAN_CODE_KEY,
 } from '../../../services/billing.service';
 import { BillingAccessService } from '../../../services/billing-access.service';
+import { CompanySelectionService } from '../../../services/company-selection.service';
 import { SessionService } from '../../../services/session.service';
+import { LayoutStore } from '../../../components/core/layouts/layout.store';
+import { switchMap } from 'rxjs';
 import { SubscriptionResponse } from '../../../types/billing.types';
 import {
   ADD_COMPANY_RETURN_KEY,
@@ -66,6 +69,8 @@ const UNCONFIRMED_MIN_ELAPSED_MS = 15000;
  * still comes from the backend subscription read below.
  */
 const PLAN_QUERY_PARAM = 'plan';
+/** `success_url` of an added company's checkout: `/billing/success?plan=…&company=<id>`. */
+export const COMPANY_QUERY_PARAM = 'company';
 
 @Component({
   selector: 'app-billing-success',
@@ -80,6 +85,8 @@ export class BillingSuccess implements OnInit, OnDestroy {
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly companySelection = inject(CompanySelectionService);
+  private readonly layout = inject(LayoutStore);
 
   protected readonly state = signal<State>('polling');
   /**
@@ -105,6 +112,45 @@ export class BillingSuccess implements OnInit, OnDestroy {
   private firstUnconfirmedAt: number | null = null;
 
   ngOnInit(): void {
+    const company = this.route.snapshot.queryParamMap.get(COMPANY_QUERY_PARAM)?.trim() ?? '';
+    if (company && company !== this.session.getItem('selectedCompanyId')) {
+      this.enterPaidCompany(company);
+      return;
+    }
+    this.begin();
+  }
+
+  /**
+   * Back from an added company's checkout while the session is in another company: become the
+   * paid company first (`/auth/select-company`, then the list), so the subscription read below
+   * is ITS subscription. A failed switch never polls: the other company's subscription could
+   * look like this payment.
+   */
+  private enterPaidCompany(companyId: string): void {
+    this.companySelection
+      .select(companyId)
+      .pipe(switchMap(() => this.companySelection.refreshCompaniesFromMe()))
+      .subscribe({
+        next: () => {
+          this.layout.refreshTenants();
+          const known = this.layout.tenants().find((t) => t.id === companyId);
+          const name = known?.name ?? '';
+          this.layout.enterCreatedCompany(
+            {
+              id: companyId,
+              name,
+              role: this.session.getCompanyRoleFromToken() ?? known?.role ?? '',
+              initial: name ? name.charAt(0).toUpperCase() : 'C',
+            },
+            false,
+          );
+          this.begin();
+        },
+        error: () => this.state.set('unknown'),
+      });
+  }
+
+  private begin(): void {
     const note = parseAddCompanyReturnNote(this.session.getItem(ADD_COMPANY_RETURN_KEY));
     if (note && note.companyId === this.session.getItem('selectedCompanyId')) {
       this.addedCompany.set(note);

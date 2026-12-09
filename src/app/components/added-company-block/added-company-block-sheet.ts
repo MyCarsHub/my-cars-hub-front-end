@@ -216,10 +216,15 @@ export class AddedCompanyBlockSheet implements OnInit {
 
   protected readonly awaitingOwner = computed(() => this.reason() === 'AWAITING_OWNER_PAYMENT');
   private readonly companyName = computed(() => this.layout.selectedTenant().name);
-  /** `additional` of access-status: the owner invite (only with AWAITING_OWNER_PAYMENT). */
-  private readonly invite = computed(() =>
-    this.awaitingOwner() ? (this.access.status()?.additional ?? null) : null,
-  );
+  /** `additional` of access-status: who pays, and the owner invite (AWAITING_OWNER_PAYMENT). */
+  private readonly info = computed(() => this.access.status()?.additional ?? null);
+  private readonly invite = computed(() => (this.awaitingOwner() ? this.info() : null));
+  /** `viewerPays` of access-status; `null` when the backend did not send it. */
+  private readonly viewerPaysFlag = computed(() => {
+    const flag = this.info()?.viewerPays;
+    return typeof flag === 'boolean' ? flag : null;
+  });
+  private readonly payerName = computed(() => this.info()?.payerName?.trim() || null);
   private readonly ownerEmail = computed(
     () => this.savedOwnerEmail() ?? this.invite()?.ownerEmail?.trim() ?? this.notedOwnerEmail(),
   );
@@ -231,9 +236,12 @@ export class AddedCompanyBlockSheet implements OnInit {
    * The invited owner, after accepting, is the OWNER of this company; before the accept the only
    * OWNER is the creator, who is the one person access-status sends the e-mail to unmasked.
    */
-  private readonly viewerIsOwner = computed(
-    () => this.awaitingOwner() && this.role() === 'OWNER' && !!this.invite()?.ownerEmail?.includes('***'),
-  );
+  private readonly viewerIsOwner = computed(() => {
+    if (!this.awaitingOwner()) return false;
+    const flag = this.viewerPaysFlag();
+    if (flag !== null) return flag;
+    return this.role() === 'OWNER' && !!this.invite()?.ownerEmail?.includes('***');
+  });
   /** The creator turns MANAGER when the owner accepts: nothing left to resend or fix. */
   private readonly ownerAccepted = computed(
     () => this.awaitingOwner() && (this.viewerIsOwner() || this.role() === 'MANAGER'),
@@ -245,15 +253,26 @@ export class AddedCompanyBlockSheet implements OnInit {
     () => this.awaitingOwner() && !this.ownerAccepted() && !this.ownerDeclined(),
   );
   protected readonly canFixEmail = computed(() => this.awaitingOwner() && !this.ownerAccepted());
-  protected readonly canPay = computed(() => !this.awaitingOwner() || this.viewerIsOwner());
+  /** Only the payer gets a checkout (anyone else: 404). `viewerPays` decides when sent. */
+  protected readonly canPay = computed(() => {
+    const flag = this.viewerPaysFlag();
+    if (flag !== null) return flag;
+    return !this.awaitingOwner() || this.viewerIsOwner();
+  });
 
-  protected readonly title = computed(() =>
-    this.awaitingOwner() && !this.viewerIsOwner() ? 'Aguardando o pagamento do dono' : 'Aguardando o pagamento',
-  );
+  protected readonly title = computed(() => {
+    if (this.canPay()) return 'Aguardando o pagamento';
+    const payer = this.payerName();
+    if (payer) return `Aguardando o pagamento por ${payer}`;
+    return this.awaitingOwner() ? 'Aguardando o pagamento do dono' : 'Aguardando o pagamento';
+  });
 
   protected readonly body = computed(() => {
     if (this.canPay()) {
       return 'Só com cartão. A locadora abre assim que o pagamento for confirmado.';
+    }
+    if (!this.awaitingOwner()) {
+      return `A ${this.companyName()} abre quando ${this.payerName() ?? 'quem cadastrou'} pagar o 1º mês.`;
     }
     if (this.ownerAccepted()) return `A ${this.companyName()} abre quando o dono pagar o 1º mês.`;
     const email = this.ownerEmail();
@@ -284,7 +303,7 @@ export class AddedCompanyBlockSheet implements OnInit {
     const detail = row
       ? `${formatBrl(price)}/mês ${discountWhile(row.discountPercent, 'você')}`
       : `${formatBrl(price)}/mês`;
-    return { title: this.awaitingOwner() && !this.viewerIsOwner() ? `${name}, pago pelo dono` : name, detail };
+    return { title: this.awaitingOwner() && !this.canPay() ? `${name}, pago pelo dono` : name, detail };
   });
 
   ngOnInit(): void {

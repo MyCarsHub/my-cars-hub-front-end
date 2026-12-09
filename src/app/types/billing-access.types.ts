@@ -24,16 +24,25 @@ import { PlanPeriod } from './billing.types';
 export type AddedCompanyBlockedReason = 'AWAITING_PAYMENT' | 'AWAITING_OWNER_PAYMENT';
 
 /**
- * The owner invite of an added company, only with `blockedReason = AWAITING_OWNER_PAYMENT`.
+ * `additional` of access-status for an added company waiting for its 1st payment. The invite
+ * fields (`ownerEmail`, dates, `ownerDeclined`) only with `blockedReason = AWAITING_OWNER_PAYMENT`;
+ * `viewerPays` and `payerName` with either reason.
  * `ownerEmail` comes whole only to the person who registered the company; every other member
  * gets it masked ("jo***@rotasul.com.br"). Dates are local ISO without zone.
  */
 export interface AddedCompanyAwaitingOwner {
-  ownerEmail: string | null;
-  inviteSentAt: string | null;
-  inviteExpiresAt: string | null;
+  ownerEmail?: string | null;
+  inviteSentAt?: string | null;
+  inviteExpiresAt?: string | null;
   /** The owner refused: the creator should fix the e-mail (a resend answers 409). */
-  ownerDeclined: boolean;
+  ownerDeclined?: boolean;
+  /**
+   * The person reading is the one who pays (only they get a checkout; anyone else gets 404).
+   * Absent on a backend that does not send it yet: the sheet then infers it.
+   */
+  viewerPays?: boolean;
+  /** Who pays, for "Aguardando o pagamento por …". */
+  payerName?: string | null;
 }
 
 export interface AccessStatusPlan {
@@ -56,6 +65,6 @@ export interface AccessStatus {
   reason: BlockReason | null;
   /** Added company waiting for its first payment; drives the blocking sheet, not the paywall. */
   blockedReason?: AddedCompanyBlockedReason | null;
-  /** Only with `blockedReason = AWAITING_OWNER_PAYMENT`. */
+  /** Only while an added company waits for its 1st payment (`blockedReason` set). */
   additional?: AddedCompanyAwaitingOwner | null;
 }

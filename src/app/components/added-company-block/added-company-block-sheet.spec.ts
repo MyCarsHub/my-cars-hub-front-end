@@ -185,6 +185,42 @@ describe('AddedCompanyBlockSheet', () => {
       expect(goToCheckout).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/cs_o');
     });
 
+    it('viewerPays false (I am not the payer): no "Pagar com cartão", and the payer is named', async () => {
+      await mount('AWAITING_PAYMENT', {
+        role: 'OWNER',
+        status: { additional: { viewerPays: false, payerName: 'Marcos Silva' } },
+      });
+      expect(host().querySelector('h2')?.textContent?.trim()).toBe('Aguardando o pagamento por Marcos Silva');
+      expect(text()).toContain('A Locadora Rota Sul abre quando Marcos Silva pagar o 1º mês.');
+      expect(host().querySelector('[data-testid="pay-card"]')).toBeNull();
+      expect(host().querySelector('[data-testid="resend-invite"]')).toBeNull();
+      expect(host().querySelector('[data-testid="switch-company"]')).not.toBeNull();
+    });
+
+    it('viewerPays false while the owner invite is open: the creator keeps the invite actions', async () => {
+      await mount('AWAITING_OWNER_PAYMENT', {
+        role: 'OWNER',
+        status: invite({ viewerPays: false, payerName: 'joao@rotasul.com.br' }),
+      });
+      expect(host().querySelector('h2')?.textContent?.trim()).toBe(
+        'Aguardando o pagamento por joao@rotasul.com.br',
+      );
+      expect(host().querySelector('[data-testid="pay-card"]')).toBeNull();
+      expect(host().querySelector('[data-testid="resend-invite"]')).not.toBeNull();
+      expect(host().querySelector('[data-testid="fix-owner-email"]')).not.toBeNull();
+    });
+
+    it('viewerPays true wins over the e-mail inference: the owner who accepted pays', async () => {
+      await mount('AWAITING_OWNER_PAYMENT', {
+        role: 'OWNER',
+        status: invite({ viewerPays: true, payerName: 'João Souza' }),
+      });
+      expect(host().querySelector('h2')?.textContent?.trim()).toBe('Aguardando o pagamento');
+      expect(host().querySelector('[data-testid="pay-card"]')).not.toBeNull();
+      expect(host().querySelector('[data-testid="resend-invite"]')).toBeNull();
+      expect(host().querySelector('[data-testid="fix-owner-email"]')).toBeNull();
+    });
+
     it('the creator after the owner accepted (now MANAGER): waits, with nothing to resend or fix', async () => {
       await mount('AWAITING_OWNER_PAYMENT', { role: 'MANAGER', status: invite() });
       expect(text()).toContain('A Locadora Rota Sul abre quando o dono pagar o 1º mês.');
