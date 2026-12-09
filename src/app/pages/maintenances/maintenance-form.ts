@@ -71,6 +71,9 @@ import {
 } from '../../utils/ptbr-number';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PlatePipe } from '../../pipes/plate.pipe';
+import { SearchSelect, SearchSelectOption } from '../../components/search-select/search-select';
+import { formatPlate, formatVehicleLabel } from '../../utils/display-format';
+import { resolveValidationMessage } from '../../services/validation-messages';
 
 /** Uma linha de peça do `FormArray`. */
 type ItemGroup = FormGroup<{
@@ -213,6 +216,7 @@ function hodometerValidator(required: boolean): ValidatorFn {
     FieldControl,
     PendingDocumentsBlock,
     PaidByField,
+    SearchSelect,
   ],
   templateUrl: './maintenance-form.html',
   // Cartões das telas de criação (`rc-page`, `rc-card`, `rc-ch`, `rc-cb`), como no Novo motorista.
@@ -381,6 +385,43 @@ export class MaintenanceForm implements OnInit {
       ) && this.readBreakdown().totalCents >= 0;
     return createProgress(progressDone([vehicleAndDate, work, values], PROGRESS_PREFILLED));
   });
+
+  /**
+   * Veículo na criação: a mesma lista com busca do Novo aluguel (placa + modelo), em vez do
+   * `<select>` nativo que no iPhone abre a roda do iOS. Na edição o veículo fica travado e o
+   * template mantém o `<select>` desabilitado.
+   */
+  protected readonly vehicleOptions = computed<SearchSelectOption[]>(() =>
+    this.vehicles().map((v) => ({
+      id: v.id,
+      title: formatPlate(v.plate),
+      subtitle: formatVehicleLabel(v.brand, v.model),
+    })),
+  );
+
+  protected readonly vehicleIdValue = computed(() => {
+    this.formEvents();
+    return this.form.controls.vehicleId.value;
+  });
+
+  /** Mesma regra do `app-form-field`: o erro só aparece depois de tocado ou alterado. */
+  protected readonly vehicleError = computed<string | null>(() => {
+    this.formEvents();
+    const ctrl = this.form.controls.vehicleId;
+    if (!ctrl.touched && !ctrl.dirty) return null;
+    return resolveValidationMessage(ctrl.errors, this.vehicleMessages);
+  });
+
+  protected onVehicleChange(id: string): void {
+    const ctrl = this.form.controls.vehicleId;
+    ctrl.setValue(id);
+    ctrl.markAsDirty();
+  }
+
+  /** Fechar a lista marca o campo como visitado (o erro de obrigatório passa a valer). */
+  protected onVehicleClosed(): void {
+    this.form.controls.vehicleId.markAsTouched();
+  }
 
   /** Espelha o status escolhido para o template reagir sem lógica inline. */
   protected readonly currentStatus = signal<MaintenanceStatus>('SCHEDULED');
