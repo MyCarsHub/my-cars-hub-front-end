@@ -42,6 +42,7 @@ let queryDriverId: string | null = null;
 let preflight: Mock;
 let chargePreview: Mock;
 let createSpy: Mock;
+let readiness: Mock;
 let contactOk = true;
 let asaasConnected = false;
 let templateGet: () => Observable<unknown> = () => EMPTY;
@@ -87,7 +88,7 @@ function providers(): unknown[] {
     },
     { provide: VehiclesService, useValue: { list: (p: Record<string, unknown>) => vehiclesList(p) } },
     { provide: DriverService, useValue: { list: (p: Record<string, unknown>) => driversList(p) } },
-    { provide: RentalService, useValue: { preflight, chargePreview, create: createSpy } },
+    { provide: RentalService, useValue: { preflight, chargePreview, create: createSpy, readiness } },
     {
       provide: AsaasIntegrationService,
       useValue: { status: signal(asaasConnected ? { connected: true } : null), load: () => asaasLoad() },
@@ -111,6 +112,7 @@ beforeEach(() => {
   preflight = vi.fn(() => of({ ok: true, issues: [], warnings: [], limits: null }));
   chargePreview = vi.fn(() => of(SERVER_PREVIEW));
   createSpy = vi.fn(() => of({ id: 'novo', chargeSync: null }));
+  readiness = vi.fn(() => of({ missing: [] }));
   contactOk = true;
   asaasConnected = false;
   templateGet = () => EMPTY;
@@ -201,12 +203,14 @@ describe('RentalCreate — Novo aluguel em uma página', () => {
     ]);
   });
 
-  it('card 1: motorista com avatar de iniciais; suspenso e carro vendido não aparecem', async () => {
+  it('card 1: motorista com avatar de iniciais; suspenso apagado com o motivo; carro vendido não aparece', async () => {
     await mount();
     byId<HTMLButtonElement>('driver')!.click();
     await render();
     expect(byId('driver-drv-1')!.textContent).toContain('CS');
-    expect(byId('driver-drv-3')).toBeNull();
+    // Trava no aluguel (08/12): o suspenso fica na lista, apagado, com "Suspenso".
+    expect(byId('driver-drv-3')!.getAttribute('aria-disabled')).toBe('true');
+    expect(byId('driver-drv-3')!.textContent).toContain('Suspenso');
     await render();
     byId<HTMLButtonElement>('vehicle')!.click();
     await render();
@@ -1296,6 +1300,226 @@ describe('RentalCreate — Novo aluguel em uma página', () => {
       TestBed.resetTestingModule();
       await mount();
       expect(byId('until-minimum')!.getAttribute('aria-checked')).toBe('true');
+    });
+  });
+  // ================================================================ trava no aluguel (08/12)
+  describe('trava no aluguel: faltam dados do motorista/veículo', () => {
+    const MISSING = [
+      { subject: 'DRIVER', id: 'drv-2', field: 'CNH_EXPIRED', reason: 'EXPIRED', usedBy: 'ALWAYS', detail: '2026-11-10' },
+      { subject: 'DRIVER', id: 'drv-2', field: 'ADDRESS', reason: 'MISSING', usedBy: 'CONTRACT', detail: null },
+      { subject: 'VEHICLE', id: 'veh-1', field: 'RENAVAM', reason: 'MISSING', usedBy: 'CONTRACT', detail: null },
+    ];
+    const card1 = (): string => el().querySelector('app-rc-driver-vehicle')!.textContent ?? '';
+
+    it('lista de veículos: em manutenção e inativo apagados com o motivo real', async () => {
+      vehiclesList = () =>
+        of({
+          content: [
+            { ...VEHICLES[0], status: 'AVAILABLE' },
+            { id: 'veh-m', plate: 'FKL2B34', brand: 'Fiat', model: 'Mobi', sold: false, status: 'MAINTENANCE' },
+            { id: 'veh-i', plate: 'QWE9C87', brand: 'Hyundai', model: 'HB20', sold: false, status: 'INACTIVE' },
+          ],
+          page: 0,
+          size: 500,
+          total: 3,
+        });
+      await mount();
+      byId<HTMLButtonElement>('vehicle')!.click();
+      await render();
+      expect(byId('vehicle-veh-m')!.getAttribute('aria-disabled')).toBe('true');
+      expect(byId('vehicle-veh-m')!.textContent).toContain('Em manutenção');
+      expect(byId('vehicle-veh-i')!.textContent).toContain('Inativo');
+      expect(byId('vehicle-veh-1')!.getAttribute('aria-disabled')).not.toBe('true');
+    });
+
+    it('sem data de início não pergunta; com motorista, veículo e início, mostra o aviso de cada um com "Completar"', async () => {
+      readiness.mockReturnValue(of({ missing: MISSING }));
+      await mount();
+      patch({ driverId: 'drv-2', vehicleId: 'veh-1' });
+      await render();
+      expect(readiness).not.toHaveBeenCalled();
+      patch({ startDate: '2026-11-24' });
+      await render();
+      expect(readiness).toHaveBeenLastCalledWith({ driverId: 'drv-2', vehicleId: 'veh-1', start: '2026-11-24', contractMode: 'MANUAL' });
+      expect(byId('driver-missing')!.textContent).toContain(
+        'Faltam dados do motorista: CNH vencida em 10/11/2026, endereço (usado no contrato)',
+      );
+      expect(byId('vehicle-missing')!.textContent).toContain('Faltam dados do veículo: RENAVAM (usado no contrato)');
+      const driverLink = byId<HTMLAnchorElement>('driver-complete')!;
+      expect(driverLink.textContent?.trim()).toBe('Completar');
+      expect(driverLink.getAttribute('aria-label')).toBe('Completar os dados do motorista');
+      expect(driverLink.getAttribute('href')).toBe('/motoristas/drv-2/editar?abrir=cnh&voltar=%2Falugueis%2Fnovo');
+      expect(byId<HTMLAnchorElement>('vehicle-complete')!.getAttribute('href')).toBe(
+        '/veiculos/veh-1/editar?abrir=renavam&voltar=%2Falugueis%2Fnovo',
+      );
+      // A escolha fica; não é o "não está livre".
+      expect(cmp()['form'].controls.driverId.value).toBe('drv-2');
+      expect(card1()).not.toContain('não está livre');
+    });
+
+    it('o modo do contrato vai junto: "Você envia o PDF" pede MANUAL; o modelo pede AUTO de novo', async () => {
+      await mount();
+      patch({ driverId: 'drv-2', startDate: '2026-11-24', useContractTemplate: false });
+      await render();
+      expect(readiness).toHaveBeenLastCalledWith(expect.objectContaining({ driverId: 'drv-2', contractMode: 'MANUAL' }));
+      patch({ useContractTemplate: true });
+      await render();
+      expect(readiness).toHaveBeenLastCalledWith(expect.objectContaining({ driverId: 'drv-2', contractMode: 'AUTO' }));
+    });
+
+    it('card 1 com dado faltando não conta como pronto na barra; sem falta, conta', async () => {
+      readiness.mockReturnValue(of({ missing: MISSING }));
+      await mount();
+      patch({ driverId: 'drv-2', vehicleId: 'veh-1', startDate: '2026-11-24', endDate: '2026-12-22' });
+      await render();
+      // Só o card 2 conta; o card 1 continua sendo a etapa atual.
+      expect(byId('create-progress')!.textContent).toContain('Etapa 1 de 8');
+      expect(byId('create-progress')!.textContent).toContain('12% concluído');
+      readiness.mockReturnValue(of({ missing: [] }));
+      patch({ vehicleId: 'veh-2' });
+      await render();
+      expect(byId('driver-missing')).toBeNull();
+      expect(byId('create-progress')!.textContent).toContain('25% concluído');
+    });
+
+    it('campo desconhecido: rótulo genérico, nunca quebra', async () => {
+      readiness.mockReturnValue(
+        of({ missing: [{ subject: 'DRIVER', id: 'drv-2', field: 'SOMETHING_NEW', reason: 'MISSING', usedBy: 'CONTRACT', detail: null }] }),
+      );
+      await mount();
+      patch({ driverId: 'drv-2', startDate: '2026-11-24' });
+      await render();
+      expect(byId('driver-missing')!.textContent).toContain('Faltam dados do motorista: outro dado do cadastro (usado no contrato)');
+    });
+
+    it('a busca do que falta falhou: nenhum aviso, nenhum toast', async () => {
+      readiness.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      await mount();
+      patch({ driverId: 'drv-2', startDate: '2026-11-24' });
+      await render();
+      expect(byId('driver-missing')).toBeNull();
+    });
+
+    it('motorista com cadastro incompleto fora da lista de livres: escolhível, não "não está livre"', async () => {
+      const incomplete = { id: 'drv-4', name: 'Marcos Lima', status: 'AVAILABLE', registrationStatus: 'PENDING_ONBOARDING' };
+      driversList = (params) =>
+        of({ content: params['availableForRental'] ? [DRIVERS[0], DRIVERS[1]] : [...DRIVERS, incomplete], page: 0, size: 500, total: 4 });
+      await mount();
+      patch({ driverId: 'drv-4', startDate: '2026-11-24', endDate: '2026-12-22' });
+      await render();
+      expect(cmp()['form'].controls.driverId.value).toBe('drv-4');
+      expect(card1()).not.toContain('não está livre nessas datas');
+      byId<HTMLButtonElement>('driver')!.click();
+      await render();
+      expect(byId('driver-drv-4')!.getAttribute('aria-disabled')).not.toBe('true');
+    });
+
+    it('rascunho com motorista suspenso: a escolha cai com o motivo certo', async () => {
+      sessionStorage.setItem('id', 'u1');
+      sessionStorage.setItem('selectedCompanyId', 'c1');
+      sessionStorage.setItem('rentalCreateDraft:u1:c1', JSON.stringify({ v: 1, form: { driverId: 'drv-3' }, parts: [], selected: [], selectedFreq: 'WEEKLY' }));
+      await mount();
+      expect(byId('draft-restored')!.textContent).toContain('Continuamos de onde você parou.');
+      expect(cmp()['form'].controls.driverId.value).toBe('');
+      expect(card1()).toContain('O motorista escolhido está suspenso. Escolha outro.');
+      expect(card1()).not.toContain('não está livre nessas datas');
+    });
+
+    it('rascunho volta depois do "Completar": "Continuamos de onde você parou" e a escolha mantida', async () => {
+      sessionStorage.setItem('id', 'u1');
+      sessionStorage.setItem('selectedCompanyId', 'c1');
+      await mount();
+      await openAndPick('driver', 'drv-2');
+      patch({ startDate: '2026-11-24' });
+      await render();
+      TestBed.resetTestingModule();
+      await mount();
+      expect(byId('draft-restored')!.textContent).toContain('Continuamos de onde você parou.');
+      expect(cmp()['form'].controls.driverId.value).toBe('drv-2');
+    });
+
+    it('"Criar aluguel" com dados faltando (preflight): a folha com um item por dado e um "Completar" em cada', async () => {
+      preflight.mockReturnValue(of({ ok: false, issues: [], warnings: [], limits: null, missing: MISSING }));
+      await mount();
+      await fillAll();
+      expect(byId<HTMLButtonElement>('create-submit')!.disabled).toBe(false);
+      await click('create-submit');
+      const sheet = byId('blocked-sheet')!;
+      const lines = Array.from(sheet.querySelectorAll('.bad p')).map((p) => p.textContent?.trim());
+      expect(lines).toEqual([
+        'CNH de João Pedro Alves vencida em 10/11/2026.',
+        'Falta o endereço de João Pedro Alves, usado no contrato.',
+        'Falta o RENAVAM do RDC-4A21, usado no contrato.',
+      ]);
+      expect(sheet.querySelector('.bad b')!.textContent).toBe('CNH de João Pedro Alves vencida');
+      const links = Array.from(sheet.querySelectorAll<HTMLAnchorElement>('a.sh-lnk'));
+      expect(links.map((a) => a.textContent?.trim())).toEqual(['Completar', 'Completar', 'Completar']);
+      expect(links.map((a) => a.getAttribute('aria-label'))).toEqual([
+        'Completar a CNH de João Pedro Alves',
+        'Completar o endereço de João Pedro Alves',
+        'Completar o RENAVAM do RDC-4A21',
+      ]);
+      expect(links[1].getAttribute('href')).toBe('/motoristas/drv-2/editar?abrir=endereco&voltar=%2Falugueis%2Fnovo');
+      expect(sheet.textContent).toContain('Nada foi criado.');
+      expect(chargePreview).not.toHaveBeenCalled();
+      expect(createSpy).not.toHaveBeenCalled();
+      // O aviso do card acompanha a resposta.
+      expect(byId('driver-missing')).not.toBeNull();
+    });
+
+    it('409 com "missing" E "issues": a folha mostra os dois, a outra recusa primeiro', async () => {
+      createSpy.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: {
+                code: 'RENTAL_DATA_MISSING',
+                missing: [MISSING[2]],
+                issues: [{ field: 'vehicleId', code: 'VEHICLE_BUSY', message: 'O carro já está em outro aluguel nessas datas.', acceptedValue: null, severity: 'BLOCKING' }],
+              },
+            }),
+        ),
+      );
+      await mount();
+      await fillAll();
+      await click('create-submit');
+      await click('confirm-create');
+      const lines = Array.from(byId('blocked-sheet')!.querySelectorAll('.bad p')).map((p) => p.textContent?.trim());
+      expect(lines).toEqual(['O carro já está em outro aluguel nessas datas.', 'Falta o RENAVAM do RDC-4A21, usado no contrato.']);
+      expect(el().querySelector('app-rc-driver-vehicle')!.textContent).toContain('já está em outro aluguel');
+    });
+
+    it('preflight com "missing" E "issues": os dois na mesma folha', async () => {
+      preflight.mockReturnValue(
+        of({
+          ok: false,
+          issues: [{ field: null, code: 'ASAAS_KEY_REVOKED', message: 'x', acceptedValue: null, severity: 'BLOCKING' }],
+          warnings: [],
+          limits: null,
+          missing: [MISSING[1]],
+        }),
+      );
+      await mount();
+      await fillAll();
+      await click('create-submit');
+      const sheet = byId('blocked-sheet')!.textContent ?? '';
+      expect(sheet).toContain('Refaça a ligação');
+      expect(sheet).toContain('Falta o endereço de João Pedro Alves, usado no contrato.');
+    });
+
+    it('409 do create com "missing": a mesma folha, nada criado', async () => {
+      createSpy.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409, error: { code: 'RENTAL_NOT_READY', missing: [MISSING[2]] } })),
+      );
+      await mount();
+      await fillAll();
+      await click('create-submit');
+      await click('confirm-create');
+      const sheet = byId('blocked-sheet')!;
+      expect(sheet.textContent).toContain('Falta o RENAVAM do RDC-4A21, usado no contrato.');
+      expect(sheet.querySelector('a.sh-lnk')!.textContent?.trim()).toBe('Completar');
+      expect(byId('create-done')).toBeNull();
     });
   });
 });

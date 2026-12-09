@@ -58,9 +58,12 @@ export function driverInviteOutcome(
   }
 }
 
-/** Friendly copy for the 409 a rental answers when the driver has not completed the registration. */
+/**
+ * Friendly copy for the 409 a rental answers when the driver has not completed the registration.
+ * Not only "pelo convite": the operator can complete the record too (trava no aluguel, 08/12).
+ */
 export const DRIVER_REGISTRATION_INCOMPLETE_COPY =
-  'Este motorista ainda não completou o cadastro (CNH e endereço). Ele conclui isso pelo convite que recebeu por e-mail; depois disso o aluguel pode ser criado.';
+  'Este motorista ainda não completou o cadastro (CNH e endereço). Você pode completar no cadastro dele, ou ele conclui pelo convite que recebeu por e-mail; depois disso o aluguel pode ser criado.';
 
 export function isDriverRegistrationIncomplete(error: unknown): boolean {
   const body = (error as { error?: { code?: unknown } } | null)?.error;

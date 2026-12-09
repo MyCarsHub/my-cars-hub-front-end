@@ -27,11 +27,26 @@
 
     <!-- FIX-0754: o que o backend (preflight / 400) recusa e não tem campo na tela —
          motorista, integração. tabindex=-1: alvo de foco após um 400. -->
-    @if (preflightSummary().length > 0) {
+    @if (preflightSummary().length > 0 || missingLines().length > 0) {
       <div data-preflight-summary data-testid="preflight-summary" tabindex="-1" role="alert"
         class="scroll-mt-4 rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 text-rose-900 dark:text-rose-200 text-base p-3 sm:p-4 space-y-2">
         <p class="font-semibold">Ajuste antes de salvar</p>
         <ul class="space-y-2">
+          <!-- Trava no aluguel (08/12): o que falta no cadastro, cada um com "Completar". -->
+          @for (line of missingLines(); track line.key) {
+            <li class="min-w-0" data-testid="preflight-missing">
+              <span>@if (line.sentence.bold) {<b class="font-semibold">{{ line.sentence.bold }}</b>}{{ line.sentence.text }}</span>
+              @if (line.link; as link) {
+                <a [routerLink]="link.commands" [queryParams]="link.queryParams"
+                  [attr.aria-label]="line.sentence.ariaLabel || null"
+                  class="mt-1 flex min-h-[44px] w-fit items-center font-medium underline rounded
+                         focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-700
+                         focus-visible:ring-offset-2">
+                  Completar
+                </a>
+              }
+            </li>
+          }
           @for (entry of preflightSummary(); track entry.item.code + entry.item.field) {
             <li class="min-w-0">
               <span>{{ entry.text }}</span>
