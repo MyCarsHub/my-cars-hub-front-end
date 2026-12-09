@@ -75,6 +75,7 @@ describe('AdminSidebar (FIX-0864: a sidebar do app com o modelo da administraç�
       'Visão geral',
       'Usuários',
       'Empresas',
+      'Parceiros',
       'Administradores',
       'Dinheiro',
       'Operação',

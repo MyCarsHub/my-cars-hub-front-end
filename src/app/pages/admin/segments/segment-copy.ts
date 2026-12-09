@@ -414,6 +414,7 @@ const SUBSCRIPTION_STATUS: Record<string, string> = {
   PAST_DUE: 'em atraso',
   CANCELED: 'cancelada',
   EXPIRED: 'expirada',
+  PARTNER: 'parceira',
 };
 
 export interface ActivityLine {

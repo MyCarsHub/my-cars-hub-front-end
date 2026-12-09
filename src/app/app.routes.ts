@@ -1077,6 +1077,24 @@ export const routes: Routes = [
                                 data: { pageTitle: 'Detalhes da empresa' },
                             },
                             {
+                                // Programa de parceiros (08/12/2026). Lista e detalhe lazy; as ações
+                                // pedem empresa.gerir na tela e o servidor confere de novo.
+                                path: 'parceiros',
+                                loadComponent: () =>
+                                    import('./pages/admin/partners/admin-partners').then(
+                                        (m) => m.AdminPartners,
+                                    ),
+                                data: { pageTitle: 'Parceiros' },
+                            },
+                            {
+                                path: 'parceiros/:id',
+                                loadComponent: () =>
+                                    import('./pages/admin/partners/admin-partner-detail').then(
+                                        (m) => m.AdminPartnerDetailPage,
+                                    ),
+                                data: { pageTitle: 'Detalhes do parceiro' },
+                            },
+                            {
                                 path: 'blog',
                                 loadComponent: () =>
                                     import('./pages/admin/blog/admin-blog-list').then(

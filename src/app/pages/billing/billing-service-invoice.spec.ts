@@ -155,7 +155,7 @@ describe('Billing: botão "Nota" nas Faturas', () => {
         { provide: BillingService, useValue: billing },
         {
           provide: BillingAccessService,
-          useValue: { invalidate: vi.fn(), load: vi.fn(() => of(null)) },
+          useValue: { invalidate: vi.fn(), load: vi.fn(() => of(null)), status: () => null },
         },
         { provide: ExternalNavigationService, useValue: externalNav },
         { provide: DocumentPreviewService, useValue: preview },

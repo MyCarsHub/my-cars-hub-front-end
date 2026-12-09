@@ -1,0 +1,120 @@
+<!--
+  Detalhe do parceiro (canvas "Parceiros (08/12)", quadro 5). Plano no topo, toda ação no ⋮ do topo.
+  Largura: a de toda página do admin; no computador o link e os números ficam lado a lado e a lista
+  de indicadas ocupa a largura inteira.
+-->
+<app-default-page-layout [title]="detail()?.companyName ?? 'Parceiro'" [description]="headerLine()">
+  <app-back-link pageBack link="/admin/parceiros" label="Parceiros" placement="none" />
+
+  <!-- Um nó por bloco condicional: com dois, o Angular não projeta no slot. -->
+  @if (detail(); as d) {
+    <span pageBadge class="flex flex-wrap items-center gap-1.5" data-testid="partner-header-chips">
+      @if (isActive()) {
+        <app-status-chip tone="orange" data-testid="partner-chip">Parceiro</app-status-chip>
+      } @else {
+        <app-status-chip tone="red" data-testid="partner-chip">Removido</app-status-chip>
+      }
+      <app-status-chip data-testid="partner-plan-chip">{{ d.planName }}</app-status-chip>
+    </span>
+  }
+
+  @if (statusLine(); as line) {
+    <p pageSubtitle class="mt-1 text-sm text-fg-muted" data-testid="partner-status-line">{{ line }}</p>
+  }
+
+  @if (detail(); as d) {
+    <div pageActions class="flex justify-end" data-testid="partner-detail-actions">
+      <app-actions-menu label="Ações do parceiro" [menuWidth]="300">
+        @if (canManage() && isActive()) {
+          <span class="px-4 pt-2 pb-1 text-[11px] uppercase tracking-wide text-fg-faint" role="presentation">Parceiro</span>
+          <button type="button" dataListMenuItem data-testid="action-change-plan" (click)="openPlan()">
+            <span class="flex flex-col">
+              <span class="font-semibold text-fg">Trocar plano</span>
+              <small class="text-xs text-fg-subtle">Qualquer plano, na hora, sem cobrança</small>
+            </span>
+          </button>
+          <button type="button" dataListMenuItem="danger" data-testid="action-remove-partner" (click)="openRemove()">
+            <span class="flex flex-col">
+              <span class="font-semibold">Remover parceiro</span>
+              <small class="text-xs text-fg-subtle">Vira cliente normal: 7 dias para pagar</small>
+            </span>
+          </button>
+          <span class="px-4 pt-3 pb-1 text-[11px] uppercase tracking-wide text-fg-faint" role="presentation">Empresa</span>
+        }
+        <a dataListMenuItem [routerLink]="['/admin/companies', d.companyId]" data-testid="action-open-company">
+          <span class="flex flex-col">
+            <span class="font-semibold text-fg">Abrir a empresa</span>
+            <small class="text-xs text-fg-subtle">O detalhe de sempre, com o ⋮ dela</small>
+          </span>
+        </a>
+      </app-actions-menu>
+    </div>
+  }
+
+  @if (error(); as err) {
+    <app-alert-banner variant="error" [message]="err" />
+  }
+
+  @if (detail(); as d) {
+    <div class="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
+      <section class="flex min-w-0 flex-col gap-4 rounded-2xl bg-surface p-5" aria-labelledby="partner-link-h">
+        <h2 id="partner-link-h" class="m-0 text-base font-bold text-fg">Link de indicação</h2>
+        @if (isActive()) {
+          <app-partner-link [partner]="d" />
+        } @else {
+          <p class="m-0 text-sm text-fg-subtle" data-testid="partner-link-off">O link não dá mais o desconto para novas locadoras.</p>
+        }
+      </section>
+
+      <section class="flex min-w-0 flex-col gap-4 rounded-2xl bg-surface p-5" aria-labelledby="partner-stats-h">
+        <h2 id="partner-stats-h" class="m-0 text-base font-bold text-fg">O que ele trouxe</h2>
+        <app-partner-stats-tiles [stats]="d.stats" />
+      </section>
+
+      <section class="flex min-w-0 flex-col gap-4 rounded-2xl bg-surface p-5 lg:col-span-2" aria-labelledby="partner-referred-h">
+        <div class="flex items-center justify-between gap-3">
+          <h2 id="partner-referred-h" class="m-0 text-base font-bold text-fg">Locadoras indicadas</h2>
+          <span class="text-sm text-fg-subtle tabular-nums" data-testid="referred-count">{{ referred().length }}</span>
+        </div>
+        @if (referred().length === 0) {
+          <p class="m-0 text-sm text-fg-subtle" data-testid="referred-empty">Nenhuma locadora entrou pelo link ainda.</p>
+        } @else {
+          <ul class="m-0 flex list-none flex-col gap-2 p-0" data-testid="referred-list">
+            @for (r of referred(); track r.companyId) {
+              <li>
+                <a
+                  [routerLink]="['/admin/companies', r.companyId]"
+                  class="press flex min-h-14 items-center justify-between gap-3 rounded-xl bg-surface-muted px-4 py-3 no-underline
+                         focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                  data-testid="referred-row"
+                >
+                  <span class="flex min-w-0 flex-col">
+                    <b class="text-sm font-semibold text-fg break-words">{{ r.name }}</b>
+                    <small class="text-xs text-fg-subtle">{{ referredLine(r) }}</small>
+                  </span>
+                  <span class="flex shrink-0 flex-col items-end gap-1">
+                    <app-status-chip size="sm" [tone]="chip(r).tone" data-testid="referred-chip">{{ chip(r).label }}</app-status-chip>
+                    <b class="text-sm font-semibold tabular-nums text-fg" data-testid="referred-paid">{{ brl(r.paidCents) }}</b>
+                  </span>
+                </a>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    </div>
+  } @else if (loading()) {
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2" role="status" aria-label="Carregando">
+      <div class="h-40 rounded-2xl bg-surface animate-pulse motion-reduce:animate-none"></div>
+      <div class="h-40 rounded-2xl bg-surface animate-pulse motion-reduce:animate-none"></div>
+    </div>
+  }
+</app-default-page-layout>
+
+@if (planOpen() && detail(); as d) {
+  <app-change-partner-plan-sheet [partner]="d" (changed)="onPlanChanged($event)" (closed)="closePlan()" />
+}
+
+@if (removeOpen() && detail(); as d) {
+  <app-remove-partner-dialog [partner]="d" (removed)="onRemoved()" (closed)="closeRemove()" />
+}

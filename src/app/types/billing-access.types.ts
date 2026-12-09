@@ -1,4 +1,5 @@
 export type AccessStatusCode =
+  | 'PARTNER'
   | 'TRIAL_ACTIVE'
   | 'TRIAL_EXPIRED'
   | 'ACTIVE'
@@ -14,7 +15,7 @@ export type BlockReason =
   | 'SUBSCRIPTION_CANCELED'
   | 'NO_SUBSCRIPTION';
 
-import { PlanPeriod } from './billing.types';
+import { PartnerPlanInfo, PlanPeriod } from './billing.types';
 
 /**
  * Why a company added through "Adicionar locadora" is locked before its first payment:
@@ -67,4 +68,6 @@ export interface AccessStatus {
   blockedReason?: AddedCompanyBlockedReason | null;
   /** Only while an added company waits for its 1st payment (`blockedReason` set). */
   additional?: AddedCompanyAwaitingOwner | null;
+  /** A empresa é parceira (08/12/2026); nulo/ausente = não é. */
+  partner?: PartnerPlanInfo | null;
 }
