@@ -449,6 +449,29 @@ body {
   }
 }
 
+/* Campos nativos de data/hora no iPhone: o WebKit do iOS dá a eles uma largura mínima própria
+   (o `w-full` não segura o campo dentro da célula e ele vaza do card) e, vazios, uma altura
+   menor que a de um campo de texto. Aqui eles passam a caber na célula e, vazios, têm a mesma
+   altura. O `appearance: none` só vale onde existe `-webkit-touch-callout` (Safari do iOS):
+   no Chrome do computador nada muda, o ícone do calendário continua. O seletor nativo abre
+   igual. O assistente de aluguel (`.wz-in`) já trata os dele e fica de fora. */
+@layer base {
+  input:is([type='date'], [type='time'], [type='datetime-local'], [type='month']):not(.wz-in *) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  input:is([type='date'], [type='time'], [type='datetime-local'], [type='month']):not(.wz-in *)::-webkit-date-and-time-value {
+    text-align: left;
+    min-height: 1.5em;
+  }
+  @supports (-webkit-touch-callout: none) {
+    input:is([type='date'], [type='time'], [type='datetime-local'], [type='month']):not(.wz-in *) {
+      -webkit-appearance: none;
+      appearance: none;
+    }
+  }
+}
+
 /* Landing, blog, legais e o escopo de preços usam variáveis próprias (`--paper`, `--ink`…,
    declaradas em `.landing-root` / `.pricing-scope` mais abaixo). Mesmo papel, valor escuro.
    As faixas de marca (laranja, carbono) têm cor própria e não mudam. */

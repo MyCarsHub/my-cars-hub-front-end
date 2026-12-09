@@ -33,25 +33,43 @@
         <h2 class="rc-ch" id="maint-card-vehicle">Veículo e data</h2>
         <div class="rc-cb">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-            <app-form-field
-              label="Veículo"
-              controlId="maint-vehicle"
-              [required]="true"
-              [hint]="isEdit() ? 'Veículo não pode ser alterado.' : ''"
-              [control]="form.controls.vehicleId"
-              [messages]="vehicleMessages"
-            >
-              <select
-                appFieldControl
-                formControlName="vehicleId"
-                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60"
+            @if (isEdit()) {
+              <app-form-field
+                label="Veículo"
+                controlId="maint-vehicle"
+                [required]="true"
+                hint="Veículo não pode ser alterado."
+                [control]="form.controls.vehicleId"
+                [messages]="vehicleMessages"
               >
-                <option value="">Selecione…</option>
-                @for (v of vehicles(); track v.id) {
-                  <option [value]="v.id">{{ v.plate | plate: false }} · {{ v.brand | vehicleLabel: v.model }}</option>
-                }
-              </select>
-            </app-form-field>
+                <select
+                  appFieldControl
+                  formControlName="vehicleId"
+                  class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60"
+                >
+                  <option value="">Selecione…</option>
+                  @for (v of vehicles(); track v.id) {
+                    <option [value]="v.id">{{ v.plate | plate: false }} · {{ v.brand | vehicleLabel: v.model }}</option>
+                  }
+                </select>
+              </app-form-field>
+            } @else {
+              <app-search-select
+                label="Veículo"
+                [required]="true"
+                placeholder="Selecione o veículo"
+                searchPlaceholder="Buscar pela placa ou modelo"
+                [foundWords]="['veículo encontrado', 'veículos encontrados']"
+                emptyText="Nenhum veículo encontrado."
+                testId="maint-vehicle"
+                data-control="vehicleId"
+                [options]="vehicleOptions()"
+                [value]="vehicleIdValue()"
+                [error]="vehicleError()"
+                (valueChange)="onVehicleChange($event)"
+                (closed)="onVehicleClosed()"
+              />
+            }
 
             <app-form-field
               label="Data do serviço"

@@ -101,6 +101,14 @@ function control(host: HTMLElement, name: string): HTMLInputElement | HTMLSelect
   return el as HTMLInputElement | HTMLSelectElement;
 }
 
+/** Escolhe o veículo na lista com busca (a mesma do Novo aluguel), como a pessoa faria. */
+function pickVehicle(fixture: { detectChanges: () => void }, host: HTMLElement, id: string): void {
+  host.querySelector<HTMLButtonElement>('[data-testid="maint-vehicle"]')!.click();
+  fixture.detectChanges();
+  host.querySelector<HTMLElement>(`[data-testid="maint-vehicle-${id}"]`)!.click();
+  fixture.detectChanges();
+}
+
 const cardTitles = (host: HTMLElement) =>
   Array.from(host.querySelectorAll('section.rc-card > h2.rc-ch')).map((h) => h.textContent?.trim());
 
@@ -128,8 +136,8 @@ describe('MaintenanceForm — cards do canvas (08/12)', () => {
     const { host } = setup();
     const card = (key: string) => host.querySelector<HTMLElement>(`[data-card="${key}"]`)!;
     const names = (key: string) =>
-      Array.from(card(key).querySelectorAll('[formcontrolname]')).map((e) =>
-        e.getAttribute('formcontrolname'),
+      Array.from(card(key).querySelectorAll('[formcontrolname], [data-control]')).map(
+        (e) => e.getAttribute('formcontrolname') ?? e.getAttribute('data-control'),
       );
 
     expect(names('vehicle')).toEqual(['vehicleId', 'serviceDate', 'status', 'hodometerReading']);
@@ -182,7 +190,7 @@ describe('MaintenanceForm — barra de etapas', () => {
   it('advances card by card; Valores (already 0,00) counts only once the cards above are ready', () => {
     const { fixture, host } = setup();
 
-    typeInto(fixture, control(host, 'vehicleId'), 'veh-1');
+    pickVehicle(fixture, host, 'veh-1');
     typeInto(fixture, control(host, 'serviceDate'), '2026-08-10');
     expect(bar(host)!.getAttribute('aria-valuenow')).toBe('1');
     expect(bar(host)!.textContent).toContain('Etapa 2 de 3');
@@ -195,7 +203,7 @@ describe('MaintenanceForm — barra de etapas', () => {
 
   it('takes the first card back when Concluída makes the odometer required', () => {
     const { fixture, host } = setup();
-    typeInto(fixture, control(host, 'vehicleId'), 'veh-1');
+    pickVehicle(fixture, host, 'veh-1');
     typeInto(fixture, control(host, 'serviceDate'), '2026-08-10');
     typeInto(fixture, control(host, 'description'), 'Troca de óleo');
     expect(bar(host)!.getAttribute('aria-valuenow')).toBe('3');
@@ -301,4 +309,57 @@ describe('MaintenanceForm — "Quem pagou?"', () => {
       }
     });
   }
+});
+
+describe('MaintenanceForm — Veículo com a lista do Novo aluguel', () => {
+  it('uses app-search-select (plate + model) instead of the native select when creating', () => {
+    const { fixture, host } = setup();
+    const card = host.querySelector<HTMLElement>('[data-card="vehicle"]')!;
+    expect(card.querySelector('select[formcontrolname="vehicleId"]')).toBeNull();
+    expect(card.querySelector('app-search-select')).not.toBeNull();
+
+    pickVehicle(fixture, host, 'veh-1');
+    const trigger = host.querySelector<HTMLButtonElement>('[data-testid="maint-vehicle"]')!;
+    expect(trigger.textContent).toContain('ABC-1D23 · Fiat Argo');
+  });
+
+  it('shows the required error once the list closes without a choice, and not before', () => {
+    const { fixture, host } = setup();
+    const trigger = () => host.querySelector<HTMLButtonElement>('[data-testid="maint-vehicle"]')!;
+    expect(host.textContent).not.toContain('Selecione um veículo.');
+
+    trigger().click();
+    fixture.detectChanges();
+    trigger().click();
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Selecione um veículo.');
+    expect(trigger().getAttribute('aria-invalid')).toBe('true');
+    expect(bar(host)!.getAttribute('aria-valuenow')).toBe('0');
+  });
+
+  it('sends the chosen vehicleId in the create payload, unchanged', () => {
+    const { fixture, host } = setup();
+    pickVehicle(fixture, host, 'veh-1');
+    typeInto(fixture, control(host, 'serviceDate'), '2026-08-10');
+    typeInto(fixture, control(host, 'description'), 'Troca de óleo');
+
+    host.querySelector('form')!.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    const create = TestBed.inject(MaintenancesService).create as ReturnType<typeof vi.fn>;
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0][0]).toMatchObject({ vehicleId: 'veh-1' });
+  });
+
+  it('keeps the vehicle locked when editing (disabled native select with the hint)', async () => {
+    const { fixture, host } = setup(EXISTING);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const card = host.querySelector<HTMLElement>('[data-card="vehicle"]')!;
+    expect(card.querySelector('app-search-select')).toBeNull();
+    const select = card.querySelector<HTMLSelectElement>('select[formcontrolname="vehicleId"]')!;
+    expect(select.disabled).toBe(true);
+    expect(card.textContent).toContain('Veículo não pode ser alterado.');
+  });
 });
