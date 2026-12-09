@@ -114,9 +114,25 @@ export class LayoutStore {
 
   readonly pendingInvites = this.membershipsService.pendingInvites;
 
-  /** The switcher entry exists only when there is something to switch to or to finish. */
+  /**
+   * "Adicionar locadora" (canvas 08/12, artboards 1 and 2): offered to the OWNER and the
+   * MANAGER of the current company (role from the TOKEN, like `roleGuard`), never during a
+   * support session. `selectedTenant` is read only to re-evaluate after a company switch.
+   */
+  readonly canAddCompany = computed(() => {
+    this.selectedTenant();
+    if (this.isImpersonating() || !this.sessionService.isOnboardingCompleted()) return false;
+    const role = this.sessionService.getCompanyRoleFromToken();
+    return role === 'OWNER' || role === 'MANAGER';
+  });
+
+  /**
+   * The switcher entry exists when there is something to switch to or to finish, and always
+   * for whoever can add a company (the add row lives in the list).
+   */
   readonly showSwitcher = computed(
     () =>
+      this.canAddCompany() ||
       this.switcherEntries().length > 1 ||
       this.switcherEntries().some((e) => e.status === 'ONBOARDING') ||
       this.pendingInvites().length > 0,
@@ -321,6 +337,29 @@ export class LayoutStore {
     }
 
     this.router.navigate([homeRouteFor(tenant.role)]);
+  }
+
+  /**
+   * "Adicionar locadora": the session already holds the new company's token
+   * (`/auth/select-company` ran) and `userCompanies` was re-read from `/auth/me`. Commits the
+   * switch locally, like a switch from the list. `navigate: false` is the card-checkout
+   * handoff: the tab is about to leave for Stripe, so no screen of the new company mounts.
+   */
+  enterCreatedCompany(tenant: Tenant, navigate: boolean): void {
+    this.refreshTenants();
+    if (navigate) {
+      this.commitTenant(tenant);
+      // The switch wiped `features` (they were the previous company's); re-read them for the
+      // new token, best-effort, exactly as after a switch from the list.
+      this.refreshTenantsFromServer();
+      return;
+    }
+    this.tenantCaches.resetAll();
+    this.sessionService.setItem('selectedCompanyId', tenant.id);
+    this.sessionService.setItem('selectedCompanyName', tenant.name);
+    this.sessionService.setItem('selectedRole', tenant.role);
+    this.selectedTenant.set(tenant);
+    this.currentCompanyId.set(tenant.id);
   }
 
   /**

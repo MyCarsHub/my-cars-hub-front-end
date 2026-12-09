@@ -45,5 +45,7 @@ describe('DRIVER_REGISTRATION_INCOMPLETE', () => {
       isDriverRegistrationIncomplete(new HttpErrorResponse({ status: 409, error: { message: 'x' } })),
     ).toBe(false);
     expect(DRIVER_REGISTRATION_INCOMPLETE_COPY).toContain('ainda não completou o cadastro');
+    // Operators can complete the record too: never only "pelo convite".
+    expect(DRIVER_REGISTRATION_INCOMPLETE_COPY).toContain('Você pode completar no cadastro dele');
   });
 });

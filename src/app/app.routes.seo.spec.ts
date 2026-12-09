@@ -47,7 +47,7 @@ describe('public/private SEO boundary in app.routes', () => {
   });
 
   it('never marks a route inside the authenticated AppShell tree as indexable', () => {
-    const shell = routes.find((route) => route.component !== undefined && route.canActivate);
+    const shell = routes.find((route) => route.children !== undefined && route.canActivate);
     expect(shell).toBeDefined();
 
     expect(allSeoRoutes(shell?.children ?? [])).toEqual([]);

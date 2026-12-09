@@ -14,6 +14,7 @@ const CHIPS: Record<AdminCompanySubscriptionStatus, SubscriptionChip> = {
   CANCELED: { label: 'Cancelada', tone: 'neutral' },
   // EXPIRED só é escrito pelo job que encerra o teste vencido (backend V124).
   EXPIRED: { label: 'Teste vencido', tone: 'red' },
+  PARTNER: { label: 'Parceiro', tone: 'orange' },
 };
 
 const TRIAL_ENDED: SubscriptionChip = { label: 'Teste vencido', tone: 'red' };

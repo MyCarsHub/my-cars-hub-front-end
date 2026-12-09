@@ -3,7 +3,7 @@
     <app-form-field
       label="Valor da parcela (R$)"
       controlId="veiculo-ipva-amount"
-      [required]="true"
+      [required]="required()"
       [control]="group().controls.amount"
       [messages]="amountMessages"
     >
@@ -24,7 +24,7 @@
     <app-form-field
       label="Parcelas"
       controlId="veiculo-ipva-installments"
-      [required]="true"
+      [required]="required()"
       [control]="group().controls.installments"
       [messages]="installmentsMessages"
     >
@@ -43,7 +43,7 @@
     <app-form-field
       label="Início"
       controlId="veiculo-ipva-start"
-      [required]="true"
+      [required]="required()"
       [control]="group().controls.start"
       [messages]="startMessages"
     >
@@ -59,7 +59,7 @@
     <app-form-field
       label="Vencimento (dia)"
       controlId="veiculo-ipva-due-day"
-      [required]="true"
+      [required]="required()"
       [control]="group().controls.dueDay"
       [messages]="dueDayMessages"
     >

@@ -1,16 +1,27 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import { SearchSelect, SearchSelectOption } from '../../../../components/search-select/search-select';
+import { CompleteLink, lostText } from '../../rental-readiness';
+
+/** "Faltam dados do motorista: …" under a picker, with its "Completar" (prancha AlugFaltaCard). */
+export interface PickerWarning {
+  text: string;
+  link: CompleteLink | null;
+}
 
 /**
  * Card 1 · Motorista e veículo (pranchas MvCombo D1–D4 / E1–E3). Duas listas com busca; quem
  * está com outro aluguel no período escolhido aparece apagado, com o motivo. O estado é da
  * página (`RentalCreate`): aqui só se mostra e se avisa.
+ *
+ * Trava no aluguel (08/12): o que falta no cadastro do escolhido aparece logo abaixo do campo,
+ * no mesmo vermelho claro do "não está livre", com "Completar" (pranchas AlugFaltaCard/Desk).
  */
 @Component({
   selector: 'app-rc-driver-vehicle',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SearchSelect],
+  imports: [SearchSelect, RouterLink],
   host: { class: 'rc-cb rc-cols' },
   template: `
     @if (failed()) {
@@ -37,9 +48,16 @@ import { SearchSelect, SearchSelectOption } from '../../../../components/search-
         (closed)="touched.emit('driverId')"
       />
       @if (driverLost()) {
-        <p class="rc-err text-rose-700 dark:text-rose-300" role="alert">
-          O motorista escolhido não está livre nessas datas. Escolha outro.
-        </p>
+        <p class="rc-err text-rose-700 dark:text-rose-300" role="alert">{{ driverLostText() }}</p>
+      }
+      @if (driverWarning(); as w) {
+        <div class="rc-span" data-testid="driver-missing">
+          <p class="rc-err text-rose-700 dark:text-rose-300" role="alert">{{ w.text }}</p>
+          @if (w.link; as link) {
+            <a class="rc-link" [routerLink]="link.commands" [queryParams]="link.queryParams"
+              aria-label="Completar os dados do motorista" data-testid="driver-complete">Completar</a>
+          }
+        </div>
       }
     </div>
     <div class="rc-stack">
@@ -58,9 +76,16 @@ import { SearchSelect, SearchSelectOption } from '../../../../components/search-
         (closed)="touched.emit('vehicleId')"
       />
       @if (vehicleLost()) {
-        <p class="rc-err text-rose-700 dark:text-rose-300" role="alert">
-          O veículo escolhido não está livre nessas datas. Escolha outro.
-        </p>
+        <p class="rc-err text-rose-700 dark:text-rose-300" role="alert">{{ vehicleLostText() }}</p>
+      }
+      @if (vehicleWarning(); as w) {
+        <div class="rc-span" data-testid="vehicle-missing">
+          <p class="rc-err text-rose-700 dark:text-rose-300" role="alert">{{ w.text }}</p>
+          @if (w.link; as link) {
+            <a class="rc-link" [routerLink]="link.commands" [queryParams]="link.queryParams"
+              aria-label="Completar os dados do veículo" data-testid="vehicle-complete">Completar</a>
+          }
+        </div>
       }
     </div>
   `,
@@ -74,7 +99,15 @@ export class CardDriverVehicle {
   readonly vehicleError = input<string | null>(null);
   readonly driverLost = input(false);
   readonly vehicleLost = input(false);
+  /** Why the choice fell, when it is the record's status ("está suspenso"); `null` = not free on these dates. */
+  readonly driverLostPhrase = input<string | null>(null);
+  readonly vehicleLostPhrase = input<string | null>(null);
+  readonly driverWarning = input<PickerWarning | null>(null);
+  readonly vehicleWarning = input<PickerWarning | null>(null);
   readonly failed = input(false);
+
+  protected readonly driverLostText = computed(() => lostText('DRIVER', this.driverLostPhrase()));
+  protected readonly vehicleLostText = computed(() => lostText('VEHICLE', this.vehicleLostPhrase()));
 
   readonly driverChange = output<string>();
   readonly vehicleChange = output<string>();

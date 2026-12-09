@@ -218,7 +218,7 @@ describe('Billing: upgrade decidido pelo servidor', () => {
     reactivate: ReturnType<typeof vi.fn>;
   };
   let externalNav: { openExternal: ReturnType<typeof vi.fn>; openPendingTab: ReturnType<typeof vi.fn> };
-  let access: { invalidate: ReturnType<typeof vi.fn>; load: ReturnType<typeof vi.fn> };
+  let access: { invalidate: ReturnType<typeof vi.fn>; load: ReturnType<typeof vi.fn>; status: () => null };
   let notifications: Record<'success' | 'error' | 'warning', ReturnType<typeof vi.fn>>;
   let tab: { blocked: boolean; navigate: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> };
 
@@ -247,7 +247,7 @@ describe('Billing: upgrade decidido pelo servidor', () => {
     };
     tab = { blocked: false, navigate: vi.fn(), close: vi.fn() };
     externalNav = { openExternal: vi.fn(), openPendingTab: vi.fn(() => tab) };
-    access = { invalidate: vi.fn(), load: vi.fn(() => of(null)) };
+    access = { invalidate: vi.fn(), load: vi.fn(() => of(null)), status: () => null };
     notifications = { success: vi.fn(), error: vi.fn(), warning: vi.fn() };
 
     TestBed.configureTestingModule({

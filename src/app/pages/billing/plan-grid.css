@@ -105,3 +105,4 @@
   .pl, .dots i { transition: none; }
   .pl:hover { transform: none; }
 }
+.pl .r-price s.was { margin-left: 6px; font-size: 14px; color: var(--b-muted); text-decoration: line-through; }

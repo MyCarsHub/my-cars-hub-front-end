@@ -50,7 +50,7 @@ describe('AppShell — dica e Novidades não disputam a tela', () => {
             load: () => of(null),
             isBlocked: signal(false),
             status: signal(null),
-            reason: signal<string | null>(null),
+            reason: signal<string | null>(null), blockedReason: signal(null),
           },
         },
         {

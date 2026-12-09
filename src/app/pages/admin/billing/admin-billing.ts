@@ -60,6 +60,7 @@ const SUB_STATUS_CHIPS: Record<string, ChipStyle> = {
   CANCELED: { label: 'Cancelada', tone: 'neutral' },
   CANCELLED: { label: 'Cancelada', tone: 'neutral' },
   EXPIRED: { label: 'Expirada', tone: 'red' },
+  PARTNER: { label: 'Parceiro', tone: 'orange' },
 };
 
 const COMPANY_STATUS_LABELS: Record<string, string> = {

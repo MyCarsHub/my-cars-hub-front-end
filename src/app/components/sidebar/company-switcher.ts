@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { Router } from '@angular/router';
 
 import { LayoutStore, SwitcherEntry } from '../core/layouts/layout.store';
 
@@ -102,6 +103,34 @@ import { LayoutStore, SwitcherEntry } from '../core/layouts/layout.store';
             </li>
           }
         }
+        @if (layout.canAddCompany()) {
+          <li role="presentation">
+            <button
+              type="button"
+              data-testid="switcher-add-company"
+              aria-haspopup="dialog"
+              [disabled]="layout.switchingTenantId() !== null"
+              (click)="addCompany()"
+              class="w-full min-h-12 flex items-center gap-3 px-3 py-2 rounded-xl text-left
+                     transition-colors hover:bg-gray-100 dark:hover:bg-surface-sunken disabled:opacity-60
+                     focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+            >
+              <span
+                class="w-10 h-10 rounded-full shrink-0 flex items-center justify-center bg-primary-500/10 text-primary-700 dark:text-[#FA602E]"
+                aria-hidden="true"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </span>
+              <span class="flex-1 min-w-0">
+                <span class="block text-sm font-semibold text-primary-700 dark:text-[#FA602E] truncate">Adicionar locadora</span>
+                <span class="block text-xs text-gray-500 dark:text-fg-subtle truncate">Sua ou de outra pessoa</span>
+              </span>
+            </button>
+          </li>
+        }
       </ul>
 
       @if (layout.pendingInvites().length > 0) {
@@ -136,6 +165,14 @@ import { LayoutStore, SwitcherEntry } from '../core/layouts/layout.store';
 })
 export class CompanySwitcher {
   protected readonly layout = inject(LayoutStore);
+  private readonly router = inject(Router);
+
+  /** "Adicionar locadora": the step-by-step flow, in the onboarding window. */
+  protected addCompany(): void {
+    this.layout.closeTenant();
+    this.layout.closeMobile();
+    void this.router.navigate(['/adicionar-locadora']);
+  }
 
   protected isCurrent(entry: SwitcherEntry): boolean {
     return entry.id === this.layout.currentCompanyId();

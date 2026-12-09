@@ -12,6 +12,9 @@ import { BillingAccessService } from '../../../services/billing-access.service';
 import { SessionService } from '../../../services/session.service';
 import { NotificationFeedService } from '../../../services/notification-feed.service';
 import { ImpersonationService } from '../../../services/impersonation.service';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { AddedCompanyBlockedReason } from '../../../types/billing-access.types';
 
 /**
  * Cobre o gate do sino no shell: em `/onboarding` (ou com o onboarding ainda
@@ -53,7 +56,7 @@ describe('AppShell — gate do sino de notificações', () => {
             load: () => of(null),
             isBlocked: signal(false),
             status: signal(null),
-            reason: signal<string | null>(null),
+            reason: signal<string | null>(null), blockedReason: signal(null),
           },
         },
         {
@@ -121,13 +124,19 @@ describe('AppShell — gate do sino de notificações', () => {
  * `billingAccessGuard`, então a tela nunca manda para `/billing` quem esses guards recusam.
  */
 describe('AppShell — paywall por papel', () => {
-  function configure(role: string | null, blocked = true): void {
+  function configure(
+    role: string | null,
+    blocked = true,
+    added: AddedCompanyBlockedReason | null = null,
+  ): void {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [AppShell],
       providers: [
         provideRouter([]),
         provideNoopAnimations(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         {
           provide: SessionService,
           useValue: {
@@ -146,6 +155,7 @@ describe('AppShell — paywall por papel', () => {
             isBlocked: signal(blocked),
             status: signal(null),
             reason: signal<string | null>('TRIAL_EXPIRED'),
+            blockedReason: signal(added),
           },
         },
         {
@@ -223,6 +233,24 @@ describe('AppShell — paywall por papel', () => {
     },
   );
 
+  it.each(['OWNER', 'MANAGER'])(
+    'locadora adicionada esperando pagamento (%s): a folha própria no lugar do paywall',
+    async (role) => {
+      configure(role, true, 'AWAITING_OWNER_PAYMENT');
+      const fixture = render();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="added-company-block"]')).not.toBeNull();
+      });
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(dialog(el)).toBeNull();
+      expect(el.querySelector('[data-testid="added-company-block"]')?.textContent).toContain(
+        'Aguardando o pagamento do dono',
+      );
+    },
+  );
+
   it('sem bloqueio nenhum papel ve o dialogo', () => {
     configure('MANAGER', false);
     const fixture = render();
@@ -260,7 +288,7 @@ describe('AppShell — barra de topo do motorista', () => {
             load: () => of(null),
             isBlocked: signal(false),
             status: signal(null),
-            reason: signal<string | null>(null),
+            reason: signal<string | null>(null), blockedReason: signal(null),
           },
         },
         {
@@ -485,7 +513,7 @@ describe('AppShell — rolagem ao trocar de página', () => {
         { provide: ImpersonationService, useValue: { active: signal(false) } },
         {
           provide: BillingAccessService,
-          useValue: { load: () => of(null), isBlocked: signal(false), status: signal(null), reason: signal<string | null>(null) },
+          useValue: { load: () => of(null), isBlocked: signal(false), status: signal(null), reason: signal<string | null>(null), blockedReason: signal(null) },
         },
       ],
     });

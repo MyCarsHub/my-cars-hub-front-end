@@ -1,6 +1,7 @@
 import { RedirectFunction, Router, Routes } from '@angular/router';
 import { authGuard } from './services/auth-guard';
 import { roleGuard } from './services/role.guard';
+import { billingRoleGuard } from './pages/billing/billing-role.guard';
 import { openDueAlertsGuard } from './components/notification-bell/open-due-alerts.guard';
 import { adminGuard } from './services/admin.guard';
 import { capabilityGuard } from './services/admin-capability.guard';
@@ -11,7 +12,6 @@ import { inject } from '@angular/core';
 import { billingAccessGuard } from './services/billing-access.guard';
 import { firstVehicleGuard } from './services/first-vehicle.guard';
 import { ConstructorPage } from './pages/constructor-page/constructor-page';
-import { AppShell } from './components/core/layouts/app-shell';
 import { OauthSuccess } from './pages/oauth-success/oauth-success';
 import {
     onboardingGuard,
@@ -163,7 +163,10 @@ export const routes: Routes = [
     },
     {
         path: '',
-        component: AppShell,
+        // Lazy de propósito: o shell (sidebar, avisos, tour, paywall) só existe na área
+        // autenticada; estático, ele pesava no budget `initial` do angular.json.
+        loadComponent: () =>
+            import('./components/core/layouts/app-shell').then((m) => m.AppShell),
         canActivate: [authGuard],
         children: [
             {
@@ -173,6 +176,15 @@ export const routes: Routes = [
                     import('./pages/onboarding/onboarding-container').then(
                         (m) => m.OnboardingContainer
                     ),
+            },
+            {
+                // "Adicionar locadora" (canvas 08/12): fora do `billingAccessGuard` de propósito,
+                // para quem está numa locadora bloqueada também poder adicionar outra.
+                path: 'adicionar-locadora',
+                canActivate: [onboardingGuard, roleGuard(['OWNER', 'MANAGER'])],
+                loadComponent: () =>
+                    import('./pages/add-company/add-company').then((m) => m.AddCompany),
+                data: { pageTitle: 'Adicionar locadora' },
             },
             {
                 path: '',
@@ -942,7 +954,7 @@ export const routes: Routes = [
                     },
                     {
                         path: 'billing',
-                        canActivate: [roleGuard(['OWNER'])],
+                        canActivate: [billingRoleGuard],
                         children: [
                             {
                                 path: '',
@@ -1065,6 +1077,24 @@ export const routes: Routes = [
                                         './pages/admin/companies/admin-company-detail'
                                     ).then((m) => m.AdminCompanyDetail),
                                 data: { pageTitle: 'Detalhes da empresa' },
+                            },
+                            {
+                                // Programa de parceiros (08/12/2026). Lista e detalhe lazy; as ações
+                                // pedem empresa.gerir na tela e o servidor confere de novo.
+                                path: 'parceiros',
+                                loadComponent: () =>
+                                    import('./pages/admin/partners/admin-partners').then(
+                                        (m) => m.AdminPartners,
+                                    ),
+                                data: { pageTitle: 'Parceiros' },
+                            },
+                            {
+                                path: 'parceiros/:id',
+                                loadComponent: () =>
+                                    import('./pages/admin/partners/admin-partner-detail').then(
+                                        (m) => m.AdminPartnerDetailPage,
+                                    ),
+                                data: { pageTitle: 'Detalhes do parceiro' },
                             },
                             {
                                 path: 'blog',
