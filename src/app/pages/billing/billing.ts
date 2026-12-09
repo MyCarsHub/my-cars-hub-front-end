@@ -30,13 +30,18 @@ import { PLAN_CAPACITY, PlanTier } from '../../utils/plan-limits';
 import { activeBonus, bonusDay, vehicleUsageBar, vehicleUsageText } from '../../utils/vehicle-bonus';
 import { PLAN_TIER_ORDER, planTierOf } from '../../utils/plan-features';
 import {
+  PARTNER_PLAN_MANAGED_MESSAGE,
   discountedPrice,
+  isPartnerPlanManaged,
+  partnerEndsLine,
   partnerLimitSuffix,
   partnerPlanOf,
+  partnerStartsLine,
   referralApplies,
   referralDiscountOf,
   referralHeadline,
   referralNote,
+  scheduledPartnerOf,
 } from './partner-billing';
 import { PLAN_COPY, planRows } from '../../utils/plan-grid-copy';
 import {
@@ -326,6 +331,19 @@ export class Billing implements OnInit, OnDestroy {
    * página mostra só o plano e o uso, sem pagar nem trocar ("fale com o MyCarsHub").
    */
   protected readonly partner = computed(() => partnerPlanOf(this.summary(), this.access.status()));
+  /**
+   * Parceiro removido (7 dias, `partner.endsAt`): "Sua parceria termina em dd/mm — escolha um plano",
+   * com a escolha de plano e o checkout liberados. Nulo enquanto a parceria vale sem data de fim.
+   */
+  protected readonly partnerEnds = computed(() => {
+    const p = this.partner();
+    return p ? partnerEndsLine(p) : null;
+  });
+  /** Parceria agendada para o fim do período pago no cartão: a página de sempre, com o aviso. */
+  protected readonly partnerStarts = computed(() => {
+    const p = scheduledPartnerOf(this.summary());
+    return p ? partnerStartsLine(p) : null;
+  });
   protected readonly partnerLimit = computed(() => {
     const p = this.partner();
     return p ? partnerLimitSuffix(p) : '';
@@ -1080,6 +1098,10 @@ export class Billing implements OnInit, OnDestroy {
         error: (err: unknown) => {
           this.busyPlanId.set(null);
           this.apiErrors.claim(err);
+          if (isPartnerPlanManaged(err)) {
+            this.ctaError.set({ planId: plan.id, message: PARTNER_PLAN_MANAGED_MESSAGE });
+            return;
+          }
           this.previewFailed(plan, afterRefusal);
         },
       });
@@ -1115,6 +1137,15 @@ export class Billing implements OnInit, OnDestroy {
   }
 
   /** Depois de uma recusa do checkout a folha de planos está fechada: o cartão não seria lido. */
+  /**
+   * `ApiErrorService.messageFor` com uma exceção: o 409 `PARTNER_PLAN_MANAGED` (plano de parceiro,
+   * gerenciado pelo MyCarsHub) sempre vira a mesma frase amiga, venha ou não a mensagem do servidor.
+   */
+  private errorText(err: unknown, fallback?: string): string {
+    const message = this.apiErrors.messageFor(err, fallback);
+    return isPartnerPlanManaged(err) ? PARTNER_PLAN_MANAGED_MESSAGE : message;
+  }
+
   private previewFailed(plan: PlanResponse, afterRefusal: boolean): void {
     if (afterRefusal) this.showPlanNotice(PREVIEW_FAILED_NOTICE);
     else this.ctaError.set({ planId: plan.id, message: PREVIEW_FAILED_MESSAGE });
@@ -1169,7 +1200,7 @@ export class Billing implements OnInit, OnDestroy {
           return;
         }
         this.planOfferRefused.set(!upgradeCanRetry(err));
-        this.sheetError.set(upgradeErrorMessage(err));
+        this.sheetError.set(isPartnerPlanManaged(err) ? PARTNER_PLAN_MANAGED_MESSAGE : upgradeErrorMessage(err));
         this.revalidateAfterImmediateChange();
       },
     });
@@ -1198,7 +1229,9 @@ export class Billing implements OnInit, OnDestroy {
         error: (err: unknown) => {
           this.accountActionBusy.set(false);
           this.apiErrors.claim(err);
-          this.accountActionError.set(undoErrorMessage(err));
+          this.accountActionError.set(
+            isPartnerPlanManaged(err) ? PARTNER_PLAN_MANAGED_MESSAGE : undoErrorMessage(err),
+          );
           this.revalidateAfterImmediateChange();
         },
       });
@@ -1364,7 +1397,7 @@ export class Billing implements OnInit, OnDestroy {
     this.awaitingPayment.set(false);
     this.stopAwaitPolling();
     this.clearCheckoutMarkers();
-    const message = err === undefined ? fallback : this.apiErrors.messageFor(err, fallback);
+    const message = err === undefined ? fallback : this.errorText(err, fallback);
     this.billingService.clearError();
     if (err !== undefined && isRerouted(err)) {
       this.previewPlanChange(plan, true);
@@ -1405,7 +1438,7 @@ export class Billing implements OnInit, OnDestroy {
         const fallback = this.isPaidActive()
           ? 'Não foi possível alterar o plano. Tente novamente.'
           : 'Não foi possível voltar ao plano gratuito nesta situação. Escolha um plano ou fale com o suporte.';
-        const message = this.apiErrors.messageFor(err, fallback);
+        const message = this.errorText(err, fallback);
         this.billingService.clearError();
         const refused = refusalNotice(err);
         if (refused) {
@@ -1622,7 +1655,7 @@ export class Billing implements OnInit, OnDestroy {
       },
       error: (err: unknown) => {
         this.accountActionBusy.set(false);
-        const message = this.apiErrors.messageFor(
+        const message = this.errorText(
           err,
           'Não foi possível cancelar a assinatura. Tente novamente.',
         );
@@ -1652,7 +1685,7 @@ export class Billing implements OnInit, OnDestroy {
       },
       error: (err: unknown) => {
         this.accountActionBusy.set(false);
-        const message = this.apiErrors.messageFor(
+        const message = this.errorText(
           err,
           'Não foi possível reativar. Escolha um plano para retomar o acesso.',
         );
@@ -2366,7 +2399,7 @@ export class Billing implements OnInit, OnDestroy {
       error: (err: unknown) => {
         this.pixPhase.set('error');
         this.pixError.set(
-          this.apiErrors.messageFor(
+          this.errorText(
             err,
             'Não foi possível gerar o código Pix agora. Tente de novo ou pague com cartão.',
           ),
@@ -2786,7 +2819,7 @@ export class Billing implements OnInit, OnDestroy {
       },
       error: (err: unknown) => {
         this.cardBusy.set(false);
-        const message = this.apiErrors.messageFor(err, 'Não foi possível abrir a troca de cartão. Tente novamente.');
+        const message = this.errorText(err, 'Não foi possível abrir a troca de cartão. Tente novamente.');
         if (this.sheet()) this.sheetError.set(message);
         else this.accountActionError.set(message);
       },
@@ -2912,7 +2945,7 @@ export class Billing implements OnInit, OnDestroy {
       },
       error: (err: unknown) => {
         this.accountActionError.set(
-          this.apiErrors.messageFor(
+          this.errorText(
             err,
             'O cartão foi salvo, mas não conseguimos ativá-lo na assinatura. Tente de novo em instantes.',
           ),

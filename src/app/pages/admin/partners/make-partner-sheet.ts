@@ -158,7 +158,7 @@ const FIELD =
             @if (showCodeError()) {
               {{ codeError() }}
             } @else {
-              {{ linkPreview() }} · veio do nome, dá para mudar. Só letras e números.
+              {{ linkPreview() }} · veio do nome, dá para mudar. Letras, números, _ ou -.
             }
           </span>
         </div>

@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { NEVER, of } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Billing } from './billing';
@@ -13,7 +13,19 @@ import { NotificationService } from '../../services/notification.service';
 import { SessionService } from '../../services/session.service';
 import { BillingSummary, PlanResponse, SubscriptionResponse } from '../../types/billing.types';
 import type { AccessStatus } from '../../types/billing-access.types';
-import { discountedPrice, partnerPlanOf, referralApplies, referralDiscountOf, referralNote } from './partner-billing';
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  PARTNER_PLAN_MANAGED_MESSAGE,
+  discountedPrice,
+  isPartnerPlanManaged,
+  partnerEndsLine,
+  partnerPlanOf,
+  partnerStartsLine,
+  referralApplies,
+  referralDiscountOf,
+  referralNote,
+  scheduledPartnerOf,
+} from './partner-billing';
 
 const row = (over: Partial<PlanResponse>): PlanResponse => ({
   id: 'id-trial',
@@ -87,6 +99,7 @@ describe('Billing: programa de parceiros', () => {
   let subscriptionSignal: ReturnType<typeof signal<SubscriptionResponse | null>>;
   let plansSignal: ReturnType<typeof signal<PlanResponse[]>>;
   let accessStatus: ReturnType<typeof signal<AccessStatus | null>>;
+  let startCheckout: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     TestBed.resetTestingModule();
@@ -94,6 +107,7 @@ describe('Billing: programa de parceiros', () => {
     subscriptionSignal = signal<SubscriptionResponse | null>(subscription());
     plansSignal = signal<PlanResponse[]>(PLANS);
     accessStatus = signal<AccessStatus | null>(null);
+    startCheckout = vi.fn(() => NEVER);
     const billing = {
       plans: plansSignal.asReadonly(),
       subscription: subscriptionSignal.asReadonly(),
@@ -103,7 +117,7 @@ describe('Billing: programa de parceiros', () => {
       loadPlans: vi.fn(() => of(plansSignal())),
       loadSubscription: vi.fn(() => of(subscriptionSignal())),
       loadSummary: vi.fn(() => of(summarySignal())),
-      startCheckout: vi.fn(() => NEVER),
+      startCheckout,
       downgrade: vi.fn(() => NEVER),
       clearError: vi.fn(),
       planChangePreview: vi.fn(() => NEVER),
@@ -122,7 +136,13 @@ describe('Billing: programa de parceiros', () => {
           provide: BillingAccessService,
           useValue: { invalidate: vi.fn(), load: vi.fn(() => of(null)), status: accessStatus.asReadonly() },
         },
-        { provide: ExternalNavigationService, useValue: { openExternal: vi.fn(), openPendingTab: vi.fn() } },
+        {
+          provide: ExternalNavigationService,
+          useValue: {
+            openExternal: vi.fn(),
+            openPendingTab: vi.fn(() => ({ blocked: false, navigate: vi.fn(), close: vi.fn() })),
+          },
+        },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } },
         {
           provide: SessionService,
@@ -147,8 +167,9 @@ describe('Billing: programa de parceiros', () => {
       { vehicles: 9, vehicleLimit: 15 },
       {
         plan: { code: 'STARTER_MONTHLY_STRIPE', name: 'STARTER', period: 'MONTHLY', price: 79.9, vehicleLimit: 15, contactOnly: false },
-        partner: { planName: 'Starter', vehicleLimit: 15 },
-        actions: ['CHANGE_PLAN', 'UPDATE_CARD', 'CANCEL'],
+        state: 'PARTNER',
+        partner: { planName: 'Starter', vehicleLimit: 15, startsAt: null, endsAt: null },
+        actions: [],
         paymentMethod: null,
       },
     );
@@ -182,9 +203,10 @@ describe('Billing: programa de parceiros', () => {
       expect(byTest(el, 'partner-contact-link')?.tagName).toBe('BUTTON');
     });
 
-    it('também vale quando o plano parceiro vem só na decisão de acesso', () => {
+    it('sem resumo, vale a decisão de acesso (status PARTNER)', () => {
+      summarySignal.set(null);
       accessStatus.set({
-        status: 'ACTIVE',
+        status: 'PARTNER',
         trialEndsAt: null,
         graceEndsAt: null,
         plan: null,
@@ -200,6 +222,51 @@ describe('Billing: programa de parceiros', () => {
       const { el } = render();
       expect(byTest(el, 'partner-hero')).toBeNull();
       expect(byTest(el, 'billing-v2')).not.toBeNull();
+      expect(byTest(el, 'partner-starts')).toBeNull();
+    });
+
+    it('removido (7 dias): "Sua parceria termina em dd/mm — escolha um plano" e o checkout liberado', () => {
+      subscriptionSignal.set(subscription({ status: 'PARTNER', planCode: 'STARTER_MONTHLY_STRIPE', planName: 'STARTER', currentPeriodEnd: '2026-12-15T13:00:00', externalId: null }));
+      const removed = partnerSummary();
+      summarySignal.set({
+        ...removed,
+        partner: { planName: 'Starter', vehicleLimit: 15, startsAt: null, endsAt: '2026-12-15T13:00:00' },
+        actions: ['SUBSCRIBE', 'CHANGE_PLAN'],
+      });
+      const { el } = render();
+      expect(squash(byTest(el, 'partner-ends')?.textContent)).toContain('Sua parceria termina em 15/12 — escolha um plano');
+      expect(byTest(el, 'partner-contact')).toBeNull();
+      expect(byTest(el, 'partner-pick')).not.toBeNull();
+      const cta = byTest(el, 'plan-cta-PRO') as HTMLButtonElement;
+      expect(squash(cta.textContent)).toBe('Assinar Pro');
+      expect(cta.disabled).toBe(false);
+    });
+
+    it('409 PARTNER_PLAN_MANAGED vira a frase amiga no card, mesmo sem mensagem do servidor', () => {
+      subscriptionSignal.set(subscription({ status: 'PARTNER', planCode: 'STARTER_MONTHLY_STRIPE', planName: 'STARTER', currentPeriodEnd: '2026-12-15T13:00:00', externalId: null }));
+      summarySignal.set({
+        ...partnerSummary(),
+        partner: { planName: 'Starter', vehicleLimit: 15, startsAt: null, endsAt: '2026-12-15T13:00:00' },
+        actions: ['SUBSCRIBE', 'CHANGE_PLAN'],
+      });
+      startCheckout.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409, error: { code: 'PARTNER_PLAN_MANAGED' } })),
+      );
+      const { fixture, el } = render();
+      (byTest(el, 'plan-cta-PRO') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(startCheckout).toHaveBeenCalled();
+      expect(squash(el.querySelector('article[data-tier="PRO"] .r-err')?.textContent)).toBe(PARTNER_PLAN_MANAGED_MESSAGE);
+    });
+
+    it('agendada (ainda no cartão): a página de sempre com "Seu plano parceiro … começa em dd/mm"', () => {
+      summarySignal.set(
+        summary({}, { partner: { planName: 'Pro', vehicleLimit: 25, startsAt: '2026-12-18T15:00:00', endsAt: null }, actions: ['UPDATE_CARD'] }),
+      );
+      const { el } = render();
+      expect(byTest(el, 'partner-hero')).toBeNull();
+      expect(byTest(el, 'billing-v2')).not.toBeNull();
+      expect(squash(byTest(el, 'partner-starts')?.textContent)).toContain('Seu plano parceiro Pro começa em 18/12.');
     });
   });
 
@@ -287,11 +354,31 @@ describe('partner-billing', () => {
     expect(referralNote(REFERRAL)).toBe('30% de desconto no 1º mês — indicação FKM Veiculos');
   });
 
-  it('plano parceiro: resumo primeiro, depois a decisão de acesso', () => {
-    expect(partnerPlanOf(summary({}, { partner: { planName: 'Pro', vehicleLimit: 25 } }), null)).toEqual({
-      planName: 'Pro',
-      vehicleLimit: 25,
-    });
+  it('plano parceiro: só com state PARTNER no resumo; sem resumo, status PARTNER no acesso', () => {
+    const partner = { planName: 'Pro', vehicleLimit: 25, startsAt: null, endsAt: null };
+    expect(partnerPlanOf(summary({}, { state: 'PARTNER', partner }), null)).toEqual(partner);
+    // Agendada: o resumo traz partner com state ACTIVE, e a página não vira a do parceiro.
+    const scheduled = summary({}, { partner: { ...partner, startsAt: '2026-12-18T15:00:00' } });
+    expect(partnerPlanOf(scheduled, null)).toBeNull();
+    expect(scheduledPartnerOf(scheduled)?.planName).toBe('Pro');
+    const access = { status: 'PARTNER', trialEndsAt: null, graceEndsAt: null, plan: null, blocked: false, reason: null, partner } as const;
+    expect(partnerPlanOf(null, access)).toEqual(partner);
+    expect(partnerPlanOf(null, { ...access, status: 'ACTIVE' })).toBeNull();
     expect(partnerPlanOf(null, null)).toBeNull();
+  });
+
+  it('frases de fim e de início', () => {
+    expect(partnerEndsLine({ planName: 'Pro', vehicleLimit: 25, endsAt: '2026-12-15T13:00:00' })).toBe(
+      'Sua parceria termina em 15/12 — escolha um plano',
+    );
+    expect(partnerEndsLine({ planName: 'Pro', vehicleLimit: 25, endsAt: null })).toBeNull();
+    expect(partnerStartsLine({ planName: 'Pro', vehicleLimit: 25, startsAt: '2026-12-18' })).toContain('começa em 18/12');
+  });
+
+  it('409 PARTNER_PLAN_MANAGED é reconhecido pelo código', () => {
+    const managed = new HttpErrorResponse({ status: 409, error: { code: 'PARTNER_PLAN_MANAGED', message: 'x' } });
+    expect(isPartnerPlanManaged(managed)).toBe(true);
+    expect(isPartnerPlanManaged(new HttpErrorResponse({ status: 409, error: { code: 'OTHER' } }))).toBe(false);
+    expect(PARTNER_PLAN_MANAGED_MESSAGE).toContain('fale com a gente');
   });
 });

@@ -83,7 +83,12 @@ export interface ReferralDiscount {
 /** Plano parceiro (08/12/2026): plano dado pelo admin, sem cobrança. Nulo = não é parceiro. */
 export interface PartnerPlanInfo {
   planName: string;
+  /** Teto do plano, sem o bônus. */
   vehicleLimit: number | null;
+  /** Só no resumo: parceria agendada para o fim do período pago no cartão (UTC sem fuso). */
+  startsAt?: string | null;
+  /** Parceiro removido: o acesso de parceiro vale até aqui (7 dias), UTC sem fuso. */
+  endsAt?: string | null;
 }
 
 export interface SubscriptionResponse {
@@ -213,6 +218,7 @@ export interface PlanUpgradeResponse {
 
 /** Estado da página Assinatura, derivado do veredito de acesso no backend. */
 export type BillingState =
+  | 'PARTNER'
   | 'ACTIVE'
   | 'TRIALING'
   | 'TRIAL_EXPIRED'

@@ -51,9 +51,14 @@
                 </h2>
                 <span class="flex flex-wrap gap-1.5">
                   <app-status-chip size="sm" data-testid="partner-plan-chip">{{ p.planName }}</app-status-chip>
+                  @if (!isActive(p)) {
+                    <app-status-chip size="sm" tone="red" data-testid="partner-removed-chip">Removido</app-status-chip>
+                  }
                 </span>
                 <p class="m-0 text-xs text-fg-subtle">{{ since(p) }}</p>
-                @if (pending(p); as line) {
+                @if (removed(p); as line) {
+                  <p class="m-0 text-xs text-fg-subtle" data-testid="partner-removed">{{ line }}</p>
+                } @else if (pending(p); as line) {
                   <p class="m-0 text-xs text-fg-subtle" data-testid="partner-pending">{{ line }}</p>
                 }
               </div>
@@ -61,7 +66,9 @@
                 <ng-container *ngTemplateOutlet="rowMenu; context: { $implicit: p }" />
               </app-actions-menu>
             </div>
-            <app-partner-link [partner]="p" [showLabel]="true" />
+            @if (isActive(p)) {
+              <app-partner-link [partner]="p" [showLabel]="true" />
+            }
             <app-partner-stats-tiles [stats]="p.stats" />
           </section>
         }
@@ -90,13 +97,27 @@
                 class="font-semibold text-fg hover:text-primary-700 dark:hover:text-primary-400 hover:underline
                        break-words whitespace-normal rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
               >{{ row.companyName }}</a>
-              <app-status-chip size="sm">{{ row.planName }}</app-status-chip>
+              <span class="flex flex-wrap gap-1">
+                <app-status-chip size="sm">{{ row.planName }}</app-status-chip>
+                @if (!isActive(row)) {
+                  <app-status-chip size="sm" tone="red">Removido</app-status-chip>
+                }
+              </span>
               <span class="text-xs text-fg-subtle">{{ sinceShort(row) }}</span>
+              @if (removed(row); as line) {
+                <span class="text-xs text-fg-subtle whitespace-normal">{{ line }}</span>
+              } @else if (pending(row); as line) {
+                <span class="text-xs text-fg-subtle whitespace-normal">{{ line }}</span>
+              }
             </span>
           </ng-template>
 
           <ng-template dataListCell="link" let-row>
-            <app-partner-link [partner]="row" class="min-w-[15rem]" />
+            @if (isActive(row)) {
+              <app-partner-link [partner]="row" class="min-w-[15rem]" />
+            } @else {
+              <span class="text-xs text-fg-subtle whitespace-normal">O link não dá mais o desconto.</span>
+            }
           </ng-template>
 
           <ng-template dataListCell="revenue" let-row>
@@ -120,7 +141,7 @@
       <small class="text-xs text-fg-subtle">Link, números e locadoras indicadas</small>
     </span>
   </a>
-  @if (canManage()) {
+  @if (canManage() && isActive(p)) {
     <button type="button" dataListMenuItem data-testid="menu-change-plan" (click)="openPlan(p)">
       <span class="flex flex-col">
         <span class="font-semibold text-fg">Trocar plano</span>

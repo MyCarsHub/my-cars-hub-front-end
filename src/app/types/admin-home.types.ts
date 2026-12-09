@@ -330,7 +330,9 @@ export type CompanyHealthReason =
   | 'PAST_DUE'
   | 'NO_ACCESS_30D'
   | 'NEVER_ACCESSED'
-  | 'NOT_PAYING';
+  | 'NOT_PAYING'
+  /** Parceiro (V181): não paga por acordo; saudável quando acessa. */
+  | 'PARTNER';
 
 export type CompanySort = 'createdAt' | 'mrr' | 'mrrReal' | 'managed' | 'lastAccess' | 'name';
 

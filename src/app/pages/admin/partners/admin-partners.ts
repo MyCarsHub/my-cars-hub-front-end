@@ -21,7 +21,14 @@ import type { AdminPartner } from '../../../types/admin-partner.types';
 import { AdminPartnersService } from './admin-partners.service';
 import { ChangePartnerPlanSheet } from './change-plan-sheet';
 import { MakePartnerSheet } from './make-partner-sheet';
-import { partnerBrl, partnerDay, pendingStartLine, sinceLine } from './partner-copy';
+import {
+  isActivePartner,
+  partnerBrl,
+  partnerDay,
+  pendingStartLine,
+  removedLine,
+  sinceLine,
+} from './partner-copy';
 import { PartnerLink } from './partner-link';
 import { PartnerStatsTiles } from './partner-stats-tiles';
 import { RemovePartnerDialog } from './remove-partner-dialog';
@@ -74,7 +81,7 @@ export class AdminPartners implements OnInit {
 
   protected readonly canManage = computed(() => this.caps.can('empresa.gerir'));
   protected readonly countLine = computed(() => {
-    const n = this.partners().length;
+    const n = this.partners().filter((p) => isActivePartner(p)).length;
     return n === 1 ? '1 parceiro' : `${n} parceiros`;
   });
 
@@ -127,6 +134,14 @@ export class AdminPartners implements OnInit {
     return pendingStartLine(p);
   }
 
+  protected removed(p: AdminPartner): string | null {
+    return removedLine(p);
+  }
+
+  protected isActive(p: AdminPartner): boolean {
+    return isActivePartner(p);
+  }
+
   protected brl(cents: number): string {
     return partnerBrl(cents);
   }
@@ -175,9 +190,16 @@ export class AdminPartners implements OnInit {
     this.removeTarget.set(null);
   }
 
+  /**
+   * O servidor mantém o removido na lista (`active: false`, `removedAt`), com 7 dias para assinar:
+   * a linha fica, marcada como removida, até a próxima leitura trazer a data do servidor.
+   */
   protected onRemoved(p: AdminPartner): void {
     this.removeTarget.set(null);
-    this.partners.update((list) => list.filter((x) => x.companyId !== p.companyId));
+    const removedAt = new Date().toISOString();
+    this.partners.update((list) =>
+      list.map((x) => (x.companyId === p.companyId ? { ...x, active: false, removedAt } : x)),
+    );
     this.notifications.success(`${p.companyName} deixou de ser parceira.`);
   }
 

@@ -17,6 +17,7 @@ import {
   pendingStartLine,
   previewLinkLabel,
   referredChip,
+  removedLine,
   sinceLine,
   suggestPartnerCode,
 } from './partner-copy';
@@ -56,15 +57,17 @@ describe('partner-copy', () => {
       expect(suggestPartnerCode('Locadora de Veículos')).toBe('LOCADORADEVEICULOS');
     });
 
-    it('normaliza: maiúsculas, sem acento, só letras e números, no máximo 20', () => {
-      expect(normalizePartnerCode('fkm-çã 2')).toBe('FKMCA2');
+    it('normaliza: maiúsculas, sem acento, A-Z0-9_- e no máximo 20', () => {
+      expect(normalizePartnerCode('fkm-çã 2')).toBe('FKM-CA2');
+      expect(normalizePartnerCode('rota_sul!')).toBe('ROTA_SUL');
       expect(normalizePartnerCode('A'.repeat(30))).toHaveLength(20);
     });
 
     it('valida vazio, curto e caracteres', () => {
       expect(partnerCodeError('')).toBe('Informe o código do link.');
       expect(partnerCodeError('AB')).toBe('Pelo menos 3 letras ou números.');
-      expect(partnerCodeError('FK-M')).toBe('Só letras e números.');
+      expect(partnerCodeError('FK M')).toBe('Só letras, números, _ e -.');
+      expect(partnerCodeError('FK-M_1')).toBeNull();
       expect(partnerCodeError('FKM')).toBeNull();
     });
 
@@ -98,13 +101,23 @@ describe('partner-copy', () => {
     it('data pura e instante do servidor', () => {
       expect(partnerDay('2026-11-10')).toBe('10/11/2026');
       expect(partnerDay('2026-11-10T15:00:00')).toBe('10/11/2026');
+      expect(partnerDay('2026-12-08T14:00:00-03:00')).toBe('08/12/2026');
       expect(partnerDayMonth('2026-12-18')).toBe('18/12');
       expect(sinceLine({ since: '2026-11-10' })).toBe('Parceiro desde 10/11/2026');
     });
 
-    it('cobrança no cartão pendente: "para em dd/mm"', () => {
-      expect(pendingStartLine({ pendingStartAt: '2026-12-18' })).toBe('A cobrança no cartão para em 18/12.');
+    it('agendada: "Começa em dd/mm" e "a cobrança no cartão para em dd/mm"', () => {
+      expect(pendingStartLine({ pendingStartAt: '2026-12-18T15:00:00' })).toBe(
+        'Começa em 18/12: a cobrança no cartão para em 18/12.',
+      );
       expect(pendingStartLine({ pendingStartAt: null })).toBeNull();
+    });
+
+    it('removido: "Removido em dd/mm — 7 dias para assinar"', () => {
+      expect(removedLine({ active: false, removedAt: '2026-12-08T10:00:00-03:00' })).toBe(
+        'Removido em 08/12 — 7 dias para assinar',
+      );
+      expect(removedLine({ active: true, removedAt: null })).toBeNull();
     });
 
     it('receita em reais com espaço comum', () => {
@@ -125,8 +138,9 @@ describe('partner-copy', () => {
       expect(referredChip(status)).toEqual({ label, tone });
     });
 
-    it('status desconhecido vira chip neutro com o código', () => {
+    it('status desconhecido vira chip neutro com o código; sem assinatura, "Sem assinatura"', () => {
       expect(referredChip('NOVO')).toEqual({ label: 'NOVO', tone: 'neutral' });
+      expect(referredChip(null)).toEqual({ label: 'Sem assinatura', tone: 'neutral' });
     });
   });
 

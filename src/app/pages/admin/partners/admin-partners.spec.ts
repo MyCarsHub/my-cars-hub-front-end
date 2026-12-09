@@ -10,7 +10,7 @@ import type { AdminCapabilityCode } from '../../../types/admin-roles.types';
 import { AdminPartnerDetailPage } from './admin-partner-detail';
 import { AdminPartners } from './admin-partners';
 import { AdminPartnersService } from './admin-partners.service';
-import { FKM, FKM_DETAIL, MAIS, PARTNER_PLANS } from './partners.testing';
+import { FKM, FKM_DETAIL, MAIS, PARTNER_PLANS, REMOVED } from './partners.testing';
 
 const OWNER: AdminCapabilityCode[] = ['ver', 'empresa.gerir'];
 const READONLY: AdminCapabilityCode[] = ['ver'];
@@ -96,9 +96,27 @@ describe('Admin › Parceiros', () => {
       expect(squash(byTest(el, 'partners-count')?.textContent)).toBe('2 parceiros');
     });
 
-    it('quem ainda paga no cartão mostra "a cobrança no cartão para em dd/mm"', () => {
+    it('agendada: "Começa em dd/mm" e "a cobrança no cartão para em dd/mm"', () => {
       const { el } = render();
-      expect(squash(allByTest(el, 'partner-card')[1].textContent)).toContain('A cobrança no cartão para em 18/12.');
+      expect(squash(allByTest(el, 'partner-card')[1].textContent)).toContain(
+        'Começa em 18/12: a cobrança no cartão para em 18/12.',
+      );
+    });
+
+    it('removido fica na lista: chip Removido, "Removido em dd/mm — 7 dias para assinar", sem link nem ações', () => {
+      service.list.mockReturnValue(of([FKM, REMOVED]));
+      const { f, el } = render();
+      const card = allByTest(el, 'partner-card')[1];
+      expect(squash(card.querySelector('[data-testid="partner-removed-chip"]')?.textContent)).toBe('Removido');
+      expect(squash(card.querySelector('[data-testid="partner-removed"]')?.textContent)).toBe(
+        'Removido em 08/12 — 7 dias para assinar',
+      );
+      expect(card.querySelector('[data-testid="partner-link"]')).toBeNull();
+      expect(squash(byTest(el, 'partners-count')?.textContent)).toBe('1 parceiro');
+      openMenu(f, 'Ações do parceiro Velha Parceira');
+      expect(byTest(el, 'menu-open-partner')).not.toBeNull();
+      expect(byTest(el, 'menu-change-plan')).toBeNull();
+      expect(byTest(el, 'menu-remove-partner')).toBeNull();
     });
 
     it('o WhatsApp é um link para wa.me com o link do parceiro', () => {
@@ -138,7 +156,9 @@ describe('Admin › Parceiros', () => {
       confirm.click();
       f.detectChanges();
       expect(service.remove).toHaveBeenCalledWith('co-fkm');
-      expect(allByTest(el, 'partner-card')).toHaveLength(1);
+      // O servidor mantém o removido (7 dias para assinar): o card fica, marcado.
+      expect(allByTest(el, 'partner-card')).toHaveLength(2);
+      expect(allByTest(el, 'partner-card')[0].querySelector('[data-testid="partner-removed-chip"]')).not.toBeNull();
       expect(notifications.success).toHaveBeenCalledWith('FKM Veiculos deixou de ser parceira.');
     });
 
@@ -168,8 +188,9 @@ describe('Admin › Parceiros', () => {
     it('locadoras indicadas com o status no chip e quanto pagou', () => {
       const { el } = render();
       const rows = allByTest(el, 'referred-row');
-      expect(rows).toHaveLength(3);
-      expect(squash(byTest(el, 'referred-count')?.textContent)).toBe('3');
+      expect(rows).toHaveLength(4);
+      expect(squash(byTest(el, 'referred-count')?.textContent)).toBe('4');
+      expect(squash(rows[3].querySelector('[data-testid="referred-chip"]')?.textContent)).toBe('Sem assinatura');
       expect(squash(rows[0].textContent)).toContain('Locadora Rota Sul');
       expect(squash(rows[0].textContent)).toContain('Entrou em 14/11');
       expect(squash(rows[0].querySelector('[data-testid="referred-chip"]')?.textContent)).toBe('Pagando');
@@ -184,6 +205,17 @@ describe('Admin › Parceiros', () => {
       openMenu(f, 'Ações do parceiro');
       expect(byTest(el, 'action-change-plan')).not.toBeNull();
       expect(byTest(el, 'action-remove-partner')).not.toBeNull();
+      expect(byTest(el, 'action-open-company')).not.toBeNull();
+    });
+
+    it('removido: chip Removido, a linha dos 7 dias, sem link e só Abrir a empresa no ⋮', () => {
+      service.detail.mockReturnValue(of({ ...FKM_DETAIL, active: false, removedAt: '2026-12-08T10:00:00-03:00' }));
+      const { f, el } = render();
+      expect(squash(byTest(el, 'partner-chip')?.textContent)).toBe('Removido');
+      expect(squash(byTest(el, 'partner-status-line')?.textContent)).toBe('Removido em 08/12 — 7 dias para assinar');
+      expect(byTest(el, 'partner-link-off')).not.toBeNull();
+      openMenu(f, 'Ações do parceiro');
+      expect(byTest(el, 'action-change-plan')).toBeNull();
       expect(byTest(el, 'action-open-company')).not.toBeNull();
     });
 

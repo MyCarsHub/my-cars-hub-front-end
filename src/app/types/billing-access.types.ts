@@ -1,4 +1,5 @@
 export type AccessStatusCode =
+  | 'PARTNER'
   | 'TRIAL_ACTIVE'
   | 'TRIAL_EXPIRED'
   | 'ACTIVE'

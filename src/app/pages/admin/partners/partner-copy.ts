@@ -14,7 +14,7 @@ import type { AdminPartner, ReferredCompany } from '../../../types/admin-partner
 /** Domínio mostrado no link (o servidor manda o link absoluto; a tela mostra sem protocolo). */
 export const PARTNER_LINK_HOST = 'mycarshub.app.br';
 
-/** O código do link: só letras e números, como o canvas diz. */
+/** O código do link: 3 a 20 de `A-Z0-9_-`, o mesmo CHECK do servidor (V181). */
 export const PARTNER_CODE_MIN = 3;
 export const PARTNER_CODE_MAX = 20;
 
@@ -45,9 +45,9 @@ function fold(text: string): string {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
 }
 
-/** Só o que o código aceita: letras sem acento e números, em maiúsculas. */
+/** Só o que o código aceita: letras sem acento, números, `_` e `-`, em maiúsculas. */
 export function normalizePartnerCode(raw: string): string {
-  return fold(raw ?? '').replace(/[^A-Z0-9]/g, '').slice(0, PARTNER_CODE_MAX);
+  return fold(raw ?? '').replace(/[^A-Z0-9_-]/g, '').slice(0, PARTNER_CODE_MAX);
 }
 
 /** Código sugerido a partir do nome: "FKM Veiculos" -> FKM, "Mais Midia" -> MAISMIDIA. */
@@ -61,7 +61,7 @@ export function suggestPartnerCode(name: string): string {
 
 export function partnerCodeError(code: string): string | null {
   if (!code) return 'Informe o código do link.';
-  if (!/^[A-Z0-9]+$/.test(code)) return 'Só letras e números.';
+  if (!/^[A-Z0-9_-]+$/.test(code)) return 'Só letras, números, _ e -.';
   if (code.length < PARTNER_CODE_MIN) return `Pelo menos ${PARTNER_CODE_MIN} letras ou números.`;
   return null;
 }
@@ -116,10 +116,29 @@ export function sinceLine(partner: Pick<AdminPartner, 'since'>): string {
   return `Parceiro desde ${partnerDay(partner.since)}`;
 }
 
-/** Ainda paga no cartão: "A cobrança no cartão para em 18/12." Nulo quando o plano parceiro já vale. */
+/**
+ * Parceria agendada (ainda paga no cartão): "Começa em 18/12: a cobrança no cartão para em 18/12."
+ * Nulo quando o plano parceiro já vale.
+ */
 export function pendingStartLine(partner: Pick<AdminPartner, 'pendingStartAt'>): string | null {
   if (!partner.pendingStartAt) return null;
-  return `A cobrança no cartão para em ${partnerDayMonth(partner.pendingStartAt)}.`;
+  const day = partnerDayMonth(partner.pendingStartAt);
+  return `Começa em ${day}: a cobrança no cartão para em ${day}.`;
+}
+
+/** Dias que um parceiro removido tem para assinar (decisão do dono, 08/12). */
+export const REMOVED_GRACE_DAYS = 7;
+
+/** Parceiro removido: "Removido em 08/12 — 7 dias para assinar". Nulo enquanto ativo. */
+export function removedLine(partner: Pick<AdminPartner, 'active' | 'removedAt'>): string | null {
+  if (partner.active && !partner.removedAt) return null;
+  const when = partner.removedAt ? ` em ${partnerDayMonth(partner.removedAt)}` : '';
+  return `Removido${when} — ${REMOVED_GRACE_DAYS} dias para assinar`;
+}
+
+/** O parceiro ainda vale (as ações de parceiro só fazem sentido aqui). */
+export function isActivePartner(partner: Pick<AdminPartner, 'active' | 'removedAt'>): boolean {
+  return partner.active && !partner.removedAt;
 }
 
 export interface ReferredChip {
@@ -136,8 +155,14 @@ const REFERRED_CHIPS: Record<string, ReferredChip> = {
   PARTNER: { label: 'Parceiro', tone: 'orange' },
 };
 
-/** Chip da locadora indicada (cor só no chip). Status desconhecido = chip neutro com o código. */
+const NO_SUBSCRIPTION: ReferredChip = { label: 'Sem assinatura', tone: 'neutral' };
+
+/**
+ * Chip da locadora indicada (cor só no chip). Sem assinatura (nulo) = "Sem assinatura"; status
+ * desconhecido = chip neutro com o código.
+ */
 export function referredChip(status: ReferredCompany['status']): ReferredChip {
+  if (!status) return NO_SUBSCRIPTION;
   return REFERRED_CHIPS[status] ?? { label: String(status), tone: 'neutral' };
 }
 

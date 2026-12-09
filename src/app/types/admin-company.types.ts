@@ -16,7 +16,9 @@ export type AdminCompanySubscriptionStatus =
   | 'ACTIVE'
   | 'PAST_DUE'
   | 'CANCELED'
-  | 'EXPIRED';
+  | 'EXPIRED'
+  /** Programa de parceiros (V181): plano dado pelo admin, sem cobrança. */
+  | 'PARTNER';
 
 export interface AdminCompanyListItem {
   id: string;

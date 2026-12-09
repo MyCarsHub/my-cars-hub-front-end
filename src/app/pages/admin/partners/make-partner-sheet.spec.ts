@@ -46,9 +46,11 @@ const CREATED: AdminPartner = {
   planCode: 'STARTER_MONTHLY_STRIPE',
   planName: 'Starter',
   vehicleLimit: 15,
-  since: '2026-12-08',
+  since: '2026-12-08T14:00:00-03:00',
   link: 'https://www.mycarshub.app.br/?ref=FKM',
   pendingStartAt: null,
+  removedAt: null,
+  subscriptionStatus: 'PARTNER',
   stats: { signups: 0, withVehicle: 0, withRental: 0, paying: 0, revenueCents: 0 },
 };
 
@@ -137,11 +139,11 @@ describe('MakePartnerSheet (Tornar parceiro)', () => {
     expect(q(f, 'partner-code-hint')!.textContent).toContain('mycarshub.app.br/?ref=FKM');
   });
 
-  it('o código aceita só letras e números, em maiúsculas', () => {
+  it('o código aceita letras, números, _ e -, em maiúsculas (o CHECK do servidor)', () => {
     const f = mount();
     searchAndPick(f, 'fkm');
-    type(f, 'partner-code', 'fkm-2');
-    expect(q<HTMLInputElement>(f, 'partner-code')!.value).toBe('FKM2');
+    type(f, 'partner-code', 'fkm-2 ç!');
+    expect(q<HTMLInputElement>(f, 'partner-code')!.value).toBe('FKM-2C');
     type(f, 'partner-code', 'ab');
     expect(q(f, 'partner-code-hint')!.textContent).toContain('Pelo menos 3');
     expect(q<HTMLButtonElement>(f, 'partner-create-submit')!.disabled).toBe(true);

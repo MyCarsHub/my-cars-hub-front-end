@@ -13,7 +13,15 @@ import { NotificationService } from '../../../services/notification.service';
 import type { AdminPartner, AdminPartnerDetail, ReferredCompany } from '../../../types/admin-partner.types';
 import { AdminPartnersService } from './admin-partners.service';
 import { ChangePartnerPlanSheet } from './change-plan-sheet';
-import { partnerBrl, partnerDay, partnerDayMonth, pendingStartLine, referredChip } from './partner-copy';
+import {
+  isActivePartner,
+  partnerBrl,
+  partnerDay,
+  partnerDayMonth,
+  pendingStartLine,
+  referredChip,
+  removedLine,
+} from './partner-copy';
 import { PartnerLink } from './partner-link';
 import { PartnerStatsTiles } from './partner-stats-tiles';
 import { RemovePartnerDialog } from './remove-partner-dialog';
@@ -62,9 +70,14 @@ export class AdminPartnerDetailPage implements OnInit {
     const d = this.detail();
     return d ? `Parceiro desde ${partnerDay(d.since)} · código ${d.code}` : '';
   });
-  protected readonly pendingLine = computed(() => {
+  /** Removido ("Removido em dd/mm — 7 dias para assinar") ou agendado ("Começa em dd/mm…"). */
+  protected readonly statusLine = computed(() => {
     const d = this.detail();
-    return d ? pendingStartLine(d) : null;
+    return d ? (removedLine(d) ?? pendingStartLine(d)) : null;
+  });
+  protected readonly isActive = computed(() => {
+    const d = this.detail();
+    return d ? isActivePartner(d) : false;
   });
   protected readonly referred = computed(() => this.detail()?.referred ?? []);
 

@@ -9,19 +9,23 @@
   <!-- Um nó por bloco condicional: com dois, o Angular não projeta no slot. -->
   @if (detail(); as d) {
     <span pageBadge class="flex flex-wrap items-center gap-1.5" data-testid="partner-header-chips">
-      <app-status-chip tone="orange" data-testid="partner-chip">Parceiro</app-status-chip>
+      @if (isActive()) {
+        <app-status-chip tone="orange" data-testid="partner-chip">Parceiro</app-status-chip>
+      } @else {
+        <app-status-chip tone="red" data-testid="partner-chip">Removido</app-status-chip>
+      }
       <app-status-chip data-testid="partner-plan-chip">{{ d.planName }}</app-status-chip>
     </span>
   }
 
-  @if (pendingLine(); as line) {
-    <p pageSubtitle class="mt-1 text-sm text-fg-muted" data-testid="partner-pending">{{ line }}</p>
+  @if (statusLine(); as line) {
+    <p pageSubtitle class="mt-1 text-sm text-fg-muted" data-testid="partner-status-line">{{ line }}</p>
   }
 
   @if (detail(); as d) {
     <div pageActions class="flex justify-end" data-testid="partner-detail-actions">
       <app-actions-menu label="Ações do parceiro" [menuWidth]="300">
-        @if (canManage()) {
+        @if (canManage() && isActive()) {
           <span class="px-4 pt-2 pb-1 text-[11px] uppercase tracking-wide text-fg-faint" role="presentation">Parceiro</span>
           <button type="button" dataListMenuItem data-testid="action-change-plan" (click)="openPlan()">
             <span class="flex flex-col">
@@ -55,7 +59,11 @@
     <div class="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
       <section class="flex min-w-0 flex-col gap-4 rounded-2xl bg-surface p-5" aria-labelledby="partner-link-h">
         <h2 id="partner-link-h" class="m-0 text-base font-bold text-fg">Link de indicação</h2>
-        <app-partner-link [partner]="d" />
+        @if (isActive()) {
+          <app-partner-link [partner]="d" />
+        } @else {
+          <p class="m-0 text-sm text-fg-subtle" data-testid="partner-link-off">O link não dá mais o desconto para novas locadoras.</p>
+        }
       </section>
 
       <section class="flex min-w-0 flex-col gap-4 rounded-2xl bg-surface p-5" aria-labelledby="partner-stats-h">
