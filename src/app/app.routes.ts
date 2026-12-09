@@ -12,7 +12,6 @@ import { inject } from '@angular/core';
 import { billingAccessGuard } from './services/billing-access.guard';
 import { firstVehicleGuard } from './services/first-vehicle.guard';
 import { ConstructorPage } from './pages/constructor-page/constructor-page';
-import { AppShell } from './components/core/layouts/app-shell';
 import { OauthSuccess } from './pages/oauth-success/oauth-success';
 import {
     onboardingGuard,
@@ -164,7 +163,10 @@ export const routes: Routes = [
     },
     {
         path: '',
-        component: AppShell,
+        // Lazy de propósito: o shell (sidebar, avisos, tour, paywall) só existe na área
+        // autenticada; estático, ele pesava no budget `initial` do angular.json.
+        loadComponent: () =>
+            import('./components/core/layouts/app-shell').then((m) => m.AppShell),
         canActivate: [authGuard],
         children: [
             {
