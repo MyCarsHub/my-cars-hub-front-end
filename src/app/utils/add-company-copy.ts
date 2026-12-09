@@ -5,7 +5,7 @@ const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' 
 /** "R$ 134,91" with a plain space (the formatter's NBSP breaks text comparisons and copy). */
 export function formatBrl(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '';
-  return BRL.format(value).replace(/ /g, ' ');
+  return BRL.format(value).replace(/\u00a0/g, ' ');
 }
 
 /**

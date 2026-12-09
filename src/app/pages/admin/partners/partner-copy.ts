@@ -108,7 +108,7 @@ export function partnerDayMonth(raw: string | null | undefined): string {
 
 /** "R$ 160,86" com espaço comum (vai igual para a tela e para o CSV). */
 export function partnerBrl(cents: number | null | undefined): string {
-  return formatBrl(cents ?? 0).replace(/ /g, ' ');
+  return formatBrl(cents ?? 0).replace(/\u00a0/g, ' ');
 }
 
 /** "Parceiro desde 10/11/2026". */
