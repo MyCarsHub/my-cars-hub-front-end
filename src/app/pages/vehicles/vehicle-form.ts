@@ -15,6 +15,7 @@ import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import {
   AbstractControl,
   FormBuilder,
+  FormGroup,
   ReactiveFormsModule,
   ValidationErrors,
   ValidatorFn,
@@ -105,6 +106,7 @@ import {
   PendingSlotView,
 } from '../../components/documents/pending-documents-block';
 import { OPEN_BLOCK_PARAM } from '../../types/fleet-finance.types';
+import { RETURN_PARAM, safeReturnUrl } from '../rentals/rental-readiness';
 import { VehicleBrandPipe } from '../../pipes/vehicle-brand.pipe';
 import { VehicleModelPipe } from '../../pipes/vehicle-model.pipe';
 import { maskKm } from '../rentals/rental-create/cards/terms-rules';
@@ -281,7 +283,15 @@ export class VehicleForm implements OnInit {
   protected readonly showIpva = signal(false);
   /** Parcelas que já existem no servidor (edição): só o resumo; nunca são tocadas daqui. */
   protected readonly ipvaExisting = signal<IpvaExistingSummary | null>(null);
-  private ipvaQueue: IpvaDraft[] = [];
+  private readonly ipvaQueue = signal<IpvaDraft[]>([]);
+  /**
+   * Os quatro campos do IPVA só travam o salvar com o bloco aberto e SEM fila pendente: depois
+   * de uma falha parcial o retry reenvia a fila, não o grupo. É a MESMA leitura do `submit()` e
+   * do `*` dos campos — as duas pontas não têm como divergir.
+   */
+  protected readonly ipvaSeriesRequired = computed(
+    () => this.showIpva() && this.ipvaQueue().length === 0,
+  );
 
   /**
    * Campos planos legados (ipvaAmount/ipvaDueDate/ipvaStatus). O backend ainda os aceita e,
@@ -321,6 +331,38 @@ export class VehicleForm implements OnInit {
   protected readonly pathText = onboardingStepText(2);
   /** O POST deste formulário passou: o detalhe abre com o cartão de próximo passo. */
   private createdHere = false;
+
+  // ---- trava no aluguel (08/12): the rental's "Completar" opens here and comes back
+  /** The rental to go back to after saving: editing only, and only `/alugueis/novo…` (`safeReturnUrl`). */
+  protected readonly returnUrl =
+    this.route.snapshot.paramMap.get('id') !== null
+      ? safeReturnUrl(this.route.snapshot.queryParamMap?.get(RETURN_PARAM))
+      : null;
+  /** `?abrir=renavam|chassi`: the missing field lives in Documentação; the return line goes above it. */
+  protected readonly returnOpensDocs = ['renavam', 'chassi'].includes(
+    this.route.snapshot.queryParamMap?.get(OPEN_BLOCK_PARAM) ?? '',
+  );
+
+  /** After saving an existing vehicle: back to the rental when it came from "Completar", else the detail. */
+  private openVehicle(id: string): void {
+    if (!this.createdHere && this.returnUrl) {
+      this.router.navigateByUrl(this.returnUrl);
+      return;
+    }
+    this.router.navigate(['/veiculos', id]);
+  }
+
+  /** Brings the return line (above Documentação) into view once the vehicle is on screen. */
+  private revealReturnLine(): void {
+    if (!this.returnUrl || !this.returnOpensDocs) return;
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>('[data-testid="return-to-rental"]')
+          ?.scrollIntoView?.({ block: 'start' }),
+      { injector: this.injector },
+    );
+  }
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -1059,6 +1101,7 @@ export class VehicleForm implements OnInit {
         } else {
           // Só depois de saber se o carro foi vendido: vendido não abre bloco nenhum.
           this.openBlockFromQuery(this.route.snapshot.queryParamMap.get(OPEN_BLOCK_PARAM));
+          this.revealReturnLine();
         }
         // Antes do patchValue: a validação que ele dispara já compara com o gravado.
         this.storedChassis = v.chassis ?? '';
@@ -1126,7 +1169,7 @@ export class VehicleForm implements OnInit {
 
   /** O bloco de IPVA só é enviado quando aberto (ou quando sobrou fila de um envio que falhou). */
   protected willSubmitIpva(): boolean {
-    return this.showIpva() || this.ipvaQueue.length > 0;
+    return this.showIpva() || this.ipvaQueue().length > 0;
   }
 
   /** Edição: acha o anexo PHOTO e pede a URL assinada para a miniatura. */
@@ -1274,7 +1317,7 @@ export class VehicleForm implements OnInit {
         next: () => {
           this.saving.set(false);
           this.notifications.success('Foto do veículo salva.');
-          this.router.navigate(['/veiculos', id]);
+          this.openVehicle(id);
         },
       });
   }
@@ -1282,7 +1325,7 @@ export class VehicleForm implements OnInit {
   /** Desiste da foto: o veículo já está salvo, segue para o detalhe. */
   protected continueWithoutPhoto(): void {
     const id = this.editingId();
-    if (id) this.router.navigate(['/veiculos', id]);
+    if (id) this.openVehicle(id);
   }
 
   /**
@@ -1360,7 +1403,7 @@ export class VehicleForm implements OnInit {
       this.form.markAllAsTouched();
       this.bannerSource = this.form;
       this.error.set('Verifique os campos destacados e tente novamente.');
-      this.focusFirstInvalid();
+      this.revealAndFocusFirstInvalid(this.form);
       return;
     }
     // Vale tanto na criação quanto na edição: se o usuário abriu o bloco, ele é validado.
@@ -1368,23 +1411,23 @@ export class VehicleForm implements OnInit {
       this.financingForm.markAllAsTouched();
       this.bannerSource = this.financingForm;
       this.error.set('Verifique os campos do financiamento.');
-      this.focusFirstInvalid();
+      this.revealAndFocusFirstInvalid(this.financingForm);
       return;
     }
     if (this.willSubmitInsurance() && this.insuranceForm.invalid) {
       this.insuranceForm.markAllAsTouched();
       this.bannerSource = this.insuranceForm;
       this.error.set('Verifique os campos do seguro.');
-      this.focusFirstInvalid();
+      this.revealAndFocusFirstInvalid(this.insuranceForm);
       return;
     }
 
     // Fila pendente de um envio que falhou: o grupo já foi consumido, não revalida.
-    if (this.showIpva() && this.ipvaQueue.length === 0 && this.ipvaSeries.invalid) {
+    if (this.ipvaSeriesRequired() && this.ipvaSeries.invalid) {
       this.ipvaSeries.markAllAsTouched();
       this.bannerSource = this.ipvaSeries;
       this.error.set('Verifique os campos do IPVA.');
-      this.focusFirstInvalid();
+      this.revealAndFocusFirstInvalid(this.ipvaSeries);
       return;
     }
 
@@ -1487,13 +1530,26 @@ export class VehicleForm implements OnInit {
   }
 
   /**
+   * 1º carro (`?ativacao=1`): campo que trava o salvar nunca fica escondido em "Mais detalhes
+   * depois". Se o controle inválido não está na tela (nada recebeu o foco) e o cartão está
+   * fechado, o cartão abre e o foco vai ao campo. Erro só do GRUPO (ex.: faixa de anos) não
+   * abre nada: ele aparece sob os anos, que estão sempre à vista.
+   */
+  private revealAndFocusFirstInvalid(group: FormGroup): void {
+    if (this.focusFirstInvalid() || !this.compact()) return;
+    if (!Object.values(group.controls).some((control) => control.invalid)) return;
+    this.moreDetails.set(true);
+    afterNextRender(() => this.focusFirstInvalid(), { injector: this.injector });
+  }
+
+  /**
    * Move o foco para o primeiro controle inválido em ordem de documento.
    * Controles ligados por `formControlName` carregam a classe `ng-invalid` no
    * próprio elemento (ou no host `app-primary-input`); placa/chassi/RENAVAM são
    * ligados manualmente (`[value]`/`(input)`) e são resolvidos pelo id + estado
    * do control.
    */
-  private focusFirstInvalid(): void {
+  private focusFirstInvalid(): boolean {
     const manualControls: ReadonlyArray<[string, AbstractControl]> = [
       ['veiculo-plate', this.form.controls.plate],
       ['veiculo-chassis', this.form.controls.chassis],
@@ -1514,6 +1570,7 @@ export class VehicleForm implements OnInit {
       return manual !== undefined && manual[1].invalid;
     });
     target?.focus();
+    return target !== undefined;
   }
 
   /**
@@ -1581,7 +1638,7 @@ export class VehicleForm implements OnInit {
           if (this.createdHere) {
             this.router.navigate(['/veiculos', v.id], { state: onboardingNextState() });
           } else {
-            this.router.navigate(['/veiculos', v.id]);
+            this.openVehicle(v.id);
           }
         },
         error: (err: HttpErrorResponse) => this.handleError(err),
@@ -1605,10 +1662,10 @@ export class VehicleForm implements OnInit {
    * reenvia o que faltou. Sequencial e parando na primeira falha.
    */
   private ipvaStep(v: Vehicle): Observable<Vehicle> {
-    if (this.ipvaQueue.length === 0 && this.showIpva()) {
-      this.ipvaQueue = ipvaSeriesFromGroup(this.ipvaSeries) ?? [];
+    if (this.ipvaQueue().length === 0 && this.showIpva()) {
+      this.ipvaQueue.set(ipvaSeriesFromGroup(this.ipvaSeries) ?? []);
     }
-    const pending = [...this.ipvaQueue];
+    const pending = [...this.ipvaQueue()];
     if (pending.length === 0) return of(v);
     return from(pending).pipe(
       concatMap((draft) =>
@@ -1617,7 +1674,7 @@ export class VehicleForm implements OnInit {
           amountCents: draft.amountCents,
         }).pipe(
           tap(() => {
-            this.ipvaQueue = this.ipvaQueue.filter((d) => d !== draft);
+            this.ipvaQueue.update((queue) => queue.filter((d) => d !== draft));
           }),
         ),
       ),
@@ -1891,6 +1948,15 @@ export class VehicleForm implements OnInit {
       const value = (control.value as string | null)?.trim() ?? '';
       return value !== '' && value === stored() ? null : check(control);
     };
+  }
+
+  /** Mensagem na linha dos anos (obrigatórios): vazio pede o ano; fora de 1900–2100, a faixa. */
+  protected yearError(name: 'yearManufacture' | 'yearModel'): string | null {
+    if (!this.fieldInvalid([name])) return null;
+    if (this.form.controls[name].hasError('required')) {
+      return name === 'yearManufacture' ? 'Informe o ano de fabricação.' : 'Informe o ano do modelo.';
+    }
+    return 'Informe um ano entre 1900 e 2100.';
   }
 
   protected hasYearRangeError(): boolean {

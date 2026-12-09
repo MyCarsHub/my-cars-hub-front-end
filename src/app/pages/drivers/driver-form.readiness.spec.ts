@@ -1,0 +1,235 @@
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
+import { EMPTY, of } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { DriverForm } from './driver-form';
+import { DriverService } from '../../services/driver.service';
+import { CepService } from '../../services/cep.service';
+import type { DriverResponse, UpdateDriverRequest } from '../../types/driver.types';
+
+/**
+ * Trava no aluguel (dono, 08/12; prancha AlugFaltaCompletar): editing a driver accepts an
+ * incomplete record (CNH and address empty-or-complete, like registering), the rental's
+ * "Completar" opens the form on the block with "Voltar para o aluguel depois de salvar", and
+ * saving goes back to the rental — only to `/alugueis/novo…`, never anywhere else.
+ */
+describe('DriverForm — trava no aluguel', () => {
+  const complete = {
+    id: 'drv-9',
+    createdDate: '2025-01-01T00:00:00Z',
+    modifyDate: null,
+    companyId: 'co-1',
+    userId: null,
+    name: 'João Pedro Alves',
+    rg: '123456789',
+    nationality: 'brasileiro',
+    maritalStatus: null,
+    document: { type: 'CPF', value: '52998224725' },
+    address: { street: 'Rua A', number: '10', complement: null, district: 'Centro', cep: '01001000', city: 'SP', uf: 'SP' },
+    contact: { email: 'a@b.com', phone: '11987654321' },
+    licenseNumber: '04512378910',
+    licenseCategory: 'B',
+    licenseExpiry: '2030-01-01',
+    status: 'AVAILABLE',
+    isAppDriver: false,
+    thirdPartyContacts: [],
+  } as unknown as DriverResponse;
+  /** Pending onboarding: no address, no CNH (null from the API). */
+  const incomplete = {
+    ...complete,
+    address: null,
+    licenseNumber: null,
+    licenseCategory: null,
+    licenseExpiry: null,
+  } as unknown as DriverResponse;
+
+  interface Internals {
+    form: {
+      patchValue: (v: unknown) => void;
+      valid: boolean;
+      controls: Record<string, { errors: Record<string, unknown> | null; controls?: Record<string, { errors: unknown }> }>;
+    };
+    submit: () => void;
+    addressRequired: () => boolean;
+    licenseRequired: () => boolean;
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+    TestBed.resetTestingModule();
+  });
+
+  function setup(driver: DriverResponse, query: Record<string, string> = {}) {
+    const saved = { ...driver } as DriverResponse;
+    const update = vi.fn().mockReturnValue(of(saved));
+    TestBed.configureTestingModule({
+      imports: [DriverForm],
+      providers: [
+        provideRouter([{ path: '**', children: [] }]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              paramMap: { get: (k: string) => (k === 'id' ? driver.id : null) },
+              queryParamMap: { get: (k: string) => query[k] ?? null },
+            },
+          },
+        },
+        {
+          provide: DriverService,
+          useValue: { getOne: vi.fn().mockReturnValue(of(driver)), create: vi.fn().mockReturnValue(EMPTY), update },
+        },
+        { provide: CepService, useValue: { lookup: vi.fn().mockReturnValue(of(null)) } },
+      ],
+    });
+    const router = TestBed.inject(Router);
+    const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(DriverForm);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    return { update, navigate, navigateByUrl, fixture, el, c: fixture.componentInstance as unknown as Internals };
+  }
+
+  it('edição de motorista sem CNH e sem endereço salva, e o PUT deixa os dois blocos fora', () => {
+    const { update, c } = setup(incomplete);
+    expect(c.addressRequired()).toBe(false);
+    expect(c.licenseRequired()).toBe(false);
+    c.submit();
+    expect(update).toHaveBeenCalledTimes(1);
+    const payload = update.mock.calls[0][1] as UpdateDriverRequest;
+    expect('address' in payload).toBe(false);
+    expect('licenseNumber' in payload).toBe(false);
+    expect('licenseCategory' in payload).toBe(false);
+    expect('licenseExpiry' in payload).toBe(false);
+  });
+
+  it('bloco começado na edição: tudo ou nada, e os asteriscos acompanham', () => {
+    const { update, c, fixture, el } = setup(incomplete);
+    c.form.patchValue({ address: { cep: '01001-000' } });
+    fixture.detectChanges();
+    expect(c.addressRequired()).toBe(true);
+    expect(c.licenseRequired()).toBe(false);
+    expect(el.querySelector('#motorista-cep')!.getAttribute('aria-required')).toBe('true');
+    expect(el.querySelector('#motorista-cnh')!.getAttribute('aria-required')).not.toBe('true');
+    c.submit();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  describe('PUT: omitido = manter, vazio explícito = limpar (review 08/12 M5)', () => {
+    it('nada mexido: RG, endereço e CNH ficam fora do PUT (nada se apaga sem querer)', () => {
+      const { update, c } = setup(complete);
+      c.form.patchValue({ name: 'João Pedro Alves Filho' });
+      c.submit();
+      const payload = update.mock.calls[0][1] as UpdateDriverRequest;
+      expect(payload.name).toBe('João Pedro Alves Filho');
+      expect('rg' in payload).toBe(false);
+      expect('address' in payload).toBe(false);
+      expect('licenseNumber' in payload).toBe(false);
+      expect('licenseCategory' in payload).toBe(false);
+      expect('licenseExpiry' in payload).toBe(false);
+    });
+
+    it('mexeu: o bloco vai inteiro, com o valor novo', () => {
+      const { update, c } = setup(complete);
+      c.form.patchValue({ address: { number: '20' }, licenseCategory: 'AB' });
+      c.submit();
+      const payload = update.mock.calls[0][1] as UpdateDriverRequest;
+      expect(payload.address).toEqual(expect.objectContaining({ cep: '01001000', number: '20', uf: 'SP' }));
+      expect(payload.licenseNumber).toBe('04512378910');
+      expect(payload.licenseCategory).toBe('AB');
+      expect(payload.licenseExpiry).toBe('2030-01-01');
+      expect('rg' in payload).toBe(false);
+    });
+
+    it('esvaziou de propósito: endereço null, CNH vazia e RG vazio limpam', () => {
+      const { update, c, fixture } = setup(complete);
+      c.form.patchValue({
+        rg: '',
+        address: { cep: '', street: '', number: '', complement: '', district: '', city: '', uf: '' },
+        licenseNumber: '',
+        licenseCategory: '',
+        licenseExpiry: '',
+      });
+      // The marks (`[required]` on each field) follow the block on change detection, as in the app.
+      fixture.detectChanges();
+      c.submit();
+      expect(update).toHaveBeenCalledTimes(1);
+      const payload = update.mock.calls[0][1] as UpdateDriverRequest;
+      expect(payload.address).toBeNull();
+      expect(payload.licenseNumber).toBe('');
+      expect(payload.licenseCategory).toBeNull();
+      expect(payload.licenseExpiry).toBeNull();
+      expect(payload.rg).toBe('');
+    });
+  });
+
+  it('RG é opcional na edição: sem asterisco e o formulário salva sem ele', () => {
+    const { update, c, el } = setup({ ...complete, rg: null } as unknown as DriverResponse);
+    expect(el.querySelector('#motorista-rg')!.getAttribute('aria-required')).not.toBe('true');
+    c.submit();
+    expect(update).toHaveBeenCalledTimes(1);
+    expect('rg' in (update.mock.calls[0][1] as object)).toBe(false);
+  });
+
+  it('veio do "Completar" com ?abrir=cnh: a linha de volta fica logo acima da CNH e, ao salvar, volta ao aluguel', () => {
+    const { c, el, navigateByUrl, navigate } = setup(complete, { abrir: 'cnh', voltar: '/alugueis/novo' });
+    const line = el.querySelector('[data-testid="return-to-rental"]')!;
+    expect(line.textContent?.trim()).toBe('Voltar para o aluguel depois de salvar');
+    expect(el.querySelectorAll('[data-testid="return-to-rental"]')).toHaveLength(1);
+    expect(line.nextElementSibling?.getAttribute('aria-labelledby')).toBe('motorista-card-cnh');
+    c.submit();
+    expect(navigateByUrl).toHaveBeenCalledWith('/alugueis/novo');
+    expect(navigate).not.toHaveBeenCalledWith(['/motoristas', 'drv-9']);
+  });
+
+  it('?abrir=endereco: a linha fica acima do Endereço', () => {
+    const { el } = setup(complete, { abrir: 'endereco', voltar: '/alugueis/novo?vehicleId=veh-1' });
+    const line = el.querySelector('[data-testid="return-to-rental"]')!;
+    expect(line.nextElementSibling?.getAttribute('aria-labelledby')).toBe('motorista-card-endereco');
+  });
+
+  it.each(['https://evil.example', '//evil.example/alugueis/novo', '/admin', '/alugueis/novo/../../admin'])(
+    '"voltar" fora do aluguel (%s) é ignorado: sem linha e o salvar vai ao detalhe',
+    (voltar) => {
+      const { c, el, navigateByUrl, navigate } = setup(complete, { voltar });
+      expect(el.querySelector('[data-testid="return-to-rental"]')).toBeNull();
+      c.submit();
+      expect(navigateByUrl).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledWith(['/motoristas', 'drv-9']);
+    },
+  );
+
+  it('documento gravado inválido: o campo fica editável e o PUT leva a correção', () => {
+    const { update, c, el } = setup({ ...complete, document: { type: 'CPF', value: '11111111112' } } as DriverResponse);
+    const input = el.querySelector<HTMLInputElement>('#motorista-doc-valor')!;
+    expect(input.disabled).toBe(false);
+    expect(el.textContent).not.toContain('Documento não pode ser alterado após a criação.');
+    c.form.patchValue({ document: { type: 'CPF', value: '52998224725' } });
+    c.submit();
+    const payload = update.mock.calls[0][1] as UpdateDriverRequest;
+    expect(payload.document).toEqual({ type: 'CPF', value: '52998224725' });
+  });
+
+  it('documento gravado válido: continua travado e o PUT não leva documento', () => {
+    const { update, c, el } = setup(complete);
+    expect(el.querySelector<HTMLInputElement>('#motorista-doc-valor')!.disabled).toBe(true);
+    expect(el.textContent).toContain('Documento não pode ser alterado após a criação.');
+    c.submit();
+    expect('document' in (update.mock.calls[0][1] as object)).toBe(false);
+  });
+
+  it('CNH vencida: "Venceu em … Com a CNH vencida, o aluguel não pode ser criado."', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-08T12:00:00-03:00'));
+    const { c, fixture, el } = setup({ ...complete, licenseExpiry: '2026-11-10' } as DriverResponse);
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="cnh-expired"]')!.textContent?.trim()).toBe(
+      'Venceu em 10/11/2026. Com a CNH vencida, o aluguel não pode ser criado.',
+    );
+    c.form.patchValue({ licenseExpiry: '2031-01-01' });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="cnh-expired"]')).toBeNull();
+  });
+});

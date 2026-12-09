@@ -1,3 +1,5 @@
+import { Params } from '@angular/router';
+
 import { RentalPreflightItem } from '../../../types/rental.types';
 import { companySafe } from '../charges-flex/flex-errors';
 import { messageWithAccepted } from '../rental-preflight';
@@ -121,10 +123,12 @@ export function serverIssueText(item: RentalPreflightItem): string {
 /** Um motivo do "Não dá para criar ainda": o texto e, quando ajuda, um atalho. */
 export interface BlockReason {
   key: string;
+  /** Bold head of the sentence (rental readiness: "Falta o endereço de João"); absent = plain text. */
+  bold?: string;
   text: string;
   /** Card (0-based) onde se corrige; `null` = fora da página. */
   card: number | null;
-  link: { label: string; commands: string[] } | null;
+  link: { label: string; commands: string[]; queryParams?: Params; ariaLabel?: string } | null;
 }
 
 /**

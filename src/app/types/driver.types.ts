@@ -223,11 +223,21 @@ export interface UpdateDriverRequest {
   /** "" limpa o valor guardado; null/omitido o preserva (PUT). No POST, "" vira null. */
   nationality?: string | null;
   maritalStatus?: MaritalStatus | '' | null;
-  address: AddressPayload;
+  /**
+   * Only to correct a stored CPF/CNPJ that fails the check digit (review 08/12 H2); a valid
+   * document is never sent and stays as created.
+   */
+  document?: { type: 'CPF' | 'CNPJ'; value: string };
+  /**
+   * Trava no aluguel (08/12), PUT contract for RG, address and CNH: omitted = keep the stored
+   * value; explicit empty = clear it (`rg: ''`, `address: null`, `licenseNumber: ''` with
+   * category and expiry `null`). The form sends only what the user changed.
+   */
+  address?: AddressPayload | null;
   contact: ContactPayload;
-  licenseNumber: string;
-  licenseCategory: LicenseCategory;
-  licenseExpiry: string;
+  licenseNumber?: string;
+  licenseCategory?: LicenseCategory | null;
+  licenseExpiry?: string | null;
   status: DriverStatus;
   /**
    * Mesmo nome do POST e da resposta. Ausente/null mantém o conjunto gravado; uma lista (até

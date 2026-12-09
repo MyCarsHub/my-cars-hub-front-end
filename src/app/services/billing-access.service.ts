@@ -82,6 +82,16 @@ export class BillingAccessService {
   readonly reason = computed(() => this._status()?.reason ?? null);
 
   /**
+   * Added company ("Adicionar locadora") waiting for its first payment. Takes precedence over
+   * the paywall: the shell shows the waiting sheet instead, and the guard does not send the
+   * OWNER to the plans page, which sells a different checkout.
+   */
+  readonly blockedReason = computed(() => {
+    if (this.session.isPlatformAdmin()) return null;
+    return this._status()?.blockedReason ?? null;
+  });
+
+  /**
    * Load the current access status. Cached in memory; use `refresh()` to force.
    */
   load(): Observable<AccessStatus | null> {

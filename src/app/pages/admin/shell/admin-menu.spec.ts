@@ -11,25 +11,30 @@ import {
   visibleAdminMenu,
 } from './admin-menu';
 
-/** Acha a rota `admin` e diz se ela está debaixo do AppShell. */
-function findAdmin(list: Route[], shellAbove: boolean): { admin: Route; underShell: boolean } | null {
+/** Acha a rota `admin` e a cadeia de rotas acima dela. */
+function findAdmin(list: Route[], above: Route[]): { admin: Route; ancestors: Route[] } | null {
   for (const r of list) {
-    const shell = shellAbove || r.component === AppShell;
-    if (r.path === 'admin' && r.children) return { admin: r, underShell: shell };
+    if (r.path === 'admin' && r.children) return { admin: r, ancestors: above };
     if (r.children) {
-      const found = findAdmin(r.children, shell);
+      const found = findAdmin(r.children, [...above, r]);
       if (found) return found;
     }
   }
   return null;
 }
 
-const found = findAdmin(routes, false)!;
+/** O AppShell é carregado sob demanda (`loadComponent`): resolve o componente de verdade. */
+async function componentOf(route: Route): Promise<unknown> {
+  return route.component ?? (await route.loadComponent?.());
+}
+
+const found = findAdmin(routes, [])!;
 const adminPaths = found.admin.children!.map((c) => c.path ?? '');
 
 describe('Menu da administração — tabela de rotas', () => {
-  it('as rotas de /admin ficam debaixo do AppShell (a casca que troca o menu)', () => {
-    expect(found.underShell).toBe(true);
+  it('as rotas de /admin ficam debaixo do AppShell (a casca que troca o menu)', async () => {
+    const above = await Promise.all(found.ancestors.map(componentOf));
+    expect(above).toContain(AppShell);
     expect(adminPaths.length).toBeGreaterThan(10);
   });
 
@@ -85,7 +90,7 @@ describe('Menu da administração — capacidades', () => {
   it('Leitura (só "ver") enxerga apenas itens de leitura', () => {
     const visible = ids((c) => c === 'ver');
     expect(visible).toEqual([
-      'home', 'users', 'companies', 'charges', 'billing', 'service-invoices', 'coupons', 'costs', 'support',
+      'home', 'users', 'companies', 'partners', 'charges', 'billing', 'service-invoices', 'coupons', 'costs', 'support',
       'notifications', 'audit',
     ]);
     expect(visible).not.toContain('admins');
@@ -123,6 +128,7 @@ describe('Menu da administração — modelo da sidebar (FIX-0864)', () => {
       'Visão geral',
       'Usuários',
       'Empresas',
+      'Parceiros',
       'Administradores',
       'Dinheiro',
       'Operação',

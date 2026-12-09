@@ -148,6 +148,202 @@
         </p>
       }
 
+      @case ('owner') {
+        @if (ownerView(); as a) {
+          <div data-testid="invite-owner">
+            <h1 id="invite-title" class="text-xl sm:text-2xl font-bold text-fg">Confira a locadora</h1>
+            <p class="mt-2 text-sm text-fg-muted">
+              @if (a.creatorName) {
+                {{ a.creatorName }} cadastrou a {{ a.companyName }} e convidou você para ser o dono. Você corrige os dados depois, em Configurações.
+              } @else {
+                Você foi convidado para ser o dono da {{ a.companyName }}. Você corrige os dados depois, em Configurações.
+              }
+            </p>
+          </div>
+
+          <div class="mt-6 flex flex-col gap-4">
+            <section class="rounded-2xl bg-surface-muted p-4 flex flex-col gap-3" aria-labelledby="owner-c1">
+              <h2 id="owner-c1" class="text-base font-semibold text-fg">{{ a.companyName }}</h2>
+              @if (a.document) {
+                <div>
+                  <p class="text-sm text-fg-subtle">{{ a.documentLabel }}</p>
+                  <p class="text-base text-fg-body" data-testid="owner-document">{{ a.document }}</p>
+                </div>
+              }
+              @if (a.address) {
+                <div>
+                  <p class="text-sm text-fg-subtle">Endereço</p>
+                  <p class="text-base text-fg-body" data-testid="owner-address">{{ a.address }}</p>
+                </div>
+              }
+            </section>
+
+            <section class="rounded-2xl bg-surface-muted p-4 flex flex-col gap-3" aria-labelledby="owner-c2">
+              <h2 id="owner-c2" class="text-base font-semibold text-fg">Quem administra</h2>
+              <div class="flex items-center gap-3">
+                <span class="w-10 h-10 rounded-full shrink-0 flex items-center justify-center text-sm font-semibold bg-primary-500 text-white" aria-hidden="true">V</span>
+                <span class="flex flex-col min-w-0"><b class="text-base font-semibold text-fg">Você</b><span class="text-sm text-fg-subtle">Dono</span></span>
+              </div>
+              @if (a.creatorName) {
+                <div class="flex items-center gap-3">
+                  <span class="w-10 h-10 rounded-full shrink-0 flex items-center justify-center text-sm font-semibold bg-canvas text-fg-soft" aria-hidden="true">{{ a.creatorInitial }}</span>
+                  <span class="flex flex-col min-w-0"><b class="text-base font-semibold text-fg truncate">{{ a.creatorName }}</b><span class="text-sm text-fg-subtle">Gerenciador</span></span>
+                </div>
+              }
+            </section>
+
+            <section class="rounded-2xl bg-surface-muted p-4 flex flex-col gap-3" aria-labelledby="owner-c3">
+              <h2 id="owner-c3" class="text-base font-semibold text-fg">Assinatura</h2>
+              <div>
+                <p class="text-sm text-fg-subtle">Plano</p>
+                <p class="text-base text-fg-body">{{ a.plan }}</p>
+              </div>
+              @if (ownerPays()) {
+                <div>
+                  <p class="text-sm text-fg-subtle">Você paga</p>
+                  <p class="text-base text-fg-body" data-testid="owner-monthly">{{ a.monthly }}</p>
+                  @if (a.discount) {
+                    <p class="text-sm text-fg-subtle">{{ a.discount }}</p>
+                  }
+                </div>
+                <p class="text-sm text-fg-subtle">
+                  Sem teste grátis: a locadora abre no 1º pagamento, logo depois de aceitar. A nota fiscal sai no nome da locadora.
+                </p>
+              }
+            </section>
+          </div>
+
+          @if (actionError(); as message) {
+            <div class="mt-4"><app-alert-banner variant="error" [message]="message" /></div>
+          }
+
+          @if (!signedInAsInvitee()) {
+            <p class="mt-6 text-sm text-fg-body" data-testid="owner-google-hint">
+              Para aceitar, entre com uma conta Google — qualquer e-mail pode virar uma conta Google.
+            </p>
+          }
+
+          <div class="mt-4 flex flex-col gap-2">
+            <button
+              type="button"
+              (click)="acceptExisting()"
+              [disabled]="redirecting() || busy()"
+              [attr.aria-busy]="redirecting() ? 'true' : null"
+              data-testid="owner-accept"
+              class="w-full min-h-12 inline-flex items-center justify-center gap-2 rounded-xl
+                     bg-primary-700 text-white text-base font-semibold px-5 py-3
+                     hover:bg-primary-800 transition-colors focus:outline-none
+                     focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2
+                     disabled:opacity-60 disabled:cursor-wait"
+            >
+              @if (redirecting()) {
+                <span>Redirecionando…</span>
+              } @else if (signedInAsInvitee()) {
+                <span>Aceitar convite</span>
+              } @else {
+                <span>Entrar com Google</span>
+              }
+            </button>
+            <button
+              type="button"
+              (click)="declineInvite()"
+              [disabled]="busy() || redirecting()"
+              [attr.aria-busy]="busy() ? 'true' : null"
+              data-testid="owner-decline"
+              class="mx-auto min-h-11 px-3 rounded-lg text-sm font-medium text-fg-subtle hover:text-fg-soft
+                     focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:opacity-60"
+            >
+              {{ busy() ? 'Recusando…' : 'Recusar convite' }}
+            </button>
+          </div>
+
+          <p class="mt-4 text-xs text-fg-muted leading-relaxed">
+            Ao aceitar, você concorda com os
+            <a routerLink="/termos-de-uso" target="_blank" rel="noopener" class="underline text-primary-700 dark:text-primary-400"
+              >Termos de uso</a
+            >
+            e a
+            <a
+              routerLink="/politica-de-privacidade"
+              target="_blank"
+              rel="noopener"
+              class="underline text-primary-700 dark:text-primary-400"
+              >Política de privacidade</a
+            >.
+          </p>
+        }
+      }
+
+      @case ('owner-payment') {
+        @if (ownerView(); as a) {
+          <div data-testid="invite-owner-payment">
+            <h1 id="invite-title" class="text-xl sm:text-2xl font-bold text-fg">Pagamento</h1>
+            <p class="mt-2 text-sm text-fg-muted">
+              Só com cartão. A {{ a.companyName }} abre assim que o pagamento for confirmado.
+            </p>
+          </div>
+          <section class="mt-6 rounded-2xl bg-surface-muted p-4 flex flex-col gap-3" aria-labelledby="owner-p1">
+            <h2 id="owner-p1" class="text-base font-semibold text-fg">Assinatura</h2>
+            <div><p class="text-sm text-fg-subtle">Plano</p><p class="text-base text-fg-body">{{ a.plan }}</p></div>
+            <div><p class="text-sm text-fg-subtle">Hoje</p><p class="text-base text-fg-body">{{ a.today }}</p></div>
+            <div>
+              <p class="text-sm text-fg-subtle">Depois</p>
+              <p class="text-base text-fg-body">{{ a.monthly }}</p>
+              @if (a.discount) {
+                <p class="text-sm text-fg-subtle">{{ a.discount }}</p>
+              }
+            </div>
+            <div><p class="text-sm text-fg-subtle">Nota fiscal</p><p class="text-base text-fg-body">{{ a.invoice }}</p></div>
+            @if (a.address) {
+              <div><p class="text-sm text-fg-subtle">Endereço</p><p class="text-base text-fg-body" data-testid="owner-payment-address">{{ a.address }}</p></div>
+            }
+          </section>
+          <p class="mt-4 flex items-center gap-3 rounded-xl bg-surface-muted px-3.5 py-3 text-sm text-fg-body">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0 text-primary-600 dark:text-[#FA602E]">
+              <circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" />
+            </svg>
+            <span>O cartão é informado na página segura da Stripe.</span>
+          </p>
+
+          @if (actionError(); as message) {
+            <div class="mt-4"><app-alert-banner variant="error" [message]="message" /></div>
+          }
+
+          <div class="mt-6 flex flex-col gap-2">
+            <button
+              type="button"
+              (click)="payWithCard()"
+              [disabled]="busy()"
+              [attr.aria-busy]="busy() ? 'true' : null"
+              data-testid="owner-pay-card"
+              class="w-full min-h-12 inline-flex items-center justify-center gap-2 rounded-xl bg-primary-700 text-white text-base font-semibold px-5 py-3
+                     hover:bg-primary-800 disabled:opacity-60 disabled:cursor-wait focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2"
+            >
+              {{ busy() ? 'Abrindo…' : 'Pagar com cartão' }}
+            </button>
+            <button
+              type="button"
+              (click)="payLater()"
+              [disabled]="busy()"
+              class="mx-auto min-h-11 px-3 rounded-lg text-sm font-medium text-fg-subtle hover:text-fg-soft
+                     focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
+            >
+              Agora não
+            </button>
+          </div>
+        }
+      }
+
+      @case ('declined') {
+        <h1 id="invite-title" class="text-xl sm:text-2xl font-bold text-fg" data-testid="invite-declined">
+          Convite recusado
+        </h1>
+        <p class="mt-2 text-sm text-fg-muted leading-relaxed">
+          Você não entrou na {{ companyName() }}. Quem cadastrou a locadora foi avisado por e-mail.
+        </p>
+      }
+
       @case ('expired') {
         <div class="mb-4 inline-flex size-12 items-center justify-center rounded-xl bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200" aria-hidden="true">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none">

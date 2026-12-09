@@ -16,8 +16,16 @@ import {
   CHECKOUT_PLAN_CODE_KEY,
 } from '../../../services/billing.service';
 import { BillingAccessService } from '../../../services/billing-access.service';
+import { CompanySelectionService } from '../../../services/company-selection.service';
 import { SessionService } from '../../../services/session.service';
+import { LayoutStore } from '../../../components/core/layouts/layout.store';
+import { switchMap } from 'rxjs';
 import { SubscriptionResponse } from '../../../types/billing.types';
+import {
+  ADD_COMPANY_RETURN_KEY,
+  AddCompanyReturnNote,
+  parseAddCompanyReturnNote,
+} from '../../../services/add-company-return-note';
 
 /**
  * `unconfirmed` is deliberately NOT called "abandoned": from the browser we can
@@ -61,6 +69,8 @@ const UNCONFIRMED_MIN_ELAPSED_MS = 15000;
  * still comes from the backend subscription read below.
  */
 const PLAN_QUERY_PARAM = 'plan';
+/** `success_url` of an added company's checkout: `/billing/success?plan=…&company=<id>`. */
+export const COMPANY_QUERY_PARAM = 'company';
 
 @Component({
   selector: 'app-billing-success',
@@ -75,8 +85,15 @@ export class BillingSuccess implements OnInit, OnDestroy {
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly companySelection = inject(CompanySelectionService);
+  private readonly layout = inject(LayoutStore);
 
   protected readonly state = signal<State>('polling');
+  /**
+   * Back from the card checkout of "Adicionar locadora" (canvas artboard 6b): the session is
+   * already in the new company, and the page says so ("Agora você está na …").
+   */
+  protected readonly addedCompany = signal<AddCompanyReturnNote | null>(null);
   protected readonly subscription = this.billingService.subscription;
 
   private timeoutHandle: ReturnType<typeof setTimeout> | null = null;
@@ -95,6 +112,49 @@ export class BillingSuccess implements OnInit, OnDestroy {
   private firstUnconfirmedAt: number | null = null;
 
   ngOnInit(): void {
+    const company = this.route.snapshot.queryParamMap.get(COMPANY_QUERY_PARAM)?.trim() ?? '';
+    if (company && company !== this.session.getItem('selectedCompanyId')) {
+      this.enterPaidCompany(company);
+      return;
+    }
+    this.begin();
+  }
+
+  /**
+   * Back from an added company's checkout while the session is in another company: become the
+   * paid company first (`/auth/select-company`, then the list), so the subscription read below
+   * is ITS subscription. A failed switch never polls: the other company's subscription could
+   * look like this payment.
+   */
+  private enterPaidCompany(companyId: string): void {
+    this.companySelection
+      .select(companyId)
+      .pipe(switchMap(() => this.companySelection.refreshCompaniesFromMe()))
+      .subscribe({
+        next: () => {
+          this.layout.refreshTenants();
+          const known = this.layout.tenants().find((t) => t.id === companyId);
+          const name = known?.name ?? '';
+          this.layout.enterCreatedCompany(
+            {
+              id: companyId,
+              name,
+              role: this.session.getCompanyRoleFromToken() ?? known?.role ?? '',
+              initial: name ? name.charAt(0).toUpperCase() : 'C',
+            },
+            false,
+          );
+          this.begin();
+        },
+        error: () => this.state.set('unknown'),
+      });
+  }
+
+  private begin(): void {
+    const note = parseAddCompanyReturnNote(this.session.getItem(ADD_COMPANY_RETURN_KEY));
+    if (note && note.companyId === this.session.getItem('selectedCompanyId')) {
+      this.addedCompany.set(note);
+    }
     this.checkoutPlanCode = this.resolveTargetPlanCode();
     // The gateway always returns to this page, so this page owns the cleanup.
     // Leaving the marker behind made a later visit to /billing re-enter
@@ -200,9 +260,11 @@ export class BillingSuccess implements OnInit, OnDestroy {
           // Re-fetch access-status so the guard/paywall unblock immediately,
           // then bounce the user to the default landing route.
           this.access.invalidate();
+          // 6b is a page to read ("Agora você está na …"), not a pass-through.
+          if (this.addedCompany()) this.session.removeItem(ADD_COMPANY_RETURN_KEY);
           this.access.refresh().subscribe({
             next: () => {
-              if (!this.access.isBlocked()) {
+              if (!this.access.isBlocked() && !this.addedCompany()) {
                 this.router.navigate(['/dashboard']);
               }
             },

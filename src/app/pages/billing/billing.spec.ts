@@ -284,7 +284,7 @@ describe('Billing', () => {
   /** Flip to simulate an aggressive popup blocker. */
   let popupBlocked: boolean;
   const lastTab = (): FakeTab => tabs[tabs.length - 1];
-  let access: { invalidate: ReturnType<typeof vi.fn>; load: ReturnType<typeof vi.fn> };
+  let access: { invalidate: ReturnType<typeof vi.fn>; load: ReturnType<typeof vi.fn>; status: () => null };
   let notifications: {
     success: ReturnType<typeof vi.fn>;
     error: ReturnType<typeof vi.fn>;
@@ -362,7 +362,7 @@ describe('Billing', () => {
         return tab;
       }),
     };
-    access = { invalidate: vi.fn(), load: vi.fn(() => of(null)) };
+    access = { invalidate: vi.fn(), load: vi.fn(() => of(null)), status: () => null };
     notifications = { success: vi.fn(), error: vi.fn(), warning: vi.fn() };
     // Backed by a real store so the spec can observe WHEN a marker exists, not
     // merely that `setItem` was called at some point.

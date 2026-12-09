@@ -30,7 +30,7 @@ export type OnboardingPathBarVariant = 'page' | 'card' | 'onboarding';
     // Na variante `onboarding` o papel de barra fica nos segmentos, não no host.
     '[attr.role]': "onboarding() ? null : 'progressbar'",
     '[attr.aria-valuemin]': 'onboarding() ? null : 0',
-    '[attr.aria-valuemax]': 'onboarding() ? null : total',
+    '[attr.aria-valuemax]': 'onboarding() ? null : total()',
     '[attr.aria-valuenow]': 'onboarding() ? null : doneCount()',
     '[attr.aria-label]': 'onboarding() ? null : label()',
     '[attr.aria-valuetext]': 'onboarding() ? null : valueText()',
@@ -42,7 +42,7 @@ export type OnboardingPathBarVariant = 'page' | 'card' | 'onboarding';
         role="progressbar"
         [attr.aria-valuenow]="step()"
         aria-valuemin="1"
-        [attr.aria-valuemax]="total"
+        [attr.aria-valuemax]="total()"
         [attr.aria-label]="label()"
       >
         @for (filled of filledSegments(); track $index) {
@@ -98,21 +98,26 @@ export class OnboardingPathBar {
   readonly valueText = input.required<string>();
   readonly variant = input<OnboardingPathBarVariant>('page');
 
-  protected readonly total = ONBOARDING_TOTAL;
+  /**
+   * Segments of the bar. The company path is always 4 (`ONBOARDING_TOTAL`); "Adicionar
+   * locadora" passes 4 or 5, and the bar follows when the payer changes.
+   */
+  readonly segmentCount = input<number>(ONBOARDING_TOTAL);
+  protected readonly total = computed(() => this.segmentCount());
   protected readonly onboarding = computed(() => this.variant() === 'onboarding');
 
   protected readonly doneCount = computed(() =>
-    Math.min(Math.max(this.step() - 1, 0), ONBOARDING_TOTAL),
+    Math.min(Math.max(this.step() - 1, 0), this.total()),
   );
 
   protected readonly segments = computed<Segment[]>(() =>
-    Array.from({ length: ONBOARDING_TOTAL }, (_, i) =>
+    Array.from({ length: this.total() }, (_, i) =>
       i < this.step() - 1 ? 'done' : i === this.step() - 1 ? 'current' : 'todo',
     ),
   );
 
   /** Variante `onboarding`: do 1º ao passo atual, todos cheios. */
   protected readonly filledSegments = computed(() =>
-    Array.from({ length: ONBOARDING_TOTAL }, (_, i) => i < this.step()),
+    Array.from({ length: this.total() }, (_, i) => i < this.step()),
   );
 }

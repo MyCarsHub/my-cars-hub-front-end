@@ -51,7 +51,7 @@ describe('AppShell — menu da administração em /admin/**', () => {
         },
         {
           provide: BillingAccessService,
-          useValue: { load: () => of(null), loaded: () => false, isBlocked: signal(false), status: signal(null), reason: signal<string | null>(null) },
+          useValue: { load: () => of(null), loaded: () => false, isBlocked: signal(false), status: signal(null), reason: signal<string | null>(null), blockedReason: signal(null) },
         },
         {
           provide: NotificationFeedService,

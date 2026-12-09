@@ -20,6 +20,7 @@ app-rental-create {
   font: inherit; font-size: 15px; font-weight: 600; color: var(--color-fg-muted);
   text-decoration: underline; text-underline-offset: 3px;
 }
+a.rc-link { display: inline-flex; align-items: center; }
 
 /* Card 2 · Período */
 .pe-g2 { display: flex; flex-direction: column; gap: 16px; }

@@ -24,11 +24,23 @@
         <h2 class="text-2xl font-bold text-fg">Assinatura ativada!</h2>
         <p class="text-sm text-fg-muted">
           @if (subscription(); as sub) {
-            Seu plano <strong>{{ sub.planName }}</strong> está ativo.
+            @if (addedCompany(); as added) {
+              Seu plano <strong>{{ sub.planName }}</strong> está ativo na {{ added.companyName }}.
+            } @else {
+              Seu plano <strong>{{ sub.planName }}</strong> está ativo.
+            }
           } @else {
             Sua assinatura foi ativada com sucesso.
           }
         </p>
+        @if (addedCompany(); as added) {
+          <div class="w-full flex flex-col min-h-14 justify-center rounded-xl bg-canvas px-4 py-3 text-left" data-testid="added-company-now-in">
+            <b class="text-[15px] leading-[22px] font-semibold text-fg-body">Agora você está na {{ added.companyName }}</b>
+            @if (added.previousCompanyName) {
+              <span class="text-[13px] leading-[18px] text-fg-subtle">Para voltar à {{ added.previousCompanyName }}, abra Suas empresas no menu.</span>
+            }
+          </div>
+        }
         <a
           routerLink="/dashboard"
           class="mt-2 inline-flex items-center px-5 py-3 rounded-xl bg-primary-500 text-white font-bold hover:bg-primary-600 transition-colors">

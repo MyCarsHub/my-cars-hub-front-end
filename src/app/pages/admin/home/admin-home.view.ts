@@ -281,6 +281,7 @@ export const HEALTH_REASON: Record<CompanyHealthReason, string> = {
   NO_ACCESS_30D: 'sem acesso há mais de 30 dias',
   NEVER_ACCESSED: 'nunca acessou',
   NOT_PAYING: 'não paga e não está em teste',
+  PARTNER: 'parceiro, com plano grátis por acordo',
 };
 
 const ACTION_LABEL: Record<string, string> = {

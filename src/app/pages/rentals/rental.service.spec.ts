@@ -409,3 +409,20 @@ describe('RentalService — prévia das cobranças e reconciliação', () => {
     );
   });
 });
+
+describe('RentalService.readiness (trava no aluguel)', () => {
+  it('GET /rentals/readiness with start, the chosen ids and the contract mode; empty ids left out', () => {
+    const httpGet = vi.fn().mockReturnValue(of({ missing: [] }));
+    TestBed.configureTestingModule({
+      providers: [
+        RentalService,
+        { provide: HttpClient, useValue: { get: httpGet, post: vi.fn(), delete: vi.fn(), put: vi.fn() } },
+      ],
+    });
+    const service = TestBed.inject(RentalService);
+    service.readiness({ driverId: 'drv-1', vehicleId: '', start: '2026-12-10', contractMode: 'MANUAL' }).subscribe();
+    const [url, options] = httpGet.mock.calls[0] as [string, { params: { toString(): string } }];
+    expect(url).toBe(`${environment.apiUrl}/rentals/readiness`);
+    expect(options.params.toString()).toBe('start=2026-12-10&driverId=drv-1&contractMode=MANUAL');
+  });
+});

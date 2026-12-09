@@ -48,7 +48,7 @@ export const COMPANY_CSV_COLUMNS: readonly CsvColumn<AdminCompanyListItem>[] = [
   { key: 'mrrReal', header: 'MRR real (R$)', kind: 'money-cents', value: (c) => c.mrrRealCents },
   { key: 'mrr', header: 'MRR tabela (R$)', kind: 'money-cents', value: (c) => c.mrrCents },
   { key: 'health', header: 'Saúde', value: (c) => (c.health ? HEALTH_LABEL[c.health] : null) },
-  { key: 'reason', header: 'Motivo', value: (c) => (c.healthReason ? HEALTH_REASON[c.healthReason] : null) },
+  { key: 'reason', header: 'Motivo', value: (c) => (c.healthReason ? (HEALTH_REASON[c.healthReason] ?? null) : null) },
 ];
 
 /**
@@ -222,7 +222,7 @@ export class HomeCompanies {
     return {
       label: HEALTH_LABEL[c.health],
       tone: HEALTH_TONE[c.health],
-      reason: c.healthReason ? HEALTH_REASON[c.healthReason] : null,
+      reason: c.healthReason ? (HEALTH_REASON[c.healthReason] ?? null) : null,
     };
   }
 
