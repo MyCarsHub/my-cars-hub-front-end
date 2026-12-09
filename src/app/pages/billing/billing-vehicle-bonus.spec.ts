@@ -108,7 +108,7 @@ describe('Billing: veículos bônus', () => {
         provideRouter([]),
         provideNoopAnimations(),
         { provide: BillingService, useValue: billing },
-        { provide: BillingAccessService, useValue: { invalidate: vi.fn(), load: vi.fn(() => of(null)) } },
+        { provide: BillingAccessService, useValue: { invalidate: vi.fn(), load: vi.fn(() => of(null)), status: () => null } },
         { provide: ExternalNavigationService, useValue: { openExternal: vi.fn(), openPendingTab: vi.fn() } },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } },
         {

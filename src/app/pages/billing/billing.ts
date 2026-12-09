@@ -22,12 +22,22 @@ import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { ListGroup, ListRow } from '../../components/core/list-group/list-group';
 import { KvList } from '../../components/core/kv-list/kv-list';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
+import { PaintedCard } from '../../components/core/painted-card/painted-card';
 import { SegmentedTabs } from '../../components/core/segmented-tabs/segmented-tabs';
 import { BillingChipTonePipe } from './billing-chip-tone.pipe';
 import { ApiErrorService } from '../../services/api-error.service';
 import { PLAN_CAPACITY, PlanTier } from '../../utils/plan-limits';
 import { activeBonus, bonusDay, vehicleUsageBar, vehicleUsageText } from '../../utils/vehicle-bonus';
 import { PLAN_TIER_ORDER, planTierOf } from '../../utils/plan-features';
+import {
+  discountedPrice,
+  partnerLimitSuffix,
+  partnerPlanOf,
+  referralApplies,
+  referralDiscountOf,
+  referralHeadline,
+  referralNote,
+} from './partner-billing';
 import { PLAN_COPY, planRows } from '../../utils/plan-grid-copy';
 import {
   formatDayMonth,
@@ -281,6 +291,7 @@ function formatPlanPrice(value: number, forceCents = false): string {
     ListRow,
     KvList,
     StatusChip,
+    PaintedCard,
     SegmentedTabs,
     BillingChipTonePipe,
   ],
@@ -309,6 +320,37 @@ export class Billing implements OnInit, OnDestroy {
   protected readonly error = this.billingService.error;
 
   protected readonly cycle = signal<BillingCycle>('MONTHLY');
+
+  /**
+   * Programa de parceiros (08/12/2026): a empresa usa um plano dado pelo admin, sem cobrança. A
+   * página mostra só o plano e o uso, sem pagar nem trocar ("fale com o MyCarsHub").
+   */
+  protected readonly partner = computed(() => partnerPlanOf(this.summary(), this.access.status()));
+  protected readonly partnerLimit = computed(() => {
+    const p = this.partner();
+    return p ? partnerLimitSuffix(p) : '';
+  });
+  /** Uso de veículos do parceiro: o teto é o do plano parceiro quando o resumo não traz outro. */
+  protected readonly partnerUsage = computed(() => {
+    const p = this.partner();
+    const sum = this.summary();
+    if (!p || !sum) return null;
+    const limit = sum.usage.vehicleLimit ?? p.vehicleLimit;
+    if (limit == null || limit <= 0) return null;
+    return {
+      vehicles: sum.usage.vehicles,
+      limit,
+      pct: Math.max(0, Math.min(100, (sum.usage.vehicles / limit) * 100)),
+    };
+  });
+
+  /** Desconto de quem chegou pelo link de um parceiro: só nos preços mensais. */
+  protected readonly referralDiscount = computed(() => referralDiscountOf(this.summary(), this.plans()));
+  protected readonly referralCard = computed(() => {
+    const d = this.referralDiscount();
+    if (!d || this.cycle() !== 'MONTHLY') return null;
+    return { kicker: `Indicação ${d.partnerName}`, headline: referralHeadline(d) };
+  });
 
   /** Plan whose CTA is currently in flight (per-card spinner + per-card error). */
   protected readonly busyPlanId = signal<string | null>(null);
@@ -2538,6 +2580,7 @@ export class Billing implements OnInit, OnDestroy {
       ? planTierOf(this.currentPlan()?.name ?? this.subscription()?.planName ?? null)
       : null;
     const currentPeriod = this.currentPlan()?.period ?? this.subscription()?.billingCycle ?? null;
+    const discount = this.referralDiscount();
     return PLAN_TIER_ORDER.map((tier) => {
       const copy = PLAN_COPY[tier];
       const row = this.rowFor(tier, tier === 'TRIAL' ? 'MONTHLY' : cycle);
@@ -2548,19 +2591,25 @@ export class Billing implements OnInit, OnDestroy {
       const price = row?.price ?? null;
       const err = row ? this.planCardError(row) : null;
       const cta = this.columnCta(tier, row, contact, currentTier);
+      // Indicação de parceiro: o 1º mês já sai com o desconto, só no mensal (decisão do dono, 08/12).
+      const referral = tier !== 'TRIAL' && referralApplies(discount, cycle, price, contact) ? discount : null;
+      const shownPrice = referral && price ? discountedPrice(price, referral.percent) : price;
       return {
         tier,
         name: copy.name,
         pitch: copy.pitch,
-        price: contact ? 'Sob consulta' : tier === 'TRIAL' || !price ? 'Grátis' : formatPlanPrice(price),
+        price: contact ? 'Sob consulta' : tier === 'TRIAL' || !shownPrice ? 'Grátis' : formatPlanPrice(shownPrice),
+        was: referral && price ? formatPlanPrice(price, true) : null,
         per: contact || tier === 'TRIAL' || !price ? null : yearly ? '/ano' : '/mês',
         sub: contact
           ? 'Preço conforme a frota'
           : tier === 'TRIAL'
             ? `${row?.trialDays || 14} dias, sem cartão`
-            : yearly && price
-              ? `${formatPlanPrice(price / 12, true)} por mês`
-              : 'Cobrado todo mês',
+            : referral && price
+              ? `no 1º mês · depois ${formatPlanPrice(price, true)}`
+              : yearly && price
+                ? `${formatPlanPrice(price / 12, true)} por mês`
+                : 'Cobrado todo mês',
         rows: planRows(tier),
         current: isCurrent,
         recommended: tier === 'PRO',
@@ -2571,7 +2620,11 @@ export class Billing implements OnInit, OnDestroy {
         // diálogo de confirmação. Só a retomada de um pagamento já iniciado
         // ganha nota aqui, porque o rótulo sozinho não diz que não cobra duas vezes.
         note:
-          row && !contact && this.planIntent(row) === 'PENDING_PAYMENT' ? this.planCtaNote(row) : null,
+          row && !contact && this.planIntent(row) === 'PENDING_PAYMENT'
+            ? this.planCtaNote(row)
+            : referral
+              ? referralNote(referral)
+              : null,
         error: err,
         plan: contact ? null : row,
         contact,

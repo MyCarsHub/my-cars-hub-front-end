@@ -25,6 +25,8 @@ export interface PlanColumn {
   price: string;
   /** "/mês", "/ano" ou null para preço em texto. */
   per: string | null;
+  /** Preço cheio riscado ao lado ("R$ 79,90") quando o 1º mês tem desconto de indicação. */
+  was?: string | null;
   sub: string;
   rows: readonly PlanColumnRow[];
   current: boolean;
@@ -117,6 +119,9 @@ export interface PlanColumn {
           <div class="r-price">
             @if (col.per) {
               <b><i>R$</i>{{ col.price }}</b><span>{{ col.per }}</span>
+              @if (col.was) {
+                <s class="was" data-testid="plan-was-price"><span class="sr-only">de </span>{{ col.was }}</s>
+              }
             } @else {
               <b class="txt">{{ col.price }}</b>
             }

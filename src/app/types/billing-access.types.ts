@@ -14,7 +14,7 @@ export type BlockReason =
   | 'SUBSCRIPTION_CANCELED'
   | 'NO_SUBSCRIPTION';
 
-import { PlanPeriod } from './billing.types';
+import { PartnerPlanInfo, PlanPeriod } from './billing.types';
 
 export interface AccessStatusPlan {
   id: string;
@@ -34,4 +34,6 @@ export interface AccessStatus {
   plan: AccessStatusPlan | null;
   blocked: boolean;
   reason: BlockReason | null;
+  /** A empresa é parceira (08/12/2026); nulo/ausente = não é. */
+  partner?: PartnerPlanInfo | null;
 }

@@ -62,6 +62,28 @@ export interface PlanResponse {
    * Ausente (backend antigo) conta como comprável.
    */
   purchasable?: boolean;
+  /**
+   * Programa de parceiros (08/12/2026): desconto de quem chegou pelo link de um parceiro ativo.
+   * Ausente/nulo = sem desconto. Ver `ReferralDiscount`.
+   */
+  referralDiscount?: ReferralDiscount | null;
+}
+
+/**
+ * Desconto de indicação (08/12/2026): quem chega pelo link de um parceiro ativo ganha `percent`% no
+ * 1º mês do plano MENSAL (decisão do dono). A tela só mostra nos preços mensais.
+ */
+export interface ReferralDiscount {
+  percent: number;
+  partnerName: string;
+  monthlyOnly: boolean;
+  firstMonthOnly: boolean;
+}
+
+/** Plano parceiro (08/12/2026): plano dado pelo admin, sem cobrança. Nulo = não é parceiro. */
+export interface PartnerPlanInfo {
+  planName: string;
+  vehicleLimit: number | null;
 }
 
 export interface SubscriptionResponse {
@@ -258,6 +280,10 @@ export interface BillingSummary {
    * servidor anterior à nota = sem aviso.
    */
   companyAddressMissing?: boolean;
+  /** A empresa é parceira (08/12/2026): plano grátis, sem pagar nem trocar pela tela. */
+  partner?: PartnerPlanInfo | null;
+  /** Desconto de indicação que vale para esta empresa; ver `ReferralDiscount`. */
+  referralDiscount?: ReferralDiscount | null;
 }
 
 export interface BillingInvoice {
