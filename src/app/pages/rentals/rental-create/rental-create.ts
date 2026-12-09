@@ -596,7 +596,8 @@ export class RentalCreate implements OnInit {
     return this.vehicles()
       .filter((c) => !c.sold)
       .map((c) => {
-        // Em manutenção / Inativo ficam apagados com o motivo real (prancha AlugFaltaListaVeiculo).
+        // Em manutenção / Inativo / Sinistro ficam apagados com o motivo real (pranchas
+        // AlugFaltaListaVeiculo e SinPicker).
         const reason = vehicleStatusReason(c.status) ?? openRentalReason(c.openRental);
         return {
           id: c.id,

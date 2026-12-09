@@ -113,7 +113,7 @@ describe('opcoes de filtro x mapa de status', () => {
     it('todo rotulo do filtro vem do mapa', () => {
       const linhas = reais(VEHICLE_STATUS_FILTER_OPTIONS);
 
-      expect(linhas).toHaveLength(4);
+      expect(linhas).toHaveLength(5);
       for (const o of linhas) {
         const meta = VEHICLE_STATUS_META[o.value as keyof typeof VEHICLE_STATUS_META];
         expect(o.label).toBe(meta.label);
@@ -125,6 +125,14 @@ describe('opcoes de filtro x mapa de status', () => {
       expect(reais(VEHICLE_STATUS_FILTER_OPTIONS).map((o) => o.value).sort()).toEqual(
         Object.keys(VEHICLE_STATUS_META).sort(),
       );
+    });
+
+    it('Sinistro (09/12): rotulo proprio e o rosa do tom red do app-status-chip', () => {
+      expect(VEHICLE_STATUS_META.SINISTRO.label).toBe('Sinistro');
+      expect(VEHICLE_STATUS_META.SINISTRO.chip).toBe(
+        'bg-rose-100 dark:bg-rose-500/15 text-rose-800 dark:text-rose-200',
+      );
+      expect(VEHICLE_STATUS_FILTER_OPTIONS.map((o) => o.label)).toContain('Sinistro');
     });
   });
 

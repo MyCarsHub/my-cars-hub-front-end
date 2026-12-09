@@ -53,6 +53,7 @@ import {
     hasOpenChecklistMark,
     withoutOpenChecklistMark,
 } from '../../components/achievements/checklist-sheet.store';
+import type { VehicleStatus } from '../../types/vehicle.types';
 
 /** Delta comparativo entre janela atual e imediatamente anterior. */
 export interface DeltaInfo {
@@ -73,10 +74,16 @@ const RENTAL_STATUS_META: Record<string, StatusMeta> = {
     CANCELED: { label: 'Cancelados', color: '#fb7185' },
 };
 
-const VEHICLE_STATUS_META: Record<string, StatusMeta> = {
+/**
+ * Tipado pelo status: um status novo no back que faltasse aqui caía no cinza genérico com o
+ * valor cru como rótulo. Sinistro usa o rosa do chip (o mesmo de "Cancelados" no anel de
+ * aluguéis), distinto do laranja de "Alugados".
+ */
+const VEHICLE_STATUS_META: Record<VehicleStatus, StatusMeta> = {
     AVAILABLE: { label: 'Disponíveis', color: '#34d399' },
     RENTED: { label: 'Alugados', color: '#F63B04' },
     MAINTENANCE: { label: 'Manutenção', color: '#3b82f6' },
+    SINISTRO: { label: 'Sinistro', color: '#fb7185' },
     INACTIVE: { label: 'Inativos', color: '#9aa3b2' },
 };
 

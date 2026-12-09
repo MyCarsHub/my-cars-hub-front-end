@@ -33,6 +33,15 @@ export interface CaucaoRefundPayload {
 }
 
 /**
+ * Como o carro fica ao encerrar o aluguel. Ausente = `AVAILABLE`, o comportamento de antes.
+ * `SINISTRO` também abre um registro em Sinistros, com `sinistroNote` como descrição.
+ */
+export type EndRentalVehicleOutcome = 'AVAILABLE' | 'MAINTENANCE' | 'SINISTRO';
+
+/** Limite do servidor para `sinistroNote` ("O que aconteceu?"). */
+export const SINISTRO_NOTE_MAX = 500;
+
+/**
  * Payload opcional do POST /rentals/{id}/complete. Todos os campos são
  * opcionais — endpoint aceita body vazio.
  */
@@ -52,6 +61,10 @@ export interface CompleteRentalPayload {
    * Default `false` no backend — as vencidas ficam e seguem cobráveis.
    */
   removeOverdueCharges?: boolean;
+  /** Ver {@link EndRentalVehicleOutcome}. */
+  vehicleOutcome?: EndRentalVehicleOutcome;
+  /** Só é lida com `vehicleOutcome: 'SINISTRO'`; até {@link SINISTRO_NOTE_MAX} caracteres. */
+  sinistroNote?: string;
 }
 
 /**
@@ -64,6 +77,10 @@ export interface CancelRentalPayload {
   caucaoRefund?: CaucaoRefundPayload;
   /** Ver {@link CompleteRentalPayload.removeOverdueCharges}. */
   removeOverdueCharges?: boolean;
+  /** Ver {@link CompleteRentalPayload.vehicleOutcome}. */
+  vehicleOutcome?: EndRentalVehicleOutcome;
+  /** Ver {@link CompleteRentalPayload.sinistroNote}. */
+  sinistroNote?: string;
 }
 
 /**
@@ -909,7 +926,7 @@ export interface RentalMissing {
   /**
    * Extra data. Shared contract with the back-end (`RentalMissingItemDto.detail`): the expiry date
    * of an expired CNH as ISO `yyyy-MM-dd` (the same format as the `start` param);
-   * `MAINTENANCE` / `INACTIVE` for an unavailable vehicle. Pinned by `rental-readiness.contract.spec.ts`.
+   * `MAINTENANCE` / `INACTIVE` / `SINISTRO` for an unavailable vehicle. Pinned by `rental-readiness.contract.spec.ts`.
    */
   detail: string | null;
 }

@@ -11,6 +11,8 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { VehicleIpvaService } from '../../services/vehicle-ipva.service';
+import { VehicleIncidentsService } from '../../services/vehicle-incidents.service';
+import type { VehicleIncident } from '../../types/vehicle-incident.types';
 import type { GerenciaFinanceChunk, GerenciaSummary } from '../../types/gerencia-summary.types';
 import type { RentalChargeDto, RentalListItemDto } from '../../types/rental.types';
 import type { Vehicle } from '../../types/vehicle.types';
@@ -131,6 +133,8 @@ describe('VehicleDetail, página única', () => {
     /** `?ipva=` lido do snapshot (vem da página IPVA da frota). */
     ipva?: string;
     ipvaYears?: IpvaYear[];
+    /** O sinistro aberto do carro, lido só com o status SINISTRO. */
+    incident?: Observable<VehicleIncident | null>;
   }
 
   let fixture: ComponentFixture<VehicleDetail>;
@@ -142,6 +146,7 @@ describe('VehicleDetail, página única', () => {
   let getPendencias: ReturnType<typeof vi.fn>;
   let getGerenciaSummary: ReturnType<typeof vi.fn>;
   let claim: ReturnType<typeof vi.fn>;
+  let latestOpen: ReturnType<typeof vi.fn>;
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (el: Element | null = host()): string =>
@@ -170,7 +175,9 @@ describe('VehicleDetail, página única', () => {
       aba,
       ipva,
       ipvaYears = [],
+      incident = of(null),
     } = options;
+    latestOpen = vi.fn(() => incident);
     ipvaStub = { listYears: vi.fn(() => of(ipvaYears)) };
 
     query = new BehaviorSubject(convertToParamMap(aba ? { aba } : {}));
@@ -222,6 +229,7 @@ describe('VehicleDetail, página única', () => {
           },
         },
         { provide: RentalService, useValue: { list: sharedList, getById } },
+        { provide: VehicleIncidentsService, useValue: { latestOpenForVehicle: latestOpen } },
         {
           provide: NotificationService,
           useValue: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
@@ -1333,6 +1341,121 @@ describe('VehicleDetail, página única', () => {
       fixture.componentInstance as unknown as { transitionStatus: (t: string) => void }
     ).transitionStatus('MAINTENANCE');
     expect(updateStatus).not.toHaveBeenCalled();
+  });
+
+  // ---------------------------------------------------------------- sinistro
+
+  describe('carro em Sinistro (prancha SinDetalhe, 09/12)', () => {
+    const sinistro: Vehicle = { ...baseVehicle, status: 'SINISTRO' };
+    const incident = (over: Partial<VehicleIncident> = {}): VehicleIncident =>
+      ({
+        id: 'inc-1',
+        vehicleId: VEHICLE_ID,
+        rentalId: 'r-9',
+        occurredAt: '2026-11-03T12:00:00',
+        description: 'Pegou fogo no motor na Castello Branco.',
+        ...over,
+      }) as VehicleIncident;
+    const hero = () => host().querySelector<HTMLElement>('[data-rental-hero]');
+    const actionRows = () =>
+      Array.from(
+        host().querySelectorAll<HTMLButtonElement>('app-vehicle-actions-group button[appListRow]'),
+      );
+
+    it('o chip diz Sinistro em rosa, sem bolinha', async () => {
+      await setup({ vehicle: sinistro });
+      const chip = host().querySelector('app-status-chip');
+      expect(text(chip)).toBe('Sinistro');
+      expect(chip?.className).toContain('bg-rose-100');
+      // Só texto: nenhum elemento (bolinha) dentro do chip.
+      expect(chip?.children.length).toBe(0);
+    });
+
+    it('o bloco laranja diz Fora da frota, cita o texto escrito e leva ao aluguel', async () => {
+      await setup({ vehicle: sinistro, incident: of(incident()) });
+      expect(latestOpen).toHaveBeenCalledWith(VEHICLE_ID);
+      expect(text(hero())).toContain('Sinistro');
+      expect(text(hero())).toContain('Fora da frota');
+      expect(text(hero()?.querySelector('[data-hero-quote]') ?? null)).toBe(
+        '“Pegou fogo no motor na Castello Branco.”',
+      );
+      expect(text(hero())).toContain('Desde 03/11/2026, quando o aluguel foi encerrado.');
+      expect(hero()?.querySelector('a')?.getAttribute('href')).toBe('/alugueis/r-9');
+    });
+
+    it('o texto padrão do servidor (nota vazia) não vira citação', async () => {
+      await setup({
+        vehicle: sinistro,
+        incident: of(incident({ description: 'Sinistro registrado ao encerrar o aluguel.' })),
+      });
+      expect(hero()?.querySelector('[data-hero-quote]')).toBeNull();
+      expect(text(hero())).toContain('Desde 03/11/2026');
+    });
+
+    it('sem registro aberto: o bloco fica de pé, sem aspas e sem botão', async () => {
+      await setup({ vehicle: sinistro, incident: of(null) });
+      expect(text(hero())).toContain('Fora da frota');
+      expect(text(hero())).toContain('Não aparece no Novo aluguel até você liberar em Ações.');
+      expect(hero()?.querySelector('[data-hero-quote]')).toBeNull();
+      expect(hero()?.querySelector('a')).toBeNull();
+    });
+
+    it('a leitura do registro falhou: sem banner vermelho, o bloco continua', async () => {
+      await setup({
+        vehicle: sinistro,
+        incident: throwError(() => new HttpErrorResponse({ status: 500 })),
+      });
+      expect(claim).toHaveBeenCalled();
+      expect(text(hero())).toContain('Fora da frota');
+      expect(host().querySelector('app-alert-banner')).toBeNull();
+    });
+
+    it('carro fora do Sinistro não lê Sinistros', async () => {
+      await setup({ vehicle: { ...baseVehicle, status: 'MAINTENANCE' } });
+      expect(latestOpen).not.toHaveBeenCalled();
+    });
+
+    it('Ações: Liberar para aluguel primeiro, depois manutenção, inativo e Vender', async () => {
+      await setup({ vehicle: sinistro });
+      expect(actionRows().map((b) => text(b.querySelector('b')))).toEqual([
+        'Liberar para aluguel',
+        'Marcar em manutenção',
+        'Marcar inativo',
+        'Vender',
+      ]);
+      expect(actionRows().every((b) => !b.disabled)).toBe(true);
+    });
+
+    it.each([
+      ['Liberar para aluguel', 'AVAILABLE'],
+      ['Marcar em manutenção', 'MAINTENANCE'],
+    ] as const)('%s chama a troca de status com %s', async (label, target) => {
+      await setup({ vehicle: sinistro });
+      const updateStatus = vi.fn(() => of({ ...sinistro, status: target }));
+      (TestBed.inject(VehiclesService) as unknown as { updateStatus: unknown }).updateStatus =
+        updateStatus;
+      actionRows()
+        .find((b) => text(b.querySelector('b')) === label)
+        ?.click();
+      fixture.detectChanges();
+      expect(updateStatus).toHaveBeenCalledWith(VEHICLE_ID, target);
+      expect(text(host().querySelector('app-status-chip'))).not.toBe('Sinistro');
+    });
+
+    it('o 409 de reserva no carro aparece na tela e o carro segue em Sinistro', async () => {
+      const blocked = 'Não é possível alterar o status: há um aluguel ativo para este veículo.';
+      await setup({ vehicle: sinistro });
+      (TestBed.inject(VehiclesService) as unknown as { updateStatus: unknown }).updateStatus =
+        vi.fn(() => throwError(() => new HttpErrorResponse({ status: 409 })));
+      (TestBed.inject(ApiErrorService) as unknown as { messageFor: unknown }).messageFor = () =>
+        blocked;
+      actionRows()
+        .find((b) => text(b.querySelector('b')) === 'Liberar para aluguel')
+        ?.click();
+      fixture.detectChanges();
+      expect(text()).toContain(blocked);
+      expect(text(host().querySelector('app-status-chip'))).toBe('Sinistro');
+    });
   });
 
   it('venda e desfazer relêem Resultado e pendências: a página não recarrega sozinha', async () => {

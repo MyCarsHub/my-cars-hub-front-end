@@ -63,6 +63,8 @@ function summary(): DashboardSummaryDto {
         { status: 'AVAILABLE', count: 2 },
         { status: 'RENTED', count: 21 },
         { status: 'MAINTENANCE', count: 2 },
+        // 09/12: o back manda sempre os 5 grupos, com SINISTRO antes de INACTIVE.
+        { status: 'SINISTRO', count: 1 },
         { status: 'INACTIVE', count: 0 },
       ],
     },
@@ -171,6 +173,14 @@ describe('DashboardHome — canvas match', () => {
     expect(rings[0].innerHTML.toLowerCase()).toMatch(/rgb\(59, 130, 246\)|#3b82f6/); // Reservados: blue
     expect(rings[0].innerHTML.toLowerCase()).toMatch(/rgb\(251, 113, 133\)|#fb7185/); // Cancelados: rose
     expect(rings[1].innerHTML.toLowerCase()).toMatch(/rgb\(246, 59, 4\)|#f63b04/); // Alugados: orange
+  });
+
+  it('the vehicles ring names the Sinistro slice and paints it rose, not as a raw status', () => {
+    const host = render();
+    const vehicles = Array.from(host.querySelectorAll('app-ring-legend-card'))[1];
+    expect(norm(vehicles)).toContain('Sinistro');
+    expect(norm(vehicles)).not.toContain('SINISTRO');
+    expect(vehicles.innerHTML.toLowerCase()).toMatch(/rgb\(251, 113, 133\)|#fb7185/);
   });
 
   it('"Para onde vai" is sorted by value, biggest first, with cents', () => {

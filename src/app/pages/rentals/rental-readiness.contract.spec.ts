@@ -46,6 +46,11 @@ describe('rental readiness — shared contract with the back-end', () => {
     expect(missingSentence(missing[2], names).text).toBe('O veículo escolhido está em manutenção. Escolha outro.');
   });
 
+  it('unavailable vehicle: SINISTRO detail (09/12) gives the real reason', () => {
+    const sinistro = { ...missing[2], detail: 'SINISTRO' };
+    expect(missingSentence(sinistro, names).text).toBe('O veículo escolhido está em sinistro. Escolha outro.');
+  });
+
   it('the create 409 (RENTAL_DATA_MISSING) carries the same items', () => {
     const body = JSON.parse(`{"message":"Faltam dados","code":"RENTAL_DATA_MISSING","issues":[],"missing":${JSON.stringify(JSON.parse(READINESS_BODY).missing)}}`);
     expect(missingFromError(new HttpErrorResponse({ status: 409, error: body }))).toEqual(missing);

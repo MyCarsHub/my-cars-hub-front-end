@@ -58,6 +58,7 @@ export function driverStatusReason(status: DriverStatus | null | undefined): str
 export function vehicleStatusReason(status: VehicleStatus | null | undefined): string | null {
   if (status === 'MAINTENANCE') return 'Em manutenção';
   if (status === 'INACTIVE') return 'Inativo';
+  if (status === 'SINISTRO') return 'Sinistro';
   return null;
 }
 
@@ -69,6 +70,7 @@ export function driverLostPhrase(status: DriverStatus | null | undefined): strin
 export function vehicleLostPhrase(status: string | null | undefined): string | null {
   if (status === 'MAINTENANCE') return 'está em manutenção';
   if (status === 'INACTIVE') return 'está inativo';
+  if (status === 'SINISTRO') return 'está em sinistro';
   return null;
 }
 
