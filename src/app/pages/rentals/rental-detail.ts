@@ -78,7 +78,11 @@ import {
   rentalRateLabel,
   rentalStatusInfo,
 } from '../../types/rental.types';
-import { EndRentalDialog, EndRentalDialogPayload } from './components/end-rental-dialog/end-rental-dialog';
+import {
+  EndRentalDialog,
+  EndRentalDialogPayload,
+  vehicleOutcomeFields,
+} from './components/end-rental-dialog/end-rental-dialog';
 import { RENTAL_STATUS_META } from '../../utils/status-maps';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { formatPlate, formatVehicleLabel } from '../../utils/display-format';
@@ -811,6 +815,7 @@ export class RentalDetail implements OnInit {
     };
     if (event.endReason) payload.endReason = event.endReason;
     if (event.caucaoRefund) payload.caucaoRefund = event.caucaoRefund;
+    Object.assign(payload, vehicleOutcomeFields(event));
     this.actionError.set(null);
     this.cancelBusy.set(true);
     this.rentalService.cancel(r.id, payload).subscribe({
@@ -862,6 +867,7 @@ export class RentalDetail implements OnInit {
     if (event.actualReturnAt) payload.actualReturnAt = event.actualReturnAt;
     if (event.endReason) payload.endReason = event.endReason;
     if (event.caucaoRefund) payload.caucaoRefund = event.caucaoRefund;
+    Object.assign(payload, vehicleOutcomeFields(event));
     this.actionError.set(null);
     this.completeBusy.set(true);
     this.rentalService.complete(r.id, payload).subscribe({

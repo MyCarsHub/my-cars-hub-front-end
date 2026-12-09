@@ -10,6 +10,7 @@ import { environment } from '../../../environments/environment';
 import { ImpersonationService } from '../../services/impersonation.service';
 import type { RentalChargeDto, RentalResponseDto } from '../../types/rental.types';
 import { RentalDetail } from './rental-detail';
+import type { EndRentalDialogPayload } from './components/end-rental-dialog/end-rental-dialog';
 import { NotificationService } from '../../services/notification.service';
 
 /**
@@ -619,5 +620,77 @@ describe('RentalDetail — correções das revisões de 23/11', () => {
     expect(cmp(started.fixture).wasActivated()).toBe(true);
     const never = await mount({ rental: { status: 'CANCELED', activatedAt: null }, charges: [] });
     expect(cmp(never.fixture).wasActivated()).toBe(false);
+  });
+});
+
+// ------------------------------------------------------------ Sinistro (09/12)
+describe('RentalDetail — como o carro fica ao encerrar', () => {
+  afterEach(() => sessionStorage.clear());
+
+  type EndApi = {
+    confirmComplete: (e: EndRentalDialogPayload) => void;
+    confirmCancel: (e: EndRentalDialogPayload) => void;
+  };
+  const api = (f: ComponentFixture<RentalDetail>): EndApi => f.componentInstance as unknown as EndApi;
+
+  it('concluir com Sinistro manda o desfecho e a nota no corpo', async () => {
+    const { fixture, http } = await mount({ charges: [] });
+    api(fixture).confirmComplete({
+      date: '2026-11-23',
+      removeOverdueCharges: false,
+      vehicleOutcome: 'SINISTRO',
+      sinistroNote: 'Pegou fogo no motor.',
+    });
+    const req = http.expectOne(`${BASE}/${RENTAL_ID}/complete`);
+    expect(req.request.body).toEqual({
+      completedAt: '2026-11-23',
+      removeOverdueCharges: false,
+      vehicleOutcome: 'SINISTRO',
+      sinistroNote: 'Pegou fogo no motor.',
+    });
+    req.flush({ ...RENTAL, status: 'COMPLETED' });
+  });
+
+  it('cancelar com Em manutenção manda só o desfecho', async () => {
+    const { fixture, http } = await mount({ charges: [] });
+    api(fixture).confirmCancel({
+      date: '2026-11-23',
+      removeOverdueCharges: false,
+      vehicleOutcome: 'MAINTENANCE',
+    });
+    const req = http.expectOne(`${BASE}/${RENTAL_ID}/cancel`);
+    expect(req.request.body).toEqual({
+      canceledAt: '2026-11-23',
+      removeOverdueCharges: false,
+      vehicleOutcome: 'MAINTENANCE',
+    });
+    req.flush({ ...RENTAL, status: 'CANCELED' });
+  });
+
+  it('Disponível não viaja: o corpo fica igual ao de antes da pergunta', async () => {
+    const { fixture, http } = await mount({ charges: [] });
+    api(fixture).confirmCancel({
+      date: '2026-11-23',
+      removeOverdueCharges: false,
+      vehicleOutcome: 'AVAILABLE',
+    });
+    const req = http.expectOne(`${BASE}/${RENTAL_ID}/cancel`);
+    expect(Object.keys(req.request.body as object).sort()).toEqual(['canceledAt', 'removeOverdueCharges']);
+    req.flush({ ...RENTAL, status: 'CANCELED' });
+  });
+
+  it('o 409 de carro em outro aluguel ativo aparece na tela', async () => {
+    const { fixture, http } = await mount({ charges: [] });
+    api(fixture).confirmCancel({ date: '2026-11-23', removeOverdueCharges: false, vehicleOutcome: 'SINISTRO' });
+    http.expectOne(`${BASE}/${RENTAL_ID}/cancel`).flush(
+      {
+        code: 'VEHICLE_IN_ACTIVE_RENTAL',
+        field: 'vehicleOutcome',
+        message: 'O carro está em outro aluguel ativo. Encerre aquele aluguel para mudar a situação do carro.',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await settle(fixture);
+    expect(el(fixture).textContent).toContain('O carro está em outro aluguel ativo.');
   });
 });

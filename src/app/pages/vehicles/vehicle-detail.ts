@@ -39,6 +39,7 @@ import {
 } from './components/sell-vehicle-dialog/sell-vehicle-dialog';
 import { ApiErrorService } from '../../services/api-error.service';
 import { VehiclesService } from '../../services/vehicles.service';
+import { VehicleIncidentsService } from '../../services/vehicle-incidents.service';
 import { NotificationService } from '../../services/notification.service';
 import { IpvaStatus, Vehicle, VehiclePhotoSource, VehicleType } from '../../types/vehicle.types';
 import { GerenciaSummary } from '../../types/gerencia-summary.types';
@@ -47,6 +48,7 @@ import { VehiclePendencia } from '../../types/vehicle-pendencia.types';
 import { vehicleStatusMeta } from '../../utils/status-maps';
 import { RentalService } from '../rentals/rental.service';
 import {
+  SinistroRecord,
   VehicleHero,
   brl,
   dayMonth,
@@ -57,6 +59,7 @@ import {
   pendenciaChip,
   pendenciaKm,
   rentedHero,
+  sinistroHero,
 } from './vehicle-page.model';
 import { formatSaleDate, saleReleasesSlotNote, soldLockReason as soldLockReasonFor } from './vehicle-sale-copy';
 import { formatPlate, formatVehicleLabel } from '../../utils/display-format';
@@ -123,6 +126,7 @@ export function ipvaYearFromQuery(value: string | null): number | null {
 export class VehicleDetail implements OnInit {
   private readonly vehiclesService = inject(VehiclesService);
   private readonly rentalService = inject(RentalService);
+  private readonly incidentsService = inject(VehicleIncidentsService);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
@@ -161,6 +165,8 @@ export class VehicleDetail implements OnInit {
   private readonly lastRentalEnd = signal<string | null | undefined>(undefined);
   private readonly rentalFailed = signal(false);
   protected readonly rentalLoading = signal(true);
+  /** O registro aberto em Sinistros, só lido com o carro em SINISTRO. */
+  private readonly sinistroRecord = signal<SinistroRecord | null>(null);
 
   protected readonly pageTitle = computed(() => {
     const v = this.vehicle();
@@ -195,12 +201,14 @@ export class VehicleDetail implements OnInit {
     const reserved = this.reservedRental();
     // Vendido e sem aluguel: o bloco da venda já diz tudo.
     if (v.sale && !reserved) return null;
-    return idleHero(v.sale ? 'AVAILABLE' : v.status, {
+    const rentals = {
       vehicleId: v.id,
       lastEnd: this.lastRentalEnd(),
       reserved,
       failed: this.rentalFailed(),
-    });
+    };
+    if (!v.sale && v.status === 'SINISTRO') return sinistroHero(rentals, this.sinistroRecord());
+    return idleHero(v.sale ? 'AVAILABLE' : v.status, rentals);
   });
 
   /**
@@ -439,6 +447,26 @@ export class VehicleDetail implements OnInit {
     });
   }
 
+  /**
+   * O texto, a data e o aluguel do Sinistro. Falhar aqui não é erro da página: o bloco
+   * continua dizendo que o carro está fora da frota, só sem citar o registro.
+   */
+  private loadSinistro(vehicleId: string): void {
+    this.rentalRead(this.incidentsService.latestOpenForVehicle(vehicleId)).subscribe({
+      next: (incident) =>
+        this.sinistroRecord.set(
+          incident
+            ? {
+                note: incident.description,
+                occurredAt: incident.occurredAt,
+                rentalId: incident.rentalId,
+              }
+            : null,
+        ),
+      error: (err: HttpErrorResponse) => this.apiErrors.claim(err),
+    });
+  }
+
   /** Sair da página cancela a leitura: resposta atrasada não cai em tela nenhuma. */
   private rentalRead<T>(read: Observable<T>): Observable<T> {
     return read.pipe(takeUntilDestroyed(this.destroyRef));
@@ -475,6 +503,7 @@ export class VehicleDetail implements OnInit {
         this.vehicle.set(v);
         this.showPhotoOf(v);
         this.loading.set(false);
+        if (v.status === 'SINISTRO') this.loadSinistro(v.id);
       },
       error: (err: HttpErrorResponse) => {
         this.error.set(this.apiErrors.messageFor(err, 'Veículo não encontrado.'));

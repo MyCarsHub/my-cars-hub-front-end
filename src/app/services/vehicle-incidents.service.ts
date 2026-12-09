@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, catchError, finalize, map, tap, throwError } from 'rxjs';
+import { Observable, catchError, finalize, map, of, switchMap, tap, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { PagedResponse } from '../types/paged.types';
 import {
@@ -102,6 +102,28 @@ export class VehicleIncidentsService {
         return throwError(() => err);
       }),
       finalize(() => this._loading.set(false)),
+    );
+  }
+
+  /**
+   * O sinistro ABERTO mais recente do carro, com a descrição: é o que a página do carro em
+   * status Sinistro mostra. Duas chamadas, porque a listagem não traz `description`.
+   * Não passa pelo cache de `list()`: a lista de Sinistros não pode herdar este recorte.
+   * Ordena pela CRIAÇÃO, não pela data do ocorrido: o registro que o encerramento acabou de
+   * criar é o mais novo, mas um sinistro antigo pode ter ocorrido numa data posterior.
+   * `null` quando não há nenhum aberto (o status pode ter vindo da troca manual).
+   */
+  latestOpenForVehicle(vehicleId: string): Observable<VehicleIncident | null> {
+    const params = new HttpParams()
+      .set('vehicleId', vehicleId)
+      .set('resolutionStatus', 'OPEN')
+      .set('sort', 'created_desc')
+      .set('size', '1');
+    return this.http.get<PagedResponse<VehicleIncidentListItem>>(BASE, { params }).pipe(
+      switchMap((res) => {
+        const first = res.content?.[0];
+        return first ? this.getOne(first.id) : of(null);
+      }),
     );
   }
 

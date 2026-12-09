@@ -3,7 +3,7 @@
  * operational status enums exposed by the backend:
  * - Driver  → AVAILABLE | WORKING | SUSPENDED
  * - Rental  → RESERVED  | ACTIVE  | COMPLETED | CANCELED
- * - Vehicle → AVAILABLE | RENTED  | MAINTENANCE | INACTIVE
+ * - Vehicle → AVAILABLE | RENTED  | MAINTENANCE | INACTIVE | SINISTRO
  *
  * Every page that renders a status badge / chip / dropdown MUST read from
  * these maps so labels and colors stay consistent across the app.
@@ -31,7 +31,7 @@ import type {
   InsuranceStatus,
 } from '../types/insurance.types';
 
-export type VehicleStatus = 'AVAILABLE' | 'RENTED' | 'MAINTENANCE' | 'INACTIVE';
+export type VehicleStatus = 'AVAILABLE' | 'RENTED' | 'MAINTENANCE' | 'INACTIVE' | 'SINISTRO';
 
 export interface StatusMeta {
   /** Human-friendly PT-BR label rendered inside the badge. */
@@ -118,6 +118,12 @@ export const VEHICLE_STATUS_META: Record<VehicleStatus, StatusMeta> = {
     chip: 'bg-surface-strong text-fg-soft',
     color: '#6b7280',
   },
+  // O tom `red` do `app-status-chip`: rosa, sem bolinha. Só o chip tem cor.
+  SINISTRO: {
+    label: 'Sinistro',
+    chip: 'bg-rose-100 dark:bg-rose-500/15 text-rose-800 dark:text-rose-200',
+    color: '#fb7185',
+  },
 };
 
 export function vehicleStatusMeta(status: VehicleStatus | string | null | undefined): StatusMeta {
@@ -196,6 +202,11 @@ export const VEHICLE_STATUS_FILTER_OPTIONS: FilterOption<VehicleStatus>[] = [
     value: 'INACTIVE',
     label: VEHICLE_STATUS_META.INACTIVE.label,
     chip: VEHICLE_STATUS_META.INACTIVE.chip,
+  },
+  {
+    value: 'SINISTRO',
+    label: VEHICLE_STATUS_META.SINISTRO.label,
+    chip: VEHICLE_STATUS_META.SINISTRO.chip,
   },
 ];
 

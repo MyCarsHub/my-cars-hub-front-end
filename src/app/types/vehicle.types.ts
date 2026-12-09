@@ -3,7 +3,8 @@ import type { OpenRental } from './driver.types';
 export type VehicleType = 'CAR' | 'MOTORCYCLE';
 export type FinancingStatus = 'ACTIVE' | 'PAID_OFF';
 export type IpvaStatus = 'PAID' | 'PENDING' | 'OVERDUE';
-export type VehicleStatus = 'AVAILABLE' | 'RENTED' | 'MAINTENANCE' | 'INACTIVE';
+/** `SINISTRO`: carro fora da frota por fogo, roubo ou batida; só sai pela troca manual de status. */
+export type VehicleStatus = 'AVAILABLE' | 'RENTED' | 'MAINTENANCE' | 'INACTIVE' | 'SINISTRO';
 /** V31: combustível do veículo. Nullable — legado pode não ter valor. */
 export type VehicleFuel =
   | 'GASOLINA'

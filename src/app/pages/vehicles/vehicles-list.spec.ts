@@ -225,6 +225,73 @@ describe('VehiclesList — menu de ações', () => {
     const soldCall = listSpy.mock.calls[0][0] as Record<string, unknown>;
     expect(soldCall['sold']).toBe(true);
   });
+
+  // ------------------------------------------------- Sinistro (prancha SinLista, 09/12)
+
+  describe('carro em Sinistro', () => {
+    const sinistro: VehicleListItem = { ...vehicle, status: 'SINISTRO' };
+
+    it('o chip diz Sinistro em rosa; o card não ganha cor', () => {
+      items.set([sinistro]);
+      const fixture = TestBed.createComponent(VehiclesList);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const chip = host.querySelector<HTMLElement>('[data-vehicle-status-chip]');
+
+      expect(chip?.textContent?.trim()).toBe('Sinistro');
+      expect(chip?.className).toContain('bg-rose-100');
+      expect(chip?.children.length).toBe(0);
+      expect(host.querySelector('article')?.className ?? '').not.toContain('rose');
+    });
+
+    it('o ⋮ traz Liberar para aluguel antes de manutenção e inativo, sem Marcar disponível', () => {
+      items.set([sinistro]);
+      const fixture = TestBed.createComponent(VehiclesList);
+      fixture.detectChanges();
+
+      const labels = openMenuItems(fixture).map((el) => el.textContent?.trim());
+      expect(labels).toEqual([
+        'Gerenciar',
+        'Editar',
+        'Liberar para aluguel',
+        'Marcar em manutenção',
+        'Marcar inativo',
+        'Remover',
+      ]);
+    });
+
+    it('Liberar para aluguel volta o carro para AVAILABLE', () => {
+      items.set([sinistro]);
+      const fixture = TestBed.createComponent(VehiclesList);
+      fixture.detectChanges();
+      const updateStatus = TestBed.inject(VehiclesService).updateStatus as unknown as ReturnType<
+        typeof vi.fn
+      >;
+
+      openMenuItems(fixture)
+        .find((el) => el.textContent?.trim() === 'Liberar para aluguel')
+        ?.click();
+
+      expect(updateStatus).toHaveBeenCalledWith('v-1', 'AVAILABLE');
+    });
+
+    it('o filtro Status oferece Sinistro e pede status=SINISTRO', () => {
+      const fixture = TestBed.createComponent(VehiclesList);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const select = host.querySelector<HTMLSelectElement>('#veiculos-status');
+      const labels = Array.from(select?.options ?? []).map((o) => o.textContent?.trim());
+      expect(labels).toContain('Status: Sinistro');
+
+      listSpy.mockClear();
+      select!.value = 'SINISTRO';
+      select!.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+
+      const call = listSpy.mock.calls[0][0] as Record<string, unknown>;
+      expect(call['status']).toBe('SINISTRO');
+    });
+  });
 });
 /**
  * FIX-0264 — modo Vendidos explícito na lista.

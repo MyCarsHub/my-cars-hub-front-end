@@ -49,6 +49,11 @@ import { VehicleIcon } from '../vehicle-icon/vehicle-icon';
             class="text-[32px] sm:text-[40px] font-semibold tracking-tight leading-tight tabular-nums
                    [overflow-wrap:anywhere]"
           >{{ h.big }}</span>
+          @if (h.quote) {
+            <span data-hero-quote class="text-sm font-medium leading-snug text-white [overflow-wrap:anywhere]"
+              >“{{ h.quote }}”</span
+            >
+          }
           <span data-hero-line class="text-xs text-white/85 leading-snug">{{ h.line }}</span>
         </div>
         @if (h.action; as action) {
