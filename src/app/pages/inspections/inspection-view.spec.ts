@@ -114,14 +114,16 @@ describe('inspection-view', () => {
       status: 'SUBMITTED',
     };
 
-    it('o denominador e 14 e menos de 14 e incompleto', () => {
-      expect(INSPECTION_ANGLE_TOTAL).toBe(14);
-      expect(toCardView({ ...base, photoCount: 9 }).photos).toEqual({
+    it('o denominador e 18 e menos de 18 e incompleto', () => {
+      expect(INSPECTION_ANGLE_TOTAL).toBe(18);
+      expect(toCardView({ ...base, status: 'PENDING', photoCount: 9 }).photos).toEqual({
         got: 9,
-        total: 14,
+        total: 18,
         incomplete: true,
       });
-      expect(toCardView({ ...base, photoCount: 14 }).photos?.incomplete).toBe(false);
+      expect(toCardView({ ...base, status: 'PENDING', photoCount: 18 }).photos?.incomplete).toBe(
+        false,
+      );
     });
 
     it('sem contagem do servidor nao ha contagem — nem zero', () => {
@@ -151,11 +153,25 @@ describe('inspection-view', () => {
     });
     const canonical = RENTAL_PHOTO_ANGLES.map((a) => a.value as string);
 
-    it('sem fotos: 14 quadros vazios na ordem do roteiro', () => {
+    it('sem fotos: 18 quadros vazios na ordem do roteiro', () => {
       const frames = buildFrames([], null);
 
       expect(frames.map((f) => f.angle)).toEqual(canonical);
       expect(frames.every((f) => !f.hasPhoto && f.signedUrl === null)).toBe(true);
+    });
+
+    it('sem roteiro, ja enviada e sem diagonal: os 14 de antes, sem as 4 vazias', () => {
+      const old = canonical.filter((a) => !a.endsWith('_CORNER'));
+      const frames = buildFrames(old.map((a, i) => photo(a, i)), null, false, { status: 'APPROVED' });
+
+      expect(frames.map((f) => f.angle)).toEqual(old);
+      expect(frames.every((f) => f.hasPhoto)).toBe(true);
+    });
+
+    it('sem roteiro e em andamento: as 18, mesmo sem diagonal tirada ainda', () => {
+      const frames = buildFrames([photo('FRONT', 1)], null, false, { status: 'PENDING' });
+
+      expect(frames.map((f) => f.angle)).toEqual(canonical);
     });
 
     it('uma foto marca so o quadro do angulo dela, com URL e data', () => {
@@ -183,22 +199,22 @@ describe('inspection-view', () => {
       const frames = buildFrames([photo('REAR_SEAT', 1), photo('FRONT', 2)], canonical);
 
       expect(frames[0].angle).toBe('FRONT');
-      expect(frames[13].angle).toBe('REAR_SEAT');
+      expect(frames[17].angle).toBe('REAR_SEAT');
     });
 
     it('apelido legado *_PANEL cai no quadro do pneu', () => {
       const frames = buildFrames([photo('REAR_RIGHT_PANEL', 1)], canonical);
 
-      expect(frames.length).toBe(14);
+      expect(frames.length).toBe(18);
       expect(frames.find((f) => f.angle === 'REAR_RIGHT_TIRE')?.hasPhoto).toBe(true);
     });
 
     it('angulo fora do roteiro vai para o fim, sem se intercalar', () => {
       const frames = buildFrames([photo('CUSTOM_ROOF', 1)], canonical);
 
-      expect(frames.length).toBe(15);
-      expect(frames[14].angle).toBe('CUSTOM_ROOF');
-      expect(frames[14].hasPhoto).toBe(true);
+      expect(frames.length).toBe(19);
+      expect(frames[18].angle).toBe('CUSTOM_ROOF');
+      expect(frames[18].hasPhoto).toBe(true);
     });
 
     it('o roteiro retratado manda: empresa com 3 angulos ve 3 quadros', () => {

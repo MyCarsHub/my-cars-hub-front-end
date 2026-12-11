@@ -42,6 +42,23 @@ const GUIDES: Readonly<Record<string, AngleGuide>> = {
     frame: 'a lateral direita',
     tip: 'Posicione-se do outro lado e enquadre o carro inteiro.',
   },
+  // Diagonais (V186): o canto entre a frente ou a traseira e uma lateral.
+  FRONT_LEFT_CORNER: {
+    frame: 'a frente e a lateral esquerda',
+    tip: 'Fique no canto da frente, do lado esquerdo, a uns 3 metros. A frente e a lateral esquerda aparecem juntas na foto.',
+  },
+  FRONT_RIGHT_CORNER: {
+    frame: 'a frente e a lateral direita',
+    tip: 'Fique no canto da frente, do lado direito, a uns 3 metros. A frente e a lateral direita aparecem juntas na foto.',
+  },
+  REAR_LEFT_CORNER: {
+    frame: 'a traseira e a lateral esquerda',
+    tip: 'Fique no canto de trás, do lado esquerdo, a uns 3 metros. A traseira e a lateral esquerda aparecem juntas na foto.',
+  },
+  REAR_RIGHT_CORNER: {
+    frame: 'a traseira e a lateral direita',
+    tip: 'Fique no canto de trás, do lado direito, a uns 3 metros. A traseira e a lateral direita aparecem juntas na foto.',
+  },
   FRONT_LEFT_TIRE: TIRE,
   FRONT_RIGHT_TIRE: TIRE,
   REAR_LEFT_TIRE: TIRE,

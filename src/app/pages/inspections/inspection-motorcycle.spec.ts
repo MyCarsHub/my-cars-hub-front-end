@@ -18,7 +18,7 @@ import { angleGuide } from './driver/driver-inspection-guide';
  * aparecer adaptadas para ela". Nenhum ajuste novo: o tipo do veículo decide.
  *
  * Dois lados, e os dois tem prova aqui:
- *  - CARRO continua com os 14 de sempre (nada mudou para quem tem carro);
+ *  - CARRO segue o proprio roteiro (14 de antes das diagonais, 18 desde a V186);
  *  - MOTO mostra as 12 obrigatorias + 2 opcionais, e as opcionais nunca seguram o envio.
  *
  * As listas abaixo sao a forma REAL do servidor: `requiredAngles` chega em ordem ALFABETICA
@@ -142,12 +142,27 @@ describe('Vistoria de moto — o que a tela conta e desenha', () => {
       expect(requiredTotalOf({ vehicleType: 'MOTORCYCLE' })).toBe(12);
     });
 
-    it('so a vistoria LEGADA (sem lista e sem tipo) cai nos 14', () => {
-      expect(photoProgress({ photoCount: 3 })?.total).toBe(14);
-      expect(requiredTotalOf({})).toBe(14);
+    it('a vistoria LEGADA (sem lista e sem tipo) e de carro: 18 em andamento', () => {
+      expect(photoProgress({ photoCount: 3 })?.total).toBe(18);
+      expect(requiredTotalOf({})).toBe(18);
     });
 
-    it('CARRO com roteiro proprio de 12 continua "N/14", exatamente como antes da moto', () => {
+    it('carro sem lista ja enviada antes das diagonais fica nos 14 de antes', () => {
+      const old = CAR_REQUIRED_ALPHA;
+      expect(
+        photoProgress({
+          photoCount: 14,
+          vehicleType: 'CAR',
+          capturedAngles: old,
+          status: 'APPROVED',
+        }),
+      ).toEqual({ got: 14, total: 14, incomplete: false });
+      expect(
+        requiredTotalOf({ vehicleType: 'CAR', capturedAngles: [...old, 'REAR_LEFT_CORNER'], status: 'APPROVED' }),
+      ).toBe(18);
+    });
+
+    it('CARRO com roteiro proprio conta sobre ele (14 de antes das diagonais, 12 da empresa)', () => {
       const twelve = CAR_REQUIRED_ALPHA.slice(0, 12);
       expect(
         photoProgress({
@@ -156,8 +171,8 @@ describe('Vistoria de moto — o que a tela conta e desenha', () => {
           requiredAngles: twelve,
           capturedAngles: twelve,
         }),
-      ).toEqual({ got: 12, total: 14, incomplete: true });
-      expect(requiredTotalOf({ vehicleType: 'CAR', requiredAngles: twelve })).toBe(14);
+      ).toEqual({ got: 12, total: 12, incomplete: false });
+      expect(requiredTotalOf({ vehicleType: 'CAR', requiredAngles: CAR_REQUIRED_ALPHA })).toBe(14);
     });
   });
 

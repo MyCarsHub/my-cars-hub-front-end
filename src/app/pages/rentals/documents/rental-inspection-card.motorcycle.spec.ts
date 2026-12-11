@@ -48,7 +48,7 @@ const MOTO_SET: InspectionPhotoSet = {
 
 /**
  * Retirada/devolução DENTRO do aluguel, com o veículo moto (V175): o card pergunta ao servidor
- * as fotos do veículo (`photo-set`) em vez de desenhar os 14 de carro.
+ * as fotos do veículo (`photo-set`) em vez de desenhar as 18 de carro.
  */
 describe('RentalInspectionCard — roteiro de fotos pelo tipo do veículo', () => {
   const state = signal<RentalStateSnapshot | null>(null);
@@ -121,21 +121,21 @@ describe('RentalInspectionCard — roteiro de fotos pelo tipo do veículo', () =
 
   afterEach(() => sessionStorage.clear());
 
-  it('CARRO continua com os 14 quadros de sempre e "N/14"', () => {
+  it('CARRO continua com os 18 quadros e "N/18"', () => {
     photoSet.mockReturnValue(of(CAR_SET));
     const fixture = render('veh-car');
     const el = fixture.nativeElement as HTMLElement;
 
     expect(photoSet).toHaveBeenCalledWith('veh-car');
     expect(slotLabels(el)).toEqual(RENTAL_PHOTO_ANGLES.map((a) => a.label));
-    expect(text(el)).toContain('Gerar PDF do laudo (0/14)');
+    expect(text(el)).toContain('Gerar PDF do laudo (0/18)');
     expect(text(el)).not.toContain('(opcional)');
   });
 
-  it('sem veículo informado, o roteiro de carro de sempre (14)', () => {
+  it('sem veículo informado, o roteiro de carro de sempre (18)', () => {
     const fixture = render(null);
     expect(photoSet).not.toHaveBeenCalled();
-    expect(slotLabels(fixture.nativeElement as HTMLElement)).toHaveLength(14);
+    expect(slotLabels(fixture.nativeElement as HTMLElement)).toHaveLength(18);
   });
 
   it('MOTO mostra 12 obrigatórias + 2 opcionais, e as opcionais não contam no "N/12"', () => {
@@ -179,7 +179,7 @@ describe('RentalInspectionCard — roteiro de fotos pelo tipo do veículo', () =
     expect(outside.disabled).toBe(true);
   });
 
-  it('falha ao perguntar o roteiro: o carro fica como sempre (14) e há "Tentar novamente"', () => {
+  it('falha ao perguntar o roteiro: o carro fica como sempre (18) e há "Tentar novamente"', () => {
     photoSet.mockReturnValueOnce(
       throwError(() => new HttpErrorResponse({ status: 503, statusText: 'Unavailable' })),
     );
@@ -187,7 +187,7 @@ describe('RentalInspectionCard — roteiro de fotos pelo tipo do veículo', () =
     const el = fixture.nativeElement as HTMLElement;
 
     expect(slotLabels(el)).toEqual(RENTAL_PHOTO_ANGLES.map((a) => a.label));
-    expect(text(el)).toContain('Gerar PDF do laudo (0/14)');
+    expect(text(el)).toContain('Gerar PDF do laudo (0/18)');
     expect(el.querySelector('[data-route-error]')).not.toBeNull();
 
     photoSet.mockReturnValueOnce(of(MOTO_SET));
@@ -272,7 +272,7 @@ describe('RentalProgressChecklist — contagem pelo roteiro do veículo', () => 
     expect(checkinStep('veh-moto').badge).toEqual({ label: '11/12 fotos', tone: 'amber' });
   });
 
-  it('CARRO continua "N/14", contando as fotos como sempre', () => {
+  it('CARRO continua "N/18", contando as fotos como sempre', () => {
     photoSet.mockReturnValue(of(CAR_SET));
     state.set({
       documents: [],
@@ -280,7 +280,7 @@ describe('RentalProgressChecklist — contagem pelo roteiro do veículo', () => 
       checkoutPhotos: [],
       contractSignature: null,
     });
-    expect(checkinStep('veh-car').badge).toEqual({ label: '3/14 fotos', tone: 'amber' });
+    expect(checkinStep('veh-car').badge).toEqual({ label: '3/18 fotos', tone: 'amber' });
   });
 });
 

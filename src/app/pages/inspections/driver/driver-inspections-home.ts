@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { RouterLink } from '@angular/router';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
+import { RENTAL_PHOTO_ANGLES } from '../../../types/rental.types';
 
 /** A way out of the hero: a link (continue, redo) or starting a new inspection of a car. */
 export interface HeroAction {
@@ -61,7 +62,7 @@ export class DriverInspectionsHome {
   readonly state = input.required<'loading' | 'error' | 'ready'>();
   /** A frase do topo: carro por padrao; a lista troca para moto quando as vistorias sao de moto. */
   readonly description = input(
-    'Tire as 14 fotos do carro pelo celular. A locadora confere e aprova.',
+    `Tire as ${RENTAL_PHOTO_ANGLES.length} fotos do carro pelo celular. A locadora confere e aprova.`,
   );
   readonly errorMessage = input<string | null>(null);
   /** `null` while what the hero depends on is still loading. */

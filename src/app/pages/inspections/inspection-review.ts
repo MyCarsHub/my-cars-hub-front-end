@@ -185,7 +185,7 @@ export class InspectionReview implements OnInit {
     isMotorcycle(this.inspection()?.vehicleType) ? 'desta moto' : 'deste carro',
   );
 
-  /** Os quadros do roteiro (carro: 14; moto: obrigatorias + opcionais), com ou sem foto. */
+  /** Os quadros do roteiro (carro: o da vistoria; moto: obrigatorias + opcionais), com ou sem foto. */
   protected readonly frames = computed<AngleFrame[]>(() => {
     const list = this.photos();
     if (list === null) return [];
@@ -193,6 +193,7 @@ export class InspectionReview implements OnInit {
     return buildFrames(list, current?.requiredAngles, current?.photoLocationEnabled === true, {
       vehicleType: current?.vehicleType,
       optionalAngles: current?.optionalAngles,
+      status: current?.status,
     });
   });
 
@@ -416,6 +417,7 @@ export class InspectionReview implements OnInit {
           const fresh = buildFrames(list ?? [], current?.requiredAngles, false, {
             vehicleType: current?.vehicleType,
             optionalAngles: current?.optionalAngles,
+            status: current?.status,
           }).find(
             (f) => f.angle === angle,
           )?.signedUrl;

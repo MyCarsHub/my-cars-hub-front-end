@@ -1,7 +1,12 @@
 import { Injectable, Signal, WritableSignal, inject, signal } from '@angular/core';
 import { InspectionsService } from '../../../services/inspections.service';
 import { TenantResetRegistry } from '../../../services/tenant-reset.registry';
-import { RENTAL_PHOTO_ANGLES, RentalPhotoAngle, RentalPhotoDto } from '../../../types/rental.types';
+import {
+  RENTAL_PHOTO_ANGLES,
+  RentalPhotoAngle,
+  RentalPhotoDto,
+  carPhotoAnglesFor,
+} from '../../../types/rental.types';
 import type { InspectionPhotoSet } from '../../../types/inspection.types';
 import { angleLabel } from '../../inspections/angle-label';
 
@@ -14,8 +19,8 @@ export interface RouteAngle {
 /**
  * O roteiro de fotos do veículo do aluguel (retirada/devolução).
  *
- * `motorcycle` separa os dois mundos: o CARRO continua com tudo como era antes da moto
- * (os 14, a contagem pelo número de fotos); só a MOTO conta pelo próprio roteiro.
+ * `motorcycle` separa os dois mundos: o CARRO conta pelo número de fotos sobre o roteiro de
+ * carro ({@link routeForPhotos}); só a MOTO conta pelo próprio roteiro.
  */
 export interface PhotoRoute {
   readonly motorcycle: boolean;
@@ -64,16 +69,40 @@ export function anglesOutsideRoute(
 }
 
 /**
+ * O roteiro de UM lado (retirada ou devolução).
+ *
+ * CARRO: o aluguel não guarda o próprio roteiro, então um lado que já tem laudo e nenhuma
+ * diagonal é de antes delas e fica nos 14, sem as 4 como faltando — decisão do dono de
+ * 2026-12-11 ({@link carPhotoAnglesFor}). MOTO: o roteiro do servidor, sem mudança.
+ */
+export function routeForPhotos(
+  route: PhotoRoute,
+  photos: readonly RentalPhotoDto[],
+  hasReport: boolean,
+): PhotoRoute {
+  if (route.motorcycle) return route;
+  const required = carPhotoAnglesFor(
+    photos.map((p) => p.angle),
+    hasReport,
+  );
+  return required === route.required ? route : { ...route, required };
+}
+
+/**
  * "N de total" das fotos de um lado (retirada ou devolução).
  *
- * CARRO: exatamente a conta de antes — todas as fotos sobre os 14. MOTO: só as obrigatórias
- * com foto, sobre as obrigatórias do roteiro; opcional nunca conta nem falta.
+ * CARRO: todas as fotos sobre o roteiro do lado ({@link routeForPhotos}: 18, ou 14 num lado
+ * com laudo de antes das diagonais). MOTO: só as obrigatórias com foto, sobre as obrigatórias do
+ * roteiro; opcional nunca conta nem falta.
  */
 export function routeProgress(
   route: PhotoRoute,
   photos: readonly RentalPhotoDto[],
+  hasReport = false,
 ): { readonly done: number; readonly total: number } {
-  if (!route.motorcycle) return { done: photos.length, total: RENTAL_PHOTO_ANGLES.length };
+  if (!route.motorcycle) {
+    return { done: photos.length, total: routeForPhotos(route, photos, hasReport).required.length };
+  }
   const taken = new Set<string>(photos.map((p) => p.angle));
   return {
     done: route.required.filter((a) => taken.has(a.value)).length,

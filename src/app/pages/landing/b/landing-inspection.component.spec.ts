@@ -66,7 +66,7 @@ describe('LandingInspectionComponent', () => {
     expect(current()).toContain('Você aprova');
   });
 
-  it('mostra as 14 posições do app, na ordem do app, e só as 4 com foto real se preenchem', () => {
+  it('mostra as 18 posições do app, na ordem do app, e só as 4 com foto real se preenchem', () => {
     click(byText('.step', '3'));
     const labels = Array.from(host().querySelectorAll('.shot .slot')).map((el) =>
       (el.textContent ?? '').replace(/^\s*\d+/, '').trim(),

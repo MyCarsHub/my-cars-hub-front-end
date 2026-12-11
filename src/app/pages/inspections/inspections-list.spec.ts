@@ -510,11 +510,11 @@ describe('InspectionsList', () => {
       expect(counts[1].className).not.toContain('text-amber-700');
     });
 
-    it('zero fotos medido aparece como "0/14 fotos": zero nao e ausencia', () => {
+    it('zero fotos medido aparece como "0/18 fotos": zero nao e ausencia', () => {
       items.set([{ ...item, status: 'PENDING', photoCount: 0 }]);
       total.set(1);
 
-      expect(text(render())).toContain('0/14 fotos');
+      expect(text(render())).toContain('0/18 fotos');
     });
 
     it('com a foto da frente, mostra a imagem; sem ela, o placeholder do carro', () => {
@@ -1050,7 +1050,7 @@ describe('InspectionsList', () => {
       const fixture = render();
       const cta = hero(fixture)?.querySelector<HTMLAnchorElement>('[data-driver-hero-cta]');
 
-      expect(hero(fixture)?.textContent).toContain('5 de 14 fotos tiradas');
+      expect(hero(fixture)?.textContent).toContain('5 de 18 fotos tiradas');
       expect(cta?.textContent?.trim()).toBe('Continuar vistoria');
       expect(cta?.getAttribute('href')).toBe('/vistorias/a/captura');
     });

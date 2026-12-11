@@ -549,7 +549,7 @@ export class InspectionsList implements OnInit {
         ? `Tire as ${moto.total} fotos da moto pelo celular. A locadora confere e aprova.`
         : 'Tire as fotos da moto pelo celular. A locadora confere e aprova.';
     }
-    return 'Tire as 14 fotos do carro pelo celular. A locadora confere e aprova.';
+    return `Tire as ${INSPECTION_ANGLE_TOTAL} fotos do carro pelo celular. A locadora confere e aprova.`;
   });
 
   /**
@@ -633,7 +633,7 @@ export class InspectionsList implements OnInit {
 
     const pending = cards.find((c) => c.status === 'PENDING');
     if (pending) {
-      // O total e o do veiculo da vistoria (carro 14, moto 12), nunca um numero fixo.
+      // O total e o do veiculo da vistoria (carro 18, ou 14 numa de antes; moto 12), nunca um numero fixo.
       const total = pending.photos?.total ?? INSPECTION_ANGLE_TOTAL;
       const got = pending.photos?.got;
       return {

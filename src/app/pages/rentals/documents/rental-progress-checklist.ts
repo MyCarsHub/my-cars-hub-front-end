@@ -249,7 +249,7 @@ export class RentalProgressChecklist implements OnInit {
       const id = this.rentalId();
       if (id) this.rentalService.loadRentalState(id);
     });
-    // O roteiro de fotos do veículo (carro 14; moto 12 + 2 opcionais) — a mesma leitura que
+    // O roteiro de fotos do veículo (carro 18; moto 12 + 2 opcionais) — a mesma leitura que
     // os cards de vistoria usam. Sem resposta, o checklist fica no de carro, como sempre.
     effect(() => this.photoRoutes.load(this.vehicleId()));
   }
@@ -269,13 +269,13 @@ export class RentalProgressChecklist implements OnInit {
         signature?.status === 'REFUSED' ||
         signature?.status === 'EXPIRED');
     const checkinPdfDone = docs.some((d) => d.kind === 'CHECKIN');
-    // CARRO: todas as fotos sobre os 14, como sempre. MOTO: só as obrigatórias sobre as do
+    // CARRO: todas as fotos sobre o roteiro do lado (routeProgress). MOTO: só as obrigatórias sobre as do
     // roteiro — uma opcional (banco, baú) nunca conta nem falta.
     const photoRoute = this.photoRoutes.route(this.vehicleId())();
-    const checkin = routeProgress(photoRoute, checkinPhotos);
+    const checkin = routeProgress(photoRoute, checkinPhotos, checkinPdfDone);
     const checkinPhotoCount = checkin.done;
     const checkoutPdfDone = docs.some((d) => d.kind === 'CHECKOUT');
-    const checkout = routeProgress(photoRoute, checkoutPhotos);
+    const checkout = routeProgress(photoRoute, checkoutPhotos, checkoutPdfDone);
     const checkoutPhotoCount = checkout.done;
     const startedThenCanceled = status === 'CANCELED' && this.wasActivated();
     const isActive = status === 'ACTIVE' || status === 'COMPLETED' || startedThenCanceled;

@@ -61,7 +61,7 @@
     }
     @case (2) {
       <div class="panel">
-        <ul class="shots" aria-label="As 14 fotos da vistoria">
+        <ul class="shots" aria-label="As 18 fotos da vistoria">
           @for (slot of slots; track slot.label; let i = $index) {
             @let p = slot.photo >= 0 ? photos[slot.photo] : null;
             <li class="shot" [class.done]="p !== null && slot.photo < taken()">
