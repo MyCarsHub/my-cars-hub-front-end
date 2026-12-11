@@ -33,7 +33,7 @@ export const PLAN_FEATURES: readonly string[] = [
   'Contratos, cobranças, multas, manutenções',
   'Assinatura eletrônica com validade jurídica',
   'Cobranças automáticas por Asaas e Stripe',
-  'Vistoria digital completa em 14 ângulos por veículo',
+  'Vistoria digital completa em 18 ângulos por veículo',
   'Multi-usuário com controle de acesso',
   'Usuários e papéis ilimitados',
   'Suporte por WhatsApp',

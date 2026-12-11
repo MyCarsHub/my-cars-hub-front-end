@@ -1,4 +1,5 @@
 import {
+  carPhotoAnglesFor,
   MOTORCYCLE_OPTIONAL_PHOTO_ANGLES,
   MOTORCYCLE_PHOTO_ANGLES,
   RENTAL_PHOTO_ANGLES,
@@ -17,7 +18,7 @@ import {
  * ## A fonte é a lista que já existia
  *
  * Os nomes NÃO foram inventados aqui: vêm de `RENTAL_PHOTO_ANGLES`
- * (`types/rental.types.ts`), a lista canônica dos 14 ângulos que o produto já
+ * (`types/rental.types.ts`), a lista canônica dos ângulos de carro que o produto já
  * mostrava no fluxo de aluguel. Vistoria e aluguel usam o MESMO vocabulário —
  * o `InspectionService` do backend importa o mesmo `RentalPhotoAngleEnum` —,
  * então inventar uma segunda tradução daria dois nomes ao mesmo ângulo em
@@ -122,6 +123,19 @@ export function sortByMotorcycleRoute(angles: readonly string[]): string[] {
   return [...angles].sort((a, b) => position(a) - position(b));
 }
 
+/**
+ * O mesmo para o CARRO: o retrato tambem chega em ordem alfabetica, e o motorista fotografa
+ * na ordem do roteiro (os 4 lados, as 4 diagonais, os pneus...), a mesma do laudo e do detalhe.
+ */
+export function sortByCarRoute(angles: readonly string[]): string[] {
+  const route: readonly string[] = RENTAL_PHOTO_ANGLES.map(({ value }) => value);
+  const position = (angle: string): number => {
+    const index = route.indexOf(angle);
+    return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+  };
+  return [...angles].sort((a, b) => position(a) - position(b));
+}
+
 /** As chaves do CATALOGO do tipo, na ordem do roteiro. Espelho de `InspectionPhotoSetEnum`. */
 export interface AngleCatalog {
   readonly required: readonly string[];
@@ -141,7 +155,7 @@ const MOTORCYCLE_CATALOG: AngleCatalog = {
 /**
  * O catalogo do tipo — so a RESERVA para quando a vistoria nao trouxe a propria lista.
  *
- * A regra de reserva e uma so: moto nunca cai nos 14 de carro. Os 14 de carro valem para
+ * A regra de reserva e uma so: moto nunca cai no roteiro de carro. O de carro vale para
  * `CAR` e para a vistoria LEGADA, sem tipo nenhum.
  */
 export function catalogFor(vehicleType: string | null | undefined): AngleCatalog {
@@ -151,15 +165,26 @@ export function catalogFor(vehicleType: string | null | undefined): AngleCatalog
 /**
  * Quantas fotos OBRIGATORIAS as FRASES e contagens dizem.
  *
- * CARRO (e vistoria sem tipo): o tamanho de `RENTAL_PHOTO_ANGLES`, exatamente como antes da
- * moto — mesmo com uma lista propria na vistoria. MOTO: a lista da vistoria; sem ela, o
- * catalogo da moto. Moto nunca le o total de carro.
+ * A lista da propria vistoria manda quando existe: desde as diagonais (V186) o carro tem
+ * vistorias de 14 e de 18, e um total fixo diria "14 de 18" numa vistoria completa de antes.
+ * Sem lista, CARRO (e vistoria sem tipo) segue {@link carPhotoAnglesFor}: terminada antes das
+ * diagonais, 14; MOTO, o catalogo da moto. Moto nunca le o total de carro.
  */
 export function requiredTotalOf(inspection: {
   readonly vehicleType?: string | null;
   readonly requiredAngles?: readonly string[] | null;
+  readonly capturedAngles?: readonly string[] | null;
+  readonly status?: string | null;
 }): number {
-  if (!isMotorcycle(inspection.vehicleType)) return CAR_CATALOG.required.length;
   const own = inspection.requiredAngles ?? [];
-  return own.length > 0 ? own.length : MOTORCYCLE_CATALOG.required.length;
+  if (own.length > 0) return own.length;
+  if (!isMotorcycle(inspection.vehicleType)) {
+    return carPhotoAnglesFor(inspection.capturedAngles ?? [], isFinished(inspection.status)).length;
+  }
+  return MOTORCYCLE_CATALOG.required.length;
+}
+
+/** A vistoria ja saiu das maos de quem fotografa (enviada, aprovada ou recusada). */
+export function isFinished(status: string | null | undefined): boolean {
+  return !!status && status !== 'PENDING';
 }

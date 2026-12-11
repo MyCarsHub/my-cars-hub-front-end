@@ -35,7 +35,7 @@ import { RENTAL_PHOTO_ANGLES } from '../../types/rental.types';
  * E a aprovacao — nao o envio — que fecha a ocorrencia do ciclo. Os invariantes, em ordem de
  * risco:
  *
- * 1. NAO SE APROVA SEM VER NEM SEM HODOMETRO. Sem as 14 fotos visiveis e o km informado, o
+ * 1. NAO SE APROVA SEM VER NEM SEM HODOMETRO. Sem as 18 fotos visiveis e o km informado, o
  *    botao fica desabilitado e a tela diz por que — aprovar as cegas e assinar em branco.
  * 2. RECUSA EXIGE MOTIVO na tela, nao so no servidor, e pede confirmacao.
  * 3. O MOTORISTA NAO DECIDE. O servidor ja barra; aqui e defesa em profundidade.
@@ -80,7 +80,7 @@ describe('InspectionReview — detalhes da vistoria', () => {
     vehicleYear: 2023,
     driverName: 'Carlos Henrique Souza',
     driverPhone: '11981234567',
-    photoCount: 14,
+    photoCount: 18,
     odometerKm: 82109,
     previousOdometerKm: 81420,
     kmDriven: 689,
@@ -309,7 +309,7 @@ describe('InspectionReview — detalhes da vistoria', () => {
       );
 
       expect(text(fixture)).toContain(
-        'Aguardando Carlos enviar as 14 fotos e o hodômetro pelo celular (9/14).',
+        'Aguardando Carlos enviar as 18 fotos e o hodômetro pelo celular (9/18).',
       );
       expect(q(fixture, 'app-alert-banner')?.querySelector('[role="status"]')).not.toBeNull();
       expect(q(fixture, '[data-rejected-strip]')).toBeNull();
@@ -442,7 +442,7 @@ describe('InspectionReview — detalhes da vistoria', () => {
     });
   });
 
-  // ================================================================ as 14 fotos
+  // ================================================================ as 18 fotos
 
   describe('galeria', () => {
     it('titula pelo tipo e conta os angulos enviados', () => {
@@ -450,7 +450,7 @@ describe('InspectionReview — detalhes da vistoria', () => {
 
       expect(text(fixture)).toContain('Vistoria de retirada');
       expect(q(fixture, '[data-photo-summary]')?.textContent?.trim()).toBe(
-        '14 de 14 ângulos enviados. O laudo em PDF é gerado a partir dessas fotos.',
+        '18 de 18 ângulos enviados. O laudo em PDF é gerado a partir dessas fotos.',
       );
     });
 
@@ -460,11 +460,11 @@ describe('InspectionReview — detalhes da vistoria', () => {
       expect(text(fixture)).toContain('Vistoria de devolução');
     });
 
-    it('sao 14 quadros quadrados, tracejados, na ordem do roteiro', () => {
+    it('sao 18 quadros quadrados, tracejados, na ordem do roteiro', () => {
       const fixture = render();
       const list = frames(fixture);
 
-      expect(list.length).toBe(14);
+      expect(list.length).toBe(18);
       for (const el of list) {
         expect(el.className).toContain('aspect-square');
         expect(el.className).toContain('border-dashed');
@@ -477,7 +477,9 @@ describe('InspectionReview — detalhes da vistoria', () => {
       const labels = list.map((el) => (el.textContent ?? '').trim());
       expect(labels[0]).toBe('Frente');
       expect(labels[1]).toBe('Traseira');
-      expect(labels[13]).toBe('Banco traseiro');
+      expect(labels[4]).toBe('Frente + lateral esquerda');
+      expect(labels[7]).toBe('Traseira + lateral direita');
+      expect(labels[17]).toBe('Banco traseiro');
     });
 
     it('com foto: a imagem cobre o quadro, o angulo vai na faixa e e um botao "Ampliar foto"', () => {
@@ -499,28 +501,28 @@ describe('InspectionReview — detalhes da vistoria', () => {
       const fixture = renderWith({ status: 'PENDING' }, ALL_PHOTOS.slice(0, 9));
       const empty = frames(fixture).filter((el) => el.getAttribute('data-frame') === 'empty');
 
-      expect(empty.length).toBe(5);
+      expect(empty.length).toBe(9);
       const first = empty[0];
       expect(first.tagName).toBe('DIV');
       expect(first.querySelector('svg')).not.toBeNull();
       expect(first.querySelector('img')).toBeNull();
-      // Das 9 primeiras (ate o Motor), o primeiro quadro vazio e o Porta-malas.
-      expect((first.textContent ?? '').trim()).toBe('Porta-malas');
+      // Das 9 primeiras (lados, diagonais e o primeiro pneu), o primeiro vazio e o pneu seguinte.
+      expect((first.textContent ?? '').trim()).toBe('Pneu dianteiro direito');
       expect(first.innerHTML).not.toMatch(/text-(red|rose)-/);
       expect(first.innerHTML).not.toContain('bg-black');
       expect(first.className).toContain('bg-surface-muted');
     });
 
-    it('resume o que falta: "9 de 14 … Faltam 5 fotos." e "Falta 1 foto." no singular', () => {
+    it('resume o que falta: "9 de 18 … Faltam 9 fotos." e "Falta 1 foto." no singular', () => {
       const nine = renderWith({ status: 'PENDING' }, ALL_PHOTOS.slice(0, 9));
       expect(q(nine, '[data-photo-summary]')?.textContent?.trim()).toBe(
-        '9 de 14 ângulos enviados. Faltam 5 fotos.',
+        '9 de 18 ângulos enviados. Faltam 9 fotos.',
       );
 
       configure();
-      const thirteen = renderWith({ status: 'PENDING' }, ALL_PHOTOS.slice(0, 13));
+      const thirteen = renderWith({ status: 'PENDING' }, ALL_PHOTOS.slice(0, 17));
       expect(q(thirteen, '[data-photo-summary]')?.textContent?.trim()).toBe(
-        '13 de 14 ângulos enviados. Falta 1 foto.',
+        '17 de 18 ângulos enviados. Falta 1 foto.',
       );
     });
 
@@ -537,7 +539,7 @@ describe('InspectionReview — detalhes da vistoria', () => {
       );
       const fixture = renderWith({}, legacy);
 
-      expect(frames(fixture).length).toBe(14);
+      expect(frames(fixture).length).toBe(18);
       expect(
         frames(fixture).filter((el) => el.getAttribute('data-frame') === 'empty').length,
       ).toBe(0);
@@ -582,7 +584,7 @@ describe('InspectionReview — detalhes da vistoria', () => {
       it('o quadro existe como placeholder e o aviso nomeia o angulo e diz que esta salva', () => {
         const fixture = renderWith({}, withNullUrl);
 
-        expect(frames(fixture).length).toBe(14);
+        expect(frames(fixture).length).toBe(18);
         expect(
           frames(fixture).filter((el) => el.getAttribute('data-frame') === 'empty').length,
         ).toBe(1);
@@ -604,7 +606,7 @@ describe('InspectionReview — detalhes da vistoria', () => {
         expect(approveBtn(fixture)?.disabled).toBe(false);
       });
 
-      it('NAO libera aprovar — ver 13 de 14 nao e ver — mas RECUSAR segue', () => {
+      it('NAO libera aprovar — ver 17 de 18 nao e ver — mas RECUSAR segue', () => {
         const fixture = renderWith({}, withNullUrl);
 
         expect(approveBtn(fixture)?.disabled).toBe(true);
@@ -640,14 +642,14 @@ describe('InspectionReview — detalhes da vistoria', () => {
     const fetchUrl = (item: DocumentPreviewItem) =>
       firstValueFrom((item.source as () => Observable<string>)());
 
-    it('clicar na miniatura abre a galeria com as 14 fotos, no indice do angulo clicado', () => {
+    it('clicar na miniatura abre a galeria com as 18 fotos, no indice do angulo clicado', () => {
       const fixture = render();
       expect(previewOpen).not.toHaveBeenCalled();
 
       open(fixture, 'Traseira');
 
       expect(previewOpen).toHaveBeenCalledTimes(1);
-      expect(gallery().items.length).toBe(14);
+      expect(gallery().items.length).toBe(18);
       expect(gallery().startIndex).toBe(1);
       expect(gallery().items.map((i) => i.title)).toEqual(
         RENTAL_PHOTO_ANGLES.map((a) => a.label),
@@ -676,13 +678,13 @@ describe('InspectionReview — detalhes da vistoria', () => {
     });
 
     it('angulos sem foto ficam FORA da galeria e o indice conta so as fotos', () => {
-      // Sem Traseira (posicao 1) e sem Banco traseiro (13): sobram 12 fotos.
+      // Sem Traseira (posicao 1) e sem Banco traseiro (17): sobram 16 fotos.
       const partial = ALL_PHOTOS.filter((p) => p.angle !== 'BACK' && p.angle !== 'REAR_SEAT');
       const fixture = renderWith({ status: 'PENDING' }, partial);
 
       open(fixture, 'Lateral esquerda');
 
-      expect(gallery().items.length).toBe(12);
+      expect(gallery().items.length).toBe(16);
       expect(gallery().items.map((i) => i.title)).not.toContain('Traseira');
       expect(gallery().items.map((i) => i.title)).not.toContain('Banco traseiro');
       // Frente e 0; Lateral esquerda e a SEGUNDA foto, nao a terceira posicao do roteiro.
@@ -737,7 +739,7 @@ describe('InspectionReview — detalhes da vistoria', () => {
       fixture.detectChanges();
 
       expect(previewOpen).toHaveBeenCalledTimes(1);
-      expect(gallery().items.length).toBe(14);
+      expect(gallery().items.length).toBe(18);
     });
 
     describe('a origem dos bytes (a URL assinada expira)', () => {
@@ -919,7 +921,7 @@ describe('InspectionReview — detalhes da vistoria', () => {
         expect(q(fixture, '[data-decision]'), r).not.toBeNull();
         expect(text(fixture), r).toContain('Sua decisão');
         expect(text(fixture), r).toContain(
-          'Aprove se as 14 fotos e o hodômetro estão corretos. Se recusar, o motorista é avisado e refaz a vistoria inteira.',
+          'Aprove se as 18 fotos e o hodômetro estão corretos. Se recusar, o motorista é avisado e refaz a vistoria inteira.',
         );
       }
     });
@@ -942,7 +944,7 @@ describe('InspectionReview — detalhes da vistoria', () => {
       expect(q(fixture, '[data-decision]')).toBeNull();
       expect(approveBtn(fixture)).toBeNull();
       expect(q(fixture, '[data-start-reject]')).toBeNull();
-      expect(host(fixture).querySelectorAll('[data-driver-photo]').length).toBe(14);
+      expect(host(fixture).querySelectorAll('[data-driver-photo]').length).toBe(18);
     });
 
     it('o motorista ve o resumo do prototipo: veiculo, cor e ano, tipo e hodometro', () => {
@@ -1059,9 +1061,9 @@ describe('InspectionReview — detalhes da vistoria', () => {
       );
     });
 
-    describe('Aprovar so com 14 fotos e hodometro', () => {
+    describe('Aprovar so com 18 fotos e hodometro', () => {
       const NOTE =
-        'Aprovar fica disponível quando as 14 fotos e o hodômetro estiverem enviados.';
+        'Aprovar fica disponível quando as 18 fotos e o hodômetro estiverem enviados.';
 
       it('completo: habilitado, laranja, sem a nota', () => {
         const fixture = render();
@@ -1347,7 +1349,7 @@ describe('InspectionReview — detalhes da vistoria', () => {
       expect(q(fixture, '[data-pdf-name]')?.textContent?.trim()).toBe(
         'vistoria-retirada-SJH2B17.pdf',
       );
-      expect(card.textContent).toContain('Laudo gerado a partir das 14 fotos');
+      expect(card.textContent).toContain('Laudo gerado a partir das 18 fotos');
       expect(card.querySelector('.bg-rose-50')).not.toBeNull();
     });
 

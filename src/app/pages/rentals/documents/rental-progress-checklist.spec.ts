@@ -127,7 +127,7 @@ describe('RentalProgressChecklist step derivation', () => {
     fixture.detectChanges();
     const checkin = (fixture.componentInstance as any).steps().find((s: any) => s.key === 'CHECKIN');
     expect(checkin.state).toBe('progress');
-    expect(checkin.description).toContain('3 de 14');
+    expect(checkin.description).toContain('3 de 18');
   });
 
   it('shows CHECKIN as done when CHECKIN PDF present', () => {
@@ -451,7 +451,7 @@ describe('RentalProgressChecklist accordion behavior', () => {
     expect(contract.badge).toEqual({ label: 'aguardando assinatura', tone: 'amber' });
   });
 
-  it('CHECKIN badge shows "7/14 fotos" / amber with 7 photos and no PDF', () => {
+  it('CHECKIN badge shows "7/18 fotos" / amber with 7 photos and no PDF', () => {
     state.set(
       makeSnapshot({
         checkinPhotos: Array.from({ length: 7 }, (_, i) => ({ angle: `A${i}` }) as any),
@@ -460,7 +460,7 @@ describe('RentalProgressChecklist accordion behavior', () => {
     const fixture = makeComponent('RESERVED');
     fixture.detectChanges();
     const checkin = getStep(fixture, 'CHECKIN');
-    expect(checkin.badge).toEqual({ label: '7/14 fotos', tone: 'amber' });
+    expect(checkin.badge).toEqual({ label: '7/18 fotos', tone: 'amber' });
   });
 
   it('ACTIVATE badge is "pronto" / amber when RESERVED + manual charge', () => {

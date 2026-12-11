@@ -16,6 +16,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { CarCornerDiagram } from './car-corner-diagram';
 import type { InspectionStatus } from '../../../types/inspection.types';
 import { formatPtBrNumber } from '../../../utils/ptbr-number';
 import { angleGuide, kmProblem, maskKm, parseKm, pastedKm } from './driver-inspection-guide';
@@ -54,7 +55,7 @@ type View = 'cap' | 'odo' | 'review';
 @Component({
   selector: 'app-driver-inspection-wizard',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertBanner, RouterLink],
+  imports: [AlertBanner, CarCornerDiagram, RouterLink],
   templateUrl: './driver-inspection-wizard.html',
   host: {
     class: 'block',

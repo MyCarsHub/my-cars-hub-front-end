@@ -29,7 +29,7 @@ export const SAMPLE_PHOTOS = [
 ] as const;
 
 /**
- * As 14 posições da vistoria, com os nomes e a ordem do app (`RENTAL_PHOTO_ANGLES`, a mesma
+ * As 18 posições da vistoria, com os nomes e a ordem do app (`RENTAL_PHOTO_ANGLES`, a mesma
  * lista que a tela de vistoria usa). `photo` é o índice em `SAMPLE_PHOTOS`, ou -1 sem foto.
  */
 export const INSPECTION_SLOTS: ReadonlyArray<{ label: string; photo: number }> =

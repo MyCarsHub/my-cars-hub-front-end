@@ -27,7 +27,12 @@ import { NotificationService } from '../../../services/notification.service';
 import { DriverService } from '../../../services/driver.service';
 import { VehiclesService } from '../../../services/vehicles.service';
 import { OPTIONAL_LABEL_SUFFIX } from '../../inspections/angle-label';
-import { RentalPhotoRouteService, RouteAngle, anglesOutsideRoute } from './rental-photo-route';
+import {
+  RentalPhotoRouteService,
+  RouteAngle,
+  anglesOutsideRoute,
+  routeForPhotos,
+} from './rental-photo-route';
 import {
   RentalDocumentDto,
   RentalPhotoAngle,
@@ -81,9 +86,8 @@ interface Slot {
  * ângulo. Botão "Gerar PDF" fica destacado assim que existe pelo menos 1 foto
  * — o backend valida se o kind é permitido pro status atual.
  *
- * Rentals criados antes da expansão para 14 ângulos mantêm apenas as 6 fotos
- * originais preenchidas; os 8 slots novos aparecem vazios e continuam
- * uploadáveis, sem migração retroativa.
+ * Carro: um lado fotografado antes das 4 diagonais (V186) continua nos 14 de
+ * antes, sem quadro vazio para elas (`routeForPhotos`).
  */
 @Component({
   selector: 'app-rental-inspection-card',
@@ -452,7 +456,9 @@ export class RentalInspectionCard implements OnInit, OnDestroy {
    * O roteiro do veículo (`RentalPhotoRouteService`, uma leitura para checklist e cards).
    * Começa no de CARRO e só troca quando o servidor diz moto: o carro nunca depende da chamada.
    */
-  private readonly route = computed(() => this.photoRoutes.route(this.vehicleId())());
+  private readonly route = computed(() =>
+    routeForPhotos(this.photoRoutes.route(this.vehicleId())(), this.photos()),
+  );
   /** A leitura do roteiro falhou: o card mostra o de carro e oferece "Tentar novamente". */
   protected readonly routeFailed = computed(() => this.photoRoutes.failed(this.vehicleId())());
 
@@ -479,7 +485,7 @@ export class RentalInspectionCard implements OnInit, OnDestroy {
       previewUrl: preview[a.value] ?? null,
     });
     // Moto: foto de ângulo fora do roteiro NÃO some — vai para o fim, como no laudo do servidor.
-    // Carro fica exatamente como antes (os 14).
+    // Carro: o roteiro de carro do lado (routeForPhotos), sem quadro "fora do roteiro".
     const outside = route.motorcycle ? anglesOutsideRoute(route, photos) : [];
     return [
       ...route.required.map((a) => toSlot(a, false)),
