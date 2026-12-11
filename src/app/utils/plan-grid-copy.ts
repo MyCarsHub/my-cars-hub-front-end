@@ -9,7 +9,7 @@ import { PLAN_TIER_ORDER, hasPrioritySupport, planTierOf } from './plan-features
  */
 
 /** Linhas iguais em todos os planos (resumo de `PLAN_FEATURES`). */
-export const SHARED_ROWS = ['Contratos e cobranças', 'Assinatura eletrônica', 'Vistoria em 14 ângulos'];
+export const SHARED_ROWS = ['Contratos e cobranças', 'Assinatura eletrônica', 'Vistoria em 18 ângulos'];
 
 /** Nome e frase de cada coluna da grade (owner, 2026-10-29). */
 export const PLAN_COPY: Readonly<Record<PlanTier, { name: string; pitch: string }>> = {

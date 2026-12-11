@@ -324,7 +324,7 @@ describe('InspectionSchedulesBlock — cartao e dialogo', () => {
       expect(input.getAttribute('type')).toBe('date');
       expect(input.getAttribute('min')).toBe('2026-10-11');
       expect(dialog(fixture)?.textContent).toContain(
-        'O motorista tira as 14 fotos e informa o hodômetro nessa data.',
+        'O motorista tira as 18 fotos e informa o hodômetro nessa data.',
       );
     });
 

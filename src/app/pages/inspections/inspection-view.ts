@@ -1,7 +1,7 @@
 import { INSPECTION_KIND_LABELS } from '../../utils/status-maps';
 import { formatPtBrNumber } from '../../utils/ptbr-number';
 import { maskPhone } from '../../utils/phone-mask';
-import { RENTAL_PHOTO_ANGLES } from '../../types/rental.types';
+import { carPhotoAnglesFor, RENTAL_PHOTO_ANGLES } from '../../types/rental.types';
 import type {
   Inspection,
   InspectionKind,
@@ -11,6 +11,7 @@ import type {
 import {
   angleLabel,
   catalogFor,
+  isFinished,
   isMotorcycle,
   requiredTotalOf,
   slotLabel,
@@ -32,9 +33,8 @@ import { formatVehicleLabel, formatPlate } from '../../utils/display-format';
  */
 
 /**
- * O denominador do "N/total" do CARRO: o tamanho de `RENTAL_PHOTO_ANGLES`, como sempre foi
- * (mesmo quando a lista traz `requiredAngles`). A MOTO usa a lista da propria vistoria — ver
- * `photoProgress` e `requiredTotalOf`.
+ * Quantas fotos uma vistoria NOVA de carro pede: o tamanho de `RENTAL_PHOTO_ANGLES`. Vistoria
+ * que ja existe conta pelo proprio roteiro — ver `photoProgress` e `requiredTotalOf`.
  */
 export const INSPECTION_ANGLE_TOTAL = RENTAL_PHOTO_ANGLES.length;
 
@@ -142,7 +142,8 @@ export interface InspectionCardView {
 /**
  * "N de total" de uma linha.
  *
- * CARRO: a conta de antes, sem mudanca nenhuma — `photoCount` sobre `INSPECTION_ANGLE_TOTAL`.
+ * CARRO: `photoCount` sobre o roteiro da propria vistoria (`requiredTotalOf`): 14 numa de
+ * antes das diagonais, 18 numa de hoje.
  *
  * MOTO: o total e a lista da propria vistoria (`requiredAngles`; sem ela, o catalogo da moto)
  * e o feito conta so as obrigatorias com foto — `photoCount` inclui as opcionais, e "14/12" ou
@@ -153,14 +154,16 @@ export function photoProgress(
   item: Pick<
     InspectionListItem,
     'photoCount' | 'vehicleType' | 'requiredAngles' | 'capturedAngles'
-  >,
+  > &
+    Partial<Pick<InspectionListItem, 'status'>>,
 ): { readonly got: number; readonly total: number; readonly incomplete: boolean } | null {
   if (typeof item.photoCount !== 'number') return null;
   if (!isMotorcycle(item.vehicleType)) {
+    const carTotal = requiredTotalOf(item);
     return {
       got: item.photoCount,
-      total: INSPECTION_ANGLE_TOTAL,
-      incomplete: item.photoCount < INSPECTION_ANGLE_TOTAL,
+      total: carTotal,
+      incomplete: item.photoCount < carTotal,
     };
   }
   const total = requiredTotalOf(item);
@@ -219,6 +222,8 @@ export interface AngleFrame {
 export interface FrameSet {
   readonly vehicleType?: string | null;
   readonly optionalAngles?: readonly string[] | null;
+  /** O status da vistoria: decide o roteiro de carro quando ela nao tem retrato. */
+  readonly status?: string | null;
 }
 
 /*
@@ -234,7 +239,7 @@ const LEGACY: Readonly<Record<string, string>> = {
 };
 
 /**
- * Os quadros da vistoria: os 14 angulos canonicos, na ordem do roteiro, mais qualquer angulo
+ * Os quadros da vistoria: os angulos do roteiro, na ordem canonica, mais qualquer angulo
  * FORA da lista que tenha foto (o roteiro e configuravel por empresa) no fim.
  *
  * O roteiro que a vistoria retratou (`requiredAngles`) manda quando existe: uma empresa com
@@ -256,10 +261,12 @@ export function buildFrames(
   }
 
   const canonical = RENTAL_PHOTO_ANGLES.map((a) => a.value as string);
+  // Sem retrato (a periodica de carro nasce sem): terminada antes das diagonais fica nos 14
+  // de antes; em andamento, o roteiro de hoje.
   const required =
     requiredAngles && requiredAngles.length > 0
       ? requiredAngles.map((a) => LEGACY[a] ?? a)
-      : canonical;
+      : carPhotoAnglesFor(byAngle.keys(), isFinished(set.status)).map((a) => a.value as string);
   const ordered = [...required].sort((a, b) => order(a, canonical) - order(b, canonical));
   const extras = [...byAngle.keys()].filter((a) => !ordered.includes(a));
 

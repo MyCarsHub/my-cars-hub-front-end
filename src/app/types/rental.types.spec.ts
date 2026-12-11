@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { RENTAL_PHOTO_ANGLES, chargeStatusInfo } from './rental.types';
+import { RENTAL_PHOTO_ANGLES, carPhotoAnglesFor, chargeStatusInfo } from './rental.types';
 import type { ChargeStatus } from './rental.types';
 
 /**
@@ -11,12 +11,16 @@ import type { ChargeStatus } from './rental.types';
  * grid do PDF gerado pelo backend (`RentalPhotoAngleEnum`).
  */
 describe('RENTAL_PHOTO_ANGLES', () => {
-  it('mantém as 14 chaves na ordem canônica do enum do backend', () => {
+  it('mantém as 18 chaves na ordem canônica do enum do backend', () => {
     expect(RENTAL_PHOTO_ANGLES.map((a) => a.value)).toEqual([
       'FRONT',
       'BACK',
       'LEFT',
       'RIGHT',
+      'FRONT_LEFT_CORNER',
+      'FRONT_RIGHT_CORNER',
+      'REAR_LEFT_CORNER',
+      'REAR_RIGHT_CORNER',
       'FRONT_LEFT_TIRE',
       'FRONT_RIGHT_TIRE',
       'REAR_LEFT_TIRE',
@@ -114,5 +118,22 @@ describe('CHARGE_STATUS_META (via chargeStatusInfo)', () => {
     expect(chargeStatusInfo({ status: 'DISPUTED', dueDate: '2020-01-05' }, TODAY).label).toBe(
       'Contestada',
     );
+  });
+});
+
+describe('carPhotoAnglesFor (V186: o roteiro de carro sem retrato)', () => {
+  const OLD = RENTAL_PHOTO_ANGLES.filter((a) => !a.value.endsWith('_CORNER')).map((a) => a.value);
+
+  it('em andamento pede as 18, mesmo sem diagonal tirada', () => {
+    expect(carPhotoAnglesFor([], false)).toHaveLength(18);
+    expect(carPhotoAnglesFor(['FRONT'], false)).toHaveLength(18);
+  });
+
+  it('terminada sem diagonal e de antes delas: os 14, na ordem de sempre', () => {
+    expect(carPhotoAnglesFor(['FRONT', 'ODOMETER'], true).map((a) => a.value)).toEqual(OLD);
+  });
+
+  it('terminada com alguma diagonal e de hoje: as 18', () => {
+    expect(carPhotoAnglesFor(['FRONT', 'FRONT_RIGHT_CORNER'], true)).toHaveLength(18);
   });
 });

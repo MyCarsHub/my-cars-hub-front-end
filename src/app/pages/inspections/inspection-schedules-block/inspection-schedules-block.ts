@@ -37,7 +37,7 @@ import {
 import { todayInBusinessTz } from '../../../utils/business-clock';
 import { MembersSheet } from '../../company-settings/members/members-sheet';
 import { formatDate, pluralize } from '../inspection-view';
-import { MOTORCYCLE_PHOTO_ANGLES } from '../../../types/rental.types';
+import { MOTORCYCLE_PHOTO_ANGLES, RENTAL_PHOTO_ANGLES } from '../../../types/rental.types';
 
 type Scope = 'FLEET' | 'ONE';
 
@@ -233,7 +233,7 @@ export class InspectionSchedulesBlock implements OnInit {
     } else if (options.some((o) => o.motorcycle)) {
       return 'O motorista tira as fotos do veículo e informa o hodômetro nessa data.';
     }
-    return 'O motorista tira as 14 fotos e informa o hodômetro nessa data.';
+    return `O motorista tira as ${RENTAL_PHOTO_ANGLES.length} fotos e informa o hodômetro nessa data.`;
   });
 
   protected readonly turnOffMessage = computed(() =>

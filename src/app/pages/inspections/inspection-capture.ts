@@ -47,6 +47,7 @@ import {
   catalogFor,
   isMotorcycle,
   slotLabel,
+  sortByCarRoute,
   sortByMotorcycleRoute,
 } from './angle-label';
 import { DriverInspectionWizard, WizardSlot } from './driver/driver-inspection-wizard';
@@ -371,7 +372,7 @@ export class InspectionCapture implements OnInit, OnDestroy {
     const own = current.requiredAngles ?? [];
     const required = moto
       ? sortByMotorcycleRoute(own.length > 0 ? own : catalog.required)
-      : own;
+      : sortByCarRoute(own);
     const optional = moto
       ? sortByMotorcycleRoute(
           (current.optionalAngles ?? catalog.optional).filter((angle) => !required.includes(angle)),

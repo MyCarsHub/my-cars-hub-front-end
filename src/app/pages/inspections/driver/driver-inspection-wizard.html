@@ -205,6 +205,10 @@
                 }
               </div>
 
+              @if (!shot() && guide()?.corner; as corner) {
+                <app-car-corner-diagram [corner]="corner" />
+              }
+
               @if (shot()) {
                 @if (slot.failure) {
                   <app-alert-banner variant="error" [message]="slot.failure" />

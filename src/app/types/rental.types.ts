@@ -767,17 +767,30 @@ export type RentalPhotoAngle =
   | 'EXHAUST'
   | 'HANDLEBAR'
   | 'SEAT'
-  | 'TOP_CASE';
+  | 'TOP_CASE'
+  // Diagonais do carro (V186): o canto entre a frente ou a traseira e uma lateral.
+  | 'FRONT_LEFT_CORNER'
+  | 'FRONT_RIGHT_CORNER'
+  | 'REAR_LEFT_CORNER'
+  | 'REAR_RIGHT_CORNER';
 
 /**
- * Ordem canônica de renderização dos 14 slots — casa com o enum e o grid do PDF
- * gerado pelo backend (RentalPhotoAngleEnum). Não reordenar sem sincronizar.
+ * O roteiro do CARRO, na ordem da tela e do laudo — espelho de `InspectionPhotoSetEnum.CAR`
+ * no backend, com os nomes de `AngleLabels`. Não reordenar sem sincronizar.
+ *
+ * As 4 diagonais (V186, decisão do dono de 2026-12-11) vêm logo depois das laterais, na
+ * ordem dos pneus. Vistoria terminada antes delas segue o roteiro de antes: ver
+ * {@link carPhotoAnglesFor}.
  */
 export const RENTAL_PHOTO_ANGLES: Array<{ value: RentalPhotoAngle; label: string }> = [
   { value: 'FRONT', label: 'Frente' },
   { value: 'BACK', label: 'Traseira' },
   { value: 'LEFT', label: 'Lateral esquerda' },
   { value: 'RIGHT', label: 'Lateral direita' },
+  { value: 'FRONT_LEFT_CORNER', label: 'Frente + lateral esquerda' },
+  { value: 'FRONT_RIGHT_CORNER', label: 'Frente + lateral direita' },
+  { value: 'REAR_LEFT_CORNER', label: 'Traseira + lateral esquerda' },
+  { value: 'REAR_RIGHT_CORNER', label: 'Traseira + lateral direita' },
   { value: 'FRONT_LEFT_TIRE', label: 'Pneu dianteiro esquerdo' },
   { value: 'FRONT_RIGHT_TIRE', label: 'Pneu dianteiro direito' },
   { value: 'REAR_LEFT_TIRE', label: 'Pneu traseiro esquerdo' },
@@ -789,6 +802,39 @@ export const RENTAL_PHOTO_ANGLES: Array<{ value: RentalPhotoAngle; label: string
   { value: 'FRONT_SEAT', label: 'Banco dianteiro' },
   { value: 'REAR_SEAT', label: 'Banco traseiro' },
 ];
+
+/** As 4 diagonais do carro (V186). */
+export const CAR_DIAGONAL_ANGLES: readonly RentalPhotoAngle[] = [
+  'FRONT_LEFT_CORNER',
+  'FRONT_RIGHT_CORNER',
+  'REAR_LEFT_CORNER',
+  'REAR_RIGHT_CORNER',
+];
+
+/** O roteiro do carro de antes das diagonais: os 14, na mesma ordem. */
+export const LEGACY_CAR_PHOTO_ANGLES: Array<{ value: RentalPhotoAngle; label: string }> =
+  RENTAL_PHOTO_ANGLES.filter((a) => !CAR_DIAGONAL_ANGLES.includes(a.value));
+
+/**
+ * O roteiro do carro de uma vistoria que não guarda o próprio roteiro (o lado de um aluguel,
+ * e a vistoria agendada de antes da V186, que nasceu sem retrato).
+ *
+ * Decisão do dono (2026-12-11): o que foi feito antes das diagonais fica como estava, sem as
+ * 4 como faltando. `fromBefore` diz se ela é de antes: no aluguel, o lado tem foto marcada
+ * `beforeDiagonals`; na vistoria agendada sem retrato, ela já foi enviada. De antes e sem
+ * nenhuma diagonal: o roteiro de 14. Senão, o de hoje. O backend aplica a mesma regra ao
+ * laudo do aluguel (`InspectionPhotoSetEnum.requiredFor`).
+ */
+export function carPhotoAnglesFor(
+  taken: Iterable<string>,
+  fromBefore: boolean,
+): Array<{ value: RentalPhotoAngle; label: string }> {
+  if (!fromBefore) return RENTAL_PHOTO_ANGLES;
+  for (const angle of taken) {
+    if ((CAR_DIAGONAL_ANGLES as readonly string[]).includes(angle)) return RENTAL_PHOTO_ANGLES;
+  }
+  return LEGACY_CAR_PHOTO_ANGLES;
+}
 
 /**
  * As fotos OBRIGATÓRIAS da moto, na ordem do roteiro — espelho de
@@ -832,6 +878,8 @@ export interface RentalPhotoDto {
   sizeBytes: number | null;
   signedUrl: string | null;
   createdDate: string;
+  /** V186: foto tirada antes das 4 diagonais do carro (o lado dela pode seguir os 14). */
+  beforeDiagonals?: boolean;
 }
 
 // ---------------------------------------------------------------------------
