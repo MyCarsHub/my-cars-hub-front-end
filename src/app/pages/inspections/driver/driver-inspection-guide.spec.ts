@@ -11,6 +11,16 @@ describe('driver-inspection-guide', () => {
     }
   });
 
+  it('only the four diagonals mark a corner on the car-from-above drawing', () => {
+    const corners = RENTAL_PHOTO_ANGLES.map(({ value, label }) => [value, angleGuide(value, label).corner]);
+    expect(corners.filter(([, corner]) => corner !== undefined)).toEqual([
+      ['FRONT_LEFT_CORNER', 'FRONT_LEFT'],
+      ['FRONT_RIGHT_CORNER', 'FRONT_RIGHT'],
+      ['REAR_LEFT_CORNER', 'REAR_LEFT'],
+      ['REAR_RIGHT_CORNER', 'REAR_RIGHT'],
+    ]);
+  });
+
   it('an angle outside the script still gets a sentence, never an empty hint', () => {
     expect(angleGuide('ESTEPE', 'Estepe').tip).toBe('Fotografe estepe com boa luz e sem reflexo.');
   });

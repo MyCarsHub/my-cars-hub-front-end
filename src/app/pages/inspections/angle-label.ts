@@ -123,6 +123,19 @@ export function sortByMotorcycleRoute(angles: readonly string[]): string[] {
   return [...angles].sort((a, b) => position(a) - position(b));
 }
 
+/**
+ * O mesmo para o CARRO: o retrato tambem chega em ordem alfabetica, e o motorista fotografa
+ * na ordem do roteiro (os 4 lados, as 4 diagonais, os pneus...), a mesma do laudo e do detalhe.
+ */
+export function sortByCarRoute(angles: readonly string[]): string[] {
+  const route: readonly string[] = RENTAL_PHOTO_ANGLES.map(({ value }) => value);
+  const position = (angle: string): number => {
+    const index = route.indexOf(angle);
+    return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+  };
+  return [...angles].sort((a, b) => position(a) - position(b));
+}
+
 /** As chaves do CATALOGO do tipo, na ordem do roteiro. Espelho de `InspectionPhotoSetEnum`. */
 export interface AngleCatalog {
   readonly required: readonly string[];

@@ -25,6 +25,8 @@ import { angleGuide } from './driver/driver-inspection-guide';
  * (e como o retrato e guardado), e a tela e quem poe a moto na ordem do roteiro.
  */
 
+const CAR_DIAGONALS = ['FRONT_LEFT_CORNER', 'FRONT_RIGHT_CORNER', 'REAR_LEFT_CORNER', 'REAR_RIGHT_CORNER'];
+
 const CAR_REQUIRED_ALPHA = [
   'BACK',
   'DASHBOARD',
@@ -365,6 +367,21 @@ describe('Vistoria de moto — captura', () => {
       expect(q(fixture, '[data-wizard-skip]')).toBeNull();
       expect(q(fixture, '[role="progressbar"]')!.children.length).toBe(14);
       expect(el(fixture).textContent).not.toContain('(opcional)');
+      expect(q(fixture, '[data-corner-diagram]')).toBeNull();
+    });
+
+    it('CARRO de 18 (V186): depois dos 4 lados vem a diagonal, com o carro visto de cima', () => {
+      const fixture = open({
+        ...car,
+        requiredAngles: [...CAR_REQUIRED_ALPHA, ...CAR_DIAGONALS],
+        capturedAngles: ['FRONT', 'BACK', 'LEFT', 'RIGHT'],
+      });
+      expect(text(fixture, '[data-wizard-step]')).toBe('Foto 5 de 18');
+      expect(text(fixture, '[data-wizard-angle]')).toBe('Frente + lateral esquerda');
+      expect(el(fixture).textContent).toContain('Enquadre a frente e a lateral esquerda dentro das marcas');
+      expect(q(fixture, '[data-corner-diagram] svg')?.getAttribute('aria-label')).toBe(
+        'Carro visto de cima, com a posição da pessoa no canto dianteiro esquerdo',
+      );
     });
   });
 

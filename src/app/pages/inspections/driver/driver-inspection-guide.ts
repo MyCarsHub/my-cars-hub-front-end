@@ -1,6 +1,7 @@
 import { InjectionToken } from '@angular/core';
 import { INSPECTION_ODOMETER_MAX_KM } from '../../../types/inspection.types';
 import { formatPtBrNumber } from '../../../utils/ptbr-number';
+import type { CarCorner } from './car-corner-diagram';
 
 /**
  * Where the inspection screens live. Production is always `/vistorias`; the local demo mounts
@@ -17,6 +18,8 @@ export interface AngleGuide {
   /** Completes "Enquadre … dentro das marcas". */
   readonly frame: string;
   readonly tip: string;
+  /** Diagonal photos (V186): the corner the car-from-above drawing marks. */
+  readonly corner?: CarCorner;
 }
 
 const TIRE: AngleGuide = {
@@ -46,18 +49,22 @@ const GUIDES: Readonly<Record<string, AngleGuide>> = {
   FRONT_LEFT_CORNER: {
     frame: 'a frente e a lateral esquerda',
     tip: 'Fique no canto da frente, do lado esquerdo, a uns 3 metros. A frente e a lateral esquerda aparecem juntas na foto.',
+    corner: 'FRONT_LEFT',
   },
   FRONT_RIGHT_CORNER: {
     frame: 'a frente e a lateral direita',
     tip: 'Fique no canto da frente, do lado direito, a uns 3 metros. A frente e a lateral direita aparecem juntas na foto.',
+    corner: 'FRONT_RIGHT',
   },
   REAR_LEFT_CORNER: {
     frame: 'a traseira e a lateral esquerda',
     tip: 'Fique no canto de trás, do lado esquerdo, a uns 3 metros. A traseira e a lateral esquerda aparecem juntas na foto.',
+    corner: 'REAR_LEFT',
   },
   REAR_RIGHT_CORNER: {
     frame: 'a traseira e a lateral direita',
     tip: 'Fique no canto de trás, do lado direito, a uns 3 metros. A traseira e a lateral direita aparecem juntas na foto.',
+    corner: 'REAR_RIGHT',
   },
   FRONT_LEFT_TIRE: TIRE,
   FRONT_RIGHT_TIRE: TIRE,
