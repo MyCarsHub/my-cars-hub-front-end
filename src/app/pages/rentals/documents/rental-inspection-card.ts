@@ -457,7 +457,7 @@ export class RentalInspectionCard implements OnInit, OnDestroy {
    * Começa no de CARRO e só troca quando o servidor diz moto: o carro nunca depende da chamada.
    */
   private readonly route = computed(() =>
-    routeForPhotos(this.photoRoutes.route(this.vehicleId())(), this.photos(), this.generatedDoc() !== null),
+    routeForPhotos(this.photoRoutes.route(this.vehicleId())(), this.photos()),
   );
   /** A leitura do roteiro falhou: o card mostra o de carro e oferece "Tentar novamente". */
   protected readonly routeFailed = computed(() => this.photoRoutes.failed(this.vehicleId())());

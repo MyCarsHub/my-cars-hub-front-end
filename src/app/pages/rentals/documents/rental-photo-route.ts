@@ -69,21 +69,19 @@ export function anglesOutsideRoute(
 }
 
 /**
- * O roteiro de UM lado (retirada ou devolução).
+ * O roteiro de UM lado (retirada ou devolução), pelas fotos dele.
  *
- * CARRO: o aluguel não guarda o próprio roteiro, então um lado que já tem laudo e nenhuma
- * diagonal é de antes delas e fica nos 14, sem as 4 como faltando — decisão do dono de
- * 2026-12-11 ({@link carPhotoAnglesFor}). MOTO: o roteiro do servidor, sem mudança.
+ * CARRO: o aluguel não guarda o próprio roteiro. Um lado com foto de antes das diagonais
+ * (`beforeDiagonals`, marcada pela V186) e nenhuma diagonal fica nos 14 de antes, sem as 4
+ * como faltando — decisão do dono de 2026-12-11, a mesma regra do laudo no servidor
+ * ({@link carPhotoAnglesFor}). Lado novo pede as 18, com ou sem laudo. MOTO: o roteiro do
+ * servidor, sem mudança.
  */
-export function routeForPhotos(
-  route: PhotoRoute,
-  photos: readonly RentalPhotoDto[],
-  hasReport: boolean,
-): PhotoRoute {
+export function routeForPhotos(route: PhotoRoute, photos: readonly RentalPhotoDto[]): PhotoRoute {
   if (route.motorcycle) return route;
   const required = carPhotoAnglesFor(
     photos.map((p) => p.angle),
-    hasReport,
+    photos.some((p) => p.beforeDiagonals === true),
   );
   return required === route.required ? route : { ...route, required };
 }
@@ -92,16 +90,15 @@ export function routeForPhotos(
  * "N de total" das fotos de um lado (retirada ou devolução).
  *
  * CARRO: todas as fotos sobre o roteiro do lado ({@link routeForPhotos}: 18, ou 14 num lado
- * com laudo de antes das diagonais). MOTO: só as obrigatórias com foto, sobre as obrigatórias do
+ * de antes das diagonais). MOTO: só as obrigatórias com foto, sobre as obrigatórias do
  * roteiro; opcional nunca conta nem falta.
  */
 export function routeProgress(
   route: PhotoRoute,
   photos: readonly RentalPhotoDto[],
-  hasReport = false,
 ): { readonly done: number; readonly total: number } {
   if (!route.motorcycle) {
-    return { done: photos.length, total: routeForPhotos(route, photos, hasReport).required.length };
+    return { done: photos.length, total: routeForPhotos(route, photos).required.length };
   }
   const taken = new Set<string>(photos.map((p) => p.angle));
   return {

@@ -272,10 +272,10 @@ export class RentalProgressChecklist implements OnInit {
     // CARRO: todas as fotos sobre o roteiro do lado (routeProgress). MOTO: só as obrigatórias sobre as do
     // roteiro — uma opcional (banco, baú) nunca conta nem falta.
     const photoRoute = this.photoRoutes.route(this.vehicleId())();
-    const checkin = routeProgress(photoRoute, checkinPhotos, checkinPdfDone);
+    const checkin = routeProgress(photoRoute, checkinPhotos);
     const checkinPhotoCount = checkin.done;
     const checkoutPdfDone = docs.some((d) => d.kind === 'CHECKOUT');
-    const checkout = routeProgress(photoRoute, checkoutPhotos, checkoutPdfDone);
+    const checkout = routeProgress(photoRoute, checkoutPhotos);
     const checkoutPhotoCount = checkout.done;
     const startedThenCanceled = status === 'CANCELED' && this.wasActivated();
     const isActive = status === 'ACTIVE' || status === 'COMPLETED' || startedThenCanceled;

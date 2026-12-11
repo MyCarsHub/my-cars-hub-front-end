@@ -816,21 +816,20 @@ export const LEGACY_CAR_PHOTO_ANGLES: Array<{ value: RentalPhotoAngle; label: st
   RENTAL_PHOTO_ANGLES.filter((a) => !CAR_DIAGONAL_ANGLES.includes(a.value));
 
 /**
- * O roteiro do carro de uma vistoria que não guarda o próprio roteiro (o aluguel, e a
- * periódica de carro, que nasce sem retrato).
+ * O roteiro do carro de uma vistoria que não guarda o próprio roteiro (o lado de um aluguel,
+ * e a vistoria agendada de antes da V186, que nasceu sem retrato).
  *
- * Decisão do dono (2026-12-11): o que foi FEITO antes das diagonais fica como estava, sem as
- * 4 como faltando. A marca é estar terminada (`finished`: o lado do aluguel já tem laudo; a
- * vistoria já foi enviada) sem nenhuma diagonal: é o roteiro de antes, de 14. Em andamento,
- * ou com alguma diagonal, é o de hoje. Nunca "tem foto e nenhuma diagonal": isso trocaria o
- * roteiro de uma vistoria nova na primeira foto. O backend aplica a mesma regra ao refazer o
- * laudo (`InspectionPhotoSetEnum.requiredFor`).
+ * Decisão do dono (2026-12-11): o que foi feito antes das diagonais fica como estava, sem as
+ * 4 como faltando. `fromBefore` diz se ela é de antes: no aluguel, o lado tem foto marcada
+ * `beforeDiagonals`; na vistoria agendada sem retrato, ela já foi enviada. De antes e sem
+ * nenhuma diagonal: o roteiro de 14. Senão, o de hoje. O backend aplica a mesma regra ao
+ * laudo do aluguel (`InspectionPhotoSetEnum.requiredFor`).
  */
 export function carPhotoAnglesFor(
   taken: Iterable<string>,
-  finished: boolean,
+  fromBefore: boolean,
 ): Array<{ value: RentalPhotoAngle; label: string }> {
-  if (!finished) return RENTAL_PHOTO_ANGLES;
+  if (!fromBefore) return RENTAL_PHOTO_ANGLES;
   for (const angle of taken) {
     if ((CAR_DIAGONAL_ANGLES as readonly string[]).includes(angle)) return RENTAL_PHOTO_ANGLES;
   }
@@ -879,6 +878,8 @@ export interface RentalPhotoDto {
   sizeBytes: number | null;
   signedUrl: string | null;
   createdDate: string;
+  /** V186: foto tirada antes das 4 diagonais do carro (o lado dela pode seguir os 14). */
+  beforeDiagonals?: boolean;
 }
 
 // ---------------------------------------------------------------------------
