@@ -1,0 +1,118 @@
+import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
+
+import { ApiErrorService } from '../../services/api-error.service';
+import { NotificationService } from '../../services/notification.service';
+import { OwnersService } from '../../services/owners.service';
+import { Owner } from '../../types/owner.types';
+import { applyMaskedDocumentInput, maskDocument, normalizeDocument } from '../../utils/document-mask';
+import { documentLabel } from '../../utils/owners-view';
+import { isValidCnpj } from '../../utils/validators/cnpj.validator';
+import { isValidCpf } from '../../utils/validators/cpf.validator';
+
+const CONSENT_TEXT = 'Você declara ter autorização do proprietário para cadastrar estes dados.';
+
+/**
+ * "De outra pessoa ou empresa" no cadastro do carro (canvas de 11/12): escolhe um proprietário
+ * cadastrado ou cadastra um na hora (nome, CPF ou CNPJ e o aceite; o resto ele completa em
+ * Proprietários). O documento que o Detran consulta passa a vir do proprietário.
+ */
+@Component({
+  selector: 'app-vehicle-owner-picker',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ReactiveFormsModule],
+  templateUrl: './vehicle-owner-picker.html',
+})
+export class VehicleOwnerPicker implements OnInit {
+  private readonly ownersService = inject(OwnersService);
+  private readonly apiErrors = inject(ApiErrorService);
+  private readonly notifications = inject(NotificationService);
+
+  /** O id do proprietário escolhido (`''` = nenhum). */
+  readonly control = input.required<FormControl<string>>();
+  /** Documento avulso gravado antes dos proprietários: continua valendo até alguém ser escolhido. */
+  readonly legacyMasked = input<string | null>(null);
+  readonly disabled = input(false);
+  readonly required = input(false);
+  /** Erro de obrigatório vindo do formulário pai, depois de tentar salvar. */
+  readonly showRequired = input(false);
+
+  protected readonly consentText = CONSENT_TEXT;
+  protected readonly owners = signal<Owner[]>([]);
+  protected readonly creating = signal(false);
+  protected readonly saving = signal(false);
+  protected readonly quickError = signal<string | null>(null);
+  protected readonly quickName = new FormControl('', { nonNullable: true });
+  protected readonly quickDocument = new FormControl('', { nonNullable: true });
+  protected readonly quickConsent = new FormControl(false, { nonNullable: true });
+
+  ngOnInit(): void {
+    this.ownersService.list().subscribe({
+      next: (list) => this.owners.set(list),
+      error: (err: unknown) => {
+        this.apiErrors.claim(err);
+        this.quickError.set(this.apiErrors.messageFor(err, 'Não foi possível carregar os proprietários.'));
+      },
+    });
+  }
+
+  protected optionLabel(o: Owner): string {
+    const doc = documentLabel(o);
+    return doc ? `${o.fullName} · ${doc}` : o.fullName;
+  }
+
+  protected openQuick(): void {
+    this.creating.set(true);
+    this.quickError.set(null);
+  }
+
+  protected cancelQuick(): void {
+    this.creating.set(false);
+    this.quickError.set(null);
+    this.quickName.reset('');
+    this.quickDocument.reset('');
+    this.quickConsent.reset(false);
+  }
+
+  protected onDocumentInput(event: Event): void {
+    applyMaskedDocumentInput(event, this.quickDocument, maskDocument);
+  }
+
+  protected saveQuick(): void {
+    if (this.saving()) return;
+    const fullName = this.quickName.value.trim();
+    const document = normalizeDocument(this.quickDocument.value);
+    if (!fullName) {
+      this.quickError.set('Informe o nome completo ou a razão social.');
+      return;
+    }
+    const valid =
+      (document.length === 11 && isValidCpf(document)) || (document.length === 14 && isValidCnpj(document));
+    if (!valid) {
+      this.quickError.set('CPF ou CNPJ inválido. Confira os números.');
+      return;
+    }
+    if (!this.quickConsent.value) {
+      this.quickError.set('Declare que tem autorização do proprietário para cadastrar estes dados.');
+      return;
+    }
+    this.saving.set(true);
+    this.quickError.set(null);
+    this.ownersService.quickCreate({ fullName, document, consent: true }).subscribe({
+      next: (o) => {
+        this.saving.set(false);
+        this.owners.update((list) => [...list, o].sort((a, b) => a.fullName.localeCompare(b.fullName, 'pt-BR')));
+        this.control().setValue(o.id);
+        this.control().markAsDirty();
+        this.notifications.success('Proprietário cadastrado. Complete telefone, Pix e taxa em Proprietários.');
+        this.cancelQuick();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.saving.set(false);
+        this.apiErrors.claim(err);
+        this.quickError.set(this.apiErrors.messageFor(err, 'Não foi possível cadastrar o proprietário.'));
+      },
+    });
+  }
+}

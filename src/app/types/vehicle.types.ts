@@ -183,6 +183,8 @@ export interface Vehicle {
    * sai da API — e por isso o formulário nunca o reenvia (o back responde 400).
    */
   ownerDocumentMasked?: string | null;
+  /** V188 — proprietário cadastrado (Proprietários); `null` = sem proprietário cadastrado. */
+  ownerId?: string | null;
   missingDetranData?: boolean;
 }
 
@@ -226,6 +228,8 @@ export interface CreateVehicleRequest {
   documentOwnerIsCompany?: boolean;
   /** CPF ou CNPJ do dono; só vale com `documentOwnerIsCompany: false`. */
   ownerDocument?: string | null;
+  /** V188 — proprietário cadastrado; vence o `ownerDocument`. */
+  ownerId?: string | null;
 }
 
 export interface UpdateVehicleRequest {
@@ -268,6 +272,8 @@ export interface UpdateVehicleRequest {
    * o mascarado da leitura nunca volta (o back responde 400).
    */
   ownerDocument?: string | null;
+  /** V188 — ausente = não mexe; valor = troca o proprietário cadastrado. */
+  ownerId?: string | null;
 }
 
 export interface CreateFinancingRequest {

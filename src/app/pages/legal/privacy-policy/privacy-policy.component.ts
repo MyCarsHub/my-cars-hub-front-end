@@ -47,7 +47,7 @@ export class PrivacyPolicyComponent implements OnDestroy {
 
   /** Driven by `?lang` — `pt` when the param is absent. */
   protected readonly lang = this.langSync.lang;
-  protected readonly lastUpdated = '2026-11-22';
+  protected readonly lastUpdated = '2026-12-12';
 
   constructor() {
     effect(() => this.applyHtmlLang(this.lang()));

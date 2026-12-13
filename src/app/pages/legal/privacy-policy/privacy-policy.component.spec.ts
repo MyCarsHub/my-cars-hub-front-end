@@ -294,3 +294,87 @@ describe('PrivacyPolicyComponent — uso da plataforma (acessos por hora)', () =
     expect(text).toContain('and the action log after 2 years');
   });
 });
+
+/**
+ * Revisão de 2026-12-12: a política dizia 14 ângulos (o carro passou a 18 com as diagonais
+ * da V186), banco no Brasil (o projeto Supabase de produção é us-east-1), e-mail pelo Gmail
+ * (produção envia pelo Resend), "não coletamos RG" (o cadastro do motorista tem RG) e não
+ * citava a busca de multas nem os proprietários. Estes testes prendem a versão verdadeira.
+ */
+describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
+  async function visit(lang: 'pt' | 'en'): Promise<string> {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'politica-de-privacidade', component: PrivacyPolicyComponent }]),
+        { provide: PLATFORM_ID, useValue: 'browser' },
+        ConsentService,
+      ],
+    });
+    const suffix = lang === 'en' ? '?lang=en' : '';
+    const harness = await RouterTestingHarness.create(`/politica-de-privacidade${suffix}`);
+    harness.detectChanges();
+    return ((harness.fixture.nativeElement as HTMLElement).textContent ?? '').replace(/\s+/g, ' ');
+  }
+
+  it('PT: data da revisão', async () => {
+    expect(await visit('pt')).toContain('Última atualização: 2026-12-12');
+  });
+
+  it('PT: roteiro de fotos real (carro 18, moto 12 + 2 opcionais)', async () => {
+    const text = await visit('pt');
+    expect(text).not.toContain('14 ângulos');
+    expect(text).toContain('18 fotos obrigatórias para carro');
+    expect(text).toContain('12 obrigatórias e 2 opcionais para moto');
+  });
+
+  it('PT: busca de multas manda só placa e RENAVAM à Direct Data', async () => {
+    const text = await visit('pt');
+    expect(text).toContain('Direct Data');
+    expect(text).toContain('placa e RENAVAM');
+    expect(text).toContain('Nenhum CPF ou CNPJ é enviado');
+  });
+
+  it('PT: proprietários, com a locadora controladora e o MyCarsHub operador', async () => {
+    const text = await visit('pt');
+    expect(text).toContain('Proprietários de veículos');
+    expect(text).toContain('a locadora é a controladora e o MyCarsHub atua como operador');
+  });
+
+  it('PT: hospedagem, e-mail e cobrança como estão em produção', async () => {
+    const text = await visit('pt');
+    expect(text).not.toContain('sa-east-1');
+    expect(text).toContain('Estados Unidos (us-east-1)');
+    expect(text).toContain('Resend');
+    expect(text).not.toContain('Gmail SMTP');
+    expect(text).toContain('conta Asaas da própria locadora');
+    expect(text).toContain('Assinatura do MyCarsHub');
+    expect(text).not.toContain('Não coletamos RG');
+  });
+
+  it('PT: localização da foto e Mapbox', async () => {
+    const text = await visit('pt');
+    expect(text).toContain('Mapbox');
+    expect(text).toContain('90 dias depois do fim do aluguel');
+  });
+
+  it('EN: the same facts', async () => {
+    const text = await visit('en');
+    expect(text).toContain('Last updated: 2026-12-12');
+    expect(text).not.toContain('14 standardized angles');
+    expect(text).toContain('18 required photos for cars');
+    expect(text).toContain('12 required and 2 optional for motorcycles');
+    expect(text).toContain('Direct Data');
+    expect(text).toContain('plate and RENAVAM');
+    expect(text).toContain('No CPF or CNPJ is sent');
+    expect(text).toContain('Vehicle owners');
+    expect(text).toContain('the rental company is the controller and MyCarsHub acts as processor');
+    expect(text).not.toContain('sa-east-1');
+    expect(text).toContain('United States (us-east-1)');
+    expect(text).toContain('Resend');
+    expect(text).not.toContain('Gmail SMTP');
+    expect(text).toContain("rental company's own Asaas account");
+    expect(text).toContain('Mapbox');
+    expect(text).toContain('90 days after the rental ends');
+  });
+});

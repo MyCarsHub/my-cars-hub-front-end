@@ -1,0 +1,114 @@
+<app-default-page-layout title="Repasse do mês" [description]="subtitle()">
+  <app-back-link pageBack placement="top" [link]="['/proprietarios', ownerId]" [label]="payout()?.ownerName ?? 'Proprietário'" />
+
+  <div class="flex flex-col gap-4 lg:gap-6">
+    <div class="lg:max-w-[360px]">
+      <label for="payout-month" class="block text-sm font-medium text-fg-soft mb-1.5">Mês</label>
+      <select
+        id="payout-month"
+        [ngModel]="month()"
+        (ngModelChange)="pickMonth($event)"
+        class="w-full min-h-11 px-3 text-base border border-edge-field rounded-xl bg-surface text-fg
+               focus:outline-none focus:ring-2 focus:ring-primary-400"
+      >
+        @for (m of monthOptions; track m.value) {
+          <option [value]="m.value">{{ m.label }}</option>
+        }
+      </select>
+    </div>
+
+    @if (error(); as loadError) {
+      <app-alert-banner variant="error" [message]="loadError" />
+    } @else if (loading() && !payout()) {
+      <div class="h-40 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse" aria-busy="true"></div>
+    } @else if (payout(); as p) {
+      @let chip = payoutChip(p.status);
+      <app-painted-card tone="orange" class="lg:max-w-[560px]">
+        <span class="text-xs uppercase tracking-wider text-white/80">Total a repassar · {{ monthLower() }}</span>
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="text-[32px] lg:text-[40px] font-semibold tabular-nums tracking-tight leading-tight" data-payout-total>{{ money(p.totalCents) }}</span>
+          <app-status-chip tone="white" size="sm">{{ chip.label }}</app-status-chip>
+        </div>
+        @if (p.status === 'PAID') {
+          <span class="text-[13px] text-white/90">Marcado como repassado em {{ fullDate(p.paidAt) }}, por {{ p.paidByName ?? 'alguém da equipe' }}. Pix feito fora do MyCarsHub.</span>
+          <button
+            type="button"
+            data-payout-undo
+            [disabled]="busy()"
+            (click)="undo()"
+            class="self-start min-h-11 px-4 rounded-xl border border-white/70 text-white text-sm font-semibold
+                   hover:bg-white/10 disabled:opacity-60 transition-colors
+                   focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >Desfazer</button>
+        } @else {
+          <span class="text-[13px] text-white/90">Faça o Pix pelo seu banco para a chave {{ p.pixKeyMasked ?? 'cadastrada' }} e depois marque aqui.</span>
+          <button
+            type="button"
+            data-payout-mark
+            [disabled]="busy()"
+            (click)="mark()"
+            class="self-start min-h-11 px-4 rounded-xl bg-white text-primary-700 text-sm font-semibold
+                   hover:bg-white/90 disabled:opacity-60 transition-colors
+                   focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >Marcar como repassado</button>
+        }
+      </app-painted-card>
+
+      @if (actionError(); as actionMessage) {
+        <app-alert-banner variant="error" [message]="actionMessage" />
+      }
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-x-6 items-start">
+        @for (c of p.cars; track c.vehicleId) {
+          <app-list-group [heading]="c.plate">
+            <div appListRow>
+              <span class="t">
+                <b>{{ carTitle(c) }}</b>
+                <small>{{ c.driverName ? 'Motorista: ' + c.driverName : 'Sem aluguel' }}</small>
+              </span>
+            </div>
+            <dl appKvList>
+              <div>
+                <dt>Aluguéis recebidos <span class="block text-xs text-fg-subtle">{{ rentDetail(c) }}</span></dt>
+                <dd class="tabular-nums">{{ money(c.rentCents) }}</dd>
+              </div>
+              <div>
+                <dt>
+                  Despesas
+                  @for (e of c.expenses; track $index) {
+                    <span class="block text-xs text-fg-subtle">{{ e.description || 'Despesa' }}, {{ shortDate(e.date) }}</span>
+                  } @empty {
+                    <span class="block text-xs text-fg-subtle">Nenhuma no mês</span>
+                  }
+                </dt>
+                <dd class="tabular-nums">{{ c.expensesCents > 0 ? '− ' + money(c.expensesCents) : money(0) }}</dd>
+              </div>
+              <div>
+                <dt>
+                  Multas
+                  @for (f of c.fines; track $index) {
+                    @let line = fineLine(f);
+                    <span class="block text-xs text-fg-subtle">{{ line.title }} · {{ money(f.cents) }}, {{ line.detail }}</span>
+                  } @empty {
+                    <span class="block text-xs text-fg-subtle">Nenhuma no mês</span>
+                  }
+                </dt>
+                <dd class="tabular-nums">{{ c.ownerFinesCents > 0 ? '− ' + money(c.ownerFinesCents) : money(0) }}</dd>
+              </div>
+              <div>
+                <dt>Taxa da administradora <span class="block text-xs text-fg-subtle">{{ feeLine(c) }}</span></dt>
+                <dd class="tabular-nums">{{ c.feeCents > 0 ? '− ' + money(c.feeCents) : money(0) }}</dd>
+              </div>
+              <div>
+                <dt class="font-semibold text-fg">A repassar</dt>
+                <dd class="tabular-nums font-semibold">{{ money(c.totalCents) }}</dd>
+              </div>
+            </dl>
+          </app-list-group>
+        } @empty {
+          <p class="text-sm text-fg-muted py-6">Nenhum carro deste proprietário no mês.</p>
+        }
+      </div>
+    }
+  </div>
+</app-default-page-layout>

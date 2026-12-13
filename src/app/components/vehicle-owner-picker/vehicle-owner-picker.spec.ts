@@ -1,0 +1,100 @@
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { FormControl } from '@angular/forms';
+import { of } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ApiErrorService } from '../../services/api-error.service';
+import { NotificationService } from '../../services/notification.service';
+import { OwnersService } from '../../services/owners.service';
+import { Owner } from '../../types/owner.types';
+import { VehicleOwnerPicker } from './vehicle-owner-picker';
+
+function owner(id: string, name: string, cpf: string | null, cnpj: string | null = null): Owner {
+  return {
+    id, createdDate: null, fullName: name, cpfMasked: cpf, cnpjMasked: cnpj, phone: null, email: null,
+    pixKeyMasked: null, feeType: null, feeValue: null, consentAt: null, vehicleCount: 0, complete: false,
+  };
+}
+
+@Component({
+  imports: [VehicleOwnerPicker],
+  template: `<app-vehicle-owner-picker [control]="control" [legacyMasked]="legacy()" />`,
+})
+class Host {
+  readonly control = new FormControl('', { nonNullable: true });
+  readonly legacy = signal<string | null>(null);
+}
+
+describe('VehicleOwnerPicker', () => {
+  let quickCreate: ReturnType<typeof vi.fn>;
+
+  function setup(legacy: string | null = null) {
+    TestBed.resetTestingModule();
+    quickCreate = vi.fn().mockReturnValue(of(owner('o3', 'Nova Dona', '***.***.**X-25')));
+    TestBed.configureTestingModule({
+      imports: [Host],
+      providers: [
+        ApiErrorService,
+        {
+          provide: OwnersService,
+          useValue: {
+            list: () => of([owner('o1', 'Antônio Ribeiro', '***.***.**X-56'), owner('o2', 'Frota Sul Ltda', null, '**.***.***/****-81')]),
+            quickCreate,
+          },
+        },
+        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
+      ],
+    });
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.legacy.set(legacy);
+    fixture.detectChanges();
+    return { fixture, el: fixture.nativeElement as HTMLElement, host: fixture.componentInstance };
+  }
+  const q = <T extends Element>(el: HTMLElement, s: string) => el.querySelector(s) as T;
+  function type(el: HTMLElement, selector: string, value: string): void {
+    const input = q<HTMLInputElement>(el, selector);
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+  }
+
+  beforeEach(() => TestBed.resetTestingModule());
+
+  it('lista os proprietários como "Nome · documento mascarado" e grava o id escolhido', () => {
+    const { fixture, el, host } = setup();
+    const select = q<HTMLSelectElement>(el, '[data-owner-select]');
+    const labels = Array.from(select.options).map((o) => o.textContent?.trim());
+    expect(labels).toContain('Antônio Ribeiro · CPF ***.***.**X-56');
+    expect(labels).toContain('Frota Sul Ltda · CNPJ **.***.***/****-81');
+    expect(select.className).toContain('text-base');
+    select.value = 'o1';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(host.control.value).toBe('o1');
+    expect(el.textContent).toContain('O CPF ou CNPJ vem do cadastro do proprietário');
+  });
+
+  it('carro com documento avulso antigo: avisa que continua valendo até escolher alguém', () => {
+    const { el } = setup('***.***.**X-25');
+    expect(el.textContent).toContain('***.***.**X-25');
+  });
+
+  it('"Cadastrar novo proprietário" exige o aceite, cria e já escolhe', () => {
+    const { fixture, el, host } = setup();
+    q<HTMLButtonElement>(el, '[data-owner-new]').click();
+    fixture.detectChanges();
+    type(el, '[data-quick-name]', 'Nova Dona');
+    type(el, '[data-quick-document]', '529.982.247-25');
+    q<HTMLButtonElement>(el, '[data-quick-save]').click();
+    fixture.detectChanges();
+    expect(quickCreate).not.toHaveBeenCalled();
+    expect(el.textContent).toContain('Declare que tem autorização');
+
+    q<HTMLInputElement>(el, '[data-quick-consent]').click();
+    q<HTMLButtonElement>(el, '[data-quick-save]').click();
+    fixture.detectChanges();
+    expect(quickCreate).toHaveBeenCalledWith({ fullName: 'Nova Dona', document: '52998224725', consent: true });
+    expect(host.control.value).toBe('o3');
+    expect(el.querySelector('[data-quick-name]')).toBeNull();
+  });
+});
