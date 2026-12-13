@@ -2046,6 +2046,13 @@ describe('Billing', () => {
       pastDueSummary({ ...active, cancelAtPeriodEnd: true, nextChargeAmountCents: null, whatYouPay: whatYouPay(null) }),
     );
     expect((buildV2() as unknown as HeroMath).heroPending()).toBe(false);
+
+    // NO_NEXT_CHARGE do servidor (em dia, sem cancelar, sem extra): o topo fica sem valor, como o card.
+    const planOnly = { ...whatYouPay(null), lines: whatYouPay(null).lines.slice(0, 1), totalReason: 'NO_NEXT_CHARGE' as const };
+    summarySignal.set(pastDueSummary({ ...active, nextChargeAmountCents: null, whatYouPay: planOnly }));
+    const none = buildV2() as unknown as HeroMath;
+    expect(none.hero()?.amount).toBeNull();
+    expect(none.heroPending()).toBe(false);
   });
 
   it('hero tones: em dia green, atrasada orange ring with days, bloqueada lock', () => {

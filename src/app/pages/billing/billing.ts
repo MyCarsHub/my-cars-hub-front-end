@@ -80,7 +80,7 @@ import { IMPERSONATION_STATE_KEY } from '../../services/impersonation.context';
 import { environment } from '../../../environments/environment';
 import { PlanColumn, PlanGrid } from './plan-grid';
 import { brandName, displayPlanName, formatCents } from './billing-format';
-import { heroBreakdown, totalPending } from './billing-charges';
+import { heroBreakdown, noNextCharge, totalPending } from './billing-charges';
 import { BillingInvoices } from './billing-invoices/billing-invoices';
 import { BillingWhatYouPay } from './billing-what-you-pay/billing-what-you-pay';
 import {
@@ -1807,7 +1807,7 @@ export class Billing implements OnInit, OnDestroy {
     let cents: number | null = null;
     if (this.owing() && sum?.amountDueCents != null) cents = sum.amountDueCents;
     else if (!this.owing() && sum?.nextChargeAmountCents != null) cents = sum.nextChargeAmountCents;
-    else if (!this.owing() && totalPending(sum)) return null; // vira "A confirmar" (heroPending)
+    else if (!this.owing() && (totalPending(sum) || noNextCharge(sum))) return null; // "A confirmar" / sem cobrança
     else {
       const price = sum?.plan?.price ?? this.currentPlan()?.price ?? null;
       if (price != null && price > 0) cents = Math.round(price * 100);

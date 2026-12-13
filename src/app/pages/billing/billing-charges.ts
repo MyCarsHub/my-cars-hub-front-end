@@ -127,6 +127,12 @@ export function chargeRows(sum: BillingSummary | null): ChargeRow[] {
   return sum ? lines.map((line) => rowOf(line, sum)) : [];
 }
 
+/** O servidor disse que não há próxima cobrança: o topo não cai no preço do plano. */
+export function noNextCharge(sum: BillingSummary | null): boolean {
+  const detail = sum?.whatYouPay;
+  return !!detail && detail.totalCents == null && detail.totalReason === 'NO_NEXT_CHARGE';
+}
+
 const OWING_STATES: ReadonlySet<string> = new Set(['PAST_DUE', 'BLOCKED']);
 
 /**
