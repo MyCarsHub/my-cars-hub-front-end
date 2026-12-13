@@ -137,6 +137,11 @@ export interface CreateFineRequest {
   paidBy?: ExpensePaidBy;
   /** FEAT-0592 — tem de ser deste veículo. Omitido: o servidor liga pelo dia da infração. */
   rentalId?: string;
+  /**
+   * FEAT-0607 / FIX-0888 — "Sem aluguel" escolhido: não liga a nenhum aluguel, nem pela data.
+   * Nunca junto com `rentalId` (400). Omitido: o servidor resolve como acima.
+   */
+  noRental?: true;
 }
 
 export interface UpdateFineRequest {

@@ -162,11 +162,45 @@ describe('FineForm — aluguel e motorista ligados (FEAT-0596)', () => {
     expect(api().form.controls['driverId'].value).toBe('drv-a');
     expect(text()).toContain('Sugerido: o aluguel com o carro na data da infração');
     expect(text()).toContain('Sugerido pelo aluguel com o carro na data');
-    // Com UM aluguel no instante o servidor liga de qualquer jeito: não oferece "Sem aluguel".
-    expect(Array.from(rentalSelect().options).map((o) => o.value)).toEqual(['rent-a']);
+    // FEAT-0607: "Sem aluguel" é oferecido mesmo com UM aluguel no instante.
+    expect(Array.from(rentalSelect().options).map((o) => o.value)).toEqual(['', 'rent-a']);
 
     api().submit();
-    expect(create.mock.calls[0][0]).toMatchObject({ rentalId: 'rent-a', driverId: 'drv-a' });
+    const payload = create.mock.calls[0][0];
+    expect(payload).toMatchObject({ rentalId: 'rent-a', driverId: 'drv-a' });
+    expect('noRental' in payload).toBe(false);
+  });
+
+  it('cadastro com UM aluguel: "Sem aluguel" escolhido manda noRental, sem rentalId (FEAT-0607)', async () => {
+    await setup(null, SINGLE);
+    fillRequired();
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+
+    const select = rentalSelect();
+    select.value = '';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(text()).toContain('Sem aluguel: a multa não fica ligada ao aluguel sugerido');
+
+    api().submit();
+    const payload = create.mock.calls[0][0];
+    expect(payload.noRental).toBe(true);
+    expect('rentalId' in payload).toBe(false);
+  });
+
+  it('cadastro sem sugestão aplicável (NONE) e campo intocado: não manda noRental nem rentalId', async () => {
+    await setup(null, NONE);
+    fillRequired();
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+
+    api().submit();
+    const payload = create.mock.calls[0][0];
+    expect('noRental' in payload).toBe(false);
+    expect('rentalId' in payload).toBe(false);
   });
 
   it('motorista escolhido à mão não é trocado pela sugestão', async () => {

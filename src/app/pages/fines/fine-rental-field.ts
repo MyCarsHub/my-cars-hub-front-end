@@ -74,9 +74,8 @@ type SuggestionState =
                focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors
                disabled:opacity-60"
       >
-        @if (allowNone()) {
-          <option value="">Sem aluguel</option>
-        }
+        <!-- Sempre: no cadastro, escolhido, vira noRental (FEAT-0607); na edição, unlinkRental. -->
+        <option value="">Sem aluguel</option>
         @for (r of options(); track r.id) {
           <option [value]="r.id">{{ label(r) }}</option>
         }
@@ -137,14 +136,6 @@ export class FineRentalField {
     return list;
   });
 
-  /**
-   * "Sem aluguel" só quando o servidor obedece: no cadastro, com UM aluguel no instante,
-   * ele liga a multa a esse aluguel de qualquer jeito (rentalId ausente = pela data).
-   */
-  protected readonly allowNone = computed(
-    () => this.isEdit() || this.suggestion()?.match !== 'SINGLE',
-  );
-
   protected readonly hint = computed(() => {
     const s = this.state();
     if (s.kind === 'dateOnly') {
@@ -162,6 +153,9 @@ export class FineRentalField {
     const sug = s.suggestion;
     if (sug.match === 'AMBIGUOUS') return 'Mais de um aluguel com o carro nessa data. Escolha qual.';
     if (sug.match === 'NONE') return 'Nenhum aluguel com o carro nessa data.';
+    if (!this.control().value) {
+      return 'Sem aluguel: a multa não fica ligada ao aluguel sugerido, que continua na lista.';
+    }
     return this.control().value === sug.rentalId
       ? 'Sugerido: o aluguel com o carro na data da infração. Dá para trocar.'
       : 'Na data, o carro estava em outro aluguel desta lista.';
