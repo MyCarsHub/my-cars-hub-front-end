@@ -447,10 +447,10 @@
 @if (filtersOpen()) {
   <app-filter-sheet (cleared)="clearFilters()" (applied)="applyFilters()" (closed)="closeFilters()">
     <div class="space-y-3">
-      <label class="flex flex-col text-xs text-fg-subtle gap-1">
+      <label class="flex flex-col gap-1.5 text-sm font-medium text-fg-soft">
         Status
         <select
-          class="min-h-[44px] rounded-lg border border-edge-field px-3 py-2 text-sm
+          class="min-h-[44px] rounded-xl border border-edge-field px-3 py-2 text-base
                  bg-surface text-fg focus:outline-none focus:ring-2 focus:ring-primary-400"
           [ngModel]="draftStatus()"
           (ngModelChange)="draftStatus.set($any($event))">
@@ -461,10 +461,10 @@
       </label>
 
       @if (!isDriver) {
-        <label class="flex flex-col text-xs text-fg-subtle gap-1">
+        <label class="flex flex-col gap-1.5 text-sm font-medium text-fg-soft">
           Veículo
           <select
-            class="min-h-[44px] rounded-lg border border-edge-field px-3 py-2 text-sm
+            class="min-h-[44px] rounded-xl border border-edge-field px-3 py-2 text-base
                    bg-surface text-fg focus:outline-none focus:ring-2 focus:ring-primary-400"
             [ngModel]="draftVehicle()"
             (ngModelChange)="draftVehicle.set($any($event))">
@@ -475,10 +475,10 @@
           </select>
         </label>
 
-        <label class="flex flex-col text-xs text-fg-subtle gap-1">
+        <label class="flex flex-col gap-1.5 text-sm font-medium text-fg-soft">
           Motorista
           <select
-            class="min-h-[44px] rounded-lg border border-edge-field px-3 py-2 text-sm
+            class="min-h-[44px] rounded-xl border border-edge-field px-3 py-2 text-base
                    bg-surface text-fg focus:outline-none focus:ring-2 focus:ring-primary-400"
             [ngModel]="draftDriver()"
             (ngModelChange)="draftDriver.set($any($event))">
@@ -491,18 +491,18 @@
       }
 
       <div class="grid grid-cols-2 gap-2">
-        <label class="flex flex-col text-xs text-fg-subtle gap-1">
+        <label class="flex flex-col gap-1.5 text-sm font-medium text-fg-soft">
           De
           <input type="date"
-            class="min-h-[44px] rounded-lg border border-edge-field px-3 py-2 text-sm
+            class="min-h-[44px] rounded-xl border border-edge-field px-3 py-2 text-base
                    bg-surface text-fg focus:outline-none focus:ring-2 focus:ring-primary-400"
             [ngModel]="draftFrom()"
             (ngModelChange)="draftFrom.set($any($event))" />
         </label>
-        <label class="flex flex-col text-xs text-fg-subtle gap-1">
+        <label class="flex flex-col gap-1.5 text-sm font-medium text-fg-soft">
           Até
           <input type="date"
-            class="min-h-[44px] rounded-lg border border-edge-field px-3 py-2 text-sm
+            class="min-h-[44px] rounded-xl border border-edge-field px-3 py-2 text-base
                    bg-surface text-fg focus:outline-none focus:ring-2 focus:ring-primary-400"
             [ngModel]="draftTo()"
             (ngModelChange)="draftTo.set($any($event))" />

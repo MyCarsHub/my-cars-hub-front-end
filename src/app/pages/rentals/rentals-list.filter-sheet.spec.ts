@@ -61,6 +61,15 @@ describe('RentalsList — folha Filtros compartilhada', () => {
     expect(sheet.querySelector('[data-filter-clear]')?.textContent?.trim()).toBe('Limpar filtros');
     expect(sheet.querySelector('[data-filter-apply]')?.textContent?.trim()).toBe('Aplicar');
 
+    // Campos de 16px (abaixo disso o iOS dá zoom) e cantos iguais aos da folha de Multas.
+    const fields = Array.from(sheet.querySelectorAll<HTMLElement>('select, input'));
+    expect(fields.length).toBeGreaterThan(0);
+    for (const f of fields) {
+      expect(f.className).toContain('text-base');
+      expect(f.className).toContain('rounded-xl');
+      expect(f.className).not.toContain('text-sm');
+    }
+
     const calls = list.mock.calls.length;
     const from = sheet.querySelector<HTMLInputElement>('input[type="date"]')!;
     from.value = '2026-12-01';
