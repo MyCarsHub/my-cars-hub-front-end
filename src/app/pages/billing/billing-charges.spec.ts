@@ -1,0 +1,242 @@
+import { describe, expect, it } from 'vitest';
+import { BillingSummary, ChargeLine } from '../../types/billing.types';
+import {
+  chargeRows,
+  chargeTotal,
+  heroBreakdown,
+  invoiceItemsSummary,
+  quantityOf,
+  totalPending,
+} from './billing-charges';
+
+/** O exemplo do canvas MultFaturaCel: Pro R$ 100 + 12 quinzenal + 3 avulsas − R$ 10. */
+const CANVAS_LINES: ChargeLine[] = [
+  { kind: 'PLAN', label: 'PRO', quantity: 1, unitCents: 10000, amountCents: 10000 },
+  { kind: 'VEHICLE_BONUS', label: 'Bônus de veículos', quantity: 5, unitCents: 0, amountCents: 0 },
+  { kind: 'FINES_FREQUENCY_BIWEEKLY', label: 'x', quantity: 12, unitCents: 290, amountCents: 3480 },
+  { kind: 'FINES_MANUAL_LOOKUP', label: 'x', quantity: 3, unitCents: 290, amountCents: 870 },
+  { kind: 'DISCOUNT', label: 'Desconto', quantity: null, unitCents: null, amountCents: -1000 },
+];
+
+const summary = (
+  lines: ChargeLine[],
+  totalCents: number | null,
+  over: Record<string, unknown> = {},
+  totalReason?: 'NO_NEXT_CHARGE' | 'PREVIEW_FAILED',
+): BillingSummary =>
+  ({
+    state: 'ACTIVE',
+    cancelAtPeriodEnd: false,
+    plan: {
+      code: 'PRO_MONTHLY_STRIPE',
+      name: 'PRO',
+      period: 'MONTHLY',
+      price: 100,
+      vehicleLimit: 25,
+      contactOnly: false,
+    },
+    usage: { vehicles: 25, vehicleLimit: 25, bonusVehicles: 5, bonusEndsAt: '2027-03-31' },
+    currentPeriodEnd: '2027-01-10T12:00:00',
+    whatYouPay: {
+      lines,
+      totalCents,
+      totalReason,
+      paidExtras: { available: true, unavailableReason: null },
+    },
+    ...over,
+  }) as unknown as BillingSummary;
+
+const PLAN_ONLY = CANVAS_LINES.slice(0, 2);
+
+describe('billing-charges (FEAT-0598)', () => {
+  it('turns every server line into the canvas copy, in order', () => {
+    const rows = chargeRows(summary(CANVAS_LINES, 13350));
+    expect(rows.map((r) => [r.title, r.sub, r.amount])).toEqual([
+      ['Plano Pro', '25 veículos · mensal', 'R$ 100,00'],
+      ['Bônus de 5 veículos', 'Até 31/03/2027', 'Grátis'],
+      ['Multas automáticas · Quinzenal', '12 carros conferidos × R$ 2,90', 'R$ 34,80'],
+      ['Consultas avulsas', '3 consultas × R$ 2,90', 'R$ 8,70'],
+      ['Desconto', null, '− R$ 10,00'],
+    ]);
+    expect(rows.map((r) => r.link)).toEqual([null, null, '/multas', '/multas', null]);
+    expect(rows[1].tone).toBe('free');
+    expect(rows[4].tone).toBe('credit');
+  });
+
+  it('weekly and mixed unit prices: no "× unit" when the server cannot give one price', () => {
+    const rows = chargeRows(
+      summary(
+        [
+          {
+            kind: 'FINES_FREQUENCY_WEEKLY',
+            label: null,
+            quantity: 1,
+            unitCents: null,
+            amountCents: 390,
+          },
+        ],
+        390,
+      ),
+    );
+    expect(rows[0]).toMatchObject({
+      title: 'Multas automáticas · Semanal',
+      sub: '1 carro conferido',
+    });
+  });
+
+  describe('total line, state by state (null total has two meanings)', () => {
+    it('ACTIVE with the server total: the number', () => {
+      expect(chargeTotal(summary(CANVAS_LINES, 13350))).toEqual({
+        amount: 'R$ 133,50',
+        label: 'Próxima cobrança · 10/01/2027',
+        pending: false,
+      });
+    });
+
+    it('ACTIVE, not cancelling, extras, null total: "A confirmar" (and the hero mirrors it)', () => {
+      const sum = summary(CANVAS_LINES, null);
+      expect(chargeTotal(sum)).toEqual({
+        amount: 'A confirmar',
+        label: 'Próxima cobrança · 10/01/2027',
+        pending: true,
+      });
+      expect(totalPending(sum)).toBe(true);
+    });
+
+    it('PREVIEW_FAILED from the server: "A confirmar" even without extras', () => {
+      const sum = summary(PLAN_ONLY, null, {}, 'PREVIEW_FAILED');
+      expect(chargeTotal(sum)).toMatchObject({ amount: 'A confirmar', pending: true });
+      expect(totalPending(sum)).toBe(true);
+    });
+
+    it('ACTIVE, no extras, null total: the plan price, the same number as the hero', () => {
+      const sum = summary(PLAN_ONLY, null);
+      expect(chargeTotal(sum)).toEqual({
+        amount: 'R$ 100,00',
+        label: 'Próxima cobrança · 10/01/2027',
+        pending: false,
+      });
+      expect(totalPending(sum)).toBe(false);
+    });
+
+    it('cancelling: "Sem próxima cobrança · termina em <date>", no amount, never "A confirmar"', () => {
+      const sum = summary(CANVAS_LINES, null, { cancelAtPeriodEnd: true });
+      expect(chargeTotal(sum)).toEqual({
+        amount: null,
+        label: 'Sem próxima cobrança · termina em 10/01/2027',
+        pending: false,
+      });
+      expect(totalPending(sum)).toBe(false);
+    });
+
+    it('NO_NEXT_CHARGE from the server: no next charge, not "A confirmar"', () => {
+      const sum = summary(CANVAS_LINES, null, {}, 'NO_NEXT_CHARGE');
+      expect(chargeTotal(sum)).toMatchObject({ amount: null, pending: false });
+      expect(chargeTotal(sum)?.label).toContain('Sem próxima cobrança');
+      expect(totalPending(sum)).toBe(false);
+    });
+
+    it('PAST_DUE and BLOCKED: no total line (the hero shows what is "em aberto")', () => {
+      for (const state of ['PAST_DUE', 'BLOCKED']) {
+        const sum = summary(CANVAS_LINES, null, { state });
+        expect(chargeTotal(sum)).toBeNull();
+        expect(totalPending(sum)).toBe(false);
+        expect(chargeTotal(summary(CANVAS_LINES, 13350, { state }))).toBeNull();
+      }
+    });
+
+    it('no lines: no total', () => {
+      expect(chargeTotal(summary([], null))).toBeNull();
+      expect(chargeTotal(null)).toBeNull();
+    });
+  });
+
+  it('ADJUSTMENT row and unknown kinds fall back to the server label', () => {
+    const rows = chargeRows(
+      summary(
+        [
+          {
+            kind: 'ADJUSTMENT',
+            label: 'Outros ajustes',
+            quantity: null,
+            unitCents: null,
+            amountCents: 450,
+          },
+          { kind: 'SOMETHING_NEW', label: null, quantity: null, unitCents: null, amountCents: 100 },
+          {
+            kind: 'SOMETHING_ELSE',
+            label: 'Taxa X',
+            quantity: null,
+            unitCents: null,
+            amountCents: 200,
+          },
+        ],
+        750,
+      ),
+    );
+    expect(rows.map((r) => [r.title, r.amount, r.tone, r.link])).toEqual([
+      ['Outros ajustes', 'R$ 4,50', null, null],
+      ['Outros ajustes', 'R$ 1,00', null, null],
+      ['Taxa X', 'R$ 2,00', null, null],
+    ]);
+  });
+
+  it('vehicle bonus without a quantity uses the server label', () => {
+    const rows = chargeRows(
+      summary(
+        [
+          {
+            kind: 'VEHICLE_BONUS',
+            label: 'Bônus de veículos',
+            quantity: null,
+            unitCents: 0,
+            amountCents: 0,
+          },
+        ],
+        0,
+      ),
+    );
+    expect(rows[0]).toMatchObject({ title: 'Bônus de veículos', amount: 'Grátis' });
+  });
+
+  it('hero math explains the total; nothing when it is just the plan', () => {
+    expect(heroBreakdown(summary(CANVAS_LINES, 13350))).toBe(
+      'Plano R$ 100,00 + extras R$ 43,50 − desconto R$ 10,00',
+    );
+    expect(heroBreakdown(summary(PLAN_ONLY, 10000))).toBeNull();
+    expect(heroBreakdown(summary(CANVAS_LINES, null))).toBeNull();
+  });
+
+  it('hero math names adjustments: "+ ajustes"', () => {
+    const lines: ChargeLine[] = [
+      CANVAS_LINES[0],
+      {
+        kind: 'ADJUSTMENT',
+        label: 'Outros ajustes',
+        quantity: null,
+        unitCents: null,
+        amountCents: 450,
+      },
+    ];
+    expect(heroBreakdown(summary(lines, 10450))).toBe('Plano R$ 100,00 + ajustes R$ 4,50');
+  });
+
+  it('kind nouns are shared: card and invoice sheet say the same thing', () => {
+    expect(quantityOf('FINES_FREQUENCY_BIWEEKLY', 10)).toBe('10 carros conferidos');
+    expect(quantityOf('FINES_FREQUENCY_WEEKLY', 1)).toBe('1 carro conferido');
+    expect(quantityOf('FINES_MANUAL_LOOKUP', 3)).toBe('3 consultas');
+    expect(quantityOf('OTHER', 2)).toBe('2 unidades');
+  });
+
+  it('invoice items column: "Plano + multas quinzenal + 1 avulsa"', () => {
+    expect(
+      invoiceItemsSummary([
+        { kind: 'PLAN', description: 'Pro', quantity: 1, amountCents: 10000 },
+        { kind: 'FINES_FREQUENCY_BIWEEKLY', description: 'x', quantity: 10, amountCents: 2900 },
+        { kind: 'FINES_MANUAL_LOOKUP', description: 'x', quantity: 1, amountCents: 290 },
+      ]),
+    ).toBe('Plano + multas quinzenal + 1 avulsa');
+    expect(invoiceItemsSummary([])).toBeNull();
+    expect(invoiceItemsSummary(undefined)).toBeNull();
+  });
+});

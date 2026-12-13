@@ -40,6 +40,7 @@
 .v2 { display: grid; grid-template-columns: minmax(0, 1fr); }
 .v2 > * { min-width: 0; }
 .v2-hero { order: 1; }
+.v2-wyp { order: 1; } /* "O que você paga" logo abaixo do topo (o DOM decide o empate) */
 .v2-pay { order: 2; }
 .v2-plan { order: 3; }
 .v2-inv { order: 4; }
@@ -48,7 +49,9 @@
 @media (min-width: 1024px) {
   .v2 { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; max-width: 1680px; align-items: start; }
   .v2 > * { order: 0; }
-  .v2-hero, .v2-inv { grid-column: 1 / -1; }
+  .v2-hero, .v2-inv, .v2-wyp { grid-column: 1 / -1; }
+  .v2-hero { order: -2; }
+  .v2-wyp { order: -1; }
   .v2-pay, .v2-plan, .v2-acc { grid-column: span 4; }
   .v2-hero { margin-bottom: 6px; }
 }
@@ -72,6 +75,7 @@
 .hv .eyebrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .hv .plan { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; color: var(--color-fg-muted); white-space: nowrap; }
 .hv-tile { display: none; width: 32px; height: 32px; border-radius: 10px; }
+.hv-math { margin: 6px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
 .amount { margin-top: 14px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
 .amount .big { font-family: var(--font-display); font-weight: 700; font-size: 40px; letter-spacing: -0.03em; color: var(--color-fg-strong); line-height: 1; }
 .amount .big small { font-size: 0.5em; letter-spacing: -0.01em; }
@@ -182,40 +186,7 @@
 .mini-pill.v { background: var(--v-o-bg); color: var(--v-o-text); height: 20px; font-size: 11px; font-weight: 700; }
 .meter { display: block; margin-top: 8px; height: 6px; max-width: 200px; border-radius: 99px; background: var(--v-track); overflow: hidden; }
 .meter i { display: block; height: 100%; background: var(--color-fg); border-radius: 99px; transform-origin: left center; }
-.gh-link { font-size: 13.5px; padding: 22px 6px 8px; color: var(--v-o-text); }
-.inv-chip { display: block; margin-top: 3px; }
 .warn-text { color: var(--v-o-text) !important; }
-
-/* faturas: lista no celular, tabela no desktop */
-.tbl { display: none; width: 100%; border-collapse: collapse; }
-.tbl th { text-align: left; font-size: 12.5px; font-weight: 600; color: var(--color-fg-subtle); padding: 14px 20px 10px; border-bottom: 1px solid var(--b-edge); }
-.tbl td { padding: 14px 20px; border-top: 1px solid var(--b-edge); font-size: 14.5px; color: var(--color-fg-body); vertical-align: middle; transition: background-color 120ms; }
-.tbl tbody tr:first-child td { border-top: 0; }
-.tbl tbody tr:hover td { background: var(--color-surface-muted); }
-.tbl .r { text-align: right; }
-.tbl td b { color: var(--color-fg); font-weight: 600; }
-.tbl tr.open td { background: rgba(246, 59, 4, 0.045); }
-:host-context(.dark) .tbl tr.open td { background: rgba(246, 59, 4, 0.08); }
-.tbl tr.open td:first-child { box-shadow: inset 3px 0 0 var(--color-primary-500); }
-.btn.sm { min-height: 36px; padding: 0 14px; font-size: 14px; border-radius: 10px; }
-.icbtn { width: 32px; height: 32px; border-radius: 9px; display: inline-grid; place-items: center; color: var(--color-fg-muted); background: var(--color-surface-sunken); border: 0; cursor: pointer; }
-.icbtn:hover { color: var(--color-fg); }
-.icbtn:focus-visible { outline: 2px solid var(--color-primary-400); outline-offset: 2px; }
-.icbtn svg { width: 16px; height: 16px; }
-/* Nota fiscal da fatura: botão "Nota" (texto + ícone de baixar) e a linha do celular que o carrega. */
-.inv-acts { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
-.nfl { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; border-radius: 12px; border: 0; background: var(--color-surface-sunken); color: var(--color-fg); font: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
-:host-context(.dark) .nfl { background: var(--color-canvas); }
-.nfl:hover { color: var(--color-fg-strong, var(--color-fg)); }
-.nfl:focus-visible { outline: 2px solid var(--color-primary-400); outline-offset: 2px; }
-.nfl svg { width: 16px; height: 16px; flex: none; }
-.inv-open { display: flex; align-items: center; gap: inherit; flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 12px; }
-.inv-open:focus-visible { outline: 2px solid var(--color-primary-400); outline-offset: 2px; }
-.inv-note-end { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
-@media (min-width: 1024px) {
-  .tbl { display: table; }
-  .inv-list { display: none; }
-}
 
 /* ---------- linha de ajuda (WhatsApp) ---------- */
 .help-line { margin: 28px 0 4px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; font-size: 14.5px; color: var(--color-fg-muted); text-align: center; }
@@ -260,7 +231,6 @@ app-list-group[flat] + * { margin-top: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .skeleton .card, .dial .arc, .tl .track i { animation: none; }
-  .tbl td { transition: none; }
   .btn.wa:hover:not(:disabled), .btn.wa:active:not(:disabled) { transform: none; }
 }
 
