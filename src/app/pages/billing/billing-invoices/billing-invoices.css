@@ -10,28 +10,17 @@
 .tbl tbody tr:hover td { background: var(--color-surface-muted); }
 .tbl .r { text-align: right; }
 .tbl td b { color: var(--color-fg); font-weight: 600; }
-.tbl tr.open td { background: rgba(246, 59, 4, 0.045); }
-:host-context(.dark) .tbl tr.open td { background: rgba(246, 59, 4, 0.08); }
-.tbl tr.open td:first-child { box-shadow: inset 3px 0 0 var(--color-primary-500); }
-.icbtn { width: 32px; height: 32px; border-radius: 9px; display: inline-grid; place-items: center; color: var(--color-fg-muted); background: var(--color-surface-sunken); border: 0; cursor: pointer; }
-.icbtn:hover { color: var(--color-fg); }
-.icbtn:focus-visible { outline: 2px solid var(--color-primary-400); outline-offset: 2px; }
-.icbtn svg { width: 16px; height: 16px; }
-/* Nota fiscal da fatura: botão "Nota" (texto + ícone de baixar) e a linha do celular que o carrega. */
+/* Nota fiscal da fatura: botão "Nota" (texto + ícone de baixar) na linha da tabela. */
 .inv-acts { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .nfl { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; border-radius: 12px; border: 0; background: var(--color-surface-sunken); color: var(--color-fg); font: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 :host-context(.dark) .nfl { background: var(--color-canvas); }
 .nfl:hover { color: var(--color-fg-strong, var(--color-fg)); }
 .nfl:focus-visible { outline: 2px solid var(--color-primary-400); outline-offset: 2px; }
 .nfl svg { width: 16px; height: 16px; flex: none; }
-.inv-open { display: flex; align-items: center; gap: inherit; flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 12px; }
-.inv-open:focus-visible { outline: 2px solid var(--color-primary-400); outline-offset: 2px; }
-.inv-note-end { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
 @media (min-width: 1024px) {
   .tbl { display: table; }
   .inv-list { display: none; }
 }
-
 
 .inv-count { display: block; font-size: 13px; color: var(--color-fg-subtle); }
 .inv-items { font-size: 14px; min-height: 40px; padding: 0 4px; border-radius: 8px; }

@@ -2021,18 +2021,31 @@ describe('Billing', () => {
       totalCents,
       paidExtras: { available: true, unavailableReason: null },
     });
-    type HeroMath = { hero(): { amount: { reais: string; cents: string } | null } | null; heroBreakdown(): string | null };
+    type HeroMath = {
+      hero(): { amount: { reais: string; cents: string } | null } | null;
+      heroBreakdown(): string | null;
+      heroPending(): boolean;
+    };
     const active = { state: 'ACTIVE' as const, amountDueCents: null, openInvoice: null, lastFailure: null };
 
     summarySignal.set(pastDueSummary({ ...active, nextChargeAmountCents: 8860, whatYouPay: whatYouPay(8860) }));
     const priced = buildV2() as unknown as HeroMath;
     expect(priced.hero()?.amount).toEqual({ reais: '88', cents: '60' });
     expect(priced.heroBreakdown()).toBe('Plano R$ 79,90 + extras R$ 8,70');
+    expect(priced.heroPending()).toBe(false);
 
     summarySignal.set(pastDueSummary({ ...active, nextChargeAmountCents: null, whatYouPay: whatYouPay(null) }));
     const unpriced = buildV2() as unknown as HeroMath;
     expect(unpriced.hero()?.amount).toBeNull();
     expect(unpriced.heroBreakdown()).toBeNull();
+    // O card diz "A confirmar"; o topo também, em vez de ficar sem número.
+    expect(unpriced.heroPending()).toBe(true);
+
+    // Cancelando: sem próxima cobrança, nada de "A confirmar" no topo.
+    summarySignal.set(
+      pastDueSummary({ ...active, cancelAtPeriodEnd: true, nextChargeAmountCents: null, whatYouPay: whatYouPay(null) }),
+    );
+    expect((buildV2() as unknown as HeroMath).heroPending()).toBe(false);
   });
 
   it('hero tones: em dia green, atrasada orange ring with days, bloqueada lock', () => {

@@ -68,6 +68,7 @@
 .btn.tonal { background: var(--color-surface); color: var(--color-fg-body); border: 1px solid var(--b-edge); }
 .btn.tonal:hover:not(:disabled) { background: var(--color-surface-sunken); }
 .btn.block { width: 100%; }
+.btn.sm { min-height: 36px; padding: 0 14px; font-size: 14px; border-radius: 10px; }
 .link { color: var(--b-primary-text); font-weight: 600; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-weight: 600; text-decoration: none; }
 .link:hover { text-decoration: underline; }
 

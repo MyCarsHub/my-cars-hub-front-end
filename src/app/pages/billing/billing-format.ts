@@ -34,5 +34,5 @@ const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' 
 
 /** "R$ 79,90" a partir de centavos. */
 export function formatCents(cents: number): string {
-  return BRL.format(cents / 100).replace(/ /g, ' ');
+  return BRL.format(cents / 100).replace(/\u00A0/g, ' ');
 }

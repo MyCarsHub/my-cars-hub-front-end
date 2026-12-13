@@ -71,7 +71,7 @@ describe('BillingInvoices (FEAT-0598)', () => {
     ]);
     expect(lines).toEqual([
       ['Plano Pro', 'R$ 100,00'],
-      ['Multas automáticas: quinzenal10 unidades', 'R$ 29,00'],
+      ['Multas automáticas: quinzenal, 10 carros conferidos', 'R$ 29,00'],
       ['Consulta avulsa', 'R$ 2,90'],
     ]);
     expect(q('inv-detail')?.textContent).toContain('Total pago');
@@ -132,5 +132,50 @@ describe('BillingInvoices (FEAT-0598)', () => {
     fixture.detectChanges();
     expect(all('inv-row')).toHaveLength(3);
     expect(q('inv-detail')).not.toBeNull();
+  });
+
+  it('focus goes back to "Ver todas" when the invoice opened from that sheet closes', () => {
+    const many = [1, 2, 3, 4].map((n) => invoice({ ref: `in_${n}` }));
+    const { fixture, q, all } = render(many);
+    const allButton = q('invoices-all')!;
+    allButton.click();
+    fixture.detectChanges();
+    all('inv-row')[6].click();
+    fixture.detectChanges();
+    (fixture.componentInstance as unknown as { closeDetail(): void }).closeDetail();
+    fixture.detectChanges();
+    expect(q('inv-detail')).toBeNull();
+    expect(document.activeElement).toBe(allButton);
+  });
+
+  it('open invoice: the Stripe pay page first, then the PDF; paid: PDF first', () => {
+    const open = render([invoice({ status: 'OPEN' })]);
+    open.all('inv-row')[0].click();
+    open.fixture.detectChanges();
+    const openDocs = open.all('inv-hosted').concat(open.all('inv-pdf'));
+    expect(openDocs).toHaveLength(2);
+    const order = Array.from(
+      open.el.querySelectorAll<HTMLElement>('[data-testid="inv-hosted"], [data-testid="inv-pdf"]'),
+    ).map((b) => b.dataset['testid']);
+    expect(order).toEqual(['inv-hosted', 'inv-pdf']);
+    open.q('inv-hosted')!.click();
+    expect(openExternal).toHaveBeenLastCalledWith('https://stripe.example/in_1');
+
+    const paid = render([invoice()]);
+    paid.all('inv-row')[0].click();
+    paid.fixture.detectChanges();
+    const paidOrder = Array.from(
+      paid.el.querySelectorAll<HTMLElement>('[data-testid="inv-hosted"], [data-testid="inv-pdf"]'),
+    ).map((b) => b.dataset['testid']);
+    expect(paidOrder).toEqual(['inv-pdf', 'inv-hosted']);
+    expect(paid.q('inv-hosted')?.textContent?.trim()).toBe('Ver fatura');
+  });
+
+  it('only the pay page: one "Ver fatura" button', () => {
+    const r = render([invoice({ status: 'OPEN', pdfUrl: null })]);
+    r.all('inv-row')[0].click();
+    r.fixture.detectChanges();
+    expect(r.q('inv-pdf')).toBeNull();
+    expect(r.q('inv-hosted')?.textContent?.trim()).toBe('Ver fatura');
   });
 });

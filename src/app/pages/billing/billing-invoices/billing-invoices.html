@@ -1,6 +1,6 @@
-<ng-template #invoiceRows let-list>
+<ng-template #invoiceRows let-list let-fromAll="fromAll">
   @for (inv of list; track inv.ref) {
-    <button type="button" appListRow class="row" (click)="openDetail(inv)" data-testid="inv-row"
+    <button type="button" appListRow class="row" (click)="openDetail(inv, fromAll)" data-testid="inv-row"
       [attr.aria-label]="'Fatura de ' + invoiceDate(inv) + ', ' + invoiceAmount(inv) + ', ' + invoiceStatus(inv)">
       <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 1 .7V2l-1 .7-3-2-3 2-3-2-3 2-3-2z"/><path d="M8 7h8M8 11h8M8 15h5"/></svg></span>
       <span class="t"><b>{{ invoiceDate(inv) }}</b>
@@ -15,7 +15,7 @@
 
 <app-list-group heading="Faturas" data-testid="invoices">
   @if (invoices().length > recent().length) {
-    <button groupNote type="button" class="link gh-link" (click)="showAll.set(true)" data-testid="invoices-all">Ver todas</button>
+    <button #allButton groupNote type="button" class="link gh-link" (click)="showAll.set(true)" data-testid="invoices-all">Ver todas</button>
   }
   @if (recent().length) {
     <!-- Desktop: tabela. Celular: lista. As duas existem; o CSS mostra uma. -->
@@ -61,7 +61,7 @@
 @if (showAll()) {
   <app-bottom-sheet title="Faturas" [subtitle]="'Últimas ' + invoices().length" size="lg" (closed)="showAll.set(false)">
     <app-list-group flat>
-      <ng-container *ngTemplateOutlet="invoiceRows; context: { $implicit: invoices() }" />
+      <ng-container *ngTemplateOutlet="invoiceRows; context: { $implicit: invoices(), fromAll: true }" />
     </app-list-group>
   </app-bottom-sheet>
 }
@@ -70,7 +70,7 @@
   <app-bottom-sheet [title]="d.title" [subtitle]="invoiceStatus(d.inv)" (closed)="closeDetail()">
     <dl appKvList flush data-testid="inv-detail">
       @for (line of d.lines; track $index) {
-        <div data-testid="inv-line"><dt>{{ line.label }}@if (line.qty) {<small class="inv-qty">{{ line.qty }}</small>}</dt><dd class="mono">{{ line.amount }}</dd></div>
+        <div data-testid="inv-line"><dt>{{ line.label }}@if (line.qty) {<span class="sr-only">, </span><small class="inv-qty">{{ line.qty }}</small>}</dt><dd class="mono">{{ line.amount }}</dd></div>
       }
       <div class="inv-total"><dt>{{ d.totalLabel }}</dt><dd class="mono" data-testid="inv-detail-total">{{ invoiceAmount(d.inv) }}</dd></div>
     </dl>
@@ -87,10 +87,10 @@
           Nota fiscal
         </button>
       }
-      @if (d.hasDocument) {
-        <button type="button" class="btn tonal" (click)="openDocument(d.inv)" data-testid="inv-pdf">
+      @for (doc of d.documents; track doc.id) {
+        <button type="button" class="btn tonal" (click)="openDocument(doc.url)" [attr.data-testid]="doc.id">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
-          {{ d.pdfLabel }}
+          {{ doc.label }}
         </button>
       }
     </div>

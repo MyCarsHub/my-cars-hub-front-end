@@ -32,21 +32,30 @@ export interface ChargeRow {
 }
 
 export interface ChargeTotal {
-  /** "R$ 133,50" ou "A confirmar". */
-  amount: string;
-  /** "Próxima cobrança · 10/01/2027" (sem data, só o rótulo). */
+  /** "R$ 133,50", "A confirmar", ou nulo quando não há próxima cobrança. */
+  amount: string | null;
+  /** "Próxima cobrança · 10/01/2027" ou "Sem próxima cobrança · termina em 10/01/2027". */
   label: string;
   /** O Stripe não soube dizer o total: a tela não arrisca um número. */
   pending: boolean;
 }
 
-function times(
-  quantity: number | null,
-  unitCents: number | null,
-  noun: [string, string],
-): string | null {
+/** Substantivos de cada extra, no singular e no plural: o card e a folha da fatura falam igual. */
+export const KIND_NOUNS: Readonly<Record<string, [string, string]>> = {
+  FINES_FREQUENCY_BIWEEKLY: ['carro conferido', 'carros conferidos'],
+  FINES_FREQUENCY_WEEKLY: ['carro conferido', 'carros conferidos'],
+  FINES_MANUAL_LOOKUP: ['consulta', 'consultas'],
+};
+
+/** "10 carros conferidos", "1 consulta", "3 unidades": a quantidade com o nome do tipo. */
+export function quantityOf(kind: string, quantity: number): string {
+  const [one, many] = KIND_NOUNS[kind] ?? ['unidade', 'unidades'];
+  return `${quantity} ${quantity === 1 ? one : many}`;
+}
+
+function times(kind: string, quantity: number | null, unitCents: number | null): string | null {
   if (quantity == null) return null;
-  const what = `${quantity} ${quantity === 1 ? noun[0] : noun[1]}`;
+  const what = quantityOf(kind, quantity);
   return unitCents != null ? `${what} × ${formatCents(unitCents)}` : what;
 }
 
@@ -79,10 +88,13 @@ function rowOf(line: ChargeLine, sum: BillingSummary): ChargeRow {
     }
     case 'VEHICLE_BONUS': {
       const until = bonusDay(sum.usage?.bonusEndsAt ?? null);
-      const n = line.quantity ?? 0;
+      const n = line.quantity;
       return {
         ...base,
-        title: `Bônus de ${n} ${n === 1 ? 'veículo' : 'veículos'}`,
+        title:
+          n != null
+            ? `Bônus de ${n} ${n === 1 ? 'veículo' : 'veículos'}`
+            : line.label || 'Bônus de veículos',
         sub: until ? `Até ${until}` : null,
         amount: line.amountCents === 0 ? 'Grátis' : base.amount,
         tone: line.amountCents === 0 ? 'free' : null,
@@ -93,14 +105,14 @@ function rowOf(line: ChargeLine, sum: BillingSummary): ChargeRow {
       return {
         ...base,
         title: `Multas automáticas · ${line.kind === 'FINES_FREQUENCY_WEEKLY' ? 'Semanal' : 'Quinzenal'}`,
-        sub: times(line.quantity, line.unitCents, ['carro conferido', 'carros conferidos']),
+        sub: times(line.kind, line.quantity, line.unitCents),
         link: '/multas',
       };
     case 'FINES_MANUAL_LOOKUP':
       return {
         ...base,
         title: 'Consultas avulsas',
-        sub: times(line.quantity, line.unitCents, ['consulta', 'consultas']),
+        sub: times(line.kind, line.quantity, line.unitCents),
         link: '/multas',
       };
     case 'DISCOUNT':
@@ -115,23 +127,52 @@ export function chargeRows(sum: BillingSummary | null): ChargeRow[] {
   return sum ? lines.map((line) => rowOf(line, sum)) : [];
 }
 
-/** Total da próxima cobrança, ou "A confirmar" quando o servidor não soube dizer. */
-export function chargeTotal(sum: BillingSummary | null): ChargeTotal | null {
+const OWING_STATES: ReadonlySet<string> = new Set(['PAST_DUE', 'BLOCKED']);
+
+/**
+ * O total ficou nulo porque o Stripe não soube dizer, e não porque não há cobrança: assinatura em
+ * dia, sem cancelamento, com extra na conta (ou o servidor disse `PREVIEW_FAILED`). Só aqui a tela
+ * diz "A confirmar", no card e no topo: o preço do plano sozinho esconderia o extra.
+ */
+export function totalPending(sum: BillingSummary | null): boolean {
   const detail = sum?.whatYouPay;
-  if (!detail || !detail.lines.length) return null;
-  const at = formatFullDate(parseServerTime(sum?.currentPeriodEnd ?? null));
-  const label = at ? `Próxima cobrança · ${at}` : 'Próxima cobrança';
-  if (detail.totalCents == null) return { amount: 'A confirmar', label, pending: true };
-  return { amount: formatCents(detail.totalCents), label, pending: false };
+  if (!sum || !detail || detail.totalCents != null) return false;
+  if (sum.state !== 'ACTIVE' || sum.cancelAtPeriodEnd) return false;
+  if (detail.totalReason === 'NO_NEXT_CHARGE') return false;
+  return (
+    detail.totalReason === 'PREVIEW_FAILED' || detail.lines.some((l) => EXTRA_KINDS.has(l.kind))
+  );
 }
 
 /**
- * Há extra na conta e o total não veio: o preço do plano sozinho esconderia o extra, então o topo
- * da página não mostra valor nenhum.
+ * A linha de total do card, por estado (nulo = sem linha):
+ * - devendo (PAST_DUE/BLOCKED): sem linha, o topo já mostra o valor "em aberto";
+ * - cancelando, ou o servidor diz NO_NEXT_CHARGE: "Sem próxima cobrança · termina em …";
+ * - total do servidor: o número;
+ * - total nulo com extra (ou PREVIEW_FAILED): "A confirmar";
+ * - em dia, total nulo, sem extra: o preço do plano, o mesmo número do topo.
  */
-export function hasUnpricedExtras(sum: BillingSummary | null): boolean {
+export function chargeTotal(sum: BillingSummary | null): ChargeTotal | null {
   const detail = sum?.whatYouPay;
-  return !!detail && detail.totalCents == null && detail.lines.some((l) => EXTRA_KINDS.has(l.kind));
+  if (!sum || !detail || !detail.lines.length) return null;
+  if (OWING_STATES.has(sum.state)) return null;
+  const at = formatFullDate(parseServerTime(sum.currentPeriodEnd ?? null));
+  if (
+    sum.cancelAtPeriodEnd ||
+    (detail.totalCents == null && detail.totalReason === 'NO_NEXT_CHARGE')
+  ) {
+    const label = at ? `Sem próxima cobrança · termina em ${at}` : 'Sem próxima cobrança';
+    return { amount: null, label, pending: false };
+  }
+  const label = at ? `Próxima cobrança · ${at}` : 'Próxima cobrança';
+  if (detail.totalCents != null)
+    return { amount: formatCents(detail.totalCents), label, pending: false };
+  if (totalPending(sum)) return { amount: 'A confirmar', label, pending: true };
+  if (sum.state !== 'ACTIVE') return null;
+  const price = sum.plan?.price;
+  return price != null && price > 0
+    ? { amount: formatCents(Math.round(price * 100)), label, pending: false }
+    : null;
 }
 
 /**

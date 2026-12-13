@@ -80,7 +80,7 @@ import { IMPERSONATION_STATE_KEY } from '../../services/impersonation.context';
 import { environment } from '../../../environments/environment';
 import { PlanColumn, PlanGrid } from './plan-grid';
 import { brandName, displayPlanName, formatCents } from './billing-format';
-import { hasUnpricedExtras, heroBreakdown } from './billing-charges';
+import { heroBreakdown, totalPending } from './billing-charges';
 import { BillingInvoices } from './billing-invoices/billing-invoices';
 import { BillingWhatYouPay } from './billing-what-you-pay/billing-what-you-pay';
 import {
@@ -1807,7 +1807,7 @@ export class Billing implements OnInit, OnDestroy {
     let cents: number | null = null;
     if (this.owing() && sum?.amountDueCents != null) cents = sum.amountDueCents;
     else if (!this.owing() && sum?.nextChargeAmountCents != null) cents = sum.nextChargeAmountCents;
-    else if (!this.owing() && hasUnpricedExtras(sum)) return null; // o plano sozinho esconderia o extra
+    else if (!this.owing() && totalPending(sum)) return null; // vira "A confirmar" (heroPending)
     else {
       const price = sum?.plan?.price ?? this.currentPlan()?.price ?? null;
       if (price != null && price > 0) cents = Math.round(price * 100);
@@ -1822,6 +1822,8 @@ export class Billing implements OnInit, OnDestroy {
 
   /** "Plano R$ 100,00 + extras R$ 43,50 − desconto R$ 10,00" sob o valor da próxima cobrança. */
   protected readonly heroBreakdown = computed(() => (this.owing() ? null : heroBreakdown(this.summary())));
+  /** Extra na conta e o Stripe sem total: o topo diz "A confirmar", como o card. */
+  protected readonly heroPending = computed(() => !this.owing() && totalPending(this.summary()));
 
   /** A fatura vem diferente do preço do plano: "/mês" seria mentira ao lado dela. */
   private readonly nextChargeIsNotThePrice = computed(() => {

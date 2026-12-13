@@ -17,7 +17,7 @@ import { chargeRows, chargeTotal } from '../billing-charges';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block min-w-0' },
   template: `
-    @if (total(); as t) {
+    @if (rows().length) {
       <app-list-group heading="O que você paga" data-testid="what-you-pay">
         @for (r of rows(); track $index) {
           @if (r.link) {
@@ -37,18 +37,24 @@ import { chargeRows, chargeTotal } from '../billing-charges';
             </div>
           }
         }
-        <dl appKvList class="wyp-total">
-          <div>
-            <dt class="text-fg! font-semibold text-[15.5px]">{{ t.label }}</dt>
-            <dd
-              class="text-[17px] tabular-nums"
-              [class.text-fg-muted!]="t.pending"
-              data-testid="wyp-total"
-            >
-              {{ t.amount }}
-            </dd>
-          </div>
-        </dl>
+        @if (total(); as t) {
+          <dl appKvList class="wyp-total">
+            <div>
+              <dt class="text-fg! font-semibold text-[15.5px]" data-testid="wyp-total-label">
+                {{ t.label }}
+              </dt>
+              @if (t.amount) {
+                <dd
+                  class="text-[17px] tabular-nums"
+                  [class.text-fg-muted!]="t.pending"
+                  data-testid="wyp-total"
+                >
+                  {{ t.amount }}
+                </dd>
+              }
+            </div>
+          </dl>
+        }
       </app-list-group>
     }
 

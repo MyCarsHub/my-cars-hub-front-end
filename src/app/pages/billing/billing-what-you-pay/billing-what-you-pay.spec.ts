@@ -16,9 +16,14 @@ const LINES: ChargeLine[] = [
   { kind: 'DISCOUNT', label: 'Desconto', quantity: null, unitCents: null, amountCents: -1000 },
 ];
 
-const summary = (lines: ChargeLine[], totalCents: number | null): BillingSummary =>
+const summary = (
+  lines: ChargeLine[],
+  totalCents: number | null,
+  over: Record<string, unknown> = {},
+): BillingSummary =>
   ({
     state: 'ACTIVE',
+    cancelAtPeriodEnd: false,
     plan: {
       code: 'PRO',
       name: 'PRO',
@@ -30,6 +35,7 @@ const summary = (lines: ChargeLine[], totalCents: number | null): BillingSummary
     usage: { vehicles: 3, vehicleLimit: 25 },
     currentPeriodEnd: '2027-01-10T12:00:00',
     whatYouPay: { lines, totalCents, paidExtras: { available: true, unavailableReason: null } },
+    ...over,
   }) as unknown as BillingSummary;
 
 describe('BillingWhatYouPay (FEAT-0598)', () => {
@@ -67,5 +73,21 @@ describe('BillingWhatYouPay (FEAT-0598)', () => {
   it('no lines (no plan, partner, older server): the card is not drawn', () => {
     expect(render(summary([], null)).querySelector('[data-testid=what-you-pay]')).toBeNull();
     expect(render(null).querySelector('[data-testid=what-you-pay]')).toBeNull();
+  });
+
+  it('cancelling: "Sem próxima cobrança · termina em …" and no amount', () => {
+    const el = render(summary(LINES, null, { cancelAtPeriodEnd: true }));
+    expect(el.querySelector('[data-testid=wyp-total-label]')?.textContent?.trim()).toBe(
+      'Sem próxima cobrança · termina em 10/01/2027',
+    );
+    expect(el.querySelector('[data-testid=wyp-total]')).toBeNull();
+  });
+
+  it('owing (PAST_DUE/BLOCKED): the lines stay, the "Próxima cobrança" line goes', () => {
+    for (const state of ['PAST_DUE', 'BLOCKED']) {
+      const el = render(summary(LINES, null, { state }));
+      expect(el.querySelectorAll('[data-testid=wyp-line]')).toHaveLength(3);
+      expect(el.querySelector('[data-testid=wyp-total-label]')).toBeNull();
+    }
   });
 });

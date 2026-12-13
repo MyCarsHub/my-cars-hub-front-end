@@ -2,11 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   booleanAttribute,
+  ElementRef,
   computed,
   inject,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
@@ -19,7 +21,7 @@ import { ExternalNavigationService } from '../../../services/external-navigation
 import { BillingInvoice } from '../../../types/billing.types';
 import { formatFullDate, parseServerTime } from '../../../utils/server-time';
 import { BillingChipTonePipe } from '../billing-chip-tone.pipe';
-import { invoiceItemsSummary, signedCents } from '../billing-charges';
+import { invoiceItemsSummary, quantityOf, signedCents } from '../billing-charges';
 import { brandName, formatCents } from '../billing-format';
 
 /**
@@ -59,6 +61,7 @@ export class BillingInvoices {
   protected readonly recent = computed(() => this.invoices().slice(0, 3));
   protected readonly showAll = signal(false);
   protected readonly selected = signal<BillingInvoice | null>(null);
+  private readonly allButton = viewChild<ElementRef<HTMLButtonElement>>('allButton');
 
   protected readonly detail = computed(() => {
     const inv = this.selected();
@@ -68,12 +71,11 @@ export class BillingInvoices {
       title: `Fatura de ${this.invoiceDate(inv)}`,
       lines: (inv.lines ?? []).map((l) => ({
         label: l.description || 'Item',
-        qty: l.quantity != null && l.quantity > 1 ? `${l.quantity} unidades` : null,
+        qty: l.quantity != null && l.quantity > 1 ? quantityOf(l.kind, l.quantity) : null,
         amount: signedCents(l.amountCents),
       })),
       totalLabel: inv.status === 'PAID' ? 'Total pago' : 'Total',
-      pdfLabel: inv.pdfUrl ? 'Baixar PDF' : 'Ver fatura',
-      hasDocument: !!(inv.pdfUrl || inv.hostedUrl),
+      documents: this.documentsOf(inv),
       canPay: this.canPay(inv),
     };
   });
@@ -131,7 +133,25 @@ export class BillingInvoices {
     return inv.status === 'OPEN' && this.payable();
   }
 
-  protected openDetail(inv: BillingInvoice): void {
+  /**
+   * Fatura em aberto: a página de pagamento do Stripe primeiro (é onde se paga); paga: o PDF
+   * primeiro. Com os dois links, os dois botões.
+   */
+  private documentsOf(inv: BillingInvoice): { label: string; url: string; id: string }[] {
+    const pdf = inv.pdfUrl ? { label: 'Baixar PDF', url: inv.pdfUrl, id: 'inv-pdf' } : null;
+    const page = inv.hostedUrl
+      ? { label: 'Ver fatura', url: inv.hostedUrl, id: 'inv-hosted' }
+      : null;
+    const order = inv.status === 'OPEN' ? [page, pdf] : [pdf, page];
+    return order.filter((d): d is { label: string; url: string; id: string } => d !== null);
+  }
+
+  /**
+   * Da folha "Ver todas" a linha some com a folha: antes de trocar, o foco vai para "Ver todas",
+   * e é para lá que a folha da fatura o devolve ao fechar.
+   */
+  protected openDetail(inv: BillingInvoice, fromAll = false): void {
+    if (fromAll) this.allButton()?.nativeElement.focus();
     this.showAll.set(false);
     this.selected.set(inv);
   }
@@ -145,9 +165,8 @@ export class BillingInvoices {
     this.pay.emit();
   }
 
-  protected openDocument(inv: BillingInvoice): void {
-    const url = inv.pdfUrl ?? inv.hostedUrl;
-    if (url) this.externalNav.openExternal(url);
+  protected openDocument(url: string): void {
+    this.externalNav.openExternal(url);
   }
 
   /** "Nota fiscal": o PDF da NFS-e no visualizador de documentos (o padrão do app). */

@@ -321,6 +321,11 @@ export interface ChargeLine {
 export interface WhatYouPay {
   lines: ChargeLine[];
   totalCents: number | null;
+  /**
+   * Por que `totalCents` veio nulo, quando o servidor diz (campo opcional, chegando no back-end):
+   * `NO_NEXT_CHARGE` não há próxima cobrança; `PREVIEW_FAILED` o Stripe não soube dizer.
+   */
+  totalReason?: 'NO_NEXT_CHARGE' | 'PREVIEW_FAILED' | null;
   paidExtras: { available: boolean; unavailableReason: string | null };
 }
 

@@ -179,6 +179,8 @@
             </div>
             @if (h.amount; as a) {
               <div class="amount"><span class="big">R$ {{ a.reais }}<small>,{{ a.cents }}</small></span><span class="per">{{ h.per }}</span></div>
+            } @else if (heroPending()) {
+              <div class="amount" data-testid="hero-pending"><span class="big">A confirmar</span><span class="per">próxima cobrança</span></div>
             }
             @if (h.tone === 'ok' && heroBreakdown(); as math) { <p class="hv-math" data-testid="hero-breakdown">{{ math }}</p> }
             <p class="hv-reason">
