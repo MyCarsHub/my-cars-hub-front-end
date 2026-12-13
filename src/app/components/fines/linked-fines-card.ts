@@ -1,0 +1,178 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { catchError, map, of, switchMap } from 'rxjs';
+import { ListChevron, ListGroup, ListRow } from '../core/list-group/list-group';
+import { StatusChip } from '../core/status-chip/status-chip';
+import { FinesService } from '../../services/fines.service';
+import { VehiclesService } from '../../services/vehicles.service';
+import { FineFilters, FineListItem } from '../../types/fine.types';
+import { FINE_STATUS_META } from '../../utils/status-maps';
+import { formatPlate } from '../../utils/display-format';
+import { brlFromCents, isAutoFine, rentalPeriodLabel, shortDate } from '../../utils/fine-display';
+
+/** Quantas multas a seção mostra (as mais recentes); a nota do título diz o total. */
+const LIMIT = 10;
+
+type LoadState =
+  | { readonly kind: 'loading' }
+  | { readonly kind: 'done'; readonly items: readonly FineListItem[]; readonly total: number }
+  | { readonly kind: 'failed' };
+
+/**
+ * FEAT-0596 — "Multas do período" no detalhe do aluguel e "Multas" no detalhe do motorista
+ * (prancha 9). A multa é dado ligado: aparece em cada coisa a que está ligada e abre o
+ * próprio detalhe. Consulta pelo `FinesService.query`, que não mexe na página Multas.
+ *
+ * - `rentalId`: as multas ligadas a este aluguel; a linha diz quando e se veio da consulta.
+ * - `driverId`: todas as multas do motorista; a linha diz quando e de qual aluguel.
+ */
+@Component({
+  selector: 'app-linked-fines-card',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterLink, ListGroup, ListRow, ListChevron, StatusChip],
+  host: { class: 'block' },
+  template: `
+    <app-list-group [heading]="heading()">
+      @if (total() > shown()) {
+        <span groupNote data-fines-count class="pb-2 px-1.5 text-[13px] text-fg-muted tabular-nums">
+          As {{ shown() }} mais recentes de {{ total() }}
+        </span>
+      }
+      @switch (state().kind) {
+        @case ('loading') {
+          <div appListRow><span class="t"><small>Carregando multas…</small></span></div>
+        }
+        @case ('failed') {
+          <div appListRow role="alert"><span class="t"><small>Não foi possível carregar as multas.</small></span></div>
+        }
+        @default {
+          @for (f of items(); track f.id) {
+            <a appListRow data-linked-fine [routerLink]="['/multas', f.id]">
+              <span class="t">
+                <b>{{ f.description }}</b>
+                <small class="tabular-nums">{{ line(f) }}</small>
+              </span>
+              <span class="flex flex-col items-end gap-1 flex-none">
+                <span class="v tabular-nums">{{ money(f.amountCents) }}</span>
+                <app-status-chip size="sm" [colorClass]="statusChip(f)">{{ statusLabel(f) }}</app-status-chip>
+              </span>
+              <app-list-chevron />
+            </a>
+          } @empty {
+            <div appListRow data-linked-fines-empty>
+              <span class="t"><small>{{ emptyText() }}</small></span>
+            </div>
+          }
+        }
+      }
+    </app-list-group>
+  `,
+})
+export class LinkedFinesCard {
+  private readonly finesService = inject(FinesService);
+  private readonly vehiclesService = inject(VehiclesService);
+
+  readonly rentalId = input<string | null>(null);
+  readonly driverId = input<string | null>(null);
+  /** Placa do carro do aluguel; sem ela (motorista), a seção busca as placas da frota. */
+  readonly vehiclePlate = input<string | null>(null);
+
+  protected readonly state = signal<LoadState>({ kind: 'loading' });
+  private readonly plates = signal<ReadonlyMap<string, string>>(new Map());
+
+  protected readonly heading = computed(() => (this.rentalId() ? 'Multas do período' : 'Multas'));
+  protected readonly items = computed(() => {
+    const s = this.state();
+    return s.kind === 'done' ? s.items : [];
+  });
+  protected readonly shown = computed(() => this.items().length);
+  protected readonly total = computed(() => {
+    const s = this.state();
+    return s.kind === 'done' ? s.total : 0;
+  });
+  protected readonly emptyText = computed(() =>
+    this.rentalId()
+      ? 'Nenhuma multa do carro neste aluguel.'
+      : 'Nenhuma multa ligada a este motorista.',
+  );
+
+  private readonly filters = computed<FineFilters | null>(() => {
+    const rentalId = this.rentalId();
+    const driverId = this.driverId();
+    if (rentalId) return { rentalId, sort: 'infraction_date_desc', page: 0, size: LIMIT };
+    if (driverId) return { driverId, sort: 'infraction_date_desc', page: 0, size: LIMIT };
+    return null;
+  });
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    toObservable(this.filters)
+      .pipe(
+        switchMap((filters) => {
+          if (!filters) return of<LoadState>({ kind: 'done', items: [], total: 0 });
+          this.state.set({ kind: 'loading' });
+          return this.finesService.query(filters).pipe(
+            map((res): LoadState => ({
+              kind: 'done',
+              items: res.content ?? [],
+              total: res.total ?? 0,
+            })),
+            catchError(() => of<LoadState>({ kind: 'failed' })),
+          );
+        }),
+        takeUntilDestroyed(destroyRef),
+      )
+      .subscribe((state) => {
+        this.state.set(state);
+        if (!this.vehiclePlate() && state.kind === 'done' && state.items.length > 0) {
+          this.loadPlates();
+        }
+      });
+  }
+
+  /** Motorista: as multas podem ser de carros diferentes; a linha começa pela placa. */
+  private loadPlates(): void {
+    if (this.plates().size > 0) return;
+    this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).subscribe({
+      next: (res) => {
+        const m = new Map<string, string>();
+        for (const v of res.content ?? []) m.set(v.id, formatPlate(v.plate));
+        this.plates.set(m);
+      },
+      error: () => this.plates.set(new Map()),
+    });
+  }
+
+  /** "RTA-2C81 · 02/12 · achada na consulta" ou "RTA-2C81 · 02/12 · Aluguel de 28/11 a 12/12". */
+  protected line(f: FineListItem): string {
+    const plate = this.vehiclePlate() ? formatPlate(this.vehiclePlate()) : this.plates().get(f.vehicleId);
+    const parts = [plate, shortDate(f.infractionDate)];
+    if (this.rentalId()) {
+      if (isAutoFine(f)) parts.push('achada na consulta');
+    } else {
+      parts.push(f.rental ? `Aluguel de ${rentalPeriodLabel(f.rental)}` : 'sem aluguel ligado');
+    }
+    return parts.filter(Boolean).join(' · ');
+  }
+
+  protected money(cents: number): string {
+    return brlFromCents(cents);
+  }
+
+  protected statusLabel(f: FineListItem): string {
+    return FINE_STATUS_META[f.status]?.label ?? f.status;
+  }
+
+  protected statusChip(f: FineListItem): string {
+    return FINE_STATUS_META[f.status]?.chip ?? 'bg-surface-sunken text-fg-muted';
+  }
+}

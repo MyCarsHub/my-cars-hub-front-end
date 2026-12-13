@@ -27,6 +27,8 @@ import {
 } from '../../utils/rental-charges';
 import { ChargeRemovalList } from './components/charge-removal-list/charge-removal-list';
 import { SupportRentalActions } from './components/support-rental-actions/support-rental-actions';
+import { RentalPeriodCard } from './components/rental-period-card/rental-period-card';
+import { LinkedFinesCard } from '../../components/fines/linked-fines-card';
 import { ImpersonationService } from '../../services/impersonation.service';
 import { isToastedBySupportEditInterceptor } from '../../services/support-edit-errors';
 import { BackLink } from '../../components/core/back-link/back-link';
@@ -109,8 +111,6 @@ import { RenewSheet, RenewedResult } from './renewal/renew-sheet';
 import {
   RentalNotice,
   endingNotice,
-  minimumTermLabel,
-  renewalsLabel,
   renewedNotice,
 } from './renewal/renewal';
 import {
@@ -149,6 +149,8 @@ const UNMARK_RECEIVED_OUTSIDE_COPY =
     AgreementSheet,
     PaintedCard,
     RenewSheet,
+    RentalPeriodCard,
+    LinkedFinesCard,
   ],
   templateUrl: './rental-detail.html',
 })
@@ -436,15 +438,6 @@ export class RentalDetail implements OnInit {
   protected readonly statusInfo = computed(() => {
     const r = this.rental();
     return r ? rentalStatusInfo(r.status) : null;
-  });
-
-  protected readonly totalDays = computed(() => {
-    const r = this.rental();
-    if (!r) return 0;
-    const s = new Date(r.startDate + 'T00:00:00').getTime();
-    const e = new Date(r.endDate + 'T00:00:00').getTime();
-    const diff = Math.round((e - s) / 86_400_000);
-    return diff > 0 ? diff : 1;
   });
 
   /**
@@ -1987,18 +1980,6 @@ export class RentalDetail implements OnInit {
   protected readonly rentalNotice = computed<RentalNotice | null>(() => {
     if (!this.canRenew()) return null;
     return this.renewedNoticeSig() ?? endingNotice(this.rental()?.endDate, this.today());
-  });
-  /** "Tempo mínimo" no card Período (só aluguel criado com "Fica pelo menos até"). */
-  protected readonly minimumTermText = computed(() => {
-    const r = this.rental();
-    return this.chargesFlex() && r ? minimumTermLabel(r.minimumTermDays, r.billingFrequency) : null;
-  });
-  /** "Renovações" no card Período: aluguel ativo (renovável) ou que já foi renovado. */
-  protected readonly renewalsText = computed(() => {
-    const r = this.rental();
-    if (!this.chargesFlex() || !r) return null;
-    const count = r.renewalCount ?? 0;
-    return r.status === 'ACTIVE' || count > 0 ? renewalsLabel(count) : null;
   });
 
   protected openRenew(): void {

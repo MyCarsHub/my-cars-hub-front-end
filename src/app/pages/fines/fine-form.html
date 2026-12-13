@@ -12,7 +12,12 @@
         <app-alert-banner variant="error" [message]="formError" />
       }
 
-      <app-page-card title="Veículo e motorista">
+      @if (saved(); as f) {
+        <!-- Campos do provedor (V187): só leitura, quem escreve é a consulta. -->
+        <app-fine-origin-card [fine]="f" />
+      }
+
+      <app-page-card title="Veículo, aluguel e motorista">
         <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
           <app-form-field
             label="Veículo"
@@ -36,9 +41,21 @@
             </select>
           </app-form-field>
 
+          <app-fine-rental-field
+            [control]="form.controls.rentalId"
+            [vehicleId]="vehicleIdValue()"
+            [at]="infractionAt()"
+            [drivers]="drivers()"
+            [current]="savedRental()"
+            [isEdit]="isEdit()"
+            (suggested)="onRentalSuggested($event)"
+            (picked)="onRentalPicked($event)"
+          />
+
           <app-form-field
             label="Motorista"
             controlId="fine-driver"
+            [hint]="driverHint()"
             [control]="form.controls.driverId"
           >
             <select

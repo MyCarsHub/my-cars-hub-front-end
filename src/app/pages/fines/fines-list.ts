@@ -20,6 +20,13 @@ import { FinesService } from '../../services/fines.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
 import {
+  FilterChipGroup,
+  FilterChipOption,
+} from '../../components/filter-chip-group/filter-chip-group';
+import { FilterButton, FilterSheet } from '../../components/core/filter-sheet/filter-sheet';
+import { StatusChip } from '../../components/core/status-chip/status-chip';
+import { isAutoFine } from '../../utils/fine-display';
+import {
   FINE_SEVERITY_OPTIONS,
   FINE_SORT_OPTIONS,
   FINE_STATUS_OPTIONS,
@@ -30,6 +37,20 @@ import {
 import { VehicleListItem } from '../../types/vehicle.types';
 import { formatPlate, formatVehicleLabel } from '../../utils/display-format';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
+
+/** Chips de status da prancha (13/12): o resto dos filtros mora na folha "Filtros". */
+const STATUS_CHIPS: readonly FilterChipOption<FineStatus | ''>[] = [
+  { value: '', label: 'Todas' },
+  { value: 'PENDING', label: 'Em aberto' },
+  { value: 'PAID', label: 'Pagas' },
+  { value: 'CONTESTED', label: 'Recorridas' },
+];
+
+const SEVERITY_CHIPS: readonly FilterChipOption<FineSeverity | ''>[] = FINE_SEVERITY_OPTIONS.map(
+  (o) => ({ value: o.value, label: o.label }),
+);
+
+const DEFAULT_SORT = 'infraction_date_desc';
 
 @Component({
   selector: 'app-fines-list',
@@ -44,6 +65,10 @@ import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
     ActionsMenu,
     AlertBanner,
     PaidByBadge,
+    FilterChipGroup,
+    FilterButton,
+    FilterSheet,
+    StatusChip,
   ],
   templateUrl: './fines-list.html',
 })
@@ -61,8 +86,8 @@ export class FinesList implements OnInit {
    */
   readonly vehicleIdPrefilter = input<string | undefined>(undefined);
 
-  protected readonly statusOptions = FINE_STATUS_OPTIONS;
-  protected readonly severityOptions = FINE_SEVERITY_OPTIONS;
+  protected readonly statusChips = STATUS_CHIPS;
+  protected readonly severityChips = SEVERITY_CHIPS;
   protected readonly sortOptions = FINE_SORT_OPTIONS;
 
   protected readonly items = this.finesService.items;
@@ -84,8 +109,26 @@ export class FinesList implements OnInit {
   protected readonly severityFilter = signal<FineSeverity | ''>('');
   protected readonly from = signal('');
   protected readonly to = signal('');
-  protected readonly sort = signal<string>('infraction_date_desc');
+  protected readonly sort = signal<string>(DEFAULT_SORT);
   protected readonly pageSize = signal(20);
+
+  /** Folha "Filtros": rascunho que só vale no Aplicar (como em Aluguéis). */
+  protected readonly filtersOpen = signal(false);
+  protected readonly draftVehicle = signal('');
+  protected readonly draftSeverity = signal<FineSeverity | ''>('');
+  protected readonly draftFrom = signal('');
+  protected readonly draftTo = signal('');
+  protected readonly draftSort = signal<string>(DEFAULT_SORT);
+
+  /** Filtros da folha que estão valendo; o veículo travado da Gerência não conta. */
+  protected readonly activeFilterCount = computed(() => {
+    let n = 0;
+    if (this.vehicleFilter() && !this.vehicleIdPrefilter()) n++;
+    if (this.severityFilter()) n++;
+    if (this.from() || this.to()) n++;
+    if (this.sort() !== DEFAULT_SORT) n++;
+    return n;
+  });
 
   protected readonly deleting = signal<FineListItem | null>(null);
   protected readonly deletingBusy = signal(false);
@@ -113,19 +156,41 @@ export class FinesList implements OnInit {
     this.reload(0);
   }
 
-  protected onFilterChange(): void {
+  protected setStatus(status: FineStatus | ''): void {
+    this.statusFilter.set(status);
     this.reload(0);
   }
 
-  protected clearFilters(): void {
-    // Preserve the locked vehicle when the list is scoped to a single vehicle.
-    this.vehicleFilter.set(this.vehicleIdPrefilter() ?? '');
-    this.statusFilter.set('');
-    this.severityFilter.set('');
-    this.from.set('');
-    this.to.set('');
-    this.sort.set('infraction_date_desc');
+  protected openFilters(): void {
+    this.draftVehicle.set(this.vehicleFilter());
+    this.draftSeverity.set(this.severityFilter());
+    this.draftFrom.set(this.from());
+    this.draftTo.set(this.to());
+    this.draftSort.set(this.sort());
+    this.filtersOpen.set(true);
+  }
+
+  /** "Limpar filtros" zera o rascunho; o veículo travado da Gerência fica. */
+  protected clearDraft(): void {
+    this.draftVehicle.set(this.vehicleIdPrefilter() ?? '');
+    this.draftSeverity.set('');
+    this.draftFrom.set('');
+    this.draftTo.set('');
+    this.draftSort.set(DEFAULT_SORT);
+  }
+
+  protected applyFilters(): void {
+    this.vehicleFilter.set(this.vehicleIdPrefilter() ?? this.draftVehicle());
+    this.severityFilter.set(this.draftSeverity());
+    this.from.set(this.draftFrom());
+    this.to.set(this.draftTo());
+    this.sort.set(this.draftSort());
     this.reload(0);
+  }
+
+  /** Chip "Achada na consulta automática" (V187). */
+  protected isAuto(fine: FineListItem): boolean {
+    return isAutoFine(fine);
   }
 
   protected prev(): void {

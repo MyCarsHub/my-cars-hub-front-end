@@ -8,6 +8,7 @@ import {
   Fine,
   FineFilters,
   FineListItem,
+  FineRentalSuggestion,
   PayFineRequest,
   UpdateFineRequest,
 } from '../types/fine.types';
@@ -57,18 +58,7 @@ export class FinesService {
     this._loading.set(true);
     this._error.set(null);
 
-    let params = new HttpParams();
-    if (filters.vehicleId) params = params.set('vehicleId', filters.vehicleId);
-    if (filters.driverId) params = params.set('driverId', filters.driverId);
-    if (filters.status) params = params.set('status', filters.status);
-    if (filters.severity) params = params.set('severity', filters.severity);
-    if (filters.from) params = params.set('from', filters.from);
-    if (filters.to) params = params.set('to', filters.to);
-    if (filters.sort) params = params.set('sort', filters.sort);
-    if (filters.page !== undefined) params = params.set('page', String(filters.page));
-    if (filters.size !== undefined) params = params.set('size', String(filters.size));
-
-    return this.http.get<PagedResponse<FineListItem>>(BASE, { params }).pipe(
+    return this.http.get<PagedResponse<FineListItem>>(BASE, { params: listParams(filters) }).pipe(
       tap((res) => {
         this._items.set(res.content ?? []);
         this._page.set(res.page ?? 0);
@@ -81,6 +71,21 @@ export class FinesService {
       }),
       finalize(() => this._loading.set(false)),
     );
+  }
+
+  /**
+   * FEAT-0596 — a mesma listagem SEM escrever no estado da página Multas: as seções
+   * "Multas do período" (aluguel) e "Multas" (motorista) consultam por aqui, senão
+   * abrir um aluguel trocaria a lista que o usuário deixou filtrada.
+   */
+  query(filters: FineFilters): Observable<PagedResponse<FineListItem>> {
+    return this.http.get<PagedResponse<FineListItem>>(BASE, { params: listParams(filters) });
+  }
+
+  /** FEAT-0592 — aluguel + motorista com o carro no instante da infração (pré-seleção do form). */
+  rentalSuggestion(vehicleId: string, at: string): Observable<FineRentalSuggestion> {
+    const params = new HttpParams().set('vehicleId', vehicleId).set('at', at);
+    return this.http.get<FineRentalSuggestion>(`${BASE}/rental-suggestion`, { params });
   }
 
   getOne(id: string): Observable<Fine> {
@@ -105,4 +110,21 @@ export class FinesService {
   pay(id: string, payload: PayFineRequest = {}): Observable<Fine> {
     return this.http.post<Fine>(`${BASE}/${id}/pay`, payload);
   }
+}
+
+/** Query string do `GET /v1/fines`; só manda o que foi pedido. */
+function listParams(filters: FineFilters): HttpParams {
+  let params = new HttpParams();
+  if (filters.vehicleId) params = params.set('vehicleId', filters.vehicleId);
+  if (filters.driverId) params = params.set('driverId', filters.driverId);
+  if (filters.rentalId) params = params.set('rentalId', filters.rentalId);
+  if (filters.status) params = params.set('status', filters.status);
+  if (filters.source) params = params.set('source', filters.source);
+  if (filters.severity) params = params.set('severity', filters.severity);
+  if (filters.from) params = params.set('from', filters.from);
+  if (filters.to) params = params.set('to', filters.to);
+  if (filters.sort) params = params.set('sort', filters.sort);
+  if (filters.page !== undefined) params = params.set('page', String(filters.page));
+  if (filters.size !== undefined) params = params.set('size', String(filters.size));
+  return params;
 }

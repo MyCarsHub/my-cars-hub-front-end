@@ -109,6 +109,12 @@
         </div>
       </app-page-card>
 
+      <!-- FEAT-0596: de onde veio e a que está ligada (prancha 8). -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 items-start">
+        <app-fine-origin-card [fine]="f" />
+        <app-fine-links-card [fine]="f" [vehicle]="vehicle()" [driverName]="driverName()" />
+      </div>
+
       <!-- Mobile actions (bottom) -->
       <div class="lg:hidden flex flex-col gap-3 w-full">
         @if (canMarkAsPaid()) {
