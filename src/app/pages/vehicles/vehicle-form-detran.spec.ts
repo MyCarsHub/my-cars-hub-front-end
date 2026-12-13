@@ -14,6 +14,7 @@ import { FipeService } from '../../services/fipe.service';
 import { VehicleIpvaService } from '../../services/vehicle-ipva.service';
 import { CompanyContactService } from '../../services/company-contact.service';
 import { FleetActivationService } from '../../services/fleet-activation.service';
+import { OwnersService } from '../../services/owners.service';
 import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
 import { EMPTY_COMPANY_CONTACT, CompanyContactSnapshot } from '../../types/company-contact.types';
 import type { CreateVehicleRequest, UpdateVehicleRequest } from '../../types/vehicle.types';
@@ -21,12 +22,15 @@ import type { CreateVehicleRequest, UpdateVehicleRequest } from '../../types/veh
 /**
  * Detran passo 1 (canvas 03/12 + contrato do back de 05/12) no formulário de veículo:
  * UF do emplacamento pré-preenchida com a UF da locadora no cadastro, "Em nome de quem
- * está o documento do carro?" e o CPF/CNPJ do dono — que na edição NUNCA volta mascarado.
+ * está o documento do carro?" e, desde os proprietários (canvas de 11/12), o proprietário
+ * cadastrado em vez do CPF/CNPJ solto — o documento mascarado da leitura NUNCA volta.
  */
 
 const VEHICLE_ID = 'veh-1';
-const VALID_CPF = '52998224725';
-const VALID_CNPJ = '11222333000181';
+const OWNERS = [
+  { id: 'own-1', fullName: 'Antônio Ribeiro', cpfMasked: '***.***.**X-56', cnpjMasked: null },
+  { id: 'own-2', fullName: 'Frota Sul Ltda', cpfMasked: null, cnpjMasked: '**.***.***/****-81' },
+];
 
 interface FormApi {
   form: {
@@ -132,6 +136,7 @@ describe('VehicleForm — Detran passo 1', () => {
           useValue: { load: loadCompany },
         },
         { provide: FleetActivationService, useValue: { markHasVehicles: vi.fn(), skip: vi.fn() } },
+        { provide: OwnersService, useValue: { list: () => of(OWNERS), quickCreate: vi.fn() } },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -163,11 +168,11 @@ describe('VehicleForm — Detran passo 1', () => {
     });
   }
 
-  function typeOwnerDocument(value: string): void {
-    const input = el<HTMLInputElement>('[data-owner-document]');
-    expect(input).not.toBeNull();
-    input!.value = value;
-    input!.dispatchEvent(new Event('input'));
+  function pickOwner(id: string): void {
+    const select = el<HTMLSelectElement>('[data-owner-select]');
+    expect(select).not.toBeNull();
+    select!.value = id;
+    select!.dispatchEvent(new Event('change'));
     fixture.detectChanges();
   }
 
@@ -277,17 +282,7 @@ describe('VehicleForm — Detran passo 1', () => {
       expect(other.className).toContain('border-edge-field');
     });
 
-    it('depois de gravar, o documento sai do campo: um retry não o reenvia', async () => {
-      await setup({ create: of(storedVehicle({ id: 'veh-new' })) });
-      pickThirdParty();
-      typeOwnerDocument(VALID_CPF);
-      fillRequired();
-      api().submit();
-      expect(create).toHaveBeenCalledTimes(1);
-      expect(api().form.controls['ownerDocument'].value).toBe('');
-    });
-
-    it('"Da minha empresa" vem marcado, diz o documento usado, e o campo do dono fica fechado', async () => {
+    it('"Da minha empresa" vem marcado, diz o documento usado, e o proprietário fica fechado', async () => {
       await setup({});
       const radios = fixture.nativeElement.querySelectorAll(
         '[data-document-owner] input[type="radio"]',
@@ -295,67 +290,57 @@ describe('VehicleForm — Detran passo 1', () => {
       expect(radios[0].checked).toBe(true);
       expect(radios[1].checked).toBe(false);
       expect(fixture.nativeElement.textContent).toContain('Usa o CNPJ da Locadora Exemplo');
-      expect(el('[data-owner-document]')).toBeNull();
+      expect(el('[data-owner-select]')).toBeNull();
     });
 
-    it('POST leva a UF e "da minha empresa", sem documento de terceiro', async () => {
+    it('POST leva a UF e "da minha empresa", sem proprietário nem documento', async () => {
       await setup({});
       fillRequired();
       api().submit();
       const payload = create.mock.calls[0][0] as CreateVehicleRequest;
       expect(payload.plateUf).toBe('SP');
       expect(payload.documentOwnerIsCompany).toBe(true);
+      expect('ownerId' in payload).toBe(false);
       expect('ownerDocument' in payload).toBe(false);
     });
 
-    it('"De outra pessoa": abre o campo, mascara e manda o documento sem máscara', async () => {
+    it('"De outra pessoa": escolhe o proprietário e o POST leva o id, nunca um documento solto', async () => {
       await setup({});
       pickThirdParty();
-      typeOwnerDocument(VALID_CPF);
-      expect(el<HTMLInputElement>('[data-owner-document]')!.value).toBe('529.982.247-25');
+      const labels = Array.from(el<HTMLSelectElement>('[data-owner-select]')!.options).map((o) =>
+        o.textContent?.trim(),
+      );
+      expect(labels).toContain('Antônio Ribeiro · CPF ***.***.**X-56');
+      pickOwner('own-2');
 
       fillRequired();
       api().submit();
       const payload = create.mock.calls[0][0] as CreateVehicleRequest;
       expect(payload.documentOwnerIsCompany).toBe(false);
-      expect(payload.ownerDocument).toBe(VALID_CPF);
+      expect(payload.ownerId).toBe('own-2');
+      expect('ownerDocument' in payload).toBe(false);
     });
 
-    it('CNPJ com dígito certo passa; dígito errado não salva e mostra o erro', async () => {
-      await setup({});
-      pickThirdParty();
-      typeOwnerDocument('11222333000182');
-      fillRequired();
-      api().submit();
-      fixture.detectChanges();
-      expect(create).not.toHaveBeenCalled();
-      expect(fixture.nativeElement.textContent).toContain('Documento inválido.');
-
-      typeOwnerDocument(VALID_CNPJ);
-      api().submit();
-      expect((create.mock.calls[0][0] as CreateVehicleRequest).ownerDocument).toBe(VALID_CNPJ);
-    });
-
-    it('terceiro sem documento salva assim mesmo (o carro fica com o chip)', async () => {
+    it('terceiro sem proprietário salva assim mesmo (o carro fica com o chip)', async () => {
       await setup({});
       pickThirdParty();
       fillRequired();
       api().submit();
       const payload = create.mock.calls[0][0] as CreateVehicleRequest;
       expect(payload.documentOwnerIsCompany).toBe(false);
-      expect('ownerDocument' in payload).toBe(false);
+      expect('ownerId' in payload).toBe(false);
     });
 
-    it('voltar para "Da minha empresa" descarta um documento inválido meio digitado', async () => {
+    it('voltar para "Da minha empresa" descarta o proprietário escolhido', async () => {
       await setup({});
       pickThirdParty();
-      typeOwnerDocument('123');
+      pickOwner('own-1');
       api().onOwnerChoice('COMPANY');
       fixture.detectChanges();
       fillRequired();
       api().submit();
       expect(create).toHaveBeenCalledTimes(1);
-      expect('ownerDocument' in (create.mock.calls[0][0] as CreateVehicleRequest)).toBe(false);
+      expect('ownerId' in (create.mock.calls[0][0] as CreateVehicleRequest)).toBe(false);
     });
 
     it('UF sem endereço e sem escolha fica fora do POST', async () => {
@@ -369,17 +354,22 @@ describe('VehicleForm — Detran passo 1', () => {
       await setup({});
       pickThirdParty();
       expect(el('[data-plate-uf]')!.className).not.toMatch(/\btext-(xs|sm)\b/);
-      expect(el('[data-owner-document]')!.className).not.toMatch(/\btext-(xs|sm)\b/);
+      expect(el('[data-owner-select]')!.className).not.toMatch(/\btext-(xs|sm)\b/);
     });
   });
 
   describe('edição', () => {
-    it('mostra o gravado: UF, terceiro marcado e o mascarado só como ajuda (campo vazio)', async () => {
+    it('carro antigo com documento avulso: continua valendo, mascarado só como ajuda', async () => {
       await setup({ editing: true });
       expect(el<HTMLSelectElement>('[data-plate-uf]')!.value).toBe('SP');
-      const input = el<HTMLInputElement>('[data-owner-document]')!;
-      expect(input.value).toBe('');
-      expect(fixture.nativeElement.textContent).toContain('Já informado: ***.***.**X-25');
+      expect(el<HTMLSelectElement>('[data-owner-select]')!.value).toBe('');
+      expect(fixture.nativeElement.textContent).toContain('Documento já informado: ***.***.**X-25');
+    });
+
+    it('carro com proprietário: vem escolhido, sem o aviso do avulso', async () => {
+      await setup({ editing: true, vehicle: storedVehicle({ ownerId: 'own-1' }) });
+      expect(el<HTMLSelectElement>('[data-owner-select]')!.value).toBe('own-1');
+      expect(fixture.nativeElement.textContent).not.toContain('Documento já informado');
     });
 
     it('falha ao ler a empresa na edição também fica quieta', async () => {
@@ -398,7 +388,7 @@ describe('VehicleForm — Detran passo 1', () => {
       expect(radios.length).toBe(2);
       expect(Array.from(radios).every((r) => r.disabled)).toBe(true);
       expect(el<HTMLSelectElement>('[data-plate-uf]')!.disabled).toBe(true);
-      expect(el<HTMLInputElement>('[data-owner-document]')!.disabled).toBe(true);
+      expect(el<HTMLSelectElement>('[data-owner-select]')!.disabled).toBe(true);
 
       api().onOwnerChoice('COMPANY');
       fixture.detectChanges();
@@ -417,6 +407,7 @@ describe('VehicleForm — Detran passo 1', () => {
       expect('plateUf' in payload).toBe(false);
       expect('documentOwnerIsCompany' in payload).toBe(false);
       expect('ownerDocument' in payload).toBe(false);
+      expect('ownerId' in payload).toBe(false);
       expect(JSON.stringify(payload)).not.toContain('***');
     });
 
@@ -432,13 +423,20 @@ describe('VehicleForm — Detran passo 1', () => {
       expect((update.mock.calls[1][1] as UpdateVehicleRequest).plateUf).toBe('');
     });
 
-    it('documento novo digitado vai sem máscara; o mascarado nunca', async () => {
+    it('proprietário escolhido na edição vai como id; o mascarado nunca', async () => {
       await setup({ editing: true });
-      typeOwnerDocument(VALID_CNPJ);
+      pickOwner('own-1');
       api().submit();
       const payload = update.mock.calls[0][1] as UpdateVehicleRequest;
-      expect(payload.ownerDocument).toBe(VALID_CNPJ);
+      expect(payload.ownerId).toBe('own-1');
+      expect('ownerDocument' in payload).toBe(false);
       expect('documentOwnerIsCompany' in payload).toBe(false);
+    });
+
+    it('o mesmo proprietário de antes não vai de novo no PUT', async () => {
+      await setup({ editing: true, vehicle: storedVehicle({ ownerId: 'own-1' }) });
+      api().submit();
+      expect('ownerId' in (update.mock.calls[0][1] as UpdateVehicleRequest)).toBe(false);
     });
 
     it('voltar para "Da minha empresa" manda documentOwnerIsCompany=true e nenhum documento', async () => {

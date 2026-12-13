@@ -548,30 +548,11 @@
             </fieldset>
 
             @if (ownerChoice() === 'THIRD_PARTY') {
-              <app-form-field
-                class="mt-4"
-                label="CPF ou CNPJ do dono do carro"
-                controlId="veiculo-owner-document"
-                [control]="form.controls.ownerDocument"
-                [messages]="ownerDocumentMessages"
-                [hint]="ownerDocumentHint()"
-              >
-                <input
-                  appFieldControl
-                  data-owner-document
-                  formControlName="ownerDocument"
-                  type="text"
-                  inputmode="text"
-                  autocomplete="off"
-                  autocapitalize="characters"
-                  spellcheck="false"
-                  maxlength="18"
-                  [placeholder]="ownerDocumentMasked() ?? 'Digite o CPF ou o CNPJ'"
-                  (input)="onOwnerDocumentInput($event)"
-                  class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tracking-wider tabular-nums
-                         uppercase placeholder:normal-case placeholder:tracking-normal
-                         focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60" />
-              </app-form-field>
+              <app-vehicle-owner-picker
+                [control]="form.controls.ownerId"
+                [legacyMasked]="ownerDocumentMasked()"
+                [disabled]="sold()"
+              />
             }
           </div>
         </div>
