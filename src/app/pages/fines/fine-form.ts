@@ -42,7 +42,7 @@ import { DriverListItem } from '../../types/driver.types';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PlatePipe } from '../../pipes/plate.pipe';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
-import { FineRentalField } from './fine-rental-field';
+import { FineRentalField, FineRentalMode } from './fine-rental-field';
 import { FineOriginCard } from './fine-origin-card';
 
 const SEVERITY_VALUES: FineSeverity[] = ['LEVE', 'MEDIA', 'GRAVE', 'GRAVISSIMA'];
@@ -137,16 +137,38 @@ export class FineForm implements OnInit {
       : '';
   });
 
-  /** Sugestão aplicada: o motorista acompanha, a não ser que o usuário já o tenha escolhido. */
-  protected onRentalSuggested(sug: FineRentalSuggestion): void {
+  /** De onde veio o aluguel do campo: decide o que o PUT/POST manda (`rentalChange`). */
+  private rentalMode: FineRentalMode = 'server';
+  /**
+   * O motorista que o PRÓPRIO formulário pôs (sugestão ou aluguel escolhido). Enquanto o
+   * campo ainda tem esse valor, ele é do formulário e acompanha a próxima sugestão — inclusive
+   * voltando a vazio. Escolhido à mão (outro valor), fica.
+   */
+  private autoDriverId: string | null = null;
+
+  protected onRentalSuggested(sug: FineRentalSuggestion | null): void {
     this.suggestion.set(sug);
-    const driver = this.form.controls.driverId;
-    if (sug.driverId && !driver.dirty) driver.setValue(sug.driverId);
+    this.followDriver(sug?.driverId ?? null);
   }
 
   /** O usuário trocou o aluguel: o motorista passa a ser o desse aluguel. */
   protected onRentalPicked(rental: FineRentalSummary | null): void {
-    if (rental?.driverId) this.form.controls.driverId.setValue(rental.driverId);
+    if (rental?.driverId) {
+      this.form.controls.driverId.setValue(rental.driverId);
+      this.autoDriverId = rental.driverId;
+    }
+  }
+
+  protected onRentalMode(mode: FineRentalMode): void {
+    this.rentalMode = mode;
+  }
+
+  private followDriver(next: string | null): void {
+    const driver = this.form.controls.driverId;
+    const ownedByForm = driver.value === '' || driver.value === this.autoDriverId;
+    if (!ownedByForm) return;
+    driver.setValue(next ?? '');
+    this.autoDriverId = next;
   }
 
   ngOnInit(): void {
@@ -285,6 +307,7 @@ export class FineForm implements OnInit {
         paidDate: raw.paidDate || null,
         notes: raw.notes?.trim() || null,
         paidBy: raw.paidBy,
+        // Vazio = o servidor decide pela data (o mesmo que a sugestão faria).
         ...(raw.rentalId ? { rentalId: raw.rentalId } : {}),
       };
       this.finesService.create(payload).subscribe({
@@ -295,12 +318,18 @@ export class FineForm implements OnInit {
   }
 
   /**
-   * Edição (FEAT-0592): aluguel escolhido = `rentalId`; vazio com vínculo gravado =
-   * `unlinkRental`; vazio sem vínculo = nada (o servidor mantém, ou religa pela data nova).
+   * Edição (FEAT-0592). Só a escolha do usuário e a sugestão aplicada viram `rentalId`;
+   * "Sem aluguel" escolhido com vínculo gravado vira `unlinkRental`. O vínculo intocado, uma
+   * sugestão que falhou e a importada sem hora não mandam nada: o servidor mantém ou religa
+   * pela data (e desliga a importada sem hora, a mesma regra do `FineRentalResolver`).
    */
   private rentalChange(rentalId: string): Pick<UpdateFineRequest, 'rentalId' | 'unlinkRental'> {
-    if (rentalId) return { rentalId };
-    return this.saved()?.rentalId ? { unlinkRental: true } : {};
+    if (this.rentalMode === 'user') {
+      if (rentalId) return { rentalId };
+      return this.saved()?.rentalId ? { unlinkRental: true } : {};
+    }
+    if (this.rentalMode === 'suggested' && rentalId) return { rentalId };
+    return {};
   }
 
   private onSaved(id: string): void {

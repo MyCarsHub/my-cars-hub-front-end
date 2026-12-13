@@ -91,12 +91,22 @@ describe('FinesList — chips de status, folha Filtros e origem (FEAT-0596)', ()
     const chips = Array.from(
       host(fixture).querySelectorAll<HTMLButtonElement>('[aria-label="Filtrar por status"] [role="radio"]'),
     );
-    expect(chips.map((c) => c.textContent?.trim())).toEqual(['Todas', 'Em aberto', 'Pagas', 'Recorridas']);
+    // "Canceladas" continua alcançável: a tela antiga listava as canceladas.
+    expect(chips.map((c) => c.textContent?.trim())).toEqual([
+      'Todas',
+      'Em aberto',
+      'Pagas',
+      'Recorridas',
+      'Canceladas',
+    ]);
     expect(chips[0].getAttribute('aria-checked')).toBe('true');
 
     chips[3].click();
     fixture.detectChanges();
     expect(lastCall()).toMatchObject({ status: 'CONTESTED', page: 0 });
+    chips[4].click();
+    fixture.detectChanges();
+    expect(lastCall()).toMatchObject({ status: 'CANCELED', page: 0 });
   });
 
   it('a folha Filtros só recarrega no Aplicar e o botão conta os filtros ativos', async () => {

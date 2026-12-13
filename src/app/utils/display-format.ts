@@ -154,3 +154,10 @@ export function formatPlate(
   if (options.hyphen !== false && p.length === 7 && !p.includes('-')) return `${p.slice(0, 3)}-${p.slice(3)}`;
   return p || (options.empty ?? '—');
 }
+
+/** CEP "00000-000" quando tem 8 dígitos; senão, devolve o que veio. Display-only. */
+export function formatCep(cep: string | null | undefined): string {
+  const raw = cep ?? '';
+  const d = raw.replace(/\D/g, '');
+  return d.length === 8 ? `${d.slice(0, 5)}-${d.slice(5)}` : raw;
+}

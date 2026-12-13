@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FineForm } from './fine-form';
@@ -41,6 +41,13 @@ const SINGLE: FineRentalSuggestion = {
   rentalId: 'rent-a',
   driverId: 'drv-a',
   candidates: [RENTAL_A],
+};
+const NONE: FineRentalSuggestion = { match: 'NONE', rentalId: null, driverId: null, candidates: [] };
+const SINGLE_B: FineRentalSuggestion = {
+  match: 'SINGLE',
+  rentalId: 'rent-b',
+  driverId: 'drv-b',
+  candidates: [RENTAL_B],
 };
 const AMBIGUOUS: FineRentalSuggestion = {
   match: 'AMBIGUOUS',
@@ -93,11 +100,16 @@ describe('FineForm — aluguel e motorista ligados (FEAT-0596)', () => {
   let update: ReturnType<typeof vi.fn>;
   let rentalSuggestion: ReturnType<typeof vi.fn>;
 
-  async function setup(routeId: string | null, suggestion: FineRentalSuggestion): Promise<void> {
+  async function setup(
+    routeId: string | null,
+    suggestion: FineRentalSuggestion | ((vehicleId: string, at: string) => Observable<FineRentalSuggestion>),
+    saved: Fine = SAVED,
+  ): Promise<void> {
     TestBed.resetTestingModule();
     create = vi.fn().mockReturnValue(of({ id: 'fine-nova' }));
     update = vi.fn().mockReturnValue(of({ id: 'fine-1' }));
-    rentalSuggestion = vi.fn().mockReturnValue(of(suggestion));
+    rentalSuggestion =
+      typeof suggestion === 'function' ? vi.fn(suggestion) : vi.fn().mockReturnValue(of(suggestion));
     const page = (content: unknown[]) => of({ content, total: content.length, page: 0, size: 500 });
     await TestBed.configureTestingModule({
       imports: [FineForm],
@@ -107,7 +119,7 @@ describe('FineForm — aluguel e motorista ligados (FEAT-0596)', () => {
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => routeId } } } },
         {
           provide: FinesService,
-          useValue: { getOne: vi.fn().mockReturnValue(of(SAVED)), create, update, rentalSuggestion },
+          useValue: { getOne: vi.fn().mockReturnValue(of(saved)), create, update, rentalSuggestion },
         },
         { provide: VehiclesService, useValue: { list: vi.fn().mockReturnValue(page([])) } },
         { provide: DriverService, useValue: { list: vi.fn().mockReturnValue(page(DRIVERS)) } },
@@ -208,7 +220,8 @@ describe('FineForm — aluguel e motorista ligados (FEAT-0596)', () => {
 
     api().submit();
     const payload = update.mock.calls[0][1];
-    expect(payload.rentalId).toBe('rent-a');
+    // Nada mudou: o servidor mantém o vínculo gravado ("ausente mantém").
+    expect('rentalId' in payload).toBe(false);
     expect(payload.unlinkRental).toBeUndefined();
   });
 
@@ -226,5 +239,122 @@ describe('FineForm — aluguel e motorista ligados (FEAT-0596)', () => {
     const payload = update.mock.calls[0][1];
     expect(payload.unlinkRental).toBe(true);
     expect('rentalId' in payload).toBe(false);
+  });
+
+  it('SINGLE → NONE (outra hora): o motorista que a sugestão pôs volta a vazio', async () => {
+    await setup(null, (_v, at) => of(at.startsWith('2026-12-02T14:37') ? SINGLE : NONE));
+    fillRequired();
+    fixture.detectChanges();
+    await settle();
+    expect(api().form.controls['driverId'].value).toBe('drv-a');
+
+    api().form.patchValue({ infractionDate: '2026-12-20T09:00' });
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+
+    expect(api().form.controls['rentalId'].value).toBe('');
+    expect(api().form.controls['driverId'].value).toBe('');
+    api().submit();
+    const payload = create.mock.calls[0][0];
+    expect('rentalId' in payload).toBe(false);
+    expect(payload.driverId).toBeNull();
+  });
+
+  it('SINGLE → outro carro: aluguel e motorista passam a ser os do outro carro', async () => {
+    await setup(null, (vehicleId) => of(vehicleId === 'veh-1' ? SINGLE : SINGLE_B));
+    fillRequired();
+    fixture.detectChanges();
+    await settle();
+
+    api().form.patchValue({ vehicleId: 'veh-2' });
+    fixture.detectChanges();
+    await settle();
+
+    expect(api().form.controls['rentalId'].value).toBe('rent-b');
+    expect(api().form.controls['driverId'].value).toBe('drv-b');
+  });
+
+  it('carro trocado e a sugestão falha: nada do carro anterior fica no formulário', async () => {
+    await setup(null, (vehicleId) =>
+      vehicleId === 'veh-1' ? of(SINGLE) : throwError(() => new Error('500')),
+    );
+    fillRequired();
+    fixture.detectChanges();
+    await settle();
+
+    api().form.patchValue({ vehicleId: 'veh-2' });
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+
+    expect(api().form.controls['rentalId'].value).toBe('');
+    expect(api().form.controls['driverId'].value).toBe('');
+    expect(text()).toContain('Não deu para sugerir o aluguel agora');
+  });
+
+  it('motorista escolhido à mão sobrevive à troca de carro', async () => {
+    await setup(null, (vehicleId) => of(vehicleId === 'veh-1' ? SINGLE : NONE));
+    fillRequired();
+    fixture.detectChanges();
+    await settle();
+    api().form.controls['driverId'].setValue('drv-b');
+    api().form.controls['driverId'].markAsDirty();
+
+    api().form.patchValue({ vehicleId: 'veh-2' });
+    fixture.detectChanges();
+    await settle();
+
+    expect(api().form.controls['driverId'].value).toBe('drv-b');
+  });
+
+  it('edição: data nova e a sugestão falha → não manda rentalId (o servidor religa)', async () => {
+    let calls = 0;
+    await setup('fine-1', () => (calls++ === 0 ? of(AMBIGUOUS) : throwError(() => new Error('500'))));
+    fixture.detectChanges();
+    await settle();
+
+    api().form.patchValue({ infractionDate: '2026-12-05T10:00' });
+    fixture.detectChanges();
+    await settle();
+    api().submit();
+
+    const payload = update.mock.calls[0][1];
+    expect('rentalId' in payload).toBe(false);
+    expect(payload.unlinkRental).toBeUndefined();
+  });
+
+  it('edição de multa importada com hora 00:00: não re-sugere nem manda rentalId', async () => {
+    await setup('fine-1', AMBIGUOUS);
+    fixture.detectChanges();
+    await settle();
+    const before = rentalSuggestion.mock.calls.length;
+
+    api().form.patchValue({ infractionDate: '2026-12-05T00:00' });
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+
+    expect(rentalSuggestion.mock.calls.length).toBe(before);
+    expect(text()).toContain('Multa importada só com a data');
+    api().submit();
+    const payload = update.mock.calls[0][1];
+    expect('rentalId' in payload).toBe(false);
+    expect(payload.unlinkRental).toBeUndefined();
+  });
+
+  it('edição de multa MANUAL com hora 00:00 re-sugere normalmente', async () => {
+    await setup('fine-1', SINGLE, { ...SAVED, source: 'MANUAL' });
+    fixture.detectChanges();
+    await settle();
+    const before = rentalSuggestion.mock.calls.length;
+
+    api().form.patchValue({ infractionDate: '2026-12-05T00:00' });
+    fixture.detectChanges();
+    await settle();
+
+    expect(rentalSuggestion.mock.calls.length).toBe(before + 1);
+    api().submit();
+    expect(update.mock.calls[0][1]).toMatchObject({ rentalId: 'rent-a' });
   });
 });

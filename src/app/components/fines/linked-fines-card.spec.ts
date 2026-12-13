@@ -42,10 +42,12 @@ const PAID: FineListItem = {
 describe('LinkedFinesCard (FEAT-0596)', () => {
   let query: ReturnType<typeof vi.fn>;
   let vehicles: ReturnType<typeof vi.fn>;
+  let pageList: ReturnType<typeof vi.fn>;
 
   async function mount(inputs: Record<string, string>, result = of({ content: [AUTO, PAID], total: 2 })) {
     TestBed.resetTestingModule();
     query = vi.fn().mockReturnValue(result);
+    pageList = vi.fn();
     vehicles = vi.fn().mockReturnValue(
       of({ content: [{ id: 'v-1', plate: 'RTA2C81' }, { id: 'v-2', plate: 'FQH7J12' }] }),
     );
@@ -53,7 +55,7 @@ describe('LinkedFinesCard (FEAT-0596)', () => {
       imports: [LinkedFinesCard],
       providers: [
         provideRouter([]),
-        { provide: FinesService, useValue: { query, list: vi.fn() } },
+        { provide: FinesService, useValue: { query, list: pageList } },
         { provide: VehiclesService, useValue: { list: vehicles } },
       ],
     }).compileComponents();
@@ -71,6 +73,8 @@ describe('LinkedFinesCard (FEAT-0596)', () => {
     const el = await mount({ rentalId: 'r-1', vehiclePlate: 'RTA-2C81' });
     expect(query).toHaveBeenCalledWith(expect.objectContaining({ rentalId: 'r-1', size: 10 }));
     expect(vehicles).not.toHaveBeenCalled();
+    // A seção nunca usa o `list()` com estado: a página Multas fica como o usuário deixou.
+    expect(pageList).not.toHaveBeenCalled();
     expect(el.textContent).toContain('Multas do período');
     const rows = Array.from(el.querySelectorAll<HTMLAnchorElement>('a[data-linked-fine]'));
     expect(rows[0].getAttribute('href')).toBe('/multas/f-1');
@@ -80,9 +84,16 @@ describe('LinkedFinesCard (FEAT-0596)', () => {
     expect(rows[1].textContent).not.toContain('achada na consulta');
   });
 
+  it('placa "—" (carro ainda não carregou) conta como ausente: busca as placas', async () => {
+    const el = await mount({ rentalId: 'r-1', vehiclePlate: '—' });
+    expect(vehicles).toHaveBeenCalled();
+    expect(el.querySelector('a[data-linked-fine]')?.textContent).toContain('RTA-2C81 · 02/12');
+  });
+
   it('motorista: "Multas" filtra pelo motorista e diz o aluguel de cada uma', async () => {
     const el = await mount({ driverId: 'd-1' });
     expect(query).toHaveBeenCalledWith(expect.objectContaining({ driverId: 'd-1' }));
+    expect(pageList).not.toHaveBeenCalled();
     expect(el.querySelector('h2')?.textContent?.trim()).toBe('Multas');
     const rows = Array.from(el.querySelectorAll('a[data-linked-fine]'));
     expect(rows[0].textContent).toContain('RTA-2C81 · 02/12 · Aluguel de 28/11 a 12/12');

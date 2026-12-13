@@ -80,11 +80,17 @@ type LoadState =
 export class LinkedFinesCard {
   private readonly finesService = inject(FinesService);
   private readonly vehiclesService = inject(VehiclesService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly rentalId = input<string | null>(null);
   readonly driverId = input<string | null>(null);
   /** Placa do carro do aluguel; sem ela (motorista), a seção busca as placas da frota. */
   readonly vehiclePlate = input<string | null>(null);
+  /** O detalhe do aluguel usa '—' enquanto o carro não carregou: é o mesmo que ausente. */
+  private readonly knownPlate = computed(() => {
+    const p = (this.vehiclePlate() ?? '').trim();
+    return p && p !== '—' ? formatPlate(p) : null;
+  });
 
   protected readonly state = signal<LoadState>({ kind: 'loading' });
   private readonly plates = signal<ReadonlyMap<string, string>>(new Map());
@@ -114,7 +120,6 @@ export class LinkedFinesCard {
   });
 
   constructor() {
-    const destroyRef = inject(DestroyRef);
     toObservable(this.filters)
       .pipe(
         switchMap((filters) => {
@@ -129,11 +134,11 @@ export class LinkedFinesCard {
             catchError(() => of<LoadState>({ kind: 'failed' })),
           );
         }),
-        takeUntilDestroyed(destroyRef),
+        takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((state) => {
         this.state.set(state);
-        if (!this.vehiclePlate() && state.kind === 'done' && state.items.length > 0) {
+        if (!this.knownPlate() && state.kind === 'done' && state.items.length > 0) {
           this.loadPlates();
         }
       });
@@ -142,19 +147,22 @@ export class LinkedFinesCard {
   /** Motorista: as multas podem ser de carros diferentes; a linha começa pela placa. */
   private loadPlates(): void {
     if (this.plates().size > 0) return;
-    this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).subscribe({
-      next: (res) => {
-        const m = new Map<string, string>();
-        for (const v of res.content ?? []) m.set(v.id, formatPlate(v.plate));
-        this.plates.set(m);
-      },
-      error: () => this.plates.set(new Map()),
-    });
+    this.vehiclesService
+      .list({ size: 500, sort: 'plate_asc' })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => {
+          const m = new Map<string, string>();
+          for (const v of res.content ?? []) m.set(v.id, formatPlate(v.plate));
+          this.plates.set(m);
+        },
+        error: () => this.plates.set(new Map()),
+      });
   }
 
   /** "RTA-2C81 · 02/12 · achada na consulta" ou "RTA-2C81 · 02/12 · Aluguel de 28/11 a 12/12". */
   protected line(f: FineListItem): string {
-    const plate = this.vehiclePlate() ? formatPlate(this.vehiclePlate()) : this.plates().get(f.vehicleId);
+    const plate = this.knownPlate() ?? this.plates().get(f.vehicleId);
     const parts = [plate, shortDate(f.infractionDate)];
     if (this.rentalId()) {
       if (isAutoFine(f)) parts.push('achada na consulta');

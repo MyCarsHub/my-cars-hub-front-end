@@ -38,12 +38,14 @@ import { VehicleListItem } from '../../types/vehicle.types';
 import { formatPlate, formatVehicleLabel } from '../../utils/display-format';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 
-/** Chips de status da prancha (13/12): o resto dos filtros mora na folha "Filtros". */
+/** Chips de status (prancha de 13/12 + Canceladas): o resto mora na folha "Filtros". */
 const STATUS_CHIPS: readonly FilterChipOption<FineStatus | ''>[] = [
   { value: '', label: 'Todas' },
   { value: 'PENDING', label: 'Em aberto' },
   { value: 'PAID', label: 'Pagas' },
   { value: 'CONTESTED', label: 'Recorridas' },
+  // Fora da prancha, mas a tela antiga listava as canceladas: não se perde a capacidade.
+  { value: 'CANCELED', label: 'Canceladas' },
 ];
 
 const SEVERITY_CHIPS: readonly FilterChipOption<FineSeverity | ''>[] = FINE_SEVERITY_OPTIONS.map(

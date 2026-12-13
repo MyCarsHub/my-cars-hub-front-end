@@ -603,7 +603,7 @@ export class AdminCompanyDetail implements OnInit, OnDestroy {
         title: 'Multas',
         metrics: [
           countMetric('Total', ops.fines.total),
-          countMetric('Pendentes', ops.fines.pendingTotal),
+          countMetric('Em aberto', ops.fines.pendingTotal),
           moneyMetric('Valor', ops.fines.amountCents, 'exclui canceladas'),
         ],
       },

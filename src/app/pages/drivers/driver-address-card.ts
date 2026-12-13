@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { AddressPayload } from '../../types/driver.types';
+import { formatCep } from '../../utils/display-format';
 
 /**
  * Card "Endereço" do detalhe do motorista. Saiu do `driver-detail.html` (FEAT-0596), que
@@ -33,9 +34,5 @@ import { AddressPayload } from '../../types/driver.types';
 export class DriverAddressCard {
   readonly address = input<AddressPayload | null>(null);
 
-  protected readonly cep = computed(() => {
-    const raw = this.address()?.cep ?? '';
-    const d = raw.replace(/\D/g, '');
-    return d.length === 8 ? `${d.slice(0, 5)}-${d.slice(5)}` : raw;
-  });
+  protected readonly cep = computed(() => formatCep(this.address()?.cep));
 }

@@ -28,8 +28,8 @@ import { BottomSheet } from '../bottom-sheet/bottom-sheet';
       @if (count() > 0) {
         <span
           data-filter-count
-          class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-primary-500
-                 text-white text-[10px] font-semibold flex items-center justify-center"
+          class="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-primary-500
+                 text-white text-xs font-bold leading-none flex items-center justify-center"
           aria-hidden="true"
         >
           {{ count() }}

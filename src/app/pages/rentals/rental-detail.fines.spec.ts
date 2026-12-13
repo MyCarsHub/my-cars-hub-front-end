@@ -58,8 +58,8 @@ const FINE = {
   rentalId: RENTAL_ID,
 };
 
-function signInAsOwner(): void {
-  const payload = { role: 'OWNER', exp: Math.floor(Date.now() / 1000) + 3600 };
+function signInAs(role: 'OWNER' | 'DRIVER'): void {
+  const payload = { role, exp: Math.floor(Date.now() / 1000) + 3600 };
   const b64 = btoa(JSON.stringify(payload)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   sessionStorage.setItem('token', `header.${b64}.signature`);
 }
@@ -76,9 +76,7 @@ describe('RentalDetail — Multas do período (FEAT-0596)', () => {
     TestBed.resetTestingModule();
   });
 
-  it('lista as multas ligadas ao aluguel, cada uma abrindo o próprio detalhe', async () => {
-    sessionStorage.clear();
-    signInAsOwner();
+  function configure(): void {
     TestBed.configureTestingModule({
       imports: [RentalDetail],
       providers: [
@@ -98,11 +96,22 @@ describe('RentalDetail — Multas do período (FEAT-0596)', () => {
         },
       ],
     });
+  }
+
+  async function mount(role: 'OWNER' | 'DRIVER') {
+    sessionStorage.clear();
+    signInAs(role);
+    configure();
     const fixture = TestBed.createComponent(RentalDetail);
     const http = TestBed.inject(HttpTestingController);
     await settle(fixture);
     http.expectOne(`${environment.apiUrl}/rentals/${RENTAL_ID}`).flush(RENTAL);
     await settle(fixture);
+    return { fixture, http };
+  }
+
+  it('lista as multas ligadas ao aluguel, cada uma abrindo o próprio detalhe', async () => {
+    const { fixture, http } = await mount('OWNER');
 
     const finesReq = http.expectOne(
       (r) => r.url === `${environment.apiUrl}/fines` && r.params.get('rentalId') === RENTAL_ID,
@@ -121,5 +130,16 @@ describe('RentalDetail — Multas do período (FEAT-0596)', () => {
     expect(row.textContent).toContain('achada na consulta');
     // O card Período, agora filho, continua com início, fim e total.
     expect(host.querySelector('app-rental-period-card')?.textContent).toContain('14 dia(s)');
+  });
+
+  it('motorista (token DRIVER): sem a seção e sem chamar /fines', async () => {
+    const { fixture, http } = await mount('DRIVER');
+    for (const req of http.match((r) => !r.url.startsWith(`${environment.apiUrl}/fines`))) {
+      req.flush(req.request.url.includes('signature') ? null : []);
+    }
+    await settle(fixture);
+
+    http.expectNone((r) => r.url.startsWith(`${environment.apiUrl}/fines`));
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-linked-fines-card')).toBeNull();
   });
 });

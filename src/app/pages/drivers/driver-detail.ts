@@ -29,7 +29,7 @@ import { driverStatusMeta, rentalStatusMeta } from '../../utils/status-maps';
 import { RentalService } from '../rentals/rental.service';
 import { RentalListItemDto } from '../../types/rental.types';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
-import { formatPersonName } from '../../utils/display-format';
+import { formatCep, formatPersonName } from '../../utils/display-format';
 import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
 import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-next-step';
 
@@ -404,11 +404,6 @@ export class DriverDetail implements OnInit {
     return phone ?? '—';
   }
 
-  protected formatCep(cep: string): string {
-    const d = (cep ?? '').replace(/\D/g, '');
-    return d.length === 8 ? `${d.slice(0,5)}-${d.slice(5)}` : cep;
-  }
-
   protected fullAddress(): string {
     const a = this.driver()?.address;
     if (!a) return '—';
@@ -417,6 +412,6 @@ export class DriverDetail implements OnInit {
       a.number ? `, ${a.number}` : '',
       a.complement ? ` — ${a.complement}` : '',
     ].join('');
-    return `${parts} · ${a.district} · ${a.city}/${a.uf} · CEP ${this.formatCep(a.cep)}`;
+    return `${parts} · ${a.district} · ${a.city}/${a.uf} · CEP ${formatCep(a.cep)}`;
   }
 }

@@ -48,6 +48,8 @@
             [drivers]="drivers()"
             [current]="savedRental()"
             [isEdit]="isEdit()"
+            [source]="saved()?.source"
+            (modeChange)="onRentalMode($event)"
             (suggested)="onRentalSuggested($event)"
             (picked)="onRentalPicked($event)"
           />

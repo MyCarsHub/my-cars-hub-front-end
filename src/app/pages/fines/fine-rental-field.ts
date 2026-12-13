@@ -14,9 +14,9 @@ import { catchError, debounceTime, distinctUntilChanged, filter, of, switchMap, 
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { FinesService } from '../../services/fines.service';
 import { DriverListItem } from '../../types/driver.types';
-import { FineRentalSuggestion, FineRentalSummary } from '../../types/fine.types';
+import { FineRentalSuggestion, FineRentalSummary, FineSource } from '../../types/fine.types';
 import { formatPersonName } from '../../utils/display-format';
-import { rentalPeriodLabel } from '../../utils/fine-display';
+import { isAutoFine, rentalPeriodLabel } from '../../utils/fine-display';
 
 /** Chave do pedido de sugestão: só pergunta de novo quando o carro ou a hora mudam. */
 interface SuggestionKey {
@@ -24,9 +24,23 @@ interface SuggestionKey {
   readonly at: string;
 }
 
+/**
+ * De onde veio o valor do campo — decide o que o formulário manda ao servidor:
+ * - `saved`: o vínculo gravado, intocado (edição) → nada; o servidor mantém.
+ * - `server`: sem sugestão aplicável (falhou, importada só com data) → nada; o servidor
+ *   liga pela data, ou desliga quando a data não tem hora.
+ * - `suggested`: a sugestão do servidor → o aluguel sugerido, se houver.
+ * - `user`: escolha do usuário → o aluguel escolhido, ou desfazer o vínculo.
+ */
+export type FineRentalMode = 'saved' | 'server' | 'suggested' | 'user';
+
+/** Marca de "não pergunte": multa importada, editada para uma data sem hora. */
+const DATE_ONLY = 'DATE_ONLY' as const;
+
 type SuggestionState =
   | { readonly kind: 'idle' }
   | { readonly kind: 'loading' }
+  | { readonly kind: 'dateOnly' }
   | { readonly kind: 'done'; readonly suggestion: FineRentalSuggestion }
   | { readonly kind: 'failed' };
 
@@ -82,16 +96,25 @@ export class FineRentalField {
   /** Edição: o aluguel gravado, que entra nas opções mesmo fora da sugestão. */
   readonly current = input<FineRentalSummary | null>(null);
   readonly isEdit = input(false);
+  /** Edição: a origem gravada (V187). Importada + hora 00:00 = o servidor não religa. */
+  readonly source = input<FineSource | null | undefined>(null);
 
-  /** A sugestão aplicada; o formulário pré-seleciona o motorista com ela. */
-  readonly suggested = output<FineRentalSuggestion>();
+  /**
+   * A sugestão que passou a valer, ou `null` quando nenhuma vale (carro/hora mudaram, falha,
+   * importada sem hora): o formulário troca o motorista que ELE mesmo tinha posto.
+   */
+  readonly suggested = output<FineRentalSuggestion | null>();
   /** O usuário escolheu um aluguel: o motorista acompanha a escolha. */
   readonly picked = output<FineRentalSummary | null>();
+  /** De onde veio o valor atual (ver `FineRentalMode`). */
+  readonly modeChange = output<FineRentalMode>();
 
   protected readonly state = signal<SuggestionState>({ kind: 'idle' });
+  private readonly mode = signal<FineRentalMode>('server');
   /** O usuário mexeu no campo: a sugestão seguinte não passa por cima. */
   private readonly touchedByUser = signal(false);
-  private firstAnswer = true;
+  /** Edição: a primeira chave é a da multa gravada e não troca nada. */
+  private savedKeyPending = true;
 
   private readonly key = computed<SuggestionKey | null>(() => {
     const vehicleId = this.vehicleId();
@@ -122,6 +145,12 @@ export class FineRentalField {
 
   protected readonly hint = computed(() => {
     const s = this.state();
+    if (s.kind === 'dateOnly') {
+      return 'Multa importada só com a data, sem a hora: o aluguel não é ligado sozinho. Escolha, se souber.';
+    }
+    if (this.mode() === 'saved' && this.control().value) {
+      return 'O aluguel gravado nesta multa. Dá para trocar.';
+    }
     if (s.kind === 'idle') return 'Escolha o veículo e a data da infração para achar o aluguel.';
     if (s.kind === 'loading') return 'Procurando quem estava com o carro na data…';
     if (s.kind === 'failed') return 'Não deu para sugerir o aluguel agora. Escolha, se souber.';
@@ -144,42 +173,68 @@ export class FineRentalField {
         debounceTime(250),
         filter(() => alive),
         distinctUntilChanged((a, b) => a?.vehicleId === b?.vehicleId && a?.at === b?.at),
-        tap((k) => {
-          // Carro ou hora novos: a escolha anterior pode nem valer mais, então re-sugere.
-          this.touchedByUser.set(false);
-          this.state.set(k ? { kind: 'loading' } : { kind: 'idle' });
+        tap((k) => this.onKey(k)),
+        switchMap((k) => {
+          if (!k) return of(null);
+          if (this.state().kind === 'dateOnly') return of(DATE_ONLY);
+          return this.finesService
+            .rentalSuggestion(k.vehicleId, k.at)
+            .pipe(catchError(() => of(null)));
         }),
-        switchMap((k) =>
-          k
-            ? this.finesService.rentalSuggestion(k.vehicleId, k.at).pipe(
-                catchError(() => of(null)),
-              )
-            : of(null),
-        ),
         takeUntilDestroyed(destroyRef),
       )
       .subscribe((suggestion) => this.onAnswer(suggestion));
   }
 
-  private onAnswer(suggestion: FineRentalSuggestion | null): void {
+  /**
+   * Carro ou hora novos. Na edição, a primeira chave é a da multa gravada: fica tudo. Depois
+   * disso, a escolha anterior pode nem valer mais — o campo esvazia até a resposta, e o
+   * motorista que a sugestão tinha posto sai junto.
+   */
+  private onKey(k: SuggestionKey | null): void {
+    if (!k) {
+      this.state.set({ kind: 'idle' });
+      return;
+    }
+    if (this.isEdit() && this.savedKeyPending) {
+      this.savedKeyPending = false;
+      this.setMode('saved');
+      this.state.set({ kind: 'loading' });
+      return;
+    }
+    this.touchedByUser.set(false);
+    this.control().setValue('');
+    this.setMode('server');
+    this.suggested.emit(null);
+    const importedDateOnly = this.isEdit() && isAutoFine({ source: this.source() }) && k.at.slice(11, 16) === '00:00';
+    this.state.set(importedDateOnly ? { kind: 'dateOnly' } : { kind: 'loading' });
+  }
+
+  private onAnswer(answer: FineRentalSuggestion | typeof DATE_ONLY | null): void {
     if (!this.key()) {
       this.state.set({ kind: 'idle' });
       return;
     }
-    if (!suggestion) {
+    if (answer === DATE_ONLY) return;
+    if (!answer) {
       this.state.set({ kind: 'failed' });
       return;
     }
-    this.state.set({ kind: 'done', suggestion });
-    const keepSaved = this.isEdit() && this.firstAnswer;
-    this.firstAnswer = false;
-    if (keepSaved || this.touchedByUser()) return;
-    this.control().setValue(suggestion.match === 'SINGLE' ? (suggestion.rentalId ?? '') : '');
-    this.suggested.emit(suggestion);
+    this.state.set({ kind: 'done', suggestion: answer });
+    if (this.mode() === 'saved' || this.touchedByUser()) return;
+    this.control().setValue(answer.match === 'SINGLE' ? (answer.rentalId ?? '') : '');
+    this.setMode('suggested');
+    this.suggested.emit(answer);
+  }
+
+  private setMode(mode: FineRentalMode): void {
+    this.mode.set(mode);
+    this.modeChange.emit(mode);
   }
 
   protected onPicked(): void {
     this.touchedByUser.set(true);
+    this.setMode('user');
     const id = this.control().value;
     this.picked.emit(this.options().find((r) => r.id === id) ?? null);
   }
