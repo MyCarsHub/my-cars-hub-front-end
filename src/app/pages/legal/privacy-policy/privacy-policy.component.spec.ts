@@ -318,7 +318,7 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
   }
 
   it('PT: data da revisão', async () => {
-    expect(await visit('pt')).toContain('Última atualização: 2026-12-12');
+    expect(await visit('pt')).toContain('Última atualização: 2026-12-13');
   });
 
   it('PT: roteiro de fotos real (carro 18, moto 12 + 2 opcionais)', async () => {
@@ -333,6 +333,8 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
     expect(text).toContain('Direct Data');
     expect(text).toContain('placa e RENAVAM');
     expect(text).toContain('Nenhum CPF ou CNPJ é enviado');
+    // O provedor recebe só PLACA e RENAVAM (DirectDataFineLookupProvider): a UF não vai.
+    expect(text).not.toContain('UF da placa');
   });
 
   it('PT: proprietários, com a locadora controladora e o MyCarsHub operador', async () => {
@@ -360,13 +362,14 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
 
   it('EN: the same facts', async () => {
     const text = await visit('en');
-    expect(text).toContain('Last updated: 2026-12-12');
+    expect(text).toContain('Last updated: 2026-12-13');
     expect(text).not.toContain('14 standardized angles');
     expect(text).toContain('18 required photos for cars');
     expect(text).toContain('12 required and 2 optional for motorcycles');
     expect(text).toContain('Direct Data');
     expect(text).toContain('plate and RENAVAM');
     expect(text).toContain('No CPF or CNPJ is sent');
+    expect(text).not.toContain("plate's state");
     expect(text).toContain('Vehicle owners');
     expect(text).toContain('the rental company is the controller and MyCarsHub acts as processor');
     expect(text).not.toContain('sa-east-1');
