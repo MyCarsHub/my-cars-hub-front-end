@@ -1,3 +1,5 @@
+import { LicenseCategory } from '../../types/driver.types';
+
 export interface OnboardingData {
   name?: string;
   cpf?: string;
@@ -33,3 +35,16 @@ export interface OnboardingStepPayload {
  * readable by anything that still reasons in the old numbering.
  */
 export const ACCOUNT_STEP = 3;
+
+/**
+ * Motorista independente — corpo de `POST /onboarding/driver/finish` (passo "Seus dados").
+ * CPF e telefone vão só com dígitos; a validade da CNH em `AAAA-MM-DD`.
+ */
+export interface DriverOnboardingPayload {
+  name: string;
+  cpf: string;
+  phone: string;
+  licenseNumber: string;
+  licenseCategory: LicenseCategory;
+  licenseExpiry: string;
+}
