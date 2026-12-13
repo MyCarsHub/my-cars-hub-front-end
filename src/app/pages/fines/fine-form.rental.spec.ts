@@ -357,4 +357,52 @@ describe('FineForm — aluguel e motorista ligados (FEAT-0596)', () => {
     api().submit();
     expect(update.mock.calls[0][1]).toMatchObject({ rentalId: 'rent-a' });
   });
+
+  it('edição só das observações de multa importada com segundos: data e vínculo intactos', async () => {
+    await setup('fine-1', AMBIGUOUS, { ...SAVED, infractionDate: '2026-12-02T14:37:22' });
+    fixture.detectChanges();
+    await settle();
+
+    api().form.patchValue({ notes: 'Recurso enviado' });
+    api().submit();
+
+    const payload = update.mock.calls[0][1];
+    // O campo mostra 14:37, mas o servidor recebe os segundos de volta: não é data nova.
+    expect(payload.infractionDate).toBe('2026-12-02T14:37:22');
+    expect('rentalId' in payload).toBe(false);
+    expect(payload.unlinkRental).toBeUndefined();
+  });
+
+  it('edição: data muda e volta à gravada → o aluguel gravado volta, sem mandar nada', async () => {
+    await setup('fine-1', () => of(NONE));
+    fixture.detectChanges();
+    await settle();
+
+    api().form.patchValue({ infractionDate: '2026-12-20T09:00' });
+    fixture.detectChanges();
+    await settle();
+    expect(api().form.controls['rentalId'].value).toBe('');
+
+    api().form.patchValue({ infractionDate: '2026-12-02T14:37' });
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+
+    expect(api().form.controls['rentalId'].value).toBe('rent-a');
+    expect(text()).toContain('O aluguel gravado nesta multa');
+    api().submit();
+    const payload = update.mock.calls[0][1];
+    expect('rentalId' in payload).toBe(false);
+    expect(payload.unlinkRental).toBeUndefined();
+  });
+
+  it('edição sem aluguel gravado e com UM aluguel na data: a dica diz que o sugerido está na lista', async () => {
+    await setup('fine-1', SINGLE, { ...SAVED, rentalId: null, rental: null });
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+
+    expect(api().form.controls['rentalId'].value).toBe('');
+    expect(text()).toContain('Nenhum aluguel salvo; o sugerido está na lista.');
+  });
 });

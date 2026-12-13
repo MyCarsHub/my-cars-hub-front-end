@@ -275,7 +275,7 @@ export class FineForm implements OnInit {
         driverId: raw.driverId || null,
         infractionCode: raw.infractionCode?.trim() || null,
         description: raw.description.trim(),
-        infractionDate: this.inputDateTimeToIso(raw.infractionDate),
+        infractionDate: this.infractionDateToSave(raw.infractionDate),
         location: raw.location?.trim() || null,
         amountCents,
         points: this.pointsToSave(raw.points ?? null, raw.severity),
@@ -356,6 +356,17 @@ export class FineForm implements OnInit {
     if (!iso) return '';
     // slice to minute precision
     return iso.length >= 16 ? iso.slice(0, 16) : iso;
+  }
+
+  /**
+   * Edição: o campo mostra só até o minuto, mas a multa importada pode ter segundos
+   * ("14:37:22"). Se o minuto que o usuário vê não mudou, devolve a data GRAVADA — senão o
+   * servidor enxerga data nova e religa o aluguel (perdendo uma escolha feita no AMBIGUOUS).
+   */
+  private infractionDateToSave(value: string): string {
+    const stored = this.saved()?.infractionDate;
+    if (stored && this.isoToInputDateTime(stored) === value) return stored;
+    return this.inputDateTimeToIso(value);
   }
 
   /** datetime-local returns yyyy-MM-ddTHH:mm → add ':00' for backend LocalDateTime. */

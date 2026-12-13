@@ -115,6 +115,8 @@ export class FineRentalField {
   private readonly touchedByUser = signal(false);
   /** Edição: a primeira chave é a da multa gravada e não troca nada. */
   private savedKeyPending = true;
+  /** Edição: carro e hora da multa gravada; voltar a eles devolve o vínculo gravado. */
+  private savedKey: SuggestionKey | null = null;
 
   private readonly key = computed<SuggestionKey | null>(() => {
     const vehicleId = this.vehicleId();
@@ -150,6 +152,9 @@ export class FineRentalField {
     }
     if (this.mode() === 'saved' && this.control().value) {
       return 'O aluguel gravado nesta multa. Dá para trocar.';
+    }
+    if (this.mode() === 'saved' && s.kind === 'done' && s.suggestion.match === 'SINGLE') {
+      return 'Nenhum aluguel salvo; o sugerido está na lista.';
     }
     if (s.kind === 'idle') return 'Escolha o veículo e a data da infração para achar o aluguel.';
     if (s.kind === 'loading') return 'Procurando quem estava com o carro na data…';
@@ -198,6 +203,12 @@ export class FineRentalField {
     }
     if (this.isEdit() && this.savedKeyPending) {
       this.savedKeyPending = false;
+      this.savedKey = k;
+    }
+    if (this.savedKey && k.vehicleId === this.savedKey.vehicleId && k.at === this.savedKey.at) {
+      // A multa gravada (ou a volta a ela): o vínculo gravado vale e nada é mandado.
+      this.touchedByUser.set(false);
+      this.control().setValue(this.current()?.id ?? '');
       this.setMode('saved');
       this.state.set({ kind: 'loading' });
       return;
