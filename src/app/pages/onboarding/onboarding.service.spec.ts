@@ -252,3 +252,67 @@ describe('OnboardingService.finish — origem de aquisição', () => {
     expect(acquisition.clear).not.toHaveBeenCalled();
   });
 });
+
+describe('OnboardingService.finishDriver — motorista independente', () => {
+  let httpPost: ReturnType<typeof vi.fn>;
+  let acquisition: { payload: ReturnType<typeof vi.fn>; clear: ReturnType<typeof vi.fn> };
+  let session: { setOnboardingCompleted: ReturnType<typeof vi.fn> };
+  let service: OnboardingService;
+
+  const payload = {
+    name: 'Marcos Silva',
+    cpf: '52998224725',
+    phone: '11988887777',
+    licenseNumber: 'A1B2C3D4E5F',
+    licenseCategory: 'B' as const,
+    licenseExpiry: '2030-05-10',
+  };
+
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+    httpPost = vi.fn().mockReturnValue(
+      of({ message: 'ok', token: 'jwt', companyId: 'p1', companyName: 'Marcos Silva', role: 'DRIVER' }),
+    );
+    acquisition = { payload: vi.fn().mockReturnValue(null), clear: vi.fn() };
+    session = { setOnboardingCompleted: vi.fn() };
+    TestBed.configureTestingModule({
+      providers: [
+        OnboardingService,
+        { provide: HttpClient, useValue: { get: vi.fn(), post: httpPost } },
+        { provide: SessionService, useValue: session },
+        { provide: AcquisitionSourceService, useValue: acquisition },
+      ],
+    });
+    service = TestBed.inject(OnboardingService);
+  });
+
+  it('manda os dados para /onboarding/driver/finish e marca o onboarding como feito', () => {
+    service.finishDriver(payload).subscribe();
+
+    const [url, body] = httpPost.mock.calls[0];
+    expect(url).toMatch(/\/onboarding\/driver\/finish$/);
+    expect(body).toEqual(payload);
+    expect(session.setOnboardingCompleted).toHaveBeenCalledWith(true);
+  });
+
+  it('leva a origem de aquisição junto e limpa depois do sucesso', () => {
+    const origin = { source: 'tiktok', medium: 'bio', campaign: null, ref: null, firstSeenAt: null };
+    acquisition.payload.mockReturnValue(origin);
+
+    service.finishDriver(payload).subscribe();
+
+    expect(httpPost.mock.calls[0][1]).toEqual({ ...payload, acquisition: origin });
+    expect(acquisition.clear).toHaveBeenCalled();
+  });
+
+  it('409 (já tem conta de motorista) chega à tela, sem marcar nada', () => {
+    httpPost.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    let status = 0;
+
+    service.finishDriver(payload).subscribe({ error: (e: HttpErrorResponse) => (status = e.status) });
+
+    expect(status).toBe(409);
+    expect(session.setOnboardingCompleted).not.toHaveBeenCalled();
+    expect(service.loading()).toBe(false);
+  });
+});

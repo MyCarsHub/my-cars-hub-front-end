@@ -18,6 +18,7 @@ import { BillingAccessService } from '../../services/billing-access.service';
 import { SERVER_ERROR_KEY } from '../../services/validation-messages';
 import type { OnboardingData, OnboardingState } from './onboarding.types';
 import { PlanIntentService } from '../../services/plan-intent.service';
+import { FeatureFlagsService } from '../../services/feature-flags.service';
 import type { AccessStatus } from '../../types/billing-access.types';
 
 const CNPJ = '12345678000195';
@@ -33,6 +34,13 @@ const VALID: OnboardingData = {
 };
 
 const FINISH_OK = { token: 'jwt', companyId: 'c-1', companyName: 'Locadora Alfa', role: 'OWNER' };
+const FINISH_DRIVER_OK = {
+  message: 'Conta de motorista criada.',
+  token: 'jwt-driver',
+  companyId: 'p-1',
+  companyName: 'Marcos Silva',
+  role: 'DRIVER',
+};
 
 interface Options {
   data?: OnboardingData;
@@ -41,6 +49,8 @@ interface Options {
   sessionName?: string | null;
   intent?: string | null;
   accessStatus?: AccessStatus | null;
+  /** Liberação `INDEPENDENT_DRIVER` (a escolha do primeiro acesso). */
+  independentDriver?: boolean;
 }
 
 /**
@@ -53,6 +63,8 @@ function render(options: Options = {}) {
   const checkingCnpj = signal(false);
   const saveStep = vi.fn().mockReturnValue(of({ step: 3, isCompleted: false, data }));
   const finish = vi.fn().mockReturnValue(of(FINISH_OK));
+  const finishDriver = vi.fn().mockReturnValue(of(FINISH_DRIVER_OK));
+  const applyFinishResponse = vi.fn();
   const checkCnpjAvailability = vi.fn().mockReturnValue(of({ available: true }));
   const consume = vi.fn().mockReturnValue(options.intent ?? null);
   const skip = vi.fn();
@@ -91,13 +103,14 @@ function render(options: Options = {}) {
             .mockReturnValue(of({ step: 1, isCompleted: false, data } as OnboardingState)),
           saveStep,
           finish,
+          finishDriver,
           checkCnpjAvailability,
         },
       },
       {
         provide: AuthService,
         useValue: {
-          applyFinishResponse: vi.fn(),
+          applyFinishResponse,
           hydrateSession: vi.fn().mockReturnValue(of(void 0)),
           getMe,
           logout,
@@ -115,6 +128,10 @@ function render(options: Options = {}) {
       { provide: FleetActivationService, useValue: { skip, markHasVehicles: vi.fn() } },
       { provide: PlanIntentService, useValue: { consume } },
       { provide: BillingAccessService, useValue: { status, invalidate, load } },
+      {
+        provide: FeatureFlagsService,
+        useValue: { independentDriver: signal(options.independentDriver ?? false) },
+      },
     ],
   });
 
@@ -135,6 +152,8 @@ function render(options: Options = {}) {
     checkingCnpj,
     saveStep,
     finish,
+    finishDriver,
+    applyFinishResponse,
     checkCnpjAvailability,
     consume,
     skip,
@@ -472,5 +491,126 @@ describe('OnboardingContainer — plano escolhido na landing (FIX-0291)', () => 
   /** `consume()` LE E APAGA: uma segunda chamada devolveria `null` no meio do fluxo. */
   it('consome a intencao UMA vez por montagem', () => {
     expect(render({ intent: 'STARTER' }).consume).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * Motorista independente (fase 1, canvas "Motorista independente" v2 de 11/12): com a liberação,
+ * o primeiro acesso pergunta "Dono de locadora ou Motorista" antes de qualquer passo.
+ */
+describe('OnboardingContainer — motorista independente', () => {
+  function fillDriverForm(r: Rendered): void {
+    const set = (id: string, value: string) => {
+      const el = r.host.querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`)!;
+      el.value = value;
+      el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input'));
+    };
+    set('obd-name', 'Marcos Silva');
+    set('obd-cpf', '529.982.247-25');
+    set('obd-phone', '(11) 98888-7777');
+    set('obd-cnh', 'A1B2C3D4E5F');
+    set('obd-cnh-category', 'B');
+    set('obd-cnh-expiry', '2030-05-10');
+    r.fixture.detectChanges();
+  }
+
+  function chooseDriver(r: Rendered): void {
+    r.host.querySelector<HTMLButtonElement>('[data-choose="driver"]')!.click();
+    r.fixture.detectChanges();
+    vi.runAllTimers();
+    r.fixture.detectChanges();
+  }
+
+  it('sem a liberação, nada muda: abre direto o formulário da locadora', () => {
+    const r = render();
+    expect(r.host.querySelector('app-step-choose')).toBeNull();
+    expect(r.host.querySelector('app-step-account')).not.toBeNull();
+    expect(r.host.querySelector('[data-onboarding-back]')).toBeNull();
+  });
+
+  it('com a liberação, começa pela escolha, sem barra de passos e sem rodapé', () => {
+    const r = render({ independentDriver: true });
+    expect(r.host.querySelector('app-step-choose')).not.toBeNull();
+    expect(r.host.querySelector('app-onboarding-path-bar')).toBeNull();
+    expect(r.host.querySelector('[data-onboarding-create]')).toBeNull();
+  });
+
+  it('"Sou dono de locadora" segue o caminho de 4 passos, com "Voltar"', () => {
+    const r = render({ independentDriver: true });
+    r.host.querySelector<HTMLButtonElement>('[data-choose="rental"]')!.click();
+    r.fixture.detectChanges();
+    expect(r.host.querySelector('app-step-account')).not.toBeNull();
+    expect(squash(r.host.querySelector('app-onboarding-path-bar')?.textContent)).toContain('Passo 1 de 4');
+
+    r.host.querySelector<HTMLButtonElement>('[data-onboarding-back]')!.click();
+    r.fixture.detectChanges();
+    expect(r.host.querySelector('app-step-choose')).not.toBeNull();
+  });
+
+  it('"Sou motorista" abre "Seus dados" no Passo 1 de 2, sem a linha do teste da locadora', () => {
+    const r = render({ independentDriver: true });
+    chooseDriver(r);
+    expect(r.host.querySelector('app-step-driver-account')).not.toBeNull();
+    const bar = squash(r.host.querySelector('app-onboarding-path-bar')?.textContent);
+    expect(bar).toContain('Seus dados');
+    expect(bar).toContain('Passo 1 de 2');
+    expect(r.host.querySelector('[data-trial-line]')).toBeNull();
+  });
+
+  it('com campo faltando, não chama nada', () => {
+    const r = render({ independentDriver: true });
+    chooseDriver(r);
+    createAccount(r);
+    expect(r.finishDriver).not.toHaveBeenCalled();
+    expect(r.finish).not.toHaveBeenCalled();
+  });
+
+  it('"Criar conta" cria a conta de motorista, grava a sessão e mostra a conta pronta', () => {
+    const r = render({ independentDriver: true });
+    chooseDriver(r);
+    fillDriverForm(r);
+    createAccount(r);
+
+    expect(r.finishDriver).toHaveBeenCalledWith({
+      name: 'Marcos Silva',
+      cpf: '52998224725',
+      phone: '11988887777',
+      licenseNumber: 'A1B2C3D4E5F',
+      licenseCategory: 'B',
+      licenseExpiry: '2030-05-10',
+    });
+    expect(r.saveStep).not.toHaveBeenCalled();
+    expect(r.finish).not.toHaveBeenCalled();
+    expect(r.applyFinishResponse).toHaveBeenCalledWith(FINISH_DRIVER_OK);
+    expect(r.host.querySelector('app-step-driver-done')).not.toBeNull();
+    expect(squash(r.host.querySelector('app-onboarding-path-bar')?.textContent)).toContain('Passo 2 de 2');
+  });
+
+  it('"Ir para o meu painel" vai para a casa do motorista', () => {
+    const r = render({ independentDriver: true });
+    chooseDriver(r);
+    fillDriverForm(r);
+    createAccount(r);
+    r.host.querySelector<HTMLButtonElement>('[data-driver-done]')!.click();
+    expect(r.navigateByUrl).toHaveBeenCalledWith('/meu-painel', { replaceUrl: true });
+  });
+
+  it('409 "já tem conta de motorista" aparece na tela e não avança', () => {
+    const r = render({ independentDriver: true });
+    r.finishDriver.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { message: 'Você já tem uma conta de motorista.' },
+          }),
+      ),
+    );
+    chooseDriver(r);
+    fillDriverForm(r);
+    createAccount(r);
+
+    expect(alertText(r)).toContain('Você já tem uma conta de motorista.');
+    expect(r.host.querySelector('app-step-driver-done')).toBeNull();
   });
 });

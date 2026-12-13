@@ -34,14 +34,18 @@
       }
 
       @if (loaded()) {
+      <!-- A escolha (motorista independente) vem antes de qualquer passo: sem barra. -->
+      @if (phase() !== 'choose') {
       <app-onboarding-path-bar
         variant="onboarding"
+        [segmentCount]="journeyTotal()"
         [step]="journeyStep()"
         [leading]="journeyTitle()"
         [trailing]="journeyLabel()"
         [label]="journeyLabel()"
         [valueText]="journeyText()"
       />
+      }
       } @else {
       <!-- Progress bar skeleton: the same 4 parts as the bar it stands for -->
       <div class="flex gap-1.5 mb-5">
@@ -90,6 +94,22 @@
 
       @if (loaded()) {
       @switch (phase()) {
+      @case ('choose') {
+      <div class="step-animate-forward">
+        <app-step-choose (choose)="onChooseKind($event)" />
+      </div>
+      }
+      @case ('driver') {
+      <div class="step-animate-forward">
+        <app-step-driver-account [googleName]="googleName()"
+          (formChange)="onDriverFormChange($event)" (isValid)="onStepValidityChange($event)" />
+      </div>
+      }
+      @case ('driverDone') {
+      <div class="step-animate-forward">
+        <app-step-driver-done (done)="onDriverDone()" />
+      </div>
+      }
       @case ('account') {
       <div class="step-animate-forward">
         <app-step-account [initialData]="formData()" [googleName]="googleName()"
@@ -108,9 +128,11 @@
 
     <!-- Footer of the form: the trial, why the button is blocked, and "Criar conta".
          The welcome screen has its own actions and no footer. -->
-    @if (phase() === 'account') {
+    @if (phase() === 'account' || phase() === 'driver') {
     <div class="px-5 sm:px-8 py-4 sm:py-5">
+      @if (phase() === 'account') {
       <app-onboarding-trial-line class="mb-3" [until]="trial().until" [vehicles]="trial().vehicles" />
+      }
 
       @if (nextBlockedReason(); as blockedReason) {
       <p id="onboarding-next-hint" class="text-xs text-gray-500 dark:text-fg-subtle mb-3" aria-live="polite">
@@ -119,6 +141,16 @@
       }
 
       <div class="flex items-center justify-end gap-2">
+        @if (canGoBackToChoose()) {
+        <button type="button" data-onboarding-back
+          class="mr-auto min-h-11 px-3 rounded-lg text-sm font-medium text-gray-600 dark:text-fg-muted
+                 hover:text-gray-900 dark:hover:text-fg-body hover:bg-gray-100 dark:hover:bg-surface-sunken transition-colors
+                 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 dark:focus-visible:ring-neutral-500
+                 disabled:opacity-40"
+          [disabled]="busy()" (click)="onBackToChoose()">
+          Voltar
+        </button>
+        }
         <button type="button" data-onboarding-create
           class="flex items-center gap-2 min-h-11 px-5 py-2.5 rounded-lg text-sm font-semibold
                  text-white transition-all duration-200 focus:outline-none
@@ -126,7 +158,7 @@
           [class]="stepValid() && !busy() && loaded()
             ? 'bg-primary-500 hover:bg-primary-600 shadow-sm'
             : 'bg-neutral-600 cursor-not-allowed'"
-          [disabled]="busy() || !loaded()" (click)="onCreateAccount()" [attr.aria-busy]="busy()"
+          [disabled]="busy() || !loaded()" (click)="phase() === 'driver' ? onCreateDriverAccount() : onCreateAccount()" [attr.aria-busy]="busy()"
           [attr.aria-disabled]="!stepValid() || busy() || !loaded()"
           [attr.aria-describedby]="nextBlockedReason() ? 'onboarding-next-hint' : null">
           {{ nextLabel() }}

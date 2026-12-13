@@ -24,6 +24,25 @@ export function onboardingStepText(step: number): string {
 }
 
 /**
+ * O caminho do motorista independente (fase 1, canvas "Motorista independente" v2 de 11/12):
+ * "Seus dados" e a conta pronta. Carro, multas e plano entram nas fases 2 e 3 e alongam esta
+ * lista, sem mexer no caminho da locadora acima.
+ */
+export const DRIVER_ONBOARDING_STEPS = ['Seus dados', 'Conta pronta'] as const;
+
+export const DRIVER_ONBOARDING_TOTAL = DRIVER_ONBOARDING_STEPS.length;
+
+/** "Passo 1 de 2". `step` começa em 1. */
+export function driverOnboardingStepLabel(step: number): string {
+  return `Passo ${step} de ${DRIVER_ONBOARDING_TOTAL}`;
+}
+
+/** "Passo 1 de 2: Seus dados" (o texto acessível da barra). */
+export function driverOnboardingStepText(step: number): string {
+  return `${driverOnboardingStepLabel(step)}: ${DRIVER_ONBOARDING_STEPS[step - 1]}`;
+}
+
+/**
  * Chave do `history.state` que a tela de cadastro manda junto ao navegar para o detalhe depois
  * de salvar. Só com ela o detalhe pergunta pelo caminho e mostra o cartão de próximo passo: quem
  * abre o detalhe pela lista não vê cartão nem dispara requisição.

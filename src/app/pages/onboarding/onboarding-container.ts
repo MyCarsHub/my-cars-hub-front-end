@@ -16,15 +16,25 @@ import { Router } from '@angular/router';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { HttpErrorResponse } from '@angular/common/http';
 import { OnboardingService } from './onboarding.service';
-import { ACCOUNT_STEP, OnboardingData } from './onboarding.types';
+import { ACCOUNT_STEP, DriverOnboardingPayload, OnboardingData } from './onboarding.types';
 import { OnboardingPathBar } from '../../components/onboarding-path/onboarding-path-bar';
 import {
+  DRIVER_ONBOARDING_STEPS,
+  DRIVER_ONBOARDING_TOTAL,
+  driverOnboardingStepLabel,
+  driverOnboardingStepText,
   ONBOARDING_STEPS,
+  ONBOARDING_TOTAL,
   onboardingStepLabel,
   onboardingStepText,
 } from '../../components/onboarding-path/onboarding-path';
 import { StepAccount } from './components/step-account';
 import { StepWelcome, WelcomeDestination } from './components/step-welcome';
+import { AccountKindChoice, StepChoose } from './components/step-choose';
+import { StepDriverAccount } from './components/step-driver-account';
+import { StepDriverDone } from './components/step-driver-done';
+import { FeatureFlagsService } from '../../services/feature-flags.service';
+import { homeRouteForRole } from '../../utils/home-route';
 import { OnboardingTrialLine } from './components/trial-line';
 import { FleetActivationService } from '../../services/fleet-activation.service';
 import { AuthService } from '../../services/auth.service';
@@ -67,8 +77,13 @@ const PLAN_LABEL: Readonly<Record<PlanIntent, string>> = {
   SCALE: 'Scale',
 };
 
-/** `account` = Passo 1 de 4 (the form); `welcome` = the account exists, Passo 2 de 4 next. */
-type OnboardingPhase = 'account' | 'welcome';
+/**
+ * `account` = Passo 1 de 4 (the form); `welcome` = the account exists, Passo 2 de 4 next.
+ * Motorista independente (liberação `INDEPENDENT_DRIVER`): `choose` = "Dono de locadora ou
+ * Motorista", antes de qualquer passo; `driver` = "Seus dados" (Passo 1 de 2); `driverDone` = a
+ * conta de motorista existe (Passo 2 de 2).
+ */
+type OnboardingPhase = 'choose' | 'account' | 'welcome' | 'driver' | 'driverDone';
 
 /**
  * Onboarding as ONE screen (canvas "Onboarding: passos unificados (07/12)"): personal data
@@ -83,7 +98,16 @@ type OnboardingPhase = 'account' | 'welcome';
 @Component({
   selector: 'app-onboarding-container',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [OnboardingPathBar, StepAccount, StepWelcome, OnboardingTrialLine, AlertBanner],
+  imports: [
+    OnboardingPathBar,
+    StepAccount,
+    StepWelcome,
+    StepChoose,
+    StepDriverAccount,
+    StepDriverDone,
+    OnboardingTrialLine,
+    AlertBanner,
+  ],
   templateUrl: './onboarding-container.html',
   styleUrl: './onboarding-container.css',
   animations: [
@@ -122,17 +146,42 @@ export class OnboardingContainer implements OnInit {
   /** True once the initial GET /onboarding call has resolved */
   protected readonly loaded = signal(false);
 
-  protected readonly phase = signal<OnboardingPhase>('account');
+  private readonly flags = inject(FeatureFlagsService);
 
-  /** Position in the 4-step path: the form is step 1, the welcome screen announces step 2. */
-  protected readonly journeyStep = computed(() => (this.phase() === 'account' ? 1 : 2));
-  /** "Criar sua conta" / "Cadastrar o 1º carro": o nome do passo, da fonte única do caminho. */
-  protected readonly journeyTitle = computed(
-    () => ONBOARDING_STEPS[this.journeyStep() - 1] ?? ONBOARDING_STEPS[0],
+  /** Com a liberação, o primeiro acesso começa pela escolha; sem ela, direto no formulário. */
+  protected readonly phase = signal<OnboardingPhase>(
+    this.flags.independentDriver() ? 'choose' : 'account',
   );
-  /** "Passo 1 de 4". */
-  protected readonly journeyLabel = computed(() => onboardingStepLabel(this.journeyStep()));
-  protected readonly journeyText = computed(() => onboardingStepText(this.journeyStep()));
+
+  /** O caminho do motorista tem 2 passos; o da locadora, 4. */
+  protected readonly driverPath = computed(
+    () => this.phase() === 'driver' || this.phase() === 'driverDone',
+  );
+
+  /** Position in the path: the form is step 1, the next screen announces step 2. */
+  protected readonly journeyStep = computed(() =>
+    this.phase() === 'account' || this.phase() === 'driver' ? 1 : 2,
+  );
+  protected readonly journeyTotal = computed(() =>
+    this.driverPath() ? DRIVER_ONBOARDING_TOTAL : ONBOARDING_TOTAL,
+  );
+  /** "Criar sua conta" / "Seus dados": o nome do passo, da fonte única do caminho. */
+  protected readonly journeyTitle = computed(() =>
+    this.driverPath()
+      ? DRIVER_ONBOARDING_STEPS[this.journeyStep() - 1]
+      : (ONBOARDING_STEPS[this.journeyStep() - 1] ?? ONBOARDING_STEPS[0]),
+  );
+  /** "Passo 1 de 4" / "Passo 1 de 2". */
+  protected readonly journeyLabel = computed(() =>
+    this.driverPath()
+      ? driverOnboardingStepLabel(this.journeyStep())
+      : onboardingStepLabel(this.journeyStep()),
+  );
+  protected readonly journeyText = computed(() =>
+    this.driverPath()
+      ? driverOnboardingStepText(this.journeyStep())
+      : onboardingStepText(this.journeyStep()),
+  );
 
   /**
    * O plano que a pessoa escolheu na landing, consumido UMA vez na entrada.
@@ -166,6 +215,15 @@ export class OnboardingContainer implements OnInit {
   protected readonly stepValid = signal(false);
 
   private readonly stepAccountRef = viewChild(StepAccount);
+  private readonly stepDriverRef = viewChild(StepDriverAccount);
+
+  /** "Voltar" aparece nos formulários quando a pessoa chegou a eles pela escolha. */
+  protected readonly canGoBackToChoose = computed(
+    () => this.flags.independentDriver() && (this.phase() === 'account' || this.phase() === 'driver'),
+  );
+
+  /** O que o formulário do motorista emitiu por último. */
+  private readonly driverData = signal<DriverOnboardingPayload | null>(null);
 
   /**
    * Anything that must lock "Criar conta": the CNPJ check, the step save or the finish.
@@ -201,7 +259,7 @@ export class OnboardingContainer implements OnInit {
    * polite live region).
    */
   protected readonly nextBlockedReason = computed<string | null>(() => {
-    if (this.phase() !== 'account') return null;
+    if (this.phase() !== 'account' && this.phase() !== 'driver') return null;
     if (!this.loaded() || this.busy() || this.stepValid()) return null;
     return 'Preencha os campos obrigatórios para continuar.';
   });
@@ -263,6 +321,79 @@ export class OnboardingContainer implements OnInit {
 
   protected onStepValidityChange(valid: boolean): void {
     this.stepValid.set(valid);
+  }
+
+  /** "Sou dono de locadora" segue o caminho de sempre; "Sou motorista", o de 2 passos. */
+  protected onChooseKind(choice: AccountKindChoice): void {
+    this.stepValid.set(false);
+    this.actionError.set(null);
+    this.phase.set(choice === 'driver' ? 'driver' : 'account');
+    this.focusStepHeading();
+  }
+
+  /** Volta para a escolha, enquanto nada foi criado. */
+  protected onBackToChoose(): void {
+    if (this.busy()) return;
+    this.stepValid.set(false);
+    this.actionError.set(null);
+    this.phase.set('choose');
+    this.focusStepHeading();
+  }
+
+  protected onDriverFormChange(data: DriverOnboardingPayload): void {
+    this.driverData.set(data);
+  }
+
+  /**
+   * "Criar conta" do motorista: um `POST /onboarding/driver/finish` cria o espaço pessoal e
+   * devolve o token DRIVER nele. A sessão é gravada da resposta, como no `finish()` da locadora.
+   */
+  protected onCreateDriverAccount(): void {
+    if (this.busy()) return;
+    const data = this.driverData();
+    if (!this.stepValid() || !data) {
+      this.stepDriverRef()?.markAllTouched();
+      return;
+    }
+    this.actionError.set(null);
+    const form = this.stepDriverRef()?.form;
+    if (form) clearServerErrors(form);
+
+    this.svc
+      .finishDriver(data)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          this.authService.applyFinishResponse(response);
+          this.layoutStore.refreshTenants();
+          this.authService
+            .hydrateSession()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+              next: () => this.layoutStore.refreshTenants(),
+              error: (err: HttpErrorResponse) =>
+                this.logger.error('[onboarding] hydrateSession falhou após o cadastro do motorista', err, {
+                  source: 'onboarding.driverFinish.hydrateSession',
+                }),
+            });
+          this.phase.set('driverDone');
+          this.focusStepHeading();
+        },
+        error: (err: HttpErrorResponse) => {
+          const driverForm = this.stepDriverRef()?.form;
+          const fallback = 'Não foi possível criar sua conta de motorista. Tente novamente.';
+          if (!driverForm) {
+            this.actionError.set(this.apiErrors.messageFor(err, fallback));
+            return;
+          }
+          this.actionError.set(this.apiErrors.handleForm(err, driverForm, fallback).formMessage);
+        },
+      });
+  }
+
+  /** "Ir para o meu painel": a casa do papel DRIVER. */
+  protected onDriverDone(): void {
+    void this.router.navigateByUrl(homeRouteForRole('DRIVER'), { replaceUrl: true });
   }
 
   /** "Sair": the person can leave before creating anything. */
