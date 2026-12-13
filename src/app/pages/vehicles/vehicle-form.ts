@@ -114,13 +114,7 @@ import { intOf } from '../rentals/rental-wizard/wizard-format';
 import { CompanyContactService } from '../../services/company-contact.service';
 import { BR_UFS } from '../../utils/br-ufs';
 import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
-import {
-  applyMaskedDocumentInput,
-  documentCheckDigitValidator,
-  documentShapeValidator,
-  maskDocument,
-  normalizeDocument,
-} from '../../utils/document-mask';
+import { VehicleOwnerPicker } from '../../components/vehicle-owner-picker/vehicle-owner-picker';
 
 /** Detran passo 1 — as duas respostas de "Em nome de quem está o documento do carro?". */
 type DocumentOwnerChoice = 'COMPANY' | 'THIRD_PARTY';
@@ -244,6 +238,7 @@ function yearRangeValidator(group: AbstractControl): ValidationErrors | null {
     VehiclePhotoField,
     OnboardingPathBar,
     StatusChip,
+    VehicleOwnerPicker,
   ],
   templateUrl: './vehicle-form.html',
 })
@@ -378,10 +373,6 @@ export class VehicleForm implements OnInit {
   protected readonly renavamMessages: Readonly<Record<string, string>> = {
     pattern: 'RENAVAM deve ter entre 9 e 11 dígitos.',
   };
-  protected readonly ownerDocumentMessages: Readonly<Record<string, string>> = {
-    documentShape: 'Informe um CPF (11 dígitos) ou um CNPJ (14 caracteres).',
-    documentInvalid: 'Documento inválido. Confira os números digitados.',
-  };
 
   // ---- Detran passo 1: UF do emplacamento + dono do documento ------------
   protected readonly ufOptions = BR_UFS;
@@ -394,10 +385,11 @@ export class VehicleForm implements OnInit {
   /** O que está gravado no servidor (edição). O PUT só leva o que MUDOU. */
   private storedPlateUf = '';
   private storedOwnerIsCompany = true;
+  private storedOwnerId = '';
 
   /**
-   * Documento do dono como a leitura devolve: SEMPRE mascarado. Só aparece como ajuda —
-   * nunca volta no PUT (o back responde 400), e o campo vazio quer dizer "manter".
+   * Documento avulso de antes dos proprietários (V174), como a leitura devolve: SEMPRE
+   * mascarado e só quando o carro não tem proprietário. Continua valendo até escolherem um.
    */
   protected readonly ownerDocumentMasked = signal<string | null>(null);
 
@@ -624,7 +616,8 @@ export class VehicleForm implements OnInit {
       // o chip "Falta dado para consultar" na lista.
       plateUf: [''],
       documentOwnerIsCompany: [true],
-      ownerDocument: ['', [documentShapeValidator(), documentCheckDigitValidator()]],
+      // Proprietário cadastrado (V188): o documento do Detran vem dele. `''` = nenhum.
+      ownerId: [''],
     },
     { validators: [yearRangeValidator] },
   );
@@ -656,7 +649,7 @@ export class VehicleForm implements OnInit {
       {
         value: 'THIRD_PARTY',
         label: 'De outra pessoa ou empresa',
-        hint: 'Digite o CPF ou o CNPJ do dono',
+        hint: 'Escolha o proprietário cadastrado',
       },
     ];
   });
@@ -672,12 +665,6 @@ export class VehicleForm implements OnInit {
       : UF_FROM_CRLV_HINT;
   });
 
-  /** Edição com documento gravado: o campo vazio mantém o atual. */
-  protected readonly ownerDocumentHint = computed(() => {
-    const masked = this.ownerDocumentMasked();
-    const base = 'Usado só para consultar os débitos no Detran. Fica guardado com criptografia.';
-    return masked ? `Já informado: ${masked}. Deixe em branco para manter. ${base}` : base;
-  });
 
   protected readonly financingForm = this.fb.nonNullable.group({
     contractDate: ['', [Validators.required]],
@@ -783,15 +770,10 @@ export class VehicleForm implements OnInit {
     if (control.value === isCompany) return;
     control.setValue(isCompany);
     control.markAsDirty();
-    // O documento do terceiro só existe com "De outra pessoa ou empresa": um valor meio
-    // digitado (e inválido) não pode travar o salvar de quem voltou para a empresa.
-    if (isCompany) this.form.controls.ownerDocument.reset('');
+    // O proprietário só existe com "De outra pessoa ou empresa".
+    if (isCompany) this.form.controls.ownerId.reset('');
   }
 
-  protected onOwnerDocumentInput(event: Event): void {
-    if (this.sold()) return;
-    applyMaskedDocumentInput(event, this.form.controls.ownerDocument, maskDocument);
-  }
 
   // ---- Catálogo FIPE (FEAT-0084) ----------------------------------------
 
@@ -1124,8 +1106,7 @@ export class VehicleForm implements OnInit {
           fuel: (v.fuel ?? '') as VehicleFuel | '',
           plateUf: this.storedPlateUf,
           documentOwnerIsCompany: this.storedOwnerIsCompany,
-          // Nunca o mascarado: o campo vazio quer dizer "manter o documento gravado".
-          ownerDocument: '',
+          ownerId: v.ownerId ?? '',
         });
         this.legacyIpva = {
           amount: v.ipvaAmount ?? null,
@@ -1147,7 +1128,8 @@ export class VehicleForm implements OnInit {
   private rememberDetranFields(v: Vehicle): void {
     this.storedPlateUf = (v.plateUf ?? '').toUpperCase();
     this.storedOwnerIsCompany = v.documentOwnerIsCompany ?? true;
-    this.ownerDocumentMasked.set(v.ownerDocumentMasked ?? null);
+    this.storedOwnerId = v.ownerId ?? '';
+    this.ownerDocumentMasked.set(v.ownerId ? null : (v.ownerDocumentMasked ?? null));
   }
 
   /** Edição: traz as parcelas de todos os exercícios só para o resumo do card de IPVA. */
@@ -1472,7 +1454,7 @@ export class VehicleForm implements OnInit {
         ...commonPayload,
         ...(chassis !== this.storedChassis ? { chassis } : {}),
         ...(renavam !== this.storedRenavam ? { renavam } : {}),
-        ...this.detranUpdateFields(raw.plateUf, raw.documentOwnerIsCompany, raw.ownerDocument),
+        ...this.detranUpdateFields(raw.plateUf, raw.documentOwnerIsCompany, raw.ownerId),
       };
       const vehicleId = this.editingId()!; // isEdit() === true garante o id.
       this.saveChildren(this.vehiclesService.update(vehicleId, payload));
@@ -1481,7 +1463,7 @@ export class VehicleForm implements OnInit {
         ...commonPayload,
         chassis: raw.chassis?.trim() || null,
         renavam: raw.renavam?.trim() || null,
-        ...this.detranCreateFields(raw.plateUf, raw.documentOwnerIsCompany, raw.ownerDocument),
+        ...this.detranCreateFields(raw.plateUf, raw.documentOwnerIsCompany, raw.ownerId),
       };
       this.saveChildren(
         // O gate de ativação para de interceptar assim que o POST passa.
@@ -1495,37 +1477,35 @@ export class VehicleForm implements OnInit {
     }
   }
 
-  /** Cadastro: UF vazia e documento vazio ficam de fora (o carro salva com o chip). */
+  /** Cadastro: UF vazia e proprietário vazio ficam de fora (o carro salva com o chip). */
   private detranCreateFields(
     plateUf: string,
     ownerIsCompany: boolean,
-    ownerDocument: string,
-  ): Pick<CreateVehicleRequest, 'plateUf' | 'documentOwnerIsCompany' | 'ownerDocument'> {
-    const document = normalizeDocument(ownerDocument);
+    ownerId: string,
+  ): Pick<CreateVehicleRequest, 'plateUf' | 'documentOwnerIsCompany' | 'ownerId'> {
     return {
       ...(plateUf ? { plateUf } : {}),
       documentOwnerIsCompany: ownerIsCompany,
-      ...(!ownerIsCompany && document ? { ownerDocument: document } : {}),
+      ...(!ownerIsCompany && ownerId ? { ownerId } : {}),
     };
   }
 
   /**
    * Edição, na convenção de chassi/RENAVAM: só vai o que mudou. A UF apagada vai como
-   * `""` (limpa); o documento só vai quando a pessoa DIGITOU um novo — o mascarado da
-   * leitura nunca volta, e o campo vazio mantém o gravado.
+   * `""` (limpa); o proprietário só vai quando foi TROCADO. Nenhum documento solto vai mais:
+   * o avulso de antes fica gravado até alguém escolher um proprietário.
    */
   private detranUpdateFields(
     plateUf: string,
     ownerIsCompany: boolean,
-    ownerDocument: string,
-  ): Pick<UpdateVehicleRequest, 'plateUf' | 'documentOwnerIsCompany' | 'ownerDocument'> {
-    const document = normalizeDocument(ownerDocument);
+    ownerId: string,
+  ): Pick<UpdateVehicleRequest, 'plateUf' | 'documentOwnerIsCompany' | 'ownerId'> {
     return {
       ...(plateUf !== this.storedPlateUf ? { plateUf } : {}),
       ...(ownerIsCompany !== this.storedOwnerIsCompany
         ? { documentOwnerIsCompany: ownerIsCompany }
         : {}),
-      ...(!ownerIsCompany && document ? { ownerDocument: document } : {}),
+      ...(!ownerIsCompany && ownerId && ownerId !== this.storedOwnerId ? { ownerId } : {}),
     };
   }
 
@@ -1603,9 +1583,8 @@ export class VehicleForm implements OnInit {
           // não reenvia chassi/RENAVAM que não mudaram desde então.
           this.storedChassis = v.chassis ?? '';
           this.storedRenavam = v.renavam ?? '';
+          // Já gravado: um retry não reenvia o mesmo proprietário.
           this.rememberDetranFields(v);
-          // Já gravado: um retry não reenvia o mesmo documento.
-          this.form.controls.ownerDocument.setValue('', { emitEvent: false });
         }),
         switchMap((v) => this.financingStep(v)),
         switchMap((v) => this.insuranceStep(v)),

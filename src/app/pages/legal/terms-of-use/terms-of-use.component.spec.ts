@@ -53,6 +53,21 @@ describe('TermsOfUseComponent — canais de aviso', () => {
   });
 
   it('data de última atualização reflete a revisão', async () => {
-    expect(await visit('pt')).toContain('Última atualização: 2026-10-22');
+    expect(await visit('pt')).toContain('Última atualização: 2026-12-12');
+  });
+
+  it('PT: vistoria sem contagem vencida, busca de multas e dados de terceiros', async () => {
+    const text = await visit('pt');
+    expect(text).not.toContain('14 ângulos');
+    expect(text).toContain('vistorias com roteiro de fotos por tipo de veículo');
+    expect(text).toContain('busca automática de multas');
+    expect(text).toContain('declara estar autorizado por essa pessoa');
+  });
+
+  it('EN: the same clauses', async () => {
+    const text = await visit('en');
+    expect(text).not.toContain('14-angle');
+    expect(text).toContain('automatic traffic-fine lookup');
+    expect(text).toContain('you declare that you are authorised by that person');
   });
 });

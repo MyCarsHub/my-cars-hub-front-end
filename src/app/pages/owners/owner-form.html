@@ -1,0 +1,125 @@
+<app-default-page-layout
+  [title]="isEdit() ? 'Editar proprietário' : 'Novo proprietário'"
+  description="Dono de um ou mais carros que você administra. O repasse do mês sai destes dados."
+>
+  @if (loading()) {
+    <div class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm">Carregando…</div>
+  } @else {
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate class="space-y-4 sm:space-y-6">
+      @if (error(); as formError) {
+        <app-alert-banner variant="error" [message]="formError" />
+      }
+
+      <app-page-card title="Dados do proprietário">
+        <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+          <app-form-field class="md:col-span-2" label="Nome completo" controlId="owner-name" [required]="true"
+            [control]="form.controls.fullName" [messages]="nameMessages">
+            <input appFieldControl data-owner-name type="text" autocomplete="name" maxlength="180"
+              formControlName="fullName" placeholder="Como está no documento"
+              class="w-full text-base bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
+          </app-form-field>
+
+          <app-form-field label="CPF" controlId="owner-cpf" [required]="!isEdit()"
+            [hint]="isEdit() && stored()?.cpfMasked ? 'Gravado: ' + stored()?.cpfMasked + '. Deixe vazio para manter.' : ''"
+            [control]="form.controls.cpf" [messages]="cpfMessages">
+            <input appFieldControl data-owner-cpf type="text" inputmode="numeric" autocomplete="off"
+              formControlName="cpf" placeholder="000.000.000-00" (input)="onCpfInput($event)"
+              class="w-full text-base bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums
+                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
+          </app-form-field>
+
+          <app-form-field label="CNPJ (opcional)" controlId="owner-cnpj"
+            [hint]="isEdit() && stored()?.cnpjMasked ? 'Gravado: ' + stored()?.cnpjMasked + '. Vazio remove.' : 'Se o carro estiver no nome de uma empresa dele.'"
+            [control]="form.controls.cnpj" [messages]="cnpjMessages">
+            <input appFieldControl data-owner-cnpj type="text" inputmode="numeric" autocomplete="off"
+              formControlName="cnpj" placeholder="00.000.000/0000-00" (input)="onCnpjInput($event)"
+              class="w-full text-base bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums
+                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
+          </app-form-field>
+
+          <app-form-field label="Telefone" controlId="owner-phone" [required]="true"
+            [control]="form.controls.phone" [messages]="phoneMessages">
+            <input appFieldControl data-owner-phone type="tel" inputmode="tel" autocomplete="tel"
+              formControlName="phone" placeholder="(11) 90000-0000" (input)="onPhoneInput($event)"
+              class="w-full text-base bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums
+                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
+          </app-form-field>
+
+          <app-form-field label="E-mail (opcional)" controlId="owner-email"
+            [control]="form.controls.email" [messages]="emailMessages">
+            <input appFieldControl data-owner-email type="email" autocomplete="email"
+              formControlName="email" placeholder="nome@exemplo.com"
+              class="w-full text-base bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
+          </app-form-field>
+        </div>
+      </app-page-card>
+
+      <app-page-card title="Repasse">
+        <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+          <app-form-field class="md:col-span-2" label="Chave Pix" controlId="owner-pix" [required]="!isEdit() || !stored()?.pixKeyMasked"
+            [hint]="isEdit() && stored()?.pixKeyMasked ? 'Gravada: ' + stored()?.pixKeyMasked + '. Deixe vazio para manter.' : 'CPF, CNPJ, e-mail, telefone ou chave aleatória.'"
+            [control]="form.controls.pixKey" [messages]="pixMessages">
+            <input appFieldControl data-owner-pix type="text" autocomplete="off" maxlength="140"
+              formControlName="pixKey" placeholder="Para onde você faz o Pix do repasse"
+              class="w-full text-base bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
+          </app-form-field>
+
+          <fieldset class="md:col-span-2">
+            <legend class="block text-sm font-medium text-fg-soft mb-2">Taxa de administração <span class="text-primary-600">*</span></legend>
+            <div class="grid grid-cols-2 gap-3" role="radiogroup">
+              <button type="button" role="radio" data-fee-percent
+                [attr.aria-checked]="isPercent()" (click)="pickFeeType('PERCENT')"
+                class="text-left rounded-xl border px-4 py-3 min-h-11 transition-colors"
+                [class]="isPercent() ? 'border-primary-500 bg-surface' : 'border-edge bg-surface-muted'">
+                <span class="block text-sm font-semibold text-fg">Porcentagem</span>
+                <span class="block text-xs text-fg-subtle">Do aluguel recebido no mês</span>
+              </button>
+              <button type="button" role="radio" data-fee-fixed
+                [attr.aria-checked]="!isPercent()" (click)="pickFeeType('FIXED_PER_CAR_PER_MONTH')"
+                class="text-left rounded-xl border px-4 py-3 min-h-11 transition-colors"
+                [class]="!isPercent() ? 'border-primary-500 bg-surface' : 'border-edge bg-surface-muted'">
+                <span class="block text-sm font-semibold text-fg">Valor fixo</span>
+                <span class="block text-xs text-fg-subtle">Por carro, por mês</span>
+              </button>
+            </div>
+          </fieldset>
+
+          <app-form-field [label]="isPercent() ? 'Porcentagem (%)' : 'Valor por carro (R$)'" controlId="owner-fee" [required]="true"
+            [control]="form.controls.fee" [messages]="feeMessages">
+            <input appFieldControl data-owner-fee type="text" inputmode="decimal" autocomplete="off"
+              formControlName="fee" [placeholder]="isPercent() ? 'Ex.: 15' : 'Ex.: 150,00'"
+              class="w-full text-base bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums
+                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
+          </app-form-field>
+        </div>
+      </app-page-card>
+
+      <label class="flex items-start gap-3 rounded-2xl border bg-surface p-4 cursor-pointer"
+        [class]="consentError() ? 'border-rose-400' : 'border-edge'">
+        <input type="checkbox" data-owner-consent formControlName="consent"
+          class="mt-0.5 size-5 shrink-0 accent-primary-500" />
+        <span class="text-sm text-fg-body">
+          {{ consentText }}
+          @if (consentError()) {
+            <span class="block mt-1 text-rose-600 dark:text-rose-300" role="alert">Declare que tem autorização do proprietário para continuar.</span>
+          }
+        </span>
+      </label>
+
+      <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3">
+        <button type="button" (click)="cancel()"
+          class="w-full sm:w-auto px-5 py-3 rounded-xl text-sm font-medium text-fg-soft bg-surface border border-edge hover:bg-surface-muted">
+          Cancelar
+        </button>
+        <button type="submit" data-owner-save [disabled]="saving()"
+          class="w-full sm:w-auto px-5 py-3 rounded-xl text-sm font-semibold bg-primary-500 text-white
+                 hover:bg-primary-600 shadow-sm disabled:opacity-60 disabled:cursor-not-allowed">
+          {{ saving() ? 'Salvando…' : 'Salvar proprietário' }}
+        </button>
+      </div>
+    </form>
+  }
+</app-default-page-layout>

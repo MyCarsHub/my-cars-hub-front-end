@@ -597,6 +597,44 @@ export const routes: Routes = [
                         data: { pageTitle: 'Detalhes da vistoria' },
                     },
                     {
+                        // Proprietários e repasse (canvas de 11/12). Motorista nunca vê.
+                        path: 'proprietarios',
+                        canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                        children: [
+                            {
+                                path: '',
+                                pathMatch: 'full',
+                                loadComponent: () =>
+                                    import('./pages/owners/owners-list').then((m) => m.OwnersList),
+                                data: { pageTitle: 'Proprietários' },
+                            },
+                            {
+                                path: 'novo',
+                                loadComponent: () =>
+                                    import('./pages/owners/owner-form').then((m) => m.OwnerForm),
+                                data: { pageTitle: 'Novo proprietário' },
+                            },
+                            {
+                                path: ':id',
+                                loadComponent: () =>
+                                    import('./pages/owners/owner-detail').then((m) => m.OwnerDetail),
+                                data: { pageTitle: 'Proprietário' },
+                            },
+                            {
+                                path: ':id/editar',
+                                loadComponent: () =>
+                                    import('./pages/owners/owner-form').then((m) => m.OwnerForm),
+                                data: { pageTitle: 'Editar proprietário' },
+                            },
+                            {
+                                path: ':id/repasse',
+                                loadComponent: () =>
+                                    import('./pages/owners/owner-payout').then((m) => m.OwnerPayout),
+                                data: { pageTitle: 'Repasse do mês' },
+                            },
+                        ],
+                    },
+                    {
                         path: 'multas',
                         canActivate: [roleGuard(['OWNER', 'MANAGER'])],
                         children: [

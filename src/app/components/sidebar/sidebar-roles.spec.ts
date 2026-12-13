@@ -39,6 +39,7 @@ const FLEET_TREE = (withBilling: boolean): string[] => [
   'Aluguéis',
   'Frota',
   '  Veículos',
+  '  Proprietários',
   '  Manutenções',
   '  Vistorias',
   '  Multas',

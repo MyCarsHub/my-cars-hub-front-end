@@ -1,0 +1,117 @@
+<app-default-page-layout [title]="detail()?.owner?.fullName ?? 'Proprietário'" [description]="subtitle()">
+  <app-back-link pageBack placement="top" link="/proprietarios" label="Proprietários" />
+
+  <div pageActions data-page-actions="desktop" class="hidden lg:flex shrink-0 items-center gap-3">
+    @if (detail(); as d) {
+      <app-detail-actions
+        [editRouterLink]="['/proprietarios', d.owner.id, 'editar']"
+        [deleteDisabled]="deleteReason() !== null"
+        [deleteDisabledReason]="deleteReason()"
+        (delete)="confirming.set(true)"
+      />
+    }
+  </div>
+
+  @if (loading()) {
+    <div class="h-40 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse" aria-busy="true"></div>
+  } @else if (error(); as loadError) {
+    <app-alert-banner variant="error" [message]="loadError" />
+  } @else if (detail(); as d) {
+    <div class="flex flex-col gap-4 lg:gap-6">
+      <app-painted-card tone="orange" class="lg:max-w-[560px]">
+        <span class="text-xs uppercase tracking-wider text-white/80">A repassar em {{ monthLower }}</span>
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="text-[32px] lg:text-[40px] font-semibold tabular-nums tracking-tight leading-tight" data-owner-pending>{{ money(thisMonth()?.totalCents) }}</span>
+          @if (thisMonth(); as m) {
+            <app-status-chip tone="white" size="sm">{{ payoutChip(m.status).label }}</app-status-chip>
+          }
+        </div>
+        <span class="text-[13px] text-white/90">
+          {{ d.vehicles.length === 1 ? '1 carro' : d.vehicles.length + ' carros' }}, já descontadas despesas, multas do proprietário e a sua taxa de {{ feeLabel(d.owner.feeType, d.owner.feeValue) }}.
+          @if (d.owner.pixKeyMasked) { Pix para {{ d.owner.pixKeyMasked }}. }
+        </span>
+        <a [routerLink]="['/proprietarios', d.owner.id, 'repasse']"
+          class="self-start min-h-11 inline-flex items-center px-4 rounded-xl bg-white text-primary-700 text-sm font-semibold
+                 hover:bg-white/90 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
+          Ver repasse do mês
+        </a>
+      </app-painted-card>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-x-6 items-start">
+        <app-list-group heading="Dados" flushTop>
+          <div appListRow>
+            <span class="t">
+              <b>{{ d.owner.fullName }}</b>
+              <small class="tabular-nums">{{ documentLabel(d.owner) }}</small>
+            </span>
+          </div>
+          <dl appKvList>
+            <div><dt>Telefone</dt><dd class="tabular-nums">{{ d.owner.phone ? phone(d.owner.phone) : 'Falta completar' }}</dd></div>
+            <div><dt>E-mail</dt><dd>{{ d.owner.email || '—' }}</dd></div>
+            <div><dt>Chave Pix</dt><dd>{{ d.owner.pixKeyMasked || 'Falta completar' }}</dd></div>
+            <div><dt>Taxa de administração</dt><dd>{{ feeLabel(d.owner.feeType, d.owner.feeValue) }}</dd></div>
+            <div><dt>Autorização LGPD</dt><dd>{{ d.owner.consentAt ? 'Declarada em ' + fullDate(d.owner.consentAt) : '—' }}</dd></div>
+          </dl>
+        </app-list-group>
+
+        <div>
+          <app-list-group [heading]="'Carros dele (' + d.vehicles.length + ')'" flushTop>
+            @for (v of d.vehicles; track v.id) {
+              @let chip = vehicleChip(v);
+              <a appListRow [routerLink]="['/veiculos', v.id]">
+                <span class="t">
+                  <b class="tabular-nums">{{ v.plate }}</b>
+                  <small>{{ vehicleLine(v) }}</small>
+                </span>
+                <app-status-chip [tone]="chip.tone" size="sm">{{ chip.label }}</app-status-chip>
+                <app-list-chevron />
+              </a>
+            } @empty {
+              <div appListRow><span class="t"><small>Nenhum carro ligado a este proprietário. Escolha-o no cadastro do veículo.</small></span></div>
+            }
+          </app-list-group>
+
+          <app-list-group heading="Repasses por mês">
+            @for (r of months(); track r.month) {
+              @let chip = payoutChip(r.status);
+              <a appListRow data-owner-month [routerLink]="['/proprietarios', d.owner.id, 'repasse']" [queryParams]="{ mes: r.month }">
+                <span class="t">
+                  <b>{{ monthTitle(r.month) }}</b>
+                  <small>{{ monthLine(r) }}</small>
+                </span>
+                <span class="v tabular-nums">{{ money(r.totalCents) }}</span>
+                <app-status-chip [tone]="chip.tone" size="sm">{{ chip.label }}</app-status-chip>
+                <app-list-chevron />
+              </a>
+            } @empty {
+              <div appListRow><span class="t"><small>Nenhum mês ainda.</small></span></div>
+            }
+          </app-list-group>
+        </div>
+      </div>
+
+      <div class="lg:hidden" data-page-actions="mobile">
+        <app-detail-actions
+          [editRouterLink]="['/proprietarios', d.owner.id, 'editar']"
+          [deleteDisabled]="deleteReason() !== null"
+          [deleteDisabledReason]="deleteReason()"
+          (delete)="confirming.set(true)"
+        />
+      </div>
+      @if (deleteReason(); as reason) {
+        <p class="text-[13px] text-fg-subtle lg:text-right">{{ reason }}</p>
+      }
+    </div>
+  }
+</app-default-page-layout>
+
+<app-confirm-dialog
+  [open]="confirming()"
+  title="Excluir proprietário"
+  [message]="'O cadastro de ' + (detail()?.owner?.fullName ?? '') + ' e os repasses marcados saem do MyCarsHub. Não dá para desfazer.'"
+  confirmLabel="Excluir"
+  variant="danger"
+  [busy]="deleting()"
+  (confirmed)="confirmDelete()"
+  (cancelled)="confirming.set(false)"
+/>
