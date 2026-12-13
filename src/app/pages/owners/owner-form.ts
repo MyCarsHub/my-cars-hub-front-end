@@ -1,0 +1,210 @@
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+
+import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { PageCard } from '../../components/core/page-card/page-card';
+import { FieldControl, FormField } from '../../components/form-field/form-field';
+import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
+import { clearServerErrors } from '../../services/api-error';
+import { ApiErrorService } from '../../services/api-error.service';
+import { NotificationService } from '../../services/notification.service';
+import { OwnersService } from '../../services/owners.service';
+import { Owner, OwnerFeeType, OwnerRequest } from '../../types/owner.types';
+import {
+  applyMaskedDocumentInput,
+  maskCnpj,
+  maskCpf,
+  normalizeDocument,
+} from '../../utils/document-mask';
+import { applyMaskedPhoneInput, normalizePhone } from '../../utils/phone-mask';
+import { parsePercent, percentText } from '../../utils/owners-view';
+import { formatPtBrMoney } from '../../utils/ptbr-number';
+import { isValidCnpj } from '../../utils/validators/cnpj.validator';
+import { isValidCpf } from '../../utils/validators/cpf.validator';
+import { ptBrMoneyCents } from '../../utils/validators/ptbr-money.validator';
+
+export const OWNER_CONSENT_TEXT =
+  'Você declara ter autorização do proprietário para cadastrar estes dados.';
+
+/**
+ * Cadastro e edição do proprietário (canvas de 11/12). CPF e Pix chegam mascarados: na edição
+ * os campos começam vazios e vazio mantém o que está gravado.
+ */
+@Component({
+  selector: 'app-owner-form',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ReactiveFormsModule, DefaultPageLayout, PageCard, AlertBanner, FormField, FieldControl],
+  templateUrl: './owner-form.html',
+})
+export class OwnerForm implements OnInit {
+  private readonly ownersService = inject(OwnersService);
+  private readonly apiErrors = inject(ApiErrorService);
+  private readonly notifications = inject(NotificationService);
+  private readonly fb = inject(FormBuilder);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  protected readonly consentText = OWNER_CONSENT_TEXT;
+  protected readonly editingId = signal<string | null>(this.route.snapshot.paramMap.get('id'));
+  protected readonly isEdit = computed(() => this.editingId() !== null);
+  protected readonly loading = signal(false);
+  protected readonly saving = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly consentError = signal(false);
+  /** Na edição: o que está gravado, para o placeholder dizer "mantém ***". */
+  protected readonly stored = signal<Owner | null>(null);
+
+  protected readonly form = this.fb.nonNullable.group({
+    fullName: ['', [Validators.required, Validators.maxLength(180)]],
+    cpf: [''],
+    cnpj: [''],
+    phone: ['', [Validators.required]],
+    email: ['', [Validators.email, Validators.maxLength(180)]],
+    pixKey: ['', [Validators.maxLength(140)]],
+    feeType: ['PERCENT' as OwnerFeeType],
+    fee: [''],
+    consent: [false],
+  });
+
+  private readonly feeTypeValue = toSignal(this.form.controls.feeType.valueChanges, {
+    initialValue: this.form.controls.feeType.value,
+  });
+  protected readonly isPercent = computed(() => this.feeTypeValue() === 'PERCENT');
+
+  protected readonly nameMessages = { required: 'Informe o nome completo.' };
+  protected readonly cpfMessages = { cpf: 'CPF inválido. Confira os 11 números.' };
+  protected readonly cnpjMessages = { cnpj: 'CNPJ inválido. Confira os 14 números.' };
+  protected readonly phoneMessages = { required: 'Informe o telefone.', phone: 'Telefone com DDD, só números.' };
+  protected readonly emailMessages = { email: 'E-mail inválido.' };
+  protected readonly pixMessages = { required: 'Informe a chave Pix.' };
+  protected readonly feeMessages = {
+    required: 'Informe a taxa.',
+    fee: 'Use um número, como 15 ou 12,5 (até 100%).',
+    money: 'Use um valor em reais, como 150,00.',
+  };
+
+  ngOnInit(): void {
+    const id = this.editingId();
+    if (!id) return;
+    this.loading.set(true);
+    this.ownersService.get(id).subscribe({
+      next: ({ owner }) => {
+        this.stored.set(owner);
+        this.form.patchValue({
+          fullName: owner.fullName,
+          phone: owner.phone ?? '',
+          email: owner.email ?? '',
+          feeType: owner.feeType ?? 'PERCENT',
+          fee:
+            owner.feeValue == null
+              ? ''
+              : owner.feeType === 'FIXED_PER_CAR_PER_MONTH'
+                ? formatPtBrMoney(owner.feeValue)
+                : percentText(owner.feeValue),
+          consent: owner.consentAt != null,
+        });
+        this.loading.set(false);
+      },
+      error: (err: unknown) => {
+        this.apiErrors.claim(err);
+        this.loading.set(false);
+        this.error.set(this.apiErrors.messageFor(err, 'Não foi possível carregar o proprietário.'));
+      },
+    });
+  }
+
+  protected onCpfInput(event: Event): void {
+    applyMaskedDocumentInput(event, this.form.controls.cpf, maskCpf);
+  }
+
+  protected onCnpjInput(event: Event): void {
+    applyMaskedDocumentInput(event, this.form.controls.cnpj, maskCnpj);
+  }
+
+  protected onPhoneInput(event: Event): void {
+    applyMaskedPhoneInput(event, this.form.controls.phone);
+  }
+
+  protected pickFeeType(type: OwnerFeeType): void {
+    this.form.controls.feeType.setValue(type);
+    this.form.controls.fee.setErrors(null);
+  }
+
+  /** Validação que depende de outros campos ou do modo (CPF obrigatório só no cadastro). */
+  private validate(): { cpf: string; cnpj: string; phone: string; feeValue: number | null } {
+    const c = this.form.controls;
+    const cpf = normalizeDocument(c.cpf.value);
+    const cnpj = normalizeDocument(c.cnpj.value);
+    const phone = normalizePhone(c.phone.value);
+    if (!cpf && !this.isEdit()) c.cpf.setErrors({ required: true });
+    else if (cpf && !isValidCpf(cpf)) c.cpf.setErrors({ cpf: true });
+    if (cnpj && !isValidCnpj(cnpj)) c.cnpj.setErrors({ cnpj: true });
+    if (phone && (phone.length < 10 || phone.length > 11)) c.phone.setErrors({ phone: true });
+    if (!c.pixKey.value.trim() && !(this.isEdit() && this.stored()?.pixKeyMasked)) {
+      c.pixKey.setErrors({ required: true });
+    }
+    let feeValue: number | null = null;
+    if (!c.fee.value.trim()) {
+      c.fee.setErrors({ required: true });
+    } else if (this.isPercent()) {
+      feeValue = parsePercent(c.fee.value);
+      if (feeValue == null) c.fee.setErrors({ fee: true });
+    } else {
+      feeValue = ptBrMoneyCents(c.fee.value);
+      if (feeValue == null || feeValue < 0) c.fee.setErrors({ money: true });
+    }
+    return { cpf, cnpj, phone, feeValue };
+  }
+
+  protected submit(): void {
+    if (this.saving()) return;
+    clearServerErrors(this.form);
+    const checked = this.validate();
+    this.consentError.set(!this.form.controls.consent.value);
+    if (this.form.invalid || this.consentError() || checked.feeValue == null) {
+      this.form.markAllAsTouched();
+      this.error.set(
+        this.consentError() && this.form.valid
+          ? 'Declare que tem autorização do proprietário para cadastrar estes dados.'
+          : 'Verifique os campos destacados e tente novamente.',
+      );
+      return;
+    }
+    const raw = this.form.getRawValue();
+    const payload: OwnerRequest = {
+      fullName: raw.fullName.trim(),
+      cpf: checked.cpf || null,
+      cnpj: this.isEdit() ? checked.cnpj : checked.cnpj || null,
+      phone: checked.phone,
+      email: raw.email.trim() || null,
+      pixKey: raw.pixKey.trim() || null,
+      feeType: raw.feeType,
+      feeValue: checked.feeValue,
+      consent: true,
+    };
+    this.saving.set(true);
+    this.error.set(null);
+    const id = this.editingId();
+    const call = id ? this.ownersService.update(id, payload) : this.ownersService.create(payload);
+    call.subscribe({
+      next: (o) => {
+        this.saving.set(false);
+        this.notifications.success(id ? 'Proprietário atualizado.' : 'Proprietário cadastrado.');
+        void this.router.navigate(['/proprietarios', o.id]);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.saving.set(false);
+        const { formMessage } = this.apiErrors.handleForm(err, this.form, 'Não foi possível salvar o proprietário.');
+        this.error.set(formMessage);
+      },
+    });
+  }
+
+  protected cancel(): void {
+    const id = this.editingId();
+    void this.router.navigate(id ? ['/proprietarios', id] : ['/proprietarios']);
+  }
+}

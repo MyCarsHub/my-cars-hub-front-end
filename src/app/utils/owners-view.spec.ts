@@ -66,7 +66,7 @@ describe('owners-view', () => {
 
   it('feeLabel: porcentagem, valor fixo ou ainda sem taxa', () => {
     expect(feeLabel('PERCENT', 1500)).toBe('15% do aluguel');
-    expect(feeLabel('FIXED_PER_CAR_PER_MONTH', 35000)).toBe('R$ 350,00 por carro, por mês');
+    expect(feeLabel('FIXED_PER_CAR_PER_MONTH', 35000)).toBe('R$\u00a0350,00 por carro, por mês');
     expect(feeLabel(null, null)).toBe('Ainda não informada');
   });
 
@@ -104,10 +104,10 @@ describe('owners-view', () => {
       feeValue: 1500,
       feeCents: 39000,
     } as CarPayout;
-    expect(rentDetail(car)).toBe('4 pagamentos de R$ 650,00');
+    expect(rentDetail(car)).toBe('4 pagamentos de R$\u00a0650,00');
     expect(rentDetail({ ...car, rentCents: 0, rentPayments: 0 })).toBe('Nenhum no mês');
     expect(rentDetail({ ...car, rentCents: 100, rentPayments: 3 })).toBe('3 pagamentos');
-    expect(feeLine(car)).toBe('15% de R$ 2.600,00');
+    expect(feeLine(car)).toBe('15% de R$\u00a02.600,00');
     expect(feeLine({ ...car, feeType: 'FIXED_PER_CAR_PER_MONTH', feeValue: 35000 })).toBe('Valor fixo por carro');
 
     const driverFine: PayoutFine = {

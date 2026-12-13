@@ -1,0 +1,208 @@
+<app-default-page-layout
+  title="Proprietários"
+  description="Donos dos carros que você administra e quanto repassar a cada um."
+>
+  <div class="flex flex-col gap-4 lg:gap-6">
+    <app-segmented-tabs
+      class="lg:max-w-[360px]"
+      ariaLabel="Seções de proprietários"
+      idPrefix="owners"
+      [options]="tabOptions"
+      [value]="tab()"
+      (selected)="selectTab($event)"
+    />
+
+    @if (error(); as listError) {
+      <app-alert-banner variant="error" [message]="listError" />
+    }
+
+    @if (tab() === 'proprietarios') {
+      <section role="tabpanel" id="owners-panel-proprietarios">
+        <app-page-card title="Lista">
+          <div cardActions>
+            <a
+              routerLink="/proprietarios/novo"
+              data-new-owner
+              class="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white
+                     text-sm font-semibold px-4 py-2.5 min-h-11 rounded-xl transition-colors shadow-sm"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+              Adicionar proprietário
+            </a>
+          </div>
+
+          <div class="p-3 sm:p-4 space-y-4">
+            <div class="grid grid-cols-1 lg:grid-cols-[2fr_1fr_1fr] gap-3">
+              <div class="relative">
+                <label for="owners-search" class="sr-only">Buscar por nome ou CPF/CNPJ</label>
+                <span class="absolute inset-y-0 left-3 flex items-center text-fg-faint" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" /></svg>
+                </span>
+                <input
+                  id="owners-search"
+                  type="search"
+                  autocomplete="off"
+                  placeholder="Buscar por nome ou CPF/CNPJ…"
+                  [ngModel]="query()"
+                  (ngModelChange)="query.set($event)"
+                  class="w-full pl-9 pr-3 min-h-11 text-base border border-edge-field rounded-xl bg-surface text-fg
+                         focus:outline-none focus:ring-2 focus:ring-primary-400"
+                />
+              </div>
+              <div>
+                <label for="owners-status" class="sr-only">Repasse</label>
+                <select
+                  id="owners-status"
+                  [ngModel]="status()"
+                  (ngModelChange)="status.set($event)"
+                  class="w-full min-h-11 px-3 text-base border border-edge-field rounded-xl bg-surface text-fg
+                         focus:outline-none focus:ring-2 focus:ring-primary-400"
+                >
+                  <option value="ALL">Repasse: Todos</option>
+                  <option value="PENDING">Repasse: A repassar</option>
+                  <option value="PAID">Repasse: Repassado</option>
+                </select>
+              </div>
+              <div>
+                <label for="owners-sort" class="sr-only">Ordem</label>
+                <select
+                  id="owners-sort"
+                  [ngModel]="sort()"
+                  (ngModelChange)="sort.set($event)"
+                  class="w-full min-h-11 px-3 text-base border border-edge-field rounded-xl bg-surface text-fg
+                         focus:outline-none focus:ring-2 focus:ring-primary-400"
+                >
+                  <option value="recent">Mais recentes</option>
+                  <option value="name">Nome (A-Z)</option>
+                </select>
+              </div>
+            </div>
+
+            @if (owners().length > 0) {
+              <p class="text-sm text-fg-muted" data-owners-count>{{ countLine() }}</p>
+            }
+
+            @if (loading() && owners().length === 0) {
+              <div class="space-y-2" aria-busy="true">
+                <div class="h-24 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
+                <div class="h-24 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
+              </div>
+            } @else if (owners().length === 0 && !error()) {
+              <div class="flex flex-col items-center text-center gap-2.5 px-3 py-9" data-owners-empty>
+                <h3 class="text-lg font-semibold text-fg">Nenhum proprietário ainda</h3>
+                <p class="max-w-md text-sm text-fg-muted">
+                  Cadastre os donos dos carros que você administra para calcular quanto repassar a cada um no mês.
+                </p>
+              </div>
+            } @else if (rows().length === 0) {
+              <p class="text-sm text-fg-muted text-center py-8">Nenhum proprietário encontrado com esses filtros.</p>
+            }
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              @for (r of rows(); track r.owner.id) {
+                <article data-owner-card class="rounded-2xl border border-edge bg-surface p-3 flex gap-3 min-w-0">
+                  <div
+                    aria-hidden="true"
+                    class="size-14 shrink-0 rounded-xl bg-surface-sunken grid place-items-center text-lg font-bold text-fg"
+                  >{{ initials(r.owner.fullName) }}</div>
+                  <div class="flex-1 min-w-0 flex flex-col gap-1.5">
+                    <h3 class="text-base font-semibold text-fg truncate">{{ r.owner.fullName }}</h3>
+                    <p class="text-[13px] text-fg-subtle tabular-nums">{{ documentLabel(r.owner) }}</p>
+                    <p class="text-sm text-fg-muted">{{ carCountLabel(r.owner.vehicleCount) }}</p>
+                    @if (!r.owner.complete) {
+                      <p class="text-[13px] text-fg-subtle">Falta completar telefone, Pix e taxa</p>
+                    }
+                    <p class="text-[13px] text-fg-subtle">A repassar em {{ monthLower() }}</p>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-lg font-bold text-fg tabular-nums tracking-tight">{{ money(r.payout?.totalCents) }}</span>
+                      @if (r.payout; as p) {
+                        @let chip = payoutChip(p.status);
+                        <app-status-chip [tone]="chip.tone" size="sm">{{ chip.label }}</app-status-chip>
+                      }
+                    </div>
+                    <div class="flex items-center gap-2 mt-auto pt-1">
+                      <a
+                        [routerLink]="['/proprietarios', r.owner.id]"
+                        [attr.aria-label]="'Ver detalhes de ' + r.owner.fullName"
+                        class="flex-1 min-w-0 min-h-11 inline-flex items-center justify-center rounded-full border
+                               border-edge bg-surface px-4 text-sm font-medium text-fg
+                               hover:border-primary-500 hover:bg-surface-muted transition-colors
+                               focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                      >Ver detalhes</a>
+                      <app-actions-menu label="Ações do proprietário" [menuWidth]="208">
+                        <a role="menuitem" [routerLink]="['/proprietarios', r.owner.id, 'repasse']"
+                          class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">Ver repasse do mês</a>
+                        <a role="menuitem" [routerLink]="['/proprietarios', r.owner.id, 'editar']"
+                          class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">Editar</a>
+                        @if (r.owner.vehicleCount === 0) {
+                          <button type="button" role="menuitem" (click)="askDelete(r.owner)"
+                            class="w-full flex items-center gap-2 px-3 py-3 text-sm text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 min-h-[44px] text-left">Excluir</button>
+                        }
+                      </app-actions-menu>
+                    </div>
+                  </div>
+                </article>
+              }
+            </div>
+          </div>
+        </app-page-card>
+      </section>
+    } @else {
+      <section role="tabpanel" id="owners-panel-repasses" class="flex flex-col gap-4 lg:gap-6">
+        <div class="lg:max-w-[360px]">
+          <label for="payouts-month" class="block text-sm font-medium text-fg-soft mb-1.5">Mês</label>
+          <select
+            id="payouts-month"
+            [ngModel]="payoutMonth()"
+            (ngModelChange)="pickMonth($event)"
+            class="w-full min-h-11 px-3 text-base border border-edge-field rounded-xl bg-surface text-fg
+                   focus:outline-none focus:ring-2 focus:ring-primary-400"
+          >
+            @for (m of monthOptions; track m.value) {
+              <option [value]="m.value">{{ m.label }}</option>
+            }
+          </select>
+        </div>
+
+        @if (monthSummary(); as s) {
+          <app-painted-card tone="orange" class="lg:max-w-[560px]">
+            <span class="text-xs uppercase tracking-wider text-white/80">Falta repassar em {{ payoutMonthLower() }}</span>
+            <span class="text-[32px] lg:text-[40px] font-semibold tabular-nums tracking-tight leading-tight" data-payouts-pending>{{ money(s.pendingCents) }}</span>
+            <span class="text-[13px] text-white/90">{{ s.pendingCount }} de {{ s.ownerCount }} proprietários. Já repassado: {{ money(s.paidCents) }} para {{ s.paidCount }}.</span>
+          </app-painted-card>
+
+          <app-list-group [heading]="'Repasses de ' + payoutMonthLower()">
+            @for (p of payoutRows(); track p.ownerId) {
+              @let chip = payoutChip(p.status);
+              <a appListRow data-payout-row [routerLink]="['/proprietarios', p.ownerId, 'repasse']" [queryParams]="{ mes: p.month }">
+                <span class="tile" aria-hidden="true">{{ initials(p.ownerName) }}</span>
+                <span class="t">
+                  <b>{{ p.ownerName }}</b>
+                  <small>{{ carCountLabel(p.carCount) }}</small>
+                </span>
+                <span class="v tabular-nums">{{ money(p.totalCents) }}</span>
+                <app-status-chip [tone]="chip.tone" size="sm">{{ chip.label }}</app-status-chip>
+                <app-list-chevron />
+              </a>
+            } @empty {
+              <div appListRow><span class="t"><small>Nenhum proprietário cadastrado.</small></span></div>
+            }
+          </app-list-group>
+        } @else {
+          <div class="h-32 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse" aria-busy="true"></div>
+        }
+      </section>
+    }
+  </div>
+</app-default-page-layout>
+
+<app-confirm-dialog
+  [open]="deleting() !== null"
+  title="Excluir proprietário"
+  [message]="'O cadastro de ' + (deleting()?.fullName ?? '') + ' e os repasses marcados saem do MyCarsHub. Não dá para desfazer.'"
+  confirmLabel="Excluir"
+  variant="danger"
+  [busy]="deletingBusy()"
+  (confirmed)="confirmDelete()"
+  (cancelled)="cancelDelete()"
+/>
