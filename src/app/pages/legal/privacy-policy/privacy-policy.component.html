@@ -62,7 +62,8 @@
             <strong>por que coletamos</strong>, <strong>com quem compartilhamos</strong> e
             <strong>quais direitos você tem</strong> sobre essas informações. Ela se aplica a
             todos os usuários do MyCarsHub — donos e gestores de locadoras, e também aos
-            motoristas cujos dados são cadastrados por essas empresas na plataforma.
+            motoristas e aos proprietários de veículos cujos dados são cadastrados por essas
+            empresas na plataforma.
           </p>
           <p>
             O tratamento de dados pessoais segue a
@@ -89,10 +90,18 @@
 
           <h3>2.2 Motoristas</h3>
           <ul>
-            <li>Nome completo, e-mail e telefone.</li>
+            <li>Nome completo, CPF, RG, e-mail e telefone.</li>
             <li>CNH: número, categoria e data de validade.</li>
             <li>
               Endereço completo: rua, número, complemento, bairro, cidade, CEP e UF.
+            </li>
+            <li>
+              Quando a locadora preenche: nacionalidade, estado civil, chave Pix, nome e contato
+              do cônjuge, referências pessoais e outros contatos.
+            </li>
+            <li>
+              Documentos anexados pela locadora: CNH, comprovante de residência, comprovante de
+              renda e extrato de aplicativo de transporte.
             </li>
           </ul>
 
@@ -108,7 +117,14 @@
               PDFs de contratos de aluguel assinados eletronicamente via Autentique.
             </li>
             <li>
-              Fotos de vistoria do veículo em 14 ângulos padronizados (JPEG, PNG ou WEBP).
+              Fotos de vistoria do veículo, num roteiro padronizado por tipo de veículo: 18 fotos
+              obrigatórias para carro (incluindo as 4 diagonais) e 12 obrigatórias e 2 opcionais
+              para moto (JPEG, PNG ou WEBP).
+            </li>
+            <li>
+              Junto de cada foto de vistoria: data e hora da captura e, quando o recurso de
+              localização da foto está ativo, a latitude e a longitude do aparelho no momento da
+              foto e o endereço aproximado correspondente (veja a seção 9).
             </li>
             <li>
               Identificador de cliente no gateway de pagamento
@@ -144,9 +160,36 @@
             melhorar o serviço.
           </p>
           <p>
-            <strong>Não coletamos RG, dados biométricos, geolocalização em tempo real,
-            dados de dispositivos móveis nem informações sensíveis</strong> (origem racial,
-            religião, saúde, orientação sexual etc.).
+            <strong>Não coletamos dados biométricos nem informações sensíveis</strong> (origem
+            racial, religião, saúde, orientação sexual etc.) e <strong>não rastreamos a
+            localização em tempo real</strong>: a única localização tratada é a do momento da
+            foto de vistoria (item 2.4).
+          </p>
+
+          <h3 id="proprietarios">2.6 Proprietários de veículos</h3>
+          <p>
+            A locadora pode cadastrar os proprietários dos veículos que ela administra para
+            terceiros, para controlar o repasse mensal a cada um. Do proprietário guardamos:
+            nome, CPF (obrigatório), CNPJ (opcional), telefone, e-mail e chave Pix. CPF, CNPJ e
+            chave Pix são criptografados em repouso e aparecem mascarados nas telas.
+          </p>
+          <p>
+            Nesses dados, <strong>a locadora é a controladora e o MyCarsHub atua como
+            operador</strong> (art. 5º, VI e VII, da LGPD): tratamos os dados só para prestar o
+            serviço à locadora, conforme as instruções dela. Quem cadastra declara estar
+            autorizado pelo proprietário (veja os Termos de Uso). Pedidos do proprietário sobre
+            os próprios dados devem ser feitos à locadora; se chegarem a nós, encaminhamos.
+          </p>
+
+          <h3 id="busca-de-multas">2.7 Veículos e busca automática de multas</h3>
+          <p>
+            Guardamos os dados dos veículos cadastrados pela locadora, como placa, RENAVAM,
+            chassi, modelo e documentos do veículo. Quando a <strong>busca automática de
+            multas</strong> está ativada, o MyCarsHub consulta periodicamente um provedor de
+            consulta veicular com a <strong>placa e RENAVAM</strong> do veículo (e a UF da
+            placa, quando houver) e grava as multas encontradas no cadastro do veículo.
+            <strong>Nenhum CPF ou CNPJ é enviado</strong> ao provedor, e o nome ou documento do
+            proprietário que o provedor eventualmente devolva é descartado sem ser lido.
           </p>
         </section>
 
@@ -198,24 +241,27 @@
                   <td>Supabase</td>
                   <td>Todos os dados armazenados</td>
                   <td>Banco de dados, autenticação e armazenamento de arquivos</td>
-                  <td>Brasil (sa-east-1)</td>
+                  <td>Estados Unidos (us-east-1)</td>
                 </tr>
                 <tr>
                   <td>Asaas</td>
-                  <td>Nome, CPF/CNPJ, e-mail, telefone, valores e datas</td>
-                  <td>Gateway de cobrança padrão (Pix, boleto, cartão)</td>
+                  <td>Nome, CPF/CNPJ, e-mail, telefone, valores e datas do motorista cobrado</td>
+                  <td>
+                    Cobranças da locadora aos motoristas (Pix, boleto, cartão), feitas na conta
+                    Asaas da própria locadora, com a chave de API dela
+                  </td>
                   <td>Brasil</td>
                 </tr>
                 <tr>
                   <td>AbacatePay</td>
                   <td>Nome, CPF/CNPJ, e-mail, telefone, valores e datas</td>
-                  <td>Gateway alternativo de Pix</td>
+                  <td>Gateway alternativo de Pix para cobranças da locadora</td>
                   <td>Brasil</td>
                 </tr>
                 <tr>
                   <td>Stripe</td>
-                  <td>Nome, e-mail e valores de pagamento</td>
-                  <td>Gateway condicional (quando habilitado)</td>
+                  <td>Nome e e-mail de quem assina, identificador da empresa e valores</td>
+                  <td>Assinatura do MyCarsHub paga pela locadora (cartão; Pix para fatura em aberto)</td>
                   <td>EUA</td>
                 </tr>
                 <tr>
@@ -225,9 +271,27 @@
                   <td>Brasil</td>
                 </tr>
                 <tr>
-                  <td>Google (Gmail SMTP + OAuth)</td>
+                  <td>Google (OAuth)</td>
                   <td>Nome e e-mail</td>
-                  <td>Envio de e-mails transacionais e login social</td>
+                  <td>Login com Google</td>
+                  <td>EUA</td>
+                </tr>
+                <tr>
+                  <td>Resend</td>
+                  <td>Nome e e-mail do destinatário e o conteúdo da mensagem</td>
+                  <td>Envio de e-mails transacionais (convites, cobranças, avisos)</td>
+                  <td>EUA</td>
+                </tr>
+                <tr>
+                  <td>Direct Data</td>
+                  <td>Placa e RENAVAM do veículo (nenhum CPF ou CNPJ)</td>
+                  <td>Busca automática de multas, quando ativada (seção 2.7)</td>
+                  <td>Brasil</td>
+                </tr>
+                <tr>
+                  <td>Mapbox</td>
+                  <td>Latitude e longitude arredondadas da foto, sem empresa, motorista ou placa</td>
+                  <td>Endereço aproximado da foto de vistoria, quando o recurso está ativo</td>
                   <td>EUA</td>
                 </tr>
                 <tr>
@@ -254,21 +318,26 @@
               </tbody>
             </table>
           </div>
+          <p>
+            Os provedores de consulta veicular usados na busca de multas atuam como
+            <strong>suboperadores</strong>. Um provedor novo só passa a receber dados depois de
+            listado nesta tabela.
+          </p>
         </section>
 
         <section id="transferencia-internacional">
           <h2>5. Transferência internacional</h2>
           <p>
-            Alguns dos nossos provedores (Stripe, Google, Render e Anthropic) estão sediados nos
-            Estados Unidos. Quando dados pessoais são processados por eles, ocorre uma
-            <strong>transferência internacional</strong>.
+            Alguns dos nossos provedores (Supabase, Stripe, Google, Resend, Render, Mapbox e
+            Anthropic) estão sediados ou armazenam dados nos Estados Unidos. Quando dados pessoais
+            são processados por eles, ocorre uma <strong>transferência internacional</strong>.
           </p>
           <p>
             Fazemos isso com base no <strong>art. 33 da LGPD</strong>, apoiados nas
             cláusulas contratuais padrão desses provedores e nos seus programas próprios de
             conformidade (Google/Stripe são certificados em frameworks reconhecidos como
             SOC 2 e ISO 27001). A base principal de dados — cadastros, contratos e fotos —
-            fica armazenada no <strong>Brasil</strong> (Supabase, região sa-east-1).
+            fica armazenada nos <strong>Estados Unidos</strong> (Supabase, região us-east-1).
           </p>
         </section>
 
@@ -384,7 +453,7 @@
           </p>
           <ul>
             <li>
-              <strong>CPF e CNPJ</strong> são criptografados em repouso com
+              <strong>CPF, CNPJ e a chave Pix do proprietário</strong> são criptografados em repouso com
               <strong>AES-GCM</strong> e indexados por <strong>HMAC-SHA256</strong>
               (blind index) para permitir buscas por igualdade sem expor o valor original.
               O sistema suporta rotação de chaves via coluna <code>key_version</code>.
@@ -471,9 +540,17 @@
             Enquanto sua conta estiver ativa, os dados são mantidos para operar o serviço.
             A contagem de acessos por hora (seção 2.5) é apagada automaticamente após
             <strong>90 dias</strong>, e o registro de ações, após <strong>2 anos</strong>
-            (<strong>5 anos</strong> para ações sobre cobranças e dinheiro). Fora esses dois, não
-            temos rotinas automáticas de expiração — os dados permanecem armazenados até que você
-            (ou o responsável pela empresa) peça exclusão.
+            (<strong>5 anos</strong> para ações sobre cobranças e dinheiro). A latitude e a
+            longitude das fotos de vistoria são apagadas automaticamente
+            <strong>90 dias depois do fim do aluguel</strong> (ou do recebimento da foto, na
+            vistoria sem aluguel); a foto, a hora e o endereço aproximado ficam. Fora esses
+            casos, não temos rotinas automáticas de expiração — os dados permanecem armazenados
+            até que você (ou o responsável pela empresa) peça exclusão.
+          </p>
+          <p>
+            Os dados de motoristas e de proprietários de veículos cadastrados pela locadora ficam
+            enquanto a locadora os mantiver na plataforma; a exclusão deles é pedida à locadora,
+            que é a controladora.
           </p>
           <p>
             Após pedido de exclusão, alguns dados podem ser retidos por mais tempo quando
@@ -595,8 +672,8 @@
             This Privacy Policy explains <strong>what data we collect</strong>,
             <strong>why we collect it</strong>, <strong>who we share it with</strong>, and
             <strong>what rights you have</strong> over that information. It applies to all
-            users of MyCarsHub — rental company owners and managers, and also drivers
-            whose data is registered by those companies on the platform.
+            users of MyCarsHub — rental company owners and managers, and also drivers and
+            vehicle owners whose data is registered by those companies on the platform.
           </p>
           <p>
             The processing of personal data follows the
@@ -623,10 +700,18 @@
 
           <h3>2.2 Drivers</h3>
           <ul>
-            <li>Full name, email and phone.</li>
+            <li>Full name, CPF, RG (Brazilian ID), email and phone.</li>
             <li>Driver's license (CNH): number, category and expiration date.</li>
             <li>
               Full address: street, number, complement, neighborhood, city, ZIP code and state.
+            </li>
+            <li>
+              When the rental company fills them in: nationality, marital status, Pix key,
+              spouse's name and contact, personal references and other contacts.
+            </li>
+            <li>
+              Documents attached by the rental company: driver's license, proof of address, proof
+              of income and ride-hailing app statement.
             </li>
           </ul>
 
@@ -640,7 +725,14 @@
           <ul>
             <li>Rental contract PDFs, electronically signed via Autentique.</li>
             <li>
-              Vehicle inspection photos in 14 standardized angles (JPEG, PNG or WEBP).
+              Vehicle inspection photos, following a standard set per vehicle type: 18 required
+              photos for cars (including the 4 diagonal angles) and 12 required and 2 optional for
+              motorcycles (JPEG, PNG or WEBP).
+            </li>
+            <li>
+              With each inspection photo: the date and time it was taken and, when the photo
+              location feature is on, the device's latitude and longitude at that moment and the
+              matching approximate address (see section 9).
             </li>
             <li>
               Customer identifier in the payment gateway
@@ -675,9 +767,37 @@
             improving the service.
           </p>
           <p>
-            <strong>We do not collect RG (Brazilian ID), biometric data, real-time
-            location, mobile device data, or sensitive data</strong> (racial origin,
-            religion, health, sexual orientation, etc.).
+            <strong>We do not collect biometric data or sensitive data</strong> (racial origin,
+            religion, health, sexual orientation, etc.) and <strong>we do not track location in
+            real time</strong>: the only location processed is the one at the moment of an
+            inspection photo (item 2.4).
+          </p>
+
+          <h3 id="vehicle-owners">2.6 Vehicle owners</h3>
+          <p>
+            A rental company may register the owners of the vehicles it manages on their behalf,
+            to track the monthly payout to each one. For each owner we keep: name, CPF
+            (required), CNPJ (optional), phone, email and Pix key. CPF, CNPJ and Pix key are
+            encrypted at rest and shown masked on screen.
+          </p>
+          <p>
+            For this data, <strong>the rental company is the controller and MyCarsHub acts as
+            processor</strong> (LGPD art. 5, VI and VII): we process it only to provide the
+            service to the rental company, following its instructions. Whoever registers it
+            declares they are authorised by the owner (see the Terms of Use). Requests from an
+            owner about their own data should go to the rental company; if they reach us, we
+            forward them.
+          </p>
+
+          <h3 id="fine-lookup">2.7 Vehicles and automatic traffic-fine lookup</h3>
+          <p>
+            We keep the data of the vehicles registered by the rental company, such as plate,
+            RENAVAM (vehicle registry number), chassis number, model and vehicle documents. When
+            the <strong>automatic traffic-fine lookup</strong> is turned on, MyCarsHub
+            periodically queries a vehicle-data provider with the vehicle's <strong>plate and
+            RENAVAM</strong> (and the plate's state, when known) and records the fines found on
+            the vehicle. <strong>No CPF or CNPJ is sent</strong> to the provider, and any owner
+            name or document the provider returns is discarded without being read.
           </p>
         </section>
 
@@ -726,24 +846,27 @@
                   <td>Supabase</td>
                   <td>All stored data</td>
                   <td>Database, authentication and file storage</td>
-                  <td>Brazil (sa-east-1)</td>
+                  <td>United States (us-east-1)</td>
                 </tr>
                 <tr>
                   <td>Asaas</td>
-                  <td>Name, CPF/CNPJ, email, phone, amounts and dates</td>
-                  <td>Default payment gateway (Pix, boleto, card)</td>
+                  <td>Name, CPF/CNPJ, email, phone, amounts and dates of the driver being charged</td>
+                  <td>
+                    The rental company's charges to drivers (Pix, boleto, card), made in the
+                    rental company's own Asaas account, with its own API key
+                  </td>
                   <td>Brazil</td>
                 </tr>
                 <tr>
                   <td>AbacatePay</td>
                   <td>Name, CPF/CNPJ, email, phone, amounts and dates</td>
-                  <td>Alternative Pix gateway</td>
+                  <td>Alternative Pix gateway for the rental company's charges</td>
                   <td>Brazil</td>
                 </tr>
                 <tr>
                   <td>Stripe</td>
-                  <td>Name, email and payment amounts</td>
-                  <td>Conditional gateway (when enabled)</td>
+                  <td>Subscriber's name and email, company identifier and amounts</td>
+                  <td>MyCarsHub subscription paid by the rental company (card; Pix for an open invoice)</td>
                   <td>USA</td>
                 </tr>
                 <tr>
@@ -753,9 +876,27 @@
                   <td>Brazil</td>
                 </tr>
                 <tr>
-                  <td>Google (Gmail SMTP + OAuth)</td>
+                  <td>Google (OAuth)</td>
                   <td>Name and email</td>
-                  <td>Transactional emails and social login</td>
+                  <td>Sign in with Google</td>
+                  <td>USA</td>
+                </tr>
+                <tr>
+                  <td>Resend</td>
+                  <td>Recipient's name and email and the message content</td>
+                  <td>Transactional emails (invites, charges, notices)</td>
+                  <td>USA</td>
+                </tr>
+                <tr>
+                  <td>Direct Data</td>
+                  <td>Vehicle plate and RENAVAM (no CPF or CNPJ)</td>
+                  <td>Automatic traffic-fine lookup, when turned on (section 2.7)</td>
+                  <td>Brazil</td>
+                </tr>
+                <tr>
+                  <td>Mapbox</td>
+                  <td>Rounded latitude and longitude of the photo, with no company, driver or plate</td>
+                  <td>Approximate address of the inspection photo, when the feature is on</td>
                   <td>USA</td>
                 </tr>
                 <tr>
@@ -782,21 +923,26 @@
               </tbody>
             </table>
           </div>
+          <p>
+            The vehicle-data providers used for the fine lookup act as
+            <strong>sub-processors</strong>. A new provider only starts receiving data after it
+            is listed in this table.
+          </p>
         </section>
 
         <section id="transferencia-internacional">
           <h2>5. International transfers</h2>
           <p>
-            Some of our providers (Stripe, Google, Render and Anthropic) are headquartered in the
-            United States. When personal data is processed by them, an
-            <strong>international transfer</strong> takes place.
+            Some of our providers (Supabase, Stripe, Google, Resend, Render, Mapbox and Anthropic)
+            are headquartered or store data in the United States. When personal data is processed
+            by them, an <strong>international transfer</strong> takes place.
           </p>
           <p>
             We rely on <strong>article 33 of the LGPD</strong>, supported by these
             providers' standard contractual clauses and their own compliance programs
             (Google/Stripe are certified under recognized frameworks such as SOC 2 and
             ISO 27001). The main database — accounts, contracts and photos — is stored
-            in <strong>Brazil</strong> (Supabase, sa-east-1 region).
+            in the <strong>United States</strong> (Supabase, us-east-1 region).
           </p>
         </section>
 
@@ -906,7 +1052,7 @@
           <p>We apply protection layers proportional to the sensitivity of each data point:</p>
           <ul>
             <li>
-              <strong>CPF and CNPJ</strong> are encrypted at rest with
+              <strong>CPF, CNPJ and the vehicle owner's Pix key</strong> are encrypted at rest with
               <strong>AES-GCM</strong> and indexed via <strong>HMAC-SHA256</strong>
               (blind index) so we can perform equality lookups without exposing the
               original value. The system supports key rotation via a
@@ -992,9 +1138,17 @@
             While your account is active, data is kept to run the service. The hourly
             access count (section 2.5) is deleted automatically after <strong>90 days</strong>,
             and the action log after <strong>2 years</strong> (<strong>5 years</strong> for
-            actions on charges and money). Apart from these two, we do not have automatic
-            expiration routines — data remains stored until you (or the person responsible for the
-            company) request deletion.
+            actions on charges and money). The latitude and longitude of inspection photos are
+            deleted automatically <strong>90 days after the rental ends</strong> (or after the
+            photo is received, for an inspection with no rental); the photo, time and approximate
+            address remain. Apart from these cases, we do not have automatic expiration routines —
+            data remains stored until you (or the person responsible for the company) request
+            deletion.
+          </p>
+          <p>
+            Data on drivers and vehicle owners registered by a rental company is kept while the
+            rental company keeps it on the platform; its deletion is requested from the rental
+            company, which is the controller.
           </p>
           <p>
             After a deletion request, some data may be retained for longer when there is
