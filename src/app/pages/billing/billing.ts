@@ -60,13 +60,11 @@ import {
 } from '../../services/billing.service';
 import { BillingAccessService } from '../../services/billing-access.service';
 import { ExternalNavigationService } from '../../services/external-navigation.service';
-import { DocumentPreviewService } from '../../components/document-preview/document-preview.service';
 import { LoggerService } from '../../services/logger.service';
 import { NotificationService } from '../../services/notification.service';
 import { SessionService } from '../../services/session.service';
 import {
   BillingCycle,
-  BillingInvoice,
   BillingState,
   BillingSummary,
   PlanChangePreview,
@@ -81,6 +79,10 @@ import {
 import { IMPERSONATION_STATE_KEY } from '../../services/impersonation.context';
 import { environment } from '../../../environments/environment';
 import { PlanColumn, PlanGrid } from './plan-grid';
+import { brandName, displayPlanName, formatCents } from './billing-format';
+import { hasUnpricedExtras, heroBreakdown } from './billing-charges';
+import { BillingInvoices } from './billing-invoices/billing-invoices';
+import { BillingWhatYouPay } from './billing-what-you-pay/billing-what-you-pay';
 import {
   PREVIEW_FAILED_MESSAGE,
   PREVIEW_FAILED_NOTICE,
@@ -167,7 +169,6 @@ type BillingSheet =
   | 'plans'
   | 'cancel'
   | 'paid'
-  | 'invoices'
   | 'pix'
   | 'upgrade'
   | 'notice';
@@ -224,33 +225,6 @@ const INVOICE_POLL_MS = 4000;
 const INVOICE_WATCH_MS = 15 * 60 * 1000;
 
 
-/** "Starter", "Pro"… a partir do `plans.name` da API. */
-export function displayPlanName(name: string | null): string {
-  const tier = planTierOf(name);
-  if (tier) return PLAN_COPY[tier].name;
-  if (!name) return '';
-  return name.charAt(0).toUpperCase() + name.slice(1).toLowerCase();
-}
-
-function brandName(brand: string | null | undefined): string {
-  switch ((brand ?? '').toLowerCase()) {
-    case 'visa':
-      return 'Visa';
-    case 'mastercard':
-      return 'Mastercard';
-    case 'amex':
-      return 'Amex';
-    case 'elo':
-      return 'Elo';
-    case 'hipercard':
-      return 'Hipercard';
-    case '':
-      return 'Cartão';
-    default:
-      return brand!.charAt(0).toUpperCase() + brand!.slice(1);
-  }
-}
-
 function brandShort(brand: string | null | undefined): string {
   switch ((brand ?? '').toLowerCase()) {
     case 'mastercard':
@@ -262,13 +236,6 @@ function brandShort(brand: string | null | undefined): string {
     default:
       return (brand ?? '').slice(0, 4).toUpperCase();
   }
-}
-
-const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-
-/** "R$ 79,90" a partir de centavos. */
-function formatCents(cents: number): string {
-  return BRL.format(cents / 100).replace(/\u00A0/g, ' ');
 }
 
 /** "79,90", "299", "1.599" — sem o "R$" (a grade o desenha menor). */
@@ -299,6 +266,8 @@ function formatPlanPrice(value: number, forceCents = false): string {
     PaintedCard,
     SegmentedTabs,
     BillingChipTonePipe,
+    BillingInvoices,
+    BillingWhatYouPay,
   ],
   templateUrl: './billing.html',
   styleUrls: ['./billing-kit.css', './billing.css', './billing-pix.css'],
@@ -309,7 +278,6 @@ export class Billing implements OnInit, OnDestroy {
   private readonly access = inject(BillingAccessService);
   private readonly session = inject(SessionService);
   private readonly externalNav = inject(ExternalNavigationService);
-  private readonly documentPreview = inject(DocumentPreviewService);
   private readonly notifications = inject(NotificationService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly logger = inject(LoggerService);
@@ -1839,6 +1807,7 @@ export class Billing implements OnInit, OnDestroy {
     let cents: number | null = null;
     if (this.owing() && sum?.amountDueCents != null) cents = sum.amountDueCents;
     else if (!this.owing() && sum?.nextChargeAmountCents != null) cents = sum.nextChargeAmountCents;
+    else if (!this.owing() && hasUnpricedExtras(sum)) return null; // o plano sozinho esconderia o extra
     else {
       const price = sum?.plan?.price ?? this.currentPlan()?.price ?? null;
       if (price != null && price > 0) cents = Math.round(price * 100);
@@ -1850,6 +1819,9 @@ export class Billing implements OnInit, OnDestroy {
       cents: String(cents % 100).padStart(2, '0'),
     };
   });
+
+  /** "Plano R$ 100,00 + extras R$ 43,50 − desconto R$ 10,00" sob o valor da próxima cobrança. */
+  protected readonly heroBreakdown = computed(() => (this.owing() ? null : heroBreakdown(this.summary())));
 
   /** A fatura vem diferente do preço do plano: "/mês" seria mentira ao lado dela. */
   private readonly nextChargeIsNotThePrice = computed(() => {
@@ -1977,7 +1949,6 @@ export class Billing implements OnInit, OnDestroy {
   protected readonly companyAddressMissing = computed(
     () => this.summary()?.companyAddressMissing === true,
   );
-  protected readonly recentInvoices = computed(() => this.invoices().slice(0, 3));
 
   protected readonly payTitle = computed(() => {
     const cents = this.summary()?.amountDueCents;
@@ -2258,37 +2229,15 @@ export class Billing implements OnInit, OnDestroy {
     return name ? `Plano ${name} · ${cycle}` : `Assinatura · ${cycle}`;
   });
 
-  protected invoiceMethod(inv: BillingInvoice): string {
-    return inv.cardLast4 ? `${brandName(inv.cardBrand)} ${inv.cardLast4}` : '—';
-  }
-
-  protected invoiceChip(inv: BillingInvoice): { cls: 'g' | 'o' | 'n'; label: string } {
-    switch (inv.status) {
-      case 'PAID':
-        return { cls: 'g', label: 'Paga' };
-      case 'OPEN':
-        return { cls: 'o', label: 'Em aberto' };
-      case 'VOID':
-        return { cls: 'n', label: 'Cancelada' };
-      case 'UNCOLLECTIBLE':
-        return { cls: 'n', label: 'Não paga' };
-      default:
-        return { cls: 'n', label: inv.status };
-    }
-  }
-
-  protected canPayRow(inv: BillingInvoice): boolean {
-    return (
-      inv.status === 'OPEN' &&
-      this.canManage() &&
-      this.owing() &&
-      (this.pixAvailable() || this.canPayByCard())
-    );
-  }
+  /** A fatura em aberto pode ser paga daqui: o "Pagar" da linha faz o mesmo que o do topo. */
+  protected readonly invoicesPayable = computed(
+    () => this.canManage() && this.owing() && (this.pixAvailable() || this.canPayByCard()),
+  );
 
   protected openLastInvoice(): void {
     const inv = this.lastPaidInvoice();
-    if (inv) this.openInvoice(inv);
+    const url = inv?.hostedUrl ?? inv?.pdfUrl;
+    if (url) this.externalNav.openExternal(url);
   }
 
   // ===================================================== Pagar com Pix
@@ -2564,47 +2513,6 @@ export class Billing implements OnInit, OnDestroy {
     }
   }
 
-  protected invoiceDate(inv: BillingInvoice): string {
-    return formatFullDate(parseServerTime(inv.createdAt));
-  }
-
-  protected invoiceAmount(inv: BillingInvoice): string {
-    return formatCents(inv.amountCents);
-  }
-
-  protected invoiceStatus(inv: BillingInvoice): string {
-    switch (inv.status) {
-      case 'PAID':
-        return inv.cardLast4 ? `Paga · ${brandName(inv.cardBrand)} final ${inv.cardLast4}` : 'Paga';
-      case 'OPEN':
-        return 'Em aberto';
-      case 'VOID':
-        return 'Cancelada';
-      case 'UNCOLLECTIBLE':
-        return 'Não paga';
-      default:
-        return inv.status;
-    }
-  }
-
-  protected openInvoice(inv: BillingInvoice): void {
-    const url = inv.hostedUrl ?? inv.pdfUrl;
-    if (url) this.externalNav.openExternal(url);
-  }
-
-  /** "Nota": o PDF da nota fiscal da fatura no visualizador de documentos (o padrão do app). */
-  protected openServiceInvoice(inv: BillingInvoice): void {
-    if (!inv.serviceInvoiceAvailable) return;
-    const day = this.invoiceDate(inv);
-    this.documentPreview.open({
-      source: () => this.billingService.serviceInvoiceUrl(inv.ref),
-      fileName: `nota-fiscal-${day.replace(/\//g, '-')}.pdf`,
-      title: 'Nota fiscal',
-      caption: `Fatura de ${day}`,
-      errorMessage: 'Não foi possível abrir a nota fiscal. Tente de novo.',
-    });
-  }
-
   // ------------------------------------------------------------- plan grid
 
   protected readonly planColumns = computed<PlanColumn[]>(() => {
@@ -2824,10 +2732,6 @@ export class Billing implements OnInit, OnDestroy {
         else this.accountActionError.set(message);
       },
     });
-  }
-
-  protected viewAllInvoices(): void {
-    this.sheet.set('invoices');
   }
 
   /**

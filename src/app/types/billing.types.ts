@@ -290,6 +290,46 @@ export interface BillingSummary {
   partner?: PartnerPlanInfo | null;
   /** Desconto de indicação que vale para esta empresa; ver `ReferralDiscount`. */
   referralDiscount?: ReferralDiscount | null;
+  /** "O que você paga" (FEAT-0593). Ausente em servidor anterior = a página não desenha o card. */
+  whatYouPay?: WhatYouPay | null;
+}
+
+export type ChargeLineKind =
+  | 'PLAN'
+  | 'VEHICLE_BONUS'
+  | 'FINES_FREQUENCY_BIWEEKLY'
+  | 'FINES_FREQUENCY_WEEKLY'
+  | 'FINES_MANUAL_LOOKUP'
+  | 'DISCOUNT'
+  | 'ADJUSTMENT'
+  | (string & {});
+
+/** Uma linha de "O que você paga"; `amountCents` negativo é desconto. */
+export interface ChargeLine {
+  kind: ChargeLineKind;
+  label: string | null;
+  quantity: number | null;
+  /** Preço unitário; `null` quando as unidades tiveram preços diferentes. */
+  unitCents: number | null;
+  amountCents: number;
+}
+
+/**
+ * `totalCents` é o total da próxima cobrança. `null` = sem próxima cobrança ou o Stripe não soube
+ * dizer: a tela mostra "a confirmar", nunca o preço do plano no lugar.
+ */
+export interface WhatYouPay {
+  lines: ChargeLine[];
+  totalCents: number | null;
+  paidExtras: { available: boolean; unavailableReason: string | null };
+}
+
+/** Uma linha da fatura no Stripe, com o texto do próprio Stripe. */
+export interface BillingInvoiceLine {
+  kind: ChargeLineKind | 'OTHER';
+  description: string | null;
+  quantity: number | null;
+  amountCents: number;
 }
 
 export interface BillingInvoice {
@@ -307,6 +347,8 @@ export interface BillingInvoice {
    * anterior à nota = sem botão "Nota".
    */
   serviceInvoiceAvailable?: boolean;
+  /** Itens da fatura (FEAT-0593). Ausente em servidor anterior = a folha mostra só o total. */
+  lines?: BillingInvoiceLine[];
 }
 
 /**
