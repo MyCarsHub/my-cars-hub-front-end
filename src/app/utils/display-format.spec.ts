@@ -1,4 +1,5 @@
 import {
+  formatCep,
   formatBrand,
   formatModel,
   formatPersonName,
@@ -168,5 +169,16 @@ describe('formatPlate (FEAT-0556)', () => {
   });
   it('hyphen:false only uppercases', () => {
     expect(formatPlate('abc1d23', { hyphen: false })).toBe('ABC1D23');
+  });
+});
+
+describe('formatCep', () => {
+  it('hyphenates 8 digits, ignoring what is not a digit', () => {
+    expect(formatCep('06650000')).toBe('06650-000');
+    expect(formatCep('06.650-000')).toBe('06650-000');
+  });
+  it('returns the input when it is not 8 digits, and empty for null', () => {
+    expect(formatCep('1234')).toBe('1234');
+    expect(formatCep(null)).toBe('');
   });
 });

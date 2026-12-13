@@ -200,36 +200,7 @@
       </app-page-card>
 
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-        <app-page-card title="Período">
-          <div class="p-4 sm:p-6 space-y-2">
-            <div class="flex items-baseline justify-between">
-              <span class="text-xs uppercase tracking-wide text-fg-faint font-semibold">Início</span>
-              <span class="tabular-nums text-fg-body">{{ formatDate(r.startDate) }}</span>
-            </div>
-            <div class="flex items-baseline justify-between">
-              <span class="text-xs uppercase tracking-wide text-fg-faint font-semibold">Fim</span>
-              <span class="tabular-nums text-fg-body">{{ formatDate(r.endDate) }}</span>
-            </div>
-            @if (minimumTermText(); as m) {
-              <div class="flex items-baseline justify-between" data-testid="period-minimum">
-                <span class="text-xs uppercase tracking-wide text-fg-faint font-semibold">Tempo mínimo</span>
-                <span class="tabular-nums text-fg-body">{{ m }}</span>
-              </div>
-            }
-            @if (renewalsText(); as n) {
-              <div class="flex items-baseline justify-between" data-testid="period-renewals">
-                <span class="text-xs uppercase tracking-wide text-fg-faint font-semibold">Renovações</span>
-                <span class="tabular-nums text-fg-body">{{ n }}</span>
-              </div>
-            }
-            <div class="flex items-baseline justify-between pt-2 border-t border-edge-soft">
-              <span class="text-xs uppercase tracking-wide text-fg-faint font-semibold">Total</span>
-              <span class="text-lg font-semibold text-fg tabular-nums">
-                {{ totalDays() }} dia(s)
-              </span>
-            </div>
-          </div>
-        </app-page-card>
+        <app-rental-period-card [rental]="r" [chargesFlex]="chargesFlex()" />
 
         <app-page-card title="Valores">
           <div class="p-4 sm:p-6 space-y-2">
@@ -984,6 +955,10 @@
           (canceled)="onSupportCanceled($event)"
           (deleted)="onSupportDeleted($event)"
         />
+      }
+
+      @if (!isDriver) {
+        <app-linked-fines-card [rentalId]="r.id" [vehiclePlate]="vehiclePlate()" />
       }
 
       @if (r.notes && !isDriver) {

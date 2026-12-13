@@ -15,6 +15,11 @@ import { ApiErrorService } from '../../services/api-error.service';
  * Feedback standard (phase 3): backend `fieldErrors` land inline under the field,
  * are not repeated in the banner, and never fire a toast.
  */
+/** FEAT-0596 — o campo Aluguel pede a sugestão ao servidor; aqui ninguém tinha o carro. */
+const noSuggestion = vi
+  .fn()
+  .mockReturnValue(of({ match: 'NONE', rentalId: null, driverId: null, candidates: [] }));
+
 describe('FineForm — erros de campo vindos do backend', () => {
   let create: ReturnType<typeof vi.fn>;
   let notifyError: ReturnType<typeof vi.fn>;
@@ -57,7 +62,7 @@ describe('FineForm — erros de campo vindos do backend', () => {
         provideRouter([]),
         ApiErrorService,
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => null } } } },
-        { provide: FinesService, useValue: { getOne: vi.fn(), create, update: vi.fn() } },
+        { provide: FinesService, useValue: { getOne: vi.fn(), create, update: vi.fn(), rentalSuggestion: noSuggestion } },
         { provide: VehiclesService, useValue: { list: vi.fn().mockReturnValue(of(emptyPage)) } },
         { provide: DriverService, useValue: { list: vi.fn().mockReturnValue(of(emptyPage)) } },
         {
@@ -157,7 +162,7 @@ describe('FineForm — pontos preenchidos pela gravidade (FIX-0437)', () => {
         provideRouter([]),
         ApiErrorService,
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => null } } } },
-        { provide: FinesService, useValue: { getOne: vi.fn(), create, update: vi.fn() } },
+        { provide: FinesService, useValue: { getOne: vi.fn(), create, update: vi.fn(), rentalSuggestion: noSuggestion } },
         { provide: VehiclesService, useValue: { list: vi.fn().mockReturnValue(of(emptyPage)) } },
         { provide: DriverService, useValue: { list: vi.fn().mockReturnValue(of(emptyPage)) } },
         {
@@ -324,7 +329,12 @@ describe('FineForm — valor com máscara de milhar (FIX-0261)', () => {
         },
         {
           provide: FinesService,
-          useValue: { getOne: vi.fn().mockReturnValue(of(FINE)), create, update },
+          useValue: {
+            getOne: vi.fn().mockReturnValue(of(FINE)),
+            create,
+            update,
+            rentalSuggestion: noSuggestion,
+          },
         },
         { provide: VehiclesService, useValue: { list: vi.fn().mockReturnValue(of(emptyPage)) } },
         { provide: DriverService, useValue: { list: vi.fn().mockReturnValue(of(emptyPage)) } },

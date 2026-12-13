@@ -35,6 +35,7 @@ import {
   FilterChipGroup,
   FilterChipOption,
 } from '../../components/filter-chip-group/filter-chip-group';
+import { FilterButton, FilterSheet } from '../../components/core/filter-sheet/filter-sheet';
 import { formatPlate, formatVehicleLabel, formatPersonName } from '../../utils/display-format';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
@@ -61,6 +62,8 @@ const STATUS_CHIPS: readonly FilterChipOption<RentalStatus | ''>[] = RENTAL_STAT
     ActionsMenu,
     AlertBanner,
     FilterChipGroup,
+    FilterButton,
+    FilterSheet,
   ],
   templateUrl: './rentals-list.html',
 })
@@ -305,7 +308,7 @@ export class RentalsList implements OnInit {
     this.driverFilter.set(this.draftDriver());
     this.fromFilter.set(this.draftFrom());
     this.toFilter.set(this.draftTo());
-    this.filtersOpen.set(false);
+    // A folha fecha sozinha (com animação) e avisa no `closed` → `closeFilters()`.
     this.syncUrl();
     this.reload(0);
   }

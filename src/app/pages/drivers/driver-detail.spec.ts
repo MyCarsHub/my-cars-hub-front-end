@@ -11,6 +11,7 @@ import { DriverService } from '../../services/driver.service';
 import { NotificationService } from '../../services/notification.service';
 import { RentalService } from '../rentals/rental.service';
 import { InvitesService } from '../../services/invites.service';
+import { FinesService } from '../../services/fines.service';
 import type { DriverResponse, ThirdPartyContact } from '../../types/driver.types';
 
 /**
@@ -61,6 +62,8 @@ describe('DriverDetail — contatos de terceiros (FEAT-0067)', () => {
     return Array.from(host().querySelectorAll<HTMLElement>('[data-third-party-contacts] > li'));
   }
 
+  const finesQuery = vi.fn().mockReturnValue(of({ content: [], total: 0 }));
+
   async function setup(driver: DriverResponse): Promise<void> {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -83,6 +86,8 @@ describe('DriverDetail — contatos de terceiros (FEAT-0067)', () => {
           provide: RentalService,
           useValue: { list: vi.fn().mockReturnValue(of({ content: [] })) },
         },
+        // FEAT-0596 — a seção "Multas" consulta as multas do motorista.
+        { provide: FinesService, useValue: { query: finesQuery } },
         {
           provide: NotificationService,
           useValue: { success: vi.fn(), info: vi.fn(), error: vi.fn(), warning: vi.fn() },
@@ -116,6 +121,17 @@ describe('DriverDetail — contatos de terceiros (FEAT-0067)', () => {
     expect(rows[2].textContent).toContain('Ana Pereira');
     expect(rows[2].textContent).toContain('(21) 99988-7766');
     expect(host().textContent).toContain('Contatos de terceiros');
+  });
+
+  it('FEAT-0596: mostra a seção "Multas" com as multas ligadas a este motorista', async () => {
+    await setup(baseDriver);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(finesQuery).toHaveBeenCalledWith(expect.objectContaining({ driverId: DRIVER_ID }));
+    expect(host().querySelector('app-linked-fines-card')?.textContent).toContain(
+      'Nenhuma multa ligada a este motorista.',
+    );
   });
 
   it('mostra o empty-state quando o motorista não tem contatos', async () => {
