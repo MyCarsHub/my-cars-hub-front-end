@@ -307,8 +307,7 @@ export class FineForm implements OnInit {
         paidDate: raw.paidDate || null,
         notes: raw.notes?.trim() || null,
         paidBy: raw.paidBy,
-        // Vazio = o servidor decide pela data (o mesmo que a sugestão faria).
-        ...(raw.rentalId ? { rentalId: raw.rentalId } : {}),
+        ...this.rentalOnCreate(raw.rentalId),
       };
       this.finesService.create(payload).subscribe({
         next: (f) => this.onSaved(f.id),
@@ -330,6 +329,16 @@ export class FineForm implements OnInit {
     }
     if (this.rentalMode === 'suggested' && rentalId) return { rentalId };
     return {};
+  }
+
+  /**
+   * Cadastro (FEAT-0607). Um aluguel no campo vai como `rentalId`. "Sem aluguel" escolhido pelo
+   * usuário vira `noRental` — sem ele o servidor ligaria pela data. Vazio por qualquer outro
+   * motivo (sem sugestão, AMBIGUOUS intocado) não manda nada: o servidor decide pela data.
+   */
+  private rentalOnCreate(rentalId: string): Pick<CreateFineRequest, 'rentalId' | 'noRental'> {
+    if (rentalId) return { rentalId };
+    return this.rentalMode === 'user' ? { noRental: true } : {};
   }
 
   private onSaved(id: string): void {
