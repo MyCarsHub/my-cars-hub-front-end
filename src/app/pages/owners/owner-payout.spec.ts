@@ -13,7 +13,7 @@ import { OwnerPayout } from './owner-payout';
 const PENDING: OwnerPayoutMonth = {
   ownerId: 'o1',
   ownerName: 'Antônio Ribeiro',
-  documentMasked: '***.123.456-**',
+  documentMasked: '***.***.**X-56',
   pixKeyMasked: 'a***@exemplo.com',
   feeType: 'PERCENT',
   feeValue: 1500,
@@ -28,6 +28,7 @@ const PENDING: OwnerPayoutMonth = {
       plate: 'RTA4E12',
       brand: 'Chevrolet',
       model: 'Onix 1.0 LT',
+      driverId: 'd1',
       driverName: 'Carlos Mendes',
       rentCents: 260000,
       rentPayments: 4,

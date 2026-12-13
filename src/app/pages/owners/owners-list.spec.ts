@@ -15,7 +15,7 @@ function owner(id: string, name: string, cars: number): Owner {
     id,
     createdDate: '2026-03-02T10:00:00',
     fullName: name,
-    cpfMasked: '***.123.456-**',
+    cpfMasked: '***.***.**X-56',
     cnpjMasked: null,
     phone: '11984123377',
     email: null,
@@ -78,7 +78,7 @@ describe('OwnersList', () => {
     const cards = el.querySelectorAll('[data-owner-card]');
     expect(cards.length).toBe(2);
     expect(text(cards[0])).toContain('Antônio Ribeiro');
-    expect(text(cards[0])).toContain('CPF ***.123.456-**');
+    expect(text(cards[0])).toContain('CPF ***.***.**X-56');
     expect(text(cards[0])).toContain('3 carros');
     expect(text(cards[0])).toContain('R$ 4.865,77');
     expect(text(cards[0])).toContain('A repassar');

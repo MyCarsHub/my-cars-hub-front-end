@@ -21,7 +21,7 @@ function owner(id: string, name: string, extra: Partial<Owner> = {}): Owner {
     id,
     createdDate: '2026-03-02T10:00:00',
     fullName: name,
-    cpfMasked: '***.123.456-**',
+    cpfMasked: '***.***.**X-56',
     cnpjMasked: null,
     phone: '11984123377',
     email: null,
@@ -43,9 +43,9 @@ describe('owners-view', () => {
   });
 
   it('documentLabel: CPF primeiro, CNPJ quando só há CNPJ', () => {
-    expect(documentLabel(owner('a', 'A'))).toBe('CPF ***.123.456-**');
-    expect(documentLabel(owner('a', 'A', { cpfMasked: null, cnpjMasked: '**.345.678/0001-**' }))).toBe(
-      'CNPJ **.345.678/0001-**',
+    expect(documentLabel(owner('a', 'A'))).toBe('CPF ***.***.**X-56');
+    expect(documentLabel(owner('a', 'A', { cpfMasked: null, cnpjMasked: '**.***.***/****-81' }))).toBe(
+      'CNPJ **.***.***/****-81',
     );
   });
 
@@ -75,7 +75,7 @@ describe('owners-view', () => {
     expect(payoutChip('PAID')).toEqual({ tone: 'green', label: 'Repassado' });
   });
 
-  it('mergeOwners junta a lista com o mês e filterOwners filtra por nome, documento e repasse', () => {
+  it('mergeOwners junta a lista com o mês e filterOwners filtra por nome e repasse (documento não: a máscara só tem 2 dígitos)', () => {
     const summary: OwnerPayoutSummary = {
       month: '2026-12',
       pendingCents: 486577,
@@ -88,10 +88,11 @@ describe('owners-view', () => {
         { ownerId: 'm', ownerName: 'Marta Souza', month: '2026-12', carCount: 2, totalCents: 298050, status: 'PAID', paidAt: '2026-12-06T10:00:00' },
       ],
     };
-    const rows = mergeOwners([owner('a', 'Antônio Ribeiro'), owner('m', 'Marta Souza', { cpfMasked: '***.552.018-**' })], summary);
+    const rows = mergeOwners([owner('a', 'Antônio Ribeiro'), owner('m', 'Marta Souza', { cpfMasked: '***.***.**X-18' })], summary);
     expect(rows[0].payout?.totalCents).toBe(486577);
     expect(filterOwners(rows, 'antonio', 'ALL').map((r) => r.owner.id)).toEqual(['a']);
-    expect(filterOwners(rows, '552', 'ALL').map((r) => r.owner.id)).toEqual(['m']);
+    expect(filterOwners(rows, 'marta', 'ALL').map((r) => r.owner.id)).toEqual(['m']);
+    expect(filterOwners(rows, '18', 'ALL')).toEqual([]);
     expect(filterOwners(rows, '', 'PAID').map((r) => r.owner.id)).toEqual(['m']);
     expect(filterOwners(rows, '', 'PENDING').map((r) => r.owner.id)).toEqual(['a']);
   });
@@ -115,6 +116,7 @@ describe('owners-view', () => {
       date: '2026-12-14',
       cents: 19523,
       payer: 'DRIVER',
+      driverId: 'd1',
       driverName: 'Carlos Mendes',
       deductedCents: 0,
     };

@@ -18,7 +18,7 @@ const DETAIL: Detail = {
     id: 'o1',
     createdDate: '2026-03-02T10:00:00',
     fullName: 'Antônio Ribeiro',
-    cpfMasked: '***.123.456-**',
+    cpfMasked: '***.***.**X-56',
     cnpjMasked: null,
     phone: '11984123377',
     email: null,
@@ -71,7 +71,7 @@ describe('OwnerDetail', () => {
   it('mostra o que falta repassar no mês, os dados mascarados e os carros', () => {
     const { el } = setup();
     expect(text(el.querySelector('[data-owner-pending]'))).toBe('R$ 4.865,77');
-    expect(text(el)).toContain('CPF ***.123.456-**');
+    expect(text(el)).toContain('CPF ***.***.**X-56');
     expect(text(el)).toContain('a***@exemplo.com');
     expect(text(el)).toContain('15% do aluguel');
     expect(text(el)).toContain('Carros dele (2)');

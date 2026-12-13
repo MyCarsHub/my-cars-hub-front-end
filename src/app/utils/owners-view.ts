@@ -77,14 +77,11 @@ function fold(s: string): string {
 
 /** Busca por nome ou pelos dígitos visíveis do documento mascarado. */
 export function filterOwners(rows: OwnerRow[], query: string, status: PayoutFilter): OwnerRow[] {
+  // Só por nome: o documento chega mascarado (PiiMask, 2 dígitos), pouco para buscar.
   const needle = fold(query.trim());
-  const digits = query.replace(/\D/g, '');
   return rows.filter((r) => {
     if (status !== 'ALL' && r.payout?.status !== status) return false;
-    if (!needle) return true;
-    if (fold(r.owner.fullName).includes(needle)) return true;
-    const doc = `${r.owner.cpfMasked ?? ''}${r.owner.cnpjMasked ?? ''}`.replace(/\D/g, '');
-    return digits.length >= 3 && doc.includes(digits);
+    return !needle || fold(r.owner.fullName).includes(needle);
   });
 }
 

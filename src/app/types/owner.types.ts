@@ -65,6 +65,8 @@ export interface PayoutFine {
   date: string;
   cents: number;
   payer: 'DRIVER' | 'OWNER';
+  driverId: string | null;
+  /** Nome de hoje; "Motorista removido" quando o motorista não existe mais. */
   driverName: string | null;
   deductedCents: number;
 }
@@ -74,6 +76,7 @@ export interface CarPayout {
   plate: string;
   brand: string | null;
   model: string | null;
+  driverId: string | null;
   driverName: string | null;
   rentCents: number;
   rentPayments: number;

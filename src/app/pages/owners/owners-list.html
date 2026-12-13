@@ -34,7 +34,7 @@
           <div class="p-3 sm:p-4 space-y-4">
             <div class="grid grid-cols-1 lg:grid-cols-[2fr_1fr_1fr] gap-3">
               <div class="relative">
-                <label for="owners-search" class="sr-only">Buscar por nome ou CPF/CNPJ</label>
+                <label for="owners-search" class="sr-only">Buscar por nome</label>
                 <span class="absolute inset-y-0 left-3 flex items-center text-fg-faint" aria-hidden="true">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" /></svg>
                 </span>
@@ -42,7 +42,7 @@
                   id="owners-search"
                   type="search"
                   autocomplete="off"
-                  placeholder="Buscar por nome ou CPF/CNPJ…"
+                  placeholder="Buscar por nome…"
                   [ngModel]="query()"
                   (ngModelChange)="query.set($event)"
                   class="w-full pl-9 pr-3 min-h-11 text-base border border-edge-field rounded-xl bg-surface text-fg

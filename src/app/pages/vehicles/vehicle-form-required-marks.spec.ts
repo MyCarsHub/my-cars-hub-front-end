@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiErrorService } from '../../services/api-error.service';
 import { CompanyContactService } from '../../services/company-contact.service';
 import { FipeService } from '../../services/fipe.service';
+import { OwnersService } from '../../services/owners.service';
 import { FleetActivationService } from '../../services/fleet-activation.service';
 import { InsurancesService } from '../../services/insurances.service';
 import { NotificationService } from '../../services/notification.service';
@@ -44,8 +45,8 @@ describe('VehicleForm — o * acompanha o que trava o salvar', () => {
     plateUf: '#veiculo-plate-uf',
     // Os rádios não são um campo de texto: sempre têm valor.
     documentOwnerIsCompany: null,
-    // Só existe com "De outra pessoa ou empresa".
-    ownerDocument: '#veiculo-owner-document',
+    // Só existe com "De outra pessoa ou empresa": o proprietário cadastrado (canvas de 11/12).
+    ownerId: '#veiculo-owner-select',
   };
   const FINANCING_FIELDS: Readonly<Record<string, string>> = {
     contractDate: '#financiamento-contract-date',
@@ -114,6 +115,7 @@ describe('VehicleForm — o * acompanha o que trava o salvar', () => {
         },
         { provide: InsurancesService, useValue: { create: vi.fn() } },
         { provide: FleetActivationService, useValue: { markHasVehicles: vi.fn(), skip: vi.fn() } },
+        { provide: OwnersService, useValue: { list: () => of([]), quickCreate: vi.fn() } },
         {
           provide: CompanyContactService,
           useValue: { load: () => of({ name: 'Locadora', documentType: 'CNPJ', contact: null }) },
@@ -202,18 +204,18 @@ describe('VehicleForm — o * acompanha o que trava o salvar', () => {
 
   it('formulário principal: cada * corresponde a um validador que recusa o vazio, e vice-versa', async () => {
     await setup(false);
-    // O CPF/CNPJ do dono só aparece com "De outra pessoa ou empresa" — e continua opcional.
+    // O proprietário só aparece com "De outra pessoa ou empresa" — e continua opcional.
     api().onOwnerChoice('THIRD_PARTY');
     fixture.detectChanges();
     expectMarksMatchValidators(api().form, MAIN_FIELDS);
   });
 
-  it('CPF/CNPJ do dono: aparece sem * e vazio não trava o salvar', async () => {
+  it('proprietário: aparece sem * e vazio não trava o salvar (o carro fica com o chip)', async () => {
     await setup(false);
-    expect(el().querySelector('#veiculo-owner-document')).toBeNull();
+    expect(el().querySelector('#veiculo-owner-select')).toBeNull();
     api().onOwnerChoice('THIRD_PARTY');
     fixture.detectChanges();
-    const field = el().querySelector<HTMLElement>('#veiculo-owner-document')!;
+    const field = el().querySelector<HTMLElement>('#veiculo-owner-select')!;
     expect(marked(field)).toEqual({ star: false, aria: false });
 
     fillVehicle();
