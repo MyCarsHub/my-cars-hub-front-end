@@ -26,11 +26,12 @@ import {
   FineManualLookupResult,
 } from '../../../types/fine-lookup.types';
 import { brlFromCents } from '../../../utils/fine-display';
-import { dayMonth, monthName, newFinesText } from './fine-lookup-usage-copy';
+import { dayMonth, newFinesText } from './fine-lookup-usage-copy';
+import { nowBudget, nowLimit } from './fine-lookup-now-budget';
 
 type Step = 'confirm' | 'running' | 'found' | 'none' | 'failed' | 'waiting';
 
-/** O 400 de limite: a folha fecha e o card mostra a frase única com a data. */
+/** O 400 de limite: a folha mostra o estado de limite e o card guarda a frase única com a data. */
 export interface FineLookupLimitHit {
   reason: FineLookupLimitReason;
   availableOn: string | null;
@@ -67,18 +68,56 @@ const BTN_SECONDARY = `${BTN} border border-edge text-fg-soft hover:bg-surface-m
     >
       @switch (step()) {
         @case ('confirm') {
-          <dl appKvList flush data-now-confirm>
-            <div>
-              <dt>Preço<small>Só cobra se a busca responder. Entra na próxima fatura da assinatura.</small></dt>
-              <dd data-now-price>{{ price() }}</dd>
-            </div>
-            @if (usage(); as u) {
-              <div>
-                <dt>Gasto em {{ month() }}<small>Limite de {{ cap() }}</small></dt>
-                <dd data-now-spent>{{ spent() }}</dd>
+          <div class="flex flex-col gap-3" data-now-confirm>
+            @if (limit(); as lim) {
+              <app-status-chip tone="red" class="self-start" data-now-limit-chip>Limite atingido</app-status-chip>
+              <p id="fine-lookup-now-lead" class="text-[15.5px] leading-normal text-fg" data-now-limit>
+                {{ lim.text }}
+                @if (lim.backOn; as on) {
+                  O limite volta em <b class="font-semibold" data-now-back-on>{{ on }}</b>.
+                }
+              </p>
+            } @else {
+              <p id="fine-lookup-now-lead" class="text-[15.5px] leading-normal text-fg" data-now-lead>
+                Esta busca custa <b class="font-semibold" data-now-price>{{ price() }}</b> e entra na sua
+                próxima fatura.
+                @if (budget(); as b) {
+                  Você ainda pode gastar <b class="font-semibold" data-now-left>{{ b.left }}</b> de {{ b.cap }}
+                  este mês.
+                }
+              </p>
+            }
+            @if (budget(); as b) {
+              <div class="flex flex-col gap-2" data-now-budget>
+                <div class="flex justify-between gap-3 text-sm text-fg-muted">
+                  <span>Buscar agora em {{ b.month }}</span>
+                  <b class="font-semibold text-fg tabular-nums whitespace-nowrap" data-now-spent>{{ b.spentOf }}</b>
+                </div>
+                <div class="h-2 rounded-full bg-surface-sunken overflow-hidden" aria-hidden="true">
+                  <i class="block h-full rounded-full bg-primary-500" [style.width.%]="b.percent"></i>
+                </div>
               </div>
             }
-          </dl>
+            @if (limit(); as lim) {
+              @if (lim.reason === 'SPEND') {
+                <p class="text-sm text-fg-muted">A busca automática continua no dia marcado, sem custo.</p>
+                @if (isOwner()) {
+                  <button
+                    type="button"
+                    data-now-raise
+                    class="self-start inline-flex items-center min-h-[44px] text-sm font-semibold text-primary-700
+                           dark:text-primary-300 underline underline-offset-[3px] rounded
+                           focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                    (click)="raise()"
+                  >Aumentar o limite</button>
+                } @else {
+                  <p class="text-sm text-fg-muted" data-now-owner-only>Só o dono da conta pode mudar o limite.</p>
+                }
+              }
+            } @else {
+              <p class="text-sm text-fg-muted">Só cobra se a busca responder.</p>
+            }
+          </div>
           @if (error(); as err) {
             <p class="mt-2 text-sm text-red-700 dark:text-red-300" role="alert" data-now-error>{{ err }}</p>
           }
@@ -125,7 +164,8 @@ const BTN_SECONDARY = `${BTN} border border-edge text-fg-soft hover:bg-surface-m
               type="button"
               [class]="btnPrimary"
               data-now-run
-              [disabled]="running()"
+              [disabled]="running() || !!limit()"
+              [attr.aria-describedby]="limit() ? 'fine-lookup-now-lead' : null"
               [attr.aria-busy]="running() ? 'true' : null"
               (click)="run()"
             >Buscar por {{ price() }}</button>
@@ -157,13 +197,17 @@ export class FineLookupNowSheet {
   readonly plate = input.required<string>();
   readonly priceCents = input.required<number>();
   readonly usage = input<FineLookupUsage | null>(null);
+  /** Só o dono muda o limite de gasto: o gerente lê a frase, sem o link. */
+  readonly isOwner = input(false);
   readonly closed = output<void>();
+  /** "Aumentar o limite": a folha fecha e quem usa abre Avançado. */
+  readonly raiseLimit = output<void>();
   /**
    * A busca saiu (com ou sem resposta) com a folha aberta. Quem relê a tela ouve o
    * `FineLookupNowRunner`, que avisa mesmo depois de a folha fechar.
    */
   readonly done = output<FineManualLookupResult>();
-  /** Bateu num limite do mês: o card mostra a frase única. */
+  /** Bateu num limite do mês (400): a folha mostra o estado de limite e o card relê. */
   readonly limited = output<FineLookupLimitHit>();
 
   private readonly sheet = viewChild.required<BottomSheet>('sheetRef');
@@ -171,17 +215,16 @@ export class FineLookupNowSheet {
   protected readonly step = signal<Step>('confirm');
   protected readonly result = signal<FineManualLookupResult | null>(null);
   protected readonly error = signal<string | null>(null);
+  /** O 400 de limite do POST: vence a conta feita com o uso. */
+  private readonly limitHit = signal<FineLookupLimitHit | null>(null);
 
   protected readonly btnPrimary = BTN_PRIMARY;
   protected readonly btnSecondary = BTN_SECONDARY;
 
   protected readonly price = computed(() => brlFromCents(this.priceCents()));
-  protected readonly month = computed(() => {
-    const u = this.usage();
-    return u ? monthName(u.month) : '';
-  });
-  protected readonly cap = computed(() => brlFromCents(this.usage()?.manualCapCents));
-  protected readonly spent = computed(() => brlFromCents(this.usage()?.manualSpentCents));
+  protected readonly budget = computed(() => nowBudget(this.usage(), this.priceCents()));
+  /** Passaria do limite, limite atingido, ou o 400 disse: "Buscar" desligado. */
+  protected readonly limit = computed(() => nowLimit(this.budget(), this.limitHit(), this.price()));
   /**
    * O valor cobrado por ESTA busca, ou `null` quando nada foi cobrado: sem resposta, ou pedido
    * repetido (`replayed`, devolve a busca anterior sem nova cobrança).
@@ -209,8 +252,13 @@ export class FineLookupNowSheet {
         return 'A busca não respondeu';
       case 'waiting':
         return 'A resposta está demorando';
-      default:
+      default: {
+        const limit = this.limit();
+        if (limit) {
+          return limit.reason === 'VEHICLE' ? 'O limite deste carro acabou' : 'O limite do Buscar agora acabou';
+        }
         return `Buscar multas do ${plate} agora?`;
+      }
     }
   });
 
@@ -229,9 +277,14 @@ export class FineLookupNowSheet {
       case 'waiting':
         return 'Pode fechar. Quando chegar, avisamos no sino e a multa, se houver, entra na lista. Só cobra se a busca responder.';
       default:
-        return 'Multas do sistema nacional. Leva até 1 minuto.';
+        return this.limit() ? null : 'Multas do sistema nacional. Leva até 1 minuto.';
     }
   });
+
+  protected raise(): void {
+    this.raiseLimit.emit();
+    this.sheet().requestClose();
+  }
 
   protected retry(): void {
     this.error.set(null);
@@ -240,7 +293,7 @@ export class FineLookupNowSheet {
 
   protected run(): void {
     // Dois toques rápidos: só o primeiro sai (o runner também reaproveita a busca em voo).
-    if (this.step() !== 'confirm') return;
+    if (this.step() !== 'confirm' || this.limit()) return;
     this.error.set(null);
     this.step.set('running');
     this.runner
@@ -267,8 +320,10 @@ export class FineLookupNowSheet {
     const body = err instanceof HttpErrorResponse ? err.error : null;
     const limit = limitFromErrorBody(body) ?? limitFromCode(parsed.code);
     if (limit) {
+      // Antes a folha fechava; agora mostra o estado de limite com a data (canvas 14/12).
+      this.limitHit.set(limit);
+      this.step.set('confirm');
       this.limited.emit(limit);
-      this.sheet().requestClose(true);
       return;
     }
     this.step.set('confirm');

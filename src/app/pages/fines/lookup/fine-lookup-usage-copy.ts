@@ -116,11 +116,16 @@ export function limitSentence(
 
 /**
  * FEAT-0652 — linha única do cartão "Busca de multas": "Mensal, em todos os carros com
- * RENAVAM · Próxima: 02/01". Sem o uso (leitura falhou), sai sem a próxima.
+ * RENAVAM · Próxima: 02/01". A próxima data da configuração (`nextRunDate`, já com o dia
+ * escolhido) vence a passada do job no uso; sem nenhuma das duas, sai sem a próxima.
  */
-export function companySummaryLine(plan: string, usage: FineLookupUsage | null): string {
-  const next = usage?.nextPassAt ? `Próxima: ${dayMonth(usage.nextPassAt)}` : null;
-  return next ? `${plan} · ${next}` : plan;
+export function companySummaryLine(
+  plan: string,
+  usage: FineLookupUsage | null,
+  nextRunDate: string | null = null,
+): string {
+  const at = nextRunDate ?? usage?.nextPassAt ?? null;
+  return at ? `${plan} · Próxima: ${dayMonth(at)}` : plan;
 }
 
 /** FEAT-0652 — linha única do "Busca deste carro": "Última conferência: 02/12 · Nenhuma multa nova · Próxima: 02/01". */

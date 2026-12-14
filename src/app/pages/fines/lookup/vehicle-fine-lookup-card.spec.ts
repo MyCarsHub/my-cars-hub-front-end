@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -114,14 +114,17 @@ describe('VehicleFineLookupCard', () => {
     expect(el.querySelector('[data-vehicle-lookup-last]')?.textContent?.trim()).toBe('Ainda sem conferência · Próxima: 02/01');
   });
 
-  it('confirmação com o preço e o gasto do mês', () => {
+  it('confirmação com o preço e o gasto do mês (canvas 14/12: gasta do seu limite)', () => {
     const { el, openNow } = render();
     openNow();
     expect(el.textContent).toContain('Buscar multas do RTA2C81 agora?');
     expect(el.textContent).toContain('Multas do sistema nacional. Leva até 1 minuto.');
-    expect(el.querySelector('[data-now-price]')?.textContent).toMatch(/R\$\s2,90/);
-    expect(el.querySelector('[data-now-spent]')?.textContent).toMatch(/R\$\s8,70/);
-    expect(el.textContent).toMatch(/Gasto em dezembro\s*Limite de R\$\s50,00/);
+    expect(el.querySelector('[data-now-lead]')?.textContent?.replace(/\s+/g, ' ').trim()).toMatch(
+      /^Esta busca custa R\$\s2,90 e entra na sua próxima fatura\. Você ainda pode gastar R\$\s41,30 de R\$\s50,00 este mês\.$/,
+    );
+    expect(el.querySelector('[data-now-spent]')?.textContent).toMatch(/R\$\s8,70 de R\$\s50,00/);
+    expect(el.textContent).toContain('Buscar agora em dezembro');
+    expect(el.textContent).toContain('Só cobra se a busca responder.');
     expect(el.querySelector('[data-now-run]')?.textContent).toMatch(/Buscar por R\$\s2,90/);
   });
 
@@ -206,7 +209,7 @@ describe('VehicleFineLookupCard', () => {
     expect(el.querySelector('[data-vehicle-lookup-change-cap]')).toBeNull();
   });
 
-  it('400 de limite com motivo e data no corpo (FEAT-0641): fecha a folha e mostra a frase', () => {
+  it('400 de limite com motivo e data no corpo (FEAT-0641): a folha mostra o limite; o card guarda a frase', () => {
     lookupNow.mockReturnValue(
       throwError(
         () =>
@@ -222,9 +225,33 @@ describe('VehicleFineLookupCard', () => {
     run();
     vi.advanceTimersByTime(400);
     fixture.detectChanges();
+    // A folha fica aberta no estado de limite (antes fechava).
+    expect(el.querySelector('app-fine-lookup-now-sheet')).not.toBeNull();
+    expect(el.textContent).toContain('O limite deste carro acabou');
+    expect(el.querySelector('[data-now-limit-chip]')?.textContent).toContain('Limite atingido');
+    expect(el.querySelector('[data-now-limit]')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Você chegou ao limite deste mês para este carro. O limite volta em 01/01.',
+    );
+    expect(el.querySelector('[data-now-raise]')).toBeNull();
+    expect(el.querySelector<HTMLButtonElement>('[data-now-run]')?.disabled).toBe(true);
     expect(el.querySelector('[data-vehicle-lookup-blocked]')?.textContent?.trim()).toBe(
       'Você chegou ao limite deste mês para este carro. Volta em 01/01.',
     );
+  });
+
+  it('limite de gasto na folha, dono: "Aumentar o limite" leva à página Multas com Avançado', () => {
+    lookupNow.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 400, error: { message: 'x', code: 'FINES_MANUAL_CAP_REACHED' } })),
+    );
+    const { fixture, el, openNow, run } = render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    openNow();
+    run();
+    expect(el.textContent).toContain('O limite do Buscar agora acabou');
+    el.querySelector<HTMLButtonElement>('[data-now-raise]')!.click();
+    vi.advanceTimersByTime(400);
+    fixture.detectChanges();
+    expect(navigate).toHaveBeenCalledWith(['/multas'], { queryParams: { limite: 'avancado' } });
   });
 
   it('400 de limite sem FEAT-0641: o código diz o motivo, sem inventar a data', () => {
