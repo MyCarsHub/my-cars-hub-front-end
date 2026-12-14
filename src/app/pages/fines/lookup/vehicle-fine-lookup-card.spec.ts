@@ -91,6 +91,17 @@ describe('VehicleFineLookupCard', () => {
     expect(el.textContent).not.toMatch(/de 5|limite/);
   });
 
+  it('ícone verde só quando pode buscar; neutro com bloqueio ou sem RENAVAM (como Vistorias)', () => {
+    expect(render().el.querySelector('[data-lookup-icon]')?.className).toContain('emerald');
+    status = () =>
+      of(vehicleStatus({ canLookupNow: false, blockedReason: 'FINES_MANUAL_CAP_REACHED', limitReason: 'SPEND', limitAvailableOn: '2027-01-01' }));
+    const blocked = render().el.querySelector('[data-lookup-icon]')?.className ?? '';
+    expect(blocked).toContain('bg-surface-sunken');
+    expect(blocked).not.toContain('emerald');
+    status = () => of(vehicleStatus({ queryable: false, canLookupNow: false, blockedReason: 'FINES_VEHICLE_NOT_QUERYABLE' }));
+    expect(render().el.querySelector('[data-lookup-icon]')?.className).not.toContain('emerald');
+  });
+
   it('o preço do botão vem do servidor', () => {
     status = () => of(vehicleStatus({ priceCents: 390 }));
     expect(render().el.querySelector('button[data-vehicle-lookup-now]')?.textContent).toMatch(/R\$\s3,90/);

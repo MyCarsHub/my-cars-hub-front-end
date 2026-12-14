@@ -64,6 +64,7 @@ const BLOCKED_TEXT: Record<string, string> = {
       <app-fine-lookup-row-card
         title="Busca deste carro"
         headingId="vehicle-fine-lookup-card-title"
+        [active]="st.queryable && !blockedText()"
         data-vehicle-lookup-card
       >
         <svg cardIcon xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"

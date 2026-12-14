@@ -32,8 +32,9 @@ export const LOOKUP_TEXT_LINK =
     >
       <div class="flex items-start gap-3 min-w-0">
         <span
-          class="shrink-0 w-11 h-11 rounded-xl flex items-center justify-center
-                 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+          data-lookup-icon
+          class="shrink-0 w-11 h-11 rounded-xl flex items-center justify-center"
+          [class]="active() ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-surface-sunken text-fg-subtle'"
           aria-hidden="true"
         >
           <ng-content select="[cardIcon]" />
@@ -56,4 +57,6 @@ export class FineLookupRowCard {
   readonly title = input.required<string>();
   readonly headingId = input.required<string>();
   readonly chip = input<string | null>(null);
+  /** Ícone verde só com a busca ativa e nada a bloqueando; neutro no resto (como Vistorias). */
+  readonly active = input(true);
 }

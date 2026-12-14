@@ -118,14 +118,68 @@ describe('FineLookupCard', () => {
     expect(chip?.className).toContain('amber');
   });
 
-  it('gerente: o mesmo cartão sem o botão', () => {
+  it('limite atingido: chip "Limite atingido" e "Volta em 01/01" na folha', () => {
+    usage = () => of(lookupUsage({ manualSpentCents: 4930 }));
+    const { fixture, el } = render();
+    el.querySelector<HTMLButtonElement>('[data-lookup-frequency]')!.click();
+    fixture.detectChanges();
+    const row = el.querySelector('[data-lookup-spend]');
+    expect(row?.textContent).toMatch(/17 buscas com Buscar agora · Volta em 01\/01/);
+    expect(row?.textContent).toMatch(/R\$\s49,30 de R\$\s50,00/);
+    expect(row?.querySelector('[data-spend-chip]')?.textContent).toContain('Limite atingido');
+  });
+
+  it('gerente: o mesmo cartão com "Ver" no lugar de "Editar"; abre a folha de uso, só leitura', () => {
     role = 'MANAGER';
-    const { el } = render();
+    const { fixture, el } = render();
     expect(el.querySelector('[data-fine-lookup-card]')).not.toBeNull();
     expect(el.querySelector('[data-lookup-state]')?.textContent?.trim()).toBe('Ativa');
-    expect(el.querySelector('[data-lookup-plan]')?.textContent).toContain('Próxima: 02/01');
     expect(el.querySelector('[data-lookup-frequency]')).toBeNull();
+    const view = el.querySelector<HTMLButtonElement>('[data-lookup-view]')!;
+    expect(view.textContent?.trim()).toBe('Ver');
+    expect(view.className).toContain('border-edge');
+    view.click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-fine-lookup-sheet')).toBeNull();
+    expect(el.textContent).toContain('Buscas de dezembro');
+    expect(el.querySelector('[data-usage-last]')?.textContent).toMatch(/Última conferência\s*25 carros · 1 multa nova\s*02\/12/);
+    expect(el.querySelector('[data-usage-spent]')?.textContent).toMatch(/R\$\s0,00/);
+    expect(el.querySelector('[data-usage-billing]')?.getAttribute('href')).toBe('/billing');
+    expect(el.querySelector('[data-usage-change-cap]')).toBeNull();
+    expect(el.querySelector('[data-usage-owner-only]')?.textContent).toContain('Só o dono da conta muda o limite');
+  });
+
+  it('gerente sem o uso do mês: o cartão fica, sem botão', () => {
+    role = 'MANAGER';
+    usage = () => throwError(() => new Error('500'));
+    const { el } = render();
+    expect(el.querySelector('[data-fine-lookup-card]')).not.toBeNull();
     expect(el.querySelector('button')).toBeNull();
+  });
+
+  it('dono: "Ver buscas do mês" na folha fecha a frequência e abre a de uso; "Mudar o limite" volta com Avançado', () => {
+    usage = () => of(lookupUsage());
+    const { fixture, el } = render();
+    el.querySelector<HTMLButtonElement>('[data-lookup-frequency]')!.click();
+    fixture.detectChanges();
+    const link = el.querySelector<HTMLButtonElement>('[data-lookup-usage-open]')!;
+    expect(link.textContent?.trim()).toBe('Ver buscas do mês');
+    expect(link.className).toContain('min-h-[44px]');
+    link.click();
+    vi.advanceTimersByTime(400);
+    fixture.detectChanges();
+    expect(el.querySelector('app-fine-lookup-sheet')).toBeNull();
+    expect(el.textContent).toContain('Buscas de dezembro');
+    expect(el.querySelector('[data-usage-billing]')?.getAttribute('href')).toBe('/billing');
+    el.querySelector<HTMLButtonElement>('[data-usage-change-cap]')!.click();
+    vi.advanceTimersByTime(400);
+    fixture.detectChanges();
+    expect(el.querySelector('app-fine-lookup-sheet')).not.toBeNull();
+    expect(el.querySelector('#fine-lookup-cap')).not.toBeNull();
+  });
+
+  it('ícone verde com a busca ativa', () => {
+    expect(render().el.querySelector('[data-lookup-icon]')?.className).toContain('emerald');
   });
 
   it('gerente com "?limite=avancado": a folha não abre', () => {

@@ -12,6 +12,7 @@ import { ADVANCED_QUERY, planTitle } from './fine-lookup-copy';
 import { FineLookupRenavamSheet } from './fine-lookup-renavam-sheet';
 import { FineLookupRowCard, LOOKUP_OUTLINE_BUTTON, LOOKUP_TEXT_LINK } from './fine-lookup-row-card';
 import { FineLookupSheet } from './fine-lookup-sheet';
+import { FineLookupUsageSheet } from './fine-lookup-usage-sheet';
 import { companySummaryLine } from './fine-lookup-usage-copy';
 
 /**
@@ -20,7 +21,8 @@ import { companySummaryLine } from './fine-lookup-usage-copy';
  * "Ativa", UMA linha de resumo ("Mensal, em todos os carros com RENAVAM · Próxima: 02/01"),
  * o link "<n> carros sem RENAVAM: completar" quando falta, e um botão outline "Editar" que
  * abre a folha de frequência (FEAT-0617), onde moram a última conferência, o gasto do mês,
- * Avançado e a nota de origem. O gerente vê o cartão sem o botão.
+ * Avançado e a nota de origem; "Ver buscas do mês" leva à folha de uso, só leitura. O gerente
+ * troca "Editar" por "Ver", que abre essa mesma folha de uso.
  *
  * Decisão do dono (14/12): com a busca desligada na plataforma o cartão some, como antes;
  * não existe estado "Desligada". Leitura de configuração que falha também esconde o cartão.
@@ -28,7 +30,7 @@ import { companySummaryLine } from './fine-lookup-usage-copy';
 @Component({
   selector: 'app-fine-lookup-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FineLookupRowCard, FineLookupSheet, FineLookupRenavamSheet],
+  imports: [FineLookupRowCard, FineLookupSheet, FineLookupRenavamSheet, FineLookupUsageSheet],
   host: { class: 'block empty:hidden' },
   template: `
     @if (visible(); as s) {
@@ -71,6 +73,16 @@ import { companySummaryLine } from './fine-lookup-usage-copy';
             [class]="outlineButton"
             (click)="openFrequency(false)"
           >Editar</button>
+        } @else if (usage()) {
+          <button
+            cardAction
+            type="button"
+            data-lookup-view
+            aria-haspopup="dialog"
+            aria-label="Ver busca de multas"
+            [class]="outlineButton"
+            (click)="sheet.set('usage')"
+          >Ver</button>
         }
       </app-fine-lookup-row-card>
 
@@ -82,8 +94,19 @@ import { companySummaryLine } from './fine-lookup-usage-copy';
             [startAdvanced]="startAdvanced()"
             (saved)="onSaved($event)"
             (refreshed)="settings.set($event)"
-            (closed)="sheet.set(null)"
+            (usageRequested)="pending.set('usage')"
+            (closed)="onSheetClosed()"
           />
+        }
+        @case ('usage') {
+          @if (usage(); as u) {
+            <app-fine-lookup-usage-sheet
+              [usage]="u"
+              [isOwner]="canEdit()"
+              (changeCapRequested)="pending.set('advanced')"
+              (closed)="onSheetClosed()"
+            />
+          }
         }
         @case ('renavam') {
           @if (missingRenavam(); as miss) {
@@ -108,8 +131,10 @@ export class FineLookupCard {
 
   protected readonly settings = signal<FineLookupSettings | null>(null);
   protected readonly usage = signal<FineLookupUsage | null>(null);
-  protected readonly sheet = signal<'frequency' | 'renavam' | null>(null);
+  protected readonly sheet = signal<'frequency' | 'usage' | 'renavam' | null>(null);
   protected readonly startAdvanced = signal(false);
+  /** A folha que abre quando a atual terminar de fechar (uso ↔ frequência com Avançado). */
+  protected readonly pending = signal<'usage' | 'advanced' | null>(null);
 
   /** Só o dono grava (o backend devolve 403 aos outros); o gerente lê. */
   protected readonly canEdit = signal(this.session.getCompanyRoleFromToken() === 'OWNER');
@@ -164,6 +189,14 @@ export class FineLookupCard {
   protected openFrequency(advanced: boolean): void {
     this.startAdvanced.set(advanced);
     this.sheet.set('frequency');
+  }
+
+  protected onSheetClosed(): void {
+    const next = this.pending();
+    this.pending.set(null);
+    this.sheet.set(null);
+    if (next === 'usage') this.sheet.set('usage');
+    else if (next === 'advanced') this.openFrequency(true);
   }
 
   protected onSaved(next: FineLookupSettings): void {

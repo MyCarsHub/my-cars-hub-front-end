@@ -144,10 +144,12 @@ export function spendRow(usage: FineLookupUsage): {
   state: SpendState;
 } {
   const n = billedLookups(usage);
+  const state = spendState(usage);
+  const runs = n === 0 ? 'Nenhuma busca com Buscar agora' : `${lookupsText(n)} com Buscar agora`;
   return {
     title: `Gasto com buscas em ${monthName(usage.month)}`,
-    detail: n === 0 ? 'Nenhuma busca com Buscar agora' : `${lookupsText(n)} com Buscar agora`,
+    detail: state === 'reached' ? `${runs} · Volta em ${renewsOn(usage.month)}` : runs,
     value: `${brlFromCents(usage.manualSpentCents)} de ${brlFromCents(usage.manualCapCents)}`,
-    state: spendState(usage),
+    state,
   };
 }

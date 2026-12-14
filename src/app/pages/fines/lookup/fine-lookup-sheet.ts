@@ -163,6 +163,15 @@ const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
               </dd>
             </div>
           </dl>
+          <button
+            type="button"
+            data-lookup-usage-open
+            aria-haspopup="dialog"
+            class="inline-flex items-center min-h-[44px] -mt-2 text-sm font-semibold text-primary-700 dark:text-primary-300
+                   underline underline-offset-[3px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded"
+            [disabled]="saving()"
+            (click)="openUsage()"
+          >Ver buscas do mês</button>
         }
 
         <app-fine-lookup-advanced
@@ -223,6 +232,8 @@ export class FineLookupSheet implements OnInit {
   /** Releu depois de uma recusa: o estado do servidor mudou. */
   readonly refreshed = output<FineLookupSettings>();
   readonly closed = output<void>();
+  /** "Ver buscas do mês": quem usa fecha esta folha e abre a de uso (FEAT-0652). */
+  readonly usageRequested = output<void>();
 
   private readonly sheet = viewChild.required<BottomSheet>('sheetRef');
 
@@ -298,6 +309,11 @@ export class FineLookupSheet implements OnInit {
   protected readonly replacesPaid = computed(
     () => this.paidBlocked() && this.current().frequency !== 'MONTHLY' && this.choice() === 'MONTHLY',
   );
+
+  protected openUsage(): void {
+    this.usageRequested.emit();
+    this.sheet().requestClose();
+  }
 
   protected choose(value: FineLookupFrequency): void {
     this.picked.set(value);
