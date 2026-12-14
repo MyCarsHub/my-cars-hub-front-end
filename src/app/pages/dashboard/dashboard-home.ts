@@ -49,6 +49,7 @@ import { NotificationBellStore } from '../../components/notification-bell/notifi
 import { injectAchievementsEnabled } from '../../services/achievements-gate';
 import { AchievementsService } from '../../services/achievements.service';
 import { DashboardAchievements } from '../../components/achievements/dashboard-achievements';
+import { DashboardSpendCard } from './components/dashboard-spend-card';
 import {
     hasOpenChecklistMark,
     withoutOpenChecklistMark,
@@ -140,6 +141,7 @@ function monthLong(key: string): string {
         ExpenseBreakdown,
         CardSkeleton,
         DashboardAchievements,
+        DashboardSpendCard,
     ],
     templateUrl: './dashboard-home.html',
 })
