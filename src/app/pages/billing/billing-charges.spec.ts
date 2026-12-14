@@ -283,9 +283,11 @@ describe('couponSub (FEAT-0610)', () => {
     expect(couponSub({ ...full, percentOff: null })).toBe('Cupom INDICA10 · 2 de 3 meses');
   });
 
-  it('months: forever drops the part, once says "uma vez", 1 month is singular', () => {
+  it('months: forever says "para sempre", once says "uma vez", 1 month is singular', () => {
     const forever = { ...full, durationInMonths: null, monthsRemaining: null };
-    expect(couponSub(forever)).toBe('Cupom INDICA10 · 10% no plano');
+    expect(couponSub(forever)).toBe('Cupom INDICA10 · 10% no plano · para sempre');
+    expect(couponSub({ ...forever, couponCode: null })).toBe('Cupom · 10% no plano · para sempre');
+    expect(couponSub({ ...forever, percentOff: null })).toBe('Cupom INDICA10 · para sempre');
     expect(couponSub({ ...forever, monthsRemaining: 1 })).toBe(
       'Cupom INDICA10 · 10% no plano · uma vez',
     );
