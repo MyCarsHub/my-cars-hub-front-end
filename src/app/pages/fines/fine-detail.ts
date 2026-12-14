@@ -36,6 +36,7 @@ import {
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { FineOriginCard } from './fine-origin-card';
 import { FineLinksCard } from './fine-links-card';
+import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { FineResponsibilityCard } from './responsibility/fine-responsibility-ask';
 import { FineResponsibilitySheet } from './responsibility/fine-responsibility-sheet';
 import { responsibilityLabel } from './responsibility/fine-responsibility';
@@ -59,6 +60,7 @@ import { responsibilityLabel } from './responsibility/fine-responsibility';
     FineLinksCard,
     FineResponsibilityCard,
     FineResponsibilitySheet,
+    StatusChip,
   ],
   templateUrl: './fine-detail.html',
   animations: [

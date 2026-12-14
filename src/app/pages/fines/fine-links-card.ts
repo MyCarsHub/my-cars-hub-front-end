@@ -141,6 +141,34 @@ import { driverChargeRow } from './responsibility/fine-responsibility';
             }
           }
         }
+        @case ('ended') {
+          @if (charge(); as c) {
+            <a appListRow data-link="driver-charge" [routerLink]="['/ajustes', c.id]">
+              <span class="tile" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" />
+                </svg>
+              </span>
+              <span class="t">
+                <b>Cobrança ao motorista</b>
+                <small class="tabular-nums">{{ chargeLine() }}</small>
+              </span>
+              <app-status-chip size="sm" [tone]="chargeStatus().tone" data-charge-status>{{ chargeStatus().label }}</app-status-chip>
+              <app-list-chevron />
+            </a>
+          }
+          <div appListRow locked data-link="charge-driver">
+            <span class="tile" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" />
+              </svg>
+            </span>
+            <span class="t">
+              <b>Cobrar do motorista</b>
+              <small>{{ lockedText() }}</small>
+            </span>
+          </div>
+        }
         @default {
           <div appListRow locked data-link="charge-driver">
             <span class="tile" aria-hidden="true">
@@ -185,11 +213,11 @@ export class FineLinksCard {
   protected readonly chargeRow = computed(() => driverChargeRow(this.fine()));
   protected readonly lockedText = computed(() => {
     const row = this.chargeRow();
-    return row.kind === 'locked' ? row.text : '';
+    return row.kind === 'locked' || row.kind === 'ended' ? row.text : '';
   });
   protected readonly charge = computed(() => {
     const row = this.chargeRow();
-    return row.kind === 'charged' ? row.charge : null;
+    return row.kind === 'charged' || row.kind === 'ended' ? row.charge : null;
   });
   /** "R$ 130,16 · vence 21/12 · Pix". */
   protected readonly chargeLine = computed(() => {
@@ -200,5 +228,8 @@ export class FineLinksCard {
     const c = this.charge();
     return adjustmentStatusMeta(c?.status ?? '', c?.dueDate ?? '', todayInBusinessTz());
   });
-  protected readonly pixUrl = computed(() => this.charge()?.pixUrl ?? null);
+  /** Só a cobrança viva tem Pix para pagar. */
+  protected readonly pixUrl = computed(() =>
+    this.chargeRow().kind === 'charged' ? (this.charge()?.pixUrl ?? null) : null,
+  );
 }

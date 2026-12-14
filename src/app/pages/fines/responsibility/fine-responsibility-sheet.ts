@@ -15,6 +15,7 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
 import { FieldControl, FormField } from '../../../components/form-field/form-field';
+import { parseApiError } from '../../../services/api-error';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { DriverService } from '../../../services/driver.service';
 import { FinesService } from '../../../services/fines.service';
@@ -45,6 +46,21 @@ import {
 } from './fine-responsibility';
 
 type Step = 'pick' | 'charge';
+
+/** Trocar para Locadora ou Proprietário com uma cobrança viva: FEAT-0657 recusa. */
+export const LIVE_CHARGE_MESSAGE =
+  'Já existe uma cobrança ativa para esta multa. Cancele em Ajustes antes de mudar.';
+
+/**
+ * A recusa da cobrança viva. Hoje o back-end a devolve como 400 no campo `paidBy`
+ * (`InvalidDataException`); um 409 futuro é tratado igual.
+ */
+function isLiveChargeConflict(err: unknown): boolean {
+  const parsed = parseApiError(err);
+  if (parsed.status === 409) return true;
+  const field = parsed.fieldErrors['paidBy'] ?? '';
+  return parsed.status === 400 && /cobran/i.test(field);
+}
 
 interface PickOption {
   readonly value: ExpensePaidBy;
@@ -184,6 +200,11 @@ interface PickOption {
             {{ saving() ? 'Salvando…' : pickButton() }}
           </button>
         } @else {
+          @if (start() === 'pick') {
+            <button type="button" data-action="back" [disabled]="saving()" (click)="backToPick()" [class]="secondaryBtn">
+              Voltar
+            </button>
+          }
           <button type="button" data-action="skip-charge" [disabled]="saving()" (click)="skipCharge()" [class]="secondaryBtn">
             Agora não
           </button>
@@ -377,6 +398,13 @@ export class FineResponsibilitySheet implements OnInit {
     this.send({ paidBy: choice });
   }
 
+  /** Do passo da cobrança de volta à escolha, sem perder o valor digitado. */
+  protected backToPick(): void {
+    if (this.saving()) return;
+    this.error.set(null);
+    this.step.set('pick');
+  }
+
   /** "Agora não": o motorista assume, sem cobrança. Vindo da linha "Cobrar", só fecha. */
   protected skipCharge(): void {
     if (this.saving()) return;
@@ -414,7 +442,11 @@ export class FineResponsibilitySheet implements OnInit {
       error: (err: unknown) => {
         this.saving.set(false);
         // A folha fica aberta: a mensagem mora nela, à vista.
-        this.error.set(this.apiErrors.messageFor(err, 'Não foi possível salvar. Tente novamente.'));
+        this.error.set(
+          isLiveChargeConflict(err)
+            ? LIVE_CHARGE_MESSAGE
+            : this.apiErrors.messageFor(err, 'Não foi possível salvar. Tente novamente.'),
+        );
       },
     });
   }

@@ -22,7 +22,7 @@ import { addDaysIso } from '../../../utils/adjustments-view';
 import { todayInBusinessTz } from '../../../utils/business-clock';
 import { FineDetail } from '../fine-detail';
 import { FinesList } from '../fines-list';
-import { FineResponsibilitySheet } from './fine-responsibility-sheet';
+import { FineResponsibilitySheet, LIVE_CHARGE_MESSAGE } from './fine-responsibility-sheet';
 import { FineResponsibilitySubject, driverChargeRow } from './fine-responsibility';
 
 /**
@@ -422,6 +422,50 @@ describe('FEAT-0658 — Quem assume a multa', () => {
       expect(go.textContent).toContain('Gerando…');
     });
 
+    it('troca com cobrança viva: mensagem própria, folha aberta', async () => {
+      const decide = vi.fn().mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 400,
+              error: {
+                message: 'Esta multa já tem uma cobrança ao motorista. Cancele a cobrança antes de mudar quem assume.',
+                fieldErrors: {
+                  paidBy: 'Esta multa já tem uma cobrança ao motorista. Cancele a cobrança antes de mudar quem assume.',
+                },
+              },
+            }),
+        ),
+      );
+      const { fixture, el, click } = await mountSheet({ decide });
+      await click('[data-option="COMPANY"]');
+      await click('[data-action="confirm-pick"]');
+      expect(fixture.componentInstance.open()).toBe(true);
+      expect(el.textContent).toContain(LIVE_CHARGE_MESSAGE);
+    });
+
+    it('409 também vira a mensagem da cobrança ativa', async () => {
+      const decide = vi.fn().mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'Conflict' } })),
+      );
+      const { el, click } = await mountSheet({ decide, ownerId: 'own-1' });
+      await click('[data-option="OWNER"]');
+      await click('[data-action="confirm-pick"]');
+      expect(el.textContent).toContain(LIVE_CHARGE_MESSAGE);
+    });
+
+    it('"Voltar" leva da cobrança de volta à escolha', async () => {
+      const decide = vi.fn();
+      const { el, click } = await mountSheet({ decide });
+      await click('[data-option="DRIVER"]');
+      await click('[data-action="confirm-pick"]');
+      expect(el.querySelector('#fine-charge-amount')).not.toBeNull();
+      await click('[data-action="back"]');
+      expect(el.querySelector('[data-responsibility-options]')).not.toBeNull();
+      expect(el.querySelector('[data-option="DRIVER"]')?.getAttribute('aria-pressed')).toBe('true');
+      expect(decide).not.toHaveBeenCalled();
+    });
+
     it('aberta pela linha "Cobrar do motorista": começa na cobrança e "Agora não" só fecha', async () => {
       const decide = vi.fn();
       const { fixture, el, click } = await mountSheet({
@@ -430,6 +474,7 @@ describe('FEAT-0658 — Quem assume a multa', () => {
         fine: { ...PENDING, responsibilityPending: false, paidBy: 'DRIVER' },
       });
       expect(el.textContent).toContain('Gerar cobrança para o motorista?');
+      expect(el.querySelector('[data-action="back"]')).toBeNull();
       await click('[data-action="skip-charge"]');
       await new Promise((r) => setTimeout(r, 250));
       fixture.detectChanges();
@@ -444,11 +489,34 @@ describe('FEAT-0658 — Quem assume a multa', () => {
       expect(driverChargeRow({ ...base, paidBy: 'DRIVER' })).toEqual({ kind: 'offer' });
     });
 
-    it('sem aluguel na data: travada, a locadora assume', () => {
+    it('sem aluguel na data: o texto segue quem assume, nunca "a locadora" para o proprietário', () => {
       expect(driverChargeRow({ ...base, rental: null })).toEqual({
         kind: 'locked',
         text: 'Sem aluguel na data: a locadora assume',
       });
+      expect(driverChargeRow({ ...base, rental: null, paidBy: 'OWNER' })).toEqual({
+        kind: 'locked',
+        text: 'Sem aluguel na data: o proprietário assume',
+      });
+      expect(driverChargeRow({ ...base, rental: null, paidBy: 'DRIVER' })).toEqual({
+        kind: 'locked',
+        text: 'Sem aluguel na data: não dá para gerar a cobrança',
+      });
+    });
+
+    it('cobrança viva (pendente, paga, emitindo) fica como "charged"', () => {
+      for (const status of ['ISSUING', 'PENDING', 'PAST_DUE', 'PAID', 'DISPUTED']) {
+        const charge = { id: 'adj-1', status, amountCents: 13_016, dueDate: '2026-12-21' };
+        expect(driverChargeRow({ ...base, paidBy: 'DRIVER', driverCharge: charge }).kind).toBe('charged');
+      }
+    });
+
+    it('cobrança encerrada (cancelada, falha, não emitida, estornada) aparece como encerrada', () => {
+      for (const status of ['CANCELED', 'FAILED', 'ISSUE_FAILED', 'REFUNDED']) {
+        const charge = { id: 'adj-1', status, amountCents: 13_016, dueDate: '2026-12-21' };
+        const row = driverChargeRow({ ...base, paidBy: 'DRIVER', driverCharge: charge });
+        expect(row.kind).toBe('ended');
+      }
     });
 
     it('com cobrança: link para a cobrança, chip de status e o Pix', async () => {
@@ -491,6 +559,39 @@ describe('FEAT-0658 — Quem assume a multa', () => {
       expect(pix.getAttribute('href')).toBe('https://www.asaas.com/i/abc');
       expect(pix.getAttribute('target')).toBe('_blank');
       expect(el.querySelector('[data-link="charge-driver"]')).toBeNull();
+    });
+
+    it('cobrança cancelada: segue à vista como encerrada, sem Pix, e a linha "Cobrar" diz por quê', async () => {
+      TestBed.resetTestingModule();
+      const canceled: Fine = {
+        ...base,
+        paidBy: 'DRIVER',
+        driverCharge: { id: 'adj-1', status: 'CANCELED', amountCents: 13_016, dueDate: '2999-12-21', pixUrl: null },
+      };
+      await TestBed.configureTestingModule({
+        imports: [FineDetail],
+        providers: [
+          provideRouter([]),
+          provideNoopAnimations(),
+          ApiErrorService,
+          { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => 'fine-1' } } } },
+          { provide: FinesService, useValue: { getOne: vi.fn().mockReturnValue(of(canceled)) } },
+          { provide: VehiclesService, useValue: vehicleWith(null) },
+          { provide: DriverService, useValue: drivers },
+          { provide: NotificationService, useValue: notifications() },
+        ],
+      }).compileComponents();
+      const fixture = TestBed.createComponent(FineDetail);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      const row = el.querySelector('a[data-link="driver-charge"]') as HTMLAnchorElement;
+      expect(row.querySelector('[data-charge-status]')?.textContent).toContain('Cancelada');
+      expect(el.querySelector('a[data-link="driver-charge-pix"]')).toBeNull();
+      const locked = el.querySelector('[data-link="charge-driver"]') as HTMLElement;
+      expect(locked.classList.contains('list-row-locked')).toBe(true);
+      expect(locked.textContent).toContain('A cobrança foi encerrada');
     });
   });
 

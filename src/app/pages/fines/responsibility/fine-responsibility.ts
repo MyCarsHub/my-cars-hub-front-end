@@ -89,28 +89,58 @@ export function responsibilitySavedMessage(paidBy: ExpensePaidBy, charged: boole
   }
 }
 
+/**
+ * Status de ajuste em que a cobrança acabou sem valer (o mesmo conjunto `CHARGE_ENDED` de
+ * FEAT-0657): ela não trava mais a troca de quem assume e aparece como encerrada.
+ */
+export const DRIVER_CHARGE_ENDED: ReadonlySet<string> = new Set([
+  'CANCELED',
+  'ISSUE_FAILED',
+  'FAILED',
+  'REFUNDED',
+]);
+
+/** A cobrança ainda vale (emitindo, pendente, atrasada, paga, em contestação). */
+export function isDriverChargeLive(charge: Pick<FineDriverCharge, 'status'>): boolean {
+  return !DRIVER_CHARGE_ENDED.has(charge.status);
+}
+
 /** A linha "Cobrar do motorista" do card "Ligada a" (telas 26 e 29). */
 export type DriverChargeRow =
   | { readonly kind: 'locked'; readonly text: string }
   | { readonly kind: 'offer' }
-  | { readonly kind: 'charged'; readonly charge: FineDriverCharge };
+  | { readonly kind: 'charged'; readonly charge: FineDriverCharge }
+  /**
+   * A cobrança ligada acabou (cancelada, estornada, não emitida): continua à vista como
+   * encerrada. Gerar outra ainda não dá: FEAT-0657 devolve a cobrança já ligada a cada novo
+   * pedido (idempotente por multa), então oferecer "Cobrar" mostraria um sucesso falso.
+   */
+  | { readonly kind: 'ended'; readonly charge: FineDriverCharge; readonly text: string };
+
+/** Sem aluguel na data não há cobrança; o texto diz quem assume, segundo a decisão. */
+const NO_RENTAL_TEXT: Readonly<Record<ExpensePaidBy, string>> = {
+  COMPANY: 'Sem aluguel na data: a locadora assume',
+  OWNER: 'Sem aluguel na data: o proprietário assume',
+  DRIVER: 'Sem aluguel na data: não dá para gerar a cobrança',
+};
 
 export function driverChargeRow(
   fine: Pick<Fine, 'paidBy' | 'responsibilityPending' | 'rental' | 'driverCharge'>,
 ): DriverChargeRow {
-  if (fine.driverCharge) return { kind: 'charged', charge: fine.driverCharge };
+  if (fine.driverCharge) {
+    if (isDriverChargeLive(fine.driverCharge)) return { kind: 'charged', charge: fine.driverCharge };
+    return {
+      kind: 'ended',
+      charge: fine.driverCharge,
+      text: 'A cobrança foi encerrada. Gerar outra pelo app ainda não é possível.',
+    };
+  }
   if (fine.responsibilityPending) {
     return { kind: 'locked', text: 'Escolha antes quem assume a multa' };
   }
   const paidBy = paidByOrDefault(fine.paidBy);
   if (!fine.rental) {
-    return {
-      kind: 'locked',
-      text:
-        paidBy === 'DRIVER'
-          ? 'Sem aluguel na data: não dá para gerar a cobrança'
-          : 'Sem aluguel na data: a locadora assume',
-    };
+    return { kind: 'locked', text: NO_RENTAL_TEXT[paidBy] };
   }
   if (paidBy === 'DRIVER') return { kind: 'offer' };
   return {

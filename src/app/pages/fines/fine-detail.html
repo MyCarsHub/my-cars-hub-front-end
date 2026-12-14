@@ -64,9 +64,7 @@
               </span>
             }
             @if (f.responsibilityPending) {
-              <span data-responsibility-chip class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200">
-                Quem assume: a decidir
-              </span>
+              <app-status-chip tone="amber" data-responsibility-chip>Quem assume: a decidir</app-status-chip>
             }
             <app-paid-by-badge [paidBy]="fine()?.paidBy" size="md" />
           </div>
