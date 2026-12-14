@@ -2,11 +2,14 @@
   title="Multas"
   description="Acompanhe multas da frota, valores e status de pagamento."
 >
-  <!-- FEAT-0597: consulta automática só na página da frota; no carro é outra prancha (FEAT-0595). -->
-  @if (!vehicleIdPrefilter()) {
-    <app-fine-lookup-card class="mb-4 sm:mb-6" />
+  <!-- FEAT-0617: no computador o cartão fica à esquerda da lista; sem cartão, a lista ocupa tudo. -->
+  <div class="flex flex-col gap-4 sm:gap-6 lg:flex-row lg:items-start">
+  @if (vehicleIdPrefilter(); as vid) {
+    <app-vehicle-fine-lookup-card class="lg:w-1/3 lg:shrink-0" [vehicleId]="vid" [plate]="vehiclePlate(vid)" (searched)="onLookupSearched()" />
+  } @else {
+    <app-fine-lookup-card class="lg:w-1/3 lg:shrink-0" />
   }
-  <app-page-card title="Lista">
+  <app-page-card class="lg:flex-1 min-w-0" title="Lista">
     <div cardActions>
       <a
         routerLink="/multas/novo"
@@ -95,12 +98,12 @@
                   </p>
                 </div>
                 <div class="flex flex-col items-end gap-1 shrink-0">
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold"
                     [class]="statusInfo(fine.status).chip">
                     {{ statusInfo(fine.status).label }}
                   </span>
                   @if (overdue(fine)) {
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300">
                       Vencida
                     </span>
                   }
@@ -110,29 +113,29 @@
 
               <p class="text-sm text-fg-soft line-clamp-2">{{ fine.description }}</p>
               @if (isAuto(fine)) {
-                <app-status-chip tone="neutral" size="sm" data-fine-origin>Achada na consulta automática</app-status-chip>
+                <app-status-chip tone="neutral" size="sm" data-fine-origin>Achada na busca de multas</app-status-chip>
               }
 
               <div class="grid grid-cols-2 gap-2 text-xs text-fg-muted">
                 <div>
-                  <span class="text-fg-subtle uppercase tracking-wide text-[10px]">Valor</span>
+                  <span class="text-fg-subtle uppercase tracking-wide text-xs">Valor</span>
                   <p class="font-semibold text-fg tabular-nums">{{ formatCurrency(fine.amountCents) }}</p>
                 </div>
                 <div>
-                  <span class="text-fg-subtle uppercase tracking-wide text-[10px]">Gravidade</span>
+                  <span class="text-fg-subtle uppercase tracking-wide text-xs">Gravidade</span>
                   <p>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold mt-0.5"
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold mt-0.5"
                       [class]="severityInfo(fine.severity).chip">
                       {{ severityInfo(fine.severity).label }}
                     </span>
                   </p>
                 </div>
                 <div>
-                  <span class="text-fg-subtle uppercase tracking-wide text-[10px]">Infração</span>
+                  <span class="text-fg-subtle uppercase tracking-wide text-xs">Infração</span>
                   <p class="tabular-nums">{{ formatDateTime(fine.infractionDate) }}</p>
                 </div>
                 <div>
-                  <span class="text-fg-subtle uppercase tracking-wide text-[10px]">Vencimento</span>
+                  <span class="text-fg-subtle uppercase tracking-wide text-xs">Vencimento</span>
                   <p class="tabular-nums">{{ formatDate(fine.dueDate) }}</p>
                 </div>
               </div>
@@ -190,7 +193,7 @@
                   <td class="py-3 pr-4 text-fg-soft max-w-xs">
                     <p class="truncate">{{ fine.description }}</p>
                     @if (isAuto(fine)) {
-                      <app-status-chip class="mt-1" tone="neutral" size="sm" data-fine-origin>Achada na consulta automática</app-status-chip>
+                      <app-status-chip class="mt-1" tone="neutral" size="sm" data-fine-origin>Achada na busca de multas</app-status-chip>
                     }
                   </td>
                   <td class="py-3 pr-4 text-fg-soft tabular-nums">{{ formatDateTime(fine.infractionDate) }}</td>
@@ -198,7 +201,7 @@
                     <div class="flex items-center gap-2">
                       <span>{{ formatDate(fine.dueDate) }}</span>
                       @if (overdue(fine)) {
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300">
                           Vencida
                         </span>
                       }
@@ -268,6 +271,7 @@
       }
     </div>
   </app-page-card>
+  </div>
 </app-default-page-layout>
 
 <app-confirm-dialog
