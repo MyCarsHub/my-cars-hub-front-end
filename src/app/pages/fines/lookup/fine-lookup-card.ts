@@ -14,10 +14,6 @@ import {
 } from './fine-lookup-copy';
 import { FineLookupSheet } from './fine-lookup-sheet';
 
-const CALENDAR_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>`;
-const SHIELD_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`;
-const SEARCH_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>`;
-
 /**
  * FEAT-0597 — cartão "Consulta automática" no topo da página Multas (canvas "Multas
  * automáticas", pranchas 1 e 6). Frequência abre a folha de escolha (prancha 2) para o
@@ -54,7 +50,7 @@ const SEARCH_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
               aria-haspopup="dialog"
               (click)="sheetOpen.set(true)"
             >
-              <span class="tile" aria-hidden="true">${CALENDAR_ICON}</span>
+              <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
               <span class="t">
                 <b>Frequência</b>
                 <small>{{ frequencyText() }}</small>
@@ -63,7 +59,7 @@ const SEARCH_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
             </button>
           } @else {
             <div appListRow data-lookup-frequency>
-              <span class="tile" aria-hidden="true">${CALENDAR_ICON}</span>
+              <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
               <span class="t">
                 <b>Frequência</b>
                 <small>{{ frequencyText() }}</small>
@@ -72,7 +68,7 @@ const SEARCH_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
           }
 
           <div appListRow>
-            <span class="tile" aria-hidden="true">${SHIELD_ICON}</span>
+            <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
             <span class="t">
               <b>Depois de cada devolução</b>
               <small>Mais uma consulta 30 dias depois, sem custo</small>
@@ -80,7 +76,7 @@ const SEARCH_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
           </div>
 
           <div appListRow data-lookup-cap>
-            <span class="tile" aria-hidden="true">${SEARCH_ICON}</span>
+            <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span>
             <span class="t">
               <b>Teto de consultas avulsas</b>
               <small>{{ capText() }}</small>
