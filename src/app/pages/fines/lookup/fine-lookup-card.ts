@@ -25,7 +25,7 @@ const SEARCH_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
  *
  * O que o canvas mostra e o backend ainda não serve (última consulta, próxima data, uso do
  * teto no mês com a barra de 80%) fica de fora: a tela não inventa número. O teto aparece
- * como valor, com o aviso dos 80% na folha.
+ * como valor; o aviso de uso fica na folha, sem número.
  *
  * Leitura que falha (ou papel sem acesso) esconde o cartão: a lista de multas continua.
  *

@@ -110,6 +110,11 @@ const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
               {{ note }}
             </p>
           }
+          @if (replacesPaid()) {
+            <p class="mt-2 text-sm text-fg-body" role="status" data-replaces-paid>
+              Ao salvar, a frequência volta para Mensal.
+            </p>
+          }
           @if (frequencyError(); as err) {
             <p class="mt-2 text-sm text-red-700 dark:text-red-300" role="alert" data-frequency-error>
               {{ err }}
@@ -239,14 +244,23 @@ export class FineLookupSheet {
     return null;
   });
 
+  /**
+   * A gravada é paga, as pagas estão apagadas e a escolha que vai no PUT é Mensal: salvar
+   * troca a escolha de vez (o backend recusa a paga mesmo sem mudança). A folha avisa antes.
+   */
+  protected readonly replacesPaid = computed(
+    () => this.paidBlocked() && this.current().frequency !== 'MONTHLY' && this.choice() === 'MONTHLY',
+  );
+
   protected readonly capText = computed(
     () => this.capEdited() ?? formatPtBrMoney(this.current().manualCapCents),
   );
 
   protected readonly capHint = computed(
     () =>
-      `Até ${brlFromCents(this.current().manualCapMaxCents)}. Avisamos quando chegar a 80%. ` +
-      'Cada carro tem no máximo 5 avulsas por mês.',
+      // O aviso de uso e o limite por carro não vêm na resposta: a frase não cita número.
+      `Até ${brlFromCents(this.current().manualCapMaxCents)}. Avisamos quando o uso chegar perto do teto. ` +
+      'Cada carro também tem um limite de consultas avulsas por mês.',
   );
 
   protected choose(value: FineLookupFrequency): void {
@@ -317,7 +331,8 @@ export class FineLookupSheet {
           this.latest.set(fresh);
           this.refreshed.emit(fresh);
         },
-        error: () => void 0,
+        error: () =>
+          this.formError.set('Não foi possível reler a consulta automática. Feche a folha e tente de novo.'),
       });
   }
 }

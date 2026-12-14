@@ -71,7 +71,9 @@ describe('FineLookupSheet', () => {
     expect(el.querySelector('[data-frequency-option="BIWEEKLY"]')?.textContent).toMatch(/\+ R\$\s2,90 por carro/);
     expect(el.querySelector('[data-frequency-option="WEEKLY"]')?.textContent).toMatch(/\+ R\$\s3,90 por carro/);
     expect(cap.value).toBe('50,00');
-    expect(el.textContent).toContain('Avisamos quando chegar a 80%');
+    expect(el.textContent).toContain('Avisamos quando o uso chegar perto do teto');
+    expect(el.textContent).not.toMatch(/80%|5 avulsas/);
+    expect(el.querySelector('[data-replaces-paid]')).toBeNull();
   });
 
   it('salva a frequência escolhida e o teto em centavos', () => {
@@ -103,6 +105,36 @@ describe('FineLookupSheet', () => {
     expect(radio('WEEKLY').disabled).toBe(true);
     expect(radio('MONTHLY').checked).toBe(true);
     expect(el.querySelector('[data-lookup-blocked]')?.textContent).toContain('teste grátis');
+  });
+
+  it('paga gravada e apagada: avisa que salvar volta para Mensal e manda MONTHLY', () => {
+    const { el, save } = render(
+      lookupSettings({ frequency: 'WEEKLY', paidFrequenciesAvailable: false, unavailableReason: 'PAST_DUE' }),
+    );
+    expect(el.querySelector('[data-replaces-paid]')?.textContent).toContain(
+      'Ao salvar, a frequência volta para Mensal.',
+    );
+    save();
+    expect(update).toHaveBeenCalledWith({ frequency: 'MONTHLY', manualCapCents: 5000 });
+  });
+
+  it('a releitura depois do 400 falha: mostra a mensagem de erro da folha', () => {
+    update.mockReturnValueOnce(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: { message: 'Recusado.', code: 'FINES_LOOKUP_DISABLED', fieldErrors: {} },
+          }),
+      ),
+    );
+    get.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+    const { fixture, el, radio, save } = render();
+    radio('WEEKLY').click();
+    fixture.detectChanges();
+    save();
+    expect(el.textContent).toContain('Não foi possível reler a consulta automática.');
+    expect(fixture.componentInstance.refreshed).toBeNull();
   });
 
   it('sem motivo (gerente recebe null): apagadas, sem texto de motivo', () => {

@@ -14,17 +14,19 @@ import { lookupSettings } from './fine-lookup.testing';
 describe('FineLookupCard', () => {
   let role: string | null;
   let get: () => Observable<FineLookupSettings>;
+  let update: ReturnType<typeof vi.fn<(body: unknown) => void>>;
 
   beforeEach(() => {
     vi.useFakeTimers();
     TestBed.resetTestingModule();
     role = 'OWNER';
     get = () => of(lookupSettings());
+    update = vi.fn();
     TestBed.configureTestingModule({
       imports: [FineLookupCard],
       providers: [
         provideNoopAnimations(),
-        { provide: FineLookupSettingsService, useValue: { get: () => get(), update: vi.fn() } },
+        { provide: FineLookupSettingsService, useValue: { get: () => get(), update: (body: unknown) => update(body) } },
         { provide: SessionService, useValue: { getCompanyRoleFromToken: () => role } },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
@@ -52,6 +54,7 @@ describe('FineLookupCard', () => {
     expect(render().querySelector('[data-fine-lookup-card]')).toBeNull();
     role = 'MANAGER';
     expect(render().querySelector('[data-fine-lookup-card]')).toBeNull();
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('paga escolhida sem extra disponível: diz que vale o mensal e qual foi a escolha', () => {

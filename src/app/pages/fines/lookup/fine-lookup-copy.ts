@@ -50,13 +50,14 @@ export function frequencyHint(frequency: FineLookupFrequency, settings: FineLook
 
 /**
  * Subtítulo da linha Frequência no cartão. Quando a escolhida é paga e o extra está
- * indisponível, o job aplica o mensal: a tela diz as duas coisas, sem esconder a escolha.
+ * indisponível, o job aplica o mensal: a tela diz as duas coisas, sem prometer quando a paga
+ * volta (gravar de novo com as pagas apagadas troca a escolha por Mensal).
  */
 export function frequencySummary(settings: FineLookupSettings): string {
   const effective = FREQUENCY_NAME[settings.effectiveFrequency];
   const suffix = settings.effectiveFrequency === 'MONTHLY' ? `${effective}, incluso no plano` : effective;
   if (settings.frequency === settings.effectiveFrequency) return suffix;
-  return `${suffix} · ${FREQUENCY_NAME[settings.frequency]} escolhida, volta quando o extra estiver disponível`;
+  return `${suffix} · ${FREQUENCY_NAME[settings.frequency]} escolhida, indisponível agora`;
 }
 
 /** "R$ 50,00 por mês" — o teto das consultas avulsas. */
