@@ -53,7 +53,7 @@ describe('TermsOfUseComponent — canais de aviso', () => {
   });
 
   it('data de última atualização reflete a revisão', async () => {
-    expect(await visit('pt')).toContain('Última atualização: 2026-12-13');
+    expect(await visit('pt')).toContain('Última atualização: 2026-12-14');
   });
 
   it('PT: vistoria sem contagem vencida, busca de multas e dados de terceiros', async () => {
@@ -78,29 +78,54 @@ describe('TermsOfUseComponent — canais de aviso', () => {
     expect(text).toContain('no máximo uma por carro por mês');
     expect(text).toContain('Quinzenal, R$ 2,90');
     expect(text).toContain('Semanal, R$ 3,90');
-    expect(text).toContain('por carro que rodou no mês');
+    expect(text).toContain('carros ativos com RENAVAM cadastrado');
+    expect(text).toContain('depende da disponibilidade do provedor');
+    expect(text).toContain('por carro efetivamente consultado no mês');
+    expect(text).not.toContain('por carro que rodou no mês');
+    expect(text).toContain('Quando disponível, a consulta avulsa');
     expect(text).toContain('R$ 2,90 por consulta');
     expect(text).toContain('no máximo 5 consultas por carro por mês');
     expect(text).toContain('de até R$ 200,00');
-    expect(text).toContain('fatura da assinatura do MyCarsHub, pelo Stripe');
+    expect(text).toContain(
+      'O uso de cada mês é lançado no fechamento do mês e cobrado na próxima fatura da assinatura do MyCarsHub, pelo Stripe',
+    );
+    expect(text).toContain('cobrados por unidade, aos preços mostrados em Configurações');
     expect(text).toContain('nunca na conta Asaas da locadora');
-    expect(text).toContain('não estão disponíveis nos planos anuais');
+    expect(text).toContain(
+      'Os extras pagos só ficam disponíveis com uma assinatura mensal ativa e em dia, paga pelo Stripe',
+    );
+    expect(text).toContain(
+      'não estão disponíveis no período de teste, no plano de parceiro, nos planos anuais, com fatura em atraso',
+    );
     expect(text).toContain('base nacional do SERPRO');
     expect(text).toContain('não substitui a consulta oficial');
   });
 
   it('EN: the same fines lookup clauses', async () => {
     const text = await visit('en');
-    expect(text).toContain('Last updated: 2026-12-13');
+    expect(text).toContain('Last updated: 2026-12-14');
     expect(text).toContain('Every plan includes the automatic traffic-fine lookup');
     expect(text).toContain('Every two weeks, R$ 2.90');
     expect(text).toContain('Weekly, R$ 3.90');
+    expect(text).toContain('active cars with a RENAVAM registered');
+    expect(text).toContain("depends on the provider's availability");
+    expect(text).toContain('per car actually looked up in the month');
+    expect(text).not.toContain('per car that ran');
+    expect(text).toContain('When available, a one-off lookup');
     expect(text).toContain('R$ 2.90 per lookup');
     expect(text).toContain('at most 5 lookups per car per month');
     expect(text).toContain('up to R$ 200.00');
-    expect(text).toContain('MyCarsHub subscription invoice, through Stripe');
+    expect(text).toContain(
+      "Each month's usage is booked at the month close and billed on the next MyCarsHub subscription invoice, through Stripe",
+    );
+    expect(text).toContain('Extras are billed per unit, at the prices shown in Settings');
     expect(text).toContain("never on the rental company's Asaas account");
-    expect(text).toContain('not available on annual plans');
+    expect(text).toContain(
+      'Paid extras are only available with an active, up-to-date monthly subscription paid through Stripe',
+    );
+    expect(text).toContain(
+      'not available during the trial period, on the partner plan, on annual plans, with an overdue invoice',
+    );
     expect(text).toContain('national SERPRO database');
   });
 });
