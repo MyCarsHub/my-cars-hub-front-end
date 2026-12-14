@@ -8,7 +8,6 @@ import { NotificationService } from '../../../services/notification.service';
 import { SessionService } from '../../../services/session.service';
 import { FineLookupSettings } from '../../../types/fine-lookup-settings.types';
 import {
-  LOOKUP_DISABLED_NOTE,
   LOOKUP_SOURCE_NOTE,
   capSummary,
   frequencySummary,
@@ -29,6 +28,10 @@ const SEARCH_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
  * como valor, com o aviso dos 80% na folha.
  *
  * Leitura que falha (ou papel sem acesso) esconde o cartão: a lista de multas continua.
+ *
+ * `lookupEnabled` é a chave da PLATAFORMA (`app.fines-lookup.enabled`, igual para todas as
+ * empresas). Desligada, o cartão não aparece para ninguém: o cliente não vê uma função que
+ * ainda não está no ar (FEAT-0601 liga a chave).
  */
 @Component({
   selector: 'app-fine-lookup-card',
@@ -36,14 +39,10 @@ const SEARCH_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
   imports: [PageCard, StatusChip, ListRow, ListChevron, FineLookupSheet],
   host: { class: 'block' },
   template: `
-    @if (settings(); as s) {
+    @if (visible(); as s) {
       <app-page-card title="Consulta automática" data-fine-lookup-card>
         <div cardActions>
-          @if (s.lookupEnabled) {
-            <app-status-chip tone="green" data-lookup-state>Ligada</app-status-chip>
-          } @else {
-            <app-status-chip tone="neutral" data-lookup-state>Desligada</app-status-chip>
-          }
+          <app-status-chip tone="green" data-lookup-state>Ligada</app-status-chip>
         </div>
 
         <div class="pb-2">
@@ -88,9 +87,6 @@ const SEARCH_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
             </span>
           </div>
 
-          @if (!s.lookupEnabled) {
-            <p class="px-4 sm:px-6 pt-2 text-sm text-fg-muted" data-lookup-disabled>{{ disabledNote }}</p>
-          }
           <p class="px-4 sm:px-6 pt-2 pb-2 text-[13px] text-fg-subtle">{{ sourceNote }}</p>
         </div>
       </app-page-card>
@@ -118,6 +114,12 @@ export class FineLookupCard {
   /** Só o dono grava (o backend devolve 403 aos outros); o gerente lê. */
   protected readonly canEdit = signal(this.session.getCompanyRoleFromToken() === 'OWNER');
 
+  /** O cartão só existe com a consulta ligada na plataforma. */
+  protected readonly visible = computed(() => {
+    const s = this.settings();
+    return s && s.lookupEnabled ? s : null;
+  });
+
   protected readonly frequencyText = computed(() => {
     const s = this.settings();
     return s ? frequencySummary(s) : '';
@@ -128,7 +130,6 @@ export class FineLookupCard {
   });
 
   protected readonly sourceNote = LOOKUP_SOURCE_NOTE;
-  protected readonly disabledNote = LOOKUP_DISABLED_NOTE;
 
   constructor() {
     this.service

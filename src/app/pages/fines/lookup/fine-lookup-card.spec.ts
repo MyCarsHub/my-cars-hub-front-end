@@ -45,14 +45,13 @@ describe('FineLookupCard', () => {
     expect(el.querySelector('[data-lookup-frequency]')?.textContent).toContain('Mensal, incluso no plano');
     expect(el.querySelector('[data-lookup-cap]')?.textContent).toMatch(/R\$\s50,00 por mês/);
     expect(el.textContent).toContain('Multas da base nacional (SERPRO)');
-    expect(el.querySelector('[data-lookup-disabled]')).toBeNull();
   });
 
-  it('desligada na plataforma: chip "Desligada" e o aviso', () => {
+  it('desligada na plataforma (APP_FINES_LOOKUP_ENABLED): o cartão não aparece para ninguém', () => {
     get = () => of(lookupSettings({ lookupEnabled: false }));
-    const el = render();
-    expect(el.querySelector('[data-lookup-state]')?.textContent).toContain('Desligada');
-    expect(el.querySelector('[data-lookup-disabled]')?.textContent).toContain('ainda não está ligada');
+    expect(render().querySelector('[data-fine-lookup-card]')).toBeNull();
+    role = 'MANAGER';
+    expect(render().querySelector('[data-fine-lookup-card]')).toBeNull();
   });
 
   it('paga escolhida sem extra disponível: diz que vale o mensal e qual foi a escolha', () => {
