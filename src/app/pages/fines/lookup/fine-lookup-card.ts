@@ -1,130 +1,209 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 import { ListChevron, ListRow } from '../../../components/core/list-group/list-group';
 import { PageCard } from '../../../components/core/page-card/page-card';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
+import { FineLookupService } from '../../../services/fine-lookup.service';
 import { FineLookupSettingsService } from '../../../services/fine-lookup-settings.service';
 import { NotificationService } from '../../../services/notification.service';
 import { SessionService } from '../../../services/session.service';
 import { FineLookupSettings } from '../../../types/fine-lookup-settings.types';
-import { LOOKUP_SOURCE_NOTE, frequencySummary } from './fine-lookup-copy';
+import { FineLookupUsage } from '../../../types/fine-lookup.types';
+import { ADVANCED_QUERY, LOOKUP_SOURCE_NOTE, planHint, planTitle } from './fine-lookup-copy';
 import { FineLookupSheet } from './fine-lookup-sheet';
+import { companyLastLine, monthName, spendDetail, spendState } from './fine-lookup-usage-copy';
+import { FineLookupUsageSheet } from './fine-lookup-usage-sheet';
 
 /**
- * FEAT-0597 — cartão "Consulta automática" no topo da página Multas (canvas "Multas
- * automáticas", pranchas 1 e 6). Frequência abre a folha de escolha (prancha 2) para o
- * dono; o gerente lê, sem a seta.
+ * FEAT-0617 — cartão "Busca de multas" da página Multas (canvas "Multas automáticas", Fase 2,
+ * pranchas 10, 13 e 17): três linhas e nenhum campo. (1) o plano; (2) última conferência e a
+ * próxima; (3) "Quer buscar mais vezes?" (só o dono), que abre a folha de frequência. O gasto
+ * do "Buscar agora" só aparece quando houver gasto no mês, em reais, com a cor só no chip.
  *
- * O que o canvas mostra e o backend ainda não serve (última consulta, próxima data, uso do
- * teto no mês com a barra de 80%) fica de fora: a tela não inventa número. O limite de gasto
- * do "Buscar agora" não aparece enquanto o botão não existir (FEAT-0626): continua valendo no
- * servidor.
- *
- * Leitura que falha (ou papel sem acesso) esconde o cartão: a lista de multas continua.
- *
- * `lookupEnabled` é a chave da PLATAFORMA (`app.fines-lookup.enabled`, igual para todas as
- * empresas). Desligada, o cartão não aparece para ninguém: o cliente não vê uma função que
- * ainda não está no ar (FEAT-0601 liga a chave).
+ * Leitura de configuração que falha (ou papel sem acesso) esconde o cartão: a lista segue. O
+ * uso que falha só tira as linhas que dependem dele. `lookupEnabled` desligada (chave da
+ * plataforma) também esconde o cartão para todos.
  */
 @Component({
   selector: 'app-fine-lookup-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageCard, StatusChip, ListRow, ListChevron, FineLookupSheet],
-  host: { class: 'block' },
+  imports: [PageCard, StatusChip, ListRow, ListChevron, FineLookupSheet, FineLookupUsageSheet],
+  host: { class: 'block empty:hidden' },
+  styles: `
+    [appListRow] .t small { font-size: 14px; }
+  `,
   template: `
     @if (visible(); as s) {
-      <app-page-card title="Consulta automática" data-fine-lookup-card>
+      <app-page-card title="Busca de multas" data-fine-lookup-card>
         <div cardActions>
           <app-status-chip tone="green" data-lookup-state>Ligada</app-status-chip>
         </div>
 
         <div class="pb-2">
-          @if (canEdit()) {
-            <button
-              appListRow
-              type="button"
-              data-lookup-frequency
-              aria-haspopup="dialog"
-              (click)="sheetOpen.set(true)"
-            >
-              <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
+          <div appListRow data-lookup-plan>
+            <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
+            <span class="t">
+              <b>{{ planTitle() }}</b>
+              <small>{{ planHint() }}</small>
+            </span>
+          </div>
+
+          @if (lastLine(); as line) {
+            <div appListRow data-lookup-last>
+              <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span>
               <span class="t">
-                <b>Frequência</b>
-                <small>{{ frequencyText() }}</small>
-              </span>
-              <app-list-chevron />
-            </button>
-          } @else {
-            <div appListRow data-lookup-frequency>
-              <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
-              <span class="t">
-                <b>Frequência</b>
-                <small>{{ frequencyText() }}</small>
+                <b>{{ line.title }}</b>
+                <small>{{ line.detail }}</small>
               </span>
             </div>
           }
 
-          <div appListRow>
-            <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
-            <span class="t">
-              <b>Depois de cada devolução</b>
-              <small>Mais uma consulta 30 dias depois, sem custo</small>
-            </span>
-          </div>
+          @if (canEdit()) {
+            <button appListRow type="button" data-lookup-frequency aria-haspopup="dialog" (click)="openFrequency(false)">
+              <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+              <span class="t">
+                <b>Quer buscar mais vezes?</b>
+                <small>Quinzenal ou semanal, com o total do mês</small>
+              </span>
+              <app-list-chevron />
+            </button>
+          }
 
-          <p class="px-4 sm:px-6 pt-2 pb-2 text-[13px] text-fg-subtle">{{ sourceNote }}</p>
+          @if (spend(); as sp) {
+            <button appListRow type="button" data-lookup-spend aria-haspopup="dialog" (click)="sheet.set('usage')">
+              <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg></span>
+              <span class="t">
+                <b>{{ sp.title }}</b>
+                <small>{{ sp.detail }}</small>
+              </span>
+              @if (sp.state === 'near') {
+                <app-status-chip size="sm" tone="amber" data-spend-chip>Perto do limite</app-status-chip>
+              } @else if (sp.state === 'reached') {
+                <app-status-chip size="sm" tone="red" data-spend-chip>Limite atingido</app-status-chip>
+              }
+              <app-list-chevron />
+            </button>
+          }
+
+          <p class="px-4 pt-2 pb-2 text-sm text-fg-subtle">{{ sourceNote }}</p>
         </div>
       </app-page-card>
 
-      @if (sheetOpen()) {
-        <app-fine-lookup-sheet
-          [settings]="s"
-          (saved)="onSaved($event)"
-          (refreshed)="settings.set($event)"
-          (closed)="sheetOpen.set(false)"
-        />
+      @switch (sheet()) {
+        @case ('frequency') {
+          <app-fine-lookup-sheet
+            [settings]="s"
+            [startAdvanced]="startAdvanced()"
+            (saved)="onSaved($event)"
+            (refreshed)="settings.set($event)"
+            (closed)="sheet.set(null)"
+          />
+        }
+        @case ('usage') {
+          @if (usage(); as u) {
+            <app-fine-lookup-usage-sheet
+              [usage]="u"
+              [isOwner]="canEdit()"
+              (changeCapRequested)="pendingAdvanced.set(true)"
+              (closed)="onUsageClosed()"
+            />
+          }
+        }
       }
     }
   `,
 })
 export class FineLookupCard {
-  private readonly service = inject(FineLookupSettingsService);
+  private readonly settingsService = inject(FineLookupSettingsService);
+  private readonly lookupService = inject(FineLookupService);
   private readonly session = inject(SessionService);
   private readonly toasts = inject(NotificationService);
+  private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly settings = signal<FineLookupSettings | null>(null);
-  protected readonly sheetOpen = signal(false);
+  protected readonly usage = signal<FineLookupUsage | null>(null);
+  protected readonly sheet = signal<'frequency' | 'usage' | null>(null);
+  protected readonly startAdvanced = signal(false);
+  /** "Mudar o limite" pediu a folha de frequência: abre quando a de uso terminar de fechar. */
+  protected readonly pendingAdvanced = signal(false);
 
   /** Só o dono grava (o backend devolve 403 aos outros); o gerente lê. */
   protected readonly canEdit = signal(this.session.getCompanyRoleFromToken() === 'OWNER');
 
-  /** O cartão só existe com a consulta ligada na plataforma. */
+  /** O cartão só existe com a busca ligada na plataforma. */
   protected readonly visible = computed(() => {
     const s = this.settings();
     return s && s.lookupEnabled ? s : null;
   });
 
-  protected readonly frequencyText = computed(() => {
+  protected readonly planTitle = computed(() => {
     const s = this.settings();
-    return s ? frequencySummary(s) : '';
+    return s ? planTitle(s) : '';
+  });
+  protected readonly planHint = computed(() => {
+    const s = this.settings();
+    return s ? planHint(s) : '';
+  });
+
+  protected readonly lastLine = computed(() => {
+    const u = this.usage();
+    return u ? companyLastLine(u) : null;
+  });
+
+  /** Só com gasto no mês (prancha 10): "Gasto com buscas em dezembro". */
+  protected readonly spend = computed(() => {
+    const u = this.usage();
+    if (!u || u.manualSpentCents <= 0) return null;
+    return {
+      title: `Gasto com buscas em ${monthName(u.month)}`,
+      detail: spendDetail(u),
+      state: spendState(u),
+    };
   });
 
   protected readonly sourceNote = LOOKUP_SOURCE_NOTE;
 
   constructor() {
-    this.service
+    this.settingsService
       .get()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (s) => this.settings.set(s),
+        next: (s) => {
+          this.settings.set(s);
+          if (this.canEdit() && this.route?.snapshot.queryParamMap.get('limite') === ADVANCED_QUERY.limite) {
+            this.openFrequency(true);
+          }
+        },
         error: () => this.settings.set(null),
       });
+    this.lookupService
+      .usage()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: (u) => this.usage.set(u), error: () => this.usage.set(null) });
+  }
+
+  protected openFrequency(advanced: boolean): void {
+    this.startAdvanced.set(advanced);
+    this.sheet.set('frequency');
+  }
+
+  protected onUsageClosed(): void {
+    const next = this.pendingAdvanced();
+    this.pendingAdvanced.set(false);
+    this.sheet.set(null);
+    if (next) this.openFrequency(true);
   }
 
   protected onSaved(next: FineLookupSettings): void {
-    // A folha fecha sozinha, com a animação; `closed` desliga `sheetOpen`.
+    // A folha fecha sozinha, com a animação; `closed` desliga a folha. O limite novo vale
+    // para o gasto do mês: relê o uso.
     this.settings.set(next);
-    this.toasts.success('Consulta automática atualizada.');
+    this.toasts.success('Busca de multas atualizada.');
+    this.lookupService
+      .usage()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: (u) => this.usage.set(u), error: () => undefined });
   }
 }

@@ -274,6 +274,36 @@ describe('NotificationBell', () => {
     expect(navigate).toHaveBeenCalledWith('/veiculos/v-1/gerencia/multas');
   });
 
+  it('80% do limite de gasto do Buscar agora (FEAT-0617): item da empresa, sem selo, abre a página Multas', async () => {
+    const notice: NotificationItem = {
+      ...item,
+      id: 'n-4',
+      type: 'FINE_LOOKUP_CAP_WARNING',
+      typeLabel: 'Consulta de multas perto do teto',
+      severity: 'WARNING',
+      title: 'Consulta de multas perto do teto do mês',
+      message: 'O gasto de dezembro chegou a R$ 43,50 de R$ 50,00.',
+      entityType: 'COMPANY',
+      entityId: 'c-1',
+      dueDate: null,
+      actionUrl: '/multas',
+    };
+    items.set([notice]);
+    const fixture = TestBed.createComponent(NotificationBell);
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    await openPanel(fixture);
+
+    const button = itemButtons(host)[0];
+    expect(button.textContent).toContain('perto do teto do mês');
+    expect(button.textContent).not.toMatch(/Vence|Vencido|Falta/);
+    button.click();
+    fixture.detectChanges();
+    expect(navigate).toHaveBeenCalledWith('/multas');
+  });
+
   it('"Marcar todas como lidas" delega ao service', async () => {
     const fixture = TestBed.createComponent(NotificationBell);
     fixture.detectChanges();

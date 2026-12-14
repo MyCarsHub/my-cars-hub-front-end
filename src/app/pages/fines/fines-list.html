@@ -2,11 +2,14 @@
   title="Multas"
   description="Acompanhe multas da frota, valores e status de pagamento."
 >
-  <!-- FEAT-0597: consulta automática só na página da frota; no carro é outra prancha (FEAT-0595). -->
-  @if (!vehicleIdPrefilter()) {
-    <app-fine-lookup-card class="mb-4 sm:mb-6" />
+  <!-- FEAT-0617: no computador o cartão fica à esquerda da lista; sem cartão, a lista ocupa tudo. -->
+  <div class="flex flex-col gap-4 sm:gap-6 lg:flex-row lg:items-start">
+  @if (vehicleIdPrefilter(); as vid) {
+    <app-vehicle-fine-lookup-card class="lg:w-1/3 lg:shrink-0" [vehicleId]="vid" [plate]="vehiclePlate(vid)" (searched)="onLookupSearched()" />
+  } @else {
+    <app-fine-lookup-card class="lg:w-1/3 lg:shrink-0" />
   }
-  <app-page-card title="Lista">
+  <app-page-card class="lg:flex-1 min-w-0" title="Lista">
     <div cardActions>
       <a
         routerLink="/multas/novo"
@@ -110,7 +113,7 @@
 
               <p class="text-sm text-fg-soft line-clamp-2">{{ fine.description }}</p>
               @if (isAuto(fine)) {
-                <app-status-chip tone="neutral" size="sm" data-fine-origin>Achada na consulta automática</app-status-chip>
+                <app-status-chip tone="neutral" size="sm" data-fine-origin>Achada na busca de multas</app-status-chip>
               }
 
               <div class="grid grid-cols-2 gap-2 text-xs text-fg-muted">
@@ -190,7 +193,7 @@
                   <td class="py-3 pr-4 text-fg-soft max-w-xs">
                     <p class="truncate">{{ fine.description }}</p>
                     @if (isAuto(fine)) {
-                      <app-status-chip class="mt-1" tone="neutral" size="sm" data-fine-origin>Achada na consulta automática</app-status-chip>
+                      <app-status-chip class="mt-1" tone="neutral" size="sm" data-fine-origin>Achada na busca de multas</app-status-chip>
                     }
                   </td>
                   <td class="py-3 pr-4 text-fg-soft tabular-nums">{{ formatDateTime(fine.infractionDate) }}</td>
@@ -268,6 +271,7 @@
       }
     </div>
   </app-page-card>
+  </div>
 </app-default-page-layout>
 
 <app-confirm-dialog

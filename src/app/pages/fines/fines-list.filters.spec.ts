@@ -160,7 +160,7 @@ describe('FinesList — chips de status, folha Filtros e origem (FEAT-0596)', ()
     const cards = Array.from(host(fixture).querySelectorAll('article'));
     expect(cards[0].querySelector('[data-fine-origin]')).toBeNull();
     expect(cards[1].querySelector('[data-fine-origin]')?.textContent?.trim()).toBe(
-      'Achada na consulta automática',
+      'Achada na busca de multas',
     );
     // O status da linha usa os rótulos da prancha.
     expect(cards[1].textContent).toContain('Em aberto');

@@ -11,9 +11,9 @@ export function isAutoFine(fine: Pick<FineLinkedFields, 'source'>): boolean {
   return !!source && source !== 'MANUAL';
 }
 
-/** "Consulta automática" ou "Cadastro manual". */
+/** "Busca de multas" ou "Cadastro manual" (vocabulário do dono, FEAT-0617). */
 export function fineSourceLabel(fine: Pick<FineLinkedFields, 'source'>): string {
-  return isAutoFine(fine) ? 'Consulta automática' : 'Cadastro manual';
+  return isAutoFine(fine) ? 'Busca de multas' : 'Cadastro manual';
 }
 
 /**

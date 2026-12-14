@@ -16,6 +16,7 @@ import {
   pendenciaTitle,
 } from '../../vehicle-page.model';
 import { VehicleIcon } from '../vehicle-icon/vehicle-icon';
+import { withFoundNote } from './pendencia-lookup';
 
 /**
  * Lista única, na ordem que o backend mandou. Cada linha abre onde a coisa se resolve:
@@ -149,8 +150,8 @@ export class VehiclePendencias {
       type: p.type,
       title: pendenciaTitle(p),
       icon: pendenciaIcon(p),
-      description: p.description,
-      detail: pendenciaDetail(p),
+      description: withFoundNote(p, p.description),
+      detail: withFoundNote(p, pendenciaDetail(p)),
       chip: pendenciaChip(p),
       tile: pendenciaTile(p),
       route: pendenciaRoute(p),

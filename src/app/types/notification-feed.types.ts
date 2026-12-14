@@ -40,10 +40,12 @@ export const RENTAL_NOTICE_TYPES: ReadonlySet<string> = new Set<RentalNoticeType
 ]);
 
 /**
- * FEAT-0594 — a consulta automática trouxe multa nova de um carro (FineLookupNotifier). Sem
+ * FEAT-0594 — a busca de multas trouxe multa nova de um carro (FineLookupNotifier). Sem
  * `dueDate`; `actionUrl` leva às multas do carro (`/veiculos/<id>/gerencia/multas`).
+ * FEAT-0617 — `FINE_LOOKUP_CAP_WARNING`: o gasto do "Buscar agora" chegou a 80% do limite do
+ * mês. Aviso da empresa, sem carro; `actionUrl` leva à página Multas.
  */
-export type FineNoticeType = 'FINE_FOUND_BY_LOOKUP';
+export type FineNoticeType = 'FINE_FOUND_BY_LOOKUP' | 'FINE_LOOKUP_CAP_WARNING';
 
 export type NotificationSeverity = 'INFO' | 'WARNING' | 'DANGER';
 
