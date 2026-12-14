@@ -90,4 +90,42 @@ describe('BillingWhatYouPay (FEAT-0598)', () => {
       expect(el.querySelector('[data-testid=wyp-total-label]')).toBeNull();
     }
   });
+
+  it('discount with coupon detail: the line says code, percent and months (FEAT-0610)', () => {
+    const withCoupon: ChargeLine[] = [
+      LINES[0],
+      {
+        ...LINES[2],
+        discount: {
+          couponCode: 'INDICA10',
+          percentOff: 10,
+          amountOffCents: null,
+          durationInMonths: 3,
+          monthsRemaining: 2,
+        },
+      },
+    ];
+    const el = render(summary(withCoupon, 9000));
+    const discount = el.querySelector('[data-kind=DISCOUNT]');
+    expect(discount?.querySelector('small')?.textContent?.trim()).toBe(
+      'Cupom INDICA10 · 10% no plano · 2 de 3 meses',
+    );
+    expect(discount?.textContent).toContain('− R$ 10,00');
+  });
+
+  it('discount without detail (or all fields null): the line stays as today', () => {
+    const empty = {
+      couponCode: null,
+      percentOff: null,
+      amountOffCents: null,
+      durationInMonths: null,
+      monthsRemaining: null,
+    };
+    for (const discount of [undefined, null, empty]) {
+      const el = render(summary([LINES[0], { ...LINES[2], discount }], 9000));
+      const line = el.querySelector('[data-kind=DISCOUNT]');
+      expect(line?.querySelector('small')).toBeNull();
+      expect(line?.textContent).toContain('Desconto');
+    }
+  });
 });

@@ -3,6 +3,7 @@ import { BillingSummary, ChargeLine } from '../../types/billing.types';
 import {
   chargeRows,
   chargeTotal,
+  couponSub,
   heroBreakdown,
   invoiceItemsSummary,
   quantityOf,
@@ -238,5 +239,77 @@ describe('billing-charges (FEAT-0598)', () => {
     ).toBe('Plano + multas quinzenal + 1 avulsa');
     expect(invoiceItemsSummary([])).toBeNull();
     expect(invoiceItemsSummary(undefined)).toBeNull();
+  });
+});
+
+describe('couponSub (FEAT-0610)', () => {
+  const full = {
+    couponCode: 'INDICA10',
+    percentOff: 10,
+    amountOffCents: null,
+    durationInMonths: 3,
+    monthsRemaining: 2,
+  };
+
+  it('the canvas text when every field comes', () => {
+    expect(couponSub(full)).toBe('Cupom INDICA10 · 10% no plano · 2 de 3 meses');
+  });
+
+  it('no detail or nothing known: null, the line stays as today', () => {
+    expect(couponSub(undefined)).toBeNull();
+    expect(couponSub(null)).toBeNull();
+    expect(
+      couponSub({
+        couponCode: null,
+        percentOff: null,
+        amountOffCents: null,
+        durationInMonths: null,
+        monthsRemaining: null,
+      }),
+    ).toBeNull();
+  });
+
+  it('no code: "Cupom" alone heads the text', () => {
+    expect(couponSub({ ...full, couponCode: null })).toBe('Cupom · 10% no plano · 2 de 3 meses');
+  });
+
+  it('fixed amount instead of percent; decimal percent in pt-BR', () => {
+    expect(couponSub({ ...full, percentOff: null, amountOffCents: 2000 })).toBe(
+      'Cupom INDICA10 · R$ 20,00 no plano · 2 de 3 meses',
+    );
+    expect(couponSub({ ...full, percentOff: 12.5 })).toBe(
+      'Cupom INDICA10 · 12,5% no plano · 2 de 3 meses',
+    );
+    expect(couponSub({ ...full, percentOff: null })).toBe('Cupom INDICA10 · 2 de 3 meses');
+  });
+
+  it('months: forever says "para sempre", once says "uma vez", 1 month is singular', () => {
+    const forever = { ...full, durationInMonths: null, monthsRemaining: null };
+    expect(couponSub(forever)).toBe('Cupom INDICA10 · 10% no plano · para sempre');
+    expect(couponSub({ ...forever, couponCode: null })).toBe('Cupom · 10% no plano · para sempre');
+    expect(couponSub({ ...forever, percentOff: null })).toBe('Cupom INDICA10 · para sempre');
+    expect(couponSub({ ...forever, monthsRemaining: 1 })).toBe(
+      'Cupom INDICA10 · 10% no plano · uma vez',
+    );
+    expect(couponSub({ ...full, durationInMonths: 1, monthsRemaining: 1 })).toBe(
+      'Cupom INDICA10 · 10% no plano · 1 de 1 mês',
+    );
+    expect(couponSub({ ...full, monthsRemaining: null })).toBe(
+      'Cupom INDICA10 · 10% no plano · 3 meses',
+    );
+  });
+
+  it('used up (0 remaining): the months part drops, on a once and a repeating coupon', () => {
+    const once = { ...full, durationInMonths: null, monthsRemaining: 0 };
+    expect(couponSub(once)).toBe('Cupom INDICA10 · 10% no plano');
+    expect(couponSub({ ...full, monthsRemaining: 0 })).toBe('Cupom INDICA10 · 10% no plano');
+  });
+
+  it('chargeRows puts the coupon under the Desconto row only', () => {
+    const lines: ChargeLine[] = [CANVAS_LINES[0], { ...CANVAS_LINES[4], discount: full }];
+    const rows = chargeRows(summary(lines, 9000));
+    expect(rows[0].sub).not.toContain('Cupom');
+    expect(rows[1].sub).toBe('Cupom INDICA10 · 10% no plano · 2 de 3 meses');
+    expect(rows[1].tone).toBe('credit');
   });
 });

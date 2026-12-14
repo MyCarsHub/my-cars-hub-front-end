@@ -2,13 +2,14 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { signal } from '@angular/core';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FinesList } from './fines-list';
 import { FinesService } from '../../services/fines.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { NotificationService } from '../../services/notification.service';
+import { FineLookupSettingsService } from '../../services/fine-lookup-settings.service';
 import type { FineListItem } from '../../types/fine.types';
 
 /**
@@ -49,6 +50,8 @@ describe('FinesList — chips de status, folha Filtros e origem (FEAT-0596)', ()
       providers: [
         provideRouter([]),
         provideNoopAnimations(),
+        // O cartão da consulta automática (FEAT-0597) tem spec própria; aqui ele some.
+        { provide: FineLookupSettingsService, useValue: { get: () => throwError(() => new Error('off')) } },
         {
           provide: FinesService,
           useValue: {
