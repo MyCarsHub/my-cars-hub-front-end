@@ -23,7 +23,7 @@
     }
 
     <app-owners-kpis
-      [loading]="summary() === null || !loaded()"
+      [loading]="!summaryFailed() && (summary() === null || !loaded())"
       [summary]="summary()"
       [monthLower]="monthLower()"
       [ownerCount]="owners().length"
@@ -94,8 +94,8 @@
           }
         </div>
 
-        @if (!loaded() && loading()) {
-          <div class="space-y-3" aria-busy="true">
+        @if ((!loaded() && loading()) || monthLoading()) {
+          <div data-list-skeleton class="space-y-3" aria-busy="true">
             @for (i of [1, 2, 3]; track i) {
               <div class="h-[104px] lg:h-14 rounded-xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
             }

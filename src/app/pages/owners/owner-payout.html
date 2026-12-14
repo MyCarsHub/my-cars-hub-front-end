@@ -28,7 +28,7 @@
           app-kpi-card
           data-kpi="total"
           variant="primary"
-          label="Total a repassar"
+          [label]="p.status === 'PAID' ? 'Já repassado' : 'Total a repassar'"
           [value]="money(p.totalCents)"
           [detail]="carsLabel()"
         ></div>

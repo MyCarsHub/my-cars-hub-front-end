@@ -121,6 +121,13 @@ describe('OwnerPayout', () => {
     expect(el.querySelector('[data-payout-undo]')).not.toBeNull();
   });
 
+  it('mês repassado: o primeiro número diz Já repassado', () => {
+    const { el } = setup(PAID);
+    expect(kpi(el, 'total')).toContain('Já repassado');
+    expect(kpi(el, 'total')).not.toContain('Total a repassar');
+    expect(text(el.querySelector('[data-payout-chip]'))).toBe('Repassado');
+  });
+
   it('Desfazer remove a marcação e recarrega o mês', () => {
     const { fixture, el } = setup(PAID);
     svc.month.mockReturnValue(of(PENDING));

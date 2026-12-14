@@ -27,6 +27,12 @@ import { OwnersTable } from './owners-table';
 
 const FILTERS: readonly PayoutFilter[] = ['ALL', 'PENDING', 'PAID', 'INCOMPLETE'];
 
+/** Falta repassar, repassado, sem linha no mês. */
+function payoutRank(r: OwnerRow): number {
+  if (r.payout?.status === 'PENDING') return 0;
+  return r.payout?.status === 'PAID' ? 1 : 2;
+}
+
 /**
  * Proprietários, página única (canvas de 14/12): mês no topo, os quatro números do mês e o
  * cartão Lista com busca e Situação, no molde de Membros. Tocar num número filtra a lista.
@@ -80,9 +86,18 @@ export class OwnersList implements OnInit {
   protected readonly deletingBusy = signal(false);
 
   protected readonly monthLower = computed(() => monthWord(this.month()));
+  /** O resumo do mês escolhido falhou: os números saem do esqueleto e o erro aparece. */
+  protected readonly summaryFailed = signal(false);
+  /** Um mês novo carregando: a lista mostra o esqueleto, não "Nenhum resultado". */
+  protected readonly monthLoading = computed(
+    () => this.loaded() && this.summary() === null && !this.summaryFailed(),
+  );
+  /** A ordem da antiga aba Repasses: quem falta repassar primeiro, depois pelo nome. */
   protected readonly rows = computed<OwnerRow[]>(() =>
     filterOwners(mergeOwners(this.owners(), this.summary()), this.query(), this.status()).sort(
-      (a, b) => (b.owner.createdDate ?? '').localeCompare(a.owner.createdDate ?? ''),
+      (a, b) =>
+        payoutRank(a) - payoutRank(b) ||
+        a.owner.fullName.localeCompare(b.owner.fullName, 'pt-BR'),
     ),
   );
   protected readonly totalCars = computed(() =>
@@ -121,6 +136,7 @@ export class OwnersList implements OnInit {
   protected load(): void {
     this.loading.set(true);
     this.error.set(null);
+    this.summaryFailed.set(false);
     const month = this.month();
     forkJoin({
       owners: this.ownersService.list(),
@@ -135,6 +151,7 @@ export class OwnersList implements OnInit {
       error: (err: unknown) => {
         this.apiErrors.claim(err);
         this.loading.set(false);
+        if (month === this.month()) this.summaryFailed.set(true);
         this.error.set(this.apiErrors.messageFor(err, 'Não foi possível carregar os proprietários.'));
       },
     });
@@ -144,12 +161,16 @@ export class OwnersList implements OnInit {
     const month = (event.target as HTMLSelectElement).value;
     this.month.set(month);
     this.summary.set(null);
+    this.summaryFailed.set(false);
+    this.error.set(null);
     this.ownersService.summary(month).subscribe({
       next: (s) => {
         if (month === this.month()) this.summary.set(s);
       },
       error: (err: unknown) => {
         this.apiErrors.claim(err);
+        if (month !== this.month()) return;
+        this.summaryFailed.set(true);
         this.error.set(this.apiErrors.messageFor(err, 'Não foi possível carregar os repasses.'));
       },
     });

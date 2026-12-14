@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { MockInstance, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LayoutStore } from '../../components/core/layouts/layout.store';
@@ -201,5 +201,42 @@ describe('OwnersList', () => {
     );
     expect(el.querySelector('[data-kpi="pending"]')).not.toBeNull();
     expect(el.querySelectorAll('[data-owner-row]').length).toBe(3);
+  });
+  const pickPrevious = (fixture: { detectChanges(): void }, el: HTMLElement) => {
+    const select = el.querySelector('#owners-month') as HTMLSelectElement;
+    select.value = select.options[1].value;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  };
+
+  it('ordem da antiga aba Repasses: falta repassar primeiro, depois pelo nome', () => {
+    const { el } = setup();
+    expect(names(el, '[data-owner-row]')).toEqual(['Antônio Ribeiro', 'Marta Souza', 'Sérgio Matos']);
+  });
+
+  it('enquanto um mês novo carrega, a lista mostra o esqueleto e não "Nenhum resultado"', () => {
+    const { fixture, el } = setup();
+    kpi(el, 'pending').click();
+    summary.mockReturnValue(NEVER);
+    pickPrevious(fixture, el);
+    expect(el.querySelector('[data-empty-search]')).toBeNull();
+    expect(el.querySelector('[data-list-skeleton]')).not.toBeNull();
+  });
+
+  it('resumo do mês que falha encerra o esqueleto e mostra o erro; o próximo mês limpa o erro', () => {
+    const { fixture, el } = setup();
+    summary.mockReturnValue(throwError(() => new Error('boom')));
+    pickPrevious(fixture, el);
+    expect(el.querySelector('app-alert-banner')).not.toBeNull();
+    expect(kpi(el, 'pending').querySelector('.animate-pulse')).toBeNull();
+    expect(el.querySelector('[data-list-skeleton]')).toBeNull();
+
+    summary.mockReturnValue(of(SUMMARY));
+    const select = el.querySelector('#owners-month') as HTMLSelectElement;
+    select.value = select.options[2].value;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(el.querySelector('app-alert-banner')).toBeNull();
+    expect(text(kpi(el, 'pending'))).toContain('R$ 4.865,77');
   });
 });
