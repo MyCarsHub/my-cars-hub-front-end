@@ -162,13 +162,15 @@ export class AdminExtras {
       },
       error: (err: unknown) => {
         this.busy.set(false);
+        // Em qualquer falha a linha é relida: a retirada pode ter apagado o item no Stripe e
+        // perdido a corrida no livro (409), e um 5xx não diz até onde a ação chegou.
+        this.load(pending.row.id);
         // 5xx e sem rede: o interceptor já avisou; a folha fica para tentar de novo.
         if (!(err instanceof HttpErrorResponse) || err.status < 400 || err.status >= 500) return;
-        // 409: o Stripe disse outra coisa ao reler. Nada mudou: mostra o porquê e relê a linha.
+        // 4xx (409): mostra o porquê que veio da API, sem afirmar que nada mudou.
         this.conflict.set(
-          this.apiErrors.messageFor(err, 'Nada mudou: a linha não está mais como estava.'),
+          this.apiErrors.messageFor(err, 'A linha mudou durante a conferência; confira a lista.'),
         );
-        this.load(pending.row.id);
       },
     });
   }

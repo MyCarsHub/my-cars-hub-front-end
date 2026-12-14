@@ -22,7 +22,7 @@ const BTN =
 const BTN_TONE: Record<ExtraChargeAction, string> = {
   ADOPT: 'bg-primary-500 hover:bg-primary-600 text-white',
   WITHDRAW: 'bg-surface-sunken hover:bg-surface-strong text-fg',
-  CANCEL: 'text-rose-700 dark:text-rose-300 ring-1 ring-inset ring-rose-500/40 hover:bg-rose-500/10',
+  CANCEL: 'bg-surface-sunken hover:bg-surface-strong text-fg',
 };
 
 /**

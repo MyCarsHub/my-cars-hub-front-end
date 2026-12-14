@@ -10,7 +10,7 @@ import { ACTION_COPY, kindLabel, periodLabel } from './extras-copy';
 /**
  * Folha de confirmação de Adotar / Retirar / Cancelar: o que vai acontecer, a linha e o aviso
  * de que o Stripe é relido. Um 409 deixa a folha aberta com o aviso que veio da API e sem o
- * botão de confirmar (nada mudou; a lista já foi relida por trás).
+ * botão de confirmar; a lista é relida por trás (a retirada pode já ter apagado o item no Stripe).
  */
 @Component({
   selector: 'app-extra-action-sheet',

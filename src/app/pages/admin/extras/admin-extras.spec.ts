@@ -316,7 +316,7 @@ describe('AdminExtras (Extras de uso)', () => {
     });
 
     it.each(['ADOPT', 'WITHDRAW', 'CANCEL'])(
-      '409 em %s: nada muda, a folha mostra o porquê da API e a linha é relida',
+      '409 em %s: a folha mostra o porquê da API e a linha é relida',
       async (action) => {
         const message = 'O item já entrou numa fatura. Use Adotar.';
         api.resolve.mockReturnValueOnce(
@@ -339,6 +339,37 @@ describe('AdminExtras (Extras de uso)', () => {
         expect(actionButtons(rowEl(el, 'x-1'))).toEqual(['ADOPT']);
       },
     );
+
+    it('5xx: o interceptor avisa, a folha fica para tentar de novo e a lista é relida', async () => {
+      api.resolve.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 502, error: { message: 'Stripe fora' } })),
+      );
+      const { fixture, el } = await render();
+      await openAction(fixture, 'x-1', 'WITHDRAW');
+      payload = { rows: [POSTED, NO_SUB], poster: okPoster() };
+      byTest(document, 'extra-sheet-confirm')!.click();
+      await settle(fixture);
+      expect(api.attention).toHaveBeenCalledTimes(2);
+      expect(byTest(document, 'extra-sheet-conflict')).toBeNull();
+      expect((byTest(document, 'extra-sheet-confirm') as HTMLButtonElement).disabled).toBe(false);
+      expect(notify.success).not.toHaveBeenCalled();
+      expect(companies(el)).toEqual(['Rota Sul Locações', 'Locadora Horizonte']);
+    });
+
+    it('409 da retirada que já apagou o item: mostra o aviso da API, sem dizer que nada mudou', async () => {
+      const message = 'O item saiu do Stripe, mas a linha mudou no livro durante a conferência; recarregue e confira.';
+      api.resolve.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 409, error: { message } })),
+      );
+      const { fixture } = await render();
+      await openAction(fixture, 'x-1', 'WITHDRAW');
+      byTest(document, 'extra-sheet-confirm')!.click();
+      await settle(fixture);
+      const text = squash(sheet()!.textContent);
+      expect(text).toContain(message);
+      expect(text).not.toMatch(/nada mud/i);
+      expect(api.attention).toHaveBeenCalledTimes(2);
+    });
 
     it('Voltar fecha a folha sem chamar a API', async () => {
       const { fixture } = await render();

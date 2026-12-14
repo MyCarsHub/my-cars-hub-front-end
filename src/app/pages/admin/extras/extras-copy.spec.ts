@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ExtraChargePoster, ExtraChargeRow } from '../../../types/admin-extra-charges.types';
 import {
+  ACTION_COPY,
   applyFilters,
   activeFilterCount,
   countLine,
@@ -155,6 +156,18 @@ describe('extras-copy', () => {
     expect(countLine(1, 3, 200)).toBe('1 de 3 linhas · mais antigas primeiro');
     expect(countLine(1, 1, 200)).toBe('1 linha · mais antigas primeiro');
     expect(countLine(200, 200, 200)).toBe('200 linhas · as 200 mais antigas');
+  });
+
+  it('as folhas avisam cada recusa do servidor, sem prometer "nada muda" na retirada', () => {
+    expect(ACTION_COPY.WITHDRAW.note).not.toMatch(/nada muda/i);
+    expect(ACTION_COPY.WITHDRAW.note).toContain('usar Adotar');
+    expect(ACTION_COPY.WITHDRAW.note).toContain('recarregar e conferir');
+    expect(ACTION_COPY.ADOPT.note).toContain('não é mais a atual da empresa');
+    expect(ACTION_COPY.ADOPT.note).toContain('usar Retirar');
+    expect(ACTION_COPY.ADOPT.note).toContain('usar Cancelar');
+    expect(ACTION_COPY.CANCEL.note).toContain('usar Retirar');
+    expect(ACTION_COPY.CANCEL.note).toContain('já entrou numa fatura');
+    expect(ACTION_COPY.CANCEL.note).toContain('usar Adotar');
   });
 
   it('mensagem de sucesso pelo que o servidor diz', () => {

@@ -17,7 +17,8 @@ const PATH: Record<ExtraChargeAction, string> = {
 
 /**
  * Extras de uso (admin): o que pede conferência e as três resoluções. Ler pede `ver`; resolver
- * pede `plataforma.operar`. Cada resolução relê o Stripe; o que não cabe volta 409 e nada muda.
+ * pede `plataforma.operar`. Cada resolução relê o Stripe; o que não cabe volta 409 (a retirada
+ * pode já ter apagado o item no Stripe antes de perder a corrida no livro).
  */
 @Injectable({ providedIn: 'root' })
 export class AdminExtrasService {

@@ -13,7 +13,7 @@ import type { PosterView } from './extras-copy';
   imports: [StatusChip],
   template: `
     <section
-      class="rounded-2xl bg-surface border border-edge-soft dark:border-transparent"
+      class="rounded-2xl bg-surface"
       aria-labelledby="extras-hb-title"
       data-testid="extras-heartbeat"
     >

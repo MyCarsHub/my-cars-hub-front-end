@@ -216,7 +216,7 @@ export const ACTION_COPY: Record<ExtraChargeAction, ActionCopy> = {
     explain: 'o item no Stripe vale. A linha vira lançada, ou faturada se já entrou numa fatura.',
     title: 'Adotar o item do Stripe?',
     lead: 'O item no Stripe vale. A linha vira lançada, ou faturada se já entrou numa fatura. A empresa é cobrada por ele.',
-    note: 'Antes de mudar, conferimos o Stripe de novo. Se o item não estiver mais lá, nada muda e avisamos. Fica na auditoria.',
+    note: 'Antes de mudar, conferimos o Stripe de novo. Se o item não estiver mais lá, nada muda e avisamos para usar Cancelar. Se ele estiver pendente numa assinatura que não é mais a atual da empresa, nada muda e avisamos para usar Retirar. Fica na auditoria.',
     confirm: 'Adotar',
   },
   WITHDRAW: {
@@ -224,7 +224,7 @@ export const ACTION_COPY: Record<ExtraChargeAction, ActionCopy> = {
     explain: 'apaga o item pendente no Stripe e cancela a linha.',
     title: 'Retirar do Stripe?',
     lead: 'Vamos apagar o item pendente no Stripe e cancelar esta linha. A empresa não é cobrada por ele.',
-    note: 'Antes de apagar, conferimos o Stripe de novo. Se o item já entrou numa fatura, nada muda e avisamos para usar Adotar. Fica na auditoria.',
+    note: 'Antes de apagar, conferimos o Stripe de novo. Se o item já entrou numa fatura, avisamos para usar Adotar. Se a linha mudar enquanto conferimos, avisamos para recarregar e conferir. Fica na auditoria.',
     confirm: 'Retirar do Stripe',
   },
   CANCEL: {
@@ -232,7 +232,7 @@ export const ACTION_COPY: Record<ExtraChargeAction, ActionCopy> = {
     explain: 'cancela só aqui. Não dá se ainda houver item no Stripe.',
     title: 'Cancelar esta linha?',
     lead: 'Cancelamos só aqui, sem mexer no Stripe. A empresa não é cobrada por ela.',
-    note: 'Antes de cancelar, conferimos o Stripe de novo. Se ainda houver item lá, nada muda e avisamos para usar Retirar. Fica na auditoria.',
+    note: 'Antes de cancelar, conferimos o Stripe de novo. Se ainda houver item pendente lá, nada muda e avisamos para usar Retirar. Se ele já entrou numa fatura, nada muda e avisamos para usar Adotar. Fica na auditoria.',
     confirm: 'Cancelar linha',
   },
 };
