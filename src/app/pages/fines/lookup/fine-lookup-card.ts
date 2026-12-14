@@ -13,13 +13,13 @@ import { FineLookupNowRunner } from '../../../services/fine-lookup-now-runner.se
 import { FineLookupCarPickerSheet, PickedCar } from './fine-lookup-car-picker-sheet';
 import { FineLookupNowSheet } from './fine-lookup-now-sheet';
 import { FineLookupRenavamSheet } from './fine-lookup-renavam-sheet';
-import { FineLookupRowCard, LOOKUP_OUTLINE_BUTTON, LOOKUP_TEXT_LINK } from './fine-lookup-row-card';
-
-/** Os dois botões dividem a linha no celular; a partir de 592 px ficam do tamanho do texto. */
-const ACTION_BUTTON = LOOKUP_OUTLINE_BUTTON.replace('w-full @min-[592px]:w-auto', 'flex-1 @min-[592px]:flex-none');
+import { FineLookupRowCard, LOOKUP_OUTLINE_LOOK, LOOKUP_TEXT_LINK } from './fine-lookup-row-card';
 import { FineLookupSheet } from './fine-lookup-sheet';
 import { FineLookupUsageSheet } from './fine-lookup-usage-sheet';
 import { companySummaryLine } from './fine-lookup-usage-copy';
+
+/** Os dois botões dividem a linha no celular; a partir de 592 px ficam do tamanho do texto. */
+const ACTION_BUTTON = `${LOOKUP_OUTLINE_LOOK} flex-1 @min-[592px]:flex-none`;
 
 /**
  * FEAT-0652 — cartão "Busca de multas" no padrão de Vistorias (canvas "Padrão Vistorias

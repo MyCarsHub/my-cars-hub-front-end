@@ -44,6 +44,11 @@ export function nowBudget(usage: FineLookupUsage | null, priceCents: number): No
 /** O limite que segura esta busca: o 400 do POST, ou a conta com o uso do mês. */
 export interface NowLimit {
   readonly reason: FineLookupLimitReason;
+  /**
+   * Ainda sobra dinheiro, mas esta busca passa do limite: "Limite quase no fim", não
+   * "Limite atingido" (revisão a frio de 14/12).
+   */
+  readonly near: boolean;
   /** A frase principal, sem a data. */
   readonly text: string;
   /** "01/01", ou `null` quando ninguém sabe a data (400 sem o campo, limite do carro). */
@@ -58,6 +63,7 @@ export function nowLimit(
   if (hit?.reason === 'VEHICLE') {
     return {
       reason: 'VEHICLE',
+      near: false,
       text: 'Você chegou ao limite deste mês para este carro.',
       backOn: hit.availableOn ? dayMonth(hit.availableOn) : null,
     };
@@ -68,6 +74,7 @@ export function nowLimit(
   if (budget && state === 'over') {
     return {
       reason: 'SPEND',
+      near: true,
       text: `Esta busca custa ${price}, e só sobram ${budget.left} dos ${budget.cap} de ${budget.month}.`,
       backOn,
     };
@@ -75,11 +82,12 @@ export function nowLimit(
   if (budget && state === 'hit') {
     return {
       reason: 'SPEND',
+      near: false,
       text: `Você já usou os ${budget.cap} do limite de ${budget.month}.`,
       backOn,
     };
   }
   // O 400 chegou com o uso dizendo que cabia (outra busca gastou no meio tempo).
   const of = budget ? ` de ${budget.month}` : ' do mês';
-  return { reason: 'SPEND', text: `O limite de gasto${of} acabou.`, backOn };
+  return { reason: 'SPEND', near: false, text: `O limite de gasto${of} acabou.`, backOn };
 }

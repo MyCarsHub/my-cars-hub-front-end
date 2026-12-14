@@ -47,13 +47,19 @@ import {
         >
           {{ weekdayLabel() }}
         </p>
-        <app-filter-chip-group
-          data-schedule-weekday
-          ariaLabelledby="fine-lookup-weekday-label"
-          [options]="weekdays"
-          [value]="weekday()"
-          (selectionChange)="onWeekday($event)"
-        />
+        <fieldset
+          class="m-0 p-0 border-0 min-w-0 [&_button:disabled]:opacity-60"
+          data-schedule-weekday-set
+          [disabled]="disabled()"
+        >
+          <app-filter-chip-group
+            data-schedule-weekday
+            ariaLabelledby="fine-lookup-weekday-label"
+            [options]="weekdays"
+            [value]="weekday()"
+            (selectionChange)="onWeekday($event)"
+          />
+        </fieldset>
       }
       @if (hint(); as text) {
         <p [id]="hintId" class="text-sm text-fg-subtle" data-schedule-hint>{{ text }}</p>

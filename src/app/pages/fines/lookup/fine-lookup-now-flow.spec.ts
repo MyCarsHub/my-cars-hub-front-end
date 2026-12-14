@@ -49,6 +49,8 @@ describe('FineLookupCard — Buscar agora', () => {
   let usageCalls: number;
   let lookupNow: ReturnType<typeof vi.fn<(id: string) => Observable<FineManualLookupResult>>>;
   let vehicleCalls: string[];
+  /** Troca a resposta do GET de um carro; `undefined` = a tabela `STATUS`. */
+  let vehicleOverride: (id: string) => Observable<FineLookupVehicleStatus> | undefined;
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -64,6 +66,7 @@ describe('FineLookupCard — Buscar agora', () => {
     usageCalls = 0;
     lookupNow = vi.fn();
     vehicleCalls = [];
+    vehicleOverride = () => undefined;
     TestBed.configureTestingModule({
       imports: [FineLookupCard],
       providers: [
@@ -83,7 +86,7 @@ describe('FineLookupCard — Buscar agora', () => {
             usage: () => (usageCalls++, usage()),
             vehicle: (id: string) => (
               vehicleCalls.push(id),
-              of(STATUS[id] ?? vehicleStatus({ vehicleId: id }))
+              vehicleOverride(id) ?? of(STATUS[id] ?? vehicleStatus({ vehicleId: id }))
             ),
             lookupNow: (id: string) => lookupNow(id),
           },
@@ -209,8 +212,11 @@ describe('FineLookupCard — Buscar agora', () => {
     usage = () => of(lookupUsage({ manualSpentCents: 4930 }));
     const { el, pick } = render();
     pick();
-    expect(el.textContent).toContain('O limite do Buscar agora acabou');
-    expect(text(el.querySelector('[data-now-limit-chip]'))).toBe('Limite atingido');
+    // Ainda sobra dinheiro: não diz "Limite atingido" (revisão a frio).
+    expect(el.textContent).toContain('Esta busca passa do seu limite');
+    expect(el.textContent).not.toContain('Limite atingido');
+    expect(el.textContent).not.toContain('O limite do Buscar agora acabou');
+    expect(text(el.querySelector('[data-now-limit-chip]'))).toBe('Limite quase no fim');
     expect(text(el.querySelector('[data-now-limit]'))).toMatch(
       /^Esta busca custa R\$\s2,90, e só sobram R\$\s0,70 dos R\$\s50,00 de dezembro\. O limite volta em 01\/01\.$/,
     );
@@ -223,6 +229,8 @@ describe('FineLookupCard — Buscar agora', () => {
     usage = () => of(lookupUsage({ manualSpentCents: 2900, manualCapCents: 2900 }));
     const { el, pick, settle } = render();
     pick();
+    expect(el.textContent).toContain('O limite do Buscar agora acabou');
+    expect(text(el.querySelector('[data-now-limit-chip]'))).toBe('Limite atingido');
     expect(text(el.querySelector('[data-now-limit]'))).toMatch(
       /^Você já usou os R\$\s29,00 do limite de dezembro\. O limite volta em 01\/01\.$/,
     );
@@ -366,5 +374,51 @@ describe('FineLookupCard — Buscar agora', () => {
     expect(text(render().el.querySelector('[data-lookup-plan]'))).toBe(
       'Semanal, todo domingo, em todos os carros com RENAVAM · Próxima: 20/12',
     );
+  });
+
+  describe('carro sem a resposta do GET (revisão a frio)', () => {
+    it('GET que falha: "Não foi possível verificar", não escolhível; "Tentar de novo" relê e libera', () => {
+      let fail = true;
+      vehicleOverride = (id) =>
+        id === 'v-1' && fail ? throwError(() => new HttpErrorResponse({ status: 500 })) : undefined;
+      const { fixture, el, openPicker } = render();
+      openPicker();
+      expect(el.querySelector('[data-car="v-1"]')).toBeNull();
+      const row = el.querySelector('[data-car-failed="v-1"]')!;
+      expect(row.tagName).toBe('DIV');
+      expect(text(row)).toContain('Não foi possível verificar');
+      const retry = row.querySelector<HTMLButtonElement>('[data-car-retry]')!;
+      expect(retry.className).toContain('min-h-[44px]');
+      fail = false;
+      retry.click();
+      fixture.detectChanges();
+      expect(el.querySelector('[data-car-failed="v-1"]')).toBeNull();
+      expect(el.querySelector('[data-car="v-1"]')).not.toBeNull();
+      expect(vehicleCalls.filter((id) => id === 'v-1')).toHaveLength(2);
+    });
+
+    it('sem os ids do backend: o carro espera o GET ("Verificando…") e só então vira escolhível ou sai', () => {
+      settings = () => of(lookupSettings());
+      const pending = new Subject<FineLookupVehicleStatus>();
+      const notQueryable = new Subject<FineLookupVehicleStatus>();
+      vehicleOverride = (id) =>
+        id === 'v-1'
+          ? pending.asObservable()
+          : id === 'v-2'
+            ? notQueryable.asObservable()
+            : undefined;
+      const { fixture, el, openPicker } = render();
+      openPicker();
+      expect(el.querySelector('[data-car="v-1"]')).toBeNull();
+      expect(el.querySelector('[data-car-kind="checking"][data-car-off="v-1"]')).not.toBeNull();
+      expect(text(el.querySelector('[data-car-off="v-2"]'))).toContain('Verificando…');
+      pending.next(vehicleStatus({ vehicleId: 'v-1' }));
+      pending.complete();
+      notQueryable.next(vehicleStatus({ vehicleId: 'v-2', queryable: false }));
+      notQueryable.complete();
+      fixture.detectChanges();
+      expect(el.querySelector('[data-car="v-1"]')).not.toBeNull();
+      expect(el.querySelector('[data-car="v-2"], [data-car-off="v-2"]')).toBeNull();
+    });
   });
 });

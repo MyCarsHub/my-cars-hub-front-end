@@ -11,7 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, catchError, from, map, mergeMap } from 'rxjs';
+import { catchError, from, map, mergeMap, of } from 'rxjs';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
 import { ListChevron, ListRow } from '../../../components/core/list-group/list-group';
 import { FineLookupService } from '../../../services/fine-lookup.service';
@@ -19,6 +19,7 @@ import { VehiclesService } from '../../../services/vehicles.service';
 import type { FineLookupVehicleStatus } from '../../../types/fine-lookup.types';
 import type { VehicleListItem } from '../../../types/vehicle.types';
 import { brlFromCents } from '../../../utils/fine-display';
+import { FineLookupPlate } from './fine-lookup-plate';
 import { dayMonth, renewsOn } from './fine-lookup-usage-copy';
 
 /** O carro escolhido: a confirmação abre com a placa e o preço dele. */
@@ -28,13 +29,19 @@ export interface PickedCar {
   readonly priceCents: number;
 }
 
+/**
+ * `ok`: o GET do carro respondeu e ele pode buscar. `used`: usou as buscas do mês, apagado com
+ * a data em que volta. `checking`: o GET ainda não voltou. `failed`: o GET falhou; apagado,
+ * com "Tentar de novo". Só `ok` é escolhível: sem o GET não se sabe se tem RENAVAM.
+ */
+type CarRowKind = 'ok' | 'used' | 'checking' | 'failed';
+
 interface CarRow {
   readonly id: string;
   readonly plate: string;
   readonly title: string;
   readonly detail: string;
-  /** Usou as buscas do mês: apagado, com a data em que volta. */
-  readonly off: boolean;
+  readonly kind: CarRowKind;
   readonly priceCents: number;
 }
 
@@ -49,12 +56,14 @@ const STATUS_CONCURRENCY = 4;
  *
  * Lista e modelo vêm de `/vehicles`; a contagem do mês e a última conferência, do GET de cada
  * carro em `fine-lookup/vehicles/{id}` (não há leitura em lote). Carro que o servidor diz não
- * consultável sai da lista.
+ * consultável sai da lista. Sem a resposta do GET o carro não é escolhível: "Verificando…"
+ * enquanto espera, e "Não foi possível verificar" com "Tentar de novo" quando falha (não se sabe
+ * se tem RENAVAM nem se ainda cabe no limite dele).
  */
 @Component({
   selector: 'app-fine-lookup-car-picker-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, ListRow, ListChevron],
+  imports: [BottomSheet, ListRow, ListChevron, FineLookupPlate],
   styles: `
     [appListRow] .t small {
       font-size: 14px;
@@ -101,37 +110,52 @@ const STATUS_CONCURRENCY = 4;
 
         <div class="-mx-5 lg:-mx-6" data-car-list>
           @for (car of shown(); track car.id) {
-            @if (car.off) {
-              <div appListRow locked [attr.data-car-off]="car.id">
-                <span [class]="plateClass" aria-hidden="true">
-                  <i class="block h-[7px] bg-blue-900"></i>
-                  <span class="text-center text-xs font-bold tracking-wide pt-0.5 pb-1">{{
-                    car.plate
-                  }}</span>
-                </span>
-                <span class="t">
-                  <b>{{ car.title }}</b>
-                  <small
-                    ><span class="sr-only">Placa {{ car.plate }}. </span>{{ car.detail }}</small
+            @switch (car.kind) {
+              @case ('ok') {
+                <button type="button" appListRow [attr.data-car]="car.id" (click)="pick(car)">
+                  <app-fine-lookup-plate [plate]="car.plate" />
+                  <span class="t">
+                    <b>{{ car.title }}</b>
+                    <small
+                      ><span class="sr-only">Placa {{ car.plate }}. </span>{{ car.detail }}</small
+                    >
+                  </span>
+                  <app-list-chevron />
+                </button>
+              }
+              @case ('failed') {
+                <div appListRow locked [attr.data-car-failed]="car.id">
+                  <app-fine-lookup-plate [plate]="car.plate" />
+                  <span class="t">
+                    <b>{{ car.title }}</b>
+                    <small
+                      ><span class="sr-only">Placa {{ car.plate }}. </span>{{ car.detail }}</small
+                    >
+                  </span>
+                  <button
+                    type="button"
+                    data-car-retry
+                    class="shrink-0 inline-flex items-center min-h-[44px] px-2 text-sm font-semibold text-primary-700
+                           dark:text-primary-300 underline underline-offset-[3px] rounded
+                           focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                    [attr.aria-label]="'Tentar verificar de novo o ' + car.plate"
+                    (click)="retry(car.id)"
                   >
-                </span>
-              </div>
-            } @else {
-              <button type="button" appListRow [attr.data-car]="car.id" (click)="pick(car)">
-                <span [class]="plateClass" aria-hidden="true">
-                  <i class="block h-[7px] bg-blue-900"></i>
-                  <span class="text-center text-xs font-bold tracking-wide pt-0.5 pb-1">{{
-                    car.plate
-                  }}</span>
-                </span>
-                <span class="t">
-                  <b>{{ car.title }}</b>
-                  <small
-                    ><span class="sr-only">Placa {{ car.plate }}. </span>{{ car.detail }}</small
-                  >
-                </span>
-                <app-list-chevron />
-              </button>
+                    Tentar de novo
+                  </button>
+                </div>
+              }
+              @default {
+                <div appListRow locked [attr.data-car-off]="car.id" [attr.data-car-kind]="car.kind">
+                  <app-fine-lookup-plate [plate]="car.plate" />
+                  <span class="t">
+                    <b>{{ car.title }}</b>
+                    <small
+                      ><span class="sr-only">Placa {{ car.plate }}. </span>{{ car.detail }}</small
+                    >
+                  </span>
+                </div>
+              }
             }
           } @empty {
             @if (loaded()) {
@@ -193,12 +217,11 @@ export class FineLookupCarPickerSheet implements OnInit {
 
   private readonly all = signal<VehicleListItem[]>([]);
   private readonly statuses = signal<ReadonlyMap<string, FineLookupVehicleStatus>>(new Map());
+  /** Carros cujo GET falhou: não viram escolhíveis por engano. */
+  private readonly failed = signal<ReadonlySet<string>>(new Set());
   protected readonly loaded = signal(false);
   private readonly listOk = signal(false);
   protected readonly query = signal('');
-
-  protected readonly plateClass =
-    'flex flex-col w-14 flex-none rounded overflow-hidden bg-white text-neutral-900 ring-[1.5px] ring-inset ring-neutral-800';
 
   protected readonly subtitle = computed(
     () =>
@@ -209,13 +232,14 @@ export class FineLookupCarPickerSheet implements OnInit {
   private readonly rows = computed<CarRow[]>(() => {
     const missing = new Set(this.missingIds() ?? []);
     const statuses = this.statuses();
+    const failed = this.failed();
     const month = this.month();
     const rows: CarRow[] = [];
     for (const v of this.all()) {
       if (v.sold || missing.has(v.id)) continue;
       const st = statuses.get(v.id);
       if (st && !st.queryable) continue;
-      rows.push(row(v, st, month, this.priceCents()));
+      rows.push(row(v, st, failed.has(v.id), month, this.priceCents()));
     }
     return rows;
   });
@@ -262,7 +286,7 @@ export class FineLookupCarPickerSheet implements OnInit {
   }
 
   protected pick(car: CarRow): void {
-    if (car.off) return;
+    if (car.kind !== 'ok') return;
     this.picked.emit({ id: car.id, plate: car.plate, priceCents: car.priceCents });
     this.sheet().requestClose();
   }
@@ -272,51 +296,68 @@ export class FineLookupCarPickerSheet implements OnInit {
     this.sheet().requestClose();
   }
 
+  protected retry(id: string): void {
+    this.failed.update((current) => {
+      const next = new Set(current);
+      next.delete(id);
+      return next;
+    });
+    this.fetchStatuses([id]);
+  }
+
   private loadStatuses(list: readonly VehicleListItem[]): void {
     const missing = new Set(this.missingIds() ?? []);
-    const ids = list.filter((v) => !v.sold && !missing.has(v.id)).map((v) => v.id);
+    this.fetchStatuses(list.filter((v) => !v.sold && !missing.has(v.id)).map((v) => v.id));
+  }
+
+  private fetchStatuses(ids: readonly string[]): void {
     from(ids)
       .pipe(
         mergeMap(
           (id) =>
             this.lookup.vehicle(id).pipe(
-              map((st) => [id, st] as const),
-              catchError(() => EMPTY),
+              map((st) => ({ id, st }) as const),
+              catchError(() => of({ id, st: null })),
             ),
           STATUS_CONCURRENCY,
         ),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe(([id, st]) => this.statuses.update((current) => new Map(current).set(id, st)));
+      .subscribe(({ id, st }) => {
+        if (st) this.statuses.update((current) => new Map(current).set(id, st));
+        else this.failed.update((current) => new Set(current).add(id));
+      });
   }
 }
 
 function row(
   v: VehicleListItem,
   st: FineLookupVehicleStatus | undefined,
+  failed: boolean,
   month: string | null,
   fallbackPrice: number,
 ): CarRow {
   const title = `${v.model} · ${v.yearModel}`;
   const base = { id: v.id, plate: v.plate, title, priceCents: st?.priceCents ?? fallbackPrice };
-  const used = st
-    ? st.limitReason === 'VEHICLE' || st.manualLookupsThisMonth >= st.manualLimit
-    : false;
-  if (st && used) {
+  if (!st) {
+    return failed
+      ? { ...base, kind: 'failed', detail: 'Não foi possível verificar' }
+      : { ...base, kind: 'checking', detail: 'Verificando…' };
+  }
+  const used = st.limitReason === 'VEHICLE' || st.manualLookupsThisMonth >= st.manualLimit;
+  if (used) {
     const back = st.limitAvailableOn
       ? dayMonth(st.limitAvailableOn)
       : month
         ? renewsOn(month)
         : null;
     const count = `${st.manualLookupsThisMonth} de ${st.manualLimit} buscas deste carro no mês`;
-    return { ...base, off: true, detail: back ? `${count} · Volta em ${back}` : count };
+    return { ...base, kind: 'used', detail: back ? `${count} · Volta em ${back}` : count };
   }
-  const detail = st?.lastRun
+  const detail = st.lastRun
     ? `Última conferência: ${dayMonth(st.lastRun.date)}`
-    : st
-      ? 'Ainda sem conferência'
-      : '';
-  return { ...base, off: false, detail };
+    : 'Ainda sem conferência';
+  return { ...base, kind: 'ok', detail };
 }
 
 function normalize(text: string): string {

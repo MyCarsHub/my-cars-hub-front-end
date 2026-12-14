@@ -2,7 +2,7 @@ import { Component, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -303,6 +303,21 @@ describe('FineLookupSheet', () => {
       radio('WEEKLY').click();
       fixture.detectChanges();
       expect(text(el.querySelector('[data-schedule-label]'))).toBe('Toda segunda');
+    });
+
+    it('salvando: o dia e os chips do dia da semana ficam desligados', () => {
+      const pending = new Subject<FineLookupSettings>();
+      update.mockReturnValueOnce(pending.asObservable());
+      const monthly = render();
+      monthly.save();
+      expect(monthly.el.querySelector<HTMLSelectElement>('[data-schedule-day]')?.disabled).toBe(true);
+
+      update.mockReturnValueOnce(new Subject<FineLookupSettings>().asObservable());
+      const weekly = render(lookupSettings({ frequency: 'WEEKLY', effectiveFrequency: 'WEEKLY', weekday: 1 }));
+      weekly.save();
+      const set = weekly.el.querySelector<HTMLFieldSetElement>('[data-schedule-weekday-set]')!;
+      expect(set.disabled).toBe(true);
+      expect(set.querySelector<HTMLButtonElement>('[role="radio"]')?.matches(':disabled')).toBe(true);
     });
 
     it('400 do campo que a frequência pede: a frase do servidor embaixo do "quando"; a folha fica', () => {

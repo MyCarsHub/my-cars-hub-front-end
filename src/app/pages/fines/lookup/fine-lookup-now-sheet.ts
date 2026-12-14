@@ -70,7 +70,9 @@ const BTN_SECONDARY = `${BTN} border border-edge text-fg-soft hover:bg-surface-m
         @case ('confirm') {
           <div class="flex flex-col gap-3" data-now-confirm>
             @if (limit(); as lim) {
-              <app-status-chip tone="red" class="self-start" data-now-limit-chip>Limite atingido</app-status-chip>
+              <app-status-chip [tone]="lim.near ? 'amber' : 'red'" class="self-start" data-now-limit-chip>{{
+                lim.near ? 'Limite quase no fim' : 'Limite atingido'
+              }}</app-status-chip>
               <p id="fine-lookup-now-lead" class="text-[15.5px] leading-normal text-fg" data-now-limit>
                 {{ lim.text }}
                 @if (lim.backOn; as on) {
@@ -255,7 +257,8 @@ export class FineLookupNowSheet {
       default: {
         const limit = this.limit();
         if (limit) {
-          return limit.reason === 'VEHICLE' ? 'O limite deste carro acabou' : 'O limite do Buscar agora acabou';
+          if (limit.reason === 'VEHICLE') return 'O limite deste carro acabou';
+          return limit.near ? 'Esta busca passa do seu limite' : 'O limite do Buscar agora acabou';
         }
         return `Buscar multas do ${plate} agora?`;
       }
