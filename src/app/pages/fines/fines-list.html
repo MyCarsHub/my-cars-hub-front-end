@@ -2,6 +2,10 @@
   title="Multas"
   description="Acompanhe multas da frota, valores e status de pagamento."
 >
+  <!-- FEAT-0597: consulta automática só na página da frota; no carro é outra prancha (FEAT-0595). -->
+  @if (!vehicleIdPrefilter()) {
+    <app-fine-lookup-card class="mb-4 sm:mb-6" />
+  }
   <app-page-card title="Lista">
     <div cardActions>
       <a

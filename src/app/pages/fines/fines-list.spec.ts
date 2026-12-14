@@ -10,6 +10,7 @@ import { FinesList } from './fines-list';
 import { FinesService } from '../../services/fines.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { NotificationService } from '../../services/notification.service';
+import { FineLookupSettingsService } from '../../services/fine-lookup-settings.service';
 import type { FineListItem } from '../../types/fine.types';
 
 /**
@@ -46,6 +47,8 @@ describe('FinesList — menu de ações', () => {
       providers: [
         provideRouter([]),
         provideNoopAnimations(),
+        // O cartão da consulta automática (FEAT-0597) tem spec própria; aqui ele some.
+        { provide: FineLookupSettingsService, useValue: { get: () => throwError(() => new Error('off')) } },
         {
           provide: FinesService,
           useValue: {

@@ -243,6 +243,37 @@ describe('NotificationBell', () => {
     expect(navigate).toHaveBeenCalledWith('/alugueis/r-1');
   });
 
+  it('multa achada pela consulta (FEAT-0594): título e texto do servidor, sem selo, abre as multas do carro', async () => {
+    const notice: NotificationItem = {
+      ...item,
+      id: 'n-3',
+      type: 'FINE_FOUND_BY_LOOKUP',
+      typeLabel: 'Multa encontrada na consulta',
+      severity: 'WARNING',
+      title: 'Multa nova encontrada',
+      message: 'A consulta automática encontrou 1 multa nova do Onix RTA2C81 na base nacional (SERPRO).',
+      entityType: 'VEHICLE',
+      entityId: 'v-1',
+      dueDate: null,
+      actionUrl: '/veiculos/v-1/gerencia/multas',
+    };
+    items.set([notice]);
+    const fixture = TestBed.createComponent(NotificationBell);
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    await openPanel(fixture);
+
+    const button = itemButtons(host)[0];
+    expect(button.textContent).toContain('Multa nova encontrada');
+    expect(button.textContent).toContain('base nacional (SERPRO)');
+    expect(button.textContent).not.toMatch(/Vence|Vencido|Falta/);
+    button.click();
+    fixture.detectChanges();
+    expect(navigate).toHaveBeenCalledWith('/veiculos/v-1/gerencia/multas');
+  });
+
   it('"Marcar todas como lidas" delega ao service', async () => {
     const fixture = TestBed.createComponent(NotificationBell);
     fixture.detectChanges();

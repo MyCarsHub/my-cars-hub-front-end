@@ -39,12 +39,18 @@ export const RENTAL_NOTICE_TYPES: ReadonlySet<string> = new Set<RentalNoticeType
   'RENTAL_ENDED_STILL_ACTIVE',
 ]);
 
+/**
+ * FEAT-0594 — a consulta automática trouxe multa nova de um carro (FineLookupNotifier). Sem
+ * `dueDate`; `actionUrl` leva às multas do carro (`/veiculos/<id>/gerencia/multas`).
+ */
+export type FineNoticeType = 'FINE_FOUND_BY_LOOKUP';
+
 export type NotificationSeverity = 'INFO' | 'WARNING' | 'DANGER';
 
 /** Item do feed (`GET /v1/notifications`). */
 export interface NotificationItem {
   id: string;
-  type: NotificationType | RentalNoticeType;
+  type: NotificationType | RentalNoticeType | FineNoticeType;
   typeLabel: string;
   severity: NotificationSeverity;
   title: string;
