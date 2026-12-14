@@ -5,13 +5,11 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
-import { EMPTY, of } from 'rxjs';
+import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DashboardHome } from './dashboard-home';
 import { BillingAccessService } from '../../services/billing-access.service';
-import { BillingService } from '../../services/billing.service';
-import { FineLookupService } from '../../services/fine-lookup.service';
 import { DashboardService } from '../../services/dashboard.service';
 import { FleetActivationService } from '../../services/fleet-activation.service';
 import { FeatureFlagsService } from '../../services/feature-flags.service';
@@ -129,9 +127,6 @@ describe('DashboardHome — selos e "Próximo passo" (canvas de 07/12; opção A
           },
         },
         { provide: BillingAccessService, useValue: { status: signal(null) } },
-        // O cartão "Você paga ao MyCarsHub" tem spec própria; aqui ele não pede nada.
-        { provide: BillingService, useValue: { loadSummary: () => EMPTY } },
-        { provide: FineLookupService, useValue: { usage: () => EMPTY } },
         {
           provide: FleetActivationService,
           useValue: { hasVehicles: vi.fn().mockReturnValue(of(opts.hasVehicles ?? false)) },

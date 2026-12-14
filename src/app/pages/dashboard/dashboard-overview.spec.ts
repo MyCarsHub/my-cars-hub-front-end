@@ -124,13 +124,9 @@ describe('DashboardHome — overview blocks (FEAT-0468)', () => {
   });
 
   it('MANAGER gets the same sections as the OWNER, in the same order', () => {
-    const sections = (host: HTMLElement): string[] => {
-      // FEAT-0654: "Você paga ao MyCarsHub" differs by role on purpose (owner card, manager count).
-      host.querySelector('app-dashboard-spend-card')?.remove();
-      return Array.from(host.querySelectorAll('section, [data-expenses-block]'))
-        // FEAT-0654: "Você paga ao MyCarsHub" differs by role on purpose (owner card, manager count).
+    const sections = (host: HTMLElement): string[] =>
+      Array.from(host.querySelectorAll('section, [data-expenses-block]'))
         .map((el) => text(el.querySelector('h2, h3, [data-testid]') ?? el).slice(0, 40) + '|' + el.getAttribute('aria-label'));
-    };
     const owner = render(summaryWith(overview, 40000), 'OWNER').host;
     const ownerSections = sections(owner);
     const manager = render(summaryWith(overview, 40000), 'MANAGER').host;
