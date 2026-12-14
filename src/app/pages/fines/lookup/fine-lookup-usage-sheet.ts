@@ -5,7 +5,7 @@ import { KvList } from '../../../components/core/kv-list/kv-list';
 import { ListChevron, ListRow } from '../../../components/core/list-group/list-group';
 import { FineLookupUsage } from '../../../types/fine-lookup.types';
 import { brlFromCents } from '../../../utils/fine-display';
-import { billedLookups, lookupsText, monthName, renewsOn } from './fine-lookup-usage-copy';
+import { billedLookups, lastCheckRow, lookupsText, monthName, renewsOn } from './fine-lookup-usage-copy';
 
 /**
  * FEAT-0617 — folha "Buscas de <mês>" (canvas Fase 2, pranchas 10 e 14): o gasto do mês com
@@ -29,6 +29,12 @@ import { billedLookups, lookupsText, monthName, renewsOn } from './fine-lookup-u
       (closed)="closed.emit()"
     >
       <dl appKvList flush data-usage-list>
+        @if (lastCheck(); as last) {
+          <div data-usage-last>
+            <dt>Última conferência<small>{{ last.detail }}</small></dt>
+            <dd>{{ last.value }}</dd>
+          </div>
+        }
         <div>
           <dt>Gasto até agora<small>{{ spentDetail() }}</small></dt>
           <dd data-usage-spent>{{ spent() }}</dd>
@@ -88,6 +94,8 @@ export class FineLookupUsageSheet {
   protected readonly spent = computed(() => brlFromCents(this.usage().manualSpentCents));
   protected readonly cap = computed(() => brlFromCents(this.usage().manualCapCents));
   protected readonly renews = computed(() => renewsOn(this.usage().month));
+  /** FEAT-0652: a folha é também a leitura do gerente, então leva a última conferência. */
+  protected readonly lastCheck = computed(() => lastCheckRow(this.usage()));
   protected readonly spentDetail = computed(() => {
     const u = this.usage();
     return `${lookupsText(billedLookups(u))} de ${brlFromCents(u.manualUnitPriceCents)}`;

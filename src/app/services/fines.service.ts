@@ -9,6 +9,7 @@ import {
   FineFilters,
   FineListItem,
   FineRentalSuggestion,
+  FineSummary,
   PayFineRequest,
   UpdateFineRequest,
 } from '../types/fine.types';
@@ -86,6 +87,14 @@ export class FinesService {
   rentalSuggestion(vehicleId: string, at: string): Observable<FineRentalSuggestion> {
     const params = new HttpParams().set('vehicleId', vehicleId).set('at', at);
     return this.http.get<FineRentalSuggestion>(`${BASE}/rental-suggestion`, { params });
+  }
+
+  /**
+   * FEAT-0652 — os números da empresa inteira para os cards do topo (`GET /fines/summary`).
+   * Não escreve no estado da lista: quem chama decide o que mostrar na falha.
+   */
+  summary(): Observable<FineSummary> {
+    return this.http.get<FineSummary>(`${BASE}/summary`);
   }
 
   getOne(id: string): Observable<Fine> {

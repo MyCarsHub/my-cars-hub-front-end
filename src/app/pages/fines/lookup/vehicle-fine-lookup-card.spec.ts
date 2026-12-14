@@ -76,14 +76,42 @@ describe('VehicleFineLookupCard', () => {
     };
   }
 
-  it('última conferência, próxima e "Buscar agora" com o preço; sem "2 de 5"', () => {
+  it('"Busca deste carro": uma linha de resumo e o botão outline "Buscar agora · R$ 2,90"; sem "2 de 5"', () => {
     const { el } = render();
-    expect(el.querySelector('[data-vehicle-lookup-last]')?.textContent).toContain('Última conferência: 02/12');
-    expect(el.querySelector('[data-vehicle-lookup-last]')?.textContent).toContain('Nenhuma multa nova · Próxima: 02/01');
+    expect(el.querySelector('h2')?.textContent).toContain('Busca deste carro');
+    expect(el.querySelector('[data-vehicle-lookup-last]')?.textContent?.trim()).toBe(
+      'Última conferência: 02/12 · Nenhuma multa nova · Próxima: 02/01',
+    );
     const now = el.querySelector('button[data-vehicle-lookup-now]');
-    expect(now?.textContent).toContain('Busca na hora, sem esperar a próxima');
-    expect(now?.textContent).toMatch(/R\$\s2,90/);
+    expect(now?.textContent?.trim()).toMatch(/^Buscar agora · R\$\s2,90$/);
+    expect(now?.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(now?.className).toContain('border-edge');
+    expect(now?.className).toContain('min-h-[44px]');
+    expect(el.querySelectorAll('button').length).toBe(1);
     expect(el.textContent).not.toMatch(/de 5|limite/);
+  });
+
+  it('ícone verde só quando pode buscar; neutro com bloqueio ou sem RENAVAM (como Vistorias)', () => {
+    expect(render().el.querySelector('[data-lookup-icon]')?.className).toContain('emerald');
+    status = () =>
+      of(vehicleStatus({ canLookupNow: false, blockedReason: 'FINES_MANUAL_CAP_REACHED', limitReason: 'SPEND', limitAvailableOn: '2027-01-01' }));
+    const blocked = render().el.querySelector('[data-lookup-icon]')?.className ?? '';
+    expect(blocked).toContain('bg-surface-sunken');
+    expect(blocked).not.toContain('emerald');
+    status = () => of(vehicleStatus({ queryable: false, canLookupNow: false, blockedReason: 'FINES_VEHICLE_NOT_QUERYABLE' }));
+    expect(render().el.querySelector('[data-lookup-icon]')?.className).not.toContain('emerald');
+  });
+
+  it('o preço do botão vem do servidor', () => {
+    status = () => of(vehicleStatus({ priceCents: 390 }));
+    expect(render().el.querySelector('button[data-vehicle-lookup-now]')?.textContent).toMatch(/R\$\s3,90/);
+  });
+
+  it('sem conferência nem próxima: "Ainda sem conferência"', () => {
+    status = () => of(vehicleStatus({ lastRun: null }));
+    const { el } = render();
+    // Uso com próxima: "Ainda sem conferência · Próxima: 02/01".
+    expect(el.querySelector('[data-vehicle-lookup-last]')?.textContent?.trim()).toBe('Ainda sem conferência · Próxima: 02/01');
   });
 
   it('confirmação com o preço e o gasto do mês', () => {
@@ -161,7 +189,10 @@ describe('VehicleFineLookupCard', () => {
     expect(el.querySelector('[data-vehicle-lookup-blocked]')?.textContent?.trim()).toBe(
       'O limite de gasto de dezembro acabou. Volta em 01/01.',
     );
-    expect(el.querySelector('[data-vehicle-lookup-change-cap]')?.getAttribute('href')).toBe('/multas?limite=avancado');
+    const change = el.querySelector('[data-vehicle-lookup-change-cap]');
+    expect(change?.getAttribute('href')).toBe('/multas?limite=avancado');
+    expect(change?.className).toContain('min-h-[44px]');
+    expect(el.querySelector('button[data-vehicle-lookup-now]')).toBeNull();
   });
 
   it('limite de gasto, gerente: só o dono muda o limite', () => {
@@ -215,10 +246,10 @@ describe('VehicleFineLookupCard', () => {
     status = () => of(vehicleStatus({ queryable: false, canLookupNow: false, blockedReason: 'FINES_VEHICLE_NOT_QUERYABLE' }));
     const { el } = render();
     const link = el.querySelector('[data-vehicle-lookup-renavam]');
-    expect(link?.textContent).toContain('Este carro não é conferido');
-    expect(link?.textContent).toContain('Falta o RENAVAM. Toque para completar o cadastro.');
+    expect(link?.textContent?.trim()).toBe('Completar o cadastro');
     expect(link?.getAttribute('href')).toBe('/veiculos/v-1/editar');
-    expect(el.querySelector('[data-vehicle-lookup-now]')?.textContent).toContain('Disponível depois de cadastrar o RENAVAM');
+    expect(el.querySelector('[data-vehicle-lookup-now]')?.textContent).toContain('Este carro não é conferido: falta o RENAVAM.');
+    expect(el.querySelector('[data-vehicle-lookup-now]')?.textContent).toContain('fica disponível depois de cadastrar o RENAVAM');
     expect(el.querySelector('button[data-vehicle-lookup-now]')).toBeNull();
   });
 

@@ -2,14 +2,15 @@
   title="Multas"
   description="Acompanhe multas da frota, valores e status de pagamento."
 >
-  <!-- FEAT-0617: no computador o cartão fica à esquerda da lista; sem cartão, a lista ocupa tudo. -->
-  <div class="flex flex-col gap-4 sm:gap-6 lg:flex-row lg:items-start">
+  <!-- FEAT-0652: a ordem de Vistorias, numa coluna só: números da empresa, cartão da busca, Lista. -->
+  <div class="@container space-y-4 sm:space-y-6">
+  <app-fines-kpis />
   @if (vehicleIdPrefilter(); as vid) {
-    <app-vehicle-fine-lookup-card class="lg:w-1/3 lg:shrink-0" [vehicleId]="vid" [plate]="vehiclePlate(vid)" (searched)="onLookupSearched()" />
+    <app-vehicle-fine-lookup-card [vehicleId]="vid" [plate]="vehiclePlate(vid)" (searched)="onLookupSearched()" />
   } @else {
-    <app-fine-lookup-card class="lg:w-1/3 lg:shrink-0" />
+    <app-fine-lookup-card />
   }
-  <app-page-card class="lg:flex-1 min-w-0" title="Lista">
+  <app-page-card class="block min-w-0" title="Lista">
     <div cardActions>
       <a
         routerLink="/multas/novo"
