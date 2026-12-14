@@ -16,7 +16,7 @@ import { KvList } from '../../../components/core/kv-list/kv-list';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import { parseApiError } from '../../../services/api-error';
 import { ApiErrorService } from '../../../services/api-error.service';
-import { FineLookupService } from '../../../services/fine-lookup.service';
+import { FineLookupNowRunner } from '../../../services/fine-lookup-now-runner.service';
 import { limitFromErrorBody } from '../../../types/fine-lookup-pending-fields';
 import {
   FINES_MANUAL_CAP_REACHED,
@@ -58,7 +58,13 @@ const BTN_SECONDARY = `${BTN} border border-edge text-fg-soft hover:bg-surface-m
     [appKvList] dt small { display: block; font-size: 14px; color: var(--color-fg-subtle); margin-top: 2px; }
   `,
   template: `
-    <app-bottom-sheet #sheetRef [title]="title()" [subtitle]="subtitle()" (closed)="closed.emit()">
+    <app-bottom-sheet
+      #sheetRef
+      [title]="title()"
+      [subtitle]="subtitle()"
+      [busy]="running()"
+      (closed)="closed.emit()"
+    >
       @switch (step()) {
         @case ('confirm') {
           <dl appKvList flush data-now-confirm>
@@ -86,20 +92,28 @@ const BTN_SECONDARY = `${BTN} border border-edge text-fg-soft hover:bg-surface-m
           <app-status-chip tone="neutral" data-now-not-billed>Não cobrado</app-status-chip>
         }
         @case ('found') {
-          <dl appKvList flush data-now-billed>
-            <div>
-              <dt>Cobrado<small>Na próxima fatura da assinatura</small></dt>
-              <dd>{{ billed() }}</dd>
-            </div>
-          </dl>
+          @if (billed(); as amount) {
+            <dl appKvList flush data-now-billed>
+              <div>
+                <dt>Cobrado<small>Na próxima fatura da assinatura</small></dt>
+                <dd>{{ amount }}</dd>
+              </div>
+            </dl>
+          } @else {
+            <app-status-chip tone="neutral" data-now-not-billed>Não cobrado</app-status-chip>
+          }
         }
         @case ('none') {
-          <dl appKvList flush data-now-billed>
-            <div>
-              <dt>Cobrado<small>Na próxima fatura da assinatura</small></dt>
-              <dd>{{ billed() }}</dd>
-            </div>
-          </dl>
+          @if (billed(); as amount) {
+            <dl appKvList flush data-now-billed>
+              <div>
+                <dt>Cobrado<small>Na próxima fatura da assinatura</small></dt>
+                <dd>{{ amount }}</dd>
+              </div>
+            </dl>
+          } @else {
+            <app-status-chip tone="neutral" data-now-not-billed>Não cobrado</app-status-chip>
+          }
         }
       }
 
@@ -107,10 +121,17 @@ const BTN_SECONDARY = `${BTN} border border-edge text-fg-soft hover:bg-surface-m
         @switch (step()) {
           @case ('confirm') {
             <button type="button" [class]="btnSecondary" (click)="sheetRef.requestClose()">Cancelar</button>
-            <button type="button" [class]="btnPrimary" data-now-run (click)="run()">Buscar por {{ price() }}</button>
+            <button
+              type="button"
+              [class]="btnPrimary"
+              data-now-run
+              [disabled]="running()"
+              [attr.aria-busy]="running() ? 'true' : null"
+              (click)="run()"
+            >Buscar por {{ price() }}</button>
           }
           @case ('running') {
-            <button type="button" [class]="btnSecondary" (click)="sheetRef.requestClose()">Fechar</button>
+            <button type="button" [class]="btnSecondary" data-now-close-running (click)="sheetRef.requestClose(true)">Fechar</button>
           }
           @case ('found') {
             <button type="button" [class]="btnPrimary" data-now-close (click)="sheetRef.requestClose()">Ver na lista</button>
@@ -128,7 +149,7 @@ const BTN_SECONDARY = `${BTN} border border-edge text-fg-soft hover:bg-surface-m
   `,
 })
 export class FineLookupNowSheet {
-  private readonly service = inject(FineLookupService);
+  private readonly runner = inject(FineLookupNowRunner);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -137,7 +158,10 @@ export class FineLookupNowSheet {
   readonly priceCents = input.required<number>();
   readonly usage = input<FineLookupUsage | null>(null);
   readonly closed = output<void>();
-  /** A busca saiu (com ou sem resposta): o card relê a situação e a lista se atualiza. */
+  /**
+   * A busca saiu (com ou sem resposta) com a folha aberta. Quem relê a tela ouve o
+   * `FineLookupNowRunner`, que avisa mesmo depois de a folha fechar.
+   */
   readonly done = output<FineManualLookupResult>();
   /** Bateu num limite do mês: o card mostra a frase única. */
   readonly limited = output<FineLookupLimitHit>();
@@ -158,7 +182,17 @@ export class FineLookupNowSheet {
   });
   protected readonly cap = computed(() => brlFromCents(this.usage()?.manualCapCents));
   protected readonly spent = computed(() => brlFromCents(this.usage()?.manualSpentCents));
-  protected readonly billed = computed(() => brlFromCents(this.result()?.priceCents ?? this.priceCents()));
+  /**
+   * O valor cobrado por ESTA busca, ou `null` quando nada foi cobrado: sem resposta, ou pedido
+   * repetido (`replayed`, devolve a busca anterior sem nova cobrança).
+   */
+  protected readonly billed = computed(() => {
+    const r = this.result();
+    if (!r || !r.billed || r.replayed || r.priceCents <= 0) return null;
+    return brlFromCents(r.priceCents);
+  });
+
+  protected readonly running = computed(() => this.step() === 'running');
 
   protected readonly title = computed(() => {
     const plate = this.plate();
@@ -205,10 +239,12 @@ export class FineLookupNowSheet {
   }
 
   protected run(): void {
+    // Dois toques rápidos: só o primeiro sai (o runner também reaproveita a busca em voo).
+    if (this.step() !== 'confirm') return;
     this.error.set(null);
     this.step.set('running');
-    this.service
-      .lookupNow(this.vehicleId())
+    this.runner
+      .run(this.vehicleId())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (r) => {

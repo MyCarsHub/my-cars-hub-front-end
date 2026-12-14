@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { VehicleFineLookupCard } from './vehicle-fine-lookup-card';
@@ -19,6 +19,7 @@ import { lookupRun, lookupUsage, vehicleStatus } from './fine-lookup.testing';
 describe('VehicleFineLookupCard', () => {
   let role: string;
   let status: () => Observable<FineLookupVehicleStatus>;
+  let statusCalls: number;
   let lookupNow: ReturnType<typeof vi.fn<(id: string) => Observable<FineManualLookupResult>>>;
 
   beforeEach(() => {
@@ -26,6 +27,7 @@ describe('VehicleFineLookupCard', () => {
     TestBed.resetTestingModule();
     role = 'OWNER';
     status = () => of(vehicleStatus());
+    statusCalls = 0;
     lookupNow = vi.fn();
     TestBed.configureTestingModule({
       imports: [VehicleFineLookupCard],
@@ -34,7 +36,7 @@ describe('VehicleFineLookupCard', () => {
         provideRouter([]),
         {
           provide: FineLookupService,
-          useValue: { vehicle: () => status(), usage: () => of(lookupUsage()), lookupNow: (id: string) => lookupNow(id) },
+          useValue: { vehicle: () => (statusCalls++, status()), usage: () => of(lookupUsage()), lookupNow: (id: string) => lookupNow(id) },
         },
         { provide: SessionService, useValue: { getCompanyRoleFromToken: () => role } },
         { provide: ApiErrorService, useValue: { claim: vi.fn(), messageFor: vi.fn() } },
@@ -225,5 +227,75 @@ describe('VehicleFineLookupCard', () => {
     expect(render().el.querySelector('[data-vehicle-lookup-card]')).toBeNull();
     status = () => throwError(() => new Error('500'));
     expect(render().el.querySelector('[data-vehicle-lookup-card]')).toBeNull();
+  });
+
+  describe('revisão a frio', () => {
+    it('gerente também busca, dentro do limite', () => {
+      role = 'MANAGER';
+      lookupNow.mockReturnValue(of(result({ outcome: 'NOT_FOUND' })));
+      const { el, openNow, run } = render();
+      openNow();
+      run();
+      expect(lookupNow).toHaveBeenCalledTimes(1);
+      expect(el.textContent).toContain('Nenhuma multa nova no RTA2C81');
+    });
+
+    it('dois toques rápidos em "Buscar por": um POST só; botão desligado e folha ocupada', () => {
+      const pending = new Subject<FineManualLookupResult>();
+      lookupNow.mockReturnValue(pending.asObservable());
+      const { fixture, el, openNow } = render();
+      openNow();
+      const button = el.querySelector<HTMLButtonElement>('[data-now-run]')!;
+      button.click();
+      button.click();
+      fixture.detectChanges();
+      expect(lookupNow).toHaveBeenCalledTimes(1);
+      expect(el.textContent).toContain('Buscando multas do RTA2C81…');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      vi.advanceTimersByTime(400);
+      fixture.detectChanges();
+      expect(el.querySelector('app-fine-lookup-now-sheet')).not.toBeNull();
+    });
+
+    it('billed=false (pedido repetido): "Não cobrado", nunca "Cobrado"', () => {
+      lookupNow.mockReturnValue(of({ ...result({ outcome: 'NOT_FOUND' }), billed: false, replayed: true, priceCents: 0 }));
+      const { el, openNow, run } = render();
+      openNow();
+      run();
+      expect(el.textContent).toContain('Nenhuma multa nova no RTA2C81');
+      expect(el.querySelector('[data-now-not-billed]')?.textContent).toContain('Não cobrado');
+      expect(el.querySelector('[data-now-billed]')).toBeNull();
+      expect(el.textContent).not.toMatch(/Cobrado|R\$\s0,00/);
+    });
+
+    it('achou multa mas billed=false: "Não cobrado", sem preço', () => {
+      lookupNow.mockReturnValue(of({ ...result({ finesCreated: 1 }), billed: false, priceCents: 0 }));
+      const { el, openNow, run } = render();
+      openNow();
+      run();
+      expect(el.textContent).toContain('1 multa nova no RTA2C81');
+      expect(el.querySelector('[data-now-billed]')).toBeNull();
+      expect(el.querySelector('[data-now-not-billed]')).not.toBeNull();
+    });
+
+    it('fechar com a busca em voo: o resultado ainda relê o card e a lista', () => {
+      const pending = new Subject<FineManualLookupResult>();
+      lookupNow.mockReturnValue(pending.asObservable());
+      const { fixture, el, openNow, run } = render();
+      const searched = vi.fn();
+      fixture.componentInstance.searched.subscribe(searched);
+      openNow();
+      run();
+      el.querySelector<HTMLButtonElement>('[data-now-close-running]')!.click();
+      vi.advanceTimersByTime(400);
+      fixture.detectChanges();
+      expect(el.querySelector('app-fine-lookup-now-sheet')).toBeNull();
+      const before = statusCalls;
+      pending.next(result({ finesCreated: 1 }));
+      pending.complete();
+      fixture.detectChanges();
+      expect(searched).toHaveBeenCalledTimes(1);
+      expect(statusCalls).toBe(before + 1);
+    });
   });
 });

@@ -12,8 +12,10 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { filter } from 'rxjs';
 import { ListChevron, ListRow } from '../../../components/core/list-group/list-group';
 import { PageCard } from '../../../components/core/page-card/page-card';
+import { FineLookupNowRunner } from '../../../services/fine-lookup-now-runner.service';
 import { FineLookupService } from '../../../services/fine-lookup.service';
 import { SessionService } from '../../../services/session.service';
 import {
@@ -126,7 +128,6 @@ const BLOCKED_TEXT: Record<string, string> = {
           [plate]="plate()"
           [priceCents]="st.priceCents"
           [usage]="usage()"
-          (done)="onDone()"
           (limited)="onLimited($event)"
           (closed)="sheetOpen.set(false)"
         />
@@ -136,6 +137,7 @@ const BLOCKED_TEXT: Record<string, string> = {
 })
 export class VehicleFineLookupCard {
   private readonly service = inject(FineLookupService);
+  private readonly runner = inject(FineLookupNowRunner);
   private readonly session = inject(SessionService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -185,20 +187,27 @@ export class VehicleFineLookupCard {
   protected readonly showChangeCap = computed(() => this.isOwner && this.limit()?.reason === 'SPEND');
 
   constructor() {
+    // A busca segue depois de a folha fechar ("Pode fechar"): o fim dela relê o card e a lista.
+    this.runner.settled
+      .pipe(
+        filter((s) => s.vehicleId === this.vehicleId()),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((settled) => this.onSettled(settled.result !== null));
     effect(() => {
       const id = this.vehicleId();
       untracked(() => this.load(id));
     });
   }
 
-  protected onDone(): void {
-    this.searched.emit();
+  private onSettled(answered: boolean): void {
+    if (answered) this.searched.emit();
     this.load(this.vehicleId());
   }
 
+  /** A releitura vem do fim da busca (`settled`); aqui só a frase, até o GET saber. */
   protected onLimited(hit: FineLookupLimitHit): void {
     this.limitHit.set(hit);
-    this.load(this.vehicleId());
   }
 
   private load(vehicleId: string): void {
