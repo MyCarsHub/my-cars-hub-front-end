@@ -52,6 +52,24 @@ describe('TermsOfUseComponent — canais de aviso', () => {
     expect(text).not.toContain('Instagram before suspending');
   });
 
+  it('PT: serviço opcional novo vale na ativação, sem o aviso de 30 dias', async () => {
+    const text = await visit('pt');
+    expect(text).toContain(
+      'Serviços opcionais novos, que você contrata por escolha própria com o preço mostrado antes de ativar (como os extras da consulta de multas), valem a partir da ativação e não dependem desse aviso.',
+    );
+    expect(text).toContain('O aviso de 30 dias vale para mudança de preço do que você já paga.');
+  });
+
+  it('EN: new optional service applies on activation, without the 30-day notice', async () => {
+    const text = await visit('en');
+    expect(text).toContain(
+      'New optional services, which you choose to take on with the price shown before you turn them on (such as the traffic-fine lookup extras), apply from activation and do not depend on that notice.',
+    );
+    expect(text).toContain(
+      'The 30-day notice applies to price changes to what you already pay for.',
+    );
+  });
+
   it('data de última atualização reflete a revisão', async () => {
     expect(await visit('pt')).toContain('Última atualização: 2026-12-14');
   });
