@@ -1,63 +1,49 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
-import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
-import { ListChevron, ListGroup, ListRow } from '../../components/core/list-group/list-group';
+import { LayoutStore } from '../../components/core/layouts/layout.store';
 import { PageCard } from '../../components/core/page-card/page-card';
-import { PaintedCard } from '../../components/core/painted-card/painted-card';
-import {
-  SegmentedTabs,
-  SegmentedTabsOption,
-} from '../../components/core/segmented-tabs/segmented-tabs';
-import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnersService } from '../../services/owners.service';
-import { formatBRL } from '../../types/dashboard.types';
-import { Owner, OwnerPayoutRow, OwnerPayoutSummary } from '../../types/owner.types';
+import { Owner, OwnerPayoutSummary } from '../../types/owner.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { monthTitle, shiftMonth } from '../../utils/expenses-view';
 import {
   OwnerRow,
   PayoutFilter,
   carCountLabel,
-  documentLabel,
   filterOwners,
-  initials,
   mergeOwners,
   monthWord,
-  payoutChip,
 } from '../../utils/owners-view';
+import { OwnerCard } from './owner-card';
+import { OwnersKpis } from './owners-kpis';
+import { OwnersTable } from './owners-table';
 
-type Tab = 'proprietarios' | 'repasses';
-type Sort = 'recent' | 'name';
+const FILTERS: readonly PayoutFilter[] = ['ALL', 'PENDING', 'PAID', 'INCOMPLETE'];
 
 /**
- * Proprietários (canvas de 11/12): donos dos carros que a locadora administra. A aba
- * Proprietários copia a lista de Veículos; a aba Repasses mostra o mês de todos.
+ * Proprietários, página única (canvas de 14/12): mês no topo, os quatro números do mês e o
+ * cartão Lista com busca e Situação, no molde de Membros. Tocar num número filtra a lista.
+ * A antiga aba Repasses (`?aba=repasses`) cai aqui mesmo: a página já mostra o mês de todos.
  */
 @Component({
   selector: 'app-owners-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule,
     RouterLink,
     DefaultPageLayout,
     PageCard,
-    PaintedCard,
-    SegmentedTabs,
-    StatusChip,
-    ActionsMenu,
     ConfirmDialog,
     AlertBanner,
-    ListGroup,
-    ListRow,
-    ListChevron,
+    OwnersKpis,
+    OwnerCard,
+    OwnersTable,
   ],
   templateUrl: './owners-list.html',
 })
@@ -67,65 +53,83 @@ export class OwnersList implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  protected readonly isMobile = inject(LayoutStore).isMobile;
 
   protected readonly currentMonth = todayInBusinessTz().slice(0, 7);
-  protected readonly tabOptions: readonly SegmentedTabsOption<Tab>[] = [
-    { value: 'proprietarios', label: 'Proprietários' },
-    { value: 'repasses', label: 'Repasses' },
-  ];
   /** O mês corrente e os 11 anteriores, como o seletor do canvas. */
   protected readonly monthOptions = Array.from({ length: 12 }, (_, i) => {
     const key = shiftMonth(this.currentMonth, -i);
     return { value: key, label: monthTitle(key) };
   });
+  protected readonly filterOptions: readonly { value: PayoutFilter; label: string }[] = [
+    { value: 'ALL', label: 'Todos' },
+    { value: 'PENDING', label: 'Falta repassar' },
+    { value: 'PAID', label: 'Repassado' },
+    { value: 'INCOMPLETE', label: 'Cadastro incompleto' },
+  ];
 
-  protected readonly tab = signal<Tab>(
-    this.route.snapshot.queryParamMap.get('aba') === 'repasses' ? 'repasses' : 'proprietarios',
-  );
   protected readonly owners = signal<Owner[]>([]);
-  protected readonly current = signal<OwnerPayoutSummary | null>(null);
-  protected readonly payoutMonth = signal(this.currentMonth);
-  protected readonly monthSummary = signal<OwnerPayoutSummary | null>(null);
+  protected readonly loaded = signal(false);
+  protected readonly month = signal(this.currentMonth);
+  protected readonly summary = signal<OwnerPayoutSummary | null>(null);
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly query = signal('');
   protected readonly status = signal<PayoutFilter>('ALL');
-  protected readonly sort = signal<Sort>('recent');
   protected readonly deleting = signal<Owner | null>(null);
   protected readonly deletingBusy = signal(false);
 
-  protected readonly monthLower = computed(() => monthWord(this.currentMonth));
-  protected readonly rows = computed<OwnerRow[]>(() => {
-    const rows = filterOwners(mergeOwners(this.owners(), this.current()), this.query(), this.status());
-    return this.sort() === 'name'
-      ? [...rows].sort((a, b) => a.owner.fullName.localeCompare(b.owner.fullName, 'pt-BR'))
-      : [...rows].sort((a, b) => (b.owner.createdDate ?? '').localeCompare(a.owner.createdDate ?? ''));
-  });
+  protected readonly monthLower = computed(() => monthWord(this.month()));
+  protected readonly rows = computed<OwnerRow[]>(() =>
+    filterOwners(mergeOwners(this.owners(), this.summary()), this.query(), this.status()).sort(
+      (a, b) => (b.owner.createdDate ?? '').localeCompare(a.owner.createdDate ?? ''),
+    ),
+  );
   protected readonly totalCars = computed(() =>
     this.owners().reduce((sum, o) => sum + o.vehicleCount, 0),
   );
-  protected readonly countLine = computed(() => {
+  protected readonly incompleteCount = computed(
+    () => this.owners().filter((o) => !o.complete).length,
+  );
+  protected readonly anyFilter = computed(() => this.query().trim() !== '' || this.status() !== 'ALL');
+  protected readonly resultsText = computed(() => {
+    if (this.anyFilter()) {
+      const n = this.rows().length;
+      return n === 1 ? '1 proprietário encontrado' : `${n} proprietários encontrados`;
+    }
     const n = this.owners().length;
-    return `${n} ${n === 1 ? 'proprietário' : 'proprietários'} · ${carCountLabel(this.totalCars()).replace('Nenhum carro', '0 carros')}`;
+    const cars = carCountLabel(this.totalCars()).replace('Nenhum carro', '0 carros');
+    return `${n} ${n === 1 ? 'proprietário' : 'proprietários'} · ${cars}`;
   });
-  protected readonly payoutMonthLower = computed(() => monthWord(this.payoutMonth()));
-  protected readonly payoutRows = computed<OwnerPayoutRow[]>(() => this.monthSummary()?.owners ?? []);
 
   ngOnInit(): void {
+    this.dropOldTab();
     this.load();
+  }
+
+  /** Links antigos da aba Repasses (`?aba=repasses`): a página única já é ela; limpa o URL. */
+  private dropOldTab(): void {
+    if (!this.route.snapshot.queryParamMap.has('aba')) return;
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { aba: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   protected load(): void {
     this.loading.set(true);
     this.error.set(null);
+    const month = this.month();
     forkJoin({
       owners: this.ownersService.list(),
-      summary: this.ownersService.summary(this.currentMonth),
+      summary: this.ownersService.summary(month),
     }).subscribe({
       next: ({ owners, summary }) => {
         this.owners.set(owners);
-        this.current.set(summary);
-        if (this.payoutMonth() === this.currentMonth) this.monthSummary.set(summary);
+        if (month === this.month()) this.summary.set(summary);
+        this.loaded.set(true);
         this.loading.set(false);
       },
       error: (err: unknown) => {
@@ -136,26 +140,13 @@ export class OwnersList implements OnInit {
     });
   }
 
-  protected selectTab(tab: Tab): void {
-    this.tab.set(tab);
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { aba: tab === 'repasses' ? 'repasses' : null },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
-  }
-
-  protected pickMonth(month: string): void {
-    this.payoutMonth.set(month);
-    if (month === this.currentMonth && this.current()) {
-      this.monthSummary.set(this.current());
-      return;
-    }
-    this.monthSummary.set(null);
+  protected pickMonth(event: Event): void {
+    const month = (event.target as HTMLSelectElement).value;
+    this.month.set(month);
+    this.summary.set(null);
     this.ownersService.summary(month).subscribe({
       next: (s) => {
-        if (month === this.payoutMonth()) this.monthSummary.set(s);
+        if (month === this.month()) this.summary.set(s);
       },
       error: (err: unknown) => {
         this.apiErrors.claim(err);
@@ -164,14 +155,24 @@ export class OwnersList implements OnInit {
     });
   }
 
-  protected money(cents: number | null | undefined): string {
-    return formatBRL(cents ?? 0);
+  protected onSearch(event: Event): void {
+    this.query.set((event.target as HTMLInputElement).value);
   }
 
-  protected readonly initials = initials;
-  protected readonly documentLabel = documentLabel;
-  protected readonly carCountLabel = carCountLabel;
-  protected readonly payoutChip = payoutChip;
+  protected onStatus(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value as PayoutFilter;
+    this.status.set(FILTERS.includes(value) ? value : 'ALL');
+  }
+
+  /** Tocar num número do topo filtra a lista pela situação dele. */
+  protected pickKpi(filter: PayoutFilter): void {
+    this.status.set(filter);
+  }
+
+  protected clearFilters(): void {
+    this.query.set('');
+    this.status.set('ALL');
+  }
 
   protected askDelete(o: Owner): void {
     this.deleting.set(o);

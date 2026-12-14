@@ -8,8 +8,8 @@ import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dial
 import { DetailActions } from '../../components/core/detail-actions/detail-actions';
 import { KvList } from '../../components/core/kv-list/kv-list';
 import { ListChevron, ListGroup, ListRow } from '../../components/core/list-group/list-group';
-import { PaintedCard } from '../../components/core/painted-card/painted-card';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
+import { KpiCard } from '../../components/kpi-card/kpi-card';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
@@ -17,14 +17,17 @@ import { OwnersService } from '../../services/owners.service';
 import { formatBRL } from '../../types/dashboard.types';
 import { OwnerDetail as Detail, OwnerPayoutRow, OwnerVehicle } from '../../types/owner.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
-import { monthTitle } from '../../utils/expenses-view';
+import { monthTitle, shiftMonth } from '../../utils/expenses-view';
 import {
   carCountLabel,
   documentLabel,
+  feeKpi,
   feeLabel,
   fullDate,
   monthWord,
+  paidLast12,
   payoutChip,
+  rentedNowLabel,
 } from '../../utils/owners-view';
 import { formatPhoneDisplay } from '../../utils/phone-mask';
 import { vehicleStatusMeta } from '../../utils/status-maps';
@@ -45,7 +48,7 @@ const VEHICLE_TONE: Record<string, StatusChipTone> = {
     DefaultPageLayout,
     BackLink,
     DetailActions,
-    PaintedCard,
+    KpiCard,
     StatusChip,
     ListGroup,
     ListRow,
@@ -77,6 +80,24 @@ export class OwnerDetail implements OnInit {
   protected readonly thisMonth = computed(
     () => this.history().find((r) => r.month === this.currentMonth) ?? null,
   );
+  /** Cartões do topo (canvas de 14/12): o mês, os carros, os 12 meses e a taxa. */
+  protected readonly monthValue = computed(() => this.money(this.thisMonth()?.totalCents));
+  protected readonly monthDetail = computed(() =>
+    this.thisMonth()?.status === 'PAID'
+      ? `repassado em ${this.monthLower}`
+      : `a repassar em ${this.monthLower}`,
+  );
+  protected readonly rentedNow = computed(() =>
+    rentedNowLabel((this.detail()?.vehicles ?? []).map((v) => v.status)),
+  );
+  /** Soma dos meses repassados do histórico (o mês corrente e os 11 anteriores). */
+  protected readonly paid12 = computed(() =>
+    paidLast12(this.history(), this.currentMonth, shiftMonth(this.currentMonth, -11)),
+  );
+  protected readonly fee = computed(() => {
+    const o = this.detail()?.owner;
+    return feeKpi(o?.feeType ?? null, o?.feeValue ?? null);
+  });
   protected readonly months = computed(() =>
     [...this.history()].sort((a, b) => b.month.localeCompare(a.month)),
   );
