@@ -41,12 +41,15 @@ describe('FineLookupCard', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('ligada: chip "Ligada", frequência, teto e a frase da base nacional (SERPRO)', () => {
+  it('ligada: chip "Ligada", frequência e a frase do sistema nacional, sem teto nem sigla (FEAT-0626)', () => {
     const el = render();
     expect(el.querySelector('[data-lookup-state]')?.textContent).toContain('Ligada');
     expect(el.querySelector('[data-lookup-frequency]')?.textContent).toContain('Mensal, incluso no plano');
-    expect(el.querySelector('[data-lookup-cap]')?.textContent).toMatch(/R\$\s50,00 por mês/);
-    expect(el.textContent).toContain('Multas da base nacional (SERPRO)');
+    expect(el.querySelector('[data-lookup-cap]')).toBeNull();
+    expect(el.textContent).not.toMatch(/[Tt]eto|avulsa|SERPRO/);
+    expect(el.textContent).toContain(
+      'Multas do sistema nacional. Multa de prefeitura pode demorar alguns dias.',
+    );
   });
 
   it('desligada na plataforma (APP_FINES_LOOKUP_ENABLED): o cartão não aparece para ninguém', () => {

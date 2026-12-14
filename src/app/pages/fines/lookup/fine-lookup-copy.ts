@@ -16,9 +16,9 @@ export const FREQUENCY_NAME: Record<FineLookupFrequency, string> = {
   WEEKLY: 'Semanal',
 };
 
-/** De onde vêm as multas: a mesma frase do canvas, sob o cartão. */
+/** De onde vêm as multas, no vocabulário do dono (FEAT-0626): sem sigla na tela. */
 export const LOOKUP_SOURCE_NOTE =
-  'Multas da base nacional (SERPRO). Multa de prefeitura pode levar alguns dias para aparecer lá.';
+  'Multas do sistema nacional. Multa de prefeitura pode demorar alguns dias.';
 
 /** Frase do 400 FINES_LOOKUP_DISABLED, também usada quando `lookupEnabled` é falso. */
 export const LOOKUP_DISABLED_NOTE =
@@ -58,9 +58,4 @@ export function frequencySummary(settings: FineLookupSettings): string {
   const suffix = settings.effectiveFrequency === 'MONTHLY' ? `${effective}, incluso no plano` : effective;
   if (settings.frequency === settings.effectiveFrequency) return suffix;
   return `${suffix} · ${FREQUENCY_NAME[settings.frequency]} escolhida, indisponível agora`;
-}
-
-/** "R$ 50,00 por mês" — o teto das consultas avulsas. */
-export function capSummary(settings: FineLookupSettings): string {
-  return `${brlFromCents(settings.manualCapCents)} por mês`;
 }

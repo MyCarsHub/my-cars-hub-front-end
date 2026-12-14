@@ -57,44 +57,31 @@ describe('FineLookupSheet', () => {
     const el = fixture.nativeElement as HTMLElement;
     const radio = (v: string) =>
       el.querySelector<HTMLInputElement>(`[data-frequency-option="${v}"] input[type="radio"]`)!;
-    const cap = el.querySelector<HTMLInputElement>('#fine-lookup-cap')!;
     const save = () => {
       el.querySelector<HTMLButtonElement>('[data-lookup-save]')!.click();
       fixture.detectChanges();
     };
-    return { fixture, el, radio, cap, save };
+    return { fixture, el, radio, save };
   }
 
-  it('três opções com os preços do backend; teto atual no campo', () => {
-    const { el, cap } = render();
+  it('três opções com os preços do backend; sem campo de limite nem sigla (FEAT-0626)', () => {
+    const { el } = render();
     expect(el.querySelector('[data-frequency-option="MONTHLY"]')?.textContent).toContain('Incluso no plano');
     expect(el.querySelector('[data-frequency-option="BIWEEKLY"]')?.textContent).toMatch(/\+ R\$\s2,90 por carro/);
     expect(el.querySelector('[data-frequency-option="WEEKLY"]')?.textContent).toMatch(/\+ R\$\s3,90 por carro/);
-    expect(cap.value).toBe('50,00');
-    expect(el.textContent).toContain('Avisamos quando o uso chegar perto do teto');
-    expect(el.textContent).not.toMatch(/80%|5 avulsas/);
+    expect(el.querySelector('#fine-lookup-cap')).toBeNull();
+    expect(el.querySelector('input[inputmode="decimal"]')).toBeNull();
+    expect(el.textContent).not.toMatch(/[Tt]eto|avulsa|SERPRO|limite por carro/);
     expect(el.querySelector('[data-replaces-paid]')).toBeNull();
   });
 
-  it('salva a frequência escolhida e o teto em centavos', () => {
-    const { fixture, radio, cap, save } = render();
+  it('salva a frequência escolhida e reenvia o limite gravado sem mostrá-lo', () => {
+    const { fixture, radio, save } = render(lookupSettings({ manualCapCents: 8000 }));
     radio('WEEKLY').click();
-    cap.value = '80,00';
-    cap.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     save();
     expect(update).toHaveBeenCalledWith({ frequency: 'WEEKLY', manualCapCents: 8000 });
     expect(fixture.componentInstance.saved?.frequency).toBe('WEEKLY');
-  });
-
-  it('teto acima do máximo não sai do cliente', () => {
-    const { fixture, el, cap, save } = render();
-    cap.value = '250,00';
-    cap.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    save();
-    expect(update).not.toHaveBeenCalled();
-    expect(el.querySelector('[data-cap-error]')?.textContent).toMatch(/no máximo R\$\s200,00/);
   });
 
   it('extra indisponível: pagas apagadas, mensal marcado e o motivo para o dono', () => {

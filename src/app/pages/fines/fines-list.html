@@ -95,12 +95,12 @@
                   </p>
                 </div>
                 <div class="flex flex-col items-end gap-1 shrink-0">
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold"
                     [class]="statusInfo(fine.status).chip">
                     {{ statusInfo(fine.status).label }}
                   </span>
                   @if (overdue(fine)) {
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300">
                       Vencida
                     </span>
                   }
@@ -115,24 +115,24 @@
 
               <div class="grid grid-cols-2 gap-2 text-xs text-fg-muted">
                 <div>
-                  <span class="text-fg-subtle uppercase tracking-wide text-[10px]">Valor</span>
+                  <span class="text-fg-subtle uppercase tracking-wide text-xs">Valor</span>
                   <p class="font-semibold text-fg tabular-nums">{{ formatCurrency(fine.amountCents) }}</p>
                 </div>
                 <div>
-                  <span class="text-fg-subtle uppercase tracking-wide text-[10px]">Gravidade</span>
+                  <span class="text-fg-subtle uppercase tracking-wide text-xs">Gravidade</span>
                   <p>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold mt-0.5"
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold mt-0.5"
                       [class]="severityInfo(fine.severity).chip">
                       {{ severityInfo(fine.severity).label }}
                     </span>
                   </p>
                 </div>
                 <div>
-                  <span class="text-fg-subtle uppercase tracking-wide text-[10px]">Infração</span>
+                  <span class="text-fg-subtle uppercase tracking-wide text-xs">Infração</span>
                   <p class="tabular-nums">{{ formatDateTime(fine.infractionDate) }}</p>
                 </div>
                 <div>
-                  <span class="text-fg-subtle uppercase tracking-wide text-[10px]">Vencimento</span>
+                  <span class="text-fg-subtle uppercase tracking-wide text-xs">Vencimento</span>
                   <p class="tabular-nums">{{ formatDate(fine.dueDate) }}</p>
                 </div>
               </div>
@@ -198,7 +198,7 @@
                     <div class="flex items-center gap-2">
                       <span>{{ formatDate(fine.dueDate) }}</span>
                       @if (overdue(fine)) {
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300">
                           Vencida
                         </span>
                       }

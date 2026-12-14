@@ -48,7 +48,7 @@ export class FineOriginCard {
 
   protected readonly auto = computed(() => isAutoFine(this.fine()));
   protected readonly sourceLabel = computed(() => fineSourceLabel(this.fine()));
-  /** "02/12/2026 · base nacional (SERPRO)": a consulta grava a multa no dia em que a acha. */
+  /** "02/12/2026 · sistema nacional": a consulta grava a multa no dia em que a acha. */
   protected readonly foundAt = computed(() => {
     const base = fineProviderBase(this.fine().source);
     const day = fullDate(this.fine().createdDate);

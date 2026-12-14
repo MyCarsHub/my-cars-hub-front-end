@@ -7,11 +7,7 @@ import { FineLookupSettingsService } from '../../../services/fine-lookup-setting
 import { NotificationService } from '../../../services/notification.service';
 import { SessionService } from '../../../services/session.service';
 import { FineLookupSettings } from '../../../types/fine-lookup-settings.types';
-import {
-  LOOKUP_SOURCE_NOTE,
-  capSummary,
-  frequencySummary,
-} from './fine-lookup-copy';
+import { LOOKUP_SOURCE_NOTE, frequencySummary } from './fine-lookup-copy';
 import { FineLookupSheet } from './fine-lookup-sheet';
 
 /**
@@ -20,8 +16,9 @@ import { FineLookupSheet } from './fine-lookup-sheet';
  * dono; o gerente lê, sem a seta.
  *
  * O que o canvas mostra e o backend ainda não serve (última consulta, próxima data, uso do
- * teto no mês com a barra de 80%) fica de fora: a tela não inventa número. O teto aparece
- * como valor; o aviso de uso fica na folha, sem número.
+ * teto no mês com a barra de 80%) fica de fora: a tela não inventa número. O limite de gasto
+ * do "Buscar agora" não aparece enquanto o botão não existir (FEAT-0626): continua valendo no
+ * servidor.
  *
  * Leitura que falha (ou papel sem acesso) esconde o cartão: a lista de multas continua.
  *
@@ -75,14 +72,6 @@ import { FineLookupSheet } from './fine-lookup-sheet';
             </span>
           </div>
 
-          <div appListRow data-lookup-cap>
-            <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span>
-            <span class="t">
-              <b>Teto de consultas avulsas</b>
-              <small>{{ capText() }}</small>
-            </span>
-          </div>
-
           <p class="px-4 sm:px-6 pt-2 pb-2 text-[13px] text-fg-subtle">{{ sourceNote }}</p>
         </div>
       </app-page-card>
@@ -119,10 +108,6 @@ export class FineLookupCard {
   protected readonly frequencyText = computed(() => {
     const s = this.settings();
     return s ? frequencySummary(s) : '';
-  });
-  protected readonly capText = computed(() => {
-    const s = this.settings();
-    return s ? capSummary(s) : '';
   });
 
   protected readonly sourceNote = LOOKUP_SOURCE_NOTE;

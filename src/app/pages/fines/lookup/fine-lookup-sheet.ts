@@ -20,9 +20,6 @@ import {
   FineLookupFrequency,
   FineLookupSettings,
 } from '../../../types/fine-lookup-settings.types';
-import { brlFromCents } from '../../../utils/fine-display';
-import { applyPtBrMoneyMask } from '../../../utils/ptbr-money-mask';
-import { formatPtBrMoney, parsePtBrMoneyCents } from '../../../utils/ptbr-number';
 import {
   FREQUENCY_NAME,
   LOOKUP_DISABLED_NOTE,
@@ -41,8 +38,9 @@ const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
 
 /**
  * FEAT-0597 — folha "Frequência da consulta" (canvas "Multas automáticas", prancha 2), só
- * do dono. Mesmos cartões de rádio do formulário do veículo; teto das consultas avulsas no
- * mesmo PUT (o backend não aceita edição parcial).
+ * do dono. Mesmos cartões de rádio do formulário do veículo. O PUT leva frequência e limite de
+ * gasto juntos (o backend não aceita edição parcial); o limite não aparece na folha enquanto o
+ * "Buscar agora" não existir (FEAT-0626) e vai com o valor gravado.
  *
  * Quinzenal e semanal ficam apagados quando a consulta está desligada (`lookupEnabled`) ou
  * o extra está indisponível no billing; o motivo aparece em texto (só o dono o recebe). Se o
@@ -122,37 +120,6 @@ const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
           }
         </fieldset>
 
-        <div>
-          <label for="fine-lookup-cap" class="block text-sm font-medium text-fg-soft mb-1.5">
-            Teto de consultas avulsas por mês
-          </label>
-          <div
-            class="flex items-center gap-2 min-h-[50px] px-4 rounded-xl border bg-surface-muted
-                   focus-within:ring-2 focus-within:ring-primary-600"
-            [class]="capError() ? 'border-red-500' : 'border-edge-field'"
-          >
-            <span class="text-base text-fg-subtle" aria-hidden="true">R$</span>
-            <input
-              id="fine-lookup-cap"
-              type="text"
-              inputmode="decimal"
-              autocomplete="off"
-              class="w-full min-w-0 bg-transparent text-base text-fg-body outline-none"
-              [value]="capText()"
-              [disabled]="saving()"
-              [attr.aria-invalid]="capError() ? 'true' : null"
-              aria-describedby="fine-lookup-cap-hint"
-              (input)="onCapInput($event)"
-            />
-          </div>
-          <p id="fine-lookup-cap-hint" class="mt-1.5 text-[13px] text-fg-subtle">{{ capHint() }}</p>
-          @if (capError(); as err) {
-            <p class="mt-1 text-sm text-red-700 dark:text-red-300" role="alert" data-cap-error>
-              {{ err }}
-            </p>
-          }
-        </div>
-
         @if (formError(); as err) {
           <p class="text-sm text-red-700 dark:text-red-300" role="alert">{{ err }}</p>
         }
@@ -204,11 +171,9 @@ export class FineLookupSheet {
   private readonly current = computed(() => this.latest() ?? this.settings());
 
   private readonly picked = signal<FineLookupFrequency | null>(null);
-  private readonly capEdited = signal<string | null>(null);
 
   protected readonly saving = signal(false);
   protected readonly frequencyError = signal<string | null>(null);
-  protected readonly capError = signal<string | null>(null);
   protected readonly formError = signal<string | null>(null);
 
   /** Pagas apagadas: consulta desligada ou extra indisponível no billing. */
@@ -252,43 +217,17 @@ export class FineLookupSheet {
     () => this.paidBlocked() && this.current().frequency !== 'MONTHLY' && this.choice() === 'MONTHLY',
   );
 
-  protected readonly capText = computed(
-    () => this.capEdited() ?? formatPtBrMoney(this.current().manualCapCents),
-  );
-
-  protected readonly capHint = computed(
-    () =>
-      // O aviso de uso e o limite por carro não vêm na resposta: a frase não cita número.
-      `Até ${brlFromCents(this.current().manualCapMaxCents)}. Avisamos quando o uso chegar perto do teto. ` +
-      'Cada carro também tem um limite de consultas avulsas por mês.',
-  );
-
   protected choose(value: FineLookupFrequency): void {
     this.picked.set(value);
     this.frequencyError.set(null);
   }
 
-  protected onCapInput(event: Event): void {
-    const result = applyPtBrMoneyMask(event, this.capText());
-    this.capEdited.set(result.value);
-    this.capError.set(null);
-  }
-
   protected save(): void {
-    const max = this.current().manualCapMaxCents;
-    const cap = parsePtBrMoneyCents(this.capText()).scaled;
-    if (cap === null) {
-      this.capError.set('Informe o teto em reais, por exemplo 50,00.');
-      return;
-    }
-    if (cap > max) {
-      this.capError.set(`O teto é de no máximo ${brlFromCents(max)}.`);
-      return;
-    }
     this.saving.set(true);
     this.formError.set(null);
     this.service
-      .update({ frequency: this.choice(), manualCapCents: cap })
+      // O limite de gasto não aparece na tela (FEAT-0626): o PUT reenvia o valor gravado.
+      .update({ frequency: this.choice(), manualCapCents: this.current().manualCapCents })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (next) => {
@@ -311,12 +250,6 @@ export class FineLookupSheet {
       return;
     }
     if (parsed.status === 400) {
-      const capMessage = parsed.fieldErrors['manualCapCents'];
-      if (capMessage) {
-        this.apiErrors.claim(err);
-        this.capError.set(capMessage);
-        return;
-      }
       this.formError.set(this.apiErrors.messageFor(err, 'Não foi possível salvar a consulta automática.'));
     }
     // 401/403/5xx: o interceptor mostra o toast; a folha fica aberta para tentar de novo.
