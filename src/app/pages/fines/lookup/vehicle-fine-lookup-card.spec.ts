@@ -298,4 +298,39 @@ describe('VehicleFineLookupCard', () => {
       expect(statusCalls).toBe(before + 1);
     });
   });
+
+  it('trocar de carro: a frase de limite do carro A não aparece no carro B', () => {
+    lookupNow.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: { message: 'x', code: 'FINES_MANUAL_VEHICLE_LIMIT', limitReason: 'VEHICLE', limitAvailableOn: '2027-01-01' },
+          }),
+      ),
+    );
+    const { fixture, el, openNow, run } = render();
+    openNow();
+    status = () => of(vehicleStatus());
+    run();
+    vi.advanceTimersByTime(400);
+    fixture.detectChanges();
+    expect(el.querySelector('[data-vehicle-lookup-blocked]')).not.toBeNull();
+
+    fixture.componentRef.setInput('vehicleId', 'v-2');
+    fixture.componentRef.setInput('plate', 'ABC1D23');
+    fixture.detectChanges();
+    expect(el.querySelector('[data-vehicle-lookup-blocked]')).toBeNull();
+    expect(el.querySelector('button[data-vehicle-lookup-now]')).not.toBeNull();
+  });
+
+  it('trocar de carro com a folha aberta: a folha do carro A fecha', () => {
+    const { fixture, el, openNow } = render();
+    openNow();
+    expect(el.querySelector('app-fine-lookup-now-sheet')).not.toBeNull();
+    fixture.componentRef.setInput('vehicleId', 'v-2');
+    fixture.componentRef.setInput('plate', 'ABC1D23');
+    fixture.detectChanges();
+    expect(el.querySelector('app-fine-lookup-now-sheet')).toBeNull();
+  });
 });

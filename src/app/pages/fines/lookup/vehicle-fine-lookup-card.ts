@@ -196,7 +196,12 @@ export class VehicleFineLookupCard {
       .subscribe((settled) => this.onSettled(settled.result !== null));
     effect(() => {
       const id = this.vehicleId();
-      untracked(() => this.load(id));
+      untracked(() => {
+        // Trocou de carro: a frase de limite e a folha eram do carro anterior.
+        this.limitHit.set(null);
+        this.sheetOpen.set(false);
+        this.load(id);
+      });
     });
   }
 
