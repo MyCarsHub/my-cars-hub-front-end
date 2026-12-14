@@ -1203,6 +1203,16 @@ export const routes: Routes = [
                                 data: { pageTitle: 'Assinaturas' },
                             },
                             {
+                                // Extras da assinatura que pedem conferência (FEAT-0609): ler pede `ver`;
+                                // Adotar / Retirar / Cancelar pedem plataforma.operar (o servidor confere).
+                                path: 'extras',
+                                loadComponent: () =>
+                                    import('./pages/admin/extras/admin-extras').then(
+                                        (m) => m.AdminExtras,
+                                    ),
+                                data: { pageTitle: 'Extras de uso' },
+                            },
+                            {
                                 // NFS-e da assinatura (fase 1, manual); o servidor exige ADMIN.
                                 path: 'notas-fiscais',
                                 loadComponent: () =>

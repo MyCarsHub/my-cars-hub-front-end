@@ -90,7 +90,7 @@ describe('Menu da administração — capacidades', () => {
   it('Leitura (só "ver") enxerga apenas itens de leitura', () => {
     const visible = ids((c) => c === 'ver');
     expect(visible).toEqual([
-      'home', 'users', 'companies', 'partners', 'charges', 'billing', 'service-invoices', 'coupons', 'costs', 'support',
+      'home', 'users', 'companies', 'partners', 'charges', 'billing', 'extras', 'service-invoices', 'coupons', 'costs', 'support',
       'notifications', 'audit',
     ]);
     expect(visible).not.toContain('admins');
@@ -138,6 +138,7 @@ describe('Menu da administração — modelo da sidebar (FIX-0864)', () => {
     expect(dinheiro.children!.map((c) => c.label)).toEqual([
       'Cobranças',
       'Assinaturas',
+      'Extras de uso',
       'Notas fiscais',
       'Cupons',
       'Custos',

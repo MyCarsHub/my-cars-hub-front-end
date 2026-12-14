@@ -103,6 +103,14 @@ export const ADMIN_MENU: readonly AdminMenuGroup[] = [
         capability: 'ver',
       },
       {
+        // Extras da assinatura que falharam no Stripe ou não foram conferidos (FEAT-0609).
+        id: 'extras',
+        label: 'Extras de uso',
+        route: '/admin/extras',
+        icon: 'M12 5v14M5 12h14M4 4h16v16H4z',
+        capability: 'ver',
+      },
+      {
         // Uma NFS-e por fatura de assinatura paga; o servidor exige ADMIN como em /admin/billing.
         id: 'service-invoices',
         label: 'Notas fiscais',
