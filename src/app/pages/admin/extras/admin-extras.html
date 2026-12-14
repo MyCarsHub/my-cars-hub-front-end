@@ -1,0 +1,131 @@
+<app-default-page-layout
+  title="Extras de uso"
+  description="Extras da assinatura que falharam no Stripe ou não foram conferidos."
+>
+  <div class="flex flex-col gap-4 lg:gap-6">
+    @if (error(); as err) {
+      <app-alert-banner variant="error" [message]="err" />
+      <button
+        type="button"
+        class="press min-h-11 self-start rounded-xl bg-surface-sunken px-4 text-sm font-semibold text-fg-body
+               focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+        data-testid="extras-retry"
+        (click)="reload()"
+      >
+        Tentar novamente
+      </button>
+    }
+
+    @if (poster(); as view) {
+      <app-extras-heartbeat [view]="view" />
+    } @else if (loading()) {
+      <div
+        class="h-48 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none"
+        aria-hidden="true"
+      ></div>
+    }
+
+    <section
+      class="min-w-0 rounded-2xl bg-surface"
+      aria-labelledby="extras-list-title"
+      [attr.aria-busy]="loading()"
+    >
+      <div class="flex items-center justify-between gap-3 p-4 lg:px-6 lg:py-5">
+        <h2 id="extras-list-title" class="font-display text-base font-semibold text-fg-strong">
+          Para conferir
+        </h2>
+        <app-filter-button [count]="filterCount()" (pressed)="openFilters()" />
+      </div>
+      <div class="flex flex-col gap-4 px-4 pb-4 lg:gap-5 lg:px-6 lg:pb-6">
+        @if (data() && rows().length === 0) {
+          <div class="flex flex-col items-center gap-2.5 px-4 py-10 text-center" data-testid="extras-empty">
+            <span class="grid h-14 w-14 place-items-center rounded-full bg-canvas text-fg-subtle" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24">
+                <path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+            <h3 class="mt-1 font-display text-[17px] font-semibold text-fg">Nada para conferir</h3>
+            <p class="max-w-xs text-[14.5px] text-fg-soft">Os extras chegaram ao Stripe e foram conferidos.</p>
+          </div>
+        } @else if (data()) {
+          <p class="text-[13px] text-fg-muted" data-testid="extras-count">{{ count() }}</p>
+          @if (shown().length === 0) {
+            <div class="flex flex-col items-center gap-3 py-8 text-center" data-testid="extras-filter-empty">
+              <p class="text-[14.5px] text-fg-soft">Nenhuma linha com estes filtros.</p>
+              <button
+                type="button"
+                class="press min-h-11 rounded-xl bg-surface-sunken px-4 text-sm font-semibold text-fg
+                       focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                (click)="clearFilters()"
+              >
+                Limpar filtros
+              </button>
+            </div>
+          } @else {
+            <div
+              class="hidden px-4 pb-0.5 text-xs font-medium text-fg-muted lg:grid lg:gap-x-4
+                     lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_minmax(0,.8fr)_minmax(0,.9fr)_minmax(0,1fr)_24px]"
+              aria-hidden="true"
+            >
+              <span>Empresa</span><span>Tipo</span><span>Período</span>
+              <span class="text-right">Valor</span><span>Situação</span><span></span>
+            </div>
+            <div class="flex flex-col gap-2" data-testid="extras-list">
+              @for (row of shown(); track row.id) {
+                <app-extra-row
+                  [row]="row"
+                  [canOperate]="canOperate()"
+                  [expanded]="expandedId() === row.id"
+                  (toggle)="toggleRow(row)"
+                  (act)="ask(row, $event)"
+                />
+              }
+            </div>
+          }
+        } @else if (loading()) {
+          @for (i of [0, 1, 2]; track i) {
+            <div
+              class="h-24 rounded-xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none lg:h-[60px]"
+              aria-hidden="true"
+            ></div>
+          }
+        }
+      </div>
+    </section>
+  </div>
+</app-default-page-layout>
+
+@if (filtersOpen()) {
+  <app-filter-sheet (cleared)="clearDraft()" (applied)="applyFilters()" (closed)="filtersOpen.set(false)">
+    <div class="space-y-1.5">
+      <p id="extras-filter-status" class="text-sm font-medium text-fg-soft">Situação</p>
+      <app-filter-chip-group
+        [options]="statusOptions"
+        [value]="draftStatus()"
+        ariaLabelledby="extras-filter-status"
+        (selectionChange)="draftStatus.set($event)"
+      />
+    </div>
+    <div class="space-y-1.5">
+      <p id="extras-filter-kind" class="text-sm font-medium text-fg-soft">Tipo</p>
+      <app-filter-chip-group
+        [options]="kindOptions"
+        [value]="draftKind()"
+        ariaLabelledby="extras-filter-kind"
+        (selectionChange)="draftKind.set($event)"
+      />
+    </div>
+  </app-filter-sheet>
+}
+
+@if (pending(); as p) {
+  <app-extra-action-sheet
+    [row]="p.row"
+    [action]="p.action"
+    [busy]="busy()"
+    [conflict]="conflict()"
+    (confirmed)="confirm()"
+    (closed)="onSheetClosed()"
+  />
+}
