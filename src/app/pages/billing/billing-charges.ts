@@ -3,6 +3,7 @@ import {
   BillingSummary,
   ChargeLine,
   ChargeLineKind,
+  DiscountDetail,
 } from '../../types/billing.types';
 import { bonusDay } from '../../utils/vehicle-bonus';
 import { formatFullDate, parseServerTime } from '../../utils/server-time';
@@ -64,6 +65,44 @@ export function signedCents(cents: number): string {
   return cents < 0 ? `− ${formatCents(-cents)}` : formatCents(cents);
 }
 
+const PERCENT = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+
+/**
+ * "Cupom INDICA10 · 10% no plano · 2 de 3 meses" (canvas "O que você paga", FEAT-0610). Cada parte
+ * some quando o campo falta: sem código fica "Cupom"; valor fixo no lugar do percentual; cupom de
+ * uma vez diz "uma vez"; sem prazo (para sempre ou desconhecido) ou já gasto (0 restante) a parte
+ * dos meses não aparece.
+ * Sem nenhum dado, nulo: a linha fica como antes.
+ */
+export function couponSub(detail: DiscountDetail | null | undefined): string | null {
+  if (!detail) return null;
+  const { couponCode, percentOff, amountOffCents, durationInMonths, monthsRemaining } = detail;
+  const value =
+    percentOff != null
+      ? `${PERCENT.format(percentOff)}% no plano`
+      : amountOffCents != null
+        ? `${formatCents(amountOffCents)} no plano`
+        : null;
+  let months: string | null = null;
+  if (monthsRemaining === 0) {
+    // Cupom já gasto: o detalhe vem da última fatura e a linha vem da prévia, então "0 de 3
+    // meses" ou "uma vez" mentiria sobre a próxima cobrança. Some a parte, como no "para sempre".
+    months = null;
+  } else if (durationInMonths != null) {
+    const unit = durationInMonths === 1 ? 'mês' : 'meses';
+    months =
+      monthsRemaining != null
+        ? `${monthsRemaining} de ${durationInMonths} ${unit}`
+        : `${durationInMonths} ${unit}`;
+  } else if (monthsRemaining != null) {
+    months = 'uma vez';
+  }
+  if (!couponCode && !value && !months) return null;
+  return [couponCode ? `Cupom ${couponCode}` : 'Cupom', value, months]
+    .filter((part) => part != null)
+    .join(' · ');
+}
+
 function rowOf(line: ChargeLine, sum: BillingSummary): ChargeRow {
   const base = {
     kind: line.kind,
@@ -116,7 +155,12 @@ function rowOf(line: ChargeLine, sum: BillingSummary): ChargeRow {
         link: '/multas',
       };
     case 'DISCOUNT':
-      return { ...base, title: line.label || 'Desconto', tone: 'credit' };
+      return {
+        ...base,
+        title: line.label || 'Desconto',
+        sub: couponSub(line.discount),
+        tone: 'credit',
+      };
     default:
       return { ...base, title: line.label || 'Outros ajustes' };
   }

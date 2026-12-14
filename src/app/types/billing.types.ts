@@ -312,6 +312,21 @@ export interface ChargeLine {
   /** Preço unitário; `null` quando as unidades tiveram preços diferentes. */
   unitCents: number | null;
   amountCents: number;
+  /** Só na linha DISCOUNT: o cupom que a explica, quando o histórico do Stripe o conhece. */
+  discount?: DiscountDetail | null;
+}
+
+/**
+ * O cupom da linha DISCOUNT (FEAT-0608). Cada campo pode faltar: `percentOff` ou `amountOffCents`
+ * (um ou outro); `durationInMonths` nulo em cupom "para sempre" ou "uma vez"; `monthsRemaining`
+ * conta a próxima fatura e é nulo quando o cupom vale para sempre.
+ */
+export interface DiscountDetail {
+  couponCode: string | null;
+  percentOff: number | null;
+  amountOffCents: number | null;
+  durationInMonths: number | null;
+  monthsRemaining: number | null;
 }
 
 /**
