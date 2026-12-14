@@ -5,6 +5,7 @@ import { environment } from '../../environments/environment';
 import { PagedResponse } from '../types/paged.types';
 import {
   CreateFineRequest,
+  DecideFineResponsibilityRequest,
   Fine,
   FineFilters,
   FineListItem,
@@ -119,6 +120,15 @@ export class FinesService {
   pay(id: string, payload: PayFineRequest = {}): Observable<Fine> {
     return this.http.post<Fine>(`${BASE}/${id}/pay`, payload);
   }
+
+  /**
+   * FEAT-0657 — "Quem assume a multa": Locadora, Proprietário ou Motorista, e com Motorista a
+   * cobrança Pix opcional. Repetir o mesmo pedido não cria segunda cobrança (o back-end é
+   * idempotente); uma cobrança viva recusa trocar para Locadora ou Proprietário.
+   */
+  decideResponsibility(id: string, payload: DecideFineResponsibilityRequest): Observable<Fine> {
+    return this.http.put<Fine>(`${BASE}/${id}/responsibility`, payload);
+  }
 }
 
 /** Query string do `GET /v1/fines`; só manda o que foi pedido. */
@@ -130,6 +140,9 @@ function listParams(filters: FineFilters): HttpParams {
   if (filters.status) params = params.set('status', filters.status);
   if (filters.source) params = params.set('source', filters.source);
   if (filters.severity) params = params.set('severity', filters.severity);
+  if (filters.responsibilityPending !== undefined) {
+    params = params.set('responsibilityPending', String(filters.responsibilityPending));
+  }
   if (filters.from) params = params.set('from', filters.from);
   if (filters.to) params = params.set('to', filters.to);
   if (filters.sort) params = params.set('sort', filters.sort);

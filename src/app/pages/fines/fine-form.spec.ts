@@ -389,6 +389,19 @@ describe('FineForm — valor com máscara de milhar (FIX-0261)', () => {
     expect(update.mock.calls[0][1]).toMatchObject({ amountCents: 195_723 });
   });
 
+  // FEAT-0658: com cobrança viva ao motorista, o PUT da multa responde 409 com o motivo.
+  it('edicao com cobranca viva: o 409 mostra a mensagem do servidor no formulario', async () => {
+    await setup('fine-1');
+    const msg = 'Cancele a cobrança do motorista antes de mudar esta multa.';
+    update.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 409, error: { message: msg } })),
+    );
+    api().submit();
+    fixture.detectChanges();
+    expect(update).toHaveBeenCalledTimes(1);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(msg);
+  });
+
   it('campo vazio nao vira zero: o form recusa antes do POST', async () => {
     await setup(null);
 

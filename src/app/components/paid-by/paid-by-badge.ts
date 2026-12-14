@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { EXPENSE_PAID_BY_BADGES, ExpensePaidBy } from '../../types/expense-paid-by.types';
 
 /**
- * Selo "Pago pelo motorista" / "Pago pelo dono" (V123). Só aparece quando não foi a locadora —
+ * Selo "Pago pelo motorista" / "Pago pelo proprietário" (V123). Só aparece quando não foi a locadora —
  * Locadora é o normal e não ganha selo, senão toda linha da lista teria um.
  */
 @Component({

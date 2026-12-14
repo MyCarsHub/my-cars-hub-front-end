@@ -39,7 +39,7 @@ describe('PaidByField / PaidByBadge (V123 — Quem pagou?)', () => {
 
   it('shows the pt-BR question and the three options, Locadora first and selected by default', () => {
     expect(el.textContent).toContain('Quem pagou?');
-    expect(radios().map((r) => r.textContent?.trim())).toEqual(['Locadora', 'Motorista', 'Dono']);
+    expect(radios().map((r) => r.textContent?.trim())).toEqual(['Locadora', 'Motorista', 'Proprietário']);
     expect(checked()?.textContent?.trim()).toBe('Locadora');
   });
 
@@ -67,8 +67,8 @@ describe('PaidByField / PaidByBadge (V123 — Quem pagou?)', () => {
     await fixture.whenStable();
 
     expect(host.control.value).toBe('OWNER');
-    expect(checked()?.textContent?.trim()).toBe('Dono');
-    expect(el.textContent).toContain('Pago pelo dono do veículo');
+    expect(checked()?.textContent?.trim()).toBe('Proprietário');
+    expect(el.textContent).toContain('Pago pelo proprietário do veículo');
   });
 
   it('reflects a value patched from outside (edit mode loading the stored marking)', async () => {
@@ -102,7 +102,7 @@ describe('PaidByField / PaidByBadge (V123 — Quem pagou?)', () => {
     host.badgeValue.set('OWNER');
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(el.textContent).toContain('Pago pelo dono');
+    expect(el.textContent).toContain('Pago pelo proprietário');
     expect(el.textContent).not.toContain('Pago pelo motorista');
   });
 
