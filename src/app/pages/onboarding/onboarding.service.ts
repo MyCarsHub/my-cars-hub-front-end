@@ -1,7 +1,12 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, tap, catchError, finalize, throwError, timeout, map, of } from 'rxjs';
-import { OnboardingData, OnboardingState, OnboardingStepPayload } from './onboarding.types';
+import {
+  DriverOnboardingPayload,
+  OnboardingData,
+  OnboardingState,
+  OnboardingStepPayload,
+} from './onboarding.types';
 import { SessionService } from '../../services/session.service';
 import { AcquisitionSourceService } from '../../services/acquisition-source.service';
 import { ApiErrorService } from '../../services/api-error.service';
@@ -239,6 +244,25 @@ export class OnboardingService {
           return of(null);
         }
         return throwError(() => err);
+      }),
+      finalize(() => this.loading.set(false)),
+    );
+  }
+
+  /**
+   * Motorista independente: cria o espaço pessoal e devolve um token DRIVER nele. Sem o
+   * tratamento de 409 do `finish()` da locadora: aqui 409 quer dizer "você já tem conta de
+   * motorista" e a tela precisa mostrar.
+   */
+  finishDriver(payload: DriverOnboardingPayload): Observable<OnboardingFinishResponse> {
+    this.loading.set(true);
+    this.loadError.set(null);
+    const acquisition = this.acquisition.payload();
+    const body = acquisition ? { ...payload, acquisition } : payload;
+    return this.http.post<OnboardingFinishResponse>(`${API_BASE}/driver/finish`, body).pipe(
+      tap(() => {
+        this.acquisition.clear();
+        this.sessionService.setOnboardingCompleted(true);
       }),
       finalize(() => this.loading.set(false)),
     );

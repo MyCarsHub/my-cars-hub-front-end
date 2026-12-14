@@ -7,6 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { defaultPointsForSeverity } from '../../utils/status-maps';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -25,6 +26,9 @@ import { VehiclesService } from '../../services/vehicles.service';
 import { DriverService } from '../../services/driver.service';
 import {
   CreateFineRequest,
+  Fine,
+  FineRentalSuggestion,
+  FineRentalSummary,
   FINE_SEVERITY_OPTIONS,
   FINE_STATUS_OPTIONS,
   FineSeverity,
@@ -38,6 +42,8 @@ import { DriverListItem } from '../../types/driver.types';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PlatePipe } from '../../pipes/plate.pipe';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
+import { FineRentalField, FineRentalMode } from './fine-rental-field';
+import { FineOriginCard } from './fine-origin-card';
 
 const SEVERITY_VALUES: FineSeverity[] = ['LEVE', 'MEDIA', 'GRAVE', 'GRAVISSIMA'];
 const STATUS_VALUES: FineStatus[] = ['PENDING', 'PAID', 'CONTESTED', 'CANCELED'];
@@ -45,7 +51,7 @@ const STATUS_VALUES: FineStatus[] = ['PENDING', 'PAID', 'CONTESTED', 'CANCELED']
 @Component({
   selector: 'app-fine-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PersonNamePipe, PlatePipe, VehicleLabelPipe, ReactiveFormsModule, DefaultPageLayout, PageCard, AlertBanner, FormField, FieldControl, PaidByField],
+  imports: [PersonNamePipe, PlatePipe, VehicleLabelPipe, ReactiveFormsModule, DefaultPageLayout, PageCard, AlertBanner, FormField, FieldControl, PaidByField, FineRentalField, FineOriginCard],
   templateUrl: './fine-form.html',
 })
 export class FineForm implements OnInit {
@@ -89,6 +95,8 @@ export class FineForm implements OnInit {
   protected readonly form = this.fb.nonNullable.group({
     vehicleId: ['', [Validators.required]],
     driverId: [''],
+    /** FEAT-0592 — '' = sem aluguel; pré-selecionado pela sugestão do servidor. */
+    rentalId: [''],
     infractionCode: ['', [Validators.maxLength(20)]],
     description: ['', [Validators.required, Validators.maxLength(300)]],
     infractionDate: ['', [Validators.required]],
@@ -103,6 +111,65 @@ export class FineForm implements OnInit {
     notes: [''],
     paidBy: [EXPENSE_PAID_BY_DEFAULT as ExpensePaidBy],
   });
+
+  /** Edição: a multa como veio (card Origem só leitura e o aluguel gravado). */
+  protected readonly saved = signal<Fine | null>(null);
+  protected readonly savedRental = computed<FineRentalSummary | null>(
+    () => this.saved()?.rental ?? null,
+  );
+  /** Carro e hora que o campo Aluguel usa para pedir a sugestão. */
+  protected readonly vehicleIdValue = toSignal(this.form.controls.vehicleId.valueChanges, {
+    initialValue: '',
+  });
+  protected readonly infractionAt = toSignal(this.form.controls.infractionDate.valueChanges, {
+    initialValue: '',
+  });
+  private readonly driverValue = toSignal(this.form.controls.driverId.valueChanges, {
+    initialValue: '',
+  });
+  private readonly suggestion = signal<FineRentalSuggestion | null>(null);
+  /** De onde veio o motorista: a dica fica enquanto ele é o da sugestão. */
+  protected readonly driverHint = computed(() => {
+    const sug = this.suggestion();
+    const driver = this.driverValue();
+    return sug?.driverId && driver === sug.driverId
+      ? 'Sugerido pelo aluguel com o carro na data. Dá para trocar.'
+      : '';
+  });
+
+  /** De onde veio o aluguel do campo: decide o que o PUT/POST manda (`rentalChange`). */
+  private rentalMode: FineRentalMode = 'server';
+  /**
+   * O motorista que o PRÓPRIO formulário pôs (sugestão ou aluguel escolhido). Enquanto o
+   * campo ainda tem esse valor, ele é do formulário e acompanha a próxima sugestão — inclusive
+   * voltando a vazio. Escolhido à mão (outro valor), fica.
+   */
+  private autoDriverId: string | null = null;
+
+  protected onRentalSuggested(sug: FineRentalSuggestion | null): void {
+    this.suggestion.set(sug);
+    this.followDriver(sug?.driverId ?? null);
+  }
+
+  /** O usuário trocou o aluguel: o motorista passa a ser o desse aluguel. */
+  protected onRentalPicked(rental: FineRentalSummary | null): void {
+    if (rental?.driverId) {
+      this.form.controls.driverId.setValue(rental.driverId);
+      this.autoDriverId = rental.driverId;
+    }
+  }
+
+  protected onRentalMode(mode: FineRentalMode): void {
+    this.rentalMode = mode;
+  }
+
+  private followDriver(next: string | null): void {
+    const driver = this.form.controls.driverId;
+    const ownedByForm = driver.value === '' || driver.value === this.autoDriverId;
+    if (!ownedByForm) return;
+    driver.setValue(next ?? '');
+    this.autoDriverId = next;
+  }
 
   ngOnInit(): void {
     this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).subscribe({
@@ -127,9 +194,11 @@ export class FineForm implements OnInit {
     this.error.set(null);
     this.finesService.getOne(id).subscribe({
       next: (f) => {
+        this.saved.set(f);
         this.form.patchValue({
           vehicleId: f.vehicleId,
           driverId: f.driverId ?? '',
+          rentalId: f.rentalId ?? '',
           infractionCode: f.infractionCode ?? '',
           description: f.description,
           infractionDate: this.isoToInputDateTime(f.infractionDate),
@@ -206,7 +275,7 @@ export class FineForm implements OnInit {
         driverId: raw.driverId || null,
         infractionCode: raw.infractionCode?.trim() || null,
         description: raw.description.trim(),
-        infractionDate: this.inputDateTimeToIso(raw.infractionDate),
+        infractionDate: this.infractionDateToSave(raw.infractionDate),
         location: raw.location?.trim() || null,
         amountCents,
         points: this.pointsToSave(raw.points ?? null, raw.severity),
@@ -216,6 +285,7 @@ export class FineForm implements OnInit {
         paidDate: raw.paidDate || null,
         notes: raw.notes?.trim() || null,
         paidBy: raw.paidBy,
+        ...this.rentalChange(raw.rentalId),
       };
       this.finesService.update(this.editingId()!, payload).subscribe({
         next: (f) => this.onSaved(f.id),
@@ -237,12 +307,38 @@ export class FineForm implements OnInit {
         paidDate: raw.paidDate || null,
         notes: raw.notes?.trim() || null,
         paidBy: raw.paidBy,
+        ...this.rentalOnCreate(raw.rentalId),
       };
       this.finesService.create(payload).subscribe({
         next: (f) => this.onSaved(f.id),
         error: (err: HttpErrorResponse) => this.handleError(err),
       });
     }
+  }
+
+  /**
+   * Edição (FEAT-0592). Só a escolha do usuário e a sugestão aplicada viram `rentalId`;
+   * "Sem aluguel" escolhido com vínculo gravado vira `unlinkRental`. O vínculo intocado, uma
+   * sugestão que falhou e a importada sem hora não mandam nada: o servidor mantém ou religa
+   * pela data (e desliga a importada sem hora, a mesma regra do `FineRentalResolver`).
+   */
+  private rentalChange(rentalId: string): Pick<UpdateFineRequest, 'rentalId' | 'unlinkRental'> {
+    if (this.rentalMode === 'user') {
+      if (rentalId) return { rentalId };
+      return this.saved()?.rentalId ? { unlinkRental: true } : {};
+    }
+    if (this.rentalMode === 'suggested' && rentalId) return { rentalId };
+    return {};
+  }
+
+  /**
+   * Cadastro (FEAT-0607). Um aluguel no campo vai como `rentalId`. "Sem aluguel" escolhido pelo
+   * usuário vira `noRental` — sem ele o servidor ligaria pela data. Vazio por qualquer outro
+   * motivo (sem sugestão, AMBIGUOUS intocado) não manda nada: o servidor decide pela data.
+   */
+  private rentalOnCreate(rentalId: string): Pick<CreateFineRequest, 'rentalId' | 'noRental'> {
+    if (rentalId) return { rentalId };
+    return this.rentalMode === 'user' ? { noRental: true } : {};
   }
 
   private onSaved(id: string): void {
@@ -269,6 +365,17 @@ export class FineForm implements OnInit {
     if (!iso) return '';
     // slice to minute precision
     return iso.length >= 16 ? iso.slice(0, 16) : iso;
+  }
+
+  /**
+   * Edição: o campo mostra só até o minuto, mas a multa importada pode ter segundos
+   * ("14:37:22"). Se o minuto que o usuário vê não mudou, devolve a data GRAVADA — senão o
+   * servidor enxerga data nova e religa o aluguel (perdendo uma escolha feita no AMBIGUOUS).
+   */
+  private infractionDateToSave(value: string): string {
+    const stored = this.saved()?.infractionDate;
+    if (stored && this.isoToInputDateTime(stored) === value) return stored;
+    return this.inputDateTimeToIso(value);
   }
 
   /** datetime-local returns yyyy-MM-ddTHH:mm → add ':00' for backend LocalDateTime. */

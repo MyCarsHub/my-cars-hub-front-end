@@ -179,7 +179,10 @@
             </div>
             @if (h.amount; as a) {
               <div class="amount"><span class="big">R$ {{ a.reais }}<small>,{{ a.cents }}</small></span><span class="per">{{ h.per }}</span></div>
+            } @else if (heroPending()) {
+              <div class="amount" data-testid="hero-pending"><span class="big">A confirmar</span><span class="per">próxima cobrança</span></div>
             }
+            @if (h.tone === 'ok' && heroBreakdown(); as math) { <p class="hv-math" data-testid="hero-breakdown">{{ math }}</p> }
             <p class="hv-reason">
               @switch (h.reasonIcon) {
                 @case ('alert') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg> }
@@ -337,85 +340,9 @@
     </app-list-group>
   </ng-template>
 
-  <ng-template #invoiceRows let-list>
-    @for (inv of list; track inv.ref) {
-      @if (inv.serviceInvoiceAvailable) {
-        <!-- Com nota: a linha abre a fatura e o botão "Nota" fica ao lado (botão não vai dentro de botão). -->
-        <div appListRow class="row inv-has-note" data-testid="inv-row-note">
-          <button type="button" class="inv-open" (click)="openInvoice(inv)" [attr.aria-label]="'Fatura de ' + invoiceDate(inv) + ', ' + invoiceAmount(inv) + ', ' + invoiceStatus(inv)">
-            <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>
-            <span class="t"><b>{{ invoiceDate(inv) }}</b><small>{{ invoiceStatus(inv) }}</small></span>
-          </button>
-          <span class="inv-note-end">
-            <span class="v inv-amt">{{ invoiceAmount(inv) }}</span>
-            <button type="button" class="nfl" (click)="openServiceInvoice(inv)" [attr.aria-label]="'Baixar nota fiscal de ' + invoiceDate(inv)" data-testid="inv-note">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
-              Nota
-            </button>
-          </span>
-        </div>
-      } @else {
-        <button type="button" appListRow class="row" (click)="openInvoice(inv)" [attr.aria-label]="'Fatura de ' + invoiceDate(inv) + ', ' + invoiceAmount(inv) + ', ' + invoiceStatus(inv)">
-          <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>
-          <span class="t"><b>{{ invoiceDate(inv) }}</b>
-            @if (inv.status === 'OPEN') { <span class="inv-chip"><app-status-chip tone="orange" size="sm">Em aberto</app-status-chip></span> }
-            @else { <small>{{ invoiceStatus(inv) }}</small> }
-          </span>
-          <span class="v inv-amt">{{ invoiceAmount(inv) }}</span>
-          <svg class="chev" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>
-        </button>
-      }
-    }
-  </ng-template>
-
   <ng-template #invoicesGroup>
-    <app-list-group heading="Faturas" data-testid="invoices">
-      @if (invoices().length > recentInvoices().length) {
-        <button groupNote type="button" class="link gh-link" (click)="viewAllInvoices()" data-testid="invoices-all">Ver todas</button>
-      }
-      @if (recentInvoices().length) {
-        <!-- Desktop: tabela. Celular: lista. As duas existem; o CSS mostra uma. -->
-        <table class="tbl" data-testid="invoices-table">
-          <caption class="sr-only">Últimas faturas</caption>
-          <thead>
-            <tr><th scope="col">Data</th><th scope="col">Descrição</th><th scope="col">Forma</th><th scope="col">Status</th><th scope="col" class="r">Valor</th><th scope="col" class="r"><span class="sr-only">Ação</span></th></tr>
-          </thead>
-          <tbody>
-            @for (inv of recentInvoices(); track inv.ref) {
-              <tr [class.open]="inv.status === 'OPEN'">
-                <td><b>{{ invoiceDate(inv) }}</b></td>
-                <td>{{ invoiceDescription() }}</td>
-                <td>{{ invoiceMethod(inv) }}</td>
-                <td><app-status-chip size="sm" [tone]="invoiceChip(inv).cls | billingChipTone">{{ invoiceChip(inv).label }}</app-status-chip></td>
-                <td class="r mono">{{ invoiceAmount(inv) }}</td>
-                <td class="r">
-                  <span class="inv-acts">
-                    @if (inv.serviceInvoiceAvailable) {
-                      <button type="button" class="nfl" (click)="openServiceInvoice(inv)" [attr.aria-label]="'Baixar nota fiscal de ' + invoiceDate(inv)" data-testid="inv-note-desk">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
-                        Nota
-                      </button>
-                    }
-                    @if (canPayRow(inv)) {
-                      <button type="button" class="btn primary sm" (click)="payNow()" data-testid="inv-pay">Pagar</button>
-                    } @else if (inv.pdfUrl || inv.hostedUrl) {
-                      <button type="button" class="icbtn" (click)="openInvoice(inv)" [attr.aria-label]="'Abrir fatura de ' + invoiceDate(inv)">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
-                      </button>
-                    }
-                  </span>
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-        <div class="inv-list" data-testid="invoices-list">
-          <ng-container *ngTemplateOutlet="invoiceRows; context: { $implicit: recentInvoices() }" />
-        </div>
-      } @else {
-        <div appListRow class="row"><span class="t"><small>{{ summaryLoaded() ? 'Nenhuma fatura ainda.' : 'Carregando faturas…' }}</small></span></div>
-      }
-    </app-list-group>
+    <app-billing-invoices [invoices]="invoices()" [loaded]="summaryLoaded()" [description]="invoiceDescription()"
+      [payable]="invoicesPayable()" (pay)="payNow()" />
   </ng-template>
 
   <ng-template #account>
@@ -588,6 +515,7 @@
       <div class="v2-hero"><ng-container *ngTemplateOutlet="heroV2" /></div>
       <div class="v2-pay"><ng-container *ngTemplateOutlet="payment" /></div>
       <div class="v2-plan"><ng-container *ngTemplateOutlet="planGroup" /></div>
+      <app-billing-what-you-pay class="v2-wyp" [summary]="summary()" />
       <div class="v2-acc"><ng-container *ngTemplateOutlet="account" /></div>
       <div class="v2-inv"><ng-container *ngTemplateOutlet="invoicesGroup" /></div>
       <div class="v2-help"><ng-container *ngTemplateOutlet="helpLine" /></div>
@@ -918,13 +846,6 @@
             }
           }
         </div>
-      </app-bottom-sheet>
-    }
-    @case ('invoices') {
-      <app-bottom-sheet title="Faturas" [subtitle]="'Últimas ' + invoices().length" size="lg" (closed)="closeSheet()">
-        <app-list-group flat>
-          <ng-container *ngTemplateOutlet="invoiceRows; context: { $implicit: invoices() }" />
-        </app-list-group>
       </app-bottom-sheet>
     }
   }

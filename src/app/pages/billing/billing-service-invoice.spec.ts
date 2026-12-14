@@ -206,18 +206,28 @@ describe('Billing: botão "Nota" nas Faturas', () => {
         },
       ),
     );
-    const { el } = render();
-    expect(all(el, 'inv-note')).toHaveLength(1);
+    const { el, fixture } = render();
+    // Desktop: o botão "Nota" fica na linha da tabela, só na fatura com nota.
     expect(all(el, 'inv-note-desk')).toHaveLength(1);
-    expect(all(el, 'inv-note')[0].getAttribute('aria-label')).toBe(
+    expect(all(el, 'inv-note-desk')[0].getAttribute('aria-label')).toBe(
       'Baixar nota fiscal de 10/11/2026',
     );
-    expect(all(el, 'inv-note')[0].textContent?.trim()).toBe('Nota');
+    // Celular (FEAT-0598): a linha abre a folha da fatura, e a "Nota fiscal" mora nela.
+    expect(all(el, 'inv-note')).toHaveLength(0);
+    all(el, 'inv-row')[0].click();
+    fixture.detectChanges();
+    expect(all(el, 'inv-note')).toHaveLength(1);
+    expect(all(el, 'inv-note')[0].textContent?.trim()).toBe('Nota fiscal');
+    all(el, 'inv-row')[1].click();
+    fixture.detectChanges();
+    expect(all(el, 'inv-note')).toHaveLength(0);
   });
 
   it('sem o campo (servidor antigo) nenhuma fatura mostra "Nota"', () => {
     summarySignal.set(summary({}, { invoices: [invoice({})] }));
-    const { el } = render();
+    const { el, fixture } = render();
+    all(el, 'inv-row')[0].click();
+    fixture.detectChanges();
     expect(all(el, 'inv-note')).toHaveLength(0);
     expect(all(el, 'inv-note-desk')).toHaveLength(0);
   });
@@ -226,7 +236,9 @@ describe('Billing: botão "Nota" nas Faturas', () => {
     summarySignal.set(
       summary({}, { invoices: [invoice({ ref: 'in_9', serviceInvoiceAvailable: true })] }),
     );
-    const { el } = render();
+    const { el, fixture } = render();
+    all(el, 'inv-row')[0].click();
+    fixture.detectChanges();
     all(el, 'inv-note')[0].click();
     expect(preview.open).toHaveBeenCalledTimes(1);
     expect(externalNav.openExternal).not.toHaveBeenCalled();

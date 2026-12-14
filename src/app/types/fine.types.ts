@@ -1,6 +1,52 @@
 export type FineStatus = 'PENDING' | 'PAID' | 'CONTESTED' | 'CANCELED';
 export type FineSeverity = 'LEVE' | 'MEDIA' | 'GRAVE' | 'GRAVISSIMA';
 
+/**
+ * V187 — `MANUAL` ou o id do provedor que trouxe a multa (ex.: `DIRECTD`). String aberta:
+ * um provedor novo não pode quebrar a tela.
+ */
+export type FineSource = 'MANUAL' | (string & {});
+
+/** Filtro de origem do `GET /v1/fines`: `MANUAL`, `AUTO` (qualquer provedor) ou o id exato. */
+export type FineSourceFilter = 'MANUAL' | 'AUTO' | (string & {});
+
+/** FEAT-0592 — o aluguel ligado à multa, o bastante para abrir o aluguel e o motorista. */
+export interface FineRentalSummary {
+  id: string;
+  driverId: string | null;
+  status: string;
+  /** ISO date */
+  startDate: string;
+  /** ISO date */
+  endDate: string;
+}
+
+/** Campos da origem (V187) e do aluguel (V191), comuns à lista e ao detalhe. */
+export interface FineLinkedFields {
+  /** Ausente em resposta antiga = MANUAL. */
+  source?: FineSource | null;
+  autoNumber?: string | null;
+  issuingAgency?: string | null;
+  externalStatus?: string | null;
+  /** ISO date-time */
+  lastSyncedAt?: string | null;
+  /** Nulo = nenhum aluguel com o carro na data, ou mais de um (ambíguo). */
+  rentalId?: string | null;
+  rental?: FineRentalSummary | null;
+}
+
+export type FineRentalMatch = 'SINGLE' | 'AMBIGUOUS' | 'NONE';
+
+/** FEAT-0592 — `GET /v1/fines/rental-suggestion`: quem estava com o carro no instante. */
+export interface FineRentalSuggestion {
+  match: FineRentalMatch;
+  /** Só em SINGLE. */
+  rentalId: string | null;
+  /** O motorista quando todos os aluguéis do instante são dele; senão nulo. */
+  driverId: string | null;
+  candidates: FineRentalSummary[];
+}
+
 import { ExpensePaidBy } from './expense-paid-by.types';
 import {
   FINE_SEVERITY_FILTER_OPTIONS,
@@ -32,7 +78,7 @@ export const FINE_SORT_OPTIONS = [
 ] as const;
 
 /** Item as returned by the fleet-wide listing endpoint. */
-export interface FineListItem {
+export interface FineListItem extends FineLinkedFields {
   id: string;
   vehicleId: string;
   driverId: string | null;
@@ -50,7 +96,7 @@ export interface FineListItem {
   paidBy?: ExpensePaidBy;
 }
 
-export interface Fine {
+export interface Fine extends FineLinkedFields {
   id: string;
   createdDate: string;
   modifyDate: string | null;
@@ -89,6 +135,13 @@ export interface CreateFineRequest {
   notes?: string | null;
   /** V123 — omitido: Locadora no create, mantém o gravado no update. */
   paidBy?: ExpensePaidBy;
+  /** FEAT-0592 — tem de ser deste veículo. Omitido: o servidor liga pelo dia da infração. */
+  rentalId?: string;
+  /**
+   * FEAT-0607 / FIX-0888 — "Sem aluguel" escolhido: não liga a nenhum aluguel, nem pela data.
+   * Nunca junto com `rentalId` (400). Omitido: o servidor resolve como acima.
+   */
+  noRental?: true;
 }
 
 export interface UpdateFineRequest {
@@ -106,6 +159,10 @@ export interface UpdateFineRequest {
   notes?: string | null;
   /** V123 — omitido: Locadora no create, mantém o gravado no update. */
   paidBy?: ExpensePaidBy;
+  /** FEAT-0592 — omitido mantém o vínculo; junto com `unlinkRental` o servidor devolve 400. */
+  rentalId?: string;
+  /** FEAT-0592 — `true` desfaz o vínculo com o aluguel. */
+  unlinkRental?: boolean;
 }
 
 export interface PayFineRequest {
@@ -116,7 +173,9 @@ export interface PayFineRequest {
 export interface FineFilters {
   vehicleId?: string;
   driverId?: string;
+  rentalId?: string;
   status?: FineStatus | '';
+  source?: FineSourceFilter | '';
   severity?: FineSeverity | '';
   from?: string;
   to?: string;

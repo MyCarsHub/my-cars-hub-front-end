@@ -214,10 +214,11 @@ export const VEHICLE_STATUS_FILTER_OPTIONS: FilterOption<VehicleStatus>[] = [
 // FineStatus and FineSeverity used to live in `types/fine.types.ts`; the
 // exports there are now `@deprecated` re-exports of these constants.
 
+// FEAT-0596 — rótulos da prancha aprovada (13/12): "Em aberto" e "Recorrida".
 export const FINE_STATUS_META: Record<FineStatus, StatusMeta> = {
-  PENDING: { label: 'Pendente', chip: 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200', color: '#f59e0b' },
+  PENDING: { label: 'Em aberto', chip: 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200', color: '#f59e0b' },
   PAID: { label: 'Paga', chip: 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200', color: '#10b981' },
-  CONTESTED: { label: 'Contestada', chip: 'bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300', color: '#3b82f6' },
+  CONTESTED: { label: 'Recorrida', chip: 'bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300', color: '#3b82f6' },
   CANCELED: { label: 'Cancelada', chip: 'bg-surface-strong text-fg-soft', color: '#6b7280' },
 };
 

@@ -27,6 +27,13 @@ export const CHARGES_FLEX_FEATURE = 'CHARGES_FLEX';
 export { COMPANY_ACHIEVEMENTS_FEATURE };
 
 /**
+ * Motorista independente (fase 1): a escolha "Dono de locadora ou Motorista" no primeiro
+ * acesso e o cadastro do motorista. O backend recusa o cadastro (403
+ * `INDEPENDENT_DRIVER_DISABLED`) para quem não está na lista.
+ */
+export const INDEPENDENT_DRIVER_FEATURE = 'INDEPENDENT_DRIVER';
+
+/**
  * Recursos liberados por conta, lidos do campo aditivo `features` de `GET /auth/me`.
  *
  * Fonte única para a interface decidir se mostra um recurso em liberação gradual. NÃO é a
@@ -56,6 +63,11 @@ export class FeatureFlagsService {
   /** Mesma regra do `chargesFlex`: só pela lista da conta, e nunca na sessão de suporte. */
   readonly companyAchievements = computed(
     () => !this.impersonation.active() && this.features().includes(COMPANY_ACHIEVEMENTS_FEATURE),
+  );
+
+  /** Mesma regra: só pela lista da conta, e nunca na sessão de suporte. */
+  readonly independentDriver = computed(
+    () => !this.impersonation.active() && this.features().includes(INDEPENDENT_DRIVER_FEATURE),
   );
 
   constructor() {

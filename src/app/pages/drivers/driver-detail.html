@@ -234,25 +234,7 @@
         (changed)="reload()"
       />
 
-      <!-- Endereço -->
-      <app-page-card title="Endereço">
-        <div class="p-4 sm:p-6 space-y-2">
-          @if (d.address; as address) {
-            <p class="text-fg break-words">
-              {{ address.street }}@if (address.number) {, {{ address.number }}}
-              @if (address.complement) { <span class="text-fg-subtle">— {{ address.complement }}</span> }
-            </p>
-            <p class="text-sm text-fg-muted">
-              {{ address.district }} · {{ address.city }}/{{ address.uf }}
-            </p>
-            <p class="text-xs text-fg-subtle tabular-nums">CEP {{ formatCep(address.cep) }}</p>
-          } @else {
-            <p class="text-sm text-fg-muted" data-testid="address-pending">
-              Aguardando o motorista completar o cadastro.
-            </p>
-          }
-        </div>
-      </app-page-card>
+      <app-driver-address-card [address]="d.address" />
 
       <!-- CNH -->
       <app-page-card title="Carteira de habilitação">
@@ -323,6 +305,9 @@
     <div class="mt-4 sm:mt-6">
       <app-driver-documents-card [driverId]="d.id" [isAppDriver]="d.isAppDriver" />
     </div>
+
+    <!-- FEAT-0596: as multas ligadas a ele, com o aluguel de cada uma. -->
+    <app-linked-fines-card class="mt-4 sm:mt-6" [driverId]="d.id" />
 
     <!-- Rental history -->
     <div class="mt-4 sm:mt-6">

@@ -5,7 +5,11 @@ import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from './auth.service';
-import { FEATURES_SESSION_KEY, FeatureFlagsService } from './feature-flags.service';
+import {
+  FEATURES_SESSION_KEY,
+  FeatureFlagsService,
+  INDEPENDENT_DRIVER_FEATURE,
+} from './feature-flags.service';
 import { ImpersonationService } from './impersonation.service';
 import { MeResponse } from '../types/me-response.type';
 
@@ -62,6 +66,35 @@ describe('FeatureFlagsService (CHARGES_FLEX)', () => {
     sessionStorage.setItem(FEATURES_SESSION_KEY, '[]');
     flags.refresh();
     expect(flags.chargesFlex()).toBe(false);
+  });
+});
+
+/** Motorista independente: a escolha do primeiro acesso só aparece com `INDEPENDENT_DRIVER`. */
+describe('FeatureFlagsService (INDEPENDENT_DRIVER)', () => {
+  const impersonating = signal(false);
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    impersonating.set(false);
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [{ provide: ImpersonationService, useValue: { active: impersonating, reset: vi.fn() } }],
+    });
+  });
+
+  afterEach(() => sessionStorage.clear());
+
+  it('desligada sem a chave, mesmo com outras', () => {
+    sessionStorage.setItem(FEATURES_SESSION_KEY, JSON.stringify(['CHARGES_FLEX']));
+    expect(TestBed.inject(FeatureFlagsService).independentDriver()).toBe(false);
+  });
+
+  it('ligada com a chave, e desligada na sessão de suporte', () => {
+    sessionStorage.setItem(FEATURES_SESSION_KEY, JSON.stringify([INDEPENDENT_DRIVER_FEATURE]));
+    const flags = TestBed.inject(FeatureFlagsService);
+    expect(flags.independentDriver()).toBe(true);
+    impersonating.set(true);
+    expect(flags.independentDriver()).toBe(false);
   });
 });
 

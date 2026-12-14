@@ -34,6 +34,8 @@ import {
   FineStatus,
 } from '../../types/fine.types';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
+import { FineOriginCard } from './fine-origin-card';
+import { FineLinksCard } from './fine-links-card';
 
 @Component({
   selector: 'app-fine-detail',
@@ -50,6 +52,8 @@ import { PersonNamePipe } from '../../pipes/person-name.pipe';
     VehicleSummaryChip,
     AlertBanner,
     PaidByBadge,
+    FineOriginCard,
+    FineLinksCard,
   ],
   templateUrl: './fine-detail.html',
   animations: [
