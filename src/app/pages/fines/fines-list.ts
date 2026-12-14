@@ -26,6 +26,7 @@ import {
 import { FilterButton, FilterSheet } from '../../components/core/filter-sheet/filter-sheet';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { isAutoFine } from '../../utils/fine-display';
+import { FinesKpis } from './fines-kpis';
 import { FineLookupCard } from './lookup/fine-lookup-card';
 import { VehicleFineLookupCard } from './lookup/vehicle-fine-lookup-card';
 import {
@@ -73,6 +74,7 @@ const DEFAULT_SORT = 'infraction_date_desc';
     FilterButton,
     FilterSheet,
     StatusChip,
+    FinesKpis,
     FineLookupCard,
     VehicleFineLookupCard,
   ],

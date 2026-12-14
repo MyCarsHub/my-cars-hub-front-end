@@ -59,6 +59,7 @@ describe('FinesList — menu de ações', () => {
             size: signal(20),
             total: signal(1),
             list: vi.fn().mockReturnValue(of({ content: [fine], totalElements: 1 })),
+            summary: () => throwError(() => new Error('off')),
             remove: removeSpy,
           },
         },
@@ -202,6 +203,21 @@ describe('FinesList — menu de ações', () => {
 
     const labels = Array.from(host.querySelectorAll('article span.uppercase')).map((e) => e.textContent?.trim());
     expect(labels).toEqual(expect.arrayContaining(['Valor', 'Gravidade', 'Infração', 'Vencimento']));
-    expect(host.querySelector('[class*="text-[10px]"], [class*="text-[11px]"]')).toBeNull();
+    // Só a Lista: os tiles do topo são o `app-kpi-card` compartilhado, como em Vistorias.
+    expect(host.querySelector('app-page-card [class*="text-[10px]"], app-page-card [class*="text-[11px]"]')).toBeNull();
+  });
+
+  it('FEAT-0652: uma coluna só, na ordem de Vistorias — números, cartão da busca, Lista', () => {
+    const fixture = TestBed.createComponent(FinesList);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const column = host.querySelector('app-fines-kpis')!.parentElement!;
+    expect(column.className).toContain('@container');
+    expect(column.className).not.toMatch(/lg:flex-row/);
+    const order = Array.from(column.children).map((c) => c.tagName.toLowerCase());
+    expect(order).toEqual(['app-fines-kpis', 'app-fine-lookup-card', 'app-page-card']);
+    // O resumo falhou neste teste: os tiles ficam em "—" e a lista segue.
+    expect(host.querySelector('[data-kpi="open"]')?.textContent).toContain('—');
+    expect(host.querySelectorAll('article').length).toBe(1);
   });
 });

@@ -66,10 +66,6 @@ export function planTitle(settings: FineLookupSettings): string {
   return `${FREQUENCY_NAME[settings.effectiveFrequency]}, em todos os carros com RENAVAM`;
 }
 
-export function planHint(settings: FineLookupSettings): string {
-  return settings.effectiveFrequency === 'MONTHLY' ? 'Incluída no seu plano' : 'Extra por carro alugado no mês';
-}
-
 /** "R$ 50,00 por mês" — o limite de gasto do "Buscar agora", em Avançado. */
 export function capSummary(cents: number): string {
   return `Limite de gasto do Buscar agora: ${brlFromCents(cents)} por mês`;

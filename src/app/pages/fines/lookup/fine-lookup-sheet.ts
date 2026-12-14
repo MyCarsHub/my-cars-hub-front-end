@@ -13,6 +13,8 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
+import { KvList } from '../../../components/core/kv-list/kv-list';
+import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import { parseApiError } from '../../../services/api-error';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { FineLookupSettingsService } from '../../../services/fine-lookup-settings.service';
@@ -23,13 +25,15 @@ import {
   FineLookupFrequency,
   FineLookupSettings,
 } from '../../../types/fine-lookup-settings.types';
+import { FineLookupUsage } from '../../../types/fine-lookup.types';
 import { brlFromCents } from '../../../utils/fine-display';
 import { formatPtBrMoney, parsePtBrMoneyCents } from '../../../utils/ptbr-number';
 import { FineLookupAdvanced } from './fine-lookup-advanced';
-import { previousMonthName } from './fine-lookup-usage-copy';
+import { lastCheckRow, previousMonthName, spendRow } from './fine-lookup-usage-copy';
 import {
   FREQUENCY_NAME,
   LOOKUP_DISABLED_NOTE,
+  LOOKUP_SOURCE_NOTE,
   estimateNote,
   frequencyHint,
   paidBlockedNote,
@@ -59,7 +63,10 @@ const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
 @Component({
   selector: 'app-fine-lookup-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, RouterLink, FineLookupAdvanced],
+  imports: [BottomSheet, RouterLink, FineLookupAdvanced, KvList, StatusChip],
+  styles: `
+    [appKvList] dt small { display: block; font-size: 14px; color: var(--color-fg-subtle); margin-top: 2px; }
+  `,
   template: `
     <app-bottom-sheet
       #sheetRef
@@ -135,6 +142,38 @@ const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
 
         <p class="text-sm text-fg-muted" data-lookup-estimate>{{ estimate() }}</p>
 
+        <!-- FEAT-0652: a última conferência e o gasto do mês saíram do cartão e moram aqui. -->
+        @if (usageRows(); as rows) {
+          <dl appKvList flush data-lookup-usage>
+            @if (rows.last; as last) {
+              <div data-lookup-last>
+                <dt>Última conferência<small>{{ last.detail }}</small></dt>
+                <dd>{{ last.value }}</dd>
+              </div>
+            }
+            <div data-lookup-spend>
+              <dt>{{ rows.spend.title }}<small>{{ rows.spend.detail }}</small></dt>
+              <dd class="flex flex-col items-end gap-1">
+                <span>{{ rows.spend.value }}</span>
+                @if (rows.spend.state === 'near') {
+                  <app-status-chip size="sm" tone="amber" data-spend-chip>Perto do limite</app-status-chip>
+                } @else if (rows.spend.state === 'reached') {
+                  <app-status-chip size="sm" tone="red" data-spend-chip>Limite atingido</app-status-chip>
+                }
+              </dd>
+            </div>
+          </dl>
+          <button
+            type="button"
+            data-lookup-usage-open
+            aria-haspopup="dialog"
+            class="inline-flex items-center min-h-[44px] -mt-2 text-sm font-semibold text-primary-700 dark:text-primary-300
+                   underline underline-offset-[3px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded"
+            [disabled]="saving()"
+            (click)="openUsage()"
+          >Ver buscas do mês</button>
+        }
+
         <app-fine-lookup-advanced
           [capCents]="current().manualCapCents"
           [maxCents]="current().manualCapMaxCents"
@@ -147,6 +186,8 @@ const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
         @if (formError(); as err) {
           <p class="text-sm text-red-700 dark:text-red-300" role="alert">{{ err }}</p>
         }
+
+        <p class="text-sm text-fg-subtle" data-lookup-source>{{ sourceNote }}</p>
       </div>
 
       <div sheetFooter class="flex items-center justify-between gap-2 pt-2">
@@ -184,11 +225,15 @@ export class FineLookupSheet implements OnInit {
   readonly settings = input.required<FineLookupSettings>();
   /** "Mudar o limite" abre a folha já com Avançado aberto. */
   readonly startAdvanced = input(false);
+  /** Uso do mês (FEAT-0652): última conferência e gasto. Sem ele, as linhas não aparecem. */
+  readonly usage = input<FineLookupUsage | null>(null);
   /** Gravou: a resposta do PUT é o novo estado. */
   readonly saved = output<FineLookupSettings>();
   /** Releu depois de uma recusa: o estado do servidor mudou. */
   readonly refreshed = output<FineLookupSettings>();
   readonly closed = output<void>();
+  /** "Ver buscas do mês": quem usa fecha esta folha e abre a de uso (FEAT-0652). */
+  readonly usageRequested = output<void>();
 
   private readonly sheet = viewChild.required<BottomSheet>('sheetRef');
 
@@ -202,6 +247,13 @@ export class FineLookupSheet implements OnInit {
   protected readonly frequencyError = signal<string | null>(null);
   protected readonly capError = signal<string | null>(null);
   protected readonly formError = signal<string | null>(null);
+
+  protected readonly sourceNote = LOOKUP_SOURCE_NOTE;
+
+  protected readonly usageRows = computed(() => {
+    const u = this.usage();
+    return u ? { last: lastCheckRow(u), spend: spendRow(u) } : null;
+  });
 
   protected readonly advancedOpen = signal(false);
   protected readonly capText = signal('');
@@ -257,6 +309,11 @@ export class FineLookupSheet implements OnInit {
   protected readonly replacesPaid = computed(
     () => this.paidBlocked() && this.current().frequency !== 'MONTHLY' && this.choice() === 'MONTHLY',
   );
+
+  protected openUsage(): void {
+    this.usageRequested.emit();
+    this.sheet().requestClose();
+  }
 
   protected choose(value: FineLookupFrequency): void {
     this.picked.set(value);

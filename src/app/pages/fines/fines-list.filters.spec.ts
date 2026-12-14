@@ -62,6 +62,7 @@ describe('FinesList — chips de status, folha Filtros e origem (FEAT-0596)', ()
             size: signal(20),
             total: signal(2),
             list,
+            summary: () => throwError(() => new Error('off')),
             remove: vi.fn(),
           },
         },

@@ -56,15 +56,6 @@ function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** Cartão da página: "Última conferência: 02/12" / "25 carros · 1 multa nova · Próxima: 02/01". */
-export function companyLastLine(usage: FineLookupUsage): { title: string; detail: string } | null {
-  const next = usage.nextPassAt ? `Próxima: ${dayMonth(usage.nextPassAt)}` : null;
-  if (!usage.lastRun) return next ? { title: 'Ainda sem conferência', detail: next } : null;
-  const cars = usage.vehiclesChecked === 1 ? '1 carro' : `${usage.vehiclesChecked} carros`;
-  const parts = [cars, newFinesText(usage.newFines), next].filter((p): p is string => !!p);
-  return { title: `Última conferência: ${dayMonth(usage.lastRun.date)}`, detail: parts.join(' · ') };
-}
-
 /** O resultado de uma consulta de um carro, numa palavra ou duas. */
 export function runResultText(run: FineLookupRun): string {
   if (run.finesCreated > 0) return capitalize(newFinesText(run.finesCreated));
@@ -109,13 +100,6 @@ export function lookupsText(n: number): string {
   return n === 1 ? '1 busca' : `${n} buscas`;
 }
 
-/** "R$ 8,70 de R$ 50,00 · 3 buscas", ou "· volta em 01/01" com o limite atingido. */
-export function spendDetail(usage: FineLookupUsage): string {
-  const base = `${brlFromCents(usage.manualSpentCents)} de ${brlFromCents(usage.manualCapCents)}`;
-  if (spendState(usage) === 'reached') return `${base} · volta em ${renewsOn(usage.month)}`;
-  return `${base} · ${lookupsText(billedLookups(usage))}`;
-}
-
 /** A frase única de limite (FEAT-0617, critério 6; motivo e data do FEAT-0629). */
 export function limitSentence(
   reason: FineLookupLimitReason,
@@ -128,4 +112,44 @@ export function limitSentence(
   const of = month ? ` de ${monthName(month)}` : ' do mês';
   const owner = isOwner ? '' : ' Só o dono da conta pode mudar o limite.';
   return `O limite de gasto${of} acabou.${back}${owner}`;
+}
+
+/**
+ * FEAT-0652 — linha única do cartão "Busca de multas": "Mensal, em todos os carros com
+ * RENAVAM · Próxima: 02/01". Sem o uso (leitura falhou), sai sem a próxima.
+ */
+export function companySummaryLine(plan: string, usage: FineLookupUsage | null): string {
+  const next = usage?.nextPassAt ? `Próxima: ${dayMonth(usage.nextPassAt)}` : null;
+  return next ? `${plan} · ${next}` : plan;
+}
+
+/** FEAT-0652 — linha única do "Busca deste carro": "Última conferência: 02/12 · Nenhuma multa nova · Próxima: 02/01". */
+export function vehicleSummaryLine(run: FineLookupRun | null, nextPassAt: string | null): string {
+  const line = vehicleLastLine(run, nextPassAt);
+  return line ? `${line.title} · ${line.detail}` : 'Ainda sem conferência';
+}
+
+/** FEAT-0652 — "Última conferência" dentro da folha: data à direita, "25 carros · 1 multa nova" embaixo. */
+export function lastCheckRow(usage: FineLookupUsage): { value: string; detail: string } | null {
+  if (!usage.lastRun) return null;
+  const cars = usage.vehiclesChecked === 1 ? '1 carro' : `${usage.vehiclesChecked} carros`;
+  return { value: dayMonth(usage.lastRun.date), detail: `${cars} · ${newFinesText(usage.newFines)}` };
+}
+
+/** FEAT-0652 — "Gasto com buscas em dezembro" dentro da folha: "R$ 8,70 de R$ 50,00". */
+export function spendRow(usage: FineLookupUsage): {
+  title: string;
+  detail: string;
+  value: string;
+  state: SpendState;
+} {
+  const n = billedLookups(usage);
+  const state = spendState(usage);
+  const runs = n === 0 ? 'Nenhuma busca com Buscar agora' : `${lookupsText(n)} com Buscar agora`;
+  return {
+    title: `Gasto com buscas em ${monthName(usage.month)}`,
+    detail: state === 'reached' ? `${runs} · Volta em ${renewsOn(usage.month)}` : runs,
+    value: `${brlFromCents(usage.manualSpentCents)} de ${brlFromCents(usage.manualCapCents)}`,
+    state,
+  };
 }
