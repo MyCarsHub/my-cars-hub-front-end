@@ -246,7 +246,7 @@ describe('FineForm — aluguel e motorista ligados (FEAT-0596)', () => {
 
     expect(api().form.controls['rentalId'].value).toBe('rent-a');
     const origin = fixture.nativeElement.querySelector('[data-fine-origin-card]') as HTMLElement;
-    expect(origin.textContent).toContain('Consulta automática');
+    expect(origin.textContent).toContain('Busca de multas');
     expect(origin.textContent).toContain('S012345678');
     expect(origin.textContent).toContain('DER-SP');
     // Campos do provedor não viram input: não há campo editável para eles.

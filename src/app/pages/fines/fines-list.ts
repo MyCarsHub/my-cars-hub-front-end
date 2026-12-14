@@ -27,6 +27,7 @@ import { FilterButton, FilterSheet } from '../../components/core/filter-sheet/fi
 import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { isAutoFine } from '../../utils/fine-display';
 import { FineLookupCard } from './lookup/fine-lookup-card';
+import { VehicleFineLookupCard } from './lookup/vehicle-fine-lookup-card';
 import {
   FINE_SEVERITY_OPTIONS,
   FINE_SORT_OPTIONS,
@@ -73,6 +74,7 @@ const DEFAULT_SORT = 'infraction_date_desc';
     FilterSheet,
     StatusChip,
     FineLookupCard,
+    VehicleFineLookupCard,
   ],
   templateUrl: './fines-list.html',
 })
@@ -203,6 +205,11 @@ export class FinesList implements OnInit {
 
   protected next(): void {
     if (this.page() + 1 < this.totalPages()) this.reload(this.page() + 1);
+  }
+
+  /** "Buscar agora" trouxe resultado: a lista do carro relê a página em que está. */
+  protected onLookupSearched(): void {
+    this.reload(this.page());
   }
 
   private reload(page: number): void {

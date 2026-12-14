@@ -11,17 +11,17 @@ export function isAutoFine(fine: Pick<FineLinkedFields, 'source'>): boolean {
   return !!source && source !== 'MANUAL';
 }
 
-/** "Consulta automática" ou "Cadastro manual". */
+/** "Busca de multas" ou "Cadastro manual" (vocabulário do dono, FEAT-0617). */
 export function fineSourceLabel(fine: Pick<FineLinkedFields, 'source'>): string {
-  return isAutoFine(fine) ? 'Consulta automática' : 'Cadastro manual';
+  return isAutoFine(fine) ? 'Busca de multas' : 'Cadastro manual';
 }
 
 /**
- * De onde o provedor tirou a multa. Direct Data consulta a base nacional (SERPRO); um
+ * De onde o provedor tirou a multa. Direct Data consulta o sistema nacional; um
  * provedor ainda sem rótulo aparece pelo id, para a tela não mentir a fonte.
  */
 export function fineProviderBase(source: string | null | undefined): string {
-  if (source === 'DIRECTD') return 'base nacional (SERPRO)';
+  if (source === 'DIRECTD') return 'sistema nacional';
   return source ?? '';
 }
 

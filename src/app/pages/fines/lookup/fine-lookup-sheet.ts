@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  OnInit,
   computed,
   inject,
   input,
@@ -10,10 +11,12 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
 import { parseApiError } from '../../../services/api-error';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { FineLookupSettingsService } from '../../../services/fine-lookup-settings.service';
+import { rentedLastMonth } from '../../../types/fine-lookup-pending-fields';
 import {
   FINES_LOOKUP_DISABLED,
   FINES_PAID_FREQUENCY_UNAVAILABLE,
@@ -21,13 +24,15 @@ import {
   FineLookupSettings,
 } from '../../../types/fine-lookup-settings.types';
 import { brlFromCents } from '../../../utils/fine-display';
-import { applyPtBrMoneyMask } from '../../../utils/ptbr-money-mask';
 import { formatPtBrMoney, parsePtBrMoneyCents } from '../../../utils/ptbr-number';
+import { FineLookupAdvanced } from './fine-lookup-advanced';
+import { previousMonthName } from './fine-lookup-usage-copy';
 import {
   FREQUENCY_NAME,
   LOOKUP_DISABLED_NOTE,
+  estimateNote,
   frequencyHint,
-  unavailableReasonText,
+  paidBlockedNote,
 } from './fine-lookup-copy';
 
 interface FrequencyOption {
@@ -40,34 +45,32 @@ interface FrequencyOption {
 const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
 
 /**
- * FEAT-0597 — folha "Frequência da consulta" (canvas "Multas automáticas", prancha 2), só
- * do dono. Mesmos cartões de rádio do formulário do veículo; teto das consultas avulsas no
- * mesmo PUT (o backend não aceita edição parcial).
+ * FEAT-0617 — folha "Com que frequência buscar" (canvas "Multas automáticas", Fase 2,
+ * pranchas 10, 14 e 16), só do dono. Cada opção paga mostra o total estimado do mês em reais
+ * com a contagem de carros alugados no mês passado (FEAT-0616, campo ainda opcional); sem a
+ * contagem, mostra o preço por carro. O limite de gasto do "Buscar agora" fica em "Avançado",
+ * no fim da folha, já preenchido; o PUT leva frequência e limite juntos (sem edição parcial).
  *
- * Quinzenal e semanal ficam apagados quando a consulta está desligada (`lookupEnabled`) ou
- * o extra está indisponível no billing; o motivo aparece em texto (só o dono o recebe). Se o
- * servidor recusar mesmo assim (400 FINES_PAID_FREQUENCY_UNAVAILABLE / FINES_LOOKUP_DISABLED,
- * estado mudou entre a leitura e o clique), a folha mostra a frase, relê a configuração e
- * volta a escolha para o mensal.
- *
- * Fora daqui, por falta de dado no backend: a estimativa "Rodaram em novembro · a mais por
- * mês" da prancha 2.
+ * Quinzenal e semanal apagados quando a busca está desligada ou o extra está indisponível no
+ * billing: uma de duas frases (teste grátis, ou "assinatura mensal no cartão em dia" com o
+ * botão "Ver assinatura"). Se o servidor recusar mesmo assim, a folha mostra a frase, relê a
+ * configuração e volta a escolha para o mensal.
  */
 @Component({
   selector: 'app-fine-lookup-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet],
+  imports: [BottomSheet, RouterLink, FineLookupAdvanced],
   template: `
     <app-bottom-sheet
       #sheetRef
-      title="Frequência da consulta"
-      subtitle="Vale para a frota toda. Só entra na fatura o carro que rodou no mês: alugado ou devolvido."
+      title="Com que frequência buscar"
+      subtitle="Vale para a frota toda. Você só paga pelos carros que estiveram alugados no mês."
       [busy]="saving()"
       (closed)="closed.emit()"
     >
-      <div class="space-y-5">
+      <div class="space-y-4">
         <fieldset>
-          <legend class="sr-only">Frequência da consulta</legend>
+          <legend class="sr-only">Com que frequência buscar</legend>
           <div class="grid grid-cols-1 gap-2">
             @for (opt of options(); track opt.value) {
               @let selected = choice() === opt.value;
@@ -86,7 +89,7 @@ const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
                   [value]="opt.value"
                   [checked]="selected"
                   [disabled]="opt.disabled || saving()"
-                  [attr.aria-describedby]="opt.disabled && blockedNote() ? 'fine-lookup-blocked' : null"
+                  [attr.aria-describedby]="opt.disabled && blocked() ? 'fine-lookup-blocked' : null"
                   (change)="choose(opt.value)"
                 />
                 <span
@@ -100,15 +103,23 @@ const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
                 </span>
                 <span class="min-w-0">
                   <span class="block text-base">{{ opt.label }}</span>
-                  <span class="block text-[13px] text-fg-subtle mt-0.5">{{ opt.hint }}</span>
+                  <span class="block text-sm text-fg-subtle mt-0.5">{{ opt.hint }}</span>
                 </span>
               </label>
             }
           </div>
-          @if (blockedNote(); as note) {
-            <p id="fine-lookup-blocked" class="mt-2 text-sm text-fg-muted" data-lookup-blocked>
-              {{ note }}
-            </p>
+          @if (blocked(); as note) {
+            <div id="fine-lookup-blocked" class="mt-2 text-sm text-fg-muted" data-lookup-blocked>
+              <p>{{ note.text }}</p>
+              @if (note.toBilling) {
+                <a
+                  routerLink="/billing"
+                  data-lookup-billing
+                  class="inline-flex items-center min-h-[44px] font-semibold text-primary-700 dark:text-primary-300
+                         focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded"
+                >Ver assinatura</a>
+              }
+            </div>
           }
           @if (replacesPaid()) {
             <p class="mt-2 text-sm text-fg-body" role="status" data-replaces-paid>
@@ -122,36 +133,16 @@ const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
           }
         </fieldset>
 
-        <div>
-          <label for="fine-lookup-cap" class="block text-sm font-medium text-fg-soft mb-1.5">
-            Teto de consultas avulsas por mês
-          </label>
-          <div
-            class="flex items-center gap-2 min-h-[50px] px-4 rounded-xl border bg-surface-muted
-                   focus-within:ring-2 focus-within:ring-primary-600"
-            [class]="capError() ? 'border-red-500' : 'border-edge-field'"
-          >
-            <span class="text-base text-fg-subtle" aria-hidden="true">R$</span>
-            <input
-              id="fine-lookup-cap"
-              type="text"
-              inputmode="decimal"
-              autocomplete="off"
-              class="w-full min-w-0 bg-transparent text-base text-fg-body outline-none"
-              [value]="capText()"
-              [disabled]="saving()"
-              [attr.aria-invalid]="capError() ? 'true' : null"
-              aria-describedby="fine-lookup-cap-hint"
-              (input)="onCapInput($event)"
-            />
-          </div>
-          <p id="fine-lookup-cap-hint" class="mt-1.5 text-[13px] text-fg-subtle">{{ capHint() }}</p>
-          @if (capError(); as err) {
-            <p class="mt-1 text-sm text-red-700 dark:text-red-300" role="alert" data-cap-error>
-              {{ err }}
-            </p>
-          }
-        </div>
+        <p class="text-sm text-fg-muted" data-lookup-estimate>{{ estimate() }}</p>
+
+        <app-fine-lookup-advanced
+          [capCents]="current().manualCapCents"
+          [maxCents]="current().manualCapMaxCents"
+          [disabled]="saving()"
+          [error]="capError()"
+          [(open)]="advancedOpen"
+          [(text)]="capText"
+        />
 
         @if (formError(); as err) {
           <p class="text-sm text-red-700 dark:text-red-300" role="alert">{{ err }}</p>
@@ -185,12 +176,14 @@ const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
     </app-bottom-sheet>
   `,
 })
-export class FineLookupSheet {
+export class FineLookupSheet implements OnInit {
   private readonly service = inject(FineLookupSettingsService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly settings = input.required<FineLookupSettings>();
+  /** "Mudar o limite" abre a folha já com Avançado aberto. */
+  readonly startAdvanced = input(false);
   /** Gravou: a resposta do PUT é o novo estado. */
   readonly saved = output<FineLookupSettings>();
   /** Releu depois de uma recusa: o estado do servidor mudou. */
@@ -201,17 +194,25 @@ export class FineLookupSheet {
 
   /** A configuração mais recente que a folha conhece (a de entrada, ou a relida). */
   private readonly latest = signal<FineLookupSettings | null>(null);
-  private readonly current = computed(() => this.latest() ?? this.settings());
+  protected readonly current = computed(() => this.latest() ?? this.settings());
 
   private readonly picked = signal<FineLookupFrequency | null>(null);
-  private readonly capEdited = signal<string | null>(null);
 
   protected readonly saving = signal(false);
   protected readonly frequencyError = signal<string | null>(null);
   protected readonly capError = signal<string | null>(null);
   protected readonly formError = signal<string | null>(null);
 
-  /** Pagas apagadas: consulta desligada ou extra indisponível no billing. */
+  protected readonly advancedOpen = signal(false);
+  protected readonly capText = signal('');
+
+  /** O primeiro valor do campo e o Avançado aberto saem do primeiro estado, uma vez só. */
+  ngOnInit(): void {
+    this.capText.set(formatPtBrMoney(this.settings().manualCapCents));
+    this.advancedOpen.set(this.startAdvanced());
+  }
+
+  /** Pagas apagadas: busca desligada ou extra indisponível no billing. */
   protected readonly paidBlocked = computed(() => {
     const s = this.current();
     return !s.lookupEnabled || !s.paidFrequenciesAvailable;
@@ -225,22 +226,27 @@ export class FineLookupSheet {
     return this.paidBlocked() ? 'MONTHLY' : s.frequency;
   });
 
+  private readonly rented = computed(() => rentedLastMonth(this.current()));
+
   protected readonly options = computed<FrequencyOption[]>(() => {
     const s = this.current();
     const blocked = this.paidBlocked();
+    const rented = this.rented();
     return ORDER.map((value) => ({
       value,
       label: FREQUENCY_NAME[value],
-      hint: frequencyHint(value, s),
+      hint: frequencyHint(value, s, rented),
       disabled: value !== 'MONTHLY' && blocked,
     }));
   });
 
-  /** Por que as pagas estão apagadas: consulta desligada vence o motivo do billing. */
-  protected readonly blockedNote = computed(() => {
+  protected readonly estimate = computed(() => estimateNote(this.rented(), lastMonthName()));
+
+  /** Por que as pagas estão apagadas: busca desligada vence o motivo do billing. */
+  protected readonly blocked = computed(() => {
     const s = this.current();
-    if (!s.lookupEnabled) return LOOKUP_DISABLED_NOTE;
-    if (!s.paidFrequenciesAvailable) return unavailableReasonText(s.unavailableReason);
+    if (!s.lookupEnabled) return { text: LOOKUP_DISABLED_NOTE, toBilling: false };
+    if (!s.paidFrequenciesAvailable) return paidBlockedNote(s.unavailableReason);
     return null;
   });
 
@@ -252,39 +258,24 @@ export class FineLookupSheet {
     () => this.paidBlocked() && this.current().frequency !== 'MONTHLY' && this.choice() === 'MONTHLY',
   );
 
-  protected readonly capText = computed(
-    () => this.capEdited() ?? formatPtBrMoney(this.current().manualCapCents),
-  );
-
-  protected readonly capHint = computed(
-    () =>
-      // O aviso de uso e o limite por carro não vêm na resposta: a frase não cita número.
-      `Até ${brlFromCents(this.current().manualCapMaxCents)}. Avisamos quando o uso chegar perto do teto. ` +
-      'Cada carro também tem um limite de consultas avulsas por mês.',
-  );
-
   protected choose(value: FineLookupFrequency): void {
     this.picked.set(value);
     this.frequencyError.set(null);
   }
 
-  protected onCapInput(event: Event): void {
-    const result = applyPtBrMoneyMask(event, this.capText());
-    this.capEdited.set(result.value);
-    this.capError.set(null);
-  }
-
   protected save(): void {
     const max = this.current().manualCapMaxCents;
     const cap = parsePtBrMoneyCents(this.capText()).scaled;
-    if (cap === null) {
-      this.capError.set('Informe o teto em reais, por exemplo 50,00.');
+    if (cap === null || cap > max) {
+      this.advancedOpen.set(true);
+      this.capError.set(
+        cap === null
+          ? 'Informe o limite em reais, por exemplo 50,00.'
+          : `O limite é de no máximo ${brlFromCents(max)}.`,
+      );
       return;
     }
-    if (cap > max) {
-      this.capError.set(`O teto é de no máximo ${brlFromCents(max)}.`);
-      return;
-    }
+    this.capError.set(null);
     this.saving.set(true);
     this.formError.set(null);
     this.service
@@ -314,10 +305,11 @@ export class FineLookupSheet {
       const capMessage = parsed.fieldErrors['manualCapCents'];
       if (capMessage) {
         this.apiErrors.claim(err);
+        this.advancedOpen.set(true);
         this.capError.set(capMessage);
         return;
       }
-      this.formError.set(this.apiErrors.messageFor(err, 'Não foi possível salvar a consulta automática.'));
+      this.formError.set(this.apiErrors.messageFor(err, 'Não foi possível salvar a busca de multas.'));
     }
     // 401/403/5xx: o interceptor mostra o toast; a folha fica aberta para tentar de novo.
   }
@@ -332,7 +324,13 @@ export class FineLookupSheet {
           this.refreshed.emit(fresh);
         },
         error: () =>
-          this.formError.set('Não foi possível reler a consulta automática. Feche a folha e tente de novo.'),
+          this.formError.set('Não foi possível reler a busca de multas. Feche a folha e tente de novo.'),
       });
   }
+}
+
+/** "novembro": o mês passado, de onde sai a contagem da estimativa (FEAT-0616). */
+function lastMonthName(): string {
+  const today = new Date();
+  return previousMonthName(`${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`);
 }

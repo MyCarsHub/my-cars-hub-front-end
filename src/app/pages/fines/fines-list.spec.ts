@@ -194,4 +194,14 @@ describe('FinesList — menu de ações', () => {
     expect(host.querySelectorAll('article span.text-fg-subtle').length).toBeGreaterThan(0);
     expect(host.querySelector('.text-fg-faint')).toBeNull();
   });
+
+  it('rótulos Valor, Gravidade, Infração, Vencimento e os selos ficam em 12 px ou mais (FEAT-0626)', () => {
+    const fixture = TestBed.createComponent(FinesList);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    const labels = Array.from(host.querySelectorAll('article span.uppercase')).map((e) => e.textContent?.trim());
+    expect(labels).toEqual(expect.arrayContaining(['Valor', 'Gravidade', 'Infração', 'Vencimento']));
+    expect(host.querySelector('[class*="text-[10px]"], [class*="text-[11px]"]')).toBeNull();
+  });
 });

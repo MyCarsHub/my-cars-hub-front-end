@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { of, throwError } from 'rxjs';
+import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FineLookupSheet } from './fine-lookup-sheet';
@@ -30,7 +31,7 @@ class Host {
   refreshed: FineLookupSettings | null = null;
 }
 
-/** FEAT-0597 — folha "Frequência da consulta" (canvas 2). */
+/** FEAT-0597 + FEAT-0617 — folha "Com que frequência buscar" (canvas Fase 2). */
 describe('FineLookupSheet', () => {
   let update: ReturnType<typeof vi.fn>;
   let get: ReturnType<typeof vi.fn>;
@@ -44,7 +45,7 @@ describe('FineLookupSheet', () => {
     get = vi.fn(() => of(lookupSettings({ paidFrequenciesAvailable: false, unavailableReason: 'PAST_DUE' })));
     TestBed.configureTestingModule({
       imports: [Host],
-      providers: [provideNoopAnimations(), { provide: FineLookupSettingsService, useValue: { update, get } }],
+      providers: [provideNoopAnimations(), provideRouter([]), { provide: FineLookupSettingsService, useValue: { update, get } }],
     });
   });
 
@@ -57,44 +58,81 @@ describe('FineLookupSheet', () => {
     const el = fixture.nativeElement as HTMLElement;
     const radio = (v: string) =>
       el.querySelector<HTMLInputElement>(`[data-frequency-option="${v}"] input[type="radio"]`)!;
-    const cap = el.querySelector<HTMLInputElement>('#fine-lookup-cap')!;
     const save = () => {
       el.querySelector<HTMLButtonElement>('[data-lookup-save]')!.click();
       fixture.detectChanges();
     };
-    return { fixture, el, radio, cap, save };
+    return { fixture, el, radio, save };
   }
 
-  it('três opções com os preços do backend; teto atual no campo', () => {
-    const { el, cap } = render();
-    expect(el.querySelector('[data-frequency-option="MONTHLY"]')?.textContent).toContain('Incluso no plano');
-    expect(el.querySelector('[data-frequency-option="BIWEEKLY"]')?.textContent).toMatch(/\+ R\$\s2,90 por carro/);
-    expect(el.querySelector('[data-frequency-option="WEEKLY"]')?.textContent).toMatch(/\+ R\$\s3,90 por carro/);
-    expect(cap.value).toBe('50,00');
-    expect(el.textContent).toContain('Avisamos quando o uso chegar perto do teto');
-    expect(el.textContent).not.toMatch(/80%|5 avulsas/);
-    expect(el.querySelector('[data-replaces-paid]')).toBeNull();
+  it('três opções; sem a contagem (FEAT-0616), o preço por carro alugado; Avançado fechado', () => {
+    const { el } = render();
+    expect(el.textContent).toContain('Com que frequência buscar');
+    expect(el.textContent).toContain('Você só paga pelos carros que estiveram alugados no mês.');
+    expect(el.querySelector('[data-frequency-option="MONTHLY"]')?.textContent).toContain('Incluída no plano · 1 vez por mês');
+    expect(el.querySelector('[data-frequency-option="BIWEEKLY"]')?.textContent).toMatch(/R\$\s2,90 por carro alugado no mês/);
+    expect(el.querySelector('[data-lookup-estimate]')?.textContent).toContain(
+      'E mais uma busca uns 30 dias depois de cada devolução, sem custo.',
+    );
+    expect(el.querySelector('[data-lookup-advanced]')?.textContent).toMatch(
+      /Limite de gasto do Buscar agora: R\$\s50,00 por mês/,
+    );
+    expect(el.querySelector('#fine-lookup-cap')).toBeNull();
+    expect(el.textContent).not.toMatch(/[Tt]eto|avulsa|SERPRO|limite por carro|rodou/);
   });
 
-  it('salva a frequência escolhida e o teto em centavos', () => {
-    const { fixture, radio, cap, save } = render();
+  it('com a contagem (FEAT-0616): total estimado do mês em reais e a conta feita', () => {
+    const { el } = render({ ...lookupSettings(), vehiclesRanLastMonth: 12 } as FineLookupSettings);
+    expect(el.querySelector('[data-frequency-option="BIWEEKLY"]')?.textContent).toMatch(/Cerca de R\$\s34,80 a mais por mês/);
+    expect(el.querySelector('[data-frequency-option="WEEKLY"]')?.textContent).toMatch(/Cerca de R\$\s46,80 a mais por mês/);
+    expect(el.querySelector('[data-lookup-estimate]')?.textContent).toMatch(/Conta feita com os 12 carros alugados em \S+\./);
+  });
+
+  it('Avançado: abre o limite já preenchido; salva frequência e limite em centavos', () => {
+    const { fixture, el, radio, save } = render();
+    el.querySelector<HTMLButtonElement>('[data-lookup-advanced]')!.click();
+    fixture.detectChanges();
+    const cap = el.querySelector<HTMLInputElement>('#fine-lookup-cap')!;
+    expect(cap.value).toBe('50,00');
+    expect(cap.className).toContain('text-base');
+    expect(el.querySelector('[data-cap-hint]')?.textContent).toMatch(/Pode ir até R\$\s200,00\./);
     radio('WEEKLY').click();
     cap.value = '80,00';
     cap.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     save();
     expect(update).toHaveBeenCalledWith({ frequency: 'WEEKLY', manualCapCents: 8000 });
-    expect(fixture.componentInstance.saved?.frequency).toBe('WEEKLY');
   });
 
-  it('teto acima do máximo não sai do cliente', () => {
-    const { fixture, el, cap, save } = render();
+  it('limite acima do máximo não sai do cliente e abre Avançado com a frase', () => {
+    const { fixture, el, save } = render();
+    el.querySelector<HTMLButtonElement>('[data-lookup-advanced]')!.click();
+    fixture.detectChanges();
+    const cap = el.querySelector<HTMLInputElement>('#fine-lookup-cap')!;
     cap.value = '250,00';
     cap.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     save();
     expect(update).not.toHaveBeenCalled();
     expect(el.querySelector('[data-cap-error]')?.textContent).toMatch(/no máximo R\$\s200,00/);
+  });
+
+  it('sem mexer em Avançado: reenvia o limite gravado', () => {
+    const { fixture, radio, save } = render(lookupSettings({ manualCapCents: 8000 }));
+    radio('WEEKLY').click();
+    fixture.detectChanges();
+    save();
+    expect(update).toHaveBeenCalledWith({ frequency: 'WEEKLY', manualCapCents: 8000 });
+    expect(fixture.componentInstance.saved?.frequency).toBe('WEEKLY');
+  });
+
+  it('as 9 razões viram 2: atraso leva à Assinatura', () => {
+    const { el } = render(lookupSettings({ paidFrequenciesAvailable: false, unavailableReason: 'PAST_DUE' }));
+    const note = el.querySelector('[data-lookup-blocked]');
+    expect(note?.textContent).toContain(
+      'Quinzenal e semanal ficam disponíveis com a assinatura mensal no cartão em dia.',
+    );
+    expect(note?.querySelector('[data-lookup-billing]')?.getAttribute('href')).toBe('/billing');
   });
 
   it('extra indisponível: pagas apagadas, mensal marcado e o motivo para o dono', () => {
@@ -104,7 +142,8 @@ describe('FineLookupSheet', () => {
     expect(radio('BIWEEKLY').disabled).toBe(true);
     expect(radio('WEEKLY').disabled).toBe(true);
     expect(radio('MONTHLY').checked).toBe(true);
-    expect(el.querySelector('[data-lookup-blocked]')?.textContent).toContain('teste grátis');
+    expect(el.querySelector('[data-lookup-blocked]')?.textContent?.trim()).toBe('No teste grátis, só o mensal.');
+    expect(el.querySelector('[data-lookup-billing]')).toBeNull();
   });
 
   it('paga gravada e apagada: avisa que salvar volta para Mensal e manda MONTHLY', () => {
@@ -133,7 +172,7 @@ describe('FineLookupSheet', () => {
     radio('WEEKLY').click();
     fixture.detectChanges();
     save();
-    expect(el.textContent).toContain('Não foi possível reler a consulta automática.');
+    expect(el.textContent).toContain('Não foi possível reler a busca de multas.');
     expect(fixture.componentInstance.refreshed).toBeNull();
   });
 

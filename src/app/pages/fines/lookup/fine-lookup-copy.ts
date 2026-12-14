@@ -6,8 +6,9 @@ import {
 } from '../../../types/fine-lookup-settings.types';
 
 /**
- * FEAT-0597 — textos da consulta automática de multas (canvas "Multas automáticas",
- * pranchas 1, 2 e 4), num lugar só: o cartão e a folha dizem a mesma coisa.
+ * Textos da busca de multas (FEAT-0597, FEAT-0626 e FEAT-0617, canvas "Multas automáticas",
+ * linha "Fase 2"), num lugar só: o cartão e as folhas dizem a mesma coisa, no vocabulário do
+ * dono ("Busca de multas", "Buscar agora", "Limite de gasto"), sem sigla.
  */
 
 export const FREQUENCY_NAME: Record<FineLookupFrequency, string> = {
@@ -16,51 +17,63 @@ export const FREQUENCY_NAME: Record<FineLookupFrequency, string> = {
   WEEKLY: 'Semanal',
 };
 
-/** De onde vêm as multas: a mesma frase do canvas, sob o cartão. */
+/** De onde vêm as multas, no vocabulário do dono (FEAT-0626): sem sigla na tela. */
 export const LOOKUP_SOURCE_NOTE =
-  'Multas da base nacional (SERPRO). Multa de prefeitura pode levar alguns dias para aparecer lá.';
+  'Multas do sistema nacional. Multa de prefeitura pode demorar alguns dias.';
 
 /** Frase do 400 FINES_LOOKUP_DISABLED, também usada quando `lookupEnabled` é falso. */
 export const LOOKUP_DISABLED_NOTE =
-  'A consulta automática de multas ainda não está ligada. A frequência paga fica disponível quando ela estiver.';
+  'A busca de multas ainda não está ligada. Quinzenal e semanal ficam disponíveis quando ela estiver.';
 
-/** Motivo do billing, só para o dono (o gerente recebe `null` do backend). */
-const REASON_TEXT: Record<FineLookupUnavailableReason, string> = {
-  NO_SUBSCRIPTION: 'Quinzenal e semanal só com uma assinatura ativa.',
-  TRIAL: 'Durante o teste grátis só a consulta mensal está disponível.',
-  PARTNER: 'No plano de parceiro só a consulta mensal está disponível.',
-  NOT_STRIPE: 'Quinzenal e semanal só com a assinatura paga no cartão.',
-  NOT_MONTHLY: 'Quinzenal e semanal só com a assinatura mensal.',
-  PAST_DUE: 'A assinatura está em atraso. Regularize em Assinatura para escolher quinzenal ou semanal.',
-  CANCELED: 'A assinatura não está ativa. Quinzenal e semanal voltam com ela ativa.',
-  CANCELING: 'A assinatura está marcada para cancelar. Quinzenal e semanal voltam se ela continuar.',
-  NOT_LINKED: 'A assinatura ainda não está ligada ao cartão. Quinzenal e semanal ficam disponíveis depois.',
-};
+/** As 9 razões do billing viram 2 (FEAT-0617, critério 7). */
+export const PAID_NEEDS_CARD_NOTE =
+  'Quinzenal e semanal ficam disponíveis com a assinatura mensal no cartão em dia.';
+export const PAID_TRIAL_NOTE = 'No teste grátis, só o mensal.';
 
-export function unavailableReasonText(reason: FineLookupUnavailableReason | null): string | null {
-  return reason ? (REASON_TEXT[reason] ?? null) : null;
+export const AFTER_RETURN_NOTE = 'E mais uma busca uns 30 dias depois de cada devolução, sem custo.';
+
+/** Frase de bloqueio das pagas e se ela leva à Assinatura. Gerente recebe `null` do backend. */
+export function paidBlockedNote(
+  reason: FineLookupUnavailableReason | null,
+): { text: string; toBilling: boolean } | null {
+  if (!reason) return null;
+  if (reason === 'TRIAL') return { text: PAID_TRIAL_NOTE, toBilling: false };
+  return { text: PAID_NEEDS_CARD_NOTE, toBilling: true };
 }
 
-/** "+ R$ 2,90 por carro que rodou no mês" ou "Incluso no plano · 1 vez por mês". */
-export function frequencyHint(frequency: FineLookupFrequency, settings: FineLookupSettings): string {
-  if (frequency === 'MONTHLY') return 'Incluso no plano · 1 vez por mês';
+/** Dica de cada opção: o total estimado do mês em reais quando há a contagem (FEAT-0616). */
+export function frequencyHint(
+  frequency: FineLookupFrequency,
+  settings: FineLookupSettings,
+  rentedLastMonth: number | null,
+): string {
+  if (frequency === 'MONTHLY') return 'Incluída no plano · 1 vez por mês';
   const cents = settings.priceCents[frequency];
-  return cents == null ? 'Extra por carro que rodou no mês' : `+ ${brlFromCents(cents)} por carro que rodou no mês`;
+  if (cents == null) return 'Extra por carro alugado no mês';
+  if (rentedLastMonth === null) return `${brlFromCents(cents)} por carro alugado no mês`;
+  return `Cerca de ${brlFromCents(cents * rentedLastMonth)} a mais por mês`;
 }
 
-/**
- * Subtítulo da linha Frequência no cartão. Quando a escolhida é paga e o extra está
- * indisponível, o job aplica o mensal: a tela diz as duas coisas, sem prometer quando a paga
- * volta (gravar de novo com as pagas apagadas troca a escolha por Mensal).
- */
-export function frequencySummary(settings: FineLookupSettings): string {
-  const effective = FREQUENCY_NAME[settings.effectiveFrequency];
-  const suffix = settings.effectiveFrequency === 'MONTHLY' ? `${effective}, incluso no plano` : effective;
-  if (settings.frequency === settings.effectiveFrequency) return suffix;
-  return `${suffix} · ${FREQUENCY_NAME[settings.frequency]} escolhida, indisponível agora`;
+/** "Conta feita com os 12 carros alugados em novembro." + a busca pós-devolução. */
+export function estimateNote(rentedLastMonth: number | null, lastMonthName: string): string {
+  if (rentedLastMonth === null) return AFTER_RETURN_NOTE;
+  const cars = rentedLastMonth === 1 ? '1 carro alugado' : `${rentedLastMonth} carros alugados`;
+  return `Conta feita com ${rentedLastMonth === 1 ? 'o' : 'os'} ${cars} em ${lastMonthName}. ${AFTER_RETURN_NOTE}`;
 }
 
-/** "R$ 50,00 por mês" — o teto das consultas avulsas. */
-export function capSummary(settings: FineLookupSettings): string {
-  return `${brlFromCents(settings.manualCapCents)} por mês`;
+/** Linha 1 do cartão: "Mensal, em todos os carros com RENAVAM". Vale a que o job aplica. */
+export function planTitle(settings: FineLookupSettings): string {
+  return `${FREQUENCY_NAME[settings.effectiveFrequency]}, em todos os carros com RENAVAM`;
 }
+
+export function planHint(settings: FineLookupSettings): string {
+  return settings.effectiveFrequency === 'MONTHLY' ? 'Incluída no seu plano' : 'Extra por carro alugado no mês';
+}
+
+/** "R$ 50,00 por mês" — o limite de gasto do "Buscar agora", em Avançado. */
+export function capSummary(cents: number): string {
+  return `Limite de gasto do Buscar agora: ${brlFromCents(cents)} por mês`;
+}
+
+/** `?limite=avancado`: "Mudar o limite" do carro abre a folha da página Multas com Avançado aberto. */
+export const ADVANCED_QUERY = { limite: 'avancado' } as const;

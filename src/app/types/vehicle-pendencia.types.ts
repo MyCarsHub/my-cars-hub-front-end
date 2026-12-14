@@ -32,4 +32,11 @@ export interface VehiclePendencia {
   urgency: VehiclePendenciaUrgency;
   /** Só MAINTENANCE: km do serviço planejado, quando houver. */
   dueHodometer: number | null;
+  /**
+   * Só FINE (FEAT-0615): `MANUAL` quando lançada na tela, senão o provedor da busca que a
+   * achou (ex.: `DIRECTD`). Opcional: resposta antiga não traz.
+   */
+  source?: string | null;
+  /** Só FINE (FEAT-0615): quando a multa entrou no sistema (a busca a achou), date-time local. */
+  foundAt?: string | null;
 }

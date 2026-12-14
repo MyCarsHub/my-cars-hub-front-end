@@ -101,8 +101,8 @@ describe('FineDetail — Origem e "Ligada a" (FEAT-0596)', () => {
     const el = await mount(AUTO);
     const origin = el.querySelector('[data-fine-origin-card]') as HTMLElement;
     const text = origin.textContent ?? '';
-    expect(text).toContain('Consulta automática');
-    expect(text).toContain('02/12/2026 · base nacional (SERPRO)');
+    expect(text).toContain('Busca de multas');
+    expect(text).toContain('02/12/2026 · sistema nacional');
     expect(text).toContain('S012345678');
     expect(text).toContain('DER-SP');
     expect(text).toContain('17/12/2026 · 06:10');
