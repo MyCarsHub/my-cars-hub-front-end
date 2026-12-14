@@ -1,0 +1,59 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { StatusChip } from '../../../components/core/status-chip/status-chip';
+
+/** O botão outline único do cartão (o mesmo do "Editar" de Vistorias automáticas). */
+export const LOOKUP_OUTLINE_BUTTON =
+  'shrink-0 w-full @min-[592px]:w-auto min-h-[44px] px-5 rounded-xl border border-edge bg-surface ' +
+  'text-sm font-semibold text-fg-soft hover:bg-surface-muted transition-colors ' +
+  'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2';
+
+/** Link de texto dentro do cartão ("2 carros sem RENAVAM: completar"), alvo de 44 px. */
+export const LOOKUP_TEXT_LINK =
+  'inline-flex items-center min-h-[44px] -my-2.5 text-sm font-semibold text-primary-700 dark:text-primary-300 ' +
+  'underline underline-offset-[3px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded';
+
+/**
+ * FEAT-0652 — o casco do cartão de linha neutro de Vistorias (`inspection-schedules-block`):
+ * ícone, título, chip, as linhas de resumo (conteúdo) e UM botão outline (`[cardAction]`).
+ * Uma coluna no celular; linha com o botão à direita a partir de 592 px do `@container`.
+ * Neutro de propósito: a cor de estado fica só no chip.
+ */
+@Component({
+  selector: 'app-fine-lookup-row-card',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [StatusChip],
+  host: { class: 'block' },
+  template: `
+    <section
+      [attr.aria-labelledby]="headingId()"
+      class="rounded-2xl bg-surface border border-edge shadow-sm px-4 sm:px-6 py-4
+             flex flex-col @min-[592px]:flex-row @min-[592px]:items-center
+             @min-[592px]:justify-between gap-3"
+    >
+      <div class="flex items-start gap-3 min-w-0">
+        <span
+          class="shrink-0 w-11 h-11 rounded-xl flex items-center justify-center
+                 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+          aria-hidden="true"
+        >
+          <ng-content select="[cardIcon]" />
+        </span>
+        <div class="min-w-0 flex flex-col gap-0.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 [id]="headingId()" class="text-base font-semibold text-fg">{{ title() }}</h2>
+            @if (chip(); as text) {
+              <app-status-chip tone="green" size="sm" data-lookup-state>{{ text }}</app-status-chip>
+            }
+          </div>
+          <ng-content />
+        </div>
+      </div>
+      <ng-content select="[cardAction]" />
+    </section>
+  `,
+})
+export class FineLookupRowCard {
+  readonly title = input.required<string>();
+  readonly headingId = input.required<string>();
+  readonly chip = input<string | null>(null);
+}

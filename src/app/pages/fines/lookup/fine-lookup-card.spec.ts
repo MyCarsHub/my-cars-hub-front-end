@@ -14,7 +14,7 @@ import type { FineLookupSettings } from '../../../types/fine-lookup-settings.typ
 import type { FineLookupUsage } from '../../../types/fine-lookup.types';
 import { lookupSettings, lookupUsage } from './fine-lookup.testing';
 
-/** FEAT-0626 + FEAT-0617 — cartão "Busca de multas" da página Multas (canvas Fase 2). */
+/** FEAT-0626 + FEAT-0617 + FEAT-0652 — cartão "Busca de multas" da página Multas (canvas Fase 2). */
 describe('FineLookupCard', () => {
   let role: string | null;
   let get: () => Observable<FineLookupSettings>;
@@ -66,63 +66,72 @@ describe('FineLookupCard', () => {
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
 
-  it('estado padrão: três linhas e nenhum campo, no vocabulário do dono', () => {
+  it('dono: chip "Ativa", uma linha de resumo e um botão outline "Editar"; nada mais no cartão', () => {
     const { el } = render();
-    expect(el.querySelector('h2, h3')?.textContent).toContain('Busca de multas');
-    expect(el.querySelector('[data-lookup-state]')?.textContent).toContain('Ligada');
-    expect(el.querySelector('[data-lookup-plan]')?.textContent).toContain('Mensal, em todos os carros com RENAVAM');
-    expect(el.querySelector('[data-lookup-plan]')?.textContent).toContain('Incluída no seu plano');
-    const last = el.querySelector('[data-lookup-last]')?.textContent ?? '';
-    expect(last).toContain('Última conferência: 02/12');
-    expect(last).toContain('25 carros · 1 multa nova · Próxima: 02/01');
-    expect(el.querySelector('[data-lookup-frequency]')?.textContent).toContain('Quer buscar mais vezes?');
+    expect(el.querySelector('h2')?.textContent).toContain('Busca de multas');
+    expect(el.querySelector('[data-lookup-state]')?.textContent?.trim()).toBe('Ativa');
+    expect(el.querySelector('[data-lookup-plan]')?.textContent?.trim()).toBe(
+      'Mensal, em todos os carros com RENAVAM · Próxima: 02/01',
+    );
+    const edit = el.querySelector<HTMLButtonElement>('[data-lookup-frequency]');
+    expect(edit?.textContent?.trim()).toBe('Editar');
+    expect(edit?.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(edit?.className).toContain('border-edge');
+    expect(edit?.className).not.toContain('bg-primary');
+    expect(el.querySelectorAll('button').length).toBe(1);
     expect(el.querySelector('input')).toBeNull();
-    expect(el.querySelector('[data-lookup-spend]')).toBeNull();
-    expect(el.textContent).not.toMatch(/[Tt]eto|avulsa|SERPRO|limite por carro/);
-    expect(el.textContent).toContain('Multas do sistema nacional. Multa de prefeitura pode demorar alguns dias.');
+    // O gasto, a última conferência e a origem moram dentro da folha agora.
+    expect(el.querySelector('[data-lookup-spend], [data-lookup-last], [data-lookup-source]')).toBeNull();
+    expect(el.textContent).not.toMatch(/[Tt]eto|avulsa|SERPRO|limite por carro|Desligad/);
   });
 
-  it('com gasto no mês: "Gasto com buscas em dezembro" em reais, sem chip abaixo de 80%', () => {
+  it('frequência paga: o resumo diz a que o job aplica', () => {
+    get = () => of(lookupSettings({ frequency: 'WEEKLY', effectiveFrequency: 'WEEKLY' }));
+    expect(render().el.querySelector('[data-lookup-plan]')?.textContent).toContain('Semanal, em todos os carros com RENAVAM');
+  });
+
+  it('"Editar" abre a folha de frequência com a última conferência, o gasto do mês, Avançado e a origem', () => {
     usage = () => of(lookupUsage());
-    const row = render().el.querySelector('[data-lookup-spend]');
-    expect(row?.textContent).toContain('Gasto com buscas em dezembro');
-    expect(row?.textContent).toMatch(/R\$\s8,70 de R\$\s50,00 · 3 buscas/);
-    expect(row?.querySelector('[data-spend-chip]')).toBeNull();
+    const { fixture, el } = render();
+    el.querySelector<HTMLButtonElement>('[data-lookup-frequency]')!.click();
+    fixture.detectChanges();
+    const sheet = el.querySelector('app-fine-lookup-sheet')!;
+    expect(sheet).not.toBeNull();
+    expect(sheet.querySelector('[data-lookup-last]')?.textContent).toMatch(/Última conferência\s*25 carros · 1 multa nova\s*02\/12/);
+    expect(sheet.querySelector('[data-lookup-spend]')?.textContent).toMatch(
+      /Gasto com buscas em dezembro\s*3 buscas com Buscar agora\s*R\$\s8,70 de R\$\s50,00/,
+    );
+    expect(sheet.querySelector('[data-spend-chip]')).toBeNull();
+    expect(sheet.textContent).toContain('Avançado');
+    expect(sheet.querySelector('[data-lookup-source]')?.textContent).toContain(
+      'Multas do sistema nacional. Multa de prefeitura pode demorar alguns dias.',
+    );
   });
 
-  it('perto do limite: chip âmbar "Perto do limite"; a cor fica só no chip', () => {
+  it('gasto perto do limite: o chip âmbar fica dentro da folha; a cor só no chip', () => {
     usage = () => of(lookupUsage({ manualSpentCents: 4350 }));
-    const chip = render().el.querySelector('[data-spend-chip]');
+    const { fixture, el } = render();
+    el.querySelector<HTMLButtonElement>('[data-lookup-frequency]')!.click();
+    fixture.detectChanges();
+    const chip = el.querySelector('[data-spend-chip]');
     expect(chip?.textContent).toContain('Perto do limite');
     expect(chip?.className).toContain('amber');
   });
 
-  it('limite atingido: chip "Limite atingido" e "volta em 01/01"', () => {
-    usage = () => of(lookupUsage({ manualSpentCents: 4930 }));
-    const row = render().el.querySelector('[data-lookup-spend]');
-    expect(row?.textContent).toMatch(/R\$\s49,30 de R\$\s50,00 · volta em 01\/01/);
-    expect(row?.querySelector('[data-spend-chip]')?.textContent).toContain('Limite atingido');
-  });
-
-  it('toque no gasto abre "Buscas de dezembro"; dono vê "Mudar o limite"', () => {
-    usage = () => of(lookupUsage());
-    const { fixture, el } = render();
-    el.querySelector<HTMLButtonElement>('[data-lookup-spend]')!.click();
-    fixture.detectChanges();
-    expect(el.textContent).toContain('Buscas de dezembro');
-    expect(el.querySelector('[data-usage-change-cap]')).not.toBeNull();
-    expect(el.querySelector('[data-usage-billing]')?.getAttribute('href')).toBe('/billing');
-  });
-
-  it('gerente: sem "Quer buscar mais vezes?"; no gasto, só o dono muda o limite', () => {
+  it('gerente: o mesmo cartão sem o botão', () => {
     role = 'MANAGER';
-    usage = () => of(lookupUsage());
-    const { fixture, el } = render();
+    const { el } = render();
+    expect(el.querySelector('[data-fine-lookup-card]')).not.toBeNull();
+    expect(el.querySelector('[data-lookup-state]')?.textContent?.trim()).toBe('Ativa');
+    expect(el.querySelector('[data-lookup-plan]')?.textContent).toContain('Próxima: 02/01');
     expect(el.querySelector('[data-lookup-frequency]')).toBeNull();
-    el.querySelector<HTMLButtonElement>('[data-lookup-spend]')!.click();
-    fixture.detectChanges();
-    expect(el.querySelector('[data-usage-change-cap]')).toBeNull();
-    expect(el.querySelector('[data-usage-owner-only]')?.textContent).toContain('Só o dono da conta muda o limite');
+    expect(el.querySelector('button')).toBeNull();
+  });
+
+  it('gerente com "?limite=avancado": a folha não abre', () => {
+    role = 'MANAGER';
+    query = { limite: 'avancado' };
+    expect(render().el.querySelector('app-fine-lookup-sheet')).toBeNull();
   });
 
   it('"?limite=avancado" (Mudar o limite do carro) abre a folha com Avançado aberto para o dono', () => {
@@ -132,28 +141,26 @@ describe('FineLookupCard', () => {
     expect(el.querySelector('#fine-lookup-cap')).not.toBeNull();
   });
 
-  it('desligada na plataforma: o cartão não aparece para ninguém', () => {
+  it('desligada na plataforma: o cartão some para todos (decisão do dono: sem estado "Desligada")', () => {
     get = () => of(lookupSettings({ lookupEnabled: false }));
     expect(render().el.querySelector('[data-fine-lookup-card]')).toBeNull();
     role = 'MANAGER';
     expect(render().el.querySelector('[data-fine-lookup-card]')).toBeNull();
   });
 
-  it('leitura que falha esconde o cartão; uso que falha só tira as linhas dele', () => {
+  it('leitura que falha esconde o cartão; uso que falha só tira a próxima do resumo', () => {
     usage = () => throwError(() => new Error('500'));
     const { el } = render();
     expect(el.querySelector('[data-fine-lookup-card]')).not.toBeNull();
-    expect(el.querySelector('[data-lookup-last]')).toBeNull();
+    expect(el.querySelector('[data-lookup-plan]')?.textContent?.trim()).toBe('Mensal, em todos os carros com RENAVAM');
     get = () => throwError(() => new Error('500'));
     expect(render().el.querySelector('[data-fine-lookup-card]')).toBeNull();
   });
 
-  it('dicas do cartão em 14 px ou mais; nada abaixo de 12 px', () => {
-    usage = () => of(lookupUsage());
+  it('alvos de 44 px e nada abaixo de 12 px no cartão', () => {
     const { el } = render();
-    expect(el.querySelector('[class*="text-[10px]"], [class*="text-[11px]"], [class*="text-[13px]"]')).toBeNull();
-    const styles = Array.from(document.querySelectorAll('style')).map((s) => s.textContent ?? '').join('\n');
-    expect(styles).toMatch(/\[appListRow\][^{}]*\.t[^{}]*small[^{}]*\{\s*font-size:\s*14px/);
+    expect(el.querySelector('[class*="text-[10px]"], [class*="text-[11px]"]')).toBeNull();
+    expect(el.querySelector('[data-lookup-frequency]')?.className).toContain('min-h-[44px]');
   });
 
   describe('carros sem RENAVAM (FEAT-0625)', () => {
@@ -162,13 +169,13 @@ describe('FineLookupCard', () => {
         of({ ...lookupSettings(), vehiclesWithoutRenavam: count, vehicleIdsWithoutRenavam: ids } as FineLookupSettings);
     }
 
-    it('com carros pendentes: "<n> carros sem RENAVAM não são conferidos" e Completar abre a lista', () => {
+    it('com carros pendentes: o link "<n> carros sem RENAVAM: completar" abre a lista', () => {
       withMissing(2, ['v-2', 'v-3']);
       const { fixture, el } = render();
-      const row = el.querySelector('[data-lookup-renavam]');
-      expect(row?.textContent).toContain('2 carros sem RENAVAM');
-      expect(row?.textContent).toContain('Não são conferidos na busca');
-      el.querySelector<HTMLButtonElement>('[data-lookup-renavam-complete]')!.click();
+      const link = el.querySelector<HTMLButtonElement>('[data-lookup-renavam]')!;
+      expect(link.textContent?.trim()).toBe('2 carros sem RENAVAM: completar');
+      expect(link.className).toContain('min-h-[44px]');
+      link.click();
       fixture.detectChanges();
       expect(el.textContent).toContain('A busca de multas pula esses carros. O RENAVAM está no documento do carro (CRLV).');
       const cars = Array.from(el.querySelectorAll('[data-renavam-car]'));
@@ -181,16 +188,16 @@ describe('FineLookupCard', () => {
       withMissing(1, ['v-2']);
       const { el } = render();
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      expect(el.querySelector('[data-lookup-renavam]')?.textContent).toContain('1 carro sem RENAVAM');
-      el.querySelector<HTMLButtonElement>('[data-lookup-renavam-complete]')!.click();
+      expect(el.querySelector('[data-lookup-renavam]')?.textContent).toContain('1 carro sem RENAVAM: completar');
+      el.querySelector<HTMLButtonElement>('[data-lookup-renavam]')!.click();
       expect(navigate).toHaveBeenCalledWith(['/veiculos', 'v-2', 'editar']);
     });
 
-    it('contagem sem ids: a linha avisa, sem "Completar"', () => {
+    it('contagem sem ids: a linha avisa, sem link', () => {
       withMissing(2, []);
       const { el } = render();
-      expect(el.querySelector('[data-lookup-renavam]')?.textContent).toContain('2 carros sem RENAVAM');
-      expect(el.querySelector('[data-lookup-renavam-complete]')).toBeNull();
+      expect(el.querySelector('[data-lookup-renavam]')?.textContent?.trim()).toBe('2 carros sem RENAVAM');
+      expect(el.querySelector('button[data-lookup-renavam]')).toBeNull();
     });
 
     it('sem carros pendentes, ou sem o campo no ar: a linha não aparece', () => {

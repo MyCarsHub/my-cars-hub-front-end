@@ -13,8 +13,6 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
-import { ListChevron, ListRow } from '../../../components/core/list-group/list-group';
-import { PageCard } from '../../../components/core/page-card/page-card';
 import { FineLookupNowRunner } from '../../../services/fine-lookup-now-runner.service';
 import { FineLookupService } from '../../../services/fine-lookup.service';
 import { SessionService } from '../../../services/session.service';
@@ -31,7 +29,8 @@ import { FINES_LOOKUP_DISABLED } from '../../../types/fine-lookup-settings.types
 import { brlFromCents } from '../../../utils/fine-display';
 import { ADVANCED_QUERY } from './fine-lookup-copy';
 import { FineLookupLimitHit, FineLookupNowSheet } from './fine-lookup-now-sheet';
-import { limitSentence, vehicleLastLine } from './fine-lookup-usage-copy';
+import { FineLookupRowCard, LOOKUP_OUTLINE_BUTTON, LOOKUP_TEXT_LINK } from './fine-lookup-row-card';
+import { limitSentence, vehicleSummaryLine } from './fine-lookup-usage-copy';
 
 /** Bloqueios que não são limite do mês: uma frase curta no vocabulário do dono. */
 const BLOCKED_TEXT: Record<string, string> = {
@@ -49,78 +48,59 @@ const BLOCKED_TEXT: Record<string, string> = {
  * que volta. Dono e gerente buscam; só o dono muda o limite de gasto (em Avançado, na página
  * Multas). Carro sem RENAVAM não é conferido: a linha leva à edição do cadastro.
  *
+ * FEAT-0652 — no formato do cartão de linha de Vistorias (canvas "Padrão Vistorias (14/12)",
+ * prancha 20): uma linha de resumo e um botão outline "Buscar agora · <preço do servidor>" que
+ * abre a mesma confirmação de antes. Bloqueio e falta de RENAVAM viram uma frase e um link.
+ *
  * Leitura que falha, ou busca desligada na plataforma, esconde o cartão: a lista segue.
  */
 @Component({
   selector: 'app-vehicle-fine-lookup-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageCard, ListRow, ListChevron, RouterLink, FineLookupNowSheet],
+  imports: [FineLookupRowCard, RouterLink, FineLookupNowSheet],
   host: { class: 'block empty:hidden' },
-  styles: `
-    [appListRow] .t small { font-size: 14px; }
-  `,
   template: `
     @if (visible(); as st) {
-      <app-page-card title="Busca deste carro" data-vehicle-lookup-card>
-        <div class="pb-2">
-          @if (!st.queryable) {
-            <a appListRow [routerLink]="['/veiculos', vehicleId(), 'editar']" data-vehicle-lookup-renavam>
-              <span class="tile alert" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg></span>
-              <span class="t">
-                <b>Este carro não é conferido</b>
-                <small>Falta o RENAVAM. Toque para completar o cadastro.</small>
-              </span>
-              <app-list-chevron />
-            </a>
-            <div appListRow locked data-vehicle-lookup-now>
-              <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span>
-              <span class="t">
-                <b>Buscar agora</b>
-                <small>Disponível depois de cadastrar o RENAVAM</small>
-              </span>
-            </div>
-          } @else {
-            @if (lastLine(); as line) {
-              <div appListRow data-vehicle-lookup-last>
-                <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span>
-                <span class="t">
-                  <b>{{ line.title }}</b>
-                  <small>{{ line.detail }}</small>
-                </span>
-              </div>
-            }
+      <app-fine-lookup-row-card
+        title="Busca deste carro"
+        headingId="vehicle-fine-lookup-card-title"
+        data-vehicle-lookup-card
+      >
+        <svg cardIcon xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" />
+        </svg>
 
-            @if (blockedText(); as text) {
-              <div appListRow locked data-vehicle-lookup-now>
-                <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span>
-                <span class="t">
-                  <b>Buscar agora</b>
-                  <small data-vehicle-lookup-blocked>{{ text }}</small>
-                </span>
-              </div>
-              @if (showChangeCap()) {
-                <a appListRow routerLink="/multas" [queryParams]="advancedQuery" data-vehicle-lookup-change-cap>
-                  <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></span>
-                  <span class="t">
-                    <b>Mudar o limite</b>
-                    <small>Fica em Avançado, na página Multas</small>
-                  </span>
-                  <app-list-chevron />
-                </a>
-              }
-            } @else {
-              <button appListRow type="button" data-vehicle-lookup-now aria-haspopup="dialog" (click)="sheetOpen.set(true)">
-                <span class="tile tint" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span>
-                <span class="t">
-                  <b>Buscar agora</b>
-                  <small>Busca na hora, sem esperar a próxima</small>
-                </span>
-                <span class="text-[15px] font-semibold text-fg tabular-nums whitespace-nowrap">{{ price() }}</span>
-              </button>
+        @if (!st.queryable) {
+          <p data-vehicle-lookup-now class="text-sm text-fg-muted leading-relaxed">
+            Este carro não é conferido: falta o RENAVAM. O Buscar agora fica disponível depois de cadastrar o RENAVAM.
+          </p>
+          <p>
+            <a [routerLink]="['/veiculos', vehicleId(), 'editar']" data-vehicle-lookup-renavam [class]="textLink"
+            >Completar o cadastro</a>
+          </p>
+        } @else {
+          <p data-vehicle-lookup-last class="text-sm text-fg-muted leading-relaxed">{{ summary() }}</p>
+          @if (blockedText(); as text) {
+            <p class="text-sm text-fg-muted leading-relaxed">Buscar agora: <span data-vehicle-lookup-blocked>{{ text }}</span></p>
+            @if (showChangeCap()) {
+              <p>
+                <a routerLink="/multas" [queryParams]="advancedQuery" data-vehicle-lookup-change-cap [class]="textLink"
+                >Mudar o limite em Avançado</a>
+              </p>
             }
+          } @else {
+            <button
+              cardAction
+              type="button"
+              data-vehicle-lookup-now
+              aria-haspopup="dialog"
+              [class]="outlineButton"
+              (click)="sheetOpen.set(true)"
+            >Buscar agora · {{ price() }}</button>
           }
-        </div>
-      </app-page-card>
+        }
+      </app-fine-lookup-row-card>
 
       @if (sheetOpen()) {
         <app-fine-lookup-now-sheet
@@ -154,6 +134,8 @@ export class VehicleFineLookupCard {
 
   private readonly isOwner = this.session.getCompanyRoleFromToken() === 'OWNER';
   protected readonly advancedQuery = ADVANCED_QUERY;
+  protected readonly outlineButton = LOOKUP_OUTLINE_BUTTON;
+  protected readonly textLink = LOOKUP_TEXT_LINK;
 
   protected readonly visible = computed(() => {
     const st = this.status();
@@ -162,8 +144,8 @@ export class VehicleFineLookupCard {
     return st;
   });
 
-  protected readonly lastLine = computed(() =>
-    vehicleLastLine(this.status()?.lastRun ?? null, this.usage()?.nextPassAt ?? null),
+  protected readonly summary = computed(() =>
+    vehicleSummaryLine(this.status()?.lastRun ?? null, this.usage()?.nextPassAt ?? null),
   );
 
   protected readonly price = computed(() => brlFromCents(this.status()?.priceCents));

@@ -183,3 +183,23 @@ export interface FineFilters {
   page?: number;
   size?: number;
 }
+
+/**
+ * FEAT-0652 — `GET /v1/fines/summary` (`FineSummaryDto`, FEAT-0523): os números da empresa
+ * inteira para os quatro cards do topo da página Multas. Contagens e centavos; o filtro da
+ * lista não muda nada aqui.
+ */
+export interface FineSummary {
+  /** Multas em aberto (PENDING) e o total delas. */
+  openCount: number;
+  openCents: number;
+  /** Multas cujo custo é do motorista. */
+  passedToDriverCount: number;
+  passedToDriverCents: number;
+  /** Em aberto com vencimento de hoje até a janela do backend (7 dias). */
+  dueSoonCount: number;
+  dueSoonCents: number;
+  /** Pagas com data de pagamento no mês corrente (Brasília). */
+  paidThisMonthCount: number;
+  paidThisMonthCents: number;
+}
