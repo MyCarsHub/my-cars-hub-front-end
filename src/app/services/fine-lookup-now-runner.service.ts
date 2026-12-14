@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, ReplaySubject, Subject } from 'rxjs';
+import { Observable, ReplaySubject, Subject, finalize } from 'rxjs';
 import { FineManualLookupResult } from '../types/fine-lookup.types';
 import { FineLookupService } from './fine-lookup.service';
 
@@ -36,19 +36,24 @@ export class FineLookupNowRunner {
     if (running) return running.asObservable();
     const subject = new ReplaySubject<FineManualLookupResult>(1);
     this.inFlight.set(vehicleId, subject);
-    this.api.lookupNow(vehicleId).subscribe({
-      next: (result) => {
-        this.inFlight.delete(vehicleId);
-        subject.next(result);
-        subject.complete();
-        this.settledSubject.next({ vehicleId, result, error: null });
-      },
-      error: (error: unknown) => {
-        this.inFlight.delete(vehicleId);
-        subject.error(error);
-        this.settledSubject.next({ vehicleId, result: null, error });
-      },
-    });
+    this.api
+      .lookupNow(vehicleId)
+      // Libera o carro em qualquer fim (valor, erro ou fim sem valor): nunca fica "em voo".
+      .pipe(finalize(() => this.inFlight.delete(vehicleId)))
+      .subscribe({
+        next: (result) => {
+          this.inFlight.delete(vehicleId);
+          subject.next(result);
+          subject.complete();
+          this.settledSubject.next({ vehicleId, result, error: null });
+        },
+        error: (error: unknown) => {
+          this.inFlight.delete(vehicleId);
+          subject.error(error);
+          this.settledSubject.next({ vehicleId, result: null, error });
+        },
+        complete: () => subject.complete(),
+      });
     return subject.asObservable();
   }
 }

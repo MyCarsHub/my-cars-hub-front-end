@@ -37,4 +37,12 @@ describe('FineLookupNowRunner', () => {
     expect(settled).toEqual([{ vehicleId: 'v-1', result, error: null }]);
     expect(runner.isRunning('v-1')).toBe(false);
   });
+
+  it('POST que termina sem valor: o carro não fica preso em voo', () => {
+    runner.run('v-1').subscribe();
+    pending.complete();
+    expect(runner.isRunning('v-1')).toBe(false);
+    runner.run('v-1').subscribe();
+    expect(lookupNow).toHaveBeenCalledTimes(2);
+  });
 });
