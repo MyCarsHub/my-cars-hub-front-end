@@ -297,6 +297,12 @@ describe('couponSub (FEAT-0610)', () => {
     );
   });
 
+  it('used up (0 remaining): the months part drops, on a once and a repeating coupon', () => {
+    const once = { ...full, durationInMonths: null, monthsRemaining: 0 };
+    expect(couponSub(once)).toBe('Cupom INDICA10 · 10% no plano');
+    expect(couponSub({ ...full, monthsRemaining: 0 })).toBe('Cupom INDICA10 · 10% no plano');
+  });
+
   it('chargeRows puts the coupon under the Desconto row only', () => {
     const lines: ChargeLine[] = [CANVAS_LINES[0], { ...CANVAS_LINES[4], discount: full }];
     const rows = chargeRows(summary(lines, 9000));

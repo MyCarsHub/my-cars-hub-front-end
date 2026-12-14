@@ -70,7 +70,8 @@ const PERCENT = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 /**
  * "Cupom INDICA10 · 10% no plano · 2 de 3 meses" (canvas "O que você paga", FEAT-0610). Cada parte
  * some quando o campo falta: sem código fica "Cupom"; valor fixo no lugar do percentual; cupom de
- * uma vez diz "uma vez"; sem prazo (para sempre ou desconhecido) a parte dos meses não aparece.
+ * uma vez diz "uma vez"; sem prazo (para sempre ou desconhecido) ou já gasto (0 restante) a parte
+ * dos meses não aparece.
  * Sem nenhum dado, nulo: a linha fica como antes.
  */
 export function couponSub(detail: DiscountDetail | null | undefined): string | null {
@@ -83,7 +84,11 @@ export function couponSub(detail: DiscountDetail | null | undefined): string | n
         ? `${formatCents(amountOffCents)} no plano`
         : null;
   let months: string | null = null;
-  if (durationInMonths != null) {
+  if (monthsRemaining === 0) {
+    // Cupom já gasto: o detalhe vem da última fatura e a linha vem da prévia, então "0 de 3
+    // meses" ou "uma vez" mentiria sobre a próxima cobrança. Some a parte, como no "para sempre".
+    months = null;
+  } else if (durationInMonths != null) {
     const unit = durationInMonths === 1 ? 'mês' : 'meses';
     months =
       monthsRemaining != null
