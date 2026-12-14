@@ -2,9 +2,10 @@ import { StatusChipTone } from '../components/core/status-chip/status-chip';
 import { formatBRL } from '../types/dashboard.types';
 import {
   CarPayout,
+  OwnerPayoutMonth,
+  OwnerPayoutRow,
   Owner,
   OwnerFeeType,
-  OwnerPayoutRow,
   OwnerPayoutSummary,
   PayoutFine,
   PayoutStatus,
@@ -12,7 +13,8 @@ import {
 
 /** Proprietários e repasse (canvas de 11/12): textos e contas da tela, sem estado. */
 
-export type PayoutFilter = 'ALL' | PayoutStatus;
+/** Situação da lista: o repasse do mês ou o cadastro sem telefone, Pix e taxa. */
+export type PayoutFilter = 'ALL' | PayoutStatus | 'INCOMPLETE';
 
 export interface OwnerRow {
   owner: Owner;
@@ -75,12 +77,14 @@ function fold(s: string): string {
   return s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
-/** Busca por nome ou pelos dígitos visíveis do documento mascarado. */
+/** Busca por nome e filtra pela situação do mês (ou pelo cadastro incompleto). */
 export function filterOwners(rows: OwnerRow[], query: string, status: PayoutFilter): OwnerRow[] {
   // Só por nome: o documento chega mascarado (PiiMask, 2 dígitos), pouco para buscar.
   const needle = fold(query.trim());
   return rows.filter((r) => {
-    if (status !== 'ALL' && r.payout?.status !== status) return false;
+    if (status === 'INCOMPLETE') {
+      if (r.owner.complete) return false;
+    } else if (status !== 'ALL' && r.payout?.status !== status) return false;
     return !needle || fold(r.owner.fullName).includes(needle);
   });
 }
@@ -130,4 +134,82 @@ export function monthWord(key: string): string {
     'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
   ];
   return names[Number(key.split('-')[1]) - 1] ?? key;
+}
+
+/** "1 mês" / "9 meses". */
+function monthsLabel(n: number): string {
+  return n === 1 ? '1 mês' : `${n} meses`;
+}
+
+/**
+ * O que foi repassado nos 12 meses que terminam em `currentMonth` (o mês corrente e os 11
+ * anteriores): soma dos meses marcados como repassados no histórico do proprietário.
+ */
+export function paidLast12(
+  history: readonly OwnerPayoutRow[],
+  currentMonth: string,
+  firstMonth: string,
+): { cents: number; months: number; detail: string } {
+  const paid = history.filter(
+    (r) => r.status === 'PAID' && r.month >= firstMonth && r.month <= currentMonth,
+  );
+  const cents = paid.reduce((sum, r) => sum + r.totalCents, 0);
+  return {
+    cents,
+    months: paid.length,
+    detail: paid.length === 0 ? 'nenhum mês repassado' : `em ${monthsLabel(paid.length)}`,
+  };
+}
+
+/** O número e a legenda do cartão Taxa de administração. */
+export function feeKpi(
+  type: OwnerFeeType | null,
+  value: number | null,
+): { value: string; detail: string } {
+  if (!type || value == null) return { value: '—', detail: 'ainda não informada' };
+  if (type === 'PERCENT') return { value: `${percentText(value)}%`, detail: 'do aluguel recebido' };
+  return { value: formatBRL(value), detail: 'por carro, por mês' };
+}
+
+/** "2 alugados agora" a partir do status de hoje de cada carro. */
+export function rentedNowLabel(statuses: readonly (string | null)[]): string {
+  const n = statuses.filter((s) => s === 'RENTED').length;
+  if (n === 0) return 'nenhum alugado agora';
+  return n === 1 ? '1 alugado agora' : `${n} alugados agora`;
+}
+
+export interface PayoutTotals {
+  rentCents: number;
+  rentPayments: number;
+  costsCents: number;
+  finesCents: number;
+  feeCents: number;
+}
+
+/** Os totais do mês somados dos carros (o back não manda um total por linha). */
+export function payoutTotals(cars: readonly CarPayout[]): PayoutTotals {
+  return cars.reduce<PayoutTotals>(
+    (t, c) => ({
+      rentCents: t.rentCents + c.rentCents,
+      rentPayments: t.rentPayments + c.rentPayments,
+      costsCents: t.costsCents + c.expensesCents + c.ownerFinesCents,
+      finesCents: t.finesCents + c.ownerFinesCents,
+      feeCents: t.feeCents + c.feeCents,
+    }),
+    { rentCents: 0, rentPayments: 0, costsCents: 0, finesCents: 0, feeCents: 0 },
+  );
+}
+
+export function paymentsLabel(n: number): string {
+  if (n <= 0) return 'nenhum pagamento';
+  return n === 1 ? '1 pagamento' : `${n} pagamentos`;
+}
+
+/** Legenda do cartão Taxa no repasse do mês: a taxa do proprietário. */
+export function payoutFeeDetail(p: Pick<OwnerPayoutMonth, 'feeType' | 'feeValue'>): string {
+  if (p.feeType === 'PERCENT' && p.feeValue != null) return `${percentText(p.feeValue)}% do aluguel`;
+  if (p.feeType === 'FIXED_PER_CAR_PER_MONTH' && p.feeValue != null) {
+    return `${formatBRL(p.feeValue)} por carro`;
+  }
+  return 'taxa ainda não informada';
 }

@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { BackLink } from '../../components/core/back-link/back-link';
 import { KvList } from '../../components/core/kv-list/kv-list';
 import { ListGroup, ListRow } from '../../components/core/list-group/list-group';
-import { PaintedCard } from '../../components/core/painted-card/painted-card';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
+import { KpiCard } from '../../components/kpi-card/kpi-card';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
@@ -22,7 +22,10 @@ import {
   fineLine,
   fullDate,
   monthWord,
+  paymentsLabel,
   payoutChip,
+  payoutFeeDetail,
+  payoutTotals,
   rentDetail,
   shortDate,
 } from '../../utils/owners-view';
@@ -36,10 +39,9 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
-    RouterLink,
     DefaultPageLayout,
     BackLink,
-    PaintedCard,
+    KpiCard,
     StatusChip,
     ListGroup,
     ListRow,
@@ -76,6 +78,16 @@ export class OwnerPayout implements OnInit {
     return [p.ownerName, p.documentMasked ? `CPF ${p.documentMasked}` : null, carCountLabel(p.cars.length)]
       .filter(Boolean)
       .join(' · ');
+  });
+
+  /** Totais do mês somados dos carros, para os quatro cartões do topo (canvas de 14/12). */
+  protected readonly totals = computed(() => payoutTotals(this.payout()?.cars ?? []));
+  protected readonly carsLabel = computed(() =>
+    carCountLabel(this.payout()?.cars.length ?? 0).replace('Nenhum carro', '0 carros'),
+  );
+  protected readonly finesDetail = computed(() => {
+    const fines = this.totals().finesCents;
+    return fines > 0 ? `${this.money(fines)} em multas` : 'sem multas do proprietário';
   });
 
   ngOnInit(): void {
@@ -159,6 +171,8 @@ export class OwnerPayout implements OnInit {
 
   protected readonly payoutChip = payoutChip;
   protected readonly rentDetail = rentDetail;
+  protected readonly paymentsLabel = paymentsLabel;
+  protected readonly payoutFeeDetail = payoutFeeDetail;
   protected readonly feeLine = feeLine;
   protected readonly fineLine = fineLine;
   protected readonly shortDate = shortDate;

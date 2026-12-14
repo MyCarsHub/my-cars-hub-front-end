@@ -89,11 +89,21 @@ describe('OwnerPayout', () => {
 
   beforeEach(() => TestBed.resetTestingModule());
 
-  it('mostra o total pintado e a conta de cada carro', () => {
+  const kpi = (el: HTMLElement, key: string) => text(el.querySelector(`[data-kpi="${key}"]`));
+
+  it('a fileira de números com os totais dos carros, e a conta de cada carro', () => {
     const { el } = setup(PENDING);
-    expect(text(el.querySelector('[data-payout-total]'))).toBe('R$ 1.890,00');
-    expect(text(el)).toContain('Total a repassar · dezembro');
-    expect(text(el)).toContain('A repassar');
+    expect(el.querySelector('app-painted-card')).toBeNull();
+    expect(kpi(el, 'total')).toContain('R$ 1.890,00');
+    expect(kpi(el, 'total')).toContain('1 carro');
+    expect(kpi(el, 'rent')).toContain('R$ 2.600,00');
+    expect(kpi(el, 'rent')).toContain('4 pagamentos');
+    expect(kpi(el, 'costs')).toContain('R$ 320,00');
+    expect(kpi(el, 'costs')).toContain('sem multas do proprietário');
+    expect(kpi(el, 'fee')).toContain('R$ 390,00');
+    expect(kpi(el, 'fee')).toContain('15% do aluguel');
+    expect(text(el.querySelector('[data-payout-chip]'))).toBe('A repassar');
+    expect(text(el)).toContain('Faça o Pix pelo seu banco para a chave a***@exemplo.com');
     expect(text(el)).toContain('Motorista: Carlos Mendes');
     expect(text(el)).toContain('4 pagamentos de R$ 650,00');
     expect(text(el)).toContain('Troca de óleo e filtros, 03/12');
@@ -109,6 +119,13 @@ describe('OwnerPayout', () => {
     expect(svc.mark).toHaveBeenCalledWith('o1', '2026-12');
     expect(text(el)).toContain('Marcado como repassado em 05/01/2027, por Patrícia.');
     expect(el.querySelector('[data-payout-undo]')).not.toBeNull();
+  });
+
+  it('mês repassado: o primeiro número diz Já repassado', () => {
+    const { el } = setup(PAID);
+    expect(kpi(el, 'total')).toContain('Já repassado');
+    expect(kpi(el, 'total')).not.toContain('Total a repassar');
+    expect(text(el.querySelector('[data-payout-chip]'))).toBe('Repassado');
   });
 
   it('Desfazer remove a marcação e recarrega o mês', () => {

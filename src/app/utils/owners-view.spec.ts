@@ -6,7 +6,11 @@ import {
   documentLabel,
   feeLabel,
   feeLine,
+  feeKpi,
   filterOwners,
+  paidLast12,
+  payoutTotals,
+  rentedNowLabel,
   fineLine,
   initials,
   mergeOwners,
@@ -95,6 +99,27 @@ describe('owners-view', () => {
     expect(filterOwners(rows, '18', 'ALL')).toEqual([]);
     expect(filterOwners(rows, '', 'PAID').map((r) => r.owner.id)).toEqual(['m']);
     expect(filterOwners(rows, '', 'PENDING').map((r) => r.owner.id)).toEqual(['a']);
+    const incomplete = mergeOwners([owner('a', 'Antônio Ribeiro'), owner('m', 'Marta Souza', { complete: false })], summary);
+    expect(filterOwners(incomplete, '', 'INCOMPLETE').map((r) => r.owner.id)).toEqual(['m']);
+  });
+
+  it('paidLast12 soma só os meses repassados da janela; feeKpi e rentedNowLabel', () => {
+    const r = (month: string, totalCents: number, status: 'PAID' | 'PENDING') => ({
+      ownerId: 'a', ownerName: 'A', month, carCount: 1, totalCents, status, paidAt: null,
+    });
+    const hist = [r('2026-12', 500, 'PENDING'), r('2026-11', 1000, 'PAID'), r('2026-01', 200, 'PAID'), r('2025-12', 9999, 'PAID')];
+    expect(paidLast12(hist, '2026-12', '2026-01')).toEqual({ cents: 1200, months: 2, detail: 'em 2 meses' });
+    expect(paidLast12([], '2026-12', '2026-01').detail).toBe('nenhum mês repassado');
+    expect(feeKpi('PERCENT', 1500)).toEqual({ value: '15%', detail: 'do aluguel recebido' });
+    expect(feeKpi('FIXED_PER_CAR_PER_MONTH', 35000)).toEqual({ value: 'R$\u00a0350,00', detail: 'por carro, por mês' });
+    expect(feeKpi(null, null).value).toBe('—');
+    expect(rentedNowLabel(['RENTED', 'AVAILABLE', 'RENTED'])).toBe('2 alugados agora');
+    expect(rentedNowLabel([])).toBe('nenhum alugado agora');
+  });
+
+  it('payoutTotals soma os carros do mês', () => {
+    const car = { rentCents: 1000, rentPayments: 2, expensesCents: 100, ownerFinesCents: 50, feeCents: 150 } as CarPayout;
+    expect(payoutTotals([car, car])).toEqual({ rentCents: 2000, rentPayments: 4, costsCents: 300, finesCents: 100, feeCents: 300 });
   });
 
   it('rentDetail, feeLine e fineLine escrevem as linhas do repasse do mês', () => {

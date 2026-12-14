@@ -9,6 +9,7 @@ import { NotificationService } from '../../services/notification.service';
 import { OwnersService } from '../../services/owners.service';
 import { OwnerDetail as Detail, OwnerPayoutRow } from '../../types/owner.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
+import { shiftMonth } from '../../utils/expenses-view';
 import { OwnerDetail } from './owner-detail';
 
 const MONTH = todayInBusinessTz().slice(0, 7);
@@ -35,8 +36,17 @@ const DETAIL: Detail = {
   ],
 };
 
+const row = (month: string, totalCents: number, status: 'PENDING' | 'PAID'): OwnerPayoutRow => ({
+  ownerId: 'o1', ownerName: 'Antônio Ribeiro', month, carCount: 2, totalCents, status,
+  paidAt: status === 'PAID' ? `${month}-05T10:00:00` : null,
+});
+
 const HISTORY: OwnerPayoutRow[] = [
-  { ownerId: 'o1', ownerName: 'Antônio Ribeiro', month: MONTH, carCount: 2, totalCents: 486577, status: 'PENDING', paidAt: null },
+  row(MONTH, 486577, 'PENDING'),
+  row(shiftMonth(MONTH, -1), 512040, 'PAID'),
+  row(shiftMonth(MONTH, -11), 100000, 'PAID'),
+  // Fora da janela de 12 meses: não entra na soma.
+  row(shiftMonth(MONTH, -12), 999900, 'PAID'),
 ];
 
 describe('OwnerDetail', () => {
@@ -68,16 +78,38 @@ describe('OwnerDetail', () => {
 
   beforeEach(() => TestBed.resetTestingModule());
 
-  it('mostra o que falta repassar no mês, os dados mascarados e os carros', () => {
+  const kpi = (el: HTMLElement, key: string) => text(el.querySelector(`[data-kpi="${key}"]`));
+
+  it('a fileira de números: repasse do mês, carros, 12 meses e taxa', () => {
     const { el } = setup();
-    expect(text(el.querySelector('[data-owner-pending]'))).toBe('R$ 4.865,77');
+    expect(el.querySelector('app-painted-card')).toBeNull();
+    expect(kpi(el, 'month')).toContain('R$ 4.865,77');
+    expect(kpi(el, 'month')).toContain('a repassar em');
+    expect(kpi(el, 'cars')).toContain('2');
+    expect(kpi(el, 'cars')).toContain('1 alugado agora');
+    expect(kpi(el, 'paid12')).toContain('R$ 6.120,40');
+    expect(kpi(el, 'paid12')).toContain('em 2 meses');
+    expect(kpi(el, 'fee')).toContain('15%');
+    expect(kpi(el, 'fee')).toContain('do aluguel recebido');
+  });
+
+  it('o número do mês abre o repasse do mês', () => {
+    const { el } = setup();
+    const card = el.querySelector('[data-kpi="month"]') as HTMLElement;
+    expect(card.getAttribute('role')).toBe('link');
+    card.click();
+    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/proprietarios', 'o1', 'repasse'], expect.anything());
+  });
+
+  it('mostra os dados mascarados e os carros', () => {
+    const { el } = setup();
     expect(text(el)).toContain('CPF ***.***.**X-56');
     expect(text(el)).toContain('a***@exemplo.com');
     expect(text(el)).toContain('15% do aluguel');
     expect(text(el)).toContain('Carros dele (2)');
     expect(text(el)).toContain('Alugado');
     expect(text(el)).toContain('Disponível');
-    expect(el.querySelectorAll('[data-owner-month]').length).toBe(1);
+    expect(el.querySelectorAll('[data-owner-month]').length).toBe(4);
   });
 
   it('não deixa excluir quem ainda tem carros', () => {
