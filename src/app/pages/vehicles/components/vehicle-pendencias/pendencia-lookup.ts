@@ -1,5 +1,6 @@
 import { VehiclePendencia } from '../../../../types/vehicle-pendencia.types';
 import { shortDate } from '../../../../utils/fine-display';
+import { PENDENCIA_RENAVAM_MISSING } from '../../../../types/fine-lookup-pending-fields';
 
 /**
  * FEAT-0617 — a multa achada pela busca diz isso nas pendências do carro, com o dia em que
@@ -14,4 +15,17 @@ export function fineFoundNote(p: VehiclePendencia): string | null {
 export function withFoundNote(p: VehiclePendencia, detail: string): string {
   const note = fineFoundNote(p);
   return note ? `${detail} · ${note}` : detail;
+}
+
+/** FEAT-0625 — a pendência nova do FEAT-0624: o carro está sem RENAVAM e a busca o pula. */
+export function isRenavamMissing(p: VehiclePendencia): boolean {
+  return (p.type as string) === PENDENCIA_RENAVAM_MISSING;
+}
+
+export const RENAVAM_PENDENCIA_TITLE = 'Falta o RENAVAM';
+export const RENAVAM_PENDENCIA_DETAIL = 'Sem ele, a busca de multas não confere este carro';
+
+/** Leva à edição do cadastro do carro (o alvo da linha é o próprio veículo). */
+export function renavamRoute(p: VehiclePendencia, vehicleId: string | null): string[] {
+  return ['/veiculos', p.targetId ?? vehicleId ?? '', 'editar'];
 }

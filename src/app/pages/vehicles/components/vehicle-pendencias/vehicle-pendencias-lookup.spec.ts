@@ -45,4 +45,24 @@ describe('VehiclePendencias — multa achada na busca', () => {
     expect(render([fine({ source: 'MANUAL' })]).textContent).not.toContain('Achada na busca');
     expect(render([fine({ source: undefined, foundAt: undefined })]).textContent).not.toContain('Achada na busca');
   });
+
+  it('carro sem RENAVAM (FEAT-0625): a pendência nova diz a frase e leva à edição', () => {
+    const renavam = {
+      ...fine({ source: null, foundAt: null }),
+      id: 'p-2',
+      type: 'MISSING_RENAVAM',
+      targetId: 'v-1',
+      description: 'Falta o RENAVAM',
+      dueDate: null,
+      amountCents: null,
+      daysUntilDue: null,
+      urgency: 'NO_DATE',
+    } as unknown as VehiclePendencia;
+    const el = render([renavam]);
+    const row = el.querySelector('a[data-pendencia="MISSING_RENAVAM"]');
+    expect(row?.textContent).toContain('Falta o RENAVAM');
+    expect(row?.textContent).toContain('Sem ele, a busca de multas não confere este carro');
+    expect(row?.getAttribute('href')).toBe('/veiculos/v-1/editar');
+    expect(row?.querySelector('app-status-chip')).toBeNull();
+  });
 });

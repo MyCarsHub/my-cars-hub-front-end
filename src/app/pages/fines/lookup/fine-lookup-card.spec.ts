@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,6 +9,7 @@ import { FineLookupService } from '../../../services/fine-lookup.service';
 import { FineLookupSettingsService } from '../../../services/fine-lookup-settings.service';
 import { NotificationService } from '../../../services/notification.service';
 import { SessionService } from '../../../services/session.service';
+import { VehiclesService } from '../../../services/vehicles.service';
 import type { FineLookupSettings } from '../../../types/fine-lookup-settings.types';
 import type { FineLookupUsage } from '../../../types/fine-lookup.types';
 import { lookupSettings, lookupUsage } from './fine-lookup.testing';
@@ -37,6 +38,22 @@ describe('FineLookupCard', () => {
         { provide: FineLookupService, useValue: { usage: () => usage() } },
         { provide: SessionService, useValue: { getCompanyRoleFromToken: () => role } },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
+        {
+          provide: VehiclesService,
+          useValue: {
+            list: () =>
+              of({
+                content: [
+                  { id: 'v-2', plate: 'SUV4E21', model: 'Kwid 1.0', yearModel: 2023 },
+                  { id: 'v-3', plate: 'PXA9B07', model: 'Mobi 1.0', yearModel: 2021 },
+                  { id: 'v-4', plate: 'ABC1D23', model: 'Onix 1.0', yearModel: 2022 },
+                ],
+                page: 0,
+                size: 500,
+                total: 3,
+              }),
+          },
+        },
       ],
     });
   });
@@ -137,5 +154,43 @@ describe('FineLookupCard', () => {
     expect(el.querySelector('[class*="text-[10px]"], [class*="text-[11px]"], [class*="text-[13px]"]')).toBeNull();
     const styles = Array.from(document.querySelectorAll('style')).map((s) => s.textContent ?? '').join('\n');
     expect(styles).toMatch(/\[appListRow\][^{}]*\.t[^{}]*small[^{}]*\{\s*font-size:\s*14px/);
+  });
+
+  describe('carros sem RENAVAM (FEAT-0625)', () => {
+    function withMissing(count: number, ids: string[]): void {
+      get = () =>
+        of({ ...lookupSettings(), vehiclesWithoutRenavam: count, vehicleIdsWithoutRenavam: ids } as FineLookupSettings);
+    }
+
+    it('com carros pendentes: "<n> carros sem RENAVAM não são conferidos" e Completar abre a lista', () => {
+      withMissing(2, ['v-2', 'v-3']);
+      const { fixture, el } = render();
+      const row = el.querySelector('[data-lookup-renavam]');
+      expect(row?.textContent).toContain('2 carros sem RENAVAM');
+      expect(row?.textContent).toContain('Não são conferidos na busca');
+      el.querySelector<HTMLButtonElement>('[data-lookup-renavam-complete]')!.click();
+      fixture.detectChanges();
+      expect(el.textContent).toContain('A busca de multas pula esses carros. O RENAVAM está no documento do carro (CRLV).');
+      const cars = Array.from(el.querySelectorAll('[data-renavam-car]'));
+      expect(cars.map((c) => c.getAttribute('href'))).toEqual(['/veiculos/v-2/editar', '/veiculos/v-3/editar']);
+      expect(cars[0].textContent).toContain('Kwid 1.0 · 2023');
+      expect(cars[0].textContent).toContain('Completar o cadastro');
+    });
+
+    it('com um carro só: Completar abre direto a edição dele', () => {
+      withMissing(1, ['v-2']);
+      const { el } = render();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      expect(el.querySelector('[data-lookup-renavam]')?.textContent).toContain('1 carro sem RENAVAM');
+      el.querySelector<HTMLButtonElement>('[data-lookup-renavam-complete]')!.click();
+      expect(navigate).toHaveBeenCalledWith(['/veiculos', 'v-2', 'editar']);
+    });
+
+    it('sem carros pendentes, ou sem o campo no ar: a linha não aparece', () => {
+      withMissing(0, []);
+      expect(render().el.querySelector('[data-lookup-renavam]')).toBeNull();
+      get = () => of(lookupSettings());
+      expect(render().el.querySelector('[data-lookup-renavam]')).toBeNull();
+    });
   });
 });

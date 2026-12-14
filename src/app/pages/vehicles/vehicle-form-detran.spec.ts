@@ -218,6 +218,16 @@ describe('VehicleForm — Detran passo 1', () => {
       expect(fixture.nativeElement.textContent).toContain('Veio do endereço da sua empresa.');
     });
 
+    it('RENAVAM traz a dica da busca de multas, no cadastro e na edição (FEAT-0625)', async () => {
+      await setup({});
+      const hint = el('#veiculo-renavam-hint');
+      expect(hint?.textContent?.trim()).toBe('Necessário para buscar multas sozinho.');
+      expect(el('#veiculo-renavam')?.getAttribute('aria-describedby')).toContain('veiculo-renavam-hint');
+      TestBed.resetTestingModule();
+      await setup({ editing: true });
+      expect(el('#veiculo-renavam-hint')?.textContent?.trim()).toBe('Necessário para buscar multas sozinho.');
+    });
+
     it('locadora sem endereço: UF vazia e a ajuda do CRLV', async () => {
       await setup({ company: of(companySnapshot(null)) });
       expect(el<HTMLSelectElement>('[data-plate-uf]')!.value).toBe('');

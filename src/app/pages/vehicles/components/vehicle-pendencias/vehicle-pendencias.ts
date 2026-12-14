@@ -16,7 +16,13 @@ import {
   pendenciaTitle,
 } from '../../vehicle-page.model';
 import { VehicleIcon } from '../vehicle-icon/vehicle-icon';
-import { withFoundNote } from './pendencia-lookup';
+import {
+  RENAVAM_PENDENCIA_DETAIL,
+  RENAVAM_PENDENCIA_TITLE,
+  isRenavamMissing,
+  renavamRoute,
+  withFoundNote,
+} from './pendencia-lookup';
 
 /**
  * Lista única, na ordem que o backend mandou. Cada linha abre onde a coisa se resolve:
@@ -77,7 +83,9 @@ import { withFoundNote } from './pendencia-lookup';
                 </td>
                 <td [class]="td + ' whitespace-nowrap'">{{ r.when }}</td>
                 <td [class]="td">
-                  <app-status-chip size="sm" [tone]="r.chip.tone">{{ r.chip.label }}</app-status-chip>
+                  @if (r.chip; as chip) {
+                    <app-status-chip size="sm" [tone]="chip.tone">{{ chip.label }}</app-status-chip>
+                  }
                 </td>
                 <td [class]="td + ' text-right whitespace-nowrap'">
                   @if (r.amount; as amount) {
@@ -114,7 +122,7 @@ import { withFoundNote } from './pendencia-lookup';
               appListRow
               [routerLink]="r.route"
               [attr.data-pendencia]="r.type"
-              [attr.aria-label]="r.title + ', ' + r.description + ', ' + r.chip.label"
+              [attr.aria-label]="r.title + ', ' + r.description + (r.chip ? ', ' + r.chip.label : '')"
             >
               <span class="tile" [class.hot]="r.tile === 'hot'" [class.tint]="r.tile === 'tint'" aria-hidden="true">
                 <app-vehicle-icon [name]="r.icon" />
@@ -122,7 +130,9 @@ import { withFoundNote } from './pendencia-lookup';
               <span class="t">
                 <span class="l1">
                   <b>{{ r.title }}</b>
-                  <app-status-chip size="sm" [tone]="r.chip.tone">{{ r.chip.label }}</app-status-chip>
+                  @if (r.chip; as chip) {
+                    <app-status-chip size="sm" [tone]="chip.tone">{{ chip.label }}</app-status-chip>
+                  }
                 </span>
                 <small>{{ r.detail }}</small>
               </span>
@@ -145,7 +155,7 @@ export class VehiclePendencias {
   protected readonly lateNote = computed(() => overdueLabel(this.items()));
 
   protected readonly rows = computed(() =>
-    this.items().map((p) => ({
+    this.items().map((p) => (isRenavamMissing(p) ? this.renavamRow(p) : {
       id: p.id,
       type: p.type,
       title: pendenciaTitle(p),
@@ -164,6 +174,24 @@ export class VehiclePendencias {
       amount: p.amountCents === null ? null : brl(p.amountCents),
     })),
   );
+
+  /** FEAT-0625 — "Falta o RENAVAM": sem data nem valor, leva à edição do cadastro. */
+  private renavamRow(p: VehiclePendencia) {
+    return {
+      id: p.id,
+      type: p.type,
+      title: RENAVAM_PENDENCIA_TITLE,
+      icon: 'alert' as const,
+      description: RENAVAM_PENDENCIA_DETAIL,
+      detail: RENAVAM_PENDENCIA_DETAIL,
+      chip: null,
+      tile: 'tint' as const,
+      route: renavamRoute(p, null),
+      late: false,
+      when: '—',
+      amount: null,
+    };
+  }
 
   /** Na tabela não há `[appListRow]`, então o quadro usa as mesmas medidas em utilitários. */
   protected tileClass(tile: 'hot' | 'tint' | ''): string {
