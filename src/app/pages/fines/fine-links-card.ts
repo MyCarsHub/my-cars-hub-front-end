@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   ListChevron,
@@ -6,20 +6,25 @@ import {
   ListRow,
 } from '../../components/core/list-group/list-group';
 import { VehicleSummary } from '../../components/vehicles/vehicle-summary-chip/vehicle-summary-chip';
+import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { Fine } from '../../types/fine.types';
 import { formatPlate, formatVehicleLabel } from '../../utils/display-format';
-import { rentalPeriodLabel } from '../../utils/fine-display';
+import { adjustmentStatusMeta } from '../../utils/adjustments-view';
+import { todayInBusinessTz } from '../../utils/business-clock';
+import { brlFromCents, rentalPeriodLabel, shortDate } from '../../utils/fine-display';
+import { driverChargeRow } from './responsibility/fine-responsibility';
 
 /**
  * FEAT-0596 — card "Ligada a" (prancha 8): a multa abre o carro, o aluguel que tinha o
- * carro na data e o motorista. "Cobrar do motorista" fica visível e travado até a decisão
- * do dono (PEND-0130): esconder faria o operador procurar o botão.
+ * carro na data e o motorista. FEAT-0658 — "Cobrar do motorista" segue a decisão de quem
+ * assume (telas 26 e 29): travada com o motivo, aberta quando o motorista assume sem
+ * cobrança, e a cobrança gerada (status do Asaas e o Pix) quando ela existe.
  */
 @Component({
   selector: 'app-fine-links-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ListGroup, ListRow, ListChevron, PersonNamePipe],
+  imports: [RouterLink, ListGroup, ListRow, ListChevron, PersonNamePipe, StatusChip],
   host: { class: 'block' },
   template: `
     <app-list-group heading="Ligada a">
@@ -90,17 +95,66 @@ import { rentalPeriodLabel } from '../../utils/fine-display';
         </div>
       }
 
-      <div appListRow locked data-link="charge-driver">
-        <span class="tile" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" />
-          </svg>
-        </span>
-        <span class="t">
-          <b>Cobrar do motorista</b>
-          <small>Decisão pendente</small>
-        </span>
-      </div>
+      @switch (chargeRow().kind) {
+        @case ('offer') {
+          <button type="button" appListRow data-link="charge-driver" aria-haspopup="dialog" (click)="chargeDriver.emit()">
+            <span class="tile" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" />
+              </svg>
+            </span>
+            <span class="t">
+              <b>Cobrar do motorista</b>
+              <small>O motorista assume. Nenhuma cobrança gerada ainda.</small>
+            </span>
+            <app-list-chevron />
+          </button>
+        }
+        @case ('charged') {
+          @if (charge(); as c) {
+            <a appListRow data-link="driver-charge" [routerLink]="['/ajustes', c.id]">
+              <span class="tile" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" />
+                </svg>
+              </span>
+              <span class="t">
+                <b>Cobrança ao motorista</b>
+                <small class="tabular-nums">{{ chargeLine() }}</small>
+              </span>
+              <app-status-chip size="sm" [tone]="chargeStatus().tone" data-charge-status>{{ chargeStatus().label }}</app-status-chip>
+              <app-list-chevron />
+            </a>
+            @if (pixUrl(); as pix) {
+              <a appListRow data-link="driver-charge-pix" [href]="pix" target="_blank" rel="noopener noreferrer">
+                <span class="tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5" />
+                  </svg>
+                </span>
+                <span class="t">
+                  <b>Pix da cobrança</b>
+                  <small>Abre o link de pagamento do Asaas<span class="sr-only"> (nova aba)</span></small>
+                </span>
+                <app-list-chevron />
+              </a>
+            }
+          }
+        }
+        @default {
+          <div appListRow locked data-link="charge-driver">
+            <span class="tile" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" />
+              </svg>
+            </span>
+            <span class="t">
+              <b>Cobrar do motorista</b>
+              <small>{{ lockedText() }}</small>
+            </span>
+          </div>
+        }
+      }
     </app-list-group>
   `,
 })
@@ -108,6 +162,8 @@ export class FineLinksCard {
   readonly fine = input.required<Fine>();
   readonly vehicle = input<VehicleSummary | null>(null);
   readonly driverName = input<string | null>(null);
+  /** "Cobrar do motorista" quando o motorista assume e não há cobrança ainda. */
+  readonly chargeDriver = output<void>();
 
   protected readonly plate = computed(() => formatPlate(this.vehicle()?.plate));
   protected readonly vehicleModel = computed(() => {
@@ -125,4 +181,24 @@ export class FineLinksCard {
       ? 'Achado pelo aluguel na data'
       : 'Informado no cadastro da multa';
   });
+
+  protected readonly chargeRow = computed(() => driverChargeRow(this.fine()));
+  protected readonly lockedText = computed(() => {
+    const row = this.chargeRow();
+    return row.kind === 'locked' ? row.text : '';
+  });
+  protected readonly charge = computed(() => {
+    const row = this.chargeRow();
+    return row.kind === 'charged' ? row.charge : null;
+  });
+  /** "R$ 130,16 · vence 21/12 · Pix". */
+  protected readonly chargeLine = computed(() => {
+    const c = this.charge();
+    return c ? `${brlFromCents(c.amountCents)} · vence ${shortDate(c.dueDate)} · Pix` : '';
+  });
+  protected readonly chargeStatus = computed(() => {
+    const c = this.charge();
+    return adjustmentStatusMeta(c?.status ?? '', c?.dueDate ?? '', todayInBusinessTz());
+  });
+  protected readonly pixUrl = computed(() => this.charge()?.pixUrl ?? null);
 }

@@ -38,6 +38,11 @@
         <app-vehicle-summary-chip [vehicle]="v" />
       }
 
+      <!-- FEAT-0658: pergunta "quem assume" no topo; some quando a decisão é tomada. -->
+      @if (f.responsibilityPending) {
+        <app-fine-responsibility-card [fine]="f" [driverName]="driverName()" (choose)="responsibilitySheet.set('pick')" />
+      }
+
       @if (actionError(); as actionMessage) {
         <app-alert-banner variant="error" [message]="actionMessage" />
       }
@@ -56,6 +61,11 @@
             @if (overdue()) {
               <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300">
                 Vencida
+              </span>
+            }
+            @if (f.responsibilityPending) {
+              <span data-responsibility-chip class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200">
+                Quem assume: a decidir
               </span>
             }
             <app-paid-by-badge [paidBy]="fine()?.paidBy" size="md" />
@@ -91,6 +101,10 @@
               <p class="text-xs uppercase tracking-wide text-fg-faint">Data do pagamento</p>
               <p class="font-medium text-fg-body tabular-nums">{{ formatDate(f.paidDate) }}</p>
             </div>
+            <div data-who-takes-on>
+              <p class="text-xs uppercase tracking-wide text-fg-faint">Quem assume</p>
+              <p class="font-medium text-fg-body">{{ whoTakesOn() }}</p>
+            </div>
             <div class="col-span-2 sm:col-span-3">
               <p class="text-xs uppercase tracking-wide text-fg-faint">Local</p>
               <p class="font-medium text-fg-body">{{ f.location || '—' }}</p>
@@ -112,7 +126,7 @@
       <!-- FEAT-0596: de onde veio e a que está ligada (prancha 8). -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 items-start">
         <app-fine-origin-card [fine]="f" />
-        <app-fine-links-card [fine]="f" [vehicle]="vehicle()" [driverName]="driverName()" />
+        <app-fine-links-card [fine]="f" [vehicle]="vehicle()" [driverName]="driverName()" (chargeDriver)="responsibilitySheet.set('charge')" />
       </div>
 
       <!-- Mobile actions (bottom) -->
@@ -141,6 +155,18 @@
     <app-back-link link="/multas" label="Voltar para a lista" />
   }
 </app-default-page-layout>
+
+@if (responsibilitySheet(); as start) {
+  @if (fine(); as f) {
+    <app-fine-responsibility-sheet
+      [fine]="f"
+      [driverName]="driverName()"
+      [start]="start"
+      (decided)="onResponsibilityDecided($event)"
+      (closed)="responsibilitySheet.set(null)"
+    />
+  }
+}
 
 <app-confirm-dialog
   [open]="deleteOpen()"

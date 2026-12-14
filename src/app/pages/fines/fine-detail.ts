@@ -36,6 +36,9 @@ import {
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { FineOriginCard } from './fine-origin-card';
 import { FineLinksCard } from './fine-links-card';
+import { FineResponsibilityCard } from './responsibility/fine-responsibility-ask';
+import { FineResponsibilitySheet } from './responsibility/fine-responsibility-sheet';
+import { responsibilityLabel } from './responsibility/fine-responsibility';
 
 @Component({
   selector: 'app-fine-detail',
@@ -54,6 +57,8 @@ import { FineLinksCard } from './fine-links-card';
     PaidByBadge,
     FineOriginCard,
     FineLinksCard,
+    FineResponsibilityCard,
+    FineResponsibilitySheet,
   ],
   templateUrl: './fine-detail.html',
   animations: [
@@ -105,6 +110,13 @@ export class FineDetail implements OnInit {
   protected readonly payOpen = signal(false);
   protected readonly paying = signal(false);
   protected readonly payDate = signal('');
+
+  /** FEAT-0658 — folha "Quem assume" aberta, e em que passo começa. */
+  protected readonly responsibilitySheet = signal<'pick' | 'charge' | null>(null);
+  protected readonly whoTakesOn = computed(() => {
+    const f = this.fine();
+    return f ? responsibilityLabel(f) : '—';
+  });
 
   protected readonly statusInfo = computed(() => {
     const s = this.fine()?.status;
@@ -221,6 +233,11 @@ export class FineDetail implements OnInit {
         this.payError.set(this.apiErrors.messageFor(err, 'Não foi possível marcar como paga.'));
       },
     });
+  }
+
+  /** A folha salvou: a multa volta do servidor com a decisão (e a cobrança, se houve). */
+  protected onResponsibilityDecided(updated: Fine): void {
+    this.fine.set(updated);
   }
 
   protected canMarkAsPaid(): boolean {

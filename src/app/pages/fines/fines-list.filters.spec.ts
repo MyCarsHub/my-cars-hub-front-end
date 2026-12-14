@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FinesList } from './fines-list';
 import { FinesService } from '../../services/fines.service';
 import { VehiclesService } from '../../services/vehicles.service';
+import { DriverService } from '../../services/driver.service';
 import { NotificationService } from '../../services/notification.service';
 import { FineLookupSettingsService } from '../../services/fine-lookup-settings.service';
 import type { FineListItem } from '../../types/fine.types';
@@ -74,6 +75,8 @@ describe('FinesList — chips de status, folha Filtros e origem (FEAT-0596)', ()
             ),
           },
         },
+        // FEAT-0658: nomes dos motoristas só para a pergunta "quem assume".
+        { provide: DriverService, useValue: { list: vi.fn().mockReturnValue(of({ content: [] })) } },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
     });
@@ -90,7 +93,7 @@ describe('FinesList — chips de status, folha Filtros e origem (FEAT-0596)', ()
 
   afterEach(() => TestBed.resetTestingModule());
 
-  it('mostra os chips Todas, Em aberto, Pagas e Recorridas; tocar filtra pelo status', async () => {
+  it('mostra os chips Todas, Em aberto, A decidir, Pagas e Recorridas; tocar filtra pelo status', async () => {
     const fixture = await mount();
     const chips = Array.from(
       host(fixture).querySelectorAll<HTMLButtonElement>('[aria-label="Filtrar por status"] [role="radio"]'),
@@ -99,16 +102,18 @@ describe('FinesList — chips de status, folha Filtros e origem (FEAT-0596)', ()
     expect(chips.map((c) => c.textContent?.trim())).toEqual([
       'Todas',
       'Em aberto',
+      // FEAT-0658: sem o resumo (falhou aqui) o chip vem sem a contagem.
+      'A decidir',
       'Pagas',
       'Recorridas',
       'Canceladas',
     ]);
     expect(chips[0].getAttribute('aria-checked')).toBe('true');
 
-    chips[3].click();
+    chips[4].click();
     fixture.detectChanges();
     expect(lastCall()).toMatchObject({ status: 'CONTESTED', page: 0 });
-    chips[4].click();
+    chips[5].click();
     fixture.detectChanges();
     expect(lastCall()).toMatchObject({ status: 'CANCELED', page: 0 });
   });
