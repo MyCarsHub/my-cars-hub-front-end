@@ -157,7 +157,7 @@ import { driverChargeRow } from './responsibility/fine-responsibility';
               <app-list-chevron />
             </a>
           }
-          <div appListRow locked data-link="charge-driver">
+          <button type="button" appListRow data-link="charge-driver" aria-haspopup="dialog" (click)="chargeDriver.emit()">
             <span class="tile" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" />
@@ -165,9 +165,10 @@ import { driverChargeRow } from './responsibility/fine-responsibility';
             </span>
             <span class="t">
               <b>Cobrar do motorista</b>
-              <small>{{ lockedText() }}</small>
+              <small>A cobrança anterior foi encerrada. Dá para gerar outra.</small>
             </span>
-          </div>
+            <app-list-chevron />
+          </button>
         }
         @default {
           <div appListRow locked data-link="charge-driver">
@@ -213,7 +214,7 @@ export class FineLinksCard {
   protected readonly chargeRow = computed(() => driverChargeRow(this.fine()));
   protected readonly lockedText = computed(() => {
     const row = this.chargeRow();
-    return row.kind === 'locked' || row.kind === 'ended' ? row.text : '';
+    return row.kind === 'locked' ? row.text : '';
   });
   protected readonly charge = computed(() => {
     const row = this.chargeRow();

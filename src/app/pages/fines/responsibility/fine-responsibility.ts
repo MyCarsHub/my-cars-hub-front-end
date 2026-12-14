@@ -112,10 +112,10 @@ export type DriverChargeRow =
   | { readonly kind: 'charged'; readonly charge: FineDriverCharge }
   /**
    * A cobrança ligada acabou (cancelada, estornada, não emitida): continua à vista como
-   * encerrada. Gerar outra ainda não dá: FEAT-0657 devolve a cobrança já ligada a cada novo
-   * pedido (idempotente por multa), então oferecer "Cobrar" mostraria um sucesso falso.
+   * encerrada e "Cobrar do motorista" volta a valer. FEAT-0657 emite uma cobrança NOVA (chave
+   * nova) e troca o vínculo quando a anterior acabou.
    */
-  | { readonly kind: 'ended'; readonly charge: FineDriverCharge; readonly text: string };
+  | { readonly kind: 'ended'; readonly charge: FineDriverCharge };
 
 /** Sem aluguel na data não há cobrança; o texto diz quem assume, segundo a decisão. */
 const NO_RENTAL_TEXT: Readonly<Record<ExpensePaidBy, string>> = {
@@ -129,11 +129,7 @@ export function driverChargeRow(
 ): DriverChargeRow {
   if (fine.driverCharge) {
     if (isDriverChargeLive(fine.driverCharge)) return { kind: 'charged', charge: fine.driverCharge };
-    return {
-      kind: 'ended',
-      charge: fine.driverCharge,
-      text: 'A cobrança foi encerrada. Gerar outra pelo app ainda não é possível.',
-    };
+    return { kind: 'ended', charge: fine.driverCharge };
   }
   if (fine.responsibilityPending) {
     return { kind: 'locked', text: 'Escolha antes quem assume a multa' };

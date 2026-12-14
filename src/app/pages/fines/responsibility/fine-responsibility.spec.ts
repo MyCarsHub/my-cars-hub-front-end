@@ -561,7 +561,7 @@ describe('FEAT-0658 — Quem assume a multa', () => {
       expect(el.querySelector('[data-link="charge-driver"]')).toBeNull();
     });
 
-    it('cobrança cancelada: segue à vista como encerrada, sem Pix, e a linha "Cobrar" diz por quê', async () => {
+    it('cobrança cancelada: segue à vista como encerrada, sem Pix, e "Cobrar do motorista" volta a valer', async () => {
       TestBed.resetTestingModule();
       const canceled: Fine = {
         ...base,
@@ -589,10 +589,48 @@ describe('FEAT-0658 — Quem assume a multa', () => {
       const row = el.querySelector('a[data-link="driver-charge"]') as HTMLAnchorElement;
       expect(row.querySelector('[data-charge-status]')?.textContent).toContain('Cancelada');
       expect(el.querySelector('a[data-link="driver-charge-pix"]')).toBeNull();
-      const locked = el.querySelector('[data-link="charge-driver"]') as HTMLElement;
-      expect(locked.classList.contains('list-row-locked')).toBe(true);
-      expect(locked.textContent).toContain('A cobrança foi encerrada');
+      const offer = el.querySelector('[data-link="charge-driver"]') as HTMLElement;
+      expect(offer.tagName).toBe('BUTTON');
+      expect(offer.classList.contains('list-row-locked')).toBe(false);
+      expect(offer.textContent).toContain('A cobrança anterior foi encerrada. Dá para gerar outra.');
+      expect(el.textContent).not.toContain('ainda não é possível');
+      offer.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(el.textContent).toContain('Gerar cobrança para o motorista?');
     });
+  });
+
+  it('excluir com cobrança viva: o 409 aparece na página com a mensagem do servidor', async () => {
+    TestBed.resetTestingModule();
+    const msg = 'Cancele a cobrança do motorista antes de excluir esta multa.';
+    const remove = vi.fn().mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 409, error: { message: msg } })),
+    );
+    await TestBed.configureTestingModule({
+      imports: [FineDetail],
+      providers: [
+        provideRouter([]),
+        provideNoopAnimations(),
+        ApiErrorService,
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => 'fine-1' } } } },
+        {
+          provide: FinesService,
+          useValue: { getOne: vi.fn().mockReturnValue(of({ ...PENDING, responsibilityPending: false })), remove },
+        },
+        { provide: VehiclesService, useValue: vehicleWith(null) },
+        { provide: DriverService, useValue: drivers },
+        { provide: NotificationService, useValue: notifications() },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(FineDetail);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    (fixture.componentInstance as unknown as { confirmDelete: () => void }).confirmDelete();
+    fixture.detectChanges();
+    expect(remove).toHaveBeenCalledWith('fine-1');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(msg);
   });
 
   it('o rótulo do proprietário: "Proprietário" e "Pago pelo proprietário", nunca "Dono"', () => {
