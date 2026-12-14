@@ -25,7 +25,11 @@ export function isRenavamMissing(p: VehiclePendencia): boolean {
 export const RENAVAM_PENDENCIA_TITLE = 'Falta o RENAVAM';
 export const RENAVAM_PENDENCIA_DETAIL = 'Sem ele, a busca de multas não confere este carro';
 
-/** Leva à edição do cadastro do carro (o alvo da linha é o próprio veículo). */
+/**
+ * Leva à edição do cadastro do carro (o alvo da linha é o próprio veículo). Sem id, nunca
+ * monta `/veiculos//editar`: cai na lista de veículos.
+ */
 export function renavamRoute(p: VehiclePendencia, vehicleId: string | null): string[] {
-  return ['/veiculos', p.targetId ?? vehicleId ?? '', 'editar'];
+  const id = p.targetId || vehicleId;
+  return id ? ['/veiculos', id, 'editar'] : ['/veiculos'];
 }

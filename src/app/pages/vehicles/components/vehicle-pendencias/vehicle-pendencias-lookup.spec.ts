@@ -65,4 +65,16 @@ describe('VehiclePendencias — multa achada na busca', () => {
     expect(row?.getAttribute('href')).toBe('/veiculos/v-1/editar');
     expect(row?.querySelector('app-status-chip')).toBeNull();
   });
+
+  it('pendência de RENAVAM sem targetId: nunca monta "/veiculos//editar"', () => {
+    const renavam = {
+      ...fine({ source: null, foundAt: null }),
+      id: 'p-3',
+      type: 'MISSING_RENAVAM',
+      targetId: null,
+      urgency: 'NO_DATE',
+    } as unknown as VehiclePendencia;
+    const href = render([renavam]).querySelector('a[data-pendencia="MISSING_RENAVAM"]')?.getAttribute('href');
+    expect(href).toBe('/veiculos');
+  });
 });

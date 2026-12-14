@@ -186,6 +186,13 @@ describe('FineLookupCard', () => {
       expect(navigate).toHaveBeenCalledWith(['/veiculos', 'v-2', 'editar']);
     });
 
+    it('contagem sem ids: a linha avisa, sem "Completar"', () => {
+      withMissing(2, []);
+      const { el } = render();
+      expect(el.querySelector('[data-lookup-renavam]')?.textContent).toContain('2 carros sem RENAVAM');
+      expect(el.querySelector('[data-lookup-renavam-complete]')).toBeNull();
+    });
+
     it('sem carros pendentes, ou sem o campo no ar: a linha não aparece', () => {
       withMissing(0, []);
       expect(render().el.querySelector('[data-lookup-renavam]')).toBeNull();

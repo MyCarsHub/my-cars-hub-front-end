@@ -77,14 +77,16 @@ import { FineLookupUsageSheet } from './fine-lookup-usage-sheet';
                 <b>{{ miss.title }}</b>
                 <small>Não são conferidos na busca</small>
               </span>
-              <button
-                type="button"
-                data-lookup-renavam-complete
-                [attr.aria-haspopup]="miss.ids.length === 1 ? null : 'dialog'"
-                class="flex-none min-h-[44px] px-3.5 rounded-xl border border-edge text-sm font-semibold text-fg-soft
-                       hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-                (click)="completeRenavam(miss.ids)"
-              >Completar</button>
+              @if (miss.ids.length > 0) {
+                <button
+                  type="button"
+                  data-lookup-renavam-complete
+                  [attr.aria-haspopup]="miss.ids.length === 1 ? null : 'dialog'"
+                  class="flex-none min-h-[44px] px-3.5 rounded-xl border border-edge text-sm font-semibold text-fg-soft
+                         hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                  (click)="completeRenavam(miss.ids)"
+                >Completar</button>
+              }
             </div>
           }
 
