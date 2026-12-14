@@ -23,36 +23,72 @@
       <div class="h-40 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse" aria-busy="true"></div>
     } @else if (payout(); as p) {
       @let chip = payoutChip(p.status);
-      <app-painted-card tone="orange" class="lg:max-w-[560px]">
-        <span class="text-xs uppercase tracking-wider text-white/80">Total a repassar · {{ monthLower() }}</span>
-        <div class="flex flex-wrap items-center gap-3">
-          <span class="text-[32px] lg:text-[40px] font-semibold tabular-nums tracking-tight leading-tight" data-payout-total>{{ money(p.totalCents) }}</span>
-          <app-status-chip tone="white" size="sm">{{ chip.label }}</app-status-chip>
+      <section class="grid gap-3 grid-cols-2 lg:grid-cols-4" [attr.aria-label]="'Totais do repasse de ' + monthLower()">
+        <div
+          app-kpi-card
+          data-kpi="total"
+          variant="primary"
+          [label]="p.status === 'PAID' ? 'Já repassado' : 'Total a repassar'"
+          [value]="money(p.totalCents)"
+          [detail]="carsLabel()"
+        ></div>
+        <div
+          app-kpi-card
+          data-kpi="rent"
+          variant="emerald-dark"
+          label="Aluguel recebido"
+          [value]="money(totals().rentCents)"
+          [detail]="paymentsLabel(totals().rentPayments)"
+        ></div>
+        <div
+          app-kpi-card
+          data-kpi="costs"
+          variant="emerald"
+          label="Despesas e multas"
+          [value]="money(totals().costsCents)"
+          [detail]="finesDetail()"
+        ></div>
+        <div
+          app-kpi-card
+          data-kpi="fee"
+          variant="white"
+          label="Taxa"
+          [value]="money(totals().feeCents)"
+          [detail]="payoutFeeDetail(p)"
+        ></div>
+      </section>
+
+      <section class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 lg:gap-6" aria-label="Situação do repasse">
+        <div class="flex flex-col items-start gap-1.5 min-w-0">
+          <app-status-chip data-payout-chip [tone]="chip.tone" size="sm">{{ chip.label }}</app-status-chip>
+          @if (p.status === 'PAID') {
+            <p class="text-sm text-fg-muted">Marcado como repassado em {{ fullDate(p.paidAt) }}, por {{ p.paidByName ?? 'alguém da equipe' }}. Pix feito fora do MyCarsHub.</p>
+          } @else {
+            <p class="text-sm text-fg-muted">Faça o Pix pelo seu banco para a chave {{ p.pixKeyMasked ?? 'cadastrada' }} e depois marque aqui.</p>
+          }
         </div>
         @if (p.status === 'PAID') {
-          <span class="text-[13px] text-white/90">Marcado como repassado em {{ fullDate(p.paidAt) }}, por {{ p.paidByName ?? 'alguém da equipe' }}. Pix feito fora do MyCarsHub.</span>
           <button
             type="button"
             data-payout-undo
             [disabled]="busy()"
             (click)="undo()"
-            class="self-start min-h-11 px-4 rounded-xl border border-white/70 text-white text-sm font-semibold
-                   hover:bg-white/10 disabled:opacity-60 transition-colors
-                   focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            class="w-full lg:w-auto shrink-0 min-h-12 px-5 rounded-xl border border-edge bg-surface text-fg-soft text-sm font-semibold
+                   inline-flex items-center justify-center hover:bg-surface-muted disabled:opacity-60 transition-colors
+                   focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
           >Desfazer</button>
         } @else {
-          <span class="text-[13px] text-white/90">Faça o Pix pelo seu banco para a chave {{ p.pixKeyMasked ?? 'cadastrada' }} e depois marque aqui.</span>
           <button
             type="button"
             data-payout-mark
             [disabled]="busy()"
             (click)="mark()"
-            class="self-start min-h-11 px-4 rounded-xl bg-white text-primary-700 text-sm font-semibold
-                   hover:bg-white/90 disabled:opacity-60 transition-colors
-                   focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            class="w-full lg:w-auto shrink-0 min-h-12 px-5 rounded-xl bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold
+                   inline-flex items-center justify-center shadow-sm disabled:opacity-60 transition-colors
+                   focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
           >Marcar como repassado</button>
         }
-      </app-painted-card>
+      </section>
 
       @if (actionError(); as actionMessage) {
         <app-alert-banner variant="error" [message]="actionMessage" />

@@ -1,16 +1,18 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { NEVER, of, throwError } from 'rxjs';
+import { MockInstance, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { LayoutStore } from '../../components/core/layouts/layout.store';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnersService } from '../../services/owners.service';
 import { Owner, OwnerPayoutSummary } from '../../types/owner.types';
 import { OwnersList } from './owners-list';
 
-function owner(id: string, name: string, cars: number): Owner {
+function owner(id: string, name: string, cars: number, complete = true): Owner {
   return {
     id,
     createdDate: '2026-03-02T10:00:00',
@@ -24,7 +26,7 @@ function owner(id: string, name: string, cars: number): Owner {
     feeValue: 1500,
     consentAt: '2026-03-02T10:00:00',
     vehicleCount: cars,
-    complete: true,
+    complete,
   };
 }
 
@@ -42,56 +44,199 @@ const SUMMARY: OwnerPayoutSummary = {
 };
 
 describe('OwnersList', () => {
-  function setup(tab: string | null = null) {
+  let summary: ReturnType<typeof vi.fn>;
+  let navigate: MockInstance<Router['navigate']>;
+
+  function setup(opts: { mobile?: boolean; query?: Record<string, string> } = {}) {
     TestBed.resetTestingModule();
+    summary = vi.fn().mockReturnValue(of(SUMMARY));
     TestBed.configureTestingModule({
       imports: [OwnersList],
       providers: [
         provideRouter([]),
         provideNoopAnimations(),
         ApiErrorService,
+        { provide: LayoutStore, useValue: { isMobile: signal(opts.mobile ?? false) } },
         {
           provide: ActivatedRoute,
-          useValue: { snapshot: { queryParamMap: convertToParamMap(tab ? { aba: tab } : {}) } },
+          useValue: { snapshot: { queryParamMap: convertToParamMap(opts.query ?? {}) } },
         },
         {
           provide: OwnersService,
           useValue: {
-            list: () => of([owner('a', 'Antônio Ribeiro', 3), owner('m', 'Marta Souza', 2)]),
-            summary: vi.fn().mockReturnValue(of(SUMMARY)),
+            list: () =>
+              of([
+                owner('a', 'Antônio Ribeiro', 3),
+                owner('m', 'Marta Souza', 2),
+                owner('s', 'Sérgio Matos', 0, false),
+              ]),
+            summary,
             remove: vi.fn().mockReturnValue(of(void 0)),
           },
         },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
     });
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(OwnersList);
     fixture.detectChanges();
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
   const text = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const names = (el: HTMLElement, sel: string) =>
+    Array.from(el.querySelectorAll(sel)).map((r) => text(r.querySelector('[data-owner-name]')));
+  const kpi = (el: HTMLElement, key: string) => el.querySelector(`[data-kpi="${key}"]`) as HTMLElement;
 
   beforeEach(() => TestBed.resetTestingModule());
 
-  it('um card por proprietário, com documento mascarado, carros e o que falta repassar', () => {
+  it('uma página só, sem abas: mês no topo, números do mês e a Lista', () => {
     const { el } = setup();
-    const cards = el.querySelectorAll('[data-owner-card]');
-    expect(cards.length).toBe(2);
-    expect(text(cards[0])).toContain('Antônio Ribeiro');
-    expect(text(cards[0])).toContain('CPF ***.***.**X-56');
-    expect(text(cards[0])).toContain('3 carros');
-    expect(text(cards[0])).toContain('R$ 4.865,77');
-    expect(text(cards[0])).toContain('A repassar');
-    expect(text(cards[1])).toContain('Repassado');
-    expect(text(el.querySelector('[data-owners-count]'))).toBe('2 proprietários · 5 carros');
+    expect(el.querySelector('[role="tablist"]')).toBeNull();
+    expect(el.querySelector('#owners-month')).not.toBeNull();
+    expect(text(el.querySelector('[data-new-owner]'))).toBe('Novo proprietário');
+    expect(summary).toHaveBeenCalledTimes(1);
   });
 
-  it('a aba Repasses mostra o que falta e os que faltam primeiro', () => {
-    const { el } = setup('repasses');
-    expect(text(el.querySelector('[data-payouts-pending]'))).toBe('R$ 4.865,77');
-    expect(text(el)).toContain('1 de 2 proprietários. Já repassado: R$ 2.980,50 para 1.');
-    const rows = el.querySelectorAll('[data-payout-row]');
-    expect(rows.length).toBe(2);
-    expect(text(rows[0])).toContain('Antônio Ribeiro');
+  it('os quatro números: falta, já repassado, proprietários com carros e cadastros incompletos', () => {
+    const { el } = setup();
+    expect(text(kpi(el, 'pending'))).toContain('R$ 4.865,77');
+    expect(text(kpi(el, 'pending'))).toContain('para 1 proprietário');
+    expect(text(kpi(el, 'paid'))).toContain('R$ 2.980,50');
+    expect(text(kpi(el, 'paid'))).toContain('para 1');
+    expect(text(kpi(el, 'owners'))).toContain('2');
+    expect(text(kpi(el, 'owners'))).toContain('5 carros');
+    expect(text(kpi(el, 'incomplete'))).toContain('1');
+    expect(text(el.querySelector('[data-owners-count]'))).toBe('3 proprietários · 5 carros');
+  });
+
+  it('no celular, um cartão por proprietário com valor do mês, chip e Cadastro incompleto', () => {
+    const { el } = setup({ mobile: true });
+    const cards = el.querySelectorAll('[data-owner-card]');
+    expect(cards.length).toBe(3);
+    expect(el.querySelector('[data-owner-row]')).toBeNull();
+    const antonio = Array.from(cards).find((c) => text(c).includes('Antônio'))!;
+    expect(text(antonio)).toContain('3 carros');
+    expect(text(antonio)).toContain('R$ 4.865,77');
+    expect(text(antonio)).toContain('A repassar');
+    expect(antonio.querySelector('[data-incomplete-chip]')).toBeNull();
+    const sergio = Array.from(cards).find((c) => text(c).includes('Sérgio'))!;
+    expect(sergio.querySelector('[data-incomplete-chip]')).not.toBeNull();
+    expect(sergio.querySelector('[data-owner-open]')?.getAttribute('href')).toBe('/proprietarios/s');
+  });
+
+  it('no computador, a tabela com valor do mês, situação e cadastro', () => {
+    const { el } = setup();
+    const rows = el.querySelectorAll('[data-owner-row]');
+    expect(rows.length).toBe(3);
+    expect(el.querySelector('[data-owner-card]')).toBeNull();
+    expect(text(el.querySelector('thead'))).toContain('Repasse de');
+    const marta = Array.from(rows).find((r) => text(r).includes('Marta'))!;
+    expect(text(marta)).toContain('R$ 2.980,50');
+    expect(text(marta)).toContain('Repassado');
+    expect(text(marta)).toContain('Completo');
+  });
+
+  it('o filtro Situação filtra a lista, inclusive por cadastro incompleto', () => {
+    const { fixture, el } = setup();
+    const select = el.querySelector('[data-filter-status]') as HTMLSelectElement;
+    select.value = 'INCOMPLETE';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(names(el, '[data-owner-row]')).toEqual(['Sérgio Matos']);
+    expect(text(el.querySelector('[data-owners-count]'))).toBe('1 proprietário encontrado');
+    (el.querySelector('[data-clear-filters]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('[data-owner-row]').length).toBe(3);
+  });
+
+  it('a busca filtra pelo nome', () => {
+    const { fixture, el } = setup();
+    const input = el.querySelector('#owners-search') as HTMLInputElement;
+    input.value = 'marta';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(names(el, '[data-owner-row]')).toEqual(['Marta Souza']);
+  });
+
+  it('tocar num número filtra a lista e o filtro mostra a escolha', () => {
+    const { fixture, el } = setup();
+    const select = el.querySelector('[data-filter-status]') as HTMLSelectElement;
+
+    kpi(el, 'pending').click();
+    fixture.detectChanges();
+    expect(names(el, '[data-owner-row]')).toEqual(['Antônio Ribeiro']);
+    expect(select.value).toBe('PENDING');
+
+    kpi(el, 'paid').click();
+    fixture.detectChanges();
+    expect(names(el, '[data-owner-row]')).toEqual(['Marta Souza']);
+    expect(select.value).toBe('PAID');
+
+    kpi(el, 'incomplete').click();
+    fixture.detectChanges();
+    expect(names(el, '[data-owner-row]')).toEqual(['Sérgio Matos']);
+    expect(select.value).toBe('INCOMPLETE');
+
+    kpi(el, 'owners').click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('[data-owner-row]').length).toBe(3);
+    expect(select.value).toBe('ALL');
+  });
+
+  it('trocar o mês busca o resumo daquele mês', () => {
+    const { fixture, el } = setup();
+    const select = el.querySelector('#owners-month') as HTMLSelectElement;
+    const previous = select.options[1].value;
+    select.value = previous;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(summary).toHaveBeenLastCalledWith(previous);
+  });
+
+  it('link antigo da aba Repasses cai nesta página e limpa o ?aba do endereço', () => {
+    const { el } = setup({ query: { aba: 'repasses' } });
+    expect(navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: { aba: null }, replaceUrl: true }),
+    );
+    expect(el.querySelector('[data-kpi="pending"]')).not.toBeNull();
+    expect(el.querySelectorAll('[data-owner-row]').length).toBe(3);
+  });
+  const pickPrevious = (fixture: { detectChanges(): void }, el: HTMLElement) => {
+    const select = el.querySelector('#owners-month') as HTMLSelectElement;
+    select.value = select.options[1].value;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  };
+
+  it('ordem da antiga aba Repasses: falta repassar primeiro, depois pelo nome', () => {
+    const { el } = setup();
+    expect(names(el, '[data-owner-row]')).toEqual(['Antônio Ribeiro', 'Marta Souza', 'Sérgio Matos']);
+  });
+
+  it('enquanto um mês novo carrega, a lista mostra o esqueleto e não "Nenhum resultado"', () => {
+    const { fixture, el } = setup();
+    kpi(el, 'pending').click();
+    summary.mockReturnValue(NEVER);
+    pickPrevious(fixture, el);
+    expect(el.querySelector('[data-empty-search]')).toBeNull();
+    expect(el.querySelector('[data-list-skeleton]')).not.toBeNull();
+  });
+
+  it('resumo do mês que falha encerra o esqueleto e mostra o erro; o próximo mês limpa o erro', () => {
+    const { fixture, el } = setup();
+    summary.mockReturnValue(throwError(() => new Error('boom')));
+    pickPrevious(fixture, el);
+    expect(el.querySelector('app-alert-banner')).not.toBeNull();
+    expect(kpi(el, 'pending').querySelector('.animate-pulse')).toBeNull();
+    expect(el.querySelector('[data-list-skeleton]')).toBeNull();
+
+    summary.mockReturnValue(of(SUMMARY));
+    const select = el.querySelector('#owners-month') as HTMLSelectElement;
+    select.value = select.options[2].value;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(el.querySelector('app-alert-banner')).toBeNull();
+    expect(text(kpi(el, 'pending'))).toContain('R$ 4.865,77');
   });
 });
