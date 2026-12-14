@@ -10,7 +10,7 @@ import {
 import { formatCents } from '../../billing/billing-format';
 
 /**
- * Cartão "Você paga ao MyCarsHub" do painel (canvas "Multas e Assinatura", linha "Gastos do mês
+ * Cartão "Você paga ao MyCarsHub" do painel (FEAT-0654, canvas "Multas e Assinatura", linha "Gastos do mês
  * (14/12)", aprovado com três mudanças). Funções puras: o cartão só liga os dados às frases.
  */
 
@@ -35,12 +35,9 @@ export function spendMonth(usage: FineLookupUsage | null, now: Date): string {
  * cartão não mostra "R$ 0,00" de algo que não aconteceu (mudança (c) do dono, 14/12).
  */
 export function spendRows(summary: BillingSummary | null): ChargeRow[] {
-  const lines = summary?.whatYouPay?.lines ?? [];
-  const rows = chargeRows(summary);
-  return rows.filter((_, i) => {
-    const line = lines[i];
-    return !(line?.kind === 'FINES_MANUAL_LOOKUP' && !line.quantity && !line.amountCents);
-  });
+  return chargeRows(summary).filter(
+    (row) => !(row.kind === 'FINES_MANUAL_LOOKUP' && !row.quantity && !row.amountCents),
+  );
 }
 
 export interface UsageLine {

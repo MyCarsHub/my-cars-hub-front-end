@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BillingService } from '../../../services/billing.service';
 import { FineLookupService } from '../../../services/fine-lookup.service';
@@ -36,7 +36,7 @@ const summary = (lines: ChargeLine[], totalCents: number | null): BillingSummary
 
 const fail = () => throwError(() => new HttpErrorResponse({ status: 500 }));
 
-describe('DashboardSpendCard (FEAT-0642, canvas "Gastos do mês" 14/12)', () => {
+describe('DashboardSpendCard (FEAT-0654, canvas "Gastos do mês" 14/12)', () => {
   let loadSummary: ReturnType<typeof vi.fn>;
   let usage: ReturnType<typeof vi.fn>;
   let role = 'OWNER';
@@ -71,14 +71,14 @@ describe('DashboardSpendCard (FEAT-0642, canvas "Gastos do mês" 14/12)', () => 
   it('owner: full card with the Assinatura lines, total, usage and meter', () => {
     const el = render(true, of(summary(LINES, 13350)), of(lookupUsage({ newFines: 2 })));
     expect(text(el, 'h2')).toBe('Você paga ao MyCarsHub');
-    expect(el.textContent).toContain('O que você paga ao MyCarsHub em dezembro');
-    const lines = el.querySelectorAll('[data-spend-line]');
+    expect(text(el, '[data-spend-subtitle]')).toBe('Assinatura e busca de multas de dezembro');
+    const lines = el.querySelectorAll('[data-testid=wyp-line]');
     expect(lines).toHaveLength(4);
     expect(lines[0].textContent).toContain('Plano Pro');
     expect(lines[2].textContent).toContain('Consultas avulsas');
     expect(lines[3].textContent).toContain('− R$ 10,00');
-    expect(text(el, '[data-spend-total]')).toBe('R$ 133,50');
-    expect(text(el, '[data-spend-total-label]')).toBe('Próxima cobrança · 10/01/2027');
+    expect(text(el, '[data-testid=wyp-total]')).toBe('R$ 133,50');
+    expect(text(el, '[data-testid=wyp-total-label]')).toBe('Próxima cobrança · 10/01/2027');
     expect(text(el, '[data-spend-usage-sub]')).toBe(
       'Buscar agora: R$ 8,70 de R$ 50,00 · 2 multas novas',
     );
@@ -123,7 +123,7 @@ describe('DashboardSpendCard (FEAT-0642, canvas "Gastos do mês" 14/12)', () => 
       of(summary(lines, 10000)),
       of(lookupUsage({ manualSpentCents: 0, manualLookups: 0, newFines: 1 })),
     );
-    const kinds = Array.from(el.querySelectorAll('[data-spend-line]')).map((n) =>
+    const kinds = Array.from(el.querySelectorAll('[data-testid=wyp-line]')).map((n) =>
       n.getAttribute('data-kind'),
     );
     expect(kinds).toEqual(['PLAN']);
@@ -135,13 +135,13 @@ describe('DashboardSpendCard (FEAT-0642, canvas "Gastos do mês" 14/12)', () => 
   it('owner, summary fails: says so and still links to the details', () => {
     const el = render(true, fail(), of(lookupUsage()));
     expect(el.querySelector('[data-spend-error]')).not.toBeNull();
-    expect(el.querySelectorAll('[data-spend-line]')).toHaveLength(0);
+    expect(el.querySelectorAll('[data-testid=wyp-line]')).toHaveLength(0);
     expect(el.querySelector('[data-spend-details]')?.getAttribute('href')).toBe('/billing');
   });
 
   it('owner, usage fails: card keeps the lines without the usage row', () => {
     const el = render(true, of(summary(LINES, 13350)), fail());
-    expect(el.querySelectorAll('[data-spend-line]')).toHaveLength(4);
+    expect(el.querySelectorAll('[data-testid=wyp-line]')).toHaveLength(4);
     expect(el.querySelector('[data-spend-usage]')).toBeNull();
   });
 
@@ -164,5 +164,35 @@ describe('DashboardSpendCard (FEAT-0642, canvas "Gastos do mês" 14/12)', () => 
     expect(usage).not.toHaveBeenCalled();
     expect(loadSummary).not.toHaveBeenCalled();
     expect(el.querySelector('section')).toBeNull();
+  });
+
+  it('loading: the dashboard skeleton holds the place until both reads answer', () => {
+    const sum = new Subject<BillingSummary | null>();
+    const use = new Subject<FineLookupUsage>();
+    loadSummary.mockReturnValue(sum);
+    usage.mockReturnValue(use);
+    role = 'OWNER';
+    const fixture = TestBed.createComponent(DashboardSpendCard);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-spend-skeleton]')).not.toBeNull();
+    expect(el.querySelector('[data-spend-card]')).toBeNull();
+    sum.next(summary(LINES, 13350));
+    fixture.detectChanges();
+    expect(el.querySelector('[data-spend-skeleton]')).not.toBeNull();
+    use.next(lookupUsage());
+    fixture.detectChanges();
+    expect(el.querySelector('[data-spend-skeleton]')).toBeNull();
+    expect(el.querySelector('[data-spend-card]')).not.toBeNull();
+  });
+
+  it('owner at the cap: red "Limite atingido" chip', () => {
+    const el = render(
+      true,
+      of(summary(LINES, 18000)),
+      of(lookupUsage({ manualSpentCents: 4930, newFines: 5 })),
+    );
+    expect(text(el, '[data-spend-chip]')).toBe('Limite atingido');
+    expect(el.querySelector('[data-spend-meter]')?.getAttribute('aria-valuenow')).toBe('99');
   });
 });

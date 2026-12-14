@@ -23,6 +23,9 @@ const EXTRA_KINDS: ReadonlySet<ChargeLineKind> = new Set([
 
 export interface ChargeRow {
   kind: ChargeLineKind;
+  /** Quantidade e valor da linha do servidor, para quem filtra linhas pelo que elas são. */
+  quantity: number | null;
+  amountCents: number;
   title: string;
   sub: string | null;
   /** "R$ 100,00", "Grátis" ou "− R$ 10,00". */
@@ -110,6 +113,8 @@ export function couponSub(detail: DiscountDetail | null | undefined): string | n
 function rowOf(line: ChargeLine, sum: BillingSummary): ChargeRow {
   const base = {
     kind: line.kind,
+    quantity: line.quantity ?? null,
+    amountCents: line.amountCents,
     sub: null,
     tone: null,
     link: null,

@@ -1,6 +1,13 @@
-@if (showOwner()) {
+@if (loading()) {
+  <app-card-skeleton
+    class="mb-6"
+    [title]="isOwner ? 'Você paga ao MyCarsHub' : 'Busca de multas'"
+    [bodyClass]="isOwner ? 'min-h-40' : 'min-h-14'"
+    data-spend-skeleton
+  />
+} @else if (showOwner()) {
   <section
-    class="bg-surface border border-edge rounded-2xl min-w-0 shadow-[0_1px_2px_rgb(16_16_16/0.05)] dark:shadow-none"
+    class="mb-6 bg-surface border border-edge rounded-2xl overflow-hidden min-w-0 shadow-[0_1px_2px_rgb(16_16_16/0.05)] dark:shadow-none"
     aria-labelledby="spend-card-title"
     data-spend-card
   >
@@ -9,7 +16,9 @@
         <h2 id="spend-card-title" class="m-0 text-base font-semibold text-fg">
           Você paga ao MyCarsHub
         </h2>
-        <p class="mt-0.5 text-sm text-fg-muted">O que você paga ao MyCarsHub em {{ month() }}</p>
+        <p class="mt-0.5 text-sm text-fg-muted" data-spend-subtitle>
+          Assinatura e busca de multas de {{ month() }}
+        </p>
       </div>
       <a
         routerLink="/billing"
@@ -39,44 +48,10 @@
     <div
       class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-x-6 lg:px-2 lg:pb-2"
     >
-      <div class="flex flex-col min-w-0">
-        @for (r of rows(); track $index) {
-          @if (r.link) {
-            <a appListRow [routerLink]="r.link" [attr.data-kind]="r.kind" data-spend-line>
-              <ng-container
-                [ngTemplateOutlet]="line"
-                [ngTemplateOutletContext]="{ $implicit: r }"
-              />
-              <app-list-chevron />
-            </a>
-          } @else {
-            <div appListRow [attr.data-kind]="r.kind" data-spend-line>
-              <ng-container
-                [ngTemplateOutlet]="line"
-                [ngTemplateOutletContext]="{ $implicit: r }"
-              />
-            </div>
-          }
-        }
-      </div>
+      <app-charge-line-rows [rows]="rows()" />
       <div class="flex flex-col min-w-0">
         @if (total(); as t) {
-          <dl appKvList class="spend-total">
-            <div>
-              <dt class="text-fg! font-semibold text-[15.5px]" data-spend-total-label>
-                {{ t.label }}
-              </dt>
-              @if (t.amount) {
-                <dd
-                  class="text-[17px] tabular-nums"
-                  [class.text-fg-muted!]="t.pending"
-                  data-spend-total
-                >
-                  {{ t.amount }}
-                </dd>
-              }
-            </div>
-          </dl>
+          <app-charge-total [total]="t" />
         }
         @if (use(); as u) {
           <a appListRow routerLink="/multas" class="pb-1.5!" data-spend-usage>
@@ -129,7 +104,7 @@
   </section>
 } @else if (isManager && managerText()) {
   <section
-    class="bg-surface border border-edge rounded-2xl overflow-hidden min-w-0 shadow-[0_1px_2px_rgb(16_16_16/0.05)] dark:shadow-none"
+    class="mb-6 bg-surface border border-edge rounded-2xl overflow-hidden min-w-0 shadow-[0_1px_2px_rgb(16_16_16/0.05)] dark:shadow-none"
     aria-label="Busca de multas"
     data-spend-manager
   >
@@ -155,75 +130,3 @@
     </a>
   </section>
 }
-
-<ng-template #line let-r>
-  <span class="tile" aria-hidden="true">
-    @switch (r.icon) {
-      @case ('bonus') {
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <rect x="3" y="8" width="18" height="4" rx="1" />
-          <path
-            d="M12 8v13M19 12v9H5v-9M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"
-          />
-        </svg>
-      }
-      @case ('discount') {
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z" />
-          <path d="M7.5 7.5h.01" />
-        </svg>
-      }
-      @case ('search') {
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <circle cx="11" cy="11" r="7" />
-          <path d="m21 21-4.3-4.3" />
-        </svg>
-      }
-      @default {
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-          <path d="M14 2v6h6M8 13h8M8 17h5" />
-        </svg>
-      }
-    }
-  </span>
-  <span class="t"
-    ><b>{{ r.title }}</b>
-    @if (r.sub) {
-      <small>{{ r.sub }}</small>
-    }
-  </span>
-  <span
-    class="v font-semibold tabular-nums whitespace-nowrap"
-    [class]="r.tone ? 'text-success-900! dark:text-success-100!' : 'text-fg!'"
-    >{{ r.amount }}</span
-  >
-</ng-template>

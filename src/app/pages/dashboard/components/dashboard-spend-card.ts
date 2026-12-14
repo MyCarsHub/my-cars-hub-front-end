@@ -8,49 +8,40 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ListChevron, ListRow } from '../../../components/core/list-group/list-group';
-import { KvList } from '../../../components/core/kv-list/kv-list';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { BillingService } from '../../../services/billing.service';
 import { FineLookupService } from '../../../services/fine-lookup.service';
 import { SessionService } from '../../../services/session.service';
-import { BillingSummary, ChargeLineKind } from '../../../types/billing.types';
+import { BillingSummary } from '../../../types/billing.types';
 import { FineLookupUsage } from '../../../types/fine-lookup.types';
 import { chargeTotal } from '../../billing/billing-charges';
+import { ChargeLineRows, ChargeTotalLine } from '../../billing/charge-lines/charge-lines';
+import { CardSkeleton } from './card-skeleton';
 import { managerFinesText, spendMonth, spendRows, usageLine } from './dashboard-spend-card-copy';
 
-type Icon = 'bonus' | 'discount' | 'search' | 'doc';
-
-function iconOf(kind: ChargeLineKind, link: string | null): Icon {
-  if (kind === 'VEHICLE_BONUS') return 'bonus';
-  if (kind === 'DISCOUNT') return 'discount';
-  return link ? 'search' : 'doc';
-}
-
 /**
- * "Você paga ao MyCarsHub" (FEAT-0642, canvas "Multas e Assinatura", linha "Gastos do mês
+ * "Você paga ao MyCarsHub" (FEAT-0654, canvas "Multas e Assinatura", linha "Gastos do mês
  * (14/12)"). O dono vê as linhas e o total da Assinatura e o gasto do Buscar agora; o gerente
  * vê só quantas multas a busca achou no mês, sem valor nenhum. Filho do painel: o
  * `dashboard-home` passou do gate de tamanho e só leva a tag.
  */
 @Component({
   selector: 'app-dashboard-spend-card',
-  imports: [NgTemplateOutlet, RouterLink, ListRow, ListChevron, KvList, StatusChip],
+  imports: [
+    RouterLink,
+    ListRow,
+    ListChevron,
+    StatusChip,
+    ChargeLineRows,
+    ChargeTotalLine,
+    CardSkeleton,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block min-w-0' },
   templateUrl: './dashboard-spend-card.html',
-  styles: `
-    .spend-total {
-      padding-top: 0;
-    }
-    .spend-total > div {
-      padding-top: 14px;
-      padding-bottom: 14px;
-    }
-  `,
 })
 export class DashboardSpendCard implements OnInit {
   private readonly billing = inject(BillingService);
@@ -67,11 +58,16 @@ export class DashboardSpendCard implements OnInit {
   protected readonly summaryFailed = signal(false);
   private readonly summaryLoaded = signal(false);
   private readonly usage = signal<FineLookupUsage | null>(null);
+  private readonly usageLoaded = signal(false);
+
+  /** Esperando o que o cartão precisa: o esqueleto do painel no lugar, sem o cartão pular. */
+  protected readonly loading = computed(() => {
+    if (this.isOwner) return !this.summaryLoaded() || !this.usageLoaded();
+    return this.isManager && !this.usageLoaded();
+  });
 
   protected readonly month = computed(() => spendMonth(this.usage(), new Date()));
-  protected readonly rows = computed(() =>
-    spendRows(this.summary()).map((r) => ({ ...r, icon: iconOf(r.kind, r.link) })),
-  );
+  protected readonly rows = computed(() => spendRows(this.summary()));
   protected readonly total = computed(() => chargeTotal(this.summary()));
   protected readonly use = computed(() => {
     const u = this.usage();
@@ -95,8 +91,14 @@ export class DashboardSpendCard implements OnInit {
       .usage()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (u) => this.usage.set(u ?? null),
-        error: (err: unknown) => this.apiErrors.claim(err),
+        next: (u) => {
+          this.usage.set(u ?? null);
+          this.usageLoaded.set(true);
+        },
+        error: (err: unknown) => {
+          this.apiErrors.claim(err);
+          this.usageLoaded.set(true);
+        },
       });
     if (!this.isOwner) return;
     this.billing
