@@ -141,7 +141,7 @@ describe('FEAT-0658 — Quem assume a multa', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   describe('pergunta pendente', () => {
-    it('detalhe: cartão pintado com o primeiro nome, o aluguel e a hora; chip e "Quem assume"', async () => {
+    it('detalhe pendente: o cartão "Quem paga" diz A decidir e o Próximo passo abre a folha', async () => {
       TestBed.resetTestingModule();
       await TestBed.configureTestingModule({
         imports: [FineDetail],
@@ -163,23 +163,17 @@ describe('FEAT-0658 — Quem assume a multa', () => {
       fixture.detectChanges();
       const el = fixture.nativeElement as HTMLElement;
 
-      const card = el.querySelector('[data-responsibility-card]') as HTMLElement;
-      expect(card.textContent).toContain('Decisão pendente');
-      expect(card.textContent).toContain('Quem vai assumir esta multa?');
-      expect(card.textContent).toContain(
-        'Carlos estava com o carro: aluguel de 28/11 a 12/12. A infração foi em 02/12, às 14:37.',
-      );
-      expect(el.querySelector('[data-responsibility-chip]')?.textContent).toContain('Quem assume: a decidir');
-      expect(el.querySelector('[data-who-takes-on]')?.textContent).toContain('A decidir');
+      expect(el.querySelector('[data-kpi="who-pays"]')?.textContent).toContain('A decidir');
+      expect(el.querySelector('[data-step="who"]')?.getAttribute('data-state')).toBe('current');
 
-      (card.querySelector('[data-responsibility-choose]') as HTMLButtonElement).click();
+      (el.querySelector('[data-next-action="decide"]') as HTMLButtonElement).click();
       fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();
       expect(document.body.textContent).toContain('A empresa paga. Entra nas despesas do carro.');
     });
 
-    it('detalhe decidido: sem cartão e sem chip', async () => {
+    it('detalhe decidido: o cartão diz quem paga e o Próximo passo não pede decisão', async () => {
       TestBed.resetTestingModule();
       await TestBed.configureTestingModule({
         imports: [FineDetail],
@@ -204,11 +198,10 @@ describe('FEAT-0658 — Quem assume a multa', () => {
       await fixture.whenStable();
       fixture.detectChanges();
       const el = fixture.nativeElement as HTMLElement;
-      expect(el.querySelector('[data-responsibility-card]')).toBeNull();
-      expect(el.querySelector('[data-responsibility-chip]')).toBeNull();
-      expect(el.querySelector('[data-who-takes-on]')?.textContent).toContain('Proprietário');
-      expect(el.textContent).toContain('Pago pelo proprietário');
-      expect(el.querySelector('[data-link="charge-driver"]')?.textContent).toContain('O proprietário assume');
+      expect(el.querySelector('[data-kpi="who-pays"]')?.textContent).toContain('Proprietário');
+      expect(el.querySelector('[data-next-action="decide"]')).toBeNull();
+      expect(el.querySelector('[data-next-action="charge"]')).toBeNull();
+      expect(el.querySelector('[data-step="who"]')?.textContent).toContain('Quem paga: Proprietário');
     });
 
     describe('lista', () => {
@@ -270,40 +263,47 @@ describe('FEAT-0658 — Quem assume a multa', () => {
         return fixture;
       }
 
-      it('a linha pergunta com o primeiro nome e o período; o chip "A decidir" aparece', async () => {
+      /**
+       * "Decidir quem paga" mora no ⋮ da linha pendente (`data-fine-decide`), que só põe as ações
+       * na página quando abre: abre os menus um a um até achar.
+       */
+      async function openDecide(fixture: Awaited<ReturnType<typeof mountList>>): Promise<HTMLElement | null> {
+        const el = fixture.nativeElement as HTMLElement;
+        const triggers = Array.from(el.querySelectorAll<HTMLButtonElement>('app-actions-menu button[aria-haspopup="menu"]'));
+        for (const trigger of triggers) {
+          trigger.click();
+          fixture.detectChanges();
+          await fixture.whenStable();
+          fixture.detectChanges();
+          const decide = el.querySelector<HTMLElement>('[data-fine-decide]');
+          if (decide) return decide;
+          trigger.click();
+          fixture.detectChanges();
+        }
+        return null;
+      }
+
+      // Redesenho 15/12 (MultRedLista + MultRedQuemPaga): a pergunta inline e o chip
+      // "A decidir · N" saem; a linha pendente ganha a ação "Decidir quem paga".
+      it('a linha pendente oferece "Decidir quem paga", sem a pergunta inline', async () => {
         const fixture = await mountList();
         const el = fixture.nativeElement as HTMLElement;
-        const asks = el.querySelectorAll('[data-responsibility-ask]');
-        expect(asks.length).toBe(2); // cartão (celular) e tabela (computador)
-        expect(asks[0].textContent).toContain('Quem vai assumir esta multa?');
-        expect(asks[0].textContent).toContain('Carlos estava com o carro · aluguel de 28/11 a 12/12');
-        expect(el.querySelector('[data-responsibility-chip]')?.textContent).toContain('A decidir');
+        expect(el.querySelector('[data-responsibility-ask]')).toBeNull();
+        expect(el.textContent).not.toContain('Quem vai assumir esta multa?');
+        const decide = await openDecide(fixture);
+        expect(decide?.textContent?.trim()).toBe('Decidir quem paga');
       });
 
-      it('"Escolher quem assume" abre a folha sem abrir a multa', async () => {
+      it('"Decidir quem paga" abre a folha Quem paga sem abrir a multa', async () => {
         const fixture = await mountList();
-        const el = fixture.nativeElement as HTMLElement;
-        (el.querySelector('[data-responsibility-choose]') as HTMLButtonElement).click();
+        const decide = await openDecide(fixture);
+        decide?.click();
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
         expect(navigate).not.toHaveBeenCalled();
+        expect(document.body.textContent).toContain('Quem paga esta multa?');
         expect(document.body.querySelector('[data-responsibility-options]')).not.toBeNull();
-      });
-
-      it('chip "A decidir · N" filtra por responsibilityPending=true, sem status', async () => {
-        const fixture = await mountList();
-        const el = fixture.nativeElement as HTMLElement;
-        const chips = Array.from(
-          el.querySelectorAll<HTMLButtonElement>('[aria-label="Filtrar por status"] [role="radio"]'),
-        );
-        const decide = chips.find((c) => c.textContent?.includes('A decidir'))!;
-        expect(decide.textContent?.trim()).toBe('A decidir · 3');
-        decide.click();
-        fixture.detectChanges();
-        const last = list.mock.calls[list.mock.calls.length - 1][0];
-        expect(last).toMatchObject({ responsibilityPending: true, page: 0 });
-        expect(last.status).toBeUndefined();
       });
     });
   });
@@ -338,13 +338,14 @@ describe('FEAT-0658 — Quem assume a multa', () => {
       expect(decide).toHaveBeenCalledWith('fine-1', { paidBy: 'OWNER' });
     });
 
-    it('Motorista continua para a cobrança: valor da multa, vencimento em 7 dias e só Pix', async () => {
+    it('Motorista abre a cobrança no mesmo modal: valor da multa, vencimento em 7 dias e só Pix', async () => {
       const { el, click } = await mountSheet({ decide: vi.fn() });
+      expect(el.textContent).toContain('Quem paga esta multa?');
+      expect(el.querySelector('[data-fine-subject]')?.textContent).toContain('RTA-2C81');
+      expect(el.querySelector('#fine-charge-amount')).toBeNull();
       await click('[data-option="DRIVER"]');
-      expect(el.querySelector('[data-action="confirm-pick"]')?.textContent).toContain('Continuar');
-      await click('[data-action="confirm-pick"]');
-      expect(el.textContent).toContain('Gerar cobrança para o motorista?');
-      expect(el.textContent).toContain('Cobrança avulsa para Carlos Souza na sua conta Asaas.');
+      expect(el.querySelector('[data-action="confirm-pick"]')).toBeNull();
+      expect(el.querySelector('[data-action="skip-charge"]')?.textContent).toContain('Só registrar');
       const amount = el.querySelector('#fine-charge-amount') as HTMLInputElement;
       expect(amount.value).toBe('130,16');
       expect(amount.type).toBe('text');
@@ -356,11 +357,10 @@ describe('FEAT-0658 — Quem assume a multa', () => {
       expect(el.querySelector('[data-action="confirm-charge"]')?.textContent).toContain('Gerar cobrança de R$ 130,16');
     });
 
-    it('"Agora não" salva Motorista sem cobrança', async () => {
+    it('"Só registrar" salva Motorista sem cobrança', async () => {
       const decide = vi.fn().mockReturnValue(of(PENDING));
       const { click } = await mountSheet({ decide });
       await click('[data-option="DRIVER"]');
-      await click('[data-action="confirm-pick"]');
       await click('[data-action="skip-charge"]');
       expect(decide).toHaveBeenCalledWith('fine-1', { paidBy: 'DRIVER' });
     });
@@ -377,7 +377,6 @@ describe('FEAT-0658 — Quem assume a multa', () => {
       const decide = vi.fn().mockReturnValue(of(charged));
       const { fixture, click } = await mountSheet({ decide });
       await click('[data-option="DRIVER"]');
-      await click('[data-action="confirm-pick"]');
       await click('[data-action="confirm-charge"]');
       expect(decide).toHaveBeenCalledTimes(1);
       expect(decide).toHaveBeenCalledWith('fine-1', {
@@ -399,7 +398,6 @@ describe('FEAT-0658 — Quem assume a multa', () => {
       );
       const { fixture, el, click } = await mountSheet({ decide });
       await click('[data-option="DRIVER"]');
-      await click('[data-action="confirm-pick"]');
       await click('[data-action="confirm-charge"]');
       expect(fixture.componentInstance.open()).toBe(true);
       expect(fixture.componentInstance.decided()).toBeNull();
@@ -412,7 +410,6 @@ describe('FEAT-0658 — Quem assume a multa', () => {
       const decide = vi.fn().mockReturnValue(inFlight);
       const { el, click } = await mountSheet({ decide });
       await click('[data-option="DRIVER"]');
-      await click('[data-action="confirm-pick"]');
       const go = el.querySelector('[data-action="confirm-charge"]') as HTMLButtonElement;
       go.click();
       go.click();
@@ -454,15 +451,14 @@ describe('FEAT-0658 — Quem assume a multa', () => {
       expect(el.textContent).toContain(LIVE_CHARGE_MESSAGE);
     });
 
-    it('"Voltar" leva da cobrança de volta à escolha', async () => {
+    it('trocar de Motorista para Locadora fecha a cobrança e volta o Salvar', async () => {
       const decide = vi.fn();
       const { el, click } = await mountSheet({ decide });
       await click('[data-option="DRIVER"]');
-      await click('[data-action="confirm-pick"]');
       expect(el.querySelector('#fine-charge-amount')).not.toBeNull();
-      await click('[data-action="back"]');
-      expect(el.querySelector('[data-responsibility-options]')).not.toBeNull();
-      expect(el.querySelector('[data-option="DRIVER"]')?.getAttribute('aria-pressed')).toBe('true');
+      await click('[data-option="COMPANY"]');
+      expect(el.querySelector('#fine-charge-amount')).toBeNull();
+      expect(el.querySelector('[data-action="confirm-pick"]')?.textContent).toContain('Salvar');
       expect(decide).not.toHaveBeenCalled();
     });
 
@@ -474,7 +470,8 @@ describe('FEAT-0658 — Quem assume a multa', () => {
         fine: { ...PENDING, responsibilityPending: false, paidBy: 'DRIVER' },
       });
       expect(el.textContent).toContain('Gerar cobrança para o motorista?');
-      expect(el.querySelector('[data-action="back"]')).toBeNull();
+      expect(el.textContent).toContain('Cobrança avulsa para Carlos Souza na sua conta Asaas.');
+      expect(el.querySelector('[data-responsibility-options]')).toBeNull();
       await click('[data-action="skip-charge"]');
       await new Promise((r) => setTimeout(r, 250));
       fixture.detectChanges();
@@ -482,7 +479,7 @@ describe('FEAT-0658 — Quem assume a multa', () => {
     });
   });
 
-  describe('estado depois da decisão (Ligada a)', () => {
+  describe('estado depois da decisão (Histórico e Próximo passo)', () => {
     const base = { ...PENDING, responsibilityPending: false };
 
     it('Motorista sem cobrança: a linha destrava e oferece cobrar', () => {
@@ -550,15 +547,18 @@ describe('FEAT-0658 — Quem assume a multa', () => {
       await fixture.whenStable();
       fixture.detectChanges();
       const el = fixture.nativeElement as HTMLElement;
-      const row = el.querySelector('a[data-link="driver-charge"]') as HTMLAnchorElement;
+      const step = el.querySelector('[data-step="charge"]') as HTMLElement;
+      expect(step.getAttribute('data-state')).toBe('done');
+      expect(step.textContent).toContain('Cobrança ao motorista');
+      expect(step.textContent?.replace(/\u00a0/g, ' ')).toContain('R$ 130,16 · vence 21/12 · Pix');
+      expect(step.querySelector('[data-charge-status]')?.textContent).toContain('Pendente');
+      const row = step.querySelector('a[data-link="driver-charge"]') as HTMLAnchorElement;
       expect(row.getAttribute('href')).toBe('/ajustes/adj-1');
-      expect(row.textContent).toContain('Cobrança ao motorista');
-      expect(row.textContent?.replace(/\u00a0/g, ' ')).toContain('R$ 130,16 · vence 21/12 · Pix');
-      expect(row.querySelector('[data-charge-status]')?.textContent).toContain('Pendente');
       const pix = el.querySelector('a[data-link="driver-charge-pix"]') as HTMLAnchorElement;
       expect(pix.getAttribute('href')).toBe('https://www.asaas.com/i/abc');
       expect(pix.getAttribute('target')).toBe('_blank');
-      expect(el.querySelector('[data-link="charge-driver"]')).toBeNull();
+      expect(el.querySelector('[data-next-action="charge"]')).toBeNull();
+      expect(el.querySelector('[data-next-action]')?.getAttribute('data-next-action')).toBe('open-charge');
     });
 
     it('cobrança cancelada: segue à vista como encerrada, sem Pix, e "Cobrar do motorista" volta a valer', async () => {
@@ -586,13 +586,13 @@ describe('FEAT-0658 — Quem assume a multa', () => {
       await fixture.whenStable();
       fixture.detectChanges();
       const el = fixture.nativeElement as HTMLElement;
-      const row = el.querySelector('a[data-link="driver-charge"]') as HTMLAnchorElement;
-      expect(row.querySelector('[data-charge-status]')?.textContent).toContain('Cancelada');
+      const step = el.querySelector('[data-step="charge"]') as HTMLElement;
+      expect(step.querySelector('[data-charge-status]')?.textContent).toContain('Cancelada');
+      expect(step.querySelector('a[data-link="driver-charge"]')).not.toBeNull();
       expect(el.querySelector('a[data-link="driver-charge-pix"]')).toBeNull();
-      const offer = el.querySelector('[data-link="charge-driver"]') as HTMLElement;
-      expect(offer.tagName).toBe('BUTTON');
-      expect(offer.classList.contains('list-row-locked')).toBe(false);
-      expect(offer.textContent).toContain('A cobrança anterior foi encerrada. Dá para gerar outra.');
+      const offer = el.querySelector('[data-next-action="charge"]') as HTMLButtonElement;
+      expect(offer.textContent).toContain('Cobrar do motorista');
+      expect(el.querySelector('[data-fine-next-step]')?.textContent).toContain('A cobrança ao motorista foi encerrada.');
       expect(el.textContent).not.toContain('ainda não é possível');
       offer.click();
       fixture.detectChanges();

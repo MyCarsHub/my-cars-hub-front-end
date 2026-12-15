@@ -13,8 +13,6 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
-import { KvList } from '../../../components/core/kv-list/kv-list';
-import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import { parseApiError } from '../../../services/api-error';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { FineLookupSettingsService } from '../../../services/fine-lookup-settings.service';
@@ -28,10 +26,11 @@ import {
 import { FineLookupUsage } from '../../../types/fine-lookup.types';
 import { brlFromCents } from '../../../utils/fine-display';
 import { formatPtBrMoney, parsePtBrMoneyCents } from '../../../utils/ptbr-number';
-import { FineLookupAdvanced } from './fine-lookup-advanced';
+import { FineLookupCapField } from './fine-lookup-cap-field';
+import { FineLookupMonthUsage } from './fine-lookup-month-usage';
 import { scheduleDefaults, schedulePayload } from './fine-lookup-schedule';
 import { FineLookupSchedulePicker } from './fine-lookup-schedule-picker';
-import { lastCheckRow, previousMonthName, spendRow } from './fine-lookup-usage-copy';
+import { previousMonthName } from './fine-lookup-usage-copy';
 import {
   FREQUENCY_NAME,
   LOOKUP_DISABLED_NOTE,
@@ -51,11 +50,13 @@ interface FrequencyOption {
 const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
 
 /**
- * FEAT-0617 — folha "Com que frequência buscar" (canvas "Multas automáticas", Fase 2,
- * pranchas 10, 14 e 16), só do dono. Cada opção paga mostra o total estimado do mês em reais
+ * "Configurar a busca de multas" (canvas "Multas: redesenho (15/12)", `MultRedConfigurar`):
+ * tudo numa tela — frequência com o dia, limite de gasto à vista (sem "Avançado" escondido) e o
+ * uso do mês. Antes, FEAT-0617 — folha "Com que frequência buscar" (canvas "Multas automáticas",
+ * Fase 2, pranchas 10, 14 e 16), só do dono. Cada opção paga mostra o total estimado do mês em reais
  * com a contagem de carros alugados no mês passado (FEAT-0616, campo ainda opcional); sem a
- * contagem, mostra o preço por carro. O limite de gasto do "Buscar agora" fica em "Avançado",
- * no fim da folha, já preenchido; o PUT leva frequência e limite juntos (sem edição parcial).
+ * contagem, mostra o preço por carro. O limite de gasto do "Buscar agora" vem já preenchido; o
+ * PUT leva frequência e limite juntos (sem edição parcial).
  *
  * Quinzenal e semanal apagados quando a busca está desligada ou o extra está indisponível no
  * billing: uma de duas frases (teste grátis, ou "assinatura mensal no cartão em dia" com o
@@ -65,21 +66,19 @@ const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
 @Component({
   selector: 'app-fine-lookup-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, RouterLink, FineLookupAdvanced, FineLookupSchedulePicker, KvList, StatusChip],
-  styles: `
-    [appKvList] dt small { display: block; font-size: 14px; color: var(--color-fg-subtle); margin-top: 2px; }
-  `,
+  imports: [BottomSheet, RouterLink, FineLookupCapField, FineLookupMonthUsage, FineLookupSchedulePicker],
   template: `
     <app-bottom-sheet
       #sheetRef
-      title="Com que frequência buscar"
-      subtitle="Vale para a frota toda. Você só paga pelos carros que estiveram alugados no mês."
+      title="Configurar a busca de multas"
+      subtitle="Tudo numa tela: quando buscar e quanto pode gastar."
+      size="lg"
       [busy]="saving()"
       (closed)="closed.emit()"
     >
       <div class="space-y-4">
         <fieldset>
-          <legend class="sr-only">Com que frequência buscar</legend>
+          <legend class="text-[15px] font-semibold text-fg mb-2">Com que frequência</legend>
           <div class="grid grid-cols-1 gap-2">
             @for (opt of options(); track opt.value) {
               @let selected = choice() === opt.value;
@@ -157,27 +156,17 @@ const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
 
         <p class="text-sm text-fg-muted" data-lookup-estimate>{{ estimate() }}</p>
 
+        <app-fine-lookup-cap-field
+          [maxCents]="current().manualCapMaxCents"
+          [disabled]="saving()"
+          [error]="capError()"
+          [autofocus]="startAdvanced()"
+          [(text)]="capText"
+        />
+
         <!-- FEAT-0652: a última conferência e o gasto do mês saíram do cartão e moram aqui. -->
-        @if (usageRows(); as rows) {
-          <dl appKvList flush data-lookup-usage>
-            @if (rows.last; as last) {
-              <div data-lookup-last>
-                <dt>Última conferência<small>{{ last.detail }}</small></dt>
-                <dd>{{ last.value }}</dd>
-              </div>
-            }
-            <div data-lookup-spend>
-              <dt>{{ rows.spend.title }}<small>{{ rows.spend.detail }}</small></dt>
-              <dd class="flex flex-col items-end gap-1">
-                <span>{{ rows.spend.value }}</span>
-                @if (rows.spend.state === 'near') {
-                  <app-status-chip size="sm" tone="amber" data-spend-chip>Perto do limite</app-status-chip>
-                } @else if (rows.spend.state === 'reached') {
-                  <app-status-chip size="sm" tone="red" data-spend-chip>Limite atingido</app-status-chip>
-                }
-              </dd>
-            </div>
-          </dl>
+        @if (usage(); as u) {
+          <app-fine-lookup-month-usage [usage]="u" />
           <button
             type="button"
             data-lookup-usage-open
@@ -188,15 +177,6 @@ const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
             (click)="openUsage()"
           >Ver buscas do mês</button>
         }
-
-        <app-fine-lookup-advanced
-          [capCents]="current().manualCapCents"
-          [maxCents]="current().manualCapMaxCents"
-          [disabled]="saving()"
-          [error]="capError()"
-          [(open)]="advancedOpen"
-          [(text)]="capText"
-        />
 
         @if (formError(); as err) {
           <p class="text-sm text-red-700 dark:text-red-300" role="alert">{{ err }}</p>
@@ -238,7 +218,7 @@ export class FineLookupSheet implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly settings = input.required<FineLookupSettings>();
-  /** "Mudar o limite" abre a folha já com Avançado aberto. */
+  /** "Mudar o limite" / "Aumentar o limite": a folha abre com o foco no limite de gasto. */
   readonly startAdvanced = input(false);
   /** Uso do mês (FEAT-0652): última conferência e gasto. Sem ele, as linhas não aparecem. */
   readonly usage = input<FineLookupUsage | null>(null);
@@ -268,18 +248,11 @@ export class FineLookupSheet implements OnInit {
 
   protected readonly sourceNote = LOOKUP_SOURCE_NOTE;
 
-  protected readonly usageRows = computed(() => {
-    const u = this.usage();
-    return u ? { last: lastCheckRow(u), spend: spendRow(u) } : null;
-  });
-
-  protected readonly advancedOpen = signal(false);
   protected readonly capText = signal('');
 
-  /** O primeiro valor do campo e o Avançado aberto saem do primeiro estado, uma vez só. */
+  /** O primeiro valor do campo sai do primeiro estado, uma vez só. */
   ngOnInit(): void {
     this.capText.set(formatPtBrMoney(this.settings().manualCapCents));
-    this.advancedOpen.set(this.startAdvanced());
   }
 
   /** Pagas apagadas: busca desligada ou extra indisponível no billing. */
@@ -366,7 +339,6 @@ export class FineLookupSheet implements OnInit {
     const max = this.current().manualCapMaxCents;
     const cap = parsePtBrMoneyCents(this.capText()).scaled;
     if (cap === null || cap > max) {
-      this.advancedOpen.set(true);
       this.capError.set(
         cap === null
           ? 'Informe o limite em reais, por exemplo 50,00.'
@@ -414,7 +386,6 @@ export class FineLookupSheet implements OnInit {
       const capMessage = parsed.fieldErrors['manualCapCents'];
       if (capMessage) {
         this.apiErrors.claim(err);
-        this.advancedOpen.set(true);
         this.capError.set(capMessage);
         return;
       }

@@ -70,10 +70,8 @@ export function planTitle(settings: FineLookupSettings): string {
   return `${scheduleName(settings)}, em todos os carros com RENAVAM`;
 }
 
-/** "R$ 50,00 por mês" — o limite de gasto do "Buscar agora", em Avançado. */
-export function capSummary(cents: number): string {
-  return `Limite de gasto do Buscar agora: ${brlFromCents(cents)} por mês`;
-}
-
-/** `?limite=avancado`: "Mudar o limite" do carro abre a folha da página Multas com Avançado aberto. */
+/**
+ * `?limite=avancado`: "Mudar o limite" do carro abre a folha da página Multas com o foco no
+ * limite (o valor do parâmetro ficou do tempo do "Avançado"; links antigos seguem valendo).
+ */
 export const ADVANCED_QUERY = { limite: 'avancado' } as const;

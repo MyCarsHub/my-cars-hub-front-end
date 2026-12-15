@@ -14,9 +14,8 @@ import { FineLookupSettingsService } from '../../services/fine-lookup-settings.s
 import type { FineListItem } from '../../types/fine.types';
 
 /**
- * FEAT-0596 — lista de multas no padrão de Aluguéis: status em chips, o resto na folha
- * "Filtros" (rascunho que só vale no Aplicar), e a multa achada pela consulta ganha o chip
- * "Achada na consulta automática".
+ * Lista de multas (canvas "Multas: redesenho (15/12)"): os tiles filtram, a situação e o resto
+ * moram na folha "Filtros" (rascunho que só vale no Aplicar).
  */
 const MANUAL: FineListItem = {
   id: 'f-1',
@@ -93,42 +92,82 @@ describe('FinesList — chips de status, folha Filtros e origem (FEAT-0596)', ()
 
   afterEach(() => TestBed.resetTestingModule());
 
-  it('mostra os chips Todas, Em aberto, A decidir, Pagas e Recorridas; tocar filtra pelo status', async () => {
+  const openSheet = async (fixture: Awaited<ReturnType<typeof mount>>) => {
+    host(fixture).querySelector<HTMLButtonElement>('button[aria-label^="Abrir filtros"]')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return document.querySelector('app-filter-sheet') as HTMLElement;
+  };
+
+  it('sem fileira de chips em cima da lista: a situação mora na folha Filtros', async () => {
     const fixture = await mount();
-    const chips = Array.from(
-      host(fixture).querySelectorAll<HTMLButtonElement>('[aria-label="Filtrar por status"] [role="radio"]'),
+    expect(host(fixture).querySelector('[aria-label="Filtrar por status"]')).toBeNull();
+    const sheet = await openSheet(fixture);
+    const status = Array.from(
+      sheet.querySelectorAll<HTMLButtonElement>('[aria-labelledby="fines-filter-status"] [role="radio"]'),
     );
-    // "Canceladas" continua alcançável: a tela antiga listava as canceladas.
-    expect(chips.map((c) => c.textContent?.trim())).toEqual([
+    expect(status.map((c) => c.textContent?.trim())).toEqual([
       'Todas',
       'Em aberto',
-      // FEAT-0658: sem o resumo (falhou aqui) o chip vem sem a contagem.
       'A decidir',
       'Pagas',
       'Recorridas',
       'Canceladas',
     ]);
-    expect(chips[0].getAttribute('aria-checked')).toBe('true');
-
-    chips[4].click();
+    status[4].click();
+    sheet.querySelector<HTMLButtonElement>('[data-filter-apply]')!.click();
     fixture.detectChanges();
     expect(lastCall()).toMatchObject({ status: 'CONTESTED', page: 0 });
-    chips[5].click();
-    fixture.detectChanges();
-    expect(lastCall()).toMatchObject({ status: 'CANCELED', page: 0 });
+  });
+
+  describe('tiles que filtram (canvas 15/12)', () => {
+    const tile = (fixture: Awaited<ReturnType<typeof mount>>, key: string) =>
+      host(fixture).querySelector<HTMLElement>(`[data-kpi="${key}"]`)!;
+
+    it('"Em aberto" filtra PENDING e fica com o anel; tocar de novo volta para todas', async () => {
+      const fixture = await mount();
+      tile(fixture, 'open').click();
+      fixture.detectChanges();
+      expect(lastCall()).toMatchObject({ status: 'PENDING', sort: 'infraction_date_desc', page: 0 });
+      expect(tile(fixture, 'open').getAttribute('aria-pressed')).toBe('true');
+      expect(tile(fixture, 'open').querySelector('[data-kpi-filtering]')).not.toBeNull();
+      tile(fixture, 'open').click();
+      fixture.detectChanges();
+      expect(lastCall().status).toBeUndefined();
+      expect(tile(fixture, 'open').getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('"A decidir" filtra responsibilityPending=true, sem status', async () => {
+      const fixture = await mount();
+      tile(fixture, 'decide').click();
+      fixture.detectChanges();
+      expect(lastCall()).toMatchObject({ responsibilityPending: true, page: 0 });
+      expect(lastCall().status).toBeUndefined();
+      expect(tile(fixture, 'decide').getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('"Vencem em 7 dias": em aberto, o vencimento mais perto primeiro; sair volta a ordem', async () => {
+      const fixture = await mount();
+      tile(fixture, 'dueSoon').click();
+      fixture.detectChanges();
+      expect(lastCall()).toMatchObject({ status: 'PENDING', sort: 'due_date_asc' });
+      expect(tile(fixture, 'dueSoon').getAttribute('aria-pressed')).toBe('true');
+      expect(tile(fixture, 'open').getAttribute('aria-pressed')).toBe('false');
+      tile(fixture, 'open').click();
+      fixture.detectChanges();
+      expect(lastCall()).toMatchObject({ status: 'PENDING', sort: 'infraction_date_desc' });
+    });
   });
 
   it('a folha Filtros só recarrega no Aplicar e o botão conta os filtros ativos', async () => {
     const fixture = await mount();
     const calls = list.mock.calls.length;
-    host(fixture).querySelector<HTMLButtonElement>('button[aria-label="Abrir filtros"]')!.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    const sheet = document.querySelector('app-filter-sheet') as HTMLElement;
+    const sheet = await openSheet(fixture);
     expect(sheet.textContent).toContain('Gravidade');
-    const grave = Array.from(sheet.querySelectorAll<HTMLButtonElement>('[role="radio"]')).find(
+    const grave = Array.from(
+      sheet.querySelectorAll<HTMLButtonElement>('[aria-labelledby="fines-filter-severity"] [role="radio"]'),
+    ).find(
       (b) => b.textContent?.trim() === 'Grave',
     )!;
     grave.click();
@@ -161,14 +200,11 @@ describe('FinesList — chips de status, folha Filtros e origem (FEAT-0596)', ()
     expect(lastCall()).toMatchObject({ vehicleId: 'v-1', severity: undefined, sort: 'infraction_date_desc' });
   });
 
-  it('só a multa achada pela consulta ganha o chip de origem', async () => {
+  it('o chip da linha usa os rótulos da prancha; a origem não vira mais um chip na lista', async () => {
     const fixture = await mount();
-    const cards = Array.from(host(fixture).querySelectorAll('article'));
-    expect(cards[0].querySelector('[data-fine-origin]')).toBeNull();
-    expect(cards[1].querySelector('[data-fine-origin]')?.textContent?.trim()).toBe(
-      'Achada na busca de multas',
-    );
-    // O status da linha usa os rótulos da prancha.
-    expect(cards[1].textContent).toContain('Em aberto');
+    const cards = Array.from(host(fixture).querySelectorAll('[data-fine-card]'));
+    expect(cards[0].querySelector('[data-fine-status]')?.textContent?.trim()).toBe('Paga');
+    expect(cards[1].querySelector('[data-fine-status]')?.textContent?.trim()).toBe('Em aberto');
+    expect(host(fixture).querySelector('[data-fine-origin]')).toBeNull();
   });
 });

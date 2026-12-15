@@ -76,7 +76,7 @@ describe('VehicleFineLookupCard', () => {
     };
   }
 
-  it('"Busca deste carro": uma linha de resumo e o botão outline "Buscar agora · R$ 2,90"; sem "2 de 5"', () => {
+  it('"Busca deste carro": uma linha de resumo e o botão verde "Buscar agora · R$ 2,90"; sem "2 de 5"', () => {
     const { el } = render();
     expect(el.querySelector('h2')?.textContent).toContain('Busca deste carro');
     expect(el.querySelector('[data-vehicle-lookup-last]')?.textContent?.trim()).toBe(
@@ -85,7 +85,7 @@ describe('VehicleFineLookupCard', () => {
     const now = el.querySelector('button[data-vehicle-lookup-now]');
     expect(now?.textContent?.trim()).toMatch(/^Buscar agora · R\$\s2,90$/);
     expect(now?.getAttribute('aria-haspopup')).toBe('dialog');
-    expect(now?.className).toContain('border-edge');
+    expect(now?.className).toContain('bg-emerald-700');
     expect(now?.className).toContain('min-h-[44px]');
     expect(el.querySelectorAll('button').length).toBe(1);
     expect(el.textContent).not.toMatch(/de 5|limite/);
@@ -126,6 +126,8 @@ describe('VehicleFineLookupCard', () => {
     expect(el.textContent).toContain('Buscar agora em dezembro');
     expect(el.textContent).toContain('Só cobra se a busca responder.');
     expect(el.querySelector('[data-now-run]')?.textContent).toMatch(/Buscar por R\$\s2,90/);
+    // Canvas 15/12: confirmar a busca é verde, como o botão que a abriu.
+    expect(el.querySelector('[data-now-run]')?.className).toContain('bg-emerald-700');
   });
 
   it('achou multa: "1 multa nova no RTA2C81", cobrado e "Ver na lista"; a lista relê', () => {
@@ -185,7 +187,7 @@ describe('VehicleFineLookupCard', () => {
     expect(el.querySelector('[data-vehicle-lookup-change-cap]')).toBeNull();
   });
 
-  it('limite de gasto, dono: a frase e "Mudar o limite" na página Multas, Avançado', () => {
+  it('limite de gasto, dono: a frase e "Mudar o limite" na página Multas, com o foco no limite', () => {
     status = () =>
       of(vehicleStatus({ canLookupNow: false, blockedReason: 'FINES_MANUAL_CAP_REACHED', limitReason: 'SPEND', limitAvailableOn: '2027-01-01' }));
     const { el } = render();
@@ -239,7 +241,7 @@ describe('VehicleFineLookupCard', () => {
     );
   });
 
-  it('limite de gasto na folha, dono: "Aumentar o limite" leva à página Multas com Avançado', () => {
+  it('limite de gasto na folha, dono: "Aumentar o limite" leva à página Multas com o foco no limite', () => {
     lookupNow.mockReturnValue(
       throwError(() => new HttpErrorResponse({ status: 400, error: { message: 'x', code: 'FINES_MANUAL_CAP_REACHED' } })),
     );

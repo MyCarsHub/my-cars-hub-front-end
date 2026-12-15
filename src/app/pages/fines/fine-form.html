@@ -1,7 +1,19 @@
 <app-default-page-layout
   [title]="isEdit() ? 'Editar multa' : 'Nova multa'"
-  description="Registre uma infração para um veículo da frota."
+  description="Cadastre uma multa que chegou pelo correio ou pelo app do órgão."
 >
+  <a
+    pageBack
+    routerLink="/multas"
+    class="-ml-1 inline-flex min-h-11 items-center gap-1.5 px-1 rounded-lg text-sm font-medium
+           text-primary-700 dark:text-primary-400 hover:text-primary-800
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+  >
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+    Multas
+  </a>
+
   @if (loading()) {
     <div class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm">
       Carregando…
@@ -17,29 +29,33 @@
         <app-fine-origin-card [fine]="f" />
       }
 
-      <app-page-card title="Veículo, aluguel e motorista">
-        <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-          <app-form-field
-            label="Veículo"
-            controlId="fine-vehicle"
-            [required]="true"
-            [hint]="isEdit() ? 'Veículo não pode ser alterado.' : ''"
-            [control]="form.controls.vehicleId"
-            [messages]="vehicleMessages"
-          >
-            <select
-              appFieldControl
-              formControlName="vehicleId"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors
-                     disabled:opacity-60"
-            >
-              <option value="">Selecione…</option>
-              @for (v of vehicles(); track v.id) {
-                <option [value]="v.id">{{ v.plate | plate: false }} · {{ v.brand | vehicleLabel: v.model }}</option>
-              }
-            </select>
-          </app-form-field>
+      <app-page-card title="Carro e quem estava com ele">
+        <div class="px-4 pb-4 sm:px-6 sm:pb-6 grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+          @if (isEdit()) {
+            <div class="flex flex-col gap-1.5" data-field="vehicle-readonly">
+              <span class="text-sm font-medium text-fg-soft">Veículo</span>
+              <p class="min-h-12 flex items-center rounded-xl bg-surface-muted px-4 text-base text-fg-body tabular-nums">
+                {{ vehicleText() }}
+              </p>
+              <small class="text-sm text-fg-subtle">Veículo não pode ser alterado.</small>
+            </div>
+          } @else {
+            <app-search-select
+              data-field="vehicle"
+              label="Veículo"
+              [required]="true"
+              placeholder="Selecione o veículo"
+              searchPlaceholder="Buscar pela placa ou modelo"
+              [foundWords]="['veículo encontrado', 'veículos encontrados']"
+              emptyText="Nenhum veículo encontrado."
+              testId="fine-vehicle"
+              [options]="vehicleOptions()"
+              [value]="vehicleIdValue()"
+              [error]="vehicleError()"
+              (valueChange)="setVehicle($event)"
+              (closed)="form.controls.vehicleId.markAsTouched()"
+            />
+          }
 
           <app-fine-rental-field
             [control]="form.controls.rentalId"
@@ -54,32 +70,28 @@
             (picked)="onRentalPicked($event)"
           />
 
-          <app-form-field
-            label="Motorista"
-            controlId="fine-driver"
-            [hint]="driverHint()"
-            [control]="form.controls.driverId"
-          >
-            <select
-              appFieldControl
-              formControlName="driverId"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-            >
-              <option value="">Não informado</option>
-              @for (d of drivers(); track d.id) {
-                <option [value]="d.id">{{ d.name | personName }}</option>
-              }
-            </select>
-          </app-form-field>
+          <div class="flex flex-col gap-1.5">
+            <app-search-select
+              data-field="driver"
+              label="Motorista"
+              placeholder="Selecione o motorista"
+              searchPlaceholder="Buscar pelo nome"
+              [foundWords]="['motorista encontrado', 'motoristas encontrados']"
+              emptyText="Nenhum motorista encontrado."
+              testId="fine-driver"
+              [options]="driverOptions()"
+              [value]="driverValue()"
+              (valueChange)="setDriver($event)"
+            />
+            <small class="text-sm text-fg-subtle" data-driver-hint>{{ driverHint() }}</small>
+          </div>
         </div>
       </app-page-card>
 
       <app-page-card title="Infração">
-        <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+        <div class="px-4 pb-4 sm:px-6 sm:pb-6 grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
           <app-form-field
-            class="md:col-span-2"
-            label="Descrição"
+            label="Infração"
             controlId="fine-desc"
             [required]="true"
             [control]="form.controls.description"
@@ -90,8 +102,8 @@
               type="text"
               maxlength="300"
               formControlName="description"
-              placeholder="Ex: Excesso de velocidade em rodovia"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+              placeholder="Ex.: Avançar sinal vermelho"
+              class="w-full min-h-12 bg-surface-muted border rounded-xl px-4 py-3 text-base text-fg-body
                      focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
           </app-form-field>
 
@@ -102,12 +114,12 @@
               maxlength="20"
               formControlName="infractionCode"
               placeholder="Ex: 745-50"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums
+              class="w-full min-h-12 bg-surface-muted border rounded-xl px-4 py-3 text-base text-fg-body tabular-nums
                      focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
           </app-form-field>
 
           <app-form-field
-            label="Data/hora da infração"
+            label="Data e hora"
             controlId="fine-date"
             [required]="true"
             [control]="form.controls.infractionDate"
@@ -117,12 +129,11 @@
               appFieldControl
               type="datetime-local"
               formControlName="infractionDate"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+              class="w-full min-h-12 bg-surface-muted border rounded-xl px-4 py-3 text-base text-fg-body
                      focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
           </app-form-field>
 
           <app-form-field
-            class="md:col-span-2"
             label="Local"
             controlId="fine-location"
             [control]="form.controls.location"
@@ -133,14 +144,10 @@
               maxlength="200"
               formControlName="location"
               placeholder="Ex: Av. Paulista, km 5"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+              class="w-full min-h-12 bg-surface-muted border rounded-xl px-4 py-3 text-base text-fg-body
                      focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
           </app-form-field>
-        </div>
-      </app-page-card>
 
-      <app-page-card title="Valor e gravidade">
-        <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
           <app-form-field
             label="Valor (R$)"
             controlId="fine-amount"
@@ -158,12 +165,12 @@
               placeholder="1.200,00"
               formControlName="amountReais"
               (input)="onMoneyInput($event)"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums
+              class="w-full min-h-12 bg-surface-muted border rounded-xl px-4 py-3 text-base text-fg-body tabular-nums
                      focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
           </app-form-field>
 
           <app-form-field
-            label="Gravidade"
+            label="Gravidade e pontos"
             controlId="fine-severity"
             [required]="true"
             [control]="form.controls.severity"
@@ -172,76 +179,25 @@
               appFieldControl
               formControlName="severity"
               (change)="onSeverityChange()"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+              class="w-full min-h-12 bg-surface-muted border rounded-xl px-4 py-3 text-base text-fg-body
                      focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors">
               @for (opt of severityOptions; track opt.value) {
-                <option [value]="opt.value">{{ opt.label }} ({{ opt.defaultPoints }} pts)</option>
+                <option [value]="opt.value">{{ opt.label }} · {{ opt.defaultPoints }} pontos</option>
               }
             </select>
           </app-form-field>
 
-          <app-form-field
-            label="Pontos"
-            controlId="fine-points"
-            hint="Preenchido pela gravidade se vazio."
-            [control]="form.controls.points"
-          >
-            <input
-              appFieldControl
-              type="number"
-              min="0"
-              formControlName="points"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
-          </app-form-field>
-        </div>
-      </app-page-card>
-
-      <app-page-card title="Pagamento">
-        <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
           <app-form-field label="Vencimento" controlId="fine-due" [control]="form.controls.dueDate">
             <input
               appFieldControl
               type="date"
               formControlName="dueDate"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+              class="w-full min-h-12 bg-surface-muted border rounded-xl px-4 py-3 text-base text-fg-body
                      focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
           </app-form-field>
 
           <app-form-field
-            label="Status"
-            controlId="fine-status"
-            [required]="true"
-            [control]="form.controls.status"
-          >
-            <select
-              appFieldControl
-              formControlName="status"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors">
-              @for (opt of statusOptions; track opt.value) {
-                <option [value]="opt.value">{{ opt.label }}</option>
-              }
-            </select>
-          </app-form-field>
-
-          <app-form-field
-            label="Data do pagamento"
-            controlId="fine-paid"
-            [control]="form.controls.paidDate"
-          >
-            <input
-              appFieldControl
-              type="date"
-              formControlName="paidDate"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
-          </app-form-field>
-
-          <app-paid-by-field class="md:col-span-3" [control]="form.controls.paidBy" />
-
-          <app-form-field
-            class="md:col-span-3"
+            class="lg:col-span-2"
             label="Observações"
             controlId="fine-notes"
             [control]="form.controls.notes"
@@ -250,26 +206,65 @@
               appFieldControl
               rows="3"
               formControlName="notes"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+              class="w-full min-h-12 bg-surface-muted border rounded-xl px-4 py-3 text-base text-fg-body
                      focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"></textarea>
           </app-form-field>
         </div>
       </app-page-card>
 
+      @if (isEdit()) {
+        <!-- Edição: a situação muda aqui quando o órgão responde (recurso deferido = Cancelada). -->
+        <app-page-card title="Situação">
+          <div class="px-4 pb-4 sm:px-6 sm:pb-6 grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+            <app-form-field
+            label="Status"
+            controlId="fine-status"
+            [required]="true"
+            [control]="form.controls.status"
+          >
+            <select
+              appFieldControl
+              formControlName="status"
+              class="w-full min-h-12 bg-surface-muted border rounded-xl px-4 py-3 text-base text-fg-body
+                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors">
+              @for (opt of statusOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </app-form-field>
+
+            <app-form-field
+            label="Data do pagamento"
+            controlId="fine-paid"
+            [control]="form.controls.paidDate"
+          >
+            <input
+              appFieldControl
+              type="date"
+              formControlName="paidDate"
+              class="w-full min-h-12 bg-surface-muted border rounded-xl px-4 py-3 text-base text-fg-body
+                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
+          </app-form-field>
+          </div>
+        </app-page-card>
+      }
+
       <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3">
         <button
           type="button"
           (click)="cancel()"
-          class="w-full sm:w-auto px-5 py-3 rounded-xl text-sm font-medium text-fg-soft
-                 bg-surface border border-edge hover:bg-surface-muted">
+          class="press press-soft w-full sm:w-auto min-h-12 px-5 rounded-xl text-[15px] font-semibold text-fg-soft
+                 bg-surface border border-edge hover:bg-surface-muted
+                 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
           Cancelar
         </button>
         <button
           type="submit"
           [disabled]="saving()"
-          class="w-full sm:w-auto px-5 py-3 rounded-xl text-sm font-semibold bg-primary-500 text-white
-                 hover:bg-primary-600 shadow-sm disabled:opacity-60 disabled:cursor-not-allowed">
-          {{ saving() ? 'Salvando…' : (isEdit() ? 'Salvar alterações' : 'Cadastrar multa') }}
+          class="press press-soft w-full sm:w-auto min-h-12 px-5 rounded-xl text-[15px] font-semibold bg-primary-500 text-white
+                 hover:bg-primary-600 disabled:opacity-60 disabled:cursor-not-allowed
+                 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2">
+          {{ saving() ? 'Salvando…' : (isEdit() ? 'Salvar alterações' : 'Salvar multa') }}
         </button>
       </div>
     </form>

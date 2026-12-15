@@ -3,19 +3,21 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { environment } from '../../../environments/environment';
 import { FinesService } from '../../services/fines.service';
 import type { FineSummary } from '../../types/fine.types';
-import { FinesKpis, fineKpiDetail } from './fines-kpis';
+import { FineTileKey, FinesKpis, fineDriverProgress, fineKpiDetail, fineKpiValue } from './fines-kpis';
 
-/** A página põe os tiles dentro do `@container`, como Vistorias. */
 @Component({
   imports: [FinesKpis],
-  template: `<div class="@container"><app-fines-kpis /></div>`,
+  template: `<app-fines-kpis [active]="active" (selected)="picked.push($event)" />`,
 })
-class Host {}
+class Host {
+  active: FineTileKey | null = null;
+  picked: FineTileKey[] = [];
+}
 
 const SUMMARY: FineSummary = {
   openCount: 6,
@@ -26,17 +28,16 @@ const SUMMARY: FineSummary = {
   dueSoonCents: 32539,
   paidThisMonthCount: 1,
   paidThisMonthCents: 19523,
+  responsibilityPendingCount: 3,
 };
 
-/** FEAT-0652 — os quatro números da página Multas (canvas "Padrão Vistorias (14/12)"). */
+/** Canvas "Multas: redesenho (15/12)" — os quatro números, que filtram a lista. */
 describe('FinesKpis', () => {
   let summary: () => Observable<FineSummary>;
   let calls: number;
 
   beforeEach(() => {
     TestBed.resetTestingModule();
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-12-14T15:00:00Z'));
     calls = 0;
     summary = () => of(SUMMARY);
     TestBed.configureTestingModule({
@@ -45,10 +46,9 @@ describe('FinesKpis', () => {
     });
   });
 
-  afterEach(() => vi.useRealTimers());
-
-  function render() {
+  function render(active: FineTileKey | null = null) {
     const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.active = active;
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const tile = (key: string) => el.querySelector<HTMLElement>(`[data-kpi="${key}"]`)!;
@@ -59,36 +59,86 @@ describe('FinesKpis', () => {
     return { fixture, el, tile, read };
   }
 
-  it('quatro tiles na ordem do canvas, em reais, com a contagem na legenda', () => {
-    const { el, read } = render();
+  it('quatro tiles na ordem do canvas, alinhados à esquerda, com ícone e legenda', () => {
+    const { el, read, tile } = render();
     expect(calls).toBe(1);
     expect(Array.from(el.querySelectorAll('[data-kpi]')).map((t) => t.getAttribute('data-kpi'))).toEqual([
       'open',
-      'dueSoon',
       'driver',
-      'paidMonth',
+      'decide',
+      'dueSoon',
     ]);
     expect(read('open')).toMatch(/^Em aberto \| R\$\s1\.042,35 \| 6 multas$/);
-    expect(read('dueSoon')).toMatch(/^Vencem em breve \| R\$\s325,39 \| 2 multas vencem em até 7 dias$/);
     expect(read('driver')).toMatch(/^Com o motorista \| R\$\s520,64 \| 4 multas repassadas$/);
-    expect(read('paidMonth')).toMatch(/^Pagas no mês \| R\$\s195,23 \| 1 multa paga em dezembro$/);
+    expect(read('decide')).toBe('A decidir | 3 | Falta decidir quem paga');
+    expect(read('dueSoon')).toMatch(/^Vencem em 7 dias \| 2 \| R\$\s325,39$/);
+    for (const key of ['open', 'driver', 'decide', 'dueSoon']) {
+      expect(tile(key).querySelector('app-kpi-glyph'), key).not.toBeNull();
+      expect(tile(key).className, key).not.toContain('text-center');
+    }
   });
 
-  it('aparências do canvas: laranja, verde escuro, verde e branco', () => {
+  it('cores do canvas: laranja, verde, escuro, escuro com o número em vermelho', () => {
     const { tile } = render();
     expect(tile('open').className).toContain('bg-primary-500');
-    expect(tile('dueSoon').className).toContain('bg-emerald-700');
     expect(tile('driver').className).toContain('bg-emerald-600');
-    expect(tile('paidMonth').className).toContain('bg-surface');
+    expect(tile('decide').className).toContain('bg-surface');
+    expect(tile('dueSoon').className).toContain('bg-surface');
+    expect(tile('dueSoon').querySelector('[data-kpi-value]')!.className).toContain('text-rose-700');
+    expect(tile('decide').querySelector('[data-kpi-value]')!.className).not.toContain('text-rose');
   });
 
-  it('2 colunas no celular e 4 quando a área de conteúdo é larga', () => {
+  it('grade de IPVA: 2 colunas no celular e 4 a partir do iPad; escada na entrada', () => {
     const { tile } = render();
     const grid = tile('open').parentElement!;
     expect(grid.className).toContain('grid-cols-2');
-    expect(grid.className).toContain('@min-[820px]:grid-cols-4');
+    expect(grid.className).toContain('md:grid-cols-4');
+    expect(grid.className).toContain('gap-3');
     expect(grid.getAttribute('aria-label')).toBe('Resumo das multas');
-    expect(grid.closest('[class*="@container"]')).not.toBeNull();
+    expect(tile('decide').className).toContain('enter-up');
+    expect(tile('decide').style.getPropertyValue('--stagger-i')).toBe('2');
+  });
+
+  it('tocar qualquer tile filtra, "Com o motorista" também (paidBy=DRIVER)', () => {
+    const { fixture, tile } = render();
+    tile('open').click();
+    tile('decide').click();
+    tile('dueSoon').click();
+    tile('driver').click();
+    expect(fixture.componentInstance.picked).toEqual(['open', 'decide', 'dueSoon', 'driver']);
+    expect(tile('driver').getAttribute('role')).toBe('button');
+  });
+
+  it('contrato novo: "Com o motorista" lê o assumido e a barra é pago/assumido', () => {
+    const next: FineSummary = {
+      ...SUMMARY,
+      driverAssumedCount: 5,
+      driverAssumedCents: 80000,
+      driverAssumedPaidCents: 20000,
+      responsibilityPendingCents: 58700,
+    };
+    summary = () => of(next);
+    const { tile, read } = render();
+    expect(read('driver')).toMatch(/^Com o motorista \| R\$\s800,00 \| 5 multas repassadas$/);
+    expect(tile('driver').querySelector<HTMLElement>('[data-kpi-progress] div')!.style.width).toBe('25%');
+    expect(fineKpiDetail('decide', next)).toBe('R$\u00a0587,00');
+    expect(fineDriverProgress({ ...next, driverAssumedCents: 0 })).toBeNull();
+  });
+
+  it('resumo antigo (sem os campos novos): "Com o motorista" cai no repassado e não tem barra', () => {
+    const { tile, read } = render();
+    expect(read('driver')).toMatch(/R\$\s520,64 \| 4 multas repassadas$/);
+    expect(tile('driver').querySelector('[data-kpi-progress]')).toBeNull();
+    expect(fineKpiDetail('decide', SUMMARY)).toBe('Falta decidir quem paga');
+  });
+
+  it('o tile ativo ganha o anel e "Filtrando"; os outros não', () => {
+    const { tile } = render('decide');
+    expect(tile('decide').getAttribute('aria-pressed')).toBe('true');
+    expect(tile('decide').className).toContain('ring-2');
+    expect(tile('decide').querySelector('[data-kpi-filtering]')?.textContent?.trim()).toBe('Filtrando');
+    expect(tile('open').getAttribute('aria-pressed')).toBe('false');
+    expect(tile('open').querySelector('[data-kpi-filtering]')).toBeNull();
   });
 
   it('enquanto carregam: a barra, nenhum número', () => {
@@ -101,19 +151,18 @@ describe('FinesKpis', () => {
   it('se o resumo falha: "—" em todos, nunca R$ 0,00', () => {
     summary = () => throwError(() => new HttpErrorResponse({ status: 500 }));
     const { tile } = render();
-    for (const key of ['open', 'dueSoon', 'driver', 'paidMonth']) {
+    for (const key of ['open', 'driver', 'decide', 'dueSoon']) {
       const text = (tile(key).textContent ?? '').replace(/\s+/g, ' ');
       expect(text, key).toContain('—');
       expect(text, key).not.toMatch(/R\$|\b0\b/);
     }
   });
 
-  it('singular: "1 multa vence", "1 multa repassada"; plural: "3 multas pagas"', () => {
-    const one = { ...SUMMARY, dueSoonCount: 1, passedToDriverCount: 1, paidThisMonthCount: 3, openCount: 1 };
-    expect(fineKpiDetail('open', one, 'dezembro')).toBe('1 multa');
-    expect(fineKpiDetail('dueSoon', one, 'dezembro')).toBe('1 multa vence em até 7 dias');
-    expect(fineKpiDetail('driver', one, 'dezembro')).toBe('1 multa repassada');
-    expect(fineKpiDetail('paidMonth', one, 'dezembro')).toBe('3 multas pagas em dezembro');
+  it('singular e plural da legenda; resumo antigo sem a contagem "A decidir" vira 0', () => {
+    const one = { ...SUMMARY, passedToDriverCount: 1, openCount: 1, responsibilityPendingCount: undefined };
+    expect(fineKpiDetail('open', one)).toBe('1 multa');
+    expect(fineKpiDetail('driver', one)).toBe('1 multa repassada');
+    expect(fineKpiValue('decide', one)).toBe(0);
   });
 });
 

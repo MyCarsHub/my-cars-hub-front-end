@@ -29,7 +29,7 @@ import { FINES_LOOKUP_DISABLED } from '../../../types/fine-lookup-settings.types
 import { brlFromCents } from '../../../utils/fine-display';
 import { ADVANCED_QUERY } from './fine-lookup-copy';
 import { FineLookupLimitHit, FineLookupNowSheet } from './fine-lookup-now-sheet';
-import { FineLookupRowCard, LOOKUP_OUTLINE_BUTTON, LOOKUP_TEXT_LINK } from './fine-lookup-row-card';
+import { FineLookupRowCard, LOOKUP_NOW_LOOK, LOOKUP_TEXT_LINK } from './fine-lookup-row-card';
 import { limitSentence, vehicleSummaryLine } from './fine-lookup-usage-copy';
 
 /** Bloqueios que não são limite do mês: uma frase curta no vocabulário do dono. */
@@ -45,7 +45,7 @@ const BLOCKED_TEXT: Record<string, string> = {
  * FEAT-0617 — cartão "Busca deste carro" nas multas do carro (Veículo › Histórico › Multas;
  * canvas Fase 2, pranchas 11, 13, 15 e 18): última conferência e próxima, e o "Buscar agora"
  * com o preço. O limite por carro não aparece antes; quando chega, uma frase só com o dia em
- * que volta. Dono e gerente buscam; só o dono muda o limite de gasto (em Avançado, na página
+ * que volta. Dono e gerente buscam; só o dono muda o limite de gasto (em "Configurar", na página
  * Multas). Carro sem RENAVAM não é conferido: a linha leva à edição do cadastro.
  *
  * FEAT-0652 — no formato do cartão de linha de Vistorias (canvas "Padrão Vistorias (14/12)",
@@ -87,7 +87,7 @@ const BLOCKED_TEXT: Record<string, string> = {
             @if (showChangeCap()) {
               <p>
                 <a routerLink="/multas" [queryParams]="advancedQuery" data-vehicle-lookup-change-cap [class]="textLink"
-                >Mudar o limite em Avançado</a>
+                >Mudar o limite</a>
               </p>
             }
           } @else {
@@ -96,7 +96,7 @@ const BLOCKED_TEXT: Record<string, string> = {
               type="button"
               data-vehicle-lookup-now
               aria-haspopup="dialog"
-              [class]="outlineButton"
+              [class]="nowButton"
               (click)="sheetOpen.set(true)"
             >Buscar agora · {{ price() }}</button>
           }
@@ -138,7 +138,8 @@ export class VehicleFineLookupCard {
 
   protected readonly isOwner = this.session.getCompanyRoleFromToken() === 'OWNER';
   protected readonly advancedQuery = ADVANCED_QUERY;
-  protected readonly outlineButton = LOOKUP_OUTLINE_BUTTON;
+  /** Canvas "Multas: redesenho (15/12)": o "Buscar agora" é verde sólido, como o da frota. */
+  protected readonly nowButton = `${LOOKUP_NOW_LOOK} w-full @min-[592px]:w-auto`;
   protected readonly textLink = LOOKUP_TEXT_LINK;
 
   protected readonly visible = computed(() => {
@@ -201,7 +202,7 @@ export class VehicleFineLookupCard {
     this.limitHit.set(hit);
   }
 
-  /** "Aumentar o limite" da folha: a página Multas abre Avançado (como "Mudar o limite"). */
+  /** "Aumentar o limite" da folha: a página Multas abre "Configurar" no limite (como "Mudar o limite"). */
   protected raiseLimit(): void {
     void this.router.navigate(['/multas'], { queryParams: ADVANCED_QUERY });
   }
