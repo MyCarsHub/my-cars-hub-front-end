@@ -6,6 +6,7 @@ import { AuthService } from './auth.service';
 import { environment } from '../../environments/environment';
 
 import { SessionService } from './session.service';
+import { AUTH_METHOD_KEY } from './conversion-events.service';
 
 @Injectable({
   providedIn: 'root',
@@ -25,7 +26,11 @@ export class LoginService {
     return this.httpClient
       .post<LoginResponse>(`${environment.apiUrl}/auth/login`, { email, password })
       .pipe(
-        tap((response) => this.sessionService.setToken(response.token)),
+        tap((response) => {
+          this.sessionService.setToken(response.token);
+          // Lido pelo `sign_up` do GA4 (`method`) se este login terminar criando a empresa.
+          this.sessionService.setItem(AUTH_METHOD_KEY, 'email');
+        }),
         switchMap(() => this.authService.getMe())
       );
   }

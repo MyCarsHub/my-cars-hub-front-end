@@ -9,6 +9,7 @@ import { INVITE_RESUME_STATE_KEY, PENDING_INVITE_TOKEN_KEY } from '../invites/in
 import { PlanIntentService } from '../../services/plan-intent.service';
 import { PageLoader } from '../../components/page-loader/page-loader';
 import { homeRouteForRole } from '../../utils/home-route';
+import { AUTH_METHOD_KEY } from '../../services/conversion-events.service';
 
 /** The exchange is one small POST; past this the screen leaves for /login instead of spinning. */
 const EXCHANGE_TIMEOUT_MS = 20_000;
@@ -100,6 +101,8 @@ export class OauthSuccess implements OnInit {
     // usuário/onboarding herda cache velho e o user cai num dashboard 403 mudo.
     this.sessionService.clear();
     this.sessionService.setToken(token);
+    // Depois do wipe: o `sign_up` do GA4 le daqui o `method` se o cadastro terminar nesta sessao.
+    this.sessionService.setItem(AUTH_METHOD_KEY, 'google');
     restorePlanIntent();
     restoreKept();
 

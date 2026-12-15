@@ -9,6 +9,7 @@ import {
 } from './onboarding.types';
 import { SessionService } from '../../services/session.service';
 import { AcquisitionSourceService } from '../../services/acquisition-source.service';
+import { ConversionEventsService } from '../../services/conversion-events.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { environment } from '../../../environments/environment';
 import { normalizeDocument } from '../../utils/document-mask';
@@ -65,6 +66,7 @@ export class OnboardingService {
   private readonly sessionService = inject(SessionService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly acquisition = inject(AcquisitionSourceService);
+  private readonly conversions = inject(ConversionEventsService);
 
   /** Local cache of backend state — backend is source of truth */
   private readonly _state = signal<OnboardingState>({ ...INITIAL_STATE });
@@ -231,6 +233,8 @@ export class OnboardingService {
           this.sessionService.setItem('selectedCompanyName', response.companyName ?? '');
           this.sessionService.setItem('selectedRole', response.role ?? 'OWNER');
         }
+        // Conversao do GA4: so aqui, no 200 que CRIOU a empresa. O 409 abaixo (ja existia) nao conta.
+        this.conversions.signUp('company', response?.companyId ?? null);
       }),
       catchError((err: HttpErrorResponse) => {
         const errorText = typeof err.error === 'string' ? err.error : JSON.stringify(err.error || {});
@@ -260,9 +264,10 @@ export class OnboardingService {
     const acquisition = this.acquisition.payload();
     const body = acquisition ? { ...payload, acquisition } : payload;
     return this.http.post<OnboardingFinishResponse>(`${API_BASE}/driver/finish`, body).pipe(
-      tap(() => {
+      tap((response) => {
         this.acquisition.clear();
         this.sessionService.setOnboardingCompleted(true);
+        this.conversions.signUp('driver', response?.companyId ?? null);
       }),
       finalize(() => this.loading.set(false)),
     );

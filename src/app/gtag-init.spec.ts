@@ -154,6 +154,42 @@ describe('public/gtag-init.js', () => {
     });
   });
 
+  describe('campanha (utm_*, gclid) sobrevive para a atribuicao do Google Ads', () => {
+    const config = () =>
+      entries().find((e) => e[0] === 'config')?.[2] as { page_location?: string } | undefined;
+
+    it('mantem utm_* e gclid no page_location do config', () => {
+      run(
+        'www.mycarshub.app.br',
+        'https://www.mycarshub.app.br/?utm_source=google&utm_medium=cpc&utm_campaign=busca&gclid=ABC',
+      );
+
+      expect(config()?.page_location).toBe(
+        'https://www.mycarshub.app.br/?utm_source=google&utm_medium=cpc&utm_campaign=busca&gclid=ABC',
+      );
+    });
+
+    it('so a lista fechada passa: token, code e ref continuam fora', () => {
+      run(
+        'www.mycarshub.app.br',
+        'https://www.mycarshub.app.br/convite?token=SEGREDO123&utm_source=google&code=X9&ref=PARCEIRO',
+      );
+
+      expect(config()?.page_location).toBe('https://www.mycarshub.app.br/convite?utm_source=google');
+      const serialized = JSON.stringify(entries());
+      expect(serialized).not.toContain('SEGREDO123');
+      expect(serialized).not.toContain('X9');
+      expect(serialized).not.toContain('PARCEIRO');
+    });
+
+    it('o referrer continua sem query, mesmo com campanha', () => {
+      run('www.mycarshub.app.br', 'https://www.mycarshub.app.br/', 'https://x.com/a?utm_source=y');
+
+      const cfg = entries().find((e) => e[0] === 'config')?.[2] as { page_referrer?: string };
+      expect(cfg.page_referrer).toBe('https://x.com/a');
+    });
+  });
+
   describe('medicao vai para a propriedade certa', () => {
     /**
      * Medido na conta do dono: a propriedade MyCarsHub tem UM fluxo de dados e
