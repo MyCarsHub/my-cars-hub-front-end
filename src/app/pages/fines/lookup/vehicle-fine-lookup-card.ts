@@ -29,7 +29,7 @@ import { FINES_LOOKUP_DISABLED } from '../../../types/fine-lookup-settings.types
 import { brlFromCents } from '../../../utils/fine-display';
 import { ADVANCED_QUERY } from './fine-lookup-copy';
 import { FineLookupLimitHit, FineLookupNowSheet } from './fine-lookup-now-sheet';
-import { FineLookupRowCard, LOOKUP_OUTLINE_BUTTON, LOOKUP_TEXT_LINK } from './fine-lookup-row-card';
+import { FineLookupRowCard, LOOKUP_NOW_LOOK, LOOKUP_TEXT_LINK } from './fine-lookup-row-card';
 import { limitSentence, vehicleSummaryLine } from './fine-lookup-usage-copy';
 
 /** Bloqueios que não são limite do mês: uma frase curta no vocabulário do dono. */
@@ -96,7 +96,7 @@ const BLOCKED_TEXT: Record<string, string> = {
               type="button"
               data-vehicle-lookup-now
               aria-haspopup="dialog"
-              [class]="outlineButton"
+              [class]="nowButton"
               (click)="sheetOpen.set(true)"
             >Buscar agora · {{ price() }}</button>
           }
@@ -138,7 +138,8 @@ export class VehicleFineLookupCard {
 
   protected readonly isOwner = this.session.getCompanyRoleFromToken() === 'OWNER';
   protected readonly advancedQuery = ADVANCED_QUERY;
-  protected readonly outlineButton = LOOKUP_OUTLINE_BUTTON;
+  /** Canvas "Multas: redesenho (15/12)": o "Buscar agora" é verde sólido, como o da frota. */
+  protected readonly nowButton = `${LOOKUP_NOW_LOOK} w-full @min-[592px]:w-auto`;
   protected readonly textLink = LOOKUP_TEXT_LINK;
 
   protected readonly visible = computed(() => {

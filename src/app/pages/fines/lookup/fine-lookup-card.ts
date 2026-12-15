@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { FineLookupService } from '../../../services/fine-lookup.service';
 import { FineLookupSettingsService } from '../../../services/fine-lookup-settings.service';
 import { NotificationService } from '../../../services/notification.service';
+import { NotificationFeedService } from '../../../services/notification-feed.service';
 import { SessionService } from '../../../services/session.service';
 import { FineLookupSettings } from '../../../types/fine-lookup-settings.types';
 import { missingRenavam } from '../../../types/fine-lookup-pending-fields';
@@ -17,13 +18,15 @@ import { FineLookupBatchProgressSheet } from './fine-lookup-batch-progress-sheet
 import { PickedCar, carsLabel, foundText } from './fine-lookup-batch-plan';
 import { FineLookupCarPickerSheet } from './fine-lookup-car-picker-sheet';
 import { FineLookupRenavamSheet } from './fine-lookup-renavam-sheet';
-import { FineLookupRowCard, LOOKUP_OUTLINE_LOOK, LOOKUP_TEXT_LINK } from './fine-lookup-row-card';
+import { FineLookupRowCard, LOOKUP_NOW_LOOK, LOOKUP_OUTLINE_LOOK, LOOKUP_TEXT_LINK } from './fine-lookup-row-card';
 import { FineLookupSheet } from './fine-lookup-sheet';
 import { FineLookupUsageSheet } from './fine-lookup-usage-sheet';
 import { companySummaryLine } from './fine-lookup-usage-copy';
 
 /** Os dois botões dividem a linha no celular; a partir de 592 px ficam do tamanho do texto. */
 const ACTION_BUTTON = `${LOOKUP_OUTLINE_LOOK} flex-1 @min-[592px]:flex-none`;
+/** Canvas "Multas: redesenho (15/12)": "Buscar agora" verde sólido, depois de "Editar". */
+const NOW_BUTTON = `${LOOKUP_NOW_LOOK} flex-1 @min-[592px]:flex-none`;
 
 /**
  * FEAT-0652 — cartão "Busca de multas" no padrão de Vistorias (canvas "Padrão Vistorias
@@ -34,7 +37,8 @@ const ACTION_BUTTON = `${LOOKUP_OUTLINE_LOOK} flex-1 @min-[592px]:flex-none`;
  * Avançado e a nota de origem; "Ver buscas do mês" leva à folha de uso, só leitura. O gerente
  * troca "Editar" por "Ver", que abre essa mesma folha de uso.
  *
- * Canvas "Frequência e Buscar agora (14/12)": "Buscar agora" outline ao lado de "Editar"/"Ver"
+ * Canvas "Frequência e Buscar agora (14/12)", recolorido em "Multas: redesenho (15/12)":
+ * "Buscar agora" verde sólido depois de "Editar"/"Ver"
  * (dono e gerente, a regra do botão do carro); o resumo leva o "quando" ("Mensal, todo dia 2")
  * e a próxima data do servidor. Canvas "Buscar agora em lote (15/12)": o botão abre a escolha
  * de um, vários ou todos os carros, a confirmação simples e o progresso carro a carro; com a
@@ -111,16 +115,6 @@ const ACTION_BUTTON = `${LOOKUP_OUTLINE_LOOK} flex-1 @min-[592px]:flex-none`;
 
         @if (canEdit() || usage()) {
           <div cardAction class="flex gap-2 shrink-0 w-full @min-[592px]:w-auto" data-lookup-actions>
-            <!-- Canvas 15/12: "Buscar agora" abre a escolha de um, vários ou todos os carros. -->
-            @if (canLookupNow()) {
-              <button
-                type="button"
-                data-lookup-now
-                aria-haspopup="dialog"
-                [class]="actionButton"
-                (click)="openLookupNow()"
-              >Buscar agora</button>
-            }
             @if (canEdit()) {
               <button
                 type="button"
@@ -139,6 +133,16 @@ const ACTION_BUTTON = `${LOOKUP_OUTLINE_LOOK} flex-1 @min-[592px]:flex-none`;
                 [class]="actionButton"
                 (click)="sheet.set('usage')"
               >Ver</button>
+            }
+            <!-- Canvas 15/12: "Buscar agora" (verde) abre a escolha de um, vários ou todos os carros. -->
+            @if (canLookupNow()) {
+              <button
+                type="button"
+                data-lookup-now
+                aria-haspopup="dialog"
+                [class]="nowButton"
+                (click)="openLookupNow()"
+              >Buscar agora</button>
             }
           </div>
         }
@@ -212,11 +216,13 @@ export class FineLookupCard {
   protected readonly batchRunner = inject(FineLookupBatchRunner);
   private readonly session = inject(SessionService);
   private readonly toasts = inject(NotificationService);
+  private readonly feed = inject(NotificationFeedService);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly actionButton = ACTION_BUTTON;
+  protected readonly nowButton = NOW_BUTTON;
   protected readonly textLink = LOOKUP_TEXT_LINK;
 
   protected readonly settings = signal<FineLookupSettings | null>(null);
@@ -313,6 +319,9 @@ export class FineLookupCard {
     this.batchRunner.finished.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.loadUsage();
       this.searched.emit();
+      // O fim avisa pelo sino (multa achada vira notificação no servidor): relê o contador já,
+      // sem esperar o próximo poll. Sem toast.
+      this.feed.refreshUnreadCount().subscribe({ error: () => void 0 });
     });
   }
 

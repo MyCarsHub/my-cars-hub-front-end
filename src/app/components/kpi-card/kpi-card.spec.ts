@@ -30,6 +30,7 @@ class NumHost {
          [linkQueryParams]="{ online: true }" ariaLabel="Ver online"></div>
     <div app-kpi-card data-t="btn" label="Abrir" value="1" [pressable]="true" (pressed)="n = n + 1"></div>
     <div app-kpi-card data-t="static" label="Fixo" value="1"></div>
+    <div app-kpi-card data-t="sel" variant="primary" label="Em aberto" value="1" [pressable]="true" [selected]="true"></div>
     <div app-kpi-card data-t="rich" variant="muted" size="compact" tone="danger" label="Rico" value="9"
          [delta]="{ text: '+2 vs mês', tone: 'good' }" [progress]="0.4" [stagger]="2"></div>
   `,
@@ -335,6 +336,20 @@ describe('KpiCard link, button and extras', () => {
     card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     card.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
     expect(fixture.componentInstance.n).toBe(3);
+  });
+
+  it('selected (Multas 15/12): anel de 2px, "Filtrando" depois do rótulo e aria-pressed', () => {
+    const { el } = mount();
+    const sel = el('sel');
+    expect(sel.getAttribute('aria-pressed')).toBe('true');
+    expect(sel.className).toContain('ring-2');
+    expect(sel.className).toContain('ring-primary-500');
+    expect(sel.querySelector('[data-kpi-filtering]')?.textContent?.trim()).toBe('Filtrando');
+    const btn = el('btn');
+    expect(btn.getAttribute('aria-pressed')).toBe('false');
+    expect(btn.className).not.toContain('ring-offset-canvas');
+    expect(btn.querySelector('[data-kpi-filtering]')).toBeNull();
+    expect(el('static').getAttribute('aria-pressed')).toBeNull();
   });
 
   it('cartao comum nao e interativo', () => {

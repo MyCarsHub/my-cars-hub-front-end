@@ -24,6 +24,7 @@ import { FineLookupService } from '../../../services/fine-lookup.service';
 import { FineLookupSettingsService } from '../../../services/fine-lookup-settings.service';
 import { ImpersonationService } from '../../../services/impersonation.service';
 import { NotificationService } from '../../../services/notification.service';
+import { NotificationFeedService } from '../../../services/notification-feed.service';
 import { SessionService } from '../../../services/session.service';
 import { VehiclesService } from '../../../services/vehicles.service';
 import type { FineLookupSettings } from '../../../types/fine-lookup-settings.types';
@@ -102,6 +103,7 @@ describe('FineLookupCard — Buscar agora em lote', () => {
   let vehicleOverride: (id: string) => Observable<FineLookupVehicleStatus> | undefined;
   let statusFails: boolean;
   let fleetTotal: number;
+  let refreshUnread: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -123,6 +125,7 @@ describe('FineLookupCard — Buscar agora em lote', () => {
     vehicleOverride = () => undefined;
     statusFails = false;
     fleetTotal = CARS.length;
+    refreshUnread = vi.fn(() => of({ count: 0 }));
     TestBed.configureTestingModule({
       imports: [FineLookupCard],
       providers: [
@@ -172,6 +175,7 @@ describe('FineLookupCard — Buscar agora em lote', () => {
         { provide: ImpersonationService, useValue: { active: impersonating } },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
         { provide: ApiErrorService, useValue: { claim: vi.fn(), messageFor: vi.fn() } },
+        { provide: NotificationFeedService, useValue: { refreshUnreadCount: refreshUnread } },
         {
           provide: VehiclesService,
           useValue: { list: () => of({ content: CARS, page: 0, size: 500, total: fleetTotal }) },
@@ -217,9 +221,9 @@ describe('FineLookupCard — Buscar agora em lote', () => {
         Array.from(render().el.querySelectorAll('[data-lookup-actions] button')).map((b) =>
           text(b),
         );
-      expect(labels()).toEqual(['Buscar agora', 'Editar']);
+      expect(labels()).toEqual(['Editar', 'Buscar agora']);
       role = 'MANAGER';
-      expect(labels()).toEqual(['Buscar agora', 'Ver']);
+      expect(labels()).toEqual(['Ver', 'Buscar agora']);
     });
 
     it('sem o extra no billing, ou sem o uso do mês: sem "Buscar agora"', () => {
@@ -263,6 +267,7 @@ describe('FineLookupCard — Buscar agora em lote', () => {
       const run = q<HTMLButtonElement>('[data-car-run]')!;
       expect(text(run)).toBe('Escolha um carro');
       expect(run.disabled).toBe(true);
+      expect(run.className).toContain('bg-emerald-600');
       check('v-1');
       expect(text(run)).toMatch(/^Buscar 1 carro · R\$\s2,90$/);
       check('v-5');
@@ -359,6 +364,9 @@ describe('FineLookupCard — Buscar agora em lote', () => {
       // 50,00 - 8,70 - 5,80
       expect(text(q('[data-batch-line]'))).toMatch(/^Sobra R\$\s35,50 do seu limite este mês$/);
       expect(text(q('[data-batch-cancel]'))).toBe('Cancelar');
+      // Canvas 15/12: o botão que confirma a busca é verde, como o "Buscar agora" do cartão.
+      expect(q('[data-batch-run]')!.className).toContain('bg-emerald-600');
+      expect(q('[data-batch-run]')!.className).not.toContain('bg-primary');
       q<HTMLButtonElement>('[data-batch-run]')!.click();
       expect(start).toHaveBeenCalledWith(['v-1', 'v-5']);
       settle();
@@ -639,6 +647,8 @@ describe('FineLookupCard — Buscar agora em lote', () => {
         /^Cobrado R\$\s5,80 na próxima fatura\. Sem resposta não cobra\.$/,
       );
       expect(searched).toHaveBeenCalledTimes(1);
+      // O fim do lote avisa pelo sino (sem toast): relê o contador na hora, sem esperar o poll.
+      expect(refreshUnread).toHaveBeenCalled();
 
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       q<HTMLButtonElement>('[data-batch-see]')!.click();

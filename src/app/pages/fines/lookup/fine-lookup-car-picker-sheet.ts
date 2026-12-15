@@ -18,6 +18,7 @@ import { VehiclesService } from '../../../services/vehicles.service';
 import type { FineLookupVehicleStatus } from '../../../types/fine-lookup.types';
 import type { VehicleListItem } from '../../../types/vehicle.types';
 import { FINE_LOOKUP_BATCH_MAX } from '../../../services/fine-lookup-batch.service';
+import { LOOKUP_SHEET_CONFIRM } from './fine-lookup-row-card';
 import { brlFromCents } from '../../../utils/fine-display';
 import { PickedCar, carsLabel } from './fine-lookup-batch-plan';
 import { CarRow, carRows, normalize } from './fine-lookup-car-rows';
@@ -168,8 +169,7 @@ const STATUS_CONCURRENCY = 4;
         <button
           type="button"
           data-car-run
-          class="w-full min-h-[48px] px-5 rounded-xl bg-primary-500 hover:bg-primary-600 text-white text-[15px] font-semibold
-                 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 disabled:opacity-60"
+          [class]="runButton"
           [disabled]="selectedCount() === 0 || selectedCount() > maxCars"
           (click)="confirm()"
         >
@@ -183,6 +183,8 @@ export class FineLookupCarPickerSheet implements OnInit {
   private readonly vehicles = inject(VehiclesService);
   private readonly lookup = inject(FineLookupService);
   private readonly destroyRef = inject(DestroyRef);
+  /** Canvas "Multas: redesenho (15/12)": "Buscar N carros" é verde. */
+  protected readonly runButton = `${LOOKUP_SHEET_CONFIRM} w-full`;
 
   /** Ids dos carros sem RENAVAM (FEAT-0624); `null` sem o campo no ar. */
   readonly missingIds = input<readonly string[] | null>(null);

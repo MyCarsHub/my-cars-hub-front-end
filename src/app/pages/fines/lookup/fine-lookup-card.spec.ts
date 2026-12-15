@@ -10,6 +10,7 @@ import { FineLookupService } from '../../../services/fine-lookup.service';
 import { ImpersonationService } from '../../../services/impersonation.service';
 import { FineLookupSettingsService } from '../../../services/fine-lookup-settings.service';
 import { NotificationService } from '../../../services/notification.service';
+import { NotificationFeedService } from '../../../services/notification-feed.service';
 import { SessionService } from '../../../services/session.service';
 import { VehiclesService } from '../../../services/vehicles.service';
 import type { FineLookupSettings } from '../../../types/fine-lookup-settings.types';
@@ -44,6 +45,7 @@ describe('FineLookupCard', () => {
         },
         { provide: ImpersonationService, useValue: { active: signal(false) } },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
+        { provide: NotificationFeedService, useValue: { refreshUnreadCount: vi.fn(() => of({ count: 0 })) } },
         {
           provide: VehiclesService,
           useValue: {
@@ -72,7 +74,7 @@ describe('FineLookupCard', () => {
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
 
-  it('dono: chip "Ativa", uma linha de resumo e os botões outline "Buscar agora" e "Editar"; nada mais', () => {
+  it('dono: chip "Ativa", uma linha de resumo, "Editar" outline e "Buscar agora" verde; nada mais', () => {
     const { el } = render();
     expect(el.querySelector('h2')?.textContent).toContain('Busca de multas');
     expect(el.querySelector('[data-lookup-state]')?.textContent?.trim()).toBe('Ativa');
@@ -84,9 +86,14 @@ describe('FineLookupCard', () => {
     expect(edit?.getAttribute('aria-haspopup')).toBe('dialog');
     expect(edit?.className).toContain('border-edge');
     expect(edit?.className).not.toContain('bg-primary');
-    // Canvas 14/12: "Buscar agora" ao lado de "Editar", os dois outline.
-    expect(Array.from(el.querySelectorAll('button')).map((x) => x.textContent?.trim())).toEqual(['Buscar agora', 'Editar']);
-    expect(el.querySelector('[data-lookup-now]')?.className).toContain('border-edge');
+    // Canvas "Multas: redesenho (15/12)": "Editar" outline, depois "Buscar agora" verde sólido
+    // (o mesmo verde do tile "Com o motorista"); o laranja fica só no "Nova multa".
+    expect(Array.from(el.querySelectorAll('button')).map((x) => x.textContent?.trim())).toEqual(['Editar', 'Buscar agora']);
+    const now = el.querySelector<HTMLButtonElement>('[data-lookup-now]')!;
+    expect(now.className).toContain('bg-emerald-600');
+    expect(now.className).toContain('text-white');
+    expect(now.className).toContain('min-h-[44px]');
+    expect(now.className).not.toContain('bg-primary');
     expect(el.querySelector('input')).toBeNull();
     // O gasto, a última conferência e a origem moram dentro da folha agora.
     expect(el.querySelector('[data-lookup-spend], [data-lookup-last], [data-lookup-source]')).toBeNull();

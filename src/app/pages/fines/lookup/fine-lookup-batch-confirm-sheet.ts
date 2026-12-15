@@ -16,7 +16,7 @@ import { parseApiError } from '../../../services/api-error';
 import { batchRejection } from '../../../services/fine-lookup-batch.service';
 import { FineLookupBatchRunner } from '../../../services/fine-lookup-batch-runner.service';
 import type { FineLookupUsage } from '../../../types/fine-lookup.types';
-import { LOOKUP_SHEET_PRIMARY, LOOKUP_SHEET_SECONDARY } from './fine-lookup-row-card';
+import { LOOKUP_SHEET_CONFIRM, LOOKUP_SHEET_PRIMARY, LOOKUP_SHEET_SECONDARY } from './fine-lookup-row-card';
 import { PickedCar, PlatformLimit, batchConfirm, oldestFirst } from './fine-lookup-batch-plan';
 
 const GENERIC_ERROR = 'Não foi possível buscar agora. Tente de novo mais tarde.';
@@ -78,7 +78,7 @@ const GENERIC_ERROR = 'Não foi possível buscar agora. Tente de novo mais tarde
           </button>
           <button
             type="button"
-            [class]="btnPrimary"
+            [class]="btnConfirm"
             data-batch-run
             [disabled]="view().runDisabled || sending()"
             [attr.aria-describedby]="view().runDisabled ? 'fine-lookup-batch-line' : null"
@@ -136,6 +136,7 @@ export class FineLookupBatchConfirmSheet {
 
   protected readonly btnPrimary = LOOKUP_SHEET_PRIMARY;
   protected readonly btnSecondary = LOOKUP_SHEET_SECONDARY;
+  protected readonly btnConfirm = LOOKUP_SHEET_CONFIRM;
   protected readonly sending = signal(false);
   protected readonly error = signal<string | null>(null);
   /** O `fits` do 400 de lote acima do limite: a palavra final do servidor. */
