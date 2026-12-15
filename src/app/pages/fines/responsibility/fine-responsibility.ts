@@ -4,8 +4,6 @@ import {
   paidByOrDefault,
 } from '../../../types/expense-paid-by.types';
 import { Fine, FineDriverCharge, FineListItem } from '../../../types/fine.types';
-import { formatPersonName } from '../../../utils/display-format';
-import { rentalPeriodLabel } from '../../../utils/fine-display';
 
 /**
  * FEAT-0658 — "Quem assume a multa" (canvas "Quem assume a multa (14/12)", telas 25 a 29): os
@@ -32,27 +30,6 @@ export const FINE_CHARGE_DEFAULT_DUE_DAYS = 7;
 /** O motorista da multa: o do aluguel na data, senão o escolhido no cadastro. */
 export function fineDriverId(fine: Pick<FineListItem, 'driverId' | 'rental'>): string | null {
   return fine.rental?.driverId ?? fine.driverId ?? null;
-}
-
-/** "Carlos" a partir de "carlos souza"; vazio quando não há nome. */
-export function firstName(name: string | null | undefined): string {
-  const full = formatPersonName(name ?? '');
-  return full.split(/\s+/).filter(Boolean)[0] ?? '';
-}
-
-/** "Carlos estava com o carro" ou, sem o nome, "O motorista estava com o carro". */
-function whoHadTheCar(driverName: string | null | undefined): string {
-  const first = firstName(driverName);
-  return `${first || 'O motorista'} estava com o carro`;
-}
-
-/** Linha da lista (tela 25): "Carlos estava com o carro · aluguel de 28/11 a 12/12". */
-export function responsibilityRowLine(
-  fine: Pick<FineListItem, 'rental'>,
-  driverName: string | null | undefined,
-): string {
-  const who = whoHadTheCar(driverName);
-  return fine.rental ? `${who} · aluguel de ${rentalPeriodLabel(fine.rental)}` : who;
 }
 
 /** "Quem assume" do Resumo: "A decidir" enquanto pendente; senão Locadora/Proprietário/Motorista. */

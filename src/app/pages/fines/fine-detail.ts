@@ -31,6 +31,8 @@ import { FineDetailTiles } from './detail/fine-detail-tiles';
 import { FineNextStep } from './detail/fine-next-step';
 import { FineTimeline } from './detail/fine-timeline';
 import { FineAppealSheet } from './detail/fine-appeal-sheet';
+import { FINE_DETAIL_ACTION_QUERY } from './fine-row';
+import { driverChargeRow } from './responsibility/fine-responsibility';
 import {
   FineNextAction,
   fineStatusChip,
@@ -132,6 +134,7 @@ export class FineDetail implements OnInit {
       next: (f) => {
         this.fine.set(f);
         this.loading.set(false);
+        this.runActionFromUrl(f);
         this.loadVehicle(f.vehicleId);
         if (f.driverId) this.loadDriver(f.driverId);
       },
@@ -162,6 +165,30 @@ export class FineDetail implements OnInit {
     this.driverService.getOne(id).subscribe({
       next: (d) => this.driverName.set(d.name),
       error: () => this.driverName.set(null),
+    });
+  }
+
+  /**
+   * A lista abre o detalhe já na ação (`?acao=cobrar` / `?acao=paga`, FINE_DETAIL_ACTION_QUERY).
+   * Abre a folha certa e tira o parâmetro com `replaceUrl`: voltar ou recarregar não reabre.
+   * Multa que já não aceita a ação (paga, cobrança viva) só perde o parâmetro.
+   */
+  private runActionFromUrl(f: Fine): void {
+    const q = FINE_DETAIL_ACTION_QUERY;
+    const action = this.route.snapshot.queryParamMap?.get(q.param);
+    if (!action) return;
+    if (action === q.charge && f.status === 'PENDING') {
+      const kind = driverChargeRow(f).kind;
+      if (kind === 'offer' || kind === 'ended') this.responsibilitySheet.set('charge');
+      else if (kind !== 'charged') this.responsibilitySheet.set('pick');
+    } else if (action === q.paid && this.canMarkAsPaid()) {
+      this.openPay();
+    }
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { [q.param]: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
     });
   }
 

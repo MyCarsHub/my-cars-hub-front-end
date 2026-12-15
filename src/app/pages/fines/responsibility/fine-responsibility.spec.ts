@@ -263,26 +263,41 @@ describe('FEAT-0658 — Quem assume a multa', () => {
         return fixture;
       }
 
-      /** Os botões "Decidir quem paga" da lista (cartão no celular, linha no computador). */
-      const decideButtons = (el: HTMLElement) =>
-        Array.from(el.querySelectorAll<HTMLElement>('button, a')).filter(
-          (b) => b.textContent?.trim() === 'Decidir quem paga',
-        );
+      /**
+       * "Decidir quem paga" mora no ⋮ da linha pendente (`data-fine-decide`), que só põe as ações
+       * na página quando abre: abre os menus um a um até achar.
+       */
+      async function openDecide(fixture: Awaited<ReturnType<typeof mountList>>): Promise<HTMLElement | null> {
+        const el = fixture.nativeElement as HTMLElement;
+        const triggers = Array.from(el.querySelectorAll<HTMLButtonElement>('app-actions-menu button[aria-haspopup="menu"]'));
+        for (const trigger of triggers) {
+          trigger.click();
+          fixture.detectChanges();
+          await fixture.whenStable();
+          fixture.detectChanges();
+          const decide = el.querySelector<HTMLElement>('[data-fine-decide]');
+          if (decide) return decide;
+          trigger.click();
+          fixture.detectChanges();
+        }
+        return null;
+      }
 
       // Redesenho 15/12 (MultRedLista + MultRedQuemPaga): a pergunta inline e o chip
       // "A decidir · N" saem; a linha pendente ganha a ação "Decidir quem paga".
       it('a linha pendente oferece "Decidir quem paga", sem a pergunta inline', async () => {
         const fixture = await mountList();
         const el = fixture.nativeElement as HTMLElement;
-        expect(decideButtons(el).length).toBeGreaterThan(0);
         expect(el.querySelector('[data-responsibility-ask]')).toBeNull();
         expect(el.textContent).not.toContain('Quem vai assumir esta multa?');
+        const decide = await openDecide(fixture);
+        expect(decide?.textContent?.trim()).toBe('Decidir quem paga');
       });
 
       it('"Decidir quem paga" abre a folha Quem paga sem abrir a multa', async () => {
         const fixture = await mountList();
-        const el = fixture.nativeElement as HTMLElement;
-        decideButtons(el)[0].click();
+        const decide = await openDecide(fixture);
+        decide?.click();
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
