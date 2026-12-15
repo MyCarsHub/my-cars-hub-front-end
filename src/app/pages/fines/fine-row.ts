@@ -99,19 +99,3 @@ export function fineRowView(
     canCharge: offersDriverCharge(fine),
   };
 }
-
-function fold(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase();
-}
-
-/** Busca da lista: placa (com ou sem hífen), modelo, motorista, infração ou código do auto. */
-export function matchesFineQuery(row: FineRowView, query: string): boolean {
-  const q = fold(query.trim());
-  if (!q) return true;
-  const plain = q.replace(/[\s-]/g, '');
-  const hay = fold([row.model, row.driver, row.fine.description, row.fine.autoNumber ?? ''].join(' '));
-  return hay.includes(q) || (plain.length > 0 && fold(row.plate).replace(/[\s-]/g, '').includes(plain));
-}

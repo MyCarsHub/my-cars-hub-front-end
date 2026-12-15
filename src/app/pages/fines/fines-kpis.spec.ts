@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { FinesService } from '../../services/fines.service';
 import type { FineSummary } from '../../types/fine.types';
-import { FineTileKey, FinesKpis, fineKpiDetail, fineKpiValue } from './fines-kpis';
+import { FineTileKey, FinesKpis, fineDriverProgress, fineKpiDetail, fineKpiValue } from './fines-kpis';
 
 @Component({
   imports: [FinesKpis],
@@ -99,15 +99,37 @@ describe('FinesKpis', () => {
     expect(tile('decide').style.getPropertyValue('--stagger-i')).toBe('2');
   });
 
-  it('tocar um tile filtra; "Com o motorista" não filtra (a listagem não tem esse filtro)', () => {
+  it('tocar qualquer tile filtra, "Com o motorista" também (paidBy=DRIVER)', () => {
     const { fixture, tile } = render();
     tile('open').click();
     tile('decide').click();
     tile('dueSoon').click();
     tile('driver').click();
-    expect(fixture.componentInstance.picked).toEqual(['open', 'decide', 'dueSoon']);
-    expect(tile('open').getAttribute('role')).toBe('button');
-    expect(tile('driver').getAttribute('role')).toBeNull();
+    expect(fixture.componentInstance.picked).toEqual(['open', 'decide', 'dueSoon', 'driver']);
+    expect(tile('driver').getAttribute('role')).toBe('button');
+  });
+
+  it('contrato novo: "Com o motorista" lê o assumido e a barra é pago/assumido', () => {
+    const next: FineSummary = {
+      ...SUMMARY,
+      driverAssumedCount: 5,
+      driverAssumedCents: 80000,
+      driverAssumedPaidCents: 20000,
+      responsibilityPendingCents: 58700,
+    };
+    summary = () => of(next);
+    const { tile, read } = render();
+    expect(read('driver')).toMatch(/^Com o motorista \| R\$\s800,00 \| 5 multas repassadas$/);
+    expect(tile('driver').querySelector<HTMLElement>('[data-kpi-progress] div')!.style.width).toBe('25%');
+    expect(fineKpiDetail('decide', next)).toBe('R$\u00a0587,00');
+    expect(fineDriverProgress({ ...next, driverAssumedCents: 0 })).toBeNull();
+  });
+
+  it('resumo antigo (sem os campos novos): "Com o motorista" cai no repassado e não tem barra', () => {
+    const { tile, read } = render();
+    expect(read('driver')).toMatch(/R\$\s520,64 \| 4 multas repassadas$/);
+    expect(tile('driver').querySelector('[data-kpi-progress]')).toBeNull();
+    expect(fineKpiDetail('decide', SUMMARY)).toBe('Falta decidir quem paga');
   });
 
   it('o tile ativo ganha o anel e "Filtrando"; os outros não', () => {

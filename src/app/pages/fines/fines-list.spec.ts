@@ -6,7 +6,7 @@ import { signal } from '@angular/core';
 import { of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-import { FinesList } from './fines-list';
+import { FINE_SEARCH_DEBOUNCE_MS, FinesList } from './fines-list';
 import { offersDriverCharge } from './fine-row';
 import { FinesService } from '../../services/fines.service';
 import { VehiclesService } from '../../services/vehicles.service';
@@ -291,24 +291,52 @@ describe('FinesList — menu de ações', () => {
     expect(orange.map((b) => b.textContent?.trim())).toEqual(['Nova multa']);
   });
 
-  it('a busca do cabeçalho filtra pela placa, pelo motorista ou pela infração', () => {
-    items.set([fine, { ...fine, id: 'f-2', vehicleId: 'v-2', description: 'Rodízio municipal' }]);
+  it('a busca do cabeçalho vai ao servidor (q) depois de 300 ms sem digitar, da página 1', () => {
+    vi.useFakeTimers();
+    try {
+      const fixture = TestBed.createComponent(FinesList);
+      fixture.detectChanges();
+      const list = TestBed.inject(FinesService).list as ReturnType<typeof vi.fn>;
+      const host = fixture.nativeElement as HTMLElement;
+      const input = host.querySelector<HTMLInputElement>('[data-fines-search]')!;
+      expect(input.type).toBe('search');
+      expect(input.className).toContain('text-base');
+      const type = (v: string) => {
+        input.value = v;
+        input.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+      };
+      list.mockClear();
+      type('rta');
+      type('rta-2c81');
+      vi.advanceTimersByTime(FINE_SEARCH_DEBOUNCE_MS - 1);
+      expect(list).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(list).toHaveBeenCalledTimes(1);
+      expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'rta-2c81', page: 0 }));
+      // A tela não filtra de novo por cima do servidor: o que veio, aparece.
+      expect(host.querySelectorAll('[data-fine-row]').length).toBe(1);
+      expect(host.textContent).not.toContain('nesta página');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('tiles: "Com o motorista" manda paidBy=DRIVER e "Vencem em 7 dias" manda dueWithinDays=7', () => {
     const fixture = TestBed.createComponent(FinesList);
     fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
-    const input = host.querySelector<HTMLInputElement>('[data-fines-search]')!;
-    expect(input.type).toBe('search');
-    expect(input.className).toContain('text-base');
-    const type = (v: string) => {
-      input.value = v;
-      input.dispatchEvent(new Event('input'));
-      fixture.detectChanges();
-      return host.querySelectorAll('[data-fine-row]').length;
-    };
-    expect(type('')).toBe(2);
-    expect(type('rodizio')).toBe(1);
-    expect(type('rta-2c81')).toBe(1);
-    expect(type('carlos')).toBe(0);
+    const list = TestBed.inject(FinesService).list as ReturnType<typeof vi.fn>;
+    const comp = fixture.componentInstance as unknown as { selectTile: (k: string) => void };
+    comp.selectTile('driver');
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ paidBy: 'DRIVER', dueWithinDays: undefined }));
+    expect(list.mock.lastCall?.[0].status).toBeUndefined();
+    comp.selectTile('dueSoon');
+    expect(list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ paidBy: undefined, dueWithinDays: 7, status: 'PENDING', sort: 'due_date_asc' }),
+    );
+    comp.selectTile('dueSoon');
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ dueWithinDays: undefined, paidBy: undefined }));
+    expect(list.mock.lastCall?.[0].status).toBeUndefined();
   });
 
   it('ordem da página: números, cartão da busca, Lista', () => {

@@ -8,7 +8,9 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { debounceTime, distinctUntilChanged, skip } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
@@ -25,7 +27,7 @@ import {
 import { FilterButton, FilterSheet } from '../../components/core/filter-sheet/filter-sheet';
 import { FineTileKey, FinesKpis } from './fines-kpis';
 import { FinesListRows } from './fines-list-rows';
-import { fineRowView, matchesFineQuery, todayIso } from './fine-row';
+import { fineRowView, todayIso } from './fine-row';
 import { FineLookupCard } from './lookup/fine-lookup-card';
 import { FineResponsibilitySheet } from './responsibility/fine-responsibility-sheet';
 import { fineDriverId } from './responsibility/fine-responsibility';
@@ -63,8 +65,12 @@ const SEVERITY_CHIPS: readonly FilterChipOption<FineSeverity | ''>[] = FINE_SEVE
 );
 
 const DEFAULT_SORT = 'infraction_date_desc';
-/** "Vencem em 7 dias": em aberto, o vencimento mais perto primeiro (a listagem não filtra por vencimento). */
+/** "Vencem em 7 dias": em aberto, o vencimento mais perto primeiro. */
 const DUE_SORT = 'due_date_asc';
+/** A janela do tile "Vencem em 7 dias" (`dueWithinDays`): a mesma do `dueSoon*` do resumo. */
+const DUE_SOON_DAYS = 7;
+/** A busca do cabeçalho vai ao servidor depois de uma pausa na digitação. */
+export const FINE_SEARCH_DEBOUNCE_MS = 300;
 
 @Component({
   selector: 'app-fines-list',
@@ -133,12 +139,16 @@ export class FinesList implements OnInit {
   protected readonly to = signal('');
   protected readonly sort = signal<string>(DEFAULT_SORT);
   protected readonly pageSize = signal(20);
-  /** Busca do cabeçalho da Lista: placa, modelo, motorista, infração ou código do auto. */
+  /** Busca do cabeçalho da Lista (no servidor, `q`): placa, modelo, motorista, infração ou auto. */
   protected readonly query = signal('');
+  /** Os tiles cujo filtro não é a situação: `paidBy=DRIVER` e `dueWithinDays=7`. */
+  private readonly tileFilter = signal<'driver' | 'dueSoon' | null>(null);
   private readonly today = todayIso();
 
   /** O tile que está filtrando, lido do próprio filtro: nada a manter em dia. */
   protected readonly activeTile = computed<FineTileKey | null>(() => {
+    const extra = this.tileFilter();
+    if (extra) return extra;
     const status = this.statusFilter();
     if (status === RESPONSIBILITY_PENDING_CHIP) return 'decide';
     if (status !== 'PENDING') return null;
@@ -158,6 +168,7 @@ export class FinesList implements OnInit {
   protected readonly activeFilterCount = computed(() => {
     let n = 0;
     if (this.statusFilter()) n++;
+    if (this.tileFilter() === 'driver') n++;
     if (this.vehicleFilter() && !this.vehicleIdPrefilter()) n++;
     if (this.severityFilter()) n++;
     if (this.from() || this.to()) n++;
@@ -165,18 +176,22 @@ export class FinesList implements OnInit {
     return n;
   });
 
-  /** As linhas prontas para a tela, já com a busca do cabeçalho aplicada. */
+  /** As linhas prontas para a tela (a busca já veio filtrada do servidor). */
   protected readonly rows = computed(() => {
     const vehicles = this.vehiclesById();
     const names = this.driverNames();
-    const q = this.query();
-    return this.items()
-      .map((fine) => {
-        const driverId = fineDriverId(fine);
-        return fineRowView(fine, vehicles.get(fine.vehicleId), driverId ? (names.get(driverId) ?? null) : null, this.today);
-      })
-      .filter((row) => matchesFineQuery(row, q));
+    return this.items().map((fine) => {
+      const driverId = fineDriverId(fine);
+      return fineRowView(fine, vehicles.get(fine.vehicleId), driverId ? (names.get(driverId) ?? null) : null, this.today);
+    });
   });
+
+  constructor() {
+    // A busca relê a lista da página 1 quando a digitação pausa; o valor inicial não conta.
+    toObservable(this.query)
+      .pipe(skip(1), debounceTime(FINE_SEARCH_DEBOUNCE_MS), distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe(() => this.reload(0));
+  }
 
   protected readonly deleting = signal<FineListItem | null>(null);
   protected readonly deletingBusy = signal(false);
@@ -208,9 +223,13 @@ export class FinesList implements OnInit {
   protected selectTile(tile: FineTileKey): void {
     if (this.activeTile() === tile) {
       this.statusFilter.set('');
+      this.tileFilter.set(null);
       if (tile === 'dueSoon') this.sort.set(DEFAULT_SORT);
     } else {
-      this.statusFilter.set(tile === 'decide' ? RESPONSIBILITY_PENDING_CHIP : 'PENDING');
+      const status: StatusChipValue =
+        tile === 'decide' ? RESPONSIBILITY_PENDING_CHIP : tile === 'driver' ? '' : 'PENDING';
+      this.statusFilter.set(status);
+      this.tileFilter.set(tile === 'driver' || tile === 'dueSoon' ? tile : null);
       this.sort.set(tile === 'dueSoon' ? DUE_SORT : this.sort() === DUE_SORT ? DEFAULT_SORT : this.sort());
     }
     this.reload(0);
@@ -241,6 +260,8 @@ export class FinesList implements OnInit {
   }
 
   protected applyFilters(): void {
+    // Mudou a situação na folha: o filtro do tile ("Com o motorista", "Vencem em 7 dias") sai.
+    if (this.draftStatus() !== this.statusFilter()) this.tileFilter.set(null);
     this.statusFilter.set(this.draftStatus());
     this.vehicleFilter.set(this.vehicleIdPrefilter() ?? this.draftVehicle());
     this.severityFilter.set(this.draftSeverity());
@@ -290,6 +311,9 @@ export class FinesList implements OnInit {
       .list({
         vehicleId: this.vehicleFilter() || undefined,
         ...this.statusParams(),
+        paidBy: this.tileFilter() === 'driver' ? 'DRIVER' : undefined,
+        dueWithinDays: this.tileFilter() === 'dueSoon' ? DUE_SOON_DAYS : undefined,
+        q: this.query().trim() || undefined,
         severity: this.severityFilter() || undefined,
         from: this.from() || undefined,
         to: this.to() || undefined,

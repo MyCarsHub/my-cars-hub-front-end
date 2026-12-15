@@ -304,6 +304,36 @@ describe('NotificationBell', () => {
     expect(navigate).toHaveBeenCalledWith('/multas');
   });
 
+  it('busca em lote terminou (FINE_LOOKUP_COMPLETED): INFO com as contagens no texto, abre a página Multas', async () => {
+    const notice: NotificationItem = {
+      ...item,
+      id: 'n-5',
+      type: 'FINE_LOOKUP_COMPLETED',
+      typeLabel: 'Busca de multas concluída',
+      severity: 'INFO',
+      title: 'Busca de multas concluída',
+      message: '5 carros conferidos, 2 multas novas.',
+      entityType: 'COMPANY',
+      entityId: 'c-1',
+      dueDate: null,
+      actionUrl: '/multas',
+    };
+    items.set([notice]);
+    const fixture = TestBed.createComponent(NotificationBell);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    await openPanel(fixture);
+
+    const button = itemButtons(host)[0];
+    expect(button.textContent).toContain('Busca de multas concluída');
+    expect(button.textContent).toContain('2 multas novas');
+    expect(button.textContent).not.toMatch(/Vence|Vencido|Falta/);
+    button.click();
+    fixture.detectChanges();
+    expect(navigate).toHaveBeenCalledWith('/multas');
+  });
+
   it('"Marcar todas como lidas" delega ao service', async () => {
     const fixture = TestBed.createComponent(NotificationBell);
     fixture.detectChanges();

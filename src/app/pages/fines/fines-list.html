@@ -81,9 +81,9 @@
       @if (!loading() && rows().length === 0) {
         <div class="text-center py-12 space-y-3" data-fines-empty>
           <p class="text-[15px] text-fg-subtle">
-            {{ items().length === 0 ? 'Nenhuma multa encontrada com esses filtros.' : 'Nenhuma multa nesta página com essa busca.' }}
+            {{ query().trim() ? 'Nenhuma multa encontrada com essa busca.' : 'Nenhuma multa encontrada com esses filtros.' }}
           </p>
-          @if (items().length === 0) {
+          @if (!query().trim()) {
             <a routerLink="/multas/novo"
               class="inline-flex items-center min-h-[44px] text-sm font-semibold text-primary-700 dark:text-primary-400 underline underline-offset-[3px]">
               Cadastrar multa

@@ -200,6 +200,12 @@ export interface PayFineRequest {
   paidDate?: string;
 }
 
+/** `paidBy` do `GET /v1/fines`. */
+export type FinePaidByFilter = ExpensePaidBy | 'PENDING';
+
+/** O `q` do `GET /v1/fines` tem até 100 caracteres. */
+export const FINE_QUERY_MAX = 100;
+
 export interface FineFilters {
   vehicleId?: string;
   driverId?: string;
@@ -209,6 +215,12 @@ export interface FineFilters {
   severity?: FineSeverity | '';
   /** FEAT-0657 — `true` traz só as multas com "quem assume" a decidir. */
   responsibilityPending?: boolean;
+  /** Quem paga (o tile "Com o motorista" filtra `DRIVER`); `PENDING` = a decidir. */
+  paidBy?: FinePaidByFilter;
+  /** Em aberto que vencem de hoje até hoje+N dias; as vencidas ficam de fora. */
+  dueWithinDays?: number;
+  /** Busca no servidor: placa (com ou sem hífen), modelo, motorista, infração ou nº do auto. */
+  q?: string;
   from?: string;
   to?: string;
   sort?: string;
@@ -236,4 +248,13 @@ export interface FineSummary {
   paidThisMonthCents: number;
   /** FEAT-0657 — multas com "quem assume" a decidir (o chip "A decidir"). Ausente = 0. */
   responsibilityPendingCount?: number;
+  /** O valor das multas "A decidir". Ausente em resposta antiga. */
+  responsibilityPendingCents?: number;
+  /**
+   * O tile "Com o motorista": multas que o motorista assumiu, o total delas e quanto disso já
+   * foi pago (a barra é pago/assumido). Ausentes em resposta antiga: vale o `passedToDriver*`.
+   */
+  driverAssumedCount?: number;
+  driverAssumedCents?: number;
+  driverAssumedPaidCents?: number;
 }

@@ -16,9 +16,12 @@ import { KpiGlyph, type KpiGlyphName } from '../../components/kpi-card/kpi-glyph
 import { FinesService } from '../../services/fines.service';
 import { FineSummary } from '../../types/fine.types';
 
-/** Os tiles que filtram a lista. "Com o motorista" não filtra: a listagem não tem esse filtro. */
-export type FineTileKey = 'open' | 'decide' | 'dueSoon';
-type TileKey = FineTileKey | 'driver';
+/**
+ * Os tiles, todos filtros da lista: "Em aberto" (status), "Com o motorista" (`paidBy=DRIVER`),
+ * "A decidir" (`responsibilityPending`) e "Vencem em 7 dias" (`dueWithinDays=7`).
+ */
+export type FineTileKey = 'open' | 'driver' | 'decide' | 'dueSoon';
+type TileKey = FineTileKey;
 
 interface FineKpiTile {
   readonly key: TileKey;
@@ -32,7 +35,7 @@ interface FineKpiTile {
 /** Os quatro tiles, na ordem do canvas "Multas: redesenho (15/12)". */
 const TILES: readonly FineKpiTile[] = [
   { key: 'open', variant: 'primary', label: 'Em aberto', glyph: 'receipt', format: 'brl-cents', filters: true },
-  { key: 'driver', variant: 'emerald', label: 'Com o motorista', glyph: 'user', format: 'brl-cents', filters: false },
+  { key: 'driver', variant: 'emerald', label: 'Com o motorista', glyph: 'user', format: 'brl-cents', filters: true },
   { key: 'decide', variant: 'white', label: 'A decidir', glyph: 'clock', format: 'integer', filters: true },
   { key: 'dueSoon', variant: 'white', label: 'Vencem em 7 dias', glyph: 'alert', format: 'integer', filters: true },
 ];
@@ -49,7 +52,7 @@ export function fineKpiValue(key: TileKey, s: FineSummary): number {
     case 'open':
       return s.openCents;
     case 'driver':
-      return s.passedToDriverCents;
+      return s.driverAssumedCents ?? s.passedToDriverCents;
     case 'decide':
       return s.responsibilityPendingCount ?? 0;
     case 'dueSoon':
@@ -62,13 +65,27 @@ export function fineKpiDetail(key: TileKey, s: FineSummary): string {
   switch (key) {
     case 'open':
       return fines(s.openCount);
-    case 'driver':
-      return `${fines(s.passedToDriverCount)} ${s.passedToDriverCount === 1 ? 'repassada' : 'repassadas'}`;
+    case 'driver': {
+      const n = s.driverAssumedCount ?? s.passedToDriverCount;
+      return `${fines(n)} ${n === 1 ? 'repassada' : 'repassadas'}`;
+    }
     case 'decide':
-      return 'Falta decidir quem paga';
+      return s.responsibilityPendingCents == null || (s.responsibilityPendingCount ?? 0) === 0
+        ? 'Falta decidir quem paga'
+        : BRL.format(s.responsibilityPendingCents / 100);
     case 'dueSoon':
       return BRL.format(s.dueSoonCents / 100);
   }
+}
+
+/**
+ * A barra de "Com o motorista": quanto do que o motorista assumiu já foi pago (0..1). Sem
+ * nada assumido (ou resposta antiga, sem os campos), sem barra.
+ */
+export function fineDriverProgress(s: FineSummary): number | null {
+  const assumed = s.driverAssumedCents ?? 0;
+  if (assumed <= 0) return null;
+  return Math.min(1, (s.driverAssumedPaidCents ?? 0) / assumed);
 }
 
 /**
@@ -103,6 +120,7 @@ export function fineKpiDetail(key: TileKey, s: FineSummary): string {
           [countTo]="tile.value"
           [tone]="tile.tone"
           [detail]="tile.detail"
+          [progress]="tile.progress"
           [pressable]="tile.filters"
           [selected]="tile.key === active()"
           [ariaLabel]="tile.filters ? 'Filtrar a lista: ' + tile.label : null"
@@ -133,7 +151,8 @@ export class FinesKpis {
     return TILES.map((tile) => {
       const value = s ? fineKpiValue(tile.key, s) : null;
       const tone: KpiCardTone = tile.key === 'dueSoon' && (value ?? 0) > 0 ? 'danger' : 'default';
-      return { ...tile, value, tone, detail: s ? fineKpiDetail(tile.key, s) : null };
+      const progress = s && tile.key === 'driver' ? fineDriverProgress(s) : null;
+      return { ...tile, value, tone, progress, detail: s ? fineKpiDetail(tile.key, s) : null };
     });
   });
 
@@ -165,6 +184,6 @@ export class FinesKpis {
   }
 
   protected press(key: TileKey): void {
-    if (key !== 'driver') this.selected.emit(key);
+    this.selected.emit(key);
   }
 }

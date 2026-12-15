@@ -44,8 +44,10 @@ export const RENTAL_NOTICE_TYPES: ReadonlySet<string> = new Set<RentalNoticeType
  * `dueDate`; `actionUrl` leva às multas do carro (`/veiculos/<id>/gerencia/multas`).
  * FEAT-0617 — `FINE_LOOKUP_CAP_WARNING`: o gasto do "Buscar agora" chegou a 80% do limite do
  * mês. Aviso da empresa, sem carro; `actionUrl` leva à página Multas.
+ * `FINE_LOOKUP_COMPLETED`: um "Buscar agora" em lote terminou. INFO, sem `dueDate`; as contagens
+ * vêm no texto da mensagem e `actionUrl` leva à página Multas (`/multas`).
  */
-export type FineNoticeType = 'FINE_FOUND_BY_LOOKUP' | 'FINE_LOOKUP_CAP_WARNING';
+export type FineNoticeType = 'FINE_FOUND_BY_LOOKUP' | 'FINE_LOOKUP_CAP_WARNING' | 'FINE_LOOKUP_COMPLETED';
 
 export type NotificationSeverity = 'INFO' | 'WARNING' | 'DANGER';
 
