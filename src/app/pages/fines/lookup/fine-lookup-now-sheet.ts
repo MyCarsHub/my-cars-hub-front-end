@@ -42,6 +42,8 @@ const BTN =
   'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 disabled:opacity-60';
 const BTN_PRIMARY = `${BTN} bg-primary-500 hover:bg-primary-600 text-white`;
 const BTN_SECONDARY = `${BTN} border border-edge text-fg-soft hover:bg-surface-muted`;
+/** Canvas "Multas: redesenho (15/12)": "Buscar por R$ 2,90" é verde, como o botão que abriu. */
+const BTN_CONFIRM = `${BTN} bg-emerald-700 hover:bg-emerald-800 text-white`;
 
 /**
  * FEAT-0617 — "Buscar agora" de um carro (canvas Fase 2, pranchas 11, 12 e 18): confirmação
@@ -164,7 +166,7 @@ const BTN_SECONDARY = `${BTN} border border-edge text-fg-soft hover:bg-surface-m
             <button type="button" [class]="btnSecondary" (click)="sheetRef.requestClose()">Cancelar</button>
             <button
               type="button"
-              [class]="btnPrimary"
+              [class]="btnConfirm"
               data-now-run
               [disabled]="running() || !!limit()"
               [attr.aria-describedby]="limit() ? 'fine-lookup-now-lead' : null"
@@ -202,7 +204,7 @@ export class FineLookupNowSheet {
   /** Só o dono muda o limite de gasto: o gerente lê a frase, sem o link. */
   readonly isOwner = input(false);
   readonly closed = output<void>();
-  /** "Aumentar o limite": a folha fecha e quem usa abre Avançado. */
+  /** "Aumentar o limite": a folha fecha e quem usa abre "Configurar" no limite. */
   readonly raiseLimit = output<void>();
   /**
    * A busca saiu (com ou sem resposta) com a folha aberta. Quem relê a tela ouve o
@@ -222,6 +224,7 @@ export class FineLookupNowSheet {
 
   protected readonly btnPrimary = BTN_PRIMARY;
   protected readonly btnSecondary = BTN_SECONDARY;
+  protected readonly btnConfirm = BTN_CONFIRM;
 
   protected readonly price = computed(() => brlFromCents(this.priceCents()));
   protected readonly budget = computed(() => nowBudget(this.usage(), this.priceCents()));

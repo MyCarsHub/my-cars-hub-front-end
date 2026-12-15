@@ -10,6 +10,7 @@ import { FineLookupService } from '../../../services/fine-lookup.service';
 import { ImpersonationService } from '../../../services/impersonation.service';
 import { FineLookupSettingsService } from '../../../services/fine-lookup-settings.service';
 import { NotificationService } from '../../../services/notification.service';
+import { NotificationFeedService } from '../../../services/notification-feed.service';
 import { SessionService } from '../../../services/session.service';
 import { VehiclesService } from '../../../services/vehicles.service';
 import type { FineLookupSettings } from '../../../types/fine-lookup-settings.types';
@@ -44,6 +45,7 @@ describe('FineLookupCard', () => {
         },
         { provide: ImpersonationService, useValue: { active: signal(false) } },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
+        { provide: NotificationFeedService, useValue: { refreshUnreadCount: vi.fn(() => of({ count: 0 })) } },
         {
           provide: VehiclesService,
           useValue: {
@@ -72,7 +74,7 @@ describe('FineLookupCard', () => {
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
 
-  it('dono: chip "Ativa", uma linha de resumo e os botões outline "Buscar agora" e "Editar"; nada mais', () => {
+  it('dono: chip "Ativa", uma linha de resumo, "Editar" outline e "Buscar agora" verde; nada mais', () => {
     const { el } = render();
     expect(el.querySelector('h2')?.textContent).toContain('Busca de multas');
     expect(el.querySelector('[data-lookup-state]')?.textContent?.trim()).toBe('Ativa');
@@ -84,9 +86,14 @@ describe('FineLookupCard', () => {
     expect(edit?.getAttribute('aria-haspopup')).toBe('dialog');
     expect(edit?.className).toContain('border-edge');
     expect(edit?.className).not.toContain('bg-primary');
-    // Canvas 14/12: "Buscar agora" ao lado de "Editar", os dois outline.
-    expect(Array.from(el.querySelectorAll('button')).map((x) => x.textContent?.trim())).toEqual(['Buscar agora', 'Editar']);
-    expect(el.querySelector('[data-lookup-now]')?.className).toContain('border-edge');
+    // Canvas "Multas: redesenho (15/12)": "Editar" outline, depois "Buscar agora" verde sólido
+    // (emerald-700: o texto branco passa o AA); o laranja fica só no "Nova multa".
+    expect(Array.from(el.querySelectorAll('button')).map((x) => x.textContent?.trim())).toEqual(['Editar', 'Buscar agora']);
+    const now = el.querySelector<HTMLButtonElement>('[data-lookup-now]')!;
+    expect(now.className).toContain('bg-emerald-700');
+    expect(now.className).toContain('text-white');
+    expect(now.className).toContain('min-h-[44px]');
+    expect(now.className).not.toContain('bg-primary');
     expect(el.querySelector('input')).toBeNull();
     // O gasto, a última conferência e a origem moram dentro da folha agora.
     expect(el.querySelector('[data-lookup-spend], [data-lookup-last], [data-lookup-source]')).toBeNull();
@@ -98,19 +105,22 @@ describe('FineLookupCard', () => {
     expect(render().el.querySelector('[data-lookup-plan]')?.textContent).toContain('Semanal, em todos os carros com RENAVAM');
   });
 
-  it('"Editar" abre a folha de frequência com a última conferência, o gasto do mês, Avançado e a origem', () => {
+  it('"Editar" abre "Configurar" com o limite, o uso do mês, a última conferência e a origem', () => {
     usage = () => of(lookupUsage());
     const { fixture, el } = render();
     el.querySelector<HTMLButtonElement>('[data-lookup-frequency]')!.click();
     fixture.detectChanges();
     const sheet = el.querySelector('app-fine-lookup-sheet')!;
     expect(sheet).not.toBeNull();
-    expect(sheet.querySelector('[data-lookup-last]')?.textContent).toMatch(/Última conferência\s*25 carros · 1 multa nova\s*02\/12/);
+    expect(sheet.querySelector('[data-lookup-last]')?.textContent).toMatch(/Última conferência 02\/12 · 25 carros · 1 multa nova/);
     expect(sheet.querySelector('[data-lookup-spend]')?.textContent).toMatch(
-      /Gasto com buscas em dezembro\s*3 buscas com Buscar agora\s*R\$\s8,70 de R\$\s50,00/,
+      /Usado em dezembro\s*R\$\s8,70 de R\$\s50,00\s*3 buscas com Buscar agora/,
     );
+    const meter = sheet.querySelector('[data-lookup-spend] [role="meter"]')!;
+    expect(meter.getAttribute('aria-valuenow')).toBe('870');
+    expect(meter.getAttribute('aria-valuemax')).toBe('5000');
     expect(sheet.querySelector('[data-spend-chip]')).toBeNull();
-    expect(sheet.textContent).toContain('Avançado');
+    expect(sheet.querySelector('#fine-lookup-cap')).not.toBeNull();
     expect(sheet.querySelector('[data-lookup-source]')?.textContent).toContain(
       'Multas do sistema nacional. Multa de prefeitura pode demorar alguns dias.',
     );
@@ -165,7 +175,7 @@ describe('FineLookupCard', () => {
     expect(el.querySelector('button')).toBeNull();
   });
 
-  it('dono: "Ver buscas do mês" na folha fecha a frequência e abre a de uso; "Mudar o limite" volta com Avançado', () => {
+  it('dono: "Ver buscas do mês" fecha "Configurar" e abre a de uso; "Mudar o limite" volta com o foco no limite', () => {
     usage = () => of(lookupUsage());
     const { fixture, el } = render();
     el.querySelector<HTMLButtonElement>('[data-lookup-frequency]')!.click();
@@ -183,7 +193,7 @@ describe('FineLookupCard', () => {
     vi.advanceTimersByTime(400);
     fixture.detectChanges();
     expect(el.querySelector('app-fine-lookup-sheet')).not.toBeNull();
-    expect(el.querySelector('#fine-lookup-cap')).not.toBeNull();
+    expect(el.querySelector('#fine-lookup-cap')?.hasAttribute('data-autofocus')).toBe(true);
   });
 
   it('ícone verde com a busca ativa', () => {
@@ -196,11 +206,11 @@ describe('FineLookupCard', () => {
     expect(render().el.querySelector('app-fine-lookup-sheet')).toBeNull();
   });
 
-  it('"?limite=avancado" (Mudar o limite do carro) abre a folha com Avançado aberto para o dono', () => {
+  it('"?limite=avancado" (Mudar o limite do carro) abre "Configurar" com o foco no limite para o dono', () => {
     query = { limite: 'avancado' };
     const { el } = render();
     expect(el.querySelector('app-fine-lookup-sheet')).not.toBeNull();
-    expect(el.querySelector('#fine-lookup-cap')).not.toBeNull();
+    expect(el.querySelector('#fine-lookup-cap')?.hasAttribute('data-autofocus')).toBe(true);
   });
 
   it('desligada na plataforma: o cartão some para todos (decisão do dono: sem estado "Desligada")', () => {
