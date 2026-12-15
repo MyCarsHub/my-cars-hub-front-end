@@ -177,7 +177,8 @@ export class FineLookupBatchConfirmSheet {
         next: () => {
           this.sending.set(false);
           this.started.emit();
-          this.sheet().requestClose();
+          // `force`: o `[busy]` da folha só lê o `sending` novo na próxima detecção.
+          this.sheet().requestClose(true);
         },
         error: (err: unknown) => this.onError(err),
       });
@@ -204,7 +205,7 @@ export class FineLookupBatchConfirmSheet {
         return;
       case 'blocked':
         this.blocked.emit(new Map(rejection.vehicles.map((v) => [v.vehicleId, v.code])));
-        this.sheet().requestClose();
+        this.sheet().requestClose(true);
         return;
       case 'invalid':
         this.error.set(GENERIC_ERROR);
