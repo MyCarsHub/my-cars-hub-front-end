@@ -209,9 +209,9 @@ function fipeYearNumber(option: FipeOption | undefined): number | null {
 }
 
 function yearRangeValidator(group: AbstractControl): ValidationErrors | null {
-  const manufacture = group.get('yearManufacture')?.value;
-  const model = group.get('yearModel')?.value;
-  if (manufacture == null || model == null) return null;
+  const manufacture = Number(group.get('yearManufacture')?.value || NaN);
+  const model = Number(group.get('yearModel')?.value || NaN);
+  if (Number.isNaN(manufacture) || Number.isNaN(model)) return null;
   if (model < manufacture) return { yearModelRange: true };
   if (model > manufacture + 1) return { yearModelRange: true };
   return null;
@@ -592,11 +592,11 @@ export class VehicleForm implements OnInit {
       brand: ['', [Validators.required, Validators.maxLength(60)]],
       model: ['', [Validators.required, Validators.maxLength(80)]],
       yearManufacture: [
-        new Date().getFullYear(),
+        null as number | null,
         [Validators.required, Validators.min(1900), Validators.max(2100)],
       ],
       yearModel: [
-        new Date().getFullYear(),
+        null as number | null,
         [Validators.required, Validators.min(1900), Validators.max(2100)],
       ],
       chassis: ['', [this.unlessStored(() => this.storedChassis, CHASSIS_PATTERN)]],

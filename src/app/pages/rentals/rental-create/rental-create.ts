@@ -109,6 +109,7 @@ import {
   newCaucaoPart,
   newPeriodPart,
 } from './create-form';
+import { followVehicleOdometer, queryChoices, soleChoices } from './create-prefill';
 import {
   CreatePlanInput,
   PERIOD_PARTS_MAX,
@@ -732,6 +733,7 @@ export class RentalCreate implements OnInit {
   }
 
   constructor() {
+    followVehicleOdometer(this.form, (fn) => this.programmatic(fn));
     // Motorista, veículo ou início mudou: pergunta de novo o que falta para alugar.
     effect(() => {
       const key = this.readinessKey();
@@ -837,12 +839,8 @@ export class RentalCreate implements OnInit {
 
   ngOnInit(): void {
     const restored = this.restoreDraft();
-    // O "Novo aluguel" da página do carro chega com `?vehicleId=`: o carro já vem escolhido.
-    const vehicleId = this.route.snapshot?.queryParamMap?.get('vehicleId');
-    if (!restored && vehicleId) this.programmatic(() => this.form.controls.vehicleId.setValue(vehicleId));
-    // O "Criar aluguel" do detalhe do motorista chega com `?driverId=`: o motorista já vem escolhido.
-    const driverId = this.route.snapshot?.queryParamMap?.get('driverId');
-    if (!restored && driverId) this.programmatic(() => this.form.controls.driverId.setValue(driverId));
+    const picked = queryChoices(this.route.snapshot?.queryParamMap);
+    if (!restored) this.programmatic(() => this.form.patchValue(picked));
     this.draftReady = true;
     this.loadAll();
     // Padrões do passo a passo: com a cobrança por Pix ligada, "Cobranças automáticas"; com
@@ -909,6 +907,8 @@ export class RentalCreate implements OnInit {
       this.vehicleLost.set(true);
       this.vehicleLostPhrase.set(vPhrase);
     }
+    const sole = soleChoices(this.form.getRawValue(), this.drivers(), this.vehicles());
+    this.programmatic(() => this.form.patchValue(sole));
   }
 
   /** Todos os motoristas e carros: a lista existe antes do período. */

@@ -17,6 +17,7 @@ import { ONBOARDING_NEXT_STATE_KEY } from './onboarding-path';
     [saved]="saved()"
     [savedVehicle]="{ brand: 'FIAT', model: 'MOBI', plate: 'ABC1D23' }"
     savedVehicleId="v-1"
+    savedDriverId="d-1"
     savedDriverName="JOÃO PEREIRA"
   />`,
 })
@@ -46,9 +47,11 @@ describe('OnboardingNextStep — cartão de próximo passo (OnbUnProx*)', () => 
     return fixture;
   }
 
-  function answer(vehicles: number, drivers: number, rentals: number) {
+  function answer(vehicles: number, drivers: number, rentals: number, ids = false) {
     http.expectOne((r) => r.url === `${API}/vehicles` && r.params.get('sold') === null).flush({
-      content: vehicles ? [{ brand: 'FIAT', model: 'MOBI', plate: 'ABC1D23' }] : [],
+      content: vehicles
+        ? [{ ...(ids ? { id: 'v-9' } : {}), brand: 'FIAT', model: 'MOBI', plate: 'ABC1D23' }]
+        : [],
       page: 0,
       size: 1,
       total: vehicles,
@@ -59,7 +62,7 @@ describe('OnboardingNextStep — cartão de próximo passo (OnbUnProx*)', () => 
         .flush({ content: [], page: 0, size: 1, total: 0 });
     }
     http.expectOne(`${API}/drivers?size=1`).flush({
-      content: drivers ? [{ name: 'MARIA SOUZA' }] : [],
+      content: drivers ? [{ ...(ids ? { id: 'd-9' } : {}), name: 'MARIA SOUZA' }] : [],
       page: 0,
       size: 1,
       total: drivers,
@@ -122,7 +125,26 @@ describe('OnboardingNextStep — cartão de próximo passo (OnbUnProx*)', () => 
     expect(t).toContain('João Pereira e o Fiat Mobi ABC-1D23 já estão cadastrados.');
     const cta = fixture.nativeElement.querySelector('[data-testid="onboarding-cta"]') as HTMLAnchorElement;
     expect(cta.textContent?.trim()).toBe('Criar aluguel');
-    expect(cta.getAttribute('href')).toBe('/alugueis/novo');
+    // O motorista salvo já vem escolhido; a lista sem id não escolhe o carro.
+    expect(cta.getAttribute('href')).toBe('/alugueis/novo?driverId=d-1');
+  });
+
+  it('motorista salvo: "Criar aluguel" leva o motorista salvo e o 1º carro (auditoria 15/12, #3)', () => {
+    const fixture = setup('driver');
+    answer(1, 1, 0, true);
+    fixture.detectChanges();
+
+    const cta = fixture.nativeElement.querySelector('[data-testid="onboarding-cta"]') as HTMLAnchorElement;
+    expect(cta.getAttribute('href')).toBe('/alugueis/novo?vehicleId=v-9&driverId=d-1');
+  });
+
+  it('carro salvo: "Criar aluguel" leva o carro salvo e o 1º motorista (auditoria 15/12, #3)', () => {
+    const fixture = setup('vehicle');
+    answer(1, 1, 0, true);
+    fixture.detectChanges();
+
+    const cta = fixture.nativeElement.querySelector('[data-testid="onboarding-cta"]') as HTMLAnchorElement;
+    expect(cta.getAttribute('href')).toBe('/alugueis/novo?vehicleId=v-1&driverId=d-9');
   });
 
   it('carro salvo com motorista já cadastrado: Passo 4 abre o aluguel com o carro escolhido', () => {

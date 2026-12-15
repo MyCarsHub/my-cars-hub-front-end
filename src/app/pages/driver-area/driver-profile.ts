@@ -23,7 +23,8 @@ import { SessionService } from '../../services/session.service';
 import { formatDate } from '../../types/dashboard.types';
 import { DriverProfileData, DriverProfileUpdate } from '../../types/driver-ledger.types';
 import { BR_UFS } from '../../utils/br-ufs';
-import { applyMaskedCepInput, maskCep } from '../../utils/cep-mask';
+import { maskCep } from '../../utils/cep-mask';
+import { onCepAutofillInput } from '../../utils/cep-autofill';
 import { applyMaskedPhoneInput, maskPhone, normalizePhone } from '../../utils/phone-mask';
 import { companyRoleLabel } from '../../utils/role-labels';
 import { ThemePicker } from '../../components/theme-picker/theme-picker';
@@ -204,34 +205,15 @@ export class DriverProfile implements OnInit {
   }
 
   protected onCepInput(event: Event): void {
-    applyMaskedCepInput(event, this.form.controls.address.controls.cep);
+    // Máscara e, aos 8 dígitos, o endereço preenchido (o mesmo handler do cadastro e do convite).
+    onCepAutofillInput(event, this.form.controls.address, this.cepService, this.cepLoading, () =>
+      this.refreshAddressRequirement(),
+    );
     this.refreshAddressRequirement();
   }
 
   protected onAddressInput(): void {
     this.refreshAddressRequirement();
-  }
-
-  /** CEP lookup fills street, district, city and UF — the same auto-fill as the onboarding. */
-  protected onCepBlur(): void {
-    const address = this.form.controls.address;
-    const digits = address.controls.cep.value.replace(/\D/g, '');
-    if (digits.length !== 8) return;
-    this.cepLoading.set(true);
-    this.cepService.lookup(digits).subscribe({
-      next: (res) => {
-        this.cepLoading.set(false);
-        if (!res) return;
-        address.patchValue({
-          street: res.street || address.controls.street.value,
-          district: res.district || address.controls.district.value,
-          city: res.city || address.controls.city.value,
-          uf: res.uf || address.controls.uf.value,
-        });
-        this.refreshAddressRequirement();
-      },
-      error: () => this.cepLoading.set(false),
-    });
   }
 
   protected save(): void {

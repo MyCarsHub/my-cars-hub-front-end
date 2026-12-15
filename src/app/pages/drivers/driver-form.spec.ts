@@ -1015,7 +1015,7 @@ describe('DriverForm — erros de campo vindos do backend', () => {
 
     const input = fixture.nativeElement.querySelector('#motorista-cnh') as HTMLInputElement;
     expect(input.getAttribute('aria-invalid')).toBe('true');
-    expect(input.getAttribute('aria-describedby')).toBe('motorista-cnh-error');
+    expect(input.getAttribute('aria-describedby')).toBe('motorista-cnh-error motorista-cnh-required');
 
     // não duplicado no banner do formulário
     expect(fixture.nativeElement.querySelector('app-alert-banner[variant="error"]')).toBeNull();

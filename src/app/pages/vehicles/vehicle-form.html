@@ -66,7 +66,7 @@
                 type="text"
                 placeholder="ABC1D23"
                 maxlength="7"
-                autocapitalize="characters"
+                autocapitalize="characters" autocomplete="off" spellcheck="false"
                 [value]="plateDisplay()"
                 (input)="onPlateInput($event)"
                 [disabled]="sold()"
@@ -286,16 +286,16 @@
 
           } @else {
             <div>
-              <app-primary-input label="Marca" [required]="true" placeholder="Ex: Fiat" formControlName="brand" />
+              <app-primary-input label="Marca" [required]="true" placeholder="Ex: Fiat" formControlName="brand" autocomplete="off" [invalid]="fieldInvalid(['brand'])" [describedBy]="fieldInvalid(['brand']) ? 'veiculo-brand-error' : null" />
               @if (fieldInvalid(['brand'])) {
-                <p class="text-xs text-rose-600 dark:text-rose-300 mt-1">Informe a marca.</p>
+                <p class="text-xs text-rose-600 dark:text-rose-300 mt-1" id="veiculo-brand-error" role="alert">Informe a marca.</p>
               }
             </div>
 
             <div>
-              <app-primary-input label="Modelo" [required]="true" placeholder="Ex: Uno" formControlName="model" />
+              <app-primary-input label="Modelo" [required]="true" placeholder="Ex: Uno" formControlName="model" autocomplete="off" [invalid]="fieldInvalid(['model'])" [describedBy]="fieldInvalid(['model']) ? 'veiculo-model-error' : null" />
               @if (fieldInvalid(['model'])) {
-                <p class="text-xs text-rose-600 dark:text-rose-300 mt-1">Informe o modelo.</p>
+                <p class="text-xs text-rose-600 dark:text-rose-300 mt-1" id="veiculo-model-error" role="alert">Informe o modelo.</p>
               }
             </div>
           }
@@ -340,10 +340,8 @@
               <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-year-manufacture">Ano fabricação <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span></label>
               <input
                 id="veiculo-year-manufacture"
-                type="number"
+                type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Ex: 2020"
                 formControlName="yearManufacture"
-                min="1900"
-                max="2100"
                 aria-required="true"
                 [attr.aria-invalid]="fieldInvalid(['yearManufacture'])"
                 [attr.aria-describedby]="fieldInvalid(['yearManufacture']) ? 'veiculo-year-manufacture-error' : null"
@@ -357,10 +355,8 @@
               <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-year-model">Ano modelo <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span></label>
               <input
                 id="veiculo-year-model"
-                type="number"
+                type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Ex: 2020"
                 formControlName="yearModel"
-                min="1900"
-                max="2100"
                 aria-required="true"
                 [attr.aria-invalid]="fieldInvalid(['yearModel'])"
                 [attr.aria-describedby]="fieldInvalid(['yearModel']) ? 'veiculo-year-model-error' : null"
@@ -718,7 +714,7 @@
             </dl>
             <a
               [routerLink]="['/financiamentos', fin.id]"
-              class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl
+              class="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl
                      border border-edge text-sm font-medium text-fg-soft hover:bg-surface-muted
                      focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500">
               Ver financiamento
@@ -730,7 +726,7 @@
               [attr.aria-expanded]="showFinancing()"
               [disabled]="sold()"
               [attr.title]="soldLockReason()"
-              class="w-full sm:w-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-edge
+              class="w-full sm:w-auto min-h-[44px] inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-edge
                      text-sm font-medium text-fg-soft hover:bg-surface-muted
                      disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-surface">
               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
