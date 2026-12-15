@@ -23,6 +23,7 @@ import {
 } from '../../types/invite-flow.types';
 import { BR_UFS } from '../../utils/br-ufs';
 import { homeRouteForRole } from '../../utils/home-route';
+import { onCepAutofillInput } from '../../utils/cep-autofill';
 
 type StepId = 'personal' | 'license' | 'address' | 'confirm' | 'done';
 
@@ -153,25 +154,9 @@ export class DriverOnboarding {
     this.form.controls.licenseNumber.setValue(raw);
   }
 
-  /** Same auto-fill as the driver form: CEP lookup fills street, district, city and UF. */
-  protected onCepBlur(): void {
-    const address = this.form.controls.address;
-    const digits = address.controls.cep.value.replace(/\D/g, '');
-    if (digits.length !== 8) return;
-    this.cepLoading.set(true);
-    this.cep.lookup(digits).subscribe({
-      next: (res) => {
-        this.cepLoading.set(false);
-        if (!res) return;
-        address.patchValue({
-          street: res.street || address.controls.street.value,
-          district: res.district || address.controls.district.value,
-          city: res.city || address.controls.city.value,
-          uf: res.uf || address.controls.uf.value,
-        });
-      },
-      error: () => this.cepLoading.set(false),
-    });
+  /** CEP: máscara e, aos 8 dígitos, o endereço preenchido (o mesmo handler do cadastro). */
+  protected onCepInput(event: Event): void {
+    onCepAutofillInput(event, this.form.controls.address, this.cep, this.cepLoading);
   }
 
   protected next(): void {

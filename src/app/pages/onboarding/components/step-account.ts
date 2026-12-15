@@ -25,6 +25,8 @@ import {
 import { cpfValidator } from '../../../utils/validators/cpf.validator';
 import { cnpjValidator } from '../../../utils/validators/cnpj.validator';
 import { applyMaskedPhoneInput, maskPhone } from '../../../utils/phone-mask';
+import { SessionService } from '../../../services/session.service';
+import { StepAccountDraftStore } from './step-account-draft';
 
 const PHONE_PATTERN = /^\(?\d{2}\)?\s?9?\d{4}-?\d{4}$|^\d{10,11}$/;
 
@@ -134,7 +136,7 @@ const PHONE_PATTERN = /^\(?\d{2}\)?\s?9?\d{4}-?\d{4}$|^\d{10,11}$/;
           autocomplete="organization"
           class="w-full min-h-11 px-4 py-2.5 border rounded-lg text-base transition-shadow
                  focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-          placeholder="Ex: Transportadora São Paulo"
+          placeholder="Ex: Locadora Silva"
         />
       </app-form-field>
 
@@ -193,22 +195,23 @@ export class StepAccount implements OnInit {
 
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly draft = new StepAccountDraftStore(inject(SessionService));
 
   /** Copy overrides per validator key for the `app-form-field` message resolver. */
   protected readonly nameMessages: Readonly<Record<string, string>> = {
-    required: 'Nome é obrigatório.',
+    required: 'Informe seu nome completo.',
   };
   protected readonly cpfMessages: Readonly<Record<string, string>> = {
-    required: 'CPF é obrigatório.',
+    required: 'Informe seu CPF.',
     cpfShape: 'CPF inválido. Use o formato 000.000.000-00.',
     cpfInvalid: 'CPF inválido.',
   };
   protected readonly phoneMessages: Readonly<Record<string, string>> = {
-    required: 'Telefone é obrigatório.',
+    required: 'Informe seu telefone com DDD.',
     pattern: 'Telefone inválido. Use DDD + número.',
   };
   protected readonly companyNameMessages: Readonly<Record<string, string>> = {
-    required: 'Nome da empresa é obrigatório.',
+    required: 'Informe o nome da empresa.',
   };
   protected readonly cnpjMessages: Readonly<Record<string, string>> = {
     required: 'Informe o CNPJ.',
@@ -244,6 +247,9 @@ export class StepAccount implements OnInit {
       hasCnpj: data.hasCnpj ?? false,
       cnpj: maskCnpj(data.cnpj ?? ''),
     });
+    // Recarregou no meio: o que foi digitado volta por cima do que veio do servidor.
+    const saved = this.draft.read();
+    if (saved) this.form.patchValue(saved);
     this.applyCnpjValidators(this.form.controls.hasCnpj.value);
     this.hasCnpj.set(this.form.controls.hasCnpj.value);
     this.nameFromGoogle.set(google !== '' && name === google);
@@ -253,8 +259,11 @@ export class StepAccount implements OnInit {
       this.applyCnpjValidators(val.hasCnpj);
       this.hasCnpj.set(val.hasCnpj);
       this.nameFromGoogle.set(google !== '' && val.name === google);
+      this.draft.write(val);
       this.emit();
     });
+    // O passo saiu da tela (conta criada, ou volta à escolha): o rascunho não serve mais.
+    this.destroyRef.onDestroy(() => this.draft.clear());
 
     // The container is ready on the next tick; emit the hydrated state once there, so a
     // prefilled form is not judged by the empty one.

@@ -14,7 +14,7 @@ export const CREATE_CARDS = [
   'Cobranças',
   'Condições de pagamento',
   'Contrato',
-  'Cobrança',
+  'Como cobrar',
   'Observações',
 ] as const;
 

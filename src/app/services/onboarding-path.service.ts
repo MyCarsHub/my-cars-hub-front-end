@@ -26,6 +26,10 @@ export interface OnboardingPathStatus {
   readonly firstVehicle: OnboardingPathVehicle | null;
   /** O nome do primeiro motorista da lista, quando há: entra na frase do passo 4. */
   readonly firstDriverName: string | null;
+  /** O id do primeiro carro (não vendido): o "Criar aluguel" do passo 4 já abre com ele. */
+  readonly firstVehicleId: string | null;
+  /** O id do primeiro motorista: o "Criar aluguel" do passo 4 já abre com ele. */
+  readonly firstDriverId: string | null;
 }
 
 /**
@@ -43,23 +47,26 @@ export class OnboardingPathService {
   private readonly http = inject(HttpClient);
 
   status(): Observable<OnboardingPathStatus | null> {
-    const vehicles$ = this.first<{ brand?: string | null; model?: string | null; plate?: string | null }>(
-      'vehicles',
-    ).pipe(
+    const vehicles$ = this.first<{
+      id?: string | null;
+      brand?: string | null;
+      model?: string | null;
+      plate?: string | null;
+    }>('vehicles').pipe(
       switchMap((res) => {
         const item = res.content?.[0];
         if ((res.total ?? 0) > 0) {
           const vehicle: OnboardingPathVehicle | null = item
             ? { brand: item.brand ?? null, model: item.model ?? null, plate: item.plate ?? null }
             : null;
-          return of({ has: true, first: vehicle });
+          return of({ has: true, first: vehicle, firstId: item?.id ?? null });
         }
         return this.first<unknown>('vehicles', true).pipe(
-          map((sold) => ({ has: (sold.total ?? 0) > 0, first: null })),
+          map((sold) => ({ has: (sold.total ?? 0) > 0, first: null, firstId: null })),
         );
       }),
     );
-    const drivers$ = this.first<{ name?: string | null }>('drivers');
+    const drivers$ = this.first<{ id?: string | null; name?: string | null }>('drivers');
     const rentals$ = this.first<unknown>('rentals');
 
     return forkJoin([vehicles$, drivers$, rentals$]).pipe(
@@ -69,6 +76,8 @@ export class OnboardingPathService {
         rentals: rentals.total ?? 0,
         firstVehicle: vehicles.first,
         firstDriverName: drivers.content?.[0]?.name ?? null,
+        firstVehicleId: vehicles.firstId,
+        firstDriverId: drivers.content?.[0]?.id ?? null,
       })),
       catchError(() => of(null)),
     );

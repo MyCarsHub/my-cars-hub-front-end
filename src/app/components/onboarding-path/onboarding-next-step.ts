@@ -145,6 +145,8 @@ export class OnboardingNextStep {
   readonly savedVehicle = input<OnboardingPathVehicle | null>(null);
   /** O id do carro salvo: "Criar aluguel" já abre com ele escolhido (`?vehicleId=`). */
   readonly savedVehicleId = input<string | null>(null);
+  /** O id do motorista salvo: "Criar aluguel" já abre com ele escolhido (`?driverId=`). */
+  readonly savedDriverId = input<string | null>(null);
   /** O nome do motorista salvo (detalhe do motorista): entra na frase do passo 4. */
   readonly savedDriverName = input<string | null>(null);
   /** A tela acabou de salvar sem navegar (o "Aluguel criado" do Novo aluguel). */
@@ -217,7 +219,11 @@ export class OnboardingNextStep {
       };
     }
     if (s.rentals > 0) return null;
-    const vehicleId = saved === 'vehicle' ? this.savedVehicleId() : null;
+    const vehicleId = saved === 'vehicle' ? this.savedVehicleId() : s.firstVehicleId;
+    const driverId = saved === 'driver' ? this.savedDriverId() : s.firstDriverId;
+    const query: Record<string, string> = {};
+    if (vehicleId) query['vehicleId'] = vehicleId;
+    if (driverId) query['driverId'] = driverId;
     return {
       kind: 'rental',
       step: 4,
@@ -225,7 +231,7 @@ export class OnboardingNextStep {
       description: this.rentalSentence(s, saved),
       cta: 'Criar aluguel',
       link: '/alugueis/novo',
-      query: vehicleId ? { vehicleId } : null,
+      query: vehicleId || driverId ? query : null,
     };
   });
 
