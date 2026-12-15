@@ -9,7 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FineLookupCard } from './fine-lookup-card';
 import { ApiErrorService } from '../../../services/api-error.service';
 import {
+  FINES_LOOKUP_BATCH_INVALID,
   FINES_LOOKUP_BATCH_OVER_BUDGET,
+  FINES_LOOKUP_BATCH_VEHICLES_BLOCKED,
   FineLookupBatchItem,
   FineLookupBatchService,
   FineLookupBatchStatus,
@@ -52,8 +54,34 @@ const item = (vehicleId: string, over: Partial<FineLookupBatchItem> = {}): FineL
   status: 'QUEUED',
   newFines: 0,
   charged: false,
+  failureCode: null,
   ...over,
 });
+
+type StatusEntry = Partial<FineLookupBatchStatus> & { items: FineLookupBatchItem[] };
+
+/** O corpo do 202 e do GET (`FineLookupBatchDto`), com as contagens tiradas dos itens. */
+function body(
+  items: FineLookupBatchItem[],
+  over: Partial<FineLookupBatchStatus> = {},
+): FineLookupBatchStatus {
+  const count = (st: FineLookupBatchItem['status']) => items.filter((x) => x.status === st).length;
+  return {
+    batchId: 'b-1',
+    paidBy: 'COMPANY',
+    replayed: false,
+    finished: count('QUEUED') + count('RUNNING') === 0,
+    total: items.length,
+    queued: count('QUEUED'),
+    running: count('RUNNING'),
+    done: count('DONE'),
+    failed: count('FAILED'),
+    newFines: items.reduce((n, x) => n + x.newFines, 0),
+    chargedCents: items.filter((x) => x.charged).length * 290,
+    ...over,
+    items,
+  };
+}
 
 /** Canvas "Buscar agora em lote (15/12)", pranchas 39 a 42. */
 describe('FineLookupCard — Buscar agora em lote', () => {
@@ -62,9 +90,12 @@ describe('FineLookupCard — Buscar agora em lote', () => {
   let usage: () => Observable<FineLookupUsage>;
   let impersonating: ReturnType<typeof signal<boolean>>;
   let store: Map<string, string>;
-  let start: ReturnType<typeof vi.fn<(ids: readonly string[]) => Observable<{ batchId: string }>>>;
+  let start: ReturnType<
+    typeof vi.fn<(ids: readonly string[]) => Observable<FineLookupBatchStatus>>
+  >;
+  let startBody: FineLookupBatchStatus | null;
   let statusCalls: number;
-  let statusQueue: FineLookupBatchStatus[];
+  let statusQueue: StatusEntry[];
   let vehicleOverride: (id: string) => Observable<FineLookupVehicleStatus> | undefined;
 
   beforeEach(() => {
@@ -80,7 +111,8 @@ describe('FineLookupCard — Buscar agora em lote', () => {
     usage = () => of(lookupUsage({ manualSpentCents: 870 }));
     impersonating = signal(false);
     store = new Map();
-    start = vi.fn(() => of({ batchId: 'b-1' }));
+    startBody = null;
+    start = vi.fn((ids: readonly string[]) => of(startBody ?? body(ids.map((id) => item(id)))));
     statusCalls = 0;
     statusQueue = [];
     vehicleOverride = () => undefined;
@@ -115,7 +147,7 @@ describe('FineLookupCard — Buscar agora em lote', () => {
             status: () => {
               statusCalls++;
               const next = statusQueue.length > 1 ? statusQueue.shift()! : statusQueue[0];
-              return of(next ?? { items: [] });
+              return of(body(next?.items ?? [], next ?? {}));
             },
           },
         },
@@ -369,6 +401,57 @@ describe('FineLookupCard — Buscar agora em lote', () => {
     });
   });
 
+  describe('recusas do servidor', () => {
+    it('carros recusados voltam apagados com o motivo; o resto fica marcado para tentar de novo', () => {
+      start.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 400,
+              error: {
+                code: FINES_LOOKUP_BATCH_VEHICLES_BLOCKED,
+                requested: 2,
+                vehicles: [{ vehicleId: 'v-1', code: 'FINES_MANUAL_VEHICLE_LIMIT' }],
+              },
+            }),
+        ),
+      );
+      const { q, settle, toConfirm } = render();
+      toConfirm(['v-1', 'v-5']);
+      q<HTMLButtonElement>('[data-batch-run]')!.click();
+      settle();
+      expect(q('[data-batch-confirm]')).toBeNull();
+      expect(q('[data-car="v-1"]')!.getAttribute('data-car-kind')).toBe('blocked');
+      expect(text(q('[data-car="v-1"] [data-car-reason]'))).toBe('Já buscou 5 vezes este mês');
+      expect(q<HTMLInputElement>('#fine-lookup-car-v-1')!.disabled).toBe(true);
+      expect(q<HTMLInputElement>('#fine-lookup-car-v-5')!.checked).toBe(true);
+      expect(text(q('[data-car-count]'))).toBe('1 de 2');
+      q<HTMLButtonElement>('[data-car-run]')!.click();
+      settle();
+      q<HTMLButtonElement>('[data-batch-run]')!.click();
+      expect(start).toHaveBeenLastCalledWith(['v-5']);
+    });
+
+    it('pedido inválido: erro genérico na confirmação', () => {
+      start.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 400,
+              error: { code: FINES_LOOKUP_BATCH_INVALID, requested: 1 },
+            }),
+        ),
+      );
+      const { q, fixture, toConfirm } = render();
+      toConfirm(['v-1']);
+      q<HTMLButtonElement>('[data-batch-run]')!.click();
+      fixture.detectChanges();
+      expect(text(q('[data-batch-error]'))).toBe(
+        'Não foi possível buscar agora. Tente de novo mais tarde.',
+      );
+    });
+  });
+
   describe('progresso', () => {
     it('carro a carro; para de ler quando todos terminam; fechar e reabrir mostra o lote', () => {
       statusQueue = [
@@ -388,6 +471,7 @@ describe('FineLookupCard — Buscar agora em lote', () => {
           ],
         },
       ];
+      startBody = body(statusQueue.shift()!.items);
       const { q, el, fixture, settle, toConfirm } = render();
       const searched = vi.fn();
       fixture.componentInstance.searched.subscribe(searched);
@@ -450,9 +534,12 @@ describe('FineLookupCard — Buscar agora em lote', () => {
     it('pago pela plataforma: a linha diz, e Buscar fica ligado mesmo com o limite esgotado', () => {
       impersonating.set(true);
       usage = () => of(lookupUsage({ manualSpentCents: 5000 }));
-      statusQueue = [{ items: [item('v-1', { status: 'DONE', charged: true })] }];
+      startBody = body([item('v-1', { status: 'DONE' })], { paidBy: 'PLATFORM' });
       const { q, el, settle, openPicker, check } = render();
       openPicker();
+      // Sem o limite de 5 por carro: o v-4 fica escolhível; sem RENAVAM continua apagado.
+      expect(q<HTMLInputElement>('#fine-lookup-car-v-4')!.disabled).toBe(false);
+      expect(q<HTMLInputElement>('#fine-lookup-car-v-2')!.disabled).toBe(true);
       expect(text(el.querySelector('app-bottom-sheet'))).toContain(
         'Pago pela plataforma, não pela locadora.',
       );

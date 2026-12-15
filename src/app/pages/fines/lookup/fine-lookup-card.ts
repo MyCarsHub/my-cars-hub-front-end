@@ -172,6 +172,8 @@ const ACTION_BUTTON = `${LOOKUP_OUTLINE_LOOK} flex-1 @min-[592px]:flex-none`;
               [missingIds]="missingIds()"
               [priceCents]="u.manualUnitPriceCents"
               [platformPaid]="platformPaid()"
+              [blocked]="blocked()"
+              [preselected]="preselected()"
               (picked)="onPicked($event)"
               (closed)="onSheetClosed()"
             />
@@ -185,16 +187,14 @@ const ACTION_BUTTON = `${LOOKUP_OUTLINE_LOOK} flex-1 @min-[592px]:flex-none`;
               [isOwner]="canEdit()"
               [platformPaid]="platformPaid()"
               (started)="pending.set('progress')"
+              (blocked)="onBlocked($event)"
               (raiseLimit)="pending.set('advanced')"
               (closed)="onSheetClosed()"
             />
           }
         }
         @case ('progress') {
-          <app-fine-lookup-batch-progress-sheet
-            [priceCents]="usage()?.manualUnitPriceCents ?? 0"
-            (closed)="onSheetClosed()"
-          />
+          <app-fine-lookup-batch-progress-sheet (closed)="onSheetClosed()" />
         }
         @case ('renavam') {
           @if (missingRenavam(); as miss) {
@@ -226,16 +226,23 @@ export class FineLookupCard {
   >(null);
   protected readonly startAdvanced = signal(false);
   /** A folha que abre quando a atual terminar de fechar (uso ↔ frequência com Avançado). */
-  protected readonly pending = signal<'usage' | 'advanced' | 'confirm' | 'progress' | null>(null);
+  protected readonly pending = signal<
+    'usage' | 'advanced' | 'pick' | 'confirm' | 'progress' | null
+  >(null);
   /** Os carros escolhidos: a confirmação abre com eles. */
   protected readonly cars = signal<readonly PickedCar[]>([]);
+  /** Carros que o servidor recusou no último envio (id → código): voltam apagados na escolha. */
+  protected readonly blocked = signal<ReadonlyMap<string, string>>(new Map());
+  /** Depois da recusa, a escolha reabre com o resto marcado. */
+  protected readonly preselected = signal<readonly string[]>([]);
 
   /** Um lote terminou: a lista de multas relê. */
   readonly searched = output<void>();
 
   /**
    * "Ver como" do admin: a busca é paga pela plataforma e não usa o limite da locadora. O
-   * interceptor de impersonação deixa passar só o POST do lote (`IMPERSONATION_ANY_MODE_WRITES`).
+   * interceptor de impersonação deixa passar só os POST do "Buscar agora"
+   * (`IMPERSONATION_ANY_MODE_WRITES`).
    */
   protected readonly platformPaid = inject(ImpersonationService).active;
 
@@ -268,10 +275,9 @@ export class FineLookupCard {
   protected readonly batchLine = computed(() => {
     const b = this.batchRunner.batch();
     if (!b || this.sheet() === 'progress') return null;
-    const n = b.cars.length;
+    const n = this.batchRunner.status()?.total ?? b.cars.length;
     if (this.batchRunner.done()) {
-      let found = 0;
-      for (const it of this.batchRunner.items().values()) found += it.newFines;
+      const found = this.batchRunner.status()?.newFines ?? 0;
       return `Busca de ${carsLabel(n)} concluída: ${foundText(found).toLowerCase()} · Ver`;
     }
     return `Buscando ${carsLabel(n)}: ${this.batchRunner.settledCount()} de ${n} prontos · Ver`;
@@ -312,7 +318,20 @@ export class FineLookupCard {
 
   /** Com um lote em andamento, "Buscar agora" mostra o lote em vez de abrir outro. */
   protected openLookupNow(): void {
-    this.sheet.set(this.batchRunner.running() ? 'progress' : 'pick');
+    if (this.batchRunner.running()) {
+      this.sheet.set('progress');
+      return;
+    }
+    this.blocked.set(new Map());
+    this.preselected.set([]);
+    this.sheet.set('pick');
+  }
+
+  /** O servidor recusou alguns carros: a escolha volta com eles apagados e o resto marcado. */
+  protected onBlocked(vehicles: ReadonlyMap<string, string>): void {
+    this.blocked.set(vehicles);
+    this.preselected.set(this.cars().filter((c) => !vehicles.has(c.id)).map((c) => c.id));
+    this.pending.set('pick');
   }
 
   protected onPicked(cars: readonly PickedCar[]): void {

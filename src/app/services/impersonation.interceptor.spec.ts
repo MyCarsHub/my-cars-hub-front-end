@@ -83,18 +83,30 @@ describe('impersonationInterceptor', () => {
     expect(next).not.toHaveBeenCalled();
   });
 
-  it('"Ver como" do admin: o POST do lote de multas (pago pela plataforma) passa; o resto segue barrado', async () => {
-    const batch = `${environment.apiUrl}/fines/lookup/manual/batch`;
-    const ok = await runAndCatch(new HttpRequest('POST', batch, { vehicleIds: ['v-1'] }));
-    expect(ok).toBeUndefined();
-    expect(next).toHaveBeenCalledTimes(1);
+  it('"Ver como" do admin: só os POST do "Buscar agora" (um carro e lote) passam; o resto segue barrado', async () => {
+    const root = `${environment.apiUrl}/companies/current/fine-lookup`;
+    const uuid = '0f8fad5b-d9cb-469f-a165-70867728950e';
+    const batch = `${root}/lookup-now/batch`;
+    expect(await runAndCatch(new HttpRequest('POST', batch, { vehicleIds: [uuid] }))).toBeUndefined();
+    expect(await runAndCatch(new HttpRequest('POST', `${root}/vehicles/${uuid}/lookup-now`, {}))).toBeUndefined();
+    expect(next).toHaveBeenCalledTimes(2);
     expect(warning).not.toHaveBeenCalled();
 
-    const other = await runAndCatch(new HttpRequest('POST', `${batch}/x`, {}));
-    expect(other?.status).toBe(403);
-    const del = await runAndCatch(new HttpRequest('DELETE', batch));
-    expect(del?.status).toBe(403);
-    expect(next).toHaveBeenCalledTimes(1);
+    // O GET do estado do lote é leitura comum.
+    await runAndCatch(new HttpRequest('GET', `${batch}/b-1`));
+    expect(next).toHaveBeenCalledTimes(3);
+
+    for (const [method, url] of [
+      ['POST', `${batch}/b-1`],
+      ['DELETE', batch],
+      ['POST', `${root}/vehicles/not-a-uuid/lookup-now`],
+      ['POST', `${root}/vehicles/${uuid}/lookup-now/x`],
+      ['PUT', `${root}/settings`],
+    ] as const) {
+      const err = await runAndCatch(new HttpRequest(method, url, {}));
+      expect(err?.status).toBe(403);
+    }
+    expect(next).toHaveBeenCalledTimes(3);
   });
 
   it('deixa a leitura passar', () => {

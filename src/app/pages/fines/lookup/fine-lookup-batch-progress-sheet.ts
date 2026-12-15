@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
 import { StatusChip, StatusChipTone } from '../../../components/core/status-chip/status-chip';
 import { FineLookupBatchRunner } from '../../../services/fine-lookup-batch-runner.service';
@@ -106,8 +106,6 @@ const BTN_SECONDARY = `${BTN} border border-edge text-fg-soft hover:bg-surface-m
 export class FineLookupBatchProgressSheet {
   private readonly runner = inject(FineLookupBatchRunner);
 
-  /** Preço de uma busca, para o "Cobrado R$ X". */
-  readonly priceCents = input.required<number>();
   readonly closed = output<void>();
 
   protected readonly btnPrimary = BTN_PRIMARY;
@@ -115,7 +113,9 @@ export class FineLookupBatchProgressSheet {
 
   protected readonly done = this.runner.done;
 
-  private readonly total = computed(() => this.runner.batch()?.cars.length ?? 0);
+  private readonly total = computed(
+    () => this.runner.status()?.total ?? this.runner.batch()?.cars.length ?? 0,
+  );
 
   protected readonly rows = computed<ProgressRow[]>(() => {
     const items = this.runner.items();
@@ -137,11 +137,7 @@ export class FineLookupBatchProgressSheet {
     });
   });
 
-  private readonly found = computed(() => {
-    let n = 0;
-    for (const it of this.runner.items().values()) if (it.status === 'DONE') n += it.newFines;
-    return n;
-  });
+  private readonly found = computed(() => this.runner.status()?.newFines ?? 0);
 
   protected readonly percent = computed(() => {
     const n = this.total();
@@ -160,10 +156,8 @@ export class FineLookupBatchProgressSheet {
   });
 
   protected readonly charged = computed(() => {
-    if (this.runner.batch()?.platformPaid)
-      return 'Pago pela plataforma: entra nos custos do admin.';
-    let count = 0;
-    for (const it of this.runner.items().values()) if (it.charged) count++;
-    return `Cobrado ${brlFromCents(count * this.priceCents())} na próxima fatura. Sem resposta não cobra.`;
+    if (this.runner.platformPaid()) return 'Pago pela plataforma: entra nos custos do admin.';
+    const cents = this.runner.status()?.chargedCents ?? 0;
+    return `Cobrado ${brlFromCents(cents)} na próxima fatura. Sem resposta não cobra.`;
   });
 }

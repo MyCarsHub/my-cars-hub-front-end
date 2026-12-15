@@ -13,10 +13,12 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { parseApiError } from '../../../services/api-error';
-import { batchOverBudgetFits } from '../../../services/fine-lookup-batch.service';
+import { batchRejection } from '../../../services/fine-lookup-batch.service';
 import { FineLookupBatchRunner } from '../../../services/fine-lookup-batch-runner.service';
 import type { FineLookupUsage } from '../../../types/fine-lookup.types';
 import { PickedCar, batchConfirm, oldestFirst } from './fine-lookup-batch-plan';
+
+const GENERIC_ERROR = 'Não foi possível buscar agora. Tente de novo mais tarde.';
 
 const BTN =
   'inline-flex items-center justify-center min-h-[48px] px-5 rounded-xl text-[15px] font-semibold ' +
@@ -130,6 +132,8 @@ export class FineLookupBatchConfirmSheet {
   readonly closed = output<void>();
   /** O lote saiu: quem usa abre a folha de progresso. */
   readonly started = output<void>();
+  /** O servidor recusou carros (id → código): quem usa volta à escolha com eles apagados. */
+  readonly blocked = output<ReadonlyMap<string, string>>();
   /** "Aumentar o limite": quem usa abre Avançado. */
   readonly raiseLimit = output<void>();
 
@@ -168,7 +172,7 @@ export class FineLookupBatchConfirmSheet {
     this.error.set(null);
     this.sending.set(true);
     this.runner
-      .start(cars, this.platformPaid())
+      .start(cars)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -182,16 +186,27 @@ export class FineLookupBatchConfirmSheet {
 
   private onError(err: unknown): void {
     this.sending.set(false);
-    const fits = batchOverBudgetFits(err);
-    if (fits !== null) {
-      // O gasto mudou no meio tempo: a folha mostra "Buscar só N" (ou nenhum cabe).
+    const rejection = batchRejection(err);
+    if (!rejection) {
+      const parsed = parseApiError(err);
+      if (parsed.status !== 400) return; // o interceptor mostra o toast
       this.apiErrors.claim(err);
-      this.serverFits.set(fits);
+      this.error.set(GENERIC_ERROR);
       return;
     }
-    const parsed = parseApiError(err);
-    if (parsed.status !== 400) return; // o interceptor mostra o toast
     this.apiErrors.claim(err);
-    this.error.set(parsed.message ?? 'Não foi possível buscar agora. Tente de novo mais tarde.');
+    switch (rejection.kind) {
+      case 'over':
+        // O gasto mudou no meio tempo: a folha mostra "Buscar só N" (ou nenhum cabe).
+        this.serverFits.set(rejection.fits);
+        return;
+      case 'blocked':
+        this.blocked.emit(new Map(rejection.vehicles.map((v) => [v.vehicleId, v.code])));
+        this.sheet().requestClose();
+        return;
+      case 'invalid':
+        this.error.set(GENERIC_ERROR);
+        return;
+    }
   }
 }
