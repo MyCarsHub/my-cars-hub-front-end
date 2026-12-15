@@ -161,7 +161,7 @@ describe('FineForm — aluguel e motorista ligados (FEAT-0596)', () => {
     expect(api().form.controls['rentalId'].value).toBe('rent-a');
     expect(api().form.controls['driverId'].value).toBe('drv-a');
     expect(text()).toContain('Sugerido: o aluguel com o carro na data da infração');
-    expect(text()).toContain('Sugerido pelo aluguel com o carro na data');
+    expect(text()).toContain('Vem do aluguel. Quem paga você decide depois, na multa.');
     // FEAT-0607: "Sem aluguel" é oferecido mesmo com UM aluguel no instante.
     expect(Array.from(rentalSelect().options).map((o) => o.value)).toEqual(['', 'rent-a']);
 

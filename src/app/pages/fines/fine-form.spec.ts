@@ -213,7 +213,7 @@ describe('FineForm — pontos preenchidos pela gravidade (FIX-0437)', () => {
   /**
    * O laco entre o que a TELA PROMETE e o que o formulario GRAVA.
    *
-   * O rotulo da opcao diz "(N pts)". Este teste le esse N do DOM renderizado,
+   * O rotulo da opcao diz "· N pontos". Este teste le esse N do DOM renderizado,
    * submete sem preencher pontos, e afirma que o numero gravado e o MESMO.
    * Nenhum literal: se as duas fontes divergirem, a promessa e o registro
    * discordam e isto quebra — que e o pior caso silencioso que sobrou depois do
@@ -227,7 +227,7 @@ describe('FineForm — pontos preenchidos pela gravidade (FIX-0437)', () => {
     ).find((o) => o.value === 'MEDIA');
 
     expect(option, 'opcao MEDIA nao encontrada').toBeDefined();
-    const promised = Number(/\((\d+) pts\)/.exec(option!.textContent ?? '')?.[1]);
+    const promised = Number(/· (\d+) pontos/.exec(option!.textContent ?? '')?.[1]);
     expect(promised, 'o rotulo deixou de anunciar os pontos').toBeGreaterThan(0);
 
     fill();

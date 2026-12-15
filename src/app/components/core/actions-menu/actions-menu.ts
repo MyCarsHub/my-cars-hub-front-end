@@ -62,6 +62,12 @@ const MIN_PANEL_HEIGHT = 120;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ClickOutsideDirective],
   templateUrl: './actions-menu.html',
+  // `pop` (opt-in): o painel cresce a partir do canto do gatilho, estilo iOS. Só transform/opacity.
+  styles: `
+    .menu-pop { transform-origin: top right; animation: am-pop 160ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+    @keyframes am-pop { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .menu-pop { animation: none; } }
+  `,
   host: {
     class: 'inline-flex',
     '(click)': 'onHostClick($event)',
@@ -79,6 +85,8 @@ export class ActionsMenu {
   readonly label = input('Mais ações');
   /** Largura desejada do painel; é reduzida se a viewport for mais estreita. */
   readonly menuWidth = input(224);
+  /** Painel abre crescendo do canto do gatilho (menu do topo de um detalhe). Desligado por padrão. */
+  readonly pop = input(false);
 
   private readonly triggerRef = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
   private readonly menuRef = viewChild<ElementRef<HTMLElement>>('menu');

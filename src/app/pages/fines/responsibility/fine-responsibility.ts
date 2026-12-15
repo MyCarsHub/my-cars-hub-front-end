@@ -5,7 +5,7 @@ import {
 } from '../../../types/expense-paid-by.types';
 import { Fine, FineDriverCharge, FineListItem } from '../../../types/fine.types';
 import { formatPersonName } from '../../../utils/display-format';
-import { rentalPeriodLabel, shortDate } from '../../../utils/fine-display';
+import { rentalPeriodLabel } from '../../../utils/fine-display';
 
 /**
  * FEAT-0658 — "Quem assume a multa" (canvas "Quem assume a multa (14/12)", telas 25 a 29): os
@@ -53,20 +53,6 @@ export function responsibilityRowLine(
 ): string {
   const who = whoHadTheCar(driverName);
   return fine.rental ? `${who} · aluguel de ${rentalPeriodLabel(fine.rental)}` : who;
-}
-
-/**
- * Cartão do detalhe (tela 26): "Carlos estava com o carro: aluguel de 28/11 a 12/12. A infração
- * foi em 02/12, às 14:37."
- */
-export function responsibilityCardLine(
-  fine: Pick<FineListItem, 'rental' | 'infractionDate'>,
-  driverName: string | null | undefined,
-): string {
-  const who = whoHadTheCar(driverName);
-  const head = fine.rental ? `${who}: aluguel de ${rentalPeriodLabel(fine.rental)}.` : `${who}.`;
-  const time = fine.infractionDate?.length >= 16 ? `, às ${fine.infractionDate.slice(11, 16)}` : '';
-  return `${head} A infração foi em ${shortDate(fine.infractionDate)}${time}.`;
 }
 
 /** "Quem assume" do Resumo: "A decidir" enquanto pendente; senão Locadora/Proprietário/Motorista. */

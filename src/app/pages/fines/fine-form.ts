@@ -6,7 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { defaultPointsForSeverity } from '../../utils/status-maps';
@@ -36,12 +36,10 @@ import {
   UpdateFineRequest,
 } from '../../types/fine.types';
 import { VehicleListItem } from '../../types/vehicle.types';
-import { ExpensePaidBy, EXPENSE_PAID_BY_DEFAULT, paidByOrDefault } from '../../types/expense-paid-by.types';
-import { PaidByField } from '../../components/paid-by/paid-by-field';
 import { DriverListItem } from '../../types/driver.types';
-import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
-import { PlatePipe } from '../../pipes/plate.pipe';
-import { PersonNamePipe } from '../../pipes/person-name.pipe';
+import { SearchSelect, SearchSelectOption } from '../../components/search-select/search-select';
+import { formatPersonName, formatPlate, formatVehicleLabel } from '../../utils/display-format';
+import { initialsOf } from '../../utils/adjustments-view';
 import { FineRentalField, FineRentalMode } from './fine-rental-field';
 import { FineOriginCard } from './fine-origin-card';
 
@@ -51,7 +49,7 @@ const STATUS_VALUES: FineStatus[] = ['PENDING', 'PAID', 'CONTESTED', 'CANCELED']
 @Component({
   selector: 'app-fine-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PersonNamePipe, PlatePipe, VehicleLabelPipe, ReactiveFormsModule, DefaultPageLayout, PageCard, AlertBanner, FormField, FieldControl, PaidByField, FineRentalField, FineOriginCard],
+  imports: [RouterLink, ReactiveFormsModule, DefaultPageLayout, PageCard, AlertBanner, FormField, FieldControl, SearchSelect, FineRentalField, FineOriginCard],
   templateUrl: './fine-form.html',
 })
 export class FineForm implements OnInit {
@@ -75,6 +73,30 @@ export class FineForm implements OnInit {
 
   protected readonly vehicles = signal<VehicleListItem[]>([]);
   protected readonly drivers = signal<DriverListItem[]>([]);
+
+  /** Lista com busca do Veículo (mesmo padrão do cadastro de aluguel): placa e modelo. */
+  protected readonly vehicleOptions = computed<SearchSelectOption[]>(() =>
+    this.vehicles().map((v) => ({
+      id: v.id,
+      title: formatPlate(v.plate),
+      subtitle: formatVehicleLabel(v.brand, v.model),
+    })),
+  );
+  /** Motorista: opcional; "Não informado" é a escolha vazia. */
+  protected readonly driverOptions = computed<SearchSelectOption[]>(() => [
+    { id: '', title: 'Não informado' },
+    ...this.drivers().map((d) => ({
+      id: d.id,
+      title: formatPersonName(d.name),
+      initials: initialsOf(formatPersonName(d.name)),
+    })),
+  ]);
+  /** Edição: o carro não muda; aparece só como texto. */
+  protected readonly vehicleText = computed(() => {
+    const id = this.vehicleIdValue() || this.saved()?.vehicleId;
+    const o = this.vehicleOptions().find((v) => v.id === id);
+    return o ? `${o.title} · ${o.subtitle}` : '—';
+  });
 
   /** Copy overrides per validator key for the `app-form-field` message resolver. */
   protected readonly vehicleMessages: Readonly<Record<string, string>> = {
@@ -109,7 +131,6 @@ export class FineForm implements OnInit {
     status: ['PENDING' as FineStatus, [Validators.required]],
     paidDate: [''],
     notes: [''],
-    paidBy: [EXPENSE_PAID_BY_DEFAULT as ExpensePaidBy],
   });
 
   /** Edição: a multa como veio (card Origem só leitura e o aluguel gravado). */
@@ -124,7 +145,7 @@ export class FineForm implements OnInit {
   protected readonly infractionAt = toSignal(this.form.controls.infractionDate.valueChanges, {
     initialValue: '',
   });
-  private readonly driverValue = toSignal(this.form.controls.driverId.valueChanges, {
+  protected readonly driverValue = toSignal(this.form.controls.driverId.valueChanges, {
     initialValue: '',
   });
   private readonly suggestion = signal<FineRentalSuggestion | null>(null);
@@ -133,8 +154,8 @@ export class FineForm implements OnInit {
     const sug = this.suggestion();
     const driver = this.driverValue();
     return sug?.driverId && driver === sug.driverId
-      ? 'Sugerido pelo aluguel com o carro na data. Dá para trocar.'
-      : '';
+      ? 'Vem do aluguel. Quem paga você decide depois, na multa.'
+      : 'Quem paga você decide depois, na multa.';
   });
 
   /** De onde veio o aluguel do campo: decide o que o PUT/POST manda (`rentalChange`). */
@@ -186,7 +207,11 @@ export class FineForm implements OnInit {
       this.editingId.set(id);
       this.load(id);
       this.form.controls.vehicleId.disable();
+      return;
     }
+    // Aberta pela página do carro (`?vehicleId=`): o carro já vem escolhido.
+    const fromCar = this.route.snapshot.queryParamMap?.get('vehicleId');
+    if (fromCar) this.form.controls.vehicleId.setValue(fromCar);
   }
 
   private load(id: string): void {
@@ -210,7 +235,6 @@ export class FineForm implements OnInit {
           status: f.status,
           paidDate: f.paidDate ?? '',
           notes: f.notes ?? '',
-          paidBy: paidByOrDefault(f.paidBy),
         });
         this.loading.set(false);
       },
@@ -231,19 +255,29 @@ export class FineForm implements OnInit {
   }
 
   /**
-   * Preenche os pontos ao TROCAR a gravidade, quando o campo está vazio.
-   *
-   * Sozinho isto não cumpre a promessa do campo: quem aceita a gravidade padrão
-   * (`MEDIA`) nunca dispara `(change)`. Por isso a mesma regra roda de novo no
-   * `submit` — ver `pointsToSave`. Aqui ela existe para o usuário VER o número
-   * aparecer, não para garanti-lo.
+   * Redesenho (MultRedForm): "Gravidade e pontos" é um campo só, então trocar a gravidade
+   * troca os pontos para os do CTB. Quem aceita a gravidade padrão nunca dispara `(change)`:
+   * o `submit` completa pelo `pointsToSave` (FIX-0437). Pontos gravados de uma multa
+   * importada ficam enquanto a gravidade não muda.
    */
   protected onSeverityChange(): void {
-    if (this.form.controls.points.value != null) return;
     const fallback = defaultPointsForSeverity(this.form.controls.severity.value);
-    if (fallback != null) {
-      this.form.controls.points.setValue(fallback);
-    }
+    this.form.controls.points.setValue(fallback);
+  }
+
+  protected setVehicle(id: string): void {
+    this.form.controls.vehicleId.setValue(id);
+    this.form.controls.vehicleId.markAsDirty();
+  }
+
+  protected setDriver(id: string): void {
+    this.form.controls.driverId.setValue(id);
+    this.form.controls.driverId.markAsDirty();
+  }
+
+  protected vehicleError(): string | null {
+    const c = this.form.controls.vehicleId;
+    return c.touched && c.invalid ? this.vehicleMessages['required'] : null;
   }
 
   /**
@@ -284,7 +318,6 @@ export class FineForm implements OnInit {
         status: raw.status,
         paidDate: raw.paidDate || null,
         notes: raw.notes?.trim() || null,
-        paidBy: raw.paidBy,
         ...this.rentalChange(raw.rentalId),
       };
       this.finesService.update(this.editingId()!, payload).subscribe({
@@ -306,7 +339,6 @@ export class FineForm implements OnInit {
         status: raw.status,
         paidDate: raw.paidDate || null,
         notes: raw.notes?.trim() || null,
-        paidBy: raw.paidBy,
         ...this.rentalOnCreate(raw.rentalId),
       };
       this.finesService.create(payload).subscribe({
