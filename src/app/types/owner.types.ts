@@ -64,7 +64,7 @@ export interface PayoutFine {
   description: string | null;
   date: string;
   cents: number;
-  payer: 'DRIVER' | 'OWNER';
+  payer: 'DRIVER' | 'OWNER' | 'COMPANY' | 'PENDING';
   driverId: string | null;
   /** Nome de hoje; "Motorista removido" quando o motorista não existe mais. */
   driverName: string | null;
