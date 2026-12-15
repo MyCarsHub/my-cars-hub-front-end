@@ -80,4 +80,28 @@ describe('fine-lookup-batch-plan', () => {
     expect(v.runDisabled).toBe(false);
     expect(v.runCount).toBe(3);
   });
+
+  it('admin no limite da plataforma: a linha do mês ou da sessão e "Buscar só N"; nenhum cabe, desligado', () => {
+    const month = batchConfirm({
+      ...base,
+      platformPaid: true,
+      platformLimit: { scope: 'month', fits: 2 },
+    });
+    expect(month).toMatchObject({
+      mode: 'platform',
+      runCount: 2,
+      runLabel: 'Buscar só 2',
+      runDisabled: false,
+    });
+    expect(month.line).toBe('A plataforma atingiu o limite de buscas do mês');
+    const session = batchConfirm({
+      ...base,
+      platformPaid: true,
+      platformLimit: { scope: 'session', fits: 0 },
+    });
+    expect(session).toMatchObject({ mode: 'platform', runDisabled: true, raiseLink: false });
+    expect(session.line).toBe('Limite desta sessão de suporte');
+    // Fora do "Ver como", o limite da plataforma não vale.
+    expect(batchConfirm({ ...base, platformLimit: { scope: 'month', fits: 0 } }).mode).toBe('ok');
+  });
 });

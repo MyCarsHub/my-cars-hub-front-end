@@ -12,7 +12,7 @@ export interface PickedCar extends FineLookupBatchCar {
  * `ok` cabe; `over` cabem só alguns; `zero` sobra dinheiro mas nenhum carro cabe; `hit` o
  * limite acabou; `admin` "Ver como" do admin, pago pela plataforma.
  */
-export type BatchConfirmMode = 'ok' | 'over' | 'zero' | 'hit' | 'admin';
+export type BatchConfirmMode = 'ok' | 'over' | 'zero' | 'hit' | 'admin' | 'platform';
 
 export interface BatchConfirmInput {
   readonly count: number;
@@ -23,6 +23,13 @@ export interface BatchConfirmInput {
   readonly platformPaid: boolean;
   /** O `fits` do 400 do servidor: vence a conta do cliente. */
   readonly serverFits: number | null;
+  /** "Ver como" do admin: o 400 de limite da plataforma (do mês ou da sessão de suporte). */
+  readonly platformLimit?: PlatformLimit | null;
+}
+
+export interface PlatformLimit {
+  readonly scope: 'month' | 'session';
+  readonly fits: number;
 }
 
 export interface BatchConfirm {
@@ -52,6 +59,9 @@ export function batchConfirm(i: BatchConfirmInput): BatchConfirm {
   const left = Math.max(0, i.capCents - i.spentCents);
   const clientFits = i.priceCents > 0 ? Math.floor(left / i.priceCents) : n;
   const fits = i.serverFits ?? clientFits;
+
+  const platform = i.platformPaid ? (i.platformLimit ?? null) : null;
+  if (platform) return platformConfirm(n, title, total, platform);
 
   let mode: BatchConfirmMode;
   if (i.platformPaid) mode = 'admin';
@@ -83,12 +93,33 @@ export function batchConfirm(i: BatchConfirmInput): BatchConfirm {
   };
 }
 
+/** O admin bateu no limite da plataforma: a mesma linha única, e "Buscar só N" se ainda cabe. */
+function platformConfirm(n: number, title: string, total: string, p: PlatformLimit): BatchConfirm {
+  const fits = Math.min(p.fits, n);
+  return {
+    mode: 'platform',
+    title,
+    total,
+    line:
+      p.scope === 'month'
+        ? 'A plataforma atingiu o limite de buscas do mês'
+        : 'Limite desta sessão de suporte',
+    runCount: fits,
+    runLabel: fits > 0 && fits < n ? `Buscar só ${fits}` : 'Buscar',
+    raiseLink: false,
+    raiseButton: false,
+    showRun: true,
+    runDisabled: fits === 0,
+  };
+}
+
 function lineFor(
   mode: BatchConfirmMode,
   v: { n: number; fits: number; left: number; price: number; cap: number; owner: boolean },
 ): string {
   switch (mode) {
     case 'admin':
+    case 'platform': // a linha do limite da plataforma vem de `platformConfirm`
       return 'Pago pela plataforma · não usa o limite da locadora';
     case 'ok':
       return `Sobra ${brlFromCents(Math.max(0, v.left - v.n * v.price))} do seu limite este mês`;

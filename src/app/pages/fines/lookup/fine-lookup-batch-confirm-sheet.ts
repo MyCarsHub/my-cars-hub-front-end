@@ -17,7 +17,7 @@ import { batchRejection } from '../../../services/fine-lookup-batch.service';
 import { FineLookupBatchRunner } from '../../../services/fine-lookup-batch-runner.service';
 import type { FineLookupUsage } from '../../../types/fine-lookup.types';
 import { LOOKUP_SHEET_PRIMARY, LOOKUP_SHEET_SECONDARY } from './fine-lookup-row-card';
-import { PickedCar, batchConfirm, oldestFirst } from './fine-lookup-batch-plan';
+import { PickedCar, PlatformLimit, batchConfirm, oldestFirst } from './fine-lookup-batch-plan';
 
 const GENERIC_ERROR = 'Não foi possível buscar agora. Tente de novo mais tarde.';
 
@@ -140,6 +140,8 @@ export class FineLookupBatchConfirmSheet {
   protected readonly error = signal<string | null>(null);
   /** O `fits` do 400 de lote acima do limite: a palavra final do servidor. */
   private readonly serverFits = signal<number | null>(null);
+  /** "Ver como": o 400 de limite da plataforma (mês ou sessão de suporte). */
+  private readonly platformLimit = signal<PlatformLimit | null>(null);
 
   protected readonly view = computed(() => {
     const u = this.usage();
@@ -151,6 +153,7 @@ export class FineLookupBatchConfirmSheet {
       isOwner: this.isOwner(),
       platformPaid: this.platformPaid(),
       serverFits: this.platformPaid() ? null : this.serverFits(),
+      platformLimit: this.platformLimit(),
     });
   });
 
@@ -162,7 +165,8 @@ export class FineLookupBatchConfirmSheet {
   protected run(): void {
     const v = this.view();
     if (this.sending() || !v.showRun || v.runDisabled) return;
-    const cars = v.mode === 'over' ? oldestFirst(this.cars(), v.runCount) : [...this.cars()];
+    const partial = v.runCount < this.cars().length;
+    const cars = partial ? oldestFirst(this.cars(), v.runCount) : [...this.cars()];
     if (cars.length === 0) return;
     this.error.set(null);
     this.sending.set(true);
@@ -194,6 +198,9 @@ export class FineLookupBatchConfirmSheet {
       case 'over':
         // O gasto mudou no meio tempo: a folha mostra "Buscar só N" (ou nenhum cabe).
         this.serverFits.set(rejection.fits);
+        return;
+      case 'platform':
+        this.platformLimit.set({ scope: rejection.scope, fits: rejection.fits });
         return;
       case 'blocked':
         this.blocked.emit(new Map(rejection.vehicles.map((v) => [v.vehicleId, v.code])));

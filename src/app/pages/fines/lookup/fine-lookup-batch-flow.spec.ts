@@ -469,6 +469,60 @@ describe('FineLookupCard — Buscar agora em lote', () => {
       expect(start).toHaveBeenLastCalledWith(['v-5']);
     });
 
+    it('carro buscado há pouco (FINES_LOOKUP_RECENT) volta apagado com "Buscado há pouco"', () => {
+      start.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 400,
+              error: {
+                code: FINES_LOOKUP_BATCH_VEHICLES_BLOCKED,
+                requested: 2,
+                vehicles: [{ vehicleId: 'v-6', code: 'FINES_LOOKUP_RECENT' }],
+              },
+            }),
+        ),
+      );
+      const { q, settle, toConfirm } = render();
+      toConfirm(['v-5', 'v-6']);
+      q<HTMLButtonElement>('[data-batch-run]')!.click();
+      settle();
+      expect(text(q('[data-car="v-6"] [data-car-reason]'))).toBe('Buscado há pouco');
+      expect(q<HTMLInputElement>('#fine-lookup-car-v-6')!.disabled).toBe(true);
+      expect(q<HTMLInputElement>('#fine-lookup-car-v-5')!.checked).toBe(true);
+    });
+
+    for (const [code, line] of [
+      ['FINES_PLATFORM_MONTH_LIMIT', 'A plataforma atingiu o limite de buscas do mês'],
+      ['FINES_PLATFORM_SESSION_LIMIT', 'Limite desta sessão de suporte'],
+    ] as const) {
+      it(`"Ver como", ${code}: uma linha e "Buscar só N" com os mais antigos; sem vaga, desligado`, () => {
+        impersonating.set(true);
+        start.mockReturnValueOnce(
+          throwError(
+            () => new HttpErrorResponse({ status: 400, error: { code, fits: 1, requested: 2 } }),
+          ),
+        );
+        const { q, fixture, toConfirm } = render();
+        toConfirm(['v-1', 'v-6']);
+        q<HTMLButtonElement>('[data-batch-run]')!.click();
+        fixture.detectChanges();
+        expect(q('[data-batch-confirm]')!.getAttribute('data-batch-mode')).toBe('platform');
+        expect(text(q('[data-batch-line]'))).toBe(line);
+        const run = q<HTMLButtonElement>('[data-batch-run]')!;
+        expect(text(run)).toBe('Buscar só 1');
+        start.mockReturnValueOnce(
+          throwError(
+            () => new HttpErrorResponse({ status: 400, error: { code, fits: 0, requested: 1 } }),
+          ),
+        );
+        run.click();
+        expect(start).toHaveBeenLastCalledWith(['v-6']);
+        fixture.detectChanges();
+        expect(q<HTMLButtonElement>('[data-batch-run]')!.disabled).toBe(true);
+      });
+    }
+
     it('pedido inválido: erro genérico na confirmação', () => {
       start.mockReturnValueOnce(
         throwError(

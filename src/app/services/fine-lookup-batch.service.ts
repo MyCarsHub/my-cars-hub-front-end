@@ -28,6 +28,12 @@ export const FINES_LOOKUP_BATCH_VEHICLES_BLOCKED = 'FINES_LOOKUP_BATCH_VEHICLES_
 /** 400: pedido inválido (lista vazia, repetida, mais de 100). */
 export const FINES_LOOKUP_BATCH_INVALID = 'FINES_LOOKUP_BATCH_INVALID';
 const FINES_VEHICLE_NOT_FOUND = 'FINES_VEHICLE_NOT_FOUND';
+/** 400, só no "Ver como" do admin: a plataforma bateu no teto de buscas do mês; `fits`. */
+export const FINES_PLATFORM_MONTH_LIMIT = 'FINES_PLATFORM_MONTH_LIMIT';
+/** 400, só no "Ver como" do admin: a sessão de suporte bateu no limite dela; `fits`. */
+export const FINES_PLATFORM_SESSION_LIMIT = 'FINES_PLATFORM_SESSION_LIMIT';
+/** Código de carro (dentro de `VEHICLES_BLOCKED`): o carro foi buscado há pouco. */
+export const FINES_LOOKUP_RECENT = 'FINES_LOOKUP_RECENT';
 
 export type FineLookupBatchItemStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
 export type FineLookupPayer = 'COMPANY' | 'PLATFORM';
@@ -69,6 +75,7 @@ export interface FineLookupBatchBlockedVehicle {
 export type FineLookupBatchRejection =
   | { readonly kind: 'over'; readonly fits: number }
   | { readonly kind: 'blocked'; readonly vehicles: readonly FineLookupBatchBlockedVehicle[] }
+  | { readonly kind: 'platform'; readonly scope: 'month' | 'session'; readonly fits: number }
   | { readonly kind: 'invalid' };
 
 const BASE = `${environment.apiUrl}${FINE_LOOKUP_BATCH_PATH}`;
@@ -93,13 +100,12 @@ export function batchRejection(err: unknown): FineLookupBatchRejection | null {
   if (!body || typeof body !== 'object') return null;
   const rec = body as Record<string, unknown>;
   switch (rec['code']) {
-    case FINES_LOOKUP_BATCH_OVER_BUDGET: {
-      const fits = rec['fits'];
-      return {
-        kind: 'over',
-        fits: typeof fits === 'number' && Number.isFinite(fits) ? Math.max(0, Math.floor(fits)) : 0,
-      };
-    }
+    case FINES_LOOKUP_BATCH_OVER_BUDGET:
+      return { kind: 'over', fits: fitsOf(rec) };
+    case FINES_PLATFORM_MONTH_LIMIT:
+      return { kind: 'platform', scope: 'month', fits: fitsOf(rec) };
+    case FINES_PLATFORM_SESSION_LIMIT:
+      return { kind: 'platform', scope: 'session', fits: fitsOf(rec) };
     case FINES_LOOKUP_BATCH_VEHICLES_BLOCKED:
       return { kind: 'blocked', vehicles: blockedVehicles(rec['vehicles']) };
     case FINES_LOOKUP_BATCH_INVALID:
@@ -107,6 +113,11 @@ export function batchRejection(err: unknown): FineLookupBatchRejection | null {
     default:
       return null;
   }
+}
+
+function fitsOf(rec: Record<string, unknown>): number {
+  const fits = rec['fits'];
+  return typeof fits === 'number' && Number.isFinite(fits) ? Math.max(0, Math.floor(fits)) : 0;
 }
 
 /** O GET de um lote guardado que o servidor já não conhece. */
@@ -126,6 +137,8 @@ export function blockedReason(code: string): string {
       return 'Já está buscando agora';
     case FINES_VEHICLE_NOT_FOUND:
       return 'Carro não encontrado';
+    case FINES_LOOKUP_RECENT:
+      return 'Buscado há pouco';
     case FINES_MANUAL_CAP_REACHED:
     case FINES_MANUAL_UNAVAILABLE:
     default:
