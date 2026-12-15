@@ -147,7 +147,11 @@ describe('FleetActivationService — conversão first_vehicle_created', () => {
   const VEHICLES_URL = `${environment.apiUrl}/vehicles`;
   let httpMock: HttpTestingController;
   let service: FleetActivationService;
-  let conversions: { firstVehicleCreated: ReturnType<typeof vi.fn>; canSend: ReturnType<typeof vi.fn> };
+  let conversions: {
+    firstVehicleCreated: ReturnType<typeof vi.fn>;
+    canSend: ReturnType<typeof vi.fn>;
+    firstVehicleAlreadySent: ReturnType<typeof vi.fn>;
+  };
 
   const operational = () => (r: { url: string; params: { get: (k: string) => string | null } }) =>
     r.url === VEHICLES_URL && r.params.get('sold') === null;
@@ -157,7 +161,11 @@ describe('FleetActivationService — conversão first_vehicle_created', () => {
 
   beforeEach(() => {
     TestBed.resetTestingModule();
-    conversions = { firstVehicleCreated: vi.fn(), canSend: vi.fn(() => true) };
+    conversions = {
+      firstVehicleCreated: vi.fn(),
+      canSend: vi.fn(() => true),
+      firstVehicleAlreadySent: vi.fn(() => false),
+    };
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -211,6 +219,15 @@ describe('FleetActivationService — conversão first_vehicle_created', () => {
     httpMock.expectOne(operational()).flush(page(1));
     httpMock.expectOne(sold()).flush(page(2));
 
+    expect(conversions.firstVehicleCreated).not.toHaveBeenCalled();
+  });
+
+  it('já enviado neste aparelho: nenhuma consulta ao backend, nenhum disparo', () => {
+    conversions.firstVehicleAlreadySent.mockReturnValue(true);
+
+    service.markHasVehicles();
+
+    httpMock.expectNone(operational());
     expect(conversions.firstVehicleCreated).not.toHaveBeenCalled();
   });
 

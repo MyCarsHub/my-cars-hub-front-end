@@ -90,28 +90,60 @@
     'utm_source_platform', 'gclid', 'gbraid', 'wbraid', 'gad_source', 'gad_campaignid'
   ];
 
-  /** `origin + pathname` mais SO os parametros de campanha da lista acima. */
-  function keepAttributionOnly(rawUrl) {
-    var base = stripSensitiveParts(rawUrl);
-    if (!base) {
-      return null;
-    }
+  /**
+   * Query string SO com os parametros de campanha da lista acima, ou `''`.
+   * Valor com `@` e descartado: `utm_content` livre ja chegou com e-mail colado,
+   * e e-mail e PII — nao vai para o Google nem para o storage.
+   */
+  function campaignQuery(rawUrl) {
     try {
       var source = new URL(rawUrl, window.location.origin).searchParams;
       var kept = [];
       for (var i = 0; i < ATTRIBUTION_PARAMS.length; i++) {
         var value = source.get(ATTRIBUTION_PARAMS[i]);
-        if (value) {
+        if (value && value.indexOf('@') === -1) {
           kept.push(encodeURIComponent(ATTRIBUTION_PARAMS[i]) + '=' + encodeURIComponent(value));
         }
       }
-      return kept.length ? base + '?' + kept.join('&') : base;
+      return kept.join('&');
     } catch (error) {
-      return base;
+      return '';
     }
   }
 
-  var pageLocation = keepAttributionOnly(window.location.href);
+  /**
+   * A campanha da ENTRADA sobrevive na aba (sessionStorage, primeiro toque vence).
+   * Motivo: o login do Google recarrega a SPA em `/oauth-success?code=`, sem utm e
+   * com referrer `accounts.google.com`. Sem isto o `sign_up` que vem depois sairia
+   * sem a origem paga. So o que passou pela lista fechada e guardado.
+   * Storage bloqueado (modo privado) so faz a campanha nao atravessar o reload.
+   */
+  var CAMPAIGN_KEY = 'ga4Campaign';
+
+  function readStoredCampaign() {
+    try {
+      return window.sessionStorage.getItem(CAMPAIGN_KEY) || '';
+    } catch (error) {
+      return '';
+    }
+  }
+
+  function storeCampaign(query) {
+    try {
+      window.sessionStorage.setItem(CAMPAIGN_KEY, query);
+    } catch (error) {
+      // Sem storage a campanha vale so para esta carga da pagina.
+    }
+  }
+
+  var currentCampaign = campaignQuery(window.location.href);
+  var storedCampaign = readStoredCampaign();
+  if (currentCampaign && !storedCampaign) {
+    storeCampaign(currentCampaign);
+  }
+  var campaign = currentCampaign || storedCampaign;
+  var pageBase = stripSensitiveParts(window.location.href);
+  var pageLocation = pageBase && campaign ? pageBase + '?' + campaign : pageBase;
   var pageReferrer = stripSensitiveParts(document.referrer);
 
   /**

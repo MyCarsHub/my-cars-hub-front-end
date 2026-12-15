@@ -8,6 +8,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { OauthSuccess } from './oauth-success';
 import { AuthService } from '../../services/auth.service';
 import { SessionService } from '../../services/session.service';
+import { AUTH_METHOD_KEY } from '../../services/conversion-events.service';
 import { MeResponse } from '../../types/me-response.type';
 
 describe('OauthSuccess', () => {
@@ -143,6 +144,14 @@ describe('OauthSuccess routing (systemRole aware)', () => {
       replaceUrl: true,
       state: { inviteResume: true },
     });
+  });
+
+  /** O `sign_up` do GA4 lê o `method` daqui; gravado DEPOIS do `clear()`, ou o wipe o apagaria. */
+  it('grava o meio do login (google) na sessão, depois do wipe', async () => {
+    const { sessionService, store } = await setup(buildMe({ systemRole: 'USER', companies: [] }));
+
+    expect(sessionService.setItem).toHaveBeenCalledWith(AUTH_METHOD_KEY, 'google');
+    expect(store[AUTH_METHOD_KEY]).toBe('google');
   });
 
   it('routes PLATFORM_ADMIN with companies=[] straight to /dashboard', async () => {

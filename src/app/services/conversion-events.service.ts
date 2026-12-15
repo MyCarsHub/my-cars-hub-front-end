@@ -6,7 +6,7 @@ import { SessionService } from './session.service';
 import { IMPERSONATION_STATE_KEY } from './impersonation.context';
 
 /**
- * Eventos de CONVERSAO do GA4 (`sign_up`, `first_vehicle_created`), para o
+ * Eventos de CONVERSAO do GA4 (`sign_up`, `sign_up_driver`, `first_vehicle_created`), para o
  * Google Ads importar.
  *
  * <h4>Mesmo gate do `page_view`, e mais estrito</h4>
@@ -20,7 +20,7 @@ import { IMPERSONATION_STATE_KEY } from './impersonation.context';
  * seriam conversoes do suporte, nao de cliente.
  *
  * <h4>Sem PII</h4>
- * Os parametros sao so enumeracoes fixas (`method`, `account_type`). Id da
+ * Os parametros sao so enumeracoes fixas (`method`). Id da
  * empresa so aparece na chave LOCAL de deduplicacao, nunca no evento.
  *
  * <h4>Uma vez por empresa</h4>
@@ -46,12 +46,23 @@ export class ConversionEventsService {
   private readonly consent = inject(ConsentService);
   private readonly session = inject(SessionService);
 
-  /** Conta nova confirmada pelo backend (`/onboarding/finish` ou `/onboarding/driver/finish`). */
+  /**
+   * Conta nova confirmada pelo backend (`/onboarding/finish` ou `/onboarding/driver/finish`).
+   * `sign_up` e SO de locadora — e nele que o Google Ads otimiza; o motorista independente
+   * sai como `sign_up_driver`, para nao ensinar o lance a comprar o publico errado. Sem
+   * `companyId` nao ha como deduplicar, entao nada sai.
+   */
   signUp(accountType: SignUpAccountType, companyId: string | null): void {
-    if (!this.canSend()) return;
+    if (!companyId || !this.canSend()) return;
     const method: SignUpMethod =
       this.session.getItem(AUTH_METHOD_KEY) === 'google' ? 'google' : 'email';
-    this.once('sign_up', companyId, { method, account_type: accountType });
+    const name = accountType === 'company' ? 'sign_up' : 'sign_up_driver';
+    this.once(name, companyId, { method });
+  }
+
+  /** `true` quando o primeiro carro desta empresa ja foi reportado neste aparelho. */
+  firstVehicleAlreadySent(companyId: string): boolean {
+    return this.readSent(this.key('first_vehicle_created', companyId));
   }
 
   /** Primeiro veiculo da empresa, confirmado pelo POST de criacao. */
@@ -71,12 +82,16 @@ export class ConversionEventsService {
     return typeof this.gtag() === 'function';
   }
 
-  private once(name: string, companyId: string | null, params: Record<string, string>): void {
-    const key = companyId ? `${SENT_PREFIX}:${name}:${companyId}` : null;
-    if (key && this.readSent(key)) return;
+  private once(name: string, companyId: string, params: Record<string, string>): void {
+    const key = this.key(name, companyId);
+    if (this.readSent(key)) return;
     if (!this.canSend()) return;
     this.gtag()?.('event', name, params);
-    if (key) this.writeSent(key);
+    this.writeSent(key);
+  }
+
+  private key(name: string, companyId: string): string {
+    return `${SENT_PREFIX}:${name}:${companyId}`;
   }
 
   private gtag(): GtagFn | undefined {

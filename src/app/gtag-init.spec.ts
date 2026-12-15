@@ -35,6 +35,7 @@ describe('public/gtag-init.js', () => {
 
   interface FakeWindow {
     location: { hostname: string; href: string; origin: string };
+    sessionStorage: Pick<Storage, 'getItem' | 'setItem'>;
     dataLayer?: unknown[];
     gtag?: (...args: unknown[]) => void;
   }
@@ -42,12 +43,18 @@ describe('public/gtag-init.js', () => {
   let win: FakeWindow;
   let doc: { referrer: string; head: { appendChild: (n: unknown) => void }; createElement: (t: string) => Record<string, unknown> };
   let appended: Array<Record<string, unknown>>;
+  /** A aba: sobrevive entre `run()`s como o sessionStorage real sobrevive ao reload. */
+  let tab: Map<string, string>;
 
   /** Roda o arquivo REAL com um `window`/`document` controlados. */
   function run(hostname: string, href: string, referrer = ''): void {
     appended = [];
     win = {
       location: { hostname, href, origin: `https://${hostname}` },
+      sessionStorage: {
+        getItem: (k: string) => tab.get(k) ?? null,
+        setItem: (k: string, v: string) => void tab.set(k, v),
+      },
     };
     doc = {
       referrer,
@@ -62,6 +69,7 @@ describe('public/gtag-init.js', () => {
 
   beforeEach(() => {
     appended = [];
+    tab = new Map();
   });
 
   describe('gate de host', () => {
@@ -180,6 +188,63 @@ describe('public/gtag-init.js', () => {
       expect(serialized).not.toContain('SEGREDO123');
       expect(serialized).not.toContain('X9');
       expect(serialized).not.toContain('PARCEIRO');
+    });
+
+    it('valor com @ (possivel e-mail) e descartado, o resto fica', () => {
+      run(
+        'www.mycarshub.app.br',
+        'https://www.mycarshub.app.br/?utm_source=google&utm_content=joao%40mail.com',
+      );
+
+      expect(config()?.page_location).toBe('https://www.mycarshub.app.br/?utm_source=google');
+      expect(JSON.stringify(entries())).not.toContain('mail.com');
+      expect(JSON.stringify([...tab.values()])).not.toContain('mail.com');
+    });
+
+    it('volta do login do Google (reload sem utm): page_location recupera a campanha da entrada', () => {
+      run('www.mycarshub.app.br', 'https://www.mycarshub.app.br/?utm_source=google&gclid=ABC');
+      run(
+        'www.mycarshub.app.br',
+        'https://www.mycarshub.app.br/oauth-success?code=UNICO',
+        'https://accounts.google.com/',
+      );
+
+      expect(config()?.page_location).toBe(
+        'https://www.mycarshub.app.br/oauth-success?utm_source=google&gclid=ABC',
+      );
+      expect(JSON.stringify(entries())).not.toContain('UNICO');
+    });
+
+    it('primeiro toque vence no storage; a visita atual com campanha usa a propria', () => {
+      run('www.mycarshub.app.br', 'https://www.mycarshub.app.br/?utm_source=google');
+      run('www.mycarshub.app.br', 'https://www.mycarshub.app.br/?utm_source=instagram');
+
+      expect(config()?.page_location).toBe('https://www.mycarshub.app.br/?utm_source=instagram');
+      run('www.mycarshub.app.br', 'https://www.mycarshub.app.br/oauth-success');
+      expect(config()?.page_location).toBe('https://www.mycarshub.app.br/oauth-success?utm_source=google');
+    });
+
+    it('storage bloqueado nao quebra o bootstrap', () => {
+      const broken = () => {
+        throw new Error('SecurityError');
+      };
+      appended = [];
+      win = {
+        location: {
+          hostname: 'www.mycarshub.app.br',
+          href: 'https://www.mycarshub.app.br/?utm_source=google',
+          origin: 'https://www.mycarshub.app.br',
+        },
+        sessionStorage: { getItem: broken, setItem: broken },
+      };
+      doc = {
+        referrer: '',
+        createElement: () => ({}) as Record<string, unknown>,
+        head: { appendChild: (node: unknown) => appended.push(node as Record<string, unknown>) },
+      };
+      new Function('window', 'document', 'URL', source)(win, doc, URL);
+
+      expect(config()?.page_location).toBe('https://www.mycarshub.app.br/?utm_source=google');
     });
 
     it('o referrer continua sem query, mesmo com campanha', () => {

@@ -128,6 +128,8 @@ export class FleetActivationService {
    * Erro na consulta nao dispara: na duvida, nenhuma conversao falsa.
    */
   private reportFirstVehicle(company: string, knownEmpty: boolean): void {
+    // Ja reportado neste aparelho: nem a consulta ao backend e feita.
+    if (this.conversions.firstVehicleAlreadySent(company)) return;
     if (knownEmpty) {
       this.conversions.firstVehicleCreated(company);
       return;

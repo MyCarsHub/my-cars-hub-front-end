@@ -41,15 +41,29 @@ describe('ConversionEventsService', () => {
       service.signUp('company', 'c1');
       service.signUp('company', 'c1');
 
-      expect(events()).toEqual([['event', 'sign_up', { method: 'google', account_type: 'company' }]]);
+      expect(events()).toEqual([['event', 'sign_up', { method: 'google' }]]);
     });
 
-    it('sign_up sem marca de login Google sai como email', () => {
+    it('motorista independente sai como sign_up_driver (nunca sign_up), com method email', () => {
       sessionStorage.setItem(AUTH_METHOD_KEY, 'email');
 
       service.signUp('driver', 'p1');
+      service.signUp('driver', 'p1');
 
-      expect(events()).toEqual([['event', 'sign_up', { method: 'email', account_type: 'driver' }]]);
+      expect(events()).toEqual([['event', 'sign_up_driver', { method: 'email' }]]);
+    });
+
+    it('sem companyId nada sai (não há como deduplicar)', () => {
+      service.signUp('company', null);
+
+      expect(events()).toEqual([]);
+    });
+
+    it('firstVehicleAlreadySent reflete o envio, por empresa', () => {
+      expect(service.firstVehicleAlreadySent('c1')).toBe(false);
+      service.firstVehicleCreated('c1');
+      expect(service.firstVehicleAlreadySent('c1')).toBe(true);
+      expect(service.firstVehicleAlreadySent('c2')).toBe(false);
     });
 
     it('first_vehicle_created sai UMA vez por empresa, e de novo só para outra empresa', () => {
