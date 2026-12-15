@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { FineListItem } from '../../types/fine.types';
-import { FineRowView } from './fine-row';
+import { FINE_DETAIL_ACTION_QUERY, FineRowView } from './fine-row';
 
 const MENU_ITEM =
   'flex items-center w-full px-3 min-h-[44px] text-sm text-fg-soft hover:bg-surface-sunken text-left';
@@ -120,6 +120,15 @@ const MENU_DANGER =
             Decidir quem paga
           </button>
         }
+        @if (r.fine.status === 'PENDING') {
+          <!-- O detalhe abre já na ação: ?acao=cobrar / ?acao=paga (FINE_DETAIL_ACTION_QUERY). -->
+          <a role="menuitem" data-fine-charge [routerLink]="['/multas', r.fine.id]" [queryParams]="chargeQuery" [class]="menuItem">
+            Cobrar do motorista
+          </a>
+          <a role="menuitem" data-fine-paid [routerLink]="['/multas', r.fine.id]" [queryParams]="paidQuery" [class]="menuItem">
+            Marcar como paga
+          </a>
+        }
         <a role="menuitem" [routerLink]="['/multas', r.fine.id, 'editar']" [class]="menuItem">Editar</a>
         <button type="button" role="menuitem" [class]="menuDanger" (click)="remove.emit(r.fine)">Excluir</button>
       </app-actions-menu>
@@ -136,6 +145,8 @@ export class FinesListRows {
   protected readonly grid =
     'gap-x-3 grid-cols-[104px_minmax(0,1fr)_112px_140px_44px] ' +
     'xl:gap-x-4 xl:grid-cols-[104px_minmax(0,1fr)_160px_104px_112px_136px_44px]';
+  protected readonly chargeQuery = { [FINE_DETAIL_ACTION_QUERY.param]: FINE_DETAIL_ACTION_QUERY.charge };
+  protected readonly paidQuery = { [FINE_DETAIL_ACTION_QUERY.param]: FINE_DETAIL_ACTION_QUERY.paid };
   protected readonly menuItem = MENU_ITEM;
   protected readonly menuDanger = MENU_DANGER;
 }

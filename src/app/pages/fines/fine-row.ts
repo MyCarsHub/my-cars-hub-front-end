@@ -4,6 +4,12 @@ import { VehicleListItem } from '../../types/vehicle.types';
 import { formatPersonName, formatPlate, formatVehicleLabel } from '../../utils/display-format';
 import { FINE_STATUS_META } from '../../utils/status-maps';
 
+/**
+ * O ⋮ da lista leva ao detalhe já na ação: `/multas/:id?acao=cobrar` abre a cobrança ao
+ * motorista e `/multas/:id?acao=paga` abre o "Marcar como paga". O detalhe é quem honra.
+ */
+export const FINE_DETAIL_ACTION_QUERY = { param: 'acao', charge: 'cobrar', paid: 'paga' } as const;
+
 /** Uma linha da lista de Multas já pronta para a tela (canvas "Multas: redesenho (15/12)"). */
 export interface FineRowView {
   readonly fine: FineListItem;

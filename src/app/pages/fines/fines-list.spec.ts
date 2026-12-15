@@ -111,7 +111,21 @@ describe('FinesList — menu de ações', () => {
 
     const labels = openMenuItems(fixture, scope).map((el) => el.textContent?.trim());
 
-    expect(labels).toEqual(['Editar', 'Excluir']);
+    expect(labels).toEqual(['Cobrar do motorista', 'Marcar como paga', 'Editar', 'Excluir']);
+  });
+
+  it('"Cobrar do motorista" e "Marcar como paga" abrem o detalhe com ?acao=cobrar / ?acao=paga', () => {
+    const fixture = TestBed.createComponent(FinesList);
+    fixture.detectChanges();
+    const hrefs = openMenuItems(fixture, 'desktop').map((a) => a.getAttribute('href'));
+    expect(hrefs.slice(0, 2)).toEqual(['/multas/f-1?acao=cobrar', '/multas/f-1?acao=paga']);
+  });
+
+  it('multa paga: o ⋮ não oferece cobrar nem marcar como paga', () => {
+    items.set([{ ...fine, status: 'PAID' }]);
+    const fixture = TestBed.createComponent(FinesList);
+    fixture.detectChanges();
+    expect(openMenuItems(fixture, 'desktop').map((el) => el.textContent?.trim())).toEqual(['Editar', 'Excluir']);
   });
 
   it('multa com quem paga a decidir: "Decidir quem paga" no ⋮ abre a folha, sem abrir a multa', async () => {
@@ -121,7 +135,13 @@ describe('FinesList — menu de ações', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     const menu = openMenuItems(fixture, 'desktop');
-    expect(menu.map((el) => el.textContent?.trim())).toEqual(['Decidir quem paga', 'Editar', 'Excluir']);
+    expect(menu.map((el) => el.textContent?.trim())).toEqual([
+      'Decidir quem paga',
+      'Cobrar do motorista',
+      'Marcar como paga',
+      'Editar',
+      'Excluir',
+    ]);
     menu[0].click();
     fixture.detectChanges();
     await fixture.whenStable();
