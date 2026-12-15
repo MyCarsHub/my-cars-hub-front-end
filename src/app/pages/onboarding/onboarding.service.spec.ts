@@ -7,6 +7,7 @@ import { OnboardingService } from './onboarding.service';
 import { SessionService } from '../../services/session.service';
 import { NotificationService } from '../../services/notification.service';
 import { AcquisitionSourceService } from '../../services/acquisition-source.service';
+import { ConversionEventsService } from '../../services/conversion-events.service';
 
 /**
  * Ensures loadState() never traps the user on an empty card: on any HTTP error
@@ -314,5 +315,75 @@ describe('OnboardingService.finishDriver — motorista independente', () => {
     expect(status).toBe(409);
     expect(session.setOnboardingCompleted).not.toHaveBeenCalled();
     expect(service.loading()).toBe(false);
+  });
+});
+
+describe('OnboardingService — conversão sign_up do GA4', () => {
+  let httpPost: ReturnType<typeof vi.fn>;
+  let conversions: { signUp: ReturnType<typeof vi.fn> };
+  let service: OnboardingService;
+
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+    httpPost = vi.fn().mockReturnValue(
+      of({ message: 'ok', token: 'jwt', companyId: 'c1', companyName: 'Acme', role: 'OWNER' }),
+    );
+    conversions = { signUp: vi.fn() };
+    TestBed.configureTestingModule({
+      providers: [
+        OnboardingService,
+        { provide: HttpClient, useValue: { get: vi.fn(), post: httpPost } },
+        {
+          provide: SessionService,
+          useValue: { setOnboardingCompleted: vi.fn(), setToken: vi.fn(), setItem: vi.fn() },
+        },
+        { provide: AcquisitionSourceService, useValue: { payload: vi.fn(() => null), clear: vi.fn() } },
+        { provide: ConversionEventsService, useValue: conversions },
+      ],
+    });
+    service = TestBed.inject(OnboardingService);
+  });
+
+  it('200 do /finish (empresa criada) dispara sign_up UMA vez, com a empresa da resposta', () => {
+    service.finish().subscribe();
+
+    expect(conversions.signUp).toHaveBeenCalledTimes(1);
+    expect(conversions.signUp).toHaveBeenCalledWith('company', 'c1');
+  });
+
+  it('409 (empresa já existia) NÃO dispara sign_up', () => {
+    httpPost.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+
+    service.finish().subscribe();
+
+    expect(conversions.signUp).not.toHaveBeenCalled();
+  });
+
+  it('erro no /finish NÃO dispara sign_up — só a confirmação do backend conta', () => {
+    httpPost.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+
+    service.finish().subscribe({ error: () => undefined });
+
+    expect(conversions.signUp).not.toHaveBeenCalled();
+  });
+
+  it('motorista independente criado dispara sign_up UMA vez como driver', () => {
+    httpPost.mockReturnValue(
+      of({ message: 'ok', token: 'jwt', companyId: 'p1', companyName: 'M', role: 'DRIVER' }),
+    );
+
+    service
+      .finishDriver({
+        name: 'M',
+        cpf: '52998224725',
+        phone: '11988887777',
+        licenseNumber: 'A1',
+        licenseCategory: 'B',
+        licenseExpiry: '2030-05-10',
+      })
+      .subscribe();
+
+    expect(conversions.signUp).toHaveBeenCalledTimes(1);
+    expect(conversions.signUp).toHaveBeenCalledWith('driver', 'p1');
   });
 });

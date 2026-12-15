@@ -17,7 +17,8 @@
  *
  * Três invariantes que NÃO podem ser quebradas ao mexer aqui:
  *
- * 1. NENHUMA query string sai daqui. Rotas do app carregam credencial na URL
+ * 1. NENHUMA query string sai daqui, exceto os parametros de campanha da lista
+ *    fechada `ATTRIBUTION_PARAMS` (utm_*, gclid...). Rotas do app carregam credencial na URL
  *    (`/convite?token=` em `pages/invite-landing/invite-landing.ts`, `?code=` de uso único em
  *    `pages/oauth-success/oauth-success.ts`). O default do GA4 é mandar
  *    `location.href` inteiro pro Google — por isso `send_page_view: false` +
@@ -73,7 +74,76 @@
     }
   }
 
-  var pageLocation = stripSensitiveParts(window.location.href);
+  /**
+   * Parametros de CAMPANHA que o GA4 (e o Google Ads, via import de conversao)
+   * le do `page_location` para atribuir a sessao. Lista FECHADA de proposito:
+   * so estes atravessam; `?token=`, `?code=`, `?ref=` e qualquer outro continuam
+   * descartados (invariante 1). Sem esta lista, toda visita paga chegava ao GA4
+   * como "direta" — o `page_location` saia sem `utm_*` nem `gclid`.
+   *
+   * Como o `config` abaixo fixa o `page_location` para a vida da SPA, o MESMO
+   * valor (com a campanha da entrada) acompanha todo evento disparado depois,
+   * inclusive o `sign_up` no fim do cadastro, sem recarregar a pagina.
+   */
+  var ATTRIBUTION_PARAMS = [
+    'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id',
+    'utm_source_platform', 'gclid', 'gbraid', 'wbraid', 'gad_source', 'gad_campaignid'
+  ];
+
+  /**
+   * Query string SO com os parametros de campanha da lista acima, ou `''`.
+   * Valor com `@` e descartado: `utm_content` livre ja chegou com e-mail colado,
+   * e e-mail e PII — nao vai para o Google nem para o storage.
+   */
+  function campaignQuery(rawUrl) {
+    try {
+      var source = new URL(rawUrl, window.location.origin).searchParams;
+      var kept = [];
+      for (var i = 0; i < ATTRIBUTION_PARAMS.length; i++) {
+        var value = source.get(ATTRIBUTION_PARAMS[i]);
+        if (value && value.indexOf('@') === -1) {
+          kept.push(encodeURIComponent(ATTRIBUTION_PARAMS[i]) + '=' + encodeURIComponent(value));
+        }
+      }
+      return kept.join('&');
+    } catch (error) {
+      return '';
+    }
+  }
+
+  /**
+   * A campanha da ENTRADA sobrevive na aba (sessionStorage, primeiro toque vence).
+   * Motivo: o login do Google recarrega a SPA em `/oauth-success?code=`, sem utm e
+   * com referrer `accounts.google.com`. Sem isto o `sign_up` que vem depois sairia
+   * sem a origem paga. So o que passou pela lista fechada e guardado.
+   * Storage bloqueado (modo privado) so faz a campanha nao atravessar o reload.
+   */
+  var CAMPAIGN_KEY = 'ga4Campaign';
+
+  function readStoredCampaign() {
+    try {
+      return window.sessionStorage.getItem(CAMPAIGN_KEY) || '';
+    } catch (error) {
+      return '';
+    }
+  }
+
+  function storeCampaign(query) {
+    try {
+      window.sessionStorage.setItem(CAMPAIGN_KEY, query);
+    } catch (error) {
+      // Sem storage a campanha vale so para esta carga da pagina.
+    }
+  }
+
+  var currentCampaign = campaignQuery(window.location.href);
+  var storedCampaign = readStoredCampaign();
+  if (currentCampaign && !storedCampaign) {
+    storeCampaign(currentCampaign);
+  }
+  var campaign = currentCampaign || storedCampaign;
+  var pageBase = stripSensitiveParts(window.location.href);
+  var pageLocation = pageBase && campaign ? pageBase + '?' + campaign : pageBase;
   var pageReferrer = stripSensitiveParts(document.referrer);
 
   /**

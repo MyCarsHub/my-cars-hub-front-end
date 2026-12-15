@@ -1,11 +1,12 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, PLATFORM_ID, inject } from '@angular/core';
-import { Observable, finalize, map, of, shareReplay, switchMap, tap } from 'rxjs';
+import { Observable, catchError, finalize, map, of, shareReplay, switchMap, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { PagedResponse } from '../types/paged.types';
 import { SessionService } from './session.service';
 import { SessionResetRegistry } from './session-reset.registry';
+import { ConversionEventsService } from './conversion-events.service';
 
 const SKIP_KEY = 'firstVehicleSkipped';
 
@@ -39,6 +40,7 @@ export class FleetActivationService {
   private readonly session = inject(SessionService);
   private readonly document = inject(DOCUMENT);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly conversions = inject(ConversionEventsService);
 
   /** `null` = ainda não perguntamos ao backend para esta empresa. */
   private cached: boolean | null = null;
@@ -74,11 +76,7 @@ export class FleetActivationService {
 
   /** Sonda uma das duas listas do contrato: operacional (sem `sold`) ou só vendidos. */
   private probe(sold: boolean): Observable<boolean> {
-    let params = new HttpParams().set('size', '1');
-    if (sold) params = params.set('sold', 'true');
-    return this.http
-      .get<PagedResponse<unknown>>(`${environment.apiUrl}/vehicles`, { params })
-      .pipe(map((res) => (res.total ?? 0) > 0));
+    return this.total(sold).pipe(map((total) => total > 0));
   }
 
   hasVehicles(): Observable<boolean> {
@@ -112,11 +110,48 @@ export class FleetActivationService {
 
   /** Chamado após o POST de criação — o gate para de interceptar na hora. */
   markHasVehicles(): void {
-    this.cachedFor = this.company();
+    const company = this.company();
+    // Lido ANTES de virar `true`: o backend ja tinha dito "zero carros" para esta empresa.
+    const known = this.cachedFor === company ? this.cached : null;
+    this.cachedFor = company;
     this.cached = true;
+    if (company !== null && known !== true) this.reportFirstVehicle(company, known === false);
     // Aposenta qualquer consulta em voo: a resposta dela é anterior ao POST e
     // gravaria `false` por cima do `true` — o gate voltaria DEPOIS do cadastro.
     this.inFlight$ = null;
+  }
+
+  /**
+   * Conversao `first_vehicle_created` do GA4. Com o "zero" ja conhecido, dispara direto. Sem
+   * ele (pulou o gate, entrou direto no formulario) pergunta ao backend se este e o UNICO
+   * carro da empresa — e so quando o evento sairia mesmo, para nao gastar chamada a toa.
+   * Erro na consulta nao dispara: na duvida, nenhuma conversao falsa.
+   */
+  private reportFirstVehicle(company: string, knownEmpty: boolean): void {
+    // Ja reportado neste aparelho: nem a consulta ao backend e feita.
+    if (this.conversions.firstVehicleAlreadySent(company)) return;
+    if (knownEmpty) {
+      this.conversions.firstVehicleCreated(company);
+      return;
+    }
+    if (!this.conversions.canSend()) return;
+    this.total(false)
+      .pipe(
+        switchMap((operational) => (operational === 1 ? this.total(true) : of(-1))),
+        catchError(() => of(-1)),
+      )
+      .subscribe((sold) => {
+        if (sold === 0) this.conversions.firstVehicleCreated(company);
+      });
+  }
+
+  /** Total de uma das duas listas do contrato (ver `probe`). */
+  private total(sold: boolean): Observable<number> {
+    let params = new HttpParams().set('size', '1');
+    if (sold) params = params.set('sold', 'true');
+    return this.http
+      .get<PagedResponse<unknown>>(`${environment.apiUrl}/vehicles`, { params })
+      .pipe(map((res) => res.total ?? 0));
   }
 
   /**

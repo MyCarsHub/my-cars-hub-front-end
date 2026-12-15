@@ -4,10 +4,11 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FleetActivationService } from './fleet-activation.service';
 import { SessionService } from './session.service';
+import { ConversionEventsService } from './conversion-events.service';
 import { environment } from '../../environments/environment';
 
 /**
@@ -139,5 +140,103 @@ describe('FleetActivationService — pulo por empresa, persistente', () => {
     TestBed.inject(FleetActivationService).skip();
 
     expect(localStorage.length).toBe(0);
+  });
+});
+
+describe('FleetActivationService — conversão first_vehicle_created', () => {
+  const VEHICLES_URL = `${environment.apiUrl}/vehicles`;
+  let httpMock: HttpTestingController;
+  let service: FleetActivationService;
+  let conversions: {
+    firstVehicleCreated: ReturnType<typeof vi.fn>;
+    canSend: ReturnType<typeof vi.fn>;
+    firstVehicleAlreadySent: ReturnType<typeof vi.fn>;
+  };
+
+  const operational = () => (r: { url: string; params: { get: (k: string) => string | null } }) =>
+    r.url === VEHICLES_URL && r.params.get('sold') === null;
+  const sold = () => (r: { url: string; params: { get: (k: string) => string | null } }) =>
+    r.url === VEHICLES_URL && r.params.get('sold') === 'true';
+  const page = (total: number) => ({ content: [], page: 0, size: 1, total });
+
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+    conversions = {
+      firstVehicleCreated: vi.fn(),
+      canSend: vi.fn(() => true),
+      firstVehicleAlreadySent: vi.fn(() => false),
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ConversionEventsService, useValue: conversions },
+      ],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    sessionStorage.clear();
+    TestBed.inject(SessionService).setItem('selectedCompanyId', 'empresa-a');
+    service = TestBed.inject(FleetActivationService);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+    sessionStorage.clear();
+  });
+
+  it('frota sabidamente vazia + POST de criação: dispara UMA vez, sem chamada extra', () => {
+    service.hasVehicles().subscribe();
+    httpMock.expectOne(operational()).flush(page(0));
+    httpMock.expectOne(sold()).flush(page(0));
+
+    service.markHasVehicles();
+    service.markHasVehicles(); // segundo carro: o cache já diz "tem carro"
+
+    expect(conversions.firstVehicleCreated).toHaveBeenCalledTimes(1);
+    expect(conversions.firstVehicleCreated).toHaveBeenCalledWith('empresa-a');
+    httpMock.expectNone(operational());
+  });
+
+  it('frota que já tinha carro não dispara', () => {
+    service.hasVehicles().subscribe();
+    httpMock.expectOne(operational()).flush(page(3));
+
+    service.markHasVehicles();
+
+    expect(conversions.firstVehicleCreated).not.toHaveBeenCalled();
+  });
+
+  it('estado desconhecido: pergunta ao backend e dispara só se este é o ÚNICO carro', () => {
+    service.markHasVehicles();
+    httpMock.expectOne(operational()).flush(page(1));
+    httpMock.expectOne(sold()).flush(page(0));
+
+    expect(conversions.firstVehicleCreated).toHaveBeenCalledTimes(1);
+  });
+
+  it('estado desconhecido com outros carros (ou vendidos) não dispara', () => {
+    service.markHasVehicles();
+    httpMock.expectOne(operational()).flush(page(1));
+    httpMock.expectOne(sold()).flush(page(2));
+
+    expect(conversions.firstVehicleCreated).not.toHaveBeenCalled();
+  });
+
+  it('já enviado neste aparelho: nenhuma consulta ao backend, nenhum disparo', () => {
+    conversions.firstVehicleAlreadySent.mockReturnValue(true);
+
+    service.markHasVehicles();
+
+    httpMock.expectNone(operational());
+    expect(conversions.firstVehicleCreated).not.toHaveBeenCalled();
+  });
+
+  it('sem consentimento (canSend falso) não gasta chamada nem dispara', () => {
+    conversions.canSend.mockReturnValue(false);
+
+    service.markHasVehicles();
+
+    httpMock.expectNone(operational());
+    expect(conversions.firstVehicleCreated).not.toHaveBeenCalled();
   });
 });
