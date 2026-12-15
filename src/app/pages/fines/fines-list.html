@@ -8,7 +8,7 @@
   @if (vehicleIdPrefilter(); as vid) {
     <app-vehicle-fine-lookup-card [vehicleId]="vid" [plate]="vehiclePlate(vid)" (searched)="onLookupSearched()" />
   } @else {
-    <app-fine-lookup-card />
+    <app-fine-lookup-card (searched)="onLookupSearched()" />
   }
   <app-page-card class="block min-w-0" title="Lista">
     <div cardActions>
