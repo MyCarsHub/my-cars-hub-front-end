@@ -13,10 +13,8 @@ import { ADVANCED_QUERY, planTitle } from './fine-lookup-copy';
 import { FineLookupNowRunner } from '../../../services/fine-lookup-now-runner.service';
 import { FineLookupBatchRunner } from '../../../services/fine-lookup-batch-runner.service';
 import { ImpersonationService } from '../../../services/impersonation.service';
-import { FineLookupBatchConfirmSheet } from './fine-lookup-batch-confirm-sheet';
-import { FineLookupBatchProgressSheet } from './fine-lookup-batch-progress-sheet';
-import { PickedCar, carsLabel, foundText } from './fine-lookup-batch-plan';
-import { FineLookupCarPickerSheet } from './fine-lookup-car-picker-sheet';
+import { carsLabel, foundText } from './fine-lookup-batch-plan';
+import { FineLookupNowModal, LookupNowClosed, LookupNowStep } from './fine-lookup-now-modal';
 import { FineLookupRenavamSheet } from './fine-lookup-renavam-sheet';
 import { FineLookupRowCard, LOOKUP_NOW_LOOK, LOOKUP_OUTLINE_LOOK, LOOKUP_TEXT_LINK } from './fine-lookup-row-card';
 import { FineLookupSheet } from './fine-lookup-sheet';
@@ -55,9 +53,7 @@ const NOW_BUTTON = `${LOOKUP_NOW_LOOK} flex-1 @min-[592px]:flex-none`;
     FineLookupSheet,
     FineLookupRenavamSheet,
     FineLookupUsageSheet,
-    FineLookupCarPickerSheet,
-    FineLookupBatchConfirmSheet,
-    FineLookupBatchProgressSheet,
+    FineLookupNowModal,
   ],
   host: { class: 'block empty:hidden' },
   template: `
@@ -83,7 +79,7 @@ const NOW_BUTTON = `${LOOKUP_NOW_LOOK} flex-1 @min-[592px]:flex-none`;
               aria-haspopup="dialog"
               class="inline-flex items-center gap-2 min-h-[44px] text-sm text-fg-muted text-left rounded
                      focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-              (click)="sheet.set('progress')"
+              (click)="openProgress()"
             >
               @if (batchRunner.running()) {
                 <span
@@ -170,35 +166,17 @@ const NOW_BUTTON = `${LOOKUP_NOW_LOOK} flex-1 @min-[592px]:flex-none`;
             />
           }
         }
-        @case ('pick') {
+        @case ('now') {
           @if (usage(); as u) {
-            <app-fine-lookup-car-picker-sheet
-              [missingIds]="missingIds()"
-              [priceCents]="u.manualUnitPriceCents"
-              [platformPaid]="platformPaid()"
-              [blocked]="blocked()"
-              [preselected]="preselected()"
-              (picked)="onPicked($event)"
-              (closed)="onSheetClosed()"
-            />
-          }
-        }
-        @case ('confirm') {
-          @if (usage(); as u) {
-            <app-fine-lookup-batch-confirm-sheet
-              [cars]="cars()"
+            <app-fine-lookup-now-modal
               [usage]="u"
+              [missingIds]="missingIds()"
               [isOwner]="canEdit()"
               [platformPaid]="platformPaid()"
-              (started)="pending.set('progress')"
-              (blocked)="onBlocked($event)"
-              (raiseLimit)="pending.set('advanced')"
-              (closed)="onSheetClosed()"
+              [start]="nowStart()"
+              (closed)="onNowClosed($event)"
             />
           }
-        }
-        @case ('progress') {
-          <app-fine-lookup-batch-progress-sheet (closed)="onProgressClosed()" />
         }
         @case ('renavam') {
           @if (missingRenavam(); as miss) {
@@ -227,20 +205,12 @@ export class FineLookupCard {
 
   protected readonly settings = signal<FineLookupSettings | null>(null);
   protected readonly usage = signal<FineLookupUsage | null>(null);
-  protected readonly sheet = signal<
-    'frequency' | 'usage' | 'renavam' | 'pick' | 'confirm' | 'progress' | null
-  >(null);
+  protected readonly sheet = signal<'frequency' | 'usage' | 'renavam' | 'now' | null>(null);
+  /** Em que passo o modal "Buscar agora" abre: escolher, ou o progresso de um lote em voo. */
+  protected readonly nowStart = signal<LookupNowStep>('pick');
   protected readonly startAdvanced = signal(false);
   /** A folha que abre quando a atual terminar de fechar (uso ↔ frequência com Avançado). */
-  protected readonly pending = signal<
-    'usage' | 'advanced' | 'pick' | 'confirm' | 'progress' | null
-  >(null);
-  /** Os carros escolhidos: a confirmação abre com eles. */
-  protected readonly cars = signal<readonly PickedCar[]>([]);
-  /** Carros que o servidor recusou no último envio (id → código): voltam apagados na escolha. */
-  protected readonly blocked = signal<ReadonlyMap<string, string>>(new Map());
-  /** Depois da recusa, a escolha reabre com o resto marcado. */
-  protected readonly preselected = signal<readonly string[]>([]);
+  protected readonly pending = signal<'usage' | 'advanced' | null>(null);
 
   /** Um lote terminou: a lista de multas relê. */
   readonly searched = output<void>();
@@ -280,7 +250,7 @@ export class FineLookupCard {
   /** "Buscando 4 carros: 2 de 4 prontos · Ver" com a folha de progresso fechada. */
   protected readonly batchLine = computed(() => {
     const b = this.batchRunner.batch();
-    if (!b || this.sheet() === 'progress') return null;
+    if (!b || this.sheet() === 'now') return null;
     const n = this.batchRunner.status()?.total ?? b.cars.length;
     if (this.batchRunner.done()) {
       const found = this.batchRunner.status()?.newFines ?? 0;
@@ -327,31 +297,24 @@ export class FineLookupCard {
 
   /** Com um lote em andamento, "Buscar agora" mostra o lote em vez de abrir outro. */
   protected openLookupNow(): void {
-    if (this.batchRunner.running()) {
-      this.sheet.set('progress');
-      return;
-    }
-    this.blocked.set(new Map());
-    this.preselected.set([]);
-    this.sheet.set('pick');
+    this.nowStart.set(this.batchRunner.running() ? 'progress' : 'pick');
+    this.sheet.set('now');
   }
 
-  /** Lote terminado e visto: some do cartão e da sessão. Em voo ou com erro, a linha fica. */
-  protected onProgressClosed(): void {
-    if (this.batchRunner.done()) this.batchRunner.clear();
-    this.onSheetClosed();
+  /** "Buscando 4 carros · Ver": o modal abre direto no passo 3. */
+  protected openProgress(): void {
+    this.nowStart.set('progress');
+    this.sheet.set('now');
   }
 
-  /** O servidor recusou alguns carros: a escolha volta com eles apagados e o resto marcado. */
-  protected onBlocked(vehicles: ReadonlyMap<string, string>): void {
-    this.blocked.set(vehicles);
-    this.preselected.set(this.cars().filter((c) => !vehicles.has(c.id)).map((c) => c.id));
-    this.pending.set('pick');
-  }
-
-  protected onPicked(cars: readonly PickedCar[]): void {
-    this.cars.set(cars);
-    this.pending.set('confirm');
+  /**
+   * O modal fechou. Lote terminado e visto: some do cartão e da sessão (em voo ou com erro, a
+   * linha fica). "Aumentar o limite": abre a configuração já no limite.
+   */
+  protected onNowClosed(ev: LookupNowClosed): void {
+    if (ev.step === 'progress' && this.batchRunner.done()) this.batchRunner.clear();
+    this.sheet.set(null);
+    if (ev.raiseLimit) this.openFrequency(true);
   }
 
   /** Com um carro só, completar abre direto a edição dele (canvas, prancha 15). */
@@ -374,7 +337,6 @@ export class FineLookupCard {
     this.sheet.set(null);
     if (next === 'usage') this.sheet.set('usage');
     else if (next === 'advanced') this.openFrequency(true);
-    else if (next) this.sheet.set(next);
   }
 
   protected onSaved(next: FineLookupSettings): void {

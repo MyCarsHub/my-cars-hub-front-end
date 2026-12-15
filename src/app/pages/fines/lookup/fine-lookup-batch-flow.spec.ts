@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
@@ -261,7 +261,7 @@ describe('FineLookupCard — Buscar agora em lote', () => {
       expect(q<HTMLInputElement>('[data-car-search]')!.className).toContain('text-base');
     });
 
-    it('marca e desmarca; o botão fixo diz "Buscar N carros · R$ X"', () => {
+    it('marca e desmarca; o botão fixo diz "Continuar com N carros" (o preço vem na confirmação)', () => {
       const { q, check, openPicker } = render();
       openPicker();
       const run = q<HTMLButtonElement>('[data-car-run]')!;
@@ -269,9 +269,9 @@ describe('FineLookupCard — Buscar agora em lote', () => {
       expect(run.disabled).toBe(true);
       expect(run.className).toContain('bg-emerald-700');
       check('v-1');
-      expect(text(run)).toMatch(/^Buscar 1 carro · R\$\s2,90$/);
+      expect(text(run)).toBe('Continuar com 1 carro');
       check('v-5');
-      expect(text(run)).toMatch(/^Buscar 2 carros · R\$\s5,80$/);
+      expect(text(run)).toBe('Continuar com 2 carros');
       expect(text(q('[data-car-count]'))).toBe('2 de 3');
       check('v-1');
       expect(text(q('[data-car-count]'))).toBe('1 de 3');
@@ -288,7 +288,7 @@ describe('FineLookupCard — Buscar agora em lote', () => {
       fixture.detectChanges();
       expect(text(q('[data-car-count]'))).toBe('3 de 3');
       expect(all.checked).toBe(true);
-      expect(text(q('[data-car-run]'))).toMatch(/^Buscar 3 carros · R\$\s8,70$/);
+      expect(text(q('[data-car-run]'))).toBe('Continuar com 3 carros');
       all.click();
       fixture.detectChanges();
       expect(text(q('[data-car-count]'))).toBe('0 de 3');
@@ -354,8 +354,47 @@ describe('FineLookupCard — Buscar agora em lote', () => {
     });
   });
 
+  describe('um modal só, três passos (canvas 15/12, MultRedBuscarAgora)', () => {
+    it('escolher, confirmar e acompanhar trocam dentro da mesma folha', () => {
+      startBody = body([item('v-1', { status: 'RUNNING' })]);
+      const { q, el, settle, openPicker, check } = render();
+      openPicker();
+      const sheets = () => el.querySelectorAll('[data-testid="bottom-sheet"]');
+      expect(sheets().length).toBe(1);
+      const dialog = sheets()[0];
+      expect(text(q('[data-now-step-label]'))).toBe('Passo 1 de 3');
+      expect(el.textContent).toContain('Buscar multas agora');
+      check('v-1');
+      q<HTMLButtonElement>('[data-car-run]')!.click();
+      // Sem esperar a animação de fechar: o passo troca na hora, na mesma folha.
+      (TestBed.inject(ApplicationRef) as ApplicationRef).tick();
+      expect(sheets().length).toBe(1);
+      expect(sheets()[0]).toBe(dialog);
+      expect(text(q('[data-now-step-label]'))).toBe('Passo 2 de 3');
+      expect(q('[data-car-list]')).toBeNull();
+      q<HTMLButtonElement>('[data-batch-run]')!.click();
+      (TestBed.inject(ApplicationRef) as ApplicationRef).tick();
+      expect(sheets()[0]).toBe(dialog);
+      expect(text(q('[data-now-step-label]'))).toBe('Passo 3 de 3');
+      expect(q('[data-batch-progress]')).not.toBeNull();
+      expect(q('[data-batch-later]')).not.toBeNull();
+      settle();
+    });
+
+    it('"Voltar e mudar os carros" volta à escolha com os mesmos carros marcados', () => {
+      const { q, fixture, toConfirm } = render();
+      toConfirm(['v-1', 'v-5']);
+      q<HTMLButtonElement>('[data-batch-back]')!.click();
+      fixture.detectChanges();
+      expect(text(q('[data-now-step-label]'))).toBe('Passo 1 de 3');
+      expect(q<HTMLInputElement>('#fine-lookup-car-v-1')!.checked).toBe(true);
+      expect(q<HTMLInputElement>('#fine-lookup-car-v-5')!.checked).toBe(true);
+      expect(text(q('[data-car-count]'))).toBe('2 de 3');
+    });
+  });
+
   describe('confirmação', () => {
-    it('cabe: título, total grande, uma linha, Cancelar e Buscar; Buscar manda os carros', () => {
+    it('cabe: título, total grande, uma linha, os carros, Buscar e "Voltar e mudar os carros"', () => {
       const { q, el, settle, toConfirm } = render();
       toConfirm(['v-1', 'v-5']);
       expect(q('[data-batch-confirm]')!.getAttribute('data-batch-mode')).toBe('ok');
@@ -363,7 +402,10 @@ describe('FineLookupCard — Buscar agora em lote', () => {
       expect(text(q('[data-batch-total]'))).toMatch(/^R\$\s5,80$/);
       // 50,00 - 8,70 - 5,80
       expect(text(q('[data-batch-line]'))).toMatch(/^Sobra R\$\s35,50 do seu limite este mês$/);
-      expect(text(q('[data-batch-cancel]'))).toBe('Cancelar');
+      expect(text(q('[data-batch-cancel]'))).toBe('Voltar e mudar os carros');
+      const cars = Array.from(el.querySelectorAll('[data-batch-car]')).map((li) => li.getAttribute('data-batch-car'));
+      expect(cars).toEqual(['v-1', 'v-5']);
+      expect(text(q('[data-batch-car="v-1"]'))).toMatch(/R\$\s2,90$/);
       // Canvas 15/12: o botão que confirma a busca é verde, como o "Buscar agora" do cartão.
       expect(q('[data-batch-run]')!.className).toContain('bg-emerald-700');
       expect(q('[data-batch-run]')!.className).not.toContain('bg-primary');
