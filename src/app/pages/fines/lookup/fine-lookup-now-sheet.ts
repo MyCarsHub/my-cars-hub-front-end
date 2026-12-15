@@ -204,7 +204,7 @@ export class FineLookupNowSheet {
   /** Só o dono muda o limite de gasto: o gerente lê a frase, sem o link. */
   readonly isOwner = input(false);
   readonly closed = output<void>();
-  /** "Aumentar o limite": a folha fecha e quem usa abre Avançado. */
+  /** "Aumentar o limite": a folha fecha e quem usa abre "Configurar" no limite. */
   readonly raiseLimit = output<void>();
   /**
    * A busca saiu (com ou sem resposta) com a folha aberta. Quem relê a tela ouve o

@@ -153,7 +153,7 @@ export class FineLookupBatchConfirmSheet {
   readonly started = output<void>();
   /** O servidor recusou carros (id → código): quem usa volta à escolha com eles apagados. */
   readonly blocked = output<ReadonlyMap<string, string>>();
-  /** "Aumentar o limite": quem usa abre Avançado. */
+  /** "Aumentar o limite": quem usa abre "Configurar" no limite. */
   readonly raiseLimit = output<void>();
 
   private readonly footer = viewChild<TemplateRef<unknown>>('footer');

@@ -65,19 +65,26 @@ describe('FineLookupSheet', () => {
     return { fixture, el, radio, save };
   }
 
-  it('três opções; sem a contagem (FEAT-0616), o preço por carro alugado; Avançado fechado', () => {
+  it('uma tela só (canvas 15/12): frequência, limite à vista e sem "Avançado"', () => {
     const { el } = render();
-    expect(el.textContent).toContain('Com que frequência buscar');
-    expect(el.textContent).toContain('Você só paga pelos carros que estiveram alugados no mês.');
+    expect(el.textContent).toContain('Configurar a busca de multas');
+    expect(el.textContent).toContain('Tudo numa tela: quando buscar e quanto pode gastar.');
+    expect(el.querySelector('legend')?.textContent?.trim()).toBe('Com que frequência');
+    expect(el.querySelector('[data-lookup-advanced]')).toBeNull();
+    expect(el.textContent).not.toContain('Avançado');
+    const cap = el.querySelector<HTMLInputElement>('#fine-lookup-cap')!;
+    expect(cap.value).toBe('50,00');
+    expect(el.querySelector('label[for="fine-lookup-cap"]')?.textContent?.trim()).toBe('Limite de gasto por mês');
+    expect(el.querySelector('[data-cap-hint]')?.textContent).toMatch(/^até R\$\s200,00\. Só conta busca cobrada\.$/);
+  });
+
+  it('três opções; sem a contagem (FEAT-0616), o preço por carro alugado', () => {
+    const { el } = render();
     expect(el.querySelector('[data-frequency-option="MONTHLY"]')?.textContent).toContain('Busca grátis, 1 vez por mês');
     expect(el.querySelector('[data-frequency-option="BIWEEKLY"]')?.textContent).toMatch(/R\$\s2,90 por carro alugado no mês/);
     expect(el.querySelector('[data-lookup-estimate]')?.textContent).toContain(
       'E mais uma busca uns 30 dias depois de cada devolução, sem custo.',
     );
-    expect(el.querySelector('[data-lookup-advanced]')?.textContent).toMatch(
-      /Limite de gasto do Buscar agora: R\$\s50,00 por mês/,
-    );
-    expect(el.querySelector('#fine-lookup-cap')).toBeNull();
     expect(el.textContent).not.toMatch(/[Tt]eto|avulsa|SERPRO|limite por carro|rodou/);
   });
 
@@ -88,14 +95,11 @@ describe('FineLookupSheet', () => {
     expect(el.querySelector('[data-lookup-estimate]')?.textContent).toMatch(/Conta feita com os 12 carros alugados em \S+\./);
   });
 
-  it('Avançado: abre o limite já preenchido; salva frequência e limite em centavos', () => {
+  it('limite já preenchido; salva frequência e limite em centavos', () => {
     const { fixture, el, radio, save } = render();
-    el.querySelector<HTMLButtonElement>('[data-lookup-advanced]')!.click();
-    fixture.detectChanges();
     const cap = el.querySelector<HTMLInputElement>('#fine-lookup-cap')!;
     expect(cap.value).toBe('50,00');
     expect(cap.className).toContain('text-base');
-    expect(el.querySelector('[data-cap-hint]')?.textContent).toMatch(/Pode ir até R\$\s200,00\./);
     radio('WEEKLY').click();
     cap.value = '80,00';
     cap.dispatchEvent(new Event('input'));
@@ -104,10 +108,8 @@ describe('FineLookupSheet', () => {
     expect(update).toHaveBeenCalledWith({ frequency: 'WEEKLY', manualCapCents: 8000, dayOfMonth: null, weekday: 1 });
   });
 
-  it('limite acima do máximo não sai do cliente e abre Avançado com a frase', () => {
+  it('limite acima do máximo não sai do cliente; a frase fica no campo', () => {
     const { fixture, el, save } = render();
-    el.querySelector<HTMLButtonElement>('[data-lookup-advanced]')!.click();
-    fixture.detectChanges();
     const cap = el.querySelector<HTMLInputElement>('#fine-lookup-cap')!;
     cap.value = '250,00';
     cap.dispatchEvent(new Event('input'));
@@ -117,7 +119,7 @@ describe('FineLookupSheet', () => {
     expect(el.querySelector('[data-cap-error]')?.textContent).toMatch(/no máximo R\$\s200,00/);
   });
 
-  it('sem mexer em Avançado: reenvia o limite gravado', () => {
+  it('sem mexer no limite: reenvia o gravado', () => {
     const { fixture, radio, save } = render(lookupSettings({ manualCapCents: 8000 }));
     radio('WEEKLY').click();
     fixture.detectChanges();

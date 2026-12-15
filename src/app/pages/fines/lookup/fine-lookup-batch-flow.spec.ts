@@ -440,7 +440,7 @@ describe('FineLookupCard — Buscar agora em lote', () => {
       expect(q('[data-batch-raise]')).not.toBeNull();
     });
 
-    it('limite acabou, dono: Fechar e "Aumentar o limite", que abre Avançado', () => {
+    it('limite acabou, dono: Fechar e "Aumentar o limite", que abre "Configurar" no limite', () => {
       usage = () => of(lookupUsage({ manualSpentCents: 5000 }));
       const { q, el, settle, toConfirm } = render();
       toConfirm(['v-1']);

@@ -31,8 +31,8 @@ const NOW_BUTTON = `${LOOKUP_NOW_LOOK} flex-1 @min-[592px]:flex-none`;
  * (14/12)", `MultVistCelular`/`MultVistComputador`): o cartão de linha neutro com o chip
  * "Ativa", UMA linha de resumo ("Mensal, em todos os carros com RENAVAM · Próxima: 02/01"),
  * o link "<n> carros sem RENAVAM: completar" quando falta, e um botão outline "Editar" que
- * abre a folha de frequência (FEAT-0617), onde moram a última conferência, o gasto do mês,
- * Avançado e a nota de origem; "Ver buscas do mês" leva à folha de uso, só leitura. O gerente
+ * abre "Configurar a busca de multas" (FEAT-0617), onde moram a frequência, o limite, o uso do mês,
+ * a última conferência e a nota de origem; "Ver buscas do mês" leva à folha de uso, só leitura. O gerente
  * troca "Editar" por "Ver", que abre essa mesma folha de uso.
  *
  * Canvas "Frequência e Buscar agora (14/12)", recolorido em "Multas: redesenho (15/12)":
@@ -209,7 +209,7 @@ export class FineLookupCard {
   /** Em que passo o modal "Buscar agora" abre: escolher, ou o progresso de um lote em voo. */
   protected readonly nowStart = signal<LookupNowStep>('pick');
   protected readonly startAdvanced = signal(false);
-  /** A folha que abre quando a atual terminar de fechar (uso ↔ frequência com Avançado). */
+  /** A folha que abre quando a atual terminar de fechar (uso ↔ "Configurar" no limite). */
   protected readonly pending = signal<'usage' | 'advanced' | null>(null);
 
   /** Um lote terminou: a lista de multas relê. */

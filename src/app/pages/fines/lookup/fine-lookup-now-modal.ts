@@ -25,7 +25,7 @@ export type LookupNowStep = 'pick' | 'confirm' | 'progress';
 
 const STEP_NUMBER: Record<LookupNowStep, number> = { pick: 1, confirm: 2, progress: 3 };
 
-/** Qual passo estava na tela quando o modal fechou, e se é para abrir o limite (Avançado). */
+/** Qual passo estava na tela quando o modal fechou, e se é para abrir "Configurar" no limite. */
 export interface LookupNowClosed {
   readonly step: LookupNowStep;
   readonly raiseLimit: boolean;

@@ -187,7 +187,7 @@ describe('VehicleFineLookupCard', () => {
     expect(el.querySelector('[data-vehicle-lookup-change-cap]')).toBeNull();
   });
 
-  it('limite de gasto, dono: a frase e "Mudar o limite" na página Multas, Avançado', () => {
+  it('limite de gasto, dono: a frase e "Mudar o limite" na página Multas, com o foco no limite', () => {
     status = () =>
       of(vehicleStatus({ canLookupNow: false, blockedReason: 'FINES_MANUAL_CAP_REACHED', limitReason: 'SPEND', limitAvailableOn: '2027-01-01' }));
     const { el } = render();
@@ -241,7 +241,7 @@ describe('VehicleFineLookupCard', () => {
     );
   });
 
-  it('limite de gasto na folha, dono: "Aumentar o limite" leva à página Multas com Avançado', () => {
+  it('limite de gasto na folha, dono: "Aumentar o limite" leva à página Multas com o foco no limite', () => {
     lookupNow.mockReturnValue(
       throwError(() => new HttpErrorResponse({ status: 400, error: { message: 'x', code: 'FINES_MANUAL_CAP_REACHED' } })),
     );

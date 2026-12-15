@@ -105,19 +105,22 @@ describe('FineLookupCard', () => {
     expect(render().el.querySelector('[data-lookup-plan]')?.textContent).toContain('Semanal, em todos os carros com RENAVAM');
   });
 
-  it('"Editar" abre a folha de frequência com a última conferência, o gasto do mês, Avançado e a origem', () => {
+  it('"Editar" abre "Configurar" com o limite, o uso do mês, a última conferência e a origem', () => {
     usage = () => of(lookupUsage());
     const { fixture, el } = render();
     el.querySelector<HTMLButtonElement>('[data-lookup-frequency]')!.click();
     fixture.detectChanges();
     const sheet = el.querySelector('app-fine-lookup-sheet')!;
     expect(sheet).not.toBeNull();
-    expect(sheet.querySelector('[data-lookup-last]')?.textContent).toMatch(/Última conferência\s*25 carros · 1 multa nova\s*02\/12/);
+    expect(sheet.querySelector('[data-lookup-last]')?.textContent).toMatch(/Última conferência 02\/12 · 25 carros · 1 multa nova/);
     expect(sheet.querySelector('[data-lookup-spend]')?.textContent).toMatch(
-      /Gasto com buscas em dezembro\s*3 buscas com Buscar agora\s*R\$\s8,70 de R\$\s50,00/,
+      /Usado em dezembro\s*R\$\s8,70 de R\$\s50,00\s*3 buscas com Buscar agora/,
     );
+    const meter = sheet.querySelector('[data-lookup-spend] [role="meter"]')!;
+    expect(meter.getAttribute('aria-valuenow')).toBe('870');
+    expect(meter.getAttribute('aria-valuemax')).toBe('5000');
     expect(sheet.querySelector('[data-spend-chip]')).toBeNull();
-    expect(sheet.textContent).toContain('Avançado');
+    expect(sheet.querySelector('#fine-lookup-cap')).not.toBeNull();
     expect(sheet.querySelector('[data-lookup-source]')?.textContent).toContain(
       'Multas do sistema nacional. Multa de prefeitura pode demorar alguns dias.',
     );
@@ -172,7 +175,7 @@ describe('FineLookupCard', () => {
     expect(el.querySelector('button')).toBeNull();
   });
 
-  it('dono: "Ver buscas do mês" na folha fecha a frequência e abre a de uso; "Mudar o limite" volta com Avançado', () => {
+  it('dono: "Ver buscas do mês" fecha "Configurar" e abre a de uso; "Mudar o limite" volta com o foco no limite', () => {
     usage = () => of(lookupUsage());
     const { fixture, el } = render();
     el.querySelector<HTMLButtonElement>('[data-lookup-frequency]')!.click();
@@ -190,7 +193,7 @@ describe('FineLookupCard', () => {
     vi.advanceTimersByTime(400);
     fixture.detectChanges();
     expect(el.querySelector('app-fine-lookup-sheet')).not.toBeNull();
-    expect(el.querySelector('#fine-lookup-cap')).not.toBeNull();
+    expect(el.querySelector('#fine-lookup-cap')?.hasAttribute('data-autofocus')).toBe(true);
   });
 
   it('ícone verde com a busca ativa', () => {
@@ -203,11 +206,11 @@ describe('FineLookupCard', () => {
     expect(render().el.querySelector('app-fine-lookup-sheet')).toBeNull();
   });
 
-  it('"?limite=avancado" (Mudar o limite do carro) abre a folha com Avançado aberto para o dono', () => {
+  it('"?limite=avancado" (Mudar o limite do carro) abre "Configurar" com o foco no limite para o dono', () => {
     query = { limite: 'avancado' };
     const { el } = render();
     expect(el.querySelector('app-fine-lookup-sheet')).not.toBeNull();
-    expect(el.querySelector('#fine-lookup-cap')).not.toBeNull();
+    expect(el.querySelector('#fine-lookup-cap')?.hasAttribute('data-autofocus')).toBe(true);
   });
 
   it('desligada na plataforma: o cartão some para todos (decisão do dono: sem estado "Desligada")', () => {
