@@ -101,6 +101,30 @@ describe('VehicleForm — server field errors', () => {
     expect((create.mock.calls[0][0] as { hodometer: number }).hodometer).toBe(30_000);
   });
 
+  it('#14 (auditoria 15/12) — hodômetro opcional: vazio salva e vai null; anos sem padrão', () => {
+    const input = fixture.nativeElement.querySelector('#veiculo-hodometer') as HTMLInputElement;
+    expect(input.hasAttribute('aria-required')).toBe(false);
+    const form = (fixture.componentInstance as unknown as {
+      form: { patchValue: (v: unknown) => void; getRawValue: () => Record<string, unknown> };
+    }).form;
+    expect(form.getRawValue()['yearManufacture']).toBeNull();
+    expect(form.getRawValue()['yearModel']).toBeNull();
+    const year = fixture.nativeElement.querySelector('#veiculo-year-model') as HTMLInputElement;
+    expect(year.type).toBe('text');
+    expect(year.getAttribute('inputmode')).toBe('numeric');
+    const plate = fixture.nativeElement.querySelector('#veiculo-plate') as HTMLInputElement;
+    expect(plate.getAttribute('autocomplete')).toBe('off');
+
+    create.mockReturnValue(NEVER);
+    form.patchValue({ plate: 'ABC1D23', brand: 'Fiat', model: 'Mobi', yearManufacture: '2022', yearModel: '2023' });
+    submit();
+    expect(create).toHaveBeenCalled();
+    const body = create.mock.calls[0][0] as { hodometer: number | null; yearManufacture: number; yearModel: number };
+    expect(body.hodometer).toBeNull();
+    expect(body.yearManufacture).toBe(2022);
+    expect(body.yearModel).toBe(2023);
+  });
+
   it('renders a duplicate-plate 409 under the plate field, not as a banner or toast', () => {
     const error = new HttpErrorResponse({
       status: 409,

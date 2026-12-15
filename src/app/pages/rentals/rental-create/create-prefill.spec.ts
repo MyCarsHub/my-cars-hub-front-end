@@ -94,6 +94,17 @@ describe('create-prefill — o que o Novo aluguel já traz escolhido (auditoria 
       expect(form.controls.initialKm.value).toBe('50.000');
     });
 
+    it('carro sem hodômetro (opcional) ou com 0: o km não é preenchido (#14)', () => {
+      getOne.mockImplementation((id: string) =>
+        of({ id, hodometer: id === 'v-1' ? null : 0 } as unknown as Vehicle),
+      );
+      const { form } = setup();
+      form.controls.vehicleId.setValue('v-1');
+      expect(form.controls.initialKm.value).toBe('');
+      form.controls.vehicleId.setValue('v-2');
+      expect(form.controls.initialKm.value).toBe('');
+    });
+
     it('erro ao ler o carro: o campo fica como está, para digitar', () => {
       getOne.mockReturnValue(throwError(() => new Error('500')));
       const { form } = setup();

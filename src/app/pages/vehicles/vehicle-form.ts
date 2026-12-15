@@ -602,7 +602,7 @@ export class VehicleForm implements OnInit {
       chassis: ['', [this.unlessStored(() => this.storedChassis, CHASSIS_PATTERN)]],
       // N4 (23/11) — texto com ponto de milhar, como o km do aluguel ("45.000"); sem o "0"
       // inicial que virava "030000". O payload leva o número (`intOf`, a mesma leitura).
-      hodometer: ['', [Validators.required, Validators.pattern(/^(\d+|\d{1,3}(\.\d{3})+)$/)]],
+      hodometer: ['', [Validators.pattern(/^(\d+|\d{1,3}(\.\d{3})+)$/)]],
       licensingExpiration: [''],
       renavam: ['', [this.unlessStored(() => this.storedRenavam, RENAVAM_PATTERN)]],
       color: [''],
@@ -1434,7 +1434,7 @@ export class VehicleForm implements OnInit {
       model: raw.model.trim(),
       yearManufacture: Number(raw.yearManufacture),
       yearModel: Number(raw.yearModel),
-      hodometer: intOf(raw.hodometer) ?? 0,
+      hodometer: intOf(raw.hodometer),
       licensingExpiration: raw.licensingExpiration || null,
       color: raw.color?.trim() || null,
       purchaseDate: raw.purchaseDate || null,

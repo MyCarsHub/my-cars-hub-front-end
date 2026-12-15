@@ -349,7 +349,7 @@ export class DriverForm implements OnInit {
   protected readonly form = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(180)]],
     // Optional when registering AND editing (trava no aluguel, review 08/12 M4).
-    rg: ['', [Validators.maxLength(10)]],
+    rg: ['', [Validators.maxLength(15)]],
     nationality: ['', [Validators.maxLength(MAX_NATIONALITY_LENGTH)]],
     maritalStatus: ['' as MaritalStatus | '', []],
     document: this.fb.nonNullable.group({
@@ -671,15 +671,16 @@ export class DriverForm implements OnInit {
   }
 
   protected onRgInput(event: Event): void {
-    const raw = (event.target as HTMLInputElement).value.replace(/\D/g, '').slice(0, 10);
+    const raw = (event.target as HTMLInputElement).value.replace(/\D/g, '').slice(0, 15);
     this.form.controls.rg.setValue(raw);
     this.form.controls.rg.markAsTouched();
     this.rgDisplay.set(this.formatRg(raw));
   }
 
   private formatRg(digits: string): string {
-    const d = digits.slice(0, 10);
-    if (d.length === 0) return '';
+    const d = digits.slice(0, 15);
+    // Até 10 dígitos, a máscara 00.000.000-00; RG maior (alguns estados, até 15) fica cru.
+    if (d.length === 0 || d.length > 10) return d;
     if (d.length <= 2) return d;
     if (d.length <= 5) return `${d.slice(0, 2)}.${d.slice(2)}`;
     if (d.length <= 8) return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5)}`;
@@ -713,7 +714,7 @@ export class DriverForm implements OnInit {
         const phoneDigits = (driver.contact.phone ?? '').replace(/\D/g, '').slice(0, 11);
         const licenseRaw = (driver.licenseNumber ?? '').toUpperCase().slice(0, 11);
         const documentRaw = (driver.document.value ?? '').toUpperCase().slice(0, 14);
-        const rgDigits = (driver.rg ?? '').replace(/\D/g, '').slice(0, 10);
+        const rgDigits = (driver.rg ?? '').replace(/\D/g, '').slice(0, 15);
         this.phoneDisplay.set(this.formatPhone(phoneDigits));
         this.licenseDisplay.set(licenseRaw);
         this.documentDisplay.set(documentRaw);

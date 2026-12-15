@@ -76,7 +76,7 @@ describe('DriverForm — RG mask', () => {
     expect(component.form.get('rg')?.value).toBe('123456789');
   });
 
-  it('strips non-digits from pasted input and truncates at 10', () => {
+  it('strips non-digits from pasted input and truncates at 15 (masked up to 10)', () => {
     configure(null);
     const fixture = TestBed.createComponent(DriverForm);
     fixture.detectChanges();
@@ -91,8 +91,16 @@ describe('DriverForm — RG mask', () => {
     input.value = '12.345.678-9AB99';
     component.onRgInput({ target: input } as unknown as Event);
 
-    expect(component.form.get('rg')?.value).toBe('1234567899');
+    expect(component.form.get('rg')?.value).toBe('12345678999');
+    expect(component.rgDisplay()).toBe('12345678999');
+
+    input.value = '12.345.678-99';
+    component.onRgInput({ target: input } as unknown as Event);
     expect(component.rgDisplay()).toBe('12.345.678-99');
+
+    input.value = '1234567890123456789';
+    component.onRgInput({ target: input } as unknown as Event);
+    expect(component.form.get('rg')?.value).toBe('123456789012345');
   });
 
   it('formats display when loading an existing driver whose rg is digits-only', () => {

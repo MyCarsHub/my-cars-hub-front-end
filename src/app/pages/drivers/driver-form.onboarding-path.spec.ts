@@ -111,6 +111,16 @@ describe('DriverForm — caminho até o 1º aluguel', () => {
       expect(byId('motorista-phone').getAttribute('autocomplete')).toBe('off');
     });
 
+    it('#14 RG aceita até 15 dígitos (o limite do back); até 10 segue a máscara', async () => {
+      const rg = byId<HTMLInputElement>('motorista-rg');
+      expect(rg.getAttribute('maxlength')).toBe('15');
+      await type(rg, '123456789');
+      expect(rg.value).toBe('12.345.678-9');
+      await type(rg, '1234567890123456');
+      expect(rg.value).toBe('123456789012345');
+      expect(dom().querySelector('#motorista-rg-error')).toBeNull();
+    });
+
     it('mensagem de campo vazio diz o que falta, não o formato', async () => {
       const email = labelled('E-mail');
       await type(email, 'x');

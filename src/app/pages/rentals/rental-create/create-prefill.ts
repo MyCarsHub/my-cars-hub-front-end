@@ -74,7 +74,8 @@ export function followVehicleOdometer(form: CreateForm, apply: (fn: () => void) 
       takeUntilDestroyed(destroyRef),
     )
     .subscribe((hodometer) => {
-      if (hodometer === null || hodometer === undefined || hodometer < 0) return;
+      // Hodômetro opcional (auditoria 15/12, #14): vazio ou 0 não preenche nada.
+      if (hodometer === null || hodometer === undefined || hodometer <= 0) return;
       const km = form.controls.initialKm;
       if (km.value.trim() !== '' && km.value !== lastAuto) return;
       const raw = String(Math.trunc(hodometer));
