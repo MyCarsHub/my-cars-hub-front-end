@@ -59,7 +59,7 @@ export function rowActions(row: ExtraChargeRow, canOperate: boolean): ExtraCharg
   return ACTION_ORDER.filter((action) => row.actions.includes(action));
 }
 
-/** "4 × R$ 3,90". */
+/** "<quantidade> × <preço unitário>": `quantity` e `unitCents` da linha, como a API manda. */
 export function quantityLine(row: ExtraChargeRow): string {
   return `${row.quantity} × ${formatBrl(row.unitCents)}`;
 }

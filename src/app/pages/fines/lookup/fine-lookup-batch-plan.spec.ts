@@ -10,7 +10,7 @@ const car = (id: string, lastRunDate: string | null): PickedCar => ({
 
 const base = {
   count: 3,
-  priceCents: 290,
+  priceCents: 390,
   spentCents: 1450,
   capCents: 5000,
   isOwner: true,
@@ -35,14 +35,14 @@ describe('fine-lookup-batch-plan', () => {
   it('cabe: "Sobra R$ Y" e Buscar todos', () => {
     const v = batchConfirm(base);
     expect(v.mode).toBe('ok');
-    expect(plain(v.total)).toBe('R$ 8,70');
-    expect(plain(v.line)).toBe('Sobra R$ 26,80 do seu limite este mês');
+    expect(plain(v.total)).toBe('R$ 11,70');
+    expect(plain(v.line)).toBe('Sobra R$ 23,80 do seu limite este mês');
     expect(v.runCount).toBe(3);
     expect(v.runLabel).toBe('Buscar');
   });
 
   it('passa: "Buscar só N"', () => {
-    const v = batchConfirm({ ...base, spentCents: 4420 });
+    const v = batchConfirm({ ...base, spentCents: 4100 });
     expect(v.mode).toBe('over');
     expect(v.runCount).toBe(2);
     expect(v.runLabel).toBe('Buscar só 2');

@@ -79,7 +79,7 @@ describe('FineLookupCard', () => {
     expect(el.querySelector('h2')?.textContent).toContain('Busca de multas');
     expect(el.querySelector('[data-lookup-state]')?.textContent?.trim()).toBe('Ativa');
     expect(el.querySelector('[data-lookup-plan]')?.textContent?.trim()).toBe(
-      'Mensal, em todos os carros com RENAVAM · Próxima: 02/01',
+      'Mensal, nos carros alugados no mês · Próxima: 02/01',
     );
     const edit = el.querySelector<HTMLButtonElement>('[data-lookup-frequency]');
     expect(edit?.textContent?.trim()).toBe('Editar');
@@ -102,7 +102,7 @@ describe('FineLookupCard', () => {
 
   it('frequência paga: o resumo diz a que o job aplica', () => {
     get = () => of(lookupSettings({ frequency: 'WEEKLY', effectiveFrequency: 'WEEKLY' }));
-    expect(render().el.querySelector('[data-lookup-plan]')?.textContent).toContain('Semanal, em todos os carros com RENAVAM');
+    expect(render().el.querySelector('[data-lookup-plan]')?.textContent).toContain('Semanal, nos carros alugados no mês');
   });
 
   it('"Editar" abre "Configurar" com o limite, o uso do mês, a última conferência e a origem', () => {
@@ -114,10 +114,10 @@ describe('FineLookupCard', () => {
     expect(sheet).not.toBeNull();
     expect(sheet.querySelector('[data-lookup-last]')?.textContent).toMatch(/Última conferência 02\/12 · 25 carros · 1 multa nova/);
     expect(sheet.querySelector('[data-lookup-spend]')?.textContent).toMatch(
-      /Usado em dezembro\s*R\$\s8,70 de R\$\s50,00\s*3 buscas com Buscar agora/,
+      /Usado em dezembro\s*R\$\s11,70 de R\$\s50,00\s*3 buscas com Buscar agora/,
     );
     const meter = sheet.querySelector('[data-lookup-spend] [role="meter"]')!;
-    expect(meter.getAttribute('aria-valuenow')).toBe('870');
+    expect(meter.getAttribute('aria-valuenow')).toBe('1170');
     expect(meter.getAttribute('aria-valuemax')).toBe('5000');
     expect(sheet.querySelector('[data-spend-chip]')).toBeNull();
     expect(sheet.querySelector('#fine-lookup-cap')).not.toBeNull();
@@ -137,13 +137,13 @@ describe('FineLookupCard', () => {
   });
 
   it('limite atingido: chip "Limite atingido" e "Volta em 01/01" na folha', () => {
-    usage = () => of(lookupUsage({ manualSpentCents: 4930 }));
+    usage = () => of(lookupUsage({ manualSpentCents: 4680 }));
     const { fixture, el } = render();
     el.querySelector<HTMLButtonElement>('[data-lookup-frequency]')!.click();
     fixture.detectChanges();
     const row = el.querySelector('[data-lookup-spend]');
-    expect(row?.textContent).toMatch(/17 buscas com Buscar agora · Volta em 01\/01/);
-    expect(row?.textContent).toMatch(/R\$\s49,30 de R\$\s50,00/);
+    expect(row?.textContent).toMatch(/12 buscas com Buscar agora · Volta em 01\/01/);
+    expect(row?.textContent).toMatch(/R\$\s46,80 de R\$\s50,00/);
     expect(row?.querySelector('[data-spend-chip]')?.textContent).toContain('Limite atingido');
   });
 
@@ -224,7 +224,7 @@ describe('FineLookupCard', () => {
     usage = () => throwError(() => new Error('500'));
     const { el } = render();
     expect(el.querySelector('[data-fine-lookup-card]')).not.toBeNull();
-    expect(el.querySelector('[data-lookup-plan]')?.textContent?.trim()).toBe('Mensal, em todos os carros com RENAVAM');
+    expect(el.querySelector('[data-lookup-plan]')?.textContent?.trim()).toBe('Mensal, nos carros alugados no mês');
     get = () => throwError(() => new Error('500'));
     expect(render().el.querySelector('[data-fine-lookup-card]')).toBeNull();
   });

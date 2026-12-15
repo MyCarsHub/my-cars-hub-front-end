@@ -10,8 +10,8 @@ const LINES: ChargeLine[] = [
     kind: 'FINES_FREQUENCY_BIWEEKLY',
     label: null,
     quantity: 12,
-    unitCents: 290,
-    amountCents: 3480,
+    unitCents: 1290,
+    amountCents: 15480,
   },
   { kind: 'DISCOUNT', label: 'Desconto', quantity: null, unitCents: null, amountCents: -1000 },
 ];
@@ -33,7 +33,7 @@ const summary = (
       contactOnly: false,
     },
     usage: { vehicles: 3, vehicleLimit: 25 },
-    currentPeriodEnd: '2027-01-10T12:00:00',
+    currentPeriodEnd: '2027-02-10T12:00:00',
     whatYouPay: { lines, totalCents, paidExtras: { available: true, unavailableReason: null } },
     ...over,
   }) as unknown as BillingSummary;
@@ -49,18 +49,26 @@ describe('BillingWhatYouPay (FEAT-0598)', () => {
   };
 
   it('lists every line and the next charge total', () => {
-    const el = render(summary(LINES, 12480));
+    const el = render(summary(LINES, 24480));
     expect(el.querySelector('h2')?.textContent?.trim()).toBe('O que você paga');
     const lines = Array.from(el.querySelectorAll('[data-testid=wyp-line]'));
     expect(lines).toHaveLength(3);
     expect(lines[0].textContent).toContain('Plano Pro');
     expect(lines[2].textContent).toContain('− R$ 10,00');
+    expect(el.querySelector('[data-testid=wyp-total]')?.textContent?.trim()).toBe('R$ 244,80');
+    expect(el.textContent).toContain('Próxima cobrança · 10/02/2027');
+  });
+
+  it('December usage (next charge 10/01/2027): the old biweekly price the server still sends', () => {
+    const december: ChargeLine[] = [LINES[0], { ...LINES[1], unitCents: 290, amountCents: 3480 }];
+    const el = render(summary(december, 12480, { currentPeriodEnd: '2027-01-10T12:00:00' }));
+    expect(el.querySelectorAll('[data-testid=wyp-line]')[1].textContent).toMatch(/R\$\s2,90/);
     expect(el.querySelector('[data-testid=wyp-total]')?.textContent?.trim()).toBe('R$ 124,80');
     expect(el.textContent).toContain('Próxima cobrança · 10/01/2027');
   });
 
   it('the fines line is a link to the Fines page; the plan line is not', () => {
-    const el = render(summary(LINES, 12480));
+    const el = render(summary(LINES, 24480));
     const links = Array.from(el.querySelectorAll<HTMLAnchorElement>('a[data-testid=wyp-line]'));
     expect(links.map((a) => a.getAttribute('href'))).toEqual(['/multas']);
   });
@@ -78,7 +86,7 @@ describe('BillingWhatYouPay (FEAT-0598)', () => {
   it('cancelling: "Sem próxima cobrança · termina em …" and no amount', () => {
     const el = render(summary(LINES, null, { cancelAtPeriodEnd: true }));
     expect(el.querySelector('[data-testid=wyp-total-label]')?.textContent?.trim()).toBe(
-      'Sem próxima cobrança · termina em 10/01/2027',
+      'Sem próxima cobrança · termina em 10/02/2027',
     );
     expect(el.querySelector('[data-testid=wyp-total]')).toBeNull();
   });
