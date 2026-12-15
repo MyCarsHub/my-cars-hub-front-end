@@ -48,7 +48,7 @@ export function frequencyHint(
   settings: FineLookupSettings,
   rentedLastMonth: number | null,
 ): string {
-  if (frequency === 'MONTHLY') return 'Busca grátis, 1 vez por mês';
+  if (frequency === 'MONTHLY') return 'Busca grátis, 1 vez por mês, nos carros alugados no mês';
   const cents = settings.priceCents[frequency];
   if (cents == null) return 'Extra por carro alugado no mês';
   if (rentedLastMonth === null) return `${brlFromCents(cents)} por carro alugado no mês`;
@@ -63,11 +63,12 @@ export function estimateNote(rentedLastMonth: number | null, lastMonthName: stri
 }
 
 /**
- * Linha 1 do cartão: "Mensal, todo dia 2, em todos os carros com RENAVAM". Vale a que o job
- * aplica; o "quando" entra quando o servidor já o tem (`fine-lookup-schedule.ts`).
+ * Linha 1 do cartão: "Mensal, todo dia 2, nos carros alugados no mês". Vale a que o job
+ * aplica; o "quando" entra quando o servidor já o tem (`fine-lookup-schedule.ts`). A busca
+ * agendada só confere o carro que rodou no mês (a regra `RAN_VEHICLES` do backend).
  */
 export function planTitle(settings: FineLookupSettings): string {
-  return `${scheduleName(settings)}, em todos os carros com RENAVAM`;
+  return `${scheduleName(settings)}, nos carros alugados no mês`;
 }
 
 /**

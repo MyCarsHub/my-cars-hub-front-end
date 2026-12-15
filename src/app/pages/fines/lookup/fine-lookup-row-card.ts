@@ -14,7 +14,10 @@ const LOOKUP_SHEET_BUTTON =
   'inline-flex items-center justify-center min-h-[48px] px-5 rounded-xl text-[15px] font-semibold ' +
   'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 disabled:opacity-60';
 
-/** O botão laranja do rodapé das folhas da busca ("Buscar", "Buscar 3 carros · R$ 8,70"). */
+/**
+ * O botão laranja do rodapé das folhas da busca ("Buscar", "Buscar 3 carros · <total>", o total
+ * pelo preço do servidor).
+ */
 export const LOOKUP_SHEET_PRIMARY = `${LOOKUP_SHEET_BUTTON} bg-primary-500 hover:bg-primary-600 text-white`;
 
 /**

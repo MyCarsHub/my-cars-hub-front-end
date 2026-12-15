@@ -42,7 +42,7 @@ const BTN =
   'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 disabled:opacity-60';
 const BTN_PRIMARY = `${BTN} bg-primary-500 hover:bg-primary-600 text-white`;
 const BTN_SECONDARY = `${BTN} border border-edge text-fg-soft hover:bg-surface-muted`;
-/** Canvas "Multas: redesenho (15/12)": "Buscar por R$ 2,90" é verde, como o botão que abriu. */
+/** Canvas "Multas: redesenho (15/12)": "Buscar por <preço do servidor>" é verde, como o botão que abriu. */
 const BTN_CONFIRM = `${BTN} bg-emerald-700 hover:bg-emerald-800 text-white`;
 
 /**

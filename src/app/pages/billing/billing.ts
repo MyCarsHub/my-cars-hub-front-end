@@ -1820,7 +1820,7 @@ export class Billing implements OnInit, OnDestroy {
     };
   });
 
-  /** "Plano R$ 100,00 + extras R$ 43,50 − desconto R$ 10,00" sob o valor da próxima cobrança. */
+  /** "Plano <valor> + extras <soma> − desconto <valor>" sob o valor da próxima cobrança. */
   protected readonly heroBreakdown = computed(() => (this.owing() ? null : heroBreakdown(this.summary())));
   /** Extra na conta e o Stripe sem total: o topo diz "A confirmar", como o card. */
   protected readonly heroPending = computed(() => !this.owing() && totalPending(this.summary()));

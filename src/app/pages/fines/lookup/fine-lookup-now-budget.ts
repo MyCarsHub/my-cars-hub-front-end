@@ -14,9 +14,9 @@ export interface NowBudget {
   readonly state: NowBudgetState;
   /** "dezembro". */
   readonly month: string;
-  /** "R$ 2,90 de R$ 50,00". */
+  /** "<gasto> de <limite>": `manualSpentCents` de `manualCapCents`, em reais. */
   readonly spentOf: string;
-  /** "R$ 47,10": o que ainda cabe no mês. */
+  /** O que ainda cabe no mês: o limite menos o gasto. */
   readonly left: string;
   readonly cap: string;
   /** 0 a 100, a barra do gasto. */

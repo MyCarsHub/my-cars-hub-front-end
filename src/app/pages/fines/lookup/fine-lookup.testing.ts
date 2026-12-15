@@ -15,7 +15,7 @@ export function lookupSettings(over: Partial<FineLookupSettings> = {}): FineLook
     paidFrequenciesAvailable: true,
     unavailableReason: null,
     lookupEnabled: true,
-    priceCents: { BIWEEKLY: 290, WEEKLY: 390, MANUAL: 290 },
+    priceCents: { BIWEEKLY: 1290, WEEKLY: 1890, MANUAL: 390 },
     dayOfMonth: null,
     weekday: null,
     nextRunDate: null,
@@ -38,17 +38,17 @@ export function lookupRun(over: Partial<FineLookupRun> = {}): FineLookupRun {
   };
 }
 
-/** Uso do mês (FEAT-0617): dezembro, R$ 8,70 de R$ 50,00, 3 buscas. */
+/** Uso do mês (FEAT-0617): dezembro, 3 buscas avulsas ao preço de `manualUnitPriceCents`, limite de R$ 50,00. */
 export function lookupUsage(over: Partial<FineLookupUsage> = {}): FineLookupUsage {
   return {
     month: '2026-12',
     lookupEnabled: true,
     manualAvailable: true,
     unavailableReason: null,
-    manualUnitPriceCents: 290,
+    manualUnitPriceCents: 390,
     manualCapCents: 5000,
-    manualSpentCents: 870,
-    manualBilledCents: 870,
+    manualSpentCents: 1170,
+    manualBilledCents: 1170,
     manualLookups: 4,
     capWarningThresholdCents: 4000,
     capWarningSent: false,
@@ -69,7 +69,7 @@ export function vehicleStatus(over: Partial<FineLookupVehicleStatus> = {}): Fine
     lastRun: lookupRun(),
     manualLookupsThisMonth: 2,
     manualLimit: 5,
-    priceCents: 290,
+    priceCents: 390,
     canLookupNow: true,
     blockedReason: null,
     limitReason: null,

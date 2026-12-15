@@ -33,7 +33,7 @@ export interface ChargeRow {
 }
 
 export interface ChargeTotal {
-  /** "R$ 133,50", "A confirmar", ou nulo quando não há próxima cobrança. */
+  /** O `totalCents` do servidor em reais, "A confirmar", ou nulo quando não há próxima cobrança. */
   amount: string | null;
   /** "Próxima cobrança · 10/01/2027" ou "Sem próxima cobrança · termina em 10/01/2027". */
   label: string;
@@ -230,7 +230,8 @@ export function chargeTotal(sum: BillingSummary | null): ChargeTotal | null {
 }
 
 /**
- * "Plano R$ 100,00 + extras R$ 43,50 − desconto R$ 10,00": a conta do valor grande do topo. `null`
+ * "Plano <valor> + extras <soma dos extras> − desconto <valor>", dos `amountCents` das linhas:
+ * a conta do valor grande do topo. `null`
  * quando a cobrança é só o plano (nada a explicar) ou quando o total não veio.
  */
 export function heroBreakdown(sum: BillingSummary | null): string | null {
