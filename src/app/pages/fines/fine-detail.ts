@@ -46,6 +46,9 @@ import {
  * Excluir); cartões Valor / quem paga / Pontos; Resumo, Próximo passo, Histórico e Origem.
  * No celular o Próximo passo vem primeiro, depois o Histórico.
  */
+/** `?acao=cobrar` numa multa que já tem cobrança viva ao motorista. */
+export const FINE_CHARGE_EXISTS = 'Já existe uma cobrança para esta multa.';
+
 @Component({
   selector: 'app-fine-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -180,7 +183,9 @@ export class FineDetail implements OnInit {
     if (action === q.charge && f.status === 'PENDING') {
       const kind = driverChargeRow(f).kind;
       if (kind === 'offer' || kind === 'ended') this.responsibilitySheet.set('charge');
-      else if (kind !== 'charged') this.responsibilitySheet.set('pick');
+      // O ⋮ da lista não sabe da cobrança (o item não a traz): avisa em vez de abrir outra.
+      else if (kind === 'charged') this.notifications.info(FINE_CHARGE_EXISTS);
+      else this.responsibilitySheet.set('pick');
     } else if (action === q.paid && this.canMarkAsPaid()) {
       this.openPay();
     }

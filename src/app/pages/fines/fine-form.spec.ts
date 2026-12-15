@@ -254,6 +254,33 @@ describe('FineForm — pontos preenchidos pela gravidade (FIX-0437)', () => {
 
     expect(sentPoints()).toBe(0);
   });
+
+  /** Trocar a gravidade no select: o `(change)` do campo "Gravidade e pontos". */
+  function changeSeverity(severity: string): void {
+    const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
+      'select[formControlName="severity"]',
+    )!;
+    select.value = select.querySelector<HTMLOptionElement>(`option[value="${severity}"]`)!.value;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  }
+
+  it('trocar a gravidade NAO apaga pontos gravados a mao', () => {
+    fill({ points: 2 });
+    changeSeverity('GRAVISSIMA');
+    submit();
+
+    expect(sentPoints()).toBe(2);
+  });
+
+  it('trocar a gravidade troca os pontos ainda automaticos (vazios ou os da anterior)', () => {
+    fill();
+    changeSeverity('GRAVE');
+    changeSeverity('GRAVISSIMA');
+    submit();
+
+    expect(sentPoints()).toBe(7);
+  });
 });
 
 /**

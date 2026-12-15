@@ -157,13 +157,18 @@ export class FineLookupNowModal implements OnInit {
     this.sheet().requestClose(true);
   }
 
-  /** Troca o passo e põe o foco no primeiro controle dele (o de antes saiu da tela). */
+  /** Troca o passo e põe o foco nele (o de antes saiu da tela). */
   protected go(step: LookupNowStep): void {
     this.step.set(step);
     afterNextRender(
       () => {
+        // Os passos 2 e 3 têm as ações no rodapé da folha: o foco vai para o painel
+        // (`tabindex="-1"`), senão cairia no body. No passo 1, para a busca.
         const panel = this.host.nativeElement.querySelector<HTMLElement>(`[data-lookup-step="${step}"]`);
-        const target = panel?.querySelector<HTMLElement>('input:not([disabled]), button:not([disabled])');
+        const target =
+          step === 'pick'
+            ? panel?.querySelector<HTMLElement>('input:not([disabled]), button:not([disabled])')
+            : null;
         (target ?? panel)?.focus({ preventScroll: true });
       },
       { injector: this.injector },

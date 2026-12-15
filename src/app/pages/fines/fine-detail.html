@@ -147,8 +147,8 @@
         Cancelar
       </button>
       <button type="button" data-action="confirm-pay" (click)="confirmPay()" [disabled]="paying()"
-        class="press press-soft w-full lg:w-auto min-h-12 px-5 rounded-xl text-[15px] font-semibold bg-emerald-600 text-white
-               hover:bg-emerald-700 disabled:opacity-60
+        class="press press-soft w-full lg:w-auto min-h-12 px-5 rounded-xl text-[15px] font-semibold bg-emerald-700 text-white
+               hover:bg-emerald-800 disabled:opacity-60
                focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2">
         {{ paying() ? 'Salvando…' : 'Confirmar' }}
       </button>

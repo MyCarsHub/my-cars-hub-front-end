@@ -36,7 +36,7 @@ interface ProgressRow {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [StatusChip, FineLookupPlate],
   template: `
-      <div class="flex flex-col gap-4" data-lookup-step="progress" data-batch-progress>
+      <div class="flex flex-col gap-4 outline-none" data-lookup-step="progress" tabindex="-1" data-batch-progress>
         <p class="m-0 -mt-2 text-[15px] leading-normal text-fg-muted" role="status" data-batch-sub>
           {{ sub() }}
         </p>

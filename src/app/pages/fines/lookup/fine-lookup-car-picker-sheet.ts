@@ -43,7 +43,7 @@ const STATUS_CONCURRENCY = 4;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FineLookupPlate],
   template: `
-      <div class="flex flex-col gap-3" data-lookup-step="pick">
+      <div class="flex flex-col gap-3 outline-none" data-lookup-step="pick" tabindex="-1">
         <label
           for="fine-lookup-car-search"
           class="flex items-center gap-2 min-h-[44px] px-3 rounded-xl border border-edge-field bg-surface-muted

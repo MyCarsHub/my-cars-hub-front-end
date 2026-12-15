@@ -271,7 +271,7 @@ const INTERACTIVE =
     '[class]': 'hostClass()',
     '[attr.role]': 'role()',
     '[attr.tabindex]': 'interactive() ? 0 : null',
-    '[attr.aria-pressed]': 'pressable() && link() === null ? selected() : null',
+    '[attr.aria-pressed]': 'pressable() && link() === null && selected() !== null ? selected() : null',
     '[attr.aria-label]': 'ariaLabel()',
     '[style.--stagger-i]': 'stagger()',
     '(click)': 'activate()',
@@ -387,9 +387,10 @@ export class KpiCard {
   readonly pressed = output<void>();
   /**
    * The card is the list's active filter (a pressable tile, Multas 15/12): a 2px ring around it,
-   * a small "Filtrando" tag after the label and `aria-pressed="true"`. Off by default.
+   * a small "Filtrando" tag after the label and `aria-pressed`. `null` (the default) = not a
+   * toggle: no `aria-pressed` at all, so a plain pressable tile ("Lançar custo") stays a button.
    */
-  readonly selected = input(false);
+  readonly selected = input<boolean | null>(null);
 
   protected readonly look = computed(() => LOOKS[this.variant()]);
   protected readonly interactive = computed(() => this.link() !== null || this.pressable());

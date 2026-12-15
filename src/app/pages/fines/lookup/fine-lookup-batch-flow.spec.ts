@@ -358,6 +358,7 @@ describe('FineLookupCard — Buscar agora em lote', () => {
     it('escolher, confirmar e acompanhar trocam dentro da mesma folha', () => {
       startBody = body([item('v-1', { status: 'RUNNING' })]);
       const { q, el, settle, openPicker, check } = render();
+      document.body.appendChild(el); // o foco só anda em nó que está no documento
       openPicker();
       const sheets = () => el.querySelectorAll('[data-testid="bottom-sheet"]');
       expect(sheets().length).toBe(1);
@@ -372,13 +373,17 @@ describe('FineLookupCard — Buscar agora em lote', () => {
       expect(sheets()[0]).toBe(dialog);
       expect(text(q('[data-now-step-label]'))).toBe('Passo 2 de 3');
       expect(q('[data-car-list]')).toBeNull();
+      // O passo 1 saiu da tela: o foco vai para o painel do passo 2, não para o body.
+      expect(document.activeElement).toBe(q('[data-lookup-step="confirm"]'));
       q<HTMLButtonElement>('[data-batch-run]')!.click();
       (TestBed.inject(ApplicationRef) as ApplicationRef).tick();
       expect(sheets()[0]).toBe(dialog);
       expect(text(q('[data-now-step-label]'))).toBe('Passo 3 de 3');
       expect(q('[data-batch-progress]')).not.toBeNull();
       expect(q('[data-batch-later]')).not.toBeNull();
+      expect(document.activeElement).toBe(q('[data-lookup-step="progress"]'));
       settle();
+      el.remove();
     });
 
     it('"Voltar e mudar os carros" volta à escolha com os mesmos carros marcados', () => {

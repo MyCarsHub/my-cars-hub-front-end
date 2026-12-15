@@ -7,6 +7,7 @@ import { of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { FinesList } from './fines-list';
+import { offersDriverCharge } from './fine-row';
 import { FinesService } from '../../services/fines.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { DriverService } from '../../services/driver.service';
@@ -30,6 +31,7 @@ describe('FinesList — menu de ações', () => {
     status: 'PENDING',
     dueDate: '2026-02-05',
     createdDate: '2026-01-06T10:00:00Z',
+    rentalId: 'r-1',
   };
 
   let items: ReturnType<typeof signal<FineListItem[]>>;
@@ -119,6 +121,17 @@ describe('FinesList — menu de ações', () => {
     fixture.detectChanges();
     const hrefs = openMenuItems(fixture, 'desktop').map((a) => a.getAttribute('href'));
     expect(hrefs.slice(0, 2)).toEqual(['/multas/f-1?acao=cobrar', '/multas/f-1?acao=paga']);
+  });
+
+  it('multa sem aluguel ligado: o ⋮ não oferece "Cobrar do motorista" (não há de quem cobrar)', () => {
+    items.set([{ ...fine, rentalId: null, rental: null }]);
+    const fixture = TestBed.createComponent(FinesList);
+    fixture.detectChanges();
+    expect(openMenuItems(fixture, 'desktop').map((el) => el.textContent?.trim())).toEqual([
+      'Marcar como paga',
+      'Editar',
+      'Excluir',
+    ]);
   });
 
   it('multa paga: o ⋮ não oferece cobrar nem marcar como paga', () => {
@@ -219,21 +232,21 @@ describe('FinesList — menu de ações', () => {
     const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const host = fixture.nativeElement as HTMLElement;
 
-    const card = host.querySelector('[data-fine-card]');
-    expect(card?.getAttribute('role')).toBe('link');
-    expect(card?.getAttribute('aria-label')).toContain('Excesso de velocidade');
-
-    const cardSpace = new KeyboardEvent('keydown', { key: ' ', cancelable: true });
-    card?.dispatchEvent(cardSpace);
-    expect(cardSpace.defaultPrevented).toBe(true);
-    expect(navigateSpy).toHaveBeenLastCalledWith(['/multas', 'f-1']);
+    // Celular: o cartão contém o ⋮, então não é ele o link; o link é esticado sobre o cartão.
+    const card = host.querySelector('[data-fine-card]')!;
+    expect(card.getAttribute('role')).toBeNull();
+    expect(card.hasAttribute('tabindex')).toBe(false);
+    const link = card.querySelector<HTMLAnchorElement>('a[data-fine-card-link]')!;
+    expect(link.getAttribute('href')).toBe('/multas/f-1');
+    expect(link.getAttribute('aria-label')).toContain('Excesso de velocidade');
+    expect(link.contains(card.querySelector('app-actions-menu'))).toBe(false);
 
     const row = host.querySelector('[data-fine-row]');
     expect(row?.getAttribute('aria-label')).toContain('Excesso de velocidade');
     const rowSpace = new KeyboardEvent('keydown', { key: ' ', cancelable: true });
     row?.dispatchEvent(rowSpace);
     expect(rowSpace.defaultPrevented).toBe(true);
-    expect(navigateSpy).toHaveBeenCalledTimes(2);
+    expect(navigateSpy).toHaveBeenLastCalledWith(['/multas', 'f-1']);
   });
 
   it('linha do canvas: placa em texto (sem desenho), modelo, infração, motorista, vencimento, valor e chip', () => {
@@ -308,5 +321,23 @@ describe('FinesList — menu de ações', () => {
     // O resumo falhou neste teste: os tiles ficam em "—" e a lista segue.
     expect(host.querySelector('[data-kpi="open"]')?.textContent).toContain('—');
     expect(host.querySelectorAll('[data-fine-card]').length).toBe(1);
+  });
+});
+
+describe('offersDriverCharge — quando o ⋮ oferece "Cobrar do motorista"', () => {
+  const base = { status: 'PENDING' as const, rentalId: 'r-1', rental: null };
+
+  it('em aberto, com aluguel e sem cobrança: oferece', () => {
+    expect(offersDriverCharge(base)).toBe(true);
+  });
+
+  it('sem aluguel, paga, ou com cobrança viva: não oferece', () => {
+    expect(offersDriverCharge({ ...base, rentalId: null })).toBe(false);
+    expect(offersDriverCharge({ ...base, status: 'PAID' })).toBe(false);
+    expect(offersDriverCharge({ ...base, driverCharge: { status: 'PENDING' } })).toBe(false);
+  });
+
+  it('cobrança que acabou (cancelada) não segura: oferece de novo', () => {
+    expect(offersDriverCharge({ ...base, driverCharge: { status: 'CANCELED' } })).toBe(true);
   });
 });

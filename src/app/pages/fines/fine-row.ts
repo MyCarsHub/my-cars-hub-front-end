@@ -1,8 +1,9 @@
 import { StatusChipTone } from '../../components/core/status-chip/status-chip';
-import { FineListItem } from '../../types/fine.types';
+import { FineDriverCharge, FineListItem } from '../../types/fine.types';
 import { VehicleListItem } from '../../types/vehicle.types';
 import { formatPersonName, formatPlate, formatVehicleLabel } from '../../utils/display-format';
 import { FINE_STATUS_META } from '../../utils/status-maps';
+import { isDriverChargeLive } from './responsibility/fine-responsibility';
 
 /**
  * O ⋮ da lista leva ao detalhe já na ação: `/multas/:id?acao=cobrar` abre a cobrança ao
@@ -21,6 +22,23 @@ export interface FineRowView {
   readonly amount: string;
   readonly status: { readonly label: string; readonly tone: StatusChipTone };
   readonly ariaLabel: string;
+  /** O ⋮ oferece "Cobrar do motorista" (ver {@link offersDriverCharge}). */
+  readonly canCharge: boolean;
+}
+
+/**
+ * "Cobrar do motorista" só faz sentido na multa em aberto, ligada a um aluguel (é dele o
+ * motorista cobrado) e sem cobrança viva. O item da listagem não traz a cobrança: quando ela
+ * existe, o detalhe recebe `?acao=cobrar` e avisa que já existe uma.
+ */
+export function offersDriverCharge(
+  fine: Pick<FineListItem, 'status' | 'rental' | 'rentalId'> & {
+    readonly driverCharge?: Pick<FineDriverCharge, 'status'> | null;
+  },
+): boolean {
+  if (fine.status !== 'PENDING') return false;
+  if (!fine.rental && !fine.rentalId) return false;
+  return !(fine.driverCharge && isDriverChargeLive(fine.driverCharge));
 }
 
 const STATUS_TONE: Record<FineListItem['status'], StatusChipTone> = {
@@ -78,6 +96,7 @@ export function fineRowView(
     amount: fine.amountCents == null ? '—' : BRL.format(fine.amountCents / 100),
     status: fineRowStatus(fine, today),
     ariaLabel: `Multa ${plate}, ${fine.description}`,
+    canCharge: offersDriverCharge(fine),
   };
 }
 

@@ -236,6 +236,7 @@ export class FineForm implements OnInit {
           paidDate: f.paidDate ?? '',
           notes: f.notes ?? '',
         });
+        this.lastSeverity = f.severity;
         this.loading.set(false);
       },
       error: (err: HttpErrorResponse) => {
@@ -255,15 +256,22 @@ export class FineForm implements OnInit {
   }
 
   /**
-   * Redesenho (MultRedForm): "Gravidade e pontos" é um campo só, então trocar a gravidade
-   * troca os pontos para os do CTB. Quem aceita a gravidade padrão nunca dispara `(change)`:
-   * o `submit` completa pelo `pointsToSave` (FIX-0437). Pontos gravados de uma multa
-   * importada ficam enquanto a gravidade não muda.
+   * Redesenho (MultRedForm): "Gravidade e pontos" é um campo só. Trocar a gravidade só troca
+   * os pontos quando eles estão vazios ou ainda são os do CTB da gravidade anterior (o valor
+   * automático): pontos gravados à mão ou vindos da busca ficam. Quem aceita a gravidade
+   * padrão nunca dispara `(change)`: o `submit` completa pelo `pointsToSave` (FIX-0437).
    */
   protected onSeverityChange(): void {
-    const fallback = defaultPointsForSeverity(this.form.controls.severity.value);
-    this.form.controls.points.setValue(fallback);
+    const severity = this.form.controls.severity.value;
+    const points = this.form.controls.points.value;
+    const previousAuto = defaultPointsForSeverity(this.lastSeverity);
+    this.lastSeverity = severity;
+    if (points != null && points !== previousAuto) return;
+    this.form.controls.points.setValue(defaultPointsForSeverity(severity));
   }
+
+  /** A gravidade antes do último `(change)`: os pontos dela são o valor automático. */
+  private lastSeverity: FineSeverity = 'MEDIA';
 
   protected setVehicle(id: string): void {
     this.form.controls.vehicleId.setValue(id);

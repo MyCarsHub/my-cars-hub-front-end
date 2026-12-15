@@ -4,7 +4,7 @@ import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { FineDetail } from '../fine-detail';
+import { FINE_CHARGE_EXISTS, FineDetail } from '../fine-detail';
 import { FINE_DETAIL_ACTION_QUERY } from '../fine-row';
 import { FinesService } from '../../../services/fines.service';
 import { VehiclesService } from '../../../services/vehicles.service';
@@ -45,6 +45,7 @@ const FINE: Fine = {
 
 async function mount(acao: string | null, fine: Fine = FINE) {
   TestBed.resetTestingModule();
+  const notices = { error: vi.fn(), warning: vi.fn(), info: vi.fn(), success: vi.fn() };
   await TestBed.configureTestingModule({
     imports: [FineDetail],
     providers: [
@@ -67,7 +68,7 @@ async function mount(acao: string | null, fine: Fine = FINE) {
       },
       { provide: DriverService, useValue: { getOne: vi.fn().mockReturnValue(of({ id: 'drv-1', name: 'carlos menezes' })) } },
       { provide: OwnersService, useValue: { get: vi.fn() } },
-      { provide: NotificationService, useValue: { error: vi.fn(), warning: vi.fn(), info: vi.fn(), success: vi.fn() } },
+      { provide: NotificationService, useValue: notices },
     ],
   }).compileComponents();
   const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -75,7 +76,7 @@ async function mount(acao: string | null, fine: Fine = FINE) {
   fixture.detectChanges();
   await fixture.whenStable();
   fixture.detectChanges();
-  return { el: fixture.nativeElement as HTMLElement, navigate };
+  return { el: fixture.nativeElement as HTMLElement, navigate, notices };
 }
 
 function clearedTheParam(navigate: ReturnType<typeof vi.fn>): void {
@@ -96,6 +97,16 @@ describe('FineDetail — ?acao= vinda da lista', () => {
     const { el, navigate } = await mount(FINE_DETAIL_ACTION_QUERY.charge);
     expect(el.textContent).toContain('Gerar cobrança para o motorista?');
     expect(el.querySelector('#fine-charge-amount')).not.toBeNull();
+    clearedTheParam(navigate);
+  });
+
+  it('cobrar numa multa que já tem cobrança viva: avisa, não abre outra, e limpa', async () => {
+    const charge = { id: 'adj-1', status: 'PENDING', amountCents: 29_347, dueDate: '2026-12-20' };
+    const { el, navigate, notices } = await mount(FINE_DETAIL_ACTION_QUERY.charge, { ...FINE, driverCharge: charge });
+    expect(notices.info).toHaveBeenCalledWith(FINE_CHARGE_EXISTS);
+    expect(FINE_CHARGE_EXISTS).toBe('Já existe uma cobrança para esta multa.');
+    expect(el.querySelector('#fine-charge-amount')).toBeNull();
+    expect(el.querySelector('[data-responsibility-options]')).toBeNull();
     clearedTheParam(navigate);
   });
 

@@ -33,24 +33,30 @@ const MENU_DANGER =
     <ul class="md:hidden flex flex-col gap-3" aria-label="Multas">
       @for (r of rows(); track r.fine.id; let i = $index) {
         <li>
+          <!--
+            O cartão não é um link (ele contém o ⋮): o link é a placa, esticado sobre o cartão
+            por um ::after; o ⋮ fica acima dele (relative z-10) e segue um botão à parte.
+          -->
           <article
             data-fine-card
-            role="link"
-            tabindex="0"
-            class="enter-up press press-soft flex flex-col gap-1.5 rounded-2xl bg-surface p-4 pr-2
-                   cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+            class="enter-up press press-soft relative flex flex-col gap-1.5 rounded-2xl bg-surface p-4 pr-2
+                   cursor-pointer"
             [style.--stagger-i]="i"
-            [attr.aria-label]="r.ariaLabel"
-            (click)="opened.emit(r.fine)"
-            (keydown.enter)="opened.emit(r.fine)"
-            (keydown.space)="$event.preventDefault(); opened.emit(r.fine)"
           >
             <div class="flex items-center justify-between gap-3">
               <p class="min-w-0 truncate">
-                <span class="text-[15px] font-semibold text-fg tabular-nums">{{ r.plate }}</span>
-                <span class="ml-1.5 text-[13px] text-fg-subtle">{{ r.model }}</span>
+                <a
+                  data-fine-card-link
+                  [routerLink]="['/multas', r.fine.id]"
+                  [attr.aria-label]="r.ariaLabel"
+                  class="focus:outline-none after:absolute after:inset-0 after:rounded-2xl after:content-['']
+                         focus-visible:after:ring-2 focus-visible:after:ring-primary-400"
+                >
+                  <span class="text-[15px] font-semibold text-fg tabular-nums">{{ r.plate }}</span>
+                  <span class="ml-1.5 text-[13px] text-fg-subtle">{{ r.model }}</span>
+                </a>
               </p>
-              <div class="flex items-center gap-1 shrink-0">
+              <div class="relative z-10 flex items-center gap-1 shrink-0">
                 <app-status-chip [tone]="r.status.tone" size="sm" data-fine-status>{{ r.status.label }}</app-status-chip>
                 <ng-container [ngTemplateOutlet]="menu" [ngTemplateOutletContext]="{ $implicit: r }" />
               </div>
@@ -120,11 +126,13 @@ const MENU_DANGER =
             Decidir quem paga
           </button>
         }
-        @if (r.fine.status === 'PENDING') {
-          <!-- O detalhe abre já na ação: ?acao=cobrar / ?acao=paga (FINE_DETAIL_ACTION_QUERY). -->
+        <!-- O detalhe abre já na ação: ?acao=cobrar / ?acao=paga (FINE_DETAIL_ACTION_QUERY). -->
+        @if (r.canCharge) {
           <a role="menuitem" data-fine-charge [routerLink]="['/multas', r.fine.id]" [queryParams]="chargeQuery" [class]="menuItem">
             Cobrar do motorista
           </a>
+        }
+        @if (r.fine.status === 'PENDING') {
           <a role="menuitem" data-fine-paid [routerLink]="['/multas', r.fine.id]" [queryParams]="paidQuery" [class]="menuItem">
             Marcar como paga
           </a>

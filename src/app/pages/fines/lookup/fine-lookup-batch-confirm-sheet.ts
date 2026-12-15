@@ -38,7 +38,7 @@ const GENERIC_ERROR = 'Não foi possível buscar agora. Tente de novo mais tarde
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FineLookupPlate],
   template: `
-      <div class="flex flex-col gap-3" data-lookup-step="confirm" data-batch-confirm [attr.data-batch-mode]="view().mode">
+      <div class="flex flex-col gap-3 outline-none" data-lookup-step="confirm" tabindex="-1" data-batch-confirm [attr.data-batch-mode]="view().mode">
         <p
           class="m-0 font-display text-[40px] leading-[1.1] font-semibold tracking-tight text-fg tabular-nums"
           data-batch-total

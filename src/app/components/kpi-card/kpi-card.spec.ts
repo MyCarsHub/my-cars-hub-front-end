@@ -31,6 +31,7 @@ class NumHost {
     <div app-kpi-card data-t="btn" label="Abrir" value="1" [pressable]="true" (pressed)="n = n + 1"></div>
     <div app-kpi-card data-t="static" label="Fixo" value="1"></div>
     <div app-kpi-card data-t="sel" variant="primary" label="Em aberto" value="1" [pressable]="true" [selected]="true"></div>
+    <div app-kpi-card data-t="unsel" label="Pagas" value="1" [pressable]="true" [selected]="false"></div>
     <div app-kpi-card data-t="rich" variant="muted" size="compact" tone="danger" label="Rico" value="9"
          [delta]="{ text: '+2 vs mês', tone: 'good' }" [progress]="0.4" [stagger]="2"></div>
   `,
@@ -345,11 +346,17 @@ describe('KpiCard link, button and extras', () => {
     expect(sel.className).toContain('ring-2');
     expect(sel.className).toContain('ring-primary-500');
     expect(sel.querySelector('[data-kpi-filtering]')?.textContent?.trim()).toBe('Filtrando');
-    const btn = el('btn');
-    expect(btn.getAttribute('aria-pressed')).toBe('false');
-    expect(btn.className).not.toContain('ring-offset-canvas');
-    expect(btn.querySelector('[data-kpi-filtering]')).toBeNull();
+    const unsel = el('unsel');
+    expect(unsel.getAttribute('aria-pressed')).toBe('false');
+    expect(unsel.className).not.toContain('ring-offset-canvas');
+    expect(unsel.querySelector('[data-kpi-filtering]')).toBeNull();
     expect(el('static').getAttribute('aria-pressed')).toBeNull();
+  });
+
+  it('cartão-botão comum (sem selected) não é um toggle: sem aria-pressed', () => {
+    const btn = mount().el('btn');
+    expect(btn.getAttribute('role')).toBe('button');
+    expect(btn.getAttribute('aria-pressed')).toBeNull();
   });
 
   it('cartao comum nao e interativo', () => {
