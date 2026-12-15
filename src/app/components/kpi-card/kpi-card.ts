@@ -228,6 +228,16 @@ function fitSize(text: string): string {
   return `${(100 / (chars * EM_PER_CHAR)).toFixed(2)}cqi`;
 }
 
+/** Ring of the selected (filtering) card: the card's own colour, 2px, off the card by 2px. */
+const SELECTED_RING: Record<KpiCardVariant, string> = {
+  primary: 'ring-2 ring-primary-500 ring-offset-2 ring-offset-canvas',
+  emerald: 'ring-2 ring-emerald-600 ring-offset-2 ring-offset-canvas',
+  'emerald-dark': 'ring-2 ring-emerald-700 ring-offset-2 ring-offset-canvas',
+  white: 'ring-2 ring-fg-subtle ring-offset-2 ring-offset-canvas',
+  muted: 'ring-2 ring-fg-subtle ring-offset-2 ring-offset-canvas',
+  warning: 'ring-2 ring-amber-500 ring-offset-2 ring-offset-canvas',
+};
+
 /** Press feedback shared by every clickable card: 44px target, iOS-like squeeze, visible focus. */
 const INTERACTIVE =
   ' min-h-[44px] cursor-pointer select-none transition-transform duration-150 active:scale-[0.98]' +
@@ -261,6 +271,7 @@ const INTERACTIVE =
     '[class]': 'hostClass()',
     '[attr.role]': 'role()',
     '[attr.tabindex]': 'interactive() ? 0 : null',
+    '[attr.aria-pressed]': 'pressable() && link() === null && selected() !== null ? selected() : null',
     '[attr.aria-label]': 'ariaLabel()',
     '[style.--stagger-i]': 'stagger()',
     '(click)': 'activate()',
@@ -271,6 +282,9 @@ const INTERACTIVE =
     <p [class]="labelClass()">
       <ng-content select="[kpiIcon]" />
       <span [class.truncate]="!wrapLabel()" [class.min-w-0]="wrapLabel()">{{ label() }}</span>
+      @if (selected()) {
+        <span data-kpi-filtering [class]="filteringTagClass()">Filtrando</span>
+      }
     </p>
     @if (loading() || (view() === null && placeholder() === 'skeleton')) {
       <div [class]="look().skeleton"></div>
@@ -371,6 +385,12 @@ export class KpiCard {
   /** The label wraps onto a second line instead of being cut with "…" (narrow tiles in a row). */
   readonly wrapLabel = input(false);
   readonly pressed = output<void>();
+  /**
+   * The card is the list's active filter (a pressable tile, Multas 15/12): a 2px ring around it,
+   * a small "Filtrando" tag after the label and `aria-pressed`. `null` (the default) = not a
+   * toggle: no `aria-pressed` at all, so a plain pressable tile ("Lançar custo") stays a button.
+   */
+  readonly selected = input<boolean | null>(null);
 
   protected readonly look = computed(() => LOOKS[this.variant()]);
   protected readonly interactive = computed(() => this.link() !== null || this.pressable());
@@ -385,7 +405,13 @@ export class KpiCard {
       SIZES[this.size()].pad +
       (this.anchored() ? ' flex! flex-col min-h-[112px]' : '') +
       (this.stagger() !== null ? ' enter-up lift' : '') +
-      (this.interactive() ? INTERACTIVE : ''),
+      (this.interactive() ? INTERACTIVE : '') +
+      (this.selected() ? ' ' + SELECTED_RING[this.variant()] : ''),
+  );
+  protected readonly filteringTagClass = computed(
+    () =>
+      'shrink-0 ml-0.5 rounded-full px-1.5 text-[11px] leading-4 font-semibold normal-case tracking-normal ' +
+      (PAINTED.has(this.variant()) ? 'bg-white/20 text-white' : 'bg-surface-strong text-fg'),
   );
   /** Cartão ancorado (com ícone): rótulo em caixa normal, que cabe inteiro em 375px. */
   protected readonly labelClass = computed(

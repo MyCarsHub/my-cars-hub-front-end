@@ -7,6 +7,7 @@ import {
   CreateFineRequest,
   DecideFineResponsibilityRequest,
   Fine,
+  FINE_QUERY_MAX,
   FineFilters,
   FineListItem,
   FineRentalSuggestion,
@@ -143,6 +144,10 @@ function listParams(filters: FineFilters): HttpParams {
   if (filters.responsibilityPending !== undefined) {
     params = params.set('responsibilityPending', String(filters.responsibilityPending));
   }
+  if (filters.paidBy) params = params.set('paidBy', filters.paidBy);
+  if (filters.dueWithinDays !== undefined) params = params.set('dueWithinDays', String(filters.dueWithinDays));
+  const q = filters.q?.trim().slice(0, FINE_QUERY_MAX);
+  if (q) params = params.set('q', q);
   if (filters.from) params = params.set('from', filters.from);
   if (filters.to) params = params.set('to', filters.to);
   if (filters.sort) params = params.set('sort', filters.sort);

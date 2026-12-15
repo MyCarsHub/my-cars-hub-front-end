@@ -1,4 +1,3 @@
-import { PaidByBadge } from '../../components/paid-by/paid-by-badge';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,11 +6,13 @@ import {
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { debounceTime, distinctUntilChanged, skip } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
-import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { ApiErrorService } from '../../services/api-error.service';
@@ -19,48 +20,43 @@ import { NotificationService } from '../../services/notification.service';
 import { FinesService } from '../../services/fines.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { DriverService } from '../../services/driver.service';
-import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
 import {
   FilterChipGroup,
   FilterChipOption,
 } from '../../components/filter-chip-group/filter-chip-group';
 import { FilterButton, FilterSheet } from '../../components/core/filter-sheet/filter-sheet';
-import { StatusChip } from '../../components/core/status-chip/status-chip';
-import { isAutoFine } from '../../utils/fine-display';
-import { FinesKpis } from './fines-kpis';
+import { FineTileKey, FinesKpis } from './fines-kpis';
+import { FinesListRows } from './fines-list-rows';
+import { fineRowView, todayIso } from './fine-row';
 import { FineLookupCard } from './lookup/fine-lookup-card';
-import { FineResponsibilityAsk } from './responsibility/fine-responsibility-ask';
 import { FineResponsibilitySheet } from './responsibility/fine-responsibility-sheet';
 import { fineDriverId } from './responsibility/fine-responsibility';
 import { VehicleFineLookupCard } from './lookup/vehicle-fine-lookup-card';
 import {
   FINE_SEVERITY_OPTIONS,
   FINE_SORT_OPTIONS,
-  FINE_STATUS_OPTIONS,
   FineListItem,
   FineSeverity,
   FineStatus,
-  FineSummary,
 } from '../../types/fine.types';
 import { VehicleListItem } from '../../types/vehicle.types';
-import { formatPlate, formatVehicleLabel } from '../../utils/display-format';
+import { formatPlate } from '../../utils/display-format';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 
 /**
- * O chip "A decidir" (FEAT-0658) não é um status da multa: filtra `responsibilityPending=true`.
- * Mora na mesma fileira porque o canvas o põe lá, entre "Em aberto" e "Pagas".
+ * "A decidir" (FEAT-0658) não é um status da multa: filtra `responsibilityPending=true`.
+ * Mora na mesma escolha de situação da folha Filtros e é o filtro do tile "A decidir".
  */
 export const RESPONSIBILITY_PENDING_CHIP = 'RESPONSIBILITY_PENDING';
 type StatusChipValue = FineStatus | '' | typeof RESPONSIBILITY_PENDING_CHIP;
 
-/** Chips de status (prancha de 13/12 + Canceladas): o resto mora na folha "Filtros". */
+/** Situação, na folha "Filtros" (canvas 15/12: sem fileira de chips em cima da lista). */
 const STATUS_CHIPS: readonly FilterChipOption<StatusChipValue>[] = [
   { value: '', label: 'Todas' },
   { value: 'PENDING', label: 'Em aberto' },
   { value: RESPONSIBILITY_PENDING_CHIP, label: 'A decidir' },
   { value: 'PAID', label: 'Pagas' },
   { value: 'CONTESTED', label: 'Recorridas' },
-  // Fora da prancha, mas a tela antiga listava as canceladas: não se perde a capacidade.
   { value: 'CANCELED', label: 'Canceladas' },
 ];
 
@@ -69,6 +65,12 @@ const SEVERITY_CHIPS: readonly FilterChipOption<FineSeverity | ''>[] = FINE_SEVE
 );
 
 const DEFAULT_SORT = 'infraction_date_desc';
+/** "Vencem em 7 dias": em aberto, o vencimento mais perto primeiro. */
+const DUE_SORT = 'due_date_asc';
+/** A janela do tile "Vencem em 7 dias" (`dueWithinDays`): a mesma do `dueSoon*` do resumo. */
+const DUE_SOON_DAYS = 7;
+/** A busca do cabeçalho vai ao servidor depois de uma pausa na digitação. */
+export const FINE_SEARCH_DEBOUNCE_MS = 300;
 
 @Component({
   selector: 'app-fines-list',
@@ -78,19 +80,15 @@ const DEFAULT_SORT = 'infraction_date_desc';
     FormsModule,
     RouterLink,
     DefaultPageLayout,
-    PageCard,
     ConfirmDialog,
-    ActionsMenu,
     AlertBanner,
-    PaidByBadge,
     FilterChipGroup,
     FilterButton,
     FilterSheet,
-    StatusChip,
     FinesKpis,
+    FinesListRows,
     FineLookupCard,
     VehicleFineLookupCard,
-    FineResponsibilityAsk,
     FineResponsibilitySheet,
   ],
   templateUrl: './fines-list.html',
@@ -102,6 +100,7 @@ export class FinesList implements OnInit {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   private readonly router = inject(Router);
+  private readonly kpis = viewChild(FinesKpis);
 
   /**
    * When provided, the list is locked to a single vehicle: the vehicle filter dropdown
@@ -110,13 +109,7 @@ export class FinesList implements OnInit {
    */
   readonly vehicleIdPrefilter = input<string | undefined>(undefined);
 
-  /** "A decidir · N" quando o resumo trouxe a contagem (FEAT-0658). */
-  protected readonly statusChips = computed(() => {
-    const n = this.pendingCount();
-    return STATUS_CHIPS.map((c) =>
-      c.value === RESPONSIBILITY_PENDING_CHIP && n !== null ? { ...c, label: `A decidir · ${n}` } : c,
-    );
-  });
+  protected readonly statusChips = STATUS_CHIPS;
   protected readonly severityChips = SEVERITY_CHIPS;
   protected readonly sortOptions = FINE_SORT_OPTIONS;
 
@@ -136,9 +129,7 @@ export class FinesList implements OnInit {
 
   protected readonly vehicleFilter = signal<string>('');
   protected readonly statusFilter = signal<StatusChipValue>('');
-  /** FEAT-0658 — `responsibilityPendingCount` do resumo; `null` até ele chegar. */
-  protected readonly pendingCount = signal<number | null>(null);
-  /** Primeiro nome do motorista na pergunta da linha; só busca quando há multa pendente. */
+  /** Nome do motorista na coluna Motorista e na pergunta "quem paga". */
   private readonly driverNames = signal<ReadonlyMap<string, string>>(new Map());
   private driversRequested = false;
   /** Multa com a folha "Quem assume" aberta. */
@@ -148,9 +139,25 @@ export class FinesList implements OnInit {
   protected readonly to = signal('');
   protected readonly sort = signal<string>(DEFAULT_SORT);
   protected readonly pageSize = signal(20);
+  /** Busca do cabeçalho da Lista (no servidor, `q`): placa, modelo, motorista, infração ou auto. */
+  protected readonly query = signal('');
+  /** Os tiles cujo filtro não é a situação: `paidBy=DRIVER` e `dueWithinDays=7`. */
+  private readonly tileFilter = signal<'driver' | 'dueSoon' | null>(null);
+  private readonly today = todayIso();
+
+  /** O tile que está filtrando, lido do próprio filtro: nada a manter em dia. */
+  protected readonly activeTile = computed<FineTileKey | null>(() => {
+    const extra = this.tileFilter();
+    if (extra) return extra;
+    const status = this.statusFilter();
+    if (status === RESPONSIBILITY_PENDING_CHIP) return 'decide';
+    if (status !== 'PENDING') return null;
+    return this.sort() === DUE_SORT ? 'dueSoon' : 'open';
+  });
 
   /** Folha "Filtros": rascunho que só vale no Aplicar (como em Aluguéis). */
   protected readonly filtersOpen = signal(false);
+  protected readonly draftStatus = signal<StatusChipValue>('');
   protected readonly draftVehicle = signal('');
   protected readonly draftSeverity = signal<FineSeverity | ''>('');
   protected readonly draftFrom = signal('');
@@ -160,12 +167,31 @@ export class FinesList implements OnInit {
   /** Filtros da folha que estão valendo; o veículo travado da Gerência não conta. */
   protected readonly activeFilterCount = computed(() => {
     let n = 0;
+    if (this.statusFilter()) n++;
+    if (this.tileFilter() === 'driver') n++;
     if (this.vehicleFilter() && !this.vehicleIdPrefilter()) n++;
     if (this.severityFilter()) n++;
     if (this.from() || this.to()) n++;
     if (this.sort() !== DEFAULT_SORT) n++;
     return n;
   });
+
+  /** As linhas prontas para a tela (a busca já veio filtrada do servidor). */
+  protected readonly rows = computed(() => {
+    const vehicles = this.vehiclesById();
+    const names = this.driverNames();
+    return this.items().map((fine) => {
+      const driverId = fineDriverId(fine);
+      return fineRowView(fine, vehicles.get(fine.vehicleId), driverId ? (names.get(driverId) ?? null) : null, this.today);
+    });
+  });
+
+  constructor() {
+    // A busca relê a lista da página 1 quando a digitação pausa; o valor inicial não conta.
+    toObservable(this.query)
+      .pipe(skip(1), debounceTime(FINE_SEARCH_DEBOUNCE_MS), distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe(() => this.reload(0));
+  }
 
   protected readonly deleting = signal<FineListItem | null>(null);
   protected readonly deletingBusy = signal(false);
@@ -193,12 +219,28 @@ export class FinesList implements OnInit {
     this.reload(0);
   }
 
-  protected setStatus(status: StatusChipValue): void {
-    this.statusFilter.set(status);
+  /** Tile tocado: filtra por ele; tocar o que já filtra volta para todas. */
+  protected selectTile(tile: FineTileKey): void {
+    if (this.activeTile() === tile) {
+      this.statusFilter.set('');
+      this.tileFilter.set(null);
+      if (tile === 'dueSoon') this.sort.set(DEFAULT_SORT);
+    } else {
+      const status: StatusChipValue =
+        tile === 'decide' ? RESPONSIBILITY_PENDING_CHIP : tile === 'driver' ? '' : 'PENDING';
+      this.statusFilter.set(status);
+      this.tileFilter.set(tile === 'driver' || tile === 'dueSoon' ? tile : null);
+      this.sort.set(tile === 'dueSoon' ? DUE_SORT : this.sort() === DUE_SORT ? DEFAULT_SORT : this.sort());
+    }
     this.reload(0);
   }
 
+  protected onQuery(event: Event): void {
+    this.query.set((event.target as HTMLInputElement).value);
+  }
+
   protected openFilters(): void {
+    this.draftStatus.set(this.statusFilter());
     this.draftVehicle.set(this.vehicleFilter());
     this.draftSeverity.set(this.severityFilter());
     this.draftFrom.set(this.from());
@@ -209,6 +251,7 @@ export class FinesList implements OnInit {
 
   /** "Limpar filtros" zera o rascunho; o veículo travado da Gerência fica. */
   protected clearDraft(): void {
+    this.draftStatus.set('');
     this.draftVehicle.set(this.vehicleIdPrefilter() ?? '');
     this.draftSeverity.set('');
     this.draftFrom.set('');
@@ -217,6 +260,9 @@ export class FinesList implements OnInit {
   }
 
   protected applyFilters(): void {
+    // Mudou a situação na folha: o filtro do tile ("Com o motorista", "Vencem em 7 dias") sai.
+    if (this.draftStatus() !== this.statusFilter()) this.tileFilter.set(null);
+    this.statusFilter.set(this.draftStatus());
     this.vehicleFilter.set(this.vehicleIdPrefilter() ?? this.draftVehicle());
     this.severityFilter.set(this.draftSeverity());
     this.from.set(this.draftFrom());
@@ -225,34 +271,25 @@ export class FinesList implements OnInit {
     this.reload(0);
   }
 
-  protected onSummary(summary: FineSummary): void {
-    this.pendingCount.set(summary.responsibilityPendingCount ?? 0);
-  }
-
   protected driverNameOf(fine: FineListItem): string | null {
     const id = fineDriverId(fine);
     return id ? (this.driverNames().get(id) ?? null) : null;
   }
 
-  /** A folha salvou: a linha sai de "A decidir" e a contagem desce. */
+  /** A folha salvou: a linha sai de "A decidir" e os números do topo são relidos. */
   protected onDecided(): void {
-    this.pendingCount.update((n) => (n === null ? n : Math.max(0, n - 1)));
+    this.kpis()?.reload();
     this.reload(this.page());
   }
 
   private loadDriverNames(): void {
-    if (this.driversRequested || !this.items().some((f) => f.responsibilityPending)) return;
+    if (this.driversRequested || !this.items().some((f) => fineDriverId(f))) return;
     this.driversRequested = true;
     this.driverService.list({ size: 500, sort: 'name_asc' }).subscribe({
       next: (res) => this.driverNames.set(new Map((res.content ?? []).map((d) => [d.id, d.name]))),
-      // Sem os nomes a pergunta diz "O motorista estava com o carro": não trava nada.
+      // Sem os nomes a coluna mostra "—": não trava nada.
       error: () => (this.driversRequested = false),
     });
-  }
-
-  /** Chip "Achada na consulta automática" (V187). */
-  protected isAuto(fine: FineListItem): boolean {
-    return isAutoFine(fine);
   }
 
   protected prev(): void {
@@ -263,8 +300,9 @@ export class FinesList implements OnInit {
     if (this.page() + 1 < this.totalPages()) this.reload(this.page() + 1);
   }
 
-  /** "Buscar agora" trouxe resultado: a lista do carro relê a página em que está. */
+  /** "Buscar agora" trouxe resultado: a lista e os números relêem. */
   protected onLookupSearched(): void {
+    this.kpis()?.reload();
     this.reload(this.page());
   }
 
@@ -273,6 +311,9 @@ export class FinesList implements OnInit {
       .list({
         vehicleId: this.vehicleFilter() || undefined,
         ...this.statusParams(),
+        paidBy: this.tileFilter() === 'driver' ? 'DRIVER' : undefined,
+        dueWithinDays: this.tileFilter() === 'dueSoon' ? DUE_SOON_DAYS : undefined,
+        q: this.query().trim() || undefined,
         severity: this.severityFilter() || undefined,
         from: this.from() || undefined,
         to: this.to() || undefined,
@@ -288,27 +329,11 @@ export class FinesList implements OnInit {
       });
   }
 
-  /** "A decidir" vira `responsibilityPending=true`; os outros chips são o status. */
+  /** "A decidir" vira `responsibilityPending=true`; os outros valores são o status. */
   private statusParams(): { status?: FineStatus; responsibilityPending?: true } {
     const value = this.statusFilter();
     if (value === RESPONSIBILITY_PENDING_CHIP) return { responsibilityPending: true };
     return value ? { status: value } : {};
-  }
-
-  protected statusInfo(status: FineStatus): { label: string; chip: string } {
-    const o = FINE_STATUS_OPTIONS.find((x) => x.value === status);
-    return o ? { label: o.label, chip: o.chip } : { label: status, chip: 'bg-surface-sunken dark:bg-surface-strong' };
-  }
-
-  protected severityInfo(sev: FineSeverity): { label: string; chip: string } {
-    const o = FINE_SEVERITY_OPTIONS.find((x) => x.value === sev);
-    return o ? { label: o.label, chip: o.chip } : { label: sev, chip: 'bg-surface-sunken dark:bg-surface-strong' };
-  }
-
-  protected vehicleLabel(vehicleId: string): string {
-    const v = this.vehiclesById().get(vehicleId);
-    if (!v) return '—';
-    return `${this.formatPlate(v.plate)} · ${v.brand} ${v.model}`;
   }
 
   protected vehiclePlate(vehicleId: string): string {
@@ -316,53 +341,15 @@ export class FinesList implements OnInit {
     return v ? this.formatPlate(v.plate) : '—';
   }
 
-  protected vehicleModel(vehicleId: string): string {
-    const v = this.vehiclesById().get(vehicleId);
-    return v ? formatVehicleLabel(v.brand, v.model) : '';
-  }
-
   protected formatPlate(plate: string): string {
     return formatPlate(plate);
-  }
-
-  protected formatDate(iso: string | null): string {
-    if (!iso) return '—';
-    return new Date(iso.length === 10 ? iso + 'T00:00:00' : iso).toLocaleDateString('pt-BR');
-  }
-
-  protected formatDateTime(iso: string | null): string {
-    if (!iso) return '—';
-    return new Date(iso).toLocaleString('pt-BR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  }
-
-  protected formatCurrency(cents: number | null | undefined): string {
-    if (cents == null) return '—';
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-    }).format(cents / 100);
-  }
-
-  protected overdue(fine: FineListItem): boolean {
-    if (fine.status !== 'PENDING' || !fine.dueDate) return false;
-    const due = new Date(fine.dueDate + 'T00:00:00').getTime();
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    return due < today;
   }
 
   protected openDetail(fine: FineListItem): void {
     this.router.navigate(['/multas', fine.id]);
   }
 
-  protected askDelete(fine: FineListItem, event?: Event): void {
-    event?.stopPropagation();
+  protected askDelete(fine: FineListItem): void {
     this.deleting.set(fine);
   }
 
@@ -381,6 +368,7 @@ export class FinesList implements OnInit {
         this.deletingBusy.set(false);
         this.deleting.set(null);
         this.notifications.success('Multa removida.');
+        this.kpis()?.reload();
         this.reload(this.page());
       },
       // Business failures (409 / 404) get the inline banner above the list — there is

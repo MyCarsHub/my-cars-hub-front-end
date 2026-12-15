@@ -1,4 +1,35 @@
-<app-default-page-layout title="Detalhes da multa">
+<app-default-page-layout [title]="fine()?.description ?? 'Detalhes da multa'" [description]="subtitle()">
+  <div pageBack class="flex items-center justify-between gap-3">
+    <a
+      routerLink="/multas"
+      data-back
+      class="-ml-1 inline-flex min-h-11 items-center gap-1.5 px-1 rounded-lg text-sm font-medium
+             text-primary-700 dark:text-primary-400 hover:text-primary-800
+             focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+    >
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+      Multas
+    </a>
+    @if (fine()) {
+      <app-actions-menu class="lg:hidden" label="Ações da multa" [menuWidth]="208" [pop]="true">
+        <ng-container [ngTemplateOutlet]="menuItems" />
+      </app-actions-menu>
+    }
+  </div>
+
+  @if (statusChip(); as chip) {
+    <app-status-chip pageBadge [tone]="chip.tone" data-fine-status>{{ chip.label }}</app-status-chip>
+  }
+
+  @if (fine()) {
+    <div pageActions class="hidden lg:flex self-start">
+      <app-actions-menu label="Ações da multa" [menuWidth]="208" [pop]="true">
+        <ng-container [ngTemplateOutlet]="menuItems" />
+      </app-actions-menu>
+    </div>
+  }
+
   @if (loading()) {
     <div class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm">
       Carregando…
@@ -6,153 +37,53 @@
   } @else if (error(); as loadError) {
     <div class="rounded-2xl bg-surface border border-rose-200 dark:border-rose-500/30 p-8 text-center space-y-3">
       <p class="text-rose-700 dark:text-rose-300 text-sm" role="alert">{{ loadError }}</p>
-      <a routerLink="/multas" class="inline-block text-sm text-primary-700 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-400 font-medium">
-        Voltar para lista
+      <a routerLink="/multas" class="inline-flex min-h-11 items-center text-sm text-primary-700 dark:text-primary-400 font-medium">
+        Voltar para a lista
       </a>
     </div>
   } @else if (fine(); as f) {
-    <div class="space-y-4 sm:space-y-6">
-      <!-- Desktop actions (top-right) -->
-      <div class="hidden lg:flex justify-end gap-3">
-        @if (canMarkAsPaid()) {
-          <button
-            type="button"
-            (click)="openPay()"
-            class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium
-                   bg-emerald-600 hover:bg-emerald-700 text-white transition-colors
-                   focus:outline-none focus:ring-2 focus:ring-emerald-300 dark:focus:ring-emerald-500/40">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polyline points="20 6 9 17 4 12"/>
-            </svg>
-            Marcar como paga
-          </button>
-        }
-        <app-detail-actions
-          [editRouterLink]="['/multas', f.id, 'editar']"
-          (delete)="askDelete()"
-        />
-      </div>
-
-      @if (vehicle(); as v) {
-        <app-vehicle-summary-chip [vehicle]="v" />
-      }
-
-      <!-- FEAT-0658: pergunta "quem assume" no topo; some quando a decisão é tomada. -->
-      @if (f.responsibilityPending) {
-        <app-fine-responsibility-card [fine]="f" [driverName]="driverName()" (choose)="responsibilitySheet.set('pick')" />
-      }
-
+    <div class="flex flex-col gap-4 lg:gap-6">
       @if (actionError(); as actionMessage) {
         <app-alert-banner variant="error" [message]="actionMessage" />
       }
 
-      <app-page-card title="Resumo">
-        <div class="p-4 sm:p-6 space-y-4">
-          <div class="flex flex-wrap items-center gap-2">
-            @if (statusInfo(); as s) {
-              <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold"
-                [class]="s.chip">{{ s.label }}</span>
-            }
-            @if (severityInfo(); as s) {
-              <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold"
-                [class]="s.chip">{{ s.label }}</span>
-            }
-            @if (overdue()) {
-              <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300">
-                Vencida
-              </span>
-            }
-            @if (f.responsibilityPending) {
-              <app-status-chip tone="amber" data-responsibility-chip>Quem assume: a decidir</app-status-chip>
-            }
-            <app-paid-by-badge [paidBy]="fine()?.paidBy" size="md" />
-          </div>
+      <app-fine-detail-tiles [fine]="f" [driverName]="driverName()" (decide)="responsibilitySheet.set('pick')" />
 
-          <div>
-            <p class="text-xs uppercase tracking-wide text-fg-faint mb-0.5">Descrição</p>
-            <p class="text-base text-fg">{{ f.description }}</p>
-          </div>
-
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
-            <div>
-              <p class="text-xs uppercase tracking-wide text-fg-faint">Valor</p>
-              <p class="font-semibold text-fg tabular-nums">{{ formatCurrency(f.amountCents) }}</p>
-            </div>
-            <div>
-              <p class="text-xs uppercase tracking-wide text-fg-faint">Pontos</p>
-              <p class="font-medium text-fg-body tabular-nums">{{ f.points ?? '—' }}</p>
-            </div>
-            <div>
-              <p class="text-xs uppercase tracking-wide text-fg-faint">Código</p>
-              <p class="font-medium text-fg-body tabular-nums">{{ f.infractionCode || '—' }}</p>
-            </div>
-            <div>
-              <p class="text-xs uppercase tracking-wide text-fg-faint">Data da infração</p>
-              <p class="font-medium text-fg-body tabular-nums">{{ formatDateTime(f.infractionDate) }}</p>
-            </div>
-            <div>
-              <p class="text-xs uppercase tracking-wide text-fg-faint">Vencimento</p>
-              <p class="font-medium text-fg-body tabular-nums">{{ formatDate(f.dueDate) }}</p>
-            </div>
-            <div>
-              <p class="text-xs uppercase tracking-wide text-fg-faint">Data do pagamento</p>
-              <p class="font-medium text-fg-body tabular-nums">{{ formatDate(f.paidDate) }}</p>
-            </div>
-            <div data-who-takes-on>
-              <p class="text-xs uppercase tracking-wide text-fg-faint">Quem assume</p>
-              <p class="font-medium text-fg-body">{{ whoTakesOn() }}</p>
-            </div>
-            <div class="col-span-2 sm:col-span-3">
-              <p class="text-xs uppercase tracking-wide text-fg-faint">Local</p>
-              <p class="font-medium text-fg-body">{{ f.location || '—' }}</p>
-            </div>
-            <div class="col-span-2 sm:col-span-3">
-              <p class="text-xs uppercase tracking-wide text-fg-faint">Motorista</p>
-              <p class="font-medium text-fg-body">{{ (driverName() | personName) || '—' }}</p>
-            </div>
-            @if (f.notes) {
-              <div class="col-span-2 sm:col-span-3">
-                <p class="text-xs uppercase tracking-wide text-fg-faint">Observações</p>
-                <p class="text-fg-soft whitespace-pre-wrap">{{ f.notes }}</p>
-              </div>
-            }
-          </div>
-        </div>
-      </app-page-card>
-
-      <!-- FEAT-0596: de onde veio e a que está ligada (prancha 8). -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 items-start">
-        <app-fine-origin-card [fine]="f" />
-        <app-fine-links-card [fine]="f" [vehicle]="vehicle()" [driverName]="driverName()" (chargeDriver)="responsibilitySheet.set('charge')" />
-      </div>
-
-      <!-- Mobile actions (bottom) -->
-      <div class="lg:hidden flex flex-col gap-3 w-full">
-        @if (canMarkAsPaid()) {
-          <button
-            type="button"
-            (click)="openPay()"
-            class="inline-flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-lg text-sm font-medium
-                   bg-emerald-600 hover:bg-emerald-700 text-white transition-colors
-                   focus:outline-none focus:ring-2 focus:ring-emerald-300 dark:focus:ring-emerald-500/40">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polyline points="20 6 9 17 4 12"/>
-            </svg>
-            Marcar como paga
-          </button>
-        }
-        <app-detail-actions
-          [editRouterLink]="['/multas', f.id, 'editar']"
-          (delete)="askDelete()"
-        />
+      <!-- Computador: Resumo | Próximo passo, Histórico | Origem. Celular: Próximo passo, Histórico, Resumo, Origem. -->
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-4 lg:gap-6 items-start">
+        <app-fine-links-card class="order-3 lg:order-none" [fine]="f" [vehicle]="vehicle()" [driverName]="driverName()" />
+        <app-fine-next-step class="order-1 lg:order-none" [fine]="f" (act)="onNextAction($event)" />
+        <app-fine-timeline class="order-2 lg:order-none" [steps]="timeline()" />
+        <app-fine-origin-card class="order-4 lg:order-none" [fine]="f" />
       </div>
     </div>
-
-    <app-back-link link="/multas" label="Voltar para a lista" />
   }
 </app-default-page-layout>
+
+<ng-template #menuItems>
+  @if (fine(); as f) {
+    <a role="menuitem" data-menu="edit" [routerLink]="['/multas', f.id, 'editar']"
+      class="flex items-center min-h-11 px-3 text-sm text-fg-soft hover:bg-surface-muted">
+      Editar
+    </a>
+    @if (canAppeal()) {
+      <button type="button" role="menuitem" data-menu="appeal" aria-haspopup="dialog" (click)="appealOpen.set(true)"
+        class="flex items-center min-h-11 px-3 text-sm text-fg-soft hover:bg-surface-muted text-left">
+        Recorrer
+      </button>
+    }
+    @if (canMarkAsPaid()) {
+      <button type="button" role="menuitem" data-menu="pay" aria-haspopup="dialog" (click)="openPay()"
+        class="flex items-center min-h-11 px-3 text-sm text-fg-soft hover:bg-surface-muted text-left">
+        Marcar como paga
+      </button>
+    }
+    <button type="button" role="menuitem" data-menu="delete" (click)="askDelete()"
+      class="flex items-center min-h-11 px-3 text-sm text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 text-left">
+      Excluir
+    </button>
+  }
+</ng-template>
 
 @if (responsibilitySheet(); as start) {
   @if (fine(); as f) {
@@ -160,8 +91,20 @@
       [fine]="f"
       [driverName]="driverName()"
       [start]="start"
-      (decided)="onResponsibilityDecided($event)"
+      (decided)="onFineUpdated($event)"
       (closed)="responsibilitySheet.set(null)"
+    />
+  }
+}
+
+@if (appealOpen()) {
+  @if (fine(); as f) {
+    <app-fine-appeal-sheet
+      [fine]="f"
+      [plate]="vehicle()?.plate ?? null"
+      [driverName]="driverName()"
+      (appealed)="onFineUpdated($event)"
+      (closed)="appealOpen.set(false)"
     />
   }
 }
@@ -176,57 +119,39 @@
   (cancelled)="cancelDelete()"
 />
 
-<!-- Bottom sheet (mobile) / centered dialog (sm+) for pay date -->
 @if (payOpen()) {
-  <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
-    <div
-      class="absolute inset-0 bg-neutral-900/50 dark:bg-black/60"
-      @sheetBackdrop
-      (click)="closePay()"
-      aria-hidden="true"
-    ></div>
-    <div
-      class="relative w-full sm:max-w-md bg-surface rounded-t-2xl sm:rounded-2xl shadow-xl border border-edge p-5 space-y-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="pay-title"
-      @sheet
-    >
-      <h3 id="pay-title" class="text-base font-semibold text-fg">Marcar multa como paga</h3>
-      <p class="text-sm text-fg-subtle">
-        Informe a data em que o pagamento foi efetuado. Deixe em branco para usar a data de hoje.
-      </p>
-      <div>
-        <label class="block text-sm font-medium text-fg-soft mb-1.5" for="pay-date">Data do pagamento</label>
-        <input
-          id="pay-date"
-          type="date"
-          [ngModel]="payDate()"
-          (ngModelChange)="payDate.set($event)"
-          class="w-full bg-surface-muted border border-edge-field rounded-xl px-4 py-3 text-fg-body
-                 focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
-      </div>
-      @if (payError(); as payMessage) {
-        <app-alert-banner variant="error" [message]="payMessage" />
-      }
-      <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
-        <button
-          type="button"
-          (click)="closePay()"
-          [disabled]="paying()"
-          class="w-full sm:w-auto px-4 py-2.5 rounded-xl text-sm font-medium text-fg-soft
-                 bg-surface border border-edge hover:bg-surface-muted disabled:opacity-60">
-          Cancelar
-        </button>
-        <button
-          type="button"
-          (click)="confirmPay()"
-          [disabled]="paying()"
-          class="w-full sm:w-auto px-4 py-2.5 rounded-xl text-sm font-semibold bg-emerald-500 text-white
-                 hover:bg-emerald-600 shadow-sm disabled:opacity-60">
-          {{ paying() ? 'Salvando…' : 'Confirmar' }}
-        </button>
-      </div>
+  <app-bottom-sheet
+    #paySheet
+    title="Marcar multa como paga"
+    subtitle="Informe a data em que o pagamento foi feito. Em branco, vale a data de hoje."
+    [busy]="paying()"
+    (closed)="payOpen.set(false)"
+  >
+    <label class="block text-sm font-medium text-fg-soft mb-1.5" for="pay-date">Data do pagamento</label>
+    <input
+      id="pay-date"
+      type="date"
+      [ngModel]="payDate()"
+      (ngModelChange)="payDate.set($event)"
+      class="w-full min-h-12 bg-surface-muted border border-edge-field rounded-xl px-4 py-3 text-base text-fg-body
+             focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+    />
+    @if (payError(); as payMessage) {
+      <app-alert-banner class="mt-4 block" variant="error" [message]="payMessage" />
+    }
+    <div sheetFooter class="flex flex-col-reverse lg:flex-row lg:justify-end gap-2">
+      <button type="button" (click)="closePay()" [disabled]="paying()"
+        class="press press-soft w-full lg:w-auto min-h-12 px-5 rounded-xl text-[15px] font-semibold text-fg-soft
+               bg-surface border border-edge hover:bg-surface-muted disabled:opacity-60
+               focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+        Cancelar
+      </button>
+      <button type="button" data-action="confirm-pay" (click)="confirmPay()" [disabled]="paying()"
+        class="press press-soft w-full lg:w-auto min-h-12 px-5 rounded-xl text-[15px] font-semibold bg-emerald-700 text-white
+               hover:bg-emerald-800 disabled:opacity-60
+               focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2">
+        {{ paying() ? 'Salvando…' : 'Confirmar' }}
+      </button>
     </div>
-  </div>
+  </app-bottom-sheet>
 }
