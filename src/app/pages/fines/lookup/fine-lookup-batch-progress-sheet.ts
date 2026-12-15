@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  output,
+  viewChild,
+} from '@angular/core';
+import { Router } from '@angular/router';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
 import { StatusChip, StatusChipTone } from '../../../components/core/status-chip/status-chip';
 import { FineLookupBatchRunner } from '../../../services/fine-lookup-batch-runner.service';
@@ -80,14 +88,17 @@ interface ProgressRow {
             Tentar de novo
           </button>
         } @else if (done()) {
-          <!-- "Ver multas" saiu (revisão a frio): a lista atrás já relê com as multas novas. -->
           <button
             type="button"
-            [class]="btnPrimary + ' col-span-2'"
+            [class]="btnSecondary"
             data-batch-close
             (click)="sheetRef.requestClose()"
           >
             Fechar
+          </button>
+          <!-- Canvas 15/12, prancha 41: "Ver multas" leva à lista simples, sem filtro. -->
+          <button type="button" [class]="btnPrimary" data-batch-see (click)="seeFines()">
+            Ver multas
           </button>
         } @else {
           <button
@@ -105,6 +116,8 @@ interface ProgressRow {
 })
 export class FineLookupBatchProgressSheet {
   private readonly runner = inject(FineLookupBatchRunner);
+  private readonly router = inject(Router);
+  private readonly sheet = viewChild.required<BottomSheet>('sheetRef');
 
   readonly closed = output<void>();
 
@@ -163,6 +176,12 @@ export class FineLookupBatchProgressSheet {
     const cents = this.runner.status()?.chargedCents ?? 0;
     return `Cobrado ${brlFromCents(cents)} na próxima fatura. Sem resposta não cobra.`;
   });
+
+  /** "Ver multas": a lista de multas, sem filtro; a folha fecha. */
+  protected seeFines(): void {
+    void this.router.navigate(['/multas']);
+    this.sheet().requestClose();
+  }
 
   protected retry(): void {
     this.runner.retryPolling();

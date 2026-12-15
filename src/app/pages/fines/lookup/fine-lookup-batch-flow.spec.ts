@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { Observable, Subject, defer, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -310,9 +310,7 @@ describe('FineLookupCard — Buscar agora em lote', () => {
       fleetTotal = 620;
       const { q, openPicker } = render();
       openPicker();
-      expect(text(q('[data-car-truncated]'))).toBe(
-        'Mostrando os primeiros 6 de 620 carros. Use a busca por placa para os outros.',
-      );
+      expect(text(q('[data-car-truncated]'))).toBe('Mostrando os primeiros 6 de 620 carros.');
       fleetTotal = CARS.length;
       const again = render();
       again.openPicker();
@@ -548,6 +546,12 @@ describe('FineLookupCard — Buscar agora em lote', () => {
         /^Cobrado R\$\s5,80 na próxima fatura\. Sem resposta não cobra\.$/,
       );
       expect(searched).toHaveBeenCalledTimes(1);
+
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      q<HTMLButtonElement>('[data-batch-see]')!.click();
+      settle();
+      expect(navigate).toHaveBeenCalledWith(['/multas']);
+      expect(q('[data-batch-progress]')).toBeNull();
 
       const calls = statusCalls;
       vi.advanceTimersByTime(BATCH_POLL_MS * 4);

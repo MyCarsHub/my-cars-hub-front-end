@@ -263,7 +263,7 @@ export class FineLookupCarPickerSheet implements OnInit {
     const total = this.fleetTotal();
     const shown = this.all().length;
     return total !== null && total > shown
-      ? `Mostrando os primeiros ${shown} de ${total} carros. Use a busca por placa para os outros.`
+      ? `Mostrando os primeiros ${shown} de ${total} carros.`
       : null;
   });
 
