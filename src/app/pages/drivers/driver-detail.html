@@ -97,7 +97,7 @@
 
     <!-- Onboarding v2 (OnbUnProxMotorista): só depois de cadastrar, enquanto o caminho de 4
          passos não terminou. Aberto pela lista, não aparece nem consulta nada. -->
-    <app-onboarding-next-step class="mb-4" saved="driver" [savedDriverName]="d.name" />
+    <app-onboarding-next-step class="mb-4" saved="driver" [savedDriverId]="d.id" [savedDriverName]="d.name" />
 
     <!-- O link so existe na resposta da criacao: aparece aqui, some ao concluir. -->
     @if (sentInvite(); as sent) {

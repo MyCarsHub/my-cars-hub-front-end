@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { KvList } from '../../components/core/kv-list/kv-list';
-import { ListGroup } from '../../components/core/list-group/list-group';
+import { PageCard } from '../../components/core/page-card/page-card';
 import { FineLinkedFields } from '../../types/fine.types';
 import {
   dateTimeLabel,
@@ -15,32 +14,49 @@ export type FineOriginInput = FineLinkedFields & { readonly createdDate: string 
 
 /**
  * FEAT-0596 — card "Origem" (prancha 8): de onde a multa veio e o que o órgão diz dela.
+ * Canvas MultRedDetalhe: rótulo em cima, valor embaixo, separados por espaço.
  * Os campos do provedor (V187) são só leitura em todo lugar: quem os escreve é a consulta.
  * Usado no detalhe e no formulário de edição.
  */
 @Component({
   selector: 'app-fine-origin-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ListGroup, KvList],
+  imports: [PageCard],
   host: { class: 'block' },
   template: `
-    <app-list-group heading="Origem">
-      <dl appKvList data-fine-origin-card>
-        <div><dt>Origem</dt><dd>{{ sourceLabel() }}</dd></div>
+    <app-page-card title="Origem">
+      <dl class="px-4 pb-4 flex flex-col gap-4" data-fine-origin-card>
+        <div class="flex flex-col gap-1">
+          <dt class="text-[13px] text-fg-subtle">Origem</dt>
+          <dd class="text-[15px] font-medium text-fg">{{ sourceLabel() }}</dd>
+        </div>
         @if (auto()) {
-          <div><dt>Achada em</dt><dd class="tabular-nums">{{ foundAt() }}</dd></div>
-          <div><dt>Auto de infração</dt><dd class="tabular-nums">{{ fine().autoNumber || '—' }}</dd></div>
-          <div><dt>Órgão</dt><dd>{{ fine().issuingAgency || '—' }}</dd></div>
-          <div><dt>Situação no órgão</dt><dd>{{ fine().externalStatus || '—' }}</dd></div>
-          <div><dt>Conferida de novo</dt><dd class="tabular-nums">{{ syncedAt() }}</dd></div>
+          <div class="flex flex-col gap-1">
+            <dt class="text-[13px] text-fg-subtle">Achada em</dt>
+            <dd class="text-[15px] font-medium text-fg tabular-nums">{{ foundAt() }}</dd>
+          </div>
+          <div class="flex flex-col gap-1">
+            <dt class="text-[13px] text-fg-subtle">Órgão</dt>
+            <dd class="text-[15px] font-medium text-fg">{{ fine().issuingAgency || '—' }}</dd>
+          </div>
+          <div class="flex flex-col gap-1">
+            <dt class="text-[13px] text-fg-subtle">Situação no órgão</dt>
+            <dd class="text-[15px] font-medium text-fg">{{ fine().externalStatus || '—' }}</dd>
+          </div>
+          <div class="flex flex-col gap-1">
+            <dt class="text-[13px] text-fg-subtle">Auto de infração</dt>
+            <dd class="text-[15px] font-medium text-fg tabular-nums">{{ fine().autoNumber || '—' }}</dd>
+          </div>
+          <div class="flex flex-col gap-1">
+            <dt class="text-[13px] text-fg-subtle">Conferida de novo</dt>
+            <dd class="text-[15px] font-medium text-fg tabular-nums">{{ syncedAt() }}</dd>
+          </div>
         }
       </dl>
       @if (auto()) {
-        <p class="px-4 pb-3 text-[13px] text-fg-muted">
-          Os campos vindos do órgão não são editáveis.
-        </p>
+        <p class="px-4 pb-4 -mt-1 text-[13px] text-fg-muted">Os campos vindos do órgão não são editáveis.</p>
       }
-    </app-list-group>
+    </app-page-card>
   `,
 })
 export class FineOriginCard {

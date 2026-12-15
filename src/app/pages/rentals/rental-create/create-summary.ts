@@ -196,7 +196,7 @@ export function confirmModel(i: ConfirmInput): ConfirmModel {
       },
       { label: '1ª cobrança', value: `${cap(weekdayLong(i.firstDue))}, ${dShort(i.firstDue)}`, card: 4 },
       { label: 'Contrato', value: i.useContractTemplate ? 'Gerado pelo seu modelo' : 'Você envia o PDF', card: 5 },
-      { label: 'Cobrança', value: i.automatic ? 'Cobranças automáticas' : 'Eu recebo por fora', card: 6 },
+      { label: 'Como cobrar', value: i.automatic ? 'Cobranças automáticas' : 'Eu recebo por fora', card: 6 },
     ],
     lines: chargeLines(i.preview, i.frequency),
     count,

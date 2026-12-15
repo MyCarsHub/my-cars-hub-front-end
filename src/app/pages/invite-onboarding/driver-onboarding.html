@@ -83,7 +83,7 @@
 
         <div [hidden]="step() !== 'license'">
           <h1 class="text-2xl font-bold text-fg">Sua CNH</h1>
-          <p class="mt-2 text-sm text-fg-muted">Os dados da frente do documento.</p>
+          <p class="mt-2 text-sm text-fg-muted">Necessária para alugar. Os dados da frente do documento.</p>
           <div class="mt-6 rounded-2xl border border-edge bg-surface p-4 space-y-4 shadow-sm">
             <app-form-field
               label="Número da CNH"
@@ -165,7 +165,7 @@
                 placeholder="00000-000"
                 maxlength="9"
                 autocomplete="postal-code"
-                (blur)="onCepBlur()"
+                (input)="onCepInput($event)"
                 class="w-full min-h-12 px-4 py-3 bg-surface-muted border rounded-xl text-base
                        text-fg-body focus:outline-none focus:ring-2 focus:ring-primary-600
                        focus:border-primary-600 transition-colors"

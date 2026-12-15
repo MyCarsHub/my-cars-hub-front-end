@@ -106,7 +106,7 @@ describe('DriverForm - register and invite', () => {
   describe('form', () => {
     it('explains the invite: info banner and the e-mail helper', () => {
       expect(dom().querySelector('[data-testid="invite-info"]')?.textContent).toContain(
-        'O motorista receberá um convite por e-mail e completa a CNH e o endereço no primeiro acesso. Você também pode preencher agora.',
+        'O motorista receberá um convite por e-mail e pode completar o endereço no primeiro acesso. A CNH é necessária para alugar: preencha agora para criar o aluguel sem parar.',
       );
       expect(text()).toContain('O convite de acesso será enviado para este e-mail');
     });
@@ -120,7 +120,7 @@ describe('DriverForm - register and invite', () => {
       await fillMinimum('');
       await submit();
       backend.expectNone((r) => r.method === 'POST');
-      expect(text()).toContain('Informe um e-mail válido.');
+      expect(text()).toContain('Informe o e-mail.');
     });
 
     it('registers with ONLY the minimum when CNH, address and RG are left empty (partial payload, no userId)', async () => {
@@ -195,12 +195,15 @@ describe('DriverForm - register and invite', () => {
       byId<HTMLInputElement>('motorista-vencimento'),
     ];
 
-    it('registering: no mark on an untouched block, and the helper line explains why', () => {
+    it('registering: no mark on an untouched block; the CNH says it is needed to rent', () => {
       expect(address().map(marked)).toEqual([false, false, false, false, false]);
       expect(license().map(marked)).toEqual([false, false, false]);
       const copy = 'Opcional agora. Se começar, preencha os campos marcados.';
       expect(dom().querySelector('[data-testid="address-optional-hint"]')?.textContent?.trim()).toBe(copy);
-      expect(dom().querySelector('[data-testid="cnh-optional-hint"]')?.textContent?.trim()).toBe(copy);
+      expect(dom().querySelector('[data-testid="cnh-optional-hint"]')).toBeNull();
+      expect(dom().querySelector('[data-testid="cnh-required-hint"]')?.textContent?.trim()).toBe(
+        'Necessária para alugar: número, categoria e validade.',
+      );
     });
 
     it('filling only the CEP marks CEP, Rua, Bairro, Cidade and UF; clearing it removes the marks', async () => {

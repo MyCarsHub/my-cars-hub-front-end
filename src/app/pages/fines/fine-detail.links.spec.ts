@@ -94,7 +94,7 @@ async function mount(fine: Fine) {
   return fixture.nativeElement as HTMLElement;
 }
 
-describe('FineDetail — Origem e "Ligada a" (FEAT-0596)', () => {
+describe('FineDetail — Origem e Resumo (FEAT-0596, redesenho 15/12)', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   it('multa da consulta: origem com auto, órgão, situação e datas, sem campo editável', async () => {
@@ -116,7 +116,7 @@ describe('FineDetail — Origem e "Ligada a" (FEAT-0596)', () => {
     expect(origin.textContent).not.toContain('Auto de infração');
   });
 
-  it('"Ligada a" abre o veículo, o aluguel da data e o motorista', async () => {
+  it('Resumo: veículo, aluguel da data e motorista são links para as próprias telas', async () => {
     const el = await mount(AUTO);
     const vehicle = el.querySelector('a[data-link="vehicle"]') as HTMLAnchorElement;
     const rental = el.querySelector('a[data-link="rental"]') as HTMLAnchorElement;
@@ -127,30 +127,27 @@ describe('FineDetail — Origem e "Ligada a" (FEAT-0596)', () => {
     expect(rental.textContent).toContain('Aluguel de 28/11 a 12/12');
     expect(driver.getAttribute('href')).toBe('/motoristas/drv-1');
     expect(driver.textContent).toContain('Carlos Souza');
-    expect(driver.textContent).toContain('Achado pelo aluguel na data');
   });
 
-  it('sem aluguel nem motorista: linhas sem link que explicam onde escolher', async () => {
+  it('sem aluguel nem motorista: texto sem link', async () => {
     const el = await mount(MANUAL);
     expect(el.querySelector('a[data-link="rental"]')).toBeNull();
     expect(el.querySelector('[data-link="rental-none"]')?.textContent).toContain('Sem aluguel ligado');
-    expect(el.querySelector('[data-link="driver-none"]')?.textContent).toContain('Motorista não informado');
+    expect(el.querySelector('[data-link="driver-none"]')?.textContent).toContain('Não informado');
   });
 
-  // FEAT-0658: "Decisão pendente" saiu; a linha segue a decisão de quem assume.
-  it('"Cobrar do motorista" fica travado enquanto ninguém escolheu quem assume', async () => {
+  it('quem paga ainda a decidir: o Próximo passo pede a decisão, sem cobrar', async () => {
     const el = await mount({ ...AUTO, responsibilityPending: true });
-    const row = el.querySelector('[data-link="charge-driver"]') as HTMLElement;
-    expect(row.tagName).toBe('DIV');
-    expect(row.classList.contains('list-row-locked')).toBe(true);
-    expect(row.textContent).toContain('Escolha antes quem assume a multa');
-    expect(row.textContent).not.toContain('Decisão pendente');
+    const next = el.querySelector('[data-next-action]') as HTMLButtonElement;
+    expect(next.getAttribute('data-next-action')).toBe('decide');
+    expect(next.textContent).toContain('Decidir quem paga');
+    expect(el.querySelector('[data-next-action="charge"]')).toBeNull();
+    expect(el.querySelector('[data-kpi="who-pays"]')?.textContent).toContain('A decidir');
   });
 
-  it('a locadora assumiu: a linha diz por que não cobra', async () => {
+  it('a locadora assumiu: o Próximo passo é pagar, e o cartão diz quem paga', async () => {
     const el = await mount(AUTO);
-    const row = el.querySelector('[data-link="charge-driver"]') as HTMLElement;
-    expect(row.classList.contains('list-row-locked')).toBe(true);
-    expect(row.textContent).toContain('A locadora assume');
+    expect(el.querySelector('[data-next-action]')?.getAttribute('data-next-action')).toBe('pay');
+    expect(el.querySelector('[data-kpi="who-pays"]')?.textContent).toContain('Locadora');
   });
 });

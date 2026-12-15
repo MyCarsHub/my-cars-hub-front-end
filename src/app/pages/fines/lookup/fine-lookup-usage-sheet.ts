@@ -11,7 +11,7 @@ import { billedLookups, lastCheckRow, lookupsText, monthName, renewsOn } from '.
  * FEAT-0617 — folha "Buscas de <mês>" (canvas Fase 2, pranchas 10 e 14): o gasto do mês com
  * "Buscar agora", o limite, quando renova e o caminho até a Assinatura, onde a cobrança
  * aparece item por item. O dono muda o limite ("Mudar o limite" abre a folha de frequência
- * com Avançado aberto); o gerente lê que só o dono muda.
+ * com o foco no limite); o gerente lê que só o dono muda.
  */
 @Component({
   selector: 'app-fine-lookup-usage-sheet',
@@ -64,7 +64,7 @@ import { billedLookups, lastCheckRow, lookupsText, monthName, renewsOn } from '.
             <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></span>
             <span class="t">
               <b>Mudar o limite</b>
-              <small>Fica em Avançado</small>
+              <small>Em Configurar a busca de multas</small>
             </span>
             <app-list-chevron />
           </button>
@@ -85,7 +85,7 @@ export class FineLookupUsageSheet {
   readonly usage = input.required<FineLookupUsage>();
   readonly isOwner = input(false);
   readonly closed = output<void>();
-  /** "Mudar o limite": quem usa fecha esta folha e abre a de frequência com Avançado aberto. */
+  /** "Mudar o limite": quem usa fecha esta folha e abre "Configurar" com o foco no limite. */
   readonly changeCapRequested = output<void>();
 
   private readonly sheet = viewChild.required<BottomSheet>('sheetRef');

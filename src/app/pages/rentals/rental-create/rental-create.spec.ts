@@ -159,7 +159,7 @@ describe('RentalCreate — Novo aluguel em uma página', () => {
   it('título, descrição, os 8 cards na ordem e "Até quando?" começa em "Tem data para devolver"', async () => {
     await mount();
     expect(text()).toContain('Novo aluguel');
-    expect(text()).toContain('Reserve um veículo para um motorista.');
+    expect(text()).toContain('O resto é opcional.');
     const titles = Array.from(el().querySelectorAll('.rc-card > h2')).map((h) => h.textContent?.trim());
     expect(titles).toEqual([
       'Motorista e veículo',
@@ -168,7 +168,7 @@ describe('RentalCreate — Novo aluguel em uma página', () => {
       'Cobranças',
       'Condições de pagamento',
       'Contrato',
-      'Cobrança',
+      'Como cobrar',
       'Observações',
     ]);
     // RenPerF1: a escolha aparece fechada na data fixa; o campo é "Devolve em".
@@ -1020,7 +1020,7 @@ describe('RentalCreate — Novo aluguel em uma página', () => {
     patch({ automaticCharge: true });
     await render();
     await click('create-submit');
-    expect(byId('missing-6')!.textContent).toContain('Cobrança');
+    expect(byId('missing-6')!.textContent).toContain('Como cobrar');
     expect(byId('missing-6')!.textContent).toContain('Eu recebo por fora');
     expect(preflight).not.toHaveBeenCalled();
   });

@@ -8,20 +8,22 @@ import {
   input,
   output,
   signal,
+  TemplateRef,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, from, map, mergeMap, of } from 'rxjs';
-import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
 import { FineLookupService } from '../../../services/fine-lookup.service';
 import { VehiclesService } from '../../../services/vehicles.service';
 import type { FineLookupVehicleStatus } from '../../../types/fine-lookup.types';
 import type { VehicleListItem } from '../../../types/vehicle.types';
 import { FINE_LOOKUP_BATCH_MAX } from '../../../services/fine-lookup-batch.service';
+import { LOOKUP_SHEET_CONFIRM } from './fine-lookup-row-card';
 import { brlFromCents } from '../../../utils/fine-display';
 import { PickedCar, carsLabel } from './fine-lookup-batch-plan';
 import { CarRow, carRows, normalize } from './fine-lookup-car-rows';
 import { FineLookupPlate } from './fine-lookup-plate';
+import { LookupStepChrome, emitStepChrome } from './fine-lookup-now-step';
 
 export type { PickedCar } from './fine-lookup-batch-plan';
 
@@ -29,7 +31,8 @@ export type { PickedCar } from './fine-lookup-batch-plan';
 const STATUS_CONCURRENCY = 4;
 
 /**
- * "Buscar agora" (canvas "Buscar agora em lote (15/12)", prancha 39): um, vários ou todos os
+ * Passo 1 do modal "Buscar agora" (`FineLookupNowModal`; canvas "Multas: redesenho (15/12)",
+ * `MultRedBuscarAgora` a). Antes, folha própria (canvas "Buscar agora em lote", prancha 39): um, vários ou todos os
  * carros, com seletor. Busca por placa ou modelo, "Selecionar todos" com a contagem, uma caixa
  * por carro e o botão fixo "Buscar N carros · R$ X". O carro sem RENAVAM ou que já usou as 5
  * buscas do mês fica apagado com o motivo; o que não pôde ser verificado, apagado com "Tentar
@@ -38,16 +41,9 @@ const STATUS_CONCURRENCY = 4;
 @Component({
   selector: 'app-fine-lookup-car-picker-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, FineLookupPlate],
+  imports: [FineLookupPlate],
   template: `
-    <app-bottom-sheet
-      #sheetRef
-      title="Buscar agora"
-      size="lg"
-      [subtitle]="subtitle()"
-      (closed)="closed.emit()"
-    >
-      <div class="flex flex-col gap-3">
+      <div class="flex flex-col gap-3 outline-none" data-lookup-step="pick" tabindex="-1">
         <label
           for="fine-lookup-car-search"
           class="flex items-center gap-2 min-h-[44px] px-3 rounded-xl border border-edge-field bg-surface-muted
@@ -164,25 +160,27 @@ const STATUS_CONCURRENCY = 4;
         }
       </div>
 
-      <div sheetFooter class="flex pt-2">
-        <button
-          type="button"
-          data-car-run
-          class="w-full min-h-[48px] px-5 rounded-xl bg-primary-500 hover:bg-primary-600 text-white text-[15px] font-semibold
-                 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 disabled:opacity-60"
-          [disabled]="selectedCount() === 0 || selectedCount() > maxCars"
-          (click)="confirm()"
-        >
-          {{ footLabel() }}
-        </button>
-      </div>
-    </app-bottom-sheet>
+      <ng-template #footer>
+        <div class="flex pt-2">
+          <button
+            type="button"
+            data-car-run
+            [class]="runButton"
+            [disabled]="selectedCount() === 0 || selectedCount() > maxCars"
+            (click)="confirm()"
+          >
+            {{ footLabel() }}
+          </button>
+        </div>
+      </ng-template>
   `,
 })
 export class FineLookupCarPickerSheet implements OnInit {
   private readonly vehicles = inject(VehiclesService);
   private readonly lookup = inject(FineLookupService);
   private readonly destroyRef = inject(DestroyRef);
+  /** Canvas "Multas: redesenho (15/12)": "Buscar N carros" é verde. */
+  protected readonly runButton = `${LOOKUP_SHEET_CONFIRM} w-full`;
 
   /** Ids dos carros sem RENAVAM (FEAT-0624); `null` sem o campo no ar. */
   readonly missingIds = input<readonly string[] | null>(null);
@@ -198,9 +196,10 @@ export class FineLookupCarPickerSheet implements OnInit {
   protected readonly maxCars = FINE_LOOKUP_BATCH_MAX;
 
   readonly picked = output<readonly PickedCar[]>();
-  readonly closed = output<void>();
+  /** Título, subtítulo e rodapé para a moldura do modal. */
+  readonly chrome = output<LookupStepChrome>();
 
-  private readonly sheet = viewChild.required<BottomSheet>('sheetRef');
+  private readonly footer = viewChild<TemplateRef<unknown>>('footer');
 
   private readonly all = signal<VehicleListItem[]>([]);
   private readonly statuses = signal<ReadonlyMap<string, FineLookupVehicleStatus>>(new Map());
@@ -221,7 +220,7 @@ export class FineLookupCarPickerSheet implements OnInit {
   protected readonly subtitle = computed(() =>
     this.platformPaid()
       ? 'Pago pela plataforma, não pela locadora.'
-      : `${brlFromCents(this.priceCents())} por carro, na próxima fatura.`,
+      : `Escolha os carros. ${brlFromCents(this.priceCents())} por carro, na próxima fatura.`,
   );
 
   private readonly rows = computed<CarRow[]>(() =>
@@ -277,12 +276,20 @@ export class FineLookupCarPickerSheet implements OnInit {
     () => `${this.selectedCount()} de ${this.selectable().length}`,
   );
 
+  /** Canvas 15/12: o passo 1 só escolhe; o preço total aparece na confirmação. */
   protected readonly footLabel = computed(() => {
     const n = this.selectedCount();
     if (n === 0) return 'Escolha um carro';
     if (n > FINE_LOOKUP_BATCH_MAX) return `Escolha até ${FINE_LOOKUP_BATCH_MAX} carros`;
-    return `Buscar ${carsLabel(n)} · ${brlFromCents(n * this.priceCents())}`;
+    return `Continuar com ${carsLabel(n)}`;
   });
+
+  constructor() {
+    emitStepChrome(
+      () => ({ title: 'Buscar multas agora', subtitle: this.subtitle(), footer: this.footer() ?? null, busy: false }),
+      (c) => this.chrome.emit(c),
+    );
+  }
 
   protected readonly emptyText = computed(() => {
     if (this.query().trim()) return 'Nenhum carro com esse nome ou placa.';
@@ -344,7 +351,6 @@ export class FineLookupCarPickerSheet implements OnInit {
     }));
     if (cars.length === 0) return;
     this.picked.emit(cars);
-    this.sheet().requestClose();
   }
 
   protected retry(event: Event, id: string): void {

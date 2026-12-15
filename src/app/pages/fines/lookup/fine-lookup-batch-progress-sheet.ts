@@ -4,16 +4,17 @@ import {
   computed,
   inject,
   output,
+  TemplateRef,
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
 import { StatusChip, StatusChipTone } from '../../../components/core/status-chip/status-chip';
 import { FineLookupBatchRunner } from '../../../services/fine-lookup-batch-runner.service';
 import { brlFromCents } from '../../../utils/fine-display';
 import { carsLabel, foundText } from './fine-lookup-batch-plan';
 import { LOOKUP_SHEET_PRIMARY, LOOKUP_SHEET_SECONDARY } from './fine-lookup-row-card';
 import { FineLookupPlate } from './fine-lookup-plate';
+import { LookupStepChrome, emitStepChrome } from './fine-lookup-now-step';
 
 interface ProgressRow {
   readonly id: string;
@@ -26,17 +27,16 @@ interface ProgressRow {
 }
 
 /**
- * O lote carro a carro (canvas "Buscar agora em lote (15/12)", prancha 41): na fila, buscando,
+ * Passo 3 do modal "Buscar agora" (`FineLookupNowModal`, `MultRedBuscarAgora` c). O lote carro a carro (canvas "Buscar agora em lote (15/12)", prancha 41): na fila, buscando,
  * pronto ("2 multas novas" / "Nada novo") ou "Não cobrado". Pode fechar: o
  * `FineLookupBatchRunner` continua lendo e reabrir mostra o mesmo lote.
  */
 @Component({
   selector: 'app-fine-lookup-batch-progress-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, StatusChip, FineLookupPlate],
+  imports: [StatusChip, FineLookupPlate],
   template: `
-    <app-bottom-sheet #sheetRef size="lg" [title]="title()" (closed)="closed.emit()">
-      <div class="flex flex-col gap-4" data-batch-progress>
+      <div class="flex flex-col gap-4 outline-none" data-lookup-step="progress" tabindex="-1" data-batch-progress>
         <p class="m-0 -mt-2 text-[15px] leading-normal text-fg-muted" role="status" data-batch-sub>
           {{ sub() }}
         </p>
@@ -74,13 +74,14 @@ interface ProgressRow {
         }
       </div>
 
-      <div sheetFooter class="grid grid-cols-2 gap-2 pt-2">
+      <ng-template #footer>
+      <div class="grid grid-cols-2 gap-2 pt-2">
         @if (error()) {
           <button
             type="button"
             [class]="btnSecondary"
             data-batch-close
-            (click)="sheetRef.requestClose()"
+            (click)="closeRequested.emit()"
           >
             Fechar
           </button>
@@ -92,7 +93,7 @@ interface ProgressRow {
             type="button"
             [class]="btnSecondary"
             data-batch-close
-            (click)="sheetRef.requestClose()"
+            (click)="closeRequested.emit()"
           >
             Fechar
           </button>
@@ -105,21 +106,29 @@ interface ProgressRow {
             type="button"
             [class]="btnSecondary + ' col-span-2'"
             data-batch-continue
-            (click)="sheetRef.requestClose()"
+            (click)="closeRequested.emit()"
           >
             Fechar e continuar
           </button>
         }
       </div>
-    </app-bottom-sheet>
+      </ng-template>
+      @if (!done() && !error()) {
+        <p class="m-0 mt-3 text-[13px] text-fg-subtle" data-batch-later>
+          Avisamos no sino quando terminar. O andamento fica no cartão Busca de multas.
+        </p>
+      }
   `,
 })
 export class FineLookupBatchProgressSheet {
   private readonly runner = inject(FineLookupBatchRunner);
   private readonly router = inject(Router);
-  private readonly sheet = viewChild.required<BottomSheet>('sheetRef');
+  private readonly footer = viewChild<TemplateRef<unknown>>('footer');
 
-  readonly closed = output<void>();
+  /** Fechar o modal (a busca continua no `FineLookupBatchRunner`). */
+  readonly closeRequested = output<void>();
+  /** Título e rodapé para a moldura do modal. */
+  readonly chrome = output<LookupStepChrome>();
 
   protected readonly btnPrimary = LOOKUP_SHEET_PRIMARY;
   protected readonly btnSecondary = LOOKUP_SHEET_SECONDARY;
@@ -177,10 +186,17 @@ export class FineLookupBatchProgressSheet {
     return `Cobrado ${brlFromCents(cents)} na próxima fatura. Sem resposta não cobra.`;
   });
 
-  /** "Ver multas": a lista de multas, sem filtro; a folha fecha. */
+  constructor() {
+    emitStepChrome(
+      () => ({ title: this.title(), subtitle: null, footer: this.footer() ?? null, busy: false }),
+      (c) => this.chrome.emit(c),
+    );
+  }
+
+  /** "Ver multas": a lista de multas, sem filtro; o modal fecha. */
   protected seeFines(): void {
     void this.router.navigate(['/multas']);
-    this.sheet().requestClose();
+    this.closeRequested.emit();
   }
 
   protected retry(): void {

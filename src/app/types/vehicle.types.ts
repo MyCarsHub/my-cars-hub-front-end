@@ -211,7 +211,8 @@ export interface CreateVehicleRequest {
   yearManufacture: number;
   yearModel: number;
   chassis?: string | null;
-  hodometer: number;
+  /** Opcional (auditoria 15/12, #14): vazio vai `null`. */
+  hodometer: number | null;
   licensingExpiration?: string | null;
   renavam?: string | null;
   color?: string | null;
@@ -239,7 +240,8 @@ export interface UpdateVehicleRequest {
   model: string;
   yearManufacture: number;
   yearModel: number;
-  hodometer: number;
+  /** Opcional (auditoria 15/12, #14): vazio vai `null`. */
+  hodometer: number | null;
   licensingExpiration?: string | null;
   color?: string | null;
   purchaseDate?: string | null;

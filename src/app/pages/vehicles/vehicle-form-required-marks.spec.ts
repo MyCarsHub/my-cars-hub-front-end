@@ -338,7 +338,8 @@ describe('VehicleForm — o * acompanha o que trava o salvar', () => {
     it('campo visível inválido: o foco vai a ele e o cartão continua fechado', async () => {
       await setup(true);
       fillVehicle();
-      api().form.controls['hodometer'].setValue('');
+      // Hodômetro é opcional (#14), mas um valor fora do formato ainda trava.
+      api().form.controls['hodometer'].setValue('12a');
       // As classes ng-invalid do DOM só refletem o controle depois de uma detecção.
       fixture.detectChanges();
       api().submit();

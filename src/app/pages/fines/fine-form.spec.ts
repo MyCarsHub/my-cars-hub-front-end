@@ -213,7 +213,7 @@ describe('FineForm — pontos preenchidos pela gravidade (FIX-0437)', () => {
   /**
    * O laco entre o que a TELA PROMETE e o que o formulario GRAVA.
    *
-   * O rotulo da opcao diz "(N pts)". Este teste le esse N do DOM renderizado,
+   * O rotulo da opcao diz "· N pontos". Este teste le esse N do DOM renderizado,
    * submete sem preencher pontos, e afirma que o numero gravado e o MESMO.
    * Nenhum literal: se as duas fontes divergirem, a promessa e o registro
    * discordam e isto quebra — que e o pior caso silencioso que sobrou depois do
@@ -227,7 +227,7 @@ describe('FineForm — pontos preenchidos pela gravidade (FIX-0437)', () => {
     ).find((o) => o.value === 'MEDIA');
 
     expect(option, 'opcao MEDIA nao encontrada').toBeDefined();
-    const promised = Number(/\((\d+) pts\)/.exec(option!.textContent ?? '')?.[1]);
+    const promised = Number(/· (\d+) pontos/.exec(option!.textContent ?? '')?.[1]);
     expect(promised, 'o rotulo deixou de anunciar os pontos').toBeGreaterThan(0);
 
     fill();
@@ -253,6 +253,33 @@ describe('FineForm — pontos preenchidos pela gravidade (FIX-0437)', () => {
     submit();
 
     expect(sentPoints()).toBe(0);
+  });
+
+  /** Trocar a gravidade no select: o `(change)` do campo "Gravidade e pontos". */
+  function changeSeverity(severity: string): void {
+    const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
+      'select[formControlName="severity"]',
+    )!;
+    select.value = select.querySelector<HTMLOptionElement>(`option[value="${severity}"]`)!.value;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  }
+
+  it('trocar a gravidade NAO apaga pontos gravados a mao', () => {
+    fill({ points: 2 });
+    changeSeverity('GRAVISSIMA');
+    submit();
+
+    expect(sentPoints()).toBe(2);
+  });
+
+  it('trocar a gravidade troca os pontos ainda automaticos (vazios ou os da anterior)', () => {
+    fill();
+    changeSeverity('GRAVE');
+    changeSeverity('GRAVISSIMA');
+    submit();
+
+    expect(sentPoints()).toBe(7);
   });
 });
 

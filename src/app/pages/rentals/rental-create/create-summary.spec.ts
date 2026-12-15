@@ -82,7 +82,7 @@ describe('Confira antes de criar (pranchas FimF3/F4)', () => {
       ['Período', '24/11 a 22/12 · 4 semanas', 1],
       ['1ª cobrança', 'Terça, 24/11', 4],
       ['Contrato', 'Gerado pelo seu modelo', 5],
-      ['Cobrança', 'Cobranças automáticas', 6],
+      ['Como cobrar', 'Cobranças automáticas', 6],
     ]);
     expect([m.count, m.countText, m.detail]).toEqual([6, '6 cobranças', '4 semanas e 2 partes da caução']);
     expect(m.lines[0]).toEqual({ key: '0', title: 'Caução, parte 1 de 2', date: 'Terça, 24/11', value: 'R$ 600,00' });

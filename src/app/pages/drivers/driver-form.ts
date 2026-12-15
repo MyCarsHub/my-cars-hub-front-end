@@ -52,6 +52,7 @@ import {
   driverInviteOutcome,
 } from '../../services/driver-invite-outcome';
 import { CepService } from '../../services/cep.service';
+import { onCepAutofillInput } from '../../utils/cep-autofill';
 import {
   CreateDriverRequest,
   DRIVER_DOCUMENT_KIND_META,
@@ -293,15 +294,15 @@ export class DriverForm implements OnInit {
     maxlength: 'A nacionalidade deve ter no máximo 60 caracteres.',
   };
   protected readonly emailMessages: Readonly<Record<string, string>> = {
-    required: 'Informe um e-mail válido.',
+    required: 'Informe o e-mail.',
     email: 'Informe um e-mail válido.',
   };
   protected readonly phoneMessages: Readonly<Record<string, string>> = {
-    required: 'Informe um telefone válido (10 ou 11 dígitos).',
+    required: 'Informe o telefone.',
     pattern: 'Informe um telefone válido (10 ou 11 dígitos).',
   };
   protected readonly cepMessages: Readonly<Record<string, string>> = {
-    required: 'CEP inválido (00000-000).',
+    required: 'Informe o CEP.',
     pattern: 'CEP inválido (00000-000).',
   };
   protected readonly streetMessages: Readonly<Record<string, string>> = {
@@ -328,7 +329,7 @@ export class DriverForm implements OnInit {
     required: 'Informe a data de vencimento.',
   };
   protected readonly documentMessages: Readonly<Record<string, string>> = {
-    required: 'CPF: 11 dígitos. CNPJ: 14 dígitos.',
+    required: 'Informe o CPF ou o CNPJ.',
     pattern: 'CPF: 11 dígitos. CNPJ: 14 dígitos.',
     cpfInvalid: 'CPF inválido.',
   };
@@ -348,7 +349,7 @@ export class DriverForm implements OnInit {
   protected readonly form = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(180)]],
     // Optional when registering AND editing (trava no aluguel, review 08/12 M4).
-    rg: ['', [Validators.maxLength(10)]],
+    rg: ['', [Validators.maxLength(15)]],
     nationality: ['', [Validators.maxLength(MAX_NATIONALITY_LENGTH)]],
     maritalStatus: ['' as MaritalStatus | '', []],
     document: this.fb.nonNullable.group({
@@ -387,6 +388,12 @@ export class DriverForm implements OnInit {
 
   /** Muda a cada evento do form (valor, status): faz o `progress` reler a validade dos campos. */
   private readonly formEvents = toSignal(this.form.events, { initialValue: null });
+
+  /** CPF (o padrão) abre o teclado numérico; o CNPJ, que pode ter letras, o de texto. */
+  protected readonly documentInputMode = computed(() => {
+    this.formEvents();
+    return this.form.controls.document.controls.type.value === 'CPF' ? 'numeric' : 'text';
+  });
 
   /**
    * "Etapa X de 3" do cadastro. Pronto = nenhum campo do card inválido; campo desabilitado
@@ -664,15 +671,16 @@ export class DriverForm implements OnInit {
   }
 
   protected onRgInput(event: Event): void {
-    const raw = (event.target as HTMLInputElement).value.replace(/\D/g, '').slice(0, 10);
+    const raw = (event.target as HTMLInputElement).value.replace(/\D/g, '').slice(0, 15);
     this.form.controls.rg.setValue(raw);
     this.form.controls.rg.markAsTouched();
     this.rgDisplay.set(this.formatRg(raw));
   }
 
   private formatRg(digits: string): string {
-    const d = digits.slice(0, 10);
-    if (d.length === 0) return '';
+    const d = digits.slice(0, 15);
+    // Até 10 dígitos, a máscara 00.000.000-00; RG maior (alguns estados, até 15) fica cru.
+    if (d.length === 0 || d.length > 10) return d;
     if (d.length <= 2) return d;
     if (d.length <= 5) return `${d.slice(0, 2)}.${d.slice(2)}`;
     if (d.length <= 8) return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5)}`;
@@ -706,7 +714,7 @@ export class DriverForm implements OnInit {
         const phoneDigits = (driver.contact.phone ?? '').replace(/\D/g, '').slice(0, 11);
         const licenseRaw = (driver.licenseNumber ?? '').toUpperCase().slice(0, 11);
         const documentRaw = (driver.document.value ?? '').toUpperCase().slice(0, 14);
-        const rgDigits = (driver.rg ?? '').replace(/\D/g, '').slice(0, 10);
+        const rgDigits = (driver.rg ?? '').replace(/\D/g, '').slice(0, 15);
         this.phoneDisplay.set(this.formatPhone(phoneDigits));
         this.licenseDisplay.set(licenseRaw);
         this.documentDisplay.set(documentRaw);
@@ -770,24 +778,9 @@ export class DriverForm implements OnInit {
     });
   }
 
-  protected onCepBlur(): void {
-    const cep = this.form.controls.address.controls.cep.value;
-    const digits = (cep ?? '').replace(/\D/g, '');
-    if (digits.length !== 8) return;
-    this.cepLoading.set(true);
-    this.cepService.lookup(digits).subscribe({
-      next: (res) => {
-        this.cepLoading.set(false);
-        if (!res) return;
-        this.form.controls.address.patchValue({
-          street: res.street || this.form.controls.address.controls.street.value,
-          district: res.district || this.form.controls.address.controls.district.value,
-          city: res.city || this.form.controls.address.controls.city.value,
-          uf: res.uf || this.form.controls.address.controls.uf.value,
-        });
-      },
-      error: () => this.cepLoading.set(false),
-    });
+  /** CEP: máscara e, aos 8 dígitos, o endereço preenchido (mesmo handler da área do motorista). */
+  protected onCepInput(event: Event): void {
+    onCepAutofillInput(event, this.form.controls.address, this.cepService, this.cepLoading);
   }
 
   /**
