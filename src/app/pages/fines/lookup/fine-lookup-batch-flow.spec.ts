@@ -469,6 +469,28 @@ describe('FineLookupCard — Buscar agora em lote', () => {
       expect(start).toHaveBeenLastCalledWith(['v-5']);
     });
 
+    it('recusa assíncrona: a confirmação fecha e a escolha volta', () => {
+      const reply = new Subject<FineLookupBatchStatus>();
+      start.mockReturnValueOnce(reply);
+      const { q, fixture, settle, toConfirm } = render();
+      toConfirm(['v-1', 'v-5']);
+      q<HTMLButtonElement>('[data-batch-run]')!.click();
+      fixture.detectChanges();
+      reply.error(
+        new HttpErrorResponse({
+          status: 400,
+          error: {
+            code: FINES_LOOKUP_BATCH_VEHICLES_BLOCKED,
+            requested: 2,
+            vehicles: [{ vehicleId: 'v-1', code: 'FINES_MANUAL_VEHICLE_LIMIT' }],
+          },
+        }),
+      );
+      settle();
+      expect(q('[data-batch-confirm]')).toBeNull();
+      expect(q('[data-car="v-1"]')!.getAttribute('data-car-kind')).toBe('blocked');
+    });
+
     it('carro buscado há pouco (FINES_LOOKUP_RECENT) volta apagado com "Buscado há pouco"', () => {
       start.mockReturnValueOnce(
         throwError(
@@ -544,6 +566,23 @@ describe('FineLookupCard — Buscar agora em lote', () => {
   });
 
   describe('progresso', () => {
+    it('resposta assíncrona: a confirmação fecha e a folha de progresso abre', () => {
+      // A folha estava com `busy` verdadeiro na última detecção: o 202 que chega depois não
+      // pode ficar preso nele (bug de produção 15/12).
+      const reply = new Subject<FineLookupBatchStatus>();
+      start.mockReturnValueOnce(reply);
+      const { q, el, fixture, settle, toConfirm } = render();
+      toConfirm(['v-1', 'v-5']);
+      q<HTMLButtonElement>('[data-batch-run]')!.click();
+      fixture.detectChanges();
+      expect(q<HTMLButtonElement>('[data-batch-run]')!.disabled).toBe(true);
+      reply.next(body([item('v-1', { status: 'RUNNING' }), item('v-5')]));
+      reply.complete();
+      settle();
+      expect(q('[data-batch-confirm]')).toBeNull();
+      expect(el.textContent).toContain('Buscando 2 carros');
+    });
+
     it('carro a carro; para de ler quando todos terminam; fechar e reabrir mostra o lote', () => {
       statusQueue = [
         { items: [item('v-1', { status: 'RUNNING' }), item('v-5'), item('v-6')] },
