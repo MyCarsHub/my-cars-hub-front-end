@@ -152,5 +152,11 @@ describe('owners-view', () => {
     expect(fineLine({ ...driverFine, payer: 'OWNER', driverName: null, deductedCents: 19523 }).detail).toBe(
       '14/12 · paga o proprietário',
     );
+    expect(fineLine({ ...driverFine, payer: 'COMPANY', driverName: null }).detail).toBe(
+      '14/12 · assumida pela locadora',
+    );
+    expect(fineLine({ ...driverFine, payer: 'PENDING', driverName: null }).detail).toBe(
+      '14/12 · a decidir · sem desconto',
+    );
   });
 });

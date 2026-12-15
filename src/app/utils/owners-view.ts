@@ -120,11 +120,21 @@ export function fullDate(iso: string | null): string {
 
 export function fineLine(f: PayoutFine): { title: string; detail: string } {
   const title = f.description ? `Multa: ${f.description}` : 'Multa';
-  const who =
-    f.payer === 'DRIVER'
-      ? `paga o motorista${f.driverName ? `: ${f.driverName}, que estava com o carro na infração` : ''}`
-      : 'paga o proprietário';
-  return { title, detail: `${shortDate(f.date)} · ${who}` };
+  return { title, detail: `${shortDate(f.date)} · ${fineWho(f)}` };
+}
+
+/** Only fines decided as OWNER reduce the payout; the other payers print their own text. */
+function fineWho(f: PayoutFine): string {
+  switch (f.payer) {
+    case 'DRIVER':
+      return `paga o motorista${f.driverName ? `: ${f.driverName}, que estava com o carro na infração` : ''}`;
+    case 'COMPANY':
+      return 'assumida pela locadora';
+    case 'PENDING':
+      return 'a decidir · sem desconto';
+    case 'OWNER':
+      return 'paga o proprietário';
+  }
 }
 
 /** "Dezembro de 2026" -> o mês em minúsculo para frases ("em dezembro"). */
