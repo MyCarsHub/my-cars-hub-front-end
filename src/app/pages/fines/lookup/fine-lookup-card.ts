@@ -9,11 +9,17 @@ import { FineLookupSettings } from '../../../types/fine-lookup-settings.types';
 import { missingRenavam } from '../../../types/fine-lookup-pending-fields';
 import { FineLookupUsage } from '../../../types/fine-lookup.types';
 import { ADVANCED_QUERY, planTitle } from './fine-lookup-copy';
+import { FineLookupNowRunner } from '../../../services/fine-lookup-now-runner.service';
+import { FineLookupCarPickerSheet, PickedCar } from './fine-lookup-car-picker-sheet';
+import { FineLookupNowSheet } from './fine-lookup-now-sheet';
 import { FineLookupRenavamSheet } from './fine-lookup-renavam-sheet';
-import { FineLookupRowCard, LOOKUP_OUTLINE_BUTTON, LOOKUP_TEXT_LINK } from './fine-lookup-row-card';
+import { FineLookupRowCard, LOOKUP_OUTLINE_LOOK, LOOKUP_TEXT_LINK } from './fine-lookup-row-card';
 import { FineLookupSheet } from './fine-lookup-sheet';
 import { FineLookupUsageSheet } from './fine-lookup-usage-sheet';
 import { companySummaryLine } from './fine-lookup-usage-copy';
+
+/** Os dois botões dividem a linha no celular; a partir de 592 px ficam do tamanho do texto. */
+const ACTION_BUTTON = `${LOOKUP_OUTLINE_LOOK} flex-1 @min-[592px]:flex-none`;
 
 /**
  * FEAT-0652 — cartão "Busca de multas" no padrão de Vistorias (canvas "Padrão Vistorias
@@ -24,13 +30,24 @@ import { companySummaryLine } from './fine-lookup-usage-copy';
  * Avançado e a nota de origem; "Ver buscas do mês" leva à folha de uso, só leitura. O gerente
  * troca "Editar" por "Ver", que abre essa mesma folha de uso.
  *
+ * Canvas "Frequência e Buscar agora (14/12)": "Buscar agora" outline ao lado de "Editar"/"Ver"
+ * (dono e gerente, a regra do botão do carro) abre "qual carro?" e depois a confirmação com o
+ * gasto do mês; o resumo leva o "quando" ("Mensal, todo dia 2") e a próxima data do servidor.
+ *
  * Decisão do dono (14/12): com a busca desligada na plataforma o cartão some, como antes;
  * não existe estado "Desligada". Leitura de configuração que falha também esconde o cartão.
  */
 @Component({
   selector: 'app-fine-lookup-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FineLookupRowCard, FineLookupSheet, FineLookupRenavamSheet, FineLookupUsageSheet],
+  imports: [
+    FineLookupRowCard,
+    FineLookupSheet,
+    FineLookupRenavamSheet,
+    FineLookupUsageSheet,
+    FineLookupCarPickerSheet,
+    FineLookupNowSheet,
+  ],
   host: { class: 'block empty:hidden' },
   template: `
     @if (visible(); as s) {
@@ -63,26 +80,38 @@ import { companySummaryLine } from './fine-lookup-usage-copy';
           }
         }
 
-        @if (canEdit()) {
-          <button
-            cardAction
-            type="button"
-            data-lookup-frequency
-            aria-haspopup="dialog"
-            aria-label="Editar busca de multas"
-            [class]="outlineButton"
-            (click)="openFrequency(false)"
-          >Editar</button>
-        } @else if (usage()) {
-          <button
-            cardAction
-            type="button"
-            data-lookup-view
-            aria-haspopup="dialog"
-            aria-label="Ver busca de multas"
-            [class]="outlineButton"
-            (click)="sheet.set('usage')"
-          >Ver</button>
+        @if (canEdit() || usage()) {
+          <div cardAction class="flex gap-2 shrink-0 w-full @min-[592px]:w-auto" data-lookup-actions>
+            <!-- Canvas 14/12: "Buscar agora" ao lado de "Editar"; dono e gerente buscam. -->
+            @if (canLookupNow()) {
+              <button
+                type="button"
+                data-lookup-now
+                aria-haspopup="dialog"
+                [class]="actionButton"
+                (click)="sheet.set('pick')"
+              >Buscar agora</button>
+            }
+            @if (canEdit()) {
+              <button
+                type="button"
+                data-lookup-frequency
+                aria-haspopup="dialog"
+                aria-label="Editar busca de multas"
+                [class]="actionButton"
+                (click)="openFrequency(false)"
+              >Editar</button>
+            } @else {
+              <button
+                type="button"
+                data-lookup-view
+                aria-haspopup="dialog"
+                aria-label="Ver busca de multas"
+                [class]="actionButton"
+                (click)="sheet.set('usage')"
+              >Ver</button>
+            }
+          </div>
         }
       </app-fine-lookup-row-card>
 
@@ -108,6 +137,33 @@ import { companySummaryLine } from './fine-lookup-usage-copy';
             />
           }
         }
+        @case ('pick') {
+          @if (usage(); as u) {
+            <app-fine-lookup-car-picker-sheet
+              [missingIds]="missingIds()"
+              [missingCount]="missingRenavamCount()"
+              [priceCents]="u.manualUnitPriceCents"
+              [month]="u.month"
+              (picked)="onPicked($event)"
+              (renavamRequested)="pending.set('renavam')"
+              (closed)="onSheetClosed()"
+            />
+          }
+        }
+        @case ('now') {
+          @if (car(); as c) {
+            <app-fine-lookup-now-sheet
+              [vehicleId]="c.id"
+              [plate]="c.plate"
+              [priceCents]="c.priceCents"
+              [usage]="usage()"
+              [isOwner]="canEdit()"
+              (limited)="loadUsage()"
+              (raiseLimit)="pending.set('advanced')"
+              (closed)="onSheetClosed()"
+            />
+          }
+        }
         @case ('renavam') {
           @if (missingRenavam(); as miss) {
             <app-fine-lookup-renavam-sheet [vehicleIds]="miss.ids" (closed)="sheet.set(null)" />
@@ -120,21 +176,24 @@ import { companySummaryLine } from './fine-lookup-usage-copy';
 export class FineLookupCard {
   private readonly settingsService = inject(FineLookupSettingsService);
   private readonly lookupService = inject(FineLookupService);
+  private readonly runner = inject(FineLookupNowRunner);
   private readonly session = inject(SessionService);
   private readonly toasts = inject(NotificationService);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly outlineButton = LOOKUP_OUTLINE_BUTTON;
+  protected readonly actionButton = ACTION_BUTTON;
   protected readonly textLink = LOOKUP_TEXT_LINK;
 
   protected readonly settings = signal<FineLookupSettings | null>(null);
   protected readonly usage = signal<FineLookupUsage | null>(null);
-  protected readonly sheet = signal<'frequency' | 'usage' | 'renavam' | null>(null);
+  protected readonly sheet = signal<'frequency' | 'usage' | 'renavam' | 'pick' | 'now' | null>(null);
   protected readonly startAdvanced = signal(false);
   /** A folha que abre quando a atual terminar de fechar (uso ↔ frequência com Avançado). */
-  protected readonly pending = signal<'usage' | 'advanced' | null>(null);
+  protected readonly pending = signal<'usage' | 'advanced' | 'now' | 'renavam' | null>(null);
+  /** O carro escolhido em "qual carro?": a confirmação abre com ele. */
+  protected readonly car = signal<PickedCar | null>(null);
 
   /** Só o dono grava (o backend devolve 403 aos outros); o gerente lê. */
   protected readonly canEdit = signal(this.session.getCompanyRoleFromToken() === 'OWNER');
@@ -147,7 +206,23 @@ export class FineLookupCard {
 
   protected readonly summary = computed(() => {
     const s = this.settings();
-    return s ? companySummaryLine(planTitle(s), this.usage()) : '';
+    return s ? companySummaryLine(planTitle(s), this.usage(), s.nextRunDate ?? null) : '';
+  });
+
+  /**
+   * "Buscar agora" da frota: a mesma regra do botão do carro (dono e gerente buscam), com o
+   * extra disponível no billing. O limite de gasto aparece na confirmação, não aqui.
+   */
+  protected readonly canLookupNow = computed(() => {
+    const u = this.usage();
+    return !!u && u.lookupEnabled && u.manualAvailable;
+  });
+
+  protected readonly missingIds = computed(() => missingRenavam(this.settings())?.ids ?? null);
+  /** Só com os ids o link "completar" da escolha do carro tem para onde ir. */
+  protected readonly missingRenavamCount = computed(() => {
+    const miss = missingRenavam(this.settings());
+    return miss && miss.ids.length > 0 ? miss.count : 0;
   });
 
   /**
@@ -175,6 +250,13 @@ export class FineLookupCard {
         error: () => this.settings.set(null),
       });
     this.loadUsage();
+    // A busca segue depois de a folha fechar: o fim dela relê o gasto do mês.
+    this.runner.settled.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.loadUsage());
+  }
+
+  protected onPicked(car: PickedCar): void {
+    this.car.set(car);
+    this.pending.set('now');
   }
 
   /** Com um carro só, completar abre direto a edição dele (canvas, prancha 15). */
@@ -197,6 +279,8 @@ export class FineLookupCard {
     this.sheet.set(null);
     if (next === 'usage') this.sheet.set('usage');
     else if (next === 'advanced') this.openFrequency(true);
+    else if (next === 'now') this.sheet.set('now');
+    else if (next === 'renavam') this.completeRenavamFromPicker();
   }
 
   protected onSaved(next: FineLookupSettings): void {
@@ -207,7 +291,12 @@ export class FineLookupCard {
     this.loadUsage();
   }
 
-  private loadUsage(): void {
+  private completeRenavamFromPicker(): void {
+    const ids = this.missingIds();
+    if (ids && ids.length > 0) this.completeRenavam(ids);
+  }
+
+  protected loadUsage(): void {
     this.lookupService
       .usage()
       .pipe(takeUntilDestroyed(this.destroyRef))

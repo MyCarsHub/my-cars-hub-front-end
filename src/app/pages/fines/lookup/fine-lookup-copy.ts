@@ -1,4 +1,5 @@
 import { brlFromCents } from '../../../utils/fine-display';
+import { scheduleName } from './fine-lookup-schedule';
 import {
   FineLookupFrequency,
   FineLookupSettings,
@@ -47,7 +48,7 @@ export function frequencyHint(
   settings: FineLookupSettings,
   rentedLastMonth: number | null,
 ): string {
-  if (frequency === 'MONTHLY') return 'Incluída no plano · 1 vez por mês';
+  if (frequency === 'MONTHLY') return 'Busca grátis, 1 vez por mês';
   const cents = settings.priceCents[frequency];
   if (cents == null) return 'Extra por carro alugado no mês';
   if (rentedLastMonth === null) return `${brlFromCents(cents)} por carro alugado no mês`;
@@ -61,9 +62,12 @@ export function estimateNote(rentedLastMonth: number | null, lastMonthName: stri
   return `Conta feita com ${rentedLastMonth === 1 ? 'o' : 'os'} ${cars} em ${lastMonthName}. ${AFTER_RETURN_NOTE}`;
 }
 
-/** Linha 1 do cartão: "Mensal, em todos os carros com RENAVAM". Vale a que o job aplica. */
+/**
+ * Linha 1 do cartão: "Mensal, todo dia 2, em todos os carros com RENAVAM". Vale a que o job
+ * aplica; o "quando" entra quando o servidor já o tem (`fine-lookup-schedule.ts`).
+ */
 export function planTitle(settings: FineLookupSettings): string {
-  return `${FREQUENCY_NAME[settings.effectiveFrequency]}, em todos os carros com RENAVAM`;
+  return `${scheduleName(settings)}, em todos os carros com RENAVAM`;
 }
 
 /** "R$ 50,00 por mês" — o limite de gasto do "Buscar agora", em Avançado. */

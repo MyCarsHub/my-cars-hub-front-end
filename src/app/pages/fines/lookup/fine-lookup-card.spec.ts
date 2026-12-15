@@ -66,7 +66,7 @@ describe('FineLookupCard', () => {
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
 
-  it('dono: chip "Ativa", uma linha de resumo e um botão outline "Editar"; nada mais no cartão', () => {
+  it('dono: chip "Ativa", uma linha de resumo e os botões outline "Buscar agora" e "Editar"; nada mais', () => {
     const { el } = render();
     expect(el.querySelector('h2')?.textContent).toContain('Busca de multas');
     expect(el.querySelector('[data-lookup-state]')?.textContent?.trim()).toBe('Ativa');
@@ -78,7 +78,9 @@ describe('FineLookupCard', () => {
     expect(edit?.getAttribute('aria-haspopup')).toBe('dialog');
     expect(edit?.className).toContain('border-edge');
     expect(edit?.className).not.toContain('bg-primary');
-    expect(el.querySelectorAll('button').length).toBe(1);
+    // Canvas 14/12: "Buscar agora" ao lado de "Editar", os dois outline.
+    expect(Array.from(el.querySelectorAll('button')).map((x) => x.textContent?.trim())).toEqual(['Buscar agora', 'Editar']);
+    expect(el.querySelector('[data-lookup-now]')?.className).toContain('border-edge');
     expect(el.querySelector('input')).toBeNull();
     // O gasto, a última conferência e a origem moram dentro da folha agora.
     expect(el.querySelector('[data-lookup-spend], [data-lookup-last], [data-lookup-source]')).toBeNull();

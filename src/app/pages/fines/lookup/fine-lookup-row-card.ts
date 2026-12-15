@@ -1,11 +1,14 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
 
-/** O botão outline único do cartão (o mesmo do "Editar" de Vistorias automáticas). */
-export const LOOKUP_OUTLINE_BUTTON =
-  'shrink-0 w-full @min-[592px]:w-auto min-h-[44px] px-5 rounded-xl border border-edge bg-surface ' +
+/** O visual do botão outline do cartão, sem a largura (quem usa decide como ele ocupa a linha). */
+export const LOOKUP_OUTLINE_LOOK =
+  'shrink-0 min-h-[44px] px-5 rounded-xl border border-edge bg-surface ' +
   'text-sm font-semibold text-fg-soft hover:bg-surface-muted transition-colors ' +
   'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2';
+
+/** O botão outline único do cartão (o mesmo do "Editar" de Vistorias automáticas). */
+export const LOOKUP_OUTLINE_BUTTON = `${LOOKUP_OUTLINE_LOOK} w-full @min-[592px]:w-auto`;
 
 /** Link de texto dentro do cartão ("2 carros sem RENAVAM: completar"), alvo de 44 px. */
 export const LOOKUP_TEXT_LINK =

@@ -40,12 +40,23 @@ export interface FineLookupSettings {
   lookupEnabled: boolean;
   /** Preço por carro conferido (`BIWEEKLY`, `WEEKLY`) e por consulta avulsa (`MANUAL`). */
   priceCents: Partial<Record<'BIWEEKLY' | 'WEEKLY' | 'MANUAL', number>>;
+  /** Dia do mês da busca mensal (1 a 28); `null` fora do MONTHLY ou ainda sem escolha. */
+  dayOfMonth: number | null;
+  /** Dia da semana ISO (1 = segunda … 7 = domingo) do quinzenal e do semanal; `null` no mensal. */
+  weekday: number | null;
+  /** `yyyy-MM-dd`: a próxima busca automática com a escolha gravada; `null` com a busca desligada. */
+  nextRunDate: string | null;
 }
 
-/** `PUT`: frequência e teto juntos (não há edição parcial). */
+/**
+ * `PUT`: frequência, quando e teto juntos (não há edição parcial). O campo que a frequência
+ * pede vai preenchido e o outro `null`; faltando, o backend devolve 400 com a frase em pt-BR.
+ */
 export interface FineLookupSettingsUpdate {
   frequency: FineLookupFrequency;
   manualCapCents: number;
+  dayOfMonth: number | null;
+  weekday: number | null;
 }
 
 /** Códigos do 400 do `PUT` (campo `frequency`). */

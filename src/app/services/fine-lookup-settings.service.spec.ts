@@ -29,10 +29,10 @@ describe('FineLookupSettingsService', () => {
     expect(options.context.get(OWNED_HTTP_ERRORS)).toBe(true);
   });
 
-  it('grava frequência e teto juntos, sem o token de erro (403 de escrita vira toast)', () => {
-    service.update({ frequency: 'WEEKLY', manualCapCents: 8000 }).subscribe();
+  it('grava frequência, dia da semana e teto juntos, sem o token de erro (403 de escrita vira toast)', () => {
+    service.update({ frequency: 'WEEKLY', manualCapCents: 8000, dayOfMonth: null, weekday: 3 }).subscribe();
     expect(String(httpPut.mock.calls[0][0])).toMatch(/\/companies\/current\/fine-lookup-settings$/);
-    expect(httpPut.mock.calls[0][1]).toEqual({ frequency: 'WEEKLY', manualCapCents: 8000 });
+    expect(httpPut.mock.calls[0][1]).toEqual({ frequency: 'WEEKLY', manualCapCents: 8000, dayOfMonth: null, weekday: 3 });
     expect(httpPut.mock.calls[0][2]).toBeUndefined();
   });
 });
