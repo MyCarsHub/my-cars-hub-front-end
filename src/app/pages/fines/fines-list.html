@@ -4,7 +4,7 @@
 >
   <!-- FEAT-0652: a ordem de Vistorias, numa coluna só: números da empresa, cartão da busca, Lista. -->
   <div class="@container space-y-4 sm:space-y-6">
-  <app-fines-kpis />
+  <app-fines-kpis (loaded)="onSummary($event)" />
   @if (vehicleIdPrefilter(); as vid) {
     <app-vehicle-fine-lookup-card [vehicleId]="vid" [plate]="vehiclePlate(vid)" (searched)="onLookupSearched()" />
   } @else {
@@ -31,7 +31,7 @@
       <div class="flex items-center gap-2">
         <div class="flex-1 min-w-0">
           <app-filter-chip-group
-            [options]="statusChips"
+            [options]="statusChips()"
             [value]="statusFilter()"
             [scrollable]="true"
             ariaLabel="Filtrar por status"
@@ -108,11 +108,17 @@
                       Vencida
                     </span>
                   }
+                  @if (fine.responsibilityPending) {
+                    <app-status-chip tone="amber" size="sm" data-responsibility-chip>A decidir</app-status-chip>
+                  }
                   <app-paid-by-badge [paidBy]="fine.paidBy" />
                 </div>
               </div>
 
               <p class="text-sm text-fg-soft line-clamp-2">{{ fine.description }}</p>
+              @if (fine.responsibilityPending) {
+                <app-fine-responsibility-ask [fine]="fine" [driverName]="driverNameOf(fine)" (choose)="deciding.set(fine)" />
+              }
               @if (isAuto(fine)) {
                 <app-status-chip tone="neutral" size="sm" data-fine-origin>Achada na busca de multas</app-status-chip>
               }
@@ -193,6 +199,9 @@
                   </td>
                   <td class="py-3 pr-4 text-fg-soft max-w-xs">
                     <p class="truncate">{{ fine.description }}</p>
+                    @if (fine.responsibilityPending) {
+                      <app-fine-responsibility-ask [fine]="fine" [driverName]="driverNameOf(fine)" (choose)="deciding.set(fine)" />
+                    }
                     @if (isAuto(fine)) {
                       <app-status-chip class="mt-1" tone="neutral" size="sm" data-fine-origin>Achada na busca de multas</app-status-chip>
                     }
@@ -221,6 +230,9 @@
                         [class]="statusInfo(fine.status).chip">
                         {{ statusInfo(fine.status).label }}
                       </span>
+                      @if (fine.responsibilityPending) {
+                        <app-status-chip tone="amber" size="sm" data-responsibility-chip>A decidir</app-status-chip>
+                      }
                       <app-paid-by-badge [paidBy]="fine.paidBy" />
                     </div>
                   </td>
@@ -274,6 +286,10 @@
   </app-page-card>
   </div>
 </app-default-page-layout>
+
+@if (deciding(); as fine) {
+  <app-fine-responsibility-sheet [fine]="fine" [driverName]="driverNameOf(fine)" (decided)="onDecided()" (closed)="deciding.set(null)" />
+}
 
 <app-confirm-dialog
   [open]="deleting() !== null"

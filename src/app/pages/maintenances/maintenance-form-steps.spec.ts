@@ -247,7 +247,7 @@ describe('MaintenanceForm — "Quem pagou?"', () => {
     expect(radios(host).map((r) => r.textContent?.trim())).toEqual([
       'Locadora',
       'Motorista',
-      'Dono',
+      'Proprietário',
     ]);
     expect(checked(host).map((r) => r.textContent?.trim())).toEqual(['Locadora']);
     expect(card.textContent).toContain('Pago pela locadora: entra como despesa no faturamento.');
@@ -271,7 +271,7 @@ describe('MaintenanceForm — "Quem pagou?"', () => {
     fixture.detectChanges();
     expect(form.value.paidBy).toBe('OWNER');
     expect(card.textContent).toContain(
-      'Pago pelo dono do veículo: não é descontado do faturamento da locadora.',
+      'Pago pelo proprietário do veículo: não é descontado do faturamento da locadora.',
     );
   });
 

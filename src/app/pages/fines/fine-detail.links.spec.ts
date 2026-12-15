@@ -15,7 +15,7 @@ import type { Fine } from '../../types/fine.types';
 /**
  * FEAT-0596 — o detalhe da multa mostra a origem (campos do provedor, só leitura) e o
  * card "Ligada a": veículo, aluguel e motorista abrem as próprias telas; "Cobrar do
- * motorista" fica visível e travado (PEND-0130).
+ * motorista" segue a decisão de quem assume (FEAT-0658).
  */
 const AUTO: Fine = {
   id: 'fine-1',
@@ -137,11 +137,20 @@ describe('FineDetail — Origem e "Ligada a" (FEAT-0596)', () => {
     expect(el.querySelector('[data-link="driver-none"]')?.textContent).toContain('Motorista não informado');
   });
 
-  it('"Cobrar do motorista" aparece travado com "Decisão pendente"', async () => {
-    const el = await mount(AUTO);
+  // FEAT-0658: "Decisão pendente" saiu; a linha segue a decisão de quem assume.
+  it('"Cobrar do motorista" fica travado enquanto ninguém escolheu quem assume', async () => {
+    const el = await mount({ ...AUTO, responsibilityPending: true });
     const row = el.querySelector('[data-link="charge-driver"]') as HTMLElement;
     expect(row.tagName).toBe('DIV');
     expect(row.classList.contains('list-row-locked')).toBe(true);
-    expect(row.textContent).toContain('Decisão pendente');
+    expect(row.textContent).toContain('Escolha antes quem assume a multa');
+    expect(row.textContent).not.toContain('Decisão pendente');
+  });
+
+  it('a locadora assumiu: a linha diz por que não cobra', async () => {
+    const el = await mount(AUTO);
+    const row = el.querySelector('[data-link="charge-driver"]') as HTMLElement;
+    expect(row.classList.contains('list-row-locked')).toBe(true);
+    expect(row.textContent).toContain('A locadora assume');
   });
 });

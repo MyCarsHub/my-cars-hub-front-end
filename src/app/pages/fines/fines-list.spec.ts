@@ -9,6 +9,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { FinesList } from './fines-list';
 import { FinesService } from '../../services/fines.service';
 import { VehiclesService } from '../../services/vehicles.service';
+import { DriverService } from '../../services/driver.service';
 import { NotificationService } from '../../services/notification.service';
 import { FineLookupSettingsService } from '../../services/fine-lookup-settings.service';
 import type { FineListItem } from '../../types/fine.types';
@@ -67,6 +68,8 @@ describe('FinesList — menu de ações', () => {
           provide: VehiclesService,
           useValue: { list: vi.fn().mockReturnValue(of({ content: [], totalElements: 0 })) },
         },
+        // FEAT-0658: nomes dos motoristas só para a pergunta "quem assume".
+        { provide: DriverService, useValue: { list: vi.fn().mockReturnValue(of({ content: [] })) } },
         { provide: NotificationService, useValue: { success: vi.fn(), error: errorSpy } },
       ],
     });

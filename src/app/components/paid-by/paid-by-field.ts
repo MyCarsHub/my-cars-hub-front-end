@@ -138,7 +138,7 @@ export class PaidByField {
       case 'DRIVER':
         return 'Pago pelo motorista: não é descontado do faturamento da locadora.';
       case 'OWNER':
-        return 'Pago pelo dono do veículo: não é descontado do faturamento da locadora.';
+        return 'Pago pelo proprietário do veículo: não é descontado do faturamento da locadora.';
       default:
         return 'Pago pela locadora: entra como despesa no faturamento.';
     }

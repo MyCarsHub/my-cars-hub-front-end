@@ -29,6 +29,8 @@ import { FineLookupUsage } from '../../../types/fine-lookup.types';
 import { brlFromCents } from '../../../utils/fine-display';
 import { formatPtBrMoney, parsePtBrMoneyCents } from '../../../utils/ptbr-number';
 import { FineLookupAdvanced } from './fine-lookup-advanced';
+import { scheduleDefaults, schedulePayload } from './fine-lookup-schedule';
+import { FineLookupSchedulePicker } from './fine-lookup-schedule-picker';
 import { lastCheckRow, previousMonthName, spendRow } from './fine-lookup-usage-copy';
 import {
   FREQUENCY_NAME,
@@ -63,7 +65,7 @@ const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
 @Component({
   selector: 'app-fine-lookup-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, RouterLink, FineLookupAdvanced, KvList, StatusChip],
+  imports: [BottomSheet, RouterLink, FineLookupAdvanced, FineLookupSchedulePicker, KvList, StatusChip],
   styles: `
     [appKvList] dt small { display: block; font-size: 14px; color: var(--color-fg-subtle); margin-top: 2px; }
   `,
@@ -113,6 +115,19 @@ const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
                   <span class="block text-sm text-fg-subtle mt-0.5">{{ opt.hint }}</span>
                 </span>
               </label>
+              @if (selected) {
+                <app-fine-lookup-schedule-picker
+                  [frequency]="opt.value"
+                  [day]="day()"
+                  [weekday]="weekday()"
+                  [nextRunDate]="current().nextRunDate ?? null"
+                  [changed]="scheduleChanged()"
+                  [disabled]="saving()"
+                  [error]="scheduleError()"
+                  (dayChange)="pickDay($event)"
+                  (weekdayChange)="pickWeekday($event)"
+                />
+              }
             }
           </div>
           @if (blocked(); as note) {
@@ -242,11 +257,14 @@ export class FineLookupSheet implements OnInit {
   protected readonly current = computed(() => this.latest() ?? this.settings());
 
   private readonly picked = signal<FineLookupFrequency | null>(null);
+  private readonly pickedDay = signal<number | null>(null);
+  private readonly pickedWeekday = signal<number | null>(null);
 
   protected readonly saving = signal(false);
   protected readonly frequencyError = signal<string | null>(null);
   protected readonly capError = signal<string | null>(null);
   protected readonly formError = signal<string | null>(null);
+  protected readonly scheduleError = signal<string | null>(null);
 
   protected readonly sourceNote = LOOKUP_SOURCE_NOTE;
 
@@ -279,6 +297,19 @@ export class FineLookupSheet implements OnInit {
   });
 
   private readonly rented = computed(() => rentedLastMonth(this.current()));
+
+  /** O "quando" gravado, ou a seleção padrão quando o servidor ainda não tem o campo. */
+  private readonly savedSchedule = computed(() => scheduleDefaults(this.current()));
+  protected readonly day = computed(() => this.pickedDay() ?? this.savedSchedule().day);
+  protected readonly weekday = computed(() => this.pickedWeekday() ?? this.savedSchedule().weekday);
+
+  /** A escolha na tela não é a gravada: a próxima data do servidor não vale para ela. */
+  protected readonly scheduleChanged = computed(() => {
+    const choice = this.choice();
+    if (choice !== this.current().frequency) return true;
+    const saved = this.savedSchedule();
+    return choice === 'MONTHLY' ? this.day() !== saved.day : this.weekday() !== saved.weekday;
+  });
 
   protected readonly options = computed<FrequencyOption[]>(() => {
     const s = this.current();
@@ -318,6 +349,17 @@ export class FineLookupSheet implements OnInit {
   protected choose(value: FineLookupFrequency): void {
     this.picked.set(value);
     this.frequencyError.set(null);
+    this.scheduleError.set(null);
+  }
+
+  protected pickDay(day: number): void {
+    this.pickedDay.set(day);
+    this.scheduleError.set(null);
+  }
+
+  protected pickWeekday(weekday: number): void {
+    this.pickedWeekday.set(weekday);
+    this.scheduleError.set(null);
   }
 
   protected save(): void {
@@ -336,7 +378,11 @@ export class FineLookupSheet implements OnInit {
     this.saving.set(true);
     this.formError.set(null);
     this.service
-      .update({ frequency: this.choice(), manualCapCents: cap })
+      .update({
+        frequency: this.choice(),
+        manualCapCents: cap,
+        ...schedulePayload(this.choice(), this.day(), this.weekday()),
+      })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (next) => {
@@ -359,6 +405,12 @@ export class FineLookupSheet implements OnInit {
       return;
     }
     if (parsed.status === 400) {
+      const scheduleMessage = parsed.fieldErrors['dayOfMonth'] ?? parsed.fieldErrors['weekday'];
+      if (scheduleMessage) {
+        this.apiErrors.claim(err);
+        this.scheduleError.set(scheduleMessage);
+        return;
+      }
       const capMessage = parsed.fieldErrors['manualCapCents'];
       if (capMessage) {
         this.apiErrors.claim(err);

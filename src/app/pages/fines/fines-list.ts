@@ -18,6 +18,7 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { FinesService } from '../../services/fines.service';
 import { VehiclesService } from '../../services/vehicles.service';
+import { DriverService } from '../../services/driver.service';
 import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
 import {
   FilterChipGroup,
@@ -28,6 +29,9 @@ import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { isAutoFine } from '../../utils/fine-display';
 import { FinesKpis } from './fines-kpis';
 import { FineLookupCard } from './lookup/fine-lookup-card';
+import { FineResponsibilityAsk } from './responsibility/fine-responsibility-ask';
+import { FineResponsibilitySheet } from './responsibility/fine-responsibility-sheet';
+import { fineDriverId } from './responsibility/fine-responsibility';
 import { VehicleFineLookupCard } from './lookup/vehicle-fine-lookup-card';
 import {
   FINE_SEVERITY_OPTIONS,
@@ -36,15 +40,24 @@ import {
   FineListItem,
   FineSeverity,
   FineStatus,
+  FineSummary,
 } from '../../types/fine.types';
 import { VehicleListItem } from '../../types/vehicle.types';
 import { formatPlate, formatVehicleLabel } from '../../utils/display-format';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 
+/**
+ * O chip "A decidir" (FEAT-0658) não é um status da multa: filtra `responsibilityPending=true`.
+ * Mora na mesma fileira porque o canvas o põe lá, entre "Em aberto" e "Pagas".
+ */
+export const RESPONSIBILITY_PENDING_CHIP = 'RESPONSIBILITY_PENDING';
+type StatusChipValue = FineStatus | '' | typeof RESPONSIBILITY_PENDING_CHIP;
+
 /** Chips de status (prancha de 13/12 + Canceladas): o resto mora na folha "Filtros". */
-const STATUS_CHIPS: readonly FilterChipOption<FineStatus | ''>[] = [
+const STATUS_CHIPS: readonly FilterChipOption<StatusChipValue>[] = [
   { value: '', label: 'Todas' },
   { value: 'PENDING', label: 'Em aberto' },
+  { value: RESPONSIBILITY_PENDING_CHIP, label: 'A decidir' },
   { value: 'PAID', label: 'Pagas' },
   { value: 'CONTESTED', label: 'Recorridas' },
   // Fora da prancha, mas a tela antiga listava as canceladas: não se perde a capacidade.
@@ -77,12 +90,15 @@ const DEFAULT_SORT = 'infraction_date_desc';
     FinesKpis,
     FineLookupCard,
     VehicleFineLookupCard,
+    FineResponsibilityAsk,
+    FineResponsibilitySheet,
   ],
   templateUrl: './fines-list.html',
 })
 export class FinesList implements OnInit {
   private readonly finesService = inject(FinesService);
   private readonly vehiclesService = inject(VehiclesService);
+  private readonly driverService = inject(DriverService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   private readonly router = inject(Router);
@@ -94,7 +110,13 @@ export class FinesList implements OnInit {
    */
   readonly vehicleIdPrefilter = input<string | undefined>(undefined);
 
-  protected readonly statusChips = STATUS_CHIPS;
+  /** "A decidir · N" quando o resumo trouxe a contagem (FEAT-0658). */
+  protected readonly statusChips = computed(() => {
+    const n = this.pendingCount();
+    return STATUS_CHIPS.map((c) =>
+      c.value === RESPONSIBILITY_PENDING_CHIP && n !== null ? { ...c, label: `A decidir · ${n}` } : c,
+    );
+  });
   protected readonly severityChips = SEVERITY_CHIPS;
   protected readonly sortOptions = FINE_SORT_OPTIONS;
 
@@ -113,7 +135,14 @@ export class FinesList implements OnInit {
   });
 
   protected readonly vehicleFilter = signal<string>('');
-  protected readonly statusFilter = signal<FineStatus | ''>('');
+  protected readonly statusFilter = signal<StatusChipValue>('');
+  /** FEAT-0658 — `responsibilityPendingCount` do resumo; `null` até ele chegar. */
+  protected readonly pendingCount = signal<number | null>(null);
+  /** Primeiro nome do motorista na pergunta da linha; só busca quando há multa pendente. */
+  private readonly driverNames = signal<ReadonlyMap<string, string>>(new Map());
+  private driversRequested = false;
+  /** Multa com a folha "Quem assume" aberta. */
+  protected readonly deciding = signal<FineListItem | null>(null);
   protected readonly severityFilter = signal<FineSeverity | ''>('');
   protected readonly from = signal('');
   protected readonly to = signal('');
@@ -164,7 +193,7 @@ export class FinesList implements OnInit {
     this.reload(0);
   }
 
-  protected setStatus(status: FineStatus | ''): void {
+  protected setStatus(status: StatusChipValue): void {
     this.statusFilter.set(status);
     this.reload(0);
   }
@@ -196,6 +225,31 @@ export class FinesList implements OnInit {
     this.reload(0);
   }
 
+  protected onSummary(summary: FineSummary): void {
+    this.pendingCount.set(summary.responsibilityPendingCount ?? 0);
+  }
+
+  protected driverNameOf(fine: FineListItem): string | null {
+    const id = fineDriverId(fine);
+    return id ? (this.driverNames().get(id) ?? null) : null;
+  }
+
+  /** A folha salvou: a linha sai de "A decidir" e a contagem desce. */
+  protected onDecided(): void {
+    this.pendingCount.update((n) => (n === null ? n : Math.max(0, n - 1)));
+    this.reload(this.page());
+  }
+
+  private loadDriverNames(): void {
+    if (this.driversRequested || !this.items().some((f) => f.responsibilityPending)) return;
+    this.driversRequested = true;
+    this.driverService.list({ size: 500, sort: 'name_asc' }).subscribe({
+      next: (res) => this.driverNames.set(new Map((res.content ?? []).map((d) => [d.id, d.name]))),
+      // Sem os nomes a pergunta diz "O motorista estava com o carro": não trava nada.
+      error: () => (this.driversRequested = false),
+    });
+  }
+
   /** Chip "Achada na consulta automática" (V187). */
   protected isAuto(fine: FineListItem): boolean {
     return isAutoFine(fine);
@@ -218,7 +272,7 @@ export class FinesList implements OnInit {
     this.finesService
       .list({
         vehicleId: this.vehicleFilter() || undefined,
-        status: this.statusFilter() || undefined,
+        ...this.statusParams(),
         severity: this.severityFilter() || undefined,
         from: this.from() || undefined,
         to: this.to() || undefined,
@@ -228,7 +282,17 @@ export class FinesList implements OnInit {
       })
       // `FinesService` already writes the failure into its `error` signal, which the
       // template renders as a banner — claim it so the safety net doesn't toast it too.
-      .subscribe({ error: (err: unknown) => this.apiErrors.claim(err) });
+      .subscribe({
+        next: () => this.loadDriverNames(),
+        error: (err: unknown) => this.apiErrors.claim(err),
+      });
+  }
+
+  /** "A decidir" vira `responsibilityPending=true`; os outros chips são o status. */
+  private statusParams(): { status?: FineStatus; responsibilityPending?: true } {
+    const value = this.statusFilter();
+    if (value === RESPONSIBILITY_PENDING_CHIP) return { responsibilityPending: true };
+    return value ? { status: value } : {};
   }
 
   protected statusInfo(status: FineStatus): { label: string; chip: string } {

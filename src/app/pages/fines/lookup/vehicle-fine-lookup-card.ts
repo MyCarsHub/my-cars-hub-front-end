@@ -11,7 +11,7 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
 import { FineLookupNowRunner } from '../../../services/fine-lookup-now-runner.service';
 import { FineLookupService } from '../../../services/fine-lookup.service';
@@ -109,7 +109,9 @@ const BLOCKED_TEXT: Record<string, string> = {
           [plate]="plate()"
           [priceCents]="st.priceCents"
           [usage]="usage()"
+          [isOwner]="isOwner"
           (limited)="onLimited($event)"
+          (raiseLimit)="raiseLimit()"
           (closed)="sheetOpen.set(false)"
         />
       }
@@ -120,6 +122,7 @@ export class VehicleFineLookupCard {
   private readonly service = inject(FineLookupService);
   private readonly runner = inject(FineLookupNowRunner);
   private readonly session = inject(SessionService);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly vehicleId = input.required<string>();
@@ -133,7 +136,7 @@ export class VehicleFineLookupCard {
   /** O 400 de limite chegou antes de o GET do carro saber: vale este até a próxima leitura. */
   private readonly limitHit = signal<FineLookupLimitHit | null>(null);
 
-  private readonly isOwner = this.session.getCompanyRoleFromToken() === 'OWNER';
+  protected readonly isOwner = this.session.getCompanyRoleFromToken() === 'OWNER';
   protected readonly advancedQuery = ADVANCED_QUERY;
   protected readonly outlineButton = LOOKUP_OUTLINE_BUTTON;
   protected readonly textLink = LOOKUP_TEXT_LINK;
@@ -196,6 +199,11 @@ export class VehicleFineLookupCard {
   /** A releitura vem do fim da busca (`settled`); aqui só a frase, até o GET saber. */
   protected onLimited(hit: FineLookupLimitHit): void {
     this.limitHit.set(hit);
+  }
+
+  /** "Aumentar o limite" da folha: a página Multas abre Avançado (como "Mudar o limite"). */
+  protected raiseLimit(): void {
+    void this.router.navigate(['/multas'], { queryParams: ADVANCED_QUERY });
   }
 
   private load(vehicleId: string): void {

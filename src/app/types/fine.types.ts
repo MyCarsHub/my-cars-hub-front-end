@@ -33,6 +33,34 @@ export interface FineLinkedFields {
   /** Nulo = nenhum aluguel com o carro na data, ou mais de um (ambíguo). */
   rentalId?: string | null;
   rental?: FineRentalSummary | null;
+  /**
+   * FEAT-0657 — "Quem assume a multa" ainda sem resposta. Só multa NOVA achada pela busca com
+   * aluguel na data nasce pendente; ausente em resposta antiga = decidida.
+   */
+  responsibilityPending?: boolean;
+}
+
+/**
+ * FEAT-0657 — a cobrança avulsa ao motorista ligada à multa: um ajuste (V141), Pix na conta
+ * Asaas da locadora. `status` é o do ajuste; `pixUrl` só vem enquanto dá para pagar.
+ */
+export interface FineDriverCharge {
+  id: string;
+  status: string;
+  amountCents: number;
+  /** ISO date */
+  dueDate: string;
+  pixUrl?: string | null;
+}
+
+/** FEAT-0657 — `PUT /v1/fines/{id}/responsibility`. `charge` só com `DRIVER`. */
+export interface DecideFineResponsibilityRequest {
+  paidBy: ExpensePaidBy;
+  charge?: {
+    amountCents: number;
+    /** ISO date */
+    dueDate: string;
+  };
 }
 
 export type FineRentalMatch = 'SINGLE' | 'AMBIGUOUS' | 'NONE';
@@ -116,6 +144,8 @@ export interface Fine extends FineLinkedFields {
   notes: string | null;
   /** V123 — ausente em resposta antiga = Locadora. */
   paidBy?: ExpensePaidBy;
+  /** FEAT-0657 — nulo/ausente = nenhuma cobrança gerada. */
+  driverCharge?: FineDriverCharge | null;
 }
 
 export interface CreateFineRequest {
@@ -177,6 +207,8 @@ export interface FineFilters {
   status?: FineStatus | '';
   source?: FineSourceFilter | '';
   severity?: FineSeverity | '';
+  /** FEAT-0657 — `true` traz só as multas com "quem assume" a decidir. */
+  responsibilityPending?: boolean;
   from?: string;
   to?: string;
   sort?: string;
@@ -202,4 +234,6 @@ export interface FineSummary {
   /** Pagas com data de pagamento no mês corrente (Brasília). */
   paidThisMonthCount: number;
   paidThisMonthCents: number;
+  /** FEAT-0657 — multas com "quem assume" a decidir (o chip "A decidir"). Ausente = 0. */
+  responsibilityPendingCount?: number;
 }

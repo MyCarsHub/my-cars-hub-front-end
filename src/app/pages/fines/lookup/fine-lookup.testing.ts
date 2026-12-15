@@ -16,6 +16,9 @@ export function lookupSettings(over: Partial<FineLookupSettings> = {}): FineLook
     unavailableReason: null,
     lookupEnabled: true,
     priceCents: { BIWEEKLY: 290, WEEKLY: 390, MANUAL: 290 },
+    dayOfMonth: null,
+    weekday: null,
+    nextRunDate: null,
     ...over,
   };
 }

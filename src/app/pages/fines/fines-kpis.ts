@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { KpiCard } from '../../components/kpi-card/kpi-card';
 import { FinesService } from '../../services/fines.service';
@@ -103,6 +113,8 @@ export class FinesKpis {
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly summary = signal<FineSummary | null>(null);
+  /** FEAT-0658 — a lista lê a contagem do chip "A decidir" daqui, sem um segundo pedido. */
+  readonly loaded = output<FineSummary>();
   protected readonly state = signal<'loading' | 'ready' | 'error'>('loading');
   private readonly month = monthName(currentMonth());
 
@@ -116,6 +128,12 @@ export class FinesKpis {
   });
 
   constructor() {
+    // Efeito, e não no `next`: um resumo que chega no mesmo tique da criação seria emitido
+    // antes de o pai ligar `(loaded)`.
+    effect(() => {
+      const s = this.state() === 'ready' ? this.summary() : null;
+      if (s) untracked(() => this.loaded.emit(s));
+    });
     this.service
       .summary()
       .pipe(takeUntilDestroyed(this.destroyRef))
