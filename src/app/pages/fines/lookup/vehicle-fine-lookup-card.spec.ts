@@ -85,7 +85,7 @@ describe('VehicleFineLookupCard', () => {
     const now = el.querySelector('button[data-vehicle-lookup-now]');
     expect(now?.textContent?.trim()).toMatch(/^Buscar agora · R\$\s2,90$/);
     expect(now?.getAttribute('aria-haspopup')).toBe('dialog');
-    expect(now?.className).toContain('bg-emerald-600');
+    expect(now?.className).toContain('bg-emerald-700');
     expect(now?.className).toContain('min-h-[44px]');
     expect(el.querySelectorAll('button').length).toBe(1);
     expect(el.textContent).not.toMatch(/de 5|limite/);
@@ -127,7 +127,7 @@ describe('VehicleFineLookupCard', () => {
     expect(el.textContent).toContain('Só cobra se a busca responder.');
     expect(el.querySelector('[data-now-run]')?.textContent).toMatch(/Buscar por R\$\s2,90/);
     // Canvas 15/12: confirmar a busca é verde, como o botão que a abriu.
-    expect(el.querySelector('[data-now-run]')?.className).toContain('bg-emerald-600');
+    expect(el.querySelector('[data-now-run]')?.className).toContain('bg-emerald-700');
   });
 
   it('achou multa: "1 multa nova no RTA2C81", cobrado e "Ver na lista"; a lista relê', () => {

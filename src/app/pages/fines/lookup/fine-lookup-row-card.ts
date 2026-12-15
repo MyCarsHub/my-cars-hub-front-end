@@ -18,16 +18,16 @@ const LOOKUP_SHEET_BUTTON =
 export const LOOKUP_SHEET_PRIMARY = `${LOOKUP_SHEET_BUTTON} bg-primary-500 hover:bg-primary-600 text-white`;
 
 /**
- * Canvas "Multas: redesenho (15/12)": confirmar a busca é verde, o mesmo verde do tile "Com o
- * motorista" (`bg-emerald-600`); o laranja da página fica só no "Nova multa".
+ * Canvas "Multas: redesenho (15/12)": confirmar a busca é verde; um tom abaixo do tile "Com o
+ * motorista" (`emerald-700`) para o texto branco passar o AA (5,5:1). O laranja fica no "Nova multa".
  */
-export const LOOKUP_SHEET_CONFIRM = `${LOOKUP_SHEET_BUTTON} bg-emerald-600 hover:bg-emerald-700 text-white`;
+export const LOOKUP_SHEET_CONFIRM = `${LOOKUP_SHEET_BUTTON} bg-emerald-700 hover:bg-emerald-800 text-white`;
 
 /** "Buscar agora" do cartão: verde sólido, 44 px, o toque afunda (0,97). */
 export const LOOKUP_NOW_LOOK =
-  'press shrink-0 min-h-[44px] px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 ' +
+  'press shrink-0 min-h-[44px] px-5 rounded-xl bg-emerald-700 hover:bg-emerald-800 ' +
   'text-sm font-semibold text-white transition-colors ' +
-  'focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2';
+  'focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2';
 
 /** O botão de contorno do rodapé das folhas da busca ("Cancelar", "Fechar"). */
 export const LOOKUP_SHEET_SECONDARY = `${LOOKUP_SHEET_BUTTON} border border-edge text-fg-soft hover:bg-surface-muted`;

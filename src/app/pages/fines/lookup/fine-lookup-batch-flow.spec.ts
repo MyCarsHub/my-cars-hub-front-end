@@ -267,7 +267,7 @@ describe('FineLookupCard — Buscar agora em lote', () => {
       const run = q<HTMLButtonElement>('[data-car-run]')!;
       expect(text(run)).toBe('Escolha um carro');
       expect(run.disabled).toBe(true);
-      expect(run.className).toContain('bg-emerald-600');
+      expect(run.className).toContain('bg-emerald-700');
       check('v-1');
       expect(text(run)).toMatch(/^Buscar 1 carro · R\$\s2,90$/);
       check('v-5');
@@ -365,7 +365,7 @@ describe('FineLookupCard — Buscar agora em lote', () => {
       expect(text(q('[data-batch-line]'))).toMatch(/^Sobra R\$\s35,50 do seu limite este mês$/);
       expect(text(q('[data-batch-cancel]'))).toBe('Cancelar');
       // Canvas 15/12: o botão que confirma a busca é verde, como o "Buscar agora" do cartão.
-      expect(q('[data-batch-run]')!.className).toContain('bg-emerald-600');
+      expect(q('[data-batch-run]')!.className).toContain('bg-emerald-700');
       expect(q('[data-batch-run]')!.className).not.toContain('bg-primary');
       q<HTMLButtonElement>('[data-batch-run]')!.click();
       expect(start).toHaveBeenCalledWith(['v-1', 'v-5']);

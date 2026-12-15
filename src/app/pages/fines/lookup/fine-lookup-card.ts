@@ -25,7 +25,7 @@ import { companySummaryLine } from './fine-lookup-usage-copy';
 
 /** Os dois botões dividem a linha no celular; a partir de 592 px ficam do tamanho do texto. */
 const ACTION_BUTTON = `${LOOKUP_OUTLINE_LOOK} flex-1 @min-[592px]:flex-none`;
-/** Canvas "Multas: redesenho (15/12)": "Buscar agora" verde sólido, depois de "Editar". */
+/** Canvas "Multas: redesenho (15/12)": "Buscar agora" verde sólido (emerald-700, AA), depois de "Editar". */
 const NOW_BUTTON = `${LOOKUP_NOW_LOOK} flex-1 @min-[592px]:flex-none`;
 
 /**

@@ -87,10 +87,10 @@ describe('FineLookupCard', () => {
     expect(edit?.className).toContain('border-edge');
     expect(edit?.className).not.toContain('bg-primary');
     // Canvas "Multas: redesenho (15/12)": "Editar" outline, depois "Buscar agora" verde sólido
-    // (o mesmo verde do tile "Com o motorista"); o laranja fica só no "Nova multa".
+    // (emerald-700: o texto branco passa o AA); o laranja fica só no "Nova multa".
     expect(Array.from(el.querySelectorAll('button')).map((x) => x.textContent?.trim())).toEqual(['Editar', 'Buscar agora']);
     const now = el.querySelector<HTMLButtonElement>('[data-lookup-now]')!;
-    expect(now.className).toContain('bg-emerald-600');
+    expect(now.className).toContain('bg-emerald-700');
     expect(now.className).toContain('text-white');
     expect(now.className).toContain('min-h-[44px]');
     expect(now.className).not.toContain('bg-primary');

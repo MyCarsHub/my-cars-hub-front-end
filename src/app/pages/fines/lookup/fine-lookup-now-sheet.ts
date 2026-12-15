@@ -43,7 +43,7 @@ const BTN =
 const BTN_PRIMARY = `${BTN} bg-primary-500 hover:bg-primary-600 text-white`;
 const BTN_SECONDARY = `${BTN} border border-edge text-fg-soft hover:bg-surface-muted`;
 /** Canvas "Multas: redesenho (15/12)": "Buscar por R$ 2,90" é verde, como o botão que abriu. */
-const BTN_CONFIRM = `${BTN} bg-emerald-600 hover:bg-emerald-700 text-white`;
+const BTN_CONFIRM = `${BTN} bg-emerald-700 hover:bg-emerald-800 text-white`;
 
 /**
  * FEAT-0617 — "Buscar agora" de um carro (canvas Fase 2, pranchas 11, 12 e 18): confirmação
