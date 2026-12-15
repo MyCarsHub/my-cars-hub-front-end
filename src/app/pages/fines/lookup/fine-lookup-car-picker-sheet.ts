@@ -17,28 +17,13 @@ import { FineLookupService } from '../../../services/fine-lookup.service';
 import { VehiclesService } from '../../../services/vehicles.service';
 import type { FineLookupVehicleStatus } from '../../../types/fine-lookup.types';
 import type { VehicleListItem } from '../../../types/vehicle.types';
-import { FINE_LOOKUP_BATCH_MAX, blockedReason } from '../../../services/fine-lookup-batch.service';
+import { FINE_LOOKUP_BATCH_MAX } from '../../../services/fine-lookup-batch.service';
 import { brlFromCents } from '../../../utils/fine-display';
 import { PickedCar, carsLabel } from './fine-lookup-batch-plan';
+import { CarRow, carRows, normalize } from './fine-lookup-car-rows';
 import { FineLookupPlate } from './fine-lookup-plate';
 
 export type { PickedCar } from './fine-lookup-batch-plan';
-
-/**
- * `ok`: escolhível. `renavam`: sem RENAVAM. `used`: já usou as buscas do mês. `blocked`: o
- * servidor recusou no último envio. `checking`: o GET do carro ainda não voltou. `failed`: o GET
- * falhou, com "Tentar de novo". Só `ok` marca.
- */
-type CarRowKind = 'ok' | 'renavam' | 'used' | 'blocked' | 'checking' | 'failed';
-
-interface CarRow {
-  readonly id: string;
-  readonly plate: string;
-  readonly model: string;
-  readonly reason: string;
-  readonly kind: CarRowKind;
-  readonly lastRunDate: string | null;
-}
 
 /** Leituras do estado de cada carro em paralelo, sem disparar a frota toda de uma vez. */
 const STATUS_CONCURRENCY = 4;
@@ -95,15 +80,20 @@ const STATUS_CONCURRENCY = 4;
         </label>
 
         <div class="-mx-5 lg:-mx-6 flex flex-col" data-car-list>
-          @if (selectable().length > 0) {
+          @if (selectable().length > 0 || checkingCount() > 0) {
             <label
               for="fine-lookup-car-all"
               class="flex items-center gap-3 min-h-[56px] px-5 lg:px-6 py-1.5 cursor-pointer
                      has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-primary-400"
             >
-              <span class="flex-1 min-w-0 text-[15.5px] font-semibold text-fg"
-                >Selecionar todos</span
-              >
+              <span class="flex-1 min-w-0">
+                <b class="block text-[15.5px] font-semibold text-fg">Selecionar todos</b>
+                @if (checkingText(); as checking) {
+                  <small class="block text-[13px] text-fg-subtle mt-0.5" data-car-checking>{{
+                    checking
+                  }}</small>
+                }
+              </span>
               <span class="text-sm text-fg-muted tabular-nums whitespace-nowrap" data-car-count>{{
                 countText()
               }}</span>
@@ -169,6 +159,9 @@ const STATUS_CONCURRENCY = 4;
             }
           }
         </div>
+        @if (truncatedText(); as cut) {
+          <p class="m-0 text-sm text-fg-muted" data-car-truncated>{{ cut }}</p>
+        }
       </div>
 
       <div sheetFooter class="flex pt-2">
@@ -213,6 +206,14 @@ export class FineLookupCarPickerSheet implements OnInit {
   private readonly statuses = signal<ReadonlyMap<string, FineLookupVehicleStatus>>(new Map());
   private readonly failed = signal<ReadonlySet<string>>(new Set());
   private readonly selected = signal<ReadonlySet<string>>(new Set());
+  /**
+   * "Selecionar todos" vale também para os carros ainda em verificação: entram quando o GET
+   * voltar escolhível. `excluded` guarda os que a pessoa desmarcou depois.
+   */
+  private readonly allIntent = signal(false);
+  private readonly excluded = signal<ReadonlySet<string>>(new Set());
+  /** A frota passou do tamanho da página: quantos carros existem ao todo. */
+  private readonly fleetTotal = signal<number | null>(null);
   protected readonly loaded = signal(false);
   private readonly listOk = signal(false);
   protected readonly query = signal('');
@@ -223,25 +224,15 @@ export class FineLookupCarPickerSheet implements OnInit {
       : `${brlFromCents(this.priceCents())} por carro, na próxima fatura.`,
   );
 
-  private readonly rows = computed<CarRow[]>(() => {
-    const missing = new Set(this.missingIds() ?? []);
-    const statuses = this.statuses();
-    const failed = this.failed();
-    const blocked = this.blocked();
-    const platformPaid = this.platformPaid();
-    return this.all()
-      .filter((v) => !v.sold)
-      .map((v) =>
-        row(v, {
-          st: statuses.get(v.id),
-          failed: failed.has(v.id),
-          missing: missing.has(v.id),
-          blockedCode: blocked.get(v.id) ?? null,
-          // "Ver como" do admin: pago pela plataforma, sem o limite de 5 buscas por carro.
-          platformPaid,
-        }),
-      );
-  });
+  private readonly rows = computed<CarRow[]>(() =>
+    carRows(this.all(), {
+      missingIds: this.missingIds(),
+      statuses: this.statuses(),
+      failed: this.failed(),
+      blocked: this.blocked(),
+      platformPaid: this.platformPaid(),
+    }),
+  );
 
   protected readonly selectable = computed(() => this.rows().filter((r) => r.kind === 'ok'));
 
@@ -253,13 +244,34 @@ export class FineLookupCarPickerSheet implements OnInit {
 
   /** Só conta o que ainda é escolhível (um carro que virou "usado" no meio sai da conta). */
   private readonly chosen = computed(() => {
+    if (this.allIntent()) {
+      const out = this.excluded();
+      return this.selectable().filter((r) => !out.has(r.id));
+    }
     const sel = this.selected();
     return this.selectable().filter((r) => sel.has(r.id));
   });
 
+  protected readonly checkingCount = computed(
+    () => this.rows().filter((r) => r.kind === 'checking').length,
+  );
+  protected readonly checkingText = computed(() => {
+    const n = this.checkingCount();
+    return n > 0 ? `Verificando ${n === 1 ? '1 carro' : `${n} carros`}…` : null;
+  });
+  protected readonly truncatedText = computed(() => {
+    const total = this.fleetTotal();
+    const shown = this.all().length;
+    return total !== null && total > shown
+      ? `Mostrando os primeiros ${shown} de ${total} carros. Use a busca por placa para os outros.`
+      : null;
+  });
+
   protected readonly selectedCount = computed(() => this.chosen().length);
-  protected readonly allOn = computed(
-    () => this.selectable().length > 0 && this.selectedCount() === this.selectable().length,
+  protected readonly allOn = computed(() =>
+    this.allIntent()
+      ? this.excluded().size === 0
+      : this.selectable().length > 0 && this.selectedCount() === this.selectable().length,
   );
   protected readonly countText = computed(
     () => `${this.selectedCount()} de ${this.selectable().length}`,
@@ -284,6 +296,7 @@ export class FineLookupCarPickerSheet implements OnInit {
       .subscribe({
         next: (page) => {
           this.all.set(page.content);
+          this.fleetTotal.set(typeof page.total === 'number' ? page.total : null);
           this.listOk.set(true);
           this.loaded.set(true);
           this.selected.set(new Set(this.preselected()));
@@ -297,7 +310,7 @@ export class FineLookupCarPickerSheet implements OnInit {
   }
 
   protected isOn(id: string): boolean {
-    return this.selected().has(id);
+    return this.allIntent() ? !this.excluded().has(id) : this.selected().has(id);
   }
 
   protected onQuery(event: Event): void {
@@ -306,7 +319,8 @@ export class FineLookupCarPickerSheet implements OnInit {
 
   protected toggle(id: string): void {
     if (!this.selectable().some((r) => r.id === id)) return;
-    this.selected.update((current) => {
+    const target = this.allIntent() ? this.excluded : this.selected;
+    target.update((current) => {
       const next = new Set(current);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -315,7 +329,10 @@ export class FineLookupCarPickerSheet implements OnInit {
   }
 
   protected toggleAll(): void {
-    this.selected.set(this.allOn() ? new Set() : new Set(this.selectable().map((r) => r.id)));
+    const on = !this.allOn();
+    this.allIntent.set(on);
+    this.excluded.set(new Set());
+    this.selected.set(new Set());
   }
 
   protected confirm(): void {
@@ -359,48 +376,4 @@ export class FineLookupCarPickerSheet implements OnInit {
         else this.failed.update((current) => new Set(current).add(id));
       });
   }
-}
-
-function row(
-  v: VehicleListItem,
-  o: {
-    st: FineLookupVehicleStatus | undefined;
-    failed: boolean;
-    missing: boolean;
-    blockedCode: string | null;
-    platformPaid: boolean;
-  },
-): CarRow {
-  const { st, failed, missing } = o;
-  const base = {
-    id: v.id,
-    plate: v.plate,
-    model: `${v.model} · ${v.yearModel}`,
-    lastRunDate: st?.lastRun?.date ?? null,
-  };
-  if (missing || (st && !st.queryable)) return { ...base, kind: 'renavam', reason: 'Sem RENAVAM' };
-  if (o.blockedCode !== null) {
-    return { ...base, kind: 'blocked', reason: blockedReason(o.blockedCode) };
-  }
-  if (!st) {
-    return failed
-      ? { ...base, kind: 'failed', reason: 'Não foi possível verificar' }
-      : { ...base, kind: 'checking', reason: 'Verificando…' };
-  }
-  if (
-    !o.platformPaid &&
-    (st.limitReason === 'VEHICLE' || st.manualLookupsThisMonth >= st.manualLimit)
-  ) {
-    return { ...base, kind: 'used', reason: `Já buscou ${st.manualLimit} vezes este mês` };
-  }
-  return { ...base, kind: 'ok', reason: '' };
-}
-
-function normalize(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[\s-]+/g, ' ')
-    .trim()
-    .toLowerCase();
 }

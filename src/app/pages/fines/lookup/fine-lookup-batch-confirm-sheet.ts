@@ -16,15 +16,10 @@ import { parseApiError } from '../../../services/api-error';
 import { batchRejection } from '../../../services/fine-lookup-batch.service';
 import { FineLookupBatchRunner } from '../../../services/fine-lookup-batch-runner.service';
 import type { FineLookupUsage } from '../../../types/fine-lookup.types';
+import { LOOKUP_SHEET_PRIMARY, LOOKUP_SHEET_SECONDARY } from './fine-lookup-row-card';
 import { PickedCar, batchConfirm, oldestFirst } from './fine-lookup-batch-plan';
 
 const GENERIC_ERROR = 'Não foi possível buscar agora. Tente de novo mais tarde.';
-
-const BTN =
-  'inline-flex items-center justify-center min-h-[48px] px-5 rounded-xl text-[15px] font-semibold ' +
-  'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 disabled:opacity-60';
-const BTN_PRIMARY = `${BTN} bg-primary-500 hover:bg-primary-600 text-white`;
-const BTN_SECONDARY = `${BTN} border border-edge text-fg-soft hover:bg-surface-muted`;
 
 /**
  * A confirmação do lote (canvas "Buscar agora em lote (15/12)", prancha 40): um título, um
@@ -65,7 +60,7 @@ const BTN_SECONDARY = `${BTN} border border-edge text-fg-soft hover:bg-surface-m
           </button>
         }
         @if (error(); as err) {
-          <p class="m-0 text-sm text-red-700 dark:text-red-300" role="alert" data-batch-error>
+          <p class="m-0 text-sm text-fg-muted" role="alert" data-batch-error>
             {{ err }}
           </p>
         }
@@ -139,8 +134,8 @@ export class FineLookupBatchConfirmSheet {
 
   private readonly sheet = viewChild.required<BottomSheet>('sheetRef');
 
-  protected readonly btnPrimary = BTN_PRIMARY;
-  protected readonly btnSecondary = BTN_SECONDARY;
+  protected readonly btnPrimary = LOOKUP_SHEET_PRIMARY;
+  protected readonly btnSecondary = LOOKUP_SHEET_SECONDARY;
   protected readonly sending = signal(false);
   protected readonly error = signal<string | null>(null);
   /** O `fits` do 400 de lote acima do limite: a palavra final do servidor. */

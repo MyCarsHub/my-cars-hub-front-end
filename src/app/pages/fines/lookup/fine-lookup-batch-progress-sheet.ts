@@ -4,6 +4,7 @@ import { StatusChip, StatusChipTone } from '../../../components/core/status-chip
 import { FineLookupBatchRunner } from '../../../services/fine-lookup-batch-runner.service';
 import { brlFromCents } from '../../../utils/fine-display';
 import { carsLabel, foundText } from './fine-lookup-batch-plan';
+import { LOOKUP_SHEET_PRIMARY, LOOKUP_SHEET_SECONDARY } from './fine-lookup-row-card';
 import { FineLookupPlate } from './fine-lookup-plate';
 
 interface ProgressRow {
@@ -15,12 +16,6 @@ interface ProgressRow {
   readonly chip: string;
   readonly sub: string;
 }
-
-const BTN =
-  'inline-flex items-center justify-center min-h-[48px] px-5 rounded-xl text-[15px] font-semibold ' +
-  'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400';
-const BTN_PRIMARY = `${BTN} bg-primary-500 hover:bg-primary-600 text-white`;
-const BTN_SECONDARY = `${BTN} border border-edge text-fg-soft hover:bg-surface-muted`;
 
 /**
  * O lote carro a carro (canvas "Buscar agora em lote (15/12)", prancha 41): na fila, buscando,
@@ -72,7 +67,7 @@ const BTN_SECONDARY = `${BTN} border border-edge text-fg-soft hover:bg-surface-m
       </div>
 
       <div sheetFooter class="grid grid-cols-2 gap-2 pt-2">
-        @if (done()) {
+        @if (error()) {
           <button
             type="button"
             [class]="btnSecondary"
@@ -81,13 +76,18 @@ const BTN_SECONDARY = `${BTN} border border-edge text-fg-soft hover:bg-surface-m
           >
             Fechar
           </button>
+          <button type="button" [class]="btnPrimary" data-batch-retry (click)="retry()">
+            Tentar de novo
+          </button>
+        } @else if (done()) {
+          <!-- "Ver multas" saiu (revisão a frio): a lista atrás já relê com as multas novas. -->
           <button
             type="button"
-            [class]="btnPrimary"
-            data-batch-see
+            [class]="btnPrimary + ' col-span-2'"
+            data-batch-close
             (click)="sheetRef.requestClose()"
           >
-            Ver multas
+            Fechar
           </button>
         } @else {
           <button
@@ -108,10 +108,11 @@ export class FineLookupBatchProgressSheet {
 
   readonly closed = output<void>();
 
-  protected readonly btnPrimary = BTN_PRIMARY;
-  protected readonly btnSecondary = BTN_SECONDARY;
+  protected readonly btnPrimary = LOOKUP_SHEET_PRIMARY;
+  protected readonly btnSecondary = LOOKUP_SHEET_SECONDARY;
 
   protected readonly done = this.runner.done;
+  protected readonly error = this.runner.error;
 
   private readonly total = computed(
     () => this.runner.status()?.total ?? this.runner.batch()?.cars.length ?? 0,
@@ -150,6 +151,8 @@ export class FineLookupBatchProgressSheet {
 
   protected readonly sub = computed(() => {
     const n = this.total();
+    if (this.error())
+      return `Não foi possível atualizar · ${this.runner.settledCount()} de ${n} prontos.`;
     return this.done()
       ? `${foundText(this.found())} em ${carsLabel(n)}.`
       : `${this.runner.settledCount()} de ${n} prontos. Pode fechar: a busca continua.`;
@@ -160,4 +163,8 @@ export class FineLookupBatchProgressSheet {
     const cents = this.runner.status()?.chargedCents ?? 0;
     return `Cobrado ${brlFromCents(cents)} na próxima fatura. Sem resposta não cobra.`;
   });
+
+  protected retry(): void {
+    this.runner.retryPolling();
+  }
 }

@@ -10,6 +10,16 @@ export const LOOKUP_OUTLINE_LOOK =
 /** O botão outline único do cartão (o mesmo do "Editar" de Vistorias automáticas). */
 export const LOOKUP_OUTLINE_BUTTON = `${LOOKUP_OUTLINE_LOOK} w-full @min-[592px]:w-auto`;
 
+const LOOKUP_SHEET_BUTTON =
+  'inline-flex items-center justify-center min-h-[48px] px-5 rounded-xl text-[15px] font-semibold ' +
+  'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 disabled:opacity-60';
+
+/** O botão laranja do rodapé das folhas da busca ("Buscar", "Buscar 3 carros · R$ 8,70"). */
+export const LOOKUP_SHEET_PRIMARY = `${LOOKUP_SHEET_BUTTON} bg-primary-500 hover:bg-primary-600 text-white`;
+
+/** O botão de contorno do rodapé das folhas da busca ("Cancelar", "Fechar"). */
+export const LOOKUP_SHEET_SECONDARY = `${LOOKUP_SHEET_BUTTON} border border-edge text-fg-soft hover:bg-surface-muted`;
+
 /** Link de texto dentro do cartão ("2 carros sem RENAVAM: completar"), alvo de 44 px. */
 export const LOOKUP_TEXT_LINK =
   'inline-flex items-center min-h-[44px] -my-2.5 text-sm font-semibold text-primary-700 dark:text-primary-300 ' +

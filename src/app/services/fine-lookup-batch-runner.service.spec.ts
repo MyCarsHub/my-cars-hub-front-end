@@ -1,9 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, defer, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { BATCH_POLL_MS, FineLookupBatchRunner } from './fine-lookup-batch-runner.service';
+import {
+  BATCH_POLL_MS,
+  BATCH_RETRY_BASE_MS,
+  FineLookupBatchRunner,
+} from './fine-lookup-batch-runner.service';
+import { SessionResetRegistry } from './session-reset.registry';
+import { TenantResetRegistry } from './tenant-reset.registry';
 import {
   FineLookupBatchItem,
   FineLookupBatchService,
@@ -66,10 +72,12 @@ describe('FineLookupBatchRunner', () => {
           provide: FineLookupBatchService,
           useValue: {
             start: () => of(first),
-            status: () => {
-              calls++;
-              return (queue.length > 1 ? queue.shift()! : queue[0])();
-            },
+            // `defer`: cada nova tentativa do `retry` conta como uma leitura, como no HttpClient.
+            status: () =>
+              defer(() => {
+                calls++;
+                return (queue.length > 1 ? queue.shift()! : queue[0])();
+              }),
           },
         },
         {
@@ -143,6 +151,56 @@ describe('FineLookupBatchRunner', () => {
     vi.advanceTimersByTime(0);
     expect(stale.batch()).toBeNull();
     expect(store.has('fineLookupBatch')).toBe(false);
+  });
+
+  const resets: ReadonlyArray<[string, () => void]> = [
+    ['troca de empresa ("Ver como" de A para B)', () => TestBed.inject(TenantResetRegistry).run()],
+    ['logout', () => TestBed.inject(SessionResetRegistry).run()],
+  ];
+  for (const [label, reset] of resets) {
+    it(`${label}: o lote de A some da memória e da sessão, e a leitura para`, () => {
+      queue = [() => of(body([item('v-1', 'RUNNING'), item('v-2', 'QUEUED')]))];
+      const runner = TestBed.inject(FineLookupBatchRunner);
+      runner.start(CARS).subscribe();
+      expect(store.has('fineLookupBatch')).toBe(true);
+      reset();
+      expect(runner.batch()).toBeNull();
+      expect(runner.items().size).toBe(0);
+      expect(store.has('fineLookupBatch')).toBe(false);
+      const n = calls;
+      vi.advanceTimersByTime(BATCH_POLL_MS * 3);
+      expect(calls).toBe(n);
+    });
+  }
+
+  it('leitura que falha (não 404): tenta 3 vezes com espera crescente, depois erro; "Tentar de novo" volta', () => {
+    let fail = true;
+    queue = [
+      () =>
+        fail
+          ? throwError(() => new HttpErrorResponse({ status: 503 }))
+          : of(body([item('v-1', 'DONE'), item('v-2', 'DONE')])),
+    ];
+    const runner = TestBed.inject(FineLookupBatchRunner);
+    runner.start(CARS).subscribe();
+    vi.advanceTimersByTime(BATCH_POLL_MS);
+    expect(calls).toBe(1);
+    vi.advanceTimersByTime(BATCH_RETRY_BASE_MS);
+    vi.advanceTimersByTime(BATCH_RETRY_BASE_MS * 2);
+    expect(runner.error()).toBe(false);
+    vi.advanceTimersByTime(BATCH_RETRY_BASE_MS * 4);
+    expect(calls).toBe(4);
+    expect(runner.error()).toBe(true);
+    expect(runner.running()).toBe(false);
+    expect(runner.batch()?.batchId).toBe('b-9');
+    vi.advanceTimersByTime(BATCH_POLL_MS * 4);
+    expect(calls).toBe(4);
+
+    fail = false;
+    runner.retryPolling();
+    vi.advanceTimersByTime(0);
+    expect(runner.error()).toBe(false);
+    expect(runner.done()).toBe(true);
   });
 
   it('batchRejection: lê os três 400 do lote; qualquer outro erro dá null', () => {

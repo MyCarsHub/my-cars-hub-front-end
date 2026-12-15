@@ -194,7 +194,7 @@ const ACTION_BUTTON = `${LOOKUP_OUTLINE_LOOK} flex-1 @min-[592px]:flex-none`;
           }
         }
         @case ('progress') {
-          <app-fine-lookup-batch-progress-sheet (closed)="onSheetClosed()" />
+          <app-fine-lookup-batch-progress-sheet (closed)="onProgressClosed()" />
         }
         @case ('renavam') {
           @if (missingRenavam(); as miss) {
@@ -325,6 +325,12 @@ export class FineLookupCard {
     this.blocked.set(new Map());
     this.preselected.set([]);
     this.sheet.set('pick');
+  }
+
+  /** Lote terminado e visto: some do cartão e da sessão. Em voo ou com erro, a linha fica. */
+  protected onProgressClosed(): void {
+    if (this.batchRunner.done()) this.batchRunner.clear();
+    this.onSheetClosed();
   }
 
   /** O servidor recusou alguns carros: a escolha volta com eles apagados e o resto marcado. */

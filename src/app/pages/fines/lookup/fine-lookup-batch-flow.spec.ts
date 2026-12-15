@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, defer, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FineLookupCard } from './fine-lookup-card';
@@ -16,7 +16,10 @@ import {
   FineLookupBatchService,
   FineLookupBatchStatus,
 } from '../../../services/fine-lookup-batch.service';
-import { BATCH_POLL_MS } from '../../../services/fine-lookup-batch-runner.service';
+import {
+  BATCH_POLL_MS,
+  BATCH_RETRY_BASE_MS,
+} from '../../../services/fine-lookup-batch-runner.service';
 import { FineLookupService } from '../../../services/fine-lookup.service';
 import { FineLookupSettingsService } from '../../../services/fine-lookup-settings.service';
 import { ImpersonationService } from '../../../services/impersonation.service';
@@ -97,6 +100,8 @@ describe('FineLookupCard — Buscar agora em lote', () => {
   let statusCalls: number;
   let statusQueue: StatusEntry[];
   let vehicleOverride: (id: string) => Observable<FineLookupVehicleStatus> | undefined;
+  let statusFails: boolean;
+  let fleetTotal: number;
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -116,6 +121,8 @@ describe('FineLookupCard — Buscar agora em lote', () => {
     statusCalls = 0;
     statusQueue = [];
     vehicleOverride = () => undefined;
+    statusFails = false;
+    fleetTotal = CARS.length;
     TestBed.configureTestingModule({
       imports: [FineLookupCard],
       providers: [
@@ -144,11 +151,13 @@ describe('FineLookupCard — Buscar agora em lote', () => {
           provide: FineLookupBatchService,
           useValue: {
             start: (ids: readonly string[]) => start(ids),
-            status: () => {
-              statusCalls++;
-              const next = statusQueue.length > 1 ? statusQueue.shift()! : statusQueue[0];
-              return of(body(next?.items ?? [], next ?? {}));
-            },
+            status: () =>
+              defer(() => {
+                statusCalls++;
+                if (statusFails) return throwError(() => new HttpErrorResponse({ status: 503 }));
+                const next = statusQueue.length > 1 ? statusQueue.shift()! : statusQueue[0];
+                return of(body(next?.items ?? [], next ?? {}));
+              }),
           },
         },
         {
@@ -165,7 +174,7 @@ describe('FineLookupCard — Buscar agora em lote', () => {
         { provide: ApiErrorService, useValue: { claim: vi.fn(), messageFor: vi.fn() } },
         {
           provide: VehiclesService,
-          useValue: { list: () => of({ content: CARS, page: 0, size: 500, total: CARS.length }) },
+          useValue: { list: () => of({ content: CARS, page: 0, size: 500, total: fleetTotal }) },
         },
       ],
     });
@@ -278,6 +287,36 @@ describe('FineLookupCard — Buscar agora em lote', () => {
       all.click();
       fixture.detectChanges();
       expect(text(q('[data-car-count]'))).toBe('0 de 3');
+    });
+
+    it('"Selecionar todos" com carros em verificação: avisa e os inclui quando voltam', () => {
+      const pending = new Subject<FineLookupVehicleStatus>();
+      vehicleOverride = (id) => (id === 'v-6' ? pending : undefined);
+      const { q, fixture, openPicker } = render();
+      openPicker();
+      expect(text(q('[data-car-checking]'))).toBe('Verificando 1 carro…');
+      q<HTMLInputElement>('[data-car-all]')!.click();
+      fixture.detectChanges();
+      expect(text(q('[data-car-count]'))).toBe('2 de 2');
+      pending.next(STATUS['v-6']);
+      pending.complete();
+      fixture.detectChanges();
+      expect(q('[data-car-checking]')).toBeNull();
+      expect(text(q('[data-car-count]'))).toBe('3 de 3');
+      expect(q<HTMLInputElement>('#fine-lookup-car-v-6')!.checked).toBe(true);
+    });
+
+    it('frota maior que a página: uma linha diz que a lista foi cortada', () => {
+      fleetTotal = 620;
+      const { q, openPicker } = render();
+      openPicker();
+      expect(text(q('[data-car-truncated]'))).toBe(
+        'Mostrando os primeiros 6 de 620 carros. Use a busca por placa para os outros.',
+      );
+      fleetTotal = CARS.length;
+      const again = render();
+      again.openPicker();
+      expect(again.q('[data-car-truncated]')).toBeNull();
     });
 
     it('a busca por placa ou modelo filtra a lista', () => {
@@ -513,6 +552,54 @@ describe('FineLookupCard — Buscar agora em lote', () => {
       const calls = statusCalls;
       vi.advanceTimersByTime(BATCH_POLL_MS * 4);
       expect(statusCalls).toBe(calls);
+    });
+
+    it('leitura que falha: "Não foi possível atualizar" com "Tentar de novo"; "Buscar agora" abre escolha nova', () => {
+      statusFails = true;
+      const { q, fixture, settle, toConfirm } = render();
+      toConfirm(['v-1']);
+      q<HTMLButtonElement>('[data-batch-run]')!.click();
+      settle();
+      vi.advanceTimersByTime(BATCH_POLL_MS + BATCH_RETRY_BASE_MS * 7);
+      fixture.detectChanges();
+      expect(text(q('[data-batch-sub]'))).toBe('Não foi possível atualizar · 0 de 1 prontos.');
+      expect(q('[data-batch-continue]')).toBeNull();
+
+      statusFails = false;
+      statusQueue = [{ items: [item('v-1', { status: 'DONE' })] }];
+      q<HTMLButtonElement>('[data-batch-retry]')!.click();
+      vi.advanceTimersByTime(0);
+      fixture.detectChanges();
+      expect(text(q('[data-batch-sub]'))).toBe('Nenhuma multa nova em 1 carro.');
+
+      // De novo com erro: fechar e "Buscar agora" abre a escolha, não o lote travado.
+      statusFails = true;
+      q<HTMLButtonElement>('[data-batch-close]')!.click();
+      settle();
+      toConfirm(['v-1']);
+      q<HTMLButtonElement>('[data-batch-run]')!.click();
+      settle();
+      vi.advanceTimersByTime(BATCH_POLL_MS + BATCH_RETRY_BASE_MS * 7);
+      fixture.detectChanges();
+      q<HTMLButtonElement>('[data-batch-close]')!.click();
+      settle();
+      q<HTMLButtonElement>('[data-lookup-now]')!.click();
+      fixture.detectChanges();
+      expect(q('[data-car-list]')).not.toBeNull();
+      expect(q('[data-batch-progress]')).toBeNull();
+    });
+
+    it('lote terminado e fechado: some do cartão e da sessão', () => {
+      startBody = body([item('v-1', { status: 'DONE' })]);
+      const { q, settle, toConfirm } = render();
+      toConfirm(['v-1']);
+      q<HTMLButtonElement>('[data-batch-run]')!.click();
+      settle();
+      expect(store.has('fineLookupBatch')).toBe(true);
+      q<HTMLButtonElement>('[data-batch-close]')!.click();
+      settle();
+      expect(q('[data-lookup-batch]')).toBeNull();
+      expect(store.has('fineLookupBatch')).toBe(false);
     });
 
     it('com um lote em andamento, "Buscar agora" mostra o lote em vez de abrir outro', () => {
