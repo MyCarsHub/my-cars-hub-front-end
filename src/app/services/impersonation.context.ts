@@ -120,6 +120,21 @@ export const SUPPORT_EDIT_WRITE_ROUTES: ReadonlyArray<{ method: string; path: Re
   { method: 'DELETE', path: /^\/companies\/[^/]+\/members\/[^/]+$/ },
 ];
 
+/**
+ * Escritas que QUALQUER sessão de impersonação (leitura ou edição) faz — espelho exato de
+ * `SupportFineLookupRoutes` no backend: o "Buscar agora" de multas de um carro e o do lote, pagos
+ * pela plataforma no "Ver como" do admin (canvas 15/12). O GET do estado do lote é leitura comum
+ * e passa como qualquer GET; não precisa estar aqui. Este arquivo é folha e não importa serviços:
+ * o caminho do lote espelha `FINE_LOOKUP_BATCH_PATH` (`fine-lookup-batch.service.ts`).
+ */
+export const IMPERSONATION_ANY_MODE_WRITES: ReadonlyArray<{ method: string; path: RegExp }> = [
+  { method: 'POST', path: /^\/companies\/current\/fine-lookup\/lookup-now\/batch$/ },
+  {
+    method: 'POST',
+    path: /^\/companies\/current\/fine-lookup\/vehicles\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/lookup-now$/,
+  },
+];
+
 export const SUPPORT_EDIT_ERROR_CODES = {
   disabled: 'SUPPORT_EDIT_DISABLED',
   alreadyActive: 'SUPPORT_EDIT_ALREADY_ACTIVE',

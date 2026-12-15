@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FineLookupService } from '../../../services/fine-lookup.service';
@@ -10,8 +10,12 @@ import { missingRenavam } from '../../../types/fine-lookup-pending-fields';
 import { FineLookupUsage } from '../../../types/fine-lookup.types';
 import { ADVANCED_QUERY, planTitle } from './fine-lookup-copy';
 import { FineLookupNowRunner } from '../../../services/fine-lookup-now-runner.service';
-import { FineLookupCarPickerSheet, PickedCar } from './fine-lookup-car-picker-sheet';
-import { FineLookupNowSheet } from './fine-lookup-now-sheet';
+import { FineLookupBatchRunner } from '../../../services/fine-lookup-batch-runner.service';
+import { ImpersonationService } from '../../../services/impersonation.service';
+import { FineLookupBatchConfirmSheet } from './fine-lookup-batch-confirm-sheet';
+import { FineLookupBatchProgressSheet } from './fine-lookup-batch-progress-sheet';
+import { PickedCar, carsLabel, foundText } from './fine-lookup-batch-plan';
+import { FineLookupCarPickerSheet } from './fine-lookup-car-picker-sheet';
 import { FineLookupRenavamSheet } from './fine-lookup-renavam-sheet';
 import { FineLookupRowCard, LOOKUP_OUTLINE_LOOK, LOOKUP_TEXT_LINK } from './fine-lookup-row-card';
 import { FineLookupSheet } from './fine-lookup-sheet';
@@ -31,8 +35,10 @@ const ACTION_BUTTON = `${LOOKUP_OUTLINE_LOOK} flex-1 @min-[592px]:flex-none`;
  * troca "Editar" por "Ver", que abre essa mesma folha de uso.
  *
  * Canvas "Frequência e Buscar agora (14/12)": "Buscar agora" outline ao lado de "Editar"/"Ver"
- * (dono e gerente, a regra do botão do carro) abre "qual carro?" e depois a confirmação com o
- * gasto do mês; o resumo leva o "quando" ("Mensal, todo dia 2") e a próxima data do servidor.
+ * (dono e gerente, a regra do botão do carro); o resumo leva o "quando" ("Mensal, todo dia 2")
+ * e a próxima data do servidor. Canvas "Buscar agora em lote (15/12)": o botão abre a escolha
+ * de um, vários ou todos os carros, a confirmação simples e o progresso carro a carro; com a
+ * folha fechada, uma linha no cartão diz como vai o lote e reabre o progresso.
  *
  * Decisão do dono (14/12): com a busca desligada na plataforma o cartão some, como antes;
  * não existe estado "Desligada". Leitura de configuração que falha também esconde o cartão.
@@ -46,7 +52,8 @@ const ACTION_BUTTON = `${LOOKUP_OUTLINE_LOOK} flex-1 @min-[592px]:flex-none`;
     FineLookupRenavamSheet,
     FineLookupUsageSheet,
     FineLookupCarPickerSheet,
-    FineLookupNowSheet,
+    FineLookupBatchConfirmSheet,
+    FineLookupBatchProgressSheet,
   ],
   host: { class: 'block empty:hidden' },
   template: `
@@ -63,6 +70,28 @@ const ACTION_BUTTON = `${LOOKUP_OUTLINE_LOOK} flex-1 @min-[592px]:flex-none`;
         </svg>
 
         <p data-lookup-plan class="text-sm text-fg-muted leading-relaxed">{{ summary() }}</p>
+
+        @if (batchLine(); as line) {
+          <p>
+            <button
+              type="button"
+              data-lookup-batch
+              aria-haspopup="dialog"
+              class="inline-flex items-center gap-2 min-h-[44px] text-sm text-fg-muted text-left rounded
+                     focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+              (click)="sheet.set('progress')"
+            >
+              @if (batchRunner.running()) {
+                <span
+                  class="size-4 flex-none rounded-full border-[3px] border-surface-sunken border-t-primary-500
+                         animate-spin motion-reduce:animate-none"
+                  aria-hidden="true"
+                ></span>
+              }
+              {{ line }}
+            </button>
+          </p>
+        }
 
         @if (missingRenavam(); as miss) {
           @if (miss.ids.length > 0) {
@@ -82,14 +111,14 @@ const ACTION_BUTTON = `${LOOKUP_OUTLINE_LOOK} flex-1 @min-[592px]:flex-none`;
 
         @if (canEdit() || usage()) {
           <div cardAction class="flex gap-2 shrink-0 w-full @min-[592px]:w-auto" data-lookup-actions>
-            <!-- Canvas 14/12: "Buscar agora" ao lado de "Editar"; dono e gerente buscam. -->
+            <!-- Canvas 15/12: "Buscar agora" abre a escolha de um, vários ou todos os carros. -->
             @if (canLookupNow()) {
               <button
                 type="button"
                 data-lookup-now
                 aria-haspopup="dialog"
                 [class]="actionButton"
-                (click)="sheet.set('pick')"
+                (click)="openLookupNow()"
               >Buscar agora</button>
             }
             @if (canEdit()) {
@@ -141,28 +170,31 @@ const ACTION_BUTTON = `${LOOKUP_OUTLINE_LOOK} flex-1 @min-[592px]:flex-none`;
           @if (usage(); as u) {
             <app-fine-lookup-car-picker-sheet
               [missingIds]="missingIds()"
-              [missingCount]="missingRenavamCount()"
               [priceCents]="u.manualUnitPriceCents"
-              [month]="u.month"
+              [platformPaid]="platformPaid()"
+              [blocked]="blocked()"
+              [preselected]="preselected()"
               (picked)="onPicked($event)"
-              (renavamRequested)="pending.set('renavam')"
               (closed)="onSheetClosed()"
             />
           }
         }
-        @case ('now') {
-          @if (car(); as c) {
-            <app-fine-lookup-now-sheet
-              [vehicleId]="c.id"
-              [plate]="c.plate"
-              [priceCents]="c.priceCents"
-              [usage]="usage()"
+        @case ('confirm') {
+          @if (usage(); as u) {
+            <app-fine-lookup-batch-confirm-sheet
+              [cars]="cars()"
+              [usage]="u"
               [isOwner]="canEdit()"
-              (limited)="loadUsage()"
+              [platformPaid]="platformPaid()"
+              (started)="pending.set('progress')"
+              (blocked)="onBlocked($event)"
               (raiseLimit)="pending.set('advanced')"
               (closed)="onSheetClosed()"
             />
           }
+        }
+        @case ('progress') {
+          <app-fine-lookup-batch-progress-sheet (closed)="onProgressClosed()" />
         }
         @case ('renavam') {
           @if (missingRenavam(); as miss) {
@@ -177,6 +209,7 @@ export class FineLookupCard {
   private readonly settingsService = inject(FineLookupSettingsService);
   private readonly lookupService = inject(FineLookupService);
   private readonly runner = inject(FineLookupNowRunner);
+  protected readonly batchRunner = inject(FineLookupBatchRunner);
   private readonly session = inject(SessionService);
   private readonly toasts = inject(NotificationService);
   private readonly route = inject(ActivatedRoute, { optional: true });
@@ -188,12 +221,30 @@ export class FineLookupCard {
 
   protected readonly settings = signal<FineLookupSettings | null>(null);
   protected readonly usage = signal<FineLookupUsage | null>(null);
-  protected readonly sheet = signal<'frequency' | 'usage' | 'renavam' | 'pick' | 'now' | null>(null);
+  protected readonly sheet = signal<
+    'frequency' | 'usage' | 'renavam' | 'pick' | 'confirm' | 'progress' | null
+  >(null);
   protected readonly startAdvanced = signal(false);
   /** A folha que abre quando a atual terminar de fechar (uso ↔ frequência com Avançado). */
-  protected readonly pending = signal<'usage' | 'advanced' | 'now' | 'renavam' | null>(null);
-  /** O carro escolhido em "qual carro?": a confirmação abre com ele. */
-  protected readonly car = signal<PickedCar | null>(null);
+  protected readonly pending = signal<
+    'usage' | 'advanced' | 'pick' | 'confirm' | 'progress' | null
+  >(null);
+  /** Os carros escolhidos: a confirmação abre com eles. */
+  protected readonly cars = signal<readonly PickedCar[]>([]);
+  /** Carros que o servidor recusou no último envio (id → código): voltam apagados na escolha. */
+  protected readonly blocked = signal<ReadonlyMap<string, string>>(new Map());
+  /** Depois da recusa, a escolha reabre com o resto marcado. */
+  protected readonly preselected = signal<readonly string[]>([]);
+
+  /** Um lote terminou: a lista de multas relê. */
+  readonly searched = output<void>();
+
+  /**
+   * "Ver como" do admin: a busca é paga pela plataforma e não usa o limite da locadora. O
+   * interceptor de impersonação deixa passar só os POST do "Buscar agora"
+   * (`IMPERSONATION_ANY_MODE_WRITES`).
+   */
+  protected readonly platformPaid = inject(ImpersonationService).active;
 
   /** Só o dono grava (o backend devolve 403 aos outros); o gerente lê. */
   protected readonly canEdit = signal(this.session.getCompanyRoleFromToken() === 'OWNER');
@@ -219,10 +270,17 @@ export class FineLookupCard {
   });
 
   protected readonly missingIds = computed(() => missingRenavam(this.settings())?.ids ?? null);
-  /** Só com os ids o link "completar" da escolha do carro tem para onde ir. */
-  protected readonly missingRenavamCount = computed(() => {
-    const miss = missingRenavam(this.settings());
-    return miss && miss.ids.length > 0 ? miss.count : 0;
+
+  /** "Buscando 4 carros: 2 de 4 prontos · Ver" com a folha de progresso fechada. */
+  protected readonly batchLine = computed(() => {
+    const b = this.batchRunner.batch();
+    if (!b || this.sheet() === 'progress') return null;
+    const n = this.batchRunner.status()?.total ?? b.cars.length;
+    if (this.batchRunner.done()) {
+      const found = this.batchRunner.status()?.newFines ?? 0;
+      return `Busca de ${carsLabel(n)} concluída: ${foundText(found).toLowerCase()} · Ver`;
+    }
+    return `Buscando ${carsLabel(n)}: ${this.batchRunner.settledCount()} de ${n} prontos · Ver`;
   });
 
   /**
@@ -252,11 +310,39 @@ export class FineLookupCard {
     this.loadUsage();
     // A busca segue depois de a folha fechar: o fim dela relê o gasto do mês.
     this.runner.settled.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.loadUsage());
+    this.batchRunner.finished.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.loadUsage();
+      this.searched.emit();
+    });
   }
 
-  protected onPicked(car: PickedCar): void {
-    this.car.set(car);
-    this.pending.set('now');
+  /** Com um lote em andamento, "Buscar agora" mostra o lote em vez de abrir outro. */
+  protected openLookupNow(): void {
+    if (this.batchRunner.running()) {
+      this.sheet.set('progress');
+      return;
+    }
+    this.blocked.set(new Map());
+    this.preselected.set([]);
+    this.sheet.set('pick');
+  }
+
+  /** Lote terminado e visto: some do cartão e da sessão. Em voo ou com erro, a linha fica. */
+  protected onProgressClosed(): void {
+    if (this.batchRunner.done()) this.batchRunner.clear();
+    this.onSheetClosed();
+  }
+
+  /** O servidor recusou alguns carros: a escolha volta com eles apagados e o resto marcado. */
+  protected onBlocked(vehicles: ReadonlyMap<string, string>): void {
+    this.blocked.set(vehicles);
+    this.preselected.set(this.cars().filter((c) => !vehicles.has(c.id)).map((c) => c.id));
+    this.pending.set('pick');
+  }
+
+  protected onPicked(cars: readonly PickedCar[]): void {
+    this.cars.set(cars);
+    this.pending.set('confirm');
   }
 
   /** Com um carro só, completar abre direto a edição dele (canvas, prancha 15). */
@@ -279,8 +365,7 @@ export class FineLookupCard {
     this.sheet.set(null);
     if (next === 'usage') this.sheet.set('usage');
     else if (next === 'advanced') this.openFrequency(true);
-    else if (next === 'now') this.sheet.set('now');
-    else if (next === 'renavam') this.completeRenavamFromPicker();
+    else if (next) this.sheet.set(next);
   }
 
   protected onSaved(next: FineLookupSettings): void {
@@ -289,11 +374,6 @@ export class FineLookupCard {
     this.settings.set(next);
     this.toasts.success('Busca de multas atualizada.');
     this.loadUsage();
-  }
-
-  private completeRenavamFromPicker(): void {
-    const ids = this.missingIds();
-    if (ids && ids.length > 0) this.completeRenavam(ids);
   }
 
   protected loadUsage(): void {
