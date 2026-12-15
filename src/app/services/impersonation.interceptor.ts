@@ -4,6 +4,7 @@ import { tap, throwError } from 'rxjs';
 
 import { apiPath, isAdminApiRequest, isApiRequest } from './auth.interceptor';
 import {
+  IMPERSONATION_ANY_MODE_WRITES,
   IMPERSONATION_ERROR_CODES,
   IMPERSONATION_READ_ONLY_MESSAGE,
   SUPPORT_EDIT_ERROR_CODES,
@@ -30,10 +31,18 @@ const AUTH_PATH_STILL_BLOCKED = '/auth/select-company';
 
 /** Sessão de EDIÇÃO: só os pares (método, caminho) registrados escrevem. */
 function isAllowedEditWrite(method: string, url: string): boolean {
+  return matchesRoute(SUPPORT_EDIT_WRITE_ROUTES, method, url);
+}
+
+function matchesRoute(
+  routes: ReadonlyArray<{ method: string; path: RegExp }>,
+  method: string,
+  url: string,
+): boolean {
   const path = apiPath(url);
   if (path === null) return false;
   const verb = method.toUpperCase();
-  return SUPPORT_EDIT_WRITE_ROUTES.some((r) => r.method === verb && r.path.test(path));
+  return routes.some((r) => r.method === verb && r.path.test(path));
 }
 
 /**
@@ -88,6 +97,17 @@ export const impersonationInterceptor: HttpInterceptorFn = (req, next) => {
   // de a sessão somente-leitura ter sido desfeita corretamente.
   if (isCredentialRequest(req.url)) {
     return next(req);
+  }
+
+  // Escritas liberadas em qualquer modo (o lote de multas pago pela plataforma no "Ver como").
+  if (matchesRoute(IMPERSONATION_ANY_MODE_WRITES, req.method, req.url)) {
+    return next(req).pipe(
+      tap((event) => {
+        if (!(event instanceof HttpResponse)) return;
+        if (event.headers.get(HEADER_IMPERSONATION) !== 'true') return;
+        impersonation.reconcile(event.headers.get(HEADER_IMPERSONATED_COMPANY));
+      }),
+    );
   }
 
   // `?.`: os dublês das specs de LEITURA (intocadas) não conhecem `editMode`.

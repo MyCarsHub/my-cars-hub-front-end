@@ -83,6 +83,20 @@ describe('impersonationInterceptor', () => {
     expect(next).not.toHaveBeenCalled();
   });
 
+  it('"Ver como" do admin: o POST do lote de multas (pago pela plataforma) passa; o resto segue barrado', async () => {
+    const batch = `${environment.apiUrl}/fines/lookup/manual/batch`;
+    const ok = await runAndCatch(new HttpRequest('POST', batch, { vehicleIds: ['v-1'] }));
+    expect(ok).toBeUndefined();
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(warning).not.toHaveBeenCalled();
+
+    const other = await runAndCatch(new HttpRequest('POST', `${batch}/x`, {}));
+    expect(other?.status).toBe(403);
+    const del = await runAndCatch(new HttpRequest('DELETE', batch));
+    expect(del?.status).toBe(403);
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
   it('deixa a leitura passar', () => {
     run(new HttpRequest('GET', API)).subscribe();
     expect(next).toHaveBeenCalledTimes(1);

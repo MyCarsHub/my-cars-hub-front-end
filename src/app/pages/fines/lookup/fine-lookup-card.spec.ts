@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
@@ -6,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FineLookupCard } from './fine-lookup-card';
 import { FineLookupService } from '../../../services/fine-lookup.service';
+import { ImpersonationService } from '../../../services/impersonation.service';
 import { FineLookupSettingsService } from '../../../services/fine-lookup-settings.service';
 import { NotificationService } from '../../../services/notification.service';
 import { SessionService } from '../../../services/session.service';
@@ -36,7 +38,11 @@ describe('FineLookupCard', () => {
         { provide: ActivatedRoute, useFactory: () => ({ snapshot: { queryParamMap: convertToParamMap(query) } }) },
         { provide: FineLookupSettingsService, useValue: { get: () => get(), update: vi.fn() } },
         { provide: FineLookupService, useValue: { usage: () => usage() } },
-        { provide: SessionService, useValue: { getCompanyRoleFromToken: () => role } },
+        {
+          provide: SessionService,
+          useValue: { getCompanyRoleFromToken: () => role, getItem: () => null, setItem: vi.fn(), removeItem: vi.fn() },
+        },
+        { provide: ImpersonationService, useValue: { active: signal(false) } },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
         {
           provide: VehiclesService,
