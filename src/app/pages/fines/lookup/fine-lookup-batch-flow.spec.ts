@@ -81,7 +81,7 @@ function body(
     done: count('DONE'),
     failed: count('FAILED'),
     newFines: items.reduce((n, x) => n + x.newFines, 0),
-    chargedCents: items.filter((x) => x.charged).length * 290,
+    chargedCents: items.filter((x) => x.charged).length * 390,
     ...over,
     items,
   };
@@ -115,7 +115,7 @@ describe('FineLookupCard — Buscar agora em lote', () => {
         vehiclesWithoutRenavam: 1,
         vehicleIdsWithoutRenavam: ['v-2'],
       } as FineLookupSettings);
-    usage = () => of(lookupUsage({ manualSpentCents: 870 }));
+    usage = () => of(lookupUsage({ manualSpentCents: 1170 }));
     impersonating = signal(false);
     store = new Map();
     startBody = null;
@@ -236,7 +236,7 @@ describe('FineLookupCard — Buscar agora em lote', () => {
     it('o resumo leva o "quando" e a próxima data do servidor', () => {
       settings = () => of(lookupSettings({ dayOfMonth: 5, nextRunDate: '2027-01-05' }));
       expect(text(render().q('[data-lookup-plan]'))).toBe(
-        'Mensal, todo dia 5, em todos os carros com RENAVAM · Próxima: 05/01',
+        'Mensal, todo dia 5, nos carros alugados no mês · Próxima: 05/01',
       );
     });
   });
@@ -247,7 +247,7 @@ describe('FineLookupCard — Buscar agora em lote', () => {
       openPicker();
       expect(el.textContent).toContain('Buscar agora');
       expect(text(el.querySelector('app-bottom-sheet'))).toMatch(
-        /R\$\s2,90 por carro, na próxima fatura\./,
+        /R\$\s3,90 por carro, na próxima fatura\./,
       );
       const rows = Array.from(el.querySelectorAll('[data-car]')).map((r) =>
         r.getAttribute('data-car'),
@@ -404,13 +404,13 @@ describe('FineLookupCard — Buscar agora em lote', () => {
       toConfirm(['v-1', 'v-5']);
       expect(q('[data-batch-confirm]')!.getAttribute('data-batch-mode')).toBe('ok');
       expect(el.textContent).toContain('Buscar multas de 2 carros?');
-      expect(text(q('[data-batch-total]'))).toMatch(/^R\$\s5,80$/);
-      // 50,00 - 8,70 - 5,80
-      expect(text(q('[data-batch-line]'))).toMatch(/^Sobra R\$\s35,50 do seu limite este mês$/);
+      expect(text(q('[data-batch-total]'))).toMatch(/^R\$\s7,80$/);
+      // 50,00 - 11,70 - 7,80
+      expect(text(q('[data-batch-line]'))).toMatch(/^Sobra R\$\s30,50 do seu limite este mês$/);
       expect(text(q('[data-batch-cancel]'))).toBe('Voltar e mudar os carros');
       const cars = Array.from(el.querySelectorAll('[data-batch-car]')).map((li) => li.getAttribute('data-batch-car'));
       expect(cars).toEqual(['v-1', 'v-5']);
-      expect(text(q('[data-batch-car="v-1"]'))).toMatch(/R\$\s2,90$/);
+      expect(text(q('[data-batch-car="v-1"]'))).toMatch(/R\$\s3,90$/);
       // Canvas 15/12: o botão que confirma a busca é verde, como o "Buscar agora" do cartão.
       expect(q('[data-batch-run]')!.className).toContain('bg-emerald-700');
       expect(q('[data-batch-run]')!.className).not.toContain('bg-primary');
@@ -421,8 +421,8 @@ describe('FineLookupCard — Buscar agora em lote', () => {
     });
 
     it('passa: "Buscar só N" com os carros há mais tempo sem conferência', () => {
-      // Sobram R$ 5,80: cabem 2 dos 3.
-      usage = () => of(lookupUsage({ manualSpentCents: 4420 }));
+      // Sobram R$ 9,00: cabem 2 dos 3.
+      usage = () => of(lookupUsage({ manualSpentCents: 4100 }));
       const { q, toConfirm } = render();
       toConfirm(['v-1', 'v-5', 'v-6']);
       expect(q('[data-batch-confirm]')!.getAttribute('data-batch-mode')).toBe('over');
@@ -691,7 +691,7 @@ describe('FineLookupCard — Buscar agora em lote', () => {
       expect(chips()).toEqual(['2 multas novas', 'Não cobrado', 'Nada novo']);
       expect(text(q('[data-batch-sub]'))).toBe('2 multas novas em 3 carros.');
       expect(text(q('[data-batch-charged]'))).toMatch(
-        /^Cobrado R\$\s5,80 na próxima fatura\. Sem resposta não cobra\.$/,
+        /^Cobrado R\$\s7,80 na próxima fatura\. Sem resposta não cobra\.$/,
       );
       expect(searched).toHaveBeenCalledTimes(1);
       // O fim do lote avisa pelo sino (sem toast): relê o contador na hora, sem esperar o poll.

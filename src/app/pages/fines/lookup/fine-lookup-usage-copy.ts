@@ -115,8 +115,8 @@ export function limitSentence(
 }
 
 /**
- * FEAT-0652 — linha única do cartão "Busca de multas": "Mensal, em todos os carros com
- * RENAVAM · Próxima: 02/01". A próxima data da configuração (`nextRunDate`, já com o dia
+ * FEAT-0652 — linha única do cartão "Busca de multas": "Mensal, nos carros alugados no
+ * mês · Próxima: 02/01". A próxima data da configuração (`nextRunDate`, já com o dia
  * escolhido) vence a passada do job no uso; sem nenhuma das duas, sai sem a próxima.
  */
 export function companySummaryLine(
@@ -141,7 +141,10 @@ export function lastCheckRow(usage: FineLookupUsage): { value: string; detail: s
   return { value: dayMonth(usage.lastRun.date), detail: `${cars} · ${newFinesText(usage.newFines)}` };
 }
 
-/** FEAT-0652 — "Gasto com buscas em dezembro" dentro da folha: "R$ 8,70 de R$ 50,00". */
+/**
+ * FEAT-0652 — "Gasto com buscas em dezembro" dentro da folha: "<gasto> de <limite>"
+ * (`manualSpentCents` de `manualCapCents`).
+ */
 export function spendRow(usage: FineLookupUsage): {
   title: string;
   detail: string;

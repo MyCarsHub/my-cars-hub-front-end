@@ -81,7 +81,7 @@ describe('FineLookupSheet', () => {
   it('três opções; sem a contagem (FEAT-0616), o preço por carro alugado', () => {
     const { el } = render();
     expect(el.querySelector('[data-frequency-option="MONTHLY"]')?.textContent).toContain('Busca grátis, 1 vez por mês');
-    expect(el.querySelector('[data-frequency-option="BIWEEKLY"]')?.textContent).toMatch(/R\$\s2,90 por carro alugado no mês/);
+    expect(el.querySelector('[data-frequency-option="BIWEEKLY"]')?.textContent).toMatch(/R\$\s12,90 por carro alugado no mês/);
     expect(el.querySelector('[data-lookup-estimate]')?.textContent).toContain(
       'E mais uma busca uns 30 dias depois de cada devolução, sem custo.',
     );
@@ -90,8 +90,8 @@ describe('FineLookupSheet', () => {
 
   it('com a contagem (FEAT-0616): total estimado do mês em reais e a conta feita', () => {
     const { el } = render({ ...lookupSettings(), vehiclesRanLastMonth: 12 } as FineLookupSettings);
-    expect(el.querySelector('[data-frequency-option="BIWEEKLY"]')?.textContent).toMatch(/Cerca de R\$\s34,80 a mais por mês/);
-    expect(el.querySelector('[data-frequency-option="WEEKLY"]')?.textContent).toMatch(/Cerca de R\$\s46,80 a mais por mês/);
+    expect(el.querySelector('[data-frequency-option="BIWEEKLY"]')?.textContent).toMatch(/Cerca de R\$\s154,80 a mais por mês/);
+    expect(el.querySelector('[data-frequency-option="WEEKLY"]')?.textContent).toMatch(/Cerca de R\$\s226,80 a mais por mês/);
     expect(el.querySelector('[data-lookup-estimate]')?.textContent).toMatch(/Conta feita com os 12 carros alugados em \S+\./);
   });
 

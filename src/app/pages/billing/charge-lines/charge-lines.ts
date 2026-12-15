@@ -125,7 +125,7 @@ export class ChargeLineRows {
   );
 }
 
-/** "Próxima cobrança · 10/01/2027  R$ 133,50": a linha de total de "O que você paga". */
+/** "Próxima cobrança · <data>  <total do servidor>": a linha de total de "O que você paga". */
 @Component({
   selector: 'app-charge-total',
   imports: [KvList],

@@ -67,23 +67,23 @@ describe('VehicleFineLookupCard', () => {
     return {
       run: lookupRun({ trigger: 'MANUAL', date: '2026-12-14', ...over }),
       billed,
-      priceCents: billed ? 290 : 0,
+      priceCents: billed ? 390 : 0,
       replayed: false,
       vehicleManualLookups: 3,
       vehicleManualLimit: 5,
-      manualSpentCents: 1160,
+      manualSpentCents: 1560,
       manualCapCents: 5000,
     };
   }
 
-  it('"Busca deste carro": uma linha de resumo e o botão verde "Buscar agora · R$ 2,90"; sem "2 de 5"', () => {
+  it('"Busca deste carro": uma linha de resumo e o botão verde "Buscar agora · <preço>"; sem "2 de 5"', () => {
     const { el } = render();
     expect(el.querySelector('h2')?.textContent).toContain('Busca deste carro');
     expect(el.querySelector('[data-vehicle-lookup-last]')?.textContent?.trim()).toBe(
       'Última conferência: 02/12 · Nenhuma multa nova · Próxima: 02/01',
     );
     const now = el.querySelector('button[data-vehicle-lookup-now]');
-    expect(now?.textContent?.trim()).toMatch(/^Buscar agora · R\$\s2,90$/);
+    expect(now?.textContent?.trim()).toMatch(/^Buscar agora · R\$\s3,90$/);
     expect(now?.getAttribute('aria-haspopup')).toBe('dialog');
     expect(now?.className).toContain('bg-emerald-700');
     expect(now?.className).toContain('min-h-[44px]');
@@ -103,8 +103,8 @@ describe('VehicleFineLookupCard', () => {
   });
 
   it('o preço do botão vem do servidor', () => {
-    status = () => of(vehicleStatus({ priceCents: 390 }));
-    expect(render().el.querySelector('button[data-vehicle-lookup-now]')?.textContent).toMatch(/R\$\s3,90/);
+    status = () => of(vehicleStatus({ priceCents: 590 }));
+    expect(render().el.querySelector('button[data-vehicle-lookup-now]')?.textContent).toMatch(/R\$\s5,90/);
   });
 
   it('sem conferência nem próxima: "Ainda sem conferência"', () => {
@@ -120,12 +120,12 @@ describe('VehicleFineLookupCard', () => {
     expect(el.textContent).toContain('Buscar multas do RTA2C81 agora?');
     expect(el.textContent).toContain('Multas do sistema nacional. Leva até 1 minuto.');
     expect(el.querySelector('[data-now-lead]')?.textContent?.replace(/\s+/g, ' ').trim()).toMatch(
-      /^Esta busca custa R\$\s2,90 e entra na sua próxima fatura\. Você ainda pode gastar R\$\s41,30 de R\$\s50,00 este mês\.$/,
+      /^Esta busca custa R\$\s3,90 e entra na sua próxima fatura\. Você ainda pode gastar R\$\s38,30 de R\$\s50,00 este mês\.$/,
     );
-    expect(el.querySelector('[data-now-spent]')?.textContent).toMatch(/R\$\s8,70 de R\$\s50,00/);
+    expect(el.querySelector('[data-now-spent]')?.textContent).toMatch(/R\$\s11,70 de R\$\s50,00/);
     expect(el.textContent).toContain('Buscar agora em dezembro');
     expect(el.textContent).toContain('Só cobra se a busca responder.');
-    expect(el.querySelector('[data-now-run]')?.textContent).toMatch(/Buscar por R\$\s2,90/);
+    expect(el.querySelector('[data-now-run]')?.textContent).toMatch(/Buscar por R\$\s3,90/);
     // Canvas 15/12: confirmar a busca é verde, como o botão que a abriu.
     expect(el.querySelector('[data-now-run]')?.className).toContain('bg-emerald-700');
   });
@@ -140,7 +140,7 @@ describe('VehicleFineLookupCard', () => {
     expect(lookupNow).toHaveBeenCalledWith('v-1');
     expect(el.textContent).toContain('1 multa nova no RTA2C81');
     expect(el.textContent).toContain('Ela já entrou na lista do carro e nas pendências.');
-    expect(el.querySelector('[data-now-billed]')?.textContent).toMatch(/Cobrado.*R\$\s2,90/s);
+    expect(el.querySelector('[data-now-billed]')?.textContent).toMatch(/Cobrado.*R\$\s3,90/s);
     expect(el.querySelector('[data-now-close]')?.textContent).toContain('Ver na lista');
     expect(searched).toHaveBeenCalled();
   });

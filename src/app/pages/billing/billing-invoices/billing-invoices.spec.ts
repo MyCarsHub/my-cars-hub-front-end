@@ -6,6 +6,10 @@ import { ExternalNavigationService } from '../../../services/external-navigation
 import { BillingInvoice } from '../../../types/billing.types';
 import { BillingInvoices } from './billing-invoices';
 
+/**
+ * Fatura de 10/12/2026: a cobrança de novembro, ainda nos preços antigos de multas (os novos de
+ * `SubscriptionExtraCharges.Kind` valem a partir do mês de 2027-01). A tela só mostra o que veio.
+ */
 const invoice = (over: Partial<BillingInvoice> = {}): BillingInvoice => ({
   ref: 'in_1',
   number: 'A1-0001',
@@ -82,6 +86,39 @@ describe('BillingInvoices (FEAT-0598)', () => {
     expect(openExternal).toHaveBeenCalledWith('https://stripe.example/in_1.pdf');
     q('inv-note')!.click();
     expect(previewOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('invoice on the new fines prices: each line shows the Stripe amount', () => {
+    const { fixture, q, all } = render([
+      invoice({
+        ref: 'in_2',
+        createdAt: '2027-02-10T13:00:00',
+        amountCents: 23290,
+        lines: [
+          { kind: 'PLAN', description: 'Plano Pro', quantity: 1, amountCents: 10000 },
+          {
+            kind: 'FINES_FREQUENCY_BIWEEKLY',
+            description: 'Multas automáticas: quinzenal',
+            quantity: 10,
+            amountCents: 12900,
+          },
+          {
+            kind: 'FINES_MANUAL_LOOKUP',
+            description: 'Consulta avulsa',
+            quantity: 1,
+            amountCents: 390,
+          },
+        ],
+      }),
+    ]);
+    all('inv-row')[0].click();
+    fixture.detectChanges();
+    expect(all('inv-line').map((l) => l.querySelector('dd')?.textContent?.trim())).toEqual([
+      'R$ 100,00',
+      'R$ 129,00',
+      'R$ 3,90',
+    ]);
+    expect(q('inv-detail-total')?.textContent?.trim()).toBe('R$ 232,90');
   });
 
   it('old invoice without lines: total only, and the PDF is still there', () => {

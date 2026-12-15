@@ -2016,7 +2016,7 @@ describe('Billing', () => {
     const whatYouPay = (totalCents: number | null) => ({
       lines: [
         { kind: 'PLAN', label: 'STARTER', quantity: 1, unitCents: 7990, amountCents: 7990 },
-        { kind: 'FINES_MANUAL_LOOKUP', label: null, quantity: 3, unitCents: 290, amountCents: 870 },
+        { kind: 'FINES_MANUAL_LOOKUP', label: null, quantity: 3, unitCents: 390, amountCents: 1170 },
       ],
       totalCents,
       paidExtras: { available: true, unavailableReason: null },
@@ -2028,10 +2028,10 @@ describe('Billing', () => {
     };
     const active = { state: 'ACTIVE' as const, amountDueCents: null, openInvoice: null, lastFailure: null };
 
-    summarySignal.set(pastDueSummary({ ...active, nextChargeAmountCents: 8860, whatYouPay: whatYouPay(8860) }));
+    summarySignal.set(pastDueSummary({ ...active, nextChargeAmountCents: 9160, whatYouPay: whatYouPay(9160) }));
     const priced = buildV2() as unknown as HeroMath;
-    expect(priced.hero()?.amount).toEqual({ reais: '88', cents: '60' });
-    expect(priced.heroBreakdown()).toBe('Plano R$ 79,90 + extras R$ 8,70');
+    expect(priced.hero()?.amount).toEqual({ reais: '91', cents: '60' });
+    expect(priced.heroBreakdown()).toBe('Plano R$ 79,90 + extras R$ 11,70');
     expect(priced.heroPending()).toBe(false);
 
     summarySignal.set(pastDueSummary({ ...active, nextChargeAmountCents: null, whatYouPay: whatYouPay(null) }));

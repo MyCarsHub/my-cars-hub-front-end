@@ -29,7 +29,7 @@ const NOW_BUTTON = `${LOOKUP_NOW_LOOK} flex-1 @min-[592px]:flex-none`;
 /**
  * FEAT-0652 — cartão "Busca de multas" no padrão de Vistorias (canvas "Padrão Vistorias
  * (14/12)", `MultVistCelular`/`MultVistComputador`): o cartão de linha neutro com o chip
- * "Ativa", UMA linha de resumo ("Mensal, em todos os carros com RENAVAM · Próxima: 02/01"),
+ * "Ativa", UMA linha de resumo ("Mensal, nos carros alugados no mês · Próxima: 02/01"),
  * o link "<n> carros sem RENAVAM: completar" quando falta, e um botão outline "Editar" que
  * abre "Configurar a busca de multas" (FEAT-0617), onde moram a frequência, o limite, o uso do mês,
  * a última conferência e a nota de origem; "Ver buscas do mês" leva à folha de uso, só leitura. O gerente

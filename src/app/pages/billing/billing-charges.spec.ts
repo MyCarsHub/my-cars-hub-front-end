@@ -10,12 +10,21 @@ import {
   totalPending,
 } from './billing-charges';
 
-/** O exemplo do canvas MultFaturaCel: Pro R$ 100 + 12 quinzenal + 3 avulsas − R$ 10. */
+/**
+ * O exemplo do canvas MultFaturaCel: Pro R$ 100 + 12 quinzenal + 3 avulsas − R$ 10, nos preços
+ * de `SubscriptionExtraCharges.Kind` (backend) que valem a partir da cobrança de 10/02/2027.
+ */
 const CANVAS_LINES: ChargeLine[] = [
   { kind: 'PLAN', label: 'PRO', quantity: 1, unitCents: 10000, amountCents: 10000 },
   { kind: 'VEHICLE_BONUS', label: 'Bônus de veículos', quantity: 5, unitCents: 0, amountCents: 0 },
-  { kind: 'FINES_FREQUENCY_BIWEEKLY', label: 'x', quantity: 12, unitCents: 290, amountCents: 3480 },
-  { kind: 'FINES_MANUAL_LOOKUP', label: 'x', quantity: 3, unitCents: 290, amountCents: 870 },
+  {
+    kind: 'FINES_FREQUENCY_BIWEEKLY',
+    label: 'x',
+    quantity: 12,
+    unitCents: 1290,
+    amountCents: 15480,
+  },
+  { kind: 'FINES_MANUAL_LOOKUP', label: 'x', quantity: 3, unitCents: 390, amountCents: 1170 },
   { kind: 'DISCOUNT', label: 'Desconto', quantity: null, unitCents: null, amountCents: -1000 },
 ];
 
@@ -37,7 +46,7 @@ const summary = (
       contactOnly: false,
     },
     usage: { vehicles: 25, vehicleLimit: 25, bonusVehicles: 5, bonusEndsAt: '2027-03-31' },
-    currentPeriodEnd: '2027-01-10T12:00:00',
+    currentPeriodEnd: '2027-02-10T12:00:00',
     whatYouPay: {
       lines,
       totalCents,
@@ -51,17 +60,38 @@ const PLAN_ONLY = CANVAS_LINES.slice(0, 2);
 
 describe('billing-charges (FEAT-0598)', () => {
   it('turns every server line into the canvas copy, in order', () => {
-    const rows = chargeRows(summary(CANVAS_LINES, 13350));
+    const rows = chargeRows(summary(CANVAS_LINES, 25650));
     expect(rows.map((r) => [r.title, r.sub, r.amount])).toEqual([
       ['Plano Pro', '25 veículos · mensal', 'R$ 100,00'],
       ['Bônus de 5 veículos', 'Até 31/03/2027', 'Grátis'],
-      ['Multas automáticas · Quinzenal', '12 carros conferidos × R$ 2,90', 'R$ 34,80'],
-      ['Consultas avulsas', '3 consultas × R$ 2,90', 'R$ 8,70'],
+      ['Multas automáticas · Quinzenal', '12 carros conferidos × R$ 12,90', 'R$ 154,80'],
+      ['Consultas avulsas', '3 consultas × R$ 3,90', 'R$ 11,70'],
       ['Desconto', null, '− R$ 10,00'],
     ]);
     expect(rows.map((r) => r.link)).toEqual([null, null, '/multas', '/multas', null]);
     expect(rows[1].tone).toBe('free');
     expect(rows[4].tone).toBe('credit');
+  });
+
+  it('December usage billed on 10/01/2027 keeps the old biweekly price: the row shows the server unit', () => {
+    const rows = chargeRows(
+      summary(
+        [
+          {
+            kind: 'FINES_FREQUENCY_BIWEEKLY',
+            label: 'x',
+            quantity: 12,
+            unitCents: 290,
+            amountCents: 3480,
+          },
+        ],
+        3480,
+        { currentPeriodEnd: '2027-01-10T12:00:00' },
+      ),
+    );
+    expect(rows.map((r) => [r.sub, r.amount])).toEqual([
+      ['12 carros conferidos × R$ 2,90', 'R$ 34,80'],
+    ]);
   });
 
   it('weekly and mixed unit prices: no "× unit" when the server cannot give one price', () => {
@@ -73,10 +103,10 @@ describe('billing-charges (FEAT-0598)', () => {
             label: null,
             quantity: 1,
             unitCents: null,
-            amountCents: 390,
+            amountCents: 1890,
           },
         ],
-        390,
+        1890,
       ),
     );
     expect(rows[0]).toMatchObject({
@@ -87,9 +117,9 @@ describe('billing-charges (FEAT-0598)', () => {
 
   describe('total line, state by state (null total has two meanings)', () => {
     it('ACTIVE with the server total: the number', () => {
-      expect(chargeTotal(summary(CANVAS_LINES, 13350))).toEqual({
-        amount: 'R$ 133,50',
-        label: 'Próxima cobrança · 10/01/2027',
+      expect(chargeTotal(summary(CANVAS_LINES, 25650))).toEqual({
+        amount: 'R$ 256,50',
+        label: 'Próxima cobrança · 10/02/2027',
         pending: false,
       });
     });
@@ -98,7 +128,7 @@ describe('billing-charges (FEAT-0598)', () => {
       const sum = summary(CANVAS_LINES, null);
       expect(chargeTotal(sum)).toEqual({
         amount: 'A confirmar',
-        label: 'Próxima cobrança · 10/01/2027',
+        label: 'Próxima cobrança · 10/02/2027',
         pending: true,
       });
       expect(totalPending(sum)).toBe(true);
@@ -114,7 +144,7 @@ describe('billing-charges (FEAT-0598)', () => {
       const sum = summary(PLAN_ONLY, null);
       expect(chargeTotal(sum)).toEqual({
         amount: 'R$ 100,00',
-        label: 'Próxima cobrança · 10/01/2027',
+        label: 'Próxima cobrança · 10/02/2027',
         pending: false,
       });
       expect(totalPending(sum)).toBe(false);
@@ -124,7 +154,7 @@ describe('billing-charges (FEAT-0598)', () => {
       const sum = summary(CANVAS_LINES, null, { cancelAtPeriodEnd: true });
       expect(chargeTotal(sum)).toEqual({
         amount: null,
-        label: 'Sem próxima cobrança · termina em 10/01/2027',
+        label: 'Sem próxima cobrança · termina em 10/02/2027',
         pending: false,
       });
       expect(totalPending(sum)).toBe(false);
@@ -142,7 +172,7 @@ describe('billing-charges (FEAT-0598)', () => {
         const sum = summary(CANVAS_LINES, null, { state });
         expect(chargeTotal(sum)).toBeNull();
         expect(totalPending(sum)).toBe(false);
-        expect(chargeTotal(summary(CANVAS_LINES, 13350, { state }))).toBeNull();
+        expect(chargeTotal(summary(CANVAS_LINES, 25650, { state }))).toBeNull();
       }
     });
 
@@ -201,8 +231,8 @@ describe('billing-charges (FEAT-0598)', () => {
   });
 
   it('hero math explains the total; nothing when it is just the plan', () => {
-    expect(heroBreakdown(summary(CANVAS_LINES, 13350))).toBe(
-      'Plano R$ 100,00 + extras R$ 43,50 − desconto R$ 10,00',
+    expect(heroBreakdown(summary(CANVAS_LINES, 25650))).toBe(
+      'Plano R$ 100,00 + extras R$ 166,50 − desconto R$ 10,00',
     );
     expect(heroBreakdown(summary(PLAN_ONLY, 10000))).toBeNull();
     expect(heroBreakdown(summary(CANVAS_LINES, null))).toBeNull();
@@ -233,8 +263,8 @@ describe('billing-charges (FEAT-0598)', () => {
     expect(
       invoiceItemsSummary([
         { kind: 'PLAN', description: 'Pro', quantity: 1, amountCents: 10000 },
-        { kind: 'FINES_FREQUENCY_BIWEEKLY', description: 'x', quantity: 10, amountCents: 2900 },
-        { kind: 'FINES_MANUAL_LOOKUP', description: 'x', quantity: 1, amountCents: 290 },
+        { kind: 'FINES_FREQUENCY_BIWEEKLY', description: 'x', quantity: 10, amountCents: 12900 },
+        { kind: 'FINES_MANUAL_LOOKUP', description: 'x', quantity: 1, amountCents: 390 },
       ]),
     ).toBe('Plano + multas quinzenal + 1 avulsa');
     expect(invoiceItemsSummary([])).toBeNull();

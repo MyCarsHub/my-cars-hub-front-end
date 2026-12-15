@@ -47,7 +47,7 @@ function body(
     done: count('DONE'),
     failed: count('FAILED'),
     newFines: 0,
-    chargedCents: count('DONE') * 290,
+    chargedCents: count('DONE') * 390,
     items,
     ...over,
   };
@@ -109,7 +109,7 @@ describe('FineLookupBatchRunner', () => {
     expect(runner.settledCount()).toBe(1);
     vi.advanceTimersByTime(BATCH_POLL_MS);
     expect(runner.done()).toBe(true);
-    expect(runner.status()?.chargedCents).toBe(290);
+    expect(runner.status()?.chargedCents).toBe(390);
     expect(finished).toHaveBeenCalledTimes(1);
     const n = calls;
     vi.advanceTimersByTime(BATCH_POLL_MS * 5);

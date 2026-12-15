@@ -5,7 +5,7 @@ import { lastCheckRow, monthName, spendRow } from './fine-lookup-usage-copy';
 
 /**
  * O uso do mês dentro de "Configurar a busca de multas" (canvas "Multas: redesenho (15/12)",
- * `MultRedConfigurar`): "Usado em dezembro · R$ 14,50 de R$ 50,00", a barra do gasto e uma
+ * `MultRedConfigurar`): "Usado em dezembro · <gasto> de <limite>", a barra do gasto e uma
  * linha com as buscas. Mostra o que já foi gasto antes de mudar o limite. A última conferência
  * (FEAT-0652) fica numa linha embaixo.
  */

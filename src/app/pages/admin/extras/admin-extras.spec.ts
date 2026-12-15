@@ -22,27 +22,31 @@ const FAILED: ExtraChargeRow = {
   companyId: 'co-1',
   companyName: 'Clube do Manolo',
   kind: 'FINES_FREQUENCY_WEEKLY',
-  periodMonth: '2026-11-01',
+  periodMonth: '2027-01-01',
   quantity: 4,
-  unitCents: 390,
-  amountCents: 1560,
+  unitCents: 1890,
+  amountCents: 7560,
   status: 'FAILED',
   reason: 'MAX_ATTEMPTS:UNEXPECTED:SocketTimeoutException',
   attempts: 10,
   stripeInvoiceItemId: 'ii_1QhT8x2eZvKYlo',
   stripeSubscriptionId: 'sub_1PyR2c2eZvKY',
-  createdDate: '2026-12-02T13:15:00',
+  createdDate: '2027-02-02T13:15:00',
   postedAt: null,
   closedAt: null,
   alertedAt: null,
   actions: ['ADOPT', 'WITHDRAW', 'CANCEL'],
 };
+/** Outubro de 2026: semanal ainda no preço antigo (os novos valem a partir do mês de 2027-01). */
 const POSTED: ExtraChargeRow = {
   ...FAILED,
   id: 'x-2',
   companyName: 'Rota Sul Locações',
   periodMonth: '2026-10-01',
+  quantity: 2,
+  unitCents: 390,
   amountCents: 780,
+  createdDate: '2026-11-02T13:15:00',
   status: 'POSTED',
   reason: 'UNEXPECTED:SocketTimeoutException',
   attempts: 5,
@@ -53,7 +57,9 @@ const NO_SUB: ExtraChargeRow = {
   id: 'x-3',
   companyName: 'Locadora Horizonte',
   kind: 'FINES_MANUAL_LOOKUP',
-  amountCents: 870,
+  quantity: 3,
+  unitCents: 390,
+  amountCents: 1170,
   stripeInvoiceItemId: null,
   stripeSubscriptionId: null,
   actions: ['CANCEL'],
@@ -88,7 +94,7 @@ describe('AdminExtras (Extras de uso)', () => {
           toStatus: 'CANCELED',
           stripeState: 'PENDING',
           stripeInvoiceItemId: 'ii_1QhT8x2eZvKYlo',
-          amountCents: 1560,
+          amountCents: 7560,
         }),
       ),
     };
@@ -158,8 +164,8 @@ describe('AdminExtras (Extras de uso)', () => {
       expect(companies(el)).toEqual(['Rota Sul Locações', 'Clube do Manolo', 'Locadora Horizonte']);
       expect(squash(byTest(el, 'extras-count')?.textContent)).toBe('3 linhas · mais antigas primeiro');
       const manolo = squash(rowEl(el, 'x-1').textContent);
-      expect(manolo).toContain('Multas semanal · nov/2026');
-      expect(manolo).toContain('R$ 15,60');
+      expect(manolo).toContain('Multas semanal · jan/2027');
+      expect(manolo).toContain('R$ 75,60');
       expect(squash(byTest(rowEl(el, 'x-1'), 'extra-row-chip')?.textContent)).toBe('Falhou');
       expect(squash(byTest(rowEl(el, 'x-2'), 'extra-row-chip')?.textContent)).toBe('Sem conferência');
     });
@@ -171,10 +177,10 @@ describe('AdminExtras (Extras de uso)', () => {
       const text = squash(byTest(row, 'extra-row-panel')?.textContent);
       expect(text).toContain('Desistiu depois de 10 tentativas.');
       expect(text).toContain('MAX_ATTEMPTS:UNEXPECTED:SocketTimeoutException');
-      expect(text).toContain('4 × R$ 3,90');
+      expect(text).toContain('4 × R$ 18,90');
       expect(text).toContain('ii_1QhT8x2eZvKYlo');
       expect(text).toContain('sub_1PyR2c2eZvKY');
-      expect(text).toContain('02/12 às 10:15');
+      expect(text).toContain('02/02 às 10:15');
       byTest(row, 'extra-row-toggle')!.click();
       await settle(fixture);
       expect(byTest(row, 'extra-row-panel')).toBeNull();
@@ -276,7 +282,7 @@ describe('AdminExtras (Extras de uso)', () => {
       const panel = sheet()!.closest('[role="dialog"]') ?? document.body;
       expect(squash(panel.textContent)).toContain(title);
       expect(squash(sheet()!.textContent)).toContain('Clube do Manolo');
-      expect(squash(sheet()!.textContent)).toContain('R$ 15,60');
+      expect(squash(sheet()!.textContent)).toContain('R$ 75,60');
       const btn = byTest(document, 'extra-sheet-confirm')!;
       expect(squash(btn.textContent)).toBe(confirm);
       btn.click();
