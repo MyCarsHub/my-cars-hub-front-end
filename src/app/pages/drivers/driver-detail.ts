@@ -24,6 +24,7 @@ import { DriverDocumentsCard } from './driver-documents-card';
 import { DriverContactsCard } from './driver-contacts-card';
 import { DriverAddressCard } from './driver-address-card';
 import { LinkedFinesCard } from '../../components/fines/linked-fines-card';
+import { NotesPanel } from '../../components/notes/notes-panel';
 import { DriverResponse, DriverStatus, MARITAL_STATUS_LABELS } from '../../types/driver.types';
 import { driverStatusMeta, rentalStatusMeta } from '../../utils/status-maps';
 import { RentalService } from '../rentals/rental.service';
@@ -52,6 +53,7 @@ import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-
     OnboardingNextStep,
     DriverAddressCard,
     LinkedFinesCard,
+    NotesPanel,
   ],
   templateUrl: './driver-detail.html',
 })
