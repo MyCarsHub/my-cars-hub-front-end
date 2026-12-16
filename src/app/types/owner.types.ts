@@ -1,6 +1,7 @@
 /** Proprietários e repasse (V188). CPF, CNPJ e Pix só chegam mascarados. */
 
-export type OwnerFeeType = 'PERCENT' | 'FIXED_PER_CAR_PER_MONTH';
+export type OwnerFeeType = 'PERCENT' | 'FIXED_PER_CAR_PER_MONTH' | 'FIXED_PER_CAR_PER_PERIOD';
+export type PayoutFrequency = 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY';
 export type PayoutStatus = 'PENDING' | 'PAID';
 
 export interface Owner {
@@ -13,8 +14,10 @@ export interface Owner {
   email: string | null;
   pixKeyMasked: string | null;
   feeType: OwnerFeeType | null;
-  /** PERCENT: centésimos de ponto (1500 = 15%); FIXED: centavos por carro por mês. */
+  /** PERCENT: centésimos de ponto (1500 = 15%); FIXED: centavos por carro por mês/período. */
   feeValue: number | null;
+  payoutFrequency: PayoutFrequency | null;
+  administratorName: string | null;
   consentAt: string | null;
   vehicleCount: number;
   /** Telefone, Pix e taxa preenchidos (o cadastro rápido deixa os três para depois). */
@@ -45,6 +48,8 @@ export interface OwnerRequest {
   pixKey: string | null;
   feeType: OwnerFeeType;
   feeValue: number;
+  payoutFrequency: PayoutFrequency;
+  administratorName: string | null;
   consent: boolean;
 }
 

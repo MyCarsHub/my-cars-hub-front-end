@@ -26,6 +26,7 @@ import {
   fullDate,
   monthWord,
   paidLast12,
+  payoutFrequencyLabel,
   payoutChip,
   rentedNowLabel,
 } from '../../utils/owners-view';
@@ -96,7 +97,7 @@ export class OwnerDetail implements OnInit {
   );
   protected readonly fee = computed(() => {
     const o = this.detail()?.owner;
-    return feeKpi(o?.feeType ?? null, o?.feeValue ?? null);
+    return feeKpi(o?.feeType ?? null, o?.feeValue ?? null, o?.payoutFrequency);
   });
   protected readonly months = computed(() =>
     [...this.history()].sort((a, b) => b.month.localeCompare(a.month)),
@@ -161,6 +162,7 @@ export class OwnerDetail implements OnInit {
   protected readonly monthTitle = monthTitle;
   protected readonly documentLabel = documentLabel;
   protected readonly feeLabel = feeLabel;
+  protected readonly frequencyLabel = payoutFrequencyLabel;
   protected readonly fullDate = fullDate;
   protected readonly payoutChip = payoutChip;
   protected readonly phone = formatPhoneDisplay;

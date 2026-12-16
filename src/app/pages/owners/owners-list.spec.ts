@@ -24,6 +24,8 @@ function owner(id: string, name: string, cars: number, complete = true): Owner {
     pixKeyMasked: 'a***@exemplo.com',
     feeType: 'PERCENT',
     feeValue: 1500,
+    payoutFrequency: 'MONTHLY',
+    administratorName: null,
     consentAt: '2026-03-02T10:00:00',
     vehicleCount: cars,
     complete,
