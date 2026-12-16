@@ -1,0 +1,200 @@
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+
+import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { BackLink } from '../../../components/core/back-link/back-link';
+import { PaintedCard, PaintedStats } from '../../../components/core/painted-card/painted-card';
+import {
+  SegmentedTabs,
+  SegmentedTabsOption,
+} from '../../../components/core/segmented-tabs/segmented-tabs';
+import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
+import { MarkPayoutSheet } from '../../../components/owner-payouts/mark-payout-sheet';
+import { PeriodStepper } from '../../../components/owner-payouts/period-stepper';
+import { ApiErrorService } from '../../../services/api-error.service';
+import { OwnerPayoutPeriodsService } from '../../../services/owner-payout-periods.service';
+import { OwnersService } from '../../../services/owners.service';
+import { formatBRL } from '../../../types/dashboard.types';
+import { Owner, PayoutFrequency } from '../../../types/owner.types';
+import { PayoutPeriodRef, PeriodOwnerRow, PeriodSummary } from '../../../types/owner-period.types';
+import { todayInBusinessTz } from '../../../utils/business-clock';
+import {
+  canMarkPeriod,
+  defaultFrequency,
+  frequencyNoun,
+  frequencyTabs,
+  hasNextPeriod,
+  isPeriodKey,
+  periodContaining,
+  periodFromKey,
+  periodTitle,
+  shiftPeriod,
+} from '../../../utils/payout-periods';
+import { PayoutPeriodRowItem } from './payout-period-row';
+
+/**
+ * Repasses por período: cada proprietário no ritmo dele (semanal, quinzenal ou mensal). Uma
+ * aba por frequência em uso, o período com setas, o total a repassar pintado de verde e a
+ * lista: quem falta repassar primeiro, com "Marcar como repassado" ali mesmo.
+ * `?freq=WEEKLY&periodo=2026-12-07` guarda a vista (voltar do extrato cai no mesmo lugar).
+ */
+@Component({
+  selector: 'app-payout-periods',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    RouterLink,
+    DefaultPageLayout,
+    BackLink,
+    AlertBanner,
+    SegmentedTabs,
+    PaintedCard,
+    PaintedStats,
+    MarkPayoutSheet,
+    PeriodStepper,
+    PayoutPeriodRowItem,
+  ],
+  templateUrl: './payout-periods.html',
+})
+export class PayoutPeriods implements OnInit {
+  private readonly ownersService = inject(OwnersService);
+  private readonly periods = inject(OwnerPayoutPeriodsService);
+  private readonly apiErrors = inject(ApiErrorService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  protected readonly today = todayInBusinessTz();
+  protected readonly owners = signal<Owner[]>([]);
+  protected readonly ownersLoaded = signal(false);
+  protected readonly frequency = signal<PayoutFrequency>('MONTHLY');
+  protected readonly period = signal<PayoutPeriodRef>(periodContaining('MONTHLY', this.today));
+  protected readonly summary = signal<PeriodSummary | null>(null);
+  protected readonly error = signal<string | null>(null);
+  protected readonly marking = signal<PeriodOwnerRow | null>(null);
+
+  protected readonly tabs = computed(() => frequencyTabs(this.owners()));
+  protected readonly tabOptions = computed<SegmentedTabsOption<PayoutFrequency>[]>(() =>
+    this.tabs().map((t) => ({ value: t.value, label: t.label, testId: `freq-${t.value}` })),
+  );
+  protected readonly title = computed(() => periodTitle(this.period()));
+  protected readonly isCurrent = computed(
+    () => this.period().key === periodContaining(this.frequency(), this.today).key,
+  );
+  protected readonly canNext = computed(() => hasNextPeriod(this.period(), this.today));
+  protected readonly currentLabel = computed(() => {
+    const noun = frequencyNoun(this.frequency());
+    return `${noun.charAt(0).toUpperCase()}${noun.slice(1)} atual`;
+  });
+  /** De que lado o título novo entra: +1 vindo da direita (avançou), -1 da esquerda. */
+  protected readonly direction = signal(0);
+  protected readonly loading = computed(() => this.summary() === null && this.error() === null);
+  protected readonly rows = computed(() => this.summary()?.owners ?? []);
+  /** Período aberto: o total ainda cresce e ninguém pode ser marcado. */
+  protected readonly openPeriod = computed(() => !canMarkPeriod(this.period(), this.today));
+  protected readonly heroStats = computed(() => {
+    const s = this.summary();
+    if (!s) return [];
+    return [
+      { label: s.pendingCount === 1 ? 'proprietário a pagar' : 'proprietários a pagar', value: String(s.pendingCount) },
+      { label: `já repassado (${s.paidCount})`, value: formatBRL(s.paidCents) },
+    ];
+  });
+
+  ngOnInit(): void {
+    this.ownersService.list().subscribe({
+      next: (owners) => {
+        this.owners.set(owners);
+        this.ownersLoaded.set(true);
+        if (owners.length === 0) {
+          this.summary.set(null);
+          return;
+        }
+        const params = this.route.snapshot.queryParamMap;
+        const asked = params.get('freq') as PayoutFrequency | null;
+        const freq = this.tabs().some((t) => t.value === asked)
+          ? (asked as PayoutFrequency)
+          : defaultFrequency(this.tabs());
+        const key = params.get('periodo');
+        this.frequency.set(freq);
+        const fromUrl = isPeriodKey(freq, key) ? periodFromKey(freq, key) : null;
+        this.period.set(
+          fromUrl && fromUrl.start <= this.today ? fromUrl : periodContaining(freq, this.today),
+        );
+        this.load();
+      },
+      error: (err: unknown) => {
+        this.ownersLoaded.set(true);
+        this.error.set(this.apiErrors.messageFor(err, 'Não foi possível carregar os proprietários.'));
+      },
+    });
+  }
+
+  /** `soft`: recarrega sem voltar ao esqueleto (depois de marcar). */
+  protected load(soft = false): void {
+    const freq = this.frequency();
+    const key = this.period().key;
+    if (!soft) this.summary.set(null);
+    this.error.set(null);
+    this.periods.summary(freq, key).subscribe({
+      next: (s) => {
+        if (freq !== this.frequency() || key !== this.period().key) return;
+        this.summary.set(s);
+      },
+      error: (err: unknown) => {
+        if (freq !== this.frequency() || key !== this.period().key) return;
+        this.error.set(this.apiErrors.messageFor(err, 'Não foi possível carregar os repasses.'));
+      },
+    });
+  }
+
+  protected pickFrequency(freq: PayoutFrequency): void {
+    if (freq === this.frequency()) return;
+    this.frequency.set(freq);
+    this.direction.set(0);
+    this.period.set(periodContaining(freq, this.today));
+    this.sync();
+  }
+
+  protected step(delta: number): void {
+    if (delta > 0 && !this.canNext()) return;
+    this.direction.set(delta > 0 ? 1 : -1);
+    this.period.set(shiftPeriod(this.period(), delta));
+    this.sync();
+  }
+
+  protected goCurrent(): void {
+    this.direction.set(1);
+    this.period.set(periodContaining(this.frequency(), this.today));
+    this.sync();
+  }
+
+  private sync(): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { freq: this.frequency(), periodo: this.period().key },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+    this.load();
+  }
+
+  protected askMark(row: PeriodOwnerRow): void {
+    this.marking.set(row);
+  }
+
+  protected canMark(row: PeriodOwnerRow): boolean {
+    return canMarkPeriod(row.period, this.today);
+  }
+
+  protected pixKeyOf(ownerId: string): string | null {
+    return this.owners().find((o) => o.id === ownerId)?.pixKeyMasked ?? null;
+  }
+
+  /** Marcado: a linha passa a Repassado e os totais do topo se refazem pelo back. */
+  protected onMarked(): void {
+    this.load(true);
+  }
+
+  protected money(cents: number): string {
+    return formatBRL(cents);
+  }
+}

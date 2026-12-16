@@ -1,0 +1,170 @@
+<app-default-page-layout title="Prestação de contas" [description]="statement()?.ownerName ?? ''">
+  <app-back-link pageBack placement="top" [link]="['/proprietarios', 'repasses']" label="Repasses" />
+
+  @if (chip(); as c) {
+    <app-status-chip pageBadge size="sm" [tone]="c.tone" data-statement-chip>{{ c.label }}</app-status-chip>
+  }
+
+  <div pageActions class="flex items-center gap-2 no-print">
+    <button
+      type="button"
+      data-statement-share
+      (click)="share()"
+      [disabled]="!statement()"
+      class="press flex-1 md:flex-none min-h-11 px-4 rounded-xl bg-surface text-fg-soft hover:text-fg text-sm font-semibold
+             inline-flex items-center justify-center gap-2 shadow-[0_1px_2px_rgb(0_0_0/0.06)] dark:shadow-none disabled:opacity-50
+             focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+    >
+      <svg viewBox="0 0 24 24" class="size-[18px]" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7" /><path d="M16 6l-4-4-4 4" /><path d="M12 2v13" />
+      </svg>
+      Compartilhar
+    </button>
+    <app-actions-menu label="Mais ações do extrato" [menuWidth]="240" [pop]="true">
+      @if (statement() && !locked()) {
+        <button type="button" role="menuitem" data-menu-add-reimbursement (click)="addReimbursement(null)"
+          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">Adicionar reembolso</button>
+      }
+      @if (locked()) {
+        <button type="button" role="menuitem" data-menu-receipt (click)="receiptInput.click()"
+          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">{{ statement()?.hasReceipt ? 'Trocar comprovante' : 'Anexar comprovante' }}</button>
+        <button type="button" role="menuitem" data-menu-undo (click)="undoing.set(true)"
+          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 min-h-[44px] text-left">Desfazer repasse</button>
+      }
+      <a role="menuitem" [routerLink]="['/proprietarios', ownerId]"
+        class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">Ver proprietário</a>
+    </app-actions-menu>
+    <input #receiptInput type="file" class="sr-only" tabindex="-1" aria-hidden="true"
+      accept="application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif" (change)="onReceiptPicked($event)" />
+  </div>
+
+  <div class="flex flex-col gap-5 lg:gap-6">
+    <app-period-stepper
+      class="lg:max-w-[520px] no-print"
+      [title]="navTitle()"
+      [swapKey]="key()"
+      [isCurrent]="isCurrent()"
+      [canGoCurrent]="history().length > 0"
+      [canPrev]="!!older()"
+      [canNext]="!!newer()"
+      [direction]="direction()"
+      (prev)="step(older(), -1)"
+      (next)="step(newer(), 1)"
+      (current)="goCurrent()"
+    />
+
+    @if (error(); as loadError) {
+      <app-alert-banner variant="error">
+        {{ loadError }}
+        <button type="button" (click)="retry()" class="ml-2 underline font-semibold min-h-11 cursor-pointer">Tentar novamente</button>
+      </app-alert-banner>
+    } @else if (loading()) {
+      <div class="flex flex-col gap-4" aria-hidden="true">
+        <div class="h-40 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
+        <div class="h-80 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
+      </div>
+      <span class="sr-only" role="status">Carregando o extrato</span>
+    } @else if (statement(); as s) {
+      <article class="mch-statement flex flex-col gap-4 lg:gap-5" [class.theme-paper]="printing()" aria-labelledby="statement-doc-title">
+        <header class="statement-block enter-up rounded-2xl bg-surface p-5 lg:p-7 flex flex-col gap-5">
+          <div class="flex flex-col gap-1">
+            <p class="text-xs font-semibold uppercase tracking-[0.12em] text-fg-subtle" data-statement-admin>{{ administrator() }}</p>
+            <h2 id="statement-doc-title" class="text-2xl lg:text-3xl font-bold tracking-tight text-fg text-balance">Prestação de Contas</h2>
+            <p class="text-base font-medium text-fg-soft tabular-nums" data-statement-doc-period>{{ docPeriod() }}</p>
+          </div>
+          <dl class="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-4 text-sm">
+            <div>
+              <dt class="text-fg-subtle">Locador (proprietário)</dt>
+              <dd class="mt-0.5 font-medium text-fg">{{ s.ownerName }}@if (s.documentMasked) {<span class="block text-xs font-normal text-fg-subtle tabular-nums">{{ s.documentMasked }}</span>}</dd>
+            </div>
+            <div>
+              <dt class="text-fg-subtle">Pix do repasse</dt>
+              <dd class="mt-0.5 font-medium text-fg break-all">{{ s.pixKeyMasked ?? 'Chave não cadastrada' }}</dd>
+            </div>
+            <div>
+              <dt class="text-fg-subtle">Carros no período</dt>
+              <dd class="mt-0.5 font-medium text-fg tabular-nums">{{ s.cars.length }}</dd>
+            </div>
+          </dl>
+        </header>
+
+        @if (locked()) {
+          <p class="no-print text-sm text-fg-muted text-pretty px-1" data-statement-locked>
+            Repassado em {{ date(s.paidOn) }}: os valores deste período estão congelados e os reembolsos não mudam mais. Para corrigir, use “Desfazer repasse” no menu.
+          </p>
+        }
+
+        @for (c of s.cars; track c.vehicleId; let i = $index) {
+          <app-statement-car
+            class="enter-up"
+            [style.--stagger-i]="i + 1"
+            [car]="c"
+            [frequency]="s.period.frequency"
+            [locked]="locked()"
+            [showTotal]="s.cars.length > 1"
+            (add)="addReimbursement($event)"
+            (edit)="editReimbursement($event)"
+            (remove)="deleting.set($event)"
+          />
+        } @empty {
+          <div class="statement-block rounded-2xl bg-surface p-6 text-center text-sm text-fg-muted">Nenhum carro deste proprietário no período.</div>
+        }
+
+        <app-statement-summary
+          class="enter-up"
+          [style.--stagger-i]="s.cars.length + 1"
+          [statement]="s"
+          [receipt]="receipt()"
+          [receiptLoading]="receiptLoading()"
+          [markable]="markable()"
+          [markFrom]="markFrom()"
+          (mark)="marking.set(true)"
+        />
+      </article>
+    }
+  </div>
+</app-default-page-layout>
+
+@if (marking() && statement(); as s) {
+  <app-mark-payout-sheet
+    [ownerId]="ownerId"
+    [ownerName]="s.ownerName"
+    [period]="s.period"
+    [totalCents]="s.totalCents"
+    [pixKeyMasked]="s.pixKeyMasked"
+    (done)="onMarked($event)"
+    (closed)="marking.set(false)"
+  />
+}
+
+@if (sheet() && statement(); as s) {
+  <app-reimbursement-sheet
+    [vehicles]="sheetVehicles()"
+    [reimbursement]="editing()"
+    [suggestedDate]="s.period.end"
+    (saved)="onReimbursementSaved()"
+    (closed)="sheet.set(null)"
+  />
+}
+
+<app-confirm-dialog
+  [open]="deleting() !== null"
+  title="Excluir reembolso"
+  message="O reembolso sai do extrato e o total a repassar é recalculado."
+  confirmLabel="Excluir"
+  variant="danger"
+  [busy]="busy()"
+  (confirmed)="confirmDelete()"
+  (cancelled)="deleting.set(null)"
+/>
+
+<app-confirm-dialog
+  [open]="undoing()"
+  title="Desfazer repasse"
+  message="O período volta a ser calculado com os valores de hoje e o comprovante anexado é apagado. O Pix já feito não é desfeito."
+  confirmLabel="Desfazer"
+  variant="danger"
+  [busy]="busy()"
+  (confirmed)="confirmUndo()"
+  (cancelled)="undoing.set(false)"
+/>

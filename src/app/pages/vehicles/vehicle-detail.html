@@ -316,6 +316,7 @@
             [vehicleId]="v.id"
             [financed]="summary()?.finance?.financed ?? null"
             [sold]="sold()"
+            [owned]="!!v.ownerId"
           />
         </div>
 

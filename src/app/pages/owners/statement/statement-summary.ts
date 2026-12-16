@@ -1,0 +1,159 @@
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+
+import { PaintedCard, PaintedStats } from '../../../components/core/painted-card/painted-card';
+import { formatBRL } from '../../../types/dashboard.types';
+import { PeriodStatement } from '../../../types/owner-period.types';
+import { fullDate } from '../../../utils/owners-view';
+import { nextDueDate, statementSummary } from '../../../utils/payout-periods';
+
+export interface ReceiptView {
+  url: string;
+  image: boolean;
+}
+
+/**
+ * O resumo da prestação de contas: aluguel, − taxa, + reembolsos, − descontos e o "Total a
+ * repassar" grande, pintado de verde. Repassado: o selo "Repasse realizado" e o comprovante.
+ */
+@Component({
+  selector: 'app-statement-summary',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [PaintedCard, PaintedStats],
+  host: { class: 'block' },
+  styles: `
+    .seal { animation: seal-stamp 420ms cubic-bezier(0.34, 1.4, 0.64, 1) both; transform: rotate(-4deg); }
+    @keyframes seal-stamp {
+      from { opacity: 0; transform: rotate(-10deg) scale(1.25); }
+      to { opacity: 1; transform: rotate(-4deg) scale(1); }
+    }
+    @media (prefers-reduced-motion: reduce) { .seal { animation: none; } }
+  `,
+  template: `
+    @let s = statement();
+    <section class="statement-block rounded-2xl bg-surface p-5 lg:p-7 flex flex-col gap-5" aria-labelledby="statement-summary-title">
+      <h3 id="statement-summary-title" class="text-base font-semibold text-fg">Resumo</h3>
+
+      <dl class="flex flex-col gap-2">
+        @for (l of lines(); track l.key) {
+          <div class="flex items-baseline justify-between gap-4" [attr.data-summary-line]="l.key">
+            <dt class="min-w-0 text-sm text-fg-soft">
+              {{ l.label }}
+              @if (l.hint) { <span class="text-fg-subtle">· {{ l.hint }}</span> }
+            </dt>
+            <dd class="text-sm font-medium text-fg tabular-nums whitespace-nowrap">{{ l.sign ? l.sign + ' ' : '' }}{{ money(l.cents) }}</dd>
+          </div>
+        }
+      </dl>
+
+      <app-painted-card tone="green" data-statement-total>
+        <div class="flex flex-col gap-1">
+          <span class="text-sm text-white/85">{{ s.status === 'PAID' ? 'Total repassado' : 'Total a repassar' }}</span>
+          <span class="text-4xl sm:text-5xl font-bold tabular-nums tracking-tight leading-none" data-total-value>{{ money(shownTotal()) }}</span>
+        </div>
+        @if (stats().length > 0) {
+          <dl appPaintedStats [stats]="stats()"></dl>
+        }
+      </app-painted-card>
+
+      @if (s.status === 'PAID') {
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <div
+            class="seal inline-flex items-center gap-2 rounded-xl border-2 border-emerald-600 dark:border-emerald-400 px-3.5 py-2
+                   text-emerald-700 dark:text-emerald-300"
+            data-paid-seal
+            role="img"
+            [attr.aria-label]="'Repasse realizado em ' + date(s.paidOn)"
+          >
+            <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+            <span class="flex flex-col leading-tight">
+              <span class="text-sm font-extrabold uppercase tracking-[0.12em]">Repasse realizado</span>
+              <span class="text-xs font-semibold tabular-nums">{{ date(s.paidOn) }}</span>
+            </span>
+          </div>
+          <p class="text-sm text-fg-muted text-pretty min-w-0 flex-1">
+            Marcado {{ s.markedByName ? 'por ' + s.markedByName : 'pela equipe' }}. O Pix foi feito fora do MyCarsHub; os valores deste período ficaram congelados.
+          </p>
+        </div>
+      } @else if (s.status === 'NOT_RECEIVED') {
+        <p class="text-sm text-fg-muted text-pretty" data-not-received>
+          Nada foi recebido neste período, então não há repasse. Os reembolsos e descontos passam para o próximo período com aluguel recebido.
+        </p>
+      } @else if (!markable()) {
+        <p class="text-sm text-fg-muted text-pretty" data-mark-later>
+          O período ainda está aberto. Dá para marcar o repasse a partir de {{ date(markFrom()) }}, quando ele termina.
+        </p>
+      } @else {
+        <button
+          type="button"
+          data-statement-mark
+          (click)="mark.emit()"
+          class="press no-print w-full lg:w-auto lg:self-end min-h-12 px-6 rounded-xl bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold
+                 shadow-sm transition-colors duration-150
+                 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
+        >Marcar como repassado</button>
+      }
+
+      @if (receipt(); as r) {
+        <figure class="flex flex-col gap-2 statement-receipt" data-receipt>
+          <figcaption class="text-sm font-semibold text-fg">Comprovante do Pix</figcaption>
+          @if (r.image) {
+            <a [href]="r.url" target="_blank" rel="noopener" class="block rounded-2xl overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+              <img
+                [src]="r.url"
+                alt="Comprovante do Pix ao proprietário"
+                class="w-full max-h-[520px] object-contain bg-surface-sunken dark:bg-canvas outline outline-1 -outline-offset-1 outline-fg/10 rounded-2xl"
+              />
+            </a>
+          } @else {
+            <a
+              [href]="r.url"
+              target="_blank"
+              rel="noopener"
+              class="press no-print inline-flex items-center gap-3 self-start min-h-12 rounded-2xl bg-surface-sunken dark:bg-canvas px-4
+                     text-sm font-semibold text-fg-soft hover:text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+            >
+              <span aria-hidden="true" class="text-xs font-bold tracking-wide text-fg-muted">PDF</span>
+              Abrir comprovante
+            </a>
+          }
+        </figure>
+      } @else if (receiptLoading()) {
+        <div class="h-24 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse" aria-hidden="true"></div>
+      }
+    </section>
+  `,
+})
+export class StatementSummary {
+  readonly statement = input.required<PeriodStatement>();
+  readonly receipt = input<ReceiptView | null>(null);
+  readonly receiptLoading = input(false);
+  /** O período já terminou: o repasse pode ser marcado. */
+  readonly markable = input(true);
+  readonly markFrom = input<string | null>(null);
+  readonly mark = output<void>();
+
+  protected readonly lines = computed(() => statementSummary(this.statement()));
+  /** Repassado: o valor que saiu no Pix (pode diferir do calculado). */
+  protected readonly shownTotal = computed(() => {
+    const s = this.statement();
+    return s.status === 'PAID' && s.paidAmountCents != null ? s.paidAmountCents : s.totalCents;
+  });
+  protected readonly stats = computed(() => {
+    const s = this.statement();
+    const out: { label: string; value: string }[] = [];
+    const due = nextDueDate(s);
+    if (due) out.push({ label: 'próximo vencimento', value: fullDate(due) });
+    if (s.status === 'PAID' && s.paidAmountCents != null && s.paidAmountCents !== s.totalCents) {
+      out.push({ label: 'calculado no período', value: formatBRL(s.totalCents) });
+    }
+    return out;
+  });
+
+  protected money(cents: number): string {
+    return formatBRL(cents);
+  }
+
+  protected date(iso: string | null): string {
+    return fullDate(iso);
+  }
+}

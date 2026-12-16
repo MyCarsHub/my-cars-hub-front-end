@@ -1,0 +1,257 @@
+import { TestBed } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ApiErrorService } from '../../../services/api-error.service';
+import { NotificationService } from '../../../services/notification.service';
+import { OwnerPayoutPeriodsService } from '../../../services/owner-payout-periods.service';
+import { OwnerReimbursementsService } from '../../../services/owner-reimbursements.service';
+import { SessionService } from '../../../services/session.service';
+import { PeriodOwnerRow, PeriodStatement } from '../../../types/owner-period.types';
+import { OwnerStatement } from './owner-statement';
+
+const WEEK = { key: '2026-12-07', frequency: 'WEEKLY' as const, start: '2026-12-07', end: '2026-12-13' };
+const PREV = { key: '2026-11-30', frequency: 'WEEKLY' as const, start: '2026-11-30', end: '2026-12-06' };
+const NOW = { key: '2026-12-14', frequency: 'WEEKLY' as const, start: '2026-12-14', end: '2026-12-20' };
+
+const PENDING: PeriodStatement = {
+  ownerId: 'o1',
+  ownerName: 'José Antônio',
+  administratorName: 'Karina Frotas',
+  documentMasked: '***.***.**X-56',
+  pixKeyMasked: 'j***@exemplo.com',
+  period: WEEK,
+  status: 'PENDING',
+  feeType: 'PERCENT',
+  feeValue: 1000,
+  rentCents: 65000,
+  feeCents: 6500,
+  reimbursementsCents: 4280,
+  deductionsCents: 0,
+  totalCents: 62780,
+  paidOn: null,
+  paidAmountCents: null,
+  hasReceipt: false,
+  markedAt: null,
+  markedByName: null,
+  cars: [
+    {
+      vehicleId: 'v1',
+      plate: 'TEC0C06',
+      brand: 'Chevrolet',
+      model: 'Onix',
+      status: 'RECEIVED',
+      rentLines: [
+        { rentalId: 'r1', dueDate: '2026-12-08', paidDate: '2026-12-08', cents: 65000, rentalStartDate: '2026-11-10', weekNumber: 5 },
+      ],
+      rentCents: 65000,
+      feeType: 'PERCENT',
+      feeValue: 1000,
+      feeCents: 6500,
+      netRentCents: 58500,
+      reimbursements: [
+        { id: 'rb1', kind: 'TOLL', occurredAt: '2026-12-09T14:32:00', description: 'Pedágio · Itapevi', plaza: 'Itapevi', provider: 'CCR ViaOeste', cents: 1240, hasAttachment: false },
+      ],
+      reimbursementsCents: 4280,
+      expenses: [],
+      expensesCents: 0,
+      fines: [],
+      ownerFinesCents: 0,
+      deductionsCents: 0,
+      totalCents: 62780,
+      nextDueDate: '2026-12-15',
+      carriedReimbursements: [
+        { id: 'rb0', kind: 'TOLL', occurredAt: '2026-12-02T09:10:00', description: 'Pedágio · Barueri', plaza: 'Barueri', provider: 'CCR ViaOeste', cents: 3040, hasAttachment: true },
+      ],
+      carriedExpenses: [],
+      carriedFines: [],
+      carriedNetCents: 3040,
+    },
+  ],
+};
+
+const PAID: PeriodStatement = {
+  ...PENDING,
+  status: 'PAID',
+  paidOn: '2026-12-14',
+  paidAmountCents: 62780,
+  markedAt: '2026-12-14T10:00:00',
+  markedByName: 'Karina',
+};
+
+const HISTORY: PeriodOwnerRow[] = [NOW, WEEK, PREV].map((period) => ({
+  ownerId: 'o1',
+  ownerName: 'José Antônio',
+  period,
+  carCount: 1,
+  totalCents: 0,
+  status: 'PENDING',
+  paidOn: null,
+}));
+
+describe('OwnerStatement', () => {
+  let svc: Record<'periods' | 'statement' | 'mark' | 'unmark' | 'uploadReceipt' | 'receiptUrl', ReturnType<typeof vi.fn>>;
+
+  function setup(first: PeriodStatement, query: Record<string, string> = { periodo: WEEK.key }) {
+    TestBed.resetTestingModule();
+    svc = {
+      periods: vi.fn().mockReturnValue(of(HISTORY)),
+      statement: vi.fn().mockReturnValue(of(first)),
+      mark: vi.fn().mockReturnValue(of(PAID)),
+      unmark: vi.fn().mockReturnValue(of(void 0)),
+      uploadReceipt: vi.fn().mockReturnValue(of(PAID)),
+      receiptUrl: vi.fn().mockReturnValue(of({ url: 'https://x/r.png?sig=1', expiresInSeconds: 60 })),
+    };
+    TestBed.configureTestingModule({
+      imports: [OwnerStatement],
+      providers: [
+        provideRouter([]),
+        provideNoopAnimations(),
+        ApiErrorService,
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              paramMap: convertToParamMap({ id: 'o1' }),
+              queryParamMap: convertToParamMap(query),
+            },
+          },
+        },
+        { provide: OwnerPayoutPeriodsService, useValue: svc },
+        { provide: OwnerReimbursementsService, useValue: { remove: vi.fn().mockReturnValue(of(void 0)) } },
+        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
+        { provide: SessionService, useValue: { getItem: () => 'Locadora Teste' } },
+      ],
+    });
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(OwnerStatement);
+    fixture.detectChanges();
+    return { fixture, el: fixture.nativeElement as HTMLElement };
+  }
+  const text = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-16T15:00:00Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('mostra a prestação de contas no molde da administradora, com a conta do resumo', () => {
+    const { el } = setup(PENDING);
+    expect(svc.statement).toHaveBeenCalledWith('o1', WEEK.key);
+    expect(text(el.querySelector('[data-statement-admin]'))).toBe('Karina Frotas');
+    expect(text(el.querySelector('[data-statement-doc-period]'))).toBe('5ª semana · 07/12 a 13/12');
+    expect(text(el.querySelector('[data-rent-line]'))).toContain('Aluguel da 5ª semana');
+    expect(text(el.querySelector('[data-fee-line]'))).toContain('Taxa de administração (10%)');
+    expect(text(el.querySelector('[data-fee-line]'))).toContain('− R$ 65,00');
+    expect(text(el.querySelector('[data-net-line]'))).toContain('R$ 585,00');
+    expect(text(el.querySelector('[data-summary-line="rent"]'))).toContain('R$ 650,00');
+    expect(text(el.querySelector('[data-summary-line="fee"]'))).toContain('− R$ 65,00');
+    expect(text(el.querySelector('[data-summary-line="reimbursements"]'))).toContain('+ R$ 42,80');
+    expect(el.querySelector('[data-summary-line="deductions"]')).toBeNull();
+    expect(text(el.querySelector('[data-total-value]'))).toBe('R$ 627,80');
+    expect(text(el.querySelector('[data-statement-total]'))).toContain('Total a repassar');
+    expect(text(el.querySelector('[data-statement-total]'))).toContain('15/12/2026');
+    expect(text(el)).toContain('De períodos anteriores');
+    expect(text(el.querySelector('[data-carried-net]'))).toContain('+ R$ 30,40');
+    expect(el.querySelectorAll('[data-rb-row]').length).toBe(2);
+    expect(el.querySelector('[data-paid-seal]')).toBeNull();
+    expect(text(el.querySelector('[data-statement-chip]'))).toBe('A repassar');
+  });
+
+  it('navega pelos períodos do histórico do proprietário', () => {
+    const { fixture, el } = setup(PENDING);
+    const next = el.querySelector('[data-period-next]') as HTMLButtonElement;
+    const prev = el.querySelector('[data-period-prev]') as HTMLButtonElement;
+    expect(next.disabled).toBe(false);
+    prev.click();
+    fixture.detectChanges();
+    expect(svc.statement).toHaveBeenLastCalledWith('o1', PREV.key);
+    expect((el.querySelector('[data-period-prev]') as HTMLButtonElement).disabled).toBe(true);
+    (el.querySelector('[data-period-next]') as HTMLButtonElement).click();
+    (el.querySelector('[data-period-next]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(svc.statement).toHaveBeenLastCalledWith('o1', NOW.key);
+    expect((el.querySelector('[data-period-next]') as HTMLButtonElement).disabled).toBe(true);
+    expect(text(el.querySelector('[data-period-stepper]'))).toContain('Período atual');
+  });
+
+  it('sem período na URL abre o corrente; o antigo ?mes= que não é desta frequência também', () => {
+    setup(PENDING, { mes: '2026-12' });
+    expect(svc.statement).toHaveBeenCalledWith('o1', NOW.key);
+  });
+
+  it('marcar como repassado: valor, dia e o selo de repasse realizado', () => {
+    const { fixture, el } = setup(PENDING);
+    svc.statement.mockReturnValue(of(PAID));
+    (el.querySelector('[data-statement-mark]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const amount = document.querySelector('[data-mark-amount]') as HTMLInputElement;
+    expect(amount.value).toBe('627,80');
+    const date = document.querySelector('[data-mark-date]') as HTMLInputElement;
+    date.value = '2026-12-14';
+    date.dispatchEvent(new Event('input'));
+    (document.querySelector('[data-mark-confirm]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(svc.mark).toHaveBeenCalledWith('o1', WEEK.key, { paidOn: '2026-12-14', amountCents: 62780 });
+    expect(svc.uploadReceipt).not.toHaveBeenCalled();
+    expect(svc.statement).toHaveBeenLastCalledWith('o1', WEEK.key);
+    fixture.detectChanges();
+    expect(text(el.querySelector('[data-paid-seal]'))).toContain('Repasse realizado');
+    expect(text(el.querySelector('[data-paid-seal]'))).toContain('14/12/2026');
+  });
+
+  it('marcar recusa valor vazio sem chamar o back', () => {
+    const { fixture, el } = setup(PENDING);
+    (el.querySelector('[data-statement-mark]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const amount = document.querySelector('[data-mark-amount]') as HTMLInputElement;
+    amount.value = '';
+    amount.dispatchEvent(new Event('input'));
+    (document.querySelector('[data-mark-confirm]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(svc.mark).not.toHaveBeenCalled();
+    expect(text(document.querySelector('#mark-amount-hint'))).toBe('Informe o valor repassado.');
+  });
+
+  it('período repassado: reembolsos travados, comprovante à mostra', () => {
+    const { el } = setup({ ...PAID, hasReceipt: true });
+    expect(el.querySelector('[data-car-add-reimbursement]')).toBeNull();
+    expect(text(el.querySelector('[data-statement-locked]'))).toContain('congelados');
+    expect(svc.receiptUrl).toHaveBeenCalledWith('o1', WEEK.key);
+    expect(el.querySelector('[data-receipt] img')?.getAttribute('src')).toBe('https://x/r.png?sig=1');
+    expect(text(el.querySelector('[data-statement-total]'))).toContain('Total repassado');
+  });
+
+  it('período ainda aberto: não marca, diz a partir de quando', () => {
+    const { el } = setup({ ...PENDING, period: NOW }, { periodo: NOW.key });
+    expect(el.querySelector('[data-statement-mark]')).toBeNull();
+    expect(text(el.querySelector('[data-mark-later]'))).toContain('a partir de 21/12/2026');
+  });
+
+  it('nada recebido: sem botão de marcar, com a explicação', () => {
+    const { el } = setup({ ...PENDING, status: 'NOT_RECEIVED' });
+    expect(el.querySelector('[data-statement-mark]')).toBeNull();
+    expect(text(el.querySelector('[data-not-received]'))).toContain('não há repasse');
+  });
+
+  it('Compartilhar imprime a folha clara e volta ao normal depois', () => {
+    const { fixture, el } = setup(PENDING);
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    (el.querySelector('[data-statement-share]') as HTMLButtonElement).click();
+    expect(print).toHaveBeenCalled();
+    expect(document.body.classList.contains('mch-printing')).toBe(true);
+    expect(el.querySelector('.mch-statement')?.classList.contains('theme-paper')).toBe(true);
+    expect(document.title).toBe('Prestacao_Contas_Jose_Antonio_07-12_a_13-12');
+    window.dispatchEvent(new Event('afterprint'));
+    fixture.detectChanges();
+    expect(document.body.classList.contains('mch-printing')).toBe(false);
+    expect(el.querySelector('.mch-statement')?.classList.contains('theme-paper')).toBe(false);
+  });
+});

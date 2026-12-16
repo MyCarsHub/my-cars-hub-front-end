@@ -9,7 +9,7 @@ import { OwnerRow, carCountLabel, initials, payoutChip } from '../../utils/owner
 
 /**
  * Um proprietário na lista do celular (< lg), no molde do cartão de Membros: o toque no
- * cartão abre o proprietário; os 3 pontos têm Ver repasse do mês, Editar e Excluir.
+ * cartão abre o proprietário; os 3 pontos têm Ver prestação de contas, Editar e Excluir.
  */
 @Component({
   selector: 'app-owner-card',
@@ -47,7 +47,7 @@ import { OwnerRow, carCountLabel, initials, payoutChip } from '../../utils/owner
       </a>
       <app-actions-menu class="-mt-2.5" [label]="'Ações de ' + row().owner.fullName" [menuWidth]="208">
         <a role="menuitem" [routerLink]="['/proprietarios', row().owner.id, 'repasse']" [queryParams]="{ mes: month() }"
-          class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">Ver repasse do mês</a>
+          class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">Ver prestação de contas</a>
         <a role="menuitem" [routerLink]="['/proprietarios', row().owner.id, 'editar']"
           class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">Editar</a>
         @if (row().owner.vehicleCount === 0) {
@@ -60,7 +60,7 @@ import { OwnerRow, carCountLabel, initials, payoutChip } from '../../utils/owner
 })
 export class OwnerCard {
   readonly row = input.required<OwnerRow>();
-  /** Mês escolhido no topo (`YYYY-MM`): Ver repasse do mês abre este mês. */
+  /** Mês escolhido no topo (`YYYY-MM`): Ver prestação de contas abre este mês (proprietário mensal). */
   readonly month = input.required<string>();
   readonly remove = output<Owner>();
 

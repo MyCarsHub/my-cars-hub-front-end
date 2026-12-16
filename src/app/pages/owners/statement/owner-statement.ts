@@ -1,0 +1,381 @@
+import { DOCUMENT } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  OnInit,
+  ViewEncapsulation,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+
+import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
+import { BackLink } from '../../../components/core/back-link/back-link';
+import { ConfirmDialog } from '../../../components/core/confirm-dialog/confirm-dialog';
+import { StatusChip } from '../../../components/core/status-chip/status-chip';
+import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
+import { MarkPayoutSheet } from '../../../components/owner-payouts/mark-payout-sheet';
+import { PeriodStepper } from '../../../components/owner-payouts/period-stepper';
+import { ReimbursementItem } from '../../../components/owner-payouts/reimbursement-list';
+import {
+  EditableReimbursement,
+  ReimbursementSheet,
+  ReimbursementVehicleOption,
+} from '../../../components/owner-payouts/reimbursement-sheet';
+import { ApiErrorService } from '../../../services/api-error.service';
+import { NotificationService } from '../../../services/notification.service';
+import { OwnerPayoutPeriodsService } from '../../../services/owner-payout-periods.service';
+import { OwnerReimbursementsService } from '../../../services/owner-reimbursements.service';
+import { SessionService } from '../../../services/session.service';
+import { PeriodOwnerRow, PeriodStatement } from '../../../types/owner-period.types';
+import { isImageUrl } from '../../../utils/open-signed-url';
+import { fullDate } from '../../../utils/owners-view';
+import { todayInBusinessTz } from '../../../utils/business-clock';
+import {
+  addDays,
+  canMarkPeriod,
+  periodChip,
+  periodRange,
+  periodTitle,
+  rentWeekLabel,
+  statementFileName,
+} from '../../../utils/payout-periods';
+import { StatementCarSection } from './statement-car';
+import { ReceiptView, StatementSummary } from './statement-summary';
+
+/** Até um ano de semanas para trás no seletor (o máximo do back). */
+const HISTORY_LIMIT = 52;
+
+type SheetState =
+  | { kind: 'new'; vehicleId: string | null }
+  | { kind: 'edit'; item: EditableReimbursement };
+
+/**
+ * Prestação de contas de um proprietário num período, no molde da que a administradora já
+ * manda toda semana: cabeçalho, cada carro (aluguel − taxa, despesas reembolsadas, descontos),
+ * o resumo com o "Total a repassar" verde, o selo de repasse realizado e o comprovante.
+ * "Compartilhar" abre a impressão do navegador com a folha clara: salvar em PDF e enviar.
+ * `?periodo=` (ou o antigo `?mes=`) escolhe o período; sem ele, o corrente.
+ */
+@Component({
+  selector: 'app-owner-statement',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  // Só a folha de impressão (prefixada, `@media print`): precisa alcançar o body e o shell.
+  encapsulation: ViewEncapsulation.None,
+  styleUrl: './owner-statement.print.css',
+  imports: [
+    RouterLink,
+    DefaultPageLayout,
+    BackLink,
+    AlertBanner,
+    StatusChip,
+    ActionsMenu,
+    ConfirmDialog,
+    StatementCarSection,
+    StatementSummary,
+    MarkPayoutSheet,
+    ReimbursementSheet,
+    PeriodStepper,
+  ],
+  templateUrl: './owner-statement.html',
+})
+export class OwnerStatement implements OnInit {
+  private readonly periods = inject(OwnerPayoutPeriodsService);
+  private readonly reimbursements = inject(OwnerReimbursementsService);
+  private readonly apiErrors = inject(ApiErrorService);
+  private readonly notifications = inject(NotificationService);
+  private readonly session = inject(SessionService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly doc = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly ownerId = this.route.snapshot.paramMap.get('id') ?? '';
+  protected readonly history = signal<PeriodOwnerRow[]>([]);
+  protected readonly key = signal<string | null>(null);
+  protected readonly statement = signal<PeriodStatement | null>(null);
+  protected readonly error = signal<string | null>(null);
+  protected readonly receipt = signal<ReceiptView | null>(null);
+  protected readonly receiptLoading = signal(false);
+  protected readonly marking = signal(false);
+  protected readonly sheet = signal<SheetState | null>(null);
+  protected readonly deleting = signal<ReimbursementItem | null>(null);
+  protected readonly undoing = signal(false);
+  protected readonly busy = signal(false);
+  protected readonly printing = signal(false);
+  protected readonly direction = signal(0);
+
+  protected readonly loading = computed(() => this.statement() === null && this.error() === null);
+  protected readonly locked = computed(() => this.statement()?.status === 'PAID');
+  private readonly today = todayInBusinessTz();
+  protected readonly markable = computed(() => {
+    const s = this.statement();
+    return !!s && canMarkPeriod(s.period, this.today);
+  });
+  protected readonly markFrom = computed(() => {
+    const s = this.statement();
+    return s ? addDays(s.period.end, 1) : null;
+  });
+  protected readonly chip = computed(() => {
+    const s = this.statement();
+    return s ? periodChip(s.status) : null;
+  });
+  protected readonly index = computed(() => this.history().findIndex((r) => r.period.key === this.key()));
+  protected readonly older = computed(() => {
+    const i = this.index();
+    return i >= 0 ? (this.history()[i + 1] ?? null) : null;
+  });
+  protected readonly newer = computed(() => {
+    const i = this.index();
+    return i > 0 ? this.history()[i - 1] : null;
+  });
+  protected readonly isCurrent = computed(() => this.index() === 0);
+  protected readonly navTitle = computed(() => {
+    const s = this.statement();
+    if (s) return periodTitle(s.period);
+    const row = this.history()[this.index()];
+    return row ? periodTitle(row.period) : 'Período';
+  });
+  protected readonly administrator = computed(
+    () => this.statement()?.administratorName || this.session.getItem('selectedCompanyName') || 'Administradora',
+  );
+  /**
+   * "5ª semana · 07/12 a 13/12" quando todos os aluguéis recebidos são da mesma semana do
+   * contrato (o caso de um carro); senão o título do período.
+   */
+  protected readonly docPeriod = computed(() => {
+    const s = this.statement();
+    if (!s) return '';
+    const weeks = new Set(s.cars.flatMap((c) => c.rentLines.map((l) => l.weekNumber)));
+    if (s.period.frequency === 'WEEKLY' && weeks.size === 1) {
+      const [week] = [...weeks];
+      if (week > 0) return `${rentWeekLabel({ weekNumber: week })} · ${periodRange(s.period)}`;
+    }
+    return periodTitle(s.period);
+  });
+  protected readonly vehicleOptions = computed<ReimbursementVehicleOption[]>(() =>
+    (this.statement()?.cars ?? []).map((c) => ({
+      id: c.vehicleId,
+      label: [c.plate, [c.brand, c.model].filter(Boolean).join(' ')].filter(Boolean).join(' · '),
+    })),
+  );
+  protected readonly sheetVehicles = computed<ReimbursementVehicleOption[]>(() => {
+    const state = this.sheet();
+    const all = this.vehicleOptions();
+    if (state?.kind === 'new' && state.vehicleId) return all.filter((v) => v.id === state.vehicleId);
+    return all;
+  });
+  protected readonly editing = computed(() => {
+    const state = this.sheet();
+    return state?.kind === 'edit' ? state.item : null;
+  });
+
+  ngOnInit(): void {
+    this.periods.periods(this.ownerId, HISTORY_LIMIT).subscribe({
+      next: (rows) => {
+        this.history.set(rows);
+        const params = this.route.snapshot.queryParamMap;
+        const asked = params.get('periodo') ?? params.get('mes');
+        const known = rows.find((r) => r.period.key === asked);
+        const key = known?.period.key ?? (params.get('periodo') || rows[0]?.period.key || null);
+        if (!key) {
+          this.error.set('Este proprietário ainda não tem períodos de repasse.');
+          return;
+        }
+        this.open(key, false);
+      },
+      error: (err: unknown) =>
+        this.error.set(this.apiErrors.messageFor(err, 'Não foi possível carregar os períodos.')),
+    });
+  }
+
+  /** Abre um período; `soft` recarrega sem esqueleto (depois de uma ação). */
+  protected open(key: string, soft: boolean): void {
+    this.key.set(key);
+    this.error.set(null);
+    if (!soft) {
+      this.statement.set(null);
+      this.receipt.set(null);
+    }
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { periodo: key, mes: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+    this.periods.statement(this.ownerId, key).subscribe({
+      next: (s) => {
+        if (key !== this.key()) return;
+        this.statement.set(s);
+        this.syncHistory(s);
+        this.loadReceipt(s);
+      },
+      error: (err: unknown) => {
+        if (key !== this.key()) return;
+        this.error.set(this.apiErrors.messageFor(err, 'Não foi possível carregar o extrato.'));
+      },
+    });
+  }
+
+  protected step(row: PeriodOwnerRow | null, direction: number): void {
+    if (!row) return;
+    this.direction.set(direction);
+    this.open(row.period.key, false);
+  }
+
+  protected goCurrent(): void {
+    const first = this.history()[0];
+    if (first) this.step(first, 1);
+  }
+
+  protected retry(): void {
+    const key = this.key();
+    if (key) this.open(key, false);
+    else this.ngOnInit();
+  }
+
+  /** A linha do período no seletor acompanha o extrato (total e situação). */
+  private syncHistory(s: PeriodStatement): void {
+    this.history.update((rows) =>
+      rows.map((r) =>
+        r.period.key === s.period.key
+          ? { ...r, status: s.status, totalCents: s.totalCents, paidOn: s.paidOn }
+          : r,
+      ),
+    );
+  }
+
+  private loadReceipt(s: PeriodStatement): void {
+    if (s.status !== 'PAID' || !s.hasReceipt) {
+      this.receipt.set(null);
+      return;
+    }
+    this.receiptLoading.set(true);
+    this.periods.receiptUrl(this.ownerId, s.period.key).subscribe({
+      next: ({ url }) => {
+        this.receiptLoading.set(false);
+        this.receipt.set({ url, image: isImageUrl(url) });
+      },
+      error: (err: unknown) => {
+        this.apiErrors.claim(err);
+        this.receiptLoading.set(false);
+        this.receipt.set(null);
+      },
+    });
+  }
+
+  protected onMarked(s: PeriodStatement): void {
+    this.open(s.period.key, true);
+  }
+
+  /** Comprovante enviado depois (ou trocado), pelo menu. */
+  protected onReceiptPicked(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    const key = this.key();
+    if (!file || !key) return;
+    this.busy.set(true);
+    this.periods.uploadReceipt(this.ownerId, key, file).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.notifications.success('Comprovante anexado.');
+        this.open(key, true);
+      },
+      error: (err: unknown) => {
+        this.busy.set(false);
+        this.notifications.error(this.apiErrors.messageFor(err, 'Não foi possível anexar o comprovante.'));
+      },
+    });
+  }
+
+  protected confirmUndo(): void {
+    const key = this.key();
+    if (!key) return;
+    this.busy.set(true);
+    this.periods.unmark(this.ownerId, key).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.undoing.set(false);
+        this.notifications.success('Repasse desfeito. O período voltou a ser calculado.');
+        this.open(key, true);
+      },
+      error: (err: unknown) => {
+        this.busy.set(false);
+        this.undoing.set(false);
+        this.notifications.error(this.apiErrors.messageFor(err, 'Não foi possível desfazer o repasse.'));
+      },
+    });
+  }
+
+  protected addReimbursement(vehicleId: string | null): void {
+    this.sheet.set({ kind: 'new', vehicleId });
+  }
+
+  protected editReimbursement(item: ReimbursementItem): void {
+    this.sheet.set({
+      kind: 'edit',
+      item: { ...item, amountCents: item.cents },
+    });
+  }
+
+  protected onReimbursementSaved(): void {
+    this.notifications.success('Reembolso salvo.');
+    const key = this.key();
+    if (key) this.open(key, true);
+  }
+
+  protected confirmDelete(): void {
+    const item = this.deleting();
+    if (!item) return;
+    this.busy.set(true);
+    this.reimbursements.remove(item.id).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.deleting.set(null);
+        this.notifications.success('Reembolso excluído.');
+        const key = this.key();
+        if (key) this.open(key, true);
+      },
+      error: (err: unknown) => {
+        this.busy.set(false);
+        this.deleting.set(null);
+        this.notifications.error(this.apiErrors.messageFor(err, 'Não foi possível excluir o reembolso.'));
+      },
+    });
+  }
+
+  /**
+   * "Compartilhar": a folha vira papel claro (`theme-paper`), o resto da página some na
+   * impressão e o nome do arquivo sugerido é o da prestação de contas.
+   */
+  protected share(): void {
+    const view = this.doc.defaultView;
+    const s = this.statement();
+    if (!view || !s) return;
+    const previousTitle = this.doc.title;
+    const body = this.doc.body;
+    const restore = () => {
+      body.classList.remove('mch-printing');
+      this.doc.title = previousTitle;
+      this.printing.set(false);
+      view.removeEventListener('afterprint', restore);
+    };
+    this.printing.set(true);
+    this.cdr.detectChanges();
+    body.classList.add('mch-printing');
+    this.doc.title = statementFileName(s);
+    view.addEventListener('afterprint', restore);
+    this.destroyRef.onDestroy(restore);
+    view.print();
+  }
+
+  protected date(iso: string | null): string {
+    return fullDate(iso);
+  }
+}

@@ -65,7 +65,7 @@ import { OwnerRow, carCountLabel, initials, payoutChip } from '../../utils/owner
             <td class="px-3 py-1.5 text-right" (click)="$event.stopPropagation()">
               <app-actions-menu [label]="'Ações de ' + r.owner.fullName" [menuWidth]="208">
                 <a role="menuitem" [routerLink]="['/proprietarios', r.owner.id, 'repasse']" [queryParams]="{ mes: month() }"
-                  class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">Ver repasse do mês</a>
+                  class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">Ver prestação de contas</a>
                 <a role="menuitem" [routerLink]="['/proprietarios', r.owner.id, 'editar']"
                   class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">Editar</a>
                 @if (r.owner.vehicleCount === 0) {

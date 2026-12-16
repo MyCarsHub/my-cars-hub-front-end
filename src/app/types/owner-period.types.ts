@@ -1,0 +1,149 @@
+/**
+ * Repasse por período (semana, quinzena ou mês, a frequência de cada proprietário) e os
+ * reembolsos ao proprietário (pedágio e afins). Espelha `insights/ownerpayouts/dto` do back.
+ */
+import { PayoutFine, PayoutFrequency, PayoutLine } from './owner.types';
+
+/** PENDING: a repassar. NOT_RECEIVED: nada recebido, sem repasse. PAID: repasse realizado. */
+export type PeriodStatus = 'PENDING' | 'NOT_RECEIVED' | 'PAID';
+
+/** `key`: `yyyy-MM` (mensal) ou o primeiro dia `yyyy-MM-dd` (semanal e quinzenal). */
+export interface PayoutPeriodRef {
+  key: string;
+  frequency: PayoutFrequency;
+  start: string;
+  end: string;
+}
+
+export interface PeriodOwnerRow {
+  ownerId: string;
+  ownerName: string;
+  period: PayoutPeriodRef;
+  carCount: number;
+  totalCents: number;
+  status: PeriodStatus;
+  paidOn: string | null;
+}
+
+export interface PeriodSummary {
+  period: PayoutPeriodRef;
+  pendingCents: number;
+  pendingCount: number;
+  paidCents: number;
+  paidCount: number;
+  ownerCount: number;
+  owners: PeriodOwnerRow[];
+}
+
+/** Aluguel recebido: vencimento, dia do pagamento, valor (estorno negativo) e a semana do aluguel. */
+export interface StatementRentLine {
+  rentalId: string;
+  dueDate: string;
+  paidDate: string | null;
+  cents: number;
+  rentalStartDate: string | null;
+  weekNumber: number;
+}
+
+export type ReimbursementKind = 'TOLL' | 'FUEL' | 'WASH' | 'PARKING' | 'OTHER';
+
+/** Despesa reembolsada ao proprietário: soma ao repasse, sem taxa. */
+export interface ReimbursementLine {
+  id: string;
+  kind: ReimbursementKind;
+  occurredAt: string;
+  description: string | null;
+  plaza: string | null;
+  provider: string | null;
+  cents: number;
+  hasAttachment: boolean;
+}
+
+export interface StatementCar {
+  vehicleId: string;
+  plate: string;
+  brand: string | null;
+  model: string | null;
+  status: 'RECEIVED' | 'NOT_RECEIVED';
+  rentLines: StatementRentLine[];
+  rentCents: number;
+  feeType: string | null;
+  feeValue: number | null;
+  feeCents: number;
+  netRentCents: number;
+  reimbursements: ReimbursementLine[];
+  reimbursementsCents: number;
+  expenses: PayoutLine[];
+  expensesCents: number;
+  fines: PayoutFine[];
+  ownerFinesCents: number;
+  deductionsCents: number;
+  totalCents: number;
+  nextDueDate: string | null;
+  /** Lançamentos de períodos anteriores sem recebimento, trazidos para este. */
+  carriedReimbursements: ReimbursementLine[];
+  carriedExpenses: PayoutLine[];
+  carriedFines: PayoutFine[];
+  carriedNetCents: number;
+}
+
+export interface PeriodStatement {
+  ownerId: string;
+  ownerName: string;
+  administratorName: string | null;
+  documentMasked: string | null;
+  pixKeyMasked: string | null;
+  period: PayoutPeriodRef;
+  status: PeriodStatus;
+  feeType: string | null;
+  feeValue: number | null;
+  rentCents: number;
+  feeCents: number;
+  reimbursementsCents: number;
+  deductionsCents: number;
+  totalCents: number;
+  /** Só quando PAID. */
+  paidOn: string | null;
+  paidAmountCents: number | null;
+  hasReceipt: boolean;
+  markedAt: string | null;
+  markedByName: string | null;
+  cars: StatementCar[];
+}
+
+/** Ambos opcionais: sem eles o back usa hoje e o total calculado. */
+export interface MarkPeriodRequest {
+  paidOn: string | null;
+  amountCents: number | null;
+}
+
+export interface AttachmentUrl {
+  url: string;
+  expiresInSeconds: number;
+}
+
+export interface Reimbursement {
+  id: string;
+  vehicleId: string;
+  rentalId: string | null;
+  driverId: string | null;
+  kind: ReimbursementKind;
+  occurredAt: string;
+  description: string | null;
+  plaza: string | null;
+  provider: string | null;
+  amountCents: number;
+  hasAttachment: boolean;
+  createdDate: string | null;
+}
+
+export interface ReimbursementRequest {
+  vehicleId: string;
+  kind: ReimbursementKind;
+  /** `yyyy-MM-ddTHH:mm:ss`, hora de São Paulo. */
+  occurredAt: string;
+  description: string;
+  plaza: string | null;
+  provider: string | null;
+  amountCents: number;
+}

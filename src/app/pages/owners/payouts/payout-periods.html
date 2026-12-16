@@ -1,0 +1,111 @@
+<app-default-page-layout title="Repasses" description="Quanto repassar a cada proprietário, no ritmo combinado com cada um.">
+  <app-back-link pageBack placement="top" link="/proprietarios" label="Proprietários" />
+
+  <div class="flex flex-col gap-5 lg:gap-6">
+    @if (ownersLoaded() && owners().length === 0 && !error()) {
+      <div class="rounded-2xl bg-surface px-6 py-10 flex flex-col items-center text-center gap-3 enter-up" data-periods-empty>
+        <h2 class="text-lg font-semibold text-fg text-balance">Nenhum proprietário ainda</h2>
+        <p class="max-w-md text-sm text-fg-muted text-pretty">
+          Cadastre os donos dos carros que você administra. O repasse de cada um aparece aqui, na semana, quinzena ou mês combinado.
+        </p>
+        <a
+          routerLink="/proprietarios/novo"
+          class="press mt-1 min-h-11 px-5 rounded-xl bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold
+                 inline-flex items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
+        >Novo proprietário</a>
+      </div>
+    } @else {
+      <div class="flex flex-col lg:flex-row lg:items-center gap-3 lg:gap-6">
+        @if (tabOptions().length > 1) {
+          <app-segmented-tabs
+            class="lg:w-[420px]"
+            idPrefix="payout-freq"
+            ariaLabel="Frequência do repasse"
+            [options]="tabOptions()"
+            [value]="frequency()"
+            (selected)="pickFrequency($event)"
+          />
+        }
+
+        <app-period-stepper
+          class="lg:flex-1 lg:max-w-[520px]"
+          [title]="title()"
+          [swapKey]="period().key"
+          [isCurrent]="isCurrent()"
+          [currentLabel]="currentLabel()"
+          [canPrev]="true"
+          [canNext]="canNext()"
+          [direction]="direction()"
+          (prev)="step(-1)"
+          (next)="step(1)"
+          (current)="goCurrent()"
+        />
+      </div>
+
+      @if (error(); as loadError) {
+        <app-alert-banner variant="error">
+          {{ loadError }}
+          <button type="button" (click)="load()" class="ml-2 underline font-semibold min-h-11 cursor-pointer">Tentar novamente</button>
+        </app-alert-banner>
+      }
+
+      <section
+        [attr.id]="'payout-freq-panel-' + frequency()"
+        role="tabpanel"
+        [attr.aria-labelledby]="tabOptions().length > 1 ? 'payout-freq-tab-' + frequency() : null"
+        [attr.aria-busy]="loading()"
+        class="flex flex-col gap-5 lg:gap-6"
+      >
+        @if (loading()) {
+          <div class="h-[148px] sm:h-[164px] rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse" aria-hidden="true"></div>
+          <div class="flex flex-col gap-2" aria-hidden="true">
+            @for (i of [1, 2, 3]; track i) {
+              <div class="h-[118px] lg:h-[72px] rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
+            }
+          </div>
+          <span class="sr-only" role="status">Carregando os repasses</span>
+        } @else if (summary(); as s) {
+          <app-painted-card tone="green" data-periods-hero>
+            <div class="flex flex-col gap-1">
+              <span class="text-sm text-white/85">Total a repassar · {{ title() }}</span>
+              <span class="text-3xl sm:text-4xl font-bold tabular-nums tracking-tight" data-periods-pending>{{ money(s.pendingCents) }}</span>
+            </div>
+            <dl appPaintedStats [stats]="heroStats()"></dl>
+          </app-painted-card>
+          @if (openPeriod()) {
+            <p class="-mt-2 text-sm text-fg-muted text-pretty px-1" data-periods-open>
+              Período em andamento: os valores ainda mudam e o repasse é marcado depois que ele termina.
+            </p>
+          }
+
+          @if (rows().length === 0) {
+            <div class="rounded-2xl bg-surface px-6 py-9 text-center enter-up">
+              <p class="text-sm font-semibold text-fg">Nenhum repasse neste período.</p>
+              <p class="mt-1 text-sm text-fg-muted text-pretty">Os proprietários desta frequência começam a contar depois desta data.</p>
+            </div>
+          } @else {
+            <ul class="flex flex-col gap-2" aria-label="Proprietários no período">
+              @for (r of rows(); track r.ownerId; let i = $index) {
+                <li class="enter-up" [style.--stagger-i]="i">
+                  <app-payout-period-row [row]="r" [pageStart]="s.period.start" [markable]="canMark(r)" (mark)="askMark($event)" />
+                </li>
+              }
+            </ul>
+          }
+        }
+      </section>
+    }
+  </div>
+</app-default-page-layout>
+
+@if (marking(); as row) {
+  <app-mark-payout-sheet
+    [ownerId]="row.ownerId"
+    [ownerName]="row.ownerName"
+    [period]="row.period"
+    [totalCents]="row.totalCents"
+    [pixKeyMasked]="pixKeyOf(row.ownerId)"
+    (done)="onMarked()"
+    (closed)="marking.set(null)"
+  />
+}

@@ -372,6 +372,14 @@ export const routes: Routes = [
                                 data: { pageTitle: 'Financiamentos do veículo' },
                             },
                             {
+                                path: ':id/gerencia/reembolsos',
+                                loadComponent: () =>
+                                    import(
+                                        './pages/vehicles/vehicle-gerencia/gerencia-reimbursements'
+                                    ).then((m) => m.GerenciaReimbursements),
+                                data: { pageTitle: 'Reembolsos ao proprietário' },
+                            },
+                            {
                                 path: ':id/gerencia/seguros',
                                 loadComponent: () =>
                                     import(
@@ -609,6 +617,15 @@ export const routes: Routes = [
                                 data: { pageTitle: 'Proprietários' },
                             },
                             {
+                                // Repasse por período (semanal, quinzenal, mensal). Antes de `:id`.
+                                path: 'repasses',
+                                loadComponent: () =>
+                                    import('./pages/owners/payouts/payout-periods').then(
+                                        (m) => m.PayoutPeriods,
+                                    ),
+                                data: { pageTitle: 'Repasses' },
+                            },
+                            {
                                 path: 'novo',
                                 loadComponent: () =>
                                     import('./pages/owners/owner-form').then((m) => m.OwnerForm),
@@ -627,10 +644,13 @@ export const routes: Routes = [
                                 data: { pageTitle: 'Editar proprietário' },
                             },
                             {
+                                // Prestação de contas do período (`?periodo=`; o antigo `?mes=` ainda vale).
                                 path: ':id/repasse',
                                 loadComponent: () =>
-                                    import('./pages/owners/owner-payout').then((m) => m.OwnerPayout),
-                                data: { pageTitle: 'Repasse do mês' },
+                                    import('./pages/owners/statement/owner-statement').then(
+                                        (m) => m.OwnerStatement,
+                                    ),
+                                data: { pageTitle: 'Prestação de contas' },
                             },
                         ],
                     },

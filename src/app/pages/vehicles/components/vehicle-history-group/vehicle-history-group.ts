@@ -34,6 +34,8 @@ export class VehicleHistoryGroup {
   /** `null` enquanto o resumo não respondeu: o caminho continua lá. */
   readonly financed = input<boolean | null>(null);
   readonly sold = input(false);
+  /** Carro com proprietário cadastrado: ganha o caminho para os reembolsos ao dono. */
+  readonly owned = input(false);
 
   protected readonly rows = computed<HistoryRow[]>(() => {
     const id = this.vehicleId();
@@ -62,6 +64,17 @@ export class VehicleHistoryGroup {
         query: null,
       },
       ...this.financingRow(id),
+      ...(this.owned()
+        ? [
+            {
+              title: 'Reembolsos ao proprietário',
+              hint: 'Pedágio e despesas do dono',
+              icon: 'money' as const,
+              link: under('reembolsos'),
+              query: null,
+            },
+          ]
+        : []),
     ];
   });
 
