@@ -297,6 +297,7 @@ export interface BillingSummary {
 export type ChargeLineKind =
   | 'PLAN'
   | 'VEHICLE_BONUS'
+  | 'FINES_FREQUENCY_MONTHLY'
   | 'FINES_FREQUENCY_BIWEEKLY'
   | 'FINES_FREQUENCY_WEEKLY'
   | 'FINES_MANUAL_LOOKUP'

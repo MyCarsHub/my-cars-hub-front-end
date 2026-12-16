@@ -6,8 +6,11 @@
  * billing na resposta (`priceCents`): a tela não guarda preço nenhum.
  */
 
-/** Mensal é o incluso; quinzenal e semanal são extras pagos por carro que rodou no mês. */
+/** Toda busca é paga por carro: mensal (1 por mês), quinzenal (2) e semanal (4 a 5). */
 export type FineLookupFrequency = 'MONTHLY' | 'BIWEEKLY' | 'WEEKLY';
+
+/** A que o job aplica hoje; `NONE` = nenhuma busca automática (sem frequência paga confirmada). */
+export type FineLookupEffectiveFrequency = FineLookupFrequency | 'NONE';
 
 /**
  * Por que a frequência paga não pode ser escolhida agora (motivo do billing). Chega só para o
@@ -25,10 +28,10 @@ export type FineLookupUnavailableReason =
   | 'NOT_LINKED';
 
 export interface FineLookupSettings {
-  /** A escolhida e gravada. */
-  frequency: FineLookupFrequency;
-  /** A que o job aplica hoje: a escolhida, ou MONTHLY quando os extras pagos estão indisponíveis. */
-  effectiveFrequency: FineLookupFrequency;
+  /** A escolhida e gravada (`NONE` = desligada). */
+  frequency: FineLookupEffectiveFrequency;
+  /** A que o job aplica hoje: a escolhida, ou `NONE` quando não há busca automática. */
+  effectiveFrequency: FineLookupEffectiveFrequency;
   /** Teto mensal da consulta avulsa, em centavos. */
   manualCapCents: number;
   /** Maior teto aceito, em centavos. */
@@ -38,8 +41,14 @@ export interface FineLookupSettings {
   unavailableReason: FineLookupUnavailableReason | null;
   /** A consulta automática está ligada na plataforma; desligada, nenhuma consulta sai. */
   lookupEnabled: boolean;
-  /** Preço por carro conferido (`BIWEEKLY`, `WEEKLY`) e por consulta avulsa (`MANUAL`). */
-  priceCents: Partial<Record<'BIWEEKLY' | 'WEEKLY' | 'MANUAL', number>>;
+  /** Preço por carro conferido (`MONTHLY`, `BIWEEKLY`, `WEEKLY`) e por consulta avulsa (`MANUAL`). */
+  priceCents: Partial<Record<FineLookupFrequency | 'MANUAL', number>>;
+  /** Preço de uma busca de um veículo, em centavos (a tela nunca guarda preço). */
+  unitPriceCents?: number;
+  /** Veículos que entram na conta da estimativa mensal. */
+  estimateVehicles?: number;
+  /** Total estimado por mês, em centavos, de cada frequência com `estimateVehicles` veículos. */
+  estimatedMonthlyCents?: Partial<Record<FineLookupFrequency, number>>;
   /** Dia do mês da busca mensal (1 a 28); `null` fora do MONTHLY ou ainda sem escolha. */
   dayOfMonth: number | null;
   /** Dia da semana ISO (1 = segunda … 7 = domingo) do quinzenal e do semanal; `null` no mensal. */
@@ -53,7 +62,7 @@ export interface FineLookupSettings {
  * pede vai preenchido e o outro `null`; faltando, o backend devolve 400 com a frase em pt-BR.
  */
 export interface FineLookupSettingsUpdate {
-  frequency: FineLookupFrequency;
+  frequency: FineLookupEffectiveFrequency;
   manualCapCents: number;
   dayOfMonth: number | null;
   weekday: number | null;

@@ -98,7 +98,7 @@ export class FineLookupUsageSheet {
   protected readonly lastCheck = computed(() => lastCheckRow(this.usage()));
   protected readonly spentDetail = computed(() => {
     const u = this.usage();
-    return `${lookupsText(billedLookups(u))} de ${brlFromCents(u.manualUnitPriceCents)}`;
+    return `${lookupsText(billedLookups(u))} de ${brlFromCents(u.manualUnitPriceCents)} por veículo`;
   });
 
   protected changeCap(): void {

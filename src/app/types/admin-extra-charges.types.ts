@@ -6,6 +6,7 @@
 
 /** Tipo do extra cobrado na fatura da assinatura. */
 export type ExtraChargeKind =
+  | 'FINES_FREQUENCY_MONTHLY'
   | 'FINES_FREQUENCY_BIWEEKLY'
   | 'FINES_FREQUENCY_WEEKLY'
   | 'FINES_MANUAL_LOOKUP';

@@ -28,6 +28,7 @@ import {
 import { brlFromCents } from '../../../utils/fine-display';
 import { dayMonth, newFinesText } from './fine-lookup-usage-copy';
 import { nowBudget, nowLimit } from './fine-lookup-now-budget';
+import { perVehicleTotal } from './fine-lookup-pricing-copy';
 
 type Step = 'confirm' | 'running' | 'found' | 'none' | 'failed' | 'waiting';
 
@@ -83,7 +84,7 @@ const BTN_CONFIRM = `${BTN} bg-emerald-700 hover:bg-emerald-800 text-white`;
               </p>
             } @else {
               <p id="fine-lookup-now-lead" class="text-[15.5px] leading-normal text-fg" data-now-lead>
-                Esta busca custa <b class="font-semibold" data-now-price>{{ price() }}</b> e entra na sua
+                Esta busca custa <b class="font-semibold" data-now-price>{{ breakdown() }}</b> e entra na sua
                 próxima fatura.
                 @if (budget(); as b) {
                   Você ainda pode gastar <b class="font-semibold" data-now-left>{{ b.left }}</b> de {{ b.cap }}
@@ -104,7 +105,7 @@ const BTN_CONFIRM = `${BTN} bg-emerald-700 hover:bg-emerald-800 text-white`;
             }
             @if (limit(); as lim) {
               @if (lim.reason === 'SPEND') {
-                <p class="text-sm text-fg-muted">A busca automática continua no dia marcado, sem custo.</p>
+                <p class="text-sm text-fg-muted">A busca automática continua no dia marcado.</p>
                 @if (isOwner()) {
                   <button
                     type="button"
@@ -172,7 +173,7 @@ const BTN_CONFIRM = `${BTN} bg-emerald-700 hover:bg-emerald-800 text-white`;
               [attr.aria-describedby]="limit() ? 'fine-lookup-now-lead' : null"
               [attr.aria-busy]="running() ? 'true' : null"
               (click)="run()"
-            >Buscar por {{ price() }}</button>
+            >Buscar · {{ price() }} por veículo</button>
           }
           @case ('running') {
             <button type="button" [class]="btnSecondary" data-now-close-running (click)="sheetRef.requestClose(true)">Fechar</button>
@@ -227,6 +228,8 @@ export class FineLookupNowSheet {
   protected readonly btnConfirm = BTN_CONFIRM;
 
   protected readonly price = computed(() => brlFromCents(this.priceCents()));
+  /** "R$ 5,36 por veículo × 1 veículo = R$ 5,36": nunca o preço solto. */
+  protected readonly breakdown = computed(() => perVehicleTotal(this.priceCents(), 1));
   protected readonly budget = computed(() => nowBudget(this.usage(), this.priceCents()));
   /** Passaria do limite, limite atingido, ou o 400 disse: "Buscar" desligado. */
   protected readonly limit = computed(() => nowLimit(this.budget(), this.limitHit(), this.price()));

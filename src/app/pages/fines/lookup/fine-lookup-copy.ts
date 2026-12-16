@@ -1,6 +1,7 @@
-import { brlFromCents } from '../../../utils/fine-display';
+import { estimateVehicles, frequencyPriceHint, vehiclesLabel } from './fine-lookup-pricing-copy';
 import { scheduleName } from './fine-lookup-schedule';
 import {
+  FineLookupEffectiveFrequency,
   FineLookupFrequency,
   FineLookupSettings,
   FineLookupUnavailableReason,
@@ -12,7 +13,8 @@ import {
  * dono ("Busca de multas", "Buscar agora", "Limite de gasto"), sem sigla.
  */
 
-export const FREQUENCY_NAME: Record<FineLookupFrequency, string> = {
+export const FREQUENCY_NAME: Record<FineLookupEffectiveFrequency, string> = {
+  NONE: 'Sem busca automática',
   MONTHLY: 'Mensal',
   BIWEEKLY: 'Quinzenal',
   WEEKLY: 'Semanal',
@@ -28,10 +30,13 @@ export const LOOKUP_DISABLED_NOTE =
 
 /** As 9 razões do billing viram 2 (FEAT-0617, critério 7). */
 export const PAID_NEEDS_CARD_NOTE =
-  'Quinzenal e semanal ficam disponíveis com a assinatura mensal no cartão em dia.';
-export const PAID_TRIAL_NOTE = 'No teste grátis, só o mensal.';
+  'A busca de multas fica disponível com a assinatura mensal no cartão em dia.';
+export const PAID_TRIAL_NOTE = 'No teste grátis ainda não há busca de multas.';
 
-export const AFTER_RETURN_NOTE = 'E mais uma busca uns 30 dias depois de cada devolução, sem custo.';
+/** Nota da opção que desliga a busca automática. */
+export const NONE_NOTE = 'Nenhuma cobrança automática a partir de agora';
+
+export const AFTER_RETURN_NOTE = 'Tem também a conferência uns 30 dias depois de cada devolução.';
 
 /** Frase de bloqueio das pagas e se ela leva à Assinatura. Gerente recebe `null` do backend. */
 export function paidBlockedNote(
@@ -42,24 +47,20 @@ export function paidBlockedNote(
   return { text: PAID_NEEDS_CARD_NOTE, toBilling: true };
 }
 
-/** Dica de cada opção: o total estimado do mês em reais quando há a contagem (FEAT-0616). */
+/** Dica de cada opção: preço por veículo e total da frota por mês (nunca o preço solto). */
 export function frequencyHint(
-  frequency: FineLookupFrequency,
+  frequency: FineLookupEffectiveFrequency,
   settings: FineLookupSettings,
-  rentedLastMonth: number | null,
 ): string {
-  if (frequency === 'MONTHLY') return 'Busca grátis, 1 vez por mês, nos carros alugados no mês';
-  const cents = settings.priceCents[frequency];
-  if (cents == null) return 'Extra por carro alugado no mês';
-  if (rentedLastMonth === null) return `${brlFromCents(cents)} por carro alugado no mês`;
-  return `Cerca de ${brlFromCents(cents * rentedLastMonth)} a mais por mês`;
+  if (frequency === 'NONE') return NONE_NOTE;
+  return frequencyPriceHint(settings, frequency);
 }
 
-/** "Conta feita com os 12 carros alugados em novembro." + a busca pós-devolução. */
-export function estimateNote(rentedLastMonth: number | null, lastMonthName: string): string {
-  if (rentedLastMonth === null) return AFTER_RETURN_NOTE;
-  const cars = rentedLastMonth === 1 ? '1 carro alugado' : `${rentedLastMonth} carros alugados`;
-  return `Conta feita com ${rentedLastMonth === 1 ? 'o' : 'os'} ${cars} em ${lastMonthName}. ${AFTER_RETURN_NOTE}`;
+/** Nota sob as opções: quantos veículos entram na conta. */
+export function estimateNote(settings: FineLookupSettings): string {
+  const n = estimateVehicles(settings);
+  if (n === null) return AFTER_RETURN_NOTE;
+  return `Conta feita com ${vehiclesLabel(n)}. ${AFTER_RETURN_NOTE}`;
 }
 
 /**
@@ -68,6 +69,7 @@ export function estimateNote(rentedLastMonth: number | null, lastMonthName: stri
  * agendada só confere o carro que rodou no mês (a regra `RAN_VEHICLES` do backend).
  */
 export function planTitle(settings: FineLookupSettings): string {
+  if (settings.effectiveFrequency === 'NONE') return 'Sem busca automática';
   return `${scheduleName(settings)}, nos carros alugados no mês`;
 }
 

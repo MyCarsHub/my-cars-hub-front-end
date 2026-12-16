@@ -220,7 +220,7 @@ export class FineLookupCarPickerSheet implements OnInit {
   protected readonly subtitle = computed(() =>
     this.platformPaid()
       ? 'Pago pela plataforma, não pela locadora.'
-      : `Escolha os carros. ${brlFromCents(this.priceCents())} por carro, na próxima fatura.`,
+      : `Escolha os carros. ${brlFromCents(this.priceCents())} por veículo, na próxima fatura.`,
   );
 
   private readonly rows = computed<CarRow[]>(() =>
