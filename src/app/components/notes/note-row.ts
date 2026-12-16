@@ -95,7 +95,7 @@ export class NoteRow {
     const n = this.note();
     if (!this.showLink() || !n.linkType || !n.linkId) return null;
     return {
-      label: this.links.labelOf()(n.linkType, n.linkId),
+      label: n.linkLabel || this.links.labelOf()(n.linkType, n.linkId),
       route: [NOTE_LINK_ROUTE[n.linkType], n.linkId],
     };
   });

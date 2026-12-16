@@ -33,9 +33,9 @@ function brDay(iso: string | null | undefined): string {
 }
 
 /**
- * Opções do vínculo de uma anotação (veículo, aluguel, vistoria, motorista, proprietário) e o
- * rótulo curto de cada uma ("ABC1D23", "Maria Souza"). A nota só traz `linkType` + `linkId`,
- * então o nome vem destas listas — um pedido por tipo, guardado até a troca de empresa.
+ * Opções do seletor de vínculo de uma anotação (veículo, aluguel, vistoria, motorista,
+ * proprietário). O chip usa o `linkLabel` da própria nota; estas listas só entram no seletor
+ * e como reserva quando a nota chega sem rótulo — um pedido por tipo, até a troca de empresa.
  *
  * Leitura à parte das listas das telas: os serviços de Veículos/Motoristas guardam a página
  * que está na tela, e usá-los aqui trocaria a página de quem está olhando.

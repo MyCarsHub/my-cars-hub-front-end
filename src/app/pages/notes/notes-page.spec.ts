@@ -106,16 +106,40 @@ describe('NotesPage', () => {
     });
   });
 
+  it('nota sem linkLabel (resposta antiga) cai na lista do tipo', async () => {
+    await render();
+    http.expectOne((r) => r.url === `${BASE}/calendar`).flush([]);
+    listRequest().flush({
+      content: [noteFixture({ linkType: 'VEHICLE', linkId: 'v-1', linkLabel: null })],
+      page: 0,
+      size: 50,
+      total: 1,
+    });
+    await settle();
+    expect(el.querySelector('[data-note-link]')?.textContent).toContain('Veículo');
+    http
+      .expectOne((r) => r.url === `${environment.apiUrl}/vehicles`)
+      .flush({ content: [{ id: 'v-1', plate: 'ABC1D23', brand: 'Fiat', model: 'Argo' }], page: 0, size: 100, total: 1 });
+    await settle();
+    expect(el.querySelector('[data-note-link]')?.textContent).toContain('ABC1D23');
+  });
+
   it('"Ver todas" de uma ficha filtra pelo vínculo, em todas as datas', async () => {
     await render({ vinculo: 'DRIVER', id: 'd-1' });
-    http.expectOne((r) => r.url === `${environment.apiUrl}/drivers`).flush({ content: [{ id: 'd-1', name: 'Maria Souza' }], page: 0, size: 100, total: 1 });
     http.expectOne((r) => r.url === `${BASE}/calendar`).flush([]);
     const req = listRequest();
     expect(req.request.params.get('linkType')).toBe('DRIVER');
     expect(req.request.params.get('linkId')).toBe('d-1');
     expect(req.request.params.has('from')).toBe(false);
-    req.flush({ content: [], page: 0, size: 100, total: 0 });
+    req.flush({
+      content: [noteFixture({ linkType: 'DRIVER', linkId: 'd-1', linkLabel: 'Maria Souza' })],
+      page: 0,
+      size: 100,
+      total: 1,
+    });
     await settle();
+    // O rótulo vem da nota: nenhuma lista de motoristas é pedida (o verify do afterEach prova).
     expect(el.querySelector('[data-notes-heading]')?.textContent).toContain('Motorista · Maria Souza');
+    expect(el.querySelector('[data-note-link]')?.textContent).toContain('Maria Souza');
   });
 });

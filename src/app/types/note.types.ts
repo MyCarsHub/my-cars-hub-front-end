@@ -19,6 +19,8 @@ export interface NoteDto {
   readonly dueDate: string | null;
   readonly linkType: NoteLinkType | null;
   readonly linkId: string | null;
+  /** Placa, nome, "ABC1D23 · Maria" — do servidor; `null` em resposta antiga ou sem vínculo. */
+  readonly linkLabel?: string | null;
   readonly createdAt: string;
   readonly modifiedAt: string | null;
   readonly doneAt: string | null;

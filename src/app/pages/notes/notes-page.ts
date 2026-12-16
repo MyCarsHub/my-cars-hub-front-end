@@ -152,7 +152,10 @@ export class NotesPage {
   protected readonly heading = computed(() => {
     if (this.query().trim()) return 'Resultados da busca';
     const e = this.entity();
-    if (e) return `${NOTE_LINK_LABEL[e.type]} · ${this.links.labelOf()(e.type, e.id)}`;
+    if (e) {
+      const fromServer = this.state.items().find((n) => n.linkId === e.id)?.linkLabel;
+      return `${NOTE_LINK_LABEL[e.type]} · ${fromServer || this.links.labelOf()(e.type, e.id)}`;
+    }
     return dayHeading(this.selectedDay(), this.today);
   });
   protected readonly countLine = computed(() => {
@@ -179,10 +182,7 @@ export class NotesPage {
     const params = this.route.snapshot.queryParamMap;
     const type = params.get('vinculo') as NoteLinkType | null;
     const id = params.get('id');
-    if (type && LINK_TYPES.includes(type) && id) {
-      this.entity.set({ type, id });
-      this.links.ensure(type);
-    }
+    if (type && LINK_TYPES.includes(type) && id) this.entity.set({ type, id });
     const day = params.get('dia');
     if (isDay(day)) this.selectedDay.set(day);
 
@@ -210,7 +210,8 @@ export class NotesPage {
         this.total.set(res.total);
         this.page.set(page);
         this.loading.set(false);
-        for (const t of new Set(res.content.map((n) => n.linkType))) if (t) this.links.ensure(t);
+        // Fallback só para nota sem `linkLabel` (resposta antiga): aí o chip busca a lista do tipo.
+        for (const n of res.content) if (n.linkType && !n.linkLabel) this.links.ensure(n.linkType);
       },
       error: (err: unknown) => {
         if (filters !== this.filters()) return;

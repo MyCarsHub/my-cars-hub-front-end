@@ -203,7 +203,7 @@ export class NoteDetailSheet implements OnInit {
     const n = this.current();
     if (!this.showLink() || !n.linkType || !n.linkId) return null;
     return {
-      label: `${NOTE_LINK_LABEL[n.linkType]} · ${this.links.labelOf()(n.linkType, n.linkId)}`,
+      label: `${NOTE_LINK_LABEL[n.linkType]} · ${n.linkLabel || this.links.labelOf()(n.linkType, n.linkId)}`,
       route: [NOTE_LINK_ROUTE[n.linkType], n.linkId],
     };
   });
@@ -215,7 +215,8 @@ export class NoteDetailSheet implements OnInit {
 
   ngOnInit(): void {
     const n = this.note();
-    if (n.linkType) this.links.ensure(n.linkType);
+    // Só sem o rótulo do servidor a folha busca a lista do tipo (resposta antiga).
+    if (n.linkType && !n.linkLabel) this.links.ensure(n.linkType);
     this.loadHistory();
   }
 
