@@ -28,8 +28,8 @@ export type FineLookupUnavailableReason =
   | 'NOT_LINKED';
 
 export interface FineLookupSettings {
-  /** A escolhida e gravada. */
-  frequency: FineLookupFrequency;
+  /** A escolhida e gravada (`NONE` = desligada). */
+  frequency: FineLookupEffectiveFrequency;
   /** A que o job aplica hoje: a escolhida, ou `NONE` quando não há busca automática. */
   effectiveFrequency: FineLookupEffectiveFrequency;
   /** Teto mensal da consulta avulsa, em centavos. */
@@ -62,7 +62,7 @@ export interface FineLookupSettings {
  * pede vai preenchido e o outro `null`; faltando, o backend devolve 400 com a frase em pt-BR.
  */
 export interface FineLookupSettingsUpdate {
-  frequency: FineLookupFrequency;
+  frequency: FineLookupEffectiveFrequency;
   manualCapCents: number;
   dayOfMonth: number | null;
   weekday: number | null;

@@ -1,6 +1,7 @@
 import { estimateVehicles, frequencyPriceHint, vehiclesLabel } from './fine-lookup-pricing-copy';
 import { scheduleName } from './fine-lookup-schedule';
 import {
+  FineLookupEffectiveFrequency,
   FineLookupFrequency,
   FineLookupSettings,
   FineLookupUnavailableReason,
@@ -12,7 +13,8 @@ import {
  * dono ("Busca de multas", "Buscar agora", "Limite de gasto"), sem sigla.
  */
 
-export const FREQUENCY_NAME: Record<FineLookupFrequency, string> = {
+export const FREQUENCY_NAME: Record<FineLookupEffectiveFrequency, string> = {
+  NONE: 'Sem busca automática',
   MONTHLY: 'Mensal',
   BIWEEKLY: 'Quinzenal',
   WEEKLY: 'Semanal',
@@ -31,6 +33,9 @@ export const PAID_NEEDS_CARD_NOTE =
   'A busca de multas fica disponível com a assinatura mensal no cartão em dia.';
 export const PAID_TRIAL_NOTE = 'No teste grátis ainda não há busca de multas.';
 
+/** Nota da opção que desliga a busca automática. */
+export const NONE_NOTE = 'Nenhuma cobrança automática a partir de agora';
+
 export const AFTER_RETURN_NOTE = 'Tem também a conferência uns 30 dias depois de cada devolução.';
 
 /** Frase de bloqueio das pagas e se ela leva à Assinatura. Gerente recebe `null` do backend. */
@@ -43,7 +48,11 @@ export function paidBlockedNote(
 }
 
 /** Dica de cada opção: preço por veículo e total da frota por mês (nunca o preço solto). */
-export function frequencyHint(frequency: FineLookupFrequency, settings: FineLookupSettings): string {
+export function frequencyHint(
+  frequency: FineLookupEffectiveFrequency,
+  settings: FineLookupSettings,
+): string {
+  if (frequency === 'NONE') return NONE_NOTE;
   return frequencyPriceHint(settings, frequency);
 }
 

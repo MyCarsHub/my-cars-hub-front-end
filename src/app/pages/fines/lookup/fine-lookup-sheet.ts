@@ -19,7 +19,7 @@ import { FineLookupSettingsService } from '../../../services/fine-lookup-setting
 import {
   FINES_LOOKUP_DISABLED,
   FINES_PAID_FREQUENCY_UNAVAILABLE,
-  FineLookupFrequency,
+  FineLookupEffectiveFrequency,
   FineLookupSettings,
 } from '../../../types/fine-lookup-settings.types';
 import { FineLookupUsage } from '../../../types/fine-lookup.types';
@@ -29,6 +29,7 @@ import { FineLookupCapField } from './fine-lookup-cap-field';
 import { FineLookupMonthUsage } from './fine-lookup-month-usage';
 import { scheduleDefaults, schedulePayload } from './fine-lookup-schedule';
 import { FineLookupSchedulePicker } from './fine-lookup-schedule-picker';
+import type { FineLookupFrequency } from '../../../types/fine-lookup-settings.types';
 import { FineLookupConfirmSheet } from './fine-lookup-confirm-sheet';
 import {
   FREQUENCY_NAME,
@@ -40,13 +41,13 @@ import {
 } from './fine-lookup-copy';
 
 interface FrequencyOption {
-  readonly value: FineLookupFrequency;
+  readonly value: FineLookupEffectiveFrequency;
   readonly label: string;
   readonly hint: string;
   readonly disabled: boolean;
 }
 
-const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
+const ORDER: readonly FineLookupEffectiveFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY', 'NONE'];
 
 /**
  * "Configurar a busca de multas" (canvas "Multas: redesenho (15/12)", `MultRedConfigurar`):
@@ -113,7 +114,7 @@ const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
                   <span class="block text-sm text-fg-subtle mt-0.5">{{ opt.hint }}</span>
                 </span>
               </label>
-              @if (selected) {
+              @if (selected && opt.value !== 'NONE') {
                 <app-fine-lookup-schedule-picker
                   [frequency]="opt.value"
                   [day]="day()"
@@ -196,7 +197,7 @@ const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
           class="min-h-[44px] px-5 py-2 rounded-xl bg-primary-500 hover:bg-primary-600 text-white
                  text-sm font-semibold disabled:opacity-60
                  focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-          [disabled]="saving() || paidBlocked()"
+          [disabled]="saving() || (paidBlocked() && choice() !== 'NONE')"
           [attr.aria-busy]="saving() ? 'true' : null"
           (click)="save()"
         >
@@ -207,7 +208,7 @@ const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
     @if (confirming()) {
       <app-fine-lookup-confirm-sheet
         [settings]="current()"
-        [frequency]="choice()"
+        [frequency]="confirmFrequency()"
         [busy]="saving()"
         (confirmed)="persist()"
         (closed)="cancelConfirm()"
@@ -239,7 +240,7 @@ export class FineLookupSheet implements OnInit {
   private readonly latest = signal<FineLookupSettings | null>(null);
   protected readonly current = computed(() => this.latest() ?? this.settings());
 
-  private readonly picked = signal<FineLookupFrequency | null>(null);
+  private readonly picked = signal<FineLookupEffectiveFrequency | null>(null);
   private readonly pickedDay = signal<number | null>(null);
   private readonly pickedWeekday = signal<number | null>(null);
 
@@ -265,10 +266,11 @@ export class FineLookupSheet implements OnInit {
   });
 
   /** Com as pagas apagadas, a escolha que vale é o mensal: é o que o job aplica. */
-  protected readonly choice = computed<FineLookupFrequency>(() => {
+  protected readonly choice = computed<FineLookupEffectiveFrequency>(() => {
     const picked = this.picked();
     if (picked) return picked;
-    return this.current().frequency;
+    const s = this.current();
+    return s.effectiveFrequency === 'NONE' ? 'NONE' : s.frequency;
   });
 
   /** O "quando" gravado, ou a seleção padrão quando o servidor ainda não tem o campo. */
@@ -291,7 +293,7 @@ export class FineLookupSheet implements OnInit {
       value,
       label: FREQUENCY_NAME[value],
       hint: frequencyHint(value, s),
-      disabled: blocked,
+      disabled: blocked && value !== 'NONE',
     }));
   });
 
@@ -309,16 +311,25 @@ export class FineLookupSheet implements OnInit {
    * Ligar ou trocar a frequência cobra por veículo: a folha pede a confirmação antes de gravar.
    * Só mudar o dia ou o limite, com a mesma frequência ativa, grava direto.
    */
-  protected readonly needsConfirm = computed(() => this.choice() !== this.current().effectiveFrequency);
+  protected readonly needsConfirm = computed(() => {
+    const choice = this.choice();
+    return choice !== 'NONE' && choice !== this.current().effectiveFrequency;
+  });
 
   protected readonly confirming = signal(false);
+
+  /** A confirmação só abre para uma frequência paga. */
+  protected readonly confirmFrequency = computed<FineLookupFrequency>(() => {
+    const c = this.choice();
+    return c === 'NONE' ? 'MONTHLY' : c;
+  });
 
   protected openUsage(): void {
     this.usageRequested.emit();
     this.sheet().requestClose();
   }
 
-  protected choose(value: FineLookupFrequency): void {
+  protected choose(value: FineLookupEffectiveFrequency): void {
     this.picked.set(value);
     this.frequencyError.set(null);
     this.scheduleError.set(null);

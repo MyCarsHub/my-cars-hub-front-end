@@ -89,10 +89,11 @@ export function scheduleDefaults(settings: FineLookupSettings): { day: number; w
 
 /** O PUT leva só o campo que a frequência pede; o outro vai `null`. */
 export function schedulePayload(
-  frequency: FineLookupFrequency,
+  frequency: FineLookupFrequency | 'NONE',
   day: number,
   weekday: number,
 ): { dayOfMonth: number | null; weekday: number | null } {
+  if (frequency === 'NONE') return { dayOfMonth: null, weekday: null };
   return frequency === 'MONTHLY'
     ? { dayOfMonth: day, weekday: null }
     : { dayOfMonth: null, weekday };

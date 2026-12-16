@@ -135,10 +135,26 @@ describe('FineLookupSheet', () => {
   });
 
   it('sem busca automática (NONE): ligar o mensal pede a confirmação', () => {
-    const { el, saveOnly } = render(lookupSettings({ effectiveFrequency: 'NONE' }));
+    const { fixture, el, radio, saveOnly } = render(lookupSettings({ effectiveFrequency: 'NONE' }));
+    expect(radio('NONE').checked).toBe(true);
+    radio('MONTHLY').click();
+    fixture.detectChanges();
     saveOnly();
     expect(update).not.toHaveBeenCalled();
     expect(el.querySelector('[data-confirm-total]')?.textContent).toMatch(/R\$\s64,32/);
+  });
+
+  it('Sem busca automática: nota de sem cobrança, grava NONE direto, sem confirmação', () => {
+    const { fixture, el, radio, saveOnly } = render();
+    expect(el.querySelector('[data-frequency-option="NONE"]')?.textContent).toContain(
+      'Nenhuma cobrança automática a partir de agora',
+    );
+    radio('NONE').click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-schedule-picker]')).toBeNull();
+    saveOnly();
+    expect(el.querySelector('[data-confirm-activate]')).toBeNull();
+    expect(update).toHaveBeenCalledWith({ frequency: 'NONE', manualCapCents: 5000, dayOfMonth: null, weekday: null });
   });
 
   it('limite acima do máximo não sai do cliente; a frase fica no campo', () => {
