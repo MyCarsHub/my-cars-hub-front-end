@@ -33,6 +33,16 @@ export interface FineLookupRun {
   finesCreated: number;
   /** Centavos cobrados; `null` = não cobrada. */
   billedCents: number | null;
+  /** Fontes que não responderam nesta busca; a próxima tenta de novo. Vazio = todas responderam. */
+  failedSources?: string[];
+  /** Total por órgão que a base estadual declara e que a lista de multas ainda não traz. */
+  unlistedFines?: FineLookupUnlisted[];
+}
+
+/** Multa "não listada": só o valor por órgão, sem auto. */
+export interface FineLookupUnlisted {
+  agency: string;
+  amountCents: number;
 }
 
 /** Uso do mês da empresa (`FineLookupUsageDto`). */

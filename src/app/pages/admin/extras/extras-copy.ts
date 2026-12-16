@@ -21,6 +21,7 @@ export interface ChipView {
 }
 
 const KIND_LABEL: Record<string, string> = {
+  FINES_FREQUENCY_MONTHLY: 'Multas mensal',
   FINES_FREQUENCY_BIWEEKLY: 'Multas quinzenal',
   FINES_FREQUENCY_WEEKLY: 'Multas semanal',
   FINES_MANUAL_LOOKUP: 'Consulta de multa avulsa',
@@ -247,7 +248,7 @@ export function resolutionMessage(res: ExtraChargeResolution): string {
 }
 
 export type StatusFilter = 'ALL' | 'FAILED' | 'POSTED';
-export type KindFilter = 'ALL' | 'FINES_FREQUENCY_BIWEEKLY' | 'FINES_FREQUENCY_WEEKLY' | 'FINES_MANUAL_LOOKUP';
+export type KindFilter = 'ALL' | 'FINES_FREQUENCY_MONTHLY' | 'FINES_FREQUENCY_BIWEEKLY' | 'FINES_FREQUENCY_WEEKLY' | 'FINES_MANUAL_LOOKUP';
 
 export const STATUS_OPTIONS: readonly FilterChipOption<StatusFilter>[] = [
   { value: 'ALL', label: 'Todas' },
@@ -257,6 +258,7 @@ export const STATUS_OPTIONS: readonly FilterChipOption<StatusFilter>[] = [
 
 export const KIND_OPTIONS: readonly FilterChipOption<KindFilter>[] = [
   { value: 'ALL', label: 'Todos' },
+  { value: 'FINES_FREQUENCY_MONTHLY', label: 'Multas mensal' },
   { value: 'FINES_FREQUENCY_WEEKLY', label: 'Multas semanal' },
   { value: 'FINES_FREQUENCY_BIWEEKLY', label: 'Multas quinzenal' },
   { value: 'FINES_MANUAL_LOOKUP', label: 'Consulta avulsa' },

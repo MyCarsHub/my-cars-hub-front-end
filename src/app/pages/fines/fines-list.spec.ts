@@ -345,7 +345,7 @@ describe('FinesList — menu de ações', () => {
     const host = fixture.nativeElement as HTMLElement;
     const column = host.querySelector('app-fines-kpis')!.parentElement!;
     const order = Array.from(column.children).map((c) => c.tagName.toLowerCase());
-    expect(order).toEqual(['app-fines-kpis', 'app-fine-lookup-card', 'section']);
+    expect(order).toEqual(['app-fines-kpis', 'app-fine-lookup-card', 'app-fine-unlisted-card', 'section']);
     // O resumo falhou neste teste: os tiles ficam em "—" e a lista segue.
     expect(host.querySelector('[data-kpi="open"]')?.textContent).toContain('—');
     expect(host.querySelectorAll('[data-fine-card]').length).toBe(1);

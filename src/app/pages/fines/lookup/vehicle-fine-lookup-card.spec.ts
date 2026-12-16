@@ -83,7 +83,7 @@ describe('VehicleFineLookupCard', () => {
       'Última conferência: 02/12 · Nenhuma multa nova · Próxima: 02/01',
     );
     const now = el.querySelector('button[data-vehicle-lookup-now]');
-    expect(now?.textContent?.trim()).toMatch(/^Buscar agora · R\$\s3,90$/);
+    expect(now?.textContent?.trim()).toMatch(/^Buscar agora · R\$\s3,90 por veículo$/);
     expect(now?.getAttribute('aria-haspopup')).toBe('dialog');
     expect(now?.className).toContain('bg-emerald-700');
     expect(now?.className).toContain('min-h-[44px]');
@@ -120,12 +120,12 @@ describe('VehicleFineLookupCard', () => {
     expect(el.textContent).toContain('Buscar multas do RTA2C81 agora?');
     expect(el.textContent).toContain('Multas do sistema nacional. Leva até 1 minuto.');
     expect(el.querySelector('[data-now-lead]')?.textContent?.replace(/\s+/g, ' ').trim()).toMatch(
-      /^Esta busca custa R\$\s3,90 e entra na sua próxima fatura\. Você ainda pode gastar R\$\s38,30 de R\$\s50,00 este mês\.$/,
+      /^Esta busca custa R\$\s3,90 por veículo × 1 veículo = R\$\s3,90 e entra na sua próxima fatura\. Você ainda pode gastar R\$\s38,30 de R\$\s50,00 este mês\.$/,
     );
     expect(el.querySelector('[data-now-spent]')?.textContent).toMatch(/R\$\s11,70 de R\$\s50,00/);
     expect(el.textContent).toContain('Buscar agora em dezembro');
     expect(el.textContent).toContain('Só cobra se a busca responder.');
-    expect(el.querySelector('[data-now-run]')?.textContent).toMatch(/Buscar por R\$\s3,90/);
+    expect(el.querySelector('[data-now-run]')?.textContent).toMatch(/Buscar · R\$\s3,90 por veículo/);
     // Canvas 15/12: confirmar a busca é verde, como o botão que a abriu.
     expect(el.querySelector('[data-now-run]')?.className).toContain('bg-emerald-700');
   });
