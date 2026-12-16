@@ -6,13 +6,14 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { PageCard } from '../../components/core/page-card/page-card';
+import { SegmentedToggle } from '../../components/segmented-toggle/segmented-toggle';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { clearServerErrors } from '../../services/api-error';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnersService } from '../../services/owners.service';
-import { Owner, OwnerFeeType, OwnerRequest } from '../../types/owner.types';
+import { Owner, OwnerRequest, PayoutFrequency } from '../../types/owner.types';
 import {
   applyMaskedDocumentInput,
   maskCnpj,
@@ -20,7 +21,14 @@ import {
   normalizeDocument,
 } from '../../utils/document-mask';
 import { applyMaskedPhoneInput, normalizePhone } from '../../utils/phone-mask';
-import { parsePercent, percentText } from '../../utils/owners-view';
+import {
+  PAYOUT_FREQUENCY_OPTIONS,
+  feeTypeForSave,
+  isFixedFee,
+  parsePercent,
+  percentText,
+  periodWord,
+} from '../../utils/owners-view';
 import { formatPtBrMoney } from '../../utils/ptbr-number';
 import { isValidCnpj } from '../../utils/validators/cnpj.validator';
 import { isValidCpf } from '../../utils/validators/cpf.validator';
@@ -36,7 +44,15 @@ export const OWNER_CONSENT_TEXT =
 @Component({
   selector: 'app-owner-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, DefaultPageLayout, PageCard, AlertBanner, FormField, FieldControl],
+  imports: [
+    ReactiveFormsModule,
+    DefaultPageLayout,
+    PageCard,
+    AlertBanner,
+    FormField,
+    FieldControl,
+    SegmentedToggle,
+  ],
   templateUrl: './owner-form.html',
 })
 export class OwnerForm implements OnInit {
@@ -64,20 +80,32 @@ export class OwnerForm implements OnInit {
     phone: ['', [Validators.required]],
     email: ['', [Validators.email, Validators.maxLength(180)]],
     pixKey: ['', [Validators.maxLength(140)]],
-    feeType: ['PERCENT' as OwnerFeeType],
+    /** Só porcentagem ou valor fixo; o tipo enviado é decidido ao salvar. */
+    feeKind: ['PERCENT' as 'PERCENT' | 'FIXED'],
+    payoutFrequency: ['MONTHLY' as PayoutFrequency],
+    administratorName: ['', [Validators.maxLength(120)]],
     fee: [''],
     consent: [false],
   });
 
-  private readonly feeTypeValue = toSignal(this.form.controls.feeType.valueChanges, {
-    initialValue: this.form.controls.feeType.value,
+  private readonly feeKindValue = toSignal(this.form.controls.feeKind.valueChanges, {
+    initialValue: this.form.controls.feeKind.value,
   });
-  protected readonly isPercent = computed(() => this.feeTypeValue() === 'PERCENT');
+  protected readonly frequency = toSignal(this.form.controls.payoutFrequency.valueChanges, {
+    initialValue: this.form.controls.payoutFrequency.value,
+  });
+  protected readonly frequencyOptions = PAYOUT_FREQUENCY_OPTIONS.map((o) => ({
+    ...o,
+    activeBackground: 'var(--color-primary-500)',
+  }));
+  protected readonly isPercent = computed(() => this.feeKindValue() === 'PERCENT');
+  protected readonly fixedPeriodLabel = computed(() => `Por carro, ${periodWord(this.frequency())}`);
 
   protected readonly nameMessages = { required: 'Informe o nome completo.' };
   protected readonly cpfMessages = { cpf: 'CPF inválido. Confira os 11 números.' };
   protected readonly cnpjMessages = { cnpj: 'CNPJ inválido. Confira os 14 números.' };
   protected readonly phoneMessages = { required: 'Informe o telefone.', phone: 'Telefone com DDD, só números.' };
+  protected readonly adminMessages = { maxlength: 'Use até 120 caracteres.' };
   protected readonly emailMessages = { email: 'E-mail inválido.' };
   protected readonly pixMessages = { required: 'Informe a chave Pix.' };
   protected readonly feeMessages = {
@@ -97,11 +125,13 @@ export class OwnerForm implements OnInit {
           fullName: owner.fullName,
           phone: owner.phone ?? '',
           email: owner.email ?? '',
-          feeType: owner.feeType ?? 'PERCENT',
+          feeKind: isFixedFee(owner.feeType) ? 'FIXED' : 'PERCENT',
+          payoutFrequency: owner.payoutFrequency ?? 'MONTHLY',
+          administratorName: owner.administratorName ?? '',
           fee:
             owner.feeValue == null
               ? ''
-              : owner.feeType === 'FIXED_PER_CAR_PER_MONTH'
+              : isFixedFee(owner.feeType)
                 ? formatPtBrMoney(owner.feeValue)
                 : percentText(owner.feeValue),
           consent: owner.consentAt != null,
@@ -116,6 +146,10 @@ export class OwnerForm implements OnInit {
     });
   }
 
+  protected pickFrequency(freq: PayoutFrequency): void {
+    this.form.controls.payoutFrequency.setValue(freq);
+  }
+
   protected onCpfInput(event: Event): void {
     applyMaskedDocumentInput(event, this.form.controls.cpf, maskCpf);
   }
@@ -128,8 +162,8 @@ export class OwnerForm implements OnInit {
     applyMaskedPhoneInput(event, this.form.controls.phone);
   }
 
-  protected pickFeeType(type: OwnerFeeType): void {
-    this.form.controls.feeType.setValue(type);
+  protected pickFeeKind(kind: 'PERCENT' | 'FIXED'): void {
+    this.form.controls.feeKind.setValue(kind);
     this.form.controls.fee.setErrors(null);
   }
 
@@ -181,8 +215,10 @@ export class OwnerForm implements OnInit {
       phone: checked.phone,
       email: raw.email.trim() || null,
       pixKey: raw.pixKey.trim() || null,
-      feeType: raw.feeType,
+      feeType: feeTypeForSave(raw.feeKind === 'FIXED'),
       feeValue: checked.feeValue,
+      payoutFrequency: raw.payoutFrequency,
+      administratorName: raw.administratorName.trim() || null,
       consent: true,
     };
     this.saving.set(true);

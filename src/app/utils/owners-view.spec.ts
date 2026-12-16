@@ -7,6 +7,8 @@ import {
   feeLabel,
   feeLine,
   feeKpi,
+  feeTypeForSave,
+  payoutFrequencyLabel,
   filterOwners,
   paidLast12,
   payoutTotals,
@@ -32,6 +34,8 @@ function owner(id: string, name: string, extra: Partial<Owner> = {}): Owner {
     pixKeyMasked: 'a***@exemplo.com',
     feeType: 'PERCENT',
     feeValue: 1500,
+    payoutFrequency: 'MONTHLY',
+    administratorName: null,
     consentAt: '2026-03-02T10:00:00',
     vehicleCount: 3,
     complete: true,
@@ -72,6 +76,17 @@ describe('owners-view', () => {
     expect(feeLabel('PERCENT', 1500)).toBe('15% do aluguel');
     expect(feeLabel('FIXED_PER_CAR_PER_MONTH', 35000)).toBe('R$\u00a0350,00 por carro, por mês');
     expect(feeLabel(null, null)).toBe('Ainda não informada');
+  });
+
+  it('feeLabel segue a frequência na taxa fixa nova; a legada fica por mês', () => {
+    expect(feeLabel('FIXED_PER_CAR_PER_PERIOD', 5000, 'WEEKLY')).toBe('R$\u00a050,00 por carro, por semana');
+    expect(feeLabel('FIXED_PER_CAR_PER_PERIOD', 5000, 'BIWEEKLY')).toBe('R$\u00a050,00 por carro, por quinzena');
+    expect(feeLabel('FIXED_PER_CAR_PER_PERIOD', 5000, 'MONTHLY')).toBe('R$\u00a050,00 por carro, por mês');
+    expect(feeLabel('FIXED_PER_CAR_PER_MONTH', 5000, 'WEEKLY')).toBe('R$\u00a050,00 por carro, por mês');
+    expect(feeKpi('FIXED_PER_CAR_PER_PERIOD', 5000, 'BIWEEKLY').detail).toBe('por carro, por quinzena');
+    expect(feeTypeForSave(true)).toBe('FIXED_PER_CAR_PER_PERIOD');
+    expect(feeTypeForSave(false)).toBe('PERCENT');
+    expect(payoutFrequencyLabel('BIWEEKLY')).toBe('Quinzenal');
   });
 
   it('payoutChip: âmbar A repassar, verde Repassado', () => {
