@@ -247,7 +247,7 @@ describe('FineLookupCard — Buscar agora em lote', () => {
       openPicker();
       expect(el.textContent).toContain('Buscar agora');
       expect(text(el.querySelector('app-bottom-sheet'))).toMatch(
-        /R\$\s3,90 por carro, na próxima fatura\./,
+        /R\$\s3,90 por veículo, na próxima fatura\./,
       );
       const rows = Array.from(el.querySelectorAll('[data-car]')).map((r) =>
         r.getAttribute('data-car'),
@@ -405,12 +405,13 @@ describe('FineLookupCard — Buscar agora em lote', () => {
       expect(q('[data-batch-confirm]')!.getAttribute('data-batch-mode')).toBe('ok');
       expect(el.textContent).toContain('Buscar multas de 2 carros?');
       expect(text(q('[data-batch-total]'))).toMatch(/^R\$\s7,80$/);
+      expect(text(q('[data-batch-breakdown]'))).toMatch(/^R\$\s3,90 por veículo × 2 veículos = R\$\s7,80$/);
       // 50,00 - 11,70 - 7,80
       expect(text(q('[data-batch-line]'))).toMatch(/^Sobra R\$\s30,50 do seu limite este mês$/);
       expect(text(q('[data-batch-cancel]'))).toBe('Voltar e mudar os carros');
       const cars = Array.from(el.querySelectorAll('[data-batch-car]')).map((li) => li.getAttribute('data-batch-car'));
       expect(cars).toEqual(['v-1', 'v-5']);
-      expect(text(q('[data-batch-car="v-1"]'))).toMatch(/R\$\s3,90$/);
+      expect(text(q('[data-batch-car="v-1"]'))).toMatch(/R\$\s3,90 por veículo$/);
       // Canvas 15/12: o botão que confirma a busca é verde, como o "Buscar agora" do cartão.
       expect(q('[data-batch-run]')!.className).toContain('bg-emerald-700');
       expect(q('[data-batch-run]')!.className).not.toContain('bg-primary');

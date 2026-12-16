@@ -75,7 +75,7 @@ export function nowLimit(
     return {
       reason: 'SPEND',
       near: true,
-      text: `Esta busca custa ${price}, e só sobram ${budget.left} dos ${budget.cap} de ${budget.month}.`,
+      text: `Esta busca custa ${price} por veículo, e só sobram ${budget.left} dos ${budget.cap} de ${budget.month}.`,
       backOn,
     };
   }

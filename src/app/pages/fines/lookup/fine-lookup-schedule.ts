@@ -142,6 +142,7 @@ function nextText(frequency: FineLookupFrequency, nextRunDate: string | null): s
  */
 export function scheduleName(settings: FineLookupSettings): string {
   const f = settings.effectiveFrequency;
+  if (f === 'NONE') return 'Sem busca automática';
   const own = f === settings.frequency;
   const day = own ? (settings.dayOfMonth ?? null) : null;
   const weekday = own ? (settings.weekday ?? null) : null;

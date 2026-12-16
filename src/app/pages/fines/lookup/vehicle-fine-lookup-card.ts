@@ -98,7 +98,7 @@ const BLOCKED_TEXT: Record<string, string> = {
               aria-haspopup="dialog"
               [class]="nowButton"
               (click)="sheetOpen.set(true)"
-            >Buscar agora · {{ price() }}</button>
+            >Buscar agora · {{ price() }} por veículo</button>
           }
         }
       </app-fine-lookup-row-card>

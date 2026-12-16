@@ -14,8 +14,9 @@ import { displayPlanName, formatCents } from './billing-format';
  * texto de tela aqui. Funções puras, sem estado: a página e o card leem as mesmas contas.
  */
 
-/** Extras pagos: consulta de multas automática (quinzenal/semanal) e avulsa. */
+/** Extras pagos: consulta de multas automática (mensal/quinzenal/semanal) e avulsa. */
 const EXTRA_KINDS: ReadonlySet<ChargeLineKind> = new Set([
+  'FINES_FREQUENCY_MONTHLY',
   'FINES_FREQUENCY_BIWEEKLY',
   'FINES_FREQUENCY_WEEKLY',
   'FINES_MANUAL_LOOKUP',
@@ -43,6 +44,7 @@ export interface ChargeTotal {
 
 /** Substantivos de cada extra, no singular e no plural: o card e a folha da fatura falam igual. */
 export const KIND_NOUNS: Readonly<Record<string, [string, string]>> = {
+  FINES_FREQUENCY_MONTHLY: ['carro conferido', 'carros conferidos'],
   FINES_FREQUENCY_BIWEEKLY: ['carro conferido', 'carros conferidos'],
   FINES_FREQUENCY_WEEKLY: ['carro conferido', 'carros conferidos'],
   FINES_MANUAL_LOOKUP: ['consulta', 'consultas'],
@@ -143,11 +145,12 @@ function rowOf(line: ChargeLine, sum: BillingSummary): ChargeRow {
         tone: line.amountCents === 0 ? 'free' : null,
       };
     }
+    case 'FINES_FREQUENCY_MONTHLY':
     case 'FINES_FREQUENCY_BIWEEKLY':
     case 'FINES_FREQUENCY_WEEKLY':
       return {
         ...base,
-        title: `Multas automáticas · ${line.kind === 'FINES_FREQUENCY_WEEKLY' ? 'Semanal' : 'Quinzenal'}`,
+        title: `Multas automáticas · ${fineFrequencyName(line.kind)}`,
         sub: times(line.kind, line.quantity, line.unitCents),
         link: '/multas',
       };
@@ -255,6 +258,12 @@ export function heroBreakdown(sum: BillingSummary | null): string | null {
   return parts.join(' ');
 }
 
+/** Nome da frequência da linha de multas automáticas. */
+function fineFrequencyName(kind: ChargeLineKind): string {
+  if (kind === 'FINES_FREQUENCY_WEEKLY') return 'Semanal';
+  return kind === 'FINES_FREQUENCY_MONTHLY' ? 'Mensal' : 'Quinzenal';
+}
+
 /** "Plano + multas quinzenal + 1 avulsa": a coluna Itens da tabela de faturas. */
 export function invoiceItemsSummary(
   lines: readonly BillingInvoiceLine[] | undefined,
@@ -264,6 +273,8 @@ export function invoiceItemsSummary(
     switch (line.kind) {
       case 'PLAN':
         return 'plano';
+      case 'FINES_FREQUENCY_MONTHLY':
+        return 'multas mensal';
       case 'FINES_FREQUENCY_BIWEEKLY':
         return 'multas quinzenal';
       case 'FINES_FREQUENCY_WEEKLY':

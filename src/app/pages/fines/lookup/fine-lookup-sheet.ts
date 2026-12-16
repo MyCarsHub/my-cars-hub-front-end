@@ -16,7 +16,6 @@ import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet'
 import { parseApiError } from '../../../services/api-error';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { FineLookupSettingsService } from '../../../services/fine-lookup-settings.service';
-import { rentedLastMonth } from '../../../types/fine-lookup-pending-fields';
 import {
   FINES_LOOKUP_DISABLED,
   FINES_PAID_FREQUENCY_UNAVAILABLE,
@@ -30,7 +29,7 @@ import { FineLookupCapField } from './fine-lookup-cap-field';
 import { FineLookupMonthUsage } from './fine-lookup-month-usage';
 import { scheduleDefaults, schedulePayload } from './fine-lookup-schedule';
 import { FineLookupSchedulePicker } from './fine-lookup-schedule-picker';
-import { previousMonthName } from './fine-lookup-usage-copy';
+import { FineLookupConfirmSheet } from './fine-lookup-confirm-sheet';
 import {
   FREQUENCY_NAME,
   LOOKUP_DISABLED_NOTE,
@@ -66,7 +65,7 @@ const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
 @Component({
   selector: 'app-fine-lookup-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, RouterLink, FineLookupCapField, FineLookupMonthUsage, FineLookupSchedulePicker],
+  imports: [BottomSheet, RouterLink, FineLookupConfirmSheet, FineLookupCapField, FineLookupMonthUsage, FineLookupSchedulePicker],
   template: `
     <app-bottom-sheet
       #sheetRef
@@ -142,11 +141,6 @@ const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
               }
             </div>
           }
-          @if (replacesPaid()) {
-            <p class="mt-2 text-sm text-fg-body" role="status" data-replaces-paid>
-              Ao salvar, a frequência volta para Mensal.
-            </p>
-          }
           @if (frequencyError(); as err) {
             <p class="mt-2 text-sm text-red-700 dark:text-red-300" role="alert" data-frequency-error>
               {{ err }}
@@ -202,7 +196,7 @@ const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
           class="min-h-[44px] px-5 py-2 rounded-xl bg-primary-500 hover:bg-primary-600 text-white
                  text-sm font-semibold disabled:opacity-60
                  focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-          [disabled]="saving()"
+          [disabled]="saving() || paidBlocked()"
           [attr.aria-busy]="saving() ? 'true' : null"
           (click)="save()"
         >
@@ -210,6 +204,15 @@ const ORDER: readonly FineLookupFrequency[] = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'];
         </button>
       </div>
     </app-bottom-sheet>
+    @if (confirming()) {
+      <app-fine-lookup-confirm-sheet
+        [settings]="current()"
+        [frequency]="choice()"
+        [busy]="saving()"
+        (confirmed)="persist()"
+        (closed)="cancelConfirm()"
+      />
+    }
   `,
 })
 export class FineLookupSheet implements OnInit {
@@ -265,11 +268,8 @@ export class FineLookupSheet implements OnInit {
   protected readonly choice = computed<FineLookupFrequency>(() => {
     const picked = this.picked();
     if (picked) return picked;
-    const s = this.current();
-    return this.paidBlocked() ? 'MONTHLY' : s.frequency;
+    return this.current().frequency;
   });
-
-  private readonly rented = computed(() => rentedLastMonth(this.current()));
 
   /** O "quando" gravado, ou a seleção padrão quando o servidor ainda não tem o campo. */
   private readonly savedSchedule = computed(() => scheduleDefaults(this.current()));
@@ -287,16 +287,15 @@ export class FineLookupSheet implements OnInit {
   protected readonly options = computed<FrequencyOption[]>(() => {
     const s = this.current();
     const blocked = this.paidBlocked();
-    const rented = this.rented();
     return ORDER.map((value) => ({
       value,
       label: FREQUENCY_NAME[value],
-      hint: frequencyHint(value, s, rented),
-      disabled: value !== 'MONTHLY' && blocked,
+      hint: frequencyHint(value, s),
+      disabled: blocked,
     }));
   });
 
-  protected readonly estimate = computed(() => estimateNote(this.rented(), lastMonthName()));
+  protected readonly estimate = computed(() => estimateNote(this.current()));
 
   /** Por que as pagas estão apagadas: busca desligada vence o motivo do billing. */
   protected readonly blocked = computed(() => {
@@ -307,12 +306,12 @@ export class FineLookupSheet implements OnInit {
   });
 
   /**
-   * A gravada é paga, as pagas estão apagadas e a escolha que vai no PUT é Mensal: salvar
-   * troca a escolha de vez (o backend recusa a paga mesmo sem mudança). A folha avisa antes.
+   * Ligar ou trocar a frequência cobra por veículo: a folha pede a confirmação antes de gravar.
+   * Só mudar o dia ou o limite, com a mesma frequência ativa, grava direto.
    */
-  protected readonly replacesPaid = computed(
-    () => this.paidBlocked() && this.current().frequency !== 'MONTHLY' && this.choice() === 'MONTHLY',
-  );
+  protected readonly needsConfirm = computed(() => this.choice() !== this.current().effectiveFrequency);
+
+  protected readonly confirming = signal(false);
 
   protected openUsage(): void {
     this.usageRequested.emit();
@@ -347,6 +346,20 @@ export class FineLookupSheet implements OnInit {
       return;
     }
     this.capError.set(null);
+    if (this.needsConfirm() && !this.confirming()) {
+      this.confirming.set(true);
+      return;
+    }
+    this.persist(cap);
+  }
+
+  protected cancelConfirm(): void {
+    if (!this.saving()) this.confirming.set(false);
+  }
+
+  protected persist(capOverride?: number): void {
+    const cap = capOverride ?? parsePtBrMoneyCents(this.capText()).scaled;
+    if (cap === null) return;
     this.saving.set(true);
     this.formError.set(null);
     this.service
@@ -368,11 +381,11 @@ export class FineLookupSheet implements OnInit {
 
   private onError(err: unknown): void {
     this.saving.set(false);
+    this.confirming.set(false);
     const parsed = parseApiError(err);
     if (parsed.code === FINES_PAID_FREQUENCY_UNAVAILABLE || parsed.code === FINES_LOOKUP_DISABLED) {
       this.apiErrors.claim(err);
       this.frequencyError.set(parsed.fieldErrors['frequency'] ?? parsed.message ?? LOOKUP_DISABLED_NOTE);
-      this.picked.set('MONTHLY');
       this.reload();
       return;
     }
@@ -407,10 +420,4 @@ export class FineLookupSheet implements OnInit {
           this.formError.set('Não foi possível reler a busca de multas. Feche a folha e tente de novo.'),
       });
   }
-}
-
-/** "novembro": o mês passado, de onde sai a contagem da estimativa (FEAT-0616). */
-function lastMonthName(): string {
-  const today = new Date();
-  return previousMonthName(`${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`);
 }

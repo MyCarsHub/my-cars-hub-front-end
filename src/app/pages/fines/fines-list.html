@@ -10,6 +10,7 @@
   } @else {
     <app-fine-lookup-card (searched)="onLookupSearched()" />
   }
+  <app-fine-unlisted-card [vehicleId]="vehicleIdPrefilter()" />
 
   <!-- No celular a lista não tem casca: cada multa já é um cartão; do iPad em diante, o cartão. -->
   <section

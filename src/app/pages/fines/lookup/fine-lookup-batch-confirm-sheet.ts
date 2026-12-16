@@ -21,6 +21,7 @@ import { PickedCar, PlatformLimit, batchConfirm, oldestFirst } from './fine-look
 import { FineLookupPlate } from './fine-lookup-plate';
 import { LookupStepChrome, emitStepChrome } from './fine-lookup-now-step';
 import { brlFromCents } from '../../../utils/fine-display';
+import { perVehicleTotal } from './fine-lookup-pricing-copy';
 
 const GENERIC_ERROR = 'Não foi possível buscar agora. Tente de novo mais tarde.';
 
@@ -45,6 +46,9 @@ const GENERIC_ERROR = 'Não foi possível buscar agora. Tente de novo mais tarde
         >
           {{ view().total }}
         </p>
+        @if (breakdown(); as b) {
+          <p class="m-0 text-[15px] leading-normal text-fg-body" data-batch-breakdown>{{ b }}</p>
+        }
         <p
           id="fine-lookup-batch-line"
           class="m-0 text-[15px] leading-normal text-fg-muted"
@@ -186,7 +190,11 @@ export class FineLookupBatchConfirmSheet {
   });
 
   protected readonly unitPrice = computed(() =>
-    this.platformPaid() ? 'Plataforma' : brlFromCents(this.usage().manualUnitPriceCents),
+    this.platformPaid() ? 'Plataforma' : `${brlFromCents(this.usage().manualUnitPriceCents)} por veículo`,
+  );
+
+  protected readonly breakdown = computed(() =>
+    this.platformPaid() ? null : perVehicleTotal(this.usage().manualUnitPriceCents, this.cars().length),
   );
 
   constructor() {

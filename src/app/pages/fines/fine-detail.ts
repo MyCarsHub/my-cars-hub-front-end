@@ -25,6 +25,7 @@ import { VehiclesService } from '../../services/vehicles.service';
 import { DriverService } from '../../services/driver.service';
 import { Fine } from '../../types/fine.types';
 import { FineOriginCard } from './fine-origin-card';
+import { FineUnlistedCard } from './lookup/fine-unlisted-card';
 import { FineLinksCard } from './fine-links-card';
 import { FineResponsibilitySheet } from './responsibility/fine-responsibility-sheet';
 import { FineDetailTiles } from './detail/fine-detail-tiles';
@@ -63,6 +64,7 @@ export const FINE_CHARGE_EXISTS = 'Já existe uma cobrança para esta multa.';
     StatusChip,
     AlertBanner,
     FineOriginCard,
+    FineUnlistedCard,
     FineLinksCard,
     FineResponsibilitySheet,
     FineDetailTiles,

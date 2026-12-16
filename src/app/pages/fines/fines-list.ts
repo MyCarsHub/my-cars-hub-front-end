@@ -29,6 +29,7 @@ import { FineTileKey, FinesKpis } from './fines-kpis';
 import { FinesListRows } from './fines-list-rows';
 import { fineRowView, todayIso } from './fine-row';
 import { FineLookupCard } from './lookup/fine-lookup-card';
+import { FineUnlistedCard } from './lookup/fine-unlisted-card';
 import { FineResponsibilitySheet } from './responsibility/fine-responsibility-sheet';
 import { fineDriverId } from './responsibility/fine-responsibility';
 import { VehicleFineLookupCard } from './lookup/vehicle-fine-lookup-card';
@@ -88,6 +89,7 @@ export const FINE_SEARCH_DEBOUNCE_MS = 300;
     FinesKpis,
     FinesListRows,
     FineLookupCard,
+    FineUnlistedCard,
     VehicleFineLookupCard,
     FineResponsibilitySheet,
   ],
