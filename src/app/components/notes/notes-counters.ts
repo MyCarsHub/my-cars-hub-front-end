@@ -34,7 +34,9 @@ interface Counter {
         [anchored]="true"
         [wrapLabel]="true"
       >
-        <app-kpi-glyph kpiIcon [name]="c.glyph" />
+        <!-- Sem ícone no celular: três cartões por linha, o rótulo precisa da largura toda
+             ("Reclamações" partia no meio da palavra ao lado do ícone em 390px). -->
+        <span kpiIcon class="hidden sm:inline-flex"><app-kpi-glyph [name]="c.glyph" /></span>
       </div>
     }
   `,
