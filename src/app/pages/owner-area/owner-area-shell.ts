@@ -212,7 +212,14 @@ import { OwnerNavIcon } from './owner-nav-icon';
       class="px-4 pt-2 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:px-8 lg:pt-6 lg:pb-12
              focus:outline-none"
     >
-      <router-outlet />
+      <!--
+        Uma "volta" por empresa: trocar de perfil entre DOIS proprietários termina na mesma URL
+        (/proprietario), o roteador reaproveita a tela e os dados ficariam os da empresa anterior.
+        A chave é a empresa da sessão; mudou, a tela é recriada e busca de novo.
+      -->
+      @for (key of [tenantKey()]; track key) {
+        <router-outlet />
+      }
     </main>
 
     <nav
@@ -253,6 +260,8 @@ export class OwnerAreaShell {
 
   protected readonly userName = computed(() => this.session.getItem('name') || 'Sua conta');
   protected readonly userInitials = computed(() => initials(this.userName()));
+  /** Empresa da sessão: a chave que recria as telas na troca de perfil. */
+  protected readonly tenantKey = computed(() => this.layout.currentCompanyId() ?? '');
   protected readonly currentCompanyName = computed(() => this.layout.selectedTenant().name);
 
   /** Os outros vínculos da conta (locadora, motorista, outro proprietário), já ordenados. */

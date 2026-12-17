@@ -16,7 +16,8 @@
         }
       </div>
 
-      @if (mode() === 'wizard') {
+      <!-- O proprietário de veículo só aceita os termos: um passo só, sem barra de progresso. -->
+      @if (mode() === 'wizard' && !isOwner()) {
         <div
           class="mt-4 flex items-center gap-1.5"
           role="progressbar"
@@ -148,11 +149,19 @@
                 O resumo do que importa. O texto completo está nos links.
               </p>
 
-              <ul class="mt-6 rounded-2xl border border-edge bg-surface p-4 space-y-4 text-sm text-fg-body shadow-sm">
-                <li>{{ companyName() }} vê seu nome, e-mail e telefone para trabalhar com você.</li>
-                <li>Seu CPF serve para confirmar quem você é. Ele não aparece para outros membros.</li>
-                <li>Você pode sair da empresa quando quiser, em Membros.</li>
-              </ul>
+              @if (isOwner()) {
+                <ul class="mt-6 rounded-2xl border border-edge bg-surface p-4 space-y-4 text-sm text-fg-body shadow-sm" data-testid="owner-terms">
+                  <li>Você vai ver, só para consulta, os seus carros, as multas deles e os repasses de {{ companyName() }}.</li>
+                  <li>Seu CPF serve para confirmar quem você é. Ele não aparece para outras pessoas.</li>
+                  <li>{{ companyName() }} pode encerrar este acesso quando quiser.</li>
+                </ul>
+              } @else {
+                <ul class="mt-6 rounded-2xl border border-edge bg-surface p-4 space-y-4 text-sm text-fg-body shadow-sm">
+                  <li>{{ companyName() }} vê seu nome, e-mail e telefone para trabalhar com você.</li>
+                  <li>Seu CPF serve para confirmar quem você é. Ele não aparece para outros membros.</li>
+                  <li>Você pode sair da empresa quando quiser, em Membros.</li>
+                </ul>
+              }
 
               @if (errorMessage(); as message) {
                 <div class="mt-4">
@@ -258,6 +267,7 @@
               </button>
             }
             @case (2) {
+              @if (canGoBack()) {
               <button
                 type="button"
                 (click)="back()"
@@ -269,6 +279,7 @@
               >
                 Voltar
               </button>
+              }
               <button
                 type="button"
                 (click)="acceptTerms()"

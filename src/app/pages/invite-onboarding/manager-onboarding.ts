@@ -14,6 +14,7 @@ import {
   InviteOnboardingContext,
 } from '../../types/invite-flow.types';
 import { applyMaskedPhoneInput, maskPhone, normalizePhone } from '../../utils/phone-mask';
+import { homeRouteForRole } from '../../utils/home-route';
 
 /** Same pattern as the owner onboarding and the old accept page: DDD + number. */
 const PHONE_PATTERN = /^\(?\d{2}\)?\s?9?\d{4}-?\d{4}$|^\d{10,11}$/;
@@ -77,6 +78,16 @@ export class ManagerOnboarding implements OnInit {
   protected readonly companyName = computed(() => this.context()?.companyName ?? '');
   protected readonly roleLabel = computed(() => this.context()?.roleLabel ?? '');
   protected readonly editable = computed(() => this.context()?.identityEditable === true);
+  /**
+   * Proprietário de veículo que aceitou por CPF: o backend o deixa em ONBOARDING até aceitar a
+   * versão dos termos (`POST /invite-onboarding/manager`, o mesmo do gerente). Ele vê SÓ o passo
+   * dos termos; nome e telefone seguem os do convite. Se o backend recusar um deles, o passo 1
+   * abre para corrigir (o `fail` de sempre).
+   */
+  protected readonly isOwner = computed(() => this.context()?.role === 'VEHICLE_OWNER');
+  /** Voltar só existe quando há um passo 1 visto: o proprietário começa nos termos. */
+  protected readonly canGoBack = computed(() => !this.isOwner() || this.sawStepOne());
+  private readonly sawStepOne = signal(false);
 
   protected readonly form = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.minLength(2)]],
@@ -152,6 +163,11 @@ export class ManagerOnboarding implements OnInit {
             name,
           );
           this.onboardingToken.clear();
+          if (this.isOwner()) {
+            // Nada a apresentar num "Tudo pronto" de gerente: a área dele é a próxima tela.
+            this.goToDashboard();
+            return;
+          }
           this.firstName.set(name.split(/\s+/)[0] ?? '');
           this.step.set(3);
         },
@@ -163,7 +179,9 @@ export class ManagerOnboarding implements OnInit {
   }
 
   protected goToDashboard(): void {
-    void this.router.navigate(['/dashboard'], { replaceUrl: true }).then((ok) => {
+    // A casa do papel: o painel do gerente, a área (/proprietario) do proprietário de veículo.
+    const home = homeRouteForRole(this.context()?.role ?? 'MANAGER');
+    void this.router.navigate([home], { replaceUrl: true }).then((ok) => {
       // A guard refused: a full reload re-decides with the new session.
       if (!ok) this.document.defaultView?.location.assign('/');
     });
@@ -171,7 +189,7 @@ export class ManagerOnboarding implements OnInit {
 
   private start(context: InviteOnboardingContext): void {
     this.context.set(context);
-    if (context.role !== 'MANAGER') {
+    if (context.role !== 'MANAGER' && context.role !== 'VEHICLE_OWNER') {
       // The DRIVER wizard is its own component (CNH + address; no terms step).
       this.mode.set('driver');
       return;
@@ -186,6 +204,7 @@ export class ManagerOnboarding implements OnInit {
       this.form.controls.name.disable();
       this.form.controls.phone.disable();
     }
+    if (context.role === 'VEHICLE_OWNER') this.step.set(2);
     this.mode.set('wizard');
   }
 
@@ -209,6 +228,7 @@ export class ManagerOnboarding implements OnInit {
         const control = this.form.controls[failure.field];
         control.setErrors({ server: true });
         control.markAsTouched();
+        this.sawStepOne.set(true);
         this.step.set(1);
         return;
       }
