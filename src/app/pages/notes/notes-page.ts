@@ -179,11 +179,19 @@ export class NotesPage {
   /** O detalhe reabre e arquiva por conta própria: o portão da lista precisa saber. */
   protected readonly tracker: NoteTracker = (call) => this.actions.track(call);
   /** Só a lista mais nova, e nenhuma pedida antes de uma mudança otimista, escreve o mural. */
-  private readonly gate = new NoteLoadGate({ first: () => this.load(), more: () => this.loadMore() });
+  private readonly gate = new NoteLoadGate({
+    first: () => this.load(this.filters(), 0, true),
+    // A página em espera só sai se ainda faz sentido: sem erro na lista e com mais por vir.
+    more: () => {
+      if (!this.error() && this.hasMore()) this.loadMore();
+      else this.loading.set(false);
+    },
+  });
   /** Resolver, reabrir, arquivar, prioridade e arrastar, com o "Desfazer". */
   readonly actions: NoteActions = new NoteActions(this.notes, this.state, {
     changed: () => this.refreshCalendar(),
-    reload: () => this.load(),
+    // Recarga da própria mudança: um "Carregar mais" em espera continua valendo.
+    reload: () => this.load(this.filters(), 0, true),
     total: (delta) => this.total.update((t) => Math.max(0, t + delta)),
     fail: (err, fallback) => this.toasts.error(this.apiErrors.messageFor(err, fallback)),
     info: (message) => this.toasts.info(message),
@@ -307,10 +315,10 @@ export class NotesPage {
     });
   }
 
-  load(filters: NoteFilters = this.filters(), page = 0): void {
+  load(filters: NoteFilters = this.filters(), page = 0, keepMore = false): void {
     this.loading.set(true);
     this.error.set(null);
-    const ticket = this.gate.start(page);
+    const ticket = this.gate.start(page, keepMore);
     // Mudança (ou a lista inteira) em voo: o portão pede esta página de novo quando ela terminar.
     if (ticket === null) return;
     this.notes.list({ ...filters, page }).subscribe({

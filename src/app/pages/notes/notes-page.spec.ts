@@ -250,6 +250,81 @@ describe('NotesPage', () => {
       expect(el.querySelectorAll('[data-note-card]')).toHaveLength(2);
     });
 
+    /** Mudança em voo (prioridade) com um "Carregar mais" tocado no meio; devolve o PATCH. */
+    async function holdMore(): Promise<TestRequest> {
+      fixture.componentInstance.load();
+      listRequest().flush({ content: [noteFixture({ dueDate: TODAY })], page: 0, size: 50, total: 2 });
+      await settle();
+      openMenu();
+      await settle();
+      (el.querySelector('[data-note-menu-item="prioritize"]') as HTMLButtonElement).click();
+      const priority = http.expectOne(`${BASE}/n1/priority`);
+      await settle();
+      (el.querySelector('[data-notes-more]') as HTMLButtonElement).click();
+      return priority;
+    }
+
+    it('"Carregar mais" em espera não sai se a lista inteira falhou: o erro continua na tela', async () => {
+      (await holdMore()).flush(noteFixture({ dueDate: TODAY, priority: 'HIGH' }));
+      listRequest().flush({ message: 'fora do ar' }, { status: 500, statusText: 'Server Error' });
+      await settle();
+      http.expectNone((r) => r.url === BASE && r.method === 'GET' && !isSide(r));
+      expect(el.querySelector('app-alert-banner')).not.toBeNull();
+    });
+
+    it('"Carregar mais" em espera não sai quando a lista nova já veio inteira', async () => {
+      (await holdMore()).flush(noteFixture({ dueDate: TODAY, priority: 'HIGH' }));
+      listRequest().flush({ content: [noteFixture({ dueDate: TODAY, priority: 'HIGH' })], page: 0, size: 50, total: 1 });
+      await settle();
+      http.expectNone((r) => r.url === BASE && r.method === 'GET' && !isSide(r));
+      expect(el.querySelector('[data-notes-more]')).toBeNull();
+      expect(el.querySelectorAll('[data-note-card]')).toHaveLength(1);
+    });
+
+    describe('detalhe com uma lista lenta em voo', () => {
+      /** A nota no mural, a lista lenta saindo e o detalhe aberto pelo cartão. */
+      async function openDetail(note: ReturnType<typeof noteFixture>): Promise<TestRequest> {
+        fixture.componentInstance.state.items.set([note]);
+        fixture.componentInstance.load();
+        const slow = listRequest();
+        await settle();
+        (el.querySelector('[data-note-card] [data-note-open]') as HTMLButtonElement).click();
+        await settle();
+        http.expectOne(`${BASE}/n1/history`).flush([]);
+        await settle();
+        return slow;
+      }
+
+      it('reabrir pelo detalhe: a resposta lenta não pinta a nota de feita de novo', async () => {
+        const done = noteFixture({ dueDate: TODAY, status: 'DONE', resolution: 'Trocado' });
+        const slow = await openDetail(done);
+        (document.querySelector('[data-note-toggle-row] [data-note-check]') as HTMLButtonElement).click();
+        http.expectOne(`${BASE}/n1/reopen`).flush(noteFixture({ dueDate: TODAY }));
+        await settle();
+        // O detalhe recarrega o histórico depois de reabrir.
+        http.expectOne(`${BASE}/n1/history`).flush([]);
+        slow.flush({ content: [done], page: 0, size: 50, total: 1 });
+        await settle();
+        expect(el.querySelector('[data-note-card]')?.hasAttribute('data-resolved')).toBe(false);
+        listRequest().flush({ content: [noteFixture({ dueDate: TODAY })], page: 0, size: 50, total: 1 });
+        await flushRefresh();
+      });
+
+      it('arquivar pelo detalhe: a resposta lenta não devolve o cartão', async () => {
+        const slow = await openDetail(noteFixture({ dueDate: TODAY }));
+        (document.querySelector('[data-note-delete]') as HTMLButtonElement).click();
+        await settle();
+        (document.querySelector('[data-note-confirm-delete]') as HTMLButtonElement).click();
+        http.expectOne((r) => r.url === `${BASE}/n1` && r.method === 'DELETE').flush(null);
+        await settle();
+        slow.flush({ content: [noteFixture({ dueDate: TODAY })], page: 0, size: 50, total: 1 });
+        await settle();
+        expect(el.querySelectorAll('[data-note-card]')).toHaveLength(0);
+        listRequest().flush({ content: [], page: 0, size: 50, total: 0 });
+        await flushRefresh();
+      });
+    });
+
     it('reabrir pelo "Para hoje" com uma lista lenta em voo: a nota não volta a aparecer feita', async () => {
       const done = noteFixture({ dueDate: TODAY, status: 'DONE', resolution: 'Trocado' });
       fixture.componentInstance.state.items.set([done]);

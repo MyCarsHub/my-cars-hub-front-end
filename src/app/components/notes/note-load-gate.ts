@@ -23,15 +23,18 @@ export class NoteLoadGate {
 
   constructor(private readonly replay: NoteLoadReplay) {}
 
-  /** Um pedido da página `page` vai sair. `null`: ele espera e sai sozinho depois. */
-  start(page: number): number | null {
+  /**
+   * Um pedido da página `page` vai sair. `null`: ele espera e sai sozinho depois.
+   * Lista inteira nova (filtro, busca, salvar): um "Carregar mais" que esperava pela lista
+   * anterior não vale mais. Só a recarga da própria mudança (`keepMore`) o mantém na fila.
+   */
+  start(page: number, keepMore = false): number | null {
+    if (page === 0 && !keepMore) this.wantMore = false;
     const firstInFlight = this.live !== 0 && this.livePage === 0;
     if (this.changes > 0 || (page > 0 && firstInFlight)) {
       this.want(page);
       return null;
     }
-    // Lista inteira nova (filtro, recarga): um "Carregar mais" da lista anterior não vale mais.
-    if (page === 0) this.wantMore = false;
     this.live = ++this.latest;
     this.livePage = page;
     return this.live;
@@ -69,14 +72,15 @@ export class NoteLoadGate {
     else this.wantMore = true;
   }
 
-  /** Primeiro a lista inteira; a próxima página só depois que ela chegar. */
+  /**
+   * Primeiro a lista inteira; a próxima página só depois que ela chegar. O `first` da tela
+   * pede a página 0 com `keepMore`, então o "Carregar mais" em espera continua na fila.
+   */
   private flush(): void {
     if (this.changes > 0 || this.live !== 0) return;
     if (this.wantFirst) {
       this.wantFirst = false;
-      const more = this.wantMore;
       this.replay.first();
-      this.wantMore = more;
       return;
     }
     if (this.wantMore) {

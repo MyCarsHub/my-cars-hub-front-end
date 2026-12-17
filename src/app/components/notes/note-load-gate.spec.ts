@@ -67,7 +67,7 @@ describe('NoteLoadGate', () => {
     // Como a tela: o `first` pede a página 0 de novo na mesma hora.
     let ticket: number | null = null;
     first.mockImplementation(() => {
-      ticket = gate.start(0);
+      ticket = gate.start(0, true);
     });
     gate.start(0);
     gate.begin();
@@ -85,6 +85,22 @@ describe('NoteLoadGate', () => {
     gate.start(1);
     const fresh = gate.start(0) as number;
     gate.accept(fresh);
+    gate.landed();
+    expect(more).not.toHaveBeenCalled();
+  });
+
+  it('filtro novo durante uma mudança descarta o "Carregar mais" em espera', () => {
+    let ticket: number | null = null;
+    first.mockImplementation(() => {
+      ticket = gate.start(0, true);
+    });
+    gate.begin();
+    expect(gate.start(1)).toBeNull();
+    // O filtro muda com a mudança ainda em voo: lista inteira nova, sem `keepMore`.
+    expect(gate.start(0)).toBeNull();
+    gate.settle();
+    expect(first).toHaveBeenCalledTimes(1);
+    gate.accept(ticket as unknown as number);
     gate.landed();
     expect(more).not.toHaveBeenCalled();
   });
