@@ -1,11 +1,18 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  Renderer2,
   ViewEncapsulation,
+  afterNextRender,
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { LayoutStore, SwitcherEntry } from '../../components/core/layouts/layout.store';
@@ -31,7 +38,6 @@ import { OwnerNavIcon } from './owner-nav-icon';
   imports: [RouterOutlet, RouterLink, RouterLinkActive, OwnerNavIcon, ThemeToggle],
   host: {
     class: 'owner-area block min-h-dvh bg-canvas text-fg antialiased',
-    '(document:keydown.escape)': 'closeAccount()',
   },
   styles: `
     @keyframes owner-rise {
@@ -127,6 +133,7 @@ import { OwnerNavIcon } from './owner-nav-icon';
           <app-theme-toggle />
           <div class="relative">
             <button
+              #accountTrigger
               type="button"
               (click)="toggleAccount()"
               [attr.aria-expanded]="accountOpen()"
@@ -145,8 +152,9 @@ import { OwnerNavIcon } from './owner-nav-icon';
             </button>
 
             @if (accountOpen()) {
-              <div class="fixed inset-0 z-40" aria-hidden="true" (click)="closeAccount()"></div>
+              <div class="fixed inset-0 z-40" aria-hidden="true" (click)="closeAccount(true)"></div>
               <div
+                #accountMenu
                 id="owner-account-menu"
                 class="owner-pop absolute right-0 top-12 z-50 w-72 rounded-2xl bg-surface p-2
                        shadow-[0_12px_32px_rgb(0_0_0/0.28),0_2px_6px_rgb(0_0_0/0.12)]"
@@ -254,6 +262,16 @@ export class OwnerAreaShell {
   private readonly session = inject(SessionService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly renderer = inject(Renderer2);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
+  private readonly accountTrigger = viewChild<ElementRef<HTMLButtonElement>>('accountTrigger');
+  private readonly accountMenu = viewChild<ElementRef<HTMLElement>>('accountMenu');
+  private stopEscape: (() => void) | null = null;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.stopEscape?.());
+  }
 
   protected readonly nav = OWNER_NAV;
   protected readonly accountOpen = signal(false);
@@ -272,11 +290,32 @@ export class OwnerAreaShell {
   );
 
   protected toggleAccount(): void {
-    this.accountOpen.update((open) => !open);
+    if (this.accountOpen()) this.closeAccount();
+    else this.openAccount();
   }
 
-  protected closeAccount(): void {
+  /** Abre e leva o foco para a primeira ação do menu; o Escape só escuta enquanto aberto. */
+  private openAccount(): void {
+    this.accountOpen.set(true);
+    this.stopEscape = this.renderer.listen(this.document, 'keydown', (event: KeyboardEvent) => {
+      if (event.key === 'Escape') this.closeAccount(true);
+    });
+    afterNextRender(
+      () =>
+        this.accountMenu()
+          ?.nativeElement.querySelector<HTMLElement>('button:not([disabled])')
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  /** Fecha; com `returnFocus` (Escape, toque fora) o foco volta ao botão da conta. */
+  protected closeAccount(returnFocus = false): void {
+    this.stopEscape?.();
+    this.stopEscape = null;
+    if (!this.accountOpen()) return;
     this.accountOpen.set(false);
+    if (returnFocus) this.accountTrigger()?.nativeElement.focus();
   }
 
   protected switchTo(entry: SwitcherEntry): void {

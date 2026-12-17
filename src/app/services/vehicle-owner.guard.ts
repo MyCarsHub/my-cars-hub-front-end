@@ -24,7 +24,16 @@ export const ownerAreaGuard = roleGuard([VEHICLE_OWNER_ROLE]);
  * deixavam numa tela cheia de 403. Desvio SILENCIOSO de propósito: para ele não há "área
  * exclusiva" a explicar, o app só abre onde ele mora.
  */
-export const notVehicleOwnerGuard: CanActivateFn = () =>
-  inject(SessionService).getCompanyRoleFromToken() === VEHICLE_OWNER_ROLE
-    ? inject(Router).createUrlTree([OWNER_AREA_HOME])
-    : true;
+export const notVehicleOwnerGuard: CanActivateFn = (_route, state) => {
+  const session = inject(SessionService);
+  if (session.getCompanyRoleFromToken() !== VEHICLE_OWNER_ROLE) return true;
+  // Um admin da plataforma que também é proprietário numa empresa continua abrindo o /admin.
+  if (session.isPlatformAdmin() && isAdminUrl(state?.url)) return true;
+  return inject(Router).createUrlTree([OWNER_AREA_HOME]);
+};
+
+/** `/admin` e filhos, por fronteira de segmento (`/administrar` não conta). */
+function isAdminUrl(url: string | undefined): boolean {
+  const path = (url ?? '').split(/[?#]/)[0];
+  return path === '/admin' || path.startsWith('/admin/');
+}

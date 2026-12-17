@@ -177,8 +177,9 @@
           <p>
             A locadora pode cadastrar os proprietários dos veículos que ela administra para
             terceiros, para controlar o repasse mensal a cada um. Do proprietário guardamos:
-            nome, CPF (obrigatório), CNPJ (opcional), telefone, e-mail e chave Pix. CPF, CNPJ e
-            chave Pix são criptografados em repouso e aparecem mascarados nas telas.
+            nome, CPF (obrigatório), CNPJ (opcional), telefone, e-mail, chave Pix e endereço
+            (opcional). CPF, CNPJ, chave Pix e endereço são criptografados em repouso; CPF, CNPJ e
+            chave Pix aparecem mascarados nas telas.
           </p>
           <p>
             Nesses dados, <strong>a locadora é a controladora e o MyCarsHub atua como
@@ -189,7 +190,8 @@
           </p>
           <p>
             <strong>Área do proprietário.</strong> Se a locadora convidar o proprietário, ele
-            recebe um login (com Google ou CPF) e passa a ver, só para consulta, os carros dele, as
+            recebe um login: entra com a conta Google ou com o CPF mais um código enviado ao
+            e-mail do convite, e passa a ver, só para consulta, os carros dele, as
             multas desses carros, os extratos de repasse e o nome do motorista que está com cada
             carro. Telefone, e-mail ou CPF mascarado do motorista só aparecem se a locadora ligar
             essa opção. A locadora pode revogar esse acesso a qualquer momento. Para esse login
@@ -798,8 +800,9 @@
           <p>
             A rental company may register the owners of the vehicles it manages on their behalf,
             to track the monthly payout to each one. For each owner we keep: name, CPF
-            (required), CNPJ (optional), phone, email and Pix key. CPF, CNPJ and Pix key are
-            encrypted at rest and shown masked on screen.
+            (required), CNPJ (optional), phone, email, Pix key and address (optional). CPF, CNPJ,
+            Pix key and address are encrypted at rest; CPF, CNPJ and Pix key are shown masked on
+            screen.
           </p>
           <p>
             For this data, <strong>the rental company is the controller and MyCarsHub acts as
@@ -810,8 +813,9 @@
             forward them.
           </p>
           <p>
-            <strong>Owner area.</strong> If the rental company invites the owner, they get a login
-            (with Google or CPF) and can see, read-only, their cars, the fines on those cars, their
+            <strong>Owner area.</strong> If the rental company invites the owner, they get a login:
+            they sign in with their Google account or with their CPF plus a code sent to the invite
+            email, and can see, read-only, their cars, the fines on those cars, their
             payout statements and the name of the driver who has each car. The driver's phone,
             email or masked CPF are shown only if the rental company turns that option on. The
             rental company can revoke this access at any time. For this login we keep the

@@ -34,7 +34,10 @@ describe('OwnerAccessCard', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideNoopAnimations(),
-        { provide: NotificationService, useValue: { success, error: vi.fn(), push: vi.fn(), notifications: () => [] } },
+        {
+          provide: NotificationService,
+          useValue: { success, error: vi.fn(), push: vi.fn(), notifications: () => [] },
+        },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -64,7 +67,9 @@ describe('OwnerAccessCard', () => {
   it('NONE: "Sem acesso", a frase do que ele vê e o botão Convidar', () => {
     const { el } = setup({ state: 'NONE' });
     expect(el.querySelector('[data-owner-access-state]')?.textContent?.trim()).toBe('Sem acesso');
-    expect(el.querySelector('[data-owner-access-scope]')?.textContent).toContain('nome do motorista');
+    expect(el.querySelector('[data-owner-access-scope]')?.textContent).toContain(
+      'nome do motorista',
+    );
     expect(el.querySelector('[data-owner-access-invite]')).not.toBeNull();
   });
 
@@ -81,10 +86,14 @@ describe('OwnerAccessCard', () => {
     expect(post.request.body).toEqual({ email: 'novo@exemplo.com' });
     post.flush({ id: 'i1' }, { status: 201, statusText: 'Created' });
     http.expectOne({ url: URL, method: 'GET' }).flush({
-      state: 'INVITED', email: 'novo@exemplo.com', inviteExpiresAt: '2026-12-24T10:00:00',
+      state: 'INVITED',
+      email: 'novo@exemplo.com',
+      inviteExpiresAt: '2026-12-24T10:00:00',
     });
     fixture.detectChanges();
-    expect(el.querySelector('[data-owner-access-state]')?.textContent?.trim()).toBe('Convite enviado');
+    expect(el.querySelector('[data-owner-access-state]')?.textContent?.trim()).toBe(
+      'Convite enviado',
+    );
     expect(el.textContent).toContain('Enviado para novo@exemplo.com · vale até 24/12/2026');
     expect(success).toHaveBeenCalledWith('Convite enviado.');
   });
@@ -107,12 +116,45 @@ describe('OwnerAccessCard', () => {
     const post = http.expectOne({ url: `${URL}/invite`, method: 'POST' });
     expect(post.request.body).toEqual({ email: 'antonio@exemplo.com' });
     post.flush({ id: 'i2' });
-    http.expectOne({ url: URL, method: 'GET' }).flush({ state: 'INVITED', email: 'antonio@exemplo.com' });
+    http
+      .expectOne({ url: URL, method: 'GET' })
+      .flush({ state: 'INVITED', email: 'antonio@exemplo.com' });
     expect(success).toHaveBeenCalledWith('Convite reenviado.');
   });
 
+  it('Reenviar: cancelou mas o novo convite falhou — relê o estado e deixa convidar de novo', () => {
+    const { fixture, el, click } = setup({ state: 'INVITED', email: 'antonio@exemplo.com' });
+    click('[data-owner-access-resend]');
+    http.expectOne({ url: URL, method: 'DELETE' }).flush('');
+    http
+      .expectOne({ url: `${URL}/invite`, method: 'POST' })
+      .flush({ message: 'x' }, { status: 500, statusText: 'err' });
+    http.expectOne({ url: URL, method: 'GET' }).flush({ state: 'NONE' });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-owner-access-state]')?.textContent?.trim()).toBe('Sem acesso');
+    expect(el.querySelector('[role=alert]')).not.toBeNull();
+    expect(el.querySelector('[data-owner-access-invite]')).not.toBeNull();
+    expect(success).not.toHaveBeenCalled();
+  });
+
+  it('Reenviar falhou e a releitura também: não mostra estado nenhum, só o tentar de novo', () => {
+    const { fixture, el, click } = setup({ state: 'INVITED', email: 'antonio@exemplo.com' });
+    click('[data-owner-access-resend]');
+    http.expectOne({ url: URL, method: 'DELETE' }).flush('');
+    http
+      .expectOne({ url: `${URL}/invite`, method: 'POST' })
+      .flush({ message: 'x' }, { status: 500, statusText: 'err' });
+    http.expectOne({ url: URL, method: 'GET' }).flush({}, { status: 503, statusText: 'down' });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-owner-access-state]')).toBeNull();
+    expect(el.textContent).toContain('Tentar de novo');
+  });
+
   it('ACTIVE: revogar pede confirmação e só então chama DELETE', () => {
-    const { fixture, el, click, confirm } = setup({ state: 'ACTIVE', email: 'antonio@exemplo.com' });
+    const { fixture, el, click, confirm } = setup({
+      state: 'ACTIVE',
+      email: 'antonio@exemplo.com',
+    });
     expect(el.querySelector('[data-owner-access-state]')?.textContent?.trim()).toBe('Ativo');
     click('[data-owner-access-revoke]');
     http.expectNone(URL);
@@ -127,7 +169,9 @@ describe('OwnerAccessCard', () => {
     const { fixture, el, click, confirm } = setup({ state: 'ACTIVE', email: 'a@x.com' });
     click('[data-owner-access-revoke]');
     confirm();
-    http.expectOne({ url: URL, method: 'DELETE' }).flush({ message: 'x' }, { status: 500, statusText: 'err' });
+    http
+      .expectOne({ url: URL, method: 'DELETE' })
+      .flush({ message: 'x' }, { status: 500, statusText: 'err' });
     fixture.detectChanges();
     expect(el.querySelector('[data-owner-access-state]')?.textContent?.trim()).toBe('Ativo');
     expect(el.querySelector('[role=alert]')).not.toBeNull();

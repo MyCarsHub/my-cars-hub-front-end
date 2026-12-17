@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OWNER_CODE_RESEND_SECONDS, OwnerCodeAccept, sanitizeCode } from './owner-code-accept';
 import { PENDING_INVITE_TOKEN_KEY } from '../../invites/invite-session';
 import { INVITE_ONBOARDING_TOKEN_KEY } from '../../../services/invite-onboarding-token.store';
+import { OwnerInviteCpfStore } from '../../../services/owner-invite-cpf.store';
 import { environment } from '../../../../environments/environment';
 
 const API = environment.apiUrl;
@@ -57,9 +58,10 @@ describe('OwnerCodeAccept (/convite/codigo)', () => {
     sessionStorage.clear();
   });
 
-  async function open(state?: Record<string, unknown>): Promise<void> {
+  async function open(typedCpf?: string): Promise<void> {
+    if (typedCpf) TestBed.inject(OwnerInviteCpfStore).set(typedCpf);
     harness = await RouterTestingHarness.create();
-    await router.navigateByUrl('/convite/codigo', state ? { state } : undefined);
+    await router.navigateByUrl('/convite/codigo');
     harness.detectChanges();
   }
 
@@ -122,10 +124,21 @@ describe('OwnerCodeAccept (/convite/codigo)', () => {
     expect(input.value).toBe('123456');
   });
 
-  it('prefills the CPF typed on /convite', async () => {
-    await open({ cpf: VALID_CPF_DIGITS });
+  it('prefills the CPF typed on /convite from memory, consumes it, and never writes it to history', async () => {
+    await open(VALID_CPF_DIGITS);
     await sendCode();
     expect((dom().querySelector('#owner-code-cpf') as HTMLInputElement).value).toBe(VALID_CPF);
+    expect(TestBed.inject(OwnerInviteCpfStore).take()).toBe('');
+    expect(JSON.stringify(history.state ?? null)).not.toContain(VALID_CPF_DIGITS);
+    expect(JSON.stringify(router.currentNavigation()?.extras.state ?? null)).not.toContain(VALID_CPF_DIGITS);
+  });
+
+  it('moves focus to the code field when the code step opens', async () => {
+    await open();
+    document.body.appendChild(harness.fixture.nativeElement);
+    await sendCode();
+    expect(document.activeElement?.id).toBe('owner-code');
+    harness.fixture.nativeElement.remove();
   });
 
   it('code + CPF verify, store the onboarding token and go to the terms step', async () => {

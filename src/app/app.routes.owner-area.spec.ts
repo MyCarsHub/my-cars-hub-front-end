@@ -100,6 +100,21 @@ describe('app.routes — área do proprietário (VEHICLE_OWNER)', () => {
     }
   });
 
+  it('admin da plataforma que é proprietário numa empresa abre o /admin; fora dele vai para casa', () => {
+    sessionStorage.setItem(
+      'token',
+      `h.${encode({ role: 'VEHICLE_OWNER', system_role: 'PLATFORM_ADMIN', exp: 4_000_000_000 })}.s`,
+    );
+    expect(run(notVehicleOwnerGuard, null, '/admin')).toBe(true);
+    expect(run(notVehicleOwnerGuard, null, '/admin/empresas?x=1')).toBe(true);
+    expect(target(run(notVehicleOwnerGuard, null, '/administrar'))).toBe('/proprietario');
+    expect(target(run(notVehicleOwnerGuard, null, '/dashboard'))).toBe('/proprietario');
+  });
+
+  it('proprietário que NÃO é admin da plataforma não abre o /admin', () => {
+    expect(target(run(notVehicleOwnerGuard, 'VEHICLE_OWNER', '/admin'))).toBe('/proprietario');
+  });
+
   it.each(['OWNER', 'MANAGER', 'DRIVER'])('%s segue no shell da locadora', (role) => {
     expect(run(notVehicleOwnerGuard, role, '/dashboard')).toBe(true);
   });

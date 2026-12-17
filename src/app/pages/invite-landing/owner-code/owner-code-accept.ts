@@ -2,11 +2,16 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
   OnInit,
+  afterNextRender,
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgOptimizedImage } from '@angular/common';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -21,6 +26,7 @@ import {
   inviteStateView,
 } from '../../../services/invite-flow-errors';
 import { InviteOnboardingTokenStore } from '../../../services/invite-onboarding-token.store';
+import { OwnerInviteCpfStore } from '../../../services/owner-invite-cpf.store';
 import { SessionService } from '../../../services/session.service';
 import {
   applyMaskedDocumentInput,
@@ -40,11 +46,6 @@ export function sanitizeCode(raw: string): string {
   return raw.replace(/\D/g, '').slice(0, CODE_LENGTH);
 }
 
-function cpfFromState(state: Record<string, unknown> | undefined): string {
-  const cpf = state?.['cpf'];
-  return typeof cpf === 'string' ? cpf : '';
-}
-
 type Phase = 'intro' | 'code' | 'gone';
 
 /**
@@ -54,7 +55,8 @@ type Phase = 'intro' | 'code' | 'gone';
  * termos para esse papel, e de lá a área `/proprietario`.
  *
  * O `/convite` chega aqui quando o aceite por CPF responde `INVITE_EMAIL_CODE_REQUIRED`, com o
- * CPF já digitado no `history.state` (memória da aba, nunca na URL).
+ * CPF já digitado entregue por `OwnerInviteCpfStore` (só memória: nunca URL, storage ou
+ * `history.state`).
  */
 @Component({
   selector: 'app-owner-code-accept',
@@ -68,10 +70,12 @@ export class OwnerCodeAccept implements OnInit {
   private readonly onboardingToken = inject(InviteOnboardingTokenStore);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly codeInput = viewChild<ElementRef<HTMLInputElement>>('codeInput');
 
   private token = '';
-  /** CPF que a pessoa já digitou no `/convite`; lido enquanto a navegação ainda está viva. */
-  private readonly typedCpf = cpfFromState(this.router.currentNavigation()?.extras.state);
+  /** CPF que a pessoa já digitou no `/convite`; o store apaga ao entregar. */
+  private readonly typedCpf = inject(OwnerInviteCpfStore).take();
   private timer: ReturnType<typeof setInterval> | null = null;
 
   protected readonly phase = signal<Phase>('intro');
@@ -109,21 +113,31 @@ export class OwnerCodeAccept implements OnInit {
     if (this.sending() || this.cooldown() > 0) return;
     this.sending.set(true);
     this.problem.set(null);
-    this.flow.startOwnerCode(this.token).subscribe({
-      next: () => {
-        this.sending.set(false);
-        this.sentOnce.set(true);
-        this.needsNewCode.set(false);
-        this.codeError.set(null);
-        this.code.setValue('');
-        this.phase.set('code');
-        this.startCooldown();
-      },
-      error: (err: unknown) => {
-        this.sending.set(false);
-        this.problem.set(inviteAcceptProblemCopy(err, 'a locadora'));
-      },
-    });
+    this.flow
+      .startOwnerCode(this.token)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          const firstCode = this.phase() !== 'code';
+          this.sending.set(false);
+          this.sentOnce.set(true);
+          this.needsNewCode.set(false);
+          this.codeError.set(null);
+          this.code.setValue('');
+          this.phase.set('code');
+          // A tela troca inteira: o foco vai para o campo do código, não fica perdido no <body>.
+          if (firstCode) {
+            afterNextRender(() => this.codeInput()?.nativeElement.focus(), {
+              injector: this.injector,
+            });
+          }
+          this.startCooldown();
+        },
+        error: (err: unknown) => {
+          this.sending.set(false);
+          this.problem.set(inviteAcceptProblemCopy(err, 'a locadora'));
+        },
+      });
   }
 
   protected onCodeInput(event: Event): void {
@@ -157,19 +171,22 @@ export class OwnerCodeAccept implements OnInit {
     }
     this.verifying.set(true);
     this.problem.set(null);
-    this.flow.verifyOwnerCode(this.token, code, normalizeCpf(this.cpf.value)).subscribe({
-      next: (response) => {
-        this.verifying.set(false);
-        // O mesmo encaixe do aceite por CPF: a credencial só abre o onboarding (termos).
-        this.onboardingToken.set(response.onboardingToken);
-        this.session.removeItem(PENDING_INVITE_TOKEN_KEY);
-        void this.router.navigate(['/convite/cadastro'], { replaceUrl: true });
-      },
-      error: (err: unknown) => {
-        this.verifying.set(false);
-        this.fail(err);
-      },
-    });
+    this.flow
+      .verifyOwnerCode(this.token, code, normalizeCpf(this.cpf.value))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          this.verifying.set(false);
+          // O mesmo encaixe do aceite por CPF: a credencial só abre o onboarding (termos).
+          this.onboardingToken.set(response.onboardingToken);
+          this.session.removeItem(PENDING_INVITE_TOKEN_KEY);
+          void this.router.navigate(['/convite/cadastro'], { replaceUrl: true });
+        },
+        error: (err: unknown) => {
+          this.verifying.set(false);
+          this.fail(err);
+        },
+      });
   }
 
   private fail(err: unknown): void {

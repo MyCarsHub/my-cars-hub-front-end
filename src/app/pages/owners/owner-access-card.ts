@@ -29,8 +29,8 @@ const STATE_CHIP: Readonly<Record<OwnerAccessState, { tone: StatusChipTone; labe
 
 /** O que o proprietário vê quando entra: a frase curta do cartão. */
 export const OWNER_ACCESS_SCOPE =
-  'Ele entra com Google ou CPF e só consulta: os carros dele, as multas desses carros, os ' +
-  'repasses e o nome do motorista. Não altera nada.';
+  'Ele entra com Google ou com CPF e um código no e-mail, e só consulta: os carros dele, as ' +
+  'multas desses carros, os repasses e o nome do motorista. Não altera nada.';
 
 /**
  * "Acesso do proprietário" no detalhe do proprietário: o estado (sem acesso, convite enviado,
@@ -294,7 +294,25 @@ export class OwnerAccessCard implements OnInit {
         this.apiErrors.claim(err);
         this.busy.set(false);
         fail(this.apiErrors.messageFor(err, 'Não foi possível enviar o convite agora.'));
+        // Reenviar é cancelar + convidar: se o convite falhou, o pendente já pode ter sumido.
+        // Relê o estado para o cartão nunca afirmar "Convite enviado" sem convite.
+        this.refreshStatus();
       },
     });
+  }
+
+  /** Relê o estado sem o "Carregando…": o erro da ação continua visível. */
+  private refreshStatus(): void {
+    this.access
+      .status(this.ownerId())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (s) => this.status.set(s),
+        error: (err: unknown) => {
+          this.apiErrors.claim(err);
+          this.status.set(null);
+          this.loadError.set(true);
+        },
+      });
   }
 }

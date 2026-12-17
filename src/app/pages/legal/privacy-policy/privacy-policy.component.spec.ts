@@ -344,7 +344,10 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
   it('PT: área do proprietário (2.6) e o que ele vê do motorista (2.2)', async () => {
     const text = await visit('pt');
     expect(text).toContain('Área do proprietário.');
-    expect(text).toContain('recebe um login (com Google ou CPF)');
+    expect(text).toContain('entra com a conta Google ou com o CPF mais um código enviado ao e-mail do convite');
+    expect(text).not.toContain('com Google ou CPF)');
+    expect(text).toContain('chave Pix e endereço (opcional)');
+    expect(text).toContain('CPF, CNPJ, chave Pix e endereço são criptografados em repouso');
     expect(text).toContain('nome do motorista');
     expect(text).toContain('só aparecem para o proprietário se a locadora ligar essa opção');
   });
@@ -352,7 +355,8 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
   it('EN: owner area (2.6) and what the owner sees of the driver (2.2)', async () => {
     const text = await visit('en');
     expect(text).toContain('Owner area.');
-    expect(text).toContain('they get a login (with Google or CPF)');
+    expect(text).toContain('with their Google account or with their CPF plus a code sent to the invite email');
+    expect(text).toContain('Pix key and address are encrypted at rest');
     expect(text).toContain("driver's name");
   });
 
