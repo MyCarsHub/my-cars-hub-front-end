@@ -186,6 +186,18 @@ describe('AdminHome v2 — cartões', () => {
     expect(flat(card)).toContain('vs 01/12');
   });
 
+  it('MRR real diz que é a próxima fatura e quantos entraram sem o desconto que acaba', () => {
+    const home: AdminHomeData = {
+      ...HOME,
+      kpis: {
+        ...HOME.kpis,
+        mrrReal: { ...HOME.kpis.mrrReal, parts: { ...HOME.kpis.mrrReal.parts, endingDiscountCompanies: 3 } },
+      },
+    };
+    const { host } = setup({ home: (range, scope) => of({ ...home, meta: { ...home.meta, scope, from: range.from, to: range.to } }) });
+    expect(flat(kpiCard(host, 'mrrReal'))).toContain('próxima fatura; 3 sem o desconto que acaba');
+  });
+
   it('MRR estimado fica ao lado, branco, com "preço de tabela"', () => {
     const card = kpiCard(setup().host, 'mrrEstimated');
     expect(card.className).not.toContain('bg-primary-500');
