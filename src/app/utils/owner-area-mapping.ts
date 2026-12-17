@@ -9,6 +9,7 @@ import {
   OwnerDriver,
   OwnerFine,
   OwnerPayoutMonth,
+  OwnerPayoutPeriodStatus,
   OwnerProfile,
 } from '../types/owner-area.types';
 
@@ -78,7 +79,7 @@ export function toOwnerFine(dto: OwnerAreaFineDto): OwnerFine {
 export function toOwnerPayoutMonth(dto: OwnerAreaPayoutMonthDto): OwnerPayoutMonth {
   return {
     month: dto.month,
-    status: dto.status === 'PAID' ? 'PAID' : 'PENDING',
+    status: dto.status === 'PAID' || dto.status === 'PARTIAL' ? dto.status : 'PENDING',
     totalCents: dto.totalCents ?? 0,
     paidAt: dto.paidAt,
     cars: (dto.cars ?? []).map((c) => ({
@@ -91,7 +92,20 @@ export function toOwnerPayoutMonth(dto: OwnerAreaPayoutMonthDto): OwnerPayoutMon
       feeCents: c.feeCents ?? 0,
       totalCents: c.totalCents ?? 0,
     })),
+    periods: (dto.periods ?? []).map((p) => ({
+      key: p.key,
+      start: p.start,
+      end: p.end,
+      status: toPeriodStatus(p.status),
+      totalCents: p.totalCents ?? 0,
+      paidOn: p.paidOn,
+    })),
   };
+}
+
+/** Status desconhecido vira PENDING: a tela nunca afirma um repasse que não leu. */
+function toPeriodStatus(raw: string | null): OwnerPayoutPeriodStatus {
+  return raw === 'PAID' || raw === 'NOT_RECEIVED' ? raw : 'PENDING';
 }
 
 /** Multa que ainda pede atenção: em aberto (nem paga, nem cancelada, nem recorrida). */

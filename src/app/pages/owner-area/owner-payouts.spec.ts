@@ -83,4 +83,84 @@ describe('OwnerPayouts', () => {
     expect(el.querySelector('[data-owner-error]')).toBeNull();
     expect(el.querySelector('[data-owner-payout-summary]')).not.toBeNull();
   });
+
+  it('mês por mês (sem períodos): nenhuma lista de semanas, chip do mês como antes', () => {
+    const { fixture, el } = mount();
+    resolve(fake.calls.payouts[0].subject, payoutMonth({ status: 'PAID', totalCents: 1000 }));
+    fixture.detectChanges();
+    expect(el.querySelector('[data-owner-payout-periods]')).toBeNull();
+    expect(el.querySelector('[data-owner-payout-summary]')?.textContent).toContain('Repassado');
+  });
+
+  it('semanal com parte paga: chip "Parcial" e uma linha por semana com o status de cada uma', () => {
+    const { fixture, el } = mount();
+    resolve(
+      fake.calls.payouts[0].subject,
+      payoutMonth({
+        status: 'PARTIAL',
+        totalCents: 30000,
+        periods: [
+          {
+            key: 'w1',
+            start: '2026-11-02',
+            end: '2026-11-08',
+            status: 'PAID',
+            totalCents: 20000,
+            paidOn: '2026-11-10',
+          },
+          {
+            key: 'w2',
+            start: '2026-11-09',
+            end: '2026-11-15',
+            status: 'PENDING',
+            totalCents: 10000,
+            paidOn: null,
+          },
+          {
+            key: 'w3',
+            start: '2026-11-16',
+            end: '2026-11-22',
+            status: 'NOT_RECEIVED',
+            totalCents: 0,
+            paidOn: null,
+          },
+        ],
+      }),
+    );
+    fixture.detectChanges();
+    const summary = el.querySelector('[data-owner-payout-summary]')?.textContent ?? '';
+    expect(summary).toContain('Parcial');
+    expect(summary).toContain('Parte deste mês já foi repassada');
+    expect(el.textContent).toContain('Por semana');
+    const rows = [...el.querySelectorAll('[data-owner-payout-period]')].map((r) =>
+      (r.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    );
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toContain('02/11 a 08/11');
+    expect(rows[0]).toContain('Pix enviado em 10/11/2026');
+    expect(rows[0]).toContain('Repassado');
+    expect(rows[1]).toContain('A repassar');
+    expect(rows[2]).toContain('Sem repasse');
+  });
+
+  it('quinzenal: o título diz "Por quinzena"', () => {
+    const { fixture, el } = mount();
+    resolve(
+      fake.calls.payouts[0].subject,
+      payoutMonth({
+        periods: [
+          {
+            key: 'q1',
+            start: '2026-11-01',
+            end: '2026-11-15',
+            status: 'PENDING',
+            totalCents: 5000,
+            paidOn: null,
+          },
+        ],
+      }),
+    );
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Por quinzena');
+  });
 });

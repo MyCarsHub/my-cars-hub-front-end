@@ -64,7 +64,15 @@ export function car(over: Partial<OwnerCar> = {}): OwnerCar {
 }
 
 export function payoutMonth(over: Partial<OwnerPayoutMonth> = {}): OwnerPayoutMonth {
-  return { month: '2026-11', status: 'PENDING', totalCents: 0, paidAt: null, cars: [], ...over };
+  return {
+    month: '2026-11',
+    status: 'PENDING',
+    totalCents: 0,
+    paidAt: null,
+    cars: [],
+    periods: [],
+    ...over,
+  };
 }
 
 /** `ApiErrorService` falso: conta quantos erros a tela assumiu (sem toast genérico). */

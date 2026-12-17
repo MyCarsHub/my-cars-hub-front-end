@@ -1,5 +1,10 @@
 import { StatusChipTone } from '../../components/core/status-chip/status-chip';
-import { OwnerAreaWhoPays, OwnerDriver } from '../../types/owner-area.types';
+import {
+  OwnerAreaWhoPays,
+  OwnerDriver,
+  OwnerPayoutPeriodStatus,
+  OwnerPayoutStatus,
+} from '../../types/owner-area.types';
 import { FINE_STATUS_META, vehicleStatusMeta } from '../../utils/status-maps';
 
 export interface Chip {
@@ -46,10 +51,26 @@ export function whoPaysLabel(who: OwnerAreaWhoPays): string {
   }
 }
 
-export function payoutChip(status: 'PENDING' | 'PAID'): Chip {
-  return status === 'PAID'
-    ? { tone: 'green', label: 'Repassado' }
-    : { tone: 'amber', label: 'A repassar' };
+const PAYOUT_CHIP: Readonly<Record<OwnerPayoutStatus, Chip>> = {
+  PENDING: { tone: 'amber', label: 'A repassar' },
+  PARTIAL: { tone: 'blue', label: 'Parcial' },
+  PAID: { tone: 'green', label: 'Repassado' },
+};
+
+/** O mês: âmbar falta, azul parte dos períodos já foi, verde tudo repassado. */
+export function payoutChip(status: OwnerPayoutStatus): Chip {
+  return PAYOUT_CHIP[status];
+}
+
+const PERIOD_CHIP: Readonly<Record<OwnerPayoutPeriodStatus, Chip>> = {
+  PENDING: { tone: 'amber', label: 'A repassar' },
+  PAID: { tone: 'green', label: 'Repassado' },
+  NOT_RECEIVED: { tone: 'neutral', label: 'Sem repasse' },
+};
+
+/** Uma semana ou quinzena do mês. */
+export function periodChip(status: OwnerPayoutPeriodStatus): Chip {
+  return PERIOD_CHIP[status];
 }
 
 /** Contatos que a locadora liberou, na ordem em que se lê: telefone, e-mail, CPF. */

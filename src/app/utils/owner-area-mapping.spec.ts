@@ -85,6 +85,23 @@ describe('owner-area-mapping (DTO -> tela)', () => {
     });
   });
 
+  it('repasse: PARTIAL passa, periods ausente vira lista vazia, status de período desconhecido é PENDING', () => {
+    const base = { month: '2026-11', totalCents: 0, paidAt: null, cars: null };
+    expect(toOwnerPayoutMonth({ ...base, status: 'PARTIAL' }).status).toBe('PARTIAL');
+    expect(toOwnerPayoutMonth({ ...base, status: 'WHATEVER' }).status).toBe('PENDING');
+    expect(toOwnerPayoutMonth({ ...base, status: 'PAID' }).periods).toEqual([]);
+    expect(toOwnerPayoutMonth({ ...base, status: 'PAID', periods: null }).periods).toEqual([]);
+    const month = toOwnerPayoutMonth({
+      ...base,
+      status: 'PARTIAL',
+      periods: [
+        { key: 'w1', start: '2026-11-02', end: '2026-11-08', status: 'NOT_RECEIVED', totalCents: 0, paidOn: null },
+        { key: 'w2', start: '2026-11-09', end: '2026-11-15', status: '???', totalCents: 500, paidOn: null },
+      ],
+    });
+    expect(month.periods.map((p) => p.status)).toEqual(['NOT_RECEIVED', 'PENDING']);
+  });
+
   it('carTitle junta o que existir', () => {
     expect(carTitle('Fiat', null)).toBe('Fiat');
     expect(carTitle(null, null, null)).toBe('Carro');

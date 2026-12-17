@@ -62,13 +62,28 @@ export interface OwnerAreaPayoutCarDto {
   totalCents: number;
 }
 
+/** Uma semana ou quinzena que termina no mês: PENDING, PAID ou NOT_RECEIVED (nada a repassar). */
+export interface OwnerAreaPayoutPeriodDto {
+  key: string;
+  start: string;
+  end: string;
+  status: string | null;
+  totalCents: number;
+  paidOn: string | null;
+}
+
 export interface OwnerAreaPayoutMonthDto {
   month: string;
-  /** PENDING ("A repassar") ou PAID ("Repassado"). */
+  /**
+   * PENDING ("A repassar"), PAID ("Repassado") ou, para quem recebe por semana ou quinzena,
+   * PARTIAL (só alguns períodos do mês marcados).
+   */
   status: string | null;
   totalCents: number;
   paidAt: string | null;
   cars: OwnerAreaPayoutCarDto[] | null;
+  /** Os períodos que terminam no mês; ausente ou vazio para quem recebe por mês. */
+  periods?: OwnerAreaPayoutPeriodDto[] | null;
 }
 
 // ---------------------------------------------------------------- view models
@@ -118,10 +133,24 @@ export interface OwnerPayoutCar {
   totalCents: number;
 }
 
+export type OwnerPayoutStatus = 'PENDING' | 'PARTIAL' | 'PAID';
+export type OwnerPayoutPeriodStatus = 'PENDING' | 'PAID' | 'NOT_RECEIVED';
+
+export interface OwnerPayoutPeriod {
+  key: string;
+  start: string;
+  end: string;
+  status: OwnerPayoutPeriodStatus;
+  totalCents: number;
+  paidOn: string | null;
+}
+
 export interface OwnerPayoutMonth {
   month: string;
-  status: 'PENDING' | 'PAID';
+  status: OwnerPayoutStatus;
   totalCents: number;
   paidAt: string | null;
   cars: OwnerPayoutCar[];
+  /** Vazio para quem recebe por mês (ou backend sem o campo). */
+  periods: OwnerPayoutPeriod[];
 }

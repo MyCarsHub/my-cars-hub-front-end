@@ -15,17 +15,25 @@ import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { ApiErrorService } from '../../services/api-error.service';
 import { OwnerAreaService } from '../../services/owner-area.service';
 import { formatBRL } from '../../types/dashboard.types';
-import { OwnerPayoutCar, OwnerPayoutMonth } from '../../types/owner-area.types';
+import { OwnerPayoutCar, OwnerPayoutMonth, OwnerPayoutPeriod } from '../../types/owner-area.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { monthName, monthTitle, shiftMonth } from '../../utils/expenses-view';
-import { fullDate } from '../../utils/owners-view';
-import { payoutChip } from './owner-area-view';
+import { fullDate, shortDate } from '../../utils/owners-view';
+import { Chip, payoutChip, periodChip } from './owner-area-view';
 import { OwnerPageHeader } from './owner-page-header';
 import { OwnerState } from './owner-state';
 
 interface Line {
   label: string;
   value: string;
+}
+
+interface PeriodRow {
+  period: OwnerPayoutPeriod;
+  range: string;
+  detail: string;
+  total: string;
+  chip: Chip;
 }
 
 interface CarBlock {
@@ -117,6 +125,26 @@ const MONTHS_BACK = 24;
         <p class="mt-3 text-sm text-fg-subtle">{{ statusLine() }}</p>
       </section>
 
+      @if (periods().length > 0) {
+        <h2 class="owner-rise px-1.5 pb-2 pt-6 text-[13px] font-semibold text-fg-muted" style="--i: 1">
+          {{ periodsHeading() }}
+        </h2>
+        <app-list-group class="owner-rise" style="--i: 1" data-owner-payout-periods>
+          @for (row of periods(); track row.period.key) {
+            <div appListRow data-owner-payout-period>
+              <span class="t">
+                <b class="owner-num">{{ row.range }}</b>
+                <small class="owner-num">{{ row.detail }}</small>
+              </span>
+              <span class="flex flex-col items-end gap-1.5">
+                <span class="v owner-num font-semibold text-fg!">{{ row.total }}</span>
+                <app-status-chip [tone]="row.chip.tone" size="sm">{{ row.chip.label }}</app-status-chip>
+              </span>
+            </div>
+          }
+        </app-list-group>
+      }
+
       @if (cars().length === 0) {
         <app-owner-state
           class="mt-3"
@@ -185,7 +213,22 @@ export class OwnerPayouts implements OnInit {
     if (p?.status === 'PAID') {
       return p.paidAt ? `Pix enviado em ${fullDate(p.paidAt)}.` : 'Repasse já enviado.';
     }
+    if (p?.status === 'PARTIAL') return 'Parte deste mês já foi repassada; o resto ainda vai.';
     return 'A locadora ainda vai enviar este repasse.';
+  });
+  /** Semanas ou quinzenas que terminam no mês; vazio para quem recebe por mês. */
+  protected readonly periods = computed<PeriodRow[]>(() =>
+    (this.payout()?.periods ?? []).map((period) => ({
+      period,
+      range: `${shortDate(period.start)} a ${shortDate(period.end)}`,
+      detail: periodDetail(period),
+      total: formatBRL(period.totalCents),
+      chip: periodChip(period.status),
+    })),
+  );
+  protected readonly periodsHeading = computed(() => {
+    const first = this.payout()?.periods[0];
+    return first && daysBetween(first.start, first.end) <= 7 ? 'Por semana' : 'Por quinzena';
   });
   protected readonly cars = computed<CarBlock[]>(() =>
     (this.payout()?.cars ?? []).map((car) => ({
@@ -232,4 +275,16 @@ export class OwnerPayouts implements OnInit {
         },
       });
   }
+}
+
+function periodDetail(p: OwnerPayoutPeriod): string {
+  if (p.status === 'PAID') return p.paidOn ? `Pix enviado em ${fullDate(p.paidOn)}` : 'Repasse enviado';
+  if (p.status === 'NOT_RECEIVED') return 'Nada a repassar neste período';
+  return 'A locadora ainda vai enviar';
+}
+
+/** Dias de `start` a `end`, inclusive (datas AAAA-MM-DD, sem fuso). */
+function daysBetween(start: string, end: string): number {
+  const ms = Date.parse(`${end.slice(0, 10)}T00:00:00Z`) - Date.parse(`${start.slice(0, 10)}T00:00:00Z`);
+  return Math.round(ms / 86_400_000) + 1;
 }
