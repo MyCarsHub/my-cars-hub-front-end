@@ -10,6 +10,7 @@ import { KvList } from '../../components/core/kv-list/kv-list';
 import { ListChevron, ListGroup, ListRow } from '../../components/core/list-group/list-group';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { KpiCard } from '../../components/kpi-card/kpi-card';
+import { NotesPanel } from '../../components/notes/notes-panel';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
@@ -26,6 +27,7 @@ import {
   fullDate,
   monthWord,
   paidLast12,
+  payoutFrequencyLabel,
   payoutChip,
   rentedNowLabel,
 } from '../../utils/owners-view';
@@ -56,6 +58,7 @@ const VEHICLE_TONE: Record<string, StatusChipTone> = {
     KvList,
     AlertBanner,
     ConfirmDialog,
+    NotesPanel,
   ],
   templateUrl: './owner-detail.html',
 })
@@ -96,7 +99,7 @@ export class OwnerDetail implements OnInit {
   );
   protected readonly fee = computed(() => {
     const o = this.detail()?.owner;
-    return feeKpi(o?.feeType ?? null, o?.feeValue ?? null);
+    return feeKpi(o?.feeType ?? null, o?.feeValue ?? null, o?.payoutFrequency);
   });
   protected readonly months = computed(() =>
     [...this.history()].sort((a, b) => b.month.localeCompare(a.month)),
@@ -161,6 +164,7 @@ export class OwnerDetail implements OnInit {
   protected readonly monthTitle = monthTitle;
   protected readonly documentLabel = documentLabel;
   protected readonly feeLabel = feeLabel;
+  protected readonly frequencyLabel = payoutFrequencyLabel;
   protected readonly fullDate = fullDate;
   protected readonly payoutChip = payoutChip;
   protected readonly phone = formatPhoneDisplay;

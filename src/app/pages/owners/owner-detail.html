@@ -69,7 +69,9 @@
             <div><dt>Telefone</dt><dd class="tabular-nums">{{ d.owner.phone ? phone(d.owner.phone) : 'Falta completar' }}</dd></div>
             <div><dt>E-mail</dt><dd>{{ d.owner.email || '—' }}</dd></div>
             <div><dt>Chave Pix</dt><dd>{{ d.owner.pixKeyMasked || 'Falta completar' }}</dd></div>
-            <div><dt>Taxa de administração</dt><dd>{{ feeLabel(d.owner.feeType, d.owner.feeValue) }}</dd></div>
+            <div><dt>Repasse</dt><dd>{{ frequencyLabel(d.owner.payoutFrequency) }}</dd></div>
+            <div><dt>Taxa de administração</dt><dd>{{ feeLabel(d.owner.feeType, d.owner.feeValue, d.owner.payoutFrequency) }}</dd></div>
+            <div><dt>Administradora</dt><dd>{{ d.owner.administratorName || 'Nome da sua locadora' }}</dd></div>
             <div><dt>Autorização LGPD</dt><dd>{{ d.owner.consentAt ? 'Declarada em ' + fullDate(d.owner.consentAt) : '—' }}</dd></div>
           </dl>
         </app-list-group>
@@ -109,6 +111,8 @@
           </app-list-group>
         </div>
       </div>
+
+      <app-notes-panel linkType="OWNER" [linkId]="d.owner.id" [linkLabel]="d.owner.fullName" />
 
       <div class="lg:hidden" data-page-actions="mobile">
         <app-detail-actions

@@ -534,6 +534,7 @@
         </section>
       }
     }
+    @if (inspection(); as insp) { @if (!isDriver) { <app-notes-panel class="mt-6" linkType="INSPECTION" defaultKind="COMPLAINT" [linkId]="insp.id" [linkLabel]="plate() ?? ''" /> } }
   </div>
 </app-default-page-layout>
 

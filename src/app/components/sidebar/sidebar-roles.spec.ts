@@ -37,6 +37,7 @@ const tenant = (role: string): Tenant => ({ id: `t-${role}`, name: 'Locadora Boa
 const FLEET_TREE = (withBilling: boolean): string[] => [
   'Dashboard',
   'Aluguéis',
+  'Anotações',
   'Frota',
   '  Veículos',
   '  Proprietários',

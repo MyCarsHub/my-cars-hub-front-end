@@ -13,7 +13,7 @@ import { VehicleOwnerPicker } from './vehicle-owner-picker';
 function owner(id: string, name: string, cpf: string | null, cnpj: string | null = null): Owner {
   return {
     id, createdDate: null, fullName: name, cpfMasked: cpf, cnpjMasked: cnpj, phone: null, email: null,
-    pixKeyMasked: null, feeType: null, feeValue: null, consentAt: null, vehicleCount: 0, complete: false,
+    pixKeyMasked: null, feeType: null, feeValue: null, payoutFrequency: null, administratorName: null, consentAt: null, vehicleCount: 0, complete: false,
   };
 }
 

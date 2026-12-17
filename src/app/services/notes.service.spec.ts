@@ -1,0 +1,112 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { environment } from '../../environments/environment';
+import { noteFixture } from '../components/notes/notes.testing';
+import { NoteDto, NoteRequest } from '../types/note.types';
+import { NotesService } from './notes.service';
+
+const BASE = `${environment.apiUrl}/notes`;
+
+describe('NotesService', () => {
+  let svc: NotesService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    svc = TestBed.inject(NotesService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('lista com só os filtros escolhidos, busca aparada e no limite de 120, página no máximo 100', () => {
+    let total = -1;
+    svc
+      .list({ dateField: 'DUE', from: '2026-12-16', to: '2026-12-16', status: 'OPEN', kind: null, q: `  ${'a'.repeat(200)}  `, size: 500 })
+      .subscribe((p) => (total = p.total));
+    const req = http.expectOne((r) => r.url === BASE);
+    const p = req.request.params;
+    expect(p.get('from')).toBe('2026-12-16');
+    expect(p.get('to')).toBe('2026-12-16');
+    expect(p.get('status')).toBe('OPEN');
+    expect(p.has('kind')).toBe(false);
+    expect(p.has('linkType')).toBe(false);
+    expect(p.get('q')).toHaveLength(120);
+    expect(p.get('size')).toBe('100');
+    expect(p.get('page')).toBe('0');
+    req.flush({ content: [noteFixture()], page: 0, size: 100, total: 1 });
+    expect(total).toBe(1);
+  });
+
+  it('busca em branco não vai para a query', () => {
+    svc.list({ q: '   ' }).subscribe();
+    const req = http.expectOne((r) => r.url === BASE);
+    expect(req.request.params.has('q')).toBe(false);
+    req.flush({ content: [], page: 0, size: 50, total: 0 });
+  });
+
+  it('envelope incompleto vira página vazia, nunca undefined', () => {
+    let content: readonly NoteDto[] | null = null;
+    svc.list().subscribe((p) => (content = p.content));
+    http.expectOne((r) => r.url === BASE).flush({});
+    expect(content).toEqual([]);
+  });
+
+  it('notas de uma entidade pelo caminho, com o tamanho pedido', () => {
+    svc.forEntity('VEHICLE', 'v-1', 5).subscribe();
+    const req = http.expectOne((r) => r.url === `${BASE}/entity/VEHICLE/v-1`);
+    expect(req.request.params.get('size')).toBe('5');
+    req.flush({ content: [], page: 0, size: 5, total: 0 });
+  });
+
+  it('calendário pelo mês; resposta nula vira lista vazia', () => {
+    let days: unknown = null;
+    svc.calendar('2026-12').subscribe((d) => (days = d));
+    const req = http.expectOne((r) => r.url === `${BASE}/calendar`);
+    expect(req.request.params.get('month')).toBe('2026-12');
+    req.flush(null);
+    expect(days).toEqual([]);
+  });
+
+  it('histórico, status, arquivar', () => {
+    svc.history('n1').subscribe();
+    http.expectOne(`${BASE}/n1/history`).flush([]);
+    svc.setStatus('n1', 'DONE').subscribe();
+    const patch = http.expectOne(`${BASE}/n1/status`);
+    expect(patch.request.method).toBe('PATCH');
+    expect(patch.request.body).toEqual({ status: 'DONE' });
+    patch.flush(noteFixture({ status: 'DONE' }));
+    svc.archive('n1').subscribe();
+    const del = http.expectOne(`${BASE}/n1`);
+    expect(del.request.method).toBe('DELETE');
+    del.flush(null);
+  });
+
+  it('POST não manda modifiedAt; PUT manda o carregado (o 409 de edição velha)', () => {
+    const body: NoteRequest = {
+      title: 'Ligar',
+      body: null,
+      kind: 'NOTE',
+      dueDate: '2026-12-16',
+      linkType: 'DRIVER',
+      linkId: 'd1',
+      modifiedAt: '2026-12-16T12:00:00Z',
+    };
+    svc.create(body).subscribe();
+    const post = http.expectOne(BASE);
+    expect(post.request.method).toBe('POST');
+    expect('modifiedAt' in post.request.body).toBe(false);
+    expect(post.request.body.linkType).toBe('DRIVER');
+    post.flush(noteFixture());
+
+    svc.update('n1', body).subscribe();
+    const put = http.expectOne(`${BASE}/n1`);
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body.modifiedAt).toBe('2026-12-16T12:00:00Z');
+    put.flush(noteFixture());
+  });
+});

@@ -959,6 +959,7 @@
 
       @if (!isDriver) {
         <app-linked-fines-card [rentalId]="r.id" [vehiclePlate]="vehiclePlate()" />
+        <app-notes-panel linkType="RENTAL" defaultKind="COMPLAINT" [linkId]="r.id" [linkLabel]="vehiclePlate()" />
       }
 
       @if (r.notes && !isDriver) {

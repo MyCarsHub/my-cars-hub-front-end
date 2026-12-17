@@ -81,4 +81,82 @@ describe('OwnerForm', () => {
       }),
     );
   });
+
+  function fill(el: HTMLElement): void {
+    type(el, '[data-owner-name]', 'Antônio Ribeiro');
+    type(el, '[data-owner-cpf]', '529.982.247-25');
+    type(el, '[data-owner-phone]', '(11) 98412-3377');
+    type(el, '[data-owner-pix]', 'antonio@exemplo.com');
+    (el.querySelector('[data-owner-consent]') as HTMLInputElement).click();
+  }
+
+  it('valor fixo quinzenal envia FIXED_PER_CAR_PER_PERIOD, BIWEEKLY e a administradora', () => {
+    const { fixture, el } = setup();
+    fill(el);
+    (el.querySelector('[data-fee-fixed]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const radios = Array.from(el.querySelectorAll('[data-owner-frequency] button'));
+    (radios[1] as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Por carro, por quinzena');
+    type(el, '[data-owner-fee]', '150,00');
+    type(el, '[data-owner-administrator]', 'Lima Frotas');
+    (el.querySelector('[data-owner-save]') as HTMLButtonElement).click();
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        feeType: 'FIXED_PER_CAR_PER_PERIOD',
+        feeValue: 15000,
+        payoutFrequency: 'BIWEEKLY',
+        administratorName: 'Lima Frotas',
+      }),
+    );
+  });
+
+  it('padrão: mensal, porcentagem e sem administradora', () => {
+    const { fixture, el } = setup();
+    fill(el);
+    type(el, '[data-owner-fee]', '10');
+    (el.querySelector('[data-owner-save]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        feeType: 'PERCENT',
+        feeValue: 1000,
+        payoutFrequency: 'MONTHLY',
+        administratorName: null,
+      }),
+    );
+  });
+
+  it('proprietário legado FIXED_PER_CAR_PER_MONTH abre como valor fixo e salva como PERIOD', () => {
+    TestBed.resetTestingModule();
+    const update = vi.fn().mockReturnValue(of({ id: 'o1' }));
+    const owner = {
+      id: 'o1', fullName: 'Legado', phone: '11984123377', email: null, pixKeyMasked: '***',
+      cpfMasked: '***', cnpjMasked: null, feeType: 'FIXED_PER_CAR_PER_MONTH', feeValue: 35000,
+      payoutFrequency: null, administratorName: null, consentAt: '2026-03-02T10:00:00',
+    };
+    TestBed.configureTestingModule({
+      imports: [OwnerForm],
+      providers: [
+        provideRouter([]),
+        provideNoopAnimations(),
+        ApiErrorService,
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'o1' }) } } },
+        { provide: OwnersService, useValue: { create: vi.fn(), update, get: vi.fn().mockReturnValue(of({ owner, vehicles: [] })) } },
+        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
+      ],
+    });
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(OwnerForm);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect((el.querySelector('[data-owner-fee]') as HTMLInputElement).value).toBe('350,00');
+    expect(el.querySelector('[data-fee-fixed]')?.getAttribute('aria-checked')).toBe('true');
+    (el.querySelector('[data-owner-save]') as HTMLButtonElement).click();
+    expect(update).toHaveBeenCalledWith(
+      'o1',
+      expect.objectContaining({ feeType: 'FIXED_PER_CAR_PER_PERIOD', feeValue: 35000, payoutFrequency: 'MONTHLY' }),
+    );
+  });
 });

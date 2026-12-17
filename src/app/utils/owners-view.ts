@@ -8,6 +8,7 @@ import {
   OwnerFeeType,
   OwnerPayoutSummary,
   PayoutFine,
+  PayoutFrequency,
   PayoutStatus,
 } from '../types/owner.types';
 
@@ -55,10 +56,45 @@ export function parsePercent(raw: string): number | null {
   return bp >= 0 && bp <= 10000 ? bp : null;
 }
 
-export function feeLabel(type: OwnerFeeType | null, value: number | null): string {
+export const PAYOUT_FREQUENCY_OPTIONS: readonly { value: PayoutFrequency; label: string }[] = [
+  { value: 'WEEKLY', label: 'Semanal' },
+  { value: 'BIWEEKLY', label: 'Quinzenal' },
+  { value: 'MONTHLY', label: 'Mensal' },
+];
+
+/** "por semana" / "por quinzena" / "por mês" (o legado mensal e o sem frequência caem em mês). */
+export function periodWord(freq: PayoutFrequency | null | undefined): string {
+  if (freq === 'WEEKLY') return 'por semana';
+  if (freq === 'BIWEEKLY') return 'por quinzena';
+  return 'por mês';
+}
+
+export function payoutFrequencyLabel(freq: PayoutFrequency | null | undefined): string {
+  return PAYOUT_FREQUENCY_OPTIONS.find((o) => o.value === freq)?.label ?? 'Mensal';
+}
+
+export function isFixedFee(type: OwnerFeeType | null | undefined): boolean {
+  return type === 'FIXED_PER_CAR_PER_MONTH' || type === 'FIXED_PER_CAR_PER_PERIOD';
+}
+
+/** Taxa fixa antiga (por mês) só vale por mês; a nova segue a frequência do repasse. */
+function fixedPeriod(type: OwnerFeeType, freq: PayoutFrequency | null | undefined): string {
+  return type === 'FIXED_PER_CAR_PER_MONTH' ? 'por mês' : periodWord(freq);
+}
+
+export function feeLabel(
+  type: OwnerFeeType | null,
+  value: number | null,
+  freq?: PayoutFrequency | null,
+): string {
   if (!type || value == null) return 'Ainda não informada';
   if (type === 'PERCENT') return `${percentText(value)}% do aluguel`;
-  return `${formatBRL(value)} por carro, por mês`;
+  return `${formatBRL(value)} por carro, ${fixedPeriod(type, freq)}`;
+}
+
+/** Ao salvar, taxa fixa sempre vai como FIXED_PER_CAR_PER_PERIOD. */
+export function feeTypeForSave(fixed: boolean): OwnerFeeType {
+  return fixed ? 'FIXED_PER_CAR_PER_PERIOD' : 'PERCENT';
 }
 
 /** Cor do status só no chip: âmbar falta, verde feito. */
@@ -102,7 +138,7 @@ export function feeLine(car: Pick<CarPayout, 'feeType' | 'feeValue' | 'rentCents
   if (car.feeType === 'PERCENT' && car.feeValue != null) {
     return `${percentText(car.feeValue)}% de ${formatBRL(Math.max(car.rentCents, 0))}`;
   }
-  if (car.feeType === 'FIXED_PER_CAR_PER_MONTH') return 'Valor fixo por carro';
+  if (isFixedFee(car.feeType)) return 'Valor fixo por carro';
   return 'Taxa ainda não informada';
 }
 
@@ -175,10 +211,11 @@ export function paidLast12(
 export function feeKpi(
   type: OwnerFeeType | null,
   value: number | null,
+  freq?: PayoutFrequency | null,
 ): { value: string; detail: string } {
   if (!type || value == null) return { value: '—', detail: 'ainda não informada' };
   if (type === 'PERCENT') return { value: `${percentText(value)}%`, detail: 'do aluguel recebido' };
-  return { value: formatBRL(value), detail: 'por carro, por mês' };
+  return { value: formatBRL(value), detail: `por carro, ${fixedPeriod(type, freq)}` };
 }
 
 /** "2 alugados agora" a partir do status de hoje de cada carro. */
@@ -218,7 +255,7 @@ export function paymentsLabel(n: number): string {
 /** Legenda do cartão Taxa no repasse do mês: a taxa do proprietário. */
 export function payoutFeeDetail(p: Pick<OwnerPayoutMonth, 'feeType' | 'feeValue'>): string {
   if (p.feeType === 'PERCENT' && p.feeValue != null) return `${percentText(p.feeValue)}% do aluguel`;
-  if (p.feeType === 'FIXED_PER_CAR_PER_MONTH' && p.feeValue != null) {
+  if (isFixedFee(p.feeType) && p.feeValue != null) {
     return `${formatBRL(p.feeValue)} por carro`;
   }
   return 'taxa ainda não informada';
