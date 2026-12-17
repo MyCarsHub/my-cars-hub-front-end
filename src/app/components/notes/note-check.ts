@@ -41,7 +41,8 @@ import { ChangeDetectionStrategy, Component, input, output, signal } from '@angu
     >
       <span
         class="ring size-6 rounded-full border-2 inline-flex items-center justify-center"
-        [class.border-fg-subtle]="!done()"
+        [class.border-fg-subtle]="!done() && !paint()"
+        [class.border-neutral-950/60]="!done() && paint()"
         [class.border-emerald-500]="done()"
         [class.bg-emerald-500]="done()"
       >
@@ -58,6 +59,8 @@ export class NoteCheck {
   /** Nome acessível: "Marcar Trocar pneu como feita". */
   readonly label = input.required<string>();
   readonly busy = input(false);
+  /** Em cima de um cartão pintado: o círculo vazio fica escuro (o cinza some no pastel). */
+  readonly paint = input(false);
   readonly toggled = output<void>();
 
   /** Só anima o que o usuário marcou agora: a lista que abre com notas feitas não "pula". */

@@ -17,8 +17,11 @@ import { DefaultPageLayout } from '../../components/layout/default-page-layout/d
 import { NoteDetailSheet } from '../../components/notes/note-detail-sheet';
 import { NoteFormSheet } from '../../components/notes/note-form-sheet';
 import { NoteListState } from '../../components/notes/note-list-state';
-import { NoteRow } from '../../components/notes/note-row';
-import { NotesCalendar } from '../../components/notes/notes-calendar';
+import { NoteCard } from '../../components/notes/note-card';
+import { NotesCalendar, monthTotals } from '../../components/notes/notes-calendar';
+import { NotesCounters } from '../../components/notes/notes-counters';
+import { NotesWeekStrip } from '../../components/notes/notes-week-strip';
+import { PageCard } from '../../components/core/page-card/page-card';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NoteLinksService } from '../../services/note-links.service';
 import { NotesService } from '../../services/notes.service';
@@ -62,9 +65,11 @@ export function dayHeading(day: string, today: string): string {
 }
 
 /**
- * Anotações: o dia a dia da locadora. Calendário do mês (ponto laranja onde há pendente, verde
- * onde há feita) e a lista do dia escolhido; a busca e o "Ver todas" de uma ficha
- * (`?vinculo=VEHICLE&id=…`) olham todas as datas. Criar, editar e o histórico abrem em folha.
+ * Anotações: o mural do dia a dia da locadora. No celular, a faixa da semana com a pílula do dia,
+ * os três contadores e as notas como cartões pintados em duas colunas, com o "+" flutuante; no
+ * computador, o mês (estrutura do Calendário do Dashboard) à esquerda e o mural à direita.
+ * A busca e o "Ver todas" de uma ficha (`?vinculo=VEHICLE&id=…`) olham todas as datas. Criar,
+ * editar e o histórico abrem em folha.
  */
 @Component({
   selector: 'app-notes-page',
@@ -72,7 +77,10 @@ export function dayHeading(day: string, today: string): string {
   imports: [
     DefaultPageLayout,
     NotesCalendar,
-    NoteRow,
+    NotesWeekStrip,
+    NotesCounters,
+    NoteCard,
+    PageCard,
     NoteFormSheet,
     NoteDetailSheet,
     SegmentedTabs,
@@ -84,6 +92,11 @@ export function dayHeading(day: string, today: string): string {
     .note-enter { animation: note-in 280ms cubic-bezier(0.32, 0.72, 0, 1) both; animation-delay: calc(min(var(--i), 8) * 35ms); }
     @keyframes note-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
     @media (prefers-reduced-motion: reduce) { .note-enter { animation: none; } }
+    /* Mural em alvenaria: 2 colunas no celular, 3 e 4 nas telas largas. */
+    .board { columns: 2; column-gap: 0.75rem; }
+    @media (min-width: 1280px) { .board { columns: 3; } }
+    @media (min-width: 1536px) { .board { columns: 4; } }
+    .fab { box-shadow: 0 12px 28px -10px var(--color-primary-500), 0 2px 6px rgb(0 0 0 / 0.35); }
   `,
 })
 export class NotesPage {
@@ -96,6 +109,8 @@ export class NotesPage {
 
   protected readonly today = todayInBusinessTz();
   protected readonly searchMax = NOTE_SEARCH_MAX;
+  /** Alturas dos cartões fantasmas enquanto o mural carrega (o desenho do mural, não uma lista). */
+  protected readonly skeleton = [168, 216, 136, 192];
 
   readonly selectedDay = signal(this.today);
   readonly month = signal('');
@@ -109,6 +124,13 @@ export class NotesPage {
   readonly state = new NoteListState((id, status) => this.notes.setStatus(id, status));
   protected readonly days = signal<readonly NoteCalendarDay[]>([]);
   protected readonly calendarLoading = signal(false);
+  /** O mês já chegou uma vez: antes disso os contadores mostram traço, não 0. */
+  private readonly calendarLoaded = signal(false);
+  /** Reclamações abertas de todas as datas; `null` enquanto não chega ou se falhou. */
+  protected readonly complaints = signal<number | null>(null);
+  protected readonly totals = computed(() =>
+    this.calendarLoaded() ? monthTotals(this.days(), this.month()) : null,
+  );
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly total = signal(0);
@@ -194,6 +216,7 @@ export class NotesPage {
       const m = this.month();
       if (m) untracked(() => this.loadCalendar(m));
     });
+    this.loadComplaints();
     inject(DestroyRef).onDestroy(() => {
       if (this.searchTimer) clearTimeout(this.searchTimer);
     });
@@ -228,6 +251,7 @@ export class NotesPage {
         if (month !== this.month()) return;
         this.days.set(days);
         this.calendarLoading.set(false);
+        this.calendarLoaded.set(true);
       },
       error: (err: unknown) => {
         // O calendário é apoio: sem ele a lista continua; nada de pontos inventados.
@@ -237,8 +261,21 @@ export class NotesPage {
     });
   }
 
+  private loadComplaints(): void {
+    this.notes.list({ kind: 'COMPLAINT', status: 'OPEN', size: 1 }).subscribe({
+      next: (res) => this.complaints.set(res.total),
+      error: (err: unknown) => {
+        // Contador é apoio: sem ele o mural continua, com traço no lugar do número.
+        this.apiErrors.claim(err);
+        this.complaints.set(null);
+      },
+    });
+  }
+
+  /** Depois de criar, concluir, editar ou excluir: o mês e os contadores refletem a mudança. */
   protected refreshCalendar(): void {
     if (this.month()) this.loadCalendar(this.month());
+    this.loadComplaints();
   }
 
   /** Tocar um dia volta para a agenda daquele dia: sai da busca e do filtro de ficha. */
@@ -246,6 +283,12 @@ export class NotesPage {
     this.clearSearch();
     if (this.entity()) this.clearEntity();
     this.selectedDay.set(day);
+  }
+
+  /** Faixa da semana do celular: escolher um dia também troca o mês dos pontos e contadores. */
+  protected selectWeekDay(day: string): void {
+    this.selectDay(day);
+    this.month.set(day.slice(0, 7));
   }
 
   protected onSearch(event: Event): void {

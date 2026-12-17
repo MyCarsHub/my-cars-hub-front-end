@@ -9,7 +9,9 @@ import {
 } from '@angular/core';
 
 import { NoteCalendarDay } from '../../types/note.types';
+import { CalendarNav } from '../calendar-nav/calendar-nav';
 import { shiftMonth } from '../calendar-field/calendar-math';
+import { DONE_PAINT, INK, PENDING_PAINT } from './note-paint';
 
 export interface NoteDayCell {
   /** `yyyy-MM-dd`; vazio nas casas de fora do mês. */
@@ -21,10 +23,16 @@ export interface NoteDayCell {
   readonly isPad: boolean;
 }
 
-const MONTHS = [
+export const MONTHS = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
 ];
+
+/** "Dezembro de 2026" de um `yyyy-MM`. */
+export function monthLabel(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  return m ? `${MONTHS[m - 1]} de ${y}` : '';
+}
 
 /** Casas do mês (`yyyy-MM`), domingo primeiro, completadas até múltiplo de 7. */
 export function buildNoteMonth(month: string, days: readonly NoteCalendarDay[], today: string): NoteDayCell[] {
@@ -43,94 +51,86 @@ export function buildNoteMonth(month: string, days: readonly NoteCalendarDay[], 
   return cells;
 }
 
+/** Pendentes e feitas do mês (`yyyy-MM`) somadas dos dias. */
+export function monthTotals(days: readonly NoteCalendarDay[], month: string): { open: number; done: number } {
+  let open = 0;
+  let done = 0;
+  for (const d of days) {
+    if (!d.date.startsWith(month)) continue;
+    open += d.open;
+    done += d.done;
+  }
+  return { open, done };
+}
+
+/** Tinta da casa: âmbar se há pendente, verde se tudo foi feito, sem tinta se o dia está livre. */
+export function dayPaint(cell: Pick<NoteDayCell, 'open' | 'done'>): string {
+  if (cell.open > 0) return `${PENDING_PAINT} ${INK} font-semibold`;
+  if (cell.done > 0) return `${DONE_PAINT} ${INK} font-semibold`;
+  return 'bg-surface-sunken';
+}
+
 /**
- * Mês das anotações. Mesma grade, cabeçalho e botões do Calendário financeiro do Dashboard
- * (`app-financial-calendar`), com o que muda para notas: um ponto laranja onde há pendente e
- * um verde onde há feita, e os totais do mês embaixo em contagem (não em reais).
+ * Mês das anotações no computador. A estrutura é a do Calendário financeiro do Dashboard
+ * (`app-calendar-nav`, letras da semana, grade 7×, casas quadradas, hoje com contorno laranja,
+ * escolhido com o anel laranja). O que muda: o dia com nota é pintado (âmbar = tem pendente,
+ * verde = tudo feito) com o número de notas no canto. Nenhuma casa branca.
  *
  * Quem usa guarda o dia escolhido e o mês: `daySelect` e `monthChange` (`yyyy-MM`, também no início).
  */
 @Component({
   selector: 'app-notes-calendar',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [CalendarNav],
   host: { class: 'block min-w-0' },
   template: `
-    <div class="flex items-center justify-between gap-2 mb-4">
-      <p class="text-[17px] font-semibold text-fg min-w-0 truncate" aria-live="polite" data-notes-month>{{ monthLabel() }}</p>
-      <div class="flex items-center gap-1.5 shrink-0">
-        <button type="button" class="press size-11 rounded-xl bg-surface-sunken text-fg-soft hover:text-fg flex items-center justify-center
-                       focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-                aria-label="Mês anterior" (click)="shift(-1)">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
-        </button>
-        <button type="button" class="press min-h-11 px-3.5 rounded-xl bg-surface-sunken text-fg-soft text-sm font-medium hover:text-fg
-                       focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-                data-notes-today (click)="goToday()">Hoje</button>
-        <button type="button" class="press size-11 rounded-xl bg-surface-sunken text-fg-soft hover:text-fg flex items-center justify-center
-                       focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-                aria-label="Próximo mês" (click)="shift(1)">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-        </button>
-      </div>
-    </div>
+    <app-calendar-nav [label]="label()" (prev)="shift(-1)" (today)="goToday()" (next)="shift(1)" />
 
-    <div class="mx-auto w-full max-w-[23rem] lg:max-w-none">
+    <div class="mx-auto w-full max-w-[23rem]">
       <div class="grid grid-cols-7 gap-1 mb-1.5" aria-hidden="true">
         @for (w of weekdays; track $index) {
-          <div class="text-xs text-fg-subtle text-center">{{ w }}</div>
+          <div class="text-xs lg:text-[11px] text-fg-subtle text-center">{{ w }}</div>
         }
       </div>
-      <div class="grid grid-cols-7 gap-1" [class.opacity-60]="loading()" data-notes-grid>
+      <div class="grid grid-cols-7 gap-1 transition-opacity duration-200" [class.opacity-60]="loading()" data-notes-grid>
         @for (cell of cells(); track $index) {
           @if (cell.isPad) {
-            <div class="aspect-square rounded-xl bg-surface-sunken/40"></div>
+            <div class="min-w-0 aspect-square rounded-xl bg-surface-sunken/40"></div>
           } @else {
             <button
               type="button"
-              class="cell aspect-square min-w-0 rounded-xl bg-surface-sunken flex flex-col items-center justify-center gap-1
-                     text-sm tabular-nums text-fg-body focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-              [class.is-today]="cell.isToday"
-              [class.is-selected]="cell.date === selectedDate()"
+              class="cell relative min-w-0 aspect-square rounded-xl flex items-center justify-center
+                     text-sm tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+              [class]="cellClass(cell)"
               [attr.aria-label]="cellLabel(cell)"
               [attr.aria-pressed]="cell.date === selectedDate()"
               [attr.aria-current]="cell.isToday ? 'date' : null"
               [attr.data-date]="cell.date"
+              [attr.data-today]="cell.isToday ? '' : null"
               (click)="daySelect.emit(cell.date)"
             >
-              <span>{{ cell.day }}</span>
-              <span class="flex h-1.5 gap-[3px]">
-                @if (cell.open > 0) {
-                  <span class="size-1.5 rounded-full bg-primary-500" data-dot="open"></span>
-                }
-                @if (cell.done > 0) {
-                  <span class="size-1.5 rounded-full bg-emerald-500" data-dot="done"></span>
-                }
-              </span>
+              {{ cell.day }}
+              @if (cell.open + cell.done > 0) {
+                <span
+                  class="absolute top-0.5 right-0.5 min-w-4 h-4 px-1 rounded-full bg-neutral-950 text-white
+                         text-[10px] font-bold leading-4 text-center tabular-nums"
+                  aria-hidden="true"
+                  data-count
+                >{{ cell.open || cell.done }}</span>
+              }
             </button>
           }
         }
       </div>
     </div>
-
-    <div class="grid grid-cols-2 gap-2 mt-4">
-      <div class="rounded-xl bg-surface-sunken px-3 py-2.5" data-tile="open">
-        <p class="text-xs text-fg-muted">Pendentes no mês</p>
-        <p class="text-base font-semibold text-fg tabular-nums">{{ totals().open }}</p>
-      </div>
-      <div class="rounded-xl bg-surface-sunken px-3 py-2.5" data-tile="done">
-        <p class="text-xs text-fg-muted">Feitas no mês</p>
-        <p class="text-base font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums">{{ totals().done }}</p>
-      </div>
-    </div>
   `,
   styles: `
-    .cell { transition: background-color 160ms ease, color 160ms ease, transform 160ms cubic-bezier(0.32, 0.72, 0, 1); }
+    .cell {
+      transition-property: background-color, color, box-shadow, transform;
+      transition-duration: 160ms;
+      transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+    }
     .cell:active { transform: scale(0.94); }
-    .cell.is-today { color: var(--color-primary-500); font-weight: 600; box-shadow: inset 0 0 0 2px var(--color-primary-500); }
-    /* Escolhido: o preenchido do Calendário do iOS, em fg sobre canvas (contraste máximo nos dois temas). */
-    .cell.is-selected { background: var(--color-fg); color: var(--color-canvas); font-weight: 600; }
     @media (prefers-reduced-motion: reduce) { .cell { transition: none; } .cell:active { transform: none; } }
   `,
 })
@@ -152,26 +152,21 @@ export class NotesCalendar implements OnInit {
     this.monthChange.emit(this.month());
   }
 
-  protected readonly monthLabel = computed(() => {
-    const [y, m] = this.month().split('-').map(Number);
-    return m ? `${MONTHS[m - 1]} de ${y}` : '';
-  });
+  protected readonly label = computed(() => monthLabel(this.month()));
 
   protected readonly cells = computed(() =>
     this.month() ? buildNoteMonth(this.month(), this.days(), this.today()) : [],
   );
 
-  protected readonly totals = computed(() => {
-    const prefix = this.month();
-    let open = 0;
-    let done = 0;
-    for (const d of this.days()) {
-      if (!d.date.startsWith(prefix)) continue;
-      open += d.open;
-      done += d.done;
-    }
-    return { open, done };
-  });
+  /** Tinta + hoje (contorno laranja) + escolhido (anel laranja), como no Dashboard. */
+  protected cellClass(cell: NoteDayCell): string {
+    const painted = cell.open + cell.done > 0;
+    const parts = [dayPaint(cell)];
+    if (!painted) parts.push(cell.isToday ? 'text-primary-500' : 'text-fg-body');
+    if (cell.isToday) parts.push('border-2 border-primary-500 font-semibold');
+    if (cell.date === this.selectedDate()) parts.push('ring-2 ring-primary-500');
+    return parts.join(' ');
+  }
 
   protected shift(n: number): void {
     this.setMonth(shiftMonth(this.month(), n));

@@ -32,8 +32,15 @@ describe('NotesPage', () => {
     fixture.detectChanges();
   }
 
+  const isComplaints = (r: { params: { get(k: string): string | null } }) =>
+    r.params.get('kind') === 'COMPLAINT' && r.params.get('status') === 'OPEN' && r.params.get('size') === '1';
+
   function listRequest(): TestRequest {
-    return http.expectOne((r) => r.url === BASE && r.method === 'GET');
+    return http.expectOne((r) => r.url === BASE && r.method === 'GET' && !isComplaints(r));
+  }
+
+  function complaintsRequest(): TestRequest {
+    return http.expectOne((r) => r.url === BASE && r.method === 'GET' && isComplaints(r));
   }
 
   async function render(query: Record<string, string> = {}): Promise<void> {
@@ -51,6 +58,7 @@ describe('NotesPage', () => {
     fixture = TestBed.createComponent(NotesPage);
     el = fixture.nativeElement as HTMLElement;
     await settle();
+    complaintsRequest().flush({ content: [], page: 0, size: 1, total: 3 });
   }
 
   afterEach(() => http.verify());
@@ -68,7 +76,49 @@ describe('NotesPage', () => {
 
     it('abre em hoje, com a nota do dia', () => {
       expect(el.querySelector('[data-notes-heading]')?.textContent).toContain('Hoje');
-      expect(el.querySelectorAll('[data-note-row]')).toHaveLength(1);
+      expect(el.querySelectorAll('[data-note-card]')).toHaveLength(1);
+    });
+
+    it('contadores: pendentes e feitas do mês, reclamações abertas de todas as datas', () => {
+      expect(el.querySelector('[data-tile="open"]')?.textContent).toContain('1');
+      expect(el.querySelector('[data-tile="done"]')?.textContent).toContain('0');
+      expect(el.querySelector('[data-tile="complaints"]')?.textContent).toContain('3');
+    });
+
+    it('concluir pelo cartão: otimista, depois atualiza mês e contadores', async () => {
+      (el.querySelector('[data-note-check]') as HTMLButtonElement).click();
+      await settle();
+      expect(el.querySelector('[data-note-card]')?.hasAttribute('data-done')).toBe(true);
+      const patch = http.expectOne((r) => r.method === 'PATCH');
+      patch.flush(noteFixture({ dueDate: TODAY, status: 'DONE' }));
+      await settle();
+      http.expectOne((r) => r.url === `${BASE}/calendar`).flush([{ date: TODAY, open: 0, done: 1 }]);
+      complaintsRequest().flush({ content: [], page: 0, size: 1, total: 2 });
+      await settle();
+      expect(el.querySelector('[data-tile="done"]')?.textContent).toContain('1');
+      expect(el.querySelector('[data-tile="complaints"]')?.textContent).toContain('2');
+    });
+
+    it('faixa da semana do celular: escolher um dia busca aquele dia', async () => {
+      const strip = Array.from(el.querySelectorAll<HTMLButtonElement>('[data-week-strip] button[data-date]'));
+      expect(strip).toHaveLength(7);
+      const other = strip.find((c) => c.dataset['date'] !== TODAY) as HTMLButtonElement;
+      other.click();
+      await settle();
+      if (other.dataset['date']!.slice(0, 7) !== TODAY.slice(0, 7)) {
+        http.expectOne((r) => r.url === `${BASE}/calendar`).flush([]);
+      }
+      const req = listRequest();
+      expect(req.request.params.get('from')).toBe(other.dataset['date']);
+      req.flush({ content: [], page: 0, size: 50, total: 0 });
+      await settle();
+      expect(other.getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('o "+" flutuante abre a folha de nova nota', async () => {
+      (el.querySelector('[data-notes-fab]') as HTMLButtonElement).click();
+      await settle();
+      expect(el.querySelector('app-note-form-sheet')).not.toBeNull();
     });
 
     it('tocar outro dia busca só aquele dia', async () => {
