@@ -18,6 +18,7 @@ import { fullDate } from '../../utils/owners-view';
 import { carChip, carsLabel, driverContacts } from './owner-area-view';
 import { OwnerPageHeader } from './owner-page-header';
 import { OwnerState } from './owner-state';
+import { OwnerCarInventory } from './owner-car-inventory';
 
 interface CarRow {
   car: OwnerCar;
@@ -33,7 +34,7 @@ interface CarRow {
 @Component({
   selector: 'app-owner-cars',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ListGroup, ListRow, StatusChip, OwnerPageHeader, OwnerState],
+  imports: [ListGroup, ListRow, StatusChip, OwnerPageHeader, OwnerState, OwnerCarInventory],
   template: `
     <app-owner-page-header title="Carros" [subtitle]="subtitle()" />
 
@@ -83,6 +84,7 @@ interface CarRow {
                 }
               </span>
             </div>
+            <app-owner-car-inventory [vehicleId]="row.car.id" />
           </app-list-group>
         }
       </div>

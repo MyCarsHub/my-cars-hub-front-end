@@ -974,6 +974,18 @@ export const routes: Routes = [
                                 data: { pageTitle: 'Dados de contato' },
                             },
                             {
+                                // Catálogo dos itens que cada carro confere na entrega e na
+                                // devolução (estepe, macaco, chave reserva...). OWNER/MANAGER,
+                                // como as rotas `/v1/inventory-items`.
+                                path: 'inventario',
+                                canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                                loadComponent: () =>
+                                    import(
+                                        './pages/company-settings/inventory-items/inventory-items'
+                                    ).then((m) => m.InventoryItems),
+                                data: { pageTitle: 'Inventário dos carros' },
+                            },
+                            {
                                 path: 'contratos',
                                 canActivate: [roleGuard(['OWNER', 'MANAGER'])],
                                 loadComponent: () =>

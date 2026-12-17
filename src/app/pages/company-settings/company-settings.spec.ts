@@ -941,14 +941,22 @@ describe('CompanySettings — edição dos dados da empresa', () => {
       );
     }
 
-    it('OWNER: Informações Institucionais → Integrações → Proprietário da Organização', () => {
+    it('OWNER: Informações Institucionais → Integrações → Frota → Proprietário da Organização', () => {
       const { fixture } = render();
 
       expect(cardTitles(fixture)).toEqual([
         'Informações Institucionais',
         'Integrações',
+        'Frota',
         'Proprietário da Organização',
       ]);
+    });
+
+    it('Frota leva ao catálogo do inventário dos carros', () => {
+      const { fixture } = render();
+      const link = (fixture.nativeElement as HTMLElement).querySelector('[data-inventory-link]');
+      expect(link?.getAttribute('href')).toBe('/configuracoes/inventario');
+      expect(link?.textContent).toContain('Inventário dos carros');
     });
 
     it('todos os cards são `rc-card` (create-card.css) numa coluna só (`rc-page`)', () => {
@@ -992,11 +1000,11 @@ describe('CompanySettings — edição dos dados da empresa', () => {
       expect(badge?.className).not.toMatch(/(^|\s)border(\s|-)/);
     });
 
-    it('MANAGER: só Integrações, sem cartão institucional nem de contato', () => {
+    it('MANAGER: Integrações e Frota, sem cartão institucional nem de contato', () => {
       session['selectedRole'] = 'MANAGER';
       const { fixture } = render();
 
-      expect(cardTitles(fixture)).toEqual(['Integrações']);
+      expect(cardTitles(fixture)).toEqual(['Integrações', 'Frota']);
     });
 
     it('não sobrou nada da antiga seção "Devolução com atraso"', () => {

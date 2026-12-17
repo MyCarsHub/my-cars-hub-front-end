@@ -15,6 +15,7 @@ import { RentalContractSource, RentalStatus } from '../../../types/rental.types'
 import { RentalService } from '../rental.service';
 import { RentalContractCard } from './rental-contract-card';
 import { RentalInspectionCard } from './rental-inspection-card';
+import { RentalInventoryCheck } from './inventory/rental-inventory-check';
 import { RentalPhotoRouteService, routeProgress } from './rental-photo-route';
 
 type StepKey = 'RESERVED' | 'CONTRACT' | 'CHECKIN' | 'ACTIVATE' | 'CHECKOUT';
@@ -60,7 +61,7 @@ const STEP_TO_QUERY: Record<StepKey, string> = {
 @Component({
   selector: 'app-rental-progress-checklist',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageCard, RentalContractCard, RentalInspectionCard],
+  imports: [PageCard, RentalContractCard, RentalInspectionCard, RentalInventoryCheck],
   host: { class: 'block' },
   template: `
     <app-page-card title="Progresso do aluguel">
@@ -194,9 +195,11 @@ const STEP_TO_QUERY: Record<StepKey, string> = {
                     }
                     @case ('checkin') {
                       <app-rental-inspection-card [rentalId]="rentalId()" [vehicleId]="vehicleId()" kind="CHECKIN" />
+                      @if (vehicleId(); as vid) { <app-rental-inventory-check [rentalId]="rentalId()" [vehicleId]="vid" [status]="status()" kind="CHECKIN" /> }
                     }
                     @case ('checkout') {
                       <app-rental-inspection-card [rentalId]="rentalId()" [vehicleId]="vehicleId()" kind="CHECKOUT" />
+                      @if (vehicleId(); as vid) { <app-rental-inventory-check [rentalId]="rentalId()" [vehicleId]="vid" [status]="status()" kind="CHECKOUT" /> }
                     }
                   }
                 </div>
