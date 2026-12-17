@@ -116,34 +116,105 @@ describe('NotesPage', () => {
       expect(el.querySelector('app-default-page-layout header p')?.textContent).toContain('1 pendente no mês');
     });
 
-    it('concluir pelo cartão: otimista, depois atualiza mês, contadores e o "Para hoje"', async () => {
+    /** Depois de uma ação: mês, amostra, reclamações e "Para hoje" voltam do servidor. */
+    async function flushRefresh(): Promise<void> {
+      flushMonth([{ date: TODAY, open: 1, done: 0 }]);
+      complaintsRequest().flush({ content: [], page: 0, size: 1, total: 3 });
+      flushToday([noteFixture({ dueDate: TODAY })]);
+      await settle();
+    }
+
+    function openMenu(): void {
+      (el.querySelector('[data-note-card] [data-note-menu] button[aria-haspopup="menu"]') as HTMLButtonElement).click();
+    }
+
+    it('"Concluir" no cartão abre a folha; concluir resolve o cartão e o "Desfazer" reabre', async () => {
       (el.querySelector('[data-note-card] [data-note-action]') as HTMLButtonElement).click();
       await settle();
-      expect(el.querySelector('[data-note-card]')?.hasAttribute('data-done')).toBe(true);
-      const patch = http.expectOne((r) => r.method === 'PATCH');
-      patch.flush(noteFixture({ dueDate: TODAY, status: 'DONE' }));
+      const area = el.querySelector('[data-note-conclusion-input]') as HTMLTextAreaElement;
+      area.value = 'Pneu trocado na borracharia';
+      area.dispatchEvent(new Event('input'));
       await settle();
-      // A mesma nota já aparece feita no "Para hoje", antes mesmo do recarregamento.
-      expect((el.querySelector('[data-today-item] input') as HTMLInputElement).checked).toBe(true);
-      flushMonth([{ date: TODAY, open: 0, done: 1 }]);
-      complaintsRequest().flush({ content: [], page: 0, size: 1, total: 2 });
-      flushToday([noteFixture({ dueDate: TODAY, status: 'DONE' })]);
+      (el.querySelector('[data-note-resolve-save]') as HTMLButtonElement).click();
+      const req = http.expectOne(`${BASE}/n1/resolve`);
+      expect(req.request.body).toEqual({ conclusion: 'Pneu trocado na borracharia' });
+      req.flush(noteFixture({ dueDate: TODAY, status: 'DONE', resolution: 'Pneu trocado na borracharia' }));
       await settle();
-      expect(el.querySelector('[data-tile="done"]')?.textContent).toContain('1');
-      expect(el.querySelector('[data-tile="complaints"]')?.textContent).toContain('2');
+      expect(el.querySelector('[data-note-card]')?.hasAttribute('data-resolved')).toBe(true);
+      expect(el.querySelector('[data-note-conclusion]')?.textContent).toContain('Pneu trocado');
+      expect(el.querySelector('[data-note-undo-toast]')?.textContent).toContain('Tarefa resolvida');
+      await flushRefresh();
+      (el.querySelector('[data-note-undo]') as HTMLButtonElement).click();
+      http.expectOne(`${BASE}/n1/reopen`).flush(noteFixture({ dueDate: TODAY }));
+      await settle();
+      expect(el.querySelector('[data-note-card]')?.hasAttribute('data-resolved')).toBe(false);
+      expect(el.querySelector('[data-note-undo-toast]')).toBeNull();
+      await flushRefresh();
     });
 
-    it('"Para hoje": marcar a caixinha conclui e o cartão do mural acompanha', async () => {
+    it('"Para hoje": marcar a caixinha pede a conclusão (nada vai ao servidor antes)', async () => {
       const box = el.querySelector('[data-today-item] input') as HTMLInputElement;
       expect(box.checked).toBe(false);
       box.click();
       await settle();
-      http.expectOne((r) => r.method === 'PATCH').flush(noteFixture({ dueDate: TODAY, status: 'DONE' }));
+      expect(el.querySelector('[data-note-resolve]')).not.toBeNull();
+      http.expectNone((r) => r.method === 'PATCH');
+    });
+
+    it('menu "Arquivar": o cartão sai na hora e o "Desfazer" desarquiva', async () => {
+      openMenu();
       await settle();
-      expect(el.querySelector('[data-note-card]')?.hasAttribute('data-done')).toBe(true);
-      flushMonth([{ date: TODAY, open: 0, done: 1 }]);
-      complaintsRequest().flush({ content: [], page: 0, size: 1, total: 3 });
-      flushToday([noteFixture({ dueDate: TODAY, status: 'DONE' })]);
+      (el.querySelector('[data-note-menu-item="archive"]') as HTMLButtonElement).click();
+      await settle();
+      expect(el.querySelectorAll('[data-note-card]')).toHaveLength(0);
+      http.expectOne(`${BASE}/n1/archive`).flush(noteFixture({ dueDate: TODAY, archivedAt: '2026-12-16T12:00:00Z' }));
+      await settle();
+      expect(el.querySelector('[data-note-undo-toast]')?.textContent).toContain('Anotação arquivada');
+      await flushRefresh();
+      (el.querySelector('[data-note-undo]') as HTMLButtonElement).click();
+      http.expectOne(`${BASE}/n1/unarchive`).flush(noteFixture({ dueDate: TODAY }));
+      listRequest().flush({ content: [noteFixture({ dueDate: TODAY })], page: 0, size: 50, total: 1 });
+      await settle();
+      expect(el.querySelectorAll('[data-note-card]')).toHaveLength(1);
+      await flushRefresh();
+    });
+
+    it('menu "Priorizar": PATCH da prioridade, e o cartão aparece no grupo "Prioridade"', async () => {
+      expect(el.querySelector('[data-notes-priority]')).toBeNull();
+      openMenu();
+      await settle();
+      (el.querySelector('[data-note-menu-item="prioritize"]') as HTMLButtonElement).click();
+      const req = http.expectOne(`${BASE}/n1/priority`);
+      expect(req.request.body).toEqual({ priority: 'HIGH' });
+      req.flush(noteFixture({ dueDate: TODAY, priority: 'HIGH' }));
+      listRequest().flush({ content: [noteFixture({ dueDate: TODAY, priority: 'HIGH' })], page: 0, size: 50, total: 1 });
+      await settle();
+      const group = el.querySelector('[data-notes-priority]') as HTMLElement;
+      expect(group.textContent).toContain('Prioridade');
+      expect(group.querySelector('[data-note-card] [data-note-flag]')).not.toBeNull();
+    });
+
+    it('chip "Arquivadas": lista as arquivadas de todas as datas, com "Desarquivar" em cada uma', async () => {
+      const chip = el.querySelector('[data-notes-archived]') as HTMLButtonElement;
+      expect(chip.getAttribute('aria-pressed')).toBe('false');
+      chip.click();
+      await settle();
+      const req = listRequest();
+      expect(req.request.params.get('archived')).toBe('true');
+      expect(req.request.params.has('from')).toBe(false);
+      req.flush({ content: [noteFixture({ archivedAt: '2026-12-16T12:00:00Z' })], page: 0, size: 100, total: 1 });
+      await settle();
+      expect(chip.getAttribute('aria-pressed')).toBe('true');
+      expect(el.querySelector('[data-notes-heading]')?.textContent).toContain('Arquivadas');
+      const action = el.querySelector('[data-note-card] [data-note-action]') as HTMLButtonElement;
+      expect(action.getAttribute('aria-label')).toBe('Desarquivar: Trocar pneu');
+      action.click();
+      await settle();
+      http.expectOne(`${BASE}/n1/unarchive`).flush(noteFixture());
+      await settle();
+      expect(el.querySelectorAll('[data-note-card]')).toHaveLength(0);
+      expect(el.querySelector('[data-note-undo-toast]')?.textContent).toContain('desarquivada');
+      await flushRefresh();
     });
 
     it('chips de tipo contam as notas do dia, da amostra do mês', () => {

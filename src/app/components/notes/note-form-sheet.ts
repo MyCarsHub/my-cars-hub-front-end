@@ -151,6 +151,17 @@ const FIELD =
       </form>
 
       <div sheetFooter class="flex flex-col-reverse lg:flex-row gap-3 lg:justify-end">
+        @if (canResolve()) {
+          <button type="button" data-note-form-resolve
+                  class="press lg:mr-auto inline-flex items-center justify-center gap-2 min-h-12 px-5 rounded-xl bg-surface-strong text-fg font-semibold
+                         focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                  [disabled]="saving()"
+                  (click)="askResolve()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 10-10" /></svg>
+            Concluir
+          </button>
+        }
         <button type="button" class="press min-h-12 px-5 rounded-xl text-fg-soft font-semibold hover:text-fg
                                      focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
                 (click)="sheet().requestClose()">Cancelar</button>
@@ -181,6 +192,8 @@ export class NoteFormSheet implements OnInit {
   readonly closed = output<void>();
   /** 409: a tela recarrega a lista e fecha a folha. */
   readonly reload = output<void>();
+  /** "Concluir" da edição: a tela fecha esta folha e abre a da conclusão. */
+  readonly resolve = output<NoteDto>();
 
   protected readonly sheet = viewChild.required(BottomSheet);
   protected readonly linkOptions = LINK_OPTIONS;
@@ -207,6 +220,8 @@ export class NoteFormSheet implements OnInit {
   protected readonly stale = signal(false);
 
   protected readonly isEdit = computed(() => this.note() !== null);
+  /** Só na edição de uma nota pendente, e só se a tela ouvir o pedido. */
+  readonly canResolve = input(false);
   protected readonly heading = computed(() => (this.isEdit() ? 'Editar anotação' : 'Nova anotação'));
   protected readonly placeholder = computed(() =>
     this.kind() === 'COMPLAINT' ? 'Ex.: Cliente reclamou do ar-condicionado' : 'Ex.: Levar o carro para alinhar',
@@ -235,6 +250,11 @@ export class NoteFormSheet implements OnInit {
       this.kind.set(this.defaultKind());
       this.dueDate.set(this.defaultDate());
     }
+  }
+
+  protected askResolve(): void {
+    const n = this.note();
+    if (n) this.resolve.emit(n);
   }
 
   protected linkWord(type: LinkChoice): string {

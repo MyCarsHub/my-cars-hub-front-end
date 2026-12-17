@@ -3,6 +3,8 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -19,7 +21,10 @@ import { DefaultPageLayout } from '../../components/layout/default-page-layout/d
 import { NoteDetailSheet } from '../../components/notes/note-detail-sheet';
 import { NoteFormSheet } from '../../components/notes/note-form-sheet';
 import { NoteListState } from '../../components/notes/note-list-state';
-import { NoteCard } from '../../components/notes/note-card';
+import { NoteBoard, NoteBoardAction, NoteBoardMove } from '../../components/notes/note-board';
+import { NoteActions } from '../../components/notes/note-actions';
+import { NoteResolveSheet, NoteResolved } from '../../components/notes/note-resolve-sheet';
+import { NoteUndoToast } from '../../components/notes/note-undo-toast';
 import { NotesCalendar, monthTotals } from '../../components/notes/notes-calendar';
 import { NotesCounters } from '../../components/notes/notes-counters';
 import { NotesWeekStrip, weekMonths } from '../../components/notes/notes-week-strip';
@@ -90,7 +95,9 @@ export function longDay(day: string): string {
     NotesCalendar,
     NotesWeekStrip,
     NotesCounters,
-    NoteCard,
+    NoteBoard,
+    NoteResolveSheet,
+    NoteUndoToast,
     NotesToday,
     PageCard,
     NoteFormSheet,
@@ -101,10 +108,7 @@ export function longDay(day: string): string {
   ],
   templateUrl: './notes-page.html',
   styles: `
-    .note-enter { animation: note-in 240ms cubic-bezier(0.32, 0.72, 0, 1) both; animation-delay: calc(min(var(--i), 8) * 40ms); }
-    @keyframes note-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-    @media (prefers-reduced-motion: reduce) { .note-enter { animation: none; } }
-    /* Mural em alvenaria: 2 colunas, 3 nas telas bem largas; o vão é o gap-3 do Dashboard. */
+    /* Esqueleto do mural em alvenaria: 2 colunas, 3 nas telas bem largas; o vão é o gap-3 do Dashboard. */
     .board { columns: 2; column-gap: 0.75rem; }
     @media (min-width: 1536px) { .board { columns: 3; } }
     .fab { box-shadow: 0 12px 28px -10px var(--color-primary-500), 0 2px 6px rgb(0 0 0 / 0.35); }
@@ -131,6 +135,8 @@ export class NotesPage {
   protected readonly typed = signal('');
   readonly query = signal('');
   readonly entity = signal<{ type: NoteLinkType; id: string } | null>(null);
+  /** Chip "Arquivadas": a lista mostra só as arquivadas, de todas as datas. */
+  readonly archived = signal(false);
 
   readonly state = new NoteListState((id, status) => this.notes.setStatus(id, status));
   /** "Para hoje" do computador: as notas de hoje, com o mesmo concluir otimista. */
@@ -145,6 +151,10 @@ export class NotesPage {
   /** Celular: a lupa do cabeçalho abre o campo de busca. */
   protected readonly searchOpen = signal(false);
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
+  private readonly board = viewChild(NoteBoard);
+  private readonly injector = inject(Injector);
+  /** Nota que acabou de ser concluída: o foco volta ao cartão quando a folha fecha. */
+  private justResolved: string | null = null;
   protected readonly days = signal<readonly NoteCalendarDay[]>([]);
   protected readonly calendarLoading = signal(false);
   /** O mês já chegou uma vez: antes disso os contadores mostram traço, não 0. */
@@ -161,11 +171,21 @@ export class NotesPage {
   protected readonly creating = signal(false);
   protected readonly editing = signal<NoteDto | null>(null);
   protected readonly detail = signal<NoteDto | null>(null);
+  /** Nota na folha "Concluir". */
+  protected readonly resolving = signal<NoteDto | null>(null);
+  /** Resolver, reabrir, arquivar, prioridade e arrastar, com o "Desfazer". */
+  readonly actions = new NoteActions(this.notes, this.state, {
+    changed: () => this.refreshCalendar(),
+    reload: () => this.load(),
+    total: (delta) => this.total.update((t) => Math.max(0, t + delta)),
+    fail: (err, fallback) => this.toasts.error(this.apiErrors.messageFor(err, fallback)),
+    info: (message) => this.toasts.info(message),
+  });
 
   protected readonly statusOptions: readonly SegmentedTabsOption<StatusFilter>[] = [
     { value: 'ALL', label: 'Todas' },
     { value: 'OPEN', label: 'Pendentes' },
-    { value: 'DONE', label: 'Feitas' },
+    { value: 'DONE', label: 'Resolvidas' },
   ];
   /**
    * Chips de tipo com a contagem do dia escolhido (da amostra do mês, já com o filtro de
@@ -194,7 +214,7 @@ export class NotesPage {
   });
 
   /** Busca e "Ver todas" de uma ficha olham todas as datas; senão, o dia escolhido. */
-  readonly allDates = computed(() => this.query().trim() !== '' || this.entity() !== null);
+  readonly allDates = computed(() => this.query().trim() !== '' || this.entity() !== null || this.archived());
 
   readonly filters = computed<NoteFilters>(() => {
     const day = this.selectedDay();
@@ -211,12 +231,14 @@ export class NotesPage {
       linkType: e?.type ?? null,
       linkId: e?.id ?? null,
       q: this.query().trim() || null,
+      archived: this.archived(),
       size: all ? NOTE_PAGE_MAX : DAY_PAGE,
     };
   });
 
   protected readonly heading = computed(() => {
     if (this.query().trim()) return 'Resultados da busca';
+    if (this.archived()) return 'Arquivadas';
     const e = this.entity();
     if (e) {
       const fromServer = this.state.items().find((n) => n.linkId === e.id)?.linkLabel;
@@ -234,13 +256,14 @@ export class NotesPage {
   protected readonly emptyTitle = computed(() => {
     if (this.query().trim()) return 'Nenhuma anotação com essa busca';
     if (this.filtered()) return 'Nada com esses filtros';
+    if (this.archived()) return 'Nada arquivado';
     return this.selectedDay() === this.today && !this.entity() ? 'Dia livre por enquanto' : 'Nenhuma anotação aqui';
   });
-  protected readonly emptyHint = computed(() =>
-    this.query().trim() || this.filtered()
-      ? 'Tente outra palavra ou volte para Todas.'
-      : 'Anote uma tarefa, um combinado ou uma reclamação de cliente.',
-  );
+  protected readonly emptyHint = computed(() => {
+    if (this.query().trim() || this.filtered()) return 'Tente outra palavra ou volte para Todas.';
+    if (this.archived()) return 'O que você arquivar fica aqui, com o histórico.';
+    return 'Anote uma tarefa, um combinado ou uma reclamação de cliente.';
+  });
 
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -271,6 +294,7 @@ export class NotesPage {
     this.loadToday();
     inject(DestroyRef).onDestroy(() => {
       if (this.searchTimer) clearTimeout(this.searchTimer);
+      this.actions.clearUndo();
     });
   }
 
@@ -377,8 +401,15 @@ export class NotesPage {
     this.load(this.filters(), this.page() + 1);
   }
 
-  /** Concluir pelo mural ou pelo "Para hoje": a mesma nota muda nas duas listas e na amostra. */
+  /**
+   * Caixinha do "Para hoje": pendente abre a folha "Concluir" (a conclusão é obrigatória); feita
+   * desmarca, o que reabre a nota no servidor. O mural acompanha.
+   */
   toggle(note: NoteDto, from: NoteListState = this.state): void {
+    if (note.status === 'OPEN') {
+      this.resolving.set(note);
+      return;
+    }
     const other = from === this.state ? this.todayState : this.state;
     from.toggle(
       note,
@@ -389,6 +420,61 @@ export class NotesPage {
       },
       (err) => this.toasts.error(this.apiErrors.messageFor(err, 'Não foi possível mudar o status.')),
     );
+  }
+
+  /** Ação redonda, menu ou gesto de um cartão do mural. */
+  protected onBoardAction({ note, action }: NoteBoardAction): void {
+    switch (action) {
+      case 'resolve':
+        if (note.status === 'OPEN') this.resolving.set(note);
+        return;
+      case 'reopen':
+        return this.actions.reopen(note);
+      case 'prioritize':
+        return this.actions.setPriority(note, 'HIGH');
+      case 'unprioritize':
+        return this.actions.setPriority(note, 'NORMAL');
+      case 'edit':
+        return this.openEdit(note);
+      case 'archive':
+      case 'unarchive': {
+        // O cartão sai: o foco vai para o que toma o lugar dele.
+        const next = this.board()?.neighbourOf(note.id) ?? null;
+        if (action === 'archive') this.actions.archive(note);
+        else this.actions.unarchive(note);
+        afterNextRender(() => this.board()?.focusCard(next), { injector: this.injector });
+        return;
+      }
+    }
+  }
+
+  protected onMoved({ note, plan }: NoteBoardMove): void {
+    this.actions.move(note, plan);
+  }
+
+  protected onResolved(result: NoteResolved): void {
+    this.justResolved = result.archived ? null : result.saved.id;
+    this.actions.resolved(result);
+    this.todayState.replace(result.saved);
+    this.sample.replace(result.saved);
+  }
+
+  /** A folha fechou: depois de concluir, o foco volta ao cartão (o círculo que abriu a folha sumiu). */
+  protected onResolveClosed(): void {
+    this.resolving.set(null);
+    const id = this.justResolved;
+    this.justResolved = null;
+    if (id) afterNextRender(() => this.board()?.focusCard(id), { injector: this.injector });
+  }
+
+  /** "Concluir" da folha de edição: troca uma folha pela outra. */
+  protected resolveFromEdit(note: NoteDto): void {
+    this.editing.set(null);
+    this.resolving.set(note);
+  }
+
+  protected toggleArchived(): void {
+    this.archived.update((v) => !v);
   }
 
   /** Celular: abrir a lupa leva o foco ao campo; fechar limpa a busca. */
@@ -412,7 +498,7 @@ export class NotesPage {
   protected onRemoved(id: string): void {
     this.state.remove(id);
     this.total.update((t) => Math.max(0, t - 1));
-    this.toasts.success('Anotação excluída.');
+    this.toasts.success('Anotação arquivada.');
     this.refreshCalendar();
   }
 

@@ -1,0 +1,237 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+
+import { NgTemplateOutlet } from '@angular/common';
+
+import { NoteDto } from '../../types/note.types';
+import { NoteCard } from './note-card';
+import { NoteMenuAction } from './note-card-menu';
+import { DropTarget, MovePlan, inPriorityGroup, planMove } from './note-move';
+import { DragPoint, NoteSwipe } from './note-swipe';
+
+export interface NoteBoardAction {
+  readonly note: NoteDto;
+  readonly action: NoteMenuAction;
+}
+
+export interface NoteBoardMove {
+  readonly note: NoteDto;
+  readonly plan: MovePlan;
+}
+
+const FLAG = 'M5 21V4M5 4h11l-2 4 2 4H5';
+
+/**
+ * O mural de cartões: o grupo "Prioridade" em cima (pendentes com prioridade alta, bandeira
+ * laranja) e o resto embaixo, em alvenaria. Cada cartão vem no `app-note-swipe` (deslizar,
+ * segurar e arrastar, arrastar com o mouse). Enquanto um cartão é arrastado aparecem as zonas
+ * de soltar: "Prioridade" no topo e "Arquivar" no rodapé; a linha laranja marca onde ele cai.
+ * Quem chama o servidor é a tela: o mural só diz o que o usuário fez.
+ */
+@Component({
+  selector: 'app-note-board',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [NgTemplateOutlet, NoteCard, NoteSwipe],
+  host: { class: 'flex flex-col gap-4' },
+  styles: `
+    .note-enter { animation: note-in 240ms cubic-bezier(0.32, 0.72, 0, 1) both; animation-delay: calc(min(var(--i), 8) * 40ms); }
+    @keyframes note-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    /* Mural em alvenaria: 2 colunas, 3 nas telas bem largas; o vão é o gap-3 do Dashboard. */
+    .board { columns: 2; column-gap: 0.75rem; overflow-x: clip; }
+    @media (min-width: 1536px) { .board { columns: 3; } }
+    /* Onde o cartão arrastado vai cair: uma barra laranja curta acima ou abaixo do alvo. */
+    .drop-before::before, .drop-after::after {
+      content: ''; position: absolute; left: 0.5rem; right: 0.5rem; height: 4px; border-radius: 9999px;
+      background: var(--color-primary-500); z-index: 30;
+    }
+    .drop-before::before { top: 0.125rem; }
+    .drop-after::after { bottom: -0.5rem; }
+    .zone-in { animation: zone-in 200ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+    @keyframes zone-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .note-enter, .zone-in { animation: none; } }
+  `,
+  template: `
+    @if (showPriority()) {
+      <section class="flex flex-col gap-1" aria-labelledby="notes-priority-title" data-notes-priority>
+        <h3 id="notes-priority-title" class="flex items-center gap-1.5 text-[13px] font-semibold text-fg-muted px-0.5">
+          <svg viewBox="0 0 24 24" class="size-3.5 text-primary-500" fill="currentColor" stroke="currentColor" stroke-width="2"
+               stroke-linejoin="round" aria-hidden="true"><path [attr.d]="flag" /></svg>
+          Prioridade
+        </h3>
+        @if (high().length === 0) {
+          <div class="zone-in mt-2 flex min-h-20 items-center justify-center gap-2 rounded-2xl px-4 text-sm font-semibold transition-colors"
+               [class]="over()?.kind === 'priority' ? 'bg-primary-500 text-white' : 'bg-surface text-fg-soft'"
+               data-drop-priority>
+            Solte aqui para priorizar
+          </div>
+        } @else {
+          <div class="board" data-drop-priority>
+            @for (note of high(); track note.id; let i = $index) {
+              <ng-container *ngTemplateOutlet="card; context: { $implicit: note, i: i }" />
+            }
+          </div>
+        }
+      </section>
+    }
+
+    @if (rest().length) {
+      <div class="board" data-notes-list>
+        @for (note of rest(); track note.id; let i = $index) {
+          <ng-container *ngTemplateOutlet="card; context: { $implicit: note, i: i + high().length }" />
+        }
+      </div>
+    }
+
+    <ng-template #card let-note let-i="i">
+      <app-note-swipe
+        class="note-enter mb-3 break-inside-avoid"
+        [style.--i]="i"
+        [noteId]="note.id"
+        [enabled]="!archived()"
+        [canResolve]="note.status === 'OPEN'"
+        [canDrag]="note.status === 'OPEN' && !archived()"
+        [class.drop-before]="isOver(note.id, 'before')"
+        [class.drop-after]="isOver(note.id, 'after')"
+        (swipeResolve)="action.emit({ note, action: 'resolve' })"
+        (swipeArchive)="action.emit({ note, action: 'archive' })"
+        (dragStart)="startDrag(note)"
+        (dragMove)="moveDrag($event)"
+        (dragEnd)="endDrag($event)"
+        (dragCancel)="cancelDrag()"
+      >
+        <app-note-card
+          [note]="note"
+          [today]="today()"
+          [archived]="archived()"
+          [busy]="busy().has(note.id)"
+          (opened)="opened.emit($event)"
+          (action)="action.emit({ note, action: $event })"
+        />
+      </app-note-swipe>
+    </ng-template>
+
+    @if (dragging()) {
+      <div class="pointer-events-none fixed inset-x-0 z-[90] flex justify-center px-4
+                  bottom-[calc(1.25rem+env(safe-area-inset-bottom))]">
+        <div class="zone-in pointer-events-auto flex h-14 w-full max-w-sm items-center justify-center gap-2 rounded-2xl text-[15px] font-semibold
+                    shadow-[0_12px_30px_rgb(0_0_0/0.45)] transition-colors"
+             [class]="over()?.kind === 'archive' ? 'bg-primary-500 text-white' : 'bg-surface text-fg'"
+             data-drop-archive>
+          <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+               stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2 2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8M10 12h4" /></svg>
+          Arquivar
+        </div>
+      </div>
+    }
+    <p class="sr-only" aria-live="polite">{{ announce() }}</p>
+  `,
+})
+export class NoteBoard {
+  private readonly el = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  readonly notes = input.required<readonly NoteDto[]>();
+  readonly today = input.required<string>();
+  readonly busy = input<ReadonlySet<string>>(new Set());
+  /** Lista "Arquivadas": sem grupo de prioridade, sem gestos. */
+  readonly archived = input(false);
+
+  readonly opened = output<NoteDto>();
+  readonly action = output<NoteBoardAction>();
+  readonly moved = output<NoteBoardMove>();
+
+  protected readonly flag = FLAG;
+  readonly dragging = signal<NoteDto | null>(null);
+  readonly over = signal<DropTarget | null>(null);
+
+  protected readonly high = computed(() => (this.archived() ? [] : this.notes().filter(inPriorityGroup)));
+  protected readonly rest = computed(() =>
+    this.archived() ? this.notes() : this.notes().filter((n) => !inPriorityGroup(n)),
+  );
+  /** O grupo aparece com notas prioritárias, ou vazio como zona de soltar durante o arrasto. */
+  protected readonly showPriority = computed(() => this.high().length > 0 || this.dragging() !== null);
+  protected readonly announce = computed(() => {
+    const d = this.dragging();
+    if (!d) return '';
+    const o = this.over();
+    if (o?.kind === 'archive') return `Soltar arquiva ${d.title}`;
+    if (o?.kind === 'priority') return `Soltar prioriza ${d.title}`;
+    return `Arrastando ${d.title}`;
+  });
+
+  /** Foco de volta ao cartão (depois de concluir), pelo botão que o abre. */
+  focusCard(id: string | null): void {
+    if (!id) return;
+    const slot = Array.from(this.el.nativeElement.querySelectorAll<HTMLElement>('[data-note-slot]')).find(
+      (s) => s.getAttribute('data-note-slot') === id,
+    );
+    slot?.querySelector<HTMLElement>('[data-note-open]')?.focus();
+  }
+
+  /** O cartão que ocupa o lugar de um que sai da lista (o seguinte, ou o anterior no fim). */
+  neighbourOf(id: string): string | null {
+    const list = this.notes();
+    const i = list.findIndex((n) => n.id === id);
+    if (i < 0) return null;
+    return list[i + 1]?.id ?? list[i - 1]?.id ?? null;
+  }
+
+  protected isOver(id: string, place: 'before' | 'after'): boolean {
+    const o = this.over();
+    return o?.kind === 'card' && o.id === id && o.place === place;
+  }
+
+  protected startDrag(note: NoteDto): void {
+    this.dragging.set(note);
+    this.over.set(null);
+  }
+
+  protected moveDrag(p: DragPoint): void {
+    const d = this.dragging();
+    if (d) this.over.set(this.hitTest(p, d.id));
+  }
+
+  protected endDrag(p: DragPoint): void {
+    const d = this.dragging();
+    const target = d ? this.hitTest(p, d.id) : null;
+    this.cancelDrag();
+    if (!d || !target) return;
+    if (target.kind === 'archive') {
+      this.action.emit({ note: d, action: 'archive' });
+      return;
+    }
+    const plan = planMove(this.notes(), d.id, target);
+    if (plan) this.moved.emit({ note: d, plan });
+  }
+
+  protected cancelDrag(): void {
+    this.dragging.set(null);
+    this.over.set(null);
+  }
+
+  /** Zona de arquivar, zona de prioridade vazia, ou o cartão sob o ponteiro (metade de cima = antes). */
+  hitTest(p: DragPoint, draggedId: string): DropTarget | null {
+    const root = this.el.nativeElement;
+    const inside = (el: Element | null): boolean => {
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      return p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom;
+    };
+    if (inside(root.querySelector('[data-drop-archive]'))) return { kind: 'archive' };
+    for (const slot of Array.from(root.querySelectorAll<HTMLElement>('[data-note-slot]'))) {
+      const id = slot.getAttribute('data-note-slot');
+      if (!id || id === draggedId || !inside(slot)) continue;
+      const r = slot.getBoundingClientRect();
+      return { kind: 'card', id, place: p.y < r.top + r.height / 2 ? 'before' : 'after' };
+    }
+    if (inside(root.querySelector('[data-notes-priority]'))) return { kind: 'priority' };
+    return null;
+  }
+}

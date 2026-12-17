@@ -43,7 +43,7 @@ import { NoteCheck } from './note-check';
         <div class="flex flex-wrap items-center gap-2">
           <app-status-chip [tone]="kindTone()">{{ kindLabel() }}</app-status-chip>
           @if (done()) {
-            <app-status-chip tone="green" data-note-done-chip>Feita</app-status-chip>
+            <app-status-chip tone="green" data-note-done-chip>{{ resolution() ? 'Resolvida' : 'Feita' }}</app-status-chip>
           }
           @if (link(); as l) {
             <a [routerLink]="l.route" (click)="sheet().requestClose()"
@@ -57,6 +57,13 @@ import { NoteCheck } from './note-check';
 
         @if (current().body) {
           <p class="text-[15.5px] leading-relaxed text-fg-body whitespace-pre-line break-words [text-wrap:pretty]" data-note-body-full>{{ current().body }}</p>
+        }
+
+        @if (resolution(); as r) {
+          <div class="flex flex-col gap-1 rounded-2xl bg-surface-sunken px-4 py-3" data-note-resolution>
+            <p class="text-xs font-semibold text-fg-muted">Como foi resolvido</p>
+            <p class="text-[15px] leading-relaxed text-fg-body whitespace-pre-line break-words [text-wrap:pretty]">{{ r }}</p>
+          </div>
         }
 
         @if (checkable()) {
@@ -91,6 +98,9 @@ import { NoteCheck } from './note-check';
                       @case ('create') {
                         <svg viewBox="0 0 16 16" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10" /></svg>
                       }
+                      @case ('reopen') {
+                        <svg viewBox="0 0 16 16" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10L3 7l3-3M3 7h7.5a3 3 0 1 1 0 6H10" /></svg>
+                      }
                       @case ('archive') {
                         <svg viewBox="0 0 16 16" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
                       }
@@ -107,6 +117,10 @@ import { NoteCheck } from './note-check';
                         <span class="text-fg-faint" aria-label="para"> → </span>
                         <span class="text-fg-body">{{ item.to }}</span>
                       </p>
+                    }
+                    @if (item.quote; as q) {
+                      <p class="mt-1 text-xs font-semibold text-fg-muted">{{ item.quoteLabel }}</p>
+                      <p class="text-sm text-fg-body break-words whitespace-pre-line [text-wrap:pretty]" data-note-timeline-quote>{{ q }}</p>
                     }
                   </div>
                 </li>
@@ -125,7 +139,7 @@ import { NoteCheck } from './note-check';
       <div sheetFooter>
         @if (confirming()) {
           <div class="flex flex-col gap-3" data-note-confirm role="group" aria-label="Confirmar exclusão">
-            <p class="text-sm text-fg-body">Excluir esta nota? O histórico continua guardado.</p>
+            <p class="text-sm text-fg-body">Excluir esta nota? Ela fica em Arquivadas, com o histórico.</p>
             <div class="flex flex-col-reverse lg:flex-row gap-3 lg:justify-end">
               <button type="button" class="press min-h-11 px-4 rounded-lg text-sm font-medium text-fg-soft hover:text-fg
                                            focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
@@ -187,6 +201,7 @@ export class NoteDetailSheet implements OnInit {
   protected readonly error = signal<string | null>(null);
 
   protected readonly done = computed(() => this.current().status === 'DONE');
+  protected readonly resolution = computed(() => (this.done() ? this.current().resolution || null : null));
   protected readonly checkable = computed(() => isCheckable(this.current().kind));
   protected readonly kindLabel = computed(() => NOTE_KIND_LABEL[this.current().kind]);
   protected readonly kindTone = computed(() => NOTE_KIND_TONE[this.current().kind]);
