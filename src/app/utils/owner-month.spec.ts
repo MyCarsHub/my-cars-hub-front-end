@@ -23,7 +23,7 @@ describe('owner-month', () => {
     expect(monthPeriodKeys('MONTHLY', '2027-01', '2026-12-16')).toEqual([]);
   });
 
-  it('soma por proprietário: falta repassar se algum período falta; sem recebimento não conta', () => {
+  it('soma por proprietário: parcial quando só parte foi marcada; sem recebimento não conta', () => {
     const w1 = periodContaining('WEEKLY', '2026-12-07');
     const w2 = periodContaining('WEEKLY', '2026-12-14');
     const row = (p: typeof w1, ownerId: string, totalCents: number, status: PeriodOwnerRow['status']): PeriodOwnerRow => ({
@@ -41,14 +41,15 @@ describe('owner-month', () => {
     });
     const s = monthSummary('2026-12', [
       summary(w1, [row(w1, 'a', 50000, 'PAID'), row(w1, 'b', 30000, 'PAID'), row(w1, 'c', 0, 'NOT_RECEIVED')]),
-      summary(w2, [row(w2, 'a', 40000, 'PENDING'), row(w2, 'b', 20000, 'PAID')]),
+      summary(w2, [row(w2, 'a', 40000, 'PENDING'), row(w2, 'b', 20000, 'PAID'), row(w2, 'd', 7000, 'PENDING')]),
     ]);
-    expect(s.pendingCents).toBe(40000);
+    expect(s.pendingCents).toBe(47000);
     expect(s.paidCents).toBe(100000);
-    expect(s.ownerCount).toBe(2);
+    expect(s.ownerCount).toBe(3);
     const a = s.owners.find((o) => o.ownerId === 'a');
-    expect(a).toMatchObject({ status: 'PENDING', totalCents: 90000 });
+    expect(a).toMatchObject({ status: 'PARTIAL', totalCents: 90000 });
+    expect(s.owners.find((o) => o.ownerId === 'd')).toMatchObject({ status: 'PENDING', totalCents: 7000 });
     expect(s.owners.find((o) => o.ownerId === 'b')).toMatchObject({ status: 'PAID', totalCents: 50000, paidAt: w2.end });
-    expect([s.pendingCount, s.paidCount]).toEqual([1, 1]);
+    expect([s.pendingCount, s.paidCount]).toEqual([2, 1]);
   });
 });

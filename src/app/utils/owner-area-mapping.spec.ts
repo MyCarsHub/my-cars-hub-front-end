@@ -89,6 +89,7 @@ describe('owner-area-mapping (DTO -> tela)', () => {
     const base = { month: '2026-11', totalCents: 0, paidAt: null, cars: null };
     expect(toOwnerPayoutMonth({ ...base, status: 'PARTIAL' }).status).toBe('PARTIAL');
     expect(toOwnerPayoutMonth({ ...base, status: 'WHATEVER' }).status).toBe('PENDING');
+    expect(toOwnerPayoutMonth({ ...base, status: 'NOT_RECEIVED' }).status).toBe('NOT_RECEIVED');
     expect(toOwnerPayoutMonth({ ...base, status: 'PAID' }).periods).toEqual([]);
     expect(toOwnerPayoutMonth({ ...base, status: 'PAID', periods: null }).periods).toEqual([]);
     const month = toOwnerPayoutMonth({

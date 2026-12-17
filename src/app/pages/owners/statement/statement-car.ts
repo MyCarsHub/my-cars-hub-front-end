@@ -13,12 +13,12 @@ import { feeShort, rentalTerms, rentWeekLabel } from '../../../utils/payout-peri
 
 /** O lançamento original de um ajuste (`owner_payout_items.item_type`). */
 const ADJUSTMENT_ITEM: Record<string, string> = {
-  RENT_PAYMENT: 'Aluguel',
-  RENT_REFUND: 'Estorno de aluguel',
-  REIMBURSEMENT: 'Reembolso',
-  FINE: 'Multa',
-  COST: 'Despesa',
-  EXPENSE: 'Despesa',
+  RENT_PAYMENT: 'Aluguel já repassado',
+  RENT_REFUND: 'Estorno de aluguel já repassado',
+  REIMBURSEMENT: 'Reembolso já repassado',
+  FINE: 'Multa já repassada',
+  MAINTENANCE: 'Manutenção já repassada',
+  EXPENSE: 'Despesa já repassada',
 };
 
 interface DeductionRow {
@@ -240,7 +240,7 @@ export class StatementCarSection {
   }
 
   protected adjustmentTitle(a: AdjustmentLine): string {
-    return `${ADJUSTMENT_ITEM[a.refType] ?? 'Lançamento'} já repassado`;
+    return ADJUSTMENT_ITEM[a.refType] ?? 'Lançamento já repassado';
   }
 
   protected abs(cents: number): number {

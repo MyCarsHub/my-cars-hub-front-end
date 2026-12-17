@@ -1,4 +1,9 @@
-import { OwnerPayoutRow, OwnerPayoutSummary, PayoutFrequency } from '../types/owner.types';
+import {
+  OwnerMonthStatus,
+  OwnerPayoutRow,
+  OwnerPayoutSummary,
+  PayoutFrequency,
+} from '../types/owner.types';
 import { PeriodSummary } from '../types/owner-period.types';
 import { periodContaining, shiftPeriod } from './payout-periods';
 
@@ -19,8 +24,9 @@ export function monthPeriodKeys(frequency: PayoutFrequency, month: string, today
 }
 
 /**
- * Soma os períodos do mês por proprietário: falta repassar se algum período dele está a
- * repassar; repassado quando todos os que tinham valor foram marcados. Sem recebimento não conta.
+ * Soma os períodos do mês por proprietário: a repassar se nenhum período dele foi marcado,
+ * parcial se só alguns, repassado quando todos os que tinham valor foram. Sem recebimento não
+ * conta. Mesma regra do mês do back (`OwnerPayoutMonthDto.status`).
  */
 export function monthSummary(month: string, periods: readonly PeriodSummary[]): OwnerPayoutSummary {
   const byOwner = new Map<string, OwnerPayoutRow>();
@@ -39,7 +45,7 @@ export function monthSummary(month: string, periods: readonly PeriodSummary[]): 
         month,
         carCount: Math.max(prev?.carCount ?? 0, r.carCount),
         totalCents: (prev?.totalCents ?? 0) + r.totalCents,
-        status: prev?.status === 'PENDING' || r.status === 'PENDING' ? 'PENDING' : 'PAID',
+        status: prev ? mergeStatus(prev.status, r.status) : r.status,
         paidAt: [prev?.paidAt ?? null, paidAt].filter((d): d is string => !!d).sort().at(-1) ?? null,
       });
     }
@@ -48,10 +54,15 @@ export function monthSummary(month: string, periods: readonly PeriodSummary[]): 
   return {
     month,
     pendingCents,
-    pendingCount: owners.filter((o) => o.status === 'PENDING').length,
+    pendingCount: owners.filter((o) => o.status !== 'PAID').length,
     paidCents,
     paidCount: owners.filter((o) => o.status === 'PAID').length,
     ownerCount: owners.length,
     owners,
   };
+}
+
+/** Período marcado junto de período a repassar vira parcial; iguais ficam como estão. */
+function mergeStatus(prev: OwnerMonthStatus, next: 'PENDING' | 'PAID'): OwnerMonthStatus {
+  return prev === next ? prev : 'PARTIAL';
 }

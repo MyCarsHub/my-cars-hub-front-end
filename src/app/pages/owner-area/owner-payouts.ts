@@ -214,6 +214,7 @@ export class OwnerPayouts implements OnInit {
       return p.paidAt ? `Pix enviado em ${fullDate(p.paidAt)}.` : 'Repasse já enviado.';
     }
     if (p?.status === 'PARTIAL') return 'Parte deste mês já foi repassada; o resto ainda vai.';
+    if (p?.status === 'NOT_RECEIVED') return 'Nada foi recebido neste mês: não há repasse.';
     return 'A locadora ainda vai enviar este repasse.';
   });
   /** Semanas ou quinzenas que terminam no mês; vazio para quem recebe por mês. */

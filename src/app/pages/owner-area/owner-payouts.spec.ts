@@ -163,4 +163,14 @@ describe('OwnerPayouts', () => {
     fixture.detectChanges();
     expect(el.textContent).toContain('Por quinzena');
   });
+
+  it('mês sem recebimento (NOT_RECEIVED): chip "Sem repasse", nunca "A repassar"', () => {
+    const { fixture, el } = mount();
+    resolve(fake.calls.payouts[0].subject, payoutMonth({ status: 'NOT_RECEIVED', totalCents: 0 }));
+    fixture.detectChanges();
+    const summary = el.querySelector('[data-owner-payout-summary]')?.textContent ?? '';
+    expect(summary).toContain('Sem repasse');
+    expect(summary).not.toContain('A repassar');
+    expect(el.textContent).toContain('Nada foi recebido neste mês');
+  });
 });

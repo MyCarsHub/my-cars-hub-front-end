@@ -3,6 +3,8 @@
 export type OwnerFeeType = 'PERCENT' | 'FIXED_PER_CAR_PER_MONTH' | 'FIXED_PER_CAR_PER_PERIOD';
 export type PayoutFrequency = 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY';
 export type PayoutStatus = 'PENDING' | 'PAID';
+/** O mês de um proprietário: PARTIAL quando só parte dos períodos dele foi repassada. */
+export type OwnerMonthStatus = PayoutStatus | 'PARTIAL';
 
 /**
  * Endereço opcional do proprietário (o contrato de terceiro o cita como LOCADOR). Cifrado no
@@ -101,7 +103,7 @@ export interface OwnerPayoutRow {
   month: string;
   carCount: number;
   totalCents: number;
-  status: PayoutStatus;
+  status: OwnerMonthStatus;
   paidAt: string | null;
 }
 

@@ -4,6 +4,7 @@ import {
   Owner,
   OwnerPayoutRow,
   OwnerFeeType,
+  OwnerMonthStatus,
   OwnerPayoutSummary,
   PayoutFine,
   PayoutFrequency,
@@ -96,11 +97,16 @@ export function feeTypeForSave(fixed: boolean): OwnerFeeType {
   return fixed ? 'FIXED_PER_CAR_PER_PERIOD' : 'PERCENT';
 }
 
-/** Cor do status só no chip: âmbar falta, verde feito. */
-export function payoutChip(status: PayoutStatus): { tone: StatusChipTone; label: string } {
-  return status === 'PAID'
-    ? { tone: 'green', label: 'Repassado' }
-    : { tone: 'amber', label: 'A repassar' };
+/** Cor do status só no chip: âmbar falta, azul parte já foi, verde feito (como na área do proprietário). */
+export function payoutChip(status: OwnerMonthStatus): { tone: StatusChipTone; label: string } {
+  if (status === 'PAID') return { tone: 'green', label: 'Repassado' };
+  if (status === 'PARTIAL') return { tone: 'blue', label: 'Parcial' };
+  return { tone: 'amber', label: 'A repassar' };
+}
+
+/** "Falta repassar" inclui o mês parcial: ainda há período a pagar. */
+function matchesPayout(status: OwnerMonthStatus | undefined, filter: PayoutStatus): boolean {
+  return filter === 'PENDING' ? status === 'PENDING' || status === 'PARTIAL' : status === filter;
 }
 
 export function mergeOwners(owners: Owner[], summary: OwnerPayoutSummary | null): OwnerRow[] {
@@ -119,7 +125,7 @@ export function filterOwners(rows: OwnerRow[], query: string, status: PayoutFilt
   return rows.filter((r) => {
     if (status === 'INCOMPLETE') {
       if (r.owner.complete) return false;
-    } else if (status !== 'ALL' && r.payout?.status !== status) return false;
+    } else if (status !== 'ALL' && !matchesPayout(r.payout?.status, status)) return false;
     return !needle || fold(r.owner.fullName).includes(needle);
   });
 }

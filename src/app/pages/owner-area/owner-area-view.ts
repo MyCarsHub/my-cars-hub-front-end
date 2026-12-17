@@ -55,9 +55,10 @@ const PAYOUT_CHIP: Readonly<Record<OwnerPayoutStatus, Chip>> = {
   PENDING: { tone: 'amber', label: 'A repassar' },
   PARTIAL: { tone: 'blue', label: 'Parcial' },
   PAID: { tone: 'green', label: 'Repassado' },
+  NOT_RECEIVED: { tone: 'neutral', label: 'Sem repasse' },
 };
 
-/** O mês: âmbar falta, azul parte dos períodos já foi, verde tudo repassado. */
+/** O mês: âmbar falta, azul parte dos períodos já foi, verde tudo repassado, neutro nada recebido. */
 export function payoutChip(status: OwnerPayoutStatus): Chip {
   return PAYOUT_CHIP[status];
 }

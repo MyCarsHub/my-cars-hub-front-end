@@ -88,8 +88,9 @@ describe('owners-view', () => {
     expect(payoutFrequencyLabel('BIWEEKLY')).toBe('Quinzenal');
   });
 
-  it('payoutChip: âmbar A repassar, verde Repassado', () => {
+  it('payoutChip: âmbar A repassar, azul Parcial, verde Repassado', () => {
     expect(payoutChip('PENDING')).toEqual({ tone: 'amber', label: 'A repassar' });
+    expect(payoutChip('PARTIAL')).toEqual({ tone: 'blue', label: 'Parcial' });
     expect(payoutChip('PAID')).toEqual({ tone: 'green', label: 'Repassado' });
   });
 
@@ -113,6 +114,12 @@ describe('owners-view', () => {
     expect(filterOwners(rows, '18', 'ALL')).toEqual([]);
     expect(filterOwners(rows, '', 'PAID').map((r) => r.owner.id)).toEqual(['m']);
     expect(filterOwners(rows, '', 'PENDING').map((r) => r.owner.id)).toEqual(['a']);
+    const partial = mergeOwners([owner('a', 'Antônio Ribeiro')], {
+      ...summary,
+      owners: [{ ...summary.owners[0], status: 'PARTIAL' }],
+    });
+    expect(filterOwners(partial, '', 'PENDING').map((r) => r.owner.id)).toEqual(['a']);
+    expect(filterOwners(partial, '', 'PAID')).toEqual([]);
     const incomplete = mergeOwners([owner('a', 'Antônio Ribeiro'), owner('m', 'Marta Souza', { complete: false })], summary);
     expect(filterOwners(incomplete, '', 'INCOMPLETE').map((r) => r.owner.id)).toEqual(['m']);
   });

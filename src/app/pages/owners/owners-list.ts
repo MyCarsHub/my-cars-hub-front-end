@@ -31,7 +31,7 @@ const FILTERS: readonly PayoutFilter[] = ['ALL', 'PENDING', 'PAID', 'INCOMPLETE'
 
 /** Falta repassar, repassado, sem linha no mês. */
 function payoutRank(r: OwnerRow): number {
-  if (r.payout?.status === 'PENDING') return 0;
+  if (r.payout?.status === 'PENDING' || r.payout?.status === 'PARTIAL') return 0;
   return r.payout?.status === 'PAID' ? 1 : 2;
 }
 

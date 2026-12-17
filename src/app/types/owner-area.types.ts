@@ -133,7 +133,8 @@ export interface OwnerPayoutCar {
   totalCents: number;
 }
 
-export type OwnerPayoutStatus = 'PENDING' | 'PARTIAL' | 'PAID';
+/** O mês: NOT_RECEIVED quando nenhum período dele recebeu ("Sem repasse"). */
+export type OwnerPayoutStatus = 'PENDING' | 'PARTIAL' | 'PAID' | 'NOT_RECEIVED';
 export type OwnerPayoutPeriodStatus = 'PENDING' | 'PAID' | 'NOT_RECEIVED';
 
 export interface OwnerPayoutPeriod {
