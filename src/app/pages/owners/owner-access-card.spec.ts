@@ -13,10 +13,18 @@ import { OwnerAccessCard } from './owner-access-card';
 
 @Component({
   imports: [OwnerAccessCard],
-  template: `<app-owner-access-card ownerId="o1" ownerName="Antônio" [ownerEmail]="email()" />`,
+  template: `<app-owner-access-card
+    ownerId="o1"
+    ownerName="Antônio"
+    [ownerEmail]="email()"
+    [autoInvite]="auto()"
+    (autoInviteDone)="done = done + 1"
+  />`,
 })
 class Host {
   readonly email = signal<string | null>('antonio@exemplo.com');
+  readonly auto = signal(false);
+  done = 0;
 }
 
 /** Convidar, reenviar e revogar o acesso do proprietário, contra o contrato HTTP real. */
@@ -25,7 +33,7 @@ describe('OwnerAccessCard', () => {
   let http: HttpTestingController;
   const success = vi.fn();
 
-  function setup(state: Record<string, unknown>) {
+  function setup(state: Record<string, unknown>, auto = false) {
     TestBed.resetTestingModule();
     success.mockReset();
     TestBed.configureTestingModule({
@@ -42,9 +50,13 @@ describe('OwnerAccessCard', () => {
     });
     http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.auto.set(auto);
+    // No documento, para o foco do convite automático poder ser lido em `activeElement`.
+    if (auto) document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();
     http.expectOne({ url: URL, method: 'GET' }).flush(state);
     fixture.detectChanges();
+    TestBed.tick();
     const el = fixture.nativeElement as HTMLElement;
     const click = (sel: string) => {
       (el.querySelector(sel) as HTMLElement).click();
@@ -175,5 +187,33 @@ describe('OwnerAccessCard', () => {
     fixture.detectChanges();
     expect(el.querySelector('[data-owner-access-state]')?.textContent?.trim()).toBe('Ativo');
     expect(el.querySelector('[role=alert]')).not.toBeNull();
+  });
+
+  describe('vindo do atalho (?convidar=1)', () => {
+    afterEach(() => document.body.replaceChildren());
+
+    it('NONE: abre o formulário sozinho, com o foco no e-mail, e avisa que terminou', () => {
+      const { fixture, el } = setup({ state: 'NONE' }, true);
+      const input = el.querySelector('[data-owner-access-email]') as HTMLInputElement;
+      expect(el.querySelector('[data-owner-access-form]')).not.toBeNull();
+      expect(input.value).toBe('antonio@exemplo.com');
+      expect(document.activeElement).toBe(input);
+      expect(fixture.componentInstance.done).toBe(1);
+    });
+
+    it.each([
+      ['INVITED', { state: 'INVITED', email: 'a@x.com' }],
+      ['ACTIVE', { state: 'ACTIVE', email: 'a@x.com' }],
+    ])('%s: não abre o formulário, só avisa que terminou', (_, state) => {
+      const { fixture, el } = setup(state, true);
+      expect(el.querySelector('[data-owner-access-form]')).toBeNull();
+      expect(fixture.componentInstance.done).toBe(1);
+    });
+
+    it('sem o atalho, NONE não abre o formulário nem avisa nada', () => {
+      const { fixture, el } = setup({ state: 'NONE' });
+      expect(el.querySelector('[data-owner-access-form]')).toBeNull();
+      expect(fixture.componentInstance.done).toBe(0);
+    });
   });
 });

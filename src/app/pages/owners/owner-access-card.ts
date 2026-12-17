@@ -1,11 +1,16 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
   OnInit,
+  afterNextRender,
   computed,
   inject,
   input,
+  output,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -14,18 +19,13 @@ import { Observable } from 'rxjs';
 
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { ListGroup, ListRow } from '../../components/core/list-group/list-group';
-import { StatusChip, StatusChipTone } from '../../components/core/status-chip/status-chip';
+import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerAccessService } from '../../services/owner-access.service';
-import { OwnerAccessState, OwnerAccessStatus } from '../../types/owner-access.types';
+import { OwnerAccessStatus } from '../../types/owner-access.types';
+import { OWNER_ACCESS_CHIP } from '../../utils/owner-access-view';
 import { fullDate } from '../../utils/owners-view';
-
-const STATE_CHIP: Readonly<Record<OwnerAccessState, { tone: StatusChipTone; label: string }>> = {
-  NONE: { tone: 'neutral', label: 'Sem acesso' },
-  INVITED: { tone: 'amber', label: 'Convite enviado' },
-  ACTIVE: { tone: 'green', label: 'Ativo' },
-};
 
 /** O que o proprietário vê quando entra: a frase curta do cartão. */
 export const OWNER_ACCESS_SCOPE =
@@ -147,11 +147,22 @@ export class OwnerAccessCard implements OnInit {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly doc = inject(DOCUMENT);
+  private autoInvitePending = true;
 
   readonly ownerId = input.required<string>();
   readonly ownerName = input('');
   /** E-mail do cadastro: o convite começa com ele, e dá para trocar. */
   readonly ownerEmail = input<string | null>(null);
+  /**
+   * Veio do atalho "Convidar proprietário" (`?convidar=1`): ao ler o estado, abre o formulário
+   * se ainda não há acesso, ou só rola até o cartão. Avisa `autoInviteDone` depois, para o
+   * detalhe tirar o parâmetro da URL.
+   */
+  readonly autoInvite = input(false);
+  readonly autoInviteDone = output<void>();
 
   protected readonly scope = OWNER_ACCESS_SCOPE;
   protected readonly status = signal<OwnerAccessStatus | null>(null);
@@ -169,7 +180,7 @@ export class OwnerAccessCard implements OnInit {
     validators: [Validators.required, Validators.email, Validators.maxLength(180)],
   });
 
-  protected readonly chip = computed(() => STATE_CHIP[this.status()?.state ?? 'NONE']);
+  protected readonly chip = computed(() => OWNER_ACCESS_CHIP[this.status()?.state ?? 'NONE']);
   protected readonly emailInvalid = computed(() => this.submitted() && this.formError() !== null);
   protected readonly headline = computed(() => {
     const s = this.status();
@@ -207,13 +218,40 @@ export class OwnerAccessCard implements OnInit {
         next: (s) => {
           this.status.set(s);
           this.loading.set(false);
+          this.runAutoInvite();
         },
         error: (err: unknown) => {
           this.apiErrors.claim(err);
           this.loading.set(false);
           this.loadError.set(true);
+          this.runAutoInvite();
         },
       });
+  }
+
+  /** Uma vez só, no primeiro estado lido: NONE abre o formulário; os outros só rolam até aqui. */
+  private runAutoInvite(): void {
+    if (!this.autoInvite() || !this.autoInvitePending) return;
+    this.autoInvitePending = false;
+    const invite = this.status()?.state === 'NONE';
+    if (invite) this.openInvite();
+    afterNextRender(
+      () => {
+        const root = this.host.nativeElement;
+        const field = invite
+          ? root.querySelector<HTMLInputElement>('[data-owner-access-email]')
+          : null;
+        const reduced =
+          this.doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+        const target = field?.closest('form') ?? root;
+        if (typeof target.scrollIntoView === 'function') {
+          target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+        }
+        field?.focus({ preventScroll: true });
+        this.autoInviteDone.emit();
+      },
+      { injector: this.injector },
+    );
   }
 
   protected openInvite(): void {

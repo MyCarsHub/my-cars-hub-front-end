@@ -32,6 +32,7 @@ import {
   rentedNowLabel,
 } from '../../utils/owners-view';
 import { addressLine } from '../../utils/owner-address';
+import { OWNER_INVITE_PARAM } from '../../utils/owner-access-view';
 import { formatPhoneDisplay } from '../../utils/phone-mask';
 import { vehicleStatusMeta } from '../../utils/status-maps';
 import { StatusChipTone } from '../../components/core/status-chip/status-chip';
@@ -73,6 +74,9 @@ export class OwnerDetail implements OnInit {
   private readonly router = inject(Router);
 
   protected readonly id = this.route.snapshot.paramMap.get('id') ?? '';
+  /** Veio do atalho "Convidar proprietário" de Convites ou Membros (`?convidar=1`). */
+  protected readonly autoInvite =
+    this.route.snapshot.queryParamMap.get(OWNER_INVITE_PARAM) === '1';
   protected readonly currentMonth = todayInBusinessTz().slice(0, 7);
   protected readonly monthLower = monthWord(this.currentMonth);
 
@@ -145,6 +149,16 @@ export class OwnerDetail implements OnInit {
         this.confirming.set(false);
         this.error.set(this.apiErrors.messageFor(err, 'Não foi possível excluir o proprietário.'));
       },
+    });
+  }
+
+  /** O convite já abriu (ou o cartão já está à vista): a URL volta a ser a do detalhe. */
+  protected clearInviteParam(): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { [OWNER_INVITE_PARAM]: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
     });
   }
 

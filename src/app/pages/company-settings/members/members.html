@@ -251,6 +251,7 @@
 <app-invite-sheet
   [open]="inviteOpen()"
   [canInviteManager]="canInviteManager"
+  [canInviteOwner]="canManagePeople"
   (closed)="closeInvite()"
   (sent)="onInviteSent($event)"
   (resent)="onInviteResent($event)"

@@ -10,6 +10,7 @@ import { Invites } from './invites';
 import { ApiErrorService } from '../../services/api-error.service';
 import { InvitesService } from '../../services/invites.service';
 import { NotificationService } from '../../services/notification.service';
+import { SessionService } from '../../services/session.service';
 import { INVITE_TTL_DAYS } from '../../types/invite.types';
 import type { InviteResponse } from '../../types/invite.types';
 
@@ -70,7 +71,10 @@ describe('Invites — envio e gestão de convites', () => {
     return new HttpErrorResponse({ status, error: { message } });
   }
 
-  function render(): { fixture: ComponentFixture<Invites>; component: Harness } {
+  function render(
+    role: string | null = null,
+    embedded = false,
+  ): { fixture: ComponentFixture<Invites>; component: Harness } {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [Invites],
@@ -103,7 +107,9 @@ describe('Invites — envio e gestão de convites', () => {
       ],
     });
 
+    vi.spyOn(TestBed.inject(SessionService), 'getCompanyRoleFromToken').mockReturnValue(role);
     const fixture = TestBed.createComponent(Invites);
+    fixture.componentRef.setInput('embedded', embedded);
     fixture.detectChanges();
     return { fixture, component: fixture.componentInstance as unknown as Harness };
   }
@@ -375,5 +381,28 @@ describe('Invites — envio e gestão de convites', () => {
     expect(promised).not.toBeNull();
     expect(Number(promised?.[1])).toBe(INVITE_TTL_DAYS);
     expect(promised?.[2]).toMatch(/^dias?$/);
+  });
+
+  describe('atalho "Convidar proprietário"', () => {
+    const shortcut = (f: ComponentFixture<Invites>) =>
+      (f.nativeElement as HTMLElement).querySelector('[data-owner-invite-shortcut]');
+
+    it.each(['OWNER', 'MANAGER'])('aparece para %s, com a frase do que o dono do carro vê', (role) => {
+      const { fixture } = render(role);
+      expect(shortcut(fixture)?.textContent).toContain('Convidar proprietário');
+      expect(shortcut(fixture)?.textContent).toContain(
+        'O dono do carro acompanha os carros dele, repasses e multas.',
+      );
+    });
+
+    it.each(['DRIVER', null])('fica escondido para %s', (role) => {
+      const { fixture } = render(role);
+      expect(shortcut(fixture)).toBeNull();
+    });
+
+    it('fica fora do formulário embutido em outra tela', () => {
+      const { fixture } = render('OWNER', true);
+      expect(shortcut(fixture)).toBeNull();
+    });
   });
 });
