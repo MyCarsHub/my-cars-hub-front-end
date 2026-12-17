@@ -397,3 +397,42 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
     expect(text).toContain('90 days after the rental ends');
   });
 });
+
+describe('PrivacyPolicyComponent — prestação de contas por e-mail ao proprietário', () => {
+  async function visit(lang: 'pt' | 'en'): Promise<string> {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'politica-de-privacidade', component: PrivacyPolicyComponent }]),
+        { provide: PLATFORM_ID, useValue: 'browser' },
+        ConsentService,
+      ],
+    });
+    const suffix = lang === 'en' ? '?lang=en' : '';
+    const harness = await RouterTestingHarness.create(`/politica-de-privacidade${suffix}`);
+    harness.detectChanges();
+    return ((harness.fixture.nativeElement as HTMLElement).textContent ?? '').replace(/\s+/g, ' ');
+  }
+
+  it('PT: o e-mail leva só o nome do motorista, com ou sem convite, e o proprietário pode pedir para parar', async () => {
+    const text = await visit('pt');
+    expect(text).toContain('prestação de contas por e-mail');
+    expect(text).toContain('só o nome do motorista');
+    expect(text).toContain('tenha ele sido convidado para a área do proprietário ou não');
+    expect(text).toContain('pedir à locadora para não receber mais esses e-mails');
+  });
+
+  it('PT: mantém o endereço do proprietário e o código por e-mail da área do proprietário', async () => {
+    const text = await visit('pt');
+    expect(text).toContain('chave Pix e endereço (opcional)');
+    expect(text).toContain('CPF mais um código enviado ao e-mail do convite');
+  });
+
+  it('EN: only the driver name, invited or not, and the owner can ask to stop', async () => {
+    const text = await visit('en');
+    expect(text).toContain('payout statement by email');
+    expect(text).toContain('only the name of the driver');
+    expect(text).toContain('whether or not they were invited to the owner area');
+    expect(text).toContain('ask the rental company to stop these emails');
+  });
+});
