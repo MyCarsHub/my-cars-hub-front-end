@@ -10,6 +10,7 @@ import { KvList } from '../../components/core/kv-list/kv-list';
 import { ListChevron, ListGroup, ListRow } from '../../components/core/list-group/list-group';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { KpiCard } from '../../components/kpi-card/kpi-card';
+import { NotesPanel } from '../../components/notes/notes-panel';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
@@ -30,9 +31,11 @@ import {
   rentedNowLabel,
 } from '../../utils/owners-view';
 import { frequencyNoun, ownerFrequency, periodChip, periodRange, periodTitle } from '../../utils/payout-periods';
+import { addressLine } from '../../utils/owner-address';
 import { formatPhoneDisplay } from '../../utils/phone-mask';
 import { vehicleStatusMeta } from '../../utils/status-maps';
 import { StatusChipTone } from '../../components/core/status-chip/status-chip';
+import { OwnerAccessCard } from './owner-access-card';
 
 const VEHICLE_TONE: Record<string, StatusChipTone> = {
   AVAILABLE: 'green',
@@ -57,6 +60,8 @@ const VEHICLE_TONE: Record<string, StatusChipTone> = {
     KvList,
     AlertBanner,
     ConfirmDialog,
+    OwnerAccessCard,
+    NotesPanel,
   ],
   templateUrl: './owner-detail.html',
 })
@@ -179,4 +184,5 @@ export class OwnerDetail implements OnInit {
   protected readonly frequencyLabel = payoutFrequencyLabel;
   protected readonly fullDate = fullDate;
   protected readonly phone = formatPhoneDisplay;
+  protected readonly address = addressLine;
 }

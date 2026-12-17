@@ -318,7 +318,7 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
   }
 
   it('PT: data da revisão', async () => {
-    expect(await visit('pt')).toContain('Última atualização: 2026-12-12');
+    expect(await visit('pt')).toContain('Última atualização: 2026-12-17');
   });
 
   it('PT: roteiro de fotos real (carro 18, moto 12 + 2 opcionais)', async () => {
@@ -341,6 +341,25 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
     expect(text).toContain('a locadora é a controladora e o MyCarsHub atua como operador');
   });
 
+  it('PT: área do proprietário (2.6) e o que ele vê do motorista (2.2)', async () => {
+    const text = await visit('pt');
+    expect(text).toContain('Área do proprietário.');
+    expect(text).toContain('entra com a conta Google ou com o CPF mais um código enviado ao e-mail do convite');
+    expect(text).not.toContain('com Google ou CPF)');
+    expect(text).toContain('chave Pix e endereço (opcional)');
+    expect(text).toContain('CPF, CNPJ, chave Pix e endereço são criptografados em repouso');
+    expect(text).toContain('nome do motorista');
+    expect(text).toContain('só aparecem para o proprietário se a locadora ligar essa opção');
+  });
+
+  it('EN: owner area (2.6) and what the owner sees of the driver (2.2)', async () => {
+    const text = await visit('en');
+    expect(text).toContain('Owner area.');
+    expect(text).toContain('with their Google account or with their CPF plus a code sent to the invite email');
+    expect(text).toContain('Pix key and address are encrypted at rest');
+    expect(text).toContain("driver's name");
+  });
+
   it('PT: hospedagem, e-mail e cobrança como estão em produção', async () => {
     const text = await visit('pt');
     expect(text).not.toContain('sa-east-1');
@@ -360,7 +379,7 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
 
   it('EN: the same facts', async () => {
     const text = await visit('en');
-    expect(text).toContain('Last updated: 2026-12-12');
+    expect(text).toContain('Last updated: 2026-12-17');
     expect(text).not.toContain('14 standardized angles');
     expect(text).toContain('18 required photos for cars');
     expect(text).toContain('12 required and 2 optional for motorcycles');

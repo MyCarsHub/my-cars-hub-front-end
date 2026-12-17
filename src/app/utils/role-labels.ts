@@ -24,6 +24,8 @@ export const COMPANY_ROLE_LABELS: Readonly<Record<string, string>> = {
   OWNER: 'Dono',
   MANAGER: 'Gerenciador',
   DRIVER: 'Motorista',
+  // Dono dos carros que a locadora administra (área só de leitura). Não é o OWNER da locadora.
+  VEHICLE_OWNER: 'Proprietário',
 };
 
 /** Label for a company role, falling back to the raw value when unknown. */

@@ -4,6 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
+import { AddressFields, addressFormGroup } from '../../components/address-fields/address-fields';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { SegmentedToggle } from '../../components/segmented-toggle/segmented-toggle';
@@ -20,6 +21,7 @@ import {
   maskCpf,
   normalizeDocument,
 } from '../../utils/document-mask';
+import { toAddressFormValue, toOwnerAddressPayload } from '../../utils/owner-address';
 import { applyMaskedPhoneInput, normalizePhone } from '../../utils/phone-mask';
 import {
   PAYOUT_FREQUENCY_OPTIONS,
@@ -52,6 +54,7 @@ export const OWNER_CONSENT_TEXT =
     FormField,
     FieldControl,
     SegmentedToggle,
+    AddressFields,
   ],
   templateUrl: './owner-form.html',
 })
@@ -86,6 +89,8 @@ export class OwnerForm implements OnInit {
     administratorName: ['', [Validators.maxLength(120)]],
     fee: [''],
     consent: [false],
+    /** Opcional: vai no contrato de terceiro (LOCADOR). Vazio no cadastro = sem endereço. */
+    address: addressFormGroup(),
   });
 
   private readonly feeKindValue = toSignal(this.form.controls.feeKind.valueChanges, {
@@ -135,6 +140,7 @@ export class OwnerForm implements OnInit {
                 ? formatPtBrMoney(owner.feeValue)
                 : percentText(owner.feeValue),
           consent: owner.consentAt != null,
+          address: toAddressFormValue(owner.address),
         });
         this.loading.set(false);
       },
@@ -220,6 +226,7 @@ export class OwnerForm implements OnInit {
       payoutFrequency: raw.payoutFrequency,
       administratorName: raw.administratorName.trim() || null,
       consent: true,
+      address: toOwnerAddressPayload(raw.address, this.stored()?.address),
     };
     this.saving.set(true);
     this.error.set(null);

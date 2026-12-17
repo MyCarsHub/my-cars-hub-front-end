@@ -4,6 +4,20 @@ export type OwnerFeeType = 'PERCENT' | 'FIXED_PER_CAR_PER_MONTH' | 'FIXED_PER_CA
 export type PayoutFrequency = 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY';
 export type PayoutStatus = 'PENDING' | 'PAID';
 
+/**
+ * Endereço opcional do proprietário (o contrato de terceiro o cita como LOCADOR). Cifrado no
+ * backend; chega em texto, como o do motorista.
+ */
+export interface OwnerAddress {
+  cep: string | null;
+  street: string | null;
+  number: string | null;
+  complement: string | null;
+  district: string | null;
+  city: string | null;
+  uf: string | null;
+}
+
 export interface Owner {
   id: string;
   createdDate: string | null;
@@ -22,6 +36,8 @@ export interface Owner {
   vehicleCount: number;
   /** Telefone, Pix e taxa preenchidos (o cadastro rápido deixa os três para depois). */
   complete: boolean;
+  /** `null` = sem endereço cadastrado (ou backend anterior ao campo). */
+  address?: OwnerAddress | null;
 }
 
 export interface OwnerVehicle {
@@ -51,6 +67,8 @@ export interface OwnerRequest {
   payoutFrequency: PayoutFrequency;
   administratorName: string | null;
   consent: boolean;
+  /** `null`/ausente: cadastro sem endereço, edição mantém o gravado. Todo em branco limpa. */
+  address: OwnerAddress | null;
 }
 
 export interface OwnerQuickRequest {
