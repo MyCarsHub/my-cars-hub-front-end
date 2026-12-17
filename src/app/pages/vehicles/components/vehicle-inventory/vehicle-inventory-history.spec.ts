@@ -83,5 +83,10 @@ describe('VehicleInventoryHistory', () => {
       .flush({ message: 'Falhou.' }, { status: 500, statusText: 'Server Error' });
     broken.fixture.detectChanges();
     expect(broken.host().textContent).toContain('Falhou.');
+    (broken.host().querySelector('[data-history-retry]') as HTMLButtonElement).click();
+    http.expectOne(`${HISTORY}?page=0&size=${INVENTORY_HISTORY_PAGE}`).flush(page([event()], 0, 1));
+    broken.fixture.detectChanges();
+    expect(broken.host().querySelectorAll('[data-history-row]').length).toBe(1);
+    expect(broken.host().querySelector('[data-history-retry]')).toBeNull();
   });
 });

@@ -41,6 +41,12 @@ interface HistoryRow {
     <app-bottom-sheet title="Histórico do inventário" [quietScroll]="true" (closed)="closed.emit()">
       @if (error(); as message) {
         <app-alert-banner variant="error" [message]="message" />
+        <button type="button" data-history-retry
+          class="mt-3 mb-5 min-h-11 px-4 rounded-xl border border-edge-field bg-surface text-sm font-semibold text-fg-body press
+                 disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+          [disabled]="loading()" (click)="loadMore()">
+          {{ loading() ? 'Carregando…' : 'Tentar de novo' }}
+        </button>
       }
       @if (rows().length === 0 && !loading() && !error()) {
         <p class="m-0 text-base text-fg-soft" data-history-empty>Nenhuma mudança registrada ainda.</p>
@@ -57,7 +63,7 @@ interface HistoryRow {
           </li>
         }
       </ol>
-      @if (hasMore()) {
+      @if (hasMore() && !error()) {
         <button type="button" data-history-more
           class="mt-5 w-full min-h-12 rounded-xl bg-surface-muted text-base font-semibold text-fg-body
                  press disabled:opacity-60

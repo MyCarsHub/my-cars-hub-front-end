@@ -8,6 +8,7 @@ import {
   clampQuantity,
   withStatus,
 } from '../../utils/inventory-view';
+import { PHOTO_ACCEPT } from '../documents/document-file-rules';
 import { FilterChipGroup, FilterChipOption } from '../filter-chip-group/filter-chip-group';
 
 export interface InventoryPhotoAdd {
@@ -86,8 +87,12 @@ export const INVENTORY_MAX_PHOTOS = 5;
 
           @if (photos()) {
             <div class="flex flex-col gap-2" data-inventory-photos>
-              <span class="text-sm text-fg-soft tabular-nums">Fotos {{ item.photos.length }}/{{ maxPhotos }}</span>
-              <div class="flex flex-wrap items-center gap-3">
+              <p class="m-0 text-sm text-fg-soft">
+                <span class="tabular-nums">Fotos {{ item.photos.length }}/{{ maxPhotos }}</span>
+                <span class="text-fg-subtle"> · As fotos salvam na hora, mesmo se você cancelar.</span>
+              </p>
+              <!-- gap-4: o alvo de 44px do «×» passa 16px da foto e não pode invadir a vizinha. -->
+              <div class="flex flex-wrap items-center gap-4">
                 @for (p of item.photos; track p.id) {
                   <span class="relative size-16 shrink-0 fade-in">
                     @if (p.url) {
@@ -112,7 +117,7 @@ export const INVENTORY_MAX_PHOTOS = 5;
                            text-fg-soft press
                            hover:text-fg focus-within:ring-2 focus-within:ring-primary-400"
                     [class.opacity-60]="photoBusy() === item.itemId">
-                    <input type="file" accept="image/*" class="sr-only" data-inventory-photo-input
+                    <input type="file" [accept]="photoAccept" class="sr-only" data-inventory-photo-input
                       [disabled]="photoBusy() === item.itemId"
                       [attr.aria-label]="'Adicionar foto de ' + item.name"
                       (change)="onPhoto(item, $event)" />
@@ -121,6 +126,18 @@ export const INVENTORY_MAX_PHOTOS = 5;
                   </label>
                 }
               </div>
+              @if (undoPhoto() === item.itemId) {
+                <div class="flex min-h-11 items-center justify-between gap-3 fade-in" role="status" data-inventory-photo-undo>
+                  <span class="text-sm text-fg-soft">Foto removida.</span>
+                  <button type="button" data-inventory-photo-undo-btn
+                    class="min-h-11 px-3 rounded-xl text-sm font-semibold text-primary-700 dark:text-primary-400 press
+                           focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                    (click)="photoUndo.emit(item.itemId)">Desfazer</button>
+                </div>
+              }
+              @if (photoErrors()[item.itemId]; as message) {
+                <p class="m-0 text-sm text-rose-600 dark:text-rose-300 text-pretty" role="alert" data-inventory-photo-error>{{ message }}</p>
+              }
             </div>
           }
         </li>
@@ -135,17 +152,23 @@ export class InventoryChecklist {
   readonly photos = input(false);
   /** Item com foto subindo agora. */
   readonly photoBusy = input<string | null>(null);
+  /** Erro de foto por item: aparece na própria linha, não no topo da folha. */
+  readonly photoErrors = input<Readonly<Record<string, string>>>({});
+  /** Item com uma remoção de foto ainda desfazível. */
+  readonly undoPhoto = input<string | null>(null);
   readonly disabled = input(false);
 
   readonly draftChange = output<InventoryDraft>();
   readonly photoAdd = output<InventoryPhotoAdd>();
   readonly photoRemove = output<InventoryPhotoRemove>();
+  readonly photoUndo = output<string>();
 
   /** Valor que nenhum chip tem: item ainda sem estado deixa os três apagados. */
   protected readonly noStatus = '' as InventoryStatus;
   protected readonly statusOptions: readonly FilterChipOption<InventoryStatus>[] = INVENTORY_STATUS_OPTIONS;
   protected readonly stepClass = STEP;
   protected readonly maxPhotos = INVENTORY_MAX_PHOTOS;
+  protected readonly photoAccept = PHOTO_ACCEPT;
 
   protected lineOf(item: VehicleInventoryItem): InventoryDraftLine {
     return this.draft()[item.itemId] ?? { status: null, quantity: item.defaultQuantity, note: '' };

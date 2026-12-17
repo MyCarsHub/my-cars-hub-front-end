@@ -86,4 +86,16 @@ describe('InventoryChecklist', () => {
     expect(row('i1').querySelectorAll('[data-inventory-photo-remove]').length).toBe(5);
     expect(row('i2').querySelector('[data-inventory-photo-input]')).not.toBeNull();
   });
+
+  it('erro e «Desfazer» de foto aparecem na linha do item; avisa que a foto salva na hora', () => {
+    const { fixture, row } = mount(draft, true);
+    fixture.componentRef.setInput('photoErrors', { i2: 'A foto precisa ser JPG, PNG ou WebP.' });
+    fixture.componentRef.setInput('undoPhoto', 'i1');
+    fixture.detectChanges();
+    expect(row('i1').textContent).toContain('As fotos salvam na hora');
+    expect(row('i1').querySelector('[data-inventory-photo-undo]')).not.toBeNull();
+    expect(row('i1').querySelector('[data-inventory-photo-error]')).toBeNull();
+    expect(row('i2').querySelector('[data-inventory-photo-error]')!.textContent).toContain('JPG, PNG ou WebP');
+    expect(row('i1').querySelector('[data-inventory-photo-input]')!.getAttribute('accept')).not.toContain('image/*');
+  });
 });

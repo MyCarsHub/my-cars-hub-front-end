@@ -94,7 +94,11 @@ export class OwnerCarInventory {
   protected readonly summary = computed(() => {
     if (!this.loaded() || this.loading()) return this.open() ? '' : 'Ver';
     const missing = this.items().filter((i) => i.status === 'MISSING').length;
-    return missing > 0 ? `${missing} faltando` : '';
+    const damaged = this.items().filter((i) => i.status === 'DAMAGED').length;
+    const parts: string[] = [];
+    if (missing > 0) parts.push(`${missing} faltando`);
+    if (damaged > 0) parts.push(`${damaged} avariado${damaged === 1 ? '' : 's'}`);
+    return parts.join(' · ');
   });
 
   protected toggle(): void {

@@ -88,4 +88,22 @@ describe('InventoryItems (Configurações → Inventário)', () => {
     const put = http.expectOne((r) => r.method === 'PUT' && r.url === `${API}/inventory-items/a`);
     expect(put.request.body).toEqual({ name: 'Estepe', defaultQuantity: 1, active: true, sortOrder: 10 });
   });
+
+  it('erro do servidor ao criar fica na folha, que continua aberta', async () => {
+    const { fixture, host } = mount();
+    (host.querySelector('[data-item-new]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 0));
+    const name = host.querySelector('[data-item-name]') as HTMLInputElement;
+    name.value = 'Estepe';
+    name.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (host.querySelector('[data-item-save]') as HTMLButtonElement).click();
+    const req = http.expectOne((r) => r.method === 'POST' && r.url === `${API}/inventory-items`);
+    req.flush({ message: 'Já existe um item com esse nome.' }, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+    expect(host.querySelector('app-inventory-item-sheet')!.textContent).toContain('Já existe um item com esse nome.');
+    expect(host.querySelector('[data-item-save]')!.hasAttribute('disabled')).toBe(false);
+  });
 });
+

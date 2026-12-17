@@ -30,12 +30,13 @@ describe('OwnerCarInventory (área do proprietário)', () => {
     http.expectOne(`${API}/owner-area/vehicles/v9/inventory`).flush([
       { itemId: 'a', name: 'Estepe', status: 'PRESENT', quantity: 1, updatedAt: '2026-12-17T16:40:00Z' },
       { itemId: 'b', name: 'Macaco', status: 'MISSING', quantity: 0, updatedAt: null },
+      { itemId: 'c', name: 'Tapetes', status: 'DAMAGED', quantity: 4, updatedAt: null },
     ]);
     fixture.detectChanges();
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     const rows = Array.from(host.querySelectorAll('[data-owner-inventory-item]')).map(words);
-    expect(rows).toEqual(['Estepe Conferido em 17/12/2026 · 13:40 1× Presente', 'Macaco Faltando']);
-    expect(toggle.textContent).toContain('1 faltando');
+    expect(rows).toEqual(['Estepe Conferido em 17/12/2026 · 13:40 1× Presente', 'Macaco Faltando', 'Tapetes 4× Avariado']);
+    expect(toggle.textContent).toContain('1 faltando · 1 avariado');
     expect(host.querySelectorAll('input, textarea').length).toBe(0);
   });
 });
