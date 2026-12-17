@@ -1,0 +1,160 @@
+<main class="min-h-dvh bg-surface-muted px-4 py-8 sm:py-16 flex items-start sm:items-center justify-center">
+  <section
+    class="w-full max-w-md bg-surface border border-edge rounded-2xl shadow-sm p-6 sm:p-8"
+    aria-labelledby="owner-code-title"
+  >
+    <a
+      routerLink="/"
+      class="inline-flex mb-6 rounded-lg focus:outline-none focus-visible:ring-2
+             focus-visible:ring-primary-600 focus-visible:ring-offset-2"
+      aria-label="MyCarsHub, início"
+    >
+      <img ngSrc="svg/logo-my-cars-hub-complete.svg" width="160" height="38" priority alt="MyCarsHub" class="dark:hidden" />
+      <img ngSrc="svg/logo-my-cars-hub-complete-dark.svg" width="160" height="38" alt="MyCarsHub" class="hidden dark:block" />
+    </a>
+
+    @switch (phase()) {
+      @case ('gone') {
+        <h1 id="owner-code-title" class="text-xl sm:text-2xl font-bold text-fg">
+          Este convite não está mais disponível
+        </h1>
+        <p class="mt-2 text-sm text-fg-muted leading-relaxed" data-testid="owner-code-gone">
+          Abra de novo o link do e-mail de convite. Se ele expirou, peça para a locadora reenviar.
+        </p>
+        <a
+          routerLink="/login"
+          class="mt-6 w-full min-h-12 inline-flex items-center justify-center rounded-xl border
+                 border-edge text-base font-semibold text-fg px-5 py-3 hover:bg-surface-muted
+                 transition-colors focus:outline-none focus-visible:ring-2
+                 focus-visible:ring-primary-600 focus-visible:ring-offset-2"
+        >
+          Ir para o login
+        </a>
+      }
+      @case ('intro') {
+        <h1 id="owner-code-title" class="text-xl sm:text-2xl font-bold text-fg">
+          Confirme que o e-mail é seu
+        </h1>
+        <p class="mt-2 text-sm text-fg-muted leading-relaxed">
+          Vamos mandar um código de 6 números para o e-mail que recebeu o convite. Ele vale por
+          10 minutos.
+        </p>
+        @if (problem(); as message) {
+          <div class="mt-6">
+            <app-alert-banner variant="error">{{ message }}</app-alert-banner>
+          </div>
+        }
+        <button
+          type="button"
+          data-testid="owner-code-send"
+          (click)="send()"
+          [disabled]="sending()"
+          [attr.aria-busy]="sending() ? 'true' : null"
+          class="mt-6 w-full min-h-12 inline-flex items-center justify-center rounded-xl
+                 bg-primary-700 text-white text-base font-semibold px-5 py-3
+                 hover:bg-primary-800 transition-colors focus:outline-none
+                 focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2
+                 disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          {{ sending() ? 'Enviando…' : 'Enviar código' }}
+        </button>
+      }
+      @case ('code') {
+        <h1 id="owner-code-title" class="text-xl sm:text-2xl font-bold text-fg">
+          Digite o código
+        </h1>
+        <p class="mt-2 text-sm text-fg-muted leading-relaxed" role="status">
+          Enviamos um código de 6 números para o e-mail do convite. Confira também o spam.
+        </p>
+
+        @if (problem(); as message) {
+          <div class="mt-6">
+            <app-alert-banner variant="error">{{ message }}</app-alert-banner>
+          </div>
+        }
+
+        <form (submit)="onSubmit($event)" class="mt-6 space-y-5" novalidate>
+          <div>
+            <label for="owner-code" class="block text-sm font-medium text-fg">Código do e-mail</label>
+            <input
+              #codeInput
+              id="owner-code"
+              data-testid="owner-code-input"
+              [formControl]="code"
+              type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              pattern="[0-9]*"
+              maxlength="12"
+              placeholder="000000"
+              [attr.aria-invalid]="codeError() ? 'true' : null"
+              [attr.aria-describedby]="codeError() ? 'owner-code-error' : null"
+              (input)="onCodeInput($event)"
+              class="mt-2 w-full min-h-12 px-4 py-3 bg-surface-muted border border-edge rounded-xl
+                     text-base text-fg-body text-center tracking-[0.5em] tabular-nums
+                     focus:outline-none focus:ring-2 focus:ring-primary-600
+                     focus:border-primary-600 transition-colors"
+            />
+            @if (codeError(); as message) {
+              <p id="owner-code-error" class="mt-2 text-sm text-rose-600 dark:text-rose-300" role="alert" data-testid="owner-code-error">
+                {{ message }}
+              </p>
+            }
+          </div>
+
+          <div>
+            <label for="owner-code-cpf" class="block text-sm font-medium text-fg">Seu CPF</label>
+            <input
+              id="owner-code-cpf"
+              [formControl]="cpf"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              placeholder="000.000.000-00"
+              maxlength="14"
+              [attr.aria-invalid]="cpfError() ? 'true' : null"
+              [attr.aria-describedby]="cpfError() ? 'owner-code-cpf-error' : null"
+              (input)="onCpfInput($event)"
+              class="mt-2 w-full min-h-12 px-4 py-3 bg-surface-muted border border-edge rounded-xl
+                     text-base text-fg-body tabular-nums focus:outline-none focus:ring-2
+                     focus:ring-primary-600 focus:border-primary-600 transition-colors"
+            />
+            @if (cpfError(); as message) {
+              <p id="owner-code-cpf-error" class="mt-2 text-sm text-rose-600 dark:text-rose-300" role="alert" data-testid="owner-code-cpf-error">
+                {{ message }}
+              </p>
+            }
+          </div>
+
+          <button
+            type="submit"
+            data-testid="owner-code-verify"
+            [disabled]="verifying() || needsNewCode()"
+            [attr.aria-busy]="verifying() ? 'true' : null"
+            class="w-full min-h-12 inline-flex items-center justify-center rounded-xl
+                   bg-primary-700 text-white text-base font-semibold px-5 py-3
+                   hover:bg-primary-800 transition-colors focus:outline-none
+                   focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2
+                   disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            {{ verifying() ? 'Confirmando…' : 'Confirmar' }}
+          </button>
+        </form>
+
+        <button
+          type="button"
+          data-testid="owner-code-resend"
+          (click)="send()"
+          [disabled]="sending() || cooldown() > 0"
+          class="mt-3 w-full min-h-12 inline-flex items-center justify-center rounded-xl border
+                 border-edge text-base font-semibold text-fg px-5 py-3 hover:bg-surface-muted
+                 transition-colors tabular-nums focus:outline-none focus-visible:ring-2
+                 focus-visible:ring-primary-600 focus-visible:ring-offset-2
+                 disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          {{ sending() ? 'Enviando…' : resendLabel() }}
+        </button>
+      }
+    }
+  </section>
+</main>

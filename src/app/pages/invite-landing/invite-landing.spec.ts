@@ -14,6 +14,7 @@ import { AddCompanyService } from '../../services/add-company.service';
 import { CHECKOUT_PLAN_CODE_KEY } from '../../services/billing.service';
 import { INVITE_ONBOARDING_TOKEN_KEY } from '../../services/invite-onboarding-token.store';
 import { LoginService } from '../../services/loginService';
+import { OwnerInviteCpfStore } from '../../services/owner-invite-cpf.store';
 import { environment } from '../../../environments/environment';
 import { InviteValidateResponse } from '../../types/invite-flow.types';
 
@@ -57,7 +58,9 @@ describe('InviteLanding (/convite)', () => {
           { path: 'invite/accept', redirectTo: 'convite', pathMatch: 'full' },
           { path: 'convite', component: InviteLanding },
           { path: 'convite/cadastro', canActivate: [inviteOnboardingGuard], children: [] },
+          { path: 'convite/codigo', children: [] },
           { path: 'dashboard', children: [] },
+          { path: 'proprietario', children: [] },
           { path: 'login', children: [] },
           { path: '', children: [] },
         ]),
@@ -328,6 +331,25 @@ describe('InviteLanding (/convite)', () => {
 
       submitForm();
       backend.expectNone(byUrl(`${API}/invites/accept`));
+    });
+
+    it('an owner invite (INVITE_EMAIL_CODE_REQUIRED) moves to the e-mail code page with the typed CPF', async () => {
+      typeCpf(VALID_CPF);
+      submitForm();
+      acceptRequest().flush(
+        { code: 'INVITE_EMAIL_CODE_REQUIRED', message: 'x' },
+        { status: 400, statusText: 'Bad Request' },
+      );
+      await settle();
+
+      expect(router.url).toBe('/convite/codigo');
+      // The CPF travels in memory only: not in router state (history.state), URL or storage.
+      expect(router.lastSuccessfulNavigation()?.extras.state).toBeUndefined();
+      expect(router.url).not.toContain(VALID_CPF_DIGITS);
+      expect(JSON.stringify(history.state ?? null)).not.toContain(VALID_CPF_DIGITS);
+      expect(JSON.stringify({ ...sessionStorage })).not.toContain(VALID_CPF_DIGITS);
+      expect(TestBed.inject(OwnerInviteCpfStore).take()).toBe(VALID_CPF_DIGITS);
+      expect(sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY)).toBe('tok-123');
     });
 
     it('409 INVITE_REQUIRES_SIGN_IN switches to the existing-account screen', async () => {
@@ -608,6 +630,14 @@ describe('InviteLanding (/convite)', () => {
         nav.mockRestore();
         state.mockRestore();
       }
+    });
+
+    it('a VEHICLE_OWNER invite accepted with Google opens the owner area, not /dashboard', async () => {
+      const ownerToken = jwt({ sub: 'u1', companyId: 'co-9', role: 'VEHICLE_OWNER', exp: 4_000_000_000 });
+      await resumeFromGoogle();
+      memberRequest().flush({ ...memberResponse(ownerToken), role: 'VEHICLE_OWNER' });
+      await settle();
+      expect(router.url).toBe('/proprietario');
     });
 
     it('without the resume flag a logged-in tab does NOT auto-accept (someone may just be browsing)', async () => {

@@ -22,8 +22,10 @@ import {
   inviteAcceptProblemCopy,
   inviteAttemptsLeft,
   inviteFlowErrorCode,
+  inviteStateView,
 } from '../../services/invite-flow-errors';
 import { InviteOnboardingTokenStore } from '../../services/invite-onboarding-token.store';
+import { OwnerInviteCpfStore } from '../../services/owner-invite-cpf.store';
 import { AddCompanyService } from '../../services/add-company.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { CHECKOUT_PLAN_CODE_KEY } from '../../services/billing.service';
@@ -63,6 +65,7 @@ const CHECKOUT_FALLBACK = 'Não foi possível iniciar o pagamento. Tente novamen
 const DECLINE_FALLBACK = 'Não foi possível recusar o convite. Tente novamente.';
 
 const ONBOARDING_PATH = '/convite/cadastro';
+const OWNER_CODE_PATH = '/convite/codigo';
 const APP_PATH = '/dashboard';
 
 type LandingView =
@@ -130,6 +133,7 @@ export class InviteLanding implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly loginService = inject(LoginService);
   private readonly onboardingToken = inject(InviteOnboardingTokenStore);
+  private readonly ownerCpf = inject(OwnerInviteCpfStore);
   private readonly addCompany = inject(AddCompanyService);
   private readonly apiErrors = inject(ApiErrorService);
 
@@ -471,8 +475,7 @@ export class InviteLanding implements OnInit {
       }
 
       if (!response.accessToken) {
-        // Neither shape of the contract: there is nothing to sign in with, and pretending
-        // otherwise would store the string "undefined" as the session.
+        // No token in either contract shape: never store the string "undefined" as the session.
         this.clearJoinWatchdog();
         this.showProblem(inviteAcceptProblemCopy(null, this.companyName()), true);
         return;
@@ -493,9 +496,8 @@ export class InviteLanding implements OnInit {
         this.goTo(APP_PATH);
         return;
       }
-      // The role the invite granted decides where the app opens: a driver lands on his own
-      // panel instead of being bounced off /dashboard with an "exclusive area" notice.
-      this.goTo(response.role === 'DRIVER' ? homeRouteForRole(response.role) : APP_PATH);
+      // The granted role decides where the app opens (driver panel, owner area, dashboard).
+      this.goTo(homeRouteForRole(response.role));
     } catch {
       // An exception inside an rx `next` is reported out of band and would leave the spinner.
       this.clearJoinWatchdog();
@@ -567,6 +569,10 @@ export class InviteLanding implements OnInit {
       case 'INVITE_REQUIRES_SIGN_IN':
         this.view.set('existing');
         return;
+      case 'INVITE_EMAIL_CODE_REQUIRED': // Owner invite: code + CPF page; CPF goes in memory only.
+        this.ownerCpf.set(normalizeCpf(this.cpf.value));
+        void this.router.navigate([OWNER_CODE_PATH]);
+        return;
       default:
         if (this.changeScreenFor(err)) return;
         this.showProblem(
@@ -578,26 +584,14 @@ export class InviteLanding implements OnInit {
 
   /** Errors that mean "this invite is in another state": the matching screen replaces the form. */
   private changeScreenFor(err: unknown): boolean {
-    switch (inviteFlowErrorCode(err)) {
-      case 'INVITE_LOCKED':
-        this.locked.set(true);
-        if (this.view() !== 'form') this.view.set('form');
-        return true;
-      case 'INVITE_EXPIRED':
-        this.view.set('expired');
-        return true;
-      case 'INVITE_REVOKED':
-        this.view.set('revoked');
-        return true;
-      case 'INVITE_ALREADY_USED':
-        this.view.set('used');
-        return true;
-      case 'INVITE_NOT_FOUND':
-        this.view.set('not-found');
-        return true;
-      default:
-        return false;
+    if (inviteFlowErrorCode(err) === 'INVITE_LOCKED') {
+      this.locked.set(true);
+      if (this.view() !== 'form') this.view.set('form');
+      return true;
     }
+    const state = inviteStateView(err);
+    if (state) this.view.set(state);
+    return state !== null;
   }
 
   private showProblem(message: string, retryable: boolean): void {
@@ -613,8 +607,7 @@ export class InviteLanding implements OnInit {
     const fromQuery = (this.route.snapshot.queryParamMap.get('token') ?? '').trim();
     if (fromQuery) return fromQuery;
     const fragment = this.route.snapshot.fragment ?? '';
-    const fromFragment = (new URLSearchParams(fragment).get('token') ?? '').trim();
-    return fromFragment || null;
+    return (new URLSearchParams(fragment).get('token') ?? '').trim() || null;
   }
 
   /** Replaces the history entry with the bare path: query and fragment both go. */

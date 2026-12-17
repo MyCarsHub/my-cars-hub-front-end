@@ -14,8 +14,15 @@ describe('role-labels', () => {
     expect(companyRoleLabel('DRIVER')).toBe('Motorista');
   });
 
-  it('não traduz OWNER como "Proprietário" em lugar nenhum', () => {
-    expect(Object.values(COMPANY_ROLE_LABELS)).not.toContain('Proprietário');
+  /**
+   * "Proprietário" passou a ser a palavra de VEHICLE_OWNER (dono dos carros que a locadora
+   * administra, área só de leitura, 17/12). O dono da LOCADORA continua "Dono": a regra do
+   * FIX-0394 é que OWNER nunca leia "Proprietário", e só um papel use a palavra.
+   */
+  it('não traduz OWNER como "Proprietário"; a palavra é só de VEHICLE_OWNER', () => {
+    expect(companyRoleLabel('OWNER')).not.toBe('Proprietário');
+    expect(companyRoleLabel('VEHICLE_OWNER')).toBe('Proprietário');
+    expect(Object.values(COMPANY_ROLE_LABELS).filter((l) => l === 'Proprietário')).toHaveLength(1);
     expect(Object.values(COMPANY_ROLE_LABELS)).not.toContain('Gerente');
   });
 
@@ -40,7 +47,7 @@ describe('role-labels', () => {
   });
 
   /** Um papel novo deve exigir editar só este mapa. */
-  it('expõe exatamente os três papéis de empresa', () => {
-    expect(Object.keys(COMPANY_ROLE_LABELS).sort()).toEqual(['DRIVER', 'MANAGER', 'OWNER']);
+  it('expõe exatamente os quatro papéis de empresa', () => {
+    expect(Object.keys(COMPANY_ROLE_LABELS).sort()).toEqual(['DRIVER', 'MANAGER', 'OWNER', 'VEHICLE_OWNER']);
   });
 });

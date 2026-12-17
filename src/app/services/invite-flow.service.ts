@@ -51,6 +51,27 @@ export class InviteFlowService {
     );
   }
 
+  /**
+   * `POST /v1/invites/accept/owner-code/start` - public. Mails a 6-digit code to the INVITE's
+   * own address (owner invite, no-Google path). Always 204: it never says whether the token
+   * exists or the hourly send cap was hit, so the resend cooldown lives on the screen.
+   */
+  startOwnerCode(token: string): Observable<void> {
+    return this.http.post<void>(`${INVITES}/accept/owner-code/start`, { token }, { context: owned() });
+  }
+
+  /**
+   * `POST /v1/invites/accept/owner-code/verify` - public. Code + CPF; answers the same body as
+   * `accept` (an ONBOARDING token, `next: MANAGER_ONBOARDING` for the terms step).
+   */
+  verifyOwnerCode(token: string, code: string, cpf: string): Observable<InviteAcceptResponse> {
+    return this.http.post<InviteAcceptResponse>(
+      `${INVITES}/accept/owner-code/verify`,
+      { token, code, cpf },
+      { context: owned() },
+    );
+  }
+
   /** `POST /v1/invites/accept-as-member` - needs the Google session (normal token). */
   acceptAsMember(token: string): Observable<InviteAcceptAsMemberResponse> {
     return this.http.post<InviteAcceptAsMemberResponse>(
