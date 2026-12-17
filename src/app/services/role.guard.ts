@@ -11,6 +11,7 @@ const ROLE_LABELS: Readonly<Record<string, string>> = {
     MANAGER: 'gerente',
     DRIVER: 'motorista',
     VIEWER: 'visualizador',
+    VEHICLE_OWNER: 'proprietário do veículo',
 };
 
 /**
@@ -81,6 +82,7 @@ const EXPLANATION_DURATION_MS = 10_000;
 const HOME_LABELS: Readonly<Record<string, string>> = {
     '/meu-painel': 'o seu painel',
     '/dashboard': 'o painel',
+    '/proprietario': 'a sua área de proprietário',
 };
 
 /**

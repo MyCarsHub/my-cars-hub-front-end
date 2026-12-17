@@ -1,0 +1,77 @@
+import { StatusChipTone } from '../../components/core/status-chip/status-chip';
+import { OwnerAreaWhoPays, OwnerDriver } from '../../types/owner-area.types';
+import { FINE_STATUS_META, vehicleStatusMeta } from '../../utils/status-maps';
+
+export interface Chip {
+  tone: StatusChipTone;
+  label: string;
+}
+
+/** Cor do status só no chip, com os mesmos rótulos das telas da locadora. */
+const VEHICLE_TONE: Readonly<Record<string, StatusChipTone>> = {
+  AVAILABLE: 'green',
+  RENTED: 'blue',
+  MAINTENANCE: 'amber',
+  SINISTRO: 'red',
+  INACTIVE: 'neutral',
+};
+
+export function carChip(status: string): Chip {
+  return { tone: VEHICLE_TONE[status] ?? 'neutral', label: vehicleStatusMeta(status).label };
+}
+
+const FINE_TONE: Readonly<Record<string, StatusChipTone>> = {
+  PENDING: 'amber',
+  PAID: 'green',
+  CONTESTED: 'blue',
+  CANCELED: 'neutral',
+};
+
+export function fineChip(status: string): Chip {
+  const meta = (FINE_STATUS_META as Readonly<Record<string, { label: string }>>)[status];
+  return { tone: FINE_TONE[status] ?? 'neutral', label: meta?.label ?? status };
+}
+
+/** Quem paga, do ponto de vista do proprietário ("você", não "o proprietário"). */
+export function whoPaysLabel(who: OwnerAreaWhoPays): string {
+  switch (who) {
+    case 'OWNER':
+      return 'Você paga';
+    case 'DRIVER':
+      return 'O motorista paga';
+    case 'COMPANY':
+      return 'A locadora assume';
+    case 'PENDING':
+      return 'A locadora vai decidir';
+  }
+}
+
+export function payoutChip(status: 'PENDING' | 'PAID'): Chip {
+  return status === 'PAID'
+    ? { tone: 'green', label: 'Repassado' }
+    : { tone: 'amber', label: 'A repassar' };
+}
+
+/** Contatos que a locadora liberou, na ordem em que se lê: telefone, e-mail, CPF. */
+export function driverContacts(d: OwnerDriver | null): string[] {
+  if (!d) return [];
+  return [d.phone, d.email, d.documentMasked ? `CPF ${d.documentMasked}` : null].filter(
+    (v): v is string => v !== null,
+  );
+}
+
+/** "Bom dia" até 12h, "Boa tarde" até 18h, depois "Boa noite". */
+export function greetingFor(hour: number): string {
+  if (hour < 12) return 'Bom dia';
+  if (hour < 18) return 'Boa tarde';
+  return 'Boa noite';
+}
+
+/** Primeiro nome, para o cumprimento. */
+export function firstName(full: string): string {
+  return full.trim().split(/\s+/)[0] ?? '';
+}
+
+export function carsLabel(n: number): string {
+  return n === 1 ? '1 carro' : `${n} carros`;
+}

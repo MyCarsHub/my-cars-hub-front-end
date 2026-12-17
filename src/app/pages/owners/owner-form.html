@@ -57,6 +57,13 @@
         </div>
       </app-page-card>
 
+      <app-page-card title="Endereço (opcional)">
+        <div class="p-4 sm:p-6">
+          <p class="mb-4 text-sm text-fg-subtle">Aparece no contrato quando o carro dele for alugado.</p>
+          <app-address-fields data-owner-address idPrefix="owner-address" [group]="form.controls.address" />
+        </div>
+      </app-page-card>
+
       <app-page-card title="Repasse">
         <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
           <app-form-field class="md:col-span-2" label="Chave Pix" controlId="owner-pix" [required]="!isEdit() || !stored()?.pixKeyMasked"

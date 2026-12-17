@@ -18,5 +18,14 @@
  * opção, não por ser o que ele abre o app para ver.
  */
 export function homeRouteForRole(role: string | null | undefined): string {
-  return role === 'DRIVER' ? '/meu-painel' : '/dashboard';
+  if (role === 'DRIVER') return '/meu-painel';
+  if (role === 'VEHICLE_OWNER') return OWNER_AREA_HOME;
+  return '/dashboard';
 }
+
+/**
+ * A casa do PROPRIETÁRIO DE VEÍCULO (`VEHICLE_OWNER`): a área só de leitura dele, com shell
+ * próprio. Ele não entra no `AppShell` (sidebar, sino, avisos e paywall chamam APIs que são 403
+ * para esse papel); o guard da árvore autenticada o devolve para cá.
+ */
+export const OWNER_AREA_HOME = '/proprietario';
