@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
+import { OwnerStatementEmailService } from '../../services/owner-statement-email.service';
 import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
 import { OwnersService } from '../../services/owners.service';
 import { OwnerDetail as Detail } from '../../types/owner.types';
@@ -77,6 +78,10 @@ describe('OwnerDetail', () => {
           provide: OwnerPayoutPeriodsService,
           useValue: { periods: () => of(HISTORY) },
         },
+        {
+          provide: OwnerStatementEmailService,
+          useValue: { owner: () => of({ companyEnabled: true, hasEmail: true, optedOut: false }) },
+        },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
     });
@@ -130,5 +135,10 @@ describe('OwnerDetail', () => {
   it('não deixa excluir quem ainda tem carros', () => {
     const { el } = setup();
     expect(text(el)).toContain('Tire os carros deste proprietário antes de excluir.');
+  });
+
+  it('o cartão da prestação de contas por e-mail fica no detalhe do proprietário', () => {
+    const { el } = setup();
+    expect(el.querySelector('[data-owner-statement-email]')).not.toBeNull();
   });
 });

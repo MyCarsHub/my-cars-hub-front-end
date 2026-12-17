@@ -36,6 +36,7 @@ import { formatPhoneDisplay } from '../../utils/phone-mask';
 import { vehicleStatusMeta } from '../../utils/status-maps';
 import { StatusChipTone } from '../../components/core/status-chip/status-chip';
 import { OwnerAccessCard } from './owner-access-card';
+import { OwnerStatementEmailCard } from './owner-statement-email-card';
 
 const VEHICLE_TONE: Record<string, StatusChipTone> = {
   AVAILABLE: 'green',
@@ -61,6 +62,7 @@ const VEHICLE_TONE: Record<string, StatusChipTone> = {
     AlertBanner,
     ConfirmDialog,
     OwnerAccessCard,
+    OwnerStatementEmailCard,
     NotesPanel,
   ],
   templateUrl: './owner-detail.html',

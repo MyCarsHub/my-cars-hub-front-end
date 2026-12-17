@@ -84,6 +84,8 @@
           [ownerEmail]="d.owner.email"
         />
 
+        <app-owner-statement-email-card class="lg:order-4" [ownerId]="d.owner.id" />
+
         <div>
           <app-list-group [heading]="'Carros dele (' + d.vehicles.length + ')'" flushTop>
             @for (v of d.vehicles; track v.id) {

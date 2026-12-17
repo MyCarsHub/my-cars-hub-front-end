@@ -31,6 +31,16 @@
         <button type="button" role="menuitem" data-menu-undo (click)="undoing.set(true)"
           class="w-full flex items-center gap-2 px-3 py-3 text-sm text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 min-h-[44px] text-left">Desfazer repasse</button>
       }
+      @if (emailable() && statement(); as s) {
+        <button type="button" role="menuitem" data-menu-email
+          (click)="email.send(ownerId, s.period.key)"
+          [attr.aria-disabled]="email.blocked() || email.sending() ? 'true' : null"
+          class="w-full flex flex-col items-start px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left
+                 aria-disabled:cursor-not-allowed aria-disabled:opacity-60">
+          {{ email.label(s.period.key) }}
+          @if (email.blocked(); as why) { <span class="text-xs text-fg-subtle" data-menu-email-blocked>{{ why }}</span> }
+        </button>
+      }
       <a role="menuitem" [routerLink]="['/proprietarios', ownerId]"
         class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">Ver proprietário</a>
     </app-actions-menu>

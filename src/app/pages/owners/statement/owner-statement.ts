@@ -45,6 +45,7 @@ import {
   statementFileName,
 } from '../../../utils/payout-periods';
 import { StatementCarSection } from './statement-car';
+import { StatementEmail } from './statement-email';
 import { ReceiptView, StatementSummary } from './statement-summary';
 
 /** Até um ano de semanas para trás no seletor (o máximo do back). */
@@ -67,6 +68,7 @@ type SheetState =
   // Só a folha de impressão (prefixada, `@media print`): precisa alcançar o body e o shell.
   encapsulation: ViewEncapsulation.None,
   styleUrl: './owner-statement.print.css',
+  providers: [StatementEmail],
   imports: [
     RouterLink,
     DefaultPageLayout,
@@ -94,6 +96,7 @@ export class OwnerStatement implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly doc = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly email = inject(StatementEmail);
 
   protected readonly ownerId = this.route.snapshot.paramMap.get('id') ?? '';
   protected readonly history = signal<PeriodOwnerRow[]>([]);
@@ -116,6 +119,11 @@ export class OwnerStatement implements OnInit {
   protected readonly markable = computed(() => {
     const s = this.statement();
     return !!s && canMarkPeriod(s.period, this.today);
+  });
+  /** Envio por e-mail: período encerrado, com carro e o back respondeu a leitura do proprietário. */
+  protected readonly emailable = computed(() => {
+    const s = this.statement();
+    return !!s && this.markable() && s.cars.length > 0 && this.email.owner() !== null;
   });
   /** Dito pelo back: no lugar do vazio, "Itens incluídos em repasse posterior". */
   protected readonly settledLater = computed(() => !!this.statement()?.settledLater);
@@ -178,6 +186,7 @@ export class OwnerStatement implements OnInit {
   });
 
   ngOnInit(): void {
+    if (!this.email.owner()) this.email.load(this.ownerId);
     this.periods.periods(this.ownerId, HISTORY_LIMIT).subscribe({
       next: (rows) => {
         this.history.set(rows);
