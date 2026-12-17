@@ -26,6 +26,7 @@ const SAVED: Reimbursement = {
   amountCents: 1240,
   hasAttachment: false,
   createdDate: null,
+  settled: false,
 };
 
 @Component({

@@ -44,7 +44,7 @@ const row = (back: number, totalCents: number, status: 'PENDING' | 'PAID'): Peri
   const period = shiftPeriod(NOW, -back);
   return {
     ownerId: 'o1', ownerName: 'Antônio Ribeiro', period, carCount: 2, totalCents, status,
-    paidOn: status === 'PAID' ? period.end : null, markedAt: null,
+    paidOn: status === 'PAID' ? period.end : null, markedAt: null, carriedFromEarlierCents: 0,
   };
 };
 

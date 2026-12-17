@@ -38,7 +38,6 @@ import { todayInBusinessTz } from '../../../utils/business-clock';
 import {
   addDays,
   canMarkPeriod,
-  settledLater,
   periodChip,
   periodRange,
   periodTitle,
@@ -118,11 +117,8 @@ export class OwnerStatement implements OnInit {
     const s = this.statement();
     return !!s && canMarkPeriod(s.period, this.today);
   });
-  /** Passado, sem marca e vazio: no lugar do vazio, "Itens incluídos em repasse posterior". */
-  protected readonly settledLater = computed(() => {
-    const s = this.statement();
-    return !!s && settledLater(s, this.today);
-  });
+  /** Dito pelo back: no lugar do vazio, "Itens incluídos em repasse posterior". */
+  protected readonly settledLater = computed(() => !!this.statement()?.settledLater);
   protected readonly markFrom = computed(() => {
     const s = this.statement();
     return s ? addDays(s.period.end, 1) : null;

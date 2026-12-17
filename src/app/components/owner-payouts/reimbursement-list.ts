@@ -21,14 +21,16 @@ export interface ReimbursementItem {
   provider: string | null;
   cents: number;
   hasAttachment: boolean;
+  /** Já entrou num repasse marcado: sem Editar nem Excluir. */
+  settled?: boolean;
 }
 
 /**
  * As despesas reembolsadas, como a tabela da prestação de contas: data e hora, praça,
  * concessionária e valor (com +, porque somam ao repasse). No celular cada linha empilha;
  * no computador vira colunas. Sem linhas entre as informações: só espaço.
- * Ver anexo, Editar e Excluir ficam no menu de três pontos; `locked` (período repassado) tira
- * Editar e Excluir.
+ * Ver anexo, Editar e Excluir ficam no menu de três pontos; `locked` (período repassado) e o
+ * item `settled` (já repassado) tiram Editar e Excluir.
  */
 @Component({
   selector: 'app-reimbursement-list',
@@ -56,6 +58,9 @@ export interface ReimbursementItem {
             <span class="block text-xs lg:text-sm text-fg-subtle lg:text-fg-soft tabular-nums">
               {{ when(r.occurredAt) }}<span class="lg:hidden">{{ place(r) ? ' · ' + place(r) : '' }}</span>
             </span>
+            @if (r.settled) {
+              <span class="block text-xs font-medium text-fg-subtle" data-rb-settled>Já repassado</span>
+            }
           </span>
           <span class="hidden lg:block min-w-0 text-sm text-fg truncate">
             {{ r.plaza || kind(r.kind) }}
@@ -66,13 +71,13 @@ export interface ReimbursementItem {
           <span class="hidden lg:block min-w-0 text-sm text-fg-soft truncate">{{ r.provider || '—' }}</span>
           <span class="text-sm font-semibold text-fg tabular-nums text-right whitespace-nowrap" data-rb-value>+ {{ money(r.cents) }}</span>
           <span class="flex justify-end">
-            @if (r.hasAttachment || !locked()) {
+            @if (r.hasAttachment || canChange(r)) {
               <app-actions-menu [label]="'Ações do reembolso de ' + when(r.occurredAt)" [menuWidth]="200" [pop]="true">
                 @if (r.hasAttachment) {
                   <button type="button" role="menuitem" (click)="openAttachment(r)"
                     class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">Ver comprovante</button>
                 }
-                @if (!locked()) {
+                @if (canChange(r)) {
                   <button type="button" role="menuitem" data-rb-edit (click)="edit.emit(r)"
                     class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">Editar</button>
                   <button type="button" role="menuitem" data-rb-delete (click)="remove.emit(r)"
@@ -102,6 +107,10 @@ export class ReimbursementList {
   protected readonly kind = kindLabel;
   protected readonly when = dayTime;
   protected readonly place = placeLine;
+
+  protected canChange(r: ReimbursementItem): boolean {
+    return !this.locked() && !r.settled;
+  }
 
   protected title(r: ReimbursementItem): string {
     return r.description || kindLabel(r.kind);

@@ -18,7 +18,6 @@ import {
   statementMath,
   statementSummary,
   rentalTerms,
-  settledLater,
 } from './payout-periods';
 
 describe('payout-periods: navegação por frequência', () => {
@@ -145,7 +144,10 @@ describe('payout-periods: conta do extrato', () => {
     feeCents: 6500,
     reimbursementsCents: 4280,
     deductionsCents: 0,
+    adjustmentsCents: 0,
     totalCents: 62780,
+    feeRule: null,
+    settledLater: false,
     paidOn: null,
     paidAmountCents: null,
     hasReceipt: false,
@@ -177,23 +179,11 @@ describe('payout-periods: conta do extrato', () => {
     expect(monthly.replace(/\s/g, ' ')).toBe('R$ 2.500,00 por mês');
   });
 
-  it('período passado, sem marca e vazio: itens foram para um repasse posterior', () => {
-    const car = {
-      vehicleId: 'v1', plate: 'ABC1D23', brand: null, model: null, status: 'NOT_RECEIVED',
-      rentCents: 0, feeType: null, feeValue: null, feeCents: 0, netRentCents: 0,
-      rentLines: [], rentals: [], reimbursements: [], reimbursementsCents: 0, carriedReimbursements: [],
-      expenses: [], expensesCents: 0, carriedExpenses: [], fines: [], ownerFinesCents: 0, carriedFines: [],
-      carriedNetCents: 0, deductionsCents: 0, totalCents: 0, nextDueDate: null,
-    } as PeriodStatement['cars'][number];
-    const empty = { ...base, status: 'NOT_RECEIVED' as const, totalCents: 0, cars: [car] };
-    expect(settledLater(empty, '2026-12-16')).toBe(true);
-    expect(settledLater(empty, '2026-12-13')).toBe(false);
-    expect(settledLater({ ...empty, status: 'PAID' }, '2026-12-16')).toBe(false);
-    const withRent = {
-      ...empty,
-      cars: [{ ...car, rentLines: [{ rentalId: 'r', dueDate: '2026-12-07', paidDate: null, cents: 1, rentalStartDate: null, weekNumber: 1, carried: false }] }],
-    };
-    expect(settledLater(withRent, '2026-12-16')).toBe(false);
+  it('ajustes de itens já repassados entram na conta com o sinal deles', () => {
+    const s = { ...base, adjustmentsCents: -3040, totalCents: 59740 };
+    expect(statementMath(s)).toBe(59740);
+    expect(statementSummary(s).at(-1)).toMatchObject({ key: 'adjustments', sign: '−', cents: 3040 });
+    expect(statementSummary({ ...base, adjustmentsCents: 500 }).at(-1)).toMatchObject({ sign: '+', cents: 500 });
   });
 
   it('nome do PDF sem acento nem espaço', () => {

@@ -39,6 +39,9 @@ export interface ReceiptView {
             <dt class="min-w-0 text-sm text-fg-soft">
               {{ l.label }}
               @if (l.hint) { <span class="text-fg-subtle">· {{ l.hint }}</span> }
+              @if (l.key === 'fee' && s.feeRule) {
+                <span class="block mt-0.5 text-xs text-fg-subtle text-pretty" data-fee-rule>{{ s.feeRule }}</span>
+              }
             </dt>
             <dd class="text-sm font-medium text-fg tabular-nums whitespace-nowrap">{{ l.sign ? l.sign + ' ' : '' }}{{ money(l.cents) }}</dd>
           </div>

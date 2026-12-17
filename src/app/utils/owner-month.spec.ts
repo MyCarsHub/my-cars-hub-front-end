@@ -34,7 +34,7 @@ describe('owner-month', () => {
       totalCents,
       status,
       paidOn: status === 'PAID' ? p.end : null,
-      markedAt: null,
+      markedAt: null, carriedFromEarlierCents: 0,
     });
     const summary = (p: typeof w1, owners: PeriodOwnerRow[]): PeriodSummary => ({
       period: p, pendingCents: 0, pendingCount: 0, paidCents: 0, paidCount: 0, ownerCount: owners.length, owners,

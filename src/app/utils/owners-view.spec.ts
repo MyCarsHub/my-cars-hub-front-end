@@ -121,7 +121,7 @@ describe('owners-view', () => {
     const now = periodContaining('WEEKLY', '2026-12-16');
     const r = (back: number, totalCents: number, status: 'PAID' | 'PENDING'): PeriodOwnerRow => ({
       ownerId: 'a', ownerName: 'A', period: shiftPeriod(now, -back), carCount: 1, totalCents, status,
-      paidOn: null, markedAt: null,
+      paidOn: null, markedAt: null, carriedFromEarlierCents: 0,
     });
     // 51 semanas atrás ainda está na janela de 12 meses; 53 já não.
     const hist = [r(0, 500, 'PENDING'), r(1, 1000, 'PAID'), r(51, 200, 'PAID'), r(53, 9999, 'PAID')];

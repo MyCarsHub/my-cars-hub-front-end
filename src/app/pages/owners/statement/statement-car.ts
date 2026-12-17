@@ -7,9 +7,19 @@ import {
 } from '../../../components/owner-payouts/reimbursement-list';
 import { formatBRL } from '../../../types/dashboard.types';
 import { PayoutFine, PayoutLine } from '../../../types/owner.types';
-import { ReimbursementLine, StatementCar } from '../../../types/owner-period.types';
+import { AdjustmentLine, ReimbursementLine, StatementCar } from '../../../types/owner-period.types';
 import { fineLine, fullDate, shortDate } from '../../../utils/owners-view';
 import { feeShort, rentalTerms, rentWeekLabel } from '../../../utils/payout-periods';
+
+/** O lançamento original de um ajuste (`owner_payout_items.item_type`). */
+const ADJUSTMENT_ITEM: Record<string, string> = {
+  RENT_PAYMENT: 'Aluguel',
+  RENT_REFUND: 'Estorno de aluguel',
+  REIMBURSEMENT: 'Reembolso',
+  FINE: 'Multa',
+  COST: 'Despesa',
+  EXPENSE: 'Despesa',
+};
 
 interface DeductionRow {
   title: string;
@@ -166,6 +176,18 @@ function fineRow(f: PayoutFine): DeductionRow {
         </div>
       }
 
+      @if (c.adjustments.length > 0) {
+        <div class="flex flex-col gap-1" data-adjustments>
+          <h4 class="text-sm font-semibold text-fg mb-1">Ajustes de itens já repassados</h4>
+          @for (a of c.adjustments; track a.refId + a.day) {
+            <div class="flex items-baseline justify-between gap-4 py-1" data-adjustment>
+              <span class="min-w-0 text-sm text-fg-soft">{{ adjustmentTitle(a) }}<span class="block text-xs text-fg-subtle">{{ short(a.day) }} · item já repassado que mudou depois da marca</span></span>
+              <span class="text-sm font-medium text-fg tabular-nums whitespace-nowrap">{{ a.cents < 0 ? '−' : '+' }} {{ money(abs(a.cents)) }}</span>
+            </div>
+          }
+        </div>
+      }
+
       @if (c.carriedNetCents !== 0) {
         <p class="text-xs text-fg-subtle text-pretty" data-carried-net>
           De períodos anteriores sem aluguel recebido: {{ c.carriedNetCents > 0 ? '+' : '−' }} {{ money(abs(c.carriedNetCents)) }} neste total.
@@ -215,6 +237,10 @@ export class StatementCarSection {
   private items(lines: readonly ReimbursementLine[]): ReimbursementItem[] {
     const vehicleId = this.car().vehicleId;
     return lines.map((l) => ({ ...l, vehicleId }));
+  }
+
+  protected adjustmentTitle(a: AdjustmentLine): string {
+    return `${ADJUSTMENT_ITEM[a.refType] ?? 'Lançamento'} já repassado`;
   }
 
   protected abs(cents: number): number {

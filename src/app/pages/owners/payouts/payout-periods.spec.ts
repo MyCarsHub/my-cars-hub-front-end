@@ -43,8 +43,8 @@ function summaryFor(frequency: PayoutFrequency, period: string | null): PeriodSu
     paidCount: 1,
     ownerCount: 2,
     owners: [
-      { ownerId: 'o1', ownerName: 'José Antônio', period: p, carCount: 1, totalCents: 62780, status: 'PENDING', paidOn: null, markedAt: null },
-      { ownerId: 'o2', ownerName: 'Maria Lima', period: p, carCount: 2, totalCents: 50000, status: 'PAID', paidOn: '2026-12-15', markedAt: '2026-12-15T09:00:00' },
+      { ownerId: 'o1', ownerName: 'José Antônio', period: p, carCount: 1, totalCents: 62780, status: 'PENDING', paidOn: null, markedAt: null, carriedFromEarlierCents: 12400 },
+      { ownerId: 'o2', ownerName: 'Maria Lima', period: p, carCount: 2, totalCents: 50000, status: 'PAID', paidOn: '2026-12-15', markedAt: '2026-12-15T09:00:00', carriedFromEarlierCents: 0 },
     ],
   };
 }
@@ -156,6 +156,10 @@ describe('PayoutPeriods', () => {
     expect(text(rows[0].querySelector('[data-period-chip]'))).toBe('A repassar');
     expect(text(rows[1].querySelector('[data-period-chip]'))).toBe('Repassado');
     expect(rows[1].querySelector('[data-period-mark]')).toBeNull();
+    // Só informa o que veio de antes: o total da linha não muda.
+    expect(text(rows[0].querySelector('[data-period-carried]'))).toBe('+ R$ 124,00 de períodos anteriores');
+    expect(text(rows[0].querySelector('[data-period-total]'))).toBe('R$ 627,80');
+    expect(rows[1].querySelector('[data-period-carried]')).toBeNull();
     expect(rows[0].querySelector('[data-period-open]')?.getAttribute('href')).toContain('/proprietarios/o1/repasse?periodo=');
     click(rows[0] as HTMLElement, '[data-period-mark]');
     fixture.detectChanges();

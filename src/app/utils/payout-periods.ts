@@ -212,7 +212,7 @@ export function feeShort(feeType: string | null, feeValue: number | null): strin
 }
 
 export interface SummaryLine {
-  key: 'rent' | 'fee' | 'reimbursements' | 'deductions';
+  key: 'rent' | 'fee' | 'reimbursements' | 'deductions' | 'adjustments';
   label: string;
   hint: string | null;
   cents: number;
@@ -221,7 +221,8 @@ export interface SummaryLine {
 
 /**
  * O resumo do extrato, na ordem da prestação de contas: aluguel, menos a taxa, mais os
- * reembolsos (sem taxa), menos os descontos (despesas e multas do proprietário).
+ * reembolsos (sem taxa), menos os descontos (despesas e multas do proprietário), mais ou menos
+ * os ajustes de itens já repassados.
  */
 export function statementSummary(s: PeriodStatement): SummaryLine[] {
   const lines: SummaryLine[] = [
@@ -247,13 +248,20 @@ export function statementSummary(s: PeriodStatement): SummaryLine[] {
       cents: s.deductionsCents,
       sign: '−',
     },
+    {
+      key: 'adjustments',
+      label: 'Ajustes de itens já repassados',
+      hint: null,
+      cents: Math.abs(s.adjustmentsCents),
+      sign: s.adjustmentsCents < 0 ? '−' : '+',
+    },
   ];
   return lines.filter((l) => l.key === 'rent' || l.key === 'fee' || l.cents !== 0);
 }
 
 /** A conta que o back fez, refeita: serve para avisar se o congelado diverge do calculado. */
 export function statementMath(s: PeriodStatement): number {
-  return s.rentCents - s.feeCents + s.reimbursementsCents - s.deductionsCents;
+  return s.rentCents - s.feeCents + s.reimbursementsCents - s.deductionsCents + s.adjustmentsCents;
 }
 
 /** A próxima data de vencimento entre os carros (a mais cedo). */
@@ -294,22 +302,4 @@ export function rentalTerms(r: Pick<StatementRental, 'billingFrequency' | 'perio
   const base = `${formatBRL(r.periodRateCents)} por ${BILLING_NOUN[r.billingFrequency] ?? 'período'}`;
   const due = r.dueWeekday ? DUE_WEEKDAY[r.dueWeekday] : null;
   return due ? `${base} (vencimento ${due})` : base;
-}
-
-/**
- * Período que já terminou, não foi marcado e chegou vazio: os itens dele entraram num
- * repasse posterior (o back os liquida na marca seguinte). Mostra isso no lugar do vazio.
- */
-export function settledLater(s: PeriodStatement, today: string): boolean {
-  if (s.status === 'PAID' || s.period.end >= today) return false;
-  return s.cars.every(
-    (c) =>
-      c.rentLines.length === 0 &&
-      c.reimbursements.length === 0 &&
-      c.carriedReimbursements.length === 0 &&
-      c.expenses.length === 0 &&
-      c.carriedExpenses.length === 0 &&
-      c.fines.length === 0 &&
-      c.carriedFines.length === 0,
-  );
 }

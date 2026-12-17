@@ -44,6 +44,9 @@ import { dayMonth, periodChip, periodRange } from '../../../utils/payout-periods
       <div class="flex items-center justify-between gap-3 lg:justify-end lg:shrink-0">
         <span class="flex flex-col items-start lg:items-end gap-1">
           <span class="text-lg font-bold text-fg tabular-nums leading-none" data-period-total>{{ total() }}</span>
+          @if (carried(); as c) {
+            <span class="text-xs text-fg-subtle tabular-nums" data-period-carried>+ {{ c }} de períodos anteriores</span>
+          }
           <app-status-chip [tone]="chip().tone" size="sm" data-period-chip>{{ chip().label }}</app-status-chip>
         </span>
         @if (row().status === 'PENDING' && markable()) {
@@ -73,6 +76,11 @@ export class PayoutPeriodRowItem {
   protected readonly avatar = computed(() => initials(this.row().ownerName));
   protected readonly chip = computed(() => periodChip(this.row().status));
   protected readonly total = computed(() => formatBRL(this.row().totalCents));
+  /** Só informa: já está dentro do total, nunca é somado de novo. */
+  protected readonly carried = computed(() => {
+    const cents = this.row().carriedFromEarlierCents ?? 0;
+    return cents > 0 ? formatBRL(cents) : null;
+  });
   protected readonly subline = computed(() => {
     const r = this.row();
     const parts = [carCountLabel(r.carCount)];

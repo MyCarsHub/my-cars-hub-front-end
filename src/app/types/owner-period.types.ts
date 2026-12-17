@@ -25,6 +25,8 @@ export interface PeriodOwnerRow {
   paidOn: string | null;
   /** Quando o repasse foi marcado no sistema (`paidOn` é o dia do Pix). */
   markedAt: string | null;
+  /** Quanto do total veio de períodos anteriores sem repasse (já incluso em `totalCents`). */
+  carriedFromEarlierCents: number;
 }
 
 export interface PeriodSummary {
@@ -106,6 +108,18 @@ export interface StatementCar {
   carriedExpenses: PayoutLine[];
   carriedFines: PayoutFine[];
   carriedNetCents: number;
+  /** Itens já repassados que mudaram ou saíram depois da marca: a diferença, + ou −. */
+  adjustments: AdjustmentLine[];
+  adjustmentsCents: number;
+}
+
+/** "Ajuste de item já repassado": o lançamento original (`refType`/`refId`), o dia e a diferença. */
+export interface AdjustmentLine {
+  refType: string;
+  refId: string;
+  description: string | null;
+  day: string;
+  cents: number;
 }
 
 export interface PeriodStatement {
@@ -122,7 +136,13 @@ export interface PeriodStatement {
   feeCents: number;
   reimbursementsCents: number;
   deductionsCents: number;
+  /** Ajustes de itens já repassados (+ ou −), somados ao total. */
+  adjustmentsCents: number;
   totalCents: number;
+  /** A regra da taxa em uma frase, para mostrar sob a taxa. */
+  feeRule: string | null;
+  /** Período sem marca cujos lançamentos foram liquidados num repasse posterior. */
+  settledLater: boolean;
   /** Só quando PAID. */
   paidOn: string | null;
   paidAmountCents: number | null;
@@ -156,6 +176,8 @@ export interface Reimbursement {
   amountCents: number;
   hasAttachment: boolean;
   createdDate: string | null;
+  /** Já entrou num repasse marcado: não edita nem exclui. */
+  settled: boolean;
 }
 
 export interface ReimbursementRequest {

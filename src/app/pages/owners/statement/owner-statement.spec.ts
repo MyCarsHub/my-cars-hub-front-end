@@ -30,7 +30,10 @@ const PENDING: PeriodStatement = {
   feeCents: 6500,
   reimbursementsCents: 4280,
   deductionsCents: 0,
+  adjustmentsCents: 0,
   totalCents: 62780,
+  feeRule: 'Porcentagem do aluguel recebido, só sobre o que este repasse liquida.',
+  settledLater: false,
   paidOn: null,
   paidAmountCents: null,
   hasReceipt: false,
@@ -71,6 +74,8 @@ const PENDING: PeriodStatement = {
       carriedExpenses: [],
       carriedFines: [],
       carriedNetCents: 3040,
+      adjustments: [],
+      adjustmentsCents: 0,
     },
   ],
 };
@@ -93,6 +98,7 @@ const HISTORY: PeriodOwnerRow[] = [NOW, WEEK, PREV].map((period) => ({
   status: 'PENDING',
   paidOn: null,
   markedAt: null,
+  carriedFromEarlierCents: 0,
 }));
 
 describe('OwnerStatement', () => {
@@ -268,9 +274,26 @@ describe('OwnerStatement', () => {
       carriedNetCents: 0,
       totalCents: 0,
     };
-    const { el } = setup({ ...PENDING, status: 'NOT_RECEIVED', rentCents: 0, feeCents: 0, reimbursementsCents: 0, totalCents: 0, cars: [car] });
+    const empty = { ...PENDING, status: 'NOT_RECEIVED' as const, rentCents: 0, feeCents: 0, reimbursementsCents: 0, totalCents: 0, cars: [car] };
+    const { el: plain } = setup(empty);
+    expect(plain.querySelector('[data-settled-later]')).toBeNull();
+    const { el } = setup({ ...empty, settledLater: true });
     expect(text(el.querySelector('[data-settled-later]'))).toBe('Itens incluídos em repasse posterior.');
     expect(text(el)).not.toContain('Nenhum aluguel recebido neste período');
+  });
+
+  it('regra da taxa sob a taxa e ajustes de itens já repassados', () => {
+    const car = {
+      ...PENDING.cars[0],
+      adjustments: [{ refType: 'REIMBURSEMENT', refId: 'rb9', description: 'Ajuste de item já repassado', day: '2026-12-07', cents: -1240 }],
+      adjustmentsCents: -1240,
+    };
+    const { el } = setup({ ...PENDING, adjustmentsCents: -1240, totalCents: 61540, cars: [car] });
+    expect(text(el.querySelector('[data-fee-rule]'))).toContain('Porcentagem do aluguel recebido');
+    expect(text(el.querySelector('[data-adjustment]'))).toContain('Reembolso já repassado');
+    expect(text(el.querySelector('[data-adjustment]'))).toContain('07/12');
+    expect(text(el.querySelector('[data-adjustment]'))).toContain('− R$ 12,40');
+    expect(text(el.querySelector('[data-summary-line="adjustments"]'))).toContain('− R$ 12,40');
   });
 
   it('nada recebido: sem botão de marcar, com a explicação', () => {
