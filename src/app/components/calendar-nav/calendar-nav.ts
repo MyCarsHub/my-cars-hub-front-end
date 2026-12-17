@@ -6,22 +6,17 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
  * calendários do app tenham os mesmos botões, alvos de 44px e espaçamento.
  *
  * `inCard` (padrão): dentro de um `app-page-card`, a partir de `sm` sobe para o lado do título
- * do cartão e o mês fica em texto pequeno. Sem cartão, o mês vira o título da faixa. Com
- * `heading`, o cartão é do próprio calendário: o título em cima e o mês embaixo, em pequeno.
+ * do cartão e o mês fica em texto pequeno. Sem cartão, o mês vira o título da faixa.
+ *
+ * Os botões têm o aperto (`press`, escala ao tocar) dos outros botões do app; no Dashboard
+ * isso é novo desde a extração deste cabeçalho.
  */
 @Component({
   selector: 'app-calendar-nav',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex items-center justify-between gap-2', '[class]': 'hostClass()' },
   template: `
-    @if (heading(); as h) {
-      <div class="min-w-0 flex flex-col gap-0.5">
-        <h2 class="font-display text-base font-semibold text-fg">{{ h }}</h2>
-        <p class="text-xs text-fg-muted truncate" aria-live="polite" data-calendar-month>{{ label() }}</p>
-      </div>
-    } @else {
-      <p [class]="labelClass()" aria-live="polite" data-calendar-month>{{ label() }}</p>
-    }
+    <p [class]="labelClass()" aria-live="polite" data-calendar-month>{{ label() }}</p>
     <div class="flex items-center gap-1.5 shrink-0">
       <button
         type="button"
@@ -66,8 +61,6 @@ export class CalendarNav {
   /** "Dezembro de 2026". */
   readonly label = input.required<string>();
   readonly inCard = input(true);
-  /** Título do próprio calendário ("Calendário"); com ele, o mês desce para a linha de baixo. */
-  readonly heading = input<string | null>(null);
   readonly prevLabel = input('Mês anterior');
   readonly nextLabel = input('Próximo mês');
 
@@ -76,9 +69,7 @@ export class CalendarNav {
   readonly today = output<void>();
 
   /* Classes por extenso para o Tailwind achar no código. */
-  protected readonly hostClass = computed(() =>
-    this.heading() ? '' : this.inCard() ? 'mb-4 sm:h-12 sm:-mt-[3.25rem]' : 'mb-3',
-  );
+  protected readonly hostClass = computed(() => (this.inCard() ? 'mb-4 sm:h-12 sm:-mt-[3.25rem]' : 'mb-3'));
   protected readonly labelClass = computed(() =>
     this.inCard()
       ? 'text-xs text-fg-muted sm:self-end min-w-0 truncate'

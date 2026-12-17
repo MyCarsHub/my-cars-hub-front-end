@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { groupByDay } from './note-month';
-import { NotesWeekStrip, weekOf } from './notes-week-strip';
+import { NotesWeekStrip, weekMonths, weekOf } from './notes-week-strip';
 import { noteFixture } from './notes.testing';
 
 const KINDS = groupByDay([
@@ -15,13 +15,12 @@ const KINDS = groupByDay([
 @Component({
   imports: [NotesWeekStrip],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<app-notes-week-strip [kinds]="kinds" today="2026-12-17" [selectedDate]="selected()" [monthOpen]="open()"
-                                   (daySelect)="picked.push($event); selected.set($event)" (monthToggle)="open.set(!open())" />`,
+  template: `<app-notes-week-strip [kinds]="kinds" today="2026-12-17" [selectedDate]="selected()"
+                                   (daySelect)="picked.push($event); selected.set($event)" />`,
 })
 class Host {
   readonly kinds = KINDS;
   readonly selected = signal('2026-12-17');
-  readonly open = signal(false);
   readonly picked: string[] = [];
 }
 
@@ -40,9 +39,15 @@ describe('weekOf', () => {
     expect(week[6].date).toBe('2027-01-02');
   });
 
+  it('meses que a semana toca: um, ou dois quando ela vira o mês', () => {
+    expect(weekMonths('2026-12-17')).toEqual(['2026-12']);
+    expect(weekMonths('2026-12-31')).toEqual(['2026-12', '2027-01']);
+    expect(weekMonths('2027-01-01')).toEqual(['2026-12', '2027-01']);
+  });
+
   it('uma bolinha por tipo presente, reclamação primeiro; feita conta pelo tipo', () => {
     const week = weekOf('2026-12-17', KINDS, '2026-12-17');
-    expect(week[2].dots).toEqual(['bg-primary-500', 'bg-rental-action-500']);
+    expect(week[2].dots).toEqual(['bg-brand-strong', 'bg-rental-action-500']);
     expect(week[5].dots).toEqual(['bg-rental-action-500']);
     expect(week[3].dots).toEqual([]);
     expect(week[2].label).toBe('terça, dia 15, 2 pendentes');
@@ -92,13 +97,9 @@ describe('NotesWeekStrip', () => {
     expect(day('2026-12-17').className).toContain('border-primary-500');
   });
 
-  it('"Ver o mês" abre e fecha o calendário do mês', () => {
-    const toggle = el.querySelector('[data-month-toggle]') as HTMLButtonElement;
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(toggle.textContent).toContain('Ver o mês');
-    toggle.click();
-    TestBed.tick();
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(toggle.textContent).toContain('Ver a semana');
+  it('sem cartão nem título próprios: o mês em pequeno, dentro do cartão "Calendário" da página', () => {
+    expect(el.querySelector('h2')).toBeNull();
+    expect(el.querySelector('[data-month-toggle]')).toBeNull();
+    expect(el.querySelector('[data-calendar-month]')?.className).toContain('text-xs');
   });
 });

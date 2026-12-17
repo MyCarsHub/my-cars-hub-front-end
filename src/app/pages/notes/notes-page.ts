@@ -22,7 +22,8 @@ import { NoteListState } from '../../components/notes/note-list-state';
 import { NoteCard } from '../../components/notes/note-card';
 import { NotesCalendar, monthTotals } from '../../components/notes/notes-calendar';
 import { NotesCounters } from '../../components/notes/notes-counters';
-import { NotesWeekStrip } from '../../components/notes/notes-week-strip';
+import { NotesWeekStrip, weekMonths } from '../../components/notes/notes-week-strip';
+import { PageCard } from '../../components/core/page-card/page-card';
 import { NotesToday } from '../../components/notes/notes-today';
 import { NotesMonthSample } from '../../components/notes/notes-month-sample';
 import { countByKind } from '../../components/notes/note-month';
@@ -91,6 +92,7 @@ export function longDay(day: string): string {
     NotesCounters,
     NoteCard,
     NotesToday,
+    PageCard,
     NoteFormSheet,
     NoteDetailSheet,
     SegmentedTabs,
@@ -258,6 +260,13 @@ export class NotesPage {
       const m = this.month();
       if (m) untracked(() => this.loadCalendar(m));
     });
+    // A semana escolhida pode virar o mês, ou ficar num mês que o calendário já deixou: os
+    // meses dela também entram na amostra, para a faixa não perder os pontos.
+    effect(() => {
+      const m = this.month();
+      const others = weekMonths(this.selectedDay()).filter((w) => w !== m);
+      if (m && others.length) untracked(() => this.sample.ensure(others));
+    });
     this.loadComplaints();
     this.loadToday();
     inject(DestroyRef).onDestroy(() => {
@@ -326,7 +335,9 @@ export class NotesPage {
 
   /** Depois de criar, concluir, editar ou excluir: o mês, os contadores e o "Para hoje" refletem a mudança. */
   protected refreshCalendar(): void {
-    if (this.month()) this.loadCalendar(this.month());
+    const m = this.month();
+    if (m) this.loadCalendar(m);
+    for (const w of weekMonths(this.selectedDay())) if (w !== m) this.sample.load(w);
     this.loadComplaints();
     this.loadToday();
   }

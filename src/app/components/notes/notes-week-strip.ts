@@ -18,10 +18,21 @@ export interface WeekDay {
   readonly label: string;
 }
 
+/** Domingo da semana de `day` (`yyyy-MM-dd`). */
+function sundayOf(day: string): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return addDays(day, -new Date(Date.UTC(y, m - 1, d)).getUTCDay());
+}
+
+/** Os meses (`yyyy-MM`) que a semana de `day` toca: um, ou dois quando ela vira o mês. */
+export function weekMonths(day: string): string[] {
+  const sunday = sundayOf(day);
+  return [...new Set([sunday.slice(0, 7), addDays(sunday, 6).slice(0, 7)])];
+}
+
 /** Domingo a sábado da semana de `day` (`yyyy-MM-dd`), com os quadradinhos de cada dia. */
 export function weekOf(day: string, kinds: ReadonlyMap<string, DayKinds>, today: string): WeekDay[] {
-  const [y, m, d] = day.split('-').map(Number);
-  const sunday = addDays(day, -new Date(Date.UTC(y, m - 1, d)).getUTCDay());
+  const sunday = sundayOf(day);
   return Array.from({ length: 7 }, (_, i) => {
     const date = addDays(sunday, i);
     const k = kinds.get(date);
@@ -44,34 +55,17 @@ export function weekOf(day: string, kinds: ReadonlyMap<string, DayKinds>, today:
 }
 
 /**
- * Faixa da semana do celular: um cartão com o mês, "Ver o mês" e os sete dias com a MESMA casa do
- * Calendário do Dashboard (quadrada, `bg-surface-sunken`, contorno laranja em hoje, anel no dia
- * escolhido, uma bolinha por tipo presente).
+ * Faixa da semana do celular, dentro do cartão "Calendário" da página: o mês em pequeno (como o
+ * `app-calendar-nav` do mês) e os sete dias com a MESMA casa do Calendário do Dashboard
+ * (quadrada, `bg-surface-sunken`, contorno laranja em hoje, anel no dia escolhido, uma bolinha
+ * por tipo presente). Quem abre o mês é a página; com o mês aberto a faixa sai.
  */
 @Component({
   selector: 'app-notes-week-strip',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'flex min-w-0 flex-col gap-2 rounded-2xl bg-surface px-4 pt-3 pb-4 sm:px-6' },
+  host: { class: 'flex min-w-0 flex-col gap-2' },
   template: `
-    <div class="flex items-center justify-between">
-      <h2 class="font-display text-sm font-semibold text-fg" data-calendar-month>{{ month() }}</h2>
-      <button
-        type="button"
-        class="press inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-[13px] font-medium text-fg-soft hover:text-fg
-               focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-        [attr.aria-expanded]="monthOpen()"
-        aria-controls="notes-month-calendar"
-        data-month-toggle
-        (click)="monthToggle.emit()"
-      >
-        {{ monthOpen() ? 'Ver a semana' : 'Ver o mês' }}
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
-             class="transition-transform duration-200 motion-reduce:transition-none" [class.rotate-90]="monthOpen()">
-          <path d="M9 6l6 6-6 6" />
-        </svg>
-      </button>
-    </div>
+    <p class="text-xs text-fg-muted" data-calendar-month>{{ month() }}</p>
     <div class="grid grid-cols-7 gap-1" aria-hidden="true">
       @for (d of week(); track d.date) {
         <span class="text-center text-xs text-fg-subtle">{{ d.caption }}</span>
@@ -112,10 +106,8 @@ export class NotesWeekStrip {
   readonly kinds = input<ReadonlyMap<string, DayKinds>>(new Map());
   readonly today = input.required<string>();
   readonly selectedDate = input.required<string>();
-  readonly monthOpen = input(false);
 
   readonly daySelect = output<string>();
-  readonly monthToggle = output<void>();
 
   protected readonly week = computed(() => weekOf(this.selectedDate(), this.kinds(), this.today()));
   protected readonly month = computed(() => MONTHS[Number(this.selectedDate().slice(5, 7)) - 1]);

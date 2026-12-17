@@ -49,7 +49,16 @@ describe('NotesPage', () => {
   /** O mês chega em duas respostas: as contagens do calendário e a amostra com os tipos. */
   function flushMonth(days: unknown[], notes: unknown[] = []): void {
     http.expectOne((r) => r.url === `${BASE}/calendar`).flush(days);
-    http.expectOne((r) => r.url === BASE && isSample(r)).flush({ content: notes, page: 0, size: 100, total: notes.length });
+    // Semana que vira o mês: o outro mês dela também entra na amostra (vazio aqui).
+    const [month, ...others] = http.match((r) => r.url === BASE && isSample(r));
+    expect(month).toBeDefined();
+    month.flush({ content: notes, page: 0, size: 100, total: notes.length });
+    for (const o of others) o.flush({ content: [], page: 0, size: 100, total: 0 });
+  }
+
+  /** Amostras de outros meses que a semana escolhida toca. */
+  function flushSamples(): void {
+    for (const o of http.match((r) => r.url === BASE && isSample(r))) o.flush({ content: [], page: 0, size: 100, total: 0 });
   }
 
   function flushToday(notes: unknown[] = []): void {
@@ -143,11 +152,19 @@ describe('NotesPage', () => {
     });
 
     it('celular: "Ver o mês" mostra o calendário do mês', async () => {
-      const card = el.querySelector('[data-notes-calendar-card]') as HTMLElement;
-      expect(card.classList.contains('hidden')).toBe(true);
-      (el.querySelector('[data-month-toggle]') as HTMLButtonElement).click();
+      const month = el.querySelector('#notes-month-calendar') as HTMLElement;
+      const toggle = el.querySelector('[data-month-toggle]') as HTMLButtonElement;
+      expect(el.querySelector('[data-notes-calendar-card] h2')?.textContent).toContain('Calendário');
+      expect(month.classList.contains('hidden')).toBe(true);
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(el.querySelector('app-notes-week-strip')).not.toBeNull();
+      toggle.click();
       await settle();
-      expect(card.classList.contains('hidden')).toBe(false);
+      expect(month.classList.contains('hidden')).toBe(false);
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(toggle.textContent).toContain('Ver a semana');
+      // Com o mês aberto a faixa sai: o nome do mês aparece uma vez só.
+      expect(el.querySelector('app-notes-week-strip')).toBeNull();
     });
 
     it('celular: a lupa abre o campo de busca', async () => {
@@ -183,6 +200,7 @@ describe('NotesPage', () => {
       const other = cells.find((c) => c.dataset['date'] !== TODAY) as HTMLButtonElement;
       other.click();
       await settle();
+      flushSamples();
       const req = listRequest();
       expect(req.request.params.get('from')).toBe(other.dataset['date']);
       expect(req.request.params.get('to')).toBe(other.dataset['date']);

@@ -23,12 +23,13 @@ export const NOTE_PAINT_VAR: Record<NoteKind, string> = {
 
 /**
  * Ponto do tipo no calendário e na faixa da semana, no padrão do Calendário do Dashboard
- * (bolinha `size-1.5`): o tom forte de cada cor, que aparece sobre a casa neutra.
+ * (bolinha `size-1.5`): o tom forte de cada cor, que aparece sobre a casa neutra. A reclamação usa
+ * `brand-strong`, não o laranja do contorno de hoje, para não se confundir com ele.
  */
 export const NOTE_DOT: Record<NoteKind, string> = {
   TASK: 'bg-rental-action-500',
   NOTE: 'bg-success-500',
-  COMPLAINT: 'bg-primary-500',
+  COMPLAINT: 'bg-brand-strong',
 };
 
 export const INK = 'text-neutral-900';

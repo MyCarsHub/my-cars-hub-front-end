@@ -15,17 +15,16 @@ describe('NotesCounters', () => {
   }
   const tile = (el: HTMLElement, k: string) => el.querySelector(`[data-tile="${k}"]`) as HTMLElement;
 
-  it('três cartões neutros com rótulo, número e só o ícone pintado', () => {
+  it('três app-kpi-card com o período no rótulo, em toda largura', () => {
     const el = render(4, 7, 2);
-    expect(tile(el, 'open').textContent).toContain('Pendentes');
-    expect(tile(el, 'open').textContent).toContain('4');
-    expect(tile(el, 'open').className).toContain('bg-surface');
-    expect(tile(el, 'open').querySelector('.bg-rental-action-200')).not.toBeNull();
-    expect(tile(el, 'done').textContent).toContain('7');
-    expect(tile(el, 'done').querySelector('.text-success-100')).not.toBeNull();
+    expect(tile(el, 'open').hasAttribute('app-kpi-card')).toBe(true);
+    expect(tile(el, 'open').textContent).toContain('Pendentes no mês');
+    expect(tile(el, 'open').querySelector('[data-kpi-value]')?.textContent).toContain('4');
+    expect(tile(el, 'done').textContent).toContain('Feitas no mês');
+    expect(tile(el, 'done').querySelector('[data-kpi-value]')?.textContent).toContain('7');
     expect(tile(el, 'complaints').textContent).toContain('Reclamações abertas');
-    expect(tile(el, 'complaints').querySelector('.bg-brand-soft')).not.toBeNull();
-    expect(el.innerHTML).not.toMatch(/amber|emerald|bg-white/);
+    expect(tile(el, 'complaints').querySelector('[data-kpi-value]')?.textContent).toContain('2');
+    expect(el.innerHTML).not.toContain('bg-neutral-900');
   });
 
   it('número que não chegou é traço, nunca 0', () => {

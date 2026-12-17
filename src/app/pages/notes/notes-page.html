@@ -61,32 +61,48 @@
   <div class="grid gap-4 xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] items-start
               pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-[env(safe-area-inset-bottom)]">
     <aside class="min-w-0 flex flex-col gap-4 xl:sticky xl:top-4" aria-label="Calendário">
-      <!-- Celular: a faixa da semana; "Ver o mês" abre o mês inteiro logo abaixo. -->
-      <app-notes-week-strip
-        class="xl:hidden"
-        [kinds]="sample.kinds()"
-        [today]="today"
-        [selectedDate]="selectedDay()"
-        [monthOpen]="monthOpen()"
-        (daySelect)="selectWeekDay($event)"
-        (monthToggle)="monthOpen.set(!monthOpen())"
-      />
-      <div
-        id="notes-month-calendar"
-        class="rounded-2xl bg-surface px-4 pt-5 pb-4 sm:px-6 xl:block"
-        [class.hidden]="!monthOpen()"
-        data-notes-calendar-card
-      >
-        <app-notes-calendar
-          [days]="days()"
-          [kinds]="sample.kinds()"
-          [today]="today"
-          [selectedDate]="allDates() ? null : selectedDay()"
-          [loading]="calendarLoading()"
-          (daySelect)="selectDay($event)"
-          (monthChange)="month.set($event)"
-        />
-      </div>
+      <!-- O cartão "Calendário" do Dashboard. Celular: a faixa da semana; "Ver o mês" troca pela grade do
+           mês (o nome do mês aparece uma vez só). Computador: sempre o mês. -->
+      <app-page-card title="Calendário" data-notes-calendar-card>
+        <div class="px-4 pb-4 sm:px-6 flex flex-col">
+          @if (!monthOpen()) {
+            <app-notes-week-strip
+              class="xl:hidden"
+              [kinds]="sample.kinds()"
+              [today]="today"
+              [selectedDate]="selectedDay()"
+              (daySelect)="selectWeekDay($event)"
+            />
+          }
+          <div id="notes-month-calendar" class="xl:block" [class.hidden]="!monthOpen()">
+          <app-notes-calendar
+            [days]="days()"
+            [kinds]="sample.kinds()"
+            [today]="today"
+            [selectedDate]="allDates() ? null : selectedDay()"
+            [loading]="calendarLoading()"
+            (daySelect)="selectDay($event)"
+            (monthChange)="month.set($event)"
+          />
+          </div>
+          <button
+            type="button"
+            class="press xl:hidden mt-2 -mb-2 self-center inline-flex min-h-11 items-center gap-1 rounded-lg px-3 text-sm font-medium
+                   text-fg-soft hover:text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+            [attr.aria-expanded]="monthOpen()"
+            aria-controls="notes-month-calendar"
+            data-month-toggle
+            (click)="monthOpen.set(!monthOpen())"
+          >
+            {{ monthOpen() ? 'Ver a semana' : 'Ver o mês' }}
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                 class="transition-transform duration-200 motion-reduce:transition-none" [class.rotate-180]="monthOpen()">
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </button>
+        </div>
+      </app-page-card>
       <div class="hidden xl:block">
         <app-notes-today
           [notes]="todayState.items()"
@@ -125,7 +141,7 @@
       @if (error(); as e) {
         <div class="flex flex-col gap-2">
           <app-alert-banner variant="error" [message]="e" />
-          <button type="button" class="press self-start min-h-11 px-4 rounded-full bg-surface text-fg-soft font-semibold
+          <button type="button" class="press self-start min-h-11 px-4 rounded-full bg-surface text-fg-soft text-sm font-semibold
                                        focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
                   (click)="load()">Tentar de novo</button>
         </div>
@@ -167,7 +183,7 @@
         </div>
         @if (hasMore()) {
           <button type="button" data-notes-more
-                  class="press self-center min-h-11 px-5 rounded-full bg-surface text-fg-soft font-semibold
+                  class="press self-center min-h-11 px-5 rounded-full bg-surface text-fg-soft text-sm font-semibold
                          disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
                   [disabled]="loading()" (click)="loadMore()">
             {{ loading() ? 'Carregando…' : 'Ver mais' }}

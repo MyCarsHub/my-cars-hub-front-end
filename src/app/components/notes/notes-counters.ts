@@ -1,46 +1,40 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
+import { KpiCard } from '../kpi-card/kpi-card';
+import { KpiGlyph, type KpiGlyphName } from '../kpi-card/kpi-glyph';
+
 interface Counter {
   readonly key: 'open' | 'done' | 'complaints';
+  /** O período vai no rótulo, em toda largura: "no mês" não some no celular. */
   readonly label: string;
-  /** Só no computador, ao lado do número. */
-  readonly caption: string;
-  readonly value: string;
-  /** Fundo e cor do ícone (o ícone é o único pedaço pintado do cartão). */
-  readonly icon: string;
-  readonly path: string;
+  readonly value: number | null;
+  readonly glyph: KpiGlyphName;
 }
 
-const ICON = {
-  list: 'M3.5 5.5l1.5 1.5 2.5-2.5M3.5 11.5l1.5 1.5 2.5-2.5M3.5 17.5l1.5 1.5 2.5-2.5M11 6h9M11 12h9M11 18h9',
-  check: 'M5 12l5 5 10-10',
-  chat: 'M8 9h8M8 13h6M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-5l-5 3v-3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h12z',
-};
-
 /**
- * Os três números do mural (canvas AnotCel/AnotDesk): cartões da superfície neutra, cada um com
- * o ícone pintado. Pendentes e feitas são do mês do calendário; reclamações abertas, de todas
- * as datas. Um número que ainda não chegou mostra traço, nunca 0.
+ * Os três números do mural no `app-kpi-card` de sempre (o mesmo das outras páginas): pendentes e
+ * feitas são do mês do calendário; reclamações abertas, de todas as datas. Um número que ainda
+ * não chegou mostra traço, nunca 0.
  */
 @Component({
   selector: 'app-notes-counters',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [KpiCard, KpiGlyph],
   host: { class: 'grid grid-cols-3 gap-3' },
   template: `
     @for (c of counters(); track c.key) {
-      <div class="min-w-0 rounded-2xl bg-surface p-3 sm:p-4 flex flex-col gap-2 xl:gap-3" [attr.data-tile]="c.key">
-        <div class="flex items-center gap-2.5">
-          <span class="size-7 shrink-0 rounded-lg grid place-items-center xl:size-9 xl:rounded-xl" [class]="c.icon" aria-hidden="true">
-            <svg class="size-4 xl:size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                 stroke-linecap="round" stroke-linejoin="round"><path [attr.d]="c.path" /></svg>
-          </span>
-          <span class="hidden xl:block text-sm font-medium text-fg-soft">{{ c.label }}</span>
-        </div>
-        <div class="flex items-end justify-between gap-2">
-          <b class="font-display text-[1.625rem] xl:text-4xl font-bold leading-none tracking-[-0.03em] tabular-nums text-fg">{{ c.value }}</b>
-          <span class="hidden xl:block text-xs text-fg-subtle">{{ c.caption }}</span>
-        </div>
-        <span class="xl:hidden text-xs leading-tight text-fg-muted [text-wrap:balance]">{{ c.label }}</span>
+      <div
+        app-kpi-card
+        [attr.data-tile]="c.key"
+        variant="white"
+        size="compact"
+        [label]="c.label"
+        [countTo]="c.value"
+        placeholder="dash"
+        [anchored]="true"
+        [wrapLabel]="true"
+      >
+        <app-kpi-glyph kpiIcon [name]="c.glyph" />
       </div>
     }
   `,
@@ -51,12 +45,8 @@ export class NotesCounters {
   readonly complaints = input<number | null>(null);
 
   protected readonly counters = computed<Counter[]>(() => [
-    { key: 'open', label: 'Pendentes', caption: 'no mês', value: show(this.open()), icon: 'bg-rental-action-200 text-rental-action-700', path: ICON.list },
-    { key: 'done', label: 'Feitas', caption: 'no mês', value: show(this.done()), icon: 'bg-neutral-900 text-success-100', path: ICON.check },
-    { key: 'complaints', label: 'Reclamações abertas', caption: 'todas as datas', value: show(this.complaints()), icon: 'bg-brand-soft text-brand-strong', path: ICON.chat },
+    { key: 'open', label: 'Pendentes no mês', value: this.open(), glyph: 'clock' },
+    { key: 'done', label: 'Feitas no mês', value: this.done(), glyph: 'check' },
+    { key: 'complaints', label: 'Reclamações abertas', value: this.complaints(), glyph: 'alert' },
   ]);
-}
-
-function show(n: number | null): string {
-  return n === null ? '—' : String(n);
 }

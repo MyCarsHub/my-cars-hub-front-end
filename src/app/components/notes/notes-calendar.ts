@@ -79,9 +79,10 @@ export function monthTotals(days: readonly NoteCalendarDay[], month: string): { 
   selector: 'app-notes-calendar',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CalendarNav],
-  host: { class: 'flex min-w-0 flex-col gap-4' },
+  host: { class: 'flex min-w-0 flex-col' },
   template: `
-    <app-calendar-nav heading="Calendário" [label]="label()" (prev)="shift(-1)" (today)="goToday()" (next)="shift(1)" />
+    <!-- Dentro do \`app-page-card\` "Calendário": a partir de sm o "‹ Hoje ›" sobe para o lado do título, como no Dashboard. -->
+    <app-calendar-nav [label]="label()" (prev)="shift(-1)" (today)="goToday()" (next)="shift(1)" />
 
     <div class="mx-auto w-full max-w-[23rem] xl:max-w-none transition-opacity duration-200" [class.opacity-60]="loading()" data-notes-grid>
       <div class="grid grid-cols-7 gap-1 mb-1.5">
@@ -118,9 +119,9 @@ export function monthTotals(days: readonly NoteCalendarDay[], month: string): { 
               [attr.data-today]="cell.isToday ? '' : null"
               (click)="daySelect.emit(cell.date)"
             >
-              <span class="contents xl:flex xl:w-full xl:items-center xl:justify-between">
+              <span class="contents xl:flex xl:w-full xl:flex-col xl:items-start xl:gap-1">
                 <span>{{ cell.day }}</span>
-                <!-- Pontos embaixo do número no celular: três tipos não cabem ao lado numa casa de 40px. -->
+                <!-- Pontos numa linha própria, embaixo do número, em toda largura: três tipos não cabem ao lado numa casa de 40px. -->
                 <span class="flex min-h-1.5 gap-0.5 xl:gap-[3px]">
                   @for (dot of dots(cell); track $index) {
                     <span class="shrink-0 size-1.5 rounded-full" [class]="dot" aria-hidden="true" data-dot></span>
@@ -133,10 +134,10 @@ export function monthTotals(days: readonly NoteCalendarDay[], month: string): { 
       </div>
     </div>
 
-    <div class="flex flex-wrap gap-x-3.5 gap-y-1.5 text-xs text-fg-muted" aria-hidden="true" data-legend>
+    <div class="mt-4 flex flex-wrap gap-x-3.5 gap-y-1.5 text-xs text-fg-muted" aria-hidden="true" data-legend>
       <span class="inline-flex items-center gap-1.5"><i class="size-1.5 rounded-full bg-rental-action-500"></i>Tarefa</span>
       <span class="inline-flex items-center gap-1.5"><i class="size-1.5 rounded-full bg-success-500"></i>Anotação</span>
-      <span class="inline-flex items-center gap-1.5"><i class="size-1.5 rounded-full bg-primary-500"></i>Reclamação</span>
+      <span class="inline-flex items-center gap-1.5"><i class="size-1.5 rounded-full bg-brand-strong"></i>Reclamação</span>
     </div>
   `,
 })

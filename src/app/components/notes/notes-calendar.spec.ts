@@ -76,7 +76,8 @@ describe('NotesCalendar', () => {
 
   it('abre no mês do dia escolhido, com o cabeçalho do Dashboard e a legenda', () => {
     expect(host.months).toEqual(['2026-12']);
-    expect(el.querySelector('app-calendar-nav h2')?.textContent).toBe('Calendário');
+    // O título "Calendário" é do `app-page-card` da página; aqui só o mês e o "‹ Hoje ›".
+    expect(el.querySelector('app-calendar-nav h2')).toBeNull();
     expect(el.querySelector('[data-legend]')?.textContent).toContain('Reclamação');
     expect(el.querySelector('app-calendar-nav [data-calendar-month]')?.textContent).toContain('Dezembro de 2026');
     expect(el.querySelector('[aria-label="Mês anterior"]')).not.toBeNull();
@@ -102,12 +103,15 @@ describe('NotesCalendar', () => {
     }
     const dots = Array.from(cell('2026-12-16').querySelectorAll('[data-dot]')).map((d) => d.className);
     expect(dots).toHaveLength(2);
-    expect(dots[0]).toContain('bg-primary-500');
+    expect(dots[0]).toContain('bg-brand-strong');
     expect(dots[1]).toContain('bg-rental-action-500');
     // Dia que o calendário conta mas a amostra não trouxe: um ponto neutro.
     expect(cell('2026-12-20').querySelectorAll('[data-dot]')).toHaveLength(1);
     expect(cell('2026-12-21').querySelectorAll('[data-dot]')).toHaveLength(0);
     expect(cell('2026-12-16').getAttribute('aria-label')).toBe('Hoje, dia 16, 2 pendentes, 1 feita');
+    // Computador também: os pontos numa linha própria embaixo do número (três não cabem ao lado).
+    expect(cell('2026-12-16').querySelector('span')?.className).toContain('xl:flex-col');
+    expect(cell('2026-12-16').querySelector('span')?.className).not.toContain('xl:justify-between');
   });
 
   it('escolhido: anel laranja e aria-pressed; tocar outro dia move a escolha', () => {

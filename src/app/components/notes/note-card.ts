@@ -65,17 +65,17 @@ type Action = 'toggle' | 'edit' | 'open';
       <span class="tab absolute left-0 -top-6 flex h-6 items-center rounded-t-xl px-3 text-[11px] font-bold"
             [class]="surface()" data-note-kind>{{ tabLabel() }}</span>
 
-      <button
-        type="button"
-        class="stretch text-left rounded-lg focus:outline-none"
-        [attr.aria-label]="'Abrir ' + note().title"
-        data-note-open
-        (click)="opened.emit(note())"
-      >
-        <h3 class="font-display text-[15px] lg:text-[17px] leading-[1.25] font-semibold tracking-[-0.015em] [text-wrap:balance] break-words line-clamp-3">
-          <span class="strike">{{ note().title }}</span>
-        </h3>
-      </button>
+      <h3 class="font-display text-[15px] lg:text-[17px] leading-[1.25] font-semibold tracking-[-0.015em] [text-wrap:balance] break-words">
+        <button
+          type="button"
+          class="stretch block w-full text-left rounded-lg focus:outline-none"
+          [attr.aria-label]="'Abrir ' + note().title"
+          data-note-open
+          (click)="opened.emit(note())"
+        >
+          <span class="block line-clamp-3"><span class="strike">{{ note().title }}</span></span>
+        </button>
+      </h3>
 
       @if (note().body) {
         <p class="text-[13px] lg:text-sm leading-[1.45] line-clamp-4 break-words [text-wrap:pretty]"
@@ -109,7 +109,7 @@ type Action = 'toggle' | 'edit' | 'open';
           type="button"
           class="act relative z-10 size-9 shrink-0 rounded-full grid place-items-center
                  focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
-          [class]="done() ? 'bg-neutral-900 text-success-100' : 'bg-neutral-900 text-white'"
+          [class]="done() ? 'bg-success-100 text-success-900' : 'bg-neutral-900 text-white'"
           [class.pop]="popped()"
           [attr.role]="action() === 'toggle' ? 'checkbox' : null"
           [attr.aria-checked]="action() === 'toggle' ? done() : null"
