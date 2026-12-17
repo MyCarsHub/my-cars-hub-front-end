@@ -13,6 +13,7 @@ export type MembersIconName =
   | 'xCircle'
   | 'briefcase'
   | 'car'
+  | 'key'
   | 'chevR'
   | 'arrowR'
   | 'info'
@@ -64,6 +65,10 @@ export type MembersIconName =
         }
         @case ('car') {
           <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9L18 10l-2.7-3.6A2 2 0 0 0 13.7 6H7.3a2 2 0 0 0-1.6.8L3 10.5 1.5 11C.7 11.3 0 12.1 0 13v3c0 .6.4 1 1 1h2" /><circle cx="7" cy="17" r="2" /><circle cx="17" cy="17" r="2" />
+        }
+        @case ('key') {
+          <!-- The Proprietários icon of the menu (sidebar.ts ICON_OWNERS). -->
+          <circle cx="7.5" cy="15.5" r="5.5" /><path d="m21 2-9.6 9.6" /><path d="m15.5 7.5 3 3L22 7l-3-3" />
         }
         @case ('chevR') {
           <polyline points="9 18 15 12 9 6" />

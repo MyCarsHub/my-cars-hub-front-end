@@ -209,6 +209,11 @@
       </app-page-card>
     }
 
+    <!-- O proprietário é convidado no detalhe dele; o atalho escolhe quem e leva até lá. -->
+    @if (!embedded()) {
+      <app-owner-invite-shortcut [withIcon]="true" />
+    }
+
     <!--
       A LISTA SAIU DAQUI, e a tela ficou com um proposito so: convidar.
 
