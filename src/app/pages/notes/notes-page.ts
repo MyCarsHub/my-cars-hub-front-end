@@ -18,7 +18,7 @@ import { FilterChipGroup, FilterChipOption } from '../../components/filter-chip-
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { SegmentedTabs, SegmentedTabsOption } from '../../components/core/segmented-tabs/segmented-tabs';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
-import { NoteDetailSheet } from '../../components/notes/note-detail-sheet';
+import { NoteDetailSheet, NoteTracker } from '../../components/notes/note-detail-sheet';
 import { NoteFormSheet } from '../../components/notes/note-form-sheet';
 import { NoteListState } from '../../components/notes/note-list-state';
 import { NoteBoard, NoteBoardAction, NoteBoardMove } from '../../components/notes/note-board';
@@ -140,9 +140,10 @@ export class NotesPage {
   /** Chip "Arquivadas": a lista mostra só as arquivadas, de todas as datas. */
   readonly archived = signal(false);
 
-  readonly state = new NoteListState((id, status) => this.notes.setStatus(id, status));
+  // Reabrir pela caixinha também é mudança otimista: passa pelo portão da lista (`track`).
+  readonly state: NoteListState = new NoteListState((id, status) => this.actions.track(this.notes.setStatus(id, status)));
   /** "Para hoje" do computador: as notas de hoje, com o mesmo concluir otimista. */
-  readonly todayState = new NoteListState((id, status) => this.notes.setStatus(id, status));
+  readonly todayState: NoteListState = new NoteListState((id, status) => this.actions.track(this.notes.setStatus(id, status)));
   /** Notas do mês do calendário: tipo de cada dia e contagens dos chips. */
   readonly sample = new NotesMonthSample(
     (f) => this.notes.list(f),
@@ -175,12 +176,22 @@ export class NotesPage {
   protected readonly detail = signal<NoteDto | null>(null);
   /** Nota na folha "Concluir". */
   protected readonly resolving = signal<NoteDto | null>(null);
+  /** O detalhe reabre e arquiva por conta própria: o portão da lista precisa saber. */
+  protected readonly tracker: NoteTracker = (call) => this.actions.track(call);
   /** Só a lista mais nova, e nenhuma pedida antes de uma mudança otimista, escreve o mural. */
-  private readonly gate = new NoteLoadGate(() => this.load());
+  private readonly gate = new NoteLoadGate({
+    first: () => this.load(this.filters(), 0, true),
+    // A página em espera só sai se ainda faz sentido: sem erro na lista e com mais por vir.
+    more: () => {
+      if (!this.error() && this.hasMore()) this.loadMore();
+      else this.loading.set(false);
+    },
+  });
   /** Resolver, reabrir, arquivar, prioridade e arrastar, com o "Desfazer". */
-  readonly actions = new NoteActions(this.notes, this.state, {
+  readonly actions: NoteActions = new NoteActions(this.notes, this.state, {
     changed: () => this.refreshCalendar(),
-    reload: () => this.load(),
+    // Recarga da própria mudança: um "Carregar mais" em espera continua valendo.
+    reload: () => this.load(this.filters(), 0, true),
     total: (delta) => this.total.update((t) => Math.max(0, t + delta)),
     fail: (err, fallback) => this.toasts.error(this.apiErrors.messageFor(err, fallback)),
     info: (message) => this.toasts.info(message),
@@ -304,11 +315,11 @@ export class NotesPage {
     });
   }
 
-  load(filters: NoteFilters = this.filters(), page = 0): void {
+  load(filters: NoteFilters = this.filters(), page = 0, keepMore = false): void {
     this.loading.set(true);
     this.error.set(null);
-    const ticket = this.gate.start();
-    // Mudança em voo: a lista sai quando ela terminar (o portão chama `load` de novo).
+    const ticket = this.gate.start(page, keepMore);
+    // Mudança (ou a lista inteira) em voo: o portão pede esta página de novo quando ela terminar.
     if (ticket === null) return;
     this.notes.list({ ...filters, page }).subscribe({
       next: (res) => {
@@ -320,11 +331,13 @@ export class NotesPage {
         this.loading.set(false);
         // Fallback só para nota sem `linkLabel` (resposta antiga): aí o chip busca a lista do tipo.
         for (const n of res.content) if (n.linkType && !n.linkLabel) this.links.ensure(n.linkType);
+        this.gate.landed();
       },
       error: (err: unknown) => {
         if (!this.gate.accept(ticket)) return;
         this.loading.set(false);
         this.error.set(this.apiErrors.messageFor(err, 'Não foi possível carregar as anotações.'));
+        this.gate.landed();
       },
     });
   }
