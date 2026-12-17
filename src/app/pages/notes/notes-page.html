@@ -238,6 +238,7 @@
 @if (detail(); as n) {
   <app-note-detail-sheet
     [note]="n"
+    [track]="tracker"
     (changed)="onChanged($event)"
     (resolve)="openResolve($event)"
     (removed)="onRemoved($event)"

@@ -10,6 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Observable } from 'rxjs';
 
 import { ApiErrorService } from '../../services/api-error.service';
 import { NoteLinksService } from '../../services/note-links.service';
@@ -21,6 +22,11 @@ import { AlertBanner } from '../alert-banner/alert-banner';
 import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
 import { StatusChip } from '../core/status-chip/status-chip';
 import { NoteCheck } from './note-check';
+
+/** Envolve um pedido que muda a nota (a página passa o `NoteActions.track`). */
+export type NoteTracker = <T>(call: Observable<T>) => Observable<T>;
+
+const UNTRACKED: NoteTracker = (call) => call;
 
 /**
  * Detalhe de uma anotação: o texto inteiro, o concluir, e o histórico ("Lorran mudou o status
@@ -184,6 +190,8 @@ export class NoteDetailSheet implements OnInit {
 
   readonly note = input.required<NoteDto>();
   readonly showLink = input(true);
+  /** Reabrir e arquivar passam por aqui: na página, a lista lenta não pinta a nota de volta. */
+  readonly track = input<NoteTracker>(UNTRACKED);
 
   readonly edit = output<NoteDto>();
   readonly changed = output<NoteDto>();
@@ -278,7 +286,7 @@ export class NoteDetailSheet implements OnInit {
     this.local.set({ ...before, status: 'OPEN' });
     this.toggling.set(true);
     this.error.set(null);
-    this.notes.reopen(before.id).subscribe({
+    this.track()(this.notes.reopen(before.id)).subscribe({
       next: (saved) => {
         this.toggling.set(false);
         this.local.set(saved);
@@ -297,7 +305,7 @@ export class NoteDetailSheet implements OnInit {
     if (this.deleting()) return;
     this.deleting.set(true);
     const id = this.current().id;
-    this.notes.archive(id).subscribe({
+    this.track()(this.notes.archive(id)).subscribe({
       next: () => {
         this.deleting.set(false);
         this.removed.emit(id);

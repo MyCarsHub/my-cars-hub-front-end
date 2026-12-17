@@ -226,6 +226,52 @@ describe('NotesPage', () => {
       expect(document.activeElement?.closest('[data-note-slot]')?.getAttribute('data-note-slot')).toBe('n2');
     });
 
+    it('"Carregar mais" tocado com uma mudança em voo não se perde: sai depois da lista nova', async () => {
+      fixture.componentInstance.load();
+      listRequest().flush({ content: [noteFixture({ dueDate: TODAY })], page: 0, size: 50, total: 2 });
+      await settle();
+      openMenu();
+      await settle();
+      (el.querySelector('[data-note-menu-item="prioritize"]') as HTMLButtonElement).click();
+      const priority = http.expectOne(`${BASE}/n1/priority`);
+      await settle();
+      (el.querySelector('[data-notes-more]') as HTMLButtonElement).click();
+      http.expectNone((r) => r.url === BASE && r.method === 'GET' && !isSide(r));
+      priority.flush(noteFixture({ dueDate: TODAY, priority: 'HIGH' }));
+      // Primeiro a lista inteira (a prioridade mudou a ordem)...
+      const first = listRequest();
+      expect(first.request.params.get('page')).toBe('0');
+      first.flush({ content: [noteFixture({ dueDate: TODAY, priority: 'HIGH' })], page: 0, size: 50, total: 2 });
+      // ...depois a página pedida.
+      const more = listRequest();
+      expect(more.request.params.get('page')).toBe('1');
+      more.flush({ content: [noteFixture({ id: 'n2', dueDate: TODAY, title: 'Lavar' })], page: 1, size: 50, total: 2 });
+      await settle();
+      expect(el.querySelectorAll('[data-note-card]')).toHaveLength(2);
+    });
+
+    it('reabrir pelo "Para hoje" com uma lista lenta em voo: a nota não volta a aparecer feita', async () => {
+      const done = noteFixture({ dueDate: TODAY, status: 'DONE', resolution: 'Trocado' });
+      fixture.componentInstance.state.items.set([done]);
+      fixture.componentInstance.todayState.items.set([done]);
+      fixture.componentInstance.load();
+      const slow = listRequest();
+      await settle();
+      (el.querySelector('[data-today-item] input') as HTMLInputElement).click();
+      const req = http.expectOne(`${BASE}/n1/status`);
+      expect(req.request.body).toEqual({ status: 'OPEN' });
+      req.flush(noteFixture({ dueDate: TODAY }));
+      await settle();
+      // A resposta lenta saiu antes do reabrir: ainda traz a nota feita, e é descartada.
+      slow.flush({ content: [done], page: 0, size: 50, total: 1 });
+      await settle();
+      expect(el.querySelector('[data-note-card]')?.hasAttribute('data-resolved')).toBe(false);
+      listRequest().flush({ content: [noteFixture({ dueDate: TODAY })], page: 0, size: 50, total: 1 });
+      await settle();
+      expect(el.querySelector('[data-note-card]')?.hasAttribute('data-resolved')).toBe(false);
+      await flushRefresh();
+    });
+
     it('menu "Priorizar": PATCH da prioridade, e o cartão aparece no grupo "Prioridade"', async () => {
       expect(el.querySelector('[data-notes-priority]')).toBeNull();
       openMenu();
