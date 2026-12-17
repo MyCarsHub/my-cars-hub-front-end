@@ -18,7 +18,6 @@ import { NoteLinksService } from '../../services/note-links.service';
 import { NotesService } from '../../services/notes.service';
 import {
   NOTE_BODY_MAX,
-  NOTE_KIND_LABEL,
   NOTE_LINK_LABEL,
   NOTE_TITLE_MAX,
   NoteDto,
@@ -31,6 +30,7 @@ import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
 import { DateField } from '../core/date-field/date-field';
 import { FilterChipGroup, FilterChipOption } from '../filter-chip-group/filter-chip-group';
 import { SearchSelect } from '../search-select/search-select';
+import { NoteKindPicker } from './note-kind-picker';
 
 /** Vínculo já decidido por quem abriu (painel de um carro, de um motorista...). */
 export interface NoteLinkPreset {
@@ -43,10 +43,6 @@ export interface NoteLinkPreset {
 export const NOTE_STALE_MESSAGE = 'A nota foi alterada por outra pessoa. Recarregue.';
 
 type LinkChoice = NoteLinkType | 'NONE';
-
-const KIND_OPTIONS: readonly FilterChipOption<NoteKind>[] = (['TASK', 'NOTE', 'COMPLAINT'] as const).map(
-  (k) => ({ value: k, label: NOTE_KIND_LABEL[k] }),
-);
 
 const LINK_OPTIONS: readonly FilterChipOption<LinkChoice>[] = [
   { value: 'NONE', label: 'Nenhum' },
@@ -62,21 +58,18 @@ const FIELD =
 
 /**
  * Criar ou editar uma anotação. Folha de baixo no celular, diálogo no computador (o
- * `app-bottom-sheet`). Tipo e vínculo em chips, como os filtros; o dia já vem com o dia
- * escolhido no calendário. Na edição manda o `modifiedAt` carregado: se outra pessoa salvou
+ * `app-bottom-sheet`). Vínculo em chips, como os filtros; o dia já vem com o dia
+ * escolhido no calendário. O tipo vem pintado na cor do cartão (canvas AnotFolha). Na edição manda o `modifiedAt` carregado: se outra pessoa salvou
  * antes, o servidor responde 409 e a folha pede para recarregar em vez de sobrescrever.
  */
 @Component({
   selector: 'app-note-form-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, BottomSheet, DateField, FilterChipGroup, SearchSelect, AlertBanner],
+  imports: [ReactiveFormsModule, BottomSheet, DateField, FilterChipGroup, SearchSelect, AlertBanner, NoteKindPicker],
   template: `
     <app-bottom-sheet [title]="heading()" [busy]="saving()" [quietScroll]="true" (closed)="closed.emit()">
       <form id="note-form" class="flex flex-col gap-5" (submit)="onSubmit($event)" data-note-form>
-        <fieldset class="flex flex-col gap-2">
-          <legend class="text-sm font-medium text-fg-muted mb-2">Tipo</legend>
-          <app-filter-chip-group ariaLabel="Tipo" [options]="kindOptions" [value]="kind()" (selectionChange)="kind.set($event)" />
-        </fieldset>
+        <app-note-kind-picker [value]="kind()" (valueChange)="kind.set($event)" />
 
         <label class="flex flex-col gap-1.5">
           <span class="text-sm font-medium text-fg-muted">Título</span>
@@ -190,7 +183,6 @@ export class NoteFormSheet implements OnInit {
   readonly reload = output<void>();
 
   protected readonly sheet = viewChild.required(BottomSheet);
-  protected readonly kindOptions = KIND_OPTIONS;
   protected readonly linkOptions = LINK_OPTIONS;
   protected readonly fieldClass = FIELD;
   protected readonly titleMax = NOTE_TITLE_MAX;
