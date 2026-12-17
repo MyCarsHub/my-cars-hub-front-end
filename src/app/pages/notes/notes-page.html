@@ -1,0 +1,159 @@
+<app-default-page-layout title="Anotações" description="Tarefas, recados e reclamações do dia a dia.">
+  <div class="grid gap-4 lg:gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] items-start pb-[env(safe-area-inset-bottom)]">
+    <!-- Calendário: cartão próprio, preso no topo no computador enquanto a lista rola. -->
+    <section class="bg-surface rounded-2xl border border-edge p-4 sm:p-5 lg:sticky lg:top-4" aria-label="Calendário das anotações" data-notes-calendar-card>
+      <app-notes-calendar
+        [days]="days()"
+        [today]="today"
+        [selectedDate]="allDates() ? null : selectedDay()"
+        [loading]="calendarLoading()"
+        (daySelect)="selectDay($event)"
+        (monthChange)="month.set($event)"
+      />
+    </section>
+
+    <section class="min-w-0 flex flex-col gap-4" aria-labelledby="notes-day-title" data-notes-list-section>
+      <div class="flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h2 id="notes-day-title" class="text-[20px] leading-7 font-semibold text-fg [text-wrap:balance]" data-notes-heading>{{ heading() }}</h2>
+          <p class="text-sm text-fg-subtle tabular-nums" aria-live="polite">{{ countLine() }}</p>
+        </div>
+        <!-- O único botão laranja da tela. -->
+        <button
+          type="button"
+          data-notes-new
+          class="press shrink-0 inline-flex items-center justify-center gap-2 min-h-11 px-4 sm:px-5 rounded-xl
+                 bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold shadow-sm
+                 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
+          (click)="creating.set(true)"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+          Nova
+        </button>
+      </div>
+
+      <div class="flex flex-col gap-3">
+        <div class="relative">
+          <label for="notes-search" class="sr-only">Buscar anotações</label>
+          <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-fg-faint" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
+          </span>
+          <input
+            id="notes-search"
+            type="search"
+            inputmode="search"
+            autocomplete="off"
+            enterkeyhint="search"
+            data-notes-search
+            placeholder="Buscar em todas as notas"
+            [attr.maxlength]="searchMax"
+            [value]="typed()"
+            (input)="onSearch($event)"
+            (keydown.escape)="clearSearch()"
+            class="w-full min-h-11 pl-9 pr-3 text-base rounded-xl border border-edge-field bg-surface text-fg
+                   placeholder:text-fg-faint focus:outline-none focus:ring-2 focus:ring-primary-400"
+          />
+        </div>
+        <app-segmented-tabs ariaLabel="Situação" [options]="statusOptions" [value]="status()" (selected)="status.set($event)" />
+        <app-filter-chip-group ariaLabel="Tipo" [scrollable]="true" [options]="kindOptions" [value]="kind()" (selectionChange)="kind.set($event)" />
+        @if (entity()) {
+          <button type="button" data-notes-entity-clear
+                  class="press self-start inline-flex items-center gap-2 min-h-11 px-4 rounded-full text-sm font-semibold
+                         bg-surface border border-edge text-fg-soft hover:text-fg
+                         focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                  (click)="clearEntity()">
+            Só desta ficha
+            <svg viewBox="0 0 16 16" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+            <span class="sr-only">— mostrar todas</span>
+          </button>
+        }
+      </div>
+
+      @if (error(); as e) {
+        <div class="flex flex-col gap-2">
+          <app-alert-banner variant="error" [message]="e" />
+          <button type="button" class="press self-start min-h-11 px-4 rounded-xl border border-edge text-fg-soft font-semibold
+                                       focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                  (click)="load()">Tentar de novo</button>
+        </div>
+      } @else if (loading() && state.items().length === 0) {
+        <div class="bg-surface rounded-2xl border border-edge p-4 flex flex-col gap-5" aria-busy="true" aria-label="Carregando">
+          @for (s of [1, 2, 3]; track s) {
+            <div class="flex gap-3">
+              <div class="size-6 rounded-full bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
+              <div class="flex-1 flex flex-col gap-2">
+                <div class="h-4 w-2/3 rounded bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
+                <div class="h-3 w-1/2 rounded bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
+              </div>
+            </div>
+          }
+        </div>
+      } @else if (state.items().length === 0) {
+        <div class="bg-surface rounded-2xl border border-edge px-6 py-12 text-center flex flex-col items-center gap-3" data-notes-empty>
+          <span class="size-12 rounded-2xl bg-primary-50 dark:bg-primary-500/15 text-primary-600 dark:text-primary-300 grid place-items-center" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+            </svg>
+          </span>
+          <p class="text-[17px] font-semibold text-fg">{{ emptyTitle() }}</p>
+          <p class="text-sm text-fg-subtle max-w-xs [text-wrap:pretty]">{{ emptyHint() }}</p>
+          @if (!query().trim() && !filtered()) {
+            <button type="button" class="press mt-1 min-h-11 px-4 text-sm font-semibold text-primary-700 dark:text-primary-300
+                                         underline underline-offset-[3px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded-lg"
+                    (click)="creating.set(true)">Criar a primeira</button>
+          }
+        </div>
+      } @else {
+        <div class="bg-surface rounded-2xl border border-edge py-1 overflow-hidden" [class.opacity-70]="loading()" data-notes-list>
+          @for (note of state.items(); track note.id; let i = $index) {
+            <app-note-row
+              class="note-enter"
+              [style.--i]="i"
+              [note]="note"
+              [today]="today"
+              [busy]="state.busy().has(note.id)"
+              (toggled)="toggle($event)"
+              (opened)="detail.set($event)"
+            />
+          }
+        </div>
+        @if (hasMore()) {
+          <button type="button" data-notes-more
+                  class="press self-center min-h-11 px-5 rounded-xl border border-edge text-fg-soft font-semibold
+                         disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                  [disabled]="loading()" (click)="loadMore()">
+            {{ loading() ? 'Carregando…' : 'Ver mais' }}
+          </button>
+        }
+      }
+    </section>
+  </div>
+</app-default-page-layout>
+
+@if (creating()) {
+  <app-note-form-sheet
+    [defaultDate]="allDates() ? today : selectedDay()"
+    (saved)="onSaved(true)"
+    (reload)="onStale()"
+    (closed)="creating.set(false)"
+  />
+}
+@if (editing(); as n) {
+  <app-note-form-sheet
+    [note]="n"
+    (saved)="onSaved(false)"
+    (reload)="onStale()"
+    (closed)="editing.set(null)"
+  />
+}
+@if (detail(); as n) {
+  <app-note-detail-sheet
+    [note]="n"
+    (changed)="onChanged($event)"
+    (removed)="onRemoved($event)"
+    (edit)="openEdit($event)"
+    (closed)="detail.set(null)"
+  />
+}

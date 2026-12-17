@@ -48,6 +48,7 @@ import {
 import { isMotorcycle, requiredTotalOf } from './angle-label';
 import { INSPECTIONS_ROOT } from './driver/driver-inspection-guide';
 import { DetailField, DriverInspectionDetail } from './driver/driver-inspection-detail';
+import { NotesPanel } from '../../components/notes/notes-panel';
 import { InspectionPhotoStamp } from './inspection-photo-stamp';
 import { VehicleIcon } from '../vehicles/components/vehicle-icon/vehicle-icon';
 import { formatPlate } from '../../utils/display-format';
@@ -95,6 +96,7 @@ function notBlank(control: AbstractControl): ValidationErrors | null {
     DriverInspectionDetail,
     InspectionPhotoStamp,
     VehicleIcon,
+    NotesPanel,
   ],
   templateUrl: './inspection-review.html',
 })

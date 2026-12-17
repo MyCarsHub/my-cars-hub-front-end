@@ -155,6 +155,7 @@ describe('paridade nav x guard de rota', () => {
     '/dashboard',
     '/meu-painel',
     '/alugueis',
+    '/anotacoes',
     '/veiculos',
     '/proprietarios',
     '/manutencoes',
@@ -191,10 +192,10 @@ describe('paridade nav x guard de rota', () => {
    * Suporte) e 16 filhos (Frota 6, Financeiro 6, Configuracoes 4). `/alertas` saiu do menu
    * (aba Vencimentos do sino), a rota continua.
    */
-  it('a arvore do menu mantem a forma: 13 itens de topo, 16 filhos (menu novo, 13/11; Proprietários em 11/12)', () => {
+  it('a arvore do menu mantem a forma: 14 itens de topo, 16 filhos (menu novo, 13/11; Proprietários em 11/12; Anotações em 16/12)', () => {
     const children = NAV_ITEMS.reduce((total, item) => total + (item.children?.length ?? 0), 0);
 
-    expect({ topo: NAV_ITEMS.length, filhos: children }).toEqual({ topo: 13, filhos: 16 });
+    expect({ topo: NAV_ITEMS.length, filhos: children }).toEqual({ topo: 14, filhos: 16 });
     const group = (label: string) =>
       NAV_ITEMS.find((i) => i.label === label)?.children?.map((c) => c.label);
     expect(group('Frota')).toEqual(['Veículos', 'Proprietários', 'Manutenções', 'Vistorias', 'Multas', 'Sinistros']);

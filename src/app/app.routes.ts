@@ -557,6 +557,14 @@ export const routes: Routes = [
                         data: { pageTitle: 'Vistorias' },
                     },
                     {
+                        // Anotações: tarefas, recados e reclamações (`/v1/notes`, só gestão).
+                        path: 'anotacoes',
+                        canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                        loadComponent: () =>
+                            import('./pages/notes/notes-page').then((m) => m.NotesPage),
+                        data: { pageTitle: 'Anotações' },
+                    },
+                    {
                         // A CAPTURA aceita MOTORISTA. O dono pediu que "dono, motorista
                         // e gerenciador" facam vistoria; quem vistoria qual veiculo quem
                         // decide e o backend (motorista so o carro de um aluguel ATIVO

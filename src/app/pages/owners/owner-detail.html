@@ -112,6 +112,8 @@
         </div>
       </div>
 
+      <app-notes-panel linkType="OWNER" [linkId]="d.owner.id" [linkLabel]="d.owner.fullName" />
+
       <div class="lg:hidden" data-page-actions="mobile">
         <app-detail-actions
           [editRouterLink]="['/proprietarios', d.owner.id, 'editar']"
