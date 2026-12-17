@@ -226,7 +226,11 @@ export class OwnerForm implements OnInit {
       payoutFrequency: raw.payoutFrequency,
       administratorName: raw.administratorName.trim() || null,
       consent: true,
-      address: toOwnerAddressPayload(raw.address, this.stored()?.address),
+      // Endereço intocado vai `null` (o backend mantém o gravado): reenviar o que veio da leitura
+      // pode gravar por cima um endereço que o servidor só conseguiu abrir em parte (cidade/UF).
+      address: this.form.controls.address.pristine
+        ? null
+        : toOwnerAddressPayload(raw.address, this.stored()?.address),
     };
     this.saving.set(true);
     this.error.set(null);

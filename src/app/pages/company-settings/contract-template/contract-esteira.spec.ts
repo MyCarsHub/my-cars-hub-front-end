@@ -62,13 +62,13 @@ describe('ContractEsteira', () => {
     fixture?.destroy();
   });
 
-  function mount(opts: { ai?: boolean; base?: 'on' | 'off' } = {}): void {
+  function mount(opts: { ai?: boolean; base?: 'on' | 'off'; body?: ContractBase } = {}): void {
     fixture = TestBed.createComponent(ContractEsteira);
     host = fixture.nativeElement;
     fixture.detectChanges();
     http.expectOne(`${ROOT}/ai-capability`).flush({ enabled: opts.ai ?? true });
     const base = http.expectOne(`${ROOT}/base`);
-    if ((opts.base ?? 'on') === 'on') base.flush(BASE);
+    if ((opts.base ?? 'on') === 'on') base.flush(opts.body ?? BASE);
     else base.flush({ code: 'CONTRACT_BASE_DISABLED' }, { status: 404, statusText: 'Not Found' });
     fixture.detectChanges();
   }
@@ -99,6 +99,26 @@ describe('ContractEsteira', () => {
     expect(mine.disabled).toBe(true);
     expect(mine.textContent).toContain('Em breve');
     expect(mine.textContent).not.toContain('Com IA');
+  });
+
+  it('montar do zero, minuta de três partes: selo «Minuta em revisão jurídica» e o proprietário no exemplo', () => {
+    mount({
+      body: {
+        version: 'v3',
+        draft: true,
+        clauses: [
+          { id: 'partes', title: 'Partes', description: '', fixed: true, defaultOn: true,
+            text: '# CONTRATO\n\nLOCADOR: {{ownerName}}. {{operatorLabel}}: {{administratorName}}{{onBehalfOfLessor}} LOCATÁRIO: {{driverName}}.' },
+        ],
+      },
+    });
+    click('Montar do zero');
+    expect(host.textContent).toContain('Minuta em revisão jurídica');
+    expect(host.textContent).toContain('três partes');
+    expect(host.textContent).not.toContain('Rascunho, aguardando revisão jurídica');
+    expect(paperText()).toContain('LOCADOR: Paulo Souza');
+    expect(paperText()).toContain('ADMINISTRADORA: Locadora Exemplo Ltda');
+    expect(paperText()).not.toContain('Campo do contrato');
   });
 
   it('montar do zero: contrato ao vivo renumera, selo de rascunho, e o POST leva versão + opcionais', () => {
