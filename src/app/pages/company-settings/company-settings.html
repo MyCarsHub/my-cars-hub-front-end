@@ -295,6 +295,31 @@
             </div>
         </section>
 
+        <!-- Frota: o catálogo de itens que cada carro confere na entrega e na devolução. -->
+        <section class="rc-card" aria-labelledby="company-fleet-title">
+            <h2 class="rc-ch" id="company-fleet-title">Frota</h2>
+            <div class="rc-cb">
+                <a routerLink="/configuracoes/inventario" data-inventory-link
+                   class="group -mx-3 -mb-1 lg:-mx-4 lg:-mb-2 flex items-center gap-3 lg:gap-4 rounded-xl p-3 lg:p-4
+                          hover:bg-primary-50/30 dark:hover:bg-primary-500/10 transition-colors focus:outline-none
+                          focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2">
+                    <div class="w-11 h-11 rounded-xl bg-primary-500/10 flex items-center justify-center shrink-0">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-primary-600 dark:text-primary-400" aria-hidden="true">
+                            <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+                        </svg>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <p class="text-sm font-semibold text-fg">Inventário dos carros</p>
+                        <p class="text-xs text-fg-subtle line-clamp-2">Estepe, macaco, chave reserva e os itens que você confere em cada aluguel.</p>
+                    </div>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round" class="text-fg-faint group-hover:text-primary-700 dark:group-hover:text-primary-400 shrink-0"
+                        aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+                </a>
+            </div>
+        </section>
+
         @if (isOwner) {
         <!-- Proprietário da Organização. O espaço entre o nome e "No MyCarsHub desde" é o
              gap do card, sem linha divisória. -->

@@ -22,12 +22,13 @@ import {
   SegmentedTabs,
   SegmentedTabsOption,
 } from '../../components/core/segmented-tabs/segmented-tabs';
-import { StatusChip, StatusChipTone } from '../../components/core/status-chip/status-chip';
+import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { VehicleActionsGroup } from './components/vehicle-actions-group/vehicle-actions-group';
 import { VehicleHistoryGroup } from './components/vehicle-history-group/vehicle-history-group';
 import { VehicleIcon } from './components/vehicle-icon/vehicle-icon';
 import { VehicleIpva } from './components/vehicle-ipva/vehicle-ipva';
 import { NotesPanel } from '../../components/notes/notes-panel';
+import { VehicleInventorySection } from './components/vehicle-inventory/vehicle-inventory-section';
 import { VehicleMoneyHero } from './components/vehicle-money-hero/vehicle-money-hero';
 import { VehiclePendencias } from './components/vehicle-pendencias/vehicle-pendencias';
 import { VehicleRentalHero } from './components/vehicle-rental-hero/vehicle-rental-hero';
@@ -42,14 +43,17 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { VehicleIncidentsService } from '../../services/vehicle-incidents.service';
 import { NotificationService } from '../../services/notification.service';
-import { IpvaStatus, Vehicle, VehiclePhotoSource, VehicleType } from '../../types/vehicle.types';
+import { Vehicle, VehiclePhotoSource } from '../../types/vehicle.types';
 import { GerenciaSummary } from '../../types/gerencia-summary.types';
 import { RentalListItemDto, RentalResponseDto } from '../../types/rental.types';
 import { VehiclePendencia } from '../../types/vehicle-pendencia.types';
 import { vehicleStatusMeta } from '../../utils/status-maps';
 import { RentalService } from '../rentals/rental.service';
 import {
+  IPVA_EXPIRED_CHIP,
+  IPVA_STATUS_CHIP,
   SinistroRecord,
+  TYPE_LABEL,
   VehicleHero,
   brl,
   dayMonth,
@@ -67,19 +71,6 @@ import { formatPlate, formatVehicleLabel } from '../../utils/display-format';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-next-step';
-
-const TYPE_LABEL: Record<VehicleType, string> = { CAR: 'Carro', MOTORCYCLE: 'Moto' };
-
-const IPVA_STATUS_CHIP: Record<IpvaStatus, { label: string; tone: StatusChipTone }> = {
-  PAID: { label: 'Pago', tone: 'green' },
-  PENDING: { label: 'Pendente', tone: 'neutral' },
-  OVERDUE: { label: 'Vencido', tone: 'orange' },
-};
-
-const IPVA_EXPIRED_CHIP: { label: string; tone: StatusChipTone } = {
-  label: 'Vencido',
-  tone: 'orange',
-};
 
 export type VehicleTab = 'veiculo' | 'gerencia';
 
@@ -117,6 +108,7 @@ export function ipvaYearFromQuery(value: string | null): number | null {
     VehicleIcon,
     VehicleIpva,
     NotesPanel,
+    VehicleInventorySection,
     VehicleMoneyHero,
     VehiclePendencias,
     VehicleRentalHero,

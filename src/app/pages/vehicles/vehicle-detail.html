@@ -238,7 +238,7 @@
         </div>
 
         <div
-          class="contents lg:grid lg:grid-cols-2 lg:gap-x-6 lg:items-start lg:order-2 lg:col-span-12
+          class="contents lg:grid lg:grid-cols-2 lg:grid-flow-row-dense lg:gap-x-6 lg:items-start lg:order-2 lg:col-span-12
                  xl:block xl:col-span-4 min-w-0"
         >
           <div class="order-2 min-w-0 enter-up" style="--stagger-i: 3">
@@ -247,6 +247,9 @@
               [vehicleId]="v.id"
               (documentsChange)="onDocumentsChange($event)"
             />
+          </div>
+          <div class="order-5 min-w-0 enter-up lg:col-span-2" style="--stagger-i: 4">
+            <app-vehicle-inventory-section [vehicleId]="v.id" [locked]="sold()" />
           </div>
           <div class="order-6 min-w-0 enter-up" style="--stagger-i: 4">
             <app-vehicle-actions-group
