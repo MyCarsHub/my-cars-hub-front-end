@@ -109,4 +109,64 @@ describe('NotesService', () => {
     expect(put.request.body.modifiedAt).toBe('2026-12-16T12:00:00Z');
     put.flush(noteFixture());
   });
+
+  describe('resolver, reabrir, arquivar, prioridade e mover', () => {
+    const saved = noteFixture({ status: 'DONE', resolution: 'Feito' });
+
+    it('resolve: POST /{id}/resolve com a conclusão', () => {
+      let got: NoteDto | null = null;
+      svc.resolve('n 1', 'Trocado o pneu').subscribe((n) => (got = n));
+      const req = http.expectOne(`${BASE}/n%201/resolve`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({ conclusion: 'Trocado o pneu' });
+      req.flush(saved);
+      expect(got).toEqual(saved);
+    });
+
+    it('reopen: POST /{id}/reopen', () => {
+      svc.reopen('n1').subscribe();
+      const req = http.expectOne(`${BASE}/n1/reopen`);
+      expect(req.request.method).toBe('POST');
+      req.flush(noteFixture());
+    });
+
+    it('archiveNote e unarchive: POST nos dois caminhos', () => {
+      svc.archiveNote('n1').subscribe();
+      svc.unarchive('n1').subscribe();
+      const a = http.expectOne(`${BASE}/n1/archive`);
+      const u = http.expectOne(`${BASE}/n1/unarchive`);
+      expect(a.request.method).toBe('POST');
+      expect(u.request.method).toBe('POST');
+      a.flush(noteFixture({ archivedAt: '2026-12-16T12:00:00Z' }));
+      u.flush(noteFixture());
+    });
+
+    it('lista as arquivadas com archived=true; sem a flag, o parâmetro não vai', () => {
+      svc.list({ archived: true }).subscribe();
+      svc.list({}).subscribe();
+      const [withFlag, without] = http.match((r) => r.url === BASE);
+      expect(withFlag.request.params.get('archived')).toBe('true');
+      expect(without.request.params.has('archived')).toBe(false);
+      withFlag.flush({ content: [], page: 0, size: 50, total: 0 });
+      without.flush({ content: [], page: 0, size: 50, total: 0 });
+    });
+
+    it('prioridade: PATCH /{id}/priority', () => {
+      svc.setPriority('n1', 'HIGH').subscribe();
+      const req = http.expectOne(`${BASE}/n1/priority`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({ priority: 'HIGH' });
+      req.flush(noteFixture({ priority: 'HIGH' }));
+    });
+
+    it('move: vizinhos e, só quando vem, a prioridade', () => {
+      svc.move('n1', { beforeId: 'a', afterId: null }).subscribe();
+      svc.move('n1', { beforeId: null, afterId: 'b', priority: 'HIGH' }).subscribe();
+      const [plain, withPriority] = http.match((r) => r.url === `${BASE}/n1/move`);
+      expect(plain.request.body).toEqual({ beforeId: 'a', afterId: null });
+      expect(withPriority.request.body).toEqual({ beforeId: null, afterId: 'b', priority: 'HIGH' });
+      plain.flush(noteFixture());
+      withPriority.flush(noteFixture({ priority: 'HIGH' }));
+    });
+  });
 });

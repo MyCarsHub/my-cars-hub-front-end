@@ -24,8 +24,10 @@ import { NoteCheck } from './note-check';
 
 /**
  * Detalhe de uma anotação: o texto inteiro, o concluir, e o histórico ("Lorran mudou o status
- * para Feita · 16/12, 14:32"; edição mostra antes → depois). Editar e Excluir no rodapé, no
- * lugar e nas cores do `app-detail-actions`; Excluir pede confirmação ali mesmo.
+ * para Feita · 16/12, 14:32"; edição mostra antes → depois). O círculo de uma pendente pede a
+ * folha "Concluir" (a conclusão é obrigatória: quem abre é a tela); o de uma feita reabre.
+ * Editar e Arquivar no rodapé, no lugar e nas cores do `app-detail-actions`; Arquivar pede
+ * confirmação ali mesmo.
  */
 @Component({
   selector: 'app-note-detail-sheet',
@@ -43,7 +45,7 @@ import { NoteCheck } from './note-check';
         <div class="flex flex-wrap items-center gap-2">
           <app-status-chip [tone]="kindTone()">{{ kindLabel() }}</app-status-chip>
           @if (done()) {
-            <app-status-chip tone="green" data-note-done-chip>Feita</app-status-chip>
+            <app-status-chip tone="green" data-note-done-chip>{{ resolution() ? 'Resolvida' : 'Feita' }}</app-status-chip>
           }
           @if (link(); as l) {
             <a [routerLink]="l.route" (click)="sheet().requestClose()"
@@ -59,11 +61,18 @@ import { NoteCheck } from './note-check';
           <p class="text-[15.5px] leading-relaxed text-fg-body whitespace-pre-line break-words [text-wrap:pretty]" data-note-body-full>{{ current().body }}</p>
         }
 
+        @if (resolution(); as r) {
+          <div class="flex flex-col gap-1 rounded-2xl bg-surface-sunken px-4 py-3" data-note-resolution>
+            <p class="text-xs font-semibold text-fg-muted">Como foi resolvido</p>
+            <p class="text-[15px] leading-relaxed text-fg-body whitespace-pre-line break-words [text-wrap:pretty]">{{ r }}</p>
+          </div>
+        }
+
         @if (checkable()) {
           <div class="flex items-center gap-3 rounded-2xl bg-surface-sunken px-4 py-2" data-note-toggle-row>
-            <app-note-check [done]="done()" [busy]="toggling()" [label]="'Concluir ' + current().title" (toggled)="toggle()" />
+            <app-note-check [done]="done()" [busy]="toggling()" [label]="(done() ? 'Reabrir ' : 'Concluir ') + current().title" (toggled)="toggle()" />
             <div class="min-w-0">
-              <p class="text-[15px] font-semibold text-fg">{{ done() ? 'Feita' : 'Pendente' }}</p>
+              <p class="text-[15px] font-semibold text-fg">{{ done() ? (resolution() ? 'Resolvida' : 'Feita') : 'Pendente' }}</p>
               <p class="text-xs text-fg-subtle">{{ done() ? doneLine() : 'Toque no círculo quando resolver.' }}</p>
             </div>
           </div>
@@ -91,6 +100,9 @@ import { NoteCheck } from './note-check';
                       @case ('create') {
                         <svg viewBox="0 0 16 16" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10" /></svg>
                       }
+                      @case ('reopen') {
+                        <svg viewBox="0 0 16 16" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10L3 7l3-3M3 7h7.5a3 3 0 1 1 0 6H10" /></svg>
+                      }
                       @case ('archive') {
                         <svg viewBox="0 0 16 16" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
                       }
@@ -108,6 +120,10 @@ import { NoteCheck } from './note-check';
                         <span class="text-fg-body">{{ item.to }}</span>
                       </p>
                     }
+                    @if (item.quote; as q) {
+                      <p class="mt-1 text-xs font-semibold text-fg-muted">{{ item.quoteLabel }}</p>
+                      <p class="text-sm text-fg-body break-words whitespace-pre-line [text-wrap:pretty]" data-note-timeline-quote>{{ q }}</p>
+                    }
                   </div>
                 </li>
               } @empty {
@@ -124,8 +140,8 @@ import { NoteCheck } from './note-check';
 
       <div sheetFooter>
         @if (confirming()) {
-          <div class="flex flex-col gap-3" data-note-confirm role="group" aria-label="Confirmar exclusão">
-            <p class="text-sm text-fg-body">Excluir esta nota? O histórico continua guardado.</p>
+          <div class="flex flex-col gap-3" data-note-confirm role="group" aria-label="Confirmar arquivamento">
+            <p class="text-sm text-fg-body">Arquivar esta nota? Ela fica em Arquivadas, com o histórico.</p>
             <div class="flex flex-col-reverse lg:flex-row gap-3 lg:justify-end">
               <button type="button" class="press min-h-11 px-4 rounded-lg text-sm font-medium text-fg-soft hover:text-fg
                                            focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
@@ -133,11 +149,11 @@ import { NoteCheck } from './note-check';
               <button type="button" data-note-confirm-delete [disabled]="deleting()"
                       class="press min-h-11 px-4 rounded-lg text-sm font-semibold bg-red-600 hover:bg-red-700 text-white
                              disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
-                      (click)="remove()">{{ deleting() ? 'Excluindo…' : 'Excluir' }}</button>
+                      (click)="remove()">{{ deleting() ? 'Arquivando…' : 'Arquivar' }}</button>
             </div>
           </div>
         } @else {
-          <!-- Mesmo lugar e cores do app-detail-actions (Editar laranja, Excluir contornado). -->
+          <!-- Mesmo lugar e cores do app-detail-actions (Editar laranja, Arquivar contornado). -->
           <div class="flex flex-col lg:flex-row gap-3 w-full lg:justify-end">
             <button type="button" data-note-edit (click)="edit.emit(current())"
                     class="press w-full lg:w-auto inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-lg text-sm font-medium
@@ -152,8 +168,8 @@ import { NoteCheck } from './note-check';
                            bg-surface text-red-700 dark:text-red-300 border border-red-300 dark:border-red-500/40 hover:bg-red-50 dark:hover:bg-red-500/10
                            transition-colors focus:outline-none focus:ring-2 focus:ring-red-200 dark:focus:ring-red-500/30">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /></svg>
-              Excluir
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2 2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8M10 12h4" /></svg>
+              Arquivar
             </button>
           </div>
         }
@@ -171,6 +187,8 @@ export class NoteDetailSheet implements OnInit {
 
   readonly edit = output<NoteDto>();
   readonly changed = output<NoteDto>();
+  /** Concluir uma pendente: a tela troca esta folha pela "Concluir". */
+  readonly resolve = output<NoteDto>();
   readonly removed = output<string>();
   readonly closed = output<void>();
 
@@ -187,6 +205,7 @@ export class NoteDetailSheet implements OnInit {
   protected readonly error = signal<string | null>(null);
 
   protected readonly done = computed(() => this.current().status === 'DONE');
+  protected readonly resolution = computed(() => (this.done() ? this.current().resolution || null : null));
   protected readonly checkable = computed(() => isCheckable(this.current().kind));
   protected readonly kindLabel = computed(() => NOTE_KIND_LABEL[this.current().kind]);
   protected readonly kindTone = computed(() => NOTE_KIND_TONE[this.current().kind]);
@@ -248,14 +267,18 @@ export class NoteDetailSheet implements OnInit {
     });
   }
 
+  /** Pendente: pede a folha "Concluir" (nada vai ao servidor sem a conclusão). Feita: reabre. */
   protected toggle(): void {
     if (this.toggling() || !this.checkable()) return;
     const before = this.current();
-    const next = before.status === 'DONE' ? 'OPEN' : 'DONE';
-    this.local.set({ ...before, status: next });
+    if (before.status !== 'DONE') {
+      this.resolve.emit(before);
+      return;
+    }
+    this.local.set({ ...before, status: 'OPEN' });
     this.toggling.set(true);
     this.error.set(null);
-    this.notes.setStatus(before.id, next).subscribe({
+    this.notes.reopen(before.id).subscribe({
       next: (saved) => {
         this.toggling.set(false);
         this.local.set(saved);
@@ -265,7 +288,7 @@ export class NoteDetailSheet implements OnInit {
       error: (err: unknown) => {
         this.toggling.set(false);
         this.local.set(before);
-        this.error.set(this.apiErrors.messageFor(err, 'Não foi possível mudar o status.'));
+        this.error.set(this.apiErrors.messageFor(err, 'Não foi possível reabrir a nota.'));
       },
     });
   }
@@ -283,7 +306,7 @@ export class NoteDetailSheet implements OnInit {
       error: (err: unknown) => {
         this.deleting.set(false);
         this.confirming.set(false);
-        this.error.set(this.apiErrors.messageFor(err, 'Não foi possível excluir a nota.'));
+        this.error.set(this.apiErrors.messageFor(err, 'Não foi possível arquivar a nota.'));
       },
     });
   }

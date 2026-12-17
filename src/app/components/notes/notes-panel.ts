@@ -19,6 +19,7 @@ import { ListGroup } from '../core/list-group/list-group';
 import { NoteDetailSheet } from './note-detail-sheet';
 import { NoteFormSheet, NoteLinkPreset } from './note-form-sheet';
 import { NoteListState } from './note-list-state';
+import { NoteResolveSheet, NoteResolved } from './note-resolve-sheet';
 import { NoteRow } from './note-row';
 
 /** Quantas notas o painel mostra antes do "Ver todas". */
@@ -26,14 +27,15 @@ export const NOTES_PANEL_SIZE = 5;
 
 /**
  * "Anotações" dentro do detalhe de um veículo, aluguel, vistoria, motorista ou proprietário:
- * as últimas notas daquela ficha, o concluir, e "Nova" já vinculada a ela. "Ver todas" abre a
+ * as últimas notas daquela ficha, o concluir (pela folha "Concluir", com a conclusão), e "Nova"
+ * já vinculada a ela. "Ver todas" abre a
  * página Anotações filtrada pela ficha. O vínculo é a própria tela, então o chip some; o tipo
  * aparece (a reclamação de um aluguel ou vistoria se destaca pelo chip vermelho).
  */
 @Component({
   selector: 'app-notes-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ListGroup, NoteRow, NoteFormSheet, NoteDetailSheet, RouterLink],
+  imports: [ListGroup, NoteRow, NoteFormSheet, NoteDetailSheet, NoteResolveSheet, RouterLink],
   host: { class: 'block min-w-0' },
   template: `
     <app-list-group heading="Anotações" data-notes-panel>
@@ -101,10 +103,14 @@ export const NOTES_PANEL_SIZE = 5;
         [note]="n"
         [showLink]="false"
         (changed)="state.replace($event)"
+        (resolve)="openResolve($event)"
         (removed)="onRemoved($event)"
         (edit)="openEdit($event)"
         (closed)="detail.set(null)"
       />
+    }
+    @if (resolving(); as n) {
+      <app-note-resolve-sheet [note]="n" (resolved)="onResolved($event)" (closed)="resolving.set(null)" />
     }
   `,
 })
@@ -128,6 +134,8 @@ export class NotesPanel {
   protected readonly creating = signal(false);
   protected readonly editing = signal<NoteDto | null>(null);
   protected readonly detail = signal<NoteDto | null>(null);
+  /** Nota na folha "Concluir". */
+  protected readonly resolving = signal<NoteDto | null>(null);
 
   protected readonly shown = computed(() => this.state.items().slice(0, NOTES_PANEL_SIZE));
   protected readonly preset = computed<NoteLinkPreset>(() => ({
@@ -165,7 +173,12 @@ export class NotesPanel {
     });
   }
 
+  /** Pendente abre a folha "Concluir" (a conclusão é obrigatória); feita desmarca e reabre. */
   protected toggle(note: NoteDto): void {
+    if (note.status === 'OPEN') {
+      this.resolving.set(note);
+      return;
+    }
     this.state.toggle(note, undefined, (err) =>
       this.toasts.error(this.apiErrors.messageFor(err, 'Não foi possível mudar o status.')),
     );
@@ -179,6 +192,18 @@ export class NotesPanel {
     } else {
       this.state.replace(note);
     }
+  }
+
+  protected openResolve(note: NoteDto): void {
+    this.detail.set(null);
+    this.resolving.set(note);
+  }
+
+  /** Concluída fica na lista como "Feita"; arquivada ao concluir sai dela. */
+  protected onResolved({ saved, archived }: NoteResolved): void {
+    if (archived) this.onRemoved(saved.id);
+    else this.state.replace(saved);
+    this.toasts.success(archived ? 'Anotação resolvida e arquivada.' : 'Anotação resolvida.');
   }
 
   protected onRemoved(id: string): void {
