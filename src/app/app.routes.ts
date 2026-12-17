@@ -6,6 +6,7 @@ import { openDueAlertsGuard } from './components/notification-bell/open-due-aler
 import { adminGuard } from './services/admin.guard';
 import { capabilityGuard } from './services/admin-capability.guard';
 import { driverRoleMatch } from './services/driver-role.match';
+import { notVehicleOwnerGuard, ownerAreaGuard } from './services/vehicle-owner.guard';
 import { homeRouteForRole } from './utils/home-route';
 import { SessionService } from './services/session.service';
 import { inject } from '@angular/core';
@@ -85,6 +86,15 @@ export const routes: Routes = [
         loadComponent: () =>
             import('./pages/invite-landing/invite-landing').then((m) => m.InviteLanding),
         data: { pageTitle: 'Convite' },
+    },
+    {
+        // Owner invite without Google: e-mail code + CPF. Public, like `/convite`.
+        path: 'convite/codigo',
+        loadComponent: () =>
+            import('./pages/invite-landing/owner-code/owner-code-accept').then(
+                (m) => m.OwnerCodeAccept
+            ),
+        data: { pageTitle: 'Código do convite' },
     },
     {
         // Not behind `authGuard`: the onboarding token is not a session. Only "has token".
@@ -167,7 +177,9 @@ export const routes: Routes = [
         // autenticada; estático, ele pesava no budget `initial` do angular.json.
         loadComponent: () =>
             import('./components/core/layouts/app-shell').then((m) => m.AppShell),
-        canActivate: [authGuard],
+        // `notVehicleOwnerGuard`: o proprietário de veículo nunca abre o shell da locadora (as
+        // APIs dele são 403 para esse papel); ele vai para a área dele, `/proprietario`.
+        canActivate: [authGuard, notVehicleOwnerGuard],
         children: [
             {
                 path: 'onboarding',
@@ -1276,6 +1288,47 @@ export const routes: Routes = [
                         pathMatch: 'full',
                     },
                 ],
+            },
+        ],
+    },
+    {
+        /*
+         * ÁREA DO PROPRIETÁRIO DE VEÍCULO (`VEHICLE_OWNER`): só leitura, shell próprio, fora do
+         * `AppShell`. Depois da árvore da locadora de propósito: o `''` dela não casa
+         * `proprietario` (o cadastro da locadora é `proprietarios`), e os specs que procuram
+         * "o shell autenticado" pegam a primeira rota com filhos e `canActivate`.
+         *
+         * Sem `onboardingGuard`/`billingAccessGuard`: o proprietário não tem onboarding nem
+         * assinatura, e `/v1/onboarding` é 403 para ele. Os filhos herdam o guard do pai.
+         */
+        path: 'proprietario',
+        canActivate: [authGuard, ownerAreaGuard],
+        loadComponent: () =>
+            import('./pages/owner-area/owner-area-shell').then((m) => m.OwnerAreaShell),
+        children: [
+            {
+                path: '',
+                loadComponent: () =>
+                    import('./pages/owner-area/owner-home').then((m) => m.OwnerHome),
+                data: { pageTitle: 'Início' },
+            },
+            {
+                path: 'carros',
+                loadComponent: () =>
+                    import('./pages/owner-area/owner-cars').then((m) => m.OwnerCars),
+                data: { pageTitle: 'Meus carros' },
+            },
+            {
+                path: 'multas',
+                loadComponent: () =>
+                    import('./pages/owner-area/owner-fines').then((m) => m.OwnerFines),
+                data: { pageTitle: 'Multas' },
+            },
+            {
+                path: 'repasses',
+                loadComponent: () =>
+                    import('./pages/owner-area/owner-payouts').then((m) => m.OwnerPayouts),
+                data: { pageTitle: 'Repasses' },
             },
         ],
     },

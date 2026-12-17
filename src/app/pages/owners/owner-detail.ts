@@ -31,9 +31,11 @@ import {
   payoutChip,
   rentedNowLabel,
 } from '../../utils/owners-view';
+import { addressLine } from '../../utils/owner-address';
 import { formatPhoneDisplay } from '../../utils/phone-mask';
 import { vehicleStatusMeta } from '../../utils/status-maps';
 import { StatusChipTone } from '../../components/core/status-chip/status-chip';
+import { OwnerAccessCard } from './owner-access-card';
 
 const VEHICLE_TONE: Record<string, StatusChipTone> = {
   AVAILABLE: 'green',
@@ -58,6 +60,7 @@ const VEHICLE_TONE: Record<string, StatusChipTone> = {
     KvList,
     AlertBanner,
     ConfirmDialog,
+    OwnerAccessCard,
     NotesPanel,
   ],
   templateUrl: './owner-detail.html',
@@ -168,4 +171,5 @@ export class OwnerDetail implements OnInit {
   protected readonly fullDate = fullDate;
   protected readonly payoutChip = payoutChip;
   protected readonly phone = formatPhoneDisplay;
+  protected readonly address = addressLine;
 }

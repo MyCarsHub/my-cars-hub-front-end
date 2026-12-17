@@ -27,6 +27,25 @@ export function attemptsLeftCopy(attemptsLeft: number): string {
   return attemptsLeft === 1 ? 'Resta 1 tentativa.' : `Restam ${attemptsLeft} tentativas.`;
 }
 
+/** The invite states an error can reveal; each one has its own screen on `/convite`. */
+export type InviteStateView = 'expired' | 'revoked' | 'used' | 'not-found';
+
+/** `INVITE_EXPIRED` -> `expired` ...; `null` when the error is not about the invite's state. */
+export function inviteStateView(error: unknown): InviteStateView | null {
+  switch (inviteFlowErrorCode(error)) {
+    case 'INVITE_EXPIRED':
+      return 'expired';
+    case 'INVITE_REVOKED':
+      return 'revoked';
+    case 'INVITE_ALREADY_USED':
+      return 'used';
+    case 'INVITE_NOT_FOUND':
+      return 'not-found';
+    default:
+      return null;
+  }
+}
+
 export const INVITE_UNREACHABLE_COPY =
   'Não conseguimos falar com o servidor. Confira sua conexão e tente de novo.';
 
