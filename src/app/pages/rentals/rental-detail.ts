@@ -29,6 +29,7 @@ import { ChargeRemovalList } from './components/charge-removal-list/charge-remov
 import { SupportRentalActions } from './components/support-rental-actions/support-rental-actions';
 import { RentalPeriodCard } from './components/rental-period-card/rental-period-card';
 import { LinkedFinesCard } from '../../components/fines/linked-fines-card';
+import { NotesPanel } from '../../components/notes/notes-panel';
 import { ImpersonationService } from '../../services/impersonation.service';
 import { isToastedBySupportEditInterceptor } from '../../services/support-edit-errors';
 import { BackLink } from '../../components/core/back-link/back-link';
@@ -151,6 +152,7 @@ const UNMARK_RECEIVED_OUTSIDE_COPY =
     RenewSheet,
     RentalPeriodCard,
     LinkedFinesCard,
+    NotesPanel,
   ],
   templateUrl: './rental-detail.html',
 })

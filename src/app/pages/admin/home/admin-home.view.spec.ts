@@ -18,6 +18,7 @@ import {
   addDays,
   clampRange,
   movementsWindow,
+  mrrRealCaption,
   relativeTime,
   spanDays,
   valueDelta,
@@ -304,5 +305,31 @@ describe('admin-home.view', () => {
     expect(live).not.toContain(PAST_USERS_CLAUSE);
     const past = buildHomeCsv({ ...HOME, meta: { ...HOME.meta, live: false } }, null);
     expect(past).toContain(`Usuários;69;;;;;;definição ${PAST_USERS_CLAUSE}`);
+  });
+});
+
+describe('mrrRealCaption', () => {
+  const real = (parts: Record<string, number | null>): HomeKpi => ({ ...HOME.kpis.mrrReal, parts });
+
+  it('diz que o número é a próxima fatura, sem desconto que acaba', () => {
+    expect(mrrRealCaption(real({ payingCompanies: 5, withoutChargedAmount: 0, endingDiscountCompanies: 0 }))).toBe(
+      'próxima fatura, com os cupons que continuam',
+    );
+  });
+
+  it('conta quem entrou sem o desconto que acaba antes da próxima fatura', () => {
+    expect(mrrRealCaption(real({ payingCompanies: 5, withoutChargedAmount: 0, endingDiscountCompanies: 3 }))).toBe(
+      'próxima fatura; 3 sem o desconto que acaba',
+    );
+  });
+
+  it('junta o desconto que acaba e o preço de tabela', () => {
+    expect(mrrRealCaption(real({ withoutChargedAmount: 1, endingDiscountCompanies: 2 }))).toBe(
+      'próxima fatura; 2 sem o desconto que acaba; 1 pelo preço de tabela',
+    );
+  });
+
+  it('resposta antiga, sem a parte nova, não quebra', () => {
+    expect(mrrRealCaption(real({ withoutChargedAmount: 1 }))).toBe('próxima fatura; 1 pelo preço de tabela');
   });
 });

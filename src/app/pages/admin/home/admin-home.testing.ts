@@ -33,7 +33,7 @@ export const HOME: AdminHome = {
     mrrReal: kpi(56_910, {
       previous: 23_970,
       previousAsOf: '2025-12-01',
-      parts: { payingCompanies: 6, withoutChargedAmount: 0, fallbackListPriceCents: 0 },
+      parts: { payingCompanies: 6, withoutChargedAmount: 0, fallbackListPriceCents: 0, endingDiscountCompanies: 0 },
     }),
     profitMonth: kpi(null, { nullReason: 'NO_COSTS', parts: { mrrRealCents: 56_910, costsCents: null } }),
     mrrEstimated: kpi(76_850),

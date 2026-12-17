@@ -27,6 +27,7 @@ import { VehicleActionsGroup } from './components/vehicle-actions-group/vehicle-
 import { VehicleHistoryGroup } from './components/vehicle-history-group/vehicle-history-group';
 import { VehicleIcon } from './components/vehicle-icon/vehicle-icon';
 import { VehicleIpva } from './components/vehicle-ipva/vehicle-ipva';
+import { NotesPanel } from '../../components/notes/notes-panel';
 import { VehicleMoneyHero } from './components/vehicle-money-hero/vehicle-money-hero';
 import { VehiclePendencias } from './components/vehicle-pendencias/vehicle-pendencias';
 import { VehicleRentalHero } from './components/vehicle-rental-hero/vehicle-rental-hero';
@@ -115,6 +116,7 @@ export function ipvaYearFromQuery(value: string | null): number | null {
     VehicleHistoryGroup,
     VehicleIcon,
     VehicleIpva,
+    NotesPanel,
     VehicleMoneyHero,
     VehiclePendencias,
     VehicleRentalHero,
