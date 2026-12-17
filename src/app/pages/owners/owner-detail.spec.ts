@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
+import { OwnerAccessService } from '../../services/owner-access.service';
 import { OwnersService } from '../../services/owners.service';
 import { OwnerDetail as Detail, OwnerPayoutRow } from '../../types/owner.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
@@ -33,13 +34,32 @@ const DETAIL: Detail = {
     complete: true,
   },
   vehicles: [
-    { id: 'v1', plate: 'RTA4E12', brand: 'Chevrolet', model: 'Onix', yearModel: 2022, status: 'RENTED' },
-    { id: 'v2', plate: 'QWE1A23', brand: 'Fiat', model: 'Argo', yearModel: 2021, status: 'AVAILABLE' },
+    {
+      id: 'v1',
+      plate: 'RTA4E12',
+      brand: 'Chevrolet',
+      model: 'Onix',
+      yearModel: 2022,
+      status: 'RENTED',
+    },
+    {
+      id: 'v2',
+      plate: 'QWE1A23',
+      brand: 'Fiat',
+      model: 'Argo',
+      yearModel: 2021,
+      status: 'AVAILABLE',
+    },
   ],
 };
 
 const row = (month: string, totalCents: number, status: 'PENDING' | 'PAID'): OwnerPayoutRow => ({
-  ownerId: 'o1', ownerName: 'Antônio Ribeiro', month, carCount: 2, totalCents, status,
+  ownerId: 'o1',
+  ownerName: 'Antônio Ribeiro',
+  month,
+  carCount: 2,
+  totalCents,
+  status,
   paidAt: status === 'PAID' ? `${month}-05T10:00:00` : null,
 });
 
@@ -54,7 +74,11 @@ const HISTORY: OwnerPayoutRow[] = [
 describe('OwnerDetail', () => {
   let remove: ReturnType<typeof vi.fn>;
 
-  function setup(detail: Detail = DETAIL) {
+  function setup(
+    detail: Detail = DETAIL,
+    query: Record<string, string> = {},
+    access: Record<string, unknown> = { state: 'NONE' },
+  ) {
     TestBed.resetTestingModule();
     remove = vi.fn().mockReturnValue(of(void 0));
     TestBed.configureTestingModule({
@@ -63,7 +87,16 @@ describe('OwnerDetail', () => {
         provideRouter([]),
         provideNoopAnimations(),
         ApiErrorService,
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'o1' }) } } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              paramMap: convertToParamMap({ id: 'o1' }),
+              queryParamMap: convertToParamMap(query),
+            },
+          },
+        },
+        { provide: OwnerAccessService, useValue: { status: () => of(access) } },
         {
           provide: OwnersService,
           useValue: { get: () => of(detail), history: () => of(HISTORY), remove },
@@ -74,6 +107,7 @@ describe('OwnerDetail', () => {
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(OwnerDetail);
     fixture.detectChanges();
+    TestBed.tick();
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
   const text = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -100,7 +134,10 @@ describe('OwnerDetail', () => {
     const card = el.querySelector('[data-kpi="month"]') as HTMLElement;
     expect(card.getAttribute('role')).toBe('link');
     card.click();
-    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/proprietarios', 'o1', 'repasse'], expect.anything());
+    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(
+      ['/proprietarios', 'o1', 'repasse'],
+      expect.anything(),
+    );
   });
 
   it('mostra os dados mascarados e os carros', () => {
@@ -118,4 +155,35 @@ describe('OwnerDetail', () => {
     const { el } = setup();
     expect(text(el)).toContain('Tire os carros deste proprietário antes de excluir.');
   });
+
+  it('?convidar=1: o cartão de acesso abre o convite e a URL perde o parâmetro', () => {
+    const { el } = setup(DETAIL, { convidar: '1' });
+    expect(el.querySelector('[data-owner-access-form]')).not.toBeNull();
+    const route = TestBed.inject(ActivatedRoute);
+    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith([], {
+      relativeTo: route,
+      queryParams: { convidar: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  });
+
+  it('sem o parâmetro, o convite não abre e a URL não muda', () => {
+    const { el } = setup();
+    expect(el.querySelector('[data-owner-access-form]')).toBeNull();
+    expect(TestBed.inject(Router).navigate).not.toHaveBeenCalled();
+  });
+
+  it.each(['INVITED', 'ACTIVE'])(
+    '?convidar=1 com %s: o convite não abre sozinho, e a URL perde o parâmetro',
+    (state) => {
+      const { el } = setup(DETAIL, { convidar: '1' }, { state, email: 'a@x.com' });
+      expect(el.querySelector('[data-owner-access-form]')).toBeNull();
+      expect(el.querySelector('[data-owner-access-invite]')).toBeNull();
+      expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({ queryParams: { convidar: null }, replaceUrl: true }),
+      );
+    },
+  );
 });

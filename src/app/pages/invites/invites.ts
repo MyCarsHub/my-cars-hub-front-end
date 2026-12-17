@@ -16,6 +16,7 @@ import { PageCard } from '../../components/core/page-card/page-card';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { InviteShare } from '../../components/invite-share/invite-share';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
+import { OwnerInviteShortcut } from '../../components/owners/owner-invite-shortcut';
 import { ApiErrorService } from '../../services/api-error.service';
 import { clearServerErrors } from '../../services/api-error';
 import { InvitesService } from '../../services/invites.service';
@@ -76,6 +77,7 @@ const CREATE_FALLBACK = 'Não foi possível enviar o convite.';
     FormField,
     FieldControl,
     InviteShare,
+    OwnerInviteShortcut,
   ],
   templateUrl: './invites.html',
 })
