@@ -17,6 +17,8 @@ import {
   statementFileName,
   statementMath,
   statementSummary,
+  rentalTerms,
+  settledLater,
 } from './payout-periods';
 
 describe('payout-periods: navegação por frequência', () => {
@@ -166,6 +168,32 @@ describe('payout-periods: conta do extrato', () => {
   it('descontos entram só quando existem', () => {
     const lines = statementSummary({ ...base, deductionsCents: 12000, totalCents: 50780 });
     expect(lines.at(-1)).toMatchObject({ key: 'deductions', sign: '−', cents: 12000 });
+  });
+
+  it('aluguel do contrato como na prestação de contas', () => {
+    const weekly = rentalTerms({ billingFrequency: 'WEEKLY', periodRateCents: 65000, dueWeekday: 'MONDAY' });
+    expect(weekly.replace(/\s/g, ' ')).toBe('R$ 650,00 por semana (vencimento às segundas)');
+    const monthly = rentalTerms({ billingFrequency: 'MONTHLY', periodRateCents: 250000, dueWeekday: null });
+    expect(monthly.replace(/\s/g, ' ')).toBe('R$ 2.500,00 por mês');
+  });
+
+  it('período passado, sem marca e vazio: itens foram para um repasse posterior', () => {
+    const car = {
+      vehicleId: 'v1', plate: 'ABC1D23', brand: null, model: null, status: 'NOT_RECEIVED',
+      rentCents: 0, feeType: null, feeValue: null, feeCents: 0, netRentCents: 0,
+      rentLines: [], rentals: [], reimbursements: [], reimbursementsCents: 0, carriedReimbursements: [],
+      expenses: [], expensesCents: 0, carriedExpenses: [], fines: [], ownerFinesCents: 0, carriedFines: [],
+      carriedNetCents: 0, deductionsCents: 0, totalCents: 0, nextDueDate: null,
+    } as PeriodStatement['cars'][number];
+    const empty = { ...base, status: 'NOT_RECEIVED' as const, totalCents: 0, cars: [car] };
+    expect(settledLater(empty, '2026-12-16')).toBe(true);
+    expect(settledLater(empty, '2026-12-13')).toBe(false);
+    expect(settledLater({ ...empty, status: 'PAID' }, '2026-12-16')).toBe(false);
+    const withRent = {
+      ...empty,
+      cars: [{ ...car, rentLines: [{ rentalId: 'r', dueDate: '2026-12-07', paidDate: null, cents: 1, rentalStartDate: null, weekNumber: 1, carried: false }] }],
+    };
+    expect(settledLater(withRent, '2026-12-16')).toBe(false);
   });
 
   it('nome do PDF sem acento nem espaço', () => {

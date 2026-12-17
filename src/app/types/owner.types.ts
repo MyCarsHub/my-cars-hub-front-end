@@ -76,40 +76,7 @@ export interface PayoutFine {
   deductedCents: number;
 }
 
-export interface CarPayout {
-  vehicleId: string;
-  plate: string;
-  brand: string | null;
-  model: string | null;
-  driverId: string | null;
-  driverName: string | null;
-  rentCents: number;
-  rentPayments: number;
-  expenses: PayoutLine[];
-  expensesCents: number;
-  fines: PayoutFine[];
-  ownerFinesCents: number;
-  feeType: OwnerFeeType | null;
-  feeValue: number | null;
-  feeCents: number;
-  totalCents: number;
-}
-
-export interface OwnerPayoutMonth {
-  ownerId: string;
-  ownerName: string;
-  documentMasked: string | null;
-  pixKeyMasked: string | null;
-  feeType: OwnerFeeType | null;
-  feeValue: number | null;
-  month: string;
-  status: PayoutStatus;
-  totalCents: number;
-  paidAt: string | null;
-  paidByName: string | null;
-  cars: CarPayout[];
-}
-
+/** Um proprietário no mês da lista: os períodos dele que terminam no mês, somados (`monthSummary`). */
 export interface OwnerPayoutRow {
   ownerId: string;
   ownerName: string;
@@ -120,6 +87,7 @@ export interface OwnerPayoutRow {
   paidAt: string | null;
 }
 
+/** O mês da lista de Proprietários, montado dos períodos de cada frequência. */
 export interface OwnerPayoutSummary {
   month: string;
   pendingCents: number;

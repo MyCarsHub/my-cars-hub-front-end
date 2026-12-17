@@ -1,9 +1,10 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, forkJoin, map, of } from 'rxjs';
 
 import { environment } from '../../environments/environment';
-import { PayoutFrequency } from '../types/owner.types';
+import { OwnerPayoutSummary, PayoutFrequency } from '../types/owner.types';
+import { monthPeriodKeys, monthSummary } from '../utils/owner-month';
 import {
   AttachmentUrl,
   MarkPeriodRequest,
@@ -21,6 +22,16 @@ const API = environment.apiUrl;
 @Injectable({ providedIn: 'root' })
 export class OwnerPayoutPeriodsService {
   private readonly http = inject(HttpClient);
+
+  /**
+   * O mês da lista de Proprietários: os períodos das frequências pedidas que terminam no mês,
+   * somados por proprietário (`monthSummary`).
+   */
+  month(month: string, frequencies: readonly PayoutFrequency[], today: string): Observable<OwnerPayoutSummary> {
+    const calls = frequencies.flatMap((f) => monthPeriodKeys(f, month, today).map((key) => this.summary(f, key)));
+    if (calls.length === 0) return of(monthSummary(month, []));
+    return forkJoin(calls).pipe(map((periods) => monthSummary(month, periods)));
+  }
 
   /** Todos os proprietários de uma frequência num período; sem `period`, o corrente. */
   summary(frequency: PayoutFrequency, period: string | null): Observable<PeriodSummary> {

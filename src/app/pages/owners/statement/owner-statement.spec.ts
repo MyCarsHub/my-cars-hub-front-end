@@ -44,7 +44,10 @@ const PENDING: PeriodStatement = {
       model: 'Onix',
       status: 'RECEIVED',
       rentLines: [
-        { rentalId: 'r1', dueDate: '2026-12-08', paidDate: '2026-12-08', cents: 65000, rentalStartDate: '2026-11-10', weekNumber: 5 },
+        { rentalId: 'r1', dueDate: '2026-12-08', paidDate: '2026-12-08', cents: 65000, rentalStartDate: '2026-11-10', weekNumber: 5, carried: false },
+      ],
+      rentals: [
+        { rentalId: 'r1', driverId: 'd1', driverName: 'Carlos Souza', startDate: '2026-11-10', endDate: null, billingFrequency: 'WEEKLY', periodRateCents: 65000, dueWeekday: 'MONDAY' },
       ],
       rentCents: 65000,
       feeType: 'PERCENT',
@@ -89,6 +92,7 @@ const HISTORY: PeriodOwnerRow[] = [NOW, WEEK, PREV].map((period) => ({
   totalCents: 0,
   status: 'PENDING',
   paidOn: null,
+  markedAt: null,
 }));
 
 describe('OwnerStatement', () => {
@@ -233,6 +237,40 @@ describe('OwnerStatement', () => {
     const { el } = setup({ ...PENDING, period: NOW }, { periodo: NOW.key });
     expect(el.querySelector('[data-statement-mark]')).toBeNull();
     expect(text(el.querySelector('[data-mark-later]'))).toContain('a partir de 21/12/2026');
+  });
+
+  it('contrato como na prestação de contas: locatário, início e aluguel com vencimento', () => {
+    const { el } = setup(PENDING);
+    expect(text(el.querySelector('[data-rental-driver]'))).toBe('Carlos Souza');
+    expect(text(el.querySelector('[data-rental-start]'))).toBe('10/11/2026');
+    expect(text(el.querySelector('[data-rental-terms]'))).toBe('R$ 650,00 por semana (vencimento às segundas)');
+  });
+
+  it('aluguel recebido de período anterior aparece em "De períodos anteriores"', () => {
+    const car = PENDING.cars[0];
+    const carried = { ...car.rentLines[0], dueDate: '2026-12-01', weekNumber: 4, carried: true };
+    const { el } = setup({ ...PENDING, cars: [{ ...car, rentLines: [...car.rentLines, carried] }] });
+    expect(el.querySelectorAll('[data-rent-line]').length).toBe(2);
+    expect(text(el.querySelector('[data-rent-carried]'))).toContain('Aluguel da 4ª semana');
+  });
+
+  it('período passado, sem marca e vazio: itens incluídos em repasse posterior', () => {
+    const car = {
+      ...PENDING.cars[0],
+      status: 'NOT_RECEIVED' as const,
+      rentLines: [],
+      reimbursements: [],
+      carriedReimbursements: [],
+      rentCents: 0,
+      feeCents: 0,
+      netRentCents: 0,
+      reimbursementsCents: 0,
+      carriedNetCents: 0,
+      totalCents: 0,
+    };
+    const { el } = setup({ ...PENDING, status: 'NOT_RECEIVED', rentCents: 0, feeCents: 0, reimbursementsCents: 0, totalCents: 0, cars: [car] });
+    expect(text(el.querySelector('[data-settled-later]'))).toBe('Itens incluídos em repasse posterior.');
+    expect(text(el)).not.toContain('Nenhum aluguel recebido neste período');
   });
 
   it('nada recebido: sem botão de marcar, com a explicação', () => {

@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { CarPayout, Owner, OwnerPayoutSummary, PayoutFine } from '../types/owner.types';
+import { Owner, OwnerPayoutSummary, PayoutFine } from '../types/owner.types';
+import { PeriodOwnerRow } from '../types/owner-period.types';
+import { periodContaining, shiftPeriod } from './payout-periods';
 import {
   carCountLabel,
   documentLabel,
   feeLabel,
-  feeLine,
   feeKpi,
   feeTypeForSave,
   payoutFrequencyLabel,
   filterOwners,
   paidLast12,
-  payoutTotals,
   rentedNowLabel,
   fineLine,
   initials,
@@ -19,7 +19,6 @@ import {
   parsePercent,
   payoutChip,
   percentText,
-  rentDetail,
 } from './owners-view';
 
 function owner(id: string, name: string, extra: Partial<Owner> = {}): Owner {
@@ -118,13 +117,16 @@ describe('owners-view', () => {
     expect(filterOwners(incomplete, '', 'INCOMPLETE').map((r) => r.owner.id)).toEqual(['m']);
   });
 
-  it('paidLast12 soma só os meses repassados da janela; feeKpi e rentedNowLabel', () => {
-    const r = (month: string, totalCents: number, status: 'PAID' | 'PENDING') => ({
-      ownerId: 'a', ownerName: 'A', month, carCount: 1, totalCents, status, paidAt: null,
+  it('paidLast12 soma só os períodos repassados da janela; feeKpi e rentedNowLabel', () => {
+    const now = periodContaining('WEEKLY', '2026-12-16');
+    const r = (back: number, totalCents: number, status: 'PAID' | 'PENDING'): PeriodOwnerRow => ({
+      ownerId: 'a', ownerName: 'A', period: shiftPeriod(now, -back), carCount: 1, totalCents, status,
+      paidOn: null, markedAt: null,
     });
-    const hist = [r('2026-12', 500, 'PENDING'), r('2026-11', 1000, 'PAID'), r('2026-01', 200, 'PAID'), r('2025-12', 9999, 'PAID')];
-    expect(paidLast12(hist, '2026-12', '2026-01')).toEqual({ cents: 1200, months: 2, detail: 'em 2 meses' });
-    expect(paidLast12([], '2026-12', '2026-01').detail).toBe('nenhum mês repassado');
+    // 51 semanas atrás ainda está na janela de 12 meses; 53 já não.
+    const hist = [r(0, 500, 'PENDING'), r(1, 1000, 'PAID'), r(51, 200, 'PAID'), r(53, 9999, 'PAID')];
+    expect(paidLast12(hist, '2026-12-16')).toEqual({ cents: 1200, count: 2, detail: 'em 2 repasses' });
+    expect(paidLast12([], '2026-12-16').detail).toBe('nenhum repasse realizado');
     expect(feeKpi('PERCENT', 1500)).toEqual({ value: '15%', detail: 'do aluguel recebido' });
     expect(feeKpi('FIXED_PER_CAR_PER_MONTH', 35000)).toEqual({ value: 'R$\u00a0350,00', detail: 'por carro, por mês' });
     expect(feeKpi(null, null).value).toBe('—');
@@ -132,25 +134,7 @@ describe('owners-view', () => {
     expect(rentedNowLabel([])).toBe('nenhum alugado agora');
   });
 
-  it('payoutTotals soma os carros do mês', () => {
-    const car = { rentCents: 1000, rentPayments: 2, expensesCents: 100, ownerFinesCents: 50, feeCents: 150 } as CarPayout;
-    expect(payoutTotals([car, car])).toEqual({ rentCents: 2000, rentPayments: 4, costsCents: 300, finesCents: 100, feeCents: 300 });
-  });
-
-  it('rentDetail, feeLine e fineLine escrevem as linhas do repasse do mês', () => {
-    const car = {
-      rentCents: 260000,
-      rentPayments: 4,
-      feeType: 'PERCENT',
-      feeValue: 1500,
-      feeCents: 39000,
-    } as CarPayout;
-    expect(rentDetail(car)).toBe('4 pagamentos de R$\u00a0650,00');
-    expect(rentDetail({ ...car, rentCents: 0, rentPayments: 0 })).toBe('Nenhum no mês');
-    expect(rentDetail({ ...car, rentCents: 100, rentPayments: 3 })).toBe('3 pagamentos');
-    expect(feeLine(car)).toBe('15% de R$\u00a02.600,00');
-    expect(feeLine({ ...car, feeType: 'FIXED_PER_CAR_PER_MONTH', feeValue: 35000 })).toBe('Valor fixo por carro');
-
+  it('fineLine escreve quem paga a multa', () => {
     const driverFine: PayoutFine = {
       description: 'excesso de velocidade',
       date: '2026-12-14',

@@ -99,15 +99,15 @@
             class="enter-up"
             [style.--stagger-i]="i + 1"
             [car]="c"
-            [frequency]="s.period.frequency"
             [locked]="locked()"
+            [settledLater]="settledLater()"
             [showTotal]="s.cars.length > 1"
             (add)="addReimbursement($event)"
             (edit)="editReimbursement($event)"
             (remove)="deleting.set($event)"
           />
         } @empty {
-          <div class="statement-block rounded-2xl bg-surface p-6 text-center text-sm text-fg-muted">Nenhum carro deste proprietário no período.</div>
+          <div class="statement-block rounded-2xl bg-surface p-6 text-center text-sm text-fg-muted" [attr.data-settled-later]="settledLater() ? '' : null">{{ settledLater() ? 'Itens incluídos em repasse posterior.' : 'Nenhum carro deste proprietário no período.' }}</div>
         }
 
         <app-statement-summary

@@ -23,11 +23,11 @@
           app-kpi-card
           data-kpi="month"
           variant="primary"
-          label="Repasse deste mês"
+          [label]="currentLabel()"
           [link]="['/proprietarios', d.owner.id, 'repasse']"
           [value]="monthValue()"
           [detail]="monthDetail()"
-          [ariaLabel]="'Repasse deste mês: ' + monthValue() + ', ' + monthDetail() + '. Abrir o repasse do mês'"
+          [ariaLabel]="currentLabel() + ': ' + monthValue() + ', ' + monthDetail() + '. Abrir a prestação de contas'"
         ></div>
         <div
           app-kpi-card
@@ -93,20 +93,20 @@
             }
           </app-list-group>
 
-          <app-list-group heading="Repasses por mês">
-            @for (r of months(); track r.month) {
-              @let chip = payoutChip(r.status);
-              <a appListRow data-owner-month [routerLink]="['/proprietarios', d.owner.id, 'repasse']" [queryParams]="{ mes: r.month }">
+          <app-list-group heading="Repasses">
+            @for (r of periods(); track r.period.key) {
+              @let chip = periodChip(r.status);
+              <a appListRow data-owner-month [routerLink]="['/proprietarios', d.owner.id, 'repasse']" [queryParams]="{ periodo: r.period.key }">
                 <span class="t">
-                  <b>{{ monthTitle(r.month) }}</b>
-                  <small>{{ monthLine(r) }}</small>
+                  <b>{{ periodTitle(r.period) }}</b>
+                  <small>{{ periodLine(r) }}</small>
                 </span>
                 <span class="v tabular-nums">{{ money(r.totalCents) }}</span>
                 <app-status-chip [tone]="chip.tone" size="sm">{{ chip.label }}</app-status-chip>
                 <app-list-chevron />
               </a>
             } @empty {
-              <div appListRow><span class="t"><small>Nenhum mês ainda.</small></span></div>
+              <div appListRow><span class="t"><small>Nenhum repasse ainda.</small></span></div>
             }
           </app-list-group>
         </div>

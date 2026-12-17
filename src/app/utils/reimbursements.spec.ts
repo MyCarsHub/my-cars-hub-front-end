@@ -91,5 +91,9 @@ describe('marcar como repassado: validação', () => {
       'O dia do repasse não pode ser no futuro.',
     );
     expect(markPayoutErrors('627,80', '', TODAY).paidOn).toBe('Informe o dia do Pix.');
+    expect(markPayoutErrors('627,80', '2026-12-06', TODAY, '2026-12-07').paidOn).toContain(
+      'antes do início do período',
+    );
+    expect(markPayoutErrors('627,80', '2026-12-07', TODAY, '2026-12-07')).toEqual({});
   });
 });

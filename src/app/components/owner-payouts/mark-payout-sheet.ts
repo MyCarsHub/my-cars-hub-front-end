@@ -28,6 +28,7 @@ export function markPayoutErrors(
   amount: string,
   paidOn: string,
   today: string,
+  periodStart: string | null = null,
 ): { amount?: string; paidOn?: string } {
   const errors: { amount?: string; paidOn?: string } = {};
   const parsed = parsePtBrMoneyCents(amount);
@@ -35,6 +36,9 @@ export function markPayoutErrors(
   else if (parsed.scaled === null) errors.amount = 'Valor inválido. Use o formato 1.250,00.';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(paidOn)) errors.paidOn = 'Informe o dia do Pix.';
   else if (paidOn > today) errors.paidOn = 'O dia do repasse não pode ser no futuro.';
+  else if (periodStart && paidOn < periodStart) {
+    errors.paidOn = 'O dia do repasse não pode ser antes do início do período.';
+  }
   return errors;
 }
 
@@ -92,6 +96,7 @@ export function markPayoutErrors(
             type="date"
             data-mark-date
             [value]="paidOn()"
+            [min]="period().start"
             [max]="today"
             (input)="onDate($event)"
             [attr.aria-invalid]="!!shown().paidOn"
@@ -160,7 +165,7 @@ export class MarkPayoutSheet implements OnInit {
   protected readonly title = computed(() => periodTitle(this.period()));
   protected readonly total = computed(() => formatBRL(this.totalCents()));
   protected readonly errors = computed(() =>
-    markPayoutErrors(this.amount(), this.paidOn(), this.today),
+    markPayoutErrors(this.amount(), this.paidOn(), this.today, this.period().start),
   );
   protected readonly shown = computed(() => (this.submitted() ? this.errors() : {}));
 

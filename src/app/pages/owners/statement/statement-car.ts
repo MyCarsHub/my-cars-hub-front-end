@@ -6,10 +6,10 @@ import {
   ReimbursementList,
 } from '../../../components/owner-payouts/reimbursement-list';
 import { formatBRL } from '../../../types/dashboard.types';
-import { PayoutFine, PayoutFrequency, PayoutLine } from '../../../types/owner.types';
+import { PayoutFine, PayoutLine } from '../../../types/owner.types';
 import { ReimbursementLine, StatementCar } from '../../../types/owner-period.types';
 import { fineLine, fullDate, shortDate } from '../../../utils/owners-view';
-import { dueEvery, feeShort, frequencyNoun, rentWeekLabel } from '../../../utils/payout-periods';
+import { feeShort, rentalTerms, rentWeekLabel } from '../../../utils/payout-periods';
 
 interface DeductionRow {
   title: string;
@@ -27,7 +27,8 @@ function fineRow(f: PayoutFine): DeductionRow {
 }
 
 /**
- * Um carro no extrato, na ordem da prestação de contas: o carro e o aluguel, o aluguel da
+ * Um carro no extrato, na ordem da prestação de contas: o carro e o contrato (locatário, início,
+ * valor e vencimento), o aluguel da
  * semana menos a taxa (= a repassar), as despesas reembolsadas (+, sem taxa) e os descontos.
  * Lançamentos de períodos sem recebimento chegam aqui como "De períodos anteriores".
  */
@@ -50,30 +51,33 @@ function fineRow(f: PayoutFine): DeductionRow {
         }
       </header>
 
-      @if (firstRent(); as rent) {
-        <dl class="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-4 text-sm">
-          <div>
-            <dt class="text-fg-subtle">Início do aluguel</dt>
-            <dd class="mt-0.5 font-medium text-fg tabular-nums">{{ date(rent.rentalStartDate) }}</dd>
-          </div>
-          <div>
-            <dt class="text-fg-subtle">Aluguel por {{ noun() }}</dt>
-            <dd class="mt-0.5 font-medium text-fg tabular-nums">{{ money(rent.cents) }}</dd>
-          </div>
-          <div>
-            <dt class="text-fg-subtle">Vencimento</dt>
-            <dd class="mt-0.5 font-medium text-fg">{{ every(rent.dueDate) }}</dd>
-          </div>
-          <div>
-            <dt class="text-fg-subtle">Próximo vencimento</dt>
-            <dd class="mt-0.5 font-medium text-fg tabular-nums">{{ date(c.nextDueDate) }}</dd>
-          </div>
-        </dl>
+      @if (c.rentals.length > 0 || c.nextDueDate) {
+        <div class="flex flex-col gap-4">
+          @for (r of c.rentals; track r.rentalId) {
+            <dl class="grid grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,2fr)] gap-x-6 gap-y-4 text-sm" data-rental>
+              <div class="min-w-0">
+                <dt class="text-fg-subtle">Locatário</dt>
+                <dd class="mt-0.5 font-medium text-fg break-words" data-rental-driver>{{ r.driverName || 'Motorista removido' }}</dd>
+              </div>
+              <div>
+                <dt class="text-fg-subtle">Início</dt>
+                <dd class="mt-0.5 font-medium text-fg tabular-nums" data-rental-start>{{ date(r.startDate) }}</dd>
+              </div>
+              <div class="col-span-2 lg:col-span-1">
+                <dt class="text-fg-subtle">Aluguel</dt>
+                <dd class="mt-0.5 font-medium text-fg tabular-nums text-pretty" data-rental-terms>{{ terms(r) }}</dd>
+              </div>
+            </dl>
+          }
+          @if (c.nextDueDate) {
+            <p class="text-sm text-fg-soft">Próximo vencimento <span class="font-medium text-fg tabular-nums">{{ date(c.nextDueDate) }}</span></p>
+          }
+        </div>
       }
 
       <div class="flex flex-col gap-1">
         <h4 class="text-sm font-semibold text-fg mb-1">Aluguel</h4>
-        @for (r of c.rentLines; track $index) {
+        @for (r of rentNow(); track $index) {
           <div class="flex items-baseline justify-between gap-4 py-1" data-rent-line>
             <span class="min-w-0 text-sm text-fg-soft">
               Aluguel da {{ week(r) }}
@@ -82,7 +86,21 @@ function fineRow(f: PayoutFine): DeductionRow {
             <span class="text-sm font-medium text-fg tabular-nums whitespace-nowrap">{{ money(r.cents) }}</span>
           </div>
         } @empty {
-          <p class="text-sm text-fg-muted py-1">Nenhum aluguel recebido neste período.</p>
+          @if (rentCarried().length === 0) {
+            <p class="text-sm text-fg-muted py-1" [attr.data-settled-later]="settledLater() ? '' : null">{{ settledLater() ? 'Itens incluídos em repasse posterior.' : 'Nenhum aluguel recebido neste período.' }}</p>
+          }
+        }
+        @if (rentCarried().length > 0) {
+          <p class="mt-2 text-xs font-semibold uppercase tracking-[0.08em] text-fg-subtle">De períodos anteriores</p>
+          @for (r of rentCarried(); track $index) {
+            <div class="flex items-baseline justify-between gap-4 py-1" data-rent-line data-rent-carried>
+              <span class="min-w-0 text-sm text-fg-soft">
+                Aluguel da {{ week(r) }}
+                <span class="block text-xs text-fg-subtle">vencimento {{ short(r.dueDate) }}{{ r.paidDate ? ' · pago ' + short(r.paidDate) : '' }}</span>
+              </span>
+              <span class="text-sm font-medium text-fg tabular-nums whitespace-nowrap">{{ money(r.cents) }}</span>
+            </div>
+          }
         }
         <div class="flex items-baseline justify-between gap-4 py-1" data-fee-line>
           <span class="text-sm text-fg-soft">Taxa de administração ({{ fee() }})</span>
@@ -115,7 +133,7 @@ function fineRow(f: PayoutFine): DeductionRow {
         @if (current().length > 0) {
           <app-reimbursement-list class="-mx-3" [items]="current()" [locked]="locked()" (edit)="edit.emit($event)" (remove)="remove.emit($event)" />
         } @else if (carried().length === 0) {
-          <p class="text-sm text-fg-muted">Nenhuma despesa reembolsada neste período.</p>
+          <p class="text-sm text-fg-muted">{{ settledLater() ? 'Itens incluídos em repasse posterior.' : 'Nenhuma despesa reembolsada neste período.' }}</p>
         }
         @if (carried().length > 0) {
           <p class="mt-2 text-xs font-semibold uppercase tracking-[0.08em] text-fg-subtle">De períodos anteriores</p>
@@ -165,11 +183,12 @@ function fineRow(f: PayoutFine): DeductionRow {
 })
 export class StatementCarSection {
   readonly car = input.required<StatementCar>();
-  readonly frequency = input.required<PayoutFrequency>();
   /** Período repassado: reembolsos travados. */
   readonly locked = input(false);
   /** Com mais de um carro, cada um mostra o próprio total. */
   readonly showTotal = input(false);
+  /** Período passado, sem marca e vazio: os itens foram liquidados num repasse posterior. */
+  readonly settledLater = input(false);
   readonly add = output<string>();
   readonly edit = output<ReimbursementItem>();
   readonly remove = output<ReimbursementItem>();
@@ -178,8 +197,8 @@ export class StatementCarSection {
     const c = this.car();
     return [c.brand, c.model].filter(Boolean).join(' ') || 'Veículo';
   });
-  protected readonly firstRent = computed(() => this.car().rentLines[0] ?? null);
-  protected readonly noun = computed(() => frequencyNoun(this.frequency()));
+  protected readonly rentNow = computed(() => this.car().rentLines.filter((r) => !r.carried));
+  protected readonly rentCarried = computed(() => this.car().rentLines.filter((r) => r.carried));
   protected readonly fee = computed(() => feeShort(this.car().feeType, this.car().feeValue));
   protected readonly current = computed(() => this.items(this.car().reimbursements));
   protected readonly carried = computed(() => this.items(this.car().carriedReimbursements));
@@ -214,9 +233,6 @@ export class StatementCarSection {
     return shortDate(iso);
   }
 
-  protected every(dueDate: string): string {
-    return dueEvery(this.frequency(), dueDate);
-  }
-
   protected readonly week = rentWeekLabel;
+  protected readonly terms = rentalTerms;
 }

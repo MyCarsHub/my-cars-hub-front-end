@@ -8,6 +8,7 @@ import { MockInstance, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LayoutStore } from '../../components/core/layouts/layout.store';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
+import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
 import { OwnersService } from '../../services/owners.service';
 import { Owner, OwnerPayoutSummary } from '../../types/owner.types';
 import { OwnersList } from './owners-list';
@@ -72,10 +73,10 @@ describe('OwnersList', () => {
                 owner('m', 'Marta Souza', 2),
                 owner('s', 'Sérgio Matos', 0, false),
               ]),
-            summary,
             remove: vi.fn().mockReturnValue(of(void 0)),
           },
         },
+        { provide: OwnerPayoutPeriodsService, useValue: { month: summary } },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
     });
@@ -192,7 +193,7 @@ describe('OwnersList', () => {
     select.value = previous;
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
-    expect(summary).toHaveBeenLastCalledWith(previous);
+    expect(summary).toHaveBeenLastCalledWith(previous, ['MONTHLY'], expect.any(String));
   });
 
   it('link antigo da aba Repasses cai nesta página e limpa o ?aba do endereço', () => {

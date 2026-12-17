@@ -23,6 +23,8 @@ export interface PeriodOwnerRow {
   totalCents: number;
   status: PeriodStatus;
   paidOn: string | null;
+  /** Quando o repasse foi marcado no sistema (`paidOn` é o dia do Pix). */
+  markedAt: string | null;
 }
 
 export interface PeriodSummary {
@@ -43,6 +45,23 @@ export interface StatementRentLine {
   cents: number;
   rentalStartDate: string | null;
   weekNumber: number;
+  /** Recebido num período anterior que não foi repassado: entra neste. */
+  carried: boolean;
+}
+
+export type RentalBillingFrequency = 'DAILY' | 'WEEKLY' | 'MONTHLY';
+
+/** Um aluguel do carro no período: locatário, início, valor por ciclo e o dia do vencimento. */
+export interface StatementRental {
+  rentalId: string;
+  driverId: string | null;
+  driverName: string | null;
+  startDate: string;
+  endDate: string | null;
+  billingFrequency: RentalBillingFrequency;
+  periodRateCents: number;
+  /** `MONDAY`…`SUNDAY`, só no semanal. */
+  dueWeekday: string | null;
 }
 
 export type ReimbursementKind = 'TOLL' | 'FUEL' | 'WASH' | 'PARKING' | 'OTHER';
@@ -66,6 +85,8 @@ export interface StatementCar {
   model: string | null;
   status: 'RECEIVED' | 'NOT_RECEIVED';
   rentLines: StatementRentLine[];
+  /** Os aluguéis do carro no período (Locatário, Início, valor e vencimento). */
+  rentals: StatementRental[];
   rentCents: number;
   feeType: string | null;
   feeValue: number | null;

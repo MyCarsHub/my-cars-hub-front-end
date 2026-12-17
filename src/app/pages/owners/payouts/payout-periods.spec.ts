@@ -10,7 +10,7 @@ import { OwnerPayoutPeriodsService } from '../../../services/owner-payout-period
 import { OwnersService } from '../../../services/owners.service';
 import { Owner, PayoutFrequency } from '../../../types/owner.types';
 import { PayoutPeriodRef, PeriodSummary } from '../../../types/owner-period.types';
-import { addDays } from '../../../utils/payout-periods';
+import { periodContaining, periodFromKey } from '../../../utils/payout-periods';
 import { PayoutPeriods } from './payout-periods';
 
 function owner(id: string, name: string, freq: PayoutFrequency | null): Owner {
@@ -34,8 +34,7 @@ function owner(id: string, name: string, freq: PayoutFrequency | null): Owner {
 }
 
 function summaryFor(frequency: PayoutFrequency, period: string | null): PeriodSummary {
-  const start = period ?? '2026-12-14';
-  const p: PayoutPeriodRef = { key: start, frequency, start, end: addDays(start, 6) };
+  const p: PayoutPeriodRef = period ? periodFromKey(frequency, period) : periodContaining(frequency, '2026-12-14');
   return {
     period: p,
     pendingCents: 62780,
@@ -44,8 +43,8 @@ function summaryFor(frequency: PayoutFrequency, period: string | null): PeriodSu
     paidCount: 1,
     ownerCount: 2,
     owners: [
-      { ownerId: 'o1', ownerName: 'José Antônio', period: p, carCount: 1, totalCents: 62780, status: 'PENDING', paidOn: null },
-      { ownerId: 'o2', ownerName: 'Maria Lima', period: p, carCount: 2, totalCents: 50000, status: 'PAID', paidOn: '2026-12-15' },
+      { ownerId: 'o1', ownerName: 'José Antônio', period: p, carCount: 1, totalCents: 62780, status: 'PENDING', paidOn: null, markedAt: null },
+      { ownerId: 'o2', ownerName: 'Maria Lima', period: p, carCount: 2, totalCents: 50000, status: 'PAID', paidOn: '2026-12-15', markedAt: '2026-12-15T09:00:00' },
     ],
   };
 }

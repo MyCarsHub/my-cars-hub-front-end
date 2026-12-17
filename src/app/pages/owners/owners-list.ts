@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { switchMap } from 'rxjs';
 
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
@@ -9,10 +9,12 @@ import { PageCard } from '../../components/core/page-card/page-card';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
+import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
 import { OwnersService } from '../../services/owners.service';
 import { Owner, OwnerPayoutSummary } from '../../types/owner.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { monthTitle, shiftMonth } from '../../utils/expenses-view';
+import { ownerFrequency } from '../../utils/payout-periods';
 import {
   OwnerRow,
   PayoutFilter,
@@ -55,13 +57,15 @@ function payoutRank(r: OwnerRow): number {
 })
 export class OwnersList implements OnInit {
   private readonly ownersService = inject(OwnersService);
+  private readonly periodsService = inject(OwnerPayoutPeriodsService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   protected readonly isMobile = inject(LayoutStore).isMobile;
 
-  protected readonly currentMonth = todayInBusinessTz().slice(0, 7);
+  private readonly today = todayInBusinessTz();
+  protected readonly currentMonth = this.today.slice(0, 7);
   /** O mês corrente e os 11 anteriores, como o seletor do canvas. */
   protected readonly monthOptions = Array.from({ length: 12 }, (_, i) => {
     const key = shiftMonth(this.currentMonth, -i);
@@ -85,6 +89,8 @@ export class OwnersList implements OnInit {
   protected readonly deleting = signal<Owner | null>(null);
   protected readonly deletingBusy = signal(false);
 
+  /** As frequências de repasse dos proprietários: o mês soma os períodos de cada uma. */
+  private readonly frequencies = computed(() => [...new Set(this.owners().map(ownerFrequency))]);
   protected readonly monthLower = computed(() => monthWord(this.month()));
   /** O resumo do mês escolhido falhou: os números saem do esqueleto e o erro aparece. */
   protected readonly summaryFailed = signal(false);
@@ -138,23 +144,29 @@ export class OwnersList implements OnInit {
     this.error.set(null);
     this.summaryFailed.set(false);
     const month = this.month();
-    forkJoin({
-      owners: this.ownersService.list(),
-      summary: this.ownersService.summary(month),
-    }).subscribe({
-      next: ({ owners, summary }) => {
-        this.owners.set(owners);
-        if (month === this.month()) this.summary.set(summary);
-        this.loaded.set(true);
-        this.loading.set(false);
-      },
-      error: (err: unknown) => {
-        this.apiErrors.claim(err);
-        this.loading.set(false);
-        if (month === this.month()) this.summaryFailed.set(true);
-        this.error.set(this.apiErrors.messageFor(err, 'Não foi possível carregar os proprietários.'));
-      },
-    });
+    this.ownersService
+      .list()
+      .pipe(
+        switchMap((owners) => {
+          this.owners.set(owners);
+          return this.periodsService.month(month, this.frequencies(), this.today);
+        }),
+      )
+      .subscribe({
+        next: (summary) => {
+          if (month === this.month()) this.summary.set(summary);
+          this.loaded.set(true);
+          this.loading.set(false);
+        },
+        error: (err: unknown) => {
+          this.apiErrors.claim(err);
+          this.loading.set(false);
+          if (month === this.month()) this.summaryFailed.set(true);
+          this.error.set(
+            this.apiErrors.messageFor(err, 'Não foi possível carregar os proprietários.'),
+          );
+        },
+      });
   }
 
   protected pickMonth(event: Event): void {
@@ -163,7 +175,7 @@ export class OwnersList implements OnInit {
     this.summary.set(null);
     this.summaryFailed.set(false);
     this.error.set(null);
-    this.ownersService.summary(month).subscribe({
+    this.periodsService.month(month, this.frequencies(), this.today).subscribe({
       next: (s) => {
         if (month === this.month()) this.summary.set(s);
       },

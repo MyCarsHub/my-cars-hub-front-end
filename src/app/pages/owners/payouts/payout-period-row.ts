@@ -78,6 +78,7 @@ export class PayoutPeriodRowItem {
     const parts = [carCountLabel(r.carCount)];
     if (r.period.start !== this.pageStart()) parts.push(`período parcial, ${periodRange(r.period)}`);
     if (r.status === 'PAID' && r.paidOn) parts.push(`Pix em ${dayMonth(r.paidOn)}`);
+    else if (r.status === 'PAID' && r.markedAt) parts.push(`marcado em ${dayMonth(r.markedAt)}`);
     if (r.status === 'NOT_RECEIVED') parts.push('nada recebido');
     return parts.join(' · ');
   });

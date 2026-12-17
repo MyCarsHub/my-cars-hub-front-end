@@ -5,6 +5,7 @@ import {
   PeriodStatement,
   PeriodStatus,
   StatementRentLine,
+  StatementRental,
 } from '../types/owner-period.types';
 import { monthTitle } from './expenses-view';
 import { percentText } from './owners-view';
@@ -270,4 +271,45 @@ export function statementFileName(s: PeriodStatement): string {
     .replace(/^_|_$/g, '');
   const range = periodRange(s.period).replace(/\//g, '-').replace(/ /g, '_');
   return `Prestacao_Contas_${name}_${range}`;
+}
+
+const BILLING_NOUN: Record<StatementRental['billingFrequency'], string> = {
+  DAILY: 'dia',
+  WEEKLY: 'semana',
+  MONTHLY: 'mês',
+};
+
+const DUE_WEEKDAY: Record<string, string> = {
+  MONDAY: 'às segundas',
+  TUESDAY: 'às terças',
+  WEDNESDAY: 'às quartas',
+  THURSDAY: 'às quintas',
+  FRIDAY: 'às sextas',
+  SATURDAY: 'aos sábados',
+  SUNDAY: 'aos domingos',
+};
+
+/** Como na prestação de contas: "R$ 650,00 por semana (vencimento às segundas)". */
+export function rentalTerms(r: Pick<StatementRental, 'billingFrequency' | 'periodRateCents' | 'dueWeekday'>): string {
+  const base = `${formatBRL(r.periodRateCents)} por ${BILLING_NOUN[r.billingFrequency] ?? 'período'}`;
+  const due = r.dueWeekday ? DUE_WEEKDAY[r.dueWeekday] : null;
+  return due ? `${base} (vencimento ${due})` : base;
+}
+
+/**
+ * Período que já terminou, não foi marcado e chegou vazio: os itens dele entraram num
+ * repasse posterior (o back os liquida na marca seguinte). Mostra isso no lugar do vazio.
+ */
+export function settledLater(s: PeriodStatement, today: string): boolean {
+  if (s.status === 'PAID' || s.period.end >= today) return false;
+  return s.cars.every(
+    (c) =>
+      c.rentLines.length === 0 &&
+      c.reimbursements.length === 0 &&
+      c.carriedReimbursements.length === 0 &&
+      c.expenses.length === 0 &&
+      c.carriedExpenses.length === 0 &&
+      c.fines.length === 0 &&
+      c.carriedFines.length === 0,
+  );
 }

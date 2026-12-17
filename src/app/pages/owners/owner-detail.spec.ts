@@ -6,13 +6,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
+import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
 import { OwnersService } from '../../services/owners.service';
-import { OwnerDetail as Detail, OwnerPayoutRow } from '../../types/owner.types';
+import { OwnerDetail as Detail } from '../../types/owner.types';
+import { PeriodOwnerRow } from '../../types/owner-period.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
-import { shiftMonth } from '../../utils/expenses-view';
+import { periodContaining, shiftPeriod } from '../../utils/payout-periods';
 import { OwnerDetail } from './owner-detail';
 
-const MONTH = todayInBusinessTz().slice(0, 7);
+const NOW = periodContaining('MONTHLY', todayInBusinessTz());
 
 const DETAIL: Detail = {
   owner: {
@@ -38,17 +40,20 @@ const DETAIL: Detail = {
   ],
 };
 
-const row = (month: string, totalCents: number, status: 'PENDING' | 'PAID'): OwnerPayoutRow => ({
-  ownerId: 'o1', ownerName: 'Antônio Ribeiro', month, carCount: 2, totalCents, status,
-  paidAt: status === 'PAID' ? `${month}-05T10:00:00` : null,
-});
+const row = (back: number, totalCents: number, status: 'PENDING' | 'PAID'): PeriodOwnerRow => {
+  const period = shiftPeriod(NOW, -back);
+  return {
+    ownerId: 'o1', ownerName: 'Antônio Ribeiro', period, carCount: 2, totalCents, status,
+    paidOn: status === 'PAID' ? period.end : null, markedAt: null,
+  };
+};
 
-const HISTORY: OwnerPayoutRow[] = [
-  row(MONTH, 486577, 'PENDING'),
-  row(shiftMonth(MONTH, -1), 512040, 'PAID'),
-  row(shiftMonth(MONTH, -11), 100000, 'PAID'),
+const HISTORY: PeriodOwnerRow[] = [
+  row(0, 486577, 'PENDING'),
+  row(1, 512040, 'PAID'),
+  row(11, 100000, 'PAID'),
   // Fora da janela de 12 meses: não entra na soma.
-  row(shiftMonth(MONTH, -12), 999900, 'PAID'),
+  row(13, 999900, 'PAID'),
 ];
 
 describe('OwnerDetail', () => {
@@ -66,7 +71,11 @@ describe('OwnerDetail', () => {
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'o1' }) } } },
         {
           provide: OwnersService,
-          useValue: { get: () => of(detail), history: () => of(HISTORY), remove },
+          useValue: { get: () => of(detail), remove },
+        },
+        {
+          provide: OwnerPayoutPeriodsService,
+          useValue: { periods: () => of(HISTORY) },
         },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
@@ -86,16 +95,17 @@ describe('OwnerDetail', () => {
     const { el } = setup();
     expect(el.querySelector('app-painted-card')).toBeNull();
     expect(kpi(el, 'month')).toContain('R$ 4.865,77');
-    expect(kpi(el, 'month')).toContain('a repassar em');
+    expect(kpi(el, 'month')).toContain('Repasse deste mês');
+    expect(kpi(el, 'month')).toContain('a repassar');
     expect(kpi(el, 'cars')).toContain('2');
     expect(kpi(el, 'cars')).toContain('1 alugado agora');
     expect(kpi(el, 'paid12')).toContain('R$ 6.120,40');
-    expect(kpi(el, 'paid12')).toContain('em 2 meses');
+    expect(kpi(el, 'paid12')).toContain('em 2 repasses');
     expect(kpi(el, 'fee')).toContain('15%');
     expect(kpi(el, 'fee')).toContain('do aluguel recebido');
   });
 
-  it('o número do mês abre o repasse do mês', () => {
+  it('o número do período abre a prestação de contas', () => {
     const { el } = setup();
     const card = el.querySelector('[data-kpi="month"]') as HTMLElement;
     expect(card.getAttribute('role')).toBe('link');
@@ -111,7 +121,10 @@ describe('OwnerDetail', () => {
     expect(text(el)).toContain('Carros dele (2)');
     expect(text(el)).toContain('Alugado');
     expect(text(el)).toContain('Disponível');
-    expect(el.querySelectorAll('[data-owner-month]').length).toBe(4);
+    const periods = el.querySelectorAll('[data-owner-month]');
+    expect(periods.length).toBe(4);
+    expect(periods[0].getAttribute('href')).toContain(`periodo=${NOW.key}`);
+    expect(text(periods[1])).toContain('Pix em');
   });
 
   it('não deixa excluir quem ainda tem carros', () => {
