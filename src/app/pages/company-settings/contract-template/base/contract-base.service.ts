@@ -11,6 +11,7 @@ import {
   ContractBase,
   ContractBaseSaveRequest,
 } from './contract-base.types';
+import { draftNoticeOf } from './contract-base-notice';
 
 const BASE = `${environment.apiUrl}/settings/contract-template/base`;
 
@@ -29,6 +30,8 @@ export class ContractBaseService {
   readonly availability = signal<BaseAvailability>('unknown');
   readonly base = signal<ContractBase | null>(null);
   readonly enabled = computed(() => this.availability() === 'on');
+  /** Selo da folha: minuta de três partes, rascunho comum ou nenhum (texto revisado). */
+  readonly draftNotice = computed(() => draftNoticeOf(this.base()));
   private generation = 0;
 
   constructor() {
