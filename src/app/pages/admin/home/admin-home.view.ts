@@ -52,10 +52,17 @@ export function adminMonthToDate(today: string = todayInBusinessTz()): AdminHome
   return { from: `${today.slice(0, 7)}-01`, to: today };
 }
 
-/** Legenda do "MRR real" com número, a mesma no Painel e em Custos. */
+/**
+ * Legenda do "MRR real" com número, a mesma no Painel e em Custos. O MRR real é o que a próxima
+ * fatura cobra: desconto de cupom que acaba antes dela não conta (`endingDiscountCompanies`).
+ */
 export function mrrRealCaption(kpi: HomeKpi): string {
   const without = kpi.parts['withoutChargedAmount'] ?? 0;
-  return without ? `cobrado de fato; ${without} pelo preço de tabela` : 'cobrado de fato, com cupons';
+  const ending = kpi.parts['endingDiscountCompanies'] ?? 0;
+  const notes: string[] = [];
+  if (ending) notes.push(`${ending} sem o desconto que acaba`);
+  if (without) notes.push(`${without} pelo preço de tabela`);
+  return notes.length ? `próxima fatura; ${notes.join('; ')}` : 'próxima fatura, com os cupons que continuam';
 }
 
 
