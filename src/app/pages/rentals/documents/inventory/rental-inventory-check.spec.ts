@@ -114,12 +114,13 @@ describe('RentalInventoryCheck', () => {
     );
     const block = host.querySelector('[data-inventory-missing]')!;
     expect(block.textContent).toContain('Faltando na devolução');
-    expect(block.textContent).toContain('por Bruno');
+    expect(block.textContent).not.toContain('por Bruno');
+    expect(host.querySelector('[data-inventory-check-state]')!.textContent).toContain('por Bruno');
     const problems = Array.from(block.querySelectorAll('[data-inventory-problem]')).map(words);
     expect(problems).toEqual([
-      'Macaco Saiu com 1, não voltou. Faltando',
-      'Chave reserva Saiu com 2, voltou com 1 (faltam 1). Faltou unidade',
-      'Tapetes Voltou avariado: rasgado Voltou avariado',
+      'Macaco Faltando Saiu com 1, não voltou.',
+      'Chave reserva Faltou unidade Saiu com 2, voltou com 1 (faltam 1).',
+      'Tapetes Voltou avariado Voltou avariado: rasgado',
     ]);
     expect(block.textContent).toContain('1 item não foi conferido');
   });

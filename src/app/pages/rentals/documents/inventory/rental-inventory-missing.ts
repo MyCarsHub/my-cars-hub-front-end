@@ -10,7 +10,6 @@ import { RentalInventoryDiff } from '../../../../types/inventory.types';
 import {
   diffLineDetail,
   inventoryChangeChip,
-  inventoryStamp,
   isInventoryProblem,
 } from '../../../../utils/inventory-view';
 
@@ -25,22 +24,21 @@ import {
   template: `
     @if (diff(); as d) {
       @if (d.returnConfirmedAt) {
-        <section class="flex flex-col gap-3" aria-labelledby="inv-missing-title" data-inventory-missing>
-          <div class="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 id="inv-missing-title" class="m-0 text-base font-semibold text-fg">Faltando na devolução</h3>
-            <span class="text-sm text-fg-subtle tabular-nums">{{ confirmedLine() }}</span>
-          </div>
+        <section class="mt-3 flex flex-col gap-3" aria-labelledby="inv-missing-title" data-inventory-missing>
+          <!-- Quem conferiu e quando já está na linha de cima («Confirmados em … por …»). -->
+          <h3 id="inv-missing-title" class="m-0 text-base font-semibold text-fg">Faltando na devolução</h3>
           @if (problems().length === 0) {
             <p class="m-0 text-base text-fg-soft" data-inventory-complete>Todos os itens voltaram como saíram.</p>
           } @else {
             <ul class="m-0 list-none p-0 flex flex-col gap-4">
               @for (p of problems(); track p.itemId) {
-                <li class="flex items-start justify-between gap-3" data-inventory-problem>
-                  <span class="min-w-0">
-                    <span class="block text-base font-semibold text-fg">{{ p.itemName }}</span>
-                    <span class="block text-sm text-fg-soft text-pretty tabular-nums">{{ p.detail }}</span>
+                <li class="flex flex-col gap-1" data-inventory-problem>
+                  <!-- Chip ao lado do nome: o detalhe usa a largura toda em vez de quebrar ao lado dele. -->
+                  <span class="flex items-center justify-between gap-3">
+                    <span class="min-w-0 text-base font-semibold text-fg">{{ p.itemName }}</span>
+                    <app-status-chip size="sm" [tone]="p.chip.tone">{{ p.chip.label }}</app-status-chip>
                   </span>
-                  <app-status-chip size="sm" [tone]="p.chip.tone">{{ p.chip.label }}</app-status-chip>
+                  <span class="text-sm text-fg-soft text-pretty tabular-nums">{{ p.detail }}</span>
                 </li>
               }
             </ul>
@@ -71,10 +69,4 @@ export class RentalInventoryMissing {
   protected readonly unchecked = computed(
     () => (this.diff()?.lines ?? []).filter((l) => l.change === 'NOT_CHECKED').length,
   );
-  protected readonly confirmedLine = computed(() => {
-    const d = this.diff();
-    if (!d?.returnConfirmedAt) return '';
-    const who = d.returnConfirmedByName ? ` por ${d.returnConfirmedByName}` : '';
-    return `Conferida em ${inventoryStamp(d.returnConfirmedAt)}${who}`;
-  });
 }

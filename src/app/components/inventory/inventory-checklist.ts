@@ -95,7 +95,7 @@ export const INVENTORY_MAX_PHOTOS = 5;
                         class="size-16 rounded-xl object-cover outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10" />
                     } @else {
                       <span class="flex size-16 items-center justify-center rounded-xl bg-placeholder-fill px-1 text-center text-xs text-fg-subtle"
-                        data-inventory-photo-missing>Foto indisponível</span>
+                        data-inventory-photo-missing>Sem prévia</span>
                     }
                     <button type="button" data-inventory-photo-remove
                       class="absolute -right-2 -top-2 inline-flex size-7 items-center justify-center rounded-full bg-fg-strong text-surface text-sm font-semibold

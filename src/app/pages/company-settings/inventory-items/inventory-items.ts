@@ -70,7 +70,7 @@ const MENU_ITEM = 'w-full text-left text-base px-4 py-3 text-fg-soft hover:bg-ca
         } @else {
           <app-list-group [heading]="activeHeading()">
             @for (item of active(); track item.id) {
-              <div appListRow inset data-item-row>
+              <div appListRow data-item-row>
                 <span class="t">
                   <b>{{ item.name }}</b>
                   <small class="tabular-nums">{{ quantityLabel(item) }}</small>
@@ -81,14 +81,14 @@ const MENU_ITEM = 'w-full text-left text-base px-4 py-3 text-fg-soft hover:bg-ca
                 </app-actions-menu>
               </div>
             } @empty {
-              <div appListRow inset><span class="t"><small>Nenhum item ligado.</small></span></div>
+              <div appListRow><span class="t"><small>Nenhum item ligado.</small></span></div>
             }
           </app-list-group>
 
           @if (inactive().length > 0) {
             <app-list-group heading="Desligados">
               @for (item of inactive(); track item.id) {
-                <div appListRow inset data-item-row-off>
+                <div appListRow data-item-row-off>
                   <span class="t">
                     <b>{{ item.name }}</b>
                     <small>Fora das conferências novas</small>
