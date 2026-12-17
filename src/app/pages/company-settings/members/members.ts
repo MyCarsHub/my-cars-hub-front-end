@@ -29,7 +29,6 @@ import { ConfirmDialog } from '../../../components/core/confirm-dialog/confirm-d
 import { LayoutStore } from '../../../components/core/layouts/layout.store';
 import { PageCard } from '../../../components/core/page-card/page-card';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
-import { OwnerInviteShortcut } from '../../../components/owners/owner-invite-shortcut';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { CompanyMembersService } from '../../../services/company-members.service';
 import { InviteShareService } from '../../../services/invite-share.service';
@@ -108,7 +107,6 @@ export const MEMBERS_AUTO_REFRESH_MS = 15_000;
     RowActionsSheet,
     InviteSheet,
     InviteLinkSheet,
-    OwnerInviteShortcut,
   ],
   templateUrl: './members.html',
 })

@@ -5,7 +5,7 @@ import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
 import { LayoutStore } from '../core/layouts/layout.store';
 import { PageCard } from '../core/page-card/page-card';
 import { SessionService } from '../../services/session.service';
-import { OWNER_INVITE_PARAM } from '../../utils/owner-access-view';
+import { navigateToOwnerInvite } from '../../utils/owner-access-view';
 import { OwnerInvitePicker } from './owner-invite-picker';
 
 /** Os mesmos papéis que veem Proprietários no menu (`sidebar.ts`) e na rota (`roleGuard`). */
@@ -97,8 +97,6 @@ export class OwnerInviteShortcut {
   protected readonly open = signal(false);
 
   protected pick(ownerId: string): void {
-    void this.router.navigate(['/proprietarios', ownerId], {
-      queryParams: { [OWNER_INVITE_PARAM]: 1 },
-    });
+    void navigateToOwnerInvite(this.router, ownerId);
   }
 }

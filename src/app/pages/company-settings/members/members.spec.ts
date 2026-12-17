@@ -13,6 +13,8 @@ import { ApiErrorService } from '../../../services/api-error.service';
 import { CompanyMembersService } from '../../../services/company-members.service';
 import { InvitesService } from '../../../services/invites.service';
 import { NotificationService } from '../../../services/notification.service';
+import { OwnerAccessService } from '../../../services/owner-access.service';
+import { OwnersService } from '../../../services/owners.service';
 import { SessionService } from '../../../services/session.service';
 import type { CompanyMemberResponse } from '../../../types/company-member.types';
 import type { InvitableDriver, InviteResponse } from '../../../types/invite.types';
@@ -190,7 +192,18 @@ describe('CompanyMembers — pessoas da empresa', () => {
         provideRouter([{ path: DRIVER_CREATE_ROUTE.slice(1), component: DriverCreateStub }]),
         provideNoopAnimations(),
         ApiErrorService,
-        { provide: LayoutStore, useValue: { isMobile, selectedTenant: signal({}) } },
+        { provide: LayoutStore, useValue: { isMobile } },
+        // The Proprietário step of the invite sheet lists the owners with their access state.
+        {
+          provide: OwnersService,
+          useValue: {
+            list: () =>
+              of([
+                { id: 'ow1', fullName: 'Antônio Ribeiro', cpfMasked: '***.***.**4-56', cnpjMasked: null },
+              ]),
+          },
+        },
+        { provide: OwnerAccessService, useValue: { status: () => of({ state: 'NONE' }) } },
         {
           provide: CompanyMembersService,
           useValue: {
@@ -2053,17 +2066,52 @@ describe('CompanyMembers — pessoas da empresa', () => {
     expect(sheet(f)?.querySelector('[data-role-option="MANAGER"]')).not.toBeNull();
   });
 
-  describe('atalho "Convidar proprietário"', () => {
-    it.each(['OWNER', 'MANAGER'])('aparece para %s, depois da lista', (role) => {
-      const f = render(role);
-      const shortcut = host(f).querySelector('[data-owner-invite-shortcut]');
-      expect(shortcut).not.toBeNull();
-      expect(shortcut?.textContent).toContain('O dono do carro acompanha os carros dele, repasses e multas.');
+  describe('Proprietário no diálogo "Quem você quer convidar?"', () => {
+    it.each(['OWNER', 'MANAGER'])(
+      '%s vê três opções: Gerenciador, Motorista e Proprietário',
+      (role) => {
+        const f = render(role);
+        const s = openInvite(f);
+        const options = Array.from(s.querySelectorAll('[data-role-option]')).map((o) =>
+          o.getAttribute('data-role-option'),
+        );
+        expect(options).toEqual(['MANAGER', 'DRIVER', 'VEHICLE_OWNER']);
+        const ownerOption = s.querySelector('[data-role-option="VEHICLE_OWNER"]');
+        expect(ownerOption?.textContent).toContain('Proprietário');
+        expect(ownerOption?.textContent).toContain('Acompanha os carros dele, repasses e multas.');
+      },
+    );
+
+    it('Membros não tem outra entrada de proprietário: o diálogo é o único caminho', () => {
+      const f = render('OWNER');
+      expect(host(f).querySelector('[data-owner-invite-shortcut]')).toBeNull();
     });
 
-    it.each(['DRIVER', null])('fica escondido para %s', (role) => {
-      const f = render(role);
-      expect(host(f).querySelector('[data-owner-invite-shortcut]')).toBeNull();
+    it('escolher Proprietário abre a lista de proprietários, e tocar um leva ao convite dele', () => {
+      const f = render('OWNER');
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const s = openInvite(f);
+      s.querySelector<HTMLButtonElement>('[data-role-option="VEHICLE_OWNER"]')?.click();
+      f.detectChanges();
+      expect(sheet(f)?.querySelector('h2')?.textContent).toContain('Convidar proprietário');
+      expect(sheet(f)?.querySelector('[data-owner-picker]')).not.toBeNull();
+      expect(sheet(f)?.querySelector('[data-owner-picker-state]')?.textContent?.trim()).toBe(
+        'Sem acesso',
+      );
+
+      sheet(f)?.querySelector<HTMLButtonElement>('[data-owner-id="ow1"]')?.click();
+      expect(navigate).toHaveBeenCalledWith(['/proprietarios', 'ow1'], {
+        queryParams: { convidar: 1 },
+      });
+    });
+
+    it('Voltar sai da lista de proprietários e volta às três opções', () => {
+      const f = render('MANAGER', { roster: [owner, { ...manager, userId: ME }] });
+      openInvite(f).querySelector<HTMLButtonElement>('[data-role-option="VEHICLE_OWNER"]')?.click();
+      f.detectChanges();
+      sheet(f)?.querySelector<HTMLButtonElement>('button[aria-label="Voltar"]')?.click();
+      f.detectChanges();
+      expect(sheet(f)?.querySelectorAll('[data-role-option]')).toHaveLength(3);
     });
   });
 });

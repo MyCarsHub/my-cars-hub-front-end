@@ -1,3 +1,5 @@
+import { Router } from '@angular/router';
+
 import { StatusChipTone } from '../components/core/status-chip/status-chip';
 import { OwnerAccessState } from '../types/owner-access.types';
 
@@ -15,3 +17,10 @@ export const OWNER_ACCESS_CHIP: Readonly<
 
 /** Query param que abre o convite no detalhe do proprietário (`/proprietarios/:id?convidar=1`). */
 export const OWNER_INVITE_PARAM = 'convidar';
+
+/** Leva ao detalhe do proprietário com o convite aberto: o destino do atalho e do diálogo. */
+export function navigateToOwnerInvite(router: Router, ownerId: string): Promise<boolean> {
+  return router.navigate(['/proprietarios', ownerId], {
+    queryParams: { [OWNER_INVITE_PARAM]: 1 },
+  });
+}

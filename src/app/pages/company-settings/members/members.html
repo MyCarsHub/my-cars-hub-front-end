@@ -220,8 +220,6 @@
         </app-page-card>
       }
 
-      <!-- O proprietário é convidado no detalhe dele; o atalho escolhe quem e leva até lá. -->
-      <app-owner-invite-shortcut />
     }
   </div>
 
@@ -253,6 +251,7 @@
 <app-invite-sheet
   [open]="inviteOpen()"
   [canInviteManager]="canInviteManager"
+  [canInviteOwner]="canManagePeople"
   (closed)="closeInvite()"
   (sent)="onInviteSent($event)"
   (resent)="onInviteResent($event)"
