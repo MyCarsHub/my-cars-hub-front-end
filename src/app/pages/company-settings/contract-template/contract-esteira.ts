@@ -525,7 +525,7 @@ export class ContractEsteira {
   );
   protected readonly paperDraft = computed(
     () =>
-      this.path() === 'zero' && this.baseState() === 'on' && this.baseSvc.base()?.draft === true,
+      this.path() === 'zero' && this.baseState() === 'on' ? this.baseSvc.draftNotice() : null,
   );
 
   /** Campos e cláusulas da etapa «Conferir». */
