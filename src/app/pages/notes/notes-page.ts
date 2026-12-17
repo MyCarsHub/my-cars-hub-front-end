@@ -21,13 +21,14 @@ import { NoteCard } from '../../components/notes/note-card';
 import { NotesCalendar, monthTotals } from '../../components/notes/notes-calendar';
 import { NotesCounters } from '../../components/notes/notes-counters';
 import { NotesWeekStrip } from '../../components/notes/notes-week-strip';
-import { PageCard } from '../../components/core/page-card/page-card';
+import { NotesToday } from '../../components/notes/notes-today';
+import { NotesMonthSample } from '../../components/notes/notes-month-sample';
+import { countByKind } from '../../components/notes/note-month';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NoteLinksService } from '../../services/note-links.service';
 import { NotesService } from '../../services/notes.service';
 import { NotificationService } from '../../services/notification.service';
 import {
-  NOTE_KIND_LABEL,
   NOTE_LINK_LABEL,
   NOTE_PAGE_MAX,
   NOTE_SEARCH_MAX,
@@ -51,6 +52,7 @@ const MONTHS = [
   'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
 ];
 const SEARCH_DEBOUNCE_MS = 250;
+const PLURAL: Record<NoteKind, string> = { TASK: 'Tarefas', NOTE: 'Anotações', COMPLAINT: 'Reclamações' };
 const DAY_PAGE = 50;
 
 /** "Hoje, 16 de dezembro" / "Amanhã, 17 de dezembro" / "Sexta, 19 de dezembro". */
@@ -64,10 +66,16 @@ export function dayHeading(day: string, today: string): string {
   return `${weekday}, ${date}`;
 }
 
+/** "Quinta, 17 de dezembro" (o subtítulo da página). */
+export function longDay(day: string): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return `${WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}, ${d} de ${MONTHS[m - 1]}`;
+}
+
 /**
- * Anotações: o mural do dia a dia da locadora. No celular, a faixa da semana com a pílula do dia,
- * os três contadores e as notas como cartões pintados em duas colunas, com o "+" flutuante; no
- * computador, o mês (estrutura do Calendário do Dashboard) à esquerda e o mural à direita.
+ * Anotações: o mural do dia a dia da locadora (canvas AnotCel/AnotDesk). No celular, a faixa da
+ * semana (com "Ver o mês"), os três contadores e as notas como pastas pintadas em duas colunas,
+ * com o "+" flutuante; no computador, o mês e o "Para hoje" à esquerda e o mural à direita.
  * A busca e o "Ver todas" de uma ficha (`?vinculo=VEHICLE&id=…`) olham todas as datas. Criar,
  * editar e o histórico abrem em folha.
  */
@@ -80,7 +88,7 @@ export function dayHeading(day: string, today: string): string {
     NotesWeekStrip,
     NotesCounters,
     NoteCard,
-    PageCard,
+    NotesToday,
     NoteFormSheet,
     NoteDetailSheet,
     SegmentedTabs,
@@ -92,10 +100,9 @@ export function dayHeading(day: string, today: string): string {
     .note-enter { animation: note-in 280ms cubic-bezier(0.32, 0.72, 0, 1) both; animation-delay: calc(min(var(--i), 8) * 35ms); }
     @keyframes note-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
     @media (prefers-reduced-motion: reduce) { .note-enter { animation: none; } }
-    /* Mural em alvenaria: 2 colunas no celular, 3 e 4 nas telas largas. */
-    .board { columns: 2; column-gap: 0.75rem; }
-    @media (min-width: 1280px) { .board { columns: 3; } }
-    @media (min-width: 1536px) { .board { columns: 4; } }
+    /* Mural em alvenaria: 2 colunas no celular; nas telas largas, quantas couberem de ~230px. */
+    .board { columns: 2; column-gap: 0.625rem; }
+    @media (min-width: 1024px) { .board { columns: 3 14.375rem; column-gap: 0.875rem; } }
     .fab { box-shadow: 0 12px 28px -10px var(--color-primary-500), 0 2px 6px rgb(0 0 0 / 0.35); }
   `,
 })
@@ -122,6 +129,17 @@ export class NotesPage {
   readonly entity = signal<{ type: NoteLinkType; id: string } | null>(null);
 
   readonly state = new NoteListState((id, status) => this.notes.setStatus(id, status));
+  /** "Para hoje" do computador: as notas de hoje, com o mesmo concluir otimista. */
+  readonly todayState = new NoteListState((id, status) => this.notes.setStatus(id, status));
+  /** Notas do mês do calendário: tipo de cada dia e contagens dos chips. */
+  readonly sample = new NotesMonthSample(
+    (f) => this.notes.list(f),
+    (err) => this.apiErrors.claim(err),
+  );
+  /** Celular: "Ver o mês" abre o calendário inteiro embaixo da faixa da semana. */
+  protected readonly monthOpen = signal(false);
+  /** Celular: a lupa do cabeçalho abre o campo de busca. */
+  protected readonly searchOpen = signal(false);
   protected readonly days = signal<readonly NoteCalendarDay[]>([]);
   protected readonly calendarLoading = signal(false);
   /** O mês já chegou uma vez: antes disso os contadores mostram traço, não 0. */
@@ -144,10 +162,31 @@ export class NotesPage {
     { value: 'OPEN', label: 'Pendentes' },
     { value: 'DONE', label: 'Feitas' },
   ];
-  protected readonly kindOptions: readonly FilterChipOption<KindFilter>[] = [
-    { value: 'ALL', label: 'Todos os tipos' },
-    ...(['TASK', 'NOTE', 'COMPLAINT'] as const).map((k) => ({ value: k as KindFilter, label: NOTE_KIND_LABEL[k] })),
-  ];
+  /**
+   * Chips de tipo com a contagem do dia escolhido (da amostra do mês, já com o filtro de
+   * situação). Na busca e na ficha, que olham todas as datas, sem número.
+   */
+  protected readonly kindOptions = computed<readonly FilterChipOption<KindFilter>[]>(() => {
+    const day = this.selectedDay();
+    const status = this.status();
+    const counts = this.allDates()
+      ? null
+      : countByKind(this.sample.notes().filter((n) => n.dueDate === day && (status === 'ALL' || n.status === status)));
+    return [
+      { value: 'ALL', label: 'Todas', count: counts?.ALL ?? null },
+      ...(['TASK', 'NOTE', 'COMPLAINT'] as const).map((k) => ({
+        value: k as KindFilter,
+        label: PLURAL[k],
+        count: counts?.[k] ?? null,
+      })),
+    ];
+  });
+  protected readonly subtitle = computed(() => {
+    // Só o mês de hoje: navegar o calendário não muda a frase sobre "hoje".
+    const t = this.month() === this.today.slice(0, 7) ? this.totals() : null;
+    const open = t ? ` · ${t.open === 1 ? '1 pendente' : `${t.open} pendentes`} no mês` : '';
+    return `${longDay(this.today)}${open}`;
+  });
 
   /** Busca e "Ver todas" de uma ficha olham todas as datas; senão, o dia escolhido. */
   readonly allDates = computed(() => this.query().trim() !== '' || this.entity() !== null);
@@ -217,6 +256,7 @@ export class NotesPage {
       if (m) untracked(() => this.loadCalendar(m));
     });
     this.loadComplaints();
+    this.loadToday();
     inject(DestroyRef).onDestroy(() => {
       if (this.searchTimer) clearTimeout(this.searchTimer);
     });
@@ -246,6 +286,7 @@ export class NotesPage {
 
   private loadCalendar(month: string): void {
     this.calendarLoading.set(true);
+    this.sample.load(month);
     this.notes.calendar(month).subscribe({
       next: (days) => {
         if (month !== this.month()) return;
@@ -272,10 +313,19 @@ export class NotesPage {
     });
   }
 
-  /** Depois de criar, concluir, editar ou excluir: o mês e os contadores refletem a mudança. */
+  private loadToday(): void {
+    // Tamanho máximo: o mural do dia pede `DAY_PAGE`, e o "Para hoje" não pode cortar a lista.
+    this.notes.list({ dateField: 'DUE', from: this.today, to: this.today, page: 0, size: NOTE_PAGE_MAX }).subscribe({
+      next: (res) => this.todayState.items.set(res.content),
+      error: (err: unknown) => this.apiErrors.claim(err),
+    });
+  }
+
+  /** Depois de criar, concluir, editar ou excluir: o mês, os contadores e o "Para hoje" refletem a mudança. */
   protected refreshCalendar(): void {
     if (this.month()) this.loadCalendar(this.month());
     this.loadComplaints();
+    this.loadToday();
   }
 
   /** Tocar um dia volta para a agenda daquele dia: sai da busca e do filtro de ficha. */
@@ -313,12 +363,23 @@ export class NotesPage {
     this.load(this.filters(), this.page() + 1);
   }
 
-  toggle(note: NoteDto): void {
-    this.state.toggle(
+  /** Concluir pelo mural ou pelo "Para hoje": a mesma nota muda nas duas listas e na amostra. */
+  toggle(note: NoteDto, from: NoteListState = this.state): void {
+    const other = from === this.state ? this.todayState : this.state;
+    from.toggle(
       note,
-      () => this.refreshCalendar(),
+      (saved) => {
+        other.replace(saved);
+        this.sample.replace(saved);
+        this.refreshCalendar();
+      },
       (err) => this.toasts.error(this.apiErrors.messageFor(err, 'Não foi possível mudar o status.')),
     );
+  }
+
+  protected toggleSearch(): void {
+    if (this.searchOpen()) this.clearSearch();
+    this.searchOpen.update((v) => !v);
   }
 
   protected onSaved(created: boolean): void {

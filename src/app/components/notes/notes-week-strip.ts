@@ -1,86 +1,103 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { NoteCalendarDay } from '../../types/note.types';
-import { CalendarNav } from '../calendar-nav/calendar-nav';
 import { addDays } from '../calendar-field/calendar-math';
-import { monthLabel } from './notes-calendar';
+import { DayKinds, DaySquare, daySquares } from './note-month';
+import { MONTHS } from './notes-calendar';
 
-const SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const LETTER = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const LONG = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+
+/** Cor de cada quadradinho (classes por extenso para o Tailwind). */
+const SQUARE: Record<DaySquare, string> = {
+  TASK: 'bg-note-task',
+  NOTE: 'bg-note-note',
+  COMPLAINT: 'bg-note-complaint',
+  DONE: 'bg-fg-faint',
+};
 
 export interface WeekDay {
   readonly date: string;
   readonly day: number;
-  /** "Seg", ou "Hoje" no dia de hoje. */
+  /** "S", ou "Hoje" no dia de hoje. */
   readonly caption: string;
   readonly isToday: boolean;
-  readonly open: number;
-  readonly done: number;
+  readonly squares: readonly string[];
   readonly label: string;
 }
 
-/** Domingo a sábado da semana de `day` (`yyyy-MM-dd`). */
-export function weekOf(day: string, days: readonly NoteCalendarDay[], today: string): WeekDay[] {
+/** Domingo a sábado da semana de `day` (`yyyy-MM-dd`), com os quadradinhos de cada dia. */
+export function weekOf(day: string, kinds: ReadonlyMap<string, DayKinds>, today: string): WeekDay[] {
   const [y, m, d] = day.split('-').map(Number);
   const sunday = addDays(day, -new Date(Date.UTC(y, m - 1, d)).getUTCDay());
-  const byDate = new Map(days.map((x) => [x.date, x]));
   return Array.from({ length: 7 }, (_, i) => {
     const date = addDays(sunday, i);
-    const hit = byDate.get(date);
-    const open = hit?.open ?? 0;
-    const done = hit?.done ?? 0;
+    const k = kinds.get(date);
     const isToday = date === today;
     const n = Number(date.slice(8));
+    const open = k ? k.open.TASK + k.open.NOTE + k.open.COMPLAINT : 0;
     const parts = [`${isToday ? 'Hoje, ' : ''}${LONG[i]}, dia ${n}`];
     if (open) parts.push(open === 1 ? '1 pendente' : `${open} pendentes`);
-    if (done) parts.push(done === 1 ? '1 feita' : `${done} feitas`);
-    return { date, day: n, caption: isToday ? 'Hoje' : SHORT[i], isToday, open, done, label: parts.join(', ') };
+    if (k?.done) parts.push(k.done === 1 ? '1 feita' : `${k.done} feitas`);
+    if (!open && !k?.done) parts.push('nada');
+    return {
+      date,
+      day: n,
+      caption: isToday ? 'Hoje' : LETTER[i],
+      isToday,
+      squares: daySquares(k).map((s) => SQUARE[s]),
+      label: parts.join(', '),
+    };
   });
 }
 
 /**
- * Faixa da semana do celular (no lugar do mês): o dia escolhido vira a pílula laranja, que
- * desliza até o dia tocado; hoje se chama "Hoje". As setas andam uma semana (no mesmo dia da
- * semana) e "Hoje" volta. Ponto âmbar = tem pendente, verde = tudo feito.
+ * Faixa da semana do celular (canvas AnotCel): um cartão com o mês, "Ver o mês" e os sete dias.
+ * O dia escolhido é a pílula laranja, que desliza até o dia tocado; hoje se chama "Hoje". Cada
+ * dia mostra um quadradinho por nota, na cor do tipo (cinza = feita).
  */
 @Component({
   selector: 'app-notes-week-strip',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CalendarNav],
-  host: { class: 'block min-w-0' },
+  host: { class: 'flex min-w-0 flex-col gap-1.5 rounded-[1.125rem] bg-surface px-2 pt-3 pb-2' },
   template: `
-    <app-calendar-nav
-      [inCard]="false"
-      [label]="label()"
-      prevLabel="Semana anterior"
-      nextLabel="Próxima semana"
-      (prev)="daySelect.emit(shift(-7))"
-      (today)="daySelect.emit(today())"
-      (next)="daySelect.emit(shift(7))"
-    />
-    <div class="relative grid grid-cols-7" role="group" aria-label="Dias da semana" data-week-strip>
-      <span class="pill pointer-events-none absolute inset-y-0 left-0 w-[calc(100%/7)] p-0.5" [style.--i]="index()" aria-hidden="true">
-        <span class="block size-full rounded-2xl bg-primary-500 shadow-[0_8px_24px_-8px_var(--color-primary-500)]"></span>
-      </span>
+    <div class="flex items-center justify-between px-2">
+      <h2 class="font-display text-sm font-semibold text-fg" data-calendar-month>{{ month() }}</h2>
+      <button
+        type="button"
+        class="press inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-[13px] font-medium text-fg-soft hover:text-fg
+               focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+        [attr.aria-expanded]="monthOpen()"
+        aria-controls="notes-month-calendar"
+        data-month-toggle
+        (click)="monthToggle.emit()"
+      >
+        {{ monthOpen() ? 'Ver a semana' : 'Ver o mês' }}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+             class="transition-transform duration-200 motion-reduce:transition-none" [class.rotate-90]="monthOpen()">
+          <path d="M9 6l6 6-6 6" />
+        </svg>
+      </button>
+    </div>
+    <div class="relative grid grid-cols-7 gap-1" role="group" aria-label="Dias da semana" data-week-strip>
+      <span class="pill pointer-events-none absolute inset-y-0 left-0 rounded-full bg-primary-500" [style.--i]="index()" aria-hidden="true"></span>
       @for (d of week(); track d.date) {
         <button
           type="button"
-          class="press relative min-w-0 h-[4.25rem] rounded-2xl flex flex-col items-center justify-center gap-0.5
+          class="press relative min-w-0 min-h-[4.75rem] rounded-full pt-2 pb-2.5 flex flex-col items-center gap-1
                  focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 [--press-scale:0.94]"
-          [class]="d.date === selectedDate() ? 'text-white' : d.isToday ? 'text-primary-500' : 'text-fg-body'"
+          [class]="d.date === selectedDate() ? 'text-white' : 'text-fg'"
           [attr.aria-label]="d.label"
           [attr.aria-pressed]="d.date === selectedDate()"
           [attr.aria-current]="d.isToday ? 'date' : null"
           [attr.data-date]="d.date"
           (click)="daySelect.emit(d.date)"
         >
-          <span class="text-[11px] font-medium leading-none" [class.opacity-70]="d.date !== selectedDate() && !d.isToday">{{ d.caption }}</span>
-          <span class="text-[19px] font-semibold leading-6 tabular-nums">{{ d.day }}</span>
-          <span class="h-1.5 flex items-center" aria-hidden="true">
-            @if (d.open) {
-              <span class="size-1.5 rounded-full" [class]="d.date === selectedDate() ? 'bg-white' : 'bg-amber-300'" data-dot="open"></span>
-            } @else if (d.done) {
-              <span class="size-1.5 rounded-full" [class]="d.date === selectedDate() ? 'bg-white/70' : 'bg-emerald-400'" data-dot="done"></span>
+          <small class="text-[11px] leading-none" [class]="d.date === selectedDate() ? 'font-semibold text-white' : 'font-medium text-fg-subtle'">{{ d.caption }}</small>
+          <b class="font-display text-[17px] font-semibold leading-6 tabular-nums">{{ d.day }}</b>
+          <span class="flex min-h-1.5 gap-[3px]" aria-hidden="true">
+            @for (s of d.squares; track $index) {
+              <i class="block size-1.5 rounded-[2px]" [class]="s" [class.ring-1]="d.date === selectedDate()" [class.ring-black/25]="d.date === selectedDate()" data-square></i>
             }
           </span>
         </button>
@@ -89,24 +106,23 @@ export function weekOf(day: string, days: readonly NoteCalendarDay[], today: str
   `,
   styles: `
     .pill {
-      transform: translateX(calc(var(--i) * 100%));
+      width: calc((100% - 1.5rem) / 7);
+      transform: translateX(calc(var(--i) * (100% + 0.25rem)));
       transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1);
     }
     @media (prefers-reduced-motion: reduce) { .pill { transition: none; } }
   `,
 })
 export class NotesWeekStrip {
-  readonly days = input<readonly NoteCalendarDay[]>([]);
+  readonly kinds = input<ReadonlyMap<string, DayKinds>>(new Map());
   readonly today = input.required<string>();
   readonly selectedDate = input.required<string>();
+  readonly monthOpen = input(false);
 
   readonly daySelect = output<string>();
+  readonly monthToggle = output<void>();
 
-  protected readonly week = computed(() => weekOf(this.selectedDate(), this.days(), this.today()));
+  protected readonly week = computed(() => weekOf(this.selectedDate(), this.kinds(), this.today()));
   protected readonly index = computed(() => this.week().findIndex((d) => d.date === this.selectedDate()));
-  protected readonly label = computed(() => monthLabel(this.selectedDate().slice(0, 7)));
-
-  protected shift(n: number): string {
-    return addDays(this.selectedDate(), n);
-  }
+  protected readonly month = computed(() => MONTHS[Number(this.selectedDate().slice(5, 7)) - 1]);
 }

@@ -35,8 +35,25 @@ describe('NotesPage', () => {
   const isComplaints = (r: { params: { get(k: string): string | null } }) =>
     r.params.get('kind') === 'COMPLAINT' && r.params.get('status') === 'OPEN' && r.params.get('size') === '1';
 
+  type Req = { params: { get(k: string): string | null } };
+  /** Amostra do mês (tipo de cada dia): do dia 1 ao último, tamanho máximo. */
+  const isSample = (r: Req) => !!r.params.get('from')?.endsWith('-01') && r.params.get('from') !== r.params.get('to');
+  /** "Para hoje": só hoje, tamanho máximo (o mural do dia pede 50). */
+  const isToday = (r: Req) => r.params.get('from') === TODAY && r.params.get('to') === TODAY && r.params.get('size') === '100';
+  const isSide = (r: Req) => isComplaints(r) || isSample(r) || isToday(r);
+
   function listRequest(): TestRequest {
-    return http.expectOne((r) => r.url === BASE && r.method === 'GET' && !isComplaints(r));
+    return http.expectOne((r) => r.url === BASE && r.method === 'GET' && !isSide(r));
+  }
+
+  /** O mês chega em duas respostas: as contagens do calendário e a amostra com os tipos. */
+  function flushMonth(days: unknown[], notes: unknown[] = []): void {
+    http.expectOne((r) => r.url === `${BASE}/calendar`).flush(days);
+    http.expectOne((r) => r.url === BASE && isSample(r)).flush({ content: notes, page: 0, size: 100, total: notes.length });
+  }
+
+  function flushToday(notes: unknown[] = []): void {
+    http.expectOne((r) => r.url === BASE && isToday(r)).flush({ content: notes, page: 0, size: 100, total: notes.length });
   }
 
   function complaintsRequest(): TestRequest {
@@ -66,7 +83,8 @@ describe('NotesPage', () => {
   describe('dia escolhido no calendário', () => {
     beforeEach(async () => {
       await render();
-      http.expectOne((r) => r.url === `${BASE}/calendar`).flush([{ date: TODAY, open: 1, done: 0 }]);
+      flushToday([noteFixture({ dueDate: TODAY })]);
+      flushMonth([{ date: TODAY, open: 1, done: 0 }], [noteFixture({ dueDate: TODAY })]);
       const first = listRequest();
       expect(first.request.params.get('from')).toBe(TODAY);
       expect(first.request.params.get('to')).toBe(TODAY);
@@ -85,18 +103,59 @@ describe('NotesPage', () => {
       expect(el.querySelector('[data-tile="complaints"]')?.textContent).toContain('3');
     });
 
-    it('concluir pelo cartão: otimista, depois atualiza mês e contadores', async () => {
-      (el.querySelector('[data-note-check]') as HTMLButtonElement).click();
+    it('subtítulo: o dia de hoje e as pendentes do mês', () => {
+      expect(el.querySelector('app-default-page-layout header p')?.textContent).toContain('1 pendente no mês');
+    });
+
+    it('concluir pelo cartão: otimista, depois atualiza mês, contadores e o "Para hoje"', async () => {
+      (el.querySelector('[data-note-card] [data-note-action]') as HTMLButtonElement).click();
       await settle();
       expect(el.querySelector('[data-note-card]')?.hasAttribute('data-done')).toBe(true);
       const patch = http.expectOne((r) => r.method === 'PATCH');
       patch.flush(noteFixture({ dueDate: TODAY, status: 'DONE' }));
       await settle();
-      http.expectOne((r) => r.url === `${BASE}/calendar`).flush([{ date: TODAY, open: 0, done: 1 }]);
+      // A mesma nota já aparece feita no "Para hoje", antes mesmo do recarregamento.
+      expect((el.querySelector('[data-today-item] input') as HTMLInputElement).checked).toBe(true);
+      flushMonth([{ date: TODAY, open: 0, done: 1 }]);
       complaintsRequest().flush({ content: [], page: 0, size: 1, total: 2 });
+      flushToday([noteFixture({ dueDate: TODAY, status: 'DONE' })]);
       await settle();
       expect(el.querySelector('[data-tile="done"]')?.textContent).toContain('1');
       expect(el.querySelector('[data-tile="complaints"]')?.textContent).toContain('2');
+    });
+
+    it('"Para hoje": marcar a caixinha conclui e o cartão do mural acompanha', async () => {
+      const box = el.querySelector('[data-today-item] input') as HTMLInputElement;
+      expect(box.checked).toBe(false);
+      box.click();
+      await settle();
+      http.expectOne((r) => r.method === 'PATCH').flush(noteFixture({ dueDate: TODAY, status: 'DONE' }));
+      await settle();
+      expect(el.querySelector('[data-note-card]')?.hasAttribute('data-done')).toBe(true);
+      flushMonth([{ date: TODAY, open: 0, done: 1 }]);
+      complaintsRequest().flush({ content: [], page: 0, size: 1, total: 3 });
+      flushToday([noteFixture({ dueDate: TODAY, status: 'DONE' })]);
+    });
+
+    it('chips de tipo contam as notas do dia, da amostra do mês', () => {
+      const counts = Array.from(el.querySelectorAll('app-filter-chip-group [data-chip-count]')).map((c) => c.textContent);
+      expect(counts).toEqual(['1', '1', '0', '0']);
+    });
+
+    it('celular: "Ver o mês" mostra o calendário do mês', async () => {
+      const card = el.querySelector('[data-notes-calendar-card]') as HTMLElement;
+      expect(card.classList.contains('hidden')).toBe(true);
+      (el.querySelector('[data-month-toggle]') as HTMLButtonElement).click();
+      await settle();
+      expect(card.classList.contains('hidden')).toBe(false);
+    });
+
+    it('celular: a lupa abre o campo de busca', async () => {
+      const actions = el.querySelector('#notes-search')?.closest('[pageActions]') as HTMLElement;
+      expect(actions.classList.contains('max-lg:hidden')).toBe(true);
+      (el.querySelector('[data-notes-search-toggle]') as HTMLButtonElement).click();
+      await settle();
+      expect(actions.classList.contains('max-lg:hidden')).toBe(false);
     });
 
     it('faixa da semana do celular: escolher um dia busca aquele dia', async () => {
@@ -105,9 +164,7 @@ describe('NotesPage', () => {
       const other = strip.find((c) => c.dataset['date'] !== TODAY) as HTMLButtonElement;
       other.click();
       await settle();
-      if (other.dataset['date']!.slice(0, 7) !== TODAY.slice(0, 7)) {
-        http.expectOne((r) => r.url === `${BASE}/calendar`).flush([]);
-      }
+      if (other.dataset['date']!.slice(0, 7) !== TODAY.slice(0, 7)) flushMonth([]);
       const req = listRequest();
       expect(req.request.params.get('from')).toBe(other.dataset['date']);
       req.flush({ content: [], page: 0, size: 50, total: 0 });
@@ -158,7 +215,8 @@ describe('NotesPage', () => {
 
   it('nota sem linkLabel (resposta antiga) cai na lista do tipo', async () => {
     await render();
-    http.expectOne((r) => r.url === `${BASE}/calendar`).flush([]);
+    flushToday();
+    flushMonth([]);
     listRequest().flush({
       content: [noteFixture({ linkType: 'VEHICLE', linkId: 'v-1', linkLabel: null })],
       page: 0,
@@ -176,7 +234,8 @@ describe('NotesPage', () => {
 
   it('"Ver todas" de uma ficha filtra pelo vínculo, em todas as datas', async () => {
     await render({ vinculo: 'DRIVER', id: 'd-1' });
-    http.expectOne((r) => r.url === `${BASE}/calendar`).flush([]);
+    flushToday();
+    flushMonth([]);
     const req = listRequest();
     expect(req.request.params.get('linkType')).toBe('DRIVER');
     expect(req.request.params.get('linkId')).toBe('d-1');
