@@ -2052,4 +2052,18 @@ describe('CompanyMembers — pessoas da empresa', () => {
     f.detectChanges();
     expect(sheet(f)?.querySelector('[data-role-option="MANAGER"]')).not.toBeNull();
   });
+
+  describe('atalho "Convidar proprietário"', () => {
+    it.each(['OWNER', 'MANAGER'])('aparece para %s, depois da lista', (role) => {
+      const f = render(role);
+      const shortcut = host(f).querySelector('[data-owner-invite-shortcut]');
+      expect(shortcut).not.toBeNull();
+      expect(shortcut?.textContent).toContain('O dono do carro acompanha os carros dele, repasses e multas.');
+    });
+
+    it.each(['DRIVER', null])('fica escondido para %s', (role) => {
+      const f = render(role);
+      expect(host(f).querySelector('[data-owner-invite-shortcut]')).toBeNull();
+    });
+  });
 });

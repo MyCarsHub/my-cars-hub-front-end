@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
+import { OwnerAccessService } from '../../services/owner-access.service';
 import { OwnersService } from '../../services/owners.service';
 import { OwnerDetail as Detail, OwnerPayoutRow } from '../../types/owner.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
@@ -54,7 +55,7 @@ const HISTORY: OwnerPayoutRow[] = [
 describe('OwnerDetail', () => {
   let remove: ReturnType<typeof vi.fn>;
 
-  function setup(detail: Detail = DETAIL) {
+  function setup(detail: Detail = DETAIL, query: Record<string, string> = {}) {
     TestBed.resetTestingModule();
     remove = vi.fn().mockReturnValue(of(void 0));
     TestBed.configureTestingModule({
@@ -63,7 +64,16 @@ describe('OwnerDetail', () => {
         provideRouter([]),
         provideNoopAnimations(),
         ApiErrorService,
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'o1' }) } } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              paramMap: convertToParamMap({ id: 'o1' }),
+              queryParamMap: convertToParamMap(query),
+            },
+          },
+        },
+        { provide: OwnerAccessService, useValue: { status: () => of({ state: 'NONE' }) } },
         {
           provide: OwnersService,
           useValue: { get: () => of(detail), history: () => of(HISTORY), remove },
@@ -74,6 +84,7 @@ describe('OwnerDetail', () => {
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(OwnerDetail);
     fixture.detectChanges();
+    TestBed.tick();
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
   const text = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -117,5 +128,23 @@ describe('OwnerDetail', () => {
   it('não deixa excluir quem ainda tem carros', () => {
     const { el } = setup();
     expect(text(el)).toContain('Tire os carros deste proprietário antes de excluir.');
+  });
+
+  it('?convidar=1: o cartão de acesso abre o convite e a URL perde o parâmetro', () => {
+    const { el } = setup(DETAIL, { convidar: '1' });
+    expect(el.querySelector('[data-owner-access-form]')).not.toBeNull();
+    const route = TestBed.inject(ActivatedRoute);
+    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith([], {
+      relativeTo: route,
+      queryParams: { convidar: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  });
+
+  it('sem o parâmetro, o convite não abre e a URL não muda', () => {
+    const { el } = setup();
+    expect(el.querySelector('[data-owner-access-form]')).toBeNull();
+    expect(TestBed.inject(Router).navigate).not.toHaveBeenCalled();
   });
 });
