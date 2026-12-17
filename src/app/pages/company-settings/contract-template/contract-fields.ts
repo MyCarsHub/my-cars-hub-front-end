@@ -1,4 +1,5 @@
 import { FIELD_LABELS, fieldLabel } from './ai/contract-ai.messages';
+import { PARTY_FIELD_EXAMPLES, PARTY_KEYS, PARTY_SUGGESTIBLE_KEYS } from './contract-party-fields';
 
 /**
  * Catálogo dos campos do contrato para a tela. Os rótulos são os do fluxo com IA
@@ -72,6 +73,7 @@ export const FIELD_EXAMPLES: Readonly<Record<string, string>> = {
     'A franquia de quilometragem é de 300 km/dia, apurada de forma acumulada a cada período de cobrança. ' +
     'Cada km além da franquia custa R$ 0,50 e é cobrado junto com a parcela seguinte. ' +
     'A apuração considera a leitura do hodômetro registrada nas vistorias.',
+  ...PARTY_FIELD_EXAMPLES,
 };
 
 /** Como a pergunta da IA chama cada campo (quem responde não conhece o nome técnico). */
@@ -153,5 +155,12 @@ export function isKnownField(field: string): boolean {
   return Object.hasOwn(FIELD_LABELS, field);
 }
 
-/** Todas as chaves conhecidas, na ordem do catálogo (para os seletores de correção). */
-export const FIELD_KEYS: readonly string[] = Object.keys(FIELD_LABELS);
+/**
+ * As chaves que a pessoa escolhe nos seletores de correção, na ordem do catálogo. Dos campos de
+ * partes entram só os seis de `ContractPartyKeys.AI_SUGGESTIBLE` (nome, documento e endereço do
+ * proprietário e da administradora): rótulos («o LOCADOR»), qualificação e assinatura são frases
+ * prontas, e pôr uma delas no texto da empresa mudaria o texto jurídico dela.
+ */
+export const FIELD_KEYS: readonly string[] = Object.keys(FIELD_LABELS).filter(
+  (k) => !PARTY_KEYS.includes(k) || PARTY_SUGGESTIBLE_KEYS.includes(k),
+);

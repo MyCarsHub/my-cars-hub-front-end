@@ -101,13 +101,24 @@ describe('OwnerForm — endereço (opcional)', () => {
     );
   });
 
-  it('edição abre com o endereço gravado e, sem mexer, reenvia o mesmo', () => {
+  it('edição abre com o endereço gravado e, sem mexer, manda address null (o backend mantém)', () => {
+    // O backend devolve só cidade/UF quando não consegue abrir o endereço cifrado: reenviar o que
+    // veio da leitura gravaria isso por cima da rua, do número e do CEP.
     const { el, update } = setup('o1', STORED);
     expect((el.querySelector('[data-address-street]') as HTMLInputElement).value).toBe('Avenida Paulista');
+    type(el, '[data-owner-administrator]', 'Lima Frotas');
     (el.querySelector('[data-owner-save]') as HTMLButtonElement).click();
-    expect(update).toHaveBeenCalledWith(
-      'o1',
-      expect.objectContaining({ address: expect.objectContaining({ cep: '01310100', city: 'São Paulo' }) }),
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update.mock.calls[0][1].address).toBeNull();
+    expect(update.mock.calls[0][1].administratorName).toBe('Lima Frotas');
+  });
+
+  it('edição que mexe no endereço manda o endereço inteiro do formulário', () => {
+    const { el, update } = setup('o1', STORED);
+    type(el, '[data-address-number]', '2000');
+    (el.querySelector('[data-owner-save]') as HTMLButtonElement).click();
+    expect(update.mock.calls[0][1].address).toEqual(
+      expect.objectContaining({ street: 'Avenida Paulista', number: '2000', cep: '01310100', city: 'São Paulo' }),
     );
   });
 
