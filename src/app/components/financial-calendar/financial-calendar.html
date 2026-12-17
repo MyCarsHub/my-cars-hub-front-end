@@ -1,45 +1,6 @@
 <div class="min-w-0 lg:flex lg:flex-col lg:h-full lg:min-h-0" data-financial-calendar>
     <!-- Header: month subtitle left, Hoje + arrows right (pulled up beside the card title from sm) -->
-    <div class="flex items-center justify-between gap-2 mb-4 sm:h-12 sm:-mt-[3.25rem]">
-        <p class="text-xs text-fg-muted sm:self-end min-w-0 truncate" data-calendar-month>{{ monthLabel() }}</p>
-        <div class="flex items-center gap-1.5 shrink-0">
-            <button
-                type="button"
-                class="size-11 rounded-xl bg-surface-sunken text-fg-soft hover:text-fg focus:outline-none
-                       lg:size-9 lg:rounded-[10px] lg:border lg:border-edge lg:bg-transparent
-                       focus-visible:ring-2 focus-visible:ring-primary-400 flex items-center justify-center"
-                aria-label="Mês anterior"
-                (click)="prevMonth()"
-            >
-                <svg class="lg:size-3.5" width="16" height="16" viewBox="0 0 24 24" fill="none"
-                     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M15 18l-6-6 6-6" />
-                </svg>
-            </button>
-            <button
-                type="button"
-                class="min-h-11 px-3.5 rounded-xl bg-surface-sunken text-fg-soft text-sm font-medium hover:text-fg
-                       lg:min-h-9 lg:px-3 lg:rounded-[10px] lg:border lg:border-edge lg:bg-transparent lg:text-xs lg:font-normal
-                       focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-                (click)="goToday()"
-            >
-                Hoje
-            </button>
-            <button
-                type="button"
-                class="size-11 rounded-xl bg-surface-sunken text-fg-soft hover:text-fg focus:outline-none
-                       lg:size-9 lg:rounded-[10px] lg:border lg:border-edge lg:bg-transparent
-                       focus-visible:ring-2 focus-visible:ring-primary-400 flex items-center justify-center"
-                aria-label="Próximo mês"
-                (click)="nextMonth()"
-            >
-                <svg class="lg:size-3.5" width="16" height="16" viewBox="0 0 24 24" fill="none"
-                     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M9 6l6 6-6 6" />
-                </svg>
-            </button>
-        </div>
-    </div>
+    <app-calendar-nav [label]="monthLabel()" (prev)="prevMonth()" (today)="goToday()" (next)="nextMonth()" />
 
     <!-- Month tiles (they double as the legend): label + value only. Under the grid on the
          rental dashboard, above it (then the projected note) on the admin's platform cash. -->
