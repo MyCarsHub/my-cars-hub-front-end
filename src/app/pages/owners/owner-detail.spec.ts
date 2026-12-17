@@ -34,13 +34,32 @@ const DETAIL: Detail = {
     complete: true,
   },
   vehicles: [
-    { id: 'v1', plate: 'RTA4E12', brand: 'Chevrolet', model: 'Onix', yearModel: 2022, status: 'RENTED' },
-    { id: 'v2', plate: 'QWE1A23', brand: 'Fiat', model: 'Argo', yearModel: 2021, status: 'AVAILABLE' },
+    {
+      id: 'v1',
+      plate: 'RTA4E12',
+      brand: 'Chevrolet',
+      model: 'Onix',
+      yearModel: 2022,
+      status: 'RENTED',
+    },
+    {
+      id: 'v2',
+      plate: 'QWE1A23',
+      brand: 'Fiat',
+      model: 'Argo',
+      yearModel: 2021,
+      status: 'AVAILABLE',
+    },
   ],
 };
 
 const row = (month: string, totalCents: number, status: 'PENDING' | 'PAID'): OwnerPayoutRow => ({
-  ownerId: 'o1', ownerName: 'Antônio Ribeiro', month, carCount: 2, totalCents, status,
+  ownerId: 'o1',
+  ownerName: 'Antônio Ribeiro',
+  month,
+  carCount: 2,
+  totalCents,
+  status,
   paidAt: status === 'PAID' ? `${month}-05T10:00:00` : null,
 });
 
@@ -55,7 +74,11 @@ const HISTORY: OwnerPayoutRow[] = [
 describe('OwnerDetail', () => {
   let remove: ReturnType<typeof vi.fn>;
 
-  function setup(detail: Detail = DETAIL, query: Record<string, string> = {}) {
+  function setup(
+    detail: Detail = DETAIL,
+    query: Record<string, string> = {},
+    access: Record<string, unknown> = { state: 'NONE' },
+  ) {
     TestBed.resetTestingModule();
     remove = vi.fn().mockReturnValue(of(void 0));
     TestBed.configureTestingModule({
@@ -73,7 +96,7 @@ describe('OwnerDetail', () => {
             },
           },
         },
-        { provide: OwnerAccessService, useValue: { status: () => of({ state: 'NONE' }) } },
+        { provide: OwnerAccessService, useValue: { status: () => of(access) } },
         {
           provide: OwnersService,
           useValue: { get: () => of(detail), history: () => of(HISTORY), remove },
@@ -111,7 +134,10 @@ describe('OwnerDetail', () => {
     const card = el.querySelector('[data-kpi="month"]') as HTMLElement;
     expect(card.getAttribute('role')).toBe('link');
     card.click();
-    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/proprietarios', 'o1', 'repasse'], expect.anything());
+    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(
+      ['/proprietarios', 'o1', 'repasse'],
+      expect.anything(),
+    );
   });
 
   it('mostra os dados mascarados e os carros', () => {
@@ -147,4 +173,17 @@ describe('OwnerDetail', () => {
     expect(el.querySelector('[data-owner-access-form]')).toBeNull();
     expect(TestBed.inject(Router).navigate).not.toHaveBeenCalled();
   });
+
+  it.each(['INVITED', 'ACTIVE'])(
+    '?convidar=1 com %s: o convite não abre sozinho, e a URL perde o parâmetro',
+    (state) => {
+      const { el } = setup(DETAIL, { convidar: '1' }, { state, email: 'a@x.com' });
+      expect(el.querySelector('[data-owner-access-form]')).toBeNull();
+      expect(el.querySelector('[data-owner-access-invite]')).toBeNull();
+      expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({ queryParams: { convidar: null }, replaceUrl: true }),
+      );
+    },
+  );
 });

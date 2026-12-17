@@ -1,9 +1,13 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
+import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
+import { LayoutStore } from '../core/layouts/layout.store';
 import { OwnerAccessService } from '../../services/owner-access.service';
 import { OwnersService } from '../../services/owners.service';
 import { SessionService } from '../../services/session.service';
@@ -41,12 +45,24 @@ const STATES: Record<string, OwnerAccessState> = { o1: 'NONE', o2: 'INVITED', o3
 
 /** O atalho "Convidar proprietário" de Convites e Membros: quem vê, a lista e para onde leva. */
 describe('OwnerInviteShortcut', () => {
+  /** Leituras de estado ainda abertas: sobe ao assinar, desce ao cancelar ou terminar. */
+  let inFlight = 0;
+  const pending = (): Observable<OwnerAccessStatus> =>
+    new Observable<OwnerAccessStatus>(() => {
+      inFlight++;
+      return () => inFlight--;
+    });
+
   function setup(
     role: string | null,
     owners: Owner[] = OWNERS,
     failStatusFor: string | null = null,
+    status?: (id: string) => Observable<OwnerAccessStatus>,
   ) {
     TestBed.resetTestingModule();
+    inFlight = 0;
+    const currentRole = signal(role);
+    const tenant = signal({ id: 'c1' });
     TestBed.configureTestingModule({
       imports: [OwnerInviteShortcut],
       providers: [
@@ -54,16 +70,19 @@ describe('OwnerInviteShortcut', () => {
         provideNoopAnimations(),
         {
           provide: SessionService,
-          useValue: { getCompanyRoleFromToken: () => role, getItem: () => null },
+          useValue: { getCompanyRoleFromToken: () => currentRole(), getItem: () => null },
         },
+        { provide: LayoutStore, useValue: { selectedTenant: tenant } },
         { provide: OwnersService, useValue: { list: () => of(owners) } },
         {
           provide: OwnerAccessService,
           useValue: {
             status: (id: string): Observable<OwnerAccessStatus> =>
-              id === failStatusFor
-                ? throwError(() => new Error('falhou'))
-                : of({ state: STATES[id] ?? 'NONE' }),
+              status
+                ? status(id)
+                : id === failStatusFor
+                  ? throwError(() => new Error('falhou'))
+                  : of({ state: STATES[id] ?? 'NONE' }),
           },
         },
       ],
@@ -76,7 +95,13 @@ describe('OwnerInviteShortcut', () => {
       (el.querySelector('[data-owner-invite-open]') as HTMLButtonElement).click();
       fixture.detectChanges();
     };
-    return { fixture, el, navigate, openSheet };
+    /** Troca de empresa: o token novo chega antes, o tenant é gravado depois. */
+    const switchCompany = (nextRole: string | null) => {
+      currentRole.set(nextRole);
+      tenant.set({ id: 'c2' });
+      fixture.detectChanges();
+    };
+    return { fixture, el, navigate, openSheet, switchCompany };
   }
 
   const text = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -155,4 +180,74 @@ describe('OwnerInviteShortcut', () => {
     );
     expect(ids).toEqual(['o9']);
   });
+
+  it('reavalia o papel ao trocar de empresa', () => {
+    const { el, switchCompany } = setup('OWNER');
+    expect(el.querySelector('[data-owner-invite-shortcut]')).not.toBeNull();
+    switchCompany('DRIVER');
+    expect(el.querySelector('[data-owner-invite-shortcut]')).toBeNull();
+    switchCompany('MANAGER');
+    expect(el.querySelector('[data-owner-invite-shortcut]')).not.toBeNull();
+  });
+
+  it('fechar a folha cancela as leituras de estado ainda em voo', () => {
+    const { fixture, el, openSheet } = setup('OWNER', OWNERS, null, pending);
+    openSheet();
+    expect(inFlight).toBe(OWNERS.length);
+    expect(el.querySelector('[data-owner-picker-state]')).toBeNull();
+    fixture.debugElement.query(By.directive(BottomSheet)).componentInstance.closed.emit();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-owner-picker]')).toBeNull();
+    expect(inFlight).toBe(0);
+  });
+
+  it('a busca sem resultado é só texto, sem moldura', () => {
+    const many = Array.from({ length: OWNER_PICKER_SEARCH_FROM }, (_, i) =>
+      owner(`x${i}`, `Pessoa ${i}`),
+    );
+    const { fixture, el, openSheet } = setup('OWNER', many);
+    openSheet();
+    const search = el.querySelector('[data-owner-picker-search]') as HTMLInputElement;
+    search.value = 'ninguém';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const noMatch = el.querySelector('[data-owner-picker-no-match]') as HTMLElement;
+    expect(text(noMatch)).toBe('Nenhum proprietário encontrado com essa busca.');
+    expect(noMatch.className).not.toMatch(/\bborder/);
+  });
+
+  it('erro ao carregar: texto neutro, sem cor de status, e o botão de tentar de novo', () => {
+    TestBed.resetTestingModule();
+    const { el, openSheet } = setupFailingList();
+    openSheet();
+    const alert = el.querySelector('[data-owner-picker-error] [role="alert"]') as HTMLElement;
+    expect(alert.className).toContain('text-fg-muted');
+    expect(alert.className).not.toMatch(/rose|red/);
+    expect(text(el.querySelector('[data-owner-picker-error] button'))).toBe('Tentar novamente');
+  });
+
+  function setupFailingList() {
+    TestBed.configureTestingModule({
+      imports: [OwnerInviteShortcut],
+      providers: [
+        provideRouter([]),
+        provideNoopAnimations(),
+        {
+          provide: SessionService,
+          useValue: { getCompanyRoleFromToken: () => 'OWNER', getItem: () => null },
+        },
+        { provide: LayoutStore, useValue: { selectedTenant: signal({ id: 'c1' }) } },
+        { provide: OwnersService, useValue: { list: () => throwError(() => new Error('x')) } },
+        { provide: OwnerAccessService, useValue: { status: () => of({ state: 'NONE' }) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(OwnerInviteShortcut);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const openSheet = () => {
+      (el.querySelector('[data-owner-invite-open]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+    };
+    return { el, openSheet };
+  }
 });

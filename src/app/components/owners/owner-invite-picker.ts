@@ -53,7 +53,7 @@ function fold(s: string): string {
         </div>
       } @else if (error(); as message) {
         <div class="space-y-3 text-center" data-owner-picker-error>
-          <p role="alert" class="text-sm text-rose-700 dark:text-rose-300">{{ message }}</p>
+          <p role="alert" class="text-sm text-fg-muted">{{ message }}</p>
           <button
             type="button"
             (click)="load()"
@@ -116,9 +116,7 @@ function fold(s: string): string {
           </div>
         }
         @if (visible().length === 0) {
-          <p
-            class="rounded-xl border border-dashed border-edge-strong p-5 text-center text-sm font-semibold text-fg"
-          >
+          <p class="p-5 text-center text-sm font-semibold text-fg" data-owner-picker-no-match>
             Nenhum proprietário encontrado com essa busca.
           </p>
         } @else {

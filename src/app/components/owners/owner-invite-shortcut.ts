@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
+import { LayoutStore } from '../core/layouts/layout.store';
 import { PageCard } from '../core/page-card/page-card';
 import { SessionService } from '../../services/session.service';
 import { OWNER_INVITE_PARAM } from '../../utils/owner-access-view';
@@ -21,7 +22,7 @@ export const OWNER_INVITE_ROLES: readonly string[] = ['OWNER', 'MANAGER'];
   imports: [PageCard, BottomSheet, OwnerInvitePicker],
   host: { class: 'block' },
   template: `
-    @if (allowed) {
+    @if (allowed()) {
       <app-page-card title="Convidar proprietário" data-owner-invite-shortcut>
         @if (withIcon()) {
           <div cardIcon class="p-2 bg-primary-low dark:bg-primary-500/15 rounded-lg">
@@ -79,14 +80,20 @@ export const OWNER_INVITE_ROLES: readonly string[] = ['OWNER', 'MANAGER'];
 export class OwnerInviteShortcut {
   private readonly router = inject(Router);
   private readonly session = inject(SessionService);
+  private readonly layout = inject(LayoutStore);
 
   /** O ícone do cabeçalho, para as telas cujos cartões já têm um (Convites). */
   readonly withIcon = input(false);
 
-  /** Papel da empresa ativa lido do token, a mesma fonte do `roleGuard`. */
-  protected readonly allowed = OWNER_INVITE_ROLES.includes(
-    this.session.getCompanyRoleFromToken() ?? '',
-  );
+  /**
+   * Papel da empresa ativa lido do token, a mesma fonte do `roleGuard`. O tenant é lido só
+   * como gatilho, como no menu (`sidebar.ts` `menuRole`): trocar de empresa grava o tenant
+   * depois do token novo, então reavaliar ali já lê o papel novo.
+   */
+  protected readonly allowed = computed(() => {
+    this.layout.selectedTenant();
+    return OWNER_INVITE_ROLES.includes(this.session.getCompanyRoleFromToken() ?? '');
+  });
   protected readonly open = signal(false);
 
   protected pick(ownerId: string): void {

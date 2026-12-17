@@ -190,7 +190,7 @@ describe('CompanyMembers — pessoas da empresa', () => {
         provideRouter([{ path: DRIVER_CREATE_ROUTE.slice(1), component: DriverCreateStub }]),
         provideNoopAnimations(),
         ApiErrorService,
-        { provide: LayoutStore, useValue: { isMobile } },
+        { provide: LayoutStore, useValue: { isMobile, selectedTenant: signal({}) } },
         {
           provide: CompanyMembersService,
           useValue: {
