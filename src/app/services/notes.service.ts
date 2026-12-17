@@ -11,6 +11,8 @@ import {
   NoteEventDto,
   NoteFilters,
   NoteLinkType,
+  NoteMoveRequest,
+  NotePriority,
   NoteRequest,
   NoteStatus,
 } from '../types/note.types';
@@ -55,6 +57,7 @@ export class NotesService {
     for (const [key, value] of optional) {
       if (value) params = params.set(key, value);
     }
+    if (filters.archived) params = params.set('archived', 'true');
     return params;
   }
 
@@ -113,5 +116,39 @@ export class NotesService {
 
   archive(id: string): Observable<void> {
     return this.http.delete<void>(`${BASE}/${encodeURIComponent(id)}`);
+  }
+
+  /** Fecha a nota com a conclusão (1 a 2000 caracteres): status DONE + `resolution`. */
+  resolve(id: string, conclusion: string): Observable<NoteDto> {
+    return this.http.post<NoteDto>(`${BASE}/${encodeURIComponent(id)}/resolve`, { conclusion });
+  }
+
+  /** Volta a pendente; a conclusão sai da nota e fica no histórico. */
+  reopen(id: string): Observable<NoteDto> {
+    return this.http.post<NoteDto>(`${BASE}/${encodeURIComponent(id)}/reopen`, {});
+  }
+
+  /** Mesmo efeito do `DELETE`, devolvendo a nota arquivada. */
+  archiveNote(id: string): Observable<NoteDto> {
+    return this.http.post<NoteDto>(`${BASE}/${encodeURIComponent(id)}/archive`, {});
+  }
+
+  /** Devolve a nota ao topo da lista. */
+  unarchive(id: string): Observable<NoteDto> {
+    return this.http.post<NoteDto>(`${BASE}/${encodeURIComponent(id)}/unarchive`, {});
+  }
+
+  setPriority(id: string, priority: NotePriority): Observable<NoteDto> {
+    return this.http.patch<NoteDto>(`${BASE}/${encodeURIComponent(id)}/priority`, { priority });
+  }
+
+  /** Arrastar. 409 = a ordem dos vizinhos mudou no servidor: recarregue a lista. */
+  move(id: string, body: NoteMoveRequest): Observable<NoteDto> {
+    const payload: NoteMoveRequest = {
+      beforeId: body.beforeId,
+      afterId: body.afterId,
+      ...(body.priority ? { priority: body.priority } : {}),
+    };
+    return this.http.post<NoteDto>(`${BASE}/${encodeURIComponent(id)}/move`, payload);
   }
 }

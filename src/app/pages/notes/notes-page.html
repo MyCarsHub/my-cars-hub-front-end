@@ -120,6 +120,17 @@
       <div class="flex flex-col gap-3">
         <app-segmented-tabs ariaLabel="Situação" [options]="statusOptions" [value]="status()" (selected)="status.set($event)" />
         <app-filter-chip-group ariaLabel="Tipo" [scrollable]="true" [options]="kindOptions()" [value]="kind()" (selectionChange)="kind.set($event)" />
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" data-notes-archived
+                  class="press inline-flex items-center gap-2 min-h-11 px-4 rounded-full text-sm font-medium border transition-colors
+                         outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
+                  [class]="archived() ? 'bg-primary-500 text-white border-primary-500' : 'bg-surface text-fg-soft border-edge hover:bg-canvas'"
+                  [attr.aria-pressed]="archived()"
+                  (click)="toggleArchived()">
+            <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                 stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2 2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8M10 12h4" /></svg>
+            Arquivadas
+          </button>
         @if (entity()) {
           <button type="button" data-notes-entity-clear
                   class="press self-start inline-flex items-center gap-2 min-h-11 px-4 rounded-full text-sm font-semibold
@@ -131,6 +142,7 @@
             <span class="sr-only">— mostrar todas</span>
           </button>
         }
+        </div>
       </div>
 
       <div class="flex items-baseline justify-between gap-3">
@@ -167,20 +179,17 @@
           }
         </div>
       } @else {
-        <div class="board transition-opacity duration-200" [class.opacity-70]="loading()" data-notes-list>
-          @for (note of state.items(); track note.id; let i = $index) {
-            <app-note-card
-              class="note-enter mb-3 break-inside-avoid"
-              [style.--i]="i"
-              [note]="note"
-              [today]="today"
-              [busy]="state.busy().has(note.id)"
-              (toggled)="toggle($event)"
-              (opened)="detail.set($event)"
-              (edit)="openEdit($event)"
-            />
-          }
-        </div>
+        <app-note-board
+          class="transition-opacity duration-200"
+          [class.opacity-70]="loading()"
+          [notes]="state.items()"
+          [today]="today"
+          [busy]="state.busy()"
+          [archived]="archived()"
+          (opened)="detail.set($event)"
+          (action)="onBoardAction($event)"
+          (moved)="onMoved($event)"
+        />
         @if (hasMore()) {
           <button type="button" data-notes-more
                   class="press self-center min-h-11 px-5 rounded-full bg-surface text-fg-soft text-sm font-semibold
@@ -219,6 +228,8 @@
 @if (editing(); as n) {
   <app-note-form-sheet
     [note]="n"
+    [canResolve]="n.status === 'OPEN'"
+    (resolve)="openResolve($event)"
     (saved)="onSaved(false)"
     (reload)="onStale()"
     (closed)="editing.set(null)"
@@ -228,8 +239,15 @@
   <app-note-detail-sheet
     [note]="n"
     (changed)="onChanged($event)"
+    (resolve)="openResolve($event)"
     (removed)="onRemoved($event)"
     (edit)="openEdit($event)"
     (closed)="detail.set(null)"
   />
+}
+@if (resolving(); as n) {
+  <app-note-resolve-sheet [note]="n" (resolved)="onResolved($event)" (closed)="onResolveClosed()" />
+}
+@if (actions.undo(); as u) {
+  <app-note-undo-toast [message]="u.message" (undo)="actions.runUndo()" />
 }

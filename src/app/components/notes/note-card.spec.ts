@@ -7,19 +7,20 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { NoteDto } from '../../types/note.types';
 import { NoteCard, shortDay } from './note-card';
+import { NoteMenuAction } from './note-card-menu';
 import { noteFixture } from './notes.testing';
 
 @Component({
   imports: [NoteCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<app-note-card [note]="note()" today="2026-12-16" (toggled)="toggled.push($event)"
-                            (opened)="opened.push($event)" (edit)="edited.push($event)" />`,
+  template: `<app-note-card [note]="note()" today="2026-12-16" [archived]="archived()"
+                            (opened)="opened.push($event)" (action)="actions.push($event)" />`,
 })
 class Host {
   readonly note = signal<NoteDto>(noteFixture({ body: 'Dianteiro esquerdo', dueDate: '2026-12-17' }));
-  readonly toggled: NoteDto[] = [];
+  readonly archived = signal(false);
   readonly opened: NoteDto[] = [];
-  readonly edited: NoteDto[] = [];
+  readonly actions: NoteMenuAction[] = [];
 }
 
 describe('shortDay', () => {
@@ -66,53 +67,85 @@ describe('NoteCard', () => {
     expect(card().className).not.toMatch(/bg-white|bg-primary/);
   });
 
-  it('cada tipo tem a sua tinta e a sua ação redonda', () => {
+  it('cada tipo tem a sua tinta; a ação redonda é sempre "Concluir"', () => {
     host.note.set(noteFixture({ kind: 'COMPLAINT', title: 'Ar fraco' }));
     TestBed.tick();
     expect(card().className).toContain('bg-brand-soft');
-    expect(action().getAttribute('aria-label')).toBe('Abrir reclamação: Ar fraco');
+    expect(action().getAttribute('aria-label')).toBe('Concluir: Ar fraco');
     host.note.set(noteFixture({ kind: 'NOTE', title: 'Senha do portão' }));
     TestBed.tick();
     expect(card().className).toContain('bg-success-100');
     expect(el.querySelector('[data-note-kind]')?.textContent).toBe('Anotação');
-    expect(action().getAttribute('aria-label')).toBe('Editar: Senha do portão');
-    expect(action().getAttribute('role')).toBeNull();
+    expect(action().getAttribute('aria-label')).toBe('Concluir: Senha do portão');
   });
 
-  it('tarefa: a ação marca como feita sem abrir o detalhe; o cartão abre', () => {
-    expect(action().getAttribute('role')).toBe('checkbox');
-    expect(action().getAttribute('aria-checked')).toBe('false');
-    expect(action().getAttribute('aria-label')).toBe('Marcar como feita: Trocar pneu');
+  it('a ação redonda pede a conclusão sem abrir o detalhe; o cartão abre', () => {
     action().click();
-    expect(host.toggled).toHaveLength(1);
+    expect(host.actions).toEqual(['resolve']);
     expect(host.opened).toHaveLength(0);
     (el.querySelector('[data-note-open]') as HTMLButtonElement).click();
     expect(host.opened[0].id).toBe('n1');
   });
 
-  it('reclamação abre o detalhe; anotação pede edição', () => {
-    host.note.set(noteFixture({ kind: 'COMPLAINT' }));
+  it('o menu tem Concluir, Priorizar, Editar e Arquivar; cada item vira ação', async () => {
+    const trigger = el.querySelector('[data-note-menu] button[aria-haspopup="menu"]') as HTMLButtonElement;
+    expect(trigger.getAttribute('aria-label')).toBe('Ações: Trocar pneu');
+    trigger.click();
     TestBed.tick();
-    action().click();
-    expect(host.opened).toHaveLength(1);
-    host.note.set(noteFixture({ kind: 'NOTE' }));
-    TestBed.tick();
-    action().click();
-    expect(host.edited).toHaveLength(1);
-    expect(host.toggled).toHaveLength(0);
+    const items = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-note-menu-item]'));
+    expect(items.map((i) => i.getAttribute('data-note-menu-item'))).toEqual(['resolve', 'prioritize', 'edit', 'archive']);
+    items[1].click();
+    expect(host.actions).toEqual(['prioritize']);
   });
 
-  it('feita: vira superfície neutra com a aba "Feita", o risco e o visto marcado', () => {
+  it('prioridade alta: bandeira laranja e "Tirar prioridade" no menu', () => {
+    host.note.set(noteFixture({ priority: 'HIGH' }));
+    TestBed.tick();
+    const flag = el.querySelector('[data-note-flag]') as HTMLElement;
+    expect(flag.textContent).toContain('Prioridade');
+    expect(flag.className).toContain('bg-primary-500');
+    (el.querySelector('[data-note-menu] button[aria-haspopup="menu"]') as HTMLButtonElement).click();
+    TestBed.tick();
+    expect(document.querySelector('[data-note-menu-item="unprioritize"]')?.textContent).toContain('Tirar prioridade');
+  });
+
+  it('resolvida: superfície neutra, chip verde "Resolvida", a conclusão e o menu no lugar do círculo', () => {
+    host.note.set(
+      noteFixture({ kind: 'COMPLAINT', status: 'DONE', resolution: 'Oficina trocou o compressor', resolvedAt: '2026-12-16T15:30:00Z' }),
+    );
+    TestBed.tick();
+    expect(card().hasAttribute('data-resolved')).toBe(true);
+    expect(card().className).toContain('bg-surface');
+    expect(card().className).not.toContain('is-done');
+    expect(el.querySelector('[data-note-kind]')?.textContent).toBe('Reclamação');
+    const chip = el.querySelector('[data-note-resolved-chip]') as HTMLElement;
+    expect(chip.textContent).toContain('Resolvida');
+    expect(chip.className).toContain('bg-success-100');
+    expect(chip.className).toContain('text-success-900');
+    expect(el.querySelector('[data-note-conclusion]')?.textContent).toContain('Oficina trocou o compressor');
+    expect(el.querySelector('[data-note-day]')?.textContent).toMatch(/^Hoje, \d{2}:\d{2}$/);
+    expect(action()).toBeNull();
+    expect(el.querySelector('[data-note-menu]')).not.toBeNull();
+  });
+
+  it('feita sem conclusão (antiga): aba "Feita" e o risco', () => {
     host.note.set(noteFixture({ status: 'DONE', doneAt: '2026-12-16T15:30:00Z' }));
     TestBed.tick();
     expect(card().hasAttribute('data-done')).toBe(true);
     expect(card().className).toContain('is-done');
-    expect(card().className).toContain('bg-surface');
-    expect(card().className).not.toContain('bg-rental-action-200');
     expect(el.querySelector('[data-note-kind]')?.textContent).toBe('Feita');
     expect(el.querySelector('[data-note-day]')?.textContent).toContain('Feita hoje');
-    expect(action().getAttribute('aria-checked')).toBe('true');
-    expect(action().getAttribute('aria-label')).toBe('Desmarcar: Trocar pneu');
+  });
+
+  it('arquivada: a ação redonda desarquiva, sem menu nem bandeira', () => {
+    host.note.set(noteFixture({ priority: 'HIGH', archivedAt: '2026-12-16T15:30:00Z' }));
+    host.archived.set(true);
+    TestBed.tick();
+    expect(el.querySelector('[data-note-menu]')).toBeNull();
+    expect(el.querySelector('[data-note-flag]')).toBeNull();
+    expect(action().getAttribute('aria-label')).toBe('Desarquivar: Trocar pneu');
+    action().click();
+    expect(host.actions).toEqual(['unarchive']);
   });
 
   it('atrasada: pendente com dia que já passou ganha o selo', () => {
