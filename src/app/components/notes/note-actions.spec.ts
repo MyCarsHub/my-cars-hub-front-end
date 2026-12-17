@@ -20,7 +20,7 @@ describe('NoteActions', () => {
   let api: NoteActionsApi;
   let list: NoteListState;
   let actions: NoteActions;
-  let hooks: { changed: number; reload: number; total: number; failed: string[]; info: string[] };
+  let hooks: { changed: number; reload: number; total: number; failed: string[]; info: string[]; open: number; begun: number };
 
   const a = noteFixture({ id: 'a' });
   const b = noteFixture({ id: 'b', kind: 'COMPLAINT' });
@@ -31,7 +31,7 @@ describe('NoteActions', () => {
 
   beforeEach(() => {
     calls = [];
-    hooks = { changed: 0, reload: 0, total: 2, failed: [], info: [] };
+    hooks = { changed: 0, reload: 0, total: 2, failed: [], info: [], open: 0, begun: 0 };
     api = {
       reopen: vi.fn((id: string) => (calls.push(`reopen ${id}`), answer(noteFixture({ id })))),
       archiveNote: vi.fn((id: string) => (calls.push(`archive ${id}`), answer(noteFixture({ id, archivedAt: 'x' })))),
@@ -47,6 +47,8 @@ describe('NoteActions', () => {
       total: (d) => (hooks.total += d),
       fail: (_err, fallback) => hooks.failed.push(fallback),
       info: (m) => hooks.info.push(m),
+      begin: () => (hooks.open++, hooks.begun++),
+      settle: () => hooks.open--,
     });
   });
 
@@ -72,6 +74,21 @@ describe('NoteActions', () => {
     actions.runUndo();
     expect(calls).toEqual(['unarchive a', 'reopen a']);
     expect(hooks.reload).toBe(1);
+  });
+
+  it('toda mudança abre e fecha a janela da lista em voo, com sucesso ou falha', () => {
+    const pending = new Subject<NoteDto>();
+    api.move = () => pending;
+    actions.move(b, bAboveA(a, b));
+    expect(hooks.open).toBe(1);
+    pending.error(new HttpErrorResponse({ status: 500 }));
+    expect(hooks.open).toBe(0);
+    actions.archive(a);
+    actions.runUndo();
+    actions.setPriority(b, 'HIGH');
+    actions.resolved({ before: b, saved: noteFixture({ id: 'b', status: 'DONE', resolution: 'ok' }), archived: false });
+    expect(hooks.begun).toBe(5);
+    expect(hooks.open).toBe(0);
   });
 
   it('o "Desfazer" some sozinho depois do tempo', () => {

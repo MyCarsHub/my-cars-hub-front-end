@@ -5,7 +5,7 @@ import { NoteLinksService } from '../../services/note-links.service';
 import { NOTE_KIND_LABEL, NOTE_LINK_ROUTE, NoteDto, NoteLinkType, isHigh, isResolved } from '../../types/note.types';
 import { formatDayMonth, formatTime, parseServerTime } from '../../utils/server-time';
 import { addDays } from '../calendar-field/calendar-math';
-import { NoteCardMenu, NoteMenuAction } from './note-card-menu';
+import { NoteCardMenu, NoteMenuAction, NoteSteps } from './note-card-menu';
 import { INK, INK_SOFT, NOTE_PAINT, NOTE_PAINT_VAR } from './note-paint';
 
 const SHORT_MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -137,7 +137,7 @@ const FLAG = 'M5 21V4M5 4h11l-2 4 2 4H5';
         </span>
         <span class="flex shrink-0 items-center gap-1">
           @if (!archived()) {
-            <app-note-card-menu [note]="note()" (picked)="action.emit($event)" />
+            <app-note-card-menu [note]="note()" [steps]="steps()" (picked)="action.emit($event)" />
           }
           @if (roundAction(); as r) {
             <button
@@ -229,6 +229,8 @@ export class NoteCard {
   readonly busy = input(false);
   /** Cartão da lista "Arquivadas": a ação redonda desarquiva e o menu some. */
   readonly archived = input(false);
+  /** "Mover para cima/baixo" no menu: onde ainda há vizinho no grupo. */
+  readonly steps = input<NoteSteps>({ up: false, down: false });
 
   readonly opened = output<NoteDto>();
   /** Ação redonda ou item do menu; a tela decide o que fazer com a nota. */

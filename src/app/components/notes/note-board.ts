@@ -13,8 +13,8 @@ import { NgTemplateOutlet } from '@angular/common';
 
 import { NoteDto } from '../../types/note.types';
 import { NoteCard } from './note-card';
-import { NoteMenuAction } from './note-card-menu';
-import { DropTarget, MovePlan, inPriorityGroup, planMove } from './note-move';
+import { NoteMenuAction, NoteSteps } from './note-card-menu';
+import { DropTarget, MovePlan, inPriorityGroup, planMove, planStep } from './note-move';
 import { DragPoint, NoteSwipe } from './note-swipe';
 
 export interface NoteBoardAction {
@@ -112,6 +112,7 @@ const FLAG = 'M5 21V4M5 4h11l-2 4 2 4H5';
           [today]="today()"
           [archived]="archived()"
           [busy]="busy().has(note.id)"
+          [steps]="steps().get(note.id) ?? still"
           (opened)="opened.emit($event)"
           (action)="action.emit({ note, action: $event })"
         />
@@ -148,6 +149,7 @@ export class NoteBoard {
   readonly moved = output<NoteBoardMove>();
 
   protected readonly flag = FLAG;
+  protected readonly still: NoteSteps = { up: false, down: false };
   readonly dragging = signal<NoteDto | null>(null);
   readonly over = signal<DropTarget | null>(null);
 
@@ -155,6 +157,17 @@ export class NoteBoard {
   protected readonly rest = computed(() =>
     this.archived() ? this.notes() : this.notes().filter((n) => !inPriorityGroup(n)),
   );
+  /** Onde cada cartão ainda sobe ou desce no grupo (o "Mover" do menu). */
+  protected readonly steps = computed(() => {
+    const list = this.notes();
+    const map = new Map<string, NoteSteps>();
+    if (this.archived()) return map;
+    for (const n of list) {
+      if (n.status !== 'OPEN') continue;
+      map.set(n.id, { up: planStep(list, n.id, 'up') !== null, down: planStep(list, n.id, 'down') !== null });
+    }
+    return map;
+  });
   /** O grupo aparece com notas prioritárias, ou vazio como zona de soltar durante o arrasto. */
   protected readonly showPriority = computed(() => this.high().length > 0 || this.dragging() !== null);
   protected readonly announce = computed(() => {

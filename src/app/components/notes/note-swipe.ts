@@ -151,6 +151,7 @@ export class NoteSwipe {
   private pointerId: number | null = null;
   private pointerType = '';
   private pressTimer: ReturnType<typeof setTimeout> | null = null;
+  private settleTimer: ReturnType<typeof setTimeout> | null = null;
   private crossed = false;
   private swallowClick = false;
 
@@ -176,6 +177,7 @@ export class NoteSwipe {
       el.removeEventListener('touchmove', blockScroll);
       el.removeEventListener('click', eatClick, true);
       this.clearPress();
+      if (this.settleTimer) clearTimeout(this.settleTimer);
     });
   }
 
@@ -311,7 +313,8 @@ export class NoteSwipe {
     this.offset.set(x);
     this.phase.set(next);
     // O cartão que saiu (arquivar) some com a lista; os outros voltam a zero.
-    if (next === 'idle' && x !== 0) setTimeout(() => this.offset.set(0), 260);
+    if (this.settleTimer) clearTimeout(this.settleTimer);
+    this.settleTimer = next === 'idle' && x !== 0 ? setTimeout(() => this.offset.set(0), 260) : null;
   }
 
   private capture(): void {

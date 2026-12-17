@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AXIS_LOCK_PX, DragPoint, LONG_PRESS_MS, NoteSwipe, REVEAL_PX, lockAxis, swipeOutcome } from './note-swipe';
 
@@ -32,7 +32,7 @@ describe('swipeOutcome', () => {
   template: `
     <app-note-swipe noteId="n1" [canResolve]="canResolve()"
                     (swipeResolve)="log.push('resolve')" (swipeArchive)="log.push('archive')"
-                    (dragStart)="log.push('drag')" (dragEnd)="ends.push($event)">
+                    (dragStart)="log.push('drag')" (dragEnd)="ends.push($event)" (dragCancel)="log.push('cancel')">
       <button type="button" data-inner (click)="log.push('click')">Cartão</button>
     </app-note-swipe>
   `,
@@ -56,11 +56,12 @@ describe('NoteSwipe', () => {
   let swipe: HTMLElement;
   let inner: HTMLElement;
   let cmp: NoteSwipe;
+  let fixture: ComponentFixture<Host>;
 
   beforeEach(async () => {
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({ imports: [Host] }).compileComponents();
-    const fixture = TestBed.createComponent(Host);
+    fixture = TestBed.createComponent(Host);
     host = fixture.componentInstance;
     fixture.detectChanges();
     await fixture.whenStable();
@@ -160,5 +161,58 @@ describe('NoteSwipe', () => {
     inner.dispatchEvent(pointer('pointerdown', 100, 100, 'mouse'));
     swipe.dispatchEvent(pointer('pointermove', 110, 110, 'mouse'));
     expect(cmp.phase()).toBe('drag');
+  });
+
+  describe('cancelamento e limpeza', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('pointercancel no meio do deslize: o cartão volta, nada é emitido', () => {
+      inner.dispatchEvent(pointer('pointerdown', 300, 100));
+      swipe.dispatchEvent(pointer('pointermove', 285, 100));
+      swipe.dispatchEvent(pointer('pointermove', 100, 100));
+      expect(cmp.offset()).toBe(-200);
+      swipe.dispatchEvent(pointer('pointercancel', 100, 100));
+      expect(cmp.phase()).toBe('idle');
+      expect(cmp.offset()).toBe(0);
+      expect(host.log).toEqual([]);
+    });
+
+    it('pointercancel no arrasto: avisa o mural (dragCancel) e solta o cartão', () => {
+      vi.useFakeTimers();
+      inner.dispatchEvent(pointer('pointerdown', 100, 100));
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+      expect(cmp.phase()).toBe('drag');
+      swipe.dispatchEvent(pointer('pointercancel', 100, 140));
+      expect(cmp.phase()).toBe('idle');
+      expect(host.log).toEqual(['drag', 'cancel']);
+      expect(host.ends).toEqual([]);
+    });
+
+    it('pointercancel antes do "segurar": o arrasto não começa depois', () => {
+      vi.useFakeTimers();
+      inner.dispatchEvent(pointer('pointerdown', 100, 100));
+      swipe.dispatchEvent(pointer('pointercancel', 100, 100));
+      vi.advanceTimersByTime(LONG_PRESS_MS * 2);
+      expect(cmp.phase()).toBe('idle');
+      expect(host.log).toEqual([]);
+    });
+
+    it('destruído no meio do gesto: o arrasto não começa depois e o touchmove não é mais barrado', () => {
+      vi.useFakeTimers();
+      // Arquivar deixa o timer que zera o deslocamento; o toque seguinte deixa o do "segurar".
+      inner.dispatchEvent(pointer('pointerdown', 300, 100));
+      swipe.dispatchEvent(pointer('pointermove', 285, 100));
+      swipe.dispatchEvent(pointer('pointermove', 20, 100));
+      swipe.dispatchEvent(pointer('pointerup', 20, 100));
+      inner.dispatchEvent(pointer('pointerdown', 100, 100));
+      expect(cmp.phase()).toBe('pending');
+      fixture.destroy();
+      vi.advanceTimersByTime(LONG_PRESS_MS * 2);
+      expect(cmp.phase()).toBe('pending');
+      expect(host.log).toEqual(['archive']);
+      const touch = new Event('touchmove', { cancelable: true });
+      swipe.dispatchEvent(touch);
+      expect(touch.defaultPrevented).toBe(false);
+    });
   });
 });

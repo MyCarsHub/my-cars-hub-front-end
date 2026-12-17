@@ -179,6 +179,53 @@ describe('NotesPage', () => {
       await flushRefresh();
     });
 
+    it('lista lenta pedida antes de arquivar não devolve o cartão arquivado', async () => {
+      fixture.componentInstance.load();
+      const slow = listRequest();
+      openMenu();
+      await settle();
+      (el.querySelector('[data-note-menu-item="archive"]') as HTMLButtonElement).click();
+      await settle();
+      http.expectOne(`${BASE}/n1/archive`).flush(noteFixture({ dueDate: TODAY, archivedAt: '2026-12-16T12:00:00Z' }));
+      await settle();
+      // A resposta lenta ainda tem a nota (saiu antes do arquivar): é descartada.
+      slow.flush({ content: [noteFixture({ dueDate: TODAY })], page: 0, size: 50, total: 1 });
+      await settle();
+      expect(el.querySelectorAll('[data-note-card]')).toHaveLength(0);
+      // A lista é pedida de novo depois do arquivar, e essa vale.
+      listRequest().flush({ content: [], page: 0, size: 50, total: 0 });
+      await settle();
+      expect(el.querySelectorAll('[data-note-card]')).toHaveLength(0);
+      await flushRefresh();
+    });
+
+    it('menu "Mover para cima": mesmo POST do arrasto, com o vizinho do grupo, e o foco segue o cartão', async () => {
+      fixture.componentInstance.load();
+      listRequest().flush({
+        content: [noteFixture({ id: 'n1', dueDate: TODAY }), noteFixture({ id: 'n2', dueDate: TODAY, title: 'Lavar' })],
+        page: 0,
+        size: 50,
+        total: 2,
+      });
+      await settle();
+      const menus = el.querySelectorAll<HTMLButtonElement>('[data-note-card] [data-note-menu] button[aria-haspopup="menu"]');
+      menus[0].click();
+      await settle();
+      expect(el.querySelector('[data-note-menu-item="moveUp"]')).toBeNull();
+      expect(el.querySelector('[data-note-menu-item="moveDown"]')).not.toBeNull();
+      menus[0].click();
+      menus[1].click();
+      await settle();
+      (el.querySelector('[data-note-menu-item="moveUp"]') as HTMLButtonElement).click();
+      await settle();
+      const req = http.expectOne(`${BASE}/n2/move`);
+      expect(req.request.body).toEqual({ beforeId: null, afterId: 'n1' });
+      expect(Array.from(el.querySelectorAll('[data-note-card]')).map((c) => c.textContent?.includes('Lavar'))).toEqual([true, false]);
+      req.flush(noteFixture({ id: 'n2', dueDate: TODAY, title: 'Lavar' }));
+      await settle();
+      expect(document.activeElement?.closest('[data-note-slot]')?.getAttribute('data-note-slot')).toBe('n2');
+    });
+
     it('menu "Priorizar": PATCH da prioridade, e o cartão aparece no grupo "Prioridade"', async () => {
       expect(el.querySelector('[data-notes-priority]')).toBeNull();
       openMenu();

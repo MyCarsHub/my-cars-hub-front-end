@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
-import { Observable, switchMap } from 'rxjs';
+import { Observable, finalize, switchMap } from 'rxjs';
 
 import { NoteDto, NotePriority } from '../../types/note.types';
 import { NoteListState } from './note-list-state';
@@ -28,6 +28,10 @@ export interface NoteActionsHooks {
   readonly total: (delta: number) => void;
   readonly fail: (err: unknown, fallback: string) => void;
   readonly info: (message: string) => void;
+  /** Uma mudança otimista começou: a lista em voo já nasceu velha (ver `NoteLoadGate`). */
+  readonly begin: () => void;
+  /** A mudança terminou, com sucesso ou não. */
+  readonly settle: () => void;
 }
 
 export interface UndoOffer {
@@ -57,14 +61,19 @@ export class NoteActions {
   /** A folha resolveu (e talvez arquivou): o cartão vira "Resolvida" ou sai da lista. */
   resolved(result: NoteResolved): void {
     const { before, saved, archived } = result;
+    // A folha já falou com o servidor: uma lista pedida antes disso não vale mais.
+    this.hooks.begin();
     if (archived) this.dropFromList(saved.id);
     else this.list.replace(saved);
+    this.hooks.settle();
     this.hooks.changed();
     const word = before.kind === 'COMPLAINT' ? 'Reclamação resolvida' : before.kind === 'TASK' ? 'Tarefa resolvida' : 'Anotação resolvida';
     this.offer(archived ? `${word} e arquivada` : word, () => {
-      const back = archived
-        ? this.api.unarchive(saved.id).pipe(switchMap(() => this.api.reopen(saved.id)))
-        : this.api.reopen(saved.id);
+      const back = this.track(
+        archived
+          ? this.api.unarchive(saved.id).pipe(switchMap(() => this.api.reopen(saved.id)))
+          : this.api.reopen(saved.id),
+      );
       back.subscribe({
         next: (note) => {
           if (archived) this.hooks.reload();
@@ -78,7 +87,7 @@ export class NoteActions {
 
   reopen(note: NoteDto): void {
     this.list.setBusy(note.id, true);
-    this.api.reopen(note.id).subscribe({
+    this.track(this.api.reopen(note.id)).subscribe({
       next: (saved) => {
         this.list.setBusy(note.id, false);
         this.list.replace(saved);
@@ -94,8 +103,9 @@ export class NoteActions {
   /** Sai da lista na hora; "Desfazer" desarquiva e a lista volta do servidor. */
   archive(note: NoteDto): void {
     const snapshot = this.list.items();
+    const call = this.track(this.api.archiveNote(note.id));
     this.dropFromList(note.id);
-    this.api.archiveNote(note.id).subscribe({
+    call.subscribe({
       next: () => {
         this.hooks.changed();
         this.offer('Anotação arquivada', () => this.restore(this.api.unarchive(note.id)));
@@ -111,8 +121,9 @@ export class NoteActions {
   /** Na lista de arquivadas: volta para a lista do dia; "Desfazer" arquiva de novo. */
   unarchive(note: NoteDto): void {
     const snapshot = this.list.items();
+    const call = this.track(this.api.unarchive(note.id));
     this.dropFromList(note.id);
-    this.api.unarchive(note.id).subscribe({
+    call.subscribe({
       next: () => {
         this.hooks.changed();
         this.offer('Anotação desarquivada', () => this.restore(this.api.archiveNote(note.id)));
@@ -128,9 +139,10 @@ export class NoteActions {
   /** "Priorizar"/"Tirar prioridade" do menu: o cartão troca de grupo e a lista volta do servidor. */
   setPriority(note: NoteDto, priority: NotePriority): void {
     const snapshot = this.list.items();
+    const call = this.track(this.api.setPriority(note.id, priority));
     this.list.replace({ ...note, priority });
     this.list.setBusy(note.id, true);
-    this.api.setPriority(note.id, priority).subscribe({
+    call.subscribe({
       next: () => {
         this.list.setBusy(note.id, false);
         this.hooks.reload();
@@ -146,8 +158,9 @@ export class NoteActions {
   /** Arrastar: a ordem nova na hora; 409 (vizinhos velhos) recarrega a lista sem erro vermelho. */
   move(note: NoteDto, plan: MovePlan): void {
     const snapshot = this.list.items();
+    const call = this.track(this.api.move(note.id, plan.request));
     this.list.items.set(plan.next);
-    this.api.move(note.id, plan.request).subscribe({
+    call.subscribe({
       next: (saved) => this.list.replace(saved),
       error: (err: unknown) => {
         if (err instanceof HttpErrorResponse && err.status === 409) {
@@ -184,13 +197,22 @@ export class NoteActions {
 
   /** O "Desfazer" de arquivar/desarquivar: a posição volta do servidor. */
   private restore(call: Observable<NoteDto>): void {
-    call.subscribe({
+    this.track(call).subscribe({
       next: () => {
         this.hooks.reload();
         this.hooks.changed();
       },
       error: (err: unknown) => this.hooks.fail(err, 'Não foi possível desfazer.'),
     });
+  }
+
+  /**
+   * Marca a mudança em voo do pedido ao fim: o `reload` pedido no `next` só sai depois do
+   * `settle`, então a lista nova já vê a mudança.
+   */
+  private track<T>(call: Observable<T>): Observable<T> {
+    this.hooks.begin();
+    return call.pipe(finalize(() => this.hooks.settle()));
   }
 
   private dropFromList(id: string): void {

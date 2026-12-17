@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, si
 
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotesService } from '../../services/notes.service';
+import { NotificationService } from '../../services/notification.service';
 import { NOTE_CONCLUSION_MAX, NoteDto } from '../../types/note.types';
 import { AlertBanner } from '../alert-banner/alert-banner';
 import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
@@ -114,6 +115,7 @@ const QUICK = ['Resolvido por telefone', 'Peça trocada', 'Motorista desistiu'];
 export class NoteResolveSheet {
   private readonly notes = inject(NotesService);
   private readonly apiErrors = inject(ApiErrorService);
+  private readonly toasts = inject(NotificationService);
 
   readonly note = input.required<NoteDto>();
   readonly resolved = output<NoteResolved>();
@@ -161,12 +163,15 @@ export class NoteResolveSheet {
     });
   }
 
-  /** Resolvida e não arquivada: ainda conta como concluída, só fica na lista. */
+  /**
+   * Arquivar que falha depois de resolver: a nota já está concluída e fica na lista; o aviso
+   * diz o que não aconteceu, para ninguém procurar a nota em Arquivadas.
+   */
   private archiveAfter(before: NoteDto, saved: NoteDto): void {
     this.notes.archiveNote(saved.id).subscribe({
       next: (archived) => this.finish(before, archived, true),
       error: (err: unknown) => {
-        this.apiErrors.claim(err);
+        this.toasts.error(this.apiErrors.messageFor(err, 'A nota foi concluída, mas não foi possível arquivar.'));
         this.finish(before, saved, false);
       },
     });

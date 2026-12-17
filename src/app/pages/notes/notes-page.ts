@@ -23,6 +23,8 @@ import { NoteFormSheet } from '../../components/notes/note-form-sheet';
 import { NoteListState } from '../../components/notes/note-list-state';
 import { NoteBoard, NoteBoardAction, NoteBoardMove } from '../../components/notes/note-board';
 import { NoteActions } from '../../components/notes/note-actions';
+import { NoteLoadGate } from '../../components/notes/note-load-gate';
+import { planStep } from '../../components/notes/note-move';
 import { NoteResolveSheet, NoteResolved } from '../../components/notes/note-resolve-sheet';
 import { NoteUndoToast } from '../../components/notes/note-undo-toast';
 import { NotesCalendar, monthTotals } from '../../components/notes/notes-calendar';
@@ -173,6 +175,8 @@ export class NotesPage {
   protected readonly detail = signal<NoteDto | null>(null);
   /** Nota na folha "Concluir". */
   protected readonly resolving = signal<NoteDto | null>(null);
+  /** Só a lista mais nova, e nenhuma pedida antes de uma mudança otimista, escreve o mural. */
+  private readonly gate = new NoteLoadGate(() => this.load());
   /** Resolver, reabrir, arquivar, prioridade e arrastar, com o "Desfazer". */
   readonly actions = new NoteActions(this.notes, this.state, {
     changed: () => this.refreshCalendar(),
@@ -180,6 +184,8 @@ export class NotesPage {
     total: (delta) => this.total.update((t) => Math.max(0, t + delta)),
     fail: (err, fallback) => this.toasts.error(this.apiErrors.messageFor(err, fallback)),
     info: (message) => this.toasts.info(message),
+    begin: () => this.gate.begin(),
+    settle: () => this.gate.settle(),
   });
 
   protected readonly statusOptions: readonly SegmentedTabsOption<StatusFilter>[] = [
@@ -301,10 +307,13 @@ export class NotesPage {
   load(filters: NoteFilters = this.filters(), page = 0): void {
     this.loading.set(true);
     this.error.set(null);
+    const ticket = this.gate.start();
+    // Mudança em voo: a lista sai quando ela terminar (o portão chama `load` de novo).
+    if (ticket === null) return;
     this.notes.list({ ...filters, page }).subscribe({
       next: (res) => {
-        // Resposta de um filtro que já mudou não sobrescreve a lista nova.
-        if (filters !== this.filters()) return;
+        // Filtro que já mudou, ou lista anterior a uma mudança otimista: não sobrescreve.
+        if (!this.gate.accept(ticket)) return;
         this.state.items.set(page === 0 ? res.content : [...this.state.items(), ...res.content]);
         this.total.set(res.total);
         this.page.set(page);
@@ -313,7 +322,7 @@ export class NotesPage {
         for (const n of res.content) if (n.linkType && !n.linkLabel) this.links.ensure(n.linkType);
       },
       error: (err: unknown) => {
-        if (filters !== this.filters()) return;
+        if (!this.gate.accept(ticket)) return;
         this.loading.set(false);
         this.error.set(this.apiErrors.messageFor(err, 'Não foi possível carregar as anotações.'));
       },
@@ -434,6 +443,15 @@ export class NotesPage {
         return this.actions.setPriority(note, 'HIGH');
       case 'unprioritize':
         return this.actions.setPriority(note, 'NORMAL');
+      case 'moveUp':
+      case 'moveDown': {
+        const plan = planStep(this.state.items(), note.id, action === 'moveUp' ? 'up' : 'down');
+        if (!plan) return;
+        this.actions.move(note, plan);
+        // O cartão muda de lugar no DOM: o foco vai junto com ele.
+        afterNextRender(() => this.board()?.focusCard(note.id), { injector: this.injector });
+        return;
+      }
       case 'edit':
         return this.openEdit(note);
       case 'archive':
@@ -455,7 +473,9 @@ export class NotesPage {
   protected onResolved(result: NoteResolved): void {
     this.justResolved = result.archived ? null : result.saved.id;
     this.actions.resolved(result);
-    this.todayState.replace(result.saved);
+    // Arquivada ao concluir: sai do "Para hoje" já, sem esperar a volta do servidor.
+    if (result.archived) this.todayState.remove(result.saved.id);
+    else this.todayState.replace(result.saved);
     this.sample.replace(result.saved);
   }
 
@@ -467,9 +487,10 @@ export class NotesPage {
     if (id) afterNextRender(() => this.board()?.focusCard(id), { injector: this.injector });
   }
 
-  /** "Concluir" da folha de edição: troca uma folha pela outra. */
-  protected resolveFromEdit(note: NoteDto): void {
+  /** "Concluir" da folha de edição ou do detalhe: troca uma folha pela outra. */
+  protected openResolve(note: NoteDto): void {
     this.editing.set(null);
+    this.detail.set(null);
     this.resolving.set(note);
   }
 

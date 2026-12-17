@@ -229,7 +229,7 @@
   <app-note-form-sheet
     [note]="n"
     [canResolve]="n.status === 'OPEN'"
-    (resolve)="resolveFromEdit($event)"
+    (resolve)="openResolve($event)"
     (saved)="onSaved(false)"
     (reload)="onStale()"
     (closed)="editing.set(null)"
@@ -239,6 +239,7 @@
   <app-note-detail-sheet
     [note]="n"
     (changed)="onChanged($event)"
+    (resolve)="openResolve($event)"
     (removed)="onRemoved($event)"
     (edit)="openEdit($event)"
     (closed)="detail.set(null)"

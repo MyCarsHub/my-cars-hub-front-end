@@ -2,9 +2,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { environment } from '../../../environments/environment';
+import { NotificationService } from '../../services/notification.service';
 import { NoteResolveSheet, NoteResolved } from './note-resolve-sheet';
 import { noteFixture } from './notes.testing';
 
@@ -84,5 +85,32 @@ describe('NoteResolveSheet', () => {
     http.expectOne(`${BASE}/n1/resolve`).flush(noteFixture({ status: 'DONE', resolution: 'Resolvido por telefone' }));
     http.expectOne(`${BASE}/n1/archive`).flush(noteFixture({ status: 'DONE', resolution: 'x', archivedAt: 'y' }));
     expect(host.results[0].archived).toBe(true);
+  });
+
+  it('arquivar falha depois de resolver: devolve resolvida (não arquivada) e avisa em toast', () => {
+    const error = vi.spyOn(TestBed.inject(NotificationService), 'error');
+    type('Trocado');
+    (el.querySelector('[data-note-archive-switch]') as HTMLButtonElement).click();
+    TestBed.tick();
+    save();
+    http.expectOne(`${BASE}/n1/resolve`).flush(noteFixture({ status: 'DONE', resolution: 'Trocado' }));
+    http.expectOne(`${BASE}/n1/archive`).flush(null, { status: 500, statusText: 'Server Error' });
+    expect(host.results).toHaveLength(1);
+    expect(host.results[0].archived).toBe(false);
+    expect(host.results[0].saved.status).toBe('DONE');
+    expect(error).toHaveBeenCalledTimes(1);
+  });
+
+  it('resolver com 409 (a nota mudou em outro lugar): a folha fica aberta, com o erro, sem emitir', () => {
+    type('Trocado');
+    save();
+    http
+      .expectOne(`${BASE}/n1/resolve`)
+      .flush({ message: 'A nota já foi concluída.' }, { status: 409, statusText: 'Conflict' });
+    TestBed.tick();
+    expect(host.results).toHaveLength(0);
+    expect(el.querySelector('[data-note-resolve]')).not.toBeNull();
+    expect(el.querySelector('app-alert-banner')).not.toBeNull();
+    expect((el.querySelector('[data-note-resolve-save]') as HTMLButtonElement).disabled).toBe(false);
   });
 });
