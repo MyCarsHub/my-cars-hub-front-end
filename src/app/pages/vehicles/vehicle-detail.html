@@ -248,6 +248,9 @@
               (documentsChange)="onDocumentsChange($event)"
             />
           </div>
+          <div class="order-5 min-w-0 enter-up" style="--stagger-i: 4">
+            <app-vehicle-inventory-section [vehicleId]="v.id" [locked]="sold()" />
+          </div>
           <div class="order-6 min-w-0 enter-up" style="--stagger-i: 4">
             <app-vehicle-actions-group
               [status]="v.status"

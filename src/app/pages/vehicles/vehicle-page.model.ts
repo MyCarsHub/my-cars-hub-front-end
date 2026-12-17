@@ -10,7 +10,7 @@ import {
   billingFrequencyLabel,
 } from '../../types/rental.types';
 import { VehiclePendencia, VehiclePendenciaType } from '../../types/vehicle-pendencia.types';
-import { VehicleStatus } from '../../types/vehicle.types';
+import { IpvaStatus, VehicleStatus, VehicleType } from '../../types/vehicle.types';
 import { isOpenChargeStatus } from '../../utils/rental-charges';
 import { VehicleIconName } from './components/vehicle-icon/vehicle-icon';
 
@@ -614,3 +614,16 @@ export function moneyHero(f: GerenciaFinanceChunk): MoneyHero {
     empty,
   };
 }
+
+export const TYPE_LABEL: Record<VehicleType, string> = { CAR: 'Carro', MOTORCYCLE: 'Moto' };
+
+export const IPVA_STATUS_CHIP: Record<IpvaStatus, { label: string; tone: StatusChipTone }> = {
+  PAID: { label: 'Pago', tone: 'green' },
+  PENDING: { label: 'Pendente', tone: 'neutral' },
+  OVERDUE: { label: 'Vencido', tone: 'orange' },
+};
+
+export const IPVA_EXPIRED_CHIP: { label: string; tone: StatusChipTone } = {
+  label: 'Vencido',
+  tone: 'orange',
+};
