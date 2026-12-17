@@ -11,6 +11,8 @@ import {
   inventoryStamp,
   inventoryStatusChip,
   isInventoryProblem,
+  INVENTORY_RETURN_FROZEN,
+  rentalCheckConflictMessage,
   uncheckedItems,
   withStatus,
 } from './inventory-view';
@@ -80,5 +82,11 @@ describe('inventory-view', () => {
   it('instante UTC aparece no fuso da operação', () => {
     expect(inventoryStamp('2026-12-17T16:40:00Z')).toBe('17/12/2026 · 13:40');
     expect(inventoryStamp(null)).toBe('—');
+  });
+
+  it('409 da conferência: devolução de aluguel encerrado tem texto fixo; o resto usa a frase do servidor', () => {
+    expect(rentalCheckConflictMessage('CHECKOUT', 'COMPLETED', 'x')).toBe(INVENTORY_RETURN_FROZEN);
+    expect(rentalCheckConflictMessage('CHECKOUT', 'ACTIVE', 'Carro vendido.')).toBe('Carro vendido.');
+    expect(rentalCheckConflictMessage('CHECKIN', 'COMPLETED', 'Estado.')).toBe('Estado.');
   });
 });

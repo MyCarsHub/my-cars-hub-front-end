@@ -1,13 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
+import { InventoryPhoto, VehicleInventoryItem } from '../../types/inventory.types';
 import { InventoryDraft } from '../../utils/inventory-view';
 import { InventoryChecklist, InventoryPhotoAdd } from './inventory-checklist';
 import { invItem } from './inventory.testing';
 
-function mount(draft: InventoryDraft, photos = false) {
+function mount(draft: InventoryDraft, photos = false, first: Partial<VehicleInventoryItem> = {}) {
   const fixture = TestBed.createComponent(InventoryChecklist);
-  const items = [invItem(), invItem({ itemId: 'i2', name: 'Chave reserva', defaultQuantity: 2, status: null, quantity: null })];
+  const items = [invItem(first), invItem({ itemId: 'i2', name: 'Chave reserva', defaultQuantity: 2, status: null, quantity: null })];
   fixture.componentRef.setInput('items', items);
   fixture.componentRef.setInput('draft', draft);
   fixture.componentRef.setInput('photos', photos);
@@ -72,5 +73,17 @@ describe('InventoryChecklist', () => {
     Object.defineProperty(input, 'files', { value: [file] });
     input.dispatchEvent(new Event('change'));
     expect(withPhotos.adds).toEqual([{ itemId: 'i1', file }]);
+  });
+
+  it('fotos: conta até 5, esconde «+ Foto» no limite e mostra aviso quando a URL assinada veio nula', () => {
+    const photo = (id: string, url: string | null): InventoryPhoto => ({ id, url, createdAt: '2026-12-17T12:00:00Z' });
+    const five = ['a', 'b', 'c', 'd', 'e'].map((id) => photo(id, id === 'c' ? null : `https://x/${id}.jpg`));
+    const { row } = mount(draft, true, { photos: five });
+    expect(row('i1').querySelector('[data-inventory-photos]')!.textContent).toContain('Fotos 5/5');
+    expect(row('i1').querySelector('[data-inventory-photo-input]')).toBeNull();
+    expect(row('i1').querySelectorAll('img').length).toBe(4);
+    expect(row('i1').querySelectorAll('[data-inventory-photo-missing]').length).toBe(1);
+    expect(row('i1').querySelectorAll('[data-inventory-photo-remove]').length).toBe(5);
+    expect(row('i2').querySelector('[data-inventory-photo-input]')).not.toBeNull();
   });
 });

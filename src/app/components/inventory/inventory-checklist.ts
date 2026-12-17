@@ -20,10 +20,14 @@ export interface InventoryPhotoRemove {
   photoId: string;
 }
 
+/** Mesmo contorno do campo de quantidade ao lado: no escuro o cartão e o fundo do botão são iguais. */
 const STEP =
-  'inline-flex size-11 items-center justify-center rounded-xl bg-surface-muted text-lg font-semibold ' +
-  'text-fg-body transition-[scale,background-color] active:scale-[0.97] disabled:opacity-40 ' +
+  'inline-flex size-11 items-center justify-center rounded-xl border border-edge-field bg-surface ' +
+  'text-lg font-semibold text-fg-body press disabled:opacity-40 ' +
   'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400';
+
+/** Limite do backend (`VehicleInventoryPhotoService.MAX_PHOTOS_PER_ITEM`). */
+export const INVENTORY_MAX_PHOTOS = 5;
 
 /**
  * Lista de conferência do inventário, editada em lote: um estado por item (chips Presente,
@@ -81,31 +85,42 @@ const STEP =
           </div>
 
           @if (photos()) {
-            <div class="flex flex-wrap items-center gap-2" data-inventory-photos>
-              @for (p of item.photos; track p.id) {
-                <span class="relative">
-                  <img [src]="p.url" alt="" width="64" height="64" loading="lazy"
-                    class="size-16 rounded-xl object-cover outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10" />
-                  <button type="button" data-inventory-photo-remove
-                    class="absolute -right-2 -top-2 inline-flex size-7 items-center justify-center rounded-full bg-neutral-900 text-white text-sm
-                           focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400
-                           after:absolute after:-inset-2 after:content-['']"
-                    [disabled]="photoBusy() === item.itemId"
-                    [attr.aria-label]="'Remover foto de ' + item.name"
-                    (click)="removePhoto(item, p)">×</button>
-                </span>
-              }
-              @if (item.photos.length < 5) {
-                <label
-                  class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-surface-muted px-3.5 text-sm font-medium text-fg-body
-                         focus-within:ring-2 focus-within:ring-primary-400"
-                  [class.opacity-60]="photoBusy() === item.itemId">
-                  <input type="file" accept="image/*" capture="environment" class="sr-only" data-inventory-photo-input
-                    [disabled]="photoBusy() === item.itemId"
-                    (change)="onPhoto(item, $event)" />
-                  {{ photoBusy() === item.itemId ? 'Enviando foto…' : 'Adicionar foto' }}
-                </label>
-              }
+            <div class="flex flex-col gap-2" data-inventory-photos>
+              <span class="text-sm text-fg-soft tabular-nums">Fotos {{ item.photos.length }}/{{ maxPhotos }}</span>
+              <div class="flex flex-wrap items-center gap-3">
+                @for (p of item.photos; track p.id) {
+                  <span class="relative size-16 shrink-0 fade-in">
+                    @if (p.url) {
+                      <img [src]="p.url" [alt]="'Foto de ' + item.name" width="64" height="64" loading="lazy"
+                        class="size-16 rounded-xl object-cover outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10" />
+                    } @else {
+                      <span class="flex size-16 items-center justify-center rounded-xl bg-placeholder-fill px-1 text-center text-xs text-fg-subtle"
+                        data-inventory-photo-missing>Foto indisponível</span>
+                    }
+                    <button type="button" data-inventory-photo-remove
+                      class="absolute -right-2 -top-2 inline-flex size-7 items-center justify-center rounded-full bg-fg-strong text-surface text-sm font-semibold
+                             focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400
+                             after:absolute after:-inset-2 after:content-['']"
+                      [disabled]="photoBusy() === item.itemId"
+                      [attr.aria-label]="'Remover foto de ' + item.name"
+                      (click)="removePhoto(item, p)">×</button>
+                  </span>
+                }
+                @if (item.photos.length < maxPhotos) {
+                  <label
+                    class="flex size-16 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border-2 border-dashed border-edge-strong
+                           text-fg-soft press
+                           hover:text-fg focus-within:ring-2 focus-within:ring-primary-400"
+                    [class.opacity-60]="photoBusy() === item.itemId">
+                    <input type="file" accept="image/*" class="sr-only" data-inventory-photo-input
+                      [disabled]="photoBusy() === item.itemId"
+                      [attr.aria-label]="'Adicionar foto de ' + item.name"
+                      (change)="onPhoto(item, $event)" />
+                    <span class="text-xl leading-none" aria-hidden="true">+</span>
+                    <span class="text-xs font-medium" aria-live="polite">{{ photoBusy() === item.itemId ? 'Enviando' : 'Foto' }}</span>
+                  </label>
+                }
+              </div>
             </div>
           }
         </li>
@@ -130,6 +145,7 @@ export class InventoryChecklist {
   protected readonly noStatus = '' as InventoryStatus;
   protected readonly statusOptions: readonly FilterChipOption<InventoryStatus>[] = INVENTORY_STATUS_OPTIONS;
   protected readonly stepClass = STEP;
+  protected readonly maxPhotos = INVENTORY_MAX_PHOTOS;
 
   protected lineOf(item: VehicleInventoryItem): InventoryDraftLine {
     return this.draft()[item.itemId] ?? { status: null, quantity: item.defaultQuantity, note: '' };

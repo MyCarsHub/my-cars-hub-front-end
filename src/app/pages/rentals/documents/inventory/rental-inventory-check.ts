@@ -9,6 +9,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { forkJoin } from 'rxjs';
 
@@ -25,6 +26,7 @@ import {
   draftFromItems,
   inventoryLines,
   inventoryStamp,
+  rentalCheckConflictMessage,
   uncheckedItems,
 } from '../../../../utils/inventory-view';
 import { RentalInventoryMissing } from './rental-inventory-missing';
@@ -57,7 +59,7 @@ const ALLOWED: Readonly<Record<InventoryCheckKind, readonly RentalStatus[]>> = {
           <p class="m-0 text-sm text-fg-subtle">{{ reason }}</p>
         } @else {
           <button type="button" data-inventory-check-open (click)="open()" [disabled]="loading() || !!loadError()"
-            class="min-h-11 shrink-0 rounded-xl px-4 text-sm font-semibold transition-[scale] active:scale-[0.97]
+            class="min-h-11 shrink-0 rounded-xl px-4 text-sm font-semibold press
                    disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
             [class]="confirmedAt() ? 'bg-surface-muted text-fg-body' : 'bg-primary-500 hover:bg-primary-600 text-white'">
             {{ confirmedAt() ? 'Conferir de novo' : 'Conferir itens' }}
@@ -84,7 +86,7 @@ const ALLOWED: Readonly<Record<InventoryCheckKind, readonly RentalStatus[]>> = {
             Cancelar
           </button>
           <button type="button" data-inventory-check-confirm (click)="confirm()" [disabled]="saving()"
-            class="min-h-12 px-6 rounded-xl bg-primary-500 hover:bg-primary-600 text-white font-semibold transition-[scale] active:scale-[0.97]
+            class="min-h-12 px-6 rounded-xl bg-primary-500 hover:bg-primary-600 text-white font-semibold press
                    disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2">
             {{ saving() ? 'Confirmando…' : 'Confirmar itens' }}
           </button>
@@ -133,6 +135,10 @@ export class RentalInventoryCheck {
       : 'Confira o que voltou com o carro: o que faltar aparece logo abaixo.';
   });
   protected readonly lockReason = computed(() => {
+    // Devolução conferida de aluguel encerrado é congelada no backend (409): nada a refazer.
+    if (this.kind() === 'CHECKOUT' && this.status() === 'COMPLETED' && this.confirmedAt()) {
+      return 'Aluguel encerrado: a devolução não pode ser conferida de novo.';
+    }
     if (ALLOWED[this.kind()].includes(this.status())) return null;
     if (this.status() === 'CANCELED') return 'Aluguel cancelado.';
     return this.kind() === 'CHECKIN' ? 'O aluguel já terminou.' : 'Disponível quando o aluguel começar.';
@@ -204,9 +210,16 @@ export class RentalInventoryCheck {
           this.reloadDiff();
         },
         error: (err: unknown) => {
-          this.apiErrors.claim(err);
           this.saving.set(false);
-          this.saveError.set(this.apiErrors.messageFor(err, 'Não foi possível confirmar os itens.'));
+          const message = this.apiErrors.messageFor(err, 'Não foi possível confirmar os itens.');
+          if (err instanceof HttpErrorResponse && err.status === 409) {
+            // O aluguel mudou de estado (ou a devolução já está congelada): o rascunho não vale mais.
+            this.editing.set(false);
+            this.notify.error(rentalCheckConflictMessage(this.kind(), this.status(), message));
+            this.reloadDiff();
+            return;
+          }
+          this.saveError.set(message);
         },
       });
   }

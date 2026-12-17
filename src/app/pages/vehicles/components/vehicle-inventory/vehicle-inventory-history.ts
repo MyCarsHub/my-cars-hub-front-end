@@ -47,7 +47,7 @@ interface HistoryRow {
       }
       <ol class="m-0 list-none p-0 flex flex-col gap-5" aria-label="Mudanças do inventário">
         @for (r of rows(); track r.id) {
-          <li class="flex flex-col gap-0.5" data-history-row>
+          <li class="flex flex-col gap-0.5 enter-up" [style.--stagger-i]="$index % pageSize" data-history-row>
             <p class="m-0 text-base font-semibold text-fg">{{ r.item }}</p>
             <p class="m-0 text-base text-fg-body">{{ r.change }}</p>
             @if (r.note) {
@@ -60,7 +60,7 @@ interface HistoryRow {
       @if (hasMore()) {
         <button type="button" data-history-more
           class="mt-5 w-full min-h-12 rounded-xl bg-surface-muted text-base font-semibold text-fg-body
-                 transition-[scale] active:scale-[0.97] disabled:opacity-60
+                 press disabled:opacity-60
                  focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
           [disabled]="loading()" (click)="loadMore()">
           {{ loading() ? 'Carregando…' : 'Ver mais' }}
@@ -82,6 +82,7 @@ export class VehicleInventoryHistory implements OnInit {
   private readonly events = signal<InventoryEvent[]>([]);
   private readonly page = signal(-1);
   private readonly total = signal(0);
+  protected readonly pageSize = INVENTORY_HISTORY_PAGE;
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
 

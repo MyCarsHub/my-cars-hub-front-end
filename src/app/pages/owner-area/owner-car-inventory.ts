@@ -30,10 +30,15 @@ import { inventoryStamp, inventoryStatusChip } from '../../utils/inventory-view'
              focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded-xl"
       [attr.aria-expanded]="open()" [attr.aria-controls]="panelId()" (click)="toggle()">
       Itens do carro
-      <span class="text-fg-subtle tabular-nums font-normal">{{ summary() }}</span>
+      <span class="flex items-center gap-2 text-fg-subtle tabular-nums font-normal">
+        {{ summary() }}
+        <svg viewBox="0 0 20 20" class="size-4 transition-transform duration-200 ease-out motion-reduce:transition-none"
+          [class.rotate-180]="open()" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 5 5 5-5" /></svg>
+      </span>
     </button>
     @if (open()) {
-      <div [id]="panelId()" class="px-4 pb-4" data-owner-inventory>
+      <div [id]="panelId()" class="px-4 pb-4 fade-in" data-owner-inventory>
         @if (loading()) {
           <p class="m-0 text-sm text-fg-soft" aria-live="polite">Carregando…</p>
         } @else if (error()) {

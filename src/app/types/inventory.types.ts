@@ -39,7 +39,8 @@ export interface UpdateInventoryItemRequest {
 
 export interface InventoryPhoto {
   id: string;
-  url: string;
+  /** URL assinada que expira; `null` quando o Storage não respondeu (o backend ainda manda a foto). */
+  url: string | null;
   createdAt: string;
 }
 

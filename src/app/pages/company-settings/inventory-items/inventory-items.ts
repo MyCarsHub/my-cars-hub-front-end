@@ -60,7 +60,7 @@ const MENU_ITEM = 'w-full text-left text-base px-4 py-3 text-fg-soft hover:bg-ca
         <div class="flex justify-end">
           <button type="button" data-item-new (click)="openNew()"
             class="w-full sm:w-auto min-h-12 px-5 rounded-xl bg-primary-500 hover:bg-primary-600 text-white font-semibold
-                   transition-[scale] active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2">
+                   press focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2">
             Novo item
           </button>
         </div>

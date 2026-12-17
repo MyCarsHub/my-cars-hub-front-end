@@ -73,6 +73,23 @@ export function diffLineDetail(line: RentalInventoryDiffLine): string {
   }
 }
 
+/** Devolução já conferida de aluguel encerrado: o backend congela e responde 409. */
+export const INVENTORY_RETURN_FROZEN =
+  'A devolução deste aluguel já foi conferida e o aluguel está encerrado. Não dá para conferir de novo.';
+
+/**
+ * Texto do aviso quando a conferência do aluguel volta 409. Devolução de aluguel encerrado é o caso
+ * congelado (texto fixo); nos outros (estado do aluguel, carro vendido) vale a frase do servidor.
+ */
+export function rentalCheckConflictMessage(
+  kind: 'CHECKIN' | 'CHECKOUT',
+  rentalStatus: string,
+  serverMessage: string,
+): string {
+  if (kind === 'CHECKOUT' && rentalStatus === 'COMPLETED') return INVENTORY_RETURN_FROZEN;
+  return serverMessage;
+}
+
 export const INVENTORY_SOURCE_LABEL: Readonly<Record<InventorySource, string>> = {
   MANUAL: 'Edição manual',
   CHECKIN: 'Início do aluguel',

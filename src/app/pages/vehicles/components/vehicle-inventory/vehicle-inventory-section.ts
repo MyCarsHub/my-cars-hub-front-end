@@ -113,7 +113,7 @@ import { VehicleInventoryHistory } from './vehicle-inventory-history';
             Cancelar
           </button>
           <button type="button" data-inventory-save (click)="save()" [disabled]="saving()"
-            class="min-h-12 px-6 rounded-xl bg-primary-500 hover:bg-primary-600 text-white font-semibold transition-[scale] active:scale-[0.97]
+            class="min-h-12 px-6 rounded-xl bg-primary-500 hover:bg-primary-600 text-white font-semibold press
                    disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2">
             {{ saving() ? 'Salvando…' : 'Salvar' }}
           </button>

@@ -24,15 +24,17 @@ function diff(over: Partial<RentalInventoryDiff> = {}): RentalInventoryDiff {
 describe('RentalInventoryCheck', () => {
   let http: HttpTestingController;
   const success = vi.fn();
+  const error = vi.fn();
 
   beforeEach(() => {
     success.mockReset();
+    error.mockReset();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         provideNoopAnimations(),
-        { provide: NotificationService, useValue: { success, error: vi.fn() } },
+        { provide: NotificationService, useValue: { success, error } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -141,4 +143,50 @@ describe('RentalInventoryCheck', () => {
     expect(canceled.host.querySelector('[data-inventory-check-open]')).toBeNull();
     expect(canceled.host.textContent).toContain('Aluguel cancelado.');
   });
+
+  it('409 na devolução de aluguel encerrado: fecha a folha, avisa em português e trava o botão', () => {
+    const { fixture, host } = mount('CHECKOUT', 'COMPLETED');
+    (host.querySelector('[data-inventory-check-open]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    pick(host, 'i2', 'Presente');
+    fixture.detectChanges();
+    (host.querySelector('[data-inventory-check-confirm]') as HTMLButtonElement).click();
+    http
+      .expectOne((r) => r.method === 'PUT' && r.url === `${API}/vehicles/v1/inventory`)
+      .flush({ message: 'conflito' }, { status: 409, statusText: 'Conflict' });
+    http.expectOne(`${API}/rentals/r1/inventory-diff`).flush(diff({ returnConfirmedAt: '2026-12-17T12:00:00Z' }));
+    fixture.detectChanges();
+    expect(error).toHaveBeenCalledWith(
+      'A devolução deste aluguel já foi conferida e o aluguel está encerrado. Não dá para conferir de novo.',
+    );
+    expect(host.querySelector('[data-inventory-check-confirm]')).toBeNull();
+    expect(host.querySelector('[data-inventory-check-open]')).toBeNull();
+    expect(host.textContent).toContain('a devolução não pode ser conferida de novo');
+  });
+
+  it('409 na entrega: usa a frase do servidor no aviso', () => {
+    const { fixture, host } = mount('CHECKIN', 'ACTIVE');
+    (host.querySelector('[data-inventory-check-open]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    pick(host, 'i2', 'Presente');
+    fixture.detectChanges();
+    (host.querySelector('[data-inventory-check-confirm]') as HTMLButtonElement).click();
+    http
+      .expectOne((r) => r.method === 'PUT')
+      .flush(
+        { message: 'O aluguel não está em um estado que aceite esta conferência.' },
+        { status: 409, statusText: 'Conflict' },
+      );
+    http.expectOne(`${API}/rentals/r1/inventory-diff`).flush(diff());
+    fixture.detectChanges();
+    expect(error).toHaveBeenCalledWith('O aluguel não está em um estado que aceite esta conferência.');
+    expect(host.querySelector('[data-inventory-check-confirm]')).toBeNull();
+  });
+
+  it('devolução já conferida de aluguel encerrado nasce travada', () => {
+    const { host } = mount('CHECKOUT', 'COMPLETED', diff({ returnConfirmedAt: '2026-12-17T12:00:00Z' }));
+    expect(host.querySelector('[data-inventory-check-open]')).toBeNull();
+    expect(host.textContent).toContain('Aluguel encerrado: a devolução não pode ser conferida de novo.');
+  });
 });
+
