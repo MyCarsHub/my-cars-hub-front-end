@@ -88,6 +88,15 @@ export const routes: Routes = [
         data: { pageTitle: 'Convite' },
     },
     {
+        // Owner invite without Google: e-mail code + CPF. Public, like `/convite`.
+        path: 'convite/codigo',
+        loadComponent: () =>
+            import('./pages/invite-landing/owner-code/owner-code-accept').then(
+                (m) => m.OwnerCodeAccept
+            ),
+        data: { pageTitle: 'Código do convite' },
+    },
+    {
         // Not behind `authGuard`: the onboarding token is not a session. Only "has token".
         path: 'convite/cadastro',
         canActivate: [inviteOnboardingGuard],

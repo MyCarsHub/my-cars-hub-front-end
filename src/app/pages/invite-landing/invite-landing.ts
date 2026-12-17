@@ -22,6 +22,7 @@ import {
   inviteAcceptProblemCopy,
   inviteAttemptsLeft,
   inviteFlowErrorCode,
+  inviteStateView,
 } from '../../services/invite-flow-errors';
 import { InviteOnboardingTokenStore } from '../../services/invite-onboarding-token.store';
 import { AddCompanyService } from '../../services/add-company.service';
@@ -63,6 +64,7 @@ const CHECKOUT_FALLBACK = 'Não foi possível iniciar o pagamento. Tente novamen
 const DECLINE_FALLBACK = 'Não foi possível recusar o convite. Tente novamente.';
 
 const ONBOARDING_PATH = '/convite/cadastro';
+const OWNER_CODE_PATH = '/convite/codigo';
 const APP_PATH = '/dashboard';
 
 type LandingView =
@@ -567,6 +569,9 @@ export class InviteLanding implements OnInit {
       case 'INVITE_REQUIRES_SIGN_IN':
         this.view.set('existing');
         return;
+      case 'INVITE_EMAIL_CODE_REQUIRED': // Owner invite: e-mail code + CPF on its own page.
+        void this.router.navigate([OWNER_CODE_PATH], { state: { cpf: normalizeCpf(this.cpf.value) } });
+        return;
       default:
         if (this.changeScreenFor(err)) return;
         this.showProblem(
@@ -578,26 +583,14 @@ export class InviteLanding implements OnInit {
 
   /** Errors that mean "this invite is in another state": the matching screen replaces the form. */
   private changeScreenFor(err: unknown): boolean {
-    switch (inviteFlowErrorCode(err)) {
-      case 'INVITE_LOCKED':
-        this.locked.set(true);
-        if (this.view() !== 'form') this.view.set('form');
-        return true;
-      case 'INVITE_EXPIRED':
-        this.view.set('expired');
-        return true;
-      case 'INVITE_REVOKED':
-        this.view.set('revoked');
-        return true;
-      case 'INVITE_ALREADY_USED':
-        this.view.set('used');
-        return true;
-      case 'INVITE_NOT_FOUND':
-        this.view.set('not-found');
-        return true;
-      default:
-        return false;
+    if (inviteFlowErrorCode(err) === 'INVITE_LOCKED') {
+      this.locked.set(true);
+      if (this.view() !== 'form') this.view.set('form');
+      return true;
     }
+    const state = inviteStateView(err);
+    if (state) this.view.set(state);
+    return state !== null;
   }
 
   private showProblem(message: string, retryable: boolean): void {

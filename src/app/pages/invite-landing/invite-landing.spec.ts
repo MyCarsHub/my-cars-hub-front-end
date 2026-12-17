@@ -57,6 +57,7 @@ describe('InviteLanding (/convite)', () => {
           { path: 'invite/accept', redirectTo: 'convite', pathMatch: 'full' },
           { path: 'convite', component: InviteLanding },
           { path: 'convite/cadastro', canActivate: [inviteOnboardingGuard], children: [] },
+          { path: 'convite/codigo', children: [] },
           { path: 'dashboard', children: [] },
           { path: 'login', children: [] },
           { path: '', children: [] },
@@ -328,6 +329,20 @@ describe('InviteLanding (/convite)', () => {
 
       submitForm();
       backend.expectNone(byUrl(`${API}/invites/accept`));
+    });
+
+    it('an owner invite (INVITE_EMAIL_CODE_REQUIRED) moves to the e-mail code page with the typed CPF', async () => {
+      typeCpf(VALID_CPF);
+      submitForm();
+      acceptRequest().flush(
+        { code: 'INVITE_EMAIL_CODE_REQUIRED', message: 'x' },
+        { status: 400, statusText: 'Bad Request' },
+      );
+      await settle();
+
+      expect(router.url).toBe('/convite/codigo');
+      expect(router.lastSuccessfulNavigation()?.extras.state).toEqual({ cpf: VALID_CPF_DIGITS });
+      expect(sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY)).toBe('tok-123');
     });
 
     it('409 INVITE_REQUIRES_SIGN_IN switches to the existing-account screen', async () => {
