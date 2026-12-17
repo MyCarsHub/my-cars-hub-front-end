@@ -11,7 +11,7 @@ import { NoteDto, isCheckable } from '../../types/note.types';
 @Component({
   selector: 'app-notes-today',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'flex min-w-0 flex-col gap-3.5 rounded-[1.125rem] bg-surface p-[1.125rem]' },
+  host: { class: 'flex min-w-0 flex-col gap-4 rounded-2xl bg-surface px-4 pt-5 pb-4 sm:px-6' },
   template: `
     <div class="flex items-baseline justify-between gap-2">
       <h2 class="font-display text-base font-semibold text-fg">Para hoje</h2>
@@ -23,24 +23,24 @@ import { NoteDto, isCheckable } from '../../types/note.types';
       <ul class="flex flex-col gap-1">
         @for (n of items(); track n.id) {
           <li class="flex items-start gap-3" [class.is-done]="n.status === 'DONE'" data-today-item>
-            <span class="relative mt-px size-11 -m-[0.6875rem] shrink-0 grid place-items-center">
+            <span class="relative size-11 -m-3 shrink-0 grid place-items-center">
               <input
                 type="checkbox"
-                class="box peer size-[1.375rem] cursor-pointer appearance-none rounded-[7px] ring-[1.5px] ring-inset ring-fg-faint
-                       checked:bg-note-task checked:ring-0 disabled:opacity-60
+                class="box peer size-5 cursor-pointer appearance-none rounded-md ring-[1.5px] ring-inset ring-fg-faint
+                       checked:bg-success-100 checked:ring-0 disabled:opacity-60
                        focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
                 [id]="'hoje-' + n.id"
                 [checked]="n.status === 'DONE'"
                 [disabled]="busy().has(n.id)"
                 (change)="toggled.emit(n)"
               />
-              <svg class="tick pointer-events-none absolute size-3.5 text-note-ink opacity-0 peer-checked:opacity-100" viewBox="0 0 24 24"
+              <svg class="tick pointer-events-none absolute size-3.5 text-success-900 opacity-0 peer-checked:opacity-100" viewBox="0 0 24 24"
                    fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M5 12l5 5 10-10" />
               </svg>
             </span>
             <span class="min-w-0 flex-1 py-1">
-              <label class="block cursor-pointer text-sm font-semibold leading-snug break-words"
+              <label class="block cursor-pointer text-sm font-semibold leading-snug break-words line-clamp-2"
                      [class]="n.status === 'DONE' ? 'text-fg-subtle line-through' : 'text-fg'"
                      [for]="'hoje-' + n.id">{{ n.title }}</label>
               <button type="button"

@@ -5,7 +5,7 @@ import { NoteLinksService } from '../../services/note-links.service';
 import { NOTE_KIND_LABEL, NOTE_LINK_ROUTE, NoteDto, NoteLinkType } from '../../types/note.types';
 import { formatDayMonth, formatTime, parseServerTime } from '../../utils/server-time';
 import { addDays } from '../calendar-field/calendar-math';
-import { INK, NOTE_PAINT } from './note-paint';
+import { INK, INK_SOFT, NOTE_PAINT, NOTE_PAINT_VAR } from './note-paint';
 
 const SHORT_MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const SHORT_WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -51,10 +51,10 @@ type Action = 'toggle' | 'edit' | 'open';
   selector: 'app-note-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink],
-  host: { class: 'block pt-[1.375rem]' },
+  host: { class: 'block pt-6' },
   template: `
     <article
-      class="card group relative flex flex-col gap-2.5 rounded-[1.125rem] rounded-tl-none p-3.5 pb-3 lg:gap-3 lg:p-4 lg:pb-3.5"
+      class="card group relative flex flex-col gap-3 rounded-2xl rounded-tl-none p-4"
       [class]="surface()"
       [class.is-done]="done()"
       [style.--paint]="paintVar()"
@@ -62,7 +62,7 @@ type Action = 'toggle' | 'edit' | 'open';
       [attr.data-kind]="note().kind"
       data-note-card
     >
-      <span class="tab absolute left-0 -top-[1.375rem] flex h-[1.375rem] items-center rounded-t-[0.625rem] px-3 lg:px-3.5 text-[11px] font-bold"
+      <span class="tab absolute left-0 -top-6 flex h-6 items-center rounded-t-xl px-3 text-[11px] font-bold"
             [class]="surface()" data-note-kind>{{ tabLabel() }}</span>
 
       <button
@@ -72,44 +72,44 @@ type Action = 'toggle' | 'edit' | 'open';
         data-note-open
         (click)="opened.emit(note())"
       >
-        <h3 class="font-display text-[15px] lg:text-[17px] leading-[1.25] font-semibold tracking-[-0.015em] [text-wrap:balance] break-words">
+        <h3 class="font-display text-[15px] lg:text-[17px] leading-[1.25] font-semibold tracking-[-0.015em] [text-wrap:balance] break-words line-clamp-3">
           <span class="strike">{{ note().title }}</span>
         </h3>
       </button>
 
       @if (note().body) {
         <p class="text-[13px] lg:text-sm leading-[1.45] line-clamp-4 break-words [text-wrap:pretty]"
-           [class]="done() ? 'text-fg-subtle' : 'text-note-ink-soft'">{{ note().body }}</p>
+           [class]="done() ? 'text-fg-subtle' : inkSoft">{{ note().body }}</p>
       }
 
       @if (link(); as l) {
         <a
-          class="press relative z-10 self-start inline-flex max-w-full items-center gap-1.5 h-[1.625rem] lg:h-7 px-2.5 rounded-lg
+          class="press relative z-10 self-start inline-flex max-w-full items-center gap-1.5 h-7 px-2.5 rounded-lg
                  text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400
                  before:absolute before:-inset-y-2 before:inset-x-0 before:content-['']"
-          [class]="done() ? 'bg-fg/5 text-fg-subtle' : 'bg-note-ink/10 text-note-ink hover:bg-note-ink/15'"
+          [class]="done() ? 'bg-fg/5 text-fg-subtle' : 'bg-neutral-900/10 text-neutral-900 hover:bg-neutral-900/15'"
           [routerLink]="l.route"
           [attr.aria-label]="'Abrir ' + l.label"
           data-note-link
         >
-          <svg viewBox="0 0 24 24" class="size-[0.8125rem] lg:size-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2"
+          <svg viewBox="0 0 24 24" class="size-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2"
                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path [attr.d]="l.icon" /></svg>
           <span class="truncate">{{ l.label }}</span>
         </a>
       }
 
-      <div class="mt-0.5 flex items-end justify-between gap-2">
-        <span class="flex min-w-0 flex-col gap-1 text-xs font-semibold" [class]="done() ? 'text-fg-subtle' : 'text-note-ink-soft'">
+      <div class="flex items-end justify-between gap-2">
+        <span class="flex min-w-0 flex-col gap-1 text-xs font-semibold" [class]="done() ? 'text-fg-subtle' : inkSoft">
           @if (late()) {
-            <span class="self-start inline-flex h-5 items-center rounded-md bg-note-ink px-[7px] text-[11px] font-bold text-note-complaint" data-note-late>Atrasada</span>
+            <span class="self-start inline-flex h-5 items-center rounded-md bg-neutral-900 px-2 text-[11px] font-bold text-brand-soft" data-note-late>Atrasada</span>
           }
           <span class="truncate tabular-nums" data-note-day>{{ day() }}</span>
         </span>
         <button
           type="button"
-          class="act relative z-10 size-[2.125rem] lg:size-9 shrink-0 rounded-full grid place-items-center
+          class="act relative z-10 size-9 shrink-0 rounded-full grid place-items-center
                  focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
-          [class]="done() ? 'bg-canvas text-note-task' : 'bg-note-ink text-white'"
+          [class]="done() ? 'bg-neutral-900 text-success-100' : 'bg-neutral-900 text-white'"
           [class.pop]="popped()"
           [attr.role]="action() === 'toggle' ? 'checkbox' : null"
           [attr.aria-checked]="action() === 'toggle' ? done() : null"
@@ -119,7 +119,7 @@ type Action = 'toggle' | 'edit' | 'open';
           data-note-action
           (click)="act()"
         >
-          <svg viewBox="0 0 24 24" class="size-4 lg:size-[1.0625rem]" fill="none" stroke="currentColor" stroke-width="2.2"
+          <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2.2"
                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path [attr.d]="actionIcon()" /></svg>
         </button>
       </div>
@@ -128,10 +128,10 @@ type Action = 'toggle' | 'edit' | 'open';
   styles: `
     .card {
       transition-property: background-color, color, transform;
-      transition-duration: 450ms, 300ms, 160ms;
+      transition-duration: 250ms, 200ms, 160ms;
       transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
     }
-    .tab { transition: background-color 450ms cubic-bezier(0.32, 0.72, 0, 1); }
+    .tab { transition: background-color 250ms cubic-bezier(0.32, 0.72, 0, 1); }
     /* Canto côncavo entre a aba e o corpo da pasta, na cor do cartão. */
     .tab::after {
       content: ''; position: absolute; left: 100%; bottom: 0; width: 12px; height: 12px;
@@ -142,11 +142,11 @@ type Action = 'toggle' | 'edit' | 'open';
     /* O botão do título cobre o cartão inteiro: um toque em qualquer lugar abre o detalhe. */
     .stretch::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
     .stretch:focus-visible::after { box-shadow: 0 0 0 2px var(--color-primary-400); }
-    /* Alvo de 44px em volta do botão redondo. */
-    .act::before { content: ''; position: absolute; inset: -5px; }
-    .act { transition: transform 160ms cubic-bezier(0.32, 0.72, 0, 1), background-color 300ms ease; }
+    /* Alvo de 44px em volta do botão redondo de 36px. */
+    .act::before { content: ''; position: absolute; inset: -4px; }
+    .act { transition: transform 160ms cubic-bezier(0.32, 0.72, 0, 1), background-color 200ms ease; }
     .act:active:not(:disabled) { transform: scale(0.92); }
-    .act.pop { animation: act-pop 380ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .act.pop { animation: act-pop 300ms cubic-bezier(0.34, 1.56, 0.64, 1); }
     @keyframes act-pop { 0% { transform: scale(0.8); } 55% { transform: scale(1.15); } 100% { transform: scale(1); } }
     /* Risco que se desenha da esquerda para a direita, linha a linha. */
     .strike {
@@ -156,7 +156,7 @@ type Action = 'toggle' | 'edit' | 'open';
       background-size: 0% 1.5px;
       box-decoration-break: clone;
       -webkit-box-decoration-break: clone;
-      transition: background-size 380ms 120ms cubic-bezier(0.65, 0, 0.35, 1);
+      transition: background-size 300ms 100ms cubic-bezier(0.65, 0, 0.35, 1);
     }
     .is-done .strike { background-size: 100% 1.5px; }
     @media (prefers-reduced-motion: reduce) {
@@ -192,11 +192,10 @@ export class NoteCard {
   protected readonly surface = computed(() =>
     this.done() ? 'bg-surface text-fg-subtle' : `${NOTE_PAINT[this.note().kind]} ${INK}`,
   );
-  protected readonly paintVar = computed(() => {
-    if (this.done()) return 'var(--color-surface)';
-    const k = this.note().kind;
-    return `var(--color-note-${k === 'TASK' ? 'task' : k === 'NOTE' ? 'note' : 'complaint'})`;
-  });
+  protected readonly inkSoft = INK_SOFT;
+  protected readonly paintVar = computed(() =>
+    this.done() ? 'var(--color-surface)' : NOTE_PAINT_VAR[this.note().kind],
+  );
   protected readonly late = computed(() => {
     const n = this.note();
     return n.status === 'OPEN' && !!n.dueDate && n.dueDate < this.today();

@@ -169,16 +169,6 @@
   --color-ink-dark: #050505;
   --color-muted: #6E6E6E; /* Smoke */
 
-  /*
-   * Tinta das Anotações (canvas AnotCel/AnotDesk, 17/12/2026): cada tipo é um cartão pintado
-   * com texto escuro por cima (`note-ink` passa de 10:1 nos três). Iguais nos dois temas.
-   */
-  --color-note-task: #9CC8FF;
-  --color-note-note: #C7B8FF;
-  --color-note-complaint: #FF9DB0;
-  --color-note-ink: #141414;
-  --color-note-ink-soft: #2C2C30;
-
   --font-display: 'Sora', system-ui, sans-serif;
   --font-body: 'DM Sans', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', monospace;

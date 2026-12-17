@@ -2,11 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   effect,
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -97,12 +99,12 @@ export function longDay(day: string): string {
   ],
   templateUrl: './notes-page.html',
   styles: `
-    .note-enter { animation: note-in 280ms cubic-bezier(0.32, 0.72, 0, 1) both; animation-delay: calc(min(var(--i), 8) * 35ms); }
+    .note-enter { animation: note-in 240ms cubic-bezier(0.32, 0.72, 0, 1) both; animation-delay: calc(min(var(--i), 8) * 40ms); }
     @keyframes note-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
     @media (prefers-reduced-motion: reduce) { .note-enter { animation: none; } }
-    /* Mural em alvenaria: 2 colunas no celular; nas telas largas, quantas couberem de ~230px. */
-    .board { columns: 2; column-gap: 0.625rem; }
-    @media (min-width: 1024px) { .board { columns: 3 14.375rem; column-gap: 0.875rem; } }
+    /* Mural em alvenaria: 2 colunas, 3 nas telas bem largas; o vão é o gap-3 do Dashboard. */
+    .board { columns: 2; column-gap: 0.75rem; }
+    @media (min-width: 1536px) { .board { columns: 3; } }
     .fab { box-shadow: 0 12px 28px -10px var(--color-primary-500), 0 2px 6px rgb(0 0 0 / 0.35); }
   `,
 })
@@ -140,6 +142,7 @@ export class NotesPage {
   protected readonly monthOpen = signal(false);
   /** Celular: a lupa do cabeçalho abre o campo de busca. */
   protected readonly searchOpen = signal(false);
+  private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   protected readonly days = signal<readonly NoteCalendarDay[]>([]);
   protected readonly calendarLoading = signal(false);
   /** O mês já chegou uma vez: antes disso os contadores mostram traço, não 0. */
@@ -222,19 +225,19 @@ export class NotesPage {
   protected readonly countLine = computed(() => {
     const n = this.total();
     if (this.loading() && this.state.items().length === 0) return ' ';
-    return n === 0 ? 'Nada por aqui' : n === 1 ? '1 nota' : `${n} notas`;
+    return n === 0 ? 'Nada por aqui' : n === 1 ? '1 anotação' : `${n} anotações`;
   });
   protected readonly hasMore = computed(() => this.state.items().length < this.total());
   protected readonly filtered = computed(() => this.status() !== 'ALL' || this.kind() !== 'ALL');
   protected readonly emptyTitle = computed(() => {
-    if (this.query().trim()) return 'Nenhuma nota com essa busca';
+    if (this.query().trim()) return 'Nenhuma anotação com essa busca';
     if (this.filtered()) return 'Nada com esses filtros';
-    return this.selectedDay() === this.today && !this.entity() ? 'Dia livre por enquanto' : 'Nenhuma nota aqui';
+    return this.selectedDay() === this.today && !this.entity() ? 'Dia livre por enquanto' : 'Nenhuma anotação aqui';
   });
   protected readonly emptyHint = computed(() =>
     this.query().trim() || this.filtered()
       ? 'Tente outra palavra ou volte para Todas.'
-      : 'Anote uma tarefa, um recado ou uma reclamação de cliente.',
+      : 'Anote uma tarefa, um combinado ou uma reclamação de cliente.',
   );
 
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
@@ -377,13 +380,15 @@ export class NotesPage {
     );
   }
 
+  /** Celular: abrir a lupa leva o foco ao campo; fechar limpa a busca. */
   protected toggleSearch(): void {
     if (this.searchOpen()) this.clearSearch();
     this.searchOpen.update((v) => !v);
+    if (this.searchOpen()) setTimeout(() => this.searchInput()?.nativeElement.focus());
   }
 
   protected onSaved(created: boolean): void {
-    this.toasts.success(created ? 'Nota criada.' : 'Nota salva.');
+    this.toasts.success(created ? 'Anotação criada.' : 'Anotação salva.');
     this.refreshCalendar();
     this.load();
   }
@@ -396,7 +401,7 @@ export class NotesPage {
   protected onRemoved(id: string): void {
     this.state.remove(id);
     this.total.update((t) => Math.max(0, t - 1));
-    this.toasts.success('Nota excluída.');
+    this.toasts.success('Anotação excluída.');
     this.refreshCalendar();
   }
 

@@ -3,16 +3,17 @@ import {
   Component,
   OnInit,
   computed,
+  effect,
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import { NoteCalendarDay } from '../../types/note.types';
 import { CalendarNav } from '../calendar-nav/calendar-nav';
 import { shiftMonth } from '../calendar-field/calendar-math';
-import { DayKinds, dominantKind } from './note-month';
-import { INK, NOTE_PAINT } from './note-paint';
+import { DOT_CLASS, DayKinds, dayDots } from './note-month';
 
 export interface NoteDayCell {
   /** `yyyy-MM-dd`; vazio nas casas de fora do mês. */
@@ -67,20 +68,10 @@ export function monthTotals(days: readonly NoteCalendarDay[], month: string): { 
 }
 
 /**
- * Tinta da casa. Com pendente: a cor do tipo que domina o dia (a amostra do mês diz o tipo; sem
- * ela, Tarefa). Só feitas: sem tinta, número apagado. Dia livre: a superfície do cartão. Nunca branco.
- */
-export function dayPaint(cell: Pick<NoteDayCell, 'open' | 'done'>, kinds?: DayKinds): string {
-  if (cell.open > 0) return `${NOTE_PAINT[dominantKind(kinds) ?? 'TASK']} ${INK}`;
-  if (cell.done > 0) return 'bg-surface-sunken text-fg-subtle';
-  return 'bg-surface-sunken text-fg-body';
-}
-
-/**
- * Mês das anotações no computador (canvas AnotDesk). Cabeçalho "Calendário" com o mês e
- * "‹ Hoje ›" (o `app-calendar-nav` do Dashboard), casas quadradas com o número no canto, o dia
- * com nota pintado na cor do tipo e a contagem num selo dentro da casa; o dia escolhido ganha o
- * anel laranja. Legenda embaixo. Nenhuma casa branca.
+ * Mês das anotações, no padrão do Calendário do Dashboard (`app-financial-calendar`): cabeçalho
+ * "‹ Hoje ›" do `app-calendar-nav`, casas quadradas `bg-surface-sunken` com o número e uma
+ * bolinha por tipo presente no dia; hoje com contorno laranja, o dia escolhido com o anel. Nada
+ * de casa pintada nem selo de contagem: a contagem vai no rótulo da casa e na lista do dia.
  *
  * Quem usa guarda o dia escolhido e o mês: `daySelect` e `monthChange` (`yyyy-MM`, também no início).
  */
@@ -88,66 +79,70 @@ export function dayPaint(cell: Pick<NoteDayCell, 'open' | 'done'>, kinds?: DayKi
   selector: 'app-notes-calendar',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CalendarNav],
-  host: { class: 'flex min-w-0 flex-col gap-3.5' },
+  host: { class: 'flex min-w-0 flex-col gap-4' },
   template: `
     <app-calendar-nav heading="Calendário" [label]="label()" (prev)="shift(-1)" (today)="goToday()" (next)="shift(1)" />
 
-    <div class="grid grid-cols-7 gap-1.5 transition-opacity duration-200" [class.opacity-60]="loading()" data-notes-grid>
-      @for (w of weekdays; track $index) {
-        <span class="pb-0.5 text-center text-[11px] text-fg-subtle" aria-hidden="true">{{ w }}</span>
-      }
-      @for (cell of cells(); track $index) {
-        @if (cell.isPad) {
-          <span class="min-w-0 aspect-square rounded-xl p-[7px] font-display text-[13px] font-semibold tabular-nums text-fg-faint/50" aria-hidden="true">{{ cell.day }}</span>
-        } @else {
-          <button
-            type="button"
-            class="cell relative min-w-0 aspect-square rounded-xl p-[7px] flex items-start justify-start text-left
-                   font-display text-[13px] font-semibold tabular-nums
-                   focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-            [class]="cellClass(cell)"
-            [attr.aria-label]="cellLabel(cell)"
-            [attr.aria-pressed]="cell.date === selectedDate()"
-            [attr.aria-current]="cell.isToday ? 'date' : null"
-            [attr.data-date]="cell.date"
-            [attr.data-today]="cell.isToday ? '' : null"
-            (click)="daySelect.emit(cell.date)"
-          >
-            {{ cell.day }}
-            @if (cell.open + cell.done > 0) {
-              <span
-                class="absolute top-1 right-1 min-w-[1.125rem] h-[1.125rem] px-1 rounded-full grid place-items-center
-                       font-body text-[10px] font-bold leading-none tabular-nums"
-                [class]="cell.open ? 'bg-note-ink text-white' : 'ring-1 ring-inset ring-fg-faint text-fg-subtle'"
-                aria-hidden="true"
-                data-count
-              >{{ cell.open + cell.done }}</span>
-            }
-          </button>
+    <div class="mx-auto w-full max-w-[23rem] xl:max-w-none transition-opacity duration-200" [class.opacity-60]="loading()" data-notes-grid>
+      <div class="grid grid-cols-7 gap-1 mb-1.5">
+        @for (w of weekdays; track $index) {
+          <div class="min-w-0 text-xs xl:text-[11px] xl:py-0.5 text-fg-subtle text-center" aria-hidden="true">{{ w }}</div>
         }
-      }
+      </div>
+      <div class="grid grid-cols-7 gap-1">
+        @for (cell of cells(); track $index) {
+          @if (cell.isPad) {
+            <div class="min-w-0 aspect-square rounded-xl bg-surface-sunken/40 xl:rounded-[10px] xl:border xl:border-edge"></div>
+          } @else {
+            <button
+              type="button"
+              class="min-w-0 aspect-square rounded-xl bg-surface-sunken flex flex-col items-center justify-center gap-1
+                     text-sm tabular-nums transition-colors
+                     xl:rounded-[10px] xl:border xl:flex-row xl:items-start xl:justify-start
+                     xl:px-[7px] xl:py-1.5 xl:text-xs xl:font-semibold xl:text-left
+                     focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+              [class.border-2]="cell.isToday"
+              [class.border-primary-500]="cell.isToday"
+              [class.xl:border-primary-500]="cell.isToday"
+              [class.xl:border-edge]="!cell.isToday"
+              [class.xl:bg-primary-500/12]="cell.isToday"
+              [class.font-semibold]="cell.isToday"
+              [class.text-primary-500]="cell.isToday"
+              [class.text-fg-body]="!cell.isToday"
+              [class.ring-2]="selectedDate() === cell.date"
+              [class.ring-primary-500]="selectedDate() === cell.date"
+              [attr.aria-label]="cellLabel(cell)"
+              [attr.aria-pressed]="cell.date === selectedDate()"
+              [attr.aria-current]="cell.isToday ? 'date' : null"
+              [attr.data-date]="cell.date"
+              [attr.data-today]="cell.isToday ? '' : null"
+              (click)="daySelect.emit(cell.date)"
+            >
+              <span class="contents xl:flex xl:w-full xl:items-center xl:justify-between">
+                <span>{{ cell.day }}</span>
+                <!-- Pontos embaixo do número no celular: três tipos não cabem ao lado numa casa de 40px. -->
+                <span class="flex min-h-1.5 gap-0.5 xl:gap-[3px]">
+                  @for (dot of dots(cell); track $index) {
+                    <span class="shrink-0 size-1.5 rounded-full" [class]="dot" aria-hidden="true" data-dot></span>
+                  }
+                </span>
+              </span>
+            </button>
+          }
+        }
+      </div>
     </div>
 
     <div class="flex flex-wrap gap-x-3.5 gap-y-1.5 text-xs text-fg-muted" aria-hidden="true" data-legend>
-      <span class="inline-flex items-center gap-1.5"><i class="size-2.5 rounded-[3px] bg-note-task"></i>Tarefa</span>
-      <span class="inline-flex items-center gap-1.5"><i class="size-2.5 rounded-[3px] bg-note-note"></i>Anotação</span>
-      <span class="inline-flex items-center gap-1.5"><i class="size-2.5 rounded-[3px] bg-note-complaint"></i>Reclamação</span>
-      <span class="inline-flex items-center gap-1.5"><i class="size-2.5 rounded-[3px] ring-1 ring-inset ring-fg-faint"></i>Tudo feito</span>
+      <span class="inline-flex items-center gap-1.5"><i class="size-1.5 rounded-full bg-rental-action-500"></i>Tarefa</span>
+      <span class="inline-flex items-center gap-1.5"><i class="size-1.5 rounded-full bg-success-500"></i>Anotação</span>
+      <span class="inline-flex items-center gap-1.5"><i class="size-1.5 rounded-full bg-primary-500"></i>Reclamação</span>
     </div>
-  `,
-  styles: `
-    .cell {
-      transition-property: background-color, color, box-shadow, transform;
-      transition-duration: 160ms;
-      transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
-    }
-    .cell:active { transform: scale(0.95); }
-    @media (prefers-reduced-motion: reduce) { .cell { transition: none; } .cell:active { transform: none; } }
   `,
 })
 export class NotesCalendar implements OnInit {
   readonly days = input<readonly NoteCalendarDay[]>([]);
-  /** Tipos por dia, da amostra do mês; dia ausente pinta como Tarefa. */
+  /** Tipos por dia, da amostra do mês; dia contado e fora da amostra ganha um ponto neutro. */
   readonly kinds = input<ReadonlyMap<string, DayKinds>>(new Map());
   /** `yyyy-MM-dd` de hoje no fuso do negócio. */
   readonly today = input.required<string>();
@@ -160,6 +155,17 @@ export class NotesCalendar implements OnInit {
   protected readonly weekdays = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
   protected readonly month = signal('');
 
+  constructor() {
+    // Dia escolhido fora daqui (faixa da semana, link `?dia=`): o mês acompanha, para a grade e os
+    // pontos nunca ficarem em meses diferentes.
+    effect(() => {
+      const day = this.selectedDate();
+      if (day && untracked(this.month) && day.slice(0, 7) !== untracked(this.month)) {
+        untracked(() => this.setMonth(day.slice(0, 7)));
+      }
+    });
+  }
+
   ngOnInit(): void {
     this.month.set((this.selectedDate() ?? this.today()).slice(0, 7));
     this.monthChange.emit(this.month());
@@ -171,13 +177,9 @@ export class NotesCalendar implements OnInit {
     this.month() ? buildNoteMonth(this.month(), this.days(), this.today()) : [],
   );
 
-  /** Tinta + hoje (número laranja, se a casa não for pintada) + escolhido (anel laranja). */
-  protected cellClass(cell: NoteDayCell): string {
-    let paint = dayPaint(cell, this.kinds().get(cell.date));
-    if (cell.isToday && cell.open === 0) paint = paint.replace(/text-fg-\w+/, 'text-primary-500');
-    const parts = [paint];
-    if (cell.date === this.selectedDate()) parts.push('ring-2 ring-primary-500 ring-offset-2 ring-offset-surface');
-    return parts.join(' ');
+  /** Uma bolinha por tipo presente no dia (classes de cor). */
+  protected dots(cell: NoteDayCell): string[] {
+    return dayDots(this.kinds().get(cell.date), cell.open + cell.done > 0).map((d) => DOT_CLASS[d]);
   }
 
   protected shift(n: number): void {

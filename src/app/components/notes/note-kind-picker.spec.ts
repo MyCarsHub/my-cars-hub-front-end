@@ -31,7 +31,7 @@ describe('NoteKindPicker', () => {
 
   it('o tipo escolhido fica pintado na cor do cartão; os outros, neutros', () => {
     expect(radio('TASK').checked).toBe(true);
-    expect(face('TASK').className).toContain('bg-note-task');
+    expect(face('TASK').className).toContain('bg-rental-action-200');
     expect(face('COMPLAINT').className).toContain('bg-surface-sunken');
     expect(face('COMPLAINT').textContent).toContain('Reclamação');
   });
@@ -40,7 +40,7 @@ describe('NoteKindPicker', () => {
     radio('COMPLAINT').click();
     TestBed.tick();
     expect(host.kind()).toBe('COMPLAINT');
-    expect(face('COMPLAINT').className).toContain('bg-note-complaint');
-    expect(face('TASK').className).not.toContain('bg-note-task');
+    expect(face('COMPLAINT').className).toContain('bg-brand-soft');
+    expect(face('TASK').className).not.toContain('bg-rental-action-200');
   });
 });

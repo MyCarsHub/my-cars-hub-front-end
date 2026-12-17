@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import { NOTE_KIND_LABEL, NoteKind } from '../../types/note.types';
-import { INK, NOTE_PAINT } from './note-paint';
+import { INK, NOTE_DOT, NOTE_PAINT } from './note-paint';
 
 const KINDS: readonly NoteKind[] = ['TASK', 'NOTE', 'COMPLAINT'];
 
@@ -33,7 +33,7 @@ const KINDS: readonly NoteKind[] = ['TASK', 'NOTE', 'COMPLAINT'];
             [class]="k === value() ? paint[k] : 'bg-surface-sunken text-fg-soft'"
           >
             @if (k !== value()) {
-              <i class="size-2.5 rounded-[3px]" [class]="square[k]" aria-hidden="true"></i>
+              <i class="size-1.5 rounded-full" [class]="square[k]" aria-hidden="true"></i>
             }
             {{ label[k] }}
           </span>
@@ -58,5 +58,5 @@ export class NoteKindPicker {
     NOTE: `${NOTE_PAINT.NOTE} ${INK}`,
     COMPLAINT: `${NOTE_PAINT.COMPLAINT} ${INK}`,
   };
-  protected readonly square = NOTE_PAINT;
+  protected readonly square = NOTE_DOT;
 }

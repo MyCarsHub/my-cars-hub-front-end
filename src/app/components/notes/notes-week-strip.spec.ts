@@ -31,7 +31,7 @@ describe('weekOf', () => {
     expect(week.map((d) => d.date)).toEqual([
       '2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19',
     ]);
-    expect(week.map((d) => d.caption)).toEqual(['D', 'S', 'T', 'Q', 'Hoje', 'S', 'S']);
+    expect(week.map((d) => d.caption)).toEqual(['D', 'S', 'T', 'Q', 'Q', 'S', 'S']);
   });
 
   it('semana que vira o mês', () => {
@@ -40,10 +40,11 @@ describe('weekOf', () => {
     expect(week[6].date).toBe('2027-01-02');
   });
 
-  it('um quadradinho por nota, na cor do tipo: reclamação primeiro, feita em cinza', () => {
+  it('uma bolinha por tipo presente, reclamação primeiro; feita conta pelo tipo', () => {
     const week = weekOf('2026-12-17', KINDS, '2026-12-17');
-    expect(week[2].squares).toEqual(['bg-note-complaint', 'bg-note-task']);
-    expect(week[5].squares).toEqual(['bg-fg-faint']);
+    expect(week[2].dots).toEqual(['bg-primary-500', 'bg-rental-action-500']);
+    expect(week[5].dots).toEqual(['bg-rental-action-500']);
+    expect(week[3].dots).toEqual([]);
     expect(week[2].label).toBe('terça, dia 15, 2 pendentes');
   });
 });
@@ -64,27 +65,31 @@ describe('NotesWeekStrip', () => {
     fixture.detectChanges();
   });
 
-  it('hoje é a pílula escolhida, chamada "Hoje", e o mês fica no título', () => {
+  it('mesma casa do Dashboard: hoje com contorno laranja e anel de escolhido, sem fundo pintado', () => {
     const today = day('2026-12-17');
     expect(today.getAttribute('aria-pressed')).toBe('true');
     expect(today.getAttribute('aria-current')).toBe('date');
-    expect(today.textContent).toContain('Hoje');
-    expect(today.className).toContain('text-white');
+    expect(today.getAttribute('aria-label')).toContain('Hoje');
+    expect(today.className).toContain('bg-surface-sunken');
+    expect(today.className).toContain('border-primary-500');
+    expect(today.className).toContain('ring-primary-500');
+    expect(day('2026-12-15').className).not.toContain('border-primary-500');
     expect(el.querySelector('[data-calendar-month]')?.textContent).toContain('Dezembro');
   });
 
-  it('quadradinhos dos tipos no dia com notas; dia livre sem nenhum', () => {
-    expect(day('2026-12-15').querySelectorAll('[data-square]')).toHaveLength(2);
-    expect(day('2026-12-16').querySelectorAll('[data-square]')).toHaveLength(0);
+  it('bolinhas dos tipos no dia com notas; dia livre sem nenhuma', () => {
+    expect(day('2026-12-15').querySelectorAll('[data-dot]')).toHaveLength(2);
+    expect(day('2026-12-16').querySelectorAll('[data-dot]')).toHaveLength(0);
   });
 
-  it('tocar um dia escolhe; a pílula sai de hoje', () => {
+  it('tocar um dia escolhe; o anel sai de hoje e o contorno fica', () => {
     day('2026-12-15').click();
     TestBed.tick();
     expect(host.picked).toEqual(['2026-12-15']);
     expect(day('2026-12-15').getAttribute('aria-pressed')).toBe('true');
     expect(day('2026-12-17').getAttribute('aria-pressed')).toBe('false');
-    expect(day('2026-12-17').className).not.toContain('text-white');
+    expect(day('2026-12-17').className).not.toContain('ring-primary-500');
+    expect(day('2026-12-17').className).toContain('border-primary-500');
   });
 
   it('"Ver o mês" abre e fecha o calendário do mês', () => {

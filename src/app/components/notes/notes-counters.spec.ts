@@ -20,11 +20,11 @@ describe('NotesCounters', () => {
     expect(tile(el, 'open').textContent).toContain('Pendentes');
     expect(tile(el, 'open').textContent).toContain('4');
     expect(tile(el, 'open').className).toContain('bg-surface');
-    expect(tile(el, 'open').querySelector('.bg-note-task')).not.toBeNull();
+    expect(tile(el, 'open').querySelector('.bg-rental-action-200')).not.toBeNull();
     expect(tile(el, 'done').textContent).toContain('7');
-    expect(tile(el, 'done').querySelector('.text-note-task')).not.toBeNull();
+    expect(tile(el, 'done').querySelector('.text-success-100')).not.toBeNull();
     expect(tile(el, 'complaints').textContent).toContain('Reclamações abertas');
-    expect(tile(el, 'complaints').querySelector('.bg-note-complaint')).not.toBeNull();
+    expect(tile(el, 'complaints').querySelector('.bg-brand-soft')).not.toBeNull();
     expect(el.innerHTML).not.toMatch(/amber|emerald|bg-white/);
   });
 

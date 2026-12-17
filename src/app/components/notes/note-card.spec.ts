@@ -54,12 +54,12 @@ describe('NoteCard', () => {
   });
 
   it('tarefa aberta: pasta azul com a aba do tipo, texto escuro, título, texto e dia', () => {
-    expect(card().className).toContain('bg-note-task');
-    expect(card().className).toContain('text-note-ink');
+    expect(card().className).toContain('bg-rental-action-200');
+    expect(card().className).toContain('text-neutral-900');
     expect(card().hasAttribute('data-done')).toBe(false);
     const tab = el.querySelector('[data-note-kind]') as HTMLElement;
     expect(tab.textContent).toBe('Tarefa');
-    expect(tab.className).toContain('bg-note-task');
+    expect(tab.className).toContain('bg-rental-action-200');
     expect(card().textContent).toContain('Trocar pneu');
     expect(card().textContent).toContain('Dianteiro esquerdo');
     expect(el.querySelector('[data-note-day]')?.textContent).toBe('Amanhã');
@@ -69,11 +69,11 @@ describe('NoteCard', () => {
   it('cada tipo tem a sua tinta e a sua ação redonda', () => {
     host.note.set(noteFixture({ kind: 'COMPLAINT', title: 'Ar fraco' }));
     TestBed.tick();
-    expect(card().className).toContain('bg-note-complaint');
+    expect(card().className).toContain('bg-brand-soft');
     expect(action().getAttribute('aria-label')).toBe('Abrir reclamação: Ar fraco');
     host.note.set(noteFixture({ kind: 'NOTE', title: 'Senha do portão' }));
     TestBed.tick();
-    expect(card().className).toContain('bg-note-note');
+    expect(card().className).toContain('bg-success-100');
     expect(el.querySelector('[data-note-kind]')?.textContent).toBe('Anotação');
     expect(action().getAttribute('aria-label')).toBe('Editar: Senha do portão');
     expect(action().getAttribute('role')).toBeNull();
@@ -108,7 +108,7 @@ describe('NoteCard', () => {
     expect(card().hasAttribute('data-done')).toBe(true);
     expect(card().className).toContain('is-done');
     expect(card().className).toContain('bg-surface');
-    expect(card().className).not.toContain('bg-note-task');
+    expect(card().className).not.toContain('bg-rental-action-200');
     expect(el.querySelector('[data-note-kind]')?.textContent).toBe('Feita');
     expect(el.querySelector('[data-note-day]')?.textContent).toContain('Feita hoje');
     expect(action().getAttribute('aria-checked')).toBe('true');

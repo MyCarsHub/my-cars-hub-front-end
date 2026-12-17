@@ -19,14 +19,15 @@
   </button>
 
   <!-- Busca (sempre no computador; no celular, quando a lupa abre) e o "Nova anotação" do computador. -->
-  <div pageActions class="flex items-center gap-3 w-full md:w-auto" [class.max-lg:hidden]="!searchOpen()">
-    <div class="relative flex-1 md:w-80 lg:w-[22.5rem]">
+  <div pageActions class="flex items-center gap-3 w-full md:w-auto md:shrink-0" [class.max-lg:hidden]="!searchOpen()">
+    <div class="relative flex-1 md:w-64 xl:w-80">
       <label for="notes-search" class="sr-only">Buscar anotações</label>
       <span class="pointer-events-none absolute inset-y-0 left-4 flex items-center text-fg-subtle" aria-hidden="true">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
              stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
       </span>
       <input
+        #searchInput
         id="notes-search"
         type="search"
         inputmode="search"
@@ -57,12 +58,12 @@
     </button>
   </div>
 
-  <div class="grid gap-4 lg:gap-7 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,24.5rem)_minmax(0,1fr)] items-start
+  <div class="grid gap-4 xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] items-start
               pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-[env(safe-area-inset-bottom)]">
-    <aside class="min-w-0 flex flex-col gap-4 lg:sticky lg:top-4" aria-label="Calendário">
+    <aside class="min-w-0 flex flex-col gap-4 xl:sticky xl:top-4" aria-label="Calendário">
       <!-- Celular: a faixa da semana; "Ver o mês" abre o mês inteiro logo abaixo. -->
       <app-notes-week-strip
-        class="lg:hidden"
+        class="xl:hidden"
         [kinds]="sample.kinds()"
         [today]="today"
         [selectedDate]="selectedDay()"
@@ -72,7 +73,7 @@
       />
       <div
         id="notes-month-calendar"
-        class="rounded-[1.125rem] bg-surface p-4 lg:block lg:p-[1.125rem]"
+        class="rounded-2xl bg-surface px-4 pt-5 pb-4 sm:px-6 xl:block"
         [class.hidden]="!monthOpen()"
         data-notes-calendar-card
       >
@@ -86,7 +87,7 @@
           (monthChange)="month.set($event)"
         />
       </div>
-      <div class="hidden lg:block">
+      <div class="hidden xl:block">
         <app-notes-today
           [notes]="todayState.items()"
           [busy]="todayState.busy()"
@@ -116,7 +117,7 @@
         }
       </div>
 
-      <div class="flex items-baseline justify-between gap-3 pt-1">
+      <div class="flex items-baseline justify-between gap-3">
         <h2 id="notes-day-title" class="font-display text-[17px] lg:text-lg font-semibold tracking-[-0.01em] text-fg [text-wrap:balance] min-w-0" data-notes-heading>{{ heading() }}</h2>
         <p class="shrink-0 text-[13px] text-fg-muted tabular-nums" aria-live="polite">{{ countLine() }}</p>
       </div>
@@ -131,15 +132,15 @@
       } @else if (loading() && state.items().length === 0) {
         <div class="board" aria-busy="true" aria-label="Carregando">
           @for (h of skeleton; track $index) {
-            <div class="mb-2.5 break-inside-avoid rounded-[1.125rem] bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none" [style.height.px]="h"></div>
+            <div class="mb-3 mt-6 break-inside-avoid rounded-2xl rounded-tl-none bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none" [style.height.px]="h"></div>
           }
         </div>
       } @else if (state.items().length === 0) {
-        <div class="bg-surface rounded-[1.375rem] px-6 py-12 text-center flex flex-col items-center gap-3" data-notes-empty>
+        <div class="bg-surface rounded-2xl px-6 py-12 text-center flex flex-col items-center gap-3" data-notes-empty>
           <span class="flex -space-x-2" aria-hidden="true">
-            <span class="size-9 rounded-xl bg-note-task -rotate-6"></span>
-            <span class="size-9 rounded-xl bg-note-note rotate-3 translate-y-1"></span>
-            <span class="size-9 rounded-xl bg-note-complaint rotate-12"></span>
+            <span class="size-9 rounded-xl bg-rental-action-200 -rotate-6"></span>
+            <span class="size-9 rounded-xl bg-success-100 rotate-3 translate-y-1"></span>
+            <span class="size-9 rounded-xl bg-brand-soft rotate-12"></span>
           </span>
           <p class="mt-2 text-[17px] font-semibold text-fg">{{ emptyTitle() }}</p>
           <p class="text-sm text-fg-subtle max-w-xs [text-wrap:pretty]">{{ emptyHint() }}</p>
@@ -153,7 +154,7 @@
         <div class="board transition-opacity duration-200" [class.opacity-70]="loading()" data-notes-list>
           @for (note of state.items(); track note.id; let i = $index) {
             <app-note-card
-              class="note-enter mb-2.5 lg:mb-3.5 break-inside-avoid"
+              class="note-enter mb-3 break-inside-avoid"
               [style.--i]="i"
               [note]="note"
               [today]="today"
@@ -181,7 +182,7 @@
     type="button"
     data-notes-fab
     aria-label="Nova anotação"
-    class="fab press lg:hidden fixed right-4 z-30 size-[3.75rem] rounded-full bg-primary-500 text-white grid place-items-center
+    class="fab press lg:hidden fixed right-4 z-30 size-14 rounded-full bg-primary-500 text-white grid place-items-center
            bottom-[calc(1.25rem+env(safe-area-inset-bottom)+var(--consent-banner-h,0px))]
            focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 [--press-scale:0.92]"
     (click)="creating.set(true)"

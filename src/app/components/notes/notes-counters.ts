@@ -25,22 +25,22 @@ const ICON = {
 @Component({
   selector: 'app-notes-counters',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'grid grid-cols-3 gap-2 lg:gap-3.5' },
+  host: { class: 'grid grid-cols-3 gap-3' },
   template: `
     @for (c of counters(); track c.key) {
-      <div class="min-w-0 rounded-2xl bg-surface p-3 flex flex-col gap-2 lg:rounded-[1.125rem] lg:p-[1.125rem] lg:gap-3" [attr.data-tile]="c.key">
+      <div class="min-w-0 rounded-2xl bg-surface p-3 sm:p-4 flex flex-col gap-2 xl:gap-3" [attr.data-tile]="c.key">
         <div class="flex items-center gap-2.5">
-          <span class="size-7 shrink-0 rounded-lg grid place-items-center lg:size-9 lg:rounded-xl" [class]="c.icon" aria-hidden="true">
-            <svg class="size-4 lg:size-[1.125rem]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+          <span class="size-7 shrink-0 rounded-lg grid place-items-center xl:size-9 xl:rounded-xl" [class]="c.icon" aria-hidden="true">
+            <svg class="size-4 xl:size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
                  stroke-linecap="round" stroke-linejoin="round"><path [attr.d]="c.path" /></svg>
           </span>
-          <span class="hidden lg:block text-sm font-medium text-fg-soft">{{ c.label }}</span>
+          <span class="hidden xl:block text-sm font-medium text-fg-soft">{{ c.label }}</span>
         </div>
         <div class="flex items-end justify-between gap-2">
-          <b class="font-display text-[1.625rem] lg:text-4xl font-bold leading-none tracking-[-0.03em] tabular-nums text-fg">{{ c.value }}</b>
-          <span class="hidden lg:block text-xs text-fg-subtle">{{ c.caption }}</span>
+          <b class="font-display text-[1.625rem] xl:text-4xl font-bold leading-none tracking-[-0.03em] tabular-nums text-fg">{{ c.value }}</b>
+          <span class="hidden xl:block text-xs text-fg-subtle">{{ c.caption }}</span>
         </div>
-        <span class="lg:hidden text-xs leading-tight text-fg-muted [text-wrap:balance]">{{ c.label }}</span>
+        <span class="xl:hidden text-xs leading-tight text-fg-muted [text-wrap:balance]">{{ c.label }}</span>
       </div>
     }
   `,
@@ -51,9 +51,9 @@ export class NotesCounters {
   readonly complaints = input<number | null>(null);
 
   protected readonly counters = computed<Counter[]>(() => [
-    { key: 'open', label: 'Pendentes', caption: 'no mês', value: show(this.open()), icon: 'bg-note-task text-note-ink', path: ICON.list },
-    { key: 'done', label: 'Feitas', caption: 'no mês', value: show(this.done()), icon: 'bg-note-ink text-note-task', path: ICON.check },
-    { key: 'complaints', label: 'Reclamações abertas', caption: 'todas as datas', value: show(this.complaints()), icon: 'bg-note-complaint text-note-ink', path: ICON.chat },
+    { key: 'open', label: 'Pendentes', caption: 'no mês', value: show(this.open()), icon: 'bg-rental-action-200 text-rental-action-700', path: ICON.list },
+    { key: 'done', label: 'Feitas', caption: 'no mês', value: show(this.done()), icon: 'bg-neutral-900 text-success-100', path: ICON.check },
+    { key: 'complaints', label: 'Reclamações abertas', caption: 'todas as datas', value: show(this.complaints()), icon: 'bg-brand-soft text-brand-strong', path: ICON.chat },
   ]);
 }
 
