@@ -119,6 +119,7 @@ describe('/configuracoes admite OWNER e MANAGER', () => {
       '/configuracoes',
       '/configuracoes/integracoes',
       '/configuracoes/integracoes/asaas',
+      '/configuracoes/integracoes/buscador-de-multas',
       '/configuracoes/contato',
       '/configuracoes/inventario',
       '/configuracoes/contratos',

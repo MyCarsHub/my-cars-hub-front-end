@@ -967,6 +967,16 @@ export const routes: Routes = [
                                     ).then((m) => m.AsaasIntegration),
                                 data: { pageTitle: 'Integração Asaas' },
                             },
+                            {
+                                // FEAT-0678: o Buscador de multas como app das Integrações.
+                                path: 'integracoes/buscador-de-multas',
+                                canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                                loadComponent: () =>
+                                    import(
+                                        './pages/company-settings/integrations/fines-finder-integration'
+                                    ).then((m) => m.FinesFinderIntegration),
+                                data: { pageTitle: 'Buscador de multas' },
+                            },
                             // REMOVIDAS: `alertas` (janelas de aviso) e `atraso`
                             // (regra da multa) eram duas telas para dois punhados
                             // de campos. A edição de ambas saiu do produto: a

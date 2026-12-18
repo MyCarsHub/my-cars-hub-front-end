@@ -21,6 +21,8 @@ import {
   moneyPathStops,
   noticeLabel,
 } from './asaas-integration.view';
+import { FinesFinderCardState } from './fines-finder-card.state';
+import { FINES_FINDER_ROUTE } from './fines-finder.view';
 
 export const ASAAS_ROUTE = '/configuracoes/integracoes/asaas';
 
@@ -39,12 +41,16 @@ type AsaasCardState = 'loading' | 'unknown' | 'off' | 'on' | 'test' | 'broken';
   imports: [RouterLink, DefaultPageLayout, AlertBanner],
   templateUrl: './integrations-hub.html',
   styleUrl: './integrations-hub.css',
+  providers: [FinesFinderCardState],
 })
 export class IntegrationsHub implements OnInit {
   private readonly asaas = inject(AsaasIntegrationService);
   private readonly apiErrors = inject(ApiErrorService);
 
   protected readonly asaasRoute = ASAAS_ROUTE;
+  protected readonly finesRoute = FINES_FINDER_ROUTE;
+  private readonly finder = inject(FinesFinderCardState);
+  protected readonly finesCard = this.finder.card;
   private readonly monthName = currentMonthName();
 
   protected readonly whatsappUrl = appEnv.supportWhatsapp
@@ -115,6 +121,7 @@ export class IntegrationsHub implements OnInit {
   });
 
   ngOnInit(): void {
+    this.finder.load();
     this.error.set(null);
     // Nada de números de uma visita anterior (ex.: voltando da página do Asaas) antes da resposta nova.
     this.asaas.forgetOverview();
