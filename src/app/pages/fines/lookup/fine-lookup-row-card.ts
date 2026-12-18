@@ -50,7 +50,7 @@ export const LOOKUP_TEXT_LINK =
   selector: 'app-fine-lookup-row-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [StatusChip],
-  host: { class: 'block' },
+  host: { class: '@container block' },
   template: `
     <section
       [attr.aria-labelledby]="headingId()"
