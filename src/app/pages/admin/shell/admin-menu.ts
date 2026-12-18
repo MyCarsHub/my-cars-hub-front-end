@@ -132,6 +132,14 @@ export const ADMIN_MENU: readonly AdminMenuGroup[] = [
         icon: 'M6 3h12v18l-3-2l-3 2l-3-2l-3 2zM9 8h6M9 12h6',
         capability: 'ver',
       },
+      {
+        // Preço por consulta da busca de multas e saldo da Direct Data (FEAT-0686, FEAT-0680).
+        id: 'fines-pricing',
+        label: 'Preço de multas',
+        route: '/admin/preco-multas',
+        icon: 'M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0',
+        capability: 'ver',
+      },
     ],
   },
   {

@@ -1296,6 +1296,16 @@ export const routes: Routes = [
                                 data: { pageTitle: 'Custos' },
                             },
                             {
+                                // Preço da busca de multas + saldo da Direct Data: le com `ver`;
+                                // salvar e registrar recarga pedem custo.gerir (o servidor confere).
+                                path: 'preco-multas',
+                                loadComponent: () =>
+                                    import('./pages/admin/fines-pricing/admin-fines-pricing').then(
+                                        (m) => m.AdminFinesPricing,
+                                    ),
+                                data: { pageTitle: 'Preço da busca de multas' },
+                            },
+                            {
                                 // Admin v2 P0 — so leitura ("atrasado e nossa prova").
                                 path: 'cobrancas',
                                 loadComponent: () =>
