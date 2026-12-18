@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
-import { of, throwError } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { IntegrationsHub } from './integrations-hub';
@@ -10,6 +10,19 @@ import { AsaasIntegrationService } from './asaas-integration.service';
 import { AsaasIntegrationStatus, AsaasOverview } from './asaas-integration.types';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { NotificationService } from '../../../services/notification.service';
+import { FineLookupService } from '../../../services/fine-lookup.service';
+import { FineLookupSettingsService } from '../../../services/fine-lookup-settings.service';
+import type { FineLookupSettings } from '../../../types/fine-lookup-settings.types';
+import type { FineLookupUsage } from '../../../types/fine-lookup.types';
+import { lookupSettings, lookupUsage } from '../../fines/lookup/fine-lookup.testing';
+
+/** FEAT-0678: o Buscador de multas lê configuração e uso; por padrão, desligado na plataforma. */
+let finesSettings: () => Observable<FineLookupSettings> = () => of(lookupSettings({ lookupEnabled: false }));
+let finesUsage: () => Observable<FineLookupUsage> = () => of(lookupUsage());
+const FINES_FAKES = [
+  { provide: FineLookupSettingsService, useValue: { get: () => finesSettings() } },
+  { provide: FineLookupService, useValue: { usage: () => finesUsage() } },
+];
 
 const OFF: AsaasIntegrationStatus = {
   connected: false,
@@ -98,7 +111,7 @@ describe('IntegrationsHub — vitrine', () => {
     respondOverview(overview());
 
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: AsaasIntegrationService, useValue: asaas }],
+      providers: [provideRouter([]), { provide: AsaasIntegrationService, useValue: asaas }, ...FINES_FAKES],
     });
   });
 
@@ -264,6 +277,7 @@ describe('IntegrationsHub — falha ao carregar o status', () => {
       imports: [IntegrationsHub],
       providers: [
         provideRouter([]),
+        ...FINES_FAKES,
         ApiErrorService,
         {
           provide: AsaasIntegrationService,
@@ -335,5 +349,98 @@ describe('IntegrationsHub — falha ao carregar o status', () => {
     load.mockReturnValue(of<AsaasIntegrationStatus>(connected()));
     const fixture = render();
     expect(fixture.nativeElement.querySelector('app-alert-banner')).toBeNull();
+  });
+});
+
+/** FEAT-0678 — o Buscador de multas como segundo app da vitrine (canvas `MultRedIntegracoes`). */
+describe('IntegrationsHub — Buscador de multas', () => {
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+    finesSettings = () => of(lookupSettings({ dayOfMonth: 2, nextRunDate: '2027-01-02' }));
+    finesUsage = () => of(lookupUsage({ newFines: 7, lookups: 29, manualSpentCents: 1450, manualCapCents: 5000 }));
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        ...FINES_FAKES,
+        {
+          provide: AsaasIntegrationService,
+          useValue: {
+            status: signal(OFF),
+            overview: signal(null),
+            overviewLoading: signal(false),
+            load: vi.fn(() => of(OFF)),
+            loadOverview: vi.fn(() => of(null)),
+            forgetOverview: vi.fn(),
+          },
+        },
+      ],
+    });
+  });
+
+  afterEach(() => {
+    finesSettings = () => of(lookupSettings({ lookupEnabled: false }));
+    finesUsage = () => of(lookupUsage());
+  });
+
+  function render(): HTMLElement {
+    const fixture = TestBed.createComponent(IntegrationsHub);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  const q = (el: HTMLElement, id: string) => el.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+  const plain = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
+
+  it('ativo: cartão verde pintado que abre a página do buscador, sem "Abrir" no pé', () => {
+    const el = render();
+    const card = q(el, 'hub-fines') as HTMLAnchorElement;
+    expect(card.getAttribute('href')).toBe('/configuracoes/integracoes/buscador-de-multas');
+    expect(card.classList).toContain('paint');
+    expect(card.classList).toContain('gr');
+    expect(plain(q(el, 'hub-fines-chip')?.textContent)).toBe('Ativo');
+    expect(card.textContent).not.toContain('Abrir');
+    expect(card.querySelector('.act .chev')).not.toBeNull();
+  });
+
+  it('números do mês vindos do servidor: multas, consultas e gasto de limite', () => {
+    const el = render();
+    expect(plain(q(el, 'hub-fines-line')?.textContent)).toBe('Ativo · busca mensal, todo dia 2 · próxima 02/01');
+    expect(plain(q(el, 'hub-fines-count')?.textContent)).toBe('7 multas em dezembro');
+    expect(q(el, 'hub-fines')?.textContent).toContain('29 consultas');
+    expect(plain(q(el, 'hub-fines-spend')?.textContent)).toBe('Gasto R$ 14,50 de R$ 50,00');
+  });
+
+  it('nunca diz de onde vêm os dados', () => {
+    const text = q(render(), 'hub-fines')?.textContent ?? '';
+    for (const word of ['Direct Data', 'RENAINF', 'Senatran', 'Detran']) expect(text).not.toContain(word);
+  });
+
+  it('desligado pelo dono: cartão neutro, chip "Desligado"', () => {
+    finesSettings = () => of(lookupSettings({ frequency: 'NONE', effectiveFrequency: 'NONE' }));
+    const el = render();
+    expect(q(el, 'hub-fines')?.classList).not.toContain('paint');
+    expect(plain(q(el, 'hub-fines-chip')?.textContent)).toBe('Desligado');
+  });
+
+  it('sem o uso do mês: o cartão segue, sem números', () => {
+    finesUsage = () => throwError(() => new HttpErrorResponse({ status: 500 }));
+    const el = render();
+    expect(q(el, 'hub-fines')).not.toBeNull();
+    expect(q(el, 'hub-fines-count')).toBeNull();
+    expect(q(el, 'hub-fines-spend')).toBeNull();
+  });
+
+  it('busca desligada na plataforma ou leitura que falha: o cartão some', () => {
+    finesSettings = () => of(lookupSettings({ lookupEnabled: false }));
+    expect(q(render(), 'hub-fines')).toBeNull();
+    finesSettings = () => throwError(() => new HttpErrorResponse({ status: 500 }));
+    const el = render();
+    expect(q(el, 'hub-fines')).toBeNull();
+    expect(q(el, 'hub-fines-loading')).toBeNull();
+  });
+
+  it('carregando: esqueleto', () => {
+    finesSettings = () => new Observable<FineLookupSettings>();
+    expect(q(render(), 'hub-fines-loading')).not.toBeNull();
   });
 });
