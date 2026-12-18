@@ -207,6 +207,12 @@ describe('OwnerStatement', () => {
     expect(text(el.querySelector('[data-period-stepper]'))).toContain('Período atual');
   });
 
+  it('?periodo= que não está na lista do back: "Período não encontrado", sem pedir extrato', () => {
+    const { el } = setup(PENDING, { periodo: '2026-12-08' });
+    expect(svc.statement).not.toHaveBeenCalled();
+    expect(text(el)).toContain('Período não encontrado');
+  });
+
   it('sem período na URL abre o corrente; o antigo ?mes= que não é desta frequência também', () => {
     setup(PENDING, { mes: '2026-12' });
     expect(svc.statement).toHaveBeenCalledWith('o1', NOW.key);

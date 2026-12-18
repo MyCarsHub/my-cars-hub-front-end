@@ -19,7 +19,6 @@ import { ApiErrorService } from '../../../services/api-error.service';
 import { NotificationService } from '../../../services/notification.service';
 import { OwnerReimbursementsService } from '../../../services/owner-reimbursements.service';
 import { VehiclesService } from '../../../services/vehicles.service';
-import { formatBRL } from '../../../types/dashboard.types';
 import { Reimbursement } from '../../../types/owner-period.types';
 import { Vehicle } from '../../../types/vehicle.types';
 
@@ -85,7 +84,7 @@ import { Vehicle } from '../../../types/vehicle.types';
           <section class="rounded-2xl bg-surface p-4 lg:p-6 flex flex-col gap-4 enter-up" aria-labelledby="rb-list-title">
             <div class="flex items-baseline justify-between gap-4">
               <h2 id="rb-list-title" class="text-base font-semibold text-fg">Despesas reembolsadas</h2>
-              <span class="text-sm text-fg-subtle tabular-nums" data-rb-total>{{ items().length }} · {{ total() }}</span>
+              <span class="text-sm text-fg-subtle tabular-nums" data-rb-total>{{ count() }}</span>
             </div>
             @if (items().length === 0) {
               <div class="py-8 text-center flex flex-col items-center gap-2" data-rb-empty>
@@ -154,9 +153,11 @@ export class GerenciaReimbursements implements OnInit {
       .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
       .map((r) => ({ ...r, cents: r.amountCents })),
   );
-  protected readonly total = computed(() =>
-    formatBRL(this.list().reduce((sum, r) => sum + r.amountCents, 0)),
-  );
+  /** Só a contagem: o valor de cada reembolso aparece na linha dele; a tela não soma dinheiro. */
+  protected readonly count = computed(() => {
+    const n = this.list().length;
+    return n === 1 ? '1 reembolso' : `${n} reembolsos`;
+  });
 
   ngOnInit(): void {
     this.load();

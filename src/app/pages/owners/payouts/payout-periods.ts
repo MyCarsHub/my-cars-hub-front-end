@@ -24,9 +24,7 @@ import {
   frequencyNoun,
   frequencyTabs,
   hasNextPeriod,
-  isPeriodKey,
   periodContaining,
-  periodFromKey,
   periodTitle,
   shiftPeriod,
 } from '../../../utils/payout-periods';
@@ -70,6 +68,8 @@ export class PayoutPeriods implements OnInit {
   protected readonly summary = signal<PeriodSummary | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly marking = signal<PeriodOwnerRow | null>(null);
+  /** `?periodo=` que o back não reconhece nesta frequência: nada é deduzido da chave na tela. */
+  protected readonly notFound = signal(false);
 
   protected readonly tabs = computed(() => frequencyTabs(this.owners()));
   protected readonly tabOptions = computed<SegmentedTabsOption<PayoutFrequency>[]>(() =>
@@ -86,7 +86,9 @@ export class PayoutPeriods implements OnInit {
   });
   /** De que lado o título novo entra: +1 vindo da direita (avançou), -1 da esquerda. */
   protected readonly direction = signal(0);
-  protected readonly loading = computed(() => this.summary() === null && this.error() === null);
+  protected readonly loading = computed(
+    () => this.summary() === null && this.error() === null && !this.notFound(),
+  );
   protected readonly rows = computed(() => this.summary()?.owners ?? []);
   /** Período aberto: o total ainda cresce e ninguém pode ser marcado. */
   protected readonly openPeriod = computed(() => !canMarkPeriod(this.period(), this.today));
@@ -115,11 +117,9 @@ export class PayoutPeriods implements OnInit {
           : defaultFrequency(this.tabs());
         const key = params.get('periodo');
         this.frequency.set(freq);
-        const fromUrl = isPeriodKey(freq, key) ? periodFromKey(freq, key) : null;
-        this.period.set(
-          fromUrl && fromUrl.start <= this.today ? fromUrl : periodContaining(freq, this.today),
-        );
-        this.load();
+        this.period.set(periodContaining(freq, this.today));
+        if (key) this.openFromUrl(freq, key);
+        else this.load();
       },
       error: (err: unknown) => {
         this.ownersLoaded.set(true);
@@ -134,6 +134,7 @@ export class PayoutPeriods implements OnInit {
     const key = this.period().key;
     if (!soft) this.summary.set(null);
     this.error.set(null);
+    this.notFound.set(false);
     this.periods.summary(freq, key).subscribe({
       next: (s) => {
         if (freq !== this.frequency() || key !== this.period().key) return;
@@ -142,6 +143,32 @@ export class PayoutPeriods implements OnInit {
       error: (err: unknown) => {
         if (freq !== this.frequency() || key !== this.period().key) return;
         this.error.set(this.apiErrors.messageFor(err, 'Não foi possível carregar os repasses.'));
+      },
+    });
+  }
+
+  /**
+   * Link com `?periodo=`: a chave só vale se o back devolver um período com ela; senão (chave
+   * desconhecida, de outra frequência ou recusada) a tela diz "Período não encontrado".
+   */
+  private openFromUrl(freq: PayoutFrequency, key: string): void {
+    this.summary.set(null);
+    this.error.set(null);
+    this.notFound.set(false);
+    this.periods.summary(freq, key).subscribe({
+      next: (s) => {
+        if (freq !== this.frequency()) return;
+        if (s.period?.key !== key) {
+          this.notFound.set(true);
+          return;
+        }
+        this.period.set(s.period);
+        this.summary.set(s);
+      },
+      error: (err: unknown) => {
+        if (freq !== this.frequency()) return;
+        this.apiErrors.claim(err);
+        this.notFound.set(true);
       },
     });
   }

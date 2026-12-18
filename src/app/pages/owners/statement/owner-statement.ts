@@ -198,7 +198,12 @@ export class OwnerStatement implements OnInit {
         const params = this.route.snapshot.queryParamMap;
         const asked = params.get('periodo') ?? params.get('mes');
         const known = rows.find((r) => r.period.key === asked);
-        const key = known?.period.key ?? (params.get('periodo') || rows[0]?.period.key || null);
+        // A chave do link só vale se estiver na lista do back: nada é deduzido dela na tela.
+        if (params.get('periodo') && !known) {
+          this.error.set('Período não encontrado. Escolha um período nas setas acima.');
+          return;
+        }
+        const key = known?.period.key ?? rows[0]?.period.key ?? null;
         if (!key) {
           this.error.set('Este proprietário ainda não tem períodos de repasse.');
           return;

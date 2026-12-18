@@ -7,7 +7,6 @@ import {
   dueEvery,
   frequencyTabs,
   hasNextPeriod,
-  isPeriodKey,
   periodContaining,
   periodFromKey,
   periodRange,
@@ -74,17 +73,6 @@ describe('payout-periods: navegação por frequência', () => {
     expect(canMarkPeriod({ end: '2026-12-13' }, '2026-12-16')).toBe(true);
     expect(canMarkPeriod({ end: '2026-12-16' }, '2026-12-16')).toBe(false);
     expect(canMarkPeriod({ end: '2026-12-20' }, '2026-12-16')).toBe(false);
-  });
-
-  it('chave válida só quando é o início do período da frequência', () => {
-    expect(isPeriodKey('WEEKLY', '2026-12-07')).toBe(true);
-    expect(isPeriodKey('WEEKLY', '2026-12-08')).toBe(false);
-    expect(isPeriodKey('BIWEEKLY', '2026-12-14')).toBe(true);
-    expect(isPeriodKey('BIWEEKLY', '2026-12-07')).toBe(false);
-    expect(isPeriodKey('MONTHLY', '2026-12')).toBe(true);
-    expect(isPeriodKey('MONTHLY', '2026-13')).toBe(false);
-    expect(isPeriodKey('WEEKLY', null)).toBe(false);
-    expect(isPeriodKey('WEEKLY', 'lixo')).toBe(false);
   });
 
   it('títulos: semana, quinzena e mês; ano só quando o período cruza o réveillon', () => {

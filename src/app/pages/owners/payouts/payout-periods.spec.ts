@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorService } from '../../../services/api-error.service';
@@ -52,10 +53,14 @@ function summaryFor(frequency: PayoutFrequency, period: string | null): PeriodSu
 describe('PayoutPeriods', () => {
   let periods: { summary: ReturnType<typeof vi.fn>; mark: ReturnType<typeof vi.fn>; uploadReceipt: ReturnType<typeof vi.fn> };
 
-  function setup(owners: Owner[], query: Record<string, string> = {}) {
+  function setup(
+    owners: Owner[],
+    query: Record<string, string> = {},
+    answer: (f: PayoutFrequency, p: string | null) => Observable<PeriodSummary> = (f, p) => of(summaryFor(f, p)),
+  ) {
     TestBed.resetTestingModule();
     periods = {
-      summary: vi.fn((f: PayoutFrequency, p: string | null) => of(summaryFor(f, p))),
+      summary: vi.fn(answer),
       mark: vi.fn().mockReturnValue(of({})),
       uploadReceipt: vi.fn(),
     };
@@ -134,9 +139,27 @@ describe('PayoutPeriods', () => {
     expect(periods.summary).toHaveBeenLastCalledWith('WEEKLY', '2026-12-14');
   });
 
-  it('período futuro na URL cai no corrente', () => {
-    setup([owner('o1', 'A', 'MONTHLY')], { freq: 'MONTHLY', periodo: '2027-02' });
+  it('chave da URL que o back recusa: "Período não encontrado", e o botão volta ao corrente', () => {
+    const r = setup([owner('o1', 'A', 'MONTHLY')], { freq: 'MONTHLY', periodo: '2027-02' }, (f, p) =>
+      p === '2027-02' ? throwError(() => new HttpErrorResponse({ status: 400 })) : of(summaryFor(f, p)),
+    );
+    expect(periods.summary).toHaveBeenCalledWith('MONTHLY', '2027-02');
+    expect(text(r.el.querySelector('[data-period-not-found]'))).toContain('Período não encontrado');
+    expect(r.el.querySelector('[data-periods-hero]')).toBeNull();
+    click(r.el.querySelector('[data-period-not-found]') as HTMLElement, 'button');
+    r.fixture.detectChanges();
     expect(periods.summary).toHaveBeenLastCalledWith('MONTHLY', '2026-12');
+    expect(r.el.querySelector('[data-period-not-found]')).toBeNull();
+    expect(r.el.querySelector('[data-periods-hero]')).not.toBeNull();
+  });
+
+  it('chave da URL que não é a do período devolvido pelo back: não deduz nada, "Período não encontrado"', () => {
+    const r = setup([owner('o1', 'A', 'WEEKLY')], { freq: 'WEEKLY', periodo: '2026-12-08' }, (f) =>
+      of(summaryFor(f, '2026-12-07')),
+    );
+    expect(periods.summary).toHaveBeenCalledWith('WEEKLY', '2026-12-08');
+    expect(r.el.querySelector('[data-period-not-found]')).not.toBeNull();
+    expect(r.el.querySelector('[data-period-row]')).toBeNull();
   });
 
   it('período em andamento: sem atalho de marcar, com o aviso', () => {

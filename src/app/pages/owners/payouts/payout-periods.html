@@ -56,7 +56,18 @@
         [attr.aria-busy]="loading()"
         class="flex flex-col gap-5 lg:gap-6"
       >
-        @if (loading()) {
+        @if (notFound()) {
+          <div class="rounded-2xl bg-surface px-6 py-10 flex flex-col items-center text-center gap-3 enter-up" data-period-not-found role="status">
+            <h2 class="text-lg font-semibold text-fg text-balance">Período não encontrado</h2>
+            <p class="max-w-md text-sm text-fg-muted text-pretty">Este link aponta para um período que o MyCarsHub não tem nesta frequência.</p>
+            <button
+              type="button"
+              (click)="goCurrent()"
+              class="press mt-1 min-h-11 px-5 rounded-xl bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold
+                     focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
+            >Ver o período atual</button>
+          </div>
+        } @else if (loading()) {
           <div class="h-[148px] sm:h-[164px] rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse" aria-hidden="true"></div>
           <div class="flex flex-col gap-2" aria-hidden="true">
             @for (i of [1, 2, 3]; track i) {

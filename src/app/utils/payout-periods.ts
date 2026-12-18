@@ -85,14 +85,6 @@ export function canMarkPeriod(p: Pick<PayoutPeriodRef, 'end'>, today: string): b
   return today > p.end;
 }
 
-/** Chave válida para a frequência (o mesmo período nunca tem duas chaves). */
-export function isPeriodKey(frequency: PayoutFrequency, key: string | null): key is string {
-  if (!key) return false;
-  if (frequency === 'MONTHLY') return /^\d{4}-(0[1-9]|1[0-2])$/.test(key);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || Number.isNaN(toUtc(key))) return false;
-  return periodContaining(frequency, key).key === key;
-}
-
 /** `2026-12-07` -> `07/12`. */
 export function dayMonth(iso: string): string {
   const [, m, d] = iso.slice(0, 10).split('-');
