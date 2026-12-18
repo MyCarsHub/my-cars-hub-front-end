@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { signal } from '@angular/core';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CompanySettings } from './company-settings';
@@ -16,6 +16,7 @@ import { FeatureFlagsService } from '../../services/feature-flags.service';
 import { AsaasIntegrationService } from './integrations/asaas-integration.service';
 import { environment } from '../../../environments/environment';
 import type { CompanyAchievements } from '../../types/achievements.types';
+import { OwnerStatementEmailService } from '../../services/owner-statement-email.service';
 
 const URL = `${environment.apiUrl}/companies/me/achievements`;
 
@@ -53,6 +54,7 @@ function pageProviders(listed: boolean) {
       useValue: { status: signal(null), loadQuietly: vi.fn() },
     },
     { provide: FeatureFlagsService, useValue: { companyAchievements: signal(true) } },
+    { provide: OwnerStatementEmailService, useValue: { settings: () => NEVER } },
     {
       provide: SessionService,
       useValue: {

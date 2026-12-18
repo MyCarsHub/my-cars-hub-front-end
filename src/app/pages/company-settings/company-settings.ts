@@ -42,6 +42,7 @@ import { LayoutStore } from '../../components/core/layouts/layout.store';
 import { UserCompanies } from '../../types/user-companies';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { CompanySeals } from '../../components/achievements/company-seals';
+import { OwnerStatementEmailSetting } from './owner-statement-email-setting';
 import { injectAchievementsEnabled } from '../../services/achievements-gate';
 
 const SAVE_FALLBACK = 'Não foi possível salvar os dados da empresa.';
@@ -134,6 +135,7 @@ function centre(element: HTMLElement | null): void {
     FieldControl,
     StatusChip,
     CompanySeals,
+    OwnerStatementEmailSetting,
   ],
   templateUrl: './company-settings.html',
   styleUrls: ['../../components/core/create-card/create-card.css', './company-settings.css'],

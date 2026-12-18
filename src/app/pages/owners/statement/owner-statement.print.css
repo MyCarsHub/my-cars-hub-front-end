@@ -1,0 +1,69 @@
+/*
+ * Folha de impressão da prestação de contas ("Compartilhar" → Salvar como PDF).
+ * Global de propósito (ViewEncapsulation.None) e presa a `body.mch-printing`, que só existe
+ * entre o toque em Compartilhar e o fim da impressão: o resto do app nunca é afetado.
+ *
+ * - Some tudo o que não é a folha nem a contém (sidebar, cabeçalho, setas, menus, toasts).
+ * - Os ancestrais da folha perdem margem, recuo e fundo: a folha ocupa a página.
+ * - As cores claras vêm de `.theme-paper`, posta na folha enquanto imprime.
+ * - O verde do total e o selo saem com as cores (print-color-adjust).
+ */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  body.mch-printing {
+    background: var(--color-white) !important;
+  }
+
+  body.mch-printing *:not(:has(.mch-statement)):not(.mch-statement):not(.mch-statement *) {
+    display: none !important;
+  }
+
+  body.mch-printing *:has(.mch-statement) {
+    display: block !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    background: var(--color-white) !important;
+    box-shadow: none !important;
+  }
+
+  body.mch-printing .mch-statement {
+    gap: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body.mch-printing .mch-statement .no-print {
+    display: none !important;
+  }
+
+  body.mch-printing .mch-statement .statement-block {
+    break-inside: avoid;
+    padding: 0 0 7mm !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  /* O comprovante vai para a página 2, como na prestação de contas em papel. */
+  body.mch-printing .mch-statement .statement-block:has(.statement-receipt) {
+    break-inside: auto;
+  }
+
+  body.mch-printing .mch-statement .statement-receipt {
+    break-before: page;
+  }
+
+  body.mch-printing .mch-statement .enter-up,
+  body.mch-printing .mch-statement .seal {
+    animation: none !important;
+  }
+}

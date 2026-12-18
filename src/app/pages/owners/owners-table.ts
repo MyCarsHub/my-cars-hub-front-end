@@ -5,7 +5,7 @@ import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { formatBRL } from '../../types/dashboard.types';
 import { Owner } from '../../types/owner.types';
-import { OwnerRow, carCountLabel, initials, payoutChip } from '../../utils/owners-view';
+import { OwnerRow, carCountLabel, initials, openLine, payoutChip } from '../../utils/owners-view';
 
 /**
  * A lista no computador (lg+), como a tabela do canvas: Nome, Carros, Repasse do mês,
@@ -48,7 +48,12 @@ import { OwnerRow, carCountLabel, initials, payoutChip } from '../../utils/owner
               </a>
             </td>
             <td class="px-3 py-1.5 text-fg-soft whitespace-nowrap">{{ carCountLabel(r.owner.vehicleCount) }}</td>
-            <td class="px-3 py-1.5 font-semibold text-fg tabular-nums whitespace-nowrap">{{ money(r.payout?.totalCents) }}</td>
+            <td class="px-3 py-1.5 font-semibold text-fg tabular-nums whitespace-nowrap">
+              {{ money(r.payout?.totalCents) }}
+              @if (openLine(r.payout); as o) {
+                <span class="block text-xs font-normal text-fg-subtle" data-owner-open-cents>{{ o }}</span>
+              }
+            </td>
             <td class="px-3 py-1.5">
               @if (r.payout; as p) {
                 @let chip = payoutChip(p.status);
@@ -65,7 +70,7 @@ import { OwnerRow, carCountLabel, initials, payoutChip } from '../../utils/owner
             <td class="px-3 py-1.5 text-right" (click)="$event.stopPropagation()">
               <app-actions-menu [label]="'Ações de ' + r.owner.fullName" [menuWidth]="208">
                 <a role="menuitem" [routerLink]="['/proprietarios', r.owner.id, 'repasse']" [queryParams]="{ mes: month() }"
-                  class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">Ver repasse do mês</a>
+                  class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">Ver prestação de contas</a>
                 <a role="menuitem" [routerLink]="['/proprietarios', r.owner.id, 'editar']"
                   class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">Editar</a>
                 @if (r.owner.vehicleCount === 0) {
@@ -92,6 +97,7 @@ export class OwnersTable {
   protected readonly initials = initials;
   protected readonly carCountLabel = carCountLabel;
   protected readonly payoutChip = payoutChip;
+  protected readonly openLine = openLine;
 
   protected money(cents: number | null | undefined): string {
     return formatBRL(cents ?? 0);

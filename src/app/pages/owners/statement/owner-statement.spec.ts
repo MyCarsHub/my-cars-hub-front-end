@@ -1,0 +1,514 @@
+import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Observable, of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ApiErrorService } from '../../../services/api-error.service';
+import { NotificationService } from '../../../services/notification.service';
+import { OwnerPayoutPeriodsService } from '../../../services/owner-payout-periods.service';
+import { OwnerReimbursementsService } from '../../../services/owner-reimbursements.service';
+import { OwnerStatementEmailService } from '../../../services/owner-statement-email.service';
+import { SessionService } from '../../../services/session.service';
+import { PeriodOwnerRow, PeriodStatement } from '../../../types/owner-period.types';
+import { OwnerStatementEmailOwner, StatementEmailSend } from '../../../types/owner-statement-email.types';
+import { ConfirmDialog } from '../../../components/core/confirm-dialog/confirm-dialog';
+import { OwnerStatement } from './owner-statement';
+
+const WEEK = { key: '2026-12-07', frequency: 'WEEKLY' as const, start: '2026-12-07', end: '2026-12-13' };
+const PREV = { key: '2026-11-30', frequency: 'WEEKLY' as const, start: '2026-11-30', end: '2026-12-06' };
+const NOW = { key: '2026-12-14', frequency: 'WEEKLY' as const, start: '2026-12-14', end: '2026-12-20' };
+
+const PENDING: PeriodStatement = {
+  ownerId: 'o1',
+  ownerName: 'José Antônio',
+  administratorName: 'Karina Frotas',
+  documentMasked: '***.***.**X-56',
+  pixKeyMasked: 'j***@exemplo.com',
+  period: WEEK,
+  status: 'PENDING',
+  feeType: 'PERCENT',
+  feeValue: 1000,
+  rentCents: 65000,
+  feeCents: 6500,
+  reimbursementsCents: 4280,
+  deductionsCents: 0,
+  adjustmentsCents: 0,
+  totalCents: 62780,
+  feeRule: 'Porcentagem do aluguel recebido, só sobre o que este repasse liquida.',
+  settledLater: false,
+  paidOn: null,
+  paidAmountCents: null,
+  hasReceipt: false,
+  markedAt: null,
+  markedByName: null,
+  cars: [
+    {
+      vehicleId: 'v1',
+      plate: 'TEC0C06',
+      brand: 'Chevrolet',
+      model: 'Onix',
+      status: 'RECEIVED',
+      rentLines: [
+        { rentalId: 'r1', dueDate: '2026-12-08', paidDate: '2026-12-08', cents: 65000, rentalStartDate: '2026-11-10', weekNumber: 5, carried: false },
+      ],
+      rentals: [
+        { rentalId: 'r1', driverId: 'd1', driverName: 'Carlos Souza', startDate: '2026-11-10', endDate: null, billingFrequency: 'WEEKLY', periodRateCents: 65000, dueWeekday: 'MONDAY' },
+      ],
+      rentCents: 65000,
+      feeType: 'PERCENT',
+      feeValue: 1000,
+      feeCents: 6500,
+      netRentCents: 58500,
+      reimbursements: [
+        { id: 'rb1', kind: 'TOLL', occurredAt: '2026-12-09T14:32:00', description: 'Pedágio · Itapevi', plaza: 'Itapevi', provider: 'CCR ViaOeste', cents: 1240, hasAttachment: false },
+      ],
+      reimbursementsCents: 4280,
+      expenses: [],
+      expensesCents: 0,
+      fines: [],
+      ownerFinesCents: 0,
+      deductionsCents: 0,
+      totalCents: 62780,
+      nextDueDate: '2026-12-15',
+      carriedReimbursements: [
+        { id: 'rb0', kind: 'TOLL', occurredAt: '2026-12-02T09:10:00', description: 'Pedágio · Barueri', plaza: 'Barueri', provider: 'CCR ViaOeste', cents: 3040, hasAttachment: true },
+      ],
+      carriedExpenses: [],
+      carriedFines: [],
+      carriedNetCents: 3040,
+      adjustments: [],
+      adjustmentsCents: 0,
+    },
+  ],
+};
+
+const PAID: PeriodStatement = {
+  ...PENDING,
+  status: 'PAID',
+  paidOn: '2026-12-14',
+  paidAmountCents: 62780,
+  markedAt: '2026-12-14T10:00:00',
+  markedByName: 'Karina',
+};
+
+const HISTORY: PeriodOwnerRow[] = [NOW, WEEK, PREV].map((period) => ({
+  ownerId: 'o1',
+  ownerName: 'José Antônio',
+  period,
+  carCount: 1,
+  totalCents: 0,
+  status: 'PENDING',
+  paidOn: null,
+  markedAt: null,
+  carriedFromEarlierCents: 0,
+}));
+
+describe('OwnerStatement', () => {
+  let svc: Record<'periods' | 'statement' | 'mark' | 'unmark' | 'uploadReceipt' | 'receiptUrl', ReturnType<typeof vi.fn>>;
+  let emailOwner: Observable<OwnerStatementEmailOwner>;
+  let emailSend: ReturnType<typeof vi.fn>;
+  let emailStatus: ReturnType<typeof vi.fn>;
+  let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn>; warning: ReturnType<typeof vi.fn> };
+
+  function setup(first: PeriodStatement, query: Record<string, string> = { periodo: WEEK.key }) {
+    TestBed.resetTestingModule();
+    toast = { success: vi.fn(), error: vi.fn(), warning: vi.fn() };
+    svc = {
+      periods: vi.fn().mockReturnValue(of(HISTORY)),
+      statement: vi.fn().mockReturnValue(of(first)),
+      mark: vi.fn().mockReturnValue(of(PAID)),
+      unmark: vi.fn().mockReturnValue(of(void 0)),
+      uploadReceipt: vi.fn().mockReturnValue(of(PAID)),
+      receiptUrl: vi.fn().mockReturnValue(of({ url: 'https://x/r.png?sig=1', expiresInSeconds: 60 })),
+    };
+    TestBed.configureTestingModule({
+      imports: [OwnerStatement],
+      providers: [
+        provideRouter([]),
+        provideNoopAnimations(),
+        ApiErrorService,
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              paramMap: convertToParamMap({ id: 'o1' }),
+              queryParamMap: convertToParamMap(query),
+            },
+          },
+        },
+        { provide: OwnerPayoutPeriodsService, useValue: svc },
+        { provide: OwnerReimbursementsService, useValue: { remove: vi.fn().mockReturnValue(of(void 0)) } },
+        { provide: NotificationService, useValue: toast },
+        { provide: SessionService, useValue: { getItem: () => 'Locadora Teste' } },
+        { provide: OwnerStatementEmailService, useValue: { owner: () => emailOwner, send: emailSend, status: emailStatus } },
+      ],
+    });
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(OwnerStatement);
+    fixture.detectChanges();
+    return { fixture, el: fixture.nativeElement as HTMLElement };
+  }
+  const text = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-16T15:00:00Z'));
+    emailOwner = of({ companyEnabled: true, hasEmail: true, optedOut: false });
+    emailSend = vi.fn();
+    emailStatus = vi.fn().mockReturnValue(of({ period: WEEK.key, status: 'NONE', sentAt: null, attempts: 0 }));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('mostra a prestação de contas no molde da administradora, com a conta do resumo', () => {
+    const { el } = setup(PENDING);
+    expect(svc.statement).toHaveBeenCalledWith('o1', WEEK.key);
+    expect(text(el.querySelector('[data-statement-admin]'))).toBe('Karina Frotas');
+    expect(text(el.querySelector('[data-statement-doc-period]'))).toBe('5ª semana · 07/12 a 13/12');
+    expect(text(el.querySelector('[data-rent-line]'))).toContain('Aluguel da 5ª semana');
+    expect(text(el.querySelector('[data-fee-line]'))).toContain('Taxa de administração (10%)');
+    expect(text(el.querySelector('[data-fee-line]'))).toContain('− R$ 65,00');
+    expect(text(el.querySelector('[data-net-line]'))).toContain('R$ 585,00');
+    expect(text(el.querySelector('[data-summary-line="rent"]'))).toContain('R$ 650,00');
+    expect(text(el.querySelector('[data-summary-line="fee"]'))).toContain('− R$ 65,00');
+    expect(text(el.querySelector('[data-summary-line="reimbursements"]'))).toContain('+ R$ 42,80');
+    expect(el.querySelector('[data-summary-line="deductions"]')).toBeNull();
+    expect(text(el.querySelector('[data-total-value]'))).toBe('R$ 627,80');
+    expect(text(el.querySelector('[data-statement-total]'))).toContain('Total a repassar');
+    expect(text(el.querySelector('[data-statement-total]'))).toContain('15/12/2026');
+    expect(text(el)).toContain('De períodos anteriores');
+    expect(text(el.querySelector('[data-carried-net]'))).toContain('+ R$ 30,40');
+    expect(el.querySelectorAll('[data-rb-row]').length).toBe(2);
+    expect(el.querySelector('[data-paid-seal]')).toBeNull();
+    expect(text(el.querySelector('[data-statement-chip]'))).toBe('Pendente');
+    expect(el.querySelector('[data-owner-since]')).toBeNull();
+  });
+
+  it('navega pelos períodos do histórico do proprietário', () => {
+    const { fixture, el } = setup(PENDING);
+    const next = el.querySelector('[data-period-next]') as HTMLButtonElement;
+    const prev = el.querySelector('[data-period-prev]') as HTMLButtonElement;
+    expect(next.disabled).toBe(false);
+    prev.click();
+    fixture.detectChanges();
+    expect(svc.statement).toHaveBeenLastCalledWith('o1', PREV.key);
+    expect((el.querySelector('[data-period-prev]') as HTMLButtonElement).disabled).toBe(true);
+    (el.querySelector('[data-period-next]') as HTMLButtonElement).click();
+    (el.querySelector('[data-period-next]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(svc.statement).toHaveBeenLastCalledWith('o1', NOW.key);
+    expect((el.querySelector('[data-period-next]') as HTMLButtonElement).disabled).toBe(true);
+    expect(text(el.querySelector('[data-period-stepper]'))).toContain('Período atual');
+  });
+
+  it('?periodo= que não está na lista do back: "Período não encontrado", sem pedir extrato', () => {
+    const { el } = setup(PENDING, { periodo: '2026-12-08' });
+    expect(svc.statement).not.toHaveBeenCalled();
+    expect(text(el)).toContain('Período não encontrado');
+  });
+
+  it('sem período na URL abre o corrente; o antigo ?mes= que não é desta frequência também', () => {
+    setup(PENDING, { mes: '2026-12' });
+    expect(svc.statement).toHaveBeenCalledWith('o1', NOW.key);
+  });
+
+  it('marcar como repassado: valor, dia e o selo de repasse realizado', () => {
+    const { fixture, el } = setup(PENDING);
+    svc.statement.mockReturnValue(of(PAID));
+    (el.querySelector('[data-statement-mark]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const amount = document.querySelector('[data-mark-amount]') as HTMLInputElement;
+    expect(amount.value).toBe('627,80');
+    const date = document.querySelector('[data-mark-date]') as HTMLInputElement;
+    date.value = '2026-12-14';
+    date.dispatchEvent(new Event('input'));
+    (document.querySelector('[data-mark-confirm]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(svc.mark).toHaveBeenCalledWith('o1', WEEK.key, { paidOn: '2026-12-14', amountCents: 62780 });
+    expect(svc.uploadReceipt).not.toHaveBeenCalled();
+    expect(svc.statement).toHaveBeenLastCalledWith('o1', WEEK.key);
+    fixture.detectChanges();
+    expect(text(el.querySelector('[data-paid-seal]'))).toContain('Repasse realizado');
+    expect(text(el.querySelector('[data-paid-seal]'))).toContain('14/12/2026');
+  });
+
+  it('marcar recusa valor vazio sem chamar o back', () => {
+    const { fixture, el } = setup(PENDING);
+    (el.querySelector('[data-statement-mark]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const amount = document.querySelector('[data-mark-amount]') as HTMLInputElement;
+    amount.value = '';
+    amount.dispatchEvent(new Event('input'));
+    (document.querySelector('[data-mark-confirm]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(svc.mark).not.toHaveBeenCalled();
+    expect(text(document.querySelector('#mark-amount-hint'))).toBe('Informe o valor repassado.');
+  });
+
+  it('período repassado: reembolsos travados, comprovante à mostra', () => {
+    const { el } = setup({ ...PAID, hasReceipt: true });
+    expect(el.querySelector('[data-car-add-reimbursement]')).toBeNull();
+    expect(text(el.querySelector('[data-statement-locked]'))).toContain('congelados');
+    expect(svc.receiptUrl).toHaveBeenCalledWith('o1', WEEK.key);
+    expect(el.querySelector('[data-receipt] img')?.getAttribute('src')).toBe('https://x/r.png?sig=1');
+    expect(text(el.querySelector('[data-statement-total]'))).toContain('Total repassado');
+  });
+
+  it('período ainda aberto: não marca, diz a partir de quando', () => {
+    const { el } = setup({ ...PENDING, period: NOW }, { periodo: NOW.key });
+    expect(el.querySelector('[data-statement-mark]')).toBeNull();
+    expect(text(el.querySelector('[data-mark-later]'))).toContain('a partir de 21/12/2026');
+  });
+
+  it('contrato como na prestação de contas: locatário, início e aluguel com vencimento', () => {
+    const { el } = setup(PENDING);
+    expect(text(el.querySelector('[data-rental-driver]'))).toBe('Carlos Souza');
+    expect(text(el.querySelector('[data-rental-start]'))).toBe('10/11/2026');
+    expect(text(el.querySelector('[data-rental-terms]'))).toBe('R$ 650,00 por semana (vencimento às segundas)');
+  });
+
+  it('aluguel recebido de período anterior aparece em "De períodos anteriores"', () => {
+    const car = PENDING.cars[0];
+    const carried = { ...car.rentLines[0], dueDate: '2026-12-01', weekNumber: 4, carried: true };
+    const { el } = setup({ ...PENDING, cars: [{ ...car, rentLines: [...car.rentLines, carried] }] });
+    expect(el.querySelectorAll('[data-rent-line]').length).toBe(2);
+    expect(text(el.querySelector('[data-rent-carried]'))).toContain('Aluguel da 4ª semana');
+  });
+
+  it('período passado, sem marca e vazio: itens incluídos em repasse posterior', () => {
+    const car = {
+      ...PENDING.cars[0],
+      status: 'NOT_RECEIVED' as const,
+      rentLines: [],
+      reimbursements: [],
+      carriedReimbursements: [],
+      rentCents: 0,
+      feeCents: 0,
+      netRentCents: 0,
+      reimbursementsCents: 0,
+      carriedNetCents: 0,
+      totalCents: 0,
+    };
+    const empty = { ...PENDING, status: 'NOT_RECEIVED' as const, rentCents: 0, feeCents: 0, reimbursementsCents: 0, totalCents: 0, cars: [car] };
+    const { el: plain } = setup(empty);
+    expect(plain.querySelector('[data-settled-later]')).toBeNull();
+    const { el } = setup({ ...empty, settledLater: true });
+    expect(text(el.querySelector('[data-settled-later]'))).toBe('Itens incluídos em repasse posterior.');
+    expect(text(el)).not.toContain('Nenhum aluguel recebido neste período');
+  });
+
+  it('regra da taxa sob a taxa e ajustes de itens já repassados', () => {
+    const car = {
+      ...PENDING.cars[0],
+      adjustments: [
+        { refType: 'REIMBURSEMENT', refId: 'rb9', description: 'Ajuste de item já repassado', day: '2026-12-07', cents: -1240 },
+        { refType: 'MAINTENANCE', refId: 'mt1', description: 'Ajuste de item já repassado', day: '2026-12-07', cents: 0 },
+      ],
+      adjustmentsCents: -1240,
+    };
+    const { el } = setup({ ...PENDING, adjustmentsCents: -1240, totalCents: 61540, cars: [car] });
+    // `item_type` do back (V206): manutenção é MAINTENANCE, não COST.
+    expect(text(el.querySelectorAll('[data-adjustment]')[1])).toContain('Manutenção já repassada');
+    expect(text(el.querySelector('[data-fee-rule]'))).toContain('Porcentagem do aluguel recebido');
+    expect(text(el.querySelector('[data-adjustment]'))).toContain('Reembolso já repassado');
+    expect(text(el.querySelector('[data-adjustment]'))).toContain('07/12');
+    expect(text(el.querySelector('[data-adjustment]'))).toContain('− R$ 12,40');
+    expect(text(el.querySelector('[data-summary-line="adjustments"]'))).toContain('− R$ 12,40');
+  });
+
+  it('nada recebido: sem botão de marcar, com a explicação', () => {
+    const { el } = setup({ ...PENDING, status: 'NOT_RECEIVED' });
+    expect(el.querySelector('[data-statement-mark]')).toBeNull();
+    expect(text(el.querySelector('[data-not-received]'))).toContain('não há repasse');
+  });
+
+  it('carro que mudou de dono no período: a linha do corte', () => {
+    const car = { ...PENDING.cars[0], ownerSince: '2026-12-10' };
+    const { el } = setup({ ...PENDING, cars: [car] });
+    expect(text(el.querySelector('[data-owner-since]'))).toBe(
+      'Pagamentos antes de 10/12 (quando o carro passou para este proprietário) não entram no repasse',
+    );
+  });
+
+  it('taxa fixa sem aluguel: a taxa aparece e o total negativo fica negativo', () => {
+    const car = {
+      ...PENDING.cars[0],
+      status: 'NOT_RECEIVED' as const,
+      rentLines: [],
+      rentals: [],
+      reimbursements: [],
+      carriedReimbursements: [],
+      feeType: 'FIXED_PER_CAR_PER_MONTH',
+      feeValue: 5000,
+      rentCents: 0,
+      feeCents: 5000,
+      netRentCents: -5000,
+      reimbursementsCents: 0,
+      carriedNetCents: 0,
+      totalCents: -5000,
+      nextDueDate: null,
+    };
+    const fixed: PeriodStatement = {
+      ...PENDING,
+      feeType: 'FIXED_PER_CAR_PER_MONTH',
+      feeValue: 5000,
+      rentCents: 0,
+      feeCents: 5000,
+      reimbursementsCents: 0,
+      totalCents: -5000,
+      cars: [car],
+    };
+    const { fixture, el } = setup(fixed);
+    expect(text(el.querySelector('[data-car-chip]'))).toBe('Sem aluguel');
+    expect(text(el.querySelector('[data-fee-line]'))).toContain('− R$ 50,00');
+    expect(text(el.querySelector('[data-fee-no-rent]'))).toContain('cobrada mesmo sem aluguel');
+    expect(text(el.querySelector('[data-fee-only]'))).toContain('taxa fixa de administração de R$ 50,00');
+    expect(text(el.querySelector('[data-total-value]'))).toBe('-R$ 50,00');
+    expect(text(el.querySelector('[data-statement-total]'))).toContain('Total do período');
+    expect(el.querySelector('[data-negative-total]')).not.toBeNull();
+    // Marcar abre a folha com o total mostrado; sem campo de valor, o back grava esse total.
+    (el.querySelector('[data-statement-mark]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(text(document.querySelector('[data-mark-total]'))).toBe('-R$ 50,00');
+    expect(document.querySelector('[data-mark-amount]')).toBeNull();
+    expect(document.querySelector('[data-mark-negative]')).not.toBeNull();
+    (document.querySelector('[data-mark-confirm]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(svc.mark).toHaveBeenCalledWith('o1', WEEK.key, { paidOn: '2026-12-16', amountCents: null });
+  });
+
+  it('desfazer recusado (409): a mensagem do back fica na página, palavra por palavra', () => {
+    const message =
+      'Um item deste período foi editado ou apagado depois do repasse e o ajuste já foi repassado em um período posterior. Desfaça primeiro o repasse de 14/12 a 20/12.';
+    const { fixture, el } = setup(PAID);
+    svc.unmark.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 409, error: { message, fieldErrors: { period: message } } })),
+    );
+    (el.querySelector('button[aria-haspopup="menu"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (el.querySelector('[data-menu-undo]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    fixture.debugElement
+      .queryAll(By.directive(ConfirmDialog))
+      .find((d) => d.componentInstance.title() === 'Desfazer repasse')!
+      .componentInstance.confirmed.emit();
+    fixture.detectChanges();
+    expect(svc.unmark).toHaveBeenCalledWith('o1', WEEK.key);
+    expect(text(el.querySelector('[data-undo-error]'))).toContain(message);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('marcar recusado: a mensagem do back aparece na folha como veio', () => {
+    const { fixture, el } = setup(PENDING);
+    svc.mark.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'Desfaça primeiro o repasse de 08/12 a 14/12' } })),
+    );
+    (el.querySelector('[data-statement-mark]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (document.querySelector('[data-mark-confirm]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(text(document.querySelector('app-mark-payout-sheet app-alert-banner'))).toContain(
+      'Desfaça primeiro o repasse de 08/12 a 14/12',
+    );
+  });
+
+  it('Compartilhar imprime a folha clara e volta ao normal depois', () => {
+    const { fixture, el } = setup(PENDING);
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    (el.querySelector('[data-statement-share]') as HTMLButtonElement).click();
+    expect(print).toHaveBeenCalled();
+    expect(document.body.classList.contains('mch-printing')).toBe(true);
+    expect(el.querySelector('.mch-statement')?.classList.contains('theme-paper')).toBe(true);
+    expect(document.title).toBe('Prestacao_Contas_Jose_Antonio_07-12_a_13-12');
+    window.dispatchEvent(new Event('afterprint'));
+    fixture.detectChanges();
+    expect(document.body.classList.contains('mch-printing')).toBe(false);
+    expect(el.querySelector('.mch-statement')?.classList.contains('theme-paper')).toBe(false);
+  });
+
+  describe('Enviar por e-mail', () => {
+    const SENT: StatementEmailSend = { period: WEEK.key, status: 'SENT', sentAt: '2026-12-16T12:00:00', attempts: 1 };
+
+    function openMenu(fixture: { detectChanges: () => void }, el: HTMLElement) {
+      (el.querySelector('button[aria-haspopup="menu"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      return el.querySelector('[data-menu-email]') as HTMLButtonElement | null;
+    }
+
+    it('período encerrado: envia, avisa com toast e a ação vira "Reenviar"', () => {
+      emailSend.mockReturnValue(of(SENT));
+      const { fixture, el } = setup(PENDING);
+      const item = openMenu(fixture, el);
+      expect(text(item)).toBe('Enviar por e-mail');
+      item!.click();
+      fixture.detectChanges();
+      expect(emailSend).toHaveBeenCalledWith('o1', WEEK.key);
+      expect(toast.success).toHaveBeenCalledWith('Prestação de contas enviada por e-mail ao proprietário.');
+      const again = openMenu(fixture, el);
+      expect(text(again)).toContain('Reenviar por e-mail');
+      expect(text(again!.querySelector('[data-menu-email-last]'))).toBe('Último envio 16/12 · 12:00');
+    });
+
+    it('o back diz que o período já saiu (envio automático): "Reenviar" e o último envio', () => {
+      emailStatus.mockReturnValue(of({ period: WEEK.key, status: 'SENT', sentAt: '2026-12-15T08:00:00', attempts: 1 }));
+      const { fixture, el } = setup(PENDING);
+      expect(emailStatus).toHaveBeenCalledWith('o1', WEEK.key);
+      const item = openMenu(fixture, el);
+      expect(text(item)).toContain('Reenviar por e-mail');
+      expect(text(item!.querySelector('[data-menu-email-last]'))).toBe('Último envio 15/12 · 08:00');
+    });
+
+    it('consulta da situação falha (rota ainda fora do ar): continua "Enviar", sem toast', () => {
+      emailStatus.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      const { fixture, el } = setup(PENDING);
+      expect(text(openMenu(fixture, el))).toBe('Enviar por e-mail');
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it('429: "aguarde alguns minutos", sem toast de erro genérico', () => {
+      emailSend.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 429 })));
+      const { fixture, el } = setup(PAID);
+      openMenu(fixture, el)!.click();
+      fixture.detectChanges();
+      expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('Aguarde alguns minutos'));
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(text(openMenu(fixture, el))).toBe('Enviar por e-mail');
+    });
+
+    it('o provedor recusou (FAILED): toast de erro, continua "Enviar"', () => {
+      emailSend.mockReturnValue(of({ ...SENT, status: 'FAILED', sentAt: null }));
+      const { fixture, el } = setup(PENDING);
+      openMenu(fixture, el)!.click();
+      fixture.detectChanges();
+      expect(toast.error).toHaveBeenCalled();
+      expect(text(openMenu(fixture, el))).toBe('Enviar por e-mail');
+    });
+
+    it('período em aberto: sem a ação (o back só envia período encerrado)', () => {
+      const { fixture, el } = setup({ ...PENDING, period: NOW }, { periodo: NOW.key });
+      expect(openMenu(fixture, el)).toBeNull();
+    });
+
+    it('sem e-mail no cadastro: a ação aparece travada, com o motivo, e não chama o back', () => {
+      emailOwner = of({ companyEnabled: true, hasEmail: false, optedOut: false });
+      const { fixture, el } = setup(PENDING);
+      const item = openMenu(fixture, el)!;
+      expect(item.getAttribute('aria-disabled')).toBe('true');
+      expect(text(item.querySelector('[data-menu-email-blocked]'))).toContain('Sem e-mail no cadastro');
+      item.click();
+      expect(emailSend).not.toHaveBeenCalled();
+    });
+
+    it('back sem a rota (leitura falha): a ação não aparece', () => {
+      emailOwner = throwError(() => new HttpErrorResponse({ status: 404 }));
+      const { fixture, el } = setup(PENDING);
+      expect(openMenu(fixture, el)).toBeNull();
+    });
+  });
+});
