@@ -121,7 +121,9 @@
             </div>
 
             <div class="money">
-              <small data-testid="hub-fines-line">{{ fc.line }}</small>
+              @if (fc.line) {
+                <small data-testid="hub-fines-line">{{ fc.line }}</small>
+              }
               @if (fc.fines; as f) {
                 <b class="amt count" data-testid="hub-fines-count">{{ f.count }} <small>{{ f.label }}</small></b>
               }

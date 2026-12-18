@@ -85,7 +85,8 @@
         <!-- Celular: últimas buscas, por mês, configuração (quadro do iPhone). Computador: por mês e
              configuração lado a lado, as últimas buscas embaixo na largura toda. -->
         <div class="grid gap-4 lg:grid-cols-2 items-start">
-          <app-fines-finder-runs class="lg:order-last lg:col-span-2" [state]="st.runs()" (retry)="st.loadHistory()" />
+          <app-fines-finder-runs class="lg:order-last lg:col-span-2" [state]="st.runs()" (retry)="st.loadHistory()"
+            [hasMore]="st.hasMore()" [loadingMore]="st.loadingMore()" [moreFailed]="st.moreFailed()" (more)="st.loadMore()" />
           <app-fines-finder-months [state]="st.months()" [note]="monthsNote()" (retry)="st.loadStats()" />
 
           <!-- Configuração: o resumo aqui; mudar abre a mesma folha da página Multas. -->

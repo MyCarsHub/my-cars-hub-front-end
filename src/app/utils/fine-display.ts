@@ -11,6 +11,25 @@ export function isAutoFine(fine: Pick<FineLinkedFields, 'source'>): boolean {
   return !!source && source !== 'MANUAL';
 }
 
+/**
+ * O órgão autuador como a busca gravou em `issuingAgency`: às vezes o nome ("DETRAN-SP"), às
+ * vezes só o código numérico ("126200"). Só dígitos = código; a tela nunca inventa o nome.
+ */
+export type FineAgency = { readonly kind: 'name' | 'code'; readonly text: string };
+
+export function fineAgency(raw: string | null | undefined): FineAgency | null {
+  const text = raw?.trim() ?? '';
+  if (!text) return null;
+  return { kind: /^\d+$/.test(text) ? 'code' : 'name', text };
+}
+
+/** "DETRAN-SP" ou "Órgão (código) 126200"; vazio sem órgão. */
+export function fineAgencyText(raw: string | null | undefined): string {
+  const agency = fineAgency(raw);
+  if (!agency) return '';
+  return agency.kind === 'code' ? `Órgão (código) ${agency.text}` : agency.text;
+}
+
 /** "Busca de multas" ou "Cadastro manual" (vocabulário do dono, FEAT-0617). */
 export function fineSourceLabel(fine: Pick<FineLinkedFields, 'source'>): string {
   return isAutoFine(fine) ? 'Busca de multas' : 'Cadastro manual';

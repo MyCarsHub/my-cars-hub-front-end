@@ -19,6 +19,8 @@ export interface FineRowView {
   readonly driver: string;
   /** "22/12"; "—" sem vencimento. */
   readonly due: string;
+  /** A linha de baixo no celular e no iPad: "Ana Souza · vence 22/12" / "Sem motorista · sem vencimento". */
+  readonly meta: string;
   readonly amount: string;
   readonly status: { readonly label: string; readonly tone: StatusChipTone };
   readonly ariaLabel: string;
@@ -80,6 +82,13 @@ export function todayIso(now: Date = new Date()): string {
   return `${now.getFullYear()}-${m}-${d}`;
 }
 
+/** As palavras do detalhe ("sem vencimento") no lugar do "—", que sozinho na frase não diz nada. */
+export function fineRowMeta(driverName: string | null, dueDate: string | null | undefined): string {
+  const driver = driverName ? formatPersonName(driverName) : 'Sem motorista';
+  const due = dueDate && dueDate.length >= 10 ? `vence ${shortDate(dueDate)}` : 'sem vencimento';
+  return `${driver} · ${due}`;
+}
+
 export function fineRowView(
   fine: FineListItem,
   vehicle: VehicleListItem | undefined,
@@ -93,6 +102,7 @@ export function fineRowView(
     model: vehicle ? formatVehicleLabel(vehicle.brand, vehicle.model) : '',
     driver: driverName ? formatPersonName(driverName) : '—',
     due: shortDate(fine.dueDate),
+    meta: fineRowMeta(driverName, fine.dueDate),
     amount: fine.amountCents == null ? '—' : BRL.format(fine.amountCents / 100),
     status: fineRowStatus(fine, today),
     ariaLabel: `Multa ${plate}, ${fine.description}`,

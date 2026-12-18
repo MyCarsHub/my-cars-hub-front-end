@@ -71,7 +71,7 @@ export const LOOKUP_TEXT_LINK =
           <div class="flex flex-wrap items-center gap-2">
             <h2 [id]="headingId()" class="text-base font-semibold text-fg">{{ title() }}</h2>
             @if (chip(); as text) {
-              <app-status-chip tone="green" size="sm" data-lookup-state>{{ text }}</app-status-chip>
+              <app-status-chip [tone]="active() ? 'green' : 'neutral'" size="sm" data-lookup-state>{{ text }}</app-status-chip>
             }
           </div>
           <ng-content />

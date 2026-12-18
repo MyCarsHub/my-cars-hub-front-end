@@ -5,7 +5,7 @@ import { ADVANCED_QUERY, planTitle } from './fine-lookup-copy';
 import { FineLookupRowCard, LOOKUP_NOW_LOOK, LOOKUP_OUTLINE_LOOK, LOOKUP_TEXT_LINK } from './fine-lookup-row-card';
 import { FineLookupSheets } from './fine-lookup-sheets';
 import { FineLookupSheetsController } from './fine-lookup-sheets.controller';
-import { companySummaryLine } from './fine-lookup-usage-copy';
+import { fineLookupStatus } from './fine-lookup-status';
 
 /** Os dois botões dividem a linha no celular; a partir de 592 px ficam à direita, com a mesma largura. */
 const SAME_WIDTH = 'inline-flex items-center justify-center flex-1 @min-[592px]:flex-none @min-[592px]:w-36';
@@ -16,7 +16,7 @@ const NOW_BUTTON = `${LOOKUP_NOW_LOOK} ${SAME_WIDTH}`;
 /**
  * FEAT-0652 — cartão "Busca de multas" no padrão de Vistorias (canvas "Padrão Vistorias
  * (14/12)", `MultVistCelular`/`MultVistComputador`): o cartão de linha neutro com o chip
- * "Ativa", UMA linha de resumo ("Mensal, nos carros alugados no mês · Próxima: 02/01"),
+ * do estado ("Ativa" ou "Sem busca automática", `fineLookupStatus`), UMA linha de resumo ("Mensal, nos carros alugados no mês · Próxima: 02/01"),
  * o link "<n> carros sem RENAVAM: completar" quando falta, e um botão outline "Editar" que
  * abre "Configurar a busca de multas" (FEAT-0617), onde moram a frequência, o limite, o uso do mês,
  * a última conferência e a nota de origem; "Ver buscas do mês" leva à folha de uso, só leitura. O gerente
@@ -46,7 +46,8 @@ const NOW_BUTTON = `${LOOKUP_NOW_LOOK} ${SAME_WIDTH}`;
       <app-fine-lookup-row-card
         title="Busca de multas"
         headingId="fine-lookup-card-title"
-        chip="Ativa"
+        [chip]="status()?.label ?? null"
+        [active]="status()?.on ?? false"
         data-fine-lookup-card
       >
         <svg cardIcon xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
@@ -54,7 +55,9 @@ const NOW_BUTTON = `${LOOKUP_NOW_LOOK} ${SAME_WIDTH}`;
           <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
         </svg>
 
-        <p data-lookup-plan class="text-sm text-fg-muted leading-relaxed">{{ summary() }}</p>
+        @if (summary(); as line) {
+          <p data-lookup-plan class="text-sm text-fg-muted leading-relaxed">{{ line }}</p>
+        }
 
         @if (c.batchLine(); as line) {
           <p>
@@ -150,9 +153,18 @@ export class FineLookupCard {
     return s && s.lookupEnabled ? s : null;
   });
 
+  /** Mesma fonte do Buscador: sem frequência, chip "Sem busca automática" e nenhuma "Próxima". */
+  protected readonly status = computed(() => {
+    const s = this.c.settings();
+    return s ? fineLookupStatus(s, this.c.usage()) : null;
+  });
+
+  /** Ligada: "Mensal, todo dia 2, nos carros alugados no mês · Próxima: 02/01". Desligada, o chip já diz. */
   protected readonly summary = computed(() => {
     const s = this.c.settings();
-    return s ? companySummaryLine(planTitle(s), this.c.usage(), s.nextRunDate ?? null) : '';
+    const st = this.status();
+    if (!s || !st?.on) return null;
+    return st.next ? `${planTitle(s)} · Próxima: ${st.next}` : planTitle(s);
   });
 
   constructor() {
