@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  Injector,
+  OnInit,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { DOCUMENT, NgOptimizedImage } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -6,6 +15,7 @@ import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { PageLoader } from '../../components/page-loader/page-loader';
 import { DriverOnboarding } from './driver-onboarding';
+import { OwnerTermsStep } from './owner-terms-step';
 import { InviteFlowService } from '../../services/invite-flow.service';
 import { onboardingFailure } from '../../services/invite-flow-errors';
 import { InviteOnboardingTokenStore } from '../../services/invite-onboarding-token.store';
@@ -49,6 +59,7 @@ const TOTAL_STEPS = 3;
     FormField,
     FieldControl,
     DriverOnboarding,
+    OwnerTermsStep,
     PageLoader,
   ],
   templateUrl: './manager-onboarding.html',
@@ -59,6 +70,7 @@ export class ManagerOnboarding implements OnInit {
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
   private readonly fb = inject(FormBuilder);
+  private readonly injector = inject(Injector);
 
   protected readonly totalSteps = TOTAL_STEPS;
   protected readonly stepNumbers = [1, 2, 3] as const;
@@ -225,11 +237,17 @@ export class ManagerOnboarding implements OnInit {
     const failure = onboardingFailure(err);
     switch (failure.kind) {
       case 'field': {
-        const control = this.form.controls[failure.field];
-        control.setErrors({ server: true });
-        control.markAsTouched();
+        const flag = () => {
+          const control = this.form.controls[failure.field];
+          control.setErrors({ server: true });
+          control.markAsTouched();
+        };
+        flag();
         this.sawStepOne.set(true);
         this.step.set(1);
+        // O proprietário vinha da tela escura dos termos: o passo 1 monta agora, e o
+        // `[formControl]` revalida ao ligar, apagando o erro do servidor. Marca de novo depois.
+        afterNextRender(flag, { injector: this.injector });
         return;
       }
       case 'terms':

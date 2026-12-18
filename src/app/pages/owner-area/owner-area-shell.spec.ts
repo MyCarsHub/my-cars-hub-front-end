@@ -127,30 +127,31 @@ describe('OwnerAreaShell — troca entre duas empresas de proprietário', () => 
     add.mockRestore();
   });
 
-  it('entra no tema do app: com "Escuro" salvo a área abre escura, e sair dela volta ao claro', async () => {
+  it('é escura sempre, até com "Claro" salvo; sair dela volta ao claro sem tocar na escolha', async () => {
     const theme = TestBed.inject(ThemeService);
-    theme.setPreference('dark');
+    theme.setPreference('light');
     try {
       const harness = await RouterTestingHarness.create('/proprietario');
+      const root = harness.fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('app-owner-area-shell')?.classList.contains('dark')).toBe(true);
       expect(document.documentElement.classList.contains('dark')).toBe(true);
+      expect(root.querySelector('app-theme-toggle')).toBeNull();
       harness.fixture.destroy();
       expect(document.documentElement.classList.contains('dark')).toBe(false);
+      expect(theme.preference()).toBe('light');
     } finally {
       theme.setPreference('system');
       document.documentElement.classList.remove('dark');
     }
   });
 
-  it('a marca fica sempre no topo: o logo nas duas cores, levando ao início da área', async () => {
+  it('a marca fica sempre no topo: o logo claro sobre o fundo escuro, levando ao início da área', async () => {
     const harness = await RouterTestingHarness.create('/proprietario');
     const root = harness.fixture.nativeElement as HTMLElement;
     const logo = root.querySelector('[data-owner-header] [data-owner-logo]') as HTMLAnchorElement;
     expect(logo.getAttribute('href')).toBe('/proprietario');
     const sources = [...logo.querySelectorAll('img')].map((img) => img.getAttribute('src'));
-    expect(sources).toEqual([
-      'svg/logo-my-cars-hub-complete.svg',
-      'svg/logo-my-cars-hub-complete-dark.svg',
-    ]);
+    expect(sources).toEqual(['svg/logo-my-cars-hub-complete-dark.svg']);
   });
 
   it('menu da conta fica fora do cabeçalho (o desfoque dele prenderia a folha do celular)', async () => {
@@ -185,7 +186,7 @@ describe('OwnerAreaShell — troca entre duas empresas de proprietário', () => 
       expect(document.documentElement.classList.contains('dark')).toBe(false);
     });
 
-    it('troca para a locadora (AppShell): o tema do app continua, sem piscar claro', async () => {
+    it('troca para a locadora (AppShell): vale de novo a escolha da pessoa (aqui, Escuro)', async () => {
       TestBed.inject(ThemeService).setPreference('dark');
       const harness = await RouterTestingHarness.create('/proprietario');
       await harness.navigateByUrl('/dashboard');
