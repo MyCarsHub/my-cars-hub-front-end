@@ -199,6 +199,34 @@ describe('OnboardingService.checkCnpjAvailability', () => {
 
     expect(httpPost).toHaveBeenCalledTimes(2);
   });
+
+  // ── lookupCnpj (FIX-0948): prefill from the public Receita data ──────────
+  it('lookupCnpj envia o CNPJ canônico no corpo e devolve o que achou', () => {
+    const found = { found: true, legalName: 'ACME LTDA', tradeName: null, address: null, status: 'ATIVA' };
+    httpPost.mockReturnValue(of(found));
+    let result: unknown;
+
+    service.lookupCnpj('12.345.678/0001-95').subscribe((r) => (result = r));
+
+    const [url, body] = httpPost.mock.calls[0];
+    expect(url).toContain('/onboarding/cnpj-lookup');
+    expect(url).not.toContain('12345678');
+    expect(body).toEqual({ cnpj: '12345678000195' });
+    expect(result).toEqual(found);
+  });
+
+  it('lookupCnpj nunca dá erro: 429/500/rede viram found=false', () => {
+    for (const status of [400, 429, 500, 0]) {
+      httpPost.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+      let result: { found: boolean } | undefined;
+      let failed = false;
+
+      service.lookupCnpj('12345678000195').subscribe({ next: (r) => (result = r), error: () => (failed = true) });
+
+      expect(failed).toBe(false);
+      expect(result?.found).toBe(false);
+    }
+  });
 });
 
 describe('OnboardingService.finish — origem de aquisição', () => {

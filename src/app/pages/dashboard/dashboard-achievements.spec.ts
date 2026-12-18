@@ -277,7 +277,7 @@ describe('DashboardHome — selos e "Próximo passo" (canvas de 07/12; opção A
       'Próximo passo: Cadastrar o 1º motorista',
     );
     const cta = step.querySelector('[data-next-step]')!;
-    expect(cta.getAttribute('href')).toBe('/motoristas/novo');
+    expect(cta.getAttribute('href')).toBe('/motoristas/novo?ativacao=1');
     expect(cta.textContent!.trim()).toBe('Cadastrar motorista');
   });
 
@@ -290,7 +290,7 @@ describe('DashboardHome — selos e "Próximo passo" (canvas de 07/12; opção A
     fixture.detectChanges();
     const step = host.querySelector('[data-checklist]')!;
     expect(step.textContent!.replace(/\s+/g, ' ')).toContain('Próximo passo: Criar o 1º aluguel');
-    expect(step.querySelector('[data-next-step]')!.getAttribute('href')).toBe('/alugueis/novo');
+    expect(step.querySelector('[data-next-step]')!.getAttribute('href')).toBe('/alugueis/novo?ativacao=1');
   });
 
   it('nível e faixa de selos logo abaixo, com o que falta para o próximo nível', () => {

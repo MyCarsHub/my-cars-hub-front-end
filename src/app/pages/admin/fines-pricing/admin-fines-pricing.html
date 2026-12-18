@@ -1,0 +1,304 @@
+<app-default-page-layout
+  title="Preço da busca de multas"
+  description="Custo das fontes mais a sua margem. Vale para todas as locadoras."
+>
+  <!-- Computador: "Salvar preços" no topo, à direita (canvas, quadro 3). No celular fica na barra de baixo. -->
+  <div pageActions class="hidden lg:flex justify-end">
+    @if (canManage() && pricing()) {
+      <button
+        type="button"
+        data-save="top"
+        [disabled]="!canSave()"
+        (click)="askSave()"
+        class="press inline-flex items-center justify-center min-h-11 px-5 rounded-full text-sm font-semibold text-white bg-primary-500 hover:bg-primary-600 disabled:opacity-50 disabled:cursor-not-allowed transition-transform duration-150 motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+      >
+        {{ saving() ? 'Salvando…' : 'Salvar preços' }}
+      </button>
+    }
+  </div>
+
+  <div
+    class="flex flex-col gap-4 lg:gap-6 min-w-0"
+    [class.pb-28]="canManage()"
+    [class.lg:pb-0]="canManage()"
+  >
+    <app-direct-data-balance-card [canManage]="canManage()" />
+
+    @if (loading()) {
+      <div
+        class="flex flex-col gap-4"
+        aria-busy="true"
+        aria-label="Carregando os preços"
+        data-pricing-loading
+      >
+        <div class="bg-surface rounded-2xl p-4 flex flex-col gap-4">
+          <span
+            class="h-4 w-1/3 rounded-lg bg-fg/5 animate-pulse motion-reduce:animate-none"
+          ></span>
+          <span class="h-12 rounded-xl bg-fg/5 animate-pulse motion-reduce:animate-none"></span>
+          <span class="h-12 rounded-xl bg-fg/5 animate-pulse motion-reduce:animate-none"></span>
+        </div>
+      </div>
+    } @else if (error(); as message) {
+      <section
+        class="bg-surface rounded-2xl p-6 flex flex-col items-center text-center gap-3"
+        role="alert"
+        data-pricing-error
+      >
+        <app-status-chip tone="orange" size="sm">Erro</app-status-chip>
+        <b class="text-base font-semibold text-fg">Não deu para carregar os preços</b>
+        <p class="text-sm text-fg-muted">{{ message }}</p>
+        <button
+          type="button"
+          data-pricing-retry
+          (click)="load()"
+          class="press min-h-11 px-4 rounded-full bg-canvas text-fg text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+        >
+          Tentar de novo
+        </button>
+      </section>
+    } @else if (pricing(); as p) {
+      @if (!canManage()) {
+        <app-alert-banner
+          variant="info"
+          message="Só quem gerencia os custos muda os preços. Aqui você vê os valores e o histórico."
+          data-read-only
+        />
+      }
+
+      <div class="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
+        <div class="flex flex-col gap-4 min-w-0">
+          <section
+            class="bg-surface rounded-2xl p-4 lg:p-6 flex flex-col gap-4"
+            aria-labelledby="fp-sources-title"
+            data-sources
+          >
+            <div class="flex items-center justify-between gap-3">
+              <h2 id="fp-sources-title" class="text-base font-semibold text-fg" data-sources-title>
+                {{ sourcesTitle() }}
+              </h2>
+              <span class="text-xs text-fg-muted">custo por consulta</span>
+            </div>
+            @for (f of fields(); track f.code) {
+              <div class="flex items-center justify-between gap-3">
+                <label
+                  [for]="'fp-src-' + f.code"
+                  class="flex flex-col gap-1 min-w-0 text-[0.9375rem] font-semibold text-fg"
+                >
+                  {{ f.label }}
+                  @if (f.error) {
+                    <small class="text-xs font-normal text-rose-700 dark:text-rose-300"
+                      >Use o formato 2,10</small
+                    >
+                  } @else if (f.hint) {
+                    <small class="text-xs font-normal text-fg-muted">{{ f.hint }}</small>
+                  }
+                </label>
+                <div class="relative flex-none w-36">
+                  <span
+                    class="absolute inset-y-0 left-3 flex items-center text-sm text-fg-subtle pointer-events-none"
+                    aria-hidden="true"
+                    >R$</span
+                  >
+                  <input
+                    [id]="'fp-src-' + f.code"
+                    [attr.data-source]="f.code"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    [value]="f.text"
+                    [readOnly]="!canManage()"
+                    [attr.aria-invalid]="f.error"
+                    (input)="onSource(f.code, $event)"
+                    class="w-full min-h-12 rounded-xl border-0 bg-canvas pl-10 pr-4 text-right text-base font-semibold tabular-nums text-fg outline-none focus:text-primary-500 aria-invalid:text-rose-700 dark:aria-invalid:text-rose-300 read-only:text-fg-muted"
+                  />
+                </div>
+              </div>
+            }
+            @if (sourcesCost(); as cost) {
+              <div class="flex items-center justify-between gap-3" data-sources-cost>
+                <span class="text-[0.9375rem] font-semibold text-fg">Custo das fontes</span>
+                <b
+                  class="w-36 pr-4 text-right text-base font-semibold tabular-nums text-fg"
+                  data-sources-cost-value
+                  >{{ cost }}</b
+                >
+              </div>
+            }
+          </section>
+
+          <section class="bg-surface rounded-2xl p-4 lg:p-6" aria-label="Margem" data-margin>
+            <div class="flex items-center justify-between gap-3">
+              <label
+                for="fp-margin"
+                class="flex flex-col gap-1 min-w-0 text-[0.9375rem] font-semibold text-fg"
+              >
+                Margem
+                @if (marginError()) {
+                  <small class="text-xs font-normal text-rose-700 dark:text-rose-300"
+                    >Use o formato 1,00</small
+                  >
+                } @else {
+                  <small class="text-xs font-normal text-fg-muted" data-margin-hint>{{
+                    marginHint()
+                  }}</small>
+                }
+              </label>
+              <div class="relative flex-none w-36">
+                <span
+                  class="absolute inset-y-0 left-3 flex items-center text-sm text-fg-subtle pointer-events-none"
+                  aria-hidden="true"
+                  >R$</span
+                >
+                <input
+                  id="fp-margin"
+                  data-margin-input
+                  inputmode="decimal"
+                  autocomplete="off"
+                  [value]="draft().margin"
+                  [readOnly]="!canManage()"
+                  [attr.aria-invalid]="marginError()"
+                  (input)="onMargin($event)"
+                  class="w-full min-h-12 rounded-xl border-0 bg-canvas pl-10 pr-4 text-right text-base font-semibold tabular-nums text-fg outline-none focus:text-primary-500 aria-invalid:text-rose-700 dark:aria-invalid:text-rose-300 read-only:text-fg-muted"
+                />
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="flex flex-col gap-4 min-w-0">
+          <div
+            app-kpi-card
+            variant="borderless"
+            tone="primary"
+            label="Preço por consulta hoje"
+            numberFormat="brl-cents"
+            [value]="p.unitCents"
+            [detail]="scheduled()"
+            [wrapLabel]="true"
+            [countUp]="false"
+            data-unit-price
+          ></div>
+
+          <!-- Região viva sempre presente: o leitor de tela anuncia a prévia quando ela chega. -->
+          <div aria-live="polite" data-preview-region>
+            @if (changed() && previewFailed()) {
+              <p
+                class="bg-surface rounded-2xl p-4 lg:p-6 text-sm text-fg-muted"
+                data-preview-failed
+              >
+                Prévia indisponível. Dá para salvar mesmo assim; o servidor confere os valores.
+              </p>
+            } @else if (changed() && previewView(); as v) {
+              <section
+                class="bg-surface rounded-2xl p-4 lg:p-6 flex flex-col gap-3"
+                aria-label="Prévia do novo preço"
+                data-preview
+              >
+                <h3 class="text-base font-semibold leading-snug text-fg">
+                  Novo preço:
+                  <em class="not-italic text-primary-500" data-preview-unit>{{ v.unit }}</em> por
+                  consulta, vale a partir de <span data-preview-from>{{ v.from }}</span>
+                </h3>
+                <p class="text-[0.8125rem] text-fg-muted" data-preview-notice>
+                  As locadoras serão avisadas com 30 dias.
+                </p>
+                <div class="flex justify-between gap-3 text-[0.8125rem] text-fg-muted">
+                  <span>{{ v.exampleLabel }}</span><b
+                    class="font-semibold text-fg tabular-nums"
+                    data-preview-monthly
+                    >{{ v.monthly }}</b
+                  >
+                </div>
+                <div class="flex justify-between gap-3 text-[0.8125rem] text-fg-muted">
+                  <span>Hoje, no mesmo exemplo</span
+                  ><b class="font-semibold text-fg tabular-nums">{{ v.monthlyBefore }}</b>
+                </div>
+              </section>
+            }
+          </div>
+        </div>
+      </div>
+    }
+
+    <section
+      class="bg-surface rounded-2xl p-4 lg:p-6 flex flex-col gap-4"
+      aria-labelledby="fp-history-title"
+      data-history
+    >
+      <h2 id="fp-history-title" class="text-base font-semibold text-fg">Histórico</h2>
+      @if (historyLoading()) {
+        <div class="flex flex-col gap-3" aria-busy="true" data-history-loading>
+          <span class="h-10 rounded-lg bg-fg/5 animate-pulse motion-reduce:animate-none"></span>
+          <span class="h-10 rounded-lg bg-fg/5 animate-pulse motion-reduce:animate-none"></span>
+        </div>
+      } @else if (historyError(); as message) {
+        <app-alert-banner variant="error" [message]="message" data-history-error />
+      } @else if (historyList().length === 0) {
+        <div class="flex flex-col items-center text-center gap-2 py-6" data-history-empty>
+          <svg
+            width="32"
+            height="32"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="text-fg-muted"
+            aria-hidden="true"
+          >
+            <path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 7v5l3 3" />
+          </svg>
+          <b class="text-base font-semibold text-fg">Nenhuma mudança de preço ainda</b>
+          <p class="text-sm text-fg-muted">
+            Quando alguém salvar um preço novo, aparece aqui quem mudou, quando e de quanto para
+            quanto.
+          </p>
+        </div>
+      } @else {
+        <ul class="flex flex-col gap-4">
+          @for (h of historyList(); track h.id) {
+            <li class="flex items-start justify-between gap-3" data-history-row>
+              <div class="min-w-0">
+                <b class="block text-sm font-semibold text-fg">{{ h.title }}</b>
+                <small class="block text-xs text-fg-muted mt-1">{{ h.meta }}</small>
+              </div>
+              <span class="text-[0.8125rem] tabular-nums whitespace-nowrap text-fg-body">{{
+                h.change
+              }}</span>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  </div>
+
+  <!-- Celular: "Salvar preços" fixo embaixo, largura toda (canvas, quadro 1). -->
+  @if (canManage() && pricing()) {
+    <div
+      class="lg:hidden fixed inset-x-0 bottom-0 z-30 bg-canvas px-4 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
+    >
+      <button
+        type="button"
+        data-save="bar"
+        [disabled]="!canSave()"
+        (click)="askSave()"
+        class="press w-full min-h-14 rounded-full text-base font-semibold text-white bg-primary-500 hover:bg-primary-600 disabled:opacity-50 disabled:cursor-not-allowed transition-transform duration-150 motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+      >
+        {{ saving() ? 'Salvando…' : 'Salvar preços' }}
+      </button>
+    </div>
+  }
+</app-default-page-layout>
+
+@if (confirmOpen()) {
+  <app-fines-pricing-confirm-sheet
+    [lines]="confirmLines()"
+    [unitText]="previewView()?.unit ?? null"
+    [fromText]="previewView()?.from ?? null"
+    [unitChange]="previewView()?.unitChange ?? null"
+    [busy]="saving()"
+    (confirmed)="confirmSave()"
+    (closed)="confirmOpen.set(false)"
+  />
+}

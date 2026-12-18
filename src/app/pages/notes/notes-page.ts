@@ -32,8 +32,8 @@ import { NotesCounters } from '../../components/notes/notes-counters';
 import { NotesWeekStrip, weekMonths } from '../../components/notes/notes-week-strip';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { NotesToday } from '../../components/notes/notes-today';
-import { NotesMonthSample } from '../../components/notes/notes-month-sample';
-import { countByKind } from '../../components/notes/note-month';
+import { NotesMonthCounts } from '../../components/notes/notes-month-counts';
+import { countKinds } from '../../components/notes/note-month';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NoteLinksService } from '../../services/note-links.service';
 import { NotesService } from '../../services/notes.service';
@@ -144,9 +144,9 @@ export class NotesPage {
   readonly state: NoteListState = new NoteListState((id, status) => this.actions.track(this.notes.setStatus(id, status)));
   /** "Para hoje" do computador: as notas de hoje, com o mesmo concluir otimista. */
   readonly todayState: NoteListState = new NoteListState((id, status) => this.actions.track(this.notes.setStatus(id, status)));
-  /** Notas do mês do calendário: tipo de cada dia e contagens dos chips. */
-  readonly sample = new NotesMonthSample(
-    (f) => this.notes.list(f),
+  /** Contagens por tipo dos meses na tela: pontos de cada dia e contagens dos chips. */
+  readonly counts = new NotesMonthCounts(
+    (m) => this.notes.calendar(m),
     (err) => this.apiErrors.claim(err),
   );
   /** Celular: "Ver o mês" abre o calendário inteiro embaixo da faixa da semana. */
@@ -205,15 +205,13 @@ export class NotesPage {
     { value: 'DONE', label: 'Resolvidas' },
   ];
   /**
-   * Chips de tipo com a contagem do dia escolhido (da amostra do mês, já com o filtro de
+   * Chips de tipo com a contagem do dia escolhido (do calendário do mês, já com o filtro de
    * situação). Na busca e na ficha, que olham todas as datas, sem número.
    */
   protected readonly kindOptions = computed<readonly FilterChipOption<KindFilter>[]>(() => {
     const day = this.selectedDay();
     const status = this.status();
-    const counts = this.allDates()
-      ? null
-      : countByKind(this.sample.notes().filter((n) => n.dueDate === day && (status === 'ALL' || n.status === status)));
+    const counts = this.allDates() ? null : countKinds(this.counts.kinds().get(day), status);
     return [
       { value: 'ALL', label: 'Todas', count: counts?.ALL ?? null },
       ...(['TASK', 'NOTE', 'COMPLAINT'] as const).map((k) => ({
@@ -301,11 +299,11 @@ export class NotesPage {
       if (m) untracked(() => this.loadCalendar(m));
     });
     // A semana escolhida pode virar o mês, ou ficar num mês que o calendário já deixou: os
-    // meses dela também entram na amostra, para a faixa não perder os pontos.
+    // meses dela também entram nas contagens, para a faixa não perder os pontos.
     effect(() => {
       const m = this.month();
       const others = weekMonths(this.selectedDay()).filter((w) => w !== m);
-      if (m && others.length) untracked(() => this.sample.ensure(others));
+      if (m && others.length) untracked(() => this.counts.ensure(others));
     });
     this.loadComplaints();
     this.loadToday();
@@ -344,9 +342,9 @@ export class NotesPage {
 
   private loadCalendar(month: string): void {
     this.calendarLoading.set(true);
-    this.sample.load(month);
     this.notes.calendar(month).subscribe({
       next: (days) => {
+        this.counts.set(month, days);
         if (month !== this.month()) return;
         this.days.set(days);
         this.calendarLoading.set(false);
@@ -383,7 +381,7 @@ export class NotesPage {
   protected refreshCalendar(): void {
     const m = this.month();
     if (m) this.loadCalendar(m);
-    for (const w of weekMonths(this.selectedDay())) if (w !== m) this.sample.load(w);
+    for (const w of weekMonths(this.selectedDay())) if (w !== m) this.counts.load(w);
     this.loadComplaints();
     this.loadToday();
   }
@@ -437,7 +435,6 @@ export class NotesPage {
       note,
       (saved) => {
         other.replace(saved);
-        this.sample.replace(saved);
         this.refreshCalendar();
       },
       (err) => this.toasts.error(this.apiErrors.messageFor(err, 'Não foi possível mudar o status.')),
@@ -489,7 +486,6 @@ export class NotesPage {
     // Arquivada ao concluir: sai do "Para hoje" já, sem esperar a volta do servidor.
     if (result.archived) this.todayState.remove(result.saved.id);
     else this.todayState.replace(result.saved);
-    this.sample.replace(result.saved);
   }
 
   /** A folha fechou: depois de concluir, o foco volta ao cartão (o círculo que abriu a folha sumiu). */

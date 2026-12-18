@@ -1,4 +1,4 @@
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -7,6 +7,11 @@ import {
   FineLookupVehicleStatus,
   FineManualLookupResult,
 } from '../types/fine-lookup.types';
+import {
+  FineLookupHistoryPage,
+  FineLookupStats,
+  FineLookupStatsPeriod,
+} from '../types/fine-lookup-stats.types';
 import { OWNED_HTTP_ERRORS } from './http-errors.context';
 
 const BASE = `${environment.apiUrl}/companies/current/fine-lookup`;
@@ -24,6 +29,22 @@ export class FineLookupService {
 
   usage(): Observable<FineLookupUsage> {
     return this.http.get<FineLookupUsage>(`${BASE}/usage`, { context: owned() });
+  }
+
+  /** Números do Buscador no período (FEAT-0676): somados no servidor. */
+  stats(period: FineLookupStatsPeriod): Observable<FineLookupStats> {
+    return this.http.get<FineLookupStats>(`${BASE}/stats`, {
+      params: new HttpParams().set('period', period),
+      context: owned(),
+    });
+  }
+
+  /** Últimas buscas, mais recente primeiro; `page` começa em 0. */
+  history(page: number, size: number): Observable<FineLookupHistoryPage> {
+    return this.http.get<FineLookupHistoryPage>(`${BASE}/history`, {
+      params: new HttpParams().set('page', page).set('size', size),
+      context: owned(),
+    });
   }
 
   vehicle(vehicleId: string): Observable<FineLookupVehicleStatus> {

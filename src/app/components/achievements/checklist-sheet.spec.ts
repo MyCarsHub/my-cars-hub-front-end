@@ -121,10 +121,10 @@ describe('ChecklistSheet — os 4 passos e o "Quando puder" numa folha', () => {
       'Com o motorista cadastrado',
     );
     expect(sheet.querySelector('[data-step="FIRST_DRIVER"] a')!.getAttribute('href')).toBe(
-      '/motoristas/novo',
+      '/motoristas/novo?ativacao=1',
     );
     const rental = sheet.querySelector('[data-step="FIRST_RENTAL"] a')!;
-    expect(rental.getAttribute('href')).toBe('/alugueis/novo');
+    expect(rental.getAttribute('href')).toBe('/alugueis/novo?ativacao=1');
     expect(rental.classList).not.toContain('pr');
   });
 

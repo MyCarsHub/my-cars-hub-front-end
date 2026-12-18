@@ -24,6 +24,7 @@ const ROLE_LABELS: Readonly<Record<string, string>> = {
  */
 const AREA_LABELS: readonly (readonly [string, string])[] = [
     ['/configuracoes/integracoes/asaas', 'Integração com o Asaas'],
+    ['/configuracoes/integracoes/buscador-de-multas', 'Buscador de multas'],
     ['/configuracoes/integracoes', 'Integrações da empresa'],
     ['/configuracoes/contratos', 'Modelos de contrato'],
     ['/configuracoes/membros', 'Membros e convites da equipe'],

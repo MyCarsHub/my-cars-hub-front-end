@@ -76,6 +76,7 @@ export interface FineRentalSuggestion {
 }
 
 import { ExpensePaidBy } from './expense-paid-by.types';
+import type { FineAppeal, FineTimelineEvent } from './fine-appeal.types';
 import {
   FINE_SEVERITY_FILTER_OPTIONS,
   FINE_STATUS_FILTER_OPTIONS,
@@ -146,6 +147,21 @@ export interface Fine extends FineLinkedFields {
   paidBy?: ExpensePaidBy;
   /** FEAT-0657 — nulo/ausente = nenhuma cobrança gerada. */
   driverCharge?: FineDriverCharge | null;
+  /** V211 — recursos da multa, do mais antigo ao mais novo; ausente em resposta antiga = nenhum. */
+  appeals?: FineAppeal[];
+  /** V211 — passos datados do histórico; ausente em resposta antiga = o histórico se deriva da multa. */
+  timeline?: FineTimelineEvent[];
+  /**
+   * V211 — recurso deferido que deixou uma cobrança ao motorista aberta ou já paga. O servidor não
+   * a cancela (fluxo do Asaas): a tela só avisa e leva até a cobrança. Nulo/ausente = nada a avisar.
+   */
+  driverChargeAttention?: FineDriverChargeAttention | null;
+}
+
+export interface FineDriverChargeAttention {
+  chargeId: string;
+  /** O status do ajuste (V141); `PAID` = o motorista já pagou. */
+  status: string;
 }
 
 export interface CreateFineRequest {

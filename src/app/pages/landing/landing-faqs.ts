@@ -35,6 +35,10 @@ export const LANDING_FAQS: readonly LandingFaq[] = [
     a: 'Um sistema de gestão para quem aluga carros — principalmente para motorista de aplicativo. Contratos, cobranças, multas, manutenções e financeiro num lugar só, sem planilha.',
   },
   {
+    q: 'O MyCarsHub busca as multas dos meus carros sozinho?',
+    a: 'Sim. A busca automática consulta 3 fontes; você escolhe a frequência (mensal, quinzenal ou semanal) e o dia, ou toca em "Buscar agora". A multa vai para o motorista que estava com o carro na data da infração e pode ser cobrada dele por Pix. É um serviço pago por veículo, disponível nos planos mensais com cartão, e não faz parte do teste de 14 dias.',
+  },
+  {
     q: 'Tenho só 1 carro alugado. O MyCarsHub é pra mim?',
     a: `É sim. O trial gratuito cobre até ${PLAN_CAPACITY.TRIAL.vehicles} veículos, então dá pra rodar seu único contrato do começo ao fim sem pagar nada. O sistema não muda quando você tem 1 carro ou ${PLAN_CAPACITY.PRO.vehicles} — muda só o tamanho da sua lista.`,
   },

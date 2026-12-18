@@ -10,6 +10,12 @@
   description="Escolha o motorista, o carro, as datas e o valor. O resto é opcional."
 >
   <div class="rc-page">
+    @if (firstRental) {
+      <app-rc-first-path />
+    }
+    <!-- Prancha OnbPreflight (15/12): what the rental will need, before the cards. -->
+    <app-rc-before-start [driver]="pickedDriver()" (cnhSaved)="cnhSaved($event)" />
+
     <app-step-progress
       label="Progresso do aluguel"
       [progress]="progress()"
@@ -131,6 +137,10 @@
       />
     </section>
 
+    <!-- 1º aluguel (prancha OnbAluguelCurto): Contrato, Como cobrar e Observações em "Mais opções". -->
+    @if (firstRental && !moreOpen()) {
+      <app-rc-more-options (open)="moreOpen.set(true)" />
+    } @else {
     <section class="rc-card" aria-labelledby="rc-c6">
       <h2 class="rc-ch" id="rc-c6" tabindex="-1">{{ cardNames[5] }}</h2>
       <app-rc-contract
@@ -156,6 +166,7 @@
       <h2 class="rc-ch" id="rc-c8" tabindex="-1">{{ cardNames[7] }}</h2>
       <app-rc-notes [value]="v().notes" (valueChange)="setNotes($event)" />
     </section>
+    }
 
     <app-rc-actions
       [missing]="missing()"
@@ -167,6 +178,9 @@
       (cancel)="cancel()"
       (go)="goToCard($event)"
     />
+    @if (firstRental) {
+      <app-rc-missing-bar [missing]="missing()" [busy]="checking()" (create)="create()" (go)="goToCard($event)" />
+    }
   </div>
 </app-default-page-layout>
 

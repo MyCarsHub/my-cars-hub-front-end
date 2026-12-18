@@ -20,7 +20,10 @@ aluguel ou como sair da planilha de aluguel de carros.
 - Cobranças do aluguel (Pix, boleto e cartão) emitidas pelo gateway de pagamento que a
   locadora já usa; o status é sincronizado automaticamente. O MyCarsHub não fica com o
   dinheiro: o recebimento é na conta da própria locadora.
-- Multas: registro e repasse para o motorista que estava com o carro.
+- Multas: busca automática em 3 fontes (a locadora escolhe frequência mensal, quinzenal ou
+  semanal e o dia) ou na hora com "Buscar agora"; a multa vai para o motorista que estava com o
+  carro na data da infração e pode ser cobrada por Pix. A busca é um serviço pago por veículo,
+  disponível nos planos mensais com cartão (não no teste de 14 dias).
 - Manutenções e revisões, com alertas de CNH, IPVA e documentos.
 - Vistorias de entrega e devolução.
 - Financeiro: saldo devedor por motorista e fechamento do mês.

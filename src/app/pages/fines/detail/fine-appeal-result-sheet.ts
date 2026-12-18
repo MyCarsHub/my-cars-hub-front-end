@@ -1,0 +1,153 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
+import { ApiErrorService } from '../../../services/api-error.service';
+import { FineAppealsService } from '../../../services/fine-appeals.service';
+import { NotificationService } from '../../../services/notification.service';
+import type { Fine } from '../../../types/fine.types';
+import type { DecideFineAppealRequest, FineAppeal } from '../../../types/fine-appeal.types';
+import { todayInBusinessTz } from '../../../utils/business-clock';
+import { APPEAL_FIELD_CLASS, appealTitle } from './fine-appeal-model';
+
+type Answer = DecideFineAppealRequest['result'];
+
+const OPTIONS: readonly { value: Answer; label: string; detail: string }[] = [
+  { value: 'ACCEPTED', label: 'Deferido', detail: 'O órgão aceitou: a multa fica Cancelada.' },
+  { value: 'REJECTED', label: 'Indeferido', detail: 'O órgão negou: a multa volta para Em aberto.' },
+];
+
+/**
+ * "Registrar resposta" do órgão (canvas MultRedRecorrer, prancha b, passo "Resposta do órgão").
+ * Mesmas opções de rádio da folha "Quem paga"; a data fica entre a do recurso e hoje.
+ */
+@Component({
+  selector: 'app-fine-appeal-result-sheet',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [BottomSheet, AlertBanner],
+  template: `
+    <app-bottom-sheet
+      title="Registrar resposta"
+      [subtitle]="title()"
+      [busy]="saving()"
+      (closed)="closed.emit()"
+    >
+      <div class="flex flex-col gap-4">
+        <div class="flex flex-col gap-2" role="radiogroup" aria-label="Resposta do órgão" data-result-options>
+          @for (opt of options; track opt.value) {
+            <button
+              type="button"
+              role="radio"
+              [attr.data-result]="opt.value"
+              [attr.aria-checked]="answer() === opt.value"
+              [disabled]="saving()"
+              (click)="answer.set(opt.value)"
+              class="press press-soft flex w-full min-h-12 items-center gap-3 rounded-xl border px-4 py-3 text-left text-base
+                     bg-surface-muted text-fg-body transition-colors
+                     focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+              [class]="answer() === opt.value ? 'border-primary-500 ring-1 ring-primary-500' : 'border-edge-field'"
+            >
+              <span
+                class="flex size-5 shrink-0 items-center justify-center rounded-full border-2"
+                [class]="answer() === opt.value ? 'border-primary-500' : 'border-edge-field'"
+                aria-hidden="true"
+              >
+                @if (answer() === opt.value) {
+                  <span class="size-2.5 rounded-full bg-primary-500"></span>
+                }
+              </span>
+              <span class="min-w-0">
+                <b class="block font-semibold text-fg">{{ opt.label }}</b>
+                <small class="mt-0.5 block text-sm text-fg-subtle">{{ opt.detail }}</small>
+              </span>
+            </button>
+          }
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-fg-soft mb-1.5" for="appeal-result-date">Data da resposta</label>
+          <input id="appeal-result-date" type="date" [class]="field" [value]="resultDate()"
+            [attr.min]="appeal().filedDate" [attr.max]="today"
+            (input)="resultDate.set($any($event.target).value)" />
+        </div>
+      </div>
+
+      @if (error(); as message) {
+        <app-alert-banner class="mt-4 block" variant="error" [message]="message" />
+      }
+
+      <div sheetFooter class="flex flex-col-reverse lg:flex-row lg:justify-end gap-2">
+        <button type="button" data-action="cancel" [disabled]="saving()" (click)="close()"
+          class="press press-soft w-full lg:w-auto min-h-12 px-5 rounded-xl text-base font-semibold text-fg-soft bg-surface
+                 border border-edge hover:bg-surface-muted disabled:opacity-50
+                 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+          Cancelar
+        </button>
+        <button type="button" data-action="confirm-result" [disabled]="saving() || !answer()" (click)="confirm()"
+          class="press press-soft w-full lg:w-auto min-h-12 px-5 rounded-xl text-base font-semibold bg-primary-500 text-white
+                 hover:bg-primary-600 disabled:opacity-50 disabled:cursor-not-allowed
+                 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2">
+          {{ saving() ? 'Salvando…' : 'Salvar resposta' }}
+        </button>
+      </div>
+    </app-bottom-sheet>
+  `,
+})
+export class FineAppealResultSheet {
+  private readonly appeals = inject(FineAppealsService);
+  private readonly apiErrors = inject(ApiErrorService);
+  private readonly notifications = inject(NotificationService);
+
+  readonly fine = input.required<Fine>();
+  readonly appeal = input.required<FineAppeal>();
+
+  readonly decided = output<Fine>();
+  readonly closed = output<void>();
+
+  private readonly sheet = viewChild(BottomSheet);
+  protected readonly options = OPTIONS;
+  protected readonly field = APPEAL_FIELD_CLASS;
+  protected readonly today = todayInBusinessTz();
+  protected readonly title = computed(() => appealTitle(this.appeal()));
+  protected readonly answer = signal<Answer | null>(null);
+  protected readonly resultDate = signal(this.today);
+  protected readonly saving = signal(false);
+  protected readonly error = signal<string | null>(null);
+
+  protected close(): void {
+    if (this.saving()) return;
+    this.sheet()?.requestClose();
+  }
+
+  protected confirm(): void {
+    const result = this.answer();
+    if (!result || this.saving()) return;
+    const resultDate = this.resultDate();
+    if (!resultDate) {
+      this.error.set('Informe a data da resposta.');
+      return;
+    }
+    this.saving.set(true);
+    this.error.set(null);
+    this.appeals.decide(this.fine().id, this.appeal().id, { result, resultDate }).subscribe({
+      next: (updated) => {
+        this.saving.set(false);
+        this.notifications.success(result === 'ACCEPTED' ? 'Recurso deferido.' : 'Recurso indeferido.');
+        this.decided.emit(updated);
+        this.sheet()?.requestClose(true);
+      },
+      error: (err: unknown) => {
+        this.saving.set(false);
+        this.error.set(this.apiErrors.messageFor(err, 'Não foi possível salvar a resposta.'));
+      },
+    });
+  }
+}

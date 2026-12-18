@@ -2,6 +2,8 @@ import type { KpiCardVariant } from '../../../components/kpi-card/kpi-card';
 import type { StatusChipTone } from '../../../components/core/status-chip/status-chip';
 import { EXPENSE_PAID_BY_LABELS, paidByOrDefault } from '../../../types/expense-paid-by.types';
 import type { Fine, FineStatus } from '../../../types/fine.types';
+import { FineAppeal, appealResultChip } from '../../../types/fine-appeal.types';
+import { appealTitle } from './fine-appeal-model';
 import { adjustmentStatusMeta } from '../../../utils/adjustments-view';
 import { todayInBusinessTz } from '../../../utils/business-clock';
 import { formatPersonName } from '../../../utils/display-format';
@@ -18,7 +20,8 @@ import { driverChargeRow, responsibilityLabel } from '../responsibility/fine-res
 export type FineStepState = 'done' | 'current' | 'future';
 
 export interface FineTimelineStep {
-  readonly key: 'found' | 'who' | 'charge' | 'appeal' | 'payment';
+  /** 'infraction', 'found', 'who', 'charge', 'appeal-filed-<id>', 'appeal-answer-<id>', 'appeal', 'payment'. */
+  readonly key: string;
   readonly state: FineStepState;
   /** "04/12", "Agora" no passo atual sem data, ou vazio. */
   readonly when: string;
@@ -36,16 +39,29 @@ type Draft = Omit<FineTimelineStep, 'state' | 'chip' | 'chargeId' | 'pixUrl'> &
 /** Status de ajuste em que o motorista já pagou a cobrança. */
 const CHARGE_PAID = 'PAID';
 
+/** O dia de um passo do histórico do servidor (V211), ou vazio quando não veio. */
+function eventDay(fine: Fine, type: string, appealId: string | null = null): string {
+  const e = (fine.timeline ?? []).find(
+    (x) => x.type === type && (appealId === null || x.appealId === appealId),
+  );
+  return e ? shortDate(e.date) : '';
+}
+
 export function fineTimeline(fine: Fine, driverName: string | null): FineTimelineStep[] {
-  const drafts: Draft[] = [
+  const drafts: Draft[] = [];
+  const infraction = eventDay(fine, 'INFRACTION');
+  if (infraction) {
+    drafts.push({ key: 'infraction', done: true, when: infraction, label: 'Infração', detail: fine.location ?? '' });
+  }
+  drafts.push(
     {
       key: 'found',
       done: true,
-      when: shortDate(fine.createdDate),
+      when: eventDay(fine, 'REGISTERED') || shortDate(fine.createdDate),
       label: isAutoFine(fine) ? 'Encontrada na busca de multas' : 'Cadastrada',
       detail: isAutoFine(fine) ? (fine.issuingAgency ?? '') : 'Cadastro manual',
     },
-  ];
+  );
 
   const closed = fine.status === 'PAID' || fine.status === 'CANCELED';
   if (fine.responsibilityPending) {
@@ -61,7 +77,7 @@ export function fineTimeline(fine: Fine, driverName: string | null): FineTimelin
     drafts.push({
       key: 'who',
       done: true,
-      when: '',
+      when: eventDay(fine, 'RESPONSIBILITY_DECIDED'),
       label: `Quem paga: ${responsibilityLabel(fine)}`,
       detail: paidBy === 'DRIVER' ? formatPersonName(driverName ?? '') : '',
     });
@@ -91,12 +107,15 @@ export function fineTimeline(fine: Fine, driverName: string | null): FineTimelin
     });
   }
 
-  if (fine.status === 'CONTESTED') {
+  const appeals = fine.appeals ?? [];
+  drafts.push(...appeals.flatMap((a) => appealSteps(fine, a)));
+  if (fine.status === 'CONTESTED' && appeals.length === 0) {
+    // Resposta antiga, sem o registro do recurso (V211): só a situação.
     drafts.push({
       key: 'appeal',
       done: false,
       when: '',
-      label: 'Em recurso',
+      label: 'Recorrida',
       detail: 'Aguardando a resposta do órgão',
     });
   }
@@ -105,9 +124,49 @@ export function fineTimeline(fine: Fine, driverName: string | null): FineTimelin
   return withStates(drafts);
 }
 
+/** Um recurso no histórico: registrado e, depois, a resposta do órgão (ou a espera por ela). */
+function appealSteps(fine: Fine, a: FineAppeal): Draft[] {
+  const filed: Draft = {
+    key: `appeal-filed-${a.id}`,
+    done: true,
+    when: eventDay(fine, 'APPEAL_FILED', a.id) || shortDate(a.filedDate),
+    label: 'Recurso registrado',
+    detail: [appealTitle(a), a.protocolNumber ? `protocolo ${a.protocolNumber}` : '']
+      .filter(Boolean)
+      .join(' · '),
+  };
+  if (a.result === 'PENDING') {
+    return [
+      filed,
+      {
+        key: 'appeal',
+        done: false,
+        when: '',
+        label: 'Resposta do órgão',
+        detail: a.deadline
+          ? `Prazo ${shortDate(a.deadline)}. Deferido: multa Cancelada. Indeferido: volta para Em aberto.`
+          : 'Deferido: multa Cancelada. Indeferido: volta para Em aberto.',
+      },
+    ];
+  }
+  const accepted = a.result === 'ACCEPTED';
+  const type = accepted ? 'APPEAL_ACCEPTED' : 'APPEAL_REJECTED';
+  return [
+    filed,
+    {
+      key: `appeal-answer-${a.id}`,
+      done: true,
+      when: eventDay(fine, type, a.id) || shortDate(a.resultDate),
+      label: accepted ? 'Recurso deferido' : 'Recurso indeferido',
+      detail: accepted ? 'Multa cancelada pelo órgão' : 'A multa volta para Em aberto',
+      chip: appealResultChip(a.result),
+    },
+  ];
+}
+
 function paymentStep(fine: Fine): Draft {
   if (fine.status === 'PAID') {
-    return { key: 'payment', done: true, when: shortDate(fine.paidDate), label: 'Paga', detail: '' };
+    return { key: 'payment', done: true, when: eventDay(fine, 'PAID') || shortDate(fine.paidDate), label: 'Paga', detail: '' };
   }
   if (fine.status === 'CANCELED') {
     return { key: 'payment', done: true, when: '', label: 'Cancelada', detail: '' };
@@ -162,7 +221,7 @@ export function fineNextStep(fine: Fine): FineNextStep {
   }
   if (fine.status === 'CONTESTED') {
     return {
-      text: 'Recurso registrado. Quando o órgão responder, mude a situação em Editar.',
+      text: 'Recurso registrado. Quando o órgão responder, registre a resposta no ⋮ do recurso, em Recursos.',
       action: null,
       button: '',
     };

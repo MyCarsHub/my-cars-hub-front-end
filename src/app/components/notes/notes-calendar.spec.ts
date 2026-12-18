@@ -3,9 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { NoteCalendarDay } from '../../types/note.types';
-import { dayDots, groupByDay } from './note-month';
+import { dayDots, dayKinds } from './note-month';
 import { NotesCalendar, buildNoteMonth, monthTotals } from './notes-calendar';
-import { noteFixture } from './notes.testing';
 
 @Component({
   imports: [NotesCalendar],
@@ -18,11 +17,14 @@ class Host {
     { date: '2026-12-16', open: 2, done: 1 },
     { date: '2026-12-20', open: 0, done: 3 },
   ]);
-  /** Amostra do mês: o dia 16 tem mais reclamações que tarefas. */
-  readonly kinds = groupByDay([
-    noteFixture({ id: 'a', kind: 'COMPLAINT' }),
-    noteFixture({ id: 'b', kind: 'COMPLAINT' }),
-    noteFixture({ id: 'c', kind: 'TASK' }),
+  /** Tipos do mês: o dia 16 tem mais reclamações que tarefas. */
+  readonly kinds = dayKinds([
+    {
+      date: '2026-12-16',
+      open: 3,
+      done: 0,
+      byKind: { COMPLAINT: { open: 2, done: 0 }, TASK: { open: 1, done: 0 }, NOTE: { open: 0, done: 0 } },
+    },
   ]);
   readonly selected = signal<string | null>('2026-12-16');
   readonly picked: string[] = [];
@@ -50,8 +52,15 @@ describe('monthTotals e dayPaint', () => {
     expect(monthTotals(days, '2026-12')).toEqual({ open: 3, done: 5 });
   });
 
-  it('dayDots: um tipo por ponto, na ordem de ação; contado sem amostra vira ponto neutro', () => {
-    const kinds = groupByDay([noteFixture({ id: 'a', kind: 'NOTE' }), noteFixture({ id: 'b', kind: 'COMPLAINT', status: 'DONE' })]);
+  it('dayDots: um tipo por ponto, na ordem de ação; contado sem os tipos vira ponto neutro', () => {
+    const kinds = dayKinds([
+      {
+        date: '2026-12-16',
+        open: 1,
+        done: 1,
+        byKind: { NOTE: { open: 1, done: 0 }, COMPLAINT: { open: 0, done: 1 }, TASK: { open: 0, done: 0 } },
+      },
+    ]);
     expect(dayDots(kinds.get('2026-12-16'), true)).toEqual(['COMPLAINT', 'NOTE']);
     expect(dayDots(undefined, true)).toEqual(['UNKNOWN']);
     expect(dayDots(undefined, false)).toEqual([]);
@@ -105,7 +114,7 @@ describe('NotesCalendar', () => {
     expect(dots).toHaveLength(2);
     expect(dots[0]).toContain('bg-brand-strong');
     expect(dots[1]).toContain('bg-rental-action-500');
-    // Dia que o calendário conta mas a amostra não trouxe: um ponto neutro.
+    // Dia que o calendário conta sem os tipos: um ponto neutro.
     expect(cell('2026-12-20').querySelectorAll('[data-dot]')).toHaveLength(1);
     expect(cell('2026-12-21').querySelectorAll('[data-dot]')).toHaveLength(0);
     expect(cell('2026-12-16').getAttribute('aria-label')).toBe('Hoje, dia 16, 2 pendentes, 1 feita');
