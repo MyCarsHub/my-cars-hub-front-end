@@ -344,8 +344,10 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
     expect(text).toContain('2.8 Multas, inventário e notas');
     expect(text).toContain('estava com o carro na data da infração');
     expect(text).toContain('pela conta Asaas da própria locadora');
-    expect(text).toContain('o e-mail leva só a chave Pix mascarada, e nunca o CPF');
+    expect(text).toContain('o e-mail leva o nome e a chave Pix mascarada, e nunca o CPF');
     expect(text).toContain('o dinheiro do proprietário nunca passa pelo MyCarsHub');
+    expect(text).toContain('as datas do aluguel em andamento');
+    expect(text).toContain('a situação da conferência dos itens do carro');
   });
 
   it('PT: proprietários, com a locadora controladora e o MyCarsHub operador', async () => {
@@ -402,7 +404,7 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
     expect(text).not.toContain("plate's state");
     expect(text).toContain('A car without a RENAVAM on file is not looked up');
     expect(text).toContain('2.8 Fines, inventory and notes');
-    expect(text).toContain('the email carries only the masked Pix key, and never the CPF');
+    expect(text).toContain('the email carries the name and the masked Pix key, and never the CPF');
     expect(text).toContain('Vehicle owners');
     expect(text).toContain('the rental company is the controller and MyCarsHub acts as processor');
     expect(text).not.toContain('sa-east-1');

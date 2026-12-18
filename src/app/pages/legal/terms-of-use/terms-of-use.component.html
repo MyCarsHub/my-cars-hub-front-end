@@ -128,16 +128,22 @@
             parte, que a locadora contrata se quiser. Ela é <strong>paga por veículo</strong>:
             cada consulta que de fato roda é cobrada pelo veículo consultado. Não há consulta
             grátis: o serviço é <strong>não incluso no teste</strong> grátis nem no preço do
-            plano, e só fica disponível com uma assinatura mensal ativa e em dia.
+            plano, e só fica disponível com uma assinatura mensal ativa e em dia (não no teste,
+            nos planos anuais nem com fatura em atraso).
           </p>
           <p>
             O preço de cada consulta é o custo das fontes que responderam mais uma margem,
-            nunca acima do preço cheio por consulta, e aparece no app antes de você contratar.
-            Consulta em que nenhuma fonte respondeu não é cobrada, e carro sem RENAVAM
-            cadastrado não é consultado. Uma mudança de preço vale a partir do mês seguinte, e o
-            que já foi cobrado não muda. As consultas são cobradas na
-            <strong>fatura da assinatura do MyCarsHub</strong>, pelo Stripe, e nunca na conta
-            Asaas da locadora.
+            nunca acima do preço cheio por consulta. Quem contrata a busca pela primeira vez vê
+            o preço no app antes de contratar. Consulta em que nenhuma fonte respondeu não é
+            cobrada, e carro sem RENAVAM cadastrado não é consultado. As consultas são cobradas
+            na <strong>fatura da assinatura do MyCarsHub</strong>, pelo Stripe, e nunca na conta
+            Asaas da locadora. Consulta que já rodou continua cobrada mesmo se a assinatura for
+            cancelada ou ficar em atraso; nesse caso, a cobrança vem numa fatura separada.
+          </p>
+          <p>
+            Quem já usa a busca de multas recebe aviso por e-mail e no app
+            <strong>pelo menos 30 dias antes</strong> de uma mudança de preço valer para ele. O
+            que já foi cobrado não muda.
           </p>
           <p>
             Você pode <strong>cancelar a assinatura a qualquer momento, sem multa</strong>.
@@ -207,10 +213,13 @@
             <strong>Proprietários de veículos.</strong> A locadora pode convidar o proprietário
             para uma área <strong>só de consulta</strong>, onde ele entra com o CPF mais um
             código enviado por e-mail, ou com a conta Google, e vê os carros dele, as multas
-            desses carros, os repasses e o nome do motorista. O repasse no MyCarsHub é
+            desses carros, os repasses, as datas do aluguel em andamento, a situação da
+            conferência dos itens do carro e o nome do motorista; o telefone, o e-mail e o
+            documento mascarado do motorista só aparecem se a locadora ligar essa opção. O
+            repasse no MyCarsHub é
             <strong>só um registro</strong>: o dinheiro do proprietário nunca passa pelo
-            MyCarsHub, e quem paga o proprietário é a locadora. O extrato por e-mail leva só a
-            chave Pix mascarada, sem o CPF. Nesses dados a locadora é a controladora e o
+            MyCarsHub, e quem paga o proprietário é a locadora. O extrato por e-mail leva o nome
+            do proprietário e a chave Pix mascarada, sem o CPF. Nesses dados a locadora é a controladora e o
             MyCarsHub é o operador.
           </p>
           <p>
@@ -291,10 +300,11 @@
             da MyCarsHub com pelo menos 30 dias de antecedência</strong>.
           </p>
           <p>
-            Serviços opcionais novos, que você contrata por escolha própria com o preço mostrado
-            antes de ativar (como a busca de multas), valem a partir da ativação e não dependem
-            desse aviso. O preço da busca de multas segue a regra da seção 4: uma mudança vale a
-            partir do mês seguinte, aparece no app antes, e o que já foi cobrado não muda.
+            A dispensa desse aviso vale só para quem contrata um serviço opcional novo pela
+            primeira vez (como a busca de multas), vendo o preço antes de contratar: para essa
+            pessoa, o preço mostrado vale a partir da ativação. Para quem já paga pelo serviço,
+            uma mudança de preço segue o aviso de 30 dias acima, e o que já foi cobrado não
+            muda.
           </p>
           <p>
             Se você continuar a usar o MyCarsHub após a entrada em vigor da nova versão,
@@ -444,16 +454,23 @@
             <strong>paid per vehicle</strong>: each lookup that actually runs is billed for the
             vehicle looked up. There is no free lookup: the service is <strong>not included in
             the trial</strong> or in the plan price, and it is only available with an active,
-            up-to-date monthly subscription.
+            up-to-date monthly subscription (not in the trial, on annual plans or with an overdue
+            invoice).
           </p>
           <p>
             The price of each lookup is the cost of the sources that answered plus a margin,
-            never above the full price per lookup, and it is shown in the app before you take
-            the service on. A lookup in which no source answered is not billed, and a car
-            without a RENAVAM on file is not looked up. A price change applies from the next
-            month, and what was already billed does not change. Lookups are billed on the
-            <strong>MyCarsHub subscription invoice</strong>, through Stripe, and never on the
-            rental company's Asaas account.
+            never above the full price per lookup. Someone taking the lookup on for the first
+            time sees the price in the app before contracting. A lookup in which no source
+            answered is not billed, and a car without a RENAVAM on file is not looked up.
+            Lookups are billed on the <strong>MyCarsHub subscription invoice</strong>, through
+            Stripe, and never on the rental company's Asaas account. A lookup that already ran
+            is still billed if the subscription is cancelled or falls overdue; in that case it
+            comes on a separate invoice.
+          </p>
+          <p>
+            Customers already using the traffic-fine lookup are notified by email and in the app
+            <strong>at least 30 days before</strong> a price change applies to them. What was
+            already billed does not change.
           </p>
           <p>
             You can <strong>cancel your subscription at any time, without penalty</strong>.
@@ -523,10 +540,12 @@
             <strong>Vehicle owners.</strong> The rental company can invite the owner to a
             <strong>read-only</strong> area, where they sign in with their CPF plus a code sent
             by email, or with their Google account, and see their cars, the fines on those cars,
-            their payouts and the driver's name. A payout in MyCarsHub is
+            their payouts, the dates of the ongoing rental, the status of the car's item check
+            and the driver's name; the driver's phone, email and masked document are shown only
+            if the rental company turns that option on. A payout in MyCarsHub is
             <strong>only a record</strong>: the owner's money never passes through MyCarsHub, and
-            the rental company is the one that pays the owner. The statement email carries only
-            the masked Pix key, without the CPF. For this data the rental company is the
+            the rental company is the one that pays the owner. The statement email carries the
+            owner's name and the masked Pix key, without the CPF. For this data the rental company is the
             controller and MyCarsHub is the processor.
           </p>
           <p>
@@ -605,11 +624,11 @@
             Instagram at least 30 days in advance</strong>.
           </p>
           <p>
-            New optional services, which you choose to take on with the price shown before you
-            turn them on (such as the traffic-fine lookup), apply from activation and do not
-            depend on that notice. The traffic-fine lookup price follows the rule in section 4:
-            a change applies from the next month, is shown in the app first, and what was
-            already billed does not change.
+            The exemption from that notice applies only to someone taking on a new optional
+            service for the first time (such as the traffic-fine lookup) who sees the price
+            before contracting: for them, the price shown applies from activation. For customers
+            already paying for the service, a price change follows the 30-day notice above, and
+            what was already billed does not change.
           </p>
           <p>
             If you continue to use MyCarsHub after the new version takes effect, this is

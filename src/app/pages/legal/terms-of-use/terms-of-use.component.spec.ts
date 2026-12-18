@@ -77,9 +77,12 @@ describe('TermsOfUseComponent — canais de aviso', () => {
     expect(text).toContain('Não há consulta grátis');
     expect(text).not.toContain('Todos os planos incluem a busca automática de multas');
     expect(text).toContain('custo das fontes que responderam mais uma margem');
-    expect(text).toContain('aparece no app antes de você contratar');
+    expect(text).toContain('Quem contrata a busca pela primeira vez vê o preço no app antes de contratar');
+    expect(text).not.toContain('aparece no app antes');
+    expect(text).toContain('não no teste, nos planos anuais nem com fatura em atraso');
+    expect(text).toContain('a cobrança vem numa fatura separada');
     expect(text).toContain('carro sem RENAVAM cadastrado não é consultado');
-    expect(text).toContain('Uma mudança de preço vale a partir do mês seguinte');
+    expect(text).not.toContain('Uma mudança de preço vale a partir do mês seguinte');
     expect(text).toContain('o que já foi cobrado não muda');
     expect(text).toContain('fatura da assinatura do MyCarsHub');
     // Sem preço no texto e sem o nome do provedor: os dois ficam no app e na Política.
@@ -93,11 +96,36 @@ describe('TermsOfUseComponent — canais de aviso', () => {
     expect(text).toContain('por Pix, pela conta Asaas da própria locadora');
     expect(text).toContain('com o CPF mais um código enviado por e-mail, ou com a conta Google');
     expect(text).toContain('O repasse no MyCarsHub é só um registro');
-    expect(text).toContain('chave Pix mascarada, sem o CPF');
+    expect(text).toContain('o nome do proprietário e a chave Pix mascarada, sem o CPF');
+    expect(text).toContain('as datas do aluguel em andamento');
+    expect(text).toContain('documento mascarado do motorista só aparecem se a locadora ligar');
     expect(text).toContain('Inventário e notas.');
     expect(text).toContain(
-      'Serviços opcionais novos, que você contrata por escolha própria com o preço mostrado antes de ativar (como a busca de multas), valem a partir da ativação e não dependem desse aviso.',
+      'A dispensa desse aviso vale só para quem contrata um serviço opcional novo pela primeira vez',
     );
+  });
+
+  it('PT: quem já paga a busca de multas tem aviso de 30 dias antes de mudar o preço', async () => {
+    const text = await visit('pt');
+    expect(text).toContain(
+      'Quem já usa a busca de multas recebe aviso por e-mail e no app pelo menos 30 dias antes de uma mudança de preço valer para ele.',
+    );
+    expect(text).toContain(
+      'Para quem já paga pelo serviço, uma mudança de preço segue o aviso de 30 dias acima',
+    );
+    expect(text).not.toContain('não dependem desse aviso');
+  });
+
+  it('EN: current subscribers get the 30-day notice before a lookup price change', async () => {
+    const text = await visit('en');
+    expect(text).toContain(
+      'Customers already using the traffic-fine lookup are notified by email and in the app at least 30 days before a price change applies to them.',
+    );
+    expect(text).toContain(
+      'For customers already paying for the service, a price change follows the 30-day notice above',
+    );
+    expect(text).toContain('applies only to someone taking on a new optional service for the first time');
+    expect(text).not.toContain('is shown in the app first');
   });
 
   it('EN: the same fines, owner and notice clauses', async () => {
@@ -106,13 +134,15 @@ describe('TermsOfUseComponent — canais de aviso', () => {
     expect(text).toContain('It is paid per vehicle');
     expect(text).toContain('not included in the trial');
     expect(text).toContain('the cost of the sources that answered plus a margin');
-    expect(text).toContain('A price change applies from the next month');
+    expect(text).not.toContain('A price change applies from the next month');
+    expect(text).toContain('it comes on a separate invoice');
+    expect(text).toContain('not in the trial, on annual plans or with an overdue invoice');
     expect(text).toContain('MyCarsHub subscription invoice');
     expect(text).not.toContain('R$');
     expect(text).not.toContain('Direct Data');
     expect(text).toContain('had the car on the infraction date');
     expect(text).toContain('A payout in MyCarsHub is only a record');
-    expect(text).toContain('the masked Pix key, without the CPF');
-    expect(text).toContain('New optional services');
+    expect(text).toContain("the owner's name and the masked Pix key, without the CPF");
+    expect(text).toContain('the dates of the ongoing rental');
   });
 });
