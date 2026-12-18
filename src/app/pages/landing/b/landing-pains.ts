@@ -6,7 +6,9 @@
  * - cobrança: sai pela conta Asaas da locadora e fica marcada como paga quando o Pix cai;
  * - atraso: o painel mostra o valor em atraso e a cobrança vencida fica marcada;
  * - caução: o aluguel guarda o valor recebido e o encerramento registra a devolução;
- * - multa: é lançada no carro com o motorista escolhido (não há busca automática);
+ * - multa: a locadora liga a busca automática (3 fontes, mensal, quinzenal ou semanal, no dia que escolher)
+ *   ou usa "Buscar agora"; a multa vai para o motorista que estava com o carro na data da infração
+ *   e pode ser cobrada por Pix (a busca é paga por veículo e exige plano mensal no cartão);
  * - contrato: o modelo da locadora sai preenchido em cada aluguel;
  * - vistoria: fotos de entrega e devolução, tiradas pelo dono ou pelo motorista.
  */
@@ -43,7 +45,7 @@ export const LANDING_PAINS: readonly LandingPain[] = [
     id: 'multa',
     today: 'A multa chega semanas depois e eu tenho que descobrir quem estava com o carro.',
     feature: 'Multas',
-    after: 'O histórico do carro mostra cada aluguel. A multa fica lançada no motorista que estava com ele.',
+    after: 'O MyCarsHub busca as multas sozinho, em 3 fontes, na frequência e no dia que você escolhe, ou na hora em "Buscar agora". Cada multa vai para o motorista que estava com o carro na data e pode ser cobrada por Pix.',
   },
   {
     id: 'contrato',
