@@ -84,6 +84,8 @@ describe('fineTimeline — histórico pelo status', () => {
       'appeal:current',
       'payment:future',
     ]);
+    const step = fineTimeline({ ...BASE, paidBy: 'COMPANY', status: 'CONTESTED' }, null).find((x) => x.key === 'appeal');
+    expect(step?.label).toBe('Recorrida');
   });
 
   it('paga: tudo feito, com a data do pagamento', () => {

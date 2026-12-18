@@ -15,6 +15,7 @@ import { ApiErrorService } from '../../../services/api-error.service';
 import type { Fine } from '../../../types/fine.types';
 import type { FineAppeal } from '../../../types/fine-appeal.types';
 import { appealRequest } from './fine-appeal-sheet';
+import { FINE_APPEAL_IN_PROGRESS } from './fine-appeal-model';
 
 /**
  * FEAT-0674/0675 — Recorrer de verdade (canvas MultRedRecorrer): a folha registra e edita o
@@ -229,6 +230,15 @@ describe('FineDetail — Recorrer (FEAT-0674/0675)', () => {
     expect(q('[role="dialog"]')?.textContent).toContain('Já existe um recurso em andamento.');
   });
 
+  it('409 sem mensagem do servidor: a folha mostra o texto padrão de recurso em andamento', async () => {
+    const file = vi.fn().mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: null })));
+    const { q, click, openTopMenu } = await mount(FINE, appealsMock({ file }));
+    await openTopMenu();
+    await click('[data-menu="appeal"]');
+    await click('[data-action="confirm-appeal"]');
+    expect(q('[role="dialog"]')?.textContent).toContain(FINE_APPEAL_IN_PROGRESS);
+  });
+
   it('com recurso aguardando, o ⋮ do topo não oferece Recorrer de novo', async () => {
     const { el, openTopMenu } = await mount(CONTESTED, appealsMock());
     await openTopMenu();
@@ -269,7 +279,7 @@ describe('FineDetail — Recorrer (FEAT-0674/0675)', () => {
     expect(q('[data-appeal-menu="result"]')).toBeNull();
   });
 
-  it('deferido com cobrança aberta: avisa para cancelar em Cobranças, com o link', async () => {
+  it('deferido com cobrança aberta: avisa para cancelar em Ajustes, com o link', async () => {
     const fine: Fine = {
       ...CONTESTED,
       status: 'CANCELED',
@@ -277,7 +287,7 @@ describe('FineDetail — Recorrer (FEAT-0674/0675)', () => {
       driverChargeAttention: { chargeId: 'adj-9', status: 'PENDING' },
     };
     const { q } = await mount(fine, appealsMock());
-    expect(q('[data-charge-notice]')?.textContent).toContain('A cobrança ao motorista continua aberta; cancele em Cobranças.');
+    expect(q('[data-charge-notice]')?.textContent).toContain('A cobrança ao motorista continua aberta; cancele em Ajustes.');
     expect(q('[data-link="attention-charge"]')?.getAttribute('href')).toBe('/ajustes/adj-9');
   });
 
@@ -289,7 +299,7 @@ describe('FineDetail — Recorrer (FEAT-0674/0675)', () => {
       driverChargeAttention: { chargeId: 'adj-9', status: 'PAID' },
     };
     const { q } = await mount(fine, appealsMock());
-    expect(q('[data-charge-notice]')?.textContent).toContain('O motorista já pagou esta multa; avalie o estorno em Cobranças.');
+    expect(q('[data-charge-notice]')?.textContent).toContain('O motorista já pagou esta multa; avalie o estorno em Ajustes.');
   });
 
   it('excluir: pede confirmação antes; cancelar não chama o servidor, confirmar chama', async () => {

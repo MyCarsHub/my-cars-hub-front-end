@@ -115,7 +115,7 @@ export function fineTimeline(fine: Fine, driverName: string | null): FineTimelin
       key: 'appeal',
       done: false,
       when: '',
-      label: 'Em recurso',
+      label: 'Recorrida',
       detail: 'Aguardando a resposta do órgão',
     });
   }

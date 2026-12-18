@@ -71,7 +71,7 @@ export function appealChargeNotice(fine: Fine): AppealChargeNotice | null {
     chargeId: a.chargeId,
     text:
       a.status === CHARGE_PAID
-        ? 'O motorista já pagou esta multa; avalie o estorno em Cobranças.'
-        : 'A cobrança ao motorista continua aberta; cancele em Cobranças.',
+        ? 'O motorista já pagou esta multa; avalie o estorno em Ajustes.'
+        : 'A cobrança ao motorista continua aberta; cancele em Ajustes.',
   };
 }
