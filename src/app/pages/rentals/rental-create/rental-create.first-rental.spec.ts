@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
-import { EMPTY, Observable, of } from 'rxjs';
+import { EMPTY, Observable, of, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,6 +13,7 @@ import { RentalService } from '../rental.service';
 import { AsaasIntegrationService } from '../../company-settings/integrations/asaas-integration.service';
 import { ContractTemplateService } from '../../company-settings/contract-template/contract-template-service';
 import { faltamLabel } from './cards/first-rental';
+import { BOTTOM_SHEET_LEAVE_MS } from '../../../components/core/bottom-sheet/bottom-sheet';
 import { joinPt, missingLicenseParts } from './cards/before-start';
 
 /**
@@ -219,6 +221,59 @@ describe('RentalCreate — 1º aluguel e "Antes de começar"', () => {
       expect(byId('before-start-cnh')?.textContent).toContain('Feito');
       expect(byId('before-start-resolve-cnh')).toBeNull();
       expect(el().querySelector('#rc-c1')).not.toBeNull();
+    });
+
+    async function openSheetAndFill(): Promise<void> {
+      pickDriver('drv-1');
+      await render();
+      byId('before-start-resolve-cnh')!.click();
+      await render();
+      const number = byId('cnh-number') as HTMLInputElement;
+      number.value = 'AB12CD34EF5';
+      number.dispatchEvent(new Event('input'));
+      const expiry = byId('cnh-expiry') as HTMLInputElement;
+      expiry.value = '2031-05-10';
+      expiry.dispatchEvent(new Event('input'));
+      await render();
+    }
+
+    it('PUT recusado: o aviso aparece, a folha fica aberta e a linha não vira "Feito"', async () => {
+      update = vi.fn((): Observable<unknown> => throwError(() => new HttpErrorResponse({ status: 500 })));
+      await mount();
+      await openSheetAndFill();
+      byId('cnh-save')!.click();
+      await render();
+      expect(update).toHaveBeenCalledTimes(1);
+      expect(byId('cnh-sheet')!.textContent).toContain('Não foi possível salvar a CNH.');
+      expect(byId('before-start-cnh')?.textContent).not.toContain('Feito');
+      expect(byId('before-start-resolve-cnh')).not.toBeNull();
+    });
+
+    it('"Cancelar": a folha fecha, nada é enviado e a linha continua com "Resolver"', async () => {
+      await mount();
+      await openSheetAndFill();
+      byId('cnh-cancel')!.click();
+      await new Promise((r) => setTimeout(r, BOTTOM_SHEET_LEAVE_MS + 50));
+      await render();
+      expect(byId('cnh-sheet')).toBeNull();
+      expect(update).not.toHaveBeenCalled();
+      expect(byId('before-start-resolve-cnh')).not.toBeNull();
+    });
+
+    it('GET do motorista falhou: "Salvar CNH" desligado e "Tentar de novo" carrega de novo', async () => {
+      getOne = vi.fn((): Observable<unknown> => throwError(() => new HttpErrorResponse({ status: 500 })));
+      await mount();
+      pickDriver('drv-1');
+      await render();
+      byId('before-start-resolve-cnh')!.click();
+      await render();
+      expect((byId('cnh-save') as HTMLButtonElement).disabled).toBe(true);
+      getOne.mockImplementation(() => of(STORED));
+      byId('cnh-retry')!.click();
+      await render();
+      expect(getOne).toHaveBeenCalledTimes(2);
+      expect(byId('cnh-retry')).toBeNull();
+      expect((byId('cnh-save') as HTMLButtonElement).disabled).toBe(false);
     });
 
     it('CNH incompleta na folha: nada é enviado', async () => {

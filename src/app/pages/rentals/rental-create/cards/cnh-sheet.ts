@@ -49,6 +49,12 @@ const INPUT =
         @if (error(); as message) {
           <app-alert-banner variant="error" [message]="message" />
         }
+        @if (loadFailed()) {
+          <button type="button" (click)="load()" data-testid="cnh-retry"
+            class="min-h-11 self-start rounded-xl px-4 text-base font-semibold text-primary-700 dark:text-primary-400 hover:bg-surface-muted">
+            Tentar de novo
+          </button>
+        }
         <app-form-field label="Número da CNH" controlId="rc-cnh-number" [required]="true"
           [control]="form.controls.licenseNumber" [messages]="numberMessages">
           <input appFieldControl type="text" maxlength="11" autocapitalize="characters" autocomplete="off"
@@ -65,7 +71,7 @@ const INPUT =
               }
             </select>
           </app-form-field>
-          <app-form-field label="Validade" controlId="rc-cnh-expiry" [required]="true"
+          <app-form-field label="Vencimento" controlId="rc-cnh-expiry" [required]="true"
             [control]="form.controls.licenseExpiry" [messages]="requiredMessages">
             <input appFieldControl type="date" formControlName="licenseExpiry" [class]="inputClass" data-testid="cnh-expiry" />
           </app-form-field>
@@ -76,7 +82,7 @@ const INPUT =
           class="min-h-12 w-full lg:w-auto rounded-xl px-5 text-base font-semibold text-fg-muted hover:bg-surface-muted">
           Cancelar
         </button>
-        <button type="button" (click)="save()" [disabled]="saving() || loading()" data-testid="cnh-save"
+        <button type="button" (click)="save()" [disabled]="saving() || loading() || loadFailed()" data-testid="cnh-save"
           class="min-h-12 w-full lg:w-auto rounded-xl bg-primary-500 px-6 text-base font-semibold text-white
                  hover:bg-primary-600 disabled:opacity-60 disabled:cursor-not-allowed">
           {{ saving() ? 'Salvando…' : 'Salvar CNH' }}
@@ -107,6 +113,8 @@ export class RcCnhSheet implements OnInit {
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** `GET /drivers/:id` failed: "Salvar CNH" stays off until "Tentar de novo" loads the driver. */
+  protected readonly loadFailed = signal(false);
   private driver: DriverResponse | null = null;
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
@@ -116,6 +124,13 @@ export class RcCnhSheet implements OnInit {
   });
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  protected load(): void {
+    this.loading.set(true);
+    this.loadFailed.set(false);
+    this.error.set(null);
     this.drivers
       .getOne(this.driverId())
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -132,7 +147,8 @@ export class RcCnhSheet implements OnInit {
         error: (err: unknown) => {
           this.apiErrors.claim(err);
           this.loading.set(false);
-          this.error.set('Não foi possível carregar o motorista. Feche e tente de novo.');
+          this.loadFailed.set(true);
+          this.error.set('Não foi possível carregar o motorista.');
         },
       });
   }
