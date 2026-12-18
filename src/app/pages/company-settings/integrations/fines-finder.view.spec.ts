@@ -14,21 +14,21 @@ import {
 const plain = (s: string) => s.replace(/\s/g, ' ');
 
 describe('fines-finder.view (FEAT-0678)', () => {
-  it('linha do cartão: ativo, o plano em minúscula e a próxima data do servidor', () => {
+  it('linha do cartão: o plano e a próxima data do servidor (o "Ativa" fica no chip)', () => {
     const s = lookupSettings({ dayOfMonth: 2, nextRunDate: '2027-01-02' });
-    expect(finderScheduleLine(s, null)).toBe('Ativo · busca mensal, todo dia 2 · próxima 02/01');
+    expect(finderScheduleLine(s, null)).toBe('Busca mensal, todo dia 2 · próxima 02/01');
   });
 
   it('sem a data da configuração, usa a passada do job no uso', () => {
     const line = finderScheduleLine(lookupSettings(), lookupUsage({ nextPassAt: '2027-01-02' }));
-    expect(line).toBe('Ativo · busca mensal · próxima 02/01');
+    expect(line).toBe('Busca mensal · próxima 02/01');
   });
 
-  it('desligado: chip "Desligado" e "Sem busca automática"', () => {
+  it('sem frequência: chip "Sem busca automática" e nenhuma próxima, nem a do uso', () => {
     const s = lookupSettings({ frequency: 'NONE', effectiveFrequency: 'NONE' });
-    expect(finderChip(s)).toBe('Desligado');
-    expect(finderScheduleLine(s, lookupUsage())).toBe('Sem busca automática');
-    expect(finderChip(lookupSettings())).toBe('Ativo');
+    expect(finderChip(s)).toBe('Sem busca automática');
+    expect(finderScheduleLine(s, lookupUsage({ nextPassAt: '2026-12-19' }))).toBe('');
+    expect(finderChip(lookupSettings())).toBe('Ativa');
   });
 
   it('plurais e mês por nome', () => {

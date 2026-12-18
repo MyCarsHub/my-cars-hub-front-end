@@ -397,7 +397,7 @@ describe('IntegrationsHub — Buscador de multas', () => {
     expect(card.getAttribute('href')).toBe('/configuracoes/integracoes/buscador-de-multas');
     expect(card.classList).toContain('paint');
     expect(card.classList).toContain('gr');
-    expect(plain(q(el, 'hub-fines-chip')?.textContent)).toBe('Ativo');
+    expect(plain(q(el, 'hub-fines-chip')?.textContent)).toBe('Ativa');
     expect(card.textContent).not.toContain('Abrir');
     expect(card.querySelector('.act .chev')).not.toBeNull();
     // O nome do link vem do conteúdo (chip e números), como no cartão do Asaas.
@@ -406,7 +406,7 @@ describe('IntegrationsHub — Buscador de multas', () => {
 
   it('números do mês vindos do servidor: multas, consultas e gasto de limite', () => {
     const el = render();
-    expect(plain(q(el, 'hub-fines-line')?.textContent)).toBe('Ativo · busca mensal, todo dia 2 · próxima 02/01');
+    expect(plain(q(el, 'hub-fines-line')?.textContent)).toBe('Busca mensal, todo dia 2 · próxima 02/01');
     expect(plain(q(el, 'hub-fines-count')?.textContent)).toBe('7 multas em dezembro');
     expect(q(el, 'hub-fines')?.textContent).toContain('29 consultas');
     expect(plain(q(el, 'hub-fines-spend')?.textContent)).toBe('Gasto R$ 14,50 de R$ 50,00');
@@ -417,11 +417,11 @@ describe('IntegrationsHub — Buscador de multas', () => {
     for (const word of ['Direct Data', 'RENAINF', 'Senatran', 'Detran']) expect(text).not.toContain(word);
   });
 
-  it('desligado pelo dono: cartão neutro, chip "Desligado"', () => {
+  it('sem frequência: cartão neutro, chip "Sem busca automática"', () => {
     finesSettings = () => of(lookupSettings({ frequency: 'NONE', effectiveFrequency: 'NONE' }));
     const el = render();
     expect(q(el, 'hub-fines')?.classList).not.toContain('paint');
-    expect(plain(q(el, 'hub-fines-chip')?.textContent)).toBe('Desligado');
+    expect(plain(q(el, 'hub-fines-chip')?.textContent)).toBe('Sem busca automática');
   });
 
   it('sem o uso do mês: o cartão segue, sem números', () => {

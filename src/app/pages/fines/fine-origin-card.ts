@@ -3,6 +3,7 @@ import { PageCard } from '../../components/core/page-card/page-card';
 import { FineLinkedFields } from '../../types/fine.types';
 import {
   dateTimeLabel,
+  fineAgency,
   fineProviderBase,
   fineSourceLabel,
   fullDate,
@@ -36,8 +37,8 @@ export type FineOriginInput = FineLinkedFields & { readonly createdDate: string 
             <dd class="text-[15px] font-medium text-fg tabular-nums">{{ foundAt() }}</dd>
           </div>
           <div class="flex flex-col gap-1">
-            <dt class="text-[13px] text-fg-subtle">Órgão</dt>
-            <dd class="text-[15px] font-medium text-fg">{{ fine().issuingAgency || '—' }}</dd>
+            <dt class="text-[13px] text-fg-subtle" data-fine-agency-label>{{ agency().label }}</dt>
+            <dd class="text-[15px] font-medium text-fg" data-fine-agency>{{ agency().value }}</dd>
           </div>
           <div class="flex flex-col gap-1">
             <dt class="text-[13px] text-fg-subtle">Situação no órgão</dt>
@@ -69,6 +70,11 @@ export class FineOriginCard {
     const base = fineProviderBase(this.fine().source);
     const day = fullDate(this.fine().createdDate);
     return base ? `${day} · ${base}` : day;
+  });
+  /** Só o código do órgão: o rótulo diz que é código, para ninguém ler como nome. */
+  protected readonly agency = computed(() => {
+    const a = fineAgency(this.fine().issuingAgency);
+    return { label: a?.kind === 'code' ? 'Órgão (código)' : 'Órgão', value: a?.text ?? '—' };
   });
   protected readonly syncedAt = computed(() => dateTimeLabel(this.fine().lastSyncedAt));
 }

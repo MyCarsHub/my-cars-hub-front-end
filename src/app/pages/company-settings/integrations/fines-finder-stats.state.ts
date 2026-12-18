@@ -27,6 +27,9 @@ export type CardState<T> =
 /** `undefined` = lendo; `null` = falhou. */
 type Read<T> = T | null | undefined;
 
+/** Uma página das últimas buscas como chegou (`null` = falhou), com o número pedido. */
+type PageRead = { readonly page: number; readonly h: FineLookupHistoryPage | null };
+
 function stateOf<T, V>(read: Read<T>, isEmpty: (t: T) => boolean, view: (t: T) => V): CardState<V> {
   if (read === undefined) return { kind: 'loading' };
   if (read === null) return { kind: 'error' };
@@ -46,9 +49,14 @@ export class FinesFinderStatsState {
   readonly period = signal<FineLookupStatsPeriod>('MONTH');
   readonly stats = signal<Read<FineLookupStats>>(undefined);
   private readonly history = signal<Read<FineLookupHistoryPage>>(undefined);
+  /** "Ver mais" lendo a próxima página; as linhas já lidas ficam na tela. */
+  readonly loadingMore = signal(false);
+  /** A última página pedida pelo "Ver mais" falhou: o botão segue para tentar de novo. */
+  readonly moreFailed = signal(false);
 
   private readonly statsRequests = new Subject<FineLookupStatsPeriod>();
-  private readonly historyRequests = new Subject<void>();
+  /** O número da página: 0 recomeça a lista, as outras somam no fim. */
+  private readonly historyRequests = new Subject<number>();
 
   readonly details = computed(() => {
     const s = this.stats();
@@ -67,6 +75,12 @@ export class FinesFinderStatsState {
     ),
   );
 
+  /** Ainda há buscas no servidor além das lidas (o `total` vem com cada página). */
+  readonly hasMore = computed(() => {
+    const h = this.history();
+    return !!h && h.content.length < h.total;
+  });
+
   constructor() {
     this.statsRequests
       .pipe(
@@ -79,18 +93,46 @@ export class FinesFinderStatsState {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((s) => this.stats.set(s));
-    // Uma leitura por vez: "Tentar de novo" cancela a anterior, a resposta velha não sobrescreve.
+    // Uma leitura por vez: "Tentar de novo" cancela a anterior (e um "Ver mais" em curso), a
+    // resposta velha não sobrescreve.
     this.historyRequests
       .pipe(
-        switchMap(() =>
-          this.service.history(0, HISTORY_PAGE_SIZE).pipe(
-            map((h): FineLookupHistoryPage | null => h),
-            catchError(() => of(null)),
+        switchMap((page) =>
+          this.service.history(page, HISTORY_PAGE_SIZE).pipe(
+            map((h): PageRead => ({ page, h })),
+            catchError(() => of<PageRead>({ page, h: null })),
           ),
         ),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((h) => this.history.set(h));
+      .subscribe(({ page, h }) => (page === 0 ? this.history.set(h) : this.appendPage(h)));
+  }
+
+  /** Próxima página: as linhas novas vão para o fim; a falha não apaga as que já estão. */
+  loadMore(): void {
+    const h = this.history();
+    if (!h || this.loadingMore() || !this.hasMore()) return;
+    this.loadingMore.set(true);
+    this.moreFailed.set(false);
+    this.historyRequests.next(Math.ceil(h.content.length / HISTORY_PAGE_SIZE));
+  }
+
+  private appendPage(next: FineLookupHistoryPage | null): void {
+    this.loadingMore.set(false);
+    if (!next) {
+      this.moreFailed.set(true);
+      return;
+    }
+    // Página vazia antes do total: o servidor não tem mais nada, o botão some.
+    this.history.update((h) =>
+      h
+        ? {
+            ...next,
+            content: [...h.content, ...next.content],
+            total: next.content.length > 0 ? next.total : h.content.length,
+          }
+        : next,
+    );
   }
 
   load(): void {
@@ -111,6 +153,8 @@ export class FinesFinderStatsState {
 
   loadHistory(): void {
     this.history.set(undefined);
-    this.historyRequests.next();
+    this.loadingMore.set(false);
+    this.moreFailed.set(false);
+    this.historyRequests.next(0);
   }
 }

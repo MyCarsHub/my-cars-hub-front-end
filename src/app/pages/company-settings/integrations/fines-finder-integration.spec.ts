@@ -110,10 +110,10 @@ describe('FinesFinderIntegration', () => {
 
   const q = (el: HTMLElement, id: string) => el.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 
-  it('título, chip "Ativo" e volta para as Integrações', () => {
+  it('título, chip "Ativa" e volta para as Integrações', () => {
     const el = render();
     expect(el.textContent).toContain('Buscador de multas');
-    expect(plain(q(el, 'finder-chip')?.textContent)).toBe('Ativo');
+    expect(plain(q(el, 'finder-chip')?.textContent)).toBe('Ativa');
     const back = el.querySelector<HTMLAnchorElement>('a[href="/configuracoes/integracoes"]');
     expect(back).not.toBeNull();
   });
@@ -270,10 +270,10 @@ describe('FinesFinderIntegration', () => {
     expect(el.querySelector('app-fine-lookup-sheet')).not.toBeNull();
   });
 
-  it('desligado pelo dono: chip "Desligado", sem próxima data', () => {
-    get = () => of(lookupSettings({ frequency: 'NONE', effectiveFrequency: 'NONE' }));
+  it('sem frequência: chip "Sem busca automática", sem próxima data (o mesmo do cartão de Multas)', () => {
+    get = () => of(lookupSettings({ frequency: 'NONE', effectiveFrequency: 'NONE', nextRunDate: null }));
     const el = render();
-    expect(plain(q(el, 'finder-chip')?.textContent)).toBe('Desligado');
+    expect(plain(q(el, 'finder-chip')?.textContent)).toBe('Sem busca automática');
     expect(q(el, 'finder-next')).toBeNull();
   });
 
