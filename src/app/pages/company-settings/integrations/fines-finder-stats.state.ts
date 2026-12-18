@@ -4,6 +4,7 @@ import { Subject, catchError, map, of, switchMap } from 'rxjs';
 
 import { FineLookupService } from '../../../services/fine-lookup.service';
 import type {
+  FineLookupHistoryItem,
   FineLookupHistoryPage,
   FineLookupStats,
   FineLookupStatsPeriod,
@@ -29,6 +30,11 @@ type Read<T> = T | null | undefined;
 
 /** Uma página das últimas buscas como chegou (`null` = falhou), com o número pedido. */
 type PageRead = { readonly page: number; readonly h: FineLookupHistoryPage | null };
+
+/** A avulsa pelo `runId`; a passada automática é uma por dia. */
+function historyIdentity(item: FineLookupHistoryItem): string {
+  return item.runId ?? `${item.kind}-${item.day}`;
+}
 
 function stateOf<T, V>(read: Read<T>, isEmpty: (t: T) => boolean, view: (t: T) => V): CardState<V> {
   if (read === undefined) return { kind: 'loading' };
@@ -123,16 +129,19 @@ export class FinesFinderStatsState {
       this.moreFailed.set(true);
       return;
     }
-    // Página vazia antes do total: o servidor não tem mais nada, o botão some.
-    this.history.update((h) =>
-      h
-        ? {
-            ...next,
-            content: [...h.content, ...next.content],
-            total: next.content.length > 0 ? next.total : h.content.length,
-          }
-        : next,
-    );
+    // Página vazia antes do total: o servidor não tem mais nada, o botão some. A página vem por
+    // posição: uma busca nova entre as páginas empurra a última linha para a seguinte, então a
+    // linha que já está na tela não entra de novo.
+    this.history.update((h) => {
+      if (!h) return next;
+      const seen = new Set(h.content.map(historyIdentity));
+      const fresh = next.content.filter((i) => !seen.has(historyIdentity(i)));
+      return {
+        ...next,
+        content: [...h.content, ...fresh],
+        total: next.content.length > 0 ? next.total : h.content.length,
+      };
+    });
   }
 
   load(): void {

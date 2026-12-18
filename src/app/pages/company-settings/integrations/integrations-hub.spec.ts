@@ -422,6 +422,7 @@ describe('IntegrationsHub — Buscador de multas', () => {
     const el = render();
     expect(q(el, 'hub-fines')?.classList).not.toContain('paint');
     expect(plain(q(el, 'hub-fines-chip')?.textContent)).toBe('Sem busca automática');
+    expect(q(el, 'hub-fines-line')).toBeNull();
   });
 
   it('sem o uso do mês: o cartão segue, sem números', () => {

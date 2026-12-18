@@ -133,6 +133,16 @@ describe('FinesFinderStatsState — Ver mais', () => {
     expect(st.loadingMore()).toBe(false);
   });
 
+  it('busca nova entre as páginas: a linha empurrada para a página seguinte não aparece duas vezes', () => {
+    const { fixture, rows, more } = render();
+    // Uma busca nova entrou no topo: a página 1 começa pela última linha já mostrada (run-9).
+    reply = () => of({ ...page(1, 14, 0), content: [item(9), item(10), item(11), item(12), item(13)] });
+    more()?.click();
+    fixture.detectChanges();
+    expect(rows()).toBe(14);
+    expect(more()).toBeNull();
+  });
+
   it('página vazia antes do total: o botão some', () => {
     const { fixture, more } = render();
     reply = (p) => of(page(p, 13, 0));

@@ -17,7 +17,7 @@ export const FINES_FINDER_NAME = 'Buscador de multas';
 
 /** Ativo = alguma busca automática valendo (a que o job aplica, não só a escolhida). */
 export function finderActive(settings: FineLookupSettings): boolean {
-  return settings.effectiveFrequency !== 'NONE';
+  return fineLookupStatus(settings, null).on;
 }
 
 /** "Ativa" / "Sem busca automática": o mesmo chip do cartão da página Multas (`fineLookupStatus`). */
