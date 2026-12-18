@@ -59,10 +59,17 @@ describe('LandingPainsComponent', () => {
     expect(segment('Com o MyCarsHub').getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('nenhuma resposta promete busca automática de multa nem aviso por WhatsApp', () => {
+  it('nenhuma resposta promete aviso por WhatsApp nem cita preço', () => {
     for (const pain of LANDING_PAINS) {
-      expect(pain.after.toLowerCase()).not.toContain('automátic');
       expect(pain.after).not.toContain('WhatsApp');
+      expect(pain.after).not.toContain('R$');
     }
+  });
+
+  it('a dor da multa anuncia a busca automática, o Buscar agora e a cobrança por Pix', () => {
+    const multa = LANDING_PAINS.find((p) => p.id === 'multa');
+    expect(multa?.after).toContain('sozinho');
+    expect(multa?.after).toContain('Buscar agora');
+    expect(multa?.after).toContain('Pix');
   });
 });

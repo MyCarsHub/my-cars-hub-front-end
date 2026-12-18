@@ -35,7 +35,7 @@ export class LandingProblemComponent {
   readonly ourItems = [
     'Contratos, carros e motoristas num lugar só',
     'Cobranças via Asaas/Stripe com status por webhook',
-    'Multas vinculadas ao motorista certo',
+    'Busca automática de multas, no motorista certo',
     'Manutenções com alerta antecipado',
     'Multi-empresa em um login só',
   ];

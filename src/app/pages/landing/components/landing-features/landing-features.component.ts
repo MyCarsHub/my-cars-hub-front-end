@@ -44,7 +44,7 @@ export class LandingFeaturesComponent {
     },
     {
       title: 'Volta pro motorista certo.',
-      description: 'Multa vinculada ao contrato. Manutenções agendadas com alerta automático.',
+      description: 'Busca automática de multas, cobrada do motorista da data da infração. Manutenções agendadas com alerta automático.',
       viz: 'rows',
       rows: [
         { label: 'AIT 5829-G', status: 'A cobrar', badgeClass: 'bg-paper-2 text-ink border border-rule-strong' },
