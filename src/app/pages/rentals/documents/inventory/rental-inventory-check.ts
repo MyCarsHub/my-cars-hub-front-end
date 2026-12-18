@@ -52,7 +52,7 @@ const ALLOWED: Readonly<Record<InventoryCheckKind, readonly RentalStatus[]>> = {
   imports: [AlertBanner, InventoryStepper, RentalInventoryMissing],
   template: `
     <section class="flex flex-col gap-3 pt-5" [attr.aria-labelledby]="'inv-check-' + kind()" data-inventory-check>
-      <div class="flex flex-col gap-4 rounded-2xl bg-canvas p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex min-w-0 items-start gap-3">
           <span class="inline-grid size-11 shrink-0 place-items-center rounded-full" [class]="badge().cls" aria-hidden="true" [attr.data-inventory-check-badge]="badge().key">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path [attr.d]="badge().path" /></svg>
@@ -68,7 +68,7 @@ const ALLOWED: Readonly<Record<InventoryCheckKind, readonly RentalStatus[]>> = {
           <button type="button" data-inventory-check-open (click)="open()" [disabled]="loading() || !!loadError()"
             class="press inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold
                    disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
-            [class]="confirmedAt() ? 'bg-surface text-fg' : 'bg-primary-500 hover:bg-primary-600 text-white'">
+            [class]="confirmedAt() ? 'bg-canvas text-fg' : 'bg-primary-500 hover:bg-primary-600 text-white'">
             {{ confirmedAt() ? 'Conferir de novo' : 'Conferir agora' }}
           </button>
         }
@@ -88,6 +88,7 @@ const ALLOWED: Readonly<Record<InventoryCheckKind, readonly RentalStatus[]>> = {
         [source]="kind()"
         [saving]="saving()"
         [saveError]="saveError()"
+        [vehicleId]="vehicleId()"
         (confirmed)="confirm($event)"
         (closed)="editing.set(false)"
       />

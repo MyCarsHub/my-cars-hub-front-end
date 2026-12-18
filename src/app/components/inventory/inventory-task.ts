@@ -33,6 +33,24 @@ function what(items: readonly VehicleInventoryItem[], draft: InventoryDraft): st
   return list.length === 1 ? `${v} ${names(list)}` : `${v} ${list.length} itens: ${names(list)}`;
 }
 
+/** O item já tem tarefa aberta em Anotações: algum título aberto cita «nome». */
+export function hasOpenTask(item: VehicleInventoryItem, openTitles: readonly string[]): boolean {
+  const quoted = `«${item.name}»`;
+  return openTitles.some((t) => t.includes(quoted));
+}
+
+/** «Já existe uma tarefa aberta em Anotações para «Macaco».»; `null` quando nenhum item tem. */
+export function openTaskLine(
+  items: readonly VehicleInventoryItem[],
+  draft: InventoryDraft,
+  openTitles: readonly string[],
+): string | null {
+  const covered = attentionItems(items, draft).filter((i) => hasOpenTask(i, openTitles));
+  if (covered.length === 0) return null;
+  const head = covered.length > 1 ? 'Já existem tarefas abertas' : 'Já existe uma tarefa aberta';
+  return `${head} em Anotações para ${names(covered)}.`;
+}
+
 /** Texto da caixinha do resumo; `null` quando nada precisa de atenção. */
 export function restockTaskLabel(
   items: readonly VehicleInventoryItem[],

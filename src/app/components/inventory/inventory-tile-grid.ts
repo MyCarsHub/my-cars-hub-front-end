@@ -38,14 +38,14 @@ interface GroupView {
   imports: [NgTemplateOutlet, StatusChip, InventoryIcon],
   host: { class: '@container block min-w-0' },
   template: `
-    <div class="flex flex-col gap-5 @2xl:grid @2xl:grid-cols-[repeat(auto-fill,minmax(156px,1fr))] @2xl:gap-3">
+    <div class="flex flex-col gap-5 @2xl:grid @2xl:grid-cols-[repeat(auto-fill,minmax(156px,1fr))]" [class]="surface() === 'card' ? '@2xl:gap-3' : '@2xl:gap-x-4 @2xl:gap-y-6'">
       @for (g of groups(); track g.state) {
         <div role="group" class="flex flex-col gap-2 @2xl:contents" [attr.aria-label]="g.label" [attr.data-tile-group]="g.state">
           <p class="m-0 flex items-baseline justify-between px-1 text-[13px] font-semibold text-fg-muted @2xl:hidden" aria-hidden="true">
             <span>{{ g.label }}</span>
             <span class="font-medium text-fg-subtle tabular-nums">{{ g.tiles.length }}</span>
           </p>
-          <ul class="m-0 grid list-none grid-cols-2 gap-3 p-0 @2xl:contents">
+          <ul class="m-0 grid list-none grid-cols-2 p-0 @2xl:contents" [class]="surface() === 'card' ? 'gap-3' : 'gap-x-4 gap-y-5'">
             @for (t of g.tiles; track t.itemId) {
               <li class="min-w-0 enter-up" [style.--stagger-i]="t.i" data-inventory-tile [attr.data-item]="t.itemId" [attr.data-state]="t.state">
                 @if (interactive()) {
@@ -63,7 +63,7 @@ interface GroupView {
           </ul>
         </div>
       } @empty {
-        <p class="m-0 rounded-2xl px-4 py-6 text-center text-[15px] text-fg-subtle @2xl:col-span-full" [class]="surface() === 'card' ? 'bg-surface' : 'bg-canvas'" data-tile-empty>
+        <p class="m-0 rounded-2xl px-4 py-6 text-center text-[15px] text-fg-subtle @2xl:col-span-full" [class]="surface() === 'card' ? 'bg-surface' : 'px-1'" data-tile-empty>
           Nenhum item neste filtro.
         </p>
       }
@@ -73,7 +73,7 @@ interface GroupView {
       <span class="flex items-start justify-between gap-2 text-fg-soft" aria-hidden="true">
         <app-inventory-icon [code]="t.code" [name]="t.name" [size]="24" />
         @if (t.quantity) {
-          <span class="inline-flex h-6 items-center rounded-lg bg-canvas px-2 text-xs font-bold text-fg-soft tabular-nums" data-tile-qty>{{ t.quantity }}×</span>
+          <span [class]="qtyClass()" data-tile-qty>{{ t.quantity }}×</span>
         }
       </span>
       <span class="min-h-9 text-sm font-semibold leading-snug text-fg [overflow-wrap:anywhere] [text-wrap:balance] line-clamp-2" aria-hidden="true">{{ t.name }}</span>
@@ -96,16 +96,25 @@ export class InventoryTileGrid {
   readonly filter = input<InventoryTileFilter>('ALL');
   /** Toque abre a conferência naquele item. Desligado: só leitura (vendido, proprietário). */
   readonly interactive = input(false);
-  /** `card`: a grade está sobre a página (ladrilho cartão). `inset`: já dentro de um cartão. */
-  readonly surface = input<'card' | 'inset'>('card');
+  /**
+   * `card`: a grade está sobre a página (ladrilho cartão). `plain`: já dentro de um cartão, sem
+   * fundo próprio (só dois tons): os itens se separam pelo espaço.
+   */
+  readonly surface = input<'card' | 'plain'>('card');
 
   readonly opened = output<string>();
 
   protected readonly tileClass = computed(
     () =>
-      'flex h-full w-full min-w-0 flex-col gap-3 rounded-2xl p-4 text-left text-fg ' +
+      'flex h-full w-full min-w-0 flex-col rounded-2xl text-left text-fg ' +
       'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 ' +
-      (this.surface() === 'card' ? 'bg-surface' : 'bg-canvas'),
+      (this.surface() === 'card' ? 'gap-3 bg-surface p-4' : 'gap-2 px-1 py-1'),
+  );
+  /** O selo «4×» tem fundo só no ladrilho cartão; dentro de cartão é só o texto. */
+  protected readonly qtyClass = computed(
+    () =>
+      'inline-flex h-6 items-center text-xs font-bold text-fg-soft tabular-nums ' +
+      (this.surface() === 'card' ? 'rounded-lg bg-canvas px-2' : ''),
   );
 
   protected readonly groups = computed<GroupView[]>(() => {

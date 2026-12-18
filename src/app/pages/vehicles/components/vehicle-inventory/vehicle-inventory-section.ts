@@ -31,7 +31,7 @@ import {
   lastCheckLine,
   vehicleTiles,
 } from '../../../../utils/inventory-board';
-import { InventoryDraft, inventoryLines } from '../../../../utils/inventory-view';
+import { inventoryLines } from '../../../../utils/inventory-view';
 import { VehicleInventoryHistory } from './vehicle-inventory-history';
 import { VehicleInventoryPhotos } from './vehicle-inventory-photos';
 
@@ -110,8 +110,8 @@ const SAVED = 'Inventário atualizado.';
             </div>
             <div class="flex gap-2 @2xl:shrink-0">
               @if (!locked()) {
-                <button type="button" (click)="openAll()" data-inventory-edit
-                  class="press inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-primary-500 px-5 text-[15px] font-semibold text-white
+                <button type="button" (click)="openAll()" data-inventory-edit [disabled]="saving()"
+                  class="press disabled:opacity-60 inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-primary-500 px-5 text-[15px] font-semibold text-white
                          hover:bg-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 @2xl:h-11 @2xl:flex-none @2xl:text-sm">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M3.5 5.5l1.5 1.5l2.5 -2.5M3.5 11.5l1.5 1.5l2.5 -2.5M3.5 17.5l1.5 1.5l2.5 -2.5M11 6h9M11 12h9M11 18h9" />
@@ -154,8 +154,9 @@ const SAVED = 'Inventário atualizado.';
         [saving]="saving()"
         [saveError]="saveError()"
         [vehicleLabel]="vehicleLabel()"
+        [vehicleId]="vehicleId()"
         (confirmed)="save($event)"
-        (closed)="onDismiss($event)"
+        (closed)="onDismiss()"
         (photoAdd)="photos.add($event)"
         (photoRemove)="photos.remove($event)"
         (photoUndo)="photos.undo()"
@@ -175,6 +176,9 @@ export class VehicleInventorySection {
   private readonly destroyRef = inject(DestroyRef);
   protected readonly photos = inject(VehicleInventoryPhotos);
   private loadSub: Subscription | null = null;
+  private saveSub: Subscription | null = null;
+  /** Cada leitura ou gravação ganha um número: só a resposta da mais recente vale. */
+  private seq = 0;
 
   readonly vehicleId = input.required<string>();
   /** Carro vendido: só leitura. */
@@ -220,13 +224,17 @@ export class VehicleInventorySection {
   protected load(): void {
     this.loading.set(true);
     this.loadError.set(false);
-    // Trocou de carro no meio da leitura: a resposta velha não pode sobrescrever a nova.
+    // Trocou de carro no meio da leitura ou da gravação: a resposta velha não sobrescreve a nova.
     this.loadSub?.unsubscribe();
+    this.saveSub?.unsubscribe();
+    this.saving.set(false);
+    const seq = ++this.seq;
     this.loadSub = this.api
       .vehicle(this.vehicleId())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (inv) => {
+          if (seq !== this.seq) return;
           this.inventory.set(inv);
           this.loading.set(false);
         },
@@ -249,6 +257,8 @@ export class VehicleInventorySection {
   }
 
   private open(startAt: string | null): void {
+    // Uma gravação ainda no ar: abrir de novo partiria de um estado que vai mudar.
+    if (this.saving()) return;
     this.startAt.set(startAt);
     this.saveError.set(null);
     this.photos.reset();
@@ -257,31 +267,33 @@ export class VehicleInventorySection {
 
   protected save(result: InventoryStepperResult): void {
     if (this.saving()) return;
+    const vehicleId = this.vehicleId();
     const items = inventoryLines(this.activeItems(), result.draft, true);
-    const task = () => {
-      if (result.createTask) this.tasks.create(result.taskItems, result.draft, this.vehicleId(), 'MANUAL', SAVED);
-      else this.notify.success(SAVED);
-    };
     if (items.length === 0) {
       this.photos.commit(true);
       this.editing.set(false);
-      if (result.createTask) task();
+      // Nada mudou no inventário: o aviso é só o da tarefa, quando ela foi pedida.
+      if (result.createTask) this.tasks.create(result.taskItems, result.draft, vehicleId, 'MANUAL', '');
       return;
     }
     this.saving.set(true);
     this.saveError.set(null);
-    this.api
-      .update(this.vehicleId(), { source: 'MANUAL', rentalId: null, inspectionId: null, items })
+    const seq = ++this.seq;
+    this.saveSub = this.api
+      .update(vehicleId, { source: 'MANUAL', rentalId: null, inspectionId: null, items })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (inv) => {
+          if (seq !== this.seq || vehicleId !== this.vehicleId()) return;
           this.inventory.set(inv);
           this.saving.set(false);
           this.photos.commit(true);
           this.editing.set(false);
-          task();
+          if (result.createTask) this.tasks.create(result.taskItems, result.draft, vehicleId, 'MANUAL', SAVED);
+          else this.notify.success(SAVED);
         },
         error: (err: unknown) => {
+          if (seq !== this.seq) return;
           this.apiErrors.claim(err);
           this.saving.set(false);
           this.saveError.set(this.apiErrors.messageFor(err, 'Não foi possível salvar o inventário.'));
@@ -290,28 +302,12 @@ export class VehicleInventorySection {
   }
 
   /**
-   * Fechou sem concluir (X, Esc, fundo): o que já foi conferido não se perde, grava em
-   * segundo plano e avisa por toast.
+   * Cancelar, X, Esc ou fundo: o que foi marcado é descartado (só Concluir/Salvar grava). As
+   * fotos já subiram na hora; a remoção que esperava o «Desfazer» é confirmada agora.
    */
-  protected onDismiss(draft: InventoryDraft): void {
+  protected onDismiss(): void {
     this.photos.commit(true);
     this.editing.set(false);
-    if (this.saving()) return;
-    const items = inventoryLines(this.activeItems(), draft, true);
-    if (items.length === 0) return;
-    this.api
-      .update(this.vehicleId(), { source: 'MANUAL', rentalId: null, inspectionId: null, items })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (inv) => {
-          this.inventory.set(inv);
-          this.notify.success(SAVED);
-        },
-        error: (err: unknown) => {
-          this.apiErrors.claim(err);
-          this.notify.error(this.apiErrors.messageFor(err, 'Não foi possível salvar o inventário.'));
-        },
-      });
   }
 
   private patchItem(itemId: string, fn: (i: VehicleInventoryItem) => VehicleInventoryItem): void {

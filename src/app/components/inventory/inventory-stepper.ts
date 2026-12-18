@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   OnInit,
   computed,
@@ -11,6 +12,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { InventorySource, VehicleInventoryItem } from '../../types/inventory.types';
 import {
@@ -24,7 +26,8 @@ import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
 import { InventoryPhotoAdd, InventoryPhotoRemove } from './inventory-photo-rules';
 import { InventoryStepItem } from './inventory-step-item';
 import { InventoryStepSummary } from './inventory-step-summary';
-import { restockTaskLabel } from './inventory-task';
+import { hasOpenTask, openTaskLine, restockTaskLabel } from './inventory-task';
+import { InventoryTaskCreator } from './inventory-task-creator';
 import { InventoryTaskToggle } from './inventory-task-toggle';
 
 export interface InventoryStepperResult {
@@ -47,8 +50,9 @@ const BTN_PRIMARY =
 /**
  * «Conferir agora» (canvas InvConferir): um item por vez, com o progresso «3/10» no topo,
  * Voltar/Próximo embaixo e, no fim, «Revisar e concluir». Aberto a partir de um ladrilho
- * (`startAt`), confere só aquele item. Não grava: devolve o rascunho em `confirmed` (concluir)
- * ou em `closed` (X, Esc ou fundo) e quem usa decide.
+ * (`startAt`), confere só aquele item. Não grava: devolve o rascunho em `confirmed` (Concluir ou
+ * Salvar). Cancelar, X, Esc e fundo descartam o que foi marcado e só avisam em `closed`; as fotos
+ * são a exceção, porque sobem na hora.
  */
 @Component({
   selector: 'app-inventory-stepper',
@@ -132,13 +136,19 @@ const BTN_PRIMARY =
           @if (saveError(); as message) {
             <app-alert-banner variant="error" [message]="message" />
           }
+          @if (openTaskNote(); as note) {
+            <p class="m-0 flex items-start gap-2 text-[13px] leading-snug text-fg-subtle [text-wrap:pretty]" data-inventory-task-open>
+              <svg class="mt-px shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3l8 -8M20 12v6a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h9" /></svg>
+              {{ note }}
+            </p>
+          }
           @if (taskLabel(); as label) {
             <app-inventory-task-toggle [label]="label" [hint]="taskHint()" [checked]="createTask()"
               [disabled]="saving()" (checkedChange)="taskChoice.set($event)" />
           }
           <div class="flex gap-3">
             @if (single()) {
-              <button type="button" [class]="secondary" [disabled]="saving()" (click)="close()">Cancelar</button>
+              <button type="button" [class]="secondary" data-inventory-cancel [disabled]="saving()" (click)="close()">Cancelar</button>
               <button type="button" [class]="primary" data-inventory-save [disabled]="saving()" (click)="finish()">
                 {{ saving() ? 'Salvando…' : 'Salvar' }}
               </button>
@@ -168,7 +178,7 @@ export class InventoryStepper implements OnInit {
 
   readonly items = input.required<readonly VehicleInventoryItem[]>();
   readonly title = input('Conferir inventário');
-  /** De onde vem a conferência: muda o fechar (manual guarda) e se pular vale. */
+  /** De onde vem a conferência: no aluguel (entrega/devolução) todo item precisa de estado. */
   readonly source = input<InventorySource>('MANUAL');
   /** Item do ladrilho tocado: confere só ele. */
   readonly startAt = input<string | null>(null);
@@ -180,13 +190,20 @@ export class InventoryStepper implements OnInit {
   readonly saveError = input<string | null>(null);
   /** «Onix · QWE-1234», para dizer a que carro a tarefa fica vinculada. */
   readonly vehicleLabel = input<string | null>(null);
+  /** Com o carro, lê as tarefas abertas dele e não oferece repetir «Repor «Macaco»». */
+  readonly vehicleId = input<string | null>(null);
 
   readonly confirmed = output<InventoryStepperResult>();
-  /** Fechou sem concluir (X, Esc, fundo), com o rascunho de agora. */
-  readonly closed = output<InventoryDraft>();
+  /** Fechou sem concluir (Cancelar, X, Esc, fundo): o que foi marcado é descartado. */
+  readonly closed = output<void>();
   readonly photoAdd = output<InventoryPhotoAdd>();
   readonly photoRemove = output<InventoryPhotoRemove>();
   readonly photoUndo = output<string>();
+
+  private readonly tasks = inject(InventoryTaskCreator);
+  private readonly destroyRef = inject(DestroyRef);
+  /** Títulos das tarefas abertas do carro (vazio até ler, ou sem carro). */
+  private readonly openTitles = signal<readonly string[]>([]);
 
   protected readonly draft = signal<InventoryDraft>({});
   protected readonly index = signal(0);
@@ -221,16 +238,24 @@ export class InventoryStepper implements OnInit {
   protected readonly dirty = computed(() => inventoryLines(this.items(), this.draft(), true).length > 0);
   protected readonly closeLabel = computed(() => {
     if (this.requireAll()) return 'Fechar sem confirmar';
-    return this.dirty() ? 'Fechar e salvar o que já foi conferido' : 'Fechar';
+    return this.dirty() ? 'Fechar sem salvar' : 'Fechar';
   });
-  /** A caixinha só aparece onde se conclui: no resumo ou no item único. */
-  private readonly taskScope = computed(() =>
+  /** Onde se conclui (no resumo ou no item único) a caixinha da tarefa aparece. */
+  private readonly concluding = computed(() => this.single() || this.onSummary());
+  private readonly scope = computed(() =>
     this.single() ? this.items().filter((i) => i.itemId === this.startAt()) : this.items(),
   );
-  protected readonly taskLabel = computed(() => {
-    if (!this.single() && !this.onSummary()) return null;
-    return restockTaskLabel(this.taskScope(), this.draft());
+  /** Itens que a tarefa pode cobrir: os que já têm tarefa aberta ficam de fora. */
+  private readonly taskScope = computed(() => {
+    const titles = this.openTitles();
+    return this.scope().filter((i) => !hasOpenTask(i, titles));
   });
+  protected readonly taskLabel = computed(() =>
+    this.concluding() ? restockTaskLabel(this.taskScope(), this.draft()) : null,
+  );
+  protected readonly openTaskNote = computed(() =>
+    this.concluding() ? openTaskLine(this.scope(), this.draft(), this.openTitles()) : null,
+  );
   /**
    * Marcada por padrão só quando esta conferência mudou algum item para faltando ou avariado:
    * um item que já estava faltando não gera tarefa nova a cada conferência.
@@ -249,6 +274,13 @@ export class InventoryStepper implements OnInit {
 
   ngOnInit(): void {
     this.draft.set(draftFromItems(this.items()));
+    const vehicleId = this.vehicleId();
+    if (vehicleId) {
+      this.tasks
+        .openTitles(vehicleId)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((titles) => this.openTitles.set(titles));
+    }
     const start = this.startAt();
     if (start !== null) this.index.set(Math.max(0, this.items().findIndex((i) => i.itemId === start)));
   }
@@ -295,6 +327,6 @@ export class InventoryStepper implements OnInit {
   }
 
   protected onSheetClosed(): void {
-    this.closed.emit(this.draft());
+    this.closed.emit();
   }
 }

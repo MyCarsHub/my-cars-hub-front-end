@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { inventoryIconKey } from './inventory-icon';
-import { restockTask, restockTaskLabel } from './inventory-task';
+import { hasOpenTask, openTaskLine, restockTask, restockTaskLabel } from './inventory-task';
 import { invItem } from './inventory.testing';
 
 describe('tarefa de repor (Anotações)', () => {
@@ -41,6 +41,19 @@ describe('tarefa de repor (Anotações)', () => {
       'Criar uma tarefa em Anotações para repor ou consertar 2 itens: «Macaco» e «Tapetes»',
     );
     expect(restockTask(items, draft, 'v1', 'MANUAL')!.body).toContain('• Tapetes: avariado. rasgado');
+  });
+
+  it('tarefa aberta que já cita o item: reconhece e avisa em vez de oferecer outra', () => {
+    const draft = {
+      a: { status: 'MISSING' as const, quantity: 0, note: '' },
+      b: { status: 'MISSING' as const, quantity: 0, note: '' },
+      c: ok,
+    };
+    const titles = ['Repor ou consertar 2 itens: «Estepe» e «Tapetes»', 'Revisar freio'];
+    expect(hasOpenTask(items[0], titles)).toBe(true);
+    expect(hasOpenTask(items[1], titles)).toBe(false);
+    expect(openTaskLine(items, draft, titles)).toBe('Já existe uma tarefa aberta em Anotações para «Estepe».');
+    expect(openTaskLine(items, draft, [])).toBeNull();
   });
 
   it('ícone: o código manda; sem código, a palavra do nome; senão a caixa', () => {

@@ -121,16 +121,83 @@ describe('VehicleInventorySection', () => {
     expect(success).toHaveBeenCalledWith('Inventário atualizado. Tarefa criada em Anotações.');
   });
 
-  it('fechar no X com algo conferido grava em segundo plano', async () => {
+  it('X e Cancelar descartam: nada é gravado e a próxima conferência parte do estado salvo', async () => {
     const { fixture, host, click } = mount();
     await click('[data-inventory-edit]');
     await click('[data-choice="DAMAGED"]');
+    expect(host.querySelector('[data-inventory-close]')!.getAttribute('aria-label')).toBe('Fechar sem salvar');
     await click('[data-inventory-close]');
     await leave();
     fixture.detectChanges();
+    expect(host.querySelector('app-inventory-stepper')).toBeNull();
+
+    await click('[data-inventory-tile][data-item="i1"] button');
+    await click('[data-choice="MISSING"]');
+    await click('[data-inventory-cancel]');
+    await leave();
+    fixture.detectChanges();
+    expect(host.querySelector('app-inventory-stepper')).toBeNull();
+    http.expectNone((r) => r.method === 'PUT');
+    http.expectNone((r) => r.method === 'POST');
+    expect(success).not.toHaveBeenCalled();
+    expect(words(host.querySelector('[data-inventory-tile][data-item="i1"]')!)).toBe('Estepe Presente');
+  });
+
+  it('Concluir duas vezes seguidas grava uma vez só; enquanto grava, Conferir agora fica travado', async () => {
+    const { fixture, host, click } = mount();
+    await click('[data-inventory-tile][data-item="i3"] button');
+    await click('[data-choice="PRESENT"]');
+    const save = host.querySelector('[data-inventory-save]') as HTMLButtonElement;
+    save.click();
+    save.click();
+    fixture.detectChanges();
     const req = http.expectOne((r) => r.method === 'PUT');
-    expect(req.request.body.items).toEqual([{ itemId: 'i1', status: 'DAMAGED', quantity: 1, note: null }]);
-    req.flush(invOf([invItem({ status: 'DAMAGED' })]));
+    expect((host.querySelector('[data-inventory-edit]') as HTMLButtonElement).disabled).toBe(true);
+    req.flush(invOf([invItem(), invItem({ itemId: 'i3', name: 'Tag de pedágio' })]));
+    fixture.detectChanges();
+    expect((host.querySelector('[data-inventory-edit]') as HTMLButtonElement).disabled).toBe(false);
+    expect(success).toHaveBeenCalledTimes(1);
+  });
+
+  it('nada mudou no inventário, só a tarefa: o aviso fala só da tarefa', async () => {
+    const { fixture, host, click } = mount();
+    await click('[data-inventory-tile][data-item="i2"] button');
+    // Macaco já estava faltando: a caixinha vem desmarcada; marca para criar.
+    (host.querySelector('[data-inventory-task-input]') as HTMLInputElement).click();
+    fixture.detectChanges();
+    await click('[data-inventory-save]');
+    http.expectNone((r) => r.method === 'PUT');
+    http.expectOne(`${API}/notes`).flush({});
+    expect(success).toHaveBeenCalledWith('Tarefa criada em Anotações.');
+  });
+
+  it('a tarefa em Anotações falha depois de gravar: avisa que o inventário foi salvo', async () => {
+    const { fixture, host, click } = mount();
+    await click('[data-inventory-tile][data-item="i1"] button');
+    await click('[data-choice="MISSING"]');
+    await click('[data-inventory-save]');
+    http.expectOne((r) => r.method === 'PUT').flush(invOf([invItem({ status: 'MISSING', quantity: 0 })]));
+    fixture.detectChanges();
+    http.expectOne(`${API}/notes`).flush({ message: 'falhou' }, { status: 500, statusText: 'Server Error' });
+    expect(error).toHaveBeenCalledWith('O inventário foi salvo, mas a tarefa não foi criada em Anotações.');
+    expect(success).not.toHaveBeenCalled();
+  });
+
+  it('já existe tarefa aberta para repor o item: não oferece outra', async () => {
+    const { fixture, host, click } = mount();
+    await click('[data-inventory-tile][data-item="i1"] button');
+    const list = http.expectOne((r) => r.method === 'GET' && r.url === `${API}/notes`);
+    expect(list.request.params.get('linkId')).toBe('v1');
+    expect(list.request.params.get('status')).toBe('OPEN');
+    list.flush({ content: [{ title: 'Repor «Estepe»' }], page: 0, size: 100, total: 1 });
+    await click('[data-choice="MISSING"]');
+    expect(host.querySelector('[data-inventory-task]')).toBeNull();
+    expect(host.querySelector('[data-inventory-task-open]')!.textContent).toContain(
+      'Já existe uma tarefa aberta em Anotações para «Estepe».',
+    );
+    await click('[data-inventory-save]');
+    http.expectOne((r) => r.method === 'PUT').flush(invOf([invItem({ status: 'MISSING', quantity: 0 })]));
+    http.expectNone((r) => r.method === 'POST' && r.url === `${API}/notes`);
     expect(success).toHaveBeenCalledWith('Inventário atualizado.');
   });
 

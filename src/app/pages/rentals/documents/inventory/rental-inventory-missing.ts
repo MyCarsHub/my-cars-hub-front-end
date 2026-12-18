@@ -31,16 +31,16 @@ function chipClassFor(change: InventoryChange): string {
           <!-- Quem conferiu e quando já está na linha de cima («Confirmados em … por …»). -->
           <h3 id="inv-missing-title" class="m-0 px-1 text-[13px] font-semibold text-fg-muted">Faltando na devolução</h3>
           @if (problems().length === 0) {
-            <p class="m-0 flex items-center gap-3 rounded-2xl bg-canvas p-4 text-[15px] text-fg" data-inventory-complete>
+            <p class="m-0 flex items-center gap-3 px-1 text-[15px] text-fg" data-inventory-complete>
               <span class="inline-grid size-8 shrink-0 place-items-center rounded-full bg-success-100 text-success-900" aria-hidden="true">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5l10 -10" /></svg>
               </span>
               Todos os itens voltaram como saíram.
             </p>
           } @else {
-            <ul class="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2">
+            <ul class="m-0 grid list-none grid-cols-1 gap-x-6 gap-y-5 px-1 py-0 sm:grid-cols-2">
               @for (p of problems(); track p.itemId) {
-                <li class="flex min-w-0 flex-col gap-3 rounded-2xl bg-canvas p-4 enter-up" [style.--stagger-i]="$index" data-inventory-problem>
+                <li class="flex min-w-0 flex-col gap-2 enter-up" [style.--stagger-i]="$index" data-inventory-problem>
                   <span class="flex items-start justify-between gap-3">
                     <span class="flex min-w-0 items-center gap-3">
                       <span class="text-fg-soft"><app-inventory-icon [name]="p.itemName" [size]="22" /></span>

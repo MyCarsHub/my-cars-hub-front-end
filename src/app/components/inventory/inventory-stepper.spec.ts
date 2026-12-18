@@ -1,8 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { InventoryDraft } from '../../utils/inventory-view';
 import { InventoryStepper, InventoryStepperResult } from './inventory-stepper';
 import { invItem, words } from './inventory.testing';
 
@@ -11,7 +11,7 @@ const leave = () => new Promise((r) => setTimeout(r, 400));
 
 describe('InventoryStepper (conferir um item por vez)', () => {
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient()] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
   });
 
   async function mount(startAt: string | null = null) {
@@ -23,9 +23,9 @@ describe('InventoryStepper (conferir um item por vez)', () => {
     ]);
     fixture.componentRef.setInput('startAt', startAt);
     const confirmed: InventoryStepperResult[] = [];
-    const closed: InventoryDraft[] = [];
+    const closed: number[] = [];
     fixture.componentInstance.confirmed.subscribe((r) => confirmed.push(r));
-    fixture.componentInstance.closed.subscribe((d) => closed.push(d));
+    fixture.componentInstance.closed.subscribe(() => closed.push(1));
     fixture.detectChanges();
     await flush();
     fixture.detectChanges();
@@ -86,13 +86,27 @@ describe('InventoryStepper (conferir um item por vez)', () => {
     expect(confirmed[0].draft['b'].status).toBe('MISSING');
   });
 
-  it('fechar devolve o rascunho de agora', async () => {
-    const { fixture, tap, closed } = await mount('a');
+  it('Voltar e Próximo mantêm a escolha feita no item', async () => {
+    const { q, tap } = await mount();
+    await tap('[data-inventory-next]');
     await tap('[data-choice="DAMAGED"]');
-    await tap('[data-inventory-close]');
+    await tap('[data-inventory-next]');
+    await tap('[data-inventory-back]');
+    expect(q('app-inventory-step-item h2')!.textContent).toContain('Macaco');
+    expect(q('[data-choice="DAMAGED"]')!.getAttribute('aria-checked')).toBe('true');
+    await tap('[data-inventory-back]');
+    await tap('[data-inventory-next]');
+    expect(q('[data-choice="DAMAGED"]')!.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('fechar descarta: avisa em closed e não confirma nada', async () => {
+    const { fixture, q, tap, closed, confirmed } = await mount('a');
+    await tap('[data-choice="DAMAGED"]');
+    expect(q('[data-inventory-close]')!.getAttribute('aria-label')).toBe('Fechar sem salvar');
+    await tap('[data-inventory-cancel]');
     await leave();
     fixture.detectChanges();
     expect(closed.length).toBe(1);
-    expect(closed[0]['a'].status).toBe('DAMAGED');
+    expect(confirmed.length).toBe(0);
   });
 });

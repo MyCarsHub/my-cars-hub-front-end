@@ -56,13 +56,13 @@ import { countTiles, inventoryDay, ownerTiles } from '../../utils/inventory-boar
             <button type="button" class="ml-1 min-h-11 underline font-semibold" (click)="load()">Tentar de novo</button>
           </p>
         } @else if (items().length === 0) {
-          <p class="m-0 rounded-2xl bg-canvas p-4 text-sm text-fg-soft">A locadora ainda não conferiu os itens deste carro.</p>
+          <p class="m-0 px-1 text-sm text-fg-soft">A locadora ainda não conferiu os itens deste carro.</p>
         } @else {
           <p class="m-0 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-1 text-[13px] text-fg-subtle" data-owner-inventory-head>
             <span class="font-semibold text-fg-soft tabular-nums">{{ counts().checked }} de {{ counts().total }} conferidos</span>
             @if (lastLine(); as last) { <span class="tabular-nums">{{ last }}</span> }
           </p>
-          <app-inventory-tile-grid [tiles]="tiles()" surface="inset" />
+          <app-inventory-tile-grid [tiles]="tiles()" surface="plain" />
         }
       </div>
     }
