@@ -114,6 +114,16 @@
                 </div>
               </div>
             }
+            @if (sourcesCost(); as cost) {
+              <div class="flex items-center justify-between gap-3" data-sources-cost>
+                <span class="text-[0.9375rem] font-semibold text-fg">Custo das fontes</span>
+                <b
+                  class="w-36 pr-4 text-right text-base font-semibold tabular-nums text-fg"
+                  data-sources-cost-value
+                  >{{ cost }}</b
+                >
+              </div>
+            }
           </section>
 
           <section class="bg-surface rounded-2xl p-4 lg:p-6" aria-label="Margem" data-margin>
@@ -187,8 +197,11 @@
                 <h3 class="text-base font-semibold leading-snug text-fg">
                   Novo preço:
                   <em class="not-italic text-primary-500" data-preview-unit>{{ v.unit }}</em> por
-                  consulta, vale a partir do próximo mês
+                  consulta, vale a partir de <span data-preview-from>{{ v.from }}</span>
                 </h3>
+                <p class="text-[0.8125rem] text-fg-muted" data-preview-notice>
+                  As locadoras serão avisadas com 30 dias.
+                </p>
                 <div class="flex justify-between gap-3 text-[0.8125rem] text-fg-muted">
                   <span>{{ v.exampleLabel }}</span><b
                     class="font-semibold text-fg tabular-nums"
@@ -282,6 +295,7 @@
   <app-fines-pricing-confirm-sheet
     [lines]="confirmLines()"
     [unitText]="previewView()?.unit ?? null"
+    [fromText]="previewView()?.from ?? null"
     [unitChange]="previewView()?.unitChange ?? null"
     [busy]="saving()"
     (confirmed)="confirmSave()"

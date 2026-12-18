@@ -15,6 +15,7 @@ export function pricing(p: Partial<FineLookupPricing> = {}): FineLookupPricing {
       { code: 'ESTADUAL', label: 'Estadual', costCents: 190, enabled: true },
       { code: 'RADAR', label: 'Radar', costCents: 36, enabled: true },
     ],
+    sourcesCostCents: 436,
     unitCents: 536,
     scheduled: null,
     ...p,
@@ -28,7 +29,7 @@ export function preview(
   return {
     proposed: {
       ...pricing(),
-      effectiveFrom: '2027-01-01',
+      effectiveFrom: '2027-02-01',
       marginCents: unitCents - 436,
       unitCents,
     },

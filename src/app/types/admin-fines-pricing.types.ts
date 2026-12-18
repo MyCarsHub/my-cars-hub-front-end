@@ -18,10 +18,15 @@ export interface FineLookupPricingVersion {
   readonly effectiveFrom: string;
   readonly marginCents: number;
   readonly sources: readonly FineLookupPricingSource[];
+  /** Soma do custo das fontes ligadas (o preço sem a margem), somada no servidor. */
+  readonly sourcesCostCents: number;
   readonly unitCents: number;
 }
 
-/** `GET /admin/finance/fines-lookup-pricing`. */
+/**
+ * `GET` e `PUT /admin/finance/fines-lookup-pricing`. Depois do `PUT`, `scheduled.effectiveFrom` diz
+ * quando a mudança vale: o dia 1 do primeiro mês depois do aviso de 30 dias às locadoras.
+ */
 export interface FineLookupPricing extends FineLookupPricingVersion {
   readonly scheduled: FineLookupPricingVersion | null;
 }
@@ -91,4 +96,15 @@ export interface ProviderBalance {
 export interface ProviderBalanceTopupRequest {
   readonly amountCents: number;
   readonly note: string | null;
+}
+
+/** `POST /admin/finance/directd-balance/topups/preview`: valor da recarga em centavos (> 0). */
+export interface ProviderBalanceTopupPreviewRequest {
+  readonly amountCents: number;
+}
+
+/** Prévia sem gravar: o saldo estimado de agora e o que ficaria com a recarga (centavos). */
+export interface ProviderBalanceTopupPreview {
+  readonly balanceBeforeCents: number;
+  readonly balanceAfterCents: number;
 }

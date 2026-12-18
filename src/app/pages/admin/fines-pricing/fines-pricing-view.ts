@@ -173,9 +173,28 @@ export function instantDay(iso: string | null): string | null {
   return Number.isNaN(d.getTime()) ? null : DAY.format(d);
 }
 
+/** Termos de Uso: mudança de preço com 30 dias de aviso (o servidor escolhe a data e avisa). */
+export const NOTICE_LINE = 'as locadoras serão avisadas com 30 dias';
+
+/** `yyyy-MM-dd` → `dd/mm/aaaa`, sem `Date`: o aviso pode empurrar a data para o outro ano. */
+export function dayMonthYear(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-');
+  return year && month && day ? `${day}/${month}/${year}` : isoDate;
+}
+
 export function scheduledText(pricing: FineLookupPricing): string | null {
   const s = pricing.scheduled;
-  return s ? `Agendado para ${dayMonth(s.effectiveFrom)}: ${brl(s.unitCents)} por consulta` : null;
+  return s
+    ? `Agendado para ${dayMonthYear(s.effectiveFrom)}: ${brl(s.unitCents)} por consulta · ${NOTICE_LINE}`
+    : null;
+}
+
+/** Aviso depois do salvar, com a data que o servidor devolveu no `PUT`. */
+export function savedText(pricing: FineLookupPricing): string {
+  const from = pricing.scheduled?.effectiveFrom;
+  return from
+    ? `Preços salvos. Valem a partir de ${dayMonthYear(from)}; ${NOTICE_LINE}.`
+    : `Preços salvos; ${NOTICE_LINE}.`;
 }
 
 export function frequencyWord(code: string): string {

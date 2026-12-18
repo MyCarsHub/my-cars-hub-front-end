@@ -18,11 +18,16 @@ export interface ConfirmLine {
       <div class="flex flex-col gap-6" data-confirm-body>
         <p class="text-[0.9375rem] leading-normal text-fg-body">
           @if (unitText(); as unit) {
-            O novo preço, <b class="font-semibold text-fg">{{ unit }} por consulta</b>, vale a
-            partir do próximo mês; o que já foi cobrado não muda.
+            O novo preço, <b class="font-semibold text-fg">{{ unit }} por consulta</b>,
           } @else {
-            Vale a partir do próximo mês; o que já foi cobrado não muda.
+            O novo preço
           }
+          @if (fromText(); as from) {
+            vale a partir de <b class="font-semibold text-fg">{{ from }}</b>;
+          } @else {
+            vale depois do aviso;
+          }
+          as locadoras serão avisadas com 30 dias. O que já foi cobrado não muda.
         </p>
         <ul class="flex flex-col gap-4">
           @for (line of lines(); track line.label) {
@@ -75,6 +80,8 @@ export class FinesPricingConfirmSheet {
   readonly lines = input.required<readonly ConfirmLine[]>();
   /** "R$ 5,56", vindo da prévia do servidor; `null` quando ainda não chegou. */
   readonly unitText = input<string | null>(null);
+  /** "01/02/2027": quando a mudança vale, da prévia do servidor; `null` quando ainda não chegou. */
+  readonly fromText = input<string | null>(null);
   /** "R$ 5,36 → R$ 5,56", da prévia. */
   readonly unitChange = input<string | null>(null);
   readonly busy = input(false);

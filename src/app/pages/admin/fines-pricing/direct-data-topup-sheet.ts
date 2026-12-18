@@ -16,15 +16,19 @@ import { ApiErrorService } from '../../../services/api-error.service';
 import type { ProviderBalance } from '../../../types/admin-fines-pricing.types';
 import { applyPtBrMoneyMask } from '../../../utils/ptbr-money-mask';
 import { parsePtBrMoneyCents } from '../../../utils/ptbr-number';
+import { DirectDataTopupPreview } from './direct-data-topup-preview';
 import { FinesPricingService } from './fines-pricing.service';
 
 const NOTE_MAX = 200;
 
-/** "Registrar recarga" da Direct Data: valor (texto pt-BR, máscara do app) e observação opcional. */
+/**
+ * "Registrar recarga" da Direct Data: valor (texto pt-BR, máscara do app), a simulação do saldo
+ * antes e depois (servidor) e observação opcional.
+ */
 @Component({
   selector: 'app-direct-data-topup-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, AlertBanner],
+  imports: [BottomSheet, AlertBanner, DirectDataTopupPreview],
   template: `
     <app-bottom-sheet
       title="Registrar recarga"
@@ -64,6 +68,7 @@ const NOTE_MAX = 200;
             </p>
           }
         </div>
+        <app-direct-data-topup-preview [amountCents]="cents()" />
         <div class="flex flex-col gap-1.5">
           <label for="dd-topup-note" class="text-sm font-medium text-fg-soft"
             >Observação <span class="font-normal text-fg-subtle">opcional</span></label
@@ -121,7 +126,7 @@ export class DirectDataTopupSheet {
   protected readonly touched = signal(false);
   protected readonly serverError = signal<string | null>(null);
 
-  private readonly cents = computed(() => parsePtBrMoneyCents(this.amount()).scaled);
+  protected readonly cents = computed(() => parsePtBrMoneyCents(this.amount()).scaled);
   protected readonly showError = computed(() => {
     const c = this.cents();
     return this.touched() && (c === null || c <= 0);
