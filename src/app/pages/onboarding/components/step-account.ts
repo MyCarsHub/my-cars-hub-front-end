@@ -27,6 +27,10 @@ import { cnpjValidator } from '../../../utils/validators/cnpj.validator';
 import { applyMaskedPhoneInput, maskPhone } from '../../../utils/phone-mask';
 import { SessionService } from '../../../services/session.service';
 import { StepAccountDraftStore } from './step-account-draft';
+import { OnboardingService } from '../onboarding.service';
+
+/** Where the public CNPJ prefill stands (FIX-0948, canvas OnbCnpj). */
+type CnpjLookupState = 'idle' | 'searching' | 'found' | 'notFound';
 
 const PHONE_PATTERN = /^\(?\d{2}\)?\s?9?\d{4}-?\d{4}$|^\d{10,11}$/;
 
@@ -128,6 +132,7 @@ const PHONE_PATTERN = /^\(?\d{2}\)?\s?9?\d{4}-?\d{4}$|^\d{10,11}$/;
         [required]="true"
         [control]="form.controls.companyName"
         [messages]="companyNameMessages"
+        [describedByExtra]="companyNameFromCnpj() ? 'ob-company-name-cnpj' : ''"
       >
         <input
           appFieldControl
@@ -136,9 +141,16 @@ const PHONE_PATTERN = /^\(?\d{2}\)?\s?9?\d{4}-?\d{4}$|^\d{10,11}$/;
           autocomplete="organization"
           class="w-full min-h-11 px-4 py-2.5 border rounded-lg text-base transition-shadow
                  focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          [class.bg-emerald-50]="companyNameFromCnpj()"
+          [class.dark:bg-emerald-500/15]="companyNameFromCnpj()"
           placeholder="Ex: Locadora Silva"
         />
       </app-form-field>
+      @if (companyNameFromCnpj()) {
+        <p id="ob-company-name-cnpj" class="-mt-2 text-[13px] leading-[18px] text-emerald-800 dark:text-emerald-200">
+          Preenchido pelo CNPJ
+        </p>
+      }
 
       <label
         class="flex min-h-11 items-center gap-3 px-4 py-3 rounded-lg cursor-pointer border transition-colors"
@@ -182,6 +194,15 @@ const PHONE_PATTERN = /^\(?\d{2}\)?\s?9?\d{4}-?\d{4}$|^\d{10,11}$/;
             (input)="onCnpjInput($event)"
           />
         </app-form-field>
+        <p id="ob-cnpj-lookup" class="-mt-2 text-[13px] leading-[18px] text-gray-500 dark:text-fg-subtle" aria-live="polite">
+          @switch (cnpjLookup()) {
+            @case ('searching') { Buscando o CNPJ… }
+            @case ('found') {
+              Achamos: <strong class="font-semibold text-gray-900 dark:text-fg">{{ foundName() }}</strong>{{ foundStatus() }}.
+            }
+            @case ('notFound') { Não achamos este CNPJ. Preencha o nome da empresa acima. }
+          }
+        </p>
       }
     </form>
   `,
@@ -196,6 +217,7 @@ export class StepAccount implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
   private readonly draft = new StepAccountDraftStore(inject(SessionService));
+  private readonly onboarding = inject(OnboardingService);
 
   /** Copy overrides per validator key for the `app-form-field` message resolver. */
   protected readonly nameMessages: Readonly<Record<string, string>> = {
@@ -230,6 +252,17 @@ export class StepAccount implements OnInit {
 
   protected readonly hasCnpj = signal(false);
 
+  /** Public CNPJ prefill (FIX-0948): runs on its own once the 14th valid character is typed. */
+  protected readonly cnpjLookup = signal<CnpjLookupState>('idle');
+  protected readonly foundName = signal('');
+  /** `", ativa"`, `", baixada"`… straight from Receita, lower-cased; empty when unknown. */
+  protected readonly foundStatus = signal('');
+  /** "Preenchido pelo CNPJ" stays while the company name still holds what the lookup wrote. */
+  protected readonly companyNameFromCnpj = signal(false);
+  private prefilledCompanyName = '';
+  /** Canonical CNPJ of the last lookup sent — retyping the same value costs nothing. */
+  private lookedUpCnpj = '';
+
   /** "Veio da sua conta Google." stays while the field still holds the Google name. */
   protected readonly nameFromGoogle = signal(false);
 
@@ -259,6 +292,9 @@ export class StepAccount implements OnInit {
       this.applyCnpjValidators(val.hasCnpj);
       this.hasCnpj.set(val.hasCnpj);
       this.nameFromGoogle.set(google !== '' && val.name === google);
+      this.companyNameFromCnpj.set(
+        this.prefilledCompanyName !== '' && val.hasCnpj && val.companyName === this.prefilledCompanyName,
+      );
       this.draft.write(val);
       this.emit();
     });
@@ -312,8 +348,39 @@ export class StepAccount implements OnInit {
     applyMaskedPhoneInput(event, this.form.controls.phoneNumber);
   }
 
-  /** Progressive alphanumeric CNPJ mask, caret preserved. */
+  /**
+   * Progressive alphanumeric CNPJ mask, caret preserved. At 14 valid characters the
+   * public lookup runs and fills the company name; the user can still edit it. Any
+   * failure is a quiet "Não achamos", never an error: sign-up is never blocked by it.
+   */
   protected onCnpjInput(event: Event): void {
     applyMaskedDocumentInput(event, this.form.controls.cnpj, maskCnpj);
+    const ctrl = this.form.controls.cnpj;
+    const cnpj = normalizeDocument(ctrl.value);
+    if (cnpj.length !== 14 || ctrl.invalid) {
+      this.lookedUpCnpj = '';
+      this.cnpjLookup.set('idle');
+      return;
+    }
+    if (cnpj === this.lookedUpCnpj) return;
+    this.lookedUpCnpj = cnpj;
+    this.cnpjLookup.set('searching');
+    this.onboarding
+      .lookupCnpj(cnpj)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((result) => {
+        // The user kept typing while the lookup ran: this answer is for another number.
+        if (this.lookedUpCnpj !== cnpj) return;
+        if (!result.found || !result.legalName) {
+          this.cnpjLookup.set('notFound');
+          return;
+        }
+        this.foundName.set(result.legalName);
+        this.foundStatus.set(result.status ? `, ${result.status.toLowerCase()}` : '');
+        this.cnpjLookup.set('found');
+        this.prefilledCompanyName = result.legalName;
+        this.form.controls.companyName.setValue(result.legalName);
+        this.form.controls.companyName.markAsTouched();
+      });
   }
 }

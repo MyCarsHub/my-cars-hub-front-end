@@ -2,7 +2,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { StepAccount } from './step-account';
+import { of, Subject } from 'rxjs';
+import { OnboardingService, type CnpjLookupResponse } from '../onboarding.service';
 import type { OnboardingData } from '../onboarding.types';
+
+const NOT_FOUND: CnpjLookupResponse = { found: false, legalName: null, tradeName: null, address: null, status: null };
+/** Public CNPJ lookup (FIX-0948); each test that cares re-arms it. */
+const lookupCnpj = vi.fn((_cnpj: string) => of(NOT_FOUND));
 
 /**
  * CPF é sempre STRING: um `Number('012...')` derrubaria o zero à esquerda e mandaria
@@ -30,7 +36,10 @@ describe('StepAccount — CPF no onboarding', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ imports: [StepAccount] });
+    TestBed.configureTestingModule({
+      imports: [StepAccount],
+      providers: [{ provide: OnboardingService, useValue: { lookupCnpj } }],
+    });
     fixture = TestBed.createComponent(StepAccount);
     component = fixture.componentInstance;
 
@@ -88,7 +97,10 @@ describe('StepAccount — CPF no onboarding', () => {
    */
   it('reidrata CPF e telefone COM máscara e o formulário permanece válido', () => {
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ imports: [StepAccount] });
+    TestBed.configureTestingModule({
+      imports: [StepAccount],
+      providers: [{ provide: OnboardingService, useValue: { lookupCnpj } }],
+    });
     const local = TestBed.createComponent(StepAccount);
     local.componentRef.setInput('initialData', {
       name: 'Ada Lovelace',
@@ -133,7 +145,10 @@ describe('StepAccount — backspace no CPF (FIX-0285)', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ imports: [StepAccount] });
+    TestBed.configureTestingModule({
+      imports: [StepAccount],
+      providers: [{ provide: OnboardingService, useValue: { lookupCnpj } }],
+    });
     fixture = TestBed.createComponent(StepAccount);
     fixture.componentRef.setInput('initialData', { cpf: '01234567890' });
     fixture.detectChanges();
@@ -176,7 +191,10 @@ describe('StepAccount — telefone no primeiro passo', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ imports: [StepAccount] });
+    TestBed.configureTestingModule({
+      imports: [StepAccount],
+      providers: [{ provide: OnboardingService, useValue: { lookupCnpj } }],
+    });
     fixture = TestBed.createComponent(StepAccount);
     emitted = [];
     fixture.componentInstance.formChange.subscribe((value) => emitted.push(value));
@@ -234,7 +252,10 @@ describe('StepAccount — CNPJ no onboarding', () => {
 
   function render(): void {
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ imports: [StepAccount] });
+    TestBed.configureTestingModule({
+      imports: [StepAccount],
+      providers: [{ provide: OnboardingService, useValue: { lookupCnpj } }],
+    });
     fixture = TestBed.createComponent(StepAccount);
     component = fixture.componentInstance;
     // Os outros campos já válidos: a validade emitida passa a depender só do CNPJ.
@@ -334,7 +355,10 @@ describe('StepAccount — CNPJ no onboarding', () => {
   /** Voltar reidrata com o documento cru do backend — a máscara é reaplicada. */
   it('reidrata o CNPJ COM máscara e o campo permanece válido', () => {
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ imports: [StepAccount] });
+    TestBed.configureTestingModule({
+      imports: [StepAccount],
+      providers: [{ provide: OnboardingService, useValue: { lookupCnpj } }],
+    });
     const local = TestBed.createComponent(StepAccount);
     local.componentRef.setInput('initialData', { hasCnpj: true, cnpj: '12345678000195' });
     local.detectChanges();
@@ -357,7 +381,10 @@ describe('StepAccount — uma tela, nome do Google', () => {
   function render(initialData: OnboardingData, googleName: string) {
     vi.useFakeTimers();
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ imports: [StepAccount] });
+    TestBed.configureTestingModule({
+      imports: [StepAccount],
+      providers: [{ provide: OnboardingService, useValue: { lookupCnpj } }],
+    });
     const fixture = TestBed.createComponent(StepAccount);
     fixture.componentRef.setInput('initialData', initialData);
     fixture.componentRef.setInput('googleName', googleName);
@@ -438,5 +465,109 @@ describe('StepAccount — uma tela, nome do Google', () => {
     vi.runAllTimers();
 
     expect(validity[validity.length - 1]).toBe(true);
+  });
+});
+
+describe('StepAccount — busca pública do CNPJ (FIX-0948)', () => {
+  let fixture: ComponentFixture<StepAccount>;
+  let component: StepAccount;
+  let host: HTMLElement;
+  const FOUND: CnpjLookupResponse = {
+    found: true,
+    legalName: 'LOCADORA SILVA LTDA',
+    tradeName: 'SILVA',
+    address: null,
+    status: 'ATIVA',
+  };
+
+  function type(value: string): void {
+    const input = host.querySelector('#ob-cnpj');
+    if (!(input instanceof HTMLInputElement)) throw new Error('campo de CNPJ ausente');
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
+  function lookupLine(): string {
+    return (host.querySelector('#ob-cnpj-lookup')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    lookupCnpj.mockReset();
+    lookupCnpj.mockImplementation(() => of(NOT_FOUND));
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [StepAccount],
+      providers: [{ provide: OnboardingService, useValue: { lookupCnpj } }],
+    });
+    fixture = TestBed.createComponent(StepAccount);
+    component = fixture.componentInstance;
+    host = fixture.nativeElement;
+    fixture.componentRef.setInput('initialData', VALID_REST);
+    fixture.detectChanges();
+    component.form.controls.hasCnpj.setValue(true);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('busca sozinha ao digitar o 14º caractere e preenche o nome com a dica', () => {
+    lookupCnpj.mockImplementation(() => of(FOUND));
+
+    type('12.345.678/0001-9');
+    expect(lookupCnpj).not.toHaveBeenCalled();
+
+    type('12.345.678/0001-95');
+
+    expect(lookupCnpj).toHaveBeenCalledTimes(1);
+    expect(lookupCnpj).toHaveBeenCalledWith('12345678000195');
+    expect(component.form.controls.companyName.value).toBe('LOCADORA SILVA LTDA');
+    expect(lookupLine()).toBe('Achamos: LOCADORA SILVA LTDA, ativa.');
+    expect(host.querySelector('#ob-company-name-cnpj')?.textContent?.trim()).toBe('Preenchido pelo CNPJ');
+  });
+
+  it('mostra "Buscando o CNPJ…" enquanto a busca roda', () => {
+    const pending = new Subject<CnpjLookupResponse>();
+    lookupCnpj.mockImplementation(() => pending.asObservable());
+
+    type('12.345.678/0001-95');
+    expect(lookupLine()).toBe('Buscando o CNPJ…');
+
+    pending.next(FOUND);
+    fixture.detectChanges();
+    expect(lookupLine()).toContain('Achamos:');
+  });
+
+  it('o nome preenchido continua editável e a dica some quando o usuário muda', () => {
+    lookupCnpj.mockImplementation(() => of(FOUND));
+    type('12.345.678/0001-95');
+
+    component.form.controls.companyName.setValue('Locadora do Zé');
+    fixture.detectChanges();
+
+    expect(component.form.controls.companyName.value).toBe('Locadora do Zé');
+    expect(host.querySelector('#ob-company-name-cnpj')).toBeNull();
+  });
+
+  it('quando não acha (ou a busca falha) só avisa em cinza e não mexe no nome', () => {
+    component.form.controls.companyName.setValue('Minha Locadora');
+    type('12.345.678/0001-95');
+    fixture.detectChanges();
+
+    expect(component.form.controls.companyName.value).toBe('Minha Locadora');
+    expect(lookupLine()).toBe('Não achamos este CNPJ. Preencha o nome da empresa acima.');
+    expect(host.querySelector('#ob-cnpj-lookup')?.className).not.toMatch(/red|danger/);
+  });
+
+  it('não chama a busca com dígito verificador errado nem repete o mesmo CNPJ', () => {
+    type('12.345.678/0001-96');
+    expect(lookupCnpj).not.toHaveBeenCalled();
+
+    type('12.345.678/0001-95');
+    type('12.345.678/0001-95');
+    expect(lookupCnpj).toHaveBeenCalledTimes(1);
   });
 });

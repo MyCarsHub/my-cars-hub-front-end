@@ -27,6 +27,34 @@ export interface CnpjAvailabilityResponse {
   available: boolean;
 }
 
+/** `POST /onboarding/cnpj-lookup` — public Receita data via BrasilAPI (FIX-0948). */
+export interface CnpjLookupAddress {
+  zip: string | null;
+  street: string | null;
+  number: string | null;
+  complement: string | null;
+  district: string | null;
+  city: string | null;
+  state: string | null;
+}
+
+/** `found: false` covers "unknown CNPJ" AND "lookup failed": either way the form goes on by hand. */
+export interface CnpjLookupResponse {
+  found: boolean;
+  legalName: string | null;
+  tradeName: string | null;
+  address: CnpjLookupAddress | null;
+  status: string | null;
+}
+
+const CNPJ_NOT_FOUND: CnpjLookupResponse = {
+  found: false,
+  legalName: null,
+  tradeName: null,
+  address: null,
+  status: null,
+};
+
 const API_BASE = `${environment.apiUrl}/onboarding`;
 
 const INITIAL_STATE: OnboardingState = {
@@ -208,6 +236,21 @@ export class OnboardingService {
         timeout(15000),
         tap(() => this.availableCnpjs.add(document)),
         finalize(() => this.checkingCnpj.set(false)),
+      );
+  }
+
+  /**
+   * Prefill of the CNPJ step: legal name and address from the public Receita data.
+   * NEVER errors: any failure (400, 429, timeout, network) degrades to `found: false`,
+   * so the user simply fills the form by hand. POST for the same PII reason as above.
+   */
+  lookupCnpj(cnpj: string): Observable<CnpjLookupResponse> {
+    return this.http
+      .post<CnpjLookupResponse>(`${API_BASE}/cnpj-lookup`, { cnpj: normalizeDocument(cnpj) })
+      .pipe(
+        timeout(8000),
+        map((r) => (r?.found ? r : CNPJ_NOT_FOUND)),
+        catchError(() => of(CNPJ_NOT_FOUND)),
       );
   }
 
