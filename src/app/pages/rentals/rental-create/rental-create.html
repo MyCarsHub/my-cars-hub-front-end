@@ -14,7 +14,7 @@
       <app-rc-first-path />
     }
     <!-- Prancha OnbPreflight (15/12): what the rental will need, before the cards. -->
-    <app-rc-before-start [driver]="pickedDriver()" [returnUrl]="returnUrl()" />
+    <app-rc-before-start [driver]="pickedDriver()" (cnhSaved)="cnhSaved($event)" />
 
     <app-step-progress
       label="Progresso do aluguel"

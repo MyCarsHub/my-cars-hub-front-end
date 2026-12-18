@@ -6,18 +6,18 @@ import {
   computed,
   inject,
   input,
+  output,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Params, RouterLink } from '@angular/router';
 
 import { StatusChip } from '../../../../components/core/status-chip/status-chip';
 import {
   CompanyContactGate,
   ContactReadiness,
 } from '../../../../services/company-contact-gate.service';
-import { OPEN_BLOCK_PARAM } from '../../../../types/fleet-finance.types';
-import { RETURN_PARAM, safeReturnUrl } from '../../rental-readiness';
+import { DriverResponse } from '../../../../types/driver.types';
+import { RcCnhSheet } from './cnh-sheet';
 
 /** What the card needs of the picked driver (a `DriverListItem` fits). */
 export interface BeforeStartDriver {
@@ -33,7 +33,6 @@ interface BeforeStartRow {
   readonly title: string;
   readonly text: string;
   readonly done: boolean;
-  readonly link: { readonly commands: string[]; readonly queryParams: Params } | null;
 }
 
 /** "a", "a e b", "a, b e c". */
@@ -59,14 +58,14 @@ export function missingLicenseParts(d: BeforeStartDriver): string[] {
  * (`GET /companies/me/contact-readiness`). With nothing missing the card is not drawn.
  *
  * "Resolver": the company contact opens the same notice with the quick form the create already
- * uses (`CompanyContactGate.ensureComplete`), on this screen; the CNH goes to the driver form
- * opened on the CNH block, which comes back here after saving (the draft keeps the rental).
+ * uses (`CompanyContactGate.ensureComplete`), on this screen; the CNH opens the CNH sheet
+ * (`RcCnhSheet`), also on this screen. Either way the row turns "Feito" and the rental stays.
  * The authoritative locks stay on the backend (readiness, preflight and create).
  */
 @Component({
   selector: 'app-rc-before-start',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, StatusChip],
+  imports: [StatusChip, RcCnhSheet],
   host: { class: 'block', '[class.hidden]': 'rows().length === 0' },
   template: `
     @if (rows().length > 0) {
@@ -84,12 +83,8 @@ export function missingLicenseParts(d: BeforeStartDriver): string[] {
               </span>
               @if (r.done) {
                 <app-status-chip tone="green">Feito</app-status-chip>
-              } @else if (r.link; as l) {
-                <a class="bs-go" [routerLink]="l.commands" [queryParams]="l.queryParams"
-                  [attr.aria-label]="'Resolver: ' + r.title"
-                  [attr.data-testid]="'before-start-resolve-' + r.key">Resolver</a>
               } @else {
-                <button type="button" class="bs-go" (click)="resolveContact()" [disabled]="resolving()"
+                <button type="button" class="bs-go" (click)="resolve(r.key)" [disabled]="resolving()"
                   [attr.aria-label]="'Resolver: ' + r.title"
                   [attr.data-testid]="'before-start-resolve-' + r.key">Resolver</button>
               }
@@ -97,6 +92,9 @@ export function missingLicenseParts(d: BeforeStartDriver): string[] {
           }
         </ul>
       </section>
+    }
+    @if (cnhSheet(); as d) {
+      <app-rc-cnh-sheet [driverId]="d.id" [name]="d.name" (saved)="onCnhSaved($event)" (closed)="cnhSheet.set(null)" />
     }
   `,
   styles: `
@@ -127,34 +125,36 @@ export class RcBeforeStart implements OnInit {
 
   /** The picked driver; `null` before one is picked (no CNH row then). */
   readonly driver = input<BeforeStartDriver | null>(null);
-  /** Where the driver form comes back to after saving the CNH (only `/alugueis/novo…`). */
-  readonly returnUrl = input<string>('/alugueis/novo');
+  /** The CNH was saved in the sheet: the page refreshes its driver and asks readiness again. */
+  readonly cnhSaved = output<DriverResponse>();
 
   private readonly contact = signal<ContactReadiness | null>(null);
   private readonly contactDone = signal(false);
   protected readonly resolving = signal(false);
+  /** The driver whose CNH sheet is open. */
+  protected readonly cnhSheet = signal<BeforeStartDriver | null>(null);
+  /** The driver whose CNH was saved here: the row stays as "Feito" for them. */
+  private readonly cnhDoneFor = signal<string | null>(null);
 
   private readonly cnhRow = computed<BeforeStartRow | null>(() => {
     const d = this.driver();
     if (!d) return null;
+    if (this.cnhDoneFor() === d.id) {
+      return { key: 'cnh', title: 'CNH do motorista', text: 'Salva no cadastro do motorista.', done: true };
+    }
     const parts = missingLicenseParts(d);
     if (parts.length === 0) return null;
-    const back = safeReturnUrl(this.returnUrl());
     return {
       key: 'cnh',
       title: 'CNH do motorista',
       text: `${d.name.trim() || 'O motorista'} ainda não tem ${joinPt(parts)}`,
       done: false,
-      link: {
-        commands: ['/motoristas', d.id, 'editar'],
-        queryParams: { [OPEN_BLOCK_PARAM]: 'cnh', ...(back ? { [RETURN_PARAM]: back } : {}) },
-      },
     };
   });
 
   private readonly contactRow = computed<BeforeStartRow | null>(() => {
     if (this.contactDone()) {
-      return { key: 'contact', title: 'Dados da locadora', text: 'Salvos. O contrato já pode sair.', done: true, link: null };
+      return { key: 'contact', title: 'Dados da locadora', text: 'Salvos. O contrato já pode sair.', done: true };
     }
     const r = this.contact();
     if (!r || r.complete) return null;
@@ -164,7 +164,6 @@ export class RcBeforeStart implements OnInit {
       title: 'Dados da locadora',
       text: labels.length ? `O contrato precisa de ${joinPt(labels)}` : 'O contrato precisa dos dados de contato da locadora',
       done: false,
-      link: null,
     };
   });
 
@@ -180,7 +179,17 @@ export class RcBeforeStart implements OnInit {
       .subscribe((r) => this.contact.set(r));
   }
 
-  protected resolveContact(): void {
+  protected resolve(key: BeforeStartRow['key']): void {
+    if (key === 'cnh') this.cnhSheet.set(this.driver());
+    else this.resolveContact();
+  }
+
+  protected onCnhSaved(d: DriverResponse): void {
+    this.cnhDoneFor.set(d.id);
+    this.cnhSaved.emit(d);
+  }
+
+  private resolveContact(): void {
     if (this.resolving()) return;
     this.resolving.set(true);
     this.gate

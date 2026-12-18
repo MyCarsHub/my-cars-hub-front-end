@@ -30,6 +30,17 @@ const COMPLETE: ContactReadiness = { complete: true, missing: [], fillPath: '/co
 let ativacao: string | null = null;
 let readinessAnswer: ContactReadiness = COMPLETE;
 let ensureComplete = vi.fn(() => of(true));
+const STORED = {
+  id: 'drv-1',
+  name: 'Carlos Menezes',
+  contact: { email: 'c@x.com', phone: '11987654321' },
+  status: 'AVAILABLE',
+  licenseNumber: null,
+  licenseCategory: 'B',
+  licenseExpiry: null,
+};
+let getOne = vi.fn((): Observable<unknown> => of(STORED));
+let update = vi.fn((_id: string, body: Record<string, unknown>): Observable<unknown> => of({ ...STORED, ...body }));
 
 function providers(): unknown[] {
   return [
@@ -47,7 +58,14 @@ function providers(): unknown[] {
       provide: VehiclesService,
       useValue: { list: () => of({ content: VEHICLES, page: 0, size: 500, total: 1 }), getOne: () => EMPTY },
     },
-    { provide: DriverService, useValue: { list: () => of({ content: DRIVERS, page: 0, size: 500, total: 2 }) } },
+    {
+      provide: DriverService,
+      useValue: {
+        list: () => of({ content: DRIVERS, page: 0, size: 500, total: 2 }),
+        getOne: () => getOne(),
+        update: (id: string, body: Record<string, unknown>) => update(id, body),
+      },
+    },
     {
       provide: RentalService,
       useValue: {
@@ -77,6 +95,8 @@ beforeEach(() => {
   ativacao = null;
   readinessAnswer = COMPLETE;
   ensureComplete = vi.fn(() => of(true));
+  getOne = vi.fn((): Observable<unknown> => of(STORED));
+  update = vi.fn((_id: string, body: Record<string, unknown>): Observable<unknown> => of({ ...STORED, ...body }));
 });
 
 afterEach(() => {
@@ -154,16 +174,63 @@ describe('RentalCreate — 1º aluguel e "Antes de começar"', () => {
       expect(byId('before-start')).toBeNull();
     });
 
-    it('motorista sem CNH: a linha e o "Resolver" para a CNH do motorista, voltando ao aluguel', async () => {
+    it('motorista sem CNH: a linha diz o que falta e "Resolver" abre a folha da CNH aqui, sem navegar', async () => {
       await mount();
       pickDriver('drv-1');
       await render();
       const row = byId('before-start-cnh')!;
       expect(row.textContent).toContain('CNH do motorista');
       expect(row.textContent).toContain('Carlos Menezes ainda não tem número e validade');
-      const href = byId('before-start-resolve-cnh')!.getAttribute('href') ?? '';
-      expect(href).toContain('/motoristas/drv-1/editar?abrir=cnh');
-      expect(href).toContain('voltar=');
+      const resolve = byId('before-start-resolve-cnh')!;
+      expect(resolve.tagName).toBe('BUTTON');
+      expect(resolve.getAttribute('href')).toBeNull();
+      resolve.click();
+      await render();
+      expect(byId('cnh-sheet')).not.toBeNull();
+      expect(document.body.textContent).toContain('CNH de Carlos Menezes');
+      expect(getOne).toHaveBeenCalledTimes(1);
+      // A categoria gravada já vem preenchida.
+      expect((byId('cnh-category') as HTMLSelectElement).value).toBe('B');
+    });
+
+    it('"Salvar CNH": PUT só com a CNH (e nome, contato e status gravados), a linha vira "Feito" e o aluguel fica', async () => {
+      await mount();
+      pickDriver('drv-1');
+      await render();
+      byId('before-start-resolve-cnh')!.click();
+      await render();
+      const number = byId('cnh-number') as HTMLInputElement;
+      number.value = 'ab12cd34ef5';
+      number.dispatchEvent(new Event('input'));
+      const expiry = byId('cnh-expiry') as HTMLInputElement;
+      expiry.value = '2031-05-10';
+      expiry.dispatchEvent(new Event('input'));
+      await render();
+      byId('cnh-save')!.click();
+      await render();
+      expect(update).toHaveBeenCalledWith('drv-1', {
+        name: 'Carlos Menezes',
+        contact: { email: 'c@x.com', phone: '11987654321' },
+        status: 'AVAILABLE',
+        licenseNumber: 'AB12CD34EF5',
+        licenseCategory: 'B',
+        licenseExpiry: '2031-05-10',
+      });
+      expect(byId('before-start-cnh')?.textContent).toContain('Feito');
+      expect(byId('before-start-resolve-cnh')).toBeNull();
+      expect(el().querySelector('#rc-c1')).not.toBeNull();
+    });
+
+    it('CNH incompleta na folha: nada é enviado', async () => {
+      await mount();
+      pickDriver('drv-1');
+      await render();
+      byId('before-start-resolve-cnh')!.click();
+      await render();
+      byId('cnh-save')!.click();
+      await render();
+      expect(update).not.toHaveBeenCalled();
+      expect(byId('cnh-sheet')).not.toBeNull();
     });
 
     it('dados da locadora incompletos: "Resolver" abre o aviso de contato e a linha vira "Feito"', async () => {

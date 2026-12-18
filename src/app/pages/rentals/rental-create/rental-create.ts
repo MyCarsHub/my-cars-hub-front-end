@@ -88,7 +88,7 @@ import {
 import { CreateActions } from './end/create-actions';
 import { BlockedSheet, ConfirmSheet, SheetExit } from './end/create-sheets';
 import { CreatedView } from './end/created-view';
-import { DriverListItem } from '../../../types/driver.types';
+import { DriverListItem, DriverResponse } from '../../../types/driver.types';
 import { VehicleListItem } from '../../../types/vehicle.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
 import { formatPersonName, formatPlate, formatVehicleLabel } from '../../../utils/display-format';
@@ -642,7 +642,7 @@ export class RentalCreate implements OnInit {
   protected readonly readyForRental = computed(() => this.currentMissing().length === 0);
 
   /** Where "Completar" comes back to: this page (the draft brings everything back). */
-  protected returnUrl(): string {
+  private returnUrl(): string {
     let url: string | null = null;
     try {
       url = safeReturnUrl(this.router.url);
@@ -666,6 +666,13 @@ export class RentalCreate implements OnInit {
 
   protected readonly driverWarning = computed(() => this.warningFor('DRIVER'));
   protected readonly vehicleWarning = computed(() => this.warningFor('VEHICLE'));
+
+  /** CNH saved in the before-start sheet: the picker row gets it and readiness is asked again. */
+  protected cnhSaved(d: DriverResponse): void {
+    const license = { licenseNumber: d.licenseNumber, licenseCategory: d.licenseCategory, licenseExpiry: d.licenseExpiry };
+    this.drivers.update((list) => list.map((x) => (x.id === d.id ? { ...x, ...license } : x)));
+    this.loadReadiness(this.readinessKey());
+  }
 
   private loadReadiness(key: string): void {
     const seq = ++this.readinessSeq;
