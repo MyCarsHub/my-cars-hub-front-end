@@ -5,6 +5,7 @@ import {
   DestroyRef,
   ElementRef,
   Injector,
+  AfterRenderRef,
   afterNextRender,
   computed,
   inject,
@@ -196,6 +197,7 @@ export class NoteSwipe {
   private origin = { left: 0, top: 0 };
   private dropTimer: ReturnType<typeof setTimeout> | null = null;
   private dropFrame: number | null = null;
+  private dropRender: AfterRenderRef | null = null;
 
   constructor() {
     const el = this.host.nativeElement;
@@ -382,14 +384,18 @@ export class NoteSwipe {
     const seen = { left: from.left + d.x, top: from.top + d.y };
     this.animate.set(false);
     this.phase.set('drop');
-    afterNextRender(
+    this.dropRender = afterNextRender(
       {
         read: () => {
+          this.dropRender = null;
+          // Cancelado (pointercancel, Esc) antes de renderizar: não arma pouso nenhum.
+          if (this.phase() !== 'drop') return;
           const to = this.slot();
           this.drag.set({ x: seen.left - to.left, y: seen.top - to.top });
           // Um quadro pintado com o cartão no ponto de partida; no seguinte, a transição leva a zero.
           this.nextFrame(() =>
-            this.nextFrame(() => {
+            this.phase() !== 'drop' ? undefined : this.nextFrame(() => {
+              if (this.phase() !== 'drop') return;
               this.animate.set(true);
               this.drag.set({ x: 0, y: 0 });
               this.dropTimer = setTimeout(() => {
@@ -419,6 +425,8 @@ export class NoteSwipe {
   }
 
   private clearLanding(): void {
+    this.dropRender?.destroy();
+    this.dropRender = null;
     if (this.dropTimer) clearTimeout(this.dropTimer);
     this.dropTimer = null;
     if (this.dropFrame !== null) this.doc.defaultView?.cancelAnimationFrame(this.dropFrame);

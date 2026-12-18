@@ -167,7 +167,7 @@ describe('NoteSwipe', () => {
     afterEach(() => vi.useRealTimers());
 
     function lift(): void {
-      vi.useFakeTimers();
+      if (!vi.isFakeTimers()) vi.useFakeTimers();
       inner.dispatchEvent(pointer('pointerdown', 100, 100));
       vi.advanceTimersByTime(LONG_PRESS_MS);
       TestBed.tick();
@@ -228,19 +228,100 @@ describe('NoteSwipe', () => {
       expect(host.ends).toEqual([{ x: 100, y: 300 }]);
     });
 
-    it('pointercancel ou Esc no meio do pouso: o pouso para e o cartão fica em repouso', async () => {
+    /** `requestAnimationFrame` controlado: guarda os quadros pedidos e os cancelados. */
+    function frames(): { queued: Map<number, FrameRequestCallback>; cancelled: number[]; run: () => void; restore: () => void } {
+      const queued = new Map<number, FrameRequestCallback>();
+      const cancelled: number[] = [];
+      let next = 1;
+      // Relógio falso antes dos espiões: instalado depois, ele trocaria o requestAnimationFrame.
+      vi.useFakeTimers();
+      const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb: FrameRequestCallback) => {
+        queued.set(next, cb);
+        return next++;
+      });
+      const caf = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id: number) => {
+        cancelled.push(id);
+        queued.delete(id);
+      });
+      const run = (): void => {
+        const batch = Array.from(queued.entries());
+        queued.clear();
+        for (const [, cb] of batch) cb(0);
+        TestBed.tick();
+      };
+      const restore = (): void => {
+        raf.mockRestore();
+        caf.mockRestore();
+      };
+      return { queued, cancelled, run, restore };
+    }
+
+    function dropAt300(top: { value: number }): void {
+      vi.spyOn(swipe, 'getBoundingClientRect').mockImplementation(() => rect(top.value));
       lift();
       swipe.dispatchEvent(pointer('pointermove', 100, 300));
       swipe.dispatchEvent(pointer('pointerup', 100, 300));
       expect(cmp.phase()).toBe('drop');
-      TestBed.tick();
-      swipe.dispatchEvent(pointer('pointercancel', 100, 300));
-      expect(cmp.phase()).toBe('idle');
-      await vi.advanceTimersByTimeAsync(400);
-      TestBed.tick();
-      expect(cmp.phase()).toBe('idle');
-      expect(card().style.translate).toBe('');
-      expect(host.log).toEqual(['drag']);
+    }
+
+    it('pouso em dois quadros: o cartão só começa a animar depois do segundo requestAnimationFrame', () => {
+      const f = frames();
+      try {
+        const top = { value: 200 };
+        dropAt300(top);
+        top.value = 350;
+        TestBed.tick();
+        expect(card().style.translate).toBe('0px 50px');
+        expect(card().style.transition).toBe('none');
+        expect(f.queued.size).toBe(1);
+        f.run();
+        // Primeiro quadro: o ponto de partida já pintado, ainda sem transição.
+        expect(card().style.translate).toBe('0px 50px');
+        expect(card().style.transition).toBe('none');
+        expect(f.queued.size).toBe(1);
+        f.run();
+        expect(card().style.translate).toBe('');
+        expect(card().style.transition).toContain('translate 240ms');
+      } finally {
+        f.restore();
+      }
+    });
+
+    it('pointercancel antes do render do pouso: nenhum timer nem quadro fica pendente e o pouso não começa', () => {
+      const f = frames();
+      try {
+        dropAt300({ value: 200 });
+        swipe.dispatchEvent(pointer('pointercancel', 100, 300));
+        TestBed.tick();
+        expect(cmp.phase()).toBe('idle');
+        expect(f.queued.size).toBe(0);
+        expect(vi.getTimerCount()).toBe(0);
+        expect(card().style.translate).toBe('');
+        expect(host.log).toEqual(['drag']);
+      } finally {
+        f.restore();
+      }
+    });
+
+    it('Esc entre os quadros do pouso: o quadro pedido é cancelado e nada mais roda', () => {
+      const f = frames();
+      try {
+        const top = { value: 200 };
+        dropAt300(top);
+        top.value = 350;
+        TestBed.tick();
+        const pending = Array.from(f.queued.keys());
+        expect(pending).toHaveLength(1);
+        swipe.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(cmp.phase()).toBe('idle');
+        expect(f.cancelled).toEqual(expect.arrayContaining(pending));
+        expect(f.queued.size).toBe(0);
+        expect(vi.getTimerCount()).toBe(0);
+        TestBed.tick();
+        expect(card().style.translate).toBe('');
+      } finally {
+        f.restore();
+      }
     });
 
     it('rolar antes de completar o "segurar" não levanta o cartão', () => {
