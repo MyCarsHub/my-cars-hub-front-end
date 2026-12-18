@@ -215,7 +215,8 @@ export class OnboardingNextStep {
         description: 'Com o motorista cadastrado, você já cria o aluguel.',
         cta: 'Cadastrar motorista',
         link: '/motoristas/novo',
-        query: null,
+        // `?ativacao=1`: the compact 1st-driver form (prancha OnbMotorista, 15/12).
+        query: { ativacao: '1' },
       };
     }
     if (s.rentals > 0) return null;
@@ -231,7 +232,8 @@ export class OnboardingNextStep {
       description: this.rentalSentence(s, saved),
       cta: 'Criar aluguel',
       link: '/alugueis/novo',
-      query: vehicleId || driverId ? query : null,
+      // `?ativacao=1`: the short 1st-rental mode (prancha OnbAluguelCurto, 15/12).
+      query: { ...query, ativacao: '1' },
     };
   });
 

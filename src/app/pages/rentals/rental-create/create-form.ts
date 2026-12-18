@@ -1,7 +1,7 @@
 import { FormArray, FormBuilder, FormControl, FormGroup } from '@angular/forms';
 
 import { RentalBillingFrequency, RentalLateFineType } from '../../../types/rental.types';
-import { IntervalUnit } from '../charges-flex/charges-flex';
+import { IntervalUnit, splitEvenly } from '../charges-flex/charges-flex';
 
 /**
  * O formulário do Novo aluguel em uma página. Os nomes são os do passo a passo
@@ -80,4 +80,14 @@ export type PeriodParts = FormArray<PeriodPartGroup>;
 /** "1.200,00" — o texto que os campos mascarados guardam. */
 export function centsText(cents: number): string {
   return (cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/** Partes iguais, centavos na última — só onde o valor muda (não reescreve o que já está igual). */
+export function resplit(parts: FormArray<CaucaoPartGroup> | FormArray<PeriodPartGroup>, totalCents: number): void {
+  const n = parts.length;
+  if (n < 2 || totalCents <= 0) return;
+  const amounts = splitEvenly(totalCents, n).map(centsText);
+  parts.controls.forEach((g, i) => {
+    if (g.controls.amount.value !== amounts[i]) g.controls.amount.setValue(amounts[i]);
+  });
 }

@@ -135,7 +135,7 @@ export const STEP_COPY: Record<ChecklistItem, StepCopy> = {
     hint: 'Com o motorista cadastrado, você já cria o aluguel.',
     action: 'Cadastrar motorista',
     link: '/motoristas/novo',
-    query: null,
+    query: { ativacao: '1' },
   },
   FIRST_RENTAL: {
     title: `4. ${ONBOARDING_STEPS[3]}`,
@@ -143,7 +143,7 @@ export const STEP_COPY: Record<ChecklistItem, StepCopy> = {
     hint: null,
     action: 'Criar aluguel',
     link: '/alugueis/novo',
-    query: null,
+    query: { ativacao: '1' },
   },
 };
 
