@@ -1,4 +1,4 @@
-import { NoteDto, NoteKind } from '../../types/note.types';
+import { NoteCalendarDay, NoteKind } from '../../types/note.types';
 import { KIND_ORDER, NOTE_DOT } from './note-paint';
 
 /** O que um dia tem: pendentes de cada tipo, notas de cada tipo (abertas e feitas) e feitas. */
@@ -9,28 +9,28 @@ export interface DayKinds {
 }
 
 /**
- * Agrupa as notas do mês por dia de vencimento. É a amostra que pinta o calendário e os
- * quadradinhos da semana: o `/notes/calendar` só conta pendentes e feitas, sem o tipo.
+ * Tipos de cada dia, das contagens do `/notes/calendar` (`byKind`): o mês inteiro, não uma amostra.
+ * Dia sem `byKind` (resposta antiga) fica de fora e ganha o ponto neutro.
  */
-export function groupByDay(notes: readonly NoteDto[]): Map<string, DayKinds> {
-  const out = new Map<string, { open: Record<NoteKind, number>; all: Record<NoteKind, number>; done: number }>();
-  for (const n of notes) {
-    if (!n.dueDate) continue;
-    let day = out.get(n.dueDate);
-    if (!day) {
-      day = { open: { TASK: 0, NOTE: 0, COMPLAINT: 0 }, all: { TASK: 0, NOTE: 0, COMPLAINT: 0 }, done: 0 };
-      out.set(n.dueDate, day);
-    }
-    day.all[n.kind]++;
-    if (n.status === 'DONE') day.done++;
-    else day.open[n.kind]++;
+export function dayKinds(days: readonly NoteCalendarDay[]): Map<string, DayKinds> {
+  const out = new Map<string, DayKinds>();
+  for (const d of days) {
+    const k = d.byKind;
+    if (!k) continue;
+    const open = { TASK: k.TASK?.open ?? 0, NOTE: k.NOTE?.open ?? 0, COMPLAINT: k.COMPLAINT?.open ?? 0 };
+    const all = {
+      TASK: open.TASK + (k.TASK?.done ?? 0),
+      NOTE: open.NOTE + (k.NOTE?.done ?? 0),
+      COMPLAINT: open.COMPLAINT + (k.COMPLAINT?.done ?? 0),
+    };
+    out.set(d.date, { open, all, done: d.done });
   }
   return out;
 }
 
 /**
  * Tipos presentes no dia, um ponto por tipo (padrão do Calendário do Dashboard), na ordem de
- * ação. Dia que o calendário conta mas a amostra não trouxe vira `UNKNOWN`: um ponto neutro.
+ * ação. Dia que o calendário conta sem os tipos (resposta antiga) vira `UNKNOWN`: um ponto neutro.
  */
 export type DayDot = NoteKind | 'UNKNOWN';
 
@@ -45,11 +45,16 @@ export function lastDayOf(month: string): string {
   return `${month}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`;
 }
 
-/** Quantas notas de cada tipo um conjunto tem (para os chips de tipo). */
-export function countByKind(notes: readonly NoteDto[]): Record<'ALL' | NoteKind, number> {
-  const out = { ALL: notes.length, TASK: 0, NOTE: 0, COMPLAINT: 0 };
-  for (const n of notes) out[n.kind]++;
-  return out;
+/** Notas de cada tipo do dia, com o filtro de situação (para os chips de tipo). */
+export function countKinds(day: DayKinds | undefined, status: 'ALL' | 'OPEN' | 'DONE'): Record<'ALL' | NoteKind, number> {
+  const of = (k: NoteKind): number => {
+    if (!day) return 0;
+    if (status === 'OPEN') return day.open[k];
+    if (status === 'DONE') return day.all[k] - day.open[k];
+    return day.all[k];
+  };
+  const out = { TASK: of('TASK'), NOTE: of('NOTE'), COMPLAINT: of('COMPLAINT') };
+  return { ALL: out.TASK + out.NOTE + out.COMPLAINT, ...out };
 }
 
 /** Cor de cada ponto (classes por extenso para o Tailwind). */

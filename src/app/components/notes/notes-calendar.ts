@@ -143,7 +143,7 @@ export function monthTotals(days: readonly NoteCalendarDay[], month: string): { 
 })
 export class NotesCalendar implements OnInit {
   readonly days = input<readonly NoteCalendarDay[]>([]);
-  /** Tipos por dia, da amostra do mês; dia contado e fora da amostra ganha um ponto neutro. */
+  /** Tipos por dia, das contagens do mês; dia contado sem os tipos ganha um ponto neutro. */
   readonly kinds = input<ReadonlyMap<string, DayKinds>>(new Map());
   /** `yyyy-MM-dd` de hoje no fuso do negócio. */
   readonly today = input.required<string>();
