@@ -141,7 +141,6 @@ export function historyRow(item: FineLookupHistoryItem, index: number): HistoryR
       : vehicleName(item),
     type: grouped ? 'Automática' : 'Avulsa',
     result: resultOf(item),
-    // `null` = não cobrado, como o contrato diz; a tela não supõe "grátis" (a semanal entra na fatura).
     cost: billed ? brlFromCents(item.billedCents) : 'Não cobrada',
     billed,
   };

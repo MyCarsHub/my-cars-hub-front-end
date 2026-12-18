@@ -107,6 +107,10 @@ describe('fines-finder-stats.view', () => {
       cost: 'Não cobrada',
     });
     expect(historyRow({ ...group, failed: 23 }, 0).result.label).toBe('Falhou');
+    // Back-end #777: billedCents passa a incluir as automáticas; o grupo mostra o valor como a avulsa.
+    const billed = historyRow({ ...group, billedCents: 4_350 }, 0);
+    expect(plain(billed.cost)).toBe('R$ 43,50');
+    expect(billed.billed).toBe(true);
     expect(historyRow({ ...group, failed: 2 }, 0).result.label).toBe('Nada encontrado');
   });
 });

@@ -79,10 +79,15 @@ export class FinesFinderIntegration {
   protected readonly kpiLabel = computed(() => `Números do período: ${periodNote(this.st.period())}`);
   protected readonly monthsNote = computed(() => periodNote(this.st.period()));
 
-  /** O limite é do mês: só aparece com "Este mês" (valor do servidor, em centavos). */
+  /**
+   * O limite vale só para as avulsas do mês: fica ao lado do gasto delas (`manualSpentCents`),
+   * não do total cobrado do período. Só com "Este mês"; os dois valores vêm do servidor.
+   */
   protected readonly spendDetail = computed(() => {
     const u = this.c.usage();
-    return u && this.st.period() === 'MONTH' ? `de ${spendFact(u).cap} de limite` : null;
+    if (!u || this.st.period() !== 'MONTH') return null;
+    const f = spendFact(u);
+    return `Avulsas: ${f.spent} de ${f.cap}`;
   });
 
   protected readonly plan = computed(() => {

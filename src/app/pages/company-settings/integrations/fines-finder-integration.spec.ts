@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { type Mock, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FinesFinderIntegration } from './fines-finder-integration';
@@ -130,7 +130,11 @@ describe('FinesFinderIntegration', () => {
     expect(statsFn).toHaveBeenCalledWith('MONTH');
     expect(el.querySelectorAll('[data-kpi]').length).toBe(5);
     expect(plain(el.querySelector('[data-kpi="lookups"]')?.textContent)).toContain('23 automáticas · 6 avulsas');
-    expect(el.querySelector('[data-kpi="spent"]')?.textContent).toContain('limite');
+    // O total cobrado é o número grande; o limite fica ao lado do gasto das avulsas (usage).
+    expect(el.querySelector('[data-kpi="spent"] [data-kpi-value]')).not.toBeNull();
+    expect(plain(el.querySelector('[data-kpi="spent"]')?.textContent)).toContain(
+      'Avulsas: R$ 14,50 de R$ 50,00',
+    );
     expect(plain(el.querySelector('[data-kpi="fines"]')?.textContent)).toContain('em 4 carros');
     expect(plain(el.querySelector('[data-kpi="amount"]')?.textContent)).toContain('4 ainda em aberto');
     expect(el.querySelector('[data-kpi="points"]')).not.toBeNull();
@@ -144,7 +148,7 @@ describe('FinesFinderIntegration', () => {
     fixture.detectChanges();
     expect(statsFn).toHaveBeenLastCalledWith('QUARTER');
     expect(historyFn).toHaveBeenCalledTimes(1);
-    expect(el.querySelector('[data-kpi="spent"]')?.textContent).not.toContain('limite');
+    expect(el.querySelector('[data-kpi="spent"]')?.textContent).not.toContain('Avulsas:');
     expect(plain(q(el, 'finder-months')?.textContent)).toContain('últimos 3 meses');
   });
 
@@ -165,6 +169,47 @@ describe('FinesFinderIntegration', () => {
     expect(plain(rows[0].querySelector('[data-testid="finder-run-cost"]')?.textContent)).toBe('R$ 2,90');
     expect(plain(rows[1].textContent)).toContain('Busca automática');
     expect(plain(rows[1].querySelector('[data-testid="finder-run-cost"]')?.textContent)).toBe('Não cobrada');
+  });
+
+  it('números do período: erro com "Tentar de novo", que lê outra vez', () => {
+    let calls = 0;
+    statsFn = vi.fn(
+      (p: FineLookupStatsPeriod): Observable<FineLookupStats> =>
+        ++calls === 1 ? throwError(() => new HttpErrorResponse({ status: 500 })) : of(stats(p)),
+    );
+    const fixture = TestBed.createComponent(FinesFinderIntegration);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(plain(q(el, 'finder-kpis-error')?.textContent)).toContain(
+      'Não foi possível carregar os números do período.',
+    );
+    q(el, 'finder-kpis-retry')?.click();
+    fixture.detectChanges();
+    expect(statsFn).toHaveBeenCalledTimes(2);
+    expect(q(el, 'finder-kpis-error')).toBeNull();
+    expect(plain(el.querySelector('[data-kpi="lookups"]')?.textContent)).toContain('23 automáticas');
+  });
+
+  it('pontos: cartão neutro, sem tom de perigo', () => {
+    const el = render();
+    expect(el.querySelector('[data-kpi="points"] [data-kpi-value]')?.className).not.toMatch(/rose/);
+  });
+
+  it('últimas buscas: "Tentar de novo" cancela a leitura anterior; a resposta velha não sobrescreve', () => {
+    const first = new Subject<FineLookupHistoryPage>();
+    const second = new Subject<FineLookupHistoryPage>();
+    let calls = 0;
+    historyFn = vi.fn((): Observable<FineLookupHistoryPage> => (++calls === 1 ? first : second));
+    const fixture = TestBed.createComponent(FinesFinderIntegration);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    // Uma segunda leitura começa antes da primeira responder (o "Tentar de novo" da página).
+    (fixture.componentInstance as unknown as { st: { loadHistory(): void } }).st.loadHistory();
+    expect(first.observed).toBe(false);
+    second.next(HISTORY);
+    first.next({ ...HISTORY, content: [] });
+    fixture.detectChanges();
+    expect(el.querySelectorAll('[data-testid="finder-run"]').length).toBe(2);
   });
 
   it('últimas buscas e por mês: vazio', () => {

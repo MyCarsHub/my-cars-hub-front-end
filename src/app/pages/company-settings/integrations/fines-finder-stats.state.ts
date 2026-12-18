@@ -35,8 +35,8 @@ function stateOf<T, V>(read: Read<T>, isEmpty: (t: T) => boolean, view: (t: T) =
 
 /**
  * FEAT-0676 — dados do período e das últimas buscas do Buscador de multas, fora da página para
- * ela não crescer. Provido no componente. Trocar o período pede de novo só as estatísticas; a
- * resposta de um período velho é descartada (`switchMap`).
+ * ela não crescer. Provido no componente. Trocar o período pede de novo só as estatísticas; as
+ * duas leituras passam por `switchMap`, então a resposta velha é descartada.
  */
 @Injectable()
 export class FinesFinderStatsState {
@@ -48,6 +48,7 @@ export class FinesFinderStatsState {
   private readonly history = signal<Read<FineLookupHistoryPage>>(undefined);
 
   private readonly statsRequests = new Subject<FineLookupStatsPeriod>();
+  private readonly historyRequests = new Subject<void>();
 
   readonly details = computed(() => {
     const s = this.stats();
@@ -78,6 +79,18 @@ export class FinesFinderStatsState {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((s) => this.stats.set(s));
+    // Uma leitura por vez: "Tentar de novo" cancela a anterior, a resposta velha não sobrescreve.
+    this.historyRequests
+      .pipe(
+        switchMap(() =>
+          this.service.history(0, HISTORY_PAGE_SIZE).pipe(
+            map((h): FineLookupHistoryPage | null => h),
+            catchError(() => of(null)),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((h) => this.history.set(h));
   }
 
   load(): void {
@@ -98,9 +111,6 @@ export class FinesFinderStatsState {
 
   loadHistory(): void {
     this.history.set(undefined);
-    this.service
-      .history(0, HISTORY_PAGE_SIZE)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({ next: (h) => this.history.set(h), error: () => this.history.set(null) });
+    this.historyRequests.next();
   }
 }

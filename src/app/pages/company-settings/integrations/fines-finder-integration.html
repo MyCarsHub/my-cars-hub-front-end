@@ -67,11 +67,19 @@
             <app-kpi-glyph kpiIcon name="receipt" />
           </div>
           <div app-kpi-card data-kpi="points" variant="white" label="Pontos" [anchored]="true"
-            class="col-span-2 lg:col-span-1" tone="danger"
+            class="col-span-2 lg:col-span-1"
             [stagger]="4" [loading]="st.stats() === undefined" placeholder="dash" numberFormat="integer"
             [countTo]="st.stats()?.fines?.points ?? null">
             <app-kpi-glyph kpiIcon name="alert" />
           </div>
+          @if (st.stats() === null) {
+            <div class="col-span-2 lg:col-span-5 flex flex-col items-start gap-3" data-testid="finder-kpis-error">
+              <app-alert-banner variant="error" message="Não foi possível carregar os números do período." />
+              <button type="button" [class]="actionButton" data-testid="finder-kpis-retry" (click)="st.loadStats()">
+                Tentar de novo
+              </button>
+            </div>
+          }
         </section>
 
         <!-- Celular: últimas buscas, por mês, configuração (quadro do iPhone). Computador: por mês e
