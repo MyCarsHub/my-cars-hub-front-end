@@ -109,6 +109,22 @@ const RETRY =
               </li>
             }
           </ul>
+          @if (moreFailed()) {
+            <app-alert-banner variant="error" message="Não foi possível carregar mais buscas." />
+          }
+          @if (hasMore()) {
+            <button
+              type="button"
+              class="self-center"
+              [class]="retryClass"
+              data-testid="finder-runs-more"
+              [disabled]="loadingMore()"
+              [attr.aria-busy]="loadingMore()"
+              (click)="more.emit()"
+            >
+              {{ loadingMore() ? 'Carregando…' : 'Ver mais' }}
+            </button>
+          }
         }
       }
     </section>
@@ -117,6 +133,11 @@ const RETRY =
 export class FinesFinderRuns {
   readonly state = input.required<CardState<HistoryRow[]>>();
   readonly retry = output<void>();
+  /** Há buscas além das mostradas: "Ver mais" pede a próxima página. */
+  readonly hasMore = input(false);
+  readonly loadingMore = input(false);
+  readonly moreFailed = input(false);
+  readonly more = output<void>();
 
   protected readonly skeleton = [0, 1, 2];
   protected readonly retryClass = RETRY;

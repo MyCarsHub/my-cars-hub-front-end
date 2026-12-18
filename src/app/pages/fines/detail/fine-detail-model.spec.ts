@@ -185,6 +185,19 @@ describe('fineWhoPaysTile', () => {
   });
 });
 
+describe('órgão só com o código (prod 15/12: "na busca do 126200")', () => {
+  const CODE: Fine = { ...BASE, issuingAgency: '126200' };
+
+  it('a frase fica genérica, sem o código cru', () => {
+    expect(fineSubtitle(CODE)).toBe('Encontrada em 04/12 na busca de multas');
+  });
+
+  it('o Histórico rotula o código como código', () => {
+    const found = fineTimeline(CODE, null).find((s) => s.key === 'found');
+    expect(found?.detail).toBe('Órgão (código) 126200');
+  });
+});
+
 describe('fineSubtitle', () => {
   it('achada pela busca: dia e órgão', () => {
     expect(fineSubtitle(BASE)).toBe('Encontrada em 04/12 na busca do DETRAN-SP');

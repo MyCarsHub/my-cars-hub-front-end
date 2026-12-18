@@ -63,7 +63,7 @@ const MENU_DANGER =
             </div>
             <p class="text-[15px] text-fg-body pr-2">{{ r.fine.description }}</p>
             <p class="flex items-baseline justify-between gap-3 pr-2 text-[13px] text-fg-subtle">
-              <span class="min-w-0 truncate">{{ r.driver }} · vence {{ r.due }}</span>
+              <span class="min-w-0 truncate">{{ r.meta }}</span>
               <span class="text-[15px] font-semibold text-fg tabular-nums whitespace-nowrap">{{ r.amount }}</span>
             </p>
           </article>
@@ -102,7 +102,7 @@ const MENU_DANGER =
           </div>
           <div role="cell" class="min-w-0">
             <p class="text-[15px] text-fg-body truncate">{{ r.fine.description }}</p>
-            <p class="xl:hidden text-[13px] text-fg-subtle truncate">{{ r.driver }} · vence {{ r.due }}</p>
+            <p class="xl:hidden text-[13px] text-fg-subtle truncate">{{ r.meta }}</p>
           </div>
           <div role="cell" class="hidden xl:block min-w-0 truncate">{{ r.driver }}</div>
           <div role="cell" class="hidden xl:block tabular-nums">{{ r.due }}</div>

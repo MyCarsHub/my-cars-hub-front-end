@@ -7,7 +7,7 @@ import { appealTitle } from './fine-appeal-model';
 import { adjustmentStatusMeta } from '../../../utils/adjustments-view';
 import { todayInBusinessTz } from '../../../utils/business-clock';
 import { formatPersonName } from '../../../utils/display-format';
-import { brlFromCents, fullDate, isAutoFine, shortDate } from '../../../utils/fine-display';
+import { brlFromCents, fineAgency, fineAgencyText, fullDate, isAutoFine, shortDate } from '../../../utils/fine-display';
 import { FINE_STATUS_META } from '../../../utils/status-maps';
 import { driverChargeRow, responsibilityLabel } from '../responsibility/fine-responsibility';
 
@@ -59,7 +59,7 @@ export function fineTimeline(fine: Fine, driverName: string | null): FineTimelin
       done: true,
       when: eventDay(fine, 'REGISTERED') || shortDate(fine.createdDate),
       label: isAutoFine(fine) ? 'Encontrada na busca de multas' : 'Cadastrada',
-      detail: isAutoFine(fine) ? (fine.issuingAgency ?? '') : 'Cadastro manual',
+      detail: isAutoFine(fine) ? fineAgencyText(fine.issuingAgency) : 'Cadastro manual',
     },
   );
 
@@ -300,12 +300,16 @@ export function fineWhoPaysTile(fine: Fine, driverName: string | null): FineWhoP
   };
 }
 
-/** "Encontrada em 04/12 na busca do DETRAN-SP" ou "Cadastrada em 04/12". */
+/**
+ * "Encontrada em 04/12 na busca do DETRAN-SP" ou "Cadastrada em 04/12". Com só o código do
+ * órgão, a frase fica genérica: o código vai para o cartão Origem, com rótulo.
+ */
 export function fineSubtitle(fine: Fine): string {
   const day = shortDate(fine.createdDate);
   if (!isAutoFine(fine)) return `Cadastrada em ${day}`;
-  return fine.issuingAgency
-    ? `Encontrada em ${day} na busca do ${fine.issuingAgency}`
+  const agency = fineAgency(fine.issuingAgency);
+  return agency?.kind === 'name'
+    ? `Encontrada em ${day} na busca do ${agency.text}`
     : `Encontrada em ${day} na busca de multas`;
 }
 

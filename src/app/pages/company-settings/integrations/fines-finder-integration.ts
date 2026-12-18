@@ -7,7 +7,7 @@ import { KpiGlyph } from '../../../components/kpi-card/kpi-glyph';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { SegmentedTabs } from '../../../components/core/segmented-tabs/segmented-tabs';
 import { scheduleName } from '../../fines/lookup/fine-lookup-schedule';
-import { dayMonth } from '../../fines/lookup/fine-lookup-usage-copy';
+import { fineLookupStatus } from '../../fines/lookup/fine-lookup-status';
 import { FineLookupMonthUsage } from '../../fines/lookup/fine-lookup-month-usage';
 import { FineLookupSheets } from '../../fines/lookup/fine-lookup-sheets';
 import { FineLookupSheetsController } from '../../fines/lookup/fine-lookup-sheets.controller';
@@ -95,11 +95,10 @@ export class FinesFinderIntegration {
     return s ? scheduleName(s) : '';
   });
 
+  /** A mesma "Próxima" do cartão da página Multas: só com a busca automática valendo. */
   protected readonly nextRun = computed(() => {
     const s = this.c.settings();
-    if (!s || !finderActive(s)) return null;
-    const at = s.nextRunDate ?? this.c.usage()?.nextPassAt ?? null;
-    return at ? dayMonth(at) : null;
+    return s ? fineLookupStatus(s, this.c.usage()).next : null;
   });
 
   constructor() {

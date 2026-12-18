@@ -220,6 +220,16 @@ describe('FineLookupCard', () => {
     expect(render().el.querySelector('[data-fine-lookup-card]')).toBeNull();
   });
 
+  it('sem frequência: chip neutro "Sem busca automática" e nenhuma "Próxima", mesmo com a passada no uso', () => {
+    get = () => of(lookupSettings({ frequency: 'NONE', effectiveFrequency: 'NONE', nextRunDate: null }));
+    usage = () => of(lookupUsage({ nextPassAt: '2026-12-19T06:00:00Z' }));
+    const { el } = render();
+    expect(el.querySelector('[data-lookup-state]')?.textContent?.trim()).toBe('Sem busca automática');
+    expect(el.querySelector('[data-lookup-plan]')).toBeNull();
+    expect(el.textContent).not.toContain('Próxima');
+    expect(el.textContent).not.toContain('Ativa');
+  });
+
   it('leitura que falha esconde o cartão; uso que falha só tira a próxima do resumo', () => {
     usage = () => throwError(() => new Error('500'));
     const { el } = render();
