@@ -28,7 +28,25 @@
       }
 
       @if (actionError(); as message) {
-        <app-alert-banner variant="error" [message]="message" />
+        @if (retryRow(); as row) {
+          <app-alert-banner variant="error">
+            <p>{{ message }}</p>
+            <button
+              type="button"
+              data-retry-resend
+              (click)="resend(row)"
+              [disabled]="busyId() !== null"
+              class="press mt-3 w-full sm:w-auto min-h-[44px] px-5 rounded-full text-sm
+                     font-semibold inline-flex items-center justify-center gap-2 bg-surface text-fg-soft
+                     disabled:opacity-60 focus:outline-none focus-visible:ring-2
+                     focus-visible:ring-primary-400 focus-visible:ring-offset-2"
+            >
+              <app-members-icon name="resend" [size]="16" />Tentar de novo
+            </button>
+          </app-alert-banner>
+        } @else {
+          <app-alert-banner variant="error" [message]="message" />
+        }
       }
 
       <!-- KPI strip (Dashboard pattern). Whole-company numbers: the list filters never

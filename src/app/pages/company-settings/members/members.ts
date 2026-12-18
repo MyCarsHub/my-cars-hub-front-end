@@ -65,6 +65,7 @@ import {
   peopleRows,
   removeMessage,
   resultsLabel,
+  isRetryableFailure,
 } from './members.model';
 import { MembersIcon } from './members-icon';
 import { MembersKpis } from './members-kpis';
@@ -155,6 +156,8 @@ export class CompanyMembers implements OnInit {
   protected readonly statusOptions = STATUS_OPTIONS;
   protected readonly loadError = signal<string | null>(null);
   protected readonly actionError = signal<string | null>(null);
+  /** The invite whose resend failed on the server side: the banner offers "Tentar de novo". */
+  protected readonly retryRow = signal<InviteRow | null>(null);
   /** Id of the row with an action in flight — locks every row action meanwhile. */
   protected readonly busyId = signal<string | null>(null);
   protected readonly actionsTarget = signal<RowActionsTarget | null>(null);
@@ -274,7 +277,7 @@ export class CompanyMembers implements OnInit {
   /** Reloads BOTH sources: the screen is a join, half a refresh would mix old and new. */
   protected load(): void {
     this.loadError.set(null);
-    this.actionError.set(null);
+    this.clearActionError();
     this.members.list().subscribe({ error: (e: HttpErrorResponse) => this.failLoad(e) });
     this.invites.list().subscribe({ error: (e: HttpErrorResponse) => this.failLoad(e) });
   }
@@ -400,7 +403,7 @@ export class CompanyMembers implements OnInit {
     if (!row) return;
     this.pendingRemoval.set(null);
     this.busyId.set(row.id);
-    this.actionError.set(null);
+    this.clearActionError();
     this.members.remove(row.id).subscribe({
       next: () => {
         this.busyId.set(null);
@@ -420,7 +423,7 @@ export class CompanyMembers implements OnInit {
     if (!row) return;
     this.pendingCancel.set(null);
     this.busyId.set(row.id);
-    this.actionError.set(null);
+    this.clearActionError();
     this.invites.cancel(row.id).subscribe({
       next: () => {
         this.busyId.set(null);
@@ -440,7 +443,7 @@ export class CompanyMembers implements OnInit {
     this.actionsTarget.set(null);
     if (!row.canAct || this.busyId() !== null) return;
     this.busyId.set(row.id);
-    this.actionError.set(null);
+    this.clearActionError();
     this.ownerInvites.resend(row).subscribe({
       next: () => this.afterResend(row),
       error: (error: HttpErrorResponse) => this.failInviteAction(error, row),
@@ -467,7 +470,7 @@ export class CompanyMembers implements OnInit {
     this.pendingShare.set(null);
     const { row, mode } = pending;
     this.busyId.set(row.id);
-    this.actionError.set(null);
+    this.clearActionError();
     this.ownerInvites.resend(row).subscribe({
       next: (response) => {
         const link = response?.acceptUrl?.trim();
@@ -552,8 +555,14 @@ export class CompanyMembers implements OnInit {
     );
   }
 
+  private clearActionError(): void {
+    this.actionError.set(null);
+    this.retryRow.set(null);
+  }
+
   private failInviteAction(error: HttpErrorResponse, row: InviteRow): void {
     this.busyId.set(null);
+    this.retryRow.set(isRetryableFailure(error) ? row : null);
     // 400 from the resend ceiling carries the server sentence, which names the limit.
     this.actionError.set(
       inviteActionMessage(

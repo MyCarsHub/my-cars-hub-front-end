@@ -2239,13 +2239,14 @@ describe('CompanyMembers — pessoas da empresa', () => {
       f.detectChanges();
     }
 
-    it('reenviar o convite do proprietario cancela ESTE convite e convida o dono de novo', () => {
+    it('reenviar o convite do proprietario e UM POST no endpoint dele, sem cancelar antes', () => {
       const f = render('OWNER', { roster: [owner], invites: [ownerInvitePending] });
       openRowActions(f, 'Antônio Ribeiro');
       expect(sheet(f)?.querySelector('[data-open-owner]')).not.toBeNull();
       sheet(f)?.querySelector<HTMLButtonElement>('[data-resend-invite]')?.click();
       f.detectChanges();
-      expect(cancelInvite).toHaveBeenCalledWith('inv-owner');
+      expect(cancelInvite).not.toHaveBeenCalled();
+      expect(ownerInvite).toHaveBeenCalledTimes(1);
       expect(ownerInvite).toHaveBeenCalledWith(OW1, 'antonio@empresa.com.br');
       expect(resendInvite).not.toHaveBeenCalled();
       expect(ownerRevoke).not.toHaveBeenCalled();
@@ -2264,9 +2265,63 @@ describe('CompanyMembers — pessoas da empresa', () => {
         owners: [ownerAntonio, marta],
       });
       resendRow(f, 'Marta Souza');
-      expect(cancelInvite).toHaveBeenCalledWith('inv-owner');
+      expect(cancelInvite).not.toHaveBeenCalled();
       expect(ownerInvite).toHaveBeenCalledWith(OW2, 'antonio@empresa.com.br');
       expect(ownerRevoke).not.toHaveBeenCalled();
+    });
+
+    describe('reenvio do proprietario recusado: o convite antigo segue valendo', () => {
+      function failResend(err: HttpErrorResponse): ComponentFixture<CompanyMembers> {
+        const f = render('OWNER', { roster: [owner], invites: [ownerInvitePending] });
+        ownerInvite.mockReturnValueOnce(throwError(() => err));
+        resendRow(f, 'Antônio Ribeiro');
+        return f;
+      }
+      const banner = (f: ComponentFixture<CompanyMembers>): string =>
+        host(f).querySelector('app-alert-banner')?.textContent ?? '';
+
+      it('a linha continua na lista e nada foi cancelado', () => {
+        const f = failResend(error(500));
+        expect(rowOf(f, 'Antônio Ribeiro')).toBeTruthy();
+        expect(cancelInvite).not.toHaveBeenCalled();
+        expect(ownerRevoke).not.toHaveBeenCalled();
+      });
+
+      it('429: pede para esperar alguns minutos', () => {
+        const f = failResend(error(429));
+        expect(banner(f)).toContain('Muitos envios, tente em alguns minutos.');
+        expect(host(f).querySelector('[data-retry-resend]')).toBeNull();
+        expect(rowOf(f, 'Antônio Ribeiro')).toBeTruthy();
+      });
+
+      it('409 de acesso ativo: diz que o proprietario ja tem acesso', () => {
+        const f = failResend(error(409, 'x', 'OWNER_ACCESS_ALREADY_ACTIVE'));
+        expect(banner(f)).toContain('Este proprietário já tem acesso.');
+        expect(banner(f)).not.toContain('já foi utilizado');
+      });
+
+      it('409 de membro: diz que o e-mail ja e da equipe', () => {
+        const f = failResend(error(409, 'x', 'INVITE_ALREADY_MEMBER'));
+        expect(banner(f)).toContain('Este e-mail já é membro da equipe.');
+        expect(banner(f)).not.toContain('já foi utilizado');
+      });
+
+      it('409 de limite: diz que a empresa chegou ao limite de pendentes', () => {
+        const f = failResend(error(409, 'x', 'INVITE_PENDING_LIMIT_REACHED'));
+        expect(banner(f)).toContain('limite de convites pendentes');
+      });
+
+      it('5xx: erro generico com "Tentar de novo", que reenvia a mesma linha', () => {
+        const f = failResend(error(503));
+        expect(banner(f)).toContain('Não foi possível reenviar o convite agora.');
+        const retry = host(f).querySelector<HTMLButtonElement>('[data-retry-resend]');
+        expect(retry?.textContent).toContain('Tentar de novo');
+        retry?.click();
+        f.detectChanges();
+        expect(ownerInvite).toHaveBeenCalledTimes(2);
+        expect(ownerInvite).toHaveBeenLastCalledWith(OW1, 'antonio@empresa.com.br');
+        expect(host(f).querySelector('[data-retry-resend]')).toBeNull();
+      });
     });
 
     it('e-mail de dois proprietarios: linha pelo e-mail, sem link do dono, reenvio por id', () => {

@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, switchMap } from 'rxjs';
+import { Observable } from 'rxjs';
 
 import { ApiErrorService } from '../../../services/api-error.service';
 import { InvitesService } from '../../../services/invites.service';
@@ -46,15 +46,14 @@ export class MembersOwnerInvites {
   }
 
   /**
-   * The resend that matches the row. A known owner: cancel THIS invite by id, then invite
-   * that owner again (owner wording, fresh link). Anything else: resend by id.
+   * The resend that matches the row. A known owner: ONE `POST /owners/{id}/access/invite`
+   * (owner wording, fresh link) — the backend revokes the old pending invite inside the same
+   * transaction, so a refused POST (429, 409, 5xx) leaves the old invite alive and the row on
+   * the list. Never cancel first from here: a failure after the cancel would leave the owner
+   * with no invite at all. Anything else: resend by id.
    */
   resend(row: InviteRow): Observable<ResendInviteResponse> {
     const ownerId = row.role === 'VEHICLE_OWNER' ? row.ownerId : null;
-    return ownerId
-      ? this.invites
-          .cancel(row.id)
-          .pipe(switchMap(() => this.access.inviteWithLink(ownerId, row.email)))
-      : this.invites.resend(row.id);
+    return ownerId ? this.access.inviteWithLink(ownerId, row.email) : this.invites.resend(row.id);
   }
 }

@@ -314,11 +314,39 @@ export function removeMessage(
  * 410 and 404 are NOT the same answer: 410 is EXPIRED and recovers by resending; 404 never
  * existed (or was already cancelled) and asks for a reload and a new invite.
  */
+/** Server failures worth a "Tentar de novo": nothing about the invite was wrong. */
+export function isRetryableFailure(error: HttpErrorResponse): boolean {
+  return error.status === 0 || error.status >= 500;
+}
+
+export const RETRY_LATER_COPY = 'Não foi possível reenviar o convite agora. Tente de novo.';
+
+/**
+ * Refusals of `POST /owners/{id}/access/invite` (the resend of an owner row). The old invite
+ * stays valid in every one of them: the backend only replaces it when the new one is created.
+ */
+function ownerResendMessage(error: HttpErrorResponse): string | null {
+  const body: unknown = error.error;
+  const code =
+    body !== null && typeof body === 'object' && 'code' in body ? String(body.code) : '';
+  if (error.status === 429) return 'Muitos envios, tente em alguns minutos.';
+  if (isRetryableFailure(error)) return RETRY_LATER_COPY;
+  if (error.status !== 409) return null;
+  if (code === 'OWNER_ACCESS_ALREADY_ACTIVE') return 'Este proprietário já tem acesso.';
+  if (code === 'INVITE_ALREADY_MEMBER') return 'Este e-mail já é membro da equipe.';
+  if (code === 'INVITE_PENDING_LIMIT_REACHED') {
+    return 'A empresa chegou ao limite de convites pendentes. Cancele um para reenviar este.';
+  }
+  return 'Já existe outro convite pendente para este e-mail.';
+}
+
 export function inviteActionMessage(
   error: HttpErrorResponse,
   row: InviteRow,
   fallback: () => string,
 ): string {
+  const owner = row.role === 'VEHICLE_OWNER' && row.ownerId ? ownerResendMessage(error) : null;
+  if (owner) return owner;
   if (error.status === 410) {
     return 'O convite de ' + row.title + ' expirou. Use Reenviar convite para enviar um novo.';
   }
