@@ -145,8 +145,8 @@ export class NotesPanel {
   }));
   protected readonly emptyText = computed(() =>
     this.linkType() === 'RENTAL' || this.linkType() === 'INSPECTION'
-      ? 'Nenhuma nota. Registre combinados e reclamações aqui.'
-      : 'Nenhuma nota. Anote o que precisa lembrar.',
+      ? 'Nenhuma anotação. Registre combinados e reclamações aqui.'
+      : 'Nenhuma anotação. Anote o que precisa lembrar.',
   );
 
   constructor() {

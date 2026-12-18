@@ -36,30 +36,35 @@ describe('NotesPage', () => {
     r.params.get('kind') === 'COMPLAINT' && r.params.get('status') === 'OPEN' && r.params.get('size') === '1';
 
   type Req = { params: { get(k: string): string | null } };
-  /** Amostra do mês (tipo de cada dia): do dia 1 ao último, tamanho máximo. */
-  const isSample = (r: Req) => !!r.params.get('from')?.endsWith('-01') && r.params.get('from') !== r.params.get('to');
   /** "Para hoje": só hoje, tamanho máximo (o mural do dia pede 50). */
   const isToday = (r: Req) => r.params.get('from') === TODAY && r.params.get('to') === TODAY && r.params.get('size') === '100';
-  const isSide = (r: Req) => isComplaints(r) || isSample(r) || isToday(r);
+  const isSide = (r: Req) => isComplaints(r) || isToday(r);
 
   function listRequest(): TestRequest {
     return http.expectOne((r) => r.url === BASE && r.method === 'GET' && !isSide(r));
   }
 
-  /** O mês chega em duas respostas: as contagens do calendário e a amostra com os tipos. */
-  function flushMonth(days: unknown[], notes: unknown[] = []): void {
-    http.expectOne((r) => r.url === `${BASE}/calendar`).flush(days);
-    // Semana que vira o mês: o outro mês dela também entra na amostra (vazio aqui).
-    const [month, ...others] = http.match((r) => r.url === BASE && isSample(r));
+  /** O mês chega numa resposta só: as contagens do calendário, com os tipos de cada dia. */
+  function flushMonth(days: unknown[]): void {
+    // Semana que vira o mês: o outro mês dela também é pedido (vazio aqui).
+    const [month, ...others] = http.match((r) => r.url === `${BASE}/calendar`);
     expect(month).toBeDefined();
-    month.flush({ content: notes, page: 0, size: 100, total: notes.length });
-    for (const o of others) o.flush({ content: [], page: 0, size: 100, total: 0 });
+    month.flush(days);
+    for (const o of others) o.flush([]);
   }
 
-  /** Amostras de outros meses que a semana escolhida toca. */
-  function flushSamples(): void {
-    for (const o of http.match((r) => r.url === BASE && isSample(r))) o.flush({ content: [], page: 0, size: 100, total: 0 });
+  /** Contagens de outros meses que a semana escolhida toca. */
+  function flushOtherMonths(): void {
+    for (const o of http.match((r) => r.url === `${BASE}/calendar`)) o.flush([]);
   }
+
+  /** Um dia com uma tarefa pendente, nas contagens por tipo. */
+  const ONE_TASK = {
+    date: TODAY,
+    open: 1,
+    done: 0,
+    byKind: { TASK: { open: 1, done: 0 }, NOTE: { open: 0, done: 0 }, COMPLAINT: { open: 0, done: 0 } },
+  };
 
   function flushToday(notes: unknown[] = []): void {
     http.expectOne((r) => r.url === BASE && isToday(r)).flush({ content: notes, page: 0, size: 100, total: notes.length });
@@ -93,7 +98,7 @@ describe('NotesPage', () => {
     beforeEach(async () => {
       await render();
       flushToday([noteFixture({ dueDate: TODAY })]);
-      flushMonth([{ date: TODAY, open: 1, done: 0 }], [noteFixture({ dueDate: TODAY })]);
+      flushMonth([ONE_TASK]);
       const first = listRequest();
       expect(first.request.params.get('from')).toBe(TODAY);
       expect(first.request.params.get('to')).toBe(TODAY);
@@ -116,9 +121,9 @@ describe('NotesPage', () => {
       expect(el.querySelector('app-default-page-layout header p')?.textContent).toContain('1 pendente no mês');
     });
 
-    /** Depois de uma ação: mês, amostra, reclamações e "Para hoje" voltam do servidor. */
+    /** Depois de uma ação: mês, reclamações e "Para hoje" voltam do servidor. */
     async function flushRefresh(): Promise<void> {
-      flushMonth([{ date: TODAY, open: 1, done: 0 }]);
+      flushMonth([ONE_TASK]);
       complaintsRequest().flush({ content: [], page: 0, size: 1, total: 3 });
       flushToday([noteFixture({ dueDate: TODAY })]);
       await settle();
@@ -385,7 +390,7 @@ describe('NotesPage', () => {
       await flushRefresh();
     });
 
-    it('chips de tipo contam as notas do dia, da amostra do mês', () => {
+    it('chips de tipo contam as notas do dia, das contagens do mês', () => {
       const counts = Array.from(el.querySelectorAll('app-filter-chip-group [data-chip-count]')).map((c) => c.textContent);
       expect(counts).toEqual(['1', '1', '0', '0']);
     });
@@ -439,7 +444,7 @@ describe('NotesPage', () => {
       const other = cells.find((c) => c.dataset['date'] !== TODAY) as HTMLButtonElement;
       other.click();
       await settle();
-      flushSamples();
+      flushOtherMonths();
       const req = listRequest();
       expect(req.request.params.get('from')).toBe(other.dataset['date']);
       expect(req.request.params.get('to')).toBe(other.dataset['date']);
