@@ -1,7 +1,7 @@
 <app-default-page-layout [title]="name" description="Consulta as multas da frota e traz para a página Multas.">
   <app-back-link pageBack link="/configuracoes/integracoes" label="Integrações" placement="none" />
-  @if (chip(); as c) {
-    <app-status-chip pageBadge [tone]="c.tone" data-testid="finder-chip">{{ c.label }}</app-status-chip>
+  @if (chip(); as ch) {
+    <app-status-chip pageBadge [tone]="ch.tone" data-testid="finder-chip">{{ ch.label }}</app-status-chip>
   }
 
   @switch (state()) {
@@ -20,7 +20,7 @@
     @case ('error') {
       <div class="flex flex-col items-start gap-3" data-testid="finder-error">
         <app-alert-banner variant="error" message="Não foi possível carregar o Buscador de multas." />
-        <button type="button" [class]="actionButton" data-testid="finder-retry" (click)="load()">Tentar de novo</button>
+        <button type="button" [class]="actionButton" data-testid="finder-retry" (click)="retry()">Tentar de novo</button>
       </div>
     }
 
@@ -42,18 +42,18 @@
           data-testid="finder-kpis"
         >
           <div app-kpi-card data-kpi="lookups" variant="primary" label="Consultas feitas" [anchored]="true"
-            [stagger]="0" [loading]="!usage()" numberFormat="integer" [countTo]="usage()?.lookups ?? 0"
+            [stagger]="0" [loading]="!c.usage()" numberFormat="integer" [countTo]="c.usage()?.lookups ?? 0"
             [detail]="carsChecked()">
             <app-kpi-glyph kpiIcon name="receipt" />
           </div>
           <div app-kpi-card data-kpi="spent" variant="emerald" label="Valor gasto" [anchored]="true"
-            [stagger]="1" [loading]="!usage()" numberFormat="brl-cents" [countTo]="usage()?.manualSpentCents ?? 0"
+            [stagger]="1" [loading]="!c.usage()" numberFormat="brl-cents" [countTo]="c.usage()?.manualSpentCents ?? 0"
             [detail]="spendDetail()">
             <app-kpi-glyph kpiIcon name="coin" />
           </div>
           <div app-kpi-card data-kpi="fines" variant="white" label="Multas encontradas" [anchored]="true"
             class="col-span-2 md:col-span-1"
-            [stagger]="2" [loading]="!usage()" numberFormat="integer" [countTo]="usage()?.newFines ?? 0"
+            [stagger]="2" [loading]="!c.usage()" numberFormat="integer" [countTo]="c.usage()?.newFines ?? 0"
             [detail]="finesDetail()" link="/multas">
             <app-kpi-glyph kpiIcon name="alert" />
           </div>
@@ -65,7 +65,7 @@
             aria-labelledby="finder-cfg-h" data-testid="finder-config">
             <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <h2 id="finder-cfg-h" class="text-base font-semibold text-fg">Configuração</h2>
-              @if (!canEdit()) {
+              @if (!c.canEdit()) {
                 <small class="text-xs text-fg-subtle">Só o dono muda o limite</small>
               }
             </div>
@@ -83,29 +83,46 @@
               }
             </dl>
 
-            @if (usage(); as u) {
+            @if (c.usage(); as u) {
               <app-fine-lookup-month-usage [usage]="u" />
             }
 
-            @if (missingRenavam(); as miss) {
+            @if (c.batchLine(); as line) {
               <p class="m-0">
-                <button type="button" data-testid="finder-renavam"
-                  [attr.aria-haspopup]="miss.ids.length === 1 ? null : 'dialog'"
-                  [class]="textLink" (click)="completeRenavam(miss.ids)">{{ miss.title }}: completar</button>
+                <button type="button" aria-haspopup="dialog" data-testid="finder-batch"
+                  class="inline-flex items-center gap-2 min-h-[44px] text-sm text-fg-muted text-left rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                  (click)="c.openProgress()">
+                  @if (c.batchRunner.running()) {
+                    <span class="size-4 flex-none rounded-full border-[3px] border-surface-sunken border-t-primary-500 animate-spin motion-reduce:animate-none" aria-hidden="true"></span>
+                  }
+                  {{ line }}
+                </button>
               </p>
             }
 
-            <div class="flex gap-2 w-full @min-[592px]:w-auto @min-[592px]:justify-end" data-testid="finder-actions">
-              @if (canEdit()) {
-                <button type="button" aria-haspopup="dialog" aria-label="Editar o Buscador de multas"
-                  data-testid="finder-edit" [class]="actionButton" (click)="openFrequency(false)">Editar</button>
-              } @else if (usage()) {
-                <button type="button" aria-haspopup="dialog" aria-label="Ver o uso do Buscador de multas"
-                  data-testid="finder-view" [class]="actionButton" (click)="openUsage()">Ver</button>
+            @if (c.missingRenavam(); as miss) {
+              @if (miss.ids.length > 0) {
+                <p class="m-0">
+                  <button type="button" data-testid="finder-renavam"
+                    [attr.aria-haspopup]="miss.ids.length === 1 ? null : 'dialog'"
+                    [class]="textLink" (click)="c.completeRenavam(miss.ids)">{{ miss.title }}: completar</button>
+                </p>
+              } @else {
+                <p class="m-0 text-sm text-fg-muted leading-relaxed" data-testid="finder-renavam">{{ miss.title }}</p>
               }
-              @if (canLookupNow()) {
+            }
+
+            <div class="flex gap-2 w-full @min-[592px]:w-auto @min-[592px]:justify-end" data-testid="finder-actions">
+              @if (c.canEdit()) {
+                <button type="button" aria-haspopup="dialog" aria-label="Editar o Buscador de multas"
+                  data-testid="finder-edit" [class]="actionButton" (click)="c.openFrequency(false)">Editar</button>
+              } @else if (c.usage()) {
+                <button type="button" aria-haspopup="dialog" aria-label="Ver o uso do Buscador de multas"
+                  data-testid="finder-view" [class]="actionButton" (click)="c.openUsage()">Ver</button>
+              }
+              @if (c.canLookupNow()) {
                 <button type="button" aria-haspopup="dialog" data-testid="finder-now"
-                  [class]="nowButton" (click)="openLookupNow()">Buscar agora</button>
+                  [class]="nowButton" (click)="c.openLookupNow()">Buscar agora</button>
               }
             </div>
           </section>
@@ -133,32 +150,7 @@
         </div>
       </div>
 
-      @if (settings(); as s) {
-        @switch (sheet()) {
-          @case ('frequency') {
-            <app-fine-lookup-sheet [settings]="s" [usage]="usage()" [startAdvanced]="startAdvanced()"
-              (saved)="onSaved($event)" (refreshed)="onRefreshed($event)" (usageRequested)="requestUsage()"
-              (closed)="onSheetClosed()" />
-          }
-          @case ('usage') {
-            @if (usage(); as u) {
-              <app-fine-lookup-usage-sheet [usage]="u" [isOwner]="canEdit()"
-                (changeCapRequested)="requestAdvanced()" (closed)="onSheetClosed()" />
-            }
-          }
-          @case ('now') {
-            @if (usage(); as u) {
-              <app-fine-lookup-now-modal [usage]="u" [missingIds]="missingIds()" [isOwner]="canEdit()"
-                [platformPaid]="platformPaid()" [start]="nowStart()" (closed)="onNowClosed($event)" />
-            }
-          }
-          @case ('renavam') {
-            @if (missingRenavam(); as miss) {
-              <app-fine-lookup-renavam-sheet [vehicleIds]="miss.ids" (closed)="closeSheet()" />
-            }
-          }
-        }
-      }
+      <app-fine-lookup-sheets />
     }
   }
 </app-default-page-layout>

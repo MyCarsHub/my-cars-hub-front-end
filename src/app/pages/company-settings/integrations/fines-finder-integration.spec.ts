@@ -11,6 +11,7 @@ import { FineLookupService } from '../../../services/fine-lookup.service';
 import { FineLookupSettingsService } from '../../../services/fine-lookup-settings.service';
 import { ImpersonationService } from '../../../services/impersonation.service';
 import { NotificationService } from '../../../services/notification.service';
+import { NotificationFeedService } from '../../../services/notification-feed.service';
 import { SessionService } from '../../../services/session.service';
 import type { FineLookupSettings } from '../../../types/fine-lookup-settings.types';
 import type { FineLookupUsage } from '../../../types/fine-lookup.types';
@@ -49,6 +50,7 @@ describe('FinesFinderIntegration', () => {
         },
         { provide: ImpersonationService, useValue: { active: signal(false) } },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
+        { provide: NotificationFeedService, useValue: { refreshUnreadCount: vi.fn(() => of({ count: 0 })) } },
       ],
     });
   });
@@ -160,5 +162,19 @@ describe('FinesFinderIntegration', () => {
     fixture.detectChanges();
     expect(calls).toBe(2);
     expect(q(el, 'finder-kpis')).not.toBeNull();
+  });
+
+  it('carros sem RENAVAM com ids: botão "completar"', () => {
+    get = () => of({ ...lookupSettings(), vehiclesWithoutRenavam: 2, vehicleIdsWithoutRenavam: ['v-2', 'v-3'] });
+    const el = render();
+    expect(plain(q(el, 'finder-renavam')?.textContent)).toBe('2 carros sem RENAVAM: completar');
+    expect(q(el, 'finder-renavam')?.tagName).toBe('BUTTON');
+  });
+
+  it('carros sem RENAVAM sem os ids: só o texto, sem "completar" (como no cartão da página Multas)', () => {
+    get = () => of({ ...lookupSettings(), vehiclesWithoutRenavam: 2, vehicleIdsWithoutRenavam: [] });
+    const el = render();
+    expect(plain(q(el, 'finder-renavam')?.textContent)).toBe('2 carros sem RENAVAM');
+    expect(q(el, 'finder-renavam')?.tagName).toBe('P');
   });
 });

@@ -400,6 +400,8 @@ describe('IntegrationsHub — Buscador de multas', () => {
     expect(plain(q(el, 'hub-fines-chip')?.textContent)).toBe('Ativo');
     expect(card.textContent).not.toContain('Abrir');
     expect(card.querySelector('.act .chev')).not.toBeNull();
+    // O nome do link vem do conteúdo (chip e números), como no cartão do Asaas.
+    expect(card.hasAttribute('aria-label')).toBe(false);
   });
 
   it('números do mês vindos do servidor: multas, consultas e gasto de limite', () => {
