@@ -67,15 +67,55 @@ export interface InviteRow {
   canAct: boolean;
   lockedReason: string;
   /**
-   * Owner invites only: the owner this invite was sent to, when the page could tell
-   * (`GET /invites` has no owner id, so it is matched by e-mail against the owners list).
-   * With it, resending goes through the owner endpoint and the row opens the owner.
+   * Owner invites only: the owner this invite belongs to, when it is CERTAIN — the invite's
+   * own `vehicleOwnerId`, or else the one registered owner with that e-mail. Ambiguous or
+   * unknown stays `null`: the row then resends by id and does not link to any owner.
    */
   ownerId: string | null;
 }
 
-/** A registered owner as the list joins it to an owner invite: e-mail (lower-case) → owner. */
+/**
+ * Registered owners as the list joins them to owner invites: e-mail (lower-case) → owner.
+ * Holds ONLY e-mails that exactly one owner has (see `ownersByUniqueEmail`).
+ */
 export type OwnerByEmail = ReadonlyMap<string, { id: string; name: string }>;
+
+/**
+ * The e-mail fallback join. An e-mail shared by two owners is left out on purpose: picking
+ * one would resend to — and link the row to — an owner the invite may not belong to.
+ */
+export function ownersByUniqueEmail(
+  owners: readonly { id: string; fullName: string; email?: string | null }[],
+): OwnerByEmail {
+  const map = new Map<string, { id: string; name: string }>();
+  const shared = new Set<string>();
+  for (const o of owners) {
+    const email = normEmail(o.email);
+    if (!email || shared.has(email)) continue;
+    if (map.has(email)) {
+      map.delete(email);
+      shared.add(email);
+    } else {
+      map.set(email, { id: o.id, name: o.fullName });
+    }
+  }
+  return map;
+}
+
+/** The owner of an owner invite, when certain: its own id first, the unique e-mail second. */
+function inviteOwner(
+  invite: InviteResponse,
+  owners: OwnerByEmail,
+): { id: string; name: string } | undefined {
+  if (invite.role !== 'VEHICLE_OWNER') return undefined;
+  const id = invite.vehicleOwnerId;
+  if (id) {
+    // The name may be missing on an older backend: borrow it from the owners list by id.
+    const listed = [...owners.values()].find((o) => o.id === id);
+    return { id, name: (invite.vehicleOwnerName || listed?.name || '').trim() };
+  }
+  return owners.get(normEmail(invite.email));
+}
 
 /** Status chip of every invite still waiting, of any role: the same words as the owner card. */
 export const INVITE_SENT_LABEL = 'Convite enviado';
@@ -196,8 +236,8 @@ export function toInviteRow(
   now: number,
   owners: OwnerByEmail = new Map(),
 ): InviteRow {
-  const owner = invite.role === 'VEHICLE_OWNER' ? owners.get(normEmail(invite.email)) : undefined;
-  const name = (invite.name ?? owner?.name ?? '').trim();
+  const owner = inviteOwner(invite, owners);
+  const name = (invite.name || owner?.name || '').trim();
   const canAct = canManageInvites(callerRole);
   const delivery = deliveryChip(invite);
   return {

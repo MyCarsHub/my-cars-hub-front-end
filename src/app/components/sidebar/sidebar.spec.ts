@@ -48,9 +48,6 @@ const TEST_ROUTES: Routes = [
   { path: 'vistorias', component: StubPage },
   { path: 'configuracoes', component: StubPage },
   { path: 'configuracoes/integracoes', component: StubPage },
-  // FIX-0553 — mesma razão do `vistorias` acima: sem a rota registrada o caso
-  // passaria por AUSÊNCIA de sinal em vez de por presença do item.
-  { path: 'configuracoes/convites', component: StubPage },
   { path: 'configuracoes/membros', component: StubPage },
 ];
 
@@ -669,7 +666,8 @@ describe('Sidebar', () => {
       expect(childLink('Membros')).not.toBeNull();
       expect(childLink('Membros')?.getAttribute('href')).toBe('/configuracoes/membros');
 
-      // Convites deixou de ter item: a tela segue existindo, alcancada de dentro de Membros.
+      // Convites deixou de ter item e de existir: todo convite sai de dentro de Membros, e o
+      // link antigo redireciona para la (provado em `sidebar-guard-parity.spec.ts`).
       expect(childLink('Convites')).toBeNull();
 
       const topLevel = (component as unknown as { navItems: () => { route?: string }[] })

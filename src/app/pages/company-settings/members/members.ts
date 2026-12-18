@@ -41,6 +41,7 @@ import { INVITE_TTL_LABEL, InviteResponse } from '../../../types/invite.types';
 import {
   MEMBERS_INVITE_PARAM,
   MEMBERS_OWNER_PARAM,
+  ownerParamId,
 } from '../../../utils/owner-access-view';
 import { InviteLinkSheet } from './invite-link-sheet';
 import { InviteSheet, InviteStart } from './invite-sheet';
@@ -257,7 +258,7 @@ export class CompanyMembers implements OnInit {
       if (intent !== 'pessoa' && intent !== 'proprietario') return;
       this.inviteStart.set(
         intent === 'proprietario'
-          ? { step: 'owner', ownerId: params.get(MEMBERS_OWNER_PARAM) }
+          ? { step: 'owner', ownerId: ownerParamId(params.get(MEMBERS_OWNER_PARAM)) }
           : { step: 'role' },
       );
       this.inviteOpen.set(true);

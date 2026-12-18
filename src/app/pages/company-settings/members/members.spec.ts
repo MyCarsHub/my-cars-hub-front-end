@@ -89,8 +89,10 @@ describe('CompanyMembers — pessoas da empresa', () => {
   };
 
   /** A registered owner, and a pending invite of his (role VEHICLE_OWNER, no name in the list). */
+  const OW1 = '0b5e1c2a-4f3d-4a8e-9c71-2d6f8e9a1b01';
+  const OW2 = '0b5e1c2a-4f3d-4a8e-9c71-2d6f8e9a1b02';
   const ownerAntonio = {
-    id: 'ow1',
+    id: OW1,
     fullName: 'Antônio Ribeiro',
     cpfMasked: '***.***.**4-56',
     cnpjMasked: null,
@@ -110,7 +112,7 @@ describe('CompanyMembers — pessoas da empresa', () => {
   let invitableDrivers: ReturnType<typeof vi.fn>;
   let cancelInvite: ReturnType<typeof vi.fn>;
   let ownerInvite: ReturnType<typeof vi.fn>;
-  let ownerReinvite: ReturnType<typeof vi.fn>;
+  let ownerRevoke: ReturnType<typeof vi.fn>;
   let remove: ReturnType<typeof vi.fn>;
   let success: ReturnType<typeof vi.fn>;
   let isMobile: WritableSignal<boolean>;
@@ -133,6 +135,8 @@ describe('CompanyMembers — pessoas da empresa', () => {
     invitable?: InvitableDriver[];
     /** Query params of the page URL (the links from old Convites and from an owner). */
     query?: Record<string, string>;
+    /** `GET /owners` — what the e-mail fallback join of owner invites reads. */
+    owners?: (typeof ownerAntonio)[];
   }
 
   /** @param tokenRole the CALLER's role, read from the token — the `roleGuard` source. */
@@ -148,6 +152,7 @@ describe('CompanyMembers — pessoas da empresa', () => {
       companyName = null,
       invitable = [],
       query,
+      owners = [ownerAntonio],
     }: RenderOptions = {},
   ): ComponentFixture<CompanyMembers> {
     TestBed.resetTestingModule();
@@ -208,7 +213,7 @@ describe('CompanyMembers — pessoas da empresa', () => {
     ownerInvite = vi.fn((_id: string, email: string) =>
       of({ ...ownerInvitePending, id: 'inv-owner-new', email, acceptUrl: null }),
     );
-    ownerReinvite = vi.fn(() => of({ ...ownerInvitePending, acceptUrl: null }));
+    ownerRevoke = vi.fn(() => of(undefined));
 
     TestBed.configureTestingModule({
       imports: [CompanyMembers],
@@ -221,7 +226,7 @@ describe('CompanyMembers — pessoas da empresa', () => {
         {
           provide: OwnersService,
           useValue: {
-            list: () => of([ownerAntonio]),
+            list: () => of(owners),
             get: () => of({ owner: ownerAntonio, vehicles: [] }),
           },
         },
@@ -230,7 +235,7 @@ describe('CompanyMembers — pessoas da empresa', () => {
           useValue: {
             status: () => of({ state: 'NONE' }),
             inviteWithLink: ownerInvite,
-            reinviteWithLink: ownerReinvite,
+            revoke: ownerRevoke,
           },
         },
         ...(query
@@ -2144,7 +2149,7 @@ describe('CompanyMembers — pessoas da empresa', () => {
         'Sem acesso',
       );
 
-      sheet(f)?.querySelector<HTMLButtonElement>('[data-owner-id="ow1"]')?.click();
+      sheet(f)?.querySelector<HTMLButtonElement>(`[data-owner-id="${OW1}"]`)?.click();
       f.detectChanges();
       expect(navigate).not.toHaveBeenCalled();
       expect(sheet(f)?.querySelector('[data-owner-invite-who]')?.textContent).toContain(
@@ -2158,7 +2163,7 @@ describe('CompanyMembers — pessoas da empresa', () => {
       const f = render('OWNER');
       openInvite(f).querySelector<HTMLButtonElement>('[data-role-option="VEHICLE_OWNER"]')?.click();
       f.detectChanges();
-      sheet(f)?.querySelector<HTMLButtonElement>('[data-owner-id="ow1"]')?.click();
+      sheet(f)?.querySelector<HTMLButtonElement>(`[data-owner-id="${OW1}"]`)?.click();
       f.detectChanges();
       const email = sheet(f)?.querySelector<HTMLInputElement>('[data-owner-invite-email]');
       if (!email) throw new Error('o e-mail do proprietario nao esta na folha');
@@ -2168,7 +2173,7 @@ describe('CompanyMembers — pessoas da empresa', () => {
         ?.querySelector('[data-owner-invite-email-form]')
         ?.dispatchEvent(new Event('submit'));
       f.detectChanges();
-      expect(ownerInvite).toHaveBeenCalledWith('ow1', 'outro@empresa.com.br');
+      expect(ownerInvite).toHaveBeenCalledWith(OW1, 'outro@empresa.com.br');
       expect(success).toHaveBeenCalledWith(expect.stringContaining('outro@empresa.com.br'));
       expect(inviteList).toHaveBeenCalledTimes(2);
       // No link in the answer: the e-mail was the only channel, so the sheet closes.
@@ -2179,7 +2184,7 @@ describe('CompanyMembers — pessoas da empresa', () => {
       const f = render('OWNER');
       openInvite(f).querySelector<HTMLButtonElement>('[data-role-option="VEHICLE_OWNER"]')?.click();
       f.detectChanges();
-      sheet(f)?.querySelector<HTMLButtonElement>('[data-owner-id="ow1"]')?.click();
+      sheet(f)?.querySelector<HTMLButtonElement>(`[data-owner-id="${OW1}"]`)?.click();
       f.detectChanges();
       const email = sheet(f)?.querySelector<HTMLInputElement>('[data-owner-invite-email]');
       if (!email) throw new Error('o e-mail do proprietario nao esta na folha');
@@ -2197,7 +2202,7 @@ describe('CompanyMembers — pessoas da empresa', () => {
       const f = render('OWNER');
       openInvite(f).querySelector<HTMLButtonElement>('[data-role-option="VEHICLE_OWNER"]')?.click();
       f.detectChanges();
-      sheet(f)?.querySelector<HTMLButtonElement>('[data-owner-id="ow1"]')?.click();
+      sheet(f)?.querySelector<HTMLButtonElement>(`[data-owner-id="${OW1}"]`)?.click();
       f.detectChanges();
       sheet(f)?.querySelector<HTMLButtonElement>('button[aria-label="Voltar"]')?.click();
       f.detectChanges();
@@ -2205,7 +2210,7 @@ describe('CompanyMembers — pessoas da empresa', () => {
     });
 
     it('link do detalhe do proprietario abre a folha ja no e-mail dele e limpa a URL', () => {
-      const f = render('OWNER', { query: { convidar: 'proprietario', proprietario: 'ow1' } });
+      const f = render('OWNER', { query: { convidar: 'proprietario', proprietario: OW1 } });
       expect(sheet(f)?.querySelector('[data-owner-invite-email]')).not.toBeNull();
       expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(
         [],
@@ -2228,14 +2233,86 @@ describe('CompanyMembers — pessoas da empresa', () => {
       expect(row.querySelector('[data-status-chip]')?.textContent?.trim()).toBe('Convite enviado');
     });
 
-    it('reenviar o convite do proprietario usa o endpoint dele (texto de proprietario), nao o id', () => {
+    function resendRow(f: ComponentFixture<CompanyMembers>, title: string): void {
+      openRowActions(f, title);
+      sheet(f)?.querySelector<HTMLButtonElement>('[data-resend-invite]')?.click();
+      f.detectChanges();
+    }
+
+    it('reenviar o convite do proprietario cancela ESTE convite e convida o dono de novo', () => {
       const f = render('OWNER', { roster: [owner], invites: [ownerInvitePending] });
       openRowActions(f, 'Antônio Ribeiro');
       expect(sheet(f)?.querySelector('[data-open-owner]')).not.toBeNull();
       sheet(f)?.querySelector<HTMLButtonElement>('[data-resend-invite]')?.click();
       f.detectChanges();
-      expect(ownerReinvite).toHaveBeenCalledWith('ow1', 'antonio@empresa.com.br');
+      expect(cancelInvite).toHaveBeenCalledWith('inv-owner');
+      expect(ownerInvite).toHaveBeenCalledWith(OW1, 'antonio@empresa.com.br');
       expect(resendInvite).not.toHaveBeenCalled();
+      expect(ownerRevoke).not.toHaveBeenCalled();
+    });
+
+    it('usa o vehicleOwnerId do convite, mesmo quando o e-mail bate com outro proprietario', () => {
+      const marta = { ...ownerAntonio, id: OW2, fullName: 'Marta Souza' };
+      const invite = {
+        ...ownerInvitePending,
+        vehicleOwnerId: OW2,
+        vehicleOwnerName: 'Marta Souza',
+      };
+      const f = render('OWNER', {
+        roster: [owner],
+        invites: [invite],
+        owners: [ownerAntonio, marta],
+      });
+      resendRow(f, 'Marta Souza');
+      expect(cancelInvite).toHaveBeenCalledWith('inv-owner');
+      expect(ownerInvite).toHaveBeenCalledWith(OW2, 'antonio@empresa.com.br');
+      expect(ownerRevoke).not.toHaveBeenCalled();
+    });
+
+    it('e-mail de dois proprietarios: linha pelo e-mail, sem link do dono, reenvio por id', () => {
+      const twin = {
+        ...ownerAntonio,
+        id: OW2,
+        fullName: 'Antônio Filho',
+        email: 'ANTONIO@empresa.com.br ',
+      };
+      const f = render('OWNER', {
+        roster: [owner],
+        invites: [ownerInvitePending],
+        owners: [ownerAntonio, twin],
+      });
+      expect(rowOf(f, 'antonio@empresa.com.br').textContent).not.toContain('Antônio');
+      openRowActions(f, 'antonio@empresa.com.br');
+      expect(sheet(f)?.querySelector('[data-open-owner]')).toBeNull();
+      expect(sheet(f)?.querySelector('[data-cancel-invite]')).not.toBeNull();
+      sheet(f)?.querySelector<HTMLButtonElement>('[data-resend-invite]')?.click();
+      f.detectChanges();
+      expect(resendInvite).toHaveBeenCalledWith('inv-owner');
+      expect(ownerInvite).not.toHaveBeenCalled();
+      expect(cancelInvite).not.toHaveBeenCalled();
+      expect(ownerRevoke).not.toHaveBeenCalled();
+    });
+
+    it('proprietario sem cadastro com aquele e-mail: reenvia por id, nunca tira acesso', () => {
+      const other = { ...ownerAntonio, email: 'outro@empresa.com.br' };
+      const f = render('OWNER', {
+        roster: [owner],
+        invites: [ownerInvitePending],
+        owners: [other],
+      });
+      openRowActions(f, 'antonio@empresa.com.br');
+      expect(sheet(f)?.querySelector('[data-open-owner]')).toBeNull();
+      sheet(f)?.querySelector<HTMLButtonElement>('[data-resend-invite]')?.click();
+      f.detectChanges();
+      expect(resendInvite).toHaveBeenCalledWith('inv-owner');
+      expect(ownerInvite).not.toHaveBeenCalled();
+      expect(ownerRevoke).not.toHaveBeenCalled();
+    });
+
+    it('?proprietario= que nao e UUID nao vira id: a folha abre na escolha do proprietario', () => {
+      const f = render('OWNER', { query: { convidar: 'proprietario', proprietario: '../x' } });
+      expect(sheet(f)?.querySelector('[data-owner-invite-email]')).toBeNull();
+      expect(sheet(f)?.querySelector('[data-owner-picker]')).not.toBeNull();
     });
 
     it('cancelar o convite do proprietario cancela pelo id, como qualquer convite', () => {

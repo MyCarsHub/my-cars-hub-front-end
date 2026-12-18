@@ -73,6 +73,13 @@ export interface InviteResponse {
   /** Yes, `createDate` — the backend field has no `d`. Do not "fix" this. */
   createDate: string;
   /**
+   * Owner invites only: the owner the invite belongs to. OPTIONAL: older backends do not
+   * return it, and the Members list then falls back to a strict e-mail match.
+   */
+  vehicleOwnerId?: string | null;
+  /** Owner invites only: that owner's name. OPTIONAL, same reason. */
+  vehicleOwnerName?: string | null;
+  /**
    * Invitee name given at creation. OPTIONAL: the list endpoint in production does not
    * return it yet, and the screen falls back to the e-mail when it is absent.
    */

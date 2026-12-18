@@ -1,23 +1,24 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, switchMap } from 'rxjs';
 
 import { ApiErrorService } from '../../../services/api-error.service';
 import { InvitesService } from '../../../services/invites.service';
 import { OwnerAccessService } from '../../../services/owner-access.service';
 import { OwnersService } from '../../../services/owners.service';
 import { InviteResponse, ResendInviteResponse } from '../../../types/invite.types';
-import { InviteRow, OwnerByEmail } from './members.model';
+import { InviteRow, OwnerByEmail, ownersByUniqueEmail } from './members.model';
 
 /**
  * The owner invites inside the Members list (page-scoped: provided by `CompanyMembers`).
  *
- * `GET /v1/invites` returns the owner invites too, but with no owner id and no name. Two
- * things need the owner: the row title (the owner's name, not a bare e-mail) and the resend.
- * Resending an owner invite by its id would mail the TEAM text; the owner endpoint mails the
- * owner text (read-only area, code without Google). So the owners list is read ONCE, only
- * when an owner invite is on the list, and joined by e-mail. A row that does not match (the
- * invite went to an e-mail other than the registration's) still resends by id: it keeps
- * working, with the team wording.
+ * Two things need the invite's owner: the row title (the owner's name, not a bare e-mail)
+ * and the resend (the owner endpoint mails the OWNER text; resending by id mails the team
+ * text). The owner comes from the invite's own `vehicleOwnerId` when the backend sends it.
+ * Only when some owner invite lacks it is the owners list read — once — and joined by
+ * e-mail, keeping e-mails that exactly one owner has. Ambiguous or unknown rows resend by id.
+ *
+ * Never calls `DELETE /owners/{id}/access` from here: that also revokes ACTIVE access, so a
+ * wrong match would silently cut off another owner.
  */
 @Injectable()
 export class MembersOwnerInvites {
@@ -32,26 +33,28 @@ export class MembersOwnerInvites {
 
   /** Reads the owners once, and only if some invite on the list is an owner's. */
   syncWith(invites: readonly InviteResponse[]): void {
-    if (this.requested || !invites.some((i) => i.role === 'VEHICLE_OWNER')) return;
+    const needsJoin = invites.some(
+      (i) => i.role === 'VEHICLE_OWNER' && (!i.vehicleOwnerId || !i.vehicleOwnerName),
+    );
+    if (this.requested || !needsJoin) return;
     this.requested = true;
     this.owners.list().subscribe({
-      next: (list) => {
-        const map = new Map<string, { id: string; name: string }>();
-        for (const o of list) {
-          const email = (o.email ?? '').trim().toLowerCase();
-          if (email && !map.has(email)) map.set(email, { id: o.id, name: o.fullName });
-        }
-        this._byEmail.set(map);
-      },
+      next: (list) => this._byEmail.set(ownersByUniqueEmail(list)),
       // Without the owners the rows still work (title = e-mail, resend by id): no banner.
       error: (err: unknown) => this.apiErrors.claim(err),
     });
   }
 
-  /** The resend that matches the row: the owner endpoint for a known owner, by id otherwise. */
+  /**
+   * The resend that matches the row. A known owner: cancel THIS invite by id, then invite
+   * that owner again (owner wording, fresh link). Anything else: resend by id.
+   */
   resend(row: InviteRow): Observable<ResendInviteResponse> {
-    return row.role === 'VEHICLE_OWNER' && row.ownerId
-      ? this.access.reinviteWithLink(row.ownerId, row.email)
+    const ownerId = row.role === 'VEHICLE_OWNER' ? row.ownerId : null;
+    return ownerId
+      ? this.invites
+          .cancel(row.id)
+          .pipe(switchMap(() => this.access.inviteWithLink(ownerId, row.email)))
       : this.invites.resend(row.id);
   }
 }

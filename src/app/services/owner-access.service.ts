@@ -54,11 +54,6 @@ export class OwnerAccessService {
     });
   }
 
-  /** Reenvio pela lista de Membros: cancela o pendente e convida de novo, com o link. */
-  reinviteWithLink(ownerId: string, email: string): Observable<CreateInviteResponse> {
-    return this.revoke(ownerId).pipe(switchMap(() => this.inviteWithLink(ownerId, email)));
-  }
-
   /**
    * Reenviar = cancelar o convite pendente e mandar um novo para o mesmo e-mail. O backend
    * recusa um segundo convite pendente (`INVITE_DUPLICATE`), por isso a ordem.

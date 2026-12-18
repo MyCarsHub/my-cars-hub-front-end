@@ -34,6 +34,17 @@ export const MEMBERS_OWNER_PARAM = 'proprietario';
 
 export type MembersInviteIntent = 'pessoa' | 'proprietario';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * O `?proprietario=` só vale se for um UUID: o id vai para a URL da API (`/owners/{id}`),
+ * e um valor qualquer vindo de um link não pode virar caminho. Inválido = escolher na lista.
+ */
+export function ownerParamId(raw: string | null): string | null {
+  const id = (raw ?? '').trim();
+  return UUID_RE.test(id) ? id : null;
+}
+
 /** Query params que abrem Membros no convite deste proprietário (e-mail e envio ali). */
 export function ownerInviteQuery(ownerId: string): Record<string, string> {
   return { [MEMBERS_INVITE_PARAM]: 'proprietario', [MEMBERS_OWNER_PARAM]: ownerId };
