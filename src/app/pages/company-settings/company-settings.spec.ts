@@ -15,6 +15,7 @@ import type { CompanyFullResponse } from '../../types/company-full-response.type
 import type { UpdateCompanyRequest } from '../../types/company-settings.types';
 import { signal } from '@angular/core';
 import { AsaasIntegrationService } from './integrations/asaas-integration.service';
+import { OwnerStatementEmailService } from '../../services/owner-statement-email.service';
 import type { AsaasIntegrationStatus } from './integrations/asaas-integration.types';
 
 /**
@@ -88,6 +89,11 @@ describe('CompanySettings — edição dos dados da empresa', () => {
         {
           provide: AsaasIntegrationService,
           useValue: { status: asaasStatus, loadQuietly: asaasLoadQuietly },
+        },
+        // A chave da prestação de contas por e-mail tem spec própria; aqui ela só não aparece.
+        {
+          provide: OwnerStatementEmailService,
+          useValue: { settings: () => throwError(() => new Error('off')) },
         },
         {
           provide: SessionService,

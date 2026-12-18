@@ -115,6 +115,8 @@ describe('OwnerPayouts', () => {
             status: 'PENDING',
             totalCents: 10000,
             paidOn: null,
+            carriedCents: 2500,
+            ownCents: 7500,
           },
           {
             key: 'w3',
@@ -123,6 +125,17 @@ describe('OwnerPayouts', () => {
             status: 'NOT_RECEIVED',
             totalCents: 0,
             paidOn: null,
+          },
+          {
+            key: 'w4',
+            start: '2026-11-23',
+            end: '2026-11-29',
+            status: 'PAID',
+            totalCents: 0,
+            paidOn: null,
+            ownCents: 4000,
+            paidInStart: '2026-11-30',
+            paidInEnd: '2026-12-06',
           },
         ],
       }),
@@ -135,12 +148,15 @@ describe('OwnerPayouts', () => {
     const rows = [...el.querySelectorAll('[data-owner-payout-period]')].map((r) =>
       (r.textContent ?? '').replace(/\s+/g, ' ').trim(),
     );
-    expect(rows).toHaveLength(3);
+    expect(rows).toHaveLength(4);
     expect(rows[0]).toContain('02/11 a 08/11');
-    expect(rows[0]).toContain('Pix enviado em 10/11/2026');
-    expect(rows[0]).toContain('Repassado');
-    expect(rows[1]).toContain('A repassar');
-    expect(rows[2]).toContain('Sem repasse');
+    expect(rows[0]).toContain('Pago em 10/11');
+    expect(rows[1]).toContain('Pendente');
+    expect(rows[1]).toContain('R$ 100,00');
+    expect(rows[1]).toContain('inclui R$ 25,00 de períodos anteriores');
+    expect(rows[2]).toContain('Sem aluguel');
+    expect(rows[3]).toContain('repassado junto com 30/11 a 06/12');
+    expect(rows[3]).toContain('R$ 40,00');
   });
 
   it('quinzenal: o título diz "Por quinzena"', () => {
@@ -162,5 +178,15 @@ describe('OwnerPayouts', () => {
     );
     fixture.detectChanges();
     expect(el.textContent).toContain('Por quinzena');
+  });
+
+  it('mês sem recebimento (NOT_RECEIVED): chip "Sem repasse", nunca "A repassar"', () => {
+    const { fixture, el } = mount();
+    resolve(fake.calls.payouts[0].subject, payoutMonth({ status: 'NOT_RECEIVED', totalCents: 0 }));
+    fixture.detectChanges();
+    const summary = el.querySelector('[data-owner-payout-summary]')?.textContent ?? '';
+    expect(summary).toContain('Sem repasse');
+    expect(summary).not.toContain('A repassar');
+    expect(el.textContent).toContain('Nada foi recebido neste mês');
   });
 });

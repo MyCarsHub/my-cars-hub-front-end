@@ -10,6 +10,7 @@ import {
   OwnerFine,
   OwnerPayoutMonth,
   OwnerPayoutPeriodStatus,
+  OwnerPayoutStatus,
   OwnerProfile,
 } from '../types/owner-area.types';
 
@@ -79,7 +80,7 @@ export function toOwnerFine(dto: OwnerAreaFineDto): OwnerFine {
 export function toOwnerPayoutMonth(dto: OwnerAreaPayoutMonthDto): OwnerPayoutMonth {
   return {
     month: dto.month,
-    status: dto.status === 'PAID' || dto.status === 'PARTIAL' ? dto.status : 'PENDING',
+    status: toMonthStatus(dto.status),
     totalCents: dto.totalCents ?? 0,
     paidAt: dto.paidAt,
     cars: (dto.cars ?? []).map((c) => ({
@@ -99,11 +100,19 @@ export function toOwnerPayoutMonth(dto: OwnerAreaPayoutMonthDto): OwnerPayoutMon
       status: toPeriodStatus(p.status),
       totalCents: p.totalCents ?? 0,
       paidOn: p.paidOn,
+      carriedCents: p.carriedCents ?? 0,
+      ownCents: p.ownCents ?? p.totalCents ?? 0,
+      paidInStart: p.paidInStart ?? null,
+      paidInEnd: p.paidInEnd ?? null,
     })),
   };
 }
 
 /** Status desconhecido vira PENDING: a tela nunca afirma um repasse que não leu. */
+function toMonthStatus(raw: string | null): OwnerPayoutStatus {
+  return raw === 'PAID' || raw === 'PARTIAL' || raw === 'NOT_RECEIVED' ? raw : 'PENDING';
+}
+
 function toPeriodStatus(raw: string | null): OwnerPayoutPeriodStatus {
   return raw === 'PAID' || raw === 'NOT_RECEIVED' ? raw : 'PENDING';
 }

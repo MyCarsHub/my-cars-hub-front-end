@@ -3,6 +3,11 @@
 export type OwnerFeeType = 'PERCENT' | 'FIXED_PER_CAR_PER_MONTH' | 'FIXED_PER_CAR_PER_PERIOD';
 export type PayoutFrequency = 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY';
 export type PayoutStatus = 'PENDING' | 'PAID';
+/**
+ * O mês de um proprietário: PARTIAL quando só parte dos períodos dele foi repassada,
+ * NOT_RECEIVED ("Sem repasse") quando nenhum período dele recebeu.
+ */
+export type OwnerMonthStatus = PayoutStatus | 'PARTIAL' | 'NOT_RECEIVED';
 
 /**
  * Endereço opcional do proprietário (o contrato de terceiro o cita como LOCADOR). Cifrado no
@@ -94,50 +99,46 @@ export interface PayoutFine {
   deductedCents: number;
 }
 
-export interface CarPayout {
-  vehicleId: string;
-  plate: string;
-  brand: string | null;
-  model: string | null;
-  driverId: string | null;
-  driverName: string | null;
-  rentCents: number;
-  rentPayments: number;
-  expenses: PayoutLine[];
-  expensesCents: number;
-  fines: PayoutFine[];
-  ownerFinesCents: number;
-  feeType: OwnerFeeType | null;
-  feeValue: number | null;
-  feeCents: number;
-  totalCents: number;
-}
-
-export interface OwnerPayoutMonth {
-  ownerId: string;
-  ownerName: string;
-  documentMasked: string | null;
-  pixKeyMasked: string | null;
-  feeType: OwnerFeeType | null;
-  feeValue: number | null;
-  month: string;
-  status: PayoutStatus;
-  totalCents: number;
-  paidAt: string | null;
-  paidByName: string | null;
-  cars: CarPayout[];
-}
-
+/**
+ * Um proprietário num mês (`OwnerPayoutRowDto`, `/v1/owner-payouts` e `/v1/owners/{id}/payouts`).
+ * Os valores vêm prontos do back: a tela mostra, nunca soma. `totalCents` é o que o mês soma
+ * (os períodos dele somam esse total), `openCents` o que falta repassar e `periods` cada
+ * período que termina no mês (no mensal, um só).
+ */
 export interface OwnerPayoutRow {
   ownerId: string;
   ownerName: string;
   month: string;
   carCount: number;
   totalCents: number;
-  status: PayoutStatus;
+  status: OwnerMonthStatus;
   paidAt: string | null;
+  /** O trazido de períodos anteriores, já dentro de `totalCents`. */
+  carriedFromEarlierCents: number;
+  openCents: number;
+  periods: PeriodBreakdown[];
 }
 
+/**
+ * Um período do mês (`PeriodBreakdownDto`). `carriedCents` é a parte do total que veio de
+ * antes e `ownCents` o que tem data no período. Pago por uma marca posterior: PAID, total zero
+ * e `paidIn*` o período que o pagou.
+ */
+export interface PeriodBreakdown {
+  key: string;
+  start: string;
+  end: string;
+  status: 'PENDING' | 'PAID' | 'NOT_RECEIVED';
+  totalCents: number;
+  paidOn: string | null;
+  carriedCents: number;
+  ownCents: number;
+  paidInKey: string | null;
+  paidInStart: string | null;
+  paidInEnd: string | null;
+}
+
+/** O mês da lista de Proprietários (`OwnerPayoutSummaryDto`), os que faltam primeiro. */
 export interface OwnerPayoutSummary {
   month: string;
   pendingCents: number;

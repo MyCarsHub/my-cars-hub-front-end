@@ -23,11 +23,11 @@
           app-kpi-card
           data-kpi="month"
           variant="primary"
-          label="Repasse deste mês"
+          [label]="currentLabel()"
           [link]="['/proprietarios', d.owner.id, 'repasse']"
           [value]="monthValue()"
           [detail]="monthDetail()"
-          [ariaLabel]="'Repasse deste mês: ' + monthValue() + ', ' + monthDetail() + '. Abrir o repasse do mês'"
+          [ariaLabel]="currentLabel() + ': ' + monthValue() + ', ' + monthDetail() + '. Abrir a prestação de contas'"
         ></div>
         <div
           app-kpi-card
@@ -39,12 +39,12 @@
         ></div>
         <div
           app-kpi-card
-          data-kpi="paid12"
+          data-kpi="last-paid"
           variant="emerald"
-          label="Repassado nos últimos 12 meses"
+          label="Último repasse"
           [wrapLabel]="true"
-          [value]="money(paid12().cents)"
-          [detail]="paid12().detail"
+          [value]="lastPaid().value"
+          [detail]="lastPaid().detail"
         ></div>
         <div
           app-kpi-card
@@ -85,6 +85,8 @@
           (autoInviteDone)="clearInviteParam()"
         />
 
+        <app-owner-statement-email-card class="lg:order-4" [ownerId]="d.owner.id" />
+
         <div>
           <app-list-group [heading]="'Carros dele (' + d.vehicles.length + ')'" flushTop>
             @for (v of d.vehicles; track v.id) {
@@ -102,22 +104,7 @@
             }
           </app-list-group>
 
-          <app-list-group heading="Repasses por mês">
-            @for (r of months(); track r.month) {
-              @let chip = payoutChip(r.status);
-              <a appListRow data-owner-month [routerLink]="['/proprietarios', d.owner.id, 'repasse']" [queryParams]="{ mes: r.month }">
-                <span class="t">
-                  <b>{{ monthTitle(r.month) }}</b>
-                  <small>{{ monthLine(r) }}</small>
-                </span>
-                <span class="v tabular-nums">{{ money(r.totalCents) }}</span>
-                <app-status-chip [tone]="chip.tone" size="sm">{{ chip.label }}</app-status-chip>
-                <app-list-chevron />
-              </a>
-            } @empty {
-              <div appListRow><span class="t"><small>Nenhum mês ainda.</small></span></div>
-            }
-          </app-list-group>
+          <app-owner-payout-history [ownerId]="d.owner.id" [rows]="history()" [today]="today" />
         </div>
       </div>
 

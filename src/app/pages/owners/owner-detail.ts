@@ -14,29 +14,30 @@ import { NotesPanel } from '../../components/notes/notes-panel';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
+import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
 import { OwnersService } from '../../services/owners.service';
 import { formatBRL } from '../../types/dashboard.types';
 import { OwnerDetail as Detail, OwnerPayoutRow, OwnerVehicle } from '../../types/owner.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
-import { monthTitle, shiftMonth } from '../../utils/expenses-view';
 import {
   carCountLabel,
   documentLabel,
   feeKpi,
   feeLabel,
   fullDate,
-  monthWord,
-  paidLast12,
   payoutFrequencyLabel,
-  payoutChip,
   rentedNowLabel,
 } from '../../utils/owners-view';
+import { frequencyNoun, ownerFrequency, periodRange } from '../../utils/payout-periods';
+import { breakdownChip } from '../../utils/period-breakdown';
 import { addressLine } from '../../utils/owner-address';
 import { OWNER_INVITE_PARAM } from '../../utils/owner-access-view';
 import { formatPhoneDisplay } from '../../utils/phone-mask';
 import { vehicleStatusMeta } from '../../utils/status-maps';
 import { StatusChipTone } from '../../components/core/status-chip/status-chip';
 import { OwnerAccessCard } from './owner-access-card';
+import { OwnerStatementEmailCard } from './owner-statement-email-card';
+import { OwnerPayoutHistory } from './payouts/owner-payout-history';
 
 const VEHICLE_TONE: Record<string, StatusChipTone> = {
   AVAILABLE: 'green',
@@ -62,55 +63,72 @@ const VEHICLE_TONE: Record<string, StatusChipTone> = {
     AlertBanner,
     ConfirmDialog,
     OwnerAccessCard,
+    OwnerStatementEmailCard,
     NotesPanel,
+    OwnerPayoutHistory,
   ],
   templateUrl: './owner-detail.html',
 })
 export class OwnerDetail implements OnInit {
   private readonly ownersService = inject(OwnersService);
+  private readonly periodsService = inject(OwnerPayoutPeriodsService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
   protected readonly id = this.route.snapshot.paramMap.get('id') ?? '';
+  protected readonly today = todayInBusinessTz();
   /** Link antigo `?convidar=1`: o cartão de acesso rola até ele e foca "Convidar em Membros". */
   protected readonly autoInvite =
     this.route.snapshot.queryParamMap.get(OWNER_INVITE_PARAM) === '1';
-  protected readonly currentMonth = todayInBusinessTz().slice(0, 7);
-  protected readonly monthLower = monthWord(this.currentMonth);
 
   protected readonly detail = signal<Detail | null>(null);
+  /** Os meses do proprietário (`/v1/owners/{id}/payouts`), do mais novo, cada um com os períodos. */
   protected readonly history = signal<OwnerPayoutRow[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly confirming = signal(false);
   protected readonly deleting = signal(false);
 
-  protected readonly thisMonth = computed(
-    () => this.history().find((r) => r.month === this.currentMonth) ?? null,
-  );
-  /** Cartões do topo (canvas de 14/12): o mês, os carros, os 12 meses e a taxa. */
-  protected readonly monthValue = computed(() => this.money(this.thisMonth()?.totalCents));
-  protected readonly monthDetail = computed(() =>
-    this.thisMonth()?.status === 'PAID'
-      ? `repassado em ${this.monthLower}`
-      : `a repassar em ${this.monthLower}`,
-  );
+  /** O período de hoje, como o back o mandou (sem conta na tela). */
+  protected readonly current = computed(() => {
+    const rows = this.history();
+    const month = rows.find((r) => r.month === this.today.slice(0, 7)) ?? rows[0];
+    const periods = month?.periods ?? [];
+    return periods.find((p) => p.start <= this.today && this.today <= p.end) ?? periods.at(-1) ?? null;
+  });
+  /** "Repasse desta semana", "desta quinzena" ou "deste mês", pela frequência do proprietário. */
+  protected readonly currentLabel = computed(() => {
+    const o = this.detail()?.owner;
+    const noun = frequencyNoun(o ? ownerFrequency(o) : 'MONTHLY');
+    return noun === 'mês' ? 'Repasse deste mês' : `Repasse desta ${noun}`;
+  });
+  /** Cartões do topo (canvas de 14/12): o período corrente, os carros, o último repasse e a taxa. */
+  protected readonly monthValue = computed(() => this.money(this.current()?.totalCents));
+  protected readonly monthDetail = computed(() => {
+    const p = this.current();
+    if (!p) return 'nenhum período ainda';
+    const label = breakdownChip(p, this.today).label;
+    return `${label.charAt(0).toLowerCase()}${label.slice(1)} · ${periodRange(p)}`;
+  });
+  /** O último período repassado (o total gravado na marca), com o dia do Pix. */
+  protected readonly lastPaid = computed(() => {
+    const paid = this.history()
+      .flatMap((r) => r.periods ?? [])
+      .filter((p) => p.status === 'PAID' && !p.paidInStart && !!p.paidOn)
+      .sort((a, b) => b.end.localeCompare(a.end))[0];
+    return paid
+      ? { value: this.money(paid.totalCents), detail: `Pix em ${fullDate(paid.paidOn)}` }
+      : { value: '—', detail: 'nenhum repasse realizado' };
+  });
   protected readonly rentedNow = computed(() =>
     rentedNowLabel((this.detail()?.vehicles ?? []).map((v) => v.status)),
-  );
-  /** Soma dos meses repassados do histórico (o mês corrente e os 11 anteriores). */
-  protected readonly paid12 = computed(() =>
-    paidLast12(this.history(), this.currentMonth, shiftMonth(this.currentMonth, -11)),
   );
   protected readonly fee = computed(() => {
     const o = this.detail()?.owner;
     return feeKpi(o?.feeType ?? null, o?.feeValue ?? null, o?.payoutFrequency);
   });
-  protected readonly months = computed(() =>
-    [...this.history()].sort((a, b) => b.month.localeCompare(a.month)),
-  );
   protected readonly subtitle = computed(() => {
     const d = this.detail();
     if (!d) return '';
@@ -121,7 +139,10 @@ export class OwnerDetail implements OnInit {
   );
 
   ngOnInit(): void {
-    forkJoin({ detail: this.ownersService.get(this.id), history: this.ownersService.history(this.id) }).subscribe({
+    forkJoin({
+      detail: this.ownersService.get(this.id),
+      history: this.periodsService.history(this.id),
+    }).subscribe({
       next: ({ detail, history }) => {
         this.detail.set(detail);
         this.history.set(history);
@@ -174,16 +195,10 @@ export class OwnerDetail implements OnInit {
     return { tone: VEHICLE_TONE[v.status ?? ''] ?? 'neutral', label: vehicleStatusMeta(v.status).label };
   }
 
-  protected monthLine(r: OwnerPayoutRow): string {
-    return r.status === 'PAID' && r.paidAt ? `Pix em ${fullDate(r.paidAt)}` : carCountLabel(r.carCount);
-  }
-
-  protected readonly monthTitle = monthTitle;
   protected readonly documentLabel = documentLabel;
   protected readonly feeLabel = feeLabel;
   protected readonly frequencyLabel = payoutFrequencyLabel;
   protected readonly fullDate = fullDate;
-  protected readonly payoutChip = payoutChip;
   protected readonly phone = formatPhoneDisplay;
   protected readonly address = addressLine;
 }

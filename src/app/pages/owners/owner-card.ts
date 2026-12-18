@@ -5,11 +5,11 @@ import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { formatBRL } from '../../types/dashboard.types';
 import { Owner } from '../../types/owner.types';
-import { OwnerRow, carCountLabel, initials, payoutChip } from '../../utils/owners-view';
+import { OwnerRow, carCountLabel, initials, openLine, payoutChip } from '../../utils/owners-view';
 
 /**
  * Um proprietário na lista do celular (< lg), no molde do cartão de Membros: o toque no
- * cartão abre o proprietário; os 3 pontos têm Ver repasse do mês, Editar e Excluir.
+ * cartão abre o proprietário; os 3 pontos têm Ver prestação de contas, Editar e Excluir.
  */
 @Component({
   selector: 'app-owner-card',
@@ -43,11 +43,14 @@ import { OwnerRow, carCountLabel, initials, payoutChip } from '../../utils/owner
               <app-status-chip [tone]="c.tone" size="sm">{{ c.label }}</app-status-chip>
             }
           </span>
+          @if (open(); as o) {
+            <span class="mt-1 text-xs text-fg-subtle tabular-nums" data-owner-open-cents>{{ o }}</span>
+          }
         </span>
       </a>
       <app-actions-menu class="-mt-2.5" [label]="'Ações de ' + row().owner.fullName" [menuWidth]="208">
         <a role="menuitem" [routerLink]="['/proprietarios', row().owner.id, 'repasse']" [queryParams]="{ mes: month() }"
-          class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">Ver repasse do mês</a>
+          class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">Ver prestação de contas</a>
         <a role="menuitem" [routerLink]="['/proprietarios', row().owner.id, 'editar']"
           class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">Editar</a>
         @if (row().owner.vehicleCount === 0) {
@@ -60,7 +63,7 @@ import { OwnerRow, carCountLabel, initials, payoutChip } from '../../utils/owner
 })
 export class OwnerCard {
   readonly row = input.required<OwnerRow>();
-  /** Mês escolhido no topo (`YYYY-MM`): Ver repasse do mês abre este mês. */
+  /** Mês escolhido no topo (`YYYY-MM`): Ver prestação de contas abre este mês (proprietário mensal). */
   readonly month = input.required<string>();
   readonly remove = output<Owner>();
 
@@ -71,4 +74,5 @@ export class OwnerCard {
     const p = this.row().payout;
     return p ? payoutChip(p.status) : null;
   });
+  protected readonly open = computed(() => openLine(this.row().payout));
 }

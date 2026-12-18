@@ -6,14 +6,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
+import { OwnerStatementEmailService } from '../../services/owner-statement-email.service';
+import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
 import { OwnerAccessService } from '../../services/owner-access.service';
 import { OwnersService } from '../../services/owners.service';
-import { OwnerDetail as Detail, OwnerPayoutRow } from '../../types/owner.types';
+import { OwnerDetail as Detail, OwnerPayoutRow, PeriodBreakdown } from '../../types/owner.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
-import { shiftMonth } from '../../utils/expenses-view';
+import { periodContaining, shiftPeriod } from '../../utils/payout-periods';
 import { OwnerDetail } from './owner-detail';
 
-const MONTH = todayInBusinessTz().slice(0, 7);
+const NOW = periodContaining('MONTHLY', todayInBusinessTz());
 
 const DETAIL: Detail = {
   owner: {
@@ -53,22 +55,25 @@ const DETAIL: Detail = {
   ],
 };
 
-const row = (month: string, totalCents: number, status: 'PENDING' | 'PAID'): OwnerPayoutRow => ({
-  ownerId: 'o1',
-  ownerName: 'Antônio Ribeiro',
-  month,
-  carCount: 2,
-  totalCents,
-  status,
-  paidAt: status === 'PAID' ? `${month}-05T10:00:00` : null,
+const breakdown = (back: number, totalCents: number, status: 'PENDING' | 'PAID', extra: Partial<PeriodBreakdown> = {}): PeriodBreakdown => {
+  const period = shiftPeriod(NOW, -back);
+  return {
+    key: period.key, start: period.start, end: period.end, status, totalCents,
+    paidOn: status === 'PAID' ? period.end : null, carriedCents: 0, ownCents: totalCents,
+    paidInKey: null, paidInStart: null, paidInEnd: null, ...extra,
+  };
+};
+
+const month = (back: number, p: PeriodBreakdown, status: OwnerPayoutRow['status'], openCents: number): OwnerPayoutRow => ({
+  ownerId: 'o1', ownerName: 'Antônio Ribeiro', month: shiftPeriod(NOW, -back).key, carCount: 2,
+  totalCents: p.totalCents, status, paidAt: null, carriedFromEarlierCents: p.carriedCents, openCents, periods: [p],
 });
 
+// Os valores vêm do back e a tela os mostra como estão: nada é somado aqui.
 const HISTORY: OwnerPayoutRow[] = [
-  row(MONTH, 486577, 'PENDING'),
-  row(shiftMonth(MONTH, -1), 512040, 'PAID'),
-  row(shiftMonth(MONTH, -11), 100000, 'PAID'),
-  // Fora da janela de 12 meses: não entra na soma.
-  row(shiftMonth(MONTH, -12), 999900, 'PAID'),
+  month(0, breakdown(0, 486577, 'PENDING', { carriedCents: 12000, ownCents: 474577 }), 'PENDING', 486577),
+  month(1, breakdown(1, 512040, 'PAID'), 'PAID', 0),
+  month(2, breakdown(2, 0, 'PAID', { ownCents: 30000, paidOn: null, paidInStart: '2026-10-01', paidInEnd: '2026-10-31' }), 'PAID', 0),
 ];
 
 describe('OwnerDetail', () => {
@@ -99,7 +104,15 @@ describe('OwnerDetail', () => {
         { provide: OwnerAccessService, useValue: { status: () => of(access) } },
         {
           provide: OwnersService,
-          useValue: { get: () => of(detail), history: () => of(HISTORY), remove },
+          useValue: { get: () => of(detail), remove },
+        },
+        {
+          provide: OwnerPayoutPeriodsService,
+          useValue: { history: () => of(HISTORY) },
+        },
+        {
+          provide: OwnerStatementEmailService,
+          useValue: { owner: () => of({ companyEnabled: true, hasEmail: true, optedOut: false }) },
         },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
@@ -116,20 +129,21 @@ describe('OwnerDetail', () => {
 
   const kpi = (el: HTMLElement, key: string) => text(el.querySelector(`[data-kpi="${key}"]`));
 
-  it('a fileira de números: repasse do mês, carros, 12 meses e taxa', () => {
+  it('a fileira de números: repasse do mês, carros, último repasse e taxa', () => {
     const { el } = setup();
     expect(el.querySelector('app-painted-card')).toBeNull();
     expect(kpi(el, 'month')).toContain('R$ 4.865,77');
-    expect(kpi(el, 'month')).toContain('a repassar em');
+    expect(kpi(el, 'month')).toContain('Repasse deste mês');
+    expect(kpi(el, 'month')).toContain('a receber');
     expect(kpi(el, 'cars')).toContain('2');
     expect(kpi(el, 'cars')).toContain('1 alugado agora');
-    expect(kpi(el, 'paid12')).toContain('R$ 6.120,40');
-    expect(kpi(el, 'paid12')).toContain('em 2 meses');
+    expect(kpi(el, 'last-paid')).toContain('R$ 5.120,40');
+    expect(kpi(el, 'last-paid')).toContain('Pix em');
     expect(kpi(el, 'fee')).toContain('15%');
     expect(kpi(el, 'fee')).toContain('do aluguel recebido');
   });
 
-  it('o número do mês abre o repasse do mês', () => {
+  it('o número do período abre a prestação de contas', () => {
     const { el } = setup();
     const card = el.querySelector('[data-kpi="month"]') as HTMLElement;
     expect(card.getAttribute('role')).toBe('link');
@@ -148,7 +162,14 @@ describe('OwnerDetail', () => {
     expect(text(el)).toContain('Carros dele (2)');
     expect(text(el)).toContain('Alugado');
     expect(text(el)).toContain('Disponível');
-    expect(el.querySelectorAll('[data-owner-month]').length).toBe(4);
+    const periods = el.querySelectorAll('[data-owner-month]');
+    expect(periods.length).toBe(3);
+    expect(periods[0].getAttribute('href')).toContain(`periodo=${NOW.key}`);
+    expect(text(periods[0].querySelector('[data-period-chip]'))).toBe('A receber');
+    expect(text(periods[0].querySelector('[data-period-carried]'))).toBe('inclui R$ 120,00 de períodos anteriores');
+    expect(text(periods[1].querySelector('[data-period-chip]'))).toMatch(/^Pago em \d\d\/\d\d$/);
+    expect(text(periods[2].querySelector('[data-period-paid-in]'))).toBe('repassado junto com 01/10 a 31/10');
+    expect(text(periods[2].querySelector('[data-period-amount]'))).toBe('R$ 300,00');
   });
 
   it('não deixa excluir quem ainda tem carros', () => {
@@ -156,6 +177,10 @@ describe('OwnerDetail', () => {
     expect(text(el)).toContain('Tire os carros deste proprietário antes de excluir.');
   });
 
+  it('o cartão da prestação de contas por e-mail fica no detalhe do proprietário', () => {
+    const { el } = setup();
+    expect(el.querySelector('[data-owner-statement-email]')).not.toBeNull();
+  });
   it('?convidar=1: o cartão de acesso mostra o caminho para Membros e a URL perde o parâmetro', () => {
     const { el } = setup(DETAIL, { convidar: '1' });
     expect(el.querySelector('[data-owner-access-invite]')?.textContent).toContain(
