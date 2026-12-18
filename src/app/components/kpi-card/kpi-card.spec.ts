@@ -47,6 +47,7 @@ class BehaviourHost {
     <div app-kpi-card data-t="emerald" variant="emerald" label="ROI" [value]="5" detail="líquido"></div>
     <div app-kpi-card data-t="dark" variant="emerald-dark" label="Uso" value="80%" detail="frota"></div>
     <div app-kpi-card data-t="white" label="Veículos" [value]="12" detail="no plano"></div>
+    <div app-kpi-card data-t="borderless" variant="borderless" label="Preço" value="R$ 5,36"></div>
     <div app-kpi-card data-t="loading" label="Motoristas" [loading]="true" value="9" detail="x"></div>
     <div app-kpi-card data-t="bare" label="Sem dado"></div>
     <div app-kpi-card data-t="count" label="Contado" [countTo]="1234" [format]="money" [formatCompact]="short"
@@ -81,6 +82,14 @@ describe('KpiCard', () => {
     for (const t of ['primary', 'emerald', 'dark', 'white']) {
       expect(card(root, t).className, t).toContain('rounded-2xl');
     }
+  });
+
+  it('a variante sem borda e a superficie branca sem linha nenhuma', () => {
+    const el = card(render(), 'borderless');
+    expect(el.className).toContain('bg-surface');
+    expect(el.className).toContain('rounded-2xl');
+    expect(el.className).not.toMatch(/\bborder\b|border-/);
+    expect(el.className).toContain('lg:p-6');
   });
 
   it('o cartao branco e o padrao e usa o cinza do Dashboard, nao texto branco', () => {
