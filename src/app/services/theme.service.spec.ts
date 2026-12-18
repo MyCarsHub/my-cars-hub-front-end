@@ -216,7 +216,7 @@ describe('ThemeService', () => {
   describe('tela que segura o escuro (porta do proprietário)', () => {
     it('pinta o <html> de escuro em rota pública e com "Claro"; soltar volta, sem tocar na escolha', () => {
       fakeSystem(false);
-      history.replaceState(null, '', '/convite/codigo');
+      history.replaceState(null, '', '/convite');
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({});
       const service = TestBed.inject(ThemeService);
@@ -231,4 +231,19 @@ describe('ThemeService', () => {
       expect(service.preference()).toBe('light');
     });
   });
+
+  describe('recarga numa tela escura sempre', () => {
+    it('/proprietario com "Claro" começa escuro (recarga sem piscar) e mantém a escolha', () => {
+      fakeSystem(false);
+      localStorage.setItem('mch:theme', 'light');
+      history.replaceState(null, '', '/proprietario');
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({});
+      const service = TestBed.inject(ThemeService);
+      expect(service.resolved()).toBe('dark');
+      expect(html().classList.contains('dark')).toBe(true);
+      expect(service.preference()).toBe('light');
+    });
+  });
 });
+

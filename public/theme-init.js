@@ -19,6 +19,18 @@
   var root = document.documentElement;
   try {
     var path = window.location.pathname || '/';
+    // Escuras SEMPRE (area do proprietario e o codigo do convite dele): repete
+    // ALWAYS_DARK_PATH_PREFIXES de `services/theme-scope.ts`. Vem antes da lista publica
+    // porque `/convite/codigo` tambem e publico.
+    var alwaysDark = ['/proprietario', '/convite/codigo'];
+    for (var d = 0; d < alwaysDark.length; d++) {
+      var a = alwaysDark[d];
+      if (path === a || path.indexOf(a + '/') === 0) {
+        root.classList.add('dark');
+        root.style.colorScheme = 'dark';
+        return;
+      }
+    }
     var publicPaths = [
       '/login',
       '/signup',

@@ -1,7 +1,7 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { DestroyRef, Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
-import { isPublicPath } from './theme-scope';
+import { isAlwaysDarkPath, isPublicPath } from './theme-scope';
 
 /** O que a pessoa escolheu. `system` (Automático) segue o aparelho e é o padrão. */
 export type ThemePreference = 'light' | 'dark' | 'system';
@@ -60,13 +60,19 @@ export class ThemeService {
 
   /** Telas que são escuras sempre (a porta da área do proprietário), contadas por quem pediu. */
   private readonly darkHolds = signal(0);
+  /**
+   * Recarga numa tela escura sempre (`/proprietario/**`, `/convite/codigo`): `theme-init.js`
+   * já pintou escuro, e este palpite segura até a 1ª navegação terminar, quando a própria
+   * tela já segura o escuro. Sem ele o boot pintaria claro por um instante.
+   */
+  private readonly bootDark = signal<boolean>(this.guessAlwaysDarkFromUrl());
 
   /**
    * O tema PINTADO: escuro enquanto alguma tela segura o escuro; senão a escolha da pessoa
    * dentro do app, sempre claro fora dele.
    */
   readonly resolved = computed<ResolvedTheme>(() => {
-    if (this.darkHolds() > 0) return 'dark';
+    if (this.darkHolds() > 0 || this.bootDark()) return 'dark';
     if (!this.appActive()) return 'light';
     const pref = this._preference();
     if (pref === 'system') return this.systemDark() ? 'dark' : 'light';
@@ -83,6 +89,7 @@ export class ThemeService {
     inject(DestroyRef).onDestroy(() => this.media?.removeEventListener?.('change', onChange));
     const sub = this.router?.events?.subscribe((event) => {
       if (event instanceof NavigationEnd) {
+        this.bootDark.set(false);
         this.appActive.set(this.shellCount > 0);
         this.apply();
       }
@@ -122,6 +129,11 @@ export class ThemeService {
       this.darkHolds.update((n) => Math.max(0, n - 1));
       this.apply();
     };
+  }
+
+  private guessAlwaysDarkFromUrl(): boolean {
+    if (!this.isBrowser) return false;
+    return isAlwaysDarkPath(this.document.defaultView?.location?.pathname ?? '/');
   }
 
   private guessAppFromUrl(): boolean {
