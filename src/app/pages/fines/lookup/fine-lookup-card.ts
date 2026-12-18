@@ -21,10 +21,11 @@ import { FineLookupSheet } from './fine-lookup-sheet';
 import { FineLookupUsageSheet } from './fine-lookup-usage-sheet';
 import { companySummaryLine } from './fine-lookup-usage-copy';
 
-/** Os dois botões dividem a linha no celular; a partir de 592 px ficam do tamanho do texto. */
-const ACTION_BUTTON = `${LOOKUP_OUTLINE_LOOK} flex-1 @min-[592px]:flex-none`;
+/** Os dois botões dividem a linha no celular; a partir de 592 px ficam à direita, com a mesma largura. */
+const SAME_WIDTH = 'inline-flex items-center justify-center flex-1 @min-[592px]:flex-none @min-[592px]:w-36';
+const ACTION_BUTTON = `${LOOKUP_OUTLINE_LOOK} ${SAME_WIDTH}`;
 /** Canvas "Multas: redesenho (15/12)": "Buscar agora" verde sólido (emerald-700, AA), depois de "Editar". */
-const NOW_BUTTON = `${LOOKUP_NOW_LOOK} flex-1 @min-[592px]:flex-none`;
+const NOW_BUTTON = `${LOOKUP_NOW_LOOK} ${SAME_WIDTH}`;
 
 /**
  * FEAT-0652 — cartão "Busca de multas" no padrão de Vistorias (canvas "Padrão Vistorias
