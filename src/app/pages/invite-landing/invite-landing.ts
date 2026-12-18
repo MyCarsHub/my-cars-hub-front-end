@@ -14,6 +14,9 @@ import { Subscription, timeout } from 'rxjs';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { PageLoader } from '../../components/page-loader/page-loader';
+import { AdditionalCompanyInvite } from './additional-company/additional-company-invite';
+import { InviteClosedState, closedKindOf } from './invite-closed-state/invite-closed-state';
+import { OwnerInviteForm } from './owner-invite/owner-invite-form';
 import { AuthService } from '../../services/auth.service';
 import { InviteFlowService } from '../../services/invite-flow.service';
 import {
@@ -37,10 +40,14 @@ import {
   InviteValidateResponse,
 } from '../../types/invite-flow.types';
 import { InviteAdditionalCompany } from '../../types/add-company.types';
-import { discountWhile, formatBrl, planCapLabel, planDisplayName } from '../../utils/add-company-copy';
 import { applyMaskedDocumentInput, cpfShapeValidator, maskCpf, normalizeCpf } from '../../utils/document-mask';
 import { cpfValidator } from '../../utils/validators/cpf.validator';
-import { INVITE_RESUME_STATE_KEY, PENDING_INVITE_TOKEN_KEY } from '../invites/invite-session';
+import { PENDING_INVITE_TOKEN_KEY } from '../invites/invite-session';
+import {
+  inviteTokenFromUrl,
+  resumedFromGoogle,
+  stripInviteTokenFromUrl,
+} from './invite-landing-url';
 
 /**
  * How long the backend locks an invite after too many wrong CPFs. Mirrors the backend; no
@@ -120,6 +127,9 @@ const sameEmail = (a: string | null | undefined, b: string | null | undefined): 
     FormField,
     FieldControl,
     PageLoader,
+    AdditionalCompanyInvite,
+    InviteClosedState,
+    OwnerInviteForm,
   ],
   templateUrl: './invite-landing.html',
 })
@@ -147,7 +157,7 @@ export class InviteLanding implements OnInit {
    * Captured at construction: the component is created while the navigation that carries the
    * flag is still in flight, and `ngOnInit` runs after it has completed.
    */
-  private readonly resumed = this.resumedFromGoogle();
+  private readonly resumed = resumedFromGoogle(this.router, this.document);
 
   protected readonly view = signal<LandingView>('loading');
   protected readonly details = signal<InviteValidateResponse | null>(null);
@@ -168,6 +178,10 @@ export class InviteLanding implements OnInit {
   protected readonly roleLabel = computed(() => this.details()?.roleLabel ?? '');
   protected readonly inviterName = computed(() => this.details()?.inviterName?.trim() ?? '');
   protected readonly inviteeEmail = computed(() => this.details()?.email?.trim() ?? '');
+  /** Closed screens (expired, revoked…): one child component, picked by the view. */
+  protected readonly closedKind = computed(() => closedKindOf(this.view()));
+  /** Vehicle owner invite: its own dark screen. No `roleCode` (older backend) = not an owner. */
+  protected readonly vehicleOwner = computed(() => this.details()?.roleCode === 'VEHICLE_OWNER');
 
   /** Owner invite: the landing's `additional`, then the accept's (with the full address). */
   protected readonly additional = signal<InviteAdditionalCompany | null>(null);
@@ -176,31 +190,6 @@ export class InviteLanding implements OnInit {
   /** This tab already holds the invitee's own session: the button accepts, no Google step. */
   protected readonly signedInAsInvitee = signal(false);
   protected readonly ownerPays = computed(() => this.additional()?.payer === 'OWNER');
-
-  /** Rows of "Confira a locadora" and "Pagamento"; each optional row renders only when sent. */
-  protected readonly ownerView = computed(() => {
-    const a = this.additional();
-    if (!a) return null;
-    const name = planDisplayName(a.planCode);
-    const cap = planCapLabel(a.planCode);
-    const doc = a.companyDocumentMasked?.trim() || null;
-    const creator = a.creatorName?.trim() || null;
-    const place = [a.companyCity?.trim(), a.companyUf?.trim()].filter(Boolean).join('/');
-    const percent = a.discountPercent ?? 0;
-    return {
-      companyName: a.companyName,
-      documentLabel: doc && doc.includes('/') ? 'CNPJ' : 'CPF',
-      document: doc,
-      address: a.companyAddress?.trim() || place || null,
-      creatorName: creator,
-      creatorInitial: creator ? creator.charAt(0).toUpperCase() : '',
-      plan: cap ? `${name} · ${cap}` : name,
-      monthly: `${formatBrl(a.discountedPrice)}/mês`,
-      today: formatBrl(a.discountedPrice),
-      discount: percent > 0 && creator ? discountWhile(percent, creator) : null,
-      invoice: doc && doc.includes('/') ? `No nome da locadora: CNPJ ${doc}` : 'No nome da locadora',
-    };
-  });
 
   protected readonly cpf = new FormControl('', {
     nonNullable: true,
@@ -226,13 +215,13 @@ export class InviteLanding implements OnInit {
   }
 
   ngOnInit(): void {
-    const fromUrl = this.tokenFromUrl();
+    const fromUrl = inviteTokenFromUrl(this.route.snapshot);
 
     if (fromUrl) {
       // Re-stash on every entry: `SessionService.clear()` wipes it and the URL is the only
       // place the token survives for sure.
       this.session.setItem(PENDING_INVITE_TOKEN_KEY, fromUrl);
-      this.stripTokenFromUrl();
+      stripInviteTokenFromUrl(this.router, this.route);
     }
 
     const token = fromUrl ?? (this.session.getItem(PENDING_INVITE_TOKEN_KEY) ?? '').trim();
@@ -600,36 +589,5 @@ export class InviteLanding implements OnInit {
     this.problemMessage.set(message);
     this.retryable.set(retryable);
     this.view.set(message === INVITE_UNREACHABLE_COPY ? 'unreachable' : 'problem');
-  }
-
-  /** `?token=` first, then a `#token=` fragment (the backend may switch link mode later). */
-  private tokenFromUrl(): string | null {
-    const fromQuery = (this.route.snapshot.queryParamMap.get('token') ?? '').trim();
-    if (fromQuery) return fromQuery;
-    const fragment = this.route.snapshot.fragment ?? '';
-    return (new URLSearchParams(fragment).get('token') ?? '').trim() || null;
-  }
-
-  /** Replaces the history entry with the bare path: query and fragment both go. */
-  private stripTokenFromUrl(): void {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: {},
-      fragment: undefined,
-      replaceUrl: true,
-    });
-  }
-
-  /**
-   * `OauthSuccess` navigates here with a state flag. While that navigation is in flight the
-   * router still holds it; `history.state` covers a reload of the same entry.
-   */
-  private resumedFromGoogle(): boolean {
-    const fromRouter = this.router.currentNavigation()?.extras.state?.[INVITE_RESUME_STATE_KEY];
-    if (fromRouter === true) return true;
-    const fromHistory = (this.document.defaultView?.history.state as Record<string, unknown> | null)?.[
-      INVITE_RESUME_STATE_KEY
-    ];
-    return fromHistory === true;
   }
 }

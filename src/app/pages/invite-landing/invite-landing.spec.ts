@@ -15,6 +15,7 @@ import { CHECKOUT_PLAN_CODE_KEY } from '../../services/billing.service';
 import { INVITE_ONBOARDING_TOKEN_KEY } from '../../services/invite-onboarding-token.store';
 import { LoginService } from '../../services/loginService';
 import { OwnerInviteCpfStore } from '../../services/owner-invite-cpf.store';
+import { ThemeService } from '../../services/theme.service';
 import { environment } from '../../../environments/environment';
 import { InviteValidateResponse } from '../../types/invite-flow.types';
 
@@ -952,4 +953,64 @@ describe('InviteLanding (/convite)', () => {
       expect(router.url).toBe('/dashboard');
     });
   });
+
+  describe('vehicle owner invite (roleCode VEHICLE_OWNER)', () => {
+    afterEach(() => {
+      TestBed.inject(ThemeService).setPreference('system');
+      document.documentElement.classList.remove('dark');
+    });
+
+    const owner = () => dom().querySelector('app-owner-invite-form') as HTMLElement | null;
+
+    it('opens its own dark screen: logo, "Passo 1 de 3", the company, and a dark <html>', async () => {
+      TestBed.inject(ThemeService).setPreference('light');
+      await openWithValidate(pending({ roleCode: 'VEHICLE_OWNER', roleLabel: 'Proprietário' }));
+      expect(owner()?.classList.contains('dark')).toBe(true);
+      expect(owner()?.querySelector('img')?.getAttribute('src')).toBe(
+        'svg/logo-my-cars-hub-complete-dark.svg',
+      );
+      expect(text()).toContain('Passo 1 de 3');
+      expect(dom().querySelector('[data-owner-invite-summary]')?.textContent).toContain('Locadora Alfa');
+      expect(dom().querySelector('[data-testid="invite-summary"]')).toBeNull();
+      expect(document.documentElement.classList.contains('dark')).toBe(true);
+    });
+
+    it('a missing roleCode (older backend) keeps the light member form', async () => {
+      await openWithValidate(pending());
+      expect(owner()).toBeNull();
+      expect(dom().querySelector('[data-testid="invite-summary"]')).not.toBeNull();
+    });
+
+    it('another role keeps the light member form', async () => {
+      await openWithValidate(pending({ roleCode: 'MANAGER' }));
+      expect(owner()).toBeNull();
+    });
+
+    it('the same CPF accept runs from the dark screen and moves to the e-mail code page', async () => {
+      await openWithValidate(pending({ roleCode: 'VEHICLE_OWNER' }));
+      typeCpf(VALID_CPF);
+      submitForm();
+      const req = acceptRequest();
+      expect(req.request.body).toEqual({ token: 'tok-123', cpf: VALID_CPF_DIGITS });
+      req.flush({ code: 'INVITE_EMAIL_CODE_REQUIRED', message: 'x' }, { status: 400, statusText: 'x' });
+      await settle();
+      expect(router.url).toBe('/convite/codigo');
+      expect(TestBed.inject(OwnerInviteCpfStore).take()).toBe(VALID_CPF_DIGITS);
+    });
+
+    it('a short CPF is not sent; the locked state disables the action on the dark screen too', async () => {
+      await openWithValidate(pending({ roleCode: 'VEHICLE_OWNER' }));
+      typeCpf('123');
+      submitForm();
+      backend.expectNone(byUrl(`${API}/invites/accept`));
+      typeCpf(VALID_CPF);
+      submitForm();
+      acceptRequest().flush({ code: 'INVITE_LOCKED', message: 'x' }, { status: 423, statusText: 'x' });
+      await settle();
+      expect(dom().querySelector('[data-owner-invite-locked]')).not.toBeNull();
+      const button = dom().querySelector('[data-testid="owner-invite-submit"]') as HTMLButtonElement;
+      expect(button.disabled).toBe(true);
+    });
+  });
 });
+

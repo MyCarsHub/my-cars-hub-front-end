@@ -16,10 +16,9 @@ import { DOCUMENT, NgOptimizedImage } from '@angular/common';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { LayoutStore, SwitcherEntry } from '../../components/core/layouts/layout.store';
-import { ThemeToggle } from '../../components/theme-toggle/theme-toggle';
 import { AuthService } from '../../services/auth.service';
 import { SessionService } from '../../services/session.service';
-import { ThemeService } from '../../services/theme.service';
+import { holdDarkWhileAlive } from '../../services/theme.service';
 import { initials } from '../../utils/owners-view';
 import { focusLeft, isSheetViewport, trapTab } from './owner-account-focus';
 import { OWNER_NAV } from './owner-area-nav';
@@ -28,7 +27,8 @@ import { OwnerNavIcon } from './owner-nav-icon';
 /**
  * Shell PRÓPRIO da área do proprietário (`VEHICLE_OWNER`). Não é o `AppShell`: aquele monta
  * sidebar, sino, avisos, tour e paywall, e cada um chama uma API que o backend recusa a este
- * papel. Aqui só há o que ele usa: as quatro abas, o tema e a conta (trocar de perfil e sair).
+ * papel. Aqui só há o que ele usa: as quatro abas e a conta (trocar de perfil e sair). É escura
+ * sempre, como a jornada do convite que leva até ela.
  *
  * Celular primeiro: barra de abas embaixo, no alcance do polegar, com a área segura do iPhone.
  * A partir de `lg` as mesmas abas sobem para o topo e o conteúdo ocupa a largura toda.
@@ -37,9 +37,9 @@ import { OwnerNavIcon } from './owner-nav-icon';
   selector: 'app-owner-area-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
-  imports: [NgOptimizedImage, RouterOutlet, RouterLink, RouterLinkActive, OwnerNavIcon, ThemeToggle],
+  imports: [NgOptimizedImage, RouterOutlet, RouterLink, RouterLinkActive, OwnerNavIcon],
   host: {
-    class: 'owner-area block min-h-dvh bg-canvas text-fg antialiased',
+    class: 'owner-area dark block min-h-dvh bg-canvas text-fg antialiased',
   },
   styleUrl: './owner-area.css',
   template: `
@@ -64,20 +64,12 @@ import { OwnerNavIcon } from './owner-nav-icon';
           data-owner-logo
         >
           <img
-            ngSrc="svg/logo-my-cars-hub-complete.svg"
-            width="151"
-            height="20"
-            priority
-            alt=""
-            class="h-5 w-auto dark:hidden"
-          />
-          <img
             ngSrc="svg/logo-my-cars-hub-complete-dark.svg"
             width="151"
             height="20"
             priority
             alt=""
-            class="hidden h-5 w-auto dark:block"
+            class="h-5 w-auto"
           />
           <span
             class="hidden truncate rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-fg-muted sm:inline"
@@ -108,7 +100,6 @@ import { OwnerNavIcon } from './owner-nav-icon';
         </nav>
 
         <div class="flex items-center gap-2">
-          <app-theme-toggle />
           <div class="relative">
             <button
               #accountTrigger
@@ -282,14 +273,11 @@ export class OwnerAreaShell {
   private stopEscape: (() => void) | null = null;
 
   constructor() {
-    // Dentro da área vale o tema do app (Claro, Escuro, Automático), como no `AppShell`. Sem
-    // isto o `ThemeService` pintava SEMPRE claro aqui e o botão de tema não mudava nada.
-    const theme = inject(ThemeService);
-    theme.enterApp();
-    inject(DestroyRef).onDestroy(() => {
-      this.stopEscape?.();
-      theme.leaveApp();
-    });
+    // A área do proprietário é escura SEMPRE, seja qual for a escolha salva (até "Automático"
+    // e "Claro"): segura o escuro no `<html>` enquanto existir e solta ao sair (logout, troca
+    // de perfil). A escolha da pessoa não é tocada; ela volta a valer no `AppShell`.
+    holdDarkWhileAlive();
+    inject(DestroyRef).onDestroy(() => this.stopEscape?.());
   }
 
   protected readonly nav = OWNER_NAV;

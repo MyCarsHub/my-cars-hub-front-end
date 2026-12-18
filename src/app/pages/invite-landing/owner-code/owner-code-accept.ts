@@ -28,7 +28,8 @@ import {
 import { InviteOnboardingTokenStore } from '../../../services/invite-onboarding-token.store';
 import { OwnerInviteCpfStore } from '../../../services/owner-invite-cpf.store';
 import { SessionService } from '../../../services/session.service';
-import { ThemeService } from '../../../services/theme.service';
+import { holdDarkWhileAlive } from '../../../services/theme.service';
+import { OwnerJourneySteps } from '../owner-journey/owner-journey-steps';
 import {
   applyMaskedDocumentInput,
   cpfShapeValidator,
@@ -62,25 +63,12 @@ type Phase = 'intro' | 'code' | 'gone';
 @Component({
   selector: 'app-owner-code-accept',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgOptimizedImage, RouterLink, ReactiveFormsModule, AlertBanner],
+  imports: [NgOptimizedImage, RouterLink, ReactiveFormsModule, AlertBanner, OwnerJourneySteps],
   templateUrl: './owner-code-accept.html',
   // Escuro sempre (a porta da área do proprietário): `dark` aqui troca os tokens só desta tela,
   // sem mexer no tema das outras páginas públicas.
   host: { class: 'dark block min-h-dvh bg-canvas text-fg antialiased' },
-  styles: `
-    @keyframes oc-rise {
-      from { opacity: 0; transform: translateY(12px); }
-      to { opacity: 1; transform: none; }
-    }
-    .oc-rise {
-      animation: oc-rise 480ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-      animation-delay: calc(var(--i, 0) * 70ms);
-    }
-    .oc-balance { text-wrap: balance; }
-    @media (prefers-reduced-motion: reduce) {
-      .oc-rise { animation: none; }
-    }
-  `,
+  styleUrl: '../owner-journey/owner-journey.css',
 })
 export class OwnerCodeAccept implements OnInit {
   private readonly flow = inject(InviteFlowService);
@@ -89,7 +77,6 @@ export class OwnerCodeAccept implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
-  private readonly theme = inject(ThemeService);
   private readonly codeInput = viewChild<ElementRef<HTMLInputElement>>('codeInput');
 
   private token = '';
@@ -118,10 +105,12 @@ export class OwnerCodeAccept implements OnInit {
     this.cooldown() > 0 ? `Reenviar em ${this.cooldown()}s` : 'Reenviar código',
   );
 
-  ngOnInit(): void {
+  constructor() {
     // O `<html>` escuro junto com a tela: barra de rolagem e o "elástico" do iOS não ficam brancos.
-    const releaseDark = this.theme.holdDark();
-    this.destroyRef.onDestroy(releaseDark);
+    holdDarkWhileAlive();
+  }
+
+  ngOnInit(): void {
     this.token = (this.session.getItem(PENDING_INVITE_TOKEN_KEY) ?? '').trim();
     if (!this.token) {
       this.phase.set('gone');

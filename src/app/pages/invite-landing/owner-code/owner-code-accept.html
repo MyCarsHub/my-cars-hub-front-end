@@ -47,11 +47,7 @@
       }
       @case ('intro') {
         <div class="oc-rise flex flex-col gap-3" style="--i: 1">
-          <div class="grid grid-cols-2 gap-1.5" aria-hidden="true">
-            <span class="h-1 rounded-full bg-primary-500"></span>
-            <span class="h-1 rounded-full bg-surface-strong"></span>
-          </div>
-          <p class="text-[13px] font-semibold uppercase tracking-wide text-fg-subtle">Passo 1 de 2</p>
+          <app-owner-journey-steps [current]="2" />
           <h1 id="owner-code-title" class="oc-balance text-[28px] font-bold leading-tight tracking-tight text-fg">
             Confirme que o e-mail é seu
           </h1>
@@ -105,11 +101,7 @@
       }
       @case ('code') {
         <div class="oc-rise flex flex-col gap-3" style="--i: 1">
-          <div class="grid grid-cols-2 gap-1.5" aria-hidden="true">
-            <span class="h-1 rounded-full bg-primary-500"></span>
-            <span class="h-1 rounded-full bg-primary-500"></span>
-          </div>
-          <p class="text-[13px] font-semibold uppercase tracking-wide text-fg-subtle">Passo 2 de 2</p>
+          <app-owner-journey-steps [current]="2" />
           <h1 id="owner-code-title" class="oc-balance text-[28px] font-bold leading-tight tracking-tight text-fg">
             Digite o código
           </h1>

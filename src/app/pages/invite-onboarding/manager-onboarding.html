@@ -1,5 +1,18 @@
 @if (mode() === 'loading') {
   <app-page-loader title="Carregando seu cadastro…" description="Só um instante." />
+} @else if (mode() === 'wizard' && isOwner() && step() === 2) {
+  <!-- Proprietário de veículo: só os termos, na tela escura da jornada dele. -->
+  <app-owner-terms-step
+    [companyName]="companyName()"
+    [terms]="form.controls.terms"
+    [termsError]="termsError()"
+    [submitting]="submitting()"
+    [errorMessage]="errorMessage()"
+    [canGoBack]="canGoBack()"
+    (accept)="acceptTerms()"
+    (back)="back()"
+    (termsChanged)="termsError.set(false)"
+  />
 } @else {
 <div class="min-h-dvh flex flex-col bg-surface-muted">
   @if (mode() !== 'driver') {
@@ -149,19 +162,11 @@
                 O resumo do que importa. O texto completo está nos links.
               </p>
 
-              @if (isOwner()) {
-                <ul class="mt-6 rounded-2xl border border-edge bg-surface p-4 space-y-4 text-sm text-fg-body shadow-sm" data-testid="owner-terms">
-                  <li>Você vai ver, só para consulta, os seus carros, as multas deles e os repasses de {{ companyName() }}.</li>
-                  <li>Seu CPF serve para confirmar quem você é. Ele não aparece para outras pessoas.</li>
-                  <li>{{ companyName() }} pode encerrar este acesso quando quiser.</li>
-                </ul>
-              } @else {
-                <ul class="mt-6 rounded-2xl border border-edge bg-surface p-4 space-y-4 text-sm text-fg-body shadow-sm">
-                  <li>{{ companyName() }} vê seu nome, e-mail e telefone para trabalhar com você.</li>
-                  <li>Seu CPF serve para confirmar quem você é. Ele não aparece para outros membros.</li>
-                  <li>Você pode sair da empresa quando quiser, em Membros.</li>
-                </ul>
-              }
+              <ul class="mt-6 rounded-2xl border border-edge bg-surface p-4 space-y-4 text-sm text-fg-body shadow-sm">
+                <li>{{ companyName() }} vê seu nome, e-mail e telefone para trabalhar com você.</li>
+                <li>Seu CPF serve para confirmar quem você é. Ele não aparece para outros membros.</li>
+                <li>Você pode sair da empresa quando quiser, em Membros.</li>
+              </ul>
 
               @if (errorMessage(); as message) {
                 <div class="mt-4">

@@ -197,3 +197,12 @@ export class ThemeService {
     }
   }
 }
+
+/**
+ * Para o construtor (ou um inicializador de campo) de uma tela que é escura sempre: segura o
+ * escuro no `<html>` enquanto ela existir e solta quando ela sai. Precisa de contexto de injeção.
+ */
+export function holdDarkWhileAlive(): void {
+  const release = inject(ThemeService).holdDark();
+  inject(DestroyRef).onDestroy(release);
+}
