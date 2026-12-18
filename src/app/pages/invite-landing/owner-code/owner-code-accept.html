@@ -1,46 +1,89 @@
-<main class="min-h-dvh bg-surface-muted px-4 py-8 sm:py-16 flex items-start sm:items-center justify-center">
-  <section
-    class="w-full max-w-md bg-surface border border-edge rounded-2xl shadow-sm p-6 sm:p-8"
-    aria-labelledby="owner-code-title"
+<!--
+  Escuro de propósito, mesmo sendo rota pública: é a porta da área do proprietário, que abre
+  escura como o app da locadora (página #000000, cartão #0E0E0E). A classe `dark` mora no host.
+-->
+<main
+  class="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pt-[calc(1.5rem+env(safe-area-inset-top))]
+         pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:justify-center sm:py-16"
+>
+  <a
+    routerLink="/"
+    class="oc-rise press inline-flex min-h-11 items-center self-start rounded-xl focus:outline-none
+           focus-visible:ring-2 focus-visible:ring-primary-500"
+    aria-label="MyCarsHub, início"
   >
-    <a
-      routerLink="/"
-      class="inline-flex mb-6 rounded-lg focus:outline-none focus-visible:ring-2
-             focus-visible:ring-primary-600 focus-visible:ring-offset-2"
-      aria-label="MyCarsHub, início"
-    >
-      <img ngSrc="svg/logo-my-cars-hub-complete.svg" width="160" height="38" priority alt="MyCarsHub" class="dark:hidden" />
-      <img ngSrc="svg/logo-my-cars-hub-complete-dark.svg" width="160" height="38" alt="MyCarsHub" class="hidden dark:block" />
-    </a>
+    <img ngSrc="svg/logo-my-cars-hub-complete-dark.svg" width="166" height="22" priority alt="" class="h-[22px] w-auto" />
+  </a>
 
+  <section class="mt-8 flex flex-1 flex-col sm:flex-none" aria-labelledby="owner-code-title">
     @switch (phase()) {
       @case ('gone') {
-        <h1 id="owner-code-title" class="text-xl sm:text-2xl font-bold text-fg">
-          Este convite não está mais disponível
-        </h1>
-        <p class="mt-2 text-sm text-fg-muted leading-relaxed" data-testid="owner-code-gone">
-          Abra de novo o link do e-mail de convite. Se ele expirou, peça para a locadora reenviar.
-        </p>
+        <div class="oc-rise flex flex-col gap-3" style="--i: 1">
+          <span
+            class="flex size-12 items-center justify-center rounded-2xl bg-surface text-fg-muted"
+            aria-hidden="true"
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 8v4M12 16h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z" />
+            </svg>
+          </span>
+          <h1 id="owner-code-title" class="oc-balance text-[28px] font-bold leading-tight tracking-tight text-fg">
+            Este convite não está mais disponível
+          </h1>
+          <p class="text-[15px] leading-relaxed text-fg-muted" data-testid="owner-code-gone">
+            Abra de novo o link do e-mail de convite. Se ele expirou, peça para a locadora reenviar.
+          </p>
+        </div>
         <a
           routerLink="/login"
-          class="mt-6 w-full min-h-12 inline-flex items-center justify-center rounded-xl border
-                 border-edge text-base font-semibold text-fg px-5 py-3 hover:bg-surface-muted
-                 transition-colors focus:outline-none focus-visible:ring-2
-                 focus-visible:ring-primary-600 focus-visible:ring-offset-2"
+          class="oc-rise press mt-auto inline-flex min-h-[52px] w-full items-center justify-center rounded-full
+                 bg-surface px-5 text-base font-semibold text-fg sm:mt-8 focus:outline-none
+                 focus-visible:ring-2 focus-visible:ring-primary-500"
+          style="--i: 2"
         >
           Ir para o login
         </a>
       }
       @case ('intro') {
-        <h1 id="owner-code-title" class="text-xl sm:text-2xl font-bold text-fg">
-          Confirme que o e-mail é seu
-        </h1>
-        <p class="mt-2 text-sm text-fg-muted leading-relaxed">
-          Vamos mandar um código de 6 números para o e-mail que recebeu o convite. Ele vale por
-          10 minutos.
-        </p>
+        <div class="oc-rise flex flex-col gap-3" style="--i: 1">
+          <div class="grid grid-cols-2 gap-1.5" aria-hidden="true">
+            <span class="h-1 rounded-full bg-primary-500"></span>
+            <span class="h-1 rounded-full bg-surface-strong"></span>
+          </div>
+          <p class="text-[13px] font-semibold uppercase tracking-wide text-fg-subtle">Passo 1 de 2</p>
+          <h1 id="owner-code-title" class="oc-balance text-[28px] font-bold leading-tight tracking-tight text-fg">
+            Confirme que o e-mail é seu
+          </h1>
+          <p class="text-[15px] leading-relaxed text-fg-muted">
+            Vamos mandar um código de 6 números para o e-mail que recebeu o convite. Ele vale por
+            10 minutos.
+          </p>
+        </div>
+
+        <ul class="oc-rise mt-8 flex flex-col gap-4" style="--i: 2" aria-label="O que você vai ver">
+          <li class="flex items-center gap-3">
+            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface text-fg-muted" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17a2 2 0 1 0-4 0 2 2 0 0 0 4 0zM21 17a2 2 0 1 0-4 0 2 2 0 0 0 4 0zM5 17H3v-6l2-5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0H9m-6-6h15m-6 0V6" /></svg>
+            </span>
+            <span class="min-w-0"><span class="block text-[15px] font-semibold text-fg">Seus carros</span><span class="block text-[13px] text-fg-subtle">Com quem está cada um, agora</span></span>
+          </li>
+          <li class="flex items-center gap-3">
+            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface text-fg-muted" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18M7 15h4" /></svg>
+            </span>
+            <span class="min-w-0"><span class="block text-[15px] font-semibold text-fg">Seus repasses</span><span class="block text-[13px] text-fg-subtle">O valor de cada mês, carro a carro</span></span>
+          </li>
+          <li class="flex items-center gap-3">
+            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface text-fg-muted" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2zM9 13h6M9 17h4" /></svg>
+            </span>
+            <span class="min-w-0"><span class="block text-[15px] font-semibold text-fg">Suas multas</span><span class="block text-[13px] text-fg-subtle">E quem vai pagar cada uma</span></span>
+          </li>
+        </ul>
+
         @if (problem(); as message) {
-          <div class="mt-6">
+          <div class="oc-rise mt-6">
             <app-alert-banner variant="error">{{ message }}</app-alert-banner>
           </div>
         }
@@ -50,32 +93,40 @@
           (click)="send()"
           [disabled]="sending()"
           [attr.aria-busy]="sending() ? 'true' : null"
-          class="mt-6 w-full min-h-12 inline-flex items-center justify-center rounded-xl
-                 bg-primary-700 text-white text-base font-semibold px-5 py-3
-                 hover:bg-primary-800 transition-colors focus:outline-none
-                 focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2
-                 disabled:opacity-60 disabled:cursor-not-allowed"
+          class="oc-rise press mt-auto inline-flex min-h-[52px] w-full items-center justify-center rounded-full
+                 bg-primary-500 px-5 text-base font-semibold text-white hover:bg-primary-600 sm:mt-8
+                 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400
+                 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas
+                 disabled:cursor-not-allowed disabled:opacity-60"
+          style="--i: 3"
         >
           {{ sending() ? 'Enviando…' : 'Enviar código' }}
         </button>
       }
       @case ('code') {
-        <h1 id="owner-code-title" class="text-xl sm:text-2xl font-bold text-fg">
-          Digite o código
-        </h1>
-        <p class="mt-2 text-sm text-fg-muted leading-relaxed" role="status">
-          Enviamos um código de 6 números para o e-mail do convite. Confira também o spam.
-        </p>
+        <div class="oc-rise flex flex-col gap-3" style="--i: 1">
+          <div class="grid grid-cols-2 gap-1.5" aria-hidden="true">
+            <span class="h-1 rounded-full bg-primary-500"></span>
+            <span class="h-1 rounded-full bg-primary-500"></span>
+          </div>
+          <p class="text-[13px] font-semibold uppercase tracking-wide text-fg-subtle">Passo 2 de 2</p>
+          <h1 id="owner-code-title" class="oc-balance text-[28px] font-bold leading-tight tracking-tight text-fg">
+            Digite o código
+          </h1>
+          <p class="text-[15px] leading-relaxed text-fg-muted" role="status">
+            Enviamos um código de 6 números para o e-mail do convite. Confira também o spam.
+          </p>
+        </div>
 
         @if (problem(); as message) {
-          <div class="mt-6">
+          <div class="oc-rise mt-6">
             <app-alert-banner variant="error">{{ message }}</app-alert-banner>
           </div>
         }
 
-        <form (submit)="onSubmit($event)" class="mt-6 space-y-5" novalidate>
-          <div>
-            <label for="owner-code" class="block text-sm font-medium text-fg">Código do e-mail</label>
+        <form (submit)="onSubmit($event)" class="mt-8 flex flex-1 flex-col gap-5" novalidate>
+          <div class="oc-rise flex flex-col gap-2" style="--i: 2">
+            <label for="owner-code" class="text-sm font-semibold text-fg-body">Código do e-mail</label>
             <input
               #codeInput
               id="owner-code"
@@ -90,20 +141,20 @@
               [attr.aria-invalid]="codeError() ? 'true' : null"
               [attr.aria-describedby]="codeError() ? 'owner-code-error' : null"
               (input)="onCodeInput($event)"
-              class="mt-2 w-full min-h-12 px-4 py-3 bg-surface-muted border border-edge rounded-xl
-                     text-base text-fg-body text-center tracking-[0.5em] tabular-nums
-                     focus:outline-none focus:ring-2 focus:ring-primary-600
-                     focus:border-primary-600 transition-colors"
+              class="min-h-16 w-full rounded-2xl border border-edge-field bg-surface px-4 text-center
+                     font-bold text-fg tracking-[0.6em] tabular-nums placeholder:text-fg-faint
+                     focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500
+                     transition-colors text-[26px]"
             />
             @if (codeError(); as message) {
-              <p id="owner-code-error" class="mt-2 text-sm text-rose-600 dark:text-rose-300" role="alert" data-testid="owner-code-error">
+              <p id="owner-code-error" class="text-sm text-rose-300" role="alert" data-testid="owner-code-error">
                 {{ message }}
               </p>
             }
           </div>
 
-          <div>
-            <label for="owner-code-cpf" class="block text-sm font-medium text-fg">Seu CPF</label>
+          <div class="oc-rise flex flex-col gap-2" style="--i: 3">
+            <label for="owner-code-cpf" class="text-sm font-semibold text-fg-body">Seu CPF</label>
             <input
               id="owner-code-cpf"
               [formControl]="cpf"
@@ -115,45 +166,43 @@
               [attr.aria-invalid]="cpfError() ? 'true' : null"
               [attr.aria-describedby]="cpfError() ? 'owner-code-cpf-error' : null"
               (input)="onCpfInput($event)"
-              class="mt-2 w-full min-h-12 px-4 py-3 bg-surface-muted border border-edge rounded-xl
-                     text-base text-fg-body tabular-nums focus:outline-none focus:ring-2
-                     focus:ring-primary-600 focus:border-primary-600 transition-colors"
+              class="min-h-[52px] w-full rounded-2xl border border-edge-field bg-surface px-4 text-base
+                     text-fg tabular-nums placeholder:text-fg-faint focus:border-primary-500
+                     focus:outline-none focus:ring-2 focus:ring-primary-500 transition-colors"
             />
             @if (cpfError(); as message) {
-              <p id="owner-code-cpf-error" class="mt-2 text-sm text-rose-600 dark:text-rose-300" role="alert" data-testid="owner-code-cpf-error">
+              <p id="owner-code-cpf-error" class="text-sm text-rose-300" role="alert" data-testid="owner-code-cpf-error">
                 {{ message }}
               </p>
             }
           </div>
 
-          <button
-            type="submit"
-            data-testid="owner-code-verify"
-            [disabled]="verifying() || needsNewCode()"
-            [attr.aria-busy]="verifying() ? 'true' : null"
-            class="w-full min-h-12 inline-flex items-center justify-center rounded-xl
-                   bg-primary-700 text-white text-base font-semibold px-5 py-3
-                   hover:bg-primary-800 transition-colors focus:outline-none
-                   focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2
-                   disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            {{ verifying() ? 'Confirmando…' : 'Confirmar' }}
-          </button>
+          <div class="oc-rise mt-auto flex flex-col gap-3 pt-4 sm:mt-4" style="--i: 4">
+            <button
+              type="submit"
+              data-testid="owner-code-verify"
+              [disabled]="verifying() || needsNewCode()"
+              [attr.aria-busy]="verifying() ? 'true' : null"
+              class="press inline-flex min-h-[52px] w-full items-center justify-center rounded-full bg-primary-500
+                     px-5 text-base font-semibold text-white hover:bg-primary-600 focus:outline-none
+                     focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2
+                     focus-visible:ring-offset-canvas disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {{ verifying() ? 'Confirmando…' : 'Confirmar e entrar' }}
+            </button>
+            <button
+              type="button"
+              data-testid="owner-code-resend"
+              (click)="send()"
+              [disabled]="sending() || cooldown() > 0"
+              class="press inline-flex min-h-12 w-full items-center justify-center rounded-full bg-surface px-5
+                     text-[15px] font-semibold text-fg tabular-nums focus:outline-none focus-visible:ring-2
+                     focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:text-fg-subtle"
+            >
+              {{ sending() ? 'Enviando…' : resendLabel() }}
+            </button>
+          </div>
         </form>
-
-        <button
-          type="button"
-          data-testid="owner-code-resend"
-          (click)="send()"
-          [disabled]="sending() || cooldown() > 0"
-          class="mt-3 w-full min-h-12 inline-flex items-center justify-center rounded-xl border
-                 border-edge text-base font-semibold text-fg px-5 py-3 hover:bg-surface-muted
-                 transition-colors tabular-nums focus:outline-none focus-visible:ring-2
-                 focus-visible:ring-primary-600 focus-visible:ring-offset-2
-                 disabled:opacity-60 disabled:cursor-not-allowed"
-        >
-          {{ sending() ? 'Enviando…' : resendLabel() }}
-        </button>
       }
     }
   </section>

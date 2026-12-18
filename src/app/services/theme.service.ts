@@ -58,8 +58,15 @@ export class ThemeService {
   private shellCount = 0;
   private readonly router = inject(Router, { optional: true });
 
-  /** O tema PINTADO: a escolha da pessoa dentro do app, sempre claro fora dele. */
+  /** Telas que são escuras sempre (a porta da área do proprietário), contadas por quem pediu. */
+  private readonly darkHolds = signal(0);
+
+  /**
+   * O tema PINTADO: escuro enquanto alguma tela segura o escuro; senão a escolha da pessoa
+   * dentro do app, sempre claro fora dele.
+   */
   readonly resolved = computed<ResolvedTheme>(() => {
+    if (this.darkHolds() > 0) return 'dark';
     if (!this.appActive()) return 'light';
     const pref = this._preference();
     if (pref === 'system') return this.systemDark() ? 'dark' : 'light';
@@ -98,6 +105,23 @@ export class ThemeService {
       this.appActive.set(false);
       this.apply();
     }
+  }
+
+  /**
+   * Pinta o `<html>` de escuro enquanto a tela existir, mesmo em rota pública e com a escolha
+   * "Claro": assim a barra de rolagem e o "elástico" do iOS acompanham a tela. Devolve quem
+   * solta (idempotente); a preferência salva NÃO é tocada.
+   */
+  holdDark(): () => void {
+    this.darkHolds.update((n) => n + 1);
+    this.apply();
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.darkHolds.update((n) => Math.max(0, n - 1));
+      this.apply();
+    };
   }
 
   private guessAppFromUrl(): boolean {
