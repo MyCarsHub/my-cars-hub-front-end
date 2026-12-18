@@ -108,7 +108,10 @@ describe('TermsOfUseComponent — canais de aviso', () => {
   it('PT: quem já paga a busca de multas tem aviso de 30 dias antes de mudar o preço', async () => {
     const text = await visit('pt');
     expect(text).toContain(
-      'Quem já usa a busca de multas recebe aviso por e-mail e no app pelo menos 30 dias antes de uma mudança de preço valer para ele.',
+      'Uma mudança de preço vale a partir do dia 1º do primeiro mês que começa pelo menos 30 dias depois da mudança.',
+    );
+    expect(text).toContain(
+      'Quem já usa a busca de multas recebe aviso no sino do app e por e-mail, e é avisado também se uma mudança anunciada for cancelada.',
     );
     expect(text).toContain(
       'Para quem já paga pelo serviço, uma mudança de preço segue o aviso de 30 dias acima',
@@ -119,7 +122,10 @@ describe('TermsOfUseComponent — canais de aviso', () => {
   it('EN: current subscribers get the 30-day notice before a lookup price change', async () => {
     const text = await visit('en');
     expect(text).toContain(
-      'Customers already using the traffic-fine lookup are notified by email and in the app at least 30 days before a price change applies to them.',
+      'A price change applies from the 1st of the first month that starts at least 30 days after the change.',
+    );
+    expect(text).toContain(
+      'Customers already using the traffic-fine lookup are notified by the in-app bell and by email, and are also notified if an announced change is cancelled.',
     );
     expect(text).toContain(
       'For customers already paying for the service, a price change follows the 30-day notice above',
