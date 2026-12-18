@@ -39,12 +39,12 @@
         ></div>
         <div
           app-kpi-card
-          data-kpi="paid12"
+          data-kpi="last-paid"
           variant="emerald"
-          label="Repassado nos últimos 12 meses"
+          label="Último repasse"
           [wrapLabel]="true"
-          [value]="money(paid12().cents)"
-          [detail]="paid12().detail"
+          [value]="lastPaid().value"
+          [detail]="lastPaid().detail"
         ></div>
         <div
           app-kpi-card
@@ -104,22 +104,7 @@
             }
           </app-list-group>
 
-          <app-list-group heading="Repasses">
-            @for (r of periods(); track r.period.key) {
-              @let chip = periodChip(r.status);
-              <a appListRow data-owner-month [routerLink]="['/proprietarios', d.owner.id, 'repasse']" [queryParams]="{ periodo: r.period.key }">
-                <span class="t">
-                  <b>{{ periodTitle(r.period) }}</b>
-                  <small>{{ periodLine(r) }}</small>
-                </span>
-                <span class="v tabular-nums">{{ money(r.totalCents) }}</span>
-                <app-status-chip [tone]="chip.tone" size="sm">{{ chip.label }}</app-status-chip>
-                <app-list-chevron />
-              </a>
-            } @empty {
-              <div appListRow><span class="t"><small>Nenhum repasse ainda.</small></span></div>
-            }
-          </app-list-group>
+          <app-owner-payout-history [ownerId]="d.owner.id" [rows]="history()" [today]="today" />
         </div>
       </div>
 

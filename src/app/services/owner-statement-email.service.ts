@@ -50,6 +50,13 @@ export class OwnerStatementEmailService {
     );
   }
 
+  /** A situação do envio do período (quando saiu e quantas vezes), sem o endereço. */
+  status(ownerId: string, period: string): Observable<StatementEmailSend> {
+    return this.http.get<StatementEmailSend>(
+      `${API}/owners/${ownerId}/payout-periods/${period}/statement-email`,
+    );
+  }
+
   /** Envia (ou reenvia) o extrato de um período encerrado. 429 quando pedido há pouco. */
   send(ownerId: string, period: string): Observable<StatementEmailSend> {
     return this.http.post<StatementEmailSend>(

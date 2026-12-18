@@ -38,12 +38,12 @@ import { todayInBusinessTz } from '../../../utils/business-clock';
 import {
   addDays,
   canMarkPeriod,
-  periodChip,
   periodRange,
   periodTitle,
   rentWeekLabel,
   statementFileName,
 } from '../../../utils/payout-periods';
+import { breakdownChip } from '../../../utils/period-breakdown';
 import { StatementCarSection } from './statement-car';
 import { StatementEmail } from './statement-email';
 import { ReceiptView, StatementSummary } from './statement-summary';
@@ -110,6 +110,8 @@ export class OwnerStatement implements OnInit {
   protected readonly deleting = signal<ReimbursementItem | null>(null);
   protected readonly undoing = signal(false);
   protected readonly busy = signal(false);
+  /** Desfazer recusado (409 do back): a mensagem fica na página, como o back escreveu. */
+  protected readonly undoError = signal<string | null>(null);
   protected readonly printing = signal(false);
   protected readonly direction = signal(0);
 
@@ -131,9 +133,12 @@ export class OwnerStatement implements OnInit {
     const s = this.statement();
     return s ? addDays(s.period.end, 1) : null;
   });
+  /** O mesmo chip das linhas de período; liquidado por um repasse posterior conta como pago. */
   protected readonly chip = computed(() => {
     const s = this.statement();
-    return s ? periodChip(s.status) : null;
+    if (!s) return null;
+    const status = s.settledLater ? 'PAID' : s.status;
+    return breakdownChip({ status, paidOn: s.paidOn, end: s.period.end }, this.today);
   });
   protected readonly index = computed(() => this.history().findIndex((r) => r.period.key === this.key()));
   protected readonly older = computed(() => {
@@ -209,6 +214,7 @@ export class OwnerStatement implements OnInit {
   protected open(key: string, soft: boolean): void {
     this.key.set(key);
     this.error.set(null);
+    this.undoError.set(null);
     if (!soft) {
       this.statement.set(null);
       this.receipt.set(null);
@@ -225,6 +231,7 @@ export class OwnerStatement implements OnInit {
         this.statement.set(s);
         this.syncHistory(s);
         this.loadReceipt(s);
+        if (canMarkPeriod(s.period, this.today)) this.email.loadStatus(this.ownerId, key);
       },
       error: (err: unknown) => {
         if (key !== this.key()) return;
@@ -319,7 +326,7 @@ export class OwnerStatement implements OnInit {
       error: (err: unknown) => {
         this.busy.set(false);
         this.undoing.set(false);
-        this.notifications.error(this.apiErrors.messageFor(err, 'Não foi possível desfazer o repasse.'));
+        this.undoError.set(this.apiErrors.messageFor(err, 'Não foi possível desfazer o repasse.'));
       },
     });
   }

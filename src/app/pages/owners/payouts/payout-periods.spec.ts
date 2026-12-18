@@ -153,11 +153,11 @@ describe('PayoutPeriods', () => {
     expect(text(el.querySelector('[data-periods-pending]'))).toBe('R$ 627,80');
     const rows = el.querySelectorAll('[data-period-row]');
     expect(rows.length).toBe(2);
-    expect(text(rows[0].querySelector('[data-period-chip]'))).toBe('A repassar');
-    expect(text(rows[1].querySelector('[data-period-chip]'))).toBe('Repassado');
+    expect(text(rows[0].querySelector('[data-period-chip]'))).toBe('Pendente');
+    expect(text(rows[1].querySelector('[data-period-chip]'))).toBe('Pago em 15/12');
     expect(rows[1].querySelector('[data-period-mark]')).toBeNull();
     // Só informa o que veio de antes: o total da linha não muda.
-    expect(text(rows[0].querySelector('[data-period-carried]'))).toBe('+ R$ 124,00 de períodos anteriores');
+    expect(text(rows[0].querySelector('[data-period-carried]'))).toBe('inclui R$ 124,00 de períodos anteriores');
     expect(text(rows[0].querySelector('[data-period-total]'))).toBe('R$ 627,80');
     expect(rows[1].querySelector('[data-period-carried]')).toBeNull();
     expect(rows[0].querySelector('[data-period-open]')?.getAttribute('href')).toContain('/proprietarios/o1/repasse?periodo=');

@@ -87,7 +87,7 @@
             <ul class="flex flex-col gap-2" aria-label="Proprietários no período">
               @for (r of rows(); track r.ownerId; let i = $index) {
                 <li class="enter-up" [style.--stagger-i]="i">
-                  <app-payout-period-row [row]="r" [pageStart]="s.period.start" [markable]="canMark(r)" (mark)="askMark($event)" />
+                  <app-payout-period-row [row]="r" [today]="today" [pageStart]="s.period.start" [markable]="canMark(r)" (mark)="askMark($event)" />
                 </li>
               }
             </ul>

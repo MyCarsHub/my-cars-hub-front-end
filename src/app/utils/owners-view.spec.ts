@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { Owner, OwnerPayoutSummary, PayoutFine } from '../types/owner.types';
-import { PeriodOwnerRow } from '../types/owner-period.types';
-import { periodContaining, shiftPeriod } from './payout-periods';
 import {
   carCountLabel,
   documentLabel,
@@ -11,7 +9,7 @@ import {
   feeTypeForSave,
   payoutFrequencyLabel,
   filterOwners,
-  paidLast12,
+  openLine,
   rentedNowLabel,
   fineLine,
   initials,
@@ -103,8 +101,8 @@ describe('owners-view', () => {
       paidCount: 1,
       ownerCount: 2,
       owners: [
-        { ownerId: 'a', ownerName: 'Antônio Ribeiro', month: '2026-12', carCount: 3, totalCents: 486577, status: 'PENDING', paidAt: null },
-        { ownerId: 'm', ownerName: 'Marta Souza', month: '2026-12', carCount: 2, totalCents: 298050, status: 'PAID', paidAt: '2026-12-06T10:00:00' },
+        { ownerId: 'a', ownerName: 'Antônio Ribeiro', month: '2026-12', carCount: 3, totalCents: 486577, status: 'PENDING', paidAt: null, carriedFromEarlierCents: 0, openCents: 0, periods: [] },
+        { ownerId: 'm', ownerName: 'Marta Souza', month: '2026-12', carCount: 2, totalCents: 298050, status: 'PAID', paidAt: '2026-12-06T10:00:00', carriedFromEarlierCents: 0, openCents: 0, periods: [] },
       ],
     };
     const rows = mergeOwners([owner('a', 'Antônio Ribeiro'), owner('m', 'Marta Souza', { cpfMasked: '***.***.**X-18' })], summary);
@@ -124,16 +122,11 @@ describe('owners-view', () => {
     expect(filterOwners(incomplete, '', 'INCOMPLETE').map((r) => r.owner.id)).toEqual(['m']);
   });
 
-  it('paidLast12 soma só os períodos repassados da janela; feeKpi e rentedNowLabel', () => {
-    const now = periodContaining('WEEKLY', '2026-12-16');
-    const r = (back: number, totalCents: number, status: 'PAID' | 'PENDING'): PeriodOwnerRow => ({
-      ownerId: 'a', ownerName: 'A', period: shiftPeriod(now, -back), carCount: 1, totalCents, status,
-      paidOn: null, markedAt: null, carriedFromEarlierCents: 0,
-    });
-    // 51 semanas atrás ainda está na janela de 12 meses; 53 já não.
-    const hist = [r(0, 500, 'PENDING'), r(1, 1000, 'PAID'), r(51, 200, 'PAID'), r(53, 9999, 'PAID')];
-    expect(paidLast12(hist, '2026-12-16')).toEqual({ cents: 1200, count: 2, detail: 'em 2 repasses' });
-    expect(paidLast12([], '2026-12-16').detail).toBe('nenhum repasse realizado');
+  it('openLine mostra o openCents do back só no mês parcial; feeKpi e rentedNowLabel', () => {
+    expect(openLine({ status: 'PARTIAL', openCents: 120000 })).toBe('falta R$\u00a01.200,00');
+    expect(openLine({ status: 'PENDING', openCents: 120000 })).toBeNull();
+    expect(openLine(null)).toBeNull();
+    expect(payoutChip('NOT_RECEIVED')).toEqual({ tone: 'neutral', label: 'Sem repasse' });
     expect(feeKpi('PERCENT', 1500)).toEqual({ value: '15%', detail: 'do aluguel recebido' });
     expect(feeKpi('FIXED_PER_CAR_PER_MONTH', 35000)).toEqual({ value: 'R$\u00a0350,00', detail: 'por carro, por mês' });
     expect(feeKpi(null, null).value).toBe('—');

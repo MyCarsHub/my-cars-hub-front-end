@@ -38,7 +38,7 @@
           class="w-full flex flex-col items-start px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left
                  aria-disabled:cursor-not-allowed aria-disabled:opacity-60">
           {{ email.label(s.period.key) }}
-          @if (email.blocked(); as why) { <span class="text-xs text-fg-subtle" data-menu-email-blocked>{{ why }}</span> }
+          @if (email.blocked(); as why) { <span class="text-xs text-fg-subtle" data-menu-email-blocked>{{ why }}</span> } @else if (email.lastSent(s.period.key); as last) { <span class="text-xs text-fg-subtle tabular-nums" data-menu-email-last>{{ last }}</span> }
         </button>
       }
       <a role="menuitem" [routerLink]="['/proprietarios', ownerId]"
@@ -98,6 +98,9 @@
           </dl>
         </header>
 
+        @if (undoError(); as message) {
+          <app-alert-banner class="no-print" variant="error" [message]="message" data-undo-error />
+        }
         @if (locked()) {
           <p class="no-print text-sm text-fg-muted text-pretty px-1" data-statement-locked>
             Repassado em {{ date(s.paidOn) }}: os valores deste período estão congelados e os reembolsos não mudam mais. Para corrigir, use “Desfazer repasse” no menu.
@@ -109,6 +112,7 @@
             class="enter-up"
             [style.--stagger-i]="i + 1"
             [car]="c"
+            [period]="s.period"
             [locked]="locked()"
             [settledLater]="settledLater()"
             [showTotal]="s.cars.length > 1"

@@ -1,6 +1,6 @@
 import { Subject } from 'rxjs';
 
-import { OwnerCar, OwnerFine, OwnerPayoutMonth, OwnerProfile } from '../../types/owner-area.types';
+import { OwnerCar, OwnerFine, OwnerPayoutMonth, OwnerPayoutPeriod, OwnerProfile } from '../../types/owner-area.types';
 
 /**
  * `OwnerAreaService` falso para as specs das abas: cada chamada devolve um `Subject` que a spec
@@ -63,15 +63,28 @@ export function car(over: Partial<OwnerCar> = {}): OwnerCar {
   };
 }
 
-export function payoutMonth(over: Partial<OwnerPayoutMonth> = {}): OwnerPayoutMonth {
+/** Período do mês: o trazido, o próprio e o "pago junto com" são opcionais aqui. */
+type PeriodInput = Omit<OwnerPayoutPeriod, 'carriedCents' | 'ownCents' | 'paidInStart' | 'paidInEnd'> &
+  Partial<Pick<OwnerPayoutPeriod, 'carriedCents' | 'ownCents' | 'paidInStart' | 'paidInEnd'>>;
+
+export function payoutMonth(
+  over: Partial<Omit<OwnerPayoutMonth, 'periods'>> & { periods?: PeriodInput[] } = {},
+): OwnerPayoutMonth {
+  const { periods = [], ...rest } = over;
   return {
     month: '2026-11',
     status: 'PENDING',
     totalCents: 0,
     paidAt: null,
     cars: [],
-    periods: [],
-    ...over,
+    ...rest,
+    periods: periods.map((p) => ({
+      carriedCents: 0,
+      ownCents: p.totalCents,
+      paidInStart: null,
+      paidInEnd: null,
+      ...p,
+    })),
   };
 }
 

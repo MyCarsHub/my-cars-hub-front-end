@@ -70,6 +70,13 @@ export interface OwnerAreaPayoutPeriodDto {
   status: string | null;
   totalCents: number;
   paidOn: string | null;
+  /** Parte do total que veio de períodos anteriores (já dentro de `totalCents`). */
+  carriedCents?: number | null;
+  /** O que tem data no período. */
+  ownCents?: number | null;
+  /** Pago junto com um período posterior: o início e o fim dele. */
+  paidInStart?: string | null;
+  paidInEnd?: string | null;
 }
 
 export interface OwnerAreaPayoutMonthDto {
@@ -144,6 +151,10 @@ export interface OwnerPayoutPeriod {
   status: OwnerPayoutPeriodStatus;
   totalCents: number;
   paidOn: string | null;
+  carriedCents: number;
+  ownCents: number;
+  paidInStart: string | null;
+  paidInEnd: string | null;
 }
 
 export interface OwnerPayoutMonth {

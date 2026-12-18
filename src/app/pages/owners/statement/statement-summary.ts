@@ -50,13 +50,22 @@ export interface ReceiptView {
 
       <app-painted-card tone="green" data-statement-total>
         <div class="flex flex-col gap-1">
-          <span class="text-sm text-white/85">{{ s.status === 'PAID' ? 'Total repassado' : 'Total a repassar' }}</span>
+          <span class="text-sm text-white/85">{{ totalLabel() }}</span>
           <span class="text-4xl sm:text-5xl font-bold tabular-nums tracking-tight leading-none" data-total-value>{{ money(shownTotal()) }}</span>
         </div>
         @if (stats().length > 0) {
           <dl appPaintedStats [stats]="stats()"></dl>
         }
       </app-painted-card>
+
+      @if (feeOnly(); as note) {
+        <p class="text-sm text-fg-soft text-pretty" data-fee-only>{{ note }}</p>
+      }
+      @if (shownTotal() < 0) {
+        <p class="text-sm text-fg-soft text-pretty" data-negative-total>
+          O total deste período é negativo: a taxa e os descontos passaram do aluguel recebido.
+        </p>
+      }
 
       @if (s.status === 'PAID') {
         <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
@@ -79,7 +88,11 @@ export interface ReceiptView {
         </div>
       } @else if (s.status === 'NOT_RECEIVED') {
         <p class="text-sm text-fg-muted text-pretty" data-not-received>
-          Nada foi recebido neste período, então não há repasse. Os reembolsos e descontos passam para o próximo período com aluguel recebido.
+          @if (s.totalCents === 0) {
+            Nada foi recebido neste período, então não há repasse. Os reembolsos e descontos passam para o próximo período com aluguel recebido.
+          } @else {
+            Nenhum aluguel recebido neste período, então não há repasse a marcar. O total acima é o que o período soma.
+          }
         </p>
       } @else if (!markable()) {
         <p class="text-sm text-fg-muted text-pretty" data-mark-later>
@@ -140,6 +153,16 @@ export class StatementSummary {
   protected readonly shownTotal = computed(() => {
     const s = this.statement();
     return s.status === 'PAID' && s.paidAmountCents != null ? s.paidAmountCents : s.totalCents;
+  });
+  protected readonly totalLabel = computed(() => {
+    if (this.statement().status === 'PAID') return 'Total repassado';
+    return this.shownTotal() < 0 ? 'Total do período' : 'Total a repassar';
+  });
+  /** Taxa fixa num período sem aluguel: a taxa aparece com todas as letras, não some. */
+  protected readonly feeOnly = computed(() => {
+    const s = this.statement();
+    if (s.rentCents !== 0 || s.feeCents === 0) return null;
+    return `Sem aluguel neste período. A taxa fixa de administração de ${formatBRL(s.feeCents)} entra mesmo assim.`;
   });
   protected readonly stats = computed(() => {
     const s = this.statement();

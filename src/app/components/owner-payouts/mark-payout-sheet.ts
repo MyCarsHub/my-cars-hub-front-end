@@ -63,10 +63,15 @@ export function markPayoutErrors(
         }
 
         <div class="rounded-2xl bg-emerald-700 text-white px-4 py-3.5 flex items-baseline justify-between gap-3">
-          <span class="text-sm text-white/85">Total a repassar</span>
+          <span class="text-sm text-white/85">{{ negative() ? 'Total do período' : 'Total a repassar' }}</span>
           <span class="text-xl font-bold tabular-nums" data-mark-total>{{ total() }}</span>
         </div>
 
+        @if (negative()) {
+          <p class="text-sm text-fg-soft text-pretty" data-mark-negative>
+            O total é negativo, então não há Pix ao proprietário. A marca registra o período com este total.
+          </p>
+        } @else {
         <div class="flex flex-col gap-1.5">
           <label for="mark-amount" class="text-sm font-medium text-fg-soft">Valor repassado</label>
           <div class="relative">
@@ -88,6 +93,7 @@ export function markPayoutErrors(
             {{ shown().amount ?? (pixKeyMasked() ? 'Pix para a chave ' + pixKeyMasked() + '.' : 'O valor que saiu no Pix.') }}
           </p>
         </div>
+        }
 
         <div class="flex flex-col gap-1.5">
           <label for="mark-date" class="text-sm font-medium text-fg-soft">Dia do Pix</label>
@@ -164,13 +170,18 @@ export class MarkPayoutSheet implements OnInit {
 
   protected readonly title = computed(() => periodTitle(this.period()));
   protected readonly total = computed(() => formatBRL(this.totalCents()));
-  protected readonly errors = computed(() =>
-    markPayoutErrors(this.amount(), this.paidOn(), this.today, this.period().start),
-  );
+  /** Total negativo: sem campo de valor; o back grava o total que a tela mostrou. */
+  protected readonly negative = computed(() => this.totalCents() < 0);
+  protected readonly errors = computed(() => {
+    const errors = markPayoutErrors(this.amount(), this.paidOn(), this.today, this.period().start);
+    if (this.negative()) delete errors.amount;
+    return errors;
+  });
   protected readonly shown = computed(() => (this.submitted() ? this.errors() : {}));
 
+  /** O valor nasce com o total mostrado na tela (o mesmo que o back congela ao marcar). */
   ngOnInit(): void {
-    this.amount.set(formatPtBrMoney(Math.max(this.totalCents(), 0)));
+    if (!this.negative()) this.amount.set(formatPtBrMoney(this.totalCents()));
   }
 
   protected onAmount(event: Event): void {
@@ -197,7 +208,7 @@ export class MarkPayoutSheet implements OnInit {
     this.service
       .mark(this.ownerId(), key, {
         paidOn: this.paidOn(),
-        amountCents: parsePtBrMoneyCents(this.amount()).scaled,
+        amountCents: this.negative() ? null : parsePtBrMoneyCents(this.amount()).scaled,
       })
       .subscribe({
         next: (statement) => {

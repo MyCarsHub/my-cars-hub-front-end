@@ -1,9 +1,7 @@
-import { StatusChipTone } from '../components/core/status-chip/status-chip';
 import { Owner, PayoutFrequency } from '../types/owner.types';
 import {
   PayoutPeriodRef,
   PeriodStatement,
-  PeriodStatus,
   StatementRentLine,
   StatementRental,
 } from '../types/owner-period.types';
@@ -131,13 +129,6 @@ export function frequencyNoun(f: PayoutFrequency): string {
   return 'mês';
 }
 
-/** Cor do status só no chip: âmbar falta, verde feito, neutro sem recebimento. */
-export function periodChip(status: PeriodStatus): { tone: StatusChipTone; label: string } {
-  if (status === 'PAID') return { tone: 'green', label: 'Repassado' };
-  if (status === 'NOT_RECEIVED') return { tone: 'neutral', label: 'Sem recebimento' };
-  return { tone: 'amber', label: 'A repassar' };
-}
-
 /** Proprietário sem frequência gravada segue o mensal (como o back). */
 export function ownerFrequency(o: Pick<Owner, 'payoutFrequency'>): PayoutFrequency {
   return o.payoutFrequency ?? 'MONTHLY';
@@ -257,11 +248,6 @@ export function statementSummary(s: PeriodStatement): SummaryLine[] {
     },
   ];
   return lines.filter((l) => l.key === 'rent' || l.key === 'fee' || l.cents !== 0);
-}
-
-/** A conta que o back fez, refeita: serve para avisar se o congelado diverge do calculado. */
-export function statementMath(s: PeriodStatement): number {
-  return s.rentCents - s.feeCents + s.reimbursementsCents - s.deductionsCents + s.adjustmentsCents;
 }
 
 /** A próxima data de vencimento entre os carros (a mais cedo). */

@@ -8,14 +8,12 @@ import {
   frequencyTabs,
   hasNextPeriod,
   isPeriodKey,
-  periodChip,
   periodContaining,
   periodFromKey,
   periodRange,
   periodTitle,
   shiftPeriod,
   statementFileName,
-  statementMath,
   statementSummary,
   rentalTerms,
 } from './payout-periods';
@@ -115,12 +113,6 @@ describe('payout-periods: navegação por frequência', () => {
     expect(defaultFrequency([])).toBe('MONTHLY');
   });
 
-  it('chip: a repassar, repassado, sem recebimento', () => {
-    expect(periodChip('PENDING')).toEqual({ tone: 'amber', label: 'A repassar' });
-    expect(periodChip('PAID')).toEqual({ tone: 'green', label: 'Repassado' });
-    expect(periodChip('NOT_RECEIVED')).toEqual({ tone: 'neutral', label: 'Sem recebimento' });
-  });
-
   it('vencimento por extenso', () => {
     expect(dueEvery('WEEKLY', '2026-12-07')).toBe('toda segunda');
     expect(dueEvery('WEEKLY', '2026-12-12')).toBe('todo sábado');
@@ -157,7 +149,6 @@ describe('payout-periods: conta do extrato', () => {
   };
 
   it('aluguel − taxa + reembolsos − descontos = total', () => {
-    expect(statementMath(base)).toBe(base.totalCents);
     const lines = statementSummary(base);
     expect(lines.map((l) => [l.key, l.sign, l.cents])).toEqual([
       ['rent', '', 65000],
@@ -181,7 +172,6 @@ describe('payout-periods: conta do extrato', () => {
 
   it('ajustes de itens já repassados entram na conta com o sinal deles', () => {
     const s = { ...base, adjustmentsCents: -3040, totalCents: 59740 };
-    expect(statementMath(s)).toBe(59740);
     expect(statementSummary(s).at(-1)).toMatchObject({ key: 'adjustments', sign: '−', cents: 3040 });
     expect(statementSummary({ ...base, adjustmentsCents: 500 }).at(-1)).toMatchObject({ sign: '+', cents: 500 });
   });

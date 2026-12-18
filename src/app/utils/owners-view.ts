@@ -10,7 +10,6 @@ import {
   PayoutFrequency,
   PayoutStatus,
 } from '../types/owner.types';
-import { PeriodOwnerRow } from '../types/owner-period.types';
 
 /** Proprietários e repasse (canvas de 11/12): textos e contas da tela, sem estado. */
 
@@ -101,7 +100,14 @@ export function feeTypeForSave(fixed: boolean): OwnerFeeType {
 export function payoutChip(status: OwnerMonthStatus): { tone: StatusChipTone; label: string } {
   if (status === 'PAID') return { tone: 'green', label: 'Repassado' };
   if (status === 'PARTIAL') return { tone: 'blue', label: 'Parcial' };
+  if (status === 'NOT_RECEIVED') return { tone: 'neutral', label: 'Sem repasse' };
   return { tone: 'amber', label: 'A repassar' };
+}
+
+/** "falta R$ 1.200,00": o `openCents` do back, só quando parte do mês já foi repassada. */
+export function openLine(p: Pick<OwnerPayoutRow, 'status' | 'openCents'> | null): string | null {
+  if (!p || p.status !== 'PARTIAL' || !p.openCents) return null;
+  return `falta ${formatBRL(p.openCents)}`;
 }
 
 /** "Falta repassar" inclui o mês parcial: ainda há período a pagar. */
@@ -168,27 +174,6 @@ export function monthWord(key: string): string {
     'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
   ];
   return names[Number(key.split('-')[1]) - 1] ?? key;
-}
-
-/**
- * O que foi repassado nos últimos 12 meses (até `today`): soma dos períodos marcados como
- * repassados no histórico do proprietário (semana, quinzena ou mês, a frequência dele).
- */
-export function paidLast12(
-  history: readonly PeriodOwnerRow[],
-  today: string,
-): { cents: number; count: number; detail: string } {
-  const since = `${Number(today.slice(0, 4)) - 1}${today.slice(4, 10)}`;
-  const paid = history.filter(
-    (r) => r.status === 'PAID' && r.period.end > since && r.period.end <= today,
-  );
-  const cents = paid.reduce((sum, r) => sum + r.totalCents, 0);
-  const n = paid.length;
-  return {
-    cents,
-    count: n,
-    detail: n === 0 ? 'nenhum repasse realizado' : `em ${n} ${n === 1 ? 'repasse' : 'repasses'}`,
-  };
 }
 
 /** O número e a legenda do cartão Taxa de administração. */

@@ -41,12 +41,23 @@ const SUMMARY: OwnerPayoutSummary = {
   paidCount: 1,
   ownerCount: 2,
   owners: [
-    { ownerId: 'a', ownerName: 'Antônio Ribeiro', month: '2026-12', carCount: 3, totalCents: 486577, status: 'PENDING', paidAt: null },
-    { ownerId: 'm', ownerName: 'Marta Souza', month: '2026-12', carCount: 2, totalCents: 298050, status: 'PAID', paidAt: '2026-12-06T10:00:00' },
+    { ownerId: 'a', ownerName: 'Antônio Ribeiro', month: '2026-12', carCount: 3, totalCents: 486577, status: 'PARTIAL', paidAt: null, carriedFromEarlierCents: 0, openCents: 120000, periods: [] },
+    { ownerId: 'm', ownerName: 'Marta Souza', month: '2026-12', carCount: 2, totalCents: 298050, status: 'PAID', paidAt: '2026-12-06T10:00:00', carriedFromEarlierCents: 0, openCents: 0, periods: [] },
   ],
 };
 
 describe('OwnersList', () => {
+  it('o mês e o que falta repassar vêm do back, sem soma na tela', () => {
+    const { el } = setup({ mobile: true });
+    const cards = [...el.querySelectorAll('[data-owner-card]')];
+    const antonio = cards.find((c) => c.textContent?.includes('Antônio')) as HTMLElement;
+    expect(antonio.textContent?.replace(/\s/g, ' ')).toContain('R$ 4.865,77');
+    expect(antonio.querySelector('[data-owner-open-cents]')?.textContent?.replace(/\s/g, ' ')).toContain(
+      'falta R$ 1.200,00',
+    );
+    expect(antonio.textContent).toContain('Parcial');
+  });
+
   let summary: ReturnType<typeof vi.fn>;
   let navigate: MockInstance<Router['navigate']>;
 
@@ -120,7 +131,7 @@ describe('OwnersList', () => {
     const antonio = Array.from(cards).find((c) => text(c).includes('Antônio'))!;
     expect(text(antonio)).toContain('3 carros');
     expect(text(antonio)).toContain('R$ 4.865,77');
-    expect(text(antonio)).toContain('A repassar');
+    expect(text(antonio)).toContain('Parcial');
     expect(antonio.querySelector('[data-incomplete-chip]')).toBeNull();
     const sergio = Array.from(cards).find((c) => text(c).includes('Sérgio'))!;
     expect(sergio.querySelector('[data-incomplete-chip]')).not.toBeNull();
@@ -193,7 +204,7 @@ describe('OwnersList', () => {
     select.value = previous;
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
-    expect(summary).toHaveBeenLastCalledWith(previous, ['MONTHLY'], expect.any(String));
+    expect(summary).toHaveBeenLastCalledWith(previous);
   });
 
   it('link antigo da aba Repasses cai nesta página e limpa o ?aba do endereço', () => {

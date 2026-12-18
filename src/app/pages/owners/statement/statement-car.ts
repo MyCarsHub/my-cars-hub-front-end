@@ -10,6 +10,7 @@ import { PayoutFine, PayoutLine } from '../../../types/owner.types';
 import { AdjustmentLine, ReimbursementLine, StatementCar } from '../../../types/owner-period.types';
 import { fineLine, fullDate, shortDate } from '../../../utils/owners-view';
 import { feeShort, rentalTerms, rentWeekLabel } from '../../../utils/payout-periods';
+import { ownerSinceLine } from '../../../utils/period-breakdown';
 
 /** O lançamento original de um ajuste (`owner_payout_items.item_type`). */
 const ADJUSTMENT_ITEM: Record<string, string> = {
@@ -57,7 +58,7 @@ function fineRow(f: PayoutFine): DeductionRow {
           <p class="mt-0.5 text-sm font-mono tracking-wider text-fg-soft" data-car-plate>{{ c.plate }}</p>
         </div>
         @if (c.status === 'NOT_RECEIVED') {
-          <app-status-chip tone="neutral" size="sm">Sem recebimento</app-status-chip>
+          <app-status-chip tone="neutral" size="sm" data-car-chip>Sem aluguel</app-status-chip>
         }
       </header>
 
@@ -83,6 +84,10 @@ function fineRow(f: PayoutFine): DeductionRow {
             <p class="text-sm text-fg-soft">Próximo vencimento <span class="font-medium text-fg tabular-nums">{{ date(c.nextDueDate) }}</span></p>
           }
         </div>
+      }
+
+      @if (floor(); as line) {
+        <p class="text-sm text-fg-soft text-pretty" data-owner-since>{{ line }}</p>
       }
 
       <div class="flex flex-col gap-1">
@@ -113,7 +118,12 @@ function fineRow(f: PayoutFine): DeductionRow {
           }
         }
         <div class="flex items-baseline justify-between gap-4 py-1" data-fee-line>
-          <span class="text-sm text-fg-soft">Taxa de administração ({{ fee() }})</span>
+          <span class="min-w-0 text-sm text-fg-soft">
+            Taxa de administração ({{ fee() }})
+            @if (c.rentCents === 0 && c.feeCents !== 0) {
+              <span class="block text-xs text-fg-subtle" data-fee-no-rent>taxa fixa, cobrada mesmo sem aluguel no período</span>
+            }
+          </span>
           <span class="text-sm font-medium text-fg tabular-nums whitespace-nowrap">− {{ money(c.feeCents) }}</span>
         </div>
         <div class="flex items-baseline justify-between gap-4 pt-2" data-net-line>
@@ -205,6 +215,8 @@ function fineRow(f: PayoutFine): DeductionRow {
 })
 export class StatementCarSection {
   readonly car = input.required<StatementCar>();
+  /** O período do extrato: o corte do proprietário (`ownerSince`) só aparece se cair dentro dele. */
+  readonly period = input<{ start: string; end: string } | null>(null);
   /** Período repassado: reembolsos travados. */
   readonly locked = input(false);
   /** Com mais de um carro, cada um mostra o próprio total. */
@@ -218,6 +230,10 @@ export class StatementCarSection {
   protected readonly title = computed(() => {
     const c = this.car();
     return [c.brand, c.model].filter(Boolean).join(' ') || 'Veículo';
+  });
+  protected readonly floor = computed(() => {
+    const p = this.period();
+    return p ? ownerSinceLine(this.car().ownerSince, p) : null;
   });
   protected readonly rentNow = computed(() => this.car().rentLines.filter((r) => !r.carried));
   protected readonly rentCarried = computed(() => this.car().rentLines.filter((r) => r.carried));

@@ -14,7 +14,6 @@ import { OwnersService } from '../../services/owners.service';
 import { Owner, OwnerPayoutSummary } from '../../types/owner.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { monthTitle, shiftMonth } from '../../utils/expenses-view';
-import { ownerFrequency } from '../../utils/payout-periods';
 import {
   OwnerRow,
   PayoutFilter,
@@ -29,7 +28,7 @@ import { OwnersTable } from './owners-table';
 
 const FILTERS: readonly PayoutFilter[] = ['ALL', 'PENDING', 'PAID', 'INCOMPLETE'];
 
-/** Falta repassar, repassado, sem linha no mês. */
+/** Falta repassar, repassado, sem repasse ou sem linha no mês. */
 function payoutRank(r: OwnerRow): number {
   if (r.payout?.status === 'PENDING' || r.payout?.status === 'PARTIAL') return 0;
   return r.payout?.status === 'PAID' ? 1 : 2;
@@ -89,8 +88,6 @@ export class OwnersList implements OnInit {
   protected readonly deleting = signal<Owner | null>(null);
   protected readonly deletingBusy = signal(false);
 
-  /** As frequências de repasse dos proprietários: o mês soma os períodos de cada uma. */
-  private readonly frequencies = computed(() => [...new Set(this.owners().map(ownerFrequency))]);
   protected readonly monthLower = computed(() => monthWord(this.month()));
   /** O resumo do mês escolhido falhou: os números saem do esqueleto e o erro aparece. */
   protected readonly summaryFailed = signal(false);
@@ -149,7 +146,7 @@ export class OwnersList implements OnInit {
       .pipe(
         switchMap((owners) => {
           this.owners.set(owners);
-          return this.periodsService.month(month, this.frequencies(), this.today);
+          return this.periodsService.month(month);
         }),
       )
       .subscribe({
@@ -175,7 +172,7 @@ export class OwnersList implements OnInit {
     this.summary.set(null);
     this.summaryFailed.set(false);
     this.error.set(null);
-    this.periodsService.month(month, this.frequencies(), this.today).subscribe({
+    this.periodsService.month(month).subscribe({
       next: (s) => {
         if (month === this.month()) this.summary.set(s);
       },

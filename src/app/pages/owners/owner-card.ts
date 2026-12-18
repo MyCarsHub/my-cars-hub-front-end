@@ -5,7 +5,7 @@ import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { formatBRL } from '../../types/dashboard.types';
 import { Owner } from '../../types/owner.types';
-import { OwnerRow, carCountLabel, initials, payoutChip } from '../../utils/owners-view';
+import { OwnerRow, carCountLabel, initials, openLine, payoutChip } from '../../utils/owners-view';
 
 /**
  * Um proprietário na lista do celular (< lg), no molde do cartão de Membros: o toque no
@@ -43,6 +43,9 @@ import { OwnerRow, carCountLabel, initials, payoutChip } from '../../utils/owner
               <app-status-chip [tone]="c.tone" size="sm">{{ c.label }}</app-status-chip>
             }
           </span>
+          @if (open(); as o) {
+            <span class="mt-1 text-xs text-fg-subtle tabular-nums" data-owner-open-cents>{{ o }}</span>
+          }
         </span>
       </a>
       <app-actions-menu class="-mt-2.5" [label]="'Ações de ' + row().owner.fullName" [menuWidth]="208">
@@ -71,4 +74,5 @@ export class OwnerCard {
     const p = this.row().payout;
     return p ? payoutChip(p.status) : null;
   });
+  protected readonly open = computed(() => openLine(this.row().payout));
 }

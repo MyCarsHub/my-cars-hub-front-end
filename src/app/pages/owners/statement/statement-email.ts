@@ -5,7 +5,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { NotificationService } from '../../../services/notification.service';
 import { OwnerStatementEmailService } from '../../../services/owner-statement-email.service';
-import { OwnerStatementEmailOwner } from '../../../types/owner-statement-email.types';
+import {
+  OwnerStatementEmailOwner,
+  StatementEmailSend,
+} from '../../../types/owner-statement-email.types';
+import { dayTime } from '../../../utils/payout-periods';
 
 /** O back recusa o mesmo período pedido há pouco (ou a empresa passou do teto por hora). */
 export const STATEMENT_EMAIL_WAIT =
@@ -15,8 +19,8 @@ export const STATEMENT_EMAIL_FAILED = 'O e-mail não saiu. Aguarde alguns minuto
 
 /**
  * "Enviar por e-mail" / "Reenviar" do extrato de um período encerrado. Provido no componente do
- * extrato. O back não diz se o período já saiu antes: "Reenviar" vale para o que foi enviado
- * nesta tela; o envio automático e o de outra sessão contam no back (`attempts`), não aqui.
+ * extrato. A situação do período vem do back (`GET .../statement-email`): o envio automático e
+ * o de outra sessão também viram "Reenviar" e "Último envio". Sem a rota, vale o desta tela.
  */
 @Injectable()
 export class StatementEmail {
@@ -29,6 +33,8 @@ export class StatementEmail {
   readonly owner = signal<OwnerStatementEmailOwner | null>(null);
   readonly sending = signal(false);
   private readonly sentKeys = signal<ReadonlySet<string>>(new Set());
+  /** O que o back disse de cada período (consulta ou envio). */
+  private readonly sends = signal<ReadonlyMap<string, StatementEmailSend>>(new Map());
 
   /** Por que não dá para enviar, ou `null` quando dá. */
   readonly blocked = computed(() => {
@@ -49,9 +55,34 @@ export class StatementEmail {
       });
   }
 
+  /** Lê a situação do período; falha (rota ainda não publicada) não aparece para ninguém. */
+  loadStatus(ownerId: string, period: string): void {
+    this.service
+      .status(ownerId, period)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (r) => this.remember(period, r),
+        error: (err: unknown) => this.apiErrors.claim(err),
+      });
+  }
+
   label(period: string): string {
     if (this.sending()) return 'Enviando…';
-    return this.sentKeys().has(period) ? 'Reenviar por e-mail' : 'Enviar por e-mail';
+    const sent = this.sentKeys().has(period) || !!this.sends().get(period)?.sentAt;
+    return sent ? 'Reenviar por e-mail' : 'Enviar por e-mail';
+  }
+
+  /** "Último envio 08/12 · 14:32", ou `null` quando o período nunca saiu. */
+  lastSent(period: string): string | null {
+    const at = this.sends().get(period)?.sentAt;
+    return at ? `Último envio ${dayTime(at)}` : null;
+  }
+
+  private remember(period: string, r: StatementEmailSend): void {
+    const prev = this.sends().get(period);
+    // Reenvio que falhou não apaga o envio que já saiu.
+    const merged = r.sentAt || !prev ? r : { ...r, sentAt: prev.sentAt };
+    this.sends.update((m) => new Map(m).set(period, merged));
   }
 
   send(ownerId: string, period: string): void {
@@ -63,6 +94,7 @@ export class StatementEmail {
       .subscribe({
         next: (r) => {
           this.sending.set(false);
+          this.remember(period, r);
           if (r.status === 'SENT') {
             this.sentKeys.update((keys) => new Set([...keys, period]));
             this.notifications.success(STATEMENT_EMAIL_SENT);

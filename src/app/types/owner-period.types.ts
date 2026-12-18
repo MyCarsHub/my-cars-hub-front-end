@@ -111,6 +111,11 @@ export interface StatementCar {
   /** Itens já repassados que mudaram ou saíram depois da marca: a diferença, + ou −. */
   adjustments: AdjustmentLine[];
   adjustmentsCents: number;
+  /**
+   * Dia em que o carro passou para este proprietário (nulo = sem corte): pagamentos de aluguel
+   * de antes dele não entram no repasse.
+   */
+  ownerSince?: string | null;
 }
 
 /** "Ajuste de item já repassado": o lançamento original (`refType`/`refId`), o dia e a diferença. */

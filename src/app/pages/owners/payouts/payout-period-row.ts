@@ -5,7 +5,8 @@ import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import { formatBRL } from '../../../types/dashboard.types';
 import { PeriodOwnerRow } from '../../../types/owner-period.types';
 import { carCountLabel, initials } from '../../../utils/owners-view';
-import { dayMonth, periodChip, periodRange } from '../../../utils/payout-periods';
+import { dayMonth, periodRange } from '../../../utils/payout-periods';
+import { breakdownChip, carriedLine } from '../../../utils/period-breakdown';
 
 /**
  * Um proprietário no período: iniciais, nome, carros, total e situação (cor só no chip). O
@@ -45,7 +46,7 @@ import { dayMonth, periodChip, periodRange } from '../../../utils/payout-periods
         <span class="flex flex-col items-start lg:items-end gap-1">
           <span class="text-lg font-bold text-fg tabular-nums leading-none" data-period-total>{{ total() }}</span>
           @if (carried(); as c) {
-            <span class="text-xs text-fg-subtle tabular-nums" data-period-carried>+ {{ c }} de períodos anteriores</span>
+            <span class="text-xs text-fg-subtle tabular-nums" data-period-carried>{{ c }}</span>
           }
           <app-status-chip [tone]="chip().tone" size="sm" data-period-chip>{{ chip().label }}</app-status-chip>
         </span>
@@ -71,23 +72,22 @@ export class PayoutPeriodRowItem {
   readonly pageStart = input.required<string>();
   /** O período do proprietário já terminou (antes disso o back não deixa marcar). */
   readonly markable = input(true);
+  /** Hoje (São Paulo): separa "A receber" (período correndo) de "Pendente". */
+  readonly today = input.required<string>();
   readonly mark = output<PeriodOwnerRow>();
 
   protected readonly avatar = computed(() => initials(this.row().ownerName));
-  protected readonly chip = computed(() => periodChip(this.row().status));
+  protected readonly chip = computed(() =>
+    breakdownChip({ ...this.row(), end: this.row().period.end }, this.today()),
+  );
   protected readonly total = computed(() => formatBRL(this.row().totalCents));
   /** Só informa: já está dentro do total, nunca é somado de novo. */
-  protected readonly carried = computed(() => {
-    const cents = this.row().carriedFromEarlierCents ?? 0;
-    return cents > 0 ? formatBRL(cents) : null;
-  });
+  protected readonly carried = computed(() => carriedLine(this.row().carriedFromEarlierCents ?? 0));
   protected readonly subline = computed(() => {
     const r = this.row();
     const parts = [carCountLabel(r.carCount)];
     if (r.period.start !== this.pageStart()) parts.push(`período parcial, ${periodRange(r.period)}`);
-    if (r.status === 'PAID' && r.paidOn) parts.push(`Pix em ${dayMonth(r.paidOn)}`);
-    else if (r.status === 'PAID' && r.markedAt) parts.push(`marcado em ${dayMonth(r.markedAt)}`);
-    if (r.status === 'NOT_RECEIVED') parts.push('nada recebido');
+    if (r.status === 'PAID' && !r.paidOn && r.markedAt) parts.push(`marcado em ${dayMonth(r.markedAt)}`);
     return parts.join(' · ');
   });
 }

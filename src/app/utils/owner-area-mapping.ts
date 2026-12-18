@@ -100,6 +100,10 @@ export function toOwnerPayoutMonth(dto: OwnerAreaPayoutMonthDto): OwnerPayoutMon
       status: toPeriodStatus(p.status),
       totalCents: p.totalCents ?? 0,
       paidOn: p.paidOn,
+      carriedCents: p.carriedCents ?? 0,
+      ownCents: p.ownCents ?? p.totalCents ?? 0,
+      paidInStart: p.paidInStart ?? null,
+      paidInEnd: p.paidInEnd ?? null,
     })),
   };
 }

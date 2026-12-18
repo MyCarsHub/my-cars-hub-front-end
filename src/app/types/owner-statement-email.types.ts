@@ -15,10 +15,14 @@ export interface OwnerStatementEmailOwner {
   optedOut: boolean;
 }
 
-/** SENT ou FAILED (o provedor recusou: tente de novo depois do intervalo). */
-export type StatementEmailSendStatus = 'SENT' | 'FAILED';
+/**
+ * No envio: SENT ou FAILED (o provedor recusou: tente de novo depois do intervalo). Na consulta
+ * do período: NONE (nunca enviado), SENDING, SENT ou FAILED; reenvio que falhou não tira o
+ * período de SENT.
+ */
+export type StatementEmailSendStatus = 'NONE' | 'SENDING' | 'SENT' | 'FAILED';
 
-/** Resultado do "Enviar por e-mail" de um período encerrado. */
+/** O envio de um período (`StatementEmailSendDto`): `sentAt` é quando o período saiu, nulo se não saiu. */
 export interface StatementEmailSend {
   period: string;
   status: StatementEmailSendStatus;
