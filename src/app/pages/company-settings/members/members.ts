@@ -7,9 +7,11 @@ import {
   OnInit,
   PLATFORM_ID,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   EMPTY,
@@ -36,8 +38,14 @@ import { InvitesService } from '../../../services/invites.service';
 import { NotificationService } from '../../../services/notification.service';
 import { SessionService } from '../../../services/session.service';
 import { INVITE_TTL_LABEL, InviteResponse } from '../../../types/invite.types';
+import {
+  MEMBERS_INVITE_PARAM,
+  MEMBERS_OWNER_PARAM,
+  ownerParamId,
+} from '../../../utils/owner-access-view';
 import { InviteLinkSheet } from './invite-link-sheet';
-import { InviteSheet } from './invite-sheet';
+import { InviteSheet, InviteStart } from './invite-sheet';
+import { MembersOwnerInvites } from './members-owner-invites';
 import {
   ACCESS_OPTIONS,
   AccessFilter,
@@ -57,6 +65,7 @@ import {
   peopleRows,
   removeMessage,
   resultsLabel,
+  isRetryableFailure,
 } from './members.model';
 import { MembersIcon } from './members-icon';
 import { MembersKpis } from './members-kpis';
@@ -109,6 +118,7 @@ export const MEMBERS_AUTO_REFRESH_MS = 15_000;
     InviteLinkSheet,
   ],
   templateUrl: './members.html',
+  providers: [MembersOwnerInvites],
 })
 export class CompanyMembers implements OnInit {
   private readonly members = inject(CompanyMembersService);
@@ -117,6 +127,9 @@ export class CompanyMembers implements OnInit {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   private readonly share = inject(InviteShareService);
+  private readonly ownerInvites = inject(MembersOwnerInvites);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
@@ -143,6 +156,8 @@ export class CompanyMembers implements OnInit {
   protected readonly statusOptions = STATUS_OPTIONS;
   protected readonly loadError = signal<string | null>(null);
   protected readonly actionError = signal<string | null>(null);
+  /** The invite whose resend failed on the server side: the banner offers "Tentar de novo". */
+  protected readonly retryRow = signal<InviteRow | null>(null);
   /** Id of the row with an action in flight — locks every row action meanwhile. */
   protected readonly busyId = signal<string | null>(null);
   protected readonly actionsTarget = signal<RowActionsTarget | null>(null);
@@ -153,6 +168,8 @@ export class CompanyMembers implements OnInit {
   /** Set only when the copy / WhatsApp could not be done by the page itself. */
   protected readonly sharedLink = signal<SharedLink | null>(null);
   protected readonly inviteOpen = signal(false);
+  /** Where the invite dialog opens: a link from Convites or from an owner's detail. */
+  protected readonly inviteStart = signal<InviteStart | null>(null);
 
   protected readonly roleChangeNote = ROLE_CHANGE_NOTE;
   protected readonly ttlLabel = INVITE_TTL_LABEL;
@@ -170,8 +187,19 @@ export class CompanyMembers implements OnInit {
     memberRows(this.members.members(), this.session.getUserId()),
   );
   protected readonly inviteRows = computed(() =>
-    inviteRows(this.invites.invites(), this.members.members(), this.callerRole, Date.now()),
+    inviteRows(
+      this.invites.invites(),
+      this.members.members(),
+      this.callerRole,
+      Date.now(),
+      this.ownerInvites.byEmail(),
+    ),
   );
+
+  constructor() {
+    // An owner invite on the list: read the owners once, for the name and the right resend.
+    effect(() => this.ownerInvites.syncWith(this.invites.invites()));
+  }
 
   /** Everyone with access: the whole company, whatever the filters say. */
   protected readonly totalCount = computed(() => this.members.members().length);
@@ -218,12 +246,38 @@ export class CompanyMembers implements OnInit {
     if (!this.canManagePeople) return;
     this.load();
     this.watchForChanges();
+    this.openFromLink();
+  }
+
+  /**
+   * `?convidar=pessoa` (the old Convites page) opens the dialog; `?convidar=proprietario`
+   * with `&proprietario=<id>` (the owner's detail) opens it on that owner's e-mail step.
+   * Watched, not read once: the router REUSES this page when only the query changes. The
+   * params leave the URL at once, so Back or a reload never reopens the dialog.
+   */
+  private openFromLink(): void {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const intent = params.get(MEMBERS_INVITE_PARAM);
+      if (intent !== 'pessoa' && intent !== 'proprietario') return;
+      this.inviteStart.set(
+        intent === 'proprietario'
+          ? { step: 'owner', ownerId: ownerParamId(params.get(MEMBERS_OWNER_PARAM)) }
+          : { step: 'role' },
+      );
+      this.inviteOpen.set(true);
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { [MEMBERS_INVITE_PARAM]: null, [MEMBERS_OWNER_PARAM]: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
   }
 
   /** Reloads BOTH sources: the screen is a join, half a refresh would mix old and new. */
   protected load(): void {
     this.loadError.set(null);
-    this.actionError.set(null);
+    this.clearActionError();
     this.members.list().subscribe({ error: (e: HttpErrorResponse) => this.failLoad(e) });
     this.invites.list().subscribe({ error: (e: HttpErrorResponse) => this.failLoad(e) });
   }
@@ -349,7 +403,7 @@ export class CompanyMembers implements OnInit {
     if (!row) return;
     this.pendingRemoval.set(null);
     this.busyId.set(row.id);
-    this.actionError.set(null);
+    this.clearActionError();
     this.members.remove(row.id).subscribe({
       next: () => {
         this.busyId.set(null);
@@ -369,7 +423,7 @@ export class CompanyMembers implements OnInit {
     if (!row) return;
     this.pendingCancel.set(null);
     this.busyId.set(row.id);
-    this.actionError.set(null);
+    this.clearActionError();
     this.invites.cancel(row.id).subscribe({
       next: () => {
         this.busyId.set(null);
@@ -389,8 +443,8 @@ export class CompanyMembers implements OnInit {
     this.actionsTarget.set(null);
     if (!row.canAct || this.busyId() !== null) return;
     this.busyId.set(row.id);
-    this.actionError.set(null);
-    this.invites.resend(row.id).subscribe({
+    this.clearActionError();
+    this.ownerInvites.resend(row).subscribe({
       next: () => this.afterResend(row),
       error: (error: HttpErrorResponse) => this.failInviteAction(error, row),
     });
@@ -416,8 +470,8 @@ export class CompanyMembers implements OnInit {
     this.pendingShare.set(null);
     const { row, mode } = pending;
     this.busyId.set(row.id);
-    this.actionError.set(null);
-    this.invites.resend(row.id).subscribe({
+    this.clearActionError();
+    this.ownerInvites.resend(row).subscribe({
       next: (response) => {
         const link = response?.acceptUrl?.trim();
         if (!link) {
@@ -460,11 +514,13 @@ export class CompanyMembers implements OnInit {
   // ------------------------------------------------------------------ invite
 
   protected openInvite(): void {
+    this.inviteStart.set(null);
     this.inviteOpen.set(true);
   }
 
   protected closeInvite(): void {
     this.inviteOpen.set(false);
+    this.inviteStart.set(null);
   }
 
   /**
@@ -499,8 +555,14 @@ export class CompanyMembers implements OnInit {
     );
   }
 
+  private clearActionError(): void {
+    this.actionError.set(null);
+    this.retryRow.set(null);
+  }
+
   private failInviteAction(error: HttpErrorResponse, row: InviteRow): void {
     this.busyId.set(null);
+    this.retryRow.set(isRetryableFailure(error) ? row : null);
     // 400 from the resend ceiling carries the server sentence, which names the limit.
     this.actionError.set(
       inviteActionMessage(

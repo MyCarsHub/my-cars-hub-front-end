@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { THEME_STORAGE_KEY } from './services/theme.service';
-import { PUBLIC_PATH_PREFIXES } from './services/theme-scope';
+import { ALWAYS_DARK_PATH_PREFIXES, PUBLIC_PATH_PREFIXES } from './services/theme-scope';
 
 /**
  * `public/theme-init.js` — o tema ANTES da primeira pintura.
@@ -111,6 +111,36 @@ describe('public/theme-init.js', () => {
 
     it('a lista do script é a mesma de theme-scope.ts', () => {
       for (const p of PUBLIC_PATH_PREFIXES) expect(source).toContain(`'${p}'`);
+    });
+  });
+
+  describe('telas escuras sempre (área do proprietário, código do convite)', () => {
+    const darkPaths = [...ALWAYS_DARK_PATH_PREFIXES, '/proprietario/carros', '/proprietario/repasses'];
+
+    for (const path of darkPaths) {
+      it(`${path} com preferência "light" e sistema claro abre escuro (recarga sem piscar branco)`, () => {
+        history.replaceState(null, '', path);
+        localStorage.setItem(THEME_STORAGE_KEY, 'light');
+        system(false);
+        run();
+        expect(html().classList.contains('dark')).toBe(true);
+        expect(html().style.colorScheme).toBe('dark');
+        expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
+      });
+    }
+
+    it('o resto do convite segue claro (o /convite do proprietário só se sabe após o validate)', () => {
+      for (const path of ['/convite', '/convite/cadastro']) {
+        html().classList.remove('dark');
+        history.replaceState(null, '', path);
+        system(true);
+        run();
+        expect(html().classList.contains('dark')).toBe(false);
+      }
+    });
+
+    it('a lista do script é a mesma de theme-scope.ts', () => {
+      for (const p of ALWAYS_DARK_PATH_PREFIXES) expect(source).toContain(`'${p}'`);
     });
   });
 });

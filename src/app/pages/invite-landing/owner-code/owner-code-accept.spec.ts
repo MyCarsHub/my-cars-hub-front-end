@@ -13,6 +13,7 @@ import { OWNER_CODE_RESEND_SECONDS, OwnerCodeAccept, sanitizeCode } from './owne
 import { PENDING_INVITE_TOKEN_KEY } from '../../invites/invite-session';
 import { INVITE_ONBOARDING_TOKEN_KEY } from '../../../services/invite-onboarding-token.store';
 import { OwnerInviteCpfStore } from '../../../services/owner-invite-cpf.store';
+import { ThemeService } from '../../../services/theme.service';
 import { environment } from '../../../../environments/environment';
 
 const API = environment.apiUrl;
@@ -106,6 +107,22 @@ describe('OwnerCodeAccept (/convite/codigo)', () => {
     await settle();
   }
 
+  it('is always dark: dark host and a dark <html> (iOS overscroll, scrollbar) while open, released on leave', async () => {
+    TestBed.inject(ThemeService).setPreference('light');
+    try {
+      await open();
+      const host = dom().querySelector('app-owner-code-accept');
+      expect(host?.classList.contains('dark')).toBe(true);
+      expect(document.documentElement.classList.contains('dark')).toBe(true);
+      expect(document.documentElement.style.colorScheme).toBe('dark');
+      await router.navigateByUrl('/login');
+      expect(document.documentElement.classList.contains('dark')).toBe(false);
+    } finally {
+      TestBed.inject(ThemeService).setPreference('system');
+      document.documentElement.classList.remove('dark');
+    }
+  });
+
   it('"Enviar código" posts only the token, then shows the one-time-code field', async () => {
     await open();
     expect(text()).toContain('Confirme que o e-mail é seu');
@@ -114,7 +131,8 @@ describe('OwnerCodeAccept (/convite/codigo)', () => {
     const code = dom().querySelector('#owner-code') as HTMLInputElement;
     expect(code.getAttribute('autocomplete')).toBe('one-time-code');
     expect(code.getAttribute('inputmode')).toBe('numeric');
-    expect(code.classList).toContain('text-base');
+    // 26px: acima dos 16px que evitam o zoom do iOS ao focar o campo.
+    expect(code.classList).toContain('text-[26px]');
   });
 
   it('pasting "123 456" fills the field with the 6 digits', async () => {

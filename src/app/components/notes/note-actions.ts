@@ -208,9 +208,10 @@ export class NoteActions {
 
   /**
    * Marca a mudança em voo do pedido ao fim: o `reload` pedido no `next` só sai depois do
-   * `settle`, então a lista nova já vê a mudança.
+   * `settle`, então a lista nova já vê a mudança. Público para as mudanças que não passam por
+   * aqui (a caixinha do "Para hoje", o reabrir e o arquivar do detalhe).
    */
-  private track<T>(call: Observable<T>): Observable<T> {
+  track<T>(call: Observable<T>): Observable<T> {
     this.hooks.begin();
     return call.pipe(finalize(() => this.hooks.settle()));
   }

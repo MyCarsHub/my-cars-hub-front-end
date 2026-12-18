@@ -89,11 +89,14 @@ describe('ManagerOnboarding — proprietário de veículo (só os termos)', () =
     await settle();
   }
 
-  it('abre direto nos termos: sem "Seus dados", sem progresso, sem Voltar', async () => {
+  it('abre direto nos termos, na tela escura da jornada: logo, passo 3 de 3, sem Voltar', async () => {
     await open();
     expect(heading()).toContain('Termos e privacidade');
-    expect(dom().querySelector('[role="progressbar"]')).toBeNull();
-    expect(text()).not.toContain('Passo');
+    const step = dom().querySelector('app-owner-terms-step') as HTMLElement;
+    expect(step.classList.contains('dark')).toBe(true);
+    expect(step.querySelector('img')?.getAttribute('src')).toBe('svg/logo-my-cars-hub-complete-dark.svg');
+    expect(text()).toContain('Passo 3 de 3');
+    expect(text()).not.toContain('Seus dados');
     expect(buttons()).not.toContain('Voltar');
     expect(dom().querySelector('[data-testid="owner-terms"]')?.textContent).toContain('só para consulta');
   });

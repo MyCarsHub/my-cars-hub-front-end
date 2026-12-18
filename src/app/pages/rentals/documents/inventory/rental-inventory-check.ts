@@ -14,22 +14,24 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { forkJoin } from 'rxjs';
 
 import { AlertBanner } from '../../../../components/alert-banner/alert-banner';
-import { BottomSheet } from '../../../../components/core/bottom-sheet/bottom-sheet';
-import { InventoryChecklist } from '../../../../components/inventory/inventory-checklist';
+import { InventoryStepper, InventoryStepperResult } from '../../../../components/inventory/inventory-stepper';
+import { InventoryTaskCreator } from '../../../../components/inventory/inventory-task-creator';
 import { ApiErrorService } from '../../../../services/api-error.service';
 import { InventoryService } from '../../../../services/inventory.service';
 import { NotificationService } from '../../../../services/notification.service';
 import { RentalInventoryDiff, VehicleInventoryItem } from '../../../../types/inventory.types';
 import { RentalStatus } from '../../../../types/rental.types';
 import {
-  InventoryDraft,
-  draftFromItems,
   inventoryLines,
   inventoryStamp,
   rentalCheckConflictMessage,
   uncheckedItems,
 } from '../../../../utils/inventory-view';
 import { RentalInventoryMissing } from './rental-inventory-missing';
+
+const CHECK = 'M5 12l5 5l10 -10';
+const CLOCK = 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 7v5l3 3';
+const LOCK = 'M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2zM8 11v-4a4 4 0 1 1 8 0v4';
 
 export type InventoryCheckKind = 'CHECKIN' | 'CHECKOUT';
 
@@ -47,22 +49,27 @@ const ALLOWED: Readonly<Record<InventoryCheckKind, readonly RentalStatus[]>> = {
   selector: 'app-rental-inventory-check',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  imports: [AlertBanner, BottomSheet, InventoryChecklist, RentalInventoryMissing],
+  imports: [AlertBanner, InventoryStepper, RentalInventoryMissing],
   template: `
     <section class="flex flex-col gap-3 pt-5" [attr.aria-labelledby]="'inv-check-' + kind()" data-inventory-check>
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div class="min-w-0">
-          <h3 class="m-0 text-base font-semibold text-fg" [id]="'inv-check-' + kind()">Itens do carro</h3>
-          <p class="m-0 text-sm text-fg-soft text-pretty" data-inventory-check-state>{{ stateLine() }}</p>
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex min-w-0 items-start gap-3">
+          <span class="inline-grid size-11 shrink-0 place-items-center rounded-full" [class]="badge().cls" aria-hidden="true" [attr.data-inventory-check-badge]="badge().key">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path [attr.d]="badge().path" /></svg>
+          </span>
+          <div class="min-w-0">
+            <h3 class="m-0 text-[15px] font-semibold text-fg" [id]="'inv-check-' + kind()">Itens do carro</h3>
+            <p class="m-0 text-[13px] leading-snug text-fg-subtle [text-wrap:pretty]" data-inventory-check-state>{{ stateLine() }}</p>
+          </div>
         </div>
         @if (lockReason(); as reason) {
-          <p class="m-0 text-sm text-fg-subtle">{{ reason }}</p>
+          <p class="m-0 flex min-h-11 items-center gap-2 text-[13px] font-medium text-fg-soft sm:max-w-64 sm:text-right" data-inventory-check-lock>{{ reason }}</p>
         } @else {
           <button type="button" data-inventory-check-open (click)="open()" [disabled]="loading() || !!loadError()"
-            class="min-h-11 shrink-0 rounded-xl px-4 text-sm font-semibold press
-                   disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-            [class]="confirmedAt() ? 'bg-surface-muted text-fg-body' : 'bg-primary-500 hover:bg-primary-600 text-white'">
-            {{ confirmedAt() ? 'Conferir de novo' : 'Conferir itens' }}
+            class="press inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold
+                   disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
+            [class]="confirmedAt() ? 'border border-edge-field bg-transparent text-fg' : 'bg-primary-500 hover:bg-primary-600 text-white'">
+            {{ confirmedAt() ? 'Conferir de novo' : 'Conferir agora' }}
           </button>
         }
       </div>
@@ -75,23 +82,16 @@ const ALLOWED: Readonly<Record<InventoryCheckKind, readonly RentalStatus[]>> = {
     </section>
 
     @if (editing()) {
-      <app-bottom-sheet [title]="sheetTitle()" size="lg" [busy]="saving()" [quietScroll]="true" (closed)="editing.set(false)">
-        @if (saveError(); as message) {
-          <div class="mb-4"><app-alert-banner variant="error" [message]="message" /></div>
-        }
-        <app-inventory-checklist [items]="items()" [draft]="draft()" [disabled]="saving()" (draftChange)="draft.set($event)" />
-        <div sheetFooter class="flex flex-col-reverse lg:flex-row gap-3 lg:justify-end">
-          <button type="button" (click)="editing.set(false)" [disabled]="saving()"
-            class="min-h-12 px-5 rounded-xl text-fg-soft font-semibold hover:text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
-            Cancelar
-          </button>
-          <button type="button" data-inventory-check-confirm (click)="confirm()" [disabled]="saving()"
-            class="min-h-12 px-6 rounded-xl bg-primary-500 hover:bg-primary-600 text-white font-semibold press
-                   disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2">
-            {{ saving() ? 'Confirmando…' : 'Confirmar itens' }}
-          </button>
-        </div>
-      </app-bottom-sheet>
+      <app-inventory-stepper
+        [items]="items()"
+        [title]="sheetTitle()"
+        [source]="kind()"
+        [saving]="saving()"
+        [saveError]="saveError()"
+        [vehicleId]="vehicleId()"
+        (confirmed)="confirm($event)"
+        (closed)="editing.set(false)"
+      />
     }
   `,
 })
@@ -100,6 +100,7 @@ export class RentalInventoryCheck {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notify = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly tasks = inject(InventoryTaskCreator);
 
   readonly rentalId = input.required<string>();
   readonly vehicleId = input.required<string>();
@@ -113,7 +114,6 @@ export class RentalInventoryCheck {
   protected readonly editing = signal(false);
   protected readonly saving = signal(false);
   protected readonly saveError = signal<string | null>(null);
-  protected readonly draft = signal<InventoryDraft>({});
 
   protected readonly confirmedAt = computed(() => {
     const d = this.diff();
@@ -142,6 +142,14 @@ export class RentalInventoryCheck {
     if (ALLOWED[this.kind()].includes(this.status())) return null;
     if (this.status() === 'CANCELED') return 'Aluguel cancelado.';
     return this.kind() === 'CHECKIN' ? 'O aluguel já terminou.' : 'Disponível quando o aluguel começar.';
+  });
+  /** O disco do estado: verde conferido, cadeado congelado, relógio esperando. */
+  protected readonly badge = computed(() => {
+    if (this.lockReason() && this.confirmedAt()) {
+      return { key: 'locked', cls: 'bg-surface text-fg-soft', path: LOCK };
+    }
+    if (this.confirmedAt()) return { key: 'done', cls: 'bg-success-100 text-success-900', path: CHECK };
+    return { key: 'pending', cls: 'bg-surface text-fg-soft', path: CLOCK };
   });
   protected readonly sheetTitle = computed(() =>
     this.kind() === 'CHECKIN' ? 'Itens na entrega' : 'Itens na devolução',
@@ -175,14 +183,13 @@ export class RentalInventoryCheck {
   }
 
   protected open(): void {
-    this.draft.set(draftFromItems(this.items()));
     this.saveError.set(null);
     this.editing.set(true);
   }
 
-  protected confirm(): void {
+  protected confirm(result: InventoryStepperResult): void {
     if (this.saving()) return;
-    const missing = uncheckedItems(this.items(), this.draft());
+    const missing = uncheckedItems(this.items(), result.draft);
     if (missing.length > 0) {
       this.saveError.set(
         missing.length === 1
@@ -198,7 +205,7 @@ export class RentalInventoryCheck {
         source: this.kind(),
         rentalId: this.rentalId(),
         inspectionId: null,
-        items: inventoryLines(this.items(), this.draft(), false),
+        items: inventoryLines(this.items(), result.draft, false),
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -206,7 +213,9 @@ export class RentalInventoryCheck {
           this.items.set(inv.items.filter((i) => i.itemActive));
           this.saving.set(false);
           this.editing.set(false);
-          this.notify.success(this.kind() === 'CHECKIN' ? 'Itens da entrega confirmados.' : 'Itens da devolução confirmados.');
+          const saved = this.kind() === 'CHECKIN' ? 'Itens da entrega confirmados.' : 'Itens da devolução confirmados.';
+          if (result.createTask) this.tasks.create(result.taskItems, result.draft, this.vehicleId(), this.kind(), saved);
+          else this.notify.success(saved);
           this.reloadDiff();
         },
         error: (err: unknown) => {

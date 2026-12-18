@@ -13,6 +13,13 @@
 /** Roles an invite may grant. `OWNER` is rejected by the backend with a 400. */
 export type InviteRole = 'MANAGER' | 'DRIVER';
 
+/**
+ * Roles a LISTED invite may carry. `GET /v1/invites` also returns the owner invites
+ * (`VEHICLE_OWNER`), which are created through `POST /v1/owners/{id}/access/invite`, never
+ * through `POST /v1/invites`.
+ */
+export type ListedInviteRole = InviteRole | 'VEHICLE_OWNER';
+
 export type InviteStatus = 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'CANCELLED' | 'REVOKED';
 
 /**
@@ -60,11 +67,18 @@ export interface CreateInviteRequest {
 export interface InviteResponse {
   id: string;
   email: string;
-  role: InviteRole;
+  role: ListedInviteRole;
   status: InviteStatus;
   expiresAt: string;
   /** Yes, `createDate` — the backend field has no `d`. Do not "fix" this. */
   createDate: string;
+  /**
+   * Owner invites only: the owner the invite belongs to. OPTIONAL: older backends do not
+   * return it, and the Members list then falls back to a strict e-mail match.
+   */
+  vehicleOwnerId?: string | null;
+  /** Owner invites only: that owner's name. OPTIONAL, same reason. */
+  vehicleOwnerName?: string | null;
   /**
    * Invitee name given at creation. OPTIONAL: the list endpoint in production does not
    * return it yet, and the screen falls back to the e-mail when it is absent.

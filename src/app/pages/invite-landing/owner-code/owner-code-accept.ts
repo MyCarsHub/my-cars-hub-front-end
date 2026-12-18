@@ -28,6 +28,8 @@ import {
 import { InviteOnboardingTokenStore } from '../../../services/invite-onboarding-token.store';
 import { OwnerInviteCpfStore } from '../../../services/owner-invite-cpf.store';
 import { SessionService } from '../../../services/session.service';
+import { holdDarkWhileAlive } from '../../../services/theme.service';
+import { OwnerJourneySteps } from '../owner-journey/owner-journey-steps';
 import {
   applyMaskedDocumentInput,
   cpfShapeValidator,
@@ -61,8 +63,12 @@ type Phase = 'intro' | 'code' | 'gone';
 @Component({
   selector: 'app-owner-code-accept',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgOptimizedImage, RouterLink, ReactiveFormsModule, AlertBanner],
+  imports: [NgOptimizedImage, RouterLink, ReactiveFormsModule, AlertBanner, OwnerJourneySteps],
   templateUrl: './owner-code-accept.html',
+  // Escuro sempre (a porta da área do proprietário): `dark` aqui troca os tokens só desta tela,
+  // sem mexer no tema das outras páginas públicas.
+  host: { class: 'dark block min-h-dvh bg-canvas text-fg antialiased' },
+  styleUrl: '../owner-journey/owner-journey.css',
 })
 export class OwnerCodeAccept implements OnInit {
   private readonly flow = inject(InviteFlowService);
@@ -98,6 +104,11 @@ export class OwnerCodeAccept implements OnInit {
   protected readonly resendLabel = computed(() =>
     this.cooldown() > 0 ? `Reenviar em ${this.cooldown()}s` : 'Reenviar código',
   );
+
+  constructor() {
+    // O `<html>` escuro junto com a tela: barra de rolagem e o "elástico" do iOS não ficam brancos.
+    holdDarkWhileAlive();
+  }
 
   ngOnInit(): void {
     this.token = (this.session.getItem(PENDING_INVITE_TOKEN_KEY) ?? '').trim();

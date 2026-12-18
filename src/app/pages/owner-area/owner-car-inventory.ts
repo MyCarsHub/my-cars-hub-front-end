@@ -9,11 +9,11 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { StatusChip } from '../../components/core/status-chip/status-chip';
+import { InventoryTileGrid } from '../../components/inventory/inventory-tile-grid';
 import { ApiErrorService } from '../../services/api-error.service';
 import { InventoryService } from '../../services/inventory.service';
 import { OwnerAreaInventoryItem } from '../../types/inventory.types';
-import { inventoryStamp, inventoryStatusChip } from '../../utils/inventory-view';
+import { countTiles, inventoryDay, ownerTiles } from '../../utils/inventory-board';
 
 /**
  * Itens do carro na área do proprietário: só leitura, sem observação nem foto (o backend não
@@ -22,14 +22,19 @@ import { inventoryStamp, inventoryStatusChip } from '../../utils/inventory-view'
 @Component({
   selector: 'app-owner-car-inventory',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [StatusChip],
+  imports: [InventoryTileGrid],
   host: { class: 'block' },
   template: `
     <button type="button" data-owner-inventory-toggle
-      class="flex w-full min-h-11 items-center justify-between gap-3 px-4 text-left text-sm font-semibold text-fg-body
-             focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded-xl"
+      class="press press-soft flex w-full min-h-12 items-center justify-between gap-3 rounded-xl px-4 text-left text-sm font-semibold text-fg-body
+             focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
       [attr.aria-expanded]="open()" [attr.aria-controls]="panelId()" (click)="toggle()">
-      Itens do carro
+      <span class="flex items-center gap-2">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-fg-subtle" aria-hidden="true">
+          <path d="M3.5 5.5l1.5 1.5l2.5 -2.5M3.5 11.5l1.5 1.5l2.5 -2.5M3.5 17.5l1.5 1.5l2.5 -2.5M11 6h9M11 12h9M11 18h9" />
+        </svg>
+        Itens do carro
+      </span>
       <span class="flex items-center gap-2 text-fg-subtle tabular-nums font-normal">
         {{ summary() }}
         <svg viewBox="0 0 20 20" class="size-4 transition-transform duration-200 ease-out motion-reduce:transition-none"
@@ -38,31 +43,26 @@ import { inventoryStamp, inventoryStatusChip } from '../../utils/inventory-view'
       </span>
     </button>
     @if (open()) {
-      <div [id]="panelId()" class="px-4 pb-4 fade-in" data-owner-inventory>
+      <div [id]="panelId()" class="flex flex-col gap-3 px-4 pb-4 fade-in" data-owner-inventory>
         @if (loading()) {
-          <p class="m-0 text-sm text-fg-soft" aria-live="polite">Carregando…</p>
+          <div class="grid grid-cols-2 gap-3" aria-busy="true" aria-label="Carregando os itens">
+            @for (s of skeleton; track $index) {
+              <div class="h-[112px] rounded-2xl bg-canvas animate-pulse motion-reduce:animate-none"></div>
+            }
+          </div>
         } @else if (error()) {
           <p class="m-0 text-sm text-fg-soft">
             Não conseguimos carregar os itens.
             <button type="button" class="ml-1 min-h-11 underline font-semibold" (click)="load()">Tentar de novo</button>
           </p>
         } @else if (items().length === 0) {
-          <p class="m-0 text-sm text-fg-soft">A locadora ainda não conferiu os itens deste carro.</p>
+          <p class="m-0 px-1 text-sm text-fg-soft">A locadora ainda não conferiu os itens deste carro.</p>
         } @else {
-          <ul class="m-0 list-none p-0 flex flex-col gap-3">
-            @for (row of rows(); track row.itemId) {
-              <li class="flex items-center justify-between gap-3" data-owner-inventory-item>
-                <span class="min-w-0">
-                  <span class="block text-sm font-medium text-fg">{{ row.name }}</span>
-                  @if (row.when) { <span class="block text-xs text-fg-subtle tabular-nums">{{ row.when }}</span> }
-                </span>
-                <span class="flex shrink-0 items-center gap-2">
-                  @if (row.quantity !== null) { <span class="text-sm text-fg-soft tabular-nums">{{ row.quantity }}×</span> }
-                  <app-status-chip size="sm" [tone]="row.chip.tone">{{ row.chip.label }}</app-status-chip>
-                </span>
-              </li>
-            }
-          </ul>
+          <p class="m-0 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-1 text-[13px] text-fg-subtle" data-owner-inventory-head>
+            <span class="font-semibold text-fg-soft tabular-nums">{{ counts().checked }} de {{ counts().total }} conferidos</span>
+            @if (lastLine(); as last) { <span class="tabular-nums">{{ last }}</span> }
+          </p>
+          <app-inventory-tile-grid [tiles]="tiles()" surface="plain" />
         }
       </div>
     }
@@ -82,15 +82,18 @@ export class OwnerCarInventory {
   private readonly loaded = signal(false);
 
   protected readonly panelId = computed(() => `owner-inventory-${this.vehicleId()}`);
-  protected readonly rows = computed(() =>
-    this.items().map((i) => ({
-      itemId: i.itemId,
-      name: i.name,
-      quantity: i.status === 'MISSING' ? null : i.quantity,
-      chip: inventoryStatusChip(i.status),
-      when: i.updatedAt ? `Conferido em ${inventoryStamp(i.updatedAt)}` : null,
-    })),
-  );
+  protected readonly skeleton = [0, 1, 2, 3];
+  protected readonly tiles = computed(() => ownerTiles(this.items()));
+  protected readonly counts = computed(() => countTiles(this.tiles()));
+  /** A conferência mais recente entre os itens. */
+  protected readonly lastLine = computed(() => {
+    const latest = this.items()
+      .map((i) => i.updatedAt)
+      .filter((d): d is string => !!d)
+      .sort()
+      .at(-1);
+    return latest ? `Conferido em ${inventoryDay(latest)}` : null;
+  });
   protected readonly summary = computed(() => {
     if (!this.loaded() || this.loading()) return this.open() ? '' : 'Ver';
     const missing = this.items().filter((i) => i.status === 'MISSING').length;
