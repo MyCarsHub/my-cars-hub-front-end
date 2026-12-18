@@ -34,6 +34,7 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { CHECKOUT_PLAN_CODE_KEY } from '../../services/billing.service';
 import { LoginService } from '../../services/loginService';
 import { SessionService } from '../../services/session.service';
+import { holdDarkWhile } from '../../services/theme.service';
 import { homeRouteForRole } from '../../utils/home-route';
 import {
   InviteAcceptAsMemberResponse,
@@ -208,6 +209,7 @@ export class InviteLanding implements OnInit {
   });
 
   constructor() {
+    holdDarkWhile(() => this.vehicleOwner() && this.view() !== 'loading');
     this.destroyRef.onDestroy(() => {
       this.clearJoinWatchdog();
       this.pending?.unsubscribe();

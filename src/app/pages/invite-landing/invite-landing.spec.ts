@@ -975,6 +975,23 @@ describe('InviteLanding (/convite)', () => {
       expect(document.documentElement.classList.contains('dark')).toBe(true);
     });
 
+    it('closed and error screens of an owner invite are dark too (after validate)', async () => {
+      TestBed.inject(ThemeService).setPreference('light');
+      await openWithValidate(pending({ state: 'EXPIRED', roleCode: 'VEHICLE_OWNER' }));
+      const main = dom().querySelector('[data-invite-main]') as HTMLElement;
+      expect(text()).toContain('Este convite expirou');
+      expect(main.classList.contains('dark')).toBe(true);
+      expect(main.classList.contains('bg-canvas')).toBe(true);
+      expect(document.documentElement.classList.contains('dark')).toBe(true);
+    });
+
+    it('a member invite keeps the light card on its closed screens', async () => {
+      await openWithValidate(pending({ state: 'EXPIRED' }));
+      const main = dom().querySelector('[data-invite-main]') as HTMLElement;
+      expect(main.classList.contains('dark')).toBe(false);
+      expect(main.classList.contains('bg-surface-muted')).toBe(true);
+    });
+
     it('a missing roleCode (older backend) keeps the light member form', async () => {
       await openWithValidate(pending());
       expect(owner()).toBeNull();

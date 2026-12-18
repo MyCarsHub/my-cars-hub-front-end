@@ -1,5 +1,5 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
-import { DestroyRef, Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { isAlwaysDarkPath, isPublicPath } from './theme-scope';
 
@@ -217,4 +217,21 @@ export class ThemeService {
 export function holdDarkWhileAlive(): void {
   const release = inject(ThemeService).holdDark();
   inject(DestroyRef).onDestroy(release);
+}
+
+/**
+ * Como `holdDarkWhileAlive`, mas só enquanto `when()` for verdadeiro (ex.: o `/convite` depois
+ * que o `validate` disse que é um proprietário). Precisa de contexto de injeção.
+ */
+export function holdDarkWhile(when: () => boolean): void {
+  const theme = inject(ThemeService);
+  let release: (() => void) | null = null;
+  effect(() => {
+    if (when() && !release) release = theme.holdDark();
+    else if (!when() && release) {
+      release();
+      release = null;
+    }
+  });
+  inject(DestroyRef).onDestroy(() => release?.());
 }
