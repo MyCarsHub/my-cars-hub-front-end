@@ -156,9 +156,12 @@ describe('OwnerDetail', () => {
     expect(text(el)).toContain('Tire os carros deste proprietário antes de excluir.');
   });
 
-  it('?convidar=1: o cartão de acesso abre o convite e a URL perde o parâmetro', () => {
+  it('?convidar=1: o cartão de acesso mostra o caminho para Membros e a URL perde o parâmetro', () => {
     const { el } = setup(DETAIL, { convidar: '1' });
-    expect(el.querySelector('[data-owner-access-form]')).not.toBeNull();
+    expect(el.querySelector('[data-owner-access-invite]')?.textContent).toContain(
+      'Convidar em Membros',
+    );
+    expect(el.querySelector('[data-owner-access-form]')).toBeNull();
     const route = TestBed.inject(ActivatedRoute);
     expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith([], {
       relativeTo: route,
@@ -168,18 +171,16 @@ describe('OwnerDetail', () => {
     });
   });
 
-  it('sem o parâmetro, o convite não abre e a URL não muda', () => {
-    const { el } = setup();
-    expect(el.querySelector('[data-owner-access-form]')).toBeNull();
+  it('sem o parâmetro, a URL não muda', () => {
+    setup();
     expect(TestBed.inject(Router).navigate).not.toHaveBeenCalled();
   });
 
   it.each(['INVITED', 'ACTIVE'])(
-    '?convidar=1 com %s: o convite não abre sozinho, e a URL perde o parâmetro',
+    '?convidar=1 com %s: nenhum formulário no detalhe, e a URL perde o parâmetro',
     (state) => {
       const { el } = setup(DETAIL, { convidar: '1' }, { state, email: 'a@x.com' });
-      expect(el.querySelector('[data-owner-access-form]')).toBeNull();
-      expect(el.querySelector('[data-owner-access-invite]')).toBeNull();
+      expect(el.querySelector('form[data-owner-access-form]')).toBeNull();
       expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(
         [],
         expect.objectContaining({ queryParams: { convidar: null }, replaceUrl: true }),

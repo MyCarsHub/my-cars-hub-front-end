@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { InviteRow, MemberRow, ROLE_CHANGE_NOTE } from './members.model';
 import { MembersIcon } from './members-icon';
 import { MembersSheet } from './members-sheet';
@@ -19,7 +20,7 @@ const ITEM =
 @Component({
   selector: 'app-row-actions-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PersonNamePipe, MembersSheet, MembersIcon],
+  imports: [PersonNamePipe, MembersSheet, MembersIcon, RouterLink],
   template: `
     @if (target(); as t) {
       <app-members-sheet
@@ -121,6 +122,20 @@ const ITEM =
                 </span>
               </span>
             </button>
+            @if (t.row.ownerId) {
+              <a
+                data-open-owner
+                [routerLink]="['/proprietarios', t.row.ownerId]"
+                [class]="item + ' text-fg-body hover:bg-surface-muted'"
+                (click)="closed.emit()"
+              >
+                <span class="text-fg-subtle"><app-members-icon name="key" /></span>
+                <span class="flex-1 min-w-0">
+                  <span class="block text-sm font-semibold">Abrir o proprietário</span>
+                  <span class="block text-xs text-fg-subtle">O cadastro, os carros e o acesso dele.</span>
+                </span>
+              </a>
+            }
             <button
               type="button"
               data-cancel-invite

@@ -32,7 +32,7 @@ function fold(s: string): string {
 }
 
 /**
- * Corpo do seletor do atalho "Convidar proprietário" (Convites e Membros): a lista dos
+ * Corpo do seletor do atalho "Convidar proprietário" (o diálogo "Convidar pessoa" de Membros): a lista dos
  * proprietários com o estado do acesso de cada um, no mesmo chip do cartão do detalhe. Sem
  * folha própria: quem usa coloca dentro de `app-bottom-sheet`, como o `app-driver-picker`.
  */

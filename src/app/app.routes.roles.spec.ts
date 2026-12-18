@@ -122,7 +122,6 @@ describe('/configuracoes admite OWNER e MANAGER', () => {
       '/configuracoes/contato',
       '/configuracoes/inventario',
       '/configuracoes/contratos',
-      '/configuracoes/convites',
       '/configuracoes/membros',
     ]);
   });
