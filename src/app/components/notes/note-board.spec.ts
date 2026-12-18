@@ -75,6 +75,34 @@ describe('NoteBoard: arrasto no celular', () => {
     expect(fixture.componentInstance.moves[0].plan.request.priority).toBe('HIGH');
   });
 
+  it('dedo nos 8px de cima do alvo: o espaço aberto não tira o alvo de baixo do dedo (sem piscar)', () => {
+    liftA();
+    const b = slot('b');
+    // Lugar de B: 100..220. Com a marca "antes", o CSS desce B 8px (translate) e o retângulo anda junto.
+    const shifted = (): number => (b.classList.contains('drop-before') ? 8 : 0);
+    vi.spyOn(b, 'getBoundingClientRect').mockImplementation(() => {
+      const top = 100 + shifted();
+      return { left: 0, top, right: 300, bottom: top + 120, width: 300, height: 120, x: 0, y: top, toJSON: () => ({}) } as DOMRect;
+    });
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((node: Element) => {
+      const style = real(node);
+      if (node !== b) return style;
+      return { ...style, translate: shifted() ? `0px ${shifted()}px` : 'none' } as CSSStyleDeclaration;
+    });
+    const board = fixture.debugElement.children[0].componentInstance as NoteBoard;
+    const a = slot('a');
+    a.dispatchEvent(pointer('pointermove', 50, 104));
+    TestBed.tick();
+    expect(board.over()).toEqual({ kind: 'card', id: 'b', place: 'before' });
+    expect(b.classList.contains('drop-before')).toBe(true);
+    for (let i = 0; i < 3; i++) {
+      a.dispatchEvent(pointer('pointermove', 50, 104));
+      TestBed.tick();
+      expect(board.over()).toEqual({ kind: 'card', id: 'b', place: 'before' });
+    }
+  });
+
   it('o cartão sob o dedo abre espaço: o vizinho de cima/baixo recebe a marca de soltar', () => {
     liftA();
     const board = fixture.debugElement.children[0].componentInstance as NoteBoard;

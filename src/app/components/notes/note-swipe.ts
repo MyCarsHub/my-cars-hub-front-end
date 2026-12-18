@@ -195,6 +195,7 @@ export class NoteSwipe {
   /** Onde o lugar do cartão estava ao levantar: o quanto ele andou depois é descontado do dedo. */
   private origin = { left: 0, top: 0 };
   private dropTimer: ReturnType<typeof setTimeout> | null = null;
+  private dropFrame: number | null = null;
 
   constructor() {
     const el = this.host.nativeElement;
@@ -219,7 +220,7 @@ export class NoteSwipe {
       el.removeEventListener('click', eatClick, true);
       this.clearPress();
       if (this.settleTimer) clearTimeout(this.settleTimer);
-      if (this.dropTimer) clearTimeout(this.dropTimer);
+      this.clearLanding();
     });
   }
 
@@ -337,6 +338,13 @@ export class NoteSwipe {
       this.dragCancel.emit();
       return;
     }
+    if (this.phase() === 'drop') {
+      // Pousando: o pouso para onde está e o cartão fica no lugar.
+      this.clearLanding();
+      this.animate.set(false);
+      this.endDrag();
+      return;
+    }
     if (this.phase() !== 'idle' || this.offset() !== 0) this.settle(0);
   }
 
@@ -379,20 +387,42 @@ export class NoteSwipe {
         read: () => {
           const to = this.slot();
           this.drag.set({ x: seen.left - to.left, y: seen.top - to.top });
-          // Um quadro com o cartão no ponto de partida; no seguinte, a transição leva a zero.
-          this.dropTimer = setTimeout(() => {
-            this.animate.set(true);
-            this.drag.set({ x: 0, y: 0 });
-            this.dropTimer = setTimeout(() => {
-              this.dropTimer = null;
-              this.animate.set(false);
-              this.endDrag();
-            }, DROP_MS);
-          }, 16);
+          // Um quadro pintado com o cartão no ponto de partida; no seguinte, a transição leva a zero.
+          this.nextFrame(() =>
+            this.nextFrame(() => {
+              this.animate.set(true);
+              this.drag.set({ x: 0, y: 0 });
+              this.dropTimer = setTimeout(() => {
+                this.dropTimer = null;
+                this.animate.set(false);
+                this.endDrag();
+              }, DROP_MS);
+            }),
+          );
         },
       },
       { injector: this.injector },
     );
+  }
+
+  /** Dois `requestAnimationFrame` garantem um quadro pintado; sem ele (SSR, testes), um timer curto. */
+  private nextFrame(run: () => void): void {
+    const view = this.doc.defaultView;
+    if (view && typeof view.requestAnimationFrame === 'function') {
+      this.dropFrame = view.requestAnimationFrame(() => {
+        this.dropFrame = null;
+        run();
+      });
+    } else {
+      this.dropTimer = setTimeout(run, 16);
+    }
+  }
+
+  private clearLanding(): void {
+    if (this.dropTimer) clearTimeout(this.dropTimer);
+    this.dropTimer = null;
+    if (this.dropFrame !== null) this.doc.defaultView?.cancelAnimationFrame(this.dropFrame);
+    this.dropFrame = null;
   }
 
   private slot(): { left: number; top: number } {

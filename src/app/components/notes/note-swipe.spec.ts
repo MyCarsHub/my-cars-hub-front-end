@@ -228,6 +228,21 @@ describe('NoteSwipe', () => {
       expect(host.ends).toEqual([{ x: 100, y: 300 }]);
     });
 
+    it('pointercancel ou Esc no meio do pouso: o pouso para e o cartão fica em repouso', async () => {
+      lift();
+      swipe.dispatchEvent(pointer('pointermove', 100, 300));
+      swipe.dispatchEvent(pointer('pointerup', 100, 300));
+      expect(cmp.phase()).toBe('drop');
+      TestBed.tick();
+      swipe.dispatchEvent(pointer('pointercancel', 100, 300));
+      expect(cmp.phase()).toBe('idle');
+      await vi.advanceTimersByTimeAsync(400);
+      TestBed.tick();
+      expect(cmp.phase()).toBe('idle');
+      expect(card().style.translate).toBe('');
+      expect(host.log).toEqual(['drag']);
+    });
+
     it('rolar antes de completar o "segurar" não levanta o cartão', () => {
       vi.useFakeTimers();
       inner.dispatchEvent(pointer('pointerdown', 100, 100));

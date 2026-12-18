@@ -252,11 +252,24 @@ export class NoteBoard {
     if (inside(root.querySelector('[data-drop-float]'))) return { kind: 'priority' };
     for (const slot of Array.from(root.querySelectorAll<HTMLElement>('[data-note-slot]'))) {
       const id = slot.getAttribute('data-note-slot');
-      if (!id || id === draggedId || !inside(slot)) continue;
+      if (!id || id === draggedId) continue;
+      // O alvo já abriu espaço (translate): mede o lugar sem o desvio, senão a linha pisca na borda.
       const r = slot.getBoundingClientRect();
-      return { kind: 'card', id, place: p.y < r.top + r.height / 2 ? 'before' : 'after' };
+      if (p.x < r.left || p.x > r.right) continue;
+      const top = r.top - this.nudgeOf(slot);
+      if (p.y < top || p.y > top + r.height) continue;
+      return { kind: 'card', id, place: p.y < top + r.height / 2 ? 'before' : 'after' };
     }
     if (inside(root.querySelector('section[data-notes-priority]'))) return { kind: 'priority' };
     return null;
+  }
+
+  /** O deslocamento vertical que o cartão tem agora (inclusive no meio da transição de abrir espaço). */
+  private nudgeOf(slot: HTMLElement): number {
+    const view = slot.ownerDocument.defaultView;
+    const value = view?.getComputedStyle(slot).translate ?? '';
+    const parts = value.trim().split(/\s+/);
+    const y = parts.length > 1 ? Number.parseFloat(parts[1]) : 0;
+    return Number.isFinite(y) ? y : 0;
   }
 }
