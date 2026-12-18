@@ -56,7 +56,11 @@ const FLAG = 'M5 21V4M5 4h11l-2 4 2 4H5';
     .drop-after::after { bottom: -0.5rem; }
     .zone-in { animation: zone-in 200ms cubic-bezier(0.32, 0.72, 0, 1) both; }
     @keyframes zone-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-    @media (prefers-reduced-motion: reduce) { .note-enter, .zone-in { animation: none; } }
+    /* O cartão sob o dedo abre espaço: anda um pouco para longe da linha de soltar. */
+    app-note-swipe { transition: translate 200ms cubic-bezier(0.32, 0.72, 0, 1); }
+    .drop-before { translate: 0 8px; }
+    .drop-after { translate: 0 -8px; }
+    @media (prefers-reduced-motion: reduce) { .note-enter, .zone-in { animation: none; } app-note-swipe { transition: none; } }
   `,
   template: `
     @if (showPriority()) {
@@ -66,19 +70,11 @@ const FLAG = 'M5 21V4M5 4h11l-2 4 2 4H5';
                stroke-linejoin="round" aria-hidden="true"><path [attr.d]="flag" /></svg>
           Prioridade
         </h3>
-        @if (high().length === 0) {
-          <div class="zone-in mt-2 flex min-h-20 items-center justify-center gap-2 rounded-2xl px-4 text-sm font-semibold transition-colors"
-               [class]="over()?.kind === 'priority' ? 'bg-primary-500 text-white' : 'bg-surface text-fg-soft'"
-               data-drop-priority>
-            Solte aqui para priorizar
-          </div>
-        } @else {
-          <div class="board" data-drop-priority>
-            @for (note of high(); track note.id; let i = $index) {
-              <ng-container *ngTemplateOutlet="card; context: { $implicit: note, i: i }" />
-            }
-          </div>
-        }
+        <div class="board" data-drop-priority>
+          @for (note of high(); track note.id; let i = $index) {
+            <ng-container *ngTemplateOutlet="card; context: { $implicit: note, i: i }" />
+          }
+        </div>
       </section>
     }
 
@@ -119,6 +115,20 @@ const FLAG = 'M5 21V4M5 4h11l-2 4 2 4H5';
       </app-note-swipe>
     </ng-template>
 
+    @if (dragging() && !showPriority()) {
+      <!-- Sem grupo "Prioridade": a zona flutua no topo, fora do fluxo, para a lista não pular do dedo. -->
+      <div class="pointer-events-none fixed inset-x-0 z-[90] flex justify-center px-4 top-[calc(1rem+env(safe-area-inset-top))]"
+           data-notes-priority>
+        <div class="zone-in pointer-events-auto flex h-14 w-full max-w-sm items-center justify-center gap-2 rounded-2xl text-[15px] font-semibold
+                    shadow-[0_12px_30px_rgb(0_0_0/0.45)] transition-colors"
+             [class]="over()?.kind === 'priority' ? 'bg-primary-500 text-white' : 'bg-surface text-fg'"
+             data-drop-priority data-drop-float>
+          <svg viewBox="0 0 24 24" class="size-5" fill="currentColor" stroke="currentColor" stroke-width="2"
+               stroke-linejoin="round" aria-hidden="true"><path [attr.d]="flag" /></svg>
+          Soltar para priorizar
+        </div>
+      </div>
+    }
     @if (dragging()) {
       <div class="pointer-events-none fixed inset-x-0 z-[90] flex justify-center px-4
                   bottom-[calc(1.25rem+env(safe-area-inset-bottom))]">
@@ -168,8 +178,8 @@ export class NoteBoard {
     }
     return map;
   });
-  /** O grupo aparece com notas prioritárias, ou vazio como zona de soltar durante o arrasto. */
-  protected readonly showPriority = computed(() => this.high().length > 0 || this.dragging() !== null);
+  /** O grupo só existe no fluxo com notas prioritárias; vazio, a zona de soltar flutua (sem pular a lista). */
+  protected readonly showPriority = computed(() => this.high().length > 0);
   protected readonly announce = computed(() => {
     const d = this.dragging();
     if (!d) return '';
@@ -238,13 +248,15 @@ export class NoteBoard {
       return p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom;
     };
     if (inside(root.querySelector('[data-drop-archive]'))) return { kind: 'archive' };
+    // A zona flutuante de prioridade fica por cima dos cartões: ganha deles.
+    if (inside(root.querySelector('[data-drop-float]'))) return { kind: 'priority' };
     for (const slot of Array.from(root.querySelectorAll<HTMLElement>('[data-note-slot]'))) {
       const id = slot.getAttribute('data-note-slot');
       if (!id || id === draggedId || !inside(slot)) continue;
       const r = slot.getBoundingClientRect();
       return { kind: 'card', id, place: p.y < r.top + r.height / 2 ? 'before' : 'after' };
     }
-    if (inside(root.querySelector('[data-notes-priority]'))) return { kind: 'priority' };
+    if (inside(root.querySelector('section[data-notes-priority]'))) return { kind: 'priority' };
     return null;
   }
 }

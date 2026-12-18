@@ -163,6 +163,93 @@ describe('NoteSwipe', () => {
     expect(cmp.phase()).toBe('drag');
   });
 
+  describe('arrasto no iPhone (bug de produção 18/12)', () => {
+    afterEach(() => vi.useRealTimers());
+
+    function lift(): void {
+      vi.useFakeTimers();
+      inner.dispatchEvent(pointer('pointerdown', 100, 100));
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+      TestBed.tick();
+    }
+    const card = (): HTMLElement => swipe.querySelector('[data-swipe-card]') as HTMLElement;
+    const rect = (top: number): DOMRect => ({ left: 0, top, right: 300, bottom: top + 120, width: 300, height: 120, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+
+    it('o cartão levantado sai do contexto de empilhamento do mural: o hospedeiro sobe (z-index)', () => {
+      lift();
+      expect(swipe.classList.contains('z-40')).toBe(true);
+    });
+
+    it('segurar não abre o menu do sistema: sem callout, sem seleção e sem contextmenu', () => {
+      vi.useFakeTimers();
+      inner.dispatchEvent(pointer('pointerdown', 100, 100));
+      TestBed.tick();
+      expect(swipe.classList.contains('no-callout')).toBe(true);
+      const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      inner.dispatchEvent(menu);
+      expect(menu.defaultPrevented).toBe(true);
+    });
+
+    it('o mural muda de altura durante o arrasto: o cartão continua sob o dedo', () => {
+      let top = 200;
+      vi.spyOn(swipe, 'getBoundingClientRect').mockImplementation(() => rect(top));
+      lift();
+      // A lista desce 128px (zona nova acima): o cartão compensa e não pula para longe do dedo.
+      top = 328;
+      swipe.dispatchEvent(pointer('pointermove', 100, 150));
+      TestBed.tick();
+      expect(card().style.translate).toBe('0px -78px');
+    });
+
+    it('levanta com escala e sombra; a página não rola durante o arrasto', () => {
+      lift();
+      expect(card().style.scale).toBe('1.03');
+      expect(card().classList.contains('lifted')).toBe(true);
+      const touch = new Event('touchmove', { cancelable: true });
+      swipe.dispatchEvent(touch);
+      expect(touch.defaultPrevented).toBe(true);
+    });
+
+    it('soltar anima o cartão até o lugar novo (FLIP) e volta ao repouso', async () => {
+      let top = 200;
+      vi.spyOn(swipe, 'getBoundingClientRect').mockImplementation(() => rect(top));
+      lift();
+      swipe.dispatchEvent(pointer('pointermove', 100, 300));
+      swipe.dispatchEvent(pointer('pointerup', 100, 300));
+      expect(cmp.phase()).toBe('drop');
+      // A lista reordenou: o lugar novo fica 150px abaixo; o cartão sai de onde o dedo soltou.
+      top = 350;
+      TestBed.tick();
+      expect(card().style.translate).toBe('0px 50px');
+      await vi.advanceTimersByTimeAsync(400);
+      TestBed.tick();
+      expect(cmp.phase()).toBe('idle');
+      expect(card().style.translate).toBe('');
+      expect(host.ends).toEqual([{ x: 100, y: 300 }]);
+    });
+
+    it('rolar antes de completar o "segurar" não levanta o cartão', () => {
+      vi.useFakeTimers();
+      inner.dispatchEvent(pointer('pointerdown', 100, 100));
+      vi.advanceTimersByTime(LONG_PRESS_MS / 2);
+      swipe.dispatchEvent(pointer('pointermove', 101, 130));
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+      expect(cmp.phase()).toBe('idle');
+      expect(host.log).toEqual([]);
+    });
+
+    it('movimento reduzido: sem transição e o soltar vai direto ao repouso', () => {
+      const prev = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+      Object.defineProperty(window, 'matchMedia', { value: () => ({ matches: true }), configurable: true });
+      lift();
+      expect(card().style.transition).toBe('none');
+      swipe.dispatchEvent(pointer('pointerup', 100, 140));
+      expect(cmp.phase()).toBe('idle');
+      if (prev) Object.defineProperty(window, 'matchMedia', prev);
+      else delete (window as { matchMedia?: unknown }).matchMedia;
+    });
+  });
+
   describe('cancelamento e limpeza', () => {
     afterEach(() => vi.useRealTimers());
 
