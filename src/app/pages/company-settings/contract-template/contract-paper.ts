@@ -12,6 +12,7 @@ import { PROTECTED_TITLE, PaperParagraph, PaperSegment } from './contract-paper.
 import { fieldCode, fieldExample } from './contract-fields';
 import { fieldLabel } from './ai/contract-ai.messages';
 import { ContractIcon, ContractIconName } from './contract-icon';
+import { ContractDraftNotice } from './base/contract-base-notice';
 
 export type PaperMode = 'example' | 'names';
 
@@ -105,13 +106,19 @@ export type PaperMode = 'example' | 'names';
 
     @if (draft() || legend().length > 0) {
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-        @if (draft()) {
+        @if (draft(); as notice) {
           <p
+            data-paper-draft
             class="m-0 inline-flex items-center gap-1.5 rounded-full bg-amber-50 dark:bg-amber-500/10 px-3 py-1 text-[13px] font-semibold text-amber-900 dark:text-amber-200"
           >
             <app-contract-icon name="pen" [size]="14" />
-            Rascunho, aguardando revisão jurídica
+            {{ notice.label }}
           </p>
+          @if (notice.detail) {
+            <p data-paper-draft-detail class="m-0 basis-full text-base text-fg-soft text-pretty">
+              {{ notice.detail }}
+            </p>
+          }
         }
         @if (legend().length > 0 && !loading()) {
           <ul class="m-0 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0" aria-label="Legenda das cores">
@@ -196,7 +203,8 @@ export class ContractPaper {
   readonly showModeSwitch = input(false);
   readonly emptyText = input('');
   readonly loading = input(false);
-  readonly draft = input(false);
+  /** Selo «texto ainda não revisado»; `null` sem selo. */
+  readonly draft = input<ContractDraftNotice | null>(null);
   /** Ao lado da etapa (rolagem até 720px) ou abaixo dela (até 60vh). */
   readonly split = input(false);
   /** Há a versão mascarada em memória: mostra o botão «Ver como a IA recebe». */

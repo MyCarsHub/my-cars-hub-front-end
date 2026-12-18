@@ -36,10 +36,29 @@ let nextSheetId = 0;
 @Component({
   selector: 'app-members-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  /*
+   * iOS-like entrance: the panel rises from the bottom on phones and pops in on wider
+   * screens; the scrim fades. `backwards`, never `both`: a transform left on the panel would
+   * become the containing block of any `position: fixed` inside it (menus would open
+   * displaced). Reduced motion keeps only a short fade.
+   */
+  styles: `
+    .ms-scrim { animation: ms-fade 200ms ease-out backwards; }
+    .ms-panel { animation: ms-rise 340ms cubic-bezier(0.32, 0.72, 0, 1) backwards; }
+    @media (min-width: 640px) {
+      .ms-panel { animation: ms-pop 220ms cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .ms-panel { animation: ms-fade 160ms ease-out backwards; }
+    }
+    @keyframes ms-fade { from { opacity: 0; } }
+    @keyframes ms-rise { from { transform: translate3d(0, 100%, 0); } }
+    @keyframes ms-pop { from { opacity: 0; transform: scale(0.96); } }
+  `,
   template: `
     @if (open()) {
       <div
-        class="fixed inset-0 z-40 backdrop-blur-sm"
+        class="ms-scrim fixed inset-0 z-40 backdrop-blur-sm"
         [class]="scrimClass()"
         (click)="closed.emit()"
         aria-hidden="true"
@@ -54,7 +73,7 @@ let nextSheetId = 0;
         <div
           #panel
           tabindex="-1"
-          class="bg-surface rounded-t-2xl sm:rounded-2xl shadow-2xl border border-edge-soft w-full
+          class="ms-panel bg-surface rounded-t-2xl sm:rounded-2xl shadow-2xl border border-edge-soft w-full
                  max-h-[calc(100dvh-1.5rem)] flex flex-col pointer-events-auto
                  overflow-hidden focus:outline-none"
           [class]="widthClass()"

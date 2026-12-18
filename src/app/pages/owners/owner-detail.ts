@@ -32,6 +32,7 @@ import {
 } from '../../utils/owners-view';
 import { frequencyNoun, ownerFrequency, periodChip, periodRange, periodTitle } from '../../utils/payout-periods';
 import { addressLine } from '../../utils/owner-address';
+import { OWNER_INVITE_PARAM } from '../../utils/owner-access-view';
 import { formatPhoneDisplay } from '../../utils/phone-mask';
 import { vehicleStatusMeta } from '../../utils/status-maps';
 import { StatusChipTone } from '../../components/core/status-chip/status-chip';
@@ -77,6 +78,9 @@ export class OwnerDetail implements OnInit {
 
   protected readonly id = this.route.snapshot.paramMap.get('id') ?? '';
   private readonly today = todayInBusinessTz();
+  /** Link antigo `?convidar=1`: o cartão de acesso rola até ele e foca "Convidar em Membros". */
+  protected readonly autoInvite =
+    this.route.snapshot.queryParamMap.get(OWNER_INVITE_PARAM) === '1';
 
   protected readonly detail = signal<Detail | null>(null);
   /** Os períodos do proprietário (semana, quinzena ou mês, a frequência dele), do mais novo. */
@@ -158,6 +162,16 @@ export class OwnerDetail implements OnInit {
         this.confirming.set(false);
         this.error.set(this.apiErrors.messageFor(err, 'Não foi possível excluir o proprietário.'));
       },
+    });
+  }
+
+  /** O convite já abriu (ou o cartão já está à vista): a URL volta a ser a do detalhe. */
+  protected clearInviteParam(): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { [OWNER_INVITE_PARAM]: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
     });
   }
 

@@ -1,67 +1,140 @@
-<app-default-page-layout title="Anotações" description="Tarefas, recados e reclamações do dia a dia.">
-  <div class="grid gap-4 lg:gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] items-start pb-[env(safe-area-inset-bottom)]">
-    <!-- Calendário: cartão próprio, preso no topo no computador enquanto a lista rola. -->
-    <section class="bg-surface rounded-2xl border border-edge p-4 sm:p-5 lg:sticky lg:top-4" aria-label="Calendário das anotações" data-notes-calendar-card>
-      <app-notes-calendar
-        [days]="days()"
-        [today]="today"
-        [selectedDate]="allDates() ? null : selectedDay()"
-        [loading]="calendarLoading()"
-        (daySelect)="selectDay($event)"
-        (monthChange)="month.set($event)"
+<app-default-page-layout title="Anotações" [description]="subtitle()">
+  <!-- Celular: a lupa no canto do título abre a busca (canvas AnotCel). -->
+  <button
+    pageBadge
+    type="button"
+    class="press lg:hidden ml-auto size-11 shrink-0 rounded-full bg-surface text-fg grid place-items-center
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+    [attr.aria-label]="searchOpen() ? 'Fechar a busca' : 'Buscar anotações'"
+    [attr.aria-expanded]="searchOpen()"
+    aria-controls="notes-search"
+    data-notes-search-toggle
+    (click)="toggleSearch()"
+  >
+    @if (searchOpen()) {
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+    } @else {
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+    }
+  </button>
+
+  <!-- Busca (sempre no computador; no celular, quando a lupa abre) e o "Nova anotação" do computador. -->
+  <div pageActions class="flex items-center gap-3 w-full md:w-auto md:shrink-0" [class.max-lg:hidden]="!searchOpen()">
+    <div class="relative flex-1 md:w-64 xl:w-80">
+      <label for="notes-search" class="sr-only">Buscar anotações</label>
+      <span class="pointer-events-none absolute inset-y-0 left-4 flex items-center text-fg-subtle" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+      </span>
+      <input
+        #searchInput
+        id="notes-search"
+        type="search"
+        inputmode="search"
+        autocomplete="off"
+        enterkeyhint="search"
+        data-notes-search
+        placeholder="Buscar em todas as anotações"
+        [attr.maxlength]="searchMax"
+        [value]="typed()"
+        (input)="onSearch($event)"
+        (keydown.escape)="clearSearch()"
+        class="w-full h-11 pl-11 pr-4 text-base rounded-full border border-edge-field dark:border-transparent bg-surface text-fg
+               placeholder:text-fg-subtle focus:outline-none focus:ring-2 focus:ring-primary-400"
       />
-    </section>
+    </div>
+    <!-- O único botão laranja do topo; no celular, o "+" flutuante faz o papel. -->
+    <button
+      type="button"
+      data-notes-new
+      class="press hidden lg:inline-flex shrink-0 items-center justify-center gap-2 h-11 px-5 rounded-full
+             bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold
+             focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
+      (click)="creating.set(true)"
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+           stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+      Nova anotação
+    </button>
+  </div>
+
+  <div class="grid gap-4 xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] items-start
+              pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-[env(safe-area-inset-bottom)]">
+    <aside class="min-w-0 flex flex-col gap-4 xl:sticky xl:top-4" aria-label="Calendário">
+      <!-- O cartão "Calendário" do Dashboard. Celular: a faixa da semana; "Ver o mês" troca pela grade do
+           mês (o nome do mês aparece uma vez só). Computador: sempre o mês. -->
+      <app-page-card title="Calendário" data-notes-calendar-card>
+        <div class="px-4 pb-4 sm:px-6 flex flex-col">
+          @if (!monthOpen()) {
+            <app-notes-week-strip
+              class="xl:hidden"
+              [kinds]="sample.kinds()"
+              [today]="today"
+              [selectedDate]="selectedDay()"
+              (daySelect)="selectWeekDay($event)"
+            />
+          }
+          <div id="notes-month-calendar" class="xl:block" [class.hidden]="!monthOpen()">
+          <app-notes-calendar
+            [days]="days()"
+            [kinds]="sample.kinds()"
+            [today]="today"
+            [selectedDate]="allDates() ? null : selectedDay()"
+            [loading]="calendarLoading()"
+            (daySelect)="selectDay($event)"
+            (monthChange)="month.set($event)"
+          />
+          </div>
+          <button
+            type="button"
+            class="press xl:hidden mt-2 -mb-2 self-center inline-flex min-h-11 items-center gap-1 rounded-lg px-3 text-sm font-medium
+                   text-fg-soft hover:text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+            [attr.aria-expanded]="monthOpen()"
+            aria-controls="notes-month-calendar"
+            data-month-toggle
+            (click)="monthOpen.set(!monthOpen())"
+          >
+            {{ monthOpen() ? 'Ver a semana' : 'Ver o mês' }}
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                 class="transition-transform duration-200 motion-reduce:transition-none" [class.rotate-180]="monthOpen()">
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </button>
+        </div>
+      </app-page-card>
+      <div class="hidden xl:block">
+        <app-notes-today
+          [notes]="todayState.items()"
+          [busy]="todayState.busy()"
+          (toggled)="toggle($event, todayState)"
+          (opened)="detail.set($event)"
+        />
+      </div>
+    </aside>
 
     <section class="min-w-0 flex flex-col gap-4" aria-labelledby="notes-day-title" data-notes-list-section>
-      <div class="flex items-center justify-between gap-3">
-        <div class="min-w-0">
-          <h2 id="notes-day-title" class="text-[20px] leading-7 font-semibold text-fg [text-wrap:balance]" data-notes-heading>{{ heading() }}</h2>
-          <p class="text-sm text-fg-subtle tabular-nums" aria-live="polite">{{ countLine() }}</p>
-        </div>
-        <!-- O único botão laranja da tela. -->
-        <button
-          type="button"
-          data-notes-new
-          class="press shrink-0 inline-flex items-center justify-center gap-2 min-h-11 px-4 sm:px-5 rounded-xl
-                 bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold shadow-sm
-                 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
-          (click)="creating.set(true)"
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-               stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
-          Nova
-        </button>
-      </div>
+      <app-notes-counters [open]="totals()?.open ?? null" [done]="totals()?.done ?? null" [complaints]="complaints()" />
+
 
       <div class="flex flex-col gap-3">
-        <div class="relative">
-          <label for="notes-search" class="sr-only">Buscar anotações</label>
-          <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-fg-faint" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                 stroke-linecap="round"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
-          </span>
-          <input
-            id="notes-search"
-            type="search"
-            inputmode="search"
-            autocomplete="off"
-            enterkeyhint="search"
-            data-notes-search
-            placeholder="Buscar em todas as notas"
-            [attr.maxlength]="searchMax"
-            [value]="typed()"
-            (input)="onSearch($event)"
-            (keydown.escape)="clearSearch()"
-            class="w-full min-h-11 pl-9 pr-3 text-base rounded-xl border border-edge-field bg-surface text-fg
-                   placeholder:text-fg-faint focus:outline-none focus:ring-2 focus:ring-primary-400"
-          />
-        </div>
         <app-segmented-tabs ariaLabel="Situação" [options]="statusOptions" [value]="status()" (selected)="status.set($event)" />
-        <app-filter-chip-group ariaLabel="Tipo" [scrollable]="true" [options]="kindOptions" [value]="kind()" (selectionChange)="kind.set($event)" />
+        <app-filter-chip-group ariaLabel="Tipo" [scrollable]="true" [options]="kindOptions()" [value]="kind()" (selectionChange)="kind.set($event)" />
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" data-notes-archived
+                  class="press inline-flex items-center gap-2 min-h-11 px-4 rounded-full text-sm font-medium border transition-colors
+                         outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
+                  [class]="archived() ? 'bg-primary-500 text-white border-primary-500' : 'bg-surface text-fg-soft border-edge hover:bg-canvas'"
+                  [attr.aria-pressed]="archived()"
+                  (click)="toggleArchived()">
+            <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                 stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2 2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8M10 12h4" /></svg>
+            Arquivadas
+          </button>
         @if (entity()) {
           <button type="button" data-notes-entity-clear
                   class="press self-start inline-flex items-center gap-2 min-h-11 px-4 rounded-full text-sm font-semibold
-                         bg-surface border border-edge text-fg-soft hover:text-fg
+                         bg-surface text-fg-soft hover:text-fg
                          focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
                   (click)="clearEntity()">
             Só desta ficha
@@ -69,35 +142,35 @@
             <span class="sr-only">— mostrar todas</span>
           </button>
         }
+        </div>
+      </div>
+
+      <div class="flex items-baseline justify-between gap-3">
+        <h2 id="notes-day-title" class="font-display text-[17px] lg:text-lg font-semibold tracking-[-0.01em] text-fg [text-wrap:balance] min-w-0" data-notes-heading>{{ heading() }}</h2>
+        <p class="shrink-0 text-[13px] text-fg-muted tabular-nums" aria-live="polite">{{ countLine() }}</p>
       </div>
 
       @if (error(); as e) {
         <div class="flex flex-col gap-2">
           <app-alert-banner variant="error" [message]="e" />
-          <button type="button" class="press self-start min-h-11 px-4 rounded-xl border border-edge text-fg-soft font-semibold
+          <button type="button" class="press self-start min-h-11 px-4 rounded-full bg-surface text-fg-soft text-sm font-semibold
                                        focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
                   (click)="load()">Tentar de novo</button>
         </div>
       } @else if (loading() && state.items().length === 0) {
-        <div class="bg-surface rounded-2xl border border-edge p-4 flex flex-col gap-5" aria-busy="true" aria-label="Carregando">
-          @for (s of [1, 2, 3]; track s) {
-            <div class="flex gap-3">
-              <div class="size-6 rounded-full bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
-              <div class="flex-1 flex flex-col gap-2">
-                <div class="h-4 w-2/3 rounded bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
-                <div class="h-3 w-1/2 rounded bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
-              </div>
-            </div>
+        <div class="board" aria-busy="true" aria-label="Carregando">
+          @for (h of skeleton; track $index) {
+            <div class="mb-3 mt-6 break-inside-avoid rounded-2xl rounded-tl-none bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none" [style.height.px]="h"></div>
           }
         </div>
       } @else if (state.items().length === 0) {
-        <div class="bg-surface rounded-2xl border border-edge px-6 py-12 text-center flex flex-col items-center gap-3" data-notes-empty>
-          <span class="size-12 rounded-2xl bg-primary-50 dark:bg-primary-500/15 text-primary-600 dark:text-primary-300 grid place-items-center" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-            </svg>
+        <div class="bg-surface rounded-2xl px-6 py-12 text-center flex flex-col items-center gap-3" data-notes-empty>
+          <span class="flex -space-x-2" aria-hidden="true">
+            <span class="size-9 rounded-xl bg-rental-action-200 -rotate-6"></span>
+            <span class="size-9 rounded-xl bg-success-100 rotate-3 translate-y-1"></span>
+            <span class="size-9 rounded-xl bg-brand-soft rotate-12"></span>
           </span>
-          <p class="text-[17px] font-semibold text-fg">{{ emptyTitle() }}</p>
+          <p class="mt-2 text-[17px] font-semibold text-fg">{{ emptyTitle() }}</p>
           <p class="text-sm text-fg-subtle max-w-xs [text-wrap:pretty]">{{ emptyHint() }}</p>
           @if (!query().trim() && !filtered()) {
             <button type="button" class="press mt-1 min-h-11 px-4 text-sm font-semibold text-primary-700 dark:text-primary-300
@@ -106,22 +179,20 @@
           }
         </div>
       } @else {
-        <div class="bg-surface rounded-2xl border border-edge py-1 overflow-hidden" [class.opacity-70]="loading()" data-notes-list>
-          @for (note of state.items(); track note.id; let i = $index) {
-            <app-note-row
-              class="note-enter"
-              [style.--i]="i"
-              [note]="note"
-              [today]="today"
-              [busy]="state.busy().has(note.id)"
-              (toggled)="toggle($event)"
-              (opened)="detail.set($event)"
-            />
-          }
-        </div>
+        <app-note-board
+          class="transition-opacity duration-200"
+          [class.opacity-70]="loading()"
+          [notes]="state.items()"
+          [today]="today"
+          [busy]="state.busy()"
+          [archived]="archived()"
+          (opened)="detail.set($event)"
+          (action)="onBoardAction($event)"
+          (moved)="onMoved($event)"
+        />
         @if (hasMore()) {
           <button type="button" data-notes-more
-                  class="press self-center min-h-11 px-5 rounded-xl border border-edge text-fg-soft font-semibold
+                  class="press self-center min-h-11 px-5 rounded-full bg-surface text-fg-soft text-sm font-semibold
                          disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
                   [disabled]="loading()" (click)="loadMore()">
             {{ loading() ? 'Carregando…' : 'Ver mais' }}
@@ -130,6 +201,20 @@
       }
     </section>
   </div>
+
+  <!-- Celular: criar é o "+" redondo, acima da área segura e do aviso de cookies. -->
+  <button
+    type="button"
+    data-notes-fab
+    aria-label="Nova anotação"
+    class="fab press lg:hidden fixed right-4 z-30 size-14 rounded-full bg-primary-500 text-white grid place-items-center
+           bottom-[calc(1.25rem+env(safe-area-inset-bottom)+var(--consent-banner-h,0px))]
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 [--press-scale:0.92]"
+    (click)="creating.set(true)"
+  >
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+         stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+  </button>
 </app-default-page-layout>
 
 @if (creating()) {
@@ -143,6 +228,8 @@
 @if (editing(); as n) {
   <app-note-form-sheet
     [note]="n"
+    [canResolve]="n.status === 'OPEN'"
+    (resolve)="openResolve($event)"
     (saved)="onSaved(false)"
     (reload)="onStale()"
     (closed)="editing.set(null)"
@@ -151,9 +238,17 @@
 @if (detail(); as n) {
   <app-note-detail-sheet
     [note]="n"
+    [track]="tracker"
     (changed)="onChanged($event)"
+    (resolve)="openResolve($event)"
     (removed)="onRemoved($event)"
     (edit)="openEdit($event)"
     (closed)="detail.set(null)"
   />
+}
+@if (resolving(); as n) {
+  <app-note-resolve-sheet [note]="n" (resolved)="onResolved($event)" (closed)="onResolveClosed()" />
+}
+@if (actions.undo(); as u) {
+  <app-note-undo-toast [message]="u.message" (undo)="actions.runUndo()" />
 }

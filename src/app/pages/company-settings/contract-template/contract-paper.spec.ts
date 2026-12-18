@@ -112,4 +112,22 @@ describe('ContractPaper', () => {
       expect(host.querySelector('article p')?.textContent).toBe('Campo do contrato');
     }
   });
+
+  it('selo da minuta de três partes: rótulo e a frase das partes; sem selo, nada', () => {
+    const { fixture, host } = mount({
+      draft: { label: 'Minuta em revisão jurídica', detail: 'Contrato com três partes.' },
+    });
+    expect(host.querySelector('[data-paper-draft]')?.textContent?.trim()).toBe('Minuta em revisão jurídica');
+    expect(host.querySelector('[data-paper-draft-detail]')?.textContent?.trim()).toBe('Contrato com três partes.');
+
+    fixture.componentRef.setInput('draft', { label: 'Rascunho, aguardando revisão jurídica', detail: null });
+    fixture.detectChanges();
+    expect(host.querySelector('[data-paper-draft]')?.textContent).toContain('Rascunho');
+    expect(host.querySelector('[data-paper-draft-detail]')).toBeNull();
+
+    fixture.componentRef.setInput('draft', null);
+    fixture.detectChanges();
+    expect(host.querySelector('[data-paper-draft]')).toBeNull();
+  });
 });
+

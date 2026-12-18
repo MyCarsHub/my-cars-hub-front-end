@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { PARTY_FIELD_LABELS } from '../contract-party-fields';
 
 /**
  * Texto do consentimento, VERSÃO 3 (17/11: nomes e endereços também vão mascarados, e a tela mostra
@@ -256,6 +257,8 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
   extraKmPrice: 'Preço do km excedente',
   lateFineTerms: 'Multa de mora (frase)',
   kmTerms: 'Cláusula de quilometragem',
+  // Contrato de três partes (carro de terceiro): proprietário, administradora e rótulos.
+  ...PARTY_FIELD_LABELS,
 };
 
 /** Rótulo pt-BR; nunca devolve o nome técnico cru. */

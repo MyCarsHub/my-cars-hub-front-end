@@ -1,0 +1,121 @@
+@switch (kind()) {
+  @case ('declined') {
+    <h1 id="invite-title" class="text-xl sm:text-2xl font-bold text-fg" data-testid="invite-declined">
+      Convite recusado
+    </h1>
+    <p class="mt-2 text-sm text-fg-muted leading-relaxed">
+      Você não entrou na {{ companyName() }}. Quem cadastrou a locadora foi avisado por e-mail.
+    </p>
+  }
+
+  @case ('expired') {
+    <div class="mb-4 inline-flex size-12 items-center justify-center rounded-xl bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" />
+        <path d="M12 7v5l3 2" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      </svg>
+    </div>
+    <h1 id="invite-title" class="text-xl sm:text-2xl font-bold text-fg">
+      Este convite expirou
+    </h1>
+    <p class="mt-2 text-sm text-fg-muted leading-relaxed">
+      Peça para {{ inviterName() || companyName() }} reenviar o convite. O link novo chega no
+      mesmo e-mail.
+    </p>
+    <a
+      routerLink="/"
+      class="mt-6 w-full min-h-12 inline-flex items-center justify-center rounded-xl border
+             border-edge text-base font-semibold text-fg-body px-5 py-3
+             hover:bg-surface-muted focus:outline-none focus-visible:ring-2
+             focus-visible:ring-primary-600"
+      >Voltar para o início</a
+    >
+    <p class="mt-4 text-xs text-fg-muted">
+      Por segurança, um convite vencido não pode ser reativado por aqui.
+    </p>
+  }
+
+  @case ('revoked') {
+    <div class="mb-4 inline-flex size-12 items-center justify-center rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" />
+        <path d="M9 9l6 6M15 9l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      </svg>
+    </div>
+    <h1 id="invite-title" class="text-xl sm:text-2xl font-bold text-fg">
+      Este convite foi cancelado
+    </h1>
+    <p class="mt-2 text-sm text-fg-muted leading-relaxed">
+      {{ companyName() }} cancelou este convite, então o link não funciona mais. Se você acha
+      que foi engano, fale com {{ inviterName() || 'quem te convidou' }}.
+    </p>
+    <a
+      routerLink="/"
+      class="mt-6 w-full min-h-12 inline-flex items-center justify-center rounded-xl border
+             border-edge text-base font-semibold text-fg-body px-5 py-3
+             hover:bg-surface-muted focus:outline-none focus-visible:ring-2
+             focus-visible:ring-primary-600"
+      >Voltar para o início</a
+    >
+  }
+
+  @case ('used') {
+    <div class="mb-4 inline-flex size-12 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" />
+        <path d="M8 12.5l3 3 5-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </div>
+    <h1 id="invite-title" class="text-xl sm:text-2xl font-bold text-fg">
+      Este convite já foi usado
+    </h1>
+    <p class="mt-2 text-sm text-fg-muted leading-relaxed">
+      Você já faz parte de <strong class="text-fg">{{ companyName() }}</strong>. Entre
+      na sua conta para continuar.
+    </p>
+    <a
+      routerLink="/login"
+      class="mt-6 w-full min-h-12 inline-flex items-center justify-center rounded-xl
+             bg-primary-700 text-white text-base font-semibold px-5 py-3 hover:bg-primary-800
+             focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600
+             focus-visible:ring-offset-2"
+      >Entrar no MyCarsHub</a
+    >
+    <p class="mt-4 text-xs text-fg-muted">Não foi você quem aceitou? Fale com quem te convidou.</p>
+  }
+
+  @case ('not-found') {
+    <h1 id="invite-title" class="text-xl sm:text-2xl font-bold text-fg">
+      Convite não encontrado
+    </h1>
+    <p class="mt-2 text-sm text-fg-muted leading-relaxed">
+      Confira se você abriu o link mais recente que recebeu por e-mail. Se o problema continuar,
+      peça um novo convite a quem te convidou.
+    </p>
+    <a
+      routerLink="/"
+      class="mt-6 w-full min-h-12 inline-flex items-center justify-center rounded-xl border
+             border-edge text-base font-semibold text-fg-body px-5 py-3
+             hover:bg-surface-muted focus:outline-none focus-visible:ring-2
+             focus-visible:ring-primary-600"
+      >Voltar para o início</a
+    >
+  }
+
+  @case ('no-token') {
+    <h1 id="invite-title" class="text-xl sm:text-2xl font-bold text-fg">
+      Link de convite incompleto
+    </h1>
+    <p class="mt-2 text-sm text-fg-muted leading-relaxed">
+      Abra o link exatamente como ele chegou no seu e-mail.
+    </p>
+    <a
+      routerLink="/"
+      class="mt-6 w-full min-h-12 inline-flex items-center justify-center rounded-xl border
+             border-edge text-base font-semibold text-fg-body px-5 py-3
+             hover:bg-surface-muted focus:outline-none focus-visible:ring-2
+             focus-visible:ring-primary-600"
+      >Voltar para o início</a
+    >
+  }
+}

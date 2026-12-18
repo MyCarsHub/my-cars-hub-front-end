@@ -238,7 +238,7 @@
         </div>
 
         <div
-          class="contents lg:grid lg:grid-cols-2 lg:gap-x-6 lg:items-start lg:order-2 lg:col-span-12
+          class="contents lg:grid lg:grid-cols-2 lg:grid-flow-row-dense lg:gap-x-6 lg:items-start lg:order-2 lg:col-span-12
                  xl:block xl:col-span-4 min-w-0"
         >
           <div class="order-2 min-w-0 enter-up" style="--stagger-i: 3">
@@ -260,6 +260,10 @@
               (undoSale)="askUndoSale()"
             />
           </div>
+        </div>
+        <!-- Inventário na largura toda (canvas InvDesk): a grade de ladrilhos precisa de 4 a 5 colunas. -->
+        <div class="order-5 min-w-0 enter-up sm:col-span-2 lg:order-3 lg:col-span-12" style="--stagger-i: 4">
+          <app-vehicle-inventory-section [vehicleId]="v.id" [locked]="sold()" [vehicleLabel]="(v.brand | vehicleLabel: v.model) + ' · ' + formatPlate(v.plate)" />
         </div>
       </div>
     </section>

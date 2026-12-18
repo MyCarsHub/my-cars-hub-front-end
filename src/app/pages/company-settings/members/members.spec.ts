@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
@@ -13,6 +13,8 @@ import { ApiErrorService } from '../../../services/api-error.service';
 import { CompanyMembersService } from '../../../services/company-members.service';
 import { InvitesService } from '../../../services/invites.service';
 import { NotificationService } from '../../../services/notification.service';
+import { OwnerAccessService } from '../../../services/owner-access.service';
+import { OwnersService } from '../../../services/owners.service';
 import { SessionService } from '../../../services/session.service';
 import type { CompanyMemberResponse } from '../../../types/company-member.types';
 import type { InvitableDriver, InviteResponse } from '../../../types/invite.types';
@@ -86,12 +88,31 @@ describe('CompanyMembers — pessoas da empresa', () => {
     role: 'DRIVER',
   };
 
+  /** A registered owner, and a pending invite of his (role VEHICLE_OWNER, no name in the list). */
+  const OW1 = '0b5e1c2a-4f3d-4a8e-9c71-2d6f8e9a1b01';
+  const OW2 = '0b5e1c2a-4f3d-4a8e-9c71-2d6f8e9a1b02';
+  const ownerAntonio = {
+    id: OW1,
+    fullName: 'Antônio Ribeiro',
+    cpfMasked: '***.***.**4-56',
+    cnpjMasked: null,
+    email: 'antonio@empresa.com.br',
+  };
+  const ownerInvitePending: InviteResponse = {
+    ...pendingInvite,
+    id: 'inv-owner',
+    email: 'antonio@empresa.com.br',
+    role: 'VEHICLE_OWNER',
+  };
+
   let list: ReturnType<typeof vi.fn>;
   let inviteList: ReturnType<typeof vi.fn>;
   let create: ReturnType<typeof vi.fn>;
   let resendInvite: ReturnType<typeof vi.fn>;
   let invitableDrivers: ReturnType<typeof vi.fn>;
   let cancelInvite: ReturnType<typeof vi.fn>;
+  let ownerInvite: ReturnType<typeof vi.fn>;
+  let ownerRevoke: ReturnType<typeof vi.fn>;
   let remove: ReturnType<typeof vi.fn>;
   let success: ReturnType<typeof vi.fn>;
   let isMobile: WritableSignal<boolean>;
@@ -112,6 +133,10 @@ describe('CompanyMembers — pessoas da empresa', () => {
     companyName?: string | null;
     /** `GET /v1/invites/invitable-drivers` — what the Motorista option lists. */
     invitable?: InvitableDriver[];
+    /** Query params of the page URL (the links from old Convites and from an owner). */
+    query?: Record<string, string>;
+    /** `GET /owners` — what the e-mail fallback join of owner invites reads. */
+    owners?: (typeof ownerAntonio)[];
   }
 
   /** @param tokenRole the CALLER's role, read from the token — the `roleGuard` source. */
@@ -126,6 +151,8 @@ describe('CompanyMembers — pessoas da empresa', () => {
       invitesNever = false,
       companyName = null,
       invitable = [],
+      query,
+      owners = [ownerAntonio],
     }: RenderOptions = {},
   ): ComponentFixture<CompanyMembers> {
     TestBed.resetTestingModule();
@@ -183,6 +210,10 @@ describe('CompanyMembers — pessoas da empresa', () => {
     resendInvite = vi.fn(() => of(undefined));
     invitableDrivers = vi.fn(() => of(invitable));
     cancelInvite = vi.fn(() => of(undefined));
+    ownerInvite = vi.fn((_id: string, email: string) =>
+      of({ ...ownerInvitePending, id: 'inv-owner-new', email, acceptUrl: null }),
+    );
+    ownerRevoke = vi.fn(() => of(undefined));
 
     TestBed.configureTestingModule({
       imports: [CompanyMembers],
@@ -191,6 +222,30 @@ describe('CompanyMembers — pessoas da empresa', () => {
         provideNoopAnimations(),
         ApiErrorService,
         { provide: LayoutStore, useValue: { isMobile } },
+        // The Proprietário step of the invite sheet lists the owners with their access state.
+        {
+          provide: OwnersService,
+          useValue: {
+            list: () => of(owners),
+            get: () => of({ owner: ownerAntonio, vehicles: [] }),
+          },
+        },
+        {
+          provide: OwnerAccessService,
+          useValue: {
+            status: () => of({ state: 'NONE' }),
+            inviteWithLink: ownerInvite,
+            revoke: ownerRevoke,
+          },
+        },
+        ...(query
+          ? [
+              {
+                provide: ActivatedRoute,
+                useValue: { queryParamMap: of(convertToParamMap(query)) },
+              },
+            ]
+          : []),
         {
           provide: CompanyMembersService,
           useValue: {
@@ -230,6 +285,8 @@ describe('CompanyMembers — pessoas da empresa', () => {
         },
       ],
     });
+    // The page drops the link's params with `navigate`; the stub route cannot be resolved.
+    if (query) vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(CompanyMembers);
     fixture.detectChanges();
     return fixture;
@@ -451,12 +508,12 @@ describe('CompanyMembers — pessoas da empresa', () => {
     expect(host(desk).querySelector('h2')?.textContent).toContain('Lista');
   });
 
-  it('cada linha traz o seu status: Ativo, Pendente ou Expirado, em cores diferentes', () => {
+  it('cada linha traz o seu status: Ativo, Convite enviado ou Expirado, em cores diferentes', () => {
     const f = render('OWNER', { roster: [owner, manager], invites: [pendingInvite, expiredInvite] });
     const chip = (who: string): HTMLElement =>
       rowOf(f, who).querySelector<HTMLElement>('[data-status-chip]') as HTMLElement;
     expect(chip('Dona Ana').textContent?.trim()).toBe('Ativo');
-    expect(chip('convidada@').textContent?.trim()).toBe('Pendente');
+    expect(chip('convidada@').textContent?.trim()).toBe('Convite enviado');
     expect(chip('expirada@').textContent?.trim()).toBe('Expirado');
     expect(chip('Dona Ana').className).toContain('success');
     expect(chip('convidada@').className).toContain('amber');
@@ -547,12 +604,12 @@ describe('CompanyMembers — pessoas da empresa', () => {
     expect(host(desk).querySelector('[data-delivery-chip]')).toBeNull();
   });
 
-  it('com `emailDelivery`: Enviado / Falha no envio, e falha ganha Reenviar na linha', () => {
+  it('com `emailDelivery`: E-mail enviado / Falha no envio, e falha ganha Reenviar na linha', () => {
     const sent = { ...pendingInvite, emailDelivery: 'SENT' as const };
     const failed = { ...driverInvite, emailDelivery: 'FAILED' as const };
     const f = render('OWNER', { invites: [sent, failed] });
     expect(rowOf(f, 'convidada@').querySelector('[data-delivery-chip]')?.textContent).toContain(
-      'Enviado',
+      'E-mail enviado',
     );
     expect(rowOf(f, 'convidada@').querySelector('[data-inline-resend]')).toBeNull();
     const bad = rowOf(f, 'motorista.novo@');
@@ -563,7 +620,7 @@ describe('CompanyMembers — pessoas da empresa', () => {
 
     const desk = render('OWNER', { invites: [sent], mobile: false });
     expect(rowOf(desk, 'convidada@').querySelector('[data-delivery-chip]')?.textContent).toContain(
-      'Enviado',
+      'E-mail enviado',
     );
   });
 
@@ -1130,7 +1187,7 @@ describe('CompanyMembers — pessoas da empresa', () => {
     expect(order(f)).toHaveLength(7);
   });
 
-  it('filtro de Status: Ativo, Pendente e Expirado separam membros de convites', () => {
+  it('filtro de Status: Ativo, Convite enviado e Expirado separam membros de convites', () => {
     const f = render('OWNER', { roster: fullRoster, invites: allInvites, mobile: false });
     choose(f, 'status', 'ACTIVE');
     expect(order(f)).toEqual([
@@ -1152,7 +1209,12 @@ describe('CompanyMembers — pessoas da empresa', () => {
     const labels = Array.from(
       host(f).querySelectorAll('[data-filter-status] option'),
     ).map((o) => (o.textContent ?? '').trim());
-    expect(labels).toEqual(['Status: Todos', 'Status: Ativo', 'Status: Pendente', 'Status: Expirado']);
+    expect(labels).toEqual([
+      'Status: Todos',
+      'Status: Ativo',
+      'Status: Convite enviado',
+      'Status: Expirado',
+    ]);
     const access = Array.from(host(f).querySelectorAll('[data-filter-access] option')).map((o) =>
       (o.textContent ?? '').trim(),
     );
@@ -1161,6 +1223,7 @@ describe('CompanyMembers — pessoas da empresa', () => {
       'Acesso: Dono',
       'Acesso: Gerenciador',
       'Acesso: Motorista',
+      'Acesso: Proprietário',
     ]);
   });
 
@@ -2051,5 +2114,279 @@ describe('CompanyMembers — pessoas da empresa', () => {
     sheet(f)?.querySelector<HTMLButtonElement>('button[aria-label="Voltar"]')?.click();
     f.detectChanges();
     expect(sheet(f)?.querySelector('[data-role-option="MANAGER"]')).not.toBeNull();
+  });
+
+  describe('Proprietário no diálogo "Quem você quer convidar?"', () => {
+    it.each(['OWNER', 'MANAGER'])(
+      '%s vê três opções: Gerenciador, Motorista e Proprietário',
+      (role) => {
+        const f = render(role);
+        const s = openInvite(f);
+        const options = Array.from(s.querySelectorAll('[data-role-option]')).map((o) =>
+          o.getAttribute('data-role-option'),
+        );
+        expect(options).toEqual(['MANAGER', 'DRIVER', 'VEHICLE_OWNER']);
+        const ownerOption = s.querySelector('[data-role-option="VEHICLE_OWNER"]');
+        expect(ownerOption?.textContent).toContain('Proprietário');
+        expect(ownerOption?.textContent).toContain('Acompanha os carros dele, repasses e multas.');
+      },
+    );
+
+    it('Membros não tem outra entrada de proprietário: o diálogo é o único caminho', () => {
+      const f = render('OWNER');
+      expect(host(f).querySelector('[data-owner-invite-shortcut]')).toBeNull();
+    });
+
+    it('escolher Proprietário lista os proprietários, e tocar um pede o e-mail AQUI, sem sair', () => {
+      const f = render('OWNER');
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const s = openInvite(f);
+      s.querySelector<HTMLButtonElement>('[data-role-option="VEHICLE_OWNER"]')?.click();
+      f.detectChanges();
+      expect(sheet(f)?.querySelector('h2')?.textContent).toContain('Convidar proprietário');
+      expect(sheet(f)?.querySelector('[data-owner-picker]')).not.toBeNull();
+      expect(sheet(f)?.querySelector('[data-owner-picker-state]')?.textContent?.trim()).toBe(
+        'Sem acesso',
+      );
+
+      sheet(f)?.querySelector<HTMLButtonElement>(`[data-owner-id="${OW1}"]`)?.click();
+      f.detectChanges();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(sheet(f)?.querySelector('[data-owner-invite-who]')?.textContent).toContain(
+        'Antônio Ribeiro',
+      );
+      const email = sheet(f)?.querySelector<HTMLInputElement>('[data-owner-invite-email]');
+      expect(email?.value).toBe('antonio@empresa.com.br');
+    });
+
+    it('enviar o convite do proprietário chama o endpoint dele, avisa e rele a lista', () => {
+      const f = render('OWNER');
+      openInvite(f).querySelector<HTMLButtonElement>('[data-role-option="VEHICLE_OWNER"]')?.click();
+      f.detectChanges();
+      sheet(f)?.querySelector<HTMLButtonElement>(`[data-owner-id="${OW1}"]`)?.click();
+      f.detectChanges();
+      const email = sheet(f)?.querySelector<HTMLInputElement>('[data-owner-invite-email]');
+      if (!email) throw new Error('o e-mail do proprietario nao esta na folha');
+      email.value = '  outro@empresa.com.br ';
+      email.dispatchEvent(new Event('input'));
+      sheet(f)
+        ?.querySelector('[data-owner-invite-email-form]')
+        ?.dispatchEvent(new Event('submit'));
+      f.detectChanges();
+      expect(ownerInvite).toHaveBeenCalledWith(OW1, 'outro@empresa.com.br');
+      expect(success).toHaveBeenCalledWith(expect.stringContaining('outro@empresa.com.br'));
+      expect(inviteList).toHaveBeenCalledTimes(2);
+      // No link in the answer: the e-mail was the only channel, so the sheet closes.
+      expect(sheet(f)).toBeNull();
+    });
+
+    it('e-mail vazio nao envia e diz o que falta', () => {
+      const f = render('OWNER');
+      openInvite(f).querySelector<HTMLButtonElement>('[data-role-option="VEHICLE_OWNER"]')?.click();
+      f.detectChanges();
+      sheet(f)?.querySelector<HTMLButtonElement>(`[data-owner-id="${OW1}"]`)?.click();
+      f.detectChanges();
+      const email = sheet(f)?.querySelector<HTMLInputElement>('[data-owner-invite-email]');
+      if (!email) throw new Error('o e-mail do proprietario nao esta na folha');
+      email.value = '';
+      email.dispatchEvent(new Event('input'));
+      sheet(f)
+        ?.querySelector('[data-owner-invite-email-form]')
+        ?.dispatchEvent(new Event('submit'));
+      f.detectChanges();
+      expect(ownerInvite).not.toHaveBeenCalled();
+      expect(sheet(f)?.textContent).toContain('Informe o e-mail do proprietário.');
+    });
+
+    it('Voltar do e-mail volta a lista de proprietarios', () => {
+      const f = render('OWNER');
+      openInvite(f).querySelector<HTMLButtonElement>('[data-role-option="VEHICLE_OWNER"]')?.click();
+      f.detectChanges();
+      sheet(f)?.querySelector<HTMLButtonElement>(`[data-owner-id="${OW1}"]`)?.click();
+      f.detectChanges();
+      sheet(f)?.querySelector<HTMLButtonElement>('button[aria-label="Voltar"]')?.click();
+      f.detectChanges();
+      expect(sheet(f)?.querySelector('[data-owner-picker]')).not.toBeNull();
+    });
+
+    it('link do detalhe do proprietario abre a folha ja no e-mail dele e limpa a URL', () => {
+      const f = render('OWNER', { query: { convidar: 'proprietario', proprietario: OW1 } });
+      expect(sheet(f)?.querySelector('[data-owner-invite-email]')).not.toBeNull();
+      expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({
+          queryParams: { convidar: null, proprietario: null },
+          replaceUrl: true,
+        }),
+      );
+    });
+
+    it('link antigo de Convites (?convidar=pessoa) abre a escolha do nivel de acesso', () => {
+      const f = render('OWNER', { query: { convidar: 'pessoa' } });
+      expect(sheet(f)?.querySelectorAll('[data-role-option]')).toHaveLength(3);
+    });
+
+    it('o convite pendente do proprietario aparece na lista com o nome dele e "Convite enviado"', () => {
+      const f = render('OWNER', { roster: [owner], invites: [ownerInvitePending] });
+      const row = rowOf(f, 'Antônio Ribeiro');
+      expect(row.textContent).toContain('Proprietário');
+      expect(row.querySelector('[data-status-chip]')?.textContent?.trim()).toBe('Convite enviado');
+    });
+
+    function resendRow(f: ComponentFixture<CompanyMembers>, title: string): void {
+      openRowActions(f, title);
+      sheet(f)?.querySelector<HTMLButtonElement>('[data-resend-invite]')?.click();
+      f.detectChanges();
+    }
+
+    it('reenviar o convite do proprietario e UM POST no endpoint dele, sem cancelar antes', () => {
+      const f = render('OWNER', { roster: [owner], invites: [ownerInvitePending] });
+      openRowActions(f, 'Antônio Ribeiro');
+      expect(sheet(f)?.querySelector('[data-open-owner]')).not.toBeNull();
+      sheet(f)?.querySelector<HTMLButtonElement>('[data-resend-invite]')?.click();
+      f.detectChanges();
+      expect(cancelInvite).not.toHaveBeenCalled();
+      expect(ownerInvite).toHaveBeenCalledTimes(1);
+      expect(ownerInvite).toHaveBeenCalledWith(OW1, 'antonio@empresa.com.br');
+      expect(resendInvite).not.toHaveBeenCalled();
+      expect(ownerRevoke).not.toHaveBeenCalled();
+    });
+
+    it('usa o vehicleOwnerId do convite, mesmo quando o e-mail bate com outro proprietario', () => {
+      const marta = { ...ownerAntonio, id: OW2, fullName: 'Marta Souza' };
+      const invite = {
+        ...ownerInvitePending,
+        vehicleOwnerId: OW2,
+        vehicleOwnerName: 'Marta Souza',
+      };
+      const f = render('OWNER', {
+        roster: [owner],
+        invites: [invite],
+        owners: [ownerAntonio, marta],
+      });
+      resendRow(f, 'Marta Souza');
+      expect(cancelInvite).not.toHaveBeenCalled();
+      expect(ownerInvite).toHaveBeenCalledWith(OW2, 'antonio@empresa.com.br');
+      expect(ownerRevoke).not.toHaveBeenCalled();
+    });
+
+    describe('reenvio do proprietario recusado: o convite antigo segue valendo', () => {
+      function failResend(err: HttpErrorResponse): ComponentFixture<CompanyMembers> {
+        const f = render('OWNER', { roster: [owner], invites: [ownerInvitePending] });
+        ownerInvite.mockReturnValueOnce(throwError(() => err));
+        resendRow(f, 'Antônio Ribeiro');
+        return f;
+      }
+      const banner = (f: ComponentFixture<CompanyMembers>): string =>
+        host(f).querySelector('app-alert-banner')?.textContent ?? '';
+
+      it('a linha continua na lista e nada foi cancelado', () => {
+        const f = failResend(error(500));
+        expect(rowOf(f, 'Antônio Ribeiro')).toBeTruthy();
+        expect(cancelInvite).not.toHaveBeenCalled();
+        expect(ownerRevoke).not.toHaveBeenCalled();
+      });
+
+      it('429: pede para esperar alguns minutos', () => {
+        const f = failResend(error(429));
+        expect(banner(f)).toContain('Muitos envios, tente em alguns minutos.');
+        expect(host(f).querySelector('[data-retry-resend]')).toBeNull();
+        expect(rowOf(f, 'Antônio Ribeiro')).toBeTruthy();
+      });
+
+      it('409 de acesso ativo: diz que o proprietario ja tem acesso', () => {
+        const f = failResend(error(409, 'x', 'OWNER_ACCESS_ALREADY_ACTIVE'));
+        expect(banner(f)).toContain('Este proprietário já tem acesso.');
+        expect(banner(f)).not.toContain('já foi utilizado');
+      });
+
+      it('409 de membro: diz que o e-mail ja e da equipe', () => {
+        const f = failResend(error(409, 'x', 'INVITE_ALREADY_MEMBER'));
+        expect(banner(f)).toContain('Este e-mail já é membro da equipe.');
+        expect(banner(f)).not.toContain('já foi utilizado');
+      });
+
+      it('409 de limite: diz que a empresa chegou ao limite de pendentes', () => {
+        const f = failResend(error(409, 'x', 'INVITE_PENDING_LIMIT_REACHED'));
+        expect(banner(f)).toContain('limite de convites pendentes');
+      });
+
+      it('5xx: erro generico com "Tentar de novo", que reenvia a mesma linha', () => {
+        const f = failResend(error(503));
+        expect(banner(f)).toContain('Não foi possível reenviar o convite agora.');
+        const retry = host(f).querySelector<HTMLButtonElement>('[data-retry-resend]');
+        expect(retry?.textContent).toContain('Tentar de novo');
+        retry?.click();
+        f.detectChanges();
+        expect(ownerInvite).toHaveBeenCalledTimes(2);
+        expect(ownerInvite).toHaveBeenLastCalledWith(OW1, 'antonio@empresa.com.br');
+        expect(host(f).querySelector('[data-retry-resend]')).toBeNull();
+      });
+    });
+
+    it('e-mail de dois proprietarios: linha pelo e-mail, sem link do dono, reenvio por id', () => {
+      const twin = {
+        ...ownerAntonio,
+        id: OW2,
+        fullName: 'Antônio Filho',
+        email: 'ANTONIO@empresa.com.br ',
+      };
+      const f = render('OWNER', {
+        roster: [owner],
+        invites: [ownerInvitePending],
+        owners: [ownerAntonio, twin],
+      });
+      expect(rowOf(f, 'antonio@empresa.com.br').textContent).not.toContain('Antônio');
+      openRowActions(f, 'antonio@empresa.com.br');
+      expect(sheet(f)?.querySelector('[data-open-owner]')).toBeNull();
+      expect(sheet(f)?.querySelector('[data-cancel-invite]')).not.toBeNull();
+      sheet(f)?.querySelector<HTMLButtonElement>('[data-resend-invite]')?.click();
+      f.detectChanges();
+      expect(resendInvite).toHaveBeenCalledWith('inv-owner');
+      expect(ownerInvite).not.toHaveBeenCalled();
+      expect(cancelInvite).not.toHaveBeenCalled();
+      expect(ownerRevoke).not.toHaveBeenCalled();
+    });
+
+    it('proprietario sem cadastro com aquele e-mail: reenvia por id, nunca tira acesso', () => {
+      const other = { ...ownerAntonio, email: 'outro@empresa.com.br' };
+      const f = render('OWNER', {
+        roster: [owner],
+        invites: [ownerInvitePending],
+        owners: [other],
+      });
+      openRowActions(f, 'antonio@empresa.com.br');
+      expect(sheet(f)?.querySelector('[data-open-owner]')).toBeNull();
+      sheet(f)?.querySelector<HTMLButtonElement>('[data-resend-invite]')?.click();
+      f.detectChanges();
+      expect(resendInvite).toHaveBeenCalledWith('inv-owner');
+      expect(ownerInvite).not.toHaveBeenCalled();
+      expect(ownerRevoke).not.toHaveBeenCalled();
+    });
+
+    it('?proprietario= que nao e UUID nao vira id: a folha abre na escolha do proprietario', () => {
+      const f = render('OWNER', { query: { convidar: 'proprietario', proprietario: '../x' } });
+      expect(sheet(f)?.querySelector('[data-owner-invite-email]')).toBeNull();
+      expect(sheet(f)?.querySelector('[data-owner-picker]')).not.toBeNull();
+    });
+
+    it('cancelar o convite do proprietario cancela pelo id, como qualquer convite', () => {
+      const f = render('OWNER', { roster: [owner], invites: [ownerInvitePending] });
+      openRowActions(f, 'Antônio Ribeiro');
+      sheet(f)?.querySelector<HTMLButtonElement>('[data-cancel-invite]')?.click();
+      f.detectChanges();
+      confirmButton(f, 'Cancelar convite').click();
+      f.detectChanges();
+      expect(cancelInvite).toHaveBeenCalledWith('inv-owner');
+    });
+
+    it('Voltar sai da lista de proprietários e volta às três opções', () => {
+      const f = render('MANAGER', { roster: [owner, { ...manager, userId: ME }] });
+      openInvite(f).querySelector<HTMLButtonElement>('[data-role-option="VEHICLE_OWNER"]')?.click();
+      f.detectChanges();
+      sheet(f)?.querySelector<HTMLButtonElement>('button[aria-label="Voltar"]')?.click();
+      f.detectChanges();
+      expect(sheet(f)?.querySelectorAll('[data-role-option]')).toHaveLength(3);
+    });
   });
 });

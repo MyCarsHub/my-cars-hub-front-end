@@ -104,7 +104,7 @@ describe('CompanySettings — seção Selos (canvas de 07/12)', () => {
     // Canvas 08/12: Selos é o último card da coluna, no mesmo `rc-card` dos outros. (Este
     // render é MANAGER, sem os cards do OWNER; a ordem completa está em company-settings.spec.)
     const titles = Array.from(host.querySelectorAll('.rc-card h2.rc-ch')).map((h) => h.textContent!.trim());
-    expect(titles).toEqual(['Integrações', 'Selos']);
+    expect(titles).toEqual(['Integrações', 'Frota', 'Selos']);
     expect(host.querySelector('.rc-page')!.lastElementChild!.tagName).toBe('APP-COMPANY-SEALS');
     expect(section.classList).toContain('rc-card');
     expect(host.querySelector('app-company-seals')!.classList).not.toContain('hidden');

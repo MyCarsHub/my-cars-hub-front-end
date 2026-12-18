@@ -1,7 +1,7 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
-import { DestroyRef, Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
-import { isPublicPath } from './theme-scope';
+import { isAlwaysDarkPath, isPublicPath } from './theme-scope';
 
 /** O que a pessoa escolheu. `system` (Automático) segue o aparelho e é o padrão. */
 export type ThemePreference = 'light' | 'dark' | 'system';
@@ -58,8 +58,21 @@ export class ThemeService {
   private shellCount = 0;
   private readonly router = inject(Router, { optional: true });
 
-  /** O tema PINTADO: a escolha da pessoa dentro do app, sempre claro fora dele. */
+  /** Telas que são escuras sempre (a porta da área do proprietário), contadas por quem pediu. */
+  private readonly darkHolds = signal(0);
+  /**
+   * Recarga numa tela escura sempre (`/proprietario/**`, `/convite/codigo`): `theme-init.js`
+   * já pintou escuro, e este palpite segura até a 1ª navegação terminar, quando a própria
+   * tela já segura o escuro. Sem ele o boot pintaria claro por um instante.
+   */
+  private readonly bootDark = signal<boolean>(this.guessAlwaysDarkFromUrl());
+
+  /**
+   * O tema PINTADO: escuro enquanto alguma tela segura o escuro; senão a escolha da pessoa
+   * dentro do app, sempre claro fora dele.
+   */
   readonly resolved = computed<ResolvedTheme>(() => {
+    if (this.darkHolds() > 0 || this.bootDark()) return 'dark';
     if (!this.appActive()) return 'light';
     const pref = this._preference();
     if (pref === 'system') return this.systemDark() ? 'dark' : 'light';
@@ -76,6 +89,7 @@ export class ThemeService {
     inject(DestroyRef).onDestroy(() => this.media?.removeEventListener?.('change', onChange));
     const sub = this.router?.events?.subscribe((event) => {
       if (event instanceof NavigationEnd) {
+        this.bootDark.set(false);
         this.appActive.set(this.shellCount > 0);
         this.apply();
       }
@@ -98,6 +112,28 @@ export class ThemeService {
       this.appActive.set(false);
       this.apply();
     }
+  }
+
+  /**
+   * Pinta o `<html>` de escuro enquanto a tela existir, mesmo em rota pública e com a escolha
+   * "Claro": assim a barra de rolagem e o "elástico" do iOS acompanham a tela. Devolve quem
+   * solta (idempotente); a preferência salva NÃO é tocada.
+   */
+  holdDark(): () => void {
+    this.darkHolds.update((n) => n + 1);
+    this.apply();
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.darkHolds.update((n) => Math.max(0, n - 1));
+      this.apply();
+    };
+  }
+
+  private guessAlwaysDarkFromUrl(): boolean {
+    if (!this.isBrowser) return false;
+    return isAlwaysDarkPath(this.document.defaultView?.location?.pathname ?? '/');
   }
 
   private guessAppFromUrl(): boolean {
@@ -172,4 +208,30 @@ export class ThemeService {
       // Sem storage a escolha vale até fechar a aba, e a próxima carga volta ao Automático.
     }
   }
+}
+
+/**
+ * Para o construtor (ou um inicializador de campo) de uma tela que é escura sempre: segura o
+ * escuro no `<html>` enquanto ela existir e solta quando ela sai. Precisa de contexto de injeção.
+ */
+export function holdDarkWhileAlive(): void {
+  const release = inject(ThemeService).holdDark();
+  inject(DestroyRef).onDestroy(release);
+}
+
+/**
+ * Como `holdDarkWhileAlive`, mas só enquanto `when()` for verdadeiro (ex.: o `/convite` depois
+ * que o `validate` disse que é um proprietário). Precisa de contexto de injeção.
+ */
+export function holdDarkWhile(when: () => boolean): void {
+  const theme = inject(ThemeService);
+  let release: (() => void) | null = null;
+  effect(() => {
+    if (when() && !release) release = theme.holdDark();
+    else if (!when() && release) {
+      release();
+      release = null;
+    }
+  });
+  inject(DestroyRef).onDestroy(() => release?.());
 }

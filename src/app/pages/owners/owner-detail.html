@@ -81,7 +81,8 @@
           class="lg:order-3"
           [ownerId]="d.owner.id"
           [ownerName]="d.owner.fullName"
-          [ownerEmail]="d.owner.email"
+          [autoInvite]="autoInvite"
+          (autoInviteDone)="clearInviteParam()"
         />
 
         <app-owner-statement-email-card class="lg:order-4" [ownerId]="d.owner.id" />

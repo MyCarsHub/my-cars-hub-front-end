@@ -8,6 +8,7 @@ import { capabilityGuard } from './services/admin-capability.guard';
 import { driverRoleMatch } from './services/driver-role.match';
 import { notVehicleOwnerGuard, ownerAreaGuard } from './services/vehicle-owner.guard';
 import { homeRouteForRole } from './utils/home-route';
+import { MEMBERS_INVITE_PARAM, MEMBERS_ROUTE } from './utils/owner-access-view';
 import { SessionService } from './services/session.service';
 import { inject } from '@angular/core';
 import { billingAccessGuard } from './services/billing-access.guard';
@@ -994,6 +995,18 @@ export const routes: Routes = [
                                 data: { pageTitle: 'Dados de contato' },
                             },
                             {
+                                // Catálogo dos itens que cada carro confere na entrega e na
+                                // devolução (estepe, macaco, chave reserva...). OWNER/MANAGER,
+                                // como as rotas `/v1/inventory-items`.
+                                path: 'inventario',
+                                canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                                loadComponent: () =>
+                                    import(
+                                        './pages/company-settings/inventory-items/inventory-items'
+                                    ).then((m) => m.InventoryItems),
+                                data: { pageTitle: 'Inventário dos carros' },
+                            },
+                            {
                                 path: 'contratos',
                                 canActivate: [roleGuard(['OWNER', 'MANAGER'])],
                                 loadComponent: () =>
@@ -1003,19 +1016,22 @@ export const routes: Routes = [
                                 data: { pageTitle: 'Contrato' },
                             },
                             {
+                                // Todo convite (Gerenciador, Motorista, Proprietário) é enviado
+                                // E acompanhado em Membros. A tela Convites era só o formulário de
+                                // envio; o link antigo continua valendo e abre o diálogo
+                                // "Convidar pessoa" lá. Sem guard próprio: um redirect não pode
+                                // tê-lo, e o destino já é `roleGuard(['OWNER', 'MANAGER'])`.
                                 path: 'convites',
-                                canActivate: [roleGuard(['OWNER', 'MANAGER'])],
-                                loadComponent: () =>
-                                    import('./pages/invites/invites').then(
-                                        (m) => m.Invites
-                                    ),
-                                data: { pageTitle: 'Convites' },
+                                pathMatch: 'full',
+                                redirectTo: () =>
+                                    inject(Router).createUrlTree([MEMBERS_ROUTE], {
+                                        queryParams: { [MEMBERS_INVITE_PARAM]: 'pessoa' },
+                                    }),
                             },
                             {
-                                // FEAT-0266 — quem JA tem acesso, ao lado de Convites, que
-                                // e quem ainda NAO tem. As duas telas sao a mesma pergunta em
-                                // dois tempos, e o roster so lista vinculo ACTIVE: quem esta
-                                // convidado aparece na outra.
+                                // FEAT-0266 — quem JA tem acesso E quem foi convidado, de todo
+                                // papel (proprietario incluido), numa lista so. O convite tambem
+                                // sai daqui: o dialogo "Convidar pessoa".
                                 //
                                 // OWNER + MANAGER espelha o backend: `CompanyMemberService`
                                 // admite os dois em `MEMBER_MANAGEMENT_ROLES` e responde 403

@@ -3,17 +3,22 @@ import {
   Component,
   OnInit,
   computed,
+  effect,
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import { NoteCalendarDay } from '../../types/note.types';
+import { CalendarNav } from '../calendar-nav/calendar-nav';
 import { shiftMonth } from '../calendar-field/calendar-math';
+import { DOT_CLASS, DayKinds, dayDots } from './note-month';
 
 export interface NoteDayCell {
   /** `yyyy-MM-dd`; vazio nas casas de fora do mês. */
   readonly date: string;
+  /** Dia do mês; nas casas de fora, o número do mês vizinho (só para ver, não toca). */
   readonly day: number;
   readonly open: number;
   readonly done: number;
@@ -21,92 +26,107 @@ export interface NoteDayCell {
   readonly isPad: boolean;
 }
 
-const MONTHS = [
+export const MONTHS = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
 ];
+
+/** "Dezembro de 2026" de um `yyyy-MM`. */
+export function monthLabel(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  return m ? `${MONTHS[m - 1]} de ${y}` : '';
+}
 
 /** Casas do mês (`yyyy-MM`), domingo primeiro, completadas até múltiplo de 7. */
 export function buildNoteMonth(month: string, days: readonly NoteCalendarDay[], today: string): NoteDayCell[] {
   const [y, m] = month.split('-').map(Number);
   const startPad = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
   const length = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const prevLength = new Date(Date.UTC(y, m - 1, 0)).getUTCDate();
   const byDate = new Map(days.map((d) => [d.date, d]));
-  const pad: NoteDayCell = { date: '', day: 0, open: 0, done: 0, isToday: false, isPad: true };
-  const cells: NoteDayCell[] = Array.from({ length: startPad }, () => pad);
+  const pad = (day: number): NoteDayCell => ({ date: '', day, open: 0, done: 0, isToday: false, isPad: true });
+  const cells: NoteDayCell[] = Array.from({ length: startPad }, (_, i) => pad(prevLength - startPad + 1 + i));
   for (let d = 1; d <= length; d++) {
     const date = `${month}-${String(d).padStart(2, '0')}`;
     const hit = byDate.get(date);
     cells.push({ date, day: d, open: hit?.open ?? 0, done: hit?.done ?? 0, isToday: date === today, isPad: false });
   }
-  while (cells.length % 7 !== 0) cells.push(pad);
+  for (let next = 1; cells.length % 7 !== 0; next++) cells.push(pad(next));
   return cells;
 }
 
+/** Pendentes e feitas do mês (`yyyy-MM`) somadas dos dias. */
+export function monthTotals(days: readonly NoteCalendarDay[], month: string): { open: number; done: number } {
+  let open = 0;
+  let done = 0;
+  for (const d of days) {
+    if (!d.date.startsWith(month)) continue;
+    open += d.open;
+    done += d.done;
+  }
+  return { open, done };
+}
+
 /**
- * Mês das anotações. Mesma grade, cabeçalho e botões do Calendário financeiro do Dashboard
- * (`app-financial-calendar`), com o que muda para notas: um ponto laranja onde há pendente e
- * um verde onde há feita, e os totais do mês embaixo em contagem (não em reais).
+ * Mês das anotações, no padrão do Calendário do Dashboard (`app-financial-calendar`): cabeçalho
+ * "‹ Hoje ›" do `app-calendar-nav`, casas quadradas `bg-surface-sunken` com o número e uma
+ * bolinha por tipo presente no dia; hoje com contorno laranja, o dia escolhido com o anel. Nada
+ * de casa pintada nem selo de contagem: a contagem vai no rótulo da casa e na lista do dia.
  *
  * Quem usa guarda o dia escolhido e o mês: `daySelect` e `monthChange` (`yyyy-MM`, também no início).
  */
 @Component({
   selector: 'app-notes-calendar',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block min-w-0' },
+  imports: [CalendarNav],
+  host: { class: 'flex min-w-0 flex-col' },
   template: `
-    <div class="flex items-center justify-between gap-2 mb-4">
-      <p class="text-[17px] font-semibold text-fg min-w-0 truncate" aria-live="polite" data-notes-month>{{ monthLabel() }}</p>
-      <div class="flex items-center gap-1.5 shrink-0">
-        <button type="button" class="press size-11 rounded-xl bg-surface-sunken text-fg-soft hover:text-fg flex items-center justify-center
-                       focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-                aria-label="Mês anterior" (click)="shift(-1)">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
-        </button>
-        <button type="button" class="press min-h-11 px-3.5 rounded-xl bg-surface-sunken text-fg-soft text-sm font-medium hover:text-fg
-                       focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-                data-notes-today (click)="goToday()">Hoje</button>
-        <button type="button" class="press size-11 rounded-xl bg-surface-sunken text-fg-soft hover:text-fg flex items-center justify-center
-                       focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-                aria-label="Próximo mês" (click)="shift(1)">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-        </button>
-      </div>
-    </div>
+    <!-- Dentro do \`app-page-card\` "Calendário": a partir de sm o "‹ Hoje ›" sobe para o lado do título, como no Dashboard. -->
+    <app-calendar-nav [label]="label()" (prev)="shift(-1)" (today)="goToday()" (next)="shift(1)" />
 
-    <div class="mx-auto w-full max-w-[23rem] lg:max-w-none">
-      <div class="grid grid-cols-7 gap-1 mb-1.5" aria-hidden="true">
+    <div class="mx-auto w-full max-w-[23rem] xl:max-w-none transition-opacity duration-200" [class.opacity-60]="loading()" data-notes-grid>
+      <div class="grid grid-cols-7 gap-1 mb-1.5">
         @for (w of weekdays; track $index) {
-          <div class="text-xs text-fg-subtle text-center">{{ w }}</div>
+          <div class="min-w-0 text-xs xl:text-[11px] xl:py-0.5 text-fg-subtle text-center" aria-hidden="true">{{ w }}</div>
         }
       </div>
-      <div class="grid grid-cols-7 gap-1" [class.opacity-60]="loading()" data-notes-grid>
+      <div class="grid grid-cols-7 gap-1">
         @for (cell of cells(); track $index) {
           @if (cell.isPad) {
-            <div class="aspect-square rounded-xl bg-surface-sunken/40"></div>
+            <div class="min-w-0 aspect-square rounded-xl bg-surface-sunken/40 xl:rounded-[10px] xl:border xl:border-edge"></div>
           } @else {
             <button
               type="button"
-              class="cell aspect-square min-w-0 rounded-xl bg-surface-sunken flex flex-col items-center justify-center gap-1
-                     text-sm tabular-nums text-fg-body focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-              [class.is-today]="cell.isToday"
-              [class.is-selected]="cell.date === selectedDate()"
+              class="min-w-0 aspect-square rounded-xl bg-surface-sunken flex flex-col items-center justify-center gap-1
+                     text-sm tabular-nums transition-colors
+                     xl:rounded-[10px] xl:border xl:flex-row xl:items-start xl:justify-start
+                     xl:px-[7px] xl:py-1.5 xl:text-xs xl:font-semibold xl:text-left
+                     focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+              [class.border-2]="cell.isToday"
+              [class.border-primary-500]="cell.isToday"
+              [class.xl:border-primary-500]="cell.isToday"
+              [class.xl:border-edge]="!cell.isToday"
+              [class.xl:bg-primary-500/12]="cell.isToday"
+              [class.font-semibold]="cell.isToday"
+              [class.text-primary-500]="cell.isToday"
+              [class.text-fg-body]="!cell.isToday"
+              [class.ring-2]="selectedDate() === cell.date"
+              [class.ring-primary-500]="selectedDate() === cell.date"
               [attr.aria-label]="cellLabel(cell)"
               [attr.aria-pressed]="cell.date === selectedDate()"
               [attr.aria-current]="cell.isToday ? 'date' : null"
               [attr.data-date]="cell.date"
+              [attr.data-today]="cell.isToday ? '' : null"
               (click)="daySelect.emit(cell.date)"
             >
-              <span>{{ cell.day }}</span>
-              <span class="flex h-1.5 gap-[3px]">
-                @if (cell.open > 0) {
-                  <span class="size-1.5 rounded-full bg-primary-500" data-dot="open"></span>
-                }
-                @if (cell.done > 0) {
-                  <span class="size-1.5 rounded-full bg-emerald-500" data-dot="done"></span>
-                }
+              <span class="contents xl:flex xl:w-full xl:flex-col xl:items-start xl:gap-1">
+                <span>{{ cell.day }}</span>
+                <!-- Pontos numa linha própria, embaixo do número, em toda largura: três tipos não cabem ao lado numa casa de 40px. -->
+                <span class="flex min-h-1.5 gap-0.5 xl:gap-[3px]">
+                  @for (dot of dots(cell); track $index) {
+                    <span class="shrink-0 size-1.5 rounded-full" [class]="dot" aria-hidden="true" data-dot></span>
+                  }
+                </span>
               </span>
             </button>
           }
@@ -114,28 +134,17 @@ export function buildNoteMonth(month: string, days: readonly NoteCalendarDay[], 
       </div>
     </div>
 
-    <div class="grid grid-cols-2 gap-2 mt-4">
-      <div class="rounded-xl bg-surface-sunken px-3 py-2.5" data-tile="open">
-        <p class="text-xs text-fg-muted">Pendentes no mês</p>
-        <p class="text-base font-semibold text-fg tabular-nums">{{ totals().open }}</p>
-      </div>
-      <div class="rounded-xl bg-surface-sunken px-3 py-2.5" data-tile="done">
-        <p class="text-xs text-fg-muted">Feitas no mês</p>
-        <p class="text-base font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums">{{ totals().done }}</p>
-      </div>
+    <div class="mt-4 flex flex-wrap gap-x-3.5 gap-y-1.5 text-xs text-fg-muted" aria-hidden="true" data-legend>
+      <span class="inline-flex items-center gap-1.5"><i class="size-1.5 rounded-full bg-rental-action-500"></i>Tarefa</span>
+      <span class="inline-flex items-center gap-1.5"><i class="size-1.5 rounded-full bg-success-500"></i>Anotação</span>
+      <span class="inline-flex items-center gap-1.5"><i class="size-1.5 rounded-full bg-brand-strong"></i>Reclamação</span>
     </div>
-  `,
-  styles: `
-    .cell { transition: background-color 160ms ease, color 160ms ease, transform 160ms cubic-bezier(0.32, 0.72, 0, 1); }
-    .cell:active { transform: scale(0.94); }
-    .cell.is-today { color: var(--color-primary-500); font-weight: 600; box-shadow: inset 0 0 0 2px var(--color-primary-500); }
-    /* Escolhido: o preenchido do Calendário do iOS, em fg sobre canvas (contraste máximo nos dois temas). */
-    .cell.is-selected { background: var(--color-fg); color: var(--color-canvas); font-weight: 600; }
-    @media (prefers-reduced-motion: reduce) { .cell { transition: none; } .cell:active { transform: none; } }
   `,
 })
 export class NotesCalendar implements OnInit {
   readonly days = input<readonly NoteCalendarDay[]>([]);
+  /** Tipos por dia, da amostra do mês; dia contado e fora da amostra ganha um ponto neutro. */
+  readonly kinds = input<ReadonlyMap<string, DayKinds>>(new Map());
   /** `yyyy-MM-dd` de hoje no fuso do negócio. */
   readonly today = input.required<string>();
   readonly selectedDate = input<string | null>(null);
@@ -147,31 +156,32 @@ export class NotesCalendar implements OnInit {
   protected readonly weekdays = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
   protected readonly month = signal('');
 
+  constructor() {
+    // Dia escolhido fora daqui (faixa da semana, link `?dia=`): o mês acompanha, para a grade e os
+    // pontos nunca ficarem em meses diferentes.
+    effect(() => {
+      const day = this.selectedDate();
+      if (day && untracked(this.month) && day.slice(0, 7) !== untracked(this.month)) {
+        untracked(() => this.setMonth(day.slice(0, 7)));
+      }
+    });
+  }
+
   ngOnInit(): void {
     this.month.set((this.selectedDate() ?? this.today()).slice(0, 7));
     this.monthChange.emit(this.month());
   }
 
-  protected readonly monthLabel = computed(() => {
-    const [y, m] = this.month().split('-').map(Number);
-    return m ? `${MONTHS[m - 1]} de ${y}` : '';
-  });
+  protected readonly label = computed(() => monthLabel(this.month()));
 
   protected readonly cells = computed(() =>
     this.month() ? buildNoteMonth(this.month(), this.days(), this.today()) : [],
   );
 
-  protected readonly totals = computed(() => {
-    const prefix = this.month();
-    let open = 0;
-    let done = 0;
-    for (const d of this.days()) {
-      if (!d.date.startsWith(prefix)) continue;
-      open += d.open;
-      done += d.done;
-    }
-    return { open, done };
-  });
+  /** Uma bolinha por tipo presente no dia (classes de cor). */
+  protected dots(cell: NoteDayCell): string[] {
+    return dayDots(this.kinds().get(cell.date), cell.open + cell.done > 0).map((d) => DOT_CLASS[d]);
+  }
 
   protected shift(n: number): void {
     this.setMonth(shiftMonth(this.month(), n));
@@ -189,7 +199,7 @@ export class NotesCalendar implements OnInit {
   }
 
   protected cellLabel(cell: NoteDayCell): string {
-    const parts = [`Dia ${cell.day}`];
+    const parts = [cell.isToday ? `Hoje, dia ${cell.day}` : `Dia ${cell.day}`];
     if (cell.open) parts.push(cell.open === 1 ? '1 pendente' : `${cell.open} pendentes`);
     if (cell.done) parts.push(cell.done === 1 ? '1 feita' : `${cell.done} feitas`);
     return parts.join(', ');

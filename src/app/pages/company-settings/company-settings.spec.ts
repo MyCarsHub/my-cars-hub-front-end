@@ -947,14 +947,22 @@ describe('CompanySettings — edição dos dados da empresa', () => {
       );
     }
 
-    it('OWNER: Informações Institucionais → Integrações → Proprietário da Organização', () => {
+    it('OWNER: Informações Institucionais → Integrações → Frota → Proprietário da Organização', () => {
       const { fixture } = render();
 
       expect(cardTitles(fixture)).toEqual([
         'Informações Institucionais',
         'Integrações',
+        'Frota',
         'Proprietário da Organização',
       ]);
+    });
+
+    it('Frota leva ao catálogo do inventário dos carros', () => {
+      const { fixture } = render();
+      const link = (fixture.nativeElement as HTMLElement).querySelector('[data-inventory-link]');
+      expect(link?.getAttribute('href')).toBe('/configuracoes/inventario');
+      expect(link?.textContent).toContain('Inventário dos carros');
     });
 
     it('todos os cards são `rc-card` (create-card.css) numa coluna só (`rc-page`)', () => {
@@ -998,11 +1006,11 @@ describe('CompanySettings — edição dos dados da empresa', () => {
       expect(badge?.className).not.toMatch(/(^|\s)border(\s|-)/);
     });
 
-    it('MANAGER: só Integrações, sem cartão institucional nem de contato', () => {
+    it('MANAGER: Integrações e Frota, sem cartão institucional nem de contato', () => {
       session['selectedRole'] = 'MANAGER';
       const { fixture } = render();
 
-      expect(cardTitles(fixture)).toEqual(['Integrações']);
+      expect(cardTitles(fixture)).toEqual(['Integrações', 'Frota']);
     });
 
     it('não sobrou nada da antiga seção "Devolução com atraso"', () => {
@@ -1092,9 +1100,9 @@ describe('CompanySettings — edição dos dados da empresa', () => {
       expect(getInfoCompany).not.toHaveBeenCalled();
     });
 
-    // O produto está refazendo o fluxo de convites e tirou os pontos de entrada da UI:
-    // o cartão Equipe saiu daqui inteiro. A rota `configuracoes/convites` continua
-    // existindo (coberta em `app.routes.roles.spec.ts`) — só o atalho foi removido.
+    // Todo convite mora em Membros (menu lateral); esta tela não tem cartão Equipe nem
+    // atalho de convite. O link antigo `configuracoes/convites` redireciona para Membros
+    // (coberto em `sidebar-guard-parity.spec.ts`).
     it('OWNER vê o atalho de Asaas e nenhum atalho de Convites', () => {
       const owner = render().fixture.nativeElement as HTMLElement;
       expect(owner.querySelector('a[href="/configuracoes/integracoes/asaas"]')).not.toBeNull();

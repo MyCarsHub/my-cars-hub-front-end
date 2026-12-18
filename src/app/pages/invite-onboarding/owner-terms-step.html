@@ -1,0 +1,99 @@
+<main
+  class="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pt-[calc(1.5rem+env(safe-area-inset-top))]
+         pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:justify-center sm:py-16"
+>
+  <a
+    routerLink="/"
+    class="oc-rise press inline-flex min-h-11 items-center self-start rounded-xl focus:outline-none
+           focus-visible:ring-2 focus-visible:ring-primary-500"
+    aria-label="MyCarsHub, início"
+  >
+    <img ngSrc="svg/logo-my-cars-hub-complete-dark.svg" width="166" height="22" priority alt="" class="h-[22px] w-auto" />
+  </a>
+
+  <section class="mt-8 flex flex-1 flex-col sm:flex-none" aria-labelledby="owner-terms-title">
+    <div class="oc-rise flex flex-col gap-3" style="--i: 1">
+      <app-owner-journey-steps [current]="3" />
+      <h1 id="owner-terms-title" class="oc-balance text-[28px] font-bold leading-tight tracking-tight text-fg">
+        Termos e privacidade
+      </h1>
+      <p class="text-[15px] leading-relaxed text-fg-muted">
+        O resumo do que importa. O texto completo está nos links.
+      </p>
+    </div>
+
+    <ul class="oc-rise mt-6 flex flex-col gap-4 rounded-2xl bg-surface p-4" style="--i: 2" data-testid="owner-terms">
+      <li class="flex gap-3 text-[15px] leading-relaxed text-fg-body">
+        <span class="mt-2 size-1.5 shrink-0 rounded-full bg-fg-subtle" aria-hidden="true"></span>
+        <span>Você vai ver, só para consulta, os seus carros, as multas deles e os repasses de {{ companyName() }}.</span>
+      </li>
+      <li class="flex gap-3 text-[15px] leading-relaxed text-fg-body">
+        <span class="mt-2 size-1.5 shrink-0 rounded-full bg-fg-subtle" aria-hidden="true"></span>
+        <span>Seu CPF serve para confirmar quem você é. Ele não aparece para outras pessoas.</span>
+      </li>
+      <li class="flex gap-3 text-[15px] leading-relaxed text-fg-body">
+        <span class="mt-2 size-1.5 shrink-0 rounded-full bg-fg-subtle" aria-hidden="true"></span>
+        <span>{{ companyName() }} pode encerrar este acesso quando quiser.</span>
+      </li>
+    </ul>
+
+    @if (errorMessage(); as message) {
+      <div class="oc-rise mt-4">
+        <app-alert-banner variant="error" [message]="message" />
+      </div>
+    }
+
+    <div class="oc-rise mt-4 rounded-2xl bg-surface p-4" style="--i: 3">
+      <label class="flex min-h-11 cursor-pointer items-start gap-3 text-[15px] text-fg">
+        <input
+          type="checkbox"
+          [formControl]="terms()"
+          id="onb-terms"
+          class="mt-0.5 size-6 shrink-0 accent-primary-500"
+          [attr.aria-invalid]="termsError() ? 'true' : null"
+          [attr.aria-describedby]="termsError() ? 'onb-terms-error' : null"
+          (change)="termsChanged.emit()"
+        />
+        <span>
+          Li e aceito os
+          <a routerLink="/termos-de-uso" target="_blank" rel="noopener" class="underline text-fg">Termos de uso</a>
+          e a
+          <a routerLink="/politica-de-privacidade" target="_blank" rel="noopener" class="underline text-fg">Política de privacidade</a>.
+        </span>
+      </label>
+      @if (termsError()) {
+        <p id="onb-terms-error" role="alert" class="mt-2 text-sm text-rose-300">
+          Marque a caixa para aceitar e continuar.
+        </p>
+      }
+    </div>
+
+    <div class="oc-rise mt-auto flex items-center gap-3 pt-6 sm:mt-2" style="--i: 4">
+      @if (canGoBack()) {
+        <button
+          type="button"
+          (click)="back.emit()"
+          [disabled]="submitting()"
+          class="press inline-flex min-h-[52px] items-center justify-center rounded-full bg-surface px-5
+                 text-base font-semibold text-fg focus:outline-none focus-visible:ring-2
+                 focus-visible:ring-primary-500 disabled:opacity-60"
+        >
+          Voltar
+        </button>
+      }
+      <button
+        type="button"
+        data-testid="owner-terms-accept"
+        (click)="accept.emit()"
+        [disabled]="submitting()"
+        [attr.aria-busy]="submitting() ? 'true' : null"
+        class="press inline-flex min-h-[52px] flex-1 items-center justify-center rounded-full bg-primary-500
+               px-5 text-base font-semibold text-white hover:bg-primary-600 focus:outline-none
+               focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2
+               focus-visible:ring-offset-canvas disabled:cursor-wait disabled:opacity-60"
+      >
+        {{ submitting() ? 'Salvando…' : 'Aceitar e continuar' }}
+      </button>
+    </div>
+  </section>
+</main>

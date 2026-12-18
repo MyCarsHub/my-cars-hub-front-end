@@ -8,6 +8,7 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerStatementEmailService } from '../../services/owner-statement-email.service';
 import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
+import { OwnerAccessService } from '../../services/owner-access.service';
 import { OwnersService } from '../../services/owners.service';
 import { OwnerDetail as Detail } from '../../types/owner.types';
 import { PeriodOwnerRow } from '../../types/owner-period.types';
@@ -36,8 +37,22 @@ const DETAIL: Detail = {
     complete: true,
   },
   vehicles: [
-    { id: 'v1', plate: 'RTA4E12', brand: 'Chevrolet', model: 'Onix', yearModel: 2022, status: 'RENTED' },
-    { id: 'v2', plate: 'QWE1A23', brand: 'Fiat', model: 'Argo', yearModel: 2021, status: 'AVAILABLE' },
+    {
+      id: 'v1',
+      plate: 'RTA4E12',
+      brand: 'Chevrolet',
+      model: 'Onix',
+      yearModel: 2022,
+      status: 'RENTED',
+    },
+    {
+      id: 'v2',
+      plate: 'QWE1A23',
+      brand: 'Fiat',
+      model: 'Argo',
+      yearModel: 2021,
+      status: 'AVAILABLE',
+    },
   ],
 };
 
@@ -60,7 +75,11 @@ const HISTORY: PeriodOwnerRow[] = [
 describe('OwnerDetail', () => {
   let remove: ReturnType<typeof vi.fn>;
 
-  function setup(detail: Detail = DETAIL) {
+  function setup(
+    detail: Detail = DETAIL,
+    query: Record<string, string> = {},
+    access: Record<string, unknown> = { state: 'NONE' },
+  ) {
     TestBed.resetTestingModule();
     remove = vi.fn().mockReturnValue(of(void 0));
     TestBed.configureTestingModule({
@@ -69,7 +88,16 @@ describe('OwnerDetail', () => {
         provideRouter([]),
         provideNoopAnimations(),
         ApiErrorService,
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'o1' }) } } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              paramMap: convertToParamMap({ id: 'o1' }),
+              queryParamMap: convertToParamMap(query),
+            },
+          },
+        },
+        { provide: OwnerAccessService, useValue: { status: () => of(access) } },
         {
           provide: OwnersService,
           useValue: { get: () => of(detail), remove },
@@ -88,6 +116,7 @@ describe('OwnerDetail', () => {
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(OwnerDetail);
     fixture.detectChanges();
+    TestBed.tick();
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
   const text = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -115,7 +144,10 @@ describe('OwnerDetail', () => {
     const card = el.querySelector('[data-kpi="month"]') as HTMLElement;
     expect(card.getAttribute('role')).toBe('link');
     card.click();
-    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/proprietarios', 'o1', 'repasse'], expect.anything());
+    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(
+      ['/proprietarios', 'o1', 'repasse'],
+      expect.anything(),
+    );
   });
 
   it('mostra os dados mascarados e os carros', () => {
@@ -141,4 +173,35 @@ describe('OwnerDetail', () => {
     const { el } = setup();
     expect(el.querySelector('[data-owner-statement-email]')).not.toBeNull();
   });
+  it('?convidar=1: o cartão de acesso mostra o caminho para Membros e a URL perde o parâmetro', () => {
+    const { el } = setup(DETAIL, { convidar: '1' });
+    expect(el.querySelector('[data-owner-access-invite]')?.textContent).toContain(
+      'Convidar em Membros',
+    );
+    expect(el.querySelector('[data-owner-access-form]')).toBeNull();
+    const route = TestBed.inject(ActivatedRoute);
+    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith([], {
+      relativeTo: route,
+      queryParams: { convidar: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  });
+
+  it('sem o parâmetro, a URL não muda', () => {
+    setup();
+    expect(TestBed.inject(Router).navigate).not.toHaveBeenCalled();
+  });
+
+  it.each(['INVITED', 'ACTIVE'])(
+    '?convidar=1 com %s: nenhum formulário no detalhe, e a URL perde o parâmetro',
+    (state) => {
+      const { el } = setup(DETAIL, { convidar: '1' }, { state, email: 'a@x.com' });
+      expect(el.querySelector('form[data-owner-access-form]')).toBeNull();
+      expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({ queryParams: { convidar: null }, replaceUrl: true }),
+      );
+    },
+  );
 });

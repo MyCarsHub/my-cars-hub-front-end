@@ -2,7 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import {
   ActivatedRouteSnapshot,
   CanActivateFn,
+  RedirectFunction,
   Route,
+  Router,
   RouterStateSnapshot,
   UrlTree,
   provideRouter,
@@ -41,7 +43,7 @@ import { DRIVER_PROD_ROUTES } from './driver-nav';
  *
  * ## Cobertura de ancestrais
  *
- * A permissao real de `/configuracoes/convites` e a conjuncao dos guards de
+ * A permissao real de `/configuracoes/membros` e a conjuncao dos guards de
  * papel de TODA a cadeia — o do proprio no e o do pai `/configuracoes`. Um pai
  * OWNER-only com filho OWNER+MANAGER nao da acesso ao gerente, e o nav nao pode
  * prometer que da.
@@ -64,6 +66,17 @@ function collectRoleGuards(list: readonly Route[], prefix: string): GuardAtPath[
       .map((guard) => ({ path: `/${path}`, guard: guard as CanActivateFn }));
     return [...own, ...collectRoleGuards(route.children ?? [], path)];
   });
+}
+
+/** A rota de path absoluto `target` na arvore (paths vazios de agrupamento nao contam). */
+function findRoute(list: readonly Route[], target: string, prefix = ''): Route | undefined {
+  for (const route of list) {
+    const path = [prefix, route.path ?? ''].filter(Boolean).join('/');
+    if (path === target) return route;
+    const inner = findRoute(route.children ?? [], target, path);
+    if (inner) return inner;
+  }
+  return undefined;
 }
 
 /** Casa por fronteira de segmento: `/billing-x` nao esta sob `/billing`. */
@@ -349,16 +362,34 @@ describe('paridade nav x guard de rota', () => {
       expect(guardAllows('/billing', 'DRIVER')).toBe(false);
     });
 
-    it('configuracoes e convites voltaram para o MANAGER', () => {
+    it('configuracoes e membros voltaram para o MANAGER', () => {
       for (const route of [
         '/configuracoes',
         '/configuracoes/integracoes',
         '/configuracoes/contratos',
-        '/configuracoes/convites',
         '/configuracoes/membros',
       ]) {
         expect(guardAllows(route, 'MANAGER'), `guard barrou o MANAGER em ${route}`).toBe(true);
       }
+    });
+
+    /**
+     * A pagina Convites saiu: todo convite mora em Membros. O link antigo nao pode quebrar —
+     * redireciona para Membros com o dialogo "Convidar pessoa" aberto. Um redirect nao tem
+     * guard proprio; quem barra e o `roleGuard` de Membros, provado acima.
+     */
+    it('/configuracoes/convites redireciona para Membros com o convite aberto', () => {
+      const route = findRoute(routes, 'configuracoes/convites');
+      expect(route?.canActivate ?? []).toEqual([]);
+      expect(typeof route?.redirectTo).toBe('function');
+      const redirect = route?.redirectTo as RedirectFunction;
+      const tree = TestBed.runInInjectionContext(() =>
+        redirect({} as Parameters<RedirectFunction>[0]),
+      );
+      expect(tree).toBeInstanceOf(UrlTree);
+      expect(TestBed.inject(Router).serializeUrl(tree as UrlTree)).toBe(
+        '/configuracoes/membros?convidar=pessoa',
+      );
     });
   });
 

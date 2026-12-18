@@ -52,7 +52,8 @@ export class NoteListState {
     this.items.update((list) => [note, ...list.filter((n) => n.id !== note.id)]);
   }
 
-  private setBusy(id: string, on: boolean): void {
+  /** Ação em voo numa nota (o cartão desabilita o botão). */
+  setBusy(id: string, on: boolean): void {
     this.busy.update((set) => {
       const copy = new Set(set);
       if (on) copy.add(id);

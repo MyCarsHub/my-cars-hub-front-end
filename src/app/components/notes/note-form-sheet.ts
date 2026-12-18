@@ -18,7 +18,6 @@ import { NoteLinksService } from '../../services/note-links.service';
 import { NotesService } from '../../services/notes.service';
 import {
   NOTE_BODY_MAX,
-  NOTE_KIND_LABEL,
   NOTE_LINK_LABEL,
   NOTE_TITLE_MAX,
   NoteDto,
@@ -31,6 +30,7 @@ import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
 import { DateField } from '../core/date-field/date-field';
 import { FilterChipGroup, FilterChipOption } from '../filter-chip-group/filter-chip-group';
 import { SearchSelect } from '../search-select/search-select';
+import { NoteKindPicker } from './note-kind-picker';
 
 /** Vínculo já decidido por quem abriu (painel de um carro, de um motorista...). */
 export interface NoteLinkPreset {
@@ -43,10 +43,6 @@ export interface NoteLinkPreset {
 export const NOTE_STALE_MESSAGE = 'A nota foi alterada por outra pessoa. Recarregue.';
 
 type LinkChoice = NoteLinkType | 'NONE';
-
-const KIND_OPTIONS: readonly FilterChipOption<NoteKind>[] = (['TASK', 'NOTE', 'COMPLAINT'] as const).map(
-  (k) => ({ value: k, label: NOTE_KIND_LABEL[k] }),
-);
 
 const LINK_OPTIONS: readonly FilterChipOption<LinkChoice>[] = [
   { value: 'NONE', label: 'Nenhum' },
@@ -62,21 +58,18 @@ const FIELD =
 
 /**
  * Criar ou editar uma anotação. Folha de baixo no celular, diálogo no computador (o
- * `app-bottom-sheet`). Tipo e vínculo em chips, como os filtros; o dia já vem com o dia
- * escolhido no calendário. Na edição manda o `modifiedAt` carregado: se outra pessoa salvou
+ * `app-bottom-sheet`). Vínculo em chips, como os filtros; o dia já vem com o dia
+ * escolhido no calendário. O tipo vem pintado na cor do cartão (canvas AnotFolha). Na edição manda o `modifiedAt` carregado: se outra pessoa salvou
  * antes, o servidor responde 409 e a folha pede para recarregar em vez de sobrescrever.
  */
 @Component({
   selector: 'app-note-form-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, BottomSheet, DateField, FilterChipGroup, SearchSelect, AlertBanner],
+  imports: [ReactiveFormsModule, BottomSheet, DateField, FilterChipGroup, SearchSelect, AlertBanner, NoteKindPicker],
   template: `
     <app-bottom-sheet [title]="heading()" [busy]="saving()" [quietScroll]="true" (closed)="closed.emit()">
       <form id="note-form" class="flex flex-col gap-5" (submit)="onSubmit($event)" data-note-form>
-        <fieldset class="flex flex-col gap-2">
-          <legend class="text-sm font-medium text-fg-muted mb-2">Tipo</legend>
-          <app-filter-chip-group ariaLabel="Tipo" [options]="kindOptions" [value]="kind()" (selectionChange)="kind.set($event)" />
-        </fieldset>
+        <app-note-kind-picker [value]="kind()" (valueChange)="kind.set($event)" />
 
         <label class="flex flex-col gap-1.5">
           <span class="text-sm font-medium text-fg-muted">Título</span>
@@ -158,6 +151,17 @@ const FIELD =
       </form>
 
       <div sheetFooter class="flex flex-col-reverse lg:flex-row gap-3 lg:justify-end">
+        @if (canResolve()) {
+          <button type="button" data-note-form-resolve
+                  class="press lg:mr-auto inline-flex items-center justify-center gap-2 min-h-12 px-5 rounded-xl bg-surface-strong text-fg font-semibold
+                         focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                  [disabled]="saving()"
+                  (click)="askResolve()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 10-10" /></svg>
+            Concluir
+          </button>
+        }
         <button type="button" class="press min-h-12 px-5 rounded-xl text-fg-soft font-semibold hover:text-fg
                                      focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
                 (click)="sheet().requestClose()">Cancelar</button>
@@ -188,9 +192,10 @@ export class NoteFormSheet implements OnInit {
   readonly closed = output<void>();
   /** 409: a tela recarrega a lista e fecha a folha. */
   readonly reload = output<void>();
+  /** "Concluir" da edição: a tela fecha esta folha e abre a da conclusão. */
+  readonly resolve = output<NoteDto>();
 
   protected readonly sheet = viewChild.required(BottomSheet);
-  protected readonly kindOptions = KIND_OPTIONS;
   protected readonly linkOptions = LINK_OPTIONS;
   protected readonly fieldClass = FIELD;
   protected readonly titleMax = NOTE_TITLE_MAX;
@@ -215,6 +220,8 @@ export class NoteFormSheet implements OnInit {
   protected readonly stale = signal(false);
 
   protected readonly isEdit = computed(() => this.note() !== null);
+  /** Só na edição de uma nota pendente, e só se a tela ouvir o pedido. */
+  readonly canResolve = input(false);
   protected readonly heading = computed(() => (this.isEdit() ? 'Editar anotação' : 'Nova anotação'));
   protected readonly placeholder = computed(() =>
     this.kind() === 'COMPLAINT' ? 'Ex.: Cliente reclamou do ar-condicionado' : 'Ex.: Levar o carro para alinhar',
@@ -243,6 +250,11 @@ export class NoteFormSheet implements OnInit {
       this.kind.set(this.defaultKind());
       this.dueDate.set(this.defaultDate());
     }
+  }
+
+  protected askResolve(): void {
+    const n = this.note();
+    if (n) this.resolve.emit(n);
   }
 
   protected linkWord(type: LinkChoice): string {

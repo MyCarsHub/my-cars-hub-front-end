@@ -4,8 +4,18 @@ export type NoteKind = 'NOTE' | 'TASK' | 'COMPLAINT';
 export type NoteStatus = 'OPEN' | 'DONE';
 export type NoteLinkType = 'VEHICLE' | 'RENTAL' | 'INSPECTION' | 'DRIVER' | 'OWNER';
 export type NoteDateField = 'DUE' | 'CREATED';
-export type NoteEventType = 'CREATED' | 'EDITED' | 'STATUS_CHANGED' | 'ARCHIVED';
-export type NoteField = 'TITLE' | 'BODY' | 'KIND' | 'DUE_DATE' | 'LINK' | 'STATUS';
+export type NoteEventType =
+  | 'CREATED'
+  | 'EDITED'
+  | 'STATUS_CHANGED'
+  | 'ARCHIVED'
+  | 'UNARCHIVED'
+  | 'RESOLVED'
+  | 'REOPENED'
+  | 'PRIORITY_CHANGED';
+export type NoteField = 'TITLE' | 'BODY' | 'KIND' | 'DUE_DATE' | 'LINK' | 'STATUS' | 'RESOLUTION' | 'PRIORITY';
+/** Um nível alto basta: `HIGH` sobe para o grupo "Prioridade" da lista. */
+export type NotePriority = 'NORMAL' | 'HIGH';
 
 export interface NoteDto {
   readonly id: string;
@@ -25,6 +35,23 @@ export interface NoteDto {
   readonly modifiedAt: string | null;
   readonly doneAt: string | null;
   readonly doneByUserId: string | null;
+  /** Conclusão escrita ao resolver; some ao reabrir (fica no histórico). Opcional: resposta antiga. */
+  readonly resolution?: string | null;
+  readonly resolvedAt?: string | null;
+  readonly resolvedByUserId?: string | null;
+  readonly resolvedByName?: string | null;
+  /** Só nas arquivadas (`?archived=true`). */
+  readonly archivedAt?: string | null;
+  readonly priority?: NotePriority;
+  /** Rank da ordem manual: a lista já vem ordenada; serve só para arrastar. */
+  readonly position?: number;
+}
+
+/** Corpo do `POST /{id}/move`: `beforeId` fica logo ACIMA, `afterId` logo ABAIXO. */
+export interface NoteMoveRequest {
+  readonly beforeId: string | null;
+  readonly afterId: string | null;
+  readonly priority?: NotePriority | null;
 }
 
 export interface NoteEventDto {
@@ -66,6 +93,8 @@ export interface NoteFilters {
   readonly linkType?: NoteLinkType | null;
   readonly linkId?: string | null;
   readonly q?: string | null;
+  /** `true` lista só as arquivadas. */
+  readonly archived?: boolean;
   readonly page?: number;
   readonly size?: number;
 }
@@ -75,6 +104,7 @@ export const NOTE_PAGE_MAX = 100;
 export const NOTE_SEARCH_MAX = 120;
 export const NOTE_TITLE_MAX = 200;
 export const NOTE_BODY_MAX = 10000;
+export const NOTE_CONCLUSION_MAX = 2000;
 
 export const NOTE_KIND_LABEL: Record<NoteKind, string> = {
   NOTE: 'Anotação',
@@ -102,4 +132,13 @@ export const NOTE_LINK_ROUTE: Record<NoteLinkType, string> = {
 /** Só tarefa e reclamação ficam "feitas"; anotação é registro. */
 export function isCheckable(kind: NoteKind): boolean {
   return kind === 'TASK' || kind === 'COMPLAINT';
+}
+
+/** Resolvida = feita com a conclusão escrita (o filtro `status=DONE` do servidor). */
+export function isResolved(note: NoteDto): boolean {
+  return note.status === 'DONE' && !!note.resolution;
+}
+
+export function isHigh(note: NoteDto): boolean {
+  return note.priority === 'HIGH';
 }

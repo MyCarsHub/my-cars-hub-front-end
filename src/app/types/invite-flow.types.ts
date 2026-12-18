@@ -50,6 +50,11 @@ export interface InviteValidateResponse {
   /** Not in the backend contract; the "Convidado por" row renders only when it shows up. */
   inviterName?: string;
   /**
+   * The invited role's code (`VEHICLE_OWNER`, `MANAGER`, `DRIVER`…). Newer than the rest of the
+   * contract: an older backend leaves it out, and a missing value reads as "not an owner".
+   */
+  roleCode?: string;
+  /**
    * Owner invite of a company added through "Adicionar locadora"; absent otherwise. Such an
    * invite is never accepted by CPF (`/accept` answers 409 `INVITE_CPF_NOT_ON_FILE`): the owner
    * signs in with Google and accepts with `accept-as-member`.

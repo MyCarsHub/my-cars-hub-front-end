@@ -51,6 +51,7 @@ const FIELD_WORD: Record<string, string> = {
   DUE_DATE: 'o dia',
   LINK: 'o vínculo',
   STATUS: 'o status',
+  PRIORITY: 'a prioridade',
 };
 
 export interface TimelineItem {
@@ -62,7 +63,11 @@ export interface TimelineItem {
   /** Antes → depois de uma edição; `null` quando não se aplica. */
   readonly from: string | null;
   readonly to: string | null;
-  readonly tone: 'create' | 'done' | 'edit' | 'archive';
+  /** Texto citado embaixo (a conclusão ao resolver, a que saiu ao reabrir); `null` sem citação. */
+  readonly quote: string | null;
+  /** "Como foi resolvido" / "Conclusão anterior". */
+  readonly quoteLabel: string | null;
+  readonly tone: 'create' | 'done' | 'edit' | 'archive' | 'reopen';
 }
 
 type LabelOf = (type: NoteLinkType, id: string | null) => string;
@@ -76,6 +81,8 @@ function valueText(field: string | null, value: string | null, labelOf: LabelOf)
       return dayLabel(value);
     case 'STATUS':
       return value === 'DONE' ? 'Feita' : 'Pendente';
+    case 'PRIORITY':
+      return value === 'HIGH' ? 'Alta' : 'Normal';
     case 'LINK': {
       const link = parseLinkValue(value);
       return link ? `${NOTE_LINK_LABEL[link.type]} ${labelOf(link.type, link.id)}`.trim() : value;
@@ -89,12 +96,30 @@ function valueText(field: string | null, value: string | null, labelOf: LabelOf)
 export function timelineItem(event: NoteEventDto, labelOf: LabelOf): TimelineItem {
   const who = firstName(event.actorName) || 'Alguém';
   const when = formatDayMonthTime(parseServerTime(event.createdAt));
-  const base = { id: event.id, when, from: null, to: null };
+  const base = { id: event.id, when, from: null, to: null, quote: null, quoteLabel: null };
   switch (event.eventType) {
     case 'CREATED':
       return { ...base, text: `${who} criou a nota`, tone: 'create' };
     case 'ARCHIVED':
-      return { ...base, text: `${who} excluiu a nota`, tone: 'archive' };
+      return { ...base, text: `${who} arquivou a nota`, tone: 'archive' };
+    case 'UNARCHIVED':
+      return { ...base, text: `${who} desarquivou a nota`, tone: 'reopen' };
+    case 'RESOLVED':
+      return { ...base, text: `${who} concluiu a nota`, quote: event.newValue, quoteLabel: 'Como foi resolvido', tone: 'done' };
+    case 'REOPENED':
+      return {
+        ...base,
+        text: `${who} reabriu a nota`,
+        quote: event.oldValue || null,
+        quoteLabel: event.oldValue ? 'Conclusão anterior' : null,
+        tone: 'reopen',
+      };
+    case 'PRIORITY_CHANGED':
+      return {
+        ...base,
+        text: event.newValue === 'HIGH' ? `${who} priorizou a nota` : `${who} tirou a prioridade`,
+        tone: 'edit',
+      };
     case 'STATUS_CHANGED': {
       const done = event.newValue === 'DONE';
       return { ...base, text: `${who} mudou o status para ${done ? 'Feita' : 'Pendente'}`, tone: done ? 'done' : 'edit' };

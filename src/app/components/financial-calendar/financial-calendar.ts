@@ -9,6 +9,8 @@ import {
     signal,
 } from '@angular/core';
 
+import { CalendarNav } from '../calendar-nav/calendar-nav';
+
 /** Whole reais (`R$ 48.200`), the tile format of the canvas; cents live in the day sheet. */
 const WHOLE = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0, maximumFractionDigits: 0 });
 const wholeBRL = (cents: number): string => WHOLE.format(Math.round(cents / 100));
@@ -79,7 +81,7 @@ export interface DayCell {
 @Component({
     selector: 'app-financial-calendar',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [NgTemplateOutlet],
+    imports: [NgTemplateOutlet, CalendarNav],
     templateUrl: './financial-calendar.html',
     styles: `
         @media (min-width: 1024px) {
