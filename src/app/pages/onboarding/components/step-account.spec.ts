@@ -472,6 +472,8 @@ describe('StepAccount — busca pública do CNPJ (FIX-0948)', () => {
   let fixture: ComponentFixture<StepAccount>;
   let component: StepAccount;
   let host: HTMLElement;
+  /** Literal on purpose: the spec must also run against the pre-debounce component. */
+  const DEBOUNCE = 300;
   const FOUND: CnpjLookupResponse = {
     found: true,
     legalName: 'LOCADORA SILVA LTDA',
@@ -479,6 +481,9 @@ describe('StepAccount — busca pública do CNPJ (FIX-0948)', () => {
     address: null,
     status: 'ATIVA',
   };
+  const FOUND_B: CnpjLookupResponse = { ...FOUND, legalName: 'OUTRA LOCADORA LTDA' };
+  const CNPJ_A = '12.345.678/0001-95';
+  const CNPJ_B = '11.222.333/0001-81';
 
   function type(value: string): void {
     const input = host.querySelector('#ob-cnpj');
@@ -488,8 +493,17 @@ describe('StepAccount — busca pública do CNPJ (FIX-0948)', () => {
     fixture.detectChanges();
   }
 
+  function settle(ms = DEBOUNCE): void {
+    vi.advanceTimersByTime(ms);
+    fixture.detectChanges();
+  }
+
   function lookupLine(): string {
     return (host.querySelector('#ob-cnpj-lookup')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  }
+
+  function companyName(): string {
+    return component.form.controls.companyName.value;
   }
 
   beforeEach(() => {
@@ -504,7 +518,7 @@ describe('StepAccount — busca pública do CNPJ (FIX-0948)', () => {
     fixture = TestBed.createComponent(StepAccount);
     component = fixture.componentInstance;
     host = fixture.nativeElement;
-    fixture.componentRef.setInput('initialData', VALID_REST);
+    fixture.componentRef.setInput('initialData', { ...VALID_REST, companyName: '' });
     fixture.detectChanges();
     component.form.controls.hasCnpj.setValue(true);
     fixture.detectChanges();
@@ -514,26 +528,38 @@ describe('StepAccount — busca pública do CNPJ (FIX-0948)', () => {
     vi.useRealTimers();
   });
 
-  it('busca sozinha ao digitar o 14º caractere e preenche o nome com a dica', () => {
+  it('espera o usuário parar de digitar e então preenche o nome vazio, com a dica', () => {
     lookupCnpj.mockImplementation(() => of(FOUND));
 
     type('12.345.678/0001-9');
+    type(CNPJ_A);
+    settle(DEBOUNCE - 1);
     expect(lookupCnpj).not.toHaveBeenCalled();
 
-    type('12.345.678/0001-95');
-
+    settle(1);
     expect(lookupCnpj).toHaveBeenCalledTimes(1);
     expect(lookupCnpj).toHaveBeenCalledWith('12345678000195');
-    expect(component.form.controls.companyName.value).toBe('LOCADORA SILVA LTDA');
+    expect(companyName()).toBe('LOCADORA SILVA LTDA');
     expect(lookupLine()).toBe('Achamos: LOCADORA SILVA LTDA, ativa.');
     expect(host.querySelector('#ob-company-name-cnpj')?.textContent?.trim()).toBe('Preenchido pelo CNPJ');
+  });
+
+  it('dois CNPJs válidos seguidos dentro da espera viram UMA busca, a do último', () => {
+    type(CNPJ_A);
+    settle(100);
+    type(CNPJ_B);
+    settle();
+
+    expect(lookupCnpj).toHaveBeenCalledTimes(1);
+    expect(lookupCnpj).toHaveBeenCalledWith('11222333000181');
   });
 
   it('mostra "Buscando o CNPJ…" enquanto a busca roda', () => {
     const pending = new Subject<CnpjLookupResponse>();
     lookupCnpj.mockImplementation(() => pending.asObservable());
 
-    type('12.345.678/0001-95');
+    type(CNPJ_A);
+    settle();
     expect(lookupLine()).toBe('Buscando o CNPJ…');
 
     pending.next(FOUND);
@@ -541,33 +567,98 @@ describe('StepAccount — busca pública do CNPJ (FIX-0948)', () => {
     expect(lookupLine()).toContain('Achamos:');
   });
 
-  it('o nome preenchido continua editável e a dica some quando o usuário muda', () => {
+  it('nunca sobrescreve o nome que o usuário já digitou', () => {
     lookupCnpj.mockImplementation(() => of(FOUND));
-    type('12.345.678/0001-95');
-
     component.form.controls.companyName.setValue('Locadora do Zé');
+
+    type(CNPJ_A);
+    settle();
+
+    expect(companyName()).toBe('Locadora do Zé');
+    expect(lookupLine()).toBe('Achamos: LOCADORA SILVA LTDA, ativa.');
+    expect(host.querySelector('#ob-company-name-cnpj')).toBeNull();
+  });
+
+  it('continua editável: depois de corrigir o nome, uma nova busca não o desfaz', () => {
+    lookupCnpj.mockImplementation((cnpj: string) => of(cnpj === '12345678000195' ? FOUND : FOUND_B));
+    type(CNPJ_A);
+    settle();
+    expect(companyName()).toBe('LOCADORA SILVA LTDA');
+
+    component.form.controls.companyName.setValue('Silva Locações');
+    type(CNPJ_B);
+    settle();
+
+    expect(lookupCnpj).toHaveBeenCalledTimes(2);
+    expect(companyName()).toBe('Silva Locações');
+  });
+
+  it('o preenchimento anterior é trocado quando o usuário não mexeu no nome', () => {
+    lookupCnpj.mockImplementation((cnpj: string) => of(cnpj === '12345678000195' ? FOUND : FOUND_B));
+    type(CNPJ_A);
+    settle();
+    type(CNPJ_B);
+    settle();
+
+    expect(companyName()).toBe('OUTRA LOCADORA LTDA');
+  });
+
+  it('resposta A chegando depois de B: B vence, A é cancelada e ignorada', () => {
+    const pendingA = new Subject<CnpjLookupResponse>();
+    const pendingB = new Subject<CnpjLookupResponse>();
+    lookupCnpj.mockImplementation((cnpj: string) =>
+      (cnpj === '12345678000195' ? pendingA : pendingB).asObservable(),
+    );
+
+    type(CNPJ_A);
+    settle();
+    type(CNPJ_B);
+    settle();
+    expect(pendingA.observed).toBe(false);
+
+    pendingB.next(FOUND_B);
+    pendingA.next(FOUND);
     fixture.detectChanges();
 
-    expect(component.form.controls.companyName.value).toBe('Locadora do Zé');
-    expect(host.querySelector('#ob-company-name-cnpj')).toBeNull();
+    expect(companyName()).toBe('OUTRA LOCADORA LTDA');
+    expect(lookupLine()).toBe('Achamos: OUTRA LOCADORA LTDA, ativa.');
+  });
+
+  it('desligar "possui CNPJ" no meio da busca cancela e nada é escrito', () => {
+    const pending = new Subject<CnpjLookupResponse>();
+    lookupCnpj.mockImplementation(() => pending.asObservable());
+    type(CNPJ_A);
+    settle();
+    expect(pending.observed).toBe(true);
+
+    component.form.controls.hasCnpj.setValue(false);
+    settle(0);
+    pending.next(FOUND);
+    fixture.detectChanges();
+
+    expect(pending.observed).toBe(false);
+    expect(companyName()).toBe('');
   });
 
   it('quando não acha (ou a busca falha) só avisa em cinza e não mexe no nome', () => {
     component.form.controls.companyName.setValue('Minha Locadora');
-    type('12.345.678/0001-95');
-    fixture.detectChanges();
+    type(CNPJ_A);
+    settle();
 
-    expect(component.form.controls.companyName.value).toBe('Minha Locadora');
+    expect(companyName()).toBe('Minha Locadora');
     expect(lookupLine()).toBe('Não achamos este CNPJ. Preencha o nome da empresa acima.');
     expect(host.querySelector('#ob-cnpj-lookup')?.className).not.toMatch(/red|danger/);
   });
 
   it('não chama a busca com dígito verificador errado nem repete o mesmo CNPJ', () => {
     type('12.345.678/0001-96');
+    settle();
     expect(lookupCnpj).not.toHaveBeenCalled();
 
-    type('12.345.678/0001-95');
-    type('12.345.678/0001-95');
+    type(CNPJ_A);
+    settle();
+    type(CNPJ_A);
+    settle();
     expect(lookupCnpj).toHaveBeenCalledTimes(1);
   });
 });
