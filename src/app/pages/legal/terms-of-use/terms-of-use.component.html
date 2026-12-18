@@ -70,9 +70,10 @@
             O MyCarsHub é uma <strong>plataforma SaaS de gestão para locadoras de
             veículos</strong>. Reúne, em um único ambiente, o gerenciamento de contratos
             de aluguel, cobranças recorrentes, motoristas, vistorias com roteiro de fotos por
-            tipo de veículo (carro e moto), financiamentos de veículos, controle de multas
-            (inclusive a busca automática de multas, quando ativada) e cadastro de
-            proprietários de veículos.
+            tipo de veículo (carro e moto), conferência dos itens do veículo, notas do dia a
+            dia, financiamentos de veículos, controle de multas (inclusive a busca automática
+            de multas, um serviço pago opcional) e cadastro de proprietários de veículos, com
+            uma área só de consulta para o proprietário.
           </p>
           <p>
             O serviço é entregue via web (SPA no navegador). As cobranças da locadora aos
@@ -121,6 +122,22 @@
             por Pix. A renovação é
             <strong>automática</strong> ao fim de cada período, exceto se cancelada antes
             da data de renovação.
+          </p>
+          <p>
+            <strong>Busca de multas.</strong> A busca automática de multas é um serviço à
+            parte, que a locadora contrata se quiser. Ela é <strong>paga por veículo</strong>:
+            cada consulta que de fato roda é cobrada pelo veículo consultado. Não há consulta
+            grátis: o serviço é <strong>não incluso no teste</strong> grátis nem no preço do
+            plano, e só fica disponível com uma assinatura mensal ativa e em dia.
+          </p>
+          <p>
+            O preço de cada consulta é o custo das fontes que responderam mais uma margem,
+            nunca acima do preço cheio por consulta, e aparece no app antes de você contratar.
+            Consulta em que nenhuma fonte respondeu não é cobrada, e carro sem RENAVAM
+            cadastrado não é consultado. Uma mudança de preço vale a partir do mês seguinte, e o
+            que já foi cobrado não muda. As consultas são cobradas na
+            <strong>fatura da assinatura do MyCarsHub</strong>, pelo Stripe, e nunca na conta
+            Asaas da locadora.
           </p>
           <p>
             Você pode <strong>cancelar a assinatura a qualquer momento, sem multa</strong>.
@@ -179,6 +196,27 @@
             essa pessoa</strong> (ou ter outra base legal da LGPD) e informá-la sobre o uso
             desses dados. Nesses dados a locadora é a controladora e o MyCarsHub atua como
             operador, tratando-os só para prestar o serviço.
+          </p>
+          <p>
+            <strong>Multas repassadas ao motorista.</strong> Uma multa fica ligada ao aluguel, e
+            ao motorista, que estava com o carro na data da infração. A locadora pode cobrar
+            essa multa do motorista por Pix, pela conta Asaas da própria locadora. A decisão de
+            repassar a multa e a cobrança são da locadora, que é a controladora desses dados.
+          </p>
+          <p>
+            <strong>Proprietários de veículos.</strong> A locadora pode convidar o proprietário
+            para uma área <strong>só de consulta</strong>, onde ele entra com o CPF mais um
+            código enviado por e-mail, ou com a conta Google, e vê os carros dele, as multas
+            desses carros, os repasses e o nome do motorista. O repasse no MyCarsHub é
+            <strong>só um registro</strong>: o dinheiro do proprietário nunca passa pelo
+            MyCarsHub, e quem paga o proprietário é a locadora. O extrato por e-mail leva só a
+            chave Pix mascarada, sem o CPF. Nesses dados a locadora é a controladora e o
+            MyCarsHub é o operador.
+          </p>
+          <p>
+            <strong>Inventário e notas.</strong> As conferências dos itens do veículo (com fotos,
+            quando a locadora tira) e as notas do dia a dia são dados que a locadora registra,
+            e a locadora responde pelo que registra.
           </p>
         </section>
 
@@ -251,6 +289,12 @@
             <strong>material</strong> — impactar preços, direitos ou obrigações
             relevantes — <strong>avisaremos por e-mail ou por vídeo de anúncio no Instagram
             da MyCarsHub com pelo menos 30 dias de antecedência</strong>.
+          </p>
+          <p>
+            Serviços opcionais novos, que você contrata por escolha própria com o preço mostrado
+            antes de ativar (como a busca de multas), valem a partir da ativação e não dependem
+            desse aviso. O preço da busca de multas segue a regra da seção 4: uma mudança vale a
+            partir do mês seguinte, aparece no app antes, e o que já foi cobrado não muda.
           </p>
           <p>
             Se você continuar a usar o MyCarsHub após a entrada em vigor da nova versão,
@@ -341,9 +385,10 @@
             MyCarsHub is a <strong>SaaS management platform for vehicle rental
             companies</strong>. It brings together, in a single environment, rental
             contract management, recurring billing, drivers, vehicle inspections with a
-            photo set per vehicle type (car and motorcycle), vehicle financing, traffic-fine
-            management (including the automatic traffic-fine lookup, when turned on) and
-            vehicle owner records.
+            photo set per vehicle type (car and motorcycle), vehicle item checks, day-to-day
+            notes, vehicle financing, traffic-fine management (including the automatic
+            traffic-fine lookup, an optional paid service) and vehicle owner records, with a
+            read-only area for the owner.
           </p>
           <p>
             The service is delivered via the web (SPA in the browser). The rental company's
@@ -392,6 +437,23 @@
             <strong>Stripe</strong>; an open invoice can also be paid by Pix. Renewal is
             <strong>automatic</strong> at the end of each period, unless cancelled before
             the renewal date.
+          </p>
+          <p>
+            <strong>Traffic-fine lookup.</strong> The automatic traffic-fine lookup is a separate
+            service that the rental company takes on only if it wants to. It is
+            <strong>paid per vehicle</strong>: each lookup that actually runs is billed for the
+            vehicle looked up. There is no free lookup: the service is <strong>not included in
+            the trial</strong> or in the plan price, and it is only available with an active,
+            up-to-date monthly subscription.
+          </p>
+          <p>
+            The price of each lookup is the cost of the sources that answered plus a margin,
+            never above the full price per lookup, and it is shown in the app before you take
+            the service on. A lookup in which no source answered is not billed, and a car
+            without a RENAVAM on file is not looked up. A price change applies from the next
+            month, and what was already billed does not change. Lookups are billed on the
+            <strong>MyCarsHub subscription invoice</strong>, through Stripe, and never on the
+            rental company's Asaas account.
           </p>
           <p>
             You can <strong>cancel your subscription at any time, without penalty</strong>.
@@ -449,6 +511,28 @@
             person</strong> (or have another LGPD legal basis) and that you will inform them of
             how the data is used. For this data the rental company is the controller and
             MyCarsHub acts as processor, processing it only to provide the service.
+          </p>
+          <p>
+            <strong>Fines passed on to the driver.</strong> A fine is linked to the rental, and to
+            the driver, that had the car on the infraction date. The rental company can charge
+            that fine to the driver by Pix, through the rental company's own Asaas account. The
+            decision to pass the fine on and the charge belong to the rental company, which is
+            the controller of this data.
+          </p>
+          <p>
+            <strong>Vehicle owners.</strong> The rental company can invite the owner to a
+            <strong>read-only</strong> area, where they sign in with their CPF plus a code sent
+            by email, or with their Google account, and see their cars, the fines on those cars,
+            their payouts and the driver's name. A payout in MyCarsHub is
+            <strong>only a record</strong>: the owner's money never passes through MyCarsHub, and
+            the rental company is the one that pays the owner. The statement email carries only
+            the masked Pix key, without the CPF. For this data the rental company is the
+            controller and MyCarsHub is the processor.
+          </p>
+          <p>
+            <strong>Inventory and notes.</strong> Vehicle item checks (with photos, when the
+            rental company takes them) and day-to-day notes are data the rental company records,
+            and the rental company is responsible for what it records.
           </p>
         </section>
 
@@ -519,6 +603,13 @@
             <strong>material</strong> — affecting prices, rights or relevant obligations —
             we will <strong>notify you by email or by an announcement video on the MyCarsHub
             Instagram at least 30 days in advance</strong>.
+          </p>
+          <p>
+            New optional services, which you choose to take on with the price shown before you
+            turn them on (such as the traffic-fine lookup), apply from activation and do not
+            depend on that notice. The traffic-fine lookup price follows the rule in section 4:
+            a change applies from the next month, is shown in the app first, and what was
+            already billed does not change.
           </p>
           <p>
             If you continue to use MyCarsHub after the new version takes effect, this is

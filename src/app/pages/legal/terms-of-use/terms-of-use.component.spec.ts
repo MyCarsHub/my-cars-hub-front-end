@@ -53,7 +53,7 @@ describe('TermsOfUseComponent — canais de aviso', () => {
   });
 
   it('data de última atualização reflete a revisão', async () => {
-    expect(await visit('pt')).toContain('Última atualização: 2026-12-12');
+    expect(await visit('pt')).toContain('Última atualização: 2026-12-18');
   });
 
   it('PT: vistoria sem contagem vencida, busca de multas e dados de terceiros', async () => {
@@ -69,5 +69,50 @@ describe('TermsOfUseComponent — canais de aviso', () => {
     expect(text).not.toContain('14-angle');
     expect(text).toContain('automatic traffic-fine lookup');
     expect(text).toContain('you declare that you are authorised by that person');
+  });
+  it('PT: busca de multas paga por veículo, fora do teste, na fatura da assinatura', async () => {
+    const text = await visit('pt');
+    expect(text).toContain('Ela é paga por veículo');
+    expect(text).toContain('não incluso no teste');
+    expect(text).toContain('Não há consulta grátis');
+    expect(text).not.toContain('Todos os planos incluem a busca automática de multas');
+    expect(text).toContain('custo das fontes que responderam mais uma margem');
+    expect(text).toContain('aparece no app antes de você contratar');
+    expect(text).toContain('carro sem RENAVAM cadastrado não é consultado');
+    expect(text).toContain('Uma mudança de preço vale a partir do mês seguinte');
+    expect(text).toContain('o que já foi cobrado não muda');
+    expect(text).toContain('fatura da assinatura do MyCarsHub');
+    // Sem preço no texto e sem o nome do provedor: os dois ficam no app e na Política.
+    expect(text).not.toContain('R$');
+    expect(text).not.toContain('Direct Data');
+  });
+
+  it('PT: multa ao motorista, proprietários e serviço opcional sem o aviso de 30 dias', async () => {
+    const text = await visit('pt');
+    expect(text).toContain('estava com o carro na data da infração');
+    expect(text).toContain('por Pix, pela conta Asaas da própria locadora');
+    expect(text).toContain('com o CPF mais um código enviado por e-mail, ou com a conta Google');
+    expect(text).toContain('O repasse no MyCarsHub é só um registro');
+    expect(text).toContain('chave Pix mascarada, sem o CPF');
+    expect(text).toContain('Inventário e notas.');
+    expect(text).toContain(
+      'Serviços opcionais novos, que você contrata por escolha própria com o preço mostrado antes de ativar (como a busca de multas), valem a partir da ativação e não dependem desse aviso.',
+    );
+  });
+
+  it('EN: the same fines, owner and notice clauses', async () => {
+    const text = await visit('en');
+    expect(text).toContain('Last updated: 2026-12-18');
+    expect(text).toContain('It is paid per vehicle');
+    expect(text).toContain('not included in the trial');
+    expect(text).toContain('the cost of the sources that answered plus a margin');
+    expect(text).toContain('A price change applies from the next month');
+    expect(text).toContain('MyCarsHub subscription invoice');
+    expect(text).not.toContain('R$');
+    expect(text).not.toContain('Direct Data');
+    expect(text).toContain('had the car on the infraction date');
+    expect(text).toContain('A payout in MyCarsHub is only a record');
+    expect(text).toContain('the masked Pix key, without the CPF');
+    expect(text).toContain('New optional services');
   });
 });
