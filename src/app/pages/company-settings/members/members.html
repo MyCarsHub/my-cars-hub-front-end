@@ -61,8 +61,8 @@
                   type="button"
                   data-invite-open
                   (click)="openInvite()"
-                  class="min-h-[44px] px-5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2
-                         bg-primary-500 text-white hover:bg-primary-600 shadow-sm focus:outline-none
+                  class="press min-h-11 px-5 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-2
+                         bg-primary-500 text-white hover:bg-primary-600 focus:outline-none
                          focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
                 >
                   <app-members-icon name="userPlus" [size]="18" />Convidar pessoa
@@ -151,7 +151,7 @@
             @if (visiblePeople().length === 0) {
               <div
                 data-empty-search
-                class="rounded-xl border border-dashed border-edge-strong p-5 text-center space-y-3"
+                class="enter-up rounded-2xl bg-canvas p-5 text-center space-y-3"
               >
                 <p class="text-sm font-semibold text-fg">Nenhum resultado.</p>
                 <p class="text-sm text-fg-muted">
@@ -197,7 +197,7 @@
             @if (isEmpty()) {
               <div
                 data-empty
-                class="rounded-xl border border-dashed border-edge-strong p-5 text-center space-y-3"
+                class="enter-up rounded-2xl bg-canvas p-5 text-center space-y-3"
               >
                 <span class="inline-flex text-fg-subtle"><app-members-icon name="users" [size]="24" /></span>
                 <p class="text-sm font-semibold text-fg">Só você tem acesso por enquanto.</p>
@@ -230,8 +230,8 @@
     type="button"
     data-invite-open
     (click)="openInvite()"
-    class="min-h-12 w-full sm:w-auto px-5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2
-           bg-primary-500 text-white hover:bg-primary-600 shadow-sm focus:outline-none
+    class="press min-h-12 w-full sm:w-auto px-5 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-2
+           bg-primary-500 text-white hover:bg-primary-600 focus:outline-none
            focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
   >
     <app-members-icon name="userPlus" [size]="18" />Convidar pessoa
@@ -252,6 +252,7 @@
   [open]="inviteOpen()"
   [canInviteManager]="canInviteManager"
   [canInviteOwner]="canManagePeople"
+  [start]="inviteStart()"
   (closed)="closeInvite()"
   (sent)="onInviteSent($event)"
   (resent)="onInviteResent($event)"

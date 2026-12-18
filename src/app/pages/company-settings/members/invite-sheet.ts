@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Subscription } from 'rxjs';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { FieldControl, FormField } from '../../../components/form-field/form-field';
 import { InviteShare } from '../../../components/invite-share/invite-share';
@@ -36,15 +36,16 @@ import {
   maskCpf,
   normalizeCpf,
 } from '../../../utils/document-mask';
-import { navigateToOwnerInvite } from '../../../utils/owner-access-view';
 import { applyMaskedPhoneInput, normalizePhone } from '../../../utils/phone-mask';
 import { companyRoleLabel } from '../../../utils/role-labels';
 import { cpfValidator } from '../../../utils/validators/cpf.validator';
 import { InvitableDrivers } from './invitable-drivers';
+import { InviteRoleOption } from './invite-role-option';
 import { MembersIcon } from './members-icon';
 import { MembersSheet } from './members-sheet';
+import { OwnerInviteForm } from './owner-invite-form';
 
-/** Same pattern as the onboarding and the /convites form: DDD + number, masked or not. */
+/** Same pattern as the onboarding: DDD + number, masked or not. */
 const PHONE_PATTERN = /^\(?\d{2}\)?\s?9?\d{4}-?\d{4}$|^\d{10,11}$/;
 const CREATE_FALLBACK = 'Não foi possível enviar o convite.';
 const INVITABLE_LOAD_FALLBACK = 'Não foi possível carregar os motoristas agora.';
@@ -52,7 +53,10 @@ const INVITABLE_LOAD_FALLBACK = 'Não foi possível carregar os motoristas agora
 /** Where a NEW driver is invited: the driver registration sends the invite on save. */
 export const DRIVER_CREATE_ROUTE = '/motoristas/novo';
 
-type Step = 'role' | 'manager' | 'owner' | 'sent';
+type Step = 'role' | 'manager' | 'owner' | 'ownerEmail' | 'sent';
+
+/** Where the dialog opens from a link: the access levels, or the owner (picked or to pick). */
+export type InviteStart = { step: 'role' } | { step: 'owner'; ownerId: string | null };
 
 /**
  * What the "sent" step shows. Lives in this component only, and only until the sheet
@@ -79,8 +83,10 @@ interface SentInvite {
  * hold the same invite power. Without it only Motorista is offered (defensive: the page
  * never passes `false` to a role that can open it).
  *
- * The submit calls the EXISTING `POST /invites` with exactly the payload the /convites form
- * sends for a manager: trimmed e-mail and name, CPF and phone as digits.
+ * The manager submit calls the EXISTING `POST /invites`: trimmed e-mail and name, CPF and
+ * phone as digits. Proprietário picks the owner, then asks for the e-mail and sends it HERE
+ * (`app-owner-invite-form`, `POST /owners/{id}/access/invite`): every invite, of every role,
+ * is sent and tracked in Members.
  *
  * Without `acceptUrl` in the answer (an older backend) the sheet behaves as it always did:
  * it reports `sent` and asks to be closed. With it, the sheet STAYS OPEN on the "sent" step
@@ -97,76 +103,31 @@ interface SentInvite {
     FieldControl,
     InviteShare,
     InvitableDrivers,
+    InviteRoleOption,
     MembersIcon,
     MembersSheet,
     OwnerInvitePicker,
+    OwnerInviteForm,
   ],
   template: `
     <app-members-sheet
       [open]="open()"
       [title]="sheetTitle()"
       [subtitle]="sheetSubtitle()"
-      [showBack]="step() === 'manager' || step() === 'owner'"
-      (back)="step.set('role')"
+      [showBack]="step() === 'manager' || step() === 'owner' || step() === 'ownerEmail'"
+      (back)="goBack()"
       (closed)="closed.emit()"
     >
       @if (step() === 'role') {
         <div class="px-4 pb-4 space-y-3" role="group" aria-label="Nível de acesso">
           @if (canInviteManager()) {
-            <button
-              type="button"
-              data-role-option="MANAGER"
-              (click)="chooseManager()"
-              class="w-full text-left flex items-start gap-3 rounded-xl border border-edge bg-surface p-4 min-h-[72px]
-                     hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
-            >
-              <span class="shrink-0 p-2 rounded-lg bg-primary-low dark:bg-primary-500/15 text-primary-700 dark:text-primary-400">
-                <app-members-icon name="briefcase" />
-              </span>
-              <span class="flex-1 min-w-0">
-                <span class="block text-sm font-semibold text-fg">{{ managerLabel }}</span>
-                <span class="block text-xs text-fg-muted mt-0.5 leading-relaxed">
-                  Cuida da operação: veículos, aluguéis, motoristas, multas e vistorias.
-                </span>
-              </span>
-              <span class="shrink-0 self-center text-fg-faint"><app-members-icon name="chevR" /></span>
-            </button>
+            <button appInviteRoleOption data-role-option="MANAGER" icon="briefcase" [label]="managerLabel"
+              description="Cuida da operação: veículos, aluguéis, motoristas, multas e vistorias."
+              (click)="chooseManager()"></button>
           }
-          <button
-            type="button"
-            data-role-option="DRIVER"
-            [attr.aria-pressed]="driverChosen()"
-            (click)="chooseDriver()"
-            class="w-full text-left flex items-start gap-3 rounded-xl border p-4 min-h-[72px]
-                   focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
-            [class]="
-              driverChosen()
-                ? 'border-primary-500 bg-primary-50 dark:bg-primary-500/10'
-                : 'border-edge bg-surface hover:bg-surface-muted'
-            "
-          >
-            <span
-              class="shrink-0 p-2 rounded-lg text-primary-700 dark:text-primary-400"
-              [class]="driverChosen() ? 'bg-surface' : 'bg-primary-low dark:bg-primary-500/15'"
-            >
-              <app-members-icon name="car" />
-            </span>
-            <span class="flex-1 min-w-0">
-              <span class="block text-sm font-semibold text-fg">{{ driverLabel }}</span>
-              <span class="block text-xs text-fg-muted mt-0.5 leading-relaxed">
-                Vê os próprios aluguéis e faz as vistorias do carro dele.
-              </span>
-            </span>
-            <span class="shrink-0 self-center">
-              @if (driverChosen()) {
-                <span class="w-6 h-6 rounded-full bg-primary-500 text-white inline-flex items-center justify-center">
-                  <app-members-icon name="check" [size]="14" />
-                </span>
-              } @else {
-                <span class="text-fg-faint"><app-members-icon name="chevR" /></span>
-              }
-            </span>
-          </button>
+          <button appInviteRoleOption data-role-option="DRIVER" icon="car" [label]="driverLabel"
+            description="Vê os próprios aluguéis e faz as vistorias do carro dele." [index]="1"
+            [chosen]="driverChosen()" [attr.aria-pressed]="driverChosen()" (click)="chooseDriver()"></button>
           @if (driverChosen()) {
             <app-invitable-drivers
               [createError]="createError()"
@@ -178,29 +139,17 @@ interface SentInvite {
             />
           }
           @if (canInviteOwner()) {
-            <button
-              type="button"
-              data-role-option="VEHICLE_OWNER"
-              (click)="chooseOwner()"
-              class="w-full text-left flex items-start gap-3 rounded-xl border border-edge bg-surface p-4 min-h-[72px]
-                     hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
-            >
-              <span class="shrink-0 p-2 rounded-lg bg-primary-low dark:bg-primary-500/15 text-primary-700 dark:text-primary-400">
-                <app-members-icon name="key" />
-              </span>
-              <span class="flex-1 min-w-0">
-                <span class="block text-sm font-semibold text-fg">Proprietário</span>
-                <span class="block text-xs text-fg-muted mt-0.5 leading-relaxed">
-                  Acompanha os carros dele, repasses e multas.
-                </span>
-              </span>
-              <span class="shrink-0 self-center text-fg-faint"><app-members-icon name="chevR" /></span>
-            </button>
+            <button appInviteRoleOption data-role-option="VEHICLE_OWNER" icon="key" label="Proprietário"
+              description="Acompanha os carros dele, repasses e multas." [index]="2"
+              (click)="chooseOwner()"></button>
           }
         </div>
       } @else if (step() === 'owner') {
-        <!-- The owner invite lives on the owner detail page: this step only picks who. -->
         <app-owner-invite-picker class="px-4 pb-4" (picked)="pickOwner($event)" />
+      } @else if (step() === 'ownerEmail') {
+        @if (ownerId(); as id) {
+          <app-owner-invite-form class="px-4 pb-4" [ownerId]="id" (created)="onCreated($event)" />
+        }
       } @else if (step() === 'sent') {
         @if (sentInvite(); as invite) {
           <div class="px-4 pb-4 space-y-4" data-invite-sent>
@@ -273,7 +222,7 @@ interface SentInvite {
 
       <div sheetFooter>
         @if (step() === 'manager') {
-          <div class="border-t border-edge-soft px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-2">
+          <div class="px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-2">
             <button
               type="submit"
               form="invite-manager-form"
@@ -288,7 +237,7 @@ interface SentInvite {
             <p class="text-xs text-fg-subtle leading-relaxed">Enviaremos um link por e-mail.</p>
           </div>
         } @else if (step() === 'sent') {
-          <div class="border-t border-edge-soft px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+          <div class="px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
             <button
               type="button"
               data-invite-done
@@ -301,7 +250,7 @@ interface SentInvite {
             </button>
           </div>
         } @else if (driverChosen()) {
-          <div class="border-t border-edge-soft px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+          <div class="px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
             <a
               data-driver-create
               [routerLink]="driverRoute"
@@ -324,13 +273,14 @@ export class InviteSheet {
   private readonly invites = inject(InvitesService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly session = inject(SessionService);
-  private readonly router = inject(Router);
 
   readonly open = input.required<boolean>();
   /** OWNER and MANAGER. Without it the caller sees the Motorista option alone. */
   readonly canInviteManager = input(false);
   /** OWNER and MANAGER, the roles that see Proprietários: adds the Proprietário option. */
   readonly canInviteOwner = input(false);
+  /** Opened from a link (old Convites, an owner's detail): the step to start on. */
+  readonly start = input<InviteStart | null>(null);
   readonly closed = output<void>();
   /** The invite as the list stores it: the one-time link is NOT in this payload. */
   readonly sent = output<InviteResponse>();
@@ -341,6 +291,8 @@ export class InviteSheet {
   readonly resent = output<string>();
 
   protected readonly step = signal<Step>('role');
+  /** The owner picked (or preselected by the link) for the owner e-mail step. */
+  protected readonly ownerId = signal<string | null>(null);
   protected readonly driverChosen = signal(false);
   protected readonly sending = signal(false);
   protected readonly createError = signal<string | null>(null);
@@ -359,6 +311,7 @@ export class InviteSheet {
       case 'manager':
         return 'Convidar ' + this.managerLabel.toLowerCase();
       case 'owner':
+      case 'ownerEmail':
         return 'Convidar proprietário';
       default:
         return 'Quem você quer convidar?';
@@ -372,6 +325,8 @@ export class InviteSheet {
         return 'Os dados são conferidos quando a pessoa aceitar.';
       case 'owner':
         return 'Escolha quem vai receber o convite.';
+      case 'ownerEmail':
+        return 'Confira o e-mail e envie. Ele aparece em Membros até aceitar.';
       default:
         return 'Escolha o nível de acesso da pessoa.';
     }
@@ -381,7 +336,8 @@ export class InviteSheet {
 
   /** §4.2 control at 16px (`text-base`): below 16px iOS zooms the page on focus. */
   protected readonly inputClass =
-    'w-full min-h-[44px] bg-surface border rounded-xl px-3 text-base text-fg-body ' +
+    'w-full min-h-12 bg-canvas border border-edge-field dark:border-transparent rounded-xl px-4 ' +
+    'text-base text-fg-body ' +
     'placeholder:text-fg-faint focus:outline-none focus:ring-2 focus:ring-primary-400 ' +
     'focus:border-primary-400 disabled:opacity-60 disabled:cursor-not-allowed';
 
@@ -423,6 +379,13 @@ export class InviteSheet {
       this.step.set('role');
       this.driverChosen.set(false);
       this.createError.set(null);
+      // Tracked: a link that arrives while the sheet is open moves it to its step.
+      const start = this.start();
+      if (start?.step === 'owner' && untracked(() => this.canInviteOwner())) {
+        this.ownerId.set(start.ownerId);
+        this.step.set(start.ownerId ? 'ownerEmail' : 'owner');
+        return;
+      }
       // A caller with a single option has it pre-chosen, and its list loads at once.
       if (!this.canInviteManager()) untracked(() => this.chooseDriver());
     });
@@ -518,8 +481,8 @@ export class InviteSheet {
     this.closed.emit();
   }
 
-  /** Both paths (manager form, driver list) end here once the invite exists. */
-  private onCreated(invite: CreateInviteResponse): void {
+  /** Every path (manager form, driver list, owner e-mail) ends here once the invite exists. */
+  protected onCreated(invite: CreateInviteResponse): void {
     const link = invite.acceptUrl?.trim();
     const stored = withoutAcceptUrl(invite);
     if (link) {
@@ -548,9 +511,15 @@ export class InviteSheet {
     this.step.set('owner');
   }
 
-  /** Same destination as the Convites shortcut: the owner detail with the invite open. */
+  /** The e-mail and the send happen right here, in the same sheet: nothing navigates away. */
   protected pickOwner(ownerId: string): void {
-    void navigateToOwnerInvite(this.router, ownerId);
+    this.ownerId.set(ownerId);
+    this.step.set('ownerEmail');
+  }
+
+  /** E-mail step → owner list → access levels. */
+  protected goBack(): void {
+    this.step.set(this.step() === 'ownerEmail' ? 'owner' : 'role');
   }
 
   protected onCpfInput(event: Event): void {

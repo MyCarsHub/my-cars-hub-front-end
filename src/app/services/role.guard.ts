@@ -26,7 +26,7 @@ const AREA_LABELS: readonly (readonly [string, string])[] = [
     ['/configuracoes/integracoes/asaas', 'Integração com o Asaas'],
     ['/configuracoes/integracoes', 'Integrações da empresa'],
     ['/configuracoes/contratos', 'Modelos de contrato'],
-    ['/configuracoes/convites', 'Convites da equipe'],
+    ['/configuracoes/membros', 'Membros e convites da equipe'],
     ['/configuracoes/contato', 'Dados de contato'],
     ['/configuracoes', 'Configurações da empresa'],
     ['/billing', 'Assinatura e cobrança'],

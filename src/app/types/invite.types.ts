@@ -13,6 +13,13 @@
 /** Roles an invite may grant. `OWNER` is rejected by the backend with a 400. */
 export type InviteRole = 'MANAGER' | 'DRIVER';
 
+/**
+ * Roles a LISTED invite may carry. `GET /v1/invites` also returns the owner invites
+ * (`VEHICLE_OWNER`), which are created through `POST /v1/owners/{id}/access/invite`, never
+ * through `POST /v1/invites`.
+ */
+export type ListedInviteRole = InviteRole | 'VEHICLE_OWNER';
+
 export type InviteStatus = 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'CANCELLED' | 'REVOKED';
 
 /**
@@ -60,7 +67,7 @@ export interface CreateInviteRequest {
 export interface InviteResponse {
   id: string;
   email: string;
-  role: InviteRole;
+  role: ListedInviteRole;
   status: InviteStatus;
   expiresAt: string;
   /** Yes, `createDate` — the backend field has no `d`. Do not "fix" this. */

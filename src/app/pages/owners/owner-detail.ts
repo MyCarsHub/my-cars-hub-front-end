@@ -74,7 +74,7 @@ export class OwnerDetail implements OnInit {
   private readonly router = inject(Router);
 
   protected readonly id = this.route.snapshot.paramMap.get('id') ?? '';
-  /** Veio do atalho "Convidar proprietário" de Convites ou Membros (`?convidar=1`). */
+  /** Link antigo `?convidar=1`: o cartão de acesso rola até ele e foca "Convidar em Membros". */
   protected readonly autoInvite =
     this.route.snapshot.queryParamMap.get(OWNER_INVITE_PARAM) === '1';
   protected readonly currentMonth = todayInBusinessTz().slice(0, 7);

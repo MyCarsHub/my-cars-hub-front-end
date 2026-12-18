@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
 import {
   CHIP_TONE,
@@ -19,7 +20,7 @@ const CHIP =
 @Component({
   selector: 'app-people-table',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PersonNamePipe, DatePipe, ActionsMenu, MembersIcon],
+  imports: [PersonNamePipe, DatePipe, ActionsMenu, MembersIcon, RouterLink],
   host: { class: 'block' },
   template: `
     <table class="w-full text-sm">
@@ -180,6 +181,16 @@ const CHIP =
                       >
                         <app-members-icon name="message" [size]="16" />Enviar pelo WhatsApp
                       </button>
+                      @if (invite.ownerId) {
+                        <a
+                          role="menuitem"
+                          data-open-owner
+                          [routerLink]="['/proprietarios', invite.ownerId]"
+                          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-body hover:bg-surface-muted min-h-[44px] text-left focus:outline-none focus-visible:bg-surface-muted"
+                        >
+                          <app-members-icon name="key" [size]="16" />Abrir o proprietário
+                        </a>
+                      }
                       <button
                         type="button"
                         role="menuitem"

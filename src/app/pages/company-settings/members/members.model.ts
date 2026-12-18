@@ -66,6 +66,22 @@ export interface InviteRow {
   /** Resend and cancel both work on PENDING and EXPIRED (measured on the backend). */
   canAct: boolean;
   lockedReason: string;
+  /**
+   * Owner invites only: the owner this invite was sent to, when the page could tell
+   * (`GET /invites` has no owner id, so it is matched by e-mail against the owners list).
+   * With it, resending goes through the owner endpoint and the row opens the owner.
+   */
+  ownerId: string | null;
+}
+
+/** A registered owner as the list joins it to an owner invite: e-mail (lower-case) → owner. */
+export type OwnerByEmail = ReadonlyMap<string, { id: string; name: string }>;
+
+/** Status chip of every invite still waiting, of any role: the same words as the owner card. */
+export const INVITE_SENT_LABEL = 'Convite enviado';
+
+function normEmail(email: string | null | undefined): string {
+  return (email ?? '').trim().toLowerCase();
 }
 
 export const OWNER_LOCKED = 'O dono não pode ser removido.';
@@ -153,7 +169,8 @@ export function validityChip(invite: InviteResponse, now: number): Chip {
 export function deliveryChip(invite: InviteResponse): InviteRow['delivery'] {
   switch (invite.emailDelivery) {
     case 'SENT':
-      return { label: 'Enviado', tone: 'neutral', icon: 'check' };
+      // "E-mail" in the label: the status chip next to it already says "Convite enviado".
+      return { label: 'E-mail enviado', tone: 'neutral', icon: 'check' };
     case 'QUEUED':
       return { label: 'Enviando', tone: 'neutral', icon: 'clock' };
     case 'FAILED':
@@ -177,8 +194,10 @@ export function toInviteRow(
   invite: InviteResponse,
   callerRole: string | null,
   now: number,
+  owners: OwnerByEmail = new Map(),
 ): InviteRow {
-  const name = (invite.name ?? '').trim();
+  const owner = invite.role === 'VEHICLE_OWNER' ? owners.get(normEmail(invite.email)) : undefined;
+  const name = (invite.name ?? owner?.name ?? '').trim();
   const canAct = canManageInvites(callerRole);
   const delivery = deliveryChip(invite);
   return {
@@ -196,6 +215,7 @@ export function toInviteRow(
     deliveryFailed: invite.emailDelivery === 'FAILED',
     canAct,
     lockedReason: canAct ? '' : INVITE_LOCKED,
+    ownerId: owner?.id ?? null,
   };
 }
 
@@ -211,16 +231,16 @@ export function inviteRows(
   members: readonly CompanyMemberResponse[],
   callerRole: string | null,
   now: number,
+  owners: OwnerByEmail = new Map(),
 ): InviteRow[] {
-  const norm = (email: string | null | undefined): string => (email ?? '').trim().toLowerCase();
-  const activeEmails = new Set(members.map((m) => norm(m.email)));
+  const activeEmails = new Set(members.map((m) => normEmail(m.email)));
   const open = invites
     .filter((i) => i.status === 'PENDING' || i.status === 'EXPIRED')
-    .filter((i) => !activeEmails.has(norm(i.email)));
+    .filter((i) => !activeEmails.has(normEmail(i.email)));
   return [
     ...open.filter((i) => i.status === 'EXPIRED'),
     ...open.filter((i) => i.status === 'PENDING'),
-  ].map((i) => toInviteRow(i, callerRole, now));
+  ].map((i) => toInviteRow(i, callerRole, now, owners));
 }
 
 // ------------------------------------------------------------------ error copy
@@ -274,7 +294,7 @@ export function inviteActionMessage(
 // ------------------------------------------------------------------ the unified list
 
 export type PersonStatus = 'ACTIVE' | 'PENDING' | 'EXPIRED';
-export type AccessFilter = '' | 'OWNER' | 'MANAGER' | 'DRIVER';
+export type AccessFilter = '' | 'OWNER' | 'MANAGER' | 'DRIVER' | 'VEHICLE_OWNER';
 export type StatusFilter = '' | PersonStatus;
 
 export interface PeopleFilters {
@@ -285,22 +305,23 @@ export interface PeopleFilters {
 
 export const NO_FILTERS: PeopleFilters = { query: '', access: '', status: '' };
 
-/** Options of the Acesso filter. Only the roles the roster can really hold. */
+/** Options of the Acesso filter: the roles a member or an invite can hold (owners included). */
 export const ACCESS_OPTIONS: readonly { value: AccessFilter; label: string }[] = [
   { value: '', label: 'Todos' },
   { value: 'OWNER', label: 'Dono' },
   { value: 'MANAGER', label: 'Gerenciador' },
   { value: 'DRIVER', label: 'Motorista' },
+  { value: 'VEHICLE_OWNER', label: 'Proprietário' },
 ];
 
 /**
  * Options of the Status filter: only statuses the page DERIVES today (roster = Ativo;
- * invites = Pendente or Expirado). "Cadastro incompleto" has no source in either payload.
+ * invites = Convite enviado or Expirado). "Cadastro incompleto" has no source in either payload.
  */
 export const STATUS_OPTIONS: readonly { value: StatusFilter; label: string }[] = [
   { value: '', label: 'Todos' },
   { value: 'ACTIVE', label: 'Ativo' },
-  { value: 'PENDING', label: 'Pendente' },
+  { value: 'PENDING', label: INVITE_SENT_LABEL },
   { value: 'EXPIRED', label: 'Expirado' },
 ];
 
@@ -355,7 +376,9 @@ export function invitePerson(row: InviteRow): PersonRow {
     role: row.role,
     roleLabel: row.roleLabel,
     status: row.expired ? 'EXPIRED' : 'PENDING',
-    statusChip: row.expired ? { label: 'Expirado', tone: 'rose' } : { label: 'Pendente', tone: 'amber' },
+    statusChip: row.expired
+      ? { label: 'Expirado', tone: 'rose' }
+      : { label: INVITE_SENT_LABEL, tone: 'amber' },
     isSelf: false,
     date: row.sentAt,
     member: null,
