@@ -105,9 +105,16 @@ interface KpiCardLook {
   barFill: string;
 }
 
-const PAINTED_LABEL = 'text-[11px] sm:text-xs text-white/70 uppercase tracking-wide truncate';
+/*
+ * Texto pequeno no cartão pintado: branco a 90%, não 70%. No verde-escuro (emerald-700) dá
+ * 4,76:1 (AA); a 70% dava 3,52:1. No laranja e no emerald-600 nem o branco puro chega a 4,5:1
+ * (3,8:1): é o limite da cor da marca, e 90% só melhora o que havia.
+ */
+const PAINTED_LABEL = 'text-[11px] sm:text-xs text-white/90 uppercase tracking-wide truncate';
 const PAINTED_VALUE = 'font-semibold text-white mt-1 tabular-nums break-words';
-const PAINTED_DETAIL = 'text-[11px] sm:text-xs text-white/70 mt-1 break-words';
+const PAINTED_DETAIL = 'text-[11px] sm:text-xs text-white/90 mt-1 break-words';
+/** Pílula sobre o cartão pintado: tinta ESCURA (preto 20%), branco por cima dá ≥5,5:1 nas três cores. */
+const PAINTED_PILL = 'bg-black/20 text-white';
 const PAINTED_SKELETON = 'h-8 mt-2 w-16 rounded bg-white/20 animate-pulse';
 const PAINTED_BAR = 'mt-2 h-1.5 bg-white/20 rounded-full overflow-hidden';
 const PAINTED_FILL = 'h-full rounded-full bg-white';
@@ -411,7 +418,7 @@ export class KpiCard {
   protected readonly filteringTagClass = computed(
     () =>
       'shrink-0 ml-0.5 rounded-full px-1.5 text-[11px] leading-4 font-semibold normal-case tracking-normal ' +
-      (PAINTED.has(this.variant()) ? 'bg-white/20 text-white' : 'bg-surface-strong text-fg'),
+      (PAINTED.has(this.variant()) ? PAINTED_PILL : 'bg-surface-strong text-fg'),
   );
   /** Cartão ancorado (com ícone): rótulo em caixa normal, que cabe inteiro em 375px. */
   protected readonly labelClass = computed(
@@ -517,7 +524,7 @@ export class KpiCard {
   }
 
   protected chipClass(d: KpiDelta): string {
-    if (PAINTED.has(this.variant())) return 'bg-white/20 text-white';
+    if (PAINTED.has(this.variant())) return PAINTED_PILL;
     return d.tone === 'good'
       ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
       : d.tone === 'bad'

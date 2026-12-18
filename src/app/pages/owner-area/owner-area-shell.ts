@@ -21,6 +21,7 @@ import { AuthService } from '../../services/auth.service';
 import { SessionService } from '../../services/session.service';
 import { ThemeService } from '../../services/theme.service';
 import { initials } from '../../utils/owners-view';
+import { focusLeft, isSheetViewport, trapTab } from './owner-account-focus';
 import { OWNER_NAV } from './owner-area-nav';
 import { OwnerNavIcon } from './owner-nav-icon';
 
@@ -142,6 +143,9 @@ import { OwnerNavIcon } from './owner-nav-icon';
         #accountMenu
         id="owner-account-menu"
         role="dialog"
+        [attr.aria-modal]="menuModal() ? 'true' : null"
+        (keydown)="onMenuKeydown($event)"
+        (focusout)="onMenuFocusOut($event)"
         aria-labelledby="owner-account-title"
         class="owner-menu fixed inset-x-0 bottom-0 z-50 rounded-t-[28px] bg-surface px-3 pt-3
                pb-[calc(1rem+env(safe-area-inset-bottom))]
@@ -290,6 +294,8 @@ export class OwnerAreaShell {
 
   protected readonly nav = OWNER_NAV;
   protected readonly accountOpen = signal(false);
+  /** Celular: o menu é uma folha modal (Tab preso nela); computador: balão que fecha no foco fora. */
+  protected readonly menuModal = signal(false);
 
   protected readonly userName = computed(() => this.session.getItem('name') || 'Sua conta');
   protected readonly userInitials = computed(() => initials(this.userName()));
@@ -311,6 +317,7 @@ export class OwnerAreaShell {
 
   /** Abre e leva o foco para a primeira ação do menu; o Escape só escuta enquanto aberto. */
   private openAccount(): void {
+    this.menuModal.set(isSheetViewport(this.document.defaultView));
     this.accountOpen.set(true);
     this.stopEscape = this.renderer.listen(this.document, 'keydown', (event: KeyboardEvent) => {
       if (event.key === 'Escape') this.closeAccount(true);
@@ -322,6 +329,18 @@ export class OwnerAreaShell {
           ?.focus(),
       { injector: this.injector },
     );
+  }
+
+  protected onMenuKeydown(event: KeyboardEvent): void {
+    const menu = this.accountMenu()?.nativeElement;
+    if (menu && this.menuModal()) trapTab(event, menu);
+  }
+
+  /** Balão (computador): o foco foi para fora dele, fecha sem roubar o foco de volta. */
+  protected onMenuFocusOut(event: FocusEvent): void {
+    const menu = this.accountMenu()?.nativeElement;
+    if (!menu || this.menuModal()) return;
+    if (focusLeft(event, menu, this.accountTrigger()?.nativeElement ?? null)) this.closeAccount();
   }
 
   /** Fecha; com `returnFocus` (Escape, toque fora) o foco volta ao botão da conta. */

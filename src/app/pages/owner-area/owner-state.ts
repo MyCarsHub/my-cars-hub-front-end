@@ -26,8 +26,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
           data-owner-error
         >
           <span
-            class="flex size-12 items-center justify-center rounded-2xl bg-primary-500/15
-                   text-primary-700 dark:text-primary-400"
+            class="flex size-12 items-center justify-center rounded-2xl bg-canvas text-fg-muted"
             aria-hidden="true"
           >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"

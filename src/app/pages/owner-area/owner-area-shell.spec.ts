@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
@@ -10,8 +10,30 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LayoutStore } from '../../components/core/layouts/layout.store';
 import { ThemeService } from '../../services/theme.service';
 import { OwnerAreaShell } from './owner-area-shell';
+import { OWNER_SHEET_QUERY } from './owner-account-focus';
 
 let loads = 0;
+
+/** Stand-in for `AppShell`: a área da locadora também segura o tema do app enquanto existe. */
+@Component({ template: 'app' })
+class FakeAppShell {
+  constructor() {
+    const theme = inject(ThemeService);
+    theme.enterApp();
+    inject(DestroyRef).onDestroy(() => theme.leaveApp());
+  }
+}
+
+@Component({ template: 'login' })
+class FakeLogin {}
+
+/** Faz o `matchMedia` responder "celular" (folha) ou "computador" (balão). */
+function viewport(sheet: boolean): void {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: (query: string) => ({ matches: sheet && query === OWNER_SHEET_QUERY, media: query }),
+  });
+}
 
 /** Stand-in for a tab: counts how many times it fetched (one `ngOnInit` = one fetch). */
 @Component({ template: 'tab' })
@@ -37,6 +59,8 @@ describe('OwnerAreaShell — troca entre duas empresas de proprietário', () => 
             component: OwnerAreaShell,
             children: [{ path: '', component: FakeTab }],
           },
+          { path: 'dashboard', component: FakeAppShell },
+          { path: 'login', component: FakeLogin },
         ]),
       ],
     });
@@ -137,5 +161,107 @@ describe('OwnerAreaShell — troca entre duas empresas de proprietário', () => 
     const menu = root.querySelector('#owner-account-menu') as HTMLElement;
     expect(menu.closest('[data-owner-header]')).toBeNull();
     expect(menu.getAttribute('role')).toBe('dialog');
+  });
+
+  describe('tema ao sair da área', () => {
+    afterEach(() => {
+      TestBed.inject(ThemeService).setPreference('system');
+      document.documentElement.classList.remove('dark');
+    });
+
+    it('Sair (logout) leva ao /login e solta o tema do app: o <html> volta ao claro', async () => {
+      TestBed.inject(ThemeService).setPreference('dark');
+      const harness = await RouterTestingHarness.create('/proprietario');
+      expect(document.documentElement.classList.contains('dark')).toBe(true);
+      const root = harness.fixture.nativeElement as HTMLElement;
+      (root.querySelector('[data-owner-account]') as HTMLButtonElement).click();
+      harness.detectChanges();
+      const sair = [...root.querySelectorAll<HTMLButtonElement>('#owner-account-menu button')].find(
+        (b) => b.textContent?.includes('Sair'),
+      ) as HTMLButtonElement;
+      sair.click();
+      await harness.fixture.whenStable();
+      expect(harness.routeNativeElement?.textContent).toContain('login');
+      expect(document.documentElement.classList.contains('dark')).toBe(false);
+    });
+
+    it('troca para a locadora (AppShell): o tema do app continua, sem piscar claro', async () => {
+      TestBed.inject(ThemeService).setPreference('dark');
+      const harness = await RouterTestingHarness.create('/proprietario');
+      await harness.navigateByUrl('/dashboard');
+      expect(harness.routeNativeElement?.textContent).toContain('app');
+      expect(document.documentElement.classList.contains('dark')).toBe(true);
+    });
+  });
+
+  describe('menu da conta: celular é modal, computador fecha com o foco fora', () => {
+    afterEach(() => Reflect.deleteProperty(window, 'matchMedia'));
+
+    async function openMenu() {
+      const harness = await RouterTestingHarness.create('/proprietario');
+      const root = harness.fixture.nativeElement as HTMLElement;
+      document.body.appendChild(root);
+      const trigger = root.querySelector('[data-owner-account]') as HTMLButtonElement;
+      trigger.click();
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+      const menu = root.querySelector('#owner-account-menu') as HTMLElement;
+      return { harness, root, trigger, menu };
+    }
+
+    it('celular: aria-modal e o Tab no último item volta ao primeiro (e Shift+Tab ao contrário)', async () => {
+      viewport(true);
+      const { root, menu } = await openMenu();
+      try {
+        expect(menu.getAttribute('aria-modal')).toBe('true');
+        const items = [...menu.querySelectorAll<HTMLButtonElement>('button:not([disabled])')];
+        const first = items[0];
+        const last = items[items.length - 1];
+        last.focus();
+        const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+        last.dispatchEvent(tab);
+        expect(tab.defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(first);
+        const back = new KeyboardEvent('keydown', {
+          key: 'Tab',
+          shiftKey: true,
+          bubbles: true,
+          cancelable: true,
+        });
+        first.dispatchEvent(back);
+        expect(document.activeElement).toBe(last);
+      } finally {
+        root.remove();
+      }
+    });
+
+    it('computador: sem aria-modal, e o foco saindo do balão fecha o menu', async () => {
+      viewport(false);
+      const { harness, root, trigger, menu } = await openMenu();
+      try {
+        expect(menu.hasAttribute('aria-modal')).toBe(false);
+        const outside = root.querySelector('[data-owner-logo]') as HTMLElement;
+        const item = menu.querySelector('button') as HTMLButtonElement;
+        item.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: outside }));
+        harness.detectChanges();
+        expect(root.querySelector('#owner-account-menu')).toBeNull();
+        expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      } finally {
+        root.remove();
+      }
+    });
+
+    it('computador: foco indo para o botão do avatar não fecha (o clique nele já alterna)', async () => {
+      viewport(false);
+      const { harness, root, trigger, menu } = await openMenu();
+      try {
+        const item = menu.querySelector('button') as HTMLButtonElement;
+        item.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: trigger }));
+        harness.detectChanges();
+        expect(root.querySelector('#owner-account-menu')).not.toBeNull();
+      } finally {
+        root.remove();
+      }
+    });
   });
 });

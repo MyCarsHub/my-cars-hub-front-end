@@ -28,6 +28,7 @@ import {
 import { InviteOnboardingTokenStore } from '../../../services/invite-onboarding-token.store';
 import { OwnerInviteCpfStore } from '../../../services/owner-invite-cpf.store';
 import { SessionService } from '../../../services/session.service';
+import { ThemeService } from '../../../services/theme.service';
 import {
   applyMaskedDocumentInput,
   cpfShapeValidator,
@@ -88,6 +89,7 @@ export class OwnerCodeAccept implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  private readonly theme = inject(ThemeService);
   private readonly codeInput = viewChild<ElementRef<HTMLInputElement>>('codeInput');
 
   private token = '';
@@ -117,6 +119,9 @@ export class OwnerCodeAccept implements OnInit {
   );
 
   ngOnInit(): void {
+    // O `<html>` escuro junto com a tela: barra de rolagem e o "elástico" do iOS não ficam brancos.
+    const releaseDark = this.theme.holdDark();
+    this.destroyRef.onDestroy(releaseDark);
     this.token = (this.session.getItem(PENDING_INVITE_TOKEN_KEY) ?? '').trim();
     if (!this.token) {
       this.phase.set('gone');

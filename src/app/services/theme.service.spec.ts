@@ -212,4 +212,23 @@ describe('ThemeService', () => {
       expect(html().classList.contains('dark')).toBe(true);
     });
   });
+
+  describe('tela que segura o escuro (porta do proprietário)', () => {
+    it('pinta o <html> de escuro em rota pública e com "Claro"; soltar volta, sem tocar na escolha', () => {
+      fakeSystem(false);
+      history.replaceState(null, '', '/convite/codigo');
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({});
+      const service = TestBed.inject(ThemeService);
+      service.setPreference('light');
+      const release = service.holdDark();
+      expect(service.resolved()).toBe('dark');
+      expect(html().classList.contains('dark')).toBe(true);
+      expect(html().style.colorScheme).toBe('dark');
+      release();
+      release();
+      expect(html().classList.contains('dark')).toBe(false);
+      expect(service.preference()).toBe('light');
+    });
+  });
 });
