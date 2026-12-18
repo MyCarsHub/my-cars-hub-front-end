@@ -321,3 +321,12 @@ export function partDueOptions(freq: RentalBillingFrequency, firstDue: string): 
           : `${d} ${d === 1 ? 'dia' : 'dias'} depois`,
   }));
 }
+
+/** "Carlos Henrique Souza" → "CS". */
+export function initialsOf(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return '';
+  const first = words[0][0] ?? '';
+  const last = words.length > 1 ? (words[words.length - 1][0] ?? '') : '';
+  return (first + last).toUpperCase();
+}
