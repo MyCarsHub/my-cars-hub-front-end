@@ -318,7 +318,7 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
   }
 
   it('PT: data da revisão', async () => {
-    expect(await visit('pt')).toContain('Última atualização: 2026-12-17');
+    expect(await visit('pt')).toContain('Última atualização: 2026-12-18');
   });
 
   it('PT: roteiro de fotos real (carro 18, moto 12 + 2 opcionais)', async () => {
@@ -333,6 +333,21 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
     expect(text).toContain('Direct Data');
     expect(text).toContain('placa e RENAVAM');
     expect(text).toContain('Nenhum CPF ou CNPJ é enviado');
+    // O provedor recebe só PLACA e RENAVAM (DirectDataFineLookupProvider): a UF não vai.
+    expect(text).not.toContain('UF da placa');
+    expect(text).toContain('Carro sem RENAVAM cadastrado não é consultado');
+    expect(text).toContain('um serviço pago');
+  });
+
+  it('PT: multa ao motorista (2.8) e extrato do proprietário com chave Pix mascarada', async () => {
+    const text = await visit('pt');
+    expect(text).toContain('2.8 Multas, inventário e notas');
+    expect(text).toContain('estava com o carro na data da infração');
+    expect(text).toContain('pela conta Asaas da própria locadora');
+    expect(text).toContain('o e-mail leva o nome e a chave Pix mascarada, e nunca o CPF');
+    expect(text).toContain('o dinheiro do proprietário nunca passa pelo MyCarsHub');
+    expect(text).toContain('as datas do aluguel em andamento');
+    expect(text).toContain('a situação da conferência dos itens do carro');
   });
 
   it('PT e EN: BrasilAPI na lista de provedores, só com o CNPJ (FIX-0948)', async () => {
@@ -388,13 +403,17 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
 
   it('EN: the same facts', async () => {
     const text = await visit('en');
-    expect(text).toContain('Last updated: 2026-12-17');
+    expect(text).toContain('Last updated: 2026-12-18');
     expect(text).not.toContain('14 standardized angles');
     expect(text).toContain('18 required photos for cars');
     expect(text).toContain('12 required and 2 optional for motorcycles');
     expect(text).toContain('Direct Data');
     expect(text).toContain('plate and RENAVAM');
     expect(text).toContain('No CPF or CNPJ is sent');
+    expect(text).not.toContain("plate's state");
+    expect(text).toContain('A car without a RENAVAM on file is not looked up');
+    expect(text).toContain('2.8 Fines, inventory and notes');
+    expect(text).toContain('the email carries the name and the masked Pix key, and never the CPF');
     expect(text).toContain('Vehicle owners');
     expect(text).toContain('the rental company is the controller and MyCarsHub acts as processor');
     expect(text).not.toContain('sa-east-1');

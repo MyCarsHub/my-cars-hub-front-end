@@ -53,7 +53,7 @@ describe('TermsOfUseComponent — canais de aviso', () => {
   });
 
   it('data de última atualização reflete a revisão', async () => {
-    expect(await visit('pt')).toContain('Última atualização: 2026-12-12');
+    expect(await visit('pt')).toContain('Última atualização: 2026-12-18');
   });
 
   it('PT: vistoria sem contagem vencida, busca de multas e dados de terceiros', async () => {
@@ -69,5 +69,86 @@ describe('TermsOfUseComponent — canais de aviso', () => {
     expect(text).not.toContain('14-angle');
     expect(text).toContain('automatic traffic-fine lookup');
     expect(text).toContain('you declare that you are authorised by that person');
+  });
+  it('PT: busca de multas paga por veículo, fora do teste, na fatura da assinatura', async () => {
+    const text = await visit('pt');
+    expect(text).toContain('Ela é paga por veículo');
+    expect(text).toContain('não incluso no teste');
+    expect(text).toContain('Não há consulta grátis');
+    expect(text).not.toContain('Todos os planos incluem a busca automática de multas');
+    expect(text).toContain('custo das fontes que responderam mais uma margem');
+    expect(text).toContain('Quem contrata a busca pela primeira vez vê o preço no app antes de contratar');
+    expect(text).not.toContain('aparece no app antes');
+    expect(text).toContain('não no teste, nos planos anuais nem com fatura em atraso');
+    expect(text).toContain('a cobrança vem numa fatura separada');
+    expect(text).toContain('carro sem RENAVAM cadastrado não é consultado');
+    expect(text).not.toContain('Uma mudança de preço vale a partir do mês seguinte');
+    expect(text).toContain('o que já foi cobrado não muda');
+    expect(text).toContain('fatura da assinatura do MyCarsHub');
+    // Sem preço no texto e sem o nome do provedor: os dois ficam no app e na Política.
+    expect(text).not.toContain('R$');
+    expect(text).not.toContain('Direct Data');
+  });
+
+  it('PT: multa ao motorista, proprietários e serviço opcional sem o aviso de 30 dias', async () => {
+    const text = await visit('pt');
+    expect(text).toContain('estava com o carro na data da infração');
+    expect(text).toContain('por Pix, pela conta Asaas da própria locadora');
+    expect(text).toContain('com o CPF mais um código enviado por e-mail, ou com a conta Google');
+    expect(text).toContain('O repasse no MyCarsHub é só um registro');
+    expect(text).toContain('o nome do proprietário e a chave Pix mascarada, sem o CPF');
+    expect(text).toContain('as datas do aluguel em andamento');
+    expect(text).toContain('documento mascarado do motorista só aparecem se a locadora ligar');
+    expect(text).toContain('Inventário e notas.');
+    expect(text).toContain(
+      'A dispensa desse aviso vale só para quem contrata um serviço opcional novo pela primeira vez',
+    );
+  });
+
+  it('PT: quem já paga a busca de multas tem aviso de 30 dias antes de mudar o preço', async () => {
+    const text = await visit('pt');
+    expect(text).toContain(
+      'Uma mudança de preço vale a partir do dia 1º do primeiro mês que começa pelo menos 30 dias depois da mudança.',
+    );
+    expect(text).toContain(
+      'Quem já usa a busca de multas recebe aviso no sino do app e por e-mail, e é avisado também se uma mudança anunciada for cancelada.',
+    );
+    expect(text).toContain(
+      'Para quem já paga pelo serviço, uma mudança de preço segue o aviso de 30 dias acima',
+    );
+    expect(text).not.toContain('não dependem desse aviso');
+  });
+
+  it('EN: current subscribers get the 30-day notice before a lookup price change', async () => {
+    const text = await visit('en');
+    expect(text).toContain(
+      'A price change applies from the 1st of the first month that starts at least 30 days after the change.',
+    );
+    expect(text).toContain(
+      'Customers already using the traffic-fine lookup are notified by the in-app bell and by email, and are also notified if an announced change is cancelled.',
+    );
+    expect(text).toContain(
+      'For customers already paying for the service, a price change follows the 30-day notice above',
+    );
+    expect(text).toContain('applies only to someone taking on a new optional service for the first time');
+    expect(text).not.toContain('is shown in the app first');
+  });
+
+  it('EN: the same fines, owner and notice clauses', async () => {
+    const text = await visit('en');
+    expect(text).toContain('Last updated: 2026-12-18');
+    expect(text).toContain('It is paid per vehicle');
+    expect(text).toContain('not included in the trial');
+    expect(text).toContain('the cost of the sources that answered plus a margin');
+    expect(text).not.toContain('A price change applies from the next month');
+    expect(text).toContain('it comes on a separate invoice');
+    expect(text).toContain('not in the trial, on annual plans or with an overdue invoice');
+    expect(text).toContain('MyCarsHub subscription invoice');
+    expect(text).not.toContain('R$');
+    expect(text).not.toContain('Direct Data');
+    expect(text).toContain('had the car on the infraction date');
+    expect(text).toContain('A payout in MyCarsHub is only a record');
+    expect(text).toContain("the owner's name and the masked Pix key, without the CPF");
+    expect(text).toContain('the dates of the ongoing rental');
   });
 });

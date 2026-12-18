@@ -198,7 +198,8 @@
             <strong>Área do proprietário.</strong> Se a locadora convidar o proprietário, ele
             recebe um login: entra com a conta Google ou com o CPF mais um código enviado ao
             e-mail do convite, e passa a ver, só para consulta, os carros dele, as
-            multas desses carros, os extratos de repasse e o nome do motorista que está com cada
+            multas desses carros, os extratos de repasse, as datas do aluguel em andamento, a
+            situação da conferência dos itens do carro e o nome do motorista que está com cada
             carro. Telefone, e-mail ou CPF mascarado do motorista só aparecem se a locadora ligar
             essa opção. A locadora pode revogar esse acesso a qualquer momento. Para esse login
             guardamos os mesmos dados de cadastro de qualquer usuário (item 2.1).
@@ -208,9 +209,11 @@
             proprietário com e-mail no cadastro recebe, ao fim de cada período de repasse
             (semana, quinzena ou mês), um e-mail com o extrato do período: aluguel recebido,
             taxa, despesas, multas, reembolsos, o total e o <strong>nome</strong> do motorista
-            de cada carro, sem telefone, e-mail ou CPF dele. Isso vale tenha o proprietário sido
-            convidado para a área do proprietário ou não. O envio usa o e-mail do cadastro e fica
-            registrado (quando saiu e quantas vezes). O proprietário pode pedir à locadora para
+            de cada carro, sem telefone, e-mail ou CPF dele. Do proprietário, o e-mail leva o nome e
+            a chave Pix mascarada, e nunca o CPF. O repasse é só um registro: o dinheiro do
+            proprietário nunca passa pelo MyCarsHub, quem paga é a locadora. Isso vale tenha o
+            proprietário sido convidado para a área do proprietário ou não. O envio usa o e-mail
+            do cadastro e fica registrado (quando saiu e quantas vezes). O proprietário pode pedir à locadora para
             <strong>não receber mais</strong> esses e-mails; a locadora desliga o envio para ele e
             nenhum outro sai, nem o automático nem o manual.
           </p>
@@ -218,12 +221,29 @@
           <h3 id="busca-de-multas">2.7 Veículos e busca automática de multas</h3>
           <p>
             Guardamos os dados dos veículos cadastrados pela locadora, como placa, RENAVAM,
-            chassi, modelo e documentos do veículo. Quando a <strong>busca automática de
-            multas</strong> está ativada, o MyCarsHub consulta periodicamente um provedor de
-            consulta veicular com a <strong>placa e RENAVAM</strong> do veículo (e a UF da
-            placa, quando houver) e grava as multas encontradas no cadastro do veículo.
+            chassi, modelo e documentos do veículo. Quando a locadora contrata a
+            <strong>busca automática de multas</strong> (um serviço pago, veja os Termos de Uso),
+            o MyCarsHub consulta um provedor de consulta veicular com a <strong>placa e
+            RENAVAM</strong> do veículo, e só com eles, e grava as multas encontradas no
+            cadastro do veículo. Carro sem RENAVAM cadastrado não é consultado.
             <strong>Nenhum CPF ou CNPJ é enviado</strong> ao provedor, e o nome ou documento do
             proprietário que o provedor eventualmente devolva é descartado sem ser lido.
+          </p>
+
+          <h3 id="multas-inventario-notas">2.8 Multas, inventário e notas</h3>
+          <p>
+            Uma multa fica ligada ao aluguel, e ao motorista, que estava com o carro na data da
+            infração. Quando a locadora decide repassar a multa, ela pode cobrá-la do motorista
+            por Pix, pela conta Asaas da própria locadora (o Asaas recebe os mesmos dados de
+            qualquer cobrança ao motorista, veja a seção 4). Nesses dados a locadora é a
+            controladora.
+          </p>
+          <p>
+            A locadora também registra a conferência dos itens de cada veículo (quais itens
+            estão no carro, com fotos opcionais, e o histórico de quem mudou o quê) e notas do
+            dia a dia, que podem ficar ligadas a um veículo, aluguel, vistoria, motorista ou
+            proprietário. São dados que a locadora registra; nós os guardamos só para prestar o
+            serviço.
           </p>
         </section>
 
@@ -319,7 +339,7 @@
                 <tr>
                   <td>Direct Data</td>
                   <td>Placa e RENAVAM do veículo (nenhum CPF ou CNPJ)</td>
-                  <td>Busca automática de multas, quando ativada (seção 2.7)</td>
+                  <td>Busca automática de multas, quando contratada (seção 2.7)</td>
                   <td>Brasil</td>
                 </tr>
                 <tr>
@@ -845,7 +865,8 @@
             <strong>Owner area.</strong> If the rental company invites the owner, they get a login:
             they sign in with their Google account or with their CPF plus a code sent to the invite
             email, and can see, read-only, their cars, the fines on those cars, their
-            payout statements and the name of the driver who has each car. The driver's phone,
+            payout statements, the dates of the ongoing rental, the status of the car's item
+            check and the name of the driver who has each car. The driver's phone,
             email or masked CPF are shown only if the rental company turns that option on. The
             rental company can revoke this access at any time. For this login we keep the
             same sign-up data as for any user (section 2.1).
@@ -855,8 +876,10 @@
             on, an owner with an email on file receives, at the end of each payout period (week,
             fortnight or month), an email with the period statement: rent received, fee,
             expenses, fines, reimbursements, the total and the <strong>name</strong> of the driver
-            of each car, without their phone, email or CPF. This applies whether or not the owner
-            was invited to the owner area. Sending uses the email on file and is logged (when it
+            of each car, without their phone, email or CPF. Of the owner, the email carries the name
+            and the masked Pix key, and never the CPF. A payout is only a record: the owner's money
+            never passes through MyCarsHub; the rental company pays. This applies whether or not
+            the owner was invited to the owner area. Sending uses the email on file and is logged (when it
             went out and how many times). The owner can ask the rental company to
             <strong>stop</strong> these emails; the rental company turns sending off for them and
             no further email goes out, neither automatic nor manual.
@@ -866,11 +889,28 @@
           <p>
             We keep the data of the vehicles registered by the rental company, such as plate,
             RENAVAM (vehicle registry number), chassis number, model and vehicle documents. When
-            the <strong>automatic traffic-fine lookup</strong> is turned on, MyCarsHub
-            periodically queries a vehicle-data provider with the vehicle's <strong>plate and
-            RENAVAM</strong> (and the plate's state, when known) and records the fines found on
-            the vehicle. <strong>No CPF or CNPJ is sent</strong> to the provider, and any owner
-            name or document the provider returns is discarded without being read.
+            the rental company takes on the <strong>automatic traffic-fine lookup</strong> (a
+            paid service, see the Terms of Use), MyCarsHub queries a vehicle-data provider with
+            the vehicle's <strong>plate and RENAVAM</strong>, and only those, and records the
+            fines found on the vehicle. A car without a RENAVAM on file is not looked up.
+            <strong>No CPF or CNPJ is sent</strong> to the provider, and any owner name or
+            document the provider returns is discarded without being read.
+          </p>
+
+          <h3 id="fines-inventory-notes">2.8 Fines, inventory and notes</h3>
+          <p>
+            A fine is linked to the rental, and to the driver, that had the car on the
+            infraction date. When the rental company decides to pass the fine on, it can charge
+            the driver by Pix, through the rental company's own Asaas account (Asaas receives the
+            same data as for any charge to the driver, see section 4). For this data the rental
+            company is the controller.
+          </p>
+          <p>
+            The rental company also records the check of each vehicle's items (which items are
+            in the car, with optional photos, and the history of who changed what) and
+            day-to-day notes, which can be linked to a vehicle, rental, inspection, driver or
+            owner. This is data the rental company records; we keep it only to provide the
+            service.
           </p>
         </section>
 
@@ -963,7 +1003,7 @@
                 <tr>
                   <td>Direct Data</td>
                   <td>Vehicle plate and RENAVAM (no CPF or CNPJ)</td>
-                  <td>Automatic traffic-fine lookup, when turned on (section 2.7)</td>
+                  <td>Automatic traffic-fine lookup, when taken on (section 2.7)</td>
                   <td>Brazil</td>
                 </tr>
                 <tr>
