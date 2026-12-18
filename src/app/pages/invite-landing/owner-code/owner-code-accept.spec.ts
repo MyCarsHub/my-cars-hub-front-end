@@ -114,7 +114,8 @@ describe('OwnerCodeAccept (/convite/codigo)', () => {
     const code = dom().querySelector('#owner-code') as HTMLInputElement;
     expect(code.getAttribute('autocomplete')).toBe('one-time-code');
     expect(code.getAttribute('inputmode')).toBe('numeric');
-    expect(code.classList).toContain('text-base');
+    // 26px: acima dos 16px que evitam o zoom do iOS ao focar o campo.
+    expect(code.classList).toContain('text-[26px]');
   });
 
   it('pasting "123 456" fills the field with the 6 digits', async () => {

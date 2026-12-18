@@ -63,6 +63,23 @@ type Phase = 'intro' | 'code' | 'gone';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [NgOptimizedImage, RouterLink, ReactiveFormsModule, AlertBanner],
   templateUrl: './owner-code-accept.html',
+  // Escuro sempre (a porta da área do proprietário): `dark` aqui troca os tokens só desta tela,
+  // sem mexer no tema das outras páginas públicas.
+  host: { class: 'dark block min-h-dvh bg-canvas text-fg antialiased' },
+  styles: `
+    @keyframes oc-rise {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: none; }
+    }
+    .oc-rise {
+      animation: oc-rise 480ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+      animation-delay: calc(var(--i, 0) * 70ms);
+    }
+    .oc-balance { text-wrap: balance; }
+    @media (prefers-reduced-motion: reduce) {
+      .oc-rise { animation: none; }
+    }
+  `,
 })
 export class OwnerCodeAccept implements OnInit {
   private readonly flow = inject(InviteFlowService);

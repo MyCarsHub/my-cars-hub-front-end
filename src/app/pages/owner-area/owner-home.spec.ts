@@ -92,4 +92,53 @@ describe('OwnerHome', () => {
     fixture.detectChanges();
     expect(el.querySelector('[data-owner-fines-tile]')?.textContent).toContain('Nada pendente');
   });
+
+  it('carregando: os três cartões já ocupam o lugar (sem pular), com o esqueleto da lista', () => {
+    const { el } = mount();
+    expect(el.querySelector('[data-owner-payout-card]')).not.toBeNull();
+    expect(el.querySelector('[data-owner-cars-tile]')).not.toBeNull();
+    expect(el.querySelector('[data-owner-fines-tile]')).not.toBeNull();
+    expect(el.querySelector('[data-owner-loading]')).not.toBeNull();
+    expect(el.querySelector('[data-owner-administrator]')).toBeNull();
+  });
+
+  it('repasse do mês: cartão pintado com o total, o status no chip e o link para Repasses', () => {
+    const { fixture, el } = mount();
+    resolveAll();
+    fixture.detectChanges();
+    const card = el.querySelector('[data-owner-payout-card]') as HTMLElement;
+    expect(card.textContent).toContain('Repasse de novembro');
+    expect(card.querySelector('[data-kpi-value]')?.textContent?.replace(/\s/g, ' ')).toMatch(/R\$\s1\.500,00/);
+    expect(card.querySelector('[data-kpi-chip]')?.textContent).toContain('A repassar');
+    expect(card.getAttribute('role')).toBe('link');
+    expect(card.getAttribute('aria-label')).toContain('Abrir repasses');
+  });
+
+  it('prévia dos carros: alugados primeiro, com quem está; sem carro, o vazio explica', () => {
+    const { fixture, el } = mount();
+    resolveAll();
+    fixture.detectChanges();
+    const rows = [...el.querySelectorAll('[data-owner-home-car]')].map((r) => r.textContent ?? '');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toContain('com um motorista');
+    expect(rows[1]).toContain('sem aluguel agora');
+
+    const empty = mount();
+    resolve(fake.calls.profile.at(-1)!, { ownerName: 'A', administratorName: 'B' });
+    resolve(fake.calls.vehicles.at(-1)!, []);
+    resolve(fake.calls.fines.at(-1)!, []);
+    resolve(fake.calls.payouts.at(-1)!.subject, payoutMonth());
+    empty.fixture.detectChanges();
+    expect(empty.el.querySelector('[data-owner-home-cars-empty]')).not.toBeNull();
+    expect(empty.el.querySelector('[data-owner-home-fines]')).toBeNull();
+  });
+
+  it('prévia das multas: só as em aberto, com quem paga', () => {
+    const { fixture, el } = mount();
+    resolveAll([fine({ id: 'a' }), fine({ id: 'b', status: 'PAID' })]);
+    fixture.detectChanges();
+    const rows = el.querySelectorAll('[data-owner-home-fine]');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].textContent).toContain('Você paga');
+  });
 });

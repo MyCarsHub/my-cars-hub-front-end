@@ -1,0 +1,87 @@
+/*
+ * Movimento da área do proprietário (shell sem encapsulamento: vale para as abas também).
+ * Só transform e opacity; curvas estilo iOS; tudo desliga com `prefers-reduced-motion`.
+ */
+@keyframes owner-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes owner-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes owner-pop {
+  from { opacity: 0; transform: translateY(-4px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes owner-sheet {
+  from { transform: translate3d(0, 100%, 0); }
+  to { transform: none; }
+}
+@keyframes owner-shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+
+/*
+ * `backwards`, não `both`: com `both` o último quadro fica preso no elemento e vence o
+ * `:active` do toque (o cartão parava de afundar ao ser pressionado).
+ */
+.owner-area .owner-rise {
+  animation: owner-rise 460ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+
+/* Menu da conta: folha que sobe de baixo no celular, balão sob o avatar no computador. */
+.owner-area .owner-backdrop { animation: owner-fade 220ms ease-out both; }
+.owner-area .owner-menu {
+  animation: owner-sheet 340ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  will-change: transform;
+}
+@media (min-width: 1024px) {
+  .owner-area .owner-menu {
+    transform-origin: top right;
+    animation: owner-pop 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+/* Toque: afunda 3% enquanto pressionado (o `app-kpi-card` já faz o dele). */
+.owner-area .owner-press {
+  transition-property: transform, background-color, color;
+  transition-duration: 160ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.owner-area .owner-press:active { transform: scale(0.97); }
+
+/* A pílula atrás do ícone da aba ativa acende com a cor, sem pular. */
+.owner-area .owner-tab-pill {
+  transition-property: background-color, transform;
+  transition-duration: 220ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.owner-area .owner-tab:active .owner-tab-pill { transform: scale(0.92); }
+
+.owner-area .owner-skeleton {
+  background-image: linear-gradient(
+    90deg,
+    var(--color-placeholder-fill) 0%,
+    var(--color-surface-strong) 50%,
+    var(--color-placeholder-fill) 100%
+  );
+  background-size: 200% 100%;
+  animation: owner-shimmer 1.4s ease-in-out infinite;
+}
+.owner-area .owner-num { font-variant-numeric: tabular-nums; }
+.owner-area .owner-balance { text-wrap: balance; }
+
+@media (prefers-reduced-motion: reduce) {
+  .owner-area .owner-rise,
+  .owner-area .owner-menu,
+  .owner-area .owner-backdrop {
+    animation: owner-fade 160ms ease-out backwards;
+    animation-delay: 0ms;
+  }
+  .owner-area .owner-skeleton { animation: none; }
+  .owner-area .owner-press:active,
+  .owner-area .owner-tab:active .owner-tab-pill { transform: none; }
+}

@@ -8,6 +8,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LayoutStore } from '../../components/core/layouts/layout.store';
+import { ThemeService } from '../../services/theme.service';
 import { OwnerAreaShell } from './owner-area-shell';
 
 let loads = 0;
@@ -100,5 +101,41 @@ describe('OwnerAreaShell — troca entre duas empresas de proprietário', () => 
     expect(spy.mock.calls.filter(([type]) => type === 'keydown')).toHaveLength(1);
     spy.mockRestore();
     add.mockRestore();
+  });
+
+  it('entra no tema do app: com "Escuro" salvo a área abre escura, e sair dela volta ao claro', async () => {
+    const theme = TestBed.inject(ThemeService);
+    theme.setPreference('dark');
+    try {
+      const harness = await RouterTestingHarness.create('/proprietario');
+      expect(document.documentElement.classList.contains('dark')).toBe(true);
+      harness.fixture.destroy();
+      expect(document.documentElement.classList.contains('dark')).toBe(false);
+    } finally {
+      theme.setPreference('system');
+      document.documentElement.classList.remove('dark');
+    }
+  });
+
+  it('a marca fica sempre no topo: o logo nas duas cores, levando ao início da área', async () => {
+    const harness = await RouterTestingHarness.create('/proprietario');
+    const root = harness.fixture.nativeElement as HTMLElement;
+    const logo = root.querySelector('[data-owner-header] [data-owner-logo]') as HTMLAnchorElement;
+    expect(logo.getAttribute('href')).toBe('/proprietario');
+    const sources = [...logo.querySelectorAll('img')].map((img) => img.getAttribute('src'));
+    expect(sources).toEqual([
+      'svg/logo-my-cars-hub-complete.svg',
+      'svg/logo-my-cars-hub-complete-dark.svg',
+    ]);
+  });
+
+  it('menu da conta fica fora do cabeçalho (o desfoque dele prenderia a folha do celular)', async () => {
+    const harness = await RouterTestingHarness.create('/proprietario');
+    const root = harness.fixture.nativeElement as HTMLElement;
+    (root.querySelector('[data-owner-account]') as HTMLButtonElement).click();
+    harness.detectChanges();
+    const menu = root.querySelector('#owner-account-menu') as HTMLElement;
+    expect(menu.closest('[data-owner-header]')).toBeNull();
+    expect(menu.getAttribute('role')).toBe('dialog');
   });
 });
