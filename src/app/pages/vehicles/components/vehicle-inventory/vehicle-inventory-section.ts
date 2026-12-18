@@ -10,124 +10,157 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 
-import { AlertBanner } from '../../../../components/alert-banner/alert-banner';
-import { BottomSheet } from '../../../../components/core/bottom-sheet/bottom-sheet';
-import { ListChevron, ListGroup, ListRow } from '../../../../components/core/list-group/list-group';
-import { StatusChip } from '../../../../components/core/status-chip/status-chip';
-import {
-  InventoryChecklist,
-  InventoryPhotoAdd,
-  InventoryPhotoRemove,
-} from '../../../../components/inventory/inventory-checklist';
-import { prepareInventoryPhoto } from '../../../../components/inventory/inventory-photo-rules';
+import { FilterChipGroup, FilterChipOption } from '../../../../components/filter-chip-group/filter-chip-group';
+import { InventoryCounters } from '../../../../components/inventory/inventory-counters';
+import { InventoryRing } from '../../../../components/inventory/inventory-ring';
+import { InventoryStepper, InventoryStepperResult } from '../../../../components/inventory/inventory-stepper';
+import { InventoryTaskCreator } from '../../../../components/inventory/inventory-task-creator';
+import { InventoryTileFilter, InventoryTileGrid } from '../../../../components/inventory/inventory-tile-grid';
 import { ApiErrorService } from '../../../../services/api-error.service';
-import { ImageCompressionService } from '../../../../services/image-compression.service';
 import { InventoryService } from '../../../../services/inventory.service';
 import { NotificationService } from '../../../../services/notification.service';
 import { VehicleInventory, VehicleInventoryItem } from '../../../../types/inventory.types';
 import {
-  InventoryDraft,
-  draftFromItems,
-  inventoryLines,
-  inventoryStatusChip,
-} from '../../../../utils/inventory-view';
-import { VehicleIcon } from '../vehicle-icon/vehicle-icon';
+  INVENTORY_GROUP_LABEL,
+  INVENTORY_TILE_ORDER,
+  countTiles,
+  lastCheck,
+  lastCheckLine,
+  vehicleTiles,
+} from '../../../../utils/inventory-board';
+import { inventoryLines } from '../../../../utils/inventory-view';
 import { VehicleInventoryHistory } from './vehicle-inventory-history';
+import { VehicleInventoryPhotos } from './vehicle-inventory-photos';
 
-/** Janela do «Desfazer» depois do «×» da foto. */
-export const INVENTORY_UNDO_MS = 5000;
+export { INVENTORY_UNDO_MS } from './vehicle-inventory-photos';
+
+const SAVED = 'Inventário atualizado.';
 
 /**
- * «Inventário» no detalhe do carro: o que vai com ele (estepe, macaco, chave reserva...), o
- * estado de cada item e as fotos. «Conferir itens» abre a lista inteira para editar em lote;
- * «Histórico» mostra cada mudança, de quem e de onde veio (manual, aluguel, vistoria).
+ * «Inventário» no detalhe do carro (canvas InvCel / InvDesk): o anel «6 de 10 conferidos»
+ * com a última conferência, os quatro contadores e a grade de ladrilhos (faltando primeiro).
+ * «Conferir agora» abre a conferência passo a passo; tocar num ladrilho confere só ele.
  */
 @Component({
   selector: 'app-vehicle-inventory-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block min-w-0' },
+  providers: [VehicleInventoryPhotos],
   imports: [
-    ListGroup,
-    ListRow,
-    ListChevron,
-    StatusChip,
-    VehicleIcon,
-    AlertBanner,
-    BottomSheet,
-    InventoryChecklist,
+    RouterLink,
+    FilterChipGroup,
+    InventoryCounters,
+    InventoryRing,
+    InventoryStepper,
+    InventoryTileGrid,
     VehicleInventoryHistory,
   ],
   template: `
-    <app-list-group heading="Inventário">
-      <span groupNote class="pb-2 px-1.5 text-[13px] text-fg-muted tabular-nums" data-inventory-summary>{{ summary() }}</span>
+    <section class="@container flex min-w-0 flex-col gap-3" aria-labelledby="vehicle-inventory-title">
+      <h2 id="vehicle-inventory-title" class="m-0 px-1.5 pt-[22px] text-[13px] font-semibold text-fg-muted">Inventário</h2>
+
       @if (loading()) {
-        <div appListRow aria-busy="true"><span class="t"><small>Carregando os itens…</small></span></div>
-      } @else if (loadError()) {
-        <button type="button" appListRow (click)="load()" data-inventory-retry>
-          <span class="tile alert" aria-hidden="true"><app-vehicle-icon name="alert" /></span>
-          <span class="t"><b>Não foi possível ler o inventário</b><small>Toque para tentar de novo</small></span>
-        </button>
-      } @else {
-        @for (item of shown(); track item.itemId) {
-          @let chip = chipOf(item);
-          <div appListRow inset data-inventory-item>
-            <span class="t">
-              <b>{{ item.name }}</b>
-              @if (item.note) { <small>{{ item.note }}</small> }
-            </span>
-            @if (item.status && item.status !== 'MISSING') {
-              <span class="text-sm text-fg-soft tabular-nums">{{ item.quantity }}×</span>
+        <div class="flex flex-col gap-3" aria-busy="true" aria-label="Carregando o inventário">
+          <div class="h-[148px] rounded-2xl bg-surface animate-pulse motion-reduce:animate-none"></div>
+          <div class="grid grid-cols-2 gap-3 @2xl:grid-cols-4">
+            @for (s of skeleton; track $index) {
+              <div class="h-[112px] rounded-2xl bg-surface animate-pulse motion-reduce:animate-none"></div>
             }
-            <app-status-chip size="sm" [tone]="chip.tone">{{ chip.label }}</app-status-chip>
           </div>
-        }
-        @if (!locked()) {
-          <button type="button" appListRow (click)="openEdit()" data-inventory-edit>
-            <span class="tile" aria-hidden="true"><app-vehicle-icon name="check" /></span>
-            <span class="t"><b>Conferir itens</b><small>Estado, quantidade, observação e foto</small></span>
-            <app-list-chevron />
-          </button>
-        }
-        <button type="button" appListRow (click)="historyOpen.set(true)" data-inventory-history>
-          <span class="tile" aria-hidden="true"><app-vehicle-icon name="clock" /></span>
-          <span class="t"><b>Histórico</b><small>Cada mudança, com data e quem fez</small></span>
-          <app-list-chevron />
+        </div>
+      } @else if (loadError()) {
+        <button type="button" (click)="load()" data-inventory-retry
+          class="press press-soft flex w-full items-center gap-3 rounded-2xl bg-surface p-4 text-left
+                 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+          <span class="min-w-0">
+            <b class="block text-[15px] font-semibold text-fg">Não foi possível ler o inventário</b>
+            <span class="block text-[13px] text-fg-subtle">Toque para tentar de novo</span>
+          </span>
         </button>
+      } @else if (tiles().length === 0) {
+        <div class="flex flex-col items-start gap-2 rounded-2xl bg-surface p-4" data-inventory-empty>
+          <p class="m-0 text-[15px] font-semibold text-fg">Nenhum item no catálogo</p>
+          <p class="m-0 text-[13px] text-fg-subtle [text-wrap:pretty]">
+            Ligue os itens que vão com cada carro (estepe, macaco, chave reserva…) para conferir aqui.
+          </p>
+          <a routerLink="/configuracoes/inventario"
+            class="press -mx-1 inline-flex min-h-11 items-center rounded-lg px-1 text-sm font-semibold text-primary-700 dark:text-primary-300
+                   underline underline-offset-[3px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">Abrir o catálogo</a>
+        </div>
+      } @else {
+        <div class="grid min-w-0 gap-3 @6xl:grid-cols-[280px_minmax(0,1fr)] @6xl:items-start @6xl:gap-x-6 @6xl:gap-y-4">
+          <div class="flex flex-col gap-4 rounded-2xl bg-surface p-4 enter-up @2xl:flex-row @2xl:items-center @2xl:justify-between @2xl:p-6 @6xl:col-span-2"
+            data-inventory-header>
+            <div class="flex min-w-0 items-center gap-4">
+              <app-inventory-ring [done]="counts().checked" [total]="counts().total" />
+              <div class="flex min-w-0 flex-col gap-1">
+                <h3 class="m-0 font-display text-[17px] font-semibold tracking-[-0.01em] text-fg tabular-nums @2xl:text-xl" data-inventory-summary>
+                  {{ counts().checked }} de {{ counts().total }} conferidos
+                </h3>
+                <p class="m-0 text-[13px] leading-snug text-fg-subtle [text-wrap:pretty] @2xl:text-sm" data-inventory-last>
+                  {{ lastLine() }}@if (!locked()) {<span class="hidden @2xl:inline">. Toque num item para mudar só ele.</span>}
+                </p>
+                @if (locked()) {
+                  <p class="m-0 text-[13px] text-fg-subtle" data-inventory-locked>Carro vendido: só leitura.</p>
+                }
+              </div>
+            </div>
+            <div class="flex gap-2 @2xl:shrink-0">
+              @if (!locked()) {
+                <button type="button" (click)="openAll()" data-inventory-edit [disabled]="saving()"
+                  class="press disabled:opacity-60 inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-primary-500 px-5 text-[15px] font-semibold text-white
+                         hover:bg-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 @2xl:h-11 @2xl:flex-none @2xl:text-sm">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3.5 5.5l1.5 1.5l2.5 -2.5M3.5 11.5l1.5 1.5l2.5 -2.5M3.5 17.5l1.5 1.5l2.5 -2.5M11 6h9M11 12h9M11 18h9" />
+                  </svg>
+                  Conferir agora
+                </button>
+              }
+              <button type="button" (click)="historyOpen.set(true)" data-inventory-history
+                class="press inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-canvas px-4 text-[15px] font-medium text-fg
+                       focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 @2xl:h-11 @2xl:text-sm"
+                [class.flex-1]="locked()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 7v5l3 3" />
+                </svg>
+                Histórico
+              </button>
+            </div>
+          </div>
+
+          <app-inventory-counters class="@2xl:grid-cols-4 @6xl:grid-cols-2" [counts]="counts()" />
+
+          <div class="flex min-w-0 flex-col gap-3">
+            <div class="hidden @2xl:block">
+              <app-filter-chip-group ariaLabel="Mostrar" [options]="filterOptions()" [value]="filter()" (selectionChange)="filter.set($event)" />
+            </div>
+            <app-inventory-tile-grid [tiles]="tiles()" [filter]="filter()" [interactive]="!locked()" (opened)="openAt($event)" />
+          </div>
+        </div>
       }
-    </app-list-group>
+    </section>
 
     @if (editing()) {
-      <app-bottom-sheet title="Conferir itens" size="lg" [busy]="saving()" [quietScroll]="true" (closed)="closeEdit()">
-        @if (saveError(); as message) {
-          <div class="mb-4"><app-alert-banner variant="error" [message]="message" /></div>
-        }
-        <app-inventory-checklist
-          [items]="checklistItems()"
-          [draft]="draft()"
-          [photos]="true"
-          [photoBusy]="photoBusy()"
-          [photoErrors]="photoErrors()"
-          [undoPhoto]="pendingRemoval()?.itemId ?? null"
-          [disabled]="saving()"
-          (draftChange)="draft.set($event)"
-          (photoAdd)="addPhoto($event)"
-          (photoRemove)="removePhoto($event)"
-          (photoUndo)="undoRemoval()"
-        />
-        <div sheetFooter class="flex flex-col-reverse lg:flex-row gap-3 lg:justify-end">
-          <button type="button" (click)="closeEdit()" [disabled]="saving()"
-            class="min-h-12 px-5 rounded-xl text-fg-soft font-semibold hover:text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
-            Cancelar
-          </button>
-          <button type="button" data-inventory-save (click)="save()" [disabled]="saving()"
-            class="min-h-12 px-6 rounded-xl bg-primary-500 hover:bg-primary-600 text-white font-semibold press
-                   disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2">
-            {{ saving() ? 'Salvando…' : 'Salvar' }}
-          </button>
-        </div>
-      </app-bottom-sheet>
+      <app-inventory-stepper
+        [items]="stepperItems()"
+        [startAt]="startAt()"
+        [photos]="true"
+        [photoBusy]="photos.busy()"
+        [photoErrors]="photos.errors()"
+        [undoPhoto]="photos.pending()?.itemId ?? null"
+        [saving]="saving()"
+        [saveError]="saveError()"
+        [vehicleLabel]="vehicleLabel()"
+        [vehicleId]="vehicleId()"
+        (confirmed)="save($event)"
+        (closed)="onDismiss()"
+        (photoAdd)="photos.add($event)"
+        (photoRemove)="photos.remove($event)"
+        (photoUndo)="photos.undo()"
+      />
     }
 
     @if (historyOpen()) {
@@ -139,76 +172,69 @@ export class VehicleInventorySection {
   private readonly api = inject(InventoryService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notify = inject(NotificationService);
+  private readonly tasks = inject(InventoryTaskCreator);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly compression = inject(ImageCompressionService);
+  protected readonly photos = inject(VehicleInventoryPhotos);
   private loadSub: Subscription | null = null;
-  private removalTimer: ReturnType<typeof setTimeout> | null = null;
+  private saveSub: Subscription | null = null;
+  /** Cada leitura ou gravação ganha um número: só a resposta da mais recente vale. */
+  private seq = 0;
 
   readonly vehicleId = input.required<string>();
   /** Carro vendido: só leitura. */
   readonly locked = input(false);
+  /** «Onix LT · QWE1D23»: diz a que carro a tarefa em Anotações fica vinculada. */
+  readonly vehicleLabel = input<string | null>(null);
 
   protected readonly inventory = signal<VehicleInventory | null>(null);
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
   protected readonly editing = signal(false);
+  protected readonly startAt = signal<string | null>(null);
   protected readonly historyOpen = signal(false);
   protected readonly saving = signal(false);
   protected readonly saveError = signal<string | null>(null);
-  protected readonly photoBusy = signal<string | null>(null);
-  protected readonly draft = signal<InventoryDraft>({});
-  protected readonly photoErrors = signal<Readonly<Record<string, string>>>({});
-  /** Foto tirada da tela e ainda desfazível; o DELETE só sai quando o prazo acaba. */
-  protected readonly pendingRemoval = signal<InventoryPhotoRemove | null>(null);
+  protected readonly filter = signal<InventoryTileFilter>('ALL');
+  protected readonly skeleton = [0, 1, 2, 3];
 
-  /** Itens desligados no catálogo só aparecem se já tinham estado neste carro. */
-  protected readonly shown = computed(() =>
-    (this.inventory()?.items ?? []).filter((i) => i.itemActive || i.status !== null),
-  );
   protected readonly activeItems = computed(() =>
     (this.inventory()?.items ?? []).filter((i) => i.itemActive),
   );
-  /** Na folha, a foto com remoção pendente já some (o «Desfazer» a traz de volta). */
-  protected readonly checklistItems = computed(() => {
-    const pending = this.pendingRemoval();
-    if (!pending) return this.activeItems();
-    return this.activeItems().map((i) =>
-      i.itemId === pending.itemId ? { ...i, photos: i.photos.filter((p) => p.id !== pending.photoId) } : i,
-    );
-  });
-  protected readonly summary = computed(() => {
-    const inv = this.inventory();
-    if (!inv) return '';
-    const total = this.activeItems().length;
-    const parts = [`${inv.checkedCount} de ${total} conferidos`];
-    if (inv.missingCount > 0) parts.push(`${inv.missingCount} faltando`);
-    if (inv.damagedCount > 0) parts.push(`${inv.damagedCount} avariado${inv.damagedCount === 1 ? '' : 's'}`);
-    return parts.join(' · ');
+  protected readonly tiles = computed(() => vehicleTiles(this.inventory()?.items ?? []));
+  protected readonly counts = computed(() => countTiles(this.tiles()));
+  protected readonly lastLine = computed(() => lastCheckLine(lastCheck(this.inventory()?.items ?? [])));
+  protected readonly stepperItems = computed(() => this.photos.visible(this.activeItems()));
+  protected readonly filterOptions = computed<FilterChipOption<InventoryTileFilter>[]>(() => {
+    const c = this.counts();
+    const n = { MISSING: c.missing, DAMAGED: c.damaged, TODO: c.todo, PRESENT: c.present };
+    return [
+      { value: 'ALL', label: 'Todos', count: c.total },
+      ...INVENTORY_TILE_ORDER.map((s) => ({ value: s, label: INVENTORY_GROUP_LABEL[s], count: n[s] })),
+    ];
   });
 
   constructor() {
+    this.photos.bind(() => this.vehicleId(), (id, fn) => this.patchItem(id, fn));
     effect(() => {
       this.vehicleId();
       untracked(() => this.load());
     });
-    // Saiu da tela com uma remoção pendente: a intenção era remover, então grava.
-    this.destroyRef.onDestroy(() => this.commitRemoval(false));
-  }
-
-  protected chipOf(item: VehicleInventoryItem) {
-    return inventoryStatusChip(item.status);
   }
 
   protected load(): void {
     this.loading.set(true);
     this.loadError.set(false);
-    // Trocou de carro no meio da leitura: a resposta velha não pode sobrescrever a nova.
+    // Trocou de carro no meio da leitura ou da gravação: a resposta velha não sobrescreve a nova.
     this.loadSub?.unsubscribe();
+    this.saveSub?.unsubscribe();
+    this.saving.set(false);
+    const seq = ++this.seq;
     this.loadSub = this.api
       .vehicle(this.vehicleId())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (inv) => {
+          if (seq !== this.seq) return;
           this.inventory.set(inv);
           this.loading.set(false);
         },
@@ -220,38 +246,54 @@ export class VehicleInventorySection {
       });
   }
 
-  protected openEdit(): void {
-    this.draft.set(draftFromItems(this.activeItems()));
+  protected openAll(): void {
+    this.open(null);
+  }
+
+  protected openAt(itemId: string): void {
+    // Ladrilho de item desligado no catálogo: só mostra, não confere.
+    if (!this.activeItems().some((i) => i.itemId === itemId)) return;
+    this.open(itemId);
+  }
+
+  private open(startAt: string | null): void {
+    // Uma gravação ainda no ar: abrir de novo partiria de um estado que vai mudar.
+    if (this.saving()) return;
+    this.startAt.set(startAt);
     this.saveError.set(null);
-    this.photoErrors.set({});
+    this.photos.reset();
     this.editing.set(true);
   }
 
-  protected closeEdit(): void {
-    this.commitRemoval(true);
-    this.editing.set(false);
-  }
-
-  protected save(): void {
+  protected save(result: InventoryStepperResult): void {
     if (this.saving()) return;
-    const items = inventoryLines(this.activeItems(), this.draft(), true);
+    const vehicleId = this.vehicleId();
+    const items = inventoryLines(this.activeItems(), result.draft, true);
     if (items.length === 0) {
+      this.photos.commit(true);
       this.editing.set(false);
+      // Nada mudou no inventário: o aviso é só o da tarefa, quando ela foi pedida.
+      if (result.createTask) this.tasks.create(result.taskItems, result.draft, vehicleId, 'MANUAL', '');
       return;
     }
     this.saving.set(true);
     this.saveError.set(null);
-    this.api
-      .update(this.vehicleId(), { source: 'MANUAL', rentalId: null, inspectionId: null, items })
+    const seq = ++this.seq;
+    this.saveSub = this.api
+      .update(vehicleId, { source: 'MANUAL', rentalId: null, inspectionId: null, items })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (inv) => {
+          if (seq !== this.seq || vehicleId !== this.vehicleId()) return;
           this.inventory.set(inv);
           this.saving.set(false);
+          this.photos.commit(true);
           this.editing.set(false);
-          this.notify.success('Inventário atualizado.');
+          if (result.createTask) this.tasks.create(result.taskItems, result.draft, vehicleId, 'MANUAL', SAVED);
+          else this.notify.success(SAVED);
         },
         error: (err: unknown) => {
+          if (seq !== this.seq) return;
           this.apiErrors.claim(err);
           this.saving.set(false);
           this.saveError.set(this.apiErrors.messageFor(err, 'Não foi possível salvar o inventário.'));
@@ -259,80 +301,13 @@ export class VehicleInventorySection {
       });
   }
 
-  protected async addPhoto(ev: InventoryPhotoAdd): Promise<void> {
-    this.setPhotoError(ev.itemId, null);
-    this.photoBusy.set(ev.itemId);
-    const prepared = await prepareInventoryPhoto(ev.file, this.compression);
-    if (!prepared.file) {
-      this.photoBusy.set(null);
-      this.setPhotoError(ev.itemId, prepared.error);
-      return;
-    }
-    this.api
-      .uploadPhoto(this.vehicleId(), ev.itemId, prepared.file)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (photo) => {
-          this.photoBusy.set(null);
-          this.patchItem(ev.itemId, (i) => ({ ...i, photos: [...i.photos, photo] }));
-        },
-        error: (err: unknown) => {
-          this.photoBusy.set(null);
-          // 409 do limite de 5 traz a frase do servidor («Remova uma antes»).
-          this.setPhotoError(ev.itemId, this.apiErrors.messageFor(err, 'Não foi possível enviar a foto.'));
-        },
-      });
-  }
-
-  /** O «×» tira a foto da tela na hora e dá 5 s para desfazer antes de apagar de verdade. */
-  protected removePhoto(ev: InventoryPhotoRemove): void {
-    this.commitRemoval(true);
-    this.setPhotoError(ev.itemId, null);
-    this.pendingRemoval.set(ev);
-    this.removalTimer = setTimeout(() => this.commitRemoval(true), INVENTORY_UNDO_MS);
-  }
-
-  protected undoRemoval(): void {
-    this.clearRemovalTimer();
-    this.pendingRemoval.set(null);
-  }
-
-  private commitRemoval(track: boolean): void {
-    const ev = this.pendingRemoval();
-    this.clearRemovalTimer();
-    if (!ev) return;
-    this.pendingRemoval.set(null);
-    const call = this.api.deletePhoto(this.vehicleId(), ev.itemId, ev.photoId);
-    // Na destruição o componente já foi: o DELETE sai mesmo assim, sem atualizar a tela.
-    if (!track) {
-      call.subscribe({ error: (err: unknown) => this.apiErrors.claim(err) });
-      return;
-    }
-    this.photoBusy.set(ev.itemId);
-    call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.photoBusy.set(null);
-        this.patchItem(ev.itemId, (i) => ({ ...i, photos: i.photos.filter((p) => p.id !== ev.photoId) }));
-      },
-      error: (err: unknown) => {
-        this.photoBusy.set(null);
-        this.setPhotoError(ev.itemId, this.apiErrors.messageFor(err, 'Não foi possível remover a foto.'));
-      },
-    });
-  }
-
-  private clearRemovalTimer(): void {
-    if (this.removalTimer !== null) clearTimeout(this.removalTimer);
-    this.removalTimer = null;
-  }
-
-  private setPhotoError(itemId: string, message: string | null): void {
-    this.photoErrors.update((map) => {
-      const next = { ...map };
-      if (message) next[itemId] = message;
-      else delete next[itemId];
-      return next;
-    });
+  /**
+   * Cancelar, X, Esc ou fundo: o que foi marcado é descartado (só Concluir/Salvar grava). As
+   * fotos já subiram na hora; a remoção que esperava o «Desfazer» é confirmada agora.
+   */
+  protected onDismiss(): void {
+    this.photos.commit(true);
+    this.editing.set(false);
   }
 
   private patchItem(itemId: string, fn: (i: VehicleInventoryItem) => VehicleInventoryItem): void {

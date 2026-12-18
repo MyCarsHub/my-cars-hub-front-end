@@ -44,7 +44,7 @@ describe('VehicleInventoryHistory', () => {
     return { fixture, host: () => el };
   }
 
-  it('lê a primeira página e mostra antes → depois, quando, de onde e quem', () => {
+  it('lê a primeira página e mostra antes → depois em chips, por dia, de onde e quem', () => {
     const { fixture, host } = mount();
     http
       .expectOne(`${HISTORY}?page=0&size=${INVENTORY_HISTORY_PAGE}`)
@@ -52,9 +52,11 @@ describe('VehicleInventoryHistory', () => {
     fixture.detectChanges();
     const rows = Array.from(host().querySelectorAll('[data-history-row]')).map(words);
     expect(rows).toEqual([
-      'Estepe presente (1) → faltando 17/12/2026 · 13:40 · Devolução · Ana',
-      'Estepe não conferido → presente (1) «no porta-malas» 17/12/2026 · 13:40 · Edição manual',
+      'Estepe presente (1) → faltando Presente 1× Faltando 13:40 · Devolução · Ana',
+      'Estepe não conferido → presente (1) Não conferido Presente 1× «no porta-malas» 13:40 · Edição manual',
     ]);
+    // Agrupado por dia, no fuso da operação.
+    expect(host().querySelector('section h3')!.textContent).toContain('17 de dez');
     expect(host().querySelector('[data-history-more]')).toBeNull();
   });
 

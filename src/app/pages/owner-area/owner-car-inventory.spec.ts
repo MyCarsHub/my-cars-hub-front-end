@@ -34,8 +34,12 @@ describe('OwnerCarInventory (área do proprietário)', () => {
     ]);
     fixture.detectChanges();
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    const rows = Array.from(host.querySelectorAll('[data-owner-inventory-item]')).map(words);
-    expect(rows).toEqual(['Estepe Conferido em 17/12/2026 · 13:40 1× Presente', 'Macaco Faltando', 'Tapetes 4× Avariado']);
+    // Mesmos ladrilhos do carro, só leitura: faltando sobe e o selo «4×» só acima de 1.
+    const tiles = Array.from(host.querySelectorAll('[data-inventory-tile]')).map(words);
+    expect(tiles).toEqual(['Macaco Faltando', '4× Tapetes Avariado', 'Estepe Presente']);
+    expect(host.querySelector('[data-inventory-tile] button')).toBeNull();
+    expect(host.querySelector('[data-owner-inventory-head]')!.textContent).toContain('3 de 3 conferidos');
+    expect(host.querySelector('[data-owner-inventory-head]')!.textContent).toContain('Conferido em 17 de dez');
     expect(toggle.textContent).toContain('1 faltando · 1 avariado');
     expect(host.querySelectorAll('input, textarea').length).toBe(0);
   });

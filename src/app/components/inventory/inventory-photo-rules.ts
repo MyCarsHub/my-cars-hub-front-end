@@ -34,3 +34,16 @@ export async function prepareInventoryPhoto(
   }
   return { file: prepared, error: null };
 }
+
+/** Limite do backend (`VehicleInventoryPhotoService.MAX_PHOTOS_PER_ITEM`). */
+export const INVENTORY_MAX_PHOTOS = 5;
+
+export interface InventoryPhotoAdd {
+  itemId: string;
+  file: File;
+}
+
+export interface InventoryPhotoRemove {
+  itemId: string;
+  photoId: string;
+}
