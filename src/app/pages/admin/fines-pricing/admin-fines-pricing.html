@@ -74,7 +74,9 @@
             data-sources
           >
             <div class="flex items-center justify-between gap-3">
-              <h2 id="fp-sources-title" class="text-base font-semibold text-fg">Fontes</h2>
+              <h2 id="fp-sources-title" class="text-base font-semibold text-fg" data-sources-title>
+                {{ sourcesTitle() }}
+              </h2>
               <span class="text-xs text-fg-muted">custo por consulta</span>
             </div>
             @for (f of fields(); track f.code) {
@@ -126,7 +128,9 @@
                     >Use o formato 1,00</small
                   >
                 } @else {
-                  <small class="text-xs font-normal text-fg-muted">Por consulta, por veículo</small>
+                  <small class="text-xs font-normal text-fg-muted" data-margin-hint>{{
+                    marginHint()
+                  }}</small>
                 }
               </label>
               <div class="relative flex-none w-36">
@@ -154,8 +158,7 @@
         <div class="flex flex-col gap-4 min-w-0">
           <div
             app-kpi-card
-            class="border-0! lg:p-6!"
-            variant="white"
+            variant="borderless"
             tone="primary"
             label="Preço por consulta hoje"
             numberFormat="brl-cents"
@@ -168,7 +171,14 @@
 
           <!-- Região viva sempre presente: o leitor de tela anuncia a prévia quando ela chega. -->
           <div aria-live="polite" data-preview-region>
-            @if (changed() && previewView(); as v) {
+            @if (changed() && previewFailed()) {
+              <p
+                class="bg-surface rounded-2xl p-4 lg:p-6 text-sm text-fg-muted"
+                data-preview-failed
+              >
+                Prévia indisponível. Dá para salvar mesmo assim; o servidor confere os valores.
+              </p>
+            } @else if (changed() && previewView(); as v) {
               <section
                 class="bg-surface rounded-2xl p-4 lg:p-6 flex flex-col gap-3"
                 aria-label="Prévia do novo preço"

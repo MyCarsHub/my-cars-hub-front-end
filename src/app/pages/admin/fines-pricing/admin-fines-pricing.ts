@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { catchError, debounceTime, map, of, switchMap } from 'rxjs';
+import { Observable, catchError, debounceTime, map, of, switchMap } from 'rxjs';
 
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
@@ -31,6 +31,7 @@ import { FinesPricingService } from './fines-pricing.service';
 import {
   brl,
   changeLines,
+  dayMonth,
   draftFrom,
   editableBase,
   frequencyWord,
@@ -45,6 +46,13 @@ import {
 /** Espera da digitação antes de pedir a prévia ao servidor. */
 export const PREVIEW_DEBOUNCE_MS = 400;
 const HISTORY_LIMIT = 50;
+
+interface PreviewReply {
+  readonly req: FineLookupPricingRequest | null;
+  readonly preview: FineLookupPricingPreview | null;
+  /** `/preview` respondeu erro: a tela diz "Prévia indisponível" e o salvar continua livre. */
+  readonly failed: boolean;
+}
 
 const sameRequest = (
   a: FineLookupPricingRequest | null,
@@ -90,6 +98,7 @@ export class AdminFinesPricing implements OnInit {
   protected readonly historyError = signal<string | null>(null);
 
   protected readonly preview = signal<FineLookupPricingPreview | null>(null);
+  protected readonly previewFailed = signal(false);
   protected readonly confirmOpen = signal(false);
   protected readonly saving = signal(false);
 
@@ -117,6 +126,19 @@ export class AdminFinesPricing implements OnInit {
     const p = this.pricing();
     return p ? scheduledText(p) : null;
   });
+  /** Com preço agendado, os campos mostram o do próximo mês: o título diz de quando ele vale. */
+  private readonly scheduledFrom = computed(() => {
+    const s = this.pricing()?.scheduled;
+    return s ? dayMonth(s.effectiveFrom) : null;
+  });
+  protected readonly sourcesTitle = computed(() => {
+    const from = this.scheduledFrom();
+    return from ? `Valendo a partir de ${from}` : 'Fontes';
+  });
+  protected readonly marginHint = computed(() => {
+    const from = this.scheduledFrom();
+    return from ? `Por consulta, por veículo · a partir de ${from}` : 'Por consulta, por veículo';
+  });
   protected readonly historyList = computed(() => historyRows(this.history(), this.pricing()));
   protected readonly confirmLines = computed(() => {
     const b = this.base();
@@ -141,31 +163,22 @@ export class AdminFinesPricing implements OnInit {
     toObservable(this.request)
       .pipe(
         debounceTime(PREVIEW_DEBOUNCE_MS),
-        switchMap((req) => {
-          if (req === null || !this.changed()) return of({ req, preview: null });
+        switchMap((req): Observable<PreviewReply> => {
+          if (req === null || !this.changed()) return of({ req, preview: null, failed: false });
           return this.service.preview(req).pipe(
-            map(
-              (
-                preview,
-              ): {
-                req: FineLookupPricingRequest | null;
-                preview: FineLookupPricingPreview | null;
-              } => ({
-                req,
-                preview,
-              }),
-            ),
+            map((preview): PreviewReply => ({ req, preview, failed: false })),
             catchError((err: unknown) => {
               this.apiErrors.claim(err);
-              return of({ req, preview: null });
+              return of<PreviewReply>({ req, preview: null, failed: true });
             }),
           );
         }),
         takeUntilDestroyed(),
       )
-      .subscribe(({ req, preview }) => {
+      .subscribe(({ req, preview, failed }) => {
         if (!sameRequest(req, this.request())) return;
         this.preview.set(preview);
+        this.previewFailed.set(failed);
       });
   }
 
@@ -258,6 +271,7 @@ export class AdminFinesPricing implements OnInit {
     this.pricing.set(p);
     this.draft.set(draftFrom(editableBase(p)));
     this.preview.set(null);
+    this.previewFailed.set(false);
     this.loading.set(false);
   }
 }

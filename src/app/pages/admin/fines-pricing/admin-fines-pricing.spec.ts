@@ -121,6 +121,13 @@ describe('AdminFinesPricing — dados da API', () => {
       'Agendado para 01/01: R$ 5,56 por consulta',
     );
     expect(host.querySelector<HTMLInputElement>('[data-margin-input]')!.value).toBe('1,20');
+    expect(flat(host.querySelector('[data-sources-title]'))).toBe('Valendo a partir de 01/01');
+    expect(flat(host.querySelector('[data-margin-hint]'))).toContain('a partir de 01/01');
+  });
+
+  it('sem agendamento o bloco se chama "Fontes"', () => {
+    const { host } = setup();
+    expect(flat(host.querySelector('[data-sources-title]'))).toBe('Fontes');
   });
 
   it('sem mudança não pede prévia e o salvar fica desligado', () => {
@@ -179,6 +186,17 @@ describe('AdminFinesPricing — prévia do servidor', () => {
     second.next(preview(586));
     fixture.detectChanges();
     expect(flat(host.querySelector('[data-preview-unit]'))).toBe('R$ 5,86');
+  });
+
+  it('erro na prévia mostra "Prévia indisponível" e o salvar continua ligado', () => {
+    vi.useFakeTimers();
+    const { host, fixture, type } = setup({ preview: () => throwError(() => new Error('x')) });
+    type('[data-margin-input]', '1,20');
+    vi.advanceTimersByTime(PREVIEW_DEBOUNCE_MS);
+    fixture.detectChanges();
+    expect(flat(host.querySelector('[data-preview-failed]'))).toContain('Prévia indisponível');
+    expect(host.querySelector('[data-preview]')).toBeNull();
+    expect(host.querySelector<HTMLButtonElement>('[data-save="bar"]')!.disabled).toBe(false);
   });
 
   it('campo inválido não pede prévia', () => {
