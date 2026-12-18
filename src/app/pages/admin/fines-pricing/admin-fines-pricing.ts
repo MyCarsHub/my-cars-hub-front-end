@@ -32,12 +32,14 @@ import {
   brl,
   changeLines,
   dayMonth,
+  dayMonthYear,
   draftFrom,
   editableBase,
   frequencyWord,
   historyRows,
   isChanged,
   requestFrom,
+  savedText,
   scheduledText,
   sourceFields,
   type PricingDraft,
@@ -62,8 +64,8 @@ const sameRequest = (
 /**
  * Admin → Dinheiro → Preço da busca de multas (FEAT-0686 + saldo FEAT-0680). Canvas aprovado:
  * PrecoMultasAdmin.dc.html. A tela não faz conta de dinheiro: os campos são texto pt-BR, a prévia
- * vem de `POST /preview` (com espera e descarte de resposta velha) e o salvar agenda para o
- * próximo mês. Ler pede `ver`; editar pede `custo.gerir`.
+ * vem de `POST /preview` (com espera e descarte de resposta velha) e o salvar agenda a mudança
+ * para a data que o servidor devolve (aviso de 30 dias às locadoras). Ler pede `ver`; editar pede `custo.gerir`.
  */
 @Component({
   selector: 'app-admin-fines-pricing',
@@ -139,6 +141,16 @@ export class AdminFinesPricing implements OnInit {
     const from = this.scheduledFrom();
     return from ? `Por consulta, por veículo · a partir de ${from}` : 'Por consulta, por veículo';
   });
+  /**
+   * "Custo das fontes": o da base que os campos mostram; com mudança e prévia, o proposto. Nos dois
+   * casos a soma é do servidor.
+   */
+  protected readonly sourcesCost = computed(() => {
+    const p = this.preview();
+    if (this.changed() && p) return brl(p.proposed.sourcesCostCents);
+    const b = this.base();
+    return b ? brl(b.sourcesCostCents) : null;
+  });
   protected readonly historyList = computed(() => historyRows(this.history(), this.pricing()));
   protected readonly confirmLines = computed(() => {
     const b = this.base();
@@ -150,6 +162,7 @@ export class AdminFinesPricing implements OnInit {
     if (!p) return null;
     return {
       unit: brl(p.proposed.unitCents),
+      from: dayMonthYear(p.proposed.effectiveFrom),
       unitChange: `${brl(p.unitCentsBefore)} → ${brl(p.proposed.unitCents)}`,
       exampleLabel: `Exemplo: ${p.example.vehicles} carros, busca ${frequencyWord(p.example.frequency)}`,
       monthly: `${brl(p.example.monthlyCents)} por mês`,
@@ -255,7 +268,7 @@ export class AdminFinesPricing implements OnInit {
           this.saving.set(false);
           this.confirmOpen.set(false);
           this.apply(p);
-          this.notify.success('Preços salvos. Valem a partir do próximo mês.');
+          this.notify.success(savedText(p));
           this.loadHistory();
         },
         error: (err: unknown) => {

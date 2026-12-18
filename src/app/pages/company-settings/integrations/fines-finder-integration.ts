@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
 import { BackLink } from '../../../components/core/back-link/back-link';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import { KpiCard } from '../../../components/kpi-card/kpi-card';
 import { KpiGlyph } from '../../../components/kpi-card/kpi-glyph';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { SegmentedTabs } from '../../../components/core/segmented-tabs/segmented-tabs';
 import { scheduleName } from '../../fines/lookup/fine-lookup-schedule';
-import { dayMonth, monthName } from '../../fines/lookup/fine-lookup-usage-copy';
+import { dayMonth } from '../../fines/lookup/fine-lookup-usage-copy';
 import { FineLookupMonthUsage } from '../../fines/lookup/fine-lookup-month-usage';
 import { FineLookupSheets } from '../../fines/lookup/fine-lookup-sheets';
 import { FineLookupSheetsController } from '../../fines/lookup/fine-lookup-sheets.controller';
@@ -16,14 +16,11 @@ import {
   LOOKUP_OUTLINE_LOOK,
   LOOKUP_TEXT_LINK,
 } from '../../fines/lookup/fine-lookup-row-card';
-import {
-  FINES_FINDER_NAME,
-  carsCheckedLabel,
-  finderActive,
-  finderChip,
-  lastRunRow,
-  spendFact,
-} from './fines-finder.view';
+import { FINES_FINDER_NAME, finderActive, finderChip, spendFact } from './fines-finder.view';
+import { FinesFinderStatsState } from './fines-finder-stats.state';
+import { PERIOD_OPTIONS, periodNote } from './fines-finder-stats.view';
+import { FinesFinderMonths } from './fines-finder-months';
+import { FinesFinderRuns } from './fines-finder-runs';
 
 /** Os botões dividem a linha no celular; a partir de 592 px ficam à direita, com a mesma largura. */
 const SAME_WIDTH = 'inline-flex items-center justify-center flex-1 @min-[592px]:flex-none @min-[592px]:w-36';
@@ -31,33 +28,35 @@ const SAME_WIDTH = 'inline-flex items-center justify-center flex-1 @min-[592px]:
 type PageState = 'loading' | 'error' | 'disabled' | 'data';
 
 /**
- * FEAT-0678 — página do Buscador de multas nas Integrações (canvas `MultRedIntegracaoMultas`):
- * os números do mês, a configuração e a última busca. As folhas e o estado delas são os do
- * cartão da página Multas (`FineLookupSheetsController`); nada de preço guardado aqui, todo
- * valor vem do servidor. Nunca diz de onde vêm os dados.
- *
- * Fica de fora até o backend entregar (FEAT-0676): o período (3 meses, tudo), a tabela por mês,
- * o valor e os pontos das multas achadas e a lista das últimas buscas.
+ * FEAT-0678 / FEAT-0676 — página do Buscador de multas nas Integrações (canvas
+ * `MultRedIntegracaoMultas`): os cinco números do período, "Por mês", a configuração e as últimas
+ * buscas. As folhas e o estado delas são os do cartão da página Multas
+ * (`FineLookupSheetsController`); os números do período vêm de `FinesFinderStatsState`. Nada de
+ * preço guardado nem somado aqui: todo valor vem do servidor. Nunca diz de onde vêm os dados.
  */
 @Component({
   selector: 'app-fines-finder-integration',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    RouterLink,
     DefaultPageLayout,
     BackLink,
     StatusChip,
     KpiCard,
     KpiGlyph,
     AlertBanner,
+    SegmentedTabs,
+    FinesFinderMonths,
+    FinesFinderRuns,
     FineLookupMonthUsage,
     FineLookupSheets,
   ],
-  providers: [FineLookupSheetsController],
+  providers: [FineLookupSheetsController, FinesFinderStatsState],
   templateUrl: './fines-finder-integration.html',
 })
 export class FinesFinderIntegration {
   protected readonly c = inject(FineLookupSheetsController);
+  protected readonly st = inject(FinesFinderStatsState);
+  protected readonly periods = PERIOD_OPTIONS;
 
   protected readonly name = FINES_FINDER_NAME;
   protected readonly actionButton = `${LOOKUP_OUTLINE_LOOK} ${SAME_WIDTH}`;
@@ -77,30 +76,13 @@ export class FinesFinderIntegration {
     return { label: finderChip(s), tone: finderActive(s) ? ('green' as const) : ('neutral' as const) };
   });
 
-  protected readonly month = computed(() => {
-    const u = this.c.usage();
-    return u ? monthName(u.month) : null;
-  });
+  protected readonly kpiLabel = computed(() => `Números do período: ${periodNote(this.st.period())}`);
+  protected readonly monthsNote = computed(() => periodNote(this.st.period()));
 
-  protected readonly kpiLabel = computed(() => {
-    const m = this.month();
-    return m ? `Números de ${m}` : 'Números do mês';
-  });
-
-  /** "de R$ 50,00 de limite": o limite vem do servidor, em centavos. */
+  /** O limite é do mês: só aparece com "Este mês" (valor do servidor, em centavos). */
   protected readonly spendDetail = computed(() => {
     const u = this.c.usage();
-    return u ? `de ${spendFact(u).cap} de limite` : null;
-  });
-
-  protected readonly finesDetail = computed(() => {
-    const m = this.month();
-    return m ? `em ${m}` : null;
-  });
-
-  protected readonly carsChecked = computed(() => {
-    const u = this.c.usage();
-    return u ? carsCheckedLabel(u.vehiclesChecked) : null;
+    return u && this.st.period() === 'MONTH' ? `de ${spendFact(u).cap} de limite` : null;
   });
 
   protected readonly plan = computed(() => {
@@ -115,17 +97,14 @@ export class FinesFinderIntegration {
     return at ? dayMonth(at) : null;
   });
 
-  protected readonly lastRun = computed(() => {
-    const run = this.c.usage()?.lastRun;
-    return run ? lastRunRow(run) : null;
-  });
-
   constructor() {
     this.c.savedToast = 'Buscador de multas atualizado.';
     this.c.load();
+    this.st.load();
   }
 
   protected retry(): void {
     this.c.load();
+    this.st.load();
   }
 }

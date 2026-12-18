@@ -19,6 +19,7 @@ function setup(load: () => Observable<ProviderBalance>, canManage = true) {
   const service = {
     balance: vi.fn(load),
     topUp: vi.fn(() => of(balance({ balanceCents: 58_640, low: false }))),
+    previewTopUp: vi.fn(() => of({ balanceBeforeCents: 8_640, balanceAfterCents: 58_640 })),
   };
   const notify = { success: vi.fn(), error: vi.fn() };
   TestBed.resetTestingModule();
@@ -86,6 +87,7 @@ describe('DirectDataBalanceCard', () => {
     amount.value = '500,00';
     amount.dispatchEvent(new Event('input'));
     const note = document.querySelector<HTMLInputElement>('[data-dd-topup-note]')!;
+    expect(document.querySelector('[data-dd-topup-preview]')).not.toBeNull();
     note.value = ' Pix ';
     note.dispatchEvent(new Event('input'));
     fixture.detectChanges();

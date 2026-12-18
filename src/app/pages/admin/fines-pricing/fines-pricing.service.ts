@@ -9,6 +9,8 @@ import type {
   FineLookupPricingPreview,
   FineLookupPricingRequest,
   ProviderBalance,
+  ProviderBalanceTopupPreview,
+  ProviderBalanceTopupPreviewRequest,
   ProviderBalanceTopupRequest,
 } from '../../../types/admin-fines-pricing.types';
 
@@ -26,7 +28,7 @@ export class FinesPricingService {
     return this.http.get<FineLookupPricing>(`${BASE}/fines-lookup-pricing`);
   }
 
-  /** Agenda a mudança para o próximo mês e devolve a tabela com `scheduled`. */
+  /** Agenda a mudança (vale depois do aviso de 30 dias) e devolve a tabela com `scheduled`. */
   save(body: FineLookupPricingRequest): Observable<FineLookupPricing> {
     return this.http.put<FineLookupPricing>(`${BASE}/fines-lookup-pricing`, body);
   }
@@ -48,5 +50,13 @@ export class FinesPricingService {
 
   topUp(body: ProviderBalanceTopupRequest): Observable<ProviderBalance> {
     return this.http.post<ProviderBalance>(`${BASE}/directd-balance/topups`, body);
+  }
+
+  /** Simula a recarga sem gravar: saldo antes e depois, a conta é do servidor. */
+  previewTopUp(body: ProviderBalanceTopupPreviewRequest): Observable<ProviderBalanceTopupPreview> {
+    return this.http.post<ProviderBalanceTopupPreview>(
+      `${BASE}/directd-balance/topups/preview`,
+      body,
+    );
   }
 }

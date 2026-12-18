@@ -3,6 +3,10 @@
   @if (chip(); as ch) {
     <app-status-chip pageBadge [tone]="ch.tone" data-testid="finder-chip">{{ ch.label }}</app-status-chip>
   }
+  @if (state() === 'data') {
+    <app-segmented-tabs pageActions class="w-full md:w-80" ariaLabel="Período" [options]="periods"
+      [value]="st.period()" (selected)="st.choose($event)" data-testid="finder-period" />
+  }
 
   @switch (state()) {
     @case ('loading') {
@@ -35,31 +39,47 @@
 
     @case ('data') {
       <div class="flex flex-col gap-4">
-        <!-- Os números do mês (o período maior espera o backend, FEAT-0676). -->
+        <!-- Os cinco números do período, somados no servidor (FEAT-0676). -->
         <section
-          class="grid gap-3 grid-cols-2 md:grid-cols-3"
+          class="grid gap-3 grid-cols-2 lg:grid-cols-5"
           [attr.aria-label]="kpiLabel()"
+          [attr.aria-busy]="st.stats() === undefined"
           data-testid="finder-kpis"
         >
           <div app-kpi-card data-kpi="lookups" variant="primary" label="Consultas feitas" [anchored]="true"
-            [stagger]="0" [loading]="!c.usage()" numberFormat="integer" [countTo]="c.usage()?.lookups ?? 0"
-            [detail]="carsChecked()">
-            <app-kpi-glyph kpiIcon name="receipt" />
+            [stagger]="0" [loading]="st.stats() === undefined" placeholder="dash" numberFormat="integer"
+            [countTo]="st.stats()?.lookups?.total ?? null" [detail]="st.details()?.lookups ?? null">
+            <app-kpi-glyph kpiIcon name="check" />
           </div>
           <div app-kpi-card data-kpi="spent" variant="emerald" label="Valor gasto" [anchored]="true"
-            [stagger]="1" [loading]="!c.usage()" numberFormat="brl-cents" [countTo]="c.usage()?.manualSpentCents ?? 0"
-            [detail]="spendDetail()">
+            [stagger]="1" [loading]="st.stats() === undefined" placeholder="dash" numberFormat="brl-cents"
+            [countTo]="st.stats()?.lookups?.billedCents ?? null" [detail]="spendDetail()">
             <app-kpi-glyph kpiIcon name="coin" />
           </div>
           <div app-kpi-card data-kpi="fines" variant="white" label="Multas encontradas" [anchored]="true"
-            class="col-span-2 md:col-span-1"
-            [stagger]="2" [loading]="!c.usage()" numberFormat="integer" [countTo]="c.usage()?.newFines ?? 0"
-            [detail]="finesDetail()" link="/multas">
+            [stagger]="2" [loading]="st.stats() === undefined" placeholder="dash" numberFormat="integer"
+            [countTo]="st.stats()?.fines?.count ?? null" [detail]="st.details()?.fines ?? null" link="/multas">
+            <app-kpi-glyph kpiIcon name="contract" />
+          </div>
+          <div app-kpi-card data-kpi="amount" variant="white" label="Valor das multas" [anchored]="true"
+            [stagger]="3" [loading]="st.stats() === undefined" placeholder="dash" numberFormat="brl-cents"
+            [countTo]="st.stats()?.fines?.amountCents ?? null" [detail]="st.details()?.amount ?? null">
+            <app-kpi-glyph kpiIcon name="receipt" />
+          </div>
+          <div app-kpi-card data-kpi="points" variant="white" label="Pontos" [anchored]="true"
+            class="col-span-2 lg:col-span-1" tone="danger"
+            [stagger]="4" [loading]="st.stats() === undefined" placeholder="dash" numberFormat="integer"
+            [countTo]="st.stats()?.fines?.points ?? null">
             <app-kpi-glyph kpiIcon name="alert" />
           </div>
         </section>
 
+        <!-- Celular: últimas buscas, por mês, configuração (quadro do iPhone). Computador: por mês e
+             configuração lado a lado, as últimas buscas embaixo na largura toda. -->
         <div class="grid gap-4 lg:grid-cols-2 items-start">
+          <app-fines-finder-runs class="lg:order-last lg:col-span-2" [state]="st.runs()" (retry)="st.loadHistory()" />
+          <app-fines-finder-months [state]="st.months()" [note]="monthsNote()" (retry)="st.loadStats()" />
+
           <!-- Configuração: o resumo aqui; mudar abre a mesma folha da página Multas. -->
           <section class="@container rounded-[22px] bg-surface p-4 sm:p-5 flex flex-col gap-4"
             aria-labelledby="finder-cfg-h" data-testid="finder-config">
@@ -125,27 +145,6 @@
                   [class]="nowButton" (click)="c.openLookupNow()">Buscar agora</button>
               }
             </div>
-          </section>
-
-          <!-- Última busca: a lista completa espera o backend (FEAT-0676). -->
-          <section class="rounded-[22px] bg-surface p-4 sm:p-5 flex flex-col gap-3"
-            aria-labelledby="finder-last-h" data-testid="finder-last">
-            <h2 id="finder-last-h" class="text-base font-semibold text-fg">Última busca</h2>
-            @if (lastRun(); as r) {
-              <div class="flex items-center justify-between gap-3">
-                <div class="flex flex-col items-start gap-1 min-w-0">
-                  <span class="text-sm font-semibold text-fg tabular-nums">{{ r.date }}</span>
-                  <app-status-chip size="sm" [tone]="r.found ? 'amber' : 'neutral'" data-testid="finder-last-result">{{ r.result }}</app-status-chip>
-                </div>
-                <span class="text-sm font-semibold tabular-nums" [class]="r.billed ? 'text-fg' : 'text-fg-subtle'"
-                  data-testid="finder-last-cost">{{ r.cost }}</span>
-              </div>
-            } @else {
-              <p class="m-0 text-sm text-fg-muted" data-testid="finder-last-empty">Nenhuma busca neste mês ainda.</p>
-            }
-            <p class="m-0">
-              <a routerLink="/multas" [class]="textLink">Ver as multas</a>
-            </p>
           </section>
         </div>
       </div>

@@ -52,6 +52,7 @@ function setup(opts: Setup = {}) {
     ),
     balance: vi.fn(() => of(balance())),
     topUp: vi.fn(() => of(balance())),
+    previewTopUp: vi.fn(() => of({ balanceBeforeCents: 8_640, balanceAfterCents: 58_640 })),
   };
   const notify = { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() };
   TestBed.resetTestingModule();
@@ -118,7 +119,7 @@ describe('AdminFinesPricing — dados da API', () => {
     };
     const { host } = setup({ pricing: () => of(pricing({ scheduled })) });
     expect(flat(host.querySelector('[data-unit-price]'))).toContain(
-      'Agendado para 01/01: R$ 5,56 por consulta',
+      'Agendado para 01/01/2027: R$ 5,56 por consulta · as locadoras serão avisadas com 30 dias',
     );
     expect(host.querySelector<HTMLInputElement>('[data-margin-input]')!.value).toBe('1,20');
     expect(flat(host.querySelector('[data-sources-title]'))).toBe('Valendo a partir de 01/01');
@@ -164,6 +165,23 @@ describe('AdminFinesPricing — prévia do servidor', () => {
     );
     expect(flat(host.querySelector('[data-preview-monthly]'))).toBe('R$ 222,40 por mês');
     expect(flat(host.querySelector('[data-preview]'))).toContain('R$ 214,40 por mês');
+    expect(flat(host.querySelector('[data-preview-from]'))).toBe('01/02/2027');
+    expect(flat(host.querySelector('[data-preview-notice]'))).toBe(
+      'As locadoras serão avisadas com 30 dias.',
+    );
+  });
+
+  it('custo das fontes: o do servidor; com prévia, o proposto pelo servidor', () => {
+    vi.useFakeTimers();
+    const { host, fixture, type } = setup({
+      preview: () =>
+        of(preview(556, { proposed: { ...preview().proposed, sourcesCostCents: 456 } })),
+    });
+    expect(flat(host.querySelector('[data-sources-cost-value]'))).toBe('R$ 4,36');
+    type('[data-source="RENAINF"]', '2,30');
+    vi.advanceTimersByTime(PREVIEW_DEBOUNCE_MS);
+    fixture.detectChanges();
+    expect(flat(host.querySelector('[data-sources-cost-value]'))).toBe('R$ 4,56');
   });
 
   it('resposta velha é descartada: só a prévia do último rascunho aparece', () => {
@@ -221,7 +239,9 @@ describe('AdminFinesPricing — salvar', () => {
     host.querySelector<HTMLButtonElement>('[data-save="bar"]')!.click();
     fixture.detectChanges();
     const body = flat(document.querySelector('[data-confirm-body]'));
-    expect(body).toContain('vale a partir do próximo mês; o que já foi cobrado não muda');
+    expect(body).toContain(
+      'vale a partir de 01/02/2027; as locadoras serão avisadas com 30 dias. O que já foi cobrado não muda.',
+    );
     expect(body).toContain('R$ 5,56 por consulta');
     expect(body).toContain('R$ 1,00 → R$ 1,20');
     expect(body).toContain('R$ 5,36 → R$ 5,56');
@@ -241,7 +261,9 @@ describe('AdminFinesPricing — salvar', () => {
       }),
     );
     fixture.detectChanges();
-    expect(notify.success).toHaveBeenCalledWith('Preços salvos. Valem a partir do próximo mês.');
+    expect(notify.success).toHaveBeenCalledWith(
+      'Preços salvos. Valem a partir de 01/01/2027; as locadoras serão avisadas com 30 dias.',
+    );
     expect(service.history).toHaveBeenCalledTimes(2);
     expect(document.querySelector('[data-confirm-body]')).toBeNull();
     expect(flat(host.querySelector('[data-unit-price]'))).toContain('Agendado para 01/01');

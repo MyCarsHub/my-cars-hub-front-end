@@ -4,7 +4,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { type Mock, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FinesFinderIntegration } from './fines-finder-integration';
 import { FineLookupService } from '../../../services/fine-lookup.service';
@@ -15,7 +15,43 @@ import { NotificationFeedService } from '../../../services/notification-feed.ser
 import { SessionService } from '../../../services/session.service';
 import type { FineLookupSettings } from '../../../types/fine-lookup-settings.types';
 import type { FineLookupUsage } from '../../../types/fine-lookup.types';
+import type {
+  FineLookupHistoryPage,
+  FineLookupStats,
+  FineLookupStatsPeriod,
+} from '../../../types/fine-lookup-stats.types';
 import { lookupRun, lookupSettings, lookupUsage } from '../../fines/lookup/fine-lookup.testing';
+
+function stats(period: FineLookupStatsPeriod = 'MONTH'): FineLookupStats {
+  return {
+    period,
+    from: period === 'ALL' ? null : '2026-12-01',
+    lookups: { total: 29, scheduled: 23, oneOff: 6, billedCents: 1450 },
+    fines: { count: 7, amountCents: 153119, points: 31, vehicles: 4, open: 4 },
+    months: [
+      { month: '2026-12', lookups: 29, scheduled: 23, oneOff: 6, billedCents: 1450, finesFound: 7 },
+      { month: '2026-11', lookups: 29, scheduled: 22, oneOff: 7, billedCents: 2030, finesFound: 4 },
+    ],
+  };
+}
+
+const HISTORY: FineLookupHistoryPage = {
+  page: 0,
+  size: 10,
+  total: 2,
+  content: [
+    {
+      kind: 'ONE_OFF', day: '2026-12-14', finishedAt: '2026-12-14T13:00:00Z', runId: 'r-1',
+      vehicleId: 'v-1', plate: 'RTA2C81', brand: 'Chevrolet', model: 'Onix 1.0', lookups: 1,
+      failed: 0, outcome: 'COMPLETED', finesFound: 2, billedCents: 290,
+    },
+    {
+      kind: 'SCHEDULED', day: '2026-12-02', finishedAt: null, runId: null, vehicleId: null,
+      plate: null, brand: null, model: null, lookups: 23, failed: 0, outcome: null,
+      finesFound: 3, billedCents: null,
+    },
+  ],
+};
 
 const plain = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 
@@ -24,6 +60,8 @@ describe('FinesFinderIntegration', () => {
   let role: string;
   let get: () => Observable<FineLookupSettings>;
   let usage: () => Observable<FineLookupUsage>;
+  let statsFn: Mock<(period: FineLookupStatsPeriod) => Observable<FineLookupStats>>;
+  let historyFn: Mock<(page: number, size: number) => Observable<FineLookupHistoryPage>>;
 
   beforeEach(() => {
     TestBed.resetTestingModule();
@@ -38,12 +76,21 @@ describe('FinesFinderIntegration', () => {
           lastRun: lookupRun({ date: '2026-12-14', billedCents: 536, finesCreated: 2 }),
         }),
       );
+    statsFn = vi.fn((period: FineLookupStatsPeriod) => of(stats(period)));
+    historyFn = vi.fn(() => of(HISTORY));
     TestBed.configureTestingModule({
       providers: [
         provideNoopAnimations(),
         provideRouter([]),
         { provide: FineLookupSettingsService, useValue: { get: () => get(), update: vi.fn() } },
-        { provide: FineLookupService, useValue: { usage: () => usage() } },
+        {
+          provide: FineLookupService,
+          useValue: {
+            usage: () => usage(),
+            stats: (p: FineLookupStatsPeriod) => statsFn(p),
+            history: (page: number, size: number) => historyFn(page, size),
+          },
+        },
         {
           provide: SessionService,
           useValue: { getCompanyRoleFromToken: () => role, getItem: () => null, setItem: vi.fn(), removeItem: vi.fn() },
@@ -78,12 +125,77 @@ describe('FinesFinderIntegration', () => {
     }
   });
 
-  it('três números do mês, com os valores do servidor', () => {
+  it('cinco números do período, com os valores do servidor', () => {
     const el = render();
-    expect(el.querySelectorAll('[data-kpi]').length).toBe(3);
-    expect(el.querySelector('[data-kpi="lookups"]')?.textContent).toContain('Consultas feitas');
+    expect(statsFn).toHaveBeenCalledWith('MONTH');
+    expect(el.querySelectorAll('[data-kpi]').length).toBe(5);
+    expect(plain(el.querySelector('[data-kpi="lookups"]')?.textContent)).toContain('23 automáticas · 6 avulsas');
     expect(el.querySelector('[data-kpi="spent"]')?.textContent).toContain('limite');
-    expect(el.querySelector('[data-kpi="fines"]')?.textContent).toContain('em dezembro');
+    expect(plain(el.querySelector('[data-kpi="fines"]')?.textContent)).toContain('em 4 carros');
+    expect(plain(el.querySelector('[data-kpi="amount"]')?.textContent)).toContain('4 ainda em aberto');
+    expect(el.querySelector('[data-kpi="points"]')).not.toBeNull();
+  });
+
+  it('trocar o período pede de novo só as estatísticas; o limite do mês sai', () => {
+    const fixture = TestBed.createComponent(FinesFinderIntegration);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    q(el, 'finder-period-QUARTER')?.click();
+    fixture.detectChanges();
+    expect(statsFn).toHaveBeenLastCalledWith('QUARTER');
+    expect(historyFn).toHaveBeenCalledTimes(1);
+    expect(el.querySelector('[data-kpi="spent"]')?.textContent).not.toContain('limite');
+    expect(plain(q(el, 'finder-months')?.textContent)).toContain('últimos 3 meses');
+  });
+
+  it('por mês: do mais antigo ao atual, gasto como o servidor mandou', () => {
+    const el = render();
+    const rows = el.querySelectorAll('[data-testid="finder-month"]');
+    expect(rows.length).toBe(2);
+    expect(plain(rows[0].textContent)).toContain('Nov');
+    expect(plain(rows[1].querySelector('[data-testid="finder-month-spent"]')?.textContent)).toBe('R$ 14,50');
+  });
+
+  it('últimas buscas: avulsa por carro e a automática agrupada', () => {
+    const el = render();
+    expect(historyFn).toHaveBeenCalledWith(0, 10);
+    const rows = el.querySelectorAll('[data-testid="finder-run"]');
+    expect(rows.length).toBe(2);
+    expect(plain(rows[0].textContent)).toContain('RTA2C81');
+    expect(plain(rows[0].querySelector('[data-testid="finder-run-cost"]')?.textContent)).toBe('R$ 2,90');
+    expect(plain(rows[1].textContent)).toContain('Busca automática');
+    expect(plain(rows[1].querySelector('[data-testid="finder-run-cost"]')?.textContent)).toBe('Não cobrada');
+  });
+
+  it('últimas buscas e por mês: vazio', () => {
+    historyFn = vi.fn(() => of({ ...HISTORY, content: [], total: 0 }));
+    statsFn = vi.fn((p: FineLookupStatsPeriod) => of({ ...stats(p), months: [] }));
+    const el = render();
+    expect(q(el, 'finder-runs-empty')).not.toBeNull();
+    expect(q(el, 'finder-months-empty')).not.toBeNull();
+  });
+
+  it('últimas buscas e por mês: lendo', () => {
+    historyFn = vi.fn(() => new Observable<FineLookupHistoryPage>());
+    statsFn = vi.fn(() => new Observable<FineLookupStats>());
+    const el = render();
+    expect(q(el, 'finder-runs-loading')).not.toBeNull();
+    expect(q(el, 'finder-months-loading')).not.toBeNull();
+  });
+
+  it('últimas buscas e por mês: erro com "Tentar de novo" de cada cartão', () => {
+    let calls = 0;
+    historyFn = vi.fn((): Observable<FineLookupHistoryPage> => (++calls === 1 ? throwError(() => new HttpErrorResponse({ status: 500 })) : of(HISTORY)));
+    statsFn = vi.fn((): Observable<FineLookupStats> => throwError(() => new HttpErrorResponse({ status: 500 })));
+    const fixture = TestBed.createComponent(FinesFinderIntegration);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(q(el, 'finder-months-error')).not.toBeNull();
+    q(el, 'finder-runs-retry')?.click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('[data-testid="finder-run"]').length).toBe(2);
+    q(el, 'finder-months-retry')?.click();
+    expect(statsFn).toHaveBeenCalledTimes(2);
   });
 
   it('configuração: plano, próxima data e os botões do dono', () => {
@@ -111,18 +223,6 @@ describe('FinesFinderIntegration', () => {
     q(el, 'finder-edit')?.click();
     fixture.detectChanges();
     expect(el.querySelector('app-fine-lookup-sheet')).not.toBeNull();
-  });
-
-  it('última busca: data, resultado e custo', () => {
-    const el = render();
-    expect(plain(q(el, 'finder-last-result')?.textContent)).toBe('2 multas novas');
-    expect(plain(q(el, 'finder-last-cost')?.textContent)).toBe('R$ 5,36');
-  });
-
-  it('sem busca no mês: o vazio', () => {
-    usage = () => of(lookupUsage({ lastRun: null }));
-    const el = render();
-    expect(q(el, 'finder-last-empty')).not.toBeNull();
   });
 
   it('desligado pelo dono: chip "Desligado", sem próxima data', () => {
