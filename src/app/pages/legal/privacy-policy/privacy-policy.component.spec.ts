@@ -350,6 +350,15 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
     expect(text).toContain('a situação da conferência dos itens do carro');
   });
 
+  it('PT e EN: BrasilAPI na lista de provedores, só com o CNPJ (FIX-0948)', async () => {
+    const pt = await visit('pt');
+    expect(pt).toContain('BrasilAPI');
+    expect(pt).toContain('Preencher os dados da empresa a partir do cadastro público de CNPJ');
+    const en = await visit('en');
+    expect(en).toContain('BrasilAPI');
+    expect(en).toContain('Filling in company data from the public CNPJ registry');
+  });
+
   it('PT: proprietários, com a locadora controladora e o MyCarsHub operador', async () => {
     const text = await visit('pt');
     expect(text).toContain('Proprietários de veículos');

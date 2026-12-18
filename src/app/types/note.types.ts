@@ -66,11 +66,19 @@ export interface NoteEventDto {
   readonly createdAt: string;
 }
 
+/** Notas de um tipo num dia: abertas e concluídas. */
+export interface NoteKindCount {
+  readonly open: number;
+  readonly done: number;
+}
+
 export interface NoteCalendarDay {
   /** `yyyy-MM-dd`. */
   readonly date: string;
   readonly open: number;
   readonly done: number;
+  /** Abertas e concluídas de cada tipo; `open`/`done` são a soma. Ausente só em resposta antiga. */
+  readonly byKind?: Readonly<Record<NoteKind, NoteKindCount>>;
 }
 
 /** Corpo do POST e do PUT. `modifiedAt` só no PUT: o que foi carregado, para o 409 de edição velha. */

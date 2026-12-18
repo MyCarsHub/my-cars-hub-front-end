@@ -68,7 +68,7 @@
           @if (!monthOpen()) {
             <app-notes-week-strip
               class="xl:hidden"
-              [kinds]="sample.kinds()"
+              [kinds]="counts.kinds()"
               [today]="today"
               [selectedDate]="selectedDay()"
               (daySelect)="selectWeekDay($event)"
@@ -77,7 +77,7 @@
           <div id="notes-month-calendar" class="xl:block" [class.hidden]="!monthOpen()">
           <app-notes-calendar
             [days]="days()"
-            [kinds]="sample.kinds()"
+            [kinds]="counts.kinds()"
             [today]="today"
             [selectedDate]="allDates() ? null : selectedDay()"
             [loading]="calendarLoading()"

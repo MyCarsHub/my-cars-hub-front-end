@@ -5,7 +5,8 @@ import { EMPTY, Observable, Subject, of, throwError } from 'rxjs';
 import { signal } from '@angular/core';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
-import { RentalCreate, initialsOf } from './rental-create';
+import { RentalCreate } from './rental-create';
+import { initialsOf } from './create-rules';
 import { VehiclesService } from '../../../services/vehicles.service';
 import { DriverService } from '../../../services/driver.service';
 import { CompanyContactGate } from '../../../services/company-contact-gate.service';
@@ -96,7 +97,11 @@ function providers(): unknown[] {
     { provide: ContractTemplateService, useValue: { get: () => templateGet() } },
     {
       provide: CompanyContactGate,
-      useValue: { ensureComplete: () => of(contactOk), promptAfterServerRefusal: () => promptAfter() },
+      useValue: {
+        ensureComplete: () => of(contactOk),
+        promptAfterServerRefusal: () => promptAfter(),
+        readiness: () => of({ complete: true, missing: [], fillPath: '/configuracoes/contato' }),
+      },
     },
   ];
 }

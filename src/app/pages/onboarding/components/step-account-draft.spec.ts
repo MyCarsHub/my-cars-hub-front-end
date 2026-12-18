@@ -3,7 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SessionService } from '../../../services/session.service';
 import { StepAccount } from './step-account';
+import { of } from 'rxjs';
+import { OnboardingService, type CnpjLookupResponse } from '../onboarding.service';
 import { ONBOARDING_DRAFT_PREFIX, StepAccountDraftStore } from './step-account-draft';
+
+const NOT_FOUND: CnpjLookupResponse = { found: false, legalName: null, tradeName: null, address: null, status: null };
+/** Public CNPJ lookup (FIX-0948); each test that cares re-arms it. */
+const lookupCnpj = vi.fn((_cnpj: string) => of(NOT_FOUND));
 
 const KEY = `${ONBOARDING_DRAFT_PREFIX}:u-1`;
 
@@ -13,7 +19,10 @@ describe('StepAccount — rascunho no sessionStorage', () => {
     vi.useFakeTimers();
     sessionStorage.clear();
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ imports: [StepAccount] });
+    TestBed.configureTestingModule({
+      imports: [StepAccount],
+      providers: [{ provide: OnboardingService, useValue: { lookupCnpj } }],
+    });
     TestBed.inject(SessionService).setItem('id', 'u-1');
   });
 

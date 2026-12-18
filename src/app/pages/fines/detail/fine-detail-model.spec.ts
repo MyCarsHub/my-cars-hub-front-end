@@ -84,6 +84,8 @@ describe('fineTimeline — histórico pelo status', () => {
       'appeal:current',
       'payment:future',
     ]);
+    const step = fineTimeline({ ...BASE, paidBy: 'COMPANY', status: 'CONTESTED' }, null).find((x) => x.key === 'appeal');
+    expect(step?.label).toBe('Recorrida');
   });
 
   it('paga: tudo feito, com a data do pagamento', () => {
@@ -189,5 +191,51 @@ describe('fineSubtitle', () => {
   });
   it('manual: dia do cadastro', () => {
     expect(fineSubtitle({ ...BASE, source: 'MANUAL' })).toBe('Cadastrada em 04/12');
+  });
+});
+
+describe('fineTimeline — recursos e datas do servidor (V211)', () => {
+  const appeal = {
+    id: 'ap-1',
+    fineId: 'fine-1',
+    instance: 'DEFESA_PREVIA',
+    agency: null,
+    protocolNumber: null,
+    filedDate: '2026-12-10',
+    deadline: null,
+    result: 'REJECTED',
+    resultDate: '2026-12-16',
+    createdDate: '2026-12-10T09:00:00',
+    documents: [],
+  };
+
+  it('indeferido: registrado e indeferido feitos, com chip; a multa volta a esperar o pagamento', () => {
+    const fine: Fine = {
+      ...BASE,
+      paidBy: 'COMPANY',
+      appeals: [appeal],
+      timeline: [
+        { type: 'RESPONSIBILITY_DECIDED', date: '2026-12-05', detail: 'COMPANY', appealId: null },
+        { type: 'APPEAL_FILED', date: '2026-12-10', detail: 'DEFESA_PREVIA', appealId: 'ap-1' },
+        { type: 'APPEAL_REJECTED', date: '2026-12-16', detail: 'DEFESA_PREVIA', appealId: 'ap-1' },
+      ],
+    };
+    const steps = fineTimeline(fine, null);
+    expect(steps.map((s) => `${s.key}:${s.state}`)).toEqual([
+      'found:done',
+      'who:done',
+      'appeal-filed-ap-1:done',
+      'appeal-answer-ap-1:done',
+      'payment:current',
+    ]);
+    expect(steps.find((s) => s.key === 'who')?.when).toBe('05/12');
+    const answer = steps.find((s) => s.key === 'appeal-answer-ap-1');
+    expect(answer?.label).toBe('Recurso indeferido');
+    expect(answer?.chip).toEqual({ label: 'Indeferido', tone: 'red' });
+    expect(steps.find((s) => s.key === 'appeal-filed-ap-1')?.detail).toBe('Defesa prévia');
+  });
+
+  it('em recurso: a próxima ação é registrar a resposta no recurso', () => {
+    expect(fineNextStep({ ...BASE, paidBy: 'COMPANY', status: 'CONTESTED' }).text).toContain('registre a resposta');
   });
 });

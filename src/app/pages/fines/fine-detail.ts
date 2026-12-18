@@ -32,6 +32,8 @@ import { FineDetailTiles } from './detail/fine-detail-tiles';
 import { FineNextStep } from './detail/fine-next-step';
 import { FineTimeline } from './detail/fine-timeline';
 import { FineAppealSheet } from './detail/fine-appeal-sheet';
+import { FineAppealsCard } from './detail/fine-appeals-card';
+import { canFileAppeal } from './detail/fine-appeal-model';
 import { FINE_DETAIL_ACTION_QUERY } from './fine-row';
 import { driverChargeRow } from './responsibility/fine-responsibility';
 import {
@@ -71,6 +73,7 @@ export const FINE_CHARGE_EXISTS = 'Já existe uma cobrança para esta multa.';
     FineNextStep,
     FineTimeline,
     FineAppealSheet,
+    FineAppealsCard,
   ],
   templateUrl: './fine-detail.html',
 })
@@ -125,7 +128,12 @@ export class FineDetail implements OnInit {
     const s = this.fine()?.status;
     return s === 'PENDING' || s === 'CONTESTED';
   });
-  protected readonly canAppeal = computed(() => this.fine()?.status === 'PENDING');
+  /** Recorrer: o servidor aceita multa não cancelada sem outro recurso aguardando (V211). */
+  protected readonly canAppeal = computed(() => {
+    const f = this.fine();
+    return !!f && canFileAppeal(f);
+  });
+  protected readonly hasAppeals = computed(() => (this.fine()?.appeals?.length ?? 0) > 0);
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');

@@ -4,6 +4,8 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
+  AfterRenderRef,
   afterNextRender,
   computed,
   inject,
@@ -24,7 +26,15 @@ export const LONG_PRESS_MS = 380;
 const MOUSE_DRAG_PX = 4;
 /** Largura do botão "Arquivar" que fica aberto depois de um deslize curto. */
 const OPEN_PX = 96;
-const SNAP = 'transform 240ms cubic-bezier(0.32, 0.72, 0, 1)';
+const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
+/** Deslize e soltar: o cartão volta (ou vai ao lugar novo) na curva do iOS. */
+const SNAP = `translate 240ms ${EASE}, scale 240ms ${EASE}, box-shadow 240ms ${EASE}`;
+/** Levantar: a escala passa um pouco e assenta (o "toque" visual que o iPhone dá sem vibrar). */
+const LIFT = 'scale 220ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 220ms ease-out';
+/** Segurando: o cartão afunda devagar até levantar; soltar antes volta. */
+const PRESS = `scale ${LONG_PRESS_MS}ms ease-out`;
+/** Quanto dura o pouso depois de soltar (um pouco mais que o SNAP). */
+const DROP_MS = 260;
 
 export type SwipeAxis = 'x' | 'y' | null;
 export type SwipeOutcome = 'archive' | 'reveal' | 'resolve' | 'none';
@@ -47,7 +57,7 @@ export function swipeOutcome(dx: number, width: number, canResolve: boolean): Sw
   return 'none';
 }
 
-type Phase = 'idle' | 'pending' | 'swipe' | 'open' | 'drag';
+type Phase = 'idle' | 'pending' | 'swipe' | 'open' | 'drag' | 'drop';
 
 /**
  * O cartão no mural com os gestos de celular e computador (canvas AnotConcluir):
@@ -60,6 +70,12 @@ type Phase = 'idle' | 'pending' | 'swipe' | 'open' | 'drag';
  * rolagem com o navegador; o `touchmove` só é barrado quando o gesto já é nosso. Um toque que
  * virou gesto não vira clique. Vibração curta onde o aparelho tem. Movimento reduzido: o cartão
  * acompanha o dedo, mas nada desliza sozinho.
+ *
+ * Arrasto no iPhone: o hospedeiro sobe de camada (a animação de entrada do mural faz de cada
+ * cartão um contexto de empilhamento, e o z-index só do miolo ficava preso embaixo dos vizinhos);
+ * o cartão compensa o quanto o próprio lugar andou (lista que cresce, rolagem), então fica sob o
+ * dedo; sem callout, seleção nem menu de contexto enquanto o gesto é nosso; ao soltar ele pousa
+ * no lugar novo (FLIP) em vez de sumir e reaparecer.
  */
 @Component({
   selector: 'app-note-swipe',
@@ -67,6 +83,8 @@ type Phase = 'idle' | 'pending' | 'swipe' | 'open' | 'drag';
   host: {
     class: 'relative block [touch-action:pan-y]',
     '[class.select-none]': 'phase() !== "idle"',
+    '[class.no-callout]': 'phase() !== "idle"',
+    '[class.z-40]': 'phase() === "drag" || phase() === "drop"',
     '[attr.data-note-slot]': 'noteId()',
     '[attr.data-dragging]': 'phase() === "drag" ? "" : null',
     '(pointerdown)': 'onDown($event)',
@@ -75,8 +93,10 @@ type Phase = 'idle' | 'pending' | 'swipe' | 'open' | 'drag';
     '(pointercancel)': 'reset()',
     '(lostpointercapture)': 'onLost()',
     '(keydown.escape)': 'reset()',
+    '(contextmenu)': 'onContextMenu($event)',
   },
   styles: `
+    :host(.no-callout) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
     .lifted { box-shadow: 0 24px 48px -16px rgb(0 0 0 / 0.55), 0 8px 16px -8px rgb(0 0 0 / 0.35); border-radius: 1rem; }
   `,
   template: `
@@ -105,8 +125,8 @@ type Phase = 'idle' | 'pending' | 'swipe' | 'open' | 'drag';
       <!-- A vaga de onde o cartão saiu. -->
       <div class="absolute inset-x-0 bottom-0 top-6 rounded-2xl rounded-tl-none bg-surface opacity-60" aria-hidden="true"></div>
     }
-    <div class="relative" [class.lifted]="phase() === 'drag'" [class.z-40]="phase() === 'drag'"
-         [style.transform]="transform()" [style.transition]="transition()">
+    <div class="relative rounded-2xl" data-swipe-card [class.lifted]="lifted()"
+         [style.translate]="translate()" [style.scale]="scale()" [style.transition]="transition()">
       <ng-content />
     </div>
   `,
@@ -134,16 +154,35 @@ export class NoteSwipe {
   readonly offset = signal(0);
   private readonly drag = signal<DragPoint>({ x: 0, y: 0 });
   private readonly animate = signal(false);
+  /** Toque segurando um cartão que pode ser arrastado (o "afundar" antes de levantar). */
+  private readonly pressing = signal(false);
+  private readonly injector = inject(Injector);
 
-  protected readonly transform = computed(() => {
-    if (this.phase() === 'drag') {
+  /** Levantado no arrasto e no primeiro quadro do pouso (depois a sombra e a escala saem juntas). */
+  protected readonly lifted = computed(() => this.phase() === 'drag' || (this.phase() === 'drop' && !this.animate()));
+  /** `translate` e `scale` separados: a escala anima no levantar sem atrasar o cartão no dedo. */
+  protected readonly translate = computed(() => {
+    const p = this.phase();
+    if (p === 'drag' || p === 'drop') {
       const d = this.drag();
-      return `translate3d(${d.x}px, ${d.y}px, 0) scale(1.03)`;
+      return d.x || d.y ? `${d.x}px ${d.y}px` : null;
     }
     const x = this.offset();
-    return x ? `translate3d(${x}px, 0, 0)` : null;
+    return x ? `${x}px 0px` : null;
   });
-  protected readonly transition = computed(() => (this.animate() && !this.reduced() ? SNAP : 'none'));
+  protected readonly scale = computed(() => {
+    const p = this.phase();
+    if (this.lifted()) return '1.03';
+    if (p === 'pending' && this.pressing()) return '0.98';
+    return null;
+  });
+  protected readonly transition = computed(() => {
+    if (this.reduced()) return 'none';
+    const p = this.phase();
+    if (p === 'drag') return LIFT;
+    if (p === 'pending' && this.pressing()) return PRESS;
+    return this.animate() ? SNAP : 'none';
+  });
   protected readonly archiveWidth = computed(() => Math.max(OPEN_PX, -this.offset()));
 
   private startX = 0;
@@ -154,6 +193,11 @@ export class NoteSwipe {
   private settleTimer: ReturnType<typeof setTimeout> | null = null;
   private crossed = false;
   private swallowClick = false;
+  /** Onde o lugar do cartão estava ao levantar: o quanto ele andou depois é descontado do dedo. */
+  private origin = { left: 0, top: 0 };
+  private dropTimer: ReturnType<typeof setTimeout> | null = null;
+  private dropFrame: number | null = null;
+  private dropRender: AfterRenderRef | null = null;
 
   constructor() {
     const el = this.host.nativeElement;
@@ -178,11 +222,14 @@ export class NoteSwipe {
       el.removeEventListener('click', eatClick, true);
       this.clearPress();
       if (this.settleTimer) clearTimeout(this.settleTimer);
+      this.clearLanding();
     });
   }
 
   protected onDown(e: PointerEvent): void {
     if (!this.enabled() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    // Pousando do arrasto anterior: o toque novo espera o cartão assentar.
+    if (this.phase() === 'drop') return;
     // Toque novo: o clique do gesto anterior já veio (ou não virá mais).
     this.swallowClick = false;
     if (this.phase() === 'open') {
@@ -202,6 +249,7 @@ export class NoteSwipe {
     this.startY = e.clientY;
     this.crossed = false;
     if (e.pointerType !== 'mouse' && this.canDrag()) {
+      this.pressing.set(true);
       this.pressTimer = setTimeout(() => this.beginDrag(), LONG_PRESS_MS);
     }
   }
@@ -237,7 +285,8 @@ export class NoteSwipe {
         if (past) this.haptic();
       }
     } else if (this.phase() === 'drag') {
-      this.drag.set({ x: dx, y: dy });
+      const at = this.slot();
+      this.drag.set({ x: dx - (at.left - this.origin.left), y: dy - (at.top - this.origin.top) });
       this.dragMove.emit({ x: e.clientX, y: e.clientY });
     }
   }
@@ -262,11 +311,16 @@ export class NoteSwipe {
       }
     } else if (phase === 'drag') {
       this.swallowClick = true;
-      this.endDrag();
+      this.land();
       this.dragEnd.emit({ x: e.clientX, y: e.clientY });
     } else if (phase === 'pending') {
       this.phase.set('idle');
     }
+  }
+
+  /** Segurar no iPhone/Android não abre o menu do sistema enquanto o gesto é nosso. */
+  protected onContextMenu(e: Event): void {
+    if (this.phase() !== 'idle') e.preventDefault();
   }
 
   protected onLost(): void {
@@ -286,6 +340,13 @@ export class NoteSwipe {
       this.dragCancel.emit();
       return;
     }
+    if (this.phase() === 'drop') {
+      // Pousando: o pouso para onde está e o cartão fica no lugar.
+      this.clearLanding();
+      this.animate.set(false);
+      this.endDrag();
+      return;
+    }
     if (this.phase() !== 'idle' || this.offset() !== 0) this.settle(0);
   }
 
@@ -296,6 +357,7 @@ export class NoteSwipe {
 
   private beginDrag(): void {
     this.clearPress();
+    this.origin = this.slot();
     this.phase.set('drag');
     this.drag.set({ x: 0, y: 0 });
     this.capture();
@@ -306,6 +368,74 @@ export class NoteSwipe {
   private endDrag(): void {
     this.phase.set('idle');
     this.drag.set({ x: 0, y: 0 });
+  }
+
+  /**
+   * Soltar: o cartão parte de onde o dedo o deixou e pousa no próprio lugar — que pode ser outro,
+   * se a lista reordenou (FLIP: mede depois de renderizar, desconta, anima até zero).
+   */
+  private land(): void {
+    if (this.reduced()) {
+      this.endDrag();
+      return;
+    }
+    const d = this.drag();
+    const from = this.slot();
+    const seen = { left: from.left + d.x, top: from.top + d.y };
+    this.animate.set(false);
+    this.phase.set('drop');
+    this.dropRender = afterNextRender(
+      {
+        read: () => {
+          this.dropRender = null;
+          // Cancelado (pointercancel, Esc) antes de renderizar: não arma pouso nenhum.
+          if (this.phase() !== 'drop') return;
+          const to = this.slot();
+          this.drag.set({ x: seen.left - to.left, y: seen.top - to.top });
+          // Um quadro pintado com o cartão no ponto de partida; no seguinte, a transição leva a zero.
+          this.nextFrame(() =>
+            this.phase() !== 'drop' ? undefined : this.nextFrame(() => {
+              if (this.phase() !== 'drop') return;
+              this.animate.set(true);
+              this.drag.set({ x: 0, y: 0 });
+              this.dropTimer = setTimeout(() => {
+                this.dropTimer = null;
+                this.animate.set(false);
+                this.endDrag();
+              }, DROP_MS);
+            }),
+          );
+        },
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** Dois `requestAnimationFrame` garantem um quadro pintado; sem ele (SSR, testes), um timer curto. */
+  private nextFrame(run: () => void): void {
+    const view = this.doc.defaultView;
+    if (view && typeof view.requestAnimationFrame === 'function') {
+      this.dropFrame = view.requestAnimationFrame(() => {
+        this.dropFrame = null;
+        run();
+      });
+    } else {
+      this.dropTimer = setTimeout(run, 16);
+    }
+  }
+
+  private clearLanding(): void {
+    this.dropRender?.destroy();
+    this.dropRender = null;
+    if (this.dropTimer) clearTimeout(this.dropTimer);
+    this.dropTimer = null;
+    if (this.dropFrame !== null) this.doc.defaultView?.cancelAnimationFrame(this.dropFrame);
+    this.dropFrame = null;
+  }
+
+  private slot(): { left: number; top: number } {
+    const r = this.host.nativeElement.getBoundingClientRect();
+    return { left: r.left, top: r.top };
   }
 
   private settle(x: number, next: Phase = 'idle'): void {
@@ -329,6 +459,7 @@ export class NoteSwipe {
   private clearPress(): void {
     if (this.pressTimer) clearTimeout(this.pressTimer);
     this.pressTimer = null;
+    this.pressing.set(false);
   }
 
   private width(): number {

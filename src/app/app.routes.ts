@@ -967,6 +967,16 @@ export const routes: Routes = [
                                     ).then((m) => m.AsaasIntegration),
                                 data: { pageTitle: 'Integração Asaas' },
                             },
+                            {
+                                // FEAT-0678: o Buscador de multas como app das Integrações.
+                                path: 'integracoes/buscador-de-multas',
+                                canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                                loadComponent: () =>
+                                    import(
+                                        './pages/company-settings/integrations/fines-finder-integration'
+                                    ).then((m) => m.FinesFinderIntegration),
+                                data: { pageTitle: 'Buscador de multas' },
+                            },
                             // REMOVIDAS: `alertas` (janelas de aviso) e `atraso`
                             // (regra da multa) eram duas telas para dois punhados
                             // de campos. A edição de ambas saiu do produto: a
@@ -1294,6 +1304,16 @@ export const routes: Routes = [
                                         (m) => m.AdminCosts,
                                     ),
                                 data: { pageTitle: 'Custos' },
+                            },
+                            {
+                                // Preço da busca de multas + saldo da Direct Data: le com `ver`;
+                                // salvar e registrar recarga pedem custo.gerir (o servidor confere).
+                                path: 'preco-multas',
+                                loadComponent: () =>
+                                    import('./pages/admin/fines-pricing/admin-fines-pricing').then(
+                                        (m) => m.AdminFinesPricing,
+                                    ),
+                                data: { pageTitle: 'Preço da busca de multas' },
                             },
                             {
                                 // Admin v2 P0 — so leitura ("atrasado e nossa prova").

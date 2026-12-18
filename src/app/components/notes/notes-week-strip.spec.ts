@@ -2,14 +2,13 @@ import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { groupByDay } from './note-month';
+import { dayKinds } from './note-month';
 import { NotesWeekStrip, weekMonths, weekOf } from './notes-week-strip';
-import { noteFixture } from './notes.testing';
 
-const KINDS = groupByDay([
-  noteFixture({ id: 'a', dueDate: '2026-12-15', kind: 'TASK' }),
-  noteFixture({ id: 'b', dueDate: '2026-12-15', kind: 'COMPLAINT' }),
-  noteFixture({ id: 'c', dueDate: '2026-12-18', status: 'DONE' }),
+const NONE = { open: 0, done: 0 };
+const KINDS = dayKinds([
+  { date: '2026-12-15', open: 2, done: 0, byKind: { TASK: { open: 1, done: 0 }, COMPLAINT: { open: 1, done: 0 }, NOTE: NONE } },
+  { date: '2026-12-18', open: 0, done: 1, byKind: { TASK: { open: 0, done: 1 }, COMPLAINT: NONE, NOTE: NONE } },
 ]);
 
 @Component({

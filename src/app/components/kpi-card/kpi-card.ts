@@ -21,9 +21,17 @@ const COUNT_UP_MS = 700;
 /**
  * The looks of a KPI strip. Nothing else exists: no new colour, no new radius.
  * `primary`/`emerald`/`emerald-dark` are PAINTED (solid, white text); `white` is the plain
- * surface; `muted` is the dashed "forecast" surface; `warning` is the tinted amber surface.
+ * surface; `borderless` is the same surface with no outline (owner rule: no lines between
+ * information); `muted` is the dashed "forecast" surface; `warning` is the tinted amber surface.
  */
-export type KpiCardVariant = 'primary' | 'emerald' | 'emerald-dark' | 'white' | 'muted' | 'warning';
+export type KpiCardVariant =
+  | 'primary'
+  | 'emerald'
+  | 'emerald-dark'
+  | 'white'
+  | 'borderless'
+  | 'muted'
+  | 'warning';
 
 /** Colour of the number on the unpainted variants. Painted cards are always white. */
 export type KpiCardTone = 'default' | 'success' | 'danger' | 'warning' | 'primary' | 'muted';
@@ -166,6 +174,16 @@ const LOOKS: Record<KpiCardVariant, KpiCardLook> = {
     bar: PLAIN_BAR,
     barFill: PLAIN_FILL,
   },
+  borderless: {
+    // lg:p-6: lines up with the page's own sections (p-4 lg:p-6) beside it.
+    card: 'block min-w-0 rounded-2xl bg-surface lg:p-6',
+    label: PLAIN_LABEL,
+    value: 'font-semibold mt-1 tabular-nums break-words',
+    detail: PLAIN_DETAIL,
+    skeleton: PLAIN_SKELETON,
+    bar: PLAIN_BAR,
+    barFill: PLAIN_FILL,
+  },
   muted: {
     card: 'block min-w-0 rounded-2xl bg-canvas border border-dashed border-gray-200 dark:border-edge',
     label: PLAIN_LABEL,
@@ -241,6 +259,7 @@ const SELECTED_RING: Record<KpiCardVariant, string> = {
   emerald: 'ring-2 ring-emerald-600 ring-offset-2 ring-offset-canvas',
   'emerald-dark': 'ring-2 ring-emerald-700 ring-offset-2 ring-offset-canvas',
   white: 'ring-2 ring-fg-subtle ring-offset-2 ring-offset-canvas',
+  borderless: 'ring-2 ring-fg-subtle ring-offset-2 ring-offset-canvas',
   muted: 'ring-2 ring-fg-subtle ring-offset-2 ring-offset-canvas',
   warning: 'ring-2 ring-amber-500 ring-offset-2 ring-offset-canvas',
 };

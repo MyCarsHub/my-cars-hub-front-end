@@ -167,3 +167,25 @@ describe('NotesPanel — notas da ficha, já vinculadas', () => {
     expect(el.querySelector('[data-note-row]')?.textContent).toContain('Levar para revisão');
   });
 });
+
+describe('NotesPanel — ficha sem notas', () => {
+  it('o vazio diz "Nenhuma anotação"', async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [Host],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    }).compileComponents();
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    http.expectOne((r) => r.url === `${BASE}/entity/VEHICLE/v-1`).flush({ content: [], page: 0, size: 5, total: 0 });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const empty = (fixture.nativeElement as HTMLElement).querySelector('[data-notes-empty]')?.textContent ?? '';
+    expect(empty).toContain('Nenhuma anotação.');
+    expect(empty).not.toContain('Nenhuma nota');
+    http.verify();
+  });
+});

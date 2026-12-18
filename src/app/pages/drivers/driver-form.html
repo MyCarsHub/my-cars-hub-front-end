@@ -68,7 +68,9 @@
 
       <!-- Barra de etapas do Novo aluguel (core/step-progress), só no cadastro. Conta os
            cards com campo obrigatório: Identidade, Contato e Status (que já abre pronto). -->
-      @if (creating) {
+      @if (firstDriver()) {
+        <app-driver-first-path />
+      } @else if (creating) {
         <app-step-progress
           label="Progresso do cadastro"
           [progress]="progress()"
@@ -145,6 +147,7 @@
               </app-form-field>
             </div>
 
+            @if (!compact()) {
             <app-form-field
               class="md:col-span-2"
               label="RG"
@@ -197,6 +200,7 @@
                 }
               </select>
             </app-form-field>
+            }
           </div>
         </div>
       </section>
@@ -310,6 +314,10 @@
         </div>
       </section>
 
+      <!-- 1º motorista (prancha OnbMotorista, 15/12): o resto espera fechado em "Mais dados". -->
+      @if (compact()) {
+        <app-driver-more-data (open)="moreDetails.set(true)" />
+      } @else {
       @if (returnUrl && !creating && openBlock === 'endereco') {
         <p class="text-sm text-fg-muted" data-testid="return-to-rental">Voltar para o aluguel depois de salvar</p>
       }
@@ -536,46 +544,11 @@
         </section>
       }
 
-      <!-- ====== Status ====== -->
-      <section class="rc-card" aria-labelledby="motorista-card-status">
-        <h2 class="rc-ch" id="motorista-card-status">Status</h2>
-        <div class="rc-cb">
-          <app-form-field
-            label="Situação atual"
-            controlId="motorista-status"
-            [required]="true"
-            [control]="form.controls.status"
-          >
-            <select
-              appFieldControl
-              formControlName="status"
-              class="w-full md:w-72 bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors">
-              @for (s of statuses; track s.value) {
-                <option [value]="s.value">{{ s.label }}</option>
-              }
-            </select>
-          </app-form-field>
-        </div>
-      </section>
+      <app-driver-status-card [control]="form.controls.status" />
+      }
 
-      <!-- ====== Ações ====== -->
-      <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3">
-        <button
-          type="button"
-          (click)="cancel()"
-          class="w-full sm:w-auto px-5 py-3 rounded-xl text-sm font-medium text-fg-soft
-                 bg-surface border border-edge hover:bg-surface-muted">
-          Cancelar
-        </button>
-        <button
-          type="submit"
-          [disabled]="saving()"
-          class="w-full sm:w-auto px-5 py-3 rounded-xl text-sm font-semibold bg-primary-500 text-white
-                 hover:bg-primary-600 shadow-sm disabled:opacity-60 disabled:cursor-not-allowed">
-          {{ saving() ? 'Salvando…' : (isEdit() ? 'Salvar alterações' : 'Cadastrar motorista') }}
-        </button>
-      </div>
+      <app-driver-form-actions [saving]="saving()" [isEdit]="isEdit()" [first]="firstDriver()"
+        (cancel)="cancel()" (skip)="skipFirst()" />
     </form>
   }
 </app-default-page-layout>

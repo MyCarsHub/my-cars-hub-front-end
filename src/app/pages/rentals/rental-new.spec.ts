@@ -27,7 +27,14 @@ function providers(): unknown[] {
     },
     { provide: VehiclesService, useValue: { list: () => of({ content: [], page: 0, size: 500, total: 0 }) } },
     { provide: DriverService, useValue: { list: () => of({ content: [], page: 0, size: 500, total: 0 }) } },
-    { provide: CompanyContactGate, useValue: { ensureComplete: () => of(true), promptAfterServerRefusal: () => of(false) } },
+    {
+      provide: CompanyContactGate,
+      useValue: {
+        ensureComplete: () => of(true),
+        promptAfterServerRefusal: () => of(false),
+        readiness: () => of({ complete: true, missing: [], fillPath: '/configuracoes/contato' }),
+      },
+    },
     {
       provide: RentalService,
       useValue: {
