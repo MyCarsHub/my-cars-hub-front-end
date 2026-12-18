@@ -51,14 +51,14 @@ export class InventoryTaskCreator {
   }
 
   /**
-   * Títulos das tarefas abertas vinculadas ao carro, para não oferecer uma segunda «Repor
-   * «Macaco»». Falhou a leitura: segue sem saber (lista vazia), a conferência não para.
+   * Título + corpo das tarefas abertas vinculadas ao carro, para não oferecer uma segunda
+   * «Repor «Macaco»». Falhou a leitura: segue sem saber (lista vazia), a conferência não para.
    */
   openTitles(vehicleId: string): Observable<readonly string[]> {
     return this.notes
       .list({ status: 'OPEN', kind: 'TASK', linkType: 'VEHICLE', linkId: vehicleId, size: 100 })
       .pipe(
-        map((page) => page.content.map((n) => n.title)),
+        map((page) => page.content.map((n) => `${n.title}\n${n.body ?? ''}`)),
         catchError(() => of([])),
       );
   }

@@ -2,6 +2,9 @@ import { InventorySource, VehicleInventoryItem } from '../../types/inventory.typ
 import { NOTE_BODY_MAX, NOTE_TITLE_MAX, NoteRequest } from '../../types/note.types';
 import { INVENTORY_SOURCE_LABEL, InventoryDraft } from '../../utils/inventory-view';
 
+/** Início da linha de cada item no corpo da tarefa; também é como se reconhece a tarefa. */
+const BULLET = '• ';
+
 /** Itens que a conferência deixou faltando ou avariados, na ordem do catálogo. */
 export function attentionItems(
   items: readonly VehicleInventoryItem[],
@@ -33,10 +36,14 @@ function what(items: readonly VehicleInventoryItem[], draft: InventoryDraft): st
   return list.length === 1 ? `${v} ${names(list)}` : `${v} ${list.length} itens: ${names(list)}`;
 }
 
-/** O item já tem tarefa aberta em Anotações: algum título aberto cita «nome». */
-export function hasOpenTask(item: VehicleInventoryItem, openTitles: readonly string[]): boolean {
+/**
+ * O item já tem tarefa aberta em Anotações. Cada texto é título + corpo da nota: o título é
+ * cortado no limite e pode perder itens, mas o corpo traz uma linha «• Nome: …» por item.
+ */
+export function hasOpenTask(item: VehicleInventoryItem, openTexts: readonly string[]): boolean {
   const quoted = `«${item.name}»`;
-  return openTitles.some((t) => t.includes(quoted));
+  const bullet = `${BULLET}${item.name}:`;
+  return openTexts.some((t) => t.includes(quoted) || t.includes(bullet));
 }
 
 /** «Já existe uma tarefa aberta em Anotações para «Macaco».»; `null` quando nenhum item tem. */
@@ -78,7 +85,7 @@ export function restockTask(
     const d = draft[i.itemId];
     const state = d?.status === 'MISSING' ? 'faltando' : 'avariado';
     const note = d?.note.trim();
-    return `• ${i.name}: ${state}${note ? `. ${note}` : '.'}`;
+    return `${BULLET}${i.name}: ${state}${note ? `. ${note}` : '.'}`;
   });
   const body = [...lines, '', `Criada na conferência do inventário (${INVENTORY_SOURCE_LABEL[source]}).`]
     .join('\n')

@@ -56,6 +56,16 @@ describe('tarefa de repor (Anotações)', () => {
     expect(openTaskLine(items, draft, [])).toBeNull();
   });
 
+  it('tarefa com o título cortado: o item que ficou fora do título é achado pelo corpo', () => {
+    const many = Array.from({ length: 40 }, (_, n) => invItem({ itemId: `x${n}`, name: `Acessório número ${n}` }));
+    const draft = Object.fromEntries(many.map((i) => [i.itemId, { status: 'MISSING' as const, quantity: 0, note: '' }]));
+    const note = restockTask(many, draft, 'v1', 'MANUAL')!;
+    const last = many[many.length - 1];
+    expect(note.title).not.toContain(`«${last.name}»`);
+    expect(hasOpenTask(last, [`${note.title}\n${note.body}`])).toBe(true);
+    expect(hasOpenTask(invItem({ name: 'Outro' }), [`${note.title}\n${note.body}`])).toBe(false);
+  });
+
   it('ícone: o código manda; sem código, a palavra do nome; senão a caixa', () => {
     expect(inventoryIconKey('JACK', 'Qualquer')).toBe('jack');
     expect(inventoryIconKey(null, 'Triângulo de sinalização')).toBe('triangle');

@@ -68,7 +68,7 @@ const ALLOWED: Readonly<Record<InventoryCheckKind, readonly RentalStatus[]>> = {
           <button type="button" data-inventory-check-open (click)="open()" [disabled]="loading() || !!loadError()"
             class="press inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold
                    disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
-            [class]="confirmedAt() ? 'bg-canvas text-fg' : 'bg-primary-500 hover:bg-primary-600 text-white'">
+            [class]="confirmedAt() ? 'border border-edge-field bg-transparent text-fg' : 'bg-primary-500 hover:bg-primary-600 text-white'">
             {{ confirmedAt() ? 'Conferir de novo' : 'Conferir agora' }}
           </button>
         }

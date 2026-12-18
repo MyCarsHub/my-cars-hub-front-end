@@ -159,6 +159,23 @@ describe('VehicleInventorySection', () => {
     expect(success).toHaveBeenCalledTimes(1);
   });
 
+  it('troca de carro durante a gravação: a resposta velha é descartada', async () => {
+    const { fixture, host, click } = mount();
+    await click('[data-inventory-tile][data-item="i3"] button');
+    await click('[data-choice="PRESENT"]');
+    await click('[data-inventory-save]');
+    const stale = http.expectOne((r) => r.method === 'PUT' && r.url === `${API}/vehicles/v1/inventory`);
+    fixture.componentRef.setInput('vehicleId', 'v2');
+    fixture.detectChanges();
+    http.expectOne(`${API}/vehicles/v2/inventory`).flush(invOf([invItem({ name: 'Macaco', status: 'MISSING', quantity: 0 })], 'v2'));
+    fixture.detectChanges();
+    if (!stale.cancelled) stale.flush(invOf([invItem({ name: 'Estepe velho' })]));
+    fixture.detectChanges();
+    expect(Array.from(host.querySelectorAll('[data-inventory-tile]')).map(words)).toEqual(['Macaco Faltando']);
+    expect(success).not.toHaveBeenCalled();
+    expect((host.querySelector('[data-inventory-edit]') as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it('nada mudou no inventário, só a tarefa: o aviso fala só da tarefa', async () => {
     const { fixture, host, click } = mount();
     await click('[data-inventory-tile][data-item="i2"] button');
