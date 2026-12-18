@@ -70,7 +70,6 @@ import {
   ThirdPartyContact,
   UpdateDriverRequest,
 } from '../../types/driver.types';
-import { DRIVER_STATUS_META } from '../../utils/status-maps';
 import { BR_UFS } from '../../utils/br-ufs';
 import { isValidCpf } from '../../utils/validators/cpf.validator';
 import { isValidCnpj } from '../../utils/validators/cnpj.validator';
@@ -82,28 +81,14 @@ import {
 import { StepProgress } from '../../components/core/step-progress/step-progress';
 import { createProgress, progressDone } from '../../components/core/step-progress/progress';
 import { onboardingNextState } from '../../components/onboarding-path/onboarding-path';
+import { DriverFirstPath, DriverFormActions, DriverMoreData, DriverStatusCard, FIRST_DRIVER_PARAM } from './driver-first-mode';
 import { RETURN_PARAM, safeReturnUrl } from '../rentals/rental-readiness';
+import { ADDRESS_ALL_KEYS, ADDRESS_KEYS, LICENSE_KEYS, blockStarted } from './driver-block-rules';
 import { OPEN_BLOCK_PARAM } from '../../types/fleet-finance.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 
 /** `?abrir=` of the rental's "Completar": the block the form opens on (trava no aluguel, 08/12). */
 type DriverOpenBlock = 'cnh' | 'endereco';
-
-/** Blocks that are optional at registration but must be empty or complete (see `requiredUnlessOptional`). */
-const ADDRESS_KEYS = ['cep', 'street', 'district', 'city', 'uf'] as const;
-const LICENSE_KEYS = ['licenseNumber', 'licenseCategory', 'licenseExpiry'] as const;
-/** Every address field, the optional ones included: what "the user changed the address" compares. */
-const ADDRESS_ALL_KEYS = ['cep', 'street', 'number', 'complement', 'district', 'city', 'uf'] as const;
-
-/**
- * A block is "started" once any of its fields has a non-blank value. Single source for both the
- * validator (`requiredUnlessOptional`) and the required marks (`addressRequired` /
- * `licenseRequired`), so what the screen marks and what the form demands cannot drift apart.
- */
-function blockStarted(parent: AbstractControl | null, keys: readonly string[]): boolean {
-  if (!parent) return false;
-  return keys.some((key) => String(parent.get(key)?.value ?? '').trim() !== '');
-}
 
 /**
  * Barra de etapas do cadastro: só os cards com campo obrigatório no cadastro, na ordem da tela
@@ -114,9 +99,6 @@ function blockStarted(parent: AbstractControl | null, keys: readonly string[]): 
 const PROGRESS_PREFILLED: ReadonlySet<number> = new Set([2]);
 
 const CATEGORIES: LicenseCategory[] = ['A', 'B', 'C', 'D', 'E', 'AB', 'AC', 'AD', 'AE'];
-const STATUSES: Array<{ value: DriverStatus; label: string }> = (
-  ['AVAILABLE', 'WORKING', 'SUSPENDED'] as DriverStatus[]
-).map((v) => ({ value: v, label: DRIVER_STATUS_META[v].label }));
 const UFS = BR_UFS;
 
 /**
@@ -182,7 +164,7 @@ type ThirdPartyContactGroup = FormGroup<{
     FieldControl,
     InviteShare,
     PendingDocumentsBlock,
-    StepProgress,
+    StepProgress, DriverFirstPath, DriverMoreData, DriverStatusCard, DriverFormActions,
   ],
   templateUrl: './driver-form.html',
   styleUrl: '../../components/core/create-card/create-card.css',
@@ -199,7 +181,6 @@ export class DriverForm implements OnInit {
   private readonly router = inject(Router);
 
   protected readonly categories = CATEGORIES;
-  protected readonly statuses = STATUSES;
   protected readonly ufs = UFS;
   protected readonly maritalStatuses = MARITAL_STATUS_OPTIONS;
   protected readonly relationships = CONTACT_RELATIONSHIP_OPTIONS;
@@ -228,6 +209,10 @@ export class DriverForm implements OnInit {
    * and only creating a rental is blocked when one is missing.
    */
   protected readonly creating = this.canAttachDocuments;
+  /** 1st driver of the onboarding path (`?ativacao=1`, prancha OnbMotorista): compact until "Preencher agora". */
+  protected readonly firstDriver = signal(this.creating && this.route.snapshot.queryParamMap?.get(FIRST_DRIVER_PARAM) === '1');
+  protected readonly moreDetails = signal(false);
+  protected readonly compact = computed(() => this.firstDriver() && !this.moreDetails());
 
   /** Result panel after a saved driver whose invite was refused (stays on screen: it has an action). */
   protected readonly inviteResult = signal<{
@@ -1145,6 +1130,11 @@ export class DriverForm implements OnInit {
       'Não foi possível salvar o motorista.',
     );
     this.error.set(formMessage);
+  }
+
+  /** "Pular por enquanto" of the 1st driver: to the dashboard, where the path card waits. */
+  protected skipFirst(): void {
+    this.router.navigate(['/dashboard']);
   }
 
   protected cancel(): void {

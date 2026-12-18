@@ -94,6 +94,52 @@
           }
         }
       </li>
+
+      <!-- FEAT-0678: o Buscador de multas, verde quando ativo; some com a busca desligada na plataforma. -->
+      @let fc = finesCard();
+      @if (fc.kind === 'loading') {
+        <li>
+          <div class="app skel-card" aria-busy="true" aria-label="Carregando o Buscador de multas" data-testid="hub-fines-loading">
+            <span class="skel tile"></span>
+            <span class="skel line"></span>
+            <span class="skel line short"></span>
+          </div>
+        </li>
+      } @else if (fc.kind === 'card') {
+        <li>
+          <a class="app enter-up" [class.paint]="fc.active" [class.gr]="fc.active" [routerLink]="finesRoute"
+            data-testid="hub-fines">
+            <div class="top">
+              <span class="tile g" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+              </span>
+              <span class="who"><b>Buscador de multas</b><small>Traz as multas da frota para a página Multas</small></span>
+              <span class="act">
+                <span class="chip" data-testid="hub-fines-chip">{{ fc.chip }}</span>
+                <svg class="chev" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1 1l6 6-6 6" /></svg>
+              </span>
+            </div>
+
+            <div class="money">
+              <small data-testid="hub-fines-line">{{ fc.line }}</small>
+              @if (fc.fines; as f) {
+                <b class="amt count" data-testid="hub-fines-count">{{ f.count }} <small>{{ f.label }}</small></b>
+              }
+            </div>
+
+            @if (fc.lookups || fc.spend) {
+              <div class="facts">
+                @if (fc.lookups; as l) {
+                  <span>{{ l }}</span>
+                }
+                @if (fc.spend; as sp) {
+                  <span data-testid="hub-fines-spend">Gasto <b class="mono">{{ sp.spent }}</b> de {{ sp.cap }}</span>
+                }
+              </div>
+            }
+          </a>
+        </li>
+      }
     </ul>
 
     @if (whatsappUrl) {

@@ -1,0 +1,156 @@
+<app-default-page-layout [title]="name" description="Consulta as multas da frota e traz para a página Multas.">
+  <app-back-link pageBack link="/configuracoes/integracoes" label="Integrações" placement="none" />
+  @if (chip(); as ch) {
+    <app-status-chip pageBadge [tone]="ch.tone" data-testid="finder-chip">{{ ch.label }}</app-status-chip>
+  }
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex flex-col gap-3" aria-busy="true" data-testid="finder-loading">
+        <span class="sr-only" role="status">Carregando o Buscador de multas…</span>
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+          <div class="h-28 rounded-[22px] bg-surface animate-pulse motion-reduce:animate-none"></div>
+          <div class="h-28 rounded-[22px] bg-surface animate-pulse motion-reduce:animate-none"></div>
+          <div class="col-span-2 md:col-span-1 h-28 rounded-[22px] bg-surface animate-pulse motion-reduce:animate-none"></div>
+        </div>
+        <div class="h-56 rounded-[22px] bg-surface animate-pulse motion-reduce:animate-none"></div>
+      </div>
+    }
+
+    @case ('error') {
+      <div class="flex flex-col items-start gap-3" data-testid="finder-error">
+        <app-alert-banner variant="error" message="Não foi possível carregar o Buscador de multas." />
+        <button type="button" [class]="actionButton" data-testid="finder-retry" (click)="retry()">Tentar de novo</button>
+      </div>
+    }
+
+    @case ('disabled') {
+      <section class="rounded-[22px] bg-surface p-5 flex flex-col gap-2" data-testid="finder-disabled">
+        <h2 class="text-base font-semibold text-fg">O buscador ainda não está ligado</h2>
+        <p class="m-0 text-sm leading-relaxed text-fg-muted">
+          Quando ele for ligado para a sua empresa, as multas da frota aparecem sozinhas na página Multas.
+        </p>
+      </section>
+    }
+
+    @case ('data') {
+      <div class="flex flex-col gap-4">
+        <!-- Os números do mês (o período maior espera o backend, FEAT-0676). -->
+        <section
+          class="grid gap-3 grid-cols-2 md:grid-cols-3"
+          [attr.aria-label]="kpiLabel()"
+          data-testid="finder-kpis"
+        >
+          <div app-kpi-card data-kpi="lookups" variant="primary" label="Consultas feitas" [anchored]="true"
+            [stagger]="0" [loading]="!c.usage()" numberFormat="integer" [countTo]="c.usage()?.lookups ?? 0"
+            [detail]="carsChecked()">
+            <app-kpi-glyph kpiIcon name="receipt" />
+          </div>
+          <div app-kpi-card data-kpi="spent" variant="emerald" label="Valor gasto" [anchored]="true"
+            [stagger]="1" [loading]="!c.usage()" numberFormat="brl-cents" [countTo]="c.usage()?.manualSpentCents ?? 0"
+            [detail]="spendDetail()">
+            <app-kpi-glyph kpiIcon name="coin" />
+          </div>
+          <div app-kpi-card data-kpi="fines" variant="white" label="Multas encontradas" [anchored]="true"
+            class="col-span-2 md:col-span-1"
+            [stagger]="2" [loading]="!c.usage()" numberFormat="integer" [countTo]="c.usage()?.newFines ?? 0"
+            [detail]="finesDetail()" link="/multas">
+            <app-kpi-glyph kpiIcon name="alert" />
+          </div>
+        </section>
+
+        <div class="grid gap-4 lg:grid-cols-2 items-start">
+          <!-- Configuração: o resumo aqui; mudar abre a mesma folha da página Multas. -->
+          <section class="@container rounded-[22px] bg-surface p-4 sm:p-5 flex flex-col gap-4"
+            aria-labelledby="finder-cfg-h" data-testid="finder-config">
+            <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <h2 id="finder-cfg-h" class="text-base font-semibold text-fg">Configuração</h2>
+              @if (!c.canEdit()) {
+                <small class="text-xs text-fg-subtle">Só o dono muda o limite</small>
+              }
+            </div>
+
+            <dl class="m-0 flex flex-col gap-3">
+              <div class="flex items-start justify-between gap-3">
+                <dt class="text-sm text-fg-muted">Com que frequência</dt>
+                <dd class="m-0 text-sm font-semibold text-fg text-right" data-testid="finder-plan">{{ plan() }}</dd>
+              </div>
+              @if (nextRun(); as next) {
+                <div class="flex items-start justify-between gap-3">
+                  <dt class="text-sm text-fg-muted">Próxima busca</dt>
+                  <dd class="m-0 text-sm font-semibold text-fg tabular-nums" data-testid="finder-next">{{ next }}</dd>
+                </div>
+              }
+            </dl>
+
+            @if (c.usage(); as u) {
+              <app-fine-lookup-month-usage [usage]="u" />
+            }
+
+            @if (c.batchLine(); as line) {
+              <p class="m-0">
+                <button type="button" aria-haspopup="dialog" data-testid="finder-batch"
+                  class="inline-flex items-center gap-2 min-h-[44px] text-sm text-fg-muted text-left rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                  (click)="c.openProgress()">
+                  @if (c.batchRunner.running()) {
+                    <span class="size-4 flex-none rounded-full border-[3px] border-surface-sunken border-t-primary-500 animate-spin motion-reduce:animate-none" aria-hidden="true"></span>
+                  }
+                  {{ line }}
+                </button>
+              </p>
+            }
+
+            @if (c.missingRenavam(); as miss) {
+              @if (miss.ids.length > 0) {
+                <p class="m-0">
+                  <button type="button" data-testid="finder-renavam"
+                    [attr.aria-haspopup]="miss.ids.length === 1 ? null : 'dialog'"
+                    [class]="textLink" (click)="c.completeRenavam(miss.ids)">{{ miss.title }}: completar</button>
+                </p>
+              } @else {
+                <p class="m-0 text-sm text-fg-muted leading-relaxed" data-testid="finder-renavam">{{ miss.title }}</p>
+              }
+            }
+
+            <div class="flex gap-2 w-full @min-[592px]:w-auto @min-[592px]:justify-end" data-testid="finder-actions">
+              @if (c.canEdit()) {
+                <button type="button" aria-haspopup="dialog" aria-label="Editar o Buscador de multas"
+                  data-testid="finder-edit" [class]="actionButton" (click)="c.openFrequency(false)">Editar</button>
+              } @else if (c.usage()) {
+                <button type="button" aria-haspopup="dialog" aria-label="Ver o uso do Buscador de multas"
+                  data-testid="finder-view" [class]="actionButton" (click)="c.openUsage()">Ver</button>
+              }
+              @if (c.canLookupNow()) {
+                <button type="button" aria-haspopup="dialog" data-testid="finder-now"
+                  [class]="nowButton" (click)="c.openLookupNow()">Buscar agora</button>
+              }
+            </div>
+          </section>
+
+          <!-- Última busca: a lista completa espera o backend (FEAT-0676). -->
+          <section class="rounded-[22px] bg-surface p-4 sm:p-5 flex flex-col gap-3"
+            aria-labelledby="finder-last-h" data-testid="finder-last">
+            <h2 id="finder-last-h" class="text-base font-semibold text-fg">Última busca</h2>
+            @if (lastRun(); as r) {
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex flex-col items-start gap-1 min-w-0">
+                  <span class="text-sm font-semibold text-fg tabular-nums">{{ r.date }}</span>
+                  <app-status-chip size="sm" [tone]="r.found ? 'amber' : 'neutral'" data-testid="finder-last-result">{{ r.result }}</app-status-chip>
+                </div>
+                <span class="text-sm font-semibold tabular-nums" [class]="r.billed ? 'text-fg' : 'text-fg-subtle'"
+                  data-testid="finder-last-cost">{{ r.cost }}</span>
+              </div>
+            } @else {
+              <p class="m-0 text-sm text-fg-muted" data-testid="finder-last-empty">Nenhuma busca neste mês ainda.</p>
+            }
+            <p class="m-0">
+              <a routerLink="/multas" [class]="textLink">Ver as multas</a>
+            </p>
+          </section>
+        </div>
+      </div>
+
+      <app-fine-lookup-sheets />
+    }
+  }
+</app-default-page-layout>

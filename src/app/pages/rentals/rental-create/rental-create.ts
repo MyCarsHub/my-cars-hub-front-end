@@ -88,7 +88,7 @@ import {
 import { CreateActions } from './end/create-actions';
 import { BlockedSheet, ConfirmSheet, SheetExit } from './end/create-sheets';
 import { CreatedView } from './end/created-view';
-import { DriverListItem } from '../../../types/driver.types';
+import { DriverListItem, DriverResponse } from '../../../types/driver.types';
 import { VehicleListItem } from '../../../types/vehicle.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
 import { formatPersonName, formatPlate, formatVehicleLabel } from '../../../utils/display-format';
@@ -108,6 +108,7 @@ import {
   createRentalForm,
   newCaucaoPart,
   newPeriodPart,
+  resplit,
 } from './create-form';
 import { followVehicleOdometer, queryChoices, soleChoices } from './create-prefill';
 import {
@@ -137,8 +138,11 @@ import {
   periodSentence,
   rateHint,
   wholeWeeksEnd,
+  initialsOf,
 } from './create-rules';
 import { OnboardingNextStep } from '../../../components/onboarding-path/onboarding-next-step';
+import { RcBeforeStart } from './cards/before-start';
+import { FIRST_RENTAL_FOLDED, FIRST_RENTAL_PARAM, RcFirstPath, RcMissingBar, RcMoreOptions } from './cards/first-rental';
 
 interface CreateDraft {
   v: 1;
@@ -152,15 +156,6 @@ interface CreateDraft {
   selectedFreq: RentalBillingFrequency;
 }
 
-/** Partes iguais, centavos na última — só onde o valor muda (não reescreve o que já está igual). */
-function resplit(parts: FormArray<CaucaoPartGroup> | FormArray<PeriodPartGroup>, totalCents: number): void {
-  const n = parts.length;
-  if (n < 2 || totalCents <= 0) return;
-  const amounts = splitEvenly(totalCents, n).map(centsText);
-  parts.controls.forEach((g, i) => {
-    if (g.controls.amount.value !== amounts[i]) g.controls.amount.setValue(amounts[i]);
-  });
-}
 
 /** Chave nova (não lê o rascunho do passo a passo nem o do formulário de hoje). */
 export const CREATE_DRAFT_PREFIX = 'rentalCreateDraft';
@@ -172,14 +167,6 @@ const ALWAYS_SHOWN = new Set(['caucaoPartsSum', 'periodPartsSum', 'splitSel']);
 const SECOND_PART_OFFSET: Readonly<Record<RentalBillingFrequency, number>> = { DAILY: 1, WEEKLY: 3, MONTHLY: 15 };
 
 
-/** "Carlos Henrique Souza" → "CS". */
-export function initialsOf(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (!words.length) return '';
-  const first = words[0][0] ?? '';
-  const last = words.length > 1 ? (words[words.length - 1][0] ?? '') : '';
-  return (first + last).toUpperCase();
-}
 
 /**
  * Novo aluguel em uma página só, com 8 cards (plano 2026-11-20). Só para quem tem a chave
@@ -208,7 +195,7 @@ export function initialsOf(name: string): string {
     BlockedSheet,
     CreatedView,
     StepProgress,
-    OnboardingNextStep,
+    OnboardingNextStep, RcBeforeStart, RcFirstPath, RcMoreOptions, RcMissingBar,
   ],
   templateUrl: './rental-create.html',
   styleUrls: ['../../../components/core/create-card/create-card.css', './rental-create.css'],
@@ -229,6 +216,9 @@ export class RentalCreate implements OnInit {
   private readonly injector = inject(Injector);
 
   protected readonly cardNames = CREATE_CARDS;
+  /** 1st rental of the onboarding path (`?ativacao=1`, prancha OnbAluguelCurto): Contrato, Como cobrar and Observações fold into "Mais opções". */
+  protected readonly firstRental = this.route.snapshot?.queryParamMap?.get(FIRST_RENTAL_PARAM) === '1';
+  protected readonly moreOpen = signal(false);
   protected readonly today = todayInBusinessTz();
 
   // ------------------------------------------------------------------ formulário
@@ -550,6 +540,7 @@ export class RentalCreate implements OnInit {
   /** Livres no período escolhido; `null` sem período (ninguém aparece ocupado). */
   private readonly freeDriverIds = signal<ReadonlySet<string> | null>(null);
   private readonly freeVehicleIds = signal<ReadonlySet<string> | null>(null);
+  protected readonly pickedDriver = computed(() => this.drivers().find((d) => d.id === this.v().driverId) ?? null);
   protected readonly driverLost = signal(false);
   protected readonly vehicleLost = signal(false);
   /** Why the choice fell, when it is the record's status ("está suspenso"); `null` = not free on these dates. */
@@ -675,6 +666,13 @@ export class RentalCreate implements OnInit {
 
   protected readonly driverWarning = computed(() => this.warningFor('DRIVER'));
   protected readonly vehicleWarning = computed(() => this.warningFor('VEHICLE'));
+
+  /** CNH saved in the before-start sheet: the picker row gets it and readiness is asked again. */
+  protected cnhSaved(d: DriverResponse): void {
+    const license = { licenseNumber: d.licenseNumber, licenseCategory: d.licenseCategory, licenseExpiry: d.licenseExpiry };
+    this.drivers.update((list) => list.map((x) => (x.id === d.id ? { ...x, ...license } : x)));
+    this.loadReadiness(this.readinessKey());
+  }
 
   private loadReadiness(key: string): void {
     const seq = ++this.readinessSeq;
@@ -1505,6 +1503,7 @@ export class RentalCreate implements OnInit {
 
   /** Rola até o card e põe o foco no título dele ("Ir", "Mudar"). */
   protected goToCard(card: number): void {
+    if (FIRST_RENTAL_FOLDED.has(card)) this.moreOpen.set(true);
     afterNextRender(
       () => {
         const heading = this.host.nativeElement.querySelector<HTMLElement>(`#rc-c${card + 1}`);
