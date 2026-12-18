@@ -9,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { debounce, distinctUntilChanged, map, of, Subject, switchMap, tap, timer } from 'rxjs';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { OnboardingData } from '../onboarding.types';
 import { FieldControl, FormField } from '../../../components/form-field/form-field';
@@ -27,6 +28,13 @@ import { cnpjValidator } from '../../../utils/validators/cnpj.validator';
 import { applyMaskedPhoneInput, maskPhone } from '../../../utils/phone-mask';
 import { SessionService } from '../../../services/session.service';
 import { StepAccountDraftStore } from './step-account-draft';
+import { CnpjLookupResponse, OnboardingService } from '../onboarding.service';
+
+/** Where the public CNPJ prefill stands (FIX-0948, canvas OnbCnpj). */
+type CnpjLookupState = 'idle' | 'searching' | 'found' | 'notFound';
+
+/** Quiet time after the last keystroke before the public lookup runs. */
+export const CNPJ_LOOKUP_DEBOUNCE_MS = 300;
 
 const PHONE_PATTERN = /^\(?\d{2}\)?\s?9?\d{4}-?\d{4}$|^\d{10,11}$/;
 
@@ -128,6 +136,7 @@ const PHONE_PATTERN = /^\(?\d{2}\)?\s?9?\d{4}-?\d{4}$|^\d{10,11}$/;
         [required]="true"
         [control]="form.controls.companyName"
         [messages]="companyNameMessages"
+        [describedByExtra]="companyNameFromCnpj() ? 'ob-company-name-cnpj' : ''"
       >
         <input
           appFieldControl
@@ -136,9 +145,16 @@ const PHONE_PATTERN = /^\(?\d{2}\)?\s?9?\d{4}-?\d{4}$|^\d{10,11}$/;
           autocomplete="organization"
           class="w-full min-h-11 px-4 py-2.5 border rounded-lg text-base transition-shadow
                  focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          [class.bg-emerald-50]="companyNameFromCnpj()"
+          [class.dark:bg-emerald-500/15]="companyNameFromCnpj()"
           placeholder="Ex: Locadora Silva"
         />
       </app-form-field>
+      @if (companyNameFromCnpj()) {
+        <p id="ob-company-name-cnpj" class="-mt-2 text-[13px] leading-[18px] text-emerald-800 dark:text-emerald-200">
+          Preenchido pelo CNPJ
+        </p>
+      }
 
       <label
         class="flex min-h-11 items-center gap-3 px-4 py-3 rounded-lg cursor-pointer border transition-colors"
@@ -182,6 +198,15 @@ const PHONE_PATTERN = /^\(?\d{2}\)?\s?9?\d{4}-?\d{4}$|^\d{10,11}$/;
             (input)="onCnpjInput($event)"
           />
         </app-form-field>
+        <p id="ob-cnpj-lookup" class="-mt-2 text-[13px] leading-[18px] text-gray-500 dark:text-fg-subtle" aria-live="polite">
+          @switch (cnpjLookup()) {
+            @case ('searching') { Buscando o CNPJ… }
+            @case ('found') {
+              Achamos: <strong class="font-semibold text-gray-900 dark:text-fg">{{ foundName() }}</strong>{{ foundStatus() }}.
+            }
+            @case ('notFound') { Não achamos este CNPJ. Preencha o nome da empresa acima. }
+          }
+        </p>
       }
     </form>
   `,
@@ -196,6 +221,7 @@ export class StepAccount implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
   private readonly draft = new StepAccountDraftStore(inject(SessionService));
+  private readonly onboarding = inject(OnboardingService);
 
   /** Copy overrides per validator key for the `app-form-field` message resolver. */
   protected readonly nameMessages: Readonly<Record<string, string>> = {
@@ -230,6 +256,21 @@ export class StepAccount implements OnInit {
 
   protected readonly hasCnpj = signal(false);
 
+  /** Public CNPJ prefill (FIX-0948): runs on its own once the 14th valid character is typed. */
+  protected readonly cnpjLookup = signal<CnpjLookupState>('idle');
+  protected readonly foundName = signal('');
+  /** `", ativa"`, `", baixada"`… straight from Receita, lower-cased; empty when unknown. */
+  protected readonly foundStatus = signal('');
+  /** "Preenchido pelo CNPJ" stays while the company name still holds what the lookup wrote. */
+  protected readonly companyNameFromCnpj = signal(false);
+  /** The value our last prefill wrote; the field is only refilled while it still holds it. */
+  private prefilledCompanyName = '';
+  /**
+   * Every CNPJ edit and every "has CNPJ" toggle. `''` means "nothing to look up" and,
+   * through the switchMap, cancels a lookup still in flight.
+   */
+  private readonly cnpjLookups = new Subject<string>();
+
   /** "Veio da sua conta Google." stays while the field still holds the Google name. */
   protected readonly nameFromGoogle = signal(false);
 
@@ -257,13 +298,34 @@ export class StepAccount implements OnInit {
     this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       const val = this.form.getRawValue();
       this.applyCnpjValidators(val.hasCnpj);
+      if (this.hasCnpj() !== val.hasCnpj) this.cnpjLookups.next(val.hasCnpj ? this.lookupKey() : '');
       this.hasCnpj.set(val.hasCnpj);
       this.nameFromGoogle.set(google !== '' && val.name === google);
+      this.companyNameFromCnpj.set(
+        this.prefilledCompanyName !== '' && val.hasCnpj && val.companyName === this.prefilledCompanyName,
+      );
       this.draft.write(val);
       this.emit();
     });
     // O passo saiu da tela (conta criada, ou volta à escolha): o rascunho não serve mais.
     this.destroyRef.onDestroy(() => this.draft.clear());
+
+    this.cnpjLookups
+      .pipe(
+        // An edit waits for the user to stop typing; "nothing to look up" cancels at once.
+        debounce((cnpj) => timer(cnpj ? CNPJ_LOOKUP_DEBOUNCE_MS : 0)),
+        distinctUntilChanged(),
+        tap((cnpj) => this.cnpjLookup.set(cnpj ? 'searching' : 'idle')),
+        switchMap((cnpj) =>
+          cnpj
+            ? this.onboarding.lookupCnpj(cnpj).pipe(map((result) => ({ cnpj, result })))
+            : of(null),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((answer) => {
+        if (answer) this.applyLookup(answer.result);
+      });
 
     // The container is ready on the next tick; emit the hydrated state once there, so a
     // prefilled form is not judged by the empty one.
@@ -312,8 +374,39 @@ export class StepAccount implements OnInit {
     applyMaskedPhoneInput(event, this.form.controls.phoneNumber);
   }
 
-  /** Progressive alphanumeric CNPJ mask, caret preserved. */
+  /**
+   * Progressive alphanumeric CNPJ mask, caret preserved. At 14 valid characters the
+   * public lookup runs and fills the company name; the user can still edit it. Any
+   * failure is a quiet "Não achamos", never an error: sign-up is never blocked by it.
+   */
   protected onCnpjInput(event: Event): void {
     applyMaskedDocumentInput(event, this.form.controls.cnpj, maskCnpj);
+    this.cnpjLookups.next(this.lookupKey());
+  }
+
+  /** Canonical CNPJ when it is complete and passes mod 11 with "has CNPJ" on; `''` otherwise. */
+  private lookupKey(): string {
+    const ctrl = this.form.controls.cnpj;
+    const cnpj = normalizeDocument(ctrl.value);
+    return this.form.controls.hasCnpj.value && cnpj.length === 14 && ctrl.valid ? cnpj : '';
+  }
+
+  /**
+   * Shows what Receita has and fills the company name ONLY when it is empty or still holds
+   * our previous prefill: what the user typed is never overwritten.
+   */
+  private applyLookup(result: CnpjLookupResponse): void {
+    if (!result.found || !result.legalName) {
+      this.cnpjLookup.set('notFound');
+      return;
+    }
+    this.foundName.set(result.legalName);
+    this.foundStatus.set(result.status ? `, ${result.status.toLowerCase()}` : '');
+    this.cnpjLookup.set('found');
+    const name = this.form.controls.companyName;
+    if (name.value.trim() !== '' && name.value !== this.prefilledCompanyName) return;
+    this.prefilledCompanyName = result.legalName;
+    name.setValue(result.legalName);
+    name.markAsTouched();
   }
 }
