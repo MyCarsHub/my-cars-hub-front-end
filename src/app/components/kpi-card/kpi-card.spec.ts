@@ -89,6 +89,7 @@ describe('KpiCard', () => {
     expect(el.className).toContain('bg-surface');
     expect(el.className).toContain('rounded-2xl');
     expect(el.className).not.toMatch(/\bborder\b|border-/);
+    expect(el.className).toContain('lg:p-6');
   });
 
   it('o cartao branco e o padrao e usa o cinza do Dashboard, nao texto branco', () => {

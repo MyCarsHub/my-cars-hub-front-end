@@ -175,7 +175,8 @@ const LOOKS: Record<KpiCardVariant, KpiCardLook> = {
     barFill: PLAIN_FILL,
   },
   borderless: {
-    card: 'block min-w-0 rounded-2xl bg-surface',
+    // lg:p-6: lines up with the page's own sections (p-4 lg:p-6) beside it.
+    card: 'block min-w-0 rounded-2xl bg-surface lg:p-6',
     label: PLAIN_LABEL,
     value: 'font-semibold mt-1 tabular-nums break-words',
     detail: PLAIN_DETAIL,
