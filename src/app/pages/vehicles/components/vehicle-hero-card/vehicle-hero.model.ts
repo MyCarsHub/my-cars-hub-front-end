@@ -1,27 +1,11 @@
 import type { SpecStripItem } from '../../../../components/core/spec-strip/spec-strip';
 import { formatBrl } from '../../../../pipes/brl.pipe';
-import { VEHICLE_FUEL_OPTIONS, Vehicle } from '../../../../types/vehicle.types';
+import {
+  VEHICLE_FUEL_OPTIONS,
+  VEHICLE_TRANSMISSION_OPTIONS,
+  Vehicle,
+} from '../../../../types/vehicle.types';
 import { pendenciaKm } from '../../vehicle-page.model';
-
-/** FEAT-0695 (V212): o câmbio do carro; `null` quando não foi informado. */
-export type VehicleTransmission = 'MANUAL' | 'AUTOMATIC' | 'CVT' | 'AUTOMATED';
-
-export const TRANSMISSION_LABEL: Record<VehicleTransmission, string> = {
-  MANUAL: 'Manual',
-  AUTOMATIC: 'Automático',
-  CVT: 'CVT',
-  AUTOMATED: 'Automatizado',
-};
-
-/**
- * O que o herói lê do veículo além do `Vehicle` de hoje: o câmbio (FEAT-0695) e o retrato
- * FIPE (V89). Opcionais porque resposta antiga não traz nenhum dos dois.
- */
-export type HeroVehicle = Vehicle & {
-  readonly transmission?: VehicleTransmission | null;
-  /** `price` em CENTAVOS; `null` quando o catálogo não tem o carro. */
-  readonly fipe?: { readonly price: number | null } | null;
-};
 
 /** Traçados Tabler (viewBox 24, traço 1.8) das pranchas VdCel e VdDesk. */
 const ICON = {
@@ -35,9 +19,10 @@ const ICON = {
  * A faixa do herói: KM, Combustível, Câmbio e FIPE. Vazio sai como traço (`app-spec-strip`).
  * A FIPE é o valor que o backend guardou, só formatado: a tela nunca calcula FIPE.
  */
-export function heroSpecs(v: HeroVehicle): readonly SpecStripItem[] {
+export function heroSpecs(v: Vehicle): readonly SpecStripItem[] {
   const fuel = VEHICLE_FUEL_OPTIONS.find((o) => o.value === v.fuel)?.label ?? null;
-  const transmission = v.transmission ? (TRANSMISSION_LABEL[v.transmission] ?? null) : null;
+  const transmission =
+    VEHICLE_TRANSMISSION_OPTIONS.find((o) => o.value === v.transmission)?.label ?? null;
   const fipe = v.fipe?.price;
   return [
     {

@@ -10,11 +10,11 @@ import { DocumentPreviewService } from '../../../../components/document-preview/
 import { ApiErrorService } from '../../../../services/api-error.service';
 import { ImageCompressionService } from '../../../../services/image-compression.service';
 import { VehiclesService } from '../../../../services/vehicles.service';
-import type { VehiclePhotoSource } from '../../../../types/vehicle.types';
+import type { Vehicle, VehiclePhotoSource } from '../../../../types/vehicle.types';
 import { VehicleHeroCard } from './vehicle-hero-card';
-import { HeroVehicle, heroSpecs } from './vehicle-hero.model';
+import { heroSpecs } from './vehicle-hero.model';
 
-const VEHICLE: HeroVehicle = {
+const VEHICLE: Vehicle = {
   id: 'veh-1',
   companyId: 'co-1',
   plate: 'RTA4B21',
@@ -41,7 +41,12 @@ const VEHICLE: HeroVehicle = {
   createdDate: '2026-03-02',
   modifyDate: null,
   transmission: 'AUTOMATIC',
-  fipe: { price: 7_140_000 },
+  fipe: {
+    code: '005340-6',
+    price: 7_140_000,
+    referenceMonth: '2026-12',
+    checkedAt: '2026-12-19T10:00:00',
+  },
 };
 
 /** `Intl` escreve o espaço do "R$" como NBSP; a conta aqui é do texto, não do espaço. */
@@ -81,8 +86,10 @@ describe('heroSpecs', () => {
   });
 
   it('FIPE só formata os centavos que vieram: catálogo sem o carro (price nulo) é traço', () => {
-    expect(heroSpecs({ ...VEHICLE, fipe: { price: null } })[3].value).toBeNull();
-    expect(plain(String(heroSpecs({ ...VEHICLE, fipe: { price: 1 } })[3].value))).toBe('R$ 0,01');
+    expect(heroSpecs({ ...VEHICLE, fipe: { ...VEHICLE.fipe!, price: null } })[3].value).toBeNull();
+    expect(
+      plain(String(heroSpecs({ ...VEHICLE, fipe: { ...VEHICLE.fipe!, price: 1 } })[3].value)),
+    ).toBe('R$ 0,01');
   });
 });
 
@@ -100,7 +107,7 @@ describe('heroSpecs', () => {
   `,
 })
 class Host {
-  readonly vehicle = signal<HeroVehicle>(VEHICLE);
+  readonly vehicle = signal<Vehicle>(VEHICLE);
   readonly sold = signal(false);
   readonly photo = signal<{ url: string; source: VehiclePhotoSource } | null>(null);
   readonly showPhoto = signal(false);

@@ -25,12 +25,12 @@ import {
 import { ApiErrorService } from '../../../../services/api-error.service';
 import { ImageCompressionService } from '../../../../services/image-compression.service';
 import { VehiclesService } from '../../../../services/vehicles.service';
-import { VehiclePhotoSource } from '../../../../types/vehicle.types';
+import { Vehicle, VehiclePhotoSource } from '../../../../types/vehicle.types';
 import { formatVehicleLabel } from '../../../../utils/display-format';
 import { vehicleStatusMeta } from '../../../../utils/status-maps';
 import { VehicleDetailPhoto } from '../vehicle-detail-photo/vehicle-detail-photo';
 import { VehicleIcon } from '../vehicle-icon/vehicle-icon';
-import { HeroVehicle, heroSpecs } from './vehicle-hero.model';
+import { heroSpecs } from './vehicle-hero.model';
 
 const CAMERA =
   'M5 7h1a2 2 0 0 0 2 -2a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2M9 13a3 3 0 1 0 6 0a3 3 0 0 0 -6 0';
@@ -145,7 +145,7 @@ export class VehicleHeroCard {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly vehicle = input.required<HeroVehicle>();
+  readonly vehicle = input.required<Vehicle>();
   readonly sold = input(false);
   /** A foto que o backend resolveu (anexo PHOTO ou frente da vistoria); `null` sem nenhuma. */
   readonly photo = input<{ url: string; source: VehiclePhotoSource } | null>(null);
