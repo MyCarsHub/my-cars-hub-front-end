@@ -1,11 +1,5 @@
-<!-- Com o carro aberto, título, placa e status ficam no herói: o cabeçalho vazio sai da tela. -->
-<style>
-  :host ::ng-deep app-default-page-layout[data-hero] > section > header h1,
-  :host ::ng-deep app-default-page-layout[data-hero] > section > header > div > p {
-    display: none;
-  }
-</style>
-<app-default-page-layout [title]="pageTitle()" [attr.data-hero]="vehicle() ? '' : null">
+<!-- Com o carro aberto, título, placa e status ficam no herói: o cabeçalho fica sem título. -->
+<app-default-page-layout [title]="pageTitle()">
   <a
     pageBack
     routerLink="/veiculos"
@@ -231,13 +225,12 @@
         >
           <div class="order-2 min-w-0 enter-up" style="--stagger-i: 3">
             <!-- A foto enviada pelo herói muda a chave: o card relê os anexos e avisa a página. -->
-            @for (key of [docsKey()]; track key) {
-              <app-vehicle-documents-card
-                variant="rows"
-                [vehicleId]="v.id"
-                (documentsChange)="onDocumentsChange($event)"
-              />
-            }
+            <app-vehicle-documents-card
+              variant="rows"
+              [vehicleId]="v.id"
+              [reloadKey]="docsKey()"
+              (documentsChange)="onDocumentsChange($event)"
+            />
           </div>
           <div class="order-6 min-w-0 enter-up" style="--stagger-i: 4">
             <app-vehicle-actions-group

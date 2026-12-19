@@ -15,11 +15,13 @@ import { PlateChip } from '../../../../components/core/plate-chip/plate-chip';
 import { SpecStrip } from '../../../../components/core/spec-strip/spec-strip';
 import { StatusChip } from '../../../../components/core/status-chip/status-chip';
 import {
-  MAX_PHOTO_BYTES,
   MAX_PHOTO_LABEL,
   PHOTO_ACCEPT,
-  isAllowedPhotoFile,
 } from '../../../../components/documents/document-file-rules';
+import {
+  checkVehiclePhotoSize,
+  vehiclePhotoFormatError,
+} from '../../../../components/vehicles/vehicle-photo-field/prepare-vehicle-photo';
 import { ApiErrorService } from '../../../../services/api-error.service';
 import { ImageCompressionService } from '../../../../services/image-compression.service';
 import { VehiclesService } from '../../../../services/vehicles.service';
@@ -187,21 +189,23 @@ export class VehicleHeroCard {
     // Zera antes de qualquer retorno: escolher o mesmo arquivo de novo precisa disparar `change`.
     target.value = '';
     if (!file || this.uploading() || !this.canUpload()) return;
-    if (!isAllowedPhotoFile(file)) {
-      this.uploadError.set('A foto precisa ser JPG, PNG ou WebP.');
+    const formatError = vehiclePhotoFormatError(file);
+    if (formatError) {
+      this.uploadError.set(formatError);
       return;
     }
     this.uploadError.set(null);
     this.uploading.set(true);
-    const prepared = await this.compression.compress(file);
+    // O mesmo preparo do campo do formulário (compressão e teto), num lugar só.
+    const prepared = checkVehiclePhotoSize(await this.compression.compress(file));
     if (this.destroyed) return;
-    if (prepared.size > MAX_PHOTO_BYTES) {
+    if (!prepared.ok) {
       this.uploading.set(false);
-      this.uploadError.set(`A foto passa de ${MAX_PHOTO_LABEL}. Escolha uma com menos resolução.`);
+      this.uploadError.set(prepared.error);
       return;
     }
     this.vehicles
-      .uploadDocument(this.vehicle().id, 'PHOTO', prepared)
+      .uploadDocument(this.vehicle().id, 'PHOTO', prepared.file)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {

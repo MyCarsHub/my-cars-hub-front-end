@@ -33,16 +33,22 @@
             <ng-content select="[pageBack]"></ng-content>
             <!-- `flex-wrap`: o chip de situacao fica ao lado do titulo e desce para a linha de baixo quando nao cabe. -->
             <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-fg break-words min-w-0">
-                    {{ title }}
-                </h1>
+                <!-- Sem titulo, sem h1: a pagina que leva o titulo num cartao (detalhe do veiculo) nao deixa um h1 vazio. -->
+                @if (title) {
+                    <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-fg break-words min-w-0">
+                        {{ title }}
+                    </h1>
+                }
                 <!-- Slot opcional AO LADO do titulo (ex.: chip de situacao). -->
                 <ng-content select="[pageBadge]"></ng-content>
             </div>
             <!-- neutral-600: o canvas é bg-canvas (#F0F0F0) e neutral-500 dá 4,16:1 — reprova AA. -->
-            <p class="text-base sm:text-lg text-fg-muted mt-1.5">
-                {{ description }}
-            </p>
+            <!-- Com titulo a linha fica sempre (o respiro de mt-1.5 que as telas sem descricao ja tem). -->
+            @if (title || description) {
+                <p class="text-base sm:text-lg text-fg-muted mt-1.5">
+                    {{ description }}
+                </p>
+            }
             <!-- Slot opcional EMBAIXO da descricao (ex.: origem da empresa no admin). Vazio não ocupa nada. -->
             <ng-content select="[pageSubtitle]"></ng-content>
         </div>

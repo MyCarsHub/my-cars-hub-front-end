@@ -1,7 +1,9 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { MAX_PHOTO_BYTES } from '../../../../components/documents/document-file-rules';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DocumentPreviewService } from '../../../../components/document-preview/document-preview.service';
@@ -107,17 +109,16 @@ class Host {
 
 describe('VehicleHeroCard', () => {
   let uploadDocument: ReturnType<typeof vi.fn>;
+  let compress: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     uploadDocument = vi.fn(() => of({ id: 'doc-1' }));
+    compress = vi.fn((f: File) => Promise.resolve(f));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         { provide: VehiclesService, useValue: { uploadDocument } },
-        {
-          provide: ImageCompressionService,
-          useValue: { compress: (f: File) => Promise.resolve(f) },
-        },
+        { provide: ImageCompressionService, useValue: { compress } },
         { provide: DocumentPreviewService, useValue: { open: vi.fn() } },
         { provide: ApiErrorService, useValue: { messageFor: (_: unknown, f: string) => f } },
       ],
@@ -190,6 +191,43 @@ describe('VehicleHeroCard', () => {
 
     expect(uploadDocument).toHaveBeenCalledWith('veh-1', 'PHOTO', file);
     expect(fixture.componentInstance.added).toBe(1);
+  });
+
+  async function pick(
+    fixture: { whenStable(): Promise<unknown>; detectChanges(): void },
+    root: HTMLElement,
+  ): Promise<File> {
+    const input = root.querySelector<HTMLInputElement>('[data-photo-input]')!;
+    const file = new File(['x'], 'carro.jpg', { type: 'image/jpeg' });
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return file;
+  }
+
+  it('o servidor recusa: a mensagem fica no cartão, a área volta a aceitar e a página não é avisada', async () => {
+    uploadDocument.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    const { fixture, root, upload } = render();
+    await pick(fixture, root);
+
+    expect(uploadDocument).toHaveBeenCalledTimes(1);
+    expect(root.querySelector('app-alert-banner')?.textContent).toContain(
+      'Não foi possível enviar a foto.',
+    );
+    expect(upload()?.disabled).toBe(false);
+    expect(fixture.componentInstance.added).toBe(0);
+  });
+
+  it('acima do teto depois de comprimir: recusa na tela com o tamanho, sem ir ao servidor', async () => {
+    compress.mockResolvedValue({ size: MAX_PHOTO_BYTES + 1, name: 'grande.jpg' } as File);
+    const { fixture, root, upload } = render();
+    await pick(fixture, root);
+
+    expect(compress).toHaveBeenCalledTimes(1);
+    expect(uploadDocument).not.toHaveBeenCalled();
+    expect(root.querySelector('app-alert-banner')?.textContent).toContain('e o limite é 10MB');
+    expect(upload()?.disabled).toBe(false);
   });
 
   it('PDF é recusado na tela, sem ir ao servidor', async () => {

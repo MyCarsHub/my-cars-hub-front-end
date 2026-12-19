@@ -1208,8 +1208,9 @@ describe('VehicleDetail, página única', () => {
     expect(text(card)).toContain('Prata · 2023/2024');
     expect(text(card.querySelector('app-plate-chip'))).toBe('RTA-4B21');
     expect(card.querySelector('[data-vehicle-status]')).not.toBeNull();
-    expect(host().querySelector('app-default-page-layout')?.hasAttribute('data-hero')).toBe(true);
-    expect(text(host().querySelector('header h1'))).toBe('');
+    // O cabeçalho do layout fica sem h1: o único h1 é o do herói.
+    expect(host().querySelector('header h1')).toBeNull();
+    expect(host().querySelectorAll('h1')).toHaveLength(1);
     expect(text()).not.toContain('Gerência do veículo');
     expect(host().querySelector('[data-vehicle-status]')?.textContent).toContain('Alugado');
   });

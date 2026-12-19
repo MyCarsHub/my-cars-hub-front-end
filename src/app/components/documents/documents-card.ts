@@ -304,7 +304,7 @@ export class DocumentsCard implements OnInit, OnDestroy {
    * derrubou uma view aqui. E o caminho de ERRO também zera a lista: sem isso
    * uma recarga que falha deixaria na tela os arquivos da carga anterior.
    */
-  private load(): void {
+  load(): void {
     this.loading.set(true);
     this.ops()
       .list()

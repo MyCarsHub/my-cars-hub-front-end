@@ -27,23 +27,25 @@ function display(value: SpecStripItem['value']): string | null {
 /**
  * Faixa de dados do herói (KM, Combustível, Câmbio, FIPE): ícone, valor e nome, lado a lado.
  * Em `dl`, com `dt` antes de `dd` no DOM; a ordem visual (ícone, valor, nome) vem do
- * `flex-col-reverse`. As colunas têm largura mínima: no celular de 360px cabem quatro, e o
- * que não cabe desce para a linha de baixo em vez de cortar o valor.
+ * `flex-col-reverse`. O valor nunca é cortado: em largura estreita (o cartão do herói no
+ * celular e na coluna do computador) a faixa vira duas colunas, para o dinheiro inteiro da
+ * FIPE caber ("R$ 71.400,00"); a partir de 24rem de cartão, quatro. A largura é a do
+ * próprio componente (`@container`), não a da tela.
  */
 @Component({
   selector: 'app-spec-strip',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block min-w-0' },
+  host: { class: '@container block min-w-0' },
   template: `
     <dl
-      class="m-0 grid grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] gap-x-1 gap-y-3"
+      class="m-0 grid grid-cols-2 @min-[24rem]:grid-cols-4 gap-x-1 gap-y-3"
       [attr.aria-label]="ariaLabel()"
     >
       @for (cell of cells(); track $index) {
         <div class="flex min-w-0 flex-col-reverse items-center gap-1 text-center" data-spec>
           <dt class="text-xs text-fg-subtle">{{ cell.label }}</dt>
           <dd
-            class="m-0 max-w-full truncate text-sm font-semibold tabular-nums"
+            class="m-0 max-w-full text-sm font-semibold tabular-nums [overflow-wrap:anywhere]"
             [class.text-fg]="!cell.empty"
             [class.text-fg-subtle]="cell.empty"
             [attr.aria-label]="cell.empty ? 'Não informado' : null"
