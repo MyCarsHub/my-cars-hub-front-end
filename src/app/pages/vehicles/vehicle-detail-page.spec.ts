@@ -1442,6 +1442,18 @@ describe('VehicleDetail, página única', () => {
       expect(urls.some((url) => url.includes('/anotacoes'))).toBe(false);
     });
 
+    it('celular: escolher um item e sair da página no meio da saída da folha não dá NG0953', async () => {
+      const logged = [vi.spyOn(console, 'warn'), vi.spyOn(console, 'error')];
+      await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
+      menuItem('Excluir', 'mobile')!.click();
+      fixture.detectChanges();
+      fixture.destroy();
+      await new Promise((resolve) => setTimeout(resolve, 260));
+      const messages = logged.flatMap((spy) => spy.mock.calls.map((call) => String(call[0])));
+      expect(messages.some((m) => m.includes('NG0953'))).toBe(false);
+      logged.forEach((spy) => spy.mockRestore());
+    });
+
     it('Vender abre o diálogo de venda', async () => {
       await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
       menuItem('Vender')!.click();
