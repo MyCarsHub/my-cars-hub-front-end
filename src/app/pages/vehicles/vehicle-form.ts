@@ -284,6 +284,10 @@ export class VehicleForm implements OnInit {
   /** FEAT-0697: retrato FIPE (só leitura) e câmbio gravado, que o PUT não apaga. */
   protected readonly fipeSnapshot = signal<VehicleFipe | null>(null);
   protected readonly storedTransmission = signal(false);
+  /** Bloco FIPE só na edição e só com algo a mostrar: catálogo ligado ou retrato gravado. */
+  protected readonly fipeBlockVehicleId = computed(() =>
+    this.lookups.fipeCatalog || this.fipeSnapshot() !== null ? this.editingId() : null,
+  );
   /** Marca, modelo e ano do catálogo nesta tela: a primeira consulta FIPE precisa deles. */
   protected readonly fipeCoordinates = computed(() => {
     const [brandCode, modelCode, yearCode] = [this.fipeBrandCode(), this.fipeModelCode(), this.fipeYearCode()];

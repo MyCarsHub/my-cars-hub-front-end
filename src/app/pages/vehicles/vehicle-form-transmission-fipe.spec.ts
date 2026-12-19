@@ -11,48 +11,87 @@ import { NotificationService } from '../../services/notification.service';
 import { VehicleIpvaService } from '../../services/vehicle-ipva.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { VehicleForm } from './vehicle-form';
+import { VEHICLE_LOOKUPS } from './vehicle-lookups.flags';
 
 /**
  * FEAT-0697: câmbio no cadastro e na edição (FEAT-0695) e o valor FIPE SOMENTE LEITURA
  * (FEAT-0085) com "Atualizar FIPE" só na edição.
  */
 describe('VehicleForm — câmbio e valor FIPE (FEAT-0697)', () => {
-  const FIPE = { code: '004001-0', price: 9876543, referenceMonth: 'dezembro de 2026', checkedAt: '2026-12-18T09:30:00' };
+  const FIPE = {
+    code: '004001-0',
+    price: 9876543,
+    referenceMonth: 'dezembro de 2026',
+    checkedAt: '2026-12-18T09:30:00',
+  };
 
   function vehicle(extra: Record<string, unknown> = {}): Record<string, unknown> {
     return {
-      id: 'veh-1', plate: 'RDC4A21', type: 'CAR', brand: 'Chevrolet', model: 'Onix 1.0',
-      yearManufacture: 2022, yearModel: 2022, chassis: null, hodometer: 1000,
-      licensingExpiration: null, renavam: null, color: null, purchaseDate: null, purchasePrice: null,
-      ipvaAmount: null, ipvaDueDate: null, ipvaStatus: null, fuel: null, activeFinancing: null,
-      sale: null, transmission: null, fipe: null, ...extra,
+      id: 'veh-1',
+      plate: 'RDC4A21',
+      type: 'CAR',
+      brand: 'Chevrolet',
+      model: 'Onix 1.0',
+      yearManufacture: 2022,
+      yearModel: 2022,
+      chassis: null,
+      hodometer: 1000,
+      licensingExpiration: null,
+      renavam: null,
+      color: null,
+      purchaseDate: null,
+      purchasePrice: null,
+      ipvaAmount: null,
+      ipvaDueDate: null,
+      ipvaStatus: null,
+      fuel: null,
+      activeFinancing: null,
+      sale: null,
+      transmission: null,
+      fipe: null,
+      ...extra,
     };
   }
 
   afterEach(() => TestBed.resetTestingModule());
 
-  async function setup(routeId: string | null, stored: Record<string, unknown> = vehicle()) {
+  async function setup(
+    routeId: string | null,
+    stored: Record<string, unknown> = vehicle(),
+    fipeCatalog = false,
+  ) {
     const update = vi.fn().mockReturnValue(of(stored));
     const create = vi.fn().mockReturnValue(of({ ...stored, id: 'veh-novo' }));
-    const refreshFipe = vi.fn().mockReturnValue(of({ ...stored, fipe: { ...FIPE, price: 10000000 } }));
+    const refreshFipe = vi
+      .fn()
+      .mockReturnValue(of({ ...stored, fipe: { ...FIPE, price: 10000000 } }));
     await TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
         provideRouter([{ path: '**', children: [] }]),
         ApiErrorService,
+        { provide: VEHICLE_LOOKUPS, useValue: { fipeCatalog, plateLookup: false } },
         {
           provide: VehiclesService,
           useValue: {
             getOne: vi.fn().mockReturnValue(of(stored)),
-            update, create, refreshFipe,
+            update,
+            create,
+            refreshFipe,
             createFinancing: vi.fn(),
             listDocuments: vi.fn().mockReturnValue(of([])),
             plateLookupUnavailable: signal(false),
           },
         },
         { provide: InsurancesService, useValue: { create: vi.fn() } },
-        { provide: VehicleIpvaService, useValue: { listYears: () => of([]), add: vi.fn(), update: vi.fn(), remove: vi.fn() } },
-        { provide: FipeService, useValue: { brands: () => of([]), models: () => of([]), years: () => of([]) } },
+        {
+          provide: VehicleIpvaService,
+          useValue: { listYears: () => of([]), add: vi.fn(), update: vi.fn(), remove: vi.fn() },
+        },
+        {
+          provide: FipeService,
+          useValue: { brands: () => of([]), models: () => of([]), years: () => of([]) },
+        },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -62,7 +101,10 @@ describe('VehicleForm — câmbio e valor FIPE (FEAT-0697)', () => {
             },
           },
         },
-        { provide: NotificationService, useValue: { error: vi.fn(), warning: vi.fn(), info: vi.fn(), success: vi.fn() } },
+        {
+          provide: NotificationService,
+          useValue: { error: vi.fn(), warning: vi.fn(), info: vi.fn(), success: vi.fn() },
+        },
       ],
     }).compileComponents();
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -79,22 +121,36 @@ describe('VehicleForm — câmbio e valor FIPE (FEAT-0697)', () => {
     return { fixture, el, cmp, update, create, refreshFipe };
   }
 
-  const transmissionSelect = (el: HTMLElement) => el.querySelector('#veiculo-transmission') as HTMLSelectElement;
+  const transmissionSelect = (el: HTMLElement) =>
+    el.querySelector('#veiculo-transmission') as HTMLSelectElement;
 
   it('shows the four pt-BR options after "Não informado", in a 16px select at least 48px tall', async () => {
     const { el } = await setup(null);
     const select = transmissionSelect(el);
     expect(Array.from(select.options).map((o) => o.textContent?.trim())).toEqual([
-      'Não informado', 'Manual', 'Automático', 'CVT', 'Automatizado',
+      'Não informado',
+      'Manual',
+      'Automático',
+      'CVT',
+      'Automatizado',
     ]);
     expect(select.className).toContain('text-base');
     expect(select.className).toContain('min-h-12');
-    expect(select.closest('app-form-field')?.querySelector('label')?.textContent).toContain('Câmbio');
+    expect(select.closest('app-form-field')?.querySelector('label')?.textContent).toContain(
+      'Câmbio',
+    );
   });
 
   it('create: the chosen câmbio goes in the payload; empty goes as null', async () => {
     const { fixture, el, cmp, create } = await setup(null);
-    cmp.form.patchValue({ plate: 'ABC1D23', brand: 'Fiat', model: 'Mobi', yearManufacture: 2022, yearModel: 2022, hodometer: '1.000' });
+    cmp.form.patchValue({
+      plate: 'ABC1D23',
+      brand: 'Fiat',
+      model: 'Mobi',
+      yearManufacture: 2022,
+      yearModel: 2022,
+      hodometer: '1.000',
+    });
     const select = transmissionSelect(el);
     select.value = 'AUTOMATIC';
     select.dispatchEvent(new Event('change'));
@@ -106,7 +162,14 @@ describe('VehicleForm — câmbio e valor FIPE (FEAT-0697)', () => {
 
   it('create without câmbio sends null, and there is no FIPE block before the vehicle exists', async () => {
     const { el, cmp, create } = await setup(null);
-    cmp.form.patchValue({ plate: 'ABC1D23', brand: 'Fiat', model: 'Mobi', yearManufacture: 2022, yearModel: 2022, hodometer: '1.000' });
+    cmp.form.patchValue({
+      plate: 'ABC1D23',
+      brand: 'Fiat',
+      model: 'Mobi',
+      yearManufacture: 2022,
+      yearModel: 2022,
+      hodometer: '1.000',
+    });
     cmp.submit();
     expect(create.mock.calls[0][0].transmission).toBeNull();
     expect(el.querySelector('[data-fipe-value]')).toBeNull();
@@ -148,5 +211,17 @@ describe('VehicleForm — câmbio e valor FIPE (FEAT-0697)', () => {
     fixture.detectChanges();
     expect(refreshFipe).toHaveBeenCalledWith('veh-1', null);
     expect(el.querySelector('[data-fipe-price]')?.textContent?.trim()).toBe('R$\u00a0100.000,00');
+  });
+
+  it('prod flag off (fipeCatalog=false) and no stored snapshot: no FIPE block, no dead action', async () => {
+    const { el } = await setup('veh-1', vehicle(), false);
+    expect(el.querySelector('[data-fipe-value]')).toBeNull();
+    expect(el.querySelector('[data-fipe-refresh]')).toBeNull();
+  });
+
+  it('catalogue on and no snapshot: the block shows, the action waits for brand, model and year', async () => {
+    const { el } = await setup('veh-1', vehicle(), true);
+    expect(el.querySelector('[data-fipe-value]')).not.toBeNull();
+    expect((el.querySelector('[data-fipe-refresh]') as HTMLButtonElement).disabled).toBe(true);
   });
 });

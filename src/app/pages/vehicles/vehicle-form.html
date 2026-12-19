@@ -148,8 +148,8 @@
               formControlName="color"
               placeholder="Ex: Prata"
               list="veiculo-color-options"
-              class="w-full bg-surface-muted border border-edge-field rounded-xl px-4 py-3 text-fg-body
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
+              class="w-full min-h-12 rounded-xl bg-surface-muted px-4 text-base text-fg-body
+                     focus:outline-none focus:ring-2 focus:ring-primary-600 transition-colors" />
             <datalist id="veiculo-color-options">
               <option value="Branco"></option>
               <option value="Preto"></option>
@@ -612,7 +612,7 @@
               Valor pago pelo veículo. Entra no resultado da Gerência como custo de aquisição.
             </p>
           </div>
-          @if (editingId(); as vehicleId) {
+          @if (fipeBlockVehicleId(); as vehicleId) {
             <app-vehicle-fipe-value class="md:col-span-3" [vehicleId]="vehicleId" [fipe]="fipeSnapshot()"
               [coordinates]="fipeCoordinates()" [readOnly]="sold()" (refreshed)="fipeSnapshot.set($event)" />
           }
