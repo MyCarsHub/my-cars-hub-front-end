@@ -33,7 +33,8 @@ import { VehicleMoneyHero } from './components/vehicle-money-hero/vehicle-money-
 import { VehiclePendencias } from './components/vehicle-pendencias/vehicle-pendencias';
 import { VehicleRentalHero } from './components/vehicle-rental-hero/vehicle-rental-hero';
 import { VehicleDocumentsCard } from './vehicle-documents-card';
-import { VehicleDetailPhoto } from './components/vehicle-detail-photo/vehicle-detail-photo';
+import { VehicleHeroCard } from './components/vehicle-hero-card/vehicle-hero-card';
+import { VehicleAttention } from './components/vehicle-attention/vehicle-attention';
 import { DocumentLike } from '../../components/documents/documents-card';
 import {
   SellVehicleDialog,
@@ -66,8 +67,13 @@ import {
   rentedHero,
   sinistroHero,
 } from './vehicle-page.model';
-import { formatSaleDate, saleReleasesSlotNote, soldLockReason as soldLockReasonFor } from './vehicle-sale-copy';
-import { formatPlate, formatVehicleLabel } from '../../utils/display-format';
+import {
+  formatSaleDate,
+  saleReleasesSlotNote,
+  soldLockReason as soldLockReasonFor,
+  todayAsInputDate,
+} from './vehicle-sale-copy';
+import { formatPlate } from '../../utils/display-format';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-next-step';
@@ -103,7 +109,8 @@ export function ipvaYearFromQuery(value: string | null): number | null {
     StatusChip,
     VehicleActionsGroup,
     VehicleDocumentsCard,
-    VehicleDetailPhoto,
+    VehicleHeroCard,
+    VehicleAttention,
     VehicleHistoryGroup,
     VehicleIcon,
     VehicleIpva,
@@ -162,16 +169,8 @@ export class VehicleDetail implements OnInit {
   /** O registro aberto em Sinistros, só lido com o carro em SINISTRO. */
   private readonly sinistroRecord = signal<SinistroRecord | null>(null);
 
-  protected readonly pageTitle = computed(() => {
-    const v = this.vehicle();
-    return v ? this.formatPlate(v.plate) : 'Veículo';
-  });
-
-  protected readonly pageDescription = computed(() => {
-    const v = this.vehicle();
-    if (!v) return '';
-    return [formatVehicleLabel(v.brand, v.model), v.yearModel, v.color].filter(Boolean).join(' · ');
-  });
+  /** Com o carro aberto, o `h1` mora no herói (VdCel); o cabeçalho só fala enquanto carrega ou falha. */
+  protected readonly pageTitle = computed(() => (this.vehicle() ? '' : 'Veículo'));
 
   /** O número do segmento é o tamanho da lista, nunca o `openCount` do resumo. */
   protected readonly tabOptions = computed<readonly SegmentedTabsOption<VehicleTab>[]>(() => {
@@ -220,13 +219,13 @@ export class VehicleDetail implements OnInit {
   /** O anexo PHOTO conhecido; `undefined` até a primeira lista do card. */
   private photoDocumentId: string | null | undefined = undefined;
   private photoRefresh: Subscription | null = null;
+  /** Muda quando o herói grava a foto: remonta o card de documentos, que relê os anexos. */
+  protected readonly docsKey = signal(0);
 
   protected readonly typeLabel = computed(() => {
     const t = this.vehicle()?.type;
     return t ? TYPE_LABEL[t] : '—';
   });
-
-  protected readonly statusInfo = computed(() => vehicleStatusMeta(this.vehicle()?.status));
 
   // ---- Venda (FEAT-0072) ------------------------------------------------
 
@@ -705,15 +704,3 @@ export class VehicleDetail implements OnInit {
   }
 }
 
-/**
- * Hoje no fuso LOCAL, em `yyyy-MM-dd` (formato do `input[type=date]`).
- *
- * `toISOString()` converte para UTC e, à noite no Brasil, devolveria o dia
- * SEGUINTE — o teto de "não pode ser no futuro" passaria a aceitar amanhã.
- * Mesma cautela do `nowAsInputDateTime` do formulário de sinistro.
- */
-function todayAsInputDate(): string {
-  const d = new Date();
-  const pad = (n: number): string => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}

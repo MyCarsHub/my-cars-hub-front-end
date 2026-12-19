@@ -1,0 +1,115 @@
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import type { VehiclePendencia } from '../../../../types/vehicle-pendencia.types';
+import { VehicleAttention } from './vehicle-attention';
+
+const pendencia = (id: string, over: Partial<VehiclePendencia> = {}): VehiclePendencia => ({
+  type: 'FINE',
+  id,
+  targetId: `t-${id}`,
+  description: 'Excesso de velocidade',
+  dueDate: '2026-10-24',
+  amountCents: 19_523,
+  daysUntilDue: -6,
+  urgency: 'OVERDUE',
+  dueHodometer: null,
+  ...over,
+});
+
+@Component({
+  imports: [VehicleAttention],
+  template: `
+    <app-vehicle-attention
+      vehicleId="veh-1"
+      [items]="items()"
+      [loaded]="loaded()"
+      [error]="error()"
+      (retry)="retries = retries + 1"
+    />
+  `,
+})
+class Host {
+  readonly items = signal<readonly VehiclePendencia[]>([]);
+  readonly loaded = signal(true);
+  readonly error = signal(false);
+  retries = 0;
+}
+
+describe('VehicleAttention', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([])] }));
+
+  function render(init: (h: Host) => void = () => undefined) {
+    const fixture = TestBed.createComponent(Host);
+    init(fixture.componentInstance);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const rows = () => [...root.querySelectorAll<HTMLAnchorElement>('[data-attention-row]')];
+    return { fixture, root, rows, all: () => root.querySelector('[data-attention-all]') };
+  }
+
+  it('no máximo 3 linhas; "Ver tudo" conta todas e leva à Gerência', () => {
+    const { rows, all } = render((h) =>
+      h.items.set(['a', 'b', 'c', 'd', 'e'].map((id) => pendencia(id))),
+    );
+    expect(rows()).toHaveLength(3);
+    expect(all()?.textContent?.trim()).toBe('Ver tudo · 5');
+    expect(all()?.getAttribute('href')).toBe('/veiculos/veh-1?aba=gerencia');
+  });
+
+  it('com 3 ou menos não há "Ver tudo"', () => {
+    const { rows, all } = render((h) => h.items.set(['a', 'b', 'c'].map((id) => pendencia(id))));
+    expect(rows()).toHaveLength(3);
+    expect(all()).toBeNull();
+  });
+
+  it('linha curta: nome, chip e valor, e leva a onde se resolve', () => {
+    const { rows } = render((h) => h.items.set([pendencia('a')]));
+    const row = rows()[0];
+    expect(row.querySelector('b')?.textContent?.trim()).toBe('Multa');
+    expect(row.querySelector('app-status-chip')?.textContent?.trim()).toBe('Atrasada há 6 dias');
+    expect(row.textContent?.replace(/\s/g, ' ')).toContain('R$ 195,23');
+    expect(row.getAttribute('href')).toBe('/multas/t-a');
+  });
+
+  it('sem valor, mostra a data; vencer depois (LATER) e sem data não pedem atenção', () => {
+    const { rows } = render((h) =>
+      h.items.set([
+        pendencia('lic', {
+          type: 'LICENSING',
+          amountCents: null,
+          dueDate: '2026-12-31',
+          daysUntilDue: 12,
+          urgency: 'DUE_SOON',
+        }),
+        pendencia('later', { urgency: 'LATER', daysUntilDue: 60 }),
+        pendencia('nodate', { urgency: 'NO_DATE', dueDate: null, daysUntilDue: null }),
+      ]),
+    );
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0].textContent).toContain('Licenciamento');
+    expect(rows()[0].textContent).toContain('31/12');
+  });
+
+  it('nada urgente diz "Nada a resolver", em dia', () => {
+    const { root, rows } = render();
+    expect(rows()).toHaveLength(0);
+    expect(root.querySelector('[data-attention-empty]')?.textContent).toContain('Nada a resolver');
+  });
+
+  it('a falha aparece no lugar, nunca como "em dia", e tentar de novo avisa a página', () => {
+    const { fixture, root } = render((h) => h.error.set(true));
+    expect(root.querySelector('[data-attention-empty]')).toBeNull();
+    expect(root.textContent).toContain('Não foi possível ler as pendências deste carro.');
+    root.querySelector<HTMLButtonElement>('[data-pendencias-failed] button')!.click();
+    expect(fixture.componentInstance.retries).toBe(1);
+  });
+
+  it('carregando mostra o esqueleto, sem dizer que está em dia', () => {
+    const { root } = render((h) => h.loaded.set(false));
+    expect(root.querySelector('[role="status"]')).not.toBeNull();
+    expect(root.querySelector('[data-attention-empty]')).toBeNull();
+  });
+});

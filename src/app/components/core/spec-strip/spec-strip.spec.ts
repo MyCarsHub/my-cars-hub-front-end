@@ -64,10 +64,22 @@ describe('SpecStrip', () => {
     expect(cells()[1].querySelector('svg')).toBeNull();
   });
 
-  it('as colunas quebram linha no celular em vez de cortar (largura mínima no grid)', () => {
+  it('estreita vira duas colunas e larga quatro, medidas no próprio componente', () => {
     const { root } = render();
-    expect(root.querySelector('dl')?.className).toContain(
-      'grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))]',
-    );
+    expect(root.querySelector('app-spec-strip')?.className).toContain('@container');
+    const grid = root.querySelector('dl')?.className ?? '';
+    expect(grid).toContain('grid-cols-2');
+    expect(grid).toContain('@min-[24rem]:grid-cols-4');
+  });
+
+  it('o valor nunca é cortado com reticências: quebra a linha (FIPE inteira em 360px)', () => {
+    const { fixture, cells } = render();
+    fixture.componentInstance.items.set([{ label: 'FIPE', value: 'R$ 171.400,00' }]);
+    fixture.detectChanges();
+    const dd = cells()[0].querySelector('dd')!;
+    expect(dd.textContent?.trim()).toBe('R$ 171.400,00');
+    expect(dd.className).not.toContain('truncate');
+    expect(dd.className).not.toContain('text-ellipsis');
+    expect(dd.className).toContain('[overflow-wrap:anywhere]');
   });
 });

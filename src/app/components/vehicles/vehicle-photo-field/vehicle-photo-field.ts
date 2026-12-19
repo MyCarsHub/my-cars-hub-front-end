@@ -11,14 +11,9 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import {
-  MAX_PHOTO_BYTES,
-  MAX_PHOTO_LABEL,
-  PHOTO_ACCEPT,
-  formatDocumentSize,
-  isAllowedPhotoFile,
-} from '../../documents/document-file-rules';
+import { MAX_PHOTO_LABEL, PHOTO_ACCEPT } from '../../documents/document-file-rules';
 import { ImageCompressionService } from '../../../services/image-compression.service';
+import { checkVehiclePhotoSize, vehiclePhotoFormatError } from './prepare-vehicle-photo';
 
 /**
  * Campo «Foto do veículo» do formulário (cadastro e edição) — OPCIONAL.
@@ -113,30 +108,22 @@ export class VehiclePhotoField {
     // de novo depois de uma recusa não dispara `change`.
     target.value = '';
     if (!file) return;
-    if (!isAllowedPhotoFile(file)) {
-      this.rejection.set(
-        'A foto precisa ser JPG, PNG ou WebP. Foto HEIC do iPhone: ' +
-          'tire de novo em "Mais compatível" ou exporte como JPG.',
-      );
+    const formatError = vehiclePhotoFormatError(file);
+    if (formatError) {
+      this.rejection.set(formatError);
       return;
     }
 
     this.rejection.set(null);
     this.setPreparing(true);
-    // Nunca lança: sem conseguir decodificar, devolve o original, e é o teto
-    // abaixo que decide. Por isso o tamanho só é lido DEPOIS de comprimir.
-    const prepared = await this.compression.compress(file);
+    const prepared = checkVehiclePhotoSize(await this.compression.compress(file));
     if (this.destroyed) return;
     this.setPreparing(false);
-
-    if (prepared.size > MAX_PHOTO_BYTES) {
-      this.rejection.set(
-        `A foto tem ${formatDocumentSize(prepared.size)} e o limite é ${MAX_PHOTO_LABEL}. ` +
-          'Escolha uma foto com menos resolução.',
-      );
+    if (!prepared.ok) {
+      this.rejection.set(prepared.error);
       return;
     }
-    this.filePicked.emit(prepared);
+    this.filePicked.emit(prepared.file);
   }
 
   protected remove(): void {

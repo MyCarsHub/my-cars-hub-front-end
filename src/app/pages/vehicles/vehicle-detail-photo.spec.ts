@@ -386,6 +386,30 @@ describe('VehicleDetail — foto do veículo', () => {
     expect(photoImg()?.getAttribute('src')).toBe('https://cdn.test/nova.jpg');
   });
 
+  it('foto enviada pelo herói: o card de documentos relê os anexos e o quadro mostra a nova', async () => {
+    getOne.mockReturnValue(of(withPhoto(null)));
+    listDocuments.mockReturnValue(of([]));
+    await setup();
+    expect(listDocuments).toHaveBeenCalledTimes(1);
+    getOne.mockReturnValue(of(withPhoto('https://cdn.test/nova.jpg')));
+    listDocuments.mockReturnValue(of([doc('nova', 'PHOTO')]));
+
+    const input = host().querySelector<HTMLInputElement>('[data-photo-input]')!;
+    Object.defineProperty(input, 'files', {
+      value: [new File(['x'], 'carro.jpg', { type: 'image/jpeg' })],
+      configurable: true,
+    });
+    input.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(uploadDocument).toHaveBeenCalledWith(VEHICLE_ID, 'PHOTO', expect.any(File));
+    expect(listDocuments).toHaveBeenCalledTimes(2);
+    expect(photoImg()?.getAttribute('src')).toBe('https://cdn.test/nova.jpg');
+  });
+
   it('foto que falhou volta a aparecer quando o anexo muda', async () => {
     await setup();
     photoImg()?.dispatchEvent(new Event('error'));

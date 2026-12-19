@@ -1,4 +1,5 @@
-<app-default-page-layout [title]="pageTitle()" [description]="pageDescription()">
+<!-- Com o carro aberto, título, placa e status ficam no herói: o cabeçalho fica sem título. -->
+<app-default-page-layout [title]="pageTitle()">
   <a
     pageBack
     routerLink="/veiculos"
@@ -13,14 +14,6 @@
     </svg>
     Veículos
   </a>
-  <span pageBadge class="inline-flex items-center gap-2">
-    @if (vehicle()) {
-      <app-status-chip [colorClass]="statusInfo().chip">{{ statusInfo().label }}</app-status-chip>
-      @if (sold()) {
-        <app-status-chip colorClass="bg-neutral-800 dark:bg-neutral-700 text-white">Vendido</app-status-chip>
-      }
-    }
-  </span>
 
   <div
     pageActions
@@ -91,21 +84,22 @@
       aria-labelledby="vehicle-tab-veiculo"
       [hidden]="tab() !== 'veiculo'"
     >
-      @if (pendenciasError()) {
-        <!-- A falha aparece na aba de abertura: sem isto ela seria igual a zero pendências. -->
-        <div class="mb-4" data-pendencias-failed>
-          <app-alert-banner variant="error">
-            Não foi possível ler as pendências deste carro.
-            <button type="button" (click)="retryPendencias()" class="ml-2 underline font-semibold min-h-11 cursor-pointer">
-              Tentar novamente
-            </button>
-          </app-alert-banner>
-        </div>
-      }
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-x-4 lg:gap-x-6 items-start">
-        <div class="order-1 sm:col-span-2 lg:col-span-8 lg:self-stretch mb-4 lg:mb-1.5 flex flex-col gap-4 min-w-0">
+        <!-- Herói (VdCel/VdDesk, 19/12): no celular o carro vem primeiro, depois o cartão pintado;
+             no computador os dois formam a coluna da esquerda e "Precisa de atenção" a da direita. -->
+        <div class="order-0 sm:col-span-2 lg:col-span-4 mb-4 lg:mb-1.5 flex flex-col gap-3 min-w-0">
+          <app-vehicle-hero-card
+            [vehicle]="v"
+            [sold]="sold()"
+            [photo]="photo()"
+            [showPhoto]="showPhoto()"
+            [photoFileName]="photoFileName()"
+            [plate]="formatPlate(v.plate)"
+            (photoFailed)="onPhotoFailed()"
+            (photoAdded)="docsKey.set(docsKey() + 1)"
+          />
           @if (sale(); as saleInfo) {
-            <!-- VENDIDO: o aviso vem antes de tudo e explica a tela travada. -->
+            <!-- VENDIDO: o aviso vem logo depois do carro e explica a tela travada. -->
             <app-painted-card tone="orange" role="status" data-sold-banner>
               <div class="flex flex-col gap-1.5 min-w-0">
                 <span class="text-xs uppercase tracking-wide text-white/80">Vendido</span>
@@ -116,7 +110,7 @@
                   Veículo vendido em {{ formatDate(saleInfo.saleDate) }} para {{ saleInfo.buyerName | personName }}.
                 </span>
               </div>
-              <div class="border-t border-white/25 pt-3 flex flex-col gap-1">
+              <div class="pt-3 flex flex-col gap-1">
                 <p class="m-0 text-xs text-white/85 leading-snug">
                   Ele saiu da frota: a tela fica só para consulta e as ações de operação ficam
                   desabilitadas. Para voltar a operar, desfaça a venda.
@@ -143,26 +137,14 @@
           }
         </div>
 
-        <div class="order-0 sm:col-span-2 lg:order-1 lg:col-span-4 lg:self-stretch mb-4 lg:mb-1.5 min-w-0">
-          @if (showPhoto()) {
-            <app-vehicle-detail-photo
-              [vehicleId]="v.id"
-              [url]="photo()!.url"
-              [source]="photo()!.source"
-              [fileName]="photoFileName()"
-              [plate]="formatPlate(v.plate)"
-              (failed)="onPhotoFailed()"
-            />
-          } @else {
-            <div
-              data-vehicle-no-photo
-              class="enter-up h-28 sm:h-[220px] lg:h-full lg:min-h-[200px] rounded-2xl bg-surface border
-                     border-edge flex flex-col items-center justify-center gap-1 text-fg-muted"
-            >
-              <app-vehicle-icon name="car" [size]="28" />
-              <span class="text-sm">Sem foto</span>
-            </div>
-          }
+        <div class="order-1 sm:col-span-2 lg:col-span-8 mb-4 lg:mb-1.5 min-w-0 enter-up" style="--stagger-i: 1">
+          <app-vehicle-attention
+            [vehicleId]="v.id"
+            [items]="pendencias()"
+            [loaded]="pendenciasLoaded()"
+            [error]="pendenciasError() !== null"
+            (retry)="retryPendencias()"
+          />
         </div>
 
         <div class="contents lg:block lg:order-2 lg:col-span-6 xl:col-span-4 min-w-0">
@@ -242,9 +224,11 @@
                  xl:block xl:col-span-4 min-w-0"
         >
           <div class="order-2 min-w-0 enter-up" style="--stagger-i: 3">
+            <!-- A foto enviada pelo herói muda a chave: o card relê os anexos e avisa a página. -->
             <app-vehicle-documents-card
               variant="rows"
               [vehicleId]="v.id"
+              [reloadKey]="docsKey()"
               (documentsChange)="onDocumentsChange($event)"
             />
           </div>
