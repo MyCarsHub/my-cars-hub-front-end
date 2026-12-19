@@ -117,14 +117,18 @@ class Host {
 describe('VehicleHeroCard', () => {
   let uploadDocument: ReturnType<typeof vi.fn>;
   let compress: ReturnType<typeof vi.fn>;
+  let listDocuments: ReturnType<typeof vi.fn>;
+  let deleteDocument: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     uploadDocument = vi.fn(() => of({ id: 'doc-1' }));
     compress = vi.fn((f: File) => Promise.resolve(f));
+    listDocuments = vi.fn(() => of([]));
+    deleteDocument = vi.fn(() => of(void 0));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: VehiclesService, useValue: { uploadDocument } },
+        { provide: VehiclesService, useValue: { uploadDocument, listDocuments, deleteDocument } },
         { provide: ImageCompressionService, useValue: { compress } },
         { provide: DocumentPreviewService, useValue: { open: vi.fn() } },
         { provide: ApiErrorService, useValue: { messageFor: (_: unknown, f: string) => f } },
@@ -235,6 +239,45 @@ describe('VehicleHeroCard', () => {
     expect(uploadDocument).not.toHaveBeenCalled();
     expect(root.querySelector('app-alert-banner')?.textContent).toContain('e o limite é 10MB');
     expect(upload()?.disabled).toBe(false);
+  });
+
+  it('Trocar foto: a nova é gravada primeiro, depois os outros PHOTO saem; a atual fica', async () => {
+    listDocuments.mockReturnValue(
+      of([
+        { id: 'old', kind: 'PHOTO' },
+        { id: 'doc-1', kind: 'PHOTO' },
+        { id: 'crlv', kind: 'CRLV' },
+      ]),
+    );
+    const { fixture, root } = render((h) => {
+      h.photo.set({ url: 'https://cdn.test/foto.jpg', source: 'VEHICLE' });
+      h.showPhoto.set(true);
+    });
+    const input = root.querySelector<HTMLInputElement>('[data-photo-input]')!;
+    const click = vi.spyOn(input, 'click').mockImplementation(() => undefined);
+    const card = fixture.debugElement.children[0].componentInstance as VehicleHeroCard;
+    card.pickPhoto();
+    expect(click).toHaveBeenCalledTimes(1);
+
+    const file = new File(['x'], 'nova.jpg', { type: 'image/jpeg' });
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+
+    expect(uploadDocument).toHaveBeenCalledWith('veh-1', 'PHOTO', file);
+    expect(deleteDocument.mock.calls).toEqual([['veh-1', 'old']]);
+    expect(fixture.componentInstance.added).toBe(1);
+  });
+
+  it('vendido: Trocar foto não abre o seletor', () => {
+    const { fixture, root } = render((h) => {
+      h.sold.set(true);
+      h.photo.set({ url: 'https://cdn.test/foto.jpg', source: 'VEHICLE' });
+    });
+    const input = root.querySelector<HTMLInputElement>('[data-photo-input]')!;
+    const click = vi.spyOn(input, 'click').mockImplementation(() => undefined);
+    (fixture.debugElement.children[0].componentInstance as VehicleHeroCard).pickPhoto();
+    expect(click).not.toHaveBeenCalled();
   });
 
   it('PDF é recusado na tela, sem ir ao servidor', async () => {

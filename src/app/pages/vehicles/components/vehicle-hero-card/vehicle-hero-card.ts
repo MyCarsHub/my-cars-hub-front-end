@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Observable, catchError, concatMap, from, map, of, switchMap, toArray } from 'rxjs';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,6 +10,8 @@ import {
   input,
   output,
   signal,
+  viewChild,
+  ElementRef,
 } from '@angular/core';
 import { AlertBanner } from '../../../../components/alert-banner/alert-banner';
 import { PlateChip } from '../../../../components/core/plate-chip/plate-chip';
@@ -132,6 +135,11 @@ const CAMERA =
           }
         </div>
       </div>
+      @if (uploading() && !canUpload()) {
+        <p class="m-0 px-1 text-sm text-fg-muted" role="status" data-photo-replacing>
+          Enviando a foto nova…
+        </p>
+      }
       @if (uploadError(); as message) {
         <app-alert-banner variant="error" [message]="message" />
       }
@@ -175,6 +183,16 @@ export class VehicleHeroCard {
   });
   protected readonly status = computed(() => vehicleStatusMeta(this.vehicle().status));
   protected readonly canUpload = computed(() => !this.sold() && this.photo() === null);
+  private readonly picker = viewChild.required<ElementRef<HTMLInputElement>>('picker');
+
+  /**
+   * "Trocar foto" do menu de 3 pontos. Abre o seletor no mesmo toque (o navegador exige o gesto).
+   * Carro vendido é só consulta.
+   */
+  pickPhoto(): void {
+    if (this.sold() || this.uploading()) return;
+    this.picker().nativeElement.click();
+  }
 
   /** A compressão é assíncrona: emitir depois de sair da tela lançaria NG0953. */
   private destroyed = false;
@@ -188,12 +206,13 @@ export class VehicleHeroCard {
     const file = target.files?.[0];
     // Zera antes de qualquer retorno: escolher o mesmo arquivo de novo precisa disparar `change`.
     target.value = '';
-    if (!file || this.uploading() || !this.canUpload()) return;
+    if (!file || this.uploading() || this.sold()) return;
     const formatError = vehiclePhotoFormatError(file);
     if (formatError) {
       this.uploadError.set(formatError);
       return;
     }
+    const replacing = this.photo() !== null;
     this.uploadError.set(null);
     this.uploading.set(true);
     // O mesmo preparo do campo do formulário (compressão e teto), num lugar só.
@@ -206,7 +225,11 @@ export class VehicleHeroCard {
     }
     this.vehicles
       .uploadDocument(this.vehicle().id, 'PHOTO', prepared.file)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        // Só a TROCA limpa: a primeira foto não tem outro PHOTO para remover.
+        switchMap((doc) => (replacing ? this.removeOtherPhotos(doc.id) : of(void 0))),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: () => {
           this.uploading.set(false);
@@ -217,5 +240,31 @@ export class VehicleHeroCard {
           this.uploadError.set(this.apiErrors.messageFor(err, 'Não foi possível enviar a foto.'));
         },
       });
+  }
+
+  /**
+   * TROCA: a nova já foi gravada; só então os outros anexos PHOTO saem, como no formulário.
+   * Limpeza silenciosa: se não der, a lista mostra o mais recente e o card de documentos
+   * continua oferecendo remover. Nunca vira erro para quem já tem a foto nova.
+   */
+  private removeOtherPhotos(keepId: string): Observable<void> {
+    const id = this.vehicle().id;
+    return this.vehicles.listDocuments(id).pipe(
+      map((docs) =>
+        (Array.isArray(docs) ? docs : [])
+          .filter((d) => d.kind === 'PHOTO' && d.id !== keepId)
+          .map((d) => d.id),
+      ),
+      switchMap((ids) =>
+        from(ids).pipe(
+          concatMap((docId) =>
+            this.vehicles.deleteDocument(id, docId).pipe(catchError(() => of(void 0))),
+          ),
+          toArray(),
+        ),
+      ),
+      map(() => void 0),
+      catchError(() => of(void 0)),
+    );
   }
 }

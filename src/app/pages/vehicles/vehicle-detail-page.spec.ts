@@ -151,6 +151,18 @@ describe('VehicleDetail, página única', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (el: Element | null = host()): string =>
     (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  /** Abre o menu de 3 pontos (do computador, ou do celular) e devolve os itens. */
+  const menuItems = (where: 'desktop' | 'mobile' = 'desktop'): HTMLButtonElement[] => {
+    const root = host().querySelector<HTMLElement>(`[data-page-actions="${where}"]`)!;
+    const trigger = root.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
+    if (trigger.getAttribute('aria-expanded') !== 'true') {
+      trigger.click();
+      fixture.detectChanges();
+    }
+    return Array.from(root.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+  };
+  const menuItem = (label: string, where: 'desktop' | 'mobile' = 'desktop') =>
+    menuItems(where).find((x) => text(x.querySelector('span')) === label);
   const panel = (id: 'veiculo' | 'gerencia') =>
     host().querySelector<HTMLElement>(`#vehicle-panel-${id}`)!;
   const tab = (label: string) =>
@@ -1217,125 +1229,108 @@ describe('VehicleDetail, página única', () => {
 
   // ------------------------------------------------------------------- ações
 
-  it('alugado: manutenção e inativo ficam visíveis, travados e com o motivo', async () => {
+  it('alugado: manutenção e inativo ficam visíveis no menu, travados e com o motivo', async () => {
     await setup({ active: activeRental });
-    const buttons = Array.from(host().querySelectorAll<HTMLButtonElement>('button[appListRow]'));
     for (const label of ['Marcar em manutenção', 'Marcar inativo']) {
-      const b = buttons.find((x) => text(x).startsWith(label));
+      const b = menuItem(label);
       expect(b?.disabled).toBe(true);
       expect(text(b ?? null)).toContain('Encerre o aluguel para alterar');
     }
   });
 
-  describe('Editar e Excluir, onde estavam na página antiga', () => {
-    const desktop = () => host().querySelector<HTMLElement>('[data-page-actions="desktop"]')!;
-    const mobile = () => host().querySelector<HTMLElement>('[data-page-actions="mobile"]')!;
-    const excluir = (root: HTMLElement) =>
-      root.querySelector<HTMLButtonElement>('button[aria-label="Excluir"]')!;
-    const editar = (root: HTMLElement) => root.querySelector<HTMLAnchorElement>('app-detail-actions a')!;
-
-    it('desktop: no cabeçalho da página, escondido no celular', async () => {
-      await setup();
-      const block = desktop();
-      expect(block.closest('header')).not.toBeNull();
-      expect(block.className).toContain('hidden');
-      expect(block.className).toContain('lg:flex');
-      expect(block.className).toContain('shrink-0');
-      // A folga que o shell reserva para o sino não empurra os botões da margem.
-      expect(block.className).toContain('--page-header-end');
-      expect(block.querySelector('app-detail-actions')).not.toBeNull();
+  describe('menu de 3 pontos: todas as ações, inclusive Editar e Excluir (dono, 19/12)', () => {
+    it('o mesmo menu no cabeçalho do computador e na linha da volta no celular', async () => {
+      await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
+      const desktop = host().querySelector<HTMLElement>('[data-page-actions="desktop"]')!;
+      const mobile = host().querySelector<HTMLElement>('[data-page-actions="mobile"]')!;
+      expect(desktop.closest('header')).not.toBeNull();
+      expect(desktop.className).toContain('hidden lg:flex');
+      expect(mobile.className).toContain('lg:hidden');
+      expect(mobile.parentElement?.querySelector('[data-back]')).not.toBeNull();
+      const labels = (where: 'desktop' | 'mobile') =>
+        menuItems(where).map((b) => text(b.querySelector('span')));
+      const expected = [
+        'Editar',
+        'Marcar em manutenção',
+        'Marcar inativo',
+        'Vender',
+        'Excluir',
+      ];
+      expect(labels('desktop')).toEqual(expected);
+      expect(labels('mobile')).toEqual(expected);
+      expect(host().querySelector('app-detail-actions')).toBeNull();
+      expect(host().querySelector('app-vehicle-actions-group')).toBeNull();
     });
 
-    it('celular: no fim da página, escondido no desktop', async () => {
-      await setup();
-      const block = mobile();
-      expect(block.className).toContain('lg:hidden');
-      expect(block.className).toContain('mt-6');
-      expect(block.querySelector('app-detail-actions')).not.toBeNull();
-      const panels = host().querySelectorAll('[role="tabpanel"]');
-      const last = panels[panels.length - 1];
-      expect(last.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    });
-
-    it('ficam fora dos painéis, nas duas abas', async () => {
+    it('fica fora dos painéis: vale nas duas abas', async () => {
       await setup({ aba: 'gerencia' });
-      expect(desktop().closest('[role="tabpanel"]')).toBeNull();
-      expect(mobile().closest('[role="tabpanel"]')).toBeNull();
-      expect(panel('veiculo').hidden).toBe(true);
-      expect(mobile().closest('[hidden]')).toBeNull();
+      expect(
+        host().querySelector('[data-page-actions="desktop"]')?.closest('[role="tabpanel"]'),
+      ).toBeNull();
+      expect(menuItem('Editar')).toBeDefined();
     });
 
-    it('Editar leva ao formulário, nas duas posições', async () => {
+    it('Editar leva ao formulário', async () => {
       await setup();
-      expect(editar(desktop()).getAttribute('href')).toBe('/veiculos/veh-1/editar');
-      expect(editar(mobile()).getAttribute('href')).toBe('/veiculos/veh-1/editar');
+      expect(menuItem('Editar')?.getAttribute('href')).toBe('/veiculos/veh-1/editar');
     });
 
-    it('as linhas de Editar e Excluir saíram de Ações; as outras ficam', async () => {
-      await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
-      const group = text(host().querySelector('app-vehicle-actions-group'));
-      expect(group).not.toContain('Editar');
-      expect(group).not.toContain('Excluir');
-      expect(group).toContain('Marcar em manutenção');
-      expect(group).toContain('Marcar inativo');
-      expect(group).toContain('Vender');
-
+    it('inativo oferece Marcar disponível', async () => {
       await setup({ vehicle: { ...baseVehicle, status: 'INACTIVE' } });
-      expect(text(host().querySelector('app-vehicle-actions-group'))).toContain('Marcar disponível');
+      expect(menuItem('Marcar disponível')?.disabled).toBe(false);
     });
 
-    it('alugado: Excluir travado com o motivo no title, Editar livre', async () => {
+    it('alugado: Excluir travado com o motivo, Editar livre', async () => {
       await setup({ active: activeRental });
-      for (const block of [desktop(), mobile()]) {
-        expect(excluir(block).disabled).toBe(true);
-        expect(excluir(block).getAttribute('title')).toContain('Finalize o aluguel para excluir');
-        expect(editar(block).getAttribute('aria-disabled')).toBeNull();
-      }
+      const excluir = menuItem('Excluir')!;
+      expect(excluir.disabled).toBe(true);
+      expect(excluir.getAttribute('title')).toContain('Finalize o aluguel para excluir');
+      expect(text(excluir)).toContain('Finalize o aluguel para excluir');
+      expect(menuItem('Editar')?.tagName).toBe('A');
     });
 
-    it('vendido: os dois travados, com o motivo no title de Excluir', async () => {
-      const sale = { id: 's', buyerName: 'M', saleDate: '2026-08-20', saleValueCents: 1, createdDate: '2026-08-20' };
-      await setup({ vehicle: { ...baseVehicle, status: 'INACTIVE', sale } });
-      for (const block of [desktop(), mobile()]) {
-        expect(excluir(block).disabled).toBe(true);
-        expect(excluir(block).getAttribute('title')).toContain('Veículo vendido em 20/08/2026');
-        expect(editar(block).getAttribute('aria-disabled')).toBe('true');
-      }
+    it('vendido: Editar, Excluir e as trocas de status travados; Desfazer venda no lugar de Vender', async () => {
+      const sale = {
+        id: 's',
+        buyerName: 'M',
+        saleDate: '2026-08-20',
+        saleValueCents: 1,
+        createdDate: '2026-08-20',
+      };
+      await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE', sale } });
+      const editar = menuItem('Editar')!;
+      expect(editar.disabled).toBe(true);
+      expect(editar.getAttribute('title')).toContain('20/08/2026');
+      expect(menuItem('Excluir')?.disabled).toBe(true);
+      expect(menuItem('Excluir')?.getAttribute('title')).toContain('Veículo vendido em 20/08/2026');
+      const manutencao = menuItem('Marcar em manutenção')!;
+      expect(manutencao.disabled).toBe(true);
+      expect(text(manutencao)).toContain('Desfaça a venda para alterar');
+      expect(text(manutencao)).not.toContain('20/08/2026');
+      expect(manutencao.getAttribute('title')).toContain('20/08/2026');
+      expect(menuItem('Vender')).toBeUndefined();
+      expect(menuItem('Desfazer venda')?.disabled).toBe(false);
+      expect(menuItem('Trocar foto')).toBeUndefined();
     });
 
-    it('disponível: Excluir responde e abre a confirmação', async () => {
+    it('disponível: as ações respondem, sem motivo, e Excluir abre a confirmação', async () => {
       await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
-      expect(excluir(desktop()).disabled).toBe(false);
-      excluir(mobile()).click();
+      const manutencao = menuItem('Marcar em manutenção')!;
+      expect(manutencao.disabled).toBe(false);
+      expect(text(manutencao)).not.toContain('Encerre');
+      menuItem('Excluir', 'mobile')!.click();
       fixture.detectChanges();
       expect(text()).toContain('Tem certeza que deseja excluir');
     });
-  });
 
-  it('vendido: a frase longa fica no title e a linha mostra só o caminho', async () => {
-    const sale = {
-      id: 's-1',
-      buyerName: 'Maria',
-      saleDate: '2026-08-20',
-      saleValueCents: 4_500_000,
-      createdDate: '2026-08-20',
-    };
-    await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE', sale } });
-    const buttons = Array.from(host().querySelectorAll<HTMLButtonElement>('button[appListRow]'));
-    const manutencao = buttons.find((x) => text(x).startsWith('Marcar em manutenção'));
-
-    expect(manutencao?.disabled).toBe(true);
-    expect(text(manutencao ?? null)).toContain('Desfaça a venda para alterar');
-    expect(text(manutencao ?? null)).not.toContain('20/08/2026');
-    expect(manutencao?.getAttribute('title')).toContain('20/08/2026');
-  });
-
-  it('disponível: as ações respondem e o motivo some', async () => {
-    await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
-    const buttons = Array.from(host().querySelectorAll<HTMLButtonElement>('button[appListRow]'));
-    const manutencao = buttons.find((x) => text(x).startsWith('Marcar em manutenção'));
-    expect(manutencao?.disabled).toBe(false);
-    expect(text(manutencao ?? null)).not.toContain('Encerre');
+    it('Vender abre o diálogo de venda', async () => {
+      await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
+      menuItem('Vender')!.click();
+      fixture.detectChanges();
+      expect((fixture.componentInstance as unknown as { sellOpen: () => boolean }).sellOpen()).toBe(
+        true,
+      );
+    });
   });
 
   it('a trava de alugado também vale no componente, não só no botão', async () => {
@@ -1363,10 +1358,9 @@ describe('VehicleDetail, página única', () => {
         ...over,
       }) as VehicleIncident;
     const hero = () => host().querySelector<HTMLElement>('[data-rental-hero]');
+    /** As trocas de status e Vender, na ordem do menu. */
     const actionRows = () =>
-      Array.from(
-        host().querySelectorAll<HTMLButtonElement>('app-vehicle-actions-group button[appListRow]'),
-      );
+      menuItems().filter((b) => /^(status-|sell)/.test(b.getAttribute('data-menu') ?? ''));
 
     it('o chip diz Sinistro em rosa, sem bolinha', async () => {
       await setup({ vehicle: sinistro });
@@ -1423,7 +1417,7 @@ describe('VehicleDetail, página única', () => {
 
     it('Ações: Liberar para aluguel primeiro, depois manutenção, inativo e Vender', async () => {
       await setup({ vehicle: sinistro });
-      expect(actionRows().map((b) => text(b.querySelector('b')))).toEqual([
+      expect(actionRows().map((b) => text(b.querySelector('span')))).toEqual([
         'Liberar para aluguel',
         'Marcar em manutenção',
         'Marcar inativo',
@@ -1441,7 +1435,7 @@ describe('VehicleDetail, página única', () => {
       (TestBed.inject(VehiclesService) as unknown as { updateStatus: unknown }).updateStatus =
         updateStatus;
       actionRows()
-        .find((b) => text(b.querySelector('b')) === label)
+        .find((b) => text(b.querySelector('span')) === label)
         ?.click();
       fixture.detectChanges();
       expect(updateStatus).toHaveBeenCalledWith(VEHICLE_ID, target);
@@ -1456,7 +1450,7 @@ describe('VehicleDetail, página única', () => {
       (TestBed.inject(ApiErrorService) as unknown as { messageFor: unknown }).messageFor = () =>
         blocked;
       actionRows()
-        .find((b) => text(b.querySelector('b')) === 'Liberar para aluguel')
+        .find((b) => text(b.querySelector('span')) === 'Liberar para aluguel')
         ?.click();
       fixture.detectChanges();
       expect(text()).toContain(blocked);
