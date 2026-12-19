@@ -15,18 +15,15 @@ import { Observable, Subscription, forkJoin } from 'rxjs';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
-import { KvList } from '../../components/core/kv-list/kv-list';
-import { ListGroup, ListRow } from '../../components/core/list-group/list-group';
+import { ListGroup } from '../../components/core/list-group/list-group';
 import { NgTemplateOutlet } from '@angular/common';
 import { PaintedCard } from '../../components/core/painted-card/painted-card';
 import {
   SegmentedTabs,
   SegmentedTabsOption,
 } from '../../components/core/segmented-tabs/segmented-tabs';
-import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { VehicleActionsMenu } from './components/vehicle-actions-menu/vehicle-actions-menu';
 import { VehicleHistoryGroup } from './components/vehicle-history-group/vehicle-history-group';
-import { VehicleIcon } from './components/vehicle-icon/vehicle-icon';
 import { VehicleIpva } from './components/vehicle-ipva/vehicle-ipva';
 import { NotesPanel } from '../../components/notes/notes-panel';
 import { VehicleInventorySection } from './components/vehicle-inventory/vehicle-inventory-section';
@@ -37,6 +34,7 @@ import { VehicleDocumentsCard } from './vehicle-documents-card';
 import { VehicleHeroCard } from './components/vehicle-hero-card/vehicle-hero-card';
 import { VehicleMainActionBar } from './components/vehicle-main-action/vehicle-main-action';
 import { VehicleAttention } from './components/vehicle-attention/vehicle-attention';
+import { VehicleSections } from './components/vehicle-sections/vehicle-sections';
 import { DocumentLike } from '../../components/documents/documents-card';
 import {
   SellVehicleDialog,
@@ -53,19 +51,11 @@ import { VehiclePendencia } from '../../types/vehicle-pendencia.types';
 import { vehicleStatusMeta } from '../../utils/status-maps';
 import { RentalService } from '../rentals/rental.service';
 import {
-  IPVA_EXPIRED_CHIP,
-  IPVA_STATUS_CHIP,
   SinistroRecord,
-  TYPE_LABEL,
   VehicleHero,
-  brl,
-  dayMonth,
   earliestStart,
-  expiredChip,
   idleHero,
   latestEnd,
-  pendenciaChip,
-  pendenciaKm,
   rentedHero,
   sinistroHero,
 } from './vehicle-page.model';
@@ -97,12 +87,9 @@ export { ipvaYearFromQuery } from './vehicle-detail-query';
     ConfirmDialog,
     NgTemplateOutlet,
     AlertBanner,
-    KvList,
     ListGroup,
-    ListRow,
     PaintedCard,
     SegmentedTabs,
-    StatusChip,
     VehicleActionsMenu,
     VehicleDocumentsCard,
     VehicleHeroCard,
@@ -110,8 +97,8 @@ export { ipvaYearFromQuery } from './vehicle-detail-query';
     VehicleDetailSkeleton,
     VehicleMainActionBar,
     VehicleAttention,
+    VehicleSections,
     VehicleHistoryGroup,
-    VehicleIcon,
     VehicleIpva,
     NotesPanel,
     VehicleInventorySection,
@@ -221,11 +208,6 @@ export class VehicleDetail implements OnInit {
   /** Muda quando o herói grava a foto: remonta o card de documentos, que relê os anexos. */
   protected readonly docsKey = signal(0);
 
-  protected readonly typeLabel = computed(() => {
-    const t = this.vehicle()?.type;
-    return t ? TYPE_LABEL[t] : '—';
-  });
-
   // ---- Venda (FEAT-0072) ------------------------------------------------
 
   protected readonly sellOpen = signal(false);
@@ -277,51 +259,6 @@ export class VehicleDetail implements OnInit {
   protected readonly rentalUnread = computed(
     () => this.sold() && this.rentalFailed() && this.hero() === null,
   );
-
-  /** Os chips da Documentação leem a pendência: a urgência é decidida no backend. */
-  private pendenciaOf(type: VehiclePendencia['type']): VehiclePendencia | undefined {
-    return this.pendencias().find((p) => p.type === type);
-  }
-
-  protected readonly licensingChip = computed(() => {
-    const p = this.pendenciaOf('LICENSING');
-    if (p) return pendenciaChip(p);
-    const expiry = this.vehicle()?.licensingExpiration;
-    return expiry ? expiredChip(expiry) : null;
-  });
-
-  protected readonly hasIpva = computed(() => {
-    const v = this.vehicle();
-    if (!v) return false;
-    return v.ipvaAmount != null || v.ipvaDueDate != null || v.ipvaStatus != null;
-  });
-
-  protected readonly ipvaTitle = computed(() => {
-    const due = this.vehicle()?.ipvaDueDate;
-    return due ? `IPVA ${due.slice(0, 4)}` : 'IPVA';
-  });
-
-  protected readonly ipvaDetail = computed(() => {
-    const v = this.vehicle();
-    const amount = v?.ipvaAmount != null ? brl(v.ipvaAmount) : null;
-    const due = v?.ipvaDueDate ? `vence em ${dayMonth(v.ipvaDueDate)}` : null;
-    return [amount, due].filter(Boolean).join(', ') || 'Sem valor informado';
-  });
-
-  protected readonly ipvaChip = computed(() => {
-    const p = this.pendenciaOf('IPVA');
-    if (p) return pendenciaChip(p);
-    const v = this.vehicle();
-    if (v?.ipvaStatus === 'PAID') return IPVA_STATUS_CHIP.PAID;
-    const expired = v?.ipvaDueDate ? expiredChip(v.ipvaDueDate) : null;
-    if (expired) return expired;
-    if (v?.ipvaExpired) return IPVA_EXPIRED_CHIP;
-    return v?.ipvaStatus ? IPVA_STATUS_CHIP[v.ipvaStatus] : null;
-  });
-
-  protected formatKm(km: number | null | undefined): string {
-    return km == null ? '—' : pendenciaKm(km);
-  }
 
   protected formatMoney(cents: number | null | undefined): string {
     if (cents == null) return '—';

@@ -1140,16 +1140,58 @@ describe('VehicleDetail, página única', () => {
     expect(hero?.getAttribute('data-tone')).toBe('orange');
   });
 
+  // ---------------------------------------------------------------- Seções (FEAT-0700)
+
+  it('abaixo do herói, as seções das pranchas substituem os grupos Veículo e Documentação', async () => {
+    await setup({ summary: of(summaryOf()) });
+    const page = panel('veiculo');
+    const headings = Array.from(page.querySelectorAll('app-list-group h2')).map((h) => text(h));
+    for (const name of [
+      'Operação',
+      'Dinheiro',
+      'Documentos e obrigações',
+      'Manutenção',
+      'Proprietário',
+      'Ficha do veículo',
+      'Anotações',
+    ]) {
+      expect(headings).toContain(name);
+    }
+    expect(headings).not.toContain('Veículo');
+    expect(headings).not.toContain('Documentação');
+    // Chassi, RENAVAM e a compra continuam na página, agora na Ficha.
+    const ficha = text(page.querySelector('[data-section="Ficha do veículo"]'));
+    expect(ficha).toContain('9BD358A1NPYL12345');
+    expect(ficha).toContain('01234567890');
+    // Vistorias e Sinistros abrem já filtrados por este carro.
+    for (const row of ['inspections', 'incidents']) {
+      const href = page.querySelector(`a[data-row="${row}"]`)?.getAttribute('href') ?? '';
+      expect(href).toContain(`vehicleId=${VEHICLE_ID}`);
+    }
+  });
+
+  it('as linhas de Documentos e Inventário rolam até os blocos que ainda moram aqui', async () => {
+    await setup();
+    const page = panel('veiculo');
+    expect(page.querySelector('#vehicle-documents app-vehicle-documents-card')).not.toBeNull();
+    expect(page.querySelector('#vehicle-inventory app-vehicle-inventory-section')).not.toBeNull();
+    const target = page.querySelector<HTMLElement>('#vehicle-inventory')!;
+    const scroll = vi.fn();
+    target.scrollIntoView = scroll;
+    page.querySelector<HTMLButtonElement>('button[data-row="inventory"]')!.click();
+    expect(scroll).toHaveBeenCalled();
+  });
+
   // ---------------------------------------------------------------- Documentação
 
   it('o chip da Documentação lê a pendência, sem calcular urgência na tela', async () => {
     await setup();
-    expect(host().querySelector('[data-licensing-row] app-status-chip')).toBeNull();
+    expect(host().querySelector('[data-row="licensing"] app-status-chip')).toBeNull();
 
     await setup({
       pendencias: of([pendencia({ type: 'LICENSING', urgency: 'DUE_SOON', daysUntilDue: 6 })]),
     });
-    expect(text(host().querySelector('[data-licensing-row] app-status-chip'))).toBe('Em 6 dias');
+    expect(text(host().querySelector('[data-row="licensing"] app-status-chip'))).toBe('Em 6 dias');
   });
 
   describe('com as pendências sem resposta', () => {
@@ -1174,7 +1216,7 @@ describe('VehicleDetail, página única', () => {
         pendencias: failed(),
         vehicle: { ...baseVehicle, licensingExpiration: '2020-03-01' },
       });
-      const chip = host().querySelector('[data-licensing-row] app-status-chip');
+      const chip = host().querySelector('[data-row="licensing"] app-status-chip');
       expect(text(chip)).toContain('Vencido');
       expect(chip?.className).toContain('bg-primary-50');
     });
@@ -1184,7 +1226,7 @@ describe('VehicleDetail, página única', () => {
         pendencias: failed(),
         vehicle: { ...baseVehicle, ipvaDueDate: '2020-03-01', ipvaStatus: 'PENDING' },
       });
-      const chip = host().querySelector('[data-ipva-row] app-status-chip');
+      const chip = host().querySelector('[data-row="ipva"] app-status-chip');
       expect(text(chip)).toContain('Vencido');
       expect(chip?.className).toContain('bg-primary-50');
     });
@@ -1194,7 +1236,7 @@ describe('VehicleDetail, página única', () => {
         pendencias: failed(),
         vehicle: { ...baseVehicle, licensingExpiration: '2099-03-01' },
       });
-      expect(host().querySelector('[data-licensing-row] app-status-chip')).toBeNull();
+      expect(host().querySelector('[data-row="licensing"] app-status-chip')).toBeNull();
     });
   });
 
@@ -1204,19 +1246,19 @@ describe('VehicleDetail, página única', () => {
       vehicle: { ...baseVehicle, sale, status: 'INACTIVE', ipvaExpired: true, ipvaDueDate: '2020-03-01' },
       pendencias: of([]),
     });
-    expect(text(host().querySelector('[data-ipva-row] app-status-chip'))).toContain('Vencido');
+    expect(text(host().querySelector('[data-row="ipva"] app-status-chip'))).toContain('Vencido');
   });
 
   it('IPVA pago nunca lê vencido, nem com a data no passado', async () => {
     await setup({
       vehicle: { ...baseVehicle, ipvaStatus: 'PAID', ipvaExpired: true, ipvaDueDate: '2020-03-01' },
     });
-    expect(text(host().querySelector('[data-ipva-row] app-status-chip'))).toBe('Pago');
+    expect(text(host().querySelector('[data-row="ipva"] app-status-chip'))).toBe('Pago');
   });
 
   it('IPVA pago sem pendência mostra o status cadastrado', async () => {
     await setup({ vehicle: { ...baseVehicle, ipvaStatus: 'PAID' } });
-    expect(text(host().querySelector('[data-ipva-row] app-status-chip'))).toBe('Pago');
+    expect(text(host().querySelector('[data-row="ipva"] app-status-chip'))).toBe('Pago');
   });
 
   it('título com o ano, placa e status moram no herói; o cabeçalho fica vazio', async () => {
@@ -1436,7 +1478,9 @@ describe('VehicleDetail, página única', () => {
       menuItem('Nova anotação')!.click();
       fixture.detectChanges();
       expect(host().querySelector('app-notes-panel app-note-form-sheet')).not.toBeNull();
-      expect(panel('gerencia').hidden).toBe(false);
+      // Anotações agora é seção da página (FEAT-0700), não da aba Gerência.
+      expect(panel('veiculo').hidden).toBe(false);
+      expect(panel('veiculo').querySelector('[data-section="Anotações"] app-notes-panel')).not.toBeNull();
       // Só a troca de aba (query string desta página); nunca a lista de anotações.
       const urls = navigate.mock.calls.map((call) => String(call[0]));
       expect(urls.some((url) => url.includes('/anotacoes'))).toBe(false);

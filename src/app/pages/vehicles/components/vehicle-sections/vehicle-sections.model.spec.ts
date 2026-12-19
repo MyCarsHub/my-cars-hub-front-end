@@ -1,0 +1,252 @@
+import { describe, expect, it } from 'vitest';
+import type { GerenciaSummary } from '../../../../types/gerencia-summary.types';
+import type { Vehicle } from '../../../../types/vehicle.types';
+import type { VehicleHero } from '../../vehicle-page.model';
+import {
+  SectionRow,
+  SectionsInput,
+  VehicleSection,
+  vehicleFicha,
+  vehicleSections,
+} from './vehicle-sections.model';
+
+/** FEAT-0700: cada linha do inventário de 19/12 tem casa nas seções abaixo do herói. */
+describe('vehicleSections (VdCel/VdDesk, 19/12)', () => {
+  const vehicle: Vehicle = {
+    id: 'veh-1',
+    companyId: 'co-1',
+    plate: 'RTA4B21',
+    plateUf: 'SP',
+    type: 'CAR',
+    brand: 'Fiat',
+    model: 'Argo',
+    yearManufacture: 2023,
+    yearModel: 2024,
+    chassis: '9BD358A1NPYL12345',
+    hodometer: 48_210,
+    licensingExpiration: '2026-11-05',
+    renavam: '01234567890',
+    color: 'Prata',
+    purchaseDate: '2026-01-10',
+    purchasePrice: 7_200_000,
+    ipvaAmount: 216_000,
+    ipvaDueDate: '2026-11-10',
+    ipvaStatus: 'PENDING',
+    ipvaExpired: false,
+    status: 'AVAILABLE',
+    fuel: null,
+    activeFinancing: null,
+    sale: null,
+    createdDate: '2026-03-02',
+    modifyDate: '2026-10-12',
+  };
+
+  const summary = (finance: Partial<GerenciaSummary['finance']> = {}): GerenciaSummary =>
+    ({
+      fines: { openCount: 2, openAmountCents: 42_300 },
+      maintenances: { openCount: 1, nextServiceDate: '2027-01-15' },
+      dates: { nextMaintenanceDate: null },
+      finance: {
+        financed: true,
+        purchasePriceMissing: false,
+        financingDataIncomplete: false,
+        financingPayoffUnknown: false,
+        totalRentalRevenueCents: 100_000,
+        totalRentalReceivedCents: 62_000,
+        resultReceivedCents: -10,
+        ...finance,
+      },
+    }) as unknown as GerenciaSummary;
+
+  const sale = {
+    id: 's',
+    buyerName: 'M',
+    saleDate: '2026-08-20',
+    saleValueCents: 1,
+    createdDate: '2026-08-20',
+  };
+
+  const input = (over: Partial<SectionsInput> = {}): SectionsInput => ({
+    vehicle,
+    summary: summary(),
+    pendencias: [],
+    hero: null,
+    sold: false,
+    ...over,
+  });
+
+  const section = (sections: readonly VehicleSection[], name: string): VehicleSection => {
+    const found = sections.find((s) => s.name === name);
+    if (!found) throw new Error(`seção ${name} ausente`);
+    return found;
+  };
+  const rowOf = (sections: readonly VehicleSection[], key: string): SectionRow | undefined =>
+    sections.flatMap((s) => s.rows).find((r) => r.key === key);
+
+  it('as cinco seções, na ordem das pranchas', () => {
+    expect(vehicleSections(input()).map((s) => s.name)).toEqual([
+      'Operação',
+      'Dinheiro',
+      'Documentos e obrigações',
+      'Manutenção',
+      'Proprietário',
+    ]);
+  });
+
+  it('Vistorias, Sinistros, Aluguéis e Despesas levam ?vehicleId= deste carro', () => {
+    const s = vehicleSections(input());
+    for (const [key, link] of [
+      ['inspections', '/vistorias'],
+      ['incidents', '/sinistros'],
+      ['rentals', '/alugueis'],
+      ['expenses', '/gastos'],
+    ] as const) {
+      expect(rowOf(s, key)?.link).toEqual([link]);
+      expect(rowOf(s, key)?.query).toEqual({ vehicleId: 'veh-1' });
+    }
+  });
+
+  it('carro alugado: "Aluguel atual" abre o aluguel com o motorista', () => {
+    const hero = {
+      kind: 'rented',
+      rentalId: 'r-1',
+      driver: 'Carlos Souza',
+      stats: [{ label: 'início', value: '02/12' }],
+    } as unknown as VehicleHero;
+    const r = rowOf(vehicleSections(input({ hero })), 'rental');
+    expect(r?.link).toEqual(['/alugueis', 'r-1']);
+    expect(r?.sub).toBe('Carlos Souza · desde 02/12');
+  });
+
+  it('Multas, Seguro e Manutenções levam às listas do carro, com o número do resumo', () => {
+    const s = vehicleSections(input());
+    expect(rowOf(s, 'fines')?.link).toEqual(['/veiculos', 'veh-1', 'gerencia', 'multas']);
+    expect(rowOf(s, 'fines')?.sub).toContain('2 em aberto');
+    expect(rowOf(s, 'fines')?.chip?.label).toBe('Em aberto');
+    expect(rowOf(s, 'insurance')?.link).toEqual(['/veiculos', 'veh-1', 'gerencia', 'seguros']);
+    expect(rowOf(s, 'maintenances')?.link).toEqual([
+      '/veiculos',
+      'veh-1',
+      'gerencia',
+      'manutencoes',
+    ]);
+    expect(rowOf(s, 'next-maintenance')?.chip?.label).toBe('Agendada');
+  });
+
+  it('Inventário e Documentos ainda rolam até o bloco desta página', () => {
+    const s = vehicleSections(input());
+    expect(rowOf(s, 'inventory')?.anchor).toBe('vehicle-inventory');
+    expect(rowOf(s, 'documents')?.anchor).toBe('vehicle-documents');
+  });
+
+  it('Receitas só formata o recebido do backend', () => {
+    expect(rowOf(vehicleSections(input()), 'revenue')?.value).toContain('620,00');
+  });
+
+  it('sem valor de compra, Retorno do carro vira "Informar" e leva à edição', () => {
+    const r = rowOf(
+      vehicleSections(input({ summary: summary({ purchasePriceMissing: true }) })),
+      'return',
+    );
+    expect(r?.value).toBe('Informar');
+    expect(r?.cta).toBe(true);
+    expect(r?.link).toEqual(['/veiculos', 'veh-1', 'editar']);
+  });
+
+  it('à vista: Financiamento abre a edição já no bloco do financiamento', () => {
+    const r = rowOf(vehicleSections(input({ summary: summary({ financed: false }) })), 'financing');
+    expect(r?.link).toEqual(['/veiculos', 'veh-1', 'editar']);
+    expect(r?.query).toEqual({ abrir: 'financiamento' });
+  });
+
+  it('vendido: nada leva à edição travada', () => {
+    const sold = { ...vehicle, sale };
+    const s = vehicleSections(
+      input({
+        vehicle: sold,
+        sold: true,
+        summary: summary({ financed: false, purchasePriceMissing: true }),
+      }),
+    );
+    expect(rowOf(s, 'financing')).toBeUndefined();
+    expect(rowOf(s, 'licensing')?.link).toBeNull();
+    expect(rowOf(s, 'return')?.value).not.toBe('Informar');
+    expect(rowOf(s, 'inventory')?.sub).toBe('Só leitura');
+    expect(rowOf(s, 'owner')?.link).toBeNull();
+  });
+
+  it('com proprietário: Reembolsos em Dinheiro; dono e Repasse em Proprietário (inventário)', () => {
+    const s = vehicleSections(input({ vehicle: { ...vehicle, ownerId: 'own-1' } }));
+    expect(rowOf([section(s, 'Dinheiro')], 'reimbursements')?.link).toEqual([
+      '/veiculos',
+      'veh-1',
+      'gerencia',
+      'reembolsos',
+    ]);
+    const owner = section(s, 'Proprietário').rows.map((r) => [r.key, r.link]);
+    expect(owner).toEqual([
+      ['owner', ['/proprietarios', 'own-1']],
+      ['payout', ['/proprietarios', 'own-1', 'repasse']],
+    ]);
+  });
+
+  it('sem proprietário: sem Reembolsos nem Repasse', () => {
+    const s = vehicleSections(input());
+    expect(rowOf(s, 'reimbursements')).toBeUndefined();
+    expect(rowOf(s, 'payout')).toBeUndefined();
+  });
+
+  it('o chip do IPVA lê a pendência; a linha leva ao IPVA da aba Gerência', () => {
+    const s = vehicleSections(input({ vehicle: { ...vehicle, ipvaStatus: 'PAID' } }));
+    expect(rowOf(s, 'ipva')?.chip?.label).toBe('Pago');
+    expect(rowOf(s, 'ipva')?.query).toEqual({ aba: 'gerencia' });
+  });
+});
+
+describe('vehicleFicha', () => {
+  const v = {
+    id: 'veh-1',
+    plate: 'RTA4B21',
+    plateUf: 'SP',
+    type: 'CAR',
+    yearManufacture: 2023,
+    yearModel: 2024,
+    color: null,
+    chassis: 'CH',
+    renavam: null,
+    purchaseDate: '2026-01-10',
+    purchasePrice: 7_200_000,
+    createdDate: '2026-03-02',
+    modifyDate: null,
+  } as unknown as Vehicle;
+
+  it('o que saiu dos grupos Veículo e Documentação, com traço no que falta', () => {
+    const rows = vehicleFicha(v, null, false);
+    expect(rows.map((r) => r.name)).toEqual([
+      'Ano',
+      'Cor',
+      'Tipo',
+      'Placa',
+      'Chassi',
+      'RENAVAM',
+      'Compra',
+      'Cadastrado em',
+      'Última alteração',
+    ]);
+    const value = (name: string) => rows.find((r) => r.name === name)?.value;
+    expect(value('Cor')).toBe('—');
+    expect(value('RENAVAM')).toBe('—');
+    expect(value('Placa')).toContain('SP');
+    expect(value('Compra')).toContain('72.000,00');
+  });
+
+  it('sem valor de compra, "Informar" leva à edição; vendido, não', () => {
+    const missing = { finance: { purchasePriceMissing: true } } as unknown as GerenciaSummary;
+    expect(vehicleFicha(v, missing, false).find((r) => r.name === 'Compra')?.link).toEqual([
+      '/veiculos',
+      'veh-1',
+      'editar',
+    ]);
+    expect(vehicleFicha(v, missing, true).find((r) => r.name === 'Compra')?.link).toBeNull();
+  });
+});
