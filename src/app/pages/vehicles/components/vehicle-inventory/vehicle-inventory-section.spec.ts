@@ -226,6 +226,27 @@ describe('VehicleInventorySection', () => {
     expect(host.querySelector('[data-inventory-history]')).not.toBeNull();
   });
 
+  it('openAll (o "Conferir inventário" do menu) não abre travado nem carregando', () => {
+    const sold = mount(true);
+    sold.fixture.componentInstance.openAll();
+    sold.fixture.detectChanges();
+    expect(sold.host.querySelector('app-inventory-stepper')).toBeNull();
+
+    const fixture = TestBed.createComponent(VehicleInventorySection);
+    fixture.componentRef.setInput('vehicleId', 'v1');
+    fixture.componentRef.setInput('vehicleLabel', 'Onix · QWE1D23');
+    fixture.detectChanges();
+    fixture.componentInstance.openAll();
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-inventory-stepper')).toBeNull();
+    http.expectOne(`${API}/vehicles/v1/inventory`).flush(invOf([invItem()]));
+
+    const free = mount();
+    free.fixture.componentInstance.openAll();
+    free.fixture.detectChanges();
+    expect(free.host.querySelector('app-inventory-stepper')).not.toBeNull();
+  });
+
   it('histórico paginado: 20 por vez e «Ver mais» pede a página seguinte', async () => {
     const { fixture, host } = mount();
     (host.querySelector('[data-inventory-history]') as HTMLButtonElement).click();

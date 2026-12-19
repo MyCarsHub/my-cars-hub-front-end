@@ -1429,6 +1429,19 @@ describe('VehicleDetail, página única', () => {
       expect(actions.filter((el) => el.closest('[data-hero-action]'))).toHaveLength(1);
     });
 
+    it('Nova anotação abre a folha de criar do painel de anotações, sem sair da página', async () => {
+      await setup();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+      expect(host().querySelector('app-note-form-sheet')).toBeNull();
+      menuItem('Nova anotação')!.click();
+      fixture.detectChanges();
+      expect(host().querySelector('app-notes-panel app-note-form-sheet')).not.toBeNull();
+      expect(panel('gerencia').hidden).toBe(false);
+      // Só a troca de aba (query string desta página); nunca a lista de anotações.
+      const urls = navigate.mock.calls.map((call) => String(call[0]));
+      expect(urls.some((url) => url.includes('/anotacoes'))).toBe(false);
+    });
+
     it('Vender abre o diálogo de venda', async () => {
       await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
       menuItem('Vender')!.click();

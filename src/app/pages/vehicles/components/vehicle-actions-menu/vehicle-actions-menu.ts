@@ -1,7 +1,20 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { BottomSheet } from '../../../../components/core/bottom-sheet/bottom-sheet';
+import { formatBrl } from '../../../../pipes/brl.pipe';
+import { FineLookupService } from '../../../../services/fine-lookup.service';
 import { ActionsMenu } from '../../../../components/core/actions-menu/actions-menu';
 import { VehicleStatus } from '../../../../types/vehicle.types';
 
@@ -41,7 +54,11 @@ const ITEM =
   selector: 'app-vehicle-actions-menu',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ActionsMenu, BottomSheet, NgTemplateOutlet, RouterLink],
-  host: { class: 'inline-flex' },
+  host: {
+    class: 'inline-flex',
+    '(pointerdown)': 'loadPrice()',
+    '(focusin)': 'loadPrice()',
+  },
   template: `
     @if (variant() === 'sheet') {
       <!-- Celular (VdCel): o menu abre como folha de baixo. -->
@@ -157,18 +174,17 @@ const ITEM =
         [class]="item"
         [routerLink]="['/veiculos', vehicleId(), 'gerencia', 'multas']"
       >
-        <span class="text-fg">Buscar multas agora</span>
-        <small class="text-xs text-fg-muted">Abre a busca com o preço da consulta</small>
+        <span class="text-fg">{{ finesLabel() }}</span>
       </a>
-      <a
+      <button
+        type="button"
         role="menuitem"
         data-menu="note"
         [class]="item"
-        [routerLink]="['/anotacoes']"
-        [queryParams]="{ vinculo: 'VEHICLE', id: vehicleId() }"
+        (click)="newNote.emit()"
       >
         <span class="text-fg">Nova anotação</span>
-      </a>
+      </button>
       @if (sold()) {
         <button
           type="button"
@@ -203,6 +219,9 @@ const ITEM =
   `,
 })
 export class VehicleActionsMenu {
+  private readonly fineLookup = inject(FineLookupService);
+  private readonly destroyRef = inject(DestroyRef);
+
   /** `sheet`: folha de baixo (celular, VdCel); `menu`: menu suspenso (computador, VdDesk). */
   readonly variant = input<'menu' | 'sheet'>('menu');
   readonly vehicleId = input.required<string>();
@@ -219,6 +238,8 @@ export class VehicleActionsMenu {
   readonly sell = output<void>();
   readonly undoSale = output<void>();
   readonly changePhoto = output<void>();
+  /** Nova anotação: a folha de criar do painel de anotações da página. */
+  readonly newNote = output<void>();
   /** Conferir inventário: a conferência passo a passo do inventário da página. */
   readonly checkInventory = output<void>();
   readonly delete = output<void>();
@@ -226,11 +247,37 @@ export class VehicleActionsMenu {
   protected readonly item = ITEM;
   protected readonly sheetOpen = signal(false);
 
-  /** Na folha, escolher um item fecha a folha (o item já fez a ação dele). */
+  private readonly sheet = viewChild(BottomSheet);
+
+  /** Na folha, escolher um item fecha a folha, com a saída animada (o item já fez a ação dele). */
   protected onSheetClick(event: Event): void {
     const target = event.target as HTMLElement | null;
     const chosen = target?.closest<HTMLElement>('[role="menuitem"]');
-    if (chosen && !chosen.hasAttribute('disabled')) this.sheetOpen.set(false);
+    if (chosen && !chosen.hasAttribute('disabled')) this.sheet()?.requestClose();
+  }
+
+  /**
+   * "Buscar multas agora · R$ 5,36" (VdCel): o preço por consulta que o servidor cobra, o mesmo
+   * da página de Multas, só formatado. Lido uma vez, quando o menu é tocado; sem ele, só o nome.
+   */
+  private readonly lookupPrice = signal<number | null>(null);
+  private priceRequested = false;
+  protected readonly finesLabel = computed(() => {
+    const cents = this.lookupPrice();
+    return cents == null ? 'Buscar multas agora' : `Buscar multas agora · ${formatBrl(cents)}`;
+  });
+
+  protected loadPrice(): void {
+    if (this.priceRequested) return;
+    this.priceRequested = true;
+    this.fineLookup
+      .vehicle(this.vehicleId())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (st) => this.lookupPrice.set(st?.priceCents ?? null),
+        // Sem preço, o item continua com o nome: a falha não é desta tela.
+        error: () => this.lookupPrice.set(null),
+      });
   }
   protected readonly soldHint = SOLD_LOCK_HINT;
   /** Por que Excluir não responde: a venda primeiro, depois o aluguel em curso. */

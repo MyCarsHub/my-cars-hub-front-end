@@ -530,9 +530,10 @@ export class VehicleDetail implements OnInit {
     this.photo.set(url && source ? { url, source } : null);
   }
 
-  /** Trocar foto e Conferir inventário do menu: o gesto mora no herói e no inventário. */
+  /** Trocar foto, Conferir inventário e Nova anotação do menu: o gesto mora em cada bloco. */
   protected readonly heroCard = viewChild(VehicleHeroCard);
   protected readonly inventory = viewChild(VehicleInventorySection);
+  protected readonly notes = viewChild(NotesPanel);
 
   protected onPhotoFailed(): void {
     this.photoFailed.set(true);
