@@ -8,8 +8,9 @@ import {
 } from '../../../../components/core/painted-card/painted-card';
 import { VehicleHero } from '../../vehicle-page.model';
 import { VehicleIcon } from '../vehicle-icon/vehicle-icon';
+import { vehicleMainAction } from '../vehicle-main-action/vehicle-main-action';
 
-/** O que está acontecendo com o carro agora, com um botão só. */
+/** O que está acontecendo com o carro agora; no computador, com a ação principal. */
 @Component({
   selector: 'app-vehicle-rental-hero',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,10 +38,6 @@ import { VehicleIcon } from '../vehicle-icon/vehicle-icon';
           />
         </div>
         <dl appPaintedStats [stats]="h.stats"></dl>
-        <a appPaintedAction [tone]="h.tone" [routerLink]="['/alugueis', h.rentalId]">
-          <app-vehicle-icon name="key" [strokeWidth]="2.2" />
-          Ver aluguel
-        </a>
       } @else {
         <div class="flex flex-col gap-1.5 min-w-0">
           <span class="text-xs uppercase tracking-wide text-white/80">{{ h.label }}</span>
@@ -56,18 +53,26 @@ import { VehicleIcon } from '../vehicle-icon/vehicle-icon';
           }
           <span data-hero-line class="text-xs text-white/85 leading-snug">{{ h.line }}</span>
         </div>
-        @if (h.action; as action) {
-          <a appPaintedAction tone="orange" [routerLink]="action.link" [queryParams]="action.query">
-            <app-vehicle-icon [name]="action.icon" [strokeWidth]="2.2" />
-            {{ action.label }}
+      }
+      <!-- A ação principal (VdDesk): no cartão só a partir de lg; no celular ela mora na barra
+           do rodapé (VdCel), e o cartão fica sem botão. -->
+      @if (action(); as a) {
+        <div class="hidden lg:flex" data-hero-action>
+          <a appPaintedAction [tone]="tone()" [routerLink]="a.link" [queryParams]="a.query">
+            <app-vehicle-icon [name]="a.icon" [strokeWidth]="2.2" />
+            {{ a.label }}
           </a>
-        }
+        </div>
       }
     </app-painted-card>
   `,
 })
 export class VehicleRentalHero {
   readonly hero = input.required<VehicleHero>();
+  /** Vendido não tem ação principal (VdEstados). */
+  readonly sold = input(false);
+
+  protected readonly action = computed(() => vehicleMainAction(this.hero(), this.sold()));
 
   protected readonly tone = computed(() => {
     const h = this.hero();

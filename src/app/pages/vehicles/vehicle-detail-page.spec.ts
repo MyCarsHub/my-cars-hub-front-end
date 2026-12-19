@@ -1337,6 +1337,32 @@ describe('VehicleDetail, página única', () => {
       expect(pick).toHaveBeenCalledTimes(1);
     });
 
+    it('a ação principal aparece uma vez em cada tamanho: barra no celular, cartão pintado no computador', async () => {
+      await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
+      const actions = Array.from(host().querySelectorAll<HTMLElement>('a, button')).filter(
+        (el) => text(el) === 'Novo aluguel',
+      );
+      expect(actions).toHaveLength(2);
+      const mobile = actions.filter((el) => el.closest('app-sticky-action-bar'));
+      const desktop = actions.filter((el) => el.closest('[data-hero-action]'));
+      expect(mobile).toHaveLength(1);
+      expect(desktop).toHaveLength(1);
+      expect(mobile[0].closest('app-sticky-action-bar')?.className).toContain('lg:hidden');
+      expect(desktop[0].closest('[data-hero-action]')?.className).toContain('hidden lg:flex');
+      expect(desktop[0].getAttribute('href')).toBe('/alugueis/novo?vehicleId=veh-1');
+      expect(host().querySelector('[data-vehicle-hero-card] a[href^="/alugueis"]')).toBeNull();
+    });
+
+    it('alugado: Ver aluguel também uma vez em cada tamanho', async () => {
+      await setup({ active: activeRental });
+      const actions = Array.from(host().querySelectorAll<HTMLElement>('a, button')).filter(
+        (el) => text(el) === 'Ver aluguel',
+      );
+      expect(actions).toHaveLength(2);
+      expect(actions.filter((el) => el.closest('app-sticky-action-bar'))).toHaveLength(1);
+      expect(actions.filter((el) => el.closest('[data-hero-action]'))).toHaveLength(1);
+    });
+
     it('Vender abre o diálogo de venda', async () => {
       await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
       menuItem('Vender')!.click();

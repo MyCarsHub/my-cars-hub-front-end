@@ -35,6 +35,7 @@ import { VehiclePendencias } from './components/vehicle-pendencias/vehicle-pende
 import { VehicleRentalHero } from './components/vehicle-rental-hero/vehicle-rental-hero';
 import { VehicleDocumentsCard } from './vehicle-documents-card';
 import { VehicleHeroCard } from './components/vehicle-hero-card/vehicle-hero-card';
+import { VehicleMainActionBar } from './components/vehicle-main-action/vehicle-main-action';
 import { VehicleAttention } from './components/vehicle-attention/vehicle-attention';
 import { DocumentLike } from '../../components/documents/documents-card';
 import {
@@ -111,6 +112,7 @@ export function ipvaYearFromQuery(value: string | null): number | null {
     VehicleActionsMenu,
     VehicleDocumentsCard,
     VehicleHeroCard,
+    VehicleMainActionBar,
     VehicleAttention,
     VehicleHistoryGroup,
     VehicleIcon,
@@ -533,12 +535,8 @@ export class VehicleDetail implements OnInit {
     this.photo.set(url && source ? { url, source } : null);
   }
 
-  private readonly heroCard = viewChild(VehicleHeroCard);
-
   /** "Trocar foto" do menu: o seletor de arquivo e o envio moram no herói. */
-  protected changePhoto(): void {
-    this.heroCard()?.pickPhoto();
-  }
+  protected readonly heroCard = viewChild(VehicleHeroCard);
 
   protected onPhotoFailed(): void {
     this.photoFailed.set(true);

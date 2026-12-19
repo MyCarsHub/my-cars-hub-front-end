@@ -134,7 +134,7 @@
               aria-label="Carregando o aluguel"
             ></div>
           } @else if (hero(); as h) {
-            <app-vehicle-rental-hero [hero]="h" />
+            <app-vehicle-rental-hero [hero]="h" [sold]="sold()" />
           }
         </div>
 
@@ -308,6 +308,8 @@
         <app-notes-panel class="lg:col-span-12 xl:col-span-8 enter-up" style="--stagger-i: 4" linkType="VEHICLE" [linkId]="v.id" [linkLabel]="v.plate" />
       </div>
     </section>
+
+    <app-vehicle-main-action-bar [hero]="rentalLoading() ? null : hero()" [sold]="sold()" />
   }
 </app-default-page-layout>
 
@@ -325,7 +327,7 @@
       (transition)="transitionStatus($event)"
       (sell)="askSell()"
       (undoSale)="askUndoSale()"
-      (changePhoto)="changePhoto()"
+      (changePhoto)="heroCard()?.pickPhoto()"
       (delete)="deleteOpen.set(true)"
     />
   }
