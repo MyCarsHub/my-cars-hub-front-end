@@ -161,96 +161,30 @@
               (retry)="retry('pendencias')"
             />
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-x-4 lg:gap-x-6 items-start">
-
-            <div class="contents lg:block lg:order-2 lg:col-span-6 xl:col-span-4 min-w-0">
-              <div class="order-3 min-w-0 enter-up" style="--stagger-i: 1">
-                <app-list-group heading="Veículo">
-                  <div appListRow>
-                    <span class="tile" aria-hidden="true"><app-vehicle-icon name="car" /></span>
-                    <span class="t">
-                      <b class="[overflow-wrap:anywhere]">{{ v.brand | vehicleLabel: v.model }}</b>
-                      <small>{{ v.yearManufacture }} / {{ v.yearModel }}{{ v.color ? ', ' + v.color : '' }}</small>
-                    </span>
-                  </div>
-                  <dl appKvList inset>
-                    <div><dt>Hodômetro</dt><dd class="tabular-nums whitespace-nowrap shrink-0">{{ formatKm(v.hodometer) }}</dd></div>
-                    <div><dt>Tipo</dt><dd>{{ typeLabel() }}</dd></div>
-                    <div><dt>Criado em</dt><dd class="tabular-nums whitespace-nowrap shrink-0">{{ formatDate(v.createdDate) }}</dd></div>
-                    <div>
-                      <dt>Última alteração</dt>
-                      <dd class="tabular-nums whitespace-nowrap shrink-0">{{ v.modifyDate ? formatDate(v.modifyDate) : '—' }}</dd>
-                    </div>
-                  </dl>
-                </app-list-group>
-              </div>
+          <!-- Seções (VdCel/VdDesk, 19/12): cada linha leva a onde a coisa se resolve. Documentos e
+               inventário seguem embaixo até ganharem sub-página; as linhas rolam até eles. -->
+          <div class="flex flex-col min-w-0">
+            <div class="min-w-0 enter-up" style="--stagger-i: 1">
+              <app-vehicle-sections
+                [vehicle]="v"
+                [summary]="summary()"
+                [pendencias]="pendencias()"
+                [hero]="rentalLoading() ? null : hero()"
+                [sold]="sold()"
+              >
+                <app-notes-panel linkType="VEHICLE" [linkId]="v.id" [linkLabel]="v.plate" />
+              </app-vehicle-sections>
             </div>
-
-            <div class="contents lg:block lg:order-2 lg:col-span-6 xl:col-span-4 min-w-0">
-              <div class="order-4 min-w-0 enter-up" style="--stagger-i: 2">
-                <app-list-group heading="Documentação">
-                  @if (v.licensingExpiration) {
-                    <div appListRow data-licensing-row>
-                      <span class="tile" aria-hidden="true"><app-vehicle-icon name="document" /></span>
-                      <span class="t">
-                        <b>Licenciamento</b>
-                        <small>Vence em {{ formatDate(v.licensingExpiration) }}</small>
-                      </span>
-                      @if (licensingChip(); as chip) {
-                        <app-status-chip size="sm" [tone]="chip.tone">{{ chip.label }}</app-status-chip>
-                      }
-                    </div>
-                  }
-                  @if (hasIpva()) {
-                    <div appListRow data-ipva-row>
-                      <span class="tile" aria-hidden="true"><app-vehicle-icon name="card" /></span>
-                      <span class="t">
-                        <b>{{ ipvaTitle() }}</b>
-                        <small>{{ ipvaDetail() }}</small>
-                      </span>
-                      @if (ipvaChip(); as chip) {
-                        <app-status-chip size="sm" [tone]="chip.tone">{{ chip.label }}</app-status-chip>
-                      }
-                    </div>
-                  }
-                  <dl appKvList [inset]="!!v.licensingExpiration || hasIpva()">
-                    <div><dt>Chassi</dt><dd class="tabular-nums">{{ v.chassis ?? '—' }}</dd></div>
-                    <div><dt>RENAVAM</dt><dd class="tabular-nums">{{ v.renavam ?? '—' }}</dd></div>
-                    <div><dt>Data de compra</dt><dd class="tabular-nums whitespace-nowrap shrink-0">{{ formatDate(v.purchaseDate) }}</dd></div>
-                    <div>
-                      <dt>Valor de compra</dt>
-                      <dd class="tabular-nums whitespace-nowrap shrink-0">
-                        @if (summary()?.finance?.purchasePriceMissing && !sold()) {
-                          <a
-                            [routerLink]="['/veiculos', v.id, 'editar']"
-                            class="inline-flex items-center min-h-11 -my-2 text-primary-700 dark:text-primary-300"
-                          >Informar</a>
-                        } @else {
-                          {{ formatMoney(v.purchasePrice) }}
-                        }
-                      </dd>
-                    </div>
-                  </dl>
-                </app-list-group>
-              </div>
+            <div id="vehicle-documents" class="min-w-0 enter-up scroll-mt-4" style="--stagger-i: 2">
+              <!-- A foto enviada pelo herói muda a chave: o card relê os anexos e avisa a página. -->
+              <app-vehicle-documents-card
+                variant="rows"
+                [vehicleId]="v.id"
+                [reloadKey]="docsKey()"
+                (documentsChange)="onDocumentsChange($event)"
+              />
             </div>
-
-            <div
-              class="contents lg:grid lg:grid-cols-2 lg:grid-flow-row-dense lg:gap-x-6 lg:items-start lg:order-2 lg:col-span-12
-                     xl:block xl:col-span-4 min-w-0"
-            >
-              <div class="order-2 min-w-0 enter-up" style="--stagger-i: 3">
-                <!-- A foto enviada pelo herói muda a chave: o card relê os anexos e avisa a página. -->
-                <app-vehicle-documents-card
-                  variant="rows"
-                  [vehicleId]="v.id"
-                  [reloadKey]="docsKey()"
-                  (documentsChange)="onDocumentsChange($event)"
-                />
-              </div>
-            </div>
-            <!-- Inventário na largura toda (canvas InvDesk): a grade de ladrilhos precisa de 4 a 5 colunas. -->
-            <div class="order-5 min-w-0 enter-up sm:col-span-2 lg:order-3 lg:col-span-12" style="--stagger-i: 4">
+            <div id="vehicle-inventory" class="min-w-0 enter-up scroll-mt-4" style="--stagger-i: 3">
               <app-vehicle-inventory-section [vehicleId]="v.id" [locked]="sold()" [vehicleLabel]="(v.brand | vehicleLabel: v.model) + ' · ' + formatPlate(v.plate)" />
             </div>
           </div>
@@ -322,7 +256,6 @@
             [focusYear]="ipvaFocusYear()"
           />
         </div>
-        <app-notes-panel class="lg:col-span-12 xl:col-span-8 enter-up" style="--stagger-i: 4" linkType="VEHICLE" [linkId]="v.id" [linkLabel]="v.plate" />
       </div>
     </section>
 
@@ -347,7 +280,7 @@
       (undoSale)="askUndoSale()"
       (changePhoto)="heroCard()?.pickPhoto()"
       (checkInventory)="selectTab('veiculo'); inventory()?.openAll()"
-      (newNote)="selectTab('gerencia'); notes()?.startCreate()"
+      (newNote)="selectTab('veiculo'); notes()?.startCreate()"
       (delete)="deleteOpen.set(true)"
     />
   }
