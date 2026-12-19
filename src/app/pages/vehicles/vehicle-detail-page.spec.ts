@@ -137,6 +137,8 @@ describe('VehicleDetail, página única', () => {
     ipvaYears?: IpvaYear[];
     /** O sinistro aberto do carro, lido só com o status SINISTRO. */
     incident?: Observable<VehicleIncident | null>;
+    /** A leitura do próprio veículo; por padrão, `of(vehicle)`. */
+    load?: () => Observable<Vehicle>;
   }
 
   let fixture: ComponentFixture<VehicleDetail>;
@@ -156,7 +158,8 @@ describe('VehicleDetail, página única', () => {
   /** Abre o menu de 3 pontos (do computador, ou do celular) e devolve os itens. */
   const menuItems = (where: 'desktop' | 'mobile' = 'desktop'): HTMLButtonElement[] => {
     const root = host().querySelector<HTMLElement>(`[data-page-actions="${where}"]`)!;
-    const trigger = root.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
+    // Computador: menu suspenso; celular: folha de baixo (VdCel).
+    const trigger = root.querySelector<HTMLButtonElement>('button[aria-haspopup]')!;
     if (trigger.getAttribute('aria-expanded') !== 'true') {
       trigger.click();
       fixture.detectChanges();
@@ -178,6 +181,7 @@ describe('VehicleDetail, página única', () => {
   async function setup(options: Options = {}): Promise<void> {
     const {
       vehicle = baseVehicle,
+      load,
       summary = of(summaryOf()),
       pendencias = of([]),
       active = null,
@@ -235,7 +239,7 @@ describe('VehicleDetail, página única', () => {
         {
           provide: VehiclesService,
           useValue: {
-            getOne: vi.fn(() => of(vehicle)),
+            getOne: vi.fn(load ?? (() => of(vehicle))),
             getGerenciaSummary,
             getPendencias,
             listRentals: list,
@@ -1222,9 +1226,14 @@ describe('VehicleDetail, página única', () => {
     expect(text(card)).toContain('Prata · 2023/2024');
     expect(text(card.querySelector('app-plate-chip'))).toBe('RTA-4B21');
     expect(card.querySelector('[data-vehicle-status]')).not.toBeNull();
-    // O cabeçalho do layout fica sem h1: o único h1 é o do herói.
-    expect(host().querySelector('header h1')).toBeNull();
-    expect(host().querySelectorAll('h1')).toHaveLength(1);
+    // Celular: o h1 do herói; computador: o do cabeçalho. Cada um some no outro tamanho.
+    expect(card.querySelector('app-vehicle-title')?.className).toContain('lg:hidden');
+    const desktop = host().querySelector<HTMLElement>('header [data-desktop-title]')!;
+    expect(desktop.className).toContain('hidden lg:flex');
+    expect(desktop.querySelector('h1')?.className).toContain('text-3xl');
+    expect(text(desktop.querySelector('h1'))).toBe('Fiat Argo 2024');
+    expect(text(desktop.querySelector('app-plate-chip'))).toBe('RTA-4B21');
+    expect(host().querySelectorAll('h1')).toHaveLength(2);
     expect(text()).not.toContain('Gerência do veículo');
     expect(host().querySelector('[data-vehicle-status]')?.textContent).toContain('Alugado');
   });
@@ -1255,6 +1264,10 @@ describe('VehicleDetail, página única', () => {
         'Editar',
         'Marcar em manutenção',
         'Marcar inativo',
+        'Conferir inventário',
+        'Nova vistoria',
+        'Buscar multas agora',
+        'Nova anotação',
         'Vender',
         'Excluir',
       ];
@@ -1337,6 +1350,59 @@ describe('VehicleDetail, página única', () => {
       expect(pick).toHaveBeenCalledTimes(1);
     });
 
+  describe('fidelidade às pranchas (auditoria de 19/12)', () => {
+    it('carregando: esqueleto com a forma da página, parado com movimento reduzido', async () => {
+      await setup({ load: () => NEVER });
+      const skeleton = host().querySelector<HTMLElement>('[data-vehicle-skeleton]')!;
+      expect(skeleton.getAttribute('role')).toBe('status');
+      expect(skeleton.getAttribute('aria-label')).toBe('Carregando o veículo');
+      expect(text()).not.toContain('Carregando…');
+      const bones = Array.from(skeleton.querySelectorAll<HTMLElement>('.animate-pulse'));
+      expect(bones.length).toBeGreaterThan(5);
+      expect(bones.every((b) => b.className.includes('motion-reduce:animate-none'))).toBe(true);
+      expect(skeleton.querySelector('.border')).toBeNull();
+    });
+
+    it('falha ao abrir: "Tentar novamente" relê o veículo e a página abre', async () => {
+      let calls = 0;
+      await setup({
+        load: () =>
+          ++calls === 1 ? throwError(() => new HttpErrorResponse({ status: 500 })) : of(baseVehicle),
+      });
+      const retryButton = host().querySelector<HTMLButtonElement>('[data-load-retry]')!;
+      expect(text(retryButton)).toBe('Tentar novamente');
+      retryButton.click();
+      fixture.detectChanges();
+      expect(calls).toBe(2);
+      expect(host().querySelector('[data-vehicle-hero-card]')).not.toBeNull();
+    });
+
+    it('computador: a coluna do carro tem 380px e fica presa ao rolar', async () => {
+      await setup();
+      const column = host().querySelector<HTMLElement>('[data-hero-column]')!;
+      expect(column.className).toContain('lg:sticky');
+      expect(column.parentElement?.className).toContain('lg:grid-cols-[380px_minmax(0,1fr)]');
+    });
+
+    it('o esqueleto do aluguel também para com movimento reduzido', async () => {
+      await setup({ active: activeRental, detailFails: false });
+      const fixtureHost = host();
+      const comp = fixture.componentInstance as unknown as { rentalLoading: { set(v: boolean): void } };
+      comp.rentalLoading.set(true);
+      fixture.detectChanges();
+      const bone = fixtureHost.querySelector<HTMLElement>('[aria-label="Carregando o aluguel"]')!;
+      expect(bone.className).toContain('motion-reduce:animate-none');
+    });
+
+    it('cartão pintado no computador: legenda e valor acima do botão, do backend', async () => {
+      await setup({ active: activeRental });
+      const caption = host().querySelector<HTMLElement>('[data-hero-action-caption]')!;
+      expect(text(caption)).toContain('Semanal · devolve 31/12');
+      expect(caption.closest('[data-hero-action]')?.className).toContain('hidden lg:flex');
+      expect(host().querySelector('[data-hero-driver]')?.className).toContain('text-2xl');
+    });
+  });
+
     it('a ação principal aparece uma vez em cada tamanho: barra no celular, cartão pintado no computador', async () => {
       await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
       const actions = Array.from(host().querySelectorAll<HTMLElement>('a, button')).filter(
@@ -1361,6 +1427,31 @@ describe('VehicleDetail, página única', () => {
       expect(actions).toHaveLength(2);
       expect(actions.filter((el) => el.closest('app-sticky-action-bar'))).toHaveLength(1);
       expect(actions.filter((el) => el.closest('[data-hero-action]'))).toHaveLength(1);
+    });
+
+    it('Nova anotação abre a folha de criar do painel de anotações, sem sair da página', async () => {
+      await setup();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+      expect(host().querySelector('app-note-form-sheet')).toBeNull();
+      menuItem('Nova anotação')!.click();
+      fixture.detectChanges();
+      expect(host().querySelector('app-notes-panel app-note-form-sheet')).not.toBeNull();
+      expect(panel('gerencia').hidden).toBe(false);
+      // Só a troca de aba (query string desta página); nunca a lista de anotações.
+      const urls = navigate.mock.calls.map((call) => String(call[0]));
+      expect(urls.some((url) => url.includes('/anotacoes'))).toBe(false);
+    });
+
+    it('celular: escolher um item e sair da página no meio da saída da folha não dá NG0953', async () => {
+      const logged = [vi.spyOn(console, 'warn'), vi.spyOn(console, 'error')];
+      await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
+      menuItem('Excluir', 'mobile')!.click();
+      fixture.detectChanges();
+      fixture.destroy();
+      await new Promise((resolve) => setTimeout(resolve, 260));
+      const messages = logged.flatMap((spy) => spy.mock.calls.map((call) => String(call[0])));
+      expect(messages.some((m) => m.includes('NG0953'))).toBe(false);
+      logged.forEach((spy) => spy.mockRestore());
     });
 
     it('Vender abre o diálogo de venda', async () => {

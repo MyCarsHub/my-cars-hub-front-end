@@ -132,6 +132,11 @@ export class NotesPanel {
   protected readonly error = signal<string | null>(null);
   protected readonly total = signal(0);
   protected readonly creating = signal(false);
+
+  /** "Nova anotação" de fora do painel (o menu do detalhe do veículo): a mesma folha de criar. */
+  startCreate(): void {
+    this.creating.set(true);
+  }
   protected readonly editing = signal<NoteDto | null>(null);
   protected readonly detail = signal<NoteDto | null>(null);
   /** Nota na folha "Concluir". */

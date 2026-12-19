@@ -176,6 +176,8 @@ describe('VehicleHeroCard', () => {
     expect(upload()?.textContent).toContain('Adicionar foto');
     expect(upload()?.getAttribute('aria-label')).toBe('Adicionar foto do veículo');
     expect(upload()?.className).toContain('border-dashed');
+    expect(upload()?.textContent).toContain('Toque para enviar ou arraste a imagem');
+    expect(upload()?.textContent).toContain('JPG, PNG ou WebP');
   });
 
   it('vendido sem foto: só consulta, sem marcação de upload', () => {
@@ -326,6 +328,17 @@ describe('VehicleHeroCard', () => {
     const click = vi.spyOn(input, 'click').mockImplementation(() => undefined);
     (fixture.debugElement.children[0].componentInstance as VehicleHeroCard).pickPhoto();
     expect(click).not.toHaveBeenCalled();
+  });
+
+  it('soltar a imagem na área envia como o seletor', async () => {
+    const { fixture, upload } = render();
+    const file = new File(['x'], 'carro.jpg', { type: 'image/jpeg' });
+    const drop = new Event('drop', { cancelable: true }) as Event & { dataTransfer: unknown };
+    Object.defineProperty(drop, 'dataTransfer', { value: { files: [file] } });
+    upload()!.dispatchEvent(drop);
+    await fixture.whenStable();
+    expect(drop.defaultPrevented).toBe(true);
+    expect(uploadDocument).toHaveBeenCalledWith('veh-1', 'PHOTO', file);
   });
 
   it('PDF é recusado na tela, sem ir ao servidor', async () => {

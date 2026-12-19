@@ -1,5 +1,20 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { BottomSheet } from '../../../../components/core/bottom-sheet/bottom-sheet';
+import { formatBrl } from '../../../../pipes/brl.pipe';
+import { FineLookupService } from '../../../../services/fine-lookup.service';
 import { ActionsMenu } from '../../../../components/core/actions-menu/actions-menu';
 import { VehicleStatus } from '../../../../types/vehicle.types';
 
@@ -38,10 +53,49 @@ const ITEM =
 @Component({
   selector: 'app-vehicle-actions-menu',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ActionsMenu, RouterLink],
-  host: { class: 'inline-flex' },
+  imports: [ActionsMenu, BottomSheet, NgTemplateOutlet, RouterLink],
+  host: {
+    class: 'inline-flex',
+    '(pointerdown)': 'loadPrice()',
+    '(focusin)': 'loadPrice()',
+  },
   template: `
-    <app-actions-menu label="Ações do veículo" [menuWidth]="288" [pop]="true">
+    @if (variant() === 'sheet') {
+      <!-- Celular (VdCel): o menu abre como folha de baixo. -->
+      <button
+        type="button"
+        aria-label="Ações do veículo"
+        aria-haspopup="dialog"
+        [attr.aria-expanded]="sheetOpen()"
+        class="press grid h-11 w-11 place-items-center rounded-full bg-surface text-fg
+               focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+        (click)="sheetOpen.set(true)"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="12" cy="5" r="1.8" />
+          <circle cx="12" cy="12" r="1.8" />
+          <circle cx="12" cy="19" r="1.8" />
+        </svg>
+      </button>
+      @if (sheetOpen()) {
+        <app-bottom-sheet title="Ações do veículo" (closed)="sheetOpen.set(false)">
+          <div
+            role="menu"
+            aria-label="Ações do veículo"
+            class="-mx-2 flex flex-col"
+            (click)="onSheetClick($event)"
+          >
+            <ng-container [ngTemplateOutlet]="items" />
+          </div>
+        </app-bottom-sheet>
+      }
+    } @else {
+      <app-actions-menu label="Ações do veículo" [menuWidth]="288" [pop]="true">
+        <ng-container [ngTemplateOutlet]="items" />
+      </app-actions-menu>
+    }
+
+    <ng-template #items>
       @if (sold()) {
         <button
           type="button"
@@ -91,6 +145,46 @@ const ITEM =
           }
         </button>
       }
+      <button
+        type="button"
+        role="menuitem"
+        data-menu="inventory"
+        [class]="item"
+        [disabled]="sold()"
+        [attr.title]="lockReason()"
+        (click)="checkInventory.emit()"
+      >
+        <span class="text-fg">Conferir inventário</span>
+        @if (sold()) {
+          <small class="text-xs text-fg-muted">{{ soldHint }}</small>
+        }
+      </button>
+      <a
+        role="menuitem"
+        data-menu="inspection"
+        [class]="item"
+        [routerLink]="['/vistorias', 'nova']"
+        [queryParams]="{ vehicleId: vehicleId() }"
+      >
+        <span class="text-fg">Nova vistoria</span>
+      </a>
+      <a
+        role="menuitem"
+        data-menu="fines-lookup"
+        [class]="item"
+        [routerLink]="['/veiculos', vehicleId(), 'gerencia', 'multas']"
+      >
+        <span class="text-fg">{{ finesLabel() }}</span>
+      </a>
+      <button
+        type="button"
+        role="menuitem"
+        data-menu="note"
+        [class]="item"
+        (click)="newNote.emit()"
+      >
+        <span class="text-fg">Nova anotação</span>
+      </button>
       @if (sold()) {
         <button
           type="button"
@@ -121,10 +215,15 @@ const ITEM =
           <small class="text-xs text-fg-muted">{{ reason }}</small>
         }
       </button>
-    </app-actions-menu>
+    </ng-template>
   `,
 })
 export class VehicleActionsMenu {
+  private readonly fineLookup = inject(FineLookupService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** `sheet`: folha de baixo (celular, VdCel); `menu`: menu suspenso (computador, VdDesk). */
+  readonly variant = input<'menu' | 'sheet'>('menu');
   readonly vehicleId = input.required<string>();
   readonly status = input.required<VehicleStatus>();
   readonly sold = input(false);
@@ -139,9 +238,47 @@ export class VehicleActionsMenu {
   readonly sell = output<void>();
   readonly undoSale = output<void>();
   readonly changePhoto = output<void>();
+  /** Nova anotação: a folha de criar do painel de anotações da página. */
+  readonly newNote = output<void>();
+  /** Conferir inventário: a conferência passo a passo do inventário da página. */
+  readonly checkInventory = output<void>();
   readonly delete = output<void>();
 
   protected readonly item = ITEM;
+  protected readonly sheetOpen = signal(false);
+
+  private readonly sheet = viewChild(BottomSheet);
+
+  /** Na folha, escolher um item fecha a folha, com a saída animada (o item já fez a ação dele). */
+  protected onSheetClick(event: Event): void {
+    const target = event.target as HTMLElement | null;
+    const chosen = target?.closest<HTMLElement>('[role="menuitem"]');
+    if (chosen && !chosen.hasAttribute('disabled')) this.sheet()?.requestClose();
+  }
+
+  /**
+   * "Buscar multas agora · R$ 5,36" (VdCel): o preço por consulta que o servidor cobra, o mesmo
+   * da página de Multas, só formatado. Lido uma vez, quando o menu é tocado; sem ele, só o nome.
+   */
+  private readonly lookupPrice = signal<number | null>(null);
+  private priceRequested = false;
+  protected readonly finesLabel = computed(() => {
+    const cents = this.lookupPrice();
+    return cents == null ? 'Buscar multas agora' : `Buscar multas agora · ${formatBrl(cents)}`;
+  });
+
+  protected loadPrice(): void {
+    if (this.priceRequested) return;
+    this.priceRequested = true;
+    this.fineLookup
+      .vehicle(this.vehicleId())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (st) => this.lookupPrice.set(st?.priceCents ?? null),
+        // Sem preço, o item continua com o nome: a falha não é desta tela.
+        error: () => this.lookupPrice.set(null),
+      });
+  }
   protected readonly soldHint = SOLD_LOCK_HINT;
   /** Por que Excluir não responde: a venda primeiro, depois o aluguel em curso. */
   protected readonly deleteReason = computed(

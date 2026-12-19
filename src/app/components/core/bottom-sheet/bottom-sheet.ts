@@ -196,6 +196,7 @@ export class BottomSheet implements OnInit, OnDestroy {
   protected readonly fade = signal(false);
   private readonly doc = inject(DOCUMENT);
   private opener: HTMLElement | null = null;
+  private leaveTimer: ReturnType<typeof setTimeout> | null = null;
   private observer: ResizeObserver | null = null;
 
   constructor() {
@@ -228,6 +229,9 @@ export class BottomSheet implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    // A saída animada não termina numa folha que já saiu da tela: emitir `closed` depois
+    // disso dispara NG0953 (quem usa navegou ou destruiu a folha no meio da animação).
+    if (this.leaveTimer !== null) clearTimeout(this.leaveTimer);
     this.observer?.disconnect();
     // Devolve o foco a quem abriu, se ele ainda estiver na página.
     if (this.opener && this.doc.contains(this.opener)) this.opener.focus();
@@ -242,7 +246,10 @@ export class BottomSheet implements OnInit, OnDestroy {
     this.leaving.set(true);
     const reduced = this.doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     const reducedDelay = this.bare() ? BOTTOM_SHEET_REDUCED_FADE_MS : 0;
-    setTimeout(() => this.closed.emit(), reduced ? reducedDelay : BOTTOM_SHEET_LEAVE_MS);
+    this.leaveTimer = setTimeout(() => {
+      this.leaveTimer = null;
+      this.closed.emit();
+    }, reduced ? reducedDelay : BOTTOM_SHEET_LEAVE_MS);
   }
 
   protected onEscape(event: Event): void {

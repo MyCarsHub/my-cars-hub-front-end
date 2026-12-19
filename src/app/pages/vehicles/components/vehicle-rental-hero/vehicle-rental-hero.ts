@@ -25,7 +25,7 @@ import { vehicleMainAction } from '../vehicle-main-action/vehicle-main-action';
             <span class="text-xs uppercase tracking-wide text-white/80">Aluguel em curso</span>
             <span
               data-hero-driver
-              class="text-[32px] sm:text-[40px] font-semibold tracking-tight leading-tight [overflow-wrap:anywhere]"
+              class="text-2xl font-semibold tracking-tight leading-tight [overflow-wrap:anywhere]"
             >{{ h.driver }}</span>
             <span data-hero-line class="text-xs text-white/85 leading-snug">{{ h.line }}</span>
           </div>
@@ -43,7 +43,7 @@ import { vehicleMainAction } from '../vehicle-main-action/vehicle-main-action';
           <span class="text-xs uppercase tracking-wide text-white/80">{{ h.label }}</span>
           <span
             data-hero-big
-            class="text-[32px] sm:text-[40px] font-semibold tracking-tight leading-tight tabular-nums
+            class="text-2xl font-semibold tracking-tight leading-tight tabular-nums
                    [overflow-wrap:anywhere]"
           >{{ h.big }}</span>
           @if (h.quote) {
@@ -57,7 +57,11 @@ import { vehicleMainAction } from '../vehicle-main-action/vehicle-main-action';
       <!-- A ação principal (VdDesk): no cartão só a partir de lg; no celular ela mora na barra
            do rodapé (VdCel), e o cartão fica sem botão. -->
       @if (action(); as a) {
-        <div class="hidden lg:flex" data-hero-action>
+        <div class="hidden lg:flex items-center justify-between gap-3" data-hero-action>
+          <span class="flex min-w-0 flex-col" data-hero-action-caption>
+            <span class="text-xs text-white/85">{{ a.caption }}</span>
+            <b class="text-base font-semibold tabular-nums">{{ a.value }}</b>
+          </span>
           <a appPaintedAction [tone]="tone()" [routerLink]="a.link" [queryParams]="a.query">
             <app-vehicle-icon [name]="a.icon" [strokeWidth]="2.2" />
             {{ a.label }}

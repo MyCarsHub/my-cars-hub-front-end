@@ -246,7 +246,9 @@ export class VehicleInventorySection {
       });
   }
 
-  protected openAll(): void {
+  /** Também chamado pelo menu do detalhe: carregando ou travado (vendido), não abre. */
+  openAll(): void {
+    if (this.loading() || this.locked()) return;
     this.open(null);
   }
 

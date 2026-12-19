@@ -1,7 +1,10 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { of, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { FineLookupService } from '../../../../services/fine-lookup.service';
 
 import type { VehicleStatus } from '../../../../types/vehicle.types';
 import {
@@ -28,6 +31,8 @@ const SOLD_REASON = 'Veículo vendido em 20/08/2026 para Maria.';
       (sell)="events.push('sell')"
       (undoSale)="events.push('undo')"
       (changePhoto)="events.push('photo')"
+      (checkInventory)="events.push('inventory')"
+      (newNote)="events.push('note')"
       (delete)="events.push('delete')"
     />
   `,
@@ -41,8 +46,34 @@ class Host {
   readonly events: string[] = [];
 }
 
+@Component({
+  imports: [VehicleActionsMenu],
+  template: `
+    <app-vehicle-actions-menu
+      variant="sheet"
+      vehicleId="veh-1"
+      status="AVAILABLE"
+      [hasPhoto]="true"
+      (sell)="events.push('sell')"
+    />
+  `,
+})
+class SheetHost {
+  readonly events: string[] = [];
+}
+
 describe('VehicleActionsMenu', () => {
-  beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([])] }));
+  let lookupStatus: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    lookupStatus = vi.fn(() => of({ priceCents: 536 }));
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: FineLookupService, useValue: { vehicle: lookupStatus } },
+      ],
+    });
+  });
 
   function render(init: (h: Host) => void = () => undefined) {
     const fixture = TestBed.createComponent(Host);
@@ -66,33 +97,23 @@ describe('VehicleActionsMenu', () => {
   });
 
   it.each<[VehicleStatus, string[]]>([
-    [
-      'AVAILABLE',
-      ['Editar', 'Trocar foto', 'Marcar em manutenção', 'Marcar inativo', 'Vender', 'Excluir'],
-    ],
-    [
-      'MAINTENANCE',
-      ['Editar', 'Trocar foto', 'Marcar disponível', 'Marcar inativo', 'Vender', 'Excluir'],
-    ],
-    [
-      'INACTIVE',
-      ['Editar', 'Trocar foto', 'Marcar disponível', 'Marcar em manutenção', 'Vender', 'Excluir'],
-    ],
-    [
-      'SINISTRO',
-      [
-        'Editar',
-        'Trocar foto',
-        'Liberar para aluguel',
-        'Marcar em manutenção',
-        'Marcar inativo',
-        'Vender',
-        'Excluir',
-      ],
-    ],
-  ])('%s: os itens, na ordem do canvas', (status, expected) => {
+    ['AVAILABLE', ['Marcar em manutenção', 'Marcar inativo']],
+    ['MAINTENANCE', ['Marcar disponível', 'Marcar inativo']],
+    ['INACTIVE', ['Marcar disponível', 'Marcar em manutenção']],
+    ['SINISTRO', ['Liberar para aluguel', 'Marcar em manutenção', 'Marcar inativo']],
+  ])('%s: os itens, na ordem do canvas', (status, transitions) => {
     const { labels } = render((h) => h.status.set(status));
-    expect(labels()).toEqual(expected);
+    expect(labels()).toEqual([
+      'Editar',
+      'Trocar foto',
+      ...transitions,
+      'Conferir inventário',
+      'Nova vistoria',
+      'Buscar multas agora · R$ 5,36',
+      'Nova anotação',
+      'Vender',
+      'Excluir',
+    ]);
   });
 
   it('sem foto não há Trocar foto: o herói mostra "Adicionar foto"', () => {
@@ -153,6 +174,64 @@ describe('VehicleActionsMenu', () => {
     expect(item('photo')).toBeNull();
     expect(item('sell')).toBeNull();
     expect(item('undo-sale')?.disabled).toBe(false);
+  });
+
+  it('os quatro atalhos: inventário e anotação avisam a página; vistoria e multas são links do carro', () => {
+    const { fixture, item } = render();
+    item('inventory')!.click();
+    item('note')!.click();
+    expect(fixture.componentInstance.events).toEqual(['inventory', 'note']);
+    expect(item('note')?.tagName).toBe('BUTTON');
+    expect(item('note')?.getAttribute('href')).toBeNull();
+    expect(item('inspection')?.getAttribute('href')).toBe('/vistorias/nova?vehicleId=veh-1');
+    expect(item('fines-lookup')?.getAttribute('href')).toBe('/veiculos/veh-1/gerencia/multas');
+  });
+
+  it('Buscar multas agora mostra o preço do servidor, lido uma vez ao tocar o menu', () => {
+    const { fixture, root, item } = render();
+    expect(lookupStatus).toHaveBeenCalledTimes(1);
+    expect(lookupStatus).toHaveBeenCalledWith('veh-1');
+    expect(item('fines-lookup')?.textContent?.replace(/\s/g, ' ').trim()).toBe(
+      'Buscar multas agora · R$ 5,36',
+    );
+    root.querySelector('app-vehicle-actions-menu')!.dispatchEvent(new Event('pointerdown'));
+    fixture.detectChanges();
+    expect(lookupStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it('sem preço (a leitura falhou), o item fica só com o nome', () => {
+    lookupStatus.mockReturnValue(throwError(() => new Error('x')));
+    const { item } = render();
+    expect(item('fines-lookup')?.textContent?.trim()).toBe('Buscar multas agora');
+  });
+
+  it('vendido: Conferir inventário travado com o motivo (o inventário é só leitura)', () => {
+    const { item } = render((h) => h.sold.set(true));
+    expect(item('inventory')?.disabled).toBe(true);
+    expect(item('inventory')?.getAttribute('title')).toBe(SOLD_REASON);
+    expect(item('inventory')?.textContent).toContain(SOLD_LOCK_HINT);
+  });
+
+  it('celular: o gatilho abre a folha de baixo com os mesmos itens; escolher fecha a folha', async () => {
+    const fixture = TestBed.createComponent(SheetHost);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const trigger = root.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
+    expect(trigger.getAttribute('aria-label')).toBe('Ações do veículo');
+    expect(root.querySelector('app-bottom-sheet')).toBeNull();
+    trigger.click();
+    fixture.detectChanges();
+    const sheet = root.querySelector('app-bottom-sheet')!;
+    expect(sheet.querySelector('[role="menu"]')).not.toBeNull();
+    expect(sheet.querySelectorAll('[role="menuitem"]').length).toBe(10);
+    sheet.querySelector<HTMLButtonElement>('[data-menu="sell"]')!.click();
+    fixture.detectChanges();
+    // A folha sai com a animação (requestClose), não some no mesmo tique.
+    expect(root.querySelector('app-bottom-sheet')).not.toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 260));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.events).toEqual(['sell']);
+    expect(root.querySelector('app-bottom-sheet')).toBeNull();
   });
 
   it('em transição as trocas de status esperam', () => {

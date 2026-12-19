@@ -80,17 +80,11 @@ import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-next-step';
 
-export type VehicleTab = 'veiculo' | 'gerencia';
+import { VehicleTab, ipvaYearFromQuery, tabFromQuery } from './vehicle-detail-query';
+import { VehicleTitle } from './components/vehicle-title/vehicle-title';
+import { VehicleDetailSkeleton } from './components/vehicle-detail-skeleton/vehicle-detail-skeleton';
 
-/** O segmento vem de `?aba=gerencia`: é para lá que o caminho antigo redireciona. */
-function tabFromQuery(value: string | null): VehicleTab {
-  return value === 'gerencia' ? 'gerencia' : 'veiculo';
-}
-
-/** `?ipva=AAAA` vem da página IPVA da frota: o ano que a seção de IPVA abre. */
-export function ipvaYearFromQuery(value: string | null): number | null {
-  return value && /^\d{4}$/.test(value) ? Number(value) : null;
-}
+export { ipvaYearFromQuery } from './vehicle-detail-query';
 
 @Component({
   selector: 'app-vehicle-detail',
@@ -112,6 +106,8 @@ export function ipvaYearFromQuery(value: string | null): number | null {
     VehicleActionsMenu,
     VehicleDocumentsCard,
     VehicleHeroCard,
+    VehicleTitle,
+    VehicleDetailSkeleton,
     VehicleMainActionBar,
     VehicleAttention,
     VehicleHistoryGroup,
@@ -141,7 +137,7 @@ export class VehicleDetail implements OnInit {
 
   protected readonly vehicle = signal<Vehicle | null>(null);
   protected readonly loading = signal(false);
-  /** Falha ao CARREGAR o veículo — banner com caminho de volta pra lista. */
+  /** Falha ao CARREGAR o veículo — banner com "Tentar novamente" e a volta para a lista. */
   protected readonly error = signal<string | null>(null);
   /**
    * Falha de uma OPERAÇÃO da tela (excluir, transição de status). Banner inline,
@@ -465,14 +461,13 @@ export class VehicleDetail implements OnInit {
     this.rentalLoading.set(false);
   }
 
-  protected retrySummary(): void {
-    const id = this.vehicle()?.id;
-    if (id) this.loadSummary(id);
-  }
-
-  protected retryPendencias(): void {
-    const id = this.vehicle()?.id;
-    if (id) this.loadPendencias(id);
+  /** "Tentar novamente" das três leituras que podem falhar sozinhas. */
+  protected retry(read: 'vehicle' | 'summary' | 'pendencias'): void {
+    const id = this.vehicle()?.id ?? this.route.snapshot.paramMap.get('id');
+    if (!id) return;
+    if (read === 'vehicle') this.load(id);
+    else if (read === 'summary') this.loadSummary(id);
+    else this.loadPendencias(id);
   }
 
   /** Venda e desfazer mudam Resultado e pendências, e a página não recarrega sozinha. */
@@ -535,8 +530,10 @@ export class VehicleDetail implements OnInit {
     this.photo.set(url && source ? { url, source } : null);
   }
 
-  /** "Trocar foto" do menu: o seletor de arquivo e o envio moram no herói. */
+  /** Trocar foto, Conferir inventário e Nova anotação do menu: o gesto mora em cada bloco. */
   protected readonly heroCard = viewChild(VehicleHeroCard);
+  protected readonly inventory = viewChild(VehicleInventorySection);
+  protected readonly notes = viewChild(NotesPanel);
 
   protected onPhotoFailed(): void {
     this.photoFailed.set(true);
