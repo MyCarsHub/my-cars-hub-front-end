@@ -96,6 +96,7 @@
             [showPhoto]="showPhoto()"
             [photoFileName]="photoFileName()"
             [plate]="formatPlate(v.plate)"
+            [rental]="rentalLoading() ? null : hero()"
             (photoFailed)="onPhotoFailed()"
             (photoAdded)="docsKey.set(docsKey() + 1)"
           />
@@ -160,7 +161,7 @@
               </div>
               <dl appKvList inset>
                 <div><dt>Hodômetro</dt><dd class="tabular-nums whitespace-nowrap shrink-0">{{ formatKm(v.hodometer) }}</dd></div>
-                <div><dt>Tipo</dt><dd>{{ typeLabel() }}</dd></div>
+                <div><dt>Tipo</dt><dd>{{ typeLabels[v.type] ?? '—' }}</dd></div>
                 <div><dt>Criado em</dt><dd class="tabular-nums whitespace-nowrap shrink-0">{{ formatDate(v.createdDate) }}</dd></div>
                 <div>
                   <dt>Última alteração</dt>
@@ -308,6 +309,8 @@
         <app-notes-panel class="lg:col-span-12 xl:col-span-8 enter-up" style="--stagger-i: 4" linkType="VEHICLE" [linkId]="v.id" [linkLabel]="v.plate" />
       </div>
     </section>
+
+    <app-vehicle-main-action-bar [hero]="rentalLoading() ? null : hero()" [sold]="sold()" />
   }
 </app-default-page-layout>
 

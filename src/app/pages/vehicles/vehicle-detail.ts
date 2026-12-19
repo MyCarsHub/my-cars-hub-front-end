@@ -35,6 +35,7 @@ import { VehiclePendencias } from './components/vehicle-pendencias/vehicle-pende
 import { VehicleRentalHero } from './components/vehicle-rental-hero/vehicle-rental-hero';
 import { VehicleDocumentsCard } from './vehicle-documents-card';
 import { VehicleHeroCard } from './components/vehicle-hero-card/vehicle-hero-card';
+import { VehicleMainActionBar } from './components/vehicle-main-action/vehicle-main-action';
 import { VehicleAttention } from './components/vehicle-attention/vehicle-attention';
 import { DocumentLike } from '../../components/documents/documents-card';
 import {
@@ -111,6 +112,7 @@ export function ipvaYearFromQuery(value: string | null): number | null {
     VehicleActionsMenu,
     VehicleDocumentsCard,
     VehicleHeroCard,
+    VehicleMainActionBar,
     VehicleAttention,
     VehicleHistoryGroup,
     VehicleIcon,
@@ -223,10 +225,7 @@ export class VehicleDetail implements OnInit {
   /** Muda quando o herói grava a foto: remonta o card de documentos, que relê os anexos. */
   protected readonly docsKey = signal(0);
 
-  protected readonly typeLabel = computed(() => {
-    const t = this.vehicle()?.type;
-    return t ? TYPE_LABEL[t] : '—';
-  });
+  protected readonly typeLabels = TYPE_LABEL;
 
   // ---- Venda (FEAT-0072) ------------------------------------------------
 
