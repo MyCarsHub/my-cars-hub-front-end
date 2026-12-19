@@ -137,6 +137,14 @@ describe('NotificationFeedService', () => {
       service.stopPolling();
     });
 
+    it('"Marcar todas como lidas" manda category=EVENT: lembrete não é marcado', () => {
+      const service = create();
+      service.markAllRead().subscribe();
+
+      const call = httpPatch.mock.calls.find((c) => String(c[0]).endsWith('/read-all'));
+      expect((call?.[2] as { params?: HttpParams }).params?.get('category')).toBe('EVENT');
+    });
+
     it('a lista do sino pede category=EVENT', () => {
       const service = create();
       service.list().subscribe();

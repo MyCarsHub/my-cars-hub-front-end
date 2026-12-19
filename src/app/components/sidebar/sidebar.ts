@@ -233,7 +233,7 @@ export const NAV_ITEMS: NavItem[] = [
   /*
    * MENU NOVO (canvas "Menu novo", 13/11, aprovado pelo dono): Frota só com o que é do carro
    * no dia a dia; o dinheiro (Gastos, Ajustes, Relatórios e os três custos fixos do carro) no
-   * grupo Financeiro; Alertas saiu do menu (aba Vencimentos do sino); Roadmap virou aba de
+   * grupo Financeiro; Alertas saiu do menu (Vencimentos, no sino); Roadmap virou aba de
    * Novidades; Novidades no pé; Suporte e Perfil no menu de três pontos do bloco do usuário.
    * Nenhuma URL mudou, só o menu. Os `roles` de cada item são os mesmos de antes: a paridade
    * com os guards é `sidebar-guard-parity.spec.ts`, e o que cada papel vê é `sidebar-roles.spec.ts`.

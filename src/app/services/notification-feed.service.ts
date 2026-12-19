@@ -201,12 +201,11 @@ export class NotificationFeedService {
    * marcadas agora PARA ESTE USUÁRIO — não o total da empresa e não o restante.
    * Depois dele o não-lidas do usuário é sempre 0, então zeramos localmente.
    *
-   * Sem `category`: o contrato da FEAT-0692 não filtra o `read-all`, então ele marca também os
-   * lembretes. Nada visível muda, porque o painel Vencimentos lê `/v1/alerts/documents`, que não
-   * tem estado de leitura.
+   * Com `category=EVENT`: marca só os eventos do sino, nunca os lembretes de vencimento.
    */
   markAllRead(): Observable<MarkAllReadResult> {
-    return this.http.patch<MarkAllReadResult>(`${BASE}/read-all`, {}).pipe(
+    const params = new HttpParams().set('category', BELL_CATEGORY);
+    return this.http.patch<MarkAllReadResult>(`${BASE}/read-all`, {}, { params }).pipe(
       tap(() => {
         this._unreadCount.set(0);
         this._items.update((list) => list.map((it) => ({ ...it, read: true })));

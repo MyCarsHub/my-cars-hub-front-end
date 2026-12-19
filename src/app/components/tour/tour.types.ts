@@ -16,7 +16,7 @@ export const TOUR_ANCHORS = {
   drivers: 'drivers',
   /** Botão do acordeão "Financeiro" (menu novo) — precisa ser aberto para Relatórios existir. */
   financeGroup: 'finance-group',
-  /** O sino (aba Vencimentos), fora da barra lateral desde o menu novo. */
+  /** O sino (Vencimentos pelo link "Ver vencimentos"), fora da barra lateral desde o menu novo. */
   alerts: 'alerts',
   reports: 'reports',
   /** A linha Novidades no pé do menu: o Roadmap é uma aba dela desde o menu novo. */
