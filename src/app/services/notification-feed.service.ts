@@ -4,12 +4,23 @@ import { isPlatformBrowser } from '@angular/common';
 import { Observable, catchError, finalize, map, tap, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { PagedResponse } from '../types/paged.types';
-import { MarkAllReadResult, NotificationItem, UnreadCount } from '../types/notification-feed.types';
+import {
+  MarkAllReadResult,
+  NotificationCategory,
+  NotificationItem,
+  UnreadCount,
+} from '../types/notification-feed.types';
 import { OWNED_HTTP_ERRORS } from './http-errors.context';
 import { SessionService } from './session.service';
 import { TenantResetRegistry } from './tenant-reset.registry';
 
 const BASE = `${environment.apiUrl}/notifications`;
+
+/**
+ * O sino mostra e conta só eventos de verdade (FEAT-0692/0693): lembrete de vencimento mora no
+ * painel Vencimentos e nunca entra na lista nem no contador.
+ */
+export const BELL_CATEGORY: NotificationCategory = 'EVENT';
 
 /** Intervalo do polling do contador de não lidas. */
 const POLL_INTERVAL_MS = 60_000;
@@ -116,13 +127,16 @@ export class NotificationFeedService {
     this.tickUnreadCount();
   }
 
-  /** `GET /v1/notifications`. */
+  /** `GET /v1/notifications?category=EVENT`. */
   list(unreadOnly = false, page = 0, size = 10): Observable<PagedResponse<NotificationItem>> {
     this._loading.set(true);
     this._error.set(null);
     this.lastUnreadOnly = unreadOnly;
 
-    let params = new HttpParams().set('page', String(page)).set('size', String(size));
+    let params = new HttpParams()
+      .set('page', String(page))
+      .set('size', String(size))
+      .set('category', BELL_CATEGORY);
     if (unreadOnly) params = params.set('unreadOnly', 'true');
 
     return this.http.get<PagedResponse<NotificationItem>>(BASE, { params }).pipe(
@@ -141,7 +155,7 @@ export class NotificationFeedService {
   }
 
   /**
-   * `GET /v1/notifications/unread-count`.
+   * `GET /v1/notifications/unread-count?category=EVENT`: lembretes nunca contam no sino.
    *
    * Roda sozinho, de 60 em 60s e no instante em que a aba volta a ficar visível,
    * inclusive quando o Android devolve a página depois da galeria de fotos. Nada
@@ -156,6 +170,7 @@ export class NotificationFeedService {
   refreshUnreadCount(): Observable<UnreadCount> {
     return this.http
       .get<UnreadCount>(`${BASE}/unread-count`, {
+        params: new HttpParams().set('category', BELL_CATEGORY),
         context: new HttpContext().set(OWNED_HTTP_ERRORS, true),
       })
       .pipe(tap((res) => this._unreadCount.set(res?.count ?? 0)));
@@ -185,9 +200,12 @@ export class NotificationFeedService {
    * `PATCH /v1/notifications/read-all`. O `count` devolvido são as linhas
    * marcadas agora PARA ESTE USUÁRIO — não o total da empresa e não o restante.
    * Depois dele o não-lidas do usuário é sempre 0, então zeramos localmente.
+   *
+   * Com `category=EVENT`: marca só os eventos do sino, nunca os lembretes de vencimento.
    */
   markAllRead(): Observable<MarkAllReadResult> {
-    return this.http.patch<MarkAllReadResult>(`${BASE}/read-all`, {}).pipe(
+    const params = new HttpParams().set('category', BELL_CATEGORY);
+    return this.http.patch<MarkAllReadResult>(`${BASE}/read-all`, {}, { params }).pipe(
       tap(() => {
         this._unreadCount.set(0);
         this._items.update((list) => list.map((it) => ({ ...it, read: true })));

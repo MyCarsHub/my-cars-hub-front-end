@@ -57,10 +57,11 @@ async function waitFor(
 }
 
 /**
- * Sino com duas abas (menu novo, prancha 3): dono e gerente veem Notificações e Vencimentos;
- * o motorista, que recebe 403 em `/v1/alerts/documents`, vê só Notificações, sem abas.
+ * Sino simples (prancha SimplesC): sem abas. Dono e gerente têm o link "Ver vencimentos" no fim
+ * da lista, que abre o painel de vencimentos de sempre; o motorista, que recebe 403 em
+ * `/v1/alerts/documents`, não tem o link.
  */
-describe('NotificationBell — abas Notificações e Vencimentos', () => {
+describe('NotificationBell — "Ver vencimentos"', () => {
   let listDocumentAlerts: ReturnType<typeof vi.fn>;
 
   function configure(): void {
@@ -111,10 +112,10 @@ describe('NotificationBell — abas Notificações e Vencimentos', () => {
 
   const trigger = (host: HTMLElement) =>
     host.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
-  const tabs = (host: HTMLElement) =>
-    Array.from(host.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+  const seeDue = (host: HTMLElement) =>
+    host.querySelector<HTMLButtonElement>('[data-bell-see-due]');
 
-  /** A aba Vencimentos é baixada com `import()`: espera a promessa e redesenha. */
+  /** O painel de vencimentos é baixado com `import()`: espera a promessa e redesenha. */
   async function settle(fixture: {
     detectChanges(): void;
     whenStable(): Promise<unknown>;
@@ -135,75 +136,60 @@ describe('NotificationBell — abas Notificações e Vencimentos', () => {
   afterEach(() => sessionStorage.clear());
 
   for (const role of ['OWNER', 'MANAGER'] as const) {
-    it(`${role}: o painel tem as abas Notificações e Vencimentos, abrindo em Notificações`, async () => {
+    it(`${role}: sem abas; a lista abre e termina em "Ver vencimentos"`, async () => {
       signInAs(role);
       const { fixture, host } = render();
-        await openPanel(fixture);
+      await openPanel(fixture);
 
-      expect(tabs(host).map((t) => t.textContent!.trim())).toEqual(['Notificações', 'Vencimentos']);
-      expect(tabs(host)[0].getAttribute('aria-selected')).toBe('true');
-      expect(host.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe(
-        'Notificações e vencimentos',
-      );
-      expect(host.textContent).toContain('Marcar todas como lidas');
+      expect(host.querySelector('[role="tablist"]')).toBeNull();
+      expect(host.querySelector('[role="tab"]')).toBeNull();
+      expect(host.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe('Notificações');
+      expect(seeDue(host)?.textContent?.trim()).toBe('Ver vencimentos');
     });
   }
 
-  it('DRIVER: só Notificações, sem abas (Vencimentos é da frota e 403 para ele)', async () => {
+  it('DRIVER: sem "Ver vencimentos" (Vencimentos é da frota e 403 para ele)', async () => {
     signInAs('DRIVER');
     const { fixture, host } = render();
     await openPanel(fixture);
 
-    expect(tabs(host)).toHaveLength(0);
-    expect(host.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe(
-      'Notificações recentes',
-    );
+    expect(seeDue(host)).toBeNull();
     expect(host.textContent).not.toContain('Vencimentos');
   });
 
-  it('tocar em Vencimentos troca de aba e carrega os vencimentos sob demanda', async () => {
+  it('"Ver vencimentos" troca a lista pelo painel de vencimentos, e "Voltar" traz a lista', async () => {
     signInAs('OWNER');
     const { fixture, host } = render();
     await openPanel(fixture);
 
-    tabs(host)[1].click();
+    seeDue(host)!.click();
     fixture.detectChanges();
-    expect(tabs(host)[1].getAttribute('aria-selected')).toBe('true');
-    const panel = host.querySelector('[data-bell-due]')!;
-    expect(panel.getAttribute('role')).toBe('tabpanel');
-    expect(host.textContent).not.toContain('Marcar todas como lidas');
-
+    expect(host.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe('Vencimentos');
+    expect(host.querySelector('[data-bell-list]')).toBeNull();
     await settle(fixture);
     expect(host.querySelector('app-due-alerts-panel')).not.toBeNull();
     expect(listDocumentAlerts).toHaveBeenCalled();
-  });
 
-  it('setas movem entre as abas', async () => {
-    signInAs('MANAGER');
-    const { fixture, host } = render();
-    await openPanel(fixture);
-
-    tabs(host)[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    host.querySelector<HTMLButtonElement>('button[aria-label="Voltar para notificações"]')!.click();
     fixture.detectChanges();
-    expect(tabs(host)[1].getAttribute('aria-selected')).toBe('true');
-    expect(document.activeElement).toBe(tabs(host)[1]);
+    expect(host.querySelector('[data-bell-list]')).not.toBeNull();
+    expect(host.querySelector('app-due-alerts-panel')).toBeNull();
   });
 
-  it('aberto de fora (chip do Dashboard, link antigo) já entra na aba Vencimentos', async () => {
+  it('aberto de fora (chip do Dashboard, link antigo) já entra em Vencimentos', async () => {
     signInAs('OWNER');
     const { fixture, host } = render();
     TestBed.inject(NotificationBellStore).openOn('vencimentos');
     await waitFor(fixture, '[role="dialog"]');
 
-    expect(host.querySelector('[role="dialog"]')).not.toBeNull();
-    expect(tabs(host)[1].getAttribute('aria-selected')).toBe('true');
+    expect(host.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe('Vencimentos');
     await settle(fixture);
     expect(host.querySelector('app-due-alerts-panel')).not.toBeNull();
   });
 
-  it('se a aba Vencimentos não baixar, mostra o erro com "Tentar de novo" (nunca esqueleto eterno)', async () => {
+  it('se o painel de vencimentos não baixar, mostra o erro com "Tentar de novo" (nunca esqueleto eterno)', async () => {
     signInAs('OWNER');
-    TestBed.inject(NotificationBellStore).selectTab('vencimentos');
+    TestBed.inject(NotificationBellStore).show('vencimentos');
     const fixture = TestBed.createComponent(BellPanel);
     const panel = fixture.componentInstance as unknown as {
       duePanel: { set(v: null): void };
@@ -247,7 +233,7 @@ describe('NotificationBell — abas Notificações e Vencimentos', () => {
 @Component({ template: '' })
 class Stub {}
 
-describe('/alertas abre o sino na aba Vencimentos', () => {
+describe('/alertas abre o sino em Vencimentos', () => {
   beforeEach(() => {
     sessionStorage.clear();
     TestBed.resetTestingModule();
@@ -268,7 +254,7 @@ describe('/alertas abre o sino na aba Vencimentos', () => {
     expect(result instanceof UrlTree && result.toString()).toBe('/dashboard');
     const store = TestBed.inject(NotificationBellStore);
     expect(store.open()).toBe(true);
-    expect(store.tab()).toBe('vencimentos');
+    expect(store.view()).toBe('vencimentos');
   });
 
   it('dentro do app: a página atual fica e o sino abre por cima', async () => {
@@ -301,7 +287,7 @@ describe('/alertas abre o sino na aba Vencimentos', () => {
     expect(alertas.loadComponent).toBeUndefined();
   });
 
-  it('a aba Vencimentos é exatamente dos papéis que o roleGuard de /alertas deixa entrar', async () => {
+  it('"Ver vencimentos" é exatamente dos papéis que o roleGuard de /alertas deixa entrar', async () => {
     const guard = findAlertas(routes)!.canActivate!.find(isRoleGuard) as CanActivateFn;
     for (const role of ['OWNER', 'MANAGER', 'DRIVER']) {
       signInAs(role);

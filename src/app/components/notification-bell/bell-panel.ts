@@ -18,33 +18,23 @@ import { Router } from '@angular/router';
 import { ClickOutsideDirective } from '../../utils/directives/click-outside.directive';
 import { NotificationFeedService } from '../../services/notification-feed.service';
 import { SessionService } from '../../services/session.service';
-import {
-  NotificationItem,
-  NotificationSeverity,
-  RENTAL_NOTICE_TYPES,
-} from '../../types/notification-feed.types';
-import { BellTab, DUE_ALERTS_ROLES, NotificationBellStore } from './notification-bell.store';
+import { NotificationItem } from '../../types/notification-feed.types';
+import { BellIcon, bellIcon, bellRelativeTime, bellSections } from './bell-row';
+import { BellView, DUE_ALERTS_ROLES, NotificationBellStore } from './notification-bell.store';
 
 /** Quantidade de notificações mostradas no painel do sino. */
 const PANEL_SIZE = 10;
 
-/** Prazo da notificação como texto em fundo tingido — sem bolinha (regra do dono). */
-const SEVERITY_CHIP: Record<NotificationSeverity, string> = {
-  DANGER: 'bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300',
-  WARNING: 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200',
-  INFO: 'bg-surface-sunken text-fg-muted',
-};
-
-/** Ordem das abas, para as setas do teclado. */
-const TABS: readonly BellTab[] = ['notificacoes', 'vencimentos'];
-
 /**
- * O painel do sino (canvas "Menu novo", prancha 3), baixado na primeira abertura: só o
- * gatilho e o contador moram no pacote inicial (`NotificationBell`).
+ * O painel do sino (canvas "Sino simples (opções)", prancha SimplesC), baixado na primeira
+ * abertura: só o gatilho e o contador moram no pacote inicial (`NotificationBell`).
  *
- * Dono e gerente: abas **Notificações** (10 mais recentes, "Marcar todas como lidas") e
- * **Vencimentos** (a antiga página `/alertas`, baixada à parte na primeira vez que a aba
- * aparece). Motorista: só Notificações, sem abas — `/v1/alerts/documents` é 403 para ele.
+ * Uma lista só de eventos de verdade (`category=EVENT`), em **Novas** (não lidas, com
+ * "Marcar todas como lidas") e **Anteriores** (lidas). Cada linha: ícone do tipo, uma linha de
+ * texto e o tempo relativo. Celular: folha que sobe de baixo; computador: popover.
+ *
+ * Dono e gerente têm, no fim, o link **Ver vencimentos**, que troca a lista pelo painel de
+ * vencimentos de sempre (baixado à parte). Motorista não: `/v1/alerts/documents` é 403 para ele.
  *
  * Abre e fecha pelo `NotificationBellStore`. Recebe o foco ao nascer; `Escape` e a escolha
  * de um item fecham e devolvem o foco ao gatilho (`store.close(true)`).
@@ -56,14 +46,28 @@ const TABS: readonly BellTab[] = ['notificacoes', 'vencimentos'];
   templateUrl: './bell-panel.html',
   host: { class: 'contents' },
   styles: `
+    /* Celular: folha que sobe de baixo. Computador: popover que desce do sino. */
     .bell-panel {
-      animation: bell-in 280ms cubic-bezier(0.32, 0.72, 0, 1);
-      transform-origin: top right;
+      animation: bell-sheet-in 320ms cubic-bezier(0.32, 0.72, 0, 1);
     }
-    /* Computador, aba Vencimentos: painel largo para a tabela (sem passar da coluna de conteúdo). */
     @media (min-width: 1024px) {
+      .bell-panel {
+        animation-name: bell-in;
+        transform-origin: top right;
+      }
+      /* Vencimentos: painel largo para a tabela (sem passar da coluna de conteúdo). */
       .bell-panel[data-wide='true'] {
         width: min(780px, calc(100vw - var(--sidebar-w, 300px) - 3rem));
+      }
+    }
+    @keyframes bell-sheet-in {
+      from {
+        opacity: 0.6;
+        transform: translateY(40px);
+      }
+      to {
+        opacity: 1;
+        transform: none;
       }
     }
     @keyframes bell-in {
@@ -95,40 +99,43 @@ export class BellPanel {
 
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   private readonly menuItems = viewChildren<ElementRef<HTMLElement>>('menuItem');
-  private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('tabButton');
 
   /** O painel nasce ao abrir: o primeiro render leva o foco para dentro dele. */
   private focusOnRender = true;
 
-  protected readonly tab = this.store.tab;
   protected readonly items = this.feed.items;
   protected readonly loading = this.feed.loading;
   protected readonly error = this.feed.error;
-  protected readonly hasUnread = computed(() => this.feed.unreadCount() > 0);
 
-  /** Abas só para quem lê os vencimentos da frota (papel do TOKEN, a fonte do `roleGuard`). */
-  protected readonly showTabs = signal(
+  /** Novas (não lidas) e Anteriores (lidas); seção vazia não aparece. */
+  protected readonly sections = computed(() => bellSections(this.items()));
+
+  /** O painel nasce a cada abertura: o "agora" do tempo relativo é o da abertura. */
+  private readonly now = Date.now();
+
+  /** "Ver vencimentos" só para quem lê os vencimentos da frota (papel do TOKEN, fonte do `roleGuard`). */
+  protected readonly canSeeDue = signal(
     DUE_ALERTS_ROLES.includes(this.session.getCompanyRoleFromToken() ?? ''),
   );
 
-  /** Aba efetiva: sem abas, sempre Notificações. */
-  protected readonly activeTab = computed<BellTab>(() =>
-    this.showTabs() ? this.tab() : 'notificacoes',
+  /** Vista efetiva: sem acesso aos vencimentos, sempre a lista. */
+  protected readonly view = computed<BellView>(() =>
+    this.canSeeDue() ? this.store.view() : 'notificacoes',
   );
 
-  /** A aba Vencimentos, baixada com `import()` na primeira vez que aparece. */
+  /** O painel de vencimentos, baixado com `import()` na primeira vez que aparece. */
   protected readonly duePanel = signal<Type<unknown> | null>(null);
-  /** O download da aba falhou (deploy novo trocou os arquivos, rede caiu): erro + tentar de novo. */
+  /** O download falhou (deploy novo trocou os arquivos, rede caiu): erro + tentar de novo. */
   protected readonly duePanelFailed = signal(false);
 
   constructor() {
     untracked(() => {
-      if (this.activeTab() === 'notificacoes') this.loadNotifications();
+      if (this.view() === 'notificacoes') this.loadNotifications();
     });
 
-    // Aba Vencimentos visível (pelo sino, pelo Dashboard ou por um link antigo): baixa a aba.
+    // Vencimentos visível (pelo link, pelo Dashboard ou por um link antigo): baixa o painel.
     effect(() => {
-      if (this.activeTab() === 'vencimentos') untracked(() => this.ensureDuePanel());
+      if (this.view() === 'vencimentos') untracked(() => this.ensureDuePanel());
     });
 
     // Foco ao abrir: depois do primeiro desenho, o primeiro item se a lista já veio; senão o
@@ -155,24 +162,25 @@ export class BellPanel {
     }
   }
 
-  protected selectTab(tab: BellTab): void {
-    if (this.tab() === tab) return;
-    this.store.selectTab(tab);
-    if (tab === 'notificacoes') this.loadNotifications();
+  /** "Ver vencimentos" e a volta para a lista. */
+  protected show(view: BellView): void {
+    if (this.store.view() === view) return;
+    this.store.show(view);
+    if (view === 'notificacoes') this.loadNotifications();
   }
 
-  /** Setas esquerda/direita, Home e End entre as abas (a seleção acompanha o foco). */
-  protected onTabKeydown(event: KeyboardEvent): void {
-    const current = TABS.indexOf(this.tab());
-    let next: number | null = null;
-    if (event.key === 'ArrowRight') next = (current + 1) % TABS.length;
-    else if (event.key === 'ArrowLeft') next = (current - 1 + TABS.length) % TABS.length;
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = TABS.length - 1;
-    if (next === null) return;
-    event.preventDefault();
-    this.selectTab(TABS[next]);
-    this.tabButtons()[next]?.nativeElement.focus();
+  /** "Tentar de novo" do estado de erro da lista. */
+  protected retryList(): void {
+    this.loadNotifications();
+  }
+
+  protected icon(item: NotificationItem): BellIcon {
+    return bellIcon(item.type);
+  }
+
+  /** Tempo relativo ("há 2 h", "ontem"), sem `new Date()` no template. */
+  protected when(item: NotificationItem): string {
+    return bellRelativeTime(item.createdAt, this.now);
   }
 
   /**
@@ -226,28 +234,7 @@ export class BellPanel {
     elements[next].focus();
   }
 
-  protected severityChip(severity: NotificationSeverity): string {
-    return SEVERITY_CHIP[severity] ?? SEVERITY_CHIP.INFO;
-  }
-
-  /** Vencimento relativo em pt-BR (sem `new Date()` no template). */
-  protected dueLabel(item: NotificationItem): string {
-    const iso = item.dueDate;
-    // Aviso de aluguel (RenR7): o `dueDate` é o FIM do aluguel, não um vencimento; o título
-    // e o texto já dizem a data. Sem o selo "Vence em N dias".
-    if (!iso || RENTAL_NOTICE_TYPES.has(item.type)) return '';
-    const due = new Date(iso.length === 10 ? `${iso}T00:00:00` : iso);
-    if (Number.isNaN(due.getTime())) return '';
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    due.setHours(0, 0, 0, 0);
-    const days = Math.round((due.getTime() - today.getTime()) / 86_400_000);
-    if (days === 0) return 'Vence hoje';
-    if (days < 0) return Math.abs(days) === 1 ? 'Vencido há 1 dia' : `Vencido há ${Math.abs(days)} dias`;
-    return days === 1 ? 'Falta 1 dia' : `Faltam ${days} dias`;
-  }
-
-  /** "Tentar de novo" depois de o download da aba Vencimentos falhar. */
+  /** "Tentar de novo" depois de o download do painel de vencimentos falhar. */
   protected retryDuePanel(): void {
     this.duePanelFailed.set(false);
     this.ensureDuePanel();

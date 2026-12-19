@@ -21,13 +21,14 @@ import { NotificationBellStore } from './notification-bell.store';
 const BADGE_CAP = 99;
 
 /**
- * Sino de notificações (canvas "Menu novo", prancha 3) — o GATILHO e o contador.
+ * Sino de notificações (canvas "Sino simples (opções)", prancha SimplesC) — o GATILHO e o
+ * contador. O contador vem de `unread-count?category=EVENT`: lembrete de vencimento nunca conta.
  *
- * O painel (abas Notificações e Vencimentos) é o `BellPanel`, baixado com `import()` na
+ * O painel (eventos em Novas e Anteriores, e Vencimentos pelo link) é o `BellPanel`, baixado com `import()` na
  * primeira abertura: ele não pesa no pacote inicial, onde o menu e o sino moram. Se o
  * download falhar, o lugar do painel mostra o erro com "Tentar de novo".
  *
- * Abrir/fechar e a aba vivem no `NotificationBellStore`: o chip do Dashboard e um link antigo
+ * Abrir/fechar e a vista vivem no `NotificationBellStore`: o chip do Dashboard e um link antigo
  * para `/alertas` abrem o painel direto em Vencimentos.
  *
  * Onde mora: na barra de topo do celular (`variant="bar"`, sem caixa) e na faixa do topo do

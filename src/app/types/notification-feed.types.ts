@@ -4,8 +4,8 @@
  * NÃO confundir com `services/notification.service.ts`, que é o barramento de
  * TOASTS da aplicação. Aqui o domínio é o feed persistido no backend:
  *
- * - `GET   /v1/notifications?unreadOnly&page&size`
- * - `GET   /v1/notifications/unread-count`
+ * - `GET   /v1/notifications?unreadOnly&page&size&category`
+ * - `GET   /v1/notifications/unread-count?category`
  * - `PATCH /v1/notifications/{id}/read`
  * - `PATCH /v1/notifications/read-all`
  * - `GET   /v1/alerts/documents?withinDays&page&size`
@@ -47,14 +47,34 @@ export const RENTAL_NOTICE_TYPES: ReadonlySet<string> = new Set<RentalNoticeType
  * `FINE_LOOKUP_COMPLETED`: um "Buscar agora" em lote terminou. INFO, sem `dueDate`; as contagens
  * vêm no texto da mensagem e `actionUrl` leva à página Multas (`/multas`).
  */
-export type FineNoticeType = 'FINE_FOUND_BY_LOOKUP' | 'FINE_LOOKUP_CAP_WARNING' | 'FINE_LOOKUP_COMPLETED';
+export type FineNoticeType =
+  | 'FINE_FOUND_BY_LOOKUP'
+  | 'FINE_LOOKUP_CAP_WARNING'
+  | 'FINE_LOOKUP_COMPLETED'
+  | 'FINE_LOOKUP_PRICE_CHANGE'
+  | 'FINE_LOOKUP_PRICE_CHANGE_CANCELED';
+
+/**
+ * `RENTAL_CHARGE_NO_LINK`: a cobrança do aluguel ficou sem link de pagamento; `actionUrl` leva
+ * ao aluguel.
+ */
+export type ChargeNoticeType = 'RENTAL_CHARGE_NO_LINK';
+
+/**
+ * FEAT-0692 — o servidor deriva a categoria do tipo. `EVENT` é o que aconteceu (multa nova,
+ * aluguel que acabou, cobrança sem link, avisos da busca de multas); `REMINDER` é lembrete de
+ * vencimento, que mora no painel Vencimentos e nunca no sino nem no contador.
+ */
+export type NotificationCategory = 'EVENT' | 'REMINDER';
 
 export type NotificationSeverity = 'INFO' | 'WARNING' | 'DANGER';
 
 /** Item do feed (`GET /v1/notifications`). */
 export interface NotificationItem {
   id: string;
-  type: NotificationType | RentalNoticeType | FineNoticeType;
+  type: NotificationType | RentalNoticeType | FineNoticeType | ChargeNoticeType;
+  /** FEAT-0692. Ausente em respostas anteriores ao campo. */
+  category?: NotificationCategory;
   typeLabel: string;
   severity: NotificationSeverity;
   title: string;
