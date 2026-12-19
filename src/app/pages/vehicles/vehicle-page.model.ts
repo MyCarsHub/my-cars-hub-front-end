@@ -245,7 +245,7 @@ function chargeHealth(detail: RentalResponseDto | null): { ok: boolean; line: st
     : { ok: false, line: 'Nenhuma cobrança de aluguel ativa ou paga.' };
 }
 
-const PER_PERIOD: Record<RentalBillingFrequency, string> = {
+export const PER_PERIOD: Record<RentalBillingFrequency, string> = {
   DAILY: 'por dia',
   WEEKLY: 'por semana',
   MONTHLY: 'por mês',

@@ -33,9 +33,6 @@ import { formatVehicleLabel } from '../../../../utils/display-format';
 import { vehicleStatusMeta } from '../../../../utils/status-maps';
 import { VehicleDetailPhoto } from '../vehicle-detail-photo/vehicle-detail-photo';
 import { VehicleIcon } from '../vehicle-icon/vehicle-icon';
-import { vehicleMainAction } from '../vehicle-main-action/vehicle-main-action';
-import { VehicleHero } from '../../vehicle-page.model';
-import { RouterLink } from '@angular/router';
 import { heroSpecs } from './vehicle-hero.model';
 
 /** A troca gravou a nova, mas a antiga não saiu. */
@@ -55,15 +52,7 @@ const CAMERA =
 @Component({
   selector: 'app-vehicle-hero-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    AlertBanner,
-    PlateChip,
-    RouterLink,
-    SpecStrip,
-    StatusChip,
-    VehicleDetailPhoto,
-    VehicleIcon,
-  ],
+  imports: [AlertBanner, PlateChip, SpecStrip, StatusChip, VehicleDetailPhoto, VehicleIcon],
   host: { class: 'block min-w-0' },
   template: `
     <section
@@ -158,26 +147,6 @@ const CAMERA =
         <app-alert-banner variant="error" [message]="message" />
       }
       <app-spec-strip class="px-1" ariaLabel="Dados do carro" [items]="specs()" />
-      @if (action(); as a) {
-        <!-- Computador (VdDesk): a ação principal mora no herói; no celular, na barra do rodapé. -->
-        <div
-          class="hidden lg:flex items-center justify-between gap-3 px-1"
-          data-main-action-desktop
-        >
-          <span class="flex min-w-0 flex-col">
-            <span class="text-xs text-fg-muted">{{ a.caption }}</span>
-            <b class="text-base font-semibold tabular-nums">{{ a.value }}</b>
-          </span>
-          <a
-            class="press inline-flex min-h-11 flex-none items-center rounded-full bg-primary-500 px-5
-                   text-sm font-semibold text-white no-underline motion-reduce:transition-none
-                   focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
-            [routerLink]="a.link"
-            [queryParams]="a.query"
-            >{{ a.label }}</a
-          >
-        </div>
-      }
     </section>
   `,
 })
@@ -194,8 +163,6 @@ export class VehicleHeroCard {
   /** `false` também quando a foto existe mas não baixou. */
   readonly showPhoto = input(false);
   readonly photoFileName = input<string | null>(null);
-  /** O cartão pintado da página: de onde sai a ação principal (Ver aluguel, Novo aluguel…). */
-  readonly rental = input<VehicleHero | null>(null);
   /** Placa formatada, para o nome acessível da foto. */
   readonly plate = input.required<string>();
 
@@ -210,7 +177,6 @@ export class VehicleHeroCard {
   protected readonly uploadError = signal<string | null>(null);
 
   protected readonly specs = computed(() => heroSpecs(this.vehicle()));
-  protected readonly action = computed(() => vehicleMainAction(this.rental(), this.sold()));
   protected readonly name = computed(() =>
     formatVehicleLabel(this.vehicle().brand, this.vehicle().model),
   );

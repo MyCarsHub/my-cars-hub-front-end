@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
 import { StickyActionBar } from '../../../../components/core/sticky-action-bar/sticky-action-bar';
-import { VehicleHero } from '../../vehicle-page.model';
+import { PER_PERIOD, VehicleHero } from '../../vehicle-page.model';
+import { VehicleIconName } from '../vehicle-icon/vehicle-icon';
 
 /** A ação principal do estado do carro: o que a barra do celular e o herói do computador oferecem. */
 export interface VehicleMainAction {
@@ -10,9 +11,13 @@ export interface VehicleMainAction {
   /** Linha forte de baixo: "R$ 650,00", "3 dias". */
   readonly value: string;
   readonly label: string;
+  readonly icon: VehicleIconName;
   readonly link: readonly string[];
   readonly query: Readonly<Record<string, string>> | null;
 }
+
+/** Os rótulos do valor do período no cartão do aluguel ("por semana", "por mês"…). */
+const PERIOD_LABELS: readonly string[] = Object.values(PER_PERIOD);
 
 /**
  * Lê o cartão pintado que a página já monta: Ver aluguel, Ver reserva, Novo aluguel ou Ver
@@ -31,8 +36,9 @@ export function vehicleMainAction(
       .join(' · ');
     return {
       caption,
-      value: String(hero.stats[3]?.value ?? hero.driver),
+      value: hero.stats.find((s) => PERIOD_LABELS.includes(s.label))?.value ?? hero.driver,
       label: 'Ver aluguel',
+      icon: 'key',
       link: ['/alugueis', hero.rentalId],
       query: null,
     };
@@ -42,6 +48,7 @@ export function vehicleMainAction(
     caption: hero.label,
     value: hero.big,
     label: hero.action.label,
+    icon: hero.action.icon,
     link: hero.action.link,
     query: hero.action.query,
   };

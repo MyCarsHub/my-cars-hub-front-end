@@ -225,7 +225,10 @@ export class VehicleDetail implements OnInit {
   /** Muda quando o herói grava a foto: remonta o card de documentos, que relê os anexos. */
   protected readonly docsKey = signal(0);
 
-  protected readonly typeLabels = TYPE_LABEL;
+  protected readonly typeLabel = computed(() => {
+    const t = this.vehicle()?.type;
+    return t ? TYPE_LABEL[t] : '—';
+  });
 
   // ---- Venda (FEAT-0072) ------------------------------------------------
 
@@ -532,12 +535,8 @@ export class VehicleDetail implements OnInit {
     this.photo.set(url && source ? { url, source } : null);
   }
 
-  private readonly heroCard = viewChild(VehicleHeroCard);
-
   /** "Trocar foto" do menu: o seletor de arquivo e o envio moram no herói. */
-  protected changePhoto(): void {
-    this.heroCard()?.pickPhoto();
-  }
+  protected readonly heroCard = viewChild(VehicleHeroCard);
 
   protected onPhotoFailed(): void {
     this.photoFailed.set(true);

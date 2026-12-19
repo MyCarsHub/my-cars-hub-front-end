@@ -13,7 +13,6 @@ import { VehiclesService } from '../../../../services/vehicles.service';
 import type { Vehicle, VehiclePhotoSource } from '../../../../types/vehicle.types';
 import { VehicleHeroCard } from './vehicle-hero-card';
 import { heroSpecs } from './vehicle-hero.model';
-import type { VehicleHero } from '../../vehicle-page.model';
 
 const VEHICLE: Vehicle = {
   id: 'veh-1',
@@ -103,7 +102,6 @@ describe('heroSpecs', () => {
       [photo]="photo()"
       [showPhoto]="showPhoto()"
       plate="RTA-4B21"
-      [rental]="rental()"
       (photoAdded)="added = added + 1"
     />
   `,
@@ -113,7 +111,6 @@ class Host {
   readonly sold = signal(false);
   readonly photo = signal<{ url: string; source: VehiclePhotoSource } | null>(null);
   readonly showPhoto = signal(false);
-  readonly rental = signal<VehicleHero | null>(null);
   added = 0;
 }
 
@@ -163,29 +160,6 @@ describe('VehicleHeroCard', () => {
     fixture.componentInstance.sold.set(true);
     fixture.detectChanges();
     expect(root.textContent).toContain('Vendido');
-  });
-
-  it('computador: a ação principal mora no cartão (só em lg), com a query do Novo aluguel', () => {
-    const { fixture, root } = render((h) =>
-      h.rental.set({
-        kind: 'idle',
-        label: 'No pátio',
-        big: 'Disponível',
-        line: '',
-        action: {
-          label: 'Novo aluguel',
-          icon: 'plus',
-          link: ['/alugueis', 'novo'],
-          query: { vehicleId: 'veh-1' },
-        },
-      }),
-    );
-    const block = root.querySelector<HTMLElement>('[data-main-action-desktop]')!;
-    expect(block.className).toContain('hidden lg:flex');
-    expect(block.querySelector('a')?.getAttribute('href')).toBe('/alugueis/novo?vehicleId=veh-1');
-    fixture.componentInstance.sold.set(true);
-    fixture.detectChanges();
-    expect(root.querySelector('[data-main-action-desktop]')).toBeNull();
   });
 
   it('com foto: mostra a foto, sem marcação de upload', () => {

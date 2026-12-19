@@ -40,9 +40,23 @@ describe('vehicleMainAction', () => {
       caption: 'Semanal · devolve 24/12',
       value: 'R$ 650,00',
       label: 'Ver aluguel',
+      icon: 'key',
       link: ['/alugueis', 'r-1'],
       query: null,
     });
+  });
+
+  it('o valor do período é lido pelo rótulo, não pela posição', () => {
+    const reordered: RentedHero = { ...rented, stats: [...rented.stats].reverse() };
+    expect(vehicleMainAction(reordered, false)?.value).toBe('R$ 650,00');
+    const monthly: RentedHero = {
+      ...rented,
+      stats: [
+        { label: 'por mês', value: 'R$ 2.400,00' },
+        { label: 'frequência', value: 'Mensal' },
+      ],
+    };
+    expect(vehicleMainAction(monthly, false)?.value).toBe('R$ 2.400,00');
   });
 
   it('no pátio: Novo aluguel deste carro, com ?vehicleId=', () => {
