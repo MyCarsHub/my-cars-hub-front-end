@@ -114,6 +114,38 @@ describe('NotificationFeedService', () => {
     delete (document as unknown as Record<string, unknown>)['hidden'];
   });
 
+  describe('só eventos de verdade (FEAT-0693)', () => {
+    it('o contador do sino vem de unread-count?category=EVENT: lembrete nunca conta', () => {
+      const service = create();
+      service.refreshUnreadCount().subscribe();
+
+      const call = httpGet.mock.calls.find((c) => isUnreadCountUrl(c[0]));
+      const options = call?.[1] as { params?: HttpParams };
+      expect(options.params?.get('category')).toBe('EVENT');
+      expect(service.unreadCount()).toBe(3);
+    });
+
+    it('o polling também pede só eventos', () => {
+      const service = create();
+      service.startPolling();
+
+      const calls = httpGet.mock.calls.filter((c) => isUnreadCountUrl(c[0]));
+      expect(calls.length).toBeGreaterThan(0);
+      for (const c of calls) {
+        expect((c[1] as { params?: HttpParams }).params?.get('category')).toBe('EVENT');
+      }
+      service.stopPolling();
+    });
+
+    it('a lista do sino pede category=EVENT', () => {
+      const service = create();
+      service.list().subscribe();
+
+      const options = listCalls().at(-1)?.[1] as { params: HttpParams };
+      expect(options.params.get('category')).toBe('EVENT');
+    });
+  });
+
   describe('list', () => {
     it('envia page/size e só manda unreadOnly quando pedido', () => {
       const service = create();
