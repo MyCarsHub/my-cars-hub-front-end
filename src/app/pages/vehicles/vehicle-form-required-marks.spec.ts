@@ -42,6 +42,7 @@ describe('VehicleForm — o * acompanha o que trava o salvar', () => {
     purchaseDate: '#veiculo-purchase-date',
     purchasePrice: '#veiculo-purchase-price',
     fuel: '#veiculo-fuel',
+    transmission: '#veiculo-transmission',
     plateUf: '#veiculo-plate-uf',
     // Os rádios não são um campo de texto: sempre têm valor.
     documentOwnerIsCompany: null,

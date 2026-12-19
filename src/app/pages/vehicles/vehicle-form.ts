@@ -90,14 +90,18 @@ import {
   PlateLookupResult,
   UpdateVehicleRequest,
   VEHICLE_DOCUMENT_KIND_META,
-  VEHICLE_FUEL_OPTIONS,
   VEHICLE_TYPE_OPTIONS,
   Vehicle,
   VehicleDocumentKind,
+  VehicleFipe,
   VehicleFuel,
   VehicleSale,
+  VehicleTransmission,
   VehicleType,
 } from '../../types/vehicle.types';
+import { mapLookupFuel } from './vehicle-lookup-fuel';
+import { VehicleDriveFields } from './components/vehicle-drive-fields/vehicle-drive-fields';
+import { VehicleFipeValue } from './components/vehicle-fipe-value/vehicle-fipe-value';
 import { formatDocumentSize } from '../../components/documents/document-file-rules';
 import { VehiclePhotoField } from '../../components/vehicles/vehicle-photo-field/vehicle-photo-field';
 import { SessionService } from '../../services/session.service';
@@ -171,30 +175,6 @@ interface PendingVehicleDocument {
 }
 
 /**
- * Combustível do provedor de placa → enum local, em MELHOR ESFORÇO: o
- * contrato manda texto livre ("Gasolina", "Álcool"…). Sem correspondência,
- * o campo simplesmente não é preenchido — nunca inventamos valor.
- */
-function mapLookupFuel(raw: string | null): VehicleFuel | null {
-  if (!raw) return null;
-  const normalized = raw
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim()
-    .toUpperCase();
-  if (normalized === 'ALCOOL') return 'ETANOL';
-  const match = VEHICLE_FUEL_OPTIONS.find(
-    (opt) =>
-      opt.value === normalized ||
-      opt.label
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toUpperCase() === normalized,
-  );
-  return match?.value ?? null;
-}
-
-/**
  * Ano numérico de um item de ano da FIPE. O `name` costuma começar pelo ano
  * ("2014 Gasolina"); "Zero KM" (code "32000-…") não tem ano — devolve null e
  * os campos de ano ficam como estão.
@@ -239,6 +219,8 @@ function yearRangeValidator(group: AbstractControl): ValidationErrors | null {
     OnboardingPathBar,
     StatusChip,
     VehicleOwnerPicker,
+    VehicleDriveFields,
+    VehicleFipeValue,
   ],
   templateUrl: './vehicle-form.html',
 })
@@ -299,7 +281,14 @@ export class VehicleForm implements OnInit {
     dueDate: string | null;
     status: IpvaStatus | null;
   } = { amount: null, dueDate: null, status: null };
-  protected readonly fuelOptions = VEHICLE_FUEL_OPTIONS;
+  /** FEAT-0697: retrato FIPE (só leitura) e câmbio gravado, que o PUT não apaga. */
+  protected readonly fipeSnapshot = signal<VehicleFipe | null>(null);
+  protected readonly storedTransmission = signal(false);
+  /** Marca, modelo e ano do catálogo nesta tela: a primeira consulta FIPE precisa deles. */
+  protected readonly fipeCoordinates = computed(() => {
+    const [brandCode, modelCode, yearCode] = [this.fipeBrandCode(), this.fipeModelCode(), this.fipeYearCode()];
+    return brandCode && modelCode && yearCode ? { brandCode, modelCode, yearCode } : null;
+  });
 
   protected readonly editingId = signal<string | null>(null);
 
@@ -612,6 +601,7 @@ export class VehicleForm implements OnInit {
       // sinal, então negativo já é recusado como formato.
       purchasePrice: ['', [ptBrMoneyValidator({ optional: true })]],
       fuel: ['' as VehicleFuel | ''],
+      transmission: ['' as VehicleTransmission | ''],
       // Detran passo 1 — nenhum dos três é obrigatório: sem eles o carro salva e fica com
       // o chip "Falta dado para consultar" na lista.
       plateUf: [''],
@@ -1104,10 +1094,13 @@ export class VehicleForm implements OnInit {
           purchaseDate: v.purchaseDate ?? '',
           purchasePrice: v.purchasePrice != null ? formatPtBrMoney(v.purchasePrice) : '',
           fuel: (v.fuel ?? '') as VehicleFuel | '',
+          transmission: v.transmission ?? '',
           plateUf: this.storedPlateUf,
           documentOwnerIsCompany: this.storedOwnerIsCompany,
           ownerId: v.ownerId ?? '',
         });
+        this.fipeSnapshot.set(v.fipe ?? null);
+        this.storedTransmission.set(!!v.transmission);
         this.legacyIpva = {
           amount: v.ipvaAmount ?? null,
           dueDate: v.ipvaDueDate ?? null,
@@ -1443,6 +1436,7 @@ export class VehicleForm implements OnInit {
       ipvaDueDate: this.legacyIpva.dueDate,
       ipvaStatus: this.legacyIpva.status,
       fuel: (raw.fuel || null) as VehicleFuel | null,
+      transmission: raw.transmission || null,
     };
 
     if (this.isEdit()) {
