@@ -1201,12 +1201,13 @@ describe('VehicleDetail, página única', () => {
     expect(text(host().querySelector('[data-ipva-row] app-status-chip'))).toBe('Pago');
   });
 
-  it('o título é a placa e o bloco Gerência antigo saiu', async () => {
+  it('o título é o carro com o ano; a placa vira chip e o bloco Gerência antigo saiu', async () => {
     await setup();
-    expect(text(host().querySelector('h1'))).toBe('RTA-4B21');
-    expect(text()).toContain('Fiat Argo · 2024 · Prata');
+    expect(text(host().querySelector('h1'))).toBe('Fiat Argo 2024');
+    expect(text()).toContain('Prata · 2023/2024');
+    expect(text(host().querySelector('app-plate-chip'))).toBe('RTA-4B21');
     expect(text()).not.toContain('Gerência do veículo');
-    expect(host().querySelector('app-status-chip')?.textContent).toContain('Alugado');
+    expect(host().querySelector('[data-vehicle-status]')?.textContent).toContain('Alugado');
   });
 
   // ------------------------------------------------------------------- ações
@@ -1364,7 +1365,7 @@ describe('VehicleDetail, página única', () => {
 
     it('o chip diz Sinistro em rosa, sem bolinha', async () => {
       await setup({ vehicle: sinistro });
-      const chip = host().querySelector('app-status-chip');
+      const chip = host().querySelector('[data-vehicle-status]');
       expect(text(chip)).toBe('Sinistro');
       expect(chip?.className).toContain('bg-rose-100');
       // Só texto: nenhum elemento (bolinha) dentro do chip.
@@ -1439,7 +1440,7 @@ describe('VehicleDetail, página única', () => {
         ?.click();
       fixture.detectChanges();
       expect(updateStatus).toHaveBeenCalledWith(VEHICLE_ID, target);
-      expect(text(host().querySelector('app-status-chip'))).not.toBe('Sinistro');
+      expect(text(host().querySelector('[data-vehicle-status]'))).not.toBe('Sinistro');
     });
 
     it('o 409 de reserva no carro aparece na tela e o carro segue em Sinistro', async () => {
@@ -1454,7 +1455,7 @@ describe('VehicleDetail, página única', () => {
         ?.click();
       fixture.detectChanges();
       expect(text()).toContain(blocked);
-      expect(text(host().querySelector('app-status-chip'))).toBe('Sinistro');
+      expect(text(host().querySelector('[data-vehicle-status]'))).toBe('Sinistro');
     });
   });
 
