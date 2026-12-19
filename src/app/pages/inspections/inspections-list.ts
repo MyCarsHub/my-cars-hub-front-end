@@ -37,29 +37,9 @@ import {
   DriverInspectionsHome,
 } from './driver/driver-inspections-home';
 import { formatVehicleLabel, formatPlate, formatModel } from '../../utils/display-format';
-
-/** O que cada filtro oferece. `ALL` nao vai para a query. */
-const STATUS_OPTIONS: ReadonlyArray<{ value: InspectionStatus | 'ALL'; label: string }> = [
-  { value: 'ALL', label: 'Situação: Todas' },
-  { value: 'SUBMITTED', label: 'Situação: Aguardando aprovação' },
-  { value: 'PENDING', label: 'Situação: Em andamento' },
-  { value: 'APPROVED', label: 'Situação: Aprovada' },
-  { value: 'REJECTED', label: 'Situação: Recusada' },
-];
-
-const KIND_OPTIONS: ReadonlyArray<{ value: InspectionKind | 'ALL'; label: string }> = [
-  { value: 'ALL', label: 'Tipo: Todos' },
-  { value: 'CHECKOUT', label: 'Tipo: Retirada' },
-  { value: 'CHECKIN', label: 'Tipo: Devolução' },
-  // Vistoria de FROTA (sem aluguel): nasce na porta "Fazer vistoria" do dono e nao tem par
-  // em retirada/devolucao. Sem esta opcao ela nao teria como ser filtrada.
-  { value: 'FLEET', label: 'Tipo: Frota' },
-];
-
-const SORT_OPTIONS: ReadonlyArray<{ value: InspectionSort; label: string }> = [
-  { value: 'date,desc', label: 'Ordenar: Mais recentes' },
-  { value: 'date,asc', label: 'Ordenar: Mais antigas' },
-];
+import { VehicleFilterChip } from '../../components/lists/vehicle-filter-chip/vehicle-filter-chip';
+import { VehicleQueryFilter } from '../../components/lists/vehicle-filter-chip/vehicle-query-filter';
+import { KIND_OPTIONS, KPI_TILES, SORT_OPTIONS, STATUS_OPTIONS } from './inspections-list.options';
 
 /** Espera depois da ultima tecla antes de buscar — uma consulta por palavra, nao por letra. */
 export const SEARCH_DEBOUNCE_MS = 300;
@@ -79,21 +59,6 @@ interface DriverVehicle {
   readonly label: string;
   readonly plate: string | null;
 }
-
-/** Os quatro tiles, na ordem do desenho. */
-interface KpiTile {
-  readonly key: keyof InspectionSummary;
-  readonly variant: 'primary' | 'emerald-dark' | 'emerald' | 'white';
-  readonly label: string;
-  readonly detail: string;
-}
-
-const KPI_TILES: readonly KpiTile[] = [
-  { key: 'submitted', variant: 'primary', label: 'Aguardando aprovação', detail: 'precisam da sua decisão' },
-  { key: 'pending', variant: 'emerald-dark', label: 'Em andamento', detail: 'fotos sendo tiradas' },
-  { key: 'approved', variant: 'emerald', label: 'Aprovadas', detail: 'laudo em PDF disponível' },
-  { key: 'rejected', variant: 'white', label: 'Recusadas', detail: 'aguardam nova vistoria' },
-];
 
 /**
  * `/vistorias` — as vistorias da empresa em cards, com os numeros no topo.
@@ -119,7 +84,9 @@ const KPI_TILES: readonly KpiTile[] = [
     KpiCard,
     InspectionSchedulesBlock,
     DriverInspectionsHome,
+    VehicleFilterChip,
   ],
+  providers: [VehicleQueryFilter],
   templateUrl: './inspections-list.html',
 })
 export class InspectionsList implements OnInit {
@@ -132,6 +99,8 @@ export class InspectionsList implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   /** Where the inspection screens live (`/vistorias`; the local demo mounts them elsewhere). */
   private readonly root = inject(INSPECTIONS_ROOT);
+  /** `?vehicleId=` — the vehicle detail links here narrowed to one car (FEAT-0698). */
+  protected readonly vehicleFilter = inject(VehicleQueryFilter);
 
   /**
    * O MOTORISTA. Lido do TOKEN uma vez: o papel nao muda sem trocar de empresa, e trocar
@@ -182,7 +151,11 @@ export class InspectionsList implements OnInit {
    * e filtro: nao esconde nada.
    */
   protected readonly hasActiveFilters = computed(
-    () => this.normalizedQuery() !== '' || this.status() !== 'ALL' || this.kind() !== 'ALL',
+    () =>
+      this.normalizedQuery() !== '' ||
+      this.status() !== 'ALL' ||
+      this.kind() !== 'ALL' ||
+      this.vehicleFilter.id() !== '',
   );
 
   // ----------------------------------------------------------------- tiles
@@ -361,6 +334,8 @@ export class InspectionsList implements OnInit {
     this.service
       .list({
         page,
+        // Only when set: the driver's page shows no chip, so a stray `?vehicleId=` must not hide his list.
+        ...(!this.isDriver && this.vehicleFilter.id() ? { vehicleId: this.vehicleFilter.id() } : {}),
         kind: kind === 'ALL' ? null : kind,
         status: status === 'ALL' ? null : status,
         q: this.appliedQuery || null,
@@ -422,12 +397,19 @@ export class InspectionsList implements OnInit {
     this.reload(0);
   }
 
-  /** Zera TUDO — busca, situacao, tipo e ordenacao — e volta a primeira pagina. */
+  /** Zera TUDO — busca, situacao, tipo, veiculo e ordenacao — e volta a primeira pagina. */
   protected clearFilters(): void {
     this.query.set('');
     this.status.set('ALL');
     this.kind.set('ALL');
     this.sort.set('date,desc');
+    this.vehicleFilter.clear();
+    this.reload(0);
+  }
+
+  /** The chip's "×": drops only the vehicle, keeps the other filters. */
+  protected clearVehicle(): void {
+    this.vehicleFilter.clear();
     this.reload(0);
   }
 
