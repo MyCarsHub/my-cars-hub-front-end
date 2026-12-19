@@ -1,4 +1,5 @@
-<!-- Com o carro aberto, título, placa e status ficam no herói: o cabeçalho fica sem título. -->
+<!-- Com o carro aberto, o título sai do layout: no celular ele mora no herói (VdCel), no
+     computador no cabeçalho, ao lado do menu (VdDesk). -->
 <app-default-page-layout [title]="pageTitle()">
   <div pageBack class="flex items-center justify-between gap-3">
     <a
@@ -17,10 +18,21 @@
     <!-- Celular (VdCel): o menu de 3 pontos divide a linha com a volta. -->
     @if (vehicle()) {
       <div class="lg:hidden" data-page-actions="mobile">
-        <ng-container [ngTemplateOutlet]="actionsMenu" />
+        <ng-container [ngTemplateOutlet]="actionsMenu" [ngTemplateOutletContext]="{ $implicit: 'sheet' }" />
       </div>
     }
   </div>
+
+  @if (vehicle(); as v) {
+    <app-vehicle-title
+      pageSubtitle
+      place="header"
+      class="hidden lg:flex flex-wrap items-center gap-x-3.5 gap-y-2"
+      data-desktop-title
+      [vehicle]="v"
+      [sold]="sold()"
+    />
+  }
 
   <div
     pageActions
@@ -33,13 +45,15 @@
   </div>
 
   @if (loading()) {
-    <div class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm">
-      Carregando…
-    </div>
+    <app-vehicle-detail-skeleton />
   } @else if (error(); as loadError) {
-    <!-- Falha de CARREGAMENTO: o veículo não abriu, então oferece a saída. -->
+    <!-- Falha de CARREGAMENTO: o veículo não abriu, então oferece tentar de novo e a saída. -->
     <app-alert-banner variant="error">
       {{ loadError }}
+      <button type="button" data-load-retry (click)="retry('vehicle')"
+        class="ml-2 min-h-11 cursor-pointer font-semibold underline text-rose-800 dark:text-rose-200">
+        Tentar novamente
+      </button>
       <a routerLink="/veiculos"
         class="ml-2 underline font-medium text-rose-800 dark:text-rose-200 rounded
                focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 focus-visible:ring-offset-2">
@@ -85,10 +99,9 @@
       aria-labelledby="vehicle-tab-veiculo"
       [hidden]="tab() !== 'veiculo'"
     >
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-x-4 lg:gap-x-6 items-start">
-        <!-- Herói (VdCel/VdDesk, 19/12): no celular o carro vem primeiro, depois o cartão pintado;
-             no computador os dois formam a coluna da esquerda e "Precisa de atenção" a da direita. -->
-        <div class="order-0 sm:col-span-2 lg:col-span-4 mb-4 lg:mb-1.5 flex flex-col gap-3 min-w-0">
+      <!-- VdDesk: coluna do carro de 380px, presa ao rolar; à direita, atenção e o resto. -->
+      <div class="grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] lg:gap-x-6 items-start">
+        <div class="mb-4 lg:mb-1.5 flex flex-col gap-3 min-w-0 lg:sticky lg:top-6" data-hero-column>
           <app-vehicle-hero-card
             [vehicle]="v"
             [sold]="sold()"
@@ -104,7 +117,7 @@
             <app-painted-card tone="orange" role="status" data-sold-banner>
               <div class="flex flex-col gap-1.5 min-w-0">
                 <span class="text-xs uppercase tracking-wide text-white/80">Vendido</span>
-                <span class="text-[32px] sm:text-[40px] font-semibold tracking-tight leading-tight tabular-nums">
+                <span class="text-2xl font-semibold tracking-tight leading-tight tabular-nums">
                   {{ formatMoney(saleInfo.saleValueCents) }}
                 </span>
                 <span class="text-sm text-white/85 leading-snug [overflow-wrap:anywhere]">
@@ -129,7 +142,7 @@
           }
           @if (rentalLoading()) {
             <div
-              class="h-48 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse"
+              class="h-48 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none"
               role="status"
               aria-label="Carregando o aluguel"
             ></div>
@@ -138,15 +151,17 @@
           }
         </div>
 
-        <div class="order-1 sm:col-span-2 lg:col-span-8 mb-4 lg:mb-1.5 min-w-0 enter-up" style="--stagger-i: 1">
+        <div class="min-w-0">
+        <div class="mb-4 lg:mb-1.5 min-w-0 enter-up" style="--stagger-i: 1">
           <app-vehicle-attention
             [vehicleId]="v.id"
             [items]="pendencias()"
             [loaded]="pendenciasLoaded()"
             [error]="pendenciasError() !== null"
-            (retry)="retryPendencias()"
+            (retry)="retry('pendencias')"
           />
         </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-x-4 lg:gap-x-6 items-start">
 
         <div class="contents lg:block lg:order-2 lg:col-span-6 xl:col-span-4 min-w-0">
           <div class="order-3 min-w-0 enter-up" style="--stagger-i: 1">
@@ -239,6 +254,8 @@
           <app-vehicle-inventory-section [vehicleId]="v.id" [locked]="sold()" [vehicleLabel]="(v.brand | vehicleLabel: v.model) + ' · ' + formatPlate(v.plate)" />
         </div>
       </div>
+        </div>
+      </div>
     </section>
 
     <section
@@ -252,7 +269,7 @@
           @if (summaryError(); as summaryFailure) {
             <app-alert-banner variant="error" data-summary-error>
               {{ summaryFailure }}
-              <button type="button" (click)="retrySummary()" class="ml-2 underline font-semibold min-h-11 cursor-pointer">
+              <button type="button" (click)="retry('summary')" class="ml-2 underline font-semibold min-h-11 cursor-pointer">
                 Tentar novamente
               </button>
             </app-alert-banner>
@@ -273,7 +290,7 @@
               <div class="p-3">
                 <app-alert-banner variant="error" data-pendencias-error>
                   {{ pendenciasFailure }}
-                  <button type="button" (click)="retryPendencias()" class="ml-2 underline font-semibold min-h-11 cursor-pointer">
+                  <button type="button" (click)="retry('pendencias')" class="ml-2 underline font-semibold min-h-11 cursor-pointer">
                     Tentar novamente
                   </button>
                 </app-alert-banner>
@@ -314,9 +331,10 @@
 </app-default-page-layout>
 
 <!-- Todas as ações do carro, iguais no celular e no computador (pedido do dono, 19/12). -->
-<ng-template #actionsMenu>
+<ng-template #actionsMenu let-variant>
   @if (vehicle(); as v) {
     <app-vehicle-actions-menu
+      [variant]="variant ?? 'menu'"
       [vehicleId]="v.id"
       [status]="v.status"
       [sold]="sold()"
@@ -328,6 +346,7 @@
       (sell)="askSell()"
       (undoSale)="askUndoSale()"
       (changePhoto)="heroCard()?.pickPhoto()"
+      (checkInventory)="inventory()?.openAll()"
       (delete)="deleteOpen.set(true)"
     />
   }

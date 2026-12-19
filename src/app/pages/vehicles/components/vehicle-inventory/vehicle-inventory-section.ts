@@ -246,7 +246,7 @@ export class VehicleInventorySection {
       });
   }
 
-  protected openAll(): void {
+  openAll(): void {
     this.open(null);
   }
 

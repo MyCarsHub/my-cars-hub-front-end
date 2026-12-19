@@ -14,9 +14,7 @@ import {
   ElementRef,
 } from '@angular/core';
 import { AlertBanner } from '../../../../components/alert-banner/alert-banner';
-import { PlateChip } from '../../../../components/core/plate-chip/plate-chip';
 import { SpecStrip } from '../../../../components/core/spec-strip/spec-strip';
-import { StatusChip } from '../../../../components/core/status-chip/status-chip';
 import {
   MAX_PHOTO_LABEL,
   PHOTO_ACCEPT,
@@ -29,10 +27,9 @@ import { ApiErrorService } from '../../../../services/api-error.service';
 import { ImageCompressionService } from '../../../../services/image-compression.service';
 import { VehiclesService } from '../../../../services/vehicles.service';
 import { Vehicle, VehiclePhotoSource } from '../../../../types/vehicle.types';
-import { formatVehicleLabel } from '../../../../utils/display-format';
-import { vehicleStatusMeta } from '../../../../utils/status-maps';
 import { VehicleDetailPhoto } from '../vehicle-detail-photo/vehicle-detail-photo';
 import { VehicleIcon } from '../vehicle-icon/vehicle-icon';
+import { VehicleTitle } from '../vehicle-title/vehicle-title';
 import { heroSpecs } from './vehicle-hero.model';
 
 /** A troca gravou a nova, mas a antiga não saiu. */
@@ -52,13 +49,13 @@ const CAMERA =
 @Component({
   selector: 'app-vehicle-hero-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertBanner, PlateChip, SpecStrip, StatusChip, VehicleDetailPhoto, VehicleIcon],
+  imports: [AlertBanner, SpecStrip, VehicleDetailPhoto, VehicleIcon, VehicleTitle],
   host: { class: 'block min-w-0' },
   template: `
     <section
       data-vehicle-hero-card
       class="enter-up flex flex-col gap-4 rounded-2xl bg-surface p-3 pb-4"
-      aria-labelledby="vehicle-hero-title"
+      aria-label="Carro"
     >
       @if (showPhoto() && photo(); as p) {
         <app-vehicle-detail-photo
@@ -81,6 +78,8 @@ const CAMERA =
           aria-label="Adicionar foto do veículo"
           [disabled]="uploading()"
           (click)="picker.click()"
+          (dragover)="$event.preventDefault()"
+          (drop)="onDrop($event)"
         >
           <svg
             class="h-[30px] w-[30px] text-fg-muted"
@@ -97,7 +96,8 @@ const CAMERA =
           <b class="text-base font-semibold">{{
             uploading() ? 'Enviando a foto…' : 'Adicionar foto'
           }}</b>
-          <small class="text-xs text-fg-muted">JPG, PNG ou WebP, até {{ maxLabel }}</small>
+          <small class="text-sm text-fg-muted">Toque para enviar ou arraste a imagem</small>
+          <small class="text-xs text-fg-subtle">JPG, PNG ou WebP, até {{ maxLabel }}</small>
         </button>
       } @else {
         <div
@@ -117,26 +117,13 @@ const CAMERA =
         (change)="onPicked($event)"
       />
       <div class="flex flex-col gap-2.5 px-1">
-        <div class="flex flex-col gap-0.5">
-          <h1
-            id="vehicle-hero-title"
-            class="text-2xl font-bold leading-tight tracking-tight text-fg [overflow-wrap:anywhere]"
-          >
-            {{ name() }} <span class="font-semibold text-fg-muted">{{ vehicle().yearModel }}</span>
-          </h1>
-          <p class="m-0 text-sm text-fg-muted">{{ subtitle() }}</p>
-        </div>
-        <div class="flex flex-wrap gap-2">
-          <app-plate-chip [plate]="vehicle().plate" />
-          <app-status-chip data-vehicle-status [colorClass]="status().chip">{{
-            status().label
-          }}</app-status-chip>
-          @if (sold()) {
-            <app-status-chip colorClass="bg-neutral-800 dark:bg-neutral-700 text-white"
-              >Vendido</app-status-chip
-            >
-          }
-        </div>
+        <!-- Celular (VdCel): título, placa e status no cartão; no computador, no cabeçalho. -->
+        <app-vehicle-title
+          class="flex flex-col gap-2.5 lg:hidden"
+          [vehicle]="vehicle()"
+          [sold]="sold()"
+        />
+        <p class="m-0 text-sm text-fg-muted">{{ subtitle() }}</p>
       </div>
       @if (uploading() && !canUpload()) {
         <p class="m-0 px-1 text-sm text-fg-muted" role="status" data-photo-replacing>
@@ -177,14 +164,10 @@ export class VehicleHeroCard {
   protected readonly uploadError = signal<string | null>(null);
 
   protected readonly specs = computed(() => heroSpecs(this.vehicle()));
-  protected readonly name = computed(() =>
-    formatVehicleLabel(this.vehicle().brand, this.vehicle().model),
-  );
   protected readonly subtitle = computed(() => {
     const v = this.vehicle();
     return [v.color, `${v.yearManufacture}/${v.yearModel}`].filter(Boolean).join(' · ');
   });
-  protected readonly status = computed(() => vehicleStatusMeta(this.vehicle().status));
   protected readonly canUpload = computed(() => !this.sold() && this.photo() === null);
   private readonly picker = viewChild.required<ElementRef<HTMLInputElement>>('picker');
 
@@ -209,7 +192,18 @@ export class VehicleHeroCard {
     const file = target.files?.[0];
     // Zera antes de qualquer retorno: escolher o mesmo arquivo de novo precisa disparar `change`.
     target.value = '';
-    if (!file || this.uploading() || this.sold()) return;
+    if (file) await this.send(file);
+  }
+
+  /** "arraste a imagem": o mesmo envio do seletor, com o arquivo solto na área. */
+  protected async onDrop(event: DragEvent): Promise<void> {
+    event.preventDefault();
+    const file = event.dataTransfer?.files?.[0];
+    if (file) await this.send(file);
+  }
+
+  private async send(file: File): Promise<void> {
+    if (this.uploading() || this.sold()) return;
     const formatError = vehiclePhotoFormatError(file);
     if (formatError) {
       this.uploadError.set(formatError);
