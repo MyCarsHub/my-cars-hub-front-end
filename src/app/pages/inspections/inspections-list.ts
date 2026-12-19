@@ -245,10 +245,11 @@ export class InspectionsList implements OnInit {
 
   // ------------------------------------------------------------------ dados
 
-  /** Carrega os numeros do topo. Falha vira "—" nos tiles, nunca um zero. */
+  /** Carrega os numeros do topo (do carro, com `?vehicleId=`). Falha vira "—", nunca um zero. */
   protected loadSummary(): void {
     this.summaryState.set('loading');
-    this.service.summary().subscribe({
+    const vehicleId = this.vehicleFilter.id();
+    (vehicleId ? this.service.summary({ vehicleId }) : this.service.summary()).subscribe({
       next: (summary) => {
         this.summary.set(summary);
         this.summaryState.set('ready');
@@ -334,8 +335,8 @@ export class InspectionsList implements OnInit {
     this.service
       .list({
         page,
-        // Only when set: the driver's page shows no chip, so a stray `?vehicleId=` must not hide his list.
-        ...(!this.isDriver && this.vehicleFilter.id() ? { vehicleId: this.vehicleFilter.id() } : {}),
+        // Only when set (the filter is always empty on the driver's page, which has no chip).
+        ...(this.vehicleFilter.id() ? { vehicleId: this.vehicleFilter.id() } : {}),
         kind: kind === 'ALL' ? null : kind,
         status: status === 'ALL' ? null : status,
         q: this.appliedQuery || null,
@@ -403,14 +404,15 @@ export class InspectionsList implements OnInit {
     this.status.set('ALL');
     this.kind.set('ALL');
     this.sort.set('date,desc');
-    this.vehicleFilter.clear();
-    this.reload(0);
+    if (this.vehicleFilter.id()) this.clearVehicle();
+    else this.reload(0);
   }
 
   /** The chip's "×": drops only the vehicle, keeps the other filters. */
   protected clearVehicle(): void {
     this.vehicleFilter.clear();
     this.reload(0);
+    this.loadSummary();
   }
 
   protected prev(): void {

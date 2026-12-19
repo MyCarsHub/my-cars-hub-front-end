@@ -126,7 +126,7 @@
         </div>
 
         <div class="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-end gap-2">
-          @if (!vehicleIdPrefilter()) {
+          @if (showVehicleChip()) {
             <app-vehicle-filter-chip [label]="vehicleQuery.label()" (removed)="clearVehicle()" />
           }
           <button

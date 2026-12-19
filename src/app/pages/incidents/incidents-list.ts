@@ -91,6 +91,12 @@ export class IncidentsList implements OnInit {
    */
   protected readonly vehicleQuery = inject(VehicleQueryFilter);
 
+  /** One marker per car: the chip only when the vehicle select cannot show it (not in the list). */
+  protected readonly showVehicleChip = computed(() => {
+    const id = this.vehicleQuery.id();
+    return !this.vehicleIdPrefilter() && id !== '' && !this.vehiclesById().has(id);
+  });
+
   protected readonly typeOptions = INCIDENT_TYPE_FILTER_OPTIONS;
   protected readonly resolutionOptions = INCIDENT_RESOLUTION_FILTER_OPTIONS;
   protected readonly insuranceOptions = INCIDENT_INSURANCE_FILTER_OPTIONS;

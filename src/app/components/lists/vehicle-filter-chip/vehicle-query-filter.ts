@@ -2,6 +2,7 @@ import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiErrorService } from '../../../services/api-error.service';
+import { SessionService } from '../../../services/session.service';
 import { VehiclesService } from '../../../services/vehicles.service';
 import { formatPlate, formatVehicleLabel } from '../../../utils/display-format';
 
@@ -30,6 +31,8 @@ export class VehicleQueryFilter {
   private readonly vehicles = inject(VehiclesService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly destroyRef = inject(DestroyRef);
+  /** The driver's pages show no chip and `GET /vehicles/{id}` is 403 for him: the filter stays off. */
+  private readonly isDriver = inject(SessionService).getCompanyRoleFromToken() === 'DRIVER';
 
   private readonly current = signal('');
   private readonly vehicleName = signal<string | null>(null);
@@ -43,6 +46,7 @@ export class VehicleQueryFilter {
   );
 
   constructor() {
+    if (this.isDriver) return;
     const raw = this.route.snapshot.queryParamMap.get(VEHICLE_QUERY_PARAM) ?? '';
     if (UUID_RE.test(raw)) {
       this.current.set(raw);
@@ -54,6 +58,7 @@ export class VehicleQueryFilter {
 
   /** Narrows the list to `id` (empty clears it) and keeps the URL in step. */
   set(id: string): void {
+    if (this.isDriver) return;
     const next = UUID_RE.test(id) ? id : '';
     if (next === this.current()) return;
     this.current.set(next);

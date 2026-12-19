@@ -19,6 +19,8 @@ import type { VehicleIncidentFilters } from '../../types/vehicle-incident.types'
 describe('IncidentsList — vehicle filter from the URL', () => {
   const VEHICLE = '11111111-2222-4333-8444-555555555555';
   const OTHER = '99999999-2222-4333-8444-555555555555';
+  /** A car the vehicle select does not list (sold, or beyond the loaded page). */
+  const UNLISTED = '77777777-2222-4333-8444-555555555555';
 
   let list: ReturnType<typeof vi.fn>;
   let getVehicle: ReturnType<typeof vi.fn>;
@@ -83,11 +85,22 @@ describe('IncidentsList — vehicle filter from the URL', () => {
   const vehicleParam = () =>
     TestBed.inject(Router).parseUrl(TestBed.inject(Router).url).queryParamMap.get('vehicleId');
 
-  it('reads ?vehicleId=, sends it to the API and names the car in the chip', async () => {
+  const select = (h: RouterTestingHarness) =>
+    h.routeNativeElement!.querySelector<HTMLSelectElement>('#incidents-vehicle')!;
+
+  it('reads ?vehicleId= and sends it; the select shows the car, so there is no chip too', async () => {
     const h = await open(`/sinistros?vehicleId=${VEHICLE}`);
 
     expect(lastFilters().vehicleId).toBe(VEHICLE);
-    expect(chip(h)?.textContent).toContain('ABC-1D23 · Fiat Argo');
+    expect(select(h).value).toBe(VEHICLE);
+    expect(chip(h)).toBeNull();
+  });
+
+  it('a car the select does not list shows as a chip with plate and model', async () => {
+    const h = await open(`/sinistros?vehicleId=${UNLISTED}`);
+
+    expect(lastFilters().vehicleId).toBe(UNLISTED);
+    expect(chip(h)?.textContent).toContain('XYZ-9K88 · VW Gol');
   });
 
   it('without the param: no chip and no vehicle in the query', async () => {
@@ -98,7 +111,7 @@ describe('IncidentsList — vehicle filter from the URL', () => {
   });
 
   it('the chip "×" clears the vehicle, reloads without it and drops it from the URL', async () => {
-    const h = await open(`/sinistros?vehicleId=${VEHICLE}`);
+    const h = await open(`/sinistros?vehicleId=${UNLISTED}`);
 
     chip(h)!.querySelector<HTMLButtonElement>('[data-vehicle-filter-clear]')!.click();
     await h.fixture.whenStable();
@@ -109,18 +122,17 @@ describe('IncidentsList — vehicle filter from the URL', () => {
     expect(vehicleParam()).toBeNull();
   });
 
-  it('picking a car in the select writes it to the URL and shows its chip', async () => {
+  it('picking a car in the select writes it to the URL, without a duplicate chip', async () => {
     const h = await open('/sinistros');
 
-    const select = h.routeNativeElement!.querySelector<HTMLSelectElement>('#incidents-vehicle')!;
-    select.value = OTHER;
-    select.dispatchEvent(new Event('change'));
+    select(h).value = OTHER;
+    select(h).dispatchEvent(new Event('change'));
     await h.fixture.whenStable();
     h.detectChanges();
 
     expect(lastFilters().vehicleId).toBe(OTHER);
     expect(vehicleParam()).toBe(OTHER);
-    expect(chip(h)?.textContent).toContain('XYZ-9K88 · VW Gol');
+    expect(chip(h)).toBeNull();
   });
 
   it('"Limpar filtros" also clears the vehicle from the URL', async () => {

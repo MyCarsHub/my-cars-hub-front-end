@@ -23,6 +23,7 @@ describe('InspectionsList — vehicle filter from the URL', () => {
 
   let listSpy: ReturnType<typeof vi.fn>;
   let getVehicle: ReturnType<typeof vi.fn>;
+  let summarySpy: ReturnType<typeof vi.fn>;
 
   function signInAs(role: string): void {
     const payload = { role, exp: Math.floor(Date.now() / 1000) + 3600 };
@@ -35,6 +36,9 @@ describe('InspectionsList — vehicle filter from the URL', () => {
 
   beforeEach(() => {
     signInAs('OWNER');
+    summarySpy = vi
+      .fn()
+      .mockReturnValue(of({ submitted: 0, pending: 0, approved: 0, rejected: 0 }));
     listSpy = vi.fn().mockReturnValue(of({ content: [], page: 0, size: 20, total: 0 }));
     getVehicle = vi
       .fn()
@@ -53,9 +57,7 @@ describe('InspectionsList — vehicle filter from the URL', () => {
             size: signal(20),
             loading: signal(false),
             list: listSpy,
-            summary: vi
-              .fn()
-              .mockReturnValue(of({ submitted: 0, pending: 0, approved: 0, rejected: 0 })),
+            summary: summarySpy,
             getOne: vi.fn(),
           },
         },
@@ -156,5 +158,24 @@ describe('InspectionsList — vehicle filter from the URL', () => {
     await open(`/vistorias?vehicleId=${VEHICLE}`);
 
     expect(lastQuery()['vehicleId']).toBeUndefined();
+    // No GET /vehicles/{id} at all: it is 403 for the driver.
+    expect(getVehicle).not.toHaveBeenCalled();
+  });
+  it('the KPI tiles count only that car while the filter is on, and the company again once cleared', async () => {
+    const h = await open(`/vistorias?vehicleId=${VEHICLE}`);
+    expect(summarySpy).toHaveBeenLastCalledWith({ vehicleId: VEHICLE });
+
+    chip(h)!.querySelector<HTMLButtonElement>('[data-vehicle-filter-clear]')!.click();
+    await h.fixture.whenStable();
+
+    expect(summarySpy).toHaveBeenLastCalledWith();
+  });
+
+  it('without the param the tiles stay company-wide', async () => {
+    await open('/vistorias');
+    expect(summarySpy).toHaveBeenCalledWith();
+    expect(summarySpy).not.toHaveBeenCalledWith(
+      expect.objectContaining({ vehicleId: expect.anything() }),
+    );
   });
 });
