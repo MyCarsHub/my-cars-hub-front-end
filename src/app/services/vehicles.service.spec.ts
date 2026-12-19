@@ -252,3 +252,43 @@ describe('VehiclesService — plate-lookup (FEAT-0082)', () => {
     expect(service.plateLookupUnavailable()).toBe(true);
   });
 });
+
+describe('VehiclesService — refreshFipe (FEAT-0085/0697)', () => {
+  const BASE = `${environment.apiUrl}/vehicles`;
+  let service: VehiclesService;
+  let httpMock: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [VehiclesService, provideHttpClient(), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(VehiclesService);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => httpMock.verify());
+
+  it('null coordinates → POST /vehicles/{id}/fipe with an empty object, owned errors', () => {
+    let received: unknown;
+    service.refreshFipe('veh-1').subscribe((v) => (received = v));
+
+    const req = httpMock.expectOne(`${BASE}/veh-1/fipe`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({});
+    expect(req.request.context.get(OWNED_HTTP_ERRORS)).toBe(true);
+    req.flush({ id: 'veh-1', fipe: null });
+    expect(received).toEqual({ id: 'veh-1', fipe: null });
+  });
+
+  it('catalogue coordinates go as the body, unchanged', () => {
+    const coords = { brandCode: '21', modelCode: '473', yearCode: '2022-1' };
+    service.refreshFipe('veh-2', coords).subscribe();
+
+    const req = httpMock.expectOne(`${BASE}/veh-2/fipe`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual(coords);
+    expect(req.request.context.get(OWNED_HTTP_ERRORS)).toBe(true);
+    req.flush({ id: 'veh-2' });
+  });
+});
