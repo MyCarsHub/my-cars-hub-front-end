@@ -6,6 +6,7 @@ import {
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -16,14 +17,14 @@ import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dial
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { KvList } from '../../components/core/kv-list/kv-list';
 import { ListGroup, ListRow } from '../../components/core/list-group/list-group';
-import { DetailActions } from '../../components/core/detail-actions/detail-actions';
+import { NgTemplateOutlet } from '@angular/common';
 import { PaintedCard } from '../../components/core/painted-card/painted-card';
 import {
   SegmentedTabs,
   SegmentedTabsOption,
 } from '../../components/core/segmented-tabs/segmented-tabs';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
-import { VehicleActionsGroup } from './components/vehicle-actions-group/vehicle-actions-group';
+import { VehicleActionsMenu } from './components/vehicle-actions-menu/vehicle-actions-menu';
 import { VehicleHistoryGroup } from './components/vehicle-history-group/vehicle-history-group';
 import { VehicleIcon } from './components/vehicle-icon/vehicle-icon';
 import { VehicleIpva } from './components/vehicle-ipva/vehicle-ipva';
@@ -99,7 +100,7 @@ export function ipvaYearFromQuery(value: string | null): number | null {
     RouterLink,
     DefaultPageLayout,
     ConfirmDialog,
-    DetailActions,
+    NgTemplateOutlet,
     AlertBanner,
     KvList,
     ListGroup,
@@ -107,7 +108,7 @@ export function ipvaYearFromQuery(value: string | null): number | null {
     PaintedCard,
     SegmentedTabs,
     StatusChip,
-    VehicleActionsGroup,
+    VehicleActionsMenu,
     VehicleDocumentsCard,
     VehicleHeroCard,
     VehicleAttention,
@@ -272,16 +273,6 @@ export class VehicleDetail implements OnInit {
     const v = this.vehicle();
     if (!v) return '';
     return `${this.formatPlate(v.plate)} · ${v.brand} ${v.model}`;
-  });
-
-  protected readonly deleteDisabledReason = computed(() => {
-    const soldReason = this.soldLockReason();
-    if (soldReason) return soldReason;
-    const s = this.vehicle()?.status;
-    if (s === 'RENTED') {
-      return 'Veículo está alugado. Finalize o aluguel para excluir.';
-    }
-    return null;
   });
 
   /** Carro vendido pode seguir alugado: sem leitura, o bloco da venda diz que não leu. */
@@ -542,12 +533,15 @@ export class VehicleDetail implements OnInit {
     this.photo.set(url && source ? { url, source } : null);
   }
 
-  protected onPhotoFailed(): void {
-    this.photoFailed.set(true);
+  private readonly heroCard = viewChild(VehicleHeroCard);
+
+  /** "Trocar foto" do menu: o seletor de arquivo e o envio moram no herói. */
+  protected changePhoto(): void {
+    this.heroCard()?.pickPhoto();
   }
 
-  protected askDelete(): void {
-    this.deleteOpen.set(true);
+  protected onPhotoFailed(): void {
+    this.photoFailed.set(true);
   }
 
   protected cancelDelete(): void {

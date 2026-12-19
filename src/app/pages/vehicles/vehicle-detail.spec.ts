@@ -83,7 +83,19 @@ describe('VehicleDetail — venda (FEAT-0072)', () => {
     return (host().textContent ?? '').replace(/\s+/g, ' ');
   }
 
+  /** As ações moram no menu de 3 pontos (19/12): abre o do cabeçalho antes de procurar. */
+  function openMenu(): void {
+    const trigger = host().querySelector<HTMLButtonElement>(
+      '[data-page-actions="desktop"] button[aria-haspopup="menu"]',
+    );
+    if (trigger && trigger.getAttribute('aria-expanded') !== 'true') {
+      trigger.click();
+      fixture.detectChanges();
+    }
+  }
+
   function buttonByText(label: string): HTMLButtonElement | undefined {
+    openMenu();
     return Array.from(host().querySelectorAll('button')).find((b) =>
       (b.textContent ?? '').trim().startsWith(label),
     );
@@ -332,13 +344,13 @@ describe('VehicleDetail — venda (FEAT-0072)', () => {
     expect(disponivel.disabled).toBe(true);
     expect(disponivel.getAttribute('title')).toContain('Veículo vendido em 20/08/2026');
 
-    const excluir = host().querySelector<HTMLButtonElement>('button[aria-label="Excluir"]');
+    const excluir = host().querySelector<HTMLButtonElement>('[data-menu="delete"]');
     expect(excluir?.disabled).toBe(true);
     expect(excluir?.getAttribute('title')).toContain('Veículo vendido em 20/08/2026');
 
-    // Editar continua visível, mas inerte e anunciado como tal.
-    const editar = host().querySelector('a[aria-disabled="true"]');
-    expect(editar).not.toBeNull();
+    // Editar continua visível, mas inerte e com o motivo.
+    const editar = host().querySelector<HTMLButtonElement>('[data-menu="edit"]');
+    expect(editar?.disabled).toBe(true);
 
     // E o botão de vender deu lugar ao de desfazer.
     expect(buttonByText('Vender')).toBeUndefined();

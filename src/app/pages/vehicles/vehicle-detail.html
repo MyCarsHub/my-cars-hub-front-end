@@ -1,33 +1,34 @@
 <!-- Com o carro aberto, título, placa e status ficam no herói: o cabeçalho fica sem título. -->
 <app-default-page-layout [title]="pageTitle()">
-  <a
-    pageBack
-    routerLink="/veiculos"
-    data-back
-    class="-ml-1 inline-flex items-center gap-1.5 min-h-[44px] px-1 rounded-lg text-sm font-semibold
-           text-fg-muted hover:text-fg transition-colors focus:outline-none
-           focus-visible:ring-2 focus-visible:ring-primary-400"
-  >
-    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <polyline points="15 18 9 12 15 6" />
-    </svg>
-    Veículos
-  </a>
+  <div pageBack class="flex items-center justify-between gap-3">
+    <a
+      routerLink="/veiculos"
+      data-back
+      class="-ml-1 inline-flex items-center gap-1.5 min-h-[44px] px-1 rounded-lg text-sm font-semibold
+             text-fg-muted hover:text-fg transition-colors focus:outline-none
+             focus-visible:ring-2 focus-visible:ring-primary-400"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="15 18 9 12 15 6" />
+      </svg>
+      Veículos
+    </a>
+    <!-- Celular (VdCel): o menu de 3 pontos divide a linha com a volta. -->
+    @if (vehicle()) {
+      <div class="lg:hidden" data-page-actions="mobile">
+        <ng-container [ngTemplateOutlet]="actionsMenu" />
+      </div>
+    }
+  </div>
 
   <div
     pageActions
     data-page-actions="desktop"
     class="hidden lg:flex shrink-0 items-center gap-3 lg:-mr-[var(--page-header-end,0px)]"
   >
-    @if (vehicle(); as v) {
-      <app-detail-actions
-        [editRouterLink]="['/veiculos', v.id, 'editar']"
-        [editDisabled]="sold()"
-        [deleteDisabled]="deleteDisabledReason() !== null"
-        [deleteDisabledReason]="deleteDisabledReason()"
-        (delete)="askDelete()"
-      />
+    @if (vehicle()) {
+      <ng-container [ngTemplateOutlet]="actionsMenu" />
     }
   </div>
 
@@ -232,18 +233,6 @@
               (documentsChange)="onDocumentsChange($event)"
             />
           </div>
-          <div class="order-6 min-w-0 enter-up" style="--stagger-i: 4">
-            <app-vehicle-actions-group
-              [status]="v.status"
-              [sold]="sold()"
-              [lockReason]="soldLockReason()"
-              [busy]="transitioning()"
-              [undoing]="undoingSale()"
-              (transition)="transitionStatus($event)"
-              (sell)="askSell()"
-              (undoSale)="askUndoSale()"
-            />
-          </div>
         </div>
         <!-- Inventário na largura toda (canvas InvDesk): a grade de ladrilhos precisa de 4 a 5 colunas. -->
         <div class="order-5 min-w-0 enter-up sm:col-span-2 lg:order-3 lg:col-span-12" style="--stagger-i: 4">
@@ -319,19 +308,28 @@
         <app-notes-panel class="lg:col-span-12 xl:col-span-8 enter-up" style="--stagger-i: 4" linkType="VEHICLE" [linkId]="v.id" [linkLabel]="v.plate" />
       </div>
     </section>
-
-    <!-- Fora dos painéis: Editar e Excluir ficam nas duas abas. -->
-    <div class="lg:hidden mt-6" data-page-actions="mobile">
-      <app-detail-actions
-        [editRouterLink]="['/veiculos', v.id, 'editar']"
-        [editDisabled]="sold()"
-        [deleteDisabled]="deleteDisabledReason() !== null"
-        [deleteDisabledReason]="deleteDisabledReason()"
-        (delete)="askDelete()"
-      />
-    </div>
   }
 </app-default-page-layout>
+
+<!-- Todas as ações do carro, iguais no celular e no computador (pedido do dono, 19/12). -->
+<ng-template #actionsMenu>
+  @if (vehicle(); as v) {
+    <app-vehicle-actions-menu
+      [vehicleId]="v.id"
+      [status]="v.status"
+      [sold]="sold()"
+      [lockReason]="soldLockReason()"
+      [hasPhoto]="photo() !== null"
+      [busy]="transitioning()"
+      [undoing]="undoingSale()"
+      (transition)="transitionStatus($event)"
+      (sell)="askSell()"
+      (undoSale)="askUndoSale()"
+      (changePhoto)="changePhoto()"
+      (delete)="deleteOpen.set(true)"
+    />
+  }
+</ng-template>
 
 <!-- Venda (FEAT-0072): diálogo de FORMULÁRIO, no padrão do projeto. -->
 <app-sell-vehicle-dialog
