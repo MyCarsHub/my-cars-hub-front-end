@@ -38,6 +38,8 @@ import {
 } from '../../types/vehicle-incident.types';
 import { formatPlate, formatVehicleLabel } from '../../utils/display-format';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
+import { VehicleFilterChip } from '../../components/lists/vehicle-filter-chip/vehicle-filter-chip';
+import { VehicleQueryFilter } from '../../components/lists/vehicle-filter-chip/vehicle-query-filter';
 
 /**
  * Visão consolidada de sinistros cross-veículos: a lista filtrável É a tela.
@@ -68,7 +70,9 @@ import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
     ActionsMenu,
     AlertBanner,
     PaidByBadge,
+    VehicleFilterChip,
   ],
+  providers: [VehicleQueryFilter],
   templateUrl: './incidents-list.html',
 })
 export class IncidentsList implements OnInit {
@@ -80,6 +84,18 @@ export class IncidentsList implements OnInit {
 
   /** Trava a lista num veículo só (drill-down a partir do detalhe do veículo). */
   readonly vehicleIdPrefilter = input<string | undefined>(undefined);
+
+  /**
+   * `?vehicleId=` — the vehicle detail links here narrowed to one car (FEAT-0698). The URL
+   * follows the vehicle select too, so Back and a shared link restore the same list.
+   */
+  protected readonly vehicleQuery = inject(VehicleQueryFilter);
+
+  /** One marker per car: the chip only when the vehicle select cannot show it (not in the list). */
+  protected readonly showVehicleChip = computed(() => {
+    const id = this.vehicleQuery.id();
+    return !this.vehicleIdPrefilter() && id !== '' && !this.vehiclesById().has(id);
+  });
 
   protected readonly typeOptions = INCIDENT_TYPE_FILTER_OPTIONS;
   protected readonly resolutionOptions = INCIDENT_RESOLUTION_FILTER_OPTIONS;
@@ -126,7 +142,7 @@ export class IncidentsList implements OnInit {
 
   ngOnInit(): void {
     const prefilter = this.vehicleIdPrefilter();
-    if (prefilter) this.vehicleFilter.set(prefilter);
+    this.vehicleFilter.set(prefilter || this.vehicleQuery.id());
 
     this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).subscribe({
       next: (res) => this.vehicles.set(res.content ?? []),
@@ -140,8 +156,20 @@ export class IncidentsList implements OnInit {
     this.reload(0);
   }
 
+  protected onVehicleChange(id: string): void {
+    this.vehicleFilter.set(id);
+    this.vehicleQuery.set(id);
+    this.reload(0);
+  }
+
+  /** The chip's "×": drops only the vehicle, keeps the other filters. */
+  protected clearVehicle(): void {
+    this.onVehicleChange('');
+  }
+
   protected clearFilters(): void {
     this.vehicleFilter.set(this.vehicleIdPrefilter() ?? '');
+    if (!this.vehicleIdPrefilter()) this.vehicleQuery.clear();
     this.typeFilter.set('');
     this.resolutionFilter.set('');
     this.insuranceFilter.set('');
