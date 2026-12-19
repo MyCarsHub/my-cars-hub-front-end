@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable, catchError, concatMap, from, map, of, switchMap, toArray } from 'rxjs';
+import { concatMap, from, map, switchMap, toArray } from 'rxjs';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -34,6 +34,9 @@ import { vehicleStatusMeta } from '../../../../utils/status-maps';
 import { VehicleDetailPhoto } from '../vehicle-detail-photo/vehicle-detail-photo';
 import { VehicleIcon } from '../vehicle-icon/vehicle-icon';
 import { heroSpecs } from './vehicle-hero.model';
+
+/** A troca gravou a nova, mas a antiga não saiu. */
+export const OLD_PHOTO_LEFT = 'A foto nova foi salva, mas a antiga não pôde ser removida.';
 
 const CAMERA =
   'M5 7h1a2 2 0 0 0 2 -2a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2M9 13a3 3 0 1 0 6 0a3 3 0 0 0 -6 0';
@@ -225,16 +228,10 @@ export class VehicleHeroCard {
     }
     this.vehicles
       .uploadDocument(this.vehicle().id, 'PHOTO', prepared.file)
-      .pipe(
-        // Só a TROCA limpa: a primeira foto não tem outro PHOTO para remover.
-        switchMap((doc) => (replacing ? this.removeOtherPhotos(doc.id) : of(void 0))),
-        takeUntilDestroyed(this.destroyRef),
-      )
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
-          this.uploading.set(false);
-          this.photoAdded.emit();
-        },
+        // Só a TROCA limpa: a primeira foto não tem outro PHOTO para remover.
+        next: (doc) => (replacing ? this.removeOtherPhotos(doc.id) : this.finish(null)),
         error: (err: HttpErrorResponse) => {
           this.uploading.set(false);
           this.uploadError.set(this.apiErrors.messageFor(err, 'Não foi possível enviar a foto.'));
@@ -242,29 +239,39 @@ export class VehicleHeroCard {
       });
   }
 
+  /** A foto nova está gravada: a página relê anexos e foto, com ou sem aviso da limpeza. */
+  private finish(warning: string | null): void {
+    this.uploading.set(false);
+    this.uploadError.set(warning);
+    this.photoAdded.emit();
+  }
+
   /**
    * TROCA: a nova já foi gravada; só então os outros anexos PHOTO saem, como no formulário.
-   * Limpeza silenciosa: se não der, a lista mostra o mais recente e o card de documentos
-   * continua oferecendo remover. Nunca vira erro para quem já tem a foto nova.
+   * Se a leitura ou uma remoção falhar, a foto nova continua valendo e o cartão diz que a
+   * antiga ficou: o card de documentos ainda a mostra e oferece remover.
    */
-  private removeOtherPhotos(keepId: string): Observable<void> {
+  private removeOtherPhotos(keepId: string): void {
     const id = this.vehicle().id;
-    return this.vehicles.listDocuments(id).pipe(
-      map((docs) =>
-        (Array.isArray(docs) ? docs : [])
-          .filter((d) => d.kind === 'PHOTO' && d.id !== keepId)
-          .map((d) => d.id),
-      ),
-      switchMap((ids) =>
-        from(ids).pipe(
-          concatMap((docId) =>
-            this.vehicles.deleteDocument(id, docId).pipe(catchError(() => of(void 0))),
-          ),
-          toArray(),
+    this.vehicles
+      .listDocuments(id)
+      .pipe(
+        map((docs) =>
+          (Array.isArray(docs) ? docs : [])
+            .filter((d) => d.kind === 'PHOTO' && d.id !== keepId)
+            .map((d) => d.id),
         ),
-      ),
-      map(() => void 0),
-      catchError(() => of(void 0)),
-    );
+        switchMap((ids) =>
+          from(ids).pipe(
+            concatMap((docId) => this.vehicles.deleteDocument(id, docId)),
+            toArray(),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => this.finish(null),
+        error: () => this.finish(OLD_PHOTO_LEFT),
+      });
   }
 }

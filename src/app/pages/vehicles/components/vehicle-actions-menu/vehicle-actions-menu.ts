@@ -8,6 +8,9 @@ export type VehicleStatusTarget = 'AVAILABLE' | 'MAINTENANCE' | 'INACTIVE';
 /** Por que Marcar em manutenção e Marcar inativo não respondem enquanto há aluguel. */
 export const RENTED_LOCK_REASON = 'Encerre o aluguel para alterar';
 
+/** Excluir travado pelo aluguel: a mesma frase do `app-detail-actions` de antes. */
+export const RENTED_DELETE_REASON = 'Veículo está alugado. Finalize o aluguel para excluir.';
+
 /** No vendido a frase longa fica no `title`; aqui ela se repetiria em cada item. */
 export const SOLD_LOCK_HINT = 'Desfaça a venda para alterar';
 
@@ -127,8 +130,6 @@ export class VehicleActionsMenu {
   readonly sold = input(false);
   /** Motivo único do veículo vendido; nulo fora dele. */
   readonly lockReason = input<string | null>(null);
-  /** Por que Excluir não responde (vendido ou alugado); nulo com Excluir livre. */
-  readonly deleteReason = input<string | null>(null);
   /** O carro tem foto para trocar (anexo ou vistoria). Sem foto, o herói mostra o upload. */
   readonly hasPhoto = input(false);
   readonly busy = input(false);
@@ -142,6 +143,10 @@ export class VehicleActionsMenu {
 
   protected readonly item = ITEM;
   protected readonly soldHint = SOLD_LOCK_HINT;
+  /** Por que Excluir não responde: a venda primeiro, depois o aluguel em curso. */
+  protected readonly deleteReason = computed(
+    () => this.lockReason() ?? (this.status() === 'RENTED' ? RENTED_DELETE_REASON : null),
+  );
   protected readonly canChangePhoto = computed(() => this.hasPhoto() && !this.sold());
 
   protected readonly statusItems = computed<readonly StatusItem[]>(() => {

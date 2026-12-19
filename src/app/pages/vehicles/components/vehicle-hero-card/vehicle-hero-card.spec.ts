@@ -269,6 +269,54 @@ describe('VehicleHeroCard', () => {
     expect(fixture.componentInstance.added).toBe(1);
   });
 
+  /** Troca de foto: o cartão já tem uma, e o seletor recebe a nova. */
+  async function swap(): Promise<ReturnType<typeof render>> {
+    const rendered = render((h) => {
+      h.photo.set({ url: 'https://cdn.test/foto.jpg', source: 'VEHICLE' });
+      h.showPhoto.set(true);
+    });
+    await pick(rendered.fixture, rendered.root);
+    return rendered;
+  }
+
+  it('troca com envio recusado: nada é lido nem apagado, e a falha aparece', async () => {
+    uploadDocument.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    const { fixture, root } = await swap();
+
+    expect(listDocuments).not.toHaveBeenCalled();
+    expect(deleteDocument).not.toHaveBeenCalled();
+    expect(root.querySelector('app-alert-banner')?.textContent).toContain(
+      'Não foi possível enviar a foto.',
+    );
+    expect(fixture.componentInstance.added).toBe(0);
+  });
+
+  it('troca com a antiga que não sai: a nova vale, e o cartão avisa em uma frase', async () => {
+    listDocuments.mockReturnValue(
+      of([
+        { id: 'old', kind: 'PHOTO' },
+        { id: 'doc-1', kind: 'PHOTO' },
+      ]),
+    );
+    deleteDocument.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    const { fixture, root } = await swap();
+
+    expect(deleteDocument).toHaveBeenCalledWith('veh-1', 'old');
+    expect(fixture.componentInstance.added).toBe(1);
+    expect(root.querySelector('app-alert-banner')?.textContent?.trim()).toBe(
+      'A foto nova foi salva, mas a antiga não pôde ser removida.',
+    );
+  });
+
+  it('troca com a lista que não lê: mesmo aviso, sem apagar às cegas', async () => {
+    listDocuments.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    const { fixture, root } = await swap();
+
+    expect(deleteDocument).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.added).toBe(1);
+    expect(root.querySelector('app-alert-banner')?.textContent).toContain('a antiga não pôde');
+  });
+
   it('vendido: Trocar foto não abre o seletor', () => {
     const { fixture, root } = render((h) => {
       h.sold.set(true);

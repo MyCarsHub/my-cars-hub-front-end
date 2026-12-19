@@ -75,7 +75,6 @@ import {
   todayAsInputDate,
 } from './vehicle-sale-copy';
 import { formatPlate } from '../../utils/display-format';
-import { formatBrl } from '../../pipes/brl.pipe';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-next-step';
@@ -276,16 +275,6 @@ export class VehicleDetail implements OnInit {
     return `${this.formatPlate(v.plate)} · ${v.brand} ${v.model}`;
   });
 
-  protected readonly deleteDisabledReason = computed(() => {
-    const soldReason = this.soldLockReason();
-    if (soldReason) return soldReason;
-    const s = this.vehicle()?.status;
-    if (s === 'RENTED') {
-      return 'Veículo está alugado. Finalize o aluguel para excluir.';
-    }
-    return null;
-  });
-
   /** Carro vendido pode seguir alugado: sem leitura, o bloco da venda diz que não leu. */
   protected readonly rentalUnread = computed(
     () => this.sold() && this.rentalFailed() && this.hero() === null,
@@ -336,7 +325,13 @@ export class VehicleDetail implements OnInit {
     return km == null ? '—' : pendenciaKm(km);
   }
 
-  protected readonly formatMoney = formatBrl;
+  protected formatMoney(cents: number | null | undefined): string {
+    if (cents == null) return '—';
+    return (cents / 100).toLocaleString('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+    });
+  }
 
   ngOnInit(): void {
     // O redirecionamento de `:id/gerencia` pode cair nesta mesma página, já aberta.
@@ -698,6 +693,8 @@ export class VehicleDetail implements OnInit {
     return formatSaleDate(iso);
   }
 
-  protected readonly formatPlate = formatPlate;
+  protected formatPlate(plate: string | undefined): string {
+    return formatPlate(plate);
+  }
 }
 

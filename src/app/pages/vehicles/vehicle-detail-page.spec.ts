@@ -5,7 +5,9 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { BehaviorSubject, NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { By } from '@angular/platform-browser';
 import { VehicleDetail } from './vehicle-detail';
+import { VehicleHeroCard } from './components/vehicle-hero-card/vehicle-hero-card';
 import { RentalService } from '../rentals/rental.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
@@ -1321,6 +1323,18 @@ describe('VehicleDetail, página única', () => {
       menuItem('Excluir', 'mobile')!.click();
       fixture.detectChanges();
       expect(text()).toContain('Tem certeza que deseja excluir');
+    });
+
+    it('Trocar foto (carro com foto) chama o seletor do herói', async () => {
+      await setup({
+        vehicle: { ...baseVehicle, status: 'AVAILABLE', photoUrl: 'https://cdn.test/f.jpg', photoSource: 'VEHICLE' },
+      });
+      const hero = fixture.debugElement.query(By.directive(VehicleHeroCard))
+        .componentInstance as VehicleHeroCard;
+      const pick = vi.spyOn(hero, 'pickPhoto').mockImplementation(() => undefined);
+      menuItem('Trocar foto')!.click();
+      fixture.detectChanges();
+      expect(pick).toHaveBeenCalledTimes(1);
     });
 
     it('Vender abre o diálogo de venda', async () => {
