@@ -138,6 +138,18 @@ describe('VehicleHeroCard', () => {
     };
   }
 
+  it('o cartão tem o h1 com o ano, a placa e o status, e "Vendido" só no vendido', () => {
+    const { fixture, root } = render();
+    expect(plain(root.querySelector('h1')?.textContent)).toBe('Fiat Argo 2024');
+    expect(root.textContent).toContain('Prata · 2023/2024');
+    expect(plain(root.querySelector('app-plate-chip')?.textContent)).toBe('RTA-4B21');
+    expect(plain(root.querySelector('[data-vehicle-status]')?.textContent)).toBe('Disponível');
+    expect(root.textContent).not.toContain('Vendido');
+    fixture.componentInstance.sold.set(true);
+    fixture.detectChanges();
+    expect(root.textContent).toContain('Vendido');
+  });
+
   it('com foto: mostra a foto, sem marcação de upload', () => {
     const { upload, photo } = render((h) => {
       h.photo.set({ url: 'https://cdn.test/foto.jpg', source: 'VEHICLE' });

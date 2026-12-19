@@ -1,4 +1,11 @@
-<app-default-page-layout [title]="pageTitle()" [description]="pageDescription()">
+<!-- Com o carro aberto, título, placa e status ficam no herói: o cabeçalho vazio sai da tela. -->
+<style>
+  :host ::ng-deep app-default-page-layout[data-hero] > section > header h1,
+  :host ::ng-deep app-default-page-layout[data-hero] > section > header > div > p {
+    display: none;
+  }
+</style>
+<app-default-page-layout [title]="pageTitle()" [attr.data-hero]="vehicle() ? '' : null">
   <a
     pageBack
     routerLink="/veiculos"
@@ -13,15 +20,6 @@
     </svg>
     Veículos
   </a>
-  <span pageBadge class="inline-flex items-center gap-2">
-    @if (vehicle(); as v) {
-      <app-plate-chip [plate]="v.plate" />
-      <app-status-chip data-vehicle-status [colorClass]="statusInfo().chip">{{ statusInfo().label }}</app-status-chip>
-      @if (sold()) {
-        <app-status-chip colorClass="bg-neutral-800 dark:bg-neutral-700 text-white">Vendido</app-status-chip>
-      }
-    }
-  </span>
 
   <div
     pageActions

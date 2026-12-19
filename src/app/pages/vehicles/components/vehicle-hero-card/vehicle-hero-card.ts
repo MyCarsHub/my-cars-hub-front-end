@@ -11,7 +11,9 @@ import {
   signal,
 } from '@angular/core';
 import { AlertBanner } from '../../../../components/alert-banner/alert-banner';
+import { PlateChip } from '../../../../components/core/plate-chip/plate-chip';
 import { SpecStrip } from '../../../../components/core/spec-strip/spec-strip';
+import { StatusChip } from '../../../../components/core/status-chip/status-chip';
 import {
   MAX_PHOTO_BYTES,
   MAX_PHOTO_LABEL,
@@ -22,6 +24,8 @@ import { ApiErrorService } from '../../../../services/api-error.service';
 import { ImageCompressionService } from '../../../../services/image-compression.service';
 import { VehiclesService } from '../../../../services/vehicles.service';
 import { VehiclePhotoSource } from '../../../../types/vehicle.types';
+import { formatVehicleLabel } from '../../../../utils/display-format';
+import { vehicleStatusMeta } from '../../../../utils/status-maps';
 import { VehicleDetailPhoto } from '../vehicle-detail-photo/vehicle-detail-photo';
 import { VehicleIcon } from '../vehicle-icon/vehicle-icon';
 import { HeroVehicle, heroSpecs } from './vehicle-hero.model';
@@ -30,8 +34,8 @@ const CAMERA =
   'M5 7h1a2 2 0 0 0 2 -2a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2M9 13a3 3 0 1 0 6 0a3 3 0 0 0 -6 0';
 
 /**
- * O herói do detalhe (pranchas VdCel e VdDesk, 19/12): a foto e a faixa de dados num cartão.
- * Título, placa e status ficam no cabeçalho da página, acima dele.
+ * O herói do detalhe (pranchas VdCel e VdDesk, 19/12): foto, o carro com o ano (o `h1` da
+ * página), a placa, o status e a faixa de dados, num cartão só.
  *
  * Sem foto nenhuma (nem anexo nem vistoria), a área vira a marcação de upload "Adicionar foto"
  * e envia o anexo PHOTO aqui mesmo; o carro vendido é só consulta e não ganha a marcação.
@@ -40,13 +44,13 @@ const CAMERA =
 @Component({
   selector: 'app-vehicle-hero-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertBanner, SpecStrip, VehicleDetailPhoto, VehicleIcon],
+  imports: [AlertBanner, PlateChip, SpecStrip, StatusChip, VehicleDetailPhoto, VehicleIcon],
   host: { class: 'block min-w-0' },
   template: `
     <section
       data-vehicle-hero-card
       class="enter-up flex flex-col gap-4 rounded-2xl bg-surface p-3 pb-4"
-      aria-label="Carro"
+      aria-labelledby="vehicle-hero-title"
     >
       @if (showPhoto() && photo(); as p) {
         <app-vehicle-detail-photo
@@ -104,6 +108,28 @@ const CAMERA =
         [accept]="accept"
         (change)="onPicked($event)"
       />
+      <div class="flex flex-col gap-2.5 px-1">
+        <div class="flex flex-col gap-0.5">
+          <h1
+            id="vehicle-hero-title"
+            class="text-2xl font-bold leading-tight tracking-tight text-fg [overflow-wrap:anywhere]"
+          >
+            {{ name() }} <span class="font-semibold text-fg-muted">{{ vehicle().yearModel }}</span>
+          </h1>
+          <p class="m-0 text-sm text-fg-muted">{{ subtitle() }}</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <app-plate-chip [plate]="vehicle().plate" />
+          <app-status-chip data-vehicle-status [colorClass]="status().chip">{{
+            status().label
+          }}</app-status-chip>
+          @if (sold()) {
+            <app-status-chip colorClass="bg-neutral-800 dark:bg-neutral-700 text-white"
+              >Vendido</app-status-chip
+            >
+          }
+        </div>
+      </div>
       @if (uploadError(); as message) {
         <app-alert-banner variant="error" [message]="message" />
       }
@@ -138,6 +164,14 @@ export class VehicleHeroCard {
   protected readonly uploadError = signal<string | null>(null);
 
   protected readonly specs = computed(() => heroSpecs(this.vehicle()));
+  protected readonly name = computed(() =>
+    formatVehicleLabel(this.vehicle().brand, this.vehicle().model),
+  );
+  protected readonly subtitle = computed(() => {
+    const v = this.vehicle();
+    return [v.color, `${v.yearManufacture}/${v.yearModel}`].filter(Boolean).join(' · ');
+  });
+  protected readonly status = computed(() => vehicleStatusMeta(this.vehicle().status));
   protected readonly canUpload = computed(() => !this.sold() && this.photo() === null);
 
   /** A compressão é assíncrona: emitir depois de sair da tela lançaria NG0953. */

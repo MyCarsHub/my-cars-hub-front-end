@@ -35,7 +35,6 @@ import { VehicleRentalHero } from './components/vehicle-rental-hero/vehicle-rent
 import { VehicleDocumentsCard } from './vehicle-documents-card';
 import { VehicleHeroCard } from './components/vehicle-hero-card/vehicle-hero-card';
 import { VehicleAttention } from './components/vehicle-attention/vehicle-attention';
-import { PlateChip } from '../../components/core/plate-chip/plate-chip';
 import { DocumentLike } from '../../components/documents/documents-card';
 import {
   SellVehicleDialog,
@@ -74,7 +73,7 @@ import {
   soldLockReason as soldLockReasonFor,
   todayAsInputDate,
 } from './vehicle-sale-copy';
-import { formatPlate, formatVehicleLabel } from '../../utils/display-format';
+import { formatPlate } from '../../utils/display-format';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-next-step';
@@ -112,7 +111,6 @@ export function ipvaYearFromQuery(value: string | null): number | null {
     VehicleDocumentsCard,
     VehicleHeroCard,
     VehicleAttention,
-    PlateChip,
     VehicleHistoryGroup,
     VehicleIcon,
     VehicleIpva,
@@ -171,16 +169,8 @@ export class VehicleDetail implements OnInit {
   /** O registro aberto em Sinistros, só lido com o carro em SINISTRO. */
   private readonly sinistroRecord = signal<SinistroRecord | null>(null);
 
-  protected readonly pageTitle = computed(() => {
-    const v = this.vehicle();
-    return v ? `${formatVehicleLabel(v.brand, v.model)} ${v.yearModel}` : 'Veículo';
-  });
-
-  protected readonly pageDescription = computed(() => {
-    const v = this.vehicle();
-    if (!v) return '';
-    return [v.color, `${v.yearManufacture}/${v.yearModel}`].filter(Boolean).join(' · ');
-  });
+  /** Com o carro aberto, o `h1` mora no herói (VdCel); o cabeçalho só fala enquanto carrega ou falha. */
+  protected readonly pageTitle = computed(() => (this.vehicle() ? '' : 'Veículo'));
 
   /** O número do segmento é o tamanho da lista, nunca o `openCount` do resumo. */
   protected readonly tabOptions = computed<readonly SegmentedTabsOption<VehicleTab>[]>(() => {
@@ -236,8 +226,6 @@ export class VehicleDetail implements OnInit {
     const t = this.vehicle()?.type;
     return t ? TYPE_LABEL[t] : '—';
   });
-
-  protected readonly statusInfo = computed(() => vehicleStatusMeta(this.vehicle()?.status));
 
   // ---- Venda (FEAT-0072) ------------------------------------------------
 

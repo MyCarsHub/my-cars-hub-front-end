@@ -1201,11 +1201,15 @@ describe('VehicleDetail, página única', () => {
     expect(text(host().querySelector('[data-ipva-row] app-status-chip'))).toBe('Pago');
   });
 
-  it('o título é o carro com o ano; a placa vira chip e o bloco Gerência antigo saiu', async () => {
+  it('título com o ano, placa e status moram no herói; o cabeçalho fica vazio', async () => {
     await setup();
-    expect(text(host().querySelector('h1'))).toBe('Fiat Argo 2024');
-    expect(text()).toContain('Prata · 2023/2024');
-    expect(text(host().querySelector('app-plate-chip'))).toBe('RTA-4B21');
+    const card = host().querySelector<HTMLElement>('[data-vehicle-hero-card]')!;
+    expect(text(card.querySelector('h1'))).toBe('Fiat Argo 2024');
+    expect(text(card)).toContain('Prata · 2023/2024');
+    expect(text(card.querySelector('app-plate-chip'))).toBe('RTA-4B21');
+    expect(card.querySelector('[data-vehicle-status]')).not.toBeNull();
+    expect(host().querySelector('app-default-page-layout')?.hasAttribute('data-hero')).toBe(true);
+    expect(text(host().querySelector('header h1'))).toBe('');
     expect(text()).not.toContain('Gerência do veículo');
     expect(host().querySelector('[data-vehicle-status]')?.textContent).toContain('Alugado');
   });
