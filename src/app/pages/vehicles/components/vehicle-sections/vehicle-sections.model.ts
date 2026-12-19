@@ -222,6 +222,11 @@ function dinheiro({ vehicle: v, summary, sold }: SectionsInput): VehicleSection 
         'gerencia',
         'reembolsos',
       ]),
+      row('payout', 'money', 'Repasse ao proprietário', 'Prestação de contas do mês', [
+        '/proprietarios',
+        v.ownerId,
+        'repasse',
+      ]),
     );
   }
   return { name: 'Dinheiro', rows };
@@ -306,7 +311,6 @@ function manutencao({ vehicle: v, summary }: SectionsInput): VehicleSection {
   };
 }
 
-/** O inventário põe o repasse aqui, junto do dono (a prancha o mostrava em Dinheiro). */
 function proprietario({ vehicle: v, sold }: SectionsInput): VehicleSection {
   const doc = v.documentOwnerIsCompany
     ? 'Da minha empresa'
@@ -331,11 +335,6 @@ function proprietario({ vehicle: v, sold }: SectionsInput): VehicleSection {
       row('owner', 'user', 'Ver proprietário', `Dono do documento · ${doc}`, [
         '/proprietarios',
         v.ownerId,
-      ]),
-      row('payout', 'money', 'Repasse ao proprietário', 'Prestação de contas do mês', [
-        '/proprietarios',
-        v.ownerId,
-        'repasse',
       ]),
     ],
   };

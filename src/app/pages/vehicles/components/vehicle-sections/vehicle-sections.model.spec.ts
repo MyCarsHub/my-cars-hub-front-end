@@ -175,19 +175,15 @@ describe('vehicleSections (VdCel/VdDesk, 19/12)', () => {
     expect(rowOf(s, 'owner')?.link).toBeNull();
   });
 
-  it('com proprietário: Reembolsos em Dinheiro; dono e Repasse em Proprietário (inventário)', () => {
+  it('com proprietário: Reembolsos e Repasse fecham Dinheiro; Proprietário só tem o dono', () => {
     const s = vehicleSections(input({ vehicle: { ...vehicle, ownerId: 'own-1' } }));
-    expect(rowOf([section(s, 'Dinheiro')], 'reimbursements')?.link).toEqual([
-      '/veiculos',
-      'veh-1',
-      'gerencia',
-      'reembolsos',
-    ]);
-    const owner = section(s, 'Proprietário').rows.map((r) => [r.key, r.link]);
-    expect(owner).toEqual([
-      ['owner', ['/proprietarios', 'own-1']],
+    const money = section(s, 'Dinheiro').rows.map((r) => [r.key, r.link]);
+    expect(money.slice(-2)).toEqual([
+      ['reimbursements', ['/veiculos', 'veh-1', 'gerencia', 'reembolsos']],
       ['payout', ['/proprietarios', 'own-1', 'repasse']],
     ]);
+    const owner = section(s, 'Proprietário').rows.map((r) => [r.key, r.link]);
+    expect(owner).toEqual([['owner', ['/proprietarios', 'own-1']]]);
   });
 
   it('sem proprietário: sem Reembolsos nem Repasse', () => {
