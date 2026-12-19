@@ -1,4 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  booleanAttribute,
+  computed,
+  input,
+} from '@angular/core';
 
 import { monthOf, monthTitle } from '../../../utils/expenses-view';
 import { ListGroup } from '../list-group/list-group';
@@ -10,6 +16,8 @@ export interface MonthBucket<T> {
 }
 
 const MONTH_KEY = /^\d{4}-\d{2}$/;
+
+let nextId = 0;
 
 /**
  * Agrupa por mês, do mais novo para o mais antigo, mantendo a ordem de chegada dentro de
@@ -45,7 +53,13 @@ export function groupByMonth<T>(
   imports: [ListGroup],
   host: { class: 'block min-w-0' },
   template: `
-    <app-list-group [heading]="heading()" [flat]="flat()" role="group" [attr.aria-label]="heading()">
+    <app-list-group
+      [heading]="heading()"
+      [headingId]="headingId"
+      [flat]="flat()"
+      role="group"
+      [attr.aria-labelledby]="headingId"
+    >
       @if (note(); as text) {
         <span groupNote class="px-1.5 pb-2 text-sm text-fg-subtle tabular-nums" data-note>
           {{ text }}
@@ -60,7 +74,9 @@ export class MonthGroup {
   readonly month = input.required<string | null>();
   /** Resumo do mês à direita do título, como o total ("R$ 423,63"). */
   readonly note = input<string | null>(null);
-  readonly flat = input(false);
+  readonly flat = input(false, { transform: booleanAttribute });
+
+  protected readonly headingId = `month-group-${nextId++}`;
 
   protected readonly heading = computed(() => {
     const raw = this.month();

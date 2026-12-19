@@ -21,6 +21,7 @@ import {
         <h2
           class="m-0 pt-[22px] pb-2 px-1.5 text-[13px] font-semibold text-fg-muted"
           [class.lg:pt-0]="flushTop()"
+          [attr.id]="headingId()"
         >
           {{ title }}
         </h2>
@@ -40,6 +41,8 @@ export class ListGroup {
   );
 
   readonly heading = input<string | null>(null);
+  /** Id do `h2`, para um contêiner apontar para ele com `aria-labelledby`. */
+  readonly headingId = input<string | null>(null);
   /** Dentro de uma folha: sem sombra, que ali seria um segundo cartão. */
   readonly flat = input(false, { transform: booleanAttribute });
   /** Primeiro grupo de uma coluna no desktop, alinhado ao topo do vizinho. */

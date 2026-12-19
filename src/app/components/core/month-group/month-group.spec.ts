@@ -81,10 +81,28 @@ describe('MonthGroup', () => {
     expect(root.querySelectorAll('[data-note]')).toHaveLength(0);
   });
 
-  it('cada mês é um grupo com nome para o leitor de tela', () => {
+  it('cada mês é um grupo nomeado pelo próprio h2 (aria-labelledby), sem repetir o texto', () => {
     const { root } = render();
-    const group = root.querySelector('app-list-group')!;
-    expect(group.getAttribute('role')).toBe('group');
-    expect(group.getAttribute('aria-label')).toBe('Dezembro de 2026');
+    const groups = [...root.querySelectorAll('app-list-group')];
+    const ids = groups.map((g) => g.getAttribute('aria-labelledby'));
+    expect(new Set(ids).size).toBe(3);
+    groups.forEach((group, i) => {
+      expect(group.getAttribute('role')).toBe('group');
+      expect(group.getAttribute('aria-label')).toBeNull();
+      expect(group.querySelector('h2')?.id).toBe(ids[i]);
+    });
+    expect(root.querySelector(`#${ids[0]}`)?.textContent?.trim()).toBe('Dezembro de 2026');
+  });
+
+  it('flat aceita o atributo puro, como no app-list-group', () => {
+    @Component({
+      imports: [MonthGroup],
+      template: `<app-month-group month="2026-12" flat />`,
+    })
+    class FlatHost {}
+    const fixture = TestBed.createComponent(FlatHost);
+    fixture.detectChanges();
+    const card = (fixture.nativeElement as HTMLElement).querySelector('app-list-group > div:last-child')!;
+    expect(card.className).not.toContain('shadow-');
   });
 });

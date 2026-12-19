@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   booleanAttribute,
+  computed,
   input,
   output,
 } from '@angular/core';
@@ -13,7 +14,7 @@ const ACTION =
   'transition-[transform,opacity] duration-150 ease-out active:scale-[0.97] active:opacity-80 ' +
   'motion-reduce:transition-none motion-reduce:active:scale-100 ' +
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 ' +
-  'disabled:opacity-55 disabled:cursor-default aria-disabled:opacity-55';
+  'disabled:opacity-55 disabled:cursor-default';
 
 /**
  * Barra presa ao rodapé, só abaixo de `lg` (no computador a mesma ação mora no herói).
@@ -55,12 +56,10 @@ const ACTION =
         <ng-content />
       </div>
       @if (actionLabel(); as label) {
-        @if (actionLink(); as link) {
+        @if (enabledLink(); as link) {
           <a
             [class]="actionClass"
             [routerLink]="link"
-            [attr.aria-disabled]="actionDisabled() ? 'true' : null"
-            [attr.tabindex]="actionDisabled() ? -1 : null"
             data-action
           >
             {{ label }}
@@ -89,4 +88,6 @@ export class StickyActionBar {
   readonly actionClick = output<void>();
 
   protected readonly actionClass = ACTION;
+  /** Desligada, a ação vira um botão `disabled`: um link sem destino ainda navegaria no toque. */
+  protected readonly enabledLink = computed(() => (this.actionDisabled() ? null : this.actionLink()));
 }

@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { Router, provideRouter } from '@angular/router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { StickyActionBar } from './sticky-action-bar';
 
@@ -80,6 +80,21 @@ describe('StickyActionBar', () => {
     fixture.detectChanges();
     expect(action()!.tagName).toBe('A');
     expect(action()!.getAttribute('href')).toBe('/alugueis/novo');
+  });
+
+  it('link desligado não navega: vira botão disabled, sem href', () => {
+    const { fixture, action } = render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+    fixture.componentInstance.link.set('/alugueis/novo');
+    fixture.componentInstance.disabled.set(true);
+    fixture.detectChanges();
+    const el = action() as HTMLButtonElement;
+    expect(el.tagName).toBe('BUTTON');
+    expect(el.disabled).toBe(true);
+    expect(el.getAttribute('href')).toBeNull();
+    el.click();
+    expect(navigate).toHaveBeenCalledTimes(0);
+    expect(fixture.componentInstance.clicks).toBe(0);
   });
 
   it('sem actionLabel, só o conteúdo', () => {

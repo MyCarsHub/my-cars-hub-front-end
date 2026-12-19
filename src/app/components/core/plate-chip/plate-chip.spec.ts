@@ -45,6 +45,18 @@ describe('PlateChip', () => {
     expect(chip().getAttribute('aria-label')).toBe('Placa não informada');
   });
 
+  it('placa só com espaços conta como sem placa; espaço nas pontas é ignorado', () => {
+    const { fixture, chip } = render();
+    fixture.componentInstance.plate.set('   ');
+    fixture.detectChanges();
+    expect(chip().textContent?.trim()).toBe('—');
+    expect(chip().getAttribute('aria-label')).toBe('Placa não informada');
+    fixture.componentInstance.plate.set(' qwe1a23 ');
+    fixture.detectChanges();
+    expect(chip().textContent?.trim()).toBe('QWE-1A23');
+    expect(chip().getAttribute('aria-label')).toBe('Placa QWE-1A23');
+  });
+
   it('tom neutro com tinta cheia, legível nos dois temas (tokens, sem hex)', () => {
     const { chip } = render();
     const cls = chip().className;

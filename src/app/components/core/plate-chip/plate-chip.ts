@@ -30,7 +30,7 @@ export class PlateChip {
   readonly size = input<'sm' | 'md'>('md');
 
   protected readonly colorClass = 'bg-surface-sunken dark:bg-surface-strong text-fg';
-  protected readonly text = computed(() => formatPlate(this.plate()));
+  protected readonly text = computed(() => formatPlate(this.plate()?.trim()));
   protected readonly ariaLabel = computed(() => {
     const plate = (this.plate() ?? '').trim();
     return plate ? `Placa ${this.text()}` : 'Placa não informada';

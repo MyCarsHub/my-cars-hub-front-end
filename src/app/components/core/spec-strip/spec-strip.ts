@@ -39,7 +39,7 @@ function display(value: SpecStripItem['value']): string | null {
       class="m-0 grid grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] gap-x-1 gap-y-3"
       [attr.aria-label]="ariaLabel()"
     >
-      @for (cell of cells(); track cell.label) {
+      @for (cell of cells(); track $index) {
         <div class="flex min-w-0 flex-col-reverse items-center gap-1 text-center" data-spec>
           <dt class="text-xs text-fg-subtle">{{ cell.label }}</dt>
           <dd
