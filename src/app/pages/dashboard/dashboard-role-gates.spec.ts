@@ -316,7 +316,7 @@ describe('DashboardHome — o que a tela oferece é o que o guard aceita', () =>
 
       const bell = TestBed.inject(NotificationBellStore);
       expect(bell.open()).toBe(true);
-      expect(bell.tab()).toBe('vencimentos');
+      expect(bell.view()).toBe('vencimentos');
       expect(navigateByUrl).not.toHaveBeenCalled();
     },
   );

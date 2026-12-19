@@ -33,8 +33,10 @@ async function waitFor(
 }
 
 /**
- * Cobre o sino do header:
+ * Cobre o sino do header (prancha SimplesC):
  *  - badge escondido em 0 e limitado a "99+", com o número real no aria-label;
+ *  - lista em Novas e Anteriores, ícone por tipo, uma linha e o tempo relativo;
+ *  - estados vazio, carregando e erro;
  *  - contrato de a11y do gatilho (aria-haspopup/aria-expanded);
  *  - clique num item marca como lida ANTES de navegar;
  *  - "marcar todas como lidas" delega ao service;
@@ -43,15 +45,16 @@ async function waitFor(
 describe('NotificationBell', () => {
   const item: NotificationItem = {
     id: 'n-1',
-    type: 'CNH_DUE_SOON',
-    typeLabel: 'CNH',
-    severity: 'DANGER',
-    title: 'CNH de João vence em 3 dias',
-    message: 'Renove a habilitação para manter o motorista ativo.',
-    entityType: 'DRIVER',
-    entityId: 'd-1',
-    dueDate: '2026-08-01',
-    actionUrl: '/motoristas/d-1',
+    type: 'FINE_FOUND_BY_LOOKUP',
+    typeLabel: 'Multa encontrada na consulta',
+    severity: 'WARNING',
+    title: 'Multa nova · Onix QWE-1234',
+    message: 'Avançar sinal vermelho em 14/12, R$ 293,47.',
+    entityType: 'VEHICLE',
+    entityId: 'v-1',
+    dueDate: null,
+    actionUrl: '/veiculos/v-1/gerencia/multas',
+    category: 'EVENT',
     read: false,
     createdAt: '2026-07-29T10:00:00Z',
   };
@@ -61,10 +64,14 @@ describe('NotificationBell', () => {
   let markReadSpy: ReturnType<typeof vi.fn>;
   let markAllReadSpy: ReturnType<typeof vi.fn>;
   let listSpy: ReturnType<typeof vi.fn>;
+  let loading: ReturnType<typeof signal<boolean>>;
+  let error: ReturnType<typeof signal<string | null>>;
 
   function configure(): void {
     unreadCount = signal(3);
     items = signal<NotificationItem[]>([item]);
+    loading = signal(false);
+    error = signal<string | null>(null);
     markReadSpy = vi.fn().mockReturnValue(of(void 0));
     markAllReadSpy = vi.fn().mockReturnValue(of({ count: 3 }));
     listSpy = vi.fn().mockReturnValue(of({ content: [item], page: 0, size: 10, total: 1 }));
@@ -77,8 +84,8 @@ describe('NotificationBell', () => {
           provide: NotificationFeedService,
           useValue: {
             items,
-            loading: signal(false),
-            error: signal<string | null>(null),
+            loading,
+            error,
             unreadCount,
             list: listSpy,
             markRead: markReadSpy,
@@ -160,7 +167,7 @@ describe('NotificationBell', () => {
     expect(host.querySelector('[role="menuitem"]')).toBeNull();
 
     const panel = host.querySelector('[role="dialog"]');
-    expect(panel?.getAttribute('aria-label')).toBe('Notificações recentes');
+    expect(panel?.getAttribute('aria-label')).toBe('Notificações');
     expect(panel?.querySelectorAll('ul > li')).toHaveLength(1);
   });
 
@@ -185,11 +192,9 @@ describe('NotificationBell', () => {
     await openPanel(fixture);
 
     const panel = host.querySelector('[role="dialog"]');
-    // Contêiner focável é a rede de segurança quando nem o link do rodapé existe.
+    // Contêiner focável é a rede de segurança quando não há item na lista.
     expect(panel?.getAttribute('tabindex')).toBe('-1');
     expect(itemButtons(host)).toHaveLength(0);
-    // Sem item nem o antigo "Ver todos os alertas" (a página virou a aba Vencimentos), o
-    // contêiner focável é quem recebe o foco.
     expect(document.activeElement).toBe(panel);
   });
 
@@ -206,132 +211,151 @@ describe('NotificationBell', () => {
     fixture.detectChanges();
 
     expect(markReadSpy).toHaveBeenCalledWith('n-1');
-    expect(navigate).toHaveBeenCalledWith('/motoristas/d-1');
+    expect(navigate).toHaveBeenCalledWith('/veiculos/v-1/gerencia/multas');
     expect(host.querySelector('[role="dialog"]')).toBeNull();
   });
 
-  it('aviso de aluguel (V151): o texto do servidor como veio, sem selo de vencimento e sem "Renovar"', async () => {
-    // O backend manda outra frase para quem não tem CHARGES_FLEX; o sino só mostra o que veio.
-    const notice: NotificationItem = {
-      ...item,
-      id: 'n-2',
-      type: 'RENTAL_ENDING_SOON',
-      typeLabel: 'Aluguel perto do fim',
-      severity: 'WARNING',
-      title: 'Aluguel termina em 7 dias',
-      message: 'O aluguel de João Pedro Alves (RDC-4A21) termina em 22/12.',
-      entityType: 'RENTAL',
-      entityId: 'r-1',
-      dueDate: '2026-12-22',
-      actionUrl: '/alugueis/r-1',
-    };
-    items.set([notice]);
+  /** Cada tipo de evento tem o seu ícone e abre o seu `actionUrl`; tipo novo cai no sino genérico. */
+  for (const [type, icon, url] of [
+    ['FINE_FOUND_BY_LOOKUP', 'multa', '/veiculos/v-1/gerencia/multas'],
+    ['FINE_LOOKUP_COMPLETED', 'busca', '/multas'],
+    ['FINE_LOOKUP_CAP_WARNING', 'limite', '/multas'],
+    ['FINE_LOOKUP_PRICE_CHANGE', 'preco', '/multas'],
+    ['FINE_LOOKUP_PRICE_CHANGE_CANCELED', 'preco', '/multas'],
+    ['RENTAL_CHARGE_NO_LINK', 'link', '/alugueis/r-1'],
+    ['RENTAL_ENDED_STILL_ACTIVE', 'aluguel', '/alugueis/r-1'],
+    ['TIPO_QUE_AINDA_NAO_EXISTE', 'sino', '/dashboard'],
+  ] as const) {
+    it(`${type}: ícone "${icon}", uma linha de texto e abre ${url}`, async () => {
+      items.set([{ ...item, id: `n-${type}`, type: type as NotificationItem['type'], actionUrl: url }]);
+      const fixture = TestBed.createComponent(NotificationBell);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      await openPanel(fixture);
+
+      const button = itemButtons(host)[0];
+      expect(button.querySelector('[data-bell-icon]')?.getAttribute('data-bell-icon')).toBe(icon);
+      expect(button.textContent).toContain(item.title);
+      // Uma linha só: a mensagem longa e o selo de vencimento ficaram de fora (prancha SimplesC).
+      expect(button.textContent).not.toContain(item.message);
+      expect(button.textContent).not.toMatch(/Vence|Vencido|Falta/);
+      button.click();
+      fixture.detectChanges();
+      expect(navigate).toHaveBeenCalledWith(url);
+    });
+  }
+
+  it('agrupa em Novas (não lidas) e Anteriores (lidas), sem pintar o fundo da não lida', async () => {
+    items.set([
+      { ...item, id: 'a', title: 'Multa nova', read: false },
+      { ...item, id: 'b', title: 'Busca concluída', read: true },
+      { ...item, id: 'c', title: 'Aluguel acabou', read: false },
+    ]);
     const fixture = TestBed.createComponent(NotificationBell);
-    const router = TestBed.inject(Router);
-    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     await openPanel(fixture);
 
-    const button = itemButtons(host)[0];
-    expect(button.textContent).toContain('Aluguel termina em 7 dias');
-    expect(button.textContent).toContain('O aluguel de João Pedro Alves (RDC-4A21) termina em 22/12.');
-    expect(button.textContent).not.toMatch(/Vence|Vencido/);
-    expect(host.querySelector('[role="dialog"]')!.textContent).not.toContain('Renovar');
-    button.click();
-    fixture.detectChanges();
-    expect(navigate).toHaveBeenCalledWith('/alugueis/r-1');
+    const section = (key: string) => host.querySelector(`[data-bell-section="${key}"]`)!;
+    const titles = (key: string) =>
+      Array.from(section(key).querySelectorAll('li button')).map((b) => b.textContent!.trim());
+
+    expect(section('novas').querySelector('h3')!.textContent!.trim()).toBe('Novas');
+    expect(section('anteriores').querySelector('h3')!.textContent!.trim()).toBe('Anteriores');
+    expect(titles('novas')).toEqual([expect.stringContaining('Multa nova'), expect.stringContaining('Aluguel acabou')]);
+    expect(titles('anteriores')).toEqual([expect.stringContaining('Busca concluída')]);
+
+    // "Marcar todas como lidas" mora no grupo Novas, e só nele.
+    expect(section('novas').textContent).toContain('Marcar todas como lidas');
+    expect(section('anteriores').textContent).not.toContain('Marcar todas como lidas');
+
+    // Não lida em negrito; nenhum fundo pintado na linha.
+    const unread = section('novas').querySelector<HTMLElement>('li button')!;
+    const read = section('anteriores').querySelector<HTMLElement>('li button')!;
+    expect(unread.querySelector('.font-bold')).not.toBeNull();
+    expect(read.querySelector('.font-bold')).toBeNull();
+    for (const row of [unread, read]) expect(row.className).not.toMatch(/(^|\s)(dark:)?bg-primary/);
   });
 
-  it('multa achada pela consulta (FEAT-0594): título e texto do servidor, sem selo, abre as multas do carro', async () => {
-    const notice: NotificationItem = {
-      ...item,
-      id: 'n-3',
-      type: 'FINE_FOUND_BY_LOOKUP',
-      typeLabel: 'Multa encontrada na consulta',
-      severity: 'WARNING',
-      title: 'Multa nova encontrada',
-      message: 'A consulta automática encontrou 1 multa nova do Onix RTA2C81 na base nacional (SERPRO).',
-      entityType: 'VEHICLE',
-      entityId: 'v-1',
-      dueDate: null,
-      actionUrl: '/veiculos/v-1/gerencia/multas',
-    };
-    items.set([notice]);
+  it('sem nada não lido, o grupo Novas e o "Marcar todas" somem', async () => {
+    items.set([{ ...item, read: true }]);
     const fixture = TestBed.createComponent(NotificationBell);
-    const router = TestBed.inject(Router);
-    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     await openPanel(fixture);
 
-    const button = itemButtons(host)[0];
-    expect(button.textContent).toContain('Multa nova encontrada');
-    expect(button.textContent).toContain('base nacional (SERPRO)');
-    expect(button.textContent).not.toMatch(/Vence|Vencido|Falta/);
-    button.click();
-    fixture.detectChanges();
-    expect(navigate).toHaveBeenCalledWith('/veiculos/v-1/gerencia/multas');
+    expect(host.querySelector('[data-bell-section="novas"]')).toBeNull();
+    expect(host.querySelector('[data-bell-section="anteriores"]')).not.toBeNull();
+    expect(host.textContent).not.toContain('Marcar todas como lidas');
   });
 
-  it('80% do limite de gasto do Buscar agora (FEAT-0617): item da empresa, sem selo, abre a página Multas', async () => {
-    const notice: NotificationItem = {
-      ...item,
-      id: 'n-4',
-      type: 'FINE_LOOKUP_CAP_WARNING',
-      typeLabel: 'Consulta de multas perto do teto',
-      severity: 'WARNING',
-      title: 'Consulta de multas perto do teto do mês',
-      message: 'O gasto de dezembro chegou a R$ 43,50 de R$ 50,00.',
-      entityType: 'COMPANY',
-      entityId: 'c-1',
-      dueDate: null,
-      actionUrl: '/multas',
-    };
-    items.set([notice]);
+  it('mostra o tempo relativo da criação ("há 2 h", "ontem")', async () => {
+    const twoHoursAgo = new Date(Date.now() - 2 * 3_600_000 - 60_000).toISOString();
+    const yesterday = new Date(Date.now() - 30 * 3_600_000).toISOString();
+    items.set([
+      { ...item, id: 'a', createdAt: twoHoursAgo },
+      { ...item, id: 'b', createdAt: yesterday, read: true },
+    ]);
     const fixture = TestBed.createComponent(NotificationBell);
-    const router = TestBed.inject(Router);
-    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     await openPanel(fixture);
 
-    const button = itemButtons(host)[0];
-    expect(button.textContent).toContain('perto do teto do mês');
-    expect(button.textContent).not.toMatch(/Vence|Vencido|Falta/);
-    button.click();
-    fixture.detectChanges();
-    expect(navigate).toHaveBeenCalledWith('/multas');
+    expect(itemButtons(host)[0].textContent).toContain('há 2 h');
+    expect(itemButtons(host)[1].textContent).toContain('ontem');
   });
 
-  it('busca em lote terminou (FINE_LOOKUP_COMPLETED): INFO com as contagens no texto, abre a página Multas', async () => {
-    const notice: NotificationItem = {
-      ...item,
-      id: 'n-5',
-      type: 'FINE_LOOKUP_COMPLETED',
-      typeLabel: 'Busca de multas concluída',
-      severity: 'INFO',
-      title: 'Busca de multas concluída',
-      message: '5 carros conferidos, 2 multas novas.',
-      entityType: 'COMPANY',
-      entityId: 'c-1',
-      dueDate: null,
-      actionUrl: '/multas',
-    };
-    items.set([notice]);
+  it('lista vazia: "Nenhuma notificação" (prancha SimplesC)', async () => {
+    items.set([]);
     const fixture = TestBed.createComponent(NotificationBell);
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     await openPanel(fixture);
 
-    const button = itemButtons(host)[0];
-    expect(button.textContent).toContain('Busca de multas concluída');
-    expect(button.textContent).toContain('2 multas novas');
-    expect(button.textContent).not.toMatch(/Vence|Vencido|Falta/);
-    button.click();
+    const empty = host.querySelector('[data-bell-empty]')!;
+    expect(empty.textContent).toContain('Nenhuma notificação');
+    expect(empty.textContent).toContain('Multas e avisos de aluguel aparecem aqui.');
+  });
+
+  it('carregando: esqueleto, sem estado vazio', async () => {
+    items.set([]);
+    loading.set(true);
+    const fixture = TestBed.createComponent(NotificationBell);
     fixture.detectChanges();
-    expect(navigate).toHaveBeenCalledWith('/multas');
+    const host = fixture.nativeElement as HTMLElement;
+    await openPanel(fixture);
+
+    expect(host.querySelector('[data-bell-loading]')).not.toBeNull();
+    expect(host.querySelector('[data-bell-empty]')).toBeNull();
+  });
+
+  it('erro: mensagem com "Tentar de novo", que recarrega a lista', async () => {
+    items.set([]);
+    error.set('Não foi possível carregar as notificações.');
+    const fixture = TestBed.createComponent(NotificationBell);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    await openPanel(fixture);
+
+    const box = host.querySelector('[data-bell-error]')!;
+    expect(box.getAttribute('role')).toBe('alert');
+    expect(box.textContent).toContain('Não foi possível carregar as notificações.');
+    const calls = listSpy.mock.calls.length;
+    box.querySelector('button')!.click();
+    expect(listSpy.mock.calls.length).toBe(calls + 1);
+  });
+
+  it('o botão Fechar fecha o painel e devolve o foco ao gatilho', async () => {
+    const fixture = TestBed.createComponent(NotificationBell);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    await openPanel(fixture);
+
+    host.querySelector<HTMLButtonElement>('button[aria-label="Fechar notificações"]')!.click();
+    fixture.detectChanges();
+    expect(host.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger(host));
   });
 
   it('"Marcar todas como lidas" delega ao service', async () => {
