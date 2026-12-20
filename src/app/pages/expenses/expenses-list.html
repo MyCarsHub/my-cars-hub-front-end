@@ -34,20 +34,20 @@
       </div>
     </div>
 
-    <!-- Números do mês: o cartão laranja é o total; os outros dois são de apoio. -->
-    <section class="grid grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr] gap-3" aria-label="Resumo do mês" data-expenses-kpis>
+    <!-- Números do mês: o cartão laranja é o total; os outros são de apoio. Com veículo, "Só da locadora" sai (seria sempre zero). -->
+    <section [class]="kpiGridClass()" aria-label="Resumo do mês" data-expenses-kpis>
       <app-painted-card tone="orange" class="col-span-2 lg:col-span-1 !p-4 !gap-1" data-kpi="total">
         <span class="text-xs uppercase tracking-wide text-white/90">Gastos no mês</span>
         <span class="text-2xl sm:text-[26px] font-bold tabular-nums tracking-tight">{{ money(summary().totalCents) }}</span>
         <span class="text-xs text-white/90">
           @if (summary().count === 0) {
-            nenhum lançamento em {{ monthLower() }}
+            nenhum lançamento{{ vehicleId() ? ' deste veículo' : '' }} em {{ monthLower() }}
           } @else {
-            {{ summary().count }} {{ summary().count === 1 ? 'lançamento' : 'lançamentos' }} em {{ monthLower() }}
+            {{ summary().count }} {{ summary().count === 1 ? 'lançamento' : 'lançamentos' }}{{ vehicleId() ? ' deste veículo' : '' }} em {{ monthLower() }}
           }
         </span>
       </app-painted-card>
-      <div class="rounded-2xl bg-surface border border-edge p-4 flex flex-col gap-1 min-w-0" data-kpi="biggest">
+      <div class="rounded-2xl bg-surface border border-edge p-4 flex flex-col gap-1 min-w-0 lg:col-span-1" [class.col-span-2]="!!vehicleId()" data-kpi="biggest">
         <span class="text-xs uppercase tracking-wide text-fg-muted">Maior categoria</span>
         @if (summary().biggest; as b) {
           <span class="text-lg font-bold text-fg leading-tight break-words">{{ b.label }}</span>
@@ -57,11 +57,13 @@
           <span class="text-xs text-fg-muted">aparece quando houver gasto</span>
         }
       </div>
-      <div class="rounded-2xl bg-surface border border-edge p-4 flex flex-col gap-1 min-w-0" data-kpi="company-wide">
-        <span class="text-xs uppercase tracking-wide text-fg-muted">Só da locadora</span>
-        <span class="text-xl font-bold text-fg tabular-nums">{{ money(summary().companyWideCents) }}</span>
-        <span class="text-xs text-fg-muted">sem veículo, fora da conta por carro</span>
-      </div>
+      @if (!vehicleId()) {
+        <div class="rounded-2xl bg-surface border border-edge p-4 flex flex-col gap-1 min-w-0" data-kpi="company-wide">
+          <span class="text-xs uppercase tracking-wide text-fg-muted">Só da locadora</span>
+          <span class="text-xl font-bold text-fg tabular-nums">{{ money(summary().companyWideCents) }}</span>
+          <span class="text-xs text-fg-muted">sem veículo, fora da conta por carro</span>
+        </div>
+      }
     </section>
 
     <div class="flex gap-3 items-start rounded-2xl bg-surface border border-edge p-4 text-[13px] leading-5 text-fg-soft" data-expenses-note>
@@ -90,6 +92,13 @@
         </a>
       </div>
 
+      <!-- O veículo da URL (link da página do veículo): fica visível até no mês vazio, para dar como sair. -->
+      @if (vehicleQuery.label()) {
+        <div class="flex flex-wrap">
+          <app-vehicle-filter-chip [label]="vehicleQuery.label()" (removed)="setVehicle('')" />
+        </div>
+      }
+
       @if (error(); as listError) {
         <app-alert-banner variant="error" [message]="listError" />
       }
@@ -110,7 +119,13 @@
           <span class="size-14 rounded-2xl bg-surface-sunken grid place-items-center text-fg-soft" aria-hidden="true">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2l-3 2l-3-2l-3 2zM9 8h6M9 12h6" /></svg>
           </span>
-          <h3 class="text-lg font-semibold text-fg mt-1">Nenhum gasto em {{ monthLower() }}</h3>
+          <h3 class="text-lg font-semibold text-fg mt-1">
+            @if (vehicleId()) {
+              Nenhum gasto deste veículo em {{ monthLower() }}
+            } @else {
+              Nenhum gasto em {{ monthLower() }}
+            }
+          </h3>
           <p class="max-w-md text-sm leading-[21px] text-fg-muted">
             Lance combustível, taxas, lavagem e outras despesas da locadora. Elas entram em Despesas e diminuem o Lucro do mês no painel.
           </p>
