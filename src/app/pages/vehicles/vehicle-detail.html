@@ -107,10 +107,9 @@
             [sold]="sold()"
             [photo]="photo()"
             [showPhoto]="showPhoto()"
-            [photoFileName]="photoFileName()"
             [plate]="formatPlate(v.plate)"
             (photoFailed)="onPhotoFailed()"
-            (photoAdded)="docsKey.set(docsKey() + 1)"
+            (photoAdded)="refreshPhoto()"
           />
           @if (sale(); as saleInfo) {
             <!-- VENDIDO: o aviso vem logo depois do carro e explica a tela travada. -->
@@ -161,32 +160,18 @@
               (retry)="retry('pendencias')"
             />
           </div>
-          <!-- Seções (VdCel/VdDesk, 19/12): cada linha leva a onde a coisa se resolve. Documentos e
-               inventário seguem embaixo até ganharem sub-página; as linhas rolam até eles. -->
-          <div class="flex flex-col min-w-0">
-            <div class="min-w-0 enter-up" style="--stagger-i: 1">
-              <app-vehicle-sections
-                [vehicle]="v"
-                [summary]="summary()"
-                [pendencias]="pendencias()"
-                [hero]="rentalLoading() ? null : hero()"
-                [sold]="sold()"
-              >
-                <app-notes-panel linkType="VEHICLE" [linkId]="v.id" [linkLabel]="v.plate" />
-              </app-vehicle-sections>
-            </div>
-            <div id="vehicle-documents" class="min-w-0 enter-up scroll-mt-4" style="--stagger-i: 2">
-              <!-- A foto enviada pelo herói muda a chave: o card relê os anexos e avisa a página. -->
-              <app-vehicle-documents-card
-                variant="rows"
-                [vehicleId]="v.id"
-                [reloadKey]="docsKey()"
-                (documentsChange)="onDocumentsChange($event)"
-              />
-            </div>
-            <div id="vehicle-inventory" class="min-w-0 enter-up scroll-mt-4" style="--stagger-i: 3">
-              <app-vehicle-inventory-section [vehicleId]="v.id" [locked]="sold()" [vehicleLabel]="(v.brand | vehicleLabel: v.model) + ' · ' + formatPlate(v.plate)" />
-            </div>
+          <!-- Seções (VdCel/VdDesk, 19/12): cada linha leva a onde a coisa se resolve. Documentos,
+               inventário, IPVA, retorno e pendências moram em sub-páginas. -->
+          <div class="min-w-0 enter-up" style="--stagger-i: 1">
+            <app-vehicle-sections
+              [vehicle]="v"
+              [summary]="summary()"
+              [pendencias]="pendencias()"
+              [hero]="rentalLoading() ? null : hero()"
+              [sold]="sold()"
+            >
+              <app-notes-panel linkType="VEHICLE" [linkId]="v.id" [linkLabel]="v.plate" />
+            </app-vehicle-sections>
           </div>
         </div>
       </div>
@@ -279,7 +264,7 @@
       (sell)="askSell()"
       (undoSale)="askUndoSale()"
       (changePhoto)="heroCard()?.pickPhoto()"
-      (checkInventory)="selectTab('veiculo'); inventory()?.openAll()"
+      (checkInventory)="checkInventory(v.id)"
       (newNote)="selectTab('veiculo'); notes()?.startCreate()"
       (delete)="deleteOpen.set(true)"
     />

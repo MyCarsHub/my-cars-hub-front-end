@@ -187,7 +187,8 @@ export class VehicleInventorySection {
   readonly vehicleLabel = input<string | null>(null);
 
   protected readonly inventory = signal<VehicleInventory | null>(null);
-  protected readonly loading = signal(true);
+  /** Lido pela sub-página: a conferência pedida pelo menu espera o inventário chegar. */
+  readonly loading = signal(true);
   protected readonly loadError = signal(false);
   protected readonly editing = signal(false);
   protected readonly startAt = signal<string | null>(null);

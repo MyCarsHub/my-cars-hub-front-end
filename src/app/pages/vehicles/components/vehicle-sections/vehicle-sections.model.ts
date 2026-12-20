@@ -32,11 +32,6 @@ export interface SectionRow {
   /** `null`: linha só de leitura (o destino está travado, como a edição do carro vendido). */
   readonly link: readonly string[] | null;
   readonly query: Readonly<Record<string, string>> | null;
-  /**
-   * Bloco que ainda mora nesta página (inventário, documentos): a linha rola até ele em vez de
-   * navegar. Vira link quando a sub-página existir.
-   */
-  readonly anchor: string | null;
 }
 
 export interface VehicleSection {
@@ -80,7 +75,7 @@ function row(
   title: string,
   sub: string,
   link: readonly string[] | null,
-  extra: Partial<Pick<SectionRow, 'chip' | 'value' | 'cta' | 'query' | 'anchor'>> = {},
+  extra: Partial<Pick<SectionRow, 'chip' | 'value' | 'cta' | 'query'>> = {},
 ): SectionRow {
   return {
     key,
@@ -92,13 +87,12 @@ function row(
     value: null,
     cta: false,
     query: null,
-    anchor: null,
     ...extra,
   };
 }
 
-/** Os blocos que ainda moram na aba Gerência: a linha leva até ela. */
-const ON_GERENCIA = { aba: 'gerencia' } as const;
+/** As sub-páginas do carro (`/veiculos/:id/<página>`). */
+const subpage = (v: Vehicle, page: string): readonly string[] => ['/veiculos', v.id, page];
 
 function operacao({ vehicle: v, hero, sold }: SectionsInput): VehicleSection {
   const ofCar = { vehicleId: v.id };
@@ -131,14 +125,12 @@ function operacao({ vehicle: v, hero, sold }: SectionsInput): VehicleSection {
       row('inspections', 'inspection', 'Vistorias', 'Fotos e aprovações do carro', ['/vistorias'], {
         query: ofCar,
       }),
-      // Sub-página na próxima etapa; até lá o inventário segue no fim desta página.
       row(
         'inventory',
         'check',
         'Inventário',
         sold ? 'Só leitura' : 'Itens que vão com o carro',
-        null,
-        { anchor: 'vehicle-inventory' },
+        subpage(v, 'inventario'),
       ),
       row(
         'incidents',
@@ -172,17 +164,14 @@ function retorno(v: Vehicle, summary: GerenciaSummary | null, sold: boolean): Se
   const sub = money
     ? `${money.title}${money.ring ? ` · ${money.ring.value} recebido` : ''}`
     : 'Quanto o carro já devolveu';
-  return row('return', 'tag', 'Retorno do carro', sub, ['/veiculos', v.id], {
-    query: ON_GERENCIA,
-  });
+  return row('return', 'tag', 'Retorno do carro', sub, subpage(v, 'retorno'));
 }
 
 function dinheiro({ vehicle: v, summary, sold }: SectionsInput): VehicleSection {
   const f = summary?.finance ?? null;
   const rows: SectionRow[] = [
     retorno(v, summary, sold),
-    row('revenue', 'money', 'Receitas', 'Cobranças pagas deste carro', ['/veiculos', v.id], {
-      query: ON_GERENCIA,
+    row('revenue', 'money', 'Receitas', 'Cobranças pagas deste carro', subpage(v, 'retorno'), {
       value: f ? brl(f.totalRentalReceivedCents) : null,
     }),
     row('expenses', 'card', 'Despesas', 'Gastos lançados neste carro', ['/gastos'], {
@@ -242,16 +231,20 @@ function documentos({ vehicle: v, summary, pendencias }: SectionsInput): Vehicle
   return {
     name: 'Documentos e obrigações',
     rows: [
-      row('documents', 'document', 'Documentos', 'CRLV, foto e outros arquivos', null, {
-        anchor: 'vehicle-documents',
-      }),
+      row(
+        'documents',
+        'document',
+        'Documentos',
+        'CRLV, foto e outros arquivos',
+        subpage(v, 'documentos'),
+      ),
       row(
         'ipva',
         'card',
         v.ipvaDueDate ? `IPVA ${v.ipvaDueDate.slice(0, 4)}` : 'IPVA',
         [ipvaAmount, ipvaDue].filter(Boolean).join(', ') || 'Sem valor informado',
-        ['/veiculos', v.id],
-        { query: ON_GERENCIA, chip: ipvaChip(v, pendencias) },
+        subpage(v, 'ipva'),
+        { chip: ipvaChip(v, pendencias) },
       ),
       row(
         'licensing',

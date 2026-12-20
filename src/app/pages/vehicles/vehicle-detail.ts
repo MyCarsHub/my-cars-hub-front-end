@@ -26,16 +26,13 @@ import { VehicleActionsMenu } from './components/vehicle-actions-menu/vehicle-ac
 import { VehicleHistoryGroup } from './components/vehicle-history-group/vehicle-history-group';
 import { VehicleIpva } from './components/vehicle-ipva/vehicle-ipva';
 import { NotesPanel } from '../../components/notes/notes-panel';
-import { VehicleInventorySection } from './components/vehicle-inventory/vehicle-inventory-section';
 import { VehicleMoneyHero } from './components/vehicle-money-hero/vehicle-money-hero';
 import { VehiclePendencias } from './components/vehicle-pendencias/vehicle-pendencias';
 import { VehicleRentalHero } from './components/vehicle-rental-hero/vehicle-rental-hero';
-import { VehicleDocumentsCard } from './vehicle-documents-card';
 import { VehicleHeroCard } from './components/vehicle-hero-card/vehicle-hero-card';
 import { VehicleMainActionBar } from './components/vehicle-main-action/vehicle-main-action';
 import { VehicleAttention } from './components/vehicle-attention/vehicle-attention';
 import { VehicleSections } from './components/vehicle-sections/vehicle-sections';
-import { DocumentLike } from '../../components/documents/documents-card';
 import {
   SellVehicleDialog,
   SellVehicleFormValue,
@@ -66,7 +63,6 @@ import {
   todayAsInputDate,
 } from './vehicle-sale-copy';
 import { formatPlate } from '../../utils/display-format';
-import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-next-step';
 
@@ -81,7 +77,6 @@ export { ipvaYearFromQuery } from './vehicle-detail-query';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     PersonNamePipe,
-    VehicleLabelPipe,
     RouterLink,
     DefaultPageLayout,
     ConfirmDialog,
@@ -91,7 +86,6 @@ export { ipvaYearFromQuery } from './vehicle-detail-query';
     PaintedCard,
     SegmentedTabs,
     VehicleActionsMenu,
-    VehicleDocumentsCard,
     VehicleHeroCard,
     VehicleTitle,
     VehicleDetailSkeleton,
@@ -101,7 +95,6 @@ export { ipvaYearFromQuery } from './vehicle-detail-query';
     VehicleHistoryGroup,
     VehicleIpva,
     NotesPanel,
-    VehicleInventorySection,
     VehicleMoneyHero,
     VehiclePendencias,
     VehicleRentalHero,
@@ -200,13 +193,7 @@ export class VehicleDetail implements OnInit {
   private readonly photoFailed = signal(false);
   protected readonly showPhoto = computed(() => this.photo() !== null && !this.photoFailed());
 
-  /** Nome do anexo PHOTO, para o visualizador. A foto em si não sai daqui. */
-  protected readonly photoFileName = signal<string | null>(null);
-  /** O anexo PHOTO conhecido; `undefined` até a primeira lista do card. */
-  private photoDocumentId: string | null | undefined = undefined;
   private photoRefresh: Subscription | null = null;
-  /** Muda quando o herói grava a foto: remonta o card de documentos, que relê os anexos. */
-  protected readonly docsKey = signal(0);
 
   // ---- Venda (FEAT-0072) ------------------------------------------------
 
@@ -430,30 +417,16 @@ export class VehicleDetail implements OnInit {
     });
   }
 
-  /**
-   * A lista vem do servidor com o mais recente primeiro, como na edição do veículo.
-   * Ela não escolhe a foto: só avisa que o anexo mudou no slot. Aí o backend é
-   * perguntado de novo, porque remover o anexo pode revelar a frente da vistoria.
-   * A primeira lista não pergunta nada: o GET do veículo acabou de responder.
-   */
-  protected onDocumentsChange(documents: DocumentLike[]): void {
-    const document = documents.find((d) => d.kind === 'PHOTO') ?? null;
-    const previousId = this.photoDocumentId;
-    this.photoDocumentId = document?.id ?? null;
-    this.photoFileName.set(document?.fileName ?? null);
-    if (previousId === undefined || previousId === this.photoDocumentId) return;
-    this.refreshPhoto();
-  }
-
-  private refreshPhoto(): void {
+  /** O herói gravou a foto: quem escolhe o que mostrar é o backend, então ele é perguntado de novo. */
+  protected refreshPhoto(): void {
     const v = this.vehicle();
     if (!v) return;
     this.photoRefresh?.unsubscribe();
     this.photoRefresh = this.vehiclesService.getOne(v.id, { includePhoto: true }).subscribe({
       next: (fresh) => this.showPhotoOf(fresh),
       error: (err: HttpErrorResponse) => {
-        // O card de documentos, logo abaixo, é quem fala de falha de anexo. O
-        // quadro não fica mostrando um arquivo que pode já ter sido removido.
+        // Quem fala de falha de anexo é o herói, que enviou. O quadro não fica
+        // mostrando um arquivo que pode já ter sido removido.
         this.apiErrors.claim(err);
         this.showPhotoOf(null);
       },
@@ -467,10 +440,16 @@ export class VehicleDetail implements OnInit {
     this.photo.set(url && source ? { url, source } : null);
   }
 
-  /** Trocar foto, Conferir inventário e Nova anotação do menu: o gesto mora em cada bloco. */
+  /** Trocar foto e Nova anotação do menu: o gesto mora em cada bloco. */
   protected readonly heroCard = viewChild(VehicleHeroCard);
-  protected readonly inventory = viewChild(VehicleInventorySection);
   protected readonly notes = viewChild(NotesPanel);
+
+  /** O inventário mora na sub-página: o menu abre ela já na conferência. */
+  protected checkInventory(vehicleId: string): void {
+    void this.router.navigate(['/veiculos', vehicleId, 'inventario'], {
+      queryParams: { conferir: '1' },
+    });
+  }
 
   protected onPhotoFailed(): void {
     this.photoFailed.set(true);

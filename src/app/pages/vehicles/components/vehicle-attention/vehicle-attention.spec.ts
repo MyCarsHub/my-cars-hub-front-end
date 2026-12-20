@@ -50,13 +50,13 @@ describe('VehicleAttention', () => {
     return { fixture, root, rows, all: () => root.querySelector('[data-attention-all]') };
   }
 
-  it('no máximo 3 linhas; "Ver tudo" conta todas e leva à Gerência', () => {
+  it('no máximo 3 linhas; "Ver tudo" conta todas e leva à sub-página Pendências', () => {
     const { rows, all } = render((h) =>
       h.items.set(['a', 'b', 'c', 'd', 'e'].map((id) => pendencia(id))),
     );
     expect(rows()).toHaveLength(3);
     expect(all()?.textContent?.trim()).toBe('Ver tudo · 5');
-    expect(all()?.getAttribute('href')).toBe('/veiculos/veh-1?aba=gerencia');
+    expect(all()?.getAttribute('href')).toBe('/veiculos/veh-1/pendencias');
   });
 
   it('com 3 ou menos não há "Ver tudo"', () => {

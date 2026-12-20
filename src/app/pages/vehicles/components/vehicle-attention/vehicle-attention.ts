@@ -47,8 +47,7 @@ function rowValue(p: VehiclePendencia): string | null {
         <a
           data-attention-all
           class="press inline-flex min-h-11 items-end text-sm font-semibold text-primary-700 dark:text-primary-300"
-          [routerLink]="['/veiculos', vehicleId()]"
-          [queryParams]="{ aba: 'gerencia' }"
+          [routerLink]="['/veiculos', vehicleId(), 'pendencias']"
           >Ver tudo · {{ total() }}</a
         >
       }

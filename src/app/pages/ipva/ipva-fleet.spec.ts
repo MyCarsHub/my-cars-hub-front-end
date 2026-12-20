@@ -82,7 +82,13 @@ describe('IpvaFleet', () => {
       pickVehicles: vi.fn().mockReturnValue(
         of({
           content: [
-            { id: 'v9', plate: 'XYZ9W87', brand: 'Toyota', model: 'Yaris', yearModel: 2024 } as VehicleListItem,
+            {
+              id: 'v9',
+              plate: 'XYZ9W87',
+              brand: 'Toyota',
+              model: 'Yaris',
+              yearModel: 2024,
+            } as VehicleListItem,
           ],
           page: 0,
           size: 50,
@@ -136,7 +142,9 @@ describe('IpvaFleet', () => {
       expect.objectContaining({ year: YEAR, status: 'OVERDUE' }),
     );
 
-    el().querySelector<HTMLButtonElement>(`[data-testid="year-${YEAR - 1}"]`)!.click();
+    el()
+      .querySelector<HTMLButtonElement>(`[data-testid="year-${YEAR - 1}"]`)!
+      .click();
     fixture.detectChanges();
     expect(fleet.ipvaSummary).toHaveBeenLastCalledWith(YEAR - 1);
     expect(fleet.ipvaList).toHaveBeenLastCalledWith(
@@ -144,14 +152,14 @@ describe('IpvaFleet', () => {
     );
   });
 
-  it('tapping a row opens the vehicle Gerência on the same IPVA year', async () => {
+  it('tapping a row opens the vehicle IPVA sub-page on the same IPVA year', async () => {
     await render();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     el().querySelector<HTMLElement>('[data-testid="ipva-row"]')!.click();
 
-    expect(navigate).toHaveBeenCalledWith(['/veiculos', 'v1'], {
-      queryParams: { aba: 'gerencia', ipva: YEAR },
+    expect(navigate).toHaveBeenCalledWith(['/veiculos', 'v1', 'ipva'], {
+      queryParams: { ipva: YEAR },
     });
   });
 
@@ -204,10 +212,14 @@ describe('IpvaFleet', () => {
   });
 
   it('a year with no IPVA offers the first one', async () => {
-    fleet.ipvaSummary.mockReturnValue(of({ ...summary, vehiclesWithIpva: 0, totalCents: 0, paidCents: 0 }));
+    fleet.ipvaSummary.mockReturnValue(
+      of({ ...summary, vehiclesWithIpva: 0, totalCents: 0, paidCents: 0 }),
+    );
     fleet.ipvaList.mockReturnValue(of({ content: [], page: 0, size: 20, total: 0 }));
     await render();
-    expect(text(el().querySelector('[data-testid="empty"]'))).toContain(`Nenhum IPVA lançado em ${YEAR}`);
+    expect(text(el().querySelector('[data-testid="empty"]'))).toContain(
+      `Nenhum IPVA lançado em ${YEAR}`,
+    );
     expect(el().querySelector('[data-testid="empty-add"]')).not.toBeNull();
   });
 });
