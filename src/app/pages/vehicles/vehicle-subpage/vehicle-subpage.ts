@@ -90,6 +90,7 @@ export function subpageKind(value: unknown): VehicleSubpageKind {
       <!-- A volta leva o carro e a placa (VdMultas); as ações da sub-página dividem a linha. -->
       <div pageBack class="flex items-center justify-between gap-3">
         <app-back-link
+          class="min-w-0"
           placement="none"
           data-back
           [link]="['/veiculos', id]"

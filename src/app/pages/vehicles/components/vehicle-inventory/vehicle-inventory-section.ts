@@ -100,7 +100,7 @@ const SAVED = 'Inventário atualizado.';
                 <h3 class="m-0 font-display text-lg font-semibold tracking-[-0.01em] text-fg tabular-nums @2xl:text-xl" data-inventory-summary>
                   {{ counts().checked }} de {{ counts().total }} conferidos
                 </h3>
-                <p class="m-0 text-sm leading-snug text-fg-subtle [text-wrap:pretty] @2xl:text-sm" data-inventory-last>
+                <p class="m-0 text-sm leading-snug text-fg-subtle [text-wrap:pretty]" data-inventory-last>
                   {{ lastLine() }}@if (!locked()) {<span class="hidden @2xl:inline">. Toque num item para mudar só ele.</span>}
                 </p>
                 @if (locked()) {

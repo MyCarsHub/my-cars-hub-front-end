@@ -90,7 +90,7 @@ describe('vehicleSections (VdCel/VdDesk, 19/12)', () => {
       purchasePriceMissing: true,
       financed: false,
     });
-    const s = vehicleSections(input({ summary: fresh }));
+    const s = vehicleSections(input({ summary: fresh, hasCrlv: false }));
     expect(s.map((x) => x.name)[0]).toBe('Comece por aqui');
     const start = section(s, 'Comece por aqui').rows;
     expect(start.map((r) => [r.key, r.sub])).toEqual([
@@ -101,6 +101,16 @@ describe('vehicleSections (VdCel/VdDesk, 19/12)', () => {
     expect(start[1].value).toBe('Informar');
     const rest = s.slice(1).flatMap((x) => x.rows.map((r) => r.key));
     for (const key of ['documents', 'return', 'rentals']) expect(rest).not.toContain(key);
+  });
+
+  it('carro novo com CRLV anexado (ou sem saber): sem "Envie o CRLV"; Documentos fica na seção dele', () => {
+    const fresh = summary({ totalRentalRevenueCents: 0, totalRentalReceivedCents: 0 });
+    for (const hasCrlv of [true, null]) {
+      const s = vehicleSections(input({ summary: fresh, hasCrlv }));
+      const start = section(s, 'Comece por aqui').rows.map((r) => r.key);
+      expect(start).toEqual(['return', 'rentals']);
+      expect(section(s, 'Documentos e obrigações').rows.map((r) => r.key)).toContain('documents');
+    }
   });
 
   it('carro com aluguel, vendido ou sem resumo não mostra "Comece por aqui"', () => {

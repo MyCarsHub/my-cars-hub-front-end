@@ -239,6 +239,10 @@ describe('VehicleSubpage', () => {
     const row = host().querySelector('[data-back]')?.parentElement;
     const menu = row?.querySelector<HTMLElement>('[data-subpage-actions]');
     expect(menu).not.toBeNull();
+    // 360px: a volta encolhe e corta com reticências, numa linha só, ao lado do menu.
+    const back = row?.querySelector<HTMLElement>('app-back-link[data-back]');
+    expect(back?.className).toContain('min-w-0');
+    expect(back?.querySelector('a span.truncate')?.textContent).toContain('Fiat Argo · RTA-4B21');
     menu!.querySelector<HTMLButtonElement>('button')!.click();
     fixture.detectChanges();
     const register = Array.from(host().querySelectorAll('a[role="menuitem"]')).find(

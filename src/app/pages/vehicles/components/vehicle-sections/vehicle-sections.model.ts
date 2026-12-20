@@ -47,6 +47,11 @@ export interface SectionsInput {
   /** O cartão pintado que a página já monta; `null` enquanto lê os aluguéis. */
   readonly hero: VehicleHero | null;
   readonly sold: boolean;
+  /**
+   * O carro tem CRLV anexado? `null` enquanto não se sabe (só é lido para o carro novo):
+   * "Envie o CRLV" só aparece quando a falta foi lida, nunca por palpite.
+   */
+  readonly hasCrlv?: boolean | null;
 }
 
 const pendenciaOf = (items: readonly VehiclePendencia[], type: VehiclePendencia['type']) =>
@@ -343,14 +348,16 @@ export function isNewVehicle({ summary, sold }: SectionsInput): boolean {
   return f.totalRentalRevenueCents === 0 && f.totalRentalReceivedCents === 0;
 }
 
-/** As três linhas que um carro novo resolve primeiro sobem para "Comece por aqui". */
-const START_KEYS = ['documents', 'return', 'rentals'];
-
-function comecePorAqui({ vehicle: v, summary, sold }: SectionsInput): VehicleSection {
+/** O que um carro novo resolve primeiro sobe para "Comece por aqui"; o CRLV só se faltar. */
+function comecePorAqui({ vehicle: v, summary, sold, hasCrlv }: SectionsInput): VehicleSection {
+  const crlv =
+    hasCrlv === false
+      ? [row('documents', 'document', 'Documentos', 'Envie o CRLV', subpage(v, 'documentos'))]
+      : [];
   return {
     name: 'Comece por aqui',
     rows: [
-      row('documents', 'document', 'Documentos', 'Envie o CRLV', subpage(v, 'documentos')),
+      ...crlv,
       retorno(v, summary, sold),
       row('rentals', 'clock', 'Histórico de aluguéis', 'Nenhum aluguel ainda', ['/alugueis'], {
         query: { vehicleId: v.id },
@@ -369,9 +376,11 @@ export function vehicleSections(input: SectionsInput): readonly VehicleSection[]
     proprietario(input),
   ];
   if (!isNewVehicle(input)) return sections;
+  const start = comecePorAqui(input);
+  const moved = start.rows.map((r) => r.key);
   return [
-    comecePorAqui(input),
-    ...sections.map((s) => ({ ...s, rows: s.rows.filter((r) => !START_KEYS.includes(r.key)) })),
+    start,
+    ...sections.map((s) => ({ ...s, rows: s.rows.filter((r) => !moved.includes(r.key)) })),
   ];
 }
 
