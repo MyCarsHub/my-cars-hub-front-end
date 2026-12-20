@@ -118,9 +118,9 @@ describe('vehicleSections (VdCel/VdDesk, 19/12)', () => {
     expect(r?.sub).toBe('Carlos Souza · desde 02/12');
   });
 
-  it('Multas, Seguro e Manutenções levam às listas do carro, com o número do resumo', () => {
+  it('Multas abre a sub-página do carro; Seguro e Manutenções, as listas; com o número do resumo', () => {
     const s = vehicleSections(input());
-    expect(rowOf(s, 'fines')?.link).toEqual(['/veiculos', 'veh-1', 'gerencia', 'multas']);
+    expect(rowOf(s, 'fines')?.link).toEqual(['/veiculos', 'veh-1', 'multas']);
     expect(rowOf(s, 'fines')?.sub).toContain('2 em aberto');
     expect(rowOf(s, 'fines')?.chip?.label).toBe('Em aberto');
     expect(rowOf(s, 'insurance')?.link).toEqual(['/veiculos', 'veh-1', 'gerencia', 'seguros']);
