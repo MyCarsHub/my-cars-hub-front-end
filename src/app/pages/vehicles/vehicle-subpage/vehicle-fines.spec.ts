@@ -206,7 +206,7 @@ describe('VehicleFines (sub-página Multas)', () => {
 
     await setup(() => of(page([fine()], VEHICLE_FINES_PAGE + 1)));
     expect(host().querySelector('a[data-fines-all]')?.getAttribute('href')).toBe(
-      '/veiculos/veh-1/gerencia/multas',
+      '/veiculos/veh-1/multas/lista',
     );
   });
 

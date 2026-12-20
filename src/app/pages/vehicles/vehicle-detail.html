@@ -77,28 +77,8 @@
       [savedVehicleId]="v.id"
     />
 
-    <div
-      class="sticky top-0 z-10 -mx-4 sm:-mx-6 px-4 sm:px-6 py-1.5 mb-3 bg-canvas/90 backdrop-blur-sm
-             lg:static lg:mx-0 lg:px-0 lg:py-0 lg:mb-6 lg:bg-transparent lg:backdrop-blur-none"
-    >
-      <app-segmented-tabs
-        class="lg:max-w-[360px]"
-        ariaLabel="Seções do veículo"
-        idPrefix="vehicle"
-        [options]="tabOptions()"
-        [value]="tab()"
-        (selected)="selectTab($event)"
-      />
-    </div>
-
-    <!-- Os dois painéis ficam montados: trocar de segmento no meio de um envio de
-         documento não pode cancelar o envio. -->
-    <section
-      role="tabpanel"
-      id="vehicle-panel-veiculo"
-      aria-labelledby="vehicle-tab-veiculo"
-      [hidden]="tab() !== 'veiculo'"
-    >
+    <!-- Uma página só (VdCel/VdDesk): sem abas; o que era Gerência mora nas seções. -->
+    <div data-vehicle-page>
       <!-- VdDesk: coluna do carro de 380px, presa ao rolar; à direita, atenção e o resto. -->
       <div class="grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] lg:gap-x-6 items-start">
         <div class="mb-4 lg:mb-1.5 flex flex-col gap-3 min-w-0 lg:sticky lg:top-6" data-hero-column>
@@ -175,26 +155,7 @@
           </div>
         </div>
       </div>
-    </section>
-
-    <section
-      role="tabpanel"
-      id="vehicle-panel-gerencia"
-      aria-labelledby="vehicle-tab-gerencia"
-      [hidden]="tab() !== 'gerencia'"
-    >
-      <!-- O que morava aqui ganhou casa nas seções da aba Veículo e nas sub-páginas (FEAT-0700).
-           A aba some no FEAT-0701; até lá, quem cai nela por um link antigo acha o caminho. -->
-      <p class="py-10 text-center text-base text-fg-muted" data-gerencia-moved>
-        A gerência agora está nas seções do veículo.
-        <button
-          type="button"
-          (click)="selectTab('veiculo')"
-          class="ml-1 min-h-11 font-semibold text-primary-700 dark:text-primary-300 underline cursor-pointer
-                 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-        >Ver as seções</button>
-      </p>
-    </section>
+    </div>
 
     <app-vehicle-main-action-bar [hero]="rentalLoading() ? null : hero()" [sold]="sold()" />
   }
@@ -217,7 +178,7 @@
       (undoSale)="askUndoSale()"
       (changePhoto)="heroCard()?.pickPhoto()"
       (checkInventory)="checkInventory(v.id)"
-      (newNote)="selectTab('veiculo'); notes()?.startCreate()"
+      (newNote)="notes()?.startCreate()"
       (delete)="deleteOpen.set(true)"
     />
   }

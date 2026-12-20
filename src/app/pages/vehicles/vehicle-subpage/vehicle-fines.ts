@@ -75,7 +75,7 @@ export const VEHICLE_FINES_PAGE = 100;
         >
         <a
           role="menuitem"
-          [routerLink]="['/veiculos', vehicleId(), 'gerencia', 'multas']"
+          [routerLink]="['/veiculos', vehicleId(), 'multas', 'lista']"
           class="flex items-center px-4 py-3 text-sm text-fg-soft hover:bg-canvas min-h-11"
           >Lista completa, com busca e filtros</a
         >
@@ -155,7 +155,7 @@ export const VEHICLE_FINES_PAGE = 100;
       }
       @if (truncated()) {
         <a
-          [routerLink]="['/veiculos', vehicleId(), 'gerencia', 'multas']"
+          [routerLink]="['/veiculos', vehicleId(), 'multas', 'lista']"
           data-fines-all
           class="self-center inline-flex min-h-11 items-center text-sm font-semibold text-primary-700 dark:text-primary-300"
           >Ver a lista completa, com busca</a

@@ -167,13 +167,10 @@ describe('VehicleDetail, página única', () => {
   };
   const menuItem = (label: string, where: 'desktop' | 'mobile' = 'desktop') =>
     menuItems(where).find((x) => text(x.querySelector('span')) === label);
-  const panel = (id: 'veiculo' | 'gerencia') =>
-    host().querySelector<HTMLElement>(`#vehicle-panel-${id}`)!;
-  const tab = (label: string) =>
-    Array.from(host().querySelectorAll<HTMLButtonElement>('[role="tab"]')).find((b) =>
-      text(b).startsWith(label),
-    )!;
-  const badge = () => tab('Gerência').querySelector('app-count-badge');
+  /** A página única (sem abas desde o FEAT-0701). */
+  const page = () => host().querySelector<HTMLElement>('[data-vehicle-page]')!;
+  /** As linhas de "Precisa de atenção": o número de pendências mora nelas agora. */
+  const attentionRows = () => host().querySelectorAll('[data-attention-row]');
 
   async function setup(options: Options = {}): Promise<void> {
     const {
@@ -271,53 +268,19 @@ describe('VehicleDetail, página única', () => {
 
   afterEach(() => vi.useRealTimers());
 
-  // ------------------------------------------------------------- segmentos
+  // ------------------------------------------------------------- sem abas (FEAT-0701)
 
-  it('abre em Veículo sem parâmetro', async () => {
-    await setup();
-    expect(panel('veiculo').hidden).toBe(false);
-    expect(panel('gerencia').hidden).toBe(true);
+  it('uma página só: sem abas e sem painel de Gerência', async () => {
+    await setup({ pendencias: of([pendencia()]) });
+    expect(host().querySelector('[role="tablist"]')).toBeNull();
+    expect(host().querySelector('[role="tabpanel"]')).toBeNull();
+    expect(host().querySelector('app-segmented-tabs')).toBeNull();
+    expect(page().querySelector('app-vehicle-sections')).not.toBeNull();
   });
 
-  it('?aba=gerencia abre Gerência', async () => {
-    await setup({ aba: 'gerencia' });
-    expect(panel('gerencia').hidden).toBe(false);
-    expect(panel('veiculo').hidden).toBe(true);
-    expect(tab('Gerência').getAttribute('aria-selected')).toBe('true');
-  });
-
-  it('a mudança de ?aba com a página aberta troca o segmento: é o redirect caindo aqui', async () => {
-    await setup();
-    query.next(convertToParamMap({ aba: 'gerencia' }));
-    fixture.detectChanges();
-    expect(panel('gerencia').hidden).toBe(false);
-  });
-
-  it('o segmento guarda a aba na URL sem criar entrada no histórico', async () => {
-    await setup();
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-
-    tab('Gerência').click();
-    fixture.detectChanges();
-
-    expect(panel('gerencia').hidden).toBe(false);
-    expect(navigate).toHaveBeenCalledWith(
-      [],
-      expect.objectContaining({ queryParams: { aba: 'gerencia' }, replaceUrl: true }),
-    );
-  });
-
-  // ------------------------------------------------------------------ badge
-
-  it('o badge conta a lista, nunca o openCount do resumo', async () => {
+  it('as pendências aparecem em "Precisa de atenção", da lista e não do resumo', async () => {
     await setup({ pendencias: of([pendencia(), pendencia({ type: 'IPVA' })]) });
-    expect(badge()?.textContent).toBe('2');
-    expect(badge()?.getAttribute('aria-label')).toBe('2 pendências');
-  });
-
-  it('zero pendências não mostra badge', async () => {
-    await setup();
-    expect(badge()).toBeNull();
+    expect(attentionRows()).toHaveLength(2);
   });
 
   it('não desenha cartão pintado com degradê', async () => {
@@ -652,7 +615,7 @@ describe('VehicleDetail, página única', () => {
 
   it('abaixo do herói, as seções das pranchas substituem os grupos Veículo e Documentação', async () => {
     await setup({ summary: of(summaryOf()) });
-    const page = panel('veiculo');
+    const page = host().querySelector<HTMLElement>('[data-vehicle-page]')!;
     const headings = Array.from(page.querySelectorAll('app-list-group h2')).map((h) => text(h));
     for (const name of [
       'Operação',
@@ -680,7 +643,7 @@ describe('VehicleDetail, página única', () => {
 
   it('Documentos, Inventário, IPVA, Retorno e Pendências saem da página e viram sub-páginas', async () => {
     await setup({ summary: of(summaryOf()) });
-    const page = panel('veiculo');
+    const page = host().querySelector<HTMLElement>('[data-vehicle-page]')!;
     expect(page.querySelector('app-vehicle-documents-card')).toBeNull();
     expect(page.querySelector('app-vehicle-inventory-section')).toBeNull();
     const href = (row: string) => page.querySelector(`a[data-row="${row}"]`)?.getAttribute('href');
@@ -716,7 +679,7 @@ describe('VehicleDetail, página única', () => {
 
     it('a aba Veículo avisa da falha, e tentar de novo relê', async () => {
       await setup({ pendencias: failed() });
-      const banner = () => panel('veiculo').querySelector('[data-pendencias-failed]');
+      const banner = () => page().querySelector('[data-pendencias-failed]');
 
       expect(text(banner())).toContain('Não foi possível ler as pendências');
 
@@ -725,7 +688,7 @@ describe('VehicleDetail, página única', () => {
       fixture.detectChanges();
 
       expect(banner()).toBeNull();
-      expect(badge()?.textContent).toBe('1');
+      expect(attentionRows()).toHaveLength(1);
     });
 
     it('licenciamento vencido não parece calmo', async () => {
@@ -836,10 +799,10 @@ describe('VehicleDetail, página única', () => {
       expect(host().querySelector('app-vehicle-actions-group')).toBeNull();
     });
 
-    it('fica fora dos painéis: vale nas duas abas', async () => {
-      await setup({ aba: 'gerencia' });
+    it('fica no cabeçalho, fora do corpo da página', async () => {
+      await setup();
       expect(
-        host().querySelector('[data-page-actions="desktop"]')?.closest('[role="tabpanel"]'),
+        host().querySelector('[data-page-actions="desktop"]')?.closest('[data-vehicle-page]'),
       ).toBeNull();
       expect(menuItem('Editar')).toBeDefined();
     });
@@ -996,8 +959,8 @@ describe('VehicleDetail, página única', () => {
       fixture.detectChanges();
       expect(host().querySelector('app-notes-panel app-note-form-sheet')).not.toBeNull();
       // Anotações agora é seção da página (FEAT-0700), não da aba Gerência.
-      expect(panel('veiculo').hidden).toBe(false);
-      expect(panel('veiculo').querySelector('[data-section="Anotações"] app-notes-panel')).not.toBeNull();
+      expect(page().hidden).toBe(false);
+      expect(page().querySelector('[data-section="Anotações"] app-notes-panel')).not.toBeNull();
       // Só a troca de aba (query string desta página); nunca a lista de anotações.
       const urls = navigate.mock.calls.map((call) => String(call[0]));
       expect(urls.some((url) => url.includes('/anotacoes'))).toBe(false);
@@ -1229,8 +1192,7 @@ describe('VehicleDetail, página única', () => {
     });
     expect(host().querySelector('[data-section="Dinheiro"]')).not.toBeNull();
     expect(host().querySelector('a[data-row="revenue"] .v')).toBeNull();
-    expect(host().querySelector('[data-attention-row]')).not.toBeNull();
-    expect(badge()?.textContent).toBe('1');
+    expect(attentionRows()).toHaveLength(1);
     expect(claim).toHaveBeenCalled();
   });
 
@@ -1240,25 +1202,5 @@ describe('VehicleDetail, página única', () => {
       'Não foi possível ler as pendências',
     );
     expect(host().querySelector('[data-attention-empty]')).toBeNull();
-  });
-
-  // ------------------------------------------------------------ Gerência vazia (FEAT-0700)
-
-  it('a aba Gerência não guarda mais nada: só o caminho de volta às seções', async () => {
-    await setup({ aba: 'gerencia', summary: of(summaryOf()), pendencias: of([pendencia()]) });
-    const gerencia = panel('gerencia');
-    for (const gone of [
-      'app-vehicle-money-hero',
-      'app-vehicle-pendencias',
-      'app-vehicle-ipva',
-      'app-vehicle-history-group',
-      'app-notes-panel',
-    ]) {
-      expect(gerencia.querySelector(gone)).toBeNull();
-    }
-    expect(text(gerencia)).toContain('A gerência agora está nas seções do veículo.');
-    gerencia.querySelector<HTMLButtonElement>('[data-gerencia-moved] button')!.click();
-    fixture.detectChanges();
-    expect(panel('veiculo').hidden).toBe(false);
   });
 });

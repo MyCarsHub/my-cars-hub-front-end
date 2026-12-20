@@ -16,7 +16,7 @@ export interface VehicleSummary {
   status?: VehicleStatus;
 }
 
-export type VehicleSummaryChipLinkTo = 'detail' | 'gerencia' | 'none';
+export type VehicleSummaryChipLinkTo = 'detail' | 'none';
 
 @Component({
   selector: 'app-vehicle-summary-chip',
@@ -63,7 +63,6 @@ export type VehicleSummaryChipLinkTo = 'detail' | 'gerencia' | 'none';
     } @else {
       <a
         [routerLink]="routerTarget()"
-        [queryParams]="routerQuery()"
         class="flex items-center gap-3 rounded-xl border border-edge bg-surface px-3 py-2.5 hover:border-primary-300 dark:hover:border-primary-500/40 transition-colors"
       >
         <span
@@ -112,7 +111,6 @@ export class VehicleSummaryChip {
   /**
    * Where clicking the chip navigates.
    * - `detail` → `/veiculos/:id` (default)
-   * - `gerencia` → `/veiculos/:id?aba=gerencia`
    * - `none` renders a non-interactive chip (useful on the hub itself)
    */
   linkTo = input<VehicleSummaryChipLinkTo>('detail');
@@ -122,10 +120,6 @@ export class VehicleSummaryChip {
   });
 
   protected readonly routerTarget = computed(() => ['/veiculos', this.vehicle().id]);
-
-  protected readonly routerQuery = computed(() =>
-    this.linkTo() === 'gerencia' ? { aba: 'gerencia' } : null,
-  );
 
   protected typeChip(): { label: string; klass: string } | null {
     const t = this.vehicle().type;
