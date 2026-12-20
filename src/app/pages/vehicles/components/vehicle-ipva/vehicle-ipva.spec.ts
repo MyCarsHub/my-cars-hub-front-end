@@ -246,6 +246,12 @@ describe('VehicleIpva', () => {
     expect(text(el().querySelector('[data-ipva-empty]'))).toContain(`Sem IPVA cadastrado para ${YEAR}`);
   });
 
+  it('sem ?ipva= (sem focusYear) a seção abre no ano corrente', async () => {
+    await render([]);
+    const pill = el().querySelector(`[data-testid="ipva-year-${YEAR}"]`);
+    expect(pill?.getAttribute('aria-checked')).toBe('true');
+  });
+
   it('switches years with the pill tabs and opens on the newest year with data', async () => {
     const old: IpvaYear = { ...yearOf([{ ...inst(1, 20_000, true), year: YEAR - 1 }]), year: YEAR - 1 };
     await render([old]);

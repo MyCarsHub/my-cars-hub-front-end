@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  OnInit,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 
@@ -49,12 +42,7 @@ import { formatVehicleLabel } from '../../../utils/display-format';
   ],
   template: `
     <app-default-page-layout title="Reembolsos ao proprietário" [description]="description()">
-      <app-back-link
-        pageBack
-        placement="top"
-        [link]="['/veiculos', vehicleId]"
-        [label]="backLabel()"
-      />
+      <app-back-link pageBack placement="top" [link]="['/veiculos', vehicleId]" [label]="backLabel()" />
 
       @if (vehicle()?.ownerId) {
         <div pageActions>
@@ -66,18 +54,7 @@ import { formatVehicleLabel } from '../../../utils/display-format';
                    inline-flex items-center justify-center gap-2 shadow-sm transition-colors duration-150
                    focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
           >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              aria-hidden="true"
-            >
-              <path d="M12 5v14M5 12h14" />
-            </svg>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
             Novo reembolso
           </button>
         </div>
@@ -87,70 +64,41 @@ import { formatVehicleLabel } from '../../../utils/display-format';
         @if (error(); as loadError) {
           <app-alert-banner variant="error">
             {{ loadError }}
-            <button
-              type="button"
-              (click)="load()"
-              class="ml-2 underline font-semibold min-h-11 cursor-pointer"
-            >
-              Tentar novamente
-            </button>
+            <button type="button" (click)="load()" class="ml-2 underline font-semibold min-h-11 cursor-pointer">Tentar novamente</button>
           </app-alert-banner>
         } @else if (loading()) {
-          <div
-            class="h-64 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse"
-            aria-hidden="true"
-          ></div>
+          <div class="h-64 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse" aria-hidden="true"></div>
           <span class="sr-only" role="status">Carregando os reembolsos</span>
         } @else if (!vehicle()?.ownerId) {
-          <div
-            class="rounded-2xl bg-surface px-6 py-10 flex flex-col items-center text-center gap-3 enter-up"
-            data-no-owner
-          >
-            <h2 class="text-lg font-semibold text-fg text-balance">
-              Este carro não tem proprietário cadastrado
-            </h2>
+          <div class="rounded-2xl bg-surface px-6 py-10 flex flex-col items-center text-center gap-3 enter-up" data-no-owner>
+            <h2 class="text-lg font-semibold text-fg text-balance">Este carro não tem proprietário cadastrado</h2>
             <p class="max-w-md text-sm text-fg-muted text-pretty">
-              Reembolsos somam ao repasse do dono do carro. Escolha o proprietário no cadastro do
-              veículo para registrá-los.
+              Reembolsos somam ao repasse do dono do carro. Escolha o proprietário no cadastro do veículo para registrá-los.
             </p>
             <a
               [routerLink]="['/veiculos', vehicleId, 'editar']"
               class="press mt-1 min-h-11 px-5 rounded-xl bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold inline-flex items-center
                      focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
-              >Editar o veículo</a
-            >
+            >Editar o veículo</a>
           </div>
         } @else {
-          <section
-            class="rounded-2xl bg-surface p-4 lg:p-6 flex flex-col gap-4 enter-up"
-            aria-labelledby="rb-list-title"
-          >
+          <section class="rounded-2xl bg-surface p-4 lg:p-6 flex flex-col gap-4 enter-up" aria-labelledby="rb-list-title">
             <div class="flex items-baseline justify-between gap-4">
-              <h2 id="rb-list-title" class="text-base font-semibold text-fg">
-                Despesas reembolsadas
-              </h2>
+              <h2 id="rb-list-title" class="text-base font-semibold text-fg">Despesas reembolsadas</h2>
               <span class="text-sm text-fg-subtle tabular-nums" data-rb-total>{{ count() }}</span>
             </div>
             @if (items().length === 0) {
               <div class="py-8 text-center flex flex-col items-center gap-2" data-rb-empty>
                 <p class="text-sm font-semibold text-fg">Nenhum reembolso ainda.</p>
                 <p class="max-w-sm text-sm text-fg-muted text-pretty">
-                  Pedágio cobrado na tag do proprietário, combustível ou lavagem pagos por ele:
-                  registre aqui e o valor volta no repasse, sem taxa.
+                  Pedágio cobrado na tag do proprietário, combustível ou lavagem pagos por ele: registre aqui e o valor volta no repasse, sem taxa.
                 </p>
               </div>
             } @else {
-              <app-reimbursement-list
-                class="-mx-3"
-                [items]="items()"
-                (edit)="edit($event)"
-                (remove)="deleting.set($event)"
-              />
+              <app-reimbursement-list class="-mx-3" [items]="items()" (edit)="edit($event)" (remove)="deleting.set($event)" />
             }
             <p class="text-xs text-fg-subtle text-pretty">
-              Reembolso com data de um período já repassado entra no próximo repasse em aberto. Os
-              que já foram repassados não mudam; para corrigir, desfaça o repasse na prestação de
-              contas.
+              Reembolso com data de um período já repassado entra no próximo repasse em aberto. Os que já foram repassados não mudam; para corrigir, desfaça o repasse na prestação de contas.
             </p>
           </section>
         }
@@ -267,9 +215,7 @@ export class GerenciaReimbursements implements OnInit {
       error: (err: unknown) => {
         this.busy.set(false);
         this.deleting.set(null);
-        this.notifications.error(
-          this.apiErrors.messageFor(err, 'Não foi possível excluir o reembolso.'),
-        );
+        this.notifications.error(this.apiErrors.messageFor(err, 'Não foi possível excluir o reembolso.'));
       },
     });
   }
