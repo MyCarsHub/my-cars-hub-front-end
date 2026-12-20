@@ -280,6 +280,8 @@ export class VehicleFines implements OnInit {
   protected select(filter: VehicleFinesFilter): void {
     if (filter === this.filter()) return;
     this.filter.set(filter);
+    // Uma leitura nova: o aviso da falha anterior sai, e volta se esta falhar também.
+    this.error.set(null);
     this.loadList();
   }
 

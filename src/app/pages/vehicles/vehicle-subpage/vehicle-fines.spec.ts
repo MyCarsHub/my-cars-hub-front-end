@@ -87,7 +87,16 @@ describe('VehicleFines (sub-página Multas)', () => {
   });
   const listCalls = () => query.mock.calls.map((c) => c[0]).filter((f) => f.size !== 1);
 
-  async function setup(list: () => Observable<PagedResponse<FineListItem>>): Promise<void> {
+  const summaryOf = (openAmountCents: number): GerenciaSummary =>
+    ({ fines: { openCount: 2, openAmountCents } }) as unknown as GerenciaSummary;
+  /** O resumo do carro; um teste troca por leituras que respondem fora de ordem. */
+  let summaryRead: () => Observable<GerenciaSummary>;
+
+  async function setup(
+    list: () => Observable<PagedResponse<FineListItem>>,
+    summary: () => Observable<GerenciaSummary> = () => of(summaryOf(42_363)),
+  ): Promise<void> {
+    summaryRead = summary;
     query = vi.fn((f: FineFilters) =>
       f.size === 1 ? of(page([], TOTALS[f.status || 'ALL'])) : list(),
     );
@@ -109,10 +118,7 @@ describe('VehicleFines (sub-página Multas)', () => {
         {
           provide: VehiclesService,
           useValue: {
-            getGerenciaSummary: () =>
-              of({
-                fines: { openCount: 2, openAmountCents: 42_363 },
-              } as unknown as GerenciaSummary),
+            getGerenciaSummary: () => summaryRead(),
           },
         },
         {
@@ -236,6 +242,42 @@ describe('VehicleFines (sub-página Multas)', () => {
 
     expect(host().querySelector('a[data-fine="paga"]')).not.toBeNull();
     expect(host().querySelector('a[data-fine="velha"]')).toBeNull();
+  });
+
+  it('recarregar duas vezes: os números da leitura mais nova ganham, mesmo respondendo antes', async () => {
+    const older = new Subject<GerenciaSummary>();
+    const newer = new Subject<GerenciaSummary>();
+    const reads = [of(summaryOf(42_363)), older, newer];
+    await setup(
+      () => of(page([fine()])),
+      () => reads.shift() ?? NEVER,
+    );
+    const reload = () => (fixture.componentInstance as unknown as { reload: () => void }).reload();
+    reload();
+    reload();
+
+    newer.next(summaryOf(10_000));
+    newer.complete();
+    older.next(summaryOf(99_900));
+    older.complete();
+    fixture.detectChanges();
+
+    const open = text(host().querySelector('[data-kpi="open"]'));
+    expect(open).toContain('100,00');
+    expect(open).not.toContain('999,00');
+  });
+
+  it('trocar de chip depois de uma falha tira o aviso de erro', async () => {
+    let fail = true;
+    await setup(() =>
+      fail ? throwError(() => new HttpErrorResponse({ status: 500 })) : of(page([fine()])),
+    );
+    expect(host().querySelector('[data-fines-error]')).not.toBeNull();
+    fail = false;
+    host().querySelectorAll<HTMLButtonElement>('app-filter-chip-group button')[1].click();
+    fixture.detectChanges();
+    expect(host().querySelector('[data-fines-error]')).toBeNull();
+    expect(host().querySelector('a[data-fine="f-1"]')).not.toBeNull();
   });
 
   it('falha ao ler a lista mostra o erro e tentar de novo relê', async () => {
