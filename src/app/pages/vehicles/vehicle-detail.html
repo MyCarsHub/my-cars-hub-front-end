@@ -183,65 +183,17 @@
       aria-labelledby="vehicle-tab-gerencia"
       [hidden]="tab() !== 'gerencia'"
     >
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-x-6 items-start">
-        <div class="lg:col-span-12 mb-4 lg:mb-1.5 min-w-0">
-          @if (summaryError(); as summaryFailure) {
-            <app-alert-banner variant="error" data-summary-error>
-              {{ summaryFailure }}
-              <button type="button" (click)="retry('summary')" class="ml-2 underline font-semibold min-h-11 cursor-pointer">
-                Tentar novamente
-              </button>
-            </app-alert-banner>
-          } @else if (summary(); as s) {
-            <app-vehicle-money-hero [finance]="s.finance" [vehicleId]="v.id" [sold]="sold()" />
-          } @else {
-            <div
-              class="h-64 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse"
-              role="status"
-              aria-label="Carregando os números do carro"
-            ></div>
-          }
-        </div>
-
-        <div class="lg:col-span-12 xl:col-span-8 min-w-0 enter-up" style="--stagger-i: 1">
-          @if (pendenciasError(); as pendenciasFailure) {
-            <app-list-group heading="Pendências">
-              <div class="p-3">
-                <app-alert-banner variant="error" data-pendencias-error>
-                  {{ pendenciasFailure }}
-                  <button type="button" (click)="retry('pendencias')" class="ml-2 underline font-semibold min-h-11 cursor-pointer">
-                    Tentar novamente
-                  </button>
-                </app-alert-banner>
-              </div>
-            </app-list-group>
-          } @else if (pendenciasLoaded()) {
-            <app-vehicle-pendencias [items]="pendencias()" />
-          } @else {
-            <app-list-group heading="Pendências">
-              <div class="h-40 bg-surface-sunken dark:bg-placeholder-fill animate-pulse" aria-hidden="true"></div>
-            </app-list-group>
-          }
-        </div>
-
-        <div class="lg:col-span-12 xl:col-span-4 xl:row-span-2 min-w-0 enter-up" style="--stagger-i: 2">
-          <app-vehicle-history-group
-            [vehicleId]="v.id"
-            [financed]="summary()?.finance?.financed ?? null"
-            [sold]="sold()"
-            [owned]="!!v.ownerId"
-          />
-        </div>
-
-        <div class="lg:col-span-12 xl:col-span-8 min-w-0 enter-up" style="--stagger-i: 3">
-          <app-vehicle-ipva
-            [vehicleId]="v.id"
-            [sold]="sold()"
-            [lockReason]="soldLockReason()"
-            [focusYear]="ipvaFocusYear()"
-          />
-        </div>
-      </div>
+      <!-- O que morava aqui ganhou casa nas seções da aba Veículo e nas sub-páginas (FEAT-0700).
+           A aba some no FEAT-0701; até lá, quem cai nela por um link antigo acha o caminho. -->
+      <p class="py-10 text-center text-base text-fg-muted" data-gerencia-moved>
+        A gerência agora está nas seções do veículo.
+        <button
+          type="button"
+          (click)="selectTab('veiculo')"
+          class="ml-1 min-h-11 font-semibold text-primary-700 dark:text-primary-300 underline cursor-pointer
+                 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+        >Ver as seções</button>
+      </p>
     </section>
 
     <app-vehicle-main-action-bar [hero]="rentalLoading() ? null : hero()" [sold]="sold()" />

@@ -15,7 +15,6 @@ import { Observable, Subscription, forkJoin } from 'rxjs';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
-import { ListGroup } from '../../components/core/list-group/list-group';
 import { NgTemplateOutlet } from '@angular/common';
 import { PaintedCard } from '../../components/core/painted-card/painted-card';
 import {
@@ -23,11 +22,7 @@ import {
   SegmentedTabsOption,
 } from '../../components/core/segmented-tabs/segmented-tabs';
 import { VehicleActionsMenu } from './components/vehicle-actions-menu/vehicle-actions-menu';
-import { VehicleHistoryGroup } from './components/vehicle-history-group/vehicle-history-group';
-import { VehicleIpva } from './components/vehicle-ipva/vehicle-ipva';
 import { NotesPanel } from '../../components/notes/notes-panel';
-import { VehicleMoneyHero } from './components/vehicle-money-hero/vehicle-money-hero';
-import { VehiclePendencias } from './components/vehicle-pendencias/vehicle-pendencias';
 import { VehicleRentalHero } from './components/vehicle-rental-hero/vehicle-rental-hero';
 import { VehicleHeroCard } from './components/vehicle-hero-card/vehicle-hero-card';
 import { VehicleMainActionBar } from './components/vehicle-main-action/vehicle-main-action';
@@ -66,7 +61,7 @@ import { formatPlate } from '../../utils/display-format';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-next-step';
 
-import { VehicleTab, ipvaYearFromQuery, tabFromQuery } from './vehicle-detail-query';
+import { VehicleTab, tabFromQuery } from './vehicle-detail-query';
 import { VehicleTitle } from './components/vehicle-title/vehicle-title';
 import { VehicleDetailSkeleton } from './components/vehicle-detail-skeleton/vehicle-detail-skeleton';
 
@@ -82,7 +77,6 @@ export { ipvaYearFromQuery } from './vehicle-detail-query';
     ConfirmDialog,
     NgTemplateOutlet,
     AlertBanner,
-    ListGroup,
     PaintedCard,
     SegmentedTabs,
     VehicleActionsMenu,
@@ -92,11 +86,7 @@ export { ipvaYearFromQuery } from './vehicle-detail-query';
     VehicleMainActionBar,
     VehicleAttention,
     VehicleSections,
-    VehicleHistoryGroup,
-    VehicleIpva,
     NotesPanel,
-    VehicleMoneyHero,
-    VehiclePendencias,
     VehicleRentalHero,
     SellVehicleDialog,
     OnboardingNextStep,
@@ -128,12 +118,10 @@ export class VehicleDetail implements OnInit {
   protected readonly deleting = signal(false);
 
   protected readonly tab = signal<VehicleTab>('veiculo');
-  protected readonly ipvaFocusYear = signal<number | null>(null);
 
   // Cada leitura carrega sozinha: se uma falha, as outras continuam na tela. A página só
   // LÊ daqui para baixo; quem resolve pendência ou cobrança é a tela de destino.
   protected readonly summary = signal<GerenciaSummary | null>(null);
-  protected readonly summaryError = signal<string | null>(null);
   protected readonly pendencias = signal<readonly VehiclePendencia[]>([]);
   protected readonly pendenciasLoaded = signal(false);
   protected readonly pendenciasError = signal<string | null>(null);
@@ -261,9 +249,6 @@ export class VehicleDetail implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => this.tab.set(tabFromQuery(params.get('aba'))));
 
-    // Lido uma vez: é o pedido de quem abriu a página, não um estado da URL.
-    this.ipvaFocusYear.set(ipvaYearFromQuery(this.route.snapshot?.queryParamMap?.get('ipva') ?? null));
-
     const id = this.route.snapshot.paramMap.get('id');
     if (!id) return;
     this.load(id);
@@ -281,15 +266,11 @@ export class VehicleDetail implements OnInit {
     });
   }
 
+  /** Sem o resumo as seções ficam, só sem os números: a falha não derruba a página. */
   private loadSummary(id: string): void {
-    this.summaryError.set(null);
     this.vehiclesService.getGerenciaSummary(id).subscribe({
       next: (s) => this.summary.set(s),
-      error: (err: HttpErrorResponse) => {
-        this.summaryError.set(
-          this.apiErrors.messageFor(err, 'Não foi possível carregar a gerência do veículo.'),
-        );
-      },
+      error: (err: HttpErrorResponse) => this.apiErrors.claim(err),
     });
   }
 
@@ -385,12 +366,11 @@ export class VehicleDetail implements OnInit {
     this.rentalLoading.set(false);
   }
 
-  /** "Tentar novamente" das três leituras que podem falhar sozinhas. */
-  protected retry(read: 'vehicle' | 'summary' | 'pendencias'): void {
+  /** "Tentar novamente" das leituras que podem falhar sozinhas. */
+  protected retry(read: 'vehicle' | 'pendencias'): void {
     const id = this.vehicle()?.id ?? this.route.snapshot.paramMap.get('id');
     if (!id) return;
     if (read === 'vehicle') this.load(id);
-    else if (read === 'summary') this.loadSummary(id);
     else this.loadPendencias(id);
   }
 
