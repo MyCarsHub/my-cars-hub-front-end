@@ -19,6 +19,8 @@ import {
   FilterChipOption,
 } from '../../components/filter-chip-group/filter-chip-group';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
+import { VehicleFilterChip } from '../../components/lists/vehicle-filter-chip/vehicle-filter-chip';
+import { VehicleQueryFilter } from '../../components/lists/vehicle-filter-chip/vehicle-query-filter';
 import { ApiErrorService } from '../../services/api-error.service';
 import { ExpensesService } from '../../services/expenses.service';
 import { NotificationService } from '../../services/notification.service';
@@ -43,7 +45,8 @@ const PAGE_SIZE = 20;
 /**
  * Gastos (FEAT-0425): despesas da locadora, mês a mês. O mês inteiro é carregado de uma vez
  * (o back-end pagina em 100) para que o total, a maior categoria e a parte "da locadora toda"
- * sejam verdade; busca, categoria e veículo filtram essa lista na tela.
+ * sejam verdade; busca e categoria filtram essa lista na tela. O veículo (`?vehicleId=`, o link
+ * da página do veículo, ou o seletor) vai ao back-end: os números passam a ser só daquele carro.
  */
 @Component({
   selector: 'app-expenses-list',
@@ -57,7 +60,9 @@ const PAGE_SIZE = 20;
     ActionsMenu,
     ConfirmDialog,
     AlertBanner,
+    VehicleFilterChip,
   ],
+  providers: [VehicleQueryFilter],
   templateUrl: './expenses-list.html',
 })
 export class ExpensesList implements OnInit {
@@ -65,6 +70,7 @@ export class ExpensesList implements OnInit {
   private readonly vehiclesService = inject(VehiclesService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
+  protected readonly vehicleQuery = inject(VehicleQueryFilter);
 
   private readonly currentMonth = todayInBusinessTz().slice(0, 7);
   /** Future gastos (a scheduled IPVA) live in their own month: "next" goes up to the form's last month. */
@@ -78,7 +84,8 @@ export class ExpensesList implements OnInit {
   protected readonly vehicles = signal<VehicleListItem[]>([]);
 
   protected readonly category = signal<ExpenseCategoryKey | 'ALL'>('ALL');
-  protected readonly vehicleId = signal('');
+  /** Mirrors `vehicleQuery.id()`, which stays empty for the driver and for a non-UUID param. */
+  protected readonly vehicleId = this.vehicleQuery.id;
   protected readonly query = signal('');
   protected readonly filtersOpen = signal(false);
   protected readonly page = signal(0);
@@ -139,9 +146,14 @@ export class ExpensesList implements OnInit {
     this.loading.set(true);
     this.error.set(null);
     const asked = this.month();
-    this.expensesService.listMonth(asked).subscribe({
+    const vehicle = this.vehicleId();
+    const request = vehicle
+      ? this.expensesService.listMonth(asked, vehicle)
+      : this.expensesService.listMonth(asked);
+    request.subscribe({
       next: (list) => {
-        if (asked !== this.month()) return; // resposta de um mês que já saiu da tela
+        // resposta de um mês (ou veículo) que já saiu da tela
+        if (asked !== this.month() || vehicle !== this.vehicleId()) return;
         this.items.set(list);
         this.loading.set(false);
         // A delete can leave the current page past the end (last row of the last page): step back.
@@ -149,7 +161,7 @@ export class ExpensesList implements OnInit {
       },
       error: (err: unknown) => {
         this.apiErrors.claim(err);
-        if (asked !== this.month()) return;
+        if (asked !== this.month() || vehicle !== this.vehicleId()) return;
         this.items.set([]);
         this.loading.set(false);
         this.error.set(this.apiErrors.messageFor(err, 'Não foi possível carregar os gastos.'));
@@ -167,9 +179,13 @@ export class ExpensesList implements OnInit {
     this.page.set(0);
   }
 
+  /** The selector and the chip's "×" (empty): asks the back-end again and keeps the URL in step. */
   protected setVehicle(value: string): void {
-    this.vehicleId.set(value);
+    if (value === this.vehicleId()) return;
+    this.vehicleQuery.set(value);
+    this.category.set('ALL');
     this.page.set(0);
+    this.load();
   }
 
   protected prev(): void {
