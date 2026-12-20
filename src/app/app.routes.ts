@@ -442,6 +442,14 @@ export const routes: Routes = [
                                 data: { pageTitle: 'Pendências do veículo', subpage: 'pendencias' },
                             },
                             {
+                                path: ':id/multas',
+                                loadComponent: () =>
+                                    import(
+                                        './pages/vehicles/vehicle-subpage/vehicle-subpage'
+                                    ).then((m) => m.VehicleSubpage),
+                                data: { pageTitle: 'Multas do veículo', subpage: 'multas' },
+                            },
+                            {
                                 path: ':id/editar',
                                 loadComponent: () =>
                                     import(

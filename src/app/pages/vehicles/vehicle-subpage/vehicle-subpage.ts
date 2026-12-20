@@ -29,11 +29,13 @@ import { VehicleIpva } from '../components/vehicle-ipva/vehicle-ipva';
 import { VehicleMoneyHero } from '../components/vehicle-money-hero/vehicle-money-hero';
 import { VehiclePendencias } from '../components/vehicle-pendencias/vehicle-pendencias';
 import { VehicleDocumentsCard } from '../vehicle-documents-card';
+import { VehicleFines } from './vehicle-fines';
 import { ipvaYearFromQuery } from '../vehicle-detail-query';
 import { soldLockReason } from '../vehicle-sale-copy';
 
 /** As sub-páginas do veículo (VdCel, 19/12): cada linha da página leva a uma delas. */
-export type VehicleSubpageKind = 'inventario' | 'documentos' | 'ipva' | 'retorno' | 'pendencias';
+export type VehicleSubpageKind =
+  'inventario' | 'documentos' | 'ipva' | 'retorno' | 'pendencias' | 'multas';
 
 export const SUBPAGE_TITLE: Record<VehicleSubpageKind, string> = {
   inventario: 'Inventário',
@@ -41,6 +43,7 @@ export const SUBPAGE_TITLE: Record<VehicleSubpageKind, string> = {
   ipva: 'IPVA',
   retorno: 'Retorno do carro',
   pendencias: 'Pendências',
+  multas: 'Multas',
 };
 
 /** A rota diz qual sub-página é (`data.subpage`); fora da lista, Pendências. */
@@ -67,6 +70,7 @@ export function subpageKind(value: unknown): VehicleSubpageKind {
     VehicleIpva,
     VehicleMoneyHero,
     VehiclePendencias,
+    VehicleFines,
     VehicleDocumentsCard,
   ],
   template: `
@@ -145,6 +149,9 @@ export function subpageKind(value: unknown): VehicleSubpageKind {
                 <ng-container [ngTemplateOutlet]="skeleton" />
               }
             }
+            @case ('multas') {
+              <app-vehicle-fines [vehicleId]="v.id" [plate]="plate()" />
+            }
           }
         </div>
       } @else {
@@ -183,6 +190,7 @@ export class VehicleSubpage implements OnInit {
 
   protected readonly sold = computed(() => this.vehicle()?.sale != null);
   protected readonly lockReason = computed(() => soldLockReason(this.vehicle()?.sale ?? null));
+  protected readonly plate = computed(() => formatPlate(this.vehicle()?.plate));
   protected readonly label = computed(() => {
     const v = this.vehicle();
     return v ? `${formatVehicleLabel(v.brand, v.model)} · ${formatPlate(v.plate)}` : null;

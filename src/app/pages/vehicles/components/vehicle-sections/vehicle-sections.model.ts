@@ -271,7 +271,7 @@ function documentos({ vehicle: v, summary, pendencias }: SectionsInput): Vehicle
         fines && fines.openCount > 0
           ? `${fines.openCount} em aberto · ${brl(fines.openAmountCents)}`
           : 'Todas as multas do carro',
-        under('multas'),
+        subpage(v, 'multas'),
         { chip: fines && fines.openCount > 0 ? { label: 'Em aberto', tone: 'orange' } : null },
       ),
     ],

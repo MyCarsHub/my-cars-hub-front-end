@@ -1,0 +1,263 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
+import { RouterLink } from '@angular/router';
+import { Subscription, forkJoin, map } from 'rxjs';
+import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
+import { ListChevron, ListRow } from '../../../components/core/list-group/list-group';
+import { MonthGroup } from '../../../components/core/month-group/month-group';
+import { StatusChip } from '../../../components/core/status-chip/status-chip';
+import { FilterChipGroup } from '../../../components/filter-chip-group/filter-chip-group';
+import { KpiCard } from '../../../components/kpi-card/kpi-card';
+import { ApiErrorService } from '../../../services/api-error.service';
+import { FinesService } from '../../../services/fines.service';
+import { VehiclesService } from '../../../services/vehicles.service';
+import type { FineListItem } from '../../../types/fine.types';
+import type { GerenciaFinesChunk } from '../../../types/gerencia-summary.types';
+import { brlFromCents } from '../../../utils/fine-display';
+import { todayIso } from '../../fines/fine-row';
+import { VehicleFineLookupCard } from '../../fines/lookup/vehicle-fine-lookup-card';
+import {
+  VEHICLE_FINES_FILTERS,
+  VehicleFinesCounts,
+  VehicleFinesFilter,
+  filterOptions,
+  finesByMonth,
+} from './vehicle-fines.model';
+
+/** O que cabe numa leitura; acima disso a lista completa (com busca e filtros) é a de Multas. */
+export const VEHICLE_FINES_PAGE = 100;
+
+/**
+ * Multas do carro (prancha VdMultas, 19/12): o cartão da busca com o preço (a busca só roda
+ * depois da confirmação da folha dele), os dois números, os chips e a lista por mês. Cada
+ * linha abre /multas/:id, onde moram recurso e cobrança. Os números vêm do servidor: a tela
+ * só formata, nunca soma.
+ */
+@Component({
+  selector: 'app-vehicle-fines',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    RouterLink,
+    AlertBanner,
+    ActionsMenu,
+    ListRow,
+    ListChevron,
+    MonthGroup,
+    StatusChip,
+    FilterChipGroup,
+    KpiCard,
+    VehicleFineLookupCard,
+  ],
+  host: { class: 'flex flex-col gap-4 min-w-0' },
+  template: `
+    <!-- Ações das multas no menu de 3 pontos (VdMultas): registrar e a lista completa. -->
+    <div class="flex justify-end -mb-2" data-fines-actions>
+      <app-actions-menu label="Ações das multas">
+        <a
+          role="menuitem"
+          routerLink="/multas/novo"
+          [queryParams]="{ vehicleId: vehicleId() }"
+          class="flex items-center px-4 py-3 text-sm text-fg-soft hover:bg-canvas min-h-11"
+          >Registrar multa</a
+        >
+        <a
+          role="menuitem"
+          [routerLink]="['/veiculos', vehicleId(), 'gerencia', 'multas']"
+          class="flex items-center px-4 py-3 text-sm text-fg-soft hover:bg-canvas min-h-11"
+          >Lista completa, com busca e filtros</a
+        >
+      </app-actions-menu>
+    </div>
+
+    <app-vehicle-fine-lookup-card
+      [vehicleId]="vehicleId()"
+      [plate]="plate()"
+      (searched)="reload()"
+    />
+
+    <div class="grid grid-cols-2 gap-2" data-fines-money>
+      <div
+        app-kpi-card
+        data-kpi="open"
+        label="Em aberto"
+        placeholder="skeleton"
+        [value]="openAmount()"
+        [detail]="openDetail()"
+      ></div>
+      <div
+        app-kpi-card
+        data-kpi="paid"
+        label="Pagas"
+        placeholder="skeleton"
+        [value]="paidValue()"
+        detail="multas pagas"
+      ></div>
+    </div>
+
+    <app-filter-chip-group
+      ariaLabel="Filtrar multas"
+      [scrollable]="true"
+      [options]="options()"
+      [value]="filter()"
+      (selectionChange)="select($event)"
+    />
+
+    @if (error(); as message) {
+      <app-alert-banner variant="error" data-fines-error>
+        {{ message }}
+        <button
+          type="button"
+          (click)="reload()"
+          class="ml-2 min-h-11 underline font-semibold cursor-pointer"
+        >
+          Tentar novamente
+        </button>
+      </app-alert-banner>
+    } @else if (months(); as list) {
+      @for (m of list; track m.month) {
+        <app-month-group [month]="m.month" [note]="m.note">
+          @for (r of m.items; track r.id) {
+            <a appListRow [routerLink]="['/multas', r.id]" [attr.data-fine]="r.id">
+              <span class="t">
+                <b>{{ r.title }}</b>
+                <small>{{ r.when }}</small>
+                <small>{{ r.due }}</small>
+              </span>
+              <span class="flex flex-none flex-col items-end gap-1.5">
+                <span class="text-base font-semibold tabular-nums">{{ r.amount }}</span>
+                <app-status-chip size="sm" [tone]="r.status.tone">{{
+                  r.status.label
+                }}</app-status-chip>
+              </span>
+              <app-list-chevron />
+            </a>
+          }
+        </app-month-group>
+      } @empty {
+        <p class="py-10 text-center text-base text-fg-muted" data-fines-empty>{{ emptyText() }}</p>
+      }
+      @if (truncated()) {
+        <a
+          [routerLink]="['/veiculos', vehicleId(), 'gerencia', 'multas']"
+          data-fines-all
+          class="self-center inline-flex min-h-11 items-center text-sm font-semibold text-primary-700 dark:text-primary-300"
+          >Ver a lista completa, com busca</a
+        >
+      }
+    } @else {
+      <div
+        class="h-48 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none"
+        role="status"
+        aria-label="Carregando as multas"
+      ></div>
+    }
+  `,
+})
+export class VehicleFines implements OnInit {
+  private readonly fines = inject(FinesService);
+  private readonly vehicles = inject(VehiclesService);
+  private readonly apiErrors = inject(ApiErrorService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly vehicleId = input.required<string>();
+  readonly plate = input.required<string>();
+
+  protected readonly filter = signal<VehicleFinesFilter>('ALL');
+  private readonly items = signal<readonly FineListItem[] | null>(null);
+  private readonly total = signal(0);
+  private readonly counts = signal<VehicleFinesCounts | null>(null);
+  private readonly open = signal<GerenciaFinesChunk | null>(null);
+  protected readonly error = signal<string | null>(null);
+  private listSub: Subscription | null = null;
+
+  protected readonly options = computed(() => filterOptions(this.counts()));
+  protected readonly months = computed(() => {
+    const list = this.items();
+    return list ? finesByMonth(list, todayIso()) : null;
+  });
+  protected readonly truncated = computed(() => (this.items()?.length ?? 0) < this.total());
+  protected readonly openAmount = computed(() => {
+    const o = this.open();
+    return o ? brlFromCents(o.openAmountCents) : null;
+  });
+  protected readonly openDetail = computed(() => {
+    const n = this.open()?.openCount;
+    return n == null ? null : n === 1 ? '1 multa' : `${n} multas`;
+  });
+  protected readonly paidValue = computed(() => {
+    const n = this.counts()?.PAID;
+    return n == null ? null : String(n);
+  });
+  protected readonly emptyText = computed(() =>
+    this.filter() === 'ALL' ? 'Nenhuma multa neste carro.' : 'Nenhuma multa nesta situação.',
+  );
+
+  ngOnInit(): void {
+    this.reload();
+  }
+
+  protected select(filter: VehicleFinesFilter): void {
+    if (filter === this.filter()) return;
+    this.filter.set(filter);
+    this.loadList();
+  }
+
+  /** Também depois de uma busca que trouxe resultado: lista, contagens e o "em aberto". */
+  protected reload(): void {
+    this.error.set(null);
+    this.loadList();
+    const vehicleId = this.vehicleId();
+    forkJoin(
+      VEHICLE_FINES_FILTERS.map((f) =>
+        this.fines
+          .query({ vehicleId, status: f === 'ALL' ? undefined : f, size: 1 })
+          .pipe(map((page) => [f, page.total] as const)),
+      ),
+    )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (pairs) => this.counts.set(Object.fromEntries(pairs) as VehicleFinesCounts),
+        error: (err: HttpErrorResponse) => this.apiErrors.claim(err),
+      });
+    this.vehicles
+      .getGerenciaSummary(vehicleId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (s) => this.open.set(s.fines),
+        error: (err: HttpErrorResponse) => this.apiErrors.claim(err),
+      });
+  }
+
+  private loadList(): void {
+    const f = this.filter();
+    this.items.set(null);
+    this.listSub?.unsubscribe();
+    this.listSub = this.fines
+      .query({
+        vehicleId: this.vehicleId(),
+        status: f === 'ALL' ? undefined : f,
+        sort: 'infraction_date_desc',
+        size: VEHICLE_FINES_PAGE,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => {
+          this.items.set(page.content ?? []);
+          this.total.set(page.total ?? 0);
+        },
+        error: (err: HttpErrorResponse) =>
+          this.error.set(this.apiErrors.messageFor(err, 'Não foi possível carregar as multas.')),
+      });
+  }
+}

@@ -14,7 +14,7 @@ import { InventoryService } from '../../../services/inventory.service';
 import type { VehiclePendencia } from '../../../types/vehicle-pendencia.types';
 import { VehicleInventorySection } from '../components/vehicle-inventory/vehicle-inventory-section';
 import { VehicleIpva } from '../components/vehicle-ipva/vehicle-ipva';
-import { VehicleSubpage, VehicleSubpageKind, subpageKind } from './vehicle-subpage';
+import { VehicleSubpage, subpageKind } from './vehicle-subpage';
 
 /** FEAT-0700, parte 2: os blocos que saíram da página do veículo, cada um na sua sub-página. */
 describe('VehicleSubpage', () => {
@@ -59,7 +59,8 @@ describe('VehicleSubpage', () => {
   };
 
   interface Options {
-    kind: VehicleSubpageKind;
+    /** `data.subpage` da rota: texto livre, como chega do roteador. */
+    kind: string;
     query?: Record<string, string>;
     vehicle?: Observable<Vehicle>;
     pendencias?: Observable<VehiclePendencia[]>;
@@ -229,6 +230,14 @@ describe('VehicleSubpage', () => {
     fixture.detectChanges();
     expect(host().querySelector('[data-subpage-error]')).toBeNull();
     expect(host().querySelector('app-vehicle-documents-card')).not.toBeNull();
+  });
+
+  it('Multas (VdMultas): título e a lista do carro com o cartão da busca', async () => {
+    await setup({ kind: 'multas' });
+    expect(text(host().querySelector('h1'))).toBe('Multas');
+    const fines = host().querySelector('app-vehicle-fines');
+    expect(fines).not.toBeNull();
+    expect(fines?.querySelector('app-vehicle-fine-lookup-card')).not.toBeNull();
   });
 
   it('rota sem sub-página conhecida cai em Pendências', () => {
