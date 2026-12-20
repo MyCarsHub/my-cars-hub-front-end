@@ -7,12 +7,13 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
@@ -22,7 +23,7 @@ import { VehiclesService } from '../../../services/vehicles.service';
 import type { GerenciaSummary } from '../../../types/gerencia-summary.types';
 import type { Vehicle } from '../../../types/vehicle.types';
 import type { VehiclePendencia } from '../../../types/vehicle-pendencia.types';
-import { formatPlate } from '../../../utils/display-format';
+import { formatPlate, formatVehicleLabel } from '../../../utils/display-format';
 import { VehicleInventorySection } from '../components/vehicle-inventory/vehicle-inventory-section';
 import { VehicleIpva } from '../components/vehicle-ipva/vehicle-ipva';
 import { VehicleMoneyHero } from '../components/vehicle-money-hero/vehicle-money-hero';
@@ -162,6 +163,7 @@ export function subpageKind(value: unknown): VehicleSubpageKind {
 })
 export class VehicleSubpage implements OnInit {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly vehicles = inject(VehiclesService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly destroyRef = inject(DestroyRef);
@@ -183,19 +185,27 @@ export class VehicleSubpage implements OnInit {
   protected readonly lockReason = computed(() => soldLockReason(this.vehicle()?.sale ?? null));
   protected readonly label = computed(() => {
     const v = this.vehicle();
-    return v ? `${v.brand} ${v.model} · ${formatPlate(v.plate)}` : null;
+    return v ? `${formatVehicleLabel(v.brand, v.model)} · ${formatPlate(v.plate)}` : null;
   });
 
   private readonly inventory = viewChild(VehicleInventorySection);
 
   constructor() {
-    // Uma vez só: a conferência abre quando o bloco aparece, não a cada volta à página.
+    // Uma vez só, e só com o inventário lido: `openAll` não abre enquanto carrega. Depois o
+    // pedido sai da URL, para recarregar ou voltar não reabrir a conferência.
     let opened = false;
     effect(() => {
       const section = this.inventory();
-      if (!this.checkOnOpen || opened || !section || this.sold()) return;
+      if (!this.checkOnOpen || opened || !section || this.sold() || section.loading()) return;
       opened = true;
-      section.openAll();
+      untracked(() => {
+        section.openAll();
+        void this.router.navigate([], {
+          queryParams: { conferir: null },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        });
+      });
     });
   }
 

@@ -31,10 +31,7 @@ import { IpvaFleetSummary, VehiclePickerFilter } from '../../types/fleet-finance
 import { VehicleListItem } from '../../types/vehicle.types';
 import { applyPtBrMoneyMaskToControl } from '../../utils/ptbr-money-mask';
 import { mediaQuerySignal } from '../../utils/viewport';
-import {
-  ptBrMoneyCents,
-  ptBrMoneyValidator,
-} from '../../utils/validators/ptbr-money.validator';
+import { ptBrMoneyCents, ptBrMoneyValidator } from '../../utils/validators/ptbr-money.validator';
 import {
   MAX_IPVA_INSTALLMENTS,
   ipvaSplitPreview,
@@ -215,12 +212,15 @@ export class IpvaFleet implements OnInit {
   });
 
   protected readonly sheetTitle = computed(() =>
-    this.step() === 'pick' ? `Adicionar IPVA de ${this.year()}` : `Gerar parcelas de ${this.year()}`,
+    this.step() === 'pick'
+      ? `Adicionar IPVA de ${this.year()}`
+      : `Gerar parcelas de ${this.year()}`,
   );
 
   protected readonly sheetSubtitle = computed(() => {
     const v = this.chosen();
-    if (this.step() === 'generate' && v) return `${plateLabel(v.plate)} · ${formatVehicleLabel(v.brand, v.model)}`;
+    if (this.step() === 'generate' && v)
+      return `${plateLabel(v.plate)} · ${formatVehicleLabel(v.brand, v.model)}`;
     return 'Escolha um veículo que ainda não tem IPVA neste ano.';
   });
 
@@ -259,7 +259,9 @@ export class IpvaFleet implements OnInit {
       error: (err: unknown) => {
         this.summaryLoading.set(false);
         this.summary.set(null);
-        this.summaryError.set(this.apiErrors.messageFor(err, 'Não foi possível carregar o resumo do IPVA.'));
+        this.summaryError.set(
+          this.apiErrors.messageFor(err, 'Não foi possível carregar o resumo do IPVA.'),
+        );
       },
     });
   }
@@ -288,7 +290,9 @@ export class IpvaFleet implements OnInit {
           this.loading.set(false);
           this.rows.set([]);
           this.total.set(0);
-          this.error.set(this.apiErrors.messageFor(err, 'Não foi possível carregar o IPVA da frota.'));
+          this.error.set(
+            this.apiErrors.messageFor(err, 'Não foi possível carregar o IPVA da frota.'),
+          );
         },
       });
   }
@@ -325,8 +329,8 @@ export class IpvaFleet implements OnInit {
   }
 
   protected openRow(row: IpvaFleetViewRow): void {
-    void this.router.navigate(['/veiculos', row.row.vehicleId], {
-      queryParams: { aba: 'gerencia', ipva: row.row.year },
+    void this.router.navigate(['/veiculos', row.row.vehicleId, 'ipva'], {
+      queryParams: { ipva: row.row.year },
     });
   }
 

@@ -6,20 +6,24 @@ import { formatVehicleLabel, formatPlate } from '../../utils/display-format';
 /** Aba de situação da lista. `ALL` não vai na requisição. */
 export type IpvaStatusFilter = 'ALL' | IpvaInstallmentStatus;
 
-export const IPVA_STATUS_FILTERS: readonly { value: IpvaStatusFilter; label: string; short?: string }[] =
-  [
-    { value: 'ALL', label: 'Todos' },
-    { value: 'PENDING', label: 'Em aberto', short: 'Aberto' },
-    { value: 'OVERDUE', label: 'Vencidas' },
-    { value: 'PAID', label: 'Pagas' },
-  ];
+export const IPVA_STATUS_FILTERS: readonly {
+  value: IpvaStatusFilter;
+  label: string;
+  short?: string;
+}[] = [
+  { value: 'ALL', label: 'Todos' },
+  { value: 'PENDING', label: 'Em aberto', short: 'Aberto' },
+  { value: 'OVERDUE', label: 'Vencidas' },
+  { value: 'PAID', label: 'Pagas' },
+];
 
 /** Mesmas cores da Gerência do veículo: pago verde, vencido laranja, aberto neutro. */
-export const IPVA_ROW_CHIP: Record<IpvaInstallmentStatus, { label: string; tone: StatusChipTone }> = {
-  PAID: { label: 'Pago', tone: 'green' },
-  OVERDUE: { label: 'Vencido', tone: 'orange' },
-  PENDING: { label: 'Em aberto', tone: 'neutral' },
-};
+export const IPVA_ROW_CHIP: Record<IpvaInstallmentStatus, { label: string; tone: StatusChipTone }> =
+  {
+    PAID: { label: 'Pago', tone: 'green' },
+    OVERDUE: { label: 'Vencido', tone: 'orange' },
+    PENDING: { label: 'Em aberto', tone: 'neutral' },
+  };
 
 /** Quantos anos para trás a fileira de exercícios oferece, além do próximo. */
 export const IPVA_PAST_YEARS = 2;

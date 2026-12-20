@@ -1,14 +1,16 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { NEVER, Observable, of, throwError } from 'rxjs';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { By } from '@angular/platform-browser';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { VehiclesService } from '../../../services/vehicles.service';
 import type { GerenciaSummary } from '../../../types/gerencia-summary.types';
 import type { Vehicle } from '../../../types/vehicle.types';
+import type { VehicleInventory } from '../../../types/inventory.types';
+import { InventoryService } from '../../../services/inventory.service';
 import type { VehiclePendencia } from '../../../types/vehicle-pendencia.types';
 import { VehicleInventorySection } from '../components/vehicle-inventory/vehicle-inventory-section';
 import { VehicleIpva } from '../components/vehicle-ipva/vehicle-ipva';
@@ -67,6 +69,14 @@ describe('VehicleSubpage', () => {
   let getOne: ReturnType<typeof vi.fn>;
   let getGerenciaSummary: ReturnType<typeof vi.fn>;
   let getPendencias: ReturnType<typeof vi.fn>;
+  let inventoryRead: Subject<VehicleInventory>;
+  const INVENTORY: VehicleInventory = {
+    vehicleId: 'veh-1',
+    items: [],
+    checkedCount: 0,
+    missingCount: 0,
+    damagedCount: 0,
+  };
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (el: Element | null): string => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
@@ -74,6 +84,7 @@ describe('VehicleSubpage', () => {
     getOne = vi.fn(() => options.vehicle ?? of(vehicle));
     getGerenciaSummary = vi.fn(() => of(summary));
     getPendencias = vi.fn(() => options.pendencias ?? of([pendencia]));
+    inventoryRead = new Subject<VehicleInventory>();
     TestBed.configureTestingModule({
       imports: [VehicleSubpage],
       providers: [
@@ -101,6 +112,7 @@ describe('VehicleSubpage', () => {
             listDocuments: vi.fn(() => of([])),
           },
         },
+        { provide: InventoryService, useValue: { vehicle: vi.fn(() => inventoryRead) } },
         {
           provide: ApiErrorService,
           useValue: {
@@ -134,18 +146,29 @@ describe('VehicleSubpage', () => {
     expect(ipva.componentInstance.focusYear()).toBe(2025);
   });
 
-  it('Inventário com ?conferir=1 abre a conferência uma vez', async () => {
-    const openAll = vi
-      .spyOn(VehicleInventorySection.prototype, 'openAll')
-      .mockImplementation(() => undefined);
+  it('Inventário com ?conferir=1 espera o inventário carregar, abre a conferência e limpa a URL', async () => {
     await setup({ kind: 'inventario', query: { conferir: '1' } });
-    expect(openAll).toHaveBeenCalledTimes(1);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    // Ainda lendo: a conferência não pode abrir sobre um inventário vazio.
+    expect(host().querySelector('app-inventory-stepper')).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+
+    inventoryRead.next(INVENTORY);
+    inventoryRead.complete();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-inventory-stepper')).not.toBeNull();
+    // Recarregar ou voltar não reabre: o pedido sai da URL.
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { conferir: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   });
 
   it('carro vendido: o inventário fica travado e a conferência não abre', async () => {
-    const openAll = vi
-      .spyOn(VehicleInventorySection.prototype, 'openAll')
-      .mockImplementation(() => undefined);
     const sold = {
       ...vehicle,
       sale: {
@@ -157,9 +180,23 @@ describe('VehicleSubpage', () => {
       },
     } as Vehicle;
     await setup({ kind: 'inventario', query: { conferir: '1' }, vehicle: of(sold) });
+    inventoryRead.next(INVENTORY);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
     const section = fixture.debugElement.query(By.directive(VehicleInventorySection));
     expect(section.componentInstance.locked()).toBe(true);
-    expect(openAll).not.toHaveBeenCalled();
+    expect(host().querySelector('app-inventory-stepper')).toBeNull();
+  });
+
+  it('o rótulo da tarefa do inventário usa a mesma regra do nome do carro', async () => {
+    await setup({
+      kind: 'inventario',
+      vehicle: of({ ...vehicle, brand: 'FIAT', model: 'FIAT ARGO' } as Vehicle),
+    });
+    const section = fixture.debugElement.query(By.directive(VehicleInventorySection));
+    const name = text(host().querySelector('a[data-back]'));
+    expect(section.componentInstance.vehicleLabel().startsWith(`${name} · `)).toBe(true);
   });
 
   it('Retorno do carro lê o resumo e mostra o cartão do dinheiro', async () => {

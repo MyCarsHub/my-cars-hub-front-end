@@ -62,7 +62,6 @@ const CAMERA =
           [vehicleId]="vehicle().id"
           [url]="p.url"
           [source]="p.source"
-          [fileName]="photoFileName()"
           [plate]="plate()"
           (failed)="photoFailed.emit()"
         />
@@ -149,7 +148,6 @@ export class VehicleHeroCard {
   readonly photo = input<{ url: string; source: VehiclePhotoSource } | null>(null);
   /** `false` também quando a foto existe mas não baixou. */
   readonly showPhoto = input(false);
-  readonly photoFileName = input<string | null>(null);
   /** Placa formatada, para o nome acessível da foto. */
   readonly plate = input.required<string>();
 

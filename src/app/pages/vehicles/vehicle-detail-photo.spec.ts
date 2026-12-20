@@ -305,6 +305,18 @@ describe('VehicleDetail — foto do veículo', () => {
     expect(photoImg()?.getAttribute('src')).toBe('https://cdn.test/nova.jpg');
   });
 
+  it('foto que falhou volta a aparecer quando o anexo muda', async () => {
+    await setup();
+    photoImg()?.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(photoButton()).toBeNull();
+    getOne.mockReturnValue(of(withPhoto('https://cdn.test/nova.jpg')));
+
+    await uploadPhotoInTheHero();
+
+    expect(photoImg()?.getAttribute('src')).toBe('https://cdn.test/nova.jpg');
+  });
+
   it('se a nova consulta falha, o quadro sai e o erro é reivindicado, sem toast de sobra', async () => {
     getOne.mockReturnValue(of(withPhoto(null)));
     await setup();
