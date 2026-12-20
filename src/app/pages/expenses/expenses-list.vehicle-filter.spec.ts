@@ -118,6 +118,23 @@ describe('ExpensesList: filtro ?vehicleId= (FEAT-0707)', () => {
     expect(root(h).querySelector('[data-expenses-empty]')?.textContent).toContain('deste veículo');
   });
 
+  it('com veículo some o "Só da locadora" e a legenda do total diz que é só deste veículo', async () => {
+    const h = await open(`/gastos?vehicleId=${VEHICLE}`);
+
+    expect(root(h).querySelector('[data-kpi="company-wide"]')).toBeNull();
+    expect(root(h).querySelector('[data-kpi="biggest"]')?.className).toContain('col-span-2');
+    expect(root(h).querySelector('[data-kpi="total"]')?.textContent).toContain(
+      '1 lançamento deste veículo em',
+    );
+  });
+
+  it('sem veículo o "Só da locadora" continua e a legenda não fala de veículo', async () => {
+    const h = await open('/gastos');
+
+    expect(root(h).querySelector('[data-kpi="company-wide"]')).not.toBeNull();
+    expect(root(h).querySelector('[data-kpi="total"]')?.textContent).not.toContain('deste veículo');
+  });
+
   it('veículo de outra empresa (404): chip com o nome genérico, lista vazia, sem banner de erro', async () => {
     getOne.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
     listMonth.mockReturnValue(of([]));

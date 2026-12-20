@@ -98,6 +98,12 @@ export class ExpensesList implements OnInit {
   protected readonly canGoNext = computed(() => this.month() < this.lastMonth);
 
   protected readonly summary = computed(() => summarize(this.items()));
+  /** Two KPI columns on desktop while a vehicle is filtered ("Só da locadora" is hidden). */
+  protected readonly kpiGridClass = computed(() =>
+    this.vehicleId()
+      ? 'grid grid-cols-2 lg:grid-cols-[1.3fr_1fr] gap-3'
+      : 'grid grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr] gap-3',
+  );
   protected readonly pills = computed<FilterChipOption<ExpenseCategoryKey | 'ALL'>[]>(() =>
     categoryCounts(this.items()).map((c) => ({ value: c.value, label: `${c.label} ${c.count}` })),
   );
