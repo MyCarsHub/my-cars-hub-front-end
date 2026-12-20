@@ -25,6 +25,38 @@ export const VEHICLE_FUEL_OPTIONS: ReadonlyArray<{ value: VehicleFuel; label: st
   { value: 'HIBRIDO', label: 'Híbrido' },
 ];
 
+/** FEAT-0695 (V212): câmbio do veículo. Nullable — veículo antigo lê `null` até ser editado. */
+export type VehicleTransmission = 'MANUAL' | 'AUTOMATIC' | 'CVT' | 'AUTOMATED';
+
+export const VEHICLE_TRANSMISSION_OPTIONS: ReadonlyArray<{
+  value: VehicleTransmission;
+  label: string;
+}> = [
+  { value: 'MANUAL', label: 'Manual' },
+  { value: 'AUTOMATIC', label: 'Automático' },
+  { value: 'CVT', label: 'CVT' },
+  { value: 'AUTOMATED', label: 'Automatizado' },
+];
+
+/**
+ * FEAT-0085: o retrato FIPE do veículo, SOMENTE LEITURA. O valor vem do servidor
+ * (`POST /v1/vehicles/{id}/fipe`), nunca de digitação: preço de mercado digitado não é FIPE.
+ * `price` em centavos; `null` com `checkedAt` = consultado e a tabela não tem este carro.
+ */
+export interface VehicleFipe {
+  code: string | null;
+  price: number | null;
+  referenceMonth: string | null;
+  checkedAt: string;
+}
+
+/** Coordenadas do catálogo FIPE para a primeira consulta; depois o servidor reusa as gravadas. */
+export interface RefreshFipeRequest {
+  brandCode: string;
+  modelCode: string;
+  yearCode: string;
+}
+
 import { IPVA_STATUS_OPTIONS as _IPVA_STATUS_OPTIONS } from '../utils/status-maps';
 
 /**
@@ -155,6 +187,10 @@ export interface Vehicle {
   ipvaExpired: boolean;
   status: VehicleStatus;
   fuel: VehicleFuel | null;
+  /** FEAT-0695 — câmbio; `null` = não informado. */
+  transmission?: VehicleTransmission | null;
+  /** FEAT-0085 — retrato FIPE; `null` = nunca consultado. */
+  fipe?: VehicleFipe | null;
   activeFinancing: Financing | null;
   /**
    * Venda anexada (FEAT-0072). `null` enquanto o veículo é da frota; preenchida
@@ -223,6 +259,8 @@ export interface CreateVehicleRequest {
   ipvaDueDate?: string | null;
   ipvaStatus?: IpvaStatus | null;
   fuel?: VehicleFuel | null;
+  /** FEAT-0695 — `null` = não informado. */
+  transmission?: VehicleTransmission | null;
   /** Detran passo 1. Ausente ou `""` = sem UF. */
   plateUf?: string | null;
   /** Ausente = `true` ("Da minha empresa"). */
@@ -255,6 +293,8 @@ export interface UpdateVehicleRequest {
   ipvaDueDate?: string | null;
   ipvaStatus?: IpvaStatus | null;
   fuel?: VehicleFuel | null;
+  /** FEAT-0695 — ausente/`null` = mantém o gravado (o back não apaga câmbio), valor = troca. */
+  transmission?: VehicleTransmission | null;
   /**
    * Ao contrário do resto do PUT, chassi e RENAVAM NÃO são full-replace:
    * ausente/null mantém o gravado, `""` apaga, valor é normalizado e validado

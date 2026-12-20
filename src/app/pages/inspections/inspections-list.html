@@ -52,8 +52,8 @@
 
     @if (!isDriver) {
       <!--
-        OS NUMEROS DA EMPRESA INTEIRA (`GET /inspections/summary`), nao da pagina nem do filtro:
-        a busca e a situacao escolhida nao os mudam. Falha do resumo mostra "—" em vez de um
+        OS NUMEROS DA EMPRESA (`GET /inspections/summary`), ou do carro com `?vehicleId=`; a busca
+        e a situacao escolhida nao os mudam. Falha do resumo mostra "—" em vez de um
         zero que diria "nada a decidir".
       -->
       <section
@@ -146,8 +146,7 @@
 
         <!--
           FILTROS: busca + tres selects. 1 coluna no celular, 3 a partir de `sm` (a busca ocupa a
-          linha toda), 4 a partir de `lg` (tudo numa linha). 16px no celular: abaixo disso o
-          iOS da zoom no campo ao focar.
+          linha toda), 4 numa linha a partir de `lg`. 16px no celular: o iOS da zoom abaixo disso.
         -->
         <div
           data-filters
@@ -225,8 +224,9 @@
           </div>
         </div>
 
-        <!-- SEMPRE visivel: e a saida de qualquer filtro esquecido, e zera tudo. -->
-        <div class="flex justify-center @min-[592px]:justify-end">
+        <!-- SEMPRE visivel: a saida de qualquer filtro esquecido, e zera tudo. Ao lado, o `?vehicleId=`. -->
+        <div class="flex flex-wrap items-center justify-center @min-[592px]:justify-end gap-2">
+          <app-vehicle-filter-chip [label]="vehicleFilter.label()" (removed)="clearVehicle()" />
           <button
             type="button"
             data-clear-filters

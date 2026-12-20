@@ -86,7 +86,7 @@
       </div>
 
       <app-list-group [heading]="'Parcelas de ' + selectedYear()">
-        <span groupNote class="pb-2 px-1.5 text-[13px] text-fg-subtle tabular-nums">
+        <span groupNote class="pb-2 px-1.5 text-sm text-fg-subtle tabular-nums">
           {{ paidNote() }}
         </span>
         @for (row of installments(); track row.id; let i = $index) {
@@ -97,7 +97,7 @@
             [attr.data-ipva-installment]="row.number"
           >
             <span
-              class="tile tabular-nums text-[13px] font-semibold"
+              class="tile tabular-nums text-sm font-semibold"
               aria-hidden="true"
             >
               {{ row.number }}ª

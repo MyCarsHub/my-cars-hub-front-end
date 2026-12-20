@@ -16,6 +16,7 @@ import {
   FinancingFilters,
   FinancingListItem,
   MarkPaidOffRequest,
+  RefreshFipeRequest,
   UpdateVehicleRequest,
   Vehicle,
   VehicleDocument,
@@ -205,6 +206,18 @@ export class VehiclesService {
 
   update(id: string, payload: UpdateVehicleRequest): Observable<Vehicle> {
     return this.http.put<Vehicle>(`${BASE}/${id}`, payload);
+  }
+
+  /**
+   * FEAT-0085 — pede ao servidor que consulte a FIPE e grave o valor; devolve o veículo com o
+   * `fipe` novo. Ação, não campo: o cliente nunca manda o preço. Corpo vazio = o servidor reusa
+   * as coordenadas gravadas; sem nenhuma, 400 com a mensagem. `OWNED_HTTP_ERRORS`: quem chama
+   * mostra o erro na própria linha da FIPE, não num toast.
+   */
+  refreshFipe(id: string, coordinates: RefreshFipeRequest | null = null): Observable<Vehicle> {
+    return this.http.post<Vehicle>(`${BASE}/${id}/fipe`, coordinates ?? {}, {
+      context: new HttpContext().set(OWNED_HTTP_ERRORS, true),
+    });
   }
 
   /**

@@ -60,7 +60,7 @@ const SAVED = 'Inventário atualizado.';
   ],
   template: `
     <section class="@container flex min-w-0 flex-col gap-3" aria-labelledby="vehicle-inventory-title">
-      <h2 id="vehicle-inventory-title" class="m-0 px-1.5 pt-[22px] text-[13px] font-semibold text-fg-muted">Inventário</h2>
+      <h2 id="vehicle-inventory-title" class="m-0 px-1.5 pt-[22px] text-sm font-semibold text-fg-muted">Inventário</h2>
 
       @if (loading()) {
         <div class="flex flex-col gap-3" aria-busy="true" aria-label="Carregando o inventário">
@@ -76,14 +76,14 @@ const SAVED = 'Inventário atualizado.';
           class="press press-soft flex w-full items-center gap-3 rounded-2xl bg-surface p-4 text-left
                  focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
           <span class="min-w-0">
-            <b class="block text-[15px] font-semibold text-fg">Não foi possível ler o inventário</b>
-            <span class="block text-[13px] text-fg-subtle">Toque para tentar de novo</span>
+            <b class="block text-base font-semibold text-fg">Não foi possível ler o inventário</b>
+            <span class="block text-sm text-fg-subtle">Toque para tentar de novo</span>
           </span>
         </button>
       } @else if (tiles().length === 0) {
         <div class="flex flex-col items-start gap-2 rounded-2xl bg-surface p-4" data-inventory-empty>
-          <p class="m-0 text-[15px] font-semibold text-fg">Nenhum item no catálogo</p>
-          <p class="m-0 text-[13px] text-fg-subtle [text-wrap:pretty]">
+          <p class="m-0 text-base font-semibold text-fg">Nenhum item no catálogo</p>
+          <p class="m-0 text-sm text-fg-subtle [text-wrap:pretty]">
             Ligue os itens que vão com cada carro (estepe, macaco, chave reserva…) para conferir aqui.
           </p>
           <a routerLink="/configuracoes/inventario"
@@ -97,21 +97,21 @@ const SAVED = 'Inventário atualizado.';
             <div class="flex min-w-0 items-center gap-4">
               <app-inventory-ring [done]="counts().checked" [total]="counts().total" />
               <div class="flex min-w-0 flex-col gap-1">
-                <h3 class="m-0 font-display text-[17px] font-semibold tracking-[-0.01em] text-fg tabular-nums @2xl:text-xl" data-inventory-summary>
+                <h3 class="m-0 font-display text-lg font-semibold tracking-[-0.01em] text-fg tabular-nums @2xl:text-xl" data-inventory-summary>
                   {{ counts().checked }} de {{ counts().total }} conferidos
                 </h3>
-                <p class="m-0 text-[13px] leading-snug text-fg-subtle [text-wrap:pretty] @2xl:text-sm" data-inventory-last>
+                <p class="m-0 text-sm leading-snug text-fg-subtle [text-wrap:pretty]" data-inventory-last>
                   {{ lastLine() }}@if (!locked()) {<span class="hidden @2xl:inline">. Toque num item para mudar só ele.</span>}
                 </p>
                 @if (locked()) {
-                  <p class="m-0 text-[13px] text-fg-subtle" data-inventory-locked>Carro vendido: só leitura.</p>
+                  <p class="m-0 text-sm text-fg-subtle" data-inventory-locked>Carro vendido: só leitura.</p>
                 }
               </div>
             </div>
             <div class="flex gap-2 @2xl:shrink-0">
               @if (!locked()) {
                 <button type="button" (click)="openAll()" data-inventory-edit [disabled]="saving()"
-                  class="press disabled:opacity-60 inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-primary-500 px-5 text-[15px] font-semibold text-white
+                  class="press disabled:opacity-60 inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-primary-500 px-5 text-base font-semibold text-white
                          hover:bg-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 @2xl:h-11 @2xl:flex-none @2xl:text-sm">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M3.5 5.5l1.5 1.5l2.5 -2.5M3.5 11.5l1.5 1.5l2.5 -2.5M3.5 17.5l1.5 1.5l2.5 -2.5M11 6h9M11 12h9M11 18h9" />
@@ -120,7 +120,7 @@ const SAVED = 'Inventário atualizado.';
                 </button>
               }
               <button type="button" (click)="historyOpen.set(true)" data-inventory-history
-                class="press inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-canvas px-4 text-[15px] font-medium text-fg
+                class="press inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-canvas px-4 text-base font-medium text-fg
                        focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 @2xl:h-11 @2xl:text-sm"
                 [class.flex-1]="locked()">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -187,7 +187,8 @@ export class VehicleInventorySection {
   readonly vehicleLabel = input<string | null>(null);
 
   protected readonly inventory = signal<VehicleInventory | null>(null);
-  protected readonly loading = signal(true);
+  /** Lido pela sub-página: a conferência pedida pelo menu espera o inventário chegar. */
+  readonly loading = signal(true);
   protected readonly loadError = signal(false);
   protected readonly editing = signal(false);
   protected readonly startAt = signal<string | null>(null);
@@ -246,7 +247,9 @@ export class VehicleInventorySection {
       });
   }
 
-  protected openAll(): void {
+  /** Também chamado pelo menu do detalhe: carregando ou travado (vendido), não abre. */
+  openAll(): void {
+    if (this.loading() || this.locked()) return;
     this.open(null);
   }
 

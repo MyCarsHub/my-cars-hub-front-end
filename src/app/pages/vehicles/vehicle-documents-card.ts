@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  inject,
+  input,
+  output,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import {
   DocumentLike,
   DocumentsCard,
@@ -50,6 +59,13 @@ export class VehicleDocumentsCard {
 
   readonly vehicleId = input.required<string>();
   readonly variant = input<'card' | 'rows'>('card');
+  /**
+   * Muda quando um anexo foi gravado FORA do card (a foto enviada pelo herói do detalhe):
+   * o card relê a lista e repassa em `documentsChange`. O valor inicial não relê nada.
+   */
+  readonly reloadKey = input(0);
+
+  private readonly card = viewChild(DocumentsCard);
 
   /** Repassa a lista do card compartilhado; o detalhe vê nela que o anexo PHOTO mudou. */
   readonly documentsChange = output<DocumentLike[]>();
@@ -93,6 +109,18 @@ export class VehicleDocumentsCard {
       required: false,
     },
   ];
+
+  constructor() {
+    let first = true;
+    effect(() => {
+      this.reloadKey();
+      if (first) {
+        first = false;
+        return;
+      }
+      untracked(() => this.card()?.load());
+    });
+  }
 
   protected readonly ops: DocumentsCardOps = {
     list: () => this.vehiclesService.listDocuments(this.vehicleId()),

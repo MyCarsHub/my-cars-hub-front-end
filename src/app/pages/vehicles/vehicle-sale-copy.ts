@@ -40,3 +40,16 @@ export function formatSaleDate(iso: string | null | undefined): string {
   if (iso.length === 10) return new Date(iso + 'T00:00:00').toLocaleDateString('pt-BR');
   return new Date(iso).toLocaleDateString('pt-BR');
 }
+
+/**
+ * Hoje no fuso LOCAL, em `yyyy-MM-dd` (formato do `input[type=date]`).
+ *
+ * `toISOString()` converte para UTC e, à noite no Brasil, devolveria o dia
+ * SEGUINTE — o teto de "não pode ser no futuro" passaria a aceitar amanhã.
+ * Mesma cautela do `nowAsInputDateTime` do formulário de sinistro.
+ */
+export function todayAsInputDate(): string {
+  const d = new Date();
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}

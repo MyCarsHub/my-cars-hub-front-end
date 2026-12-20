@@ -24,6 +24,19 @@ class SlotsHost {}
 })
 class PlainHost {}
 
+@Component({
+  imports: [DefaultPageLayout],
+  template: `
+    <app-default-page-layout [title]="title" [description]="description">
+      <a pageBack href="/voltar">Voltar</a>
+    </app-default-page-layout>
+  `,
+})
+class TitleHost {
+  title = '';
+  description = '';
+}
+
 describe('DefaultPageLayout', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -75,6 +88,39 @@ describe('DefaultPageLayout', () => {
       expect(header.querySelector('h1')?.textContent?.trim()).toBe('Sem slots');
       expect(header.querySelectorAll('a, span').length).toBe(0);
       expect(header.textContent).toContain('Nada ao lado.');
+    });
+  });
+
+  /** O detalhe do veículo leva o h1 no cartão do herói: sem título, o layout não deixa h1 vazio. */
+  describe('título e descrição opcionais', () => {
+    function render(title: string, description: string) {
+      const fixture = TestBed.createComponent(TitleHost);
+      fixture.componentInstance.title = title;
+      fixture.componentInstance.description = description;
+      fixture.detectChanges();
+      return fixture.nativeElement.querySelector('header') as HTMLElement;
+    }
+
+    it('sem título e sem descrição: nem h1 nem linha vazia, e o voltar continua', () => {
+      const header = render('', '');
+      expect(header.querySelector('h1')).toBeNull();
+      expect(header.querySelector('p')).toBeNull();
+      expect(header.querySelector('[pageback]')).not.toBeNull();
+    });
+
+    it('com título e sem descrição: igual a antes, com a linha vazia que dá o respiro', () => {
+      const header = render('Detalhes da apólice', '');
+      expect(header.querySelector('h1')?.textContent?.trim()).toBe('Detalhes da apólice');
+      const line = header.querySelector('p');
+      expect(line).not.toBeNull();
+      expect(line?.className).toContain('mt-1.5');
+      expect(line?.textContent?.trim()).toBe('');
+    });
+
+    it('com os dois: h1 e descrição', () => {
+      const header = render('Vistorias', 'Fotos do carro.');
+      expect(header.querySelector('h1')?.textContent?.trim()).toBe('Vistorias');
+      expect(header.querySelector('p')?.textContent?.trim()).toBe('Fotos do carro.');
     });
   });
 });

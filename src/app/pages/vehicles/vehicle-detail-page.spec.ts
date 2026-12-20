@@ -5,7 +5,9 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { BehaviorSubject, NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { By } from '@angular/platform-browser';
 import { VehicleDetail } from './vehicle-detail';
+import { VehicleHeroCard } from './components/vehicle-hero-card/vehicle-hero-card';
 import { RentalService } from '../rentals/rental.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
@@ -19,7 +21,6 @@ import type { Vehicle } from '../../types/vehicle.types';
 import type { IpvaYear } from '../../types/vehicle-ipva.types';
 import type {
   VehiclePendencia,
-  VehiclePendenciaType,
 } from '../../types/vehicle-pendencia.types';
 
 /** A página única do carro: segmentos, os dois vazios, pendências e o que cada falha deixa em pé. */
@@ -135,6 +136,8 @@ describe('VehicleDetail, página única', () => {
     ipvaYears?: IpvaYear[];
     /** O sinistro aberto do carro, lido só com o status SINISTRO. */
     incident?: Observable<VehicleIncident | null>;
+    /** A leitura do próprio veículo; por padrão, `of(vehicle)`. */
+    load?: () => Observable<Vehicle>;
   }
 
   let fixture: ComponentFixture<VehicleDetail>;
@@ -151,19 +154,28 @@ describe('VehicleDetail, página única', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (el: Element | null = host()): string =>
     (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
-  const panel = (id: 'veiculo' | 'gerencia') =>
-    host().querySelector<HTMLElement>(`#vehicle-panel-${id}`)!;
-  const tab = (label: string) =>
-    Array.from(host().querySelectorAll<HTMLButtonElement>('[role="tab"]')).find((b) =>
-      text(b).startsWith(label),
-    )!;
-  const badge = () => tab('Gerência').querySelector('app-count-badge');
-  const row = (type: VehiclePendenciaType) =>
-    host().querySelector<HTMLAnchorElement>(`a[appListRow][data-pendencia="${type}"]`)!;
+  /** Abre o menu de 3 pontos (do computador, ou do celular) e devolve os itens. */
+  const menuItems = (where: 'desktop' | 'mobile' = 'desktop'): HTMLButtonElement[] => {
+    const root = host().querySelector<HTMLElement>(`[data-page-actions="${where}"]`)!;
+    // Computador: menu suspenso; celular: folha de baixo (VdCel).
+    const trigger = root.querySelector<HTMLButtonElement>('button[aria-haspopup]')!;
+    if (trigger.getAttribute('aria-expanded') !== 'true') {
+      trigger.click();
+      fixture.detectChanges();
+    }
+    return Array.from(root.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+  };
+  const menuItem = (label: string, where: 'desktop' | 'mobile' = 'desktop') =>
+    menuItems(where).find((x) => text(x.querySelector('span')) === label);
+  /** A página única (sem abas desde o FEAT-0701). */
+  const page = () => host().querySelector<HTMLElement>('[data-vehicle-page]')!;
+  /** As linhas de "Precisa de atenção": o número de pendências mora nelas agora. */
+  const attentionRows = () => host().querySelectorAll('[data-attention-row]');
 
   async function setup(options: Options = {}): Promise<void> {
     const {
       vehicle = baseVehicle,
+      load,
       summary = of(summaryOf()),
       pendencias = of([]),
       active = null,
@@ -221,7 +233,7 @@ describe('VehicleDetail, página única', () => {
         {
           provide: VehiclesService,
           useValue: {
-            getOne: vi.fn(() => of(vehicle)),
+            getOne: vi.fn(load ?? (() => of(vehicle))),
             getGerenciaSummary,
             getPendencias,
             listRentals: list,
@@ -256,549 +268,26 @@ describe('VehicleDetail, página única', () => {
 
   afterEach(() => vi.useRealTimers());
 
-  // ------------------------------------------------------------- segmentos
+  // ------------------------------------------------------------- sem abas (FEAT-0701)
 
-  it('abre em Veículo sem parâmetro', async () => {
-    await setup();
-    expect(panel('veiculo').hidden).toBe(false);
-    expect(panel('gerencia').hidden).toBe(true);
+  it('uma página só: sem abas e sem painel de Gerência', async () => {
+    await setup({ pendencias: of([pendencia()]) });
+    expect(host().querySelector('[role="tablist"]')).toBeNull();
+    expect(host().querySelector('[role="tabpanel"]')).toBeNull();
+    expect(host().querySelector('app-segmented-tabs')).toBeNull();
+    expect(page().querySelector('app-vehicle-sections')).not.toBeNull();
   });
 
-  it('?aba=gerencia abre Gerência', async () => {
-    await setup({ aba: 'gerencia' });
-    expect(panel('gerencia').hidden).toBe(false);
-    expect(panel('veiculo').hidden).toBe(true);
-    expect(tab('Gerência').getAttribute('aria-selected')).toBe('true');
-  });
-
-  it('a mudança de ?aba com a página aberta troca o segmento: é o redirect caindo aqui', async () => {
-    await setup();
-    query.next(convertToParamMap({ aba: 'gerencia' }));
-    fixture.detectChanges();
-    expect(panel('gerencia').hidden).toBe(false);
-  });
-
-  it('?ipva=AAAA (vindo da página IPVA da frota) abre a seção de IPVA naquele ano', async () => {
-    const year: IpvaYear = {
-      vehicleId: VEHICLE_ID,
-      year: 2024,
-      totalCents: 90_000,
-      paidCents: 0,
-      openCents: 90_000,
-      installmentsCount: 1,
-      paidCount: 0,
-      nextDueDate: '2024-03-10',
-      status: 'OVERDUE',
-      installments: [],
-    };
-    await setup({ aba: 'gerencia', ipva: '2024', ipvaYears: [year] });
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    expect(ipvaStub.listYears).toHaveBeenCalledWith(VEHICLE_ID);
-    const pill = host().querySelector('[data-testid="ipva-year-2024"]');
-    expect(pill?.getAttribute('aria-checked')).toBe('true');
-  });
-
-  it('sem ?ipva= a seção abre no ano corrente', async () => {
-    await setup({ aba: 'gerencia' });
-    const current = new Date().getFullYear();
-    const pill = host().querySelector(`[data-testid="ipva-year-${current}"]`);
-    expect(pill?.getAttribute('aria-checked')).toBe('true');
-  });
-
-  it('o segmento guarda a aba na URL sem criar entrada no histórico', async () => {
-    await setup();
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-
-    tab('Gerência').click();
-    fixture.detectChanges();
-
-    expect(panel('gerencia').hidden).toBe(false);
-    expect(navigate).toHaveBeenCalledWith(
-      [],
-      expect.objectContaining({ queryParams: { aba: 'gerencia' }, replaceUrl: true }),
-    );
-  });
-
-  it('os dois painéis ficam montados: trocar de segmento não cancela envio de documento', async () => {
-    await setup();
-    tab('Gerência').click();
-    fixture.detectChanges();
-    expect(host().querySelector('app-documents-card')).not.toBeNull();
-  });
-
-  // ------------------------------------------------------------------ badge
-
-  it('o badge conta a lista, nunca o openCount do resumo', async () => {
+  it('as pendências aparecem em "Precisa de atenção", da lista e não do resumo', async () => {
     await setup({ pendencias: of([pendencia(), pendencia({ type: 'IPVA' })]) });
-    expect(badge()?.textContent).toBe('2');
-    expect(badge()?.getAttribute('aria-label')).toBe('2 pendências');
-  });
-
-  it('zero pendências não mostra badge', async () => {
-    await setup();
-    expect(badge()).toBeNull();
-  });
-
-  // ---------------------------------------------------------------- dinheiro
-
-  it('financiado compõe Investido com Entrada, Parcelas pagas e Manutenções', async () => {
-    await setup({ aba: 'gerencia' });
-    const stats = text(host().querySelector('app-vehicle-money-hero dl'));
-    expect(stats).toContain('investido');
-    expect(stats).toContain('33.440,00');
-    expect(stats).toContain('entrada');
-    expect(stats).toContain('20.000,00');
-    expect(stats).toContain('parcelas pagas');
-    expect(stats).toContain('11.600,00');
-    expect(stats).toContain('manutenções');
-    expect(stats).not.toContain('compra');
-  });
-
-  it('à vista compõe Investido com Compra e Manutenções', async () => {
-    await setup({
-      aba: 'gerencia',
-      summary: of(
-        summaryOf({
-          financed: false,
-          downPaymentCents: null,
-          totalFinancingPaidCents: null,
-          totalInvestedCents: 7_384_000,
-        }),
-      ),
-    });
-    const stats = text(host().querySelector('app-vehicle-money-hero dl'));
-    expect(stats).toContain('compra');
-    expect(stats).toContain('72.000,00');
-    expect(stats).not.toContain('entrada');
-    expect(stats).not.toContain('parcelas pagas');
-  });
-
-  it('Recebido e Contratado têm o mesmo peso, com resultado e % do investido', async () => {
-    await setup({ aba: 'gerencia' });
-    const recebido = text(host().querySelector('[data-column="Recebido"]'));
-    const contratado = text(host().querySelector('[data-column="Contratado"]'));
-    expect(recebido).toContain('13.650,00');
-    expect(recebido).toContain('41% do investido');
-    expect(recebido).toContain('−R$ 19.790,00');
-    expect(contratado).toContain('18.850,00');
-    expect(contratado).toContain('56% do investido');
-    expect(contratado).toContain('−R$ 14.590,00');
-    expect(host().querySelectorAll('[data-track]')).toHaveLength(2);
-  });
-
-  it('o anel diz "72% recebido", a fração do contratado', async () => {
-    await setup({ aba: 'gerencia' });
-    const ring = host().querySelector('app-vehicle-money-hero app-painted-ring');
-    expect(ring?.textContent).toContain('72%');
-    expect(ring?.textContent).toContain('recebido');
-    expect(ring?.textContent).not.toContain('pago');
-    expect(ring?.getAttribute('aria-label')).toBe('72% do contratado recebido');
-  });
-
-  it('laranja até se pagar, verde depois', async () => {
-    await setup({ aba: 'gerencia' });
-    const card = () => host().querySelector('[data-money-hero]');
-    expect(card()?.getAttribute('data-tone')).toBe('orange');
-    expect(text(card())).toContain('Ainda não se pagou');
-
-    await setup({ aba: 'gerencia', summary: of(summaryOf({ resultReceivedCents: 816_000 })) });
-    expect(card()?.getAttribute('data-tone')).toBe('green');
-    expect(text(card())).toContain('Já se pagou');
-  });
-
-  it('sem valor de compra: mantém Recebido e Contratado, some track, %, Resultado e Investido', async () => {
-    await setup({
-      aba: 'gerencia',
-      summary: of(
-        summaryOf({
-          purchasePriceMissing: true,
-          financed: false,
-          totalInvestedCents: null,
-          resultCents: null,
-          resultReceivedCents: null,
-        }),
-      ),
-    });
-    const hero = host().querySelector('[data-money-hero]');
-
-    expect(text(hero)).toContain('Falta o valor de compra');
-    expect(text(hero)).toContain('13.650,00');
-    expect(text(hero)).toContain('18.850,00');
-    expect(hero?.querySelector('[data-track]')).toBeNull();
-    const columns = text(hero?.querySelector('[data-duo]') ?? null);
-    expect(columns).not.toContain('resultado');
-    expect(columns).not.toContain('investido');
-    expect(text(hero)).not.toContain('investido');
-    expect(hero?.querySelector('dl')).toBeNull();
-    expect(hero?.getAttribute('data-tone')).toBe('orange');
-    expect(hero?.querySelector('[data-money-empty-action]')?.getAttribute('href')).toBe(
-      '/veiculos/veh-1/editar',
-    );
-  });
-
-  it('o vazio sai da flag, nunca de purchaseCostCents nulo', async () => {
-    await setup({ aba: 'gerencia', summary: of(summaryOf({ purchaseCostCents: null })) });
-    expect(host().querySelector('[data-money-empty]')).toBeNull();
-    expect(host().querySelector('app-vehicle-money-hero dl')).not.toBeNull();
-  });
-
-  it('financiamento sem entrada: vazio próprio, sem vermelho e sem prometer edição', async () => {
-    await setup({
-      aba: 'gerencia',
-      summary: of(
-        summaryOf({
-          financingDataIncomplete: true,
-          downPaymentCents: null,
-          totalInvestedCents: null,
-          resultCents: null,
-          resultReceivedCents: null,
-        }),
-      ),
-    });
-    const hero = host().querySelector('[data-money-hero]');
-
-    expect(text(hero)).toContain('Falta a entrada do financiamento');
-    expect(text(hero)).toContain('não dá para calcular o Investido');
-    expect(text(hero)).not.toContain('Editar');
-    expect(text(hero)).not.toContain('Informar');
-    expect(hero?.innerHTML).not.toContain('rose');
-    expect(hero?.innerHTML).not.toContain('red-');
-    expect(hero?.getAttribute('data-tone')).toBe('orange');
-    const action = hero?.querySelector('[data-money-empty-action]');
-    expect(text(action)).toBe('Ver financiamento');
-    expect(action?.getAttribute('href')).toBe('/veiculos/veh-1/gerencia/financiamentos');
-  });
-
-  it('financiamento com entrada mas sem parcelas diz o que falta de verdade', async () => {
-    await setup({
-      aba: 'gerencia',
-      summary: of(
-        summaryOf({
-          financingDataIncomplete: true,
-          totalFinancingPaidCents: null,
-          totalInvestedCents: null,
-          resultCents: null,
-          resultReceivedCents: null,
-        }),
-      ),
-    });
-    const empty = text(host().querySelector('[data-money-empty]'));
-    expect(empty).toContain('Faltam as parcelas');
-    expect(empty).toContain('Sem elas não dá');
-  });
-
-  it('venda de valor zero ainda é venda, e o resultado diz que a inclui', async () => {
-    await setup({
-      aba: 'gerencia',
-      summary: of(summaryOf({ saleValueCents: 0, saleDate: '2026-08-20' })),
-    });
-    expect(text(host().querySelector('[data-sale-line]'))).toBe(
-      'Resultado inclui a venda de R$ 0,00 em 20/08/2026.',
-    );
-  });
-
-  it('sem venda não há linha de venda', async () => {
-    await setup({ aba: 'gerencia' });
-    expect(host().querySelector('[data-sale-line]')).toBeNull();
-  });
-
-  it('Recebido sem Contratado: nunca "Nenhum contrato", e sem anel', async () => {
-    await setup({
-      aba: 'gerencia',
-      summary: of(summaryOf({ totalRentalRevenueCents: 0, totalRentalReceivedCents: 130_000 })),
-    });
-    const hero = host().querySelector('[data-money-hero]');
-    expect(text(hero)).not.toContain('Nenhum contrato');
-    expect(text(hero)).toContain('O recebido inclui aluguéis encerrados antes do fim.');
-    expect(hero?.querySelector('app-painted-ring')).toBeNull();
-  });
-
-  it('Recebido acima de Contratado: sem anel e nenhum percentual acima de 100 nele', async () => {
-    await setup({
-      aba: 'gerencia',
-      summary: of(summaryOf({ totalRentalRevenueCents: 100_000, totalRentalReceivedCents: 130_000 })),
-    });
-    const hero = host().querySelector('[data-money-hero]');
-    expect(hero?.querySelector('app-painted-ring')).toBeNull();
-    expect(text(hero)).toContain('O recebido inclui aluguéis encerrados antes do fim.');
-    expect(text(hero)).not.toContain('130%');
-  });
-
-  it('nada contratado e nada recebido continua "Nenhum contrato"', async () => {
-    await setup({
-      aba: 'gerencia',
-      summary: of(summaryOf({ totalRentalRevenueCents: 0, totalRentalReceivedCents: 0 })),
-    });
-    expect(text(host().querySelector('[data-money-hero]'))).toContain('Nenhum contrato');
-  });
-
-  it('backend sem os campos novos não imprime NaN', async () => {
-    const old = { resultReceivedCents: undefined, downPaymentCents: undefined };
-    await setup({
-      aba: 'gerencia',
-      summary: of(summaryOf(old as unknown as Partial<GerenciaFinanceChunk>)),
-    });
-    expect(host().querySelector('[data-money-hero]')?.textContent).not.toContain('NaN');
-    expect(text(host().querySelector('[data-column="Contratado"]'))).toContain('−R$ 14.590,00');
-    expect(text(host().querySelector('[data-column="Recebido"]'))).not.toContain('resultado');
-  });
-
-  it('venda sem Resultado na tela não fala de Resultado', async () => {
-    await setup({
-      aba: 'gerencia',
-      summary: of(
-        summaryOf({
-          saleValueCents: 4_500_000,
-          saleDate: '2026-08-20',
-          financingDataIncomplete: true,
-          totalInvestedCents: null,
-          resultCents: null,
-          resultReceivedCents: null,
-        }),
-      ),
-    });
-    expect(text(host().querySelector('[data-sale-line]'))).toBe(
-      'Vendido por R$ 45.000,00 em 20/08/2026.',
-    );
-  });
-
-  it('quitação sem valor: vazio próprio, sem vermelho e sem prometer edição', async () => {
-    await setup({
-      aba: 'gerencia',
-      summary: of(
-        summaryOf({
-          financingPayoffUnknown: true,
-          totalInvestedCents: null,
-          resultCents: null,
-          resultReceivedCents: 900_000 as unknown as null,
-        }),
-      ),
-    });
-    const hero = host().querySelector('[data-money-hero]');
-
-    expect(text(hero)).toContain('Falta o valor da quitação');
-    expect(text(hero)).toContain('não foi registrado');
-    expect(text(hero)).toContain('não dá para calcular o Investido');
-    expect(text(hero)).not.toContain('Editar');
-    expect(text(hero)).not.toContain('Informar');
-    expect(hero?.getAttribute('data-tone')).toBe('orange');
-    expect(hero?.querySelector('[data-track]')).toBeNull();
-    expect(hero?.querySelector('dl')).toBeNull();
-    expect(hero?.innerHTML).not.toContain('rose');
-    const action = hero?.querySelector('[data-money-empty-action]');
-    expect(text(action)).toBe('Ver financiamento');
-    expect(action?.getAttribute('href')).toBe('/veiculos/veh-1/gerencia/financiamentos');
-  });
-
-  it('quitação sem valor e financiamento incompleto juntos: a quitação fala primeiro', async () => {
-    await setup({
-      aba: 'gerencia',
-      summary: of(
-        summaryOf({
-          financingPayoffUnknown: true,
-          financingDataIncomplete: true,
-          downPaymentCents: null,
-          totalInvestedCents: null,
-          resultCents: null,
-          resultReceivedCents: null,
-        }),
-      ),
-    });
-    const hero = text(host().querySelector('[data-money-hero]'));
-    expect(hero).toContain('Quitação sem valor');
-    expect(hero).toContain('Falta o valor da quitação');
-    expect(hero).not.toContain('Falta a entrada');
-    expect(hero).not.toContain('Financiamento incompleto');
+    expect(attentionRows()).toHaveLength(2);
   });
 
   it('não desenha cartão pintado com degradê', async () => {
-    await setup({ aba: 'gerencia', active: activeRental });
+    await setup({ active: activeRental });
     for (const card of Array.from(host().querySelectorAll('app-painted-card'))) {
       expect(card.className).not.toContain('gradient');
     }
-  });
-
-  // -------------------------------------------------------------- pendências
-
-  const routes: [VehiclePendenciaType, string | null, string][] = [
-    ['FINE', 'x', '/multas/x'],
-    ['MAINTENANCE', 'x', '/manutencoes/x'],
-    ['INSURANCE', 'x', '/seguros/x'],
-    ['INSURANCE_INSTALLMENT', 'x', '/seguros/x'],
-    ['FINANCING_INSTALLMENT', 'x', '/financiamentos/x'],
-    ['LICENSING', 'veh-1', '/veiculos/veh-1/editar'],
-    ['IPVA', 'veh-1', '/veiculos/veh-1/editar'],
-    ['INSPECTION', 'x', '/vistorias/x'],
-    ['INSPECTION', null, '/vistorias'],
-  ];
-
-  it.each(routes)('a linha %s (alvo %s) abre %s', async (type, targetId, href) => {
-    await setup({ aba: 'gerencia', pendencias: of([pendencia({ type, targetId })]) });
-    expect(row(type).getAttribute('href')).toBe(href);
-  });
-
-  it('a tabela leva ao mesmo destino da lista', async () => {
-    await setup({ aba: 'gerencia', pendencias: of([pendencia({ targetId: 'x' })]) });
-    const link = host().querySelector('table a');
-    expect(link?.getAttribute('href')).toBe('/multas/x');
-  });
-
-  it.each([
-    [{ urgency: 'OVERDUE', daysUntilDue: -6 }, 'Atrasada há 6 dias', 'bg-primary-50'],
-    [{ urgency: 'OVERDUE', daysUntilDue: -1 }, 'Atrasada há 1 dia', 'bg-primary-50'],
-    [{ urgency: 'DUE_SOON', daysUntilDue: 0 }, 'Vence hoje', 'bg-amber-100'],
-    [{ urgency: 'DUE_SOON', daysUntilDue: 1 }, 'Em 1 dia', 'bg-amber-100'],
-    [{ urgency: 'DUE_SOON', daysUntilDue: 11 }, 'Em 11 dias', 'bg-amber-100'],
-    [{ urgency: 'LATER', daysUntilDue: 29 }, 'Em 29 dias', 'bg-surface-sunken'],
-    [{ urgency: 'NO_DATE', daysUntilDue: null, dueDate: null }, 'Sem data', 'bg-surface-sunken'],
-  ] as const)('o chip lê urgency e daysUntilDue: %j', async (over, label, tone) => {
-    await setup({ aba: 'gerencia', pendencias: of([pendencia({ ...over })]) });
-    const chip = row('FINE').querySelector('app-status-chip');
-    expect(text(chip)).toBe(label);
-    expect(chip?.className).toContain(tone);
-    expect(chip?.children).toHaveLength(0);
-  });
-
-  it('a urgência vem do backend: dias positivos com OVERDUE não viram "Em N dias"', async () => {
-    await setup({
-      aba: 'gerencia',
-      pendencias: of([
-        pendencia({
-          type: 'MAINTENANCE',
-          urgency: 'OVERDUE',
-          daysUntilDue: 20,
-          dueHodometer: 50_000,
-        }),
-      ]),
-    });
-    expect(text(row('MAINTENANCE').querySelector('app-status-chip'))).toBe('Km atingido');
-  });
-
-  it('concorda em gênero com o que atrasou', async () => {
-    await setup({ aba: 'gerencia', pendencias: of([pendencia({ type: 'LICENSING' })]) });
-    expect(text(row('LICENSING').querySelector('app-status-chip'))).toBe('Atrasado há 6 dias');
-  });
-
-  it('"1 atrasada" no singular, "2 atrasadas" no plural', async () => {
-    await setup({ aba: 'gerencia', pendencias: of([pendencia()]) });
-    expect(text(host().querySelector('[data-pendencias-note]'))).toBe('1 atrasada, 1 no total');
-
-    await setup({
-      aba: 'gerencia',
-      pendencias: of([
-        pendencia(),
-        pendencia({ type: 'IPVA' }),
-        pendencia({ type: 'INSPECTION', urgency: 'LATER', daysUntilDue: 20 }),
-      ]),
-    });
-    expect(text(host().querySelector('[data-pendencias-note]'))).toBe('2 atrasadas, 3 no total');
-  });
-
-  it('o quadro é sólido atrasado, tingido perto e neutro depois', async () => {
-    await setup({
-      aba: 'gerencia',
-      pendencias: of([
-        pendencia(),
-        pendencia({ type: 'IPVA', urgency: 'DUE_SOON', daysUntilDue: 5 }),
-        pendencia({ type: 'INSPECTION', urgency: 'LATER', daysUntilDue: 20 }),
-      ]),
-    });
-    expect(row('FINE').querySelector('.tile.hot')).not.toBeNull();
-    expect(row('IPVA').querySelector('.tile.tint')).not.toBeNull();
-    const later = row('INSPECTION').querySelector('.tile');
-    expect(later?.className).not.toContain('hot');
-    expect(later?.className).not.toContain('tint');
-  });
-
-  it('mantém a ordem que o backend mandou', async () => {
-    await setup({
-      aba: 'gerencia',
-      pendencias: of([
-        pendencia({ type: 'IPVA' }),
-        pendencia({ type: 'FINE' }),
-        pendencia({ type: 'INSPECTION' }),
-      ]),
-    });
-    const order = Array.from(host().querySelectorAll('a[appListRow][data-pendencia]')).map((a) =>
-      a.getAttribute('data-pendencia'),
-    );
-    expect(order).toEqual(['IPVA', 'FINE', 'INSPECTION']);
-  });
-
-  it('lista vazia diz "Nada a resolver"', async () => {
-    await setup({ aba: 'gerencia' });
-    expect(text(host().querySelector('[data-pendencias-empty]'))).toContain('Nada a resolver');
-  });
-
-  it('Histórico aponta para as páginas, e carro à vista mantém o caminho do financiamento', async () => {
-    await setup({ aba: 'gerencia', summary: of(summaryOf({ financed: false })) });
-    const hrefs = () =>
-      Array.from(host().querySelectorAll('app-vehicle-history-group a')).map((a) =>
-        a.getAttribute('href'),
-      );
-    expect(hrefs()).toEqual([
-      '/alugueis?vehicleId=veh-1',
-      '/veiculos/veh-1/gerencia/manutencoes',
-      '/veiculos/veh-1/gerencia/multas',
-      '/veiculos/veh-1/gerencia/seguros',
-      '/veiculos/veh-1/editar',
-    ]);
-    expect(text(host().querySelector('app-vehicle-history-group'))).toContain(
-      'Cadastrar financiamento',
-    );
-
-    await setup({ aba: 'gerencia' });
-    expect(hrefs()).toContain('/veiculos/veh-1/gerencia/financiamentos');
-    expect(hrefs()).not.toContain('/veiculos/veh-1/editar');
-    expect(text(host().querySelector('app-vehicle-history-group'))).toContain('Contrato e parcelas');
-  });
-
-  it('carro à vista vendido não oferece cadastrar: o formulário está travado', async () => {
-    const sale = {
-      id: 's',
-      buyerName: 'M',
-      saleDate: '2026-08-20',
-      saleValueCents: 1,
-      createdDate: '2026-08-20',
-    };
-    await setup({
-      aba: 'gerencia',
-      vehicle: { ...baseVehicle, status: 'INACTIVE', sale },
-      summary: of(summaryOf({ financed: false })),
-    });
-    const group = host().querySelector('app-vehicle-history-group');
-    expect(text(group)).not.toContain('Financiamento');
-    expect(group?.querySelector('a[href$="/editar"]')).toBeNull();
-  });
-
-  it('carro financiado vendido mantém o histórico do financiamento', async () => {
-    const sale = {
-      id: 's',
-      buyerName: 'M',
-      saleDate: '2026-08-20',
-      saleValueCents: 1,
-      createdDate: '2026-08-20',
-    };
-    await setup({ aba: 'gerencia', vehicle: { ...baseVehicle, status: 'INACTIVE', sale } });
-    expect(
-      host().querySelector('app-vehicle-history-group a[href$="/gerencia/financiamentos"]'),
-    ).not.toBeNull();
-  });
-
-  it('o link do financiamento não some enquanto o resumo carrega ou falha', async () => {
-    const link = () =>
-      host().querySelector('app-vehicle-history-group a[href$="/gerencia/financiamentos"]');
-
-    await setup({ aba: 'gerencia', summary: NEVER });
-    expect(link()).not.toBeNull();
-
-    await setup({
-      aba: 'gerencia',
-      summary: throwError(() => new HttpErrorResponse({ status: 500 })),
-    });
-    expect(link()).not.toBeNull();
   });
 
   // -------------------------------------------------------------- hero do carro
@@ -1122,16 +611,67 @@ describe('VehicleDetail, página única', () => {
     expect(hero?.getAttribute('data-tone')).toBe('orange');
   });
 
+  // ---------------------------------------------------------------- Seções (FEAT-0700)
+
+  it('abaixo do herói, as seções das pranchas substituem os grupos Veículo e Documentação', async () => {
+    await setup({ summary: of(summaryOf()) });
+    const page = host().querySelector<HTMLElement>('[data-vehicle-page]')!;
+    const headings = Array.from(page.querySelectorAll('app-list-group h2')).map((h) => text(h));
+    for (const name of [
+      'Operação',
+      'Dinheiro',
+      'Documentos e obrigações',
+      'Manutenção',
+      'Proprietário',
+      'Ficha do veículo',
+      'Anotações',
+    ]) {
+      expect(headings).toContain(name);
+    }
+    expect(headings).not.toContain('Veículo');
+    expect(headings).not.toContain('Documentação');
+    // Chassi, RENAVAM e a compra continuam na página, agora na Ficha.
+    const ficha = text(page.querySelector('[data-section="Ficha do veículo"]'));
+    expect(ficha).toContain('9BD358A1NPYL12345');
+    expect(ficha).toContain('01234567890');
+    // Vistorias e Sinistros abrem já filtrados por este carro.
+    for (const row of ['inspections', 'incidents']) {
+      const href = page.querySelector(`a[data-row="${row}"]`)?.getAttribute('href') ?? '';
+      expect(href).toContain(`vehicleId=${VEHICLE_ID}`);
+    }
+  });
+
+  it('Documentos, Inventário, IPVA, Retorno e Pendências saem da página e viram sub-páginas', async () => {
+    await setup({ summary: of(summaryOf()) });
+    const page = host().querySelector<HTMLElement>('[data-vehicle-page]')!;
+    expect(page.querySelector('app-vehicle-documents-card')).toBeNull();
+    expect(page.querySelector('app-vehicle-inventory-section')).toBeNull();
+    const href = (row: string) => page.querySelector(`a[data-row="${row}"]`)?.getAttribute('href');
+    expect(href('documents')).toBe(`/veiculos/${VEHICLE_ID}/documentos`);
+    expect(href('inventory')).toBe(`/veiculos/${VEHICLE_ID}/inventario`);
+    expect(href('ipva')).toBe(`/veiculos/${VEHICLE_ID}/ipva`);
+    expect(href('return')).toBe(`/veiculos/${VEHICLE_ID}/retorno`);
+  });
+
+  it('"Conferir inventário" do menu abre a sub-página já na conferência', async () => {
+    await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    menuItem('Conferir inventário')!.click();
+    expect(navigate).toHaveBeenCalledWith(['/veiculos', VEHICLE_ID, 'inventario'], {
+      queryParams: { conferir: '1' },
+    });
+  });
+
   // ---------------------------------------------------------------- Documentação
 
   it('o chip da Documentação lê a pendência, sem calcular urgência na tela', async () => {
     await setup();
-    expect(host().querySelector('[data-licensing-row] app-status-chip')).toBeNull();
+    expect(host().querySelector('[data-row="licensing"] app-status-chip')).toBeNull();
 
     await setup({
       pendencias: of([pendencia({ type: 'LICENSING', urgency: 'DUE_SOON', daysUntilDue: 6 })]),
     });
-    expect(text(host().querySelector('[data-licensing-row] app-status-chip'))).toBe('Em 6 dias');
+    expect(text(host().querySelector('[data-row="licensing"] app-status-chip'))).toBe('Em 6 dias');
   });
 
   describe('com as pendências sem resposta', () => {
@@ -1139,7 +679,7 @@ describe('VehicleDetail, página única', () => {
 
     it('a aba Veículo avisa da falha, e tentar de novo relê', async () => {
       await setup({ pendencias: failed() });
-      const banner = () => panel('veiculo').querySelector('[data-pendencias-failed]');
+      const banner = () => page().querySelector('[data-pendencias-failed]');
 
       expect(text(banner())).toContain('Não foi possível ler as pendências');
 
@@ -1148,7 +688,7 @@ describe('VehicleDetail, página única', () => {
       fixture.detectChanges();
 
       expect(banner()).toBeNull();
-      expect(badge()?.textContent).toBe('1');
+      expect(attentionRows()).toHaveLength(1);
     });
 
     it('licenciamento vencido não parece calmo', async () => {
@@ -1156,7 +696,7 @@ describe('VehicleDetail, página única', () => {
         pendencias: failed(),
         vehicle: { ...baseVehicle, licensingExpiration: '2020-03-01' },
       });
-      const chip = host().querySelector('[data-licensing-row] app-status-chip');
+      const chip = host().querySelector('[data-row="licensing"] app-status-chip');
       expect(text(chip)).toContain('Vencido');
       expect(chip?.className).toContain('bg-primary-50');
     });
@@ -1166,7 +706,7 @@ describe('VehicleDetail, página única', () => {
         pendencias: failed(),
         vehicle: { ...baseVehicle, ipvaDueDate: '2020-03-01', ipvaStatus: 'PENDING' },
       });
-      const chip = host().querySelector('[data-ipva-row] app-status-chip');
+      const chip = host().querySelector('[data-row="ipva"] app-status-chip');
       expect(text(chip)).toContain('Vencido');
       expect(chip?.className).toContain('bg-primary-50');
     });
@@ -1176,7 +716,7 @@ describe('VehicleDetail, página única', () => {
         pendencias: failed(),
         vehicle: { ...baseVehicle, licensingExpiration: '2099-03-01' },
       });
-      expect(host().querySelector('[data-licensing-row] app-status-chip')).toBeNull();
+      expect(host().querySelector('[data-row="licensing"] app-status-chip')).toBeNull();
     });
   });
 
@@ -1186,150 +726,268 @@ describe('VehicleDetail, página única', () => {
       vehicle: { ...baseVehicle, sale, status: 'INACTIVE', ipvaExpired: true, ipvaDueDate: '2020-03-01' },
       pendencias: of([]),
     });
-    expect(text(host().querySelector('[data-ipva-row] app-status-chip'))).toContain('Vencido');
+    expect(text(host().querySelector('[data-row="ipva"] app-status-chip'))).toContain('Vencido');
   });
 
   it('IPVA pago nunca lê vencido, nem com a data no passado', async () => {
     await setup({
       vehicle: { ...baseVehicle, ipvaStatus: 'PAID', ipvaExpired: true, ipvaDueDate: '2020-03-01' },
     });
-    expect(text(host().querySelector('[data-ipva-row] app-status-chip'))).toBe('Pago');
+    expect(text(host().querySelector('[data-row="ipva"] app-status-chip'))).toBe('Pago');
   });
 
   it('IPVA pago sem pendência mostra o status cadastrado', async () => {
     await setup({ vehicle: { ...baseVehicle, ipvaStatus: 'PAID' } });
-    expect(text(host().querySelector('[data-ipva-row] app-status-chip'))).toBe('Pago');
+    expect(text(host().querySelector('[data-row="ipva"] app-status-chip'))).toBe('Pago');
   });
 
-  it('o título é a placa e o bloco Gerência antigo saiu', async () => {
+  it('título com o ano, placa e status moram no herói; o cabeçalho fica vazio', async () => {
     await setup();
-    expect(text(host().querySelector('h1'))).toBe('RTA-4B21');
-    expect(text()).toContain('Fiat Argo · 2024 · Prata');
+    const card = host().querySelector<HTMLElement>('[data-vehicle-hero-card]')!;
+    expect(text(card.querySelector('h1'))).toBe('Fiat Argo 2024');
+    expect(text(card)).toContain('Prata · 2023/2024');
+    expect(text(card.querySelector('app-plate-chip'))).toBe('RTA-4B21');
+    expect(card.querySelector('[data-vehicle-status]')).not.toBeNull();
+    // Celular: o h1 do herói; computador: o do cabeçalho. Cada um some no outro tamanho.
+    expect(card.querySelector('app-vehicle-title')?.className).toContain('lg:hidden');
+    const desktop = host().querySelector<HTMLElement>('header [data-desktop-title]')!;
+    expect(desktop.className).toContain('hidden lg:flex');
+    expect(desktop.querySelector('h1')?.className).toContain('text-3xl');
+    expect(text(desktop.querySelector('h1'))).toBe('Fiat Argo 2024');
+    expect(text(desktop.querySelector('app-plate-chip'))).toBe('RTA-4B21');
+    expect(host().querySelectorAll('h1')).toHaveLength(2);
     expect(text()).not.toContain('Gerência do veículo');
-    expect(host().querySelector('app-status-chip')?.textContent).toContain('Alugado');
+    expect(host().querySelector('[data-vehicle-status]')?.textContent).toContain('Alugado');
   });
 
   // ------------------------------------------------------------------- ações
 
-  it('alugado: manutenção e inativo ficam visíveis, travados e com o motivo', async () => {
+  it('alugado: manutenção e inativo ficam visíveis no menu, travados e com o motivo', async () => {
     await setup({ active: activeRental });
-    const buttons = Array.from(host().querySelectorAll<HTMLButtonElement>('button[appListRow]'));
     for (const label of ['Marcar em manutenção', 'Marcar inativo']) {
-      const b = buttons.find((x) => text(x).startsWith(label));
+      const b = menuItem(label);
       expect(b?.disabled).toBe(true);
       expect(text(b ?? null)).toContain('Encerre o aluguel para alterar');
     }
   });
 
-  describe('Editar e Excluir, onde estavam na página antiga', () => {
-    const desktop = () => host().querySelector<HTMLElement>('[data-page-actions="desktop"]')!;
-    const mobile = () => host().querySelector<HTMLElement>('[data-page-actions="mobile"]')!;
-    const excluir = (root: HTMLElement) =>
-      root.querySelector<HTMLButtonElement>('button[aria-label="Excluir"]')!;
-    const editar = (root: HTMLElement) => root.querySelector<HTMLAnchorElement>('app-detail-actions a')!;
-
-    it('desktop: no cabeçalho da página, escondido no celular', async () => {
-      await setup();
-      const block = desktop();
-      expect(block.closest('header')).not.toBeNull();
-      expect(block.className).toContain('hidden');
-      expect(block.className).toContain('lg:flex');
-      expect(block.className).toContain('shrink-0');
-      // A folga que o shell reserva para o sino não empurra os botões da margem.
-      expect(block.className).toContain('--page-header-end');
-      expect(block.querySelector('app-detail-actions')).not.toBeNull();
-    });
-
-    it('celular: no fim da página, escondido no desktop', async () => {
-      await setup();
-      const block = mobile();
-      expect(block.className).toContain('lg:hidden');
-      expect(block.className).toContain('mt-6');
-      expect(block.querySelector('app-detail-actions')).not.toBeNull();
-      const panels = host().querySelectorAll('[role="tabpanel"]');
-      const last = panels[panels.length - 1];
-      expect(last.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    });
-
-    it('ficam fora dos painéis, nas duas abas', async () => {
-      await setup({ aba: 'gerencia' });
-      expect(desktop().closest('[role="tabpanel"]')).toBeNull();
-      expect(mobile().closest('[role="tabpanel"]')).toBeNull();
-      expect(panel('veiculo').hidden).toBe(true);
-      expect(mobile().closest('[hidden]')).toBeNull();
-    });
-
-    it('Editar leva ao formulário, nas duas posições', async () => {
-      await setup();
-      expect(editar(desktop()).getAttribute('href')).toBe('/veiculos/veh-1/editar');
-      expect(editar(mobile()).getAttribute('href')).toBe('/veiculos/veh-1/editar');
-    });
-
-    it('as linhas de Editar e Excluir saíram de Ações; as outras ficam', async () => {
+  describe('menu de 3 pontos: todas as ações, inclusive Editar e Excluir (dono, 19/12)', () => {
+    it('o mesmo menu no cabeçalho do computador e na linha da volta no celular', async () => {
       await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
-      const group = text(host().querySelector('app-vehicle-actions-group'));
-      expect(group).not.toContain('Editar');
-      expect(group).not.toContain('Excluir');
-      expect(group).toContain('Marcar em manutenção');
-      expect(group).toContain('Marcar inativo');
-      expect(group).toContain('Vender');
+      const desktop = host().querySelector<HTMLElement>('[data-page-actions="desktop"]')!;
+      const mobile = host().querySelector<HTMLElement>('[data-page-actions="mobile"]')!;
+      expect(desktop.closest('header')).not.toBeNull();
+      expect(desktop.className).toContain('hidden lg:flex');
+      expect(mobile.className).toContain('lg:hidden');
+      // A volta é o app-back-link compartilhado, não um link feito à mão.
+      const back = mobile.parentElement?.querySelector('app-back-link[data-back] a');
+      expect(back?.getAttribute('href')).toBe('/veiculos');
+      const labels = (where: 'desktop' | 'mobile') =>
+        menuItems(where).map((b) => text(b.querySelector('span')));
+      const expected = [
+        'Editar',
+        'Marcar em manutenção',
+        'Marcar inativo',
+        'Conferir inventário',
+        'Nova vistoria',
+        'Buscar multas agora',
+        'Nova anotação',
+        'Vender',
+        'Excluir',
+      ];
+      expect(labels('desktop')).toEqual(expected);
+      expect(labels('mobile')).toEqual(expected);
+      expect(host().querySelector('app-detail-actions')).toBeNull();
+      expect(host().querySelector('app-vehicle-actions-group')).toBeNull();
+    });
 
+    it('fica no cabeçalho, fora do corpo da página', async () => {
+      await setup();
+      expect(
+        host().querySelector('[data-page-actions="desktop"]')?.closest('[data-vehicle-page]'),
+      ).toBeNull();
+      expect(menuItem('Editar')).toBeDefined();
+    });
+
+    it('Editar leva ao formulário', async () => {
+      await setup();
+      expect(menuItem('Editar')?.getAttribute('href')).toBe('/veiculos/veh-1/editar');
+    });
+
+    it('inativo oferece Marcar disponível', async () => {
       await setup({ vehicle: { ...baseVehicle, status: 'INACTIVE' } });
-      expect(text(host().querySelector('app-vehicle-actions-group'))).toContain('Marcar disponível');
+      expect(menuItem('Marcar disponível')?.disabled).toBe(false);
     });
 
-    it('alugado: Excluir travado com o motivo no title, Editar livre', async () => {
+    it('alugado: Excluir travado com o motivo, Editar livre', async () => {
       await setup({ active: activeRental });
-      for (const block of [desktop(), mobile()]) {
-        expect(excluir(block).disabled).toBe(true);
-        expect(excluir(block).getAttribute('title')).toContain('Finalize o aluguel para excluir');
-        expect(editar(block).getAttribute('aria-disabled')).toBeNull();
-      }
+      const excluir = menuItem('Excluir')!;
+      expect(excluir.disabled).toBe(true);
+      expect(excluir.getAttribute('title')).toContain('Finalize o aluguel para excluir');
+      expect(text(excluir)).toContain('Finalize o aluguel para excluir');
+      expect(menuItem('Editar')?.tagName).toBe('A');
     });
 
-    it('vendido: os dois travados, com o motivo no title de Excluir', async () => {
-      const sale = { id: 's', buyerName: 'M', saleDate: '2026-08-20', saleValueCents: 1, createdDate: '2026-08-20' };
-      await setup({ vehicle: { ...baseVehicle, status: 'INACTIVE', sale } });
-      for (const block of [desktop(), mobile()]) {
-        expect(excluir(block).disabled).toBe(true);
-        expect(excluir(block).getAttribute('title')).toContain('Veículo vendido em 20/08/2026');
-        expect(editar(block).getAttribute('aria-disabled')).toBe('true');
-      }
+    it('vendido: Editar, Excluir e as trocas de status travados; Desfazer venda no lugar de Vender', async () => {
+      const sale = {
+        id: 's',
+        buyerName: 'M',
+        saleDate: '2026-08-20',
+        saleValueCents: 1,
+        createdDate: '2026-08-20',
+      };
+      await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE', sale } });
+      const editar = menuItem('Editar')!;
+      expect(editar.disabled).toBe(true);
+      expect(editar.getAttribute('title')).toContain('20/08/2026');
+      expect(menuItem('Excluir')?.disabled).toBe(true);
+      expect(menuItem('Excluir')?.getAttribute('title')).toContain('Veículo vendido em 20/08/2026');
+      const manutencao = menuItem('Marcar em manutenção')!;
+      expect(manutencao.disabled).toBe(true);
+      expect(text(manutencao)).toContain('Desfaça a venda para alterar');
+      expect(text(manutencao)).not.toContain('20/08/2026');
+      expect(manutencao.getAttribute('title')).toContain('20/08/2026');
+      expect(menuItem('Vender')).toBeUndefined();
+      expect(menuItem('Desfazer venda')?.disabled).toBe(false);
+      expect(menuItem('Trocar foto')).toBeUndefined();
     });
 
-    it('disponível: Excluir responde e abre a confirmação', async () => {
+    it('disponível: as ações respondem, sem motivo, e Excluir abre a confirmação', async () => {
       await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
-      expect(excluir(desktop()).disabled).toBe(false);
-      excluir(mobile()).click();
+      const manutencao = menuItem('Marcar em manutenção')!;
+      expect(manutencao.disabled).toBe(false);
+      expect(text(manutencao)).not.toContain('Encerre');
+      menuItem('Excluir', 'mobile')!.click();
       fixture.detectChanges();
       expect(text()).toContain('Tem certeza que deseja excluir');
     });
+
+    it('Trocar foto (carro com foto) chama o seletor do herói', async () => {
+      await setup({
+        vehicle: { ...baseVehicle, status: 'AVAILABLE', photoUrl: 'https://cdn.test/f.jpg', photoSource: 'VEHICLE' },
+      });
+      const hero = fixture.debugElement.query(By.directive(VehicleHeroCard))
+        .componentInstance as VehicleHeroCard;
+      const pick = vi.spyOn(hero, 'pickPhoto').mockImplementation(() => undefined);
+      menuItem('Trocar foto')!.click();
+      fixture.detectChanges();
+      expect(pick).toHaveBeenCalledTimes(1);
+    });
+
+  describe('fidelidade às pranchas (auditoria de 19/12)', () => {
+    it('carregando: esqueleto com a forma da página, parado com movimento reduzido', async () => {
+      await setup({ load: () => NEVER });
+      const skeleton = host().querySelector<HTMLElement>('[data-vehicle-skeleton]')!;
+      expect(skeleton.getAttribute('role')).toBe('status');
+      expect(skeleton.getAttribute('aria-label')).toBe('Carregando o veículo');
+      expect(text()).not.toContain('Carregando…');
+      const bones = Array.from(skeleton.querySelectorAll<HTMLElement>('.animate-pulse'));
+      expect(bones.length).toBeGreaterThan(5);
+      expect(bones.every((b) => b.className.includes('motion-reduce:animate-none'))).toBe(true);
+      expect(skeleton.querySelector('.border')).toBeNull();
+    });
+
+    it('falha ao abrir: "Tentar novamente" relê o veículo e a página abre', async () => {
+      let calls = 0;
+      await setup({
+        load: () =>
+          ++calls === 1 ? throwError(() => new HttpErrorResponse({ status: 500 })) : of(baseVehicle),
+      });
+      const retryButton = host().querySelector<HTMLButtonElement>('[data-load-retry]')!;
+      expect(text(retryButton)).toBe('Tentar novamente');
+      retryButton.click();
+      fixture.detectChanges();
+      expect(calls).toBe(2);
+      expect(host().querySelector('[data-vehicle-hero-card]')).not.toBeNull();
+    });
+
+    it('computador: a coluna do carro tem 380px e fica presa ao rolar', async () => {
+      await setup();
+      const column = host().querySelector<HTMLElement>('[data-hero-column]')!;
+      expect(column.className).toContain('lg:sticky');
+      expect(column.parentElement?.className).toContain('lg:grid-cols-[380px_minmax(0,1fr)]');
+    });
+
+    it('o esqueleto do aluguel também para com movimento reduzido', async () => {
+      await setup({ active: activeRental, detailFails: false });
+      const fixtureHost = host();
+      const comp = fixture.componentInstance as unknown as { rentalLoading: { set(v: boolean): void } };
+      comp.rentalLoading.set(true);
+      fixture.detectChanges();
+      const bone = fixtureHost.querySelector<HTMLElement>('[aria-label="Carregando o aluguel"]')!;
+      expect(bone.className).toContain('motion-reduce:animate-none');
+    });
+
+    it('cartão pintado no computador: legenda e valor acima do botão, do backend', async () => {
+      await setup({ active: activeRental });
+      const caption = host().querySelector<HTMLElement>('[data-hero-action-caption]')!;
+      expect(text(caption)).toContain('Semanal · devolve 31/12');
+      expect(caption.closest('[data-hero-action]')?.className).toContain('hidden lg:flex');
+      expect(host().querySelector('[data-hero-driver]')?.className).toContain('text-2xl');
+    });
   });
 
-  it('vendido: a frase longa fica no title e a linha mostra só o caminho', async () => {
-    const sale = {
-      id: 's-1',
-      buyerName: 'Maria',
-      saleDate: '2026-08-20',
-      saleValueCents: 4_500_000,
-      createdDate: '2026-08-20',
-    };
-    await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE', sale } });
-    const buttons = Array.from(host().querySelectorAll<HTMLButtonElement>('button[appListRow]'));
-    const manutencao = buttons.find((x) => text(x).startsWith('Marcar em manutenção'));
+    it('a ação principal aparece uma vez em cada tamanho: barra no celular, cartão pintado no computador', async () => {
+      await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
+      const actions = Array.from(host().querySelectorAll<HTMLElement>('a, button')).filter(
+        (el) => text(el) === 'Novo aluguel',
+      );
+      expect(actions).toHaveLength(2);
+      const mobile = actions.filter((el) => el.closest('app-sticky-action-bar'));
+      const desktop = actions.filter((el) => el.closest('[data-hero-action]'));
+      expect(mobile).toHaveLength(1);
+      expect(desktop).toHaveLength(1);
+      expect(mobile[0].closest('app-sticky-action-bar')?.className).toContain('lg:hidden');
+      expect(desktop[0].closest('[data-hero-action]')?.className).toContain('hidden lg:flex');
+      expect(desktop[0].getAttribute('href')).toBe('/alugueis/novo?vehicleId=veh-1');
+      expect(host().querySelector('[data-vehicle-hero-card] a[href^="/alugueis"]')).toBeNull();
+    });
 
-    expect(manutencao?.disabled).toBe(true);
-    expect(text(manutencao ?? null)).toContain('Desfaça a venda para alterar');
-    expect(text(manutencao ?? null)).not.toContain('20/08/2026');
-    expect(manutencao?.getAttribute('title')).toContain('20/08/2026');
-  });
+    it('alugado: Ver aluguel também uma vez em cada tamanho', async () => {
+      await setup({ active: activeRental });
+      const actions = Array.from(host().querySelectorAll<HTMLElement>('a, button')).filter(
+        (el) => text(el) === 'Ver aluguel',
+      );
+      expect(actions).toHaveLength(2);
+      expect(actions.filter((el) => el.closest('app-sticky-action-bar'))).toHaveLength(1);
+      expect(actions.filter((el) => el.closest('[data-hero-action]'))).toHaveLength(1);
+    });
 
-  it('disponível: as ações respondem e o motivo some', async () => {
-    await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
-    const buttons = Array.from(host().querySelectorAll<HTMLButtonElement>('button[appListRow]'));
-    const manutencao = buttons.find((x) => text(x).startsWith('Marcar em manutenção'));
-    expect(manutencao?.disabled).toBe(false);
-    expect(text(manutencao ?? null)).not.toContain('Encerre');
+    it('Nova anotação abre a folha de criar do painel de anotações, sem sair da página', async () => {
+      await setup();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+      expect(host().querySelector('app-note-form-sheet')).toBeNull();
+      menuItem('Nova anotação')!.click();
+      fixture.detectChanges();
+      expect(host().querySelector('app-notes-panel app-note-form-sheet')).not.toBeNull();
+      // Anotações agora é seção da página (FEAT-0700), não da aba Gerência.
+      expect(page().hidden).toBe(false);
+      expect(page().querySelector('[data-section="Anotações"] app-notes-panel')).not.toBeNull();
+      // Só a troca de aba (query string desta página); nunca a lista de anotações.
+      const urls = navigate.mock.calls.map((call) => String(call[0]));
+      expect(urls.some((url) => url.includes('/anotacoes'))).toBe(false);
+    });
+
+    it('celular: escolher um item e sair da página no meio da saída da folha não dá NG0953', async () => {
+      const logged = [vi.spyOn(console, 'warn'), vi.spyOn(console, 'error')];
+      await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
+      menuItem('Excluir', 'mobile')!.click();
+      fixture.detectChanges();
+      fixture.destroy();
+      await new Promise((resolve) => setTimeout(resolve, 260));
+      const messages = logged.flatMap((spy) => spy.mock.calls.map((call) => String(call[0])));
+      expect(messages.some((m) => m.includes('NG0953'))).toBe(false);
+      logged.forEach((spy) => spy.mockRestore());
+    });
+
+    it('Vender abre o diálogo de venda', async () => {
+      await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
+      menuItem('Vender')!.click();
+      fixture.detectChanges();
+      expect((fixture.componentInstance as unknown as { sellOpen: () => boolean }).sellOpen()).toBe(
+        true,
+      );
+    });
   });
 
   it('a trava de alugado também vale no componente, não só no botão', async () => {
@@ -1357,14 +1015,13 @@ describe('VehicleDetail, página única', () => {
         ...over,
       }) as VehicleIncident;
     const hero = () => host().querySelector<HTMLElement>('[data-rental-hero]');
+    /** As trocas de status e Vender, na ordem do menu. */
     const actionRows = () =>
-      Array.from(
-        host().querySelectorAll<HTMLButtonElement>('app-vehicle-actions-group button[appListRow]'),
-      );
+      menuItems().filter((b) => /^(status-|sell)/.test(b.getAttribute('data-menu') ?? ''));
 
     it('o chip diz Sinistro em rosa, sem bolinha', async () => {
       await setup({ vehicle: sinistro });
-      const chip = host().querySelector('app-status-chip');
+      const chip = host().querySelector('[data-vehicle-status]');
       expect(text(chip)).toBe('Sinistro');
       expect(chip?.className).toContain('bg-rose-100');
       // Só texto: nenhum elemento (bolinha) dentro do chip.
@@ -1417,7 +1074,7 @@ describe('VehicleDetail, página única', () => {
 
     it('Ações: Liberar para aluguel primeiro, depois manutenção, inativo e Vender', async () => {
       await setup({ vehicle: sinistro });
-      expect(actionRows().map((b) => text(b.querySelector('b')))).toEqual([
+      expect(actionRows().map((b) => text(b.querySelector('span')))).toEqual([
         'Liberar para aluguel',
         'Marcar em manutenção',
         'Marcar inativo',
@@ -1435,11 +1092,11 @@ describe('VehicleDetail, página única', () => {
       (TestBed.inject(VehiclesService) as unknown as { updateStatus: unknown }).updateStatus =
         updateStatus;
       actionRows()
-        .find((b) => text(b.querySelector('b')) === label)
+        .find((b) => text(b.querySelector('span')) === label)
         ?.click();
       fixture.detectChanges();
       expect(updateStatus).toHaveBeenCalledWith(VEHICLE_ID, target);
-      expect(text(host().querySelector('app-status-chip'))).not.toBe('Sinistro');
+      expect(text(host().querySelector('[data-vehicle-status]'))).not.toBe('Sinistro');
     });
 
     it('o 409 de reserva no carro aparece na tela e o carro segue em Sinistro', async () => {
@@ -1450,11 +1107,11 @@ describe('VehicleDetail, página única', () => {
       (TestBed.inject(ApiErrorService) as unknown as { messageFor: unknown }).messageFor = () =>
         blocked;
       actionRows()
-        .find((b) => text(b.querySelector('b')) === 'Liberar para aluguel')
+        .find((b) => text(b.querySelector('span')) === 'Liberar para aluguel')
         ?.click();
       fixture.detectChanges();
       expect(text()).toContain(blocked);
-      expect(text(host().querySelector('app-status-chip'))).toBe('Sinistro');
+      expect(text(host().querySelector('[data-vehicle-status]'))).toBe('Sinistro');
     });
   });
 
@@ -1513,13 +1170,10 @@ describe('VehicleDetail, página única', () => {
   });
 
   it('um 200 malformado nas pendências é falha, não "Nada a resolver"', async () => {
-    await setup({
-      aba: 'gerencia',
-      pendencias: of({ erro: true } as unknown as VehiclePendencia[]),
-    });
-    expect(host().querySelector('[data-pendencias-empty]')).toBeNull();
-    expect(text(host().querySelector('[data-pendencias-error]'))).toContain(
-      'Não foi possível carregar as pendências.',
+    await setup({ pendencias: of({ erro: true } as unknown as VehiclePendencia[]) });
+    expect(host().querySelector('[data-attention-empty]')).toBeNull();
+    expect(text(host().querySelector('[data-pendencias-failed]'))).toContain(
+      'Não foi possível ler as pendências',
     );
   });
 
@@ -1529,39 +1183,26 @@ describe('VehicleDetail, página única', () => {
     expect(text(host().querySelector('[data-rental-hero]'))).toContain(
       'Não foi possível ler o aluguel agora.',
     );
-    expect(host().querySelector('app-vehicle-documents-card')).not.toBeNull();
+    expect(host().querySelector('app-vehicle-sections')).not.toBeNull();
     expect(claim).toHaveBeenCalled();
   });
 
-  it('resumo que falha mostra o erro com retry, e a pendência continua', async () => {
+  it('resumo que falha não derruba a página: as seções ficam, sem os números', async () => {
     await setup({
-      aba: 'gerencia',
       summary: throwError(() => new HttpErrorResponse({ status: 500 })),
       pendencias: of([pendencia()]),
     });
-
-    expect(text(host().querySelector('[data-summary-error]'))).toContain(
-      'Não foi possível carregar a gerência do veículo.',
-    );
-    expect(row('FINE')).not.toBeNull();
-    expect(badge()?.textContent).toBe('1');
-
-    getGerenciaSummary.mockReturnValue(of(summaryOf()));
-    host().querySelector<HTMLButtonElement>('[data-summary-error] button')!.click();
-    fixture.detectChanges();
-    expect(host().querySelector('[data-money-hero]')).not.toBeNull();
+    expect(host().querySelector('[data-section="Dinheiro"]')).not.toBeNull();
+    expect(host().querySelector('a[data-row="revenue"] .v')).toBeNull();
+    expect(attentionRows()).toHaveLength(1);
+    expect(claim).toHaveBeenCalled();
   });
 
   it('pendências que falham não viram "Nada a resolver"', async () => {
-    await setup({
-      aba: 'gerencia',
-      pendencias: throwError(() => new HttpErrorResponse({ status: 500 })),
-    });
-
-    expect(text(host().querySelector('[data-pendencias-error]'))).toContain(
-      'Não foi possível carregar as pendências.',
+    await setup({ pendencias: throwError(() => new HttpErrorResponse({ status: 500 })) });
+    expect(text(host().querySelector('[data-pendencias-failed]'))).toContain(
+      'Não foi possível ler as pendências',
     );
-    expect(host().querySelector('[data-pendencias-empty]')).toBeNull();
-    expect(host().querySelector('[data-money-hero]')).not.toBeNull();
+    expect(host().querySelector('[data-attention-empty]')).toBeNull();
   });
 });

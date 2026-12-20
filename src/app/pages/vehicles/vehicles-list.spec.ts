@@ -13,7 +13,7 @@ import type { VehicleListItem } from '../../types/vehicle.types';
 
 /**
  * Cobre as ações do menu "Ações" da listagem de veículos:
- *  - Gerenciar / Editar / Remover presentes no menu (mobile e desktop);
+ *  - Editar / Remover presentes no menu (mobile e desktop); "Gerenciar" saiu com as abas (FEAT-0701);
  *  - "Remover" só chama o service depois da confirmação no diálogo;
  *  - erro do servidor mantém o item na lista e mostra a mensagem do backend inline.
  */
@@ -84,7 +84,7 @@ describe('VehiclesList — menu de ações', () => {
     configure();
   });
 
-  it('expõe Gerenciar, Editar e Remover no menu do card', () => {
+  it('expõe Editar e Remover no menu do card; "Gerenciar" saiu com as abas', () => {
     const fixture = TestBed.createComponent(VehiclesList);
     fixture.detectChanges();
 
@@ -92,12 +92,12 @@ describe('VehiclesList — menu de ações', () => {
     const labels = menuItems.map((el) => el.textContent?.trim());
 
     expect(menuItems.length).toBeGreaterThan(0);
-    expect(labels).toContain('Gerenciar');
+    expect(labels).not.toContain('Gerenciar');
     expect(labels).toContain('Editar');
     expect(labels).toContain('Remover');
   });
 
-  it('Gerenciar e Editar apontam para as rotas de gerência e edição', () => {
+  it('nenhum item leva à aba Gerência; Editar leva à edição', () => {
     const fixture = TestBed.createComponent(VehiclesList);
     fixture.detectChanges();
 
@@ -105,7 +105,7 @@ describe('VehiclesList — menu de ações', () => {
       .filter((el): el is HTMLAnchorElement => el.tagName === 'A')
       .map((a) => a.getAttribute('href'));
 
-    expect(hrefs).toContain('/veiculos/v-1?aba=gerencia');
+    expect(hrefs.some((h) => h?.includes('aba=gerencia'))).toBe(false);
     expect(hrefs).toContain('/veiculos/v-1/editar');
   });
 
@@ -251,7 +251,6 @@ describe('VehiclesList — menu de ações', () => {
 
       const labels = openMenuItems(fixture).map((el) => el.textContent?.trim());
       expect(labels).toEqual([
-        'Gerenciar',
         'Editar',
         'Liberar para aluguel',
         'Marcar em manutenção',

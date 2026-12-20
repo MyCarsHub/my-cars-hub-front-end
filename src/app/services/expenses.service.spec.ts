@@ -55,6 +55,21 @@ describe('ExpensesService', () => {
     expect(result.map((e) => e.id)).toEqual(['a', 'b', 'c']);
   });
 
+  it('listMonth com veículo manda vehicleId em TODAS as páginas; sem veículo, não manda', () => {
+    svc.listMonth('2026-11', 'veh-1').subscribe();
+    const first = http.expectOne((r) => r.url === BASE && r.params.get('page') === '0');
+    expect(first.request.params.get('vehicleId')).toBe('veh-1');
+    first.flush({ content: [exp('a')], page: 0, size: 100, total: 150 });
+    const second = http.expectOne((r) => r.url === BASE && r.params.get('page') === '1');
+    expect(second.request.params.get('vehicleId')).toBe('veh-1');
+    second.flush({ content: [], page: 1, size: 100, total: 150 });
+
+    svc.listMonth('2026-11').subscribe();
+    const plain = http.expectOne((r) => r.url === BASE);
+    expect(plain.request.params.has('vehicleId')).toBe(false);
+    plain.flush({ content: [], page: 0, size: 100, total: 0 });
+  });
+
   it('um mês de uma página só faz uma requisição', () => {
     let result: Expense[] = [];
     svc.listMonth('2026-10').subscribe((r) => (result = r));

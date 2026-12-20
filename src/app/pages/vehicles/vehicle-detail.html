@@ -1,51 +1,47 @@
-<app-default-page-layout [title]="pageTitle()" [description]="pageDescription()">
-  <a
-    pageBack
-    routerLink="/veiculos"
-    data-back
-    class="-ml-1 inline-flex items-center gap-1.5 min-h-[44px] px-1 rounded-lg text-sm font-semibold
-           text-fg-muted hover:text-fg transition-colors focus:outline-none
-           focus-visible:ring-2 focus-visible:ring-primary-400"
-  >
-    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <polyline points="15 18 9 12 15 6" />
-    </svg>
-    Veículos
-  </a>
-  <span pageBadge class="inline-flex items-center gap-2">
+<!-- Com o carro aberto, o título sai do layout: no celular ele mora no herói (VdCel), no
+     computador no cabeçalho, ao lado do menu (VdDesk). -->
+<app-default-page-layout [title]="pageTitle()">
+  <div pageBack class="flex items-center justify-between gap-3">
+    <app-back-link placement="none" data-back link="/veiculos" label="Veículos" />
+    <!-- Celular (VdCel): o menu de 3 pontos divide a linha com a volta. -->
     @if (vehicle()) {
-      <app-status-chip [colorClass]="statusInfo().chip">{{ statusInfo().label }}</app-status-chip>
-      @if (sold()) {
-        <app-status-chip colorClass="bg-neutral-800 dark:bg-neutral-700 text-white">Vendido</app-status-chip>
-      }
+      <div class="lg:hidden" data-page-actions="mobile">
+        <ng-container [ngTemplateOutlet]="actionsMenu" [ngTemplateOutletContext]="{ $implicit: 'sheet' }" />
+      </div>
     }
-  </span>
+  </div>
+
+  @if (vehicle(); as v) {
+    <app-vehicle-title
+      pageSubtitle
+      place="header"
+      class="hidden lg:flex flex-wrap items-center gap-x-3.5 gap-y-2"
+      data-desktop-title
+      [vehicle]="v"
+      [sold]="sold()"
+    />
+  }
 
   <div
     pageActions
     data-page-actions="desktop"
     class="hidden lg:flex shrink-0 items-center gap-3 lg:-mr-[var(--page-header-end,0px)]"
   >
-    @if (vehicle(); as v) {
-      <app-detail-actions
-        [editRouterLink]="['/veiculos', v.id, 'editar']"
-        [editDisabled]="sold()"
-        [deleteDisabled]="deleteDisabledReason() !== null"
-        [deleteDisabledReason]="deleteDisabledReason()"
-        (delete)="askDelete()"
-      />
+    @if (vehicle()) {
+      <ng-container [ngTemplateOutlet]="actionsMenu" />
     }
   </div>
 
   @if (loading()) {
-    <div class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm">
-      Carregando…
-    </div>
+    <app-vehicle-detail-skeleton />
   } @else if (error(); as loadError) {
-    <!-- Falha de CARREGAMENTO: o veículo não abriu, então oferece a saída. -->
+    <!-- Falha de CARREGAMENTO: o veículo não abriu, então oferece tentar de novo e a saída. -->
     <app-alert-banner variant="error">
       {{ loadError }}
+      <button type="button" data-load-retry (click)="retry('vehicle')"
+        class="ml-2 min-h-11 cursor-pointer font-semibold underline text-rose-800 dark:text-rose-200">
+        Tentar novamente
+      </button>
       <a routerLink="/veiculos"
         class="ml-2 underline font-medium text-rose-800 dark:text-rose-200 rounded
                focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 focus-visible:ring-offset-2">
@@ -69,54 +65,33 @@
       [savedVehicleId]="v.id"
     />
 
-    <div
-      class="sticky top-0 z-10 -mx-4 sm:-mx-6 px-4 sm:px-6 py-1.5 mb-3 bg-canvas/90 backdrop-blur-sm
-             lg:static lg:mx-0 lg:px-0 lg:py-0 lg:mb-6 lg:bg-transparent lg:backdrop-blur-none"
-    >
-      <app-segmented-tabs
-        class="lg:max-w-[360px]"
-        ariaLabel="Seções do veículo"
-        idPrefix="vehicle"
-        [options]="tabOptions()"
-        [value]="tab()"
-        (selected)="selectTab($event)"
-      />
-    </div>
-
-    <!-- Os dois painéis ficam montados: trocar de segmento no meio de um envio de
-         documento não pode cancelar o envio. -->
-    <section
-      role="tabpanel"
-      id="vehicle-panel-veiculo"
-      aria-labelledby="vehicle-tab-veiculo"
-      [hidden]="tab() !== 'veiculo'"
-    >
-      @if (pendenciasError()) {
-        <!-- A falha aparece na aba de abertura: sem isto ela seria igual a zero pendências. -->
-        <div class="mb-4" data-pendencias-failed>
-          <app-alert-banner variant="error">
-            Não foi possível ler as pendências deste carro.
-            <button type="button" (click)="retryPendencias()" class="ml-2 underline font-semibold min-h-11 cursor-pointer">
-              Tentar novamente
-            </button>
-          </app-alert-banner>
-        </div>
-      }
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-x-4 lg:gap-x-6 items-start">
-        <div class="order-1 sm:col-span-2 lg:col-span-8 lg:self-stretch mb-4 lg:mb-1.5 flex flex-col gap-4 min-w-0">
+    <!-- Uma página só (VdCel/VdDesk): sem abas; o que era Gerência mora nas seções. -->
+    <div data-vehicle-page>
+      <!-- VdDesk: coluna do carro de 380px, presa ao rolar; à direita, atenção e o resto. -->
+      <div class="grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] lg:gap-x-6 items-start">
+        <div class="mb-4 lg:mb-1.5 flex flex-col gap-3 min-w-0 lg:sticky lg:top-6" data-hero-column>
+          <app-vehicle-hero-card
+            [vehicle]="v"
+            [sold]="sold()"
+            [photo]="photo()"
+            [showPhoto]="showPhoto()"
+            [plate]="formatPlate(v.plate)"
+            (photoFailed)="onPhotoFailed()"
+            (photoAdded)="refreshPhoto()"
+          />
           @if (sale(); as saleInfo) {
-            <!-- VENDIDO: o aviso vem antes de tudo e explica a tela travada. -->
+            <!-- VENDIDO: o aviso vem logo depois do carro e explica a tela travada. -->
             <app-painted-card tone="orange" role="status" data-sold-banner>
               <div class="flex flex-col gap-1.5 min-w-0">
                 <span class="text-xs uppercase tracking-wide text-white/80">Vendido</span>
-                <span class="text-[32px] sm:text-[40px] font-semibold tracking-tight leading-tight tabular-nums">
+                <span class="text-2xl font-semibold tracking-tight leading-tight tabular-nums">
                   {{ formatMoney(saleInfo.saleValueCents) }}
                 </span>
                 <span class="text-sm text-white/85 leading-snug [overflow-wrap:anywhere]">
                   Veículo vendido em {{ formatDate(saleInfo.saleDate) }} para {{ saleInfo.buyerName | personName }}.
                 </span>
               </div>
-              <div class="border-t border-white/25 pt-3 flex flex-col gap-1">
+              <div class="pt-3 flex flex-col gap-1">
                 <p class="m-0 text-xs text-white/85 leading-snug">
                   Ele saiu da frota: a tela fica só para consulta e as ações de operação ficam
                   desabilitadas. Para voltar a operar, desfaça a venda.
@@ -134,220 +109,68 @@
           }
           @if (rentalLoading()) {
             <div
-              class="h-48 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse"
+              class="h-48 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none"
               role="status"
               aria-label="Carregando o aluguel"
             ></div>
           } @else if (hero(); as h) {
-            <app-vehicle-rental-hero [hero]="h" />
+            <app-vehicle-rental-hero [hero]="h" [sold]="sold()" />
           }
         </div>
 
-        <div class="order-0 sm:col-span-2 lg:order-1 lg:col-span-4 lg:self-stretch mb-4 lg:mb-1.5 min-w-0">
-          @if (showPhoto()) {
-            <app-vehicle-detail-photo
+        <div class="min-w-0">
+          <div class="mb-4 lg:mb-1.5 min-w-0 enter-up" style="--stagger-i: 1">
+            <app-vehicle-attention
               [vehicleId]="v.id"
-              [url]="photo()!.url"
-              [source]="photo()!.source"
-              [fileName]="photoFileName()"
-              [plate]="formatPlate(v.plate)"
-              (failed)="onPhotoFailed()"
-            />
-          } @else {
-            <div
-              data-vehicle-no-photo
-              class="enter-up h-28 sm:h-[220px] lg:h-full lg:min-h-[200px] rounded-2xl bg-surface border
-                     border-edge flex flex-col items-center justify-center gap-1 text-fg-muted"
-            >
-              <app-vehicle-icon name="car" [size]="28" />
-              <span class="text-sm">Sem foto</span>
-            </div>
-          }
-        </div>
-
-        <div class="contents lg:block lg:order-2 lg:col-span-6 xl:col-span-4 min-w-0">
-          <div class="order-3 min-w-0 enter-up" style="--stagger-i: 1">
-            <app-list-group heading="Veículo">
-              <div appListRow>
-                <span class="tile" aria-hidden="true"><app-vehicle-icon name="car" /></span>
-                <span class="t">
-                  <b class="[overflow-wrap:anywhere]">{{ v.brand | vehicleLabel: v.model }}</b>
-                  <small>{{ v.yearManufacture }} / {{ v.yearModel }}{{ v.color ? ', ' + v.color : '' }}</small>
-                </span>
-              </div>
-              <dl appKvList inset>
-                <div><dt>Hodômetro</dt><dd class="tabular-nums whitespace-nowrap shrink-0">{{ formatKm(v.hodometer) }}</dd></div>
-                <div><dt>Tipo</dt><dd>{{ typeLabel() }}</dd></div>
-                <div><dt>Criado em</dt><dd class="tabular-nums whitespace-nowrap shrink-0">{{ formatDate(v.createdDate) }}</dd></div>
-                <div>
-                  <dt>Última alteração</dt>
-                  <dd class="tabular-nums whitespace-nowrap shrink-0">{{ v.modifyDate ? formatDate(v.modifyDate) : '—' }}</dd>
-                </div>
-              </dl>
-            </app-list-group>
-          </div>
-        </div>
-
-        <div class="contents lg:block lg:order-2 lg:col-span-6 xl:col-span-4 min-w-0">
-          <div class="order-4 min-w-0 enter-up" style="--stagger-i: 2">
-            <app-list-group heading="Documentação">
-              @if (v.licensingExpiration) {
-                <div appListRow data-licensing-row>
-                  <span class="tile" aria-hidden="true"><app-vehicle-icon name="document" /></span>
-                  <span class="t">
-                    <b>Licenciamento</b>
-                    <small>Vence em {{ formatDate(v.licensingExpiration) }}</small>
-                  </span>
-                  @if (licensingChip(); as chip) {
-                    <app-status-chip size="sm" [tone]="chip.tone">{{ chip.label }}</app-status-chip>
-                  }
-                </div>
-              }
-              @if (hasIpva()) {
-                <div appListRow data-ipva-row>
-                  <span class="tile" aria-hidden="true"><app-vehicle-icon name="card" /></span>
-                  <span class="t">
-                    <b>{{ ipvaTitle() }}</b>
-                    <small>{{ ipvaDetail() }}</small>
-                  </span>
-                  @if (ipvaChip(); as chip) {
-                    <app-status-chip size="sm" [tone]="chip.tone">{{ chip.label }}</app-status-chip>
-                  }
-                </div>
-              }
-              <dl appKvList [inset]="!!v.licensingExpiration || hasIpva()">
-                <div><dt>Chassi</dt><dd class="tabular-nums">{{ v.chassis ?? '—' }}</dd></div>
-                <div><dt>RENAVAM</dt><dd class="tabular-nums">{{ v.renavam ?? '—' }}</dd></div>
-                <div><dt>Data de compra</dt><dd class="tabular-nums whitespace-nowrap shrink-0">{{ formatDate(v.purchaseDate) }}</dd></div>
-                <div>
-                  <dt>Valor de compra</dt>
-                  <dd class="tabular-nums whitespace-nowrap shrink-0">
-                    @if (summary()?.finance?.purchasePriceMissing && !sold()) {
-                      <a
-                        [routerLink]="['/veiculos', v.id, 'editar']"
-                        class="inline-flex items-center min-h-11 -my-2 text-primary-700 dark:text-primary-300"
-                      >Informar</a>
-                    } @else {
-                      {{ formatMoney(v.purchasePrice) }}
-                    }
-                  </dd>
-                </div>
-              </dl>
-            </app-list-group>
-          </div>
-        </div>
-
-        <div
-          class="contents lg:grid lg:grid-cols-2 lg:grid-flow-row-dense lg:gap-x-6 lg:items-start lg:order-2 lg:col-span-12
-                 xl:block xl:col-span-4 min-w-0"
-        >
-          <div class="order-2 min-w-0 enter-up" style="--stagger-i: 3">
-            <app-vehicle-documents-card
-              variant="rows"
-              [vehicleId]="v.id"
-              (documentsChange)="onDocumentsChange($event)"
+              [items]="pendencias()"
+              [loaded]="pendenciasLoaded()"
+              [error]="pendenciasError() !== null"
+              (retry)="retry('pendencias')"
             />
           </div>
-          <div class="order-6 min-w-0 enter-up" style="--stagger-i: 4">
-            <app-vehicle-actions-group
-              [status]="v.status"
+          <!-- Seções (VdCel/VdDesk, 19/12): cada linha leva a onde a coisa se resolve. Documentos,
+               inventário, IPVA, retorno e pendências moram em sub-páginas. -->
+          <div class="min-w-0 enter-up" style="--stagger-i: 1">
+            <app-vehicle-sections
+              [vehicle]="v"
+              [summary]="summary()"
+              [pendencias]="pendencias()"
+              [hero]="rentalLoading() ? null : hero()"
               [sold]="sold()"
-              [lockReason]="soldLockReason()"
-              [busy]="transitioning()"
-              [undoing]="undoingSale()"
-              (transition)="transitionStatus($event)"
-              (sell)="askSell()"
-              (undoSale)="askUndoSale()"
-            />
+            >
+              <app-notes-panel linkType="VEHICLE" [linkId]="v.id" [linkLabel]="v.plate" />
+            </app-vehicle-sections>
           </div>
         </div>
-        <!-- Inventário na largura toda (canvas InvDesk): a grade de ladrilhos precisa de 4 a 5 colunas. -->
-        <div class="order-5 min-w-0 enter-up sm:col-span-2 lg:order-3 lg:col-span-12" style="--stagger-i: 4">
-          <app-vehicle-inventory-section [vehicleId]="v.id" [locked]="sold()" [vehicleLabel]="(v.brand | vehicleLabel: v.model) + ' · ' + formatPlate(v.plate)" />
-        </div>
       </div>
-    </section>
-
-    <section
-      role="tabpanel"
-      id="vehicle-panel-gerencia"
-      aria-labelledby="vehicle-tab-gerencia"
-      [hidden]="tab() !== 'gerencia'"
-    >
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-x-6 items-start">
-        <div class="lg:col-span-12 mb-4 lg:mb-1.5 min-w-0">
-          @if (summaryError(); as summaryFailure) {
-            <app-alert-banner variant="error" data-summary-error>
-              {{ summaryFailure }}
-              <button type="button" (click)="retrySummary()" class="ml-2 underline font-semibold min-h-11 cursor-pointer">
-                Tentar novamente
-              </button>
-            </app-alert-banner>
-          } @else if (summary(); as s) {
-            <app-vehicle-money-hero [finance]="s.finance" [vehicleId]="v.id" [sold]="sold()" />
-          } @else {
-            <div
-              class="h-64 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse"
-              role="status"
-              aria-label="Carregando os números do carro"
-            ></div>
-          }
-        </div>
-
-        <div class="lg:col-span-12 xl:col-span-8 min-w-0 enter-up" style="--stagger-i: 1">
-          @if (pendenciasError(); as pendenciasFailure) {
-            <app-list-group heading="Pendências">
-              <div class="p-3">
-                <app-alert-banner variant="error" data-pendencias-error>
-                  {{ pendenciasFailure }}
-                  <button type="button" (click)="retryPendencias()" class="ml-2 underline font-semibold min-h-11 cursor-pointer">
-                    Tentar novamente
-                  </button>
-                </app-alert-banner>
-              </div>
-            </app-list-group>
-          } @else if (pendenciasLoaded()) {
-            <app-vehicle-pendencias [items]="pendencias()" />
-          } @else {
-            <app-list-group heading="Pendências">
-              <div class="h-40 bg-surface-sunken dark:bg-placeholder-fill animate-pulse" aria-hidden="true"></div>
-            </app-list-group>
-          }
-        </div>
-
-        <div class="lg:col-span-12 xl:col-span-4 xl:row-span-2 min-w-0 enter-up" style="--stagger-i: 2">
-          <app-vehicle-history-group
-            [vehicleId]="v.id"
-            [financed]="summary()?.finance?.financed ?? null"
-            [sold]="sold()"
-            [owned]="!!v.ownerId"
-          />
-        </div>
-
-        <div class="lg:col-span-12 xl:col-span-8 min-w-0 enter-up" style="--stagger-i: 3">
-          <app-vehicle-ipva
-            [vehicleId]="v.id"
-            [sold]="sold()"
-            [lockReason]="soldLockReason()"
-            [focusYear]="ipvaFocusYear()"
-          />
-        </div>
-        <app-notes-panel class="lg:col-span-12 xl:col-span-8 enter-up" style="--stagger-i: 4" linkType="VEHICLE" [linkId]="v.id" [linkLabel]="v.plate" />
-      </div>
-    </section>
-
-    <!-- Fora dos painéis: Editar e Excluir ficam nas duas abas. -->
-    <div class="lg:hidden mt-6" data-page-actions="mobile">
-      <app-detail-actions
-        [editRouterLink]="['/veiculos', v.id, 'editar']"
-        [editDisabled]="sold()"
-        [deleteDisabled]="deleteDisabledReason() !== null"
-        [deleteDisabledReason]="deleteDisabledReason()"
-        (delete)="askDelete()"
-      />
     </div>
+
+    <app-vehicle-main-action-bar [hero]="rentalLoading() ? null : hero()" [sold]="sold()" />
   }
 </app-default-page-layout>
+
+<!-- Todas as ações do carro, iguais no celular e no computador (pedido do dono, 19/12). -->
+<ng-template #actionsMenu let-variant>
+  @if (vehicle(); as v) {
+    <app-vehicle-actions-menu
+      [variant]="variant ?? 'menu'"
+      [vehicleId]="v.id"
+      [status]="v.status"
+      [sold]="sold()"
+      [lockReason]="soldLockReason()"
+      [hasPhoto]="photo() !== null"
+      [busy]="transitioning()"
+      [undoing]="undoingSale()"
+      (transition)="transitionStatus($event)"
+      (sell)="askSell()"
+      (undoSale)="askUndoSale()"
+      (changePhoto)="heroCard()?.pickPhoto()"
+      (checkInventory)="checkInventory(v.id)"
+      (newNote)="notes()?.startCreate()"
+      (delete)="deleteOpen.set(true)"
+    />
+  }
+</ng-template>
 
 <!-- Venda (FEAT-0072): diálogo de FORMULÁRIO, no padrão do projeto. -->
 <app-sell-vehicle-dialog

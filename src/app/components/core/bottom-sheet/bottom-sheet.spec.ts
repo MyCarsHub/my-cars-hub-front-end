@@ -66,6 +66,21 @@ describe('BottomSheet', () => {
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
   });
 
+  it('destruída no meio da saída (quem usa navegou): não emite closed, sem NG0953', () => {
+    const logged = [vi.spyOn(console, 'warn'), vi.spyOn(console, 'error')];
+    const fixture = render();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    fixture.destroy();
+
+    vi.advanceTimersByTime(BOTTOM_SHEET_LEAVE_MS * 2);
+
+    expect(fixture.componentInstance.closedCount).toBe(0);
+    const messages = logged.flatMap((spy) => spy.mock.calls.map((call) => String(call[0])));
+    expect(messages.some((m) => m.includes('NG0953'))).toBe(false);
+    logged.forEach((spy) => spy.mockRestore());
+  });
+
   it('o fundo e o botão Fechar também fecham', () => {
     const fixture = render();
     (fixture.nativeElement.querySelector('[data-testid="bottom-sheet-close"]') as HTMLButtonElement).click();

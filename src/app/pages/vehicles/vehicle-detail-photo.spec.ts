@@ -71,19 +71,6 @@ describe('VehicleDetail — foto do veículo', () => {
   /** O cartão neutro: é para ele que a tela volta sem foto. */
   const fallbackIcon = () => host().querySelector('[data-vehicle-no-photo]');
 
-  function photoSlotButton(): HTMLButtonElement {
-    const button = host().querySelector<HTMLButtonElement>('[data-kind="PHOTO"] > button');
-    if (!button) throw new Error('o slot da foto não está na tela');
-    return button;
-  }
-
-  function button(label: string, root: ParentNode = host()): HTMLButtonElement {
-    const found = Array.from(root.querySelectorAll('button')).find(
-      (b) => (b.textContent ?? '').trim() === label,
-    );
-    if (!found) throw new Error(`o botão "${label}" não está na tela`);
-    return found;
-  }
 
   async function setup(): Promise<void> {
     TestBed.resetTestingModule();
@@ -138,38 +125,6 @@ describe('VehicleDetail — foto do veículo', () => {
     fixture.detectChanges();
   }
 
-  /** Remove o anexo pela linha do slot, passando pelo diálogo real. */
-  function removePhotoInTheSlot(): void {
-    const row = host().querySelector<HTMLElement>('[data-kind="PHOTO"] [data-file-row]');
-    if (!row) throw new Error('a linha do arquivo não está na tela');
-    row.click();
-    fixture.detectChanges();
-    const sheet = host().querySelector('app-bottom-sheet');
-    if (!sheet) throw new Error('a folha do arquivo não abriu');
-    button('Remover', sheet).click();
-    fixture.detectChanges();
-    const dialog = Array.from(host().querySelectorAll('app-confirm-dialog')).find((d) =>
-      (d.textContent ?? '').includes('será apagado do armazenamento'),
-    );
-    if (!dialog) throw new Error('o diálogo de remover não abriu');
-    button('Remover', dialog).click();
-    fixture.detectChanges();
-  }
-
-  async function uploadPhotoInTheSlot(): Promise<void> {
-    photoSlotButton().click();
-    fixture.detectChanges();
-    const input = host().querySelector<HTMLInputElement>('app-documents-card input[type="file"]');
-    if (!input) throw new Error('o seletor de arquivos não está na tela');
-    Object.defineProperty(input, 'files', {
-      value: [new File(['x'], 'carro.jpg', { type: 'image/jpeg' })],
-      configurable: true,
-    });
-    input.dispatchEvent(new Event('change'));
-    await fixture.whenStable();
-    fixture.detectChanges();
-  }
-
   beforeEach(() => {
     getOne = vi.fn(() => of(withPhoto('https://cdn.test/foto.jpg')));
     updateStatus = vi.fn(() => of({ ...vehicle, status: 'MAINTENANCE' }));
@@ -188,14 +143,6 @@ describe('VehicleDetail — foto do veículo', () => {
     expect(photoImg()?.getAttribute('src')).toBe('https://cdn.test/foto.jpg');
     expect(photoButton()?.getAttribute('data-photo-source')).toBe('VEHICLE');
     expect(fallbackIcon()).toBeNull();
-  });
-
-  it('a primeira lista de documentos não pergunta de novo: o GET acabou de responder', async () => {
-    await setup();
-
-    expect(getOne).toHaveBeenCalledTimes(1);
-    expect(listDocuments).toHaveBeenCalledTimes(1);
-    expect(documentSignedUrl).not.toHaveBeenCalled();
   });
 
   it('veículo sem foto mantém o ícone', async () => {
@@ -244,7 +191,8 @@ describe('VehicleDetail — foto do veículo', () => {
       fileName: string;
     };
     expect(request.title).toBe('Foto do veículo');
-    expect(request.fileName).toBe('foto.jpg');
+    // A página não lista mais os anexos (Documentos virou sub-página): o nome vem da placa.
+    expect(request.fileName).toBe('foto-ABC-1D23');
     expect(getOne).not.toHaveBeenCalled();
 
     const source = request.source();
@@ -329,60 +277,31 @@ describe('VehicleDetail — foto do veículo', () => {
       expect(documentSignedUrl).not.toHaveBeenCalled();
     });
 
-    it('nada de remover ou trocar: no slot PHOTO só há o convite para anexar', async () => {
-      await setup();
+  });
 
-      expect(host().querySelector('[data-kind="PHOTO"] [data-file-row]')).toBeNull();
-      expect(photoSlotButton()).not.toBeNull();
-      expect(deleteDocument).not.toHaveBeenCalled();
-      expect(photoButton()?.parentElement?.querySelectorAll('button')).toHaveLength(1);
+  /** Envia a foto pelo convite do herói (carro sem foto). */
+  async function uploadPhotoInTheHero(): Promise<void> {
+    const input = host().querySelector<HTMLInputElement>('[data-photo-input]')!;
+    Object.defineProperty(input, 'files', {
+      value: [new File(['x'], 'carro.jpg', { type: 'image/jpeg' })],
+      configurable: true,
     });
+    input.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
 
-    it('enviar um anexo tira a frente da vistoria do quadro', async () => {
-      await setup();
-      getOne.mockReturnValue(of(withPhoto('https://cdn.test/nova.jpg')));
-
-      await uploadPhotoInTheSlot();
-
-      expect(uploadDocument).toHaveBeenCalledTimes(1);
-      expect(photoImg()?.getAttribute('src')).toBe('https://cdn.test/nova.jpg');
-      expect(photoButton()?.getAttribute('data-photo-source')).toBe('VEHICLE');
-    });
-  });
-
-  it('remover o anexo revela a frente da vistoria, quando o backend tem uma', async () => {
-    await setup();
-    getOne.mockReturnValue(of(withPhoto('https://cdn.test/frente.jpg', 'INSPECTION')));
-
-    removePhotoInTheSlot();
-
-    expect(deleteDocument).toHaveBeenCalledWith(VEHICLE_ID, 'foto');
-    expect(photoImg()?.getAttribute('src')).toBe('https://cdn.test/frente.jpg');
-    expect(photoButton()?.getAttribute('data-photo-source')).toBe('INSPECTION');
-  });
-
-  it('remover o anexo sem vistoria aprovada tira o quadro do cabeçalho', async () => {
-    await setup();
-    expect(photoButton()).not.toBeNull();
+  it('foto enviada pelo herói: o backend é perguntado de novo e o quadro mostra a nova', async () => {
     getOne.mockReturnValue(of(withPhoto(null)));
-
-    removePhotoInTheSlot();
-
-    expect(deleteDocument).toHaveBeenCalledWith(VEHICLE_ID, 'foto');
-    expect(photoButton()).toBeNull();
-    expect(fallbackIcon()).not.toBeNull();
-  });
-
-  it('enviar a foto no card de documentos faz ela aparecer no cabeçalho', async () => {
-    getOne.mockReturnValue(of(withPhoto(null)));
-    listDocuments.mockReturnValue(of([]));
     await setup();
-    expect(photoButton()).toBeNull();
     getOne.mockReturnValue(of(withPhoto('https://cdn.test/nova.jpg')));
 
-    await uploadPhotoInTheSlot();
+    await uploadPhotoInTheHero();
 
-    expect(uploadDocument).toHaveBeenCalledTimes(1);
+    expect(uploadDocument).toHaveBeenCalledWith(VEHICLE_ID, 'PHOTO', expect.any(File));
+    expect(getOne).toHaveBeenCalledTimes(2);
     expect(photoImg()?.getAttribute('src')).toBe('https://cdn.test/nova.jpg');
   });
 
@@ -393,18 +312,18 @@ describe('VehicleDetail — foto do veículo', () => {
     expect(photoButton()).toBeNull();
     getOne.mockReturnValue(of(withPhoto('https://cdn.test/nova.jpg')));
 
-    removePhotoInTheSlot();
-    await uploadPhotoInTheSlot();
+    await uploadPhotoInTheHero();
 
     expect(photoImg()?.getAttribute('src')).toBe('https://cdn.test/nova.jpg');
   });
 
   it('se a nova consulta falha, o quadro sai e o erro é reivindicado, sem toast de sobra', async () => {
+    getOne.mockReturnValue(of(withPhoto(null)));
     await setup();
     const err = new HttpErrorResponse({ status: 404 });
     getOne.mockReturnValue(throwError(() => err));
 
-    removePhotoInTheSlot();
+    await uploadPhotoInTheHero();
 
     expect(claim).toHaveBeenCalledWith(err);
     expect(photoButton()).toBeNull();

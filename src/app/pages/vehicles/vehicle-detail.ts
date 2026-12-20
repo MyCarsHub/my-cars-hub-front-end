@@ -6,6 +6,7 @@ import {
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -13,28 +14,17 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, Subscription, forkJoin } from 'rxjs';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
+import { BackLink } from '../../components/core/back-link/back-link';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
-import { KvList } from '../../components/core/kv-list/kv-list';
-import { ListGroup, ListRow } from '../../components/core/list-group/list-group';
-import { DetailActions } from '../../components/core/detail-actions/detail-actions';
+import { NgTemplateOutlet } from '@angular/common';
 import { PaintedCard } from '../../components/core/painted-card/painted-card';
-import {
-  SegmentedTabs,
-  SegmentedTabsOption,
-} from '../../components/core/segmented-tabs/segmented-tabs';
-import { StatusChip } from '../../components/core/status-chip/status-chip';
-import { VehicleActionsGroup } from './components/vehicle-actions-group/vehicle-actions-group';
-import { VehicleHistoryGroup } from './components/vehicle-history-group/vehicle-history-group';
-import { VehicleIcon } from './components/vehicle-icon/vehicle-icon';
-import { VehicleIpva } from './components/vehicle-ipva/vehicle-ipva';
+import { VehicleActionsMenu } from './components/vehicle-actions-menu/vehicle-actions-menu';
 import { NotesPanel } from '../../components/notes/notes-panel';
-import { VehicleInventorySection } from './components/vehicle-inventory/vehicle-inventory-section';
-import { VehicleMoneyHero } from './components/vehicle-money-hero/vehicle-money-hero';
-import { VehiclePendencias } from './components/vehicle-pendencias/vehicle-pendencias';
 import { VehicleRentalHero } from './components/vehicle-rental-hero/vehicle-rental-hero';
-import { VehicleDocumentsCard } from './vehicle-documents-card';
-import { VehicleDetailPhoto } from './components/vehicle-detail-photo/vehicle-detail-photo';
-import { DocumentLike } from '../../components/documents/documents-card';
+import { VehicleHeroCard } from './components/vehicle-hero-card/vehicle-hero-card';
+import { VehicleMainActionBar } from './components/vehicle-main-action/vehicle-main-action';
+import { VehicleAttention } from './components/vehicle-attention/vehicle-attention';
+import { VehicleSections } from './components/vehicle-sections/vehicle-sections';
 import {
   SellVehicleDialog,
   SellVehicleFormValue,
@@ -50,67 +40,47 @@ import { VehiclePendencia } from '../../types/vehicle-pendencia.types';
 import { vehicleStatusMeta } from '../../utils/status-maps';
 import { RentalService } from '../rentals/rental.service';
 import {
-  IPVA_EXPIRED_CHIP,
-  IPVA_STATUS_CHIP,
   SinistroRecord,
-  TYPE_LABEL,
   VehicleHero,
-  brl,
-  dayMonth,
   earliestStart,
-  expiredChip,
   idleHero,
   latestEnd,
-  pendenciaChip,
-  pendenciaKm,
   rentedHero,
   sinistroHero,
 } from './vehicle-page.model';
-import { formatSaleDate, saleReleasesSlotNote, soldLockReason as soldLockReasonFor } from './vehicle-sale-copy';
-import { formatPlate, formatVehicleLabel } from '../../utils/display-format';
-import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
+import {
+  formatSaleDate,
+  saleReleasesSlotNote,
+  soldLockReason as soldLockReasonFor,
+  todayAsInputDate,
+} from './vehicle-sale-copy';
+import { formatPlate } from '../../utils/display-format';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-next-step';
 
-export type VehicleTab = 'veiculo' | 'gerencia';
-
-/** O segmento vem de `?aba=gerencia`: é para lá que o caminho antigo redireciona. */
-function tabFromQuery(value: string | null): VehicleTab {
-  return value === 'gerencia' ? 'gerencia' : 'veiculo';
-}
-
-/** `?ipva=AAAA` vem da página IPVA da frota: o ano que a seção de IPVA abre. */
-export function ipvaYearFromQuery(value: string | null): number | null {
-  return value && /^\d{4}$/.test(value) ? Number(value) : null;
-}
+import { VehicleTitle } from './components/vehicle-title/vehicle-title';
+import { VehicleDetailSkeleton } from './components/vehicle-detail-skeleton/vehicle-detail-skeleton';
 
 @Component({
   selector: 'app-vehicle-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     PersonNamePipe,
-    VehicleLabelPipe,
     RouterLink,
     DefaultPageLayout,
     ConfirmDialog,
-    DetailActions,
+    BackLink,
+    NgTemplateOutlet,
     AlertBanner,
-    KvList,
-    ListGroup,
-    ListRow,
     PaintedCard,
-    SegmentedTabs,
-    StatusChip,
-    VehicleActionsGroup,
-    VehicleDocumentsCard,
-    VehicleDetailPhoto,
-    VehicleHistoryGroup,
-    VehicleIcon,
-    VehicleIpva,
+    VehicleActionsMenu,
+    VehicleHeroCard,
+    VehicleTitle,
+    VehicleDetailSkeleton,
+    VehicleMainActionBar,
+    VehicleAttention,
+    VehicleSections,
     NotesPanel,
-    VehicleInventorySection,
-    VehicleMoneyHero,
-    VehiclePendencias,
     VehicleRentalHero,
     SellVehicleDialog,
     OnboardingNextStep,
@@ -131,7 +101,7 @@ export class VehicleDetail implements OnInit {
 
   protected readonly vehicle = signal<Vehicle | null>(null);
   protected readonly loading = signal(false);
-  /** Falha ao CARREGAR o veículo — banner com caminho de volta pra lista. */
+  /** Falha ao CARREGAR o veículo — banner com "Tentar novamente" e a volta para a lista. */
   protected readonly error = signal<string | null>(null);
   /**
    * Falha de uma OPERAÇÃO da tela (excluir, transição de status). Banner inline,
@@ -141,13 +111,10 @@ export class VehicleDetail implements OnInit {
   protected readonly deleteOpen = signal(false);
   protected readonly deleting = signal(false);
 
-  protected readonly tab = signal<VehicleTab>('veiculo');
-  protected readonly ipvaFocusYear = signal<number | null>(null);
 
   // Cada leitura carrega sozinha: se uma falha, as outras continuam na tela. A página só
   // LÊ daqui para baixo; quem resolve pendência ou cobrança é a tela de destino.
   protected readonly summary = signal<GerenciaSummary | null>(null);
-  protected readonly summaryError = signal<string | null>(null);
   protected readonly pendencias = signal<readonly VehiclePendencia[]>([]);
   protected readonly pendenciasLoaded = signal(false);
   protected readonly pendenciasError = signal<string | null>(null);
@@ -162,30 +129,8 @@ export class VehicleDetail implements OnInit {
   /** O registro aberto em Sinistros, só lido com o carro em SINISTRO. */
   private readonly sinistroRecord = signal<SinistroRecord | null>(null);
 
-  protected readonly pageTitle = computed(() => {
-    const v = this.vehicle();
-    return v ? this.formatPlate(v.plate) : 'Veículo';
-  });
-
-  protected readonly pageDescription = computed(() => {
-    const v = this.vehicle();
-    if (!v) return '';
-    return [formatVehicleLabel(v.brand, v.model), v.yearModel, v.color].filter(Boolean).join(' · ');
-  });
-
-  /** O número do segmento é o tamanho da lista, nunca o `openCount` do resumo. */
-  protected readonly tabOptions = computed<readonly SegmentedTabsOption<VehicleTab>[]>(() => {
-    const count = this.pendencias().length;
-    return [
-      { value: 'veiculo', label: 'Veículo' },
-      {
-        value: 'gerencia',
-        label: 'Gerência',
-        count,
-        countLabel: count === 1 ? '1 pendência' : `${count} pendências`,
-      },
-    ];
-  });
+  /** Com o carro aberto, o `h1` mora no herói (VdCel); o cabeçalho só fala enquanto carrega ou falha. */
+  protected readonly pageTitle = computed(() => (this.vehicle() ? '' : 'Veículo'));
 
   protected readonly hero = computed<VehicleHero | null>(() => {
     const v = this.vehicle();
@@ -215,18 +160,7 @@ export class VehicleDetail implements OnInit {
   private readonly photoFailed = signal(false);
   protected readonly showPhoto = computed(() => this.photo() !== null && !this.photoFailed());
 
-  /** Nome do anexo PHOTO, para o visualizador. A foto em si não sai daqui. */
-  protected readonly photoFileName = signal<string | null>(null);
-  /** O anexo PHOTO conhecido; `undefined` até a primeira lista do card. */
-  private photoDocumentId: string | null | undefined = undefined;
   private photoRefresh: Subscription | null = null;
-
-  protected readonly typeLabel = computed(() => {
-    const t = this.vehicle()?.type;
-    return t ? TYPE_LABEL[t] : '—';
-  });
-
-  protected readonly statusInfo = computed(() => vehicleStatusMeta(this.vehicle()?.status));
 
   // ---- Venda (FEAT-0072) ------------------------------------------------
 
@@ -275,65 +209,10 @@ export class VehicleDetail implements OnInit {
     return `${this.formatPlate(v.plate)} · ${v.brand} ${v.model}`;
   });
 
-  protected readonly deleteDisabledReason = computed(() => {
-    const soldReason = this.soldLockReason();
-    if (soldReason) return soldReason;
-    const s = this.vehicle()?.status;
-    if (s === 'RENTED') {
-      return 'Veículo está alugado. Finalize o aluguel para excluir.';
-    }
-    return null;
-  });
-
   /** Carro vendido pode seguir alugado: sem leitura, o bloco da venda diz que não leu. */
   protected readonly rentalUnread = computed(
     () => this.sold() && this.rentalFailed() && this.hero() === null,
   );
-
-  /** Os chips da Documentação leem a pendência: a urgência é decidida no backend. */
-  private pendenciaOf(type: VehiclePendencia['type']): VehiclePendencia | undefined {
-    return this.pendencias().find((p) => p.type === type);
-  }
-
-  protected readonly licensingChip = computed(() => {
-    const p = this.pendenciaOf('LICENSING');
-    if (p) return pendenciaChip(p);
-    const expiry = this.vehicle()?.licensingExpiration;
-    return expiry ? expiredChip(expiry) : null;
-  });
-
-  protected readonly hasIpva = computed(() => {
-    const v = this.vehicle();
-    if (!v) return false;
-    return v.ipvaAmount != null || v.ipvaDueDate != null || v.ipvaStatus != null;
-  });
-
-  protected readonly ipvaTitle = computed(() => {
-    const due = this.vehicle()?.ipvaDueDate;
-    return due ? `IPVA ${due.slice(0, 4)}` : 'IPVA';
-  });
-
-  protected readonly ipvaDetail = computed(() => {
-    const v = this.vehicle();
-    const amount = v?.ipvaAmount != null ? brl(v.ipvaAmount) : null;
-    const due = v?.ipvaDueDate ? `vence em ${dayMonth(v.ipvaDueDate)}` : null;
-    return [amount, due].filter(Boolean).join(', ') || 'Sem valor informado';
-  });
-
-  protected readonly ipvaChip = computed(() => {
-    const p = this.pendenciaOf('IPVA');
-    if (p) return pendenciaChip(p);
-    const v = this.vehicle();
-    if (v?.ipvaStatus === 'PAID') return IPVA_STATUS_CHIP.PAID;
-    const expired = v?.ipvaDueDate ? expiredChip(v.ipvaDueDate) : null;
-    if (expired) return expired;
-    if (v?.ipvaExpired) return IPVA_EXPIRED_CHIP;
-    return v?.ipvaStatus ? IPVA_STATUS_CHIP[v.ipvaStatus] : null;
-  });
-
-  protected formatKm(km: number | null | undefined): string {
-    return km == null ? '—' : pendenciaKm(km);
-  }
 
   protected formatMoney(cents: number | null | undefined): string {
     if (cents == null) return '—';
@@ -344,14 +223,6 @@ export class VehicleDetail implements OnInit {
   }
 
   ngOnInit(): void {
-    // O redirecionamento de `:id/gerencia` pode cair nesta mesma página, já aberta.
-    this.route.queryParamMap
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((params) => this.tab.set(tabFromQuery(params.get('aba'))));
-
-    // Lido uma vez: é o pedido de quem abriu a página, não um estado da URL.
-    this.ipvaFocusYear.set(ipvaYearFromQuery(this.route.snapshot?.queryParamMap?.get('ipva') ?? null));
-
     const id = this.route.snapshot.paramMap.get('id');
     if (!id) return;
     this.load(id);
@@ -360,24 +231,11 @@ export class VehicleDetail implements OnInit {
     this.loadRental(id);
   }
 
-  protected selectTab(tab: VehicleTab): void {
-    this.tab.set(tab);
-    void this.router.navigate([], {
-      queryParams: { aba: tab === 'gerencia' ? 'gerencia' : null },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
-  }
-
+  /** Sem o resumo as seções ficam, só sem os números: a falha não derruba a página. */
   private loadSummary(id: string): void {
-    this.summaryError.set(null);
     this.vehiclesService.getGerenciaSummary(id).subscribe({
       next: (s) => this.summary.set(s),
-      error: (err: HttpErrorResponse) => {
-        this.summaryError.set(
-          this.apiErrors.messageFor(err, 'Não foi possível carregar a gerência do veículo.'),
-        );
-      },
+      error: (err: HttpErrorResponse) => this.apiErrors.claim(err),
     });
   }
 
@@ -473,14 +331,12 @@ export class VehicleDetail implements OnInit {
     this.rentalLoading.set(false);
   }
 
-  protected retrySummary(): void {
-    const id = this.vehicle()?.id;
-    if (id) this.loadSummary(id);
-  }
-
-  protected retryPendencias(): void {
-    const id = this.vehicle()?.id;
-    if (id) this.loadPendencias(id);
+  /** "Tentar novamente" das leituras que podem falhar sozinhas. */
+  protected retry(read: 'vehicle' | 'pendencias'): void {
+    const id = this.vehicle()?.id ?? this.route.snapshot.paramMap.get('id');
+    if (!id) return;
+    if (read === 'vehicle') this.load(id);
+    else this.loadPendencias(id);
   }
 
   /** Venda e desfazer mudam Resultado e pendências, e a página não recarrega sozinha. */
@@ -506,30 +362,16 @@ export class VehicleDetail implements OnInit {
     });
   }
 
-  /**
-   * A lista vem do servidor com o mais recente primeiro, como na edição do veículo.
-   * Ela não escolhe a foto: só avisa que o anexo mudou no slot. Aí o backend é
-   * perguntado de novo, porque remover o anexo pode revelar a frente da vistoria.
-   * A primeira lista não pergunta nada: o GET do veículo acabou de responder.
-   */
-  protected onDocumentsChange(documents: DocumentLike[]): void {
-    const document = documents.find((d) => d.kind === 'PHOTO') ?? null;
-    const previousId = this.photoDocumentId;
-    this.photoDocumentId = document?.id ?? null;
-    this.photoFileName.set(document?.fileName ?? null);
-    if (previousId === undefined || previousId === this.photoDocumentId) return;
-    this.refreshPhoto();
-  }
-
-  private refreshPhoto(): void {
+  /** O herói gravou a foto: quem escolhe o que mostrar é o backend, então ele é perguntado de novo. */
+  protected refreshPhoto(): void {
     const v = this.vehicle();
     if (!v) return;
     this.photoRefresh?.unsubscribe();
     this.photoRefresh = this.vehiclesService.getOne(v.id, { includePhoto: true }).subscribe({
       next: (fresh) => this.showPhotoOf(fresh),
       error: (err: HttpErrorResponse) => {
-        // O card de documentos, logo abaixo, é quem fala de falha de anexo. O
-        // quadro não fica mostrando um arquivo que pode já ter sido removido.
+        // Quem fala de falha de anexo é o herói, que enviou. O quadro não fica
+        // mostrando um arquivo que pode já ter sido removido.
         this.apiErrors.claim(err);
         this.showPhotoOf(null);
       },
@@ -543,12 +385,19 @@ export class VehicleDetail implements OnInit {
     this.photo.set(url && source ? { url, source } : null);
   }
 
-  protected onPhotoFailed(): void {
-    this.photoFailed.set(true);
+  /** Trocar foto e Nova anotação do menu: o gesto mora em cada bloco. */
+  protected readonly heroCard = viewChild(VehicleHeroCard);
+  protected readonly notes = viewChild(NotesPanel);
+
+  /** O inventário mora na sub-página: o menu abre ela já na conferência. */
+  protected checkInventory(vehicleId: string): void {
+    void this.router.navigate(['/veiculos', vehicleId, 'inventario'], {
+      queryParams: { conferir: '1' },
+    });
   }
 
-  protected askDelete(): void {
-    this.deleteOpen.set(true);
+  protected onPhotoFailed(): void {
+    this.photoFailed.set(true);
   }
 
   protected cancelDelete(): void {
@@ -705,15 +554,3 @@ export class VehicleDetail implements OnInit {
   }
 }
 
-/**
- * Hoje no fuso LOCAL, em `yyyy-MM-dd` (formato do `input[type=date]`).
- *
- * `toISOString()` converte para UTC e, à noite no Brasil, devolveria o dia
- * SEGUINTE — o teto de "não pode ser no futuro" passaria a aceitar amanhã.
- * Mesma cautela do `nowAsInputDateTime` do formulário de sinistro.
- */
-function todayAsInputDate(): string {
-  const d = new Date();
-  const pad = (n: number): string => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
