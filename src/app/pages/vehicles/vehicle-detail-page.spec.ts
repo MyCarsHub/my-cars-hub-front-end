@@ -339,13 +339,6 @@ describe('VehicleDetail, página única', () => {
     );
   });
 
-  it('os dois painéis ficam montados: trocar de segmento não cancela envio de documento', async () => {
-    await setup();
-    tab('Gerência').click();
-    fixture.detectChanges();
-    expect(host().querySelector('app-documents-card')).not.toBeNull();
-  });
-
   // ------------------------------------------------------------------ badge
 
   it('o badge conta a lista, nunca o openCount do resumo', async () => {
@@ -1170,16 +1163,25 @@ describe('VehicleDetail, página única', () => {
     }
   });
 
-  it('as linhas de Documentos e Inventário rolam até os blocos que ainda moram aqui', async () => {
-    await setup();
+  it('Documentos, Inventário, IPVA, Retorno e Pendências saem da página e viram sub-páginas', async () => {
+    await setup({ summary: of(summaryOf()) });
     const page = panel('veiculo');
-    expect(page.querySelector('#vehicle-documents app-vehicle-documents-card')).not.toBeNull();
-    expect(page.querySelector('#vehicle-inventory app-vehicle-inventory-section')).not.toBeNull();
-    const target = page.querySelector<HTMLElement>('#vehicle-inventory')!;
-    const scroll = vi.fn();
-    target.scrollIntoView = scroll;
-    page.querySelector<HTMLButtonElement>('button[data-row="inventory"]')!.click();
-    expect(scroll).toHaveBeenCalled();
+    expect(page.querySelector('app-vehicle-documents-card')).toBeNull();
+    expect(page.querySelector('app-vehicle-inventory-section')).toBeNull();
+    const href = (row: string) => page.querySelector(`a[data-row="${row}"]`)?.getAttribute('href');
+    expect(href('documents')).toBe(`/veiculos/${VEHICLE_ID}/documentos`);
+    expect(href('inventory')).toBe(`/veiculos/${VEHICLE_ID}/inventario`);
+    expect(href('ipva')).toBe(`/veiculos/${VEHICLE_ID}/ipva`);
+    expect(href('return')).toBe(`/veiculos/${VEHICLE_ID}/retorno`);
+  });
+
+  it('"Conferir inventário" do menu abre a sub-página já na conferência', async () => {
+    await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    menuItem('Conferir inventário')!.click();
+    expect(navigate).toHaveBeenCalledWith(['/veiculos', VEHICLE_ID, 'inventario'], {
+      queryParams: { conferir: '1' },
+    });
   });
 
   // ---------------------------------------------------------------- Documentação
@@ -1704,7 +1706,7 @@ describe('VehicleDetail, página única', () => {
     expect(text(host().querySelector('[data-rental-hero]'))).toContain(
       'Não foi possível ler o aluguel agora.',
     );
-    expect(host().querySelector('app-vehicle-documents-card')).not.toBeNull();
+    expect(host().querySelector('app-vehicle-sections')).not.toBeNull();
     expect(claim).toHaveBeenCalled();
   });
 

@@ -1,0 +1,235 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
+import { NgTemplateOutlet } from '@angular/common';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Observable } from 'rxjs';
+import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
+import { VehicleLabelPipe } from '../../../pipes/vehicle-label.pipe';
+import { ApiErrorService } from '../../../services/api-error.service';
+import { VehiclesService } from '../../../services/vehicles.service';
+import type { GerenciaSummary } from '../../../types/gerencia-summary.types';
+import type { Vehicle } from '../../../types/vehicle.types';
+import type { VehiclePendencia } from '../../../types/vehicle-pendencia.types';
+import { formatPlate } from '../../../utils/display-format';
+import { VehicleInventorySection } from '../components/vehicle-inventory/vehicle-inventory-section';
+import { VehicleIpva } from '../components/vehicle-ipva/vehicle-ipva';
+import { VehicleMoneyHero } from '../components/vehicle-money-hero/vehicle-money-hero';
+import { VehiclePendencias } from '../components/vehicle-pendencias/vehicle-pendencias';
+import { VehicleDocumentsCard } from '../vehicle-documents-card';
+import { ipvaYearFromQuery } from '../vehicle-detail-query';
+import { soldLockReason } from '../vehicle-sale-copy';
+
+/** As sub-páginas do veículo (VdCel, 19/12): cada linha da página leva a uma delas. */
+export type VehicleSubpageKind = 'inventario' | 'documentos' | 'ipva' | 'retorno' | 'pendencias';
+
+export const SUBPAGE_TITLE: Record<VehicleSubpageKind, string> = {
+  inventario: 'Inventário',
+  documentos: 'Documentos',
+  ipva: 'IPVA',
+  retorno: 'Retorno do carro',
+  pendencias: 'Pendências',
+};
+
+/** A rota diz qual sub-página é (`data.subpage`); fora da lista, Pendências. */
+export function subpageKind(value: unknown): VehicleSubpageKind {
+  return typeof value === 'string' && value in SUBPAGE_TITLE
+    ? (value as VehicleSubpageKind)
+    : 'pendencias';
+}
+
+/**
+ * Casca de uma sub-página: a volta com o nome do carro e o bloco que saiu da página do
+ * veículo, o mesmo componente de antes. Só lê; quem resolve é o bloco.
+ */
+@Component({
+  selector: 'app-vehicle-subpage',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    NgTemplateOutlet,
+    RouterLink,
+    AlertBanner,
+    DefaultPageLayout,
+    VehicleLabelPipe,
+    VehicleInventorySection,
+    VehicleIpva,
+    VehicleMoneyHero,
+    VehiclePendencias,
+    VehicleDocumentsCard,
+  ],
+  template: `
+    <app-default-page-layout [title]="title">
+      <a
+        pageBack
+        data-back
+        [routerLink]="['/veiculos', id]"
+        class="-ml-1 inline-flex items-center gap-1.5 min-h-11 px-1 rounded-lg text-sm font-semibold
+               text-fg-muted hover:text-fg transition-colors focus:outline-none
+               focus-visible:ring-2 focus-visible:ring-primary-400"
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <polyline points="15 18 9 12 15 6" />
+        </svg>
+        @if (vehicle(); as v) {
+          {{ v.brand | vehicleLabel: v.model }}
+        } @else {
+          Veículo
+        }
+      </a>
+
+      @if (error(); as message) {
+        <app-alert-banner variant="error" data-subpage-error>
+          {{ message }}
+          <button
+            type="button"
+            (click)="load()"
+            class="ml-2 min-h-11 underline font-semibold cursor-pointer"
+          >
+            Tentar novamente
+          </button>
+        </app-alert-banner>
+      } @else if (vehicle(); as v) {
+        <div class="enter-up min-w-0" [attr.data-subpage]="kind">
+          @switch (kind) {
+            @case ('inventario') {
+              <app-vehicle-inventory-section
+                [vehicleId]="v.id"
+                [locked]="sold()"
+                [vehicleLabel]="label()"
+              />
+            }
+            @case ('documentos') {
+              <app-vehicle-documents-card variant="rows" [vehicleId]="v.id" />
+            }
+            @case ('ipva') {
+              <app-vehicle-ipva
+                [vehicleId]="v.id"
+                [sold]="sold()"
+                [lockReason]="lockReason()"
+                [focusYear]="ipvaYear"
+              />
+            }
+            @case ('retorno') {
+              @if (summary(); as s) {
+                <app-vehicle-money-hero [finance]="s.finance" [vehicleId]="v.id" [sold]="sold()" />
+              } @else {
+                <ng-container [ngTemplateOutlet]="skeleton" />
+              }
+            }
+            @case ('pendencias') {
+              @if (pendencias(); as items) {
+                <app-vehicle-pendencias [items]="items" />
+              } @else {
+                <ng-container [ngTemplateOutlet]="skeleton" />
+              }
+            }
+          }
+        </div>
+      } @else {
+        <ng-container [ngTemplateOutlet]="skeleton" />
+      }
+    </app-default-page-layout>
+
+    <ng-template #skeleton>
+      <div
+        class="h-48 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none"
+        role="status"
+        aria-label="Carregando"
+      ></div>
+    </ng-template>
+  `,
+})
+export class VehicleSubpage implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+  private readonly vehicles = inject(VehiclesService);
+  private readonly apiErrors = inject(ApiErrorService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly id = this.route.snapshot.paramMap.get('id') ?? '';
+  protected readonly kind = subpageKind(this.route.snapshot.data['subpage']);
+  protected readonly title = SUBPAGE_TITLE[this.kind];
+  /** `?ipva=AAAA` vem da página IPVA da frota: o ano que a seção abre. */
+  protected readonly ipvaYear = ipvaYearFromQuery(this.route.snapshot.queryParamMap.get('ipva'));
+  /** `?conferir=1` vem do menu de 3 pontos ("Conferir inventário"): abre a conferência. */
+  private readonly checkOnOpen = this.route.snapshot.queryParamMap.get('conferir') === '1';
+
+  protected readonly vehicle = signal<Vehicle | null>(null);
+  protected readonly summary = signal<GerenciaSummary | null>(null);
+  protected readonly pendencias = signal<readonly VehiclePendencia[] | null>(null);
+  protected readonly error = signal<string | null>(null);
+
+  protected readonly sold = computed(() => this.vehicle()?.sale != null);
+  protected readonly lockReason = computed(() => soldLockReason(this.vehicle()?.sale ?? null));
+  protected readonly label = computed(() => {
+    const v = this.vehicle();
+    return v ? `${v.brand} ${v.model} · ${formatPlate(v.plate)}` : null;
+  });
+
+  private readonly inventory = viewChild(VehicleInventorySection);
+
+  constructor() {
+    // Uma vez só: a conferência abre quando o bloco aparece, não a cada volta à página.
+    let opened = false;
+    effect(() => {
+      const section = this.inventory();
+      if (!this.checkOnOpen || opened || !section || this.sold()) return;
+      opened = true;
+      section.openAll();
+    });
+  }
+
+  ngOnInit(): void {
+    this.load();
+  }
+
+  protected load(): void {
+    this.error.set(null);
+    this.read(this.vehicles.getOne(this.id), (v) => this.vehicle.set(v), 'Veículo não encontrado.');
+    if (this.kind === 'retorno') {
+      this.read(
+        this.vehicles.getGerenciaSummary(this.id),
+        (s) => this.summary.set(s),
+        'Não foi possível carregar os números do carro.',
+      );
+    }
+    if (this.kind === 'pendencias') {
+      this.read(
+        this.vehicles.getPendencias(this.id),
+        (items) => {
+          // Um 200 que não é lista é falha: virar lista vazia diria "Nada a resolver".
+          if (Array.isArray(items)) this.pendencias.set(items);
+          else this.error.set('Não foi possível carregar as pendências.');
+        },
+        'Não foi possível carregar as pendências.',
+      );
+    }
+  }
+
+  private read<T>(source: Observable<T>, next: (value: T) => void, fallback: string): void {
+    source.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next,
+      error: (err: HttpErrorResponse) => this.error.set(this.apiErrors.messageFor(err, fallback)),
+    });
+  }
+}

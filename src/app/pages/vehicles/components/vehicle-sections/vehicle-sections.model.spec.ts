@@ -133,10 +133,14 @@ describe('vehicleSections (VdCel/VdDesk, 19/12)', () => {
     expect(rowOf(s, 'next-maintenance')?.chip?.label).toBe('Agendada');
   });
 
-  it('Inventário e Documentos ainda rolam até o bloco desta página', () => {
+  it('Inventário, Documentos, IPVA, Retorno e Receitas abrem as sub-páginas do carro', () => {
     const s = vehicleSections(input());
-    expect(rowOf(s, 'inventory')?.anchor).toBe('vehicle-inventory');
-    expect(rowOf(s, 'documents')?.anchor).toBe('vehicle-documents');
+    expect(rowOf(s, 'inventory')?.link).toEqual(['/veiculos', 'veh-1', 'inventario']);
+    expect(rowOf(s, 'documents')?.link).toEqual(['/veiculos', 'veh-1', 'documentos']);
+    expect(rowOf(s, 'ipva')?.link).toEqual(['/veiculos', 'veh-1', 'ipva']);
+    expect(rowOf(s, 'return')?.link).toEqual(['/veiculos', 'veh-1', 'retorno']);
+    expect(rowOf(s, 'revenue')?.link).toEqual(['/veiculos', 'veh-1', 'retorno']);
+    expect(rowOf(s, 'ipva')?.query).toBeNull();
   });
 
   it('Receitas só formata o recebido do backend', () => {
@@ -192,10 +196,10 @@ describe('vehicleSections (VdCel/VdDesk, 19/12)', () => {
     expect(rowOf(s, 'payout')).toBeUndefined();
   });
 
-  it('o chip do IPVA lê a pendência; a linha leva ao IPVA da aba Gerência', () => {
+  it('o chip do IPVA lê a pendência; a linha leva à sub-página IPVA', () => {
     const s = vehicleSections(input({ vehicle: { ...vehicle, ipvaStatus: 'PAID' } }));
     expect(rowOf(s, 'ipva')?.chip?.label).toBe('Pago');
-    expect(rowOf(s, 'ipva')?.query).toEqual({ aba: 'gerencia' });
+    expect(rowOf(s, 'ipva')?.link).toEqual(['/veiculos', 'veh-1', 'ipva']);
   });
 });
 

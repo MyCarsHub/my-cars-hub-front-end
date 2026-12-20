@@ -400,6 +400,47 @@ export const routes: Routes = [
                                     ).then((m) => m.GerenciaInsurances),
                                 data: { pageTitle: 'Seguros do veículo' },
                             },
+                            // Sub-páginas da página do veículo (FEAT-0700): cada linha das seções leva a uma.
+                            {
+                                path: ':id/inventario',
+                                loadComponent: () =>
+                                    import(
+                                        './pages/vehicles/vehicle-subpage/vehicle-subpage'
+                                    ).then((m) => m.VehicleSubpage),
+                                data: { pageTitle: 'Inventário do veículo', subpage: 'inventario' },
+                            },
+                            {
+                                path: ':id/documentos',
+                                loadComponent: () =>
+                                    import(
+                                        './pages/vehicles/vehicle-subpage/vehicle-subpage'
+                                    ).then((m) => m.VehicleSubpage),
+                                data: { pageTitle: 'Documentos do veículo', subpage: 'documentos' },
+                            },
+                            {
+                                path: ':id/ipva',
+                                loadComponent: () =>
+                                    import(
+                                        './pages/vehicles/vehicle-subpage/vehicle-subpage'
+                                    ).then((m) => m.VehicleSubpage),
+                                data: { pageTitle: 'IPVA do veículo', subpage: 'ipva' },
+                            },
+                            {
+                                path: ':id/retorno',
+                                loadComponent: () =>
+                                    import(
+                                        './pages/vehicles/vehicle-subpage/vehicle-subpage'
+                                    ).then((m) => m.VehicleSubpage),
+                                data: { pageTitle: 'Retorno do carro', subpage: 'retorno' },
+                            },
+                            {
+                                path: ':id/pendencias',
+                                loadComponent: () =>
+                                    import(
+                                        './pages/vehicles/vehicle-subpage/vehicle-subpage'
+                                    ).then((m) => m.VehicleSubpage),
+                                data: { pageTitle: 'Pendências do veículo', subpage: 'pendencias' },
+                            },
                             {
                                 path: ':id/editar',
                                 loadComponent: () =>

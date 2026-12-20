@@ -1,5 +1,5 @@
-import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { KvList } from '../../../../components/core/kv-list/kv-list';
 import { ListChevron, ListGroup, ListRow } from '../../../../components/core/list-group/list-group';
@@ -52,14 +52,6 @@ import { vehicleFicha, vehicleSections } from './vehicle-sections.model';
                     />
                     <app-list-chevron />
                   </a>
-                } @else if (r.anchor) {
-                  <button type="button" appListRow [attr.data-row]="r.key" (click)="jump(r.anchor)">
-                    <ng-container
-                      [ngTemplateOutlet]="body"
-                      [ngTemplateOutletContext]="{ $implicit: r }"
-                    />
-                    <app-list-chevron />
-                  </button>
                 } @else {
                   <div appListRow [attr.data-row]="r.key">
                     <ng-container
@@ -113,8 +105,6 @@ import { vehicleFicha, vehicleSections } from './vehicle-sections.model';
   `,
 })
 export class VehicleSections {
-  private readonly document = inject(DOCUMENT);
-
   readonly vehicle = input.required<Vehicle>();
   readonly summary = input<GerenciaSummary | null>(null);
   readonly pendencias = input<readonly VehiclePendencia[]>([]);
@@ -139,14 +129,4 @@ export class VehicleSections {
   protected readonly ficha = computed(() =>
     vehicleFicha(this.vehicle(), this.summary(), this.sold()),
   );
-
-  /** Inventário e documentos ainda moram nesta página: a linha rola até o bloco. */
-  protected jump(anchor: string): void {
-    const reduce = this.document.defaultView?.matchMedia?.(
-      '(prefers-reduced-motion: reduce)',
-    ).matches;
-    this.document
-      .getElementById(anchor)
-      ?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
-  }
 }
