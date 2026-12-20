@@ -184,7 +184,7 @@ describe('VehicleActionsMenu', () => {
     expect(item('note')?.tagName).toBe('BUTTON');
     expect(item('note')?.getAttribute('href')).toBeNull();
     expect(item('inspection')?.getAttribute('href')).toBe('/vistorias/nova?vehicleId=veh-1');
-    expect(item('fines-lookup')?.getAttribute('href')).toBe('/veiculos/veh-1/gerencia/multas');
+    expect(item('fines-lookup')?.getAttribute('href')).toBe('/veiculos/veh-1/multas');
   });
 
   it('Buscar multas agora mostra o preço do servidor, lido uma vez ao tocar o menu', () => {

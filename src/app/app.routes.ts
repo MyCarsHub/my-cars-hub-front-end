@@ -1,4 +1,4 @@
-import { RedirectFunction, Router, Routes } from '@angular/router';
+import { Router, Routes } from '@angular/router';
 import { authGuard } from './services/auth-guard';
 import { roleGuard } from './services/role.guard';
 import { billingRoleGuard } from './pages/billing/billing-role.guard';
@@ -21,12 +21,11 @@ import {
 } from './pages/onboarding/onboarding.guard';
 import { inviteOnboardingGuard } from './pages/invite-onboarding/invite-onboarding.guard';
 import { TenantSwitchPivot } from './components/core/tenant-switch-pivot/tenant-switch-pivot';
-
-/** O caminho antigo da gerência abre o segmento Gerência da página única do veículo. */
-export const vehicleGerenciaRedirect: RedirectFunction = ({ params, queryParams }) =>
-  inject(Router).createUrlTree(['/veiculos', params['id']], {
-    queryParams: { ...queryParams, aba: 'gerencia' },
-  });
+import {
+    vehicleGerenciaFinesRedirect,
+    vehicleGerenciaRedirect,
+    vehicleLegacyQueryGuard,
+} from './pages/vehicles/vehicle-legacy-links';
 
 export const routes: Routes = [
     {
@@ -347,6 +346,8 @@ export const routes: Routes = [
                             },
                             {
                                 path: ':id',
+                                // `?aba=gerencia` e `?ipva=AAAA` de links antigos (FEAT-0701).
+                                canActivate: [vehicleLegacyQueryGuard],
                                 loadComponent: () =>
                                     import(
                                         './pages/vehicles/vehicle-detail'
@@ -354,14 +355,20 @@ export const routes: Routes = [
                                 data: { pageTitle: 'Detalhes do veículo' },
                             },
                             {
-                                // A gerência virou um segmento da página do veículo. Links e e-mails antigos
-                                // continuam valendo. `full`: sem ele, este prefixo engoliria os quatro caminhos abaixo.
+                                // A gerência virou a própria página (sem abas). Links e e-mails antigos continuam
+                                // valendo. `full`: sem ele, este prefixo engoliria os caminhos abaixo.
                                 path: ':id/gerencia',
                                 pathMatch: 'full',
                                 redirectTo: vehicleGerenciaRedirect,
                             },
                             {
+                                // Ganhou casa: a sub-página Multas do carro (VdMultas).
                                 path: ':id/gerencia/multas',
+                                redirectTo: vehicleGerenciaFinesRedirect,
+                            },
+                            {
+                                // A lista completa da frota, com busca e filtros, presa a este carro.
+                                path: ':id/multas/lista',
                                 loadComponent: () =>
                                     import(
                                         './pages/vehicles/vehicle-gerencia/gerencia-fines'

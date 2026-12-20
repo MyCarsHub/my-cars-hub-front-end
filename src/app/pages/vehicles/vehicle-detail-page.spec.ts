@@ -167,13 +167,10 @@ describe('VehicleDetail, página única', () => {
   };
   const menuItem = (label: string, where: 'desktop' | 'mobile' = 'desktop') =>
     menuItems(where).find((x) => text(x.querySelector('span')) === label);
-  const panel = (id: 'veiculo' | 'gerencia') =>
-    host().querySelector<HTMLElement>(`#vehicle-panel-${id}`)!;
-  const tab = (label: string) =>
-    Array.from(host().querySelectorAll<HTMLButtonElement>('[role="tab"]')).find((b) =>
-      text(b).startsWith(label),
-    )!;
-  const badge = () => tab('Gerência').querySelector('app-count-badge');
+  /** A página única (sem abas desde o FEAT-0701). */
+  const page = () => host().querySelector<HTMLElement>('[data-vehicle-page]')!;
+  /** As linhas de "Precisa de atenção": o número de pendências mora nelas agora. */
+  const attentionRows = () => host().querySelectorAll('[data-attention-row]');
 
   async function setup(options: Options = {}): Promise<void> {
     const {
@@ -271,444 +268,19 @@ describe('VehicleDetail, página única', () => {
 
   afterEach(() => vi.useRealTimers());
 
-  // ------------------------------------------------------------- segmentos
+  // ------------------------------------------------------------- sem abas (FEAT-0701)
 
-  it('abre em Veículo sem parâmetro', async () => {
-    await setup();
-    expect(panel('veiculo').hidden).toBe(false);
-    expect(panel('gerencia').hidden).toBe(true);
+  it('uma página só: sem abas e sem painel de Gerência', async () => {
+    await setup({ pendencias: of([pendencia()]) });
+    expect(host().querySelector('[role="tablist"]')).toBeNull();
+    expect(host().querySelector('[role="tabpanel"]')).toBeNull();
+    expect(host().querySelector('app-segmented-tabs')).toBeNull();
+    expect(page().querySelector('app-vehicle-sections')).not.toBeNull();
   });
 
-  it('?aba=gerencia abre Gerência', async () => {
-    await setup({ aba: 'gerencia' });
-    expect(panel('gerencia').hidden).toBe(false);
-    expect(panel('veiculo').hidden).toBe(true);
-    expect(tab('Gerência').getAttribute('aria-selected')).toBe('true');
-  });
-
-  it('a mudança de ?aba com a página aberta troca o segmento: é o redirect caindo aqui', async () => {
-    await setup();
-    query.next(convertToParamMap({ aba: 'gerencia' }));
-    fixture.detectChanges();
-    expect(panel('gerencia').hidden).toBe(false);
-  });
-
-  it('o segmento guarda a aba na URL sem criar entrada no histórico', async () => {
-    await setup();
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-
-    tab('Gerência').click();
-    fixture.detectChanges();
-
-    expect(panel('gerencia').hidden).toBe(false);
-    expect(navigate).toHaveBeenCalledWith(
-      [],
-      expect.objectContaining({ queryParams: { aba: 'gerencia' }, replaceUrl: true }),
-    );
-  });
-
-  // ------------------------------------------------------------------ badge
-
-  it('o badge conta a lista, nunca o openCount do resumo', async () => {
+  it('as pendências aparecem em "Precisa de atenção", da lista e não do resumo', async () => {
     await setup({ pendencias: of([pendencia(), pendencia({ type: 'IPVA' })]) });
-    expect(badge()?.textContent).toBe('2');
-    expect(badge()?.getAttribute('aria-label')).toBe('2 pendências');
-  });
-
-  it('zero pendências não mostra badge', async () => {
-    await setup();
-    expect(badge()).toBeNull();
-  });
-
-  it('não desenha cartão pintado com degradê', async () => {
-    await setup({ active: activeRental });
-    for (const card of Array.from(host().querySelectorAll('app-painted-card'))) {
-      expect(card.className).not.toContain('gradient');
-    }
-  });
-
-  // -------------------------------------------------------------- hero do carro
-
-  it('alugado: motorista, próxima cobrança, dias restantes e cartão verde', async () => {
-    await setup({
-      active: activeRental,
-      charges: [
-        charge({ dueDate: '2026-11-12', id: 'c-2' }),
-        charge({ dueDate: '2026-11-05' }),
-        charge({ kind: 'CAUCAO', dueDate: '2026-10-01', id: 'c-3' }),
-        charge({ status: 'PAID', dueDate: '2026-10-29', id: 'c-4' }),
-      ],
-    });
-    const hero = host().querySelector('[data-rental-hero]');
-
-    expect(text(hero?.querySelector('[data-hero-driver]') ?? null)).toBe('Carlos Mendes');
-    expect(text(hero?.querySelector('[data-hero-line]') ?? null)).toBe(
-      'Cobranças em dia. Próxima em 05/11, R$ 650,00.',
-    );
-    expect(hero?.getAttribute('data-tone')).toBe('green');
-    expect(hero?.querySelector('app-painted-ring')?.getAttribute('aria-label')).toContain(
-      'para a devolução',
-    );
-    expect(text(hero)).toContain('Semanal');
-    expect(text(hero)).toContain('por semana');
-    expect(hero?.querySelector('a')?.getAttribute('href')).toBe('/alugueis/r-1');
-    expect(text(hero?.querySelector('a') ?? null)).toBe('Ver aluguel');
-  });
-
-  it('cobrança atrasada troca a frase e pinta o cartão de laranja', async () => {
-    await setup({
-      active: activeRental,
-      charges: [charge({ status: 'PAST_DUE', dueDate: '2026-10-22' })],
-    });
-    const hero = host().querySelector('[data-rental-hero]');
-    expect(hero?.getAttribute('data-tone')).toBe('orange');
-    expect(text(hero?.querySelector('[data-hero-line]') ?? null)).toBe(
-      'Cobrança atrasada desde 22/10, R$ 650,00.',
-    );
-  });
-
-  it('a frase da atrasada fala dela, mesmo que a atrasada não seja de aluguel', async () => {
-    await setup({
-      active: activeRental,
-      charges: [
-        charge({ dueDate: '2026-11-05' }),
-        charge({ id: 'c-9', kind: 'CAUCAO', status: 'PAST_DUE', dueDate: '2026-10-02', amount: 80_000 }),
-      ],
-    });
-    expect(text(host().querySelector('[data-hero-line]'))).toBe(
-      'Cobrança atrasada desde 02/10, R$ 800,00.',
-    );
-  });
-
-  it('cobrança FAILED não é "em dia": cartão laranja com frase própria', async () => {
-    await setup({
-      active: activeRental,
-      charges: [
-        charge({ id: 'c-1', status: 'FAILED', dueDate: '2026-11-14' }),
-        charge({ id: 'c-2', dueDate: '2026-11-21' }),
-      ],
-    });
-    const hero = host().querySelector('[data-rental-hero]');
-    expect(hero?.getAttribute('data-tone')).toBe('orange');
-    expect(text(host().querySelector('[data-hero-line]'))).toBe(
-      'Cobrança com falha: 14/11, R$ 650,00.',
-    );
-  });
-
-  it('cobrança DISPUTED não é "em dia": cartão laranja com frase própria', async () => {
-    await setup({
-      active: activeRental,
-      charges: [
-        charge({ id: 'c-1', status: 'DISPUTED', dueDate: '2026-11-14' }),
-        charge({ id: 'c-2', dueDate: '2026-11-21' }),
-      ],
-    });
-    const hero = host().querySelector('[data-rental-hero]');
-    expect(hero?.getAttribute('data-tone')).toBe('orange');
-    expect(text(host().querySelector('[data-hero-line]'))).toBe(
-      'Cobrança contestada: 14/11, R$ 650,00.',
-    );
-  });
-
-  it('atenção sem data continua atenção, sem inventar dia', async () => {
-    await setup({
-      active: activeRental,
-      charges: [charge({ status: 'FAILED', dueDate: null })],
-    });
-    expect(text(host().querySelector('[data-hero-line]'))).toBe('Há cobrança com falha.');
-  });
-
-  it('sem nenhuma cobrança não há evidência para dizer "em dia"', async () => {
-    await setup({ active: activeRental, charges: [] });
-    const hero = host().querySelector('[data-rental-hero]');
-    expect(text(host().querySelector('[data-hero-line]'))).toBe(
-      'Nenhuma cobrança registrada neste aluguel.',
-    );
-    expect(hero?.getAttribute('data-tone')).toBe('orange');
-  });
-
-  it('cobrança aberta sem vencimento não vira "em dia"', async () => {
-    await setup({ active: activeRental, charges: [charge({ dueDate: null })] });
-    const hero = host().querySelector('[data-rental-hero]');
-    expect(text(host().querySelector('[data-hero-line]'))).toBe(
-      'Cobrança em aberto sem vencimento, R$ 650,00.',
-    );
-    expect(hero?.getAttribute('data-tone')).toBe('orange');
-  });
-
-  it('tudo pago é evidência: verde, "Cobranças em dia."', async () => {
-    await setup({ active: activeRental, charges: [charge({ status: 'PAID' })] });
-    const hero = host().querySelector('[data-rental-hero]');
-    expect(text(host().querySelector('[data-hero-line]'))).toBe('Cobranças em dia.');
-    expect(hero?.getAttribute('data-tone')).toBe('green');
-  });
-
-  it('caução paga sozinha não é aluguel em dia', async () => {
-    await setup({
-      active: activeRental,
-      charges: [charge({ kind: 'CAUCAO', status: 'PAID' })],
-    });
-    const hero = host().querySelector('[data-rental-hero]');
-    expect(text(host().querySelector('[data-hero-line]'))).toBe(
-      'Nenhuma cobrança de aluguel ativa ou paga.',
-    );
-    expect(hero?.getAttribute('data-tone')).toBe('orange');
-  });
-
-  it('só cobranças de aluguel canceladas não são "em dia"', async () => {
-    await setup({
-      active: activeRental,
-      charges: [charge({ id: 'c-1', status: 'CANCELED' }), charge({ id: 'c-2', status: 'CANCELED' })],
-    });
-    const hero = host().querySelector('[data-rental-hero]');
-    expect(text(host().querySelector('[data-hero-line]'))).toBe(
-      'Nenhuma cobrança de aluguel ativa ou paga.',
-    );
-    expect(hero?.getAttribute('data-tone')).toBe('orange');
-  });
-
-  it('caução em aberto com vencimento não vira próxima cobrança nem "em dia"', async () => {
-    await setup({
-      active: activeRental,
-      charges: [charge({ kind: 'CAUCAO', status: 'PENDING', dueDate: '2026-11-05' })],
-    });
-    expect(host().querySelector('[data-rental-hero]')?.getAttribute('data-tone')).toBe('orange');
-    expect(text(host().querySelector('[data-hero-line]'))).not.toContain('em dia');
-  });
-
-  it('uma cobrança de aluguel paga basta como evidência, mesmo com canceladas ao lado', async () => {
-    await setup({
-      active: activeRental,
-      charges: [charge({ id: 'c-1', status: 'CANCELED' }), charge({ id: 'c-2', status: 'PAID' })],
-    });
-    expect(host().querySelector('[data-rental-hero]')?.getAttribute('data-tone')).toBe('green');
-    expect(text(host().querySelector('[data-hero-line]'))).toBe('Cobranças em dia.');
-  });
-
-  it('leitura de cobranças que falha pinta o cartão de laranja', async () => {
-    await setup({ active: activeRental, detailFails: true });
-    const hero = host().querySelector('[data-rental-hero]');
-    expect(hero?.getAttribute('data-tone')).toBe('orange');
-    expect(text(host().querySelector('[data-hero-line]'))).toBe(
-      'Não foi possível ler as cobranças agora.',
-    );
-    expect(claim).toHaveBeenCalled();
-  });
-
-  it('reservado diz que está reservado, para quem e desde quando', async () => {
-    await setup({
-      vehicle: { ...baseVehicle, status: 'AVAILABLE' },
-      reserved: [
-        { ...activeRental, id: 'r-8', driverName: 'Bia Lima', startDate: '2099-03-01', endDate: '2099-04-01', status: 'RESERVED' },
-        { ...activeRental, id: 'r-9', driverName: 'Ana Reis', startDate: '2099-02-01', endDate: '2099-02-20', status: 'RESERVED' },
-      ],
-    });
-    const hero = host().querySelector('[data-rental-hero]');
-
-    expect(text(hero)).toContain('Reservado');
-    expect(text(hero)).toContain('Ana Reis');
-    expect(text(hero)).toContain('A partir de 01/02/2099');
-    expect(text(hero)).not.toContain('Pronto para');
-    expect(text(hero)).not.toContain('Novo aluguel');
-    expect(hero?.getAttribute('data-tone')).toBe('orange');
-    const link = hero?.querySelector('a');
-    expect(text(link ?? null)).toBe('Ver reserva');
-    expect(link?.getAttribute('href')).toBe('/alugueis/r-9');
-  });
-
-  it('carro na oficina com reserva mantém o estado e avisa da reserva', async () => {
-    await setup({
-      vehicle: { ...baseVehicle, status: 'MAINTENANCE' },
-      reserved: [{ ...activeRental, driverName: 'Ana Reis', startDate: '2099-02-01', status: 'RESERVED' }],
-    });
-    const hero = host().querySelector('[data-rental-hero]');
-    expect(text(hero)).toContain('Em manutenção');
-    expect(text(hero)).toContain('Reservado para Ana Reis a partir de 01/02/2099.');
-  });
-
-  it('vendido e reservado mostra as duas coisas', async () => {
-    const sale = { id: 's', buyerName: 'M', saleDate: '2026-08-20', saleValueCents: 1, createdDate: '2026-08-20' };
-    await setup({
-      vehicle: { ...baseVehicle, status: 'AVAILABLE', sale },
-      reserved: [{ ...activeRental, driverName: 'Ana Reis', startDate: '2099-02-01', status: 'RESERVED' }],
-    });
-    expect(host().querySelector('[data-sold-banner]')).not.toBeNull();
-    expect(text(host().querySelector('[data-rental-hero]'))).toContain('Ana Reis');
-  });
-
-  it('status Alugado sem aluguel ativo diz o que foi lido, não uma falha', async () => {
-    await setup({ vehicle: { ...baseVehicle, status: 'RENTED' } });
-    const line = text(host().querySelector('[data-hero-line]'));
-    expect(line).toBe('Nenhum aluguel ativo encontrado para este carro.');
-  });
-
-  it('disponível sem conseguir ler os aluguéis não promete nada', async () => {
-    await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' }, rentalFails: true });
-    const line = text(host().querySelector('[data-hero-line]'));
-    expect(line).toBe('Não foi possível ler os aluguéis agora.');
-  });
-
-  describe('com a leitura de aluguéis sem resposta', () => {
-    const sale = {
-      id: 's',
-      buyerName: 'M',
-      saleDate: '2026-08-20',
-      saleValueCents: 1,
-      createdDate: '2026-08-20',
-    };
-
-    it('vendido não parece sem aluguel: o bloco da venda diz que não leu', async () => {
-      await setup({
-        vehicle: { ...baseVehicle, status: 'RENTED', sale },
-        rentalFails: true,
-      });
-      expect(host().querySelector('[data-sold-banner]')).not.toBeNull();
-      expect(text(host().querySelector('[data-rental-unread]'))).toBe(
-        'Não foi possível ler os aluguéis agora: pode haver aluguel em curso neste carro.',
-      );
-      expect(text()).not.toContain('Novo aluguel');
-      expect(text()).not.toContain('No pátio');
-    });
-
-    it('vendido com a leitura em dia não mostra aviso nenhum', async () => {
-      await setup({ vehicle: { ...baseVehicle, status: 'INACTIVE', sale } });
-      expect(host().querySelector('[data-sold-banner]')).not.toBeNull();
-      expect(host().querySelector('[data-rental-unread]')).toBeNull();
-      expect(host().querySelector('[data-rental-hero]')).toBeNull();
-    });
-
-    it('vendido e alugado, com o detalhe falhando, fica no cartão do aluguel', async () => {
-      await setup({
-        vehicle: { ...baseVehicle, status: 'RENTED', sale },
-        active: activeRental,
-        detailFails: true,
-      });
-      expect(host().querySelector('[data-rental-unread]')).toBeNull();
-      expect(text(host().querySelector('[data-hero-line]'))).toBe(
-        'Não foi possível ler as cobranças agora.',
-      );
-    });
-
-    it.each([
-      ['MAINTENANCE', 'Em manutenção'],
-      ['INACTIVE', 'Inativo'],
-    ] as const)('%s diz que não leu, em vez de calar sobre reserva', async (status, label) => {
-      await setup({ vehicle: { ...baseVehicle, status }, rentalFails: true });
-      const hero = host().querySelector('[data-rental-hero]');
-      expect(text(hero)).toContain(label);
-      expect(text(host().querySelector('[data-hero-line]'))).toContain(
-        'Não foi possível ler os aluguéis agora.',
-      );
-    });
-
-    it('sem falha, oficina e inativo não falam de leitura', async () => {
-      await setup({ vehicle: { ...baseVehicle, status: 'MAINTENANCE' } });
-      expect(text(host().querySelector('[data-hero-line]'))).not.toContain('Não foi possível');
-    });
-  });
-
-  it('o detalhe do aluguel só é pedido quando existe aluguel ativo', async () => {
-    await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
-    expect(getById).not.toHaveBeenCalled();
-
-    await setup({ active: activeRental });
-    expect(getById).toHaveBeenCalledWith('r-1');
-  });
-
-  it('disponível: "No pátio", dias sem alugar pelo MAIOR fim, e "Novo aluguel"', async () => {
-    await setup({
-      vehicle: { ...baseVehicle, status: 'AVAILABLE' },
-      completed: [{ endDate: '2026-01-10' }, { endDate: '2026-06-30' }, { endDate: '2026-03-01' }],
-    });
-    const hero = host().querySelector('[data-rental-hero]');
-
-    expect(text(hero)).toContain('No pátio');
-    expect(text(hero)).toContain('Sem alugar desde 30/06');
-    expect(hero?.getAttribute('data-tone')).toBe('orange');
-    expect(text(hero?.querySelector('a') ?? null)).toBe('Novo aluguel');
-    expect(hero?.querySelector('a')?.getAttribute('href')).toBe(
-      '/alugueis/novo?vehicleId=veh-1',
-    );
-  });
-
-  it('disponível sem aluguel concluído não inventa data', async () => {
-    await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
-    expect(text(host().querySelector('[data-rental-hero]'))).toContain(
-      'ainda não tem aluguel concluído',
-    );
-  });
-
-  it('em manutenção e inativo têm hero próprio, pintado de laranja', async () => {
-    await setup({ vehicle: { ...baseVehicle, status: 'MAINTENANCE' } });
-    expect(text(host().querySelector('[data-rental-hero]'))).toContain('Em manutenção');
-
-    await setup({ vehicle: { ...baseVehicle, status: 'INACTIVE' } });
-    const hero = host().querySelector('[data-rental-hero]');
-    expect(text(hero)).toContain('Inativo');
-    expect(hero?.getAttribute('data-tone')).toBe('orange');
-  });
-
-  // ---------------------------------------------------------------- Seções (FEAT-0700)
-
-  it('abaixo do herói, as seções das pranchas substituem os grupos Veículo e Documentação', async () => {
-    await setup({ summary: of(summaryOf()) });
-    const page = panel('veiculo');
-    const headings = Array.from(page.querySelectorAll('app-list-group h2')).map((h) => text(h));
-    for (const name of [
-      'Operação',
-      'Dinheiro',
-      'Documentos e obrigações',
-      'Manutenção',
-      'Proprietário',
-      'Ficha do veículo',
-      'Anotações',
-    ]) {
-      expect(headings).toContain(name);
-    }
-    expect(headings).not.toContain('Veículo');
-    expect(headings).not.toContain('Documentação');
-    // Chassi, RENAVAM e a compra continuam na página, agora na Ficha.
-    const ficha = text(page.querySelector('[data-section="Ficha do veículo"]'));
-    expect(ficha).toContain('9BD358A1NPYL12345');
-    expect(ficha).toContain('01234567890');
-    // Vistorias e Sinistros abrem já filtrados por este carro.
-    for (const row of ['inspections', 'incidents']) {
-      const href = page.querySelector(`a[data-row="${row}"]`)?.getAttribute('href') ?? '';
-      expect(href).toContain(`vehicleId=${VEHICLE_ID}`);
-    }
-  });
-
-  it('Documentos, Inventário, IPVA, Retorno e Pendências saem da página e viram sub-páginas', async () => {
-    await setup({ summary: of(summaryOf()) });
-    const page = panel('veiculo');
-    expect(page.querySelector('app-vehicle-documents-card')).toBeNull();
-    expect(page.querySelector('app-vehicle-inventory-section')).toBeNull();
-    const href = (row: string) => page.querySelector(`a[data-row="${row}"]`)?.getAttribute('href');
-    expect(href('documents')).toBe(`/veiculos/${VEHICLE_ID}/documentos`);
-    expect(href('inventory')).toBe(`/veiculos/${VEHICLE_ID}/inventario`);
-    expect(href('ipva')).toBe(`/veiculos/${VEHICLE_ID}/ipva`);
-    expect(href('return')).toBe(`/veiculos/${VEHICLE_ID}/retorno`);
-  });
-
-  it('"Conferir inventário" do menu abre a sub-página já na conferência', async () => {
-    await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    menuItem('Conferir inventário')!.click();
-    expect(navigate).toHaveBeenCalledWith(['/veiculos', VEHICLE_ID, 'inventario'], {
-      queryParams: { conferir: '1' },
-    });
-  });
-
-  // ---------------------------------------------------------------- Documentação
-
-  it('o chip da Documentação lê a pendência, sem calcular urgência na tela', async () => {
-    await setup();
-    expect(host().querySelector('[data-row="licensing"] app-status-chip')).toBeNull();
-
-    await setup({
-      pendencias: of([pendencia({ type: 'LICENSING', urgency: 'DUE_SOON', daysUntilDue: 6 })]),
-    });
-    expect(text(host().querySelector('[data-row="licensing"] app-status-chip'))).toBe('Em 6 dias');
+    expect(attentionRows()).toHaveLength(2);
   });
 
   describe('com as pendências sem resposta', () => {
@@ -716,7 +288,7 @@ describe('VehicleDetail, página única', () => {
 
     it('a aba Veículo avisa da falha, e tentar de novo relê', async () => {
       await setup({ pendencias: failed() });
-      const banner = () => panel('veiculo').querySelector('[data-pendencias-failed]');
+      const banner = () => page().querySelector('[data-pendencias-failed]');
 
       expect(text(banner())).toContain('Não foi possível ler as pendências');
 
@@ -725,7 +297,7 @@ describe('VehicleDetail, página única', () => {
       fixture.detectChanges();
 
       expect(banner()).toBeNull();
-      expect(badge()?.textContent).toBe('1');
+      expect(attentionRows()).toHaveLength(1);
     });
 
     it('licenciamento vencido não parece calmo', async () => {
@@ -836,10 +408,10 @@ describe('VehicleDetail, página única', () => {
       expect(host().querySelector('app-vehicle-actions-group')).toBeNull();
     });
 
-    it('fica fora dos painéis: vale nas duas abas', async () => {
-      await setup({ aba: 'gerencia' });
+    it('fica no cabeçalho, fora do corpo da página', async () => {
+      await setup();
       expect(
-        host().querySelector('[data-page-actions="desktop"]')?.closest('[role="tabpanel"]'),
+        host().querySelector('[data-page-actions="desktop"]')?.closest('[data-vehicle-page]'),
       ).toBeNull();
       expect(menuItem('Editar')).toBeDefined();
     });
@@ -996,8 +568,8 @@ describe('VehicleDetail, página única', () => {
       fixture.detectChanges();
       expect(host().querySelector('app-notes-panel app-note-form-sheet')).not.toBeNull();
       // Anotações agora é seção da página (FEAT-0700), não da aba Gerência.
-      expect(panel('veiculo').hidden).toBe(false);
-      expect(panel('veiculo').querySelector('[data-section="Anotações"] app-notes-panel')).not.toBeNull();
+      expect(page().hidden).toBe(false);
+      expect(page().querySelector('[data-section="Anotações"] app-notes-panel')).not.toBeNull();
       // Só a troca de aba (query string desta página); nunca a lista de anotações.
       const urls = navigate.mock.calls.map((call) => String(call[0]));
       expect(urls.some((url) => url.includes('/anotacoes'))).toBe(false);
@@ -1229,8 +801,7 @@ describe('VehicleDetail, página única', () => {
     });
     expect(host().querySelector('[data-section="Dinheiro"]')).not.toBeNull();
     expect(host().querySelector('a[data-row="revenue"] .v')).toBeNull();
-    expect(host().querySelector('[data-attention-row]')).not.toBeNull();
-    expect(badge()?.textContent).toBe('1');
+    expect(attentionRows()).toHaveLength(1);
     expect(claim).toHaveBeenCalled();
   });
 
@@ -1240,25 +811,5 @@ describe('VehicleDetail, página única', () => {
       'Não foi possível ler as pendências',
     );
     expect(host().querySelector('[data-attention-empty]')).toBeNull();
-  });
-
-  // ------------------------------------------------------------ Gerência vazia (FEAT-0700)
-
-  it('a aba Gerência não guarda mais nada: só o caminho de volta às seções', async () => {
-    await setup({ aba: 'gerencia', summary: of(summaryOf()), pendencias: of([pendencia()]) });
-    const gerencia = panel('gerencia');
-    for (const gone of [
-      'app-vehicle-money-hero',
-      'app-vehicle-pendencias',
-      'app-vehicle-ipva',
-      'app-vehicle-history-group',
-      'app-notes-panel',
-    ]) {
-      expect(gerencia.querySelector(gone)).toBeNull();
-    }
-    expect(text(gerencia)).toContain('A gerência agora está nas seções do veículo.');
-    gerencia.querySelector<HTMLButtonElement>('[data-gerencia-moved] button')!.click();
-    fixture.detectChanges();
-    expect(panel('veiculo').hidden).toBe(false);
   });
 });

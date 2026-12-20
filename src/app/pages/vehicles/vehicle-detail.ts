@@ -17,10 +17,6 @@ import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dial
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { NgTemplateOutlet } from '@angular/common';
 import { PaintedCard } from '../../components/core/painted-card/painted-card';
-import {
-  SegmentedTabs,
-  SegmentedTabsOption,
-} from '../../components/core/segmented-tabs/segmented-tabs';
 import { VehicleActionsMenu } from './components/vehicle-actions-menu/vehicle-actions-menu';
 import { NotesPanel } from '../../components/notes/notes-panel';
 import { VehicleRentalHero } from './components/vehicle-rental-hero/vehicle-rental-hero';
@@ -61,7 +57,6 @@ import { formatPlate } from '../../utils/display-format';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-next-step';
 
-import { VehicleTab, tabFromQuery } from './vehicle-detail-query';
 import { VehicleTitle } from './components/vehicle-title/vehicle-title';
 import { VehicleDetailSkeleton } from './components/vehicle-detail-skeleton/vehicle-detail-skeleton';
 
@@ -78,7 +73,6 @@ export { ipvaYearFromQuery } from './vehicle-detail-query';
     NgTemplateOutlet,
     AlertBanner,
     PaintedCard,
-    SegmentedTabs,
     VehicleActionsMenu,
     VehicleHeroCard,
     VehicleTitle,
@@ -117,7 +111,6 @@ export class VehicleDetail implements OnInit {
   protected readonly deleteOpen = signal(false);
   protected readonly deleting = signal(false);
 
-  protected readonly tab = signal<VehicleTab>('veiculo');
 
   // Cada leitura carrega sozinha: se uma falha, as outras continuam na tela. A página só
   // LÊ daqui para baixo; quem resolve pendência ou cobrança é a tela de destino.
@@ -138,20 +131,6 @@ export class VehicleDetail implements OnInit {
 
   /** Com o carro aberto, o `h1` mora no herói (VdCel); o cabeçalho só fala enquanto carrega ou falha. */
   protected readonly pageTitle = computed(() => (this.vehicle() ? '' : 'Veículo'));
-
-  /** O número do segmento é o tamanho da lista, nunca o `openCount` do resumo. */
-  protected readonly tabOptions = computed<readonly SegmentedTabsOption<VehicleTab>[]>(() => {
-    const count = this.pendencias().length;
-    return [
-      { value: 'veiculo', label: 'Veículo' },
-      {
-        value: 'gerencia',
-        label: 'Gerência',
-        count,
-        countLabel: count === 1 ? '1 pendência' : `${count} pendências`,
-      },
-    ];
-  });
 
   protected readonly hero = computed<VehicleHero | null>(() => {
     const v = this.vehicle();
@@ -244,26 +223,12 @@ export class VehicleDetail implements OnInit {
   }
 
   ngOnInit(): void {
-    // O redirecionamento de `:id/gerencia` pode cair nesta mesma página, já aberta.
-    this.route.queryParamMap
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((params) => this.tab.set(tabFromQuery(params.get('aba'))));
-
     const id = this.route.snapshot.paramMap.get('id');
     if (!id) return;
     this.load(id);
     this.loadSummary(id);
     this.loadPendencias(id);
     this.loadRental(id);
-  }
-
-  protected selectTab(tab: VehicleTab): void {
-    this.tab.set(tab);
-    void this.router.navigate([], {
-      queryParams: { aba: tab === 'gerencia' ? 'gerencia' : null },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
   }
 
   /** Sem o resumo as seções ficam, só sem os números: a falha não derruba a página. */

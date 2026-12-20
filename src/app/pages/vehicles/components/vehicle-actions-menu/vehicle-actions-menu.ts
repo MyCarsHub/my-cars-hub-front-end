@@ -172,7 +172,7 @@ const ITEM =
         role="menuitem"
         data-menu="fines-lookup"
         [class]="item"
-        [routerLink]="['/veiculos', vehicleId(), 'gerencia', 'multas']"
+        [routerLink]="['/veiculos', vehicleId(), 'multas']"
       >
         <span class="text-fg">{{ finesLabel() }}</span>
       </a>
