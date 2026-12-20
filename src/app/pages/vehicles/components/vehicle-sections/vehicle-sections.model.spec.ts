@@ -163,6 +163,26 @@ describe('vehicleSections (VdCel/VdDesk, 19/12)', () => {
     expect(r?.query).toEqual({ abrir: 'financiamento' });
   });
 
+  it('o caminho do financiamento não some enquanto o resumo carrega ou falha', () => {
+    const r = vehicleSections(input({ summary: null })).flatMap((x) => x.rows);
+    expect(r.find((x) => x.key === 'financing')?.link).toEqual([
+      '/veiculos',
+      'veh-1',
+      'gerencia',
+      'financiamentos',
+    ]);
+  });
+
+  it('financiado e vendido mantém o caminho do financiamento', () => {
+    const r = vehicleSections(input({ vehicle: { ...vehicle, sale }, sold: true }));
+    expect(r.flatMap((x) => x.rows).find((x) => x.key === 'financing')?.link).toEqual([
+      '/veiculos',
+      'veh-1',
+      'gerencia',
+      'financiamentos',
+    ]);
+  });
+
   it('vendido: nada leva à edição travada', () => {
     const sold = { ...vehicle, sale };
     const s = vehicleSections(

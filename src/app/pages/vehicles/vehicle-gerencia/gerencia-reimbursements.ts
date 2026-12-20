@@ -21,6 +21,7 @@ import { OwnerReimbursementsService } from '../../../services/owner-reimbursemen
 import { VehiclesService } from '../../../services/vehicles.service';
 import { Reimbursement } from '../../../types/owner-period.types';
 import { Vehicle } from '../../../types/vehicle.types';
+import { formatVehicleLabel } from '../../../utils/display-format';
 
 /**
  * Reembolsos ao proprietário de um carro (pedágio na tag do dono, combustível…): lista,
@@ -41,7 +42,7 @@ import { Vehicle } from '../../../types/vehicle.types';
   ],
   template: `
     <app-default-page-layout title="Reembolsos ao proprietário" [description]="description()">
-      <app-back-link pageBack placement="top" [link]="['/veiculos', vehicleId]" label="Voltar ao veículo" />
+      <app-back-link pageBack placement="top" [link]="['/veiculos', vehicleId]" [label]="backLabel()" />
 
       @if (vehicle()?.ownerId) {
         <div pageActions>
@@ -140,6 +141,11 @@ export class GerenciaReimbursements implements OnInit {
   protected readonly deleting = signal<ReimbursementItem | null>(null);
   protected readonly busy = signal(false);
 
+  /** A volta leva o nome do carro, como as outras sub-páginas (VdMultas, 19/12). */
+  protected readonly backLabel = computed(() => {
+    const v = this.vehicle();
+    return v ? formatVehicleLabel(v.brand, v.model) : 'Veículo';
+  });
   protected readonly description = computed(() => {
     const v = this.vehicle();
     if (!v) return '';

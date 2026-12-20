@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
+import { VehicleBackLink } from '../components/vehicle-back-link/vehicle-back-link';
 import { map } from 'rxjs';
 import { InsurancesList } from '../../insurances/insurances-list';
 
@@ -10,31 +11,10 @@ import { InsurancesList } from '../../insurances/insurances-list';
 @Component({
   selector: 'app-gerencia-insurances',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, InsurancesList],
+  imports: [VehicleBackLink, InsurancesList],
   template: `
-    <div class="mb-3">
-      <a
-        [routerLink]="['/veiculos', vehicleId()]"
-        [queryParams]="{ aba: 'gerencia' }"
-        class="inline-flex items-center gap-1 text-sm text-fg-subtle hover:text-fg-body font-medium"
-      >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <polyline points="15 18 9 12 15 6" />
-        </svg>
-        Voltar à gerência
-      </a>
-    </div>
+    <!-- A volta leva o nome do carro (VdMultas, 19/12), como as outras sub-páginas. -->
+    <app-vehicle-back-link [vehicleId]="vehicleId()" />
     @if (vehicleId(); as id) {
       <app-insurances-list [vehicleIdPrefilter]="id" />
     }
