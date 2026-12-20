@@ -71,7 +71,7 @@ const CAMERA =
           data-vehicle-no-photo
           data-photo-upload
           class="press flex h-[150px] w-full flex-col items-center justify-center gap-2 rounded-xl
-                 border-[1.5px] border-dashed border-fg-subtle text-fg cursor-pointer
+                 bg-surface-sunken text-fg cursor-pointer
                  focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500
                  disabled:cursor-default disabled:opacity-60"
           aria-label="Adicionar foto do veículo"

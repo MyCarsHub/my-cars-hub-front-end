@@ -83,7 +83,7 @@ describe('sub-páginas da gerência: a volta leva o nome do carro', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     const back = el.querySelector('app-back-link a');
-    expect(back?.textContent?.replace(/\s+/g, ' ').trim()).toContain('Fiat Argo');
+    expect(back?.textContent?.replace(/\s+/g, ' ').trim()).toContain('Fiat Argo · ABC-1D23');
     expect(back?.getAttribute('href')).toBe('/veiculos/v1');
     expect(el.textContent).not.toContain('Voltar à gerência');
     expect(el.textContent).not.toContain('Voltar ao veículo');

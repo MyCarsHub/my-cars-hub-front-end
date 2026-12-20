@@ -210,16 +210,6 @@ describe('VehicleFines (sub-página Multas)', () => {
     );
   });
 
-  it('o menu de 3 pontos registra uma multa já neste carro', async () => {
-    await setup(() => of(page([fine()])));
-    host().querySelector<HTMLButtonElement>('[data-fines-actions] button')!.click();
-    fixture.detectChanges();
-    const register = Array.from(host().querySelectorAll('a[role="menuitem"]')).find(
-      (a) => text(a) === 'Registrar multa',
-    );
-    expect(register?.getAttribute('href')).toBe('/multas/novo?vehicleId=veh-1');
-  });
-
   it('a linha mostra o nome do motorista, como na lista de Multas', async () => {
     await setup(() => of(page([fine({ driverId: 'd-1' })])));
     expect(text(host().querySelector('a[data-fine="f-1"]'))).toContain('Ana Souza · vence 10/01');

@@ -13,7 +13,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { EMPTY, Subject, catchError, forkJoin, map, switchMap } from 'rxjs';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
-import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
 import { ListChevron, ListRow } from '../../../components/core/list-group/list-group';
 import { MonthGroup } from '../../../components/core/month-group/month-group';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
@@ -52,7 +51,6 @@ export const VEHICLE_FINES_PAGE = 100;
   imports: [
     RouterLink,
     AlertBanner,
-    ActionsMenu,
     ListRow,
     ListChevron,
     MonthGroup,
@@ -63,25 +61,6 @@ export const VEHICLE_FINES_PAGE = 100;
   ],
   host: { class: 'flex flex-col gap-4 min-w-0' },
   template: `
-    <!-- Ações das multas no menu de 3 pontos (VdMultas): registrar e a lista completa. -->
-    <div class="flex justify-end -mb-2" data-fines-actions>
-      <app-actions-menu label="Ações das multas">
-        <a
-          role="menuitem"
-          routerLink="/multas/novo"
-          [queryParams]="{ vehicleId: vehicleId() }"
-          class="flex items-center px-4 py-3 text-sm text-fg-soft hover:bg-canvas min-h-11"
-          >Registrar multa</a
-        >
-        <a
-          role="menuitem"
-          [routerLink]="['/veiculos', vehicleId(), 'multas', 'lista']"
-          class="flex items-center px-4 py-3 text-sm text-fg-soft hover:bg-canvas min-h-11"
-          >Lista completa, com busca e filtros</a
-        >
-      </app-actions-menu>
-    </div>
-
     <app-vehicle-fine-lookup-card
       [vehicleId]="vehicleId()"
       [plate]="plate()"

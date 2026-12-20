@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { ListGroup, ListRow } from '../../../../components/core/list-group/list-group';
 import { AlertBanner } from '../../../../components/alert-banner/alert-banner';
 import { StatusChip } from '../../../../components/core/status-chip/status-chip';
 import { VehiclePendencia } from '../../../../types/vehicle-pendencia.types';
@@ -38,68 +39,57 @@ function rowValue(p: VehiclePendencia): string | null {
 @Component({
   selector: 'app-vehicle-attention',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertBanner, RouterLink, StatusChip],
+  imports: [AlertBanner, ListGroup, ListRow, RouterLink, StatusChip],
   host: { class: 'block min-w-0' },
   template: `
-    <div class="flex items-end justify-between gap-3 px-1.5 pb-2">
-      <h2 id="vehicle-attention" class="text-sm font-semibold text-fg-muted">Precisa de atenção</h2>
+    <app-list-group heading="Precisa de atenção" headingId="vehicle-attention" flushTop>
       @if (more() > 0) {
         <a
+          groupNote
           data-attention-all
-          class="press inline-flex min-h-11 items-end text-sm font-semibold text-primary-700 dark:text-primary-300"
+          class="press inline-flex min-h-11 items-end px-1.5 pb-2 text-sm font-semibold text-primary-700 dark:text-primary-300"
           [routerLink]="['/veiculos', vehicleId(), 'pendencias']"
           >Ver tudo · {{ total() }}</a
         >
       }
-    </div>
-    @if (error()) {
-      <div class="rounded-2xl bg-surface p-3" data-pendencias-failed>
-        <app-alert-banner variant="error">
-          Não foi possível ler as pendências deste carro.
-          <button
-            type="button"
-            (click)="retry.emit()"
-            class="ml-2 min-h-11 cursor-pointer font-semibold underline"
-          >
-            Tentar novamente
-          </button>
-        </app-alert-banner>
-      </div>
-    } @else if (!loaded()) {
-      <div
-        class="h-36 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none"
-        role="status"
-        aria-label="Carregando o que precisa de atenção"
-      ></div>
-    } @else {
-      <ul
-        class="m-0 flex list-none flex-col rounded-2xl bg-surface p-0 py-1"
-        aria-labelledby="vehicle-attention"
-      >
-        @for (row of rows(); track row.id) {
-          <li>
-            <a
-              data-attention-row
-              class="press flex min-h-12 items-center gap-3 px-4 py-1.5 text-fg no-underline"
-              [routerLink]="row.route"
+      @if (error()) {
+        <div class="p-3" data-pendencias-failed>
+          <app-alert-banner variant="error">
+            Não foi possível ler as pendências deste carro.
+            <button
+              type="button"
+              (click)="retry.emit()"
+              class="ml-2 min-h-11 cursor-pointer font-semibold underline"
             >
-              <b class="min-w-0 flex-1 truncate text-base font-semibold">{{ row.title }}</b>
-              <app-status-chip size="sm" [tone]="row.chip.tone">{{
-                row.chip.label
-              }}</app-status-chip>
-              @if (row.value) {
-                <span class="flex-none text-sm font-semibold tabular-nums">{{ row.value }}</span>
-              }
-            </a>
-          </li>
+              Tentar novamente
+            </button>
+          </app-alert-banner>
+        </div>
+      } @else if (!loaded()) {
+        <div
+          class="h-36 bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none"
+          role="status"
+          aria-label="Carregando o que precisa de atenção"
+        ></div>
+      } @else {
+        @for (row of rows(); track row.id) {
+          <a appListRow data-attention-row [routerLink]="row.route">
+            <span class="t"
+              ><b class="truncate">{{ row.title }}</b></span
+            >
+            <app-status-chip size="sm" [tone]="row.chip.tone">{{ row.chip.label }}</app-status-chip>
+            @if (row.value) {
+              <span class="v tabular-nums">{{ row.value }}</span>
+            }
+          </a>
         } @empty {
-          <li class="flex min-h-12 items-center gap-3 px-4 py-1.5" data-attention-empty>
-            <b class="min-w-0 flex-1 text-base font-semibold">Nada a resolver</b>
+          <div appListRow data-attention-empty>
+            <span class="t"><b>Nada a resolver</b></span>
             <app-status-chip size="sm" tone="green">Em dia</app-status-chip>
-          </li>
+          </div>
         }
-      </ul>
-    }
+      }
+    </app-list-group>
   `,
 })
 export class VehicleAttention {

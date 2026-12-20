@@ -132,10 +132,11 @@ describe('VehicleSubpage', () => {
   beforeEach(() => TestBed.resetTestingModule());
   afterEach(() => vi.restoreAllMocks());
 
-  it('a volta tem o nome do carro e leva à página dele; o título é o da sub-página', async () => {
+  it('a volta tem o carro e a placa e leva à página dele; título e linha de onde a página sai', async () => {
     await setup({ kind: 'documentos' });
-    const back = host().querySelector('a[data-back]');
-    expect(text(back)).toBe('Fiat Argo');
+    const back = host().querySelector('[data-back] a');
+    expect(text(back)).toContain('Fiat Argo · RTA-4B21');
+    expect(text(host())).toContain('Fiat Argo · Documentos e obrigações');
     expect(back?.getAttribute('href')).toBe('/veiculos/veh-1');
     expect(text(host().querySelector('h1'))).toBe('Documentos');
     expect(host().querySelector('app-vehicle-documents-card')).not.toBeNull();
@@ -196,8 +197,9 @@ describe('VehicleSubpage', () => {
       vehicle: of({ ...vehicle, brand: 'FIAT', model: 'FIAT ARGO' } as Vehicle),
     });
     const section = fixture.debugElement.query(By.directive(VehicleInventorySection));
-    const name = text(host().querySelector('a[data-back]'));
-    expect(section.componentInstance.vehicleLabel().startsWith(`${name} · `)).toBe(true);
+    // A volta e a tarefa dizem o carro do mesmo jeito: "Fiat Argo · RTA-4B21".
+    const back = text(host().querySelector('[data-back] a'));
+    expect(back).toContain(section.componentInstance.vehicleLabel());
   });
 
   it('Retorno do carro lê o resumo e mostra o cartão do dinheiro', async () => {
@@ -230,6 +232,23 @@ describe('VehicleSubpage', () => {
     fixture.detectChanges();
     expect(host().querySelector('[data-subpage-error]')).toBeNull();
     expect(host().querySelector('app-vehicle-documents-card')).not.toBeNull();
+  });
+
+  it('Multas: o menu de 3 pontos mora na linha da volta e registra uma multa neste carro', async () => {
+    await setup({ kind: 'multas' });
+    const row = host().querySelector('[data-back]')?.parentElement;
+    const menu = row?.querySelector<HTMLElement>('[data-subpage-actions]');
+    expect(menu).not.toBeNull();
+    // 360px: a volta encolhe e corta com reticências, numa linha só, ao lado do menu.
+    const back = row?.querySelector<HTMLElement>('app-back-link[data-back]');
+    expect(back?.className).toContain('min-w-0');
+    expect(back?.querySelector('a span.truncate')?.textContent).toContain('Fiat Argo · RTA-4B21');
+    menu!.querySelector<HTMLButtonElement>('button')!.click();
+    fixture.detectChanges();
+    const register = Array.from(host().querySelectorAll('a[role="menuitem"]')).find(
+      (a) => text(a) === 'Registrar multa',
+    );
+    expect(register?.getAttribute('href')).toBe('/multas/novo?vehicleId=veh-1');
   });
 
   it('Multas (VdMultas): título e a lista do carro com o cartão da busca', async () => {

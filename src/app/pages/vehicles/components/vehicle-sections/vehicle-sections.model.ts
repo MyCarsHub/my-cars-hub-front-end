@@ -47,6 +47,11 @@ export interface SectionsInput {
   /** O cartão pintado que a página já monta; `null` enquanto lê os aluguéis. */
   readonly hero: VehicleHero | null;
   readonly sold: boolean;
+  /**
+   * O carro tem CRLV anexado? `null` enquanto não se sabe (só é lido para o carro novo):
+   * "Envie o CRLV" só aparece quando a falta foi lida, nunca por palpite.
+   */
+  readonly hasCrlv?: boolean | null;
 }
 
 const pendenciaOf = (items: readonly VehiclePendencia[], type: VehiclePendencia['type']) =>
@@ -333,14 +338,49 @@ function proprietario({ vehicle: v, sold }: SectionsInput): VehicleSection {
   };
 }
 
+/**
+ * Carro novo (VdEstados, "Carro novo, sem nada ainda"): nada contratado nem recebido. Reserva
+ * e aluguel em curso já contam no contratado, então não entram aqui. Sem o resumo, não se sabe.
+ */
+export function isNewVehicle({ summary, sold }: SectionsInput): boolean {
+  const f = summary?.finance;
+  if (!f || sold) return false;
+  return f.totalRentalRevenueCents === 0 && f.totalRentalReceivedCents === 0;
+}
+
+/** O que um carro novo resolve primeiro sobe para "Comece por aqui"; o CRLV só se faltar. */
+function comecePorAqui({ vehicle: v, summary, sold, hasCrlv }: SectionsInput): VehicleSection {
+  const crlv =
+    hasCrlv === false
+      ? [row('documents', 'document', 'Documentos', 'Envie o CRLV', subpage(v, 'documentos'))]
+      : [];
+  return {
+    name: 'Comece por aqui',
+    rows: [
+      ...crlv,
+      retorno(v, summary, sold),
+      row('rentals', 'clock', 'Histórico de aluguéis', 'Nenhum aluguel ainda', ['/alugueis'], {
+        query: { vehicleId: v.id },
+      }),
+    ],
+  };
+}
+
 /** As seções abaixo do herói, na ordem das pranchas. Só lê o que a página já carregou. */
 export function vehicleSections(input: SectionsInput): readonly VehicleSection[] {
-  return [
+  const sections = [
     operacao(input),
     dinheiro(input),
     documentos(input),
     manutencao(input),
     proprietario(input),
+  ];
+  if (!isNewVehicle(input)) return sections;
+  const start = comecePorAqui(input);
+  const moved = start.rows.map((r) => r.key);
+  return [
+    start,
+    ...sections.map((s) => ({ ...s, rows: s.rows.filter((r) => !moved.includes(r.key)) })),
   ];
 }
 

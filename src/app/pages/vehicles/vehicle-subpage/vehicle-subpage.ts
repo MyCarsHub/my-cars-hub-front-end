@@ -17,7 +17,8 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
-import { VehicleLabelPipe } from '../../../pipes/vehicle-label.pipe';
+import { BackLink } from '../../../components/core/back-link/back-link';
+import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { VehiclesService } from '../../../services/vehicles.service';
 import type { GerenciaSummary } from '../../../types/gerencia-summary.types';
@@ -46,6 +47,16 @@ export const SUBPAGE_TITLE: Record<VehicleSubpageKind, string> = {
   multas: 'Multas',
 };
 
+/** A seção da página do carro de onde a sub-página sai (VdMultas: "Onix · Documentos e obrigações"). */
+export const SUBPAGE_SECTION: Record<VehicleSubpageKind, string> = {
+  inventario: 'Operação',
+  documentos: 'Documentos e obrigações',
+  ipva: 'Documentos e obrigações',
+  multas: 'Documentos e obrigações',
+  retorno: 'Dinheiro',
+  pendencias: 'Precisa de atenção',
+};
+
 /** A rota diz qual sub-página é (`data.subpage`); fora da lista, Pendências. */
 export function subpageKind(value: unknown): VehicleSubpageKind {
   return typeof value === 'string' && value in SUBPAGE_TITLE
@@ -65,7 +76,8 @@ export function subpageKind(value: unknown): VehicleSubpageKind {
     RouterLink,
     AlertBanner,
     DefaultPageLayout,
-    VehicleLabelPipe,
+    BackLink,
+    ActionsMenu,
     VehicleInventorySection,
     VehicleIpva,
     VehicleMoneyHero,
@@ -74,34 +86,34 @@ export function subpageKind(value: unknown): VehicleSubpageKind {
     VehicleDocumentsCard,
   ],
   template: `
-    <app-default-page-layout [title]="title">
-      <a
-        pageBack
-        data-back
-        [routerLink]="['/veiculos', id]"
-        class="-ml-1 inline-flex items-center gap-1.5 min-h-11 px-1 rounded-lg text-sm font-semibold
-               text-fg-muted hover:text-fg transition-colors focus:outline-none
-               focus-visible:ring-2 focus-visible:ring-primary-400"
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <polyline points="15 18 9 12 15 6" />
-        </svg>
-        @if (vehicle(); as v) {
-          {{ v.brand | vehicleLabel: v.model }}
-        } @else {
-          Veículo
+    <app-default-page-layout [title]="title" [description]="description()">
+      <!-- A volta leva o carro e a placa (VdMultas); as ações da sub-página dividem a linha. -->
+      <div pageBack class="flex items-center justify-between gap-3">
+        <app-back-link
+          class="min-w-0"
+          placement="none"
+          data-back
+          [link]="['/veiculos', id]"
+          [label]="backLabel()"
+        />
+        @if (kind === 'multas') {
+          <app-actions-menu label="Ações das multas" data-subpage-actions>
+            <a
+              role="menuitem"
+              routerLink="/multas/novo"
+              [queryParams]="{ vehicleId: id }"
+              class="flex items-center px-4 py-3 text-sm text-fg-soft hover:bg-canvas min-h-11"
+              >Registrar multa</a
+            >
+            <a
+              role="menuitem"
+              [routerLink]="['/veiculos', id, 'multas', 'lista']"
+              class="flex items-center px-4 py-3 text-sm text-fg-soft hover:bg-canvas min-h-11"
+              >Lista completa, com busca e filtros</a
+            >
+          </app-actions-menu>
         }
-      </a>
+      </div>
 
       @if (error(); as message) {
         <app-alert-banner variant="error" data-subpage-error>
@@ -190,6 +202,15 @@ export class VehicleSubpage implements OnInit {
 
   protected readonly sold = computed(() => this.vehicle()?.sale != null);
   protected readonly lockReason = computed(() => soldLockReason(this.vehicle()?.sale ?? null));
+  /** "Fiat Argo · RTA-4B21": o carro e a placa, como na prancha. */
+  protected readonly backLabel = computed(() => {
+    const v = this.vehicle();
+    return v ? `${formatVehicleLabel(v.brand, v.model)} · ${formatPlate(v.plate)}` : 'Veículo';
+  });
+  protected readonly description = computed(() => {
+    const v = this.vehicle();
+    return v ? `${formatVehicleLabel(v.brand, v.model)} · ${SUBPAGE_SECTION[this.kind]}` : '';
+  });
   protected readonly plate = computed(() => formatPlate(this.vehicle()?.plate));
   protected readonly label = computed(() => {
     const v = this.vehicle();

@@ -77,7 +77,8 @@ interface Options {
 
 let fixture: ComponentFixture<VehicleSubpage>;
 const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
-const text = (el: Element | null = host()): string => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+const text = (el: Element | null = host()): string =>
+  (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const row = (type: VehiclePendenciaType) =>
   host().querySelector<HTMLAnchorElement>(`a[appListRow][data-pendencia="${type}"]`)!;
 
@@ -385,6 +386,13 @@ describe('Retorno do carro (o cartão que saiu da Gerência)', () => {
     expect(hero).toContain('Falta o valor da quitação');
     expect(hero).not.toContain('Falta a entrada');
     expect(hero).not.toContain('Financiamento incompleto');
+  });
+
+  it('o vazio do cartão pintado não tem linha divisória: separa com espaço', async () => {
+    await setup({ summary: of(summaryOf({ purchasePriceMissing: true, financed: false })) });
+    const empty = host().querySelector('[data-money-empty]');
+    expect(empty).not.toBeNull();
+    expect(empty?.getAttribute('class')).not.toMatch(/border/);
   });
 });
 

@@ -83,6 +83,49 @@ describe('vehicleSections (VdCel/VdDesk, 19/12)', () => {
   const rowOf = (sections: readonly VehicleSection[], key: string): SectionRow | undefined =>
     sections.flatMap((s) => s.rows).find((r) => r.key === key);
 
+  it('carro novo (VdEstados): "Comece por aqui" com Documentos, Retorno e Histórico, sem repetir', () => {
+    const fresh = summary({
+      totalRentalRevenueCents: 0,
+      totalRentalReceivedCents: 0,
+      purchasePriceMissing: true,
+      financed: false,
+    });
+    const s = vehicleSections(input({ summary: fresh, hasCrlv: false }));
+    expect(s.map((x) => x.name)[0]).toBe('Comece por aqui');
+    const start = section(s, 'Comece por aqui').rows;
+    expect(start.map((r) => [r.key, r.sub])).toEqual([
+      ['documents', 'Envie o CRLV'],
+      ['return', 'Informe o valor de compra'],
+      ['rentals', 'Nenhum aluguel ainda'],
+    ]);
+    expect(start[1].value).toBe('Informar');
+    const rest = s.slice(1).flatMap((x) => x.rows.map((r) => r.key));
+    for (const key of ['documents', 'return', 'rentals']) expect(rest).not.toContain(key);
+  });
+
+  it('carro novo com CRLV anexado (ou sem saber): sem "Envie o CRLV"; Documentos fica na seção dele', () => {
+    const fresh = summary({ totalRentalRevenueCents: 0, totalRentalReceivedCents: 0 });
+    for (const hasCrlv of [true, null]) {
+      const s = vehicleSections(input({ summary: fresh, hasCrlv }));
+      const start = section(s, 'Comece por aqui').rows.map((r) => r.key);
+      expect(start).toEqual(['return', 'rentals']);
+      expect(section(s, 'Documentos e obrigações').rows.map((r) => r.key)).toContain('documents');
+    }
+  });
+
+  it('carro com aluguel, vendido ou sem resumo não mostra "Comece por aqui"', () => {
+    expect(vehicleSections(input()).map((x) => x.name)).not.toContain('Comece por aqui');
+    const fresh = summary({ totalRentalRevenueCents: 0, totalRentalReceivedCents: 0 });
+    expect(vehicleSections(input({ summary: null })).map((x) => x.name)).not.toContain(
+      'Comece por aqui',
+    );
+    expect(
+      vehicleSections(input({ summary: fresh, sold: true, vehicle: { ...vehicle, sale } })).map(
+        (x) => x.name,
+      ),
+    ).not.toContain('Comece por aqui');
+  });
+
   it('as cinco seções, na ordem das pranchas', () => {
     expect(vehicleSections(input()).map((s) => s.name)).toEqual([
       'Operação',

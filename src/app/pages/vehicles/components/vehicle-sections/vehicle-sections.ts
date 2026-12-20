@@ -1,5 +1,17 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { RouterLink } from '@angular/router';
 import { KvList } from '../../../../components/core/kv-list/kv-list';
 import { ListChevron, ListGroup, ListRow } from '../../../../components/core/list-group/list-group';
@@ -8,8 +20,13 @@ import type { GerenciaSummary } from '../../../../types/gerencia-summary.types';
 import type { Vehicle } from '../../../../types/vehicle.types';
 import type { VehiclePendencia } from '../../../../types/vehicle-pendencia.types';
 import type { VehicleHero } from '../../vehicle-page.model';
+import { ApiErrorService } from '../../../../services/api-error.service';
+import { VehiclesService } from '../../../../services/vehicles.service';
 import { VehicleIcon } from '../vehicle-icon/vehicle-icon';
-import { vehicleFicha, vehicleSections } from './vehicle-sections.model';
+import { isNewVehicle, vehicleFicha, vehicleSections } from './vehicle-sections.model';
+
+/** VdDesk: à esquerda o começo, a operação e o dinheiro; o resto à direita. */
+const LEFT_COLUMN = ['Comece por aqui', 'Operação', 'Dinheiro'];
 
 /**
  * As seções abaixo do herói (VdCel e VdDesk, 19/12): Operação, Dinheiro, Documentos e
@@ -111,6 +128,39 @@ export class VehicleSections {
   readonly hero = input<VehicleHero | null>(null);
   readonly sold = input(false);
 
+  private readonly vehicles = inject(VehiclesService);
+  private readonly apiErrors = inject(ApiErrorService);
+  private readonly destroyRef = inject(DestroyRef);
+  /** Só o carro novo pergunta pelos anexos: é ele que pode mostrar "Envie o CRLV". */
+  private readonly hasCrlv = signal<boolean | null>(null);
+  private crlvRead: Subscription | null = null;
+
+  constructor() {
+    effect(() => {
+      const fresh = isNewVehicle({
+        vehicle: this.vehicle(),
+        summary: this.summary(),
+        pendencias: [],
+        hero: null,
+        sold: this.sold(),
+      });
+      const id = this.vehicle().id;
+      untracked(() => (fresh ? this.readCrlv(id) : this.hasCrlv.set(null)));
+    });
+  }
+
+  private readCrlv(vehicleId: string): void {
+    this.crlvRead?.unsubscribe();
+    this.crlvRead = this.vehicles
+      .listDocuments(vehicleId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (docs) => this.hasCrlv.set(docs.some((d) => d.kind === 'CRLV')),
+        // Sem a lista, não se sabe: a linha não aparece (nunca pede um CRLV que já existe).
+        error: (err: unknown) => this.apiErrors.claim(err),
+      });
+  }
+
   private readonly sections = computed(() =>
     vehicleSections({
       vehicle: this.vehicle(),
@@ -118,14 +168,16 @@ export class VehicleSections {
       pendencias: this.pendencias(),
       hero: this.hero(),
       sold: this.sold(),
+      hasCrlv: this.hasCrlv(),
     }),
   );
 
   /** VdDesk: Operação e Dinheiro à esquerda; Documentos, Manutenção e Proprietário à direita. */
-  protected readonly columns = computed(() => [
-    this.sections().slice(0, 2),
-    this.sections().slice(2),
-  ]);
+  protected readonly columns = computed(() => {
+    const left = this.sections().filter((s) => LEFT_COLUMN.includes(s.name));
+    const right = this.sections().filter((s) => !LEFT_COLUMN.includes(s.name));
+    return [left, right];
+  });
   protected readonly ficha = computed(() =>
     vehicleFicha(this.vehicle(), this.summary(), this.sold()),
   );

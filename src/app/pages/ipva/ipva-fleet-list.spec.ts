@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ipvaSplitPreview } from '../vehicles/components/vehicle-ipva/ipva-split';
-import { ipvaYearFromQuery } from '../vehicles/vehicle-detail';
+import { ipvaYearFromQuery } from '../vehicles/vehicle-detail-query';
 import type { IpvaFleetRow } from '../../types/fleet-finance.types';
 import { ipvaYearOptions, plateLabel, ptDate, ptDayMonth, toViewRow } from './ipva-fleet-list';
 

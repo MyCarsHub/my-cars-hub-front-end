@@ -779,7 +779,9 @@ describe('VehicleDetail, página única', () => {
       expect(desktop.closest('header')).not.toBeNull();
       expect(desktop.className).toContain('hidden lg:flex');
       expect(mobile.className).toContain('lg:hidden');
-      expect(mobile.parentElement?.querySelector('[data-back]')).not.toBeNull();
+      // A volta é o app-back-link compartilhado, não um link feito à mão.
+      const back = mobile.parentElement?.querySelector('app-back-link[data-back] a');
+      expect(back?.getAttribute('href')).toBe('/veiculos');
       const labels = (where: 'desktop' | 'mobile') =>
         menuItems(where).map((b) => text(b.querySelector('span')));
       const expected = [

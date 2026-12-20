@@ -21,7 +21,7 @@ import { OwnerReimbursementsService } from '../../../services/owner-reimbursemen
 import { VehiclesService } from '../../../services/vehicles.service';
 import { Reimbursement } from '../../../types/owner-period.types';
 import { Vehicle } from '../../../types/vehicle.types';
-import { formatVehicleLabel } from '../../../utils/display-format';
+import { formatPlate, formatVehicleLabel } from '../../../utils/display-format';
 
 /**
  * Reembolsos ao proprietário de um carro (pedágio na tag do dono, combustível…): lista,
@@ -67,7 +67,7 @@ import { formatVehicleLabel } from '../../../utils/display-format';
             <button type="button" (click)="load()" class="ml-2 underline font-semibold min-h-11 cursor-pointer">Tentar novamente</button>
           </app-alert-banner>
         } @else if (loading()) {
-          <div class="h-64 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse" aria-hidden="true"></div>
+          <div class="h-64 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none" aria-hidden="true"></div>
           <span class="sr-only" role="status">Carregando os reembolsos</span>
         } @else if (!vehicle()?.ownerId) {
           <div class="rounded-2xl bg-surface px-6 py-10 flex flex-col items-center text-center gap-3 enter-up" data-no-owner>
@@ -141,10 +141,10 @@ export class GerenciaReimbursements implements OnInit {
   protected readonly deleting = signal<ReimbursementItem | null>(null);
   protected readonly busy = signal(false);
 
-  /** A volta leva o nome do carro, como as outras sub-páginas (VdMultas, 19/12). */
+  /** A volta leva o carro e a placa, como as outras sub-páginas (VdMultas, 19/12). */
   protected readonly backLabel = computed(() => {
     const v = this.vehicle();
-    return v ? formatVehicleLabel(v.brand, v.model) : 'Veículo';
+    return v ? `${formatVehicleLabel(v.brand, v.model)} · ${formatPlate(v.plate)}` : 'Veículo';
   });
   protected readonly description = computed(() => {
     const v = this.vehicle();

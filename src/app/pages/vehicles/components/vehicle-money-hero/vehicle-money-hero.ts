@@ -83,7 +83,7 @@ import { VehicleIcon } from '../vehicle-icon/vehicle-icon';
       }
 
       @if (h.empty; as empty) {
-        <div class="border-t border-white/25 pt-3 flex flex-col gap-0.5" data-money-empty>
+        <div class="pt-3 flex flex-col gap-0.5" data-money-empty>
           <b class="text-sm font-semibold">{{ empty.title }}</b>
           <span class="text-xs text-white/85 leading-snug">{{ empty.line }}</span>
         </div>

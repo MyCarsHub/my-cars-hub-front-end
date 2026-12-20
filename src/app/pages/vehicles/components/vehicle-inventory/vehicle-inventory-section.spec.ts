@@ -395,4 +395,11 @@ describe('VehicleInventorySection', () => {
       expect((fixture.nativeElement as HTMLElement).textContent).toContain('Macaco');
     });
   });
+
+  it('título, resumo e botões usam a escala de tipos', () => {
+    const { host } = mount();
+    for (const sel of ['#vehicle-inventory-title', '[data-inventory-summary]', '[data-inventory-last]', '[data-inventory-edit]']) {
+      expect(host.querySelector(sel)?.getAttribute('class') ?? '', sel).not.toMatch(/text-\[\d/);
+    }
+  });
 });

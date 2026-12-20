@@ -14,10 +14,10 @@ import { Subscription } from 'rxjs';
 import { BackLink } from '../../../../components/core/back-link/back-link';
 import { ApiErrorService } from '../../../../services/api-error.service';
 import { VehiclesService } from '../../../../services/vehicles.service';
-import { formatVehicleLabel } from '../../../../utils/display-format';
+import { formatPlate, formatVehicleLabel } from '../../../../utils/display-format';
 
 /**
- * A volta das sub-páginas do carro (VdMultas, 19/12): leva o nome do carro, não "Voltar à
+ * A volta das sub-páginas do carro (VdMultas, 19/12): leva o carro e a placa, não "Voltar à
  * gerência". Lê o carro sozinho; sem resposta, diz "Veículo" e continua levando à página dele.
  */
 @Component({
@@ -61,7 +61,8 @@ export class VehicleBackLink {
       .getOne(id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (v) => this.name.set(formatVehicleLabel(v.brand, v.model)),
+        next: (v) =>
+          this.name.set(`${formatVehicleLabel(v.brand, v.model)} · ${formatPlate(v.plate)}`),
         // O nome é enfeite da volta: sem ele, "Veículo" leva ao mesmo lugar.
         error: (err: unknown) => this.apiErrors.claim(err),
       });
