@@ -27,9 +27,11 @@ describe('VehicleBackLink', () => {
     return { link };
   }
 
-  it('o nome do carro, levando à página dele', () => {
-    const { link } = render(() => of({ brand: 'Fiat', model: 'Argo' } as Vehicle));
-    expect(link.textContent).toContain('Fiat Argo');
+  it('o carro e a placa, levando à página dele', () => {
+    const { link } = render(() =>
+      of({ brand: 'Fiat', model: 'Argo', plate: 'ABC1D23' } as Vehicle),
+    );
+    expect(link.textContent).toContain('Fiat Argo · ABC-1D23');
     expect(link.getAttribute('href')).toBe('/veiculos/veh-1');
   });
 

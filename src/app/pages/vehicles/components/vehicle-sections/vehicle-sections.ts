@@ -11,6 +11,9 @@ import type { VehicleHero } from '../../vehicle-page.model';
 import { VehicleIcon } from '../vehicle-icon/vehicle-icon';
 import { vehicleFicha, vehicleSections } from './vehicle-sections.model';
 
+/** VdDesk: à esquerda o começo, a operação e o dinheiro; o resto à direita. */
+const LEFT_COLUMN = ['Comece por aqui', 'Operação', 'Dinheiro'];
+
 /**
  * As seções abaixo do herói (VdCel e VdDesk, 19/12): Operação, Dinheiro, Documentos e
  * obrigações, Manutenção, Proprietário, depois Ficha do veículo e Anotações. Cada linha leva
@@ -122,10 +125,11 @@ export class VehicleSections {
   );
 
   /** VdDesk: Operação e Dinheiro à esquerda; Documentos, Manutenção e Proprietário à direita. */
-  protected readonly columns = computed(() => [
-    this.sections().slice(0, 2),
-    this.sections().slice(2),
-  ]);
+  protected readonly columns = computed(() => {
+    const left = this.sections().filter((s) => LEFT_COLUMN.includes(s.name));
+    const right = this.sections().filter((s) => !LEFT_COLUMN.includes(s.name));
+    return [left, right];
+  });
   protected readonly ficha = computed(() =>
     vehicleFicha(this.vehicle(), this.summary(), this.sold()),
   );

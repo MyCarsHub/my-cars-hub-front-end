@@ -2,19 +2,7 @@
      computador no cabeçalho, ao lado do menu (VdDesk). -->
 <app-default-page-layout [title]="pageTitle()">
   <div pageBack class="flex items-center justify-between gap-3">
-    <a
-      routerLink="/veiculos"
-      data-back
-      class="-ml-1 inline-flex items-center gap-1.5 min-h-[44px] px-1 rounded-lg text-sm font-semibold
-             text-fg-muted hover:text-fg transition-colors focus:outline-none
-             focus-visible:ring-2 focus-visible:ring-primary-400"
-    >
-      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <polyline points="15 18 9 12 15 6" />
-      </svg>
-      Veículos
-    </a>
+    <app-back-link placement="none" data-back link="/veiculos" label="Veículos" />
     <!-- Celular (VdCel): o menu de 3 pontos divide a linha com a volta. -->
     @if (vehicle()) {
       <div class="lg:hidden" data-page-actions="mobile">

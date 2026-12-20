@@ -36,7 +36,7 @@ import {
   template: `
     <app-list-group heading="Pendências">
       @if (rows().length) {
-        <span groupNote data-pendencias-note class="whitespace-nowrap pt-[22px] pb-2 px-1.5 text-[13px] font-semibold text-fg-muted">
+        <span groupNote data-pendencias-note class="whitespace-nowrap pt-[22px] pb-2 px-1.5 text-sm font-semibold text-fg-muted">
           @if (lateNote(); as late) {
             <b class="font-semibold text-primary-700 dark:text-primary-300">{{ late }}</b>,
           }
@@ -68,7 +68,7 @@ import {
             @for (r of rows(); track r.id) {
               <tr
                 [attr.data-pendencia]="r.type"
-                class="border-t border-edge first:border-t-0 hover:bg-surface-muted transition-colors"
+                class="hover:bg-surface-muted transition-colors"
               >
                 <td [class]="td">
                   <span class="flex items-center gap-3">
@@ -77,7 +77,7 @@ import {
                     </span>
                     <span class="min-w-0">
                       <b class="block font-semibold text-fg">{{ r.title }}</b>
-                      <small class="block text-[13px] text-fg-muted">{{ r.description }}</small>
+                      <small class="block text-sm text-fg-muted">{{ r.description }}</small>
                     </span>
                   </span>
                 </td>
@@ -148,9 +148,9 @@ export class VehiclePendencias {
   readonly items = input.required<readonly VehiclePendencia[]>();
 
   protected readonly th =
-    'text-left text-[12.5px] font-semibold text-fg-muted px-3 min-[1440px]:px-4 pt-3.5 pb-2.5 border-b border-edge';
+    'text-left text-xs font-semibold text-fg-muted px-3 min-[1440px]:px-4 pt-3.5 pb-2.5';
   protected readonly td =
-    'px-3 min-[1440px]:px-4 py-2.5 text-[14.5px] text-fg-body align-middle';
+    'px-3 min-[1440px]:px-4 py-2.5 text-sm text-fg-body align-middle';
 
   protected readonly lateNote = computed(() => overdueLabel(this.items()));
 

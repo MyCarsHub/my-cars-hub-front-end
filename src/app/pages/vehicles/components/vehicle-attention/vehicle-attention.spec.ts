@@ -112,4 +112,15 @@ describe('VehicleAttention', () => {
     expect(root.querySelector('[role="status"]')).not.toBeNull();
     expect(root.querySelector('[data-attention-empty]')).toBeNull();
   });
+
+  it('é um app-list-group com appListRow, como as outras listas da página', () => {
+    const { root, rows } = render((h) => h.items.set([pendencia('a'), pendencia('b')]));
+    const group = root.querySelector('app-list-group');
+    expect(group?.querySelector('h2')?.textContent).toContain('Precisa de atenção');
+    expect(rows()).toHaveLength(2);
+    for (const row of rows()) {
+      expect(row.closest('app-list-group')).toBe(group);
+      expect(row.hasAttribute('appListRow')).toBe(true);
+    }
+  });
 });

@@ -14,6 +14,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, Subscription, forkJoin } from 'rxjs';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
+import { BackLink } from '../../components/core/back-link/back-link';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { NgTemplateOutlet } from '@angular/common';
 import { PaintedCard } from '../../components/core/painted-card/painted-card';
@@ -60,8 +61,6 @@ import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-
 import { VehicleTitle } from './components/vehicle-title/vehicle-title';
 import { VehicleDetailSkeleton } from './components/vehicle-detail-skeleton/vehicle-detail-skeleton';
 
-export { ipvaYearFromQuery } from './vehicle-detail-query';
-
 @Component({
   selector: 'app-vehicle-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -70,6 +69,7 @@ export { ipvaYearFromQuery } from './vehicle-detail-query';
     RouterLink,
     DefaultPageLayout,
     ConfirmDialog,
+    BackLink,
     NgTemplateOutlet,
     AlertBanner,
     PaintedCard,

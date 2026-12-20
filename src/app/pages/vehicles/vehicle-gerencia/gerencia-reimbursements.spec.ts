@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { NEVER, Observable, of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorService } from '../../../services/api-error.service';
@@ -27,7 +27,7 @@ const rb = (id: string, amountCents: number): Reimbursement => ({
   settled: false,
 });
 
-function setup(list: Reimbursement[]) {
+function setup(list: Reimbursement[], read: Observable<Reimbursement[]> = of(list)) {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     imports: [GerenciaReimbursements],
@@ -40,7 +40,7 @@ function setup(list: Reimbursement[]) {
         provide: VehiclesService,
         useValue: { getOne: () => of({ id: 'v1', plate: 'ABC1D23', brand: 'Fiat', model: 'Argo', ownerId: 'o1' }) },
       },
-      { provide: OwnerReimbursementsService, useValue: { list: () => of(list) } },
+      { provide: OwnerReimbursementsService, useValue: { list: () => read } },
       { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
     ],
   });
@@ -61,5 +61,11 @@ describe('GerenciaReimbursements', () => {
 
   it('um reembolso no singular', () => {
     expect(text(setup([rb('a', 1240)]).querySelector('[data-rb-total]'))).toBe('1 reembolso');
+  });
+
+  it('o esqueleto de carregamento para com movimento reduzido', () => {
+    const el = setup([], NEVER);
+    const pulse = el.querySelector('.animate-pulse');
+    expect(pulse?.getAttribute('class')).toContain('motion-reduce:animate-none');
   });
 });

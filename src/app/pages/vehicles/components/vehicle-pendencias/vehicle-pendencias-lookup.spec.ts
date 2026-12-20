@@ -77,4 +77,13 @@ describe('VehiclePendencias — multa achada na busca', () => {
     const href = render([renavam]).querySelector('a[data-pendencia="MISSING_RENAVAM"]')?.getAttribute('href');
     expect(href).toBe('/veiculos');
   });
+
+  it('sem linhas entre as pendências e só a escala de tipos (padrão do dono)', () => {
+    const el = render([fine(), fine({ id: 'p-2', type: 'IPVA' })]);
+    // Só o que este bloco desenha: o título do grupo é do app-list-group compartilhado.
+    const own = Array.from(el.querySelectorAll('[data-pendencias-note], table tr, th, td, small'));
+    const classes = own.map((e) => e.getAttribute('class') ?? '');
+    expect(classes.filter((c) => /\bborder-[tb]\b/.test(c))).toEqual([]);
+    expect(classes.filter((c) => /text-\[\d/.test(c))).toEqual([]);
+  });
 });

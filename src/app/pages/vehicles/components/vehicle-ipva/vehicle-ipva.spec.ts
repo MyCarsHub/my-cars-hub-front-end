@@ -246,6 +246,15 @@ describe('VehicleIpva', () => {
     expect(text(el().querySelector('[data-ipva-empty]'))).toContain(`Sem IPVA cadastrado para ${YEAR}`);
   });
 
+  it('a nota do grupo e o ladrilho da parcela usam a escala de tipos', async () => {
+    await render([yearOf([inst(1, 20_000, false)])]);
+    // Só o que este bloco desenha: título do grupo e pílulas de ano são componentes compartilhados.
+    const own = Array.from(el().querySelectorAll('[groupNote], .tile'));
+    expect(own.length).toBeGreaterThan(0);
+    const classes = own.map((e) => e.getAttribute('class') ?? '');
+    expect(classes.filter((c) => /text-\[13px\]/.test(c))).toEqual([]);
+  });
+
   it('sem ?ipva= (sem focusYear) a seção abre no ano corrente', async () => {
     await render([]);
     const pill = el().querySelector(`[data-testid="ipva-year-${YEAR}"]`);

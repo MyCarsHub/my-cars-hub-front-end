@@ -171,11 +171,13 @@ describe('VehicleHeroCard', () => {
     expect(upload()).toBeNull();
   });
 
-  it('sem foto: a área vira "Adicionar foto", com nome acessível e marcação tracejada', () => {
+  it('sem foto: a área vira "Adicionar foto", com nome acessível e a marcação do campo de foto', () => {
     const { upload } = render();
     expect(upload()?.textContent).toContain('Adicionar foto');
     expect(upload()?.getAttribute('aria-label')).toBe('Adicionar foto do veículo');
-    expect(upload()?.className).toContain('border-dashed');
+    // A mesma marcação do app-vehicle-photo-field: superfície rebaixada, sem borda.
+    expect(upload()?.className).toContain('bg-surface-sunken');
+    expect(upload()?.className).not.toMatch(/\bborder/);
     expect(upload()?.textContent).toContain('Toque para enviar ou arraste a imagem');
     expect(upload()?.textContent).toContain('JPG, PNG ou WebP');
   });
