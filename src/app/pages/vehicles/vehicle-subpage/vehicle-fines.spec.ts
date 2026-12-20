@@ -2,19 +2,20 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
-import { NEVER, Observable, of, throwError } from 'rxjs';
+import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { FineLookupService } from '../../../services/fine-lookup.service';
 import { FinesService } from '../../../services/fines.service';
 import { SessionService } from '../../../services/session.service';
 import { VehiclesService } from '../../../services/vehicles.service';
+import { DriverService } from '../../../services/driver.service';
 import type { FineFilters, FineListItem } from '../../../types/fine.types';
 import type { GerenciaSummary } from '../../../types/gerencia-summary.types';
 import type { PagedResponse } from '../../../types/paged.types';
 import { lookupUsage, vehicleStatus } from '../../fines/lookup/fine-lookup.testing';
 import { VEHICLE_FINES_PAGE, VehicleFines } from './vehicle-fines';
-import { filterOptions, finesByMonth, vehicleFineRow } from './vehicle-fines.model';
+import { filterOptions, finesByMonth } from './vehicle-fines.model';
 
 const fine = (over: Partial<FineListItem> = {}): FineListItem => ({
   id: 'f-1',
@@ -42,15 +43,16 @@ describe('vehicle-fines.model (VdMultas)', () => {
     expect(filterOptions(counts).map((o) => o.count)).toEqual([8, 2, 1, 5]);
   });
 
-  it('a linha formata o valor do servidor e lê o chip da regra da lista de Multas', () => {
-    const row = vehicleFineRow(fine(), '2026-12-20');
+  it('a linha é a da lista de Multas: motorista e vencimento, valor do servidor, mesmo chip', () => {
+    const names = new Map([['d-1', 'ANA SOUZA']]);
+    const [month] = finesByMonth([fine({ driverId: 'd-1' })], names, '2026-12-20');
+    const row = month.items[0];
+    expect(row.meta).toBe('Ana Souza · vence 10/01');
     expect(row.amount).toContain('293,47');
-    expect(row.when).toBe('Infração em 14/12');
-    expect(row.due).toBe('Vence 10/01');
     expect(row.status.label).toBe('Em aberto');
-    expect(vehicleFineRow(fine({ dueDate: '2026-12-01' }), '2026-12-20').status.label).toBe(
-      'Vencida',
-    );
+    const late = finesByMonth([fine({ dueDate: '2026-12-01' })], new Map(), '2026-12-20');
+    expect(late[0].items[0].status.label).toBe('Vencida');
+    expect(late[0].items[0].meta).toBe('Sem motorista · vence 01/12');
   });
 
   it('agrupa por mês da infração e conta, sem somar dinheiro na tela', () => {
@@ -60,6 +62,7 @@ describe('vehicle-fines.model (VdMultas)', () => {
         fine({ id: 'b', infractionDate: '2026-12-02T08:00:00' }),
         fine({ id: 'c', infractionDate: '2026-11-07T08:00:00' }),
       ],
+      new Map(),
       '2026-12-20',
     );
     expect(months.map((m) => [m.month, m.note, m.items.length])).toEqual([
@@ -96,6 +99,13 @@ describe('VehicleFines (sub-página Multas)', () => {
         provideNoopAnimations(),
         provideRouter([]),
         { provide: FinesService, useValue: { query } },
+        {
+          provide: DriverService,
+          useValue: {
+            list: () =>
+              of({ content: [{ id: 'd-1', name: 'ANA SOUZA' }], page: 0, size: 1, total: 1 }),
+          },
+        },
         {
           provide: VehiclesService,
           useValue: {
@@ -202,6 +212,30 @@ describe('VehicleFines (sub-página Multas)', () => {
       (a) => text(a) === 'Registrar multa',
     );
     expect(register?.getAttribute('href')).toBe('/multas/novo?vehicleId=veh-1');
+  });
+
+  it('a linha mostra o nome do motorista, como na lista de Multas', async () => {
+    await setup(() => of(page([fine({ driverId: 'd-1' })])));
+    expect(text(host().querySelector('a[data-fine="f-1"]'))).toContain('Ana Souza · vence 10/01');
+  });
+
+  it('resposta velha nunca chega por último: trocar de chip cancela a leitura anterior', async () => {
+    const first = new Subject<PagedResponse<FineListItem>>();
+    const second = new Subject<PagedResponse<FineListItem>>();
+    const reads = [first, second];
+    await setup(() => reads.shift() ?? NEVER);
+    const chips = Array.from(
+      host().querySelectorAll<HTMLButtonElement>('app-filter-chip-group button'),
+    );
+    chips[3].click();
+    fixture.detectChanges();
+
+    second.next(page([fine({ id: 'paga', status: 'PAID' })]));
+    first.next(page([fine({ id: 'velha' })]));
+    fixture.detectChanges();
+
+    expect(host().querySelector('a[data-fine="paga"]')).not.toBeNull();
+    expect(host().querySelector('a[data-fine="velha"]')).toBeNull();
   });
 
   it('falha ao ler a lista mostra o erro e tentar de novo relê', async () => {

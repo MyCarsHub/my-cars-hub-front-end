@@ -11,7 +11,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
-import { Subscription, forkJoin, map } from 'rxjs';
+import { EMPTY, Subject, catchError, forkJoin, map, switchMap } from 'rxjs';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
 import { ListChevron, ListRow } from '../../../components/core/list-group/list-group';
@@ -22,10 +22,12 @@ import { KpiCard } from '../../../components/kpi-card/kpi-card';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { FinesService } from '../../../services/fines.service';
 import { VehiclesService } from '../../../services/vehicles.service';
+import { DriverService } from '../../../services/driver.service';
 import type { FineListItem } from '../../../types/fine.types';
 import type { GerenciaFinesChunk } from '../../../types/gerencia-summary.types';
 import { brlFromCents } from '../../../utils/fine-display';
 import { todayIso } from '../../fines/fine-row';
+import { fineDriverId } from '../../fines/responsibility/fine-responsibility';
 import { VehicleFineLookupCard } from '../../fines/lookup/vehicle-fine-lookup-card';
 import {
   VEHICLE_FINES_FILTERS,
@@ -127,12 +129,16 @@ export const VEHICLE_FINES_PAGE = 100;
     } @else if (months(); as list) {
       @for (m of list; track m.month) {
         <app-month-group [month]="m.month" [note]="m.note">
-          @for (r of m.items; track r.id) {
-            <a appListRow [routerLink]="['/multas', r.id]" [attr.data-fine]="r.id">
+          @for (r of m.items; track r.fine.id) {
+            <a
+              appListRow
+              [routerLink]="['/multas', r.fine.id]"
+              [attr.data-fine]="r.fine.id"
+              [attr.aria-label]="r.ariaLabel"
+            >
               <span class="t">
-                <b>{{ r.title }}</b>
-                <small>{{ r.when }}</small>
-                <small>{{ r.due }}</small>
+                <b>{{ r.fine.description }}</b>
+                <small>{{ r.meta }}</small>
               </span>
               <span class="flex flex-none flex-col items-end gap-1.5">
                 <span class="text-base font-semibold tabular-nums">{{ r.amount }}</span>
@@ -167,6 +173,7 @@ export const VEHICLE_FINES_PAGE = 100;
 export class VehicleFines implements OnInit {
   private readonly fines = inject(FinesService);
   private readonly vehicles = inject(VehiclesService);
+  private readonly drivers = inject(DriverService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -179,12 +186,16 @@ export class VehicleFines implements OnInit {
   private readonly counts = signal<VehicleFinesCounts | null>(null);
   private readonly open = signal<GerenciaFinesChunk | null>(null);
   protected readonly error = signal<string | null>(null);
-  private listSub: Subscription | null = null;
+  private readonly driverNames = signal<ReadonlyMap<string, string>>(new Map());
+  private driversRequested = false;
+  /** Cada pedido novo cancela o anterior: resposta velha nunca chega por último. */
+  private readonly listReads = new Subject<VehicleFinesFilter>();
+  private readonly numberReads = new Subject<string>();
 
   protected readonly options = computed(() => filterOptions(this.counts()));
   protected readonly months = computed(() => {
     const list = this.items();
-    return list ? finesByMonth(list, todayIso()) : null;
+    return list ? finesByMonth(list, this.driverNames(), todayIso()) : null;
   });
   protected readonly truncated = computed(() => (this.items()?.length ?? 0) < this.total());
   protected readonly openAmount = computed(() => {
@@ -203,6 +214,65 @@ export class VehicleFines implements OnInit {
     this.filter() === 'ALL' ? 'Nenhuma multa neste carro.' : 'Nenhuma multa nesta situação.',
   );
 
+  constructor() {
+    this.listReads
+      .pipe(
+        // A falha fica dentro do pedido: o fluxo segue vivo para o "Tentar novamente".
+        switchMap((f) =>
+          this.fines
+            .query({
+              vehicleId: this.vehicleId(),
+              status: f === 'ALL' ? undefined : f,
+              sort: 'infraction_date_desc',
+              size: VEHICLE_FINES_PAGE,
+            })
+            .pipe(
+              catchError((err: HttpErrorResponse) => {
+                this.error.set(
+                  this.apiErrors.messageFor(err, 'Não foi possível carregar as multas.'),
+                );
+                return EMPTY;
+              }),
+            ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((page) => {
+        this.items.set(page.content ?? []);
+        this.total.set(page.total ?? 0);
+        this.loadDriverNames();
+      });
+
+    // As contagens dos chips são o `total` do servidor por situação: o resumo de multas
+    // (`GET /fines/summary`) não filtra por carro e o resumo do carro só traz as em aberto.
+    this.numberReads
+      .pipe(
+        switchMap((vehicleId) =>
+          forkJoin({
+            counts: forkJoin(
+              VEHICLE_FINES_FILTERS.map((f) =>
+                this.fines
+                  .query({ vehicleId, status: f === 'ALL' ? undefined : f, size: 1 })
+                  .pipe(map((page) => [f, page.total] as const)),
+              ),
+            ),
+            summary: this.vehicles.getGerenciaSummary(vehicleId),
+          }).pipe(
+            // Sem os números os cartões ficam no esqueleto; a lista segue.
+            catchError((err: HttpErrorResponse) => {
+              this.apiErrors.claim(err);
+              return EMPTY;
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(({ counts, summary }) => {
+        this.counts.set(Object.fromEntries(counts) as VehicleFinesCounts);
+        this.open.set(summary.fines);
+      });
+  }
+
   ngOnInit(): void {
     this.reload();
   }
@@ -217,47 +287,26 @@ export class VehicleFines implements OnInit {
   protected reload(): void {
     this.error.set(null);
     this.loadList();
-    const vehicleId = this.vehicleId();
-    forkJoin(
-      VEHICLE_FINES_FILTERS.map((f) =>
-        this.fines
-          .query({ vehicleId, status: f === 'ALL' ? undefined : f, size: 1 })
-          .pipe(map((page) => [f, page.total] as const)),
-      ),
-    )
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (pairs) => this.counts.set(Object.fromEntries(pairs) as VehicleFinesCounts),
-        error: (err: HttpErrorResponse) => this.apiErrors.claim(err),
-      });
-    this.vehicles
-      .getGerenciaSummary(vehicleId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (s) => this.open.set(s.fines),
-        error: (err: HttpErrorResponse) => this.apiErrors.claim(err),
-      });
+    this.numberReads.next(this.vehicleId());
   }
 
   private loadList(): void {
-    const f = this.filter();
     this.items.set(null);
-    this.listSub?.unsubscribe();
-    this.listSub = this.fines
-      .query({
-        vehicleId: this.vehicleId(),
-        status: f === 'ALL' ? undefined : f,
-        sort: 'infraction_date_desc',
-        size: VEHICLE_FINES_PAGE,
-      })
+    this.listReads.next(this.filter());
+  }
+
+  /** Os nomes, como na lista de Multas: uma leitura só, e só se alguma multa tem motorista. */
+  private loadDriverNames(): void {
+    if (this.driversRequested || !(this.items() ?? []).some((f) => fineDriverId(f))) return;
+    this.driversRequested = true;
+    this.drivers
+      .list({ size: 500, sort: 'name_asc' })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => {
-          this.items.set(page.content ?? []);
-          this.total.set(page.total ?? 0);
-        },
-        error: (err: HttpErrorResponse) =>
-          this.error.set(this.apiErrors.messageFor(err, 'Não foi possível carregar as multas.')),
+        next: (res) =>
+          this.driverNames.set(new Map((res.content ?? []).map((d) => [d.id, d.name]))),
+        // Sem os nomes a linha diz "Sem motorista": não trava nada.
+        error: () => (this.driversRequested = false),
       });
   }
 }

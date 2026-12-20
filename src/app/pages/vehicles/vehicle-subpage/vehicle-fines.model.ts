@@ -1,9 +1,8 @@
 import type { FilterChipOption } from '../../../components/filter-chip-group/filter-chip-group';
 import { groupByMonth, MonthBucket } from '../../../components/core/month-group/month-group';
-import type { StatusChipTone } from '../../../components/core/status-chip/status-chip';
 import type { FineListItem, FineStatus } from '../../../types/fine.types';
-import { brlFromCents } from '../../../utils/fine-display';
-import { fineRowStatus, shortDate } from '../../fines/fine-row';
+import { FineRowView, fineRowView } from '../../fines/fine-row';
+import { fineDriverId } from '../../fines/responsibility/fine-responsibility';
 
 /** Os chips da prancha VdMultas: Todas, Em aberto, Em recurso, Pagas. */
 export type VehicleFinesFilter = 'ALL' | Extract<FineStatus, 'PENDING' | 'CONTESTED' | 'PAID'>;
@@ -35,38 +34,27 @@ export function filterOptions(
   }));
 }
 
-/** Uma linha da lista do carro: o que a prancha mostra, já formatado. */
-export interface VehicleFineRow {
-  readonly id: string;
-  readonly title: string;
-  readonly when: string;
-  readonly due: string;
-  readonly amount: string;
-  readonly status: { readonly label: string; readonly tone: StatusChipTone };
-}
-
-export function vehicleFineRow(fine: FineListItem, today: string): VehicleFineRow {
-  return {
-    id: fine.id,
-    title: fine.description,
-    when: `Infração em ${shortDate(fine.infractionDate)}`,
-    due: fine.dueDate ? `Vence ${shortDate(fine.dueDate)}` : 'Sem vencimento',
-    amount: brlFromCents(fine.amountCents),
-    status: fineRowStatus(fine, today),
-  };
-}
-
 /**
  * As multas do carro por mês da infração. O canto do mês diz quantas são: a soma em reais
  * seria conta feita na tela, e o dinheiro só é formatado aqui, nunca somado.
  */
 export function finesByMonth(
   fines: readonly FineListItem[],
+  driverNames: ReadonlyMap<string, string>,
   today: string,
-): (MonthBucket<VehicleFineRow> & { readonly note: string })[] {
+): (MonthBucket<FineRowView> & { readonly note: string })[] {
   return groupByMonth(fines, (f) => f.infractionDate).map((bucket) => ({
     month: bucket.month,
-    items: bucket.items.map((f) => vehicleFineRow(f, today)),
+    // A mesma linha da lista de Multas: o motorista vem do aluguel na data, senão da multa.
+    items: bucket.items.map((f) => {
+      const driverId = fineDriverId(f);
+      return fineRowView(
+        f,
+        undefined,
+        driverId ? (driverNames.get(driverId) ?? null) : null,
+        today,
+      );
+    }),
     note: bucket.items.length === 1 ? '1 multa' : `${bucket.items.length} multas`,
   }));
 }
