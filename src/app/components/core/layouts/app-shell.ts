@@ -140,7 +140,12 @@ const PAST_DUE_SNOOZE_MS = 24 * 60 * 60 * 1000;
             </div>
           </header>
         }
-        <div #mainScroller class="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip" data-main-scroller>
+        <!--
+          \`relative\`: o que a página posiciona com \`absolute\` (até um rádio \`sr-only\`) rola com o
+          conteúdo. Sem ele, o bloco de referência é o <main>, que corta e não rola: focar esse
+          campo empurra o <main> e a tela some.
+        -->
+        <div #mainScroller class="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip" data-main-scroller>
           <router-outlet />
         </div>
       </main>
