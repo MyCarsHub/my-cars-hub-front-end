@@ -116,6 +116,24 @@ describe('AppShell — gate do sino de notificações', () => {
     expect(scroller?.className).toContain('overflow-x-clip');
     expect(scroller?.className).toContain('overflow-y-auto');
   });
+
+  /**
+   * Um rádio `sr-only` da página é `absolute`: se o bloco que o contém for o <main>
+   * (`overflow-hidden`), ele fica fora da área visível, o foco rola o <main> e a tela some,
+   * sem o usuário conseguir rolar de volta.
+   */
+  it('o conteúdo da rota se posiciona pelo elemento que rola, nunca pelo <main> que corta', () => {
+    configure(true);
+    const host = render();
+    // A página entra como irmã do <router-outlet>: os ancestrais dos dois são os mesmos.
+    const routedParent = host.querySelector('router-outlet')?.parentElement;
+
+    // O jsdom não calcula layout: a classe de posição é o único sinal disponível aqui.
+    const containingBlock = routedParent?.closest('.relative, .absolute, .fixed, .sticky');
+
+    expect(containingBlock?.tagName).not.toBe('MAIN');
+    expect(containingBlock?.classList.contains('overflow-y-auto')).toBe(true);
+  });
 });
 
 /**
