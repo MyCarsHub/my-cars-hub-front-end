@@ -145,6 +145,14 @@ describe('OwnerAreaShell — troca entre duas empresas de proprietário', () => 
     }
   });
 
+  it('visual novo: vale nesta casca também, e sai com ela', async () => {
+    sessionStorage.setItem('features', '["NEW_INTERFACE"]');
+    const harness = await RouterTestingHarness.create('/proprietario');
+    expect(document.documentElement.classList.contains('ui-next')).toBe(true);
+    harness.fixture.destroy();
+    expect(document.documentElement.classList.contains('ui-next')).toBe(false);
+  });
+
   it('a marca fica sempre no topo: o logo claro sobre o fundo escuro, levando ao início da área', async () => {
     const harness = await RouterTestingHarness.create('/proprietario');
     const root = harness.fixture.nativeElement as HTMLElement;

@@ -9,6 +9,7 @@ import {
   FEATURES_SESSION_KEY,
   FeatureFlagsService,
   INDEPENDENT_DRIVER_FEATURE,
+  NEW_INTERFACE_FEATURE,
 } from './feature-flags.service';
 import { ImpersonationService } from './impersonation.service';
 import { MeResponse } from '../types/me-response.type';
@@ -95,6 +96,35 @@ describe('FeatureFlagsService (INDEPENDENT_DRIVER)', () => {
     expect(flags.independentDriver()).toBe(true);
     impersonating.set(true);
     expect(flags.independentDriver()).toBe(false);
+  });
+});
+
+/** Visual novo: aparência, então é a única que continua ligada na sessão de suporte. */
+describe('FeatureFlagsService (NEW_INTERFACE)', () => {
+  const impersonating = signal(false);
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    impersonating.set(false);
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [{ provide: ImpersonationService, useValue: { active: impersonating, reset: vi.fn() } }],
+    });
+  });
+
+  afterEach(() => sessionStorage.clear());
+
+  it('desligada sem a chave, mesmo com outras', () => {
+    sessionStorage.setItem(FEATURES_SESSION_KEY, JSON.stringify(['CHARGES_FLEX']));
+    expect(TestBed.inject(FeatureFlagsService).newInterface()).toBe(false);
+  });
+
+  it('ligada com a chave, e continua ligada na sessão de suporte', () => {
+    sessionStorage.setItem(FEATURES_SESSION_KEY, JSON.stringify([NEW_INTERFACE_FEATURE]));
+    const flags = TestBed.inject(FeatureFlagsService);
+    expect(flags.newInterface()).toBe(true);
+    impersonating.set(true);
+    expect(flags.newInterface()).toBe(true);
   });
 });
 

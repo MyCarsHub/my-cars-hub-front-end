@@ -33,6 +33,7 @@ import { ThemeToggle } from '../../theme-toggle/theme-toggle';
 import { AdminSidebar } from '../../../pages/admin/shell/admin-sidebar';
 import { isAdminAreaUrl } from '../../../pages/admin/shell/admin-menu';
 import { ThemeService } from '../../../services/theme.service';
+import { uiNextWhileAlive } from '../../../services/ui-next.service';
 import { PastDueBannerStore } from '../../past-due-banner/past-due-banner';
 import { formatDayMonthTime, parseServerTime } from '../../../utils/server-time';
 import { trialChipLabel } from '../../../utils/trial-chip';
@@ -248,6 +249,8 @@ export class AppShell implements OnInit, OnDestroy {
   private readonly mainScroller = viewChild<ElementRef<HTMLElement>>('mainScroller');
 
   constructor() {
+    uiNextWhileAlive();
+
     // O conteúdo rola num scroller próprio, não na janela, então a restauração de rolagem do
     // roteador não o alcança: sem isto, abrir Empresas do fim da Visão geral caía no fim da página.
     // Outra página (outro caminho) começa no topo; filtro na query e âncora mantêm a posição.

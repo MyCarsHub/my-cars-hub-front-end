@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* O Tailwind lê os specs também: as classes de prova deste iriam para a folha de todo mundo. */
+@source not "./app/ui-next-css.spec.ts";
 
 /* ==========================================================
    MODO ESCURO — a variante e a escolha manual.
@@ -14,6 +16,32 @@
    ========================================================== */
 @custom-variant dark {
   &:where(.dark, .dark *):not(:where(.theme-paper, .theme-paper *)) {
+    @slot;
+  }
+}
+
+/* ==========================================================
+   VISUAL NOVO — a variante `next:`.
+   Um componente, dois visuais: a classe sem prefixo é o de hoje, a `next:` só casa sob
+   `.ui-next`, que `UiNext` (services/ui-next.service.ts) põe no <html>. Como o `dark:`, não casa
+   dentro do `.theme-paper` (contrato, prévias e os cards de plano).
+
+   ANTES DE USAR: quase tudo é TOKEN que troca de valor sob `.ui-next` (raios, respiro, altura,
+   número grande, pesos, curva). `next:` é para o que não é valor: esconder, reordenar, tirar a
+   sombra. Cada `next:` pesa na folha inicial de todo mundo.
+
+   COMO COMBINA (medido na folha gerada, preso em `ui-next-css.spec.ts`):
+   · `next:x` vence toda classe sem `next:` da mesma propriedade, inclusive `sm:`, `lg:`, `dark:`
+     e as de um estado (`hover:`, `active:`, `disabled:`, `aria-*:`): sai no fim da folha e pesa
+     o mesmo que um estado (por isso `:is`, e não `:where`). O que ainda precisa variar no visual
+     novo é REPETIDO com `next:` → `p-3 lg:p-6 next:p-4 next:lg:p-8`.
+   · Entre as `next:` vale a ordem de sempre: `next:` < `next:hover:` e
+     `next:` < `next:sm:` < `next:lg:` < `next:dark:` < `next:dark:lg:`.
+   · CSS de componente (`styles` / `.css`) fica fora das camadas e vence qualquer utilitário,
+     `next:` incluído: ali use os tokens ou `:host-context(.ui-next)`.
+   ========================================================== */
+@custom-variant next {
+  &:is(.ui-next, .ui-next *):not(:where(.theme-paper, .theme-paper *)) {
     @slot;
   }
 }
@@ -175,6 +203,51 @@
 
   /* Motion tokens */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* ==========================================================
+     VISUAL NOVO — tokens de DOIS valores (22/12).
+     Aqui mora o valor de HOJE, igual ao da classe que o token substitui (à direita); o novo mora
+     em `.ui-next`, mais abaixo. Trocar a classe pelo token não muda nada para quem está no visual
+     de hoje e dispensa o `next:`, que fica para o que não é valor (esconder, reordenar).
+     ========================================================== */
+  --radius-card: 1rem;       /* rounded-card    ← rounded-2xl (que já acompanha sozinho) */
+  --radius-inner: 0.75rem;   /* rounded-inner   ← rounded-xl de bloco dentro do cartão */
+  --radius-field: 0.75rem;   /* rounded-field   ← rounded-xl de campo */
+  --radius-button: 0.75rem;  /* rounded-button  ← rounded-xl de botão */
+  --radius-sheet: 1.75rem;   /* rounded-t-sheet ← rounded-t-[28px] */
+  /* `stack`, e não `block`: `--spacing-block` faria o `inline-block` virar também largura. */
+  --spacing-stack: 1rem;     /* space-y-stack, gap-stack ← space-y-4 entre blocos da página */
+  --spacing-card: 1rem;      /* p-card          ← p-4 de cartão */
+  --spacing-action: 3rem;    /* min-h-action    ← min-h-12 do botão principal; campo segue 48 */
+  /* Número grande do cartão: `text-figure` traz altura de linha e espaçamento. Num `clamp()` use
+     `var(--text-figure)` com `leading-figure tracking-figure`. `text-unit` é o "R$" e os centavos,
+     DENTRO do número: hoje do mesmo tamanho, no novo menores. */
+  --text-figure: 1.25rem;
+  --text-figure--line-height: var(--leading-figure);
+  --text-figure--letter-spacing: var(--tracking-figure);
+  --text-figure-sm: 1rem;
+  --text-figure-sm--line-height: var(--leading-figure);
+  --text-figure-sm--letter-spacing: var(--tracking-figure);
+  --leading-figure: 1.35;
+  --tracking-figure: 0em;
+  --text-unit: 1em;
+
+  /* AZUL OFICIAL, ao lado do laranja e do verde (um valor só). O texto em cima é SEMPRE preto
+     (branco daria 2,09:1). `soft` + `strong` é o par do chip; o escuro dos dois mora no `.dark`.
+       on-brand-blue sobre brand-blue ............ 9,10:1
+       strong claro: cartão 7,52 · página 6,60 · soft no cartão 6,22 · soft na página 5,62
+       strong escuro: cartão 12,81 · página 13,93 · soft no cartão 9,31 · soft na página 10,79 */
+  --color-brand-blue: #99B2F5;
+  --color-on-brand-blue: var(--color-black);
+  --color-brand-blue-soft: rgba(153, 178, 245, 0.28);
+  --color-brand-blue-strong: #35509E;
+
+  /* Movimento: uma curva e três durações (resposta ao toque, troca de estado, entrada de bloco).
+     O que segue o dedo ou pode ser interrompido usa a mola (`utils/spring.ts`), não duração. */
+  --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
+  --transition-duration-tap: 150ms;
+  --transition-duration-change: 220ms;
+  --transition-duration-enter: 340ms;
 }
 
 * {
@@ -432,6 +505,85 @@ body {
   --color-ink-dark: #FAFAFA;
   --color-muted: #A1A1AA;
   --color-border: #2E2E33;
+  --color-brand-blue-soft: rgba(153, 178, 245, 0.18);
+  --color-brand-blue-strong: #C3D2FB;
+}
+
+/* ==========================================================
+   VISUAL NOVO — os valores sob `.ui-next` (ver `@custom-variant next` no topo).
+   Primeiro o que troca de valor nas classes que a tela JÁ usa: a letra do aparelho, cada peso um
+   degrau mais leve, `rounded-2xl` no raio do cartão, e a mesma curva em todo `transition` e
+   `ease-out`. As cores do `.theme-paper` e tudo do `.pricing-scope` são declarados no próprio
+   elemento, então continuam os deles.
+   ========================================================== */
+@media (min-width: 640px) {
+  /* Hoje o número do cartão já cresce no `sm`: 20 → 24 e, no compacto, 16 → 18. */
+  :root {
+    --text-figure: 1.5rem;
+    --text-figure-sm: 1.125rem;
+  }
+}
+
+.ui-next {
+  --font-display: -apple-system, 'SF Pro Text', Inter, system-ui, sans-serif;
+  --font-body: -apple-system, 'SF Pro Text', Inter, system-ui, sans-serif;
+  --font-weight-medium: 400;
+  --font-weight-semibold: 500;
+  --font-weight-bold: 600;
+  --radius-2xl: var(--radius-card);
+  --default-transition-timing-function: var(--ease-ios);
+  --ease-out: var(--ease-ios);
+
+  --radius-card: 1.75rem;
+  --radius-inner: 1.25rem;
+  --radius-field: 0.875rem;
+  --radius-button: 9999px;
+  --radius-sheet: 2.25rem;
+  --spacing-stack: 0.75rem;
+  --spacing-card: 1.125rem;
+  --spacing-action: 3.5rem;  /* 56 é do polegar; no computador volta a 48 */
+  --text-figure: 2.25rem;
+  --text-figure-sm: 1.5rem;
+  --leading-figure: 1.1;
+  --tracking-figure: -0.035em;
+  /* 43% do número, nunca abaixo de 15px, e nunca maior que ele (o KPI encolhe para caber). */
+  --text-unit: min(1em, max(0.43em, 0.9375rem));
+}
+
+@media (min-width: 640px) {
+  .ui-next {
+    --spacing-stack: 1rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .ui-next {
+    --spacing-stack: 1.5rem;
+    --spacing-card: 1.5rem;
+    --spacing-action: 3rem;
+    --text-figure: 2.625rem;
+    --text-figure-sm: 1.75rem;
+  }
+}
+
+/* CLARO: a mesma regra do escuro, dois tons e nenhuma linha. Página #F0F0F0 (`canvas`) e cartão
+   branco (`surface`) já são os de hoje; o que mora no cartão fica na cor do cartão. O ESCURO não
+   entra aqui: o `.dark` já é #000000, #0E0E0E e sem linha.
+   `edge-field` / `edge-strong` não são divisória, identificam o controle (WCAG 1.4.11, 3:1):
+   `rule-contrast` 3,54:1 no cartão e 3,11:1 na página. `fg-subtle` e `fg-faint` passam a ler
+   como texto nos dois tons, como já é no escuro:
+     subtle 6,01 no cartão e 5,27 na página · faint 5,33 e 4,68. */
+.ui-next:not(.dark) {
+  --color-surface-muted: var(--color-surface);
+  --color-surface-sunken: var(--color-surface);
+  --color-edge-faint: transparent;
+  --color-edge-soft: transparent;
+  --color-edge: transparent;
+  --color-rule: transparent;
+  --color-edge-strong: var(--color-rule-contrast);
+  --color-edge-field: var(--color-rule-contrast);
+  --color-fg-subtle: #636363;
+  --color-fg-faint: #6B6B6B;
 }
 
 /* A sidebar segue a mesma regra: é um cartão (#0E0E0E) sobre a página preta, sem paleta
@@ -542,6 +694,8 @@ body {
   --color-ink-dark: #050505;
   --color-muted: #6E6E6E;
   --color-border: #E8E4E0;
+  --color-brand-blue-soft: rgba(153, 178, 245, 0.28);
+  --color-brand-blue-strong: #35509E;
   --paper: #FFFFFF;
   --paper-alt: #FAFAFA;
   --paper-2: #F5F5F5;

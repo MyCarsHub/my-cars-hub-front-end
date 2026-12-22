@@ -11,7 +11,7 @@ import { companyRoleLabel } from '../../../utils/role-labels';
 import { sortByRolePriority } from '../../../services/company-role-priority';
 import { homeRouteForRole } from '../../../utils/home-route';
 import { IMPERSONATION_STATE_KEY } from '../../../services/impersonation.context';
-import { markFeaturesChanged } from '../../../services/features-session';
+import { featuresKeptOnCompanySwitch, markFeaturesChanged } from '../../../services/features-session';
 
 export interface Tenant {
   id: string;
@@ -298,7 +298,11 @@ export class LayoutStore {
       // antes de as telas da nova montarem: nada liberado até o `/auth/me` da troca
       // (`refreshTenantsFromServer`) regravar a lista certa, e aí as telas reagem. Sem isto
       // uma chave da empresa A valia na B (GETs recusados) e a da B só chegava num reload.
-      this.sessionService.setItem('features', '[]');
+      // Só fica o que é da PESSOA (o visual novo): sem isso a tela piscava no visual antigo.
+      this.sessionService.setItem(
+        'features',
+        featuresKeptOnCompanySwitch(this.sessionService.getItem('features')),
+      );
       markFeaturesChanged();
     }
 
