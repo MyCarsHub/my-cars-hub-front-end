@@ -1,0 +1,129 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ComponentFixture } from '@angular/core/testing';
+
+import { renderNext } from '../../../services/ui-next.testing';
+import { clockText } from './countdown';
+import { ResultSheet } from './result-sheet';
+
+const PIX = {
+  kind: 'pix',
+  title: 'Pagar com Pix',
+  amountCents: 62000,
+  pixCode: '00020126580014br.gov.bcb.pix',
+  qrSrc: 'data:image/png;base64,AAAA',
+  secondsLeft: 581,
+};
+
+describe('ResultSheet', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const text = (el: Element | null): string => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const root = (f: ComponentFixture<ResultSheet>): HTMLElement => f.nativeElement;
+  const main = (f: ComponentFixture<ResultSheet>): HTMLButtonElement =>
+    root(f).querySelector('button[appButton]')!;
+  const clipboard = (writeText: () => Promise<void>): void => {
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+  };
+
+  it('deu certo: o título nomeia o diálogo, os passos vêm de fora e a cor fica só na faixa', () => {
+    const fixture = renderNext(ResultSheet, {
+      kind: 'success',
+      lead: 'Multa paga',
+      title: 'com desconto',
+      tone: 'green',
+      stepsTitle: 'O que acontece agora',
+      steps: [{ icon: 'bell', title: 'Os avisos param', detail: 'Venceria em 10/01' }],
+      actionLabel: 'Ver a multa',
+      secondaryLabel: 'Voltar para Multas',
+    });
+    const dialog = root(fixture).querySelector('[role="dialog"]')!;
+    const name = root(fixture).querySelector('#' + dialog.getAttribute('aria-labelledby'));
+    expect(text(name)).toBe('Multa paga com desconto');
+    expect(text(root(fixture).querySelector('li b'))).toBe('Os avisos param');
+    expect(text(root(fixture).querySelector('li small'))).toBe('Venceria em 10/01');
+    expect(root(fixture).querySelector('header')!.className).toContain('bg-emerald-700');
+    expect(dialog.className).not.toContain('emerald');
+  });
+
+  it('uma ação laranja só; a secundária é texto', () => {
+    const fixture = renderNext(ResultSheet, {
+      kind: 'success',
+      title: 'Aluguel criado',
+      actionLabel: 'Fazer a vistoria',
+      secondaryLabel: 'Depois',
+    });
+    const done = vi.fn();
+    const later = vi.fn();
+    fixture.componentInstance.action.subscribe(done);
+    fixture.componentInstance.secondary.subscribe(later);
+    expect(root(fixture).querySelectorAll('.bg-primary-500')).toHaveLength(1);
+
+    main(fixture).click();
+    [...root(fixture).querySelectorAll('button')].at(-1)!.click();
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(later).toHaveBeenCalledTimes(1);
+  });
+
+  it('erro: o anel mostra o tempo que quem usa conta; sem tempo, só o aviso', () => {
+    const fixture = renderNext(ResultSheet, {
+      kind: 'error',
+      lead: 'A internet caiu.',
+      title: 'Seu aluguel está salvo',
+      secondsLeft: 8,
+      secondsTotal: 10,
+      actionLabel: 'Tentar agora',
+    });
+    expect(text(root(fixture).querySelector('[role="timer"]'))).toBe('8');
+
+    fixture.componentRef.setInput('secondsLeft', null);
+    fixture.detectChanges();
+    expect(root(fixture).querySelector('[role="timer"]')).toBeNull();
+    expect(text(main(fixture))).toBe('Tentar agora');
+  });
+
+  it('Pix: valor, QR, código e prazo; copiar copia o código inteiro e diz que copiou', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    clipboard(writeText);
+    const fixture = renderNext(ResultSheet, PIX);
+    const copied = vi.fn();
+    fixture.componentInstance.copied.subscribe(copied);
+
+    expect(text(root(fixture).querySelector('app-sheet-amount'))).toBe('R$ 620,00');
+    expect(text(root(fixture).querySelector('[data-pix-clock]'))).toBe('Expira em 09:41');
+    expect(root(fixture).querySelector('[data-pix-qr]')).not.toBeNull();
+
+    expect(text(main(fixture))).toBe('Copiar código Pix');
+    main(fixture).click();
+    await vi.waitFor(() => expect(copied).toHaveBeenCalledTimes(1));
+    fixture.detectChanges();
+    expect(writeText).toHaveBeenCalledWith(PIX.pixCode);
+    expect(text(main(fixture))).toBe('Código copiado');
+  });
+
+  it('Pix sem área de transferência: não finge que copiou, deixa o código selecionado', async () => {
+    clipboard(() => Promise.reject(new Error('negado')));
+    const fixture = renderNext(ResultSheet, PIX);
+    main(fixture).click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(text(root(fixture))).toContain('Toque e segure o código para copiar.');
+    });
+    expect(text(main(fixture))).toBe('Copiar código Pix');
+    expect(String(getSelection())).toContain(PIX.pixCode);
+  });
+
+  it('Pix vencido: some o copiar e entra a ação de quem usa', () => {
+    const fixture = renderNext(ResultSheet, {
+      ...PIX,
+      secondsLeft: 0,
+      actionLabel: 'Gerar novo código',
+    });
+    expect(text(root(fixture).querySelector('[data-pix-clock]'))).toBe('Expirado');
+    expect(text(main(fixture))).toBe('Gerar novo código');
+    expect(root(fixture).querySelector('[data-pix-code]')).toBeNull();
+  });
+
+  it('clockText: minutos e segundos, e a hora só quando existe', () => {
+    expect([0, 59.2, 581, 4181].map(clockText)).toEqual(['00:00', '01:00', '09:41', '1:09:41']);
+  });
+});
