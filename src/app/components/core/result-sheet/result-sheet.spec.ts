@@ -98,6 +98,26 @@ describe('ResultSheet', () => {
     fixture.detectChanges();
     expect(writeText).toHaveBeenCalledWith(PIX.pixCode);
     expect(text(main(fixture))).toBe('Código copiado');
+
+    fixture.componentRef.setInput('pixCode', 'outro-codigo');
+    fixture.detectChanges();
+    expect(text(main(fixture))).toBe('Copiar código Pix');
+  });
+
+  it('Pix: o código trocou enquanto copiava: não diz que o novo foi copiado', async () => {
+    let finish = (): void => undefined;
+    clipboard(() => new Promise<void>((resolve) => (finish = () => resolve())));
+    const fixture = renderNext(ResultSheet, PIX);
+    const copied = vi.fn();
+    fixture.componentInstance.copied.subscribe(copied);
+    main(fixture).click();
+    fixture.componentRef.setInput('pixCode', 'outro-codigo');
+    fixture.detectChanges();
+    finish();
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+    expect(copied).not.toHaveBeenCalled();
+    expect(text(main(fixture))).toBe('Copiar código Pix');
   });
 
   it('Pix sem área de transferência: não finge que copiou, deixa o código selecionado', async () => {

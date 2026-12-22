@@ -18,8 +18,15 @@ export function focusableIn(root: HTMLElement): HTMLElement[] {
 /**
  * O Tab gira dentro de `root`: do último volta ao primeiro e, com Shift, do primeiro (ou do próprio
  * `root`) vai ao último. Sem nenhum controle, o foco fica em `root`.
+ *
+ * A volta rola até o controle, como o Tab do navegador; `options` muda isso.
  */
-export function trapTab(event: KeyboardEvent, root: HTMLElement, items: HTMLElement[]): void {
+export function trapTab(
+  event: KeyboardEvent,
+  root: HTMLElement,
+  items: HTMLElement[],
+  options?: FocusOptions,
+): void {
   if (items.length === 0) {
     event.preventDefault();
     root.focus({ preventScroll: true });
@@ -31,5 +38,5 @@ export function trapTab(event: KeyboardEvent, root: HTMLElement, items: HTMLElem
   const leaving = event.shiftKey ? index <= 0 : index === items.length - 1;
   if (!leaving && !outside) return;
   event.preventDefault();
-  items[event.shiftKey ? items.length - 1 : 0].focus({ preventScroll: true });
+  items[event.shiftKey ? items.length - 1 : 0].focus(options);
 }

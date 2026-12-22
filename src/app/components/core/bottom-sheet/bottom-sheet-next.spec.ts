@@ -152,7 +152,11 @@ describe('BottomSheet no visual novo', () => {
     it('Tab no último volta ao primeiro e Shift+Tab no primeiro vai ao último', () => {
       open();
       $('#z').focus();
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus');
       expect(press('Tab').defaultPrevented).toBe(true);
+      // Sem `preventScroll`: o controle pode estar fora do que se vê da folha.
+      expect(focus.mock.calls).toEqual([[undefined]]);
+      focus.mockRestore();
       expect(document.activeElement?.getAttribute('data-testid')).toBe('bottom-sheet-close');
 
       expect(press('Tab', true).defaultPrevented).toBe(true);
@@ -312,6 +316,40 @@ describe('BottomSheet no visual novo', () => {
     wait(SETTLED_MS);
     expect($('[inert]')).toBeNull();
     expect(host.closed).toBe(0);
+  });
+
+  it('dispensada, a folha não aceita mais toque; recusado o fechamento, volta a aceitar', () => {
+    host.refuses.set(true);
+    open();
+    const tapped = vi.fn();
+    $('#z').addEventListener('click', tapped);
+    $('#z').focus();
+
+    press('Escape');
+    expect(dialogs()[0].hasAttribute('inert')).toBe(true);
+    $('#z').click();
+    expect(tapped).not.toHaveBeenCalled();
+
+    wait(SETTLED_MS);
+    wait(SETTLED_MS);
+    expect(dialogs()[0].hasAttribute('inert')).toBe(false);
+    $('#z').click();
+    expect(tapped).toHaveBeenCalledTimes(1);
+  });
+
+  it('o popup aberto na resposta ao fechamento devolve o foco para dentro da folha', () => {
+    host.refuses.set(true);
+    open();
+    $('#z').focus();
+    press('Escape');
+    // O navegador tira o foco do que ficou inerte; o jsdom não.
+    $('#z').blur();
+    wait(SETTLED_MS);
+    open('second');
+    press('Escape');
+    wait(SETTLED_MS);
+    expect(host.second()).toBe(false);
+    expect(document.activeElement).toBe($('#z'));
   });
 
   it('quem usa recusou fechar: a folha volta, em vez de ficar invisível por cima da página', () => {

@@ -4,8 +4,8 @@ import {
   booleanAttribute,
   computed,
   input,
+  linkedSignal,
   output,
-  signal,
   viewChild,
 } from '@angular/core';
 
@@ -91,14 +91,19 @@ export class ResultSheet {
   protected readonly band = computed(() => (this.kind() === 'success' ? TONE[this.tone()].band : ''));
   /** O selo recorta a foto com a cor da faixa. */
   protected readonly cut = computed(() => TONE[this.tone()].cut);
-  protected readonly wasCopied = signal(false);
+  /** Vale para o código que está na tela: outro Pix volta a pedir a cópia. */
+  protected readonly wasCopied = linkedSignal({
+    source: () => this.pixCode(),
+    computation: () => false,
+  });
   protected readonly copies = computed(
     () => this.kind() === 'pix' && (this.secondsLeft() ?? 1) > 0,
   );
   private readonly pix = viewChild(PixPayment);
 
   protected async copy(): Promise<void> {
-    if (!(await this.pix()?.copy())) return;
+    const code = this.pixCode();
+    if (!(await this.pix()?.copy()) || code !== this.pixCode()) return;
     this.wasCopied.set(true);
     this.copied.emit();
   }

@@ -65,6 +65,13 @@ describe('ConfirmDialog no visual novo', () => {
     expect(document.activeElement).toBe(buttons()[0]);
   });
 
+  it('dispensado com Esc, o toque no botão principal durante a saída não confirma', async () => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    expect(host.log).toEqual([]);
+    buttons()[1].click();
+    await vi.waitFor(() => expect(host.log).toEqual(['cancelled']));
+  });
+
   it('avisa na hora do toque, uma vez, sem esperar a saída', () => {
     buttons()[1].click();
     buttons()[0].click();

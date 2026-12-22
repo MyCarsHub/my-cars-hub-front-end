@@ -273,6 +273,7 @@ export class BottomSheet implements OnInit, OnDestroy {
   }
 
   private left(): void {
+    if (this.comesBack()) this.live?.returnFocus();
     this.closed.emit();
     if (!this.comesBack()) return;
     // Só roda se a folha sobreviver a esta renderização: ninguém a fechou de verdade.
