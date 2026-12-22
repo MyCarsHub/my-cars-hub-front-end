@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ThemeService } from '../../../services/theme.service';
 import { type CarAngle, CarImage, type CarTone } from './car-image';
@@ -98,11 +98,13 @@ describe('CarImage', () => {
     expect(img.getAttribute('alt')).toBe('Carro branco');
   });
 
-  it('reserva o espaço antes de baixar (2:1), e não o perde se a imagem falhar', () => {
+  it('o tamanho é do host, numa camada que a classe de quem usa vence', () => {
     const { img } = render();
-    expect([img.getAttribute('width'), img.getAttribute('height')]).toEqual(['960', '480']);
-    expect(img.parentElement!.getAttribute('style')).toContain('aspect-ratio: 2 / 1');
-    expect(img.classList).toContain('h-full');
+    const css = [...document.querySelectorAll('style')].map((s) => s.textContent).join('');
+    expect(css.replace(/\s+/g, '')).toMatch(
+      /@layerbase\{\[_nghost-[^\]]+\]\{display:block;width:100%;min-width:0;aspect-ratio:2\/1;\}\}/,
+    );
+    expect([...img.classList]).toEqual(expect.arrayContaining(['w-full', 'h-full']));
   });
 
   it('por padrão baixa só perto da tela e aparece esmaecendo quando chega', () => {
@@ -142,6 +144,32 @@ describe('CarImage', () => {
     fire('error');
     expect(img.classList).toContain('opacity-0');
     expect(host.failed).toHaveBeenCalledTimes(1);
+  });
+
+  describe('imagem que terminou antes de o Angular ouvir (página pré-renderizada)', () => {
+    const finished = (naturalWidth: number) => {
+      vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true);
+      vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(naturalWidth);
+      vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(
+        naturalWidth / 2,
+      );
+      const view = render();
+      view.fixture.detectChanges();
+      return view;
+    };
+    afterEach(() => vi.restoreAllMocks());
+
+    it('com largura, já baixou: aparece', () => {
+      const { host, img } = finished(480);
+      expect(img.classList).not.toContain('opacity-0');
+      expect(host.failed).not.toHaveBeenCalled();
+    });
+
+    it('sem largura, falhou: some e avisa', () => {
+      const { host, img } = finished(0);
+      expect(img.classList).toContain('opacity-0');
+      expect(host.failed).toHaveBeenCalledTimes(1);
+    });
   });
 });
 

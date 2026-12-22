@@ -43,8 +43,18 @@ function carFile({ src, width }: ImageLoaderConfig): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [NgOptimizedImage],
   providers: [{ provide: IMAGE_LOADER, useValue: carFile }],
-  // A proporção fica no host: a de `width`/`height` do img se perde quando a imagem falha.
-  host: { class: 'block', style: 'aspect-ratio: 2 / 1' },
+  // O tamanho é do host, não da imagem: assim não muda se ela falhar nem num flex centralizado.
+  // Na camada `base`, qualquer classe de quem usa (`w-60`) vence.
+  styles: `
+    @layer base {
+      :host {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        aspect-ratio: 2 / 1;
+      }
+    }
+  `,
   template: `
     <img
       #img
@@ -99,10 +109,11 @@ export class CarImage {
   );
 
   constructor() {
-    // Página pré-renderizada: a imagem pode ter baixado antes de o Angular ouvir o `load`.
+    // Página pré-renderizada: a imagem pode ter chegado, ou falhado, antes de o Angular ouvir.
     afterNextRender(() => {
       const { complete, naturalWidth } = this.img().nativeElement;
       if (complete && naturalWidth > 0) this.state.set('loaded');
+      else if (complete) this.onError();
     });
   }
 
