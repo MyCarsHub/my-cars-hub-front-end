@@ -66,6 +66,9 @@
             </span>
           </div>
           <dl appKvList>
+            @if (d.owner.cpfMasked && d.owner.cnpjMasked) {
+              <div><dt>CNPJ</dt><dd class="tabular-nums" data-owner-cnpj-line>{{ d.owner.cnpjMasked }}</dd></div>
+            }
             <div><dt>Telefone</dt><dd class="tabular-nums">{{ d.owner.phone ? phone(d.owner.phone) : 'Falta completar' }}</dd></div>
             <div><dt>E-mail</dt><dd>{{ d.owner.email || '—' }}</dd></div>
             <div><dt>Endereço</dt><dd data-owner-address-line>{{ address(d.owner.address) ?? '—' }}</dd></div>
