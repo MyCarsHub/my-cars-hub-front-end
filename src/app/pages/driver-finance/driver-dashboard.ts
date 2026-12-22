@@ -59,6 +59,7 @@ import { ArrowSelect } from './arrow-select';
 import { PlatePipe } from '../../pipes/plate.pipe';
 import { DriverCompanyBadge } from '../../components/achievements/driver-company-badge';
 import { injectAchievementsEnabled } from '../../services/achievements-gate';
+import { DockActionOffer } from '../../components/core/dock/dock.store';
 
 const WEEKDAY_HEAD = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
@@ -101,6 +102,7 @@ function latest<K, V>(requests: Subject<K>, call: (key: K) => Observable<V>) {
     PlatePipe,
     AlertBanner,
     ArrowSelect,
+    DockActionOffer,
     DriverNextCharge,
     DriverOverdueNotice,
     LedgerEntrySheet,

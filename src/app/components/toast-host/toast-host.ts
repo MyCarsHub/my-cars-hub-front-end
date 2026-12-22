@@ -1,10 +1,21 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DOCUMENT,
+  DestroyRef,
+  ElementRef,
+  afterRenderEffect,
+  computed,
+  inject,
+  viewChild,
+} from '@angular/core';
 import { animate, style, transition, trigger } from '@angular/animations';
 import {
   NotificationKind,
   NotificationService,
 } from '../../services/notification.service';
 import { ImpersonationService } from '../../services/impersonation.service';
+import { hasTopLayer, lower, raise } from '../core/bottom-sheet/top-layer';
 
 interface ToastStyle {
   container: string;
@@ -42,6 +53,20 @@ const KIND_STYLES: Record<NotificationKind, ToastStyle> = {
   selector: 'app-toast-host',
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './toast-host.html',
+  // Desfaz o que o navegador põe em todo `popover`; sem o atributo nada disto se aplica.
+  styles: `
+    [popover] {
+      height: auto;
+      overflow: visible;
+      background: none;
+    }
+    @media (max-width: 639.98px) {
+      [popover] {
+        top: auto;
+        width: auto;
+      }
+    }
+  `,
   animations: [
     trigger('toast', [
       transition(':enter', [
@@ -57,6 +82,8 @@ const KIND_STYLES: Record<NotificationKind, ToastStyle> = {
 export class ToastHost {
   private readonly notificationService = inject(NotificationService);
   private readonly impersonation = inject(ImpersonationService);
+  private readonly document = inject(DOCUMENT);
+  private readonly layer = viewChild.required<ElementRef<HTMLElement>>('layer');
 
   /**
    * No desktop os toasts moram no topo à direita — exatamente onde a barra de
@@ -78,6 +105,35 @@ export class ToastHost {
       styles: KIND_STYLES[n.kind],
     })),
   );
+
+  constructor() {
+    afterRenderEffect(() => {
+      if (this.toasts().length > 0) this.riseAboveSheets();
+    });
+    // Uma folha que abre DEPOIS do aviso entra por cima dele: ele sobe de novo. O `toggle` do
+    // popover não borbulha, por isso a captura.
+    const onToggle = (event: Event) => {
+      if (event.target === this.layer().nativeElement || this.toasts().length === 0) return;
+      if ((event as ToggleEvent).newState === 'open') this.riseAboveSheets();
+    };
+    this.document.addEventListener('toggle', onToggle, true);
+    inject(DestroyRef).onDestroy(() =>
+      this.document.removeEventListener('toggle', onToggle, true),
+    );
+  }
+
+  /**
+   * No visual novo as folhas moram na camada do topo do navegador, acima de qualquer z-index: o
+   * aviso entra nela também, por último. Lê a classe do `<html>` em vez de injetar `UiNext` porque
+   * este componente está no pacote inicial.
+   */
+  private riseAboveSheets(): void {
+    if (!hasTopLayer() || !this.document.documentElement.classList.contains('ui-next')) return;
+    const layer = this.layer().nativeElement;
+    layer.setAttribute('popover', 'manual');
+    lower(layer);
+    raise(layer);
+  }
 
   protected dismiss(id: number): void {
     this.notificationService.dismiss(id);

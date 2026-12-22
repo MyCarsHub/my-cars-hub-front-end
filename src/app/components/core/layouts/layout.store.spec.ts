@@ -202,6 +202,26 @@ describe('LayoutStore — troca de tenant', () => {
     expect(toasts.notifications().some((n) => n.kind === 'error')).toBe(true);
   });
 
+  it.each([
+    ['trocar de empresa', () => layout.selectTenant({ id: 'company-b', name: 'Beta', role: 'MANAGER', initial: 'B' })],
+    ['abrir um cadastro', () => layout.resumeOnboarding({ id: 'company-b', name: 'Beta', role: 'MANAGER', initial: 'B' } as never)],
+  ])('quem sai do app no meio de %s não leva aviso para o login', (_, start) => {
+    let fail: (error: unknown) => void = () => undefined;
+    httpPost.mockReturnValue(
+      new Observable((subscriber) => {
+        fail = (error) => subscriber.error(error);
+      }),
+    );
+    const session = TestBed.inject(SessionService) as unknown as { clears: number };
+    session.clears = 0;
+    start();
+    session.clears = 1;
+    fail(new HttpErrorResponse({ status: 401 }));
+
+    expect(TestBed.inject(NotificationService).notifications()).toEqual([]);
+    expect(layout.switchingTenantId()).toBeNull();
+  });
+
   it('um segundo clique enquanto a troca está em voo não dispara outra chamada', async () => {
     let emit: ((value: { token: string }) => void) | null = null;
     httpPost.mockReturnValue(

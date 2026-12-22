@@ -32,6 +32,7 @@ import { LedgerItem, LoadState } from './driver-finance.types';
 import * as ui from './driver-finance.ui';
 import { LedgerEntrySheet } from './ledger-entry-sheet';
 import { ArrowSelect } from './arrow-select';
+import { DockActionOffer } from '../../components/core/dock/dock.store';
 
 /**
  * Ganhos — what the driver earned with rides: period chips (hoje, 7, 30 dias), the total
@@ -43,7 +44,7 @@ import { ArrowSelect } from './arrow-select';
 @Component({
   selector: 'app-driver-earnings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertBanner, ArrowSelect, LedgerEntrySheet],
+  imports: [AlertBanner, ArrowSelect, DockActionOffer, LedgerEntrySheet],
   providers: [DriverFinanceClock],
   host: { class: 'block' },
   template: `
@@ -186,7 +187,7 @@ import { ArrowSelect } from './arrow-select';
 
     @if (state() === 'ready' && hasAny()) {
       <div class="sm:hidden">
-        <button type="button" data-action="fab" (click)="openNew()" [class]="ui.FAB">
+        <button type="button" data-action="fab" appDockAction="Novo ganho" (click)="openNew()" [class]="ui.FAB">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
             stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           Novo ganho

@@ -240,6 +240,7 @@ export class LayoutStore {
     if (this._switchingTenantId() !== null) return;
 
     this._switchingTenantId.set(tenant.id);
+    const clears = this.sessionService.clears;
 
     // O backend resolve o tenant pelo claim `companyId` do TOKEN. Gravar a escolha no
     // armazenamento e navegar, sem pedir um token novo, mantinha TODAS as chamadas
@@ -261,6 +262,8 @@ export class LayoutStore {
         // Reivindica o erro para o toast específico daqui não competir com a rede de
         // segurança genérica do `ApiErrorService`.
         this.apiErrors.claim(err);
+        // Saiu do app no meio da troca: não há mais empresa de onde continuar nem a quem avisar.
+        if (this.sessionService.clears !== clears) return;
         const atual = this.selectedTenant().name;
         this.notifications.error(
           `Não foi possível trocar para ${tenant.name}. Você continua em ${atual}.`,
@@ -375,6 +378,7 @@ export class LayoutStore {
   resumeOnboarding(entry: SwitcherEntry): void {
     if (this.isImpersonating() || this._switchingTenantId() !== null) return;
     this._switchingTenantId.set(entry.id);
+    const clears = this.sessionService.clears;
     this.companySelection.selectDetailed(entry.id).subscribe({
       next: (outcome) => {
         this._switchingTenantId.set(null);
@@ -389,6 +393,7 @@ export class LayoutStore {
       error: (err: unknown) => {
         this._switchingTenantId.set(null);
         this.apiErrors.claim(err);
+        if (this.sessionService.clears !== clears) return;
         this.notifications.error(
           `Não foi possível abrir o cadastro de ${entry.name}. Tente novamente.`,
         );

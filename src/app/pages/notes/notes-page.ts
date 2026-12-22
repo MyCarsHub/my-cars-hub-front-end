@@ -51,6 +51,7 @@ import {
 } from '../../types/note.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { addDays, isDay } from '../../components/calendar-field/calendar-math';
+import { DockActionOffer } from '../../components/core/dock/dock.store';
 
 export type StatusFilter = 'ALL' | NoteStatus;
 export type KindFilter = 'ALL' | NoteKind;
@@ -94,6 +95,7 @@ export function longDay(day: string): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DefaultPageLayout,
+    DockActionOffer,
     NotesCalendar,
     NotesWeekStrip,
     NotesCounters,
