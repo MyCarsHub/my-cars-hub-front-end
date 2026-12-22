@@ -31,6 +31,7 @@ export function todayInSaoPaulo(now: Date = new Date()): string {
   selector: 'app-date-field',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CalendarField],
+  host: { class: 'next:block' },
   template: `
     @if (inSheet()) {
       <app-calendar-field

@@ -38,6 +38,7 @@
 .cf-hint { margin: 6px 0 0; font-size: 14px; line-height: 20px; color: var(--color-fg-subtle); }
 
 /* Visual novo: no computador o painel é um cartão solto; no celular o calendário abre na folha. */
+:host(.next) { display: block; position: relative; min-width: 0; }
 :host(.next) .cf-pn { border: 0; border-radius: var(--radius-card); padding: 16px; }
 
 @media (min-width: 1024px) {
