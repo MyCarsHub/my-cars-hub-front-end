@@ -24,7 +24,7 @@ import type { DataListRowView } from './data-list-column';
           />
         </div>
       }
-      <div class="min-w-0 grow">
+      <div class="min-w-0 grow self-baseline">
         <!-- The title keeps half of the line: a value longer than the other half goes below it. -->
         <div class="flex flex-wrap items-start justify-between gap-x-3">
           <div class="min-w-0 flex-1 basis-1/2 text-base font-semibold text-fg">
@@ -64,7 +64,14 @@ import type { DataListRowView } from './data-list-column';
         <ng-container [ngTemplateOutlet]="pairs" />
       </div>
       @if (menu() && view().hasActions) {
-        <div data-card-menu class="shrink-0 -mt-2 -mr-3">
+        <!-- The dots sit on the first line of the title, whatever its height (some titles are 44px
+             links): the empty before: is a line of text in the middle of the button, and the two
+             columns share one baseline. -->
+        <div
+          data-card-menu
+          class="flex items-center shrink-0 self-baseline -mt-2.5 -mr-3
+                 before:w-0 before:text-base before:whitespace-pre before:content-['_']"
+        >
           <ng-container [ngTemplateOutlet]="kebab" />
         </div>
       }

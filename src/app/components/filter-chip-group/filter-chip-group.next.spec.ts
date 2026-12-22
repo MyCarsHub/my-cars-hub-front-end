@@ -1,3 +1,4 @@
+import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 
 import { renderNext } from '../../services/ui-next.testing';
@@ -37,6 +38,18 @@ describe('FilterChipGroup no visual novo', () => {
     expect(row.group.className).toContain('overflow-x-auto');
     expect(row.group.className).toContain('[scrollbar-width:none]');
     expect(row.chips[1].className).not.toContain('bg-fg');
+  });
+
+  it('a borda que esconde opções se apaga na fileira que rola, e só nela', () => {
+    for (const scrollable of [true, false]) {
+      const { fixture, group } = render({ scrollable });
+      Object.defineProperty(group, 'clientWidth', { value: 300 });
+      Object.defineProperty(group, 'scrollWidth', { value: 500 });
+      group.dispatchEvent(new Event('scroll'));
+      fixture.detectChanges();
+      expect(group.getAttribute('data-more')).toBe(scrollable ? 'end' : null);
+      TestBed.resetTestingModule();
+    }
   });
 
   it('em folha e formulário as opções paradas têm fundo', () => {

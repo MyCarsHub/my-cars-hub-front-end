@@ -53,7 +53,7 @@ const ARC: Record<PaintedTone, readonly [arc: string, track: string]> = {
   orange: ['var(--color-white)', 'rgb(255 255 255 / 0.25)'],
   green: ['var(--color-white)', 'rgb(255 255 255 / 0.25)'],
   blue: ['var(--color-black)', 'rgb(0 0 0 / 0.15)'],
-  white: ['var(--color-emerald-600)', 'rgb(0 0 0 / 0.1)'],
+  white: ['var(--color-emerald-700)', 'rgb(0 0 0 / 0.1)'],
 };
 const RING_UNIT = 'text-[10.5px] sm:text-xs next:text-xs leading-4 mt-0.5 '; // gate-ok: fe-loose-font-size moved from this file's template, today's look must not move a pixel
 

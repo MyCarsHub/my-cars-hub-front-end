@@ -10,6 +10,8 @@ import {
 import { Router, type Params } from '@angular/router';
 
 import { UiNext } from '../../services/ui-next.service';
+import { Icon } from '../core/icon/icon';
+import type { IconName } from '../core/icon/icon-set';
 import { countUp } from './kpi-count-up';
 import { KpiBlocks, KpiDrawing, KpiParts, KpiRing, drawingOf, shareOf } from './kpi-drawing';
 import { KpiCardSize, KpiCardTone, KpiCardVariant, KpiDelta, KpiFace, KpiFaceState } from './kpi-face';
@@ -48,7 +50,7 @@ export { formatKpiNumber, type KpiNumberFormat } from './kpi-number';
 @Component({
   selector: 'div[app-kpi-card]',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KpiFigureText, KpiRing, KpiBlocks],
+  imports: [Icon, KpiFigureText, KpiRing, KpiBlocks],
   encapsulation: ViewEncapsulation.None,
   /*
    * New look: the cards of one strip (up to six, nothing else in the grid) have ONE height, in
@@ -73,7 +75,13 @@ export { formatKpiNumber, type KpiNumberFormat } from './kpi-number';
   },
   template: `
     <p [class]="face().label">
-      <i [class]="face().icon"><ng-content select="[kpiIcon]" /></i>
+      <i [class]="face().icon">
+        @if (drawnIcon(); as name) {
+          <app-icon [name]="name" [size]="16" />
+        } @else {
+          <ng-content select="[kpiIcon]" />
+        }
+      </i>
       <span [class]="face().labelText">{{ label() }}</span>
       @if (ring(); as parts) {
         <app-kpi-ring
@@ -184,6 +192,8 @@ export class KpiCard {
    */
   readonly parts = input<KpiParts | null>(null);
   readonly drawing = input<KpiDrawing>('auto');
+  /** New look only: the card's icon from the app's own set. Wins over the `kpiIcon` slot. */
+  readonly icon = input<IconName | null>(null);
   /** Índice da entrada em escada (40ms por índice); liga `enter-up lift`. */
   readonly stagger = input<number | null>(null);
 
@@ -206,6 +216,7 @@ export class KpiCard {
 
   private readonly router = inject(Router);
   private readonly next = inject(UiNext).on;
+  protected readonly drawnIcon = computed(() => (this.next() ? this.icon() : null));
 
   protected readonly interactive = computed(() => this.link() !== null || this.pressable());
   protected readonly role = computed(() =>

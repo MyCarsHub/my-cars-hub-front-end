@@ -60,23 +60,27 @@ const PLAIN_INK = {
   fill: 'bg-primary-500',
 } as const;
 
+/*
+ * One green on every card, the one of the painted cards and of the green button: `emerald` and
+ * `emerald-dark` differ only in today's look. The lighter step fails AA under small white text.
+ */
 const PAINTS: Record<KpiCardVariant, Paint> = {
   primary: { card: 'bg-primary-500 text-white', ...WHITE_INK },
-  emerald: { card: 'bg-emerald-600 text-white', ...WHITE_INK },
+  emerald: { card: 'bg-emerald-700 text-white', ...WHITE_INK },
   'emerald-dark': { card: 'bg-emerald-700 text-white', ...WHITE_INK },
   blue: { card: 'bg-brand-blue text-on-brand-blue', ...BLACK_INK },
   light: {
     card: 'bg-white text-black',
     ...BLACK_INK,
-    circle: 'bg-emerald-600 text-white',
-    fill: 'bg-emerald-600',
+    circle: 'bg-emerald-700 text-white',
+    fill: 'bg-emerald-700',
   },
   white: { card: 'bg-surface text-fg', ...PLAIN_INK },
   borderless: { card: 'bg-surface text-fg', ...PLAIN_INK },
   muted: { card: 'bg-canvas border border-dashed border-edge-strong text-fg', ...PLAIN_INK },
   warning: {
     card: 'bg-amber-50 dark:bg-amber-500/10 text-amber-900 dark:text-amber-100',
-    number: 'text-amber-900 dark:text-amber-100',
+    number: 'text-fg',
     text: 'text-amber-800 dark:text-amber-200',
     circle: 'bg-amber-500/20 text-amber-800 dark:text-amber-200',
     pill: 'bg-amber-500/20 text-amber-800 dark:text-amber-200',
@@ -85,7 +89,8 @@ const PAINTS: Record<KpiCardVariant, Paint> = {
   },
 };
 
-const TONES: Record<KpiCardTone, string> = {
+/** `tone` colours only the ring and the blocks. The number never takes a state colour. */
+const DRAWING_TONES: Record<KpiCardTone, string> = {
   ...STATE_INK,
   default: 'text-fg',
   muted: 'text-fg-muted',
@@ -101,8 +106,9 @@ const CHIPS: Record<KpiDelta['tone'], string> = {
 
 /** Colour of the ring and of the blocks: the card's own ink, green on the white card. */
 export function drawingInk(variant: KpiCardVariant, tone: KpiCardTone): string {
-  if (variant === 'light') return 'text-emerald-600';
-  return PAINTS[variant].number || TONES[tone];
+  if (variant === 'light') return 'text-emerald-700';
+  if (variant === 'warning') return PAINTS.warning.text;
+  return PAINTS[variant].number || DRAWING_TONES[tone];
 }
 
 /*
@@ -142,19 +148,20 @@ export function nextFace(s: KpiFaceState): KpiFace {
   const compact = s.size === 'compact';
   const size = compact ? COMPACT : REGULAR;
   const plain = paint.pill === '';
+  const green = s.variant === 'emerald' || s.variant === 'light';
   return {
     card:
       `flex min-w-0 flex-col @container ${size.card} ${paint.card}` +
       (s.foot ? size.tall : '') +
       (s.entering ? ' enter-up lift' : '') +
       (s.interactive ? INTERACTIVE : '') +
-      (s.selected ? ` ${SELECTED_RING[s.variant]}` : ''),
+      (s.selected ? ` ${SELECTED_RING[green ? 'emerald-dark' : s.variant]}` : ''),
     label: `${size.label} ${compact || !plain ? paint.text : 'text-fg'}`,
     labelText: 'min-w-0 break-words',
     icon: s.ring ? 'hidden' : size.icon + (compact ? '' : paint.circle),
     tag: size.tag + (paint.pill || 'bg-chip-neutral text-fg'),
     value:
-      `${s.words ? size.words : size.value} ${paint.number || TONES[s.tone]}` +
+      `${s.words ? size.words : size.value} ${paint.number || (s.tone === 'muted' ? 'text-fg-muted' : 'text-fg')}` +
       (compact && s.anchored && !s.valueTop ? ' mt-auto' : ''),
     skeleton: size.skeleton + paint.track,
     spacer: compact && !(s.anchored && s.valueTop) ? '' : 'min-h-2 flex-1',

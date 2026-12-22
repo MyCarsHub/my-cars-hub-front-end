@@ -6,6 +6,7 @@ import { provideUiNextOn, renderNext } from '../../services/ui-next.testing';
 import { componentCss } from '../core/component-css.testing';
 import { KpiCard, KpiCardVariant } from './kpi-card';
 import { drawingOf } from './kpi-drawing';
+import { drawingInk } from './kpi-face-next';
 import { figureSize, fitSize, splitFigure } from './kpi-figure';
 import { KpiFigureText } from './kpi-figure-text';
 
@@ -61,7 +62,7 @@ function sizeAt(text: string, width: number): number {
 describe('KpiCard, visual novo: cores', () => {
   it.each<[KpiCardVariant, string, string]>([
     ['primary', 'bg-primary-500', 'text-white'],
-    ['emerald', 'bg-emerald-600', 'text-white'],
+    ['emerald', 'bg-emerald-700', 'text-white'],
     ['emerald-dark', 'bg-emerald-700', 'text-white'],
     ['blue', 'bg-brand-blue', 'text-black'],
     ['light', 'bg-white', 'text-black'],
@@ -95,6 +96,22 @@ describe('KpiCard, visual novo: cores', () => {
     const chip = el({ variant: 'white', value: '9', delta }).querySelector('[data-kpi-chip]')!;
     expect(chip.classList).toContain('bg-chip-neutral');
     expect(chip.className).not.toContain('bg-surface');
+  });
+
+  it('o número nunca leva a cor da situação; o desenho leva', () => {
+    for (const tone of ['danger', 'warning', 'success'] as const) {
+      const card = el({ variant: 'white', tone, value: '4', parts: { done: 4, of: 8 } });
+      expect([...value(card).classList].filter((c) => /^text-(?!fg|figure)/.test(c))).toEqual([]);
+      expect(value(card).classList, tone).toContain('text-fg');
+      expect(drawingInk('white', tone), tone).not.toContain('text-fg');
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('o ícone do conjunto novo toma o lugar do que a página desenhou, só no visual novo', () => {
+    expect(el({ icon: 'clock', value: '4' }).querySelector('p > i app-icon')).not.toBeNull();
+    TestBed.resetTestingModule();
+    expect(today({ icon: 'clock', value: '4' }).querySelector('app-icon')).toBeNull();
   });
 
   it('o rótulo é uma frase (sem caixa alta) e quebra em vez de ser cortado', () => {
@@ -349,7 +366,7 @@ describe('KpiCard, desenho do próprio dado', () => {
     const card = el({ value: 236, variant: 'light', parts: { done: 236, of: 312 } });
     const ring = card.querySelector('[data-kpi-ring]')!;
     expect(ring.textContent!.trim()).toBe('76%');
-    expect(ring.classList).toContain('text-emerald-600');
+    expect(ring.classList).toContain('text-emerald-700');
     expect(card.querySelector('p > i')!.classList).toContain('hidden');
   });
 
