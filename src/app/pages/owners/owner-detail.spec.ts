@@ -172,6 +172,14 @@ describe('OwnerDetail', () => {
     expect(text(periods[2].querySelector('[data-period-amount]'))).toBe('R$ 300,00');
   });
 
+  it('quem tem CPF e CNPJ vê os dois gravados (FIX-0981)', () => {
+    const owner = { ...DETAIL.owner, cnpjMasked: '**.***.***/****-81' };
+    const { el } = setup({ ...DETAIL, owner });
+    expect(text(el)).toContain('CPF ***.***.**X-56');
+    expect(text(el.querySelector('[data-owner-cnpj-line]'))).toBe('**.***.***/****-81');
+    expect(setup().el.querySelector('[data-owner-cnpj-line]')).toBeNull();
+  });
+
   it('não deixa excluir quem ainda tem carros', () => {
     const { el } = setup();
     expect(text(el)).toContain('Tire os carros deste proprietário antes de excluir.');
