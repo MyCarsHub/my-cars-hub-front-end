@@ -98,7 +98,7 @@ const DELTA_TEXT: Record<KpiDelta['tone'], string> = {
   neutral: 'text-fg-muted',
 };
 
-/** `surface-muted` is the colour of the card itself in the new light theme: the neutral chip needs a step. */
+/** The neutral chip is not a surface: it has its own token, visible on any card. */
 const CHIPS: Record<KpiDelta['tone'], string> = {
   ...PLAIN_CHIP,
   neutral: 'bg-chip-neutral text-fg',
