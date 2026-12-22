@@ -1,4 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+
+import { UiNext } from '../../services/ui-next.service';
+import { Icon } from '../core/icon/icon';
+import { LEGACY_ICONS, nearestIconSize } from '../core/icon/legacy-icons';
 
 /** Traço de cada ícone (canvas InvCel), num viewBox 24×24 com traço arredondado. */
 const PATHS = {
@@ -62,12 +66,19 @@ export function inventoryIconKey(code: string | null | undefined, name: string):
   return BY_WORD.find(([re]) => re.test(n))?.[1] ?? 'box';
 }
 
-/** Ícone de linha do item do inventário. Decorativo: o nome sempre vem escrito ao lado. */
+/**
+ * Ícone de linha do item do inventário. Decorativo: o nome sempre vem escrito ao lado. No visual
+ * novo é o `app-icon` com outro nome (ver `legacy-icons.ts`), e `stroke` não tem efeito.
+ */
 @Component({
   selector: 'app-inventory-icon',
+  imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'inline-flex shrink-0', 'aria-hidden': 'true' },
   template: `
+    @if (ui.on()) {
+      <app-icon [name]="names[key()]" [size]="snap(size())" [attr.data-icon]="key()" />
+    } @else {
     <svg
       [attr.width]="size()"
       [attr.height]="size()"
@@ -81,9 +92,14 @@ export function inventoryIconKey(code: string | null | undefined, name: string):
     >
       <path [attr.d]="path()" />
     </svg>
+    }
   `,
 })
 export class InventoryIcon {
+  protected readonly ui = inject(UiNext);
+  protected readonly names = LEGACY_ICONS.inventory;
+  protected readonly snap = nearestIconSize;
+
   readonly code = input<string | null>(null);
   readonly name = input.required<string>();
   readonly size = input(24);

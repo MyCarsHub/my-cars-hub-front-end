@@ -1,4 +1,8 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+
+import { Icon } from '../../../components/core/icon/icon';
+import { LEGACY_ICONS, nearestIconSize } from '../../../components/core/icon/legacy-icons';
+import { UiNext } from '../../../services/ui-next.service';
 
 export type ContractIconName =
   | 'file'
@@ -27,15 +31,19 @@ export type ContractIconName =
   | 'lock';
 
 /**
- * Ícones de traço da página de contrato (traço 2, currentColor, sempre decorativos), no
- * mesmo molde do `MembersIcon`: o app não tem um set global, cada área tem o seu com os
- * desenhos Lucide que já usa. TODA a página desenha ícone por aqui: um traço, um grid.
+ * Ícones de traço da página de contrato (traço 2, currentColor, sempre decorativos). TODA a página
+ * desenha ícone por aqui: um traço, um grid. No visual novo é o `app-icon` com outro nome (ver
+ * `legacy-icons.ts`), e `stroke` não tem efeito.
  */
 @Component({
   selector: 'app-contract-icon',
+  imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'inline-flex shrink-0', 'aria-hidden': 'true' },
   template: `
+    @if (ui.on()) {
+      <app-icon [name]="names[name()]" [size]="snap(size())" />
+    } @else {
     <svg xmlns="http://www.w3.org/2000/svg" [attr.width]="size()" [attr.height]="size()"
       viewBox="0 0 24 24" fill="none" stroke="currentColor" [attr.stroke-width]="stroke()"
       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -114,9 +122,14 @@ export type ContractIconName =
         }
       }
     </svg>
+    }
   `,
 })
 export class ContractIcon {
+  protected readonly ui = inject(UiNext);
+  protected readonly names = LEGACY_ICONS.contract;
+  protected readonly snap = nearestIconSize;
+
   readonly name = input.required<ContractIconName>();
   readonly size = input(20);
   readonly stroke = input(2);
