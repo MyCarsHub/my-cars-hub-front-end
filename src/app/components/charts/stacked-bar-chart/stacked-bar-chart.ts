@@ -118,7 +118,7 @@ interface LegendItem {
               data-stack-column
               class="flex-1 min-w-0 flex flex-col items-center gap-1.5 rounded-lg transition-colors duration-150"
               role="group"
-              [class.bg-surface-sunken]="i === active()"
+              [class.bg-surface-sunken]="i === active()" [class.next:bg-placeholder-fill]="i === active()"
               [attr.aria-label]="row.label + ': ' + row.totalText + (row.summary ? ' (' + row.summary + ')' : '')"
             >
               <!-- sm:pt-4 keeps room above the tallest column for its total -->

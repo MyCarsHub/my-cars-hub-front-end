@@ -94,7 +94,7 @@ export class NoticeDiscard {
           <div class="grid gap-4" data-testid="notice-body">
             <span
               class="inline-flex w-fit rounded-full px-3 py-1 text-xs font-semibold"
-              [class]="n.type === 'REMINDER' ? 'bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300' : 'bg-surface-muted text-fg-subtle'"
+              [class]="n.type === 'REMINDER' ? 'bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300' : 'bg-surface-muted next:bg-chip-neutral text-fg-subtle'"
               data-testid="notice-type"
             >
               {{ n.type === 'REMINDER' ? 'Lembrete' : 'Novidade' }}
@@ -107,7 +107,7 @@ export class NoticeDiscard {
                 </p>
                 <ul class="mt-1 flex flex-wrap gap-2" data-testid="notice-items">
                   @for (item of n.items; track item) {
-                    <li class="rounded-full bg-surface-muted dark:bg-surface-strong px-3 py-1 text-sm text-fg-body">{{ item }}</li>
+                    <li class="rounded-full bg-surface-muted dark:bg-surface-strong next:bg-chip-neutral px-3 py-1 text-sm text-fg-body">{{ item }}</li>
                   }
                 </ul>
               </div>

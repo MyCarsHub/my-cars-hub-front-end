@@ -142,7 +142,7 @@
               <span
                 title="Cobrança automática via Asaas"
                 class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs
-                       font-semibold bg-surface-sunken text-fg-soft">
+                       font-semibold bg-surface-sunken next:bg-chip-neutral text-fg-soft">
                 <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"
                   viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -478,7 +478,7 @@
                 <div class="flex items-center gap-2 shrink-0">
                   <span
                     class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold"
-                    [class]="caucaoReceivedOutside() ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200' : 'bg-surface-sunken text-fg-muted'"
+                    [class]="caucaoReceivedOutside() ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200' : 'bg-surface-sunken next:bg-chip-neutral text-fg-muted'"
                   >
                     {{ caucaoPlaceholderLabel() }}
                   </span>
@@ -512,7 +512,7 @@
                     <td class="py-2.5 pr-4 tabular-nums text-fg-subtle"><span class="text-fg-faint">—</span></td>
                     <td class="py-2.5 pr-4">
                       <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold"
-                        [class]="caucaoReceivedOutside() ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200' : 'bg-surface-sunken text-fg-muted'">
+                        [class]="caucaoReceivedOutside() ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200' : 'bg-surface-sunken next:bg-chip-neutral text-fg-muted'">
                         {{ caucaoPlaceholderLabel() }}
                       </span>
                     </td>

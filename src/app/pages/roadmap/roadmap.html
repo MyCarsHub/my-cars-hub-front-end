@@ -57,7 +57,7 @@
         <div class="p-4 space-y-3 min-h-[200px]">
           @if (loading() && columnTasksFor(column.key).length === 0) {
             @for (s of skeletons; track trackByIndex($index)) {
-              <div class="bg-surface-muted dark:bg-placeholder-fill border border-edge-soft rounded-xl p-4 animate-pulse">
+              <div class="bg-surface-muted dark:bg-placeholder-fill next:bg-placeholder-fill border border-edge-soft rounded-xl p-4 animate-pulse">
                 <div class="h-4 bg-surface-strong rounded w-3/4 mb-3"></div>
                 <div class="h-3 bg-surface-strong rounded w-full mb-1.5"></div>
                 <div class="h-3 bg-surface-strong rounded w-5/6"></div>
@@ -247,7 +247,7 @@
       </div>
       <div class="flex items-center gap-3">
         <span class="inline-flex items-center justify-center min-w-[28px] px-2 py-0.5 text-[11px] font-bold
-                     text-fg-muted bg-surface-sunken border border-edge rounded-full tracking-wider uppercase">
+                     text-fg-muted bg-surface-sunken next:bg-chip-neutral border border-edge rounded-full tracking-wider uppercase">
           {{ rejectedTasks().length }}
         </span>
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
@@ -401,7 +401,7 @@
             {{ statusLabel(detail.status) }}
           </span>
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold
-                       text-fg-muted bg-surface-muted border border-edge">
+                       text-fg-muted bg-surface-muted next:bg-chip-neutral border border-edge">
             <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none"
               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path>
@@ -410,7 +410,7 @@
           </span>
           @if (isAdmin() && detail.authorName) {
             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold
-                         text-fg-muted bg-surface-muted border border-edge">
+                         text-fg-muted bg-surface-muted next:bg-chip-neutral border border-edge">
               {{ detail.authorName }}
             </span>
           }

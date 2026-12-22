@@ -137,7 +137,7 @@ type CategoryFilter = ExpenseCategory | 'ALL';
                             <span>{{ b.label }}</span>
                             <span class="font-semibold tabular-nums">{{ b.value }}</span>
                           </div>
-                          <div class="h-2 rounded bg-surface-sunken" aria-hidden="true">
+                          <div class="h-2 rounded bg-surface-sunken next:bg-placeholder-fill" aria-hidden="true">
                             <div class="h-2 rounded bg-neutral-700" [style.width.%]="b.pct"></div>
                           </div>
                         </li>

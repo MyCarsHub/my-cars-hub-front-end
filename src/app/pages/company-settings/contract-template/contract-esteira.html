@@ -108,7 +108,7 @@
                   } @else if (aiPending()) {
                     <span class="h-5 w-16 rounded-full bg-placeholder-fill motion-safe:animate-pulse" aria-hidden="true"></span>
                   } @else {
-                    <span id="path-mine-soon" class="rounded-full bg-surface-sunken px-2 py-0.5 text-[13px] font-semibold text-fg-soft">Em breve</span>
+                    <span id="path-mine-soon" class="rounded-full bg-surface-sunken next:bg-chip-neutral px-2 py-0.5 text-[13px] font-semibold text-fg-soft">Em breve</span>
                   }
                 </span>
                 <span class="text-[15px] leading-normal text-fg-muted">
@@ -140,7 +140,7 @@
                 <span class="flex flex-wrap items-center gap-2">
                   <span class="text-[17px] font-semibold leading-snug" [class]="baseState() === 'off' ? 'text-fg-muted' : 'text-fg'">Montar do zero</span>
                   @if (baseState() === 'off') {
-                    <span id="path-zero-soon" class="rounded-full bg-surface-sunken px-2 py-0.5 text-[13px] font-semibold text-fg-soft">Em breve</span>
+                    <span id="path-zero-soon" class="rounded-full bg-surface-sunken next:bg-chip-neutral px-2 py-0.5 text-[13px] font-semibold text-fg-soft">Em breve</span>
                   }
                 </span>
                 <span class="text-[15px] leading-normal text-fg-muted">

@@ -146,7 +146,7 @@ function heightOf(it: RankingItem, all: readonly RankingItem[]): number {
                 data-rank-badge
                 class="size-7 shrink-0 grid place-items-center rounded-full text-xs font-bold"
                 [class.bg-white/20]="row.isHero"
-                [class.bg-surface-sunken]="!row.isHero"
+                [class.bg-surface-sunken]="!row.isHero" [class.next:bg-chip-neutral]="!row.isHero"
                 [class.text-fg-body]="!row.isHero"
                 ><span aria-hidden="true">{{ row.rank }}</span
                 ><span class="sr-only">{{ row.rank }}º lugar</span></span

@@ -70,7 +70,7 @@ const MAX_DAILY_GOAL_CENTS = 9_999_900;
                     }
                   </div>
                   <div role="progressbar" [attr.aria-label]="p.label" aria-valuemin="0" aria-valuemax="100"
-                    [attr.aria-valuenow]="p.pct" class="h-2 rounded bg-surface-sunken">
+                    [attr.aria-valuenow]="p.pct" class="h-2 rounded bg-surface-sunken next:bg-placeholder-fill">
                     <div class="h-2 rounded bg-success-500" [style.width.%]="p.pct"></div>
                   </div>
                   <span class="text-[13px] text-fg-muted">{{ p.status }}</span>

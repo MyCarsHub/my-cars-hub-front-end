@@ -410,7 +410,7 @@
                       <span>{{ g.label }}</span><span class="tabular-nums">{{ g.value }}</span>
                     </div>
                     <div role="progressbar" [attr.aria-label]="'Meta da ' + g.label" aria-valuemin="0" aria-valuemax="100"
-                      [attr.aria-valuenow]="g.pct" class="h-2 rounded bg-surface-sunken overflow-hidden">
+                      [attr.aria-valuenow]="g.pct" class="h-2 rounded bg-surface-sunken next:bg-placeholder-fill overflow-hidden">
                       <div class="h-full rounded" [style.width.%]="g.pct" [class]="g.hit ? 'bg-emerald-700' : 'bg-primary-500'"></div>
                     </div>
                   </div>
