@@ -715,7 +715,7 @@ export class InsuranceInstallmentsCard {
   protected chipFor(row: InsuranceInstallment): { label: string; chip: string } {
     if (row.paid) return { label: 'Paga', chip: 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200' };
     if (row.dueDate < this.today) return { label: 'Atrasada', chip: 'bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300' };
-    return { label: 'Prevista', chip: 'bg-surface-sunken dark:bg-surface-strong text-fg-soft' };
+    return { label: 'Prevista', chip: 'bg-chip-neutral text-fg-soft' };
   }
 
   protected formatDate(iso: string | null | undefined): string {

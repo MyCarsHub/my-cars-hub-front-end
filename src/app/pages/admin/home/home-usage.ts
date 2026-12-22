@@ -108,7 +108,7 @@ const num = (n: number | null | undefined, kind: 'integer' | 'decimal' = 'intege
                     class="press flex items-center gap-2 min-h-11 text-xs rounded-xl px-1 -mx-1 hover:bg-surface-muted
                            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
                   >
-                    <span class="size-6 shrink-0 grid place-items-center rounded-full bg-surface-sunken dark:bg-surface-strong text-[10px] font-bold text-fg-body">{{ i + 1 }}</span>
+                    <span class="size-6 shrink-0 grid place-items-center rounded-full bg-chip-neutral text-[10px] font-bold text-fg-body">{{ i + 1 }}</span>
                     <span class="flex-1 min-w-0 truncate text-fg">{{ p.name }}</span>
                     <b class="shrink-0 text-fg tabular-nums">{{ p.value }}</b>
                   </a>

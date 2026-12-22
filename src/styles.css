@@ -105,6 +105,9 @@
      progresso e célula de nível 0 do heatmap. Nunca fundo de seção, linha, poço ou painel.
      No claro é o mesmo degrau do `surface-sunken` (o claro não muda); no escuro, ver `.dark`. */
   --color-placeholder-fill: var(--color-neutral-100);
+  /* CHIP NEUTRO (situação sem cor, contagem, inicial de nome): também não é superfície, e é o
+     mesmo nos dois visuais. Vale o par que ele substitui, `surface-sunken` / `surface-strong`. */
+  --color-chip-neutral: var(--color-neutral-100);
   --color-fg-strong: var(--color-neutral-950);
   --color-fg: var(--color-neutral-900);
   --color-fg-body: var(--color-neutral-800);
@@ -483,6 +486,7 @@ body {
   --color-edge-strong: #6E6E78;
   --color-edge-field: #75757E;
   --color-placeholder-fill: rgba(255, 255, 255, 0.07);
+  --color-chip-neutral: #323237;
   --color-fg-strong: #FAFAFA;
   --color-fg: #F4F4F5;
   --color-fg-body: #E7E7EA;
@@ -676,6 +680,7 @@ body {
   --color-edge-strong: var(--color-neutral-300);
   --color-edge-field: var(--color-neutral-200);
   --color-placeholder-fill: var(--color-neutral-100);
+  --color-chip-neutral: var(--color-neutral-100);
   --color-fg-strong: var(--color-neutral-950);
   --color-fg: var(--color-neutral-900);
   --color-fg-body: var(--color-neutral-800);

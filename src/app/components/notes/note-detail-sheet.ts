@@ -56,7 +56,7 @@ const UNTRACKED: NoteTracker = (call) => call;
           @if (link(); as l) {
             <a [routerLink]="l.route" (click)="sheet().requestClose()"
                class="press inline-flex items-center h-[26px] px-2.5 rounded-full text-[12.5px] font-semibold
-                      bg-surface-sunken dark:bg-surface-strong text-fg-soft hover:text-fg
+                      bg-chip-neutral text-fg-soft hover:text-fg
                       focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
               {{ l.label }}
             </a>
@@ -256,7 +256,7 @@ export class NoteDetailSheet implements OnInit {
       case 'archive':
         return 'bg-rose-100 text-rose-800 dark:bg-rose-500/15 dark:text-rose-200';
       default:
-        return 'bg-surface-sunken text-fg-muted dark:bg-surface-strong';
+        return 'bg-chip-neutral text-fg-muted';
     }
   }
 

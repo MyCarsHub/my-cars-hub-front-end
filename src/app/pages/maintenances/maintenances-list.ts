@@ -190,12 +190,12 @@ export class MaintenancesList implements OnInit {
 
   protected typeInfo(t: MaintenanceType): { label: string; chip: string } {
     const o = MAINTENANCE_TYPE_OPTIONS.find((x) => x.value === t);
-    return o ? { label: o.label, chip: o.chip } : { label: t, chip: 'bg-surface-sunken dark:bg-surface-strong' };
+    return o ? { label: o.label, chip: o.chip } : { label: t, chip: 'bg-chip-neutral' };
   }
 
   protected statusInfo(s: MaintenanceStatus): { label: string; chip: string } {
     const o = MAINTENANCE_STATUS_OPTIONS.find((x) => x.value === s);
-    return o ? { label: o.label, chip: o.chip } : { label: s, chip: 'bg-surface-sunken dark:bg-surface-strong' };
+    return o ? { label: o.label, chip: o.chip } : { label: s, chip: 'bg-chip-neutral' };
   }
 
   protected vehiclePlate(vehicleId: string): string {

@@ -42,7 +42,7 @@ export const INVENTORY_CHIP_CLASS: Readonly<Record<InventoryTileState, string>> 
   PRESENT: 'bg-success-100 text-success-900',
   MISSING: 'bg-brand-soft text-brand-strong',
   DAMAGED: 'bg-amber-100 text-amber-800',
-  TODO: 'bg-surface-sunken dark:bg-surface-strong text-fg-muted',
+  TODO: 'bg-chip-neutral text-fg-muted',
 };
 
 /** Fundo do quadradinho do ícone nos contadores (mesma cor do chip; o neutro é a página). */

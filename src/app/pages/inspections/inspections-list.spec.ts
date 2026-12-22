@@ -488,7 +488,7 @@ describe('InspectionsList', () => {
       };
 
       expect(chip('PENDING')).toMatchObject({ label: 'Em andamento' });
-      expect(chip('PENDING').cls).toContain('bg-surface-sunken');
+      expect(chip('PENDING').cls).toContain('bg-chip-neutral');
       expect(chip('SUBMITTED')).toMatchObject({ label: 'Aguardando aprovação' });
       expect(chip('SUBMITTED').cls).toContain('bg-amber-100');
       expect(chip('APPROVED').cls).toContain('bg-emerald-100');
