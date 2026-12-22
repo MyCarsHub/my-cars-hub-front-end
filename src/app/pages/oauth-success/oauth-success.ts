@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { timeout } from 'rxjs';
+import { EmptyError, timeout } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../services/auth.service';
 import { SessionService } from '../../services/session.service';
@@ -155,8 +155,9 @@ export class OauthSuccess implements OnInit {
         }
         this.router.navigate([isCompleted ? home : '/onboarding']);
       },
-      error: () => {
-        this.sessionService.clear();
+      error: (error: unknown) => {
+        // Vazio = a sessão mudou com o `/auth/me` no ar: a de agora não é desta tela limpar.
+        if (!(error instanceof EmptyError)) this.sessionService.clear();
         this.failToLogin();
       },
     });

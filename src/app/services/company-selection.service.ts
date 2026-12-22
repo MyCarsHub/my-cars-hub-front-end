@@ -1,6 +1,6 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map, tap } from 'rxjs';
+import { Observable, map, tap, throwIfEmpty } from 'rxjs';
 
 import { environment } from '../../environments/environment';
 import { SessionService } from './session.service';
@@ -82,7 +82,8 @@ export class CompanySelectionService {
       ? this.http.post<SelectCompanyResponse>(url, {}, { context })
       : this.http.post<SelectCompanyResponse>(url, {});
 
-    return request$.pipe(
+    // Depois do "Sair", o token que chega atrasado não entra: termina em erro, sem gravar.
+    return whileSameSession(this.session, () => request$).pipe(
       map((response): SelectCompanyOutcome => {
         const token = response?.token;
         if (!token) {
@@ -99,6 +100,7 @@ export class CompanySelectionService {
         this.session.setToken(token);
         return { kind: 'ACCESS', token };
       }),
+      throwIfEmpty(),
     );
   }
 

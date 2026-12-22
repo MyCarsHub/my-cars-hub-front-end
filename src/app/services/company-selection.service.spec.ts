@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CompanySelectionService } from './company-selection.service';
 import { featuresSessionVersion } from './features-session';
+import { InviteOnboardingTokenStore } from './invite-onboarding-token.store';
 import { SessionService } from './session.service';
 import { environment } from '../../environments/environment';
 
@@ -70,6 +71,29 @@ describe('CompanySelectionService', () => {
     expect(error).toHaveBeenCalled();
     expect(store['token']).toBe('token-da-empresa-a');
   });
+
+  it.each([{ kind: 'ACCESS' }, { kind: 'INVITE_ONBOARDING' }])(
+    'resposta $kind que chega depois do "Sair" não grava token e termina em erro',
+    ({ kind }) => {
+      const reply = new Subject<{ token: string; kind: string }>();
+      httpPost.mockReturnValue(reply);
+      const parked = vi.spyOn(TestBed.inject(InviteOnboardingTokenStore), 'set');
+      const seen: string[] = [];
+      service.selectDetailed('company-b').subscribe({
+        next: () => seen.push('next'),
+        error: () => seen.push('error'),
+        complete: () => seen.push('complete'),
+      });
+
+      delete store['token'];
+      reply.next({ token: 'token-da-empresa-b', kind });
+      reply.complete();
+
+      expect(store).toEqual({});
+      expect(parked).not.toHaveBeenCalled();
+      expect(seen).toEqual(['error']);
+    },
+  );
 
   /**
    * FIX-0363 — a lista de empresas era um SNAPSHOT do login. Quem aceitava um
