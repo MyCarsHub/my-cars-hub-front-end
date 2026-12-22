@@ -21,6 +21,7 @@ import { SessionService } from '../../services/session.service';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { CardSkeleton } from './components/card-skeleton';
 import { PageCard } from '../../components/core/page-card/page-card';
+import { SummaryGrid } from '../../components/core/summary-grid/summary-grid';
 import { DashboardService } from '../../services/dashboard.service';
 import {
     CashflowEventDto,
@@ -137,6 +138,7 @@ function monthLong(key: string): string {
         AlertBanner,
         RouterLink,
         KpiCard,
+        SummaryGrid,
         ExpenseBreakdown,
         CardSkeleton,
         DashboardAchievements,

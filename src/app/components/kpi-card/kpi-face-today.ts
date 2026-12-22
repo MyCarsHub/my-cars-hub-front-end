@@ -1,5 +1,6 @@
 import {
   BLACK_PILL,
+  DELTA_INK,
   INTERACTIVE,
   KpiCardSize,
   KpiCardTone,
@@ -10,6 +11,7 @@ import {
   PAINTED_PILL,
   PLAIN_CHIP,
   SELECTED_RING,
+  STATE_INK,
   inkOf,
 } from './kpi-face';
 
@@ -91,19 +93,12 @@ const LOOKS: Record<KpiCardVariant, Look> = {
 };
 
 const TONES: Record<KpiCardTone, string> = {
+  ...STATE_INK,
   default: 'text-gray-900 dark:text-fg', // gate-ok: fe-banned-palette moved from kpi-card.ts, today's look
-  success: 'text-emerald-700 dark:text-emerald-300',
-  danger: 'text-rose-700 dark:text-rose-300',
-  warning: 'text-amber-700 dark:text-amber-300',
-  primary: 'text-primary-700 dark:text-primary-400',
   muted: 'text-gray-600 dark:text-fg-muted', // gate-ok: fe-banned-palette moved from kpi-card.ts, today's look
 };
 
-const DELTA_PLAIN: Record<KpiDelta['tone'], string> = {
-  good: 'text-emerald-700 dark:text-emerald-300',
-  bad: 'text-rose-700 dark:text-rose-300',
-  neutral: QUIET,
-};
+const DELTA_PLAIN: Record<KpiDelta['tone'], string> = { ...DELTA_INK, neutral: QUIET };
 
 /*
  * The number FITS its card, never cut: its size is the card width divided by the text length

@@ -2,7 +2,8 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
-import { PaintedAction, PaintedCard, PaintedRing, PaintedStats, PaintedTone } from './painted-card';
+import { componentCss } from '../component-css.testing';
+import { PaintedAction,PaintedCard, PaintedRing, PaintedStats, PaintedTone } from './painted-card';
 
 @Component({
   imports: [PaintedCard, PaintedRing, PaintedStats, PaintedAction],
@@ -69,10 +70,60 @@ describe('PaintedCard: as quatro cores', () => {
 
   it('no visual novo o número do rodapé quebra de coluna em vez de ser cortado', () => {
     const root = render('green');
-    expect(root.querySelector('dd')!.classList).toContain('next:whitespace-normal');
-    expect(root.querySelector('dl')!.className).toContain(
-      'next:grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))]',
-    );
-    expect(root.querySelector('dl')!.classList).toContain('next:border-t-0');
+    expect(componentCss(root.querySelector('dl')!), 'visual de hoje').toBe('');
+    root.classList.add('ui-next');
+    expect(componentCss(root.querySelector('dl')!)).toContain('auto-fit');
+    expect(componentCss(root.querySelector('dl')!)).toContain('border-top-width: 0');
+    expect(componentCss(root.querySelector('dd')!)).toContain('white-space: normal');
+    expect(componentCss(root.querySelector('dt')!)).toContain('color: inherit');
+  });
+
+  it('no extrato que vira papel os números do rodapé ficam como hoje', () => {
+    const root = render('green');
+    root.classList.add('ui-next');
+    root.querySelector('app-painted-card')!.classList.add('theme-paper');
+    for (const tag of ['dl', 'dt', 'dd']) {
+      expect(componentCss(root.querySelector(tag)!), tag).toBe('');
+    }
+  });
+});
+
+@Component({
+  imports: [PaintedCard, PaintedStats],
+  template: `
+    <app-painted-card [tone]="tone()">
+      <dl appPaintedStats [stats]="stats"></dl>
+    </app-painted-card>
+    <dl appPaintedStats [stats]="stats" data-alone></dl>
+  `,
+})
+class StatsWithoutTone {
+  readonly tone = signal<PaintedTone>('blue');
+  readonly stats = [{ label: 'Por semana', value: 'R$ 900,00' }];
+}
+
+describe('PaintedStats sem cor informada', () => {
+  it('usa a tinta do cartão em volta: preta no azul e no branco, branca nos outros', () => {
+    const fixture = TestBed.createComponent(StatsWithoutTone);
+    const root = fixture.nativeElement as HTMLElement;
+    const ink = (tone: PaintedTone): string => {
+      fixture.componentInstance.tone.set(tone);
+      fixture.detectChanges();
+      return root.querySelector('app-painted-card dt')!.className;
+    };
+    for (const tone of ['blue', 'white'] as const) {
+      expect(ink(tone), tone).toContain('text-black');
+      expect(ink(tone), tone).not.toContain('text-white');
+    }
+    for (const tone of ['orange', 'green'] as const) {
+      expect(ink(tone), tone).toContain('text-white/85');
+    }
+  });
+
+  it('fora de um cartão pintado continua como hoje', () => {
+    const fixture = TestBed.createComponent(StatsWithoutTone);
+    fixture.detectChanges();
+    const alone = (fixture.nativeElement as HTMLElement).querySelector('[data-alone] dt')!;
+    expect(alone.classList).toContain('text-white/85');
   });
 });

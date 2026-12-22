@@ -1,5 +1,6 @@
 import {
   BLACK_PILL,
+  DELTA_INK,
   INTERACTIVE,
   KpiCardTone,
   KpiCardVariant,
@@ -9,6 +10,7 @@ import {
   PAINTED_PILL,
   PLAIN_CHIP,
   SELECTED_RING,
+  STATE_INK,
 } from './kpi-face';
 
 /*
@@ -84,19 +86,12 @@ const PAINTS: Record<KpiCardVariant, Paint> = {
 };
 
 const TONES: Record<KpiCardTone, string> = {
+  ...STATE_INK,
   default: 'text-fg',
-  success: 'text-emerald-700 dark:text-emerald-300',
-  danger: 'text-rose-700 dark:text-rose-300',
-  warning: 'text-amber-700 dark:text-amber-300',
-  primary: 'text-primary-700 dark:text-primary-400',
   muted: 'text-fg-muted',
 };
 
-const DELTA_TEXT: Record<KpiDelta['tone'], string> = {
-  good: 'text-emerald-700 dark:text-emerald-300',
-  bad: 'text-rose-700 dark:text-rose-300',
-  neutral: 'text-fg-muted',
-};
+const DELTA_TEXT: Record<KpiDelta['tone'], string> = { ...DELTA_INK, neutral: 'text-fg-muted' };
 
 /** The neutral chip is not a surface: it has its own token, visible on any card. */
 const CHIPS: Record<KpiDelta['tone'], string> = {

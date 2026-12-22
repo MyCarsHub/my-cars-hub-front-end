@@ -1,5 +1,5 @@
 <section
-  class="bg-surface rounded-card border border-edge shadow-sm next:shadow-none overflow-hidden"
+  class="bg-surface rounded-card border border-edge shadow-card overflow-hidden"
   [class.h-full]="fill()"
   [class.flex]="fill()"
   [class.flex-col]="fill()"
@@ -53,9 +53,11 @@
 
   @if (open()) {
     <!-- Visual novo: o corpo `p-4` de quem consome ganha o recuo do cartão (o canto é maior) e
-         perde o respiro de cima, que somava com o do título (36px): ficam os 20px do título. -->
+         perde o respiro de cima, que somava com o do título: fica só o do título. Um corpo
+         `theme-paper` é uma folha com fundo próprio (prévia do blog) e mantém o recuo dele. -->
     <div
-      class="next:max-sm:[&>.p-4]:px-card next:max-sm:[&>.p-4]:pb-card next:[&>:is(.p-3,.p-4)]:pt-0"
+      class="next:max-sm:[&>.p-4:not(.theme-paper)]:px-card next:max-sm:[&>.p-4:not(.theme-paper)]:pb-card
+             next:[&>:is(.p-3,.p-4):not(.theme-paper)]:pt-0"
       [id]="contentId"
       [class.flex-1]="fill()"
       [class.flex]="fill()"

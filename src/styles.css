@@ -27,8 +27,8 @@
    dentro do `.theme-paper` (contrato, prévias e os cards de plano).
 
    ANTES DE USAR: quase tudo é TOKEN que troca de valor sob `.ui-next` (raios, respiro, altura,
-   número grande, pesos, curva). `next:` é para o que não é valor: esconder, reordenar, tirar a
-   sombra. Cada `next:` pesa na folha inicial de todo mundo.
+   número grande, sombra, pesos, curva). `next:` é para o que não é valor: esconder, reordenar.
+   Cada `next:` pesa na folha inicial de todo mundo.
 
    COMO COMBINA (medido na folha gerada, preso em `ui-next-css.spec.ts`):
    · `next:x` vence toda classe sem `next:` da mesma propriedade, inclusive `sm:`, `lg:`, `dark:`
@@ -234,6 +234,12 @@
   --leading-figure: 1.35;
   --tracking-figure: 0em;
   --text-unit: 1em;
+  /* Sombra do cartão: o visual novo não tem. A variável é outra porque o Tailwind copia para o
+     utilitário o valor de um `--shadow-*`, e copiado ele não trocaria sob `.ui-next`. */
+  --shadow-card: var(--elevation-card);    /* shadow-card  ← shadow-sm de cartão */
+  --shadow-group: var(--elevation-group);  /* shadow-group ← a de uma lista agrupada */
+  --elevation-card: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --elevation-group: 0 1px 2px rgb(16 16 16 / 0.05);
 
   /* AZUL OFICIAL, ao lado do laranja e do verde (um valor só). O texto em cima é SEMPRE preto
      (branco daria 2,09:1). `soft` + `strong` é o par do chip; o escuro dos dois mora no `.dark`.
@@ -554,6 +560,8 @@ body {
   --tracking-figure: -0.035em;
   /* Proporção do número, com um piso para ler, e nunca maior que ele (o KPI encolhe para caber). */
   --text-unit: min(1em, max(0.43em, 0.9375rem));
+  --elevation-card: 0 0 #0000;
+  --elevation-group: 0 0 #0000;
 }
 
 @media (min-width: 640px) {
@@ -619,6 +627,8 @@ body {
   --leading-figure: 1.35;
   --tracking-figure: 0em;
   --text-unit: 1em;
+  --elevation-card: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --elevation-group: 0 1px 2px rgb(16 16 16 / 0.05);
 }
 
 @media (min-width: 640px) {

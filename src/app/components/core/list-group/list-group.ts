@@ -39,7 +39,7 @@ export class ListGroup {
   protected readonly cardClass = computed(
     () =>
       'bg-surface border border-edge rounded-card overflow-hidden next:py-1.5 ' +
-      (this.flat() ? '' : 'shadow-[0_1px_2px_rgb(16_16_16/0.05)] dark:shadow-none next:shadow-none'),
+      (this.flat() ? '' : 'shadow-group dark:shadow-none'),
   );
 
   readonly heading = input<string | null>(null);

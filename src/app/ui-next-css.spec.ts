@@ -5,6 +5,8 @@ import { AtRule, Root, Rule, parse } from 'postcss';
 import { compile } from 'tailwindcss';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { TRACKING_EM, UNIT_FLOOR_REM, UNIT_RATIO } from './components/kpi-card/kpi-figure';
+
 /**
  * O contrato do visual novo na folha GERADA, não no arquivo: é o Tailwind que decide a ordem e o
  * que cada nome vira, e uma versão nova pode mudar os dois. Toda onda do visual novo se apoia em
@@ -53,6 +55,12 @@ const TWO_VALUES: readonly (readonly [utility: string, token: string, today: str
   ['leading-figure', '--leading-figure', '1.35'],
   ['tracking-figure', '--tracking-figure', '0em'],
   ['text-unit', '--text-unit', '1em'],
+  [
+    'shadow-card',
+    '--elevation-card',
+    '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
+  ],
+  ['shadow-group', '--elevation-group', '0 1px 2px rgb(16 16 16 / 0.05)'],
 ];
 
 const ONE_VALUE = [
@@ -278,6 +286,20 @@ describe('visual novo na folha gerada', () => {
       return next === undefined || next === today;
     });
     expect(forgotten.map(([name]) => name)).toEqual([]);
+  });
+
+  it('a conta do tamanho do KPI usa os números da folha', () => {
+    // `figureSize` precisa deles como número; uma largura diferente da outra corta o valor.
+    expect(declared(sheet, '.ui-next', '--tracking-figure')).toBe(`-${TRACKING_EM}em`);
+    expect(declared(sheet, '.ui-next', '--text-unit')).toBe(
+      `min(1em, max(${UNIT_RATIO}em, ${UNIT_FLOOR_REM}rem))`,
+    );
+    // E valem em toda largura: nenhuma media os troca.
+    const inMedia: string[] = [];
+    sheet.walkDecls(/^--(tracking-figure|text-unit)$/, (node) => {
+      if (mediaOf(node.parent as Rule) !== '') inMedia.push(node.toString());
+    });
+    expect(inMedia).toEqual([]);
   });
 
   it.each(ALREADY_IN_USE)('%s acompanha sozinha: lê %s, que muda sob .ui-next', (name, token) => {

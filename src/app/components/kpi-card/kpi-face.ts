@@ -91,6 +91,20 @@ export const inkOf = (variant: KpiCardVariant): KpiInk => INKS[variant];
 export const PAINTED_PILL = 'bg-black/20 text-white';
 export const BLACK_PILL = 'bg-black/10 text-black';
 
+/** State colours of the number, the same in both looks; each look adds its own neutrals. */
+export const STATE_INK = {
+  success: 'text-emerald-700 dark:text-emerald-300',
+  danger: 'text-rose-700 dark:text-rose-300',
+  warning: 'text-amber-700 dark:text-amber-300',
+  primary: 'text-primary-700 dark:text-primary-400',
+} as const satisfies Partial<Record<KpiCardTone, string>>;
+
+/** Variation line on an unpainted card: the state colours again, so good is one green. */
+export const DELTA_INK = {
+  good: STATE_INK.success,
+  bad: STATE_INK.danger,
+} as const satisfies Partial<Record<KpiDelta['tone'], string>>;
+
 /** Chip of the variation on an unpainted card. */
 export const PLAIN_CHIP: Record<KpiDelta['tone'], string> = {
   good: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300',

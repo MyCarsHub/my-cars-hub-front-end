@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ViewEncapsulation,
+  computed,
+  inject,
+  input,
+} from '@angular/core';
 
 export type PaintedTone = 'orange' | 'green' | 'blue' | 'white';
 
@@ -102,29 +109,49 @@ export interface PaintedStat {
 @Component({
   selector: 'dl[appPaintedStats]',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  encapsulation: ViewEncapsulation.None,
+  styles: `
+    .ui-next dl[appPaintedStats]:not(.theme-paper *) {
+      grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+      gap: calc(var(--spacing) * 4) calc(var(--spacing) * 3);
+      padding-top: var(--spacing);
+      border-top-width: 0;
+    }
+    .ui-next dl[appPaintedStats]:not(.theme-paper *) dt {
+      font-size: var(--text-sm);
+      line-height: calc(var(--spacing) * 4.5);
+      white-space: normal;
+      color: inherit;
+    }
+    .ui-next dl[appPaintedStats]:not(.theme-paper *) dd {
+      font-size: var(--text-lg);
+      line-height: var(--text-lg--line-height);
+      white-space: normal;
+      overflow-wrap: break-word;
+    }
+  `,
   host: {
-    class:
-      'm-0 grid grid-cols-2 sm:grid-cols-4 gap-x-2 gap-y-3 sm:gap-2 border-t pt-3 ' +
-      'next:grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] next:gap-x-3 next:gap-y-4 next:border-t-0 next:pt-1',
+    class: 'm-0 grid grid-cols-2 sm:grid-cols-4 gap-x-2 gap-y-3 sm:gap-2 border-t pt-3',
     '[class]': 'dark() ? "border-black/15" : "border-white/25"',
   },
   template: `
     @for (stat of stats(); track stat.label) {
       <div class="min-w-0 flex flex-col-reverse gap-0.5">
-        <dt
-          class="text-xs truncate next:text-sm/4.5 next:whitespace-normal"
-          [class]="dark() ? 'text-black' : 'text-white/85 next:text-white'"
-        >{{ stat.label }}</dt>
-        <dd class="m-0 text-sm sm:text-lg next:text-lg font-semibold tabular-nums truncate next:whitespace-normal next:break-words">{{ stat.value }}</dd>
+        <dt class="text-xs truncate" [class]="dark() ? 'text-black' : 'text-white/85'">{{ stat.label }}</dt>
+        <dd class="m-0 text-sm sm:text-lg font-semibold tabular-nums truncate">{{ stat.value }}</dd>
       </div>
     }
   `,
 })
 export class PaintedStats {
+  private readonly card = inject(PaintedCard, { optional: true });
+
   readonly stats = input.required<readonly PaintedStat[]>();
-  /** A cor do cartão em volta; só muda a tinta (preta no azul e no branco). */
-  readonly tone = input<PaintedTone>('orange');
-  protected readonly dark = computed(() => INK[this.tone()] !== 'text-white');
+  /** Só muda a tinta (preta no azul e no branco). Sem ela vale a cor do cartão em volta. */
+  readonly tone = input<PaintedTone | null>(null);
+  protected readonly dark = computed(
+    () => INK[this.tone() ?? this.card?.tone() ?? 'orange'] !== 'text-white',
+  );
 }
 
 const ACTION: Record<PaintedTone, string> = {

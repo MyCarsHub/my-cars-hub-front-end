@@ -160,15 +160,12 @@
 
     <!--
         KPI da operação (protótipo Main.dc.html): seis cartões, nunca uma fileira
-        quebrada. Celular 2x3, tablet 3x2, desktop 6x1; o ROI da frota fica numa
-        linha própria (col-span-full) para não sobrar cartão sozinho em nenhum
-        tamanho. Os números do período são os do seletor logo abaixo.
+        quebrada. Celular 2x3, tablet 3x2, desktop 6x1 (no visual novo, só onde o
+        dinheiro cabe num sexto da página; antes disso segue 3x2). Os números do
+        período são os do seletor logo abaixo.
     -->
     @let f = summary()?.finance;
-    <section
-        class="grid gap-3 grid-cols-2 md:grid-cols-3 xl:grid-cols-6 mb-6"
-        data-kpi-grid
-    >
+    <section app-summary-grid layout="6" class="mb-6" data-kpi-grid>
         <div
             app-kpi-card
             data-billed-card

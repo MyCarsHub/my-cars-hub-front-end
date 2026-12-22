@@ -1,4 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ViewEncapsulation,
+  computed,
+  input,
+} from '@angular/core';
 
 /** Um dado da faixa: nome embaixo, valor em cima e, se houver, o traçado de um ícone de 24px. */
 export interface SpecStripItem {
@@ -35,23 +41,43 @@ function display(value: SpecStripItem['value']): string | null {
 @Component({
   selector: 'app-spec-strip',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  encapsulation: ViewEncapsulation.None,
+  /* Visual novo: ícone à esquerda e, ao lado, o valor sobre o nome. */
+  styles: `
+    .ui-next app-spec-strip:not(.theme-paper *) > dl {
+      gap: calc(var(--spacing) * 5) calc(var(--spacing) * 4);
+    }
+    .ui-next app-spec-strip:not(.theme-paper *) [data-spec] {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 0 calc(var(--spacing) * 3);
+      text-align: left;
+    }
+    .ui-next app-spec-strip:not(.theme-paper *) dt {
+      grid-column-start: 2;
+      font-size: var(--text-sm);
+      line-height: var(--text-sm--line-height);
+    }
+    .ui-next app-spec-strip:not(.theme-paper *) dd {
+      grid-area: 1 / 2;
+      font-size: var(--text-base);
+      line-height: var(--text-base--line-height);
+    }
+    .ui-next app-spec-strip:not(.theme-paper *) svg {
+      grid-row: 1 / span 2;
+    }
+  `,
   host: { class: '@container block min-w-0' },
   template: `
     <dl
-      class="m-0 grid grid-cols-2 @min-[24rem]:grid-cols-4 gap-x-1 gap-y-3 next:gap-x-4 next:gap-y-5"
+      class="m-0 grid grid-cols-2 @min-[24rem]:grid-cols-4 gap-x-1 gap-y-3"
       [attr.aria-label]="ariaLabel()"
     >
       @for (cell of cells(); track $index) {
-        <!-- Visual novo: ícone à esquerda e, ao lado, o valor sobre o nome. -->
-        <div
-          class="flex min-w-0 flex-col-reverse items-center gap-1 text-center
-                 next:grid next:grid-cols-[auto_minmax(0,1fr)] next:gap-x-3 next:gap-y-0 next:text-left"
-          data-spec
-        >
-          <dt class="text-xs text-fg-subtle next:col-start-2 next:text-sm">{{ cell.label }}</dt>
+        <div class="flex min-w-0 flex-col-reverse items-center gap-1 text-center" data-spec>
+          <dt class="text-xs text-fg-subtle">{{ cell.label }}</dt>
           <dd
-            class="m-0 max-w-full text-sm font-semibold tabular-nums [overflow-wrap:anywhere]
-                   next:col-start-2 next:row-start-1 next:text-base"
+            class="m-0 max-w-full text-sm font-semibold tabular-nums [overflow-wrap:anywhere]"
             [class.text-fg]="!cell.empty"
             [class.text-fg-subtle]="cell.empty"
             [attr.aria-label]="cell.empty ? 'Não informado' : null"
@@ -60,7 +86,7 @@ function display(value: SpecStripItem['value']): string | null {
           </dd>
           @if (cell.icon; as d) {
             <svg
-              class="h-[22px] w-[22px] flex-none text-fg-muted next:row-span-2 next:row-start-1"
+              class="h-[22px] w-[22px] flex-none text-fg-muted"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"

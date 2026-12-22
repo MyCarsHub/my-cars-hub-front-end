@@ -1,4 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ViewEncapsulation,
+  computed,
+  input,
+} from '@angular/core';
 
 export type StatusChipTone = 'green' | 'orange' | 'amber' | 'neutral' | 'blue' | 'red' | 'white';
 
@@ -12,12 +18,6 @@ const TONE: Record<StatusChipTone, string> = {
   red: 'bg-rose-100 dark:bg-rose-500/15 text-rose-800 dark:text-rose-200',
   white: 'bg-white/15 text-white',
 };
-
-/**
- * No visual novo o azul é o oficial da marca, venha ele do tom ou de uma classe pronta de
- * `status-maps.ts` ("Ativo", "Agendada"): todo chip azul do app muda aqui, num lugar só.
- */
-const OFFICIAL_BLUE = 'next:bg-brand-blue-soft next:text-brand-blue-strong';
 
 const BASE =
   'inline-flex items-center rounded-full font-semibold whitespace-nowrap flex-none ' +
@@ -43,6 +43,17 @@ const WRAP_BASE =
 @Component({
   selector: 'app-status-chip',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  encapsulation: ViewEncapsulation.None,
+  /*
+   * No visual novo o azul é o oficial da marca, venha ele do tom ou de uma classe pronta de
+   * `status-maps.ts` ("Ativo", "Agendada"): todo chip azul do app muda aqui, num lugar só.
+   */
+  styles: `
+    .ui-next app-status-chip[class*='bg-blue-']:not(.theme-paper *) {
+      background-color: var(--color-brand-blue-soft);
+      color: var(--color-brand-blue-strong);
+    }
+  `,
   host: { '[class]': 'hostClass()' },
   template: `<ng-content />`,
 })
@@ -54,8 +65,7 @@ export class StatusChip {
   readonly wrap = input(false);
 
   protected readonly hostClass = computed(() => {
-    const own = this.colorClass() ?? TONE[this.tone()];
-    const color = own.includes('bg-blue-') ? `${own} ${OFFICIAL_BLUE}` : own;
+    const color = this.colorClass() ?? TONE[this.tone()];
     if (this.wrap()) {
       const size = this.size() === 'sm' ? 'min-h-[22px] py-0.5 px-2 text-xs' : 'min-h-[26px] py-1 px-2.5 text-[12.5px]';
       return `${WRAP_BASE} ${size} ${color}`;

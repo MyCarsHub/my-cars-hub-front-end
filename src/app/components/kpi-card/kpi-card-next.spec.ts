@@ -3,9 +3,10 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
 import { provideUiNextOn, renderNext } from '../../services/ui-next.testing';
+import { componentCss } from '../core/component-css.testing';
 import { KpiCard, KpiCardVariant } from './kpi-card';
 import { drawingOf } from './kpi-drawing';
-import { figureSize, splitFigure } from './kpi-figure';
+import { figureSize, fitSize, splitFigure } from './kpi-figure';
 
 const el = (inputs: Record<string, unknown>): HTMLElement =>
   renderNext(KpiCard, { label: 'Faturado', ...inputs }).nativeElement as HTMLElement;
@@ -22,6 +23,39 @@ function today(inputs: Record<string, unknown>): HTMLElement {
 
 const value = (card: HTMLElement): HTMLElement =>
   card.querySelector<HTMLElement>('[data-kpi-value]')!;
+
+function textNodes(root: Element): Text[] {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const found: Text[] = [];
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    if (node.data.trim() !== '') found.push(node);
+  }
+  return found;
+}
+
+/**
+ * What a screen reader gets, one entry per text node: it stops at each one, so a value in three
+ * nodes is read as three things. `textContent` would not notice.
+ */
+const spoken = (root: Element): string[] =>
+  textNodes(root)
+    .filter((node) => !node.parentElement!.closest('[aria-hidden="true"]'))
+    .map((node) => node.data.replace(/\s+/g, ' ').trim());
+
+/** The tokens `figureSize` reads, in px, and a cap for the cases that do not care about it. */
+const PX: Record<string, number> = { '--text-xl': 20, '--text-sm': 14, cap: 36 };
+
+/** `figureSize` solved for a card `width` px wide, as the browser would. */
+function sizeAt(text: string, width: number): number {
+  const js = figureSize(splitFigure(text), 'cap')
+    .replace(/var\((--[\w-]+)\)/g, (_, name: string) => String(PX[name]))
+    .replace(/\bcap\b/, String(PX['cap']))
+    .replace(/([\d.]+)cqi/g, (_, n: string) => String((Number(n) * width) / 100))
+    .replace(/([\d.]+)rem/g, (_, n: string) => String(Number(n) * 16))
+    .replace(/\b(min|max)\(/g, 'Math.$1(');
+  return Number(new Function(`return ${js}`)());
+}
 
 describe('KpiCard, visual novo: cores', () => {
   it.each<[KpiCardVariant, string, string]>([
@@ -55,6 +89,13 @@ describe('KpiCard, visual novo: cores', () => {
     }
   });
 
+  it('a pílula neutra num cartão sem cor não tem o fundo do próprio cartão', () => {
+    const delta = { text: 'no mês', chip: '0%', tone: 'neutral' } as const;
+    const chip = el({ variant: 'white', value: '9', delta }).querySelector('[data-kpi-chip]')!;
+    expect(chip.classList).toContain('bg-chip-neutral');
+    expect(chip.className).not.toContain('bg-surface');
+  });
+
   it('o rótulo é uma frase (sem caixa alta) e quebra em vez de ser cortado', () => {
     const card = el({ label: 'Contratos assinados', value: '3' });
     expect(card.querySelector('p')!.className).not.toMatch(/uppercase|truncate/);
@@ -63,44 +104,109 @@ describe('KpiCard, visual novo: cores', () => {
 });
 
 describe('KpiCard, visual novo: número', () => {
-  it('"R$" e centavos ficam pequenos e o texto lido é o mesmo', () => {
+  it('"R$" e centavos ficam pequenos', () => {
     const card = el({ value: 329200, numberFormat: 'brl-cents', countUp: false });
     const units = Array.from(card.querySelectorAll('.text-unit')).map((n) => n.textContent);
     expect(units.map((t) => t!.trim())).toEqual(['R$', ',00']);
-    expect(value(card).textContent!.replace(/\s+/g, ' ').trim()).toBe('R$ 3.292,00');
-  });
-
-  it('o número fica numa linha só; palavras podem quebrar', () => {
-    expect(value(el({ value: '128.499,00' })).querySelector('span')!.classList).toContain(
-      'whitespace-nowrap',
-    );
-    TestBed.resetTestingModule();
-    const words = value(el({ value: 'Anderson Exemplo da Silva' }));
-    expect(words.querySelector('span')!.classList).not.toContain('whitespace-nowrap');
-    expect(words.classList).toContain('text-figure-sm');
   });
 
   it.each([
-    ['R$\u00a01.284.990,00', 'R$\u00a0', '1.284.990', ',00'],
-    ['-R$\u00a012,34', '-R$\u00a0', '12', ',34'],
-    ['≈ R$\u00a0900,00', '≈ R$\u00a0', '900', ',00'],
-    ['R$ 1,5k', 'R$ ', '1,5k', ''],
-    ['12 dias', '', '12', ' dias'],
-    ['5 de 12', '', '5', ' de 12'],
-    ['62,5%', '', '62,5%', ''],
-    ['—', '', '—', ''],
-  ])('splitFigure(%s)', (text, lead, main, tail) => {
-    expect(splitFigure(text)).toEqual({ lead, main, tail, words: false });
-    expect(lead + main + tail).toBe(text);
+    ['R$\u00a03.292,00', 'R$ 3.292,00'],
+    ['-R$\u00a012,34', '-R$ 12,34'],
+    ['R$\u00a01.301,16 cobrado', 'R$ 1.301,16 cobrado'],
+    ['5 de 12', '5 de 12'],
+    ['Anderson Exemplo', 'Anderson Exemplo'],
+  ])('%s é lido inteiro, de uma vez, e uma vez só', (text, read) => {
+    expect(spoken(value(el({ value: text })))).toEqual([read]);
   });
 
-  it('o tamanho encolhe com o texto e nunca passa do teto', () => {
-    const cqiOf = (text: string): number =>
-      Number(/min\(cap, ([\d.]+)cqi/.exec(figureSize(splitFigure(text), 'cap'))![1]);
-    expect(cqiOf('R$ 1.284.990,00')).toBeLessThan(cqiOf('R$ 3.292,00'));
-    expect(figureSize(splitFigure('9'), 'var(--text-figure)')).toMatch(
-      /^min\(var\(--text-figure\), /,
+  it('o número fica numa linha só; palavras podem quebrar', () => {
+    const drawing = value(el({ value: '128.499,00' })).querySelector('[data-kpi-figure]')!;
+    expect(drawing.classList).toContain('whitespace-pre');
+    TestBed.resetTestingModule();
+    const words = value(el({ value: 'Anderson Exemplo da Silva' }));
+    expect(words.querySelector('[data-kpi-figure]')).toBeNull();
+    expect(words.classList).toContain('text-figure-sm');
+  });
+
+  it('o que vem depois dos centavos é letra pequena, solta do número, e pode quebrar', () => {
+    const card = value(el({ value: 'R$\u00a01.301,16 cobrado' }));
+    const note = card.querySelector('[data-kpi-note]')!;
+    expect(note.textContent).toBe('cobrado');
+    expect(note.classList).toContain('text-unit');
+    expect(note.classList).toContain('whitespace-normal');
+    expect(card.querySelector('[data-kpi-figure]')!.classList).toContain('flex-wrap');
+  });
+
+  it('o menos de um valor negativo tem o tamanho e o peso do número, antes do "R$"', () => {
+    const card = value(el({ value: -1234, numberFormat: 'brl-cents', countUp: false }));
+    const minus = textNodes(card.querySelector('[data-kpi-figure]')!)[0];
+    expect(minus.textContent).toBe('-');
+    expect(minus.parentElement!.classList).not.toContain('text-unit');
+    expect(minus.nextSibling!.textContent!.trim()).toBe('R$');
+  });
+
+  it.each([
+    ['R$\u00a01.284.990,00', '', 'R$\u00a0', '1.284.990', ',00', ''],
+    ['-R$\u00a012,34', '-', 'R$\u00a0', '12', ',34', ''],
+    ['-R$ 1,5k', '-', 'R$ ', '1,5k', '', ''],
+    ['≈ R$\u00a0900,00', '', '≈ R$\u00a0', '900', ',00', ''],
+    ['≈ -R$\u00a0900,00', '≈ -', 'R$\u00a0', '900', ',00', ''],
+    ['R$ 1,5k', '', 'R$ ', '1,5k', '', ''],
+    ['R$\u00a01.301,16 cobrado', '', 'R$\u00a0', '1.301', ',16 ', 'cobrado'],
+    ['R$\u00a049,90/mês', '', 'R$\u00a0', '49', ',90', '/mês'],
+    ['12 dias', '', '', '12', ' ', 'dias'],
+    ['5 de 12', '', '', '5', ' ', 'de 12'],
+    ['-3 carros', '', '', '-3', ' ', 'carros'],
+    ['62,5%', '', '', '62,5%', '', ''],
+    ['10/01/2027', '', '', '10/01/2027', '', ''],
+    ['—', '', '', '—', '', ''],
+  ])('splitFigure(%s)', (text, sign, lead, main, tail, note) => {
+    expect(splitFigure(text)).toEqual({ sign, lead, main, tail, note, words: false });
+    expect(sign + lead + main + tail + note).toBe(text);
+  });
+
+  describe('tamanho', () => {
+    /** Conteúdo do cartão mais estreito do app: dois por linha num celular de 360. */
+    const NARROW = 124;
+
+    it('as palavras depois do número não o encolhem', () => {
+      expect(sizeAt('R$ 1.301,16 cobrado', NARROW)).toBeCloseTo(sizeAt('R$ 1.301,16 ', NARROW), 5);
+      expect(sizeAt('R$ 1.301,16 cobrado', NARROW)).toBeGreaterThan(24);
+    });
+
+    it.each(['R$ 9,90', 'R$ 128.499,00', '-R$ 128.499,00', 'R$ 1.284.990,00', '5 de 12'])(
+      '%s: nunca abaixo do piso no celular mais estreito',
+      (text) => expect(sizeAt(text, NARROW)).toBeGreaterThanOrEqual(PX['--text-xl']),
     );
+
+    it('só um valor que nem sem o "R$" cabe passa do piso, e nunca fica menor que hoje', () => {
+      const size = sizeAt('R$ 128.499.000,00', NARROW);
+      expect(size).toBeLessThan(PX['--text-xl']);
+      expect(size).toBeGreaterThanOrEqual(14);
+    });
+
+    it.each([90, 124, 200, 320])('a %i px nenhum texto sai menor que no cartão de hoje', (width) => {
+      for (const text of [
+        'R$ 3.292,00',
+        'R$ 128.499,00',
+        'R$ 1.284.990,00',
+        '-R$ 12.849,00',
+        '62,5%',
+        '10/01/2027',
+        'Indisponível',
+      ]) {
+        const today = Math.min(24, Math.max(14, (Number.parseFloat(fitSize(text)) * width) / 100));
+        // O teto das palavras é o número menor (`--text-figure-sm`), que passa do de hoje.
+        expect(sizeAt(text, width), text).toBeGreaterThanOrEqual(today - 0.01);
+      }
+    });
+
+    it('nunca passa do teto', () => {
+      for (const text of ['9', 'R$ 9,90', '5 de 12', 'Locadora']) {
+        expect(sizeAt(text, 2000), text).toBe(PX['cap']);
+      }
+    });
   });
 
   it('esqueleto no lugar do número enquanto carrega, com o rótulo', () => {
@@ -147,6 +253,46 @@ describe('KpiCard, visual novo: cartões iguais', () => {
     const card = el({ value: 1, size: 'compact', anchored: true });
     expect(value(card).classList).toContain('mt-auto');
     expect(card.querySelector('[data-kpi-spacer]')).toBeNull();
+  });
+});
+
+@Component({
+  imports: [KpiCard],
+  template: `
+    <div class="ui-next">
+      <div class="grid" data-only-cards>
+        @for (n of six; track n) {
+          <div app-kpi-card label="Frota" value="1"></div>
+        }
+      </div>
+      <div class="grid" data-with-a-chart>
+        <div app-kpi-card label="Frota" value="1"></div>
+        <section>Um gráfico</section>
+      </div>
+      <div class="grid" data-seven>
+        @for (n of seven; track n) {
+          <div app-kpi-card label="Frota" value="1"></div>
+        }
+      </div>
+    </div>
+    <div class="grid" data-look-off><div app-kpi-card label="Frota" value="1"></div></div>
+  `,
+})
+class StripsHost {
+  readonly six = [1, 2, 3, 4, 5, 6];
+  readonly seven = [1, 2, 3, 4, 5, 6, 7];
+}
+
+describe('KpiCard, visual novo: uma altura só na fileira', () => {
+  it('vale para a grade só de cartões, e não nivela o que não é cartão nem o visual de hoje', () => {
+    const fixture = TestBed.createComponent(StripsHost);
+    fixture.detectChanges();
+    const css = (name: string): string =>
+      componentCss((fixture.nativeElement as HTMLElement).querySelector(`[data-${name}]`)!);
+    expect(css('only-cards')).toContain('grid-auto-rows: 1fr');
+    for (const name of ['with-a-chart', 'seven', 'look-off']) {
+      expect(css(name), name).not.toContain('grid-auto-rows');
+    }
   });
 });
 

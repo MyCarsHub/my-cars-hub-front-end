@@ -16,6 +16,7 @@ import { KpiCardSize, KpiCardTone, KpiCardVariant, KpiDelta, KpiFace, KpiFaceSta
 import { drawingInk, nextFace } from './kpi-face-next';
 import { todayFace } from './kpi-face-today';
 import { figureSize, fitSize, splitFigure } from './kpi-figure';
+import { KpiFigureText } from './kpi-figure-text';
 import { KpiNumberFormat, formatKpiNumber } from './kpi-number';
 
 export type { KpiDrawing, KpiParts } from './kpi-drawing';
@@ -47,12 +48,12 @@ export { formatKpiNumber, type KpiNumberFormat } from './kpi-number';
 @Component({
   selector: 'div[app-kpi-card]',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KpiRing, KpiBlocks],
+  imports: [KpiFigureText, KpiRing, KpiBlocks],
   encapsulation: ViewEncapsulation.None,
   /*
    * New look: the cards of one strip (up to six, nothing else in the grid) have ONE height, in
-   * every row. `app-summary-grid` says the same for the page that uses it; this covers the grids
-   * still written by hand and leaves with the last of them.
+   * every row. The rule lives here because the card is what every strip has, written by hand or
+   * with `app-summary-grid`; a grid with anything else in it keeps the height of each row.
    */
   styles: `
     .ui-next .grid:has(> [app-kpi-card]):not(:has(> :not([app-kpi-card]), > :nth-child(7))) {
@@ -92,8 +93,7 @@ export { formatKpiNumber, type KpiNumberFormat } from './kpi-number';
       @if (view(); as v) {
         <p [class]="face().value" [style.--kpi-fit]="fit().full" [style.--kpi-fit-sm]="fit().small" data-kpi-value>
           @if (figure(); as f) {
-            <span class="tracking-figure text-[length:var(--kpi-fit)]" [class.whitespace-nowrap]="!f.words"
-              >@if (f.lead) {<span [class]="unit">{{ f.lead }}</span>}{{ f.main }}@if (f.tail) {<span [class]="unit">{{ f.tail }}</span>}</span>
+            <app-kpi-figure [figure]="f" [text]="v.full" />
           } @else if (v.compact !== null) {
             <span class="md:hidden">{{ v.compact }}</span>
             <span class="hidden md:inline">{{ v.full }}</span>
@@ -207,7 +207,6 @@ export class KpiCard {
   private readonly router = inject(Router);
   private readonly next = inject(UiNext).on;
 
-  protected readonly unit = 'text-unit font-medium tracking-normal';
   protected readonly interactive = computed(() => this.link() !== null || this.pressable());
   protected readonly role = computed(() =>
     this.link() !== null ? 'link' : this.pressable() ? 'button' : null,
