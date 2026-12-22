@@ -26,12 +26,17 @@ describe('carLook', () => {
     ['prateado', 'silver'],
     ['Cinza', 'silver'],
     ['cinza claro', 'silver'],
+    ['Preto', 'graphite'],
+    ['PRETA', 'graphite'],
+    ['Preto metálico', 'graphite'],
     ['Cinza-escuro', 'graphite'],
     ['Grafite', 'graphite'],
     ['cinza chumbo', 'graphite'],
     ['LARANJA', 'orange'],
     ['Azul', 'blue'],
     ['  azul  claro ', 'blue'],
+    ['Azul escuro', 'blue'],
+    ['Azul-marinho', 'blue'],
     ['Prata metálico', 'silver'],
     ['Azul Metálica Perolizada', 'blue'],
   ])('cor "%s" vira %s', (color, expected) => {
@@ -39,7 +44,6 @@ describe('carLook', () => {
   });
 
   it.each([
-    'Preto',
     'Vermelho',
     'Vinho',
     'Verde',
@@ -47,10 +51,9 @@ describe('carLook', () => {
     'Bege',
     'Marrom',
     'Fantasia',
-    'Azul marinho',
-    'Azul escuro',
     'Preto e prata',
     'Prata/Preto',
+    'Azul e preto',
     'não sei',
   ])('cor que não temos ("%s") fica branca, nunca uma cor errada', (color) => {
     expect(carLook({ type: 'CAR', color })?.color).toBe('white');
