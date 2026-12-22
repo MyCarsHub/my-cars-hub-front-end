@@ -97,7 +97,7 @@ const NEXT_BADGE = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-success-80
 @Component({
   selector: 'app-segmented-toggle',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'inline-block' },
+  host: { class: 'inline-block next:max-w-full' },
   imports: [SelectionMarker],
   template: `
     <div
