@@ -27,6 +27,7 @@ import { DefaultPageLayout } from '../../components/layout/default-page-layout/d
 import { StepProgress } from '../../components/core/step-progress/step-progress';
 import { createProgress, progressDone } from '../../components/core/step-progress/progress';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { ApiErrorService } from '../../services/api-error.service';
 import { clearServerErrors } from '../../services/api-error';
@@ -65,10 +66,10 @@ import {
 import {
   MONEY_DECIMALS,
   formatPtBrMoney,
-  formatPtBrNumber,
   parsePtBrMoneyCents,
   parsePtBrNumber,
 } from '../../utils/ptbr-number';
+import { HODOMETER_DECIMALS, hodometerText } from './maintenance-hodometer';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PlatePipe } from '../../pipes/plate.pipe';
 import { SearchSelect, SearchSelectOption } from '../../components/search-select/search-select';
@@ -81,13 +82,6 @@ type ItemGroup = FormGroup<{
   quantity: FormControl<string>;
   unitPriceReais: FormControl<string>;
 }>;
-
-/**
- * Casas decimais do hodômetro: NENHUMA. Km é inteiro no formulário, no payload e na
- * coluna do backend — `150,5 km` não existe, e por isso é recusado em vez de aceito e
- * arredondado.
- */
-const HODOMETER_DECIMALS = 0;
 
 /**
  * Índices dos cards da barra de etapas (Veículo e data, O que foi feito, Valores) que já abrem
@@ -212,6 +206,7 @@ function hodometerValidator(required: boolean): ValidatorFn {
     DefaultPageLayout,
     StepProgress,
     AlertBanner,
+    LoadFailed,
     FormField,
     FieldControl,
     PendingDocumentsBlock,
@@ -297,6 +292,8 @@ export class MaintenanceForm implements OnInit {
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** A leitura do registro falhou: o formulário não aparece (FIX-0983). */
+  protected readonly loadError = signal<string | null>(null);
 
   protected readonly vehicles = signal<VehicleListItem[]>([]);
 
@@ -569,14 +566,6 @@ export class MaintenanceForm implements OnInit {
     return parsePtBrNumber(value, HODOMETER_DECIMALS).scaled;
   }
 
-  /**
-   * Km do backend → texto editável, formatado pelo MESMO módulo que o campo lê de
-   * volta: o que a edição carrega é exatamente o que a edição aceita.
-   */
-  private hodometerText(km: number | null | undefined): string {
-    return km === null || km === undefined ? '' : formatPtBrNumber(km, HODOMETER_DECIMALS);
-  }
-
   private readBreakdown() {
     const lines = this.items.controls.map((group) => ({
       quantityMilli: parseQuantityMilli(group.controls.quantity.value) ?? 0,
@@ -591,9 +580,9 @@ export class MaintenanceForm implements OnInit {
     });
   }
 
-  private load(id: string): void {
+  protected load(id = this.editingId() ?? ''): void {
     this.loading.set(true);
-    this.error.set(null);
+    this.loadError.set(null);
     this.maintenancesService.getOne(id).subscribe({
       next: (m) => {
         this.items.clear();
@@ -614,7 +603,7 @@ export class MaintenanceForm implements OnInit {
           type: m.type,
           description: m.description,
           serviceDate: m.serviceDate,
-          hodometerReading: this.hodometerText(m.hodometerReading),
+          hodometerReading: hodometerText(m.hodometerReading),
           labourReais: formatPtBrMoney(m.labourCostCents),
           discountReais: formatPtBrMoney(m.discountCents),
           surchargeReais: formatPtBrMoney(m.surchargeCents),
@@ -622,7 +611,7 @@ export class MaintenanceForm implements OnInit {
           provider: m.provider ?? '',
           invoiceNumber: m.invoiceNumber ?? '',
           nextServiceDate: m.nextServiceDate ?? '',
-          nextServiceHodometer: this.hodometerText(m.nextServiceHodometer),
+          nextServiceHodometer: hodometerText(m.nextServiceHodometer),
           status: m.status,
           notes: m.notes ?? '',
           paidBy: paidByOrDefault(m.paidBy),
@@ -632,7 +621,7 @@ export class MaintenanceForm implements OnInit {
         this.loading.set(false);
       },
       error: (err: HttpErrorResponse) => {
-        this.error.set(this.apiErrors.messageFor(err, 'Manutenção não encontrada.'));
+        this.loadError.set(this.apiErrors.messageFor(err, 'Manutenção não encontrada.'));
         this.loading.set(false);
       },
     });

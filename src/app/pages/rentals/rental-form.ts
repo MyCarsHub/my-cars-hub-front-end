@@ -41,6 +41,7 @@ import { DefaultPageLayout } from '../../components/layout/default-page-layout/d
 import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { ApiErrorService } from '../../services/api-error.service';
 import { CompanyContactGate, isCompanyContactIncomplete } from '../../services/company-contact-gate.service';
@@ -62,6 +63,7 @@ import {
   summarizeChargeSchedule,
   syncServerMarks,
 } from './rental-preflight';
+import { fromDateTimeLocalInput, toDateTimeLocalInput } from './rental-datetime-input';
 import { openRentalConflicts, openRentalMessage, openRentalReason } from './open-rental';
 import { SERVER_ERROR_KEY } from '../../services/validation-messages';
 import { ChargePreviewSummary, summarizeChargePreview } from '../../utils/rental-charge-preview';
@@ -128,6 +130,7 @@ const CONTACT_STILL_INCOMPLETE_COPY =
     PageCard,
     ConfirmDialog,
     AlertBanner,
+    LoadFailed,
     FormField,
     FieldControl,
   ],
@@ -178,6 +181,8 @@ export class RentalForm implements OnInit {
   /** Criação/atualização em voo. Também é o `busy` do diálogo de confirmação. */
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** A leitura do registro falhou: o formulário não aparece (FIX-0983). */
+  protected readonly loadError = signal<string | null>(null);
 
   /**
    * Alvo de foco programático do banner de erro. Uma falha DEPOIS do diálogo de
@@ -1057,7 +1062,13 @@ export class RentalForm implements OnInit {
       error: () => this.hasContractTemplate.set(false),
     });
 
-    // Edit mode: pre-fill from backend rental.
+    this.loadRental();
+  }
+
+  /** Edit mode: pre-fill from backend rental. */
+  protected loadRental(): void {
+    const id = this.editingId();
+    this.loadError.set(null);
     if (id) {
       this.rentalService.getById(id).subscribe({
         next: (r) => {
@@ -1137,7 +1148,7 @@ export class RentalForm implements OnInit {
           }
         },
         error: (err: HttpErrorResponse) =>
-          this.error.set(this.apiErrors.messageFor(err, 'Aluguel não encontrado.')),
+          this.loadError.set(this.apiErrors.messageFor(err, 'Aluguel não encontrado.')),
       });
     }
   }
@@ -2011,28 +2022,4 @@ function percentToBasisPoints(input: number): number {
 function basisPointsToPercent(stored: number | null): number {
   if (stored == null || stored === 0) return 0;
   return stored / 100; // 200 → 2
-}
-
-/**
- * Converte ISO 8601 do backend (UTC ou local naive) para o formato
- * `yyyy-MM-ddTHH:mm` esperado por `<input type="datetime-local">`.
- * Trata null → '' pra não sujar o form.
- */
-function toDateTimeLocalInput(iso: string | null): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const pad = (n: number): string => String(n).padStart(2, '0');
-  return (
-    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
-    `T${pad(d.getHours())}:${pad(d.getMinutes())}`
-  );
-}
-
-/** Volta pra ISO 8601 mantendo o horário local (sem TZ shift). */
-function fromDateTimeLocalInput(v: string | null | undefined): string | null {
-  if (!v) return null;
-  // `<input type="datetime-local">` devolve algo como "2026-07-16T14:30" —
-  // backend recebe LocalDateTime sem TZ, então enviamos como está.
-  return v;
 }

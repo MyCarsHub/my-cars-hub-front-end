@@ -30,6 +30,11 @@
       Documento já informado: {{ legacy }}. Ele continua valendo até você escolher um proprietário.
     }
     O CPF ou CNPJ vem do cadastro do proprietário e é usado para consultar os débitos no Detran.
+    @if (!control().value && !legacyMasked() && !hasStoredOwner() && !hasDraft()) {
+      <span class="mt-1 block text-fg-body" data-owner-none>
+        Se salvar sem escolher, o carro fica em nome de outra pessoa ou empresa, sem proprietário cadastrado.
+      </span>
+    }
   </p>
 
   @if (!disabled()) {
@@ -46,10 +51,16 @@
           <label for="veiculo-quick-name" class="block text-sm font-medium text-fg-soft mb-1.5">
             Nome completo ou razão social <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span>
           </label>
-          <input id="veiculo-quick-name" data-quick-name type="text" autocomplete="off" maxlength="180"
+          <input #quickNameInput id="veiculo-quick-name" data-quick-name type="text" autocomplete="off" maxlength="180"
             [formControl]="quickName" (keydown.enter)="onQuickEnter($event)"
-            class="w-full text-base bg-surface-muted border border-edge-field rounded-xl px-4 py-3 text-fg-body
-                   focus:ring-2 focus:ring-primary-600 focus:border-primary-600" />
+            [attr.aria-invalid]="draftBlocked() ? 'true' : null"
+            [attr.aria-describedby]="draftBlocked() ? 'veiculo-quick-name-error' : null"
+            class="w-full text-base bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+                   focus:ring-2 focus:ring-primary-600 focus:border-primary-600"
+            [class]="draftBlocked() ? 'border-rose-400' : 'border-edge-field'" />
+          @if (draftBlocked()) {
+            <p id="veiculo-quick-name-error" class="mt-1.5 text-sm text-rose-600 dark:text-rose-300" role="alert">{{ draftText }}</p>
+          }
         </div>
         <div>
           <label for="veiculo-quick-document" class="block text-sm font-medium text-fg-soft mb-1.5">

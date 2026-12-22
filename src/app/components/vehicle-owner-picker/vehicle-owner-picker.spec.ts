@@ -19,11 +19,12 @@ function owner(id: string, name: string, cpf: string | null, cnpj: string | null
 
 @Component({
   imports: [VehicleOwnerPicker],
-  template: `<app-vehicle-owner-picker [control]="control" [legacyMasked]="legacy()" />`,
+  template: `<app-vehicle-owner-picker [control]="control" [legacyMasked]="legacy()" [hasStoredOwner]="stored()" />`,
 })
 class Host {
   readonly control = new FormControl('', { nonNullable: true });
   readonly legacy = signal<string | null>(null);
+  readonly stored = signal(false);
 }
 
 /** Como no cadastro do carro: o seletor mora dentro do `<form>` que salva o veículo. */
@@ -152,6 +153,67 @@ describe('VehicleOwnerPicker', () => {
       closed.fixture.componentInstance.open.set(false);
       closed.fixture.detectChanges();
       expect(closed.form.valid).toBe(true);
+    });
+
+    it('o motivo aparece no campo do nome e some quando o que foi digitado é apagado (FIX-0983)', () => {
+      const { fixture, el } = openDraft();
+      const name = q<HTMLInputElement>(el, '[data-quick-name]');
+      const submit = () => {
+        q<HTMLFormElement>(el, 'form').dispatchEvent(new Event('submit'));
+        fixture.detectChanges();
+      };
+      type(el, '[data-quick-name]', 'Nova Dona');
+      submit();
+      expect(name.getAttribute('aria-invalid')).toBe('true');
+      expect(q(el, `#${name.getAttribute('aria-describedby')}`).textContent).toContain('ainda não foi cadastrado');
+      type(el, '[data-quick-name]', '');
+      fixture.detectChanges();
+      expect(el.querySelector('[data-owner-quick] [role=alert]')).toBeNull();
+      expect(name.getAttribute('aria-invalid')).toBeNull();
+    });
+
+    it('traz o bloco para a tela só quando o foco foi para o nome', async () => {
+      const { fixture, el } = openDraft();
+      document.body.append(fixture.nativeElement);
+      const scroll = vi.fn();
+      q<HTMLElement>(el, '[data-owner-quick]').scrollIntoView = scroll;
+      type(el, '[data-quick-name]', 'Nova Dona');
+      const submit = async () => {
+        q<HTMLFormElement>(el, 'form').dispatchEvent(new Event('submit'));
+        fixture.detectChanges();
+        await fixture.whenStable();
+      };
+      await submit();
+      expect(scroll).not.toHaveBeenCalled();
+      q<HTMLInputElement>(el, '[data-quick-name]').focus();
+      await submit();
+      expect(scroll).toHaveBeenCalledWith({ block: 'center' });
+    });
+
+    it('sem proprietário escolhido, diz como o carro fica salvo', () => {
+      const { fixture, el } = openDraft();
+      const note = () => el.querySelector('[data-owner-none]')?.textContent ?? null;
+      expect(note()).toContain('sem proprietário cadastrado');
+      type(el, '[data-quick-name]', 'Nova Dona');
+      fixture.detectChanges();
+      expect(note()).toBeNull();
+      q<HTMLButtonElement>(el, '[data-quick-cancel]').click();
+      fixture.detectChanges();
+      expect(note()).toContain('sem proprietário cadastrado');
+      fixture.componentInstance.form.controls.ownerId.setValue('o1');
+      fixture.componentRef.changeDetectorRef.markForCheck();
+      q<HTMLSelectElement>(el, '[data-owner-select]').dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(note()).toBeNull();
+    });
+
+    it('com documento antigo ou proprietário já gravado, não diz que fica sem proprietário', () => {
+      expect(setup('***.***.**X-25').el.querySelector('[data-owner-none]')).toBeNull();
+      const { fixture, el } = setup();
+      expect(el.querySelector('[data-owner-none]')).not.toBeNull();
+      fixture.componentInstance.stored.set(true);
+      fixture.detectChanges();
+      expect(el.querySelector('[data-owner-none]')).toBeNull();
     });
 
     it('Enter no cadastro rápido cadastra o proprietário, não salva o carro', () => {

@@ -2,10 +2,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
   OnInit,
+  afterNextRender,
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormSubmittedEvent, ReactiveFormsModule, ValidatorFn } from '@angular/forms';
@@ -40,21 +44,28 @@ export class VehicleOwnerPicker implements OnInit {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
 
   /** O id do proprietário escolhido (`''` = nenhum). */
   readonly control = input.required<FormControl<string>>();
   /** Documento avulso gravado antes dos proprietários: continua valendo até alguém ser escolhido. */
   readonly legacyMasked = input<string | null>(null);
+  /** O carro já tem proprietário gravado: salvar sem escolher outro mantém esse. */
+  readonly hasStoredOwner = input(false);
   readonly disabled = input(false);
   readonly required = input(false);
   /** Erro de obrigatório vindo do formulário pai, depois de tentar salvar. */
   readonly showRequired = input(false);
 
   protected readonly consentText = CONSENT_TEXT;
+  protected readonly draftText = DRAFT_TEXT;
   protected readonly owners = signal<Owner[]>([]);
   protected readonly creating = signal(false);
   protected readonly saving = signal(false);
   protected readonly quickError = signal<string | null>(null);
+  /** Tentaram salvar o carro com o proprietário só digitado: o motivo aparece sob o nome. */
+  protected readonly draftBlocked = signal(false);
+  private readonly quickNameInput = viewChild<ElementRef<HTMLInputElement>>('quickNameInput');
   protected readonly quickName = new FormControl('', { nonNullable: true });
   protected readonly quickDocument = new FormControl('', { nonNullable: true });
   protected readonly quickConsent = new FormControl(false, { nonNullable: true });
@@ -73,7 +84,7 @@ export class VehicleOwnerPicker implements OnInit {
     });
   }
 
-  private hasDraft(): boolean {
+  protected hasDraft(): boolean {
     return this.creating() && !!(this.quickName.value.trim() || this.quickDocument.value.trim());
   }
 
@@ -83,17 +94,30 @@ export class VehicleOwnerPicker implements OnInit {
     for (const field of [this.quickName, this.quickDocument]) {
       field.valueChanges
         .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe(() => control.updateValueAndValidity());
+        .subscribe(() => {
+          if (!this.hasDraft()) this.draftBlocked.set(false);
+          control.updateValueAndValidity();
+        });
     }
     control.root.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
       if (event instanceof FormSubmittedEvent && this.hasDraft() && !this.saving()) {
-        this.quickError.set(DRAFT_TEXT);
+        this.quickError.set(null);
+        this.draftBlocked.set(true);
+        afterNextRender(() => this.revealDraft(), { injector: this.injector });
       }
     });
     this.destroyRef.onDestroy(() => {
       control.removeValidators(this.draftValidator);
-      control.updateValueAndValidity({ emitEvent: false });
+      // Com evento: o formulário do carro tira o aviso de "campos destacados" quando volta a valer.
+      control.updateValueAndValidity();
     });
+  }
+
+  /** Só rola até aqui se o carro pôs o foco no nome; um erro mais acima na tela vem primeiro. */
+  private revealDraft(): void {
+    const name = this.quickNameInput()?.nativeElement;
+    if (!name || name.ownerDocument.activeElement !== name) return;
+    name.closest('[data-owner-quick]')?.scrollIntoView?.({ block: 'center' });
   }
 
   /** Enter aqui cadastra o proprietário; sem isto, salvaria o carro inteiro. */
@@ -126,6 +150,7 @@ export class VehicleOwnerPicker implements OnInit {
 
   protected saveQuick(): void {
     if (this.saving()) return;
+    this.draftBlocked.set(false);
     const fullName = this.quickName.value.trim();
     const document = normalizeDocument(this.quickDocument.value);
     if (!fullName) {

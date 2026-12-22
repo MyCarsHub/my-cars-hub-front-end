@@ -3,11 +3,9 @@
   description="Registre um serviço realizado ou agende uma próxima manutenção."
 >
   @if (loading()) {
-    <div
-      class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm"
-    >
-      Carregando…
-    </div>
+    <div class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm">Carregando…</div>
+  } @else if (loadError(); as reason) {
+    <app-load-failed [message]="reason" (retry)="load()" (back)="cancel()" />
   } @else {
     <!--
       Canvas de 08/12 ("Nova manutenção: fluxo com barra"): os cartões das telas de criação

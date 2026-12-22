@@ -4,15 +4,8 @@
 >
   @if (loading()) {
     <div class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm">Carregando…</div>
-  } @else if (isEdit() && !stored()) {
-    <!-- Leitura falhou: um formulário em branco gravaria por cima do que está salvo. -->
-    <div class="space-y-4">
-      <app-alert-banner variant="error" [message]="error() ?? ''" />
-      <button type="button" (click)="cancel()"
-        class="w-full sm:w-auto px-5 py-3 rounded-xl text-sm font-medium text-fg-soft bg-surface border border-edge hover:bg-surface-muted">
-        Voltar
-      </button>
-    </div>
+  } @else if (loadError(); as reason) {
+    <app-load-failed [message]="reason" (retry)="load()" (back)="cancel()" />
   } @else {
     <form [formGroup]="form" (ngSubmit)="submit()" novalidate class="space-y-4 sm:space-y-6">
       @if (error(); as formError) {
