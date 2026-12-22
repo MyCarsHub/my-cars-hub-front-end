@@ -19,8 +19,8 @@ export type CarAngle = 'three-quarter' | 'side';
 export type CarTone = 'light' | 'dark';
 
 /**
- * A versão faz parte do caminho porque a hospedagem guarda webp por um ano como imutável
- * (`vercel.json`): desenho novo entra em pasta nova, nunca por cima do antigo.
+ * A versão faz parte do caminho porque a hospedagem trata a imagem como imutável (`vercel.json`):
+ * desenho novo entra em pasta nova, nunca por cima do antigo.
  */
 const FOLDER = '/cars/v1';
 
@@ -29,8 +29,8 @@ function carFile({ src, width }: ImageLoaderConfig): string {
 }
 
 /**
- * O carro 3D do MyCarsHub, para todo lugar que hoje mostraria uma foto vazia. Sem marca e sem
- * placa. A foto que o dono enviou ganha sempre: use este só no ramo "sem foto".
+ * O carro 3D do MyCarsHub, para o veículo sem foto. Sem marca e sem placa. A foto que o dono
+ * enviou ganha sempre: use este só no ramo "sem foto".
  *
  * Todas as imagens têm o mesmo quadro (2:1), a mesma escala e o mesmo chão, então trocar cor,
  * ângulo ou carroceria não mexe na tela. A largura é a do lugar onde o componente está.
@@ -44,7 +44,7 @@ function carFile({ src, width }: ImageLoaderConfig): string {
   imports: [NgOptimizedImage],
   providers: [{ provide: IMAGE_LOADER, useValue: carFile }],
   // O tamanho é do host, não da imagem: assim não muda se ela falhar nem num flex centralizado.
-  // Na camada `base`, qualquer classe de quem usa (`w-60`) vence.
+  // Na camada `base`, qualquer classe de quem usa (`w-60`, `h-full`) vence, e o carro não estica.
   styles: `
     @layer base {
       :host {
@@ -66,7 +66,7 @@ function carFile({ src, width }: ImageLoaderConfig): string {
       height="480"
       decoding="async"
       [alt]="alt()"
-      class="block w-full h-full transition-opacity duration-300 ease-out motion-reduce:transition-none"
+      class="block w-full h-full object-contain transition-opacity duration-300 ease-out motion-reduce:transition-none"
       [class.opacity-0]="hidden()"
       (load)="state.set('loaded')"
       (error)="onError()"
