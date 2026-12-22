@@ -1,8 +1,14 @@
+import { AUDIT_ACTIONS } from '../audit/audit-labels';
+
 /**
  * Nome em português de cada ação do feed do admin (`actionLabel()` em `admin-home.view.ts`). A chave
  * é o `name()` do enum do backend: `AuditAction`, `AdminAuditAction` ou `PlatformMovementEvent`.
+ *
+ * A base são os rótulos da Auditoria (`AUDIT_ACTIONS`): ação de admin nova ganha nome lá e aparece
+ * aqui sozinha. Só entra abaixo o que o feed conta de outro jeito ou o que a Auditoria não grava.
  */
 export const ACTION_LABEL: Record<string, string> = {
+  ...Object.fromEntries(Object.entries(AUDIT_ACTIONS).map(([code, meta]) => [code, meta.label])),
   USER_SIGNED_UP: 'Criou a conta',
   COMPANY_CREATED: 'Criou a empresa',
   SUBSCRIPTION_STARTED: 'Começou uma assinatura',

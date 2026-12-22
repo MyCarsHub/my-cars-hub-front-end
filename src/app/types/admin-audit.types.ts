@@ -26,6 +26,7 @@ export interface AdminAuditLogItem {
 
 export interface AdminAuditQuery {
   actorUserId?: string | null;
+  /** Código cru; vários separados por vírgula trazem a união deles. */
   action?: string | null;
   /** `yyyy-MM-dd`. O dia de `to` entra inteiro no filtro do backend. */
   from?: string | null;

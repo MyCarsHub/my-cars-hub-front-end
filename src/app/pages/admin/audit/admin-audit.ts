@@ -33,7 +33,13 @@ import { ListFilterSelect, ListToolbar } from '../../../components/lists/list-to
 import { ApiErrorService } from '../../../services/api-error.service';
 import { AdminAuditService } from '../admin-audit.service';
 import { AdminAuditLogItem } from '../../../types/admin-audit.types';
-import { AuditTone, auditActionLabel, auditActionTone, auditTargetLabel } from './audit-labels';
+import {
+  AUDIT_ACTIONS,
+  AuditTone,
+  auditActionLabel,
+  auditActionTone,
+  auditTargetLabel,
+} from './audit-labels';
 import { whenAgo, whenDay, whenExact, whenLong, whenTime } from './admin-when';
 
 const PAGE_SIZE = 20;
@@ -109,12 +115,18 @@ export class AdminAudit implements OnInit {
   protected readonly detail = signal<AdminAuditLogItem | null>(null);
   private readonly sheet = viewChild(BottomSheet);
 
-  protected readonly actionOptions = computed<ActionOption[]>(() =>
-    this.auditService
-      .actions()
+  /** Ação ainda sem nome no mapa não vira opção própria: todas ficam juntas em "Outras ações". */
+  protected readonly actionOptions = computed<ActionOption[]>(() => {
+    const codes = this.auditService.actions();
+    const unnamed = codes.filter((code) => !AUDIT_ACTIONS[code]);
+    const named = codes
+      .filter((code) => AUDIT_ACTIONS[code])
       .map((value) => ({ value, label: auditActionLabel(value) }))
-      .sort((a, b) => a.label.localeCompare(b.label, 'pt-BR')),
-  );
+      .sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'));
+    return unnamed.length
+      ? [...named, { value: unnamed.join(','), label: 'Outras ações' }]
+      : named;
+  });
 
   protected readonly totalPages = computed(() => {
     const t = this.total();
