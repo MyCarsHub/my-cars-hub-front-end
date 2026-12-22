@@ -11,12 +11,12 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { HttpErrorResponse } from '@angular/common/http';
 import { Subject, catchError, of, switchMap, tap, timer } from 'rxjs';
 
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerPayoutEditService } from '../../services/owner-payout-edit.service';
+import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
 import { formatBRL } from '../../types/dashboard.types';
 import { PayoutDatesPreview, PayoutDays } from '../../types/owner-payout-edit.types';
 import { PayoutPeriodRef, PeriodStatement } from '../../types/owner-period.types';
@@ -45,10 +45,10 @@ const PREVIEW_DELAY_MS = 250;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [BottomSheet, AlertBanner, CalendarInline, PayoutPreview, SheetActions],
   template: `
-    <app-bottom-sheet title="Mudar datas" [subtitle]="ownerName()" [busy]="busy()" [quietScroll]="true" (closed)="closed.emit()">
-      <div class="flex flex-col gap-4">
+    <app-bottom-sheet title="Mudar datas" [subtitle]="ownerName()" [busy]="busy()" [quietScroll]="true" size="wide" (closed)="closed.emit()">
+      <div class="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr] lg:gap-x-8">
         @if (suggestion(); as s) {
-          <div class="flex items-center justify-between gap-3 min-h-12">
+          <div class="flex items-center justify-between gap-3 min-h-12 lg:col-start-2">
             <p class="min-w-0">
               <span class="block text-base font-medium text-fg tabular-nums">{{ s.range }}</span>
               <span class="block text-sm text-fg-subtle">{{ s.label }}</span>
@@ -66,6 +66,7 @@ const PREVIEW_DELAY_MS = 250;
         }
 
         <app-calendar-inline
+          class="lg:col-start-1 lg:row-start-1 lg:row-span-3"
           ariaLabel="Datas do repasse"
           [start]="start()"
           [end]="end()"
@@ -78,14 +79,14 @@ const PREVIEW_DELAY_MS = 250;
           markedLabel="Dia em que entrou aluguel"
         />
         @if (daysError()) {
-          <p class="text-sm text-fg-muted" data-days-error>
+          <p class="text-sm text-fg-muted lg:col-start-2" data-days-error>
             Não deu para marcar no calendário os dias já repassados.
             <button type="button" (click)="loadDays()" class="min-h-11 font-semibold underline">Tentar de novo</button>
           </p>
         }
 
         @if (!previewError() && preview(); as p) {
-          <div class="flex flex-col gap-1 text-sm text-fg-muted text-pretty tabular-nums">
+          <div class="flex flex-col gap-1 text-sm text-fg-muted text-pretty tabular-nums lg:col-start-2">
             @for (line of previewLines(); track line) { <p data-preview-line>{{ line }}</p> }
             <p data-dates-next>
               O próximo começa em {{ short(p.nextStart) }}. Dá para marcar como repassado a partir de {{ short(p.markFrom) }}.
@@ -98,7 +99,7 @@ const PREVIEW_DELAY_MS = 250;
         sheetFooter
         [label]="saveLabel()"
         [busy]="busy()"
-        [disabled]="!changed() || refused()"
+        [disabled]="outcome() !== 'stale' && (!changed() || refused())"
         (cancelled)="sheet().requestClose()"
         (confirmed)="outcome() === 'stale' ? refresh() : save()"
       >
@@ -132,6 +133,7 @@ const PREVIEW_DELAY_MS = 250;
 })
 export class ChangePayoutDatesSheet implements OnInit {
   private readonly service = inject(OwnerPayoutEditService);
+  private readonly periods = inject(OwnerPayoutPeriodsService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
@@ -168,12 +170,15 @@ export class ChangePayoutDatesSheet implements OnInit {
     () => this.start() !== this.period().start || this.end() !== this.period().end,
   );
   protected readonly rentDays = computed(() => (this.days()?.rentDays ?? []).map((d) => d.day));
+  /** O fim do período de hoje como o back o conta: com datas escolhidas, passa da semana normal. */
+  private readonly currentEnd = signal('');
   /**
-   * O repasse termina no máximo no fim do período de hoje (regra do back). As datas de agora e
-   * as sugeridas podem passar disso e continuam escolhíveis.
+   * O repasse termina no máximo no fim do período de hoje. O calendário não trava dia que o back
+   * pode aceitar; quando ele recusa, a prévia diz o limite certo.
    */
   protected readonly max = computed(() =>
     [
+      this.currentEnd(),
       periodContaining(this.period().frequency, todayInBusinessTz()).end,
       this.period().end,
       this.preview()?.suggested?.end ?? '',
@@ -220,7 +225,9 @@ export class ChangePayoutDatesSheet implements OnInit {
             switchMap(() => this.service.previewDates(this.ownerId(), this.period().key, this.dates())),
             catchError((err: unknown) => {
               this.previewError.set(this.apiErrors.messageFor(err, 'Não foi possível calcular o novo total.'));
-              this.refused.set(err instanceof HttpErrorResponse && (err.status === 400 || err.status === 409));
+              const outcome = saveOutcome(err);
+              this.refused.set(outcome === 'refused');
+              if (outcome === 'stale') this.outcome.set(outcome);
               return of(null);
             }),
           ),
@@ -236,6 +243,11 @@ export class ChangePayoutDatesSheet implements OnInit {
       });
     this.ask();
     this.loadDays();
+    // O primeiro da lista é o período de hoje. Sem resposta, vale a semana normal.
+    this.periods.periods(this.ownerId(), 1).subscribe({
+      next: (rows) => this.currentEnd.set(rows[0]?.period.end ?? ''),
+      error: (err: unknown) => this.apiErrors.claim(err),
+    });
   }
 
   protected loadDays(): void {

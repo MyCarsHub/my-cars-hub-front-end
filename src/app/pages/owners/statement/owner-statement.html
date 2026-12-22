@@ -171,10 +171,11 @@
     [period]="s.period"
     [totalCents]="s.totalCents"
     [pixKeyMasked]="s.pixKeyMasked"
+    [reloading]="reloading()"
     (done)="onMarked($event)"
     (changeDates)="changeDates()"
-    (stale)="reopen(s.period.start, s.period.key)"
-    (closed)="marking.set(false)"
+    (stale)="rereadMark(s)"
+    (closed)="closeMark()"
   />
 }
 

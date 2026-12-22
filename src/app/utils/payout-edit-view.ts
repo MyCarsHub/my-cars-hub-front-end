@@ -1,9 +1,9 @@
 import { formatBRL } from '../types/dashboard.types';
 import { LeftOutCar, PayoutChange, PayoutChangeFieldName } from '../types/owner-payout-edit.types';
-import { PayoutPeriodRef } from '../types/owner-period.types';
+import { PayoutPeriodRef, PeriodStatement } from '../types/owner-period.types';
 import { PayoutFrequency } from '../types/owner.types';
 import { fullDate, percentText } from './owners-view';
-import { dayMonth, frequencyNoun, periodContaining, periodRange, periodTitle } from './payout-periods';
+import { canMarkPeriod, dayMonth, frequencyNoun,periodContaining, periodRange, periodTitle } from './payout-periods';
 import { companyRoleLabel } from './role-labels';
 import { formatDayMonth, formatFullDate, formatTime, parseServerTime } from './server-time';
 
@@ -15,7 +15,18 @@ export function payoutTitle(p: PayoutPeriodRef): string {
   return natural.start === p.start && natural.end === p.end ? periodTitle(p) : periodRange(p);
 }
 
-/** "Sugestão da semana", "da quinzena" ou "do mês". */
+/** Por que o repasse, lido de novo, não pode mais ser marcado; null = pode. */
+export function cannotMark(s: PeriodStatement, today: string): string | null {
+  if (s.status === 'PAID') {
+    const pix = s.paidOn ? `, com Pix em ${dayMonth(s.paidOn)}` : '';
+    return `Alguém já marcou este repasse como feito${pix}. Nada foi marcado agora.`;
+  }
+  if (s.status !== 'PENDING') return 'Este repasse não tem mais nada para marcar.';
+  if (canMarkPeriod(s.period, today)) return null;
+  return `As datas mudaram: este repasse agora vai até ${dayMonth(s.period.end)} e só dá para marcar depois desse dia.`;
+}
+
+/** "Sugestão da semana","da quinzena" ou "do mês". */
 export function suggestionLabel(f: PayoutFrequency): string {
   return `Sugestão ${f === 'MONTHLY' ? 'do' : 'da'} ${frequencyNoun(f)}`;
 }

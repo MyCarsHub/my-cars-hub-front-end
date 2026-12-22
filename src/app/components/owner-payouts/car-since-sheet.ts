@@ -11,7 +11,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { HttpErrorResponse } from '@angular/common/http';
 import { Subject, catchError, of, switchMap, tap, timer } from 'rxjs';
 
 import { ApiErrorService } from '../../services/api-error.service';
@@ -109,7 +108,7 @@ const PREVIEW_DELAY_MS = 250;
         sheetFooter
         [label]="saveLabel()"
         [busy]="busy()"
-        [disabled]="!car() || !changed() || refused()"
+        [disabled]="outcome() !== 'stale' && (!car() || !changed() || refused())"
         (cancelled)="sheet().requestClose()"
         (confirmed)="outcome() === 'stale' ? refresh() : save()"
       >
@@ -226,7 +225,9 @@ export class CarSinceSheet implements OnInit {
             ),
             catchError((err: unknown) => {
               this.previewError.set(this.apiErrors.messageFor(err, 'Não foi possível calcular o que muda.'));
-              this.refused.set(err instanceof HttpErrorResponse && (err.status === 400 || err.status === 409));
+              const outcome = saveOutcome(err);
+              this.refused.set(outcome === 'refused');
+              if (outcome === 'stale') this.outcome.set(outcome);
               return of(null);
             }),
           ),

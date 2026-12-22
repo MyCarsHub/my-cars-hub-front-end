@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { switchMap } from 'rxjs';
 
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { BackLink } from '../../../components/core/back-link/back-link';
@@ -13,12 +14,19 @@ import { ChangePayoutDatesSheet } from '../../../components/owner-payouts/change
 import { MarkPayoutSheet } from '../../../components/owner-payouts/mark-payout-sheet';
 import { PeriodStepper } from '../../../components/owner-payouts/period-stepper';
 import { ApiErrorService } from '../../../services/api-error.service';
+import { NotificationService } from '../../../services/notification.service';
 import { OwnerPayoutPeriodsService } from '../../../services/owner-payout-periods.service';
 import { OwnersService } from '../../../services/owners.service';
 import { formatBRL } from '../../../types/dashboard.types';
 import { Owner, PayoutFrequency } from '../../../types/owner.types';
-import { PayoutPeriodRef, PeriodOwnerRow, PeriodSummary } from '../../../types/owner-period.types';
+import {
+  PayoutPeriodRef,
+  PeriodOwnerRow,
+  PeriodStatement,
+  PeriodSummary,
+} from '../../../types/owner-period.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
+import { cannotMark } from '../../../utils/payout-edit-view';
 import {
   canMarkPeriod,
   defaultFrequency,
@@ -31,13 +39,8 @@ import {
 } from '../../../utils/payout-periods';
 import { PayoutPeriodRowItem } from './payout-period-row';
 
-/** O repasse aberto na folha, como a lista recarregada o traz (as datas podem ter mudado). */
-function rowOfDay(rows: readonly PeriodOwnerRow[], open: PeriodOwnerRow): PeriodOwnerRow {
-  const day = open.period.start;
-  return (
-    rows.find((r) => r.ownerId === open.ownerId && r.period.start <= day && day <= r.period.end) ?? open
-  );
-}
+/** Até um ano de semanas para trás, para achar o repasse cujas datas mudaram (o máximo do back). */
+const HISTORY_LIMIT = 52;
 
 /**
  * Repasses por período: cada proprietário no ritmo dele (semanal, quinzenal ou mensal). Uma
@@ -67,6 +70,7 @@ export class PayoutPeriods implements OnInit {
   private readonly ownersService = inject(OwnersService);
   private readonly periods = inject(OwnerPayoutPeriodsService);
   private readonly apiErrors = inject(ApiErrorService);
+  private readonly notifications = inject(NotificationService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -77,8 +81,12 @@ export class PayoutPeriods implements OnInit {
   protected readonly period = signal<PayoutPeriodRef>(periodContaining('MONTHLY', this.today));
   protected readonly summary = signal<PeriodSummary | null>(null);
   protected readonly error = signal<string | null>(null);
-  protected readonly marking = signal<PeriodOwnerRow | null>(null);
-  protected readonly changing = signal<PeriodOwnerRow | null>(null);
+  /** A linha cujo extrato está sendo lido para abrir a folha de marcar. */
+  protected readonly opening = signal<PeriodOwnerRow | null>(null);
+  protected readonly marking = signal<PeriodStatement | null>(null);
+  /** Marcar foi recusado e o repasse está sendo lido de novo. */
+  protected readonly reloading = signal(false);
+  protected readonly changing = signal<PeriodStatement | null>(null);
   /** `?periodo=` que o back não reconhece nesta frequência: nada é deduzido da chave na tela. */
   protected readonly notFound = signal(false);
 
@@ -144,13 +152,13 @@ export class PayoutPeriods implements OnInit {
     const freq = this.frequency();
     const key = this.period().key;
     if (!soft) this.summary.set(null);
+    this.opening.set(null);
     this.error.set(null);
     this.notFound.set(false);
     this.periods.summary(freq, key).subscribe({
       next: (s) => {
         if (freq !== this.frequency() || key !== this.period().key) return;
         this.summary.set(s);
-        this.marking.update((m) => m && rowOfDay(s.owners, m));
       },
       error: (err: unknown) => {
         if (freq !== this.frequency() || key !== this.period().key) return;
@@ -216,22 +224,76 @@ export class PayoutPeriods implements OnInit {
     this.load();
   }
 
+  /** A linha não soma o que veio de antes: a folha abre com o total do extrato, igual à outra tela. */
   protected askMark(row: PeriodOwnerRow): void {
-    this.marking.set(row);
+    this.opening.set(row);
+    this.periods.statement(row.ownerId, row.period.key).subscribe({
+      next: (s) => {
+        if (this.opening() !== row) return;
+        this.opening.set(null);
+        if (!this.present(s)) this.load(true);
+      },
+      error: (err: unknown) => {
+        if (this.opening() !== row) return;
+        this.opening.set(null);
+        this.notifications.error(this.apiErrors.messageFor(err, 'Não foi possível abrir este repasse.'));
+      },
+    });
+  }
+
+  /**
+   * Marcar foi recusado porque o repasse mudou: ele pode estar em outra página da lista, então
+   * a folha espera o extrato do proprietário no dia em que o período começava.
+   */
+  protected rereadMark(open: PeriodStatement): void {
+    const day = open.period.start;
+    this.reloading.set(true);
+    this.load(true);
+    this.periods
+      .periods(open.ownerId, HISTORY_LIMIT)
+      .pipe(
+        switchMap((rows) => {
+          const now = rows.find((r) => r.period.start <= day && day <= r.period.end) ?? open;
+          return this.periods.statement(open.ownerId, now.period.key);
+        }),
+      )
+      .subscribe({
+        next: (s) => {
+          if (this.marking() !== open) return;
+          this.reloading.set(false);
+          this.present(s);
+        },
+        error: (err: unknown) => {
+          if (this.marking() !== open) return;
+          this.closeMark();
+          this.notifications.error(
+            this.apiErrors.messageFor(err, 'O repasse mudou e não deu para ler como ele ficou. Nada foi marcado.'),
+          );
+        },
+      });
+  }
+
+  /** Mostra o repasse na folha de marcar; se não dá mais para marcar, fecha e diz o motivo. */
+  private present(s: PeriodStatement): boolean {
+    const blocked = cannotMark(s, this.today);
+    this.marking.set(blocked ? null : s);
+    if (blocked) this.notifications.warning(blocked);
+    return !blocked;
+  }
+
+  protected closeMark(): void {
+    this.marking.set(null);
+    this.reloading.set(false);
   }
 
   /** "Mudar" na folha de marcar: ela sai e entra a de "Mudar datas" do mesmo repasse. */
-  protected changeDates(row: PeriodOwnerRow): void {
-    this.marking.set(null);
+  protected changeDates(row: PeriodStatement): void {
+    this.closeMark();
     this.changing.set(row);
   }
 
   protected canMark(row: PeriodOwnerRow): boolean {
     return canMarkPeriod(row.period, this.today);
-  }
-
-  protected pixKeyOf(ownerId: string): string | null {
-    return this.owners().find((o) => o.id === ownerId)?.pixKeyMasked ?? null;
   }
 
   /** Marcado: a linha passa a Repassado e os totais do topo se refazem pelo back. */

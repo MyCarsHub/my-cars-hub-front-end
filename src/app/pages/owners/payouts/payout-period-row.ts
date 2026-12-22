@@ -54,9 +54,11 @@ import { breakdownChip, carriedLine } from '../../../utils/period-breakdown';
           <button
             type="button"
             data-period-mark
+            [disabled]="opening()"
+            [attr.aria-busy]="opening()"
             (click)="mark.emit(row())"
             class="press relative z-[1] min-h-11 px-4 rounded-xl bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold
-                   shadow-sm transition-colors duration-150
+                   shadow-sm transition-colors duration-150 disabled:opacity-60
                    focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
           >
             <span class="lg:hidden">Repassar</span><span class="hidden lg:inline">Marcar como repassado</span>
@@ -73,6 +75,8 @@ export class PayoutPeriodRowItem {
   readonly pageEnd = input.required<string>();
   /** O período do proprietário já terminou (antes disso o back não deixa marcar). */
   readonly markable = input(true);
+  /** "Marcar" foi tocado e o extrato do proprietário está sendo lido. */
+  readonly opening = input(false);
   /** Hoje (São Paulo): separa "A receber" (período correndo) de "Pendente". */
   readonly today = input.required<string>();
   readonly mark = output<PeriodOwnerRow>();

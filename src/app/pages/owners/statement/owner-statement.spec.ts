@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { NEVER, Observable, of, throwError } from 'rxjs';
+import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorService } from '../../../services/api-error.service';
@@ -496,6 +496,67 @@ describe('OwnerStatement', () => {
     expect(svc.mark).toHaveBeenLastCalledWith('o1', WEEK.key, { paidOn: '2026-12-16', amountCents: 90000, end: '2026-12-15' });
   });
 
+  describe('marcar recusado (409) e o repasse lido de novo', () => {
+    function conflict(reply: Observable<PeriodStatement>, typed?: string) {
+      const r = setup(PENDING);
+      (r.el.querySelector('[data-statement-mark]') as HTMLButtonElement).click();
+      r.fixture.detectChanges();
+      if (typed) {
+        const amount = r.el.querySelector('[data-mark-amount]') as HTMLInputElement;
+        amount.value = typed;
+        amount.dispatchEvent(new Event('input'));
+        r.fixture.detectChanges();
+      }
+      svc.mark.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'As datas deste repasse mudaram.' } })),
+      );
+      svc.statement.mockReturnValue(reply);
+      (r.el.querySelector('[data-mark-confirm]') as HTMLButtonElement).click();
+      r.fixture.detectChanges();
+      return r;
+    }
+
+    it('valor digitado: fica, com o total novo ao lado, e só confirma depois da leitura', () => {
+      const reply = new Subject<PeriodStatement>();
+      const { fixture, el } = conflict(reply, '600,00');
+      const confirm = el.querySelector('[data-mark-confirm]') as HTMLButtonElement;
+      expect(confirm.disabled).toBe(true);
+      reply.next({ ...PENDING, period: { ...WEEK, end: '2026-12-15' }, totalCents: 90000 });
+      fixture.detectChanges();
+      expect(confirm.disabled).toBe(false);
+      expect((el.querySelector('[data-mark-amount]') as HTMLInputElement).value).toBe('600,00');
+      expect(text(el.querySelector('#mark-amount-hint'))).toContain('O total agora é R$ 900,00.');
+      confirm.click();
+      expect(svc.mark).toHaveBeenLastCalledWith('o1', WEEK.key, { paidOn: '2026-12-16', amountCents: 60000, end: '2026-12-15' });
+    });
+
+    it('já marcado por outra pessoa: fecha a folha e diz isso, sem o aviso de sucesso', () => {
+      const { el } = conflict(of(PAID));
+      expect(el.querySelector('app-mark-payout-sheet')).toBeNull();
+      expect(toast.warning).toHaveBeenCalledWith(
+        'Alguém já marcou este repasse como feito, com Pix em 14/12. Nada foi marcado agora.',
+      );
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(el.querySelector('[data-paid-seal]')).not.toBeNull();
+    });
+
+    it('não deu para ler: a folha sai e o motivo fica na página', () => {
+      const { el } = conflict(throwError(() => new HttpErrorResponse({ status: 404, error: { message: 'Sumiu.' } })));
+      expect(el.querySelector('app-mark-payout-sheet')).toBeNull();
+      expect(text(el.querySelector('app-alert-banner'))).toContain('Sumiu.');
+    });
+  });
+
+  it('?periodo= que não é data: não vai para a API; abre o período atual', () => {
+    for (const periodo of ['../../me', '2026-13', '2026-12-7', 'abc']) {
+      setup(PENDING, { periodo });
+      expect(svc.statement).toHaveBeenCalledTimes(1);
+      expect(svc.statement).toHaveBeenCalledWith('o1', NOW.key);
+    }
+    setup(PENDING, { periodo: '2026-11' });
+    expect(svc.statement).toHaveBeenCalledWith('o1', '2026-11');
+  });
+
   it('Compartilhar imprime a folha clara e volta ao normal depois', () => {
     const { fixture, el } = setup(PENDING);
     const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
@@ -525,8 +586,8 @@ describe('OwnerStatement', () => {
       edit.saveDates.mockReturnValue(of(saved));
       const { fixture, el } = setup(PENDING);
       svc.statement.mockReturnValue(of(saved));
-      svc.periods.mockClear();
       menu(fixture, '[data-menu-dates]');
+      svc.periods.mockClear();
       tap(fixture, '[data-day="2026-12-08"]');
       tap(fixture, '[data-sheet-save]');
       expect(edit.saveDates).toHaveBeenCalledWith('o1', WEEK.key, { start: '2026-12-08', end: '2026-12-13' });

@@ -7,6 +7,7 @@ import {
   linkedSignal,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -19,6 +20,7 @@ import { PayoutPeriodRef, PeriodStatement } from '../../types/owner-period.types
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { markPayoutErrors } from '../../utils/mark-payout-errors';
 import { payoutTitle } from '../../utils/payout-edit-view';
+import { saveOutcome } from '../../utils/payout-save-outcome';
 import { formatPtBrMoney, parsePtBrMoneyCents } from '../../utils/ptbr-number';
 import { AlertBanner } from '../alert-banner/alert-banner';
 import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
@@ -54,7 +56,8 @@ import { PayoutMarkFields } from './payout-mark-fields';
         }
 
         <app-payout-mark-fields
-          [(amount)]="amount"
+          [amount]="amount()"
+          (amountChange)="onAmount($event)"
           [(paidOn)]="paidOn"
           [withAmount]="!negative()"
           [amountHint]="amountHint()"
@@ -73,7 +76,7 @@ import { PayoutMarkFields } from './payout-mark-fields';
               type="button"
               data-mark-change-dates
               aria-label="Mudar as datas do repasse"
-              [disabled]="busy()"
+              [disabled]="busy() || reloading()"
               (click)="changeDates.emit()"
               class="press min-h-11 px-4 rounded-xl text-sm font-semibold text-fg-soft bg-surface-sunken dark:bg-canvas hover:text-fg
                      disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
@@ -108,11 +111,11 @@ import { PayoutMarkFields } from './payout-mark-fields';
           type="submit"
           form="mark-payout-form"
           data-mark-confirm
-          [disabled]="busy()"
+          [disabled]="busy() || reloading()"
           class="press w-full lg:w-auto min-h-12 px-6 rounded-xl text-sm font-semibold text-white bg-primary-500 hover:bg-primary-600
                  shadow-sm disabled:opacity-60 transition-colors duration-150
                  focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
-        >{{ busy() ? 'Salvando…' : marked() ? 'Enviar comprovante' : 'Marcar como repassado' }}</button>
+        >{{ confirmLabel() }}</button>
         </div>
       </div>
     </app-bottom-sheet>
@@ -131,16 +134,24 @@ export class MarkPayoutSheet {
   readonly done = output<PeriodStatement>();
   /** "Mudar" no período: quem usa troca esta folha pela de "Mudar datas". */
   readonly changeDates = output<void>();
-  /** O back recusou (409): quem usa lê o repasse de novo e a pessoa confirma outra vez aqui. */
+  /** O repasse mudou: quem usa o lê de novo (`reloading`) e a pessoa confirma outra vez aqui. */
   readonly stale = output<void>();
+  /** Enquanto o repasse de agora não chega, não dá para confirmar. */
+  readonly reloading = input(false);
   readonly closed = output<void>();
 
   protected readonly sheet = viewChild.required(BottomSheet);
   protected readonly today = todayInBusinessTz();
-  /** Nasce com o total mostrado (o mesmo que o back congela) e volta a ele se o total mudar. */
-  protected readonly amount = linkedSignal(() =>
-    this.totalCents() < 0 ? '' : formatPtBrMoney(this.totalCents()),
-  );
+  /** O total que estava na tela quando a pessoa digitou outro valor; null = não digitou. */
+  private readonly typedAt = signal<number | null>(null);
+  /** Nasce com o total mostrado e o acompanha; o valor digitado nunca é trocado. */
+  protected readonly amount = linkedSignal<number, string>({
+    source: this.totalCents,
+    computation: (total, previous) => {
+      if (previous && untracked(this.typedAt) !== null) return previous.value;
+      return total < 0 ? '' : formatPtBrMoney(total);
+    },
+  });
   protected readonly paidOn = signal(this.today);
   protected readonly file = signal<File | null>(null);
   protected readonly busy = signal(false);
@@ -149,11 +160,20 @@ export class MarkPayoutSheet {
   /** Marcado, mas o comprovante falhou: tentar de novo só envia o arquivo. */
   protected readonly marked = signal<PeriodStatement | null>(null);
 
+  protected readonly confirmLabel = computed(() => {
+    if (this.busy()) return 'Salvando…';
+    if (this.reloading()) return 'Atualizando…';
+    return this.marked() ? 'Enviar comprovante' : 'Marcar como repassado';
+  });
   protected readonly title = computed(() => payoutTitle(this.period()));
   protected readonly total = computed(() => formatBRL(this.totalCents()));
   /** Total negativo: sem campo de valor; o back grava o total que a tela mostrou. */
   protected readonly negative = computed(() => this.totalCents() < 0);
   protected readonly amountHint = computed(() => {
+    const typedAt = this.typedAt();
+    if (typedAt !== null && typedAt !== this.totalCents()) {
+      return `O total agora é ${this.total()}. O valor que você digitou não mudou: confira antes de marcar.`;
+    }
     const pix = this.pixKeyMasked();
     return pix ? `Pix para a chave ${pix}.` : 'O valor que saiu no Pix.';
   });
@@ -164,9 +184,14 @@ export class MarkPayoutSheet {
   });
   protected readonly shown = computed(() => (this.submitted() ? this.errors() : {}));
 
+  protected onAmount(value: string): void {
+    this.typedAt.set(this.totalCents());
+    this.amount.set(value);
+  }
+
   protected submit(event: Event): void {
     event.preventDefault();
-    if (this.busy()) return;
+    if (this.busy() || this.reloading()) return;
     this.submitted.set(true);
     if (Object.keys(this.errors()).length > 0) return;
     this.busy.set(true);
@@ -191,8 +216,9 @@ export class MarkPayoutSheet {
         error: (err: unknown) => {
           this.busy.set(false);
           this.serverError.set(this.apiErrors.messageFor(err, 'Não foi possível marcar o repasse.'));
-          // As datas mudaram no meio: a folha fica, com o motivo, e recebe o repasse de agora.
-          if (err instanceof HttpErrorResponse && err.status === 409) this.stale.emit();
+          // O repasse mudou no meio: a folha fica, com o motivo, e recebe o repasse de agora.
+          const conflict = err instanceof HttpErrorResponse && err.status === 409;
+          if (conflict || saveOutcome(err) === 'stale') this.stale.emit();
         },
       });
   }

@@ -13,9 +13,8 @@ export type SaveOutcome = 'stale' | 'refused' | 'retry';
 export function saveOutcome(err: unknown): SaveOutcome {
   if (!(err instanceof HttpErrorResponse)) return 'retry';
   if (err.status === 404) return 'stale';
-  if (err.status === 409) {
-    const { fieldErrors } = parseApiError(err);
-    return 'period' in fieldErrors || 'vehicleId' in fieldErrors ? 'stale' : 'refused';
-  }
-  return err.status === 400 ? 'refused' : 'retry';
+  if (err.status !== 400 && err.status !== 409) return 'retry';
+  const { fieldErrors } = parseApiError(err);
+  // `period` no 400: o dia que abriu a folha não começa mais um período (as datas mudaram).
+  return 'period' in fieldErrors || 'vehicleId' in fieldErrors ? 'stale' : 'refused';
 }

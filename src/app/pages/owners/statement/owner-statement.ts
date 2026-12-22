@@ -49,7 +49,7 @@ import {
   statementFileName,
   withPeriod,
 } from '../../../utils/payout-periods';
-import { payoutTitle } from '../../../utils/payout-edit-view';
+import { cannotMark, payoutTitle } from '../../../utils/payout-edit-view';
 import { breakdownChip } from '../../../utils/period-breakdown';
 import { StatementCarSection } from './statement-car';
 import { StatementEdit } from './statement-edit';
@@ -58,6 +58,8 @@ import { ReceiptView, StatementSummary } from './statement-summary';
 
 /** Até um ano de semanas para trás no seletor (o máximo do back). */
 const HISTORY_LIMIT = 52;
+/** `yyyy-MM` ou `yyyy-MM-dd`. Outro texto em `?periodo=` não vai para o endereço da API. */
+const PERIOD_KEY = /^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/;
 
 type SheetState =
   | { kind: 'new'; vehicleId: string | null }
@@ -120,6 +122,8 @@ export class OwnerStatement implements OnInit {
   protected readonly receipt = signal<ReceiptView | null>(null);
   protected readonly receiptLoading = signal(false);
   protected readonly marking = signal(false);
+  /** Marcar foi recusado e o repasse está sendo lido de novo. */
+  protected readonly reloading = signal(false);
   protected readonly sheet = signal<SheetState | null>(null);
   protected readonly deleting = signal<ReimbursementItem | null>(null);
   protected readonly undoing = signal(false);
@@ -215,7 +219,8 @@ export class OwnerStatement implements OnInit {
         const params = this.route.snapshot.queryParamMap;
         const known = rows.find((r) => r.period.key === params.get('mes'));
         // `periodo` fora da lista ainda pode existir (datas escolhidas): quem decide é o extrato.
-        const key = params.get('periodo') || known?.period.key || rows[0]?.period.key;
+        const asked = params.get('periodo') ?? '';
+        const key = PERIOD_KEY.test(asked) ? asked : (known ?? rows[0])?.period.key;
         if (!key) {
           this.error.set('Este proprietário ainda não tem períodos de repasse.');
           return;
@@ -246,6 +251,12 @@ export class OwnerStatement implements OnInit {
     this.periods.statement(this.ownerId, key).subscribe({
       next: (s) => {
         if (key !== this.key()) return;
+        const blocked = this.reloading() ? cannotMark(s, this.today) : null;
+        this.reloading.set(false);
+        if (blocked) {
+          this.closeMark();
+          this.notifications.warning(blocked);
+        }
         this.statement.set(s);
         this.history.update((rows) => withPeriod(rows, s));
         this.loadReceipt(s);
@@ -253,6 +264,8 @@ export class OwnerStatement implements OnInit {
       },
       error: (err: unknown) => {
         if (key !== this.key()) return;
+        // Sem o repasse de agora não há o que confirmar: a folha sai e o motivo fica na página.
+        if (this.reloading()) this.closeMark();
         const message = this.apiErrors.messageFor(err, 'Não foi possível carregar o extrato.');
         const unknown =
           this.index() < 0 && err instanceof HttpErrorResponse && (err.status === 400 || err.status === 404);
@@ -280,8 +293,19 @@ export class OwnerStatement implements OnInit {
 
   /** "Mudar datas", de onde for: o título, o menu, "nada recebido" ou a folha de marcar. */
   protected changeDates(): void {
-    this.marking.set(false);
+    this.closeMark();
     this.edit.sheet.set({ kind: 'dates' });
+  }
+
+  protected closeMark(): void {
+    this.marking.set(false);
+    this.reloading.set(false);
+  }
+
+  /** Marcar foi recusado: a folha espera o repasse de agora (`open` diz se ainda dá para marcar). */
+  protected rereadMark(s: PeriodStatement): void {
+    this.reloading.set(true);
+    this.reopen(s.period.start, s.period.key);
   }
 
   /** Os períodos podem ter mudado: lê a lista e abre o que contém o dia (`key` se nenhum contém). */

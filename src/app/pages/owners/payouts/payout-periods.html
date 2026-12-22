@@ -98,7 +98,7 @@
             <ul class="flex flex-col gap-2" aria-label="Proprietários no período">
               @for (r of rows(); track r.ownerId + r.period.key; let i = $index) {
                 <li class="enter-up" [style.--stagger-i]="i">
-                  <app-payout-period-row [row]="r" [today]="today" [pageStart]="s.period.start" [pageEnd]="s.period.end" [markable]="canMark(r)" (mark)="askMark($event)" />
+                  <app-payout-period-row [row]="r" [today]="today" [pageStart]="s.period.start" [pageEnd]="s.period.end" [markable]="canMark(r)" [opening]="opening() === r" (mark)="askMark($event)" />
                 </li>
               }
             </ul>
@@ -115,11 +115,12 @@
     [ownerName]="row.ownerName"
     [period]="row.period"
     [totalCents]="row.totalCents"
-    [pixKeyMasked]="pixKeyOf(row.ownerId)"
+    [pixKeyMasked]="row.pixKeyMasked"
+    [reloading]="reloading()"
     (done)="onMarked()"
     (changeDates)="changeDates(row)"
-    (stale)="load(true)"
-    (closed)="marking.set(null)"
+    (stale)="rereadMark(row)"
+    (closed)="closeMark()"
   />
 }
 

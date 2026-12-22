@@ -46,6 +46,7 @@ describe('folhas do repasse editável', () => {
     ReturnType<typeof vi.fn>
   >;
   let uploadReceipt: ReturnType<typeof vi.fn>;
+  let periods: ReturnType<typeof vi.fn>;
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
@@ -53,6 +54,7 @@ describe('folhas do repasse editável', () => {
     vi.setSystemTime(new Date('2026-12-22T15:00:00Z'));
     toast = { success: vi.fn(), error: vi.fn() };
     uploadReceipt = vi.fn();
+    periods = vi.fn(() => of([{ period: { ...WEEK, key: '2026-12-21', start: '2026-12-21', end: '2026-12-27' } }]));
     edit = {
       days: vi.fn(() => of({
         paid: [{ ...WEEK, key: '2026-11-30', start: '2026-11-30', end: '2026-12-06' }],
@@ -69,7 +71,7 @@ describe('folhas do repasse editável', () => {
       providers: [
         provideNoopAnimations(),
         { provide: OwnerPayoutEditService, useValue: edit },
-        { provide: OwnerPayoutPeriodsService, useValue: { uploadReceipt } },
+        { provide: OwnerPayoutPeriodsService, useValue: { uploadReceipt, periods } },
         { provide: NotificationService, useValue: toast },
       ],
     });
@@ -186,6 +188,29 @@ describe('folhas do repasse editável', () => {
       click(f, '[data-calendar-end="end"]');
       expect($(f, '[data-day="2026-12-30"]')?.getAttribute('aria-disabled')).not.toBe('true');
       expect($(f, '[data-day="2026-12-31"]')?.getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('período de hoje com datas escolhidas (23 a 29/12): dá para escolher até o fim dele', () => {
+      vi.setSystemTime(new Date('2026-12-23T15:00:00Z'));
+      periods.mockReturnValue(of([{ period: { ...WEEK, key: '2026-12-23', start: '2026-12-23', end: '2026-12-29' } }]));
+      const { f } = open();
+      expect(periods).toHaveBeenCalledWith('o1', 1);
+      click(f, '[data-calendar-end="end"]');
+      expect($(f, '[data-day="2026-12-30"]')?.getAttribute('aria-disabled')).toBe('true');
+      click(f, '[data-day="2026-12-29"]');
+      expect(edit.previewDates).toHaveBeenLastCalledWith('o1', '2026-12-07', { start: '2026-12-07', end: '2026-12-29' });
+    });
+
+    it('o dia não começa mais um período (400 em period): a prévia também oferece atualizar a tela', () => {
+      edit.previewDates.mockReturnValue(refused(400, 'Esse dia não é o início de um período.', 'period'));
+      const { f, closed } = open();
+      const stale = vi.fn();
+      f.componentInstance.stale.subscribe(stale);
+      expect(text(f, '[data-dates-refused]')).toContain('Esse dia não é o início de um período.');
+      expect(save(f).textContent?.trim()).toBe('Atualizar a tela');
+      expect(save(f).disabled).toBe(false);
+      click(f, '[data-sheet-save]');
+      expect([edit.saveDates, stale, closed].map((s) => s.mock.calls.length)).toEqual([0, 1, 1]);
     });
 
     it('toque atrasado enquanto a folha sai não salva de novo', () => {
