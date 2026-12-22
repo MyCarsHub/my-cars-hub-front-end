@@ -76,6 +76,46 @@ const ALREADY_IN_USE: readonly (readonly [utility: string, token: string])[] = [
   ['transition', '--default-transition-timing-function'],
 ];
 
+/** O número do cartão já cresce no `sm` hoje; os utilitários novos têm de crescer junto. */
+const GROWS_ON_SM: readonly (readonly [token: string, today: string])[] = [
+  ['--text-figure', '1.5rem'],
+  ['--text-figure-sm', '1.125rem'],
+];
+
+const PAPER = '.ui-next .theme-paper';
+const SM = '(min-width: 640px)';
+
+/**
+ * As cores de hoje, que os dois visuais compartilham no escuro e que o papel usa sempre. Mudar
+ * uma delas muda o app inteiro para todo cliente: não pode ir de carona numa onda do visual novo.
+ */
+const TODAY_COLORS: readonly (readonly [token: string, light: string, dark: string])[] = [
+  ['--color-canvas', 'var(--color-gray-50)', '#000000'],
+  ['--color-surface', 'var(--color-white)', '#0E0E0E'],
+  ['--color-surface-muted', 'var(--color-neutral-50)', '#0E0E0E'],
+  ['--color-surface-sunken', 'var(--color-neutral-100)', '#0E0E0E'],
+  ['--color-surface-strong', 'var(--color-neutral-200)', '#323237'],
+  ['--color-edge-faint', 'var(--color-neutral-50)', 'transparent'],
+  ['--color-edge-soft', 'var(--color-neutral-100)', 'transparent'],
+  ['--color-edge', 'var(--color-neutral-200)', 'transparent'],
+  ['--color-edge-strong', 'var(--color-neutral-300)', '#6E6E78'],
+  ['--color-edge-field', 'var(--color-neutral-200)', '#75757E'],
+  ['--color-placeholder-fill', 'var(--color-neutral-100)', 'rgba(255, 255, 255, 0.07)'],
+  ['--color-chip-neutral', 'var(--color-neutral-100)', '#323237'],
+  ['--color-fg-strong', 'var(--color-neutral-950)', '#FAFAFA'],
+  ['--color-fg', 'var(--color-neutral-900)', '#F4F4F5'],
+  ['--color-fg-body', 'var(--color-neutral-800)', '#E7E7EA'],
+  ['--color-fg-soft', 'var(--color-neutral-700)', '#D4D4D8'],
+  ['--color-fg-muted', 'var(--color-neutral-600)', '#B8B8BF'],
+  ['--color-fg-subtle', 'var(--color-neutral-500)', '#A1A1AA'],
+  ['--color-fg-faint', 'var(--color-neutral-400)', '#8E8E97'],
+  ['--color-rule', '#ECECEC', 'transparent'],
+  ['--color-rule-contrast', '#888888', '#75757E'],
+];
+
+/** Marcador e chip são os mesmos nos dois visuais: é o que os deixa visíveis no cartão branco. */
+const SAME_IN_BOTH_LOOKS = ['--color-placeholder-fill', '--color-chip-neutral'];
+
 const isNext = (name: string) => name.startsWith('next:');
 
 /** Uma classe pesa um; cada estado aninhado, mais um. `:where`, como o do `dark:`, pesa zero. */
@@ -87,12 +127,17 @@ function weight(rule: Rule): number {
   return total;
 }
 
-/** O valor de uma variável nas regras de um seletor que valem em toda largura. */
-function declared(sheet: Root, selector: string, token: string): string | undefined {
+/** A condição da media em volta da regra; '' quando ela vale em toda largura. */
+function mediaOf(rule: Rule): string {
+  const parent = rule.parent as AtRule | Root | undefined;
+  return parent?.type === 'atrule' && parent.name === 'media' ? parent.params : '';
+}
+
+/** O valor de uma variável nas regras de um seletor, em toda largura ou só dentro de uma media. */
+function declared(sheet: Root, selector: string, token: string, media = ''): string | undefined {
   let value: string | undefined;
   sheet.walkRules((rule) => {
-    const inMedia = rule.parent?.type === 'atrule' && (rule.parent as AtRule).name === 'media';
-    if (inMedia || !rule.selector.split(/,\s*/).includes(selector)) return;
+    if (mediaOf(rule) !== media || !rule.selectors.includes(selector)) return;
     rule.each((node) => {
       if (node.type === 'decl' && node.prop === token) value = node.value;
     });
@@ -123,6 +168,7 @@ describe('visual novo na folha gerada', () => {
         ...TWO_VALUES.map(([name]) => name),
         ...ONE_VALUE,
         ...ALREADY_IN_USE.map(([name]) => name),
+        ...TODAY_COLORS.map(([token]) => token.replace('--color-', 'bg-')),
         'inline-block',
       ]),
     );
@@ -157,17 +203,83 @@ describe('visual novo na folha gerada', () => {
   it('nada no styles.css cita ui-next sem exigir a classe', () => {
     const selectors: string[] = [];
     parse(stylesheet).walkRules((rule) => {
-      if (rule.selector.includes('ui-next')) selectors.push(rule.selector);
+      selectors.push(...rule.selectors.filter((selector) => selector.includes('ui-next')));
     });
     expect(selectors.length).toBeGreaterThan(0);
-    expect(selectors.filter((s) => s !== SCOPE && !/^\.ui-next(:not\(\.dark\))?$/.test(s))).toEqual(
-      [],
+    const loose = selectors.filter(
+      (s) => s !== SCOPE && !/^\.ui-next(:not\(\.dark\))?(\s|$)/.test(s),
     );
+    expect(loose).toEqual([]);
   });
 
   it.each(TWO_VALUES)('%s: hoje vale o mesmo que a classe que substitui', (name, token, today) => {
     expect(utility(name).toString()).toContain(`var(${token}`);
     expect(declared(sheet, ':root', token)).toBe(today);
+  });
+
+  it.each(GROWS_ON_SM)('%s cresce no sm como o número de hoje', (token, today) => {
+    expect(declared(sheet, ':root', token, SM)).toBe(today);
+  });
+
+  it.each(TODAY_COLORS)(
+    '%s guarda o valor de hoje no claro, no escuro e no papel',
+    (token, light, dark) => {
+      expect(declared(sheet, ':root', token)).toBe(light);
+      expect(declared(sheet, '.dark', token)).toBe(dark);
+      expect(declared(sheet, '.theme-paper', token)).toBe(light);
+    },
+  );
+
+  it('o papel volta ao valor de hoje em tudo o que o .ui-next muda', () => {
+    const changed = new Set<string>();
+    const elsewhere = new Set<string>();
+    sheet.walkRules((rule) => {
+      if (!rule.selectors.some((selector) => /^\.ui-next(:not\(\.dark\))?$/.test(selector))) return;
+      rule.each((node) => {
+        if (node.type === 'decl') (node.prop.startsWith('--') ? changed : elsewhere).add(node.prop);
+      });
+    });
+    expect(changed.size).toBeGreaterThan(TWO_VALUES.length);
+    expect([...elsewhere], 'propriedade solta no .ui-next vaza para o papel').toEqual([]);
+
+    const leaked = [...changed].filter((token) => {
+      const paper = declared(sheet, PAPER, token) ?? declared(sheet, '.theme-paper', token);
+      return paper === undefined || paper !== declared(sheet, ':root', token);
+    });
+    expect(leaked).toEqual([]);
+    for (const [token] of GROWS_ON_SM) {
+      expect(declared(sheet, PAPER, token, SM), token).toBe(declared(sheet, ':root', token, SM));
+    }
+    // O que se herda do <body> é a fonte já resolvida: sem isto o papel sai na letra nova.
+    expect(declared(sheet, PAPER, 'font-family')).toBe('var(--font-body)');
+  });
+
+  it('marcador e chip neutro são os mesmos nos dois visuais', () => {
+    for (const token of SAME_IN_BOTH_LOOKS) {
+      expect(declared(sheet, '.ui-next', token), token).toBeUndefined();
+      expect(declared(sheet, '.ui-next:not(.dark)', token), token).toBeUndefined();
+    }
+  });
+
+  it('no claro, o poço volta ao tom de hoje em quem está sob o ponteiro, com o foco ou apertado', () => {
+    const states = new Map<string, string>();
+    sheet.walkRules((rule) => {
+      if (!/^\.ui-next:not\(\.dark\)\s/.test(rule.selector)) return;
+      states.set(mediaOf(rule), rule.selector);
+      expect(declared(sheet, rule.selector, '--color-surface-muted', mediaOf(rule))).toBe(
+        'var(--color-neutral-50)',
+      );
+      expect(declared(sheet, rule.selector, '--color-surface-sunken', mediaOf(rule))).toBe(
+        'var(--color-neutral-100)',
+      );
+    });
+    expect([...states.keys()]).toEqual(['', '(hover: hover)']);
+    expect(states.get('(hover: hover)')).toContain(`[class*='hover:bg-surface-']:hover`);
+    expect(states.get('(hover: hover)')).toContain(
+      `.group:hover [class*='group-hover:bg-surface-']`,
+    );
+    expect(states.get('')).toContain(`[class*='focus-visible:bg-surface-']:focus-visible`);
+    expect(states.get('')).toContain(`[class*='active:bg-surface-']:active`);
   });
 
   it('todo token de dois valores ganha o novo sob .ui-next', () => {

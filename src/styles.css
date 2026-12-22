@@ -517,8 +517,10 @@ body {
    VISUAL NOVO — os valores sob `.ui-next` (ver `@custom-variant next` no topo).
    Primeiro o que troca de valor nas classes que a tela JÁ usa: a letra do aparelho, cada peso um
    degrau mais leve, `rounded-2xl` no raio do cartão, e a mesma curva em todo `transition` e
-   `ease-out`. As cores do `.theme-paper` e tudo do `.pricing-scope` são declarados no próprio
-   elemento, então continuam os deles.
+   `ease-out`. Fora da Apple a letra é a DM Sans, que o index.html já baixa em todos os pesos: a
+   do sistema no Windows e no Android não tem 500 nem 600 de verdade.
+   O PAPEL (`.theme-paper`) fica com os valores de hoje: token novo aqui = linha nova lá embaixo,
+   em `.ui-next .theme-paper` (preso em `ui-next-css.spec.ts`).
    ========================================================== */
 @media (min-width: 640px) {
   /* Hoje o número do cartão já cresce no `sm`: 20 → 24 e, no compacto, 16 → 18. */
@@ -529,8 +531,8 @@ body {
 }
 
 .ui-next {
-  --font-display: -apple-system, 'SF Pro Text', Inter, system-ui, sans-serif;
-  --font-body: -apple-system, 'SF Pro Text', Inter, system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, 'DM Sans', system-ui, sans-serif;
+  --font-body: -apple-system, BlinkMacSystemFont, 'DM Sans', system-ui, sans-serif;
   --font-weight-medium: 400;
   --font-weight-semibold: 500;
   --font-weight-bold: 600;
@@ -545,7 +547,7 @@ body {
   --radius-sheet: 2.25rem;
   --spacing-stack: 0.75rem;
   --spacing-card: 1.125rem;
-  --spacing-action: 3.5rem;  /* 56 é do polegar; no computador volta a 48 */
+  --spacing-action: 3.375rem;  /* 54, do polegar; no computador volta a 48 */
   --text-figure: 2.25rem;
   --text-figure-sm: 1.5rem;
   --leading-figure: 1.1;
@@ -588,6 +590,65 @@ body {
   --color-edge-field: var(--color-rule-contrast);
   --color-fg-subtle: #636363;
   --color-fg-faint: #6B6B6B;
+}
+
+/* ESTADO E ESCOLHA NÃO SÃO SUPERFÍCIE. Com o poço na cor do cartão, o que se pinta com ele para
+   responder (linha sob o ponteiro, item com o foco do teclado, toque) ou para mostrar o que está
+   escolhido (o trilho atrás da opção branca) sumiria no claro. Nesses, o poço volta ao tom de
+   hoje. No escuro continua sem fundo, que é a regra dos dois tons. */
+.ui-next:not(.dark)
+  :is(
+    .bg-surface-sunken:is([role='radiogroup'], [role='tablist'], [role='group']),
+    [class*='focus-visible:bg-surface-']:focus-visible,
+    [class*='active:bg-surface-']:active
+  ):not(.dark *) {
+  --color-surface-muted: var(--color-neutral-50);
+  --color-surface-sunken: var(--color-neutral-100);
+}
+
+@media (hover: hover) {
+  .ui-next:not(.dark)
+    :is([class*='hover:bg-surface-']:hover, .group:hover [class*='group-hover:bg-surface-']):not(.dark *) {
+    --color-surface-muted: var(--color-neutral-50);
+    --color-surface-sunken: var(--color-neutral-100);
+  }
+}
+
+/* PAPEL: contrato, prévias, o extrato do proprietário que vira PDF e os cards de plano. As cores
+   já são declaradas no próprio `.theme-paper`; aqui, o resto que o `.ui-next` muda, com o valor de
+   hoje. Fica sob `.ui-next`, e não no `.theme-paper`, porque na landing o papel herda a letra de
+   lá. `font-family` precisa ser repetida: o que se herda do <body> é a fonte já resolvida. */
+.ui-next .theme-paper {
+  --font-display: 'DM Sans', system-ui, sans-serif;
+  --font-body: 'DM Sans', system-ui, sans-serif;
+  font-family: var(--font-body);
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --radius-2xl: 1rem;
+  --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --radius-card: 1rem;
+  --radius-inner: 0.75rem;
+  --radius-field: 0.75rem;
+  --radius-button: 0.75rem;
+  --radius-sheet: 1.75rem;
+  --spacing-stack: 1rem;
+  --spacing-card: 1rem;
+  --spacing-action: 3rem;
+  --text-figure: 1.25rem;
+  --text-figure-sm: 1rem;
+  --leading-figure: 1.35;
+  --tracking-figure: 0em;
+  --text-unit: 1em;
+}
+
+@media (min-width: 640px) {
+  .ui-next .theme-paper {
+    --text-figure: 1.5rem;
+    --text-figure-sm: 1.125rem;
+  }
 }
 
 /* A sidebar segue a mesma regra: é um cartão (#0E0E0E) sobre a página preta, sem paleta
@@ -721,9 +782,9 @@ body {
 
 /* =========================================================
    Pricing scope — mesmos tokens de landing-root SEM o
-   background/min-height/overflow-x, pra usar <app-plan-card>
-   dentro do app-shell autenticado (billing / assinatura) com
-   Sora + brand palette idênticos ao landing.
+   background/min-height/overflow-x. Foi feito para o
+   <app-plan-card> dentro do app, mas nenhum template usa a
+   classe: lá o card herda a letra do app.
    ========================================================= */
 .pricing-scope,
 .landing-root {
