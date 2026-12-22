@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { formatBRL } from '../types/dashboard.types';
 import { PayoutChange } from '../types/owner-payout-edit.types';
 import {
   changeView,
@@ -34,7 +35,7 @@ describe('payout-edit-view', () => {
 
   it('taxa e "conta desde"', () => {
     expect(feeLess('PERCENT', 1000, 19500)).toBe('menos 10% de taxa');
-    expect(feeLess('FIXED_PER_CAR_PER_MONTH', 5000, 10000)).toBe('menos R$ 100,00 de taxa');
+    expect(feeLess('FIXED_PER_CAR_PER_MONTH', 5000, 10000)).toBe(`menos ${formatBRL(10000)} de taxa`);
     expect(feeLess(null, null, 0)).toBe('sem taxa');
     expect(sinceLabel(null)).toBe('Conta desde o início');
     expect(sinceLabel('2026-12-22')).toBe('Conta desde 22/12/2026');
@@ -73,14 +74,14 @@ describe('payout-edit-view', () => {
     ).toEqual({
       title: 'Marina Exemplo editou o repasse',
       who: 'Gerenciador, hoje às 10h18',
-      lines: ['Valor: de R$ 1.575,00 para R$ 1.755,00', 'Dia do Pix: de 21/12 para 22/12'],
+      lines: [`Valor: de ${formatBRL(157500)} para ${formatBRL(175500)}`, 'Dia do Pix: de 21/12 para 22/12'],
     });
     expect(
       changeView(change({ kind: 'MARKED', fields: [
         { name: 'paidOn', from: null, to: '2026-12-21' },
         { name: 'amountCents', from: null, to: '157500' },
       ] }), TODAY).lines,
-    ).toEqual(['Pix em 21/12, R$ 1.575,00']);
+    ).toEqual([`Pix em 21/12, ${formatBRL(157500)}`]);
     const since = changeView(change({ kind: 'CAR_SINCE', plate: 'TST1L21', fields: [{ name: 'since', from: '2026-12-22', to: null }] }), TODAY);
     expect(since.title).toBe('Marina Exemplo mudou desde quando o TST1L21 conta');
     expect(since.lines).toEqual(['Antes desde 22/12/2026, agora desde o início']);

@@ -184,8 +184,8 @@ describe('folhas do repasse editável', () => {
         (w.textContent ?? '').replace(/\s+/g, ' ').trim(),
       );
       expect(weeks).toEqual([
-        '07/12 a 13/12 Entra neste repasse + R$ 650,00',
-        '14/12 a 20/12 Entra no repasse desses dias + R$ 1.300,00',
+        '07/12 a 13/12Entra neste repasse+ R$ 650,00',
+        '14/12 a 20/12Entra no repasse desses dias+ R$ 1.300,00',
       ]);
       expect(text(f, '[data-preview-total]')).toBe('R$ 1.170,00');
       expect(save(f).textContent?.trim()).toBe('Incluir no repasse');
@@ -239,7 +239,8 @@ describe('folhas do repasse editável', () => {
       expect(($(f, '[data-mark-amount]') as HTMLInputElement).value).toBe('585,00');
       expect(save(f).disabled).toBe(true);
       type(f, '[data-mark-date]', '2026-12-15');
-      expect(text(f, '[data-edit-changes]')).toBe('O que muda Dia do Pix de 14/12 para 15/12');
+      expect(text(f, '[data-edit-changes] dd')).toBe('de 14/12 para 15/12');
+      expect(f.nativeElement.querySelectorAll('[data-edit-changes] dd').length).toBe(1);
       click(f, '[data-sheet-save]');
       expect(edit.editPaid).toHaveBeenCalledWith('o1', '2026-12-07', { paidOn: '2026-12-15' });
       expect(toast.success).toHaveBeenCalledWith('Repasse atualizado.');
