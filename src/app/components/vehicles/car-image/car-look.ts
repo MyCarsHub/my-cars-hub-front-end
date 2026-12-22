@@ -9,7 +9,7 @@ export interface CarLook {
   readonly color: CarColor;
 }
 
-/** O que o app sabe do veículo. A lista não traz a cor, e aí o carro sai branco. */
+/** O que a tela sabe do veículo. O que faltar vira o carro padrão: sedã, branco. */
 export interface CarLookSource {
   readonly type?: VehicleType | null;
   readonly model?: string | null;
@@ -17,59 +17,89 @@ export interface CarLookSource {
 }
 
 /**
+ * Qualquer um dos nomes da lista, como palavra inteira. O espaço dentro do nome é um separador
+ * opcional: `t cross` acha "T-Cross" e "TCROSS".
+ */
+function anyOf(names: string): RegExp {
+  return new RegExp(`\\b(${names.split(/,\s+/).join('|').replaceAll(' ', ' ?')})(?!\\w)`);
+}
+
+/**
  * O campo é livre ("Preto Ninja", "AZUL METALIZADO"): vale a PALAVRA da cor, na cor desenhada mais
- * próxima. Preto usa o grafite, que na tela se lê como preto. Fica branco o que não temos e o
- * campo que casa com duas linhas ("preto e branco"): melhor o carro padrão do que uma cor errada.
+ * próxima. Preto usa o grafite, que na tela se lê como preto. A linha `white` também guarda as
+ * cores que não temos. Fica branco quem não casa com nenhuma linha ou casa com duas ("preto e
+ * branco"): melhor o carro padrão do que uma cor errada.
  */
 const COLORS: readonly (readonly [CarColor, RegExp])[] = [
-  ['silver', /\b(prata|pratead[oa]|cinza(?! (escur[oa]|grafite|chumbo)))\b/],
-  ['graphite', /\b(pret[oa]|grafite|chumbo|cinza escur[oa])\b/],
-  ['orange', /\blaranja\b/],
-  ['blue', /\bazul\b/],
+  ['graphite', anyOf('pret[oa], negr[oa], black, gra(f|ph)ite, chumbo, cinza.*\\besc(ur[oa])?')],
+  [
+    'silver',
+    anyOf('prata, pratead[oa], silver, cinza(?!.*\\b(esc(ur[oa])?|gra(f|ph)ite|chumbo)\\b)'),
+  ],
+  ['orange', anyOf('laranja, orange')],
+  ['blue', anyOf('azul, blue')],
   [
     'white',
-    /\b(branc[oa]|vermelh[oa]|vinho|grena|verde|amarel[oa]|bege|marrom|dourad[oa]|rosa|rox[oa]|fantasia)\b/,
+    anyOf(`branc[oa], white, vermelh[oa], red, vinho, bordo, grena, verde, amarel[oa], bege, creme,
+      marrom, castanh[oa], dourad[oa], ouro, bronze, cobre, champagne, champanhe, rosa, pink, rox[oa],
+      violeta, lilas, salmao, (?<!azul )turquesa, fantasia`),
   ],
 ];
 
 /**
- * O cadastro não guarda a carroceria; o modelo diz. A primeira linha que casa vence, por isso o
- * nome comprido vem antes do curto. `null` = picape, que não tem desenho. Sedã é o padrão e só
- * aparece aqui quando divide o nome com outro carro.
+ * O cadastro não guarda a carroceria; o modelo diz, quase sempre na grafia da FIPE ("ONIX SED.
+ * Plus"). A primeira linha que casa vence: `null` é picape ou furgão, que não tem desenho; depois
+ * a carroceria escrita por extenso; por fim o nome do carro. Sedã é o padrão, então só entra aqui
+ * o sedã que traz o nome de outro carro.
  */
 const BODIES: readonly (readonly [CarBody | null, RegExp])[] = [
-  ['sedan', /\b(sedan?|sd|(onix|joy|ka) plus|hb ?20 ?s|focus fastback)\b/],
   [
     null,
-    /\b(pick ?up|strada|saveiro|toro|montana|s ?10|hilux|ranger|oroch|amarok|frontier|l ?200|maverick|rampage)\b/,
+    anyOf(`pick up, p up, picape, furg\\w*, strada, saveiro, toro, montana, (?<!20 )s 10,
+      hilux(?! sw), ranger, oroch, amarok, frontier, l 200, triton, maverick, rampage, titano, ram,
+      ^[123]500, classic (laramie|r t), dakota, silverado, f (100|150|250|1000), courier, hoggar,
+      shark, gladiator, poer, tasman, hunter, fiorino, kombi, doblo, kangoo, partner, berlingo,
+      ducato, scudo, boxer, expert, jumper, jumpy, master, trafic, transit, hiace, besta, bongo,
+      h 100, hr(?! v)`),
   ],
-  ['hatch', /\b(hatch|hatchback|hb)\b/],
+  [
+    'sedan',
+    anyOf(`sed, seda, sedan\\w*, sd, onix.*(plus|\\+), joy plus, ka \\+, hb 20 s, focus fastback,
+      polo classic, logan, voyage`),
+  ],
+  ['hatch', anyOf('hat, hatch, hatchback, hb, cruze sport')],
   [
     'suv',
-    /\b(suv|(corolla|yaris|t) ?cross|[chw]r ?v|(^|peugeot )[23]008|creta|tracker|kicks|nivus|taos|tiguan|tera|renegade|compass|commander|duster|captur|kardian|pulse|fastback|ecosport|territory|tucson|ix35|sportage|tiggo|aircross|cactus|basalt|rav4|equinox|song|yuan)\b/,
+    anyOf(`suv, (corolla|yaris|eclipse|t) cross, [chwz]r v, sw4, hilux sw 4, peugeot (e )?[235]008,
+      ^(e )?[235]008(?= \\d| (active|allure|crossway|griffe|gt|roadtrip|roland|skywalker|style)|$),
+      creta, tracker, kicks, kait, nivus, taos, tiguan, tera, renegade, compass, commander, duster,
+      captur, kardian, boreal, pulse, fastback, eco sport, territory, tucson, ix 35, sportage,
+      sorento, santa fe, tiggo\\w*, aircross\\w*, cactus, basalt, rav 4, equinox, trailblazer, blazer,
+      captiva, song, yuan, haval, asx, outlander, pajero`),
   ],
   [
     'hatch',
-    /\b(onix|hb20|hb20x|argo|mobi|kwid|gol|polo|fox|up|sandero|stepway|ka|fiesta|focus|uno|palio|punto|celta|agile|etios|yaris|fit|march|clio|c3|208|picanto|i30|golf|dolphin)\b/,
+    anyOf(`onix, hb20, hb20x, argo, mobi, kwid, gol, polo, fox, up, sandero, stepway, ka, fiesta,
+      focus, uno, palio, punto, celta, agile, etios, yaris, fit, march, clio, c3, 208, picanto, i30,
+      golf, dolphin`),
   ],
 ];
 
-/** Sem acento, minúsculas e um espaço entre palavras: "T-Cross" vira "t cross", "Ka+" "ka plus". */
+/** Sem acento, minúsculas e um espaço entre palavras; só o "+" fica, porque separa "Ka+" de "Ka". */
 function plain(text: string | null | undefined): string {
   return (text ?? '')
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase()
-    .replaceAll('+', ' plus ')
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/[^a-z0-9+]+/g, ' ')
     .trim();
 }
 
 /**
  * O carro desenhado que representa o veículo, para `app-car-image`.
  *
- * `null` = não há desenho (moto, picape) e a tela fica com o ícone de hoje. A foto que o dono
- * enviou vem ANTES disto: só chame quando não há foto para mostrar.
+ * `null` = não há desenho (moto, picape, furgão): a tela mostra o ícone do veículo. A foto que o
+ * dono enviou vem ANTES disto: só chame quando não há foto para mostrar.
  */
 export function carLook(vehicle: CarLookSource): CarLook | null {
   if (vehicle.type === 'MOTORCYCLE') return null;

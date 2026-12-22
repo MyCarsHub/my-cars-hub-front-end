@@ -1,17 +1,26 @@
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { type Config, Generator } from '@angular/service-worker/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ThemeService } from '../../../services/theme.service';
 import { type CarAngle, CarImage, type CarTone } from './car-image';
 import type { CarBody, CarColor } from './car-look';
 
-const BODIES: CarBody[] = ['sedan', 'hatch', 'suv'];
-const COLORS: CarColor[] = ['white', 'silver', 'graphite', 'orange', 'blue'];
-const ANGLES: CarAngle[] = ['three-quarter', 'side'];
-const TONES: CarTone[] = ['light', 'dark'];
+/** `Record` obriga a listar TODO valor do tipo: valor novo sem linha aqui não compila. */
+const every = <T extends string>(values: Record<T, true>) => Object.keys(values) as T[];
+const BODIES = every<CarBody>({ sedan: true, hatch: true, suv: true });
+const COLORS = every<CarColor>({
+  white: true,
+  silver: true,
+  graphite: true,
+  orange: true,
+  blue: true,
+});
+const ANGLES = every<CarAngle>({ 'three-quarter': true, side: true });
+const TONES = every<CarTone>({ light: true, dark: true });
 const WIDTHS = [480, 960];
 
 const theme = signal<CarTone>('light');
@@ -104,7 +113,8 @@ describe('CarImage', () => {
     expect(css.replace(/\s+/g, '')).toMatch(
       /@layerbase\{\[_nghost-[^\]]+\]\{display:block;width:100%;min-width:0;aspect-ratio:2\/1;\}\}/,
     );
-    expect([...img.classList]).toEqual(expect.arrayContaining(['w-full', 'h-full']));
+    const classes = ['w-full', 'h-full', 'object-contain'];
+    expect([...img.classList]).toEqual(expect.arrayContaining(classes));
   });
 
   it('por padrão baixa só perto da tela e aparece esmaecendo quando chega', () => {
@@ -194,13 +204,22 @@ describe('arquivos de /cars', () => {
     expect(sizes.reduce((sum, { bytes }) => sum + bytes, 0)).toBeLessThan(5_000_000);
   });
 
-  it('o service worker guarda sob demanda e nunca baixa junto com o app', () => {
-    const file = resolve(process.cwd(), 'ngsw-config.json');
-    expect(existsSync(file)).toBe(true);
-    const { assetGroups } = JSON.parse(readFileSync(file, 'utf8')) as {
-      assetGroups: { installMode: string; updateMode?: string; resources: { files: string[] } }[];
+  /** O gerador do próprio Angular diz em que grupo o arquivo cai: um grupo com glob amplo também conta. */
+  it('o service worker guarda sob demanda e nunca baixa junto com o app', async () => {
+    const config = JSON.parse(readFileSync(resolve('ngsw-config.json'), 'utf8')) as Config;
+    const urls = expected.map((name) => `/cars/v1/${name}`);
+    const site = {
+      list: async () => urls,
+      read: async () => '',
+      hash: async () => '',
+      write: async () => undefined,
     };
-    const groups = assetGroups.filter((g) => g.resources.files.some((f) => f.startsWith('/cars/')));
-    expect(groups.map((g) => [g.installMode, g.updateMode])).toEqual([['lazy', 'lazy']]);
+    const { assetGroups } = (await new Generator(site, '/').process(config)) as {
+      assetGroups: { installMode: string; updateMode: string; urls: string[] }[];
+    };
+    const groups = assetGroups.filter((group) => group.urls.length > 0);
+    expect(groups.map((g) => [g.installMode, g.updateMode, g.urls.length])).toEqual([
+      ['lazy', 'lazy', urls.length],
+    ]);
   });
 });
