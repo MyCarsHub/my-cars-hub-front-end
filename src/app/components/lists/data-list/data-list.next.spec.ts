@@ -84,7 +84,8 @@ describe('DataList no visual novo', () => {
     for (const box of Array.from(el.querySelectorAll('[data-card], [data-row] td'))) {
       expect(box.className).not.toMatch(/bg-surface|border|divide|rounded/);
     }
-    expect(el.querySelector('[data-table-wrap]')!.className).toContain('rounded-card bg-surface');
+    const table = el.querySelector('[data-table-wrap]')!;
+    expect([...table.classList]).toEqual(expect.arrayContaining(['rounded-card', 'bg-surface']));
     expect(el.querySelectorAll('[data-table] [data-picture]')).toHaveLength(2);
   });
 

@@ -73,7 +73,7 @@ describe('SelectionMarker', () => {
 
   it('nasce no lugar da escolhida, sem deslizar, e só depois do primeiro quadro passa a deslizar', () => {
     const { fixture, marker, choose } = render();
-    expect(marker.style.transform).toBe('translate3d(0px, 0px, 0)');
+    expect(marker.style.transform).toBe('translate3d(0px,0px,0)');
     expect(marker.style.width).toBe('100px');
     expect(marker.getAttribute('aria-hidden')).toBe('true');
     expect(marker.className).not.toContain('transition');
@@ -84,7 +84,7 @@ describe('SelectionMarker', () => {
     expect(marker.className).toContain('motion-reduce:transition-none');
 
     choose('b');
-    expect(marker.style.transform).toBe('translate3d(104px, 0px, 0)');
+    expect(marker.style.transform).toBe('translate3d(104px,0px,0)');
   });
 
   it('é branco no escuro e preto no claro, nunca laranja', () => {

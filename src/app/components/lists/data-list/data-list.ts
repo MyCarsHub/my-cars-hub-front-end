@@ -183,8 +183,8 @@ const NEXT_EXPORT =
         <div
           #tableWrap
           data-table-wrap
-          class="overflow-x-auto min-w-0 sm:px-3"
-          [class]="(next() ? nextTable : area) + ' ' + tableLayout()"
+          class="overflow-x-auto min-w-0"
+          [class]="(next() ? nextTable : 'sm:px-3 ' + area) + ' ' + tableLayout()"
           [attr.aria-hidden]="fit() && fitMode() === 'cards' ? 'true' : null"
           [attr.data-fit]="fit() ? fitMode() : null"
         >

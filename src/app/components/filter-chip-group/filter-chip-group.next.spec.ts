@@ -24,7 +24,7 @@ describe('FilterChipGroup no visual novo', () => {
   it('a escolhida é o par preto e branco sobre o marcador, nunca laranja', () => {
     const { el, chips } = render();
     expect(el.querySelectorAll('[data-thumb]')).toHaveLength(1);
-    expect(chips[0].className).toContain('text-white dark:text-black');
+    expect([...chips[0].classList]).toEqual(expect.arrayContaining(['text-white', 'dark:text-black']));
     expect(chips[1].className).toContain('text-fg-muted');
     expect(el.innerHTML).not.toContain('bg-primary');
     for (const chip of chips) expect(chip.className).toContain('min-h-[44px]');

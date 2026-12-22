@@ -24,7 +24,7 @@ describe('SegmentedTabs no visual novo', () => {
     expect(tabs[1].id).toBe('nota-tab-b');
     expect(tabs[1].getAttribute('aria-controls')).toBe('nota-panel-b');
     expect(el.querySelectorAll('[data-thumb]')).toHaveLength(1);
-    expect(tabs[0].className).toContain('text-white dark:text-black');
+    expect([...tabs[0].classList]).toEqual(expect.arrayContaining(['text-white', 'dark:text-black']));
     expect(tabs[1].querySelector('app-count-badge')!.getAttribute('aria-label')).toBe('7 pendências');
   });
 

@@ -204,7 +204,7 @@ let nextId = 0;
       @if (resultCount() !== null || filtersActive()) {
         <div
           class="flex items-center justify-between gap-3"
-          [class]="next() && !filtersActive() ? '' : 'min-h-[44px]'"
+          [class]="next() && !filtersActive() ? 'pt-2' : 'min-h-[44px]'"
         >
           <p data-list-results role="status" aria-live="polite"
             class="text-xs text-fg-subtle tabular-nums next:text-sm">
