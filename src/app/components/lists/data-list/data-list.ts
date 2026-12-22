@@ -129,8 +129,8 @@ const LAYOUT: Record<DataListBreakpoint, { table: string; cards: string }> = {
  */
 const AREA = 'bg-surface-muted rounded-2xl p-2';
 const ROW_FILL = 'bg-surface';
-/** Loading rows: the plain row in light; the shared placeholder fill where the area has the row's colour. */
-const SKELETON_FILL = 'bg-surface dark:bg-placeholder-fill next:bg-placeholder-fill';
+/** Loading rows: the plain row in light; in dark the shared placeholder fill, never the row tone. */
+const SKELETON_FILL = 'bg-surface dark:bg-placeholder-fill';
 const CARD_PRESS = 'active:bg-surface-sunken dark:active:opacity-70';
 
 /** Each table cell paints its slice of the row's box; the ends round the row. */

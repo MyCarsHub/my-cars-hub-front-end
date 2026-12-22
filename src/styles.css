@@ -547,12 +547,12 @@ body {
   --radius-sheet: 2.25rem;
   --spacing-stack: 0.75rem;
   --spacing-card: 1.125rem;
-  --spacing-action: 3.375rem;  /* 54, do polegar; no computador volta a 48 */
+  --spacing-action: 3.375rem;  /* alvo do polegar; no computador volta à altura de hoje */
   --text-figure: 2.25rem;
   --text-figure-sm: 1.5rem;
   --leading-figure: 1.1;
   --tracking-figure: -0.035em;
-  /* 43% do número, nunca abaixo de 15px, e nunca maior que ele (o KPI encolhe para caber). */
+  /* Proporção do número, com um piso para ler, e nunca maior que ele (o KPI encolhe para caber). */
   --text-unit: min(1em, max(0.43em, 0.9375rem));
 }
 
@@ -572,16 +572,15 @@ body {
   }
 }
 
-/* CLARO: a mesma regra do escuro, dois tons e nenhuma linha. Página #F0F0F0 (`canvas`) e cartão
-   branco (`surface`) já são os de hoje; o que mora no cartão fica na cor do cartão. O ESCURO não
-   entra aqui: o `.dark` já é #000000, #0E0E0E e sem linha.
-   `edge-field` / `edge-strong` não são divisória, identificam o controle (WCAG 1.4.11, 3:1):
-   `rule-contrast` 3,54:1 no cartão e 3,11:1 na página. `fg-subtle` e `fg-faint` passam a ler
-   como texto nos dois tons, como já é no escuro:
-     subtle 6,01 no cartão e 5,27 na página · faint 5,33 e 4,68. */
+/* CLARO: nenhuma linha. Página (`canvas`), cartão (`surface`) e o poço dentro dele (`surface-muted`,
+   `surface-sunken`) são os de hoje. O poço NÃO vai para a cor do cartão: é com ele que se pinta
+   esqueleto, trilho, chip, item escolhido e linha sob o ponteiro, e tudo isso sumiria no branco.
+   O cinza aninhado sai tela a tela, quando cada uma migrar (preso em `ui-next-css.spec.ts`).
+   O ESCURO não entra aqui: o `.dark` já é dois tons e sem linha.
+   `edge-field` / `edge-strong` não são divisória, identificam o controle: `rule-contrast` passa
+   dos 3:1 do WCAG 1.4.11 no cartão, no poço e na página. `fg-subtle` e `fg-faint` passam a ler
+   como texto, acima dos 4,5:1 do WCAG 1.4.3, nos mesmos três fundos. */
 .ui-next:not(.dark) {
-  --color-surface-muted: var(--color-surface);
-  --color-surface-sunken: var(--color-surface);
   --color-edge-faint: transparent;
   --color-edge-soft: transparent;
   --color-edge: transparent;
@@ -590,28 +589,6 @@ body {
   --color-edge-field: var(--color-rule-contrast);
   --color-fg-subtle: #636363;
   --color-fg-faint: #6B6B6B;
-}
-
-/* ESTADO E ESCOLHA NÃO SÃO SUPERFÍCIE. Com o poço na cor do cartão, o que se pinta com ele para
-   responder (linha sob o ponteiro, item com o foco do teclado, toque) ou para mostrar o que está
-   escolhido (o trilho atrás da opção branca) sumiria no claro. Nesses, o poço volta ao tom de
-   hoje. No escuro continua sem fundo, que é a regra dos dois tons. */
-.ui-next:not(.dark)
-  :is(
-    .bg-surface-sunken:is([role='radiogroup'], [role='tablist'], [role='group']),
-    [class*='focus-visible:bg-surface-']:focus-visible,
-    [class*='active:bg-surface-']:active
-  ):not(.dark *) {
-  --color-surface-muted: var(--color-neutral-50);
-  --color-surface-sunken: var(--color-neutral-100);
-}
-
-@media (hover: hover) {
-  .ui-next:not(.dark)
-    :is([class*='hover:bg-surface-']:hover, .group:hover [class*='group-hover:bg-surface-']):not(.dark *) {
-    --color-surface-muted: var(--color-neutral-50);
-    --color-surface-sunken: var(--color-neutral-100);
-  }
 }
 
 /* PAPEL: contrato, prévias, o extrato do proprietário que vira PDF e os cards de plano. As cores

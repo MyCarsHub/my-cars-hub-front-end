@@ -57,7 +57,7 @@
         <div class="p-4 space-y-3 min-h-[200px]">
           @if (loading() && columnTasksFor(column.key).length === 0) {
             @for (s of skeletons; track trackByIndex($index)) {
-              <div class="bg-surface-muted dark:bg-placeholder-fill next:bg-placeholder-fill border border-edge-soft rounded-xl p-4 animate-pulse">
+              <div class="bg-surface-muted dark:bg-placeholder-fill border border-edge-soft rounded-xl p-4 animate-pulse">
                 <div class="h-4 bg-surface-strong rounded w-3/4 mb-3"></div>
                 <div class="h-3 bg-surface-strong rounded w-full mb-1.5"></div>
                 <div class="h-3 bg-surface-strong rounded w-5/6"></div>

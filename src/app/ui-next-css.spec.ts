@@ -113,8 +113,16 @@ const TODAY_COLORS: readonly (readonly [token: string, light: string, dark: stri
   ['--color-rule-contrast', '#888888', '#75757E'],
 ];
 
-/** Marcador e chip são os mesmos nos dois visuais: é o que os deixa visíveis no cartão branco. */
-const SAME_IN_BOTH_LOOKS = ['--color-placeholder-fill', '--color-chip-neutral'];
+/**
+ * Os mesmos nos dois visuais: é com eles que se pinta esqueleto, trilho, chip, item escolhido e
+ * linha sob o ponteiro, e na cor do cartão tudo isso some.
+ */
+const SAME_IN_BOTH_LOOKS = [
+  '--color-surface-muted',
+  '--color-surface-sunken',
+  '--color-placeholder-fill',
+  '--color-chip-neutral',
+];
 
 const isNext = (name: string) => name.startsWith('next:');
 
@@ -254,32 +262,14 @@ describe('visual novo na folha gerada', () => {
     expect(declared(sheet, PAPER, 'font-family')).toBe('var(--font-body)');
   });
 
-  it('marcador e chip neutro são os mesmos nos dois visuais', () => {
-    for (const token of SAME_IN_BOTH_LOOKS) {
-      expect(declared(sheet, '.ui-next', token), token).toBeUndefined();
-      expect(declared(sheet, '.ui-next:not(.dark)', token), token).toBeUndefined();
-    }
-  });
-
-  it('no claro, o poço volta ao tom de hoje em quem está sob o ponteiro, com o foco ou apertado', () => {
-    const states = new Map<string, string>();
-    sheet.walkRules((rule) => {
-      if (!/^\.ui-next:not\(\.dark\)\s/.test(rule.selector)) return;
-      states.set(mediaOf(rule), rule.selector);
-      expect(declared(sheet, rule.selector, '--color-surface-muted', mediaOf(rule))).toBe(
-        'var(--color-neutral-50)',
-      );
-      expect(declared(sheet, rule.selector, '--color-surface-sunken', mediaOf(rule))).toBe(
-        'var(--color-neutral-100)',
-      );
+  it('poço, marcador e chip neutro são os mesmos nos dois visuais', () => {
+    const redeclared = new Set<string>();
+    sheet.walkDecls((node) => {
+      const rule = node.parent;
+      if (rule?.type !== 'rule' || !(rule as Rule).selector.includes('.ui-next')) return;
+      if (SAME_IN_BOTH_LOOKS.includes(node.prop)) redeclared.add(node.prop);
     });
-    expect([...states.keys()]).toEqual(['', '(hover: hover)']);
-    expect(states.get('(hover: hover)')).toContain(`[class*='hover:bg-surface-']:hover`);
-    expect(states.get('(hover: hover)')).toContain(
-      `.group:hover [class*='group-hover:bg-surface-']`,
-    );
-    expect(states.get('')).toContain(`[class*='focus-visible:bg-surface-']:focus-visible`);
-    expect(states.get('')).toContain(`[class*='active:bg-surface-']:active`);
+    expect([...redeclared]).toEqual([]);
   });
 
   it('todo token de dois valores ganha o novo sob .ui-next', () => {

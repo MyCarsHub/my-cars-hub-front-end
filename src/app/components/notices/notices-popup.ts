@@ -107,7 +107,7 @@ export class NoticeDiscard {
                 </p>
                 <ul class="mt-1 flex flex-wrap gap-2" data-testid="notice-items">
                   @for (item of n.items; track item) {
-                    <li class="rounded-full bg-surface-muted dark:bg-surface-strong next:bg-chip-neutral px-3 py-1 text-sm text-fg-body">{{ item }}</li>
+                    <li class="rounded-full bg-surface-muted dark:bg-surface-strong px-3 py-1 text-sm text-fg-body">{{ item }}</li>
                   }
                 </ul>
               </div>
