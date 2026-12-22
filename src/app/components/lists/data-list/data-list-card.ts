@@ -1,0 +1,124 @@
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, TemplateRef, inject, input } from '@angular/core';
+
+import { UiNext } from '../../../services/ui-next.service';
+import { ActionsMenu } from '../../core/actions-menu/actions-menu';
+import type { DataListRowView } from './data-list-column';
+
+/**
+ * The inside of one phone row of `app-data-list`. The `<li>` itself (box, motion, click) belongs to
+ * the list. Today: a card with the title and every value under its header. New look: picture,
+ * title with the amount beside it, a running line, then what is left under its header.
+ */
+@Component({
+  selector: 'li[dataListCard]',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ActionsMenu, NgTemplateOutlet],
+  template: `
+    @if (next()) {
+      @if (picture(); as tpl) {
+        <div class="mr-3.5 shrink-0">
+          <ng-container
+            [ngTemplateOutlet]="tpl"
+            [ngTemplateOutletContext]="{ $implicit: view().row }"
+          />
+        </div>
+      }
+      <div class="min-w-0 grow">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0 text-base font-semibold text-fg">
+            <ng-container
+              [ngTemplateOutlet]="cell()"
+              [ngTemplateOutletContext]="{ $implicit: view().title, row: view().row }"
+            />
+          </div>
+          @for (c of view().end; track c.column.key) {
+            <div
+              data-card-end
+              class="shrink-0 text-base font-semibold text-fg tabular-nums whitespace-nowrap"
+            >
+              <span class="sr-only">{{ c.column.header }}: </span>
+              <ng-container
+                [ngTemplateOutlet]="cell()"
+                [ngTemplateOutletContext]="{ $implicit: c, row: view().row }"
+              />
+            </div>
+          }
+        </div>
+        @if (view().line.length) {
+          <div
+            data-card-line
+            class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg-muted"
+          >
+            @for (c of view().line; track c.column.key) {
+              <span class="min-w-0 [overflow-wrap:anywhere]">
+                <ng-container
+                  [ngTemplateOutlet]="cell()"
+                  [ngTemplateOutletContext]="{ $implicit: c, row: view().row }"
+                />
+              </span>
+            }
+          </div>
+        }
+        <ng-container [ngTemplateOutlet]="pairs" />
+      </div>
+      <div class="shrink-0 -mt-2 -mr-3"><ng-container [ngTemplateOutlet]="kebab" /></div>
+    } @else {
+      <div class="flex items-start justify-between gap-2 min-w-0">
+        <div class="min-w-0 font-semibold text-fg">
+          <ng-container
+            [ngTemplateOutlet]="cell()"
+            [ngTemplateOutletContext]="{ $implicit: view().title, row: view().row }"
+          />
+        </div>
+        <ng-container [ngTemplateOutlet]="kebab" />
+      </div>
+      <ng-container [ngTemplateOutlet]="pairs" />
+    }
+
+    <ng-template #kebab>
+      @if (menu(); as items) {
+        @if (view().hasActions) {
+          <app-actions-menu [label]="view().actionsLabel">
+            <ng-container
+              [ngTemplateOutlet]="items"
+              [ngTemplateOutletContext]="{ $implicit: view().row }"
+            />
+          </app-actions-menu>
+        }
+      }
+    </ng-template>
+
+    <ng-template #pairs>
+      @if (view().rest.length) {
+        <dl class="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+          @for (c of view().rest; track c.column.key) {
+            <div class="min-w-0">
+              <dt class="text-xs text-fg-subtle">{{ c.column.header }}</dt>
+              <!-- Wraps, never cuts: a clipped "Locadoras e motori" hid the value on the
+                   phone (visual 18/11). overflow-hidden only guards a nowrap child. -->
+              <dd
+                class="text-fg-body overflow-hidden break-words [overflow-wrap:anywhere]"
+                [class.tabular-nums]="c.column.end"
+              >
+                <ng-container
+                  [ngTemplateOutlet]="cell()"
+                  [ngTemplateOutletContext]="{ $implicit: c, row: view().row }"
+                />
+              </dd>
+            </div>
+          }
+        </dl>
+      }
+    </ng-template>
+  `,
+})
+export class DataListCard {
+  readonly view = input.required<DataListRowView>({ alias: 'dataListCard' });
+  /** Draws one cell of any column (chip, custom template or text). */
+  readonly cell = input.required<TemplateRef<unknown>>();
+  readonly picture = input<TemplateRef<{ $implicit: unknown }> | null>(null);
+  readonly menu = input<TemplateRef<{ $implicit: unknown }> | null>(null);
+
+  protected readonly next = inject(UiNext).on;
+}

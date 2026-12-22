@@ -3,11 +3,19 @@ import {
   Component,
   ElementRef,
   computed,
+  inject,
   input,
   output,
   viewChildren,
 } from '@angular/core';
-import { RovingFocusTracker, resolveRovingKey } from '../roving-focus/roving-focus';
+import { UiNext } from '../../services/ui-next.service';
+import {
+  CHOICE_FILL,
+  CHOICE_SCROLL,
+  SelectionMarker,
+  choiceOption,
+} from '../core/selection-marker/selection-marker';
+import { RovingChoice } from '../roving-focus/roving-focus';
 
 /** Uma opção do grupo de chips. `value` é o que sai no `selectionChange`. */
 export interface FilterChipOption<T> {
@@ -18,6 +26,9 @@ export interface FilterChipOption<T> {
    * `app-pill-tabs`. Ausente/`null` = só o rótulo, como sempre foi.
    */
   readonly count?: number | null;
+  /** Rótulo curto, só abaixo de `sm`; o leitor de tela continua ouvindo o `label`. */
+  readonly shortLabel?: string;
+  readonly testId?: string;
 }
 
 /** Classe canônica do chip de filtro — fonte única para dashboard/relatórios/alertas. */
@@ -36,6 +47,15 @@ const GROUP_SCROLL =
   'flex gap-2 overflow-x-auto snap-x snap-mandatory pb-1 -mx-1 px-1 lg:overflow-visible lg:flex-wrap';
 
 /**
+ * Visual novo. A fileira é só texto com o marcador por baixo; o respiro de 4px é do contorno do
+ * foco, que a fileira que rola cortaria. Quebrando linha (folha, formulário) as opções paradas têm
+ * fundo: soltas em duas linhas, texto puro não parece botão.
+ */
+const NEXT_WRAP = 'relative flex flex-wrap gap-2';
+const NEXT_SCROLL = `relative flex gap-1 p-1 -m-1 ${CHOICE_SCROLL} lg:overflow-visible lg:flex-wrap`;
+const NEXT_COUNT = 'text-xs tabular-nums';
+
+/**
  * Grupo de chips de filtro mutuamente exclusivo.
  *
  * Semântica: `role="radiogroup"` + `role="radio"` + `aria-checked`, com roving
@@ -52,29 +72,37 @@ const GROUP_SCROLL =
 @Component({
   selector: 'app-filter-chip-group',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [SelectionMarker],
   template: `
     <div
       role="radiogroup"
       [class]="containerClass()"
       [attr.aria-label]="ariaLabel()"
       [attr.aria-labelledby]="ariaLabelledby()"
-      (keydown)="onKeydown($event)"
-      (focusin)="onFocusIn($event)"
-      (focusout)="onFocusOut($event)"
+      (keydown)="keyboard.onKeydown($event)"
+      (focusin)="keyboard.onFocusIn($event)"
+      (focusout)="keyboard.onFocusOut($event)"
     >
+      @if (next()) {
+        <span [appSelectionMarker]="value()" [among]="options()"></span>
+      }
       @for (option of options(); track option.value; let i = $index) {
         <button
           #chip
           type="button"
           role="radio"
           [attr.aria-checked]="option.value === value()"
-          [attr.tabindex]="i === rovingIndex() ? 0 : -1"
+          [attr.tabindex]="i === keyboard.index() ? 0 : -1"
+          [attr.aria-label]="spokenLabel(option)"
+          [attr.data-testid]="option.testId ?? null"
           [class]="chipClass(option.value)"
           (click)="select(option.value)"
         >
-          {{ option.label }}@if (option.count !== undefined && option.count !== null) {&ngsp;<span
+          @if (option.shortLabel) {<span class="sm:hidden">{{ option.shortLabel }}</span
+            ><span class="hidden sm:inline">{{ option.label }}</span>
+          } @else {<ng-container>{{ option.label }}</ng-container>}@if (option.count !== undefined && option.count !== null) {&ngsp;<span
               data-chip-count
-              [class]="option.value === value() ? countActive : countInactive"
+              [class]="countClass(option.value)"
               >{{ option.count }}</span
             >}
         </button>
@@ -94,72 +122,47 @@ export class FilterChipGroup<T> {
 
   readonly selectionChange = output<T>();
 
+  protected readonly next = inject(UiNext).on;
   private readonly chips = viewChildren<ElementRef<HTMLButtonElement>>('chip');
-  protected readonly countActive = COUNT_ACTIVE;
-  protected readonly countInactive = COUNT_INACTIVE;
 
-  protected readonly containerClass = computed(() =>
-    this.scrollable() ? GROUP_SCROLL : GROUP_WRAP,
-  );
-
-  /** Chip com foco enquanto o grupo está focado; `null` quando o foco está fora. */
-  private readonly focus = new RovingFocusTracker();
-
-  /**
-   * Índice do chip marcado. Sem seleção válida cai no primeiro chip — senão o
-   * grupo inteiro sairia da ordem de tabulação.
-   */
-  private readonly selectedIndex = computed(() => {
-    const index = this.options().findIndex((option) => option.value === this.value());
-    return index < 0 ? 0 : index;
+  protected readonly containerClass = computed(() => {
+    if (this.next()) return this.scrollable() ? NEXT_SCROLL : NEXT_WRAP;
+    return this.scrollable() ? GROUP_SCROLL : GROUP_WRAP;
   });
 
   /**
-   * Índice tabbable. Enquanto o grupo tem foco segue o chip focado (que pode
-   * não ser o marcado); ao sair, volta pro marcado — assim o Tab de retorno
-   * cai no chip selecionado, como manda o APG.
+   * O Tab entra no chip marcado (ou no primeiro, sem seleção válida); dentro do grupo ele segue o
+   * chip focado, e ao sair volta para o marcado, como manda o APG.
    */
-  protected readonly rovingIndex = computed(() => this.focus.index() ?? this.selectedIndex());
+  protected readonly keyboard = new RovingChoice<T>({
+    options: this.options,
+    value: this.value,
+    items: this.chips,
+    choose: (value) => this.select(value),
+  });
 
   protected chipClass(optionValue: T): string {
-    const state = optionValue === this.value() ? CHIP_ACTIVE : CHIP_INACTIVE;
+    const chosen = optionValue === this.value();
+    if (this.next()) {
+      const still = chosen || this.scrollable() ? '' : ` ${CHOICE_FILL}`;
+      return `${choiceOption(chosen)} px-4 text-sm${still}`;
+    }
     const snap = this.scrollable() ? ' snap-start shrink-0' : '';
-    return `${CHIP_BASE} ${state}${snap}`;
+    return `${CHIP_BASE} ${chosen ? CHIP_ACTIVE : CHIP_INACTIVE}${snap}`;
+  }
+
+  protected countClass(optionValue: T): string {
+    if (this.next()) return NEXT_COUNT;
+    return optionValue === this.value() ? COUNT_ACTIVE : COUNT_INACTIVE;
+  }
+
+  /** Só com rótulo curto: nos outros o próprio texto já é o nome. */
+  protected spokenLabel(option: FilterChipOption<T>): string | null {
+    if (!option.shortLabel) return null;
+    return option.count == null ? option.label : `${option.label}, ${option.count}`;
   }
 
   protected select(optionValue: T): void {
     this.selectionChange.emit(optionValue);
-  }
-
-  /** Mantém o roving tabindex no chip realmente focado. */
-  protected onFocusIn(event: FocusEvent): void {
-    this.focus.onFocusIn(event, this.chips());
-  }
-
-  /** Foco saiu do grupo: devolve o tabindex ao chip marcado. */
-  protected onFocusOut(event: FocusEvent): void {
-    this.focus.onFocusOut(event, this.chips());
-  }
-
-  /**
-   * Setas/Home/End movem SOMENTE o foco (a lista circula nas pontas); Enter e
-   * Espaço confirmam o chip focado. `preventDefault` no Enter/Espaço evita o
-   * clique nativo do `<button>` — sem isso a seleção sairia duplicada.
-   */
-  protected onKeydown(event: KeyboardEvent): void {
-    const options = this.options();
-    const current = this.rovingIndex();
-    const action = resolveRovingKey(event.key, current, options.length);
-    if (action === null) return;
-
-    event.preventDefault();
-
-    if (action.kind === 'confirm') {
-      this.select(options[current].value);
-      return;
-    }
-
-    this.focus.set(action.index);
-    this.chips()[action.index]?.nativeElement.focus();
   }
 }

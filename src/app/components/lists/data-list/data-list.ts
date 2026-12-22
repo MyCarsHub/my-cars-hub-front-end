@@ -2,76 +2,36 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   Directive,
   ElementRef,
   TemplateRef,
-  afterRenderEffect,
   computed,
   contentChild,
   contentChildren,
   inject,
   input,
   output,
-  signal,
-  untracked,
   viewChild,
 } from '@angular/core';
-import { formatKpiNumber } from '../../kpi-card/kpi-card';
+import { UiNext } from '../../../services/ui-next.service';
 import { ActionsMenu } from '../../core/actions-menu/actions-menu';
+import { CHOICE_FILL } from '../../core/selection-marker/selection-marker';
 import { StatusChip, type StatusChipTone } from '../../core/status-chip/status-chip';
-import { buildCsv, downloadCsv, type CsvColumn, type CsvKind } from './data-list-csv';
+import { DataListCard } from './data-list-card';
+import {
+  cellText,
+  type DataListCellView,
+  type DataListColumn,
+  type DataListRowView,
+} from './data-list-column';
+import { buildCsv, downloadCsv, type CsvColumn } from './data-list-csv';
+import { DataListFitMeter, joinPt } from './data-list-fit';
+import { DataListPager } from './data-list-pager';
+import { DataListSkeleton, DataListState, type DataListStateKind } from './data-list-state';
 
-export interface DataListColumn<T> {
-  readonly key: string;
-  /** Column header, in normal case ("Situação", never "SITUAÇÃO"). Also the card label. */
-  readonly header: string;
-  /**
-   * `text` (default), `status` (rendered as `app-status-chip`), `money-cents` (pt-BR BRL),
-   * `integer`. A `[dataListCell]` template with the same key overrides the built-in cell.
-   *
-   * A role/plan/kind label is a `status` column WITHOUT `tone`: it renders as a neutral chip.
-   * Colour is reserved for situation (green/amber/red/…), never for who someone is.
-   */
-  readonly kind?: CsvKind;
-  readonly value: (row: T) => string | number | null | undefined;
-  /** Chip tone for `status` columns. Omitted = neutral. */
-  readonly tone?: (row: T) => StatusChipTone;
-  /** Right-align (numbers and money). */
-  readonly end?: boolean;
-  /** The row's title on the phone card (one per list; first column when none is marked). */
-  readonly primary?: boolean;
-  /** Skip this column in the CSV (e.g. an actions-only or presentational column). */
-  readonly noExport?: boolean;
-  /**
-   * With `fit`, the table drops this column FIRST when not every column fits, before turning
-   * into cards; a line under the table names what left. The cards and the CSV keep it.
-   */
-  readonly optional?: boolean;
-}
-
-/** What a `fit` list shows: every column, the table without its `optional` columns, or the cards. */
-export type DataListFit = 'table' | 'compact' | 'cards';
-
-/** Sub-pixel slack: widths come from layout as fractions. */
-const FIT_SLACK = 1;
-
-/**
- * The fit rule (pure; px). `fullMin` is the narrowest the whole table can lay out, `optionalMin`
- * the share of it the `optional` columns take (0 = none). The whole table while it fits the room;
- * else the table without the optional columns, if that fits; else the cards. Never a scroll.
- */
-export function fitLayout(room: number, fullMin: number, optionalMin: number): DataListFit {
-  if (fullMin <= room + FIT_SLACK) return 'table';
-  if (optionalMin > 0 && fullMin - optionalMin <= room + FIT_SLACK) return 'compact';
-  return 'cards';
-}
-
-/** "A", "A e B", "A, B e C" (the line that names the columns the table left out). */
-export function joinPt(items: readonly string[]): string {
-  if (items.length <= 1) return items.join('');
-  return `${items.slice(0, -1).join(', ')} e ${items[items.length - 1]}`;
-}
+export type { DataListColumn } from './data-list-column';
+export { fitLayout, joinPt, type DataListFit } from './data-list-fit';
+export { pagerLabel } from './data-list-pager';
 
 /** Below this width the rows become stacked cards; from it up they are a table. */
 export type DataListBreakpoint = 'sm' | 'md' | 'lg';
@@ -83,28 +43,19 @@ export class DataListCell {
   readonly template = inject<TemplateRef<{ $implicit: unknown }>>(TemplateRef);
 }
 
+/**
+ * `<ng-template dataListLeading let-row>` — the picture of a row (photo, initials, icon; 48px), left
+ * of the title in the table and in the phone row. New look only: today's list has no picture.
+ */
+@Directive({ selector: 'ng-template[dataListLeading]' })
+export class DataListLeading {
+  readonly template = inject<TemplateRef<{ $implicit: unknown }>>(TemplateRef);
+}
+
 /** `<ng-template dataListActions let-row>` — the menu items (buttons role=menuitem) of a row's kebab. */
 @Directive({ selector: 'ng-template[dataListActions]' })
 export class DataListActions {
   readonly template = inject<TemplateRef<{ $implicit: unknown }>>(TemplateRef);
-}
-
-interface Cell {
-  readonly column: DataListColumn<unknown>;
-  readonly text: string;
-  readonly custom: TemplateRef<{ $implicit: unknown }> | null;
-}
-
-interface RenderedRow {
-  readonly row: unknown;
-  readonly id: string | number;
-  readonly cells: readonly Cell[];
-  readonly title: Cell;
-  readonly rest: readonly Cell[];
-  /** The kebab's accessible name for this row. */
-  readonly actionsLabel: string;
-  /** `false` = this row draws no kebab (the table keeps the empty cell so columns stay aligned). */
-  readonly hasActions: boolean;
 }
 
 /**
@@ -129,8 +80,6 @@ const LAYOUT: Record<DataListBreakpoint, { table: string; cards: string }> = {
  */
 const AREA = 'bg-surface-muted rounded-2xl p-2';
 const ROW_FILL = 'bg-surface';
-/** Loading rows: the plain row in light; in dark the shared placeholder fill, never the row tone. */
-const SKELETON_FILL = 'bg-surface dark:bg-placeholder-fill';
 const CARD_PRESS = 'active:bg-surface-sunken dark:active:opacity-70';
 
 /** Each table cell paints its slice of the row's box; the ends round the row. */
@@ -143,11 +92,20 @@ const CARD_BOX =
   `${ROW_FILL} rounded-xl p-4 min-w-0 transition-[background-color,opacity] duration-150 ` +
   'motion-reduce:transition-none';
 
-const PAGER_BUTTON =
-  'inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl bg-surface-sunken ' +
-  'text-sm font-semibold text-fg-body hover:bg-surface-strong dark:hover:bg-transparent dark:hover:text-fg-strong transition-colors ' +
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 ' +
-  'disabled:opacity-40 disabled:cursor-not-allowed';
+/**
+ * New look: no box per record. On the phone each one is text on the page, apart by space; the table
+ * is one card. Hover brightens the text and a press dims the row, never a grey.
+ */
+const NEXT_TABLE = 'rounded-card bg-surface pt-1 pb-3';
+const NEXT_CARDS = 'grid gap-x-8 gap-y-5 py-1 @2xl:grid-cols-2';
+const NEXT_CARD = 'flex items-start min-w-0 transition-opacity duration-tap motion-reduce:transition-none';
+
+const EXPORT =
+  'inline-flex items-center min-h-[44px] sm:min-h-[36px] px-4 rounded-xl bg-surface-sunken text-fg-body text-sm font-semibold hover:bg-surface-strong dark:hover:bg-transparent dark:hover:text-fg-strong transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 disabled:opacity-50';
+const NEXT_EXPORT =
+  `inline-flex items-center min-h-[44px] px-5 rounded-full ${CHOICE_FILL} text-fg text-sm ` +
+  'font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 ' +
+  'focus-visible:ring-primary-400 disabled:opacity-50';
 
 /**
  * The platform list (owner decision D1, 18/11/2026). One list, two layouts from the SAME column
@@ -159,8 +117,12 @@ const PAGER_BUTTON =
  * - Headers are normal case. Status is `app-status-chip` (tinted, no dot); a column without
  *   `tone` is a neutral chip (roles, plans).
  * - Row actions are the kebab (`app-actions-menu`); use `[dataListMenuItem]` on each item.
- * - States: `loading` = skeleton rows + `aria-busy`; no rows = icon + `emptyText` (+ an optional
- *   `[dataListEmptyAction]` link/button); `page`/`totalPages` = Anterior/Próxima footer.
+ * - States: `loading` = skeleton rows + `aria-busy`; `error` = the message and "Tentar de novo"
+ *   (`retry`); no rows with `filtered` = `noMatchText` and "Limpar filtros" (`clearFilters`); no
+ *   rows = icon + `emptyText` (+ an optional `[dataListEmptyAction]` link/button);
+ *   `page`/`totalPages` = Anterior/Próxima footer.
+ * - New look: rows are not boxes on the phone; `[dataListLeading]` gives them a picture and a
+ *   column's `card` says where its value goes.
  * - "Exportar" writes the rows it was given (the filtered ones) as CSV.
  *
  * The envelope (`app-page-card title="Lista"`) and the search/filter header (`app-list-toolbar`)
@@ -169,7 +131,15 @@ const PAGER_BUTTON =
 @Component({
   selector: 'app-data-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, ActionsMenu, StatusChip],
+  imports: [
+    NgTemplateOutlet,
+    ActionsMenu,
+    DataListCard,
+    DataListPager,
+    DataListSkeleton,
+    DataListState,
+    StatusChip,
+  ],
   host: { class: 'block min-w-0' },
   template: `
     @if (exportFilename()) {
@@ -177,7 +147,7 @@ const PAGER_BUTTON =
         <button
           type="button"
           data-export
-          class="inline-flex items-center min-h-[44px] sm:min-h-[36px] px-4 rounded-xl bg-surface-sunken text-fg-body text-sm font-semibold hover:bg-surface-strong dark:hover:bg-transparent dark:hover:text-fg-strong transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 disabled:opacity-50"
+          [class]="next() ? nextExport : exportButton"
           [disabled]="loading() || !rows().length"
           (click)="exportCsv()"
         >
@@ -186,42 +156,25 @@ const PAGER_BUTTON =
       </div>
     }
 
-    <div [attr.aria-busy]="loading()" class="min-w-0" [class.relative]="fit()">
+    <div
+      [attr.aria-busy]="loading()"
+      class="min-w-0"
+      [class]="next() ? '@container' : ''"
+      [class.relative]="fit()"
+    >
       @if (loading()) {
-        <div data-loading role="status" aria-label="Carregando" class="space-y-2" [class]="area">
-          @for (n of skeletons; track n) {
-            <div
-              class="h-14 rounded-xl animate-pulse motion-reduce:animate-none"
-              [class]="rowFill"
-            ></div>
+        <div dataListSkeleton [area]="area"></div>
+      } @else if (state(); as kind) {
+        <div
+          [dataListState]="kind"
+          [attr.data-empty]="kind === 'error' ? null : ''"
+          [attr.data-error]="kind === 'error' ? '' : null"
+          [text]="stateText()"
+          (solve)="kind === 'error' ? retry.emit() : clearFilters.emit()"
+        >
+          @if (kind === 'empty') {
+            <ng-content select="[dataListEmptyAction]" />
           }
-        </div>
-      } @else if (!rendered().length) {
-        <div data-empty class="text-center py-10 space-y-3">
-          <div
-            class="w-14 h-14 rounded-full bg-surface-sunken flex items-center justify-center mx-auto"
-            aria-hidden="true"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class="text-fg-faint"
-            >
-              <path d="M22 12h-6l-2 3h-4l-2-3H2" />
-              <path
-                d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"
-              />
-            </svg>
-          </div>
-          <p data-empty-text class="text-sm text-fg-subtle">{{ emptyText() }}</p>
-          <ng-content select="[dataListEmptyAction]" />
         </div>
       } @else {
         <!-- Table: from cardsBelow up, never scrolling the page. With fit it never scrolls at all:
@@ -231,11 +184,15 @@ const PAGER_BUTTON =
           #tableWrap
           data-table-wrap
           class="overflow-x-auto min-w-0 sm:px-3"
-          [class]="area + ' ' + tableLayout()"
+          [class]="(next() ? nextTable : area) + ' ' + tableLayout()"
           [attr.aria-hidden]="fit() && fitMode() === 'cards' ? 'true' : null"
           [attr.data-fit]="fit() ? fitMode() : null"
         >
-          <table data-table class="w-full border-separate border-spacing-y-2 -my-2 text-sm">
+          <table
+            data-table
+            class="w-full text-sm"
+            [class]="next() ? '' : 'border-separate border-spacing-y-2 -my-2'"
+          >
             <caption class="sr-only">
               {{ ariaLabel() }}
             </caption>
@@ -244,7 +201,7 @@ const PAGER_BUTTON =
                 @for (col of columns(); track col.key) {
                   <th
                     scope="col"
-                    class="pt-1 pb-0 text-xs font-medium text-fg-subtle"
+                    class="pt-1 pb-0 text-xs font-medium text-fg-subtle next:pt-3"
                     [attr.data-optional]="col.optional ? '' : null"
                     [class.hidden]="dropped(col)"
                     [class.px-4]="!dense()"
@@ -284,7 +241,7 @@ const PAGER_BUTTON =
                       [class.tabular-nums]="c.column.end"
                     >
                       <ng-container
-                        [ngTemplateOutlet]="cellTpl"
+                        [ngTemplateOutlet]="picture() && c === r.title ? pictured : cellTpl"
                         [ngTemplateOutletContext]="{ $implicit: c, row: r.row }"
                       />
                     </td>
@@ -314,92 +271,53 @@ const PAGER_BUTTON =
         <!-- Cards: below cardsBelow (the phone); with fit, also wherever the table does not fit. -->
         <ul
           data-cards
-          class="space-y-2"
-          [class]="area + ' ' + cardsLayout()"
+          [class]="(next() ? nextCards : 'space-y-2 ' + area) + ' ' + cardsLayout()"
           [attr.aria-label]="ariaLabel()"
         >
           @for (r of rendered(); track r.id; let i = $index) {
             <li
               data-card
+              [dataListCard]="r"
+              [cell]="cellTpl"
+              [picture]="picture() ?? null"
+              [menu]="actions()?.template ?? null"
               [class]="cardClass()"
               [class.cursor-pointer]="rowTarget()"
               [class.enter-up]="animateRows()"
               [style.--stagger-i]="animateRows() ? i : null"
               (click)="onRowClick($event, r.row)"
-            >
-              <div class="flex items-start justify-between gap-2 min-w-0">
-                <div class="min-w-0 font-semibold text-fg">
-                  <ng-container
-                    [ngTemplateOutlet]="cellTpl"
-                    [ngTemplateOutletContext]="{ $implicit: r.title, row: r.row }"
-                  />
-                </div>
-                @if (actions(); as menu) {
-                  @if (r.hasActions) {
-                    <app-actions-menu [label]="r.actionsLabel">
-                      <ng-container
-                        [ngTemplateOutlet]="menu.template"
-                        [ngTemplateOutletContext]="{ $implicit: r.row }"
-                      />
-                    </app-actions-menu>
-                  }
-                }
-              </div>
-              @if (r.rest.length) {
-                <dl class="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                  @for (c of r.rest; track c.column.key) {
-                    <div class="min-w-0">
-                      <dt class="text-xs text-fg-subtle">{{ c.column.header }}</dt>
-                      <!-- Wraps, never cuts: a clipped "Locadoras e motori" hid the value on the
-                           phone (visual 18/11). overflow-hidden only guards a nowrap child. -->
-                      <dd
-                        class="text-fg-body overflow-hidden break-words [overflow-wrap:anywhere]"
-                        [class.tabular-nums]="c.column.end"
-                      >
-                        <ng-container
-                          [ngTemplateOutlet]="cellTpl"
-                          [ngTemplateOutletContext]="{ $implicit: c, row: r.row }"
-                        />
-                      </dd>
-                    </div>
-                  }
-                </dl>
-              }
-            </li>
+            ></li>
           }
         </ul>
       }
 
       @if (showPager()) {
         <nav
-          data-pager
-          aria-label="Paginação"
-          class="mt-4 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3"
-        >
-          <p data-pager-text class="text-xs text-fg-subtle tabular-nums">{{ pagerText() }}</p>
-          <div class="flex gap-2 justify-end">
-            <button
-              type="button"
-              data-page-prev
-              [class]="pagerButton"
-              [disabled]="!canPrev()"
-              (click)="goTo(-1)"
-            >
-              Anterior
-            </button>
-            <button
-              type="button"
-              data-page-next
-              [class]="pagerButton"
-              [disabled]="!canNext()"
-              (click)="goTo(1)"
-            >
-              Próxima
-            </button>
-          </div>
-        </nav>
+          dataListPager
+          [page]="page() ?? 0"
+          [totalPages]="totalPages() ?? 0"
+          [total]="total()"
+          [noun]="itemNoun()"
+          [loading]="loading()"
+          (pageChange)="pageChange.emit($event)"
+        ></nav>
       }
     </div>
+
+    <ng-template #pictured let-c let-row="row">
+      <div class="flex items-center gap-3">
+        <ng-container
+          [ngTemplateOutlet]="picture() ?? null"
+          [ngTemplateOutletContext]="{ $implicit: row }"
+        />
+        <div class="min-w-0">
+          <ng-container
+            [ngTemplateOutlet]="cellTpl"
+            [ngTemplateOutletContext]="{ $implicit: c, row }"
+          />
+        </div>
+      </div>
+    </ng-template>
 
     <ng-template #cellTpl let-c let-row="row">
       @if (c.custom) {
@@ -419,6 +337,11 @@ export class DataList<T = unknown> {
   readonly rowId = input<(row: T, index: number) => string | number>((_, i) => i);
   readonly loading = input(false);
   readonly emptyText = input('Nada por aqui.');
+  /** The load failed: the message, in place of the rows. `null` (default) = no error. */
+  readonly error = input<string | null>(null);
+  /** A search or filter is on, so no rows means "nothing matches", not "nothing exists yet". */
+  readonly filtered = input(false);
+  readonly noMatchText = input('Nada encontrado com esses filtros.');
   readonly ariaLabel = input('Lista');
   /**
    * Accessible name of each row's kebab. A string names every kebab the same ("Mais ações", the
@@ -474,29 +397,45 @@ export class DataList<T = unknown> {
   readonly exported = output<string>();
   readonly rowActivate = output<T>();
   readonly pageChange = output<number>();
+  /** "Tentar de novo" in the error state. */
+  readonly retry = output<void>();
+  /** "Limpar filtros" when nothing matches. */
+  readonly clearFilters = output<void>();
 
   protected readonly cellDefs = contentChildren(DataListCell);
   protected readonly actions = contentChild(DataListActions);
-  protected readonly skeletons = [0, 1, 2, 3];
+  private readonly leading = contentChild(DataListLeading);
+
+  protected readonly next = inject(UiNext).on;
+  protected readonly picture = computed(() => (this.next() ? this.leading()?.template : undefined));
   protected readonly area = AREA;
-  protected readonly rowFill = SKELETON_FILL;
-  protected readonly pagerButton = PAGER_BUTTON;
-  protected readonly cellClass = computed(() =>
-    this.rowTarget() ? `${CELL_BOX} ${CELL_HOVER}` : CELL_BOX,
-  );
-  protected readonly cardClass = computed(() =>
-    this.rowTarget() ? `${CARD_BOX} ${CARD_PRESS}` : CARD_BOX,
-  );
+  protected readonly nextTable = NEXT_TABLE;
+  protected readonly nextCards = NEXT_CARDS;
+  protected readonly exportButton = EXPORT;
+  protected readonly nextExport = NEXT_EXPORT;
+  protected readonly cellClass = computed(() => {
+    if (this.next()) return this.rowTarget() ? 'group-hover:text-fg-strong' : '';
+    return this.rowTarget() ? `${CELL_BOX} ${CELL_HOVER}` : CELL_BOX;
+  });
+  protected readonly cardClass = computed(() => {
+    if (this.next()) return this.rowTarget() ? `${NEXT_CARD} active:opacity-70` : NEXT_CARD;
+    return this.rowTarget() ? `${CARD_BOX} ${CARD_PRESS}` : CARD_BOX;
+  });
+
+  /** What replaces the rows, if anything does. */
+  protected readonly state = computed<DataListStateKind | null>(() => {
+    if (this.error() !== null) return 'error';
+    if (this.rows().length) return null;
+    return this.filtered() ? 'no-match' : 'empty';
+  });
+  protected readonly stateText = computed(() => {
+    if (this.state() === 'error') return this.error() ?? '';
+    return this.state() === 'no-match' ? this.noMatchText() : this.emptyText();
+  });
 
   protected readonly layout = computed(() => LAYOUT[this.cardsBelow()] ?? LAYOUT.sm);
 
-  /** Measured layout of a `fit` list: 'table' until measured (and always where there is no layout). */
-  protected readonly fitMode = signal<DataListFit>('table');
   private readonly tableWrap = viewChild<ElementRef<HTMLElement>>('tableWrap');
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  /** Width the optional columns took the last time they were drawn (dropped ones measure 0). */
-  private optionalMin = 0;
-
   /**
    * In `cards` the table stays laid out at the list's width to keep measuring, but out of the
    * flow, unseen and out of reach (`invisible` takes it off the accessibility tree and the Tab).
@@ -522,7 +461,7 @@ export class DataList<T = unknown> {
     return !!column.optional && this.fit() && this.fitMode() === 'compact';
   }
 
-  protected readonly rendered = computed<RenderedRow[]>(() => {
+  protected readonly rendered = computed<DataListRowView[]>(() => {
     const cols = this.columns() as readonly DataListColumn<unknown>[];
     const defs = new Map(this.cellDefs().map((d) => [d.key(), d.template]));
     const idOf = this.rowId() as (row: unknown, index: number) => string | number;
@@ -535,108 +474,38 @@ export class DataList<T = unknown> {
         text: cellText(column, row),
         custom: defs.get(column.key) ?? null,
       }));
+      const title = cells.find((c) => c.column === primary) ?? cells[0];
+      const others = cells.filter((c) => c !== title);
+      const place = (c: DataListCellView): 'end' | 'line' | undefined => {
+        if (!this.next()) return undefined;
+        const chip = c.column.kind === 'status' && c.column.tone !== undefined;
+        return c.column.card ?? (chip ? 'line' : undefined);
+      };
       return {
         row,
         id: idOf(row, i),
         cells,
-        title: cells.find((c) => c.column === primary) ?? cells[0],
-        rest: cells.filter((c) => c.column !== primary),
+        title,
+        rest: others.filter((c) => place(c) === undefined),
+        end: others.filter((c) => place(c) === 'end'),
+        line: others.filter((c) => place(c) === 'line'),
         actionsLabel: typeof label === 'function' ? label(row) : label,
         hasActions: can ? can(row) : true,
       };
     });
   });
 
-  constructor() {
-    let observer: ResizeObserver | null = null;
-    let watched: Element | null = null;
-    let frame = 0;
-    const win = () => this.host.nativeElement.ownerDocument?.defaultView ?? null;
-    const schedule = (): void => {
-      const w = win();
-      if (!w || frame) return;
-      frame = w.requestAnimationFrame(() => {
-        frame = 0;
-        this.measureFit();
-      });
-    };
-    // Measure again when the list's width changes (window, sidebar), when the table's own size
-    // does (rows, loading over), and after every render that changes the rows or the columns.
-    afterRenderEffect(() => {
-      if (!this.fit()) return;
-      this.rendered();
-      const wrap = this.tableWrap()?.nativeElement ?? null;
-      untracked(() => {
-        const w = win();
-        if (!wrap || !w || typeof w.ResizeObserver !== 'function') return;
-        const table = wrap.querySelector('table');
-        if (wrap !== watched) {
-          const ro = (observer ??= new w.ResizeObserver(schedule));
-          ro.disconnect();
-          ro.observe(wrap);
-          if (table) ro.observe(table);
-          watched = wrap;
-        }
-        schedule();
-      });
-    });
-    inject(DestroyRef).onDestroy(() => {
-      observer?.disconnect();
-      if (frame) win()?.cancelAnimationFrame(frame);
-    });
-  }
-
-  /**
-   * How narrow the table can get (a table never lays out narrower than its content, so at width 0
-   * it shows its minimum) against the room inside its wrap; then the layout that fits.
-   */
-  private measureFit(): void {
-    const wrap = this.tableWrap()?.nativeElement;
-    const table = wrap?.querySelector('table');
-    const w = wrap?.ownerDocument.defaultView;
-    if (!wrap || !table || !w) return;
-    const style = w.getComputedStyle(wrap);
-    // Below cardsBelow the wrap is display:none and the cards already show.
-    if (style.display === 'none') return;
-    const room =
-      wrap.getBoundingClientRect().width -
-      (parseFloat(style.paddingLeft) || 0) -
-      (parseFloat(style.paddingRight) || 0);
-    if (!(room > 0)) return;
-    const compact = this.fitMode() === 'compact';
-    const before = table.style.width;
-    table.style.width = '0px';
-    const min = table.getBoundingClientRect().width;
-    if (!compact) {
-      let optional = 0;
-      table.querySelectorAll('th[data-optional]').forEach((th) => {
-        optional += th.getBoundingClientRect().width;
-      });
-      this.optionalMin = optional;
-    }
-    table.style.width = before;
-    const fullMin = compact ? min + this.optionalMin : min;
-    this.fitMode.set(fitLayout(room, fullMin, this.optionalMin));
-  }
+  private readonly fitMeter = new DataListFitMeter({
+    wrap: this.tableWrap,
+    enabled: this.fit,
+    content: this.rendered,
+  });
+  protected readonly fitMode = this.fitMeter.mode;
 
   protected readonly showPager = computed(() => {
     const pages = this.totalPages();
-    return this.page() !== null && pages !== null && pages > 1 && this.rows().length > 0;
+    return this.page() !== null && pages !== null && pages > 1 && this.state() === null;
   });
-
-  protected readonly canPrev = computed(() => !this.loading() && (this.page() ?? 0) > 0);
-  protected readonly canNext = computed(
-    () => !this.loading() && (this.page() ?? 0) + 1 < (this.totalPages() ?? 0),
-  );
-
-  protected readonly pagerText = computed(() =>
-    pagerLabel(this.page() ?? 0, this.totalPages() ?? 0, this.total(), this.itemNoun()),
-  );
-
-  protected goTo(delta: -1 | 1): void {
-    if (delta < 0 ? !this.canPrev() : !this.canNext()) return;
-    this.pageChange.emit((this.page() ?? 0) + delta);
-  }
 
   protected onRowClick(event: Event, row: unknown): void {
     if (!this.rowTarget()) return;
@@ -667,27 +536,4 @@ export class DataList<T = unknown> {
       .filter((c) => !c.noExport)
       .map((c) => ({ key: c.key, header: c.header, kind: c.kind, value: c.value }));
   }
-}
-
-const INTEGER = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
-
-/** "87 usuários · página 2 de 5" (count omitted when the total is unknown). */
-export function pagerLabel(
-  page: number,
-  totalPages: number,
-  total: number | null,
-  noun: readonly [string, string],
-): string {
-  const where = `Página ${page + 1} de ${totalPages}`;
-  if (total === null || !Number.isFinite(total)) return where;
-  const count = `${INTEGER.format(total)} ${total === 1 ? noun[0] : noun[1]}`;
-  return `${count} · ${where.charAt(0).toLowerCase()}${where.slice(1)}`;
-}
-
-function cellText(column: DataListColumn<unknown>, row: unknown): string {
-  const raw = column.value(row);
-  if (raw === null || raw === undefined || raw === '') return '—';
-  if (column.kind === 'money-cents') return formatKpiNumber('brl-cents', Number(raw));
-  if (column.kind === 'integer') return formatKpiNumber('integer', Number(raw));
-  return String(raw);
 }
