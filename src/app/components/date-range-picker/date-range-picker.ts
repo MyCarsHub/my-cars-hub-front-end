@@ -4,6 +4,7 @@ import {
     OnInit,
     computed,
     effect,
+    inject,
     input,
     output,
     signal,
@@ -12,7 +13,10 @@ import {
     FilterChipGroup,
     FilterChipOption,
 } from '../filter-chip-group/filter-chip-group';
+import { CalendarField } from '../calendar-field/calendar-field';
+import { UiNext } from '../../services/ui-next.service';
 import { todayInBusinessTz } from '../../utils/business-clock';
+import { mediaQuerySignal } from '../../utils/viewport';
 
 export interface DateRange {
     from: string;
@@ -141,9 +145,9 @@ export function rangeForPreset(preset: DateRangePresetKey, end: DateRangePeriodE
 @Component({
     selector: 'app-date-range-picker',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [FilterChipGroup],
+    imports: [CalendarField, FilterChipGroup],
     template: `
-        <div class="flex flex-col gap-3">
+        <div class="flex flex-col gap-3 next:[&>p]:text-sm">
             <app-filter-chip-group
                 [options]="presets()"
                 [value]="selected()"
@@ -154,28 +158,50 @@ export function rangeForPreset(preset: DateRangePresetKey, end: DateRangePeriodE
 
             @if (selected() === 'custom') {
                 <div class="flex flex-col sm:flex-row gap-2">
-                    <label class="flex flex-col text-xs text-fg-subtle gap-1 sm:flex-1">
-                        De
-                        <input
-                            type="date"
-                            class="min-h-[44px] rounded-lg border border-edge px-3 py-2 text-base
-                                   text-fg focus:outline-none focus:ring-2 focus:ring-primary-400"
+                    @if (inSheet()) {
+                        <app-calendar-field
+                            label="De"
+                            testId="range-from"
                             [value]="customFrom()"
-                            [attr.max]="maxDate()"
-                            (change)="onCustomFrom($any($event.target).value)"
+                            [max]="maxDate()"
+                            [rangeEnd]="customTo() || null"
+                            (valueChange)="onCustomFrom($event)"
                         />
-                    </label>
-                    <label class="flex flex-col text-xs text-fg-subtle gap-1 sm:flex-1">
-                        Até
-                        <input
-                            type="date"
-                            class="min-h-[44px] rounded-lg border border-edge px-3 py-2 text-base
-                                   text-fg focus:outline-none focus:ring-2 focus:ring-primary-400"
+                        <app-calendar-field
+                            label="Até"
+                            testId="range-to"
                             [value]="customTo()"
-                            [attr.max]="maxDate()"
-                            (change)="onCustomTo($any($event.target).value)"
+                            [min]="customFrom() || null"
+                            [max]="maxDate()"
+                            [rangeStart]="customFrom() || null"
+                            (valueChange)="onCustomTo($event)"
                         />
-                    </label>
+                    } @else {
+                        <label class="flex flex-col text-xs text-fg-subtle gap-1 next:text-sm sm:flex-1">
+                            De
+                            <input
+                                type="date"
+                                class="min-h-[44px] rounded-lg border border-edge px-3 py-2 text-base
+                                       next:min-h-12 next:rounded-field next:border-edge-field
+                                       text-fg focus:outline-none focus:ring-2 focus:ring-primary-400"
+                                [value]="customFrom()"
+                                [attr.max]="maxDate()"
+                                (change)="onCustomFrom($any($event.target).value)"
+                            />
+                        </label>
+                        <label class="flex flex-col text-xs text-fg-subtle gap-1 next:text-sm sm:flex-1">
+                            Até
+                            <input
+                                type="date"
+                                class="min-h-[44px] rounded-lg border border-edge px-3 py-2 text-base
+                                       next:min-h-12 next:rounded-field next:border-edge-field
+                                       text-fg focus:outline-none focus:ring-2 focus:ring-primary-400"
+                                [value]="customTo()"
+                                [attr.max]="maxDate()"
+                                (change)="onCustomTo($any($event.target).value)"
+                            />
+                        </label>
+                    }
                 </div>
                 @if (customError()) {
                     <p class="text-xs text-red-600 dark:text-red-300">{{ customError() }}</p>
@@ -323,6 +349,10 @@ export class DateRangePicker implements OnInit {
     // "Mês atual" is the default (it replaced a rolling 30 days). With `periodEnd` `calendar` it
     // also holds the rest of the month: rentals that start next week count on first paint.
     protected readonly selected = signal<DateRangePresetKey | null>('monthCurrent');
+    private readonly next = inject(UiNext).on;
+    private readonly wide = mediaQuerySignal('(min-width: 64rem)');
+    /** Visual novo no celular: De/Até abrem o nosso calendário numa folha. */
+    protected readonly inSheet = computed(() => this.next() && !this.wide());
     protected readonly customFrom = signal<string>('');
     protected readonly customTo = signal<string>('');
 

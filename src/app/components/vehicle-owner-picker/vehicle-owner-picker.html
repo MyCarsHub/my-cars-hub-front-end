@@ -1,29 +1,46 @@
-<div class="mt-4 space-y-2">
-  <label for="veiculo-owner-select" class="block text-sm font-medium text-fg-soft">
-    Proprietário
-    @if (required()) {
-      <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span>
+<div class="mt-4 space-y-2 next:[&_p]:text-sm">
+  @if (next()) {
+    <app-search-select
+      data-owner-select
+      label="Proprietário"
+      placeholder="Escolha o proprietário"
+      searchPlaceholder="Nome, CPF ou CNPJ"
+      emptyText="Nenhum proprietário encontrado."
+      describedBy="veiculo-owner-hint"
+      [required]="required()"
+      [disabled]="disabled()"
+      [options]="options()"
+      [value]="ownerId()"
+      [error]="showRequired() ? 'Escolha o proprietário ou cadastre um novo.' : null"
+      (valueChange)="choose($event)"
+    />
+  } @else {
+    <label for="veiculo-owner-select" class="block text-sm font-medium text-fg-soft">
+      Proprietário
+      @if (required()) {
+        <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span>
+      }
+    </label>
+    <select
+      id="veiculo-owner-select"
+      data-owner-select
+      [formControl]="control()"
+      [attr.disabled]="disabled() ? '' : null"
+      [attr.aria-invalid]="showRequired() ? 'true' : null"
+      [attr.aria-required]="required() ? 'true' : null"
+      aria-describedby="veiculo-owner-hint"
+      class="w-full text-base bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+             focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60"
+      [class.border-rose-400]="showRequired()"
+    >
+      <option value="">{{ legacyMasked() ? 'Manter o documento já informado' : 'Escolha o proprietário' }}</option>
+      @for (o of owners(); track o.id) {
+        <option [value]="o.id">{{ optionLabel(o) }}</option>
+      }
+    </select>
+    @if (showRequired()) {
+      <p class="text-[13px] text-rose-600 dark:text-rose-300" role="alert">Escolha o proprietário ou cadastre um novo.</p>
     }
-  </label>
-  <select
-    id="veiculo-owner-select"
-    data-owner-select
-    [formControl]="control()"
-    [attr.disabled]="disabled() ? '' : null"
-    [attr.aria-invalid]="showRequired() ? 'true' : null"
-    [attr.aria-required]="required() ? 'true' : null"
-    aria-describedby="veiculo-owner-hint"
-    class="w-full text-base bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-           focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60"
-    [class.border-rose-400]="showRequired()"
-  >
-    <option value="">{{ legacyMasked() ? 'Manter o documento já informado' : 'Escolha o proprietário' }}</option>
-    @for (o of owners(); track o.id) {
-      <option [value]="o.id">{{ optionLabel(o) }}</option>
-    }
-  </select>
-  @if (showRequired()) {
-    <p class="text-[13px] text-rose-600 dark:text-rose-300" role="alert">Escolha o proprietário ou cadastre um novo.</p>
   }
   <p id="veiculo-owner-hint" class="text-[13px] text-fg-subtle">
     @if (legacyMasked(); as legacy) {
@@ -41,14 +58,14 @@
         class="min-h-11 text-sm font-semibold text-primary-700 dark:text-primary-400 hover:underline"
       >+ Cadastrar novo proprietário</button>
     } @else {
-      <div class="rounded-2xl border border-edge bg-surface p-4 space-y-3" data-owner-quick>
+      <div class="rounded-2xl border border-edge bg-surface p-4 space-y-3 next:bg-fg/[0.04]" data-owner-quick>
         <div>
           <label for="veiculo-quick-name" class="block text-sm font-medium text-fg-soft mb-1.5">
             Nome completo ou razão social <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span>
           </label>
           <input id="veiculo-quick-name" data-quick-name type="text" autocomplete="off" maxlength="180"
             [formControl]="quickName"
-            class="w-full text-base bg-surface-muted border border-edge-field rounded-xl px-4 py-3 text-fg-body
+            class="w-full text-base bg-surface-muted border border-edge-field rounded-field px-4 py-3 text-fg-body
                    focus:ring-2 focus:ring-primary-600 focus:border-primary-600" />
         </div>
         <div>
@@ -58,7 +75,7 @@
           <input id="veiculo-quick-document" data-quick-document type="text" inputmode="text" autocomplete="off"
             autocapitalize="characters" spellcheck="false" maxlength="18"
             [formControl]="quickDocument" (input)="onDocumentInput($event)"
-            class="w-full text-base bg-surface-muted border border-edge-field rounded-xl px-4 py-3 text-fg-body tabular-nums
+            class="w-full text-base bg-surface-muted border border-edge-field rounded-field px-4 py-3 text-fg-body tabular-nums
                    focus:ring-2 focus:ring-primary-600 focus:border-primary-600" />
         </div>
         <label class="flex items-start gap-3 cursor-pointer">
@@ -71,11 +88,11 @@
         }
         <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
           <button type="button" (click)="cancelQuick()"
-            class="w-full sm:w-auto min-h-11 px-4 rounded-xl text-sm font-medium text-fg-soft bg-surface border border-edge hover:bg-surface-muted">
+            class="w-full sm:w-auto min-h-11 px-4 rounded-button text-sm font-medium text-fg-soft bg-surface border border-edge hover:bg-surface-muted next:min-h-12 next:text-base next:bg-fg/[0.07]">
             Cancelar
           </button>
           <button type="button" data-quick-save [disabled]="saving()" (click)="saveQuick()"
-            class="w-full sm:w-auto min-h-11 px-4 rounded-xl text-sm font-semibold bg-primary-500 text-white hover:bg-primary-600 disabled:opacity-60">
+            class="w-full sm:w-auto min-h-11 px-4 rounded-button next:min-h-12 next:text-base text-sm font-semibold bg-primary-500 text-white hover:bg-primary-600 disabled:opacity-60">
             {{ saving() ? 'Cadastrando…' : 'Cadastrar e escolher' }}
           </button>
         </div>

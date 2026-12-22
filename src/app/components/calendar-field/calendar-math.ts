@@ -74,6 +74,11 @@ export function weekdayIndex(iso: string): number {
   return toUtc(iso).getUTCDay();
 }
 
+/** 0 = segunda … 6 = domingo. */
+export function mondayIndex(iso: string): number {
+  return (weekdayIndex(iso) + 6) % 7;
+}
+
 /** "terça". */
 export function weekdayName(iso: string): string {
   return WEEKDAYS_LONG[weekdayIndex(iso)];
@@ -101,6 +106,22 @@ export function monthWeeks(ym: string): (string | null)[][] {
   while (cells.length % 7 !== 0) cells.push(null);
   const weeks: (string | null)[][] = [];
   for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return weeks;
+}
+
+/**
+ * As semanas do mês começando na SEGUNDA, com os dias dos meses vizinhos completando a primeira e a
+ * última (visual novo).
+ */
+export function fullMonthWeeks(ym: string): string[][] {
+  const end = `${shiftMonth(ym, 1)}-01`;
+  let day = addDays(`${ym}-01`, -mondayIndex(`${ym}-01`));
+  const weeks: string[][] = [];
+  while (day < end) {
+    const monday = day;
+    weeks.push(Array.from({ length: 7 }, (_, i) => addDays(monday, i)));
+    day = addDays(monday, 7);
+  }
   return weeks;
 }
 

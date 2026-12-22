@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  inject,
   input,
   output,
   signal,
@@ -13,6 +14,9 @@ import {
   formatDocumentSize,
   isAllowedDocumentFile,
 } from './document-file-rules';
+import { AttachmentState, AttachmentTile } from './attachment-tile';
+import { UiNext } from '../../services/ui-next.service';
+import { Button } from '../core/button/button';
 
 /** Um arquivo pendente como o bloco o exibe — o DONO do estado é o form. */
 export interface PendingFileView {
@@ -53,6 +57,7 @@ export interface PendingSlotView {
   selector: 'app-pending-documents-block',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
+  imports: [AttachmentTile, Button],
   templateUrl: './pending-documents-block.html',
 })
 export class PendingDocumentsBlock {
@@ -68,6 +73,7 @@ export class PendingDocumentsBlock {
   readonly fileRejected = output<string>();
   readonly fileRemoved = output<number | string>();
 
+  protected readonly next = inject(UiNext).on;
   protected readonly accept = DOCUMENT_ACCEPT;
 
   /**
@@ -109,6 +115,19 @@ export class PendingDocumentsBlock {
     }
 
     this.filePicked.emit({ kind, file });
+  }
+
+  /** Visual novo. "Outros" é convite, não falta: ninguém deve um arquivo sem nome. */
+  protected tileState(slot: PendingSlotView): AttachmentState {
+    if (slot.sent) return 'sent';
+    if (slot.files.length > 0) return 'filled';
+    return slot.kind === 'OTHER' ? 'optional' : 'missing';
+  }
+
+  protected tileNote(slot: PendingSlotView): string {
+    if (slot.sent) return 'Enviado';
+    if (slot.files.length > 0) return slot.files[0].name;
+    return slot.kind === 'OTHER' ? 'Opcional' : 'Falta enviar';
   }
 
   protected slotAriaLabel(slot: PendingSlotView): string {

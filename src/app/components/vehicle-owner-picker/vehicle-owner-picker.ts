@@ -1,10 +1,14 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { startWith, switchMap } from 'rxjs';
 
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnersService } from '../../services/owners.service';
+import { UiNext } from '../../services/ui-next.service';
+import { SearchSelect, SearchSelectOption } from '../search-select/search-select';
 import { Owner } from '../../types/owner.types';
 import { applyMaskedDocumentInput, maskDocument, normalizeDocument } from '../../utils/document-mask';
 import { documentLabel } from '../../utils/owners-view';
@@ -21,7 +25,7 @@ const CONSENT_TEXT = 'Você declara ter autorização do proprietário para cada
 @Component({
   selector: 'app-vehicle-owner-picker',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, SearchSelect],
   templateUrl: './vehicle-owner-picker.html',
 })
 export class VehicleOwnerPicker implements OnInit {
@@ -46,6 +50,29 @@ export class VehicleOwnerPicker implements OnInit {
   protected readonly quickName = new FormControl('', { nonNullable: true });
   protected readonly quickDocument = new FormControl('', { nonNullable: true });
   protected readonly quickConsent = new FormControl(false, { nonNullable: true });
+
+  protected readonly next = inject(UiNext).on;
+  /** O valor do `FormControl` como sinal: ele não é um. */
+  protected readonly ownerId = toSignal(
+    toObservable(this.control).pipe(switchMap((c) => c.valueChanges.pipe(startWith(c.value)))),
+    { initialValue: '' },
+  );
+  /** Visual novo: as mesmas opções do `<select>`, com o documento na segunda linha (a busca o acha). */
+  protected readonly options = computed<readonly SearchSelectOption[]>(() => {
+    const owners = this.owners().map((o) => ({
+      id: o.id,
+      title: o.fullName,
+      subtitle: documentLabel(o) || undefined,
+    }));
+    return this.legacyMasked()
+      ? [{ id: '', title: 'Manter o documento já informado' }, ...owners]
+      : owners;
+  });
+
+  protected choose(id: string): void {
+    this.control().setValue(id);
+    this.control().markAsDirty();
+  }
 
   ngOnInit(): void {
     this.ownersService.list().subscribe({

@@ -1,0 +1,89 @@
+/* O mês desenhado: serve ao campo de data e a quem mostra o calendário aberto na própria tela. */
+:host {
+  display: block; min-width: 0;
+  --cf-tint: color-mix(in srgb, var(--color-primary-500) 18%, transparent);
+  --cf-done: color-mix(in srgb, var(--color-success-500) 26%, transparent);
+  --cf-pick: var(--color-black);
+  --cf-on-pick: var(--color-white);
+}
+:host-context(.dark) { --cf-pick: var(--color-white); --cf-on-pick: var(--color-black); }
+
+.cf-mm { display: grid; gap: 24px; }
+:host(.two) .cf-mm { grid-template-columns: 1fr 1fr; }
+.cf-cal { padding: 4px 4px 0; min-width: 0; }
+.cf-cmh { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 4px 8px; }
+.cf-cmh b { font-size: 16px; line-height: 24px; font-weight: 600; color: var(--color-fg); }
+.cf-nav { display: flex; gap: 4px; }
+.cf-nav button {
+  width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; cursor: pointer;
+  border: 1px solid var(--color-edge-field); background: transparent; color: var(--color-fg-soft);
+}
+
+.cf-grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.cf-grid th { font-size: 13px; line-height: 20px; font-weight: 400; color: var(--color-fg-faint); padding: 0 0 4px; }
+.cf-grid td { height: 44px; padding: 0; text-align: center; font-size: 16px; color: var(--color-fg-body); cursor: pointer; }
+.cf-grid td i {
+  font-style: normal; width: 40px; height: 40px; border-radius: 20px; display: inline-grid; place-items: center;
+  transition: background-color 150ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.cf-grid td.in { background: var(--cf-tint); }
+.cf-grid td.s { background: linear-gradient(90deg, transparent 50%, var(--cf-tint) 50%); }
+.cf-grid td.e { background: linear-gradient(90deg, var(--cf-tint) 50%, transparent 50%); }
+.cf-grid td.today i { box-shadow: inset 0 0 0 1px var(--color-edge-field); }
+.cf-grid td:not(.on):not(.off):hover i { background: color-mix(in srgb, var(--color-fg) 8%, transparent); }
+.cf-grid td.on i { background: var(--color-primary-500); color: var(--color-white); font-weight: 700; }
+.cf-grid td.off { opacity: 0.35; cursor: not-allowed; }
+.cf-grid td:focus { outline: none; }
+.cf-grid td:focus-visible i { outline: 2px solid var(--color-primary-400); outline-offset: 1px; }
+.cf-nav button:focus-visible { outline: 2px solid var(--color-primary-400); outline-offset: 2px; }
+
+/* Dias já repassados: faixa verde contínua. Dia com aluguel: traço azul embaixo do número. */
+.cf-grid td.dn, .cf-grid td.mk { position: relative; }
+.cf-grid td.dn i, .cf-grid td.mk i { position: relative; }
+.cf-grid td.dn { color: var(--color-success-900); }
+:host-context(.dark) .cf-grid td.dn { color: var(--color-success-100); }
+.cf-grid td.dn.off { opacity: 1; }
+.cf-grid td.dn::before { content: ''; position: absolute; inset: 3px 0; background: var(--cf-done); }
+.cf-grid td.dn.dns::before, .cf-grid td.dn:first-child::before { border-start-start-radius: 20px; border-end-start-radius: 20px; }
+.cf-grid td.dn.dne::before, .cf-grid td.dn:last-child::before { border-start-end-radius: 20px; border-end-end-radius: 20px; }
+.cf-grid td.mk i::after {
+  content: ''; position: absolute; left: 50%; bottom: 5px; width: 14px; height: 3px; margin-left: -7px; border-radius: 2px;
+  background: var(--color-brand-blue-strong);
+}
+.cf-grid td.mk.on i::after { background: currentColor; }
+
+.cf-lg { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 8px 8px 0; list-style: none; }
+.cf-lg li { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; color: var(--color-fg-muted); }
+.cf-lg i { flex: none; width: 16px; height: 10px; border-radius: 5px; background: var(--color-success-500); }
+.cf-lg i.mk { height: 3px; border-radius: 2px; background: var(--color-brand-blue-strong); }
+
+/* ------------------------------------------------------------------ visual novo
+   Escolha em branco no escuro e em preto no claro (o par dos outros seletores), período em cinza e
+   as setas numa pílula só. As margens dão 44px a cada dia dentro de uma folha de 360px. */
+:host(.next) { margin-inline: -8px; --cf-tint: color-mix(in srgb, var(--color-fg) 14%, transparent); }
+:host(.next) .cf-cal { padding-inline: 0; }
+:host(.next) .cf-cmh { padding-inline: 8px; }
+:host(.next) .cf-cmh b { font-size: 18px; }
+:host(.next) .cf-nav { gap: 0; border-radius: 22px; background: color-mix(in srgb, var(--color-fg) 7%, transparent); }
+:host(.next) .cf-nav button { border: 0; color: var(--color-fg); }
+:host(.next) .cf-grid th { font-size: 14px; color: var(--color-fg-subtle); }
+:host(.next) .cf-grid td { position: relative; }
+:host(.next) .cf-grid td i { position: relative; }
+:host(.next) .cf-grid td.out { color: var(--color-fg-faint); opacity: 0.6; cursor: default; }
+:host(.next) .cf-grid td.out.dn { opacity: 1; }
+:host(.next) .cf-grid td.today i { box-shadow: inset 0 0 0 1.5px var(--color-fg-subtle); }
+:host(.next) .cf-grid td.on i { background: var(--cf-pick); color: var(--cf-on-pick); font-weight: 600; box-shadow: none; }
+:host(.next) .cf-grid td:is(.in, .s, .e) { background: none; }
+:host(.next) .cf-grid td:is(.in, .s, .e)::before { content: ''; position: absolute; inset: 3px 0; background: var(--cf-tint); }
+:host(.next) .cf-grid td.s::before { left: calc(50% - 20px); }
+:host(.next) .cf-grid td.e::before { right: calc(50% - 20px); }
+:host(.next) .cf-grid td:is(.in, .s, .e):first-child::before, :host(.next) .cf-grid td.s::before {
+  border-start-start-radius: 20px; border-end-start-radius: 20px;
+}
+:host(.next) .cf-grid td:is(.in, .s, .e):last-child::before, :host(.next) .cf-grid td.e::before {
+  border-start-end-radius: 20px; border-end-end-radius: 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cf-grid td i { transition: none; }
+}

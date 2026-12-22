@@ -15,7 +15,8 @@
   [attr.aria-controls]="open() ? id + '-lst' : null"
   [attr.aria-labelledby]="id + '-lb ' + id + '-v'"
   [attr.aria-invalid]="error() ? 'true' : null"
-  [attr.aria-describedby]="error() ? id + '-err' : null"
+  [attr.aria-describedby]="describedByIds()"
+  [disabled]="disabled()"
   [attr.data-testid]="testId() || null"
   (click)="toggle()"
   (keydown)="onTriggerKey($event)"
@@ -38,8 +39,8 @@
   </svg>
 </button>
 
-@if (open()) {
-  <div class="ss-pn">
+<ng-template #panel>
+  <div class="ss-pn" [class.sheet]="inSheet()">
     <div class="ss-sx">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -48,6 +49,7 @@
       </svg>
       <input
         class="ss-q"
+        data-autofocus
         type="text"
         role="combobox"
         aria-autocomplete="list"
@@ -96,12 +98,25 @@
               <span>{{ o.busyReason || busyText() }}</span>
             }
           </span>
+          @if (next() && o.id === value()) {
+            <app-icon name="check" class="text-emerald-700 dark:text-emerald-400" />
+          }
         </div>
       } @empty {
         <p class="ss-empty">{{ emptyText() }}</p>
       }
     </div>
   </div>
+</ng-template>
+
+@if (open()) {
+  @if (inSheet()) {
+    <app-bottom-sheet [title]="label()" (closed)="close(true)">
+      <ng-container [ngTemplateOutlet]="panel" />
+    </app-bottom-sheet>
+  } @else {
+    <ng-container [ngTemplateOutlet]="panel" />
+  }
 }
 
 @if (error(); as e) {

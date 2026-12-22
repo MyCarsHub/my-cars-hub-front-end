@@ -41,10 +41,10 @@ let nextFieldId = 0;
     <ng-content />
 
     @if (hint() && !errorMessage()) {
-      <p class="text-xs text-fg-faint mt-1" [id]="hintId()">{{ hint() }}</p>
+      <p class="text-xs text-fg-faint mt-1 next:text-sm next:text-fg-subtle" [id]="hintId()">{{ hint() }}</p>
     }
     @if (errorMessage(); as message) {
-      <p class="text-xs text-rose-600 dark:text-rose-300 mt-1" [id]="errorId()" role="alert">{{ message }}</p>
+      <p class="text-xs text-rose-600 dark:text-rose-300 mt-1 next:text-sm" [id]="errorId()" role="alert">{{ message }}</p>
     }
   `,
 })
@@ -120,6 +120,8 @@ export class FormField {
 @Directive({
   selector: '[appFieldControl]',
   host: {
+    // Visual novo: 48px, texto 16 e o raio do token em todo controle ligado a um campo.
+    class: 'next:min-h-12 next:rounded-field next:text-base',
     '[attr.id]': 'field.fieldId()',
     '[attr.aria-invalid]': 'field.invalid() ? "true" : null',
     '[attr.aria-describedby]': 'field.describedBy()',

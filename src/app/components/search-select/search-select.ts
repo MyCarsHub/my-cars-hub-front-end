@@ -11,6 +11,12 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+
+import { UiNext } from '../../services/ui-next.service';
+import { mediaQuerySignal } from '../../utils/viewport';
+import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
+import { Icon } from '../core/icon/icon';
 
 let nextId = 0;
 
@@ -39,7 +45,7 @@ function fold(text: string): string {
  *
  * - Ocupados aparecem apagados com o motivo (`busyText`), nunca somem; não há linha "criar".
  * - Celular: o painel abre no fluxo, embaixo do campo. Computador (≥ 1024px): flutua por cima
- *   do resto da página.
+ *   do resto da página. Visual novo no celular: o mesmo painel abre na folha.
  * - ARIA: o campo é um botão com `aria-haspopup="listbox"`; a caixa de busca é o
  *   `role="combobox"` (`aria-controls` + `aria-activedescendant`) da lista `role="listbox"`.
  *   Setas movem a opção ativa (pulando as ocupadas), Enter escolhe, Esc fecha e devolve o foco
@@ -48,9 +54,11 @@ function fold(text: string): string {
 @Component({
   selector: 'app-search-select',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [BottomSheet, Icon, NgTemplateOutlet],
   templateUrl: './search-select.html',
   styleUrl: './search-select.css',
   host: {
+    '[class.next]': 'next()',
     '(document:pointerdown)': 'onOutside($event)',
     '(focusout)': 'onFocusOut($event)',
   },
@@ -64,6 +72,9 @@ export class SearchSelect {
   /** Id escolhido ('' = nenhum). */
   readonly value = model('');
   readonly error = input<string | null>(null);
+  readonly disabled = input(false);
+  /** Id de um texto de apoio que a tela já mostra. */
+  readonly describedBy = input('');
   readonly busyText = input('Com outro aluguel nessas datas');
   /** "1 veículo encontrado" / "3 veículos encontrados". */
   readonly foundWords = input<readonly [string, string]>(['encontrado', 'encontrados']);
@@ -74,6 +85,10 @@ export class SearchSelect {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+
+  protected readonly next = inject(UiNext).on;
+  private readonly wide = mediaQuerySignal('(min-width: 64rem)');
+  protected readonly inSheet = computed(() => this.next() && !this.wide());
 
   protected readonly id = `ss-${++nextId}`;
   protected readonly open = signal(false);
@@ -101,6 +116,10 @@ export class SearchSelect {
     this.open() && this.active() >= 0 && this.active() < this.filtered().length
       ? this.optionId(this.active())
       : null,
+  );
+
+  protected readonly describedByIds = computed(
+    () => [this.error() && `${this.id}-err`, this.describedBy()].filter(Boolean).join(' ') || null,
   );
 
   protected optionId(i: number): string {
