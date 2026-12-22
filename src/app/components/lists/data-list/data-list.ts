@@ -19,6 +19,7 @@ import { CHOICE_FILL } from '../../core/selection-marker/selection-marker';
 import { StatusChip, type StatusChipTone } from '../../core/status-chip/status-chip';
 import { DataListCard } from './data-list-card';
 import {
+  NO_VALUE,
   cellText,
   type DataListCellView,
   type DataListColumn,
@@ -113,6 +114,13 @@ const NEXT_EXPORT =
   'font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 ' +
   'focus-visible:ring-primary-400 disabled:opacity-50';
 
+/** Chips first; a value the row does not have is left out, for the line has no header to explain it. */
+function runningLine(cells: readonly DataListCellView[]): readonly DataListCellView[] {
+  const present = cells.filter((c) => c.custom !== null || c.text !== NO_VALUE);
+  const isChip = (c: DataListCellView): boolean => c.column.kind === 'status';
+  return [...present.filter(isChip), ...present.filter((c) => !isChip(c))];
+}
+
 /**
  * The platform list (owner decision D1, 18/11/2026). One list, two layouts from the SAME column
  * config: a table from `cardsBelow` up, stacked cards below it (default `sm` = 640px).
@@ -168,7 +176,7 @@ const NEXT_EXPORT =
       [class.relative]="fit()"
     >
       @if (loading()) {
-        <div dataListSkeleton [area]="area"></div>
+        <div dataListSkeleton [area]="area" [wide]="pictureShape() === 'wide'"></div>
       } @else if (state(); as kind) {
         <div
           [dataListState]="kind"
@@ -371,6 +379,8 @@ export class DataList<T = unknown> {
   readonly animateRows = input(false);
   /** File name for the CSV; `null` hides the Exportar button. */
   readonly exportFilename = input<string | null>(null);
+  /** New look: the picture's outline while the rows load, a circle or a photo of a vehicle. */
+  readonly pictureShape = input<'circle' | 'wide'>('circle');
   /** Rows become cards BELOW this breakpoint. Default `sm` (phones, < 640px). */
   readonly cardsBelow = input<DataListBreakpoint>('sm');
 
@@ -483,7 +493,7 @@ export class DataList<T = unknown> {
       }));
       const title = cells.find((c) => c.column === primary) ?? cells[0];
       const others = cells.filter((c) => c !== title);
-      const place = (c: DataListCellView): 'end' | 'line' | undefined => {
+      const place = (c: DataListCellView): DataListColumn<unknown>['card'] => {
         if (!this.next()) return undefined;
         const chip = c.column.kind === 'status' && c.column.tone !== undefined;
         return c.column.card ?? (chip ? 'line' : undefined);
@@ -495,7 +505,8 @@ export class DataList<T = unknown> {
         title,
         rest: others.filter((c) => place(c) === undefined),
         end: others.filter((c) => place(c) === 'end'),
-        line: others.filter((c) => place(c) === 'line'),
+        line: runningLine(others.filter((c) => place(c) === 'line')),
+        below: others.filter((c) => place(c) === 'below'),
         actionsLabel: typeof label === 'function' ? label(row) : label,
         hasActions: can ? can(row) : true,
       };

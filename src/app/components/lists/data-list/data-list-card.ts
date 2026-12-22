@@ -46,6 +46,14 @@ import type { DataListRowView } from './data-list-column';
             </div>
           }
         </div>
+        @for (c of view().below; track c.column.key) {
+          <div data-card-below class="mt-0.5 text-sm text-fg-body [overflow-wrap:anywhere]">
+            <ng-container
+              [ngTemplateOutlet]="cell()"
+              [ngTemplateOutletContext]="{ $implicit: c, row: view().row }"
+            />
+          </div>
+        }
         @if (view().line.length) {
           <div
             data-card-line
@@ -53,6 +61,9 @@ import type { DataListRowView } from './data-list-column';
           >
             @for (c of view().line; track c.column.key) {
               <span class="min-w-0 [overflow-wrap:anywhere]">
+                @if (c.column.cardLabel; as label) {
+                  {{ label }}
+                }
                 <ng-container
                   [ngTemplateOutlet]="cell()"
                   [ngTemplateOutletContext]="{ $implicit: c, row: view().row }"

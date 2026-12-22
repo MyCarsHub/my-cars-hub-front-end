@@ -31,6 +31,31 @@ import { TenantResetRegistry } from './tenant-reset.registry';
 const BASE = `${environment.apiUrl}/vehicles`;
 const FLEET_FINANCINGS_BASE = `${environment.apiUrl}/financings`;
 
+function listParams(filters: VehicleFilters): HttpParams {
+  let params = new HttpParams();
+  if (filters.q?.trim()) params = params.set('q', filters.q.trim());
+  if (filters.type) params = params.set('type', filters.type);
+  if (filters.status) params = params.set('status', filters.status);
+  if (filters.sort) params = params.set('sort', filters.sort);
+  if (filters.page !== undefined) params = params.set('page', String(filters.page));
+  if (filters.size !== undefined) params = params.set('size', String(filters.size));
+  if (filters.availableForRental) params = params.set('availableForRental', 'true');
+  // Só manda quando pedido: ausência = listagem operacional (sem vendidos).
+  if (filters.sold) params = params.set('sold', 'true');
+  // Detran passo 1 — "Ver só esses". Ausente = sem recorte.
+  if (filters.missingDetranData) params = params.set('missingDetranData', 'true');
+  if (filters.includeCurrentRentalId)
+    params = params.set('includeCurrentRentalId', filters.includeCurrentRentalId);
+  // Par indivisível: o backend responde 400 se receber só uma das pontas.
+  // Quem chama é responsável por mandar as duas ou nenhuma.
+  if (filters.periodStart) params = params.set('periodStart', filters.periodStart);
+  if (filters.periodEnd) params = params.set('periodEnd', filters.periodEnd);
+  // Opt-in da miniatura (foto do veículo / frente da última vistoria aprovada):
+  // cada foto é uma assinatura no storage, então só a tela de veículos pede.
+  if (filters.includePhoto) params = params.set('includePhoto', 'true');
+  return params;
+}
+
 @Injectable({ providedIn: 'root' })
 export class VehiclesService {
   private readonly http = inject(HttpClient);
@@ -98,28 +123,7 @@ export class VehiclesService {
     this._loading.set(true);
     this._error.set(null);
 
-    let params = new HttpParams();
-    if (filters.q?.trim()) params = params.set('q', filters.q.trim());
-    if (filters.type) params = params.set('type', filters.type);
-    if (filters.status) params = params.set('status', filters.status);
-    if (filters.sort) params = params.set('sort', filters.sort);
-    if (filters.page !== undefined) params = params.set('page', String(filters.page));
-    if (filters.size !== undefined) params = params.set('size', String(filters.size));
-    if (filters.availableForRental) params = params.set('availableForRental', 'true');
-    // Só manda quando pedido: ausência = listagem operacional (sem vendidos).
-    if (filters.sold) params = params.set('sold', 'true');
-    // Detran passo 1 — "Ver só esses". Ausente = sem recorte.
-    if (filters.missingDetranData) params = params.set('missingDetranData', 'true');
-    if (filters.includeCurrentRentalId)
-      params = params.set('includeCurrentRentalId', filters.includeCurrentRentalId);
-    // Par indivisível: o backend responde 400 se receber só uma das pontas.
-    // Quem chama é responsável por mandar as duas ou nenhuma.
-    if (filters.periodStart) params = params.set('periodStart', filters.periodStart);
-    if (filters.periodEnd) params = params.set('periodEnd', filters.periodEnd);
-    // Opt-in da miniatura (foto do veículo / frente da última vistoria aprovada):
-    // cada foto é uma assinatura no storage, então só a tela de veículos pede.
-    if (filters.includePhoto) params = params.set('includePhoto', 'true');
-
+    const params = listParams(filters);
     return this.http.get<PagedResponse<VehicleListItem>>(BASE, { params }).pipe(
       tap((res) => {
         this._items.set(res.content ?? []);
@@ -148,10 +152,12 @@ export class VehiclesService {
    * sessão vencida (401) continua com o interceptor.
    */
   countMissingDetranData(): Observable<number> {
-    const params = new HttpParams()
-      .set('missingDetranData', 'true')
-      .set('page', '0')
-      .set('size', '1');
+    return this.count({ missingDetranData: true });
+  }
+
+  /** Quantos veículos o recorte tem: a lista de um item só, lida à parte (ver acima). */
+  count(filters: VehicleFilters = {}): Observable<number> {
+    const params = listParams({ ...filters, page: 0, size: 1 });
     return this.http
       .get<PagedResponse<VehicleListItem>>(BASE, {
         params,

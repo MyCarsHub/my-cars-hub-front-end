@@ -6,7 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../components/core/page-card/page-card';
@@ -15,18 +15,33 @@ import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { DriverService } from '../../services/driver.service';
-import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
+import { UiNext } from '../../services/ui-next.service';
+import { ListCreate } from '../../components/lists/list-create/list-create';
+import { ListKpiCards } from '../../components/lists/list-kpis/list-kpis';
+import { tabsWithCounts } from '../../components/lists/list-tabs';
+import {
+  ListFilterSelect,
+  ListSummary,
+  ListToolbar,
+} from '../../components/lists/list-toolbar/list-toolbar';
+import { ListTotals } from '../../components/lists/list-totals';
+import { ListUrl, pageInstead } from '../../components/lists/list-url';
+import { DriverRecords } from './components/driver-records';
+import {
+  DRIVER_TABS,
+  type DriverTab,
+  driverKpis,
+  driverTotalSources,
+  expiringUntil,
+} from './driver-list-kpis';
 import {
   DriverFilters,
   DriverListItem,
   DriverStatus,
   LicenseCategory,
 } from '../../types/driver.types';
-import {
-  DRIVER_STATUS_FILTER_OPTIONS,
-  driverStatusMeta,
-} from '../../utils/status-maps';
-import { PersonNamePipe } from '../../pipes/person-name.pipe';
+import { Subscription } from 'rxjs';
+import { DRIVER_STATUS_FILTER_OPTIONS } from '../../utils/status-maps';
 import { formatPersonName } from '../../utils/display-format';
 
 const STATUS_OPTIONS = DRIVER_STATUS_FILTER_OPTIONS;
@@ -52,13 +67,17 @@ const SORT_OPTIONS = [
   selector: 'app-drivers-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    PersonNamePipe,
     FormsModule,
     RouterLink,
     DefaultPageLayout,
     PageCard,
     ConfirmDialog,
-    ActionsMenu,
+    DriverRecords,
+    ListCreate,
+    ListKpiCards,
+    ListFilterSelect,
+    ListSummary,
+    ListToolbar,
     AlertBanner,
   ],
   templateUrl: './drivers-list.html',
@@ -67,7 +86,8 @@ export class DriversList implements OnInit {
   private readonly driverService = inject(DriverService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
-  private readonly router = inject(Router);
+  protected readonly ui = inject(UiNext);
+  private readonly url = new ListUrl();
 
   protected readonly statusOptions = STATUS_OPTIONS;
   protected readonly categoryOptions = CATEGORY_OPTIONS;
@@ -114,8 +134,77 @@ export class DriversList implements OnInit {
       this.expiryBefore() !== '',
   );
 
+  /** Visual novo: a aba "CNH vencendo". A data do filtro, escolhida à mão, desliga esta. */
+  private readonly expiring = signal(false);
+  protected readonly tab = computed<DriverTab>(() =>
+    this.expiring() ? 'EXPIRING' : this.statusFilter(),
+  );
+  /** Visual novo: os números da empresa (cartões e abas). Só carrega com a chave ligada. */
+  protected readonly totals = new ListTotals<DriverTab>();
+  protected readonly kpis = computed(() => driverKpis((key) => this.totals.of(key)));
+  protected readonly noun = ['motorista', 'motoristas'] as const;
+  protected readonly filtered = computed(() => this.hasFilters() || this.expiring());
+  protected readonly tabs = computed(() =>
+    tabsWithCounts(
+      DRIVER_TABS,
+      (key) => this.totals.of(key),
+      !this.search().trim() && !this.categoryFilter() && !this.expiryBefore(),
+    ),
+  );
+
   ngOnInit(): void {
+    if (!this.ui.on()) {
+      this.reload(0);
+      return;
+    }
+    this.readUrl();
+    this.loadTotals();
+    this.load(this.url.page());
+  }
+
+  protected onTab(tab: DriverTab): void {
+    this.expiring.set(tab === 'EXPIRING');
+    if (tab === 'EXPIRING') this.expiryBefore.set('');
+    this.statusFilter.set(tab === 'EXPIRING' ? '' : tab);
     this.reload(0);
+  }
+
+  protected onExpiryDate(date: string): void {
+    this.expiryBefore.set(date);
+    this.expiring.set(false);
+    this.reload(0);
+  }
+
+  /** Voltar do detalhe encontra os mesmos filtros e a mesma página. */
+  private readUrl(): void {
+    const values = <T extends string>(options: readonly { value: T }[]): T[] =>
+      options.map((o) => o.value);
+    this.search.set(this.url.text('busca'));
+    const tab = this.url.oneOf('status', values(DRIVER_TABS), '');
+    this.expiring.set(tab === 'EXPIRING');
+    this.statusFilter.set(tab === 'EXPIRING' ? '' : tab);
+    this.categoryFilter.set(this.url.oneOf('categoria', values(CATEGORY_OPTIONS), ''));
+    const until = this.url.text('cnhAte');
+    if (/^\d{4}-\d{2}-\d{2}$/.test(until) && !this.expiring()) this.expiryBefore.set(until);
+    this.sort.set(this.url.oneOf('ordem', values(SORT_OPTIONS), 'name_asc'));
+  }
+
+  private writeUrl(page: number): void {
+    const sort = this.sort() ?? '';
+    this.url.save(
+      {
+        busca: this.search().trim(),
+        status: this.tab(),
+        categoria: this.categoryFilter(),
+        cnhAte: this.expiryBefore(),
+        ordem: sort === 'name_asc' ? '' : sort,
+      },
+      page,
+    );
+  }
+
+  private loadTotals(): void {
+    if (this.ui.on()) this.totals.load(driverTotalSources(this.driverService));
   }
 
   protected onSearchSubmit(): void {
@@ -131,6 +220,7 @@ export class DriversList implements OnInit {
     this.statusFilter.set('');
     this.categoryFilter.set('');
     this.expiryBefore.set('');
+    this.expiring.set(false);
     this.sort.set('name_asc');
     this.reload(0);
   }
@@ -143,50 +233,33 @@ export class DriversList implements OnInit {
     if (this.page() + 1 < this.totalPages()) this.reload(this.page() + 1);
   }
 
-  private reload(page: number): void {
-    this.driverService.list({
+  protected reload(page: number): void {
+    if (this.ui.on()) this.writeUrl(page);
+    this.load(page);
+  }
+
+  private request: Subscription | null = null;
+
+  private load(page: number): void {
+    // Quem troca de filtro duas vezes seguidas fica com a resposta do último, não com a que demorou.
+    this.request?.unsubscribe();
+    this.request = this.driverService.list({
       name: this.search().trim() || undefined,
       status: this.statusFilter() || undefined,
       licenseCategory: this.categoryFilter() || undefined,
-      licenseExpiryBefore: this.expiryBefore() || undefined,
+      licenseExpiryBefore: (this.expiring() ? expiringUntil() : this.expiryBefore()) || undefined,
       sort: this.sort(),
       page,
       size: this.pageSize(),
       // `DriverService` already writes the failure into its `error` signal, which the
       // template renders as a banner — claim it so the safety net doesn't toast it too.
-    }).subscribe({ error: (err: unknown) => this.apiErrors.claim(err) });
-  }
-
-  protected statusLabel(status: DriverStatus): string {
-    return driverStatusMeta(status).label;
-  }
-
-  protected statusChip(status: DriverStatus): string {
-    return driverStatusMeta(status).chip;
-  }
-
-  protected formatPhone(phone: string | null): string {
-    const d = (phone ?? '').replace(/\D/g, '');
-    if (d.length === 11) return `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;
-    if (d.length === 10) return `(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`;
-    return phone ?? '—';
-  }
-
-  protected formatDate(iso: string | null): string {
-    if (!iso) return '—';
-    return new Date(iso + 'T00:00:00').toLocaleDateString('pt-BR');
-  }
-
-  protected isExpiringSoon(iso: string | null): boolean {
-    if (!iso) return false;
-    const expiry = new Date(iso + 'T00:00:00').getTime();
-    const now = Date.now();
-    const days = (expiry - now) / (1000 * 60 * 60 * 24);
-    return days < 30;
-  }
-
-  protected openDetail(driver: DriverListItem): void {
-    this.router.navigate(['/motoristas', driver.id]);
+    }).subscribe({
+      next: (res) => {
+        const instead = this.ui.on() ? pageInstead(res, page) : null;
+        if (instead !== null) this.reload(instead);
+      },
+      error: (err: unknown) => this.apiErrors.claim(err),
+    });
   }
 
   protected askDelete(driver: DriverListItem, event?: Event): void {
@@ -210,6 +283,7 @@ export class DriversList implements OnInit {
         this.deletingDriver.set(null);
         this.notifications.success('Motorista removido.');
         this.reload(this.page());
+        this.loadTotals();
       },
       error: (err: unknown) => {
         this.deleting.set(false);
@@ -221,30 +295,8 @@ export class DriversList implements OnInit {
     });
   }
 
-  protected canDelete(driver: DriverListItem): boolean {
-    return driver.status !== 'WORKING';
-  }
-
   protected canToggleStatus(driver: DriverListItem): boolean {
     return driver.status !== 'WORKING';
-  }
-
-  protected toggleStatusLabel(driver: DriverListItem): string {
-    return driver.status === 'SUSPENDED' ? 'Reativar' : 'Suspender';
-  }
-
-  protected toggleStatusTooltip(driver: DriverListItem): string | null {
-    if (driver.status === 'WORKING') {
-      return 'Motorista em serviço não pode ter o status alterado manualmente. Encerre o aluguel primeiro.';
-    }
-    return null;
-  }
-
-  protected deleteTooltip(driver: DriverListItem): string | null {
-    if (driver.status === 'WORKING') {
-      return 'Motorista em serviço não pode ser excluído. Encerre o aluguel primeiro.';
-    }
-    return null;
   }
 
   protected askToggleStatus(driver: DriverListItem, event?: Event): void {
@@ -268,6 +320,7 @@ export class DriversList implements OnInit {
       next: () => {
         this.togglingStatus.set(false);
         this.togglingStatusDriver.set(null);
+        this.loadTotals();
         this.notifications.success(
           next === 'SUSPENDED' ? 'Motorista suspenso.' : 'Motorista reativado.',
         );

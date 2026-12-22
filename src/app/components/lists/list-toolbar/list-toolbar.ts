@@ -34,9 +34,14 @@ import { ListSearchField } from './list-search-field';
  *
  * On a checkbox it adds no look: in the new look the box counts as one filter while it is checked,
  * brings up "Limpar filtros" by itself and is unchecked by it.
+ *
+ * A date has the look of a select and counts while it holds a day. Its label goes around it, in an
+ * element marked `listFilters`.
  */
 @Directive({
-  selector: 'select[listFilterSelect], input[type=checkbox][listFilterSelect]',
+  selector:
+    'select[listFilterSelect], input[type=checkbox][listFilterSelect], ' +
+    'input[type=date][listFilterSelect]',
   host: { '[class]': 'look' },
 })
 export class ListFilterSelect {
@@ -44,7 +49,7 @@ export class ListFilterSelect {
   private readonly field = inject<ElementRef<HTMLSelectElement | HTMLInputElement>>(ElementRef)
     .nativeElement;
 
-  readonly isCheck = this.field.tagName === 'INPUT';
+  readonly isCheck = this.field.getAttribute('type') === 'checkbox';
   protected readonly look = this.isCheck
     ? ''
     : 'w-full sm:w-auto min-h-[44px] px-3 text-base border border-edge-field rounded-field ' +
@@ -55,12 +60,12 @@ export class ListFilterSelect {
     if ('selectedIndex' in this.field) {
       return this.purpose() !== 'sort' && this.field.selectedIndex > 0;
     }
-    return this.field.checked;
+    return this.isCheck ? this.field.checked : this.field.value !== '';
   }
 
   /** Unchecks the box and tells the page, which owns the value, with the event it listens to. */
   uncheck(): void {
-    if ('selectedIndex' in this.field || !this.field.checked) return;
+    if (!this.isCheck || 'selectedIndex' in this.field || !this.field.checked) return;
     this.field.checked = false;
     this.field.dispatchEvent(new Event('change', { bubbles: true }));
   }
@@ -86,6 +91,10 @@ export class ListPeriod {
   );
 }
 
+/** The four cards of a list (`app-list-kpis`), between the search row and the tabs. New look only. */
+@Directive({ selector: '[listSummary]' })
+export class ListSummary {}
+
 let nextId = 0;
 
 /**
@@ -103,6 +112,9 @@ let nextId = 0;
  * button with the number of filters that are on. The projected selects and `listFiltersBelow` open
  * in the toolbar's own sheet. A page that keeps its own filter sheet (draft + "Aplicar") passes
  * `filterCount` and opens it on `filtersPressed`.
+ *
+ * An element marked `listSummary` (`app-list-kpis`) goes between (1) and (2): the page's order is
+ * search row, four cards, tabs, list.
  *
  * It holds no filter state: the page owns `query`/`status` and reacts to the outputs.
  */
@@ -207,6 +219,11 @@ let nextId = 0;
       <ng-container [ngTemplateOutlet]="below" />
       }
 
+      <!-- The four cards of the list, between the search row and the tabs. -->
+      @if (next() && summary()) {
+        <div data-list-summary class="py-1"><ng-content select="[listSummary]" /></div>
+      }
+
       @if (statusOptions(); as options) {
         <app-filter-chip-group
           [options]="options"
@@ -277,6 +294,7 @@ export class ListToolbar<T = string> implements AfterContentChecked {
 
   protected readonly next = inject(UiNext).on;
   protected readonly periodControl = contentChild(ListPeriod);
+  protected readonly summary = contentChild(ListSummary);
   private readonly selects = contentChildren(ListFilterSelect, { descendants: true });
   protected readonly searchField = viewChild(ListSearchField);
   protected readonly filtersOpen = signal(false);
