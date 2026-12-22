@@ -13,6 +13,9 @@ import { DefaultPageLayout } from '../../components/layout/default-page-layout/d
 import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { DetailActions } from '../../components/core/detail-actions/detail-actions';
+import { Icon } from '../../components/core/icon/icon';
+import { DataListMenuItem } from '../../components/lists/data-list/data-list-menu-item';
+import { vehicleLine } from '../../utils/display-format';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import {
   VehicleSummary,
@@ -48,6 +51,8 @@ type PendingAction = 'cancel' | 'delete';
     PageCard,
     ConfirmDialog,
     DetailActions,
+    DataListMenuItem,
+    Icon,
     AlertBanner,
     VehicleSummaryChip,
     InsurancePolicyDocumentCard,
@@ -102,6 +107,9 @@ export class InsuranceDetail implements OnInit {
       model: i.vehicleModel,
     };
   });
+
+  /** O carro, embaixo do título do menu de ações. */
+  protected readonly vehicleLine = computed(() => vehicleLine(this.chipVehicle()));
 
   protected readonly statusBadge = computed<{ label: string; chip: string }>(() => {
     const i = this.insurance();

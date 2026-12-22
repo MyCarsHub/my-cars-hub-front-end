@@ -15,6 +15,7 @@ import { RouterLink } from '@angular/router';
 import { BottomSheet } from '../../../../components/core/bottom-sheet/bottom-sheet';
 import { formatBrl } from '../../../../pipes/brl.pipe';
 import { FineLookupService } from '../../../../services/fine-lookup.service';
+import { UiNext } from '../../../../services/ui-next.service';
 import { ActionsMenu } from '../../../../components/core/actions-menu/actions-menu';
 import { VehicleStatus } from '../../../../types/vehicle.types';
 
@@ -60,8 +61,9 @@ const ITEM =
     '(focusin)': 'loadPrice()',
   },
   template: `
-    @if (variant() === 'sheet') {
-      <!-- Celular (VdCel): o menu abre como folha de baixo. -->
+    @if (variant() === 'sheet' && !next()) {
+      <!-- Celular (VdCel): o menu abre como folha de baixo. No visual novo, o próprio
+           app-actions-menu faz isso. -->
       <button
         type="button"
         aria-label="Ações do veículo"
@@ -244,6 +246,7 @@ export class VehicleActionsMenu {
   readonly checkInventory = output<void>();
   readonly delete = output<void>();
 
+  protected readonly next = inject(UiNext).on;
   protected readonly item = ITEM;
   protected readonly sheetOpen = signal(false);
 

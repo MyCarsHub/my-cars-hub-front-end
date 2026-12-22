@@ -1,28 +1,28 @@
-import { DOCUMENT, isPlatformBrowser } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   ElementRef,
   PLATFORM_ID,
+  computed,
   effect,
   inject,
   input,
   signal,
   viewChild,
 } from '@angular/core';
+import { UiNext } from '../../../services/ui-next.service';
 import { ClickOutsideDirective } from '../../../utils/directives/click-outside.directive';
+import { BottomSheet } from '../bottom-sheet/bottom-sheet';
+import { MENU_BESIDE, MENU_IN_SHEET, MENU_TODAY } from './menu-look';
+import { MENU_START, placeMenu } from './menu-position';
 
-interface MenuPosition {
-  top: number;
-  left: number;
-  width: number;
-  maxHeight: number;
-}
-
-const EDGE_MARGIN = 8;
-const TRIGGER_GAP = 6;
-const MIN_PANEL_HEIGHT = 120;
+/** Daqui para cima o menu abre ao lado do botão; abaixo, na folha (o `lg` do Tailwind). */
+const DESKTOP = '(min-width: 64rem)';
+/** Largura mínima no visual novo: letra maior e ícone na frente. */
+const NEXT_MENU_WIDTH = 276;
+const ITEM = '[role="menuitem"]';
 
 /**
  * Menu de ações ("kebab") para linhas de listagem.
@@ -50,6 +50,10 @@ const MIN_PANEL_HEIGHT = 120;
  * Teclado (WAI-ARIA menu button): setas navegam, Home/End vão às pontas,
  * Escape fecha e devolve o foco ao gatilho, Tab fecha.
  *
+ * No visual novo, abaixo de 1024px o menu abre na `app-bottom-sheet`, com o registro no topo
+ * (`heading`, `subtitle`, `photo`; sem eles, o `label`). Escolher um item fecha o menu mesmo que o
+ * handler do item chame `stopPropagation()`.
+ *
  * @example
  * ```html
  * <app-actions-menu label="Mais ações">
@@ -60,13 +64,29 @@ const MIN_PANEL_HEIGHT = 120;
 @Component({
   selector: 'app-actions-menu',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ClickOutsideDirective],
+  imports: [BottomSheet, ClickOutsideDirective, NgTemplateOutlet],
   templateUrl: './actions-menu.html',
   // `pop` (opt-in): o painel cresce a partir do canto do gatilho, estilo iOS. Só transform/opacity.
   styles: `
-    .menu-pop { transform-origin: top right; animation: am-pop 160ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
-    @keyframes am-pop { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: none; } }
-    @media (prefers-reduced-motion: reduce) { .menu-pop { animation: none; } }
+    .menu-pop {
+      transform-origin: top right;
+      animation: am-pop 160ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+    }
+    @keyframes am-pop {
+      from {
+        opacity: 0;
+        transform: scale(0.95);
+      }
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .menu-pop {
+        animation: none;
+      }
+    }
   `,
   host: {
     class: 'inline-flex',
@@ -88,28 +108,35 @@ export class ActionsMenu {
   /** Painel abre crescendo do canto do gatilho (menu do topo de um detalhe). Desligado por padrão. */
   readonly pop = input(false);
 
+  /** Visual novo: de quem são as ações. Vai no topo da folha; sem título, a folha usa o `label`. */
+  readonly heading = input<string | null>(null);
+  readonly subtitle = input<string | null>(null);
+  /** Endereço da foto do registro (o carro, por exemplo). */
+  readonly photo = input<string | null>(null);
+
   private readonly triggerRef = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
   private readonly menuRef = viewChild<ElementRef<HTMLElement>>('menu');
 
   protected readonly menuId = `actions-menu-${++ActionsMenu.instanceCounter}`;
   protected readonly triggerId = `${this.menuId}-trigger`;
 
+  protected readonly next = inject(UiNext).on;
+  protected readonly inSheet = MENU_IN_SHEET;
+  protected readonly look = computed(() => (this.next() ? MENU_BESIDE : MENU_TODAY));
+
   protected readonly open = signal(false);
+  /** Decidido ao abrir: girar o aparelho não troca um menu aberto. */
+  protected readonly sheet = signal(false);
   /** Só torna o painel visível depois de medido, para não piscar na posição errada. */
   protected readonly positioned = signal(false);
-  protected readonly position = signal<MenuPosition>({
-    top: 0,
-    left: 0,
-    width: 224,
-    maxHeight: MIN_PANEL_HEIGHT,
-  });
+  protected readonly position = signal(MENU_START);
 
   /**
    * Scroll/resize invalidam as coordenadas fixas do painel: fecha. Scroll de
    * dentro do próprio painel (lista longa) é ignorado.
    */
   private readonly onViewportChange = (event: Event): void => {
-    if (!this.open()) return;
+    if (!this.open() || this.sheet()) return;
     const menu = this.menuRef()?.nativeElement;
     const target = event.target as Node | null;
     if (event.type === 'scroll' && menu && target && menu.contains(target)) return;
@@ -119,7 +146,7 @@ export class ActionsMenu {
   constructor() {
     effect(() => {
       const menu = this.menuRef();
-      if (!this.open() || !menu) return;
+      if (!this.open() || this.sheet() || !menu) return;
       this.reposition(menu.nativeElement);
       this.positioned.set(true);
       this.focusItemAt(0);
@@ -129,6 +156,11 @@ export class ActionsMenu {
       const view = this.document.defaultView;
       view?.addEventListener('scroll', this.onViewportChange, true);
       view?.addEventListener('resize', this.onViewportChange);
+      inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.addEventListener(
+        'click',
+        this.closeAfterItem,
+        { capture: true },
+      );
       this.destroyRef.onDestroy(() => {
         view?.removeEventListener('scroll', this.onViewportChange, true);
         view?.removeEventListener('resize', this.onViewportChange);
@@ -141,7 +173,14 @@ export class ActionsMenu {
       this.close(true);
       return;
     }
+    this.show();
+  }
+
+  private show(): void {
     this.positioned.set(false);
+    this.sheet.set(this.next() && !this.document.defaultView?.matchMedia?.(DESKTOP).matches);
+    // A folha devolve o foco a quem o tinha, e no iPhone tocar num botão não o foca.
+    if (this.sheet()) this.triggerRef().nativeElement.focus({ preventScroll: true });
     this.open.set(true);
   }
 
@@ -157,7 +196,7 @@ export class ActionsMenu {
    * página ou dentro do painel); não rouba o foco do controle que o usuário clicou.
    */
   protected closeOutside(): void {
-    if (!this.open()) return;
+    if (!this.open() || this.sheet()) return;
     const active = this.document.activeElement;
     const menu = this.menuRef()?.nativeElement;
     const lost = !active || active === this.document.body || !!menu?.contains(active);
@@ -168,8 +207,7 @@ export class ActionsMenu {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
     event.preventDefault();
     if (!this.open()) {
-      this.positioned.set(false);
-      this.open.set(true);
+      this.show();
       return;
     }
     this.moveFocus(event.key === 'ArrowDown' ? 1 : -1);
@@ -208,8 +246,21 @@ export class ActionsMenu {
 
   /** Fecha ao acionar um item (o item já executou sua própria ação). */
   protected onMenuClick(event: Event): void {
-    const target = event.target as HTMLElement | null;
-    if (target?.closest('[role="menuitem"]')) this.close(true);
+    if (this.itemOf(event)) this.close(true);
+  }
+
+  /**
+   * Visual novo: na descida do clique, pendura o fechamento no próprio item. Ele roda depois do
+   * handler da tela e antes de um `stopPropagation()` dele fazer efeito, que só vale para os pais.
+   */
+  private readonly closeAfterItem = (event: Event): void => {
+    if (!this.next() || !this.open()) return;
+    this.itemOf(event)?.addEventListener('click', () => this.close(true), { once: true });
+  };
+
+  private itemOf(event: Event): HTMLElement | null {
+    const item = (event.target as HTMLElement | null)?.closest<HTMLElement>(ITEM) ?? null;
+    return this.next() && item?.matches(':disabled, [aria-disabled="true"]') ? null : item;
   }
 
   /** Impede que o clique vaze para a linha/card clicável que envolve o menu. */
@@ -219,6 +270,9 @@ export class ActionsMenu {
 
   /** Idem para teclado: Enter/Espaço num item não deve abrir o detalhe da linha. */
   protected onHostKeydown(event: KeyboardEvent): void {
+    // Com o foco no X da folha, o Esc e o Tab são da pilha de popups, que escuta no documento.
+    const forStack = this.sheet() && this.open() && !event.defaultPrevented;
+    if (forStack && (event.key === 'Escape' || event.key === 'Tab')) return;
     event.stopPropagation();
   }
 
@@ -226,9 +280,7 @@ export class ActionsMenu {
     const menu = this.menuRef()?.nativeElement;
     if (!menu) return [];
     return Array.from(
-      menu.querySelectorAll<HTMLElement>(
-        '[role="menuitem"]:not([disabled]):not([aria-disabled="true"])',
-      ),
+      menu.querySelectorAll<HTMLElement>(`${ITEM}:not([disabled]):not([aria-disabled="true"])`),
     );
   }
 
@@ -247,34 +299,11 @@ export class ActionsMenu {
     items[next].focus({ preventScroll: true });
   }
 
-  /**
-   * Ancora o painel ao gatilho em coordenadas de viewport, clampando às bordas
-   * e invertendo para cima quando não couber abaixo.
-   */
   private reposition(menu: HTMLElement): void {
     const view = this.isBrowser ? this.document.defaultView : null;
     if (!view) return;
-
     const anchor = this.triggerRef().nativeElement.getBoundingClientRect();
-    const viewportWidth = view.innerWidth;
-    const viewportHeight = view.innerHeight;
-
-    const width = Math.max(Math.min(this.menuWidth(), viewportWidth - EDGE_MARGIN * 2), 0);
-    const left = Math.min(
-      Math.max(anchor.right - width, EDGE_MARGIN),
-      Math.max(viewportWidth - width - EDGE_MARGIN, EDGE_MARGIN),
-    );
-
-    const height = menu.scrollHeight;
-    const spaceBelow = viewportHeight - anchor.bottom - TRIGGER_GAP - EDGE_MARGIN;
-    const spaceAbove = anchor.top - TRIGGER_GAP - EDGE_MARGIN;
-    const flipUp = height > spaceBelow && spaceAbove > spaceBelow;
-
-    const maxHeight = Math.max(flipUp ? spaceAbove : spaceBelow, MIN_PANEL_HEIGHT);
-    const top = flipUp
-      ? Math.max(anchor.top - TRIGGER_GAP - Math.min(height, maxHeight), EDGE_MARGIN)
-      : anchor.bottom + TRIGGER_GAP;
-
-    this.position.set({ top, left, width, maxHeight });
+    const width = this.next() ? Math.max(this.menuWidth(), NEXT_MENU_WIDTH) : this.menuWidth();
+    this.position.set(placeMenu(anchor, { width, height: menu.scrollHeight }, view));
   }
 }

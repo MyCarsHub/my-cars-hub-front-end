@@ -2,6 +2,23 @@
   title="Detalhes do motorista"
   description="Informações completas do motorista cadastrado."
 >
+  @if (driver(); as d) {
+    <app-detail-actions pageActions menu label="Ações do motorista" [heading]="d.name | personName"
+      [subtitle]="statusInfo().label" [editRouterLink]="['/motoristas', d.id, 'editar']" (delete)="askDelete()">
+      <a dataListMenuItem routerLink="/alugueis/novo" [queryParams]="{ driverId: d.id }">
+        <app-icon name="key" [size]="24" /> Criar aluguel</a>
+      @if (!inviteBlockedReason()) {
+        <button type="button" dataListMenuItem [disabled]="inviting()" (click)="invite()">
+          <app-icon name="mail" [size]="24" /> {{ inviting() ? 'Enviando convite…' : 'Convidar para o aplicativo' }}
+        </button>
+      }
+      @if (canToggleStatus()) {
+        <button type="button" dataListMenuItem (click)="askToggleStatus()">
+          <app-icon [name]="d.status === 'SUSPENDED' ? 'check-circle' : 'pause-circle'" [size]="24" /> {{ toggleStatusLabel() }}
+        </button>
+      }
+    </app-detail-actions>
+  }
   @if (loading()) {
     <div class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm">
       Carregando…
@@ -32,24 +49,13 @@
             }
           </div>
         </div>
-        <!-- Ações do motorista no ⋮ (regra do dono: toda ação no kebab). No celular, ao lado do
-             nome; no computador, junto das ações do topo. -->
-        <div class="ml-auto shrink-0 lg:hidden">
-          <app-actions-menu label="Ações do motorista">
-            <a
-              role="menuitem"
-              routerLink="/alugueis/novo"
-              [queryParams]="{ driverId: d.id }"
-              data-testid="driver-create-rental"
-              class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">
-              Criar aluguel
-            </a>
-          </app-actions-menu>
+        <div class="ml-auto shrink-0 lg:hidden next:hidden">
+          <ng-container [ngTemplateOutlet]="kebab" [ngTemplateOutletContext]="{ $implicit: d.id }" />
         </div>
       </div>
 
       <!-- Desktop actions (top-right) -->
-      <div class="hidden lg:flex shrink-0 items-center gap-2">
+      <div class="hidden lg:flex next:hidden shrink-0 items-center gap-2">
         @if (!inviteBlockedReason()) {
           <button
             type="button"
@@ -78,16 +84,7 @@
           [editRouterLink]="['/motoristas', d.id, 'editar']"
           (delete)="askDelete()"
         />
-        <app-actions-menu label="Ações do motorista">
-          <a
-            role="menuitem"
-            routerLink="/alugueis/novo"
-            [queryParams]="{ driverId: d.id }"
-            data-testid="driver-create-rental"
-            class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">
-            Criar aluguel
-          </a>
-        </app-actions-menu>
+        <ng-container [ngTemplateOutlet]="kebab" [ngTemplateOutletContext]="{ $implicit: d.id }" />
       </div>
     </div>
 
@@ -348,14 +345,9 @@
     </div>
 
     <!-- Mobile actions (bottom) -->
-    <div class="lg:hidden mt-6 space-y-3">
-      <!--
-        Convidar nasce AQUI, do cadastro, e não de um formulário avulso: o aceite
-        vincula por `contacts.email`, então convidar alguém que já existe é o que
-        torna o aceite possível. Ver o bloco em `driver-detail.ts`.
-        A razão de NÃO poder convidar é renderizada uma vez só, acima, para não
-        existir só numa das larguras.
-      -->
+    <div class="lg:hidden next:hidden mt-6 space-y-3">
+      <!-- Convidar nasce do cadastro (o aceite vincula por `contacts.email`; ver `driver-detail.ts`).
+           A razão de NÃO poder convidar é renderizada uma vez só, acima, para todas as larguras. -->
       @if (!inviteBlockedReason()) {
         <button
           type="button"
@@ -407,3 +399,11 @@
   (confirmed)="confirmToggleStatus()"
   (cancelled)="cancelToggleStatus()"
 />
+
+<!-- O ⋮ de hoje, no celular ao lado do nome e no computador junto dos botões. -->
+<ng-template #kebab let-id>
+  <app-actions-menu label="Ações do motorista">
+    <a role="menuitem" routerLink="/alugueis/novo" [queryParams]="{ driverId: id }" data-testid="driver-create-rental"
+      class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">Criar aluguel</a>
+  </app-actions-menu>
+</ng-template>

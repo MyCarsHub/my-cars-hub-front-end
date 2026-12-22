@@ -1,7 +1,7 @@
 <app-default-page-layout [title]="detail()?.owner?.fullName ?? 'Proprietário'" [description]="subtitle()">
   <app-back-link pageBack placement="top" link="/proprietarios" label="Proprietários" />
 
-  <div pageActions data-page-actions="desktop" class="hidden lg:flex shrink-0 items-center gap-3">
+  <div pageActions data-page-actions="desktop" class="hidden lg:flex next:hidden shrink-0 items-center gap-3">
     @if (detail(); as d) {
       <app-detail-actions
         [editRouterLink]="['/proprietarios', d.owner.id, 'editar']"
@@ -11,6 +11,20 @@
       />
     }
   </div>
+
+  @if (detail(); as d) {
+    <app-detail-actions
+      pageActions
+      menu
+      label="Ações do proprietário"
+      [heading]="d.owner.fullName"
+      [subtitle]="subtitle()"
+      [editRouterLink]="['/proprietarios', d.owner.id, 'editar']"
+      [deleteDisabled]="deleteReason() !== null"
+      [deleteDisabledReason]="deleteReason()"
+      (delete)="confirming.set(true)"
+    />
+  }
 
   @if (loading()) {
     <div class="h-40 rounded-2xl bg-placeholder-fill animate-pulse" aria-busy="true"></div>
@@ -110,7 +124,7 @@
 
       <app-notes-panel linkType="OWNER" [linkId]="d.owner.id" [linkLabel]="d.owner.fullName" />
 
-      <div class="lg:hidden" data-page-actions="mobile">
+      <div class="lg:hidden next:hidden" data-page-actions="mobile">
         <app-detail-actions
           [editRouterLink]="['/proprietarios', d.owner.id, 'editar']"
           [deleteDisabled]="deleteReason() !== null"
@@ -118,9 +132,12 @@
           (delete)="confirming.set(true)"
         />
       </div>
+      <!-- No visual novo o motivo fica embaixo do Excluir, dentro do menu. -->
+      <div class="contents next:hidden">
       @if (deleteReason(); as reason) {
         <p class="text-[13px] text-fg-subtle lg:text-right">{{ reason }}</p>
       }
+      </div>
     </div>
   }
 </app-default-page-layout>

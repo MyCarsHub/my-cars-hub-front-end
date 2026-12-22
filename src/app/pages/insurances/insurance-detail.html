@@ -1,4 +1,23 @@
 <app-default-page-layout title="Detalhes da apólice">
+  @if (insurance(); as i) {
+    <app-detail-actions
+      pageActions
+      menu
+      label="Ações da apólice"
+      [heading]="i.insurer"
+      [subtitle]="vehicleLine()"
+      [editRouterLink]="editLink()"
+      [deleteDisabled]="actionBusy()"
+      (delete)="askAction('delete')"
+    >
+      @if (canModify()) {
+        <button type="button" dataListMenuItem (click)="askAction('cancel')">
+          <app-icon name="close-circle" [size]="24" />
+          Cancelar apólice
+        </button>
+      }
+    </app-detail-actions>
+  }
   @if (loading()) {
     <div class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm">
       Carregando…
@@ -103,7 +122,7 @@
         (changed)="onInstallmentsChanged($event)"
       />
 
-      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-end gap-3">
+      <div class="flex next:hidden flex-col lg:flex-row lg:items-center lg:justify-end gap-3">
         @if (canModify()) {
           <button
             type="button"

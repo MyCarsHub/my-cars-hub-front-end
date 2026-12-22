@@ -1,4 +1,26 @@
 <app-default-page-layout title="Detalhes da manutenção">
+  @if (item(); as m) {
+    <app-detail-actions
+      pageActions
+      menu
+      label="Ações da manutenção"
+      [heading]="m.description"
+      [subtitle]="vehicleLine()"
+      [editRouterLink]="['/manutencoes', m.id, 'editar']"
+      (delete)="askDelete()"
+    >
+      @if (canTransition()) {
+        <button type="button" dataListMenuItem (click)="askConclude()">
+          <app-icon name="check" [size]="24" />
+          Concluir
+        </button>
+        <button type="button" dataListMenuItem (click)="askCancel()">
+          <app-icon name="close-circle" [size]="24" />
+          Cancelar manutenção
+        </button>
+      }
+    </app-detail-actions>
+  }
   @if (loading()) {
     <div class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm">
       Carregando…
@@ -13,7 +35,7 @@
   } @else if (item(); as m) {
     <div class="space-y-4 sm:space-y-6">
       <!-- Desktop actions (top-right) -->
-      <div class="hidden lg:flex justify-end gap-3">
+      <div class="hidden lg:flex next:hidden justify-end gap-3">
         @if (canTransition()) {
           <button
             type="button"
@@ -215,7 +237,7 @@
       <app-maintenance-documents-card [maintenanceId]="m.id" />
 
       <!-- Mobile actions (bottom) -->
-      <div class="lg:hidden flex flex-col gap-3 w-full">
+      <div class="lg:hidden next:hidden flex flex-col gap-3 w-full">
         @if (canTransition()) {
           <button
             type="button"

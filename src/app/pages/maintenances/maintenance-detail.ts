@@ -15,6 +15,9 @@ import { DefaultPageLayout } from '../../components/layout/default-page-layout/d
 import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { DetailActions } from '../../components/core/detail-actions/detail-actions';
+import { Icon } from '../../components/core/icon/icon';
+import { DataListMenuItem } from '../../components/lists/data-list/data-list-menu-item';
+import { vehicleLine } from '../../utils/display-format';
 import {
   VehicleSummary,
   VehicleSummaryChip,
@@ -55,6 +58,8 @@ const TRANSITIONABLE: readonly MaintenanceStatus[] = ['SCHEDULED', 'IN_PROGRESS'
     ConfirmDialog,
     ConcludeMaintenanceDialog,
     DetailActions,
+    DataListMenuItem,
+    Icon,
     VehicleSummaryChip,
     AlertBanner,
     MaintenanceDocumentsCard,
@@ -72,6 +77,8 @@ export class MaintenanceDetail implements OnInit {
 
   protected readonly item = signal<Maintenance | null>(null);
   protected readonly vehicle = signal<VehicleSummary | null>(null);
+  /** O carro, embaixo do título do menu de ações. */
+  protected readonly vehicleLine = computed(() => vehicleLine(this.vehicle()));
   protected readonly loading = signal(false);
   /** Load failure — replaces the page body. */
   protected readonly error = signal<string | null>(null);

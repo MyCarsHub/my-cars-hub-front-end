@@ -155,6 +155,16 @@ export function formatPlate(
   return p || (options.empty ?? '—');
 }
 
+/** "TST-0A10, Chevrolet Onix": the car in one line. `null` while it has not loaded. */
+export function vehicleLine(
+  vehicle: { plate: string; brand: string; model: string } | null | undefined,
+): string | null {
+  if (!vehicle) return null;
+  return [formatPlate(vehicle.plate), formatVehicleLabel(vehicle.brand, vehicle.model)]
+    .filter(Boolean)
+    .join(', ');
+}
+
 /** CEP "00000-000" quando tem 8 dígitos; senão, devolve o que veio. Display-only. */
 export function formatCep(cep: string | null | undefined): string {
   const raw = cep ?? '';

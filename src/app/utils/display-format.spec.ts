@@ -5,6 +5,7 @@ import {
   formatPersonName,
   formatPlate,
   formatVehicleLabel,
+  vehicleLine,
 } from './display-format';
 
 describe('formatPersonName (FEAT-0556)', () => {
@@ -180,5 +181,14 @@ describe('formatCep', () => {
   it('returns the input when it is not 8 digits, and empty for null', () => {
     expect(formatCep('1234')).toBe('1234');
     expect(formatCep(null)).toBe('');
+  });
+});
+
+describe('vehicleLine', () => {
+  it('puts the plate and the car in one line, and is null before it loads', () => {
+    expect(vehicleLine({ plate: 'TST0A10', brand: 'CHEVROLET', model: 'ONIX' })).toBe(
+      'TST-0A10, Chevrolet Onix',
+    );
+    expect(vehicleLine(null)).toBeNull();
   });
 });

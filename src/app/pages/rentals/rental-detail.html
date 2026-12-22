@@ -2,6 +2,13 @@
   title="Detalhes do aluguel"
   [description]="pageDescription"
 >
+  @if (!isDriver && rental(); as r) {
+    <app-detail-actions pageActions menu label="Ações do aluguel"
+      [heading]="driverNameSig() | personName" [subtitle]="vehiclePlate() + ', ' + vehicleLabel()"
+      [editRouterLink]="['/alugueis', r.id, 'editar']" [deleteDisabled]="editSession()"
+      deleteDisabledReason="No modo edição, use Excluir aluguel no bloco de ações do administrador."
+      (delete)="askDelete()" />
+  }
   @if (loading() && !rental()) {
     <div class="space-y-3">
       <div class="h-24 rounded-xl bg-placeholder-fill animate-pulse"></div>
@@ -90,9 +97,7 @@
           </span>
         </div>
       }
-      <!-- Desktop actions (top-right). O motorista só consulta: o backend recusa editar/excluir. -->
-      @if (!isDriver) {
-      <div class="hidden lg:flex justify-end">
+      <ng-template #todayActions>
         <app-detail-actions
           [editRouterLink]="['/alugueis', r.id, 'editar']"
           [deleteDisabled]="editSession()"
@@ -104,6 +109,11 @@
             No modo edição, use "Excluir aluguel" no bloco de ações do administrador.
           </p>
         }
+      </ng-template>
+      <!-- Desktop actions (top-right). O motorista só consulta: o backend recusa editar/excluir. -->
+      @if (!isDriver) {
+      <div class="hidden lg:flex next:hidden justify-end">
+        <ng-container [ngTemplateOutlet]="todayActions" />
       </div>
       }
 
@@ -972,18 +982,8 @@
 
       <!-- Mobile actions (bottom) -->
       @if (!isDriver) {
-      <div class="lg:hidden">
-        <app-detail-actions
-          [editRouterLink]="['/alugueis', r.id, 'editar']"
-          [deleteDisabled]="editSession()"
-          deleteDisabledReason="No modo edição, use Excluir aluguel no bloco de ações do administrador."
-          (delete)="askDelete()"
-        />
-        @if (editSession()) {
-          <p class="mt-2 text-base text-fg-soft" data-testid="owner-delete-disabled-reason">
-            No modo edição, use "Excluir aluguel" no bloco de ações do administrador.
-          </p>
-        }
+      <div class="lg:hidden next:hidden">
+        <ng-container [ngTemplateOutlet]="todayActions" />
       </div>
       }
     </div>
