@@ -2,7 +2,7 @@
   title="Detalhes do motorista"
   description="Informações completas do motorista cadastrado."
 >
-  @if (driver(); as d) {
+  @if (!loading() && !error() && driver(); as d) {
     <app-detail-actions pageActions menu label="Ações do motorista" [heading]="d.name | personName"
       [subtitle]="statusInfo().label" [editRouterLink]="['/motoristas', d.id, 'editar']" (delete)="askDelete()">
       <a dataListMenuItem routerLink="/alugueis/novo" [queryParams]="{ driverId: d.id }">

@@ -55,6 +55,8 @@ import {
   todayAsInputDate,
 } from './vehicle-sale-copy';
 import { formatPlate } from '../../utils/display-format';
+import { PlatePipe } from '../../pipes/plate.pipe';
+import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-next-step';
 
@@ -66,6 +68,8 @@ import { VehicleDetailSkeleton } from './components/vehicle-detail-skeleton/vehi
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     PersonNamePipe,
+    PlatePipe,
+    VehicleLabelPipe,
     RouterLink,
     DefaultPageLayout,
     ConfirmDialog,

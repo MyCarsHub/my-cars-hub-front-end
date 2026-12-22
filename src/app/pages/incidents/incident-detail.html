@@ -2,7 +2,7 @@
   title="Sinistro"
   description="Situação do veículo, processo de seguro, custos e anexos."
 >
-  @if (incident(); as i) {
+  @if (!loading() && !error() && incident(); as i) {
     <app-detail-actions
       pageActions
       menu

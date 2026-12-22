@@ -191,4 +191,9 @@ describe('vehicleLine', () => {
     );
     expect(vehicleLine(null)).toBeNull();
   });
+
+  it('never shows a loose dash for a missing plate', () => {
+    expect(vehicleLine({ plate: '', brand: 'CHEVROLET', model: 'ONIX' })).toBe('Chevrolet Onix');
+    expect(vehicleLine({ plate: '', brand: '', model: '' })).toBeNull();
+  });
 });

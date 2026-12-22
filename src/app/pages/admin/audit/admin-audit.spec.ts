@@ -275,7 +275,9 @@ describe('AdminAudit', () => {
     const text: string = fixture.nativeElement.textContent;
     expect(text).toContain('Mídia da novidade trocada');
     expect(text).toContain('Novidade');
-    expect(text).toContain('Criação de widget gadget');
+    expect(text).toContain('Criação');
+    expect(text).toContain('Outro registro');
+    expect(text).not.toMatch(/widget|gadget/i);
     expect(text).not.toMatch(/[A-Z]+_[A-Z]+/);
   });
 

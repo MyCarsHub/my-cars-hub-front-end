@@ -53,6 +53,8 @@ class Host {
     <app-vehicle-actions-menu
       variant="sheet"
       vehicleId="veh-1"
+      heading="Chevrolet Onix"
+      subtitle="TST-0A10"
       status="AVAILABLE"
       [hasPhoto]="true"
       (sell)="events.push('sell')"
@@ -251,6 +253,8 @@ describe('VehicleActionsMenu', () => {
     const labels = [...root.querySelectorAll('[aria-modal] [role="menu"] [role="menuitem"]')].map(
       (el) => el.querySelector('span')?.textContent?.trim(),
     );
+    expect(root.querySelector('[aria-modal] h2')!.textContent).toBe('Chevrolet Onix');
+    expect(root.querySelector('[aria-modal] header p')!.textContent).toBe('TST-0A10');
     expect(labels[0]).toBe('Editar');
     expect(labels.at(-1)).toBe('Excluir');
     root.querySelector<HTMLButtonElement>('[data-menu="sell"]')!.click();

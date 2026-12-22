@@ -92,7 +92,13 @@ const ITEM =
         </app-bottom-sheet>
       }
     } @else {
-      <app-actions-menu label="Ações do veículo" [menuWidth]="288" [pop]="true">
+      <app-actions-menu
+        label="Ações do veículo"
+        [heading]="heading()"
+        [subtitle]="subtitle()"
+        [menuWidth]="288"
+        [pop]="true"
+      >
         <ng-container [ngTemplateOutlet]="items" />
       </app-actions-menu>
     }
@@ -229,6 +235,9 @@ export class VehicleActionsMenu {
   readonly vehicleId = input.required<string>();
   readonly status = input.required<VehicleStatus>();
   readonly sold = input(false);
+  /** O carro, no topo da folha do visual novo. */
+  readonly heading = input<string | null>(null);
+  readonly subtitle = input<string | null>(null);
   /** Motivo único do veículo vendido; nulo fora dele. */
   readonly lockReason = input<string | null>(null);
   /** O carro tem foto para trocar (anexo ou vistoria). Sem foto, o herói mostra o upload. */

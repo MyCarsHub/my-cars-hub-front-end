@@ -129,7 +129,8 @@ const PAGES: readonly PageCase[] = [
     data: 'rental',
     record: { id: '1', vehicleId: 'v', driverId: 'd', status: 'ACTIVE', charges: [] },
     menu: ['Editar', 'Excluir'],
-    title: '—',
+    // Os nomes ainda não chegaram: o rótulo, nunca um traço solto.
+    title: 'Ações do aluguel',
     editHref: '/alugueis/1/editar',
   },
   {
@@ -230,6 +231,15 @@ const PAGES: readonly PageCase[] = [
   },
 ];
 
+/** As páginas que trocam o conteúdo por esqueleto ou erro mantendo o registro antigo no sinal. */
+const RELOADS: readonly Type<unknown>[] = [
+  InsuranceDetail,
+  DriverDetail,
+  MaintenanceDetail,
+  ExpenseDetail,
+  IncidentDetail,
+];
+
 describe('as ações de cada detalhe', () => {
   function render(spec: PageCase, on: boolean) {
     TestBed.configureTestingModule({
@@ -269,9 +279,39 @@ describe('as ações de cada detalhe', () => {
     expect(edit?.getAttribute('href') ?? null).toBe(spec.editHref);
     // Uma vez só: os blocos de hoje não desenham o Editar nem o Excluir.
     expect(root.querySelectorAll('[aria-label="Excluir"]')).toHaveLength(0);
+    expect(said(root.querySelector('[aria-modal] header'))).not.toContain('—');
     // O menu está no cabeçalho do layout, na linha do título.
     expect(root.querySelector('app-default-page-layout header [data-page-menu]')).not.toBeNull();
   });
+
+  it('aluguel: com os nomes carregados, a folha diz de quem é e qual o carro', () => {
+    const { fixture, root } = render(PAGES[0], true);
+    const page = fixture.componentInstance as Record<string, { set(value: unknown): void }>;
+    page['driverNameSig'].set('BEATRIZ MODELO');
+    page['vehiclePlate'].set('TST-1B11');
+    page['vehicleLabel'].set('Hyundai HB20');
+    fixture.detectChanges();
+    openMenu(fixture);
+    expect(said(root.querySelector('[aria-modal] h2'))).toBe('Beatriz Modelo');
+    expect(said(root.querySelector('[aria-modal] header p'))).toBe('TST-1B11, Hyundai HB20');
+  });
+
+  it.each(PAGES.filter((p) => RELOADS.includes(p.page)))(
+    '$name: enquanto recarrega, ou com erro, não oferece ações do registro antigo',
+    (spec) => {
+      const { fixture, root } = render(spec, true);
+      const page = fixture.componentInstance as Record<string, { set(value: unknown): void }>;
+      const menu = () => root.querySelector('[data-page-menu]');
+      expect(menu()).not.toBeNull();
+      page['loading'].set(true);
+      fixture.detectChanges();
+      expect(menu()).toBeNull();
+      page['loading'].set(false);
+      page['error'].set('Não carregou');
+      fixture.detectChanges();
+      expect(menu()).toBeNull();
+    },
+  );
 
   it.each(PAGES)('$name: sem a chave, os botões de hoje e nenhum menu novo', (spec) => {
     const { root } = render(spec, false);

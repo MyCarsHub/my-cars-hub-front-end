@@ -16,6 +16,19 @@ describe('audit-labels', () => {
     }
   });
 
+  it.each([
+    'COMPANY_CONTACT_LOGGED', 'COMPANY_ASAAS_ENVIRONMENT_SWITCHED', 'COMPANY_VEHICLE_BONUS_GRANTED',
+    'COMPANY_VEHICLE_BONUS_CHANGED', 'COMPANY_VEHICLE_BONUS_REMOVED', 'PARTNER_CREATED',
+    'PARTNER_PLAN_CHANGED', 'PARTNER_REMOVED', 'SUBSCRIPTION_STRIPE_RELINKED',
+    'SERVICE_INVOICE_ISSUE_DATA_REVEALED', 'SERVICE_INVOICE_SAVED', 'SERVICE_INVOICE_SENT',
+    'SERVICE_INVOICE_PDF_REPLACED', 'SERVICE_INVOICE_CANCELLED', 'PLATFORM_COST_SCHEDULE_CREATED',
+    'PLATFORM_COST_SCHEDULE_UPDATED', 'PLATFORM_COST_SCHEDULE_CHANGED', 'PLATFORM_COST_SCHEDULE_ENDED',
+    'PROVIDER_BALANCE_TOPUP', 'PROVIDER_BALANCE_THRESHOLD_SET', 'FINE_LOOKUP_PRICING_CHANGED',
+    'STRIPE_HISTORY_SYNCED', 'EXTRA_CHARGE_RESOLVED',
+  ])('%s, do enum do backend, tem rótulo próprio', (code) => {
+    expect(AUDIT_ACTIONS[code]).toBeDefined();
+  });
+
   it('usa só os quatro tons da Auditoria', () => {
     const tones = new Set(Object.values(AUDIT_ACTIONS).map((m) => m.tone));
     for (const tone of tones) expect(['green', 'red', 'amber', 'neutral']).toContain(tone);
@@ -46,8 +59,11 @@ describe('audit-labels', () => {
     expect(auditActionLabel(code)).toBe(label);
   });
 
-  it('sem verbo conhecido ainda é legível e nunca vazio', () => {
-    expect(auditActionLabel('FOO_BAR_ZAPPED')).toBe('Foo bar zapped');
+  it('código desconhecido nunca mostra inglês, e nunca fica vazio', () => {
+    expect(auditActionLabel('FOO_BAR_ZAPPED')).toBe('Ação registrada');
+    expect(auditActionLabel('WIDGET_CREATED')).toBe('Criação');
+    expect(auditActionLabel('VEHICLE_WIDGET_CREATED')).toBe('Criação');
+    expect(auditTargetLabel('WIDGET')).toBe('Outro registro');
     expect(auditActionTone('FOO_BAR_ZAPPED')).toBe('neutral');
     expect(auditActionLabel('')).toBe('Ação sem nome');
     expect(auditActionLabel(null)).toBe('Ação sem nome');

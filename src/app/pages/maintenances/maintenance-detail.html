@@ -1,5 +1,5 @@
 <app-default-page-layout title="Detalhes da manutenção">
-  @if (item(); as m) {
+  @if (!loading() && !error() && item(); as m) {
     <app-detail-actions
       pageActions
       menu

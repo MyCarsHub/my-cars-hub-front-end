@@ -4,7 +4,7 @@
 >
   @if (!isDriver && rental(); as r) {
     <app-detail-actions pageActions menu label="Ações do aluguel"
-      [heading]="driverNameSig() | personName" [subtitle]="vehiclePlate() + ', ' + vehicleLabel()"
+      [heading]="driverNameSig() === '—' ? null : (driverNameSig() | personName)" [subtitle]="vehicleLabel() && vehiclePlate() !== '—' ? vehiclePlate() + ', ' + vehicleLabel() : null"
       [editRouterLink]="['/alugueis', r.id, 'editar']" [deleteDisabled]="editSession()"
       deleteDisabledReason="No modo edição, use Excluir aluguel no bloco de ações do administrador."
       (delete)="askDelete()" />

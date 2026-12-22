@@ -1,5 +1,5 @@
 <app-default-page-layout title="Detalhes da apólice">
-  @if (insurance(); as i) {
+  @if (!loading() && !error() && insurance(); as i) {
     <app-detail-actions
       pageActions
       menu

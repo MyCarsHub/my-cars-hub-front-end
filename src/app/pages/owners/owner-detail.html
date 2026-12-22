@@ -133,11 +133,9 @@
         />
       </div>
       <!-- No visual novo o motivo fica embaixo do Excluir, dentro do menu. -->
-      <div class="contents next:hidden">
-      @if (deleteReason(); as reason) {
+      @if (!uiNext() && deleteReason(); as reason) {
         <p class="text-[13px] text-fg-subtle lg:text-right">{{ reason }}</p>
       }
-      </div>
     </div>
   }
 </app-default-page-layout>
