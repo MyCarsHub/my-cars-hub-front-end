@@ -14,7 +14,11 @@ describe('PillTabs no visual novo', () => {
       ariaLabel: 'Situação',
     });
     const el = fixture.nativeElement as HTMLElement;
-    return { fixture, el, pills: Array.from(el.querySelectorAll<HTMLButtonElement>('[role="radio"]')) };
+    return {
+      fixture,
+      el,
+      pills: Array.from(el.querySelectorAll<HTMLButtonElement>('[role="radio"]')),
+    };
   };
 
   it('é o grupo de chips em fileira: um radiogroup só, sem o polegar laranja', () => {

@@ -25,8 +25,9 @@ import type { DataListRowView } from './data-list-column';
         </div>
       }
       <div class="min-w-0 grow">
-        <div class="flex items-start justify-between gap-3">
-          <div class="min-w-0 text-base font-semibold text-fg">
+        <!-- The title keeps half of the line: a value longer than the other half goes below it. -->
+        <div class="flex flex-wrap items-start justify-between gap-x-3">
+          <div class="min-w-0 flex-1 basis-1/2 text-base font-semibold text-fg">
             <ng-container
               [ngTemplateOutlet]="cell()"
               [ngTemplateOutletContext]="{ $implicit: view().title, row: view().row }"
@@ -35,7 +36,7 @@ import type { DataListRowView } from './data-list-column';
           @for (c of view().end; track c.column.key) {
             <div
               data-card-end
-              class="shrink-0 text-base font-semibold text-fg tabular-nums whitespace-nowrap"
+              class="max-w-full text-base font-semibold text-fg tabular-nums whitespace-nowrap"
             >
               <span class="sr-only">{{ c.column.header }}: </span>
               <ng-container

@@ -25,25 +25,43 @@ class Base {
 
 @Component({
   imports: [FilterChipGroup],
-  template: `<app-filter-chip-group [options]="options" [value]="value()" (selectionChange)="pick($event)" />`,
+  template: `<app-filter-chip-group
+    [options]="options"
+    [value]="value()"
+    (selectionChange)="pick($event)"
+  />`,
 })
 class Chips extends Base {}
 
 @Component({
   imports: [PillTabs],
-  template: `<app-pill-tabs ariaLabel="x" [options]="options" [value]="value()" (selected)="pick($event)" />`,
+  template: `<app-pill-tabs
+    ariaLabel="x"
+    [options]="options"
+    [value]="value()"
+    (selected)="pick($event)"
+  />`,
 })
 class Pills extends Base {}
 
 @Component({
   imports: [SegmentedToggle],
-  template: `<app-segmented-toggle [options]="options" [value]="value()" (selectionChange)="pick($event)" />`,
+  template: `<app-segmented-toggle
+    [options]="options"
+    [value]="value()"
+    (selectionChange)="pick($event)"
+  />`,
 })
 class Toggle extends Base {}
 
 @Component({
   imports: [SegmentedTabs],
-  template: `<app-segmented-tabs ariaLabel="x" [options]="options" [value]="value()" (selected)="pick($event)" />`,
+  template: `<app-segmented-tabs
+    ariaLabel="x"
+    [options]="options"
+    [value]="value()"
+    (selected)="pick($event)"
+  />`,
 })
 class Tabs extends Base {}
 

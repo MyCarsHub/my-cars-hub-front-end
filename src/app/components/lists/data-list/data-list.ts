@@ -306,10 +306,12 @@ const NEXT_EXPORT =
 
     <ng-template #pictured let-c let-row="row">
       <div class="flex items-center gap-3">
-        <ng-container
-          [ngTemplateOutlet]="picture() ?? null"
-          [ngTemplateOutletContext]="{ $implicit: row }"
-        />
+        <div class="shrink-0">
+          <ng-container
+            [ngTemplateOutlet]="picture() ?? null"
+            [ngTemplateOutletContext]="{ $implicit: row }"
+          />
+        </div>
         <div class="min-w-0">
           <ng-container
             [ngTemplateOutlet]="cellTpl"

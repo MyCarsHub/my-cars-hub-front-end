@@ -19,7 +19,12 @@ const boxes: Record<string, (el: HTMLElement) => number> = {
     <div data-row role="radiogroup">
       <span [appSelectionMarker]="value()" [among]="options()"></span>
       @for (option of options(); track option; let i = $index) {
-        <button type="button" role="radio" [attr.data-at]="i" [attr.aria-checked]="option === value()">
+        <button
+          type="button"
+          role="radio"
+          [attr.data-at]="i"
+          [attr.aria-checked]="option === value()"
+        >
           {{ option }}
         </button>
       }

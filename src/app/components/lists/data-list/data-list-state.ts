@@ -45,7 +45,9 @@ export type DataListStateKind = 'empty' | 'no-match' | 'error';
         </svg>
       }
     </div>
-    <p data-empty-text class="text-sm text-fg-subtle next:text-base next:text-fg-body">{{ text() }}</p>
+    <p data-empty-text class="text-sm text-fg-subtle next:text-base next:text-fg-body">
+      {{ text() }}
+    </p>
     @if (wayOut(); as label) {
       <button type="button" appButton="neutral" data-list-way-out (click)="solve.emit()">
         {{ label }}

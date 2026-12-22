@@ -68,8 +68,11 @@ const BADGE_BASE = 'text-[10.5px] font-bold px-2 py-0.5 rounded-full tracking-[0
 const BADGE_ACTIVE = 'bg-black/25';
 const BADGE_INACTIVE = 'bg-success-800';
 
-/** Visual novo: `rounded-full!` vence o canto que o CSS de três telas dá ao trilho. */
-const NEXT_CONTAINER = `relative max-w-full rounded-full! ${CHOICE_SCROLL}`;
+/**
+ * Visual novo: o canto vence o que o CSS de três telas dá ao trilho, e o fundo é o dos outros
+ * seletores (`CHOICE_FILL`), porque o `bg-surface-sunken` das telas some no cartão escuro.
+ */
+const NEXT_CONTAINER = `relative max-w-full rounded-full! bg-fg/[0.07]! ${CHOICE_SCROLL}`;
 /** Um verde só nos dois estados: o par da escolha (branco ou preto) não deixa um fundo translúcido. */
 const NEXT_BADGE = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-success-800 text-white';
 
@@ -89,7 +92,7 @@ const NEXT_BADGE = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-success-80
  *
  * No visual novo a escolhida tem a MESMA cara dos outros seletores: os acentos por opção
  * (`activeBackground`, `activeShadow`, `activeClass`, `inactiveClass`, badge) deixam de valer.
- * Ficam o trilho (`containerClass`) e a medida do texto (`textClass`), que são da tela.
+ * Ficam a moldura e a largura do trilho (`containerClass`) e a medida do texto (`textClass`).
  */
 @Component({
   selector: 'app-segmented-toggle',

@@ -24,7 +24,12 @@ import { ListFilterSelect, ListPeriod, ListToolbar } from './list-toolbar';
         <button type="button" listPeriod data-period>Dezembro de 2026</button>
       }
       @if (selects()) {
-        <select listFilterSelect data-kind aria-label="Tipo" (change)="kind.set($any($event.target).value)">
+        <select
+          listFilterSelect
+          data-kind
+          aria-label="Tipo"
+          (change)="kind.set($any($event.target).value)"
+        >
           <option value="" [selected]="kind() === ''">Tipo: Todos</option>
           <option value="FINE" [selected]="kind() === 'FINE'">Tipo: Multa</option>
         </select>

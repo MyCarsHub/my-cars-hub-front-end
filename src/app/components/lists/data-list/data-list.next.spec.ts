@@ -21,8 +21,21 @@ const ROWS: Row[] = [
 const COLUMNS: DataListColumn<Row>[] = [
   { key: 'plate', header: 'Placa', value: (r) => r.plate, primary: true },
   { key: 'driver', header: 'Motorista', value: (r) => r.driver, card: 'line' },
-  { key: 'status', header: 'Situação', kind: 'status', value: (r) => r.status, tone: () => 'green' },
-  { key: 'cents', header: 'Valor', kind: 'money-cents', value: (r) => r.cents, end: true, card: 'end' },
+  {
+    key: 'status',
+    header: 'Situação',
+    kind: 'status',
+    value: (r) => r.status,
+    tone: () => 'green',
+  },
+  {
+    key: 'cents',
+    header: 'Valor',
+    kind: 'money-cents',
+    value: (r) => r.cents,
+    end: true,
+    card: 'end',
+  },
   { key: 'id', header: 'Código', value: (r) => r.id },
 ];
 
@@ -41,7 +54,9 @@ const COLUMNS: DataListColumn<Row>[] = [
       (retry)="retry()"
       (clearFilters)="clear()"
     >
-      <ng-template dataListLeading let-row><i data-picture>{{ $any(row).plate }}</i></ng-template>
+      <ng-template dataListLeading let-row
+        ><i data-picture>{{ $any(row).plate }}</i></ng-template
+      >
       <ng-template dataListActions><button role="menuitem">Editar</button></ng-template>
       <a dataListEmptyAction data-cta href="#">Criar cobrança</a>
     </app-data-list>
@@ -86,7 +101,9 @@ describe('DataList no visual novo', () => {
     }
     const table = el.querySelector('[data-table-wrap]')!;
     expect([...table.classList]).toEqual(expect.arrayContaining(['rounded-card', 'bg-surface']));
-    expect(el.querySelectorAll('[data-table] [data-picture]')).toHaveLength(2);
+    const pictures = [...el.querySelectorAll('[data-table] [data-picture]')];
+    expect(pictures).toHaveLength(2);
+    expect(pictures.every((p) => p.parentElement!.classList.contains('shrink-0'))).toBe(true);
   });
 
   it('carregando tem a forma da linha', () => {
@@ -120,7 +137,9 @@ describe.each([
       h.filtered.set(true);
     });
     expect(el.querySelector('[data-empty]')!.getAttribute('role')).toBe('status');
-    expect(el.querySelector('[data-empty-text]')!.textContent).toBe('Nada encontrado com esses filtros.');
+    expect(el.querySelector('[data-empty-text]')!.textContent).toBe(
+      'Nada encontrado com esses filtros.',
+    );
     expect(el.querySelector('[data-cta]')).toBeNull();
     el.querySelector<HTMLButtonElement>('[data-list-way-out]')!.click();
     expect(host.clear).toHaveBeenCalledOnce();

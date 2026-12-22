@@ -15,7 +15,11 @@ describe('SegmentedTabs no visual novo', () => {
       idPrefix: 'nota',
     });
     const el = fixture.nativeElement as HTMLElement;
-    return { fixture, el, tabs: Array.from(el.querySelectorAll<HTMLButtonElement>('[role="tab"]')) };
+    return {
+      fixture,
+      el,
+      tabs: Array.from(el.querySelectorAll<HTMLButtonElement>('[role="tab"]')),
+    };
   };
 
   it('continua uma lista de abas ligada aos painéis, com a escolhida igual à dos outros seletores', () => {
@@ -24,8 +28,12 @@ describe('SegmentedTabs no visual novo', () => {
     expect(tabs[1].id).toBe('nota-tab-b');
     expect(tabs[1].getAttribute('aria-controls')).toBe('nota-panel-b');
     expect(el.querySelectorAll('[data-thumb]')).toHaveLength(1);
-    expect([...tabs[0].classList]).toEqual(expect.arrayContaining(['text-white', 'dark:text-black']));
-    expect(tabs[1].querySelector('app-count-badge')!.getAttribute('aria-label')).toBe('7 pendências');
+    expect([...tabs[0].classList]).toEqual(
+      expect.arrayContaining(['text-white', 'dark:text-black']),
+    );
+    expect(tabs[1].querySelector('app-count-badge')!.getAttribute('aria-label')).toBe(
+      '7 pendências',
+    );
   });
 
   it('partes iguais, e a fileira rola dentro dela quando não cabem', () => {

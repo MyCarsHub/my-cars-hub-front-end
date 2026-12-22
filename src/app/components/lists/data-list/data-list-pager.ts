@@ -38,15 +38,24 @@ const NEXT_BUTTON =
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { 'data-pager': '', 'aria-label': 'Paginação', '[class]': 'next() ? nextNav : nav' },
   template: `
-    <p
-      data-pager-text
-      class="text-xs text-fg-subtle tabular-nums next:text-sm"
-    >{{ text() }}</p>
+    <p data-pager-text class="text-xs text-fg-subtle tabular-nums next:text-sm">{{ text() }}</p>
     <div class="flex gap-2 justify-end next:gap-0">
-      <button type="button" data-page-prev [class]="button()" [disabled]="!canPrev()" (click)="goTo(-1)">
+      <button
+        type="button"
+        data-page-prev
+        [class]="button()"
+        [disabled]="!canPrev()"
+        (click)="goTo(-1)"
+      >
         Anterior
       </button>
-      <button type="button" data-page-next [class]="button()" [disabled]="!canNext()" (click)="goTo(1)">
+      <button
+        type="button"
+        data-page-next
+        [class]="button()"
+        [disabled]="!canNext()"
+        (click)="goTo(1)"
+      >
         Próxima
       </button>
     </div>

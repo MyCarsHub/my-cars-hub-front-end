@@ -65,16 +65,16 @@ const NEXT_TRACK = `relative flex p-1 rounded-full ${CHOICE_FILL} ${CHOICE_SCROL
       @if (next()) {
         <span [appSelectionMarker]="value()" [among]="options()"></span>
       } @else {
-      <span
-        data-thumb
-        aria-hidden="true"
-        class="absolute top-[3px] bottom-[3px] left-[3px] rounded-[9px] bg-surface
+        <span
+          data-thumb
+          aria-hidden="true"
+          class="absolute top-[3px] bottom-[3px] left-[3px] rounded-[9px] bg-surface
                dark:bg-transparent shadow-[0_1px_2px_rgb(0_0_0/0.1)] dark:shadow-none
                transition-transform duration-[280ms] ease-[cubic-bezier(0.32,0.72,0,1)]
                motion-reduce:transition-none"
-        [style.width]="thumbWidth()"
-        [style.transform]="thumbTransform()"
-      ></span>
+          [style.width]="thumbWidth()"
+          [style.transform]="thumbTransform()"
+        ></span>
       }
       @for (option of options(); track option.value) {
         <button

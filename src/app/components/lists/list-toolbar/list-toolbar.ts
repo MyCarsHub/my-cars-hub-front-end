@@ -38,7 +38,7 @@ import { ListSearchField } from './list-search-field';
     class:
       'w-full sm:w-auto min-h-[44px] px-3 text-base border border-edge-field rounded-field ' +
       'bg-surface text-fg focus:outline-none focus:ring-2 focus:ring-primary-400 ' +
-      'next:w-full next:min-h-12',
+      'next:w-full next:min-h-12 next:pr-10 next:text-ellipsis',
   },
 })
 export class ListFilterSelect {
@@ -65,7 +65,7 @@ export class ListPeriod {
       'w-full text-base text-fg cursor-pointer focus:outline-none focus-visible:ring-2 ' +
       'focus-visible:ring-inset focus-visible:ring-primary-400 ' +
       (this.ui.on()
-        ? `min-h-12 px-5 rounded-full font-semibold ${CHOICE_FILL}`
+        ? `min-h-12 pl-5 pr-10 rounded-full font-semibold text-left text-ellipsis ${CHOICE_FILL}`
         : 'sm:w-auto min-h-[44px] px-3 rounded-xl border border-edge-field bg-surface'),
   );
 }

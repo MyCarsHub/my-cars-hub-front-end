@@ -24,7 +24,9 @@ describe('SegmentedToggle no visual novo', () => {
   it('a escolhida tem a cara dos outros seletores, sem o acento de cada opção', () => {
     const { el, items } = render();
     expect(el.querySelectorAll('[data-thumb]')).toHaveLength(1);
-    expect([...items[0].classList]).toEqual(expect.arrayContaining(['text-white', 'dark:text-black']));
+    expect([...items[0].classList]).toEqual(
+      expect.arrayContaining(['text-white', 'dark:text-black']),
+    );
     expect(items[0].style.background).toBe('');
     expect(items[0].style.boxShadow).toBe('');
     expect(items[0].classList).not.toContain('text-primary-500');
@@ -34,8 +36,15 @@ describe('SegmentedToggle no visual novo', () => {
   it('guarda o que é da tela: moldura do trilho e tamanho do texto; o canto é sempre de pílula', () => {
     const { group, items } = render();
     expect([...group.classList]).toEqual(
-      expect.arrayContaining(['w-full', 'border', 'border-edge-field', 'rounded-full!', 'max-w-full']),
+      expect.arrayContaining([
+        'w-full',
+        'border',
+        'border-edge-field',
+        'rounded-full!',
+        'max-w-full',
+      ]),
     );
+    expect(group.classList).toContain('bg-fg/[0.07]!');
     expect(items[0].className).toContain('text-base');
     expect(items[0].className).toContain('rounded-full!');
     expect(items[0].className).toContain('min-h-[44px]');
