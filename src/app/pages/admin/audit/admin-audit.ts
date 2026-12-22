@@ -115,18 +115,14 @@ export class AdminAudit implements OnInit {
   protected readonly detail = signal<AdminAuditLogItem | null>(null);
   private readonly sheet = viewChild(BottomSheet);
 
-  /** Ação ainda sem nome no mapa não vira opção própria: todas ficam juntas em "Outras ações". */
-  protected readonly actionOptions = computed<ActionOption[]>(() => {
-    const codes = this.auditService.actions();
-    const unnamed = codes.filter((code) => !AUDIT_ACTIONS[code]);
-    const named = codes
+  /** Ação ainda sem nome no mapa fica fora do filtro; os registros dela aparecem em "Todas". */
+  protected readonly actionOptions = computed<ActionOption[]>(() =>
+    this.auditService
+      .actions()
       .filter((code) => AUDIT_ACTIONS[code])
       .map((value) => ({ value, label: auditActionLabel(value) }))
-      .sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'));
-    return unnamed.length
-      ? [...named, { value: unnamed.join(','), label: 'Outras ações' }]
-      : named;
-  });
+      .sort((a, b) => a.label.localeCompare(b.label, 'pt-BR')),
+  );
 
   protected readonly totalPages = computed(() => {
     const t = this.total();

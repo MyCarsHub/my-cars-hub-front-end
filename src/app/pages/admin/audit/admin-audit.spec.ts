@@ -163,7 +163,7 @@ describe('AdminAudit', () => {
     expect(labels).toContain('Ação: Post publicado');
   });
 
-  it('junta as ações ainda sem nome numa opção só, que filtra por todas elas', () => {
+  it('deixa fora do filtro a ação ainda sem nome', () => {
     actions.set(['ZAPPED_ONE', 'BLOG_POST_PUBLISHED', 'ZAPPED_TWO', 'WIDGET_CREATED']);
     configure();
     const fixture = TestBed.createComponent(AdminAudit);
@@ -175,17 +175,7 @@ describe('AdminAudit', () => {
     expect(Array.from(select.options).map((o) => o.textContent?.trim())).toEqual([
       'Ação: Todas',
       'Ação: Post publicado',
-      'Ação: Outras ações',
     ]);
-
-    load.mockClear();
-    select.value = select.options[2].value;
-    select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-    expect(load).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'ZAPPED_ONE,ZAPPED_TWO,WIDGET_CREATED', page: 0 }),
-    );
-    expect(select.selectedIndex).toBe(2);
   });
 
   it('refaz a busca com o filtro de ação cru e volta para a primeira página', () => {
