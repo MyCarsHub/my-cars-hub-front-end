@@ -124,6 +124,13 @@ const SAME_IN_BOTH_LOOKS = [
   '--color-chip-neutral',
 ];
 
+/** O popup do visual novo: o cartão no claro, um degrau acima dele no escuro. */
+const POPUP: readonly (readonly [utility: string, token: string, light: string, dark: string])[] = [
+  ['bg-sheet', '--color-sheet', 'var(--color-white)', '#161618'],
+  ['bg-sheet-alert', '--color-sheet-alert', 'var(--color-white)', '#262629'],
+  ['ring-sheet-edge', '--color-sheet-edge', 'transparent', 'rgba(255, 255, 255, 0.12)'],
+];
+
 const isNext = (name: string) => name.startsWith('next:');
 
 /** Uma classe pesa um; cada estado aninhado, mais um. `:where`, como o do `dark:`, pesa zero. */
@@ -175,6 +182,7 @@ describe('visual novo na folha gerada', () => {
         ...WEAKEST_TO_STRONGEST,
         ...TWO_VALUES.map(([name]) => name),
         ...ONE_VALUE,
+        ...POPUP.map(([name]) => name),
         ...ALREADY_IN_USE.map(([name]) => name),
         ...TODAY_COLORS.map(([token]) => token.replace('--color-', 'bg-')),
         'inline-block',
@@ -215,7 +223,7 @@ describe('visual novo na folha gerada', () => {
     });
     expect(selectors.length).toBeGreaterThan(0);
     const loose = selectors.filter(
-      (s) => s !== SCOPE && !/^\.ui-next(:not\(\.dark\))?(\s|$)/.test(s),
+      (s) => s !== SCOPE && !/^\.ui-next(:not\(\.dark\)|\.dark)?(\s|$)/.test(s),
     );
     expect(loose).toEqual([]);
   });
@@ -242,7 +250,7 @@ describe('visual novo na folha gerada', () => {
     const changed = new Set<string>();
     const elsewhere = new Set<string>();
     sheet.walkRules((rule) => {
-      if (!rule.selectors.some((selector) => /^\.ui-next(:not\(\.dark\))?$/.test(selector))) return;
+      if (!rule.selectors.some((selector) => /^\.ui-next(:not\(\.dark\)|\.dark)?$/.test(selector))) return;
       rule.each((node) => {
         if (node.type === 'decl') (node.prop.startsWith('--') ? changed : elsewhere).add(node.prop);
       });
@@ -283,6 +291,12 @@ describe('visual novo na folha gerada', () => {
   it.each(ALREADY_IN_USE)('%s acompanha sozinha: lê %s, que muda sob .ui-next', (name, token) => {
     expect(utility(name).toString()).toContain(`var(${token})`);
     expect(declared(sheet, '.ui-next', token)).toBeDefined();
+  });
+
+  it.each(POPUP)('%s: branco no claro, a cor da prancha no escuro', (name, token, light, dark) => {
+    expect(utility(name).toString()).toContain(`var(${token}`);
+    expect(declared(sheet, ':root', token)).toBe(light);
+    expect(declared(sheet, '.ui-next.dark', token)).toBe(dark);
   });
 
   it('os tokens de um valor só viram utilitários, e nenhum nome atropela o inline-block', () => {

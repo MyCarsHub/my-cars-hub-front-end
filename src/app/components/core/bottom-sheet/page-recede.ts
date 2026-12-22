@@ -1,5 +1,6 @@
-/** Do computador para cima a página recua bem menos: o diálogo não a toca. */
-const WIDE = '(min-width: 64rem)';
+import { SHEET_CENTERED } from './sheet-look';
+
+/** Atrás de uma janela centrada a página recua bem menos: a janela não a toca. */
 const PHONE = { scale: 0.072, down: 11, radius: 46 };
 const DESKTOP = { scale: 0.022, down: 4, radius: 20 };
 /** Abaixo disto ninguém vê: a página volta a ficar sem estilo nenhum. */
@@ -23,7 +24,7 @@ export class PageRecede {
     }
     const frame = (this.frame ??= this.take());
     if (!frame) return;
-    const wide = this.document.defaultView?.matchMedia?.(WIDE).matches ?? false;
+    const wide = this.document.defaultView?.matchMedia?.(SHEET_CENTERED).matches ?? false;
     const { scale, down, radius } = wide ? DESKTOP : PHONE;
     frame.style.transform = `translate3d(0, ${down * amount}px, 0) scale(${1 - scale * amount})`;
     frame.style.borderRadius = `${radius * amount}px`;

@@ -1,8 +1,6 @@
 import { Spring, SpringMove } from '../../../utils/spring';
 import { followFinger } from './sheet-drag';
-
-/** Daqui para cima a folha é um diálogo centrado (o `lg` do Tailwind). */
-const CENTERED = '(min-width: 64rem)';
+import { SHEET_CENTERED } from './sheet-look';
 
 const SHEET_IN: SpringMove = { response: 0.46, damping: 0.86 };
 const SHEET_OUT: SpringMove = { response: 0.4, damping: 1 };
@@ -39,6 +37,8 @@ const LEAVE_LIMIT_MS = 700;
 export interface SheetMotionParts {
   readonly panel: HTMLElement;
   readonly veil: HTMLElement;
+  /** O alerta: cresce no centro também no celular, e o dedo não o arrasta. */
+  readonly alwaysCentered: boolean;
   /** Uma ação está em voo: o dedo sente o elástico, mas a folha não fecha. */
   locked(): boolean;
   /** O quanto da folha está na tela, de 0 a 1. */
@@ -64,9 +64,9 @@ export class SheetMotion {
   private readonly stopFollowing: () => void;
 
   constructor(private readonly parts: SheetMotionParts) {
-    this.wide = parts.panel.ownerDocument.defaultView?.matchMedia?.(CENTERED) ?? null;
+    this.wide = parts.panel.ownerDocument.defaultView?.matchMedia?.(SHEET_CENTERED) ?? null;
     this.stopFollowing = followFinger(parts.panel, {
-      enabled: () => !this.gone && !this.wide?.matches,
+      enabled: () => !this.gone && !this.isCentered,
       grab: () => this.grab(),
       pull: (distance) => this.pull(distance),
       release: (velocity) => this.release(velocity),
@@ -119,12 +119,16 @@ export class SheetMotion {
     this.stopFollowing();
   }
 
+  private get isCentered(): boolean {
+    return this.parts.alwaysCentered || (this.wide?.matches ?? false);
+  }
+
   private get travel(): number {
     return this.height + EXTRA_TRAVEL_PX;
   }
 
   private measure(): void {
-    this.centered = this.wide?.matches ?? false;
+    this.centered = this.isCentered;
     this.height = this.parts.panel.offsetHeight;
   }
 

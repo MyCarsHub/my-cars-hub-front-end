@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideUiNextOn } from '../../../services/ui-next.testing';
 import { ScrollLock } from '../overlay/scroll-lock.service';
 import { BottomSheet } from './bottom-sheet';
+import type { SheetShape } from './sheet-look';
 import { drag, dropTopLayer, stubMedia, stubSheetHeight, stubTopLayer } from './sheet.testing';
 
 const HEIGHT = 600;
@@ -24,6 +25,7 @@ const SETTLED_MS = 2000;
         subtitle="Explica o primeiro"
         [busy]="busy()"
         [comesBack]="refuses()"
+        [shape]="shape()"
         (closed)="close()"
       >
         <button type="button" id="a">a</button>
@@ -43,6 +45,7 @@ class Host {
   readonly second = signal(false);
   readonly busy = signal(false);
   readonly refuses = signal(false);
+  readonly shape = signal<SheetShape>('sheet');
   closed = 0;
   close(): void {
     this.closed++;
@@ -118,8 +121,8 @@ describe('BottomSheet no visual novo', () => {
     expect(Number($('[aria-hidden]').style.opacity)).toBeGreaterThan(0.5);
   });
 
-  it('do computador para cima cresce no centro, sem subir da borda', () => {
-    stubMedia('64rem');
+  it('do tablet para cima cresce no centro, sem subir da borda', () => {
+    stubMedia('48rem');
     show('first');
     expect(dialogs()[0].style.transform).toContain('scale(0.93)');
     expect(dialogs()[0].style.opacity).toBe('0');
@@ -294,8 +297,8 @@ describe('BottomSheet no visual novo', () => {
       expect(clicked).toHaveBeenCalledTimes(1);
     });
 
-    it('no computador o dedo não arrasta o diálogo', () => {
-      stubMedia('64rem');
+    it('do tablet para cima o dedo não arrasta o diálogo', () => {
+      stubMedia('48rem');
       open();
       drag(header(), [[100, 0], [160, 16], [300, 48]]);
       expect(dialogs()[0].style.transform).toBe('');
@@ -381,6 +384,18 @@ describe('BottomSheet no visual novo', () => {
       wait(SETTLED_MS);
       expect($('#frame').getAttribute('style') ?? '').toBe('');
       expect(document.body.style.backgroundColor).toBe('red');
+    });
+
+    it('o alerta cresce no centro também no celular, sem arrastar nem recuar a página', () => {
+      stubTopLayer();
+      host.shape.set('alert');
+      show('first');
+      expect(dialogs()[0].style.transform).toContain('scale(0.93)');
+
+      wait(SETTLED_MS);
+      expect($('#frame').style.transform).toBe('');
+      drag($('[data-sheet-handle]'), [[100, 0], [160, 16], [300, 48]]);
+      expect(dialogs()[0].style.transform).toBe('');
     });
 
     it('sem suporte, a página fica parada: recuar levaria a folha junto', () => {
