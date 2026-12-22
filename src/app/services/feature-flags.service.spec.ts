@@ -171,7 +171,7 @@ describe('AuthService grava `features` do /auth/me', () => {
   });
 });
 
-describe('CHARGES_FLEX acompanha logout e login na mesma aba (sem recarregar)', () => {
+describe('a chave acompanha logout e login na mesma aba (sem recarregar)', () => {
   let me: MeResponse;
 
   function meWith(features: string[] | null): MeResponse {
@@ -202,24 +202,27 @@ describe('CHARGES_FLEX acompanha logout e login na mesma aba (sem recarregar)', 
 
   afterEach(() => sessionStorage.clear());
 
-  it('liberado → logout → outra conta sem a chave → mesma conta de novo', () => {
+  it.each([
+    { feature: 'CHARGES_FLEX', on: (flags: FeatureFlagsService) => flags.chargesFlex() },
+    { feature: NEW_INTERFACE_FEATURE, on: (flags: FeatureFlagsService) => flags.newInterface() },
+  ])('$feature: liberado → logout → outra conta sem a chave → mesma conta de novo', ({ feature, on }) => {
     const auth = TestBed.inject(AuthService);
     const flags = TestBed.inject(FeatureFlagsService);
 
-    me = meWith(['CHARGES_FLEX']);
+    me = meWith([feature]);
     auth.hydrateSession().subscribe();
-    expect(flags.chargesFlex()).toBe(true);
+    expect(on(flags)).toBe(true);
 
     auth.logout();
-    expect(flags.chargesFlex()).toBe(false);
+    expect(on(flags)).toBe(false);
 
     me = meWith([]);
     auth.hydrateSession().subscribe();
-    expect(flags.chargesFlex()).toBe(false);
+    expect(on(flags)).toBe(false);
 
     auth.logout();
-    me = meWith(['CHARGES_FLEX']);
+    me = meWith([feature]);
     auth.hydrateSession().subscribe();
-    expect(flags.chargesFlex()).toBe(true);
+    expect(on(flags)).toBe(true);
   });
 });

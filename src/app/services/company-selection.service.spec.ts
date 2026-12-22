@@ -1,9 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CompanySelectionService } from './company-selection.service';
+import { featuresSessionVersion } from './features-session';
 import { SessionService } from './session.service';
 import { environment } from '../../environments/environment';
 
@@ -158,6 +159,35 @@ describe('CompanySelectionService', () => {
       expect(JSON.parse(store['userCompanies'])).toEqual([
         { companyId: 'c-1', companyName: 'Locadora A', role: 'OWNER' },
       ]);
+    });
+
+    it.each([
+      { left: 'saiu da conta', now: null },
+      { left: 'saiu e outra pessoa entrou', now: 'token-de-outra-pessoa' },
+    ])('$left com o /auth/me no ar: a resposta atrasada nao grava nada', ({ now }) => {
+      const reply = new Subject<unknown>();
+      httpGet.mockReturnValue(reply);
+      const emitted = vi.fn();
+      service.refreshCompaniesFromMe().subscribe(emitted);
+
+      const version = featuresSessionVersion();
+      store = now === null ? {} : { token: now, features: '[]' };
+      const session = { ...store };
+      reply.next({ companies, features: ['NEW_INTERFACE'] });
+      reply.complete();
+
+      expect(store).toEqual(session);
+      expect(featuresSessionVersion()).toBe(version);
+      expect(emitted).not.toHaveBeenCalled();
+    });
+
+    it('le o token na hora do pedido, nao na hora em que o fluxo foi montado', () => {
+      const refresh = service.refreshCompaniesFromMe();
+      store['token'] = 'token-da-empresa-b';
+      httpGet.mockReturnValue(of({ companies }));
+      const emitted = vi.fn();
+      refresh.subscribe(emitted);
+      expect(emitted).toHaveBeenCalledWith(companies);
     });
 
     it('nao sobrescreve a lista quando /auth/me vem sem companies', () => {

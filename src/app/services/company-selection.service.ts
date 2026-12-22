@@ -1,6 +1,6 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map, tap } from 'rxjs';
+import { Observable, defer, filter, map, tap } from 'rxjs';
 
 import { environment } from '../../environments/environment';
 import { SessionService } from './session.service';
@@ -116,7 +116,14 @@ export class CompanySelectionService {
    * Quem quer a lista nova pede a lista nova.
    */
   refreshCompaniesFromMe(): Observable<UserCompanies[]> {
-    return this.http.get<MeResponse>(`${environment.apiUrl}/auth/me`).pipe(
+    // A resposta é do token que a pediu. Se a sessão mudou no caminho (saiu, outra pessoa
+    // entrou, outra empresa), ela é de quem não está mais aqui: não grava nem emite nada.
+    return defer(() => {
+      const askedWith = this.session.getToken();
+      return this.http
+        .get<MeResponse>(`${environment.apiUrl}/auth/me`)
+        .pipe(filter(() => this.session.getToken() === askedWith));
+    }).pipe(
       // `features` é decidido pela empresa do TOKEN (a nova, depois da troca): regravado aqui
       // para as chaves de liberação gradual (COMPANY_ACHIEVEMENTS, CHARGES_FLEX) seguirem a
       // empresa ativa. Mesma regra do login: ausente/nulo = nada liberado.
