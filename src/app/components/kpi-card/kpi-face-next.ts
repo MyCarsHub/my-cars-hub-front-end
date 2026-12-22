@@ -101,7 +101,7 @@ const DELTA_TEXT: Record<KpiDelta['tone'], string> = {
 /** `surface-muted` is the colour of the card itself in the new light theme: the neutral chip needs a step. */
 const CHIPS: Record<KpiDelta['tone'], string> = {
   ...PLAIN_CHIP,
-  neutral: 'bg-surface-strong text-fg',
+  neutral: 'bg-chip-neutral text-fg',
 };
 
 /** Colour of the ring and of the blocks: the card's own ink, green on the white card. */
@@ -157,7 +157,7 @@ export function nextFace(s: KpiFaceState): KpiFace {
     label: `${size.label} ${compact || !plain ? paint.text : 'text-fg'}`,
     labelText: 'min-w-0 break-words',
     icon: s.ring ? 'hidden' : size.icon + (compact ? '' : paint.circle),
-    tag: size.tag + (paint.pill || 'bg-surface-strong text-fg'),
+    tag: size.tag + (paint.pill || 'bg-chip-neutral text-fg'),
     value:
       `${s.words ? size.words : size.value} ${paint.number || TONES[s.tone]}` +
       (compact && s.anchored && !s.valueTop ? ' mt-auto' : ''),

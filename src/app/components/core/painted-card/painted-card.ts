@@ -148,7 +148,7 @@ export class PaintedAction {
 
   protected readonly hostClass = computed(
     () =>
-      'press self-stretch sm:self-start min-h-11 px-5 rounded-button text-sm font-semibold ' +
+      'press self-stretch sm:self-start min-h-11 next:min-h-action px-5 rounded-button text-sm font-semibold ' +
       'inline-flex items-center justify-center gap-2 cursor-pointer no-underline ' +
       `focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${ACTION[this.tone()]}`,
   );
