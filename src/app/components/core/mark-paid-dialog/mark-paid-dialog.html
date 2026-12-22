@@ -1,8 +1,42 @@
+<ng-template #date>
+  <label
+    for="mark-paid-date"
+    class="block text-sm font-medium text-fg-soft mb-1.5"
+  >
+    Data do pagamento
+  </label>
+  <input
+    id="mark-paid-date"
+    type="date"
+    [value]="selectedDate()"
+    (input)="onDateInput($event)"
+    [attr.min]="effectiveMin() || null"
+    [attr.max]="effectiveMax() || null"
+    [disabled]="busy()"
+    class="w-full bg-surface-muted border border-edge-field rounded-field px-4 py-3 text-fg-body
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400
+           focus-visible:border-emerald-400 transition-colors disabled:opacity-60"
+  />
+</ng-template>
+
 @if (open()) {
+@if (next()) {
+  <app-bottom-sheet comesBack [title]="title()" [subtitle]="entityLabel() || null" [busy]="busy()" (closed)="onCancel()">
+    <app-sheet-amount class="mb-6" [cents]="amountCents()" />
+    <ng-container [ngTemplateOutlet]="date" />
+    <!-- O foco abre no Cancelar: o campo de data abriria o seletor do celular sem ninguém pedir. -->
+    <div sheetFooter class="flex flex-wrap-reverse gap-2">
+      <button appButton="neutral" type="button" class="min-w-fit grow basis-2/5" data-autofocus
+        [disabled]="busy()" (click)="onCancel()">Cancelar</button>
+      <button appButton="positive" type="button" class="min-w-fit grow basis-2/5" [disabled]="!selectedDate()"
+        [phase]="busy() ? 'busy' : 'idle'" (click)="onConfirm()">Marcar como paga</button>
+    </div>
+  </app-bottom-sheet>
+} @else {
   <div
     @backdrop
     class="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm"
-    (click)="onBackdrop()"
+    (click)="onCancel()"
     aria-hidden="true"
   ></div>
 
@@ -52,24 +86,7 @@
       </div>
 
       <div class="px-4 sm:px-6 pb-2">
-        <label
-          for="mark-paid-date"
-          class="block text-sm font-medium text-fg-soft mb-1.5"
-        >
-          Data do pagamento
-        </label>
-        <input
-          id="mark-paid-date"
-          type="date"
-          [value]="selectedDate()"
-          (input)="onDateInput($event)"
-          [attr.min]="effectiveMin() || null"
-          [attr.max]="effectiveMax() || null"
-          [disabled]="busy()"
-          class="w-full bg-surface-muted border border-edge-field rounded-xl px-4 py-3 text-fg-body
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400
-                 focus-visible:border-emerald-400 transition-colors disabled:opacity-60"
-        />
+        <ng-container [ngTemplateOutlet]="date" />
       </div>
 
       <div
@@ -99,4 +116,5 @@
       </div>
     </div>
   </div>
+}
 }
