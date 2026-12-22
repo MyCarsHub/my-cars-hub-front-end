@@ -93,7 +93,7 @@ export { formatKpiNumber, type KpiNumberFormat } from './kpi-number';
       @if (view(); as v) {
         <p [class]="face().value" [style.--kpi-fit]="fit().full" [style.--kpi-fit-sm]="fit().small" data-kpi-value>
           @if (figure(); as f) {
-            <app-kpi-figure [figure]="f" [text]="v.full" />
+            <app-kpi-figure [figure]="f" [final]="finalFigure()" [text]="v.full" />
           } @else if (v.compact !== null) {
             <span class="md:hidden">{{ v.compact }}</span>
             <span class="hidden md:inline">{{ v.full }}</span>
@@ -247,7 +247,7 @@ export class KpiCard {
       this.detail() !== null ||
       this.barShare() !== null,
     ring: this.ring() !== null,
-    words: splitFigure(this.finalText().full).words,
+    words: this.finalFigure().words,
   }));
   /** Every class of the card, from the look that is on. */
   protected readonly face = computed<KpiFace>(() =>
@@ -303,10 +303,11 @@ export class KpiCard {
     const full = this.formatter()(target);
     return { full, small: this.compactText(target) ?? full };
   });
+  protected readonly finalFigure = computed(() => splitFigure(this.finalText().full));
   protected readonly fit = computed<{ full: string; small: string | null }>(() => {
     const { full, small } = this.finalText();
     if (!this.next()) return { full: fitSize(full), small: fitSize(small) };
-    const figure = splitFigure(full);
+    const figure = this.finalFigure();
     const cap = this.size() === 'compact' || figure.words ? 'var(--text-figure-sm)' : 'var(--text-figure)';
     return { full: figureSize(figure, cap), small: null };
   });

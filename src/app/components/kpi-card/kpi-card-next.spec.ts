@@ -7,6 +7,7 @@ import { componentCss } from '../core/component-css.testing';
 import { KpiCard, KpiCardVariant } from './kpi-card';
 import { drawingOf } from './kpi-drawing';
 import { figureSize, fitSize, splitFigure } from './kpi-figure';
+import { KpiFigureText } from './kpi-figure-text';
 
 const el = (inputs: Record<string, unknown>): HTMLElement =>
   renderNext(KpiCard, { label: 'Faturado', ...inputs }).nativeElement as HTMLElement;
@@ -164,6 +165,38 @@ describe('KpiCard, visual novo: número', () => {
   ])('splitFigure(%s)', (text, sign, lead, main, tail, note) => {
     expect(splitFigure(text)).toEqual({ sign, lead, main, tail, note, words: false });
     expect(sign + lead + main + tail + note).toBe(text);
+  });
+
+  it.each([
+    ['HB20 Comfort 2022', true],
+    ['Onix 1.0', true],
+    ['HB20', false],
+    ['1,5k', false],
+    ['3h 20min', false],
+  ])('%s é texto que quebra: %s', (text, words) => {
+    expect(splitFigure(text).words).toBe(words);
+  });
+
+  it('durante a contagem cada parte já ocupa a largura do texto final, e a quebra não muda', () => {
+    const draw = (now: string, end: string): Element => {
+      const fixture = renderNext(KpiFigureText, {
+        figure: splitFigure(now),
+        final: splitFigure(end),
+        text: now,
+      });
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelector('[data-kpi-figure]')!;
+    };
+    const counting = draw('R$ 7,00', '-R$ 128.499,50');
+    const room = Array.from(counting.querySelectorAll('[data-kpi-room]'));
+    expect(room.map((n) => n.textContent)).toEqual(['-R$ ', '128.499,50']);
+    // O texto da vez não tem largura própria: maior ou menor que o final, não move a quebra.
+    expect(room.map((n) => n.previousElementSibling!.textContent)).toEqual(['R$ ', '7,00']);
+    for (const n of room) expect(n.previousElementSibling!.classList).toContain('w-0');
+    TestBed.resetTestingModule();
+    const done = draw('-R$ 128.499,50', '-R$ 128.499,50');
+    expect(done.querySelector('[data-kpi-room]')).toBeNull();
+    expect(done.textContent).toBe('-R$ 128.499,50');
   });
 
   describe('tamanho', () => {

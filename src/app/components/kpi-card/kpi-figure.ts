@@ -31,6 +31,8 @@ export interface KpiFigure {
 const MONEY = /^([≈~\s]*[-−])?(.*?R\$\s?)(\S+?)((?:,\d{2})?(?:\s+|(?=\/)|$))(.*)$/;
 /** "12 dias", "5 de 12": the count is the number, the words are its unit. */
 const COUNT = /^([≈~\s−-]*[\d.,]+%?)(\s+)(\S.*)$/;
+/** "HB20 Comfort 2022": a name with digits in it. "1,5k" and "3h 20min" start with the number. */
+const NAMED = /^\p{L}\S*\s/u;
 
 /** Pure: which part of `text` is the number and which is only its unit. The text never changes. */
 export function splitFigure(text: string): KpiFigure {
@@ -43,7 +45,8 @@ export function splitFigure(text: string): KpiFigure {
   if (count) {
     return { sign: '', lead: '', main: count[1], tail: count[2], note: count[3], words: false };
   }
-  const words = text.trim().length > 2 && !/\d/.test(text);
+  const plain = text.trim();
+  const words = plain.length > 2 && (!/\d/.test(plain) || NAMED.test(plain));
   return { sign: '', lead: '', main: text, tail: '', note: '', words };
 }
 
