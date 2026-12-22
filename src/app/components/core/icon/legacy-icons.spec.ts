@@ -104,7 +104,10 @@ describe('nearestIconSize', () => {
     [22, 24],
     [24, 24],
     [26, 28],
-    [40, 28],
+    [33, 28],
+    [34, 40],
+    [40, 40],
+    [64, 40],
   ])('%i becomes %i', (asked, size) => {
     expect(nearestIconSize(asked)).toBe(size);
   });

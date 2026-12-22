@@ -22,9 +22,9 @@ export type KpiGlyphName =
   | 'swap';
 
 /**
- * Ícone do rótulo do `app-kpi-card`, no mesmo traço e tamanho (14px, stroke 2) dos cartões de
- * Cupons. Vai no slot `[kpiIcon]`: `<app-kpi-glyph kpiIcon name="clock" />`. Decorativo — o
- * rótulo do cartão já diz o que é. No visual novo é o `app-icon` de 16 (ver `legacy-icons.ts`).
+ * Ícone do rótulo do `app-kpi-card`, no mesmo traço e tamanho dos cartões de Cupons. Vai no slot
+ * `[kpiIcon]`: `<app-kpi-glyph kpiIcon name="clock" />`. Decorativo — o rótulo do cartão já diz o
+ * que é. No visual novo é o `app-icon` (ver `legacy-icons.ts`).
  */
 @Component({
   selector: 'app-kpi-glyph',

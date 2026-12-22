@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
+import { renderNext } from '../../../services/ui-next.testing';
 import { ContractPaper } from './contract-paper';
 import { PaperParagraph } from './contract-paper.model';
 
@@ -20,6 +21,28 @@ describe('ContractPaper', () => {
     expect(host.textContent).toContain('O contrato aparece aqui.');
     expect(host.querySelector('article')).toBeNull();
     expect(legend(host)).toEqual([]);
+  });
+
+  it('visual novo: dentro do papel o ícone continua o de hoje, para o texto não quebrar em outro lugar', () => {
+    const empty = renderNext(ContractPaper, { emptyText: 'O contrato aparece aqui.' });
+    const paper = (host: HTMLElement) =>
+      Array.from(host.querySelectorAll<HTMLElement>('.theme-paper app-contract-icon'));
+    expect(paper(empty.nativeElement as HTMLElement)).toHaveLength(1);
+    expect(paper(empty.nativeElement as HTMLElement)[0].querySelector('app-icon')).toBeNull();
+
+    const paragraphs: PaperParagraph[] = [
+      { id: 'p1', role: 'body', segments: [{ kind: 'protected', text: 'CPF', label: 'Protegido' }] },
+    ];
+    const filled = TestBed.createComponent(ContractPaper);
+    filled.componentRef.setInput('paragraphs', paragraphs);
+    filled.componentRef.setInput('aiViewAvailable', true);
+    filled.detectChanges();
+    const host = filled.nativeElement as HTMLElement;
+    const [lock] = paper(host);
+    expect(lock.querySelector('app-icon')).toBeNull();
+    expect(lock.querySelector('svg')?.getAttribute('width')).toBe('12');
+    // Fora do papel vale o conjunto novo.
+    expect(host.querySelector('app-icon')).not.toBeNull();
   });
 
   it('a legenda mostra só as cores que estão na folha', () => {

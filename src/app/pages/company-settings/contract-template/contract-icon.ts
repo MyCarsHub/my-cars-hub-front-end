@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, booleanAttribute, inject, input } from '@angular/core';
 
 import { Icon } from '../../../components/core/icon/icon';
 import { LEGACY_ICONS, nearestIconSize } from '../../../components/core/icon/legacy-icons';
@@ -41,7 +41,7 @@ export type ContractIconName =
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'inline-flex shrink-0', 'aria-hidden': 'true' },
   template: `
-    @if (ui.on()) {
+    @if (ui.on() && !paper()) {
       <app-icon [name]="names[name()]" [size]="snap(size())" />
     } @else {
     <svg xmlns="http://www.w3.org/2000/svg" [attr.width]="size()" [attr.height]="size()"
@@ -133,4 +133,6 @@ export class ContractIcon {
   readonly name = input.required<ContractIconName>();
   readonly size = input(20);
   readonly stroke = input(2);
+  /** Dentro da folha do contrato o desenho é o de hoje nos dois visuais: outro muda as linhas. */
+  readonly paper = input(false, { transform: booleanAttribute });
 }

@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 import { ICON_SET, type IconDrawing, type IconName } from './icon-set';
 
-/** 16 no rótulo, 20 em linha, 24 em botão, 28 em destaque. */
-export type IconSize = 16 | 20 | 24 | 28;
+/** 16 no rótulo, 20 em linha, 24 em botão, 28 em destaque, 40 no desenho principal da tela. */
+export type IconSize = 16 | 20 | 24 | 28 | 40;
 
 /**
  * O ícone do app: `<app-icon name="car" />`. A cor é a do texto (`currentColor`), e o segundo tom é

@@ -34,7 +34,7 @@ const KIND: Record<ButtonKind, string> = {
  *
  * Ocupado, o rótulo dá lugar ao anel sem sair do lugar: a largura não pula e o leitor de tela
  * continua lendo o nome. Fora do repouso (e desativado) o clique não chega em ninguém, nem o do
- * Enter num campo do formulário nem o do `routerLink`, mas o foco fica.
+ * Enter num campo do formulário, nem o do `routerLink`, nem o do meio, mas o foco fica.
  */
 @Component({
   selector: 'button[appButton], a[appButton]',
@@ -136,15 +136,18 @@ export class Button {
   constructor() {
     // Na CAPTURA: antes do `(click)` de quem usa, do `routerLink` e do envio do formulário. Um
     // ouvinte do `host` não serve, o Angular o junta ao do template e os dois correm.
-    inject(Renderer2).listen(
-      this.element,
-      'click',
-      (event: Event) => {
-        if (!this.locked()) return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-      },
-      { capture: true },
-    );
+    // `auxclick` é o botão do meio, que abriria o link em outra aba.
+    const renderer = inject(Renderer2);
+    for (const click of ['click', 'auxclick']) {
+      renderer.listen(this.element, click, (event: Event) => this.stopWhenLocked(event), {
+        capture: true,
+      });
+    }
+  }
+
+  private stopWhenLocked(event: Event): void {
+    if (!this.locked()) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
   }
 }

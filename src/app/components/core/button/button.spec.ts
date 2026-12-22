@@ -102,6 +102,24 @@ describe('Button', () => {
     expect(button.getAttribute('aria-disabled')).toBe('true');
   });
 
+  it('a middle click opens the link in a tab only when it is idle', () => {
+    const { fixture, link, host } = render();
+    const middleClickGoes = () =>
+      link.dispatchEvent(
+        new MouseEvent('auxclick', { button: 1, bubbles: true, cancelable: true }),
+      );
+    expect(middleClickGoes()).toBe(true);
+
+    host.phase.set('busy');
+    fixture.detectChanges();
+    expect(middleClickGoes()).toBe(false);
+
+    host.phase.set('idle');
+    host.disabled.set(true);
+    fixture.detectChanges();
+    expect(middleClickGoes()).toBe(false);
+  });
+
   it('goes back to work when it is no longer busy', () => {
     const { fixture, button, host } = render((h) => h.phase.set('busy'));
     host.phase.set('idle');

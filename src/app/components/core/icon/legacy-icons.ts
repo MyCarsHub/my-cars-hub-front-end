@@ -132,5 +132,6 @@ export const LEGACY_ICONS = {
 export function nearestIconSize(px: number): IconSize {
   if (px < 18) return 16;
   if (px < 22) return 20;
-  return px < 26 ? 24 : 28;
+  if (px < 26) return 24;
+  return px < 34 ? 28 : 40;
 }
