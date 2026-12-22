@@ -192,6 +192,19 @@ describe('PayoutPeriods', () => {
     expect(periods.mark).toHaveBeenCalledWith('o1', '2026-12-07', { paidOn: '2026-12-16', amountCents: 62780 });
   });
 
+  it('datas escolhidas: a linha mostra o intervalo, e dois repasses do mesmo proprietário aparecem', () => {
+    const long = { key: '2026-12-07', frequency: 'WEEKLY' as const, start: '2026-12-07', end: '2026-12-15' };
+    const rest = { key: '2026-12-16', frequency: 'WEEKLY' as const, start: '2026-12-16', end: '2026-12-20' };
+    const { el } = setup([owner('o1', 'A', 'WEEKLY')], {}, (f, p) => {
+      const s = summaryFor(f, p);
+      return of({ ...s, owners: [long, rest].map((period) => ({ ...s.owners[0], period })) });
+    });
+    const rows = el.querySelectorAll('[data-period-row]');
+    expect(rows.length).toBe(2);
+    expect(text(rows[0])).toContain('datas escolhidas, 07/12 a 15/12');
+    expect(text(rows[1])).toContain('período parcial, 16/12 a 20/12');
+  });
+
   it('sem proprietários: estado vazio com o caminho do cadastro', () => {
     const { el } = setup([]);
     expect(text(el.querySelector('[data-periods-empty]'))).toContain('Nenhum proprietário ainda');

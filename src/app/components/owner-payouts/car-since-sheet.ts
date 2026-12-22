@@ -1,0 +1,281 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Subject, catchError, debounceTime, of, switchMap, tap } from 'rxjs';
+
+import { ApiErrorService } from '../../services/api-error.service';
+import { NotificationService } from '../../services/notification.service';
+import { OwnerPayoutEditService } from '../../services/owner-payout-edit.service';
+import { formatBRL } from '../../types/dashboard.types';
+import { CarSince, CarSincePreview } from '../../types/owner-payout-edit.types';
+import { todayInBusinessTz } from '../../utils/business-clock';
+import { fullDate } from '../../utils/owners-view';
+import { sinceLabel } from '../../utils/payout-edit-view';
+import { periodRange } from '../../utils/payout-periods';
+import { AlertBanner } from '../alert-banner/alert-banner';
+import { CalendarInline } from '../calendar-field/calendar-inline';
+import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
+import { ReasonOption, ReasonPicker } from '../core/reason-picker/reason-picker';
+import { PayoutPreview } from './payout-preview';
+import { SheetActions } from './sheet-actions';
+
+type Choice = 'BEGINNING' | 'DAY';
+const PREVIEW_DELAY_MS = 250;
+
+/**
+ * "Desde quando conta?": o dia a partir do qual o aluguel de um carro entra no repasse deste
+ * proprietário. Mostra, antes de salvar, o que entra ou sai e o novo total, tudo calculado pelo
+ * back. `include`: aberta pelo aviso "Ficou de fora", já sugere a data que traz o aluguel de volta.
+ */
+@Component({
+  selector: 'app-car-since-sheet',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [BottomSheet, AlertBanner, CalendarInline, ReasonPicker, PayoutPreview, SheetActions],
+  template: `
+    <app-bottom-sheet title="Desde quando conta?" [subtitle]="subtitle()" [busy]="busy()" (closed)="closed.emit()">
+      @if (loadError(); as message) {
+        <app-alert-banner variant="error" data-since-load-error>
+          {{ message }}
+          <button type="button" (click)="load()" class="block min-h-11 font-semibold underline">Tentar de novo</button>
+        </app-alert-banner>
+      } @else if (!car()) {
+        <div class="h-64 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse" aria-hidden="true"></div>
+        <span class="sr-only" role="status">Carregando o carro</span>
+      } @else {
+        <div class="flex flex-col gap-4">
+          @if (saveError(); as reason) {
+            <app-alert-banner variant="error" data-since-error>
+              <b class="block font-semibold">A data não foi salva</b>
+              {{ reason }} {{ currentLabel() }}, como antes.
+            </app-alert-banner>
+          }
+
+          <app-reason-picker
+            legend="O aluguel deste carro entra no repasse"
+            [showNote]="false"
+            [columns]="1"
+            [options]="options()"
+            [reason]="choice()"
+            (reasonChange)="pickChoice($event)"
+          />
+          @if (limit(); as text) {
+            <p class="text-sm text-fg-muted text-pretty" data-since-limit>{{ text }}</p>
+          }
+
+          @if (choice() === 'DAY') {
+            <app-calendar-inline
+              mode="day"
+              [start]="day()"
+              (startChange)="pickDay($event)"
+              [min]="car()?.earliestSince ?? null"
+              [max]="today"
+              [marked]="car()?.rentDays ?? []"
+              markedLabel="Dia em que entrou aluguel"
+            />
+          }
+
+          @if (previewError(); as reason) {
+            <app-alert-banner variant="warning" [message]="reason" data-since-refused />
+          } @else {
+            @if (weeks().length > 0) {
+              <div>
+                <h3 class="text-sm font-medium text-fg-muted">O que muda</h3>
+                <ul class="mt-1">
+                  @for (w of weeks(); track w.range) {
+                    <li class="flex items-baseline justify-between gap-3 py-2 text-base text-fg" data-since-week>
+                      <span class="min-w-0">
+                        <span class="tabular-nums">{{ w.range }}</span>
+                        <span class="block text-sm text-fg-subtle">{{ w.note }}</span>
+                      </span>
+                      <span class="tabular-nums whitespace-nowrap">{{ w.amount }}</span>
+                    </li>
+                  }
+                </ul>
+              </div>
+            } @else if (preview() && changed()) {
+              <p class="text-sm text-fg-muted" data-since-same>Nenhum aluguel muda de lugar com essa data.</p>
+            }
+            <app-payout-preview
+              [totalCents]="preview()?.totalCents ?? null"
+              [previousCents]="preview()?.previousTotalCents ?? null"
+              [lines]="previewLines()"
+              [loading]="previewing()"
+            />
+          }
+        </div>
+      }
+
+      <app-sheet-actions
+        sheetFooter
+        [label]="saveError() ? 'Tentar de novo' : include() ? 'Incluir no repasse' : 'Salvar data'"
+        [busy]="busy()"
+        [disabled]="!car() || !changed() || refused()"
+        (cancelled)="sheet().requestClose()"
+        (confirmed)="save()"
+      />
+    </app-bottom-sheet>
+  `,
+})
+export class CarSinceSheet implements OnInit {
+  private readonly service = inject(OwnerPayoutEditService);
+  private readonly apiErrors = inject(ApiErrorService);
+  private readonly notifications = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly ownerId = input.required<string>();
+  readonly ownerName = input.required<string>();
+  readonly vehicleId = input.required<string>();
+  /** O período da prévia; nulo = o de hoje. */
+  readonly periodKey = input<string | null>(null);
+  readonly include = input(false);
+  readonly done = output<CarSince>();
+  readonly closed = output<void>();
+
+  protected readonly sheet = viewChild.required(BottomSheet);
+  protected readonly today = todayInBusinessTz();
+  protected readonly car = signal<CarSince | null>(null);
+  protected readonly loadError = signal<string | null>(null);
+  protected readonly choice = signal<Choice>('DAY');
+  protected readonly day = signal('');
+  protected readonly preview = signal<CarSincePreview | null>(null);
+  protected readonly previewing = signal(true);
+  protected readonly previewError = signal<string | null>(null);
+  protected readonly refused = signal(false);
+  protected readonly saveError = signal<string | null>(null);
+  protected readonly busy = signal(false);
+  private readonly asked = new Subject<void>();
+
+  protected readonly subtitle = computed(() => {
+    const c = this.car();
+    if (!c) return this.ownerName();
+    return [[c.brand, c.model].filter(Boolean).join(' '), c.plate, this.ownerName()].filter(Boolean).join(', ');
+  });
+  protected readonly currentLabel = computed(() => sinceLabel(this.car()?.since ?? null));
+  protected readonly since = computed(() => (this.choice() === 'BEGINNING' ? null : this.day()));
+  protected readonly changed = computed(() => !!this.car() && this.since() !== this.car()?.since);
+  protected readonly options = computed<ReasonOption[]>(() => {
+    const c = this.car();
+    if (!c) return [];
+    const day = { value: 'DAY', label: 'A partir de um dia', hint: `Hoje: ${this.currentLabel().toLowerCase()}` };
+    // Outro proprietário já recebeu por este carro: "desde o início" seria recusado pelo back.
+    if (c.earliestSince) return [day];
+    const from = c.firstRentalStart ? `, desde ${fullDate(c.firstRentalStart)}` : '';
+    return [{ value: 'BEGINNING', label: 'Desde o início', hint: `Todo o aluguel${from}` }, day];
+  });
+  protected readonly limit = computed(() => {
+    const first = this.car()?.earliestSince;
+    return first
+      ? `Outro proprietário já recebeu por este carro. O primeiro dia possível é ${fullDate(first)}.`
+      : null;
+  });
+  protected readonly weeks = computed(() =>
+    (this.preview()?.weeks ?? []).map((w) => {
+      const enters = w.cents >= 0;
+      const here = enters ? 'Entra neste repasse' : 'Sai deste repasse';
+      const there = enters ? 'Entra no repasse desses dias' : 'Sai do repasse desses dias';
+      return {
+        range: periodRange(w),
+        note: w.inThisPayout ? here : there,
+        amount: `${enters ? '+' : '−'} ${formatBRL(Math.abs(w.cents))}`,
+      };
+    }),
+  );
+  protected readonly previewLines = computed(() => {
+    const p = this.preview();
+    if (!p) return [];
+    const lines = [`Repasse de ${periodRange(p.period)}, já sem a taxa`];
+    if (p.leftOut.totalCents > 0) lines.push(`${formatBRL(p.leftOut.totalCents)} ainda ficam fora`);
+    return lines;
+  });
+
+  ngOnInit(): void {
+    this.asked
+      .pipe(
+        tap(() => this.previewing.set(true)),
+        debounceTime(PREVIEW_DELAY_MS),
+        switchMap(() =>
+          this.service
+            .previewCarSince(this.ownerId(), this.vehicleId(), this.since(), this.periodKey())
+            .pipe(
+              catchError((err: unknown) => {
+                this.previewError.set(this.apiErrors.messageFor(err, 'Não foi possível calcular o que muda.'));
+                this.refused.set(err instanceof HttpErrorResponse && (err.status === 400 || err.status === 409));
+                return of(null);
+              }),
+            ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((p) => {
+        this.previewing.set(false);
+        if (p) this.preview.set(p);
+      });
+    this.load();
+  }
+
+  protected load(): void {
+    this.loadError.set(null);
+    this.service.carsSince(this.ownerId()).subscribe({
+      next: (cars) => {
+        const car = cars.find((c) => c.vehicleId === this.vehicleId());
+        if (!car) {
+          this.loadError.set('Esse carro não é deste proprietário.');
+          return;
+        }
+        this.day.set(this.include() && car.earliestSince ? car.earliestSince : (car.since ?? this.today));
+        const beginning = !car.earliestSince && (this.include() || car.since === null);
+        this.choice.set(beginning ? 'BEGINNING' : 'DAY');
+        this.car.set(car);
+        this.ask();
+      },
+      error: (err: unknown) =>
+        this.loadError.set(this.apiErrors.messageFor(err, 'Não foi possível carregar o carro.')),
+    });
+  }
+
+  private ask(): void {
+    this.previewError.set(null);
+    this.saveError.set(null);
+    this.refused.set(false);
+    this.asked.next();
+  }
+
+  protected pickChoice(choice: string | null): void {
+    this.choice.set(choice === 'BEGINNING' ? 'BEGINNING' : 'DAY');
+    this.ask();
+  }
+
+  protected pickDay(day: string): void {
+    this.day.set(day);
+    this.ask();
+  }
+
+  protected save(): void {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.saveError.set(null);
+    this.service.saveCarSince(this.ownerId(), this.vehicleId(), this.since()).subscribe({
+      next: (car) => {
+        this.busy.set(false);
+        this.notifications.success(`Data salva. ${car.plate}: ${sinceLabel(car.since).toLowerCase()}.`);
+        this.done.emit(car);
+        this.sheet().requestClose(true);
+      },
+      error: (err: unknown) => {
+        this.busy.set(false);
+        this.saveError.set(this.apiErrors.messageFor(err, 'O MyCarsHub não respondeu.'));
+      },
+    });
+  }
+}

@@ -70,6 +70,8 @@ export class PayoutPeriodRowItem {
   readonly row = input.required<PeriodOwnerRow>();
   /** Início do período da página: o do proprietário pode ser parcial (troca de frequência). */
   readonly pageStart = input.required<string>();
+  /** Fim do período da página: passar dele (ou começar antes) só acontece com datas escolhidas. */
+  readonly pageEnd = input.required<string>();
   /** O período do proprietário já terminou (antes disso o back não deixa marcar). */
   readonly markable = input(true);
   /** Hoje (São Paulo): separa "A receber" (período correndo) de "Pendente". */
@@ -86,7 +88,9 @@ export class PayoutPeriodRowItem {
   protected readonly subline = computed(() => {
     const r = this.row();
     const parts = [carCountLabel(r.carCount)];
-    if (r.period.start !== this.pageStart()) parts.push(`período parcial, ${periodRange(r.period)}`);
+    const { start, end } = r.period;
+    if (start < this.pageStart() || end > this.pageEnd()) parts.push(`datas escolhidas, ${periodRange(r.period)}`);
+    else if (start !== this.pageStart() || end !== this.pageEnd()) parts.push(`período parcial, ${periodRange(r.period)}`);
     if (r.status === 'PAID' && !r.paidOn && r.markedAt) parts.push(`marcado em ${dayMonth(r.markedAt)}`);
     return parts.join(' · ');
   });

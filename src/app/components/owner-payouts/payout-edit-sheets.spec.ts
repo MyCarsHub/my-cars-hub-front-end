@@ -1,0 +1,278 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { NotificationService } from '../../services/notification.service';
+import { OwnerPayoutEditService } from '../../services/owner-payout-edit.service';
+import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
+import { CarSince, CarSincePreview, PayoutDatesPreview } from '../../types/owner-payout-edit.types';
+import { PeriodStatement } from '../../types/owner-period.types';
+import { CarSinceSheet } from './car-since-sheet';
+import { ChangePayoutDatesSheet } from './change-payout-dates-sheet';
+import { EditPayoutSheet } from './edit-payout-sheet';
+
+const WEEK = { key: '2026-12-07', frequency: 'WEEKLY' as const, start: '2026-12-07', end: '2026-12-13' };
+const TWO = { ...WEEK, end: '2026-12-20' };
+const NOTHING = { payments: 0, totalCents: 0, cars: [] };
+const PREVIEW: PayoutDatesPreview = {
+  period: TWO, suggested: WEEK, chosen: true, status: 'PENDING', totalCents: 175500, previousTotalCents: 58500,
+  rentCents: 195000, feeCents: 19500, feeType: 'PERCENT', feeValue: 1000,
+  nextStart: '2026-12-21', markFrom: '2026-12-21', leftOut: NOTHING,
+};
+const STATEMENT = {
+  ownerId: 'o1', ownerName: 'Sérgio Exemplo', period: WEEK, status: 'PAID', totalCents: 58500,
+  paidOn: '2026-12-14', paidAmountCents: 58500, hasReceipt: true, cars: [],
+} as unknown as PeriodStatement;
+const CAR: CarSince = {
+  vehicleId: 'v1', plate: 'TST1L21', brand: 'Volkswagen', model: 'Polo', since: '2026-12-22', earliestSince: null,
+  firstRentalStart: '2026-11-30', leftOutPayments: 3, leftOutCents: 195000, rentDays: ['2026-12-07'], lastChange: null,
+};
+const SINCE_PREVIEW: CarSincePreview = {
+  vehicleId: 'v1', since: null, period: WEEK, totalCents: 117000, previousTotalCents: 58500, leftOut: NOTHING,
+  weeks: [
+    { start: '2026-12-07', end: '2026-12-13', cents: 65000, inThisPayout: true },
+    { start: '2026-12-14', end: '2026-12-20', cents: 130000, inThisPayout: false },
+  ],
+};
+const refused = (status: number, message: string) =>
+  throwError(() => new HttpErrorResponse({ status, error: { message, fieldErrors: { start: message } } }));
+
+describe('folhas do repasse editável', () => {
+  let edit: Record<
+    'days' | 'previewDates' | 'saveDates' | 'editPaid' | 'carsSince' | 'previewCarSince' | 'saveCarSince',
+    ReturnType<typeof vi.fn>
+  >;
+  let uploadReceipt: ReturnType<typeof vi.fn>;
+  let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-22T15:00:00Z'));
+    toast = { success: vi.fn(), error: vi.fn() };
+    uploadReceipt = vi.fn();
+    edit = {
+      days: vi.fn(() => of({
+        paid: [{ ...WEEK, key: '2026-11-30', start: '2026-11-30', end: '2026-12-06' }],
+        rentDays: [{ day: '2026-12-07', cents: 65000 }],
+      })),
+      previewDates: vi.fn(() => of(PREVIEW)),
+      saveDates: vi.fn(() => of({ ...STATEMENT, period: TWO })),
+      editPaid: vi.fn(() => of({ ...STATEMENT, paidOn: '2026-12-15' })),
+      carsSince: vi.fn(() => of([CAR])),
+      previewCarSince: vi.fn(() => of(SINCE_PREVIEW)),
+      saveCarSince: vi.fn(() => of({ ...CAR, since: null })),
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        provideNoopAnimations(),
+        { provide: OwnerPayoutEditService, useValue: edit },
+        { provide: OwnerPayoutPeriodsService, useValue: { uploadReceipt } },
+        { provide: NotificationService, useValue: toast },
+      ],
+    });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const settle = (f: ComponentFixture<unknown>) => {
+    f.detectChanges();
+    vi.advanceTimersByTime(600);
+    f.detectChanges();
+  };
+  const $ = (f: ComponentFixture<unknown>, sel: string) => (f.nativeElement as HTMLElement).querySelector<HTMLElement>(sel);
+  const text = (f: ComponentFixture<unknown>, sel: string) => ($(f, sel)?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const click = (f: ComponentFixture<unknown>, sel: string) => {
+    $(f, sel)!.click();
+    settle(f);
+  };
+  const save = (f: ComponentFixture<unknown>) => $(f, '[data-sheet-save]') as HTMLButtonElement;
+
+  describe('Mudar datas', () => {
+    function open() {
+      const f = TestBed.createComponent(ChangePayoutDatesSheet);
+      f.componentRef.setInput('ownerId', 'o1');
+      f.componentRef.setInput('ownerName', 'Sérgio Exemplo');
+      f.componentRef.setInput('period', WEEK);
+      const done = vi.fn();
+      const closed = vi.fn();
+      f.componentInstance.done.subscribe(done);
+      f.componentInstance.closed.subscribe(closed);
+      settle(f);
+      return { f, done, closed };
+    }
+    const extend = (f: ComponentFixture<unknown>) => {
+      click(f, '[data-calendar-end="end"]');
+      click(f, '[data-day="2026-12-20"]');
+    };
+
+    it('mostra a prévia do back, o começo do próximo e salva', () => {
+      const { f, done, closed } = open();
+      expect(save(f).disabled).toBe(true);
+      expect($(f, '[data-day="2026-12-03"]')?.getAttribute('aria-disabled')).toBe('true');
+      extend(f);
+      expect(edit.previewDates).toHaveBeenLastCalledWith('o1', '2026-12-07', { start: '2026-12-07', end: '2026-12-20' });
+      expect(text(f, '[data-preview-total]')).toBe('R$ 1.755,00');
+      expect(text(f, '[data-preview-before]')).toBe('Antes R$ 585,00');
+      expect(text(f, '[data-preview-line]')).toBe('R$ 1.950,00 recebidos, menos 10% de taxa');
+      expect(text(f, '[data-dates-next]')).toContain('O próximo começa em 21/12');
+      click(f, '[data-sheet-save]');
+      expect(edit.saveDates).toHaveBeenCalledWith('o1', '2026-12-07', { start: '2026-12-07', end: '2026-12-20' });
+      expect(toast.success).toHaveBeenCalledWith('Datas salvas. O repasse agora é de 07/12 a 20/12.');
+      expect(done).toHaveBeenCalledTimes(1);
+      expect(closed).toHaveBeenCalledTimes(1);
+    });
+
+    it('não salvou: a folha fica aberta com o motivo e as datas que continuam valendo', () => {
+      const { f, done, closed } = open();
+      edit.saveDates.mockReturnValue(refused(409, 'Essas datas acabaram de mudar. Atualize a tela.'));
+      extend(f);
+      click(f, '[data-sheet-save]');
+      expect(text(f, '[data-dates-error]')).toBe(
+        'As datas não foram salvas Essas datas acabaram de mudar. Atualize a tela. Continua valendo 07/12 a 13/12.',
+      );
+      expect(save(f).textContent?.trim()).toBe('Tentar de novo');
+      expect(save(f).disabled).toBe(false);
+      expect([done, closed, toast.success].map((s) => s.mock.calls.length)).toEqual([0, 0, 0]);
+    });
+
+    it('datas que atravessam um repasse feito: o motivo do back e o primeiro dia livre', () => {
+      const { f } = open();
+      const message = 'Os dias de 30/11 a 06/12 já foram repassados. Escolha dias fora desse período ou desfaça aquele repasse.';
+      edit.previewDates.mockReturnValue(refused(409, message));
+      click(f, '[data-calendar-prev]');
+      click(f, '[data-day="2026-11-29"]');
+      expect(text(f, '[data-dates-refused]')).toContain(message);
+      expect(save(f).disabled).toBe(true);
+      edit.previewDates.mockReturnValue(of(PREVIEW));
+      expect(text(f, '[data-dates-fix]')).toBe('Usar 07/12');
+      click(f, '[data-dates-fix]');
+      expect(edit.previewDates).toHaveBeenLastCalledWith('o1', '2026-12-07', { start: '2026-12-07', end: '2026-12-13' });
+      expect($(f, '[data-dates-refused]')).toBeNull();
+    });
+
+    it('volta para as datas sugeridas', () => {
+      const { f } = open();
+      expect($(f, '[data-dates-suggested]')).toBeNull();
+      extend(f);
+      click(f, '[data-dates-suggested]');
+      expect(edit.previewDates).toHaveBeenLastCalledWith('o1', '2026-12-07', { start: '2026-12-07', end: '2026-12-13' });
+    });
+  });
+
+  describe('Desde quando conta?', () => {
+    function open(include: boolean, car: CarSince = CAR) {
+      edit.carsSince.mockReturnValue(of([car]));
+      const f = TestBed.createComponent(CarSinceSheet);
+      f.componentRef.setInput('ownerId', 'o1');
+      f.componentRef.setInput('ownerName', 'Sérgio Exemplo');
+      f.componentRef.setInput('vehicleId', 'v1');
+      f.componentRef.setInput('periodKey', '2026-12-07');
+      f.componentRef.setInput('include', include);
+      const done = vi.fn();
+      const closed = vi.fn();
+      f.componentInstance.done.subscribe(done);
+      f.componentInstance.closed.subscribe(closed);
+      settle(f);
+      return { f, done, closed };
+    }
+
+    it('incluir: já abre em "desde o início", com o que entra e o novo total', () => {
+      const { f, done } = open(true);
+      expect(edit.previewCarSince).toHaveBeenLastCalledWith('o1', 'v1', null, '2026-12-07');
+      const weeks = Array.from(f.nativeElement.querySelectorAll('[data-since-week]') as NodeListOf<HTMLElement>, (w) =>
+        (w.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      );
+      expect(weeks).toEqual([
+        '07/12 a 13/12 Entra neste repasse + R$ 650,00',
+        '14/12 a 20/12 Entra no repasse desses dias + R$ 1.300,00',
+      ]);
+      expect(text(f, '[data-preview-total]')).toBe('R$ 1.170,00');
+      expect(save(f).textContent?.trim()).toBe('Incluir no repasse');
+      click(f, '[data-sheet-save]');
+      expect(edit.saveCarSince).toHaveBeenCalledWith('o1', 'v1', null);
+      expect(toast.success).toHaveBeenCalledWith('Data salva. TST1L21: conta desde o início.');
+      expect(done).toHaveBeenCalledTimes(1);
+    });
+
+    it('mudar a data: abre no dia de hoje do carro, sem nada a salvar, e aceita outro dia', () => {
+      const { f, closed } = open(false);
+      expect(save(f).disabled).toBe(true);
+      click(f, '[data-day="2026-12-14"]');
+      expect(edit.previewCarSince).toHaveBeenLastCalledWith('o1', 'v1', '2026-12-14', '2026-12-07');
+      edit.saveCarSince.mockReturnValue(refused(409, 'Esse carro acabou de mudar de proprietário. Atualize a tela.'));
+      click(f, '[data-sheet-save]');
+      expect(text(f, '[data-since-error]')).toContain('Esse carro acabou de mudar de proprietário. Atualize a tela.');
+      expect(text(f, '[data-since-error]')).toContain('Conta desde 22/12/2026, como antes.');
+      expect(closed).not.toHaveBeenCalled();
+    });
+
+    it('outro proprietário já recebeu: "desde o início" some e o limite é dito', () => {
+      const { f } = open(true, { ...CAR, earliestSince: '2026-12-07' });
+      expect($(f, '[data-testid="reason-BEGINNING"]')).toBeNull();
+      expect(text(f, '[data-since-limit]')).toContain('07/12/2026');
+      expect(edit.previewCarSince).toHaveBeenLastCalledWith('o1', 'v1', '2026-12-07', '2026-12-07');
+    });
+  });
+
+  describe('Editar repasse', () => {
+    function open() {
+      const f = TestBed.createComponent(EditPayoutSheet);
+      f.componentRef.setInput('ownerId', 'o1');
+      f.componentRef.setInput('statement', STATEMENT);
+      const done = vi.fn();
+      const closed = vi.fn();
+      f.componentInstance.done.subscribe(done);
+      f.componentInstance.closed.subscribe(closed);
+      settle(f);
+      return { f, done, closed };
+    }
+    const type = (f: ComponentFixture<unknown>, sel: string, value: string) => {
+      const input = $(f, sel) as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      settle(f);
+    };
+
+    it('manda só o que mudou e mostra de quanto para quanto', () => {
+      const { f, done, closed } = open();
+      expect(($(f, '[data-mark-amount]') as HTMLInputElement).value).toBe('585,00');
+      expect(save(f).disabled).toBe(true);
+      type(f, '[data-mark-date]', '2026-12-15');
+      expect(text(f, '[data-edit-changes]')).toBe('O que muda Dia do Pix de 14/12 para 15/12');
+      click(f, '[data-sheet-save]');
+      expect(edit.editPaid).toHaveBeenCalledWith('o1', '2026-12-07', { paidOn: '2026-12-15' });
+      expect(toast.success).toHaveBeenCalledWith('Repasse atualizado.');
+      expect([done.mock.calls.length, closed.mock.calls.length]).toEqual([1, 1]);
+    });
+
+    it('recusado: fica aberta com o motivo; dia no futuro nem chega ao back', () => {
+      const { f, closed } = open();
+      type(f, '[data-mark-date]', '2026-12-23');
+      click(f, '[data-sheet-save]');
+      expect(edit.editPaid).not.toHaveBeenCalled();
+      expect(text(f, '[data-mark-error="paidOn"]')).toContain('não pode ser no futuro');
+      edit.editPaid.mockReturnValue(refused(404, 'Esse repasse não está marcado como feito.'));
+      type(f, '[data-mark-date]', '2026-12-15');
+      click(f, '[data-sheet-save]');
+      expect(text(f, '[data-edit-error]')).toBe('As mudanças não foram salvas. Esse repasse não está marcado como feito.');
+      expect(closed).not.toHaveBeenCalled();
+    });
+
+    it('salvou o dia e o comprovante falhou: diz isso e tenta só o arquivo', () => {
+      const { f, done } = open();
+      uploadReceipt.mockReturnValue(refused(400, 'Arquivo inválido.'));
+      const picker = $(f, '[data-attachment-input]') as HTMLInputElement;
+      Object.defineProperty(picker, 'files', { value: [new File(['x'], 'pix.pdf', { type: 'application/pdf' })] });
+      picker.dispatchEvent(new Event('change'));
+      type(f, '[data-mark-date]', '2026-12-15');
+      click(f, '[data-sheet-save]');
+      expect(text(f, '[data-edit-error]')).toBe('O valor e o dia foram salvos, mas o comprovante não subiu. Arquivo inválido.');
+      uploadReceipt.mockReturnValue(of(STATEMENT));
+      click(f, '[data-sheet-save]');
+      expect(edit.editPaid).toHaveBeenCalledTimes(1);
+      expect(uploadReceipt).toHaveBeenCalledTimes(2);
+      expect(done).toHaveBeenCalledTimes(1);
+    });
+  });
+});

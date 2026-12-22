@@ -16,31 +16,13 @@ import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.s
 import { formatBRL } from '../../types/dashboard.types';
 import { PayoutPeriodRef, PeriodStatement } from '../../types/owner-period.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
-import { periodTitle } from '../../utils/payout-periods';
-import { applyPtBrMoneyMask } from '../../utils/ptbr-money-mask';
+import { markPayoutErrors } from '../../utils/mark-payout-errors';
+import { payoutTitle } from '../../utils/payout-edit-view';
 import { formatPtBrMoney, parsePtBrMoneyCents } from '../../utils/ptbr-number';
 import { AlertBanner } from '../alert-banner/alert-banner';
 import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
 import { AttachmentPicker } from './attachment-picker';
-
-/** Valida o formulário de "Marcar como repassado". Vazio = válido. */
-export function markPayoutErrors(
-  amount: string,
-  paidOn: string,
-  today: string,
-  periodStart: string | null = null,
-): { amount?: string; paidOn?: string } {
-  const errors: { amount?: string; paidOn?: string } = {};
-  const parsed = parsePtBrMoneyCents(amount);
-  if (!amount.trim()) errors.amount = 'Informe o valor repassado.';
-  else if (parsed.scaled === null) errors.amount = 'Valor inválido. Use o formato 1.250,00.';
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(paidOn)) errors.paidOn = 'Informe o dia do Pix.';
-  else if (paidOn > today) errors.paidOn = 'O dia do repasse não pode ser no futuro.';
-  else if (periodStart && paidOn < periodStart) {
-    errors.paidOn = 'O dia do repasse não pode ser antes do início do período.';
-  }
-  return errors;
-}
+import { PayoutMarkFields } from './payout-mark-fields';
 
 /**
  * "Marcar como repassado": valor, dia do Pix e o comprovante (opcional). O Pix é feito
@@ -49,7 +31,7 @@ export function markPayoutErrors(
 @Component({
   selector: 'app-mark-payout-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, AlertBanner, AttachmentPicker],
+  imports: [BottomSheet, AlertBanner, AttachmentPicker, PayoutMarkFields],
   template: `
     <app-bottom-sheet
       title="Marcar como repassado"
@@ -71,46 +53,17 @@ export function markPayoutErrors(
           <p class="text-sm text-fg-soft text-pretty" data-mark-negative>
             O total é negativo, então não há Pix ao proprietário. A marca registra o período com este total.
           </p>
-        } @else {
-        <div class="flex flex-col gap-1.5">
-          <label for="mark-amount" class="text-sm font-medium text-fg-soft">Valor repassado</label>
-          <div class="relative">
-            <span class="absolute inset-y-0 left-3 flex items-center text-base text-fg-subtle" aria-hidden="true">R$</span>
-            <input
-              id="mark-amount"
-              data-mark-amount
-              inputmode="decimal"
-              autocomplete="off"
-              [value]="amount()"
-              (input)="onAmount($event)"
-              [attr.aria-invalid]="!!shown().amount"
-              aria-describedby="mark-amount-hint"
-              class="w-full min-h-12 pl-10 pr-3 text-base tabular-nums border border-edge-field rounded-xl bg-surface text-fg
-                     focus:outline-none focus:ring-2 focus:ring-primary-400"
-            />
-          </div>
-          <p id="mark-amount-hint" class="text-xs" [class]="shown().amount ? 'text-red-700 dark:text-red-300' : 'text-fg-subtle'">
-            {{ shown().amount ?? (pixKeyMasked() ? 'Pix para a chave ' + pixKeyMasked() + '.' : 'O valor que saiu no Pix.') }}
-          </p>
-        </div>
         }
 
-        <div class="flex flex-col gap-1.5">
-          <label for="mark-date" class="text-sm font-medium text-fg-soft">Dia do Pix</label>
-          <input
-            id="mark-date"
-            type="date"
-            data-mark-date
-            [value]="paidOn()"
-            [min]="period().start"
-            [max]="today"
-            (input)="onDate($event)"
-            [attr.aria-invalid]="!!shown().paidOn"
-            class="w-full min-h-12 px-3 text-base border border-edge-field rounded-xl bg-surface text-fg
-                   focus:outline-none focus:ring-2 focus:ring-primary-400"
-          />
-          @if (shown().paidOn; as e) { <p class="text-xs text-red-700 dark:text-red-300" data-mark-error="paidOn">{{ e }}</p> }
-        </div>
+        <app-payout-mark-fields
+          [(amount)]="amount"
+          [(paidOn)]="paidOn"
+          [withAmount]="!negative()"
+          [amountHint]="amountHint()"
+          [min]="period().start"
+          [max]="today"
+          [errors]="shown()"
+        />
 
         <app-attachment-picker
           label="Comprovante do Pix (opcional)"
@@ -119,7 +72,7 @@ export function markPayoutErrors(
         />
 
         <p class="text-xs text-fg-subtle text-pretty">
-          Depois de marcado, o período fica fechado: reembolsos dele não mudam mais. Dá para desfazer pelo extrato.
+          Depois de marcado, o período fica fechado: reembolsos dele não mudam mais. Dá para editar ou desfazer nos 3 pontos do extrato.
         </p>
       </form>
 
@@ -168,10 +121,14 @@ export class MarkPayoutSheet implements OnInit {
   /** Marcado, mas o comprovante falhou: tentar de novo só envia o arquivo. */
   protected readonly marked = signal<PeriodStatement | null>(null);
 
-  protected readonly title = computed(() => periodTitle(this.period()));
+  protected readonly title = computed(() => payoutTitle(this.period()));
   protected readonly total = computed(() => formatBRL(this.totalCents()));
   /** Total negativo: sem campo de valor; o back grava o total que a tela mostrou. */
   protected readonly negative = computed(() => this.totalCents() < 0);
+  protected readonly amountHint = computed(() => {
+    const pix = this.pixKeyMasked();
+    return pix ? `Pix para a chave ${pix}.` : 'O valor que saiu no Pix.';
+  });
   protected readonly errors = computed(() => {
     const errors = markPayoutErrors(this.amount(), this.paidOn(), this.today, this.period().start);
     if (this.negative()) delete errors.amount;
@@ -182,14 +139,6 @@ export class MarkPayoutSheet implements OnInit {
   /** O valor nasce com o total mostrado na tela (o mesmo que o back congela ao marcar). */
   ngOnInit(): void {
     if (!this.negative()) this.amount.set(formatPtBrMoney(this.totalCents()));
-  }
-
-  protected onAmount(event: Event): void {
-    this.amount.set(applyPtBrMoneyMask(event, this.amount()).value);
-  }
-
-  protected onDate(event: Event): void {
-    this.paidOn.set((event.target as HTMLInputElement).value);
   }
 
   protected submit(event: Event): void {

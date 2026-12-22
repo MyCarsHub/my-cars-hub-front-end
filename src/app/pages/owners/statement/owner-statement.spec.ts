@@ -3,15 +3,17 @@ import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, of, throwError } from 'rxjs';
+import { NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorService } from '../../../services/api-error.service';
 import { NotificationService } from '../../../services/notification.service';
+import { OwnerPayoutEditService } from '../../../services/owner-payout-edit.service';
 import { OwnerPayoutPeriodsService } from '../../../services/owner-payout-periods.service';
 import { OwnerReimbursementsService } from '../../../services/owner-reimbursements.service';
 import { OwnerStatementEmailService } from '../../../services/owner-statement-email.service';
 import { SessionService } from '../../../services/session.service';
+import { CarSince, PayoutDetails } from '../../../types/owner-payout-edit.types';
 import { PeriodOwnerRow, PeriodStatement } from '../../../types/owner-period.types';
 import { OwnerStatementEmailOwner, StatementEmailSend } from '../../../types/owner-statement-email.types';
 import { ConfirmDialog } from '../../../components/core/confirm-dialog/confirm-dialog';
@@ -106,7 +108,32 @@ const HISTORY: PeriodOwnerRow[] = [NOW, WEEK, PREV].map((period) => ({
   carriedFromEarlierCents: 0,
 }));
 
+const DETAILS: PayoutDetails = {
+  period: WEEK,
+  datesChosen: false,
+  suggested: WEEK,
+  nextStart: '2026-12-14',
+  markFrom: '2026-12-14',
+  leftOut: { payments: 0, totalCents: 0, cars: [] },
+  receipt: null,
+  changes: [],
+};
+const TWO_WEEKS = { ...WEEK, end: '2026-12-15' };
+const CHOSEN: PayoutDetails = {
+  ...DETAILS,
+  period: TWO_WEEKS,
+  datesChosen: true,
+  changes: [
+    {
+      kind: 'DATES', at: '2026-12-16T10:18:00-03:00', byName: 'Marina Exemplo', byRole: 'OWNER',
+      periodStart: '2026-12-07', periodEnd: '2026-12-15', vehicleId: null, plate: null,
+      fields: [{ name: 'start', from: '2026-12-07', to: '2026-12-07' }, { name: 'end', from: '2026-12-13', to: '2026-12-15' }],
+    },
+  ],
+};
+
 describe('OwnerStatement', () => {
+  let edit: Record<'details' | 'days' | 'previewDates' | 'saveDates' | 'editPaid' | 'carsSince' | 'previewCarSince' | 'saveCarSince', ReturnType<typeof vi.fn>>;
   let svc: Record<'periods' | 'statement' | 'mark' | 'unmark' | 'uploadReceipt' | 'receiptUrl', ReturnType<typeof vi.fn>>;
   let emailOwner: Observable<OwnerStatementEmailOwner>;
   let emailSend: ReturnType<typeof vi.fn>;
@@ -140,6 +167,7 @@ describe('OwnerStatement', () => {
           },
         },
         { provide: OwnerPayoutPeriodsService, useValue: svc },
+        { provide: OwnerPayoutEditService, useValue: edit },
         { provide: OwnerReimbursementsService, useValue: { remove: vi.fn().mockReturnValue(of(void 0)) } },
         { provide: NotificationService, useValue: toast },
         { provide: SessionService, useValue: { getItem: () => 'Locadora Teste' } },
@@ -158,6 +186,16 @@ describe('OwnerStatement', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-16T15:00:00Z'));
     emailOwner = of({ companyEnabled: true, hasEmail: true, optedOut: false });
+    edit = {
+      details: vi.fn().mockReturnValue(of(DETAILS)),
+      days: vi.fn().mockReturnValue(of({ paid: [], rentDays: [] })),
+      previewDates: vi.fn().mockReturnValue(NEVER),
+      saveDates: vi.fn(),
+      editPaid: vi.fn(),
+      carsSince: vi.fn(),
+      previewCarSince: vi.fn().mockReturnValue(NEVER),
+      saveCarSince: vi.fn(),
+    };
     emailSend = vi.fn();
     emailStatus = vi.fn().mockReturnValue(of({ period: WEEK.key, status: 'NONE', sentAt: null, attempts: 0 }));
   });
@@ -430,6 +468,103 @@ describe('OwnerStatement', () => {
     fixture.detectChanges();
     expect(document.body.classList.contains('mch-printing')).toBe(false);
     expect(el.querySelector('.mch-statement')?.classList.contains('theme-paper')).toBe(false);
+  });
+
+  describe('repasse editável', () => {
+    const tap = (fixture: { detectChanges: () => void }, sel: string) => {
+      (document.querySelector(sel) as HTMLElement).click();
+      fixture.detectChanges();
+    };
+    const menu = (fixture: { detectChanges: () => void }, sel: string) => {
+      tap(fixture, 'button[aria-haspopup="menu"]');
+      tap(fixture, sel);
+    };
+
+    it('mudar datas: o extrato mostra as novas, a URL segue a chave nova e o seletor vem de novo', () => {
+      const saved = { ...PENDING, period: { ...WEEK, key: '2026-12-08', start: '2026-12-08' }, totalCents: 99900 };
+      edit.saveDates.mockReturnValue(of(saved));
+      const { fixture, el } = setup(PENDING);
+      svc.statement.mockReturnValue(of(saved));
+      svc.periods.mockClear();
+      menu(fixture, '[data-menu-dates]');
+      tap(fixture, '[data-day="2026-12-08"]');
+      tap(fixture, '[data-sheet-save]');
+      expect(edit.saveDates).toHaveBeenCalledWith('o1', WEEK.key, { start: '2026-12-08', end: '2026-12-13' });
+      expect(svc.periods).toHaveBeenCalledTimes(1);
+      expect(svc.statement).toHaveBeenLastCalledWith('o1', '2026-12-08');
+      expect(text(el.querySelector('[data-total-value]'))).toBe('R$ 999,00');
+      expect(TestBed.inject(Router).navigate).toHaveBeenLastCalledWith(
+        [],
+        expect.objectContaining({ queryParams: { periodo: '2026-12-08', mes: null } }),
+      );
+      expect(toast.success).toHaveBeenCalledWith('Datas salvas. O repasse agora é de 08/12 a 13/12.');
+    });
+
+    it('datas escolhidas: o título é o intervalo e a linha diz quem mudou, fora da folha impressa', () => {
+      edit.details.mockReturnValue(of(CHOSEN));
+      const { el } = setup({ ...PENDING, period: TWO_WEEKS });
+      expect(text(el.querySelector('[data-period-title]'))).toBe('07/12 a 15/12');
+      expect(text(el.querySelector('[data-dates-changed]'))).toBe(
+        'Marina Exemplo, Dono, mudou as datas hoje às 10h18. Antes: 07/12 a 13/12.',
+      );
+      expect(text(el.querySelector('[data-trail-row]'))).toContain('Marina Exemplo mudou as datas');
+      expect(el.querySelector('.mch-statement [data-dates-changed], .mch-statement [data-payout-trail]')).toBeNull();
+    });
+
+    it('ficou de fora: diz quanto e por quê, e "Incluir" abre a data do carro', () => {
+      const leftOut = {
+        payments: 3, totalCents: 195000,
+        cars: [{ vehicleId: 'v1', plate: 'TEC0C06', model: 'Onix', since: '2026-12-22', payments: 3, totalCents: 195000 }],
+      };
+      edit.details.mockReturnValue(of({ ...DETAILS, leftOut }));
+      const car: CarSince = {
+        vehicleId: 'v1', plate: 'TEC0C06', brand: 'Chevrolet', model: 'Onix', since: '2026-12-22', earliestSince: null,
+        firstRentalStart: '2026-11-10', leftOutPayments: 3, leftOutCents: 195000, rentDays: [], lastChange: null,
+      };
+      edit.carsSince.mockReturnValue(of([car]));
+      edit.saveCarSince.mockReturnValue(of({ ...car, since: null }));
+      const { fixture, el } = setup(PENDING);
+      const notice = text(el.querySelector('[data-left-out]'));
+      expect(notice).toContain('Ficou de fora: R$ 1.950,00 de aluguel');
+      expect(notice).toContain('O TEC0C06 só conta para José desde 22/12/2026.');
+      expect(notice).toContain('São R$ 1.950,00 em 3 pagamentos antes disso.');
+      edit.details.mockReturnValue(of(DETAILS));
+      tap(fixture, '[data-left-out-include]');
+      tap(fixture, '[data-sheet-save]');
+      expect(edit.saveCarSince).toHaveBeenCalledWith('o1', 'v1', null);
+      expect(el.querySelector('[data-left-out]')).toBeNull();
+    });
+
+    it('repassado: "Editar repasse" no lugar de "Mudar datas", e o extrato mostra o que foi salvo', () => {
+      const edited = { ...PAID, paidOn: '2026-12-15' };
+      edit.editPaid.mockReturnValue(of(edited));
+      const { fixture, el } = setup(PAID);
+      svc.statement.mockReturnValue(of(edited));
+      tap(fixture, 'button[aria-haspopup="menu"]');
+      expect(el.querySelector('[data-menu-dates]')).toBeNull();
+      expect(el.querySelector('[data-menu-receipt]')).not.toBeNull();
+      expect(el.querySelector('[data-menu-undo]')).not.toBeNull();
+      tap(fixture, '[data-menu-edit-paid]');
+      const date = document.querySelector('[data-mark-date]') as HTMLInputElement;
+      date.value = '2026-12-15';
+      date.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      tap(fixture, '[data-sheet-save]');
+      expect(edit.editPaid).toHaveBeenCalledWith('o1', WEEK.key, { paidOn: '2026-12-15' });
+      expect(text(el.querySelector('[data-paid-seal]'))).toContain('15/12/2026');
+      expect(svc.unmark).not.toHaveBeenCalled();
+    });
+
+    it('detalhes fora do ar: o extrato continua inteiro e a tela diz o que faltou', () => {
+      edit.details.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      const { fixture, el } = setup(PENDING);
+      expect(text(el.querySelector('[data-total-value]'))).toBe('R$ 627,80');
+      expect(text(el.querySelector('[data-details-error]'))).toContain('Não deu para ler');
+      edit.details.mockReturnValue(of(CHOSEN));
+      tap(fixture, '[data-details-error] button');
+      expect(el.querySelector('[data-details-error]')).toBeNull();
+      expect(el.querySelector('[data-payout-trail]')).not.toBeNull();
+    });
   });
 
   describe('Enviar por e-mail', () => {

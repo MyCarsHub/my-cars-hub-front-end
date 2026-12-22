@@ -18,7 +18,12 @@ import { BackLink } from '../../../components/core/back-link/back-link';
 import { ConfirmDialog } from '../../../components/core/confirm-dialog/confirm-dialog';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
+import { CarSinceSheet } from '../../../components/owner-payouts/car-since-sheet';
+import { ChangePayoutDatesSheet } from '../../../components/owner-payouts/change-payout-dates-sheet';
+import { EditPayoutSheet } from '../../../components/owner-payouts/edit-payout-sheet';
 import { MarkPayoutSheet } from '../../../components/owner-payouts/mark-payout-sheet';
+import { PayoutLeftOut } from '../../../components/owner-payouts/payout-left-out';
+import { PayoutTrail } from '../../../components/owner-payouts/payout-trail';
 import { PeriodStepper } from '../../../components/owner-payouts/period-stepper';
 import { ReimbursementItem } from '../../../components/owner-payouts/reimbursement-list';
 import {
@@ -39,12 +44,13 @@ import {
   addDays,
   canMarkPeriod,
   periodRange,
-  periodTitle,
   rentWeekLabel,
   statementFileName,
 } from '../../../utils/payout-periods';
+import { payoutTitle } from '../../../utils/payout-edit-view';
 import { breakdownChip } from '../../../utils/period-breakdown';
 import { StatementCarSection } from './statement-car';
+import { StatementEdit } from './statement-edit';
 import { StatementEmail } from './statement-email';
 import { ReceiptView, StatementSummary } from './statement-summary';
 
@@ -68,7 +74,7 @@ type SheetState =
   // Só a folha de impressão (prefixada, `@media print`): precisa alcançar o body e o shell.
   encapsulation: ViewEncapsulation.None,
   styleUrl: './owner-statement.print.css',
-  providers: [StatementEmail],
+  providers: [StatementEmail, StatementEdit],
   imports: [
     RouterLink,
     DefaultPageLayout,
@@ -82,6 +88,11 @@ type SheetState =
     MarkPayoutSheet,
     ReimbursementSheet,
     PeriodStepper,
+    PayoutLeftOut,
+    PayoutTrail,
+    ChangePayoutDatesSheet,
+    CarSinceSheet,
+    EditPayoutSheet,
   ],
   templateUrl: './owner-statement.html',
 })
@@ -97,6 +108,7 @@ export class OwnerStatement implements OnInit {
   private readonly doc = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly email = inject(StatementEmail);
+  protected readonly edit = inject(StatementEdit);
 
   protected readonly ownerId = this.route.snapshot.paramMap.get('id') ?? '';
   protected readonly history = signal<PeriodOwnerRow[]>([]);
@@ -152,10 +164,13 @@ export class OwnerStatement implements OnInit {
   protected readonly isCurrent = computed(() => this.index() === 0);
   protected readonly navTitle = computed(() => {
     const s = this.statement();
-    if (s) return periodTitle(s.period);
+    if (s) return payoutTitle(s.period);
     const row = this.history()[this.index()];
-    return row ? periodTitle(row.period) : 'Período';
+    return row ? payoutTitle(row.period) : 'Período';
   });
+  protected readonly currentLabel = computed(() =>
+    this.edit.details()?.datesChosen ? 'Período atual, datas escolhidas' : 'Período atual',
+  );
   protected readonly administrator = computed(
     () => this.statement()?.administratorName || this.session.getItem('selectedCompanyName') || 'Administradora',
   );
@@ -171,7 +186,7 @@ export class OwnerStatement implements OnInit {
       const [week] = [...weeks];
       if (week > 0) return `${rentWeekLabel({ weekNumber: week })} · ${periodRange(s.period)}`;
     }
-    return periodTitle(s.period);
+    return payoutTitle(s.period);
   });
   protected readonly vehicleOptions = computed<ReimbursementVehicleOption[]>(() =>
     (this.statement()?.cars ?? []).map((c) => ({
@@ -230,6 +245,7 @@ export class OwnerStatement implements OnInit {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+    this.edit.load(this.ownerId, key, soft);
     this.periods.statement(this.ownerId, key).subscribe({
       next: (s) => {
         if (key !== this.key()) return;
@@ -294,6 +310,23 @@ export class OwnerStatement implements OnInit {
 
   protected onMarked(s: PeriodStatement): void {
     this.open(s.period.key, true);
+  }
+
+  /**
+   * Datas ou "conta desde" salvos: os vizinhos também mudam (a chave de um período é o primeiro
+   * dia dele), então a lista do seletor vem de novo junto com o extrato.
+   */
+  protected onRecalculated(key: string | null, saved: PeriodStatement | null): void {
+    if (!key) return;
+    if (saved) this.statement.set(saved);
+    this.periods.periods(this.ownerId, HISTORY_LIMIT).subscribe({
+      next: (rows) => this.history.set(rows),
+      error: (err: unknown) =>
+        this.notifications.error(
+          this.apiErrors.messageFor(err, 'A mudança foi salva, mas a lista de períodos não atualizou. Recarregue a página.'),
+        ),
+    });
+    this.open(key, true);
   }
 
   /** Comprovante enviado depois (ou trocado), pelo menu. */

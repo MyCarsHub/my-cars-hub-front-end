@@ -1,0 +1,282 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Subject, catchError, debounceTime, of, switchMap, tap } from 'rxjs';
+
+import { ApiErrorService } from '../../services/api-error.service';
+import { NotificationService } from '../../services/notification.service';
+import { OwnerPayoutEditService } from '../../services/owner-payout-edit.service';
+import { formatBRL } from '../../types/dashboard.types';
+import { PayoutDatesPreview, PayoutDays } from '../../types/owner-payout-edit.types';
+import { PayoutPeriodRef, PeriodStatement } from '../../types/owner-period.types';
+import { todayInBusinessTz } from '../../utils/business-clock';
+import { feeLess, suggestionLabel } from '../../utils/payout-edit-view';
+import { addDays, dayMonth, periodContaining, periodRange } from '../../utils/payout-periods';
+import { AlertBanner } from '../alert-banner/alert-banner';
+import { CalendarInline } from '../calendar-field/calendar-inline';
+import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
+import { PayoutPreview } from './payout-preview';
+import { SheetActions } from './sheet-actions';
+
+/** Quanto do calendário vem de uma vez, em dias (o back aceita até 400). */
+const DAYS_BEFORE = 150;
+const DAYS_SPAN = 390;
+const PREVIEW_DELAY_MS = 250;
+
+/**
+ * "Mudar datas" de um repasse em aberto: o calendário com os dias já repassados travados e os
+ * dias em que entrou aluguel marcados, a prévia do total vinda do back e a volta para as datas
+ * sugeridas. Se não salvar, a folha continua aberta com o motivo e as datas que seguem valendo.
+ */
+@Component({
+  selector: 'app-change-payout-dates-sheet',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [BottomSheet, AlertBanner, CalendarInline, PayoutPreview, SheetActions],
+  template: `
+    <app-bottom-sheet title="Mudar datas" [subtitle]="ownerName()" [busy]="busy()" (closed)="closed.emit()">
+      <div class="flex flex-col gap-4">
+        @if (saveError(); as reason) {
+          <app-alert-banner variant="error" data-dates-error>
+            <b class="block font-semibold">As datas não foram salvas</b>
+            {{ reason }} Continua valendo {{ currentRange() }}.
+          </app-alert-banner>
+        }
+
+        @if (suggestion(); as s) {
+          <div class="flex items-center justify-between gap-3 min-h-12">
+            <p class="min-w-0">
+              <span class="block text-base font-medium text-fg tabular-nums">{{ s.range }}</span>
+              <span class="block text-sm text-fg-subtle">{{ s.label }}</span>
+            </p>
+            @if (!s.active) {
+              <button
+                type="button"
+                data-dates-suggested
+                (click)="use(s.period)"
+                class="press min-h-11 px-4 rounded-xl text-sm font-semibold text-fg-soft bg-surface-sunken dark:bg-canvas hover:text-fg
+                       focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+              >Usar</button>
+            }
+          </div>
+        }
+
+        <app-calendar-inline
+          ariaLabel="Datas do repasse"
+          [start]="start()"
+          [end]="end()"
+          (startChange)="pickStart($event)"
+          (endChange)="pickEnd($event)"
+          [max]="max()"
+          [blocked]="days()?.paid ?? []"
+          blockedLabel="Já repassado"
+          [marked]="rentDays()"
+          markedLabel="Dia em que entrou aluguel"
+        />
+        @if (daysError()) {
+          <p class="text-sm text-fg-muted" data-days-error>
+            Não deu para marcar no calendário os dias já repassados.
+            <button type="button" (click)="loadDays()" class="min-h-11 font-semibold underline">Tentar de novo</button>
+          </p>
+        }
+
+        @if (previewError(); as reason) {
+          <app-alert-banner variant="warning" data-dates-refused>
+            {{ reason }}
+            @if (overlapFix(); as day) {
+              <button type="button" data-dates-fix (click)="startAt(day)" class="block min-h-11 font-semibold underline">
+                Usar {{ short(day) }}
+              </button>
+            }
+          </app-alert-banner>
+        } @else {
+          <app-payout-preview
+            [totalCents]="preview()?.totalCents ?? null"
+            [previousCents]="preview()?.previousTotalCents ?? null"
+            [lines]="previewLines()"
+            [loading]="previewing()"
+          />
+          @if (preview(); as p) {
+            <p class="text-sm text-fg-muted text-pretty tabular-nums" data-dates-next>
+              O próximo começa em {{ short(p.nextStart) }}. Dá para marcar como repassado a partir de {{ short(p.markFrom) }}.
+            </p>
+          }
+        }
+      </div>
+
+      <app-sheet-actions
+        sheetFooter
+        [label]="saveError() ? 'Tentar de novo' : 'Salvar datas'"
+        [busy]="busy()"
+        [disabled]="!changed() || refused()"
+        (cancelled)="sheet().requestClose()"
+        (confirmed)="save()"
+      />
+    </app-bottom-sheet>
+  `,
+})
+export class ChangePayoutDatesSheet implements OnInit {
+  private readonly service = inject(OwnerPayoutEditService);
+  private readonly apiErrors = inject(ApiErrorService);
+  private readonly notifications = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly ownerId = input.required<string>();
+  readonly ownerName = input.required<string>();
+  readonly period = input.required<PayoutPeriodRef>();
+  readonly done = output<PeriodStatement>();
+  readonly closed = output<void>();
+
+  protected readonly sheet = viewChild.required(BottomSheet);
+  protected readonly start = signal('');
+  protected readonly end = signal('');
+  protected readonly busy = signal(false);
+  protected readonly saveError = signal<string | null>(null);
+  protected readonly preview = signal<PayoutDatesPreview | null>(null);
+  protected readonly previewing = signal(true);
+  protected readonly previewError = signal<string | null>(null);
+  /** O back recusou estas datas (não foi só falha de rede): salvar daria a mesma resposta. */
+  protected readonly refused = signal(false);
+  protected readonly days = signal<PayoutDays | null>(null);
+  protected readonly daysError = signal(false);
+  private readonly asked = new Subject<void>();
+
+  protected readonly currentRange = computed(() => periodRange(this.period()));
+  protected readonly changed = computed(
+    () => this.start() !== this.period().start || this.end() !== this.period().end,
+  );
+  protected readonly rentDays = computed(() => (this.days()?.rentDays ?? []).map((d) => d.day));
+  /** O repasse termina no máximo no fim do período de hoje (regra do back). */
+  protected readonly max = computed(() => {
+    const natural = periodContaining(this.period().frequency, todayInBusinessTz()).end;
+    return this.period().end > natural ? this.period().end : natural;
+  });
+  protected readonly suggestion = computed(() => {
+    const s = this.preview()?.suggested;
+    if (!s) return null;
+    return {
+      period: s,
+      range: periodRange(s),
+      label: suggestionLabel(s.frequency),
+      active: s.start === this.start() && s.end === this.end(),
+    };
+  });
+  protected readonly previewLines = computed(() => {
+    const p = this.preview();
+    if (!p) return [];
+    const lines = [`${formatBRL(p.rentCents)} recebidos, ${feeLess(p.feeType, p.feeValue, p.feeCents)}`];
+    if (p.leftOut.totalCents > 0) {
+      lines.push(`${formatBRL(p.leftOut.totalCents)} de aluguel ficam fora: veja "Ficou de fora" no repasse.`);
+    }
+    return lines;
+  });
+  /** O primeiro dia livre depois do repasse já feito que as datas escolhidas atravessam. */
+  protected readonly overlapFix = computed(() => {
+    const hit = (this.days()?.paid ?? [])
+      .filter((p) => p.start <= this.end() && p.end >= this.start())
+      .sort((a, b) => b.end.localeCompare(a.end))[0];
+    const day = hit ? addDays(hit.end, 1) : null;
+    return day && day <= this.end() ? day : null;
+  });
+
+  ngOnInit(): void {
+    this.start.set(this.period().start);
+    this.end.set(this.period().end);
+    this.asked
+      .pipe(
+        tap(() => this.previewing.set(true)),
+        debounceTime(PREVIEW_DELAY_MS),
+        switchMap(() =>
+          this.service.previewDates(this.ownerId(), this.period().key, this.dates()).pipe(
+            catchError((err: unknown) => {
+              this.previewError.set(this.apiErrors.messageFor(err, 'Não foi possível calcular o novo total.'));
+              this.refused.set(err instanceof HttpErrorResponse && (err.status === 400 || err.status === 409));
+              return of(null);
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((p) => {
+        this.previewing.set(false);
+        if (p) this.preview.set(p);
+      });
+    this.ask();
+    this.loadDays();
+  }
+
+  protected loadDays(): void {
+    const from = addDays(this.period().start, -DAYS_BEFORE);
+    this.daysError.set(false);
+    this.service.days(this.ownerId(), from, addDays(from, DAYS_SPAN)).subscribe({
+      next: (d) => this.days.set(d),
+      error: (err: unknown) => {
+        this.apiErrors.claim(err);
+        this.daysError.set(true);
+      },
+    });
+  }
+
+  private dates() {
+    return { start: this.start(), end: this.end() };
+  }
+
+  private ask(): void {
+    this.previewError.set(null);
+    this.saveError.set(null);
+    this.refused.set(false);
+    this.asked.next();
+  }
+
+  protected pickStart(day: string): void {
+    this.start.set(day);
+    this.ask();
+  }
+
+  protected pickEnd(day: string): void {
+    this.end.set(day);
+    this.ask();
+  }
+
+  protected use(p: { start: string; end: string }): void {
+    this.start.set(p.start);
+    this.end.set(p.end);
+    this.ask();
+  }
+
+  protected startAt(day: string): void {
+    this.pickStart(day);
+  }
+
+  protected save(): void {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.saveError.set(null);
+    this.service.saveDates(this.ownerId(), this.period().key, this.dates()).subscribe({
+      next: (statement) => {
+        this.busy.set(false);
+        this.notifications.success(`Datas salvas. O repasse agora é de ${periodRange(statement.period)}.`);
+        this.done.emit(statement);
+        this.sheet().requestClose(true);
+      },
+      error: (err: unknown) => {
+        this.busy.set(false);
+        this.saveError.set(this.apiErrors.messageFor(err, 'O MyCarsHub não respondeu.'));
+      },
+    });
+  }
+
+  protected short(day: string): string {
+    return dayMonth(day);
+  }
+}

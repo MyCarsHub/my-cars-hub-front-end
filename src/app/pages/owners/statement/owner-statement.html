@@ -22,10 +22,14 @@
     </button>
     <app-actions-menu label="Mais ações do extrato" [menuWidth]="240" [pop]="true">
       @if (statement() && !locked()) {
+        <button type="button" role="menuitem" data-menu-dates (click)="edit.sheet.set({ kind: 'dates' })"
+          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">Mudar datas</button>
         <button type="button" role="menuitem" data-menu-add-reimbursement (click)="addReimbursement(null)"
           class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">Adicionar reembolso</button>
       }
       @if (locked()) {
+        <button type="button" role="menuitem" data-menu-edit-paid (click)="edit.sheet.set({ kind: 'paid' })"
+          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">Editar repasse</button>
         <button type="button" role="menuitem" data-menu-receipt (click)="receiptInput.click()"
           class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">{{ statement()?.hasReceipt ? 'Trocar comprovante' : 'Anexar comprovante' }}</button>
         <button type="button" role="menuitem" data-menu-undo (click)="undoing.set(true)"
@@ -54,6 +58,7 @@
       [title]="navTitle()"
       [swapKey]="key()"
       [isCurrent]="isCurrent()"
+      [currentLabel]="currentLabel()"
       [canGoCurrent]="history().length > 0"
       [canPrev]="!!older()"
       [canNext]="!!newer()"
@@ -75,6 +80,15 @@
       </div>
       <span class="sr-only" role="status">Carregando o extrato</span>
     } @else if (statement(); as s) {
+      @if (edit.datesLine(); as line) {
+        <p class="no-print -mt-2 px-1 text-sm text-fg-muted text-pretty tabular-nums" data-dates-changed>{{ line }}</p>
+      }
+      <app-payout-left-out
+        class="no-print empty:hidden"
+        [leftOut]="edit.details()?.leftOut ?? null"
+        [ownerName]="s.ownerName"
+        (include)="edit.sheet.set({ kind: 'since', vehicleId: $event })"
+      />
       <article class="mch-statement flex flex-col gap-4 lg:gap-5" [class.theme-paper]="printing()" aria-labelledby="statement-doc-title">
         <header class="statement-block enter-up rounded-2xl bg-surface p-5 lg:p-7 flex flex-col gap-5">
           <div class="flex flex-col gap-1">
@@ -103,7 +117,7 @@
         }
         @if (locked()) {
           <p class="no-print text-sm text-fg-muted text-pretty px-1" data-statement-locked>
-            Repassado em {{ date(s.paidOn) }}: os valores deste período estão congelados e os reembolsos não mudam mais. Para corrigir, use “Desfazer repasse” no menu.
+            Repassado em {{ date(s.paidOn) }}: os valores e as datas deste período estão congelados e os reembolsos não mudam mais. Para corrigir o dia do Pix, o valor ou o comprovante, use “Editar repasse” nos 3 pontos.
           </p>
         }
 
@@ -135,6 +149,14 @@
           (mark)="marking.set(true)"
         />
       </article>
+
+      <app-payout-trail class="no-print" [changes]="edit.details()?.changes ?? []" />
+      @if (edit.failed()) {
+        <p class="no-print px-1 text-sm text-fg-muted" data-details-error>
+          Não deu para ler quem mudou este repasse nem o que ficou de fora.
+          <button type="button" (click)="edit.load(ownerId, s.period.key, true)" class="min-h-11 font-semibold underline">Tentar de novo</button>
+        </p>
+      }
     }
   </div>
 </app-default-page-layout>
@@ -149,6 +171,42 @@
     (done)="onMarked($event)"
     (closed)="marking.set(false)"
   />
+}
+
+@if (edit.sheet(); as open) {
+  @if (statement(); as s) {
+    @switch (open.kind) {
+      @case ('dates') {
+        <app-change-payout-dates-sheet
+          [ownerId]="ownerId"
+          [ownerName]="s.ownerName"
+          [period]="s.period"
+          (done)="onRecalculated($event.period.key, $event)"
+          (closed)="edit.sheet.set(null)"
+        />
+      }
+      @case ('since') {
+        <app-car-since-sheet
+          [ownerId]="ownerId"
+          [ownerName]="s.ownerName"
+          [vehicleId]="open.vehicleId"
+          [periodKey]="s.period.key"
+          [include]="true"
+          (done)="onRecalculated(key(), null)"
+          (closed)="edit.sheet.set(null)"
+        />
+      }
+      @case ('paid') {
+        <app-edit-payout-sheet
+          [ownerId]="ownerId"
+          [statement]="s"
+          [receiptName]="edit.details()?.receipt?.name ?? null"
+          (done)="onMarked($event)"
+          (closed)="edit.sheet.set(null)"
+        />
+      }
+    }
+  }
 }
 
 @if (sheet() && statement(); as s) {
@@ -175,7 +233,7 @@
 <app-confirm-dialog
   [open]="undoing()"
   title="Desfazer repasse"
-  message="O período volta a ser calculado com os valores de hoje e o comprovante anexado é apagado. O Pix já feito não é desfeito."
+  message="O período volta a ser calculado com os valores de hoje e o comprovante anexado é apagado. O Pix já feito não é desfeito. Para corrigir só o valor, o dia ou o comprovante, use Editar repasse."
   confirmLabel="Desfazer"
   variant="danger"
   [busy]="busy()"
