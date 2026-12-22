@@ -173,7 +173,7 @@ export function subpageKind(value: unknown): VehicleSubpageKind {
 
     <ng-template #skeleton>
       <div
-        class="h-48 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none"
+        class="h-48 rounded-2xl bg-placeholder-fill animate-pulse motion-reduce:animate-none"
         role="status"
         aria-label="Carregando"
       ></div>

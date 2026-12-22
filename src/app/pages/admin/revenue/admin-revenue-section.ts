@@ -160,7 +160,7 @@ export function periodTotalText(values: readonly (number | null | undefined)[]):
                 }
               </p>
               @if (pending()) {
-                <div class="h-40 rounded bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
+                <div class="h-40 rounded bg-placeholder-fill animate-pulse"></div>
               } @else if (hasMrr()) {
                 <app-growth-chart
                   [series]="mrrChart()"
@@ -187,7 +187,7 @@ export function periodTotalText(values: readonly (number | null | undefined)[]):
               }
             </p>
             @if (pending()) {
-              <div class="h-40 rounded bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
+              <div class="h-40 rounded bg-placeholder-fill animate-pulse"></div>
             } @else if (hasCumulative()) {
               <app-growth-chart
                 [series]="cumulativeChart()"
@@ -217,7 +217,7 @@ export function periodTotalText(values: readonly (number | null | undefined)[]):
               Pagamentos de assinatura confirmados, no {{ bucketWord() }} em que entraram.
             </p>
             @if (pending()) {
-              <div class="h-32 rounded bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
+              <div class="h-32 rounded bg-placeholder-fill animate-pulse"></div>
             } @else if (hasReceived()) {
               <app-bar-chart
                 [series]="receivedSeries()"
@@ -252,7 +252,7 @@ export function periodTotalText(values: readonly (number | null | undefined)[]):
               Quanto os cupons tiraram das faturas pagas, no {{ bucketWord() }} do pagamento. Fatura devolvida não conta.
             </p>
             @if (pending()) {
-              <div class="h-32 rounded bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
+              <div class="h-32 rounded bg-placeholder-fill animate-pulse"></div>
             } @else if (!discountsAvailable()) {
               <p data-empty class="text-sm text-fg-subtle py-2">
                 Indisponível agora: a Stripe não respondeu a tempo. Os outros números seguem valendo.

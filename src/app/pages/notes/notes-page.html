@@ -160,7 +160,7 @@
       } @else if (loading() && state.items().length === 0) {
         <div class="board" aria-busy="true" aria-label="Carregando">
           @for (h of skeleton; track $index) {
-            <div class="mb-3 mt-6 break-inside-avoid rounded-2xl rounded-tl-none bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none" [style.height.px]="h"></div>
+            <div class="mb-3 mt-6 break-inside-avoid rounded-2xl rounded-tl-none bg-placeholder-fill animate-pulse motion-reduce:animate-none" [style.height.px]="h"></div>
           }
         </div>
       } @else if (state.items().length === 0) {

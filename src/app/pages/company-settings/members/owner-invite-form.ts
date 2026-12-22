@@ -46,8 +46,8 @@ const SEND_FALLBACK = 'Não foi possível enviar o convite agora.';
   template: `
     @if (loading()) {
       <div class="space-y-3" role="status" aria-label="Carregando proprietário" aria-busy="true">
-        <div class="h-[76px] rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none"></div>
-        <div class="h-12 rounded-xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none"></div>
+        <div class="h-[76px] rounded-2xl bg-placeholder-fill animate-pulse motion-reduce:animate-none"></div>
+        <div class="h-12 rounded-xl bg-placeholder-fill animate-pulse motion-reduce:animate-none"></div>
       </div>
     } @else if (loadError(); as message) {
       <div class="space-y-3 text-center py-4" data-owner-invite-load-error>

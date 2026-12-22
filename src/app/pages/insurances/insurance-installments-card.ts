@@ -180,7 +180,7 @@ const MAX_INSTALLMENTS = 120;
               <p class="mt-1 text-base font-semibold text-fg tabular-nums">
                 {{ paidCount() }}/{{ totalCount() }}
               </p>
-              <div class="mt-2 h-1.5 rounded-full bg-surface-sunken dark:bg-placeholder-fill overflow-hidden">
+              <div class="mt-2 h-1.5 rounded-full bg-placeholder-fill overflow-hidden">
                 <div
                   class="h-full bg-primary-600"
                   [style.width.%]="progressPct()"

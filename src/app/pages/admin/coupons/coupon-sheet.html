@@ -400,7 +400,7 @@
               }
             </app-painted-card>
           } @else if (previewLoading()) {
-            <div class="h-40 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none" data-testid="coupon-preview-loading"></div>
+            <div class="h-40 rounded-2xl bg-placeholder-fill animate-pulse motion-reduce:animate-none" data-testid="coupon-preview-loading"></div>
           } @else if (previewError(); as err) {
             <div class="flex flex-col gap-2" data-testid="coupon-preview-error">
               <app-alert-banner variant="error" [message]="err" />

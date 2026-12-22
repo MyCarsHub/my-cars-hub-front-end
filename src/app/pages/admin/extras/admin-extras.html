@@ -20,7 +20,7 @@
       <app-extras-heartbeat [view]="view" />
     } @else if (loading()) {
       <div
-        class="h-48 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none"
+        class="h-48 rounded-2xl bg-placeholder-fill animate-pulse motion-reduce:animate-none"
         aria-hidden="true"
       ></div>
     }
@@ -86,7 +86,7 @@
         } @else if (loading()) {
           @for (i of [0, 1, 2]; track i) {
             <div
-              class="h-24 rounded-xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none lg:h-[60px]"
+              class="h-24 rounded-xl bg-placeholder-fill animate-pulse motion-reduce:animate-none lg:h-[60px]"
               aria-hidden="true"
             ></div>
           }

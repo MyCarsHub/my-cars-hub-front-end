@@ -66,7 +66,7 @@ const MENU_ITEM = 'w-full text-left text-base px-4 py-3 text-fg-soft hover:bg-ca
         </div>
 
         @if (loading()) {
-          <div class="h-40 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse" aria-busy="true"></div>
+          <div class="h-40 rounded-2xl bg-placeholder-fill animate-pulse" aria-busy="true"></div>
         } @else {
           <app-list-group [heading]="activeHeading()">
             @for (item of active(); track item.id) {

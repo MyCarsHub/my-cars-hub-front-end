@@ -47,8 +47,8 @@ export const NOTES_PANEL_SIZE = 5;
       </a>
       @if (loading() && shown().length === 0) {
         <div class="px-4 py-3 flex flex-col gap-2" aria-busy="true">
-          <div class="h-5 w-2/3 rounded bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
-          <div class="h-4 w-1/2 rounded bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
+          <div class="h-5 w-2/3 rounded bg-placeholder-fill animate-pulse"></div>
+          <div class="h-4 w-1/2 rounded bg-placeholder-fill animate-pulse"></div>
         </div>
       } @else if (error(); as e) {
         <p class="px-4 py-3 text-sm text-rose-700 dark:text-rose-300" role="alert">{{ e }}

@@ -90,8 +90,8 @@ const UNTRACKED: NoteTracker = (call) => call;
             <app-alert-banner variant="error" [message]="e" />
           } @else if (historyLoading() && timeline().length === 0) {
             <div class="flex flex-col gap-3" aria-busy="true">
-              <div class="h-10 rounded-xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
-              <div class="h-10 rounded-xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
+              <div class="h-10 rounded-xl bg-placeholder-fill animate-pulse"></div>
+              <div class="h-10 rounded-xl bg-placeholder-fill animate-pulse"></div>
             </div>
           } @else {
             <ol class="flex flex-col gap-4" data-note-timeline>

@@ -13,7 +13,7 @@
   </div>
 
   @if (loading()) {
-    <div class="h-40 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse" aria-busy="true"></div>
+    <div class="h-40 rounded-2xl bg-placeholder-fill animate-pulse" aria-busy="true"></div>
   } @else if (error(); as loadError) {
     <app-alert-banner variant="error" [message]="loadError" />
   } @else if (detail(); as d) {

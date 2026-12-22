@@ -141,7 +141,7 @@ export type PaperMode = 'example' | 'names';
       >
         <div class="mx-auto mb-3 h-4 w-3/5 rounded bg-surface-strong dark:bg-placeholder-fill motion-safe:animate-pulse"></div>
         @for (w of skeleton; track $index) {
-          <div class="h-3 rounded bg-surface-sunken dark:bg-placeholder-fill motion-safe:animate-pulse" [style.width]="w"></div>
+          <div class="h-3 rounded bg-placeholder-fill motion-safe:animate-pulse" [style.width]="w"></div>
         }
       </div>
     } @else if (paragraphs().length === 0) {
