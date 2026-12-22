@@ -16,3 +16,18 @@ export function raise(layer: HTMLElement): void {
 export function lower(layer: HTMLElement): void {
   if (hasTopLayer() && layer.matches(':popover-open')) layer.hidePopover();
 }
+
+/**
+ * Põe `layer` por cima de tudo que já está na camada do topo, inclusive uma folha aberta: o aviso
+ * e o bloqueio de acesso não podem nascer atrás dela. Só no visual novo, o único em que as folhas
+ * moram ali; lê a classe do `<html>` para servir também a quem está no pacote inicial. Quem usa
+ * desfaz, no próprio CSS, o que o navegador põe em `[popover]`. Responde se subiu.
+ */
+export function raiseAboveAll(layer: HTMLElement): boolean {
+  if (!hasTopLayer()) return false;
+  if (!layer.ownerDocument.documentElement.classList.contains('ui-next')) return false;
+  layer.setAttribute('popover', 'manual');
+  lower(layer);
+  raise(layer);
+  return true;
+}

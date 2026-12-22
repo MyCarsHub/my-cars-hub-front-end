@@ -1,9 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PaywallDialog } from './paywall-dialog';
 import type { BlockReason } from '../../types/billing-access.types';
+import { ScrollLock } from '../core/overlay/scroll-lock.service';
 import { PlanIntentService } from '../../services/plan-intent.service';
 
 /**
@@ -221,5 +222,44 @@ describe('PaywallDialog — "Sua escolha" no teste vencido', () => {
 
   it('fora do teste vencido não há lista nem marca', () => {
     expect(markedRow(render('PRO', 'PAST_DUE'))).toBeNull();
+  });
+
+  describe('por cima de uma folha aberta', () => {
+    const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
+    let raised: number;
+
+    beforeEach(() => {
+      raised = 0;
+      proto['showPopover'] = () => raised++;
+      proto['hidePopover'] = () => undefined;
+    });
+    afterEach(() => {
+      delete proto['showPopover'];
+      delete proto['hidePopover'];
+      document.documentElement.classList.remove('ui-next');
+    });
+
+    it('visual novo: sobe para a camada do topo e avisa a pilha de folhas pela trava', () => {
+      document.documentElement.classList.add('ui-next');
+      const locks = TestBed.inject(ScrollLock).count;
+      const el = render('TRIAL_EXPIRED');
+      TestBed.tick();
+      expect(el.querySelector('[role="dialog"]')?.getAttribute('popover')).toBe('manual');
+      expect(raised).toBeGreaterThan(0);
+      expect(locks()).toBe(1);
+
+      fixture.componentRef.setInput('open', false);
+      fixture.detectChanges();
+      TestBed.tick();
+      expect(locks()).toBe(0);
+    });
+
+    it('visual de hoje: nada muda', () => {
+      const el = render('TRIAL_EXPIRED');
+      TestBed.tick();
+      expect(el.querySelector('[role="dialog"]')?.hasAttribute('popover')).toBe(false);
+      expect(raised).toBe(0);
+      expect(TestBed.inject(ScrollLock).count()).toBe(0);
+    });
   });
 });

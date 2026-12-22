@@ -15,7 +15,7 @@ import {
   NotificationService,
 } from '../../services/notification.service';
 import { ImpersonationService } from '../../services/impersonation.service';
-import { hasTopLayer, lower, raise } from '../core/bottom-sheet/top-layer';
+import { raiseAboveAll } from '../core/bottom-sheet/top-layer';
 
 interface ToastStyle {
   container: string;
@@ -108,31 +108,18 @@ export class ToastHost {
 
   constructor() {
     afterRenderEffect(() => {
-      if (this.toasts().length > 0) this.riseAboveSheets();
+      if (this.toasts().length > 0) raiseAboveAll(this.layer().nativeElement);
     });
     // Uma folha que abre DEPOIS do aviso entra por cima dele: ele sobe de novo. O `toggle` do
     // popover não borbulha, por isso a captura.
     const onToggle = (event: Event) => {
       if (event.target === this.layer().nativeElement || this.toasts().length === 0) return;
-      if ((event as ToggleEvent).newState === 'open') this.riseAboveSheets();
+      if ((event as ToggleEvent).newState === 'open') raiseAboveAll(this.layer().nativeElement);
     };
     this.document.addEventListener('toggle', onToggle, true);
     inject(DestroyRef).onDestroy(() =>
       this.document.removeEventListener('toggle', onToggle, true),
     );
-  }
-
-  /**
-   * No visual novo as folhas moram na camada do topo do navegador, acima de qualquer z-index: o
-   * aviso entra nela também, por último. Lê a classe do `<html>` em vez de injetar `UiNext` porque
-   * este componente está no pacote inicial.
-   */
-  private riseAboveSheets(): void {
-    if (!hasTopLayer() || !this.document.documentElement.classList.contains('ui-next')) return;
-    const layer = this.layer().nativeElement;
-    layer.setAttribute('popover', 'manual');
-    lower(layer);
-    raise(layer);
   }
 
   protected dismiss(id: number): void {

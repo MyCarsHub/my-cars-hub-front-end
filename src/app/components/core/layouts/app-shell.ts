@@ -147,7 +147,7 @@ const PAST_DUE_SNOOZE_MS = 24 * 60 * 60 * 1000;
           conteúdo. Sem ele, o bloco de referência é o <main>, que corta e não rola: focar esse
           campo empurra o <main> e a tela some.
         -->
-        <div #mainScroller class="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip next:pb-[var(--dock-h,0px)]" data-main-scroller>
+        <div #mainScroller class="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip next:pb-[var(--dock-h,0px)] next:*:block" data-main-scroller>
           <router-outlet />
         </div>
         <!-- Visual novo, abaixo de lg: a barra de baixo. Publica \`--dock-h\`, lido na rolagem acima. -->
