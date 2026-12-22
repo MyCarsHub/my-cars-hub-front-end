@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { FormControl } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -26,6 +26,20 @@ class Host {
   readonly legacy = signal<string | null>(null);
 }
 
+/** Como no cadastro do carro: o seletor mora dentro do `<form>` que salva o veículo. */
+@Component({
+  imports: [ReactiveFormsModule, VehicleOwnerPicker],
+  template: `<form [formGroup]="form">
+    @if (open()) {
+      <app-vehicle-owner-picker [control]="form.controls.ownerId" />
+    }
+  </form>`,
+})
+class FormHost {
+  readonly form = new FormGroup({ ownerId: new FormControl('', { nonNullable: true }) });
+  readonly open = signal(true);
+}
+
 describe('VehicleOwnerPicker', () => {
   let quickCreate: ReturnType<typeof vi.fn>;
 
@@ -33,7 +47,7 @@ describe('VehicleOwnerPicker', () => {
     TestBed.resetTestingModule();
     quickCreate = vi.fn().mockReturnValue(of(owner('o3', 'Nova Dona', '***.***.**X-25')));
     TestBed.configureTestingModule({
-      imports: [Host],
+      imports: [Host, FormHost],
       providers: [
         ApiErrorService,
         {
@@ -96,5 +110,59 @@ describe('VehicleOwnerPicker', () => {
     expect(quickCreate).toHaveBeenCalledWith({ fullName: 'Nova Dona', document: '52998224725', consent: true });
     expect(host.control.value).toBe('o3');
     expect(el.querySelector('[data-quick-name]')).toBeNull();
+  });
+
+  describe('proprietário digitado e ainda não cadastrado (FIX-0981)', () => {
+    function openDraft() {
+      setup();
+      const fixture = TestBed.createComponent(FormHost);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      q<HTMLButtonElement>(el, '[data-owner-new]').click();
+      fixture.detectChanges();
+      return { fixture, el, form: fixture.componentInstance.form };
+    }
+
+    it('segura o salvar do carro e diz o que falta, em vez de perder o que foi digitado', () => {
+      const { fixture, el, form } = openDraft();
+      expect(form.valid).toBe(true);
+      type(el, '[data-quick-name]', 'Nova Dona');
+      expect(form.valid).toBe(false);
+      q<HTMLFormElement>(el, 'form').dispatchEvent(new Event('submit'));
+      fixture.detectChanges();
+      expect(q(el, '[data-owner-quick] [role=alert]').textContent).toContain('Cadastrar e escolher');
+    });
+
+    it('cadastrar, cancelar ou voltar para "a locadora" libera o carro', () => {
+      const saved = openDraft();
+      type(saved.el, '[data-quick-name]', 'Nova Dona');
+      type(saved.el, '[data-quick-document]', '529.982.247-25');
+      q<HTMLInputElement>(saved.el, '[data-quick-consent]').click();
+      q<HTMLButtonElement>(saved.el, '[data-quick-save]').click();
+      expect(saved.form.valid).toBe(true);
+      expect(saved.form.value.ownerId).toBe('o3');
+
+      const cancelled = openDraft();
+      type(cancelled.el, '[data-quick-name]', 'Nova Dona');
+      q<HTMLButtonElement>(cancelled.el, '[data-quick-cancel]').click();
+      expect(cancelled.form.valid).toBe(true);
+
+      const closed = openDraft();
+      type(closed.el, '[data-quick-name]', 'Nova Dona');
+      closed.fixture.componentInstance.open.set(false);
+      closed.fixture.detectChanges();
+      expect(closed.form.valid).toBe(true);
+    });
+
+    it('Enter no cadastro rápido cadastra o proprietário, não salva o carro', () => {
+      const { el } = openDraft();
+      type(el, '[data-quick-name]', 'Nova Dona');
+      type(el, '[data-quick-document]', '529.982.247-25');
+      q<HTMLInputElement>(el, '[data-quick-consent]').click();
+      const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+      q(el, '[data-quick-document]').dispatchEvent(enter);
+      expect(enter.defaultPrevented).toBe(true);
+      expect(quickCreate).toHaveBeenCalledTimes(1);
+    });
   });
 });

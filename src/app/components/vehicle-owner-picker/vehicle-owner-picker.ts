@@ -1,7 +1,16 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, FormSubmittedEvent, ReactiveFormsModule, ValidatorFn } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { startWith, switchMap } from 'rxjs';
 
 import { ApiErrorService } from '../../services/api-error.service';
@@ -16,6 +25,8 @@ import { isValidCnpj } from '../../utils/validators/cnpj.validator';
 import { isValidCpf } from '../../utils/validators/cpf.validator';
 
 const CONSENT_TEXT = 'Você declara ter autorização do proprietário para cadastrar estes dados.';
+const DRAFT_TEXT =
+  'Este proprietário ainda não foi cadastrado. Toque em "Cadastrar e escolher" ou em "Cancelar" antes de salvar o carro.';
 
 /**
  * "De outra pessoa ou empresa" no cadastro do carro (canvas de 11/12): escolhe um proprietário
@@ -32,6 +43,7 @@ export class VehicleOwnerPicker implements OnInit {
   private readonly ownersService = inject(OwnersService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** O id do proprietário escolhido (`''` = nenhum). */
   readonly control = input.required<FormControl<string>>();
@@ -74,7 +86,11 @@ export class VehicleOwnerPicker implements OnInit {
     this.control().markAsDirty();
   }
 
+  /** Proprietário digitado e não cadastrado: segura o salvar do carro, que o perderia calado. */
+  private readonly draftValidator: ValidatorFn = () => (this.hasDraft() ? { ownerDraft: true } : null);
+
   ngOnInit(): void {
+    this.guardDraft();
     this.ownersService.list().subscribe({
       next: (list) => this.owners.set(list),
       error: (err: unknown) => {
@@ -82,6 +98,35 @@ export class VehicleOwnerPicker implements OnInit {
         this.quickError.set(this.apiErrors.messageFor(err, 'Não foi possível carregar os proprietários.'));
       },
     });
+  }
+
+  private hasDraft(): boolean {
+    return this.creating() && !!(this.quickName.value.trim() || this.quickDocument.value.trim());
+  }
+
+  private guardDraft(): void {
+    const control = this.control();
+    control.addValidators(this.draftValidator);
+    for (const field of [this.quickName, this.quickDocument]) {
+      field.valueChanges
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(() => control.updateValueAndValidity());
+    }
+    control.root.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
+      if (event instanceof FormSubmittedEvent && this.hasDraft() && !this.saving()) {
+        this.quickError.set(DRAFT_TEXT);
+      }
+    });
+    this.destroyRef.onDestroy(() => {
+      control.removeValidators(this.draftValidator);
+      control.updateValueAndValidity({ emitEvent: false });
+    });
+  }
+
+  /** Enter aqui cadastra o proprietário; sem isto, salvaria o carro inteiro. */
+  protected onQuickEnter(event: Event): void {
+    event.preventDefault();
+    this.saveQuick();
   }
 
   protected optionLabel(o: Owner): string {
