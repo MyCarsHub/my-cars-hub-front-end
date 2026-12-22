@@ -48,6 +48,7 @@ const COLUMNS: DataListColumn<Row>[] = [
       [loading]="loading()"
       [error]="error()"
       [filtered]="filtered()"
+      [hasActions]="can()"
       emptyText="Nenhuma cobrança."
       [page]="0"
       [totalPages]="3"
@@ -68,6 +69,7 @@ class Host {
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   readonly filtered = signal(false);
+  readonly can = signal<((row: Row) => boolean) | null>(null);
   readonly retry = vi.fn();
   readonly clear = vi.fn();
 }
@@ -92,6 +94,18 @@ describe('DataList no visual novo', () => {
     expect(line.querySelector('app-status-chip')!.textContent).toContain('Atrasada');
     expect([...card.querySelectorAll('dt')].map((d) => d.textContent)).toEqual(['Código']);
     expect(card.querySelector('app-actions-menu')).not.toBeNull();
+  });
+
+  it('o canto do menu só existe na linha que tem menu: sem ele o texto não vaza a margem', () => {
+    const { el } = render(true, (h) => h.can.set((row) => row.id === ROWS[0].id));
+    const cards = [...el.querySelectorAll('[data-card]')];
+    expect(cards.map((c) => c.querySelector('[data-card-menu]') !== null)).toEqual([true, false]);
+  });
+
+  it('nenhum contêiner de medida em volta do menu, que é fixo na tela', () => {
+    const { el } = render(true);
+    expect(el.querySelector('app-actions-menu')!.closest('[class*="@container"]')).toBeNull();
+    expect(el.querySelector('[data-cards]')!.className).toContain('auto-fill');
   });
 
   it('nenhuma caixa por registro e nenhuma linha; a tabela é um cartão só', () => {

@@ -90,6 +90,17 @@ describe('ListToolbar no visual novo', () => {
     expect(find('[data-filter-apply]')!.textContent!.trim()).toBe('Ver 12 cobranças');
   });
 
+  it.each([
+    [null, 'Ver lista'],
+    [0, 'Nenhum resultado'],
+    [1, 'Ver 1 cobrança'],
+  ])('com contagem %s o botão da folha diz "%s"', (count, label) => {
+    const { fixture, find, button } = render((h) => h.count.set(count));
+    button().click();
+    fixture.detectChanges();
+    expect(find('[data-filter-apply]')!.textContent!.trim()).toBe(label);
+  });
+
   it('o botão conta os filtros ligados; a ordem não é filtro', () => {
     const { fixture, find, button } = render();
     expect(find('[data-filter-count]')).toBeNull();

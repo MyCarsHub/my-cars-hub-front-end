@@ -31,22 +31,38 @@ import { ListSearchField } from './list-search-field';
  * In the new look it moves into the toolbar's "Filtros" sheet and counts as one filter that is on
  * whenever its choice is not the FIRST option. A select that only orders the list is not a filter:
  * mark it `listFilterSelect="sort"` and it stays out of the count.
+ *
+ * On a checkbox it adds no look: in the new look the box counts as one filter while it is checked,
+ * brings up "Limpar filtros" by itself and is unchecked by it.
  */
 @Directive({
-  selector: 'select[listFilterSelect]',
-  host: {
-    class:
-      'w-full sm:w-auto min-h-[44px] px-3 text-base border border-edge-field rounded-field ' +
-      'bg-surface text-fg focus:outline-none focus:ring-2 focus:ring-primary-400 ' +
-      'next:w-full next:min-h-12 next:pr-10 next:text-ellipsis',
-  },
+  selector: 'select[listFilterSelect], input[type=checkbox][listFilterSelect]',
+  host: { '[class]': 'look' },
 })
 export class ListFilterSelect {
   readonly purpose = input<'' | 'sort'>('', { alias: 'listFilterSelect' });
-  private readonly select = inject<ElementRef<HTMLSelectElement>>(ElementRef).nativeElement;
+  private readonly field = inject<ElementRef<HTMLSelectElement | HTMLInputElement>>(ElementRef)
+    .nativeElement;
+
+  readonly isCheck = this.field.tagName === 'INPUT';
+  protected readonly look = this.isCheck
+    ? ''
+    : 'w-full sm:w-auto min-h-[44px] px-3 text-base border border-edge-field rounded-field ' +
+      'bg-surface text-fg focus:outline-none focus:ring-2 focus:ring-primary-400 ' +
+      'next:w-full next:min-h-12 next:pr-10 next:text-ellipsis';
 
   isOn(): boolean {
-    return this.purpose() !== 'sort' && this.select.selectedIndex > 0;
+    if ('selectedIndex' in this.field) {
+      return this.purpose() !== 'sort' && this.field.selectedIndex > 0;
+    }
+    return this.field.checked;
+  }
+
+  /** Unchecks the box and tells the page, which owns the value, with the event it listens to. */
+  uncheck(): void {
+    if ('selectedIndex' in this.field || !this.field.checked) return;
+    this.field.checked = false;
+    this.field.dispatchEvent(new Event('change', { bubbles: true }));
   }
 }
 
@@ -201,16 +217,16 @@ let nextId = 0;
         />
       }
 
-      @if (resultCount() !== null || filtersActive()) {
+      @if (resultCount() !== null || canClear()) {
         <div
           class="flex items-center justify-between gap-3"
-          [class]="next() && !filtersActive() ? 'pt-2' : 'min-h-[44px]'"
+          [class]="next() && !canClear() ? 'pt-2' : 'min-h-[44px]'"
         >
           <p data-list-results role="status" aria-live="polite"
             class="text-xs text-fg-subtle tabular-nums next:text-sm">
             {{ resultsText() }}
           </p>
-          @if (filtersActive()) {
+          @if (canClear()) {
             <button
               type="button"
               data-list-clear
@@ -264,8 +280,9 @@ export class ListToolbar<T = string> implements AfterContentChecked {
   private readonly selects = contentChildren(ListFilterSelect, { descendants: true });
   protected readonly searchField = viewChild(ListSearchField);
   protected readonly filtersOpen = signal(false);
-  /** The choice lives in the native select, so it is read again after each check of the page. */
+  /** The choice lives in the native field, so it is read again after each check of the page. */
   private readonly selectsOn = signal(0);
+  private readonly checksOn = signal(0);
 
   protected readonly hasFilters = computed(
     () => this.filterCount() !== null || this.selects().length > 0,
@@ -273,12 +290,20 @@ export class ListToolbar<T = string> implements AfterContentChecked {
   protected readonly hasTopRow = computed(
     () => this.search() || this.hasFilters() || this.periodControl() !== undefined,
   );
-  /** Never a number while the page says no filter is on (e.g. only the order changed). */
+  /** No select counts while the page says no filter is on (e.g. only the order changed). */
   protected readonly filtersOn = computed(
-    () => this.filterCount() ?? (this.filtersActive() ? this.selectsOn() : 0),
+    () =>
+      this.filterCount() ?? (this.filtersActive() ? this.selectsOn() : 0) + this.checksOn(),
+  );
+  protected readonly canClear = computed(
+    () => this.filtersActive() || (this.next() && this.checksOn() > 0),
   );
   /** Each choice in the sheet already filters the list behind it; the button says what is there. */
-  protected readonly applyLabel = computed(() => `Ver ${this.resultsText() || 'resultado'}`);
+  protected readonly applyLabel = computed(() => {
+    const count = this.resultCount();
+    if (count === null) return 'Ver lista';
+    return count === 0 ? 'Nenhum resultado' : `Ver ${this.resultsText()}`;
+  });
 
   protected readonly searchId = `list-search-${++nextId}`;
   /** What the field shows; follows `query` and the user's typing. */
@@ -303,7 +328,10 @@ export class ListToolbar<T = string> implements AfterContentChecked {
   }
 
   ngAfterContentChecked(): void {
-    this.selectsOn.set(this.selects().filter((select) => select.isOn()).length);
+    const on = this.selects().filter((field) => field.isOn());
+    const checks = on.filter((field) => field.isCheck).length;
+    this.checksOn.set(checks);
+    this.selectsOn.set(on.length - checks);
   }
 
   protected openFilters(): void {
@@ -335,6 +363,7 @@ export class ListToolbar<T = string> implements AfterContentChecked {
       this.draft.set('');
       this.queryChange.emit('');
     }
+    if (this.next()) this.selects().forEach((field) => field.uncheck());
     this.clearFilters.emit();
   }
 

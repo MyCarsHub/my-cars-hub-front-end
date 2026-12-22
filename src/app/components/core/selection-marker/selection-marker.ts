@@ -23,6 +23,8 @@ export const CHOICE_SCROLL = 'overflow-x-auto [scrollbar-width:none] [&::-webkit
 
 /** Fundo de controle parado: aparece tanto na página quanto dentro de um cartão. */
 export const CHOICE_FILL = 'bg-fg/[0.07]';
+/** O mesmo fundo onde a tela já manda outro. Escrito por extenso: o Tailwind só gera o que lê. */
+export const CHOICE_FILL_OVER = 'bg-fg/[0.07]!';
 
 /** Ligado, fora de um seletor (o filtro aplicado): o mesmo par de cores do marcador. */
 export const CHOICE_CHOSEN = 'bg-black text-white dark:bg-white dark:text-black';

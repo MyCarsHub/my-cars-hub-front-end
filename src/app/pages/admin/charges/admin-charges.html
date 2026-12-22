@@ -75,7 +75,7 @@
             <option [value]="o.value" [selected]="duePreset() === o.value">Vencimento: {{ o.label }}</option>
           }
         </select>
-        <select listFilterSelect aria-label="Ordenar" data-testid="sort"
+        <select listFilterSelect="sort" aria-label="Ordenar" data-testid="sort"
                 (change)="setSort($any($event.target).value)">
           <option value="" [selected]="sort() === null">Ordenar: {{ defaultSortLabel() }}</option>
           @for (o of sortOptions; track o.value) {
@@ -85,6 +85,7 @@
         <label listFilters class="inline-flex items-center gap-3 min-h-[44px] cursor-pointer select-none">
           <input
             type="checkbox"
+            listFilterSelect
             data-testid="toggle-internal"
             class="h-5 w-5 rounded border-edge-field text-primary-500 focus:ring-primary-400"
             [checked]="includeInternal()"

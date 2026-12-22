@@ -7,6 +7,7 @@ import { ApiErrorService } from '../../../services/api-error.service';
 import { AdminCapabilitiesService } from '../../../services/admin-capabilities.service';
 import { ImpersonationService } from '../../../services/impersonation.service';
 import { NotificationService } from '../../../services/notification.service';
+import { provideUiNextOn } from '../../../services/ui-next.testing';
 import type {
   AdminChargeListItem,
   AdminChargesPage,
@@ -208,6 +209,48 @@ describe('AdminCharges: filtros, ordem e lote', () => {
       expect.objectContaining({ kind: null, status: null, companyId: null, q: null, sort: 'COMPANY_ASC' }),
     );
     expect(q('[data-list-clear]')).toBeNull();
+  });
+
+  describe('no visual novo', () => {
+    const count = (h: Pick<Harness, 'q'>) => h.q('[data-filter-count]')?.textContent ?? null;
+
+    function renderNext() {
+      TestBed.configureTestingModule({ providers: [provideUiNextOn()] });
+      const h = render();
+      h.q<HTMLButtonElement>('app-filter-button button')!.click();
+      h.fixture.detectChanges();
+      return h;
+    }
+
+    it('o botão Filtros não conta a ordem: um filtro e a ordem trocada são 1', () => {
+      const h = renderNext();
+      h.pick('[data-testid="sort"]', 'COMPANY_ASC');
+      expect(count(h)).toBeNull();
+      h.pick('[data-testid="filter-kind"]', 'CAUCAO');
+      expect(count(h)).toBe('1');
+    });
+
+    it('"Incluir empresas internas" conta como filtro e sai no Limpar filtros', () => {
+      const h = renderNext();
+      h.toggleInternal();
+      expect(count(h)).toBe('1');
+      h.pick('[data-testid="filter-kind"]', 'CAUCAO');
+      expect(count(h)).toBe('2');
+
+      h.q<HTMLButtonElement>('[data-list-clear]')!.click();
+      h.fixture.detectChanges();
+      expect(list).toHaveBeenLastCalledWith(
+        expect.objectContaining({ includeInternal: false, kind: null }),
+      );
+      expect(count(h)).toBeNull();
+      expect(h.q('[data-list-clear]')).toBeNull();
+    });
+  });
+
+  it('hoje "Incluir empresas internas" sozinha não mostra Limpar filtros', () => {
+    const h = render();
+    h.toggleInternal();
+    expect(h.q('[data-list-clear]')).toBeNull();
   });
 
   it('o ⋮ do topo só ativa "Selecionar para tentar de novo" na aba Com falha', () => {

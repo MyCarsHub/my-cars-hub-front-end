@@ -97,7 +97,13 @@ const CARD_BOX =
  * is one card. Hover brightens the text and a press dims the row, never a grey.
  */
 const NEXT_TABLE = 'rounded-card bg-surface pt-1 pb-3';
-const NEXT_CARDS = 'grid gap-x-8 gap-y-5 py-1 @2xl:grid-cols-2';
+/**
+ * Two columns once each has 20rem, never three. By the size of the tracks and not by a container
+ * query: a query container around the kebab displaces its `fixed` menu in older Safari.
+ */
+const NEXT_CARDS =
+  'grid gap-x-8 gap-y-5 py-1 ' +
+  'grid-cols-[repeat(auto-fill,minmax(min(100%,max(20rem,50%_-_1rem)),1fr))]';
 const NEXT_CARD = 'flex items-start min-w-0 transition-opacity duration-tap motion-reduce:transition-none';
 
 const EXPORT =
@@ -159,7 +165,6 @@ const NEXT_EXPORT =
     <div
       [attr.aria-busy]="loading()"
       class="min-w-0"
-      [class]="next() ? '@container' : ''"
       [class.relative]="fit()"
     >
       @if (loading()) {

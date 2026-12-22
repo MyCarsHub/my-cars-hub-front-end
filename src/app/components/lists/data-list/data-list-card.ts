@@ -63,7 +63,11 @@ import type { DataListRowView } from './data-list-column';
         }
         <ng-container [ngTemplateOutlet]="pairs" />
       </div>
-      <div class="shrink-0 -mt-2 -mr-3"><ng-container [ngTemplateOutlet]="kebab" /></div>
+      @if (menu() && view().hasActions) {
+        <div data-card-menu class="shrink-0 -mt-2 -mr-3">
+          <ng-container [ngTemplateOutlet]="kebab" />
+        </div>
+      }
     } @else {
       <div class="flex items-start justify-between gap-2 min-w-0">
         <div class="min-w-0 font-semibold text-fg">
