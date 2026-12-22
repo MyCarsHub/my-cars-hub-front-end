@@ -24,10 +24,11 @@ export interface CompareRow {
   selector: 'app-compare-rows',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="rounded-2xl border border-edge-soft overflow-hidden" data-testid="compare-rows">
+    <div class="rounded-2xl next:rounded-inner border border-edge-soft overflow-hidden" data-testid="compare-rows">
       <div
         class="grid grid-cols-2 sm:grid-cols-[minmax(8rem,1fr)_1fr_1fr] gap-x-3 bg-surface-muted px-4 py-2
-               text-xs font-semibold uppercase tracking-wide text-fg-subtle"
+               text-xs font-semibold uppercase tracking-wide text-fg-subtle
+               next:text-sm next:normal-case next:tracking-normal"
         aria-hidden="true"
       >
         <span class="hidden sm:block">Campo</span>
@@ -49,7 +50,7 @@ export interface CompareRow {
         <dl>
           @for (row of rows(); track row.key; let i = $index) {
             <div
-              class="enter-up border-t border-edge-soft px-4 py-3 border-l-4 transition-colors"
+              class="enter-up border-t border-edge-soft px-4 py-3 next:py-4 border-l-4 next:border-l-transparent transition-colors"
               [class]="row.divergent
                 ? 'border-l-amber-500 bg-amber-50 dark:bg-amber-500/10'
                 : 'border-l-transparent hover:bg-canvas'"

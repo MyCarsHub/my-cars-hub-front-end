@@ -7,11 +7,17 @@ const TONE: Record<StatusChipTone, string> = {
   green: 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200',
   orange: 'bg-primary-50 dark:bg-primary-500/15 text-primary-700 dark:text-primary-300',
   amber: 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200',
-  neutral: 'bg-surface-sunken dark:bg-surface-strong text-fg-muted',
+  neutral: 'bg-surface-sunken dark:bg-surface-strong next:bg-chip-neutral text-fg-muted',
   blue: 'bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300',
   red: 'bg-rose-100 dark:bg-rose-500/15 text-rose-800 dark:text-rose-200',
   white: 'bg-white/15 text-white',
 };
+
+/**
+ * No visual novo o azul é o oficial da marca, venha ele do tom ou de uma classe pronta de
+ * `status-maps.ts` ("Ativo", "Agendada"): todo chip azul do app muda aqui, num lugar só.
+ */
+const OFFICIAL_BLUE = 'next:bg-brand-blue-soft next:text-brand-blue-strong';
 
 const BASE =
   'inline-flex items-center rounded-full font-semibold whitespace-nowrap flex-none ' +
@@ -48,7 +54,8 @@ export class StatusChip {
   readonly wrap = input(false);
 
   protected readonly hostClass = computed(() => {
-    const color = this.colorClass() ?? TONE[this.tone()];
+    const own = this.colorClass() ?? TONE[this.tone()];
+    const color = own.includes('bg-blue-') ? `${own} ${OFFICIAL_BLUE}` : own;
     if (this.wrap()) {
       const size = this.size() === 'sm' ? 'min-h-[22px] py-0.5 px-2 text-xs' : 'min-h-[26px] py-1 px-2.5 text-[12.5px]';
       return `${WRAP_BASE} ${size} ${color}`;

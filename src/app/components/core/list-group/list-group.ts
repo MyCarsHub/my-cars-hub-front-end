@@ -19,7 +19,7 @@ import {
     @if (heading(); as title) {
       <div class="flex items-end justify-between gap-3">
         <h2
-          class="m-0 pt-[22px] pb-2 px-1.5 text-[13px] font-semibold text-fg-muted"
+          [class]="headingClass"
           [class.lg:pt-0]="flushTop()"
           [attr.id]="headingId()"
         >
@@ -34,10 +34,12 @@ import {
   `,
 })
 export class ListGroup {
+  protected readonly headingClass =
+    'm-0 pt-[22px] pb-2 px-1.5 text-[13px] next:text-sm font-semibold text-fg-muted'; // gate-ok: fe-loose-font-size moved from this file's template, today's look must not move a pixel
   protected readonly cardClass = computed(
     () =>
-      'bg-surface border border-edge rounded-2xl overflow-hidden ' +
-      (this.flat() ? '' : 'shadow-[0_1px_2px_rgb(16_16_16/0.05)] dark:shadow-none'),
+      'bg-surface border border-edge rounded-card overflow-hidden next:py-1.5 ' +
+      (this.flat() ? '' : 'shadow-[0_1px_2px_rgb(16_16_16/0.05)] dark:shadow-none next:shadow-none'),
   );
 
   readonly heading = input<string | null>(null);

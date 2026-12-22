@@ -38,14 +38,20 @@ function display(value: SpecStripItem['value']): string | null {
   host: { class: '@container block min-w-0' },
   template: `
     <dl
-      class="m-0 grid grid-cols-2 @min-[24rem]:grid-cols-4 gap-x-1 gap-y-3"
+      class="m-0 grid grid-cols-2 @min-[24rem]:grid-cols-4 gap-x-1 gap-y-3 next:gap-x-4 next:gap-y-5"
       [attr.aria-label]="ariaLabel()"
     >
       @for (cell of cells(); track $index) {
-        <div class="flex min-w-0 flex-col-reverse items-center gap-1 text-center" data-spec>
-          <dt class="text-xs text-fg-subtle">{{ cell.label }}</dt>
+        <!-- Visual novo: ícone à esquerda e, ao lado, o valor sobre o nome. -->
+        <div
+          class="flex min-w-0 flex-col-reverse items-center gap-1 text-center
+                 next:grid next:grid-cols-[auto_minmax(0,1fr)] next:gap-x-3 next:gap-y-0 next:text-left"
+          data-spec
+        >
+          <dt class="text-xs text-fg-subtle next:col-start-2 next:text-sm">{{ cell.label }}</dt>
           <dd
-            class="m-0 max-w-full text-sm font-semibold tabular-nums [overflow-wrap:anywhere]"
+            class="m-0 max-w-full text-sm font-semibold tabular-nums [overflow-wrap:anywhere]
+                   next:col-start-2 next:row-start-1 next:text-base"
             [class.text-fg]="!cell.empty"
             [class.text-fg-subtle]="cell.empty"
             [attr.aria-label]="cell.empty ? 'Não informado' : null"
@@ -54,7 +60,7 @@ function display(value: SpecStripItem['value']): string | null {
           </dd>
           @if (cell.icon; as d) {
             <svg
-              class="h-[22px] w-[22px] flex-none text-fg-muted"
+              class="h-[22px] w-[22px] flex-none text-fg-muted next:row-span-2 next:row-start-1"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
