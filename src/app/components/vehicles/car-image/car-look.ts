@@ -17,8 +17,9 @@ export interface CarLookSource {
 }
 
 /**
- * Qualquer um dos nomes da lista, como palavra inteira. O espaço dentro do nome é um separador
- * opcional: `t cross` acha "T-Cross" e "TCROSS".
+ * Qualquer um dos nomes da lista, como palavra inteira. Os nomes se separam só por vírgula MAIS
+ * espaço (ou quebra de linha); vírgula colada faz parte da expressão. O espaço dentro do nome é um
+ * separador opcional: `t cross` acha "T-Cross" e "TCROSS". Espaço obrigatório se escreve `\\s`.
  */
 function anyOf(names: string): RegExp {
   return new RegExp(`\\b(${names.split(/,\s+/).join('|').replaceAll(' ', ' ?')})(?!\\w)`);
@@ -40,11 +41,15 @@ const COLORS: readonly (readonly [CarColor, RegExp])[] = [
   ['blue', anyOf('azul, blue')],
   [
     'white',
-    anyOf(`branc[oa], white, vermelh[oa], red, vinho, bordo, grena, verde, amarel[oa], bege, creme,
-      marrom, castanh[oa], dourad[oa], ouro, bronze, cobre, champagne, champanhe, rosa, pink, rox[oa],
-      violeta, lilas, salmao, (?<!azul )turquesa, fantasia`),
+    anyOf(`branc[oa], white, vermelh[oa], red, vinho, bordo, bordeaux, grena, verde, amarel[oa], bege,
+      creme, marrom, castanh[oa], dourad[oa], bronze, cobre, champagne, champanhe, rosa, pink,
+      rox[oa], violeta, lilas, salmao, (?<!azul )turquesa, (^|e )perola, fantasia`),
   ],
 ];
+
+/** 2008 também é ano: sem a marca, só é o Peugeot sozinho, com o motor ("1.6") ou com a versão. */
+const PEUGEOT_TRIMS =
+  'active|allure|crossway|feline|griffe|gt|roadtrip|roland|skywalker|style|thp|turbo';
 
 /**
  * O cadastro não guarda a carroceria; o modelo diz, quase sempre na grafia da FIPE ("ONIX SED.
@@ -55,27 +60,27 @@ const COLORS: readonly (readonly [CarColor, RegExp])[] = [
 const BODIES: readonly (readonly [CarBody | null, RegExp])[] = [
   [
     null,
-    anyOf(`pick up, p up, picape, furg\\w*, strada, saveiro, toro, montana, (?<!20 )s 10,
+    anyOf(`pick up, p up, picape, furg\\w*, strada, saveiro, toro, montana, (?<!hb 20 )s 10,
       hilux(?! sw), ranger, oroch, amarok, frontier, l 200, triton, maverick, rampage, titano, ram,
       ^[123]500, classic (laramie|r t), dakota, silverado, f (100|150|250|1000), courier, hoggar,
       shark, gladiator, poer, tasman, hunter, fiorino, kombi, doblo, kangoo, partner, berlingo,
-      ducato, scudo, boxer, expert, jumper, jumpy, master, trafic, transit, hiace, besta, bongo,
-      h 100, hr(?! v)`),
+      ducato, scudo, (?<!\\be\\s)boxer, expert, jumper, jumpy, master, trafic, transit, hiace,
+      besta, bongo, h 100, hr(?! v)`),
   ],
   [
     'sedan',
-    anyOf(`sed, seda, sedan\\w*, sd, onix.*(plus|\\+), joy plus, ka \\+, hb 20 s, focus fastback,
-      polo classic, logan, voyage`),
+    anyOf(`sed, seda, sedan\\w*, sd, onix.*\\bplus, (joy|ka) plus, (onix|ka)\\+\\d*, hb 20 s,
+      focus fastback, polo classic, logan, voyage`),
   ],
-  ['hatch', anyOf('hat, hatch, hatchback, hb, cruze sport')],
+  ['hatch', anyOf('hat, hatch, hatchback, hb, cruze sport\\d?')],
   [
     'suv',
     anyOf(`suv, (corolla|yaris|eclipse|t) cross, [chwz]r v, sw4, hilux sw 4, peugeot (e )?[235]008,
-      ^(e )?[235]008(?= \\d| (active|allure|crossway|griffe|gt|roadtrip|roland|skywalker|style)|$),
-      creta, tracker, kicks, kait, nivus, taos, tiguan, tera, renegade, compass, commander, duster,
-      captur, kardian, boreal, pulse, fastback, eco sport, territory, tucson, ix 35, sportage,
-      sorento, santa fe, tiggo\\w*, aircross\\w*, cactus, basalt, rav 4, equinox, trailblazer, blazer,
-      captiva, song, yuan, haval, asx, outlander, pajero`),
+      ^(e )?[235]008(?=$|\\s\\d\\s\\d|\\s(${PEUGEOT_TRIMS})), creta, tracker, kicks, kait, nivus,
+      taos, tiguan, tera, renegade, compass, commander, duster, captur, kardian, boreal, pulse,
+      fastback, eco sport, territory, tucson, ix 35, sportage, sorento, santa fe, tiggo\\w*,
+      aircross\\w*, cactus, basalt, rav 4, equinox, trailblazer, blazer, captiva, song, yuan, haval,
+      asx, outlander, pajero, forester, xv`),
   ],
   [
     'hatch',
