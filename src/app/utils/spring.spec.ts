@@ -14,6 +14,8 @@ describe('Spring', () => {
   });
 
   afterEach(() => {
+    // O relógio é de todas as molas: uma que fique no meio do caminho o prende para o próximo teste.
+    vi.advanceTimersByTime(5000);
     vi.useRealTimers();
     vi.unstubAllGlobals();
     Reflect.deleteProperty(window, 'matchMedia');
@@ -110,6 +112,53 @@ describe('Spring', () => {
     vi.advanceTimersByTime(17);
     expect(update).not.toHaveBeenCalled();
   });
+
+  it('uma mola que quebra sai do relógio, avisa o erro, e as outras chegam', () => {
+    const reported: unknown[] = [];
+    vi.stubGlobal('queueMicrotask', (task: () => void) => {
+      expect(task).toThrow();
+      try {
+        task();
+      } catch (error) {
+        reported.push(error);
+      }
+    });
+    const failure = new Error('painel destruído');
+    const broken = vi.fn(() => {
+      throw failure;
+    });
+    const sheet = new Spring(0, broken);
+    const backdrop = new Spring(0, () => undefined);
+    sheet.to(300);
+    backdrop.to(1);
+    vi.advanceTimersByTime(2000);
+
+    expect(broken).toHaveBeenCalledTimes(1);
+    expect(reported).toEqual([failure]);
+    expect(backdrop.value).toBe(1);
+
+    const later = new Spring(0, () => undefined);
+    later.to(50);
+    vi.advanceTimersByTime(2000);
+    expect(later.value).toBe(50);
+  });
+
+  it.each([false, true])(
+    'mandada para outro alvo ao chegar, só o onRest novo vale (movimento reduzido: %s)',
+    (reduced) => {
+      reducedMotion(reduced);
+      const first = vi.fn();
+      const second = vi.fn();
+      const spring: Spring = new Spring(0, (value) => {
+        if (value === 100) spring.to(0, { onRest: second });
+      });
+      spring.to(100, { onRest: first });
+      vi.advanceTimersByTime(3000);
+      expect(spring.value).toBe(0);
+      expect(first).not.toHaveBeenCalled();
+      expect(second).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('movimento reduzido: pula para o alvo e avisa na hora', () => {
     reducedMotion(true);

@@ -56,6 +56,8 @@ export class Spring {
   private stiffness = 0;
   private friction = 0;
   private onRest: (() => void) | undefined;
+  /** Conta as ordens (`to`, `jump`, `stop`): diz se `onUpdate` deu uma nova enquanto rodava. */
+  private orders = 0;
 
   constructor(
     initial: number,
@@ -81,10 +83,10 @@ export class Spring {
   /** Vai até `target`, saindo de onde está e com a velocidade que tem. */
   to(target: number, move: SpringMove = {}): void {
     if (typeof window === 'undefined' || !window.requestAnimationFrame || prefersReducedMotion()) {
-      this.jump(target);
-      move.onRest?.();
+      this.settle(target, move.onRest);
       return;
     }
+    this.orders++;
     const angular = (2 * Math.PI) / (move.response ?? DEFAULT_RESPONSE_S);
     this.goal = target;
     this.stiffness = angular ** 2;
@@ -97,18 +99,26 @@ export class Spring {
 
   /** Põe em `value` sem animar (o dedo está arrastando). */
   jump(value: number): void {
-    this.stop();
-    this.position = value;
-    this.goal = value;
-    this.onUpdate(value);
+    this.settle(value);
   }
 
   /** Congela onde está (o dedo pegou, ou o dono foi destruído). */
   stop(): void {
+    this.orders++;
     Spring.moving.delete(this);
     this.speed = 0;
     this.goal = this.position;
     this.onRest = undefined;
+  }
+
+  /** Para em `value` e avisa, a não ser que o próprio `onUpdate` já tenha mandado para outro lugar. */
+  private settle(value: number, onRest?: () => void): void {
+    this.stop();
+    this.position = value;
+    this.goal = value;
+    const order = this.orders;
+    this.onUpdate(value);
+    if (this.orders === order) onRest?.();
   }
 
   private static wake(): void {
@@ -124,7 +134,17 @@ export class Spring {
     Spring.frame = null;
     for (const spring of [...Spring.moving]) {
       // Uma mola pode ter parado a outra neste mesmo quadro (fechar a folha solta o fundo).
-      if (Spring.moving.has(spring)) spring.advance(seconds);
+      if (!Spring.moving.has(spring)) continue;
+      try {
+        spring.advance(seconds);
+      } catch (error) {
+        // O relógio é de todas: quem quebrou sai, as outras seguem. O erro sobe sozinho, para o
+        // tratador global registrar como qualquer outro.
+        spring.stop();
+        queueMicrotask(() => {
+          throw error;
+        });
+      }
     }
     if (Spring.moving.size > 0 && Spring.frame === null) {
       Spring.frame = window.requestAnimationFrame(Spring.tick);
@@ -146,8 +166,6 @@ export class Spring {
       this.onUpdate(this.position);
       return;
     }
-    const rested = this.onRest;
-    this.jump(this.goal);
-    rested?.();
+    this.settle(this.goal, this.onRest);
   }
 }
