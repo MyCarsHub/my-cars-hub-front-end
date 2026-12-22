@@ -38,6 +38,14 @@ describe('audit-labels', () => {
     expect(auditActionTone('VEHICLE_CREATED')).toBe('green');
   });
 
+  it.each([
+    ['INCIDENT_CREATED', 'Criação de sinistro'],
+    ['INSPECTION_APPROVED', 'Aprovação de vistoria'],
+    ['INSURANCE_POLICY_DOCUMENT_ATTACHED', 'Anexo de seguro apólice documento'],
+  ])('%s, sem rótulo próprio, sai todo em português: "%s"', (code, label) => {
+    expect(auditActionLabel(code)).toBe(label);
+  });
+
   it('sem verbo conhecido ainda é legível e nunca vazio', () => {
     expect(auditActionLabel('FOO_BAR_ZAPPED')).toBe('Foo bar zapped');
     expect(auditActionTone('FOO_BAR_ZAPPED')).toBe('neutral');

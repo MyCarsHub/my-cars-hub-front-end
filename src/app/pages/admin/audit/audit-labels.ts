@@ -174,6 +174,12 @@ const VERB_NOUNS: Readonly<Record<string, { noun: string; tone: AuditTone }>> = 
   RESENT: { noun: 'Reenvio', tone: 'neutral' },
   DISPATCHED: { noun: 'Envio', tone: 'neutral' },
   REPLIED: { noun: 'Resposta', tone: 'neutral' },
+  ATTACHED: { noun: 'Anexo', tone: 'green' },
+  UPLOADED: { noun: 'Anexo', tone: 'green' },
+  GENERATED: { noun: 'Geração', tone: 'green' },
+  RENEWED: { noun: 'Renovação', tone: 'green' },
+  SUBMITTED: { noun: 'Envio', tone: 'neutral' },
+  RECAPTURED: { noun: 'Nova foto', tone: 'amber' },
 };
 
 /** Palavras do sujeito do código, para a frase de reserva. Palavra fora daqui fica minúscula. */
@@ -224,6 +230,19 @@ const SUBJECT_WORDS: Readonly<Record<string, string>> = {
   EDIT: 'edição',
   REQUEST: 'pedido',
   SESSION: 'sessão',
+  INCIDENT: 'sinistro',
+  INSPECTION: 'vistoria',
+  DOCUMENT: 'documento',
+  PHOTO: 'foto',
+  REPORT: 'laudo',
+  CHECKLIST: 'roteiro',
+  INSURANCE: 'seguro',
+  POLICY: 'apólice',
+  MAINTENANCE: 'manutenção',
+  EXPENSE: 'gasto',
+  FINE: 'multa',
+  OWNER: 'proprietário',
+  NOTE: 'anotação',
 };
 
 function capitalize(text: string): string {
