@@ -39,9 +39,11 @@ import { ptBrMoneyCents } from '../../utils/validators/ptbr-money.validator';
 export const OWNER_CONSENT_TEXT =
   'Você declara ter autorização do proprietário para cadastrar estes dados.';
 
+const CNPJ_REMOVAL_TEXT = 'O CNPJ gravado será apagado quando você salvar.';
+
 /**
- * Cadastro e edição do proprietário (canvas de 11/12). CPF e Pix chegam mascarados: na edição
- * os campos começam vazios e vazio mantém o que está gravado.
+ * Cadastro e edição do proprietário (canvas de 11/12). CPF, CNPJ e Pix chegam mascarados: na
+ * edição os campos começam vazios e vazio mantém o que está gravado.
  */
 @Component({
   selector: 'app-owner-form',
@@ -73,8 +75,22 @@ export class OwnerForm implements OnInit {
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly consentError = signal(false);
-  /** Na edição: o que está gravado, para o placeholder dizer "mantém ***". */
+  /** Na edição: o que está gravado; a máscara vira o placeholder do campo vazio. */
   protected readonly stored = signal<Owner | null>(null);
+  /** "Remover CNPJ" pedido e ainda não salvo: só assim o vazio apaga o gravado. */
+  protected readonly removingCnpj = signal(false);
+  protected readonly cnpjPlaceholder = computed(
+    () => (!this.removingCnpj() && this.stored()?.cnpjMasked) || '00.000.000/0000-00',
+  );
+  protected readonly cnpjHint = computed(() => {
+    if (this.removingCnpj()) return CNPJ_REMOVAL_TEXT;
+    return this.stored()?.cnpjMasked
+      ? 'Gravado. Preencha só para trocar.'
+      : 'Se o carro estiver no nome de uma empresa dele.';
+  });
+  protected readonly cnpjRemovalStatus = computed(() =>
+    this.removingCnpj() ? CNPJ_REMOVAL_TEXT : '',
+  );
 
   protected readonly form = this.fb.nonNullable.group({
     fullName: ['', [Validators.required, Validators.maxLength(180)]],
@@ -107,7 +123,7 @@ export class OwnerForm implements OnInit {
   protected readonly fixedPeriodLabel = computed(() => `Por carro, ${periodWord(this.frequency())}`);
 
   protected readonly nameMessages = { required: 'Informe o nome completo.' };
-  protected readonly cpfMessages = { cpf: 'CPF inválido. Confira os 11 números.' };
+  protected readonly cpfMessages = { required: 'Informe o CPF.', cpf: 'CPF inválido. Confira os 11 números.' };
   protected readonly cnpjMessages = { cnpj: 'CNPJ inválido. Confira os 14 números.' };
   protected readonly phoneMessages = { required: 'Informe o telefone.', phone: 'Telefone com DDD, só números.' };
   protected readonly adminMessages = { maxlength: 'Use até 120 caracteres.' };
@@ -162,6 +178,13 @@ export class OwnerForm implements OnInit {
 
   protected onCnpjInput(event: Event): void {
     applyMaskedDocumentInput(event, this.form.controls.cnpj, maskCnpj);
+    if (this.form.controls.cnpj.value) this.removingCnpj.set(false);
+  }
+
+  /** Marca (ou desfaz) a remoção do CNPJ gravado; nada muda no servidor até salvar. */
+  protected toggleCnpjRemoval(): void {
+    this.removingCnpj.update((removing) => !removing);
+    this.form.controls.cnpj.reset('');
   }
 
   protected onPhoneInput(event: Event): void {
@@ -173,13 +196,13 @@ export class OwnerForm implements OnInit {
     this.form.controls.fee.setErrors(null);
   }
 
-  /** Validação que depende de outros campos ou do modo (CPF obrigatório só no cadastro). */
+  /** Validação que depende de outros campos ou do que já está gravado (CPF e Pix). */
   private validate(): { cpf: string; cnpj: string; phone: string; feeValue: number | null } {
     const c = this.form.controls;
     const cpf = normalizeDocument(c.cpf.value);
     const cnpj = normalizeDocument(c.cnpj.value);
     const phone = normalizePhone(c.phone.value);
-    if (!cpf && !this.isEdit()) c.cpf.setErrors({ required: true });
+    if (!cpf && !this.stored()?.cpfMasked) c.cpf.setErrors({ required: true });
     else if (cpf && !isValidCpf(cpf)) c.cpf.setErrors({ cpf: true });
     if (cnpj && !isValidCnpj(cnpj)) c.cnpj.setErrors({ cnpj: true });
     if (phone && (phone.length < 10 || phone.length > 11)) c.phone.setErrors({ phone: true });
@@ -217,7 +240,8 @@ export class OwnerForm implements OnInit {
     const payload: OwnerRequest = {
       fullName: raw.fullName.trim(),
       cpf: checked.cpf || null,
-      cnpj: this.isEdit() ? checked.cnpj : checked.cnpj || null,
+      // `null` mantém o gravado e `''` apaga: só "Remover CNPJ" manda o vazio.
+      cnpj: checked.cnpj || (this.removingCnpj() ? '' : null),
       phone: checked.phone,
       email: raw.email.trim() || null,
       pixKey: raw.pixKey.trim() || null,
