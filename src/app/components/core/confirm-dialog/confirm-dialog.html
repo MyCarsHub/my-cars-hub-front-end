@@ -1,4 +1,40 @@
+<!-- Um `ng-content` por componente: repetido nos dois visuais, só um deles receberia o conteúdo. -->
+<ng-template #content><ng-content /></ng-template>
+
 @if (open()) {
+@if (next()) {
+<!-- O foco abre no botão seguro: apagar algo pede um gesto, não o Enter que sobrou do anterior. -->
+<app-bottom-sheet dialogRole="alertdialog" size="sm" comesBack [title]="title()" [subtitle]="message()"
+  [closable]="false" [busy]="busy()" (closed)="onCancel()">
+  <!-- Quem projeta aqui já traz a própria margem lateral: a da folha é desfeita. -->
+  <div class="-mx-4 empty:hidden sm:-mx-6"><ng-container [ngTemplateOutlet]="content" /></div>
+
+  @if (optionLabel()) {
+  <label class="flex min-h-11 cursor-pointer items-start gap-3 pt-2 text-base text-fg">
+    <input type="checkbox" [checked]="optionChecked()" (change)="onOptionToggle($event)"
+      class="size-6 shrink-0 accent-primary-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400" />
+    <span class="min-w-0 flex-1">
+      {{ optionLabel() }}
+      @if (optionHint()) {
+      <span class="mt-0.5 block text-sm text-fg-muted">{{ optionHint() }}</span>
+      }
+    </span>
+  </label>
+  }
+
+  <!-- Lado a lado quando cabem; rótulo comprido empilha com a ação em cima. -->
+  <div sheetFooter class="flex flex-wrap-reverse gap-2">
+    @if (cancelLabel()) {
+    <button appButton="neutral" type="button" class="min-w-fit grow basis-2/5" data-autofocus [disabled]="busy()"
+      (click)="onCancel()">{{ cancelLabel() }}</button>
+    }
+    @if (confirmLabel()) {
+    <button [appButton]="confirmKind()" type="button" class="min-w-fit grow basis-2/5"
+      [phase]="busy() ? 'busy' : 'idle'" (click)="onConfirm()">{{ confirmLabel() }}</button>
+    }
+  </div>
+</app-bottom-sheet>
+} @else {
 <div @backdrop class="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm" (click)="onCancel()" aria-hidden="true"></div>
 
 <div @dialog role="dialog" aria-modal="true" [attr.aria-labelledby]="'confirm-dialog-title'"
@@ -57,7 +93,7 @@
 
     <!-- Optional rich body (e.g. a summary). Scrolls on its own so the buttons stay in view. -->
     <div class="min-h-0 overflow-y-auto overscroll-contain empty:hidden">
-      <ng-content />
+      <ng-container [ngTemplateOutlet]="content" />
     </div>
 
     @if (optionLabel()) {
@@ -96,4 +132,5 @@
     </div>
   </div>
 </div>
+}
 }

@@ -1,13 +1,21 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
+  inject,
   input,
   output,
   signal,
 } from '@angular/core';
-import { animate, style, transition, trigger } from '@angular/animations';
+
+import { formatBrl } from '../../../pipes/brl.pipe';
+import { UiNext } from '../../../services/ui-next.service';
+import { BottomSheet } from '../bottom-sheet/bottom-sheet';
+import { Button } from '../button/button';
+import { DIALOG_ANIMATIONS } from '../overlay/dialog-animations';
+import { SheetAmount } from '../sheet-amount/sheet-amount';
 
 /**
  * Reusable "mark as paid" dialog with a date picker + amount readout.
@@ -21,32 +29,8 @@ import { animate, style, transition, trigger } from '@angular/animations';
   host: {
     '(document:keydown.escape)': 'onEscape($event)',
   },
-  animations: [
-    trigger('backdrop', [
-      transition(':enter', [
-        style({ opacity: 0 }),
-        animate('150ms ease-out', style({ opacity: 1 })),
-      ]),
-      transition(':leave', [
-        animate('150ms ease-in', style({ opacity: 0 })),
-      ]),
-    ]),
-    trigger('dialog', [
-      transition(':enter', [
-        style({ opacity: 0, transform: 'scale(0.95) translateY(-8px)' }),
-        animate(
-          '200ms cubic-bezier(0.4, 0, 0.2, 1)',
-          style({ opacity: 1, transform: 'scale(1) translateY(0)' }),
-        ),
-      ]),
-      transition(':leave', [
-        animate(
-          '150ms cubic-bezier(0.4, 0, 0.2, 1)',
-          style({ opacity: 0, transform: 'scale(0.95) translateY(-8px)' }),
-        ),
-      ]),
-    ]),
-  ],
+  imports: [BottomSheet, Button, NgTemplateOutlet, SheetAmount],
+  animations: DIALOG_ANIMATIONS,
 })
 export class MarkPaidDialog {
   open = input.required<boolean>();
@@ -66,12 +50,13 @@ export class MarkPaidDialog {
   confirmed = output<string>();
   cancelled = output<void>();
 
+  protected readonly next = inject(UiNext).on;
   private readonly _today = todayIso();
   protected readonly selectedDate = signal<string>(this._today);
 
   protected readonly effectiveMax = computed(() => this.maxDate() ?? this._today);
   protected readonly effectiveMin = computed(() => this.minDate() ?? '');
-  protected readonly formattedAmount = computed(() => formatBRL(this.amountCents()));
+  protected readonly formattedAmount = computed(() => formatBrl(this.amountCents()));
 
   constructor() {
     // Reset the picker every time the dialog re-opens so the user always starts
@@ -107,13 +92,10 @@ export class MarkPaidDialog {
   }
 
   protected onEscape(event: Event): void {
-    if (!this.open() || this.busy()) return;
+    // No visual novo o Esc é da folha, que avisa quando sai.
+    if (this.next() || !this.open() || this.busy()) return;
     event.preventDefault();
     this.cancelled.emit();
-  }
-
-  protected onBackdrop(): void {
-    this.onCancel();
   }
 }
 
@@ -123,11 +105,4 @@ function todayIso(): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
-}
-
-function formatBRL(cents: number): string {
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  }).format((cents ?? 0) / 100);
 }
