@@ -197,7 +197,7 @@ export class CarSinceSheet implements OnInit {
     (this.preview()?.weeks ?? []).map((w) => {
       const enters = w.cents >= 0;
       const here = enters ? 'Entra neste repasse' : 'Sai deste repasse';
-      const there = enters ? 'Entra no repasse desses dias' : 'Sai do repasse desses dias';
+      const there = enters ? 'Entra em outro repasse' : 'Sai de outro repasse';
       return {
         range: periodRange(w),
         note: w.inThisPayout ? here : there,

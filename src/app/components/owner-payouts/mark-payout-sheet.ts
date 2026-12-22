@@ -16,10 +16,10 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
 import { formatBRL } from '../../types/dashboard.types';
-import { PayoutPeriodRef, PeriodStatement } from '../../types/owner-period.types';
+import { MarkPeriodRequest, PayoutPeriodRef, PeriodStatement } from '../../types/owner-period.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { markPayoutErrors } from '../../utils/mark-payout-errors';
-import { payoutTitle } from '../../utils/payout-edit-view';
+import { cannotMark, isOtherMark, payoutTitle } from '../../utils/payout-edit-view';
 import { saveOutcome } from '../../utils/payout-save-outcome';
 import { formatPtBrMoney, parsePtBrMoneyCents } from '../../utils/ptbr-number';
 import { AlertBanner } from '../alert-banner/alert-banner';
@@ -201,15 +201,22 @@ export class MarkPayoutSheet {
       this.sendReceipt(already);
       return;
     }
-    const key = this.period().key;
+    const sent: MarkPeriodRequest = {
+      paidOn: this.paidOn(),
+      amountCents: this.negative() ? null : parsePtBrMoneyCents(this.amount()).scaled,
+      end: this.period().end,
+    };
     this.service
-      .mark(this.ownerId(), key, {
-        paidOn: this.paidOn(),
-        amountCents: this.negative() ? null : parsePtBrMoneyCents(this.amount()).scaled,
-        end: this.period().end,
-      })
+      .mark(this.ownerId(), this.period().key, sent)
       .subscribe({
         next: (statement) => {
+          // Antes do comprovante: o arquivo daqui não pode trocar o de quem marcou primeiro.
+          const notice = isOtherMark(statement, sent) ? cannotMark(statement, this.today) : null;
+          if (notice) {
+            this.notifications.warning(notice);
+            this.leave(statement);
+            return;
+          }
           this.marked.set(statement);
           this.sendReceipt(statement);
         },
@@ -248,10 +255,14 @@ export class MarkPayoutSheet {
 
   private finished = false;
 
-  /** `busy` segue ligado até a folha sair: um toque atrasado não marca nem envia de novo. */
   private finish(statement: PeriodStatement): void {
-    this.finished = true;
     this.notifications.success('Repasse marcado como realizado.');
+    this.leave(statement);
+  }
+
+  /** `busy` segue ligado até a folha sair: um toque atrasado não marca nem envia de novo. */
+  private leave(statement: PeriodStatement): void {
+    this.finished = true;
     this.done.emit(statement);
     this.sheet().requestClose(true);
   }

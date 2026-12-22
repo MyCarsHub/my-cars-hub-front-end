@@ -1,9 +1,9 @@
 import { formatBRL } from '../types/dashboard.types';
 import { LeftOutCar, PayoutChange, PayoutChangeFieldName } from '../types/owner-payout-edit.types';
-import { PayoutPeriodRef, PeriodStatement } from '../types/owner-period.types';
+import { MarkPeriodRequest, PayoutPeriodRef, PeriodStatement } from '../types/owner-period.types';
 import { PayoutFrequency } from '../types/owner.types';
 import { fullDate, percentText } from './owners-view';
-import { canMarkPeriod, dayMonth, frequencyNoun,periodContaining, periodRange, periodTitle } from './payout-periods';
+import { canMarkPeriod, dayMonth, frequencyNoun, periodContaining, periodRange, periodTitle } from './payout-periods';
 import { companyRoleLabel } from './role-labels';
 import { formatDayMonth, formatFullDate, formatTime, parseServerTime } from './server-time';
 
@@ -26,7 +26,16 @@ export function cannotMark(s: PeriodStatement, today: string): string | null {
   return `As datas mudaram: este repasse agora vai até ${dayMonth(s.period.end)} e só dá para marcar depois desse dia.`;
 }
 
-/** "Sugestão da semana","da quinzena" ou "do mês". */
+/**
+ * O back devolve a marca que já existia, sem mudar nada: com valor ou dia diferente do enviado,
+ * foi outra pessoa que marcou primeiro. Sem valor enviado (total negativo), só o dia conta.
+ */
+export function isOtherMark(s: PeriodStatement, sent: MarkPeriodRequest): boolean {
+  if (s.status !== 'PAID') return false;
+  return s.paidOn !== sent.paidOn || (sent.amountCents !== null && s.paidAmountCents !== sent.amountCents);
+}
+
+/** "Sugestão da semana", "da quinzena" ou "do mês". */
 export function suggestionLabel(f: PayoutFrequency): string {
   return `Sugestão ${f === 'MONTHLY' ? 'do' : 'da'} ${frequencyNoun(f)}`;
 }

@@ -313,6 +313,28 @@ describe('OwnerStatement', () => {
     expect(text(el.querySelector('[data-paid-seal]'))).toContain('14/12/2026');
   });
 
+  it('outra pessoa marcou primeiro (o back devolve a marca dela): sem sucesso e sem trocar o comprovante', () => {
+    for (const other of [{ paidAmountCents: 60000, paidOn: '2026-12-16' }, { paidOn: '2026-12-15' }]) {
+      const { fixture, el } = setup(PENDING);
+      const theirs = { ...PAID, ...other };
+      svc.mark.mockReturnValue(of(theirs));
+      (el.querySelector('[data-statement-mark]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const picker = el.querySelector('app-mark-payout-sheet [data-attachment-input]') as HTMLInputElement;
+      Object.defineProperty(picker, 'files', { value: [new File(['x'], 'pix.pdf', { type: 'application/pdf' })] });
+      picker.dispatchEvent(new Event('change'));
+      svc.statement.mockReturnValue(of(theirs));
+      (el.querySelector('[data-mark-confirm]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(svc.mark).toHaveBeenCalledTimes(1);
+      expect(toast.warning).toHaveBeenCalledTimes(1);
+      expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('Alguém já marcou este repasse como feito, com Pix em'));
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(svc.uploadReceipt).not.toHaveBeenCalled();
+      expect(el.querySelector('[data-paid-seal]')).not.toBeNull();
+    }
+  });
+
   it('marcar recusa valor vazio sem chamar o back', () => {
     const { fixture, el } = setup(PENDING);
     (el.querySelector('[data-statement-mark]') as HTMLButtonElement).click();

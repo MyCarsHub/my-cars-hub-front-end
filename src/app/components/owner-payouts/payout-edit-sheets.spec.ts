@@ -274,7 +274,7 @@ describe('folhas do repasse editável', () => {
       );
       expect(weeks).toEqual([
         '07/12 a 13/12Entra neste repasse+ R$ 650,00',
-        '14/12 a 20/12Entra no repasse desses dias+ R$ 1.300,00',
+        '14/12 a 20/12Entra em outro repasse+ R$ 1.300,00',
       ]);
       expect(text(f, '[data-preview-total]')).toBe('R$ 1.170,00');
       expect(save(f).textContent?.trim()).toBe('Incluir no repasse');
@@ -282,6 +282,19 @@ describe('folhas do repasse editável', () => {
       expect(edit.saveCarSince).toHaveBeenCalledWith('o1', 'v1', null);
       expect(toast.success).toHaveBeenCalledWith('Data salva. TST1L21: conta desde o início.');
       expect(done).toHaveBeenCalledTimes(1);
+    });
+
+    it('07 a 13/12 já repassado: o aluguel de 09/12 cai no repasse aberto de 14 a 20/12', () => {
+      const note = (period: typeof WEEK, inThisPayout: boolean, cents = 65000) => {
+        const week = { start: '2026-12-07', end: '2026-12-13', cents, inThisPayout };
+        edit.previewCarSince.mockReturnValue(of({ ...SINCE_PREVIEW, period, weeks: [week] }));
+        return text(open(true).f, '[data-since-week]');
+      };
+      // Visto do repasse aberto, o dinheiro entra nele; visto do já feito, vai para outro.
+      const later = { ...WEEK, key: '2026-12-14', start: '2026-12-14', end: '2026-12-20' };
+      expect(note(later, true)).toBe('07/12 a 13/12Entra neste repasse+ R$ 650,00');
+      expect(note(WEEK, false)).toBe('07/12 a 13/12Entra em outro repasse+ R$ 650,00');
+      expect(note(WEEK, false, -65000)).toBe('07/12 a 13/12Sai de outro repasse− R$ 650,00');
     });
 
     it('mudar a data: abre no dia de hoje do carro, sem nada a salvar, e aceita outro dia', () => {
