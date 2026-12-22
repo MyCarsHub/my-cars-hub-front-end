@@ -29,7 +29,7 @@ describe('carLook', () => {
     ['graphite', ['Preto', 'PRETA', 'Preto Ninja', 'Preto perolado', 'Preto metálico', 'Negro']],
     ['graphite', ['Black', 'Grafite', 'Graphite', 'Chumbo', 'cinza grafite', 'Cinza Graphite']],
     ['graphite', ['CINZA CHUMBO', 'Cinza-escuro', 'Cinza escura', 'Cinza esc.']],
-    ['graphite', ['Cinza metálico escuro', 'Cinza muito escuro']],
+    ['graphite', ['Cinza metálico escuro', 'Cinza muito escuro', 'Preto Ouro Negro']],
     ['orange', ['LARANJA', 'Laranja metálico']],
     ['blue', ['Azul', 'Azul royal', 'Azul petróleo', 'Azul metalizado', ' azul  claro ']],
     ['blue', ['Azul escuro', 'Azul-marinho', 'Azul turquesa']],
@@ -44,6 +44,10 @@ describe('carLook', () => {
     ['uma que não temos', ['Vermelho e preto', 'Preta/amarela', 'Bordô e preto', 'Bronze/preto']],
     ['uma que não temos', ['Champagne e preto', 'Cobre/Preto', 'Creme/Preto', 'Violeta e preto']],
     ['uma que não temos', ['Turquesa e preto', 'Champanhe e prata', 'Lilás/preto']],
+    [
+      'uma que não temos',
+      ['Pérola e preto', 'Preto e pérola', 'Bordeaux e preto', 'Preto/dourado'],
+    ],
     ['texto que não é cor', ['Fantasia', 'não sei', 'Azulejo', 'Fresco']],
   ])('fica branco, nunca uma cor errada: %s', (_, colors) => {
     expect(wrong(colors, colorOf, 'white')).toEqual([]);
@@ -169,7 +173,12 @@ describe('carLook', () => {
     ['suv', ['IX 35', 'ix35', 'TIGGO5X', 'Tiggo 7', 'SW4', 'Hilux SW4', 'Hilux SW-4']],
     ['hatch', ['Fiesta 1.6', 'Focus', 'Clio', 'Dolphin Mini', 'City Hatch EXL', 'YARIS HB XL']],
     ['hatch', ['HB20 Sense', 'HB20X', 'HB 20', 'Up! TSI', 'C3 Live', 'Ka SE Plus', 'Onix 2008']],
-    ['hatch', ['Gol 2008', '2008 Gol', 'Palio 2008']],
+    ['suv', ['2008 THP', '2008 Feline', '2008 Turbo', '2008 1.6', 'Forester 2.0 e-Boxer']],
+    ['suv', ['XV 2.0 AWD e-Boxer']],
+    ['hatch', ['Gol 2008', '2008 Gol', 'Palio 2008', '2008/2009 Palio', 'Cruze Sport6']],
+    ['hatch', ['Onix LT + kit gás', 'Onix hatch + GNV']],
+    ['sedan', ['Ka Plus', 'Ford Ka Plus 2020', 'Ka+1.5', 'Onix+1.0']],
+    [null, ['2020 S10', 'Boxer 2.3', 'I/PEUGEOT BOXER']],
     ['sedan', ['Onix Plus', 'Onix+', 'Onix LT Plus', 'Onix Turbo Plus', 'Onix Premier 2 Plus']],
     ['sedan', ['Ka+', 'Ka Sed', 'KA SEDAN', 'FORD/KA SE SD', 'ETIOS SD XS', 'Yaris Sedã XL']],
     ['sedan', ['HB20S', 'HB20 S', 'HB20-S', 'HB 20S', 'HB20 S 10 Vision', 'Fiesta Sedan']],
