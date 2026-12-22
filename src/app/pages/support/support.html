@@ -104,7 +104,7 @@
                   [class.bg-emerald-50]="ticket.status === 'RESOLVED'" [class.dark:bg-emerald-500/10]="ticket.status === 'RESOLVED'"
                   [class.text-emerald-800]="ticket.status === 'RESOLVED'" [class.dark:text-emerald-200]="ticket.status === 'RESOLVED'"
                   [class.border-emerald-200]="ticket.status === 'RESOLVED'" [class.dark:border-emerald-500/30]="ticket.status === 'RESOLVED'"
-                  [class.bg-surface-muted]="ticket.status !== 'RESOLVED'"
+                  [class.bg-surface-muted]="ticket.status !== 'RESOLVED'" [class.next:dark:bg-chip-neutral]="ticket.status !== 'RESOLVED'"
                   [class.text-fg-body]="ticket.status !== 'RESOLVED'"
                   [class.border-edge]="ticket.status !== 'RESOLVED'"
                 >

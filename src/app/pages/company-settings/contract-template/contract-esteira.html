@@ -95,7 +95,7 @@
               [class]="aiReady() ? cardOn : cardOff"
               [attr.aria-describedby]="aiReady() ? null : 'path-mine-soon'">
               <span aria-hidden="true" class="flex h-12 w-12 shrink-0 items-center justify-center self-start rounded-2xl sm:h-14 sm:w-14 sm:self-center"
-                [class]="aiReady() ? 'bg-primary-50 dark:bg-primary-500/10 text-primary-700 dark:text-primary-400' : 'bg-surface-sunken text-fg-subtle'">
+                [class]="aiReady() ? 'bg-primary-50 dark:bg-primary-500/10 text-primary-700 dark:text-primary-400' : 'bg-surface-sunken next:bg-chip-neutral text-fg-subtle'">
                 <app-contract-icon name="sparkles" [size]="26" />
               </span>
               <span class="flex min-w-0 flex-1 flex-col gap-1">
@@ -133,7 +133,7 @@
               [class]="baseState() === 'off' ? cardOff : cardOn"
               [attr.aria-describedby]="baseState() === 'off' ? 'path-zero-soon' : null">
               <span aria-hidden="true" class="flex h-12 w-12 shrink-0 items-center justify-center self-start rounded-2xl sm:h-14 sm:w-14 sm:self-center"
-                [class]="baseState() === 'off' ? 'bg-surface-sunken text-fg-subtle' : 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'">
+                [class]="baseState() === 'off' ? 'bg-surface-sunken next:bg-chip-neutral text-fg-subtle' : 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'">
                 <app-contract-icon name="layers" [size]="26" />
               </span>
               <span class="flex min-w-0 flex-1 flex-col gap-1">

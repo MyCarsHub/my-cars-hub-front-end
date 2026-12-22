@@ -67,6 +67,10 @@
 .btn.primary:hover:not(:disabled) { background: linear-gradient(180deg, #F63B04 0%, #EA3E00 100%); }
 .btn.tonal { background: var(--color-surface); color: var(--color-fg-body); border: 1px solid var(--b-edge); }
 .btn.tonal:hover:not(:disabled) { background: var(--color-surface-sunken); }
+/* Visual novo: sem borda visível, o botão neutro precisa de fundo próprio sobre o cartão.
+   O `.wa` fica sobre a página, onde o fundo de cartão já o mostra. */
+:host-context(.ui-next) .btn.tonal:where(:not(.wa)) { background: var(--color-chip-neutral); }
+:host-context(.ui-next) .btn.tonal:where(:not(.wa)):hover:not(:disabled) { background: var(--color-surface-strong); }
 .btn.block { width: 100%; }
 .btn.sm { min-height: 36px; padding: 0 14px; font-size: 14px; border-radius: 10px; }
 .link { color: var(--b-primary-text); font-weight: 600; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-weight: 600; text-decoration: none; }

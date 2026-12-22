@@ -36,7 +36,7 @@
           [class.mx-auto]="!paymentPaused()"
           [class.bg-primary-50]="!paymentPaused()"
           [class.dark:bg-primary-500/10]="!paymentPaused()"
-          [class.bg-surface-sunken]="paymentPaused()"
+          [class.bg-surface-sunken]="paymentPaused()" [class.next:bg-chip-neutral]="paymentPaused()"
           aria-hidden="true"
         >
           <svg

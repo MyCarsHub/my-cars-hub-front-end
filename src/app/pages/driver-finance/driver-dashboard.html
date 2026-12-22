@@ -345,7 +345,7 @@
                     <span class="flex items-center justify-between">
                       <span class="text-xs tabular-nums" [class]="c.isToday ? 'text-primary-700 dark:text-primary-400 font-semibold' : 'text-fg-soft'">{{ c.day }}</span>
                       @if (c.count > 1) {
-                        <span class="hidden sm:inline text-xs bg-surface-sunken text-fg-muted rounded-lg px-1">{{ c.count }}</span>
+                        <span class="hidden sm:inline text-xs bg-surface-sunken next:bg-chip-neutral text-fg-muted rounded-lg px-1">{{ c.count }}</span>
                       }
                     </span>
                     <span class="flex flex-col gap-0.5 min-w-0 w-full">

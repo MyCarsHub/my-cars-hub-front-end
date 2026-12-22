@@ -40,6 +40,7 @@
 .amt-row .big { font-family: var(--font-display); font-size: 32px; font-weight: 700; color: var(--color-fg-strong); letter-spacing: -0.02em; line-height: 1; }
 .amt-row .big small { font-size: 0.55em; }
 .exp { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 99px; background: var(--color-surface-sunken); font-size: 13px; font-weight: 600; color: var(--color-fg-muted); white-space: nowrap; font-variant-numeric: tabular-nums; transition: background-color 0.3s, color 0.3s; }
+:host-context(.ui-next) .exp:not(.urgent) { background: var(--color-chip-neutral); }
 .exp svg { width: 14px; height: 14px; }
 .exp.urgent { background: var(--v-o-bg); color: var(--v-o-text); }
 
@@ -57,6 +58,7 @@
 .steps { list-style: none; margin: 0; padding: 0; display: grid; }
 .steps li { display: flex; gap: 12px; align-items: flex-start; padding: 7px 0; }
 .steps .n { width: 24px; height: 24px; border-radius: 99px; flex: none; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--color-surface-sunken); color: var(--color-fg-muted); transition: background-color 0.22s, box-shadow 0.22s; }
+:host-context(.ui-next) .steps .n { background: var(--color-chip-neutral); }
 .steps .n svg { width: 13px; height: 13px; }
 .steps li[data-s='done'] .n { background: var(--color-success-500); color: #fff; }
 .steps li[data-s='now'] .n { background: var(--color-primary-500); color: #fff; box-shadow: 0 0 0 4px rgba(246, 59, 4, 0.16); }

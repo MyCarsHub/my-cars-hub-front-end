@@ -51,6 +51,7 @@
 .pl .tag.rec { color: #fff; background: #C22F00; }
 :host(.yr) .pl .tag.rec { background: #0A7854; }
 .pl .tag.cur { color: var(--color-fg-body); background: var(--color-surface-sunken); }
+:host-context(.ui-next) .pl .tag.cur { background: var(--color-chip-neutral); }
 .pl .r-pitch { margin: 8px 0 0; font-size: 15px; line-height: 22px; color: var(--b-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .pl .r-price { margin-top: 24px; display: flex; align-items: baseline; gap: 4px; min-height: 40px; white-space: nowrap; }
 .pl .r-price b { font-family: var(--font-display); font-weight: 700; font-size: 32px; line-height: 40px; letter-spacing: -0.035em; color: var(--color-fg); }
