@@ -20,8 +20,9 @@ export interface CarLookSource {
 const FINISH = /\b(metalic[oa]|perolizad[oa]|solid[oa]|fosc[oa]|brilhante)\b/g;
 
 /**
- * Só as cores que temos desenhadas. O que não está aqui (preto, vermelho, azul-marinho, duas
- * cores no mesmo campo) fica branco: melhor o carro padrão do que uma cor errada.
+ * A cor do cadastro na cor desenhada mais próxima: preto usa o grafite, que na tela se lê como
+ * preto, e todo azul usa o nosso azul. O que não está aqui (sem cor, vermelho, verde, amarelo,
+ * duas cores no mesmo campo) fica branco: melhor o carro padrão do que uma cor errada.
  */
 const COLORS: ReadonlyMap<string, CarColor> = new Map<string, CarColor>([
   ['prata', 'silver'],
@@ -30,6 +31,8 @@ const COLORS: ReadonlyMap<string, CarColor> = new Map<string, CarColor>([
   ['cinza', 'silver'],
   ['cinza claro', 'silver'],
   ['cinza prata', 'silver'],
+  ['preto', 'graphite'],
+  ['preta', 'graphite'],
   ['grafite', 'graphite'],
   ['chumbo', 'graphite'],
   ['cinza escuro', 'graphite'],
@@ -39,6 +42,8 @@ const COLORS: ReadonlyMap<string, CarColor> = new Map<string, CarColor>([
   ['azul', 'blue'],
   ['azul claro', 'blue'],
   ['azul celeste', 'blue'],
+  ['azul escuro', 'blue'],
+  ['azul marinho', 'blue'],
 ]);
 
 /**
