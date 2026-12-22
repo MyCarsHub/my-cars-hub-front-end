@@ -128,7 +128,7 @@ describe('folhas do repasse editável', () => {
       edit.saveDates.mockReturnValue(refused(409, 'Essas datas acabaram de mudar. Atualize a tela.'));
       extend(f);
       click(f, '[data-sheet-save]');
-      expect(text(f, '[data-dates-error]')).toBe(
+      expect(text(f, 'app-sheet-actions [data-dates-error]')).toBe(
         'As datas não foram salvas Essas datas acabaram de mudar. Atualize a tela. Continua valendo 07/12 a 13/12.',
       );
       expect(save(f).textContent?.trim()).toBe('Tentar de novo');
@@ -202,8 +202,8 @@ describe('folhas do repasse editável', () => {
       expect(edit.previewCarSince).toHaveBeenLastCalledWith('o1', 'v1', '2026-12-14', '2026-12-07');
       edit.saveCarSince.mockReturnValue(refused(409, 'Esse carro acabou de mudar de proprietário. Atualize a tela.'));
       click(f, '[data-sheet-save]');
-      expect(text(f, '[data-since-error]')).toContain('Esse carro acabou de mudar de proprietário. Atualize a tela.');
-      expect(text(f, '[data-since-error]')).toContain('Conta desde 22/12/2026, como antes.');
+      expect(text(f, 'app-sheet-actions [data-since-error]')).toContain('Esse carro acabou de mudar de proprietário. Atualize a tela.');
+      expect(text(f, 'app-sheet-actions [data-since-error]')).toContain('Conta desde 22/12/2026, como antes.');
       expect(closed).not.toHaveBeenCalled();
     });
 
@@ -256,7 +256,7 @@ describe('folhas do repasse editável', () => {
       edit.editPaid.mockReturnValue(refused(404, 'Esse repasse não está marcado como feito.'));
       type(f, '[data-mark-date]', '2026-12-15');
       click(f, '[data-sheet-save]');
-      expect(text(f, '[data-edit-error]')).toBe('As mudanças não foram salvas. Esse repasse não está marcado como feito.');
+      expect(text(f, 'app-sheet-actions [data-edit-error]')).toBe('As mudanças não foram salvas. Esse repasse não está marcado como feito.');
       expect(closed).not.toHaveBeenCalled();
     });
 
@@ -268,7 +268,7 @@ describe('folhas do repasse editável', () => {
       picker.dispatchEvent(new Event('change'));
       type(f, '[data-mark-date]', '2026-12-15');
       click(f, '[data-sheet-save]');
-      expect(text(f, '[data-edit-error]')).toBe('O valor e o dia foram salvos, mas o comprovante não subiu. Arquivo inválido.');
+      expect(text(f, 'app-sheet-actions [data-edit-error]')).toBe('O valor e o dia foram salvos, mas o comprovante não subiu. Arquivo inválido.');
       uploadReceipt.mockReturnValue(of(STATEMENT));
       click(f, '[data-sheet-save]');
       expect(edit.editPaid).toHaveBeenCalledTimes(1);

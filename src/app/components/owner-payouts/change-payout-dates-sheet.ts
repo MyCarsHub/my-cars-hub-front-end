@@ -46,13 +46,6 @@ const PREVIEW_DELAY_MS = 250;
   template: `
     <app-bottom-sheet title="Mudar datas" [subtitle]="ownerName()" [busy]="busy()" (closed)="closed.emit()">
       <div class="flex flex-col gap-4">
-        @if (saveError(); as reason) {
-          <app-alert-banner variant="error" data-dates-error>
-            <b class="block font-semibold">As datas não foram salvas</b>
-            {{ reason }} Continua valendo {{ currentRange() }}.
-          </app-alert-banner>
-        }
-
         @if (suggestion(); as s) {
           <div class="flex items-center justify-between gap-3 min-h-12">
             <p class="min-w-0">
@@ -90,16 +83,7 @@ const PREVIEW_DELAY_MS = 250;
           </p>
         }
 
-        @if (previewError(); as reason) {
-          <app-alert-banner variant="warning" data-dates-refused>
-            {{ reason }}
-            @if (overlapFix(); as day) {
-              <button type="button" data-dates-fix (click)="startAt(day)" class="block min-h-11 font-semibold underline">
-                Usar {{ short(day) }}
-              </button>
-            }
-          </app-alert-banner>
-        } @else {
+        @if (!previewError()) {
           <app-payout-preview
             [totalCents]="preview()?.totalCents ?? null"
             [previousCents]="preview()?.previousTotalCents ?? null"
@@ -121,7 +105,24 @@ const PREVIEW_DELAY_MS = 250;
         [disabled]="!changed() || refused()"
         (cancelled)="sheet().requestClose()"
         (confirmed)="save()"
-      />
+      >
+        @if (saveError(); as reason) {
+          <app-alert-banner variant="error" data-dates-error>
+            <b class="block font-semibold">As datas não foram salvas</b>
+            {{ reason }} Continua valendo {{ currentRange() }}.
+          </app-alert-banner>
+        }
+        @if (previewError(); as reason) {
+          <app-alert-banner variant="warning" data-dates-refused>
+            {{ reason }}
+            @if (overlapFix(); as day) {
+              <button type="button" data-dates-fix (click)="startAt(day)" class="block min-h-11 font-semibold underline">
+                Usar {{ short(day) }}
+              </button>
+            }
+          </app-alert-banner>
+        }
+      </app-sheet-actions>
     </app-bottom-sheet>
   `,
 })

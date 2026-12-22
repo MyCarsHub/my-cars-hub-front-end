@@ -38,10 +38,6 @@ import { SheetActions } from './sheet-actions';
   template: `
     <app-bottom-sheet title="Editar repasse" [subtitle]="subtitle()" [busy]="busy()" (closed)="onClosed()">
       <form class="flex flex-col gap-5" novalidate (submit)="submit($event)">
-        @if (serverError(); as message) {
-          <app-alert-banner variant="error" [message]="message" data-edit-error />
-        }
-
         <app-payout-mark-fields
           [(amount)]="amount"
           [(paidOn)]="paidOn"
@@ -84,7 +80,11 @@ import { SheetActions } from './sheet-actions';
         [disabled]="changes().length === 0"
         (cancelled)="sheet().requestClose()"
         (confirmed)="save()"
-      />
+      >
+        @if (serverError(); as message) {
+          <app-alert-banner variant="error" [message]="message" data-edit-error />
+        }
+      </app-sheet-actions>
     </app-bottom-sheet>
   `,
 })

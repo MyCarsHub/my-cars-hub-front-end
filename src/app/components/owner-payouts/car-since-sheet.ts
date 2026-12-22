@@ -54,13 +54,6 @@ const PREVIEW_DELAY_MS = 250;
         <span class="sr-only" role="status">Carregando o carro</span>
       } @else {
         <div class="flex flex-col gap-4">
-          @if (saveError(); as reason) {
-            <app-alert-banner variant="error" data-since-error>
-              <b class="block font-semibold">A data não foi salva</b>
-              {{ reason }} {{ currentLabel() }}, como antes.
-            </app-alert-banner>
-          }
-
           <app-reason-picker
             legend="O aluguel deste carro entra no repasse"
             [showNote]="false"
@@ -85,9 +78,7 @@ const PREVIEW_DELAY_MS = 250;
             />
           }
 
-          @if (previewError(); as reason) {
-            <app-alert-banner variant="warning" [message]="reason" data-since-refused />
-          } @else {
+          @if (!previewError()) {
             @if (weeks().length > 0) {
               <div>
                 <h3 class="text-sm font-medium text-fg-muted">O que muda</h3>
@@ -123,7 +114,17 @@ const PREVIEW_DELAY_MS = 250;
         [disabled]="!car() || !changed() || refused()"
         (cancelled)="sheet().requestClose()"
         (confirmed)="save()"
-      />
+      >
+        @if (saveError(); as reason) {
+          <app-alert-banner variant="error" data-since-error>
+            <b class="block font-semibold">A data não foi salva</b>
+            {{ reason }} {{ currentLabel() }}, como antes.
+          </app-alert-banner>
+        }
+        @if (previewError(); as reason) {
+          <app-alert-banner variant="warning" [message]="reason" data-since-refused />
+        }
+      </app-sheet-actions>
     </app-bottom-sheet>
   `,
 })
