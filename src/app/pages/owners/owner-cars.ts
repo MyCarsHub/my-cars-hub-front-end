@@ -68,6 +68,7 @@ const MENU_ITEM = 'w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft
         [ownerName]="ownerName()"
         [vehicleId]="id"
         (done)="onSaved()"
+        (stale)="onSaved()"
         (closed)="changing.set(null)"
       />
     }

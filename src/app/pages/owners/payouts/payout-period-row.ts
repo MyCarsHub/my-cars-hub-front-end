@@ -68,9 +68,8 @@ import { breakdownChip, carriedLine } from '../../../utils/period-breakdown';
 })
 export class PayoutPeriodRowItem {
   readonly row = input.required<PeriodOwnerRow>();
-  /** Início do período da página: o do proprietário pode ser parcial (troca de frequência). */
+  /** O período da página: o do proprietário pode ser outro (datas escolhidas, troca de frequência). */
   readonly pageStart = input.required<string>();
-  /** Fim do período da página: passar dele (ou começar antes) só acontece com datas escolhidas. */
   readonly pageEnd = input.required<string>();
   /** O período do proprietário já terminou (antes disso o back não deixa marcar). */
   readonly markable = input(true);
@@ -89,8 +88,8 @@ export class PayoutPeriodRowItem {
     const r = this.row();
     const parts = [carCountLabel(r.carCount)];
     const { start, end } = r.period;
-    if (start < this.pageStart() || end > this.pageEnd()) parts.push(`datas escolhidas, ${periodRange(r.period)}`);
-    else if (start !== this.pageStart() || end !== this.pageEnd()) parts.push(`período parcial, ${periodRange(r.period)}`);
+    // O back não diz na lista por que o período difere do da página: só o intervalo, que é fato.
+    if (start !== this.pageStart() || end !== this.pageEnd()) parts.push(periodRange(r.period));
     if (r.status === 'PAID' && !r.paidOn && r.markedAt) parts.push(`marcado em ${dayMonth(r.markedAt)}`);
     return parts.join(' · ');
   });

@@ -1,4 +1,5 @@
 import { DOCUMENT } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -46,6 +47,7 @@ import {
   periodRange,
   rentWeekLabel,
   statementFileName,
+  withPeriod,
 } from '../../../utils/payout-periods';
 import { payoutTitle } from '../../../utils/payout-edit-view';
 import { breakdownChip } from '../../../utils/period-breakdown';
@@ -211,14 +213,9 @@ export class OwnerStatement implements OnInit {
       next: (rows) => {
         this.history.set(rows);
         const params = this.route.snapshot.queryParamMap;
-        const asked = params.get('periodo') ?? params.get('mes');
-        const known = rows.find((r) => r.period.key === asked);
-        // A chave do link só vale se estiver na lista do back: nada é deduzido dela na tela.
-        if (params.get('periodo') && !known) {
-          this.error.set('Período não encontrado. Escolha um período nas setas acima.');
-          return;
-        }
-        const key = known?.period.key ?? rows[0]?.period.key ?? null;
+        const known = rows.find((r) => r.period.key === params.get('mes'));
+        // `periodo` fora da lista ainda pode existir (datas escolhidas): quem decide é o extrato.
+        const key = params.get('periodo') || known?.period.key || rows[0]?.period.key;
         if (!key) {
           this.error.set('Este proprietário ainda não tem períodos de repasse.');
           return;
@@ -250,13 +247,16 @@ export class OwnerStatement implements OnInit {
       next: (s) => {
         if (key !== this.key()) return;
         this.statement.set(s);
-        this.syncHistory(s);
+        this.history.update((rows) => withPeriod(rows, s));
         this.loadReceipt(s);
         if (canMarkPeriod(s.period, this.today)) this.email.loadStatus(this.ownerId, key);
       },
       error: (err: unknown) => {
         if (key !== this.key()) return;
-        this.error.set(this.apiErrors.messageFor(err, 'Não foi possível carregar o extrato.'));
+        const message = this.apiErrors.messageFor(err, 'Não foi possível carregar o extrato.');
+        const unknown =
+          this.index() < 0 && err instanceof HttpErrorResponse && (err.status === 400 || err.status === 404);
+        this.error.set(unknown ? 'Período não encontrado. Escolha um período nas setas acima.' : message);
       },
     });
   }
@@ -278,15 +278,25 @@ export class OwnerStatement implements OnInit {
     else this.ngOnInit();
   }
 
-  /** A linha do período no seletor acompanha o extrato (total e situação). */
-  private syncHistory(s: PeriodStatement): void {
-    this.history.update((rows) =>
-      rows.map((r) =>
-        r.period.key === s.period.key
-          ? { ...r, status: s.status, totalCents: s.totalCents, paidOn: s.paidOn }
-          : r,
-      ),
-    );
+  /** "Mudar datas", de onde for: o título, o menu, "nada recebido" ou a folha de marcar. */
+  protected changeDates(): void {
+    this.marking.set(false);
+    this.edit.sheet.set({ kind: 'dates' });
+  }
+
+  /** Os períodos podem ter mudado: lê a lista e abre o que contém o dia (`key` se nenhum contém). */
+  protected reopen(day: string, key: string): void {
+    this.periods.periods(this.ownerId, HISTORY_LIMIT).subscribe({
+      next: (rows) => {
+        this.history.set(rows);
+        const row = rows.find((r) => r.period.start <= day && day <= r.period.end);
+        this.open(row?.period.key ?? key, true);
+      },
+      error: (err: unknown) => {
+        this.apiErrors.claim(err);
+        this.open(key, true);
+      },
+    });
   }
 
   private loadReceipt(s: PeriodStatement): void {
@@ -320,7 +330,10 @@ export class OwnerStatement implements OnInit {
     if (!key) return;
     if (saved) this.statement.set(saved);
     this.periods.periods(this.ownerId, HISTORY_LIMIT).subscribe({
-      next: (rows) => this.history.set(rows),
+      next: (rows) => {
+        const s = this.statement();
+        this.history.set(s ? withPeriod(rows, s) : rows);
+      },
       error: (err: unknown) =>
         this.notifications.error(
           this.apiErrors.messageFor(err, 'A mudança foi salva, mas a lista de períodos não atualizou. Recarregue a página.'),
@@ -359,7 +372,7 @@ export class OwnerStatement implements OnInit {
         this.busy.set(false);
         this.undoing.set(false);
         this.notifications.success('Repasse desfeito. O período voltou a ser calculado.');
-        this.open(key, true);
+        this.reopen(this.statement()?.period.start ?? key, key);
       },
       error: (err: unknown) => {
         this.busy.set(false);

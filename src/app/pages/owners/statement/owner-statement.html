@@ -22,7 +22,7 @@
     </button>
     <app-actions-menu label="Mais ações do extrato" [menuWidth]="240" [pop]="true">
       @if (statement() && !locked()) {
-        <button type="button" role="menuitem" data-menu-dates (click)="edit.sheet.set({ kind: 'dates' })"
+        <button type="button" role="menuitem" data-menu-dates (click)="changeDates()"
           class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">Mudar datas</button>
         <button type="button" role="menuitem" data-menu-add-reimbursement (click)="addReimbursement(null)"
           class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">Adicionar reembolso</button>
@@ -66,6 +66,8 @@
       (prev)="step(older(), -1)"
       (next)="step(newer(), 1)"
       (current)="goCurrent()"
+      [titleAction]="statement() && !locked() ? 'mudar datas' : null"
+      (titlePressed)="changeDates()"
     />
 
     @if (error(); as loadError) {
@@ -147,6 +149,7 @@
           [markable]="markable()"
           [markFrom]="markFrom()"
           (mark)="marking.set(true)"
+          (changeDates)="changeDates()"
         />
       </article>
 
@@ -169,6 +172,8 @@
     [totalCents]="s.totalCents"
     [pixKeyMasked]="s.pixKeyMasked"
     (done)="onMarked($event)"
+    (changeDates)="changeDates()"
+    (stale)="reopen(s.period.start, s.period.key)"
     (closed)="marking.set(false)"
   />
 }
@@ -182,6 +187,7 @@
           [ownerName]="s.ownerName"
           [period]="s.period"
           (done)="onRecalculated($event.period.key, $event)"
+          (stale)="reopen(s.period.start, s.period.key)"
           (closed)="edit.sheet.set(null)"
         />
       }
@@ -193,6 +199,7 @@
           [periodKey]="s.period.key"
           [include]="true"
           (done)="onRecalculated(key(), null)"
+          (stale)="reopen(s.period.start, s.period.key)"
           (closed)="edit.sheet.set(null)"
         />
       }

@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Subject, catchError, debounceTime, of, switchMap, tap } from 'rxjs';
+import { Subject, catchError, of, switchMap, tap, timer } from 'rxjs';
 
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
@@ -23,6 +23,7 @@ import { PayoutPeriodRef, PeriodStatement } from '../../types/owner-period.types
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { feeLess, suggestionLabel } from '../../utils/payout-edit-view';
 import { addDays, dayMonth, periodContaining, periodRange } from '../../utils/payout-periods';
+import { SaveOutcome, saveOutcome } from '../../utils/payout-save-outcome';
 import { AlertBanner } from '../alert-banner/alert-banner';
 import { CalendarInline } from '../calendar-field/calendar-inline';
 import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
@@ -44,7 +45,7 @@ const PREVIEW_DELAY_MS = 250;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [BottomSheet, AlertBanner, CalendarInline, PayoutPreview, SheetActions],
   template: `
-    <app-bottom-sheet title="Mudar datas" [subtitle]="ownerName()" [busy]="busy()" (closed)="closed.emit()">
+    <app-bottom-sheet title="Mudar datas" [subtitle]="ownerName()" [busy]="busy()" [quietScroll]="true" (closed)="closed.emit()">
       <div class="flex flex-col gap-4">
         @if (suggestion(); as s) {
           <div class="flex items-center justify-between gap-3 min-h-12">
@@ -83,33 +84,36 @@ const PREVIEW_DELAY_MS = 250;
           </p>
         }
 
-        @if (!previewError()) {
-          <app-payout-preview
-            [totalCents]="preview()?.totalCents ?? null"
-            [previousCents]="preview()?.previousTotalCents ?? null"
-            [lines]="previewLines()"
-            [loading]="previewing()"
-          />
-          @if (preview(); as p) {
-            <p class="text-sm text-fg-muted text-pretty tabular-nums" data-dates-next>
+        @if (!previewError() && preview(); as p) {
+          <div class="flex flex-col gap-1 text-sm text-fg-muted text-pretty tabular-nums">
+            @for (line of previewLines(); track line) { <p data-preview-line>{{ line }}</p> }
+            <p data-dates-next>
               O próximo começa em {{ short(p.nextStart) }}. Dá para marcar como repassado a partir de {{ short(p.markFrom) }}.
             </p>
-          }
+          </div>
         }
       </div>
 
       <app-sheet-actions
         sheetFooter
-        [label]="saveError() ? 'Tentar de novo' : 'Salvar datas'"
+        [label]="saveLabel()"
         [busy]="busy()"
         [disabled]="!changed() || refused()"
         (cancelled)="sheet().requestClose()"
-        (confirmed)="save()"
+        (confirmed)="outcome() === 'stale' ? refresh() : save()"
       >
+        @if (!previewError() && outcome() !== 'stale') {
+          <app-payout-preview
+            [totalCents]="preview()?.totalCents ?? null"
+            [previousCents]="preview()?.previousTotalCents ?? null"
+            [loading]="previewing()"
+          />
+        }
         @if (saveError(); as reason) {
           <app-alert-banner variant="error" data-dates-error>
             <b class="block font-semibold">As datas não foram salvas</b>
-            {{ reason }} Continua valendo {{ currentRange() }}.
+            {{ reason }}
+            @if (outcome() !== 'stale') { Continua valendo {{ currentRange() }}. }
           </app-alert-banner>
         }
         @if (previewError(); as reason) {
@@ -136,6 +140,8 @@ export class ChangePayoutDatesSheet implements OnInit {
   readonly ownerName = input.required<string>();
   readonly period = input.required<PayoutPeriodRef>();
   readonly done = output<PeriodStatement>();
+  /** O repasse mudou enquanto a folha estava aberta: quem usa busca tudo de novo. */
+  readonly stale = output<void>();
   readonly closed = output<void>();
 
   protected readonly sheet = viewChild.required(BottomSheet);
@@ -143,6 +149,11 @@ export class ChangePayoutDatesSheet implements OnInit {
   protected readonly end = signal('');
   protected readonly busy = signal(false);
   protected readonly saveError = signal<string | null>(null);
+  protected readonly outcome = signal<SaveOutcome | null>(null);
+  protected readonly saveLabel = computed(() => {
+    if (this.outcome() === 'stale') return 'Atualizar a tela';
+    return this.outcome() === 'retry' ? 'Tentar de novo' : 'Salvar datas';
+  });
   protected readonly preview = signal<PayoutDatesPreview | null>(null);
   protected readonly previewing = signal(true);
   protected readonly previewError = signal<string | null>(null);
@@ -157,11 +168,17 @@ export class ChangePayoutDatesSheet implements OnInit {
     () => this.start() !== this.period().start || this.end() !== this.period().end,
   );
   protected readonly rentDays = computed(() => (this.days()?.rentDays ?? []).map((d) => d.day));
-  /** O repasse termina no máximo no fim do período de hoje (regra do back). */
-  protected readonly max = computed(() => {
-    const natural = periodContaining(this.period().frequency, todayInBusinessTz()).end;
-    return this.period().end > natural ? this.period().end : natural;
-  });
+  /**
+   * O repasse termina no máximo no fim do período de hoje (regra do back). As datas de agora e
+   * as sugeridas podem passar disso e continuam escolhíveis.
+   */
+  protected readonly max = computed(() =>
+    [
+      periodContaining(this.period().frequency, todayInBusinessTz()).end,
+      this.period().end,
+      this.preview()?.suggested?.end ?? '',
+    ].reduce((latest, day) => (day > latest ? day : latest)),
+  );
   protected readonly suggestion = computed(() => {
     const s = this.preview()?.suggested;
     if (!s) return null;
@@ -175,7 +192,8 @@ export class ChangePayoutDatesSheet implements OnInit {
   protected readonly previewLines = computed(() => {
     const p = this.preview();
     if (!p) return [];
-    const lines = [`${formatBRL(p.rentCents)} recebidos, ${feeLess(p.feeType, p.feeValue, p.feeCents)}`];
+    const fee = feeLess(p.feeType, p.feeValue, p.feeCents);
+    const lines = [`${formatBRL(p.rentCents)} recebidos${fee ? `, ${fee}` : ''}`];
     if (p.leftOut.totalCents > 0) {
       lines.push(`${formatBRL(p.leftOut.totalCents)} de aluguel ficam fora: veja "Ficou de fora" no repasse.`);
     }
@@ -196,9 +214,10 @@ export class ChangePayoutDatesSheet implements OnInit {
     this.asked
       .pipe(
         tap(() => this.previewing.set(true)),
-        debounceTime(PREVIEW_DELAY_MS),
+        // A espera fica DENTRO do switchMap: a escolha nova cancela na hora a resposta da antiga.
         switchMap(() =>
-          this.service.previewDates(this.ownerId(), this.period().key, this.dates()).pipe(
+          timer(PREVIEW_DELAY_MS).pipe(
+            switchMap(() => this.service.previewDates(this.ownerId(), this.period().key, this.dates())),
             catchError((err: unknown) => {
               this.previewError.set(this.apiErrors.messageFor(err, 'Não foi possível calcular o novo total.'));
               this.refused.set(err instanceof HttpErrorResponse && (err.status === 400 || err.status === 409));
@@ -210,7 +229,10 @@ export class ChangePayoutDatesSheet implements OnInit {
       )
       .subscribe((p) => {
         this.previewing.set(false);
-        if (p) this.preview.set(p);
+        if (!p) return;
+        this.previewError.set(null);
+        this.refused.set(false);
+        this.preview.set(p);
       });
     this.ask();
     this.loadDays();
@@ -235,6 +257,7 @@ export class ChangePayoutDatesSheet implements OnInit {
   private ask(): void {
     this.previewError.set(null);
     this.saveError.set(null);
+    this.outcome.set(null);
     this.refused.set(false);
     this.asked.next();
   }
@@ -263,9 +286,10 @@ export class ChangePayoutDatesSheet implements OnInit {
     if (this.busy()) return;
     this.busy.set(true);
     this.saveError.set(null);
+    this.outcome.set(null);
     this.service.saveDates(this.ownerId(), this.period().key, this.dates()).subscribe({
+      // `busy` segue ligado até a folha sair: um toque atrasado não salva de novo.
       next: (statement) => {
-        this.busy.set(false);
         this.notifications.success(`Datas salvas. O repasse agora é de ${periodRange(statement.period)}.`);
         this.done.emit(statement);
         this.sheet().requestClose(true);
@@ -273,8 +297,15 @@ export class ChangePayoutDatesSheet implements OnInit {
       error: (err: unknown) => {
         this.busy.set(false);
         this.saveError.set(this.apiErrors.messageFor(err, 'O MyCarsHub não respondeu.'));
+        this.outcome.set(saveOutcome(err));
+        this.refused.set(this.outcome() === 'refused');
       },
     });
+  }
+
+  protected refresh(): void {
+    this.stale.emit();
+    this.sheet().requestClose(true);
   }
 
   protected short(day: string): string {

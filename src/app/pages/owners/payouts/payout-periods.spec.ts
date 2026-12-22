@@ -2,11 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, of, throwError } from 'rxjs';
+import { NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorService } from '../../../services/api-error.service';
 import { NotificationService } from '../../../services/notification.service';
+import { OwnerPayoutEditService } from '../../../services/owner-payout-edit.service';
 import { OwnerPayoutPeriodsService } from '../../../services/owner-payout-periods.service';
 import { OwnersService } from '../../../services/owners.service';
 import { Owner, PayoutFrequency } from '../../../types/owner.types';
@@ -73,6 +74,7 @@ describe('PayoutPeriods', () => {
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(query) } } },
         { provide: OwnersService, useValue: { list: () => of(owners) } },
         { provide: OwnerPayoutPeriodsService, useValue: periods },
+        { provide: OwnerPayoutEditService, useValue: { days: () => NEVER, previewDates: () => NEVER } },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
     });
@@ -189,7 +191,26 @@ describe('PayoutPeriods', () => {
     expect(text(document.querySelector('[data-mark-total]'))).toBe('R$ 627,80');
     (document.querySelector('[data-mark-confirm]') as HTMLButtonElement).click();
     fixture.detectChanges();
-    expect(periods.mark).toHaveBeenCalledWith('o1', '2026-12-07', { paidOn: '2026-12-16', amountCents: 62780 });
+    expect(periods.mark).toHaveBeenCalledWith('o1', '2026-12-07', { paidOn: '2026-12-16', amountCents: 62780, end: '2026-12-13' });
+  });
+
+  it('marcar com as datas mudadas no meio (409): a folha fica com o motivo e o repasse de agora', () => {
+    const now = { key: '2026-12-07', frequency: 'WEEKLY' as const, start: '2026-12-07', end: '2026-12-15' };
+    const { fixture, el } = setup([owner('o1', 'A', 'WEEKLY')]);
+    click(el, '[data-period-prev]');
+    fixture.detectChanges();
+    click(el, '[data-period-mark]');
+    fixture.detectChanges();
+    const s = summaryFor('WEEKLY', '2026-12-07');
+    periods.summary.mockReturnValue(of({ ...s, owners: [{ ...s.owners[0], period: now, totalCents: 90000 }] }));
+    const message = 'As datas deste repasse mudaram.';
+    periods.mark.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409, error: { message } })));
+    click(el, '[data-mark-confirm]');
+    fixture.detectChanges();
+    expect(text(el.querySelector('app-mark-payout-sheet app-alert-banner'))).toContain(message);
+    expect(text(el.querySelector('[data-mark-total]'))).toBe('R$ 900,00');
+    click(el, '[data-mark-confirm]');
+    expect(periods.mark).toHaveBeenLastCalledWith('o1', '2026-12-07', { paidOn: '2026-12-16', amountCents: 90000, end: '2026-12-15' });
   });
 
   it('datas escolhidas: a linha mostra o intervalo, e dois repasses do mesmo proprietário aparecem', () => {
@@ -201,8 +222,21 @@ describe('PayoutPeriods', () => {
     });
     const rows = el.querySelectorAll('[data-period-row]');
     expect(rows.length).toBe(2);
-    expect(text(rows[0])).toContain('datas escolhidas, 07/12 a 15/12');
-    expect(text(rows[1])).toContain('período parcial, 16/12 a 20/12');
+    expect(text(rows[0])).toContain('1 carro · 07/12 a 15/12');
+    expect(text(rows[1])).toContain('1 carro · 16/12 a 20/12');
+    expect(text(el)).not.toMatch(/datas escolhidas|período parcial/);
+  });
+
+  it('"Mudar" na folha de marcar troca para "Mudar datas" do mesmo repasse', () => {
+    const { fixture, el } = setup([owner('o1', 'A', 'WEEKLY')]);
+    click(el, '[data-period-prev]');
+    fixture.detectChanges();
+    click(el, '[data-period-mark]');
+    fixture.detectChanges();
+    click(el, '[data-mark-change-dates]');
+    fixture.detectChanges();
+    expect(el.querySelector('app-mark-payout-sheet')).toBeNull();
+    expect(el.querySelector('app-change-payout-dates-sheet')).not.toBeNull();
   });
 
   it('sem proprietários: estado vazio com o caminho do cadastro', () => {

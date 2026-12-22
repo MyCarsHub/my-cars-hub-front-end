@@ -20,10 +20,13 @@ export function suggestionLabel(f: PayoutFrequency): string {
   return `Sugestão ${f === 'MONTHLY' ? 'do' : 'da'} ${frequencyNoun(f)}`;
 }
 
-/** "menos 10% de taxa" ou "menos R$ 50,00 de taxa": o valor vem do back. */
+/**
+ * "menos 10% de taxa" ou "menos R$ 50,00 de taxa": o valor vem do back. "sem taxa" só quando o
+ * proprietário não paga taxa; taxa fixa que não entrou neste período não diz nada.
+ */
 export function feeLess(feeType: string | null, feeValue: number | null, feeCents: number): string {
-  if (feeCents === 0) return 'sem taxa';
-  if (feeType === 'PERCENT' && feeValue != null) return `menos ${percentText(feeValue)}% de taxa`;
+  if (feeType === 'PERCENT' && feeValue) return `menos ${percentText(feeValue)}% de taxa`;
+  if (feeCents === 0) return feeValue ? '' : 'sem taxa';
   return `menos ${formatBRL(feeCents)} de taxa`;
 }
 

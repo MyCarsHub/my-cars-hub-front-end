@@ -37,6 +37,9 @@ describe('payout-edit-view', () => {
     expect(feeLess('PERCENT', 1000, 19500)).toBe('menos 10% de taxa');
     expect(feeLess('FIXED_PER_CAR_PER_MONTH', 5000, 10000)).toBe(`menos ${formatBRL(10000)} de taxa`);
     expect(feeLess(null, null, 0)).toBe('sem taxa');
+    // Taxa zerada só porque nada foi recebido não é "sem taxa".
+    expect(feeLess('PERCENT', 1000, 0)).toBe('menos 10% de taxa');
+    expect(feeLess('FIXED_PER_CAR_PER_MONTH', 5000, 0)).toBe('');
     expect(sinceLabel(null)).toBe('Conta desde o início');
     expect(sinceLabel('2026-12-22')).toBe('Conta desde 22/12/2026');
     expect(

@@ -2,7 +2,10 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 import { formatBRL } from '../../types/dashboard.types';
 
-/** A prévia do back: quanto fica o repasse e quanto era antes. A tela não faz a conta. */
+/**
+ * A prévia do back: quanto fica o repasse e quanto era antes. A tela não faz a conta. Curta de
+ * propósito: mora no rodapé fixo da folha, sempre à vista; os detalhes ficam no corpo.
+ */
 @Component({
   selector: 'app-payout-preview',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -17,16 +20,12 @@ import { formatBRL } from '../../types/dashboard.types';
       @if (before(); as b) {
         <p class="mt-0.5 text-sm text-right tabular-nums" data-preview-before>Antes {{ b }}</p>
       }
-      @for (line of lines(); track line) {
-        <p class="mt-1 text-sm text-pretty tabular-nums" data-preview-line>{{ line }}</p>
-      }
     </div>
   `,
 })
 export class PayoutPreview {
   readonly totalCents = input.required<number | null>();
   readonly previousCents = input<number | null>(null);
-  readonly lines = input<readonly string[]>([]);
   readonly loading = input(false);
 
   protected readonly total = computed(() => {

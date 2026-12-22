@@ -117,6 +117,19 @@
     [totalCents]="row.totalCents"
     [pixKeyMasked]="pixKeyOf(row.ownerId)"
     (done)="onMarked()"
+    (changeDates)="changeDates(row)"
+    (stale)="load(true)"
     (closed)="marking.set(null)"
+  />
+}
+
+@if (changing(); as row) {
+  <app-change-payout-dates-sheet
+    [ownerId]="row.ownerId"
+    [ownerName]="row.ownerName"
+    [period]="row.period"
+    (done)="load(true)"
+    (stale)="load(true)"
+    (closed)="changing.set(null)"
   />
 }

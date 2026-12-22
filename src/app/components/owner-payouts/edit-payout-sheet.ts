@@ -212,9 +212,9 @@ export class EditPayoutSheet implements OnInit {
     this.closed.emit();
   }
 
+  /** `busy` segue ligado até a folha sair: um toque atrasado não salva nem envia de novo. */
   private finish(statement: PeriodStatement): void {
     this.finished = true;
-    this.busy.set(false);
     this.notifications.success('Repasse atualizado.');
     this.done.emit(statement);
     this.sheet().requestClose(true);

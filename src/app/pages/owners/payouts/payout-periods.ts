@@ -9,6 +9,7 @@ import {
   SegmentedTabsOption,
 } from '../../../components/core/segmented-tabs/segmented-tabs';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
+import { ChangePayoutDatesSheet } from '../../../components/owner-payouts/change-payout-dates-sheet';
 import { MarkPayoutSheet } from '../../../components/owner-payouts/mark-payout-sheet';
 import { PeriodStepper } from '../../../components/owner-payouts/period-stepper';
 import { ApiErrorService } from '../../../services/api-error.service';
@@ -30,6 +31,14 @@ import {
 } from '../../../utils/payout-periods';
 import { PayoutPeriodRowItem } from './payout-period-row';
 
+/** O repasse aberto na folha, como a lista recarregada o traz (as datas podem ter mudado). */
+function rowOfDay(rows: readonly PeriodOwnerRow[], open: PeriodOwnerRow): PeriodOwnerRow {
+  const day = open.period.start;
+  return (
+    rows.find((r) => r.ownerId === open.ownerId && r.period.start <= day && day <= r.period.end) ?? open
+  );
+}
+
 /**
  * Repasses por período: cada proprietário no ritmo dele (semanal, quinzenal ou mensal). Uma
  * aba por frequência em uso, o período com setas, o total a repassar pintado de verde e a
@@ -47,6 +56,7 @@ import { PayoutPeriodRowItem } from './payout-period-row';
     SegmentedTabs,
     PaintedCard,
     PaintedStats,
+    ChangePayoutDatesSheet,
     MarkPayoutSheet,
     PeriodStepper,
     PayoutPeriodRowItem,
@@ -68,6 +78,7 @@ export class PayoutPeriods implements OnInit {
   protected readonly summary = signal<PeriodSummary | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly marking = signal<PeriodOwnerRow | null>(null);
+  protected readonly changing = signal<PeriodOwnerRow | null>(null);
   /** `?periodo=` que o back não reconhece nesta frequência: nada é deduzido da chave na tela. */
   protected readonly notFound = signal(false);
 
@@ -139,6 +150,7 @@ export class PayoutPeriods implements OnInit {
       next: (s) => {
         if (freq !== this.frequency() || key !== this.period().key) return;
         this.summary.set(s);
+        this.marking.update((m) => m && rowOfDay(s.owners, m));
       },
       error: (err: unknown) => {
         if (freq !== this.frequency() || key !== this.period().key) return;
@@ -206,6 +218,12 @@ export class PayoutPeriods implements OnInit {
 
   protected askMark(row: PeriodOwnerRow): void {
     this.marking.set(row);
+  }
+
+  /** "Mudar" na folha de marcar: ela sai e entra a de "Mudar datas" do mesmo repasse. */
+  protected changeDates(row: PeriodOwnerRow): void {
+    this.marking.set(null);
+    this.changing.set(row);
   }
 
   protected canMark(row: PeriodOwnerRow): boolean {

@@ -1,6 +1,7 @@
 import { Owner, PayoutFrequency } from '../types/owner.types';
 import {
   PayoutPeriodRef,
+  PeriodOwnerRow,
   PeriodStatement,
   StatementRentLine,
   StatementRental,
@@ -78,6 +79,27 @@ export function shiftPeriod(p: PayoutPeriodRef, delta: number): PayoutPeriodRef 
 /** O seguinte já começou? (O back recusa período que ainda não começou.) */
 export function hasNextPeriod(p: PayoutPeriodRef, today: string): boolean {
   return shiftPeriod(p, 1).start <= today;
+}
+
+/**
+ * A lista do seletor com o período do extrato aberto: atualiza a linha dele ou a põe no lugar
+ * (do mais novo ao mais antigo) quando a lista do back não a trouxe.
+ */
+export function withPeriod(rows: readonly PeriodOwnerRow[], s: PeriodStatement): PeriodOwnerRow[] {
+  const current = { status: s.status, totalCents: s.totalCents, paidOn: s.paidOn };
+  if (rows.some((r) => r.period.key === s.period.key)) {
+    return rows.map((r) => (r.period.key === s.period.key ? { ...r, ...current } : r));
+  }
+  const row: PeriodOwnerRow = {
+    ...current,
+    ownerId: s.ownerId,
+    ownerName: s.ownerName,
+    period: s.period,
+    carCount: s.cars.length,
+    markedAt: s.markedAt,
+    carriedFromEarlierCents: 0,
+  };
+  return [...rows, row].sort((a, b) => b.period.start.localeCompare(a.period.start));
 }
 
 /** Só se marca o repasse depois que o período termina (regra do back). */

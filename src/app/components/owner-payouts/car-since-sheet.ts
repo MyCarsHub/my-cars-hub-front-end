@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Subject, catchError, debounceTime, of, switchMap, tap } from 'rxjs';
+import { Subject, catchError, of, switchMap, tap, timer } from 'rxjs';
 
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
@@ -23,6 +23,7 @@ import { todayInBusinessTz } from '../../utils/business-clock';
 import { fullDate } from '../../utils/owners-view';
 import { sinceLabel } from '../../utils/payout-edit-view';
 import { periodRange } from '../../utils/payout-periods';
+import { SaveOutcome, saveOutcome } from '../../utils/payout-save-outcome';
 import { AlertBanner } from '../alert-banner/alert-banner';
 import { CalendarInline } from '../calendar-field/calendar-inline';
 import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
@@ -43,7 +44,7 @@ const PREVIEW_DELAY_MS = 250;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [BottomSheet, AlertBanner, CalendarInline, ReasonPicker, PayoutPreview, SheetActions],
   template: `
-    <app-bottom-sheet title="Desde quando conta?" [subtitle]="subtitle()" [busy]="busy()" (closed)="closed.emit()">
+    <app-bottom-sheet title="Desde quando conta?" [subtitle]="subtitle()" [busy]="busy()" [quietScroll]="true" (closed)="closed.emit()">
       @if (loadError(); as message) {
         <app-alert-banner variant="error" data-since-load-error>
           {{ message }}
@@ -97,28 +98,33 @@ const PREVIEW_DELAY_MS = 250;
             } @else if (preview() && changed()) {
               <p class="text-sm text-fg-muted" data-since-same>Nenhum aluguel muda de lugar com essa data.</p>
             }
-            <app-payout-preview
-              [totalCents]="preview()?.totalCents ?? null"
-              [previousCents]="preview()?.previousTotalCents ?? null"
-              [lines]="previewLines()"
-              [loading]="previewing()"
-            />
+            <div class="flex flex-col gap-1 text-sm text-fg-muted text-pretty tabular-nums">
+              @for (line of previewLines(); track line) { <p data-preview-line>{{ line }}</p> }
+            </div>
           }
         </div>
       }
 
       <app-sheet-actions
         sheetFooter
-        [label]="saveError() ? 'Tentar de novo' : include() ? 'Incluir no repasse' : 'Salvar data'"
+        [label]="saveLabel()"
         [busy]="busy()"
         [disabled]="!car() || !changed() || refused()"
         (cancelled)="sheet().requestClose()"
-        (confirmed)="save()"
+        (confirmed)="outcome() === 'stale' ? refresh() : save()"
       >
+        @if (car() && !previewError() && outcome() !== 'stale') {
+          <app-payout-preview
+            [totalCents]="preview()?.totalCents ?? null"
+            [previousCents]="preview()?.previousTotalCents ?? null"
+            [loading]="previewing()"
+          />
+        }
         @if (saveError(); as reason) {
           <app-alert-banner variant="error" data-since-error>
             <b class="block font-semibold">A data não foi salva</b>
-            {{ reason }} {{ currentLabel() }}, como antes.
+            {{ reason }}
+            @if (outcome() !== 'stale') { {{ currentLabel() }}, como antes. }
           </app-alert-banner>
         }
         @if (previewError(); as reason) {
@@ -141,6 +147,8 @@ export class CarSinceSheet implements OnInit {
   readonly periodKey = input<string | null>(null);
   readonly include = input(false);
   readonly done = output<CarSince>();
+  /** O carro mudou enquanto a folha estava aberta: quem usa busca tudo de novo. */
+  readonly stale = output<void>();
   readonly closed = output<void>();
 
   protected readonly sheet = viewChild.required(BottomSheet);
@@ -154,6 +162,12 @@ export class CarSinceSheet implements OnInit {
   protected readonly previewError = signal<string | null>(null);
   protected readonly refused = signal(false);
   protected readonly saveError = signal<string | null>(null);
+  protected readonly outcome = signal<SaveOutcome | null>(null);
+  protected readonly saveLabel = computed(() => {
+    if (this.outcome() === 'stale') return 'Atualizar a tela';
+    if (this.outcome() === 'retry') return 'Tentar de novo';
+    return this.include() ? 'Incluir no repasse' : 'Salvar data';
+  });
   protected readonly busy = signal(false);
   private readonly asked = new Subject<void>();
 
@@ -168,7 +182,7 @@ export class CarSinceSheet implements OnInit {
   protected readonly options = computed<ReasonOption[]>(() => {
     const c = this.car();
     if (!c) return [];
-    const day = { value: 'DAY', label: 'A partir de um dia', hint: `Hoje: ${this.currentLabel().toLowerCase()}` };
+    const day = { value: 'DAY', label: 'A partir de um dia', hint: sinceLabel(this.day()) };
     // Outro proprietário já recebeu por este carro: "desde o início" seria recusado pelo back.
     if (c.earliestSince) return [day];
     const from = c.firstRentalStart ? `, desde ${fullDate(c.firstRentalStart)}` : '';
@@ -204,23 +218,27 @@ export class CarSinceSheet implements OnInit {
     this.asked
       .pipe(
         tap(() => this.previewing.set(true)),
-        debounceTime(PREVIEW_DELAY_MS),
+        // A espera fica DENTRO do switchMap: a escolha nova cancela na hora a resposta da antiga.
         switchMap(() =>
-          this.service
-            .previewCarSince(this.ownerId(), this.vehicleId(), this.since(), this.periodKey())
-            .pipe(
-              catchError((err: unknown) => {
-                this.previewError.set(this.apiErrors.messageFor(err, 'Não foi possível calcular o que muda.'));
-                this.refused.set(err instanceof HttpErrorResponse && (err.status === 400 || err.status === 409));
-                return of(null);
-              }),
+          timer(PREVIEW_DELAY_MS).pipe(
+            switchMap(() =>
+              this.service.previewCarSince(this.ownerId(), this.vehicleId(), this.since(), this.periodKey()),
             ),
+            catchError((err: unknown) => {
+              this.previewError.set(this.apiErrors.messageFor(err, 'Não foi possível calcular o que muda.'));
+              this.refused.set(err instanceof HttpErrorResponse && (err.status === 400 || err.status === 409));
+              return of(null);
+            }),
+          ),
         ),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((p) => {
         this.previewing.set(false);
-        if (p) this.preview.set(p);
+        if (!p) return;
+        this.previewError.set(null);
+        this.refused.set(false);
+        this.preview.set(p);
       });
     this.load();
   }
@@ -248,6 +266,7 @@ export class CarSinceSheet implements OnInit {
   private ask(): void {
     this.previewError.set(null);
     this.saveError.set(null);
+    this.outcome.set(null);
     this.refused.set(false);
     this.asked.next();
   }
@@ -266,9 +285,10 @@ export class CarSinceSheet implements OnInit {
     if (this.busy()) return;
     this.busy.set(true);
     this.saveError.set(null);
+    this.outcome.set(null);
     this.service.saveCarSince(this.ownerId(), this.vehicleId(), this.since()).subscribe({
+      // `busy` segue ligado até a folha sair: um toque atrasado não salva de novo.
       next: (car) => {
-        this.busy.set(false);
         this.notifications.success(`Data salva. ${car.plate}: ${sinceLabel(car.since).toLowerCase()}.`);
         this.done.emit(car);
         this.sheet().requestClose(true);
@@ -276,7 +296,14 @@ export class CarSinceSheet implements OnInit {
       error: (err: unknown) => {
         this.busy.set(false);
         this.saveError.set(this.apiErrors.messageFor(err, 'O MyCarsHub não respondeu.'));
+        this.outcome.set(saveOutcome(err));
+        this.refused.set(this.outcome() === 'refused');
       },
     });
+  }
+
+  protected refresh(): void {
+    this.stale.emit();
+    this.sheet().requestClose(true);
   }
 }

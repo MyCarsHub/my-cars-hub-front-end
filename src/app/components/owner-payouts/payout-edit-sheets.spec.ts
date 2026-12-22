@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NotificationService } from '../../services/notification.service';
@@ -36,8 +36,9 @@ const SINCE_PREVIEW: CarSincePreview = {
     { start: '2026-12-14', end: '2026-12-20', cents: 130000, inThisPayout: false },
   ],
 };
-const refused = (status: number, message: string) =>
-  throwError(() => new HttpErrorResponse({ status, error: { message, fieldErrors: { start: message } } }));
+const refusal = (status: number, message: string, field = 'start') =>
+  new HttpErrorResponse({ status, error: { message, fieldErrors: { [field]: message } } });
+const refused = (status: number, message: string, field = 'start') => throwError(() => refusal(status, message, field));
 
 describe('folhas do repasse editável', () => {
   let edit: Record<
@@ -125,15 +126,78 @@ describe('folhas do repasse editável', () => {
 
     it('não salvou: a folha fica aberta com o motivo e as datas que continuam valendo', () => {
       const { f, done, closed } = open();
-      edit.saveDates.mockReturnValue(refused(409, 'Essas datas acabaram de mudar. Atualize a tela.'));
+      edit.saveDates.mockReturnValue(refused(503, 'Serviço indisponível.'));
       extend(f);
       click(f, '[data-sheet-save]');
-      expect(text(f, 'app-sheet-actions [data-dates-error]')).toBe(
-        'As datas não foram salvas Essas datas acabaram de mudar. Atualize a tela. Continua valendo 07/12 a 13/12.',
-      );
+      expect(text(f, 'app-sheet-actions [data-dates-error]')).toContain('Continua valendo 07/12 a 13/12.');
       expect(save(f).textContent?.trim()).toBe('Tentar de novo');
       expect(save(f).disabled).toBe(false);
       expect([done, closed, toast.success].map((s) => s.mock.calls.length)).toEqual([0, 0, 0]);
+    });
+
+    it('o repasse mudou no meio: uma saída só, atualizar a tela', () => {
+      const { f, closed } = open();
+      const stale = vi.fn();
+      f.componentInstance.stale.subscribe(stale);
+      edit.saveDates.mockReturnValue(refused(409, 'Essas datas acabaram de mudar. Atualize a tela.', 'period'));
+      extend(f);
+      click(f, '[data-sheet-save]');
+      expect(text(f, 'app-sheet-actions [data-dates-error]')).toBe(
+        'As datas não foram salvas Essas datas acabaram de mudar. Atualize a tela.',
+      );
+      expect(save(f).textContent?.trim()).toBe('Atualizar a tela');
+      expect(closed).not.toHaveBeenCalled();
+      click(f, '[data-sheet-save]');
+      expect(edit.saveDates).toHaveBeenCalledTimes(1);
+      expect([stale.mock.calls.length, closed.mock.calls.length]).toEqual([1, 1]);
+    });
+
+    it('total e "Antes" ficam no rodapé fixo, junto do botão', () => {
+      const { f } = open();
+      extend(f);
+      expect($(f, 'app-sheet-actions [data-preview-total]')).not.toBeNull();
+      expect($(f, 'app-sheet-actions [data-preview-before]')).not.toBeNull();
+    });
+
+    it('duas escolhas seguidas: a resposta da antiga não aparece nem trava o salvar', () => {
+      const { f } = open();
+      const first = new Subject<PayoutDatesPreview>();
+      const second = new Subject<PayoutDatesPreview>();
+      edit.previewDates.mockReturnValueOnce(first).mockReturnValueOnce(second);
+      click(f, '[data-calendar-end="end"]');
+      click(f, '[data-day="2026-12-20"]');
+      $(f, '[data-day="2026-12-19"]')!.click();
+      f.detectChanges();
+      // A antiga responde dentro da espera da nova.
+      first.error(refusal(409, 'Recusa das datas antigas.'));
+      f.detectChanges();
+      expect($(f, '[data-dates-refused]')).toBeNull();
+      settle(f);
+      second.next({ ...PREVIEW, totalCents: 160000 });
+      f.detectChanges();
+      expect(text(f, '[data-preview-total]')).toBe('R$ 1.600,00');
+      expect($(f, '[data-dates-refused]')).toBeNull();
+      expect(save(f).disabled).toBe(false);
+    });
+
+    it('o limite do calendário inclui o fim sugerido pelo back', () => {
+      edit.previewDates.mockReturnValue(of({ ...PREVIEW, suggested: { ...WEEK, end: '2026-12-30' } }));
+      const { f } = open();
+      click(f, '[data-calendar-end="end"]');
+      expect($(f, '[data-day="2026-12-30"]')?.getAttribute('aria-disabled')).not.toBe('true');
+      expect($(f, '[data-day="2026-12-31"]')?.getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('toque atrasado enquanto a folha sai não salva de novo', () => {
+      const { f } = open();
+      extend(f);
+      const button = save(f);
+      button.click();
+      f.detectChanges();
+      expect(button.disabled).toBe(true);
+      button.click();
+      settle(f);
+      expect(edit.saveDates).toHaveBeenCalledTimes(1);
     });
 
     it('datas que atravessam um repasse feito: o motivo do back e o primeiro dia livre', () => {
@@ -200,11 +264,41 @@ describe('folhas do repasse editável', () => {
       expect(save(f).disabled).toBe(true);
       click(f, '[data-day="2026-12-14"]');
       expect(edit.previewCarSince).toHaveBeenLastCalledWith('o1', 'v1', '2026-12-14', '2026-12-07');
-      edit.saveCarSince.mockReturnValue(refused(409, 'Esse carro acabou de mudar de proprietário. Atualize a tela.'));
+      expect(text(f, '[data-testid="reason-DAY"]')).toContain('Conta desde 14/12/2026');
+      edit.saveCarSince.mockReturnValue(refused(503, 'Serviço indisponível.'));
+      click(f, '[data-sheet-save]');
+      expect(text(f, 'app-sheet-actions [data-since-error]')).toContain('Conta desde 22/12/2026, como antes.');
+      expect(save(f).textContent?.trim()).toBe('Tentar de novo');
+      const stale = vi.fn();
+      f.componentInstance.stale.subscribe(stale);
+      edit.saveCarSince.mockReturnValue(
+        refused(409, 'Esse carro acabou de mudar de proprietário. Atualize a tela.', 'vehicleId'),
+      );
       click(f, '[data-sheet-save]');
       expect(text(f, 'app-sheet-actions [data-since-error]')).toContain('Esse carro acabou de mudar de proprietário. Atualize a tela.');
-      expect(text(f, 'app-sheet-actions [data-since-error]')).toContain('Conta desde 22/12/2026, como antes.');
+      expect(save(f).textContent?.trim()).toBe('Atualizar a tela');
       expect(closed).not.toHaveBeenCalled();
+      click(f, '[data-sheet-save]');
+      expect([stale.mock.calls.length, closed.mock.calls.length]).toEqual([1, 1]);
+    });
+
+    it('duas escolhas seguidas: a resposta da antiga não aparece nem trava o salvar', () => {
+      const { f } = open(false);
+      const first = new Subject<CarSincePreview>();
+      const second = new Subject<CarSincePreview>();
+      edit.previewCarSince.mockReturnValueOnce(first).mockReturnValueOnce(second);
+      click(f, '[data-day="2026-12-14"]');
+      $(f, '[data-day="2026-12-15"]')!.click();
+      f.detectChanges();
+      first.error(refusal(409, 'Recusa do dia antigo.'));
+      f.detectChanges();
+      expect(text(f, 'app-car-since-sheet, app-bottom-sheet')).not.toContain('Recusa do dia antigo.');
+      settle(f);
+      second.next({ ...SINCE_PREVIEW, totalCents: 90000 });
+      f.detectChanges();
+      expect(text(f, 'app-sheet-actions [data-preview-total]')).toBe('R$ 900,00');
+      expect(text(f, 'app-bottom-sheet')).not.toContain('Recusa do dia antigo.');
+      expect(save(f).disabled).toBe(false);
     });
 
     it('outro proprietário já recebeu: "desde o início" some e o limite é dito', () => {

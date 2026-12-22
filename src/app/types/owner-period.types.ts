@@ -157,10 +157,14 @@ export interface PeriodStatement {
   cars: StatementCar[];
 }
 
-/** Ambos opcionais: sem eles o back usa hoje e o total calculado. */
+/**
+ * Sem `paidOn` e `amountCents` o back usa hoje e o total calculado. `end` é o último dia do
+ * período que a pessoa estava vendo: se as datas mudaram no meio, o back recusa (409).
+ */
 export interface MarkPeriodRequest {
   paidOn: string | null;
   amountCents: number | null;
+  end: string;
 }
 
 export interface AttachmentUrl {
