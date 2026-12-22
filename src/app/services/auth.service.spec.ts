@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { AuthService } from './auth.service';
@@ -435,6 +435,61 @@ describe('AuthService', () => {
       expect(httpPost).toHaveBeenCalledTimes(1);
       expect(String(httpPost.mock.calls[0][0])).toMatch(/\/auth\/select-company\/c-owner$/);
       expect(store['token']).toBe('jwt-owner');
+    });
+  });
+
+  describe('logout with a session read still in flight', () => {
+    const lia: MeResponse = {
+      id: 'u-1',
+      name: 'Lia',
+      email: 'lia@example.com',
+      document: null,
+      companies: [{ companyId: 'c-1', companyName: 'Locadora', role: 'OWNER' }],
+      onboardingCompleted: true,
+      hasCompletedOnboarding: true,
+      systemRole: 'USER',
+      features: ['CHARGES_FLEX'],
+    };
+
+    it.each([
+      { read: 'hydrateSession', start: () => service.hydrateSession(), ends: 'complete' },
+      // Login, Google return and onboarding wait for this one: silence would leave them loading.
+      { read: 'getMe', start: () => service.getMe(), ends: 'error' },
+    ])('$read(): the late /auth/me reply writes nothing and ends in $ends', ({ start, ends }) => {
+      const reply = new Subject<MeResponse>();
+      httpGet.mockReturnValue(reply);
+      const httpPost = TestBed.inject(HttpClient).post as ReturnType<typeof vi.fn>;
+      httpPost.mockReturnValue(of({ token: 'jwt-owner' }));
+      const seen: string[] = [];
+      store['token'] = 'jwt';
+      start().subscribe({
+        next: () => seen.push('next'),
+        error: () => seen.push('error'),
+        complete: () => seen.push('complete'),
+      });
+
+      service.logout();
+      reply.next(lia);
+      reply.complete();
+
+      expect(store).toEqual({});
+      expect(httpPost).not.toHaveBeenCalled();
+      expect(seen).toEqual([ends]);
+    });
+
+    it('getMe(): the late company token does not sign the tab back in', () => {
+      const reply = new Subject<{ token: string }>();
+      httpGet.mockReturnValue(of(lia));
+      const httpPost = TestBed.inject(HttpClient).post as ReturnType<typeof vi.fn>;
+      httpPost.mockReturnValue(reply);
+      store['token'] = 'jwt';
+      service.getMe().subscribe({ error: () => undefined });
+
+      service.logout();
+      reply.next({ token: 'jwt-owner' });
+      reply.complete();
+
+      expect(store).toEqual({});
     });
   });
 

@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { map, catchError, of } from 'rxjs';
+import { EmptyError, map, catchError, of } from 'rxjs';
 import { AuthService } from './auth.service';
 import { SessionService } from './session.service';
 
@@ -25,8 +25,9 @@ export const authGuard: CanActivateFn = () => {
 
   return authService.getMe().pipe(
     map(() => true),
-    catchError(() => {
-      sessionService.clear();
+    catchError((error: unknown) => {
+      // Vazio = a sessão mudou com o `/auth/me` no ar: a de agora é outra, e não é desta tela limpar.
+      if (!(error instanceof EmptyError)) sessionService.clear();
       return of(router.createUrlTree(['/login']));
     })
   );

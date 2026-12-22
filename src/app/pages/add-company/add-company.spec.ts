@@ -316,8 +316,8 @@ describe('AddCompany (Adicionar locadora, canvas v2)', () => {
     expect(text()).toContain('Passo 1 de 4');
   });
 
-  it('a failed create keeps the person on the step with the server message', async () => {
-    await mount();
+  /** "É minha", every step answered, up to the create request. */
+  function createMine(): void {
     click('input[name="ac-ownership"][value="SELF"]');
     click('[data-testid="ac-next"]');
     fillCompany(true);
@@ -325,6 +325,31 @@ describe('AddCompany (Adicionar locadora, canvas v2)', () => {
     click('input[name="ac-plan"][value="PRO"]');
     click('[data-testid="ac-next"]');
     click('[data-testid="ac-next"]');
+  }
+
+  it('the session changed during the switch: says so and frees the button, no checkout', async () => {
+    await mount();
+    createMine();
+    http.expectOne(`${API}/companies/additional`).flush({
+      companyId: 'co-new',
+      companyName: 'Locadora Rota Sul',
+      status: 'AWAITING_PAYMENT',
+      checkoutUrl: 'https://checkout.stripe.com/c/pay/cs_test',
+      inviteSent: false,
+    });
+    http.expectOne(`${API}/auth/select-company/co-new`).flush({ token: fakeJwt('OWNER', 'co-new') });
+    sessionStorage.setItem('token', fakeJwt('OWNER', 'co-other'));
+    settleMe();
+    fixture.detectChanges();
+
+    expect(text()).toContain('A locadora foi criada, mas não foi possível entrar nela.');
+    expect(host().querySelector<HTMLButtonElement>('[data-testid="ac-next"]')?.disabled).toBe(false);
+    expect(goToCheckout).not.toHaveBeenCalled();
+  });
+
+  it('a failed create keeps the person on the step with the server message', async () => {
+    await mount();
+    createMine();
     http
       .expectOne(`${API}/companies/additional`)
       .flush({ message: 'CNPJ já cadastrado.' }, { status: 409, statusText: 'Conflict' });

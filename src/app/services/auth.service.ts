@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, map, of, switchMap, tap, timeout } from 'rxjs';
+import { Observable, catchError, defaultIfEmpty, map, of, switchMap, tap, throwIfEmpty, timeout } from 'rxjs';
 import { MeResponse } from '../types/me-response.type';
 import { UserCompanies } from '../types/user-companies';
 import { environment } from '../../environments/environment';
@@ -11,6 +11,7 @@ import { TenantCachesService } from './tenant-caches.service';
 import { MembershipsService } from './memberships.service';
 import { pickLoginCompany } from './company-role-priority';
 import { markFeaturesChanged } from './features-session';
+import { whileSameSession } from './same-session';
 
 /** Quanto a primeira navegação espera o `/auth/me` de `refreshFeaturesOnce` antes de seguir. */
 export const FEATURES_REFRESH_TIMEOUT_MS = 3000;
@@ -58,7 +59,7 @@ export class AuthService {
     refreshFeaturesOnce(): Observable<void> {
         if (this.featuresFresh || this.impersonation.active()) return of(undefined);
         this.featuresFresh = true;
-        return this.httpClient.get<MeResponse>(`${environment.apiUrl}/auth/me`).pipe(
+        return this.readMe().pipe(
             tap((user) => {
                 if (this.impersonation.active()) return;
                 this.sessionService.setItem(
@@ -68,24 +69,34 @@ export class AuthService {
                 markFeaturesChanged();
             }),
             map(() => undefined),
+            // Resposta descartada também libera a navegação: a guarda espera um valor.
+            defaultIfEmpty(undefined),
             timeout(FEATURES_REFRESH_TIMEOUT_MS),
             catchError(() => of(undefined)),
         );
     }
 
+    /** `/auth/me` do token de agora. Se a sessão mudar no caminho, termina sem valor e sem gravar. */
+    private readMe(): Observable<MeResponse> {
+        return whileSameSession(this.sessionService, () =>
+            this.httpClient.get<MeResponse>(`${environment.apiUrl}/auth/me`),
+        );
+    }
+
     getMe(): Observable<MeResponse> {
-        return this.httpClient
-            .get<MeResponse>(`${environment.apiUrl}/auth/me`)
+        return this.readMe()
             .pipe(
                 tap((user) => this.writeSession(user)),
                 switchMap((user) => {
                     const selectedId = this.sessionService.getItem('selectedCompanyId');
                     if (!selectedId) return of(user);
-                    return this.httpClient
+                    // Sem a mesma trava, o token da empresa que chega depois do "Sair" entraria de
+                    // novo na conta.
+                    return whileSameSession(this.sessionService, () => this.httpClient
                         .post<TokenResponse>(
                             `${environment.apiUrl}/auth/select-company/${selectedId}`,
                             {},
-                        )
+                        ))
                         .pipe(
                             tap((res) => {
                                 // An INVITE_ONBOARDING token is not a session: never in this slot.
@@ -96,6 +107,8 @@ export class AuthService {
                             switchMap(() => of(user)),
                         );
                 }),
+                // Quem começa uma sessão espera por ela: terminar em silêncio deixaria a tela carregando.
+                throwIfEmpty(),
             );
     }
 
@@ -107,9 +120,7 @@ export class AuthService {
      * switch tenant to whatever getMe's OWNER-first default picks.
      */
     hydrateSession(): Observable<MeResponse> {
-        return this.httpClient
-            .get<MeResponse>(`${environment.apiUrl}/auth/me`)
-            .pipe(tap((user) => this.writeSession(user)));
+        return this.readMe().pipe(tap((user) => this.writeSession(user)));
     }
 
     /**
