@@ -9,7 +9,7 @@ import { LayoutStore } from '../layouts/layout.store';
 
 describe('ConsentBanner', () => {
   let fixture: ComponentFixture<ConsentBanner>;
-  let gtag: ReturnType<typeof vi.fn>;
+  let tell: ReturnType<typeof vi.fn>;
 
   function render(): void {
     TestBed.resetTestingModule();
@@ -32,8 +32,8 @@ describe('ConsentBanner', () => {
   beforeEach(() => {
     localStorage.clear();
     document.body.classList.remove('has-consent-banner');
-    gtag = vi.fn();
-    (window as unknown as { gtag: unknown }).gtag = gtag;
+    tell = vi.fn();
+    (window as unknown as { setAnalyticsConsent: unknown }).setAnalyticsConsent = tell;
   });
 
   afterEach(() => {
@@ -41,7 +41,7 @@ describe('ConsentBanner', () => {
     document.documentElement.style.removeProperty('--consent-banner-h');
     localStorage.clear();
     document.body.classList.remove('has-consent-banner');
-    delete (window as unknown as { gtag?: unknown }).gtag;
+    delete (window as unknown as { setAnalyticsConsent?: unknown }).setAnalyticsConsent;
   });
 
   it('aparece enquanto ninguem decidiu', () => {
@@ -66,11 +66,7 @@ describe('ConsentBanner', () => {
     fixture.detectChanges();
 
     expect(el('[data-consent-banner]')).toBeNull();
-    expect(gtag).toHaveBeenCalledWith(
-      'consent',
-      'update',
-      expect.objectContaining({ analytics_storage: 'granted' }),
-    );
+    expect(tell).toHaveBeenCalledExactlyOnceWith(true);
   });
 
   it('recusar fecha o banner e mantem negado', () => {
@@ -80,11 +76,7 @@ describe('ConsentBanner', () => {
     fixture.detectChanges();
 
     expect(el('[data-consent-banner]')).toBeNull();
-    expect(gtag).toHaveBeenCalledWith(
-      'consent',
-      'update',
-      expect.objectContaining({ analytics_storage: 'denied' }),
-    );
+    expect(tell).toHaveBeenCalledExactlyOnceWith(false);
   });
 
   it('quem ja decidiu nao ve o banner de novo', () => {
@@ -124,7 +116,7 @@ describe('ConsentBanner', () => {
 
     expect(el('[data-consent-banner]')).toBeNull();
     expect(localStorage.getItem('analyticsConsent')).toBeNull();
-    expect(gtag).not.toHaveBeenCalled();
+    expect(tell).not.toHaveBeenCalled();
 
     layout.closeMobile();
     fixture.detectChanges();

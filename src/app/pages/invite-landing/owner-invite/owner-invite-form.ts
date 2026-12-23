@@ -10,9 +10,13 @@ import { OwnerJourneySteps } from '../owner-journey/owner-journey-steps';
 
 /**
  * `/convite` de um proprietário de veículo (`validate.roleCode === 'VEHICLE_OWNER'`): a porta
- * da área dele, escura como `/convite/codigo` e a própria área, com o logo, o passo 1 de 3 e a
- * entrada em cascata. Só apresenta: o CPF, o aceite e os erros continuam no `InviteLanding`,
- * que responde `INVITE_EMAIL_CODE_REQUIRED` levando ao `/convite/codigo`.
+ * da área dele, escura como `/convite/codigo` e a própria área, com o logo e a entrada em
+ * cascata. O aviso dos termos vem antes das duas entradas, uma vez só; os passos ficam no caminho
+ * do CPF, porque o Google pula os outros. Só apresenta: o Google, o CPF, o aceite e os erros continuam no
+ * `InviteLanding`, que responde `INVITE_EMAIL_CODE_REQUIRED` levando ao `/convite/codigo`.
+ *
+ * As duas entradas aparecem para TODO proprietário: a locadora pode ter cadastrado só o CNPJ, e
+ * só o servidor sabe disso. A tela não pode dar pista de qual das duas vai funcionar.
  */
 @Component({
   selector: 'app-owner-invite-form',
@@ -34,12 +38,17 @@ import { OwnerJourneySteps } from '../owner-journey/owner-journey-steps';
 export class OwnerInviteForm {
   readonly companyName = input.required<string>();
   readonly inviterName = input('');
+  /** O e-mail do convite: é ele que diz qual conta Google escolher. */
+  readonly email = input('');
   readonly cpf = input.required<FormControl<string>>();
   readonly cpfMessages = input.required<Readonly<Record<string, string>>>();
   readonly submitting = input(false);
+  /** A aba já está a caminho do Google. */
+  readonly redirecting = input(false);
   readonly locked = input(false);
   readonly lockMinutes = input.required<number>();
 
+  readonly google = output<void>();
   /** "Continuar": o `InviteLanding` valida o CPF e chama o aceite. */
   readonly submitCpf = output<void>();
 

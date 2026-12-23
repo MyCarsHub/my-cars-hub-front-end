@@ -115,6 +115,17 @@
             <app-alert-banner variant="error">{{ message }}</app-alert-banner>
           </div>
         }
+        @if (googleOnly()) {
+          <a
+            routerLink="/convite"
+            data-testid="owner-code-google"
+            class="oc-rise press mt-3 inline-flex min-h-[52px] w-full items-center justify-center rounded-full
+                   bg-surface px-5 text-base font-semibold text-fg focus:outline-none focus-visible:ring-2
+                   focus-visible:ring-primary-500"
+          >
+            Voltar ao convite
+          </a>
+        }
 
         <form (submit)="onSubmit($event)" class="mt-8 flex flex-1 flex-col gap-5" novalidate>
           <div class="oc-rise flex flex-col gap-2" style="--i: 2">

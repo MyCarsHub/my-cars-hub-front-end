@@ -42,6 +42,9 @@ import { PENDING_INVITE_TOKEN_KEY } from '../../invites/invite-session';
 /** Espera entre dois envios. O backend não diz quando o teto bate (resposta uniforme). */
 export const OWNER_CODE_RESEND_SECONDS = 60;
 const CODE_LENGTH = 6;
+/** Só depois do código certo, com o e-mail já provado. A outra entrada, o Google, fica no `/convite`. */
+const NO_CPF_COPY =
+  'A locadora não cadastrou o seu CPF. Volte ao convite e entre com a conta Google deste e-mail.';
 
 /** Só os dígitos, no máximo 6: colar "123 456" ou "123-456" vira "123456". */
 export function sanitizeCode(raw: string): string {
@@ -91,6 +94,7 @@ export class OwnerCodeAccept implements OnInit {
   protected readonly codeError = signal<string | null>(null);
   protected readonly cpfError = signal<string | null>(null);
   protected readonly problem = signal<string | null>(null);
+  protected readonly googleOnly = computed(() => this.problem() === NO_CPF_COPY);
   /** O código morreu (expirou ou passou do limite): só um novo resolve. */
   protected readonly needsNewCode = signal(false);
   protected readonly sentOnce = signal(false);
@@ -224,6 +228,9 @@ export class OwnerCodeAccept implements OnInit {
         return;
       case 'INVITE_CPF_INVALID':
         this.cpfError.set('Esse CPF não confere. Confira os números no seu documento.');
+        return;
+      case 'INVITE_CPF_NOT_ON_FILE':
+        this.problem.set(NO_CPF_COPY);
         return;
       case 'INVITE_LOCKED':
         this.problem.set('Muitas tentativas com CPF errado. Tente de novo mais tarde.');

@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnersService } from '../../services/owners.service';
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { Owner, OwnerRequest } from '../../types/owner.types';
 import { OwnerForm } from './owner-form';
 
@@ -16,7 +17,7 @@ const PIX_MASK = 'a***@exemplo.com';
 const SAVED_HINT = 'Preencha só para trocar.';
 
 /** Edição do proprietário: a leitura só traz máscaras, então vazio NUNCA pode apagar (FIX-0981). */
-describe('OwnerForm — edição não apaga o que está gravado', () => {
+describe.each(LOOKS)('OwnerForm — edição não apaga o que está gravado ($look)', ({ next }) => {
   function setup(over: Partial<Owner> = {}, read?: Observable<never>, id: string | null = 'o1') {
     TestBed.resetTestingModule();
     const update = vi.fn().mockReturnValue(of({ id: 'o1' }));
@@ -30,6 +31,7 @@ describe('OwnerForm — edição não apaga o que está gravado', () => {
     TestBed.configureTestingModule({
       imports: [OwnerForm],
       providers: [
+        ...lookProviders(next),
         provideRouter([]),
         provideNoopAnimations(),
         ApiErrorService,
@@ -129,12 +131,28 @@ describe('OwnerForm — edição não apaga o que está gravado', () => {
     }
   });
 
-  it('cadastro rápido só com CNPJ: o CPF que falta é pedido na tela, sem mandar', () => {
-    const { el, click, update } = setup({ cpfMasked: null });
-    expect(el.querySelector('[data-owner-cpf]')?.getAttribute('aria-required')).toBe('true');
+  it('só com CNPJ gravado: salva sem pedir CPF e mantém o CNPJ (null)', () => {
+    const { el, save } = setup({ cpfMasked: null });
+    expect(el.querySelector('[data-owner-cpf]')?.getAttribute('aria-required')).toBeNull();
+    expect(save()).toEqual(expect.objectContaining({ cpf: null, cnpj: null }));
+  });
+
+  it('remover o único documento é recusado; desfazer libera e mantém o gravado', () => {
+    const { el, click, save, update } = setup({ cpfMasked: null });
+    click('[data-owner-cnpj-remove]');
     click('[data-owner-save]');
     expect(update).not.toHaveBeenCalled();
-    expect(description(el, '[data-owner-cpf]')).toContain('Informe o CPF');
+    expect(description(el, '[data-owner-cnpj]')).toContain('Para remover o CNPJ, informe o CPF');
+    click('[data-owner-cnpj-remove]');
+    expect(save()).toEqual(expect.objectContaining({ cpf: null, cnpj: null }));
+  });
+
+  it('trocar o único documento: digitar o CPF libera a remoção do CNPJ', () => {
+    const { click, type, save } = setup({ cpfMasked: null });
+    click('[data-owner-cnpj-remove]');
+    click('[data-owner-save]');
+    type('[data-owner-cpf]', '529.982.247-25');
+    expect(save()).toEqual(expect.objectContaining({ cpf: '52998224725', cnpj: '' }));
   });
 
   it('se a leitura falha, não abre um formulário em branco que gravaria por cima', () => {
@@ -143,19 +161,47 @@ describe('OwnerForm — edição não apaga o que está gravado', () => {
     expect(el.querySelector('[role=alert]')?.textContent).toContain('Não foi possível carregar');
   });
 
-  it('cadastro continua igual: sem CNPJ vai null e nada diz "Gravado"', () => {
-    const { el, click, type, create } = setup({}, undefined, null);
-    expect(el.textContent).not.toContain(SAVED_HINT);
-    expect(el.querySelector('[data-owner-cnpj-remove]')).toBeNull();
+  function fillNew(type: (selector: string, value: string) => void, click: (s: string) => void) {
     type('[data-owner-name]', 'Antônio Ribeiro');
-    type('[data-owner-cpf]', '529.982.247-25');
     type('[data-owner-phone]', '(11) 98412-3377');
     type('[data-owner-pix]', 'antonio@exemplo.com');
     type('[data-owner-fee]', '15');
     click('[data-owner-consent]');
+  }
+
+  it.each([
+    ['CPF', '[data-owner-cpf]', '529.982.247-25', { cpf: '52998224725', cnpj: null }],
+    ['CNPJ', '[data-owner-cnpj]', '11.222.333/0001-81', { cpf: null, cnpj: '11222333000181' }],
+  ])('cadastro só com %s: o outro vai null e nada diz "Gravado"', (_, field, value, documents) => {
+    const { el, click, type, create } = setup({}, undefined, null);
+    expect(el.textContent).not.toContain(SAVED_HINT);
+    expect(el.querySelector('[data-owner-cnpj-remove]')).toBeNull();
+    fillNew(type, click);
+    type(field, value);
     click('[data-owner-save]');
-    expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({ cpf: '52998224725', cnpj: null, pixKey: 'antonio@exemplo.com' }),
-    );
+    expect(create).toHaveBeenCalledWith(expect.objectContaining(documents));
+  });
+
+  it('cadastro sem documento é recusado; digitar só o CNPJ limpa o erro e salva', () => {
+    const { el, click, type, create } = setup({}, undefined, null);
+    expect(description(el, '[data-owner-cpf]')).toContain('CPF, CNPJ ou os dois');
+    fillNew(type, click);
+    click('[data-owner-save]');
+    expect(create).not.toHaveBeenCalled();
+    expect(description(el, '[data-owner-cpf]')).toContain('Informe o CPF ou o CNPJ');
+    type('[data-owner-cnpj]', '11.222.333/0001-81');
+    expect(description(el, '[data-owner-cpf]')).not.toContain('Informe o CPF ou o CNPJ');
+    click('[data-owner-save]');
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('o erro de um CPF digitado errado não some ao preencher o CNPJ', () => {
+    const { el, click, type, create } = setup({}, undefined, null);
+    fillNew(type, click);
+    type('[data-owner-cpf]', '111.111.111-11');
+    type('[data-owner-cnpj]', '11.222.333/0001-81');
+    click('[data-owner-save]');
+    expect(create).not.toHaveBeenCalled();
+    expect(description(el, '[data-owner-cpf]')).toContain('CPF inválido');
   });
 });

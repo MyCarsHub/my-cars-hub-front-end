@@ -21,8 +21,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
  *
  * ## O que esta preso aqui
  *
- * 1. Consentimento NEGADO por padrao, e ANTES de tudo. Sem isso o GA4 assume
- *    `granted` e grava cookie antes de a pessoa decidir.
+ * 1. SEM ACEITE, NADA vai para o Google: nem o script. O aceite salvo vale em toda
+ *    carga, e revogar para o envio na mesma visita.
  * 2. NENHUMA query string sai para o Google. Rotas do produto carregam
  *    credencial na URL (`?token=` do convite e do oauth-success); o default do
  *    GA4 e mandar `location.href` inteiro.
@@ -33,28 +33,59 @@ import { describe, it, expect, beforeEach } from 'vitest';
 describe('public/gtag-init.js', () => {
   const source = readFileSync(resolve(process.cwd(), 'public/gtag-init.js'), 'utf8');
 
+  /** O que o arquivo le de um evento `storage` ou `pageshow`. */
+  interface PageEvent {
+    key?: string | null;
+    newValue?: string | null;
+    persisted?: boolean;
+  }
+
   interface FakeWindow {
     location: { hostname: string; href: string; origin: string };
-    sessionStorage: Pick<Storage, 'getItem' | 'setItem'>;
+    sessionStorage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+    localStorage: Pick<Storage, 'getItem'>;
+    fetch: (url: string) => Promise<unknown>;
+    navigator: { sendBeacon: (url: string) => boolean };
+    addEventListener: (type: string, listener: (event: PageEvent) => void) => void;
     dataLayer?: unknown[];
     gtag?: (...args: unknown[]) => void;
+    setAnalyticsConsent?: (granted: boolean) => void;
+    [disableFlag: `ga-disable-${string}`]: boolean | undefined;
   }
+
+  const HOST = 'www.mycarshub.app.br';
+  const HOME = `https://${HOST}/`;
+  const DISABLED = 'ga-disable-G-SW8RSDYTQN';
 
   let win: FakeWindow;
   let doc: { referrer: string; head: { appendChild: (n: unknown) => void }; createElement: (t: string) => Record<string, unknown> };
   let appended: Array<Record<string, unknown>>;
   /** A aba: sobrevive entre `run()`s como o sessionStorage real sobrevive ao reload. */
   let tab: Map<string, string>;
+  /** A escolha gravada no navegador (`analyticsConsent`). */
+  let saved: string | null;
+  /** O que saiu para a rede, pelos dois caminhos que o gtag.js usa. */
+  let network: string[];
+  let listeners: Map<string, (event: PageEvent) => void>;
+  /** O navegador avisa a pagina. */
+  const fire = (type: string, event: PageEvent) => listeners.get(type)?.(event);
 
   /** Roda o arquivo REAL com um `window`/`document` controlados. */
   function run(hostname: string, href: string, referrer = ''): void {
     appended = [];
+    listeners = new Map();
+    network = [];
     win = {
       location: { hostname, href, origin: `https://${hostname}` },
       sessionStorage: {
         getItem: (k: string) => tab.get(k) ?? null,
         setItem: (k: string, v: string) => void tab.set(k, v),
+        removeItem: (k: string) => void tab.delete(k),
       },
+      localStorage: { getItem: (k: string) => (k === 'analyticsConsent' ? saved : null) },
+      fetch: (url) => Promise.resolve(network.push(url)),
+      navigator: { sendBeacon: (url) => network.push(url) > 0 },
+      addEventListener: (type, listener) => void listeners.set(type, listener),
     };
     doc = {
       referrer,
@@ -70,6 +101,7 @@ describe('public/gtag-init.js', () => {
   beforeEach(() => {
     appended = [];
     tab = new Map();
+    saved = 'granted';
   });
 
   describe('gate de host', () => {
@@ -95,35 +127,189 @@ describe('public/gtag-init.js', () => {
     });
   });
 
-  describe('consentimento', () => {
-    it('a PRIMEIRA entrada da fila e o consent default, e ele e NEGADO', () => {
-      run('www.mycarshub.app.br', 'https://www.mycarshub.app.br/');
+  describe('sem aceite, nada vai para o Google', () => {
+    const silent = () => {
+      expect(appended).toEqual([]);
+      expect(win.dataLayer).toBeUndefined();
+      expect(win.gtag).toBeUndefined();
+    };
 
-      const first = entries()[0];
-      expect(first[0]).toBe('consent');
-      expect(first[1]).toBe('default');
-      expect(first[2]).toMatchObject({
-        analytics_storage: 'denied',
-        ad_storage: 'denied',
-        ad_user_data: 'denied',
-        ad_personalization: 'denied',
+    it.each([null, 'denied', 'talvez'])('escolha gravada = %s: nem script, nem fila, nem gtag', (choice) => {
+      saved = choice;
+      run(HOST, HOME);
+      silent();
+    });
+
+    it('storage da escolha bloqueado conta como sem aceite', () => {
+      run(HOST, HOME);
+      win.localStorage.getItem = () => {
+        throw new Error('SecurityError');
+      };
+      const blocked = win;
+      appended = [];
+      delete blocked.dataLayer;
+      delete blocked.gtag;
+      new Function('window', 'document', 'URL', source)(blocked, doc, URL);
+      silent();
+    });
+
+    it('recusar depois de carregar a pagina continua sem mandar nada', () => {
+      saved = null;
+      run(HOST, HOME);
+      win.setAnalyticsConsent?.(false);
+      silent();
+    });
+  });
+
+  describe('com aceite', () => {
+    const pageViews = () => entries().filter((e) => e[0] === 'event' && e[1] === 'page_view');
+
+    it('aceitar carrega o script UMA vez e manda UMA visita, a da pagina atual, com a campanha da entrada', () => {
+      saved = null;
+      run(HOST, `${HOME}?utm_source=google&gclid=ABC`);
+      // A pessoa navegou na SPA antes de aceitar; o que passou antes nao e reenviado.
+      win.location.href = `${HOME}convite?token=SEGREDO123`;
+
+      win.setAnalyticsConsent?.(true);
+      win.setAnalyticsConsent?.(true);
+
+      expect(appended).toHaveLength(1);
+      expect(pageViews()).toHaveLength(1);
+      expect(pageViews()[0][2]).toMatchObject({
+        page_location: `${HOME}convite?utm_source=google&gclid=ABC`,
       });
+      expect(JSON.stringify(entries())).not.toContain('SEGREDO123');
+    });
+
+    it('o aceite gravado vale em cada carga, sem ninguem chamar nada', () => {
+      run(HOST, HOME);
+      expect(appended).toHaveLength(1);
+      expect(pageViews()).toHaveLength(1);
+      run(HOST, HOME);
+      expect(appended).toHaveLength(1);
+      expect(pageViews()).toHaveLength(1);
+    });
+
+    it('a primeira entrada da fila libera so a analise: publicidade fica negada', () => {
+      run(HOST, HOME);
+      expect(entries()[0]).toEqual([
+        'consent',
+        'default',
+        { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' },
+      ]);
+    });
+
+    it('revogar desliga o envio na mesma visita e tira o gtag da pagina', () => {
+      run(HOST, HOME);
+      win.setAnalyticsConsent?.(false);
+
+      expect(win[DISABLED]).toBe(true);
+      expect(win.gtag).toBeUndefined();
+      expect(entries().at(-1)).toEqual(['consent', 'update', { analytics_storage: 'denied' }]);
+    });
+
+    /** O gtag.js junta eventos e manda segundos depois: o que estava na fila saia apos revogar. */
+    it('o que o gtag.js ainda tinha para mandar nao sai depois de revogar; o resto do site segue', async () => {
+      const HIT = 'https://www.google-analytics.com/g/collect?en=click';
+      run(HOST, HOME);
+      await win.fetch(HIT);
+      win.navigator.sendBeacon(HIT);
+      expect(network).toEqual([HIT, HIT]);
+
+      win.setAnalyticsConsent?.(false);
+      await win.fetch(HIT);
+      win.navigator.sendBeacon(HIT);
+      await win.fetch('/api/v1/status');
+      expect(network).toEqual([HIT, HIT, '/api/v1/status']);
+
+      win.setAnalyticsConsent?.(true);
+      await win.fetch(HIT);
+      expect(network).toHaveLength(4);
+    });
+
+    it('aceitar de novo na mesma visita religa sem outro script nem outra visita', () => {
+      run(HOST, HOME);
+      win.setAnalyticsConsent?.(false);
+      win.setAnalyticsConsent?.(true);
+
+      expect(win[DISABLED]).toBe(false);
+      expect(typeof win.gtag).toBe('function');
+      expect(entries().at(-1)).toEqual(['consent', 'update', { analytics_storage: 'granted' }]);
+      expect(appended).toHaveLength(1);
+      expect(pageViews()).toHaveLength(1);
     });
 
     /**
-     * Ordem importa: o `config` depois do default significa que a tag nasce
-     * sem permissao. Invertido, ela gravaria cookie antes da decisao.
+     * Medicao do proprio Google (troca de tela, clique em link): ele le o endereco CRU e ignora
+     * o `page_location` do config. Vazavam a busca, o token e o telefone de um link do WhatsApp.
      */
-    it('o consent default vem ANTES de qualquer config', () => {
-      run('www.mycarshub.app.br', 'https://www.mycarshub.app.br/');
+    it('os eventos automaticos do gtag.js saem sem query, sem telefone e sem o texto do link ou do botao', () => {
+      run(HOST, HOME);
+      const sent: unknown[] = [];
+      const queue = win.dataLayer as unknown[];
+      queue.push = (...items: unknown[]) => sent.push(...items);
+      (appended[0]['onload'] as () => void)();
 
-      const kinds = entries().map((e) => String(e[0]));
-      // Os dois PRECISAM existir antes de comparar posicao: com `consent`
-      // ausente, `indexOf` devolve -1 e "-1 < 1" passaria a vazio — o teste
-      // aprovaria justamente a ausencia que ele existe para proibir.
-      expect(kinds, 'consent default sumiu da fila').toContain('consent');
-      expect(kinds, 'config sumiu da fila').toContain('config');
-      expect(kinds.indexOf('consent')).toBeLessThan(kinds.indexOf('config'));
+      win.dataLayer?.push({
+        event: 'gtm.historyChange-v2',
+        'gtm.oldUrl': `${HOME}motoristas?busca=Fulano`,
+        'gtm.newUrl': `${HOME}convite?token=SEGREDO123#x`,
+      });
+      win.dataLayer?.push({
+        event: 'gtm.linkClick',
+        'gtm.elementUrl': 'https://wa.me/5511999998888?text=Ola',
+        'gtm.elementText': 'Falar com Fulano',
+      });
+      // Formulario sem `action`: o navegador responde com o endereco inteiro da tela.
+      win.dataLayer?.push({
+        event: 'gtm.formInteract',
+        'gtm.elementId': 'cadastro',
+        'gtm.elementUrl': `${HOME}convite?token=SEGREDO123`,
+      });
+      // O botao de envio pode mostrar o que a pessoa digitou ("Gerar cobranca de R$ X").
+      win.dataLayer?.push({
+        event: 'gtm.formSubmit',
+        'gtm.elementUrl': HOME,
+        'gtm.formSubmitElementText': 'Gerar cobrança de R$ 1.234,00',
+      });
+      win.gtag?.('event', 'sign_up', { method: 'google' });
+
+      expect(sent.slice(0, 4)).toEqual([
+        { event: 'gtm.historyChange-v2', 'gtm.oldUrl': `${HOME}motoristas`, 'gtm.newUrl': `${HOME}convite` },
+        { event: 'gtm.linkClick', 'gtm.elementUrl': 'https://wa.me', 'gtm.elementText': '' },
+        { event: 'gtm.formInteract', 'gtm.elementId': 'cadastro', 'gtm.elementUrl': HOME.slice(0, -1) },
+        { event: 'gtm.formSubmit', 'gtm.elementUrl': HOME.slice(0, -1), 'gtm.formSubmitElementText': '' },
+      ]);
+      expect(Array.from(sent[4] as ArrayLike<unknown>)).toEqual(['event', 'sign_up', { method: 'google' }]);
+    });
+
+    it('revogar em OUTRA aba para o envio nesta; outra chave nao muda nada', () => {
+      run(HOST, HOME);
+      fire('storage', { key: 'mch:theme', newValue: 'dark' });
+      expect(typeof win.gtag).toBe('function');
+      fire('storage', { key: 'analyticsConsent', newValue: null });
+      expect(win.gtag).toBeUndefined();
+      expect(win[DISABLED]).toBe(true);
+    });
+
+    /** `localStorage.clear()` avisa com a chave nula, e a escolha foi junto. */
+    it('limpar o armazenamento inteiro em OUTRA aba tambem para o envio nesta', () => {
+      run(HOST, HOME);
+      fire('storage', { key: null, newValue: null });
+      expect(win.gtag).toBeUndefined();
+      expect(win[DISABLED]).toBe(true);
+    });
+
+    /** Parada na memoria do navegador, a pagina nao ouviu o aviso da outra aba. */
+    it('pagina que volta com o Voltar le a escolha de novo: revogada em outra aba, para', () => {
+      run(HOST, HOME);
+      fire('pageshow', { persisted: true });
+      expect(typeof win.gtag).toBe('function');
+
+      saved = null;
+      fire('pageshow', { persisted: true });
+      expect(win.gtag).toBeUndefined();
+      expect(win[DISABLED]).toBe(true);
     });
   });
 
@@ -235,7 +421,11 @@ describe('public/gtag-init.js', () => {
           href: 'https://www.mycarshub.app.br/?utm_source=google',
           origin: 'https://www.mycarshub.app.br',
         },
-        sessionStorage: { getItem: broken, setItem: broken },
+        sessionStorage: { getItem: broken, setItem: broken, removeItem: broken },
+        localStorage: { getItem: () => 'granted' },
+        fetch: () => Promise.resolve(),
+        navigator: { sendBeacon: () => true },
+        addEventListener: () => undefined,
       };
       doc = {
         referrer: '',
@@ -245,6 +435,59 @@ describe('public/gtag-init.js', () => {
       new Function('window', 'document', 'URL', source)(win, doc, URL);
 
       expect(config()?.page_location).toBe('https://www.mycarshub.app.br/?utm_source=google');
+      expect(() => win.setAnalyticsConsent?.(false)).not.toThrow();
+    });
+
+    /** Sem aceite nada desta medicao fica no aparelho, nem a campanha. */
+    describe('a campanha so fica guardada com aceite', () => {
+      const ARRIVAL = `${HOME}?utm_source=google&gclid=ABC`;
+      const kept = () => tab.get('ga4Campaign');
+
+      it('antes da escolha fica so na memoria, mesmo saindo e voltando; aceitar guarda', () => {
+        saved = null;
+        run(HOST, ARRIVAL);
+        fire('pageshow', { persisted: true });
+        expect(tab.size).toBe(0);
+        win.setAnalyticsConsent?.(true);
+        expect(kept()).toBe('utm_source=google&gclid=ABC');
+      });
+
+      it('recusar esquece: nada guardado, nem se a pessoa aceitar depois', () => {
+        saved = null;
+        run(HOST, ARRIVAL);
+        win.setAnalyticsConsent?.(false);
+        expect(tab.size).toBe(0);
+        win.setAnalyticsConsent?.(true);
+        expect(tab.size).toBe(0);
+        expect(config()?.page_location).toBe(HOME);
+      });
+
+      it.each<[string, () => void]>([
+        ['nesta aba', () => win.setAnalyticsConsent?.(false)],
+        ['em outra aba', () => fire('storage', { key: 'analyticsConsent', newValue: null })],
+        ['limpando tudo em outra aba', () => fire('storage', { key: null, newValue: null })],
+      ])('revogar %s apaga o que estava guardado', (_where, revoke) => {
+        run(HOST, ARRIVAL);
+        expect(kept()).toBe('utm_source=google&gclid=ABC');
+        revoke();
+        expect(tab.size).toBe(0);
+      });
+
+      it('carga sem aceite apaga o que uma anterior deixou na aba', () => {
+        tab.set('ga4Campaign', 'utm_source=google');
+        saved = 'denied';
+        run(HOST, HOME);
+        expect(tab.size).toBe(0);
+      });
+
+      /** Aceito: quem entra com o Google antes de escolher perde a origem paga. */
+      it('ir ao login do Google antes de escolher perde a campanha', () => {
+        saved = null;
+        run(HOST, ARRIVAL);
+        run(HOST, `${HOME}oauth-success?code=UNICO`, 'https://accounts.google.com/');
+        win.setAnalyticsConsent?.(true);
+        expect(config()?.page_location).toBe(`${HOME}oauth-success`);
+      });
     });
 
     it('o referrer continua sem query, mesmo com campanha', () => {
@@ -275,6 +518,15 @@ describe('public/gtag-init.js', () => {
       expect(String(appended[0]['src'])).toContain('googletagmanager.com/gtag/js');
       expect(String(appended[0]['src'])).toContain('G-SW8RSDYTQN');
       expect(appended[0]['async']).toBe(true);
+    });
+
+    /**
+     * O service worker refaz com `fetch()` todo pedido da pagina, e o `connect-src` nao libera
+     * o googletagmanager: sem o `ngsw-bypass` o script so carregava na primeira visita.
+     */
+    it('o loader passa por fora do service worker', () => {
+      run(HOST, HOME);
+      expect(new URL(String(appended[0]['src'])).searchParams.has('ngsw-bypass')).toBe(true);
     });
 
     /** O loader vem DEPOIS dos comandos: a fila tem de existir quando ele carregar. */
