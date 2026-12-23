@@ -1,4 +1,4 @@
-import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
@@ -27,7 +27,7 @@ export interface AdjustmentCreateResult {
 export class AdjustmentsService {
   private readonly http = inject(HttpClient);
 
-  list(query: AdjustmentListQuery): Observable<AdjustmentListResponse> {
+  list(query: AdjustmentListQuery, context?: HttpContext): Observable<AdjustmentListResponse> {
     let params = new HttpParams()
       .set('month', query.month)
       .set('page', String(query.page))
@@ -36,7 +36,7 @@ export class AdjustmentsService {
     if (query.driverId) params = params.set('driverId', query.driverId);
     const q = query.q.trim();
     if (q) params = params.set('q', q);
-    return this.http.get<AdjustmentListResponse>(BASE, { params });
+    return this.http.get<AdjustmentListResponse>(BASE, { params, context });
   }
 
   getOne(id: string): Observable<Adjustment> {

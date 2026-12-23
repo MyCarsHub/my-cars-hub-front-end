@@ -125,7 +125,7 @@ const PHONE_PATTERN = /^\(?\d{2}\)?\s?9?\d{4}-?\d{4}$|^\d{10,11}$/;
           class="w-full min-h-11 px-4 py-2.5 border rounded-lg text-base transition-shadow
                  focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
           placeholder="(00) 00000-0000"
-          maxlength="15"
+          maxlength="30"
           (input)="onPhoneInput($event)"
         />
       </app-form-field>

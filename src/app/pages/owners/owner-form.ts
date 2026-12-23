@@ -6,18 +6,27 @@ import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angu
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { AddressFields, addressFormGroup } from '../../components/address-fields/address-fields';
-import { DockActionOffer } from '../../components/core/dock/dock.store';
+import { BackLink } from '../../components/core/back-link/back-link';
+import { FormLoading } from '../../components/core/form-board/form-loading';
+import { CheckRow } from '../../components/check-row/check-row';
+import { OptionGroup } from '../../components/option-group/option-group';
+import { FieldBox } from '../../components/form-field/field-box';
+import { OwnerFormBoard } from './owner-form/owner-form-board';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { SegmentedToggle } from '../../components/segmented-toggle/segmented-toggle';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
+import { DockStore } from '../../components/core/dock/dock.store';
+import { LayoutStore } from '../../components/core/layouts/layout.store';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { clearServerErrors } from '../../services/api-error';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
+import { ownedErrors } from '../../services/http-errors.context';
 import { UiNext } from '../../services/ui-next.service';
 import { OwnersService } from '../../services/owners.service';
+import { injectStillHere } from '../../services/still-here';
 import { Owner, OwnerRequest, PayoutFrequency } from '../../types/owner.types';
 import {
   applyMaskedDocumentInput,
@@ -25,8 +34,9 @@ import {
   maskCpf,
   normalizeDocument,
 } from '../../utils/document-mask';
+import { maskCep } from '../../utils/cep-mask';
 import { toAddressFormValue, toOwnerAddressPayload } from '../../utils/owner-address';
-import { applyMaskedPhoneInput, normalizePhone } from '../../utils/phone-mask';
+import { applyMaskedPhoneInput, formatPhoneDisplay, nationalPhone, phoneToSave } from '../../utils/phone-mask';
 import {
   PAYOUT_FREQUENCY_OPTIONS,
   feeTypeForSave,
@@ -62,7 +72,12 @@ const CNPJ_REMOVAL_TEXT = 'O CNPJ gravado será apagado quando você salvar.';
     FieldControl,
     SegmentedToggle,
     AddressFields,
-    DockActionOffer,
+    BackLink,
+    CheckRow,
+    FieldBox,
+    FormLoading,
+    OptionGroup,
+    OwnerFormBoard,
     NgTemplateOutlet,
   ],
   templateUrl: './owner-form.html',
@@ -75,7 +90,22 @@ export class OwnerForm implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
+  private readonly stillHere = injectStillHere();
+
   protected readonly next = inject(UiNext).on;
+  /** A locadora aberta: é o nome que sai no relatório quando a Administradora fica em branco. */
+  protected readonly company = inject(LayoutStore).selectedTenant;
+
+  private readonly dock = inject(DockStore);
+  /** No celular, antes de a edição abrir, o título divide a linha com o voltar e a conta: o curto cabe. */
+  protected readonly title = computed(() => {
+    if (!this.isEdit()) return 'Novo proprietário';
+    return this.dock.head() && !this.stored() ? 'Proprietário' : 'Editar proprietário';
+  });
+  protected readonly description = computed(() => {
+    if (!this.next()) return 'Dono de um ou mais carros que você administra. O repasse do mês sai destes dados.';
+    return this.isEdit() ? (this.stored()?.fullName ?? '') : 'Dono de um ou mais carros que você administra.';
+  });
   protected readonly consentText = OWNER_CONSENT_TEXT;
   protected readonly editingId = signal<string | null>(this.route.snapshot.paramMap.get('id'));
   protected readonly isEdit = computed(() => this.editingId() !== null);
@@ -132,6 +162,15 @@ export class OwnerForm implements OnInit {
   protected readonly isPercent = computed(() => this.feeKindValue() === 'PERCENT');
   protected readonly fixedPeriodLabel = computed(() => `Por carro, ${periodWord(this.frequency())}`);
 
+  protected readonly feeOptions = computed(() => [
+    { value: 'PERCENT', label: 'Porcentagem', hint: 'Do aluguel recebido no mês' },
+    { value: 'FIXED', label: 'Valor fixo', hint: this.fixedPeriodLabel() },
+  ]);
+  protected readonly feeText = computed(() => {
+    if (this.next()) return this.isPercent() ? 'Porcentagem' : 'Valor por carro';
+    return this.isPercent() ? 'Porcentagem (%)' : 'Valor por carro (R$)';
+  });
+
   protected readonly nameMessages = { required: 'Informe o nome completo ou a razão social.' };
   protected readonly cpfMessages = {
     documentRequired: 'Informe o CPF ou o CNPJ. Pelo menos um dos dois é obrigatório.',
@@ -158,12 +197,13 @@ export class OwnerForm implements OnInit {
   protected load(id = this.editingId() ?? ''): void {
     this.loading.set(true);
     this.loadError.set(null);
-    this.ownersService.get(id).subscribe({
+    this.ownersService.get(id, this.next() ? ownedErrors() : undefined).subscribe({
       next: ({ owner }) => {
         this.stored.set(owner);
+        const address = toAddressFormValue(owner.address);
         this.form.patchValue({
           fullName: owner.fullName,
-          phone: owner.phone ?? '',
+          phone: formatPhoneDisplay(owner.phone),
           email: owner.email ?? '',
           feeKind: isFixedFee(owner.feeType) ? 'FIXED' : 'PERCENT',
           payoutFrequency: owner.payoutFrequency ?? 'MONTHLY',
@@ -175,7 +215,7 @@ export class OwnerForm implements OnInit {
                 ? formatPtBrMoney(owner.feeValue)
                 : percentText(owner.feeValue),
           consent: owner.consentAt != null,
-          address: toAddressFormValue(owner.address),
+          address: this.next() ? { ...address, cep: maskCep(address.cep) } : address,
         });
         this.loading.set(false);
       },
@@ -227,7 +267,8 @@ export class OwnerForm implements OnInit {
     const c = this.form.controls;
     const cpf = normalizeDocument(c.cpf.value);
     const cnpj = normalizeDocument(c.cnpj.value);
-    const phone = normalizePhone(c.phone.value);
+    // Intocado, volta exatamente como estava gravado, sem passar pela regra de hoje.
+    const phone = phoneToSave(c.phone.value, this.stored()?.phone);
     const removing = this.removingCnpj();
     const keepsDocument = this.stored()?.cpfMasked || (this.stored()?.cnpjMasked && !removing);
     if (!cpf && !cnpj && !keepsDocument) {
@@ -235,7 +276,7 @@ export class OwnerForm implements OnInit {
     }
     if (cpf && !isValidCpf(cpf)) c.cpf.setErrors({ cpf: true });
     if (cnpj && !isValidCnpj(cnpj)) c.cnpj.setErrors({ cnpj: true });
-    if (phone && (phone.length < 10 || phone.length > 11)) c.phone.setErrors({ phone: true });
+    if (phone && phone !== this.stored()?.phone && !nationalPhone(phone)) c.phone.setErrors({ phone: true });
     if (!c.pixKey.value.trim() && !(this.isEdit() && this.stored()?.pixKeyMasked)) {
       c.pixKey.setErrors({ required: true });
     }
@@ -290,13 +331,17 @@ export class OwnerForm implements OnInit {
     this.error.set(null);
     const id = this.editingId();
     const call = id ? this.ownersService.update(id, payload) : this.ownersService.create(payload);
+    const here = this.stillHere();
     call.subscribe({
       next: (o) => {
+        // Saiu antes da resposta: sem aviso, e não é puxado de volta.
+        if (!here()) return;
         this.saving.set(false);
         this.notifications.success(id ? 'Proprietário atualizado.' : 'Proprietário cadastrado.');
         void this.router.navigate(['/proprietarios', o.id]);
       },
       error: (err: HttpErrorResponse) => {
+        if (!here()) return;
         this.saving.set(false);
         const { formMessage } = this.apiErrors.handleForm(err, this.form, 'Não foi possível salvar o proprietário.');
         this.error.set(formMessage);

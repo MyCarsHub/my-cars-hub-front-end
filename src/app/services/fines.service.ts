@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, finalize, map, tap, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -81,8 +81,8 @@ export class FinesService {
    * "Multas do período" (aluguel) e "Multas" (motorista) consultam por aqui, senão
    * abrir um aluguel trocaria a lista que o usuário deixou filtrada.
    */
-  query(filters: FineFilters): Observable<PagedResponse<FineListItem>> {
-    return this.http.get<PagedResponse<FineListItem>>(BASE, { params: listParams(filters) });
+  query(filters: FineFilters, context?: HttpContext): Observable<PagedResponse<FineListItem>> {
+    return this.http.get<PagedResponse<FineListItem>>(BASE, { params: listParams(filters), context });
   }
 
   /** FEAT-0592 — aluguel + motorista com o carro no instante da infração (pré-seleção do form). */

@@ -43,8 +43,11 @@ type LoadState =
   imports: [RouterLink, ListGroup, ListRow, ListChevron, StatusChip],
   host: { class: 'block' },
   template: `
-    <app-list-group [heading]="heading()" [headInside]="headInside()">
-      @if (total() > shown()) {
+    @if (inSheet() && total() > shown()) {
+      <p data-fines-count class="m-0 pb-2 text-sm text-fg-muted tabular-nums">As {{ shown() }} mais recentes de {{ total() }}</p>
+    }
+    <app-list-group [heading]="inSheet() ? null : heading()" [headInside]="headInside()" [flat]="inSheet()" [class.-mx-card]="inSheet()">
+      @if (!inSheet() && total() > shown()) {
         <span groupNote data-fines-count class="pb-2 px-1.5 text-[13px] text-fg-muted tabular-nums">
           As {{ shown() }} mais recentes de {{ total() }}
         </span>
@@ -92,6 +95,8 @@ export class LinkedFinesCard {
   readonly vehiclePlate = input<string | null>(null);
   /** Visual novo: o título dentro do cartão, como os outros cartões da página. */
   readonly headInside = input(false, { transform: booleanAttribute });
+  /** Dentro de uma folha, que já diz "Multas": só as linhas. */
+  readonly inSheet = input(false, { transform: booleanAttribute });
   /** O detalhe do aluguel usa '—' enquanto o carro não carregou: é o mesmo que ausente. */
   private readonly knownPlate = computed(() => {
     const p = (this.vehiclePlate() ?? '').trim();

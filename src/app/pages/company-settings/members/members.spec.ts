@@ -18,6 +18,7 @@ import { OwnersService } from '../../../services/owners.service';
 import { SessionService } from '../../../services/session.service';
 import type { CompanyMemberResponse } from '../../../types/company-member.types';
 import type { InvitableDriver, InviteResponse } from '../../../types/invite.types';
+import { PHONES, UNFIT_PHONES, acceptsPaste } from '../../../utils/phone-cases.testing';
 
 /**
  * The Members page, rendered for real with its children (cards, tables, sheets, invite
@@ -1394,6 +1395,31 @@ describe('CompanyMembers — pessoas da empresa', () => {
       phone: '11987654321',
     });
     expect(success).toHaveBeenCalledWith('Convite enviado para «patricia@empresa.com.br».');
+  });
+
+  it.each(PHONES)('telefone do gerenciador %s mostra %s e convida com %s', (typed, shown, digits) => {
+    const f = render('MANAGER', { roster: [owner, { ...manager, userId: ME }] });
+    goToManagerForm(f);
+    fill(f, 'invite-name', 'Patrícia Souza');
+    fill(f, 'invite-email', 'patricia@empresa.com.br');
+    fill(f, 'invite-cpf', '52998224725');
+    fill(f, 'invite-phone', typed);
+    const phone = document.querySelector<HTMLInputElement>('#invite-phone')!;
+    expect(acceptsPaste(phone)).toBe(true);
+    expect(phone.value).toBe(shown);
+    submitManagerForm(f);
+    expect(create.mock.calls[0]?.[0].phone).toBe(digits);
+  });
+
+  it.each(UNFIT_PHONES)('telefone do gerenciador %s não convida', (typed) => {
+    const f = render('MANAGER', { roster: [owner, { ...manager, userId: ME }] });
+    goToManagerForm(f);
+    fill(f, 'invite-name', 'Patrícia Souza');
+    fill(f, 'invite-email', 'patricia@empresa.com.br');
+    fill(f, 'invite-cpf', '52998224725');
+    fill(f, 'invite-phone', typed);
+    submitManagerForm(f);
+    expect(create).not.toHaveBeenCalled();
   });
 
   describe('Motorista: convidar quem ja esta cadastrado', () => {

@@ -1,19 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { FormControl } from '@angular/forms';
 
-import { applyMaskedPhoneInput, caretAfterDigits, formatPhoneDisplay, maskPhone, normalizePhone } from './phone-mask';
+import { PHONE_BACKSPACES, pressBackspace, putPhone, typePhone } from './phone-cases.testing';
+import {
+  applyMaskedPhoneInput, caretAfterDigits, formatPhoneDisplay, maskPhone, nationalPhone, phoneDigits, phoneFormatValidator, phoneToSave,
+} from './phone-mask';
 
 describe('phone-mask — telefone brasileiro', () => {
-  describe('normalizePhone', () => {
-    it('remove separadores, corta em 11 dígitos e preserva zero à esquerda', () => {
-      expect(normalizePhone('(11) 98765-4321')).toBe('11987654321');
-      expect(normalizePhone('11987654321999')).toBe('11987654321');
-      expect(normalizePhone('011987654321')).toBe('01198765432');
-      expect(normalizePhone(null)).toBe('');
-      expect(normalizePhone(undefined)).toBe('');
-    });
-  });
-
   describe('maskPhone', () => {
     it('formata progressivamente enquanto o usuário digita', () => {
       expect(maskPhone('')).toBe('');
@@ -94,7 +87,7 @@ describe('phone-mask — telefone brasileiro', () => {
       input.setSelectionRange(10, 10);
       input.dispatchEvent(new InputEvent('input', { inputType: 'deleteContentBackward' }));
 
-      expect(normalizePhone(control.value)).toBe('1198764321');
+      expect(phoneDigits(control.value)).toBe('1198764321');
       expect(control.value).toBe('(11) 98764-321');
     });
 
@@ -145,5 +138,105 @@ describe('formatPhoneDisplay — telefone guardado, para leitura', () => {
     expect(formatPhoneDisplay('+55 31 3300 0003 ramal 2')).toBe('+55 31 3300 0003 ramal 2');
     expect(formatPhoneDisplay(null)).toBe('');
     expect(formatPhoneDisplay('  ')).toBe('');
+  });
+});
+
+describe('o 55: código do país ou DDD', () => {
+  it.each([
+    ['+55 11 98765-4321', '11987654321'],
+    ['+551133000003', '1133000003'],
+    ['5511987654321', '11987654321'],
+    ['551133000003', '1133000003'],
+    ['(55) 98765-4321', '55987654321'],
+    ['55987654321', '55987654321'],
+    ['5555987654321', '55987654321'],
+    ['5532221234', '5532221234'],
+    ['(55) 99999-99991', null],
+    ['(55) 99999-999912', null],
+    ['(55) 91 98412-3378', '91984123378'],
+    ['+1 415 555 0100', null],
+    ['119841233771', null],
+    ['(11) 3300-0003 ramal 2', null],
+    ['(11) 9****-4321', null],
+    ['+55 987654321', null],
+    ['', null],
+    [null, null],
+  ])('nationalPhone(%s) é %s', (value, digits) => expect(nationalPhone(value)).toBe(digits));
+
+  it.each([
+    ['119', '119'],
+    ['(11) 98412-', '1198412'],
+    ['119841233771', '119841233771'],
+    ['+1 415 555 0100', '+1 415 555 0100'],
+  ])('phoneDigits(%s) nunca corta: %s', (value, kept) => {
+    expect(phoneDigits(value)).toBe(kept);
+    expect(phoneFormatValidator(new FormControl(value))).toEqual({ phoneFormat: true });
+  });
+
+  it.each(['+55 11 98765-4321', '1133000003', '(11) 98765-4321', '+1 415 555 0100', '551132654321'])(
+    'gravado como %s e intocado, volta igual',
+    (stored) => expect(phoneToSave(formatPhoneDisplay(stored), stored)).toBe(stored),
+  );
+
+  it('mexido, vão só os números', () => {
+    expect(phoneToSave('(11) 98765-4322', '+55 11 98765-4321')).toBe('11987654322');
+    expect(phoneToSave('(11) 98765-4322', null)).toBe('11987654322');
+  });
+
+  const field = (value: string) => {
+    const input = document.createElement('input');
+    const control = new FormControl(value);
+    input.value = value;
+    input.addEventListener('input', (event) => applyMaskedPhoneInput(event, control));
+    return { input, control };
+  };
+
+  it.each([
+    ['5511984123378', '(11) 98412-3378'],
+    ['551132654321', '(11) 3265-4321'],
+    ['+5555999999999', '(55) 99999-9999'],
+    ['+5591984123378', '(91) 98412-3378'],
+    ['55999999999', '(55) 99999-9999'],
+  ])('tecla a tecla, %s termina em %s', (keys, shown) => {
+    const { input, control } = field('');
+    typePhone(input, keys);
+    expect(input.value).toBe(shown);
+    expect(control.value).toBe(shown);
+  });
+
+  it('tecla a mais num número do RS: ignora a tecla, no fim ou no meio, e o 55 fica', () => {
+    const { input } = field('(55) 99123-4567');
+    typePhone(input, '89');
+    expect(input.value).toBe('(55) 99123-4567');
+    input.value = '(55) 991823-4567';
+    input.setSelectionRange(9, 9);
+    input.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: '8' }));
+    expect(input.value).toBe('(55) 99123-4567');
+  });
+
+  it.each(PHONE_BACKSPACES)('um backspace em %s, na posição %i, deixa %s', (shown, caret, after) => {
+    const { input, control } = field(shown);
+    pressBackspace(input, caret);
+    expect(input.value).toBe(after);
+    expect(control.value).toBe(after);
+  });
+
+  it.each(['insertFromPaste', 'insertReplacementText', 'insertText'])(
+    'um número com máscara e um dígito a mais, colado de uma vez (%s), aparece inteiro e não vale',
+    (inputType) => {
+      const { input, control } = field('');
+      input.value = '(11) 98412-33771';
+      input.dispatchEvent(new InputEvent('input', { inputType, data: input.value }));
+      expect(input.value).toBe('119841233771');
+      expect(phoneFormatValidator(control)).toEqual({ phoneFormat: true });
+    },
+  );
+
+  it('número a mais colado aparece inteiro, sem máscara, e volta à máscara quando cabe', () => {
+    const { input } = field('');
+    putPhone(input, '119841233771');
+    expect(input.value).toBe('119841233771');
+    putPhone(input, '11984123377');
+    expect(input.value).toBe('(11) 98412-3377');
   });
 });
