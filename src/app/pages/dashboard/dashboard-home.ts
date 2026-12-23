@@ -19,6 +19,7 @@ import { FleetActivationService } from '../../services/fleet-activation.service'
 import { SessionService } from '../../services/session.service';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { CardSkeleton } from './components/card-skeleton';
+import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { DashboardService } from '../../services/dashboard.service';
 import {
@@ -114,6 +115,7 @@ function monthLong(key: string): string {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         DefaultPageLayout,
+        LoadFailed,
         PageCard,
         DateRangePicker,
         MonthlyResultChart,
@@ -383,6 +385,15 @@ export class DashboardHome {
     /** No summary yet and no failure: every board card shows a placeholder in its own slot. */
     protected readonly pending = computed(() => !this.summary() && !this.error());
 
+    /** What the blocks of the chosen period draw; in the new look, never another period's numbers. */
+    protected readonly numbers = computed(() => (this.next() ? this.period.current() : this.summary()));
+    protected readonly periodFailed = computed(() => !this.numbers() && !!this.error());
+    protected readonly periodPending = computed(() => !this.numbers() && !this.error());
+    /** New look: the costs card says the failure too, unless the server is known not to send it. */
+    protected readonly costsShown = computed(() =>
+        this.next() && this.periodFailed() ? !this.summary() || !!this.overview() : !!this.numbers()?.overview,
+    );
+
     /** The cash curve is its own request: its slot is held until it answers (or fails). */
     protected readonly cashPending = signal(true);
 
@@ -439,7 +450,7 @@ export class DashboardHome {
      * pelo valor bruto. Entra no lucro, mas fica fora do Recebido e do Faturado.
      */
     protected readonly saleRevenueCents = computed(
-        () => this.summary()?.finance?.saleRevenueCents ?? 0,
+        () => this.numbers()?.finance?.saleRevenueCents ?? 0,
     );
 
     /**
@@ -507,14 +518,16 @@ export class DashboardHome {
 
     /** Where each real received goes: what is left (profit) first, then each cost category. */
     protected readonly costSlices = computed<RingSlice[]>(() => {
-        const costs = (this.overview()?.costByCategory ?? [])
+        const numbers = this.numbers();
+        if (!numbers) return [];
+        const costs = (numbers.overview?.costByCategory ?? [])
             // Gastos is zero-filled by the back-end: hide it at 0 so a company without Gastos sees the same ring and legend as before.
             .filter((c) => c.category !== 'EXPENSES' || c.amountCents > 0)
             .map((c) => {
             const meta = COST_CATEGORY_META[c.category] ?? { label: c.category, color: '#9ca3af' };
             return painted({ label: meta.label, value: c.amountCents, color: meta.color }, this.next() ? nextCostColor(c.category) : null);
         });
-        const profit = Math.max(0, this.summary()?.finance?.resultCents ?? 0);
+        const profit = Math.max(0, numbers.finance?.resultCents ?? 0);
         // Biggest first, like the canvas.
         if (this.next()) return [{ label: 'Lucro', value: profit, color: nextCostColor('PROFIT') }, ...costs].sort((a, b) => b.value - a.value);
         return [{ label: 'Lucro', value: profit, color: '#0a9b62' }, ...costs].sort((a, b) => b.value - a.value);
@@ -522,7 +535,7 @@ export class DashboardHome {
 
     // ---- Top 5 by revenue -----------------------------------------------
     protected readonly topVehiclesByRevenue = computed<RankingItem[]>(() => {
-        const rows = this.summary()?.finance?.byVehicle ?? [];
+        const rows = this.numbers()?.finance?.byVehicle ?? [];
         // New look: the car without its plate, except when two cars would read the same.
         const names = rows.map((v) => withoutPlate(v.label));
         const namesOnce = new Set(names.filter((n) => names.indexOf(n) === names.lastIndexOf(n)));
@@ -537,7 +550,7 @@ export class DashboardHome {
     });
 
     protected readonly topDriversByRevenue = computed<RankingItem[]>(() =>
-        (this.summary()?.finance?.byDriver ?? []).map((d) => ({
+        (this.numbers()?.finance?.byDriver ?? []).map((d) => ({
             id: d.id,
             name: d.label,
             value: formatBRLWhole(d.revenueCents),
@@ -557,6 +570,7 @@ export class DashboardHome {
     protected reload(): void {
         const r = this.currentRange();
         if (r) this.period.load(r);
+        if (this.next()) this.calendar.retry();
     }
 
     protected onDaySelect(iso: string): void {

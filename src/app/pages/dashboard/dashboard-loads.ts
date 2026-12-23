@@ -17,7 +17,10 @@ function latestOnly(): <T>(request: Observable<T>, on: { next: (res: T) => void;
 }
 
 export interface PeriodSummary {
+    /** The last answer, whatever period it is of. */
     readonly summary: Signal<DashboardSummaryDto | null>;
+    /** The answer of the period asked for; null while it loads and when it failed. */
+    readonly current: Signal<DashboardSummaryDto | null>;
     readonly loading: Signal<boolean>;
     readonly error: Signal<string | null>;
     load(range: DateRange): void;
@@ -28,18 +31,25 @@ export function injectPeriodSummary(): PeriodSummary {
     const service = inject(DashboardService);
     const run = latestOnly();
     const summary = signal<DashboardSummaryDto | null>(null);
+    /** The period asked for, and the one `summary` belongs to. */
+    const asked = signal<string | null>(null);
+    const answered = signal<string | null>(null);
     const loading = signal(false);
     const error = signal<string | null>(null);
     return {
         summary,
+        current: computed(() => (answered() === asked() ? summary() : null)),
         loading,
         error,
         load(range) {
+            const key = `${range.from}/${range.to}`;
+            asked.set(key);
             loading.set(true);
             error.set(null);
             run(service.loadOverview(range.from, range.to), {
                 next: (res) => {
                     summary.set(res);
+                    answered.set(key);
                     loading.set(false);
                 },
                 error: (err) => {
@@ -56,7 +66,11 @@ export interface CalendarMonth {
     readonly events: Signal<readonly CashflowEventDto[]>;
     /** The month on screen is loading or failed: its totals are unknown, never R$ 0. */
     readonly pending: Signal<boolean>;
+    /** The month on screen failed and no new request for it is running. */
+    readonly failed: Signal<boolean>;
     show(monthKey: string): void;
+    /** Asks again for the month on screen, only when it failed. */
+    retry(): void;
 }
 
 /**
@@ -70,24 +84,35 @@ export function injectCalendarMonth(): CalendarMonth {
     /** The month `events` belong to; anything else on screen has no answer yet. */
     const answered = signal<string | null>(null);
     const month = signal<string | null>(null);
+    const failed = signal(false);
+    const load = (monthKey: string): void => {
+        failed.set(false);
+        const [year, number] = monthKey.split('-').map(Number);
+        const lastDay = String(new Date(year, number, 0).getDate()).padStart(2, '0');
+        run(service.loadOverview(`${monthKey}-01`, `${monthKey}-${lastDay}`), {
+            next: (res) => {
+                events.set(res.finance?.cashflow ?? []);
+                answered.set(monthKey);
+            },
+            error: () => {
+                events.set([]);
+                answered.set(null);
+                failed.set(true);
+            },
+        });
+    };
     return {
         events,
         pending: computed(() => answered() === null || answered() !== month()),
+        failed,
         show(monthKey) {
             if (month() === monthKey) return;
             month.set(monthKey);
-            const [year, number] = monthKey.split('-').map(Number);
-            const lastDay = String(new Date(year, number, 0).getDate()).padStart(2, '0');
-            run(service.loadOverview(`${monthKey}-01`, `${monthKey}-${lastDay}`), {
-                next: (res) => {
-                    events.set(res.finance?.cashflow ?? []);
-                    answered.set(monthKey);
-                },
-                error: () => {
-                    events.set([]);
-                    answered.set(null);
-                },
-            });
+            load(monthKey);
+        },
+        retry() {
+            const key = month();
+            if (key && failed()) load(key);
         },
     };
 }

@@ -58,7 +58,7 @@
     @if (next()) {
         <ng-container [ngTemplateOutlet]="period" />
     }
-    <app-dashboard-kpis [summary]="summary()" [loading]="loading()" [range]="currentRange()" />
+    <app-dashboard-kpis [summary]="numbers()" [loading]="loading()" [range]="currentRange()" />
 
     <!-- Selos (canvas "Checklist: onde fica", 08/12, opção A): nada acima dos números; o nível
          (com o "Próximo passo" enquanto o checklist não termina) e a faixa de selos vêm logo
@@ -124,6 +124,15 @@
                     (daySelect)="onDaySelect($event)"
                     (monthChange)="calendar.show($event)"
                 />
+                @if (next() && calendar.failed()) {
+                    <app-load-failed
+                        class="mt-4"
+                        data-calendar-failed
+                        [canGoBack]="false"
+                        message="Não foi possível carregar."
+                        (retry)="calendar.retry()"
+                    />
+                }
             </div>
         </app-page-card>
     </section>
@@ -188,7 +197,7 @@
             }
         </div>
 
-        @if (overview()) {
+        @if (costsShown()) {
             <app-ring-legend-card
                 class="dash-enter" [class]="board().costs" style="--stagger-i: 2"
                 data-money-section
@@ -196,10 +205,10 @@
                 layout="bar"
                 title="Para onde vai cada centavo recebido"
                 totalLabel="custos do período"
-                valueFormat="brl-cents-whole"
+                valueFormat="brl-cents-whole" [failed]="periodFailed()"
                 [slices]="costSlices()"
             />
-        } @else if (pending()) {
+        } @else if (periodPending()) {
             <app-card-skeleton
                 [class]="board().costs"
                 title="Para onde vai cada centavo recebido"
@@ -259,7 +268,7 @@
             />
         }
 
-        @if (pending()) {
+        @if (periodPending()) {
             <app-card-skeleton [class]="board().vehicles" title="Top 5 veículos por receita" [reserveTitle]="!next()" bodyClass="min-h-[12.25rem]" data-ranking-skeleton />
             <app-card-skeleton [class]="board().drivers" title="Top 5 motoristas por receita" [reserveTitle]="!next()" bodyClass="min-h-[12.25rem]" data-ranking-skeleton />
         } @else {
@@ -268,7 +277,7 @@
                 title="Top 5 veículos por receita"
                 subtitle="Por valor recebido no período"
                 [reserveTitle]="!next()"
-                layout="bars" [failed]="numbersFailed()"
+                layout="bars" [failed]="periodFailed()"
                 [items]="topVehiclesByRevenue()"
             />
             <app-ranking-card
@@ -276,12 +285,12 @@
                 title="Top 5 motoristas por receita"
                 subtitle="Por valor recebido no período"
                 [reserveTitle]="!next()"
-                layout="podium" [failed]="numbersFailed()"
+                layout="podium" [failed]="periodFailed()"
                 [items]="topDriversByRevenue()"
             />
         }
         <div class="dash-enter min-w-0" [class]="board().offenders" style="--stagger-i: 5">
-            <app-offenders-card [top]="summary()?.topOffenders ?? null" [loading]="loading() && !summary()" [failed]="numbersFailed()" />
+            <app-offenders-card [top]="numbers()?.topOffenders ?? null" [loading]="loading() && !numbers()" [failed]="periodFailed()" />
         </div>
     </section>
 

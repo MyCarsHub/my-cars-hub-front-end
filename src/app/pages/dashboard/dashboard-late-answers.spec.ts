@@ -240,3 +240,166 @@ describe('Dashboard: foto, ofensores e margem no visual novo', () => {
     expect(text(good.host.querySelector('[data-result-kpi] [data-kpi-delta]'))).toBe('Margem 41%');
   });
 });
+
+/** November answered well with everything the board draws. */
+function november(): DashboardSummaryDto {
+  return {
+    ...answer(100_000, { byDriver: [{ id: 'd1', label: 'Carla', revenueCents: 100 }], saleRevenueCents: 7_700 }),
+    distributions: { rentalsByStatus: [{ status: 'ACTIVE', count: 9 }], vehiclesByStatus: [{ status: 'RENTED', count: 9 }] },
+    overview: {
+      monthlyResult: [{ month: '2025-11', revenueCents: 100_000, costCents: 0, profitCents: 100_000, costBreakdown: {} }],
+      costByCategory: [{ category: 'FINANCING', amountCents: 40_000, shareBp: 0 }],
+    },
+  } as unknown as DashboardSummaryDto;
+}
+
+/** The blocks whose numbers are of the chosen period. */
+const PERIOD_CARDS = ['app-ranking-card', 'app-offenders-card', '[data-money-section]'];
+
+function novemberThen(next: boolean) {
+  const page = open(next);
+  page.period('2025-11-01', '2025-11-30');
+  page.last('2025-11-01').reply.next(november());
+  page.settle();
+  const kpis = () => text(page.host.querySelector('[data-kpi-grid]'));
+  const cards = () => PERIOD_CARDS.flatMap((s) => Array.from(page.host.querySelectorAll(s))).map(text);
+  const retry = () => {
+    page.host.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+    page.settle();
+  };
+  return { ...page, cards, kpis, retry };
+}
+
+describe('Dashboard no visual novo: o número é sempre do período escolhido', () => {
+  it('falha depois de um período bom: nada do período anterior fica na tela', () => {
+    const page = novemberThen(true);
+    expect(page.kpis()).toMatch(/1\.000/);
+    page.period('2025-12-01', '2025-12-31');
+    page.last('2025-12-01').reply.error(new Error('500'));
+    page.settle();
+
+    expect(page.kpis()).not.toMatch(/\d/);
+    expect(page.cards()).toHaveLength(4);
+    for (const card of page.cards()) expect(card).toContain('Não foi possível carregar.');
+    expect(page.host.querySelector('[data-sale-revenue-card]')).toBeNull();
+    expect(text(page.host.querySelector('[role="alert"]'))).toContain('Tentar novamente');
+    // What is about today, not about the period, is still true and stays.
+    expect(text(page.host.querySelector('[data-distributions]'))).toContain('Alugados');
+    expect(page.host.querySelector('app-monthly-result-chart')).not.toBeNull();
+  });
+
+  it('enquanto o período novo carrega, os números do anterior já saíram', () => {
+    const page = novemberThen(true);
+    page.period('2025-12-01', '2025-12-31');
+    expect(page.kpis()).not.toMatch(/\d/);
+    expect(page.host.querySelectorAll('[data-ranking-skeleton]')).toHaveLength(2);
+    expect(page.host.querySelector('[data-money-skeleton]')).not.toBeNull();
+    expect(page.host.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('"Tentar novamente" pede o MESMO período; carregando não volta o número antigo e a resposta entra', () => {
+    const page = novemberThen(true);
+    page.period('2025-12-01', '2025-12-31');
+    page.last('2025-12-01').reply.error(new Error('500'));
+    page.settle();
+    const before = page.asked.length;
+    page.retry();
+    expect(page.asked).toHaveLength(before + 1);
+    expect(page.asked.at(-1)).toMatchObject({ from: '2025-12-01', to: '2025-12-31' });
+    expect(page.kpis()).not.toMatch(/\d/);
+    page.last('2025-12-01').reply.next(answer(200_000));
+    page.settle();
+    expect(page.kpis()).toMatch(/2\.000/);
+    expect(page.host.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('troca de período com outro carregando: a resposta atrasada não entra, nem depois da falha', () => {
+    const page = novemberThen(true);
+    page.period('2025-10-01', '2025-10-31');
+    page.period('2025-12-01', '2025-12-31');
+    page.last('2025-10-01').reply.next(answer(300_000));
+    page.settle();
+    expect(page.kpis()).not.toMatch(/\d/);
+    page.last('2025-12-01').reply.error(new Error('500'));
+    page.last('2025-10-01').reply.next(answer(300_000));
+    page.settle();
+    expect(page.kpis()).not.toMatch(/\d/);
+    expect(page.host.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it('voltar ao período bom depois da falha pede de novo e mostra os números dele', () => {
+    const page = novemberThen(true);
+    page.period('2025-12-01', '2025-12-31');
+    page.last('2025-12-01').reply.error(new Error('500'));
+    page.period('2025-11-01', '2025-11-30');
+    page.last('2025-11-01').reply.next(november());
+    page.settle();
+    expect(page.kpis()).toMatch(/1\.000/);
+  });
+
+  it('visual de hoje: segue como estava, com os números anteriores e o aviso', () => {
+    const page = novemberThen(false);
+    page.period('2025-12-01', '2025-12-31');
+    page.last('2025-12-01').reply.error(new Error('500'));
+    page.settle();
+    expect(page.kpis()).toMatch(/1\.000/);
+    expect(page.host.querySelector('[role="alert"]')).not.toBeNull();
+  });
+});
+
+describe('Dashboard no visual novo: mês do calendário que falhou', () => {
+  const notice = (host: HTMLElement) => host.querySelector('[data-calendar-failed]');
+  function failedMarch(next = true) {
+    const page = novemberThen(next);
+    page.month('2025-03');
+    page.last('2025-03-01').reply.error(new Error('500'));
+    page.settle();
+    return page;
+  }
+
+  it('"Tentar de novo" pede o mesmo mês outra vez e o mês entra', () => {
+    const page = failedMarch();
+    const before = page.asked.length;
+    notice(page.host)!.querySelector<HTMLButtonElement>('[data-load-retry]')!.click();
+    page.settle();
+    expect(page.asked).toHaveLength(before + 1);
+    expect(page.asked.at(-1)).toMatchObject({ from: '2025-03-01', to: '2025-03-31' });
+    expect(notice(page.host)).toBeNull();
+    expect(page.calendar().totalsPending()).toBe(true);
+    page.last('2025-03-01').reply.next(cashIn('2025-03-10', 5_000));
+    page.settle();
+    expect(page.calendar().events().map((e) => e.date)).toEqual(['2025-03-10']);
+    expect(page.calendar().totalsPending()).toBe(false);
+  });
+
+  it('falhou de novo: o aviso volta; mudar de mês tira o aviso', () => {
+    const page = failedMarch();
+    notice(page.host)!.querySelector<HTMLButtonElement>('[data-load-retry]')!.click();
+    page.last('2025-03-01').reply.error(new Error('500'));
+    page.settle();
+    expect(notice(page.host)).not.toBeNull();
+    page.month('2025-04');
+    expect(notice(page.host)).toBeNull();
+  });
+
+  it('o "Tentar novamente" da página pede também o mês que falhou, e só ele', () => {
+    const page = failedMarch();
+    page.period('2025-12-01', '2025-12-31');
+    page.last('2025-12-01').reply.error(new Error('500'));
+    page.settle();
+    let before = page.asked.length;
+    page.retry();
+    expect(page.asked.slice(before).map((a) => a.from).sort()).toEqual(['2025-03-01', '2025-12-01']);
+
+    page.last('2025-03-01').reply.next(cashIn('2025-03-10', 5_000));
+    page.last('2025-12-01').reply.error(new Error('500'));
+    page.settle();
+    before = page.asked.length;
+    page.retry();
+    expect(page.asked.slice(before).map((a) => a.from)).toEqual(['2025-12-01']);
+  });
+
+  it('visual de hoje: sem aviso novo no calendário', () => {
+    expect(notice(failedMarch(false).host)).toBeNull();
+  });
+});
