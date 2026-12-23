@@ -9,7 +9,7 @@ import { todayInBusinessTz } from '../../../utils/business-clock';
 import { formatPersonName } from '../../../utils/display-format';
 import { brlFromCents, fineAgency, fineAgencyText, fullDate, isAutoFine, shortDate } from '../../../utils/fine-display';
 import { FINE_STATUS_META } from '../../../utils/status-maps';
-import { driverChargeRow, responsibilityLabel } from '../responsibility/fine-responsibility';
+import { driverChargeRow, isChargeIssuing, responsibilityLabel } from '../responsibility/fine-responsibility';
 
 /**
  * Redesenho das multas (canvas "Multas: redesenho (15/12)", prancha MultRedDetalhe): o que o
@@ -243,7 +243,9 @@ export function fineNextStep(fine: Fine): FineNextStep {
   }
   if (row.kind === 'charged' && row.charge.status !== CHARGE_PAID) {
     return {
-      text: `Cobrança de ${brlFromCents(row.charge.amountCents)} enviada ao motorista, vence ${shortDate(row.charge.dueDate)}.`,
+      text: isChargeIssuing(row.charge)
+        ? `A cobrança de ${brlFromCents(row.charge.amountCents)} ao motorista está sendo confirmada, vence ${shortDate(row.charge.dueDate)}.`
+        : `Cobrança de ${brlFromCents(row.charge.amountCents)} enviada ao motorista, vence ${shortDate(row.charge.dueDate)}.`,
       action: 'open-charge',
       button: 'Ver cobrança',
     };
@@ -283,6 +285,12 @@ export function fineWhoPaysTile(fine: Fine, driverName: string | null): FineWhoP
   const row = driverChargeRow(fine);
   const live = row.kind === 'charged' ? row.charge : null;
   const name = formatPersonName(driverName ?? '') || 'Motorista';
+  if (!live && (fine.status === 'PAID' || fine.status === 'CANCELED')) {
+    // Encerrada sem cobrança viva: não há mais nada a gerar.
+    const charge = row.kind === 'ended' ? 'cobrança encerrada' : 'sem cobrança';
+    const detail = driverName ? `${name}, ${charge}` : charge.charAt(0).toUpperCase() + charge.slice(1);
+    return { variant: 'emerald', label: 'Quem paga', value: 'Motorista', detail, progress: null };
+  }
   let state = 'cobrança a gerar';
   if (live) {
     const meta = adjustmentStatusMeta(live.status, live.dueDate, todayInBusinessTz());

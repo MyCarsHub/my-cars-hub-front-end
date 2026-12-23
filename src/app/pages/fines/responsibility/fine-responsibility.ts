@@ -3,7 +3,12 @@ import {
   ExpensePaidBy,
   paidByOrDefault,
 } from '../../../types/expense-paid-by.types';
-import { Fine, FineDriverCharge, FineListItem } from '../../../types/fine.types';
+import {
+  DecideFineResponsibilityRequest,
+  Fine,
+  FineDriverCharge,
+  FineListItem,
+} from '../../../types/fine.types';
 
 /**
  * FEAT-0658 — "Quem assume a multa" (canvas "Quem assume a multa (14/12)", telas 25 a 29): os
@@ -19,6 +24,7 @@ export type FineResponsibilitySubject = Pick<
   | 'description'
   | 'infractionDate'
   | 'amountCents'
+  | 'status'
   | 'rental'
   | 'paidBy'
   | 'responsibilityPending'
@@ -39,8 +45,20 @@ export function responsibilityLabel(
   return fine.responsibilityPending ? 'A decidir' : EXPENSE_PAID_BY_LABELS[paidByOrDefault(fine.paidBy)];
 }
 
+/** O Asaas ainda não confirmou a cobrança: ela existe, mas não foi enviada ao motorista. */
+export function isChargeIssuing(charge: Pick<FineDriverCharge, 'status'> | null | undefined): boolean {
+  return charge?.status === 'ISSUING';
+}
+
+/** O pedido que ficou sem resposta foi salvo? Comparado com a multa relida do servidor. */
+export function responsibilityWasSaved(fine: Fine, sent: DecideFineResponsibilityRequest): boolean {
+  if (fine.responsibilityPending || paidByOrDefault(fine.paidBy) !== sent.paidBy) return false;
+  return !sent.charge || (!!fine.driverCharge && isDriverChargeLive(fine.driverCharge));
+}
+
 /** Confirmação depois de salvar a escolha. */
-export function responsibilitySavedMessage(paidBy: ExpensePaidBy, charged: boolean): string {
+export function responsibilitySavedMessage(paidBy: ExpensePaidBy, charged: boolean, issuing = false): string {
+  if (charged && issuing) return 'Cobrança criada. Ela está sendo confirmada.';
   if (charged) return 'Cobrança gerada para o motorista.';
   switch (paidBy) {
     case 'OWNER':
