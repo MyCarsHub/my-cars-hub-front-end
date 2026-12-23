@@ -54,9 +54,11 @@ import { breakdownChip, carriedLine } from '../../../utils/period-breakdown';
           <button
             type="button"
             data-period-mark
+            [disabled]="opening()"
+            [attr.aria-busy]="opening()"
             (click)="mark.emit(row())"
             class="press relative z-[1] min-h-11 px-4 rounded-xl bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold
-                   shadow-sm transition-colors duration-150
+                   shadow-sm transition-colors duration-150 disabled:opacity-60
                    focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
           >
             <span class="lg:hidden">Repassar</span><span class="hidden lg:inline">Marcar como repassado</span>
@@ -68,10 +70,13 @@ import { breakdownChip, carriedLine } from '../../../utils/period-breakdown';
 })
 export class PayoutPeriodRowItem {
   readonly row = input.required<PeriodOwnerRow>();
-  /** Início do período da página: o do proprietário pode ser parcial (troca de frequência). */
+  /** O período da página: o do proprietário pode ser outro (datas escolhidas, troca de frequência). */
   readonly pageStart = input.required<string>();
+  readonly pageEnd = input.required<string>();
   /** O período do proprietário já terminou (antes disso o back não deixa marcar). */
   readonly markable = input(true);
+  /** "Marcar" foi tocado e o extrato do proprietário está sendo lido. */
+  readonly opening = input(false);
   /** Hoje (São Paulo): separa "A receber" (período correndo) de "Pendente". */
   readonly today = input.required<string>();
   readonly mark = output<PeriodOwnerRow>();
@@ -80,13 +85,23 @@ export class PayoutPeriodRowItem {
   protected readonly chip = computed(() =>
     breakdownChip({ ...this.row(), end: this.row().period.end }, this.today()),
   );
-  protected readonly total = computed(() => formatBRL(this.row().totalCents));
-  /** Só informa: já está dentro do total, nunca é somado de novo. */
-  protected readonly carried = computed(() => carriedLine(this.row().carriedFromEarlierCents ?? 0));
+  /** O valor a repassar, igual ao do extrato e ao da folha de marcar. */
+  protected readonly total = computed(() => formatBRL(this.row().amountDueCents ?? this.row().totalCents));
+  /**
+   * Só informa: já está dentro do total, nunca é somado de novo. Sem `amountDueCents`, o total
+   * de um repasse em aberto não traz o que veio de antes: a linha "inclui" não aparece.
+   */
+  protected readonly carried = computed(() => {
+    const r = this.row();
+    if (r.amountDueCents == null && r.status !== 'PAID') return null;
+    return carriedLine(r.carriedFromEarlierCents ?? 0);
+  });
   protected readonly subline = computed(() => {
     const r = this.row();
     const parts = [carCountLabel(r.carCount)];
-    if (r.period.start !== this.pageStart()) parts.push(`período parcial, ${periodRange(r.period)}`);
+    const { start, end } = r.period;
+    // O back não diz na lista por que o período difere do da página: só o intervalo, que é fato.
+    if (start !== this.pageStart() || end !== this.pageEnd()) parts.push(periodRange(r.period));
     if (r.status === 'PAID' && !r.paidOn && r.markedAt) parts.push(`marcado em ${dayMonth(r.markedAt)}`);
     return parts.join(' · ');
   });

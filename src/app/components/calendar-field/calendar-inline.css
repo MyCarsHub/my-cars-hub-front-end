@@ -1,0 +1,30 @@
+/* O calendário sempre aberto. A grade e o campo são os do `calendar-field.css`. */
+:host { display: flex; flex-direction: column; position: static; }
+
+.ci-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.ci-fields .cf-f { justify-content: flex-start; }
+
+.cf-grid td.paid i { text-decoration: line-through; background: var(--color-surface-sunken); }
+.cf-grid td.paid { opacity: 0.6; }
+.cf-grid td i { position: relative; }
+.cf-grid td.mark i::after {
+  content: ''; position: absolute; left: 50%; bottom: 4px; width: 5px; height: 5px; margin-left: -2.5px;
+  border-radius: 50%; background: var(--color-success-500);
+}
+.cf-grid td.on.mark i::after { background: var(--color-white); }
+.cf-nav button:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.ci-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 12px 4px 0; font-size: 13px; line-height: 20px; color: var(--color-fg-muted); }
+/* No celular a legenda vem antes dos dias: embaixo ela some atrás do rodapé da folha. */
+@media (max-width: 1023.98px) {
+  .ci-fields { order: -2; }
+  .ci-legend { order: -1; padding: 0 4px 12px; }
+}
+.ci-legend span { display: inline-flex; align-items: center; gap: 8px; }
+.ci-legend i { flex: none; }
+.ci-legend .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-success-500); }
+.ci-legend .box { font-style: normal; text-decoration: line-through; opacity: 0.7; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cf-grid td i { transition: none; }
+}

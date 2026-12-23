@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { markPayoutErrors } from '../components/owner-payouts/mark-payout-sheet';
+import { markPayoutErrors } from './mark-payout-errors';
 import {
   ReimbursementDraft,
   attachmentError,
