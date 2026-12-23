@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiErrorService } from '../../../../services/api-error.service';
 import { VehiclesService } from '../../../../services/vehicles.service';
 import type { RefreshFipeRequest, VehicleFipe } from '../../../../types/vehicle.types';
+import { renderNext } from '../../../../services/ui-next.testing';
 import { VehicleFipeValue } from './vehicle-fipe-value';
 
 describe('VehicleFipeValue (FEAT-0697)', () => {
@@ -105,5 +106,39 @@ describe('VehicleFipeValue (FEAT-0697)', () => {
     const { button, el } = await render({ fipe, readOnly: true });
     expect(button()).toBeNull();
     expect(el.querySelector('[data-fipe-price]')?.textContent?.trim()).toBe('R$\u00a01,00');
+  });
+});
+
+describe('VehicleFipeValue no visual novo', () => {
+  const fipe = {
+    code: '001',
+    price: 100,
+    referenceMonth: '2026-12',
+    checkedAt: '2026-12-18T10:00:00',
+  };
+  const line = (inputs: Record<string, unknown>) => {
+    const f = renderNext(VehicleFipeValue, { vehicleId: 'v', ...inputs }, [
+      ApiErrorService,
+      { provide: VehiclesService, useValue: {} },
+    ]);
+    const el = f.nativeElement as HTMLElement;
+    return ['[data-fipe-meta]', '[data-fipe-checked]'].map((s) =>
+      el.querySelector(s)?.textContent?.trim(),
+    );
+  };
+
+  it('diz o mês por extenso e o que o toque faz, com a data da consulta embaixo', () => {
+    expect(line({ fipe })).toEqual([
+      'Dezembro de 2026. Toque para atualizar',
+      'Consultado em 18/12/2026',
+    ]);
+  });
+
+  it('vendido não convida a tocar', () => {
+    expect(line({ fipe, readOnly: true })[0]).toBe('Dezembro de 2026');
+  });
+
+  it('sem o mês, fica só o convite', () => {
+    expect(line({ fipe: { ...fipe, referenceMonth: null } })[0]).toBe('Toque para atualizar');
   });
 });

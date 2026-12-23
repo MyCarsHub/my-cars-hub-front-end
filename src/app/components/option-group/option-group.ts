@@ -97,7 +97,7 @@ export interface OptionCard {
                 <app-icon
                   name="check"
                   [size]="16"
-                  class="pointer-events-none absolute top-4.25 left-4.75 text-white"
+                  class="pointer-events-none absolute top-4.25 left-4.75 text-white dark:text-black"
                 />
               }
               <span class="min-w-0">
@@ -160,7 +160,7 @@ export class OptionGroup {
   });
   protected readonly mark = computed(() =>
     this.multiple()
-      ? 'next:rounded-lg next:checked:border-transparent next:checked:bg-emerald-700'
+      ? 'next:rounded-lg next:checked:border-transparent next:checked:bg-emerald-700 next:dark:checked:bg-emerald-500'
       : 'next:rounded-full next:checked:border-8 next:checked:border-emerald-700 next:dark:checked:border-emerald-500',
   );
   protected readonly describedBy = computed(

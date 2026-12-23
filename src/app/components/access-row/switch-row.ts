@@ -38,7 +38,7 @@ let nextId = 0;
       <span
         class="flex h-8 w-13 shrink-0 items-center rounded-full p-0.5 ring-1 ring-inset transition-colors
                duration-change motion-reduce:transition-none"
-        [class]="checked() ? 'bg-emerald-700 ring-transparent' : 'bg-fg/[0.12] ring-edge-field'"
+        [class]="checked() ? 'bg-emerald-700 ring-transparent dark:bg-emerald-500' : 'bg-fg/[0.3] ring-edge-field dark:bg-fg/[0.12]'"
         aria-hidden="true"
       >
         <span

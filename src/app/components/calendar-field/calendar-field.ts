@@ -76,6 +76,8 @@ export class CalendarField {
   readonly error = input<string | null>(null);
   readonly placeholder = input('dd/mm/aaaa');
   readonly testId = input('');
+  /** O registro não aceita mudança (veículo vendido): mostra a data e não abre. */
+  readonly disabled = input(false);
   /** O painel fechou (o chamador marca o campo como visitado). */
   readonly closed = output<void>();
 

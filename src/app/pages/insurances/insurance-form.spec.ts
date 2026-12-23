@@ -7,6 +7,7 @@ import { InsuranceForm } from './insurance-form';
 import { InsurancesService } from '../../services/insurances.service';
 import { NotificationService } from '../../services/notification.service';
 import { ApiErrorService } from '../../services/api-error.service';
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 
 /**
  * FIX-0261 — o prêmio da apólice deixou de ser `input type="number"` e passou a
@@ -17,7 +18,7 @@ import { ApiErrorService } from '../../services/api-error.service';
  * PATCH tem de devolver exatamente os mesmos 240.050 — um campo que mostra
  * certo e envia outra coisa é pior que um campo feio.
  */
-describe('InsuranceForm — prêmio com máscara de milhar (FIX-0261)', () => {
+describe.each(LOOKS)('InsuranceForm — prêmio com máscara de milhar (FIX-0261) ($look)', ({ next }) => {
   let update: ReturnType<typeof vi.fn>;
   let fixture: ReturnType<typeof TestBed.createComponent<InsuranceForm>>;
 
@@ -68,6 +69,7 @@ describe('InsuranceForm — prêmio com máscara de milhar (FIX-0261)', () => {
     await TestBed.configureTestingModule({
       imports: [InsuranceForm],
       providers: [
+        ...lookProviders(next),
         provideRouter([]),
         ApiErrorService,
         {
@@ -126,5 +128,30 @@ describe('InsuranceForm — prêmio com máscara de milhar (FIX-0261)', () => {
 
     api().submit();
     expect(update.mock.calls[0][2]).toMatchObject({ premiumAmount: 3_150_025 });
+  });
+
+  it('a vigência gravada aparece e volta igual ao salvar; apagada, o aviso fica no campo dela', async () => {
+    await setup();
+    const el = fixture.nativeElement as HTMLElement;
+    const start = () => el.querySelector('app-form-date')!;
+    const shown = start().querySelector<HTMLInputElement>('input')?.value ?? start().textContent;
+    expect(shown).toContain(next ? '01/01/2026' : '2026-01-01');
+    api().submit();
+    expect(update.mock.calls[0][2]).toMatchObject({
+      startDate: '2026-01-01',
+      endDate: '2027-01-01',
+    });
+
+    const { form } = fixture.componentInstance as unknown as {
+      form: { get(name: string): { setValue(value: string): void } };
+    };
+    form.get('startDate').setValue('');
+    update.mockClear();
+    api().submit();
+    fixture.detectChanges();
+    expect(update).not.toHaveBeenCalled();
+    expect(start().querySelector('[role="alert"]')?.textContent).toContain(
+      'Informe o início da vigência.',
+    );
   });
 });

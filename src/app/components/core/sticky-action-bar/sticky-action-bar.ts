@@ -3,6 +3,7 @@ import {
   Component,
   booleanAttribute,
   computed,
+  effect,
   inject,
   input,
   output,
@@ -10,6 +11,7 @@ import {
 import { RouterLink } from '@angular/router';
 
 import { UiNext } from '../../../services/ui-next.service';
+import { DockStore } from '../dock/dock.store';
 import { Icon } from '../icon/icon';
 
 const ACTION =
@@ -124,11 +126,23 @@ export class StickyActionBar {
   readonly ariaLabel = input('Ação principal');
   /** Só no visual novo: o voltar da página ("Voltar para Aluguéis"), dentro da barra. */
   readonly backLabel = input<string | null>(null);
+  /** A página não tem para onde voltar (o 1º carro): o voltar do topo também não aparece. */
+  readonly noWayBack = input(false);
   readonly actionClick = output<void>();
   readonly back = output<void>();
 
   protected readonly next = inject(UiNext).on;
   protected readonly actionClass = ACTION;
+  private readonly dock = inject(DockStore);
+
+  constructor() {
+    effect((onCleanup) => {
+      if (!this.next() || !(this.backLabel() || this.noWayBack())) return;
+      this.dock.footerBack.set(true);
+      onCleanup(() => this.dock.footerBack.set(false));
+    });
+  }
+
   /** Desligada, a ação vira um botão `disabled`: um link sem destino ainda navegaria no toque. */
   protected readonly enabledLink = computed(() => (this.actionDisabled() ? null : this.actionLink()));
 }

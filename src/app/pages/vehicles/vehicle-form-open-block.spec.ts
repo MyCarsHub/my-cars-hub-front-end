@@ -10,13 +10,14 @@ import { InsurancesService } from '../../services/insurances.service';
 import { NotificationService } from '../../services/notification.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { VehicleForm } from './vehicle-form';
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 
 /**
  * `?abrir=financiamento|seguro` — vem das folhas "Adicionar …" de Financiamentos e Seguros, onde
  * o carro já foi escolhido. O bloco chega aberto; carro vendido não abre nada, e a decisão só é
  * tomada depois que o GET do veículo diz se ele foi vendido.
  */
-describe('VehicleForm — ?abrir= abre o bloco escolhido na lista da frota', () => {
+describe.each(LOOKS)('VehicleForm — ?abrir= abre o bloco escolhido na lista da frota ($look)', ({ next }) => {
   const VEHICLE_ID = 'veh-1';
 
   interface OpenApi {
@@ -52,6 +53,7 @@ describe('VehicleForm — ?abrir= abre o bloco escolhido na lista da frota', () 
     await TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
+        ...lookProviders(next),
         provideRouter([]),
         ApiErrorService,
         {
