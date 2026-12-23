@@ -109,6 +109,7 @@ export class Spring {
     this.speed = 0;
     this.goal = this.position;
     this.onRest = undefined;
+    Spring.sleep();
   }
 
   /** Para em `value` e avisa, a não ser que o próprio `onUpdate` já tenha mandado para outro lugar. */
@@ -125,6 +126,13 @@ export class Spring {
     if (Spring.frame !== null) return;
     Spring.lastFrameAt = performance.now();
     Spring.frame = window.requestAnimationFrame(Spring.tick);
+  }
+
+  /** Sem mola viva, devolve o quadro já pedido: um que nunca chega prenderia o relógio de todas. */
+  private static sleep(): void {
+    if (Spring.frame === null || Spring.moving.size > 0) return;
+    window.cancelAnimationFrame(Spring.frame);
+    Spring.frame = null;
   }
 
   private static readonly tick = (now: number): void => {

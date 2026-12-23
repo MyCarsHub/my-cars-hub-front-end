@@ -72,7 +72,8 @@ export interface NavItem {
   account?: boolean;
   /**
    * Lugar PRINCIPAL: aparece na barra de baixo do celular (`core/dock`), com este nome curto. Num
-   * grupo, o toque abre a primeira página dele que a pessoa pode ver.
+   * grupo, o toque abre a primeira página dele que a pessoa pode ver. Filho com lugar próprio
+   * (Multas) aparece logo depois do grupo, e na página dele só ele acende.
    */
   dock?: string;
   /**
@@ -275,6 +276,7 @@ export const NAV_ITEMS: NavItem[] = [
         label: 'Multas',
         icon: ICON_FINES,
         glyph: 'alert',
+        dock: 'Multas',
         create: { route: '/multas/novo', label: 'Nova multa' },
         roles: ['OWNER', 'MANAGER'],
       },
@@ -301,7 +303,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Financeiro',
     icon: ICON_WALLET,
     glyph: 'wallet',
-    dock: 'Financeiro',
     tourKey: TOUR_ANCHORS.financeGroup,
     children: [
       // FEAT-0425 — Gastos da locadora. `roles` casa com o `roleGuard` da rota `gastos`.

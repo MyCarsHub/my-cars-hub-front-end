@@ -1,6 +1,6 @@
 import { HttpClient, HttpHandler } from '@angular/common/http';
 import { Injectable, Injector, inject } from '@angular/core';
-import { Observable, catchError, map, merge, of, timeout } from 'rxjs';
+import { EMPTY, Observable, catchError, map, merge, of, timeout } from 'rxjs';
 
 import { AdminChargesService } from '../../../pages/admin/charges/admin-charges.service';
 import { addDays, brl, daysBetween, ddmm } from '../../../pages/driver-finance/driver-finance.calc';
@@ -55,22 +55,24 @@ export class MenuLines {
     ],
   });
 
-  /** Cada linha chega quando chega; uma não espera a outra. */
-  read(area: MenuArea): Observable<MenuLine> {
+  /** Cada linha chega quando chega; uma não espera a outra. `routes`: os cartões que estão na folha. */
+  read(area: MenuArea, routes: readonly string[]): Observable<MenuLine> {
     const today = todayInBusinessTz();
     if (area === 'driver') return this.driver(today);
-    return area === 'admin' ? this.admin() : this.company(today);
+    return area === 'admin' ? this.admin() : this.company(today, routes);
   }
 
-  private company(today: string): Observable<MenuLine> {
+  private company(today: string, routes: readonly string[]): Observable<MenuLine> {
     const dueToday = { dateField: 'DUE', from: today, to: today, status: 'OPEN', size: 1 } as const;
     return merge(
       line('/anotacoes', this.quiet.get(NotesService).list(dueToday), ({ total }) =>
         counted(total, 'Nada para hoje', 'para hoje'),
       ),
-      line('/multas', this.quiet.get(FinesService).summary(), ({ openCount }) =>
-        counted(openCount, 'Nenhuma em aberto', 'em aberto'),
-      ),
+      routes.includes('/multas')
+        ? line('/multas', this.quiet.get(FinesService).summary(), ({ openCount }) =>
+            counted(openCount, 'Nenhuma em aberto', 'em aberto'),
+          )
+        : EMPTY,
       line('/vistorias', this.quiet.get(InspectionsService).summary(), ({ submitted }) =>
         counted(submitted, 'Nada para aprovar', 'para aprovar'),
       ),

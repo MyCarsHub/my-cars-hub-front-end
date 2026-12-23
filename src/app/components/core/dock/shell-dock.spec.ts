@@ -23,6 +23,7 @@ import { ADMIN_MENU } from '../../../pages/admin/shell/admin-menu';
 import { LayoutStore } from '../layouts/layout.store';
 import { ActionsMenu } from '../actions-menu/actions-menu';
 import { DockActionOffer, DockBack, DockCreate, DockStore } from './dock.store';
+import { dockPlaces } from './dock';
 import { ShellDock, hasOwnFooter, parentPage } from './shell-dock';
 
 /**
@@ -132,7 +133,7 @@ describe('ShellDock', () => {
     el.querySelector('[aria-current]')?.getAttribute('aria-label') ?? null;
   const action = (el: HTMLElement) => el.querySelector('[data-dock-action]');
 
-  const COMPANY = ['Início /dashboard', 'Aluguéis /alugueis', 'Frota /veiculos', 'Financeiro /gastos'];
+  const COMPANY = ['Início /dashboard', 'Aluguéis /alugueis', 'Frota /veiculos', 'Multas /multas'];
 
   it.each(['OWNER', 'MANAGER'])('%s: os quatro lugares da locadora e o novo aluguel', async (role) => {
     const el = await render({ role, url: '/dashboard' });
@@ -178,10 +179,48 @@ describe('ShellDock', () => {
   });
 
   it('dentro de um grupo o lugar dele acende e o + é o da lista', async () => {
-    const el = await render({ role: 'OWNER', url: '/multas?status=PENDING' });
+    const el = await render({ role: 'OWNER', url: '/manutencoes?status=DONE' });
     expect(lit(el)).toBe('Frota');
     expect(el.querySelector('[aria-current]')?.getAttribute('aria-current')).toBe('true');
+    expect(action(el)?.getAttribute('href')).toBe('/manutencoes/novo');
+  });
+
+  it('em Multas só Multas acende, nunca Frota junto, e o + é "Nova multa"', async () => {
+    const el = await render({ role: 'OWNER', url: '/multas?status=PENDING' });
+    const marked = [...el.querySelectorAll('[aria-current]')];
+    expect(marked.map((a) => a.getAttribute('aria-label'))).toEqual(['Multas']);
+    expect(marked[0].getAttribute('aria-current')).toBe('page');
+    expect(action(el)?.getAttribute('aria-label')).toBe('Nova multa');
     expect(action(el)?.getAttribute('href')).toBe('/multas/novo');
+  });
+
+  it.each(['/multas', '/multas/m-1', '/multas/m-1/recurso?aba=1'])('%s: um lugar aceso só', (url) => {
+    const active = dockPlaces(NAV_ITEMS, url).filter((place) => place.active);
+    expect(active.map((place) => place.label)).toEqual(['Multas']);
+  });
+
+  it.each(['/gastos', '/ajustes', '/relatorios', '/financiamentos', '/seguros', '/ipva'])(
+    '%s saiu da barra: quem fica marcado é o Menu',
+    async (url) => {
+      const el = await render({ role: 'OWNER', url });
+      expect(places(el)).toEqual(COMPANY);
+      expect(lit(el)).toBeNull();
+      expect(el.querySelector('[data-dock-menu] .name')?.classList.contains('open')).toBe(true);
+    },
+  );
+
+  it('o menu do computador não muda: Multas segue em Frota, e o dinheiro em Financeiro', () => {
+    const group = (label: string) =>
+      NAV_ITEMS.find((item) => item.label === label)?.children?.map((child) => child.route);
+    expect(group('Frota')).toContain('/multas');
+    expect(group('Financeiro')).toEqual([
+      '/gastos',
+      '/ajustes',
+      '/relatorios',
+      '/financiamentos',
+      '/seguros',
+      '/ipva',
+    ]);
   });
 
   it('no detalhe de um registro a barra vira voltar, com o nome da lista, e o + sai', async () => {

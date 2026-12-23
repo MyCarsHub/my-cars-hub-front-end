@@ -6,7 +6,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ADMIN_MENU } from '../../../pages/admin/shell/admin-menu';
 import { AdminCapabilitiesService } from '../../../services/admin-capabilities.service';
@@ -46,6 +46,10 @@ describe('AppShell: topo do celular no visual novo', () => {
   let fixture: ComponentFixture<AppShell>;
   let polling: { start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> };
 
+  // Já baixada, a folha do Menu abre na hora, com a máquina ocupada ou não.
+  beforeAll(async () => {
+    await import('../dock/menu-sheet');
+  });
   beforeEach(() => {
     sessionStorage.clear();
     TestBed.resetTestingModule();

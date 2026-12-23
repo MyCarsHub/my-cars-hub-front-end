@@ -180,7 +180,7 @@ export function rangeForPreset(preset: DateRangePresetKey, end: DateRangePeriodE
                     </label>
                 </div>
                 @if (customError()) {
-                    <p class="text-xs text-red-600 dark:text-red-300">{{ customError() }}</p>
+                    <p class="text-xs text-danger-note">{{ customError() }}</p>
                 }
             }
             @if (showRange() && rangeText(); as text) {
