@@ -1,0 +1,130 @@
+<!--
+    Alerts row: only rendered when at least one count > 0.
+
+    FEAT-0146 — cada chip NAVEGA, e seis dos sete vão para rotas
+    `roleGuard(['OWNER', 'MANAGER'])`. Sem trava de papel o motorista via o
+    chip, tocava e o guard o devolvia para cá — a tela recarregando nela
+    mesma, sem erro e sem explicação.
+
+    FEAT-0108 (2026-09-25) — o chip de "Documentos a vencer" PASSOU a ser
+    travado. Ele era a exceção porque `/alertas` não tinha `roleGuard` e o
+    motorista podia abrir; agora tem, porque `/v1/alerts` não está na lista
+    de permitidos do `DriverReadScopePolicy` e a tela era 403 inteira.
+
+    >>> ISTO É DÍVIDA TÉCNICA COM DATA, NÃO REGRA DE PRODUTO. O dono decidiu
+    que o motorista DEVE ver os alertas de CNH e documento DELE. O que
+    impede é o backend: `DocumentAlertService.listDocumentAlerts` recorta só
+    por empresa, sem recorte por motorista, então abrir a rota hoje mostraria
+    a CNH de todos os motoristas e o CRLV de toda a frota a cada um deles.
+    Abrir a rota não é recortar o dado. O nó que fecha esta dívida é o
+    FEAT-0178 (escopo por motorista no endpoint de alertas): com ele,
+    remova o `isOperator()` daqui e a trava em `dashboard-alerts.ts`
+    (`showAlerts`). Ver o bloco lá para o raciocínio completo. <<<
+-->
+@if (showAlerts()) {
+    @if (summary(); as s) {
+        <section class="flex flex-wrap gap-2 mb-4" [class]="rowLook()" data-alert-chips>
+            <ng-template #fines>
+                @if (isOperator() && s.alerts.openFines.count > 0) {
+                    <app-alert-chip
+                        variant="danger"
+                        label="multas em aberto" one="multa em aberto"
+                        [count]="s.alerts.openFines.count"
+                        [amountLabel]="format(s.alerts.openFines.amountCents)"
+                        (chipClick)="onAlertClick('/multas')"
+                    />
+                }
+            </ng-template>
+            @if (isOperator() && s.alerts.overdueCharges; as overdue) {
+                @if (overdue.count > 0) {
+                    <app-alert-chip
+                        data-overdue-charges-alert
+                        variant="rose"
+                        [label]="overdueLabel(overdue.count)"
+                        [count]="overdue.count"
+                        (chipClick)="onAlertClick('/alugueis?emAtraso=true')"
+                    />
+                }
+            }
+            @if (isOperator() && s.alerts.failedCharges?.count; as failedCount) {
+                <!-- V118 — irmão do atraso: cobranças que não ficaram prontas no Asaas. -->
+                <app-alert-chip
+                    data-failed-charges-alert
+                    variant="warning"
+                    label="cobranças não criadas no Asaas" one="cobrança não criada no Asaas"
+                    [count]="failedCount"
+                    [amountLabel]="format(s.alerts.failedCharges?.amountCents ?? 0)"
+                    (chipClick)="scrollToFailedNotices()"
+                />
+            }
+            @if (isOperator() && s.alerts.docsExpiring7d?.count; as docsExpiringCount) {
+                <app-alert-chip
+                    variant="danger"
+                    label="documentos a vencer (7d)" one="documento a vencer (7d)"
+                    [count]="docsExpiringCount"
+                    (chipClick)="openDueAlerts()"
+                />
+            }
+            <!-- New look: the fines come right after what is overdue. -->
+            @if (next()) {
+                <ng-container [ngTemplateOutlet]="fines" />
+            }
+            @if (isOperator() && s.alerts.expiringInsurance30d?.count; as expiringInsuranceCount) {
+                <app-alert-chip
+                    variant="warning"
+                    label="seguros a vencer (30d)" one="seguro a vencer (30d)"
+                    [count]="expiringInsuranceCount"
+                    (chipClick)="onAlertClick('/seguros')"
+                />
+            }
+            @if (isOperator() && s.alerts.ipva?.count; as ipvaCount) {
+                <!-- STORY-VEHICLE-FINANCE — parcelas de IPVA a vencer; a tela da frota as lista. -->
+                <app-alert-chip
+                    data-ipva-alert
+                    variant="warning"
+                    label="IPVA a vencer"
+                    [count]="ipvaCount"
+                    (chipClick)="onAlertClick('/ipva')"
+                />
+            }
+            @if (!next()) {
+                <ng-container [ngTemplateOutlet]="fines" />
+            }
+            @if (isOperator() && s.alerts.openMaintenances.count > 0) {
+                <app-alert-chip
+                    variant="warning"
+                    label="manutenções abertas" one="manutenção aberta"
+                    [count]="s.alerts.openMaintenances.count"
+                    (chipClick)="onAlertClick('/manutencoes')"
+                />
+            }
+            @if (isOperator() && s.alerts.expiringCnh30d.count > 0) {
+                <app-alert-chip
+                    variant="warning"
+                    label="CNH vencendo"
+                    [count]="s.alerts.expiringCnh30d.count"
+                    (chipClick)="onAlertClick('/motoristas')"
+                />
+            }
+            @if (isOperator() && s.alerts.expiringLicensing30d.count > 0) {
+                <app-alert-chip
+                    variant="warning"
+                    label="licenciamentos a vencer (30d)" one="licenciamento a vencer (30d)"
+                    [count]="s.alerts.expiringLicensing30d.count"
+                    (chipClick)="onAlertClick('/veiculos')"
+                />
+            }
+            @if (isOperator() && s.alerts.reservedRentals.count > 0) {
+                <app-alert-chip
+                    variant="info"
+                    label="aluguéis reservados" one="aluguel reservado"
+                    [count]="s.alerts.reservedRentals.count"
+                    (chipClick)="onAlertClick('/alugueis')"
+                />
+            }
+        </section>
+        @if (isOperator() && (s.alerts.failedCharges?.count ?? 0) > 0) {
+            <app-failed-charge-notices />
+        }
+    }
+}

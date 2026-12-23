@@ -122,12 +122,15 @@ export class VehiclesService {
   /**
    * `apart`: para um seletor de outra tela. Não passa pelo estado da lista (`items`, `page`,
    * `total`, `error`), que uma resposta atrasada trocaria debaixo de quem está na lista.
+   * `context`: quem pede e trata a falha sozinho marca `OWNED_HTTP_ERRORS`.
    */
   list(
     filters: VehicleFilters = {},
-    options: { apart?: boolean } = {},
+    options: { apart?: boolean; context?: HttpContext } = {},
   ): Observable<PagedResponse<VehicleListItem>> {
-    const answer = this.http.get<PagedResponse<VehicleListItem>>(BASE, { params: listParams(filters) });
+    const { context } = options;
+    const params = listParams(filters);
+    const answer = this.http.get<PagedResponse<VehicleListItem>>(BASE, context ? { params, context } : { params });
     if (options.apart) return answer;
 
     this._loading.set(true);

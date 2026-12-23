@@ -4,12 +4,15 @@ import {
     Component,
     OnInit,
     computed,
+    inject,
     input,
     output,
     signal,
 } from '@angular/core';
 
+import { UiNext } from '../../services/ui-next.service';
 import { CalendarNav } from '../calendar-nav/calendar-nav';
+import { CalendarFace } from './calendar-face';
 
 /** Whole reais (`R$ 48.200`), the tile format of the canvas; cents live in the day sheet. */
 const WHOLE = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0, maximumFractionDigits: 0 });
@@ -81,7 +84,7 @@ export interface DayCell {
 @Component({
     selector: 'app-financial-calendar',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [NgTemplateOutlet, CalendarNav],
+    imports: [NgTemplateOutlet, CalendarFace, CalendarNav],
     templateUrl: './financial-calendar.html',
     styles: `
         @media (min-width: 1024px) {
@@ -240,6 +243,10 @@ export class FinancialCalendar implements OnInit {
     );
 
     protected readonly platform = computed(() => this.variant() === 'platform');
+    private readonly next = inject(UiNext).on;
+    /** New look, rental company only: the admin's platform cash keeps today's until its own wave. */
+    protected readonly face = computed(() => this.next() && !this.platform());
+    protected readonly describeCell = (cell: DayCell): string => this.cellLabel(cell);
 
     /*
      * Variant classes written out in full so Tailwind finds them in the source. Rental: the board
