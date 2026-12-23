@@ -18,6 +18,7 @@
     [attr.aria-invalid]="error() ? 'true' : null"
     [attr.aria-describedby]="describedBy()"
     [attr.data-testid]="testId() || null"
+    [disabled]="disabled()"
     (click)="toggle()"
   >
     <span [id]="id + '-v'">{{ display() || placeholder() }}</span>

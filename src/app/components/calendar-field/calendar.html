@@ -1,8 +1,28 @@
+@if (jump(); as j) {
+  <app-calendar-jump
+    [from]="j.ym"
+    [min]="min()"
+    [max]="max()"
+    (chosen)="land($event, j.column)"
+    (left)="land(j.ym, j.column)"
+  />
+} @else {
 <div class="cf-mm">
   @for (g of grids(); track g.ym; let first = $first; let last = $last) {
     <div class="cf-cal">
       <div class="cf-cmh">
-        <b [id]="id + '-' + g.ym" aria-live="polite">{{ g.title }}</b>
+        @if (next()) {
+          <b [id]="id + '-' + g.ym" aria-live="polite"
+            ><button
+              type="button"
+              class="press"
+              aria-expanded="false"
+              (click)="jump.set({ ym: g.ym, column: $index })"
+              >{{ g.title }}<app-icon name="chevron-down" /></button
+          ></b>
+        } @else {
+          <b [id]="id + '-' + g.ym" aria-live="polite">{{ g.title }}</b>
+        }
         @if (first) {
           <div class="cf-nav">
             <button
@@ -120,6 +140,7 @@
     </div>
   }
 </div>
+}
 @if (next() && (doneDays()?.size || markedDays()?.size)) {
   <ul class="cf-lg" data-testid="calendar-legend">
     @if (doneDays()?.size) {

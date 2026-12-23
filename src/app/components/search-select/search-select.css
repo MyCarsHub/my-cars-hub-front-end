@@ -7,7 +7,7 @@
 .ss-f {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px;
   font: inherit; font-size: 16px; line-height: 24px; text-align: left; cursor: pointer;
-  background: var(--color-surface); color: var(--color-fg-body);
+  background: var(--field-fill, var(--color-surface)); color: var(--color-fg-body);
   border: 1px solid var(--color-edge-field); border-radius: var(--radius-field); padding: 11px 16px;
   transition: border-color 200ms cubic-bezier(0.32, 0.72, 0, 1), box-shadow 200ms cubic-bezier(0.32, 0.72, 0, 1);
 }

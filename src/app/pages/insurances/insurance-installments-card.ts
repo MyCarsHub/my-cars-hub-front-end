@@ -19,6 +19,7 @@ import { NotificationService } from '../../services/notification.service';
 import { InsurancesService } from '../../services/insurances.service';
 import { InsuranceInstallment } from '../../types/insurance.types';
 import { todayIso } from '../../components/vehicles/insurance-form-fields/insurance-utils';
+import { InsuranceFirstDue } from './insurance-first-due';
 
 /** Limite do backend para `installments` no POST do cronograma. */
 const MAX_INSTALLMENTS = 120;
@@ -38,7 +39,7 @@ const MAX_INSTALLMENTS = 120;
   selector: 'app-insurance-installments-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  imports: [ReactiveFormsModule, PageCard, ConfirmDialog, MarkPaidDialog, AlertBanner],
+  imports: [ReactiveFormsModule, PageCard, ConfirmDialog, MarkPaidDialog, AlertBanner, InsuranceFirstDue],
   template: `
     <app-page-card title="Parcelamento do prêmio">
       <div class="p-4 sm:p-6 space-y-4">
@@ -62,7 +63,7 @@ const MAX_INSTALLMENTS = 120;
               <div>
                 <label
                   for="insurance-installments-count"
-                  class="block text-xs font-medium text-fg-soft mb-1"
+                  class="block text-xs font-medium text-fg-soft mb-1 next:text-sm next:font-normal next:mb-1.5"
                 >
                   Número de parcelas
                 </label>
@@ -93,35 +94,13 @@ const MAX_INSTALLMENTS = 120;
                     Informe um número inteiro entre 1 e {{ maxInstallments }}.
                   </p>
                 } @else {
-                  <p id="insurance-installments-count-hint" class="text-xs text-fg-subtle mt-1">
+                  <p id="insurance-installments-count-hint" class="text-xs next:text-sm text-fg-subtle mt-1">
                     De 1 a {{ maxInstallments }} parcelas.
                   </p>
                 }
               </div>
 
-              <div>
-                <label
-                  for="insurance-installments-first-due"
-                  class="block text-xs font-medium text-fg-soft mb-1"
-                >
-                  Vencimento da 1ª parcela
-                </label>
-                <input
-                  id="insurance-installments-first-due"
-                  type="date"
-                  formControlName="firstDueDate"
-                  aria-describedby="insurance-installments-first-due-hint"
-                  class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                         min-h-[48px] focus:ring-2 focus:ring-primary-600 focus:border-primary-600
-                         transition-colors"
-                />
-                <p
-                  id="insurance-installments-first-due-hint"
-                  class="text-xs text-fg-subtle mt-1"
-                >
-                  Opcional. Em branco, o sistema decide a partir da vigência.
-                </p>
-              </div>
+              <app-insurance-first-due [control]="form.controls.firstDueDate" />
             </div>
 
             <p class="text-xs text-fg-subtle">

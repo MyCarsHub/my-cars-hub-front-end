@@ -16,6 +16,7 @@ import { PageCard } from '../../components/core/page-card/page-card';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
+import { FormDate } from '../../components/form-field/form-date';
 import { ApiErrorService } from '../../services/api-error.service';
 import { clearServerErrors } from '../../services/api-error';
 import { NotificationService } from '../../services/notification.service';
@@ -50,7 +51,7 @@ const STATUS_VALUES: FineStatus[] = ['PENDING', 'PAID', 'CONTESTED', 'CANCELED']
 @Component({
   selector: 'app-fine-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ReactiveFormsModule, DefaultPageLayout, PageCard, AlertBanner, LoadFailed, FormField, FieldControl, SearchSelect, FineRentalField, FineOriginCard],
+  imports: [RouterLink, ReactiveFormsModule, DefaultPageLayout, PageCard, AlertBanner, LoadFailed, FormField, FieldControl, FormDate, SearchSelect, FineRentalField, FineOriginCard],
   templateUrl: './fine-form.html',
 })
 export class FineForm implements OnInit {

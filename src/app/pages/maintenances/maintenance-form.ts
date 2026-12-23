@@ -29,6 +29,7 @@ import { createProgress, progressDone } from '../../components/core/step-progres
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
+import { FormDate } from '../../components/form-field/form-date';
 import { ApiErrorService } from '../../services/api-error.service';
 import { clearServerErrors } from '../../services/api-error';
 import { NotificationService } from '../../services/notification.service';
@@ -207,8 +208,7 @@ function hodometerValidator(required: boolean): ValidatorFn {
     StepProgress,
     AlertBanner,
     LoadFailed,
-    FormField,
-    FieldControl,
+    FormField, FieldControl, FormDate,
     PendingDocumentsBlock,
     PaidByField,
     SearchSelect,

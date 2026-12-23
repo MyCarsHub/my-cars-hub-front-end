@@ -5,18 +5,21 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { VehicleForm } from './vehicle-form';
+import { ownerRadio, ownerSelect } from '../../components/vehicle-owner-picker/owner-picker.testing';
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 
 const BOTH = { id: 'both', fullName: 'Olívia Exemplo', cpfMasked: '***.***.**X-09', cnpjMasked: '**.***.***/****-81' };
 const OTHER = { ...BOTH, id: 'other', fullName: 'Pedro Exemplo' };
 const SINGLE = { ...BOTH, id: 'single', fullName: 'Rita Exemplo', cnpjMasked: null };
 
 /** FIX-0984: proprietário com CPF e CNPJ, o carro diz qual dos dois usa. */
-describe('VehicleForm: documento deste carro', () => {
+describe.each(LOOKS)('VehicleForm: documento deste carro ($look)', ({ next }) => {
   beforeEach(() => TestBed.resetTestingModule());
 
   function open(stored: Record<string, unknown> = {}) {
     TestBed.configureTestingModule({
       providers: [
+        ...lookProviders(next),
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -52,25 +55,23 @@ describe('VehicleForm: documento deste carro', () => {
         fixture.detectChanges();
       },
       owner: (id: string) => {
-        const select = el.querySelector('[data-owner-select]') as HTMLSelectElement;
-        select.value = id;
-        select.dispatchEvent(new Event('change'));
-        fixture.detectChanges();
+        ownerSelect(fixture).pick(id);
       },
       save: () => {
         el.querySelector('form')?.dispatchEvent(new Event('submit'));
         fixture.detectChanges();
         return http.expectOne((r) => r.method === 'PUT' && r.url.endsWith('/vehicles/v1'));
       },
-      ownerId: () => (el.querySelector('[data-owner-select]') as HTMLSelectElement).value,
+      ownerId: () => ownerSelect(fixture).value(),
       backToThirdParty: () => {
-        for (const option of ['COMPANY', 'THIRD_PARTY']) {
-          el.querySelector<HTMLElement>(`[data-owner-option="${option}"] input`)?.click();
+        for (const option of ['COMPANY', 'THIRD_PARTY'] as const) {
+          ownerRadio(el, option).click();
           fixture.detectChanges();
         }
         flushOwners();
       },
       refresh: () => fixture.detectChanges(),
+      summary: () => el.querySelector('[data-form-summary] dl')?.textContent ?? '',
     };
   }
 
@@ -134,5 +135,14 @@ describe('VehicleForm: documento deste carro', () => {
     expect(form.block()?.querySelector('[role="alert"]')?.textContent).toContain(message);
     form.choose('CPF');
     expect(form.block()?.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it.runIf(next)('o Resumo diz o nome de quem foi escolhido', () => {
+    const form = open({ ownerDocumentType: 'CPF' });
+    form.refresh();
+    expect(form.summary()).toContain('Olívia Exemplo');
+    form.owner('other');
+    form.refresh();
+    expect(form.summary()).toContain('Pedro Exemplo');
   });
 });

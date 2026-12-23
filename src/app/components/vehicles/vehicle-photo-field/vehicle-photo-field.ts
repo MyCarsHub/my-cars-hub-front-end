@@ -11,8 +11,17 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { MAX_PHOTO_LABEL, PHOTO_ACCEPT } from '../../documents/document-file-rules';
+import { ActionsMenu } from '../../core/actions-menu/actions-menu';
+import { Icon } from '../../core/icon/icon';
+import { DocumentPreviewService } from '../../document-preview/document-preview.service';
+import { AttachmentTile } from '../../documents/attachment-tile';
+import {
+  MAX_PHOTO_LABEL,
+  PHOTO_ACCEPT,
+  formatDocumentSize,
+} from '../../documents/document-file-rules';
 import { ImageCompressionService } from '../../../services/image-compression.service';
+import { UiNext } from '../../../services/ui-next.service';
 import { checkVehiclePhotoSize, vehiclePhotoFormatError } from './prepare-vehicle-photo';
 
 /**
@@ -38,10 +47,13 @@ import { checkVehiclePhotoSize, vehiclePhotoFormatError } from './prepare-vehicl
   selector: 'app-vehicle-photo-field',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
+  imports: [ActionsMenu, AttachmentTile, Icon],
   templateUrl: './vehicle-photo-field.html',
 })
 export class VehiclePhotoField {
   private readonly compression = inject(ImageCompressionService);
+  private readonly preview = inject(DocumentPreviewService);
+  protected readonly next = inject(UiNext).on;
 
   /** Arquivo escolhido agora e ainda não enviado (cadastro, ou troca na edição). */
   readonly file = input<File | null>(null);
@@ -55,6 +67,8 @@ export class VehiclePhotoField {
   readonly removed = output<void>();
   /** `true` enquanto a foto escolhida está sendo comprimida. */
   readonly preparingChange = output<boolean>();
+  /** O endereço da foto à vista (a escolhida ou a gravada): o resumo do cadastro mostra a mesma. */
+  readonly previewChange = output<string | null>();
 
   protected readonly accept = PHOTO_ACCEPT;
   protected readonly maxLabel = MAX_PHOTO_LABEL;
@@ -73,6 +87,14 @@ export class VehiclePhotoField {
   });
 
   protected readonly hasPhoto = computed(() => this.file() !== null || this.hasCurrent());
+
+  /** Visual novo, a linha sob o nome: "JPG, 2,1 MB". */
+  protected readonly tileNote = computed(() => {
+    if (this.preparing()) return 'Preparando a foto…';
+    const file = this.file();
+    if (file) return `${file.type.replace('image/', '').toUpperCase()}, ${formatDocumentSize(file.size).replace('.', ',')}`;
+    return this.hasCurrent() ? 'Enviada' : 'Opcional';
+  });
 
   protected readonly pickLabel = computed(() => (this.hasPhoto() ? 'Trocar foto' : 'Escolher foto'));
 
@@ -94,6 +116,11 @@ export class VehiclePhotoField {
       this.objectUrl.set(url);
       onCleanup(() => URL.revokeObjectURL(url));
     });
+    effect(() => this.previewChange.emit(this.previewUrl()));
+  }
+
+  protected open(url: string): void {
+    this.preview.open({ source: this.file() ?? url, fileName: 'foto-do-carro', title: 'Foto do carro' });
   }
 
   protected openPicker(): void {

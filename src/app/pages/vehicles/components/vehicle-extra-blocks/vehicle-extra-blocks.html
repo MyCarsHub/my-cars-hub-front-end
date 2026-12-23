@@ -1,0 +1,243 @@
+<ng-template #ipvaFields>
+  @if (ipvaRequired()) {
+    <p class="text-xs text-fg-faint next:text-sm next:text-fg-subtle" data-optional-block-hint="ipva">Opcional agora. Se começar, preencha os campos marcados.</p>
+  }
+  <app-ipva-installments-fields [group]="ipvaSeries()" [required]="ipvaRequired()" />
+</ng-template>
+<ng-template #financingFields>
+  <p class="text-xs text-fg-faint next:text-sm next:text-fg-subtle" data-optional-block-hint="financing">Opcional agora. Se começar, preencha os campos marcados.</p>
+  <app-financing-form-fields [formGroup]="financingForm()" />
+</ng-template>
+<ng-template #insuranceFields>
+  <p class="text-xs text-fg-faint next:text-sm next:text-fg-subtle" data-optional-block-hint="insurance">Opcional agora. Se começar, preencha os campos marcados.</p>
+  <app-insurance-form-fields [formGroup]="insuranceForm()" />
+  <p class="text-xs text-fg-faint next:text-sm next:text-fg-subtle">
+    O veículo aceita apenas uma apólice ativa por vez. Se já houver uma,
+    o cadastro é recusado e a mensagem aparece acima.
+  </p>
+</ng-template>
+
+@if (next()) {
+<app-page-card title="IPVA, seguro e financiamento">
+  <div class="p-4 sm:p-6 space-y-2.5">
+    @if (ipvaExisting(); as ex) {
+      <app-extra-row
+        icon="money"
+        [title]="'IPVA, ' + (ex.totalCents | brl)"
+        [detail]="ex.paidCount + ' de ' + ex.count + (ex.count === 1 ? ' parcela paga' : ' parcelas pagas')"
+        label="Ver IPVA do veículo"
+        [link]="['/veiculos', vehicleId()]"
+        data-testid="ipva-summary"
+      />
+    }
+    <app-extra-row
+      [icon]="ipvaExisting() ? 'calendar' : 'money'"
+      [title]="ipvaExisting() ? 'Mais parcelas de IPVA' : 'IPVA'"
+      [detail]="ipvaExisting() ? 'Some ao que já existe' : 'Valor e vencimento'"
+      [label]="showIpva() ? 'Remover IPVA' : ipvaExisting() ? 'Adicionar mais parcelas' : 'Adicionar IPVA'"
+      [open]="showIpva()"
+      controls="veiculo-ipva-block"
+      [disabled]="locked()"
+      [reason]="lockReason()"
+      (toggled)="ipvaToggled.emit()"
+      data-extra="ipva"
+    />
+    <div id="veiculo-ipva-block" class="space-y-4 py-2 empty:hidden">
+      @if (showIpva()) {<ng-container [ngTemplateOutlet]="ipvaFields" />}
+    </div>
+
+    <app-extra-row
+      icon="shield"
+      title="Seguro"
+      detail="Seguradora, apólice e vigência"
+      [label]="showInsurance() ? 'Remover seguro' : 'Adicionar seguro'"
+      [open]="showInsurance()"
+      controls="veiculo-insurance-block"
+      [disabled]="locked()"
+      [reason]="lockReason()"
+      (toggled)="insuranceToggled.emit()"
+      data-extra="insurance"
+    />
+    <div id="veiculo-insurance-block" class="space-y-4 py-2 empty:hidden">
+      @if (showInsurance()) {<ng-container [ngTemplateOutlet]="insuranceFields" />}
+    </div>
+
+    @if (existingFinancing(); as fin) {
+      <app-extra-row
+        icon="bank"
+        [title]="'Financiamento, ' + (fin.purchasePrice | brl)"
+        [detail]="financingLine()"
+        label="Ver financiamento"
+        [link]="['/financiamentos', fin.id]"
+        data-extra="financing"
+      />
+    } @else {
+      <app-extra-row
+        icon="bank"
+        title="Financiamento"
+        detail="Parcelas e vencimento"
+        [label]="showFinancing() ? 'Remover financiamento' : 'Adicionar financiamento'"
+        [open]="showFinancing()"
+        controls="veiculo-financing-block"
+        [disabled]="locked()"
+        [reason]="lockReason()"
+        (toggled)="financingToggled.emit()"
+        data-extra="financing"
+      />
+      <div id="veiculo-financing-block" class="space-y-4 py-2 empty:hidden">
+        @if (showFinancing()) {<ng-container [ngTemplateOutlet]="financingFields" />}
+      </div>
+    }
+  </div>
+</app-page-card>
+} @else {
+<!-- ====== IPVA (opcional) — série de parcelas, na criação E na edição ====== -->
+<app-page-card title="IPVA (opcional)">
+  <div class="p-4 sm:p-6 space-y-4">
+    @if (ipvaExisting(); as ex) {
+      <!-- Já há parcelas: só o resumo. Editar, pagar ou excluir é na aba IPVA do veículo. -->
+      <dl class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 text-sm" data-testid="ipva-summary">
+        <div>
+          <dt class="text-fg-subtle">Parcelas</dt>
+          <dd class="text-fg-body tabular-nums">{{ ex.count }}</dd>
+        </div>
+        <div>
+          <dt class="text-fg-subtle">Pagas</dt>
+          <dd class="text-fg-body tabular-nums">{{ ex.paidCount }} de {{ ex.count }}</dd>
+        </div>
+        <div>
+          <dt class="text-fg-subtle">Total</dt>
+          <dd class="text-fg-body tabular-nums">{{ ex.totalCents | brl }}</dd>
+        </div>
+      </dl>
+      <a
+        [routerLink]="['/veiculos', vehicleId()]"
+        class="w-full sm:w-auto sm:mr-3 inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl
+               border border-edge text-sm font-medium text-fg-soft hover:bg-surface-muted
+               focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500">
+        Ver IPVA do veículo
+      </a>
+    }
+
+    <button
+      type="button"
+      (click)="ipvaToggled.emit()"
+      [attr.aria-expanded]="showIpva()"
+      aria-controls="veiculo-ipva-block"
+      data-testid="ipva-toggle"
+      [disabled]="locked()"
+      [attr.title]="lockReason()"
+      class="w-full sm:w-auto inline-flex items-center gap-2 px-4 min-h-[44px] rounded-xl border border-edge
+             text-sm font-medium text-fg-soft hover:bg-surface-muted
+             disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-surface">
+      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        @if (showIpva()) {
+          <line x1="5" y1="12" x2="19" y2="12"/>
+        } @else {
+          <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+        }
+      </svg>
+      {{ showIpva() ? 'Remover IPVA' : (ipvaExisting() ? 'Adicionar mais parcelas' : 'Adicionar IPVA') }}
+    </button>
+
+    <div id="veiculo-ipva-block" class="space-y-4">
+      @if (showIpva()) {
+        <ng-container [ngTemplateOutlet]="ipvaFields" />
+      }
+    </div>
+  </div>
+</app-page-card>
+
+<!-- ====== Financiamento (opcional) — disponível na criação E na edição ====== -->
+<app-page-card title="Financiamento (opcional)">
+  <div class="p-4 sm:p-6 space-y-4">
+    @if (existingFinancing(); as fin) {
+      <!-- Já existe um ativo: o backend não aceita um segundo nem expõe edição aqui. -->
+      <dl class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 text-sm">
+        <div>
+          <dt class="text-fg-subtle">Contrato</dt>
+          <dd class="text-fg-body tabular-nums">{{ dateLabel(fin.contractDate) }}</dd>
+        </div>
+        <div>
+          <dt class="text-fg-subtle">Valor de compra</dt>
+          <dd class="text-fg-body tabular-nums">{{ fin.purchasePrice | brl }}</dd>
+        </div>
+        <div>
+          <dt class="text-fg-subtle">Parcelas</dt>
+          <dd class="text-fg-body tabular-nums">
+            {{ fin.installments ?? '—' }}
+            @if (fin.installmentAmount) {
+              <span class="text-fg-subtle">× {{ fin.installmentAmount | brl }}</span>
+            }
+          </dd>
+        </div>
+      </dl>
+      <a
+        [routerLink]="['/financiamentos', fin.id]"
+        class="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl
+               border border-edge text-sm font-medium text-fg-soft hover:bg-surface-muted
+               focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500">
+        Ver financiamento
+      </a>
+    } @else {
+      <button
+        type="button"
+        (click)="financingToggled.emit()"
+        [attr.aria-expanded]="showFinancing()"
+        [disabled]="locked()"
+        [attr.title]="lockReason()"
+        class="w-full sm:w-auto min-h-[44px] inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-edge
+               text-sm font-medium text-fg-soft hover:bg-surface-muted
+               disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-surface">
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          @if (showFinancing()) {
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          } @else {
+            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+          }
+        </svg>
+        {{ showFinancing() ? 'Remover financiamento' : 'Adicionar financiamento' }}
+      </button>
+
+      @if (showFinancing()) {
+        <ng-container [ngTemplateOutlet]="financingFields" />
+      }
+    }
+  </div>
+</app-page-card>
+
+<!-- ====== Seguro (opcional) — disponível na criação E na edição ====== -->
+<app-page-card title="Seguro (opcional)">
+  <div class="p-4 sm:p-6 space-y-4">
+    <button
+      type="button"
+      (click)="insuranceToggled.emit()"
+      [attr.aria-expanded]="showInsurance()"
+      aria-controls="veiculo-insurance-block"
+      [disabled]="locked()"
+      [attr.title]="lockReason()"
+      class="w-full sm:w-auto inline-flex items-center gap-2 px-4 min-h-[44px] rounded-xl border border-edge
+             text-sm font-medium text-fg-soft hover:bg-surface-muted
+             disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-surface">
+      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        @if (showInsurance()) {
+          <line x1="5" y1="12" x2="19" y2="12"/>
+        } @else {
+          <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+        }
+      </svg>
+      {{ showInsurance() ? 'Remover seguro' : 'Adicionar seguro' }}
+    </button>
+
+    <!-- Contêiner sempre presente: `aria-controls` do gatilho precisa de um id real. -->
+    <div id="veiculo-insurance-block" class="space-y-4">
+      @if (showInsurance()) {
+        <ng-container [ngTemplateOutlet]="insuranceFields" />
+      }
+    </div>
+  </div>
+</app-page-card>
+}

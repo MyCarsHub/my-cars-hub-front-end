@@ -9,6 +9,8 @@ import { VehiclesService } from '../../services/vehicles.service';
 import { DriverService } from '../../services/driver.service';
 import { NotificationService } from '../../services/notification.service';
 import { ApiErrorService } from '../../services/api-error.service';
+import { stubMedia } from '../../components/core/bottom-sheet/sheet.testing';
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 
 /**
  * Redesenho das multas (canvas "Multas: redesenho (15/12)", MultRedForm): Veículo e Motorista
@@ -19,7 +21,7 @@ const VEHICLES = [{ id: 'veh-1', plate: 'RTA2C81', brand: 'chevrolet', model: 'o
 const DRIVERS = [{ id: 'drv-1', name: 'carlos menezes' }];
 const page = (content: unknown[]) => of({ content, total: content.length, page: 0, size: 500 });
 
-async function mount(query: Record<string, string> = {}) {
+async function mount(query: Record<string, string> = {}, next = false) {
   TestBed.resetTestingModule();
   const create = vi.fn().mockReturnValue(of({ id: 'f-1' }));
   const rentalSuggestion = vi
@@ -28,6 +30,7 @@ async function mount(query: Record<string, string> = {}) {
   await TestBed.configureTestingModule({
     imports: [FineForm],
     providers: [
+      ...lookProviders(next),
       provideRouter([]),
       ApiErrorService,
       {
@@ -55,6 +58,25 @@ async function mount(query: Record<string, string> = {}) {
   fixture.detectChanges();
   return { fixture, el: fixture.nativeElement as HTMLElement, create };
 }
+
+describe.each(LOOKS)('FineForm — vencimento ($look)', ({ next }) => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('é o campo de data do app no visual novo, e a data digitada fica no formulário', async () => {
+    stubMedia('64rem');
+    const { fixture, el } = await mount({}, next);
+    const due = el.querySelector<HTMLInputElement>('#fine-due')!;
+    expect(due.type).toBe('date');
+    expect(!!due.closest('app-date-field')).toBe(next);
+    due.value = '2026-09-30';
+    due.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const { form } = fixture.componentInstance as unknown as {
+      form: { controls: { dueDate: { value: string } } };
+    };
+    expect(form.controls.dueDate.value).toBe('2026-09-30');
+  });
+});
 
 describe('FineForm — redesenho (MultRedForm)', () => {
   afterEach(() => TestBed.resetTestingModule());
