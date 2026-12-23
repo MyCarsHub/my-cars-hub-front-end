@@ -152,7 +152,7 @@ describe('Folha do Menu', () => {
     const sheet = pages(el().querySelector('app-menu-sheet nav')!);
     // O que o desenho deixa só na barra.
     const inBar = before.filter((page) => !sheet.includes(page));
-    const undrawn = person.can ? ['/admin'] : person.role === 'DRIVER' ? ['/meu-painel'] : ['/alugueis', '/dashboard'];
+    const undrawn = person.can ? ['/admin'] : person.role === 'DRIVER' ? ['/meu-painel'] : ['/alugueis', '/dashboard', '/multas'];
     expect(inBar.map(route)).toEqual(undrawn.filter((r) => bar.includes(r)));
     const now = [...sheet, ...inBar].sort();
     const roadmap = person.role && person.role !== 'DRIVER' && !person.can ? ['Roadmap /roadmap'] : [];
@@ -161,14 +161,15 @@ describe('Folha do Menu', () => {
 
   it('dono: os cartões e os grupos na ordem do desenho', async () => {
     await open(OWNER);
-    expect(names('[data-menu-card]')).toEqual(['Motoristas', 'Anotações', 'Multas', 'Vistorias']);
+    expect(names('[data-menu-card]')).toEqual(['Motoristas', 'Anotações', 'Gastos', 'Vistorias']);
     expect([...el().querySelectorAll('h3')].map((h) => h.textContent?.trim())).toEqual([
       'Dinheiro',
       'Frota e pessoas',
       'Locadora e você',
     ]);
+    // Multas está na barra, e Gastos no cartão: nenhum dos dois se repete nos grupos.
+    expect(names('[data-menu-pill]')).not.toContain('Multas');
     expect(names('ul:first-of-type')).toEqual([
-      'Gastos',
       'Ajustes',
       'Relatórios',
       'Financiamentos',
@@ -207,7 +208,10 @@ describe('Folha do Menu', () => {
   it('numa tela com rodapé próprio, sem barra, quem pede o menu recebe a folha', async () => {
     await open({ role: 'OWNER', url: '/alugueis/novo' });
     expect($('app-dock')).toBeNull();
-    expect(names('[data-menu-pill]')).toEqual(expect.arrayContaining(['Dashboard', 'Aluguéis']));
+    expect(names('[data-menu-card]')).toEqual(['Motoristas', 'Anotações', 'Multas', 'Vistorias']);
+    expect(names('[data-menu-pill]')).toEqual(
+      expect.arrayContaining(['Dashboard', 'Aluguéis', 'Gastos']),
+    );
   });
 
   it('marca a página aberta; em /roadmap, só o Roadmap', async () => {
@@ -225,7 +229,7 @@ describe('Folha do Menu', () => {
 
   it('escolher uma página fecha e leva até ela', async () => {
     await open(OWNER);
-    $<HTMLAnchorElement>('[data-menu-pill][href="/gastos"]')!.click();
+    $<HTMLAnchorElement>('[data-menu-card][href="/gastos"]')!.click();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(layout().isMobileOpen()).toBe(false);
@@ -341,16 +345,24 @@ describe('Folha do Menu', () => {
 
     it('dono: o que falta fazer, e nada inventado enquanto não chega', async () => {
       await open(OWNER);
-      expect(lines()).toEqual(['Contatos e CNH', '', '', '']);
+      expect(lines()).toEqual(['Contatos e CNH', '', 'Despesas do mês', '']);
       answer('/notes', { content: [], total: 3 });
-      answer('/fines/summary', { openCount: 1 });
+      // Sem o cartão, ninguém pede o número de multas.
+      TestBed.inject(HttpTestingController).expectNone((req) => req.url.endsWith('/fines/summary'));
       answer('/inspections/summary', { submitted: 0 });
       fixture.detectChanges();
-      expect(lines().slice(1)).toEqual(['3 para hoje', '1 em aberto', 'Nada para aprovar']);
+      expect(lines().slice(1)).toEqual(['3 para hoje', 'Despesas do mês', 'Nada para aprovar']);
+    });
+
+    it('sem a barra, o cartão de Multas volta com o número dele', async () => {
+      await open({ role: 'OWNER', url: '/alugueis/novo' });
+      answer('/fines/summary', { openCount: 1 });
+      fixture.detectChanges();
+      expect(lines()[2]).toBe('1 em aberto');
     });
 
     it('a leitura que falha vira a linha fixa, sem aviso na tela', async () => {
-      await open(OWNER);
+      await open({ role: 'OWNER', url: '/alugueis/novo' });
       const toast = vi.spyOn(TestBed.inject(NotificationService), 'error');
       for (const path of ['/notes', '/fines/summary', '/inspections/summary']) {
         TestBed.inject(HttpTestingController)

@@ -304,7 +304,10 @@ export class MenuSheet implements OnInit {
 
   ngOnInit(): void {
     this.lineReader
-      .read(this.area())
+      .read(
+        this.area(),
+        this.menu().cards.map((card) => card.route),
+      )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((line) => this.lines.update((all) => ({ ...all, ...line })));
   }

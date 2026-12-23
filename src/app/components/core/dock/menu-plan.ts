@@ -13,7 +13,8 @@ interface CardPlace {
 }
 
 interface MenuPlan {
-  readonly cards: readonly CardPlace[];
+  /** `spare` ocupa o cartão quando a página dele já está na barra. */
+  readonly cards: readonly (CardPlace & { readonly spare?: CardPlace })[];
   readonly groups: readonly { readonly title: string; readonly routes: readonly string[] }[];
   /** O desenho não repete na folha: só aparecem aqui quando a barra desta tela não as tem. */
   readonly onlyWithoutBar: readonly string[];
@@ -24,16 +25,21 @@ interface MenuPlan {
  * e MenuAdminPhone). Só o lugar: nome, ícone e quem pode ver continuam vindo do modelo do menu, e a
  * página que não estiver aqui vai para o último grupo (`placeMenu`), nunca some.
  *
- * O desenho tem Comunidade e Mapa, que o produto ainda não tem: Motoristas e Multas ficam com os
- * cartões deles. Quando existirem, trocam-se as duas primeiras rotas.
+ * O desenho tem Comunidade e Mapa, que o produto ainda não tem. Motoristas fica com o cartão da
+ * Comunidade. O do Mapa é de Gastos onde a barra já tem Multas, e de Multas onde não há barra.
  */
 const PLANS: Record<MenuArea, MenuPlan> = {
   company: {
-    onlyWithoutBar: ['/dashboard', '/alugueis'],
+    onlyWithoutBar: ['/dashboard', '/alugueis', '/multas'],
     cards: [
       { route: '/motoristas', text: 'Contatos e CNH' },
       { route: '/anotacoes', text: 'Tarefas e lembretes', live: true },
-      { route: '/multas', text: 'Consultas e prazos', live: true },
+      {
+        route: '/multas',
+        text: 'Consultas e prazos',
+        live: true,
+        spare: { route: '/gastos', text: 'Despesas do mês' },
+      },
       { route: '/vistorias', text: 'Fotos e aprovação', live: true },
     ],
     groups: [
@@ -149,7 +155,10 @@ export function placeMenu(
   };
   const plan = PLANS[area];
   plan.onlyWithoutBar.filter((route) => bar.includes(route)).forEach((route) => left.delete(route));
-  const cards = plan.cards.flatMap((card) => take(card.route).map((page) => ({ ...card, page })));
+  const cards = plan.cards.flatMap(({ spare, ...card }) => {
+    const place = spare && bar.includes(card.route) ? spare : card;
+    return take(place.route).map((page) => ({ ...place, page }));
+  });
   const groups = plan.groups.map(({ title, routes }) => ({ title, pages: routes.flatMap(take) }));
   groups[groups.length - 1].pages.push(...left.values());
   return {
