@@ -45,7 +45,15 @@ const PLANS: Record<MenuArea, MenuPlan> = {
     groups: [
       {
         title: 'Dinheiro',
-        routes: ['/gastos', '/ajustes', '/relatorios', '/financiamentos', '/seguros', '/ipva'],
+        routes: [
+          '/gastos',
+          '/ajustes',
+          '/notas-do-aluguel',
+          '/relatorios',
+          '/financiamentos',
+          '/seguros',
+          '/ipva',
+        ],
       },
       {
         title: 'Frota e pessoas',

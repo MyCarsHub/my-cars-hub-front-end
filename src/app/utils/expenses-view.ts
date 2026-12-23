@@ -148,7 +148,8 @@ export interface ExpenseFilters {
   readonly query: string;
 }
 
-function fold(s: string): string {
+/** Sem acento nem caixa, para comparar buscas. */
+export function fold(s: string): string {
   return s
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')

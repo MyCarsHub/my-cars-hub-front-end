@@ -56,7 +56,11 @@ export function buildCsv<T>(columns: readonly CsvColumn<T>[], rows: readonly T[]
 
 /** Saves `csv` as `filename` through a local Blob link. Browser only. */
 export function downloadCsv(filename: string, csv: string): void {
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  downloadBlob(filename, new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+}
+
+/** The same, for a CSV that came ready from the server. */
+export function downloadBlob(filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

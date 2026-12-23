@@ -6,6 +6,7 @@ import { ImpersonationService } from './impersonation.service';
 import {
   COMPANY_ACHIEVEMENTS_FEATURE,
   NEW_INTERFACE_FEATURE,
+  RENTAL_INVOICES_FEATURE,
   featuresSessionVersion,
   markFeaturesChanged,
 } from './features-session';
@@ -73,6 +74,11 @@ export class FeatureFlagsService {
   /** Mesma regra: só pela lista da conta, e nunca na sessão de suporte. */
   readonly independentDriver = computed(
     () => !this.impersonation.active() && this.features().includes(INDEPENDENT_DRIVER_FEATURE),
+  );
+
+  /** Mesma regra. Quem mostra a página também pede o visual novo (`rental-invoices-gate.ts`). */
+  readonly rentalInvoices = computed(
+    () => !this.impersonation.active() && this.features().includes(RENTAL_INVOICES_FEATURE),
   );
 
   /**
