@@ -1,5 +1,5 @@
 <app-default-page-layout
-  [title]="isEdit() ? 'Editar manutenção' : 'Nova manutenção'"
+  [title]="!isEdit() ? 'Nova manutenção' : next() && (loading() || loadError()) ? 'Manutenção' : 'Editar manutenção'"
   [description]="next() ? (stored()?.description ?? '') : 'Registre um serviço realizado ou agende uma próxima manutenção.'"
 >
   @if (next()) {

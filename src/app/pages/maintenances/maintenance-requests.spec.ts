@@ -2,9 +2,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import type { Maintenance } from '../../types/maintenance.types';
@@ -103,6 +103,22 @@ describe.each(LOOKS)('Manutenção, o que vai ao servidor ($look)', ({ next }) =
     const [upload] = writes(http);
     expect(upload.request.url).toMatch(/\/maintenances\/novo\/documents$/);
     expect((upload.request.body as FormData).get('kind')).toBe('NOTA_FISCAL');
+  });
+
+  it('quem sai da tela com o cadastro no caminho não é levado de volta, e a nota ainda sobe', () => {
+    const http = setup();
+    const f = TestBed.createComponent(MaintenanceForm);
+    f.detectChanges();
+    const page = f.componentInstance as unknown as FormPage;
+    page.form.patchValue({ vehicleId: 'v1', serviceDate: '2026-12-10', description: 'Revisão' });
+    page.onDocFilePicked({ kind: 'NOTA_FISCAL', file: new File(['x'], 'nota.pdf', { type: 'application/pdf' }) });
+    f.detectChanges();
+    save(f);
+    const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    f.destroy();
+    http.expectOne((r) => r.method === 'POST').flush({ ...ITEM, id: 'novo' });
+    writes(http).forEach((upload) => upload.flush({}));
+    expect(go).not.toHaveBeenCalled();
   });
 
   it('editar, e o que foi digitado fica quando o servidor recusa', () => {

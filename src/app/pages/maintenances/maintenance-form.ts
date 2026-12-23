@@ -28,6 +28,7 @@ import { FormDate } from '../../components/form-field/form-date';
 import { FilterChipGroup } from '../../components/filter-chip-group/filter-chip-group';
 import { LockedVehicle } from '../../components/vehicles/locked-vehicle/locked-vehicle';
 import { UiNext } from '../../services/ui-next.service';
+import { RentalVisit } from '../rentals/rental-visit';
 import { ownedErrors } from '../../services/http-errors.context';
 import { MAINTENANCE_STATUS_META } from '../../utils/status-maps';
 import { ApiErrorService } from '../../services/api-error.service';
@@ -124,6 +125,7 @@ export class MaintenanceForm implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly visit = new RentalVisit();
   protected readonly next = inject(UiNext).on;
 
   protected readonly typeOptions = MAINTENANCE_TYPE_OPTIONS.filter((o) => o.value !== '');
@@ -627,7 +629,8 @@ export class MaintenanceForm implements OnInit {
           this.form.controls.vehicleId.disable();
         }),
         switchMap((m) => this.documentsStep(m)),
-        takeUntilDestroyed(this.destroyRef),
+        // Sair da tela no meio não derruba o pedido nem a nota que falta subir; só a resposta é ignorada.
+        this.visit.ifStillOpen(),
       )
       .subscribe({
         next: (m) => {
