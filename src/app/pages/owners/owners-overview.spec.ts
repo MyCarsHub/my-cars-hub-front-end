@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NotificationService } from '../../services/notification.service';
@@ -9,7 +9,7 @@ import { OwnerPayoutEditService } from '../../services/owner-payout-edit.service
 import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
 import { OwnersService } from '../../services/owners.service';
 import { provideUiNextOn } from '../../services/ui-next.testing';
-import type { PeriodSummary } from '../../types/owner-period.types';
+import type { PeriodStatement, PeriodSummary } from '../../types/owner-period.types';
 import type {
   Owner,
   OwnerMonthStatus,
@@ -93,10 +93,21 @@ function week(key: string): PeriodSummary {
   };
 }
 
+const NOVEMBER = {
+  ownerId: 'o', ownerName: 'Olívia Exemplo', period: periodFromKey('MONTHLY', '2026-11'), status: 'PENDING',
+  totalCents: 410000, pixKeyMasked: null, paidOn: null,
+} as PeriodStatement;
+
 describe('OwnersOverview (Proprietários no visual novo)', () => {
   let periods: Record<'month' | 'summary' | 'statement' | 'periods' | 'mark' | 'uploadReceipt', ReturnType<typeof vi.fn>>;
 
-  function setup(query: Record<string, string> = {}, component: typeof OwnersList | typeof PayoutPeriods = OwnersList) {
+  let toast: Record<'success' | 'error' | 'warning', ReturnType<typeof vi.fn>>;
+
+  function setup(
+    query: Record<string, string> = {},
+    component: typeof OwnersList | typeof PayoutPeriods = OwnersList,
+    list: () => Observable<Owner[]> = () => of(OWNERS),
+  ) {
     TestBed.resetTestingModule();
     periods = {
       month: vi.fn((key: string) => of(month(key))),
@@ -106,16 +117,17 @@ describe('OwnersOverview (Proprietários no visual novo)', () => {
       mark: vi.fn(() => NEVER),
       uploadReceipt: vi.fn(),
     };
+    toast = { success: vi.fn(), error: vi.fn(), warning: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
         provideUiNextOn(),
         provideRouter([]),
         provideNoopAnimations(),
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(query) } } },
-        { provide: OwnersService, useValue: { list: vi.fn(() => of(OWNERS)), remove: vi.fn(() => NEVER) } },
+        { provide: OwnersService, useValue: { list: vi.fn(list), remove: vi.fn(() => NEVER) } },
         { provide: OwnerPayoutPeriodsService, useValue: periods },
         { provide: OwnerPayoutEditService, useValue: { days: () => NEVER, previewDates: () => NEVER } },
-        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } },
+        { provide: NotificationService, useValue: toast },
       ],
     });
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -151,12 +163,15 @@ describe('OwnersOverview (Proprietários no visual novo)', () => {
   it('o mês que fechou é marcado daqui mesmo, sem voltar uma página', () => {
     const { fixture, el, text, card } = setup();
     const olivia = card('Olívia');
+    // O total de agora, lido no toque: a linha pode ter ficado velha.
+    periods.statement.mockReturnValue(of(NOVEMBER));
     expect(text('[data-owner-ready]', olivia)).toBe('Falta marcar novembro, R$ 3.900,00');
     (olivia.querySelector('[data-owner-mark]') as HTMLButtonElement).click();
     fixture.detectChanges();
     const sheet = el.ownerDocument.querySelector('app-mark-payout-sheet');
     expect(sheet?.textContent?.replace(/\s+/g, ' ')).toContain('Novembro');
-    expect(periods.statement).not.toHaveBeenCalled();
+    expect(periods.statement).toHaveBeenCalledWith('o', '2026-11');
+    expect(text('[data-mark-total]')).toBe('R$ 4.100,00');
   });
 
   it('período aberto não oferece marcar; a semana encerrada oferece', () => {
@@ -209,5 +224,66 @@ describe('OwnersOverview (Proprietários no visual novo)', () => {
     (el.querySelector('[data-error] button') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(names().length).toBe(3);
+  });
+
+  it('duas leituras do mesmo mês: a velha que chega depois não volta o repassado para "A repassar"', () => {
+    const { fixture, text, card } = setup({ periodo: '2026-11' });
+    const page = (fixture.debugElement.children[0].componentInstance) as unknown as { load(soft: boolean): void };
+    const [old, now] = [new Subject<OwnerPayoutSummary>(), new Subject<OwnerPayoutSummary>()];
+    periods.month.mockReturnValueOnce(old).mockReturnValueOnce(now);
+    page.load(true);
+    page.load(true);
+    const pending = month('2026-11');
+    now.next({ ...pending, owners: [{ ...pending.owners[0], status: 'PAID', periods: [part('MONTHLY', '2026-11', 'PAID', 390000)] }] });
+    old.next(pending);
+    fixture.detectChanges();
+    expect(text('app-status-chip', card('Olívia'))).toBe('Repassado');
+    expect(card('Olívia').querySelector('[data-owner-mark]')).toBeNull();
+  });
+
+  it('mês fechado em R$ 0,00: não é "Falta marcar" nem ação, e a linha dele diz "Sem repasse"', () => {
+    const { fixture, el, text, card } = setup();
+    const zero = { ...month('2026-11').owners[0], totalCents: 0, periods: [part('MONTHLY', '2026-11', 'PENDING', 0)] };
+    periods.month.mockImplementation((key: string) =>
+      of(key === '2026-11' ? { ...month(key), pendingCents: 0, pendingCount: 1, owners: [zero] } : month(key)),
+    );
+    (fixture.debugElement.children[0].componentInstance as unknown as { load(): void }).load();
+    fixture.detectChanges();
+    expect(card('Olívia').querySelector('[data-owner-ready], [data-owner-mark]')).toBeNull();
+    (el.querySelector('[data-period-prev]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(card('Olívia').querySelector('[data-owner-mark]')).toBeNull();
+    expect(text('app-status-chip', card('Olívia'))).toBe('Sem repasse');
+    expect(text('[data-kpi="pending"]')).toContain('Ninguém a pagar');
+  });
+
+  it('saiu da página durante a leitura do extrato: nenhum aviso aparece depois', () => {
+    const { fixture, card } = setup();
+    const reply = new Subject<PeriodStatement>();
+    periods.statement.mockReturnValue(reply);
+    (card('Olívia').querySelector('[data-owner-mark]') as HTMLButtonElement).click();
+    fixture.destroy();
+    reply.next({ ...NOVEMBER, status: 'PAID', paidOn: '2026-12-05' });
+    expect(toast.warning).not.toHaveBeenCalled();
+  });
+
+  it('endereço antigo com período e sem ritmo: abre na frequência com mais proprietários', () => {
+    const weekly = [owner('a', 'A', 'WEEKLY'), owner('b', 'B', 'WEEKLY'), owner('c', 'C', 'MONTHLY')];
+    const { navigate } = setup({ periodo: '2026-12-07' }, PayoutPeriods, () => of(weekly));
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(['/proprietarios'], {
+      queryParams: { ritmo: 'WEEKLY', periodo: '2026-12-07', status: null },
+      replaceUrl: true,
+    });
+  });
+
+  it('endereço antigo: se os proprietários não vêm, abre a lista assim mesmo; se a pessoa saiu, não a puxa de volta', () => {
+    const failed = setup({ periodo: '2026-12-07' }, PayoutPeriods, () => throwError(() => new Error('x')));
+    expect(failed.navigate).toHaveBeenCalledTimes(1);
+    const reply = new Subject<Owner[]>();
+    const left = setup({ periodo: '2026-12-07' }, PayoutPeriods, () => reply);
+    left.fixture.destroy();
+    reply.next(OWNERS);
+    expect(left.navigate).not.toHaveBeenCalled();
   });
 });

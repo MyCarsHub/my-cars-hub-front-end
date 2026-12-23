@@ -29,6 +29,7 @@ import type { Owner, OwnerPayoutRow } from '../../types/owner.types';
 import {
   feeShare,
   focusPeriod,
+  heroLook,
   ownFeeLabel,
   payoutState,
   periodWord,
@@ -78,6 +79,8 @@ export class OwnerPayoutNow {
   private readonly chosen = signal<string | null>(null);
   protected readonly statement = signal<PeriodStatement | null>(null);
   protected readonly failed = signal(false);
+  /** "Tentar de novo" relê pelo mesmo caminho: mudar de período cancela a leitura. */
+  private readonly attempt = signal(0);
 
   readonly period = computed(() =>
     focusPeriod(this.history(), this.chosen(), this.today()),
@@ -86,6 +89,7 @@ export class OwnerPayoutNow {
     const p = this.period();
     return p ? payoutState(p, this.today()) : null;
   });
+  protected readonly look = computed(() => heroLook(this.state()));
   protected readonly title = computed(() => {
     const p = this.period();
     return p ? `Repasse de ${periodWord(p)}` : 'Repasse';
@@ -152,7 +156,7 @@ export class OwnerPayoutNow {
           label: 'Compartilhar',
           icon: 'upload',
           quiet: true,
-          run: () => this.openStatement(true),
+          run: () => this.openStatement(),
         };
       case null:
         return null;
@@ -161,7 +165,7 @@ export class OwnerPayoutNow {
           label: 'Ver prestação de contas',
           icon: 'receipt',
           quiet: true,
-          run: () => this.openStatement(false),
+          run: () => this.openStatement(),
         };
     }
   });
@@ -190,6 +194,7 @@ export class OwnerPayoutNow {
     // O histórico novo relê o extrato: marcar, mudar datas ou desde quando um carro conta.
     effect((onCleanup) => {
       const p = this.period();
+      this.attempt();
       if (!p) return;
       const sub = untracked(() => this.read(p.key));
       onCleanup(() => sub.unsubscribe());
@@ -215,11 +220,11 @@ export class OwnerPayoutNow {
   }
 
   protected retry(): void {
-    const p = this.period();
-    if (p) this.read(p.key);
+    this.attempt.update((n) => n + 1);
   }
 
   protected focus(key: string): void {
+    this.flow().cancelOpening();
     this.chosen.set(key);
   }
 
@@ -249,9 +254,9 @@ export class OwnerPayoutNow {
     };
   }
 
-  private openStatement(share: boolean): void {
+  private openStatement(): void {
     void this.router.navigate(['/proprietarios', this.owner().id, 'repasse'], {
-      queryParams: { ...this.statementQuery(), ...(share && { compartilhar: 1 }) },
+      queryParams: this.statementQuery(),
     });
   }
 }

@@ -2,7 +2,7 @@ import { HttpClient, HttpContext, HttpErrorResponse, HttpParams } from '@angular
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, finalize, map, tap, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { OWNED_HTTP_ERRORS } from './http-errors.context';
+import { OWNED_HTTP_ERRORS, SILENT_HTTP_ERRORS } from './http-errors.context';
 import { PagedResponse } from '../types/paged.types';
 import { GerenciaSummary } from '../types/gerencia-summary.types';
 import { RentalListItemDto, RentalStatus } from '../types/rental.types';
@@ -175,9 +175,14 @@ export class VehiclesService {
   }
 
   /** `includePhoto` é opt-in, como na lista: quem omite não paga a ida ao storage. */
-  getOne(id: string, options: { includePhoto?: boolean } = {}): Observable<Vehicle> {
+  getOne(
+    id: string,
+    // `silent`: leitura que ninguém pediu (a foto de enfeite); ver `SILENT_HTTP_ERRORS`.
+    options: { includePhoto?: boolean; silent?: boolean } = {},
+  ): Observable<Vehicle> {
     const params = options.includePhoto ? { includePhoto: 'true' } : undefined;
-    return this.http.get<Vehicle>(`${BASE}/${id}`, { params });
+    const context = options.silent ? new HttpContext().set(SILENT_HTTP_ERRORS, true) : undefined;
+    return this.http.get<Vehicle>(`${BASE}/${id}`, { params, context });
   }
 
   /**

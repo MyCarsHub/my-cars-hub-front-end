@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { switchMap } from 'rxjs';
 
@@ -60,7 +60,7 @@ function payoutRank(r: OwnerRow): number {
   ],
   templateUrl: './owners-list.html',
 })
-export class OwnersList implements OnInit {
+export class OwnersList {
   private readonly ownersService = inject(OwnersService);
   private readonly periodsService = inject(OwnerPayoutPeriodsService);
   private readonly apiErrors = inject(ApiErrorService);
@@ -127,10 +127,18 @@ export class OwnersList implements OnInit {
     return `${n} ${n === 1 ? 'proprietário' : 'proprietários'} · ${cars}`;
   });
 
-  ngOnInit(): void {
-    if (this.ui.on()) return;
-    this.dropOldTab();
-    this.load();
+  private started = false;
+
+  constructor() {
+    // Num efeito, e não uma vez ao abrir: o visual novo pode ser desligado com a página aberta.
+    effect(() => {
+      if (this.ui.on() || this.started) return;
+      this.started = true;
+      untracked(() => {
+        this.dropOldTab();
+        this.load();
+      });
+    });
   }
 
   /** Links antigos da aba Repasses (`?aba=repasses`): a página única já é ela; limpa o URL. */

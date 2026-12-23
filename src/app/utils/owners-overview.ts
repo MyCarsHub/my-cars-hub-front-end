@@ -19,9 +19,8 @@ import {
   openLine,
   payoutChip,
 } from './owners-view';
-import { periodWord } from './owner-payout-now';
+import { payoutState, periodWord } from './owner-payout-now';
 import {
-  canMarkPeriod,
   dayMonth,
   ownerFrequency,
   periodContaining,
@@ -66,7 +65,7 @@ export interface OwnersPage {
 /** Um repasse que já dá para marcar. */
 export interface ReadyPayout {
   readonly period: PayoutPeriodRef;
-  /** `null`: o back não mandou o valor a repassar, e ele vem do extrato ao abrir a folha. */
+  /** O valor para mostrar na linha; `null`: o back não o mandou. */
   readonly totalCents: number | null;
 }
 
@@ -98,10 +97,23 @@ export interface OverviewRow {
 
 export function monthPage(summary: OwnerPayoutSummary, owners: readonly Owner[], today: string): OwnersPage {
   const byId = new Map(owners.map((o) => [o.id, o]));
-  return {
-    ...summary,
-    rows: summary.owners.map((r) => monthRow(r, byId.get(r.ownerId), today)),
-  };
+  return pageOf(summary, summary.owners.map((r) => monthRow(r, byId.get(r.ownerId), today)));
+}
+
+/** O dinheiro é o do back. Quantos faltam sai das linhas: o back conta também o mês fechado em R$ 0,00. */
+function pageOf(summary: Omit<OwnersPage, 'rows'>, rows: readonly PageRow[]): OwnersPage {
+  const pending = rows.filter((r) => r.status === 'PENDING' || r.status === 'PARTIAL');
+  return { ...summary, pendingCount: new Set(pending.map((r) => r.ownerId)).size, rows };
+}
+
+/** Fechado e sem nada a repassar: "Sem repasse", como o período em que nada foi recebido. */
+function statusOf<T extends OwnerMonthStatus>(
+  status: T,
+  periods: readonly Parameters<typeof payoutState>[0][],
+  today: string,
+): T | 'NOT_RECEIVED' {
+  const empty = periods.length > 0 && periods.every((p) => payoutState(p, today) === 'none');
+  return status === 'PENDING' && empty ? 'NOT_RECEIVED' : status;
 }
 
 function monthRow(r: OwnerPayoutRow, owner: Owner | undefined, today: string): PageRow {
@@ -112,11 +124,11 @@ function monthRow(r: OwnerPayoutRow, owner: Owner | undefined, today: string): P
     id: r.ownerId,
     ownerId: r.ownerId,
     cents: r.totalCents,
-    status: r.status,
+    status: statusOf(r.status, r.periods ?? [], today),
     note: openLine(r) ?? base,
     periodKey: [...(r.periods ?? [])].sort((a, b) => b.start.localeCompare(a.start))[0]?.key ?? null,
     ready: (r.periods ?? [])
-      .filter((p) => p.status === 'PENDING' && canMarkPeriod(p, today))
+      .filter((p) => payoutState(p, today) === 'ready')
       .sort((a, b) => a.start.localeCompare(b.start))
       .map((p) => ({
         period: { key: p.key, frequency, start: p.start, end: p.end },
@@ -126,7 +138,7 @@ function monthRow(r: OwnerPayoutRow, owner: Owner | undefined, today: string): P
 }
 
 export function periodPage(summary: PeriodSummary, today: string): OwnersPage {
-  return { ...summary, rows: summary.owners.map((r) => periodRow(r, today)) };
+  return pageOf(summary, summary.owners.map((r) => periodRow(r, today)));
 }
 
 function periodRow(r: PeriodOwnerRow, today: string): PageRow {
@@ -135,19 +147,18 @@ function periodRow(r: PeriodOwnerRow, today: string): PageRow {
   const carried = knowsAll ? carriedLine(r.carriedFromEarlierCents ?? 0) : null;
   const paid = r.paidOn ? `Pix em ${dayMonth(r.paidOn)}` : null;
   const marked = !paid && r.markedAt ? `Marcado em ${dayMonth(r.markedAt)}` : null;
+  const due = { status: r.status, end: r.period.end, totalCents: r.amountDueCents ?? null };
   return {
     id: `${r.ownerId}|${r.period.key}`,
     ownerId: r.ownerId,
     cents: r.amountDueCents ?? r.totalCents,
-    status: r.status,
+    status: statusOf(r.status, [due], today),
     note: [r.status === 'PAID' ? (paid ?? marked) : null, periodShort(r.period), carried]
       .filter(Boolean)
       .join(', '),
     periodKey: r.period.key,
     ready:
-      r.status === 'PENDING' && canMarkPeriod(r.period, today)
-        ? [{ period: r.period, totalCents: r.amountDueCents ?? null }]
-        : [],
+      payoutState(due, today) === 'ready' ? [{ period: r.period, totalCents: due.totalCents }] : [],
   };
 }
 
@@ -302,13 +313,13 @@ export function periodOptions(shown: PayoutPeriodRef, today: string): PeriodOpti
   return list.map((o) => ({ value: o.key, label: periodShort(o) }));
 }
 
-/** O que a folha de marcar recebe de uma linha. */
+/** O que a folha de marcar recebe de uma linha; o total ela lê do extrato na hora. */
 export function payoutOf(owner: Owner, ready: ReadyPayout): PayoutToOpen {
   return {
     ownerId: owner.id,
     ownerName: owner.fullName,
     period: ready.period,
-    totalCents: ready.totalCents,
+    totalCents: null,
     pixKeyMasked: owner.pixKeyMasked,
   };
 }

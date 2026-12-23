@@ -4,7 +4,12 @@ import { Icon } from '../../../components/core/icon/icon';
 import { PayoutHero } from '../../../components/owner-payouts/payout-hero';
 import type { PeriodStatement } from '../../../types/owner-period.types';
 import { fullDate } from '../../../utils/owners-view';
-import { payoutState, periodWord } from '../../../utils/owner-payout-now';
+import {
+  heroLook,
+  nothingDueLine,
+  periodWord,
+  statementState,
+} from '../../../utils/owner-payout-now';
 import { addDays } from '../../../utils/payout-periods';
 
 /**
@@ -21,11 +26,11 @@ import { addDays } from '../../../utils/payout-periods';
       titleId="statement-hero-title"
       [title]="title()"
       [cents]="cents()"
-      [paid]="state() === 'paid'"
+      [state]="look()"
       data-statement-hero
     >
       <p class="mt-3 text-base text-pretty" data-statement-hero-line>{{ line() }}</p>
-      @if (state() === 'ready' && !statement().settledLater) {
+      @if (state() === 'ready') {
         <button
           type="button"
           data-statement-hero-mark
@@ -44,13 +49,14 @@ export class StatementHero {
   readonly today = input.required<string>();
   readonly mark = output<void>();
 
-  protected readonly state = computed(() =>
-    payoutState({ status: this.statement().status, end: this.statement().period.end }, this.today()),
-  );
+  protected readonly state = computed(() => statementState(this.statement(), this.today()));
+  protected readonly look = computed(() => heroLook(this.state()));
   protected readonly title = computed(() => {
     const s = this.statement();
+    if (s.settledLater) return 'Repassado em outro período';
     const name = s.ownerName.trim().split(/\s+/)[0];
-    return s.status === 'PAID' ? `Repassado para ${name}` : `A repassar para ${name}`;
+    if (this.state() === 'none') return `Nada a repassar para ${name}`;
+    return this.state() === 'paid' ? `Repassado para ${name}` : `A repassar para ${name}`;
   });
   protected readonly cents = computed(() => this.statement().paidAmountCents ?? this.statement().totalCents);
   protected readonly line = computed(() => {
@@ -62,7 +68,7 @@ export class StatementHero {
       case 'ready':
         return 'O período fechou. Faça o Pix pelo seu banco e marque como repassado.';
       case 'none':
-        return 'Nada foi recebido neste período, então não há repasse.';
+        return nothingDueLine(s);
       default: {
         const word = periodWord(s.period);
         const subject = word.includes('/') ? 'O período' : word[0].toUpperCase() + word.slice(1);

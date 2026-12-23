@@ -1,7 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 
 import type { VehicleThumbSource } from '../components/vehicles/vehicle-thumb/vehicle-thumb';
-import { ApiErrorService } from './api-error.service';
 import { VehiclesService } from './vehicles.service';
 
 /** Cada foto é uma assinatura no storage: quem tem mais carros vê os outros no carro desenhado. */
@@ -14,7 +13,6 @@ const MAX_PHOTOS = 12;
 @Injectable()
 export class VehiclePictures {
   private readonly vehicles = inject(VehiclesService);
-  private readonly apiErrors = inject(ApiErrorService);
   private readonly asked = new Set<string>();
   private readonly found = signal<ReadonlyMap<string, VehicleThumbSource>>(new Map());
 
@@ -22,10 +20,11 @@ export class VehiclePictures {
     for (const id of ids.slice(0, MAX_PHOTOS)) {
       if (this.asked.has(id)) continue;
       this.asked.add(id);
-      this.vehicles.getOne(id, { includePhoto: true }).subscribe({
+      this.vehicles.getOne(id, { includePhoto: true, silent: true }).subscribe({
         next: ({ photoUrl, type, model, color }) =>
           this.found.update((all) => new Map(all).set(id, { photoUrl, type, model, color })),
-        error: (err: unknown) => this.apiErrors.claim(err),
+        // Ninguém pediu a foto: o carro desenhado fica no lugar.
+        error: () => undefined,
       });
     }
   }

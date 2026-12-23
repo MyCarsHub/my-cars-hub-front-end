@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { Subscription, forkJoin } from 'rxjs';
 
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { BackLink } from '../../components/core/back-link/back-link';
@@ -80,6 +81,10 @@ export class OwnerDetail implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+
+  private readonly destroyRef = inject(DestroyRef);
+  /** A releitura do histórico em curso: a seguinte a cancela, para a velha não chegar por último. */
+  private rereading = Subscription.EMPTY;
 
   protected readonly id = this.route.snapshot.paramMap.get('id') ?? '';
   protected readonly today = todayInBusinessTz();
@@ -181,13 +186,17 @@ export class OwnerDetail implements OnInit {
 
   /** Repassado, datas mudadas ou mudou desde quando um carro conta: os totais dos períodos vêm de novo do back. */
   protected reloadHistory(): void {
-    this.periodsService.history(this.id).subscribe({
-      next: (history) => this.history.set(history),
-      error: (err: unknown) =>
-        this.notifications.error(
-          this.apiErrors.messageFor(err, 'Foi salvo, mas os totais não atualizaram. Recarregue a página.'),
-        ),
-    });
+    this.rereading.unsubscribe();
+    this.rereading = this.periodsService
+      .history(this.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (history) => this.history.set(history),
+        error: (err: unknown) =>
+          this.notifications.error(
+            this.apiErrors.messageFor(err, 'Foi salvo, mas os totais não atualizaram. Recarregue a página.'),
+          ),
+      });
   }
 
   protected confirmDelete(): void {

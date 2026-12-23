@@ -25,6 +25,10 @@
         <button type="button" role="menuitem" data-menu-share (click)="share()"
           class="lg:hidden w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">Compartilhar</button>
       }
+      @if (next() && emptyMarkable()) {
+        <button type="button" role="menuitem" data-menu-mark (click)="marking.set(true)"
+          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">Marcar como repassado</button>
+      }
       @if (statement() && !locked()) {
         <button type="button" role="menuitem" data-menu-dates (click)="changeDates()"
           class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">Mudar datas</button>

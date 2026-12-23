@@ -197,9 +197,8 @@ describe('PayoutPeriods', () => {
     expect(rows[0].querySelector('[data-period-open]')?.getAttribute('href')).toContain('/proprietarios/o1/repasse?periodo=');
     click(rows[0] as HTMLElement, '[data-period-mark]');
     fixture.detectChanges();
-    // A folha abre com o valor da linha, sem ler o extrato, e com a chave Pix do cadastro.
-    expect(periods.statement).not.toHaveBeenCalled();
-    expect(text(document.querySelector('#mark-amount-hint'))).toBe('Pix para a chave p***@x.com.');
+    // A folha abre com o total do extrato (com o que veio de antes), igual à outra tela.
+    expect(periods.statement).toHaveBeenCalledWith('o1', '2026-12-07');
     expect(text(document.querySelector('[data-mark-total]'))).toBe('R$ 751,80');
     expect((document.querySelector('[data-mark-amount]') as HTMLInputElement).value).toBe('751,80');
     (document.querySelector('[data-mark-confirm]') as HTMLButtonElement).click();
@@ -329,6 +328,30 @@ describe('PayoutPeriods', () => {
       expect(text(el.querySelector('[data-mark-total]'))).toBe('R$ 751,80');
     });
 
+    it('a linha ficou velha: a folha mostra e manda o total do extrato lido no toque', () => {
+      const { fixture, el } = setup([owner('o1', 'A', 'WEEKLY')]);
+      click(el, '[data-period-prev]');
+      fixture.detectChanges();
+      periods.statement.mockReturnValue(of(statement({ totalCents: 90000 })));
+      click(el, '[data-period-mark]');
+      fixture.detectChanges();
+      expect(text(el.querySelector('[data-mark-total]'))).toBe('R$ 900,00');
+      click(el, '[data-mark-confirm]');
+      expect(periods.mark).toHaveBeenCalledWith('o1', WEEK.key, { paidOn: '2026-12-16', amountCents: 90000, end: WEEK.end, expectedTotalCents: 90000 });
+    });
+
+    it('saiu da página durante a leitura: nenhum aviso aparece depois', () => {
+      const { fixture, el } = setup([owner('o1', 'A', 'WEEKLY')]);
+      click(el, '[data-period-prev]');
+      fixture.detectChanges();
+      const reply = new Subject<PeriodStatement>();
+      periods.statement.mockReturnValue(reply);
+      click(el, '[data-period-mark]');
+      fixture.destroy();
+      reply.next(statement({ status: 'PAID', paidOn: '2026-12-15' }));
+      expect(toast.warning).not.toHaveBeenCalled();
+    });
+
     it('o extrato não abre: diz o motivo e a folha não aparece', () => {
       const { fixture, el } = setup([owner('o1', 'A', 'WEEKLY')], {}, olderServer);
       click(el, '[data-period-prev]');
@@ -372,5 +395,30 @@ describe('PayoutPeriods', () => {
     const { el } = setup([]);
     expect(text(el.querySelector('[data-periods-empty]'))).toContain('Nenhum proprietário ainda');
     expect(periods.summary).not.toHaveBeenCalled();
+  });
+
+  it('duas leituras do mesmo período: a velha que chega depois não desfaz o repassado', () => {
+    const { fixture, el } = setup([owner('o1', 'A', 'WEEKLY')]);
+    const page = fixture.componentInstance as unknown as { load(soft: boolean): void };
+    const [old, now] = [new Subject<PeriodSummary>(), new Subject<PeriodSummary>()];
+    periods.summary.mockReturnValueOnce(old).mockReturnValueOnce(now);
+    page.load(true);
+    page.load(true);
+    const pending = summaryFor('WEEKLY', '2026-12-07');
+    now.next({ ...pending, owners: [{ ...pending.owners[0], status: 'PAID', paidOn: '2026-12-15' }] });
+    old.next(pending);
+    fixture.detectChanges();
+    expect(text(el.querySelector('[data-period-chip]'))).toBe('Pago em 15/12');
+  });
+
+  it('link com período ainda carregando e a pessoa anda: fica no período para onde ela foi', () => {
+    const asked = new Subject<PeriodSummary>();
+    const { fixture, el } = setup([owner('o1', 'A', 'WEEKLY')], { freq: 'WEEKLY', periodo: '2026-10-05' }, (f, p) =>
+      p === '2026-10-05' ? asked : of(summaryFor(f, p)),
+    );
+    click(el, '[data-period-prev]');
+    asked.next(summaryFor('WEEKLY', '2026-10-05'));
+    fixture.detectChanges();
+    expect(text(el.querySelector('[data-period-title]'))).toBe('Semana de 07/12 a 13/12');
   });
 });

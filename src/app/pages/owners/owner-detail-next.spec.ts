@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DockStore } from '../../components/core/dock/dock.store';
@@ -64,7 +64,8 @@ describe('OwnerDetail no visual novo', () => {
 
   function setup(rows: PeriodBreakdown[]) {
     TestBed.resetTestingModule();
-    history = vi.fn(() => of(rows.map(row)));
+    // Objetos novos a cada leitura, como os do servidor.
+    history = vi.fn(() => of(rows.map((p) => row({ ...p }))));
     read = vi.fn((_: string, key: string) => of(statement(key, rows.find((r) => r.key === key)?.status ?? 'PENDING')));
     TestBed.configureTestingModule({
       providers: [
@@ -146,7 +147,7 @@ describe('OwnerDetail no visual novo', () => {
     expect(text('[data-owner-payout-line]')).toBe('Repassado em 05/12/2026.');
     dock.offer()?.run();
     expect(navigate).toHaveBeenCalledWith(['/proprietarios', 'o1', 'repasse'], {
-      queryParams: { periodo: '2026-11', compartilhar: 1 },
+      queryParams: { periodo: '2026-11' },
     });
   });
 
@@ -177,5 +178,70 @@ describe('OwnerDetail no visual novo', () => {
     const { el, dock } = setup([]);
     expect(el.querySelector('[data-owner-payout-empty]')).not.toBeNull();
     expect(dock.offer()).toBeNull();
+  });
+
+  it('duas leituras do histórico: a velha que chega depois não volta o repassado para a marcar', () => {
+    const { fixture, text, dock } = setup([part('2026-11', 'PENDING', 777700)]);
+    const page = fixture.componentInstance as unknown as { reloadHistory(): void };
+    const [old, now] = [new Subject<OwnerPayoutRow[]>(), new Subject<OwnerPayoutRow[]>()];
+    history.mockReturnValueOnce(old).mockReturnValueOnce(now);
+    page.reloadHistory();
+    page.reloadHistory();
+    now.next([row(part('2026-11', 'PAID', 777700))]);
+    old.next([row(part('2026-11', 'PENDING', 777700))]);
+    fixture.detectChanges();
+    expect(text('[data-owner-payout-line]')).toBe('Repassado em 05/12/2026.');
+    expect(dock.offer()?.label()).toBe('Compartilhar');
+  });
+
+  it('tentar de novo e mudar de período: a resposta velha não entra embaixo do título novo', () => {
+    const { fixture, el, text } = setup([part('2026-11', 'PENDING', 300), part('2026-10', 'PENDING', 500)]);
+    const late = new Subject<PeriodStatement>();
+    read.mockReturnValueOnce(throwError(() => new Error('x'))).mockReturnValueOnce(late);
+    (fixture.componentInstance as unknown as { reloadHistory(): void }).reloadHistory();
+    fixture.detectChanges();
+    (el.querySelector('[data-owner-why] [role="alert"] button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (el.querySelector('[data-owner-payout-next]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    late.next({ ...statement('2026-10', 'PENDING'), totalCents: 111 });
+    fixture.detectChanges();
+    expect(text('#owner-payout-title')).toBe('Repasse de novembro');
+    expect(text('[data-payout-hero-value]')).toBe('R$ 7.777,00');
+  });
+
+  it('mudar de período enquanto a folha abre: a do período anterior não aparece', () => {
+    const { fixture, el, dock } = setup([part('2026-11', 'PENDING', 300), part('2026-10', 'PENDING', 500)]);
+    const late = new Subject<PeriodStatement>();
+    read.mockReturnValueOnce(throwError(() => new Error('x'))).mockReturnValueOnce(late);
+    (fixture.componentInstance as unknown as { reloadHistory(): void }).reloadHistory();
+    fixture.detectChanges();
+    dock.offer()?.run();
+    (el.querySelector('[data-owner-payout-next]') as HTMLButtonElement).click();
+    late.next(statement('2026-10', 'PENDING'));
+    fixture.detectChanges();
+    expect(el.querySelector('app-mark-payout-sheet')).toBeNull();
+  });
+
+  it('mês fechado em R$ 0,00: sugere o mais antigo com valor e o vazio segue nos repasses', () => {
+    const { text, el, dock } = setup([
+      part('2026-12', 'PENDING', 100),
+      part('2026-11', 'PENDING', 777700),
+      part('2026-10', 'PENDING', 0),
+    ]);
+    expect(text('#owner-payout-title')).toBe('Repasse de novembro');
+    expect(el.querySelector('[data-owner-payout-next]')).toBeNull();
+    expect(dock.offer()?.label()).toBe('Marcar como repassado');
+    const empty = [...el.querySelectorAll('[data-owner-month]')].find((a) => a.textContent?.includes('outubro'));
+    expect(empty?.getAttribute('href')).toContain('periodo=2026-10');
+    expect(empty?.querySelector('[data-period-chip]')?.textContent?.trim()).toBe('Sem repasse');
+  });
+
+  it('só meses fechados em R$ 0,00: diz que não há o que repassar, sem oferecer marcar', () => {
+    const { text, el, dock } = setup([part('2026-11', 'PENDING', 0), part('2026-10', 'PENDING', 0)]);
+    expect(text('[data-owner-payout-line]')).toBe('O total deste período é R$ 0,00, então não há o que repassar.');
+    expect(el.querySelector('[data-payout-hero="none"]')).not.toBeNull();
+    expect(dock.offer()?.label()).toBe('Ver prestação de contas');
+    expect(dock.offer()?.quiet?.()).toBe(true);
   });
 });

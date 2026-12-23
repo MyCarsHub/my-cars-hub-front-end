@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DockStore } from '../../../components/core/dock/dock.store';
@@ -84,8 +84,9 @@ describe('OwnerStatement no visual novo', () => {
   let print: ReturnType<typeof vi.fn>;
   let photos: ReturnType<typeof vi.fn>;
 
-  function setup(s: PeriodStatement, query: Record<string, string> = {}, receiptUrl = vi.fn(() => of({ url: 'https://x/r.png', expiresInSeconds: 60 }))) {
+  function setup(s: PeriodStatement, query: Record<string, string> = {}, receiptUrl = vi.fn(() => of({ url: 'https://x/r.png', expiresInSeconds: 60 })), rows = [{ period: WEEK }]) {
     TestBed.resetTestingModule();
+    const read = vi.fn((..._: string[]) => of(s) as Observable<PeriodStatement>);
     photos = vi.fn(() => throwError(() => new Error('sem foto')));
     TestBed.configureTestingModule({
       providers: [
@@ -96,16 +97,16 @@ describe('OwnerStatement no visual novo', () => {
           provide: ActivatedRoute,
           useValue: { snapshot: { paramMap: convertToParamMap({ id: 'o1' }), queryParamMap: convertToParamMap({ periodo: WEEK.key, ...query }) } },
         },
-        { provide: OwnerPayoutPeriodsService, useValue: { periods: () => of([{ period: WEEK }]), statement: () => of(s), receiptUrl } },
+        { provide: OwnerPayoutPeriodsService, useValue: { periods: () => of(rows), statement: read, receiptUrl } },
         { provide: OwnerPayoutEditService, useValue: { details: () => throwError(() => new Error('x')) } },
         { provide: OwnerStatementEmailService, useValue: { owner: () => throwError(() => new Error('x')), status: () => throwError(() => new Error('x')) } },
         { provide: VehiclesService, useValue: { getOne: photos } },
       ],
     });
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(OwnerStatement);
     fixture.detectChanges();
-    return { fixture, navigate, el: fixture.nativeElement as HTMLElement, action: () => TestBed.inject(DockStore).offer() };
+    return { fixture, read, el: fixture.nativeElement as HTMLElement, action: () => TestBed.inject(DockStore).offer() };
   }
   const text = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
@@ -156,25 +157,59 @@ describe('OwnerStatement no visual novo', () => {
     const { el, action } = setup({ ...PENDING, settledLater: true });
     expect(el.querySelector('[data-statement-hero-mark]')).toBeNull();
     expect(action()?.label()).toBe('Compartilhar');
+    // O título e o chip dizem o mesmo.
+    expect(text(el.querySelector('[data-statement-chip]'))).toBe('Pago');
+    expect(text(el.querySelector('#statement-hero-title'))).toBe('Repassado em outro período');
+    expect(el.querySelector('[data-payout-hero="paid"]')).toBeTruthy();
   });
 
-  it('?compartilhar=1 abre a impressão uma vez e sai do endereço', () => {
-    const { navigate } = setup(PAID, { compartilhar: '1' });
-    expect(print).toHaveBeenCalledTimes(1);
-    expect(navigate.mock.calls[0][1]?.queryParams).toMatchObject({ compartilhar: null });
+  it('fechado em R$ 0,00: nada a repassar, e marcar fica só nos 3 pontos', () => {
+    const { fixture, el, action } = setup({ ...PENDING, totalCents: 0 });
+    expect(text(el.querySelector('#statement-hero-title'))).toBe('Nada a repassar para Olívia');
+    expect(text(el.querySelector('[data-statement-chip]'))).toBe('Sem repasse');
+    expect(el.querySelector('[data-statement-hero-mark]')).toBeNull();
+    expect(action()?.label()).toBe('Compartilhar');
+    (el.querySelector('[data-page-menu] button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (document.querySelector('[data-menu-mark]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-mark-payout-sheet')).toBeTruthy();
   });
 
-  it('?compartilhar=1 com comprovante espera o comprovante', () => {
-    const url = vi.fn(() => of({ url: 'https://x/r.png', expiresInSeconds: 60 }));
-    setup({ ...PAID, hasReceipt: true }, { compartilhar: '1' }, url);
-    expect(print).toHaveBeenCalledTimes(1);
-    expect(url.mock.invocationCallOrder[0]).toBeLessThan(print.mock.invocationCallOrder[0]);
+  it('num período anterior, um toque volta ao de hoje; no de hoje o botão não existe', () => {
+    const NOW = { key: '2026-12-14', frequency: 'WEEKLY' as const, start: '2026-12-14', end: '2026-12-20' };
+    const { fixture, el, read } = setup(PENDING, {}, undefined, [{ period: NOW }, { period: WEEK }]);
+    const today = () => el.querySelector('[data-period-today]') as HTMLButtonElement | null;
+    expect(text(today())).toBe('Voltar para hoje');
+    read.mockReturnValue(of({ ...PENDING, period: NOW }));
+    today()!.click();
+    fixture.detectChanges();
+    expect(read).toHaveBeenLastCalledWith('o1', NOW.key);
+    expect(today()).toBeNull();
+  });
+
+  it('duas leituras do mesmo período: a velha que chega depois não desfaz o repassado', () => {
+    const { fixture, el, read } = setup(PENDING);
+    const page = fixture.componentInstance as unknown as { open(key: string, soft: boolean): void };
+    const [old, now] = [new Subject<PeriodStatement>(), new Subject<PeriodStatement>()];
+    read.mockReturnValueOnce(old).mockReturnValueOnce(now);
+    page.open(WEEK.key, true);
+    page.open(WEEK.key, true);
+    now.next(PAID);
+    old.next(PENDING);
+    fixture.detectChanges();
+    expect(text(el.querySelector('[data-statement-chip]'))).toBe('Pago em 14/12');
+  });
+
+  it('?compartilhar=1 não abre a impressão sozinha: quem imprime é o toque', () => {
+    setup(PAID, { compartilhar: '1' });
+    expect(print).not.toHaveBeenCalled();
   });
 
   it('sem o parâmetro não imprime, e a foto que falha não derruba o extrato', () => {
     const { el } = setup(PENDING);
     expect(print).not.toHaveBeenCalled();
-    expect(photos).toHaveBeenCalledWith('v1', { includePhoto: true });
+    expect(photos).toHaveBeenCalledWith('v1', { includePhoto: true, silent: true });
     expect(el.querySelector('app-statement-car app-vehicle-thumb')).toBeTruthy();
   });
 });

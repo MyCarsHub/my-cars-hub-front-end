@@ -3,7 +3,7 @@
     titleId="owner-payout-title"
     [title]="title()"
     [cents]="cents()"
-    [paid]="state() === 'paid'"
+    [state]="look()"
     data-owner-payout
   >
     @if (split(); as s) {
@@ -35,8 +35,9 @@
           type="button"
           data-owner-payout-main
           (click)="action.run()"
-          class="press hidden min-h-action cursor-pointer items-center gap-2 rounded-button bg-black px-5 text-base
-                 font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-current lg:inline-flex"
+          [class]="look() === 'none' ? 'bg-surface-strong text-fg' : 'bg-black text-white'"
+          class="press hidden min-h-action cursor-pointer items-center gap-2 rounded-button px-5 text-base
+                 font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-current lg:inline-flex"
         >
           <app-icon [name]="action.icon" [size]="20" />{{ action.label }}
         </button>
@@ -46,7 +47,7 @@
           type="button"
           data-owner-payout-next
           (click)="focus(next.key)"
-          [class]="state() === 'paid' ? 'bg-black/10' : 'bg-black/20'"
+          [class]="look() === 'paid' ? 'bg-black/10' : look() === 'none' ? 'bg-surface-strong' : 'bg-black/20'"
           class="press min-h-11 cursor-pointer rounded-button px-4 text-base font-medium
                  focus:outline-none focus-visible:ring-2 focus-visible:ring-current"
         >

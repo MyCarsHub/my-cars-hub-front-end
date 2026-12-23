@@ -13,7 +13,9 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
@@ -54,7 +56,7 @@ import {
   statementFileName,
   withPeriod,
 } from '../../../utils/payout-periods';
-import { payoutState, periodChip } from '../../../utils/owner-payout-now';
+import { periodChip, statementState } from '../../../utils/owner-payout-now';
 import { cannotMark, payoutTitle } from '../../../utils/payout-edit-view';
 import { breakdownChip } from '../../../utils/period-breakdown';
 import { StatementCarSection } from './statement-car';
@@ -127,7 +129,8 @@ export class OwnerStatement implements OnInit {
   protected readonly edit = inject(StatementEdit);
 
   protected readonly ownerId = this.route.snapshot.paramMap.get('id') ?? '';
-  private shareAsked = this.route.snapshot.queryParamMap.get('compartilhar') === '1';
+  /** A leitura do extrato em curso: a seguinte a cancela, para a velha não chegar por último. */
+  private reading = Subscription.EMPTY;
   protected readonly history = signal<PeriodOwnerRow[]>([]);
   protected readonly key = signal<string | null>(null);
   protected readonly statement = signal<PeriodStatement | null>(null);
@@ -170,7 +173,12 @@ export class OwnerStatement implements OnInit {
     if (!s) return null;
     const status = s.settledLater ? 'PAID' : s.status;
     const chipOf = this.next() ? periodChip : breakdownChip;
-    return chipOf({ status, paidOn: s.paidOn, end: s.period.end }, this.today);
+    return chipOf({ status, paidOn: s.paidOn, end: s.period.end, totalCents: s.totalCents }, this.today);
+  });
+  /** Fechado em R$ 0,00: marcar não é sugerido, mas segue nos 3 pontos. */
+  protected readonly emptyMarkable = computed(() => {
+    const s = this.statement();
+    return !!s && s.status === 'PENDING' && statementState(s, this.today) === 'none';
   });
   protected readonly index = computed(() => this.history().findIndex((r) => r.period.key === this.key()));
   protected readonly older = computed(() => {
@@ -229,7 +237,7 @@ export class OwnerStatement implements OnInit {
     effect((onCleanup) => {
       const s = this.statement();
       if (!this.next() || !s) return;
-      const ready = payoutState({ status: s.status, end: s.period.end }, this.today) === 'ready' && !s.settledLater;
+      const ready = statementState(s, this.today) === 'ready';
       onCleanup(
         untracked(() =>
           this.dock.take({
@@ -279,14 +287,14 @@ export class OwnerStatement implements OnInit {
     }
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { periodo: key, mes: null, ...(this.shareAsked && { compartilhar: null }) },
+      queryParams: { periodo: key, mes: null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
     this.edit.load(this.ownerId, key, soft);
-    this.periods.statement(this.ownerId, key).subscribe({
+    this.reading.unsubscribe();
+    this.reading = this.periods.statement(this.ownerId, key).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (s) => {
-        if (key !== this.key()) return;
         const blocked = this.reloading() ? cannotMark(s, this.today) : null;
         this.reloading.set(false);
         if (blocked) {
@@ -299,7 +307,6 @@ export class OwnerStatement implements OnInit {
         if (canMarkPeriod(s.period, this.today)) this.email.loadStatus(this.ownerId, key);
       },
       error: (err: unknown) => {
-        if (key !== this.key()) return;
         // Sem o repasse de agora não há o que confirmar: a folha sai e o motivo fica na página.
         if (this.reloading()) this.closeMark();
         const message = this.apiErrors.messageFor(err, 'Não foi possível carregar o extrato.');
@@ -362,7 +369,6 @@ export class OwnerStatement implements OnInit {
   private loadReceipt(s: PeriodStatement): void {
     if (s.status !== 'PAID' || !s.hasReceipt) {
       this.receipt.set(null);
-      this.shareIfAsked();
       return;
     }
     this.receiptLoading.set(true);
@@ -370,13 +376,11 @@ export class OwnerStatement implements OnInit {
       next: ({ url }) => {
         this.receiptLoading.set(false);
         this.receipt.set({ url, image: isImageUrl(url) });
-        this.shareIfAsked();
       },
       error: (err: unknown) => {
         this.apiErrors.claim(err);
         this.receiptLoading.set(false);
         this.receipt.set(null);
-        this.shareIfAsked();
       },
     });
   }
@@ -480,13 +484,6 @@ export class OwnerStatement implements OnInit {
         this.notifications.error(this.apiErrors.messageFor(err, 'Não foi possível excluir o reembolso.'));
       },
     });
-  }
-
-  /** `?compartilhar=1`: veio do "Compartilhar" da página do proprietário. Vale uma vez. */
-  private shareIfAsked(): void {
-    if (!this.shareAsked) return;
-    this.shareAsked = false;
-    this.share();
   }
 
   /**

@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnInit,
   computed,
   inject,
@@ -8,7 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { Observable, map } from 'rxjs';
+import { Observable, Subscription, map } from 'rxjs';
 
 import { Button } from '../../components/core/button/button';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
@@ -211,7 +212,16 @@ export class OwnersOverview implements OnInit {
   protected readonly deleting = signal<Owner | null>(null);
   protected readonly deletingBusy = signal(false);
 
+  private readonly destroyRef = inject(DestroyRef);
+  /** As leituras em curso: a seguinte as cancela, para a velha não chegar por último. */
+  private listing = Subscription.EMPTY;
+  private pages = Subscription.EMPTY;
+
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => {
+      this.listing.unsubscribe();
+      this.pages.unsubscribe();
+    });
     this.readUrl();
     this.save();
     this.load();
@@ -244,7 +254,9 @@ export class OwnersOverview implements OnInit {
   /** `soft`: recarrega sem voltar ao esqueleto (depois de marcar ou excluir). */
   protected load(soft = false): void {
     if (!soft) this.owners.set(null);
-    this.ownersService.list().subscribe({
+    this.pages.unsubscribe();
+    this.listing.unsubscribe();
+    this.listing = this.ownersService.list().subscribe({
       next: (owners) => {
         this.owners.set(owners);
         this.loadPage(owners, soft);
@@ -257,29 +269,25 @@ export class OwnersOverview implements OnInit {
   private loadPage(owners: readonly Owner[], soft = false): void {
     const period = this.period();
     const rhythm = this.rhythm();
-    const stale = (): boolean => period !== this.period() || rhythm !== this.rhythm();
     if (!soft) {
       this.page.set(null);
       this.before.set(null);
     }
     this.error.set(null);
     this.flow().cancelOpening();
-    this.ask(period, rhythm, owners).subscribe({
-      next: (page) => {
-        if (!stale()) this.page.set(page);
-      },
-      error: (err: unknown) => {
-        if (!stale()) this.fail(err, 'Não foi possível carregar os repasses.');
-      },
+    this.pages.unsubscribe();
+    this.pages = this.ask(period, rhythm, owners).subscribe({
+      next: (page) => this.page.set(page),
+      error: (err: unknown) => this.fail(err, 'Não foi possível carregar os repasses.'),
     });
     if (!this.isCurrent()) return;
-    this.ask(shiftPeriod(period, -1), rhythm, owners).subscribe({
-      next: (page) => {
-        if (!stale()) this.before.set(page);
-      },
-      // O período de hoje segue na tela; o anterior ainda se abre pelas setas.
-      error: (err: unknown) => this.apiErrors.claim(err),
-    });
+    this.pages.add(
+      this.ask(shiftPeriod(period, -1), rhythm, owners).subscribe({
+        next: (page) => this.before.set(page),
+        // O período de hoje segue na tela; o anterior ainda se abre pelas setas.
+        error: (err: unknown) => this.apiErrors.claim(err),
+      }),
+    );
   }
 
   private ask(

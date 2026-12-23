@@ -7,6 +7,8 @@ import {
   output,
 } from '@angular/core';
 
+import { Button } from '../core/button/button';
+
 /** Um período da lista que o título abre, com `options`. */
 export interface PeriodOption {
   readonly value: string;
@@ -18,12 +20,13 @@ export interface PeriodOption {
  * onde veio (só transform/opacity; com movimento reduzido, troca sem movimento). Fora do
  * período atual aparece "Voltar para hoje".
  *
- * `pill` (visual novo): uma linha só, em pílula. Com `options` o título é o próprio seletor do
- * aparelho, para pular direto a um período (o atual é o primeiro).
+ * `pill` (visual novo): uma linha só, em pílula, e "Voltar para hoje" embaixo dela. Com `options` o
+ * título é o próprio seletor do aparelho, para pular direto a um período (o atual é o primeiro).
  */
 @Component({
   selector: 'app-period-stepper',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Button],
   host: { class: 'block' },
   styles: `
     .period-swap { animation: period-swap 240ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
@@ -109,6 +112,9 @@ export interface PeriodOption {
         <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
       </button>
     </div>
+    @if (pill() && !options() && !isCurrent() && canGoCurrent()) {
+      <button type="button" appButton="neutral" full class="mt-3" data-period-today (click)="current.emit()">Voltar para hoje</button>
+    }
   `,
 })
 export class PeriodStepper {

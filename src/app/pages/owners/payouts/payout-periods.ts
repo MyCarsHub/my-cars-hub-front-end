@@ -1,5 +1,17 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { BackLink } from '../../../components/core/back-link/back-link';
@@ -65,6 +77,7 @@ export class PayoutPeriods implements OnInit {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly uiNext = inject(UiNext).on;
 
@@ -76,6 +89,8 @@ export class PayoutPeriods implements OnInit {
   protected readonly summary = signal<PeriodSummary | null>(null);
   protected readonly error = signal<string | null>(null);
   private readonly flow = viewChild.required(PayoutMarkFlow);
+  /** A leitura da lista em curso: a seguinte a cancela, para a velha não chegar por último. */
+  private reading = Subscription.EMPTY;
   /** A última linha em que se tocou "Marcar". */
   private readonly opening = signal<PeriodOwnerRow | null>(null);
   /** `?periodo=` que o back não reconhece nesta frequência: nada é deduzido da chave na tela. */
@@ -117,13 +132,34 @@ export class PayoutPeriods implements OnInit {
     });
   }
 
-  /** O mesmo período e ritmo na lista única; sem período pedido, o que falta repassar. */
+  /**
+   * O mesmo período e ritmo na lista única; sem período pedido, o que falta repassar. Link com período
+   * e sem frequência: vale a que tem mais proprietários, como nesta página.
+   */
   private goToOwners(): void {
     const params = this.route.snapshot.queryParamMap;
     const periodo = params.get('periodo');
+    const freq = params.get('freq');
+    if (freq || !periodo) {
+      this.openOwners(freq, periodo);
+      return;
+    }
+    this.ownersService
+      .list()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (owners) => this.openOwners(defaultFrequency(frequencyTabs(owners)), periodo),
+        error: (err: unknown) => {
+          this.apiErrors.claim(err);
+          this.openOwners(null, periodo);
+        },
+      });
+  }
+
+  private openOwners(ritmo: string | null, periodo: string | null): void {
     void this.router.navigate(['/proprietarios'], {
       queryParams: {
-        ritmo: params.get('freq'),
+        ritmo,
         periodo,
         status: periodo ? null : 'PENDING',
       },
@@ -133,6 +169,7 @@ export class PayoutPeriods implements OnInit {
 
   ngOnInit(): void {
     if (this.uiNext()) return;
+    this.destroyRef.onDestroy(() => this.reading.unsubscribe());
     this.ownersService.list().subscribe({
       next: (owners) => {
         this.owners.set(owners);
@@ -167,13 +204,10 @@ export class PayoutPeriods implements OnInit {
     this.flow().cancelOpening();
     this.error.set(null);
     this.notFound.set(false);
-    this.periods.summary(freq, key).subscribe({
-      next: (s) => {
-        if (freq !== this.frequency() || key !== this.period().key) return;
-        this.summary.set(s);
-      },
+    this.reading.unsubscribe();
+    this.reading = this.periods.summary(freq, key).subscribe({
+      next: (s) => this.summary.set(s),
       error: (err: unknown) => {
-        if (freq !== this.frequency() || key !== this.period().key) return;
         this.error.set(this.apiErrors.messageFor(err, 'Não foi possível carregar os repasses.'));
       },
     });
@@ -187,9 +221,9 @@ export class PayoutPeriods implements OnInit {
     this.summary.set(null);
     this.error.set(null);
     this.notFound.set(false);
-    this.periods.summary(freq, key).subscribe({
+    this.reading.unsubscribe();
+    this.reading = this.periods.summary(freq, key).subscribe({
       next: (s) => {
-        if (freq !== this.frequency()) return;
         if (s.period?.key !== key) {
           this.notFound.set(true);
           return;
@@ -198,7 +232,6 @@ export class PayoutPeriods implements OnInit {
         this.summary.set(s);
       },
       error: (err: unknown) => {
-        if (freq !== this.frequency()) return;
         this.apiErrors.claim(err);
         this.notFound.set(true);
       },
@@ -242,8 +275,8 @@ export class PayoutPeriods implements OnInit {
       ownerId: row.ownerId,
       ownerName: row.ownerName,
       period: row.period,
-      totalCents: row.amountDueCents ?? null,
-      pixKeyMasked: this.owners().find((o) => o.id === row.ownerId)?.pixKeyMasked ?? null,
+      totalCents: null,
+      pixKeyMasked: null,
     });
   }
 
