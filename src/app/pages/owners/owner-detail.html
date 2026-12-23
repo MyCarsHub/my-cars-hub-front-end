@@ -73,7 +73,7 @@
         </div>
         <div class="grid min-w-0 items-start gap-(--spacing-stack) md:max-lg:grid-cols-2">
           <app-page-card title="Dados" data-owner-data>
-            <div class="px-4 pt-2 pb-4 sm:px-6">
+            <div class="px-4 pb-4 sm:px-6">
             <dl appKvList flush dense class="py-0!">
               @if (d.owner.cpfMasked || !d.owner.cnpjMasked) {
                 <div><dt>CPF</dt><dd>{{ d.owner.cpfMasked ?? 'Falta completar' }}</dd></div>
