@@ -110,6 +110,7 @@ const sameEmail = (a: string | null | undefined, b: string | null | undefined): 
  *  4. Existing account: "Aceitar convite" is the first action. A tab already signed in as the
  *     invitee goes straight to `accept-as-member`; otherwise Google login comes AFTER the
  *     click, `OauthSuccess` returns here with the resume flag and the page finishes on its own.
+ *     A new VEHICLE OWNER may take this way too: only the server knows if there is a CPF on file.
  *  5. Owner invite of a company added through "Adicionar locadora" (`validate.additional`):
  *     Google only, whatever `accountKind` says (the CPF accept answers 409 for it). "Confira a
  *     locadora" shows the masked data with "Recusar convite" (`POST /invites/decline`, only
@@ -133,6 +134,8 @@ const sameEmail = (a: string | null | undefined, b: string | null | undefined): 
     OwnerInviteForm,
   ],
   templateUrl: './invite-landing.html',
+  // "Back" from Google restores the page as it was left: the button must not stay busy.
+  host: { '(window:pageshow)': 'redirecting.set(false)' },
 })
 export class InviteLanding implements OnInit {
   private readonly route = inject(ActivatedRoute);
@@ -183,6 +186,9 @@ export class InviteLanding implements OnInit {
   protected readonly closedKind = computed(() => closedKindOf(this.view()));
   /** Vehicle owner invite: its own dark screen. No `roleCode` (older backend) = not an owner. */
   protected readonly vehicleOwner = computed(() => this.details()?.roleCode === 'VEHICLE_OWNER');
+  private readonly knownAccount = computed(() => this.details()?.accountKind === 'EXISTING');
+  /** Way out of a wrong Google account. Not for an existing account: the server refuses its CPF. */
+  protected readonly canUseCpf = computed(() => this.vehicleOwner() && !this.knownAccount());
 
   /** Owner invite: the landing's `additional`, then the accept's (with the full address). */
   protected readonly additional = signal<InviteAdditionalCompany | null>(null);
@@ -397,29 +403,21 @@ export class InviteLanding implements OnInit {
         break;
     }
 
-    // Owner invite of an added company: never the CPF form (`/accept` answers 409 for it).
     const owner = details.additional ?? null;
     this.additional.set(owner);
+    const byGoogle = owner !== null || this.vehicleOwner() || this.knownAccount();
+    // Back from Google with a session in this tab: finish without a second click.
+    if (byGoogle && this.resumed && this.session.getToken()) {
+      this.joinAsMember();
+      return;
+    }
     if (owner) {
-      if (this.resumed && this.session.getToken()) {
-        this.joinAsMember();
-        return;
-      }
+      // Added company: never the CPF form (`/accept` answers 409 for it).
       this.signedInAsInvitee.set(this.sessionIsTheInvitee());
       this.view.set('owner');
       return;
     }
-
-    if (details.accountKind !== 'EXISTING') {
-      this.view.set('form');
-      return;
-    }
-    // Back from Google with a session in this tab: finish without a second click.
-    if (this.resumed && this.session.getToken()) {
-      this.joinAsMember();
-      return;
-    }
-    this.view.set('existing');
+    this.view.set(this.knownAccount() ? 'existing' : 'form');
   }
 
   /** `true` only when the tab's session is the account the invite was sent to. */

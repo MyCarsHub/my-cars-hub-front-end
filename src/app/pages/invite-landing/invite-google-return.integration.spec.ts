@@ -4,13 +4,14 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { NavigationCancel, Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { routes } from '../../app.routes';
 import { authInterceptor } from '../../services/auth.interceptor';
 import { errorInterceptor } from '../../services/error.interceptor';
 import { impersonationInterceptor } from '../../services/impersonation.interceptor';
 import { INVITE_ONBOARDING_TOKEN_KEY } from '../../services/invite-onboarding-token.store';
+import { LoginService } from '../../services/loginService';
 import { environment } from '../../../environments/environment';
 import { PENDING_INVITE_TOKEN_KEY } from '../invites/invite-session';
 
@@ -24,6 +25,13 @@ function jwt(payload: Record<string, unknown>): string {
 interface Reply {
   status?: number;
   body: object;
+}
+
+interface Trip {
+  url: string;
+  calls: string[];
+  text: string;
+  root: HTMLElement;
 }
 
 const BLOCKED: Reply = {
@@ -52,6 +60,7 @@ describe('Google return trip of an invite, through the real guards', { timeout: 
 
   afterEach(() => {
     sessionStorage.clear();
+    vi.restoreAllMocks();
   });
 
   function configure(interceptors: Parameters<typeof withInterceptors>[0]): void {
@@ -77,10 +86,7 @@ describe('Google return trip of an invite, through the real guards', { timeout: 
   const QUIET_TICKS = 5;
   const SETTLE_DEADLINE_MS = 15_000;
 
-  async function drive(
-    start: string,
-    table: Record<string, Reply>,
-  ): Promise<{ url: string; calls: string[]; text: string }> {
+  async function drive(start: string, table: Record<string, Reply>): Promise<Trip> {
     const router = TestBed.inject(Router);
     const backend = TestBed.inject(HttpTestingController);
     const calls: string[] = [];
@@ -118,14 +124,14 @@ describe('Google return trip of an invite, through the real guards', { timeout: 
     }
 
     harness.detectChanges();
-    const text = (harness.fixture.nativeElement as HTMLElement).textContent ?? '';
-    return { url: router.url, calls, text: text.replace(/\s+/g, ' ') };
+    const root = harness.fixture.nativeElement as HTMLElement;
+    return { url: router.url, calls, text: (root.textContent ?? '').replace(/\s+/g, ' '), root };
   }
 
   function returnTrip(
-    role: 'MANAGER' | 'DRIVER',
+    role: 'MANAGER' | 'DRIVER' | 'VEHICLE_OWNER',
     overrides: Record<string, Reply> = {},
-  ): Promise<{ url: string; calls: string[]; text: string }> {
+  ): Promise<Trip> {
     sessionStorage.setItem(PENDING_INVITE_TOKEN_KEY, 'tok-123');
     configure([impersonationInterceptor, authInterceptor, errorInterceptor]);
 
@@ -162,6 +168,13 @@ describe('Google return trip of an invite, through the real guards', { timeout: 
         },
       },
       '/driver/ledger': { body: { content: [], page: 0, size: 5, total: 0 } },
+      // What the home of the vehicle owner reads when it opens.
+      '/owner-area/me': { body: { companyName: 'Alfa', ownerName: 'Antônio Souza' } },
+      '/owner-area/vehicles': { body: [] },
+      '/owner-area/fines': { body: [] },
+      '/owner-area/payouts': {
+        body: { month: '2026-12', status: 'PENDING', totalCents: 0, paidAt: null, cars: [] },
+      },
       ...overrides,
     });
   }
@@ -231,5 +244,60 @@ describe('Google return trip of an invite, through the real guards', { timeout: 
     expect(sessionStorage.getItem('token')).not.toBe('undefined');
     expect(result.calls).toContain('GET /invite-onboarding');
     expect(result.calls).not.toContain('GET /auth/me');
+  });
+
+  /** Google takes the app down between the two legs: they share what the TAB keeps, nothing else. */
+  describe('a vehicle owner, from the link in the e-mail', () => {
+    const invite = (accountKind: 'NEW' | 'EXISTING'): Record<string, Reply> => ({
+      '/invites/validate': {
+        body: {
+          state: 'PENDING',
+          companyName: 'Alfa',
+          roleLabel: 'Proprietário',
+          roleCode: 'VEHICLE_OWNER',
+          accountKind,
+        },
+      },
+    });
+
+    async function leaveForGoogle(): Promise<void> {
+      const login = vi.spyOn(LoginService.prototype, 'loginWithGoogle').mockReturnValue(undefined);
+      configure([impersonationInterceptor, authInterceptor, errorInterceptor]);
+      const page = await drive('/convite?token=tok-123', invite('NEW'));
+      page.root.querySelector<HTMLButtonElement>('[data-testid="owner-invite-google"]')?.click();
+
+      expect(login).toHaveBeenCalledTimes(1);
+      expect(sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY)).toBe('tok-123');
+      TestBed.resetTestingModule();
+    }
+
+    it('opens the owner area after Google, with no CPF and no e-mail code on the way', async () => {
+      await leaveForGoogle();
+      // The Google login of the invited address is what turns the account into an existing one.
+      const result = await returnTrip('VEHICLE_OWNER', invite('EXISTING'));
+
+      expect(result.url).toBe('/proprietario');
+      expect(result.text).toContain('Antônio');
+      expect(result.calls.filter((call) => call.startsWith('POST /invites/accept'))).toEqual([
+        'POST /invites/accept-as-member',
+      ]);
+      expect(result.calls).toContain('GET /owner-area/me');
+      expect(sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY)).toBeNull();
+    });
+
+    it('with ANOTHER Google account stays on the invite and says why', async () => {
+      await leaveForGoogle();
+      const result = await returnTrip('VEHICLE_OWNER', {
+        ...invite('NEW'),
+        '/invites/accept-as-member': {
+          status: 403,
+          body: { code: 'INVITE_EMAIL_MISMATCH', message: 'x' },
+        },
+      });
+
+      expect(result.url).toBe('/convite');
+      expect(result.text).toContain('Este convite foi enviado para outro e-mail');
+      expect(sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY)).toBe('tok-123');
+    });
   });
 });
