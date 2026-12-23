@@ -3,7 +3,6 @@ import {
   Component,
   ElementRef,
   computed,
-  inject,
   input,
   model,
   signal,
