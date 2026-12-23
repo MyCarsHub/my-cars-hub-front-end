@@ -12,13 +12,14 @@ import type { MoneyBar } from './money.model';
   template: `
     <app-page-card [title]="heading()">
       <div class="px-card pb-card sm:px-6">
-        <p class="-mt-2 mb-4 text-sm text-fg-muted tabular-nums">{{ subtitle() }}</p>
+        <p class="-mt-3 mb-4 text-sm text-fg-muted tabular-nums">{{ subtitle() }}</p>
         <ul class="m-0 list-none space-y-4 p-0">
           @for (bar of bars(); track bar.label) {
             <li>
               <p class="m-0 flex justify-between gap-3 text-base text-fg tabular-nums">
-                <span class="min-w-0">{{ bar.label }}</span
-                ><span class="shrink-0">{{ bar.value }}</span>
+                <span class="min-w-0">{{ bar.label }}</span><span class="shrink-0">{{
+                  bar.value
+                }}</span>
               </p>
               <div class="mt-2 h-2 overflow-hidden rounded-full bg-chip-neutral" aria-hidden="true">
                 <i

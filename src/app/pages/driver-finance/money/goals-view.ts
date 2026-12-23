@@ -69,10 +69,10 @@ export class GoalsView {
     testId: `days-${n}`,
   }));
 
-  /** The seven days in equal parts on one line; on a narrow phone, two lines keep 44px of touch. */
+  /** The seven days in equal parts on one line; under 380px, two lines keep 44px of touch. */
   protected readonly dayGrid =
-    'block [&>[role=radiogroup]]:grid! [&>[role=radiogroup]]:max-w-120 [&>[role=radiogroup]]:gap-1! ' +
-    '[&>[role=radiogroup]]:grid-cols-[repeat(auto-fit,minmax(2.75rem,1fr))]! [&_button]:justify-center [&_button]:px-0!';
+    'block [&>[role=radiogroup]]:grid! max-sm:-mx-2 [&>[role=radiogroup]]:max-w-120 [&>[role=radiogroup]]:gap-1! ' +
+    '[&>[role=radiogroup]]:grid-cols-4! min-[380px]:[&>[role=radiogroup]]:grid-cols-7! [&_button]:justify-center [&_button]:px-0!';
 
   protected readonly hero = computed(() => goalHero(this.view().goals));
   protected readonly cards = computed(() => goalCards(this.view().goals));

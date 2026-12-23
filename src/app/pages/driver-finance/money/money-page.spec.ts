@@ -29,7 +29,8 @@ describe('Ganhos e Custos no visual novo', () => {
   let fixture: ComponentFixture<unknown>;
 
   const q = <E extends HTMLElement>(sel: string) => document.body.querySelector<E>(sel);
-  const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const text = (el: Element | null | undefined) =>
+    (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
   const page = () => text(document.body);
   const rows = () => [...document.body.querySelectorAll('app-money-records li')];
   const kpi = (key: string) => text(q(`[data-kpi="${key}"]`));
@@ -93,10 +94,10 @@ describe('Ganhos e Custos no visual novo', () => {
     expect(rows()).toHaveLength(1);
     expect(kpi('today')).toContain('—');
     expect(kpi('today')).not.toContain('0,00');
-    expect(q('[data-side] app-load-failed')).not.toBeNull();
+    expect(q('[data-numbers-failed]')).not.toBeNull();
     source.dashboard = dashboard;
-    press(q('[data-side] app-load-failed button'));
-    expect(q('[data-side] app-load-failed')).toBeNull();
+    press(q('[data-numbers-failed] button'));
+    expect(q('[data-numbers-failed]')).toBeNull();
     expect(kpi('today')).toContain('186');
   });
 
@@ -111,13 +112,25 @@ describe('Ganhos e Custos no visual novo', () => {
     expect(q('[data-entry]')).not.toBeNull();
   });
 
+  it('com a barra de baixo na tela, só o + dela é laranja', () => {
+    source.items = [income()];
+    mount(DriverEarnings);
+    TestBed.inject(DockStore).visible.set(true);
+    fixture.detectChanges();
+    expect(q('[data-action="new"]')).toBeNull();
+  });
+
   it('nada neste período, mas já lançou antes: a lista vazia não é o primeiro uso', () => {
     source.items = [income({ date: '2026-09-25' })];
     mount(DriverEarnings);
     expect(q('[data-action="first"]')).toBeNull();
     expect(page()).toContain('Nenhum lançamento neste período.');
     pick('[data-period]', 'monthPast');
-    expect(source.listCalls.at(-1)).toEqual({ from: '2026-09-01', to: '2026-09-30', type: 'INCOME' });
+    expect(source.listCalls.at(-1)).toEqual({
+      from: '2026-09-01',
+      to: '2026-09-30',
+      type: 'INCOME',
+    });
     expect(rows()).toHaveLength(1);
   });
 
@@ -156,7 +169,11 @@ describe('Ganhos e Custos no visual novo', () => {
   });
 
   it('abas por app com a contagem, busca por dia sem acento e "Limpar filtros"', () => {
-    source.items = [income(), income({ id: 'g2', app: '99' }), income({ id: 'g3', app: null, date: '2026-10-08' })];
+    source.items = [
+      income(),
+      income({ id: 'g2', app: '99' }),
+      income({ id: 'g3', app: null, date: '2026-10-08' }),
+    ];
     mount(DriverEarnings);
     const tab = (label: string) =>
       [...document.body.querySelectorAll<HTMLElement>('[role="radio"]')].find((b) =>

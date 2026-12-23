@@ -118,8 +118,14 @@ describe.each(LOOKS)('o que o lançamento envia, $look', ({ next }) => {
   });
 
   it.each([
-    ['ganho sem app', income({ id: 'x', date: '2026-09-02', app: null, rentalId: 'r1', notes: 'n' })],
-    ['custo de categoria sem opção', expense({ id: 'x', date: '2026-09-02', category: 'FINE', notes: 'multa', rentalId: 'r1' })],
+    [
+      'ganho sem app',
+      income({ id: 'x', date: '2026-09-02', app: null, rentalId: 'r1', notes: 'n' }),
+    ],
+    [
+      'custo de categoria sem opção',
+      expense({ id: 'x', date: '2026-09-02', category: 'FINE', notes: 'multa', rentalId: 'r1' }),
+    ],
   ])('editar e salvar sem mexer devolve tudo como veio: %s', (_, item) => {
     fixture.componentInstance.sheet().openEdit(item);
     fixture.detectChanges();

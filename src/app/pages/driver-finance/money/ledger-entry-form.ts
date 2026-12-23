@@ -53,8 +53,18 @@ import { type DetailField, LedgerEntryState, odometerHint } from '../ledger-entr
       <app-bottom-sheet size="lg" [title]="title()" [busy]="entry.busy()" (closed)="gone()">
         @if (entry.editing()) {
           <div sheetTools class="contents">
-            <app-actions-menu class="-mt-1.5" strong label="Mais ações do lançamento" [heading]="title()">
-              <button type="button" dataListMenuItem="danger" data-action="remove" (click)="entry.askRemove()">
+            <app-actions-menu
+              class="-mt-1.5"
+              strong
+              label="Mais ações do lançamento"
+              [heading]="title()"
+            >
+              <button
+                type="button"
+                dataListMenuItem="danger"
+                data-action="remove"
+                (click)="entry.askRemove()"
+              >
                 <app-icon name="trash" [size]="24" /> Excluir {{ income() ? 'ganho' : 'custo' }}
               </button>
             </app-actions-menu>
@@ -63,7 +73,7 @@ import { type DetailField, LedgerEntryState, odometerHint } from '../ledger-entr
         <form
           id="ledger-entry-form"
           novalidate
-          class="space-y-6"
+          class="grid gap-6"
           data-entry
           (submit)="$event.preventDefault(); entry.save()"
         >
@@ -79,7 +89,7 @@ import { type DetailField, LedgerEntryState, odometerHint } from '../ledger-entr
             <app-alert-banner variant="error" [message]="message" />
           }
 
-          <section class="space-y-5">
+          <section class="grid gap-5">
             <h3 class="m-0 text-lg/6 font-medium text-fg">
               {{ income() ? 'Quanto você ganhou' : 'Quanto você gastou' }}
             </h3>
@@ -121,9 +131,11 @@ import { type DetailField, LedgerEntryState, odometerHint } from '../ledger-entr
             />
           </section>
 
-          <section class="space-y-5">
+          <section class="grid gap-5">
             <div>
-              <h3 class="m-0 text-lg/6 font-medium text-fg">{{ income() ? 'As corridas' : 'O carro' }}</h3>
+              <h3 class="m-0 text-lg/6 font-medium text-fg">
+                {{ income() ? 'As corridas' : 'O carro' }}
+              </h3>
               <p class="mt-1 mb-0 text-sm/5 text-pretty text-fg-muted">
                 {{
                   income()
@@ -149,7 +161,9 @@ import { type DetailField, LedgerEntryState, odometerHint } from '../ledger-entr
                       [class]="field"
                       [value]="entry.details()[f.key]"
                       #box
-                      (input)="entry.setDetail(f.key, box.value); box.value = entry.details()[f.key]"
+                      (input)="
+                        entry.setDetail(f.key, box.value); box.value = entry.details()[f.key]
+                      "
                     />
                   </app-form-field>
                 }
@@ -191,7 +205,13 @@ import { type DetailField, LedgerEntryState, odometerHint } from '../ledger-entr
         </form>
 
         <div sheetFooter class="grid gap-2 pt-3 md:grid-cols-2">
-          <button type="button" appButton="neutral" full class="max-md:hidden!" (click)="sheet()?.requestClose()">
+          <button
+            type="button"
+            appButton="neutral"
+            full
+            class="max-md:hidden!"
+            (click)="sheet()?.requestClose()"
+          >
             Cancelar
           </button>
           <button

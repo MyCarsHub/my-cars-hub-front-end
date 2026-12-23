@@ -138,6 +138,9 @@ describe('as metas do servidor em texto', () => {
   it('as semanas são uma fração da melhor, e a de agora é a última', () => {
     const { bars, title } = goalWeekBars(goals());
     expect(title).toBe('Suas 2 últimas semanas');
-    expect(bars.map((b) => [b.label, Math.round(b.pct)])).toEqual([['14/12', 100], ['Agora', 12]]);
+    expect(bars.map((b) => [b.label, Math.round(b.pct)])).toEqual([
+      ['14/12', 100],
+      ['Agora', 12],
+    ]);
   });
 });

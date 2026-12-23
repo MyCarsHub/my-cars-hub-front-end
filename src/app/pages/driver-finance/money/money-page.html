@@ -1,7 +1,7 @@
 <app-default-page-layout [title]="copy().title" [description]="copy().lead">
-  @if (!ledger.firstUse()) {
-    <!-- On the phone the dock's + does this. -->
-    <button pageActions type="button" appButton appDockCreate data-action="new" (click)="add()">
+  @if (!ledger.firstUse() && !dock.visible()) {
+    <!-- With the dock on screen, its + does this. -->
+    <button pageActions type="button" appButton data-action="new" (click)="add()">
       <app-icon name="plus" [size]="20" /> Lançar
     </button>
   }
@@ -11,7 +11,12 @@
 
     @if (ledger.firstUse()) {
       <div dataListState="empty" [text]="copy().empty" data-state="empty">
-        <button type="button" appButton appDockCreate data-action="first" (click)="add()">
+        <button
+          type="button"
+          [appButton]="dock.visible() ? 'neutral' : 'primary'"
+          data-action="first"
+          (click)="add()"
+        >
           {{ copy().first }}
         </button>
       </div>
@@ -26,23 +31,44 @@
         [filtersActive]="ledger.filtered()"
         (clearFilters)="ledger.clear()"
       >
-        <select #period listPeriod aria-label="Período" data-period (change)="setPeriod(period.value)">
+        <select
+          #period
+          listPeriod
+          aria-label="Período"
+          data-period
+          (change)="setPeriod(period.value)"
+        >
           @for (p of periods; track p.value) {
-            <option [value]="p.value" [selected]="p.value === ledger.period()">{{ p.label }}</option>
+            <option [value]="p.value" [selected]="p.value === ledger.period()">
+              {{ p.label }}
+            </option>
           }
         </select>
-        <label listFilters>{{ copy().group }} <select #group listFilterSelect data-group (change)="ledger.setTab(group.value)">
-          @for (o of options(); track o.value) {
-            <option [value]="o.value" [selected]="o.value === ledger.tab()">{{ o.label }}</option>
-          }
-        </select></label>
-        <label listFilters>Ordenar por <select #order listFilterSelect="sort" data-order (change)="setOrder(order.value)">
-          @for (o of orders; track o.value) {
-            <option [value]="o.value" [selected]="o.value === ledger.order()">{{ o.label }}</option>
-          }
-        </select></label>
+        <label listFilters
+          >{{ copy().group }}
+          <select #group listFilterSelect data-group (change)="ledger.setTab(group.value)">
+            @for (o of options(); track o.value) {
+              <option [value]="o.value" [selected]="o.value === ledger.tab()">{{ o.label }}</option>
+            }
+          </select></label
+        >
+        <label listFilters
+          >Ordenar por
+          <select #order listFilterSelect="sort" data-order (change)="setOrder(order.value)">
+            @for (o of orders; track o.value) {
+              <option [value]="o.value" [selected]="o.value === ledger.order()">
+                {{ o.label }}
+              </option>
+            }
+          </select></label
+        >
         @if (ledger.state() !== 'error') {
-          <app-list-kpis listSummary [ariaLabel]="copy().summary" [cards]="kpis()" [loading]="ledger.loading()" />
+          <app-list-kpis
+            listSummary
+            [ariaLabel]="copy().summary"
+            [cards]="kpis()"
+            [loading]="ledger.loading()"
+          />
         }
       </app-list-toolbar>
 
@@ -57,7 +83,14 @@
         />
       }
 
-      <div class="grid items-start gap-stack" [class]="ledger.state() === 'error' ? '' : 'lg:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_23.75rem]'">
+      <div
+        class="grid items-start gap-stack"
+        [class]="
+          ledger.state() === 'error'
+            ? ''
+            : 'lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_23.75rem]'
+        "
+      >
         <app-money-records
           [type]="type()"
           [today]="ledger.today()"
@@ -78,20 +111,46 @@
         @if (ledger.state() === 'ready') {
           <div class="grid min-w-0 items-start gap-stack md:grid-cols-2 lg:grid-cols-1" data-side>
             @if (!ledger.dash()) {
-              <app-load-failed message="Não foi possível carregar os números deste período." [canGoBack]="false" (retry)="ledger.load()" />
+              <div class="grid justify-items-start gap-3" data-numbers-failed>
+                <app-alert-banner
+                  class="w-full"
+                  variant="error"
+                  message="Não foi possível carregar os números deste período."
+                />
+                <button type="button" appButton="neutral" (click)="ledger.load()">
+                  Tentar de novo
+                </button>
+              </div>
             }
             @if (bars(); as b) {
-              <app-money-bars [heading]="b.heading" [subtitle]="b.subtitle" [bars]="b.rows" [note]="b.note" [tone]="type() === 'INCOME' ? 'in' : 'out'" />
+              <app-money-bars
+                [heading]="b.heading"
+                [subtitle]="b.subtitle"
+                [bars]="b.rows"
+                [note]="b.note"
+                [tone]="type() === 'INCOME' ? 'in' : 'out'"
+              />
             }
             @if (split(); as s) {
-              <app-ring-legend-card class="block" [title]="s.title" [subtitle]="s.note" [slices]="s.slices" valueFormat="brl-cents" layout="bar" data-split />
+              <app-ring-legend-card
+                class="block"
+                [title]="s.title"
+                [subtitle]="s.note"
+                [slices]="s.slices"
+                valueFormat="brl-cents"
+                layout="bar"
+                data-split
+              />
             }
             @if (rates(); as rows) {
               <div class="min-w-0 space-y-stack">
                 <app-list-group [heading]="ledger.words().group" [flushTop]="true">
-                  <dl appKvList data-rates>
+                  <dl appKvList dense data-rates>
                     @for (row of rows; track row.label) {
-                      <div><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div>
+                      <div>
+                        <dt>{{ row.label }}</dt>
+                        <dd>{{ row.value }}</dd>
+                      </div>
                     }
                   </dl>
                 </app-list-group>
@@ -99,7 +158,9 @@
                   <app-list-group [heading]="r.heading" [flushTop]="true">
                     <a appListRow [routerLink]="r.link" data-rent>
                       <app-icon name="key" [size]="24" class="shrink-0" />
-                      <span class="t"><b>Próxima cobrança</b><small>{{ r.text }}</small></span>
+                      <span class="t"
+                        ><b>Próxima cobrança</b><small>{{ r.text }}</small></span
+                      >
                       <span class="v">{{ r.value }}</span>
                       <app-list-chevron />
                     </a>
@@ -114,4 +175,8 @@
   </div>
 </app-default-page-layout>
 
-<app-ledger-entry-sheet [lastOdometer]="lastOdometer()" (saved)="ledger.refresh()" (removed)="ledger.refresh()" />
+<app-ledger-entry-sheet
+  [lastOdometer]="lastOdometer()"
+  (saved)="ledger.refresh()"
+  (removed)="ledger.refresh()"
+/>

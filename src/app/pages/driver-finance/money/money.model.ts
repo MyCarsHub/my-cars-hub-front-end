@@ -69,7 +69,10 @@ export const nameOf = (item: LedgerItem): string =>
   item.type === 'INCOME' ? appLabel(item.app) : expenseLabel(item.category);
 
 const plain = (text: string): string =>
-  text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+  text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
 
 /** By name, by note or by day, written as the list writes it or as "19/12". */
 export function matches(item: LedgerItem, query: string, today: string): boolean {
@@ -98,7 +101,8 @@ export function rideLine(item: LedgerItem): string | null {
     item.hours ? `${decimal(item.hours, 2)} h` : '',
     item.km ? `${integer(item.km)} km` : '',
   ].filter(Boolean);
-  return parts.join(', ') || item.notes;
+  // A narrow phone breaks the line at a comma, never between a number and its unit.
+  return parts.map((part) => part.replaceAll(' ', '\u00a0')).join(', ') || item.notes;
 }
 
 const known = (cents: number | null | undefined): number | null =>
@@ -181,13 +185,23 @@ export function costKpis(
   const span = dash?.expenseStats.odometerSpanKm;
   const result: ListKpi =
     left !== null && left < 0
-      ? { key: 'left', label: `Resultado ${place}`, icon: 'trend', value: left, detail: 'Saiu mais do que entrou' }
+      ? {
+          key: 'left',
+          label: `Resultado ${place}`,
+          icon: 'trend',
+          value: left,
+          detail: 'Saiu mais do que entrou',
+        }
       : {
           key: 'left',
           label: `Sobrou ${place}`,
           icon: 'trend',
           value: left,
-          detail: !dash ? null : dash.breakdown.rentAccruedCents > 0 ? 'Já sem o aluguel' : 'Já sem os custos',
+          detail: !dash
+            ? null
+            : dash.breakdown.rentAccruedCents > 0
+              ? 'Já sem o aluguel'
+              : 'Já sem os custos',
         };
   return [
     {
@@ -245,17 +259,21 @@ function bars(rows: readonly { label: string; cents: number }[], total: number):
 export function appBars(dash: DriverDashboardData): MoneyBar[] {
   return bars(
     dash.incomeByApp.map((a) => ({
-      label: a.rides ? `${appLabel(a.app)}, ${plural(a.rides, 'corrida', 'corridas')}` : appLabel(a.app),
+      label: a.rides
+        ? `${appLabel(a.app)}, ${plural(a.rides, 'corrida', 'corridas')}`
+        : appLabel(a.app),
       cents: a.totalCents,
     })),
     dash.totals.incomeCents,
   );
 }
 
-/** "99 paga mais: R$ 20,00 por corrida.", when there is more than one app to compare. */
+/** "A 99 paga mais: R$ 20,00 por corrida.", when there is more than one app to compare. */
 export function bestApp(dash: DriverDashboardData): string | null {
   const paid = dash.incomeByApp.filter((a) => a.app && a.rides > 0 && a.avgPerRideCents !== null);
-  return paid.length > 1 ? `${bestAppLine(dash)}.` : null;
+  const line = bestAppLine(dash);
+  if (paid.length < 2 || !line) return null;
+  return `${line.startsWith('Outro') ? '' : 'A '}${line}.`;
 }
 
 export function costBars(dash: DriverDashboardData): MoneyBar[] {
@@ -276,7 +294,9 @@ export function efficiencyRows(dash: DriverDashboardData): { label: string; valu
   ];
 }
 
-export function costSplit(dash: DriverDashboardData): { title: string; note: string; slices: RingSlice[] } | null {
+export function costSplit(
+  dash: DriverDashboardData,
+): { title: string; note: string; slices: RingSlice[] } | null {
   const { incomeCents, leftCents } = dash.breakdown;
   if (!(incomeCents > 0)) return null;
   return {

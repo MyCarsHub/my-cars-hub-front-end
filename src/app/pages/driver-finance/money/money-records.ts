@@ -44,7 +44,14 @@ import { iconOf, nameOf, rideLine } from './money.model';
       (retry)="retry.emit()"
       (clearFilters)="clearFilters.emit()"
     >
-      <ng-template dataListLeading let-row><app-icon [name]="icon(row)" [size]="24" /></ng-template>
+      <ng-template dataListLeading let-row>
+        <span
+          aria-hidden="true"
+          class="grid size-12 place-items-center rounded-full bg-surface-strong text-fg"
+        >
+          <app-icon [name]="icon(row)" [size]="24" />
+        </span>
+      </ng-template>
       <ng-template dataListCell="name" let-row let-card="card">
         {{ name(asItem(row)) }}
         @if (card && under(asItem(row)); as text) {
@@ -55,7 +62,12 @@ import { iconOf, nameOf, rideLine } from './money.model';
         <button type="button" dataListMenuItem data-row-edit (click)="edit.emit(asItem(row))">
           <app-icon name="edit" [size]="24" /> Editar
         </button>
-        <button type="button" dataListMenuItem="danger" data-row-remove (click)="remove.emit(asItem(row))">
+        <button
+          type="button"
+          dataListMenuItem="danger"
+          data-row-remove
+          (click)="remove.emit(asItem(row))"
+        >
           <app-icon name="trash" [size]="24" /> Excluir
         </button>
       </ng-template>

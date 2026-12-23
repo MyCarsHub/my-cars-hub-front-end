@@ -11,7 +11,14 @@ import {
   parsePtBrMoneyCents,
   parsePtBrNumber,
 } from '../../utils/ptbr-number';
-import { EXPENSE_CATEGORIES, FOOD_CATEGORY, addDays, brl, ddmm, integer } from './driver-finance.calc';
+import {
+  EXPENSE_CATEGORIES,
+  FOOD_CATEGORY,
+  addDays,
+  brl,
+  ddmm,
+  integer,
+} from './driver-finance.calc';
 import { DriverFinanceClock } from './driver-finance.clock';
 import { DriverFinanceSource } from './driver-finance.source';
 import { LedgerItem, LedgerItemRequest, LedgerType, RideApp } from './driver-finance.types';
@@ -61,8 +68,7 @@ export function odometerHint(last: number | null): string {
 }
 
 export type LedgerEntryDone =
-  | { kind: 'saved'; item: LedgerItem; created: boolean }
-  | { kind: 'removed'; id: string };
+  { kind: 'saved'; item: LedgerItem; created: boolean } | { kind: 'removed'; id: string };
 
 /**
  * What is typed in the launch popup, its limits and its writes: one form for the two looks
@@ -157,9 +163,10 @@ export class LedgerEntryState {
       this.app.set(item.app);
       this.details.set({
         rides: item.rides !== null ? String(item.rides) : '',
-        hours: item.hours !== null
-          ? formatPtBrNumber(Math.round(item.hours * 100), 2, { trailingZeros: false })
-          : '',
+        hours:
+          item.hours !== null
+            ? formatPtBrNumber(Math.round(item.hours * 100), 2, { trailingZeros: false })
+            : '',
         km: item.km !== null ? String(item.km) : '',
       });
       this.notes.set(item.notes ?? '');
@@ -206,7 +213,11 @@ export class LedgerEntryState {
     }
     const details = this.type() === 'INCOME' ? this.validateDetails() : null;
     if (details === undefined) return;
-    if (this.type() === 'EXPENSE' && this.odometer() !== '' && Number(this.odometer()) > MAX_ODOMETER_KM) {
+    if (
+      this.type() === 'EXPENSE' &&
+      this.odometer() !== '' &&
+      Number(this.odometer()) > MAX_ODOMETER_KM
+    ) {
       this.odometerError.set(`No máximo ${integer(MAX_ODOMETER_KM)} km.`);
       this.focus('ledger-odometer');
       return;
@@ -263,7 +274,8 @@ export class LedgerEntryState {
   }
 
   /** Rides, hours and km against the server's ceilings; `undefined` = an error is on screen. */
-  private validateDetails(): { rides: number | null; hours: number | null; km: number | null } | undefined {
+  private validateDetails():
+    { rides: number | null; hours: number | null; km: number | null } | undefined {
     const d = this.details();
     const errors: Record<DetailField, string | null> = { rides: null, hours: null, km: null };
     // Zero is a value ("0 corridas"), not "empty": only an empty field becomes null.

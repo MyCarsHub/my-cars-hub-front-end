@@ -12,13 +12,13 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
+import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { RingLegendCard } from '../../../components/charts/ring-legend-card/ring-legend-card';
 import { Button } from '../../../components/core/button/button';
-import { DockCreate, offerDockAction } from '../../../components/core/dock/dock.store';
+import { DockStore, offerDockAction } from '../../../components/core/dock/dock.store';
 import { Icon } from '../../../components/core/icon/icon';
 import { KvList } from '../../../components/core/kv-list/kv-list';
 import { ListChevron, ListGroup, ListRow } from '../../../components/core/list-group/list-group';
-import { LoadFailed } from '../../../components/core/load-failed/load-failed';
 import { FilterChipGroup } from '../../../components/filter-chip-group/filter-chip-group';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
 import { DataListState } from '../../../components/lists/data-list/data-list-state';
@@ -108,7 +108,6 @@ const COPY: Record<LedgerType, MoneyCopy> = {
     Button,
     DataListState,
     DefaultPageLayout,
-    DockCreate,
     FilterChipGroup,
     Icon,
     KvList,
@@ -122,7 +121,7 @@ const COPY: Record<LedgerType, MoneyCopy> = {
     ListRow,
     ListSummary,
     ListToolbar,
-    LoadFailed,
+    AlertBanner,
     MoneyBars,
     MoneyNav,
     MoneyRecords,
@@ -137,6 +136,7 @@ export class MoneyPage implements OnInit {
 
   private readonly source = inject(DriverFinanceSource);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly dock = inject(DockStore);
   protected readonly ledger = new LedgerPeriod(this.type);
   protected readonly sheet = viewChild.required(LedgerEntrySheet);
 
@@ -154,7 +154,11 @@ export class MoneyPage implements OnInit {
     const income = this.type() === 'INCOME';
     const usual: string[] = income
       ? RIDE_APPS.filter((a) => a !== 'OUTRO')
-      : [...EXPENSE_CATEGORIES.filter((c) => c !== 'OTHER_EXPENSE'), FOOD_CATEGORY, 'OTHER_EXPENSE'];
+      : [
+          ...EXPENSE_CATEGORIES.filter((c) => c !== 'OTHER_EXPENSE'),
+          FOOD_CATEGORY,
+          'OTHER_EXPENSE',
+        ];
     const others = [...new Set(this.ledger.items().map(groupOf))].filter((g) => !usual.includes(g));
     const labelOf = (value: string) => {
       if (!income) return expenseLabel(value);
@@ -167,7 +171,9 @@ export class MoneyPage implements OnInit {
       ...[...usual, ...others].map((value) => ({ value, label: labelOf(value) })),
     ];
   });
-  protected readonly tabs = computed(() => this.ledger.tabs(this.options()));
+  protected readonly tabs = computed(() =>
+    this.ledger.tabs([{ value: ALL, label: 'Todos' }, ...this.options().slice(1)]),
+  );
 
   protected readonly kpis = computed(() => {
     const { over } = this.ledger.words();
@@ -183,7 +189,12 @@ export class MoneyPage implements OnInit {
     if (!dash) return null;
     const { over } = this.ledger.words();
     return this.type() === 'INCOME'
-      ? { heading: 'Quanto cada app rendeu', subtitle: over, rows: appBars(dash), note: bestApp(dash) }
+      ? {
+          heading: 'Quanto cada app rendeu',
+          subtitle: over,
+          rows: appBars(dash),
+          note: bestApp(dash),
+        }
       : {
           heading: 'Para onde foi o dinheiro',
           subtitle: unbrokenMoney(
@@ -207,7 +218,11 @@ export class MoneyPage implements OnInit {
   );
 
   constructor() {
-    offerDockAction('Lançar', () => this.ready(), () => this.add());
+    offerDockAction(
+      'Lançar',
+      () => this.ready(),
+      () => this.add(),
+    );
   }
 
   ngOnInit(): void {
