@@ -216,6 +216,7 @@ describe('paridade nav x guard de rota', () => {
     expect(group('Financeiro')).toEqual([
       'Gastos',
       'Ajustes',
+      'Notas do aluguel',
       'Relatórios',
       'Financiamentos',
       'Seguros',

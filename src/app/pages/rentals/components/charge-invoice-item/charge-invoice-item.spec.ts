@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { afterEach, describe, expect, it } from 'vitest';
 
+import { markFeaturesChanged } from '../../../../services/features-session';
 import type { RentalChargeDto } from '../../../../types/rental.types';
-import { chargeInvoiceLabel } from './charge-invoice-item';
+import { ChargeInvoiceItem, chargeInvoiceLabel } from './charge-invoice-item';
 
 const charge = (extra: Partial<RentalChargeDto> = {}): RentalChargeDto => ({
   id: 'c1', kind: 'RENTAL_PERIOD', amount: 68000, status: 'PENDING', provider: 'ASAAS',
@@ -31,5 +34,36 @@ describe('nota no menu da cobrança do aluguel', () => {
     ['não tem data', { dueDate: null }],
   ])('sem item quando %s', (_why, extra) => {
     expect(chargeInvoiceLabel(charge(extra), TODAY)).toBeNull();
+  });
+
+  describe('no menu', () => {
+    afterEach(() => sessionStorage.clear());
+
+    function link(features: string[], role = 'OWNER'): HTMLAnchorElement | null {
+      const part = (v: object) => btoa(JSON.stringify(v));
+      sessionStorage.setItem('token', `${part({ alg: 'none' })}.${part({ role })}.x`);
+      sessionStorage.setItem('features', JSON.stringify(features));
+      markFeaturesChanged();
+      TestBed.configureTestingModule({ providers: [provideRouter([])] });
+      const fixture = TestBed.createComponent(ChargeInvoiceItem);
+      const invoice = { status: 'ISSUED' as const, noteNumber: '14', issuedOn: '2027-01-12' };
+      fixture.componentRef.setInput('charge', charge({ invoice }));
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelector('a');
+    }
+
+    it('com as duas chaves, leva à nota da cobrança', () => {
+      const a = link(['RENTAL_INVOICES', 'NEW_INTERFACE']);
+      expect(a?.textContent).toContain('Ver nota 14');
+      expect(a?.getAttribute('href')).toBe('/notas-do-aluguel?nota=c1');
+    });
+
+    it('sem uma das chaves, ou para o motorista, não existe', () => {
+      expect(link(['RENTAL_INVOICES'])).toBeNull();
+      TestBed.resetTestingModule();
+      expect(link(['NEW_INTERFACE'])).toBeNull();
+      TestBed.resetTestingModule();
+      expect(link(['RENTAL_INVOICES', 'NEW_INTERFACE'], 'DRIVER')).toBeNull();
+    });
   });
 });

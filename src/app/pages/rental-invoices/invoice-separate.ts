@@ -21,7 +21,7 @@ import type { NoteStep } from './invoice-note';
     <p class="mt-1 text-sm text-fg-muted text-pretty">
       Caução, atraso e multa de trânsito não entram no valor a emitir.
     </p>
-    <ul class="mt-2.5 grid gap-x-6 gap-y-1" [class.lg:grid-cols-3]="!narrow()">
+    <ul class="mt-2.5 grid gap-x-6 gap-y-1" [class.xl:grid-cols-3]="!narrow()">
       @for (item of items(); track key(item)) {
         @let kind = kindOf(item);
         <li>

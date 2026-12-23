@@ -3,7 +3,7 @@
   description="As cobranças de cada mês, com os dados da nota"
 >
   @if (dock.head() === 'place') {
-    <p pageSubtitle class="mt-1 max-w-70 text-base text-fg-muted">
+    <p pageSubtitle class="mt-1 max-w-70 text-base sm:max-w-none text-fg-muted">
       As cobranças de cada mês, com os dados da nota
     </p>
   }
@@ -65,7 +65,7 @@
           data-testid="invoices-info"
         >
           <div class="flex min-w-0 flex-1 items-start gap-3.5">
-            <app-icon class="mt-0.5 shrink-0 text-fg-body" name="info" [size]="24" />
+            <app-icon class="mt-0.5 shrink-0 text-fg-subtle" name="info" [size]="24" />
             <div class="min-w-0">
               <h2 class="text-base font-semibold text-fg">A nota sai no site do governo</h2>
               <p class="mt-1 text-sm text-fg-muted text-pretty">
@@ -89,10 +89,11 @@
       }
     }
 
-    <div class="grid gap-6" [class.grid-cols-[minmax(0,1fr)_26.25rem]]="beside()">
+    <div class="grid gap-6" [class]="beside() ? 'grid-cols-[minmax(0,1fr)_26.25rem]' : ''">
       <div class="min-w-0 space-y-stack max-sm:space-y-4">
         @if (view() === 'list') {
           <app-filter-chip-group
+            class="block"
             ariaLabel="Filtrar por situação da nota"
             [options]="tabs()"
             [value]="tab()"
@@ -184,7 +185,7 @@
                   </button>
                   @if (!card) {
                     <span class="mt-0.5 block text-sm font-normal text-fg-subtle tabular-nums">{{
-                      beside() ? r.vehicle.plate : period(r)
+                      tight() ? r.vehicle.plate : period(r)
                     }}</span>
                   }
                 </ng-template>

@@ -101,7 +101,9 @@ interface OpenNote {
 }
 
 /** Abaixo disto a lista ao lado da nota não teria largura para as colunas. */
-const BESIDE = '(min-width: 80rem)';
+const BESIDE = '(min-width: 84rem)';
+/** Com a tabela na tela e sem largura para a coluna do carro. */
+const NARROW_TABLE = '(min-width: 64rem) and (max-width: 79.99rem)';
 const UNDO_TOAST_MS = 8000;
 
 /**
@@ -149,6 +151,7 @@ export class RentalInvoices implements OnInit {
   protected readonly dock = inject(DockStore);
   private readonly enabled = injectRentalInvoicesEnabled();
   private readonly wide = mediaQuerySignal(BESIDE);
+  private readonly narrow = mediaQuerySignal(NARROW_TABLE);
 
   private readonly today = todayInBusinessTz();
   protected readonly emissorUrl = EMISSOR_NACIONAL_URL;
@@ -206,6 +209,7 @@ export class RentalInvoices implements OnInit {
     () => this.view() === 'list' || (this.view() === 'empty' && this.separate().length > 0),
   );
   protected readonly beside = computed(() => this.wide() && this.note() !== null);
+  protected readonly tight = computed(() => this.beside() || this.narrow());
   protected readonly resolved = computed(() => {
     const s = this.page()?.summary;
     if (!s || s.total === 0 || s.toIssue > 0) return null;
@@ -231,9 +235,9 @@ export class RentalInvoices implements OnInit {
     return item ? undoCopy(item) : { title: '', message: '' };
   });
 
-  /** Com a nota ao lado a tabela perde a coluna do carro e o apoio de cada linha. */
+  /** Tabela estreita (nota ao lado, ou janela pequena): sai a coluna do carro, e a placa vai sob o nome. */
   protected readonly columns = computed<readonly DataListColumn<RentalInvoiceItem>[]>(() => {
-    const compact = this.beside();
+    const compact = this.tight();
     const all: (DataListColumn<RentalInvoiceItem> | null)[] = [
       { key: 'driver', header: 'Motorista', value: (r) => r.driver.name, primary: true },
       compact
@@ -524,7 +528,7 @@ export class RentalInvoices implements OnInit {
   }
 
   protected nameOf(r: RentalInvoiceItem, card: boolean): string {
-    return card || this.beside() ? shortName(r.driver.name) : (r.driver.name ?? NO_DRIVER);
+    return card || this.tight() ? shortName(r.driver.name) : (r.driver.name ?? NO_DRIVER);
   }
 
   protected moment(r: RentalInvoiceItem): { main: string; detail: string | null } {
@@ -535,7 +539,8 @@ export class RentalInvoices implements OnInit {
   /** Embaixo do nome, na linha do celular: a nota ou a data, e o que houve com a cobrança. */
   protected cardLine(r: RentalInvoiceItem): string {
     const said = markLine(r) ?? chargeMoment(r, this.today).main;
-    const state = chargeStateLine(r);
+    // Sem carro, a linha de cima já diz que a cobrança foi excluída.
+    const state = r.vehicle.name ? chargeStateLine(r) : null;
     return state ? `${said}. ${state}` : said;
   }
 

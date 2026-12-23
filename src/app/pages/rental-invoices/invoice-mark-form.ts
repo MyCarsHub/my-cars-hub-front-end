@@ -44,6 +44,7 @@ export interface MarkValue {
       <app-date-field
         label="Data de emissão"
         testId="invoice-date"
+        [required]="false"
         [max]="today"
         [value]="issuedOn()"
         (valueChange)="onDate($event)"

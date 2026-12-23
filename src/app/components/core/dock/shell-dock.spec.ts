@@ -224,6 +224,7 @@ describe('ShellDock', () => {
     expect(group('Financeiro')).toEqual([
       '/gastos',
       '/ajustes',
+      '/notas-do-aluguel',
       '/relatorios',
       '/financiamentos',
       '/seguros',

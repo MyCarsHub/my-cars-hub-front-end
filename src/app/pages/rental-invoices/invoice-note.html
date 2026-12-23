@@ -65,7 +65,12 @@
 
 <ng-template #tools>
   @if (step() === 'note' && manages() && current(); as item) {
-    <app-actions-menu [label]="'Mais ações da nota'" [heading]="title()" [subtitle]="subtitle()">
+    <app-actions-menu
+      [class]="beside() ? 'inline-flex rounded-full bg-surface-strong' : '-mt-1.5'"
+      label="Mais ações da nota"
+      [heading]="title()"
+      [subtitle]="subtitle()"
+    >
       @if (!item.mark) {
         <button type="button" dataListMenuItem (click)="go('mark')">
           <app-icon name="check" [size]="24" /> Marcar como emitida

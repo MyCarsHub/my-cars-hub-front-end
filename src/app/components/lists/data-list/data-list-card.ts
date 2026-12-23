@@ -89,7 +89,7 @@ import type { DataListRowView } from './data-list-column';
           <ng-container [ngTemplateOutlet]="kebab" />
         </div>
       } @else if (chevron()) {
-        <span class="-mr-1 shrink-0 text-fg-subtle"><app-icon name="chevron-right" [size]="20" /></span>
+        <span class="-mr-1 mt-0.5 shrink-0 text-fg-subtle"><app-icon name="chevron-right" [size]="20" /></span>
       }
     } @else {
       <div class="flex items-start justify-between gap-2 min-w-0">

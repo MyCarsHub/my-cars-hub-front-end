@@ -254,9 +254,8 @@ function runningLine(cells: readonly DataListCellView[]): readonly DataListCellV
                 >
                   @for (c of r.cells; track c.column.key) {
                     <td
-                      class="text-fg-body align-middle next:first:pl-5 group-aria-[current=true]:bg-fg/[0.06]
-                             group-aria-[current=true]:first:rounded-l-2xl"
-                      [class]="cellClass()"
+                      class="text-fg-body align-middle next:first:pl-5"
+                      [class]="cellClass() + lit(r.id)"
                       [class.hidden]="dropped(c.column)"
                       [class.px-4]="!tight()"
                       [class.py-3]="!dense()"
@@ -273,8 +272,7 @@ function runningLine(cells: readonly DataListCellView[]): readonly DataListCellV
                     </td>
                   }
                   @if (actions(); as menu) {
-                    <td class="px-2 py-1 text-right align-middle group-aria-[current=true]:bg-fg/[0.06]
-                               group-aria-[current=true]:rounded-r-2xl" [class]="cellClass()">
+                    <td class="px-2 py-1 text-right align-middle" [class]="cellClass() + lit(r.id)">
                       @if (r.hasActions) {
                         <app-actions-menu
                           [label]="r.actionsLabel"
@@ -474,6 +472,10 @@ export class DataList<T = unknown> {
     if (this.next()) return this.rowTarget() ? `${NEXT_CARD} active:opacity-70` : NEXT_CARD;
     return this.rowTarget() ? `${CARD_BOX} ${CARD_PRESS}` : CARD_BOX;
   });
+
+  protected lit(id: string | number): string {
+    return this.selected(id) ? ' bg-fg/6 first:rounded-l-2xl last:rounded-r-2xl' : '';
+  }
 
   protected selected(id: string | number): boolean {
     return this.next() && this.selectedId() !== null && this.selectedId() === id;

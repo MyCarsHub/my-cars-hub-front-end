@@ -5,6 +5,8 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
+import { stubMedia } from '../../components/core/bottom-sheet/sheet.testing';
 import { NotificationService } from '../../services/notification.service';
 import { markFeaturesChanged } from '../../services/features-session';
 import { provideUiNextOn } from '../../services/ui-next.testing';
@@ -129,6 +131,19 @@ describe('Notas do aluguel', () => {
       expect(q('[data-kpi="amount"]')?.textContent).toContain('9.999');
       expect(q('[data-kpi="missing"]')?.textContent).toContain('Débora, sem endereço');
       expect(id('invoices-footer')?.textContent).toContain('3 cobranças em janeiro');
+    });
+
+    it('a falha é da tela: o aviso geral do app não entra por cima', () => {
+      setup();
+      const request = list();
+      expect(request.request.context.get(OWNED_HTTP_ERRORS)).toBe(true);
+      request.flush('x', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+      expect(id('invoices-error')?.textContent).toContain('Não foi possível carregar as notas');
+      expect(TestBed.inject(NotificationService).notifications()).toEqual([]);
+      click(id('invoices-error')?.querySelector('button'));
+      answer(month());
+      expect(id('invoices-list')).toBeTruthy();
     });
 
     it('as separadas ficam à parte, com aviso, e só na aba Todas', () => {
@@ -444,6 +459,24 @@ describe('Notas do aluguel', () => {
       expect(id('invoice-done')).toBeTruthy();
       click(id('invoice-next'));
       expect(issue('c2')).toBeTruthy();
+    });
+
+    it('no computador a nota fica ao lado da lista, e a marcada não volta sozinha para os dados', () => {
+      stubMedia('min-width: 84rem', 'min-width: 80rem', 'min-width: 64rem');
+      toMark();
+      expect(host.querySelector('app-bottom-sheet')).toBeNull();
+      expect(host.querySelector('[data-row][aria-current="true"]')?.textContent).toContain('Carlos');
+      type('invoice-number', '17');
+      click(id('invoice-save'));
+      const issued = { ...CARLOS, status: 'ISSUED' as const, mark: mark('17') };
+      post().flush({ month: '2027-01', item: issued, summary: month().summary, next: null });
+      fixture.detectChanges();
+      list().flush(month({ items: [issued, DEBORA, BEATRIZ] }));
+      fixture.detectChanges();
+      settle();
+      http.expectNone((r) => r.url.includes('issue-data'));
+      expect(id('invoice-done')?.textContent).toContain('Nota 17 anotada');
+      expect(id('invoices-info')).toBeNull();
     });
 
     it('409 número já usado: no campo, com o que o servidor disse, e os campos ficam', () => {
