@@ -20,7 +20,7 @@ import {
 import { UiNext } from '../../../services/ui-next.service';
 import { focusableIn, trapTab } from '../overlay/focus-trap';
 import { LiveSheet } from './live-sheet';
-import { SHEET_NEXT, SHEET_TODAY, SheetSize } from './sheet-look';
+import { SHEET_NEXT, SHEET_TODAY, SheetLook, SheetShape, SheetSize } from './sheet-look';
 import { SheetStack } from './sheet-stack.service';
 import {
   BOTTOM_SHEET_LEAVE_MS,
@@ -159,6 +159,8 @@ export class BottomSheet implements OnInit, OnDestroy {
   readonly labelledBy = input<string | null>(null);
   /** `alertdialog`: interrompe e espera uma resposta (o confirmar). */
   readonly dialogRole = input<'dialog' | 'alertdialog'>('dialog');
+  /** Só no visual novo: no de hoje toda forma é a folha. */
+  readonly shape = input<SheetShape>('sheet');
   /**
    * Quem usa pode recusar o fechamento. Se a folha ainda existir depois de `closed`, ela volta, em
    * vez de ficar invisível e por cima da página. Só no visual novo.
@@ -185,7 +187,9 @@ export class BottomSheet implements OnInit, OnDestroy {
   private readonly stack = inject(SheetStack);
   /** Vale para a vida toda desta folha: a chave não troca o visual de um popup aberto. */
   protected readonly next = untracked(inject(UiNext).on);
-  protected readonly look = this.next ? SHEET_NEXT : SHEET_TODAY;
+  protected get look(): SheetLook {
+    return this.next ? SHEET_NEXT[this.shape()] : SHEET_TODAY;
+  }
   private opener: HTMLElement | null = null;
   private leaveTimer: ReturnType<typeof setTimeout> | null = null;
   private observer: ResizeObserver | null = null;
@@ -266,6 +270,7 @@ export class BottomSheet implements OnInit, OnDestroy {
         veil: this.veil().nativeElement,
         panel: this.panel().nativeElement,
         body: this.body().nativeElement,
+        alert: this.shape() === 'alert',
         busy: () => this.busy(),
         close: (velocity) => this.close(false, velocity),
       },
@@ -274,6 +279,7 @@ export class BottomSheet implements OnInit, OnDestroy {
   }
 
   private left(): void {
+    if (this.comesBack()) this.live?.returnFocus();
     this.closed.emit();
     if (!this.comesBack()) return;
     // Só roda se a folha sobreviver a esta renderização: ninguém a fechou de verdade.

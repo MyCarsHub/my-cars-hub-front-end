@@ -1,9 +1,10 @@
-import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   ElementRef,
+  PLATFORM_ID,
   computed,
   effect,
   inject,
@@ -51,6 +52,7 @@ export class DetailDialog {
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private readonly scrollLock = inject(ScrollLock);
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   /** No visual novo o foco, o Esc, a trava e o movimento são da folha: nada abaixo roda. */
   protected readonly next = inject(UiNext).on;
 
@@ -122,7 +124,9 @@ export class DetailDialog {
       return;
     }
     const panel = this.panelRef()?.nativeElement;
-    if (event.key === 'Tab' && panel) trapTab(event, panel, focusableIn(panel));
+    if (event.key === 'Tab' && panel) {
+      trapTab(event, panel, focusableIn(panel), { preventScroll: true });
+    }
   }
 
   private setup(panel: HTMLElement): void {
@@ -130,7 +134,7 @@ export class DetailDialog {
       const active = this.document.activeElement;
       this.previouslyFocused = active instanceof HTMLElement ? active : null;
     }
-    this.unlockScroll ??= this.scrollLock.hold();
+    if (this.isBrowser) this.unlockScroll ??= this.scrollLock.hold();
     // Foco no container (não no botão de fechar) para o leitor de tela anunciar
     // título + corpo antes de qualquer controle.
     panel.focus({ preventScroll: true });

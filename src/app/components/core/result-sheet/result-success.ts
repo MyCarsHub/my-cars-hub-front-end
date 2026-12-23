@@ -1,0 +1,164 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  booleanAttribute,
+  computed,
+  input,
+  output,
+} from '@angular/core';
+
+import { CarImage } from '../../vehicles/car-image/car-image';
+import { Icon } from '../icon/icon';
+import type { IconName } from '../icon/icon-set';
+
+/** Uma linha de "o que acontece agora". */
+export interface ResultStep {
+  readonly icon: IconName;
+  readonly title: string;
+  readonly detail?: string;
+}
+
+/** Verde é dinheiro que entrou ou saiu; o resto é azul. */
+export type ResultTone = 'blue' | 'green';
+
+const TONE: Record<ResultTone, { top: string; badge: string; close: string }> = {
+  blue: {
+    top: 'bg-brand-blue text-on-brand-blue',
+    badge: 'bg-black text-white border-brand-blue',
+    close: 'before:bg-white/50',
+  },
+  // Branco neste verde passa dos 3:1 do texto GRANDE: aqui em cima só vai o título.
+  green: {
+    top: 'bg-emerald-600 text-white',
+    badge: 'bg-white text-emerald-600 border-emerald-600',
+    close: 'before:bg-white/22',
+  },
+};
+
+/**
+ * Deu certo, como nas pranchas `LuxoMultaPaga` (celular) e `LuxoCriadoTab`/`Desk`: a cor em cima e,
+ * embaixo, um cartão BRANCO nos dois temas com o que acontece agora. Por dentro do cartão os tokens
+ * de texto valem os do claro, então o conteúdo de quem usa (`ng-content`) também lê bem.
+ */
+@Component({
+  selector: 'app-result-success',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [CarImage, Icon],
+  host: { class: 'flex flex-col' },
+  template: `
+    <header
+      [class]="look().top"
+      class="relative px-6 pt-[calc(max(0.75rem,env(safe-area-inset-top))+3.5rem)] pb-15 touch-none md:min-h-82 md:touch-auto md:overflow-hidden md:p-9"
+      data-sheet-handle
+    >
+      <button
+        type="button"
+        aria-label="Fechar"
+        data-testid="bottom-sheet-close"
+        (click)="dismissed.emit()"
+        [class]="look().close"
+        class="press absolute top-[max(0.75rem,env(safe-area-inset-top))] left-3 z-10 grid size-11 place-items-center rounded-full
+               before:absolute before:inset-1 before:-z-10 before:rounded-full
+               focus:outline-none focus-visible:ring-2 focus-visible:ring-current
+               md:top-4 md:right-4 md:left-auto md:text-black md:before:bg-white"
+      >
+        <app-icon name="close" />
+      </button>
+
+      @if (photo(); as src) {
+        <div class="relative size-28">
+          <img
+            [src]="src"
+            [alt]="photoAlt()"
+            class="size-full rounded-full bg-white/30 object-cover"
+          />
+          <span
+            [class]="look().badge"
+            class="absolute -right-2.5 -bottom-1.5 grid size-13.5 place-items-center rounded-full border-5"
+            aria-hidden="true"
+          >
+            <app-icon name="check" [size]="24" />
+          </span>
+        </div>
+      } @else {
+        <span
+          [class]="look().badge"
+          class="grid size-20 place-items-center rounded-full border-0"
+          aria-hidden="true"
+        >
+          <app-icon name="check" [size]="28" />
+        </span>
+      }
+
+      <h2
+        [id]="titleId()"
+        class="mt-5 max-w-[17ch] text-4xl leading-[1.1] tracking-tighter text-balance lg:text-5xl"
+      >
+        @if (lead()) {
+          <span class="block font-light">{{ lead() }}</span>{{ ' ' }}
+        }
+        <span class="font-semibold">{{ title() }}</span>
+      </h2>
+
+      @if (car()) {
+        <app-car-image
+          tone="light"
+          sizes="448px"
+          class="pointer-events-none absolute -right-6 bottom-0 hidden w-md md:block lg:w-139"
+        />
+      }
+    </header>
+
+    <div
+      class="relative mx-2 -mt-9 flex flex-col gap-5 rounded-[2.125rem] bg-white p-5.5 text-fg empty:hidden
+             [--color-chip-neutral:var(--color-neutral-100)] [--color-fg-body:var(--color-neutral-800)]
+             [--color-fg-muted:var(--color-neutral-600)] [--color-fg-soft:var(--color-neutral-700)]
+             [--color-fg-subtle:var(--color-neutral-600)] [--color-fg:var(--color-neutral-900)]
+             [--color-surface:var(--color-white)]
+             md:mx-0 md:mt-0 md:rounded-none md:px-9 md:pt-8.5 md:pb-0"
+    >
+      @if (message()) {
+        <p class="text-base leading-snug text-pretty text-fg-body">{{ message() }}</p>
+      }
+      @if (steps().length) {
+        <section>
+          @if (stepsTitle()) {
+            <h3 class="mb-3.5 text-base text-fg-muted">{{ stepsTitle() }}</h3>
+          }
+          <ul class="flex flex-col gap-3 md:grid md:auto-cols-fr md:grid-flow-col md:gap-5.5">
+            @for (step of steps(); track step.title) {
+              <li class="flex items-center gap-3.5 md:flex-col md:items-start md:gap-3">
+                <span class="grid size-11 shrink-0 place-items-center rounded-full bg-chip-neutral">
+                  <app-icon [name]="step.icon" [size]="24" />
+                </span>
+                <span class="min-w-0">
+                  <b class="block text-base leading-snug font-semibold">{{ step.title }}</b>
+                  @if (step.detail) {
+                    <small class="block text-sm text-fg-muted">{{ step.detail }}</small>
+                  }
+                </span>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+      <ng-content />
+    </div>
+  `,
+})
+export class ResultSuccess {
+  readonly titleId = input.required<string>();
+  readonly lead = input('');
+  readonly title = input.required<string>();
+  readonly message = input('');
+  readonly tone = input<ResultTone>('blue');
+  readonly photo = input<string | null>(null);
+  readonly photoAlt = input('');
+  readonly car = input(false, { transform: booleanAttribute });
+  readonly stepsTitle = input('');
+  readonly steps = input<readonly ResultStep[]>([]);
+
+  readonly dismissed = output<void>();
+
+  protected readonly look = computed(() => TONE[this.tone()]);
+}

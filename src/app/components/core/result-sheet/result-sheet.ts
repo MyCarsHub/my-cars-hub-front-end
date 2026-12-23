@@ -1,36 +1,34 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   booleanAttribute,
   computed,
   input,
+  linkedSignal,
   output,
-  signal,
   viewChild,
 } from '@angular/core';
 
 import { BottomSheet } from '../bottom-sheet/bottom-sheet';
 import { Button } from '../button/button';
 import { Icon } from '../icon/icon';
-import type { IconName } from '../icon/icon-set';
 import { CountdownRing } from './countdown';
 import { PixPayment } from './pix-payment';
+import { ResultStep, ResultSuccess, ResultTone } from './result-success';
+
+export type { ResultStep, ResultTone };
 
 /** `success` = deu certo · `pix` = falta pagar · `error` = não deu, e o que fazer agora. */
 export type ResultKind = 'success' | 'pix' | 'error';
 
-/** Uma linha de "o que acontece agora". */
-export interface ResultStep {
-  readonly icon: IconName;
-  readonly title: string;
-  readonly detail?: string;
-}
-
-/** A cor fica só na faixa de cima, nunca no popup inteiro (o dono recusou o popup todo verde). */
-const TONE = {
-  blue: { band: 'bg-brand-blue text-on-brand-blue', cut: 'border-brand-blue' },
-  green: { band: 'bg-emerald-700 text-white', cut: 'border-emerald-700' },
-} as const;
+/** No celular as ações ficam no fundo da tela; na janela, à direita, sobre o branco dos dois temas. */
+const FOOTER_PAGE =
+  'sticky bottom-0 z-10 mt-auto flex flex-col gap-1 bg-canvas px-4 pt-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] ' +
+  'md:flex-row-reverse md:items-center md:gap-2 md:bg-white md:px-9 md:pt-8 md:pb-7.5 ' +
+  'md:[--color-fg-muted:var(--color-neutral-600)] md:[--color-fg:var(--color-neutral-900)]';
+const FOOTER_SHEET =
+  'sticky bottom-0 flex flex-col gap-1 bg-surface px-5 pt-6 pb-5 md:px-6 md:pb-6';
 
 let nextId = 0;
 
@@ -49,7 +47,7 @@ let nextId = 0;
 @Component({
   selector: 'app-result-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, Button, CountdownRing, Icon, PixPayment],
+  imports: [BottomSheet, Button, CountdownRing, Icon, NgTemplateOutlet, PixPayment, ResultSuccess],
   templateUrl: './result-sheet.html',
 })
 export class ResultSheet {
@@ -60,9 +58,11 @@ export class ResultSheet {
   readonly message = input('');
 
   /** Só `success`. Verde é dinheiro que entrou ou saiu; o resto é azul. */
-  readonly tone = input<keyof typeof TONE>('blue');
+  readonly tone = input<ResultTone>('blue');
   readonly photo = input<string | null>(null);
   readonly photoAlt = input('');
+  /** O carro 3D ao lado do título, do tablet para cima: o acontecimento é de um carro. */
+  readonly car = input(false, { transform: booleanAttribute });
   readonly stepsTitle = input('');
   readonly steps = input<readonly ResultStep[]>([]);
 
@@ -88,17 +88,21 @@ export class ResultSheet {
   readonly copied = output<void>();
 
   protected readonly titleId = `result-sheet-title-${++nextId}`;
-  protected readonly band = computed(() => (this.kind() === 'success' ? TONE[this.tone()].band : ''));
-  /** O selo recorta a foto com a cor da faixa. */
-  protected readonly cut = computed(() => TONE[this.tone()].cut);
-  protected readonly wasCopied = signal(false);
+  protected readonly succeeded = computed(() => this.kind() === 'success');
+  protected readonly footerClass = computed(() => (this.succeeded() ? FOOTER_PAGE : FOOTER_SHEET));
+  /** Vale para o código que está na tela: outro Pix volta a pedir a cópia. */
+  protected readonly wasCopied = linkedSignal({
+    source: () => this.pixCode(),
+    computation: () => false,
+  });
   protected readonly copies = computed(
     () => this.kind() === 'pix' && (this.secondsLeft() ?? 1) > 0,
   );
   private readonly pix = viewChild(PixPayment);
 
   protected async copy(): Promise<void> {
-    if (!(await this.pix()?.copy())) return;
+    const code = this.pixCode();
+    if (!(await this.pix()?.copy()) || code !== this.pixCode()) return;
     this.wasCopied.set(true);
     this.copied.emit();
   }

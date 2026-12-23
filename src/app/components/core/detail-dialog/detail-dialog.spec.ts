@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, PLATFORM_ID, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { describe, it, expect, beforeEach } from 'vitest';
 
+import { ScrollLock } from '../overlay/scroll-lock.service';
 import { DetailDialog } from './detail-dialog';
 
 /**
@@ -188,6 +189,20 @@ describe('DetailDialog — ações de quem abre', () => {
     // O X do topo continua lá.
     expect(root.querySelector('button[aria-label="Fechar"]')).not.toBeNull();
     document.body.style.overflow = '';
+  });
+
+  it('fora do navegador não trava a rolagem da página', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [DetailDialogHost],
+      providers: [provideNoopAnimations(), { provide: PLATFORM_ID, useValue: 'server' }],
+    });
+    const fixture = TestBed.createComponent(DetailDialogHost);
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="dialog"]')).not.toBeNull();
+    expect(TestBed.inject(ScrollLock).count()).toBe(0);
   });
 
   it('sem as entradas novas, o rodapé segue com o "Fechar" e 512px', () => {

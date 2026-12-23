@@ -41,8 +41,32 @@ describe('ResultSheet', () => {
     expect(text(name)).toBe('Multa paga com desconto');
     expect(text(root(fixture).querySelector('li b'))).toBe('Os avisos param');
     expect(text(root(fixture).querySelector('li small'))).toBe('Venceria em 10/01');
-    expect(root(fixture).querySelector('header')!.className).toContain('bg-emerald-700');
+    expect(root(fixture).querySelector('header')!.className).toContain('bg-emerald-600');
     expect(dialog.className).not.toContain('emerald');
+  });
+
+  it('deu certo: tela inteira no celular, e os passos num cartão branco fora da cor', () => {
+    const fixture = renderNext(ResultSheet, {
+      kind: 'success',
+      title: 'Aluguel criado',
+      message: 'Aurora recebe o contrato por e-mail.',
+      steps: [{ icon: 'bell', title: 'Os avisos param' }],
+    });
+    expect(root(fixture).querySelector('[role="dialog"]')!.className).not.toContain('rounded-sheet');
+    const card = root(fixture).querySelector('ul')!.closest('.bg-white')!;
+    expect(text(card)).toContain('Aurora recebe o contrato');
+    expect(root(fixture).querySelector('header')!.contains(card)).toBe(false);
+  });
+
+  it('o X fecha, e o erro continua sendo a folha', () => {
+    const fixture = renderNext(ResultSheet, { kind: 'success', title: 'Aluguel criado' });
+    const close = root(fixture).querySelector<HTMLElement>('[data-testid="bottom-sheet-close"]')!;
+    close.click();
+    expect(root(fixture).querySelector('[inert]')).not.toBeNull();
+
+    fixture.componentRef.setInput('kind', 'error');
+    fixture.detectChanges();
+    expect(root(fixture).querySelector('[role="dialog"]')!.className).toContain('rounded-sheet');
   });
 
   it('uma ação laranja só; a secundária é texto', () => {
@@ -98,6 +122,26 @@ describe('ResultSheet', () => {
     fixture.detectChanges();
     expect(writeText).toHaveBeenCalledWith(PIX.pixCode);
     expect(text(main(fixture))).toBe('Código copiado');
+
+    fixture.componentRef.setInput('pixCode', 'outro-codigo');
+    fixture.detectChanges();
+    expect(text(main(fixture))).toBe('Copiar código Pix');
+  });
+
+  it('Pix: o código trocou enquanto copiava: não diz que o novo foi copiado', async () => {
+    let finish = (): void => undefined;
+    clipboard(() => new Promise<void>((resolve) => (finish = () => resolve())));
+    const fixture = renderNext(ResultSheet, PIX);
+    const copied = vi.fn();
+    fixture.componentInstance.copied.subscribe(copied);
+    main(fixture).click();
+    fixture.componentRef.setInput('pixCode', 'outro-codigo');
+    fixture.detectChanges();
+    finish();
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+    expect(copied).not.toHaveBeenCalled();
+    expect(text(main(fixture))).toBe('Copiar código Pix');
   });
 
   it('Pix sem área de transferência: não finge que copiou, deixa o código selecionado', async () => {

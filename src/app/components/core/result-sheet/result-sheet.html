@@ -1,92 +1,65 @@
-<app-bottom-sheet #sheet variant="bare" [title]="title()" [labelledBy]="titleId" [busy]="busy()"
-  (closed)="closed.emit()">
-  <div sheetBare class="flex flex-col">
-    <header [class]="band()" class="relative px-5 pt-2.5 pb-6 touch-none lg:touch-auto lg:px-6 lg:pt-6" data-sheet-handle>
-      <div class="mx-auto mb-4 h-1.5 w-10 rounded-full bg-current opacity-25 lg:hidden" aria-hidden="true"></div>
+<!-- Um `ng-content` por componente: repetido nas duas formas, só uma receberia o conteúdo. -->
+<ng-template #content><ng-content /></ng-template>
+
+<app-bottom-sheet #sheet variant="bare" [shape]="succeeded() ? 'page' : 'sheet'" [title]="title()"
+  [labelledBy]="titleId" [busy]="busy()" (closed)="closed.emit()">
+  <div sheetBare class="flex min-h-full flex-col">
+    @if (succeeded()) {
+    <app-result-success [titleId]="titleId" [lead]="lead()" [title]="title()" [message]="message()" [tone]="tone()"
+      [photo]="photo()" [photoAlt]="photoAlt()" [car]="car()" [stepsTitle]="stepsTitle()" [steps]="steps()"
+      (dismissed)="sheet.requestClose()">
+      <ng-container [ngTemplateOutlet]="content" />
+    </app-result-success>
+    } @else {
+    <header class="relative px-5 pt-2.5 pb-6 touch-none md:touch-auto md:px-6 md:pt-6" data-sheet-handle>
+      <div class="mx-auto mb-4 h-1.5 w-10 rounded-full bg-current opacity-25 md:hidden" aria-hidden="true"></div>
       <button type="button" aria-label="Fechar" data-testid="bottom-sheet-close" (click)="sheet.requestClose()"
         class="press absolute top-4 right-3 grid size-11 place-items-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-current">
         <span class="absolute inset-1 rounded-full bg-current opacity-15" aria-hidden="true"></span>
         <app-icon name="close" />
       </button>
 
-      @switch (kind()) {
-        @case ('success') {
-          @if (photo(); as src) {
-            <div class="relative mb-5 size-28">
-              <img [src]="src" [alt]="photoAlt()" class="size-full rounded-full bg-white/30 object-cover" />
-              <span [class]="cut()" class="absolute -right-2.5 -bottom-2 grid size-13 place-items-center rounded-full border-4 bg-white bg-clip-padding text-black" aria-hidden="true">
-                <app-icon name="check" [size]="24" />
-              </span>
-            </div>
-          } @else {
-            <span class="mb-5 grid size-16 place-items-center rounded-full bg-white text-black" aria-hidden="true">
-              <app-icon name="check" [size]="28" />
-            </span>
-          }
-        }
-        @case ('error') {
-          @if (secondsLeft(); as left) {
-            <app-countdown-ring class="mb-5" [seconds]="left" [total]="secondsTotal()" />
-          } @else {
-            <span class="mb-5 grid size-16 place-items-center rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200" aria-hidden="true">
-              <app-icon name="alert" [size]="28" />
-            </span>
-          }
+      @if (kind() === 'error') {
+        @if (secondsLeft(); as left) {
+          <app-countdown-ring class="mb-5" [seconds]="left" [total]="secondsTotal()" />
+        } @else {
+          <span class="mb-5 grid size-16 place-items-center rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200" aria-hidden="true">
+            <app-icon name="alert" [size]="28" />
+          </span>
         }
       }
 
-      <h2 [id]="titleId" class="max-w-[17ch] pr-10 text-3xl leading-tight tracking-tight text-balance"
-        [class.text-fg]="kind() !== 'success'">
+      <h2 [id]="titleId" class="max-w-[17ch] pr-10 text-3xl leading-tight tracking-tight text-balance text-fg">
         @if (lead()) {
           <span class="block font-light">{{ lead() }}</span>{{ ' ' }}
         }
         <span class="font-semibold">{{ title() }}</span>
       </h2>
       @if (message()) {
-        <p class="mt-2 text-base leading-snug text-pretty" [class.text-fg-muted]="kind() !== 'success'">{{ message() }}</p>
+        <p class="mt-2 text-base leading-snug text-pretty text-fg-muted">{{ message() }}</p>
       }
     </header>
 
-    <div class="flex flex-col gap-5 px-5 empty:hidden lg:px-6" [class.pt-5]="kind() === 'success'">
+    <div class="flex flex-col gap-5 px-5 empty:hidden md:px-6">
       @if (kind() === 'pix') {
         <app-pix-payment [amountCents]="amountCents()" [code]="pixCode()" [qrSrc]="qrSrc()" [secondsLeft]="secondsLeft()" />
       }
-      @if (steps().length) {
-        <section>
-          @if (stepsTitle()) {
-            <h3 class="mb-3 text-base text-fg-muted">{{ stepsTitle() }}</h3>
-          }
-          <ul class="flex flex-col gap-4">
-            @for (step of steps(); track step.title) {
-              <li class="flex items-center gap-3.5">
-                <span class="grid size-11 shrink-0 place-items-center rounded-full bg-chip-neutral text-fg">
-                  <app-icon [name]="step.icon" [size]="24" />
-                </span>
-                <span class="min-w-0">
-                  <b class="block text-base leading-snug font-medium text-fg">{{ step.title }}</b>
-                  @if (step.detail) {
-                    <small class="block text-sm text-fg-muted">{{ step.detail }}</small>
-                  }
-                </span>
-              </li>
-            }
-          </ul>
-        </section>
-      }
-      <ng-content />
+      <ng-container [ngTemplateOutlet]="content" />
     </div>
+    }
 
-    <footer class="sticky bottom-0 flex flex-col gap-1 bg-surface px-5 pt-6 pb-5 lg:px-6 lg:pb-6">
+    <footer [class]="footerClass()">
       @if (copies()) {
         <button appButton type="button" full [phase]="busy() ? 'busy' : 'idle'" (click)="copy()">
           <app-icon [name]="wasCopied() ? 'check' : 'copy'" />
           <span aria-live="polite">{{ wasCopied() ? 'Código copiado' : 'Copiar código Pix' }}</span>
         </button>
       } @else if (actionLabel()) {
-        <button appButton type="button" full [phase]="busy() ? 'busy' : 'idle'" (click)="action.emit()">{{ actionLabel() }}</button>
+        <button appButton type="button" full [class]="succeeded() ? 'md:w-auto md:min-w-55' : ''"
+          [phase]="busy() ? 'busy' : 'idle'" (click)="action.emit()">{{ actionLabel() }}</button>
       }
       @if (secondaryLabel()) {
-        <button type="button" [disabled]="busy()" (click)="secondary.emit()"
+        <button type="button" [disabled]="busy()" (click)="secondary.emit()" [class.md:w-auto]="succeeded()"
           class="press min-h-11 w-full rounded-button px-5 text-base text-fg-muted hover:text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 disabled:opacity-50">
           {{ secondaryLabel() }}
         </button>

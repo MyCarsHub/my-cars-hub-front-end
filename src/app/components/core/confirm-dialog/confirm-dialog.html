@@ -4,7 +4,7 @@
 @if (open()) {
 @if (next()) {
 <!-- O foco abre no botão seguro: apagar algo pede um gesto, não o Enter que sobrou do anterior. -->
-<app-bottom-sheet dialogRole="alertdialog" size="sm" comesBack [title]="title()" [subtitle]="message()"
+<app-bottom-sheet dialogRole="alertdialog" shape="alert" comesBack [title]="title()" [subtitle]="message()"
   [closable]="false" [busy]="busy()" (closed)="onCancel()">
   <!-- Quem projeta aqui já traz a própria margem lateral: a da folha é desfeita. -->
   <div class="-mx-4 empty:hidden sm:-mx-6"><ng-container [ngTemplateOutlet]="content" /></div>
