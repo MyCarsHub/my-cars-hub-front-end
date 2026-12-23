@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { UiNext } from '../../../services/ui-next.service';
 import { PageCard } from '../../core/page-card/page-card';
 import { formatKpiNumber, type KpiNumberFormat } from '../../kpi-card/kpi-card';
+import { SliceBar, SliceRing } from './slice-ring';
 
 export interface RingSlice {
   readonly label: string;
@@ -57,13 +59,20 @@ export function ringGradient(slices: readonly RingSlice[], gap: string): string 
 @Component({
   selector: 'app-ring-legend-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageCard],
+  imports: [PageCard, SliceBar, SliceRing],
   host: { class: 'block min-w-0 h-full' },
   template: `
-    <app-page-card [title]="title()" [fill]="true" [truncateTitle]="!reserveTitle()" [reserveTitleLines]="reserveTitle()">
+    <app-page-card [title]="title()" [fill]="true" [truncateTitle]="!reserveTitle() && !next()" [reserveTitleLines]="reserveTitle()">
       @if (subtitle()) {
         <p data-subtitle class="px-4 sm:px-6 -mt-1 pb-3 text-xs text-fg-muted">{{ subtitle() }}</p>
       }
+      @if (next()) {
+        @if (layout() === 'ring') {
+          <app-slice-ring class="px-card pb-5 sm:px-6" [rows]="rows()" [total]="totalText()" [totalLabel]="totalLabel()" [emptyText]="emptyText()" [summary]="title() + ': ' + summary()" />
+        } @else {
+          <app-slice-bar class="px-card pb-5 sm:px-6" [rows]="rows()" [emptyText]="emptyText()" [summary]="title() + ': ' + summary()" />
+        }
+      } @else {
       <!-- @container: the card decides by its OWN content width, never the viewport (three of
            these side by side on the admin home are far narrower than the screen). See RING_BODY. -->
       <div class="@container px-4 sm:px-6 pb-5 flex min-w-0 flex-1 flex-col">
@@ -118,15 +127,17 @@ export function ringGradient(slices: readonly RingSlice[], gap: string): string 
               </span>
             </li>
           } @empty {
-            <li class="text-sm text-fg-subtle text-center py-4">Sem dados no período.</li>
+            <li class="text-sm text-fg-subtle text-center py-4">{{ emptyText() }}</li>
           }
         </ul>
       </div>
       </div>
+      }
     </app-page-card>
   `,
 })
 export class RingLegendCard {
+  protected readonly next = inject(UiNext).on;
   readonly title = input.required<string>();
   readonly slices = input.required<readonly RingSlice[]>();
   readonly valueFormat = input<KpiNumberFormat>('integer');
@@ -146,7 +157,10 @@ export class RingLegendCard {
   );
 
   protected readonly bodyClass = computed(() => (this.layout() === 'ring' ? RING_BODY : BAR_BODY));
-  protected readonly totalText = computed(() => formatKpiNumber(this.valueFormat(), this.total()));
+  /** The source failed: a dash in the centre and the failure in the legend, never a made-up zero. */
+  readonly failed = input(false);
+  protected readonly emptyText = computed(() => (this.failed() ? 'Não foi possível carregar.' : 'Sem dados no período.'));
+  protected readonly totalText = computed(() => (this.failed() ? '—' : formatKpiNumber(this.valueFormat(), this.total())));
   protected readonly gradient = computed(() => ringGradient(this.slices(), this.gapColor()));
   protected readonly rows = computed<LegendRow[]>(() => {
     const total = this.total();

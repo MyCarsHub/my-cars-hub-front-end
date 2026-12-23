@@ -72,7 +72,7 @@ const PAINTS: Record<KpiCardVariant, Paint> = {
   light: {
     card: 'bg-white text-black',
     ...BLACK_INK,
-    circle: 'bg-emerald-700 text-white',
+    circle: 'bg-emerald-600 text-white',
     fill: 'bg-emerald-700',
   },
   white: { card: 'bg-surface text-fg', ...PLAIN_INK },
