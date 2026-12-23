@@ -29,6 +29,6 @@
 .ui-next app-rental-create :is(.pv-dt b, .pv-am) { font-size: var(--text-base); font-weight: 400; }
 .ui-next app-rental-create .pv-ok { min-height: var(--spacing-action); border-radius: var(--radius-button); font-weight: 500; }
 
-/* "Aluguel criado": o título quebra antes do carro, na largura da prancha (360 e 420) */
-@media (min-width: 768px) { .ui-next app-rental-create app-result-success h2 { max-width: 22.5rem; } }
+/* "Aluguel criado": o título quebra antes do carro, como na prancha */
+@media (min-width: 768px) { .ui-next app-rental-create app-result-success h2 { max-width: 18rem; } }
 @media (min-width: 1024px) { .ui-next app-rental-create app-result-success h2 { max-width: 26.25rem; } }
