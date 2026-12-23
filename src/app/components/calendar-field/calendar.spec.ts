@@ -118,6 +118,86 @@ describe('Calendar: dias marcados', () => {
   });
 });
 
+describe('Calendar: pular para outro ano e mês', () => {
+  const press = (f: { detectChanges(): void; nativeElement: HTMLElement }, text: string) => {
+    const buttons = Array.from(f.nativeElement.querySelectorAll('button'));
+    const found = buttons.find((b) => b.textContent?.trim() === text);
+    if (!found) throw new Error(`sem o botão "${text}"`);
+    found.click();
+    f.detectChanges();
+  };
+
+  it('uma compra de 2019 sai em quatro toques: título, ano, mês e dia', async () => {
+    const f = renderNext(Calendar, { value: '' });
+    const root = f.nativeElement as HTMLElement;
+    press(f, 'Dezembro de 2026');
+    expect(root.querySelector('table')).toBeNull();
+    press(f, '2019');
+    press(f, 'mar');
+    await f.whenStable();
+    expect(document.activeElement).toBe(day(root, '2019-03-01'));
+    day(root, '2019-03-15').click();
+    expect(f.componentInstance.value()).toBe('2019-03-15');
+  });
+
+  it('o ano e o mês à vista chegam marcados; o título volta aos dias sem mudar nada', () => {
+    const f = renderNext(Calendar, { value: '2026-12-16' });
+    const root = f.nativeElement as HTMLElement;
+    press(f, 'Dezembro de 2026');
+    expect(root.querySelector('[aria-pressed="true"]')!.textContent!.trim()).toBe('2026');
+    press(f, '2026');
+    expect(root.querySelector('[aria-pressed="true"]')!.textContent!.trim()).toBe('dez');
+    press(f, '2026');
+    (root.querySelector('[data-jump-title]') as HTMLButtonElement).click();
+    f.detectChanges();
+    expect(root.querySelector('b')!.textContent).toBe('Dezembro de 2026');
+    expect(f.componentInstance.value()).toBe('2026-12-16');
+  });
+
+  it('as setas trazem outros anos', () => {
+    const f = renderNext(Calendar, { value: '2026-12-16' });
+    const root = f.nativeElement as HTMLElement;
+    press(f, 'Dezembro de 2026');
+    (root.querySelector('[aria-label="Anos anteriores"]') as HTMLButtonElement).click();
+    f.detectChanges();
+    press(f, '2008');
+    press(f, 'fev');
+    expect(root.querySelector('b')!.textContent).toBe('Fevereiro de 2008');
+  });
+
+  it('ano e mês fora do limite ficam apagados', () => {
+    const f = renderNext(Calendar, { value: '2026-11-05', min: '2025-03-10', max: '2026-12-22' });
+    const root = f.nativeElement as HTMLElement;
+    const off = () =>
+      Array.from(root.querySelectorAll<HTMLButtonElement>('[aria-pressed]'))
+        .filter((b) => b.disabled)
+        .map((b) => b.textContent!.trim());
+    press(f, 'Novembro de 2026');
+    expect(off()).not.toContain('2025');
+    expect(off()).toContain('2024');
+    press(f, '2025');
+    expect(off()).toEqual(['jan', 'fev']);
+  });
+
+  it('com dois meses, o título do segundo leva o segundo ao mês escolhido', () => {
+    const f = renderNext(Calendar, { value: '2026-12-16', months: 2 });
+    const root = f.nativeElement as HTMLElement;
+    press(f, 'Janeiro de 2027');
+    press(f, '2025');
+    press(f, 'jun');
+    const titles = Array.from(root.querySelectorAll('b')).map((b) => b.textContent);
+    expect(titles).toEqual(['Maio de 2025', 'Junho de 2025']);
+  });
+
+  it('visual de hoje: o título continua só texto', () => {
+    const f = TestBed.createComponent(Calendar);
+    f.detectChanges();
+    const title = (f.nativeElement as HTMLElement).querySelector('b')!;
+    expect(title.textContent).toBe('Dezembro 2026');
+    expect(title.querySelector('button')).toBeNull();
+  });
+});
+
 describe('CalendarField no visual novo', () => {
   const open = async (inputs: Record<string, unknown> = {}) => {
     const f = renderNext(CalendarField, { label: 'Data do pagamento', testId: 'when', ...inputs });

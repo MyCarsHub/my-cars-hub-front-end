@@ -5,35 +5,35 @@ import { map, startWith, switchMap } from 'rxjs';
 
 import { UiNext } from '../../services/ui-next.service';
 import { resolveValidationMessage } from '../../services/validation-messages';
-import { CalendarField } from '../calendar-field/calendar-field';
+import { DateField } from '../core/date-field/date-field';
 import { FieldControl, FormField } from './form-field';
 
 /**
  * A data de um formulário reativo: o campo do navegador de hoje e, no visual novo, o
- * `app-calendar-field`. O calendário sozinho não conhece `FormControl`; aqui ficam a ligação do
- * valor, do "visitado", da mensagem de erro e do travado, uma vez para as cinco datas do veículo
- * (licenciamento, compra, contrato e a vigência do seguro).
+ * `app-date-field` (digitada no computador, calendário no celular). Ele não conhece `FormControl`;
+ * aqui fica só a ligação do valor, do "visitado", da mensagem de erro e do travado, uma vez para as
+ * cinco datas do veículo (licenciamento, compra, contrato e a vigência do seguro).
  *
- * `controlId` é o id do campo e, no calendário, o `data-testid` do botão.
+ * `controlId` é o id do campo e o `data-testid` dele no visual novo.
  */
 @Component({
   selector: 'app-form-date',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CalendarField, FieldControl, FormField, ReactiveFormsModule],
+  imports: [DateField, FieldControl, FormField, ReactiveFormsModule],
   // `ng-invalid` como num controle ligado: é por ela que o formulário acha o primeiro campo errado.
   host: { class: 'block min-w-0', '[class.ng-invalid]': 'state().invalid' },
   template: `
     @if (next()) {
-      <app-calendar-field
+      <app-date-field
         [label]="label()"
-        [required]="required()"
-        [clearable]="!required()"
-        [disabled]="state().disabled"
-        [error]="state().error"
+        [controlId]="controlId()"
         [testId]="controlId()"
+        [required]="required()"
+        [disabled]="state().disabled"
+        [message]="state().error"
         [value]="state().value"
         (valueChange)="pick($event)"
-        (closed)="date().markAsTouched()"
+        (left)="date().markAsTouched()"
       />
     } @else {
       <app-form-field
@@ -69,7 +69,10 @@ export class FormDate {
             value: date.value ?? '',
             disabled: date.disabled,
             invalid: date.invalid,
-            error: date.touched ? resolveValidationMessage(date.errors, this.messages()) : null,
+            error:
+              date.touched || date.dirty
+                ? resolveValidationMessage(date.errors, this.messages())
+                : null,
           })),
         ),
       ),
