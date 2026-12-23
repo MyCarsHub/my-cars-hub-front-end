@@ -600,10 +600,20 @@ describe('PrivacyPolicyComponent — frases conferidas com o código', () => {
     pt: ['Tabela FIPE (Parallelum)', 'Só marca, modelo e ano, sem placa nem pessoa', 'Mostrar o valor de referência do veículo', 'Brasil'],
     en: ['FIPE table (Parallelum)', 'Only make, model and year, with no plate or person', "Showing the vehicle's reference value", 'Brazil'],
   };
-  /** O botão do detalhe do motorista (`driver-hero.ts`). */
+  /** O botão do detalhe do motorista (`driver-hero.ts`) e o envio do convite (`invite-share.service.ts`). */
   const WHATSAPP_ROW = {
-    pt: ['WhatsApp (Meta)', 'O telefone do motorista, só quando alguém da locadora toca no botão de WhatsApp', 'Abrir a conversa', 'EUA'],
-    en: ['WhatsApp (Meta)', "The driver's phone, only when someone from the rental company taps the WhatsApp button", 'Opening the conversation', 'USA'],
+    pt: [
+      'WhatsApp (Meta)',
+      'O telefone do motorista, só quando alguém da locadora toca no botão de WhatsApp. O link do convite e o nome da empresa, quando alguém envia o convite por lá.',
+      'Abrir a conversa',
+      'EUA',
+    ],
+    en: [
+      'WhatsApp (Meta)',
+      "The driver's phone, only when someone from the rental company taps the WhatsApp button. The invite link and the company name, when someone sends the invite through WhatsApp.",
+      'Opening the conversation',
+      'USA',
+    ],
   };
   const GONE = {
     pt: ['obrigados por contrato', 'PDF do contrato + nome', 'garantindo que cada empresa', 'consentimento negado por padrão', 'não é enviada a terceiros', 'authToken'],
