@@ -51,7 +51,8 @@ import {
   responsibilitySavedMessage,
   responsibilityWasSaved,
 } from './fine-responsibility';
-import { FineWrites, isAnswerLost } from '../fine-write';
+import { RecordWrites, isAnswerLost } from '../../../services/record-write';
+import { fineName } from '../fine-write';
 import { RentalVisit } from '../../rentals/rental-visit';
 import { FineSubject } from '../detail/fine-subject';
 
@@ -302,7 +303,7 @@ export class FineResponsibilitySheet implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
   private readonly visit = new RentalVisit();
-  private readonly writes = new FineWrites(this.visit);
+  private readonly writes = new RecordWrites(this.visit);
   protected readonly next = inject(UiNext).on;
 
   readonly fine = input.required<FineResponsibilitySubject>();
@@ -532,7 +533,7 @@ export class FineResponsibilitySheet implements OnInit {
       refused: 'Não foi possível salvar. Tente novamente.',
     };
     const sent$ = this.finesService.decideResponsibility(this.fine().id, payload);
-    sent$.pipe(this.writes.answer(this.fine(), words)).subscribe({
+    sent$.pipe(this.writes.answer(fineName(this.fine()), words)).subscribe({
       next: (updated) => this.done(updated, payload),
       error: (err: unknown) => {
         this.saving.set(false);

@@ -53,7 +53,8 @@ import { canFileAppeal } from './detail/fine-appeal-model';
 import { FineDeleteSheet } from './detail/fine-delete-sheet';
 import { FinePaySheet } from './detail/fine-pay-sheet';
 import { FINE_DETAIL_ACTION_QUERY } from './fine-row';
-import { FineWrites, clip, fineLoadFallback } from './fine-write';
+import { RecordWrites, clip } from '../../services/record-write';
+import { fineLoadFallback, fineName } from './fine-write';
 import { driverChargeRow, fineDriverId } from './responsibility/fine-responsibility';
 import { fineBoardStatus } from './detail/fine-board-model';
 import { FineDetailBoard } from './detail/fine-detail-board';
@@ -191,7 +192,7 @@ export class FineDetail implements OnInit {
 
   /** O endereço pode ir de uma multa para outra sem recriar a página: nada da primeira age na segunda. */
   private readonly visit = new RentalVisit();
-  private readonly writes = new FineWrites(this.visit);
+  private readonly writes = new RecordWrites(this.visit);
 
   constructor() {
     this.visit.startsOver(
@@ -326,7 +327,7 @@ export class FineDetail implements OnInit {
     this.actionError.set(null);
     this.deleting.set(true);
     const words = { maybe: 'A multa pode ter sido excluída.', refused: 'Não foi possível excluir.' };
-    this.finesService.remove(f.id, ownedErrors()).pipe(this.writes.answer(f, words)).subscribe({
+    this.finesService.remove(f.id, ownedErrors()).pipe(this.writes.answer(fineName(f), words)).subscribe({
       next: () => {
         this.notifications.success('Multa removida.');
         this.router.navigate(['/multas']);
@@ -361,7 +362,7 @@ export class FineDetail implements OnInit {
       maybe: 'A multa pode ter sido marcada como paga.',
       refused: 'Não foi possível marcar como paga.',
     };
-    this.finesService.pay(f.id, { paidDate: this.payDate() || undefined }).pipe(this.writes.answer(f, words)).subscribe({
+    this.finesService.pay(f.id, { paidDate: this.payDate() || undefined }).pipe(this.writes.answer(fineName(f), words)).subscribe({
       next: (updated) => {
         // `paying` fica até a folha sair (`onPayClosed`): um segundo toque pagaria de novo.
         this.fine.set(updated);

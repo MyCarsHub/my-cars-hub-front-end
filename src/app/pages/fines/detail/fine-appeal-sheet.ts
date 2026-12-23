@@ -38,7 +38,8 @@ import {
   FineAppealRequest,
 } from '../../../types/fine-appeal.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
-import { FineWrites, fineName } from '../fine-write';
+import { RecordWrites } from '../../../services/record-write';
+import { fineName } from '../fine-write';
 import { FineSubject } from './fine-subject';
 import {
   APPEAL_FIELD_CLASS,
@@ -196,7 +197,7 @@ export function appealRequest(v: {
 export class FineAppealSheet implements OnInit {
   private readonly appeals = inject(FineAppealsService);
   private readonly apiErrors = inject(ApiErrorService);
-  private readonly writes = new FineWrites();
+  private readonly writes = new RecordWrites();
   private readonly notifications = inject(NotificationService);
   protected readonly next = inject(UiNext).on;
 
@@ -296,7 +297,7 @@ export class FineAppealSheet implements OnInit {
       refused: 'Não foi possível salvar o recurso.',
     };
     const watch = this.writes.watch();
-    request$.pipe(switchMap((updated) => this.attach(updated, watch.left)), this.writes.answer(f, words)).subscribe({
+    request$.pipe(switchMap((updated) => this.attach(updated, watch.left)), this.writes.answer(fineName(f), words)).subscribe({
       next: (updated) => {
         // `saving` fica até a folha sair: um segundo toque registraria outro recurso.
         this.notifications.success(a ? 'Recurso atualizado.' : 'Recurso registrado.');

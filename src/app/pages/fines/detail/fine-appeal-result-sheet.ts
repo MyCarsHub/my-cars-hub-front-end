@@ -19,7 +19,8 @@ import { UiNext } from '../../../services/ui-next.service';
 import type { Fine } from '../../../types/fine.types';
 import type { DecideFineAppealRequest, FineAppeal } from '../../../types/fine-appeal.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
-import { FineWrites } from '../fine-write';
+import { RecordWrites } from '../../../services/record-write';
+import { fineName } from '../fine-write';
 import { APPEAL_FIELD_CLASS, appealTitle } from './fine-appeal-model';
 
 type Answer = DecideFineAppealRequest['result'];
@@ -119,7 +120,7 @@ const OPTIONS: readonly { value: Answer; label: string; detail: string }[] = [
 })
 export class FineAppealResultSheet {
   private readonly appeals = inject(FineAppealsService);
-  private readonly writes = new FineWrites();
+  private readonly writes = new RecordWrites();
   private readonly notifications = inject(NotificationService);
   protected readonly next = inject(UiNext).on;
 
@@ -165,7 +166,7 @@ export class FineAppealResultSheet {
     this.error.set(null);
     const words = { maybe: 'A resposta pode ter sido salva.', refused: 'Não foi possível salvar a resposta.' };
     const sent$ = this.appeals.decide(this.fine().id, this.appeal().id, { result, resultDate });
-    sent$.pipe(this.writes.answer(this.fine(), words)).subscribe({
+    sent$.pipe(this.writes.answer(fineName(this.fine()), words)).subscribe({
       next: (updated) => {
         // `saving` fica até a folha sair: um segundo toque mandaria outra resposta.
         this.notifications.success(result === 'ACCEPTED' ? 'Recurso deferido.' : 'Recurso indeferido.');

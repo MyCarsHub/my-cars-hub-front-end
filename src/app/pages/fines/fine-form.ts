@@ -56,7 +56,8 @@ import { formatPersonName, formatPlate, formatVehicleLabel } from '../../utils/d
 import { initialsOf } from '../../utils/adjustments-view';
 import { FineRentalField, FineRentalMode } from './fine-rental-field';
 import { FineOriginCard } from './fine-origin-card';
-import { FineWrites, fineLoadFallback, isAnswerLost } from './fine-write';
+import { RecordWrites, isAnswerLost } from '../../services/record-write';
+import { fineLoadFallback, fineName } from './fine-write';
 
 const SAVE_WORDS = { maybe: 'A multa pode ter sido salva.', refused: 'Não foi possível salvar a multa.' };
 
@@ -276,10 +277,10 @@ export class FineForm implements OnInit {
 
   /** Outra multa no mesmo endereço, ou a página que ficou para trás: a resposta velha não age. */
   private readonly visit = new RentalVisit();
-  private readonly writes = new FineWrites(this.visit);
+  private readonly writes = new RecordWrites(this.visit);
 
   constructor() {
-    this.visit.startsOver(this.saved, this.loading, this.saving, this.error, this.lost,this.loadError, this.suggestion);
+    this.visit.startsOver(this.saved, this.loading, this.saving, this.error, this.lost, this.loadError, this.suggestion);
   }
 
   private edit(id: string): void {
@@ -403,7 +404,7 @@ export class FineForm implements OnInit {
         notes: raw.notes?.trim() || null,
         ...this.rentalChange(raw.rentalId),
       };
-      this.finesService.update(this.editingId()!, payload).pipe(this.writes.answer(payload, SAVE_WORDS)).subscribe({
+      this.finesService.update(this.editingId()!, payload).pipe(this.writes.answer(fineName(payload), SAVE_WORDS)).subscribe({
         next: (f) => this.onSaved(f.id),
         error: (err: HttpErrorResponse) => this.handleError(err),
       });
@@ -424,7 +425,7 @@ export class FineForm implements OnInit {
         notes: raw.notes?.trim() || null,
         ...this.rentalOnCreate(raw.rentalId),
       };
-      this.finesService.create(payload).pipe(this.writes.answer(payload, SAVE_WORDS)).subscribe({
+      this.finesService.create(payload).pipe(this.writes.answer(fineName(payload), SAVE_WORDS)).subscribe({
         next: (f) => this.onSaved(f.id),
         error: (err: HttpErrorResponse) => this.handleError(err),
       });

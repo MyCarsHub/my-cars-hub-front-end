@@ -22,7 +22,8 @@ import { NotificationService } from '../../../services/notification.service';
 import { UiNext } from '../../../services/ui-next.service';
 import type { Fine } from '../../../types/fine.types';
 import { FineAppeal, appealResultChip } from '../../../types/fine-appeal.types';
-import { FineWrites } from '../fine-write';
+import { RecordWrites } from '../../../services/record-write';
+import { fineName } from '../fine-write';
 import { FineAppealDocuments } from './fine-appeal-documents';
 import { FineAppealResultSheet } from './fine-appeal-result-sheet';
 import { FineAppealSheet } from './fine-appeal-sheet';
@@ -162,7 +163,7 @@ interface AppealView {
 })
 export class FineAppealsCard {
   private readonly appeals = inject(FineAppealsService);
-  private readonly writes = new FineWrites();
+  private readonly writes = new RecordWrites();
   private readonly notifications = inject(NotificationService);
   protected readonly next = inject(UiNext).on;
 
@@ -205,7 +206,7 @@ export class FineAppealsCard {
     this.removing.set(true);
     this.actionError.set(null);
     const words = { maybe: 'O recurso pode ter sido excluído.', refused: 'Não foi possível excluir o recurso.' };
-    this.appeals.remove(this.fine().id, a.id).pipe(this.writes.answer(this.fine(), words)).subscribe({
+    this.appeals.remove(this.fine().id, a.id).pipe(this.writes.answer(fineName(this.fine()), words)).subscribe({
       next: (updated) => {
         this.removing.set(false);
         this.deleting.set(null);
