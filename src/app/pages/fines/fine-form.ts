@@ -1,19 +1,31 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnInit,
   computed,
   inject,
   signal,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { NgTemplateOutlet } from '@angular/common';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { distinctUntilChanged, map, skip, startWith } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { defaultPointsForSeverity } from '../../utils/status-maps';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { BackLink } from '../../components/core/back-link/back-link';
+import { Icon } from '../../components/core/icon/icon';
+import { FormLoading } from '../../components/core/form-board/form-loading';
+import { FieldBox } from '../../components/form-field/field-box';
+import { SegmentedToggle } from '../../components/segmented-toggle/segmented-toggle';
+import { ownedErrors } from '../../services/http-errors.context';
+import { UiNext } from '../../services/ui-next.service';
+import { RentalVisit } from '../rentals/rental-visit';
+import { FineFormBoard } from './form/fine-form-board';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { FormDate } from '../../components/form-field/form-date';
@@ -51,7 +63,7 @@ const STATUS_VALUES: FineStatus[] = ['PENDING', 'PAID', 'CONTESTED', 'CANCELED']
 @Component({
   selector: 'app-fine-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ReactiveFormsModule, DefaultPageLayout, PageCard, AlertBanner, LoadFailed, FormField, FieldControl, FormDate, SearchSelect, FineRentalField, FineOriginCard],
+  imports: [RouterLink, ReactiveFormsModule, DefaultPageLayout, PageCard, AlertBanner, LoadFailed, FormField, FieldControl, FormDate, SearchSelect, FineRentalField, FineOriginCard, BackLink, FieldBox, FineFormBoard, FormLoading, Icon, NgTemplateOutlet, SegmentedToggle],
   templateUrl: './fine-form.html',
 })
 export class FineForm implements OnInit {
@@ -63,9 +75,12 @@ export class FineForm implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  protected readonly next = inject(UiNext).on;
 
   protected readonly severityOptions = FINE_SEVERITY_OPTIONS.filter((o) => o.value !== '');
   protected readonly statusOptions = FINE_STATUS_OPTIONS.filter((o) => o.value !== '');
+  protected readonly statusChoices = this.statusOptions.map((o) => ({ value: o.value as FineStatus, label: o.label }));
 
   protected readonly editingId = signal<string | null>(null);
   protected readonly isEdit = computed(() => this.editingId() !== null);
@@ -86,20 +101,33 @@ export class FineForm implements OnInit {
       subtitle: formatVehicleLabel(v.brand, v.model),
     })),
   );
+  protected readonly plate = computed(() => {
+    const id = this.vehicleIdValue() || this.saved()?.vehicleId;
+    return this.vehicleOptions().find((v) => v.id === id)?.title ?? '';
+  });
+  protected readonly driverText = computed(() => {
+    const id = this.driverValue();
+    return id ? (this.driverOptions().find((d) => d.id === id)?.title ?? '') : '';
+  });
+  protected readonly description = computed(() => {
+    if (!this.next()) return 'Cadastre uma multa que chegou pelo correio ou pelo app do órgão.';
+    if (!this.isEdit()) return 'Chegou pelo correio ou pelo app do órgão';
+    return [this.saved()?.description, this.plate()].filter(Boolean).join(', ');
+  });
   /** Motorista: opcional; "Não informado" é a escolha vazia. */
   protected readonly driverOptions = computed<SearchSelectOption[]>(() => [
     { id: '', title: 'Não informado' },
     ...this.drivers().map((d) => ({
       id: d.id,
       title: formatPersonName(d.name),
-      initials: initialsOf(formatPersonName(d.name)),
+      initials: this.next() ? undefined : initialsOf(formatPersonName(d.name)),
     })),
   ]);
   /** Edição: o carro não muda; aparece só como texto. */
   protected readonly vehicleText = computed(() => {
     const id = this.vehicleIdValue() || this.saved()?.vehicleId;
     const o = this.vehicleOptions().find((v) => v.id === id);
-    return o ? `${o.title} · ${o.subtitle}` : '—';
+    return o ? `${o.title}${this.next() ? ', ' : ' · '}${o.subtitle}` : '—';
   });
 
   /** Copy overrides per validator key for the `app-form-field` message resolver. */
@@ -152,11 +180,18 @@ export class FineForm implements OnInit {
   protected readonly driverValue = toSignal(this.form.controls.driverId.valueChanges, {
     initialValue: '',
   });
+  protected readonly statusValue = toSignal(this.form.controls.status.valueChanges, {
+    initialValue: this.form.controls.status.value,
+  });
   private readonly suggestion = signal<FineRentalSuggestion | null>(null);
   /** De onde veio o motorista: a dica fica enquanto ele é o da sugestão. */
   protected readonly driverHint = computed(() => {
     const sug = this.suggestion();
     const driver = this.driverValue();
+    if (this.next()) {
+      const fromRental = driver && (driver === sug?.driverId || driver === this.savedRental()?.driverId);
+      return fromRental ? 'Vem do aluguel. Pode trocar.' : '';
+    }
     return sug?.driverId && driver === sug.driverId
       ? 'Vem do aluguel. Quem paga você decide depois, na multa.'
       : 'Quem paga você decide depois, na multa.';
@@ -207,10 +242,23 @@ export class FineForm implements OnInit {
     });
 
     const id = this.route.snapshot.paramMap.get('id');
+    this.route.paramMap
+      ?.pipe(
+        map((params) => params.get('id')),
+        startWith(id),
+        distinctUntilChanged(),
+        skip(1),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((other) => {
+        this.visit.leave();
+        this.form.reset();
+        this.rentalMode = 'server';
+        this.autoDriverId = null;
+        if (other) this.edit(other);
+      });
     if (id) {
-      this.editingId.set(id);
-      this.load(id);
-      this.form.controls.vehicleId.disable();
+      this.edit(id);
       return;
     }
     // Aberta pela página do carro (`?vehicleId=`): o carro já vem escolhido.
@@ -218,10 +266,23 @@ export class FineForm implements OnInit {
     if (fromCar) this.form.controls.vehicleId.setValue(fromCar);
   }
 
+  /** Outra multa no mesmo endereço, ou a página que ficou para trás: a resposta velha não age. */
+  private readonly visit = new RentalVisit();
+
+  constructor() {
+    this.visit.startsOver(this.saved, this.loading, this.saving, this.error, this.loadError, this.suggestion);
+  }
+
+  private edit(id: string): void {
+    this.editingId.set(id);
+    this.load(id);
+    this.form.controls.vehicleId.disable();
+  }
+
   protected load(id = this.editingId() ?? ''): void {
     this.loading.set(true);
     this.loadError.set(null);
-    this.finesService.getOne(id).subscribe({
+    this.finesService.getOne(id, this.next() ? ownedErrors() : undefined).pipe(this.visit.whileOpen()).subscribe({
       next: (f) => {
         this.saved.set(f);
         this.form.patchValue({
@@ -332,7 +393,7 @@ export class FineForm implements OnInit {
         notes: raw.notes?.trim() || null,
         ...this.rentalChange(raw.rentalId),
       };
-      this.finesService.update(this.editingId()!, payload).subscribe({
+      this.finesService.update(this.editingId()!, payload).pipe(this.visit.ifStillOpen()).subscribe({
         next: (f) => this.onSaved(f.id),
         error: (err: HttpErrorResponse) => this.handleError(err),
       });
@@ -353,7 +414,7 @@ export class FineForm implements OnInit {
         notes: raw.notes?.trim() || null,
         ...this.rentalOnCreate(raw.rentalId),
       };
-      this.finesService.create(payload).subscribe({
+      this.finesService.create(payload).pipe(this.visit.ifStillOpen()).subscribe({
         next: (f) => this.onSaved(f.id),
         error: (err: HttpErrorResponse) => this.handleError(err),
       });

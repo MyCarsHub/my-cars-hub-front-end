@@ -14,15 +14,20 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, catchError, map, of, switchMap } from 'rxjs';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { Button } from '../../../components/core/button/button';
+import { DateField } from '../../../components/core/date-field/date-field';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
+import { AttachmentTile } from '../../../components/documents/attachment-tile';
 import {
   DOCUMENT_ACCEPT,
   formatDocumentSize,
   isAllowedDocumentFile,
 } from '../../../components/documents/document-file-rules';
+import { FieldBox } from '../../../components/form-field/field-box';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { FineAppealsService } from '../../../services/fine-appeals.service';
 import { NotificationService } from '../../../services/notification.service';
+import { UiNext } from '../../../services/ui-next.service';
 import type { Fine } from '../../../types/fine.types';
 import {
   FINE_APPEAL_INSTANCES,
@@ -67,7 +72,7 @@ export function appealRequest(v: {
 @Component({
   selector: 'app-fine-appeal-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, AlertBanner, FineSubject, ReactiveFormsModule],
+  imports: [BottomSheet, AlertBanner, AttachmentTile, Button, DateField, FieldBox, FineSubject, ReactiveFormsModule],
   template: `
     <app-bottom-sheet
       [title]="appeal() ? 'Editar recurso' : 'Registrar recurso'"
@@ -88,11 +93,13 @@ export function appealRequest(v: {
         (ngSubmit)="confirm()" data-appeal-form>
         <div class="min-w-0">
           <label class="block text-sm font-medium text-fg-soft mb-1.5" for="appeal-instance">Instância</label>
-          <select id="appeal-instance" formControlName="instance" [class]="field">
+          <app-field-box select>
+          <select id="appeal-instance" formControlName="instance" [class]="field + ' next:appearance-none next:pr-12'">
             @for (i of instances; track i) {
               <option [value]="i">{{ instanceLabels[i] }}</option>
             }
           </select>
+          </app-field-box>
         </div>
         <div class="min-w-0">
           <label class="block text-sm font-medium text-fg-soft mb-1.5" for="appeal-agency">Órgão</label>
@@ -101,6 +108,12 @@ export function appealRequest(v: {
             [class]="field" />
           <p id="appeal-agency-hint" class="mt-1.5 text-sm text-fg-subtle">Em branco, vale o órgão que autuou.</p>
         </div>
+        @if (next()) {
+          <app-date-field label="Data do recurso" controlId="appeal-filed" [max]="today" [message]="filedInvalid() ? 'Informe a data do recurso.' : null"
+            [disabled]="saving()" [value]="filedDate()" (valueChange)="form.controls.filedDate.setValue($event)" />
+          <app-date-field label="Prazo (opcional)" controlId="appeal-deadline" [required]="false" [message]="null" [min]="filedDate()"
+            [disabled]="saving()" [value]="form.controls.deadline.value" (valueChange)="form.controls.deadline.setValue($event)" />
+        } @else {
         <div class="min-w-0">
           <label class="block text-sm font-medium text-fg-soft mb-1.5" for="appeal-filed">Data do recurso</label>
           <input id="appeal-filed" type="date" formControlName="filedDate" [attr.max]="today" required
@@ -110,6 +123,7 @@ export function appealRequest(v: {
           <label class="block text-sm font-medium text-fg-soft mb-1.5" for="appeal-deadline">Prazo (opcional)</label>
           <input id="appeal-deadline" type="date" formControlName="deadline" [attr.min]="filedDate()" [class]="field" />
         </div>
+        }
         <div class="min-w-0 lg:col-span-2">
           <label class="block text-sm font-medium text-fg-soft mb-1.5" for="appeal-protocol">Protocolo (opcional)</label>
           <input id="appeal-protocol" type="text" maxlength="60" autocomplete="off" formControlName="protocolNumber"
@@ -121,6 +135,11 @@ export function appealRequest(v: {
             <span class="block text-sm font-medium text-fg-soft mb-1.5" id="appeal-file-label">Anexo (opcional)</span>
             <input #picker type="file" class="sr-only" tabindex="-1" aria-hidden="true" [accept]="accept"
               (change)="onFile($event)" />
+            @if (next()) {
+              <app-attachment-tile class="max-w-40" data-action="pick-file" label="Anexo do recurso" [state]="file() ? 'filled' : 'optional'"
+                [note]="file()?.name ?? 'Escolher arquivo'" [hint]="file() ? fileSize() : 'PDF ou foto, até ' + maxLabel" [disabled]="saving()"
+                [ariaLabel]="file() ? 'Trocar o anexo do recurso' : 'Escolher o anexo do recurso'" (pressed)="picker.click()" />
+            } @else {
             <button type="button" data-action="pick-file" aria-describedby="appeal-file-label" [disabled]="saving()"
               (click)="picker.click()"
               class="press press-soft flex w-full min-h-14 items-center gap-3 rounded-xl border border-dashed border-edge-field
@@ -141,6 +160,7 @@ export function appealRequest(v: {
                 </span>
               }
             </button>
+            }
           </div>
         }
       </form>
@@ -150,6 +170,10 @@ export function appealRequest(v: {
       }
 
       <div sheetFooter class="flex flex-col-reverse lg:flex-row lg:justify-end gap-2">
+        @if (next()) {
+          <button type="submit" form="fine-appeal-form" appButton="primary" full data-action="confirm-appeal"
+            [phase]="saving() ? 'busy' : 'idle'">{{ appeal() ? 'Salvar' : 'Registrar recurso' }}</button>
+        } @else {
         <button type="button" data-action="cancel" [disabled]="saving()" (click)="close()"
           class="press press-soft w-full lg:w-auto min-h-12 px-5 rounded-xl text-base font-semibold text-fg-soft bg-surface
                  border border-edge hover:bg-surface-muted disabled:opacity-50
@@ -162,6 +186,7 @@ export function appealRequest(v: {
                  focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2">
           {{ submitLabel() }}
         </button>
+        }
       </div>
     </app-bottom-sheet>
   `,
@@ -170,6 +195,7 @@ export class FineAppealSheet implements OnInit {
   private readonly appeals = inject(FineAppealsService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
+  protected readonly next = inject(UiNext).on;
 
   readonly fine = input.required<Fine>();
   /** Recurso a editar; nulo = registrar um novo. */

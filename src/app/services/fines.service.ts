@@ -99,8 +99,8 @@ export class FinesService {
     return this.http.get<FineSummary>(`${BASE}/summary`);
   }
 
-  getOne(id: string): Observable<Fine> {
-    return this.http.get<Fine>(`${BASE}/${id}`);
+  getOne(id: string, context?: HttpContext): Observable<Fine> {
+    return this.http.get<Fine>(`${BASE}/${id}`, { context });
   }
 
   create(payload: CreateFineRequest): Observable<Fine> {

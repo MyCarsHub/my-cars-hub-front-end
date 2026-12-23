@@ -11,7 +11,9 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { catchError, debounceTime, distinctUntilChanged, filter, of, switchMap, tap } from 'rxjs';
+import { FieldBox } from '../../components/form-field/field-box';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
+import { UiNext } from '../../services/ui-next.service';
 import { FinesService } from '../../services/fines.service';
 import { DriverListItem } from '../../types/driver.types';
 import { FineRentalSuggestion, FineRentalSummary, FineSource } from '../../types/fine.types';
@@ -56,7 +58,7 @@ type SuggestionState =
 @Component({
   selector: 'app-fine-rental-field',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, FormField, FieldControl],
+  imports: [ReactiveFormsModule, FieldBox, FormField, FieldControl],
   host: { class: 'block' },
   template: `
     <app-form-field
@@ -65,6 +67,7 @@ type SuggestionState =
       [hint]="hint()"
       [control]="control()"
     >
+      <app-field-box select>
       <select
         appFieldControl
         data-fine-rental
@@ -80,11 +83,13 @@ type SuggestionState =
           <option [value]="r.id">{{ label(r) }}</option>
         }
       </select>
+      </app-field-box>
     </app-form-field>
   `,
 })
 export class FineRentalField {
   private readonly finesService = inject(FinesService);
+  private readonly next = inject(UiNext).on;
 
   /** O `rentalId` do formulário ('' = sem aluguel). */
   readonly control = input.required<FormControl<string>>();
@@ -142,6 +147,7 @@ export class FineRentalField {
       return 'Multa importada só com a data, sem a hora: o aluguel não é ligado sozinho. Escolha, se souber.';
     }
     if (this.mode() === 'saved' && this.control().value) {
+      if (this.next()) return '';
       return 'O aluguel gravado nesta multa. Dá para trocar.';
     }
     if (this.mode() === 'saved' && s.kind === 'done' && s.suggestion.match === 'SINGLE') {
@@ -156,6 +162,7 @@ export class FineRentalField {
     if (!this.control().value) {
       return 'Sem aluguel: a multa não fica ligada ao aluguel sugerido, que continua na lista.';
     }
+    if (this.next() && this.control().value === sug.rentalId) return 'Achado pela data e pelo carro.';
     return this.control().value === sug.rentalId
       ? 'Sugerido: o aluguel com o carro na data da infração. Dá para trocar.'
       : 'Na data, o carro estava em outro aluguel desta lista.';
@@ -247,6 +254,8 @@ export class FineRentalField {
   protected label(r: FineRentalSummary): string {
     const driver = this.drivers().find((d) => d.id === r.driverId);
     const name = driver ? formatPersonName(driver.name) : '';
+    // Um aluguel só: o nome já está no campo Motorista. Com dois, é o nome que os separa.
+    if (this.next()) return [rentalPeriodLabel(r), this.options().length > 1 ? name : ''].filter(Boolean).join(', ');
     return name ? `Aluguel de ${rentalPeriodLabel(r)} · ${name}` : `Aluguel de ${rentalPeriodLabel(r)}`;
   }
 }

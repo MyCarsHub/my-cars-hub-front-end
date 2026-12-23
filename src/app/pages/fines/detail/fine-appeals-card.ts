@@ -7,15 +7,20 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
 import { ConfirmDialog } from '../../../components/core/confirm-dialog/confirm-dialog';
+import { Icon } from '../../../components/core/icon/icon';
+import { ListGroup } from '../../../components/core/list-group/list-group';
 import { PageCard } from '../../../components/core/page-card/page-card';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { FineAppealsService } from '../../../services/fine-appeals.service';
 import { NotificationService } from '../../../services/notification.service';
+import { UiNext } from '../../../services/ui-next.service';
 import type { Fine } from '../../../types/fine.types';
 import { FineAppeal, appealResultChip } from '../../../types/fine-appeal.types';
 import { FineAppealDocuments } from './fine-appeal-documents';
@@ -40,8 +45,12 @@ interface AppealView {
   selector: 'app-fine-appeals-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     ActionsMenu,
+    DataListMenuItem,
+    Icon,
+    ListGroup,
     ConfirmDialog,
     PageCard,
     StatusChip,
@@ -52,8 +61,13 @@ interface AppealView {
   ],
   host: { class: 'block' },
   template: `
-    <app-page-card title="Recursos">
-      <div class="px-4 pb-4 flex flex-col gap-6" data-fine-appeals>
+    @if (next()) {
+      <app-list-group heading="Recursos"><ng-container [ngTemplateOutlet]="body" /></app-list-group>
+    } @else {
+      <app-page-card title="Recursos"><ng-container [ngTemplateOutlet]="body" /></app-page-card>
+    }
+    <ng-template #body>
+      <div class="px-4 pb-4 next:px-card next:pt-4 flex flex-col gap-6" data-fine-appeals>
         @if (notice(); as n) {
           <div class="text-sm text-fg-body" role="note" data-charge-notice>
             <p>{{ n.text }}</p>
@@ -76,30 +90,42 @@ interface AppealView {
                 <p class="mt-1 text-sm text-fg-muted tabular-nums">{{ v.facts }}</p>
               </div>
               <app-actions-menu [label]="'Ações do recurso ' + v.title" [menuWidth]="208" [pop]="true">
+                @if (next()) {
+                  <button type="button" dataListMenuItem data-appeal-menu="edit" aria-haspopup="dialog" (click)="editing.set(v.appeal)"><app-icon name="edit" [size]="24" /> Editar</button>
+                } @else {
                 <button type="button" role="menuitem" data-appeal-menu="edit" aria-haspopup="dialog"
                   (click)="editing.set(v.appeal)"
                   class="flex items-center min-h-11 px-3 text-sm text-fg-soft hover:bg-surface-muted text-left">
                   Editar
                 </button>
+                }
                 @if (v.pending) {
+                  @if (next()) {
+                    <button type="button" dataListMenuItem data-appeal-menu="result" aria-haspopup="dialog" (click)="answering.set(v.appeal)"><app-icon name="check" [size]="24" /> Registrar resposta</button>
+                  } @else {
                   <button type="button" role="menuitem" data-appeal-menu="result" aria-haspopup="dialog"
                     (click)="answering.set(v.appeal)"
                     class="flex items-center min-h-11 px-3 text-sm text-fg-soft hover:bg-surface-muted text-left">
                     Registrar resposta
                   </button>
+                  }
+                  @if (next()) {
+                    <button type="button" dataListMenuItem danger data-appeal-menu="delete" (click)="deleting.set(v.appeal)"><app-icon name="trash" [size]="24" /> Excluir</button>
+                  } @else {
                   <button type="button" role="menuitem" data-appeal-menu="delete" (click)="deleting.set(v.appeal)"
                     class="flex items-center min-h-11 px-3 text-sm text-rose-700 dark:text-rose-300
                            hover:bg-rose-50 dark:hover:bg-rose-500/10 text-left">
                     Excluir
                   </button>
+                  }
                 }
               </app-actions-menu>
             </div>
-            <app-fine-appeal-documents [fineId]="fine().id" [appeal]="v.appeal" />
+            <app-fine-appeal-documents class="next:-mx-card" [fineId]="fine().id" [appeal]="v.appeal" />
           </section>
         }
       </div>
-    </app-page-card>
+    </ng-template>
 
     @if (editing(); as a) {
       <app-fine-appeal-sheet
@@ -137,6 +163,7 @@ export class FineAppealsCard {
   private readonly appeals = inject(FineAppealsService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
+  protected readonly next = inject(UiNext).on;
 
   readonly fine = input.required<Fine>();
   readonly plate = input<string | null>(null);
@@ -154,12 +181,17 @@ export class FineAppealsCard {
   protected readonly views = computed<AppealView[]>(() =>
     [...(this.fine().appeals ?? [])].reverse().map((appeal) => ({
       appeal,
-      title: appealTitle(appeal),
-      facts: appealFacts(appeal),
+      title: this.words(appealTitle(appeal)),
+      facts: this.words(appealFacts(appeal)),
       chip: appealResultChip(appeal.result),
       pending: appeal.result === 'PENDING',
     })),
   );
+
+  /** O visual novo separa com vírgula o que o de hoje separa com ponto do meio. */
+  private words(text: string): string {
+    return this.next() ? text.replaceAll(' · ', ', ') : text;
+  }
 
   protected cancelDelete(): void {
     if (this.removing()) return;

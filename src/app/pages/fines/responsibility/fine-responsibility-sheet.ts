@@ -14,14 +14,19 @@ import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { Button } from '../../../components/core/button/button';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
+import { FieldBox } from '../../../components/form-field/field-box';
+import { DateField } from '../../../components/core/date-field/date-field';
 import { FieldControl, FormField } from '../../../components/form-field/form-field';
+import { OptionGroup } from '../../../components/option-group/option-group';
 import { parseApiError } from '../../../services/api-error';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { DriverService } from '../../../services/driver.service';
 import { FinesService } from '../../../services/fines.service';
 import { NotificationService } from '../../../services/notification.service';
 import { OwnersService } from '../../../services/owners.service';
+import { UiNext } from '../../../services/ui-next.service';
 import { VehiclesService } from '../../../services/vehicles.service';
 import { ExpensePaidBy } from '../../../types/expense-paid-by.types';
 import { DecideFineResponsibilityRequest, Fine } from '../../../types/fine.types';
@@ -83,7 +88,7 @@ interface PickOption {
 @Component({
   selector: 'app-fine-responsibility-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, ReactiveFormsModule, AlertBanner, FormField, FieldControl, FineSubject, NgTemplateOutlet],
+  imports: [BottomSheet, ReactiveFormsModule, AlertBanner, Button, FieldBox, DateField, OptionGroup, FormField, FieldControl, FineSubject, NgTemplateOutlet],
   template: `
     <app-bottom-sheet
       [title]="start() === 'charge' ? 'Gerar cobrança para o motorista?' : 'Quem paga esta multa?'"
@@ -102,6 +107,13 @@ interface PickOption {
         />
 
         @if (start() === 'pick') {
+          @if (next()) {
+            <app-option-group ariaLabel="Quem paga" testId="payer" data-responsibility-options [options]="choices()"
+              [value]="choice() ? [choice()!] : []" (valueChange)="choose($event)" />
+            @if (showCharge()) {
+              <ng-container [ngTemplateOutlet]="chargeForm" />
+            }
+          } @else {
           <div class="flex flex-col gap-2" role="group" aria-label="Quem paga" data-responsibility-options>
             @for (opt of options(); track opt.value) {
               <button
@@ -136,16 +148,17 @@ interface PickOption {
               }
             }
           </div>
+          }
         } @else {
           <ng-container [ngTemplateOutlet]="chargeForm" />
         }
       </div>
 
       <ng-template #chargeForm>
-        <form class="charge-in flex flex-col gap-4 lg:pl-8" [formGroup]="form" (ngSubmit)="submitCharge()" id="fine-charge-form" data-charge-form>
+        <form class="charge-in flex flex-col gap-4 lg:pl-8 next:lg:pl-0" [formGroup]="form" (ngSubmit)="submitCharge()" id="fine-charge-form" data-charge-form>
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <app-form-field
-              label="Valor (R$)"
+              [label]="next() ? 'Valor' : 'Valor (R$)'"
               controlId="fine-charge-amount"
               [required]="true"
               hint="Veio da multa. Pode mudar."
@@ -153,6 +166,7 @@ interface PickOption {
               [messages]="amountMessages"
             >
               <!-- type="text": type="number" recusa a vírgula do teclado pt-BR e impede a máscara. -->
+              <app-field-box [prefix]="next() ? 'R$' : ''">
               <input
                 appFieldControl
                 type="text"
@@ -163,8 +177,13 @@ interface PickOption {
                 class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-base text-fg-body tabular-nums
                        focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
               />
+              </app-field-box>
             </app-form-field>
 
+            @if (next()) {
+              <app-date-field label="Vencimento" controlId="fine-charge-due" [hint]="dueHint" [min]="minDate" [max]="maxDate" [message]="dueError()"
+                [disabled]="saving()" [value]="form.controls.dueDate.value" (valueChange)="setDue($event)" (left)="form.controls.dueDate.markAsTouched()" />
+            } @else {
             <app-form-field
               label="Vencimento"
               controlId="fine-charge-due"
@@ -183,12 +202,13 @@ interface PickOption {
                        focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
               />
             </app-form-field>
+            }
           </div>
 
           <!-- Só Pix por enquanto (sugestão 2 aprovada em 14/12): mostrado, sem escolha. -->
           <div class="flex flex-col gap-1.5" data-charge-method>
             <span class="text-sm font-medium text-fg-soft">Forma</span>
-            <span class="inline-flex self-start min-h-11 items-center rounded-xl border border-primary-500 ring-1 ring-primary-500
+            <span class="inline-flex self-start min-h-11 items-center rounded-xl border border-primary-500 ring-1 ring-primary-500 next:rounded-field next:border-edge-field next:ring-0
                          bg-surface-muted px-4 text-base font-semibold text-fg">Pix</span>
             <small class="text-sm text-fg-subtle">Cobrança avulsa no Asaas da empresa, fora da parcela semanal.</small>
           </div>
@@ -200,6 +220,18 @@ interface PickOption {
       }
 
       <div sheetFooter class="flex flex-col-reverse lg:flex-row lg:justify-end gap-2">
+        @if (next()) {
+          @if (showCharge()) {
+            @if (start() === 'pick') {
+              <button type="button" appButton="neutral" full data-action="skip-charge" [disabled]="saving()" (click)="skipCharge()">Só registrar</button>
+            }
+            <button type="submit" form="fine-charge-form" appButton="primary" full data-action="confirm-charge"
+              [phase]="saving() ? 'busy' : 'idle'">{{ chargeButton() }}</button>
+          } @else {
+            <button type="button" full data-action="confirm-pick" [appButton]="choice() ? 'primary' : 'neutral'" [disabled]="!choice()"
+              [phase]="saving() ? 'busy' : 'idle'" (click)="confirmPick()">Salvar</button>
+          }
+        } @else {
         @if (showCharge()) {
           <button type="button" data-action="skip-charge" [disabled]="saving()" (click)="skipCharge()" [class]="secondaryBtn">
             {{ start() === 'charge' ? 'Agora não' : 'Só registrar' }}
@@ -227,6 +259,7 @@ interface PickOption {
             {{ saving() ? 'Salvando…' : 'Salvar' }}
           </button>
         }
+        }
       </div>
     </app-bottom-sheet>
   `,
@@ -245,6 +278,7 @@ export class FineResponsibilitySheet implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly next = inject(UiNext).on;
 
   readonly fine = input.required<FineResponsibilitySubject>();
   /** Nome do motorista, quando quem abre já sabe (poupa uma ida ao servidor). */
@@ -327,6 +361,15 @@ export class FineResponsibilitySheet implements OnInit {
     return list;
   });
 
+  /** As mesmas opções, no formato da peça compartilhada. */
+  protected readonly choices = computed(() =>
+    this.options().map((o) => ({ value: o.value, label: o.label, hint: o.detail, disabled: this.saving() })),
+  );
+
+  protected choose(value: readonly string[]): void {
+    this.choice.set(this.options().find((o) => o.value === value[0])?.value ?? null);
+  }
+
   /** A cobrança só existe com aluguel na data: o back-end liga o ajuste a ele. */
   protected readonly canCharge = computed(() => !!this.fine().rental);
 
@@ -388,6 +431,18 @@ export class FineResponsibilitySheet implements OnInit {
 
   protected onMoneyInput(event: Event): void {
     applyPtBrMoneyMaskToControl(event, this.form.controls.amountReais);
+  }
+
+  protected setDue(value: string): void {
+    this.form.controls.dueDate.setValue(value);
+    this.form.controls.dueDate.markAsTouched();
+  }
+
+  /** O motivo do vencimento recusado, com as mesmas frases do visual de hoje. */
+  protected dueError(): string | null {
+    const c = this.form.controls.dueDate;
+    const key = c.touched ? Object.keys(c.errors ?? {})[0] : undefined;
+    return key ? (this.dueMessages[key as keyof typeof this.dueMessages] ?? this.dueMessages.dateFormat) : null;
   }
 
   protected close(): void {
