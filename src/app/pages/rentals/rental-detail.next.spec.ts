@@ -320,6 +320,18 @@ describe.each([
     expect(page['deleting']()).toBe(true);
   });
 
+  it('a delete answered after the page was left does not pull the person to the list', async () => {
+    const { http, page, fixture } = await open();
+    const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    page.askDelete();
+    page.confirmDelete();
+    const late = http.expectOne((r) => r.method === 'DELETE');
+    fixture.destroy();
+    expect(late.cancelled).toBe(false);
+    late.flush(null);
+    expect(go).not.toHaveBeenCalled();
+  });
+
   it('a late activation of the previous rental does not replace the open one', async () => {
     const { http, page, goToNext, fixture } = await open();
     page.activate();

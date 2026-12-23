@@ -12,6 +12,11 @@ export class RentalVisit {
   private readonly left = new Subject<void>();
   private readonly resets: (() => void)[] = [];
 
+  constructor() {
+    // Leaving the page also ends the visit: a slow delete must not navigate a page that is gone.
+    this.destroyRef.onDestroy(() => this.left.next());
+  }
+
   /** What belongs to the open rental goes back, on the next one, to the value it has now. */
   startsOver<T extends readonly unknown[]>(
     ...signals: { [K in keyof T]: WritableSignal<T[K]> }
