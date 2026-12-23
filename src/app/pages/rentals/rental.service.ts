@@ -6,7 +6,7 @@ import {
   HttpParams,
 } from '@angular/common/http';
 import { Injectable, Signal, WritableSignal, inject, signal } from '@angular/core';
-import { Observable, catchError, finalize, forkJoin, map, of, tap, throwError } from 'rxjs';
+import { Observable, catchError, finalize, forkJoin, map, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
 import { OverdueFeeSummary } from '../../types/overdue.types';

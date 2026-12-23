@@ -234,6 +234,7 @@ describe('RentalProgressChecklist — contagem pelo roteiro do veículo', () => 
           provide: RentalService,
           useValue: {
             rentalState: vi.fn(() => state),
+            rentalStateFailed: vi.fn(() => signal(false)),
             loadRentalState: vi.fn(),
             refreshRentalState: vi.fn(),
           },
