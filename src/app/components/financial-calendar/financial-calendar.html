@@ -1,6 +1,6 @@
 @if (face()) {
 <div class="min-w-0" data-financial-calendar>
-    <app-calendar-nav [label]="monthLabel()" [bare]="true" (prev)="prevMonth()" (today)="goToday()" (next)="nextMonth()" />
+    <app-calendar-nav [label]="monthLabel()" [bare]="true" [inCard]="inCard()" (prev)="prevMonth()" (today)="goToday()" (next)="nextMonth()" />
     <app-calendar-face
         [cells]="cells()"
         [weekdays]="weekdays"
