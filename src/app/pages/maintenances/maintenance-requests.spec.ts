@@ -10,6 +10,7 @@ import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
 import { NotificationService } from '../../services/notification.service';
 import { SessionService } from '../../services/session.service';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { watchScroll } from '../../components/alert-banner/banner-in-view.testing';
 import type { Maintenance } from '../../types/maintenance.types';
 import { MaintenanceDetail } from './maintenance-detail';
 import { MaintenanceForm } from './maintenance-form';
@@ -262,10 +263,12 @@ describe.each(LOOKS)('Manutenção, o que vai ao servidor ($look)', ({ next }) =
       },
     });
     const typed = page.form.getRawValue();
+    const seen = watchScroll();
     put.flush({ message: 'Falhou' }, { status: 500, statusText: 'x' });
     f.detectChanges();
     expect(page.form.getRawValue()).toEqual(typed);
     expect(dom(f).querySelector('app-alert-banner')).not.toBeNull();
+    expect(seen).toHaveBeenCalledWith('APP-ALERT-BANNER');
   });
 
   it('concluir, cancelar e excluir', () => {

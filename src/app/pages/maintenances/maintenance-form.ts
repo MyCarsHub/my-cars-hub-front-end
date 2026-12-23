@@ -21,6 +21,7 @@ import { DefaultPageLayout } from '../../components/layout/default-page-layout/d
 import { StepProgress } from '../../components/core/step-progress/step-progress';
 import { createProgress, progressDone } from '../../components/core/step-progress/progress';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { BannerInView } from '../../components/alert-banner/banner-in-view';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { FieldBox } from '../../components/form-field/field-box';
@@ -110,7 +111,7 @@ const PROGRESS_PREFILLED: ReadonlySet<number> = new Set([2]);
     ReactiveFormsModule,
     DefaultPageLayout,
     StepProgress,
-    AlertBanner,
+    AlertBanner, BannerInView,
     LoadFailed,
     FormField, FieldControl, FormDate,
     PendingDocumentsBlock,

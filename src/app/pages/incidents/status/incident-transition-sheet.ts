@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, model, output, signal } from '@angular/core';
 
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { BannerInView } from '../../../components/alert-banner/banner-in-view';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
 import { Button } from '../../../components/core/button/button';
 import { IncidentMoneyField } from '../incident-money-field';
@@ -25,7 +26,7 @@ const FIELD =
 @Component({
   selector: 'app-incident-transition-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertBanner, BottomSheet, Button, IncidentMoneyField],
+  imports: [AlertBanner, BannerInView, BottomSheet, Button, IncidentMoneyField],
   template: `
     @let step = option();
     <app-bottom-sheet comesBack [title]="words()[0]" [subtitle]="words()[1]" [closable]="false" [busy]="saving()" (closed)="closed.emit()">
@@ -58,7 +59,7 @@ const FIELD =
             hint="Opcional. Corrija se a seguradora cobrou outro valor." [(value)]="deductible" (refused)="refuse('deductible', $event)" />
         }
         @if (error(); as message) {
-          <app-alert-banner variant="error" [message]="message" />
+          <app-alert-banner appInView variant="error" [message]="message" />
         }
       </div>
       <div sheetFooter class="flex flex-wrap-reverse gap-2">

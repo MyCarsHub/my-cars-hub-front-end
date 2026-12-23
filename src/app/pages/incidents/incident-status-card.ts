@@ -13,6 +13,7 @@ import { FormsModule } from '@angular/forms';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { BannerInView } from '../../components/alert-banner/banner-in-view';
 import { ownedErrors } from '../../services/http-errors.context';
 import { RecordWrites } from '../../services/record-write';
 import { UiNext } from '../../services/ui-next.service';
@@ -85,7 +86,7 @@ export const OPTIMISTIC_LOCK_MESSAGE =
   selector: 'app-incident-status-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  imports: [FormsModule, PageCard, AlertBanner, IncidentStateCards, IncidentTransitionSheet],
+  imports: [FormsModule, PageCard, AlertBanner, BannerInView, IncidentStateCards, IncidentTransitionSheet],
   templateUrl: './incident-status-card.html',
   animations: [
     trigger('sheetBackdrop', [

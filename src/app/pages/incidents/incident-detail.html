@@ -34,7 +34,7 @@
     } @else if (incident(); as i) {
       <div class="space-y-stack">
         @if (actionError(); as actionMessage) {
-          <app-alert-banner variant="error" [message]="actionMessage" />
+          <app-alert-banner appInView variant="error" [message]="actionMessage" />
         }
         <app-incident-status-card [incident]="i" (changed)="onStatusChanged($event)" />
         <app-incident-detail-board [incident]="i" [vehicle]="car()" [driverName]="driverName()" />
@@ -56,7 +56,7 @@
   @if (incident(); as i) {
     <div class="space-y-4">
       @if (actionError(); as actionMessage) {
-        <app-alert-banner variant="error" [message]="actionMessage" />
+        <app-alert-banner appInView variant="error" [message]="actionMessage" />
       }
 
       @if (vehicle(); as v) {

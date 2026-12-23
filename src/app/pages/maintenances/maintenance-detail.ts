@@ -28,6 +28,7 @@ import {
   VehicleSummaryChip,
 } from '../../components/vehicles/vehicle-summary-chip/vehicle-summary-chip';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { BannerInView } from '../../components/alert-banner/banner-in-view';
 import {
   ConcludeMaintenanceDialog,
   isInputRejection,
@@ -75,6 +76,7 @@ const TRANSITIONABLE: readonly MaintenanceStatus[] = ['SCHEDULED', 'IN_PROGRESS'
     Icon,
     VehicleSummaryChip,
     AlertBanner,
+    BannerInView,
     MaintenanceDocumentsCard,
     PaidByBadge,
     LoadFailed,

@@ -25,6 +25,7 @@ import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dial
 import { DetailActions } from '../../components/core/detail-actions/detail-actions';
 import { vehicleLine } from '../../utils/display-format';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { BannerInView } from '../../components/alert-banner/banner-in-view';
 import {
   VehicleSummary,
   VehicleSummaryChip,
@@ -74,6 +75,7 @@ import { PlatePipe } from '../../pipes/plate.pipe';
     ConfirmDialog,
     DetailActions,
     AlertBanner,
+    BannerInView,
     VehicleSummaryChip,
     IncidentStatusCard,
     IncidentDocumentsCard,

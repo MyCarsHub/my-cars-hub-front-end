@@ -24,7 +24,7 @@
       }
 
       @if (error(); as formError) {
-        <app-alert-banner variant="error" [message]="formError">
+        <app-alert-banner appInView variant="error" [message]="formError">
           @if (lost()) {
             <a [routerLink]="isEdit() ? ['/manutencoes', editingId()] : '/manutencoes'" data-action="check"
               class="mt-1 flex min-h-11 w-fit items-center font-semibold underline underline-offset-4 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-current">

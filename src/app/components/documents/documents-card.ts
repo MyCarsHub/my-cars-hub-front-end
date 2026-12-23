@@ -21,6 +21,7 @@ import { KvList } from '../core/kv-list/kv-list';
 import { ListChevron, ListGroup, ListRow } from '../core/list-group/list-group';
 import { StatusChip } from '../core/status-chip/status-chip';
 import { AlertBanner } from '../alert-banner/alert-banner';
+import { BannerInView } from '../alert-banner/banner-in-view';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { RecordWrites, isAnswerLost } from '../../services/record-write';
@@ -80,6 +81,7 @@ export type { DocumentLike, DocumentSlot, DocumentSlotDef, DocumentsCardOps } fr
     PageCard,
     ConfirmDialog,
     AlertBanner,
+    BannerInView,
     BottomSheet,
     KvList,
     ListGroup,
@@ -214,6 +216,9 @@ export class DocumentsCard implements OnInit, OnDestroy {
 
   /** Há um envio em voo (em qualquer slot). Trava os demais slots. */
   protected readonly uploading = computed(() => this.uploadingKind() !== null);
+
+  /** O envio falhou e só o card avisa: o aviso precisa ficar à vista. A carga que falha não rola a página. */
+  protected readonly ownFailure = computed(() => this.ops().ownsErrors === true && this.failedKind() !== null);
 
   /** Slots essenciais visíveis — os opcionais ficam fora do contador. */
   private readonly requiredSlots = computed(() => this.slots().filter((s) => s.required));
@@ -382,7 +387,8 @@ export class DocumentsCard implements OnInit, OnDestroy {
   /**
    * `status === 0` devolve `null` de propósito: quem avisa "sem conexão" é o
    * `errorInterceptor`, e um banner aqui daria duas mensagens para a mesma
-   * falha (salvo `ops.ownsErrors`, em que só o card fala). 413 usa o teto do cliente para não contradizer a guarda acima.
+   * falha (salvo `ops.ownsErrors`, em que só o card fala). 413 usa o teto do
+   * cliente para não contradizer a guarda acima.
    *
    * Os erros de negócio do backend chegam em `fieldErrors.file` — o teto de 20
    * anexos por pai entre eles — e `messageFor` já os prioriza sobre o

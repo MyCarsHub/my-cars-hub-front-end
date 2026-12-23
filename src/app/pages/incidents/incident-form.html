@@ -14,7 +14,7 @@
   } @else {
     <form [formGroup]="form" (ngSubmit)="submit()" novalidate [class]="next() ? 'block space-y-stack' : 'space-y-4 sm:space-y-6'">
       @if (error(); as formError) {
-        <app-alert-banner variant="error" [message]="formError">
+        <app-alert-banner appInView variant="error" [message]="formError">
           @if (lost()) {
             <a [routerLink]="isEdit() ? ['/sinistros', editingId()] : '/sinistros'" data-action="check"
               class="mt-1 flex min-h-11 w-fit items-center font-semibold underline underline-offset-4 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-current">

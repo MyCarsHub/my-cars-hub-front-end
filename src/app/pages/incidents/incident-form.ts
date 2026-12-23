@@ -24,6 +24,7 @@ import { INCIDENT_WRITES, incidentName } from './incident-words';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { BannerInView } from '../../components/alert-banner/banner-in-view';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { ApiErrorService } from '../../services/api-error.service';
@@ -66,7 +67,7 @@ import { PersonNamePipe } from '../../pipes/person-name.pipe';
 @Component({
   selector: 'app-incident-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PersonNamePipe, PlatePipe, VehicleLabelPipe, ReactiveFormsModule, DefaultPageLayout, PageCard, AlertBanner, LoadFailed, FormField, FieldControl, PaidByField, BackLink, FieldBox, FormLoading, IncidentFormBoard, NgTemplateOutlet, RouterLink],
+  imports: [PersonNamePipe, PlatePipe, VehicleLabelPipe, ReactiveFormsModule, DefaultPageLayout, PageCard, AlertBanner, BannerInView, LoadFailed, FormField, FieldControl, PaidByField, BackLink, FieldBox, FormLoading, IncidentFormBoard, NgTemplateOutlet, RouterLink],
   templateUrl: './incident-form.html',
 })
 export class IncidentForm implements OnInit {

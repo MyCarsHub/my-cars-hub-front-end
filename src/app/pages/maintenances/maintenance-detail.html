@@ -34,7 +34,7 @@
   } @else if (next() && item(); as m) {
     <div class="space-y-stack">
       @if (actionError(); as actionMessage) {
-        <app-alert-banner variant="error" [message]="actionMessage" />
+        <app-alert-banner appInView variant="error" [message]="actionMessage" />
       }
       <app-maintenance-detail-board [item]="m" [vehicle]="car()" [nextBadge]="nextBadge()" />
     </div>
@@ -90,7 +90,7 @@
       }
 
       @if (actionError(); as actionMessage) {
-        <app-alert-banner variant="error" [message]="actionMessage" />
+        <app-alert-banner appInView variant="error" [message]="actionMessage" />
       }
 
       <app-page-card title="Resumo">
