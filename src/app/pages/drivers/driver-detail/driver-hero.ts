@@ -8,10 +8,12 @@ import type { IconName } from '../../../components/core/icon/icon-set';
 import { PaintedCard, type PaintedTone } from '../../../components/core/painted-card/painted-card';
 import type { DriverResponse } from '../../../types/driver.types';
 import type { RentalListItemDto, RentalResponseDto } from '../../../types/rental.types';
-import { formatPlate, formatVehicleLabel } from '../../../utils/display-format';
-import { normalizePhone } from '../../../utils/phone-mask';
+import { nationalPhone } from '../../../utils/phone-mask';
 import { sentence } from '../../../components/core/form-board/form-board';
 import { fullDate, PER_PERIOD, brl, rentedHero } from '../../vehicles/vehicle-page.model';
+import { driverRentData, missingToRent } from '../driver-block-rules';
+import type { Answer } from './answer';
+import { rentalCar } from './rental-car';
 
 interface HeroAction {
   readonly label: string;
@@ -64,11 +66,13 @@ export class DriverHero {
   readonly driver = input.required<DriverResponse>();
   /** O aluguel em curso, ou o reservado. */
   readonly rental = input<RentalListItemDto | null>(null);
-  /** O mesmo aluguel com as cobranças; `null` = não deu para ler. */
-  readonly detail = input<RentalResponseDto | null>(null);
+  /** O mesmo aluguel com as cobranças; `'failed'` = não deu para ler, `null` = sem acesso. */
+  readonly detail = input<Answer<RentalResponseDto>>(null);
   readonly cnhExpired = input(false);
   /** "Reativar" pede confirmação, que é da página. */
   readonly reactivate = output<void>();
+
+  private readonly missing = computed(() => missingToRent(driverRentData(this.driver(), this.cnhExpired())));
 
   protected readonly hero = computed<Hero>(() => {
     const rental = this.rental();
@@ -90,10 +94,7 @@ export class DriverHero {
         line: 'Mude a situação dele para alugar.',
       };
     }
-    const missing = [
-      d.licenseNumber ? (this.cnhExpired() ? 'CNH em dia' : '') : 'habilitação',
-      d.address ? '' : 'endereço',
-    ].filter(Boolean);
+    const missing = this.missing();
     return missing.length
       ? { tone: 'white', label: 'Sem aluguel agora', big: 'Falta para alugar', line: `${sentence(missing)}.` }
       : { tone: 'white', label: 'Sem aluguel agora', big: 'Pronto para alugar', line: 'O cadastro está completo.' };
@@ -103,14 +104,14 @@ export class DriverHero {
   protected readonly button = computed(() => (this.hero().tone === 'dark' ? 'neutral' : 'black'));
 
   private rented(rental: RentalListItemDto): Hero {
-    const car = [formatPlate(rental.vehiclePlate), formatVehicleLabel(rental.vehicleBrand, rental.vehicleModel)]
-      .filter((part) => part && part !== '—')
-      .join(', ');
-    const big = car || `${fullDate(rental.startDate)} a ${fullDate(rental.endDate)}`;
+    const big = rentalCar(rental) || `${fullDate(rental.startDate)} a ${fullDate(rental.endDate)}`;
     if (rental.status === 'RESERVED') {
       return { tone: 'blue', label: 'Aluguel reservado', big, line: `Começa em ${fullDate(rental.startDate)}.` };
     }
-    const detail = this.detail();
+    const read = this.detail();
+    // Quem não pode ler as cobranças não vê uma falha: vê o cartão sem a linha delas.
+    if (read === null) return { tone: 'dark', label: 'Aluguel em curso', big, line: '' };
+    const detail = read === 'failed' ? null : read;
     const state = rentedHero(rental, detail);
     // Sem o acesso a Cobranças o servidor não manda o valor nem as cobranças: a linha some.
     const rate =
@@ -131,7 +132,7 @@ export class DriverHero {
     if (d.status === 'SUSPENDED') {
       return { label: 'Reativar', icon: 'check-circle', run: () => this.reactivate.emit() };
     }
-    if (d.status === 'WORKING' || !d.licenseNumber || !d.address || this.cnhExpired()) {
+    if (d.status === 'WORKING' || this.missing().length) {
       return {
         label: d.status === 'WORKING' ? 'Editar motorista' : 'Completar cadastro',
         icon: 'user',
@@ -147,7 +148,7 @@ export class DriverHero {
 
   /** Só um telefone brasileiro inteiro abre conversa; qualquer outro ficaria sem destino. */
   protected readonly whatsapp = computed(() => {
-    const digits = normalizePhone(this.driver().contact?.phone);
+    const digits = nationalPhone(this.driver().contact?.phone);
     return digits.length === 10 || digits.length === 11 ? `https://wa.me/55${digits}` : null;
   });
 

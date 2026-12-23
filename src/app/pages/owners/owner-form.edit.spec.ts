@@ -1,4 +1,5 @@
-import { TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
@@ -7,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnersService } from '../../services/owners.service';
+import { SessionService } from '../../services/session.service';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { Owner, OwnerRequest } from '../../types/owner.types';
 import { OwnerForm } from './owner-form';
@@ -155,15 +157,49 @@ describe.each(LOOKS)('OwnerForm — edição não apaga o que está gravado ($lo
     expect(save()).toEqual(expect.objectContaining({ cpf: '52998224725', cnpj: '' }));
   });
 
-  it('o salvar que termina depois de sair da tela não puxa a pessoa de volta', () => {
+  it.each([
+    ['sair da tela', (f: ComponentFixture<OwnerForm>) => f.destroy()],
+    ['trocar de empresa', () => TestBed.inject(SessionService).setItem('selectedCompanyId', 'empresa-b')],
+  ])('o salvar que termina depois de %s não avisa nem puxa a pessoa de volta', (_, leave) => {
     const answer = new Subject<{ id: string }>();
     const { click, update, fixture } = setup();
     update.mockReturnValue(answer);
     click('[data-owner-save], [data-form-save]');
-    fixture.destroy();
+    leave(fixture);
     answer.next({ id: 'o1' });
     expect(update).toHaveBeenCalledTimes(1);
+    expect(TestBed.inject(NotificationService).success).not.toHaveBeenCalled();
     expect(TestBed.inject(Router).navigate).not.toHaveBeenCalled();
+    sessionStorage.clear();
+  });
+
+  it('o erro que chega depois de sair fica para o aviso geral, não some', () => {
+    const answer = new Subject<{ id: string }>();
+    const { click, update, fixture } = setup();
+    const claim = vi.spyOn(TestBed.inject(ApiErrorService), 'claim');
+    update.mockReturnValue(answer);
+    click('[data-owner-save], [data-form-save]');
+    fixture.destroy();
+    answer.error(new HttpErrorResponse({ status: 500 }));
+    expect(claim).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['com +55', '+55 11 98412-3377', '+55 11 98412-3377'],
+    ['com 55 e sem o mais', '5511984123377', '5511984123377'],
+    ['fixo', '1133000003', '(11) 3300-0003'],
+    ['celular', '11984123377', '(11) 98412-3377'],
+  ])('telefone gravado %s: abre inteiro e, intocado, volta exatamente como estava', (_, stored, shown) => {
+    const { el, save } = setup({ phone: stored });
+    expect(el.querySelector<HTMLInputElement>('[data-owner-phone]')!.value).toBe(shown);
+    expect(el.textContent).not.toContain('telefone.');
+    expect(save().phone).toBe(stored);
+  });
+
+  it('telefone gravado com +55 e corrigido: vai o número certo, sem o código do país', () => {
+    const { type, save } = setup({ phone: '+55 11 98412-3377' });
+    type('[data-owner-phone]', '+55 11 98412-3378');
+    expect(save().phone).toBe('11984123378');
   });
 
   it('se a leitura falha, não abre um formulário em branco que gravaria por cima', () => {

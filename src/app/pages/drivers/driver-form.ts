@@ -2,7 +2,6 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   ElementRef,
   Injector,
   OnInit,
@@ -49,6 +48,7 @@ import { NotificationService } from '../../services/notification.service';
 import { DriverService } from '../../services/driver.service';
 import { InvitesService } from '../../services/invites.service';
 import { SessionService } from '../../services/session.service';
+import { injectStillHere } from '../../services/still-here';
 import { driverInviteOutcome } from '../../services/driver-invite-outcome';
 import { UiNext } from '../../services/ui-next.service';
 import { CepService } from '../../services/cep.service';
@@ -70,7 +70,6 @@ import {
   UpdateDriverRequest,
 } from '../../types/driver.types';
 import { BR_UFS } from '../../utils/br-ufs';
-import { isValidCpf } from '../../utils/validators/cpf.validator';
 import { formatDocumentSize } from '../../components/documents/document-file-rules';
 import {
   PendingDocumentsBlock,
@@ -86,10 +85,10 @@ import { DriverContactsFields } from './driver-form/driver-contacts-fields';
 import { DriverFormBoard } from './driver-form/driver-form-board';
 import { DRIVER_FORM_MESSAGES } from './driver-form/driver-form-messages';
 import { DriverInvitePanels, RefusedDriverInvite, SentDriverInvite } from './driver-form/driver-invite-panels';
-import { maskCnpj, maskCpf, normalizeCpf, normalizeDocument } from '../../utils/document-mask';
+import { applyMaskedDocumentInput, maskCnpj, maskDocument, normalizeDocument } from '../../utils/document-mask';
 import { formatRg } from './driver-rg-mask';
 import { RETURN_PARAM, safeReturnUrl } from '../rentals/rental-readiness';
-import { ADDRESS_ALL_KEYS, ADDRESS_KEYS, DOCUMENT_BLOCK, LICENSE_KEYS, blockStarted, readStoredDocument } from './driver-block-rules';
+import { ADDRESS_ALL_KEYS, ADDRESS_KEYS, DOCUMENT_BLOCK, LICENSE_KEYS, blockStarted, documentTypeValidator, readStoredDocument } from './driver-block-rules';
 import { OPEN_BLOCK_PARAM } from '../../types/fleet-finance.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 
@@ -169,7 +168,7 @@ export class DriverForm implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly stillHere = injectStillHere();
 
   protected readonly categories = CATEGORIES;
   protected readonly ufs = UFS;
@@ -265,11 +264,11 @@ export class DriverForm implements OnInit {
   protected readonly phoneDisplay = signal('');
   protected readonly licenseDisplay = signal('');
   protected readonly documentDisplay = signal('');
-  /** Visual novo: o documento com a máscara do tipo escolhido. */
+  /** Visual novo: a máscara do tipo. Com CPF, o que passa de um CPF continua à vista (`maskDocument`). */
+  private readonly documentMask = computed(() => (this.documentInputMode() === 'numeric' ? maskDocument : maskCnpj));
   protected readonly documentMasked = computed(() => {
     const value = this.documentDisplay();
-    if (value.includes('*')) return value;
-    return this.documentInputMode() === 'numeric' ? maskCpf(value) : maskCnpj(value);
+    return value.includes('*') ? value : this.documentMask()(value);
   });
   protected readonly rgDisplay = signal('');
 
@@ -284,11 +283,7 @@ export class DriverForm implements OnInit {
       value: ['', [
         Validators.required,
         Validators.pattern(/^[A-Z0-9]{11,14}$/),
-        (ctrl: AbstractControl) => {
-          const type = ctrl.parent?.get('type')?.value;
-          if (type !== 'CPF' || !ctrl.value) return null;
-          return isValidCpf(String(ctrl.value)) ? null : { cpfInvalid: true };
-        },
+        documentTypeValidator,
       ]],
     }),
     contact: this.fb.nonNullable.group({
@@ -545,23 +540,11 @@ export class DriverForm implements OnInit {
   }
 
   protected onDocumentInput(event: Event): void {
-    const typed = (event.target as HTMLInputElement).value;
-    // Com a máscara do CPF na tela uma letra ficaria só no valor, escondida de quem digita.
-    const raw = this.next() && this.documentInputMode() === 'numeric' ? normalizeCpf(typed) : normalizeDocument(typed);
+    if (this.next()) applyMaskedDocumentInput(event, null, this.documentMask());
+    const raw = normalizeDocument((event.target as HTMLInputElement).value);
     this.form.controls.document.controls.value.setValue(raw);
     this.form.controls.document.controls.value.markAsTouched();
     this.documentDisplay.set(raw);
-    if (this.next()) this.keepCaret(event.target as HTMLInputElement);
-  }
-
-  /** A máscara reescreve o campo; o cursor volta para depois do mesmo caractere. */
-  private keepCaret(input: HTMLInputElement): void {
-    const before = normalizeDocument(input.value.slice(0, input.selectionStart ?? undefined)).length;
-    input.value = this.documentMasked();
-    let seen = 0;
-    let at = 0;
-    while (at < input.value.length && seen < before) if (/[A-Z0-9]/.test(input.value[at++])) seen++;
-    input.setSelectionRange(at, at);
   }
 
   protected loadDriver(id = this.editingId() ?? ''): void {
@@ -814,6 +797,7 @@ export class DriverForm implements OnInit {
    */
   private saveChildren(save$: Observable<DriverResponse>): void {
     const hadPendingUploads = this.pendingFiles().some((f) => !f.sent);
+    const here = this.stillHere();
     save$
       .pipe(
         tap((driver) => {
@@ -835,14 +819,15 @@ export class DriverForm implements OnInit {
           // PUT do retry só leva `thirdPartyContacts` se o usuário mexer neles depois.
           this.contactsChanged = false;
         }),
-        switchMap((driver) => this.documentsStep(driver)),
+        switchMap((driver) => this.documentsStep(driver, here)),
       )
       .subscribe({
         next: (driver) => {
+          if (!here()) return;
           this.saving.set(false);
           this.finishSave(driver, hadPendingUploads);
         },
-        error: (err: HttpErrorResponse) => this.handleError(err),
+        error: (err: HttpErrorResponse) => here() && this.handleError(err),
       });
   }
 
@@ -891,8 +876,6 @@ export class DriverForm implements OnInit {
    * mostra o cartão "Próximo passo" enquanto o caminho de 4 passos não terminou.
    */
   private openDriver(id: string): void {
-    // A resposta chegou depois de a pessoa sair daqui: não a tira de onde está.
-    if (this.destroyRef.destroyed) return;
     // Came from the rental's "Completar": back to the rental (its draft restores the page).
     if (!this.creating && this.returnUrl) {
       this.router.navigateByUrl(this.returnUrl);
@@ -911,13 +894,16 @@ export class DriverForm implements OnInit {
     if (!result?.inviteId || this.resending()) return;
     this.resending.set(true);
     this.resendError.set(null);
+    const here = this.stillHere();
     this.invites.resend(result.inviteId).subscribe({
       next: () => {
+        if (!here()) return;
         this.resending.set(false);
         this.notifications.success('Convite reenviado.');
         this.openDriver(result.driverId);
       },
       error: (err: HttpErrorResponse) => {
+        if (!here()) return;
         this.resending.set(false);
         this.resendError.set(this.apiErrors.messageFor(err, 'Não foi possível reenviar o convite.'));
       },
@@ -940,23 +926,24 @@ export class DriverForm implements OnInit {
    * Sobe os anexos UM POR CHAMADA (contrato do endpoint), em sequência, e SÓ
    * os que ainda têm `sent: false` — no retry, o que já subiu não é reenviado.
    * A primeira falha interrompe a fila: os arquivos restantes continuam
-   * pendentes e sobem no próximo submit.
+   * pendentes e sobem no próximo submit. Quem saiu da tela não envia mais nada, e a falha do
+   * que estava a caminho fica sem dono: o aviso geral a conta.
    */
-  private documentsStep(driver: DriverResponse): Observable<DriverResponse> {
+  private documentsStep(driver: DriverResponse, here: () => boolean): Observable<DriverResponse> {
     const queue = this.pendingFiles().filter((f) => !f.sent);
     if (queue.length === 0) return of(driver);
     return from(queue).pipe(
       concatMap((item) =>
-        this.driverService
-          .uploadDocument(driver.id, item.kind, item.file)
-          .pipe(tap(() => this.markSent(item.id))),
+        here()
+          ? this.driverService.uploadDocument(driver.id, item.kind, item.file).pipe(tap(() => this.markSent(item.id)))
+          : EMPTY,
       ),
       // `toArray()` em vez de `last()`: espera a fila completar sem a
       // possibilidade teórica de `EmptyError` vazar para o handler de anexo.
       toArray(),
       map(() => driver),
       catchError((err: HttpErrorResponse) => {
-        this.handleDocumentsError(err);
+        if (here()) this.handleDocumentsError(err);
         return EMPTY;
       }),
     );

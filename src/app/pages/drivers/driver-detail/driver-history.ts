@@ -2,8 +2,8 @@ import { HttpContext } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { Observable, catchError, map, of } from 'rxjs';
 
+import { Button } from '../../../components/core/button/button';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
 import { Icon } from '../../../components/core/icon/icon';
 import type { IconName } from '../../../components/core/icon/icon-set';
@@ -12,19 +12,20 @@ import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import { LinkedFinesCard } from '../../../components/fines/linked-fines-card';
 import { BrlPipe } from '../../../pipes/brl.pipe';
 import { AdjustmentsService } from '../../../services/adjustments.service';
-import { isNoAccess } from '../../../services/api-error';
 import { OWNED_HTTP_ERRORS } from '../../../services/http-errors.context';
 import { FinesService } from '../../../services/fines.service';
 import { InspectionsService } from '../../../services/inspections.service';
 import type { Adjustment } from '../../../types/adjustment.types';
 import type { RentalListItemDto, RentalResponseDto } from '../../../types/rental.types';
 import { adjustmentStatusMeta } from '../../../utils/adjustments-view';
-import { shortDate } from '../../../utils/owners-view';
+import { fullDate, shortDate } from '../../../utils/owners-view';
+import { rentalStatusMeta } from '../../../utils/status-maps';
 import { periodWord, periodWordPlural } from '../../rentals/charges-flex/charges-flex';
 import { progressUnits } from '../../rentals/components/rental-charges-card/rental-charge-rows';
+import { type Answer, answer } from './answer';
+import { rentalCar } from './rental-car';
 
-/** `null` = o acesso da pessoa não cobre a leitura: ela não vê a linha. `'failed'` = pode tentar de novo. */
-type Answer<T> = T | 'failed' | null;
+type Sheet = 'rentals' | 'fines' | 'adjustments';
 
 interface Row {
   readonly key: string;
@@ -34,9 +35,8 @@ interface Row {
   readonly cents?: number;
   readonly late?: boolean;
   readonly link?: readonly unknown[];
-  readonly query?: Readonly<Record<string, string>>;
   /** Abre a folha com a lista, em vez de outra página. */
-  readonly sheet?: 'fines' | 'adjustments';
+  readonly sheet?: Sheet;
   readonly retry?: () => void;
   readonly loading?: boolean;
 }
@@ -47,23 +47,19 @@ const OWNED = new HttpContext().set(OWNED_HTTP_ERRORS, true);
 /** Quantas multas e ajustes a página lê para contar. */
 const READ = 50;
 
-function answer<T>(source: Observable<T>): Observable<Answer<T>> {
-  return source.pipe(
-    map((value): Answer<T> => value),
-    catchError((err: unknown) => of<Answer<T>>(isNoAccess(err) ? null : 'failed')),
-  );
-}
+/** Quantos aluguéis a folha mostra antes do "Ver todos". */
+const LAST = 5;
 
 /**
  * Tudo que é do motorista, a um toque: aluguéis, pagamentos, ajustes, multas e vistorias. Cada linha
- * diz o resumo e abre a página da coisa; multas e ajustes, que não têm página por motorista, abrem
- * a lista numa folha. Um valor só aparece quando ele veio pronto do servidor.
+ * diz o resumo e abre a página da coisa; aluguéis, multas e ajustes, que são vários, abrem a lista
+ * numa folha. Um valor só aparece quando ele veio pronto do servidor.
  */
 @Component({
   selector: 'app-driver-history',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    BottomSheet, BrlPipe, Icon, LinkedFinesCard, ListChevron, ListGroup, ListRow, RouterLink, StatusChip,
+    BottomSheet, BrlPipe, Button, Icon, LinkedFinesCard, ListChevron, ListGroup, ListRow, RouterLink, StatusChip,
   ],
   // Sem permissão em nada, não sobra um cartão só com o título.
   host: { '[class]': "rows().length ? 'block' : 'hidden'" },
@@ -78,7 +74,7 @@ function answer<T>(source: Observable<T>): Observable<Answer<T>> {
             </span>
           </div>
         } @else if (row.link; as link) {
-          <a appListRow [routerLink]="link" [queryParams]="row.query" [attr.data-history]="row.key">
+          <a appListRow [routerLink]="link" [attr.data-history]="row.key">
             <span class="tile"><app-icon [name]="row.icon" [size]="20" /></span>
             <span class="t"><b>{{ row.title }}</b><small>{{ row.detail }}</small></span>
             @if (row.cents !== undefined) {
@@ -114,7 +110,26 @@ function answer<T>(source: Observable<T>): Observable<Answer<T>> {
       }
     </app-list-group>
 
-    @if (sheet() === 'fines') {
+    @if (sheet() === 'rentals') {
+      <app-bottom-sheet title="Últimos aluguéis" (closed)="sheet.set(null)">
+        <app-list-group flat>
+          @for (r of lastRentals(); track r.id) {
+            <a appListRow [routerLink]="['/alugueis', r.id]" data-last-rental>
+              <span class="t"><b>{{ date(r.startDate) }} a {{ date(r.endDate) }}</b><small>{{ car(r) }}</small></span>
+              <span class="v flex flex-col items-end gap-1">
+                @if (r.totalAmount != null) { {{ r.totalAmount | brl }} }
+                <app-status-chip size="sm" [colorClass]="status(r).chip">{{ status(r).label }}</app-status-chip>
+              </span>
+              <app-list-chevron />
+            </a>
+          }
+        </app-list-group>
+        <div sheetFooter>
+          <a appButton="neutral" class="w-full" [routerLink]="['/alugueis']" [queryParams]="{ driverId: driverId() }"
+            data-all-rentals>Ver todos</a>
+        </div>
+      </app-bottom-sheet>
+    } @else if (sheet() === 'fines') {
       <app-bottom-sheet title="Multas" (closed)="sheet.set(null)">
         <app-linked-fines-card [driverId]="driverId()" inSheet />
       </app-bottom-sheet>
@@ -145,13 +160,22 @@ export class DriverHistory {
   /** `undefined` = lendo, `'failed'` = não deu, `null` = sem permissão. */
   readonly rentals = input.required<Answer<readonly RentalListItemDto[]> | undefined>();
   readonly rentalsTotal = input(0);
-  /** O aluguel em curso (ou reservado) com as cobranças. */
-  readonly detail = input<RentalResponseDto | null>(null);
+  /** O aluguel em curso, ou o reservado. */
+  readonly rental = input<RentalListItemDto | null>(null);
+  /** O mesmo aluguel com as cobranças. */
+  readonly detail = input<Answer<RentalResponseDto>>(null);
   readonly today = input.required<string>();
   readonly retryRentals = output<void>();
 
-  protected readonly sheet = signal<'fines' | 'adjustments' | null>(null);
+  protected readonly sheet = signal<Sheet | null>(null);
   protected readonly day = shortDate;
+  protected readonly date = fullDate;
+  protected readonly car = rentalCar;
+
+  protected readonly lastRentals = computed<readonly RentalListItemDto[]>(() => {
+    const list = this.rentals();
+    return list && list !== 'failed' ? list.slice(0, LAST) : [];
+  });
 
   private readonly fines = rxResource({
     params: () => this.driverId(),
@@ -166,7 +190,7 @@ export class DriverHistory {
   });
   /** O servidor não filtra vistoria por motorista: vale a última do aluguel à vista. */
   private readonly inspections = rxResource({
-    params: () => this.detail()?.id,
+    params: () => this.rental()?.id,
     stream: ({ params }) =>
       answer(this.inspectionsService.peek({ rentalId: params, sort: 'date,desc', page: 0, size: 1 }, OWNED)),
   });
@@ -200,23 +224,23 @@ export class DriverHistory {
     return {
       ...base,
       detail: parts.join(', '),
-      link: ['/alugueis'],
-      query: { driverId: this.driverId() },
+      sheet: 'rentals',
     };
   }
 
   private paymentsRow(): Row | null {
+    const base = { key: 'payments', icon: 'money', title: 'Pagamentos' } as const;
     const rental = this.detail();
-    if (!rental) return null;
+    // Enquanto os aluguéis estão sendo lidos, a linha deles já diz que está lendo.
+    if (!rental || this.rentals() === undefined) return null;
+    if (rental === 'failed') return { ...base, detail: 'Não foi possível carregar.', retry: () => this.retryRentals.emit() };
     const units = progressUnits((rental.charges ?? []).filter((c) => c.kind !== 'CAUCAO'));
     if (units.length === 0) return null;
     const paid = units.filter((unit) => unit.every((c) => c.status === 'PAID')).length;
     const word = paid === 1 ? periodWord(rental.billingFrequency).toLowerCase() : periodWordPlural(rental.billingFrequency);
     const end = rental.billingFrequency === 'WEEKLY' ? 'paga' : 'pago';
     return {
-      key: 'payments',
-      icon: 'money',
-      title: 'Pagamentos',
+      ...base,
       detail: paid === 0 ? 'Nenhum pagamento ainda' : `${paid} ${word} ${end}${paid === 1 ? '' : 's'}`,
       link: ['/alugueis', rental.id],
     };
@@ -270,7 +294,7 @@ export class DriverHistory {
 
   private inspectionsRow(): Row | null {
     const base = { key: 'inspections', icon: 'camera', title: 'Vistorias' } as const;
-    if (!this.detail()) return null;
+    if (!this.rental()) return null;
     if (this.inspections.isLoading()) return { ...base, detail: '', loading: true };
     const res = this.inspections.value();
     if (!res) return null;
@@ -284,6 +308,10 @@ export class DriverHistory {
   protected press(row: Row): void {
     if (row.retry) row.retry();
     else this.sheet.set(row.sheet ?? null);
+  }
+
+  protected status(rental: RentalListItemDto) {
+    return rentalStatusMeta(rental.status);
   }
 
   protected due(a: Adjustment): string {

@@ -20,7 +20,7 @@ import type { DriverResponse, DriverStatus } from '../../../types/driver.types';
 import { formatPhoneDisplay } from '../../../utils/phone-mask';
 import { fullDate } from '../../../utils/owners-view';
 import { DRIVER_STATUS_META } from '../../../utils/status-maps';
-import { ADDRESS_KEYS, LICENSE_KEYS } from '../driver-block-rules';
+import { ADDRESS_KEYS, LICENSE_KEYS, missingToRent } from '../driver-block-rules';
 import { DriverMoreData } from '../driver-first-mode';
 
 /** Os campos do formulário, na ordem em que o painel os distribui. */
@@ -141,15 +141,14 @@ export class DriverFormBoard {
 
   /** O que o aluguel pede do motorista e ainda não está aqui; a regra é do servidor. */
   protected readonly notes = computed<FormNote[]>(() => {
-    const cnh = this.cnhExpired() ? 'CNH vencida' : 'habilitação';
-    // Vazio só é possível quando o gravado não vale; obrigatório, ele já está em "Falta para salvar".
-    const document = this.ok('document') && !this.text('document.value');
-    const items = [
-      document ? 'número do documento' : '',
-      this.cnh().done ? '' : cnh,
-      this.text('rg') ? '' : 'RG',
-      ADDRESS_KEYS.every((key) => this.text(`address.${key}`)) ? '' : 'endereço',
-    ].filter(Boolean);
+    const items = missingToRent({
+      // Vazio só é possível quando o gravado não vale; obrigatório, ele já está em "Falta para salvar".
+      document: !this.ok('document') || !!this.text('document.value'),
+      license: this.cnh().done,
+      licenseExpired: this.cnhExpired(),
+      rg: !!this.text('rg'),
+      address: ADDRESS_KEYS.every((key) => this.text(`address.${key}`)),
+    });
     return items.length ? [{ label: 'Falta para alugar', text: sentence(items) }] : [];
   });
 

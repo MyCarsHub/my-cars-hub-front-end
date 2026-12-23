@@ -1,6 +1,7 @@
-import { AbstractControl } from '@angular/forms';
+import { AbstractControl, ValidationErrors } from '@angular/forms';
 
 import type { DriverResponse } from '../../types/driver.types';
+import { isCnpjShapeValid } from '../../utils/document-mask';
 import { isValidCnpj } from '../../utils/validators/cnpj.validator';
 import { isValidCpf } from '../../utils/validators/cpf.validator';
 
@@ -9,6 +10,51 @@ export const ADDRESS_KEYS = ['cep', 'street', 'district', 'city', 'uf'] as const
 export const LICENSE_KEYS = ['licenseNumber', 'licenseCategory', 'licenseExpiry'] as const;
 /** Every address field, the optional ones included: what "the user changed the address" compares. */
 export const ADDRESS_ALL_KEYS = ['cep', 'street', 'number', 'complement', 'district', 'city', 'uf'] as const;
+
+/** O que o aluguel pede do motorista, e se já está aqui. */
+export interface RentData {
+  readonly document: boolean;
+  /** Número, categoria e validade da CNH. */
+  readonly license: boolean;
+  readonly licenseExpired: boolean;
+  readonly rg: boolean;
+  readonly address: boolean;
+}
+
+/**
+ * O que falta para alugar, na ordem da tela. A MESMA lista no detalhe e no formulário: um não pode
+ * dizer "pronto" do que o outro diz que falta. Quem decide de verdade é o servidor, ao criar.
+ */
+export function missingToRent(has: RentData): string[] {
+  return [
+    has.document ? '' : 'número do documento',
+    has.licenseExpired ? 'CNH vencida' : has.license ? '' : 'habilitação',
+    has.rg ? '' : 'RG',
+    has.address ? '' : 'endereço',
+  ].filter(Boolean);
+}
+
+/** O mesmo, do motorista como o servidor o devolveu. */
+export function driverRentData(d: DriverResponse, licenseExpired: boolean): RentData {
+  return {
+    document: !readStoredDocument(d.document, false).fixable,
+    license: LICENSE_KEYS.every((key) => !!d[key]),
+    licenseExpired,
+    rg: !!d.rg?.trim(),
+    address: ADDRESS_KEYS.every((key) => !!d.address?.[key]?.trim()),
+  };
+}
+
+/**
+ * CPF pelo dígito verificador; CNPJ pelos 14 caracteres (11 números com o tipo em CNPJ é um CPF no
+ * campo errado). O dígito do CNPJ quem confere é o servidor.
+ */
+export function documentTypeValidator(control: AbstractControl): ValidationErrors | null {
+  const value = String(control.value ?? '');
+  if (!value) return null;
+  if (control.parent?.get('type')?.value === 'CNPJ') return isCnpjShapeValid(value) ? null : { pattern: true };
+  return isValidCpf(value) ? null : { cpfInvalid: true };
+}
 
 /**
  * A block is "started" once any of its fields has a non-blank value. Single source for both the

@@ -24,6 +24,7 @@ import {
   fullDate,
   parsePercent,
 } from '../../../utils/owners-view';
+import { phoneToSave } from '../../../utils/phone-mask';
 import { isValidCnpj } from '../../../utils/validators/cnpj.validator';
 import { isValidCpf } from '../../../utils/validators/cpf.validator';
 import { ptBrMoneyCents } from '../../../utils/validators/ptbr-money.validator';
@@ -185,11 +186,11 @@ export class OwnerFormBoard {
 
   /** O que trava o salvar, com o nome que a tela dá a cada campo e na ordem dela. */
   protected readonly missing = computed(() => {
-    const phone = this.text('phone').replace(/\D/g, '').length;
+    const phone = phoneToSave(this.text('phone'), this.stored()?.phone);
     return [
       this.text('fullName') ? '' : 'nome',
       this.document() ? '' : 'CPF ou CNPJ',
-      phone === 10 || phone === 11 ? '' : 'telefone',
+      phone && (phone === this.stored()?.phone || phone.length >= 10) ? '' : 'telefone',
       this.text('pixKey') || this.stored()?.pixKeyMasked ? '' : 'chave Pix',
       this.feeValue() == null ? 'taxa' : '',
       this.text('consent') === 'true' ? '' : 'autorização do proprietário',

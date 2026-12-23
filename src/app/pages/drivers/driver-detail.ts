@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { catchError, distinctUntilChanged, map, of, skip, startWith, switchMap } from 'rxjs';
+import { distinctUntilChanged, map, of, skip, startWith, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { BackLink } from '../../components/core/back-link/back-link';
@@ -30,6 +30,7 @@ import { DriverService } from '../../services/driver.service';
 import { InvitesService } from '../../services/invites.service';
 import { SessionService } from '../../services/session.service';
 import { DriverDocumentsCard } from './driver-documents-card';
+import { type Answer, answer } from './driver-detail/answer';
 import { DriverCardsToday } from './driver-detail/driver-cards-today';
 import { DriverDetailBoard } from './driver-detail/driver-detail-board';
 import { DriverDetailLoading } from './driver-detail/driver-detail-loading';
@@ -158,7 +159,7 @@ export class DriverDetail implements OnInit {
   /** A leitura dos aluguéis falhou, ou esta pessoa não tem acesso a eles (403). */
   protected readonly rentalsProblem = signal<'failed' | 'forbidden' | null>(null);
   /** O aluguel em curso com as cobranças; só o visual novo lê. */
-  protected readonly rentalDetail = signal<RentalResponseDto | null>(null);
+  protected readonly rentalDetail = signal<Answer<RentalResponseDto>>(null);
   /** `undefined` = lendo, `'failed'` = não deu, `null` = sem permissão. */
   protected readonly rentalsShown = computed(() => {
     if (this.rentalsLoading()) return undefined;
@@ -351,9 +352,9 @@ export class DriverDetail implements OnInit {
           this.rentals.set(res.content ?? []);
           this.rentalsTotal.set(res.total ?? 0);
           const current = this.activeRental();
-          // Só o visual novo mostra as cobranças. Sem elas, o cartão diz que não deu para ler.
+          // Só o visual novo mostra as cobranças; a falha delas fica no cartão, com tentar de novo.
           return this.next() && current
-            ? this.rentalService.getById(current.id, new HttpContext().set(OWNED_HTTP_ERRORS, true)).pipe(catchError(() => of(null)))
+            ? answer(this.rentalService.getById(current.id, new HttpContext().set(OWNED_HTTP_ERRORS, true)))
             : of(null);
         }),
         this.visit.whileOpen(),

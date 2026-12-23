@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -23,6 +23,7 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { UiNext } from '../../services/ui-next.service';
 import { OwnersService } from '../../services/owners.service';
+import { injectStillHere } from '../../services/still-here';
 import { Owner, OwnerRequest, PayoutFrequency } from '../../types/owner.types';
 import {
   applyMaskedDocumentInput,
@@ -32,7 +33,7 @@ import {
 } from '../../utils/document-mask';
 import { maskCep } from '../../utils/cep-mask';
 import { toAddressFormValue, toOwnerAddressPayload } from '../../utils/owner-address';
-import { applyMaskedPhoneInput, maskPhone, normalizePhone } from '../../utils/phone-mask';
+import { formatPhoneDisplay, maskPhone, nationalPhone, phoneToSave } from '../../utils/phone-mask';
 import {
   PAYOUT_FREQUENCY_OPTIONS,
   feeTypeForSave,
@@ -86,7 +87,7 @@ export class OwnerForm implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly stillHere = injectStillHere();
 
   protected readonly next = inject(UiNext).on;
   protected readonly consentText = OWNER_CONSENT_TEXT;
@@ -186,7 +187,7 @@ export class OwnerForm implements OnInit {
         const address = toAddressFormValue(owner.address);
         this.form.patchValue({
           fullName: owner.fullName,
-          phone: this.next() ? maskPhone(owner.phone) : (owner.phone ?? ''),
+          phone: formatPhoneDisplay(owner.phone),
           email: owner.email ?? '',
           feeKind: isFixedFee(owner.feeType) ? 'FIXED' : 'PERCENT',
           payoutFrequency: owner.payoutFrequency ?? 'MONTHLY',
@@ -237,7 +238,7 @@ export class OwnerForm implements OnInit {
   }
 
   protected onPhoneInput(event: Event): void {
-    applyMaskedPhoneInput(event, this.form.controls.phone);
+    applyMaskedDocumentInput(event, this.form.controls.phone, (value) => maskPhone(nationalPhone(value)));
   }
 
   protected pickFeeKind(kind: 'PERCENT' | 'FIXED'): void {
@@ -250,7 +251,8 @@ export class OwnerForm implements OnInit {
     const c = this.form.controls;
     const cpf = normalizeDocument(c.cpf.value);
     const cnpj = normalizeDocument(c.cnpj.value);
-    const phone = normalizePhone(c.phone.value);
+    // Intocado, volta exatamente como estava gravado, sem passar pela regra de hoje.
+    const phone = phoneToSave(c.phone.value, this.stored()?.phone);
     const removing = this.removingCnpj();
     const keepsDocument = this.stored()?.cpfMasked || (this.stored()?.cnpjMasked && !removing);
     if (!cpf && !cnpj && !keepsDocument) {
@@ -258,7 +260,7 @@ export class OwnerForm implements OnInit {
     }
     if (cpf && !isValidCpf(cpf)) c.cpf.setErrors({ cpf: true });
     if (cnpj && !isValidCnpj(cnpj)) c.cnpj.setErrors({ cnpj: true });
-    if (phone && (phone.length < 10 || phone.length > 11)) c.phone.setErrors({ phone: true });
+    if (phone && phone !== this.stored()?.phone && phone.length < 10) c.phone.setErrors({ phone: true });
     if (!c.pixKey.value.trim() && !(this.isEdit() && this.stored()?.pixKeyMasked)) {
       c.pixKey.setErrors({ required: true });
     }
@@ -313,14 +315,17 @@ export class OwnerForm implements OnInit {
     this.error.set(null);
     const id = this.editingId();
     const call = id ? this.ownersService.update(id, payload) : this.ownersService.create(payload);
+    const here = this.stillHere();
     call.subscribe({
       next: (o) => {
+        // Saiu antes da resposta: sem aviso, e não é puxado de volta.
+        if (!here()) return;
         this.saving.set(false);
         this.notifications.success(id ? 'Proprietário atualizado.' : 'Proprietário cadastrado.');
-        // Saiu antes da resposta: não é puxado de volta.
-        if (!this.destroyRef.destroyed) void this.router.navigate(['/proprietarios', o.id]);
+        void this.router.navigate(['/proprietarios', o.id]);
       },
       error: (err: HttpErrorResponse) => {
+        if (!here()) return;
         this.saving.set(false);
         const { formMessage } = this.apiErrors.handleForm(err, this.form, 'Não foi possível salvar o proprietário.');
         this.error.set(formMessage);

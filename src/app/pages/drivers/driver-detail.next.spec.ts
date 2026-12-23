@@ -163,7 +163,11 @@ describe('Detalhe do motorista, visual novo', () => {
       ['pronto', {}, 'Pronto para alugar', 'Criar aluguel'],
       ['suspenso', { status: 'SUSPENDED' as const }, 'Não pode alugar', 'Reativar'],
       ['sem CNH nem endereço', { licenseNumber: null, licenseExpiry: null, address: null }, 'Habilitação e endereço.', 'Completar cadastro'],
-      ['CNH vencida', { licenseExpiry: addDaysIso(today, -1) }, 'CNH em dia.', 'Completar cadastro'],
+      ['CNH vencida', { licenseExpiry: addDaysIso(today, -1) }, 'CNH vencida.', 'Completar cadastro'],
+      ['sem RG', { rg: null }, 'Falta para alugarRG.', 'Completar cadastro'],
+      ['sem a categoria da CNH', { licenseCategory: null }, 'Falta para alugarHabilitação.', 'Completar cadastro'],
+      ['sem documento', { document: { type: 'CPF', value: '' } }, 'Falta para alugarNúmero do documento.', 'Completar cadastro'],
+      ['endereço pela metade', { address: { ...driver().address, city: '' } }, 'Falta para alugarEndereço.', 'Completar cadastro'],
     ])('sem aluguel, %s: diz o que falta e leva até lá', async (_, over, says, action) => {
       await open({ driver: () => of(driver(over as Partial<DriverResponse>)) });
       expect(hero()).toContain(says);
@@ -175,6 +179,11 @@ describe('Detalhe do motorista, visual novo', () => {
       await click('[data-hero-action]');
       expect(text()).toContain('Reativar motorista');
       expect(service.changeStatus).not.toHaveBeenCalled();
+    });
+
+    it('telefone gravado com +55 abre a conversa com o número certo', async () => {
+      await open({ driver: () => of(driver({ contact: { email: 'a@b.com', phone: '+55 11 98765-4321' } })) });
+      expect(host().querySelector('[data-hero-whatsapp]')!.getAttribute('href')).toBe('https://wa.me/5511987654321');
     });
 
     it('sem telefone inteiro não há WhatsApp', async () => {
@@ -247,6 +256,61 @@ describe('Detalhe do motorista, visual novo', () => {
     });
   });
 
+  describe('as cobranças do aluguel não abriram', () => {
+    const list = () => of({ content: [rental()] });
+    const inspections = () => of({ content: [{ id: 'ins-1', performedAt: '2026-12-08T10:00:00' }], total: 1 });
+
+    it('a linha de pagamentos diz e tenta de novo; as vistorias continuam', async () => {
+      const detail = vi.fn<() => Observable<RentalResponseDto>>(() => httpError(500));
+      await open({ rentals: list, detail, inspections });
+      expect(text('[data-history="payments"]')).toContain('Não foi possível carregar.');
+      expect(text('[data-history="inspections"]')).toContain('Última em 08/12');
+      detail.mockImplementation(() => of(charges({ status: 'PAID', in: -7 }, { status: 'PENDING', in: 1 })));
+      await click('[data-history="payments"]');
+      expect(text('[data-history="payments"]')).toContain('1 semana paga');
+      expect(text('[data-driver-hero]')).toContain('Cobranças em dia');
+    });
+
+    it('403 sem o código da equipe também é falha', async () => {
+      await open({ rentals: list, detail: () => httpError(403) });
+      expect(text('[data-history="payments"]')).toContain('Tentar de novo');
+    });
+
+    it('só o "sem acesso" da equipe esconde: sem linha, sem erro no cartão', async () => {
+      await open({ rentals: list, detail: staffNoAccess, inspections });
+      expect(host().querySelector('[data-history="payments"]')).toBeNull();
+      expect(text('[data-driver-hero]')).toContain('ABC-1D23, Fiat Argo');
+      expect(text('[data-driver-hero]') + text('app-driver-history')).not.toContain('Não foi possível');
+      expect(text('[data-history="inspections"]')).toContain('Última em 08/12');
+    });
+  });
+
+  describe('os últimos aluguéis', () => {
+    const page = () => host().ownerDocument;
+    const many = Array.from({ length: 7 }, (_, i) =>
+      rental({ id: `ren-${i}`, status: i ? 'COMPLETED' : 'ACTIVE', startDate: `2026-0${i + 1}-05`, endDate: `2026-0${i + 1}-25` }));
+    const rows = () => [...page().querySelectorAll<HTMLAnchorElement>('[data-last-rental]')];
+
+    it('mostra os 5 últimos com datas, carro, valor e situação, e "Ver todos" leva à lista dele', async () => {
+      await open({ rentals: () => of({ content: many, total: 7 }) });
+      await click('[data-history="rentals"]');
+      expect(rows()).toHaveLength(5);
+      const first = rows()[0].textContent!.replace(/\s+/g, ' ');
+      expect(first).toContain('05/01/2026 a 25/01/2026');
+      expect(first).toContain('ABC-1D23, Fiat Argo');
+      expect(first).toContain('R$ 900,00');
+      expect(first).toContain('Ativo');
+      expect(rows()[1].getAttribute('href')).toBe('/alugueis/ren-1');
+      expect(page().querySelector('[data-all-rentals]')!.getAttribute('href')).toBe('/alugueis?driverId=drv-1');
+    });
+
+    it('sem acesso a Cobranças, a linha não inventa valor', async () => {
+      await open({ rentals: () => of({ content: [rental({ totalAmount: undefined })] }) });
+      await click('[data-history="rentals"]');
+      expect(rows()[0].textContent).not.toMatch(/NaN|R\$/);
+    });
+  });
+
   describe('histórico', () => {
     const adjustment = (id: string, status: string, inDays: number) => ({ id, status, description: `Ajuste ${id}`, amountCents: 80_00, dueDate: addDaysIso(today, inDays) });
 
@@ -257,7 +321,6 @@ describe('Detalhe do motorista, visual novo', () => {
         inspections: () => of({ content: [{ id: 'ins-1', performedAt: '2026-12-08T10:00:00' }], total: 1 }),
       });
       expect(text('[data-history="rentals"]')).toContain('1 ativo, 2 no total');
-      expect(host().querySelector('[data-history="rentals"]')?.getAttribute('href')).toBe('/alugueis?driverId=drv-1');
       expect(text('[data-history="payments"]')).toContain('2 semanas pagas');
       expect(text('[data-history="inspections"]')).toContain('Última em 08/12');
     });

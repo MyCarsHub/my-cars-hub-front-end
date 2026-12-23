@@ -13,6 +13,7 @@ import { formatPhoneDisplay } from '../../../utils/phone-mask';
 import { DriverContactsCard } from '../driver-contacts-card';
 import { DriverDocumentsCard } from '../driver-documents-card';
 import { formatRg } from '../driver-rg-mask';
+import type { Answer } from './answer';
 import { DriverHero } from './driver-hero';
 import { DriverHistory } from './driver-history';
 
@@ -40,7 +41,7 @@ import { DriverHistory } from './driver-history';
         } @else if (rentals()) {
           <app-driver-hero [driver]="d" [rental]="rental()" [detail]="detail()" [cnhExpired]="cnh().days < 0" (reactivate)="reactivate.emit()" />
         }
-        <app-driver-history [driverId]="d.id" [rentals]="rentals()" [rentalsTotal]="rentalsTotal()" [detail]="detail()"
+        <app-driver-history [driverId]="d.id" [rentals]="rentals()" [rentalsTotal]="rentalsTotal()" [rental]="rental()" [detail]="detail()"
           [today]="today()" (retryRentals)="retryRentals.emit()" />
         <div class="@container"><app-driver-documents-card [driverId]="d.id" [isAppDriver]="d.isAppDriver" /></div>
         <app-notes-panel linkType="DRIVER" [linkId]="d.id" [linkLabel]="d.name" />
@@ -97,10 +98,10 @@ import { DriverHistory } from './driver-history';
 export class DriverDetailBoard {
   readonly driver = input.required<DriverResponse>();
   /** `undefined` = lendo, `'failed'` = não deu, `null` = sem permissão. */
-  readonly rentals = input.required<readonly RentalListItemDto[] | 'failed' | null | undefined>();
+  readonly rentals = input.required<Answer<readonly RentalListItemDto[]> | undefined>();
   readonly rentalsTotal = input(0);
   readonly rental = input<RentalListItemDto | null>(null);
-  readonly detail = input<RentalResponseDto | null>(null);
+  readonly detail = input<Answer<RentalResponseDto>>(null);
   readonly today = input.required<string>();
 
   readonly retryRentals = output<void>();

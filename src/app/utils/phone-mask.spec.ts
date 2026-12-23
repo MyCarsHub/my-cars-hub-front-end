@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { FormControl } from '@angular/forms';
 
-import { applyMaskedPhoneInput, caretAfterDigits, formatPhoneDisplay, maskPhone, normalizePhone } from './phone-mask';
+import {
+  applyMaskedPhoneInput, caretAfterDigits, formatPhoneDisplay, maskPhone, nationalPhone, normalizePhone, phoneToSave,
+} from './phone-mask';
 
 describe('phone-mask — telefone brasileiro', () => {
   describe('normalizePhone', () => {
@@ -145,5 +147,27 @@ describe('formatPhoneDisplay — telefone guardado, para leitura', () => {
     expect(formatPhoneDisplay('+55 31 3300 0003 ramal 2')).toBe('+55 31 3300 0003 ramal 2');
     expect(formatPhoneDisplay(null)).toBe('');
     expect(formatPhoneDisplay('  ')).toBe('');
+  });
+});
+
+describe('nationalPhone e phoneToSave: o código do país não corta o número', () => {
+  it.each([
+    ['+55 11 98765-4321', '11987654321'],
+    ['+551133000003', '1133000003'],
+    ['5511987654321', '11987654321'],
+    ['(55) 98765-4321', '55987654321'],
+    // DDD 55 com um número a mais: vale o que já estava digitado.
+    ['559876543210', '55987654321'],
+    ['', ''],
+  ])('%s vira %s', (value, digits) => expect(nationalPhone(value)).toBe(digits));
+
+  it.each(['+55 11 98765-4321', '1133000003', '(11) 98765-4321', '+1 415 555 0100'])(
+    'gravado como %s e intocado, volta igual',
+    (stored) => expect(phoneToSave(formatPhoneDisplay(stored), stored)).toBe(stored),
+  );
+
+  it('mexido, vão só os números', () => {
+    expect(phoneToSave('(11) 98765-4322', '+55 11 98765-4321')).toBe('11987654322');
+    expect(phoneToSave('(11) 98765-4322', null)).toBe('11987654322');
   });
 });

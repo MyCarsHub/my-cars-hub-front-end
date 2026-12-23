@@ -52,6 +52,24 @@ export function formatPhoneDisplay(value: string | null | undefined): string {
 }
 
 /**
+ * Digits of a Brazilian phone without the country code: `+55 11 98765-4321` and `5511987654321`
+ * give `11987654321`. Twelve digits without the `+` stay as typed: they may be DDD 55 plus a slip.
+ */
+export function nationalPhone(value: string | null | undefined): string {
+  const digits = (value ?? '').replace(/\D/g, '');
+  const withCountry = (value ?? '').trim().startsWith('+') || digits.length === PHONE_LENGTH + 2;
+  return normalizePhone(withCountry && digits.startsWith('55') ? digits.slice(2) : digits);
+}
+
+/**
+ * What a phone field sends: the stored text itself while the field still shows it
+ * (`formatPhoneDisplay`), so opening and saving never rewrites a number; else the typed digits.
+ */
+export function phoneToSave(shown: string, stored: string | null | undefined): string {
+  return stored && shown === formatPhoneDisplay(stored) ? stored : nationalPhone(shown);
+}
+
+/**
  * Index in `masked` right after its `count`-th digit.
  *
  * Counting DIGITS instead of raw characters is what makes the caret survive a re-format:
