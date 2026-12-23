@@ -138,10 +138,11 @@ describe('VehicleForm no visual novo', () => {
       expect(field.disabled).toBe(true);
   });
 
-  it('as fotos seguem a largura do cartão, não a da janela', () => {
-    const tiles = open(true).el.querySelector('[data-photo-tile]')!.closest('ul')!;
-    expect(tiles.className).toContain('next:@max-lg:grid-cols-2');
-    expect(tiles.closest('[class*="@container"]')).not.toBeNull();
+  it('um fundo só: Marca e Modelo seguem o que o formulário define', () => {
+    const el = open(true, null).el;
+    const board = el.querySelector('app-vehicle-form-board')!;
+    expect(board.className).toContain('[--field-fill:var(--color-surface-muted)]');
+    expect(board.querySelector('app-primary-input input')!.className).toContain('--field-fill');
   });
 
   it('fora do 1º carro o voltar continua', () => {

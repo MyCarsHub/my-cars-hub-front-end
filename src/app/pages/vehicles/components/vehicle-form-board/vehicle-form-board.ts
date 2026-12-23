@@ -100,9 +100,10 @@ const CAR_FIELDS = ['brand', 'model', 'yearManufacture', 'yearModel'];
     VehicleThumb,
   ],
   host: {
+    // `--field-fill`: Marca, Modelo, datas e listas com o fundo dos outros campos.
     // Travado (vendido) parece travado: os campos nativos vêm de quem usa, sem esse estado.
     class:
-      'block space-y-stack [&_:is(input,select,textarea):disabled]:opacity-60 [&_:is(input,select,textarea):disabled]:cursor-not-allowed',
+      'block space-y-stack [--field-fill:var(--color-surface-muted)] [&_:is(input,select,textarea):disabled]:opacity-60 [&_:is(input,select,textarea):disabled]:cursor-not-allowed',
   },
   templateUrl: './vehicle-form-board.html',
 })

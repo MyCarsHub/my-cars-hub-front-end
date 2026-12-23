@@ -563,6 +563,13 @@ describe.each(LOOKS)('VehicleForm — foto do veículo ($look)', ({ next }) => {
     expect(inSummary()).toBe(before);
   });
 
+  it.runIf(next)('as fotos seguem a largura do cartão, não a da janela', async () => {
+    await setup({ role: 'OWNER' });
+    const tiles = q('[data-photo-tile]')!.closest('ul')!;
+    expect(tiles.className).toContain('next:@max-lg:grid-cols-2');
+    expect(tiles.closest('[class*="@container"]')).not.toBeNull();
+  });
+
   it.runIf(next)('travada, a foto fica apagada e sem os 3 pontos', async () => {
     const field = renderNextPhoto({ disabled: true, hasCurrent: true });
     expect(field.querySelector('app-attachment-tile')!.classList.contains('opacity-60')).toBe(true);
