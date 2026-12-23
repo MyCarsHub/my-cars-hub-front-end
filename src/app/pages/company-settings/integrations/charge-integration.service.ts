@@ -29,10 +29,16 @@ export class ChargeIntegrationService {
   readonly saving = this._saving.asReadonly();
   readonly error = this._error.asReadonly();
 
+  /** Sobe a cada troca de contexto: a resposta pedida antes dela não escreve na sessão nova. */
+  private epoch = 0;
+
   constructor() {
     // Troca de empresa e fim de sessão: o estado da integração anterior não aparece na seguinte.
     inject(TenantResetRegistry).register(() => {
+      this.epoch++;
       this._status.set(null);
+      this._loading.set(false);
+      this._saving.set(false);
       this._error.set(null);
     });
   }
@@ -40,36 +46,58 @@ export class ChargeIntegrationService {
   load(): Observable<ChargeIntegrationStatus> {
     this._loading.set(true);
     this._error.set(null);
+    const current = this.sameSession();
     return this.http.get<ChargeIntegrationStatus>(BASE).pipe(
-      tap((s) => this._status.set(s)),
+      tap((s) => {
+        if (current()) this._status.set(s);
+      }),
       catchError((e: HttpErrorResponse) => {
-        this._error.set('Não foi possível carregar o status da integração.');
+        if (current()) this._error.set('Não foi possível carregar o status da integração.');
         return throwError(() => e);
       }),
-      finalize(() => this._loading.set(false)),
+      finalize(() => {
+        if (current()) this._loading.set(false);
+      }),
     );
   }
 
   connect(payload: ConnectChargeIntegrationRequest): Observable<ChargeIntegrationStatus> {
     this._saving.set(true);
+    const current = this.sameSession();
     return this.http.post<ChargeIntegrationStatus>(BASE, payload).pipe(
-      tap((s) => this._status.set(s)),
-      finalize(() => this._saving.set(false)),
+      tap((s) => {
+        if (current()) this._status.set(s);
+      }),
+      finalize(() => {
+        if (current()) this._saving.set(false);
+      }),
     );
   }
 
   disconnect(): Observable<void> {
     this._saving.set(true);
+    const current = this.sameSession();
     return this.http.delete<void>(BASE).pipe(
-      tap(() => this._status.set({
-        connected: false,
-        provider: null,
-        environment: null,
-        connectedAt: null,
-        lastVerifiedAt: null,
-        webhookAutoConfigured: false,
-      })),
-      finalize(() => this._saving.set(false)),
+      tap(() => {
+        if (!current()) return;
+        this._status.set({
+          connected: false,
+          provider: null,
+          environment: null,
+          connectedAt: null,
+          lastVerifiedAt: null,
+          webhookAutoConfigured: false,
+        });
+      }),
+      finalize(() => {
+        if (current()) this._saving.set(false);
+      }),
     );
+  }
+
+  /** `false` depois de uma troca de empresa ou do fim da sessão em que o pedido saiu. */
+  private sameSession(): () => boolean {
+    const epoch = this.epoch;
+    return () => epoch === this.epoch;
   }
 }

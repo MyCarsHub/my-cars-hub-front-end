@@ -1,4 +1,5 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Observable, Subject, of, throwError } from 'rxjs';
@@ -149,7 +150,12 @@ describe.each(LOOKS)('DriverPaySheet, $look', ({ next }) => {
   describe('código vencido', () => {
     const NOW = new Date('2026-10-10T12:00:00-03:00');
     const expiring = (payload: string, expiresAt: string) => () =>
-      of({ payload, qrCodeBase64: null, expiresAt });
+      of({
+        payload,
+        qrCodeBase64: null,
+        expiresAt,
+        lifetimeMs: Date.parse(expiresAt) - Date.now(),
+      });
     const inOneMinute = expiring(PAYLOAD, '2026-10-10T12:01:00-03:00');
     const later = expiring('NOVO', '2026-10-10T13:00:00-03:00');
     const tab = (state: DocumentVisibilityState) => {
@@ -226,6 +232,79 @@ describe.each(LOOKS)('DriverPaySheet, $look', ({ next }) => {
       expect(q('[data-pix-code]')).toBeNull();
       expect(flat(q('[data-pix-error]'))).toContain('O código Pix desta cobrança venceu.');
       expect(q('[data-open-checkout]')).not.toBeNull();
+    });
+  });
+
+  /** Through the real HTTP: the server says it is 12:00 and the code lives for one hour. */
+  describe.each([
+    ['2 h adiantado', 2],
+    ['2 h atrasado', -2],
+    ['certo', 0],
+  ])('relógio do celular %s', (_, hours) => {
+    const SERVER = Date.parse('2026-10-10T12:00:00-03:00');
+    const HOUR = 3_600_000;
+    let http: HttpTestingController;
+
+    function open(): void {
+      vi.useFakeTimers({ now: SERVER + hours * HOUR });
+      pixCall = vi.fn();
+      TestBed.configureTestingModule({
+        providers: [
+          ...lookProviders(next),
+          provideNoopAnimations(),
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: DRIVER_RENTAL_TODAY, useValue: () => TODAY },
+          { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } },
+        ],
+      });
+      http = TestBed.inject(HttpTestingController);
+      fixture = TestBed.createComponent(DriverPaySheet);
+      fixture.componentRef.setInput('rentalId', 'r1');
+      fixture.componentRef.setInput('chargeTitle', 'Semana 11');
+      fixture.componentRef.setInput('charge', charge());
+      fixture.detectChanges();
+    }
+    const answer = (payload: string, serverNow: number, expiresAt: number, dated = true) => {
+      http
+        .expectOne((r) => r.url.endsWith('/pix'))
+        .flush(
+          { payload, qrCodeBase64: null, expiresAt: new Date(expiresAt).toISOString() },
+          { headers: dated ? { Date: new Date(serverNow).toUTCString() } : {} },
+        );
+      fixture.detectChanges();
+    };
+
+    it('o código que acabou de chegar aparece, dura a hora dele, sai e outro é pedido', () => {
+      open();
+      answer(PAYLOAD, SERVER, SERVER + HOUR);
+      expect(flat(q('[data-pix-code]'))).toBe(PAYLOAD);
+
+      vi.advanceTimersByTime(HOUR - 1_000);
+      fixture.detectChanges();
+      http.expectNone((r) => r.url.endsWith('/pix'));
+      expect(flat(q('[data-pix-code]'))).toBe(PAYLOAD);
+
+      vi.advanceTimersByTime(1_000);
+      fixture.detectChanges();
+      expect(q('[data-pix-code]')).toBeNull();
+      answer('NOVO', SERVER + HOUR, SERVER + 2 * HOUR);
+      expect(flat(q('[data-pix-code]'))).toBe('NOVO');
+    });
+
+    it('vencido pelo relógio do servidor: avisa, sem laço', () => {
+      open();
+      answer(PAYLOAD, SERVER, SERVER - HOUR);
+      vi.advanceTimersByTime(HOUR);
+      fixture.detectChanges();
+      http.expectNone((r) => r.url.endsWith('/pix'));
+      expect(flat(q('[data-pix-error]'))).toContain('O código Pix desta cobrança venceu.');
+    });
+
+    it('resposta sem a hora do servidor: o código é mostrado, nunca julgado pelo celular', () => {
+      open();
+      answer(PAYLOAD, SERVER, SERVER + HOUR, false);
+      expect(flat(q('[data-pix-code]'))).toBe(PAYLOAD);
     });
   });
 

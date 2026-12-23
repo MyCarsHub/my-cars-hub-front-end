@@ -33,19 +33,23 @@ export class DriverRentalChargesService {
     return this.http
       .get<unknown>(
         `${RENTALS}/${encodeURIComponent(rentalId)}/charges/${encodeURIComponent(chargeId)}/pix`,
+        { observe: 'response' },
       )
-      .pipe(map(toPix));
+      .pipe(map((res) => toPix(res.body, res.headers.get('Date'))));
   }
 }
 
-function toPix(raw: unknown): DriverChargePix {
+/** `date`: when the server answered, by its own clock (readable because the API is same-origin). */
+function toPix(raw: unknown, date: string | null): DriverChargePix {
   const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
   const payload = typeof r['payload'] === 'string' ? r['payload'].trim() : '';
   if (!payload) throw new Error('Pix sem código');
+  const lifetimeMs = Date.parse(String(r['expiresAt'])) - Date.parse(date ?? '');
   return {
     payload,
     qrCodeBase64: typeof r['qrCodeBase64'] === 'string' ? r['qrCodeBase64'] : null,
     expiresAt: typeof r['expiresAt'] === 'string' ? r['expiresAt'] : null,
+    ...(Number.isFinite(lifetimeMs) ? { lifetimeMs } : {}),
   };
 }
 

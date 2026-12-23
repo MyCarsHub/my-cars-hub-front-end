@@ -51,10 +51,15 @@ const DOUBLE_TAP_LOCK_MS = 1000;
 /** The longest wait a timer accepts; past it the browser fires at once. */
 const LONGEST_TIMER_MS = 2 ** 31 - 1;
 
-/** When the code stops being accepted, in ms; `null` = no limit, or a date nobody can read. */
-function expiryOf(expiresAt: string | null): number | null {
-  const at = Date.parse(expiresAt ?? '');
-  return Number.isNaN(at) ? null : at;
+/**
+ * A stopwatch started when the code arrives. Only the time that went by counts, never what the
+ * phone says the time is. Two clocks, the longer wins: the monotonic one may stop while the phone
+ * sleeps, and the wall one may be set back. Too long only asks for a new code earlier.
+ */
+function stopwatch(): () => number {
+  const wall = Date.now();
+  const steady = performance.now();
+  return () => Math.max(Date.now() - wall, performance.now() - steady);
 }
 
 /**
@@ -76,7 +81,8 @@ type PixState =
       readonly payload: string;
       readonly qrSrc: string;
       readonly validUntil: string;
-      readonly expiresAt: number | null;
+      /** Time left of the code, in ms; `null` = no known limit. */
+      readonly left: (() => number) | null;
     }
   | { readonly kind: 'error'; readonly message: string; readonly retryable: boolean };
 
@@ -134,16 +140,17 @@ export class DriverPix {
           if (!ask) return of<PixState>({ kind: 'idle' });
           return this.service.pix(ask.rentalId, ask.charge.id).pipe(
             map((res): PixState => {
-              const expiresAt = expiryOf(res.expiresAt);
-              // Already over on arrival: said once, never asked for in a loop.
-              if (expiresAt !== null && expiresAt <= Date.now())
+              const lifetime = res.lifetimeMs;
+              // Over by the server's own clock: said once, never asked for in a loop.
+              if (lifetime !== undefined && lifetime <= 0)
                 return { kind: 'error', message: PIX_EXPIRED, retryable: true };
+              const elapsed = stopwatch();
               return {
                 kind: 'ready',
                 payload: res.payload,
                 qrSrc: qrSource(res.qrCodeBase64),
                 validUntil: validUntil(res.expiresAt),
-                expiresAt,
+                left: lifetime === undefined ? null : () => lifetime - elapsed(),
               };
             }),
             catchError((err: unknown) =>
@@ -167,7 +174,7 @@ export class DriverPix {
         this.watchExpiry();
       });
 
-    // A timer sleeps with the tab: the clock is read again when the driver comes back.
+    // A timer sleeps with the tab: the time left is read again when the driver comes back.
     const onVisible = (): void => void this.renewIfExpired();
     this.document.addEventListener('visibilitychange', onVisible);
 
@@ -239,7 +246,7 @@ export class DriverPix {
     const state = this.state();
     const over =
       state.kind === 'expired' ||
-      (state.kind === 'ready' && state.expiresAt !== null && state.expiresAt <= Date.now());
+      (state.kind === 'ready' && state.left !== null && state.left() <= 0);
     if (!over) return false;
     this.copyHint.set(null);
     if (this.document.visibilityState === 'visible') this.request$.next(this.asked);
@@ -251,8 +258,8 @@ export class DriverPix {
     if (this.expiryTimer) clearTimeout(this.expiryTimer);
     this.expiryTimer = null;
     const state = this.state();
-    if (state.kind !== 'ready' || state.expiresAt === null) return;
-    const wait = Math.min(Math.max(0, state.expiresAt - Date.now()), LONGEST_TIMER_MS);
+    if (state.kind !== 'ready' || state.left === null) return;
+    const wait = Math.min(Math.max(0, state.left()), LONGEST_TIMER_MS);
     this.expiryTimer = setTimeout(() => {
       if (!this.renewIfExpired()) this.watchExpiry();
     }, wait);

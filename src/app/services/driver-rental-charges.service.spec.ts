@@ -83,6 +83,22 @@ describe('DriverRentalChargesService', () => {
       expect(failed).toBe(true);
     });
 
+    it('quanto o código ainda dura vem dos relógios do servidor, nunca do celular', () => {
+      const lifetime = (expiresAt: string | null, date?: string) => {
+        let result: { lifetimeMs?: number } | undefined;
+        service.pix('r 1', 'c/1').subscribe((r) => (result = r));
+        http
+          .expectOne(url)
+          .flush({ payload: 'P', expiresAt }, { headers: date ? { Date: date } : {} });
+        return result?.lifetimeMs;
+      };
+      const at = 'Thu, 22 Oct 2026 02:00:00 GMT';
+      expect(lifetime('2026-10-22T00:00:00-03:00', at)).toBe(3_600_000);
+      expect(lifetime('2026-10-22T01:00:00Z', at)).toBe(-3_600_000);
+      expect(lifetime(null, at)).toBeUndefined();
+      expect(lifetime('2026-10-22T03:00:00Z')).toBeUndefined();
+    });
+
     it('o 503 do provedor chega ao chamador com o corpo intacto', () => {
       let status = 0;
       service.pix('r 1', 'c/1').subscribe({
