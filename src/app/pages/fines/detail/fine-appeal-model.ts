@@ -16,7 +16,8 @@ export const FINE_APPEAL_IN_PROGRESS = 'Já existe um recurso em andamento.';
 /** O campo das folhas do recurso: 16px, alvo de 48px, sem cor fora dos tokens. */
 export const APPEAL_FIELD_CLASS =
   'block w-full min-h-12 bg-surface-muted border border-edge-field rounded-xl px-4 py-3 text-base text-fg-body ' +
-  'focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors';
+  'focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors ' +
+  'next:rounded-field next:bg-[var(--field-fill,var(--color-surface-muted))]';
 
 /** A multa com um arquivo novo no recurso: o upload devolve só o arquivo. */
 export function withAppealDocument(fine: Fine, appealId: string, doc: FineAppealDocument): Fine {
