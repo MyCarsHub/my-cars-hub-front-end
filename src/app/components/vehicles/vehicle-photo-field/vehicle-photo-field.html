@@ -1,3 +1,39 @@
+@if (next()) {
+  <app-attachment-tile
+    photo
+    label="Foto do carro"
+    [state]="preparing() ? 'sending' : hasPhoto() ? 'filled' : 'optional'"
+    [note]="tileNote()"
+    [hint]="hasPhoto() ? '' : 'Aparece na lista. JPG, PNG ou WebP, até ' + maxLabel + '.'"
+    [image]="previewUrl()"
+    [ariaLabel]="pickLabel()"
+    [disabled]="locked()"
+    (pressed)="openPicker()"
+    data-photo-tile
+  >
+    @if (hasPhoto() && !locked()) {
+      <app-actions-menu label="Ações da foto do carro" heading="Foto do carro" [subtitle]="file()?.name ?? ''" [photo]="previewUrl()">
+        @if (previewUrl(); as url) {
+          <button type="button" role="menuitem" class="flex w-full items-center gap-3 text-left text-fg" (click)="open(url)">
+            <app-icon name="eye" [size]="20" /> Abrir
+          </button>
+        }
+        <button type="button" role="menuitem" data-photo-pick class="flex w-full items-center gap-3 text-left text-fg" (click)="openPicker()">
+          <app-icon name="swap" [size]="20" /> Trocar foto
+        </button>
+        <button type="button" role="menuitem" data-photo-remove class="flex w-full items-center gap-3 text-left text-danger-note" (click)="remove()">
+          <app-icon name="trash" [size]="20" /> Remover foto
+        </button>
+      </app-actions-menu>
+    }
+  </app-attachment-tile>
+  @if (preparing()) {
+    <p class="sr-only" role="status" data-photo-preparing>Preparando a foto…</p>
+  }
+  @if (rejection(); as message) {
+    <p data-photo-rejection role="alert" class="mt-1 text-sm text-danger-note break-words">{{ message }}</p>
+  }
+} @else {
 <div class="p-4 sm:p-6 flex gap-4 items-start min-w-0 @container">
   <!-- Miniatura QUADRADA, do tamanho da miniatura da lista de veículos. -->
   <div
@@ -89,15 +125,16 @@
       </p>
     }
   </div>
-
-  <input
-    #picker
-    data-photo-input
-    type="file"
-    [accept]="accept"
-    hidden
-    aria-hidden="true"
-    tabindex="-1"
-    (change)="onFileSelected($event)"
-  />
 </div>
+}
+
+<input
+  #picker
+  data-photo-input
+  type="file"
+  [accept]="accept"
+  hidden
+  aria-hidden="true"
+  tabindex="-1"
+  (change)="onFileSelected($event)"
+/>

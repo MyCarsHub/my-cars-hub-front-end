@@ -52,7 +52,7 @@ import { NotificationBell } from '../../notification-bell/notification-bell';
         </h1>
       </div>
     } @else {
-      @if (store.head() === 'form' && store.up()) {
+      @if (store.head() === 'form' && store.up() && !store.footerBack()) {
         <button
           type="button"
           class="press -mr-1 grid size-12 flex-none place-items-center rounded-full bg-surface text-fg

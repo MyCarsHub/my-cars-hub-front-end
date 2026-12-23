@@ -1,7 +1,11 @@
 <app-default-page-layout
   [title]="isEdit() ? 'Editar veículo' : 'Novo veículo'"
-  description="Preencha as informações do veículo."
+  [description]="next() ? savedLine() : 'Preencha as informações do veículo.'"
 >
+  @if (next()) {
+    <app-back-link pageBack placement="top" [link]="isEdit() ? ['/veiculos', editingId()] : '/veiculos'"
+      [label]="isEdit() ? (plateDisplay() ? (plateDisplay() | plate) : 'Veículo') : 'Veículos'" />
+  }
   @if (loading()) {
     <div class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm">Carregando…</div>
   } @else if (loadError(); as reason) {
@@ -49,767 +53,564 @@
         </div>
       }
 
-      <!-- ====== Identificação ====== -->
-      <app-page-card title="Identificação">
-        <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-          <div>
-            <app-form-field
-              label="Placa"
-              controlId="veiculo-plate"
-              hint="Formato: ABC1234 ou ABC1D23 (Mercosul)."
-              [required]="true"
-              [control]="form.controls.plate"
-              [messages]="plateMessages"
-            >
-              <input
-                appFieldControl
-                type="text"
-                placeholder="ABC1D23"
-                maxlength="7"
-                autocapitalize="characters" autocomplete="off" spellcheck="false"
-                [value]="plateDisplay()"
-                (input)="onPlateInput($event)"
-                [disabled]="sold()"
-                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tracking-widest tabular-nums
-                       focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
-            </app-form-field>
-
-            <!-- FEAT-0082: só com placa completa e válida. Depois de um 501
-                 (feature desligada) o botão FICA visível porém desabilitado,
-                 com a nota de uma linha explicando — controle que some sob o
-                 cursor é um modo de falha próprio. -->
-            @if (plateLookupAvailable()) {
-              <button
-                type="button"
-                data-plate-lookup
-                (click)="lookupPlate()"
-                [disabled]="plateLookupDisabled()"
-                [attr.aria-busy]="plateLookupBusy()"
-                class="mt-1 inline-flex items-center gap-1.5 min-h-11 px-3 py-2 -ml-3 rounded-lg text-sm
-                       font-medium text-primary-700 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-500/10
-                       transition-colors focus:outline-none focus-visible:ring-2
-                       focus-visible:ring-primary-500 disabled:opacity-50"
-                [class]="plateLookupBusy() ? 'disabled:cursor-wait' : 'disabled:cursor-not-allowed'"
-              >
-                @if (plateLookupBusy()) {
-                  <span
-                    class="w-4 h-4 border-2 border-primary-500 border-t-transparent rounded-full animate-spin"
-                    aria-hidden="true"
-                  ></span>
-                  Buscando…
-                } @else {
-                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
-                    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                    stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="11" cy="11" r="8" />
-                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                  </svg>
-                  Buscar dados pela placa
-                }
-              </button>
-            }
-            <!-- Live region SEMPRE presente (enquanto a feature está ligada):
-                 inserir o nó junto com o texto faz leitor de tela perder o
-                 anúncio. Vazio quando não há nota. -->
-            @if (lookups.plateLookup) {
-            <p
-              data-plate-lookup-note
-              role="status"
-              class="mt-1 text-xs"
-              [class.text-fg-subtle]="plateLookupNote()?.kind !== 'success'"
-              [class.text-success-900]="plateLookupNote()?.kind === 'success'" [class.dark:text-emerald-300]="plateLookupNote()?.kind === 'success'"
-            >
-              {{ plateLookupNote()?.text ?? '' }}
-            </p>
-            }
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-type">Tipo <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span></label>
-            <select
-              id="veiculo-type"
-              formControlName="type"
-              aria-required="true"
-              class="w-full bg-surface-muted border border-edge-field rounded-xl px-4 py-3 text-fg-body
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors">
-              @for (opt of typeOptions; track opt.value) {
-                <option [value]="opt.value">{{ opt.label }}</option>
-              }
-            </select>
-          </div>
-
-          <!-- 1º carro: cor e combustível ficam em "Mais detalhes depois". -->
-          @if (!compact()) {
-          <div>
-            <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-color">Cor</label>
+      <!-- Cada campo é escrito UMA vez; os dois visuais só mudam o lugar dele. -->
+      <ng-template #plate>
+        <div>
+          <app-form-field
+            label="Placa"
+            controlId="veiculo-plate"
+            [hint]="next() ? 'Formato ABC1234 ou ABC1D23.' : 'Formato: ABC1234 ou ABC1D23 (Mercosul).'"
+            [required]="true"
+            [control]="form.controls.plate"
+            [messages]="plateMessages"
+          >
             <input
-              id="veiculo-color"
+              appFieldControl
               type="text"
-              formControlName="color"
-              placeholder="Ex: Prata"
-              list="veiculo-color-options"
-              class="w-full min-h-12 rounded-xl bg-surface-muted px-4 text-base text-fg-body
-                     focus:outline-none focus:ring-2 focus:ring-primary-600 transition-colors" />
-            <datalist id="veiculo-color-options">
-              <option value="Branco"></option>
-              <option value="Preto"></option>
-              <option value="Prata"></option>
-              <option value="Cinza"></option>
-              <option value="Vermelho"></option>
-              <option value="Azul"></option>
-              <option value="Verde"></option>
-              <option value="Amarelo"></option>
-            </datalist>
-          </div>
+              placeholder="ABC1D23"
+              maxlength="7"
+              autocapitalize="characters" autocomplete="off" spellcheck="false"
+              [value]="plateDisplay()"
+              (input)="onPlateInput($event)"
+              [disabled]="sold()"
+              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tracking-widest tabular-nums
+                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
+          </app-form-field>
 
-          <!-- FEAT-0697: combustível e câmbio, cada um na sua célula da grade. -->
-          <app-vehicle-drive-fields [fuel]="form.controls.fuel" [transmission]="form.controls.transmission"
-            [transmissionLocked]="storedTransmission()" />
+          <!-- FEAT-0082: só com placa completa e válida. Depois de um 501
+               (feature desligada) o botão FICA visível porém desabilitado,
+               com a nota de uma linha explicando — controle que some sob o
+               cursor é um modo de falha próprio. -->
+          @if (plateLookupAvailable()) {
+            <button
+              type="button"
+              data-plate-lookup
+              (click)="lookupPlate()"
+              [disabled]="plateLookupDisabled()"
+              [attr.aria-busy]="plateLookupBusy()"
+              class="mt-1 inline-flex items-center gap-1.5 min-h-11 px-3 py-2 -ml-3 rounded-lg text-sm
+                     font-medium text-primary-700 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-500/10
+                     transition-colors focus:outline-none focus-visible:ring-2
+                     focus-visible:ring-primary-500 disabled:opacity-50"
+              [class]="plateLookupBusy() ? 'disabled:cursor-wait' : 'disabled:cursor-not-allowed'"
+            >
+              @if (plateLookupBusy()) {
+                <span
+                  class="w-4 h-4 border-2 border-primary-500 border-t-transparent rounded-full animate-spin"
+                  aria-hidden="true"
+                ></span>
+                Buscando…
+              } @else {
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8" />
+                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+                Buscar dados pela placa
+              }
+            </button>
           }
-
-          <!-- Anúncio de carregamento do catálogo para leitor de tela. FORA do
-               @if de modo: live region criada no MESMO render em que já ganha
-               texto perde o primeiro anúncio (mesmo anti-padrão da nota da
-               placa) — o nó existe desde o primeiro paint, sempre. -->
-          @if (lookups.fipeCatalog) {
-          <p class="sr-only md:col-span-3" role="status" data-fipe-loading-status>
-            {{ fipeLoading() === 'brands' ? 'Carregando marcas…'
-               : fipeLoading() === 'models' ? 'Carregando modelos…'
-               : fipeLoading() === 'years' ? 'Carregando anos…' : '' }}
+          <!-- Live region SEMPRE presente (enquanto a feature está ligada):
+               inserir o nó junto com o texto faz leitor de tela perder o
+               anúncio. Vazio quando não há nota. -->
+          @if (lookups.plateLookup) {
+          <p
+            data-plate-lookup-note
+            role="status"
+            class="mt-1 text-xs"
+            [class.text-fg-subtle]="plateLookupNote()?.kind !== 'success'"
+            [class.text-success-900]="plateLookupNote()?.kind === 'success'" [class.dark:text-emerald-300]="plateLookupNote()?.kind === 'success'"
+          >
+            {{ plateLookupNote()?.text ?? '' }}
           </p>
           }
+        </div>
+      </ng-template>
+      <ng-template #type>
+        <div>
+          <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-type">Tipo <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span></label>
+          <app-field-box select>
+          <select
+            id="veiculo-type"
+            formControlName="type"
+            aria-required="true"
+            class="w-full bg-surface-muted border border-edge-field rounded-field px-4 py-3 text-fg-body
+                   focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors">
+            @for (opt of typeOptions; track opt.value) {
+              <option [value]="opt.value">{{ opt.label }}</option>
+            }
+          </select>
+          </app-field-box>
+        </div>
+      </ng-template>
+      <ng-template #color>
+        <div>
+          <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-color">Cor</label>
+          <input
+            id="veiculo-color"
+            type="text"
+            formControlName="color"
+            placeholder="Ex: Prata"
+            list="veiculo-color-options"
+            class="w-full min-h-12 rounded-xl bg-surface-muted px-4 text-base text-fg-body next:border next:border-edge-field next:rounded-field
+                   focus:outline-none focus:ring-2 focus:ring-primary-600 transition-colors" />
+          <datalist id="veiculo-color-options">
+            <option value="Branco"></option>
+            <option value="Preto"></option>
+            <option value="Prata"></option>
+            <option value="Cinza"></option>
+            <option value="Vermelho"></option>
+            <option value="Azul"></option>
+            <option value="Verde"></option>
+            <option value="Amarelo"></option>
+          </datalist>
+        </div>
+      </ng-template>
+      <ng-template #drive>
+        <app-vehicle-drive-fields [fuel]="form.controls.fuel" [transmission]="form.controls.transmission"
+          [transmissionLocked]="storedTransmission()" />
+      </ng-template>
+      <ng-template #catalog>
+        <!-- Anúncio de carregamento do catálogo para leitor de tela. FORA do
+             @if de modo: live region criada no MESMO render em que já ganha
+             texto perde o primeiro anúncio (mesmo anti-padrão da nota da
+             placa) — o nó existe desde o primeiro paint, sempre. -->
+        @if (lookups.fipeCatalog) {
+        <p class="sr-only col-span-full" role="status" data-fipe-loading-status>
+          {{ fipeLoading() === 'brands' ? 'Carregando marcas…'
+             : fipeLoading() === 'models' ? 'Carregando modelos…'
+             : fipeLoading() === 'years' ? 'Carregando anos…' : '' }}
+        </p>
+        }
 
-          <!-- FEAT-0084: marca/modelo/ano encadeados pela FIPE, com escape
-               hatch obrigatório — carro fora da FIPE existe. Os selects só
-               PREENCHEM os controls existentes (brand/model/anos); a fonte de
-               verdade do submit não muda. -->
-          @if (catalogMode() === 'fipe') {
-            <div>
-              <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-fipe-brand">
-                Marca <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span>
-              </label>
-              <select
-                id="veiculo-fipe-brand"
-                data-fipe-brand
-                aria-required="true"
-                [attr.aria-busy]="fipeLoading() === 'brands'"
-                [attr.aria-invalid]="fieldInvalid(['brand'])"
-                [attr.aria-describedby]="fieldInvalid(['brand']) ? 'veiculo-fipe-brand-error' : null"
-                [value]="fipeBrandCode()"
-                (change)="onFipeBrandChange($event)"
-                [disabled]="sold() || fipeLoading() === 'brands'"
-                class="w-full bg-surface-muted border border-edge-field rounded-xl px-4 py-3 text-fg-body
-                       focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors">
-                <option value="">
-                  {{ fipeLoading() === 'brands' ? 'Carregando marcas…' : 'Selecione a marca…' }}
-                </option>
-                @for (brand of fipeBrands(); track brand.code) {
-                  <option [value]="brand.code">{{ brand.name | vehicleBrand }}</option>
-                }
-              </select>
-              @if (fieldInvalid(['brand'])) {
-                <p id="veiculo-fipe-brand-error" role="alert" class="text-xs text-rose-600 dark:text-rose-300 mt-1">
-                  Informe a marca.
-                </p>
+        <!-- FEAT-0084: marca/modelo/ano encadeados pela FIPE, com escape
+             hatch obrigatório — carro fora da FIPE existe. Os selects só
+             PREENCHEM os controls existentes (brand/model/anos); a fonte de
+             verdade do submit não muda. -->
+        @if (catalogMode() === 'fipe') {
+          <div>
+            <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-fipe-brand">
+              Marca <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span>
+            </label>
+            <app-field-box select>
+            <select
+              id="veiculo-fipe-brand"
+              data-fipe-brand
+              aria-required="true"
+              [attr.aria-busy]="fipeLoading() === 'brands'"
+              [attr.aria-invalid]="fieldInvalid(['brand'])"
+              [attr.aria-describedby]="fieldInvalid(['brand']) ? 'veiculo-fipe-brand-error' : null"
+              [value]="fipeBrandCode()"
+              (change)="onFipeBrandChange($event)"
+              [disabled]="sold() || fipeLoading() === 'brands'"
+              class="w-full bg-surface-muted border border-edge-field rounded-field px-4 py-3 text-fg-body
+                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors">
+              <option value="">
+                {{ fipeLoading() === 'brands' ? 'Carregando marcas…' : 'Selecione a marca…' }}
+              </option>
+              @for (brand of fipeBrands(); track brand.code) {
+                <option [value]="brand.code">{{ brand.name | vehicleBrand }}</option>
               }
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-fipe-model">
-                Modelo <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span>
-              </label>
-              <select
-                id="veiculo-fipe-model"
-                data-fipe-model
-                aria-required="true"
-                [attr.aria-busy]="fipeLoading() === 'models'"
-                [attr.aria-invalid]="fieldInvalid(['model'])"
-                [attr.aria-describedby]="fieldInvalid(['model']) ? 'veiculo-fipe-model-error' : null"
-                [value]="fipeModelCode()"
-                (change)="onFipeModelChange($event)"
-                [disabled]="sold() || !fipeBrandCode() || fipeLoading() === 'models'"
-                class="w-full bg-surface-muted border border-edge-field rounded-xl px-4 py-3 text-fg-body
-                       focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors
-                       disabled:opacity-60">
-                <option value="">
-                  {{ fipeLoading() === 'models' ? 'Carregando modelos…' :
-                     fipeBrandCode() ? 'Selecione o modelo…' : 'Escolha a marca primeiro' }}
-                </option>
-                @for (model of fipeModels(); track model.code) {
-                  <option [value]="model.code">{{ model.name | vehicleModel }}</option>
-                }
-              </select>
-              @if (fieldInvalid(['model'])) {
-                <p id="veiculo-fipe-model-error" role="alert" class="text-xs text-rose-600 dark:text-rose-300 mt-1">
-                  Informe o modelo.
-                </p>
-              }
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-fipe-year">
-                Ano (tabela FIPE)
-              </label>
-              <select
-                id="veiculo-fipe-year"
-                data-fipe-year
-                [attr.aria-busy]="fipeLoading() === 'years'"
-                [value]="fipeYearCode()"
-                (change)="onFipeYearChange($event)"
-                [disabled]="sold() || !fipeModelCode() || fipeLoading() === 'years'"
-                class="w-full bg-surface-muted border border-edge-field rounded-xl px-4 py-3 text-fg-body
-                       focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors
-                       disabled:opacity-60">
-                <option value="">
-                  {{ fipeLoading() === 'years' ? 'Carregando anos…' :
-                     fipeModelCode() ? 'Selecione o ano…' : 'Escolha o modelo primeiro' }}
-                </option>
-                @for (year of fipeYears(); track year.code) {
-                  <option [value]="year.code">{{ year.name }}</option>
-                }
-              </select>
-              <p class="text-xs text-fg-subtle mt-1">Preenche os campos de ano abaixo.</p>
-            </div>
-
-          } @else {
-            <div>
-              <app-primary-input label="Marca" [required]="true" placeholder="Ex: Fiat" formControlName="brand" autocomplete="off" [invalid]="fieldInvalid(['brand'])" [describedBy]="fieldInvalid(['brand']) ? 'veiculo-brand-error' : null" />
-              @if (fieldInvalid(['brand'])) {
-                <p class="text-xs text-rose-600 dark:text-rose-300 mt-1" id="veiculo-brand-error" role="alert">Informe a marca.</p>
-              }
-            </div>
-
-            <div>
-              <app-primary-input label="Modelo" [required]="true" placeholder="Ex: Uno" formControlName="model" autocomplete="off" [invalid]="fieldInvalid(['model'])" [describedBy]="fieldInvalid(['model']) ? 'veiculo-model-error' : null" />
-              @if (fieldInvalid(['model'])) {
-                <p class="text-xs text-rose-600 dark:text-rose-300 mt-1" id="veiculo-model-error" role="alert">Informe o modelo.</p>
-              }
-            </div>
-          }
-
-          <!-- Escape hatch / volta ao catálogo — alvo de toque ≥44px. Some
-               inteiro com a chave desligada: o dono não quer controle morto. -->
-          @if (lookups.fipeCatalog && !sold()) {
-            <div class="md:col-span-3 -my-2">
-              @if (catalogMode() === 'fipe') {
-                <button
-                  type="button"
-                  data-fipe-manual-toggle
-                  (click)="useManualMode()"
-                  class="inline-flex items-center min-h-11 px-3 py-2 -ml-3 rounded-lg text-sm font-medium
-                         text-fg-subtle hover:text-fg-body hover:bg-surface-sunken transition-colors
-                         focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:focus-visible:ring-neutral-500"
-                >
-                  Não achou na lista? Digitar manualmente
-                </button>
-              } @else {
-                <button
-                  type="button"
-                  data-fipe-catalog-toggle
-                  (click)="enterFipeMode()"
-                  class="inline-flex items-center min-h-11 px-3 py-2 -ml-3 rounded-lg text-sm font-medium
-                         text-primary-700 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-500/10 transition-colors
-                         focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-                >
-                  Selecionar da tabela FIPE
-                </button>
-              }
-              <!-- Nota do catálogo (ex.: FIPE respondeu vazio) — container
-                   sempre presente para a live region anunciar a mudança. -->
-              <p data-fipe-note role="status" class="text-xs text-fg-subtle">
-                {{ fipeCatalogNote() ?? '' }}
+            </select>
+            </app-field-box>
+            @if (fieldInvalid(['brand'])) {
+              <p id="veiculo-fipe-brand-error" role="alert" class="text-xs next:text-sm text-rose-600 dark:text-rose-300 mt-1">
+                Informe a marca.
               </p>
-            </div>
-          }
-
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-year-manufacture">Ano fabricação <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span></label>
-              <input
-                id="veiculo-year-manufacture"
-                type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Ex: 2020"
-                formControlName="yearManufacture"
-                aria-required="true"
-                [attr.aria-invalid]="fieldInvalid(['yearManufacture'])"
-                [attr.aria-describedby]="fieldInvalid(['yearManufacture']) ? 'veiculo-year-manufacture-error' : null"
-                class="w-full bg-surface-muted border border-edge-field rounded-xl px-3 py-3 text-fg-body tabular-nums
-                       focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
-              @if (yearError('yearManufacture'); as message) {
-                <p id="veiculo-year-manufacture-error" role="alert" class="text-xs text-rose-600 dark:text-rose-300 mt-1">{{ message }}</p>
-              }
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-year-model">Ano modelo <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span></label>
-              <input
-                id="veiculo-year-model"
-                type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Ex: 2020"
-                formControlName="yearModel"
-                aria-required="true"
-                [attr.aria-invalid]="fieldInvalid(['yearModel'])"
-                [attr.aria-describedby]="fieldInvalid(['yearModel']) ? 'veiculo-year-model-error' : null"
-                class="w-full bg-surface-muted border border-edge-field rounded-xl px-3 py-3 text-fg-body tabular-nums
-                       focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
-              @if (yearError('yearModel'); as message) {
-                <p id="veiculo-year-model-error" role="alert" class="text-xs text-rose-600 dark:text-rose-300 mt-1">{{ message }}</p>
-              }
-            </div>
+            }
           </div>
 
-          @if (hasYearRangeError()) {
-            <p class="text-xs text-rose-600 dark:text-rose-300 md:col-span-3 -mt-2">
-              Modelo pode ser no máximo 1 ano após fabricação.
-            </p>
-          }
-        </div>
-      </app-page-card>
+          <div>
+            <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-fipe-model">
+              Modelo <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span>
+            </label>
+            <app-field-box select>
+            <select
+              id="veiculo-fipe-model"
+              data-fipe-model
+              aria-required="true"
+              [attr.aria-busy]="fipeLoading() === 'models'"
+              [attr.aria-invalid]="fieldInvalid(['model'])"
+              [attr.aria-describedby]="fieldInvalid(['model']) ? 'veiculo-fipe-model-error' : null"
+              [value]="fipeModelCode()"
+              (change)="onFipeModelChange($event)"
+              [disabled]="sold() || !fipeBrandCode() || fipeLoading() === 'models'"
+              class="w-full bg-surface-muted border border-edge-field rounded-field px-4 py-3 text-fg-body
+                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors
+                     disabled:opacity-60">
+              <option value="">
+                {{ fipeLoading() === 'models' ? 'Carregando modelos…' :
+                   fipeBrandCode() ? 'Selecione o modelo…' : 'Escolha a marca primeiro' }}
+              </option>
+              @for (model of fipeModels(); track model.code) {
+                <option [value]="model.code">{{ model.name | vehicleModel }}</option>
+              }
+            </select>
+            </app-field-box>
+            @if (fieldInvalid(['model'])) {
+              <p id="veiculo-fipe-model-error" role="alert" class="text-xs next:text-sm text-rose-600 dark:text-rose-300 mt-1">
+                Informe o modelo.
+              </p>
+            }
+          </div>
 
-      <!-- ====== Foto do veículo (opcional) — só dono/gerente. Sobe DEPOIS de o veículo
-           existir (anexo PHOTO); se falhar, o veículo fica e o aviso oferece o reenvio. ====== -->
-      @if (canManagePhoto && !compact()) {
-        <app-page-card title="Foto do veículo (opcional)">
-          <app-vehicle-photo-field
-            [file]="photoFile()"
-            [currentUrl]="photoCurrentUrl()"
-            [hasCurrent]="photoHasCurrent()"
-            [disabled]="saving() || sold() || photoLoadFailed() || photoLoading()"
-            (filePicked)="onPhotoPicked($event)"
-            (removed)="onPhotoRemoved()"
-            (preparingChange)="photoPreparing.set($event)"
-          />
-          @if (photoLoadFailed()) {
-            <div class="px-4 pb-4 sm:px-6 sm:pb-6">
-              <app-alert-banner
-                variant="warning"
-                message="Não foi possível carregar a foto atual. Recarregue a página para trocá-la ou removê-la."
-              />
-            </div>
-          }
-          @if (photoFailure(); as failure) {
-            <div class="px-4 pb-4 sm:px-6 sm:pb-6 space-y-2" data-photo-failure>
-              <app-alert-banner variant="warning" [message]="failure" />
-              <div class="flex flex-col sm:flex-row gap-2">
-                <button
-                  type="button"
-                  data-photo-retry
-                  (click)="retryPhoto()"
-                  [disabled]="saving() || photoPreparing()"
-                  class="inline-flex items-center justify-center min-h-11 px-4 rounded-xl text-base
-                         font-semibold bg-primary-500 text-white hover:bg-primary-600
-                         disabled:opacity-60 disabled:cursor-not-allowed"
-                >
+          <div>
+            <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-fipe-year">
+              Ano (tabela FIPE)
+            </label>
+            <app-field-box select>
+            <select
+              id="veiculo-fipe-year"
+              data-fipe-year
+              [attr.aria-busy]="fipeLoading() === 'years'"
+              [value]="fipeYearCode()"
+              (change)="onFipeYearChange($event)"
+              [disabled]="sold() || !fipeModelCode() || fipeLoading() === 'years'"
+              class="w-full bg-surface-muted border border-edge-field rounded-field px-4 py-3 text-fg-body
+                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors
+                     disabled:opacity-60">
+              <option value="">
+                {{ fipeLoading() === 'years' ? 'Carregando anos…' :
+                   fipeModelCode() ? 'Selecione o ano…' : 'Escolha o modelo primeiro' }}
+              </option>
+              @for (year of fipeYears(); track year.code) {
+                <option [value]="year.code">{{ year.name }}</option>
+              }
+            </select>
+            </app-field-box>
+            <p class="text-xs next:text-sm text-fg-subtle mt-1">Preenche os campos de ano abaixo.</p>
+          </div>
+
+        } @else {
+          <div>
+            <app-primary-input label="Marca" [required]="true" placeholder="Ex: Fiat" formControlName="brand" autocomplete="off" [invalid]="fieldInvalid(['brand'])" [describedBy]="fieldInvalid(['brand']) ? 'veiculo-brand-error' : null" />
+            @if (fieldInvalid(['brand'])) {
+              <p class="text-xs next:text-sm text-rose-600 dark:text-rose-300 mt-1" id="veiculo-brand-error" role="alert">Informe a marca.</p>
+            }
+          </div>
+
+          <div>
+            <app-primary-input label="Modelo" [required]="true" placeholder="Ex: Uno" formControlName="model" autocomplete="off" [invalid]="fieldInvalid(['model'])" [describedBy]="fieldInvalid(['model']) ? 'veiculo-model-error' : null" />
+            @if (fieldInvalid(['model'])) {
+              <p class="text-xs next:text-sm text-rose-600 dark:text-rose-300 mt-1" id="veiculo-model-error" role="alert">Informe o modelo.</p>
+            }
+          </div>
+        }
+
+        <!-- Escape hatch / volta ao catálogo — alvo de toque ≥44px. Some
+             inteiro com a chave desligada: o dono não quer controle morto. -->
+        @if (lookups.fipeCatalog && !sold()) {
+          <div class="col-span-full -my-2">
+            @if (catalogMode() === 'fipe') {
+              <button
+                type="button"
+                data-fipe-manual-toggle
+                (click)="useManualMode()"
+                class="inline-flex items-center min-h-11 px-3 py-2 -ml-3 rounded-lg text-sm font-medium
+                       text-fg-subtle hover:text-fg-body hover:bg-surface-sunken transition-colors
+                       focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:focus-visible:ring-neutral-500"
+              >
+                Não achou na lista? Digitar manualmente
+              </button>
+            } @else {
+              <button
+                type="button"
+                data-fipe-catalog-toggle
+                (click)="enterFipeMode()"
+                class="inline-flex items-center min-h-11 px-3 py-2 -ml-3 rounded-lg text-sm font-medium
+                       text-primary-700 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-500/10 transition-colors
+                       focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+              >
+                Selecionar da tabela FIPE
+              </button>
+            }
+            <!-- Nota do catálogo (ex.: FIPE respondeu vazio) — container
+                 sempre presente para a live region anunciar a mudança. -->
+            <p data-fipe-note role="status" class="text-xs next:text-sm text-fg-subtle">
+              {{ fipeCatalogNote() ?? '' }}
+            </p>
+          </div>
+        }
+      </ng-template>
+      <ng-template #years>
+        <div class="grid grid-cols-2 gap-3 next:contents">
+          <div>
+            <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-year-manufacture">{{ next() ? 'Ano de fabricação' : 'Ano fabricação' }} <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span></label>
+            <input
+              id="veiculo-year-manufacture"
+              type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Ex: 2020"
+              formControlName="yearManufacture"
+              aria-required="true"
+              [attr.aria-invalid]="fieldInvalid(['yearManufacture'])"
+              [attr.aria-describedby]="fieldInvalid(['yearManufacture']) ? 'veiculo-year-manufacture-error' : null"
+              class="w-full bg-surface-muted border border-edge-field rounded-field px-3 next:px-4 next:aria-[invalid=true]:border-rose-400 py-3 text-fg-body tabular-nums
+                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
+            @if (yearError('yearManufacture'); as message) {
+              <p id="veiculo-year-manufacture-error" role="alert" class="text-xs next:text-sm text-rose-600 dark:text-rose-300 mt-1">{{ message }}</p>
+            }
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-year-model">{{ next() ? 'Ano do modelo' : 'Ano modelo' }} <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span></label>
+            <input
+              id="veiculo-year-model"
+              type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Ex: 2020"
+              formControlName="yearModel"
+              aria-required="true"
+              [attr.aria-invalid]="fieldInvalid(['yearModel'])"
+              [attr.aria-describedby]="fieldInvalid(['yearModel']) ? 'veiculo-year-model-error' : null"
+              class="w-full bg-surface-muted border border-edge-field rounded-field px-3 next:px-4 next:aria-[invalid=true]:border-rose-400 py-3 text-fg-body tabular-nums
+                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
+            @if (yearError('yearModel'); as message) {
+              <p id="veiculo-year-model-error" role="alert" class="text-xs next:text-sm text-rose-600 dark:text-rose-300 mt-1">{{ message }}</p>
+            }
+          </div>
+        </div>
+
+        @if (hasYearRangeError()) {
+          <p class="text-xs next:text-sm text-rose-600 dark:text-rose-300 col-span-full -mt-2">
+            Modelo pode ser no máximo 1 ano após fabricação.
+          </p>
+        }
+      </ng-template>
+      <ng-template #photo>
+        <app-vehicle-photo-field
+          [file]="photoFile()"
+          [currentUrl]="photoCurrentUrl()"
+          [hasCurrent]="photoHasCurrent()"
+          [disabled]="saving() || sold() || photoLoadFailed() || photoLoading()"
+          (filePicked)="onPhotoPicked($event)"
+          (removed)="onPhotoRemoved()" (previewChange)="photoPreview.set($event)"
+          (preparingChange)="photoPreparing.set($event)"
+        />
+      </ng-template>
+      <ng-template #photoNotes>
+        @if (photoLoadFailed()) {
+          <div class="px-4 pb-4 sm:px-6 sm:pb-6">
+            <app-alert-banner
+              variant="warning"
+              message="Não foi possível carregar a foto atual. Recarregue a página para trocá-la ou removê-la."
+            />
+          </div>
+        }
+        @if (photoFailure(); as failure) {
+          <div class="px-4 pb-4 sm:px-6 sm:pb-6 space-y-2" data-photo-failure>
+            <app-alert-banner variant="warning" [message]="failure" />
+            @if (next()) {
+              <div class="flex flex-col gap-2 sm:flex-row">
+                <button type="button" appButton data-photo-retry [disabled]="saving() || photoPreparing()" (click)="retryPhoto()">
                   {{ photoRetryLabel() }}
                 </button>
-                <button
-                  type="button"
-                  data-photo-skip
-                  (click)="continueWithoutPhoto()"
-                  [disabled]="saving()"
-                  class="inline-flex items-center justify-center min-h-11 px-4 rounded-xl text-base
-                         font-medium text-fg-soft bg-surface border border-edge hover:bg-surface-muted
-                         disabled:opacity-60 disabled:cursor-not-allowed"
-                >
+                <button type="button" appButton="neutral" data-photo-skip [disabled]="saving()" (click)="continueWithoutPhoto()">
                   Continuar sem a foto
                 </button>
               </div>
-            </div>
-          }
-        </app-page-card>
-      }
-
-      @if (!compact()) {
-      @if (returnUrl && returnOpensDocs) {
-        <p class="text-sm text-fg-muted" data-testid="return-to-rental">Voltar para o aluguel depois de salvar</p>
-      }
-      <!-- ====== Documentação ====== -->
-      <app-page-card title="Documentação">
-        <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-          <app-form-field
-            label="Chassi"
-            controlId="veiculo-chassis"
-            [control]="form.controls.chassis"
-            [messages]="chassisMessages"
-          >
-            <input
-              appFieldControl
-              type="text"
-              maxlength="17"
-              autocapitalize="characters"
-              placeholder="17 caracteres alfanuméricos"
-              [value]="form.controls.chassis.value"
-              (input)="onChassisInput($event)"
-              [disabled]="sold()"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tracking-wider tabular-nums
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60" />
-          </app-form-field>
-
-          <app-form-field
-            label="RENAVAM"
-            controlId="veiculo-renavam"
-            [control]="form.controls.renavam"
-            [messages]="renavamMessages" hint="Necessário para buscar multas sozinho."
-          >
-            <input
-              appFieldControl
-              type="text"
-              inputmode="numeric"
-              maxlength="11"
-              placeholder="9 a 11 dígitos"
-              [value]="form.controls.renavam.value"
-              (input)="onRenavamInput($event)"
-              [disabled]="sold()"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60" />
-          </app-form-field>
-
-          <!-- Detran passo 1 (canvas 03/12, rodada 2): no cadastro nasce com a UF do
-               endereço da locadora; editável, porque o carro pode ser de outro estado. -->
-          <app-form-field
-            label="UF do emplacamento"
-            controlId="veiculo-plate-uf"
-            [control]="form.controls.plateUf"
-            [hint]="plateUfHint()"
-          >
-            <select
-              appFieldControl
-              data-plate-uf
-              formControlName="plateUf"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60"
-            >
-              <option value="">Selecione…</option>
-              @for (uf of ufOptions; track uf) {
-                <option [value]="uf">{{ uf }}</option>
-              }
-            </select>
-          </app-form-field>
-
-          <!-- Cartões de rádio do canvas (DetranFormCel/Desk): selecionado só com borda e anel
-               laranja, sem fundo tingido; empilhados no celular, lado a lado no computador.
-               Rádio nativo (sr-only): setas do teclado e leitor de tela de graça. Vendido:
-               `form.disable()` não alcança estes rádios, por isso o `[disabled]` explícito. -->
-          <div class="md:col-span-2" data-document-owner>
-            <fieldset>
-              <legend class="block text-sm font-medium text-fg-soft mb-1.5">
-                Em nome de quem está o documento do carro?
-              </legend>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-                @for (opt of ownerOptions(); track opt.value) {
-                  @let selected = ownerChoice() === opt.value;
-                  <label
-                    [attr.data-owner-option]="opt.value"
-                    class="flex items-center gap-3 min-h-[50px] px-4 py-3 rounded-xl border bg-surface-muted
-                           text-fg-body cursor-pointer transition-colors
-                           has-[:focus-visible]:outline-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-600
-                           has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60"
-                    [class]="selected ? 'border-primary-500 ring-1 ring-primary-500' : 'border-edge-field'"
-                  >
-                    <input
-                      type="radio"
-                      class="sr-only"
-                      name="veiculo-document-owner"
-                      [value]="opt.value"
-                      [checked]="selected"
-                      [disabled]="sold()"
-                      (change)="onOwnerChoice(opt.value)"
-                    />
-                    <span
-                      aria-hidden="true"
-                      class="grid place-items-center size-5 shrink-0 rounded-full border-2"
-                      [class]="selected ? 'border-primary-500' : 'border-edge-field'"
-                    >
-                      @if (selected) {
-                        <span class="block size-2.5 rounded-full bg-primary-500"></span>
-                      }
-                    </span>
-                    <span class="min-w-0">
-                      <span class="block text-base">{{ opt.label }}</span>
-                      <span class="block text-[13px] text-fg-subtle mt-0.5">{{ opt.hint }}</span>
-                    </span>
-                  </label>
-                }
-              </div>
-            </fieldset>
-
-            @if (ownerChoice() === 'THIRD_PARTY') {
-              <app-vehicle-owner-picker
-                [control]="form.controls.ownerId"
-                [documentType]="form.controls.ownerDocumentType" [legacyMasked]="ownerDocumentMasked()"
-                [storedOwnerId]="storedOwnerId" [storedDocumentType]="storedDocumentType" [disabled]="sold()"
-              />
-            }
-          </div>
-        </div>
-      </app-page-card>
-      }
-
-      <!-- ====== Operacional ====== -->
-      <app-page-card title="Operacional">
-        <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-          <div>
-            <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-hodometer">Hodômetro (km)</label>
-            <input
-              id="veiculo-hodometer"
-              type="text"
-              inputmode="numeric"
-              autocomplete="off"
-              placeholder="45.000"
-              formControlName="hodometer"
-              (input)="onHodometerInput($event)"
-              [attr.aria-invalid]="fieldInvalid(['hodometer']) ? 'true' : null"
-              [attr.aria-describedby]="fieldInvalid(['hodometer']) ? 'veiculo-hodometer-error' : 'veiculo-hodometer-hint'"
-              class="w-full bg-surface-muted border border-edge-field rounded-xl px-4 py-3 text-fg-body tabular-nums
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
-            @if (fieldInvalid(['hodometer'])) {
-              <p class="text-xs text-rose-600 dark:text-rose-300 mt-1" id="veiculo-hodometer-error" role="alert">Use só números, como 45.000.</p>
             } @else {
-              <p class="text-xs text-fg-faint mt-1" id="veiculo-hodometer-hint">Opcional. Com ele, o km da retirada do aluguel já vem preenchido.</p>
-            }
-          </div>
-
-          @if (!compact()) {
-          <div>
-            <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-licensing-expiration">Licenciamento vence em</label>
-            <input
-              id="veiculo-licensing-expiration"
-              type="date"
-              formControlName="licensingExpiration"
-              class="w-full bg-surface-muted border border-edge-field rounded-xl px-4 py-3 text-fg-body
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-purchase-date">Data da compra</label>
-            <input
-              id="veiculo-purchase-date"
-              type="date"
-              formControlName="purchaseDate"
-              class="w-full bg-surface-muted border border-edge-field rounded-xl px-4 py-3 text-fg-body
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-purchase-price">Valor total (R$)</label>
-            <div class="relative">
-              <span class="absolute inset-y-0 left-3 flex items-center text-fg-faint text-sm" aria-hidden="true">R$</span>
-              <!-- type="text" + inputmode: `type="number"` recusa a vírgula do
-                   teclado pt-BR, reinterpreta "45.000" como 45 e não deixa a
-                   máscara de milhar escrever no campo. -->
-              <input
-                id="veiculo-purchase-price"
-                type="text"
-                inputmode="decimal"
-                autocomplete="off"
-                formControlName="purchasePrice"
-                (input)="onMoneyInput($event)"
-                placeholder="45.000,00"
-                class="w-full bg-surface-muted border border-edge-field rounded-xl pl-10 pr-4 py-3 text-fg-body tabular-nums
-                       focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
+            <div class="flex flex-col sm:flex-row gap-2">
+              <button
+                type="button"
+                data-photo-retry
+                (click)="retryPhoto()"
+                [disabled]="saving() || photoPreparing()"
+                class="inline-flex items-center justify-center min-h-11 px-4 rounded-button text-base
+                       font-semibold bg-primary-500 text-white hover:bg-primary-600
+                       disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {{ photoRetryLabel() }}
+              </button>
+              <button
+                type="button"
+                data-photo-skip
+                (click)="continueWithoutPhoto()"
+                [disabled]="saving()"
+                class="inline-flex items-center justify-center min-h-11 px-4 rounded-button text-base
+                       font-medium text-fg-soft bg-surface border border-edge hover:bg-surface-muted
+                       disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                Continuar sem a foto
+              </button>
             </div>
-            @if (fieldInvalid(['purchasePrice'])) {
-              <p class="text-xs text-rose-600 dark:text-rose-300 mt-1">Informe um valor válido (ex.: 45.000,00).</p>
             }
-            <p class="text-xs text-fg-subtle mt-1">
-              Valor pago pelo veículo. Entra no resultado da Gerência como custo de aquisição.
-            </p>
           </div>
-          @if (fipeBlockVehicleId(); as vehicleId) {
-            <app-vehicle-fipe-value class="md:col-span-3" [vehicleId]="vehicleId" [fipe]="fipeSnapshot()"
-              [coordinates]="fipeCoordinates()" [readOnly]="sold()" (refreshed)="fipeSnapshot.set($event)" />
-          }
-          }
-        </div>
-      </app-page-card>
-
-      @if (!compact()) {
-      <!-- ====== IPVA (opcional) — série de parcelas, na criação E na edição ====== -->
-      <app-page-card title="IPVA (opcional)">
-        <div class="p-4 sm:p-6 space-y-4">
-          @if (ipvaExisting(); as ex) {
-            <!-- Já há parcelas: só o resumo. Editar, pagar ou excluir é na aba IPVA do veículo. -->
-            <dl class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 text-sm" data-testid="ipva-summary">
-              <div>
-                <dt class="text-fg-subtle">Parcelas</dt>
-                <dd class="text-fg-body tabular-nums">{{ ex.count }}</dd>
-              </div>
-              <div>
-                <dt class="text-fg-subtle">Pagas</dt>
-                <dd class="text-fg-body tabular-nums">{{ ex.paidCount }} de {{ ex.count }}</dd>
-              </div>
-              <div>
-                <dt class="text-fg-subtle">Total</dt>
-                <dd class="text-fg-body tabular-nums">{{ formatCurrency(ex.totalCents) }}</dd>
-              </div>
-            </dl>
-            <a
-              [routerLink]="['/veiculos', editingId()]"
-              class="w-full sm:w-auto sm:mr-3 inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl
-                     border border-edge text-sm font-medium text-fg-soft hover:bg-surface-muted
-                     focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500">
-              Ver IPVA do veículo
-            </a>
-          }
-
-          <button
-            type="button"
-            (click)="toggleIpva()"
-            [attr.aria-expanded]="showIpva()"
-            aria-controls="veiculo-ipva-block"
-            data-testid="ipva-toggle"
+        }
+      </ng-template>
+      <ng-template #chassis>
+        <app-form-field
+          label="Chassi"
+          controlId="veiculo-chassis"
+          [control]="form.controls.chassis"
+          [messages]="chassisMessages"
+        >
+          <input
+            appFieldControl
+            type="text"
+            maxlength="17"
+            autocapitalize="characters"
+            [placeholder]="next() ? '17 letras e números' : '17 caracteres alfanuméricos'"
+            [value]="form.controls.chassis.value"
+            (input)="onChassisInput($event)"
             [disabled]="sold()"
-            [attr.title]="soldLockReason()"
-            class="w-full sm:w-auto inline-flex items-center gap-2 px-4 min-h-[44px] rounded-xl border border-edge
-                   text-sm font-medium text-fg-soft hover:bg-surface-muted
-                   disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-surface">
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              @if (showIpva()) {
-                <line x1="5" y1="12" x2="19" y2="12"/>
-              } @else {
-                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-              }
-            </svg>
-            {{ showIpva() ? 'Remover IPVA' : (ipvaExisting() ? 'Adicionar mais parcelas' : 'Adicionar IPVA') }}
-          </button>
-
-          <div id="veiculo-ipva-block" class="space-y-4">
-            @if (showIpva()) {
-              @if (ipvaSeriesRequired()) {
-                <p class="text-xs text-fg-faint" data-optional-block-hint="ipva">Opcional agora. Se começar, preencha os campos marcados.</p>
-              }
-              <app-ipva-installments-fields [group]="ipvaSeries" [required]="ipvaSeriesRequired()" />
+            class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tracking-wider tabular-nums
+                   focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60" />
+        </app-form-field>
+      </ng-template>
+      <ng-template #renavam>
+        <app-form-field
+          label="RENAVAM"
+          controlId="veiculo-renavam"
+          [control]="form.controls.renavam"
+          [messages]="renavamMessages" [hint]="next() ? 'Usado para buscar multas.' : 'Necessário para buscar multas sozinho.'"
+        >
+          <input
+            appFieldControl
+            type="text"
+            inputmode="numeric"
+            maxlength="11"
+            placeholder="9 a 11 dígitos"
+            [value]="form.controls.renavam.value"
+            (input)="onRenavamInput($event)"
+            [disabled]="sold()"
+            class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums
+                   focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60" />
+        </app-form-field>
+      </ng-template>
+      <ng-template #uf>
+        <app-form-field
+          label="UF do emplacamento"
+          controlId="veiculo-plate-uf"
+          [control]="form.controls.plateUf"
+          [hint]="plateUfHint()"
+        >
+          <app-field-box select>
+          <select
+            appFieldControl
+            data-plate-uf
+            formControlName="plateUf"
+            class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+                   focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60"
+          >
+            <option value="">Selecione…</option>
+            @for (uf of ufOptions; track uf) {
+              <option [value]="uf">{{ uf }}</option>
             }
-          </div>
-        </div>
-      </app-page-card>
-
-      <!-- ====== Financiamento (opcional) — disponível na criação E na edição ====== -->
-      <app-page-card title="Financiamento (opcional)">
-        <div class="p-4 sm:p-6 space-y-4">
-          @if (existingFinancing(); as fin) {
-            <!-- Já existe um ativo: o backend não aceita um segundo nem expõe edição aqui. -->
-            <dl class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 text-sm">
-              <div>
-                <dt class="text-fg-subtle">Contrato</dt>
-                <dd class="text-fg-body tabular-nums">{{ formatDate(fin.contractDate) }}</dd>
-              </div>
-              <div>
-                <dt class="text-fg-subtle">Valor de compra</dt>
-                <dd class="text-fg-body tabular-nums">{{ formatCurrency(fin.purchasePrice) }}</dd>
-              </div>
-              <div>
-                <dt class="text-fg-subtle">Parcelas</dt>
-                <dd class="text-fg-body tabular-nums">
-                  {{ fin.installments ?? '—' }}
-                  @if (fin.installmentAmount) {
-                    <span class="text-fg-subtle">× {{ formatCurrency(fin.installmentAmount) }}</span>
-                  }
-                </dd>
-              </div>
-            </dl>
-            <a
-              [routerLink]="['/financiamentos', fin.id]"
-              class="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl
-                     border border-edge text-sm font-medium text-fg-soft hover:bg-surface-muted
-                     focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500">
-              Ver financiamento
-            </a>
+          </select>
+          </app-field-box>
+        </app-form-field>
+      </ng-template>
+      <ng-template #owner>
+        <app-vehicle-document-owner
+          [choice]="ownerChoice()"
+          [companyName]="companyName()" [companyDocumentType]="companyDocumentType()"
+          [owner]="form.controls.ownerId" [documentType]="form.controls.ownerDocumentType"
+          [legacyMasked]="ownerDocumentMasked()" [storedOwnerId]="storedOwnerId" [storedDocumentType]="storedDocumentType"
+          [disabled]="sold()" (chosen)="onOwnerChoice($event)" (nameChange)="ownerName.set($event)"
+        />
+      </ng-template>
+      <ng-template #hodometer>
+        <div>
+          <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-hodometer">{{ next() ? 'Hodômetro' : 'Hodômetro (km)' }}</label>
+          <app-field-box [suffix]="next() ? 'km' : ''">
+          <input
+            id="veiculo-hodometer"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="45.000"
+            formControlName="hodometer"
+            (input)="onHodometerInput($event)"
+            [attr.aria-invalid]="fieldInvalid(['hodometer']) ? 'true' : null"
+            [attr.aria-describedby]="fieldInvalid(['hodometer']) ? 'veiculo-hodometer-error' : 'veiculo-hodometer-hint'"
+            class="w-full bg-surface-muted border border-edge-field rounded-field px-4 py-3 text-fg-body tabular-nums
+                   focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
+          </app-field-box>
+          @if (fieldInvalid(['hodometer'])) {
+            <p class="text-xs next:text-sm text-rose-600 dark:text-rose-300 mt-1" id="veiculo-hodometer-error" role="alert">Use só números, como 45.000.</p>
           } @else {
-            <button
-              type="button"
-              (click)="toggleFinancing()"
-              [attr.aria-expanded]="showFinancing()"
-              [disabled]="sold()"
-              [attr.title]="soldLockReason()"
-              class="w-full sm:w-auto min-h-[44px] inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-edge
-                     text-sm font-medium text-fg-soft hover:bg-surface-muted
-                     disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-surface">
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
-                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                @if (showFinancing()) {
-                  <line x1="5" y1="12" x2="19" y2="12"/>
-                } @else {
-                  <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-                }
-              </svg>
-              {{ showFinancing() ? 'Remover financiamento' : 'Adicionar financiamento' }}
-            </button>
-
-            @if (showFinancing()) {
-              <p class="text-xs text-fg-faint" data-optional-block-hint="financing">Opcional agora. Se começar, preencha os campos marcados.</p>
-              <app-financing-form-fields [formGroup]="financingForm" />
-            }
+            <p class="text-xs next:text-sm text-fg-faint next:text-fg-subtle mt-1" id="veiculo-hodometer-hint">{{ next() ? 'Já preenche o km da retirada no aluguel.' : 'Opcional. Com ele, o km da retirada do aluguel já vem preenchido.' }}</p>
           }
         </div>
-      </app-page-card>
-
-      <!-- ====== Seguro (opcional) — disponível na criação E na edição ====== -->
-      <app-page-card title="Seguro (opcional)">
-        <div class="p-4 sm:p-6 space-y-4">
-          <button
-            type="button"
-            (click)="toggleInsurance()"
-            [attr.aria-expanded]="showInsurance()"
-            aria-controls="veiculo-insurance-block"
-            [disabled]="sold()"
-            [attr.title]="soldLockReason()"
-            class="w-full sm:w-auto inline-flex items-center gap-2 px-4 min-h-[44px] rounded-xl border border-edge
-                   text-sm font-medium text-fg-soft hover:bg-surface-muted
-                   disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-surface">
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              @if (showInsurance()) {
-                <line x1="5" y1="12" x2="19" y2="12"/>
-              } @else {
-                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-              }
-            </svg>
-            {{ showInsurance() ? 'Remover seguro' : 'Adicionar seguro' }}
-          </button>
-
-          <!-- Contêiner sempre presente: `aria-controls` do gatilho precisa de um id real. -->
-          <div id="veiculo-insurance-block" class="space-y-4">
-            @if (showInsurance()) {
-              <p class="text-xs text-fg-faint" data-optional-block-hint="insurance">Opcional agora. Se começar, preencha os campos marcados.</p>
-              <app-insurance-form-fields [formGroup]="insuranceForm" />
-              <p class="text-xs text-fg-faint">
-                O veículo aceita apenas uma apólice ativa por vez. Se já houver uma,
-                o cadastro é recusado e a mensagem aparece acima.
-              </p>
-            }
-          </div>
+      </ng-template>
+      <ng-template #licensing>
+        <app-form-date label="Licenciamento vence em" controlId="veiculo-licensing-expiration" [control]="form.controls.licensingExpiration" />
+      </ng-template>
+      <ng-template #purchaseDate>
+        <app-form-date label="Data da compra" controlId="veiculo-purchase-date" [control]="form.controls.purchaseDate" />
+      </ng-template>
+      <ng-template #price>
+        <div>
+          <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-purchase-price">{{ next() ? 'Valor pago' : 'Valor total (R$)' }}</label>
+          <app-field-box prefix="R$">
+            <!-- type="text" + inputmode: `type="number"` recusa a vírgula do
+                 teclado pt-BR, reinterpreta "45.000" como 45 e não deixa a
+                 máscara de milhar escrever no campo. -->
+            <input
+              id="veiculo-purchase-price"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              formControlName="purchasePrice"
+              (input)="onMoneyInput($event)"
+              placeholder="45.000,00"
+              class="w-full bg-surface-muted border border-edge-field rounded-field pl-10 pr-4 py-3 text-fg-body tabular-nums
+                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
+          </app-field-box>
+          @if (fieldInvalid(['purchasePrice'])) {
+            <p class="text-xs next:text-sm text-rose-600 dark:text-rose-300 mt-1">Informe um valor válido (ex.: 45.000,00).</p>
+          }
+          <p class="text-xs next:text-sm text-fg-subtle mt-1">
+            {{ next() ? 'Entra no resultado do carro.' : 'Valor pago pelo veículo. Entra no resultado da Gerência como custo de aquisição.' }}
+          </p>
         </div>
-      </app-page-card>
-      }
-
-      <!-- ====== Documentos (opcional) — só no CADASTRO; na edição quem cuida é o card do detalhe.
-           O portão é `documentsEnabled()` e não `isEdit()`: depois de uma falha parcial o form vira
-           edição com o bloco ainda visível, para o retry subir só o que faltou. ====== -->
-      @if (documentsEnabled() && !compact()) {
-        <app-page-card title="Documentos (opcional)">
-          <!-- Miolo compartilhado (FIX-0232): o bloco é dono do gesto (seletor +
-               validação); o form segue dono do estado — UM arquivo por tipo,
-               substituição, `uploaded` do retry, banner de erro. -->
-          <app-pending-documents-block
-            description="Toque em um tipo para anexar os documentos do veículo. São aceitos PDF, JPG ou PNG até 10MB cada."
-            [slots]="documentSlots()"
-            [disabled]="saving()"
-            sentNote="Gerencie pelo detalhe do veículo."
-            (filePicked)="onDocFilePicked($event)"
-            (fileRejected)="onDocRejected($event)"
-            (fileRemoved)="removePendingDocument($event)"
-          />
-        </app-page-card>
-      }
-
-      <!-- ====== Mais detalhes depois (1º carro, prancha OnbUnCarro) ====== -->
-      @if (compact()) {
+      </ng-template>
+      <ng-template #fipe>
+        @if (fipeBlockVehicleId(); as vehicleId) {
+          <app-vehicle-fipe-value class="col-span-full" [vehicleId]="vehicleId" [fipe]="fipeSnapshot()"
+            [coordinates]="fipeCoordinates()" [readOnly]="sold()" (refreshed)="fipeSnapshot.set($event)" />
+        }
+      </ng-template>
+      <ng-template #extras>
+        <app-vehicle-extra-blocks
+          [vehicleId]="editingId()" [locked]="sold()" [lockReason]="soldLockReason()"
+          [ipvaSeries]="ipvaSeries" [ipvaRequired]="ipvaSeriesRequired()" [ipvaExisting]="ipvaExisting()"
+          [showIpva]="showIpva()" (ipvaToggled)="toggleIpva()"
+          [financingForm]="financingForm" [existingFinancing]="existingFinancing()"
+          [showFinancing]="showFinancing()" (financingToggled)="toggleFinancing()"
+          [insuranceForm]="insuranceForm" [showInsurance]="showInsurance()" (insuranceToggled)="toggleInsurance()"
+        />
+      </ng-template>
+      <ng-template #documents>
+        <app-pending-documents-block
+          [description]="next() ? 'Documentos em PDF, JPG ou PNG, até 10 MB cada.' : 'Toque em um tipo para anexar os documentos do veículo. São aceitos PDF, JPG ou PNG até 10MB cada.'"
+          [slots]="documentSlots()"
+          [disabled]="saving()"
+          sentNote="Gerencie pelo detalhe do veículo."
+          (filePicked)="onDocFilePicked($event)"
+          (fileRejected)="onDocRejected($event)"
+          (fileRemoved)="removePendingDocument($event)"
+        >
+          @if (next() && canManagePhoto) {
+            <li><ng-container [ngTemplateOutlet]="photo" /></li>
+          }
+        </app-pending-documents-block>
+      </ng-template>
+      <ng-template #files>
+        @if (documentsEnabled()) {
+          <ng-container [ngTemplateOutlet]="documents" />
+        } @else {
+          <ul class="grid grid-cols-2 gap-x-3 gap-y-5 p-4 sm:p-6 md:grid-cols-3 2xl:grid-cols-4">
+            <li><ng-container [ngTemplateOutlet]="photo" /></li>
+          </ul>
+        }
+        <ng-container [ngTemplateOutlet]="photoNotes" />
+      </ng-template>
+      <ng-template #more>
         <section
-          class="rounded-2xl bg-surface flex flex-col"
+          class="rounded-2xl next:rounded-card bg-surface flex flex-col"
           aria-labelledby="veiculo-mais-detalhes"
           data-more-details
         >
           <div class="flex items-center justify-between gap-3 px-4 py-5 lg:px-6">
-            <h2 id="veiculo-mais-detalhes" class="text-base font-semibold text-fg-body">
+            <h2 id="veiculo-mais-detalhes" class="text-base font-semibold text-fg-body next:text-lg/6 next:font-medium next:text-fg">
               Mais detalhes depois
             </h2>
             <app-status-chip tone="neutral">Opcional</app-status-chip>
@@ -819,6 +620,11 @@
               Cor, combustível, foto, documentação, licenciamento, compra, IPVA, financiamento,
               seguro e documentos.
             </p>
+            @if (next()) {
+              <button type="button" appButton="neutral" full aria-expanded="false" (click)="showMoreDetails()">
+                Preencher agora
+              </button>
+            } @else {
             <button
               type="button"
               aria-expanded="false"
@@ -834,43 +640,122 @@
                 <path d="m6 9 6 6 6-6" />
               </svg>
             </button>
+            }
           </div>
         </section>
-      }
-
-      <!-- ====== Ações ====== -->
-      <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3">
-        <!-- 1º carro: "Pular por enquanto" no lugar do "Cancelar" — vai ao painel e não volta
-             ao formulário (o Cancelar levava a /veiculos, e o gate devolvia para cá). -->
-        @if (fromActivation() && !isEdit()) {
-          <button
-            type="button"
-            (click)="skipActivation()"
-            data-activation-skip
-            class="w-full sm:w-auto px-5 py-3 rounded-xl text-sm font-medium text-fg-soft
-                   bg-surface border border-edge hover:bg-surface-muted">
-            Pular por enquanto
-          </button>
-        } @else {
-          <button
-            type="button"
-            (click)="cancel()"
-            class="w-full sm:w-auto px-5 py-3 rounded-xl text-sm font-medium text-fg-soft
-                   bg-surface border border-edge hover:bg-surface-muted">
-            Cancelar
-          </button>
+      </ng-template>
+      <ng-template #returnDocs>
+        @if (returnUrl && returnOpensDocs) {
+          <p class="text-sm text-fg-muted" data-testid="return-to-rental">Voltar para o aluguel depois de salvar</p>
         }
-        <!-- Desabilitado, NÃO escondido: o motivo viaja no `title` e no aviso
-             acima, para o operador entender a regra em vez de procurar um bug. -->
-        <button
-          type="submit"
-          [disabled]="saving() || sold() || photoPreparing()"
-          [attr.title]="soldLockReason()"
-          class="w-full sm:w-auto px-5 py-3 rounded-xl text-sm font-semibold bg-primary-500 text-white
-                 hover:bg-primary-600 shadow-sm disabled:opacity-60 disabled:cursor-not-allowed">
-          {{ saving() ? 'Salvando…' : (isEdit() ? 'Salvar alterações' : 'Cadastrar veículo') }}
-        </button>
-      </div>
+      </ng-template>
+
+      @if (next()) {
+        <app-vehicle-form-board
+          [parts]="{ plate, type, catalog, years, color, hodometer, drive, owner, renavam, chassis, uf, licensing, purchaseDate, price, fipe, extras, more, returnDocs, files: canManagePhoto || documentsEnabled() ? files : null }"
+          [form]="form" [editing]="isEdit()" [compact]="compact()" [activation]="fromActivation()"
+          [photoUrl]="photoPreview()" [companyName]="companyName()" [ownerName]="ownerName()" [files]="fileCount()"
+          [saving]="saving()" [disabled]="sold() || photoPreparing()" [lockReason]="soldLockReason()"
+          (save)="submit()" (cancelled)="cancel()" (skipped)="skipActivation()"
+        />
+      } @else {
+        <app-page-card title="Identificação">
+          <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+            <ng-container [ngTemplateOutlet]="plate" />
+            <ng-container [ngTemplateOutlet]="type" />
+            <!-- 1º carro: cor e combustível ficam em "Mais detalhes depois". -->
+            @if (!compact()) {
+              <ng-container [ngTemplateOutlet]="color" />
+              <ng-container [ngTemplateOutlet]="drive" />
+            }
+            <ng-container [ngTemplateOutlet]="catalog" />
+            <ng-container [ngTemplateOutlet]="years" />
+          </div>
+        </app-page-card>
+
+        <!-- Foto: só dono/gerente. Sobe DEPOIS de o veículo existir (anexo PHOTO). -->
+        @if (canManagePhoto && !compact()) {
+          <app-page-card title="Foto do veículo (opcional)">
+            <ng-container [ngTemplateOutlet]="photo" />
+            <ng-container [ngTemplateOutlet]="photoNotes" />
+          </app-page-card>
+        }
+
+        @if (!compact()) {
+          <ng-container [ngTemplateOutlet]="returnDocs" />
+          <app-page-card title="Documentação">
+            <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+              <ng-container [ngTemplateOutlet]="chassis" />
+              <ng-container [ngTemplateOutlet]="renavam" />
+              <ng-container [ngTemplateOutlet]="uf" />
+              <ng-container [ngTemplateOutlet]="owner" />
+            </div>
+          </app-page-card>
+        }
+
+        <app-page-card title="Operacional">
+          <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+            <ng-container [ngTemplateOutlet]="hodometer" />
+            @if (!compact()) {
+              <ng-container [ngTemplateOutlet]="licensing" />
+              <ng-container [ngTemplateOutlet]="purchaseDate" />
+              <ng-container [ngTemplateOutlet]="price" />
+              <ng-container [ngTemplateOutlet]="fipe" />
+            }
+          </div>
+        </app-page-card>
+
+        @if (!compact()) {
+          <ng-container [ngTemplateOutlet]="extras" />
+        }
+
+        <!-- Documentos: só no CADASTRO; na edição quem cuida é o card do detalhe. O portão é
+             `documentsEnabled()` e não `isEdit()`: depois de uma falha parcial o form vira edição com o
+             bloco ainda visível, para o retry subir só o que faltou. -->
+        @if (documentsEnabled() && !compact()) {
+          <app-page-card title="Documentos (opcional)">
+            <ng-container [ngTemplateOutlet]="documents" />
+          </app-page-card>
+        }
+
+        @if (compact()) {
+          <ng-container [ngTemplateOutlet]="more" />
+        }
+
+        <!-- ====== Ações ====== -->
+        <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3">
+          <!-- 1º carro: "Pular por enquanto" no lugar do "Cancelar" — vai ao painel e não volta
+               ao formulário (o Cancelar levava a /veiculos, e o gate devolvia para cá). -->
+          @if (fromActivation() && !isEdit()) {
+            <button
+              type="button"
+              (click)="skipActivation()"
+              data-activation-skip
+              class="w-full sm:w-auto px-5 py-3 rounded-xl text-sm font-medium text-fg-soft
+                     bg-surface border border-edge hover:bg-surface-muted">
+              Pular por enquanto
+            </button>
+          } @else {
+            <button
+              type="button"
+              (click)="cancel()"
+              class="w-full sm:w-auto px-5 py-3 rounded-xl text-sm font-medium text-fg-soft
+                     bg-surface border border-edge hover:bg-surface-muted">
+              Cancelar
+            </button>
+          }
+          <!-- Desabilitado, NÃO escondido: o motivo viaja no `title` e no aviso
+               acima, para o operador entender a regra em vez de procurar um bug. -->
+          <button
+            type="submit"
+            [disabled]="saving() || sold() || photoPreparing()"
+            [attr.title]="soldLockReason()"
+            class="w-full sm:w-auto px-5 py-3 rounded-xl text-sm font-semibold bg-primary-500 text-white
+                   hover:bg-primary-600 shadow-sm disabled:opacity-60 disabled:cursor-not-allowed">
+            {{ saving() ? 'Salvando…' : (isEdit() ? 'Salvar alterações' : 'Cadastrar veículo') }}
+          </button>
+        </div>
+      }
     </form>
   }
 </app-default-page-layout>

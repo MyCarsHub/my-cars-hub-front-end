@@ -7,8 +7,10 @@ import {
   OnInit,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
+  output,
   signal,
   viewChild,
 } from '@angular/core';
@@ -22,6 +24,10 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnersService } from '../../services/owners.service';
 import { UiNext } from '../../services/ui-next.service';
+import { CheckRow } from '../check-row/check-row';
+import { Button } from '../core/button/button';
+import { Icon } from '../core/icon/icon';
+import { FieldControl, FormField } from '../form-field/form-field';
 import { SearchSelect, SearchSelectOption } from '../search-select/search-select';
 import { Owner } from '../../types/owner.types';
 import { OwnerDocumentType } from '../../types/vehicle.types';
@@ -47,7 +53,16 @@ const DOCUMENT_OPTIONS: readonly SegmentedToggleOption<OwnerDocumentType>[] = ([
 @Component({
   selector: 'app-vehicle-owner-picker',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, SearchSelect, SegmentedToggle],
+  imports: [
+    Button,
+    CheckRow,
+    FieldControl,
+    FormField,
+    Icon,
+    ReactiveFormsModule,
+    SearchSelect,
+    SegmentedToggle,
+  ],
   templateUrl: './vehicle-owner-picker.html',
 })
 export class VehicleOwnerPicker implements OnInit {
@@ -71,6 +86,8 @@ export class VehicleOwnerPicker implements OnInit {
   readonly required = input(false);
   /** Erro de obrigatório vindo do formulário pai, depois de tentar salvar. */
   readonly showRequired = input(false);
+  /** O nome de quem está escolhido (`''` = ninguém), para o resumo do cadastro. */
+  readonly nameChange = output<string>();
 
   protected readonly consentText = CONSENT_TEXT;
   protected readonly draftText = DRAFT_TEXT;
@@ -103,6 +120,9 @@ export class VehicleOwnerPicker implements OnInit {
   protected readonly quickConsent = new FormControl(false, { nonNullable: true });
 
   protected readonly next = inject(UiNext).on;
+  protected readonly quickField =
+    'w-full bg-surface-muted border px-4 py-3 text-fg-body tabular-nums ' +
+    'focus:ring-2 focus:ring-primary-600 focus:border-primary-600';
   /** O valor do `FormControl` como sinal: ele não é um. */
   protected readonly ownerId = toSignal(
     toObservable(this.control).pipe(switchMap((c) => c.valueChanges.pipe(startWith(c.value)))),
@@ -123,6 +143,13 @@ export class VehicleOwnerPicker implements OnInit {
     if (this.storedOwnerId()) return 'Manter o proprietário atual';
     return this.legacyMasked() ? 'Manter o documento já informado' : 'Nenhum proprietário';
   });
+
+  constructor() {
+    effect(() => {
+      const picked = this.owners().find((o) => o.id === this.pickedOwnerId());
+      this.nameChange.emit(picked?.fullName ?? '');
+    });
+  }
 
   protected choose(id: string): void {
     this.control().setValue(id);

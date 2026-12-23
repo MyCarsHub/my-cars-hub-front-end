@@ -16,13 +16,14 @@ import { NotificationService } from '../../services/notification.service';
 import { VehicleIpvaService } from '../../services/vehicle-ipva.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { VehicleForm } from './vehicle-form';
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 
 /**
  * O `*` de cada campo diz exatamente o que trava o salvar. A regra de "obrigatório" é lida do
  * próprio validador (rejeita o valor vazio), nunca de uma lista escrita à mão — um validador novo
  * sem a marca, ou uma marca sem validador, quebra aqui.
  */
-describe('VehicleForm — o * acompanha o que trava o salvar', () => {
+describe.each(LOOKS)('VehicleForm — o * acompanha o que trava o salvar ($look)', ({ next }) => {
   const VEHICLE_ID = 'veh-1';
   const HINT = 'Opcional agora. Se começar, preencha os campos marcados.';
 
@@ -101,6 +102,7 @@ describe('VehicleForm — o * acompanha o que trava o salvar', () => {
     await TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
+        ...lookProviders(next),
         provideRouter([]),
         ApiErrorService,
         {
@@ -154,8 +156,21 @@ describe('VehicleForm — o * acompanha o que trava o salvar', () => {
     return control.validator?.(new FormControl('')) != null;
   }
 
+  /** Pelo id; no visual novo, a data e o proprietário levam o mesmo nome no `data-testid`. */
+  const find = (selector: string) =>
+    el().querySelector<HTMLElement>(
+      selector.startsWith('#') ? `${selector}, [data-testid="${selector.slice(1)}"]` : selector,
+    );
+
   /** `*` visível no rótulo do campo E `aria-required` no controle. */
   function marked(field: HTMLElement): { star: boolean; aria: boolean } {
+    // Calendário e busca são botões: o * vem no rótulo ligado por `aria-labelledby`, e
+    // `aria-required` não existe em botão.
+    if (field.matches('button')) {
+      const label = document.getElementById(field.getAttribute('aria-labelledby')!.split(' ')[0]);
+      const star = !!label?.querySelector('[aria-hidden="true"]')?.textContent?.includes('*');
+      return { star, aria: star };
+    }
     const label =
       field.closest('app-primary-input')?.querySelector('label') ??
       el().querySelector(`label[for="${field.id}"]`);
@@ -177,7 +192,7 @@ describe('VehicleForm — o * acompanha o que trava o salvar', () => {
         expect(required, `${name} não pode ser obrigatório sem campo`).toBe(false);
         continue;
       }
-      const field = el().querySelector<HTMLElement>(selector);
+      const field = find(selector);
       expect(field, `${name} (${selector}) na tela`).not.toBeNull();
       expect(marked(field!), name).toEqual({ star: required, aria: required });
     }
@@ -215,10 +230,10 @@ describe('VehicleForm — o * acompanha o que trava o salvar', () => {
 
   it('proprietário: aparece sem * e vazio não trava o salvar (o carro fica com o chip)', async () => {
     await setup(false);
-    expect(el().querySelector('#veiculo-owner-select')).toBeNull();
+    expect(find('#veiculo-owner-select')).toBeNull();
     api().onOwnerChoice('THIRD_PARTY');
     fixture.detectChanges();
-    const field = el().querySelector<HTMLElement>('#veiculo-owner-select')!;
+    const field = find('#veiculo-owner-select')!;
     expect(marked(field)).toEqual({ star: false, aria: false });
 
     fillVehicle();
@@ -236,12 +251,12 @@ describe('VehicleForm — o * acompanha o que trava o salvar', () => {
       fixture.detectChanges();
       expect(hint('financing')?.textContent?.trim()).toBe(HINT);
       expectMarksMatchValidators(api().financingForm, FINANCING_FIELDS);
-      expect(marked(el().querySelector('#financiamento-contract-date')!).star).toBe(true);
+      expect(marked(find('#financiamento-contract-date')!).star).toBe(true);
 
       api().toggleFinancing();
       fixture.detectChanges();
       expect(hint('financing')).toBeNull();
-      expect(el().querySelector('#financiamento-contract-date')).toBeNull();
+      expect(find('#financiamento-contract-date')).toBeNull();
     });
 
     it('seguro: aberto mostra a linha de ajuda e os *; fechado, nada', async () => {

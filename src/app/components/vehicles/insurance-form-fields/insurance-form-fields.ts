@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { AbstractControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { FieldBox } from '../../form-field/field-box';
 import { FieldControl, FormField } from '../../form-field/form-field';
+import { FormDate } from '../../form-field/form-date';
 import { applyPtBrMoneyMaskToControl } from '../../../utils/ptbr-money-mask';
 import {
   INSURANCE_COVERAGE_OPTIONS,
@@ -19,7 +21,7 @@ import {
 @Component({
   selector: 'app-insurance-form-fields',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, FormField, FieldControl],
+  imports: [ReactiveFormsModule, FormField, FieldControl, FormDate, FieldBox],
   templateUrl: './insurance-form-fields.html',
 })
 export class InsuranceFormFields {

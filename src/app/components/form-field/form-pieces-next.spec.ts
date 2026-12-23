@@ -188,7 +188,14 @@ describe('anexos no visual novo', () => {
     expect(notes(root)).toEqual(['Falta enviar', 'Opcional', 'cnh.pdf', 'Enviado']);
     const removed: unknown[] = [];
     f.componentInstance.fileRemoved.subscribe((id) => removed.push(id));
-    const remove = root.querySelectorAll<HTMLButtonElement>('[aria-label="Remover cnh.pdf"]');
+    // Só o arquivo ainda não enviado tem os 3 pontos; "Abrir" só com o arquivo em mãos.
+    const dots = root.querySelectorAll<HTMLButtonElement>('[aria-haspopup="menu"]');
+    expect(dots).toHaveLength(1);
+    dots[0].click();
+    f.detectChanges();
+    const items = Array.from(document.querySelectorAll('[role="menuitem"]'), (i) => i.textContent!.trim());
+    expect(items).toEqual(['Trocar arquivo', 'Remover']);
+    const remove = document.querySelectorAll<HTMLButtonElement>('[aria-label="Remover cnh.pdf"]');
     expect(remove).toHaveLength(1);
     remove[0].click();
     expect(removed).toEqual([1]);
@@ -233,6 +240,8 @@ describe('anexos no visual novo', () => {
       const root = f.nativeElement as HTMLElement;
       f.detectChanges();
       expect(notes(root)).toEqual(['cnh.pdf', 'Falta enviar', 'Opcional']);
+      expect(root.querySelectorAll('[aria-haspopup="menu"]')).toHaveLength(1);
+      expect(root.querySelector('[data-kind="CNH"] [aria-haspopup="menu"]')).not.toBeNull();
       q(root, '[data-kind="CNH"] button').click();
       f.detectChanges();
       const actions = Array.from(

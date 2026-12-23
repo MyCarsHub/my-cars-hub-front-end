@@ -16,7 +16,9 @@ import {
 } from './document-file-rules';
 import { AttachmentState, AttachmentTile } from './attachment-tile';
 import { UiNext } from '../../services/ui-next.service';
-import { Button } from '../core/button/button';
+import { ActionsMenu } from '../core/actions-menu/actions-menu';
+import { Icon } from '../core/icon/icon';
+import { DocumentPreviewService } from '../document-preview/document-preview.service';
 
 /** Um arquivo pendente como o bloco o exibe — o DONO do estado é o form. */
 export interface PendingFileView {
@@ -26,6 +28,8 @@ export interface PendingFileView {
   sizeText: string;
   /** Já subiu numa tentativa anterior (retry de falha parcial): slot tranca. */
   sent: boolean;
+  /** Os bytes, para o "Abrir" do menu (visual novo). Sem eles o menu só troca e remove. */
+  blob?: Blob;
 }
 
 /** Um slot de tipo no CADASTRO, com os arquivos escolhidos dentro. */
@@ -52,12 +56,15 @@ export interface PendingSlotView {
  * UM arquivo por tipo (regra de produto): slot com pendente mostra
  * "Substituir" — a escolha SUBSTITUI, nunca acrescenta; slot com arquivo já
  * ENVIADO tranca (o anexo pertence ao pai e sai pelo card do detalhe).
+ *
+ * Visual novo: Abrir, Trocar e Remover ficam nos 3 pontos da folha, e um `<li>` projetado entra
+ * antes dos tipos (a foto do carro, no cadastro do veículo).
  */
 @Component({
   selector: 'app-pending-documents-block',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  imports: [AttachmentTile, Button],
+  imports: [ActionsMenu, AttachmentTile, Icon],
   templateUrl: './pending-documents-block.html',
 })
 export class PendingDocumentsBlock {
@@ -115,6 +122,12 @@ export class PendingDocumentsBlock {
     }
 
     this.filePicked.emit({ kind, file });
+  }
+
+  private readonly preview = inject(DocumentPreviewService);
+
+  protected open(title: string, file: PendingFileView): void {
+    if (file.blob) this.preview.open({ source: file.blob, fileName: file.name, title });
   }
 
   /** Visual novo. "Outros" é convite, não falta: ninguém deve um arquivo sem nome. */

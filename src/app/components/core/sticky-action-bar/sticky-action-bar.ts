@@ -3,6 +3,7 @@ import {
   Component,
   booleanAttribute,
   computed,
+  effect,
   inject,
   input,
   output,
@@ -10,6 +11,7 @@ import {
 import { RouterLink } from '@angular/router';
 
 import { UiNext } from '../../../services/ui-next.service';
+import { DockStore } from '../dock/dock.store';
 import { Icon } from '../icon/icon';
 
 const ACTION =
@@ -129,6 +131,16 @@ export class StickyActionBar {
 
   protected readonly next = inject(UiNext).on;
   protected readonly actionClass = ACTION;
+  private readonly dock = inject(DockStore);
+
+  constructor() {
+    effect((onCleanup) => {
+      if (!this.next() || !this.backLabel()) return;
+      this.dock.footerBack.set(true);
+      onCleanup(() => this.dock.footerBack.set(false));
+    });
+  }
+
   /** Desligada, a ação vira um botão `disabled`: um link sem destino ainda navegaria no toque. */
   protected readonly enabledLink = computed(() => (this.actionDisabled() ? null : this.actionLink()));
 }

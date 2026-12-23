@@ -1,8 +1,7 @@
-<div class="p-4 sm:p-6 space-y-3">
-  <p class="text-sm text-fg-muted">{{ description() }}</p>
-
+<div class="p-4 sm:p-6 space-y-3 next:pt-0">
   @if (next()) {
-    <ul class="grid grid-cols-2 gap-x-3 gap-y-5 pt-1 md:grid-cols-3 2xl:grid-cols-4">
+    <ul class="grid grid-cols-2 gap-x-3 gap-y-5 md:grid-cols-3 2xl:grid-cols-4">
+      <ng-content select="li" />
       @for (slot of slots(); track slot.kind) {
         <li [attr.data-doc-slot]="slot.kind" [attr.data-filled]="slot.files.length > 0 ? 'true' : 'false'">
           @let file = slot.files[0];
@@ -10,30 +9,34 @@
             [state]="tileState(slot)"
             [label]="slot.label"
             [note]="tileNote(slot)"
-            [hint]="file ? (slot.sent ? file.name : file.sizeText) : slot.hint"
+            [hint]="file ? (slot.sent ? file.name : file.sizeText.replace('.', ',')) : slot.hint"
             [ariaLabel]="slotAriaLabel(slot)"
             [disabled]="disabled() || slot.sent"
             (pressed)="openPicker(slot)"
-          />
-          @for (pf of slot.files; track pf.id) {
-            @if (!pf.sent) {
-              <button
-                type="button"
-                appButton="neutral"
-                full
-                class="mt-2"
-                [disabled]="disabled()"
-                [attr.aria-label]="removeAriaLabel(pf)"
-                (click)="fileRemoved.emit(pf.id)"
-              >
-                Remover
-              </button>
+          >
+            @if (file && !file.sent && !disabled()) {
+              <app-actions-menu [label]="'Ações de ' + file.name" [heading]="slot.label" [subtitle]="file.name">
+                @if (file.blob) {
+                  <button type="button" role="menuitem" class="flex w-full items-center gap-3 text-left text-fg" (click)="open(slot.label, file)">
+                    <app-icon name="eye" [size]="20" /> Abrir
+                  </button>
+                }
+                <button type="button" role="menuitem" class="flex w-full items-center gap-3 text-left text-fg" (click)="openPicker(slot)">
+                  <app-icon name="swap" [size]="20" /> Trocar arquivo
+                </button>
+                <button type="button" role="menuitem" class="flex w-full items-center gap-3 text-left text-danger-note"
+                  [attr.aria-label]="removeAriaLabel(file)" (click)="fileRemoved.emit(file.id)">
+                  <app-icon name="trash" [size]="20" /> Remover
+                </button>
+              </app-actions-menu>
             }
-          }
+          </app-attachment-tile>
         </li>
       }
     </ul>
+    <p class="pt-1 text-sm text-fg-subtle">{{ description() }}</p>
   } @else {
+    <p class="text-sm text-fg-muted">{{ description() }}</p>
     <!-- UM arquivo por tipo (regra de produto): slot vazio anexa, slot com
          pendente SUBSTITUI, slot já enviado tranca. Cores pelos tokens do tema
          (FIX-0236, decisão do usuário): vazio = VERMELHO tracejado (falta

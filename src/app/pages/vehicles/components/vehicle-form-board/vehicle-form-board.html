@@ -1,0 +1,179 @@
+@let p = parts();
+
+<!-- O número do cartão; pronto, vira o visto verde. Não há peça pronta para isto. -->
+<ng-template #mark let-step>
+  <span
+    class="grid size-9 flex-none place-items-center rounded-full text-base transition-colors duration-change"
+    [class]="step.done ? 'bg-emerald-700 text-white' : 'bg-surface-strong text-fg'"
+    aria-hidden="true"
+    [attr.data-step-done]="step.done"
+  >
+    @if (step.done) {
+      <app-icon name="check" [size]="20" />
+    } @else {
+      {{ step.number }}
+    }
+  </span>
+</ng-template>
+
+@if (!editing() && !activation()) {
+  <app-step-progress label="Progresso do cadastro" [progress]="progress()" />
+}
+
+<!-- `pt-3`: a barra de etapas zera a margem dela. -->
+<div class="grid items-start gap-stack lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_24.5rem]" [class.pt-3]="!editing() && !activation()">
+  <div class="min-w-0 space-y-stack">
+    <app-page-card title="Placa">
+      <ng-container cardIcon [ngTemplateOutlet]="mark" [ngTemplateOutletContext]="{ $implicit: marks()[0] }" />
+      <p cardActions class="text-sm text-fg-subtle">
+        <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span> obrigatório
+      </p>
+      <div class="@container p-4 sm:p-6">
+        <div class="grid gap-5 @lg:grid-cols-2">
+          <ng-container [ngTemplateOutlet]="p.plate" />
+          <ng-container [ngTemplateOutlet]="p.type" />
+        </div>
+      </div>
+    </app-page-card>
+
+    <app-page-card title="O carro">
+      <ng-container cardIcon [ngTemplateOutlet]="mark" [ngTemplateOutletContext]="{ $implicit: marks()[1] }" />
+      <div class="@container p-4 sm:p-6">
+        <div class="grid gap-5 @lg:grid-cols-2">
+          <ng-container [ngTemplateOutlet]="p.catalog" />
+          <ng-container [ngTemplateOutlet]="p.years" />
+          @if (!compact()) {
+            <ng-container [ngTemplateOutlet]="p.color" />
+          }
+          <ng-container [ngTemplateOutlet]="p.hodometer" />
+          @if (!compact()) {
+            <ng-container [ngTemplateOutlet]="p.drive" />
+            @if (!editing()) {
+              <ng-container [ngTemplateOutlet]="p.owner" />
+            }
+          }
+        </div>
+      </div>
+    </app-page-card>
+
+    @if (!compact()) {
+      <ng-container [ngTemplateOutlet]="p.returnDocs" />
+      <app-page-card title="Documento">
+        <ng-container cardIcon [ngTemplateOutlet]="mark" [ngTemplateOutletContext]="{ $implicit: marks()[2] }" />
+        <app-status-chip cardActions size="sm" [tone]="pending().length ? 'amber' : 'green'" data-doc-chip>
+          {{ pending().length ? pending().length + (pending().length === 1 ? ' pendente' : ' pendentes') : 'Completo' }}
+        </app-status-chip>
+        <div class="@container space-y-5 p-4 sm:p-6">
+          @if (pending().length) {
+            <p class="text-base text-pretty text-fg-muted">
+              Pode {{ editing() ? 'salvar' : 'cadastrar' }} sem. RENAVAM, chassi e UF serão pedidos para alugar e
+              para buscar multas.
+            </p>
+          }
+          <div class="grid gap-5 @lg:grid-cols-2">
+            <ng-container [ngTemplateOutlet]="p.renavam" />
+            <ng-container [ngTemplateOutlet]="p.chassis" />
+            <ng-container [ngTemplateOutlet]="p.uf" />
+            <ng-container [ngTemplateOutlet]="p.licensing" />
+            @if (editing()) {
+              <ng-container [ngTemplateOutlet]="p.owner" />
+            }
+          </div>
+        </div>
+      </app-page-card>
+
+      @if (p.files) {
+        <app-page-card title="Foto e documentos">
+          @if (files(); as count) {
+            <p cardActions class="text-sm text-fg-muted tabular-nums">{{ count.done }} de {{ count.total }}</p>
+          }
+          <ng-container [ngTemplateOutlet]="p.files" />
+        </app-page-card>
+      }
+
+      <app-page-card [title]="editing() ? 'Compra e valor' : 'Compra'">
+        <div class="@container p-4 sm:p-6">
+          <div class="grid gap-5 @lg:grid-cols-2">
+            <ng-container [ngTemplateOutlet]="p.purchaseDate" />
+            <ng-container [ngTemplateOutlet]="p.price" />
+            <ng-container [ngTemplateOutlet]="p.fipe" />
+          </div>
+        </div>
+      </app-page-card>
+
+      <ng-container [ngTemplateOutlet]="p.extras" />
+    } @else {
+      <ng-container [ngTemplateOutlet]="p.more" />
+    }
+
+    @if (activation() && !editing()) {
+      <button type="button" appButton="neutral" full class="lg:hidden!" (click)="skipped.emit()">
+        Pular por enquanto
+      </button>
+    }
+  </div>
+
+  <aside
+    class="hidden lg:sticky lg:block"
+    [class]="editing() || activation() ? 'lg:top-4' : 'lg:top-20'"
+    aria-label="Resumo do veículo"
+    data-form-summary
+  >
+    <app-page-card title="Resumo">
+      <div class="space-y-5 p-4 sm:p-6">
+        <app-vehicle-thumb class="h-44! w-full! rounded-inner!" [vehicle]="picture()" />
+        <dl appKvList flush dense>
+          <div><dt>Placa</dt><dd>{{ plate() || 'Falta' }}</dd></div>
+          <div><dt>Carro</dt><dd>{{ car() || 'Falta' }}</dd></div>
+          <div><dt>Ano</dt><dd>{{ year() || 'Falta' }}</dd></div>
+          @if (!compact()) {
+            <div><dt>Dono</dt><dd>{{ owner() }}</dd></div>
+          }
+        </dl>
+        @if (missingText(); as list) {
+          <div data-summary-missing>
+            <p class="text-base text-fg">Falta para {{ editing() ? 'salvar' : 'cadastrar' }}</p>
+            <p class="text-base text-fg-muted">{{ list }}</p>
+          </div>
+        }
+        <div data-summary-pending>
+          <p class="text-base text-fg">Dados pendentes</p>
+          <p class="text-base text-fg-muted">{{ pendingText() }}</p>
+        </div>
+        <div class="space-y-1">
+          <button
+            type="submit"
+            appButton
+            full
+            [phase]="saving() ? 'busy' : 'idle'"
+            [disabled]="disabled()"
+            [attr.title]="lockReason()"
+          >
+            {{ saveLabel() }}
+          </button>
+          @if (activation() && !editing()) {
+            <button type="button" appButton="neutral" full class="bg-transparent!" data-activation-skip (click)="skipped.emit()">
+              Pular por enquanto
+            </button>
+          } @else {
+            <button type="button" appButton="neutral" full class="bg-transparent!" data-form-cancel (click)="cancelled.emit()">
+              Cancelar
+            </button>
+          }
+        </div>
+      </div>
+    </app-page-card>
+  </aside>
+</div>
+
+<app-sticky-action-bar
+  ariaLabel="Salvar o veículo"
+  [backLabel]="activation() && !editing() ? null : 'Cancelar e voltar'"
+  [actionLabel]="barLabel()"
+  [actionDisabled]="saving() || disabled()"
+  (actionClick)="save.emit()"
+  (back)="cancelled.emit()"
+>
+  <span class="truncate text-sm text-fg-muted">{{ plate() || (editing() ? 'Editar veículo' : 'Novo veículo') }}</span>
+  <span class="truncate text-base text-fg">{{ car() || 'Sem marca e modelo' }}</span>
+</app-sticky-action-bar>
