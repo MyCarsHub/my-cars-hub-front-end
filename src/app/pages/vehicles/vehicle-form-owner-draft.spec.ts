@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { ownerRadio } from '../../components/vehicle-owner-picker/owner-picker.testing';
 import { provideUiNextOn } from '../../services/ui-next.testing';
 import { VehicleForm } from './vehicle-form';
 
@@ -54,7 +55,8 @@ describe.each([
       input.dispatchEvent(new Event('input'));
       fixture.detectChanges();
     };
-    click('[data-owner-option="THIRD_PARTY"] input');
+    ownerRadio(el, 'THIRD_PARTY').click();
+    fixture.detectChanges();
     click('[data-owner-new]');
     type('[data-quick-name]', 'Nova Dona');
     const submit = () => {
@@ -76,19 +78,21 @@ describe.each([
     expect(document.activeElement?.id).toBe('veiculo-plate');
   });
 
-  it.runIf(!next)('outro erro no proprietário, vindo do servidor, leva o foco ao seletor', () => {
+  it('outro erro no proprietário, vindo do servidor, leva o foco ao seletor', () => {
     const { fixture, submit } = open();
     fixture.componentInstance['form'].controls.ownerId.setErrors({ server: 'Proprietário inválido.' });
     fixture.detectChanges();
     submit();
-    expect(document.activeElement?.id).toBe('veiculo-owner-select');
+    const focused = document.activeElement as HTMLElement | null;
+    expect(focused?.id || focused?.dataset['testid']).toBe('veiculo-owner-select');
   });
 
   it('voltar para "Da minha empresa" tira o aviso do topo', () => {
-    const { el, click, submit } = open();
+    const { el, fixture, submit } = open();
     submit();
     expect(el.textContent).toContain(BANNER);
-    click('[data-owner-option="COMPANY"] input');
+    ownerRadio(el, 'COMPANY').click();
+    fixture.detectChanges();
     expect(el.querySelector('app-vehicle-owner-picker')).toBeNull();
     expect(el.textContent).not.toContain(BANNER);
   });

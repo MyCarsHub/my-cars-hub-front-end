@@ -14,12 +14,13 @@ import { NotificationService } from '../../services/notification.service';
 import { VehicleIpvaService } from '../../services/vehicle-ipva.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { IpvaInstallment, IpvaYear } from '../../types/vehicle-ipva.types';
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 
 /**
  * IPVA em série no formulário do veículo (cadastro e edição): Valor da parcela, Parcelas,
  * Início e Vencimento geram as parcelas; as já existentes só aparecem resumidas.
  */
-describe('VehicleForm — IPVA em parcelas', () => {
+describe.each(LOOKS)('VehicleForm — IPVA em parcelas ($look)', ({ next }) => {
   const VEHICLE_ID = 'veh-1';
 
   let create: ReturnType<typeof vi.fn>;
@@ -104,6 +105,7 @@ describe('VehicleForm — IPVA em parcelas', () => {
     await TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
+        ...lookProviders(next),
         provideRouter([]),
         ApiErrorService,
         {

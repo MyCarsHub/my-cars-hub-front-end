@@ -18,6 +18,8 @@ import { OwnersService } from '../../services/owners.service';
 import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
 import { EMPTY_COMPANY_CONTACT, CompanyContactSnapshot } from '../../types/company-contact.types';
 import type { CreateVehicleRequest, UpdateVehicleRequest } from '../../types/vehicle.types';
+import { ownerSelect } from '../../components/vehicle-owner-picker/owner-picker.testing';
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 
 /**
  * Detran passo 1 (canvas 03/12 + contrato do back de 05/12) no formulário de veículo:
@@ -88,7 +90,7 @@ function storedVehicle(overrides: Record<string, unknown> = {}): Record<string, 
   };
 }
 
-describe('VehicleForm — Detran passo 1', () => {
+describe.each(LOOKS)('VehicleForm — Detran passo 1 ($look)', ({ next }) => {
   let fixture: ReturnType<typeof TestBed.createComponent<VehicleForm>>;
   let create: ReturnType<typeof vi.fn>;
   let update: ReturnType<typeof vi.fn>;
@@ -116,6 +118,7 @@ describe('VehicleForm — Detran passo 1', () => {
     await TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
+        ...lookProviders(next),
         provideRouter([]),
         ApiErrorService,
         {
@@ -169,11 +172,7 @@ describe('VehicleForm — Detran passo 1', () => {
   }
 
   function pickOwner(id: string): void {
-    const select = el<HTMLSelectElement>('[data-owner-select]');
-    expect(select).not.toBeNull();
-    select!.value = id;
-    select!.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    ownerSelect(fixture).pick(id);
   }
 
   function pickThirdParty(): void {
@@ -220,12 +219,13 @@ describe('VehicleForm — Detran passo 1', () => {
 
     it('RENAVAM traz a dica da busca de multas, no cadastro e na edição (FEAT-0625)', async () => {
       await setup({});
+      const renavamHint = next ? 'Usado para buscar multas.' : 'Necessário para buscar multas sozinho.';
       const hint = el('#veiculo-renavam-hint');
-      expect(hint?.textContent?.trim()).toBe('Necessário para buscar multas sozinho.');
+      expect(hint?.textContent?.trim()).toBe(renavamHint);
       expect(el('#veiculo-renavam')?.getAttribute('aria-describedby')).toContain('veiculo-renavam-hint');
       TestBed.resetTestingModule();
       await setup({ editing: true });
-      expect(el('#veiculo-renavam-hint')?.textContent?.trim()).toBe('Necessário para buscar multas sozinho.');
+      expect(el('#veiculo-renavam-hint')?.textContent?.trim()).toBe(renavamHint);
     });
 
     it('locadora sem endereço: UF vazia e a ajuda do CRLV', async () => {
@@ -282,7 +282,15 @@ describe('VehicleForm — Detran passo 1', () => {
       expect(fixture.nativeElement.textContent).toContain('Usa o CPF da Locadora Exemplo');
     });
 
-    it('selecionado tem só borda e anel laranja, sem fundo tingido (canvas)', async () => {
+    it.runIf(next)('selecionado tem borda verde, sem laranja e sem fundo tingido', async () => {
+      await setup({});
+      const card = (option: string) => el(`[data-testid="document-owner-${option}"]`)!.parentElement!;
+      expect(card('COMPANY').className).toContain('next:border-emerald-700');
+      expect(card('COMPANY').className).not.toMatch(/primary|\bbg-/);
+      expect(card('THIRD_PARTY').className).toContain('next:border-edge-field');
+    });
+
+    it.runIf(!next)('selecionado tem só borda e anel laranja, sem fundo tingido (canvas)', async () => {
       await setup({});
       const selected = el('[data-owner-option="COMPANY"]')!;
       const other = el('[data-owner-option="THIRD_PARTY"]')!;
@@ -317,10 +325,7 @@ describe('VehicleForm — Detran passo 1', () => {
     it('"De outra pessoa": escolhe o proprietário e o POST leva o id, nunca um documento solto', async () => {
       await setup({});
       pickThirdParty();
-      const labels = Array.from(el<HTMLSelectElement>('[data-owner-select]')!.options).map((o) =>
-        o.textContent?.trim(),
-      );
-      expect(labels).toContain('Antônio Ribeiro · CPF ***.***.**X-56');
+      expect(ownerSelect(fixture).labels()).toContain(`Antônio Ribeiro${next ? ' ' : ' · '}CPF ***.***.**X-56`);
       pickOwner('own-2');
 
       fillRequired();
@@ -372,13 +377,13 @@ describe('VehicleForm — Detran passo 1', () => {
     it('carro antigo com documento avulso: continua valendo, mascarado só como ajuda', async () => {
       await setup({ editing: true });
       expect(el<HTMLSelectElement>('[data-plate-uf]')!.value).toBe('SP');
-      expect(el<HTMLSelectElement>('[data-owner-select]')!.value).toBe('');
+      expect(ownerSelect(fixture).value()).toBe('');
       expect(fixture.nativeElement.textContent).toContain('Documento já informado: ***.***.**X-25');
     });
 
     it('carro com proprietário: vem escolhido, sem o aviso do avulso', async () => {
       await setup({ editing: true, vehicle: storedVehicle({ ownerId: 'own-1' }) });
-      expect(el<HTMLSelectElement>('[data-owner-select]')!.value).toBe('own-1');
+      expect(ownerSelect(fixture).value()).toBe('own-1');
       expect(fixture.nativeElement.textContent).not.toContain('Documento já informado');
     });
 
@@ -398,7 +403,7 @@ describe('VehicleForm — Detran passo 1', () => {
       expect(radios.length).toBe(2);
       expect(Array.from(radios).every((r) => r.disabled)).toBe(true);
       expect(el<HTMLSelectElement>('[data-plate-uf]')!.disabled).toBe(true);
-      expect(el<HTMLSelectElement>('[data-owner-select]')!.disabled).toBe(true);
+      expect(ownerSelect(fixture).disabled()).toBe(true);
 
       api().onOwnerChoice('COMPANY');
       fixture.detectChanges();

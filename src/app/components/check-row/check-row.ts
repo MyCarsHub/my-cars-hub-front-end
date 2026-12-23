@@ -23,7 +23,7 @@ let nextId = 0;
           type="checkbox"
           class="peer absolute inset-0 m-0 size-full cursor-[inherit] appearance-none rounded-lg border-2
                  border-edge-field transition-colors duration-change checked:border-transparent
-                 checked:bg-emerald-700 aria-invalid:border-rose-500 motion-reduce:transition-none
+                 checked:bg-emerald-700 dark:checked:bg-emerald-500 aria-invalid:border-rose-500 motion-reduce:transition-none
                  focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
           [checked]="checked()"
           [disabled]="disabled()"
@@ -36,7 +36,7 @@ let nextId = 0;
         <app-icon
           name="check"
           [size]="16"
-          class="pointer-events-none relative text-white opacity-0 peer-checked:opacity-100"
+          class="pointer-events-none relative text-white opacity-0 dark:text-black peer-checked:opacity-100"
         />
       </span>
       <span class="min-w-0 flex-1 text-base text-fg-soft">

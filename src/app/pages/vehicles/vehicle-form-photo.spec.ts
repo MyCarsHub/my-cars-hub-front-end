@@ -13,13 +13,15 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { FipeService } from '../../services/fipe.service';
 import { SessionService } from '../../services/session.service';
 import { ImageCompressionService } from '../../services/image-compression.service';
+import { VehiclePhotoField } from '../../components/vehicles/vehicle-photo-field/vehicle-photo-field';
+import { LOOKS, lookProviders, renderNext } from '../../services/ui-next.testing';
 
 /**
  * Foto do veículo no formulário (cadastro e edição): campo opcional, só dono e
  * gerente, enviado DEPOIS de o veículo existir pelo mesmo anexo PHOTO do card
  * de documentos. A falha da foto nunca perde o veículo.
  */
-describe('VehicleForm — foto do veículo', () => {
+describe.each(LOOKS)('VehicleForm — foto do veículo ($look)', ({ next }) => {
   const NEW_ID = 'veh-novo';
   const EDIT_ID = 'veh-1';
 
@@ -69,8 +71,23 @@ describe('VehicleForm — foto do veículo', () => {
     fixture.detectChanges();
   }
 
+  /** O que abre o seletor: o botão "Escolher foto" hoje, a própria folha no visual novo. */
+  const picker = () =>
+    next ? q<HTMLButtonElement>('[data-photo-tile] > button') : q<HTMLButtonElement>('[data-photo-pick]');
+
+  /** No visual novo, "Trocar" e "Remover" moram nos 3 pontos da folha. */
+  function openMenu(): void {
+    if (!next) return;
+    q<HTMLButtonElement>('[data-photo-tile] [aria-haspopup="menu"]')?.click();
+    fixture.detectChanges();
+  }
+
+  /** A imagem em si, onde quer que ela apareça. */
+  const preview = () => q<HTMLImageElement>(next ? '[data-photo-tile] [data-tile-image]' : '[data-photo-preview]');
+
   function click(sel: string): void {
-    const el = q<HTMLButtonElement>(sel);
+    openMenu();
+    const el = document.querySelector<HTMLButtonElement>(sel);
     if (!el) throw new Error(`${sel} não está na tela`);
     el.click();
     fixture.detectChanges();
@@ -104,6 +121,7 @@ describe('VehicleForm — foto do veículo', () => {
     await TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
+        ...lookProviders(next),
         provideRouter([]),
         ApiErrorService,
         { provide: ImageCompressionService, useValue: { compress } },
@@ -156,8 +174,9 @@ describe('VehicleForm — foto do veículo', () => {
     it('cria COM foto: o veículo é criado primeiro e a foto sobe como PHOTO, depois navega', async () => {
       fillValidVehicle();
       await choose(photo);
-      expect(q('[data-photo-preview]')).not.toBeNull();
-      expect(q('[data-photo-name]')?.textContent).toContain('frente.jpg');
+      expect(preview()).not.toBeNull();
+      openMenu();
+      expect(document.body.textContent).toContain('frente.jpg');
 
       api().submit();
       fixture.detectChanges();
@@ -229,7 +248,7 @@ describe('VehicleForm — foto do veículo', () => {
       expect(q('[data-photo-rejection]')?.textContent).toContain('JPG, PNG ou WebP');
       await choose(new File(['x'], 'iphone.heic', { type: 'image/heic' }));
       expect(q('[data-photo-rejection]')).not.toBeNull();
-      expect(q('[data-photo-preview]')).toBeNull();
+      expect(preview()).toBeNull();
 
       fillValidVehicle();
       api().submit();
@@ -241,13 +260,14 @@ describe('VehicleForm — foto do veículo', () => {
       click('[data-photo-remove]');
       expect(q('[data-photo-name]')).toBeNull();
       expect(q('[data-photo-remove]')).toBeNull();
+      expect(q('[data-photo-tile] app-actions-menu')).toBeNull();
 
       fillValidVehicle();
       api().submit();
       expect(uploadDocument).not.toHaveBeenCalled();
     });
 
-    it('botões a partir de 44px (min-h-11) e texto de 16px (text-base)', async () => {
+    it.runIf(!next)('botões a partir de 44px (min-h-11) e texto de 16px (text-base)', async () => {
       await choose(photo);
       for (const sel of ['[data-photo-pick]', '[data-photo-remove]']) {
         const cls = q(sel)?.className ?? '';
@@ -303,7 +323,8 @@ describe('VehicleForm — foto do veículo', () => {
       await choose(sized('camera.jpg', 18 * MB));
 
       expect(q('[data-photo-rejection]')).toBeNull();
-      expect(q('[data-photo-name]')?.textContent).toContain('reduzida.jpg');
+      openMenu();
+      expect(document.body.textContent).toContain('reduzida.jpg');
     });
 
     it('sem conseguir reduzir abaixo do teto, recusa com o limite real e não entrega o arquivo', async () => {
@@ -334,7 +355,7 @@ describe('VehicleForm — foto do veículo', () => {
 
       expect(q('[data-photo-preparing]')?.textContent).toContain('Preparando a foto');
       expect(q<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
-      expect(q<HTMLButtonElement>('[data-photo-pick]')?.disabled).toBe(true);
+      expect(picker()?.disabled).toBe(true);
 
       api().submit();
       expect(create).not.toHaveBeenCalled();
@@ -380,11 +401,12 @@ describe('VehicleForm — foto do veículo', () => {
     it('mostra a foto atual (URL assinada) com trocar e remover', () => {
       expect(listDocuments).toHaveBeenCalledWith(EDIT_ID);
       expect(documentSignedUrl).toHaveBeenCalledWith(EDIT_ID, 'doc-foto');
-      expect(q<HTMLImageElement>('[data-photo-preview]')?.getAttribute('src')).toBe(
+      expect(preview()?.getAttribute('src')).toBe(
         'https://cdn.test/foto.jpg',
       );
-      expect(q('[data-photo-pick]')?.textContent).toContain('Trocar foto');
-      expect(q('[data-photo-remove]')).not.toBeNull();
+      openMenu();
+      expect(document.querySelector('[data-photo-pick]')?.textContent).toContain('Trocar foto');
+      expect(document.querySelector('[data-photo-remove]')).not.toBeNull();
     });
 
     it('trocar envia a NOVA primeiro e só então apaga a antiga pelo id (nunca acumula)', async () => {
@@ -429,7 +451,7 @@ describe('VehicleForm — foto do veículo', () => {
     it('remover apaga o anexo ao salvar e não envia nada', () => {
       click('[data-photo-remove]');
       expect(deleteDocument).not.toHaveBeenCalled();
-      expect(q('[data-photo-preview]')).toBeNull();
+      expect(preview()).toBeNull();
 
       api().submit();
       fixture.detectChanges();
@@ -494,12 +516,12 @@ describe('VehicleForm — foto do veículo', () => {
   describe('edição — carregamento', () => {
     it('o campo fica travado até a listagem de anexos responder', async () => {
       await setup({ role: 'OWNER', editing: true, listPending: true });
-      expect(q<HTMLButtonElement>('[data-photo-pick]')?.disabled).toBe(true);
+      expect(picker()?.disabled).toBe(true);
     });
 
     it('e destravado quando ela responde', async () => {
       await setup({ role: 'OWNER', editing: true });
-      expect(q<HTMLButtonElement>('[data-photo-pick]')?.disabled).toBe(false);
+      expect(picker()?.disabled).toBe(false);
     });
   });
 
@@ -510,7 +532,7 @@ describe('VehicleForm — foto do veículo', () => {
       expect(q('app-vehicle-photo-field')).toBeNull();
       expect(q('[data-photo-input]')).toBeNull();
       expect(listDocuments).not.toHaveBeenCalled();
-      expect(host().textContent).not.toContain('Foto do veículo');
+      expect(host().textContent).not.toMatch(/Foto do (veículo|carro)/);
     });
 
     it('sem papel conhecido o campo também não aparece (fail-closed)', async () => {
@@ -521,7 +543,42 @@ describe('VehicleForm — foto do veículo', () => {
     it('dono vê o campo no cadastro', async () => {
       await setup({ role: 'OWNER' });
       expect(q('app-vehicle-photo-field')).not.toBeNull();
-      expect(host().textContent).toContain('Foto do veículo (opcional)');
+      expect(host().textContent).toContain(next ? 'Foto do carro' : 'Foto do veículo (opcional)');
     });
   });
+
+  it.runIf(next)('a foto escolhida aparece no Resumo, e some dele ao remover', async () => {
+    await setup({ role: 'OWNER' });
+    const inSummary = () => q<HTMLImageElement>('[data-form-summary] app-vehicle-thumb img')?.src;
+    const before = inSummary();
+    await choose(photo);
+    const tile = q<HTMLImageElement>('[data-photo-tile] [data-tile-image]')!.src;
+    expect(tile).toMatch(/^blob:/);
+    expect(inSummary()).toBe(tile);
+    openMenu();
+    q<HTMLButtonElement>('[data-photo-remove]')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(inSummary()).toBe(before);
+  });
+
+  it.runIf(next)('as fotos seguem a largura do cartão, não a da janela', async () => {
+    await setup({ role: 'OWNER' });
+    const tiles = q('[data-photo-tile]')!.closest('ul')!;
+    expect(tiles.className).toContain('next:@max-lg:grid-cols-2');
+    expect(tiles.closest('[class*="@container"]')).not.toBeNull();
+  });
+
+  it.runIf(next)('travada, a foto fica apagada e sem os 3 pontos', async () => {
+    const field = renderNextPhoto({ disabled: true, hasCurrent: true });
+    expect(field.querySelector('app-attachment-tile')!.classList.contains('opacity-60')).toBe(true);
+    expect(field.querySelector('[aria-haspopup="menu"]')).toBeNull();
+    expect(field.querySelector<HTMLButtonElement>('[data-photo-tile] > button')!.disabled).toBe(true);
+  });
 });
+
+function renderNextPhoto(inputs: Record<string, unknown>): HTMLElement {
+  TestBed.resetTestingModule();
+  return renderNext(VehiclePhotoField, inputs).nativeElement as HTMLElement;
+}

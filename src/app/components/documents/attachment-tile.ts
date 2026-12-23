@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, booleanAttribute, computed, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  booleanAttribute,
+  computed,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import { Icon } from '../core/icon/icon';
 
@@ -22,14 +30,14 @@ const NOTE: Record<AttachmentState, string> = {
 
 /**
  * Um anexo com cara de folha de papel: a folha branca quando tem arquivo; a moldura tracejada com o
- * "+" quando falta. É um botão só (quem usa decide se abre o arquivo ou o seletor). Peça só do
- * visual novo.
+ * "+" quando falta. É um botão só (quem usa decide se abre o arquivo ou o seletor); os 3 pontos do
+ * arquivo entram projetados (`app-actions-menu`). Peça só do visual novo.
  */
 @Component({
   selector: 'app-attachment-tile',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Icon],
-  host: { class: 'relative block min-w-0' },
+  host: { class: 'group/tile relative block min-w-0' },
   styles: `
     /* Papel é branco nos dois temas; a dobra e as linhas são o preto da marca, mais fraco. */
     .sheet {
@@ -87,7 +95,16 @@ const NOTE: Record<AttachmentState, string> = {
         [class]="empty() ? 'border-2 border-dashed border-edge-field' : 'bg-fg/[0.07]'"
         aria-hidden="true"
       >
-        @if (empty()) {
+        @if (shownImage(); as src) {
+          <img
+            [src]="src"
+            alt=""
+            class="absolute inset-0 size-full object-cover"
+            [class.opacity-25]="waiting()"
+            (error)="brokenImage.set(src)"
+            data-tile-image
+          />
+        } @else if (empty()) {
           <!-- A folha que falta, só no contorno, com a ponta dobrada. -->
           <svg
             class="w-1/2 text-edge-field"
@@ -119,7 +136,7 @@ const NOTE: Record<AttachmentState, string> = {
           </span>
         }
       </span>
-      <span class="mt-2 block" [class.pr-11]="canCancel()">
+      <span class="mt-2 block group-has-[app-actions-menu]/tile:pr-11" [class.pr-11]="canCancel()">
         <span class="block text-base leading-snug font-medium text-fg break-words">{{
           label()
         }}</span>
@@ -146,6 +163,10 @@ const NOTE: Record<AttachmentState, string> = {
         <app-icon name="close" [size]="20" />
       </button>
     }
+    <!-- Os 3 pontos do arquivo, ao lado do nome: irmão do botão, porque botão não vai dentro de botão. -->
+    <div class="pointer-events-none absolute inset-x-0 top-0 flex justify-end pt-[75%]">
+      <div class="pointer-events-auto pt-0.5"><ng-content select="app-actions-menu" /></div>
+    </div>
   `,
 })
 export class AttachmentTile {
@@ -157,12 +178,20 @@ export class AttachmentTile {
   readonly hint = input('');
   /** O arquivo é uma foto, não um documento. */
   readonly photo = input(false, { transform: booleanAttribute });
+  /** Endereço da foto, quando ela pode ser vista: ocupa a folha inteira. */
+  readonly image = input<string | null>(null);
   readonly ariaLabel = input.required<string>();
   readonly disabled = input(false);
   /** Durante o envio, mostra o "×" que o interrompe. */
   readonly cancelable = input(false, { transform: booleanAttribute });
   readonly pressed = output<void>();
   readonly cancelled = output<void>();
+
+  /** A foto que não abriu volta a ser a folha desenhada. */
+  protected readonly brokenImage = signal<string | null>(null);
+  protected readonly shownImage = computed(() =>
+    this.image() === this.brokenImage() ? null : this.image(),
+  );
 
   protected readonly canCancel = computed(() => this.cancelable() && this.state() === 'sending');
   /** A folha fica apagada atrás do que está por cima dela. */

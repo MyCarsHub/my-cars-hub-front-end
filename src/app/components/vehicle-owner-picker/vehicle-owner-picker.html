@@ -2,6 +2,7 @@
   @if (next()) {
     <app-search-select
       data-owner-select
+      testId="veiculo-owner-select"
       label="Proprietário"
       searchPlaceholder="Nome"
       emptyText="Nenhum proprietário encontrado."
@@ -44,8 +45,12 @@
   @if (listError(); as reason) {
     <div class="flex flex-wrap items-center gap-x-2" data-owner-list-error>
       <p class="text-sm text-rose-600 dark:text-rose-300" role="alert">{{ reason }}</p>
-      <button type="button" data-owner-list-retry (click)="loadOwners()"
-        class="min-h-11 text-sm font-semibold text-primary-700 dark:text-primary-400 underline">Tentar de novo</button>
+      @if (next()) {
+        <button type="button" appButton="neutral" small data-owner-list-retry (click)="loadOwners()">Tentar de novo</button>
+      } @else {
+        <button type="button" data-owner-list-retry (click)="loadOwners()"
+          class="min-h-11 text-sm font-semibold text-primary-700 dark:text-primary-400 underline">Tentar de novo</button>
+      }
     </div>
   }
   <p id="veiculo-owner-hint" class="text-sm text-fg-subtle">
@@ -83,15 +88,46 @@
   }
 
   @if (!disabled()) {
-    @if (!creating()) {
+    @if (!creating() && next()) {
+      <button type="button" appButton="neutral" small data-owner-new (click)="openQuick()">
+        <app-icon name="plus" [size]="20" /> Cadastrar novo proprietário
+      </button>
+    } @else if (!creating()) {
       <button
         type="button"
         data-owner-new
         (click)="openQuick()"
         class="min-h-11 text-sm font-semibold text-primary-700 dark:text-primary-400 hover:underline"
       >+ Cadastrar novo proprietário</button>
+    } @else if (next()) {
+      <div class="space-y-4 pt-2" role="group" aria-label="Novo proprietário" data-owner-quick>
+        <app-form-field label="Nome completo ou razão social" controlId="veiculo-quick-name" [required]="true"
+          [error]="draftBlocked() ? draftText : null">
+          <input #quickNameInput appFieldControl data-quick-name type="text" autocomplete="off" maxlength="180"
+            [formControl]="quickName" (keydown.enter)="onQuickEnter($event)" [class]="quickField" />
+        </app-form-field>
+        <app-form-field label="CPF ou CNPJ" controlId="veiculo-quick-document" [required]="true">
+          <input appFieldControl data-quick-document type="text" inputmode="text" autocomplete="off"
+            autocapitalize="characters" spellcheck="false" maxlength="18"
+            [formControl]="quickDocument" (input)="onDocumentInput($event)" (keydown.enter)="onQuickEnter($event)"
+            [class]="quickField" />
+        </app-form-field>
+        <app-check-row data-quick-consent [checked]="quickConsent.value" (checkedChange)="quickConsent.setValue($event)">
+          {{ consentText }}
+        </app-check-row>
+        <p class="text-fg-subtle">Telefone, Pix e taxa você completa depois em Proprietários.</p>
+        @if (quickError(); as message) {
+          <p class="text-danger-note" role="alert">{{ message }}</p>
+        }
+        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" appButton="neutral" data-quick-cancel (click)="cancelQuick()">Cancelar</button>
+          <button type="button" appButton data-quick-save [phase]="saving() ? 'busy' : 'idle'" (click)="saveQuick()">
+            Cadastrar e escolher
+          </button>
+        </div>
+      </div>
     } @else {
-      <div class="rounded-2xl border border-edge bg-surface p-4 space-y-3 next:bg-fg/[0.04]" data-owner-quick>
+      <div class="rounded-2xl border border-edge bg-surface p-4 space-y-3" data-owner-quick>
         <div>
           <label for="veiculo-quick-name" class="block text-sm font-medium text-fg-soft mb-1.5">
             Nome completo ou razão social <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span>
@@ -100,7 +136,7 @@
             [formControl]="quickName" (keydown.enter)="onQuickEnter($event)"
             [attr.aria-invalid]="draftBlocked() ? 'true' : null"
             [attr.aria-describedby]="draftBlocked() ? 'veiculo-quick-name-error' : null"
-            class="w-full text-base bg-surface-muted border rounded-field px-4 py-3 text-fg-body
+            class="w-full text-base bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
                    focus:ring-2 focus:ring-primary-600 focus:border-primary-600"
             [class]="draftBlocked() ? 'border-rose-400' : 'border-edge-field'" />
           @if (draftBlocked()) {
@@ -114,7 +150,7 @@
           <input id="veiculo-quick-document" data-quick-document type="text" inputmode="text" autocomplete="off"
             autocapitalize="characters" spellcheck="false" maxlength="18"
             [formControl]="quickDocument" (input)="onDocumentInput($event)" (keydown.enter)="onQuickEnter($event)"
-            class="w-full text-base bg-surface-muted border border-edge-field rounded-field px-4 py-3 text-fg-body tabular-nums
+            class="w-full text-base bg-surface-muted border border-edge-field rounded-xl px-4 py-3 text-fg-body tabular-nums
                    focus:ring-2 focus:ring-primary-600 focus:border-primary-600" />
         </div>
         <label class="flex items-start gap-3 cursor-pointer">
@@ -127,11 +163,11 @@
         }
         <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
           <button type="button" data-quick-cancel (click)="cancelQuick()"
-            class="w-full sm:w-auto min-h-11 px-4 rounded-button text-sm font-medium text-fg-soft bg-surface border border-edge hover:bg-surface-muted next:min-h-12 next:text-base next:bg-fg/[0.07]">
+            class="w-full sm:w-auto min-h-11 px-4 rounded-xl text-sm font-medium text-fg-soft bg-surface border border-edge hover:bg-surface-muted">
             Cancelar
           </button>
           <button type="button" data-quick-save [disabled]="saving()" (click)="saveQuick()"
-            class="w-full sm:w-auto min-h-11 px-4 rounded-button next:min-h-12 next:text-base text-sm font-semibold bg-primary-500 text-white hover:bg-primary-600 disabled:opacity-60">
+            class="w-full sm:w-auto min-h-11 px-4 rounded-xl text-sm font-semibold bg-primary-500 text-white hover:bg-primary-600 disabled:opacity-60">
             {{ saving() ? 'Cadastrando…' : 'Cadastrar e escolher' }}
           </button>
         </div>

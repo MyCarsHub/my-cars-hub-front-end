@@ -75,6 +75,12 @@
 :host(.next) .cf-cal { padding-inline: 0; }
 :host(.next) .cf-cmh { padding-inline: 8px; }
 :host(.next) .cf-cmh b { font-size: 18px; }
+:host(.next) .cf-cmh b button {
+  display: flex; align-items: center; gap: 4px; min-height: 44px; margin-inline: -8px; padding-inline: 8px;
+  border-radius: var(--radius-inner); font: inherit; color: inherit; cursor: pointer;
+}
+:host(.next) .cf-cmh b button:focus-visible { outline: 2px solid var(--color-primary-400); }
+:host(.next) .cf-cmh b app-icon { color: var(--color-fg-muted); }
 :host(.next) .cf-nav { gap: 0; border-radius: 22px; background: color-mix(in srgb, var(--color-fg) 7%, transparent); }
 :host(.next) .cf-nav button { border: 0; color: var(--color-fg); }
 :host(.next) .cf-grid th { font-size: 14px; color: var(--color-fg-subtle); }

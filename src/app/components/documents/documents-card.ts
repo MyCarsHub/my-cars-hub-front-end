@@ -32,6 +32,8 @@ import {
   isAllowedDocumentFile,
 } from './document-file-rules';
 import { DocumentLike, DocumentSlot, DocumentSlotDef, DocumentsCardOps } from './documents-card.types';
+import { ActionsMenu } from '../core/actions-menu/actions-menu';
+import { Icon } from '../core/icon/icon';
 import { AttachmentTile } from './attachment-tile';
 import { RequiredProgress } from './required-progress';
 import { UiNext } from '../../services/ui-next.service';
@@ -84,6 +86,8 @@ export type { DocumentLike, DocumentSlot, DocumentSlotDef, DocumentsCardOps } fr
     ListChevron,
     StatusChip,
     AttachmentTile,
+    ActionsMenu,
+    Icon,
     RequiredProgress,
   ],
   templateUrl: './documents-card.html',

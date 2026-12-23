@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 
+import { renderNext } from '../../services/ui-next.testing';
 import { PendingDocumentsBlock, PendingSlotView } from './pending-documents-block';
 
 /**
@@ -116,5 +117,13 @@ describe('PendingDocumentsBlock — defaults e gesto (FIX-0231/0236)', () => {
     expect(filled.getAttribute('data-filled')).toBe('true');
     expect(filled.classList.contains('bg-success-50')).toBe(true);
     expect(filled.classList.contains('border-success-100')).toBe(true);
+  });
+});
+
+describe('PendingDocumentsBlock no visual novo', () => {
+  it('guarda o respiro de cima: quem tem o título colado é que o tira', () => {
+    const root = renderNext(PendingDocumentsBlock, { description: 'Teste.', slots: [] })
+      .nativeElement as HTMLElement;
+    expect(root.firstElementChild!.className).not.toContain('next:pt-0');
   });
 });

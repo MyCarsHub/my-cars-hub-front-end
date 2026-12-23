@@ -16,6 +16,8 @@ import {
 
 import { UiNext } from '../../services/ui-next.service';
 import { todayInBusinessTz } from '../../utils/business-clock';
+import { Icon } from '../core/icon/icon';
+import { CalendarJump } from './calendar-jump';
 import {
   CALENDAR_WEEKDAYS,
   CALENDAR_WEEKDAYS_NEXT,
@@ -65,12 +67,14 @@ interface MonthGrid {
  *   informação: para impedir a escolha, passe os dias também em `blockedDays`.
  * - `controlled`: o toque só sai em `(picked)` e quem usa decide o que muda; o período inteiro conta
  *   como escolhido, o mês para no limite e o calendário nasce em `openAt`.
+ * - Visual novo: o título abre anos e meses (`app-calendar-jump`).
  * - Teclado do padrão de calendário do APG: setas (dia/semana), Home/End (semana),
  *   PageUp/PageDown (mês), Enter/Espaço escolhem.
  */
 @Component({
   selector: 'app-calendar',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [CalendarJump, Icon],
   templateUrl: './calendar.html',
   styleUrl: './calendar.css',
   host: { '[class.next]': 'next()', '[class.two]': 'months() === 2' },
@@ -108,6 +112,8 @@ export class Calendar implements OnInit {
   );
   /** Primeiro mês visível (`yyyy-MM`). */
   protected readonly view = signal('');
+  /** Anos e meses no lugar dos dias: de que mês saiu, e em que coluna ele estava. */
+  protected readonly jump = signal<{ ym: string; column: number } | null>(null);
   /** O dia com o foco do teclado. */
   protected readonly focusDay = signal('');
   /** "Hoje" no fuso do negócio, lido ao abrir (uma tela aberta de um dia para o outro). */
@@ -251,6 +257,13 @@ export class Calendar implements OnInit {
 
   protected nextMonth(): void {
     this.view.update((v) => shiftMonth(v, 1));
+  }
+
+  /** Volta aos dias com `ym` na coluna de onde o salto saiu. */
+  protected land(ym: string, column: number): void {
+    this.view.set(shiftMonth(ym, -column));
+    this.jump.set(null);
+    this.focusCell();
   }
 
   protected pick(iso: string): void {
