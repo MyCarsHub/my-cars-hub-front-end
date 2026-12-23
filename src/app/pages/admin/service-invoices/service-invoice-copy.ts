@@ -1,10 +1,8 @@
 import type { StatusChipTone } from '../../../components/core/status-chip/status-chip';
-import { formatBrl } from '../../../pipes/brl.pipe';
 import type { ServiceInvoiceItem } from '../../../types/admin-service-invoice.types';
 import { formatDayMonth, parseServerTime } from '../../../utils/server-time';
 
-/** Endereço do Emissor Nacional de NFS-e (abre em nova aba). */
-export const EMISSOR_NACIONAL_URL = 'https://www.nfse.gov.br/EmissorNacional';
+export { EMISSOR_NACIONAL_URL, emissorAmount } from '../../../utils/nfse-emissor';
 
 /** Onde o "Ver fatura" leva: a fatura no painel da Stripe (`/invoices/{in_...}`). */
 export const STRIPE_INVOICES_URL = 'https://dashboard.stripe.com/invoices';
@@ -78,14 +76,6 @@ export function rowDetail(item: ServiceInvoiceItem): string {
     parts.push(sourceLabel(item.source));
   }
   return parts.join(' · ');
-}
-
-/** Valor como o Emissor pede no campo: "149,90", sem "R$". */
-export function emissorAmount(cents: number): string {
-  return formatBrl(cents)
-    .replace(/^-?R\$\s?/u, '')
-    .replace(/\s/gu, '')
-    .trim();
 }
 
 /** "84 KB" / "1,2 MB". */

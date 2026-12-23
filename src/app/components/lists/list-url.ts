@@ -63,7 +63,8 @@ export class ListUrl {
     void this.router.navigate([], { ...target, replaceUrl: true });
   }
 
-  private leaving(): boolean {
+  /** Another page is already on its way. */
+  leaving(): boolean {
     const going = this.router.currentNavigation();
     if (!going) return false;
     return pathOf(`${going.finalUrl ?? going.extractedUrl}`) !== pathOf(this.router.url);

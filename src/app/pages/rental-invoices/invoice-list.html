@@ -1,0 +1,115 @@
+<app-data-list
+  data-testid="invoices-list"
+  [columns]="columns()"
+  [rows]="rows()"
+  [rowId]="rowId"
+  [loading]="loading()"
+  ariaLabel="Cobranças do mês"
+  pictureShape="wide"
+  cardsBelow="lg"
+  [fit]="true"
+  [rowTarget]="true"
+  [selectedId]="selectedKey()"
+  [chevron]="!canManage()"
+  [hasActions]="rowMenu"
+  [actionsLabel]="actionsLabel"
+  [menuHeader]="menuHeader"
+  (rowActivate)="open($event)"
+>
+  <ng-template dataListLeading let-row
+    ><app-vehicle-thumb
+      [vehicle]="{
+        photoUrl: asRow(row).vehicle.photoUrl,
+        model: asRow(row).vehicle.name,
+      }"
+  /></ng-template>
+
+  <ng-template dataListCell="driver" let-row let-card="card">
+    @let r = asRow(row);
+    <button
+      type="button"
+      data-invoice-open
+      (click)="$event.stopPropagation(); open(r)"
+      class="block max-w-full rounded-lg text-left font-semibold text-fg wrap-anywhere focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+    >
+      {{ nameOf(r, card) }}
+    </button>
+    @if (!card) {
+      <span class="mt-0.5 block text-sm font-normal text-fg-subtle tabular-nums">{{
+        tight() ? r.vehicle.plate : period(r)
+      }}</span>
+    }
+  </ng-template>
+
+  <ng-template dataListCell="car" let-row let-card="card">
+    @let r = asRow(row);
+    @if (card) {
+      {{ car(r) }}
+    } @else {
+      <span class="block">{{ model(r) }}</span>
+      <span class="mt-0.5 block text-sm text-fg-subtle whitespace-nowrap">{{
+        r.vehicle.plate
+      }}</span>
+    }
+  </ng-template>
+
+  <ng-template dataListCell="charge" let-row>
+    @let when = moment(asRow(row));
+    <span class="block whitespace-nowrap tabular-nums">{{ when.main }}</span>
+    @if (when.detail) {
+      <span class="mt-0.5 block text-sm text-fg-subtle tabular-nums">{{ when.detail }}</span>
+    }
+  </ng-template>
+
+  <ng-template dataListCell="note" let-row let-card="card">
+    @let r = asRow(row);
+    @let state = chip(r);
+    <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+      <app-status-chip size="sm" [tone]="state.tone">{{ state.label }}</app-status-chip>
+      @if (card) {
+        <span class="tabular-nums" data-invoice-line>{{ cardLine(r) }}</span>
+      } @else if (!beside() && markOf(r)) {
+        <span class="text-sm text-fg-subtle tabular-nums" data-invoice-line>{{ markOf(r) }}</span>
+      }
+    </span>
+  </ng-template>
+
+  <ng-template dataListActions let-row>
+    @let r = asRow(row);
+    <button type="button" dataListMenuItem (click)="open(r)">
+      <app-icon name="copy" [size]="24" /> Abrir os dados
+    </button>
+    @if (!r.mark) {
+      @if (fixOf(r); as fix) {
+        <a dataListMenuItem [routerLink]="fix.link">
+          <app-icon name="edit" [size]="24" /> {{ fix.label }}
+        </a>
+      }
+      <button type="button" dataListMenuItem (click)="open(r, 'mark')">
+        <app-icon name="check" [size]="24" /> Marcar como emitida
+      </button>
+      <button type="button" dataListMenuItem (click)="open(r, 'skip')">
+        <app-icon name="ban" [size]="24" /> Não precisa de nota
+      </button>
+    }
+    @if (r.status === 'ISSUED') {
+      <button type="button" dataListMenuItem (click)="open(r, 'mark')">
+        <app-icon name="edit" [size]="24" /> Corrigir número ou data
+      </button>
+    }
+    @if (r.rentalId) {
+      <a dataListMenuItem [routerLink]="['/alugueis', r.rentalId]">
+        <app-icon name="key" [size]="24" /> Ver aluguel
+      </a>
+    }
+    @if (r.status === 'ISSUED') {
+      <button type="button" dataListMenuItem="danger" (click)="undo.emit(r)">
+        <app-icon name="undo" [size]="24" /> Desfazer
+      </button>
+    } @else if (r.mark) {
+      <button type="button" dataListMenuItem (click)="undo.emit(r)">
+        <app-icon name="undo" [size]="24" /> Voltar para A emitir
+      </button>
+    }
+  </ng-template>
+</app-data-list>

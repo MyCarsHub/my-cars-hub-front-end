@@ -104,6 +104,17 @@ describe('escolhas de formulário no visual novo', () => {
     expect(f.componentInstance.value()).toEqual(['full']);
   });
 
+  it('blocos: só o de uma linha centraliza; o que explica embaixo fica como estava', () => {
+    const f = renderNext(OptionGroup, { options: OPTIONS, multiple: true, value: ['split'] });
+    const root = f.nativeElement as HTMLElement;
+    const centred = all(root, 'label').map((l) => l.classList.contains('next:content-center'));
+    expect(centred).toEqual([false, true, true, true]);
+    // O visto acompanha a caixa: mesma célula, sem posição fixa no cartão.
+    const tick = q(root, 'app-icon[name="check"]');
+    expect(tick.closest('label')).not.toBeNull();
+    expect(tick.classList).not.toContain('absolute');
+  });
+
   it('campo: o prefixo não é lido; o "i" do rótulo abre no fluxo', () => {
     const f = renderNext(BoxHost);
     const root = f.nativeElement as HTMLElement;

@@ -73,10 +73,15 @@ export class DockStore {
  * A página oferece a ação enquanto `ready`, sem depender de um botão desenhado nela (o flutuante só
  * aparece depois de rolar, ou com a lista cheia). Chame no construtor.
  */
-export function offerDockAction(label: string, ready: () => boolean, run: () => void): void {
+export function offerDockAction(
+  label: string,
+  ready: () => boolean,
+  run: () => void,
+  icon?: IconName,
+): void {
   const store = inject(DockStore);
   effect((onCleanup) => {
-    if (ready()) onCleanup(store.take({ label: () => label, run }));
+    if (ready()) onCleanup(store.take({ label: () => label, run, icon: icon && (() => icon) }));
   });
 }
 

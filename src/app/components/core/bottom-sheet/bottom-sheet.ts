@@ -37,7 +37,8 @@ let nextId = 0;
  * Folha inferior no celular, diálogo centralizado no desktop (≥1024px).
  *
  * Reutilizável: o conteúdo entra por projeção; o rodapé de ações, pelo slot
- * `[sheetFooter]`; uma foto ao lado do título, pelo `[sheetLead]`. Quem usa controla a existência com `@if` e recebe `closed`
+ * `[sheetFooter]`; uma foto ao lado do título, pelo `[sheetLead]`; os 3 pontos ao lado do X, pelo
+ * `[sheetTools]`. Quem usa controla a existência com `@if` e recebe `closed`
  * DEPOIS da animação de saída — então basta trocar o sinal no handler.
  *
  * Movimento (só transform/opacity, GPU):
@@ -97,6 +98,7 @@ let nextId = 0;
                   <p [id]="next ? titleId + '-text' : null" [class]="look().subtitle">{{ subtitle() }}</p>
                 }
               </div>
+              <ng-content select="[sheetTools]" />
               @if (closable()) {
                 <button
                   type="button"

@@ -1,3 +1,4 @@
+import { RENTAL_INVOICES_FEATURE } from '../../services/features-session';
 import type { IconName } from '../core/icon/icon-set';
 import { TOUR_ANCHORS } from '../tour/tour.types';
 import { DRIVER_NAV, DriverNavEntry, DriverNavIcon, DriverNavRoutes } from './driver-nav';
@@ -15,6 +16,7 @@ import {
   ICON_FINES,
   ICON_INCIDENTS,
   ICON_INSPECTION,
+  ICON_INVOICES,
   ICON_INSURANCE,
   ICON_INTEGRATIONS,
   ICON_IPVA,
@@ -41,6 +43,8 @@ export interface NavItem {
   glyph?: IconName;
   roles?: string[];
   requiresPlatformAdmin?: boolean;
+  /** Chave de `features` que libera o item. Só aparece com ela E com o visual novo. */
+  feature?: string;
   pinBottom?: boolean;
   children?: NavItem[];
   exactMatch?: boolean;
@@ -321,6 +325,15 @@ export const NAV_ITEMS: NavItem[] = [
         icon: ICON_ADJUSTMENTS,
         glyph: 'money',
         create: { route: '/ajustes/novo', label: 'Novo ajuste' },
+        roles: ['OWNER', 'MANAGER'],
+      },
+      // Notas do aluguel: `rentalInvoicesGuard` pede o mesmo que `feature`.
+      {
+        route: '/notas-do-aluguel',
+        label: 'Notas do aluguel',
+        icon: ICON_INVOICES,
+        glyph: 'receipt',
+        feature: RENTAL_INVOICES_FEATURE,
         roles: ['OWNER', 'MANAGER'],
       },
       // FIX-0607 — OWNER e MANAGER, como o `roleGuard` da rota `relatorios`.
