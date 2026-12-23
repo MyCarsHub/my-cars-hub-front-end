@@ -17,7 +17,7 @@ import { injectSameSession } from '../../services/still-here';
 import { UiNext } from '../../services/ui-next.service';
 import { formatPersonName, formatPlate } from '../../utils/display-format';
 import { formatPhoneDisplay, phoneToSave } from '../../utils/phone-mask';
-import { RentalVisit } from '../rentals/rental-visit';
+import { RentalVisit } from '../../services/rental-visit';
 import { IncidentAttachments } from './form/incident-attachments';
 import { IncidentFormBoard } from './form/incident-form-board';
 import { INCIDENT_WRITES, incidentName } from './incident-words';

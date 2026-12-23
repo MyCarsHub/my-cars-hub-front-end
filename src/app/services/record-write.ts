@@ -2,9 +2,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { MonoTypeOperatorFunction, NEVER, defer, finalize, tap } from 'rxjs';
 
-import { RentalVisit } from '../pages/rentals/rental-visit';
 import { ApiErrorService } from './api-error.service';
 import { NotificationService } from './notification.service';
+import { RentalVisit } from './rental-visit';
 
 /** O que cada escrita diz quando falha. */
 export interface WriteWords {

@@ -54,7 +54,7 @@ import {
 } from './fine-responsibility';
 import { RecordWrites, isAnswerLost } from '../../../services/record-write';
 import { fineName } from '../fine-write';
-import { RentalVisit } from '../../rentals/rental-visit';
+import { RentalVisit } from '../../../services/rental-visit';
 import { FineSubject } from '../detail/fine-subject';
 
 type Start = 'pick' | 'charge';

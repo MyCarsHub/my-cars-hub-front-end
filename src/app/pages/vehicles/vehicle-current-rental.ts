@@ -7,7 +7,7 @@ import { VehicleIncidentsService } from '../../services/vehicle-incidents.servic
 import { VehiclesService } from '../../services/vehicles.service';
 import { RentalListItemDto, RentalResponseDto } from '../../types/rental.types';
 import { Vehicle } from '../../types/vehicle.types';
-import { RentalVisit } from '../rentals/rental-visit';
+import { RentalVisit } from '../../services/rental-visit';
 import { RentalService } from '../rentals/rental.service';
 import {
   SinistroRecord,

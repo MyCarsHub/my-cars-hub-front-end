@@ -29,7 +29,7 @@ import { FormDate } from '../../components/form-field/form-date';
 import { FilterChipGroup } from '../../components/filter-chip-group/filter-chip-group';
 import { LockedVehicle } from '../../components/vehicles/locked-vehicle/locked-vehicle';
 import { UiNext } from '../../services/ui-next.service';
-import { RentalVisit } from '../rentals/rental-visit';
+import { RentalVisit } from '../../services/rental-visit';
 import { ownedErrors } from '../../services/http-errors.context';
 import { RecordWrites, isAnswerLost } from '../../services/record-write';
 import { routeIds } from '../../services/route-ids';

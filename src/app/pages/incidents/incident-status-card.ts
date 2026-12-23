@@ -17,7 +17,7 @@ import { BannerInView } from '../../components/alert-banner/banner-in-view';
 import { ownedErrors } from '../../services/http-errors.context';
 import { RecordWrites } from '../../services/record-write';
 import { UiNext } from '../../services/ui-next.service';
-import { RentalVisit } from '../rentals/rental-visit';
+import { RentalVisit } from '../../services/rental-visit';
 import { IncidentStateCards } from './status/incident-state-cards';
 import { IncidentTransitionSheet } from './status/incident-transition-sheet';
 import { INCIDENT_WRITES, incidentName } from './incident-words';

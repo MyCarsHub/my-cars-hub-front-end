@@ -50,7 +50,7 @@ import {
 } from '../../types/maintenance.types';
 import type { Vehicle } from '../../types/vehicle.types';
 import { licensingBadge } from '../../utils/status-maps';
-import { RentalVisit } from '../rentals/rental-visit';
+import { RentalVisit } from '../../services/rental-visit';
 import { MaintenanceDetailBoard } from './detail/maintenance-detail-board';
 import { formatQuantity } from './maintenance-cost';
 import { MAINTENANCE_WRITES, maintenanceName } from './maintenance-words';

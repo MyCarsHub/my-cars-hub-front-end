@@ -3,9 +3,9 @@ import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { RentalVisit } from '../pages/rentals/rental-visit';
 import { NotificationService } from './notification.service';
 import { RecordWrites, clip, isAnswerLost } from './record-write';
+import { RentalVisit } from './rental-visit';
 
 const WORDS = { maybe: 'O registro pode ter sido salvo.', refused: 'Não foi possível salvar.' };
 const failed = (status: number, message?: string) =>

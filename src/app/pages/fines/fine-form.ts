@@ -25,7 +25,7 @@ import { FieldBox } from '../../components/form-field/field-box';
 import { SegmentedToggle } from '../../components/segmented-toggle/segmented-toggle';
 import { ownedErrors } from '../../services/http-errors.context';
 import { UiNext } from '../../services/ui-next.service';
-import { RentalVisit } from '../rentals/rental-visit';
+import { RentalVisit } from '../../services/rental-visit';
 import { FineFormBoard } from './form/fine-form-board';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { FieldControl, FormField } from '../../components/form-field/form-field';

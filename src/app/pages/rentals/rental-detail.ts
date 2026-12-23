@@ -58,7 +58,7 @@ import { ExternalNavigationService } from '../../services/external-navigation.se
 import { NotificationService } from '../../services/notification.service';
 import { RentalProgressChecklist } from './documents/rental-progress-checklist';
 import { RentalService } from './rental.service';
-import { RentalVisit } from './rental-visit';
+import { RentalVisit } from '../../services/rental-visit';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { AsaasIntegrationService } from '../company-settings/integrations/asaas-integration.service';
 import { RentalAsaasAccount } from '../company-settings/integrations/asaas-integration.types';
