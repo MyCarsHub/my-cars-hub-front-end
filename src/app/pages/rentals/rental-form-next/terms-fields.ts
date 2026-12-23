@@ -159,7 +159,8 @@ const INPUT = 'w-full border bg-surface-muted px-4 text-fg-body tabular-nums dis
           [locked]="locked()"
           (picked)="setLimit($event)"
         />
-        @if (limited()) {
+        <!-- Escondido, nunca desmontado: montar o campo revalida e apagaria a recusa do servidor. -->
+        <div [class.hidden]="!limited()">
           <app-form-field
             label="Limite por dia"
             controlId="rental-franchise-km"
@@ -171,6 +172,8 @@ const INPUT = 'w-full border bg-surface-muted px-4 text-fg-body tabular-nums dis
               <input appFieldControl appKmNumber placeholder="0" formControlName="franchiseKm" [class]="input" />
             </app-field-box>
           </app-form-field>
+        </div>
+        @if (limited()) {
           @if (hasLimit()) {
             <app-form-field
               label="Cada km a mais custa"
@@ -272,9 +275,11 @@ export class TermsFields {
     { value: true, label: 'Com limite por dia' },
   ];
 
+  /** O servidor recusou a franquia: o campo abre, senão o motivo ficaria escondido. */
+  readonly limitRefused = input(false);
   /** Segue a franquia, mas não fecha enquanto a pessoa apaga o número para digitar outro. */
   protected readonly limited = linkedSignal<boolean, boolean>({
-    source: this.hasLimit,
+    source: () => this.hasLimit() || this.limitRefused(),
     computation: (has, previous) => has || (previous?.value ?? false),
   });
 

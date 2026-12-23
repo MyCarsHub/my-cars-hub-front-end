@@ -60,7 +60,7 @@ export function joinPickup(parts: PickupParts, start: string): string {
         >
           <input
             appFieldControl
-            type="time"
+            [type]="locked() ? 'text' : 'time'"
             class="w-full min-w-0 border bg-surface-muted px-4 text-fg-body tabular-nums"
             [value]="parts().time"
             [disabled]="locked()"

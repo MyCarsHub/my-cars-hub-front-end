@@ -17,7 +17,7 @@ import { StickyActionBar } from '../../../components/core/sticky-action-bar/stic
   host: { class: 'contents' },
   template: `
     @if (!readOnly()) {
-      @for (line of toFix(); track line) {
+      @for (line of toFix(); track $index) {
         <p class="text-base text-pretty text-fg-muted lg:text-right" data-testid="rental-to-fix">{{ line }}</p>
       }
     }
@@ -89,12 +89,13 @@ export class FormEnd {
 
   protected readonly bar = computed<FormNote>(() => {
     const [missing, wrong, problems] = [this.missing(), this.wrong(), this.problems()];
+    const verb = this.editing() ? 'salvar' : 'criar';
     if (!this.readOnly()) {
       if (missing.length) {
         return { label: missing.length === 1 ? 'Falta 1 campo' : `Faltam ${missing.length} campos`, text: sentence(missing) };
       }
-      if (wrong.length) return { label: 'Confira para salvar', text: sentence(wrong) };
-      if (problems) return { label: 'Corrija para salvar', text: this.refusedText(problems) };
+      if (wrong.length) return { label: `Confira para ${verb}`, text: sentence(wrong) };
+      if (problems) return { label: `Corrija para ${verb}`, text: this.refusedText(problems) };
     }
     return { label: this.periods(), text: this.total() };
   });

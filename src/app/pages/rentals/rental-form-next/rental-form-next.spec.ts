@@ -130,6 +130,22 @@ describe('RentalFormNext', () => {
     expect(test('rental-save')!.hasAttribute('disabled')).toBe(true);
   });
 
+  it('o servidor recusa o limite de km escondido: o campo abre com o motivo', async () => {
+    await open({ franchiseKm: null as never, extraKmPrice: null as never });
+    expect(field('rental-franchise-km').closest('.hidden')).not.toBeNull();
+    test('rental-save')!.click();
+    await settle({
+      'PUT /rentals/r-1': (r) =>
+        r.flush(
+          { message: 'Informe a franquia.', fieldErrors: { franchiseKm: 'Informe a franquia.' } },
+          { status: 400, statusText: 'x' },
+        ),
+    });
+    expect(field('rental-franchise-km').closest('.hidden')).toBeNull();
+    expect(el().textContent).toContain('Informe a franquia.');
+    expect(test('rental-bar')!.textContent).toContain('Limite por dia');
+  });
+
   it('a retirada acompanha o primeiro dia até ele escolher outro', async () => {
     await open();
     await type('rental-start', '2026-12-28');

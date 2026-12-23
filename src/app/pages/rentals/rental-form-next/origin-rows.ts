@@ -75,6 +75,12 @@ export class ContractRow {
         (checkedChange)="switched.emit($event)"
       />
     }
+    @if (!editing() && on() && connected() && isOwner()) {
+      <p class="text-base text-fg-muted" data-testid="billing-connected">
+        Veja se a conexão está ativa em
+        <a routerLink="/configuracoes/integracoes/asaas" [class]="link + ' text-fg'">Integrações</a>.
+      </p>
+    }
     @if (on() && known() && !connected()) {
       <app-alert-banner variant="warning" data-testid="billing-not-connected">
         <p>Sua conta Asaas não está conectada.</p>

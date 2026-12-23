@@ -234,10 +234,15 @@ export class RentalFormNext extends RentalForm {
     ...this.missingLines().map(({ sentence: s }) => s.bold || s.text),
     ...this.preflightSummary().map((entry) => entry.text),
   ]);
+  protected readonly limitRefused = computed(() => {
+    this.formEvent();
+    return this.group.controls.franchiseKm.invalid;
+  });
   protected readonly toFix = computed(() => {
+    const verb = this.isEdit() ? 'salvar' : 'criar';
     const lines = [
-      ['Falta para salvar', this.missing()],
-      ['Confira para salvar', this.wrong()],
+      [`Falta para ${verb}`, this.missing()],
+      [`Confira para ${verb}`, this.wrong()],
     ] as const;
     return [
       ...lines.filter(([, names]) => names.length).map(([label, names]) => `${label}: ${sentence(names)}.`),
