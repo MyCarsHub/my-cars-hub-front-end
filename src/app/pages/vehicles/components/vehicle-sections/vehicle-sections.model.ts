@@ -39,10 +39,14 @@ export interface VehicleSection {
   readonly rows: readonly SectionRow[];
 }
 
+/** Como terminou a leitura do resumo. `denied`: a pessoa não tem acesso a ele, e isso não é falha. */
+export type SummaryRead = 'ready' | 'loading' | 'failed' | 'denied';
+
 export interface SectionsInput {
   readonly vehicle: Vehicle;
   /** `null` enquanto o resumo não respondeu ou se falhou: as linhas ficam, sem número. */
   readonly summary: GerenciaSummary | null;
+  readonly summaryRead?: SummaryRead;
   readonly pendencias: readonly VehiclePendencia[];
   /** O cartão pintado que a página já monta; `null` enquanto lê os aluguéis. */
   readonly hero: VehicleHero | null;
@@ -230,6 +234,9 @@ function documentos({ vehicle: v, summary, pendencias }: SectionsInput): Vehicle
   const under = (path: string) => ['/veiculos', v.id, 'gerencia', path];
   const ipvaDue = v.ipvaDueDate ? `vence em ${dayMonth(v.ipvaDueDate)}` : null;
   const ipvaAmount = v.ipvaAmount != null ? brl(v.ipvaAmount) : null;
+  // Campo que falta no JSON (não nulo): a pessoa da equipe não vê Gastos, e o valor pode existir.
+  const ipvaBlank =
+    v.ipvaAmount === undefined ? 'Valor e vencimento por ano' : 'Sem valor informado';
   const fines = summary?.fines ?? null;
   const insurance =
     pendenciaOf(pendencias, 'INSURANCE') ?? pendenciaOf(pendencias, 'INSURANCE_INSTALLMENT');
@@ -247,7 +254,7 @@ function documentos({ vehicle: v, summary, pendencias }: SectionsInput): Vehicle
         'ipva',
         'card',
         v.ipvaDueDate ? `IPVA ${v.ipvaDueDate.slice(0, 4)}` : 'IPVA',
-        [ipvaAmount, ipvaDue].filter(Boolean).join(', ') || 'Sem valor informado',
+        [ipvaAmount, ipvaDue].filter(Boolean).join(', ') || ipvaBlank,
         subpage(v, 'ipva'),
         { chip: ipvaChip(v, pendencias) },
       ),
@@ -283,10 +290,11 @@ function documentos({ vehicle: v, summary, pendencias }: SectionsInput): Vehicle
   };
 }
 
-function manutencao({ vehicle: v, summary }: SectionsInput): VehicleSection {
+function manutencao({ vehicle: v, summary, summaryRead }: SectionsInput): VehicleSection {
   const list = ['/veiculos', v.id, 'gerencia', 'manutencoes'];
   const next = summary?.maintenances.nextServiceDate ?? summary?.dates.nextMaintenanceDate ?? null;
   const open = summary?.maintenances.openCount ?? null;
+  const none = summaryRead === 'denied' ? 'Agenda de manutenção do carro' : 'Nenhuma agendada';
   return {
     name: 'Manutenção',
     rows: [
@@ -294,7 +302,7 @@ function manutencao({ vehicle: v, summary }: SectionsInput): VehicleSection {
         'next-maintenance',
         'wrench',
         'Próxima manutenção',
-        next ? formatSaleDate(next) : 'Nenhuma agendada',
+        next ? formatSaleDate(next) : none,
         list,
         { chip: next ? { label: 'Agendada', tone: 'blue' } : null },
       ),

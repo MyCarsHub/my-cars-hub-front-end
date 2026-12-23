@@ -24,7 +24,7 @@ describe('SpecStrip no visual novo', () => {
 
     for (const part of parts) expect(css(part), `${part}, visual de hoje`).toBe('');
     around.classList.add('ui-next');
-    expect(css('[data-spec]')).toContain('grid-template-columns: auto minmax(0, 1fr)');
+    expect(css('[data-spec]')).toContain('grid-template-columns: auto minmax(min-content, 1fr)');
     for (const part of parts) expect(css(part), part).not.toBe('');
     around.querySelector('app-spec-strip')!.parentElement!.classList.add('theme-paper');
     for (const part of parts) expect(css(part), `${part}, no papel`).toBe('');

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { IdleHero, RentedHero, VehicleHero } from '../../vehicle-page.model';
 import { VehicleMainActionBar, vehicleMainAction } from './vehicle-main-action';
+import { provideUiNextOn } from '../../../../services/ui-next.testing';
 
 const rented: RentedHero = {
   kind: 'rented',
@@ -83,8 +84,15 @@ class Host {
   readonly sold = signal(false);
 }
 
-describe('VehicleMainActionBar', () => {
-  beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([])] }));
+describe.each([
+  { look: 'visual de hoje', on: false },
+  { look: 'visual novo', on: true },
+])('VehicleMainActionBar ($look)', ({ on }) => {
+  beforeEach(() =>
+    TestBed.configureTestingModule({
+      providers: [...(on ? [provideUiNextOn()] : []), provideRouter([])],
+    }),
+  );
 
   function render(init: (h: Host) => void = () => undefined) {
     const fixture = TestBed.createComponent(Host);
