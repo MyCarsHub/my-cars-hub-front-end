@@ -1,12 +1,13 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Router, provideRouter } from '@angular/router';
-import { EMPTY, NEVER, Observable, of, throwError } from 'rxjs';
+import { EMPTY, NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CompanyContactGate } from '../../../services/company-contact-gate.service';
 import { DriverService } from '../../../services/driver.service';
+import { OWNED_HTTP_ERRORS } from '../../../services/http-errors.context';
 import { NotificationService } from '../../../services/notification.service';
 import { VehiclesService } from '../../../services/vehicles.service';
 import { lookProviders } from '../../../services/ui-next.testing';
@@ -34,6 +35,7 @@ describe('RentalCreate no visual novo', () => {
   let fixture: ComponentFixture<RentalCreate>;
   let preflight: () => Observable<unknown>;
   let answer: () => Observable<unknown>;
+  let gate: () => Observable<boolean>;
   const vehicles = {
     list: vi.fn((_: unknown) => of(CARS)),
     getOne: () => EMPTY,
@@ -67,7 +69,7 @@ describe('RentalCreate no visual novo', () => {
         { provide: RentalService, useValue: rentals },
         { provide: AsaasIntegrationService, useValue: { status: signal({ connected: true }), load: () => of(null) } },
         { provide: ContractTemplateService, useValue: { get: () => EMPTY } },
-        { provide: CompanyContactGate, useValue: { ensureComplete: () => of(true), readiness: () => of({ complete: true, missing: [], fillPath: '' }) } },
+        { provide: CompanyContactGate, useValue: { ensureComplete: () => gate(), readiness: () => of({ complete: true, missing: [], fillPath: '' }) } },
       ],
     });
     fixture = TestBed.createComponent(RentalCreate);
@@ -88,6 +90,7 @@ describe('RentalCreate no visual novo', () => {
     sessionStorage.clear();
     preflight = () => of({ ok: true, issues: [], warnings: [], limits: null });
     answer = () => of({ id: 'ren-1', chargeSync: null });
+    gate = () => of(true);
   });
   afterEach(() => vi.useRealTimers());
 
@@ -105,6 +108,32 @@ describe('RentalCreate no visual novo', () => {
     await open(true, false);
     expect(find('vehicle')?.textContent).toContain('Carregando…');
     expect(find('driver')?.textContent).not.toContain('Carregando…');
+  });
+
+  it.each([[true, true], [false, undefined]])('a conferência que falhou é dita só na página: visual novo %s', async (next, owned) => {
+    await open(next);
+    page().create();
+    await settle();
+    for (const call of [rentals.preflight, rentals.chargePreview]) {
+      const [, context] = call.mock.calls[0] as unknown as [unknown, HttpContext | undefined];
+      expect(context?.get(OWNED_HTTP_ERRORS)).toBe(owned);
+    }
+  });
+
+  it('caução sem valor e sem data: a frase não deixa buraco', async () => {
+    await open(true, false);
+    expect(find('caucao-full')?.textContent).toContain('Tudo em uma cobrança só.');
+  });
+
+  it('criando, a barra corre; antes não existe', async () => {
+    answer = () => NEVER;
+    await open(true);
+    page().create();
+    await settle();
+    expect(find('confirm-running')).toBeNull();
+    page().confirmCreate();
+    await settle();
+    expect(find('confirm-running')).not.toBeNull();
   });
 
   it('a barra diz o que falta e, com valor e datas, as semanas e o total', async () => {
@@ -238,16 +267,63 @@ describe('RentalCreate no visual novo', () => {
     expect(words('blocked-sheet')).toContain('Veja em Aluguéis se ele já foi criado');
   });
 
-  it('a conferência respondeu bem: uma queda nova volta a dizer que nada foi criado', async () => {
+  it.each([true, false])('a conferência passou mas o POST de antes segue sem resposta: nunca diz que nada foi criado (visual novo: %s)', async (next) => {
     answer = OFFLINE;
-    await open(true);
+    await open(next);
     await createIt();
-    button('Tentar agora').click();
+    page().create();
     await settle();
+    expect(find('confirm-sheet')).not.toBeNull();
     preflight = OFFLINE;
     page().create();
     await settle();
-    expect(words('offline-sheet')).toContain('Nada foi criado');
+    expect(words('check-failed')).toContain('Também não deu para confirmar se o aluguel foi criado');
+    expect(document.body.textContent).not.toContain('Nada foi criado');
+  });
+
+  it.each([[true, 500], [true, 503], [false, 500], [false, 0]])('o POST caiu no servidor: visual novo %s, erro %s, não diz que nada foi criado', async (next, status) => {
+    answer = () => throwError(() => new HttpErrorResponse({ status }));
+    await open(next);
+    await createIt();
+    expect(words('blocked-sheet')).toContain('Veja em Aluguéis se ele já foi criado');
+    expect(document.body.textContent).not.toContain('Nada foi criado');
+  });
+
+  it.each([true, false])('o servidor recusou: nada foi criado mesmo (visual novo: %s)', async (next) => {
+    answer = () => throwError(() => new HttpErrorResponse({ status: 422 }));
+    await open(next);
+    await createIt();
+    expect(words('blocked-sheet')).toContain('Nada foi criado');
+  });
+
+  describe('o que protege o envio', () => {
+    it('a folha fechou com a pergunta da locadora aberta: sem corpo conferido, nada é enviado', async () => {
+      const asked = new Subject<boolean>();
+      gate = () => asked;
+      await open(true);
+      await createIt();
+      (page() as unknown as { onConfirmClosed(exit: null): void }).onConfirmClosed(null);
+      asked.next(true);
+      await settle();
+      expect(rentals.create).not.toHaveBeenCalled();
+    });
+
+    it('o formulário mudou no mesmo instante do toque: o corpo já não é o conferido e nada é enviado', async () => {
+      await open(true);
+      page().create();
+      await settle();
+      page().form.patchValue({ periodRateReais: '700,00' });
+      page().confirmCreate();
+      expect(rentals.create).not.toHaveBeenCalled();
+    });
+
+    it('a pergunta da locadora respondeu duas vezes: um POST só', async () => {
+      gate = () => of(true, true);
+      answer = () => NEVER;
+      await open(true);
+      await createIt();
+      expect(rentals.create).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('sem a chave, a queda ao conferir e ao criar fica como hoje, sem a folha nova', async () => {

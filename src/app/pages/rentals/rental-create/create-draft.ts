@@ -1,8 +1,8 @@
-import { FormArray } from '@angular/forms';
+import { FormArray, FormBuilder } from '@angular/forms';
 
 import { SessionService } from '../../../services/session.service';
 import { RentalBillingFrequency } from '../../../types/rental.types';
-import { CaucaoPartGroup, PeriodPartGroup, newCaucaoPart, newPeriodPart } from './create-form';
+import { CaucaoPartGroup, PeriodPartGroup, createRentalForm, newCaucaoPart, newPeriodPart } from './create-form';
 
 /** Chave nova (não lê o rascunho do passo a passo nem o do formulário de hoje). */
 export const CREATE_DRAFT_PREFIX = 'rentalCreateDraft';
@@ -18,6 +18,27 @@ export interface CreateDraft {
   selected: number[];
   selectedFreq: RentalBillingFrequency;
 }
+
+const FREQUENCIES: readonly unknown[] = ['DAILY', 'WEEKLY', 'MONTHLY'];
+/** Os campos de escolha: só estes valores existem. */
+const CHOICES: Record<string, readonly unknown[]> = {
+  billingFrequency: FREQUENCIES,
+  discountType: ['AMOUNT', 'PERCENT'],
+  splitScope: ['ALL', 'SOME'],
+  splitUnit: ['DAYS', 'WEEKS', 'MONTHS'],
+  lateFineType: ['PERCENT', 'FIXED'],
+};
+
+/** Só os campos que o formulário conhece, com valor do tipo dele; o resto fica com o padrão. */
+function knownValues(form: Record<string, unknown>): Record<string, unknown> {
+  const defaults: Record<string, unknown> = createRentalForm(new FormBuilder()).getRawValue();
+  return Object.fromEntries(
+    Object.entries(form).filter(
+      ([name, value]) => Object.hasOwn(defaults, name) && typeof value === typeof defaults[name] && (CHOICES[name]?.includes(value) ?? true),
+    ),
+  );
+}
+const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
 /**
  * O rascunho do Novo aluguel, por usuário e empresa, no sessionStorage: os atalhos navegam na mesma
@@ -51,9 +72,11 @@ export class CreateDraftStore {
       if (d?.v !== 1 || !d.form || typeof d.form !== 'object') return null;
       return {
         ...d,
-        parts: (d.parts ?? []).map((p) => ({ amount: String(p.amount ?? ''), due: String(p.due ?? '') })),
-        periodParts: d.periodParts?.map((p) => ({ amount: String(p.amount ?? ''), offset: Number(p.offset) || 0 })),
+        form: knownValues(d.form),
+        parts: (d.parts ?? []).map((p) => ({ amount: text(p.amount), due: text(p.due) })),
+        periodParts: d.periodParts?.map((p) => ({ amount: text(p.amount), offset: Number(p.offset) || 0 })),
         selected: (d.selected ?? []).filter((i) => Number.isInteger(i)),
+        selectedFreq: FREQUENCIES.includes(d.selectedFreq) ? d.selectedFreq : 'WEEKLY',
       };
     } catch {
       return null;

@@ -23,6 +23,31 @@ describe('CreateDraftStore: o rascunho é de quem abriu a tela', () => {
     expect(store.read()).toEqual(DRAFT);
   });
 
+  it('valor do tipo errado não entra: o campo fica com o padrão e o resto volta', () => {
+    const bad = {
+      ...DRAFT,
+      form: { notes: 5, caucaoReais: null, startDate: 20261224, automaticCharge: 'sim', billingFrequency: 'YEARLY', sumiu: 'x', periodRateReais: '600,00' },
+      parts: [{ amount: null, due: 20261224 }, { amount: '50,00', due: '2026-12-24' }],
+      periodParts: [{ amount: {}, offset: 'x' }],
+      selected: [1, '2', null],
+      selectedFreq: 7,
+    };
+    sessionStorage.setItem(KEY_A, JSON.stringify(bad));
+    expect(store.read()).toEqual({
+      v: 1,
+      form: { periodRateReais: '600,00' },
+      parts: [{ amount: '', due: '' }, { amount: '50,00', due: '2026-12-24' }],
+      periodParts: [{ amount: '', offset: 0 }],
+      selected: [1],
+      selectedFreq: 'WEEKLY',
+    });
+  });
+
+  it.each([{ parts: 'x' }, { parts: [null] }, { periodParts: 3 }, { selected: {} }])('lista estragada: o rascunho inteiro não vale (%j)', (broken) => {
+    sessionStorage.setItem(KEY_A, JSON.stringify({ ...DRAFT, ...broken }));
+    expect(store.read()).toBeNull();
+  });
+
   it('depois da troca de empresa não grava nem para uma nem para a outra', () => {
     sessionStorage.setItem('selectedCompanyId', 'empresa-b');
     store.write(DRAFT);

@@ -20,25 +20,36 @@
       </button>
 
       @if (kind() === 'error') {
-        @if (secondsLeft(); as left) {
+        @if (busy()) {
+          <svg class="mb-5 size-24 animate-[spin_800ms_linear_infinite] text-amber-700 motion-reduce:animate-none dark:text-amber-300" viewBox="0 0 96 96" fill="none"
+            stroke="currentColor" stroke-width="5" stroke-linecap="round" aria-hidden="true" data-testid="result-ring-busy">
+            <circle cx="48" cy="48" r="45.5" opacity=".18" />
+            <circle cx="48" cy="48" r="45.5" pathLength="100" stroke-dasharray="28 100" />
+          </svg>
+        } @else if (secondsLeft(); as left) {
           <app-countdown-ring class="mb-5" [seconds]="left" [total]="secondsTotal()" />
         } @else {
-          <span class="mb-5 grid size-24 place-items-center rounded-full border-5 border-current text-4xl font-light text-amber-700 dark:text-amber-300" aria-hidden="true" data-testid="result-ring">!</span>
+          <span class="relative mb-5 grid size-24 place-items-center text-4xl font-light text-amber-700 dark:text-amber-300" aria-hidden="true" data-testid="result-ring">
+            <svg class="absolute inset-0 -rotate-90" viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="5">
+              <circle cx="48" cy="48" r="45.5" pathLength="100" class="[--enter-at:160ms]" [class.stroke-in]="failing()" />
+            </svg>
+            <span class="[--enter-at:360ms] [--pop-peak:1.12]" [class.pop]="failing()">!</span>
+          </span>
         }
       }
 
-      <h2 [id]="titleId" class="max-w-[17ch] pr-10 text-3xl leading-tight tracking-tight text-balance text-fg">
+      <h2 [id]="titleId" class="max-w-[17ch] pr-10 text-3xl leading-tight tracking-tight text-balance text-fg [--enter-at:240ms]" [class.enter-up]="failing()">
         @if (lead()) {
           <span class="block font-light">{{ lead() }}</span>{{ ' ' }}
         }
         <span class="font-semibold">{{ title() }}</span>
       </h2>
       @if (message()) {
-        <p class="mt-2 text-base leading-snug text-pretty text-fg-muted">{{ message() }}</p>
+        <p class="mt-2 text-base leading-snug text-pretty text-fg-muted [--enter-at:300ms]" [class.enter-up]="failing()">{{ message() }}</p>
       }
     </header>
 
-    <div class="flex flex-col gap-5 px-5 empty:hidden md:px-6">
+    <div class="flex flex-col gap-5 px-5 [--enter-at:360ms] empty:hidden md:px-6" [class.enter-up]="failing()">
       @if (kind() === 'pix') {
         <app-pix-payment [amountCents]="amountCents()" [code]="pixCode()" [qrSrc]="qrSrc()" [secondsLeft]="secondsLeft()" />
       }

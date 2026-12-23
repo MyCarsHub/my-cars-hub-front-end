@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { BottomSheet } from '../../../../components/core/bottom-sheet/bottom-sheet';
 import { Button } from '../../../../components/core/button/button';
 import { PaintedCard } from '../../../../components/core/painted-card/painted-card';
+import { playsOnce } from '../../../../components/core/result-sheet/plays-once';
 import { UiNext } from '../../../../services/ui-next.service';
 import { BlockReason } from '../create-server';
 import { ConfirmModel } from '../create-summary';
@@ -30,7 +31,9 @@ const SHARED_STYLES = `
   :host-context(.dark) .sh-lnk, :host-context(.dark) .kv-mu { color: var(--color-primary-400); }
   .sh-btn:focus-visible, .sh-btn2:focus-visible, .sh-lnk:focus-visible, .kv-mu:focus-visible { outline: 2px solid var(--color-primary-400); outline-offset: 2px; }
   .sh-wd { width: 100%; }
-  :host-context(.ui-next) .sh-ft { display: flex; flex-direction: column; gap: 16px; padding-top: 12px; }
+  :host-context(.ui-next) .sh-ft { display: flex; flex-direction: column; gap: 16px; padding-top: 12px; position: relative; }
+  /* Fora do fluxo: a folha não cresce quando a criação começa. */
+  .sh-run { position: absolute; inset: 0 0 auto; }
   :host-context(.ui-next) .sh-lnk { font-weight: 400; color: var(--color-fg); }
   :host-context(.ui-next) .sh-say b { font-weight: 400; }
   @media (min-width: 1024px) {
@@ -87,7 +90,10 @@ const SHARED_STYLES = `
       </div>
       <div sheetFooter class="sh-ft">
         <!-- Visual novo: o que acontece ao criar fica sempre à vista, junto do botão. -->
-        @if (next()) { <ng-container [ngTemplateOutlet]="say" /> }
+        @if (next()) {
+          @if (saving()) { <span class="run-bar sh-run" aria-hidden="true" data-testid="confirm-running"></span> }
+          <ng-container [ngTemplateOutlet]="say" />
+        }
         <div class="sh-act">
           @if (next()) {
             <button appButton type="button" class="sh-wd" data-testid="confirm-create" [phase]="saving() ? 'busy' : 'idle'" (click)="create.emit()">{{ createLabel() }}</button>
@@ -188,7 +194,7 @@ export class ConfirmSheet {
     <app-bottom-sheet #sheet title="Não dá para criar ainda" size="lg" (closed)="closed.emit(exit)">
       <div class="sh" data-testid="blocked-sheet">
         @for (r of reasons(); track r.key) {
-          <div class="bad">
+          <div class="bad" [class.enter-up]="next() && playing()" [style.--stagger-i]="next() ? $index : null">
             <p>@if (r.bold) {<b>{{ r.bold }}</b>}{{ r.text }}</p>
             @if (r.link; as link) {
               <a class="sh-lnk" [routerLink]="link.commands" [queryParams]="link.queryParams ?? null"
@@ -214,6 +220,7 @@ export class ConfirmSheet {
     .bad { display: flex; flex-direction: column; gap: 4px; background: var(--color-canvas); border-radius: 14px; padding: 14px 16px; }
     .bad p { margin: 0; font-size: 15px; line-height: 22px; color: var(--color-fg-body); }
     .bad b { font-weight: 600; color: var(--color-fg); }
+    .bad { --enter-at: 200ms; }
     :host-context(.ui-next) .bad { border-radius: var(--radius-inner); background: color-mix(in srgb, var(--color-fg) 6%, transparent); }
     a.sh-lnk { display: inline-flex; align-items: center; }
   `,
@@ -223,6 +230,7 @@ export class BlockedSheet {
   /** Um POST de antes ficou sem resposta: o aluguel pode existir. */
   readonly unconfirmed = input(false);
   protected readonly next = inject(UiNext).on;
+  protected readonly playing = playsOnce();
   readonly closed = output<SheetExit | null>();
 
   private readonly sheet = viewChild.required<BottomSheet>('sheet');

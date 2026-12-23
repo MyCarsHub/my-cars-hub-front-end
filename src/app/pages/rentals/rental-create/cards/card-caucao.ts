@@ -69,6 +69,7 @@ export class CardCaucao {
   protected readonly fullText = computed(() => {
     const value = this.grossCents() > 0 ? ` de ${this.grossText()}` : '';
     if (this.manual()) return `Um pagamento${value}, direto para você.`;
+    if (!value && !this.due()) return 'Tudo em uma cobrança só.';
     return `Uma cobrança${value}${this.due() ? `, com vencimento em ${dShort(this.due())}` : ''}.`;
   });
   protected readonly netText = computed(() => brl(this.netCents()));

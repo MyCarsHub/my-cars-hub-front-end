@@ -31,7 +31,7 @@ import { MissingRow } from '../create-summary';
       } @else if (first(); as f) {
         <button
           type="button"
-          class="flex min-h-11 min-w-0 flex-col justify-center rounded-field text-left
+          class="mr-2 flex min-h-11 min-w-0 flex-col justify-center rounded-field text-left
                  focus-visible:outline-2 focus-visible:outline-primary-400"
           data-testid="create-bar-missing"
           (click)="go.emit(f.card)"
@@ -40,7 +40,7 @@ import { MissingRow } from '../create-summary';
           <span class="text-sm leading-tight text-fg">{{ names() }}</span>
         </button>
       } @else if (total(); as value) {
-        <span class="text-sm leading-tight text-fg-muted" data-testid="create-bar-periods"
+        <span class="text-sm leading-tight tracking-tight text-fg-muted" data-testid="create-bar-periods"
           >{{ periods() }}{{ hasCaucao() ? ', sem a caução' : '' }}</span
         >
         <span class="truncate text-base text-fg tabular-nums" data-testid="create-bar-total">{{ value }}</span>

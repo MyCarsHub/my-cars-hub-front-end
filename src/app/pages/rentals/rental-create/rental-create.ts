@@ -13,6 +13,8 @@ import { DefaultPageLayout } from '../../../components/layout/default-page-layou
 import { SearchSelectOption } from '../../../components/search-select/search-select';
 import { NotificationService } from '../../../services/notification.service';
 import { ApiErrorService } from '../../../services/api-error.service';
+import { ownedErrors } from '../../../services/http-errors.context';
+import { isAnswerLost } from '../../../services/record-write';
 import { CompanyContactGate, isCompanyContactIncomplete } from '../../../services/company-contact-gate.service';
 import {
   DRIVER_REGISTRATION_INCOMPLETE_COPY,
@@ -63,6 +65,7 @@ import {
   BlockReason,
   CARD_OF_CONTROL,
   CONTACT_STILL_INCOMPLETE_COPY,
+  ANSWER_LOST_COPY,
   CREATE_FALLBACK,
   blockerCard,
   controlsOfServerError,
@@ -1236,7 +1239,7 @@ export class RentalCreate implements OnInit {
 
   /** Visual novo: a internet caiu ao conferir ou ao criar, e o que já está preenchido. */
   protected readonly offline = signal(false);
-  /** O POST ficou sem resposta: o aluguel pode existir, até uma conferência passar. */
+  /** O POST ficou sem resposta: o aluguel pode existir, até uma criação ser confirmada. */
   protected readonly unconfirmed = signal(false);
   protected readonly savedLines = computed(() =>
     savedLines(this.pickedDriver()?.name ?? '', this.plateOf(this.v().vehicleId), this.periodsText(), this.chargesPreviewModel()?.total ?? '', this.caucao().net),
@@ -1283,15 +1286,14 @@ export class RentalCreate implements OnInit {
   private check(): void {
     const seq = ++this.checkSeq;
     const body = this.body();
-    const key = this.bodyKey();
-    this.requestedKey = key;
+    const key = (this.requestedKey = this.bodyKey());
     this.checking.set(true);
     this.checkFailed.set(false);
     this.serverPreview.set(null);
     this.previewedBody.set(null);
     this.previewedKey.set(null);
     this.rentalService
-      .preflight(this.preflightBody())
+      .preflight(this.preflightBody(), this.next() ? ownedErrors() : undefined)
       .pipe(
         switchMap((res) => {
           if (seq !== this.checkSeq) return of(null);
@@ -1306,7 +1308,7 @@ export class RentalCreate implements OnInit {
             this.applyServerIssues(issues);
             return of(null);
           }
-          return this.rentalService.chargePreview(body);
+          return this.rentalService.chargePreview(body, this.next() ? ownedErrors() : undefined);
         }),
         catchError((err: unknown) => {
           this.apiErrors.claim(err);
@@ -1327,7 +1329,6 @@ export class RentalCreate implements OnInit {
         this.checking.set(false);
         this.requestedKey = null;
         if (!preview) return;
-        this.unconfirmed.set(false);
         // O corpo mudou enquanto o servidor respondia: esta resposta não é do que está na tela.
         if (this.bodyKey() !== key) {
           this.checkStale.set(true);
@@ -1408,6 +1409,7 @@ export class RentalCreate implements OnInit {
           return;
         }
         this.confirmOpen.set(false);
+        this.unconfirmed.set(false);
         this.created.set({ id: r.id, sync: r.chargeSync ?? null });
         // Como antes (dono, 22/11): o aviso "Aluguel criado." e direto para o detalhe do aluguel,
         // com o aviso de falha do Asaas junto quando houver. No visual novo, a folha "Aluguel criado".
@@ -1452,31 +1454,28 @@ export class RentalCreate implements OnInit {
       return;
     }
     this.saving.set(false);
+    this.apiErrors.claim(err);
     // Sem resposta, o aluguel pode existir: "Tentar agora" refaz a conferência antes de criar.
+    if (isAnswerLost(err)) this.unconfirmed.set(true);
     if (this.next() && err.status === 0) {
-      this.apiErrors.claim(err);
       this.confirmOpen.set(false);
-      this.unconfirmed.set(true);
       this.showOffline();
       return;
     }
     // Trava no aluguel: the create 409 says what is missing; same sheet, each with "Completar".
     const refusal = refusalFromError(err);
     if (refusal) {
-      this.apiErrors.claim(err);
       this.openMissingSheet(refusal.missing, refusal.issues);
       return;
     }
     const parsed = readPreflightError(err);
     if (parsed && parsed.issues.length) {
-      this.apiErrors.claim(err);
       this.applyServerIssues(parsed.issues);
       return;
     }
     // "Bloquear sempre": o 409 do motorista/carro preso vai ao campo, com a mensagem do servidor.
     const open = openRentalConflicts(err);
     if (open.length) {
-      this.apiErrors.claim(err);
       this.applyServerIssues(
         open.map((o) => ({ field: o.field, code: o.code, message: o.message, acceptedValue: null, severity: 'BLOCKING' as const })),
       );
@@ -1485,7 +1484,6 @@ export class RentalCreate implements OnInit {
       return;
     }
     const code = apiErrorCode(err);
-    this.apiErrors.claim(err);
     if (code && PLAN_ERROR_MESSAGES[code]) {
       this.block(planBlockerMessage({ code, message: (err.error as { message?: string } | null)?.message ?? null }));
       return;
@@ -1493,7 +1491,7 @@ export class RentalCreate implements OnInit {
     this.block(
       isDriverRegistrationIncomplete(err)
         ? DRIVER_REGISTRATION_INCOMPLETE_COPY
-        : companySafe(this.apiErrors.messageFor(err, CREATE_FALLBACK), CREATE_FALLBACK),
+        : isAnswerLost(err) ? ANSWER_LOST_COPY : companySafe(this.apiErrors.messageFor(err, CREATE_FALLBACK), CREATE_FALLBACK),
     );
   }
 
