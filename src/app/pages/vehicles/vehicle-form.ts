@@ -1519,19 +1519,19 @@ export class VehicleForm implements OnInit {
       // caminho PADRÃO de criação focaria o campo errado.
       ['veiculo-fipe-brand', this.form.controls.brand],
       ['veiculo-fipe-model', this.form.controls.model],
+      // Proprietário digitado e não cadastrado: o que trava é o seletor, o que falta está no nome.
+      ['veiculo-quick-name', this.form.controls.ownerId],
     ];
     const fields = Array.from(
       this.host.nativeElement.querySelectorAll<HTMLElement>('input, select, textarea'),
     );
+    const draft = this.form.controls.ownerId.hasError('ownerDraft');
     const target = fields.find((el) => {
-      if (el.classList.contains('ng-invalid')) return true;
+      if (el.classList.contains('ng-invalid') && !(draft && el.matches('[data-owner-select]'))) return true;
       if (el.closest('app-primary-input')?.classList.contains('ng-invalid')) return true;
-      const manual = manualControls.find(([id]) => id === el.id);
-      return manual !== undefined && manual[1].invalid;
+      return manualControls.some(([id, control]) => id === el.id && control.invalid);
     });
-    // Proprietário digitado e não cadastrado: quem trava é o seletor, mas o que falta está no nome.
-    const draft = target?.id === 'veiculo-owner-select' && this.form.controls.ownerId.hasError('ownerDraft');
-    (draft ? fields.find((el) => el.id === 'veiculo-quick-name') : target)?.focus();
+    target?.focus();
     return target !== undefined;
   }
 

@@ -30,6 +30,17 @@ export const CALENDAR_WEEKDAYS = [
   { short: 'S', long: 'sábado' },
 ] as const;
 
+/** Visual novo: a semana começa na segunda, com o nome curto. */
+export const CALENDAR_WEEKDAYS_NEXT = [
+  { short: 'seg', long: 'segunda' },
+  { short: 'ter', long: 'terça' },
+  { short: 'qua', long: 'quarta' },
+  { short: 'qui', long: 'quinta' },
+  { short: 'sex', long: 'sexta' },
+  { short: 'sáb', long: 'sábado' },
+  { short: 'dom', long: 'domingo' },
+] as const;
+
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 export function isDay(value: string | null | undefined): value is string {
@@ -85,6 +96,11 @@ export function weekdayIndex(iso: string): number {
   return toUtc(iso).getUTCDay();
 }
 
+/** 0 = segunda … 6 = domingo. */
+export function mondayIndex(iso: string): number {
+  return (weekdayIndex(iso) + 6) % 7;
+}
+
 /** "terça". */
 export function weekdayName(iso: string): string {
   return WEEKDAYS_LONG[weekdayIndex(iso)];
@@ -115,6 +131,32 @@ export function monthWeeks(ym: string): (string | null)[][] {
   return weeks;
 }
 
+/**
+ * As semanas do mês começando na SEGUNDA, com os dias dos meses vizinhos completando a primeira e a
+ * última (visual novo).
+ */
+export function fullMonthWeeks(ym: string): string[][] {
+  const end = `${shiftMonth(ym, 1)}-01`;
+  let day = addDays(`${ym}-01`, -mondayIndex(`${ym}-01`));
+  const weeks: string[][] = [];
+  while (day < end) {
+    const monday = day;
+    weeks.push(Array.from({ length: 7 }, (_, i) => addDays(monday, i)));
+    day = addDays(monday, 7);
+  }
+  return weeks;
+}
+
+/** Todos os dias dos intervalos, com as duas pontas. */
+export function daysOf(spans: readonly { start: string; end: string }[]): ReadonlySet<string> {
+  const days = new Set<string>();
+  for (const { start, end } of spans) {
+    if (!isDay(start) || !isDay(end)) continue;
+    for (let day = start; day <= end; day = addDays(day, 1)) days.add(day);
+  }
+  return days;
+}
+
 /** Fora de `min`/`max` (texto `yyyy-MM-dd` ordena como data). */
 export function outOfBounds(iso: string, min: string | null, max: string | null): boolean {
   return (!!min && iso < min) || (!!max && iso > max);
@@ -128,7 +170,12 @@ export function clampDay(iso: string, min: string | null, max: string | null): s
 }
 
 /** O dia para onde a tecla leva (padrão de calendário do APG), ou `null` se ela não navega. */
-export function dayForKey(key: string, shift: boolean, iso: string): string | null {
+export function dayForKey(
+  key: string,
+  shift: boolean,
+  iso: string,
+  weekIndex: (iso: string) => number = weekdayIndex,
+): string | null {
   switch (key) {
     case 'ArrowLeft':
       return addDays(iso, -1);
@@ -139,9 +186,9 @@ export function dayForKey(key: string, shift: boolean, iso: string): string | nu
     case 'ArrowDown':
       return addDays(iso, 7);
     case 'Home':
-      return addDays(iso, -weekdayIndex(iso));
+      return addDays(iso, -weekIndex(iso));
     case 'End':
-      return addDays(iso, 6 - weekdayIndex(iso));
+      return addDays(iso, 6 - weekIndex(iso));
     case 'PageUp':
       return addMonthsClamped(iso, shift ? -12 : -1);
     case 'PageDown':

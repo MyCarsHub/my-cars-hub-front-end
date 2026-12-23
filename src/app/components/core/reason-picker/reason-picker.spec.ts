@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { provideUiNextOn } from '../../../services/ui-next.testing';
 import { ReasonOption, ReasonPicker } from './reason-picker';
 
 const OPTIONS: ReasonOption[] = [
@@ -61,5 +62,14 @@ describe('ReasonPicker', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('[data-testid="reason-note"]')).toBeNull();
+  });
+
+  it.each([false, true])('os cartões são os do app-option-group (visual novo: %s)', (next) => {
+    if (next) TestBed.configureTestingModule({ providers: [provideUiNextOn()] });
+    const root = render().nativeElement as HTMLElement;
+    const group = root.querySelector('[data-testid="reason-picker"]')!;
+    expect(group.tagName).toBe('APP-OPTION-GROUP');
+    expect(group.querySelector('legend')!.textContent).toContain('Motivo');
+    expect(group.querySelector('[data-testid="reason-A"] input[type="radio"]')).not.toBeNull();
   });
 });

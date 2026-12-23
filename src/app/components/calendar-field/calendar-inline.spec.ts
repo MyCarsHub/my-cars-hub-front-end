@@ -2,6 +2,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { CalendarInline } from './calendar-inline';
 
 @Component({
@@ -82,5 +83,41 @@ describe('CalendarInline', () => {
     expect(day('2026-12-16').getAttribute('tabindex')).toBe('0');
     day('2026-12-16').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     expect(host.start()).toBe('2026-12-16');
+  });
+
+  it('a grade é a do app-calendar, nos dois visuais', () => {
+    expect(setup().el.querySelectorAll('app-calendar table')).toHaveLength(1);
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideUiNextOn()] });
+    expect(setup().el.querySelectorAll('app-calendar table')).toHaveLength(1);
+  });
+
+  it('para no mês do limite; tocar na ponta volta ao mês dela', () => {
+    const { fixture, el } = setup();
+    const press = (selector: string) => {
+      el.querySelector<HTMLElement>(selector)!.click();
+      fixture.detectChanges();
+    };
+    const title = () => el.querySelector('b')!.textContent;
+    expect(el.querySelector<HTMLButtonElement>('[aria-label="Próximo mês"]')!.disabled).toBe(true);
+    press('[aria-label="Mês anterior"]');
+    expect(title()).toBe('Novembro 2026');
+    expect(el.querySelector('[data-day="2026-11-01"]')!.getAttribute('tabindex')).toBe('0');
+    press('[data-calendar-end="start"]');
+    expect(title()).toBe('Dezembro 2026');
+    expect(el.querySelector('[data-day="2026-12-07"]')!.getAttribute('tabindex')).toBe('0');
+  });
+
+  it('o período inteiro conta como escolhido; quem manda pode recusar o toque', () => {
+    const { fixture, day, tap, host } = setup();
+    expect(day('2026-12-10').getAttribute('aria-selected')).toBe('true');
+    expect(day('2026-12-14').getAttribute('aria-selected')).toBe('false');
+    tap('2026-12-20');
+    expect([host.start(), host.end()]).toEqual(['2026-12-20', '2026-12-20']);
+    host.start.set('2026-12-07');
+    host.end.set('2026-12-13');
+    fixture.detectChanges();
+    expect(day('2026-12-20').getAttribute('aria-selected')).toBe('false');
+    expect(day('2026-12-13').className).toContain('on');
   });
 });
