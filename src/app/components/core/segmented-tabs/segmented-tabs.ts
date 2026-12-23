@@ -14,6 +14,7 @@ import { UiNext } from '../../../services/ui-next.service';
 import { CountBadge } from '../count-badge/count-badge';
 import {
   CHOICE_FILL,
+  CHOICE_GROUP,
   CHOICE_SCROLL,
   SelectionMarker,
   choiceOption,
@@ -37,7 +38,7 @@ const SEGMENT =
   'motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 ' +
   'focus-visible:outline-primary-400';
 /** Partes iguais enquanto cabem; quando não cabem, cada uma do tamanho do texto e a fileira rola. */
-const NEXT_TRACK = `relative flex p-1 rounded-full ${CHOICE_FILL} ${CHOICE_SCROLL}`;
+const NEXT_TRACK = `${CHOICE_GROUP} flex p-1 rounded-full ${CHOICE_FILL} ${CHOICE_SCROLL}`;
 
 /**
  * Segmentos de uma mesma coisa, com um polegar que desliza. Para ações use botões: aqui

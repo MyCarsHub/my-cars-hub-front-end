@@ -1,8 +1,13 @@
-import { Component, signal } from '@angular/core';
+import { Component, Type, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SelectionMarker } from './selection-marker';
+import { provideUiNextOn } from '../../../services/ui-next.testing';
+import { FilterChipGroup } from '../../filter-chip-group/filter-chip-group';
+import { SegmentedToggle } from '../../segmented-toggle/segmented-toggle';
+import { PillTabs } from '../pill-tabs/pill-tabs';
+import { SegmentedTabs } from '../segmented-tabs/segmented-tabs';
+import { CHOICE_GROUP, SelectionMarker } from './selection-marker';
 
 /** O jsdom não tem layout: cada opção mede 100x44, com 4px entre elas, e a fileira mostra 250. */
 const boxes: Record<string, (el: HTMLElement) => number> = {
@@ -115,5 +120,43 @@ describe('SelectionMarker', () => {
     expect(row.scrollLeft).toBe(106);
     choose('a');
     expect(row.scrollLeft).toBe(0);
+  });
+
+  /**
+   * Safari do iPhone: numa fileira com `mask-image`, o marcador em 3D era pintado por cima do texto
+   * escolhido. O que resolve é o par: o grupo isolado e o marcador no fundo dele.
+   */
+  it('fica no fundo de um grupo isolado, atrás do texto', () => {
+    const { marker } = render();
+    expect(marker.className.split(' ')).toContain('-z-1');
+    expect(CHOICE_GROUP.split(' ')).toEqual(['relative', 'isolate']);
+  });
+
+  it.each([
+    [FilterChipGroup, { scrollable: true }],
+    [FilterChipGroup, { scrollable: false }],
+    [PillTabs, {}],
+    [SegmentedToggle, {}],
+    [SegmentedTabs, {}],
+  ])('%o isola o grupo do marcador', (component: Type<unknown>, inputs) => {
+    TestBed.configureTestingModule({ providers: [provideUiNextOn()] });
+    const fixture = TestBed.createComponent(component);
+    const options = [
+      { value: 'a', label: 'A' },
+      { value: 'b', label: 'B' },
+    ];
+    for (const [name, value] of Object.entries({
+      options,
+      value: 'a',
+      ariaLabel: 'Situação',
+      ...inputs,
+    })) {
+      fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+    const group = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-thumb]',
+    )!.parentElement!;
+    expect(group.classList).toContain('isolate');
   });
 });

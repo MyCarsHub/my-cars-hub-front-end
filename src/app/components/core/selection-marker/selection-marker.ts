@@ -18,6 +18,13 @@ import { prefersReducedMotion } from '../../../utils/spring';
  * trocado no claro (preto com texto branco), que é o que aparece num cartão branco.
  */
 
+/**
+ * O grupo do marcador. Ele é uma camada própria e o marcador fica no fundo dela (`-z-1`): o Safari do
+ * iPhone, numa fileira que rola e se apaga na borda (`mask-image`), pintava o marcador, que anda com
+ * `translate3d`, por cima do texto escolhido, e `z-index` na opção não resolvia.
+ */
+export const CHOICE_GROUP = 'relative isolate';
+
 /** Fileira que rola dentro dela mesma, sem barra à vista. */
 export const CHOICE_SCROLL = 'overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden';
 
@@ -45,7 +52,7 @@ export function choiceOption(chosen: boolean): string {
   return `${OPTION} ${chosen ? OPTION_ON : OPTION_OFF}`;
 }
 
-const LOOK = 'absolute top-0 left-0 rounded-full bg-black dark:bg-white pointer-events-none';
+const LOOK = 'absolute -z-1 top-0 left-0 rounded-full bg-black dark:bg-white pointer-events-none';
 const SLIDE =
   'transition-[transform,width,height] duration-enter ease-ios motion-reduce:transition-none';
 
@@ -60,7 +67,7 @@ interface Box {
 }
 
 /**
- * O marcador que desliza até a opção escolhida. Vai DENTRO do grupo (que é `relative`), antes das
+ * O marcador que desliza até a opção escolhida. Vai DENTRO do grupo (`CHOICE_GROUP`), antes das
  * opções, e acha sozinho a marcada pelo `aria-checked` / `aria-selected`:
  *
  * ```html
