@@ -9,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { AlertBanner } from '../../../../components/alert-banner/alert-banner';
 import { CheckRow } from '../../../../components/check-row/check-row';
 import { BottomSheet } from '../../../../components/core/bottom-sheet/bottom-sheet';
 import { Button } from '../../../../components/core/button/button';
@@ -36,6 +37,7 @@ import {
 } from '../../../../types/rental.types';
 import { nowHhMmInBusinessTz, todayInBusinessTz } from '../../../../utils/business-clock';
 import { EndRentalChoice, EndRentalChoices } from './end-rental-choices';
+import { EndRentalLateNotice } from './end-rental-late-notice';
 
 /**
  * Payload emitido pelo dialog — mesma forma que o backend aceita em
@@ -110,9 +112,9 @@ const REFUND_BY_HAND = {
 
 /** O fim da frase do rodapé: o operador lê o destino do carro antes de confirmar. */
 const VEHICLE_OUTCOME_PHRASE: Record<EndRentalVehicleOutcome, string> = {
-  AVAILABLE: '· o carro fica disponível.',
-  MAINTENANCE: '· o carro vai para manutenção.',
-  SINISTRO: '· o carro fica em Sinistro.',
+  AVAILABLE: 'o carro fica disponível.',
+  MAINTENANCE: 'o carro vai para manutenção.',
+  SINISTRO: 'o carro fica em Sinistro.',
 };
 
 /**
@@ -159,7 +161,7 @@ export type CaucaoRefundState = 'GATEWAY' | 'PAID_OFFLINE' | 'UNPAID' | 'NO_CAUC
   host: {
     '(document:keydown.escape)': 'onEscape($event)',
   },
-  imports: [BottomSheet, Button, CheckRow, EndRentalChoices, NgTemplateOutlet],
+  imports: [AlertBanner, BottomSheet, Button, CheckRow, EndRentalChoices, EndRentalLateNotice, NgTemplateOutlet],
   animations: DIALOG_ANIMATIONS,
 })
 export class EndRentalDialog {
@@ -235,9 +237,10 @@ export class EndRentalDialog {
   }));
   protected readonly sinistroNoteMax = SINISTRO_NOTE_MAX;
   protected readonly isSinistro = computed(() => this.vehicleOutcome() === 'SINISTRO');
-  protected readonly vehicleOutcomePhrase = computed(
-    () => VEHICLE_OUTCOME_PHRASE[this.vehicleOutcome()],
-  );
+  protected readonly vehicleOutcomePhrase = computed(() => {
+    const phrase = VEHICLE_OUTCOME_PHRASE[this.vehicleOutcome()];
+    return this.next() ? `O${phrase.slice(1)}` : `· ${phrase}`;
+  });
 
   protected readonly minDate = computed(() => this.rental().startDate);
   protected readonly maxDate = computed(() => this.today());
@@ -332,12 +335,13 @@ export class EndRentalDialog {
       return `Cancelamento em ${chosenLabel}`;
     }
     const diff = this.daysBeforeEnd();
-    if (diff > 0) return `Concluído em ${chosenLabel} — ${diff} dia(s) antes do fim programado`;
+    const join = this.next() ? ', ' : ' — ';
+    if (diff > 0) return `Concluído em ${chosenLabel}${join}${diff} dia(s) antes do fim programado`;
     // "Dentro do prazo" só quando a prévia confirma. Antes desta feature a
     // frase saía de `endDate - data escolhida <= 0`, que é devolução PONTUAL ou
     // ATRASADA — e o rodapé jurava "dentro do prazo" logo abaixo do painel que
     // mostrava a multa.
-    if (this.hasOverdueFee()) return `Concluído em ${chosenLabel} — devolução em atraso`;
+    if (this.hasOverdueFee()) return `Concluído em ${chosenLabel}${join}devolução em atraso`;
     if (this.onTimeConfirmed()) return `Concluído em ${chosenLabel} (dentro do prazo)`;
     return `Concluído em ${chosenLabel}`;
   });
@@ -403,11 +407,12 @@ export class EndRentalDialog {
     if (!this.allowAutomaticRefund() && this.caucaoRefundState() === 'GATEWAY') {
       return 'No modo edição o estorno automático pelo Asaas não está disponível. Se a caução for devolvida, devolva por fora e registre aqui o valor.';
     }
+    const record = `${this.next() ? '. Aqui' : ' — aqui'} você só registra o que devolveu.`;
     switch (this.caucaoRefundState()) {
       case 'PAID_OFFLINE':
-        return 'Esta caução não tem cobrança no Asaas para estornar. Devolver o dinheiro é uma etapa manual, feita por você fora do sistema — aqui você só registra o que devolveu.';
+        return `Esta caução não tem cobrança no Asaas para estornar. Devolver o dinheiro é uma etapa manual, feita por você fora do sistema${record}`;
       case 'UNPAID':
-        return 'O sistema não tem registro de pagamento desta caução. Se você recebeu o valor por fora, devolver é uma etapa manual, feita por você fora do sistema — aqui você só registra o que devolveu.';
+        return `O sistema não tem registro de pagamento desta caução. Se você recebeu o valor por fora, devolver é uma etapa manual, feita por você fora do sistema${record}`;
       default:
         return '';
     }

@@ -49,13 +49,31 @@
           </p>
 
           <!-- Prévia da multa. Aparece ANTES de confirmar, sempre. -->
-          <div aria-live="polite">
+          <!-- No visual novo o próprio aviso se anuncia: o container não fala por cima dele. -->
+          <div [attr.aria-live]="next() ? null : 'polite'">
             @if (overduePreviewLoading()) {
               <p
                 class="rounded-xl border border-edge bg-surface-muted px-3 py-2.5 text-xs next:text-sm text-fg-muted"
+                [attr.role]="next() ? 'status' : null"
               >
                 Calculando a multa por atraso…
               </p>
+            } @else if (next()) {
+              <app-end-rental-late-notice
+                [preview]="overdue()" [error]="isComplete() ? overduePreviewError() : null"
+                [late]="hasOverdueFee()" [busy]="busy()" (retry)="retryPreview()"
+              />
+              @if (overdueUnknown()) {
+                <app-check-row class="mt-2" [(checked)]="overdueBlindAck" [disabled]="busy()">
+                  Estou ciente de que estou concluindo <b>sem saber o valor</b> da multa, e de que
+                  o cliente pode ser cobrado por um valor que não apareceu nesta tela.
+                </app-check-row>
+              } @else if (requiresOverdueAck()) {
+                <app-check-row class="mt-2" [(checked)]="overdueAck" [disabled]="busy()">
+                  Estou ciente de que concluir vai lançar esta multa de
+                  <b class="tabular-nums">{{ overdueFormulaTotal() }}</b> no aluguel.
+                </app-check-row>
+              }
             } @else if (overdueUnknown()) {
               <!--
                 Prévia quebrada. NÃO é "sem multa": o backend aplica a regra na
@@ -79,13 +97,6 @@
                   Se houver atraso, a cobrança será lançada na conclusão do mesmo jeito.
                 </p>
 
-                @if (next()) {
-                <button appButton="outline" type="button" [disabled]="busy()" (click)="retryPreview()">Tentar de novo</button>
-                <app-check-row [(checked)]="overdueBlindAck">
-                  Estou ciente de que estou concluindo <b>sem saber o valor</b> da multa, e de que
-                  o cliente pode ser cobrado por um valor que não apareceu nesta tela.
-                </app-check-row>
-                } @else {
                 <button
                   type="button"
                   (click)="retryPreview()"
@@ -118,7 +129,6 @@
                     o cliente pode ser cobrado por um valor que não apareceu nesta tela.
                   </span>
                 </label>
-                }
               </div>
             } @else if (hasOverdueFee()) {
               <!--
@@ -166,11 +176,6 @@
                   <p class="text-xs next:text-sm text-amber-800 dark:text-amber-200">
                     Esta cobrança já existe no aluguel — concluir não gera outra.
                   </p>
-                } @else if (next()) {
-                  <app-check-row [(checked)]="overdueAck">
-                    Estou ciente de que concluir vai lançar esta multa de
-                    <b class="tabular-nums">{{ overdueFormulaTotal() }}</b> no aluguel.
-                  </app-check-row>
                 } @else {
                   <label
                     class="flex items-start gap-3 rounded-lg border border-amber-300 dark:border-amber-500/40 bg-surface px-3 py-2.5 cursor-pointer"
@@ -281,6 +286,21 @@
               promessa e a coisa prometida é o que deixa a promessa aparecer
               sozinha — agora só há uma.
             -->
+            @if (next()) {
+              @if (hasPaidCaucaoCharge() || refundStateNotice()) {
+                <app-alert-banner variant="info" data-testid="deposit-notice">
+                  @if (hasPaidCaucaoCharge()) {
+                    <p>
+                      Esta caução é a exceção: ela não é apagada com as demais cobranças. A devolução é
+                      você que decide, aqui.
+                    </p>
+                  }
+                  @if (refundStateNotice(); as notice) {
+                    <p id="refund-state-notice">{{ notice }}</p>
+                  }
+                </app-alert-banner>
+              }
+            } @else {
             @if (hasPaidCaucaoCharge()) {
               <p class="text-xs next:text-sm leading-relaxed text-fg-subtle">
                 Esta caução é a exceção: ela não é apagada com as demais cobranças — a
@@ -295,6 +315,7 @@
               >
                 {{ refundStateNotice() }}
               </p>
+            }
             }
 
             <app-end-rental-choices
@@ -351,7 +372,7 @@
         -->
         @if (hasOverdueUnpaidCharges() && allowRemoveOverdue()) {
           @if (next()) {
-          <app-check-row [(checked)]="removeOverdueCharges">
+          <app-check-row [(checked)]="removeOverdueCharges" [disabled]="busy()">
             Apagar também as cobranças vencidas e não pagas
             <span class="mt-0.5 block text-sm text-fg-muted">
               Elas somem do Asaas e deixam de ser cobráveis por lá. Não dá para desfazer.
@@ -385,7 +406,7 @@
         }
 
         <p class="text-xs next:text-sm text-fg-subtle next:text-fg-muted border-t next:border-t-0 border-edge-soft pt-3 next:pt-0" data-testid="end-preview">
-          {{ previewLabel() }}
+          {{ previewLabel() }}{{ next() && previewLabel() ? '.' : '' }}
           <b class="font-semibold text-fg-soft">{{ vehicleOutcomePhrase() }}</b>
         </p>
 </ng-template>
