@@ -9,13 +9,18 @@ import {
   viewChild,
 } from '@angular/core';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { Button } from '../../../components/core/button/button';
+import { DateField } from '../../../components/core/date-field/date-field';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
-import { ApiErrorService } from '../../../services/api-error.service';
+import { OptionGroup } from '../../../components/option-group/option-group';
 import { FineAppealsService } from '../../../services/fine-appeals.service';
 import { NotificationService } from '../../../services/notification.service';
+import { UiNext } from '../../../services/ui-next.service';
 import type { Fine } from '../../../types/fine.types';
 import type { DecideFineAppealRequest, FineAppeal } from '../../../types/fine-appeal.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
+import { RecordWrites } from '../../../services/record-write';
+import { fineName } from '../fine-write';
 import { APPEAL_FIELD_CLASS, appealTitle } from './fine-appeal-model';
 
 type Answer = DecideFineAppealRequest['result'];
@@ -32,7 +37,7 @@ const OPTIONS: readonly { value: Answer; label: string; detail: string }[] = [
 @Component({
   selector: 'app-fine-appeal-result-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, AlertBanner],
+  imports: [BottomSheet, AlertBanner, Button, DateField, OptionGroup],
   template: `
     <app-bottom-sheet
       title="Registrar resposta"
@@ -41,6 +46,12 @@ const OPTIONS: readonly { value: Answer; label: string; detail: string }[] = [
       (closed)="closed.emit()"
     >
       <div class="flex flex-col gap-4">
+        @if (next()) {
+          <app-option-group ariaLabel="Resposta do órgão" testId="result" data-result-options [options]="choices()"
+            [value]="answer() ? [answer()!] : []" (valueChange)="choose($event)" />
+          <app-date-field label="Data da resposta" controlId="appeal-result-date" [min]="appeal().filedDate" [max]="today"
+            [disabled]="saving()" [value]="resultDate()" (valueChange)="resultDate.set($event)" />
+        } @else {
         <div class="flex flex-col gap-2" role="radiogroup" aria-label="Resposta do órgão" data-result-options>
           @for (opt of options; track opt.value) {
             <button
@@ -78,6 +89,7 @@ const OPTIONS: readonly { value: Answer; label: string; detail: string }[] = [
             [attr.min]="appeal().filedDate" [attr.max]="today"
             (input)="resultDate.set($any($event.target).value)" />
         </div>
+        }
       </div>
 
       @if (error(); as message) {
@@ -85,6 +97,10 @@ const OPTIONS: readonly { value: Answer; label: string; detail: string }[] = [
       }
 
       <div sheetFooter class="flex flex-col-reverse lg:flex-row lg:justify-end gap-2">
+        @if (next()) {
+          <button type="button" full data-action="confirm-result" [appButton]="answer() ? 'primary' : 'neutral'" [disabled]="!answer()"
+            [phase]="saving() ? 'busy' : 'idle'" (click)="confirm()">Salvar resposta</button>
+        } @else {
         <button type="button" data-action="cancel" [disabled]="saving()" (click)="close()"
           class="press press-soft w-full lg:w-auto min-h-12 px-5 rounded-xl text-base font-semibold text-fg-soft bg-surface
                  border border-edge hover:bg-surface-muted disabled:opacity-50
@@ -97,14 +113,16 @@ const OPTIONS: readonly { value: Answer; label: string; detail: string }[] = [
                  focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2">
           {{ saving() ? 'Salvando…' : 'Salvar resposta' }}
         </button>
+        }
       </div>
     </app-bottom-sheet>
   `,
 })
 export class FineAppealResultSheet {
   private readonly appeals = inject(FineAppealsService);
-  private readonly apiErrors = inject(ApiErrorService);
+  private readonly writes = new RecordWrites();
   private readonly notifications = inject(NotificationService);
+  protected readonly next = inject(UiNext).on;
 
   readonly fine = input.required<Fine>();
   readonly appeal = input.required<FineAppeal>();
@@ -122,6 +140,15 @@ export class FineAppealResultSheet {
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
 
+  /** As mesmas opções, no formato da peça compartilhada. */
+  protected readonly choices = computed(() =>
+    OPTIONS.map((o) => ({ value: o.value, label: o.label, hint: o.detail, disabled: this.saving() })),
+  );
+
+  protected choose(value: readonly string[]): void {
+    this.answer.set(OPTIONS.find((o) => o.value === value[0])?.value ?? null);
+  }
+
   protected close(): void {
     if (this.saving()) return;
     this.sheet()?.requestClose();
@@ -137,16 +164,18 @@ export class FineAppealResultSheet {
     }
     this.saving.set(true);
     this.error.set(null);
-    this.appeals.decide(this.fine().id, this.appeal().id, { result, resultDate }).subscribe({
+    const words = { maybe: 'A resposta pode ter sido salva.', refused: 'Não foi possível salvar a resposta.' };
+    const sent$ = this.appeals.decide(this.fine().id, this.appeal().id, { result, resultDate });
+    sent$.pipe(this.writes.answer(fineName(this.fine()), words)).subscribe({
       next: (updated) => {
-        this.saving.set(false);
+        // `saving` fica até a folha sair: um segundo toque mandaria outra resposta.
         this.notifications.success(result === 'ACCEPTED' ? 'Recurso deferido.' : 'Recurso indeferido.');
         this.decided.emit(updated);
         this.sheet()?.requestClose(true);
       },
       error: (err: unknown) => {
         this.saving.set(false);
-        this.error.set(this.apiErrors.messageFor(err, 'Não foi possível salvar a resposta.'));
+        this.error.set(this.writes.failure(err, words));
       },
     });
   }
