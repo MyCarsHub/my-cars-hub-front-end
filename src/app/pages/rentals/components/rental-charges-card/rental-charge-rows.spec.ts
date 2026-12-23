@@ -67,7 +67,9 @@ describe('chargeRow', () => {
   });
 
   it('writes the year only when it is another one', () => {
-    expect(chargeRow(charge({ dueDate: '2027-01-03' }), TODAY).line).toBe('Vence em 03/01/2027');
+    expect(chargeRow(charge({ dueDate: '2027-01-03' }), TODAY).line).toBe('Vence em 03/01/27');
+    const paid = charge({ status: 'PAID', externalId: 'pay_1', paidAt: '2025-12-30T12:31:00Z' });
+    expect(chargeRow(paid, TODAY).line).toContain('Paga em 30/12/25, ');
   });
 
   it('canceled says when it would be due', () => {

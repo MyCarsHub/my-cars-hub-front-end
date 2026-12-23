@@ -44,7 +44,7 @@
           }
           @if (rental().endReason; as reason) {
             <div>
-              <dt>Motivo</dt>
+              <dt class="flex-none!">Motivo</dt>
               <dd>{{ reason }}</dd>
             </div>
           }
@@ -96,8 +96,7 @@
         </div>
 
         @if (rental().endedEarly) {
-          <!-- gate-ok: fe-loose-font-size moved from rental-detail.html, today's look must not move a pixel -->
-          <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200 text-[11px] font-semibold">
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200 text-[11px] font-semibold"> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->
             Encerrado antes do prazo
           </span>
         }

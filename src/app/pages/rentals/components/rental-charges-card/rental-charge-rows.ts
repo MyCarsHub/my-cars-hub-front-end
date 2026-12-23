@@ -34,15 +34,20 @@ const STRIP_MAX_BLOCKS = 40;
 
 const WOMANLY: ReadonlySet<RentalBillingFrequency> = new Set<RentalBillingFrequency>(['WEEKLY']);
 
-/** "27/12" in the year of `today`, "03/01/2027" in another one. */
+/** The phone puts the chip beside the date: two digits of the year are what fits next to it. */
+function shortYear(date: string): string {
+  return date.replace(/\/\d{2}(\d{2})\b/, '/$1');
+}
+
+/** "27/12" in the year of `today`, "03/01/27" in another one. */
 function dayLabel(iso: string, today: string): string {
-  return iso.slice(0, 4) === today.slice(0, 4) ? brDayMonth(iso) : brDate(iso);
+  return iso.slice(0, 4) === today.slice(0, 4) ? brDayMonth(iso) : shortYear(brDate(iso));
 }
 
 /** "07/10, 09:31" (or only the day, when nobody informed the hour). */
 function paidLabel(paidAt: string, today: string): string {
   const full = formatPaidAt(paidAt);
-  return full.replace(`/${today.slice(0, 4)}`, '');
+  return shortYear(full.replace(`/${today.slice(0, 4)}`, ''));
 }
 
 /**

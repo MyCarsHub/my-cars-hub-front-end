@@ -310,7 +310,7 @@ import { UploadBar } from './upload-bar';
             </p>
           </div>
           @for (s of signers(); track $index; let i = $index) {
-            <section class="enter-up rounded-2xl next:rounded-inner bg-surface-sunken next:bg-surface p-4 space-y-3" [style.--stagger-i]="i"
+            <section class="enter-up rounded-2xl next:rounded-inner bg-surface-sunken p-4 space-y-3" [style.--stagger-i]="i"
               [attr.aria-label]="roleOf(i)">
               <div class="flex items-center gap-3">
                 <span aria-hidden="true"
@@ -320,7 +320,7 @@ import { UploadBar } from './upload-bar';
                 <p class="m-0 min-w-0 flex-1 truncate text-base font-semibold text-fg">{{ roleOf(i) }}</p>
                 @if (signers().length > 1) {
                   <button type="button" (click)="removeSigner(i)"
-                    class="press -mr-2 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-strong dark:hover:bg-transparent hover:text-rose-600 dark:hover:text-rose-300"
+                    class="press -mr-2 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full next:m-0 next:bg-surface-strong text-fg-subtle next:text-fg hover:bg-surface-strong dark:hover:bg-transparent next:hover:bg-surface-strong hover:text-rose-600 dark:hover:text-rose-300"
                     aria-label="Remover signatário">
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
                       fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -332,7 +332,7 @@ import { UploadBar } from './upload-bar';
               <div class="grid gap-3 lg:grid-cols-2">
               <div>
                 <label class="mb-1 block text-sm font-medium text-fg-soft" [attr.for]="'signer-' + i + '-name'">
-                  Nome<span class="sr-only"> do signatário {{ i + 1 }}</span>
+                  Nome <span class="hidden next:inline text-primary-700 dark:text-primary-400" aria-hidden="true">*</span><span class="sr-only"> do signatário {{ i + 1 }}</span>
                 </label>
                 <input type="text" [(ngModel)]="s.name" [name]="'signer-' + i + '-name'"
                   [id]="'signer-' + i + '-name'"
@@ -349,7 +349,7 @@ import { UploadBar } from './upload-bar';
               </div>
               <div>
                 <label class="mb-1 block text-sm font-medium text-fg-soft" [attr.for]="'signer-' + i + '-email'">
-                  E-mail<span class="sr-only"> do signatário {{ i + 1 }}</span>
+                  E-mail <span class="hidden next:inline text-primary-700 dark:text-primary-400" aria-hidden="true">*</span><span class="sr-only"> do signatário {{ i + 1 }}</span>
                 </label>
                 <input type="email" [(ngModel)]="s.email" [name]="'signer-' + i + '-email'"
                   [id]="'signer-' + i + '-email'"

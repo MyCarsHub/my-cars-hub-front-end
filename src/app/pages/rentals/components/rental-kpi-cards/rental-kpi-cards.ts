@@ -41,6 +41,8 @@ export class RentalKpiCards {
   protected readonly formatDate = formatDate;
 
   protected readonly remainingCaption = computed(() => {
+    // A canceled rental keeps unpaid periods that nobody will receive: zero has no weeks next to it.
+    if (this.remainingCents() <= 0) return 'Nada em aberto';
     const left = this.totalCount() - this.paidCount();
     if (left <= 0) return null;
     const freq = this.frequency();

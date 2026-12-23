@@ -18,16 +18,13 @@
         deleteDisabledReason="No modo edição, use Excluir aluguel no bloco de ações do administrador."
         (delete)="askDelete()">
         @if (canRenew()) {
-          <button type="button" dataListMenuItem (click)="openRenew()"><app-icon name="calendar" [size]="24" /> Renovar aluguel</button>
-        }
-        @if (canActivate()) {
-          <button type="button" dataListMenuItem [disabled]="activateBusy()" (click)="activate()"><app-icon name="key" [size]="24" /> {{ activateLabel() }}</button>
+          <button type="button" dataListMenuItem (click)="openRenew()"><app-icon name="refresh" [size]="24" /> Renovar aluguel</button>
         }
         @if (canComplete()) {
-          <button type="button" dataListMenuItem (click)="askComplete()"><app-icon name="check-circle" [size]="24" /> Concluir aluguel</button>
+          <button type="button" dataListMenuItem (click)="askComplete()"><app-icon name="check" [size]="24" /> Concluir aluguel</button>
         }
-        <button type="button" dataListMenuItem (click)="checklist()?.openStep('CONTRACT')"><app-icon name="file" [size]="24" /> Ver contrato</button>
         @if (r.status === 'RESERVED') {
+          <button type="button" dataListMenuItem (click)="checklist()?.openStep('CONTRACT')"><app-icon name="file" [size]="24" /> Ver contrato</button>
           <button type="button" dataListMenuItem (click)="checklist()?.openStep('CHECKIN')"><app-icon name="camera" [size]="24" /> Fazer a vistoria</button>
         }
         <button type="button" dataListMenuItem (click)="notesPanel()?.startCreate()"><app-icon name="note" [size]="24" /> Nova anotação</button>

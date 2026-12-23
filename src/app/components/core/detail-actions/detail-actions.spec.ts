@@ -128,7 +128,7 @@ const PAGES: readonly PageCase[] = [
     page: RentalDetail,
     data: 'rental',
     record: { id: '1', vehicleId: 'v', driverId: 'd', status: 'ACTIVE', charges: [] },
-    menu: ['Editar', 'Excluir'],
+    menu: ['Editar', 'Concluir aluguel', 'Nova anotação', 'Excluir'],
     // Os nomes ainda não chegaram: o rótulo, nunca um traço solto.
     title: 'Ações do aluguel',
     editHref: '/alugueis/1/editar',

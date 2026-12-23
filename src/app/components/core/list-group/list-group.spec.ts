@@ -7,7 +7,7 @@ import { ListChevron, ListGroup, ListRow } from './list-group';
 @Component({
   imports: [ListGroup, ListRow, ListChevron],
   template: `
-    <app-list-group [heading]="heading()" [flat]="flat()">
+    <app-list-group [heading]="heading()" [flat]="flat()" [headInside]="headInside()">
       <span groupNote data-note>2 atrasadas</span>
       <a appListRow data-link><span class="t"><b>Editar</b></span><app-list-chevron /></a>
       <button
@@ -27,6 +27,7 @@ import { ListChevron, ListGroup, ListRow } from './list-group';
 class Host {
   readonly heading = signal<string | null>('Ações');
   readonly flat = signal(false);
+  readonly headInside = signal(false);
   readonly locked = signal(false);
   readonly danger = signal(false);
   readonly inset = signal(false);
@@ -52,6 +53,20 @@ describe('ListGroup e ListRow', () => {
     fixture.componentInstance.heading.set(null);
     fixture.detectChanges();
     expect(root.querySelector('h2')).toBeNull();
+  });
+
+  it('headInside only adds classes of the new look, so today does not move', () => {
+    const { fixture, root } = render();
+    const classes = () =>
+      [root.querySelector('app-list-group'), root.querySelector('h2'), root.querySelector('app-list-group > div:last-child')]
+        .map((el) => [...(el?.classList ?? [])]);
+    const before = classes();
+    fixture.componentInstance.headInside.set(true);
+    fixture.detectChanges();
+    const added = classes().map((list, i) => list.filter((c) => !before[i].includes(c)));
+    expect(added.every((list) => list.length > 0)).toBe(true);
+    expect(added.flat().filter((c) => !c.startsWith('next:'))).toEqual([]);
+    expect(classes().map((list, i) => before[i].every((c) => list.includes(c)))).toEqual([true, true, true]);
   });
 
   it('funciona em link, botão e div', () => {

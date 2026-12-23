@@ -29,7 +29,7 @@
           <div class="min-w-0 flex-1 whitespace-nowrap md:grid md:grid-cols-2 md:items-center md:gap-x-3">
             <div class="min-w-0">
               <p class="text-base whitespace-normal text-fg">{{ row.name }}</p>
-              <p class="text-sm text-fg-muted tabular-nums">{{ row.line }}</p>
+              <p class="text-sm text-fg-muted tabular-nums" [class.whitespace-normal]="!row.origin">{{ row.line }}</p>
             </div>
             @if (row.origin; as from) {
               <p class="mt-1 flex items-center gap-2 text-sm text-fg-body md:mt-0" [attr.data-origin]="from">
