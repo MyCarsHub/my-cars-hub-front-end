@@ -64,7 +64,7 @@ interface MonthGrid {
  * - `doneDays` = faixa verde; `markedDays` = traço azul; cada um traz a própria legenda. São
  *   informação: para impedir a escolha, passe os dias também em `blockedDays`.
  * - `controlled`: o toque só sai em `(picked)` e quem usa decide o que muda; o período inteiro conta
- *   como escolhido, o mês para no limite e o calendário nasce em `openAt`, sem tomar o foco.
+ *   como escolhido, o mês para no limite e o calendário nasce em `openAt`.
  * - Teclado do padrão de calendário do APG: setas (dia/semana), Home/End (semana),
  *   PageUp/PageDown (mês), Enter/Espaço escolhem.
  */
@@ -91,6 +91,8 @@ export class Calendar implements OnInit {
   readonly doneLabel = input('Já repassado');
   readonly markedDays = input<ReadonlySet<string> | null>(null);
   readonly markedLabel = input('Dia em que entrou aluguel');
+  /** Leva o foco ao dia ao aparecer. `false` para o calendário que já nasce na tela. */
+  readonly focusOnOpen = input(true);
   readonly controlled = input(false, { transform: booleanAttribute });
   /** O dia cujo mês aparece primeiro, no `controlled`. */
   readonly openAt = input('');
@@ -165,7 +167,7 @@ export class Calendar implements OnInit {
       view = d === 0 || d === 1 ? sm : d > 1 ? shiftMonth(fm, -1) : fm;
     }
     this.view.set(view);
-    this.focusCell();
+    if (this.focusOnOpen()) this.focusCell();
   }
 
   /** Traz à vista o mês do dia. */

@@ -95,7 +95,7 @@
                     [class]="c.cls"
                     [attr.data-day]="c.iso"
                     [attr.tabindex]="c.tab ? 0 : -1"
-                    [attr.data-autofocus]="c.tab && !controlled() ? '' : null"
+                    [attr.data-autofocus]="c.tab && focusOnOpen() ? '' : null"
                     [attr.aria-selected]="c.sel"
                     [attr.aria-disabled]="c.off ? 'true' : null"
                     [attr.aria-current]="c.today ? 'date' : null"

@@ -1,8 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
 
-import { Icon } from '../core/icon/icon';
 import { InfoTip } from '../info-tip/info-tip';
-import type { IconName } from '../core/icon/icon-set';
 
 let nextId = 0;
 
@@ -13,7 +11,7 @@ let nextId = 0;
 @Component({
   selector: 'app-switch-row',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, InfoTip],
+  imports: [InfoTip],
   host: { class: 'relative block' },
   template: `
     <button
@@ -28,9 +26,6 @@ let nextId = 0;
       [attr.aria-describedby]="hint() ? id + '-hint' : null"
       (click)="checked.set(!checked())"
     >
-      @if (icon(); as name) {
-        <app-icon [name]="name" class="text-fg-muted" />
-      }
       <span class="min-w-0 flex-1">
         <span class="block text-base text-fg" [id]="id">{{ label() }}</span>
         @if (hint()) {
@@ -72,7 +67,6 @@ export class SwitchRow {
   readonly hint = input('');
   /** Explicação atrás de um "i", ao lado da chave. */
   readonly tip = input('');
-  readonly icon = input<IconName | null>(null);
   readonly checked = model(false);
   readonly disabled = input(false);
 

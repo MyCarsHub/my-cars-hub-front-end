@@ -21,6 +21,7 @@
 
 <app-calendar
   controlled
+  [focusOnOpen]="false"
   [openAt]="openAt()"
   [value]="mode() === 'range' ? end() : start()"
   [rangeStart]="mode() === 'range' ? start() || null : null"
