@@ -58,6 +58,7 @@ import {
   inInvoiceTab,
   invoiceKpis,
   invoicesFooter,
+  LEFT_THE_LIST,
   isChargeId,
   itemKey,
   matchesSearch,
@@ -84,6 +85,7 @@ interface OpenNote {
   readonly item: RentalInvoiceItem | null;
   /** O número desta abertura: tocar a mesma linha de novo é outra. */
   readonly opening: number;
+  /** O que mudou nesta cobrança. Com ele, a lista já foi lida de novo por causa dela. */
   readonly warning: string | null;
 }
 
@@ -216,6 +218,8 @@ export class RentalInvoices implements OnInit {
   /** Os filtros da lista que está na tela, e os que ela não conseguiu carregar. */
   private loadedFilters = NO_INVOICE_FILTERS;
   private wantedFilters: InvoiceFilters | null = null;
+  /** Veio notícia da cobrança aberta com uma marca dela a caminho: a resposta é que diz o que vale. */
+  private unchecked = false;
 
   constructor() {
     offerDockAction(
@@ -285,6 +289,7 @@ export class RentalInvoices implements OnInit {
   /** `soft`: troca as linhas sem voltar ao esqueleto (filtro, depois de marcar). */
   protected load(soft = false): void {
     this.listing.unsubscribe();
+    this.unchecked = false;
     if (!soft) {
       this.page.set(null);
       this.reloadFailed.set(false);
@@ -353,8 +358,14 @@ export class RentalInvoices implements OnInit {
     if (!note) return;
     const key = itemKey(note.ref);
     const now = [...page.items, ...page.separate].find((row) => itemKey(row) === key);
+    if (this.writes.isBusy(note.ref)) {
+      this.unchecked = true;
+      return;
+    }
     if (!now) {
-      if (reloaded) this.noteView()?.recheck();
+      if (!reloaded) return;
+      this.note.set({ ...note, warning: note.warning ?? LEFT_THE_LIST });
+      this.noteView()?.recheck(LEFT_THE_LIST);
       return;
     }
     const done = this.noteView()?.step() === 'done';
@@ -427,20 +438,25 @@ export class RentalInvoices implements OnInit {
     const note = this.note();
     if (!note) return;
     const seen = note.item;
+    if (seen && this.writes.isBusy(note.ref)) {
+      this.unchecked = true;
+      return;
+    }
     const vehicle = {
       ...found.vehicle,
       photoUrl: found.vehicle.photoUrl ?? seen?.vehicle.photoUrl,
     };
-    this.note.set({ ...note, item: { ...found, vehicle } });
+    const warning = seen && changedNotice(seen, found);
+    this.note.set({ ...note, item: { ...found, vehicle }, warning: warning ?? note.warning });
     const month = askedMonth(found.competence?.slice(0, 7) ?? '').month ?? this.month();
     if (!this.started() || (!seen && month !== this.month())) {
       this.showMonth(month);
       return;
     }
-    const warning = seen && changedNotice(seen, found);
     if (!warning) return;
     this.noteView()?.warn(warning);
-    this.load(true);
+    // Com aviso, esta abertura já veio da lista nova: relê-la de novo seria um vai e volta sem fim.
+    if (note.warning === null) this.load(true);
   }
 
   protected onClosed(): void {
@@ -465,14 +481,16 @@ export class RentalInvoices implements OnInit {
     const same = !!note && itemKey(note.ref) === itemKey(write.ref);
     const undone = write.kind === 'undone';
     if (result) this.merge(write.ref, result);
-    else if (problem && ['changed', 'gone', 'denied'].includes(problem.kind)) this.load(true);
+    else if (this.unchecked || ['changed', 'gone', 'denied'].includes(problem?.kind ?? '')) {
+      this.load(true);
+    }
 
     if (undone) {
       if (same && (result || problem?.kind === 'changed')) this.noteView()?.close(true);
     } else if (result && write.kind === 'skipped') {
-      this.undoer().offer(result.item ?? write.item);
+      this.undoer().offer(answer);
     } else if (note?.opening !== write.opening) {
-      this.writes.tell(answer);
+      this.writes.tell(answer, this.month());
     }
     // A mesma cobrança, aberta outra vez enquanto a marca ia: mostra como ela ficou. Se `merge` já
     // a reabriu com um aviso, o aviso fica.

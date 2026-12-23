@@ -568,6 +568,8 @@ export function changedNotice(seen: RentalInvoiceItem, now: RentalInvoiceItem): 
 export const NOT_IN_INVOICES = 'Esta cobrança não está nas notas do aluguel.';
 export const CHANGED_BY_OTHER = 'Outra pessoa mudou esta cobrança agora. A lista foi atualizada.';
 
+export const LEFT_THE_LIST = 'Esta cobrança saiu da lista. Confira os dados antes de continuar.';
+
 /** O que muda ao desfazer, dito antes. */
 export function undoCopy(item: RentalInvoiceItem): { title: string; message: string } {
   const back = isSeparate(item)

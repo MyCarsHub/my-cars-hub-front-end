@@ -13,8 +13,8 @@ import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dial
 import { NotificationService } from '../../services/notification.service';
 import { RentalInvoicesService } from '../../services/rental-invoices.service';
 import type { RentalInvoiceItem } from '../../types/rental-invoice.types';
-import { isSeparate, itemKey, undoCopy } from '../../utils/rental-invoices-view';
-import { InvoiceWrites } from './invoice-writes';
+import { itemKey, undoCopy } from '../../utils/rental-invoices-view';
+import { InvoiceWrites, type WriteAnswer } from './invoice-writes';
 
 const TOAST_MS = 8000;
 
@@ -78,14 +78,13 @@ export class InvoiceUndo {
   }
 
   /** O aviso de que a cobrança saiu de A emitir, com a volta. */
-  offer(item: RentalInvoiceItem): void {
+  offer(answer: WriteAnswer): void {
+    const item = answer.result?.item ?? answer.write.item;
     this.dropToast();
-    const id = this.notify.push(
-      'success',
-      isSeparate(item) ? 'Marcada como não precisa' : 'Saiu de A emitir',
-      TOAST_MS,
-      { label: 'Desfazer', run: () => this.run(item) },
-    );
+    const id = this.notify.push('success', this.writes.doneText(answer, this.month()), TOAST_MS, {
+      label: 'Desfazer',
+      run: () => this.run(item),
+    });
     this.toast = { id, key: itemKey(item) };
   }
 

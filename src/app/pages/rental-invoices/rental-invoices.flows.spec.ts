@@ -2,8 +2,10 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
 
+import { SessionService } from '../../services/session.service';
 import { TenantResetRegistry } from '../../services/tenant-reset.registry';
 import type { RentalInvoiceItem } from '../../types/rental-invoice.types';
+import { InvoiceWrites } from './invoice-writes';
 import {
   ADDRESS,
   BEATRIZ,
@@ -84,7 +86,7 @@ describe('Notas do aluguel: o que acontece no caminho', () => {
       reply(saving, result(ISSUED));
       expect(names()).toEqual(['Gustavo']);
       expect(lists()).toHaveLength(0);
-      expect(said()).toEqual(['Nota 17 anotada para Carlos']);
+      expect(said()).toEqual(['Nota 17 anotada para Carlos em janeiro']);
     });
 
     it('a falha de uma marca que saiu da tela é avisada, com o motivo', () => {
@@ -95,7 +97,9 @@ describe('Notas do aluguel: o que acontece no caminho', () => {
       click(q('[data-period-next]'));
       answer(FEBRUARY);
       reply(saving, { message: ONLY_SEES }, 403);
-      expect(said()).toEqual([`Não foi possível salvar a nota de Carlos. ${ONLY_SEES}`]);
+      expect(said()).toEqual([
+        `Não foi possível salvar a nota de Carlos, de janeiro. ${ONLY_SEES}`,
+      ]);
     });
 
     it('a mesma cobrança não recebe um segundo pedido, e a resposta mostra a nota de verdade', () => {
@@ -126,7 +130,81 @@ describe('Notas do aluguel: o que acontece no caminho', () => {
       expect(id('invoice-save')?.getAttribute('aria-busy')).toBe('true');
       page.fixture.destroy();
       reply(saving, result(ISSUED));
-      expect(said()).toEqual(['Nota 17 anotada para Carlos']);
+      expect(said()).toEqual(['Nota 17 anotada para Carlos em janeiro']);
+    });
+
+    it('"não precisa" que termina em outro mês diz de quem e de que mês', () => {
+      wide();
+      setup();
+      answer(month());
+      open(CARLOS, 'skip');
+      pickReason();
+      click(id('invoice-save'));
+      const [saving] = writes();
+      click(q('[data-period-next]'));
+      answer(FEBRUARY);
+      reply(saving, result(SKIPPED));
+      expect(said()).toEqual(['A cobrança de Carlos saiu de A emitir em janeiro']);
+    });
+
+    it('a correção que termina em outro mês também', () => {
+      wide();
+      setup();
+      answer(month());
+      open(BEATRIZ, 'mark');
+      type('invoice-number', '15');
+      click(id('invoice-save'));
+      const [saving] = writes();
+      click(q('[data-period-next]'));
+      answer(FEBRUARY);
+      reply(saving, result({ ...BEATRIZ, mark: mark('15') }));
+      expect(said()).toEqual(['Nota 15 de Beatriz corrigida em janeiro']);
+    });
+
+    it('a lista chega com a minha marca antes da resposta: ninguém é acusado', () => {
+      wide();
+      setup();
+      answer(month());
+      const saving = saveCarlos();
+      page.fixture.componentInstance['load'](true);
+      answer(month({ items: [ISSUED, DEBORA, BEATRIZ] }));
+      expect(id('invoice-failure')).toBeNull();
+      expect(id('invoice-number')).toBeTruthy();
+      reply(saving, result(ISSUED));
+      expect(id('invoice-done')).toBeTruthy();
+      expect(text()).not.toContain('Outra pessoa mudou');
+    });
+
+    it('os dados chegam com a minha marca antes da resposta: também não', () => {
+      wide();
+      setup();
+      answer(month());
+      openRow('Carlos');
+      const reading = issue('c1');
+      // Pelos 3 pontos, com os dados ainda carregando.
+      page.fixture.componentInstance['noteView']()?.['go']('mark');
+      page.fixture.detectChanges();
+      type('invoice-number', '17');
+      click(id('invoice-save'));
+      const [saving] = writes();
+      reply(reading, issueData(ISSUED));
+      expect(text()).not.toContain('Outra pessoa mudou');
+      reply(saving, result(ISSUED));
+      expect(id('invoice-done')).toBeTruthy();
+    });
+
+    it('a lista mudou durante a marca e ela falhou: a lista é lida de novo', () => {
+      wide();
+      setup();
+      answer(month());
+      const saving = saveCarlos();
+      page.fixture.componentInstance['load'](true);
+      answer(month({ items: [DEBORA, BEATRIZ] }));
+      expect(id('invoice-number')).toBeTruthy();
+      reply(saving, 'x', 500);
+      answer(month({ items: [DEBORA, BEATRIZ] }));
+      expect(id('invoice-number')).toBeNull();
+      expect(id('invoice-failure')?.textContent).toContain('saiu da lista');
     });
   });
 
@@ -300,7 +378,14 @@ describe('Notas do aluguel: o que acontece no caminho', () => {
       expect(undo.request.url).toContain('/c1/mark');
       reply(undo, result(CARLOS));
       expect(names()).toEqual(['Gustavo']);
-      expect(said()).toContain('Voltou para A emitir em janeiro');
+      expect(said()).toContain('A cobrança de Carlos voltou para A emitir em janeiro');
+    });
+
+    it('sair da tela leva o aviso com "Desfazer" embora', () => {
+      skipCarlos();
+      expect(toasts().some((n) => n.action)).toBe(true);
+      page.fixture.destroy();
+      expect(toasts().some((n) => n.action)).toBe(false);
     });
 
     it('falhou: a marca fica, com o aviso e o diálogo fechado', () => {
@@ -415,6 +500,47 @@ describe('Notas do aluguel: o que acontece no caminho', () => {
   });
 
   describe('outra empresa', () => {
+    const CARLOS_REF = { chargeId: 'c1', scope: 'CHARGE' } as const;
+
+    it('ida e volta com a marca a caminho: a cobrança segue ocupada até a resposta', () => {
+      wide();
+      setup();
+      answer(month());
+      const saving = saveCarlos();
+      TestBed.inject(TenantResetRegistry).run();
+      page.fixture.detectChanges();
+      TestBed.inject(TenantResetRegistry).run();
+      page.fixture.detectChanges();
+      lists()
+        .filter((r) => !r.cancelled)
+        .forEach((r) => r.flush(month()));
+      page.fixture.detectChanges();
+      open(CARLOS, 'mark');
+      type('invoice-number', '17');
+      click(id('invoice-save'));
+      expect(writes()).toHaveLength(0);
+      reply(saving, result(ISSUED));
+      expect(said()).toEqual([]);
+      expect(TestBed.inject(InvoiceWrites).isBusy(CARLOS_REF)).toBe(false);
+    });
+
+    it('a resposta de uma sessão que não é mais esta não diz nem muda nada', () => {
+      const token = (companyId: string) =>
+        `x.${btoa(JSON.stringify({ sub: 'u', companyId, role: 'OWNER' }))}.y`;
+      wide();
+      setup();
+      answer(month());
+      const session = TestBed.inject(SessionService);
+      session.setToken(token('a'));
+      const saving = saveCarlos();
+      session.setToken(token('b'));
+      reply(saving, result(ISSUED));
+      expect(said()).toEqual([]);
+      expect(chipOf('Carlos')).not.toBe('Emitida');
+      expect(id('invoice-done')).toBeNull();
+      expect(TestBed.inject(InvoiceWrites).isBusy(CARLOS_REF)).toBe(false);
+    });
+
     it('a nota, a lista e a planilha somem na hora', () => {
       wide();
       setup();
@@ -537,6 +663,54 @@ describe('Notas do aluguel: o que acontece no caminho', () => {
       movedWhileOpen();
       expect(id('invoice-number')).toBeNull();
       expect(id('invoice-failure')?.textContent).toContain('motorista');
+    });
+
+    it('a linha saiu da lista com "Marcar" aberto: volta para a nota, com aviso, e nada é enviado', () => {
+      wide();
+      setup();
+      answer(month());
+      openNote(CARLOS);
+      click(id('invoice-mark'));
+      page.fixture.componentInstance['load'](true);
+      answer(month({ items: [DEBORA, BEATRIZ] }));
+      expect(id('invoice-number')).toBeNull();
+      expect(id('invoice-save')).toBeNull();
+      expect(text()).not.toContain(CPF);
+      expect(id('invoice-failure')?.textContent).toContain('saiu da lista');
+      reply(issue('c1'), issueData(MOVED));
+      expect(id('invoice-failure')?.textContent).toContain('O motorista desta cobrança mudou');
+      expect(lists()).toHaveLength(0);
+    });
+
+    it('o mesmo com "Não precisa" aberto; os dados iguais mantêm o aviso', () => {
+      wide();
+      setup();
+      answer(month());
+      open(CARLOS, 'skip');
+      page.fixture.componentInstance['load'](true);
+      answer(month({ items: [DEBORA, BEATRIZ] }));
+      expect(q('input[type="radio"][name*="reason"]')).toBeNull();
+      expect(id('invoice-save')).toBeNull();
+      reply(issue('c1'), issueData(CARLOS));
+      expect(id('invoice-failure')?.textContent).toContain('saiu da lista');
+    });
+
+    it('a lista e a nota discordam sempre: cada uma é relida uma vez, e para', () => {
+      wide();
+      setup();
+      answer(month());
+      openRow('Carlos');
+      let reads = 0;
+      let listed = 0;
+      for (let i = 0; i < 6; i++) {
+        issues().forEach((r) => (reads++, r.flush(issueData(MOVED))));
+        page.fixture.detectChanges();
+        lists().forEach((r) => (listed++, r.flush(month())));
+        page.fixture.detectChanges();
+        page.fixture.detectChanges();
+      }
+      expect({ reads, listed }).toEqual({ reads: 2, listed: 1 });
+      expect(id('invoice-failure')?.textContent).toContain('O motorista desta cobrança mudou');
     });
 
     it('a linha saiu da lista: os dados são lidos de novo', () => {

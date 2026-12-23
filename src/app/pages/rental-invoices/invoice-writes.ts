@@ -83,6 +83,12 @@ function problemOf(error: unknown, undoing: boolean): WriteProblem {
   return say('failed', `Não foi possível ${undoing ? 'desfazer' : 'salvar'} agora. Tente de novo.`);
 }
 
+/** O mês da cobrança por extenso, quando não é o que a pessoa vê; nulo quando é ou não se sabe. */
+function elsewhere({ write, result }: WriteAnswer, month?: string): string | null {
+  const own = result?.month ?? write.item.competence?.slice(0, 7);
+  return own && own !== month ? monthWord(own) : null;
+}
+
 /**
  * As marcas a caminho do servidor. Um pedido que saiu termina, mesmo que a pessoa toque em outra
  * linha, troque de mês ou saia da tela: cancelar não desfaz o que o servidor já gravou. Enquanto ele
@@ -104,10 +110,8 @@ export class InvoiceWrites {
   readonly answers = this.answered.asObservable();
 
   constructor() {
-    inject(TenantResetRegistry).register(() => {
-      this.busy.set(new Set());
-      this.company.update((n) => n + 1);
-    });
+    // Quem está a caminho segue ocupado até a resposta: ir a outra empresa e voltar não o termina.
+    inject(TenantResetRegistry).register(() => this.company.update((n) => n + 1));
   }
 
   /** Cada abertura da nota tem um número só dela, também entre uma visita à tela e outra. */
@@ -126,10 +130,10 @@ export class InvoiceWrites {
     const company = this.company();
     let finished = false;
     const finish = (answer?: WriteAnswer): void => {
-      if (finished || company !== this.company()) return;
+      if (finished) return;
       finished = true;
       this.busy.update((keys) => new Set([...keys].filter((k) => k !== key)));
-      if (!answer) return;
+      if (!answer || company !== this.company()) return;
       if (this.answered.observed) this.answered.next(answer);
       else this.tell(answer);
     };
@@ -146,28 +150,47 @@ export class InvoiceWrites {
     return true;
   }
 
-  /** O aviso de quem não está mais com a nota na tela. `month` é o mês que a pessoa vê. */
-  tell({ write, result, problem }: WriteAnswer, month?: string): void {
-    const name = firstName(write.item.driver.name);
-    if (problem) {
-      const why = problem.kind === 'failed' ? 'Tente de novo.' : problem.text;
-      const text =
-        write.kind === 'undone'
-          ? problem.text
-          : `Não foi possível salvar a nota de ${name}. ${why}`;
-      if (problem.kind === 'changed') this.notify.warning(text);
-      else this.notify.error(text);
+  /** O aviso de quem não está mais com a nota na tela. `month` é o mês que a pessoa vê, se vê. */
+  tell(answer: WriteAnswer, month?: string): void {
+    const { write, problem } = answer;
+    if (!problem) {
+      this.notify.success(this.doneText(answer, month));
       return;
     }
+    const why = problem.kind === 'failed' ? 'Tente de novo.' : problem.text;
+    const from = elsewhere(answer, month);
+    const who = firstName(write.item.driver.name) + (from ? `, de ${from}` : '');
+    const undone = write.kind === 'undone';
+    const text =
+      undone && !from
+        ? problem.text
+        : `Não foi possível ${undone ? 'desfazer' : 'salvar'} a nota de ${who}. ${why}`;
+    if (problem.kind === 'changed') this.notify.warning(text);
+    else this.notify.error(text);
+  }
+
+  /** O que aconteceu, em uma frase. Fora do mês na tela, ela diz também de quem e de que mês. */
+  doneText(answer: WriteAnswer, month?: string): string {
+    const { write, result } = answer;
+    const name = firstName(write.item.driver.name);
     const number = result?.item?.mark?.noteNumber ?? '';
     const separate = isSeparate(write.item);
-    const elsewhere = result && month && result.month !== month;
+    const from = elsewhere(answer, month);
+    if (!from) {
+      return {
+        issued: `Nota ${number} anotada para ${name}`,
+        corrected: `Nota ${number} corrigida`,
+        skipped: separate ? 'Marcada como não precisa' : 'Saiu de A emitir',
+        undone: separate ? 'Marca desfeita' : 'Voltou para A emitir',
+      }[write.kind];
+    }
+    const charge = `A cobrança de ${name}`;
     const said = {
       issued: `Nota ${number} anotada para ${name}`,
-      corrected: `Nota ${number} corrigida`,
-      skipped: separate ? 'Marcada como não precisa' : 'Saiu de A emitir',
-      undone: separate ? 'Marca desfeita' : 'Voltou para A emitir',
+      corrected: `Nota ${number} de ${name} corrigida`,
+      skipped: `${charge} ${separate ? 'foi marcada como não precisa' : 'saiu de A emitir'}`,
+      undone: `${charge} ${separate ? 'ficou sem a marca' : 'voltou para A emitir'}`,
     }[write.kind];
-    this.notify.success(elsewhere ? `${said} em ${monthWord(result.month)}` : said);
+    return `${said} em ${from}`;
   }
 }

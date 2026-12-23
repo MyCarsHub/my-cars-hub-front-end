@@ -69,7 +69,8 @@ import { NotificationBell } from '../../notification-bell/notification-bell';
         @if (title()) {
           <h1
             [id]="titleId()"
-            class="m-0 min-w-0 text-head font-bold tracking-tight text-fg break-words max-[374px]:text-3xl"
+            class="m-0 min-w-0 text-head font-bold tracking-tight text-fg break-words
+                   max-[389px]:text-3xl max-[374px]:tracking-tighter"
           >
             {{ title() }}
           </h1>

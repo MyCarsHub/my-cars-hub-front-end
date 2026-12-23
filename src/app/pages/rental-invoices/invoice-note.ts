@@ -288,10 +288,16 @@ export class InvoiceNote {
     this.loadError.set(null);
   }
 
-  /** A linha saiu da lista: o que foi lido pode ser de outro motorista. Lê de novo. */
-  recheck(): void {
+  /**
+   * A linha saiu da lista: o que foi lido pode ser de outro motorista. Lê de novo; um formulário
+   * aberto volta para a nota, com o aviso, antes de salvar.
+   */
+  recheck(warning: string): void {
     this.dropData();
-    this.enter();
+    const filling = this.step() === 'mark' || this.step() === 'skip';
+    if (!filling) return this.enter();
+    this.go('note');
+    this.warn(warning);
   }
 
   /** Um aviso na nota aberta, sem recomeçar. */
