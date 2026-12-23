@@ -1,6 +1,6 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map, tap } from 'rxjs';
+import { Observable, map, tap, throwIfEmpty } from 'rxjs';
 
 import { environment } from '../../environments/environment';
 import { SessionService } from './session.service';
@@ -8,6 +8,7 @@ import { InviteOnboardingTokenStore } from './invite-onboarding-token.store';
 import { MeResponse } from '../types/me-response.type';
 import { UserCompanies } from '../types/user-companies';
 import { markFeaturesChanged } from './features-session';
+import { whileSameSession } from './same-session';
 
 export interface SelectCompanyResponse {
   token?: string;
@@ -81,7 +82,8 @@ export class CompanySelectionService {
       ? this.http.post<SelectCompanyResponse>(url, {}, { context })
       : this.http.post<SelectCompanyResponse>(url, {});
 
-    return request$.pipe(
+    // Depois do "Sair", o token que chega atrasado não entra: termina em erro, sem gravar.
+    return whileSameSession(this.session, () => request$).pipe(
       map((response): SelectCompanyOutcome => {
         const token = response?.token;
         if (!token) {
@@ -98,6 +100,7 @@ export class CompanySelectionService {
         this.session.setToken(token);
         return { kind: 'ACCESS', token };
       }),
+      throwIfEmpty(),
     );
   }
 
@@ -116,7 +119,9 @@ export class CompanySelectionService {
    * Quem quer a lista nova pede a lista nova.
    */
   refreshCompaniesFromMe(): Observable<UserCompanies[]> {
-    return this.http.get<MeResponse>(`${environment.apiUrl}/auth/me`).pipe(
+    return whileSameSession(this.session, () =>
+      this.http.get<MeResponse>(`${environment.apiUrl}/auth/me`),
+    ).pipe(
       // `features` é decidido pela empresa do TOKEN (a nova, depois da troca): regravado aqui
       // para as chaves de liberação gradual (COMPANY_ACHIEVEMENTS, CHARGES_FLEX) seguirem a
       // empresa ativa. Mesma regra do login: ausente/nulo = nada liberado.

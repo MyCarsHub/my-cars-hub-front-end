@@ -5,12 +5,12 @@
   justify-content: space-between;
   align-items: center;
   gap: 16px;
-  padding: 9px 16px;
+  padding: 9px var(--spacing-card);
   min-height: 40px;
   font-size: 14.5px;
 }
 [appKvList].kv-list-inset { padding-top: 0; }
-[appKvList].kv-list-inset > div { padding-left: 62px; }
+[appKvList].kv-list-inset > div { padding-left: calc(var(--spacing-card) + 46px); }
 [appKvList].kv-list-flush > div { padding-left: 0; padding-right: 0; }
 /* Aperto vira quebra no rótulo: valor com `shrink-0` não parte um número ao meio. */
 [appKvList] dt { color: var(--color-fg-muted); flex: 0 1 auto; }
@@ -22,3 +22,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* Visual novo: linha mais alta, valor mais leve; o rótulo cede primeiro, o valor nunca some. */
+.ui-next [appKvList] > div { min-height: 56px; font-size: 16px; line-height: 1.35; }
+.ui-next [appKvList] dt { min-width: 0; overflow-wrap: break-word; }
+.ui-next [appKvList] dd { font-weight: var(--font-weight-semibold); font-variant-numeric: tabular-nums; }

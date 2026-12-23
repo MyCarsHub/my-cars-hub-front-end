@@ -4,12 +4,21 @@ import {
   ElementRef,
   TemplateRef,
   computed,
+  inject,
   input,
   output,
   viewChildren,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { UiNext } from '../../../services/ui-next.service';
 import { CountBadge } from '../count-badge/count-badge';
+import {
+  CHOICE_FILL,
+  CHOICE_GROUP,
+  CHOICE_SCROLL,
+  SelectionMarker,
+  choiceOption,
+} from '../selection-marker/selection-marker';
 
 export interface SegmentedTabsOption<T extends string> {
   readonly value: T;
@@ -21,6 +30,16 @@ export interface SegmentedTabsOption<T extends string> {
   readonly testId?: string;
 }
 
+const TRACK =
+  'relative grid grid-flow-col auto-cols-fr p-[3px] rounded-xl bg-fg/[0.07] dark:bg-transparent';
+const SEGMENT =
+  'relative min-h-11 rounded-[9px] font-semibold text-[15px] inline-flex items-center ' +
+  'justify-center gap-2 cursor-pointer bg-transparent border-0 transition-colors duration-200 ' +
+  'motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 ' +
+  'focus-visible:outline-primary-400';
+/** Partes iguais enquanto cabem; quando não cabem, cada uma do tamanho do texto e a fileira rola. */
+const NEXT_TRACK = `${CHOICE_GROUP} flex p-1 rounded-full ${CHOICE_FILL} ${CHOICE_SCROLL}`;
+
 /**
  * Segmentos de uma mesma coisa, com um polegar que desliza. Para ações use botões: aqui
  * só se troca de vista. O polegar anima por `transform`, e movimento reduzido o desliga.
@@ -29,30 +48,35 @@ export interface SegmentedTabsOption<T extends string> {
  *
  * No escuro há só dois tons (página e cartão, regra do dono de 19/11/2026): o trilho e o
  * polegar não pintam cinza nenhum. A seleção fica no texto — o segmento ativo em `fg`, os
- * outros em `fg-faint` (5,94:1 sobre o cartão) — e o polegar some.
+ * outros em `fg-faint` (5,94:1 sobre o cartão) — e o polegar some. No visual novo a escolhida é a
+ * dos outros seletores, com o `SelectionMarker` no lugar do polegar.
  */
 @Component({
   selector: 'app-segmented-tabs',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  imports: [CountBadge, NgTemplateOutlet],
+  imports: [CountBadge, NgTemplateOutlet, SelectionMarker],
   template: `
     <div
       role="tablist"
       [attr.aria-label]="ariaLabel()"
-      class="relative grid grid-flow-col auto-cols-fr p-[3px] rounded-xl bg-fg/[0.07] dark:bg-transparent"
+      [class]="next() ? nextTrack : track"
       (keydown)="onKeydown($event)"
     >
-      <span
-        data-thumb
-        aria-hidden="true"
-        class="absolute top-[3px] bottom-[3px] left-[3px] rounded-[9px] bg-surface
+      @if (next()) {
+        <span [appSelectionMarker]="value()" [among]="options()"></span>
+      } @else {
+        <span
+          data-thumb
+          aria-hidden="true"
+          class="absolute top-[3px] bottom-[3px] left-[3px] rounded-[9px] bg-surface
                dark:bg-transparent shadow-[0_1px_2px_rgb(0_0_0/0.1)] dark:shadow-none
                transition-transform duration-[280ms] ease-[cubic-bezier(0.32,0.72,0,1)]
                motion-reduce:transition-none"
-        [style.width]="thumbWidth()"
-        [style.transform]="thumbTransform()"
-      ></span>
+          [style.width]="thumbWidth()"
+          [style.transform]="thumbTransform()"
+        ></span>
+      }
       @for (option of options(); track option.value) {
         <button
           #segment
@@ -63,13 +87,7 @@ export interface SegmentedTabsOption<T extends string> {
           [attr.aria-controls]="panelId(option.value)"
           [attr.tabindex]="option.value === value() ? 0 : -1"
           [attr.data-testid]="option.testId ?? null"
-          class="relative min-h-11 rounded-[9px] font-semibold text-[15px] inline-flex items-center
-                 justify-center gap-2 cursor-pointer bg-transparent border-0 transition-colors
-                 duration-200 motion-reduce:transition-none focus-visible:outline-2
-                 focus-visible:-outline-offset-2 focus-visible:outline-primary-400"
-          [class.text-fg]="option.value === value()"
-          [class.text-fg-muted]="option.value !== value()"
-          [class.dark:text-fg-faint]="option.value !== value()"
+          [class]="segmentClass(option.value)"
           (click)="choose(option.value)"
         >
           @if (iconTemplate(); as icon) {
@@ -93,6 +111,9 @@ export class SegmentedTabs<T extends string> {
   readonly iconTemplate = input<TemplateRef<{ $implicit: T }> | null>(null);
   readonly selected = output<T>();
 
+  protected readonly next = inject(UiNext).on;
+  protected readonly track = TRACK;
+  protected readonly nextTrack = NEXT_TRACK;
   private readonly segments = viewChildren<ElementRef<HTMLButtonElement>>('segment');
 
   private readonly activeIndex = computed(() =>
@@ -106,6 +127,12 @@ export class SegmentedTabs<T extends string> {
     () => `calc((100% - 6px) / ${Math.max(1, this.options().length)})`,
   );
   protected readonly thumbTransform = computed(() => `translateX(${this.activeIndex() * 100}%)`);
+
+  protected segmentClass(value: T): string {
+    const chosen = value === this.value();
+    if (this.next()) return `${choiceOption(chosen)} flex-1 px-3 text-sm`;
+    return `${SEGMENT} ${chosen ? 'text-fg' : 'text-fg-muted dark:text-fg-faint'}`;
+  }
 
   protected tabId(value: T): string | null {
     const prefix = this.idPrefix();

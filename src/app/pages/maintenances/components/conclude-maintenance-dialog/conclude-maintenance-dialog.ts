@@ -1,9 +1,11 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
   computed,
   effect,
+  inject,
   input,
   output,
   signal,
@@ -11,6 +13,9 @@ import {
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { animate, style, transition, trigger } from '@angular/animations';
+import { BottomSheet } from '../../../../components/core/bottom-sheet/bottom-sheet';
+import { Button } from '../../../../components/core/button/button';
+import { UiNext } from '../../../../services/ui-next.service';
 
 /** Só dígitos: `Number('51.000')` seria 51 e o usuário nunca saberia. */
 const DIGITS_ONLY = /^\d+$/;
@@ -35,6 +40,7 @@ export function isInputRejection(error: unknown): boolean {
 @Component({
   selector: 'app-conclude-maintenance-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [BottomSheet, Button, NgTemplateOutlet],
   templateUrl: './conclude-maintenance-dialog.html',
   host: {
     '(document:keydown.escape)': 'onEscape($event)',
@@ -87,6 +93,7 @@ export class ConcludeMaintenanceDialog {
   readonly confirmed = output<number>();
   readonly cancelled = output<void>();
 
+  protected readonly next = inject(UiNext).on;
   private readonly inputRef = viewChild<ElementRef<HTMLInputElement>>('hodometerInput');
 
   protected readonly value = signal<string>('');
@@ -166,7 +173,8 @@ export class ConcludeMaintenanceDialog {
   }
 
   protected onEscape(event: Event): void {
-    if (!this.open() || this.busy()) return;
+    // No visual novo quem ouve o Esc é a folha.
+    if (this.next() || !this.open() || this.busy()) return;
     event.preventDefault();
     this.cancelled.emit();
   }

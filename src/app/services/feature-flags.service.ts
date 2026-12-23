@@ -5,6 +5,7 @@ import { SessionResetRegistry } from './session-reset.registry';
 import { ImpersonationService } from './impersonation.service';
 import {
   COMPANY_ACHIEVEMENTS_FEATURE,
+  NEW_INTERFACE_FEATURE,
   featuresSessionVersion,
   markFeaturesChanged,
 } from './features-session';
@@ -26,6 +27,9 @@ export const CHARGES_FLEX_FEATURE = 'CHARGES_FLEX';
  */
 export { COMPANY_ACHIEVEMENTS_FEATURE };
 
+/** Visual novo do app. Mora em `features-session.ts` porque a troca de empresa (bundle inicial) a lê. */
+export { NEW_INTERFACE_FEATURE };
+
 /**
  * Motorista independente (fase 1): a escolha "Dono de locadora ou Motorista" no primeiro
  * acesso e o cadastro do motorista. O backend recusa o cadastro (403
@@ -41,7 +45,8 @@ export const INDEPENDENT_DRIVER_FEATURE = 'INDEPENDENT_DRIVER';
  * está na lista. Fail-closed: lista ausente, nula, vazia ou ilegível = nada liberado.
  *
  * Na sessão de suporte ("ver como empresa") nada é liberado: o backend recusa o recurso para
- * o token de impersonação (`CHARGES_FLEX_SUPPORT_SESSION`), então a tela fica como hoje.
+ * o token de impersonação (`CHARGES_FLEX_SUPPORT_SESSION`), então a tela fica como hoje. A única
+ * exceção é `newInterface`, que é aparência e não libera nada.
  */
 @Injectable({ providedIn: 'root' })
 export class FeatureFlagsService {
@@ -69,6 +74,13 @@ export class FeatureFlagsService {
   readonly independentDriver = computed(
     () => !this.impersonation.active() && this.features().includes(INDEPENDENT_DRIVER_FEATURE),
   );
+
+  /**
+   * Visual novo. Segue ligado na sessão de suporte: o backend o mantém para o admin que está por
+   * trás dela, e a lista da sessão não é tocada nem na entrada nem na saída. Quem desenha a tela
+   * lê `UiNext.on`, que também exige uma casca autenticada viva.
+   */
+  readonly newInterface = computed(() => this.features().includes(NEW_INTERFACE_FEATURE));
 
   constructor() {
     // A sessão foi zerada (logout e afins): relê, agora vazia.

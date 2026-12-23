@@ -59,7 +59,7 @@ export const DRIVER_NAV_ROUTES = new InjectionToken<DriverNavRoutes>('DRIVER_NAV
   factory: () => DRIVER_PROD_ROUTES,
 });
 
-/** Estrutura do menu: chave, rótulo, nome do ícone e grupo. Os ícones vivem em `sidebar.ts`. */
+/** Estrutura do menu: chave, rótulo, nome do ícone e grupo. Os ícones vivem em `nav-items.ts`. */
 export interface DriverNavEntry {
   key?: DriverNavKey;
   label: string;
@@ -74,6 +74,8 @@ export interface DriverNavEntry {
   /** Item da conta (Suporte, Perfil): vai para o menu de três pontos do bloco do usuário. */
   account?: boolean;
   exactMatch?: boolean;
+  /** Lugar principal na barra de baixo do celular, com este nome curto (ver `NavItem.dock`). */
+  dock?: string;
   children?: DriverNavEntry[];
 }
 
@@ -96,10 +98,11 @@ export type DriverNavIcon =
 
 export const DRIVER_NAV: readonly DriverNavEntry[] = [
   // `exactMatch`: as rotas filhas (ganhos, custos...) não devem acender o Dashboard.
-  { key: 'dashboard', label: 'Dashboard', icon: 'dashboard', exactMatch: true },
+  { key: 'dashboard', label: 'Dashboard', icon: 'dashboard', exactMatch: true, dock: 'Início' },
   {
     label: 'Financeiro',
     icon: 'finance',
+    dock: 'Financeiro',
     defaultOpen: true,
     children: [
       { key: 'ganhos', label: 'Ganhos', icon: 'earnings' },
@@ -112,13 +115,14 @@ export const DRIVER_NAV: readonly DriverNavEntry[] = [
   {
     label: 'Veículo',
     icon: 'vehicle',
+    dock: 'Veículo',
     children: [
       { key: 'aluguel', label: 'Meu aluguel', icon: 'rental' },
       { key: 'vistorias', label: 'Vistorias', icon: 'inspection' },
       { key: 'multas', label: 'Multas', icon: 'fines' },
     ],
   },
-  { key: 'alertas', label: 'Alertas', icon: 'alerts' },
+  { key: 'alertas', label: 'Alertas', icon: 'alerts', dock: 'Alertas' },
   // Menu novo (13/11): o Roadmap não é mais linha — é a aba ao lado de Novidades, e o item
   // Novidades acende também em `/roadmap` (a chave `roadmap` continua no mapa de rotas).
   { key: 'configuracoes', label: 'Configurações', icon: 'settings', exactMatch: true },

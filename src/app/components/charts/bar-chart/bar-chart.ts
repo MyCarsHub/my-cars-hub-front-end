@@ -280,7 +280,7 @@ interface RenderedBar {
                         <div
                             data-bar-group
                             class="flex-1 min-w-0 flex flex-col items-center gap-1.5 rounded-lg transition-colors duration-150"
-                            [class.bg-surface-sunken]="gi === active()"
+                            [class.bg-surface-sunken]="gi === active()" [class.next:bg-placeholder-fill]="gi === active()"
                         >
                             <div class="w-full flex-1 min-h-0 flex flex-col">
                                 <!-- sm:pt-4 keeps room above the tallest column for its number -->

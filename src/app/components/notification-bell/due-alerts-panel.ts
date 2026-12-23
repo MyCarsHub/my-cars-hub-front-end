@@ -40,7 +40,7 @@ const TYPE_CHIPS: readonly TypeChip[] = [
 const SEVERITY_CHIP: Record<NotificationSeverity, string> = {
   DANGER: 'bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300',
   WARNING: 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200',
-  INFO: 'bg-surface-sunken text-fg-muted',
+  INFO: 'bg-surface-sunken next:bg-chip-neutral text-fg-muted',
 };
 
 const SEVERITY_LABEL: Record<NotificationSeverity, string> = {

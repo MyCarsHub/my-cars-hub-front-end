@@ -123,7 +123,7 @@ function isPdfBytes(head: Uint8Array): boolean {
           }
         }
         @if (loading()) {
-          <div class="h-16 rounded-xl bg-surface-sunken dark:bg-placeholder-fill motion-safe:animate-pulse"></div>
+          <div class="h-16 rounded-xl bg-placeholder-fill motion-safe:animate-pulse"></div>
         } @else if (contract(); as c) {
           <div
             data-testid="contract-file-row"

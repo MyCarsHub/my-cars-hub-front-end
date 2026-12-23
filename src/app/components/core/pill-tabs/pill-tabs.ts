@@ -5,7 +5,6 @@ import {
   ElementRef,
   afterNextRender,
   afterRenderEffect,
-  computed,
   inject,
   input,
   output,
@@ -13,7 +12,9 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
-import { RovingFocusTracker, resolveRovingKey } from '../../roving-focus/roving-focus';
+import { UiNext } from '../../../services/ui-next.service';
+import { FilterChipGroup } from '../../filter-chip-group/filter-chip-group';
+import { RovingChoice } from '../../roving-focus/roving-focus';
 
 export interface PillTabOption<T extends string> {
   readonly value: T;
@@ -41,11 +42,16 @@ const PAD = 4;
  *
  * Semântica de `role="radiogroup"` como o `FilterChipGroup`: troca o CONTEÚDO exibido, a
  * seleção é única, setas movem o foco e Enter/Espaço confirmam.
+ *
+ * No visual novo os dois são o MESMO desenho, então este componente delega ao grupo de chips e só
+ * guarda o seu contrato (`selected` sai apenas quando a escolha muda). O resto do arquivo é o
+ * visual de hoje e sai com a chave.
  */
 @Component({
   selector: 'app-pill-tabs',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
+  imports: [FilterChipGroup],
   styles: `
     .no-bar {
       scrollbar-width: none;
@@ -55,14 +61,23 @@ const PAD = 4;
     }
   `,
   template: `
+    @if (next()) {
+      <app-filter-chip-group
+        [options]="options()"
+        [value]="value()"
+        [ariaLabel]="ariaLabel()"
+        [scrollable]="true"
+        (selectionChange)="select($event)"
+      />
+    } @else {
     <div
       #track
       role="radiogroup"
       [attr.aria-label]="ariaLabel()"
       class="no-bar relative flex gap-1.5 sm:gap-2 overflow-x-auto p-1 -m-1"
-      (keydown)="onKeydown($event)"
-      (focusin)="onFocusIn($event)"
-      (focusout)="onFocusOut($event)"
+      (keydown)="keyboard.onKeydown($event)"
+      (focusin)="keyboard.onFocusIn($event)"
+      (focusout)="keyboard.onFocusOut($event)"
     >
       <span
         data-thumb
@@ -79,7 +94,7 @@ const PAD = 4;
           type="button"
           role="radio"
           [attr.aria-checked]="option.value === value()"
-          [attr.tabindex]="i === rovingIndex() ? 0 : -1"
+          [attr.tabindex]="i === keyboard.index() ? 0 : -1"
           [attr.aria-label]="option.shortLabel ? option.label + (option.count !== undefined ? ', ' + option.count : '') : null"
           [attr.data-testid]="option.testId ?? null"
           class="press press-soft relative z-10 shrink-0 min-h-10 px-3 sm:px-4 rounded-full border text-[13px] sm:text-sm
@@ -109,6 +124,7 @@ const PAD = 4;
         </button>
       }
     </div>
+    }
   `,
 })
 export class PillTabs<T extends string> {
@@ -117,20 +133,19 @@ export class PillTabs<T extends string> {
   readonly ariaLabel = input.required<string>();
   readonly selected = output<T>();
 
-  private readonly track = viewChild.required<ElementRef<HTMLElement>>('track');
+  protected readonly next = inject(UiNext).on;
+  private readonly track = viewChild<ElementRef<HTMLElement>>('track');
   private readonly pills = viewChildren<ElementRef<HTMLButtonElement>>('pill');
-  private readonly focus = new RovingFocusTracker();
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly thumb = signal<Thumb>({ x: 0, width: 0, height: 0, ready: false });
 
-  private readonly selectedIndex = computed(() =>
-    Math.max(
-      0,
-      this.options().findIndex((o) => o.value === this.value()),
-    ),
-  );
-  protected readonly rovingIndex = computed(() => this.focus.index() ?? this.selectedIndex());
+  protected readonly keyboard = new RovingChoice<T>({
+    options: this.options,
+    value: this.value,
+    items: this.pills,
+    choose: (value) => this.select(value),
+  });
 
   constructor() {
     // Mede de novo quando a seleção, as opções (contagens mudam a largura) ou as pílulas mudam.
@@ -141,16 +156,18 @@ export class PillTabs<T extends string> {
       this.measure();
     });
     afterNextRender(() => {
-      if (typeof ResizeObserver !== 'function') return;
+      const track = this.track()?.nativeElement;
+      if (!track || typeof ResizeObserver !== 'function') return;
       const observer = new ResizeObserver(() => this.measure());
-      observer.observe(this.track().nativeElement);
+      observer.observe(track);
       this.destroyRef.onDestroy(() => observer.disconnect());
     });
   }
 
   private measure(): void {
-    const pill = this.pills()[this.selectedIndex()]?.nativeElement;
-    if (!pill || pill.offsetWidth === 0) return;
+    const pill = this.pills()[this.keyboard.selectedIndex()]?.nativeElement;
+    const box = this.track()?.nativeElement;
+    if (!pill || !box || pill.offsetWidth === 0) return;
     const next: Thumb = {
       x: pill.offsetLeft - PAD,
       width: pill.offsetWidth,
@@ -161,7 +178,6 @@ export class PillTabs<T extends string> {
     if (prev.x === next.x && prev.width === next.width && prev.height === next.height && prev.ready) return;
     this.thumb.set(next);
     // Só a fileira rola (nunca a página): mantém a pílula marcada à vista.
-    const box = this.track().nativeElement;
     if (pill.offsetLeft < box.scrollLeft) box.scrollLeft = pill.offsetLeft - PAD;
     else if (pill.offsetLeft + pill.offsetWidth > box.scrollLeft + box.clientWidth)
       box.scrollLeft = pill.offsetLeft + pill.offsetWidth - box.clientWidth + PAD;
@@ -169,27 +185,5 @@ export class PillTabs<T extends string> {
 
   protected select(value: T): void {
     if (value !== this.value()) this.selected.emit(value);
-  }
-
-  protected onFocusIn(event: FocusEvent): void {
-    this.focus.onFocusIn(event, this.pills());
-  }
-
-  protected onFocusOut(event: FocusEvent): void {
-    this.focus.onFocusOut(event, this.pills());
-  }
-
-  protected onKeydown(event: KeyboardEvent): void {
-    const options = this.options();
-    const current = this.rovingIndex();
-    const action = resolveRovingKey(event.key, current, options.length);
-    if (action === null) return;
-    event.preventDefault();
-    if (action.kind === 'confirm') {
-      this.select(options[current].value);
-      return;
-    }
-    this.focus.set(action.index);
-    this.pills()[action.index]?.nativeElement.focus();
   }
 }

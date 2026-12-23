@@ -4,7 +4,7 @@
   de indicadas ocupa a largura inteira.
 -->
 <app-default-page-layout [title]="detail()?.companyName ?? 'Parceiro'" [description]="headerLine()">
-  <app-back-link pageBack link="/admin/parceiros" label="Parceiros" placement="none" />
+  <app-back-link pageBack link="/admin/parceiros" label="Parceiros" placement="none" class="next:lg:mb-4" />
 
   <!-- Um nó por bloco condicional: com dois, o Angular não projeta no slot. -->
   @if (detail(); as d) {
@@ -24,7 +24,7 @@
 
   @if (detail(); as d) {
     <div pageActions class="flex justify-end" data-testid="partner-detail-actions">
-      <app-actions-menu label="Ações do parceiro" [menuWidth]="300">
+      <app-actions-menu page label="Ações do parceiro" [menuWidth]="300">
         @if (canManage() && isActive()) {
           <span class="px-4 pt-2 pb-1 text-[11px] uppercase tracking-wide text-fg-faint" role="presentation">Parceiro</span>
           <button type="button" dataListMenuItem data-testid="action-change-plan" (click)="openPlan()">

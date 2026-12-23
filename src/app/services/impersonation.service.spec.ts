@@ -190,6 +190,65 @@ describe('ImpersonationService', () => {
     });
   });
 
+  describe('sessão que muda com o pedido no ar', () => {
+    it.each(['start', 'startEdit'] as const)(
+      '%s(): a resposta que chega depois do "Sair" não grava nada e termina em erro',
+      (enter) => {
+        const reply = new Subject<ImpersonationStartResponse>();
+        httpPost.mockReturnValue(reply);
+        const service = build();
+        const seen: string[] = [];
+        service[enter]('co-1').subscribe({
+          next: () => seen.push('next'),
+          error: () => seen.push('error'),
+          complete: () => seen.push('complete'),
+        });
+
+        session.clear();
+        reply.next(startResponse(futureIso()));
+        reply.complete();
+
+        expect([...session.store.keys()]).toEqual([]);
+        expect(service.active()).toBe(false);
+        // Erro, e não silêncio: as telas do admin soltam o botão no `error`.
+        expect(seen).toEqual(['error']);
+      },
+    );
+
+    it('start(): não toma a sessão de quem entrou no lugar', () => {
+      const reply = new Subject<ImpersonationStartResponse>();
+      httpPost.mockReturnValue(reply);
+      const service = build();
+      service.start('co-1').subscribe({ error: () => undefined });
+
+      session.clear();
+      session.setToken('outra.pessoa');
+      reply.next(startResponse(futureIso()));
+      reply.complete();
+
+      expect([...session.store.entries()]).toEqual([['token', 'outra.pessoa']]);
+      expect(service.active()).toBe(false);
+    });
+
+    it('end(): "Sair" com o DELETE no ar não devolve o token do admin à aba', async () => {
+      const reply = new Subject<string>();
+      httpDelete.mockReturnValue(reply);
+      const service = build();
+      service.start('co-1').subscribe();
+      service.end().subscribe();
+      await settle();
+      expect(httpDelete).toHaveBeenCalledTimes(1);
+
+      session.clear();
+      reply.next('');
+      reply.complete();
+
+      expect([...session.store.keys()]).toEqual([]);
+      expect(service.active()).toBe(false);
+      expect(notifications['success']).not.toHaveBeenCalled();
+    });
+  });
+
   describe('encerramento pelo banner', () => {
     it('chama o DELETE com a credencial ADMINISTRATIVA e restaura o contexto', async () => {
       session.setItem('selectedCompanyId', 'admin-co');

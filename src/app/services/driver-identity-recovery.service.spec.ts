@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Subject, firstValueFrom, lastValueFrom, of, throwError } from 'rxjs';
+import { EmptyError, Subject, firstValueFrom, lastValueFrom, of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { CompanySelectionService } from './company-selection.service';
@@ -86,6 +86,21 @@ describe('DriverIdentityRecoveryService', () => {
     select = vi.fn(() => throwError(() => new Error('403 select-company')));
 
     await expect(lastValueFrom(make().reissueToken())).rejects.toThrow('403 select-company');
+  });
+
+  it('termina sem valor e sem erro quando a sessao mudou no caminho', () => {
+    select = vi.fn(() => throwError(() => new EmptyError()));
+    const seen: string[] = [];
+
+    make()
+      .reissueToken()
+      .subscribe({
+        next: () => seen.push('next'),
+        error: () => seen.push('error'),
+        complete: () => seen.push('complete'),
+      });
+
+    expect(seen).toEqual(['complete']);
   });
 
   it('nao guarda uma reemissao que falhou', async () => {

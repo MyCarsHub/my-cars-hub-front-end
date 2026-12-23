@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
-import { Observable, firstValueFrom, of } from 'rxjs';
+import { EmptyError, Observable, firstValueFrom, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { authGuard } from './auth-guard';
@@ -53,5 +53,21 @@ describe('authGuard', () => {
     await firstValueFrom(run() as Observable<boolean>);
     expect(auth.getMe).toHaveBeenCalledTimes(1);
     expect(auth.refreshFeaturesOnce).not.toHaveBeenCalled();
+  });
+
+  it('sends to /login when the session ended while /auth/me was on its way, wiping nothing', async () => {
+    store = { token: 't' };
+    auth.getMe.mockReturnValue(throwError(() => new EmptyError()));
+    const result = await firstValueFrom(run() as Observable<UrlTree>);
+    expect(TestBed.inject(Router).serializeUrl(result)).toBe('/login');
+    expect(TestBed.inject(SessionService).clear).not.toHaveBeenCalled();
+  });
+
+  it('still wipes a session the server refuses', async () => {
+    store = { token: 't' };
+    auth.getMe.mockReturnValue(throwError(() => new Error('401')));
+    const result = await firstValueFrom(run() as Observable<UrlTree>);
+    expect(TestBed.inject(Router).serializeUrl(result)).toBe('/login');
+    expect(TestBed.inject(SessionService).clear).toHaveBeenCalledTimes(1);
   });
 });

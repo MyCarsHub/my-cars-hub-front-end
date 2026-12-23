@@ -33,6 +33,7 @@ import { NotesPanel } from '../../components/notes/notes-panel';
 import { ImpersonationService } from '../../services/impersonation.service';
 import { isToastedBySupportEditInterceptor } from '../../services/support-edit-errors';
 import { BackLink } from '../../components/core/back-link/back-link';
+import { listReturn } from '../../components/lists/list-return';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
@@ -1923,7 +1924,7 @@ export class RentalDetail implements OnInit {
     color: string;
   } {
     if (!status) {
-      return { label: 'Criado', chip: 'bg-surface-sunken dark:bg-surface-strong text-fg-soft', color: '#6b7280' };
+      return { label: 'Criado', chip: 'bg-chip-neutral text-fg-soft', color: '#6b7280' };
     }
     return RENTAL_STATUS_META[status];
   }
@@ -1949,9 +1950,7 @@ export class RentalDetail implements OnInit {
     return caucaoRefundMethodLabel(r.caucaoRefundMethod);
   });
 
-  protected backToList(): void {
-    this.router.navigate(['/alugueis']);
-  }
+  protected readonly list = listReturn('/alugueis');
 
   // ==================================================================
   // FEAT-0573 — Cobranças flexíveis (renegociar, recebida por fora, acordo)

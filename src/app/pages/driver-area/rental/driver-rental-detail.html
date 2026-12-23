@@ -1,6 +1,7 @@
 <app-default-page-layout title="Meu aluguel" [description]="vehicleLine()">
   <a
     pageBack
+    appDockBack="Meus aluguéis"
     routerLink=".."
     data-back
     class="-ml-1 mb-1 inline-flex items-center gap-1.5 min-h-11 px-1 rounded-lg text-sm font-medium
@@ -89,8 +90,8 @@
                 </div>
               } @else if (!chargesLoaded()) {
                 <div class="flex flex-col gap-2 px-4 sm:px-6 pb-5" aria-hidden="true">
-                  <div class="h-14 rounded-xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
-                  <div class="h-14 rounded-xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
+                  <div class="h-14 rounded-xl bg-placeholder-fill animate-pulse"></div>
+                  <div class="h-14 rounded-xl bg-placeholder-fill animate-pulse"></div>
                 </div>
               } @else if (rows().length === 0) {
                 <p class="px-4 sm:px-6 pt-2 pb-5 text-sm text-fg-subtle" data-charges-empty>
@@ -174,7 +175,7 @@
                 </div>
               } @else if (!docsLoaded()) {
                 <div class="px-4 sm:px-6 pb-5" aria-hidden="true">
-                  <div class="h-14 rounded-xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
+                  <div class="h-14 rounded-xl bg-placeholder-fill animate-pulse"></div>
                 </div>
               } @else if (docRows().length === 0) {
                 <p class="px-4 sm:px-6 pt-2 pb-5 text-sm text-fg-subtle" data-docs-empty>

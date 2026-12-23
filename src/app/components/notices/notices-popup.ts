@@ -94,7 +94,7 @@ export class NoticeDiscard {
           <div class="grid gap-4" data-testid="notice-body">
             <span
               class="inline-flex w-fit rounded-full px-3 py-1 text-xs font-semibold"
-              [class]="n.type === 'REMINDER' ? 'bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300' : 'bg-surface-muted text-fg-subtle'"
+              [class]="n.type === 'REMINDER' ? 'bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300' : 'bg-surface-muted next:bg-chip-neutral text-fg-subtle'"
               data-testid="notice-type"
             >
               {{ n.type === 'REMINDER' ? 'Lembrete' : 'Novidade' }}

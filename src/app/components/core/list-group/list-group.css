@@ -8,7 +8,7 @@
   align-items: center;
   gap: 14px;
   min-height: 56px;
-  padding: 10px 16px;
+  padding: 10px var(--spacing-card);
   position: relative;
   width: 100%;
   text-align: left;
@@ -29,7 +29,8 @@ button[appListRow]:active:not(:disabled) { background: color-mix(in srgb, var(--
 .dark button[appListRow]:active:not(:disabled) { background: transparent; opacity: 0.7; }
 a[appListRow]:focus-visible, button[appListRow]:focus-visible { outline: 2px solid var(--color-primary-400); outline-offset: -2px; }
 button[appListRow]:disabled, a[appListRow][aria-disabled='true'] { cursor: default; }
-[appListRow].list-row-inset { padding-left: 62px; }
+/* Coluna do texto: recuo do cartão + ícone (32) + respiro (14). */
+[appListRow].list-row-inset { padding-left: calc(var(--spacing-card) + 46px); }
 
 [appListRow] .tile {
   width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; flex: none;
@@ -55,6 +56,20 @@ button[appListRow]:disabled, a[appListRow][aria-disabled='true'] { cursor: defau
 [appListRow] .v.add { color: var(--list-link, var(--color-primary-700)); font-weight: 600; font-size: 14px; }
 [appListRow] .v.alert { color: var(--list-danger, #B91C1C); font-weight: 600; font-size: 14px; }
 [appListRow] .chev { width: 8px; height: 14px; color: var(--color-fg-faint); flex: none; }
+
+/*
+ * Visual novo: letra em dois tamanhos cheios e pesos um degrau mais leves. O texto longo quebra na
+ * coluna dele e o valor fica à direita: ele também pode quebrar, mas nunca passa de metade da linha.
+ */
+.ui-next [appListRow] .t { overflow-wrap: anywhere; }
+.ui-next [appListRow] .t b { font-size: 16px; line-height: 1.3; font-weight: var(--font-weight-semibold); white-space: normal; }
+.ui-next [appListRow] .t small { font-size: 14px; line-height: 1.35; margin-top: 2px; }
+.ui-next [appListRow] .v { flex: 0 1 auto; max-width: 50%; font-variant-numeric: tabular-nums; }
+.ui-next [appListRow] .v.add, .ui-next [appListRow] .v.alert { font-weight: var(--font-weight-semibold); }
+/* Título, situação e valor na mesma linha: se não couberem inteiros, o valor desce, à direita. */
+.ui-next [appListRow]:has(> app-status-chip):has(> .v) { flex-wrap: wrap; row-gap: 2px; }
+.ui-next [appListRow]:has(> .v) > app-status-chip ~ .v { margin-left: auto; }
+.ui-next [appListRow]:has(> app-status-chip):has(> .v) > .t { flex-basis: min-content; overflow-wrap: break-word; }
 
 [appListRow].list-row-danger .t b { color: var(--list-danger, #B91C1C); }
 [appListRow].list-row-locked .t b, [appListRow].list-row-locked .tile { opacity: 0.55; }

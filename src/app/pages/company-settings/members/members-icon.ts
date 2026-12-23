@@ -1,4 +1,8 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+
+import { Icon } from '../../../components/core/icon/icon';
+import { LEGACY_ICONS, nearestIconSize } from '../../../components/core/icon/legacy-icons';
+import { UiNext } from '../../../services/ui-next.service';
 
 export type MembersIconName =
   | 'kebab'
@@ -20,12 +24,19 @@ export type MembersIconName =
   | 'link'
   | 'message';
 
-/** Stroke icons of the Members page (stroke 2, currentColor, always decorative). */
+/**
+ * Stroke icons of the Members page (stroke 2, currentColor, always decorative). In the new look it
+ * is `app-icon` under another name (see `legacy-icons.ts`).
+ */
 @Component({
   selector: 'app-members-icon',
+  imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'inline-flex shrink-0', 'aria-hidden': 'true' },
   template: `
+    @if (ui.on()) {
+      <app-icon [name]="names[name()]" [size]="snap(size())" />
+    } @else {
     <svg xmlns="http://www.w3.org/2000/svg" [attr.width]="size()" [attr.height]="size()"
       viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -87,9 +98,14 @@ export type MembersIconName =
         }
       }
     </svg>
+    }
   `,
 })
 export class MembersIcon {
+  protected readonly ui = inject(UiNext);
+  protected readonly names = LEGACY_ICONS.members;
+  protected readonly snap = nearestIconSize;
+
   readonly name = input.required<MembersIconName>();
   readonly size = input(20);
 }

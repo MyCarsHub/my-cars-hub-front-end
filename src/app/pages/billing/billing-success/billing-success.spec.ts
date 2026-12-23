@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { signal } from '@angular/core';
-import { NEVER, of, throwError } from 'rxjs';
+import { EMPTY, NEVER, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BillingSuccess } from './billing-success';
@@ -156,6 +156,21 @@ describe('BillingSuccess', () => {
 
       expect(billing.loadSubscription).not.toHaveBeenCalled();
       expect(c.state()).toBe('unknown');
+      c.ngOnDestroy();
+    });
+
+    it('the session changed during the switch: leaves the wait, and never polls either', () => {
+      store['selectedCompanyId'] = 'co-old';
+      queryParams = { plan: 'PRO_MONTHLY_STRIPE', company: 'co-new' };
+      selection.refreshCompaniesFromMe.mockReturnValue(EMPTY);
+      subscriptionSignal.set(sub({ status: 'ACTIVE', planCode: 'PRO_MONTHLY_STRIPE' }));
+
+      const c = build();
+      c.ngOnInit();
+
+      expect(c.state()).toBe('unknown');
+      expect(billing.loadSubscription).not.toHaveBeenCalled();
+      expect(layout.enterCreatedCompany).not.toHaveBeenCalled();
       c.ngOnDestroy();
     });
 

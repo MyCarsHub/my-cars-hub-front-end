@@ -50,7 +50,7 @@
       <div class="rounded-2xl bg-surface border border-edge p-4 flex flex-col gap-1 min-w-0 lg:col-span-1" [class.col-span-2]="!!vehicleId()" data-kpi="biggest">
         <span class="text-xs uppercase tracking-wide text-fg-muted">Maior categoria</span>
         @if (summary().biggest; as b) {
-          <span class="text-lg font-bold text-fg leading-tight break-words">{{ b.label }}</span>
+          <span class="text-lg font-bold text-fg leading-tight break-words">@for (piece of biggestPieces(); track $index) {{{ piece }}<wbr />}</span>
           <span class="text-xs text-fg-muted">{{ money(b.cents) }} em {{ b.count }} {{ b.count === 1 ? 'lançamento' : 'lançamentos' }}</span>
         } @else {
           <span class="text-lg font-bold text-fg leading-tight">Sem lançamentos</span>
@@ -83,6 +83,7 @@
           </p>
         </div>
         <a
+          appDockCreate
           routerLink="/gastos/novo"
           class="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-11 bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold px-4 rounded-xl transition-colors"
           data-new-expense
@@ -108,9 +109,9 @@
 
       @if (loading() && items().length === 0) {
         <div class="space-y-2" aria-busy="true">
-          <div class="h-16 rounded-xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
-          <div class="h-16 rounded-xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
-          <div class="h-16 rounded-xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
+          <div class="h-16 rounded-xl bg-placeholder-fill animate-pulse"></div>
+          <div class="h-16 rounded-xl bg-placeholder-fill animate-pulse"></div>
+          <div class="h-16 rounded-xl bg-placeholder-fill animate-pulse"></div>
         </div>
       }
 
@@ -218,7 +219,7 @@
                   </div>
                   <div class="min-w-0">
                     <span class="lg:hidden block text-[10px] uppercase tracking-wider text-fg-faint">Categoria</span>
-                    <span class="inline-flex items-center h-[26px] px-2.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap bg-surface-sunken dark:bg-surface-strong text-fg-muted" data-expense-category>{{ e.categoryLabel }}</span>
+                    <span class="inline-flex items-center h-[26px] px-2.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap bg-chip-neutral text-fg-muted" data-expense-category>{{ e.categoryLabel }}</span>
                   </div>
                   <div class="min-w-0">
                     <span class="lg:hidden block text-[10px] uppercase tracking-wider text-fg-faint">Data</span>

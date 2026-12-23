@@ -21,7 +21,7 @@ import { lastCheckRow, monthName, spendRow } from './fine-lookup-usage-copy';
         <b class="text-[15px] font-semibold text-fg tabular-nums">{{ spend().value }}</b>
       </div>
       <div
-        class="h-1.5 rounded-full bg-surface-sunken overflow-hidden"
+        class="h-1.5 rounded-full bg-surface-sunken next:bg-placeholder-fill overflow-hidden"
         role="meter"
         aria-valuemin="0"
         [attr.aria-valuemax]="usage().manualCapCents"

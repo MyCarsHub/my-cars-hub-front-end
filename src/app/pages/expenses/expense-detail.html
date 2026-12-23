@@ -1,12 +1,24 @@
 <app-default-page-layout [title]="expense()?.description ?? 'Detalhes do gasto'">
   <a
     pageBack
+    appDockBack="Gastos"
     routerLink="/gastos"
     class="inline-flex items-center gap-1.5 min-h-11 text-[13px] text-fg-muted hover:text-fg"
   >
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6l6 6" /></svg>
     Gastos
   </a>
+  @if (!loading() && !error() && expense(); as e) {
+    <app-detail-actions
+      pageActions
+      menu
+      label="Ações do gasto"
+      [heading]="e.description"
+      [subtitle]="(e.vehicleId ? 'Gasto do veículo' : 'Gasto da locadora') + ', ' + date(e.expenseDate)"
+      [editRouterLink]="['/gastos', e.id, 'editar']"
+      (delete)="askDelete()"
+    />
+  }
 
   @if (loading()) {
     <div class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm">
@@ -22,7 +34,7 @@
   } @else if (expense(); as e) {
     <div class="space-y-4 sm:space-y-6">
       <!-- Editar e Excluir: no topo no computador, no fim da página no celular. -->
-      <div class="hidden lg:flex justify-end gap-3" data-actions-top>
+      <div class="hidden lg:flex next:hidden justify-end gap-3" data-actions-top>
         <app-detail-actions [editRouterLink]="['/gastos', e.id, 'editar']" (delete)="askDelete()" />
       </div>
 
@@ -107,7 +119,7 @@
         </section>
       </div>
 
-      <div class="lg:hidden w-full" data-actions-bottom>
+      <div class="lg:hidden next:hidden w-full" data-actions-bottom>
         <app-detail-actions [editRouterLink]="['/gastos', e.id, 'editar']" (delete)="askDelete()" />
       </div>
     </div>

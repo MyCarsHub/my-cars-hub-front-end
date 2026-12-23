@@ -13,6 +13,9 @@ import { DefaultPageLayout } from '../../components/layout/default-page-layout/d
 import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { DetailActions } from '../../components/core/detail-actions/detail-actions';
+import { Icon } from '../../components/core/icon/icon';
+import { DataListMenuItem } from '../../components/lists/data-list/data-list-menu-item';
+import { vehicleLine } from '../../utils/display-format';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import {
   VehicleSummary,
@@ -48,6 +51,8 @@ type PendingAction = 'cancel' | 'delete';
     PageCard,
     ConfirmDialog,
     DetailActions,
+    DataListMenuItem,
+    Icon,
     AlertBanner,
     VehicleSummaryChip,
     InsurancePolicyDocumentCard,
@@ -103,13 +108,16 @@ export class InsuranceDetail implements OnInit {
     };
   });
 
+  /** O carro, embaixo do título do menu de ações. */
+  protected readonly vehicleLine = computed(() => vehicleLine(this.chipVehicle()));
+
   protected readonly statusBadge = computed<{ label: string; chip: string }>(() => {
     const i = this.insurance();
-    if (!i) return { label: '—', chip: 'bg-surface-sunken dark:bg-surface-strong text-fg-soft' };
+    if (!i) return { label: '—', chip: 'bg-chip-neutral text-fg-soft' };
     const meta = INSURANCE_STATUS_META[i.status];
     return meta
       ? { label: meta.label, chip: meta.chip }
-      : { label: i.status, chip: 'bg-surface-sunken dark:bg-surface-strong text-fg-soft' };
+      : { label: i.status, chip: 'bg-chip-neutral text-fg-soft' };
   });
 
   /** Badge de vencimento derivado de `daysToExpiry` (calculado no backend). */

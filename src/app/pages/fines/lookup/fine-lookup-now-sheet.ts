@@ -98,7 +98,7 @@ const BTN_CONFIRM = `${BTN} bg-emerald-700 hover:bg-emerald-800 text-white`;
                   <span>Buscar agora em {{ b.month }}</span>
                   <b class="font-semibold text-fg tabular-nums whitespace-nowrap" data-now-spent>{{ b.spentOf }}</b>
                 </div>
-                <div class="h-2 rounded-full bg-surface-sunken overflow-hidden" aria-hidden="true">
+                <div class="h-2 rounded-full bg-surface-sunken next:bg-placeholder-fill overflow-hidden" aria-hidden="true">
                   <i class="block h-full rounded-full bg-primary-500" [style.width.%]="b.percent"></i>
                 </div>
               </div>

@@ -3,22 +3,33 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
   OnDestroy,
   OnInit,
   afterNextRender,
+  booleanAttribute,
   computed,
   inject,
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
-/** Duração da saída; a entrada é 320ms (mola) no celular e 200ms no desktop. */
-export const BOTTOM_SHEET_LEAVE_MS = 200;
+import { UiNext } from '../../../services/ui-next.service';
+import { focusableIn, trapTab } from '../overlay/focus-trap';
+import { LiveSheet } from './live-sheet';
+import { TOP_RANK, stayAbove } from './top-layer';
+import { SHEET_EDGE, SHEET_NEXT, SHEET_TODAY, SheetShape, SheetSize } from './sheet-look';
+import { SheetStack } from './sheet-stack.service';
+import {
+  BOTTOM_SHEET_LEAVE_MS,
+  BOTTOM_SHEET_REDUCED_FADE_MS,
+  SHEET_TODAY_MOTION,
+} from './sheet-today-motion';
 
-/** Variante `bare` com "reduzir movimento": entra e sai com este fade, sem mola. */
-export const BOTTOM_SHEET_REDUCED_FADE_MS = 160;
+export { BOTTOM_SHEET_LEAVE_MS, BOTTOM_SHEET_REDUCED_FADE_MS };
 
 let nextId = 0;
 
@@ -26,7 +37,7 @@ let nextId = 0;
  * Folha inferior no celular, diálogo centralizado no desktop (≥1024px).
  *
  * Reutilizável: o conteúdo entra por projeção; o rodapé de ações, pelo slot
- * `[sheetFooter]`. Quem usa controla a existência com `@if` e recebe `closed`
+ * `[sheetFooter]`; uma foto ao lado do título, pelo `[sheetLead]`. Quem usa controla a existência com `@if` e recebe `closed`
  * DEPOIS da animação de saída — então basta trocar o sinal no handler.
  *
  * Movimento (só transform/opacity, GPU):
@@ -37,6 +48,9 @@ let nextId = 0;
  *
  * Teclado: Esc fecha; Tab fica preso dentro da folha; o foco vai para o primeiro
  * campo/botão ao abrir e volta para quem abriu ao fechar.
+ *
+ * No visual novo é o motor de TODOS os popups (confirmar, detalhe, marcar como paga, resultado):
+ * `LiveSheet` liga a mola e o dedo (`SheetMotion`), a pilha (`SheetStack`) e o teclado.
  */
 @Component({
   selector: 'app-bottom-sheet',
@@ -44,83 +58,49 @@ let nextId = 0;
   host: {
     '(document:keydown.escape)': 'onEscape($event)',
   },
-  styles: `
-    :host { display: contents; }
-    /* quietScroll: o corpo rola sem barra visível (o conteúdo continua rolável). */
-    .quiet { scrollbar-width: none; }
-    .quiet::-webkit-scrollbar { display: none; }
-    .backdrop { animation: bs-fade-in 220ms ease-out both; }
-    .panel { animation: bs-rise 320ms cubic-bezier(0.32, 0.72, 0, 1) both; will-change: transform; }
-    .leaving .backdrop { animation: bs-fade-out ${BOTTOM_SHEET_LEAVE_MS}ms ease-in both; }
-    .leaving .panel { animation: bs-sink ${BOTTOM_SHEET_LEAVE_MS}ms cubic-bezier(0.4, 0, 1, 1) both; }
-    @media (min-width: 1024px) {
-      .panel { animation: bs-pop 200ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
-      .leaving .panel { animation: bs-unpop 160ms ease-in both; }
-    }
-    @keyframes bs-fade-in { from { opacity: 0; } to { opacity: 1; } }
-    @keyframes bs-fade-out { from { opacity: 1; } to { opacity: 0; } }
-    @keyframes bs-rise { from { transform: translate3d(0, 100%, 0); } to { transform: translate3d(0, 0, 0); } }
-    @keyframes bs-sink { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, 100%, 0); } }
-    @keyframes bs-pop { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
-    @keyframes bs-unpop { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.97); } }
-    /* bare (novidade v2): mola mais longa no celular; no desktop, escala 0,96→1 com um leve quique. */
-    .panel.bare { animation: bs-rise 520ms cubic-bezier(0.32, 0.72, 0, 1) both; }
-    /* Saída igual à folha padrão (as regras de entrada acima teriam vencido a de saída). */
-    .leaving .panel.bare { animation: bs-sink ${BOTTOM_SHEET_LEAVE_MS}ms cubic-bezier(0.4, 0, 1, 1) both; }
-    @media (min-width: 1024px) {
-      .panel.bare { animation: bs-pop-spring 440ms cubic-bezier(0.34, 1.32, 0.64, 1) both; }
-      .leaving .panel.bare { animation: bs-unpop 160ms ease-in both; }
-    }
-    @keyframes bs-pop-spring { from { opacity: 0; transform: translateY(14px) scale(0.96); } to { opacity: 1; transform: none; } }
-    @media (prefers-reduced-motion: reduce) {
-      .backdrop, .panel, .leaving .backdrop, .leaving .panel { animation: none !important; }
-      .leaving:not(.is-bare) { opacity: 0; }
-      /* bare: entra e sai só com um fade curto, sem mola. */
-      .panel.bare { animation: bs-fade-in ${BOTTOM_SHEET_REDUCED_FADE_MS}ms linear both !important; }
-      .is-bare.leaving .backdrop, .is-bare.leaving .panel.bare {
-        animation: bs-fade-out ${BOTTOM_SHEET_REDUCED_FADE_MS}ms linear both !important;
-      }
-    }
-  `,
+  styles: SHEET_TODAY_MOTION,
   template: `
-    <div [class.leaving]="leaving()" [class.is-bare]="bare()" data-testid="bottom-sheet">
-      <div
-        class="backdrop fixed inset-0 z-[110] bg-black/45 backdrop-blur-sm"
-        (click)="requestClose()"
-        aria-hidden="true"
-      ></div>
-      <div class="fixed inset-0 z-[120] flex items-end lg:items-center justify-center lg:p-6 pointer-events-none">
+    <div
+      #layer
+      [class]="look().layer"
+      [class.leaving]="leaving() && !next"
+      [class.is-bare]="bare()"
+      [attr.popover]="next ? 'manual' : null"
+      data-testid="bottom-sheet"
+    >
+      <div #veil [class]="look().veil" (click)="requestClose()" aria-hidden="true"></div>
+      <div [class]="look().stage">
         <section
           #panel
-          role="dialog"
+          [attr.role]="dialogRole()"
           aria-modal="true"
+          [attr.tabindex]="next ? -1 : null"
           [attr.aria-labelledby]="bare() ? (labelledBy() ?? titleId) : titleId"
-          class="panel relative overflow-hidden pointer-events-auto w-full shadow-2xl max-h-[92dvh] flex flex-col"
+          [attr.aria-describedby]="next && subtitle() && !bare() ? titleId + '-text' : null"
           [class]="panelClass()"
-          (keydown.tab)="trapTab($event)"
+          (keydown.tab)="onTab($event)"
         >
           @if (bare()) {
             <!-- O conteúdo desenha tudo (topo, título, X, ações); o h2 só existe se ninguém rotulou. -->
             @if (!labelledBy()) {
               <h2 [id]="titleId" class="sr-only">{{ title() }}</h2>
             }
-            <div #body class="overflow-y-auto overscroll-contain grow" (scroll)="measure()"><ng-content select="[sheetBare]" /></div>
+            <div #body [class]="look().bareBody" (scroll)="measure()"><ng-content select="[sheetBare]" /></div>
           } @else {
-          <header class="px-5 pt-3 lg:pt-6 lg:px-6 shrink-0">
-            <div class="mx-auto mb-3 h-1.5 w-10 rounded-full bg-surface-strong lg:hidden" aria-hidden="true"></div>
+          <header [class]="look().header" [attr.data-sheet-handle]="next ? '' : null">
+            <div [class]="look().grabber" aria-hidden="true"></div>
             <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
-                <h2 [id]="titleId" class="text-lg font-semibold text-fg break-words" [class.sr-only]="hideTitle()">{{ title() }}</h2>
+              <ng-content select="[sheetLead]" />
+              <div class="min-w-0" [class.grow]="next">
+                <h2 [id]="titleId" [class]="look().title" [class.sr-only]="hideTitle()">{{ title() }}</h2>
                 @if (subtitle()) {
-                  <p class="mt-0.5 text-sm text-fg-subtle break-words">{{ subtitle() }}</p>
+                  <p [id]="next ? titleId + '-text' : null" [class]="look().subtitle">{{ subtitle() }}</p>
                 }
               </div>
               @if (closable()) {
                 <button
                   type="button"
-                  class="press -mr-2 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full
-                         text-fg-subtle hover:bg-canvas hover:text-fg
-                         focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                  [class]="look().close"
                   aria-label="Fechar"
                   data-testid="bottom-sheet-close"
                   (click)="requestClose()"
@@ -134,7 +114,7 @@ let nextId = 0;
           </header>
           <div
             #body
-            class="px-5 lg:px-6 py-4 overflow-y-auto overscroll-contain grow"
+            [class]="look().body"
             [class.quiet]="quietScroll()"
             [style.mask-image]="fade() ? 'linear-gradient(to bottom, #000 calc(100% - 32px), transparent)' : null"
             [style.-webkit-mask-image]="fade() ? 'linear-gradient(to bottom, #000 calc(100% - 32px), transparent)' : null"
@@ -142,7 +122,7 @@ let nextId = 0;
           >
             <ng-content />
           </div>
-          <footer class="px-5 lg:px-6 pb-5 lg:pb-6 shrink-0 empty:hidden">
+          <footer [class]="look().footer">
             <ng-content select="[sheetFooter]" />
           </footer>
           }
@@ -159,8 +139,9 @@ export class BottomSheet implements OnInit, OnDestroy {
   /**
    * `xl`: a grade de planos com cinco colunas (Assinatura → Mudar de plano).
    * `wide`: 820px no desktop — o Pix da assinatura (QR à esquerda, passos à direita).
+   * `sm`: o confirmar, estreito (só no visual novo; no de hoje é `md`).
    */
-  readonly size = input<'md' | 'lg' | 'wide' | 'xl'>('md');
+  readonly size = input<SheetSize>('md');
   /** Bloqueia Esc/fundo enquanto uma ação está em voo. */
   readonly busy = input(false);
   /**
@@ -177,30 +158,58 @@ export class BottomSheet implements OnInit, OnDestroy {
   readonly variant = input<'default' | 'bare'>('default');
   /** Id do título que o conteúdo desenha (só `bare`). */
   readonly labelledBy = input<string | null>(null);
+  /** `alertdialog`: interrompe e espera uma resposta (o confirmar). */
+  readonly dialogRole = input<'dialog' | 'alertdialog'>('dialog');
+  /** Só no visual novo: no de hoje toda forma é a folha. */
+  readonly shape = input<SheetShape>('sheet');
+  /**
+   * Quem usa pode recusar o fechamento. Se a folha ainda existir depois de `closed`, ela volta, em
+   * vez de ficar invisível e por cima da página. Só no visual novo.
+   */
+  readonly comesBack = input(false, { transform: booleanAttribute });
+  /** O bloqueio de acesso: nada que abra depois fica por cima dele, só o aviso. Só no visual novo. */
+  readonly pinned = input(false, { transform: booleanAttribute });
+  /** Encostada nas bordas de baixo, larga e quase da altura da tela (o Menu). Só no visual novo. */
+  readonly edge = input(false, { transform: booleanAttribute });
   protected readonly bare = computed(() => this.variant() === 'bare');
   protected readonly panelClass = computed(() => {
-    if (this.bare()) {
-      return 'bare rounded-t-[28px] lg:rounded-[28px] lg:max-w-[480px] bg-surface pb-[env(safe-area-inset-bottom)] lg:pb-0';
-    }
-    const width =
-      this.size() === 'xl' ? 'lg:max-w-[1220px]' : this.size() === 'wide' ? 'lg:max-w-[820px]' : this.size() === 'lg' ? 'lg:max-w-2xl' : 'lg:max-w-md';
-    return `bg-surface border border-edge-soft rounded-t-3xl lg:rounded-2xl pb-[env(safe-area-inset-bottom)] lg:pb-0 ${width}`;
+    const { panel, bare, framed, width } = this.look();
+    return this.bare() ? `${panel} ${bare}` : `${panel} ${framed} ${width[this.size()]}`;
   });
   readonly closed = output<void>();
 
   protected readonly titleId = `bottom-sheet-title-${++nextId}`;
   protected readonly leaving = signal(false);
+  private readonly layer = viewChild.required<ElementRef<HTMLElement>>('layer');
+  private readonly veil = viewChild.required<ElementRef<HTMLElement>>('veil');
   private readonly panel = viewChild.required<ElementRef<HTMLElement>>('panel');
   private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
   /** Há mais conteúdo abaixo da dobra (só mede com `quietScroll`). */
   protected readonly fade = signal(false);
   private readonly doc = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly stack = inject(SheetStack);
+  /** Vale para a vida toda desta folha: a chave não troca o visual de um popup aberto. */
+  protected readonly next = untracked(inject(UiNext).on);
+  protected readonly look = computed(() => {
+    if (!this.next) return SHEET_TODAY;
+    return this.edge() ? SHEET_EDGE : SHEET_NEXT[this.shape()];
+  });
   private opener: HTMLElement | null = null;
   private leaveTimer: ReturnType<typeof setTimeout> | null = null;
   private observer: ResizeObserver | null = null;
+  /** Só no visual novo. */
+  private live: LiveSheet | null = null;
+  private unpin: (() => void) | null = null;
 
   constructor() {
     afterNextRender(() => {
+      if (this.next) this.live = this.rise();
+      if (this.live?.pinned) {
+        const layer = this.live.layer;
+        this.unpin = stayAbove(this.doc, TOP_RANK.paywall, () => layer);
+      }
       this.focusFirst();
       this.measure();
       const view = this.doc.defaultView;
@@ -233,6 +242,11 @@ export class BottomSheet implements OnInit, OnDestroy {
     // disso dispara NG0953 (quem usa navegou ou destruiu a folha no meio da animação).
     if (this.leaveTimer !== null) clearTimeout(this.leaveTimer);
     this.observer?.disconnect();
+    this.unpin?.();
+    if (this.next) {
+      this.live?.destroy();
+      return;
+    }
     // Devolve o foco a quem abriu, se ele ainda estiver na página.
     if (this.opener && this.doc.contains(this.opener)) this.opener.focus();
   }
@@ -242,8 +256,16 @@ export class BottomSheet implements OnInit, OnDestroy {
    * folha no MESMO tique em que a ação terminou (o input ainda não atualizou).
    */
   requestClose(force = false): void {
+    this.close(force);
+  }
+
+  private close(force: boolean, velocity?: number): void {
     if ((this.busy() && !force) || this.leaving()) return;
     this.leaving.set(true);
+    if (this.live) {
+      this.live.leave(() => this.left(), velocity);
+      return;
+    }
     const reduced = this.doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     const reducedDelay = this.bare() ? BOTTOM_SHEET_REDUCED_FADE_MS : 0;
     this.leaveTimer = setTimeout(() => {
@@ -252,40 +274,62 @@ export class BottomSheet implements OnInit, OnDestroy {
     }, reduced ? reducedDelay : BOTTOM_SHEET_LEAVE_MS);
   }
 
+  private rise(): LiveSheet {
+    return new LiveSheet(
+      {
+        host: this.host,
+        layer: this.layer().nativeElement,
+        veil: this.veil().nativeElement,
+        panel: this.panel().nativeElement,
+        body: this.body().nativeElement,
+        alert: this.shape() === 'alert',
+        pinned: this.pinned(),
+        busy: () => this.busy(),
+        close: (velocity) => this.close(false, velocity),
+      },
+      this.stack,
+    );
+  }
+
+  private left(): void {
+    if (this.comesBack()) this.live?.returnFocus();
+    this.closed.emit();
+    if (!this.comesBack()) return;
+    // Só roda se a folha sobreviver a esta renderização: ninguém a fechou de verdade.
+    afterNextRender(
+      () => {
+        this.leaving.set(false);
+        this.live?.comeBack();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** No visual novo o Esc e o Tab são da pilha: só o popup de cima responde. */
   protected onEscape(event: Event): void {
+    if (this.next) return;
     event.preventDefault();
     this.requestClose();
   }
 
-  protected trapTab(event: Event): void {
-    const focusables = this.focusables();
-    if (focusables.length === 0) return;
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
-    const shift = (event as KeyboardEvent).shiftKey;
-    if (shift && this.doc.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!shift && this.doc.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
+  protected onTab(event: Event): void {
+    if (this.next) return;
+    trapTab(event as KeyboardEvent, this.panel().nativeElement, this.controls());
   }
 
   private focusFirst(): void {
-    const all = this.focusables();
+    const all = this.controls();
     // O botão Fechar é o primeiro no DOM; prefere o primeiro controle do conteúdo.
     // `data-autofocus` marca o controle principal quando o conteúdo prefere outro.
     const target =
       all.find((el) => el.hasAttribute('data-autofocus')) ??
       all.find((el) => el.dataset['testid'] !== 'bottom-sheet-close') ??
-      all[0];
-    target?.focus({ preventScroll: true });
+      all[0] ??
+      this.panel().nativeElement;
+    target.focus({ preventScroll: true });
   }
 
-  private focusables(): HTMLElement[] {
-    const selector =
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-    return Array.from(this.panel().nativeElement.querySelectorAll<HTMLElement>(selector));
+  private controls(): HTMLElement[] {
+    return this.live?.controls() ?? focusableIn(this.panel().nativeElement);
   }
 }

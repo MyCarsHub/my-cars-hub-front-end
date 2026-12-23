@@ -383,6 +383,8 @@ export interface RentalListItemDto {
   vehiclePlate?: string | null;
   vehicleBrand?: string | null;
   vehicleModel?: string | null;
+  /** FEAT-0774: a cor do cadastro, texto livre. Sem ela o desenho do carro sai branco. */
+  vehicleColor?: string | null;
   driverName?: string | null;
 }
 

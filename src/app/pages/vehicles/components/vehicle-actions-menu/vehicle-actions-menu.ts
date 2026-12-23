@@ -15,6 +15,7 @@ import { RouterLink } from '@angular/router';
 import { BottomSheet } from '../../../../components/core/bottom-sheet/bottom-sheet';
 import { formatBrl } from '../../../../pipes/brl.pipe';
 import { FineLookupService } from '../../../../services/fine-lookup.service';
+import { UiNext } from '../../../../services/ui-next.service';
 import { ActionsMenu } from '../../../../components/core/actions-menu/actions-menu';
 import { VehicleStatus } from '../../../../types/vehicle.types';
 
@@ -60,8 +61,9 @@ const ITEM =
     '(focusin)': 'loadPrice()',
   },
   template: `
-    @if (variant() === 'sheet') {
-      <!-- Celular (VdCel): o menu abre como folha de baixo. -->
+    @if (variant() === 'sheet' && !next()) {
+      <!-- Celular (VdCel): o menu abre como folha de baixo. No visual novo, o próprio
+           app-actions-menu faz isso. -->
       <button
         type="button"
         aria-label="Ações do veículo"
@@ -90,7 +92,14 @@ const ITEM =
         </app-bottom-sheet>
       }
     } @else {
-      <app-actions-menu label="Ações do veículo" [menuWidth]="288" [pop]="true">
+      <app-actions-menu
+        label="Ações do veículo"
+        [page]="variant() === 'sheet'"
+        [heading]="heading()"
+        [subtitle]="subtitle()"
+        [menuWidth]="288"
+        [pop]="true"
+      >
         <ng-container [ngTemplateOutlet]="items" />
       </app-actions-menu>
     }
@@ -227,6 +236,9 @@ export class VehicleActionsMenu {
   readonly vehicleId = input.required<string>();
   readonly status = input.required<VehicleStatus>();
   readonly sold = input(false);
+  /** O carro, no topo da folha do visual novo. */
+  readonly heading = input<string | null>(null);
+  readonly subtitle = input<string | null>(null);
   /** Motivo único do veículo vendido; nulo fora dele. */
   readonly lockReason = input<string | null>(null);
   /** O carro tem foto para trocar (anexo ou vistoria). Sem foto, o herói mostra o upload. */
@@ -244,6 +256,7 @@ export class VehicleActionsMenu {
   readonly checkInventory = output<void>();
   readonly delete = output<void>();
 
+  protected readonly next = inject(UiNext).on;
   protected readonly item = ITEM;
   protected readonly sheetOpen = signal(false);
 

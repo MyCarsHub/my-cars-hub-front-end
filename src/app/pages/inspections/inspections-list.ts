@@ -450,7 +450,7 @@ export class InspectionsList implements OnInit {
   }
 
   protected chipClass(status: InspectionStatus): string {
-    return INSPECTION_STATUS_META[status]?.chip ?? 'bg-surface-sunken text-fg-soft';
+    return INSPECTION_STATUS_META[status]?.chip ?? 'bg-surface-sunken next:bg-chip-neutral text-fg-soft';
   }
 
   protected statusLabel(status: InspectionStatus): string {

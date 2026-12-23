@@ -2,6 +2,7 @@ import { SIDEBAR_WIDTH_COLLAPSED, SIDEBAR_WIDTH_EXPANDED } from '../../sidebar/s
 import { computed, Injectable, signal, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { SessionService } from '../../../services/session.service';
+import { SessionResetRegistry } from '../../../services/session-reset.registry';
 import { TenantCachesService } from '../../../services/tenant-caches.service';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { CompanySelectionService } from '../../../services/company-selection.service';
@@ -11,7 +12,7 @@ import { companyRoleLabel } from '../../../utils/role-labels';
 import { sortByRolePriority } from '../../../services/company-role-priority';
 import { homeRouteForRole } from '../../../utils/home-route';
 import { IMPERSONATION_STATE_KEY } from '../../../services/impersonation.context';
-import { markFeaturesChanged } from '../../../services/features-session';
+import { featuresKeptOnCompanySwitch, markFeaturesChanged } from '../../../services/features-session';
 
 export interface Tenant {
   id: string;
@@ -212,6 +213,12 @@ export class LayoutStore {
     if (opening && !this.isImpersonating()) this.membershipsService.load(true);
   }
 
+  constructor() {
+    // Quem sai e entra de novo no meio de uma troca: a resposta dela não chega mais aqui, e sem isto
+    // o seletor ficaria travado na sessão nova.
+    inject(SessionResetRegistry).register(() => this._switchingTenantId.set(null));
+  }
+
   /** Lists the memberships once per session; the shell calls this on start. */
   ensureMembershipsLoaded(): void {
     if (this.isImpersonating()) return;
@@ -240,6 +247,7 @@ export class LayoutStore {
     if (this._switchingTenantId() !== null) return;
 
     this._switchingTenantId.set(tenant.id);
+    const clears = this.sessionService.clears;
 
     // O backend resolve o tenant pelo claim `companyId` do TOKEN. Gravar a escolha no
     // armazenamento e navegar, sem pedir um token novo, mantinha TODAS as chamadas
@@ -257,10 +265,13 @@ export class LayoutStore {
         this.refreshTenantsFromServer();
       },
       error: (err: unknown) => {
-        this._switchingTenantId.set(null);
         // Reivindica o erro para o toast específico daqui não competir com a rede de
         // segurança genérica do `ApiErrorService`.
         this.apiErrors.claim(err);
+        // Saiu do app no meio da troca: não há mais empresa de onde continuar nem a quem avisar.
+        // A trava também não é mais desta troca: quem limpou a sessão já a soltou.
+        if (this.sessionService.clears !== clears) return;
+        this._switchingTenantId.set(null);
         const atual = this.selectedTenant().name;
         this.notifications.error(
           `Não foi possível trocar para ${tenant.name}. Você continua em ${atual}.`,
@@ -298,7 +309,11 @@ export class LayoutStore {
       // antes de as telas da nova montarem: nada liberado até o `/auth/me` da troca
       // (`refreshTenantsFromServer`) regravar a lista certa, e aí as telas reagem. Sem isto
       // uma chave da empresa A valia na B (GETs recusados) e a da B só chegava num reload.
-      this.sessionService.setItem('features', '[]');
+      // Só fica o que é da PESSOA (o visual novo): sem isso a tela piscava no visual antigo.
+      this.sessionService.setItem(
+        'features',
+        featuresKeptOnCompanySwitch(this.sessionService.getItem('features')),
+      );
       markFeaturesChanged();
     }
 
@@ -371,6 +386,7 @@ export class LayoutStore {
   resumeOnboarding(entry: SwitcherEntry): void {
     if (this.isImpersonating() || this._switchingTenantId() !== null) return;
     this._switchingTenantId.set(entry.id);
+    const clears = this.sessionService.clears;
     this.companySelection.selectDetailed(entry.id).subscribe({
       next: (outcome) => {
         this._switchingTenantId.set(null);
@@ -383,8 +399,9 @@ export class LayoutStore {
         this.commitTenant({ id: entry.id, name: entry.name, role: entry.role, initial: entry.initial });
       },
       error: (err: unknown) => {
-        this._switchingTenantId.set(null);
         this.apiErrors.claim(err);
+        if (this.sessionService.clears !== clears) return;
+        this._switchingTenantId.set(null);
         this.notifications.error(
           `Não foi possível abrir o cadastro de ${entry.name}. Tente novamente.`,
         );

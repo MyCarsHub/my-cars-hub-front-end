@@ -118,7 +118,7 @@ interface LegendItem {
               data-stack-column
               class="flex-1 min-w-0 flex flex-col items-center gap-1.5 rounded-lg transition-colors duration-150"
               role="group"
-              [class.bg-surface-sunken]="i === active()"
+              [class.bg-surface-sunken]="i === active()" [class.next:bg-placeholder-fill]="i === active()"
               [attr.aria-label]="row.label + ': ' + row.totalText + (row.summary ? ' (' + row.summary + ')' : '')"
             >
               <!-- sm:pt-4 keeps room above the tallest column for its total -->
@@ -189,7 +189,7 @@ interface LegendItem {
           @if (row.hint) {
             <p class="text-[10px] text-fg-subtle mb-1 truncate">{{ row.hint }}</p>
           }
-          <div class="flex h-2.5 gap-0.5 rounded-full bg-surface-sunken dark:bg-placeholder-fill overflow-hidden" aria-hidden="true">
+          <div class="flex h-2.5 gap-0.5 rounded-full bg-placeholder-fill overflow-hidden" aria-hidden="true">
             @for (seg of row.segments; track seg.key) {
               <div
                 data-segment

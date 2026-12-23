@@ -3,11 +3,20 @@ import {
   Component,
   ElementRef,
   computed,
+  inject,
   input,
   output,
   viewChildren,
 } from '@angular/core';
-import { RovingFocusTracker, resolveRovingKey } from '../roving-focus/roving-focus';
+import { UiNext } from '../../services/ui-next.service';
+import {
+  CHOICE_FILL_OVER,
+  CHOICE_GROUP,
+  CHOICE_SCROLL,
+  SelectionMarker,
+  choiceOption,
+} from '../core/selection-marker/selection-marker';
+import { RovingChoice } from '../roving-focus/roving-focus';
 
 /**
  * Uma opção do toggle. Além do `label`, cada opção carrega o SEU acento visual
@@ -62,6 +71,14 @@ const BADGE_ACTIVE = 'bg-black/25';
 const BADGE_INACTIVE = 'bg-success-800';
 
 /**
+ * Visual novo: o canto vence o que o CSS de três telas dá ao trilho, e o fundo é o dos outros
+ * seletores, porque o `bg-surface-sunken` das telas some no cartão escuro.
+ */
+const NEXT_CONTAINER = `${CHOICE_GROUP} max-w-full rounded-full! ${CHOICE_FILL_OVER} ${CHOICE_SCROLL}`;
+/** Um verde só nos dois estados: o par da escolha (branco ou preto) não deixa um fundo translúcido. */
+const NEXT_BADGE = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-success-800 text-white';
+
+/**
  * Toggle segmentado de seleção única — o seletor de ciclo de cobrança
  * (Mensal / Anual) de `/billing` e da landing.
  *
@@ -74,28 +91,36 @@ const BADGE_INACTIVE = 'bg-success-800';
  * Teclado: setas / Home / End movem SOMENTE o foco, Enter / Espaço confirmam —
  * a variante "selection does not follow focus" do APG, coerente com o
  * `FilterChipGroup`, porque confirmar aqui repreça a grade de planos inteira.
+ *
+ * No visual novo a escolhida tem a MESMA cara dos outros seletores: os acentos por opção
+ * (`activeBackground`, `activeShadow`, `activeClass`, `inactiveClass`, badge) deixam de valer.
+ * Ficam a moldura e a largura do trilho (`containerClass`) e a medida do texto (`textClass`).
  */
 @Component({
   selector: 'app-segmented-toggle',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'inline-block' },
+  host: { class: 'inline-block next:max-w-full' },
+  imports: [SelectionMarker],
   template: `
     <div
       role="radiogroup"
       [class]="containerClasses()"
       [attr.aria-label]="ariaLabel()"
       [attr.aria-labelledby]="ariaLabelledby()"
-      (keydown)="onKeydown($event)"
-      (focusin)="onFocusIn($event)"
-      (focusout)="onFocusOut($event)"
+      (keydown)="keyboard.onKeydown($event)"
+      (focusin)="keyboard.onFocusIn($event)"
+      (focusout)="keyboard.onFocusOut($event)"
     >
+      @if (next()) {
+        <span [appSelectionMarker]="value()" [among]="options()"></span>
+      }
       @for (option of options(); track option.value; let i = $index) {
         <button
           #segment
           type="button"
           role="radio"
           [attr.aria-checked]="option.value === value()"
-          [attr.tabindex]="i === rovingIndex() ? 0 : -1"
+          [attr.tabindex]="i === keyboard.index() ? 0 : -1"
           [class]="segmentClass(option)"
           [style.background]="segmentBackground(option)"
           [style.box-shadow]="segmentShadow(option)"
@@ -131,41 +156,42 @@ export class SegmentedToggle<T> {
 
   readonly selectionChange = output<T>();
 
+  protected readonly next = inject(UiNext).on;
   private readonly segments = viewChildren<ElementRef<HTMLButtonElement>>('segment');
-  private readonly focus = new RovingFocusTracker();
 
   protected readonly containerClasses = computed(
-    () => `${CONTAINER_BASE} ${this.containerClass()}`,
+    () => `${CONTAINER_BASE} ${this.containerClass()}${this.next() ? ` ${NEXT_CONTAINER}` : ''}`,
   );
 
-  /**
-   * Índice da opção marcada. Sem seleção válida cai na primeira — senão o grupo
-   * inteiro sairia da ordem de tabulação.
-   */
-  private readonly selectedIndex = computed(() => {
-    const index = this.options().findIndex((option) => option.value === this.value());
-    return index < 0 ? 0 : index;
+  protected readonly keyboard = new RovingChoice<T>({
+    options: this.options,
+    value: this.value,
+    items: this.segments,
+    choose: (value) => this.select(value),
   });
 
-  /** Com foco dentro segue o item focado; fora, volta pro marcado. */
-  protected readonly rovingIndex = computed(() => this.focus.index() ?? this.selectedIndex());
-
   protected segmentClass(option: SegmentedToggleOption<T>): string {
-    const state = option.value === this.value() ? this.activeClass() : this.inactiveClass();
+    const chosen = option.value === this.value();
+    if (this.next()) return `${choiceOption(chosen)} px-5 ${this.textClass()}`;
+    const state = chosen ? this.activeClass() : this.inactiveClass();
     return `${SEGMENT_BASE} ${this.textClass()} ${state}`;
   }
 
-  protected segmentBackground(option: SegmentedToggleOption<T>): string {
+  /** `null` no visual novo: quem pinta é o marcador. */
+  protected segmentBackground(option: SegmentedToggleOption<T>): string | null {
+    if (this.next()) return null;
     return option.value === this.value()
       ? (option.activeBackground ?? 'transparent')
       : 'transparent';
   }
 
-  protected segmentShadow(option: SegmentedToggleOption<T>): string {
+  protected segmentShadow(option: SegmentedToggleOption<T>): string | null {
+    if (this.next()) return null;
     return option.value === this.value() ? (option.activeShadow ?? 'none') : 'none';
   }
 
   protected badgeClass(option: SegmentedToggleOption<T>): string {
+    if (this.next()) return NEXT_BADGE;
     const state =
       option.value === this.value()
         ? (option.badgeActiveClass ?? BADGE_ACTIVE)
@@ -175,34 +201,5 @@ export class SegmentedToggle<T> {
 
   protected select(optionValue: T): void {
     this.selectionChange.emit(optionValue);
-  }
-
-  protected onFocusIn(event: FocusEvent): void {
-    this.focus.onFocusIn(event, this.segments());
-  }
-
-  protected onFocusOut(event: FocusEvent): void {
-    this.focus.onFocusOut(event, this.segments());
-  }
-
-  /**
-   * `preventDefault` no Enter/Espaço evita o clique nativo do `<button>` — sem
-   * isso a seleção sairia duplicada.
-   */
-  protected onKeydown(event: KeyboardEvent): void {
-    const options = this.options();
-    const current = this.rovingIndex();
-    const action = resolveRovingKey(event.key, current, options.length);
-    if (action === null) return;
-
-    event.preventDefault();
-
-    if (action.kind === 'confirm') {
-      this.select(options[current].value);
-      return;
-    }
-
-    this.focus.set(action.index);
-    this.segments()[action.index]?.nativeElement.focus();
   }
 }

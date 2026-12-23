@@ -181,6 +181,6 @@ export class LinkedFinesCard {
   }
 
   protected statusChip(f: FineListItem): string {
-    return FINE_STATUS_META[f.status]?.chip ?? 'bg-surface-sunken text-fg-muted';
+    return FINE_STATUS_META[f.status]?.chip ?? 'bg-surface-sunken next:bg-chip-neutral text-fg-muted';
   }
 }

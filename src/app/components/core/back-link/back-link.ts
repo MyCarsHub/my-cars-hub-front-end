@@ -1,5 +1,9 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+
+import { UiNext } from '../../../services/ui-next.service';
+import { Icon } from '../icon/icon';
+import { DockBack, DockStore } from '../dock/dock.store';
 
 /** Onde o link mora na página — é o que decide o respiro vertical. */
 export type BackLinkPlacement = 'top' | 'bottom' | 'none';
@@ -51,15 +55,21 @@ export type BackLinkPlacement = 'top' | 'bottom' | 'none';
 @Component({
   selector: 'app-back-link',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [DockBack, Icon, RouterLink],
   templateUrl: './back-link.html',
   host: {
     class: 'block',
+    // No celular (visual novo) o voltar mora na barra de baixo ou, sem ela, antes do título.
+    '[style.display]': "moved() ? 'none' : null",
     '[class.mb-2]': "placement() === 'top'",
+    '[class.next:mb-4]': "placement() === 'top'",
     '[class.mt-6]': "placement() === 'bottom'",
   },
 })
 export class BackLink {
+  protected readonly dock = inject(DockStore);
+  protected readonly next = inject(UiNext);
+
   /** Destino: string (`'/admin'`) ou array de segmentos (`['/veiculos', id]`). */
   readonly link = input.required<string | readonly unknown[]>();
 
@@ -67,4 +77,9 @@ export class BackLink {
   readonly label = input.required<string>();
 
   readonly placement = input<BackLinkPlacement>('bottom');
+
+  protected readonly moved = computed(
+    () =>
+      this.dock.head() === 'detail' || (this.dock.head() === 'form' && this.placement() === 'top'),
+  );
 }

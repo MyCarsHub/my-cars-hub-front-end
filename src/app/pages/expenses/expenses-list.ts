@@ -18,12 +18,14 @@ import {
   FilterChipGroup,
   FilterChipOption,
 } from '../../components/filter-chip-group/filter-chip-group';
+import { DockCreate } from '../../components/core/dock/dock.store';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { VehicleFilterChip } from '../../components/lists/vehicle-filter-chip/vehicle-filter-chip';
 import { VehicleQueryFilter } from '../../components/lists/vehicle-filter-chip/vehicle-query-filter';
 import { ApiErrorService } from '../../services/api-error.service';
 import { ExpensesService } from '../../services/expenses.service';
 import { NotificationService } from '../../services/notification.service';
+import { UiNext } from '../../services/ui-next.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { Expense, ExpenseCategoryKey } from '../../types/expense.types';
 import { formatBRL } from '../../types/dashboard.types';
@@ -61,6 +63,7 @@ const PAGE_SIZE = 20;
     ConfirmDialog,
     AlertBanner,
     VehicleFilterChip,
+    DockCreate,
   ],
   providers: [VehicleQueryFilter],
   templateUrl: './expenses-list.html',
@@ -71,6 +74,7 @@ export class ExpensesList implements OnInit {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   protected readonly vehicleQuery = inject(VehicleQueryFilter);
+  private readonly uiNext = inject(UiNext);
 
   private readonly currentMonth = todayInBusinessTz().slice(0, 7);
   /** Future gastos (a scheduled IPVA) live in their own month: "next" goes up to the form's last month. */
@@ -98,6 +102,11 @@ export class ExpensesList implements OnInit {
   protected readonly canGoNext = computed(() => this.month() < this.lastMonth);
 
   protected readonly summary = computed(() => summarize(this.items()));
+  /** New look: the name may break after a "/" ("Contador/administrativo"), not inside a word. */
+  protected readonly biggestPieces = computed(() => {
+    const label = this.summary().biggest?.label ?? '';
+    return this.uiNext.on() ? label.split(/(?<=\/)/) : [label];
+  });
   /** Two KPI columns on desktop while a vehicle is filtered ("Só da locadora" is hidden). */
   protected readonly kpiGridClass = computed(() =>
     this.vehicleId()

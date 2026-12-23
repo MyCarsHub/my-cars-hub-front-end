@@ -74,7 +74,7 @@ const BTN_PRIMARY =
     <app-bottom-sheet variant="bare" [title]="title()" [labelledBy]="headingId()" [busy]="saving()" (closed)="onSheetClosed()">
       <div sheetBare class="flex min-h-[min(86dvh,780px)] flex-col lg:min-h-[640px]" data-inventory-stepper>
         <div class="sticky top-0 z-10 flex flex-col gap-3 bg-surface px-4 pt-2 pb-3 lg:px-6 lg:pt-5">
-          <span class="mx-auto h-[5px] w-10 rounded-full bg-surface-strong lg:hidden" aria-hidden="true"></span>
+          <span class="mx-auto h-[5px] w-10 rounded-full bg-surface-strong next:md:hidden lg:hidden" aria-hidden="true"></span>
           <div class="-mt-1 flex items-center justify-between gap-2">
             <button type="button" data-inventory-close (click)="close()" [attr.aria-label]="closeLabel()"
               class="press -ml-2 inline-grid size-11 shrink-0 place-items-center rounded-full text-fg-soft hover:text-fg

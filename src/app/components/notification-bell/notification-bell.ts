@@ -13,6 +13,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { Icon } from '../core/icon/icon';
 import { NgComponentOutlet } from '@angular/common';
 import { NotificationFeedService } from '../../services/notification-feed.service';
 import { NotificationBellStore } from './notification-bell.store';
@@ -32,7 +33,8 @@ const BADGE_CAP = 99;
  * para `/alertas` abrem o painel direto em Vencimentos.
  *
  * Onde mora: na barra de topo do celular (`variant="bar"`, sem caixa) e na faixa do topo do
- * conteúdo no computador (`variant="floating"`, com a caixa de sempre).
+ * conteúdo no computador (`variant="floating"`, com a caixa de sempre). No visual novo, no celular,
+ * ao lado do título da página (`variant="round"`, círculo com o contador no canto).
  *
  * Acessibilidade: `<button aria-haspopup="dialog">` com `aria-expanded` e o número real no
  * `aria-label`; o contador também sai numa região `aria-live`. `Escape` e a escolha de um
@@ -41,13 +43,13 @@ const BADGE_CAP = 99;
 @Component({
   selector: 'app-notification-bell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgComponentOutlet],
+  imports: [Icon, NgComponentOutlet],
   templateUrl: './notification-bell.html',
   host: { class: 'relative block' },
 })
 export class NotificationBell implements OnInit, OnDestroy {
   /** `bar`: dentro da barra de topo do celular. `floating`: faixa do topo no computador. */
-  readonly variant = input<'bar' | 'floating'>('floating');
+  readonly variant = input<'bar' | 'floating' | 'round'>('floating');
 
   private readonly feed = inject(NotificationFeedService);
   protected readonly store = inject(NotificationBellStore);
@@ -77,9 +79,11 @@ export class NotificationBell implements OnInit, OnDestroy {
   });
 
   protected readonly triggerClass = computed(() =>
-    this.variant() === 'bar'
+    this.variant() === 'round'
+      ? 'h-12 w-12 px-0! text-fg! rounded-full border-[1.5px] border-surface-strong'
+      : this.variant() === 'bar'
       ? 'rounded-xl hover:bg-surface-sunken'
-      : 'rounded-lg bg-surface shadow-md border border-gray-200 dark:border-edge hover:bg-canvas',
+      : 'rounded-lg bg-surface shadow-md border border-control-edge hover:bg-canvas',
   );
 
   constructor() {

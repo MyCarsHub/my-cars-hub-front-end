@@ -19,6 +19,7 @@ import { LayoutStore, SwitcherEntry } from '../../components/core/layouts/layout
 import { AuthService } from '../../services/auth.service';
 import { SessionService } from '../../services/session.service';
 import { holdDarkWhileAlive } from '../../services/theme.service';
+import { uiNextWhileAlive } from '../../services/ui-next.service';
 import { initials } from '../../utils/owners-view';
 import { focusLeft, isSheetViewport, trapTab } from './owner-account-focus';
 import { OWNER_NAV } from './owner-area-nav';
@@ -277,6 +278,7 @@ export class OwnerAreaShell {
     // e "Claro"): segura o escuro no `<html>` enquanto existir e solta ao sair (logout, troca
     // de perfil). A escolha da pessoa não é tocada; ela volta a valer no `AppShell`.
     holdDarkWhileAlive();
+    uiNextWhileAlive();
     inject(DestroyRef).onDestroy(() => this.stopEscape?.());
   }
 

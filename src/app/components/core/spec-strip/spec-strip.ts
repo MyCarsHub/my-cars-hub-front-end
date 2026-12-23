@@ -1,4 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ViewEncapsulation,
+  computed,
+  input,
+} from '@angular/core';
 
 /** Um dado da faixa: nome embaixo, valor em cima e, se houver, o traçado de um ícone de 24px. */
 export interface SpecStripItem {
@@ -35,6 +41,32 @@ function display(value: SpecStripItem['value']): string | null {
 @Component({
   selector: 'app-spec-strip',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  encapsulation: ViewEncapsulation.None,
+  /* Visual novo: ícone à esquerda e, ao lado, o valor sobre o nome. */
+  styles: `
+    .ui-next app-spec-strip:not(.theme-paper *) > dl {
+      gap: calc(var(--spacing) * 5) calc(var(--spacing) * 4);
+    }
+    .ui-next app-spec-strip:not(.theme-paper *) [data-spec] {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 0 calc(var(--spacing) * 3);
+      text-align: left;
+    }
+    .ui-next app-spec-strip:not(.theme-paper *) dt {
+      grid-column-start: 2;
+      font-size: var(--text-sm);
+      line-height: var(--text-sm--line-height);
+    }
+    .ui-next app-spec-strip:not(.theme-paper *) dd {
+      grid-area: 1 / 2;
+      font-size: var(--text-base);
+      line-height: var(--text-base--line-height);
+    }
+    .ui-next app-spec-strip:not(.theme-paper *) svg {
+      grid-row: 1 / span 2;
+    }
+  `,
   host: { class: '@container block min-w-0' },
   template: `
     <dl

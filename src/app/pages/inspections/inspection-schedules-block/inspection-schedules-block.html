@@ -13,7 +13,7 @@
   <div class="flex items-start gap-3 min-w-0">
     <span
       class="shrink-0 w-11 h-11 rounded-xl flex items-center justify-center"
-      [class]="active() ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-surface-sunken text-fg-subtle'"
+      [class]="active() ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-surface-sunken next:bg-chip-neutral text-fg-subtle'"
       aria-hidden="true"
     >
       <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
@@ -31,7 +31,7 @@
           <span
             data-schedule-chip
             class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium"
-            [class]="active() ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200' : 'bg-surface-sunken text-fg-soft'"
+            [class]="active() ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200' : 'bg-surface-sunken next:bg-chip-neutral text-fg-soft'"
           >
             {{ active() ? 'Ativo' : 'Desligado' }}
           </span>
@@ -39,7 +39,7 @@
       </div>
 
       @if (loading()) {
-        <div class="mt-1 h-4 w-56 max-w-full rounded bg-surface-sunken dark:bg-placeholder-fill animate-pulse" aria-hidden="true"></div>
+        <div class="mt-1 h-4 w-56 max-w-full rounded bg-placeholder-fill animate-pulse" aria-hidden="true"></div>
         <p class="sr-only" role="status">Carregando o agendamento automático…</p>
       } @else if (loadFailed()) {
         <p data-schedule-load-error class="text-sm text-fg-muted leading-relaxed" role="alert">

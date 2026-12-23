@@ -23,7 +23,7 @@
         aria-label="Resumo dos cupons"
         [attr.aria-busy]="loading() && !hasAny() ? 'true' : null"
       >
-        <div app-kpi-card data-kpi="total" variant="primary" label="Cupons" [anchored]="true" [stagger]="0"
+        <div app-kpi-card data-kpi="total" variant="primary" icon="tag" label="Cupons" [anchored]="true" [stagger]="0"
              [loading]="loading() && !hasAny()" [countTo]="stats().total"
              [detail]="totalCaption()" [detailCompact]="activeCaption()">
           <svg kpiIcon xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -32,7 +32,7 @@
             <path d="M5 5h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4V7a2 2 0 0 1 2-2" />
           </svg>
         </div>
-        <div app-kpi-card data-kpi="discount" variant="emerald-dark" label="Desconto estimado" [anchored]="true" [stagger]="1"
+        <div app-kpi-card data-kpi="discount" variant="emerald-dark" icon="money" label="Desconto estimado" [anchored]="true" [stagger]="1"
              [loading]="loading() && !hasAny()" [countTo]="stats().discountCents"
              numberFormat="brl-cents" prefix="≈ "
              [detail]="discountCaption()" [detailCompact]="discountCaptionCompact()">
@@ -41,7 +41,7 @@
             <circle cx="12" cy="12" r="9" /><path d="M14.8 9A2 2 0 0 0 13 8h-2a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4h-2a2 2 0 0 1-1.8-1" /><path d="M12 6v2m0 8v2" />
           </svg>
         </div>
-        <div app-kpi-card data-kpi="uses" variant="emerald" label="Usos" [anchored]="true" [stagger]="2"
+        <div app-kpi-card data-kpi="uses" variant="emerald" icon="users" label="Usos" [anchored]="true" [stagger]="2"
              [loading]="loading() && !hasAny()" [countTo]="stats().uses"
              detail="empresas e pessoas que aproveitaram" detailCompact="já aproveitaram">
           <svg kpiIcon xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -50,7 +50,7 @@
             <path d="M16 3.13a4 4 0 0 1 0 7.75" /><path d="M21 21v-2a4 4 0 0 0-3-3.85" />
           </svg>
         </div>
-        <div app-kpi-card data-kpi="expiring" variant="white" label="Vencem em 7 dias" [anchored]="true" [stagger]="3"
+        <div app-kpi-card data-kpi="expiring" variant="white" icon="clock" label="Vencem em 7 dias" [anchored]="true" [stagger]="3"
              [loading]="loading() && !hasAny()" [countTo]="stats().expiringSoon"
              [detail]="expiringCaption()" [detailCompact]="exhaustedCaption()">
           <svg kpiIcon xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -238,7 +238,7 @@
                     }
                     <span class="text-fg tabular-nums whitespace-nowrap" [attr.aria-hidden]="row.isCode ? 'true' : null">{{ row.uses }}</span>
                     @if (row.isCode) {
-                      <span class="block h-1.5 w-[70px] rounded-full bg-surface-sunken dark:bg-placeholder-fill overflow-hidden mt-1.5"
+                      <span class="block h-1.5 w-[70px] rounded-full bg-placeholder-fill overflow-hidden mt-1.5"
                             aria-hidden="true" [attr.title]="row.usesHint">
                         <span class="bar-fill block h-full w-full rounded-full bg-emerald-500" [style.--p]="row.progress"></span>
                       </span>

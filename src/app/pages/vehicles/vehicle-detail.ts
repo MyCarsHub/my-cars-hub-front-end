@@ -15,6 +15,7 @@ import { Observable, Subscription, forkJoin } from 'rxjs';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { BackLink } from '../../components/core/back-link/back-link';
+import { listReturn } from '../../components/lists/list-return';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { NgTemplateOutlet } from '@angular/common';
 import { PaintedCard } from '../../components/core/painted-card/painted-card';
@@ -55,6 +56,8 @@ import {
   todayAsInputDate,
 } from './vehicle-sale-copy';
 import { formatPlate } from '../../utils/display-format';
+import { PlatePipe } from '../../pipes/plate.pipe';
+import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-next-step';
 
@@ -66,6 +69,8 @@ import { VehicleDetailSkeleton } from './components/vehicle-detail-skeleton/vehi
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     PersonNamePipe,
+    PlatePipe,
+    VehicleLabelPipe,
     RouterLink,
     DefaultPageLayout,
     ConfirmDialog,
@@ -94,6 +99,7 @@ export class VehicleDetail implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
+  protected readonly list = listReturn('/veiculos');
   private readonly notify = inject(NotificationService);
   private readonly apiErrors = inject(ApiErrorService);
 
