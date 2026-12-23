@@ -7,6 +7,7 @@ import { DefaultPageLayout } from '../../components/layout/default-page-layout/d
 import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { DetailActions } from '../../components/core/detail-actions/detail-actions';
+import { vehicleLine } from '../../utils/display-format';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import {
   VehicleSummary,
@@ -65,6 +66,8 @@ export class IncidentDetail implements OnInit {
 
   protected readonly incident = signal<VehicleIncident | null>(null);
   protected readonly vehicle = signal<VehicleSummary | null>(null);
+  /** O carro, embaixo do título do menu de ações. */
+  protected readonly vehicleLine = computed(() => vehicleLine(this.vehicle()));
   protected readonly driverName = signal<string | null>(null);
   protected readonly loading = signal(false);
   /** Falha de carga — substitui o corpo da página. */

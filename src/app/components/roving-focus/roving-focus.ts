@@ -1,4 +1,4 @@
-import { ElementRef, signal } from '@angular/core';
+import { ElementRef, Signal, computed, signal } from '@angular/core';
 
 /**
  * O que uma tecla significa dentro de um grupo com roving tabindex.
@@ -51,5 +51,59 @@ export class RovingFocusTracker {
   onFocusOut(event: FocusEvent, items: readonly ElementRef<HTMLElement>[]): void {
     const stillInside = items.some((item) => item.nativeElement === event.relatedTarget);
     if (!stillInside) this.focused.set(null);
+  }
+}
+
+/** O que um grupo de escolha única entrega ao {@link RovingChoice}. */
+export interface RovingChoiceGroup<T> {
+  readonly options: Signal<readonly { readonly value: T }[]>;
+  readonly value: Signal<T>;
+  readonly items: Signal<readonly ElementRef<HTMLElement>[]>;
+  /** Enter ou Espaço na opção focada. */
+  readonly choose: (value: T) => void;
+}
+
+/**
+ * O teclado inteiro de um `radiogroup` em que a seleção NÃO acompanha o foco: setas / Home / End
+ * andam, Enter / Espaço escolhem, e só um item fica na ordem do Tab. Um lugar só para as pílulas,
+ * os chips e o toggle, que antes repetiam estas linhas.
+ */
+export class RovingChoice<T> {
+  private readonly focus = new RovingFocusTracker();
+
+  /** Item marcado. Sem seleção válida, o primeiro: senão o grupo sairia da ordem do Tab. */
+  readonly selectedIndex = computed(() =>
+    Math.max(
+      0,
+      this.group.options().findIndex((option) => option.value === this.group.value()),
+    ),
+  );
+
+  /** Item na ordem do Tab: o focado enquanto o foco está no grupo; fora, o marcado. */
+  readonly index = computed(() => this.focus.index() ?? this.selectedIndex());
+
+  constructor(private readonly group: RovingChoiceGroup<T>) {}
+
+  onFocusIn(event: FocusEvent): void {
+    this.focus.onFocusIn(event, this.group.items());
+  }
+
+  onFocusOut(event: FocusEvent): void {
+    this.focus.onFocusOut(event, this.group.items());
+  }
+
+  /** `preventDefault` no Enter/Espaço evita o clique nativo do `<button>`, que escolheria duas vezes. */
+  onKeydown(event: KeyboardEvent): void {
+    const options = this.group.options();
+    const current = this.index();
+    const action = resolveRovingKey(event.key, current, options.length);
+    if (action === null) return;
+    event.preventDefault();
+    if (action.kind === 'confirm') {
+      this.group.choose(options[current].value);
+      return;
+    }
+    this.focus.set(action.index);
+    this.group.items()[action.index]?.nativeElement.focus();
   }
 }

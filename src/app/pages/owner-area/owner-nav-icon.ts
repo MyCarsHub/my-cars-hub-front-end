@@ -1,13 +1,23 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 
+import { Icon } from '../../components/core/icon/icon';
+import { LEGACY_ICONS } from '../../components/core/icon/legacy-icons';
+import { UiNext } from '../../services/ui-next.service';
 import { OwnerNavIcon as IconName } from './owner-area-nav';
 
-/** Ícones de traço (24px, 1.8) das abas da área do proprietário. Decorativos: o rótulo é o texto. */
+/**
+ * Ícones de traço (24px, 1.8) das abas da área do proprietário. Decorativos: o rótulo é o texto. No
+ * visual novo é o `app-icon` com outro nome (ver `legacy-icons.ts`).
+ */
 @Component({
   selector: 'app-owner-nav-icon',
+  imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'contents' },
   template: `
+    @if (ui.on()) {
+      <app-icon [name]="names[name()]" [size]="24" />
+    } @else {
     <svg
       xmlns="http://www.w3.org/2000/svg"
       width="24"
@@ -42,8 +52,12 @@ import { OwnerNavIcon as IconName } from './owner-area-nav';
         }
       }
     </svg>
+    }
   `,
 })
 export class OwnerNavIcon {
+  protected readonly ui = inject(UiNext);
+  protected readonly names = LEGACY_ICONS.ownerNav;
+
   readonly name = input.required<IconName>();
 }

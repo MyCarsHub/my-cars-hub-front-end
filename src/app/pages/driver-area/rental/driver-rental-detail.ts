@@ -14,6 +14,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { EMPTY, Subject, catchError, map, of, switchMap, tap } from 'rxjs';
+import { DockBack } from '../../../components/core/dock/dock.store';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { DocumentPreviewService } from '../../../components/document-preview/document-preview.service';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
@@ -94,7 +95,7 @@ interface DocRow {
 @Component({
   selector: 'app-driver-rental-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertBanner, DefaultPageLayout, DriverPaySheet, RouterLink],
+  imports: [DockBack, AlertBanner, DefaultPageLayout, DriverPaySheet, RouterLink],
   templateUrl: './driver-rental-detail.html',
 })
 export class DriverRentalDetail {

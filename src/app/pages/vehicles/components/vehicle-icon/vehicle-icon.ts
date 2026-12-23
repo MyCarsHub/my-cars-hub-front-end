@@ -1,4 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+
+import { Icon } from '../../../../components/core/icon/icon';
+import { LEGACY_ICONS, nearestIconSize } from '../../../../components/core/icon/legacy-icons';
+import { UiNext } from '../../../../services/ui-next.service';
 
 export type VehicleIconName =
   | 'fine'
@@ -34,12 +38,19 @@ const ALIASES: Partial<Record<VehicleIconName, VehicleIconName>> = {
   camera: 'inspection',
 };
 
-/** Os ícones das linhas da página do veículo, os mesmos da barra lateral. */
+/**
+ * Os ícones das linhas da página do veículo, os mesmos da barra lateral. No visual novo é o
+ * `app-icon` com outro nome (ver `legacy-icons.ts`), e `strokeWidth` não tem efeito.
+ */
 @Component({
   selector: 'app-vehicle-icon',
+  imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'contents' },
   template: `
+    @if (ui.on()) {
+      <app-icon [name]="names[name()]" [size]="snap(size())" />
+    } @else {
     <svg
       viewBox="0 0 24 24"
       fill="none"
@@ -133,9 +144,14 @@ const ALIASES: Partial<Record<VehicleIconName, VehicleIconName>> = {
         }
       }
     </svg>
+    }
   `,
 })
 export class VehicleIcon {
+  protected readonly ui = inject(UiNext);
+  protected readonly names = LEGACY_ICONS.vehicle;
+  protected readonly snap = nearestIconSize;
+
   readonly name = input.required<VehicleIconName>();
   protected readonly glyph = computed(() => ALIASES[this.name()] ?? this.name());
   readonly size = input(18);

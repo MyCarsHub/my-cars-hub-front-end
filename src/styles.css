@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* O Tailwind lê os specs também: as classes de prova deste iriam para a folha de todo mundo. */
+@source not "./app/ui-next-css.spec.ts";
 
 /* ==========================================================
    MODO ESCURO — a variante e a escolha manual.
@@ -14,6 +16,32 @@
    ========================================================== */
 @custom-variant dark {
   &:where(.dark, .dark *):not(:where(.theme-paper, .theme-paper *)) {
+    @slot;
+  }
+}
+
+/* ==========================================================
+   VISUAL NOVO — a variante `next:`.
+   Um componente, dois visuais: a classe sem prefixo é o de hoje, a `next:` só casa sob
+   `.ui-next`, que `UiNext` (services/ui-next.service.ts) põe no <html>. Como o `dark:`, não casa
+   dentro do `.theme-paper` (contrato, prévias e os cards de plano).
+
+   ANTES DE USAR: quase tudo é TOKEN que troca de valor sob `.ui-next` (raios, respiro, altura,
+   número grande, sombra, pesos, curva). `next:` é para o que não é valor: esconder, reordenar.
+   Cada `next:` pesa na folha inicial de todo mundo.
+
+   COMO COMBINA (medido na folha gerada, preso em `ui-next-css.spec.ts`):
+   · `next:x` vence toda classe sem `next:` da mesma propriedade, inclusive `sm:`, `lg:`, `dark:`
+     e as de um estado (`hover:`, `active:`, `disabled:`, `aria-*:`): sai no fim da folha e pesa
+     o mesmo que um estado (por isso `:is`, e não `:where`). O que ainda precisa variar no visual
+     novo é REPETIDO com `next:` → `p-3 lg:p-6 next:p-4 next:lg:p-8`.
+   · Entre as `next:` vale a ordem de sempre: `next:` < `next:hover:` e
+     `next:` < `next:sm:` < `next:lg:` < `next:dark:` < `next:dark:lg:`.
+   · CSS de componente (`styles` / `.css`) fica fora das camadas e vence qualquer utilitário,
+     `next:` incluído: ali use os tokens ou `:host-context(.ui-next)`.
+   ========================================================== */
+@custom-variant next {
+  &:is(.ui-next, .ui-next *):not(:where(.theme-paper, .theme-paper *)) {
     @slot;
   }
 }
@@ -77,6 +105,9 @@
      progresso e célula de nível 0 do heatmap. Nunca fundo de seção, linha, poço ou painel.
      No claro é o mesmo degrau do `surface-sunken` (o claro não muda); no escuro, ver `.dark`. */
   --color-placeholder-fill: var(--color-neutral-100);
+  /* CHIP NEUTRO (situação sem cor, contagem, inicial de nome): também não é superfície, e é o
+     mesmo nos dois visuais. Vale o par que ele substitui, `surface-sunken` / `surface-strong`. */
+  --color-chip-neutral: var(--color-neutral-100);
   --color-fg-strong: var(--color-neutral-950);
   --color-fg: var(--color-neutral-900);
   --color-fg-body: var(--color-neutral-800);
@@ -175,6 +206,84 @@
 
   /* Motion tokens */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* ==========================================================
+     VISUAL NOVO — tokens de DOIS valores (22/12).
+     Aqui mora o valor de HOJE, igual ao da classe que o token substitui (à direita); o novo mora
+     em `.ui-next`, mais abaixo. Trocar a classe pelo token não muda nada para quem está no visual
+     de hoje e dispensa o `next:`, que fica para o que não é valor (esconder, reordenar).
+     ========================================================== */
+  --radius-card: 1rem;       /* rounded-card    ← rounded-2xl (que já acompanha sozinho) */
+  --radius-inner: 0.75rem;   /* rounded-inner   ← rounded-xl de bloco dentro do cartão */
+  --radius-field: 0.75rem;   /* rounded-field   ← rounded-xl de campo */
+  --radius-button: 0.75rem;  /* rounded-button  ← rounded-xl de botão */
+  --radius-sheet: 1.75rem;   /* rounded-t-sheet ← rounded-t-[28px] */
+  /* `stack`, e não `block`: `--spacing-block` faria o `inline-block` virar também largura. */
+  --spacing-stack: 1rem;     /* space-y-stack, gap-stack ← space-y-4 entre blocos da página */
+  --spacing-card: 1rem;      /* p-card          ← p-4 de cartão */
+  --spacing-action: 3rem;    /* min-h-action    ← min-h-12 do botão principal; campo segue 48 */
+  /* Número grande do cartão: `text-figure` traz altura de linha e espaçamento. Num `clamp()` use
+     `var(--text-figure)` com `leading-figure tracking-figure`. `text-unit` é o "R$" e os centavos,
+     DENTRO do número: hoje do mesmo tamanho, no novo menores. */
+  --text-figure: 1.25rem;
+  --text-figure--line-height: var(--leading-figure);
+  --text-figure--letter-spacing: var(--tracking-figure);
+  --text-figure-sm: 1rem;
+  --text-figure-sm--line-height: var(--leading-figure);
+  --text-figure-sm--letter-spacing: var(--tracking-figure);
+  --leading-figure: 1.35;
+  --tracking-figure: 0em;
+  --text-unit: 1em;
+  /* Celular, visual novo: o título da página, o nome no "Olá," e o que a barra de baixo escreve. */
+  --text-head: 2.125rem;
+  --text-head--line-height: 2.5625rem;
+  --text-head-name: 1.75rem;
+  --text-head-name--line-height: 2rem;
+  --text-bar: 1.0625rem;
+  --text-bar--line-height: 1.5rem;
+  --text-dock: 0.9375rem;
+  --text-dock--line-height: 1.25rem;
+  /* Sombra do cartão: o visual novo não tem. A variável é outra porque o Tailwind copia para o
+     utilitário o valor de um `--shadow-*`, e copiado ele não trocaria sob `.ui-next`. */
+  --shadow-card: var(--elevation-card);    /* shadow-card  ← shadow-sm de cartão */
+  --shadow-group: var(--elevation-group);  /* shadow-group ← a de uma lista agrupada */
+  --elevation-card: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --elevation-group: 0 1px 2px rgb(16 16 16 / 0.05);
+
+  /* AZUL OFICIAL, ao lado do laranja e do verde (um valor só). O texto em cima é SEMPRE preto
+     (branco daria 2,09:1). `soft` + `strong` é o par do chip; o escuro dos dois mora no `.dark`.
+       on-brand-blue sobre brand-blue ............ 9,10:1
+       strong claro: cartão 7,52 · página 6,60 · soft no cartão 6,22 · soft na página 5,62
+       strong escuro: cartão 12,81 · página 13,93 · soft no cartão 9,31 · soft na página 10,79 */
+  --color-brand-blue: #99B2F5;
+  --color-on-brand-blue: var(--color-black);
+  --color-brand-blue-soft: rgba(153, 178, 245, 0.28);
+  --color-brand-blue-strong: #35509E;
+
+  /* Botão solto (o sino de hoje) e ação que apaga: os mesmos valores das classes de paleta que
+     estavam escritas nas telas. O escuro mora no `.dark`. */
+  --color-control: var(--color-gray-700);
+  --color-control-edge: var(--color-gray-200);
+  --color-danger: var(--color-red-700);
+  --color-danger-note: var(--color-red-600);
+  --color-danger-edge: var(--color-red-300);
+  --color-danger-edge-hover: var(--color-red-400);
+  --color-danger-soft: var(--color-red-50);
+  --color-danger-ring: var(--color-red-200);
+
+  /* POPUP DO VISUAL NOVO, das pranchas "Luxo". No escuro a página atrás escurece até quase o preto
+     do cartão, então a folha é um degrau acima, o alerta mais um, e um fio claro contorna os dois.
+     Só o motor dos popups usa: dentro dele `surface` já vale `sheet` (`sheet-look.ts`). */
+  --color-sheet: var(--color-white);
+  --color-sheet-alert: var(--color-white);
+  --color-sheet-edge: transparent;
+
+  /* Movimento: uma curva e três durações (resposta ao toque, troca de estado, entrada de bloco).
+     O que segue o dedo ou pode ser interrompido usa a mola (`utils/spring.ts`), não duração. */
+  --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
+  --transition-duration-tap: 150ms;
+  --transition-duration-change: 220ms;
+  --transition-duration-enter: 340ms;
 }
 
 * {
@@ -410,6 +519,7 @@ body {
   --color-edge-strong: #6E6E78;
   --color-edge-field: #75757E;
   --color-placeholder-fill: rgba(255, 255, 255, 0.07);
+  --color-chip-neutral: #323237;
   --color-fg-strong: #FAFAFA;
   --color-fg: #F4F4F5;
   --color-fg-body: #E7E7EA;
@@ -432,6 +542,145 @@ body {
   --color-ink-dark: #FAFAFA;
   --color-muted: #A1A1AA;
   --color-border: #2E2E33;
+  --color-brand-blue-soft: rgba(153, 178, 245, 0.18);
+  --color-brand-blue-strong: #C3D2FB;
+  --color-control: var(--color-fg-soft);
+  --color-control-edge: var(--color-edge);
+  --color-danger: var(--color-red-300);
+  --color-danger-note: var(--color-red-300);
+  --color-danger-edge: color-mix(in oklab, var(--color-red-500) 40%, transparent);
+  --color-danger-soft: color-mix(in oklab, var(--color-red-500) 10%, transparent);
+  --color-danger-ring: color-mix(in oklab, var(--color-red-500) 30%, transparent);
+}
+
+/* ==========================================================
+   VISUAL NOVO — os valores sob `.ui-next` (ver `@custom-variant next` no topo).
+   Primeiro o que troca de valor nas classes que a tela JÁ usa: a letra do aparelho, cada peso um
+   degrau mais leve, `rounded-2xl` no raio do cartão, e a mesma curva em todo `transition` e
+   `ease-out`. Fora da Apple a letra é a DM Sans, que o index.html já baixa em todos os pesos: a
+   do sistema no Windows e no Android não tem 500 nem 600 de verdade.
+   O PAPEL (`.theme-paper`) fica com os valores de hoje: token novo aqui = linha nova lá embaixo,
+   em `.ui-next .theme-paper` (preso em `ui-next-css.spec.ts`).
+   ========================================================== */
+@media (min-width: 640px) {
+  /* Hoje o número do cartão já cresce no `sm`: 20 → 24 e, no compacto, 16 → 18. */
+  :root {
+    --text-figure: 1.5rem;
+    --text-figure-sm: 1.125rem;
+  }
+}
+
+.ui-next {
+  --font-display: -apple-system, BlinkMacSystemFont, 'DM Sans', system-ui, sans-serif;
+  --font-body: -apple-system, BlinkMacSystemFont, 'DM Sans', system-ui, sans-serif;
+  --font-weight-medium: 400;
+  --font-weight-semibold: 500;
+  --font-weight-bold: 600;
+  --radius-2xl: var(--radius-card);
+  --default-transition-timing-function: var(--ease-ios);
+  --ease-out: var(--ease-ios);
+
+  --radius-card: 1.75rem;
+  --radius-inner: 1.25rem;
+  --radius-field: 0.875rem;
+  --radius-button: 9999px;
+  --radius-sheet: 2.25rem;
+  --spacing-stack: 0.75rem;
+  --spacing-card: 1.125rem;
+  --spacing-action: 3.375rem;  /* alvo do polegar; no computador volta à altura de hoje */
+  --text-figure: 2.25rem;
+  --text-figure-sm: 1.5rem;
+  --leading-figure: 1.1;
+  --tracking-figure: -0.035em;
+  /* Proporção do número, com um piso para ler, e nunca maior que ele (o KPI encolhe para caber). */
+  --text-unit: min(1em, max(0.43em, 0.9375rem));
+  --elevation-card: 0 0 #0000;
+  --elevation-group: 0 0 #0000;
+}
+
+@media (min-width: 640px) {
+  .ui-next {
+    --spacing-stack: 1rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .ui-next {
+    --spacing-stack: 1.5rem;
+    --spacing-card: 1.5rem;
+    --spacing-action: 3rem;
+    --text-figure: 2.625rem;
+    --text-figure-sm: 1.75rem;
+  }
+}
+
+/* CLARO: nenhuma linha. Página (`canvas`), cartão (`surface`) e o poço dentro dele (`surface-muted`,
+   `surface-sunken`) são os de hoje. O poço NÃO vai para a cor do cartão: é com ele que se pinta
+   esqueleto, trilho, chip, item escolhido e linha sob o ponteiro, e tudo isso sumiria no branco.
+   O cinza aninhado sai tela a tela, quando cada uma migrar (preso em `ui-next-css.spec.ts`).
+   O ESCURO não entra aqui: o `.dark` já é dois tons e sem linha.
+   `edge-field` / `edge-strong` não são divisória, identificam o controle: `rule-contrast` passa
+   dos 3:1 do WCAG 1.4.11 no cartão, no poço e na página. `fg-subtle` e `fg-faint` passam a ler
+   como texto, acima dos 4,5:1 do WCAG 1.4.3, nos mesmos três fundos. */
+.ui-next:not(.dark) {
+  --color-edge-faint: transparent;
+  --color-edge-soft: transparent;
+  --color-edge: transparent;
+  --color-rule: transparent;
+  --color-edge-strong: var(--color-rule-contrast);
+  --color-edge-field: var(--color-rule-contrast);
+  --color-fg-subtle: #636363;
+  --color-fg-faint: #6B6B6B;
+}
+
+/* ESCURO: só os popups, que ficam por cima da página e do cartão (ver `--color-sheet` no topo). */
+.ui-next.dark {
+  --color-sheet: #161618;
+  --color-sheet-alert: #262629;
+  --color-sheet-edge: rgba(255, 255, 255, 0.12);
+}
+
+/* PAPEL: contrato, prévias, o extrato do proprietário que vira PDF e os cards de plano. As cores
+   já são declaradas no próprio `.theme-paper`; aqui, o resto que o `.ui-next` muda, com o valor de
+   hoje. Fica sob `.ui-next`, e não no `.theme-paper`, porque na landing o papel herda a letra de
+   lá. `font-family` precisa ser repetida: o que se herda do <body> é a fonte já resolvida. */
+.ui-next .theme-paper {
+  --font-display: 'DM Sans', system-ui, sans-serif;
+  --font-body: 'DM Sans', system-ui, sans-serif;
+  font-family: var(--font-body);
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --radius-2xl: 1rem;
+  --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --radius-card: 1rem;
+  --radius-inner: 0.75rem;
+  --radius-field: 0.75rem;
+  --radius-button: 0.75rem;
+  --radius-sheet: 1.75rem;
+  --spacing-stack: 1rem;
+  --spacing-card: 1rem;
+  --spacing-action: 3rem;
+  --text-figure: 1.25rem;
+  --text-figure-sm: 1rem;
+  --leading-figure: 1.35;
+  --tracking-figure: 0em;
+  --text-unit: 1em;
+  --elevation-card: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --elevation-group: 0 1px 2px rgb(16 16 16 / 0.05);
+
+  --color-sheet: var(--color-white);
+  --color-sheet-alert: var(--color-white);
+  --color-sheet-edge: transparent;
+}
+
+@media (min-width: 640px) {
+  .ui-next .theme-paper {
+    --text-figure: 1.5rem;
+    --text-figure-sm: 1.125rem;
+  }
 }
 
 /* A sidebar segue a mesma regra: é um cartão (#0E0E0E) sobre a página preta, sem paleta
@@ -524,6 +773,7 @@ body {
   --color-edge-strong: var(--color-neutral-300);
   --color-edge-field: var(--color-neutral-200);
   --color-placeholder-fill: var(--color-neutral-100);
+  --color-chip-neutral: var(--color-neutral-100);
   --color-fg-strong: var(--color-neutral-950);
   --color-fg: var(--color-neutral-900);
   --color-fg-body: var(--color-neutral-800);
@@ -542,6 +792,16 @@ body {
   --color-ink-dark: #050505;
   --color-muted: #6E6E6E;
   --color-border: #E8E4E0;
+  --color-brand-blue-soft: rgba(153, 178, 245, 0.28);
+  --color-brand-blue-strong: #35509E;
+  --color-control: var(--color-gray-700);
+  --color-control-edge: var(--color-gray-200);
+  --color-danger: var(--color-red-700);
+  --color-danger-note: var(--color-red-600);
+  --color-danger-edge: var(--color-red-300);
+  --color-danger-edge-hover: var(--color-red-400);
+  --color-danger-soft: var(--color-red-50);
+  --color-danger-ring: var(--color-red-200);
   --paper: #FFFFFF;
   --paper-alt: #FAFAFA;
   --paper-2: #F5F5F5;
@@ -562,9 +822,9 @@ body {
 
 /* =========================================================
    Pricing scope — mesmos tokens de landing-root SEM o
-   background/min-height/overflow-x, pra usar <app-plan-card>
-   dentro do app-shell autenticado (billing / assinatura) com
-   Sora + brand palette idênticos ao landing.
+   background/min-height/overflow-x. Foi feito para o
+   <app-plan-card> dentro do app, mas nenhum template usa a
+   classe: lá o card herda a letra do app.
    ========================================================= */
 .pricing-scope,
 .landing-root {

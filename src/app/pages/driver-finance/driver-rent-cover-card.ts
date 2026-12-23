@@ -24,7 +24,7 @@ export type RentCover = NonNullable<ReturnType<typeof coverModel>>;
           <span class="text-xs text-fg-subtle text-right tabular-nums">{{ c.sub }}</span>
         </div>
         <div role="progressbar" aria-label="Cobertura do aluguel" aria-valuemin="0" aria-valuemax="100"
-          [attr.aria-valuenow]="c.pct" class="h-2 rounded bg-surface-sunken overflow-hidden">
+          [attr.aria-valuenow]="c.pct" class="h-2 rounded bg-surface-sunken next:bg-placeholder-fill overflow-hidden">
           <div class="h-full rounded" [style.width.%]="c.pct"
             [class]="c.tone === 'done' ? 'bg-emerald-700' : c.tone === 'mid' ? 'bg-amber-500' : 'bg-primary-500'"></div>
         </div>

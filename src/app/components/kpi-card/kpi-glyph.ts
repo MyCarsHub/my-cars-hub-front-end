@@ -1,4 +1,8 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+
+import { UiNext } from '../../services/ui-next.service';
+import { Icon } from '../core/icon/icon';
+import { LEGACY_ICONS } from '../core/icon/legacy-icons';
 
 export type KpiGlyphName =
   | 'receipt'
@@ -18,15 +22,19 @@ export type KpiGlyphName =
   | 'swap';
 
 /**
- * Ícone do rótulo do `app-kpi-card`, no mesmo traço e tamanho (14px, stroke 2) dos cartões de
- * Cupons. Vai no slot `[kpiIcon]`: `<app-kpi-glyph kpiIcon name="clock" />`. Decorativo — o
- * rótulo do cartão já diz o que é.
+ * Ícone do rótulo do `app-kpi-card`, no mesmo traço e tamanho dos cartões de Cupons. Vai no slot
+ * `[kpiIcon]`: `<app-kpi-glyph kpiIcon name="clock" />`. Decorativo — o rótulo do cartão já diz o
+ * que é. No visual novo é o `app-icon` (ver `legacy-icons.ts`).
  */
 @Component({
   selector: 'app-kpi-glyph',
+  imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'inline-flex', 'aria-hidden': 'true' },
   template: `
+    @if (ui.on()) {
+      <app-icon [name]="names[name()]" [size]="16" />
+    } @else {
     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       @switch (name()) {
@@ -85,8 +93,12 @@ export type KpiGlyphName =
         }
       }
     </svg>
+    }
   `,
 })
 export class KpiGlyph {
+  protected readonly ui = inject(UiNext);
+  protected readonly names = LEGACY_ICONS.kpi;
+
   readonly name = input.required<KpiGlyphName>();
 }

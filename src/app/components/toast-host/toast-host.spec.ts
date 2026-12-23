@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideAnimations } from '@angular/platform-browser/animations';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, beforeEach } from 'vitest';
 
 import { ToastHost } from './toast-host';
 import { NotificationService } from '../../services/notification.service';
@@ -71,5 +71,57 @@ describe('ToastHost', () => {
 
   it('renders nothing when there are no notifications', () => {
     expect(renderedToasts().length).toBe(0);
+  });
+
+  describe('por cima das folhas (visual novo)', () => {
+    const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
+    let calls: string[];
+
+    beforeEach(() => {
+      calls = [];
+      proto['showPopover'] = () => calls.push('show');
+      proto['hidePopover'] = () => calls.push('hide');
+    });
+    afterEach(() => {
+      delete proto['showPopover'];
+      delete proto['hidePopover'];
+      document.documentElement.classList.remove('ui-next');
+    });
+
+    const layer = () => fixture.nativeElement.firstElementChild as HTMLElement;
+    const sheetOpens = () => {
+      const sheet = document.createElement('div');
+      document.body.append(sheet);
+      sheet.dispatchEvent(Object.assign(new Event('toggle'), { newState: 'open' }));
+      sheet.remove();
+    };
+
+    it('o aviso entra na camada do topo, e sobe de novo quando uma folha abre depois', () => {
+      document.documentElement.classList.add('ui-next');
+      notifications.push('info', 'Salvo', 0);
+      fixture.detectChanges();
+      TestBed.tick();
+      expect(layer().getAttribute('popover')).toBe('manual');
+      expect(calls).toContain('show');
+
+      const before = calls.length;
+      sheetOpens();
+      expect(calls.length).toBeGreaterThan(before);
+    });
+
+    it('sem aviso na tela, folha nenhuma mexe nele', () => {
+      document.documentElement.classList.add('ui-next');
+      sheetOpens();
+      expect(calls).toEqual([]);
+    });
+
+    it('visual de hoje: nada muda', () => {
+      notifications.push('info', 'Salvo', 0);
+      fixture.detectChanges();
+      TestBed.tick();
+      sheetOpens();
+      expect(layer().hasAttribute('popover')).toBe(false);
+      expect(calls).toEqual([]);
+    });
   });
 });

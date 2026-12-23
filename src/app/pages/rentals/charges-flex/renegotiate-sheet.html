@@ -231,8 +231,8 @@
         <div class="enter-up flex flex-col gap-4" data-testid="renegotiate-review">
           @if (loadingPreview()) {
             <div class="flex flex-col gap-2" aria-busy="true">
-              <div class="h-16 rounded-xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none"></div>
-              <div class="h-16 rounded-xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none"></div>
+              <div class="h-16 rounded-xl bg-placeholder-fill animate-pulse motion-reduce:animate-none"></div>
+              <div class="h-16 rounded-xl bg-placeholder-fill animate-pulse motion-reduce:animate-none"></div>
             </div>
           } @else if (preview(); as p) {
             @if (p.blocker; as b) {

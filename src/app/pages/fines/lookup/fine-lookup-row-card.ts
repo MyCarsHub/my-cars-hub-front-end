@@ -62,7 +62,7 @@ export const LOOKUP_TEXT_LINK =
         <span
           data-lookup-icon
           class="shrink-0 w-11 h-11 rounded-xl flex items-center justify-center"
-          [class]="active() ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-surface-sunken text-fg-subtle'"
+          [class]="active() ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-surface-sunken next:bg-chip-neutral text-fg-subtle'"
           aria-hidden="true"
         >
           <ng-content select="[cardIcon]" />

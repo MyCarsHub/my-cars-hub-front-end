@@ -202,7 +202,7 @@ export class AnnouncementMedia {
       case 'light':
         return 'bg-[#EDEDED]';
       default:
-        return 'bg-surface-muted';
+        return 'bg-surface-muted next:bg-placeholder-fill';
     }
   });
   protected readonly videoAria = computed(() => {

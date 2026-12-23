@@ -95,7 +95,7 @@ export function funnelRow(row: AcquisitionFunnelRow, kind: 'channel' | 'code' | 
         @if (error(); as e) {
           <p class="text-sm text-fg-muted" data-testid="acq-error">{{ e }}</p>
         } @else if (!view()) {
-          <div class="h-40 rounded-xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none"></div>
+          <div class="h-40 rounded-xl bg-placeholder-fill animate-pulse motion-reduce:animate-none"></div>
         } @else {
           @if (view(); as v) {
             <div class="hidden lg:grid grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))] gap-4 text-[11px] uppercase tracking-wide text-fg-subtle" aria-hidden="true">
@@ -143,7 +143,7 @@ export function funnelRow(row: AcquisitionFunnelRow, kind: 'channel' | 'code' | 
             <span class="text-[11px] uppercase tracking-wide text-fg-subtle lg:hidden">{{ s.label }}</span>
             <b class="text-lg font-bold tabular-nums text-fg" [attr.data-step]="s.key">{{ s.n }}</b>
             <span class="text-xs text-fg-subtle" [attr.data-pct]="s.key">{{ s.pctLabel }}</span>
-            <span class="mt-1 h-1.5 rounded-full bg-surface-sunken dark:bg-placeholder-fill overflow-hidden" aria-hidden="true">
+            <span class="mt-1 h-1.5 rounded-full bg-placeholder-fill overflow-hidden" aria-hidden="true">
               <span
                 class="block h-full rounded-full bg-primary-500 transition-[width] duration-300 ease-[cubic-bezier(.32,.72,0,1)] motion-reduce:transition-none"
                 [style.width.%]="s.pct"

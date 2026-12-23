@@ -19,7 +19,7 @@ import { BillingAccessService } from '../../../services/billing-access.service';
 import { CompanySelectionService } from '../../../services/company-selection.service';
 import { SessionService } from '../../../services/session.service';
 import { LayoutStore } from '../../../components/core/layouts/layout.store';
-import { switchMap } from 'rxjs';
+import { switchMap, throwIfEmpty } from 'rxjs';
 import { SubscriptionResponse } from '../../../types/billing.types';
 import {
   ADD_COMPANY_RETURN_KEY,
@@ -129,7 +129,11 @@ export class BillingSuccess implements OnInit, OnDestroy {
   private enterPaidCompany(companyId: string): void {
     this.companySelection
       .select(companyId)
-      .pipe(switchMap(() => this.companySelection.refreshCompaniesFromMe()))
+      .pipe(
+        switchMap(() => this.companySelection.refreshCompaniesFromMe()),
+        // Empty = the session changed during the switch: it is no longer the paid company's.
+        throwIfEmpty(),
+      )
       .subscribe({
         next: () => {
           this.layout.refreshTenants();

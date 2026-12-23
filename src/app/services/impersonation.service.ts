@@ -1,7 +1,7 @@
 import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, Injector, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, catchError, defer, from, map, of, switchMap, tap, throwError } from 'rxjs';
+import { Observable, catchError, defer, from, map, of, switchMap, tap, throwIfEmpty, throwError } from 'rxjs';
 
 import { environment } from '../../environments/environment';
 import { LayoutStore } from '../components/core/layouts/layout.store';
@@ -14,6 +14,7 @@ import {
 } from '../types/impersonation.types';
 import { NotificationService } from './notification.service';
 import { SessionResetRegistry } from './session-reset.registry';
+import { whileSameSession } from './same-session';
 import { SessionService } from './session.service';
 import { TenantCachesService } from './tenant-caches.service';
 import {
@@ -156,25 +157,24 @@ export class ImpersonationService {
    * capaz de encerrar a sessão.
    */
   start(companyId: string): Observable<ImpersonationState> {
-    if (this.active()) {
-      return throwError(() => new Error('Já existe uma sessão de impersonação ativa nesta aba.'));
-    }
-    return this.http
-      .post<ImpersonationStartResponse>(API_BASE, { companyId })
-      .pipe(map((response) => this.begin(response)));
+    return this.open(API_BASE, companyId);
   }
 
   /**
-   * Abre a sessão de EDIÇÃO de suporte (`POST .../edit`). Mesmo ciclo de
-   * credenciais da leitura; o `mode` vem da resposta do servidor.
+   * Abre a sessão de EDIÇÃO de suporte; o `mode` vem da resposta do servidor.
    */
   startEdit(companyId: string): Observable<ImpersonationState> {
+    return this.open(`${API_BASE}/edit`, companyId);
+  }
+
+  /** Se o admin sair com o pedido no ar, termina em erro (a tela solta o botão) e nada é gravado. */
+  private open(url: string, companyId: string): Observable<ImpersonationState> {
     if (this.active()) {
       return throwError(() => new Error('Já existe uma sessão de impersonação ativa nesta aba.'));
     }
-    return this.http
-      .post<ImpersonationStartResponse>(`${API_BASE}/edit`, { companyId })
-      .pipe(map((response) => this.begin(response)));
+    return whileSameSession(this.session, () =>
+      this.http.post<ImpersonationStartResponse>(url, { companyId }),
+    ).pipe(map((response) => this.begin(response)), throwIfEmpty());
   }
 
   /**

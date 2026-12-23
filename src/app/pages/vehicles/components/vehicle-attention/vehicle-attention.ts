@@ -67,7 +67,7 @@ function rowValue(p: VehiclePendencia): string | null {
         </div>
       } @else if (!loaded()) {
         <div
-          class="h-36 bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none"
+          class="h-36 bg-placeholder-fill animate-pulse motion-reduce:animate-none"
           role="status"
           aria-label="Carregando o que precisa de atenção"
         ></div>

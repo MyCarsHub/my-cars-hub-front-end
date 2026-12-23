@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { Router, RouterModule } from '@angular/router';
+import { DockCreate } from '../../../components/core/dock/dock.store';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../../components/core/confirm-dialog/confirm-dialog';
@@ -82,6 +83,7 @@ const CATEGORY_OPTIONS: readonly { value: BlogCategoryFilter; label: string }[] 
     DataListMenuItem,
     ListToolbar,
     ListFilterSelect,
+    DockCreate,
   ],
   templateUrl: './admin-blog-list.html',
 })

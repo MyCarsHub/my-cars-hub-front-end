@@ -97,7 +97,7 @@ export function subpageKind(value: unknown): VehicleSubpageKind {
           [label]="backLabel()"
         />
         @if (kind === 'multas') {
-          <app-actions-menu label="Ações das multas" data-subpage-actions>
+          <app-actions-menu page label="Ações das multas" data-subpage-actions>
             <a
               role="menuitem"
               routerLink="/multas/novo"
@@ -173,7 +173,7 @@ export function subpageKind(value: unknown): VehicleSubpageKind {
 
     <ng-template #skeleton>
       <div
-        class="h-48 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none"
+        class="h-48 rounded-2xl bg-placeholder-fill animate-pulse motion-reduce:animate-none"
         role="status"
         aria-label="Carregando"
       ></div>

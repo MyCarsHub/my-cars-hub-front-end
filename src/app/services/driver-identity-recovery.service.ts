@@ -1,6 +1,6 @@
 import { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, finalize, shareReplay, throwError } from 'rxjs';
+import { EMPTY, EmptyError, Observable, catchError, finalize, shareReplay, throwError } from 'rxjs';
 
 import { CompanySelectionService } from './company-selection.service';
 import { SILENT_HTTP_ERRORS } from './http-errors.context';
@@ -55,6 +55,11 @@ export class DriverIdentityRecoveryService {
     const context = new HttpContext().set(SILENT_HTTP_ERRORS, true);
 
     this.inFlight = this.companySelection.select(companyId, context).pipe(
+      // Vazio = a sessão mudou no caminho. Um erro aqui faria o interceptor limpar a sessão de quem
+      // entrou no lugar; sem valor, o pedido antigo só termina.
+      catchError((error: unknown) =>
+        error instanceof EmptyError ? EMPTY : throwError(() => error),
+      ),
       finalize(() => {
         this.inFlight = null;
       }),

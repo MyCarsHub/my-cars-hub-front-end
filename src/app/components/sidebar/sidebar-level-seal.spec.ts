@@ -4,7 +4,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { Sidebar } from './sidebar';
 import { LayoutStore, Tenant } from '../core/layouts/layout.store';
@@ -37,6 +37,11 @@ const STARTER: CompanyAchievements = {
 
 /** Prancha `SelosMenuDesk`/`SelosMenuCel`: selo do nível, 24 px, ao lado do nome da empresa. */
 describe('Sidebar — selo do nível (canvas de selos, 07/12)', () => {
+  // Já baixados, os `import()` do menu respondem na hora, com a máquina ocupada ou não.
+  beforeAll(async () => {
+    await import('../achievements/sidebar-level-seal');
+    await import('../achievements/sidebar-checklist');
+  });
   beforeEach(() => {
     TestBed.resetTestingModule();
     sessionStorage.clear();

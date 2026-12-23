@@ -22,6 +22,7 @@
       <h2 id="fines-list-title" class="text-[17px] leading-6 font-semibold text-fg-body">Lista</h2>
       <!-- O único botão laranja da página. -->
       <a
+        appDockCreate
         routerLink="/multas/novo"
         data-new-fine
         class="press press-soft inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-xl
@@ -73,9 +74,9 @@
 
       @if (loading() && items().length === 0) {
         <div class="space-y-3" aria-hidden="true">
-          <div class="h-20 rounded-2xl bg-surface md:bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
-          <div class="h-20 rounded-2xl bg-surface md:bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
-          <div class="h-20 rounded-2xl bg-surface md:bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
+          <div class="h-20 rounded-2xl bg-surface md:bg-placeholder-fill dark:bg-placeholder-fill animate-pulse"></div>
+          <div class="h-20 rounded-2xl bg-surface md:bg-placeholder-fill dark:bg-placeholder-fill animate-pulse"></div>
+          <div class="h-20 rounded-2xl bg-surface md:bg-placeholder-fill dark:bg-placeholder-fill animate-pulse"></div>
         </div>
       }
 

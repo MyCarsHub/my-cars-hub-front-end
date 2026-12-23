@@ -2,6 +2,7 @@ import { Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DockStore } from '../../components/core/dock/dock.store';
 import { NotificationService } from '../../services/notification.service';
 import { DriverDashboard } from './driver-dashboard';
 import { DriverEarnings } from './driver-earnings';
@@ -37,6 +38,42 @@ describe('driver finance screens', () => {
   const q = <E extends HTMLElement>(sel: string) => doc().querySelector<E>(sel);
   const qa = (sel: string) => Array.from(doc().querySelectorAll<HTMLElement>(sel));
   const text = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+  describe('o + da barra de baixo', () => {
+    it.each<[string, Type<unknown>, string]>([
+      ['Dashboard, sem rolar', DriverDashboard, 'Lançar'],
+      ['Ganhos vazio', DriverEarnings, 'Novo ganho'],
+      ['Custos vazio', DriverExpenses, 'Novo custo'],
+    ])('%s: a página pronta já oferece, e ele abre a folha', (_, page, label) => {
+      const fixture = mount(page);
+      const offer = TestBed.inject(DockStore).offer();
+      expect(offer?.label()).toBe(label);
+      expect(q('[data-field="amount"]')).toBeNull();
+      offer?.run();
+      fixture.detectChanges();
+      expect(q('[data-field="amount"]')).not.toBeNull();
+      fixture.destroy();
+      expect(TestBed.inject(DockStore).offer()).toBeNull();
+    });
+
+    it.each<[string, 'never' | 'error']>([
+      ['carregando', 'never'],
+      ['com erro', 'error'],
+    ])('%s: nada a oferecer', (_, mode) => {
+      source.mode = mode;
+      mount(DriverEarnings);
+      expect(TestBed.inject(DockStore).offer()).toBeNull();
+    });
+
+    it('com a barra na tela o botão flutuante da lista sai', () => {
+      source.items = [income({})];
+      const fixture = mount(DriverEarnings);
+      expect(q('[data-action="fab"]')).not.toBeNull();
+      TestBed.inject(DockStore).visible.set(true);
+      fixture.detectChanges();
+      expect(q('[data-action="fab"]')).toBeNull();
+    });
+  });
 
   function typeAmount(fixture: ComponentFixture<unknown>, value: string): void {
     const input = q<HTMLInputElement>('[data-field="amount"]')!;

@@ -5,7 +5,7 @@
   recolhidos. TODA ação mora no ⋮ do topo (conversa primeiro, depois conta); nenhum botão solto.
 -->
 <app-default-page-layout [title]="detail()?.name ?? 'Empresa'" [description]="headerLine()">
-  <app-back-link pageBack link="/admin/companies" label="Empresas" placement="none" />
+  <app-back-link pageBack link="/admin/companies" label="Empresas" placement="none" class="next:lg:mb-4" />
 
   @if (detail(); as company) {
     <span pageBadge class="flex flex-wrap items-center gap-1.5" data-testid="header-chips">
@@ -44,7 +44,7 @@
        Um nó por bloco condicional: com dois, o Angular não projeta no slot. -->
   @if (detail(); as company) {
     <div pageActions class="flex justify-end" data-testid="detail-actions">
-      <app-actions-menu label="Ações da empresa" [menuWidth]="320">
+      <app-actions-menu page label="Ações da empresa" [menuWidth]="320">
         @if (caps.can('contato.ver')) {
           <span class="px-4 pt-2 pb-1 text-[11px] uppercase tracking-wide text-fg-faint" role="presentation">Conversa</span>
           <button type="button" dataListMenuItem data-testid="action-whatsapp" (click)="whatsApp()">
@@ -171,9 +171,9 @@
 
   @if (loading() && !detail()) {
     <div class="space-y-4" data-testid="detail-skeleton">
-      <div class="h-32 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
-      <div class="h-40 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
-      <div class="h-40 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse"></div>
+      <div class="h-32 rounded-2xl bg-placeholder-fill animate-pulse"></div>
+      <div class="h-40 rounded-2xl bg-placeholder-fill animate-pulse"></div>
+      <div class="h-40 rounded-2xl bg-placeholder-fill animate-pulse"></div>
     </div>
   } @else if (detail(); as company) {
     <div class="flex flex-col gap-4 sm:gap-5">

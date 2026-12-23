@@ -111,7 +111,7 @@ describe('ExpensesList', () => {
       expect(li.className).not.toMatch(/\bborder|divide-/);
       expect(li.className).not.toMatch(/\bbg-(rose|amber|emerald|primary|blue)/);
     }
-    expect(el.querySelector('[data-expense-category]')?.className).toMatch(/bg-surface-sunken/);
+    expect(el.querySelector('[data-expense-category]')?.className).toMatch(/bg-chip-neutral/);
   });
 
   it('ação de linha é o menu kebab com Editar e Excluir', () => {

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
-import { firstValueFrom, NEVER, of, throwError } from 'rxjs';
+import { firstValueFrom, NEVER, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService, FEATURES_REFRESH_TIMEOUT_MS } from './auth.service';
@@ -32,6 +32,7 @@ describe('AuthService.refreshFeaturesOnce', () => {
           useValue: {
             setItem: vi.fn((k: string, v: string) => (store[k] = v)),
             getItem: vi.fn((k: string) => store[k] ?? null),
+            getToken: vi.fn(() => store['token'] ?? null),
           },
         },
         { provide: HttpClient, useValue: { get: httpGet, post: vi.fn() } },
@@ -69,6 +70,22 @@ describe('AuthService.refreshFeaturesOnce', () => {
     httpGet.mockReturnValue(throwError(() => new Error('offline')));
     await expect(firstValueFrom(service.refreshFeaturesOnce())).resolves.toBeUndefined();
     expect(store['features']).toBe('[]');
+  });
+
+  it('drops a reply that arrives after logout, and still lets the navigation go on', async () => {
+    store['token'] = 'jwt';
+    const reply = new Subject<unknown>();
+    httpGet.mockReturnValue(reply);
+    const done = firstValueFrom(service.refreshFeaturesOnce());
+
+    store = {};
+    const before = featuresSessionVersion();
+    reply.next({ id: 'u1', features: ['CHARGES_FLEX'] });
+    reply.complete();
+
+    await expect(done).resolves.toBeUndefined();
+    expect(store).toEqual({});
+    expect(featuresSessionVersion()).toBe(before);
   });
 
   it('gives up after the timeout so navigation is never stuck', async () => {

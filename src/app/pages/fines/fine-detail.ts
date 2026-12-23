@@ -11,6 +11,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { DockBack } from '../../components/core/dock/dock.store';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
@@ -56,6 +57,7 @@ export const FINE_CHARGE_EXISTS = 'Já existe uma cobrança para esta multa.';
   selector: 'app-fine-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DockBack,
     RouterLink,
     FormsModule,
     NgTemplateOutlet,

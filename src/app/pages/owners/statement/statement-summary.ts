@@ -143,7 +143,7 @@ export interface ReceiptView {
           }
         </figure>
       } @else if (receiptLoading()) {
-        <div class="h-24 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse" aria-hidden="true"></div>
+        <div class="h-24 rounded-2xl bg-placeholder-fill animate-pulse" aria-hidden="true"></div>
       }
     </section>
   `,

@@ -19,6 +19,7 @@ import {
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { ApiErrorService } from '../../services/api-error.service';
 import { LoggerService } from '../../services/logger.service';
+import { ScrollLock } from '../core/overlay/scroll-lock.service';
 import {
   DOCX_RENDER_LIMIT_BYTES,
   FORMAT_LABEL,
@@ -103,6 +104,7 @@ export class DocumentPreviewViewer implements AfterViewInit, OnDestroy {
   private readonly logger = inject(LoggerService);
   private readonly pdfEngine = inject(PdfPreviewEngine);
   private readonly docxEngine = inject(DocxPreviewEngine);
+  private readonly scrollLock = inject(ScrollLock);
 
   readonly request = input.required<DocumentPreviewGallery>();
   /** X, Esc ou clique no fundo. Quem fecha de fato é o serviço. */
@@ -249,7 +251,6 @@ export class DocumentPreviewViewer implements AfterViewInit, OnDestroy {
   private readonly renderedAt = new Map<number, number>();
   private rerenderTimer: ReturnType<typeof setTimeout> | null = null;
   private scrollFrame = 0;
-  private previousBodyOverflow: string | null = null;
   private touchStart: { x: number; y: number; t: number } | null = null;
   private pinch: { dist: number; zoom: number; midX: number; midY: number } | null = null;
   private lastTap = 0;
@@ -291,9 +292,7 @@ export class DocumentPreviewViewer implements AfterViewInit, OnDestroy {
   }
 
   ngAfterViewInit(): void {
-    const body = this.document.body;
-    this.previousBodyOverflow = body.style.overflow;
-    body.style.overflow = 'hidden';
+    this.cleanups.push(this.scrollLock.hold());
     // O painel, não o primeiro botão: o leitor de tela anuncia o título primeiro.
     this.panel().nativeElement.focus({ preventScroll: true });
 
@@ -336,9 +335,6 @@ export class DocumentPreviewViewer implements AfterViewInit, OnDestroy {
     for (const fn of this.cleanups) fn();
     for (const url of this.objectUrls) URL.revokeObjectURL(url);
     this.objectUrls.clear();
-    if (this.previousBodyOverflow !== null) {
-      this.document.body.style.overflow = this.previousBodyOverflow;
-    }
   }
 
   // ================================================================ ações

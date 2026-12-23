@@ -9,6 +9,7 @@ import {
   FEATURES_SESSION_KEY,
   FeatureFlagsService,
   INDEPENDENT_DRIVER_FEATURE,
+  NEW_INTERFACE_FEATURE,
 } from './feature-flags.service';
 import { ImpersonationService } from './impersonation.service';
 import { MeResponse } from '../types/me-response.type';
@@ -98,6 +99,35 @@ describe('FeatureFlagsService (INDEPENDENT_DRIVER)', () => {
   });
 });
 
+/** Visual novo: aparência, então é a única que continua ligada na sessão de suporte. */
+describe('FeatureFlagsService (NEW_INTERFACE)', () => {
+  const impersonating = signal(false);
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    impersonating.set(false);
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [{ provide: ImpersonationService, useValue: { active: impersonating, reset: vi.fn() } }],
+    });
+  });
+
+  afterEach(() => sessionStorage.clear());
+
+  it('desligada sem a chave, mesmo com outras', () => {
+    sessionStorage.setItem(FEATURES_SESSION_KEY, JSON.stringify(['CHARGES_FLEX']));
+    expect(TestBed.inject(FeatureFlagsService).newInterface()).toBe(false);
+  });
+
+  it('ligada com a chave, e continua ligada na sessão de suporte', () => {
+    sessionStorage.setItem(FEATURES_SESSION_KEY, JSON.stringify([NEW_INTERFACE_FEATURE]));
+    const flags = TestBed.inject(FeatureFlagsService);
+    expect(flags.newInterface()).toBe(true);
+    impersonating.set(true);
+    expect(flags.newInterface()).toBe(true);
+  });
+});
+
 describe('AuthService grava `features` do /auth/me', () => {
   function meWith(features: string[] | null | undefined): MeResponse {
     return {
@@ -141,7 +171,7 @@ describe('AuthService grava `features` do /auth/me', () => {
   });
 });
 
-describe('CHARGES_FLEX acompanha logout e login na mesma aba (sem recarregar)', () => {
+describe('a chave acompanha logout e login na mesma aba (sem recarregar)', () => {
   let me: MeResponse;
 
   function meWith(features: string[] | null): MeResponse {
@@ -172,24 +202,27 @@ describe('CHARGES_FLEX acompanha logout e login na mesma aba (sem recarregar)', 
 
   afterEach(() => sessionStorage.clear());
 
-  it('liberado → logout → outra conta sem a chave → mesma conta de novo', () => {
+  it.each([
+    { feature: 'CHARGES_FLEX', on: (flags: FeatureFlagsService) => flags.chargesFlex() },
+    { feature: NEW_INTERFACE_FEATURE, on: (flags: FeatureFlagsService) => flags.newInterface() },
+  ])('$feature: liberado → logout → outra conta sem a chave → mesma conta de novo', ({ feature, on }) => {
     const auth = TestBed.inject(AuthService);
     const flags = TestBed.inject(FeatureFlagsService);
 
-    me = meWith(['CHARGES_FLEX']);
+    me = meWith([feature]);
     auth.hydrateSession().subscribe();
-    expect(flags.chargesFlex()).toBe(true);
+    expect(on(flags)).toBe(true);
 
     auth.logout();
-    expect(flags.chargesFlex()).toBe(false);
+    expect(on(flags)).toBe(false);
 
     me = meWith([]);
     auth.hydrateSession().subscribe();
-    expect(flags.chargesFlex()).toBe(false);
+    expect(on(flags)).toBe(false);
 
     auth.logout();
-    me = meWith(['CHARGES_FLEX']);
+    me = meWith([feature]);
     auth.hydrateSession().subscribe();
-    expect(flags.chargesFlex()).toBe(true);
+    expect(on(flags)).toBe(true);
   });
 });

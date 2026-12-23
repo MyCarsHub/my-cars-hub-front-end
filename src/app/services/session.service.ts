@@ -22,6 +22,12 @@ export class SessionService {
 
   private readonly telemetry = inject(TelemetryService);
   private readonly resetRegistry = inject(SessionResetRegistry);
+  private clearCount = 0;
+
+  /** How many times this tab's session was taken down: the same person signing in again is a new one. */
+  get clears(): number {
+    return this.clearCount;
+  }
 
   private get isBrowser(): boolean {
     return typeof window !== 'undefined' && typeof sessionStorage !== 'undefined';
@@ -66,6 +72,7 @@ export class SessionService {
    * armazenamento precisa enxergar a sessão já vazia.
    */
   clear(): void {
+    this.clearCount++;
     if (this.isBrowser) {
       sessionStorage.clear();
     }

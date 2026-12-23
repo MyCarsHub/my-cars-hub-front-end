@@ -28,11 +28,14 @@ import { NotificationBell } from '../../notification-bell/notification-bell';
 import { ImpersonationService } from '../../../services/impersonation.service';
 import { TourSpotlight } from '../../tour/tour-spotlight';
 import { TourService } from '../../tour/tour.service';
+import { ShellDock } from '../dock/shell-dock';
 import { DriverTopBar } from '../../sidebar/driver-top-bar';
 import { ThemeToggle } from '../../theme-toggle/theme-toggle';
 import { AdminSidebar } from '../../../pages/admin/shell/admin-sidebar';
 import { isAdminAreaUrl } from '../../../pages/admin/shell/admin-menu';
+import { NotificationFeedService } from '../../../services/notification-feed.service';
 import { ThemeService } from '../../../services/theme.service';
+import { UiNext, uiNextWhileAlive } from '../../../services/ui-next.service';
 import { PastDueBannerStore } from '../../past-due-banner/past-due-banner';
 import { formatDayMonthTime, parseServerTime } from '../../../utils/server-time';
 import { trialChipLabel } from '../../../utils/trial-chip';
@@ -58,7 +61,7 @@ const PAST_DUE_SNOOZE_MS = 24 * 60 * 60 * 1000;
 @Component({
   selector: 'app-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, Sidebar, AdminSidebar, PaywallDialog, NoticesPopup, NotificationBell, TourSpotlight, DriverTopBar, ThemeToggle, AsaasTestModeBar, NgComponentOutlet],
+  imports: [RouterOutlet, Sidebar, AdminSidebar, PaywallDialog, NoticesPopup, NotificationBell, TourSpotlight, DriverTopBar, ShellDock, ThemeToggle, AsaasTestModeBar, NgComponentOutlet],
   animations: [
     trigger('contentMargin', [
       // As MESMAS constantes da largura da sidebar: margem e coluna não podem divergir (o
@@ -93,12 +96,17 @@ const PAST_DUE_SNOOZE_MS = 24 * 60 * 60 * 1000;
       class="flex h-[calc(100dvh-var(--consent-banner-h,0px))] overflow-hidden bg-canvas"
       [class.pt-14]="impersonating()"
       [class.flex-col]="layout.mobileTopBar()"
-      [style.--page-top]="layout.mobileTopBar() ? '1.25rem' : null"
-      [style.--page-fill-offset]="layout.mobileTopBar() ? 'calc(4.75rem + env(safe-area-inset-top) + env(safe-area-inset-bottom) + var(--consent-banner-h, 0px))' : null"
-      [style.--page-top-lg]="layout.mobileTopBar() ? null : '0.75rem'"
+      [style.--page-top]="flatTop() ? '0.75rem' : layout.mobileTopBar() ? '1.25rem' : null"
+      [style.--page-fill-offset]="flatTop() ? 'calc(0.75rem + env(safe-area-inset-top) + env(safe-area-inset-bottom) + var(--consent-banner-h, 0px))' : layout.mobileTopBar() ? 'calc(4.75rem + env(safe-area-inset-top) + env(safe-area-inset-bottom) + var(--consent-banner-h, 0px))' : null"
+      [style.--page-top-lg]="layout.mobileTopBar() ? null : uiNext.on() ? '1.375rem' : '0.75rem'"
+      [style.--page-header-end]="cornerInPage() ? '7.5rem' : null"
       [style.--sidebar-w]="layout.isMobile() ? '0px' : layout.sidebarWidth()"
     >
-      @if (layout.mobileTopBar()) {
+      @if (flatTop()) {
+        <!-- Visual novo: sem barra de topo. O sino e a conta moram na linha do título de cada página
+             (\`app-page-top\`); aqui fica só a faixa do relógio do aparelho, por onde a página não rola. -->
+        <div class="h-[env(safe-area-inset-top)] shrink-0 bg-canvas" data-status-strip></div>
+      } @else if (layout.mobileTopBar()) {
         <!-- Menu novo (13/11): no celular o tema e o sino ficam presos na barra de topo. -->
         <app-driver-top-bar>
           <app-theme-toggle [bare]="true" />
@@ -122,12 +130,12 @@ const PAST_DUE_SNOOZE_MS = 24 * 60 * 60 * 1000;
         default-page-layout). No celular os dois moram na barra de topo (acima).
       -->
       <main
-        class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden transition-none"
+        class="group/main relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden transition-none"
         [@contentMargin]="contentState()"
       >
         <!-- Asaas de testes (só PLATFORM_ADMIN): faixa amarela no topo de todas as telas. -->
         <app-asaas-test-mode-bar />
-        @if (!layout.mobileTopBar()) {
+        @if (!layout.mobileTopBar() && !cornerInPage()) {
           <header class="relative z-40 shrink-0" data-desktop-bar>
             <div class="max-w-8xl mx-auto flex justify-end px-4 pt-4 sm:px-6 lg:px-10" data-bell-row>
               <!-- O tema aparece SEMPRE (também no onboarding); o sino, só depois dele. -->
@@ -145,9 +153,24 @@ const PAST_DUE_SNOOZE_MS = 24 * 60 * 60 * 1000;
           conteúdo. Sem ele, o bloco de referência é o <main>, que corta e não rola: focar esse
           campo empurra o <main> e a tela some.
         -->
-        <div #mainScroller class="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip" data-main-scroller>
+        <div #mainScroller class="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip next:pb-[var(--dock-h,0px)] next:*:block" data-main-scroller>
+          @if (cornerInPage()) {
+            <!-- Visual novo, computador: tema e sino na linha do título, rolando com a página
+                 (\`--page-header-end\` guarda o lugar deles). Página sem o cabeçalho comum: faixa própria. -->
+            <header
+              class="z-40 flex! items-center justify-end gap-2 px-4 pt-5.5 sm:px-6 lg:px-8 group-has-[app-default-page-layout]/main:absolute group-has-[app-default-page-layout]/main:right-0 group-has-[app-default-page-layout]/main:top-0"
+              data-page-tools
+            >
+              <app-theme-toggle />
+              @if (showBell()) {
+                <app-notification-bell variant="round" />
+              }
+            </header>
+          }
           <router-outlet />
         </div>
+        <!-- Visual novo, abaixo de lg: a barra de baixo. Publica \`--dock-h\`, lido na rolagem acima. -->
+        <app-shell-dock [trialLabel]="trialLabel()" />
       </main>
     </div>
     <app-notices-popup />
@@ -187,6 +210,8 @@ const PAST_DUE_SNOOZE_MS = 24 * 60 * 60 * 1000;
 export class AppShell implements OnInit, OnDestroy {
   protected readonly layout = inject(LayoutStore);
   private readonly theme = inject(ThemeService);
+  protected readonly uiNext = inject(UiNext);
+  private readonly feed = inject(NotificationFeedService);
   protected readonly access = inject(BillingAccessService);
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
@@ -211,6 +236,12 @@ export class AppShell implements OnInit, OnDestroy {
     if (role !== 'OWNER' && role !== 'MANAGER') return null;
     return trialChipLabel(status, Date.now());
   });
+
+  /** Celular no visual novo: nenhuma barra no topo. */
+  protected readonly flatTop = computed(() => this.uiNext.on() && this.layout.mobileTopBar());
+
+  /** Computador no visual novo: tema e sino dividem a linha do título. */
+  protected readonly cornerInPage = computed(() => this.uiNext.on() && !this.layout.mobileTopBar());
 
   protected readonly paywallOpen = signal(false);
   /**
@@ -248,6 +279,16 @@ export class AppShell implements OnInit, OnDestroy {
   private readonly mainScroller = viewChild<ElementRef<HTMLElement>>('mainScroller');
 
   constructor() {
+    uiNextWhileAlive();
+
+    // Sem barra de topo, cada página traz o próprio sino: o contador fica ligado aqui, para trocar de
+    // página não o desligar nem pedir de novo.
+    effect((onCleanup) => {
+      if (!this.flatTop() || !this.showBell()) return;
+      this.feed.startPolling();
+      onCleanup(() => this.feed.stopPolling());
+    });
+
     // O conteúdo rola num scroller próprio, não na janela, então a restauração de rolagem do
     // roteador não o alcança: sem isto, abrir Empresas do fim da Visão geral caía no fim da página.
     // Outra página (outro caminho) começa no topo; filtro na query e âncora mantêm a posição.
@@ -329,7 +370,8 @@ export class AppShell implements OnInit, OnDestroy {
       if (url.startsWith('/onboarding') || isAdminAreaUrl(url)) return;
       if (!this.session.isOnboardingCompleted()) return;
       try {
-        this.news.maybeShow();
+        // Com o acesso bloqueado, a tela é do bloqueio.
+        if (!this.access.isBlocked()) this.news.maybeShow();
         // "N novas" no item Novidades do menu (uma busca por pessoa e papel).
         this.newsFeed.loadUnreadCount();
       } catch {

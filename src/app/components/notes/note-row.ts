@@ -55,7 +55,7 @@ import { NoteCheck } from './note-check';
           @if (link(); as l) {
             <a
               class="press inline-flex items-center gap-1 h-[22px] max-w-[12rem] px-2 rounded-full text-xs font-semibold
-                     bg-surface-sunken dark:bg-surface-strong text-fg-soft hover:text-fg
+                     bg-chip-neutral text-fg-soft hover:text-fg
                      focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
               [routerLink]="l.route"
               [attr.aria-label]="'Abrir ' + l.label"

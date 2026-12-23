@@ -31,7 +31,9 @@ const ACTION =
   imports: [RouterLink],
   host: {
     class:
-      'lg:hidden block sticky bottom-0 z-20 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] bg-canvas',
+      'lg:hidden block sticky bottom-0 z-20 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] bg-canvas ' +
+      // Em cima da barra de baixo, a área segura já é dela.
+      'next:pb-[var(--action-bar-pb,max(1rem,env(safe-area-inset-bottom)))]',
   },
   styles: `
     @media (prefers-reduced-motion: no-preference) {

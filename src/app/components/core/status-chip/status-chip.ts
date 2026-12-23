@@ -1,4 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ViewEncapsulation,
+  computed,
+  input,
+} from '@angular/core';
 
 export type StatusChipTone = 'green' | 'orange' | 'amber' | 'neutral' | 'blue' | 'red' | 'white';
 
@@ -7,7 +13,7 @@ const TONE: Record<StatusChipTone, string> = {
   green: 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200',
   orange: 'bg-primary-50 dark:bg-primary-500/15 text-primary-700 dark:text-primary-300',
   amber: 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200',
-  neutral: 'bg-surface-sunken dark:bg-surface-strong text-fg-muted',
+  neutral: 'bg-surface-sunken dark:bg-surface-strong next:bg-chip-neutral text-fg-muted',
   blue: 'bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300',
   red: 'bg-rose-100 dark:bg-rose-500/15 text-rose-800 dark:text-rose-200',
   white: 'bg-white/15 text-white',
@@ -37,6 +43,17 @@ const WRAP_BASE =
 @Component({
   selector: 'app-status-chip',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  encapsulation: ViewEncapsulation.None,
+  /*
+   * No visual novo o azul é o oficial da marca, venha ele do tom ou de uma classe pronta de
+   * `status-maps.ts` ("Ativo", "Agendada"): todo chip azul do app muda aqui, num lugar só.
+   */
+  styles: `
+    .ui-next app-status-chip[class*='bg-blue-']:not(.theme-paper *) {
+      background-color: var(--color-brand-blue-soft);
+      color: var(--color-brand-blue-strong);
+    }
+  `,
   host: { '[class]': 'hostClass()' },
   template: `<ng-content />`,
 })
@@ -54,6 +71,8 @@ export class StatusChip {
       return `${WRAP_BASE} ${size} ${color}`;
     }
     const size = this.size() === 'sm' ? 'h-[22px] px-2 text-xs' : 'h-[26px] px-2.5 text-[12.5px]';
-    return `${BASE} ${size} ${color}`;
+    // The new look has one small chip, 24px high.
+    const room = this.size() === 'sm' ? ' next:h-6 next:px-2.5' : '';
+    return `${BASE} ${size}${room} ${color}`;
   });
 }

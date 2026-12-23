@@ -142,7 +142,7 @@ export const VEHICLE_FINES_PAGE = 100;
       }
     } @else {
       <div
-        class="h-48 rounded-2xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none"
+        class="h-48 rounded-2xl bg-placeholder-fill animate-pulse motion-reduce:animate-none"
         role="status"
         aria-label="Carregando as multas"
       ></div>

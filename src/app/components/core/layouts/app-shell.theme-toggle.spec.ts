@@ -16,7 +16,12 @@ import { ImpersonationService } from '../../../services/impersonation.service';
  * papéis, no celular e no desktop, e até no onboarding (quando o sino ainda não monta).
  */
 describe('AppShell — botão de tema ao lado do sino', () => {
-  function render(role: 'OWNER' | 'MANAGER' | 'DRIVER', onboardingCompleted = true, width = 1280) {
+  function render(
+    role: 'OWNER' | 'MANAGER' | 'DRIVER',
+    onboardingCompleted = true,
+    width = 1280,
+    features: string | null = null,
+  ) {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -27,7 +32,7 @@ describe('AppShell — botão de tema ao lado do sino', () => {
         {
           provide: SessionService,
           useValue: {
-            getItem: () => null,
+            getItem: (key: string) => (key === 'features' ? features : null),
             setItem: () => void 0,
             isOnboardingCompleted: () => onboardingCompleted,
             isPlatformAdmin: () => false,
@@ -87,5 +92,15 @@ describe('AppShell — botão de tema ao lado do sino', () => {
     const host = render('OWNER', false);
     expect(host.querySelector('app-notification-bell')).toBeNull();
     expect(host.querySelector('header [data-theme-toggle]')).not.toBeNull();
+  });
+
+  it('visual novo: a classe do <html> nasce e sai com a casca, e só para quem tem a chave', () => {
+    const root = document.documentElement.classList;
+    render('OWNER');
+    expect(root.contains('ui-next')).toBe(false);
+    render('OWNER', true, 1280, '["NEW_INTERFACE"]');
+    expect(root.contains('ui-next')).toBe(true);
+    TestBed.resetTestingModule();
+    expect(root.contains('ui-next')).toBe(false);
   });
 });

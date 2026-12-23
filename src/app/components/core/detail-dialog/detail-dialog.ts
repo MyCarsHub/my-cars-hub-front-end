@@ -1,4 +1,4 @@
-import { DOCUMENT, isPlatformBrowser } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,32 +12,21 @@ import {
   output,
   viewChild,
 } from '@angular/core';
-import { animate, style, transition, trigger } from '@angular/animations';
 
-/**
- * Seletor dos nós que participam do ciclo de Tab dentro do painel. `[tabindex="-1"]`
- * fica de fora de propósito: o próprio painel usa `-1` para receber o foco inicial
- * sem entrar na ordem de tabulação.
- */
-const FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'button:not([disabled])',
-  'textarea:not([disabled])',
-  'input:not([disabled]):not([type="hidden"])',
-  'select:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(',');
+import { UiNext } from '../../../services/ui-next.service';
+import { BottomSheet } from '../bottom-sheet/bottom-sheet';
+import { Button } from '../button/button';
+import { DIALOG_ANIMATIONS } from '../overlay/dialog-animations';
+import { focusableIn, trapTab } from '../overlay/focus-trap';
+import { ScrollLock } from '../overlay/scroll-lock.service';
 
 /**
  * Diálogo de **leitura**: mostra conteúdo longo que o card de origem corta.
  * Diferente do `ConfirmDialog` (decisão) e dos diálogos de formulário (edição),
  * aqui não há ação destrutiva — só um botão de fechar.
  *
- * É a implementação de referência do bloco "Diálogos do app não têm focus trap
- * nem trava de scroll" (documentation/FIXES.md): mantém Tab/Shift+Tab presos ao
- * painel, devolve o foco ao elemento que abriu, fecha no `Escape` e trava a
- * rolagem do `body` enquanto está aberto. Nenhuma dependência externa (o repo
- * não tem Angular CDK).
+ * Mantém Tab/Shift+Tab presos ao painel, devolve o foco ao elemento que abriu, fecha
+ * no `Escape` e trava a rolagem do `body` enquanto está aberto (`core/overlay`).
  *
  * Mobile-first: folha colada na base (`items-end`) que vira caixa centrada a
  * partir de `sm`; o corpo rola sozinho e o painel nunca passa de 90vh.
@@ -54,34 +43,18 @@ const FOCUSABLE_SELECTOR = [
   selector: 'app-detail-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './detail-dialog.html',
-  animations: [
-    trigger('backdrop', [
-      transition(':enter', [style({ opacity: 0 }), animate('150ms ease-out', style({ opacity: 1 }))]),
-      transition(':leave', [animate('150ms ease-in', style({ opacity: 0 }))]),
-    ]),
-    trigger('dialog', [
-      transition(':enter', [
-        style({ opacity: 0, transform: 'scale(0.95) translateY(-8px)' }),
-        animate(
-          '200ms cubic-bezier(0.4, 0, 0.2, 1)',
-          style({ opacity: 1, transform: 'scale(1) translateY(0)' }),
-        ),
-      ]),
-      transition(':leave', [
-        animate(
-          '150ms cubic-bezier(0.4, 0, 0.2, 1)',
-          style({ opacity: 0, transform: 'scale(0.95) translateY(-8px)' }),
-        ),
-      ]),
-    ]),
-  ],
+  imports: [BottomSheet, Button, NgTemplateOutlet],
+  animations: DIALOG_ANIMATIONS,
 })
 export class DetailDialog {
   private static instanceCounter = 0;
 
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly scrollLock = inject(ScrollLock);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  /** No visual novo o foco, o Esc, a trava e o movimento são da folha: nada abaixo roda. */
+  protected readonly next = inject(UiNext).on;
 
   /** Controla a visibilidade. */
   readonly open = input.required<boolean>();
@@ -118,8 +91,7 @@ export class DetailDialog {
 
   /** Elemento que tinha o foco antes de abrir; recebe o foco de volta ao fechar. */
   private previouslyFocused: HTMLElement | null = null;
-  /** Valor original de `body.style.overflow`, restaurado ao destravar. */
-  private previousBodyOverflow: string | null = null;
+  private unlockScroll: (() => void) | null = null;
 
   constructor() {
     effect(() => {
@@ -151,28 +123,9 @@ export class DetailDialog {
       this.onClose();
       return;
     }
-    if (event.key !== 'Tab') return;
-
-    const items = this.focusables();
-    if (items.length === 0) {
-      // Nada focável: o painel é o único destino possível.
-      event.preventDefault();
-      this.panelRef()?.nativeElement.focus({ preventScroll: true });
-      return;
-    }
-
-    const index = items.indexOf(this.document.activeElement as HTMLElement);
-    if (event.shiftKey) {
-      // index === -1 significa foco no próprio painel: Shift+Tab vai para o fim.
-      if (index <= 0) {
-        event.preventDefault();
-        items[items.length - 1].focus({ preventScroll: true });
-      }
-      return;
-    }
-    if (index === items.length - 1) {
-      event.preventDefault();
-      items[0].focus({ preventScroll: true });
+    const panel = this.panelRef()?.nativeElement;
+    if (event.key === 'Tab' && panel) {
+      trapTab(event, panel, focusableIn(panel), { preventScroll: true });
     }
   }
 
@@ -181,37 +134,17 @@ export class DetailDialog {
       const active = this.document.activeElement;
       this.previouslyFocused = active instanceof HTMLElement ? active : null;
     }
-    this.lockScroll();
+    if (this.isBrowser) this.unlockScroll ??= this.scrollLock.hold();
     // Foco no container (não no botão de fechar) para o leitor de tela anunciar
     // título + corpo antes de qualquer controle.
     panel.focus({ preventScroll: true });
   }
 
   private teardown(): void {
-    this.unlockScroll();
+    this.unlockScroll?.();
+    this.unlockScroll = null;
     const target = this.previouslyFocused;
     this.previouslyFocused = null;
     if (target?.isConnected) target.focus({ preventScroll: true });
-  }
-
-  private focusables(): HTMLElement[] {
-    const panel = this.panelRef()?.nativeElement;
-    if (!panel) return [];
-    return Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-      (el) => el.getAttribute('aria-hidden') !== 'true',
-    );
-  }
-
-  private lockScroll(): void {
-    if (!this.isBrowser || this.previousBodyOverflow !== null) return;
-    const body = this.document.body;
-    this.previousBodyOverflow = body.style.overflow;
-    body.style.overflow = 'hidden';
-  }
-
-  private unlockScroll(): void {
-    if (this.previousBodyOverflow === null) return;
-    this.document.body.style.overflow = this.previousBodyOverflow;
-    this.previousBodyOverflow = null;
   }
 }

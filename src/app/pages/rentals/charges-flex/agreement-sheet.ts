@@ -36,9 +36,9 @@ const ROLE_LABELS: Record<string, string> = { OWNER: 'dono', MANAGER: 'gerente' 
       <div class="flex flex-col gap-4" data-testid="agreement-sheet">
         @if (loading()) {
           <div class="flex flex-col gap-2" aria-busy="true">
-            <div class="h-14 rounded-xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none"></div>
-            <div class="h-14 rounded-xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none"></div>
-            <div class="h-14 rounded-xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse motion-reduce:animate-none"></div>
+            <div class="h-14 rounded-xl bg-placeholder-fill animate-pulse motion-reduce:animate-none"></div>
+            <div class="h-14 rounded-xl bg-placeholder-fill animate-pulse motion-reduce:animate-none"></div>
+            <div class="h-14 rounded-xl bg-placeholder-fill animate-pulse motion-reduce:animate-none"></div>
           </div>
         } @else if (error(); as err) {
           <app-alert-banner variant="error" [message]="err" />

@@ -47,7 +47,7 @@ function fold(s: string): string {
         <div class="space-y-2" aria-busy="true" role="status" aria-label="Carregando proprietários">
           @for (i of [1, 2, 3]; track i) {
             <div
-              class="h-14 rounded-xl bg-surface-sunken dark:bg-placeholder-fill animate-pulse"
+              class="h-14 rounded-xl bg-placeholder-fill animate-pulse"
             ></div>
           }
         </div>

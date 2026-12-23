@@ -88,6 +88,8 @@ export interface VehicleListItem {
   licensingExpiration: string | null;
   status: VehicleStatus;
   createdDate: string;
+  /** FEAT-0774: a cor do cadastro, texto livre. Ausente em back anterior: o desenho sai branco. */
+  color?: string | null;
   /** FIX-0263/0264: o backend deriva na própria query da listagem — nunca null. */
   sold: boolean;
   ipvaStatus?: IpvaStatus | null;

@@ -40,7 +40,7 @@ interface ProgressRow {
         <p class="m-0 -mt-2 text-[15px] leading-normal text-fg-muted" role="status" data-batch-sub>
           {{ sub() }}
         </p>
-        <div class="h-1.5 rounded-full bg-surface-sunken overflow-hidden" aria-hidden="true">
+        <div class="h-1.5 rounded-full bg-surface-sunken next:bg-placeholder-fill overflow-hidden" aria-hidden="true">
           <i
             class="block h-full rounded-full bg-primary-500 transition-[width] motion-reduce:transition-none"
             [style.width.%]="percent()"

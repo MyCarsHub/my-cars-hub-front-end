@@ -6,6 +6,7 @@ import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { LayoutStore } from '../../components/core/layouts/layout.store';
 import { PageCard } from '../../components/core/page-card/page-card';
+import { DockCreate } from '../../components/core/dock/dock.store';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
@@ -51,6 +52,7 @@ function payoutRank(r: OwnerRow): number {
     OwnersKpis,
     OwnerCard,
     OwnersTable,
+    DockCreate,
   ],
   templateUrl: './owners-list.html',
 })

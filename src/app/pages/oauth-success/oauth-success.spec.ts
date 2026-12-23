@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { convertToParamMap } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { EmptyError, of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { OauthSuccess } from './oauth-success';
@@ -311,7 +311,7 @@ describe('OauthSuccess — a raw ?token= in the URL is ignored', () => {
  * tinha falhado ou se a página só recarregou. Agora volta com `?erro=google`, que o login lê.
  */
 describe('OauthSuccess — falha na troca volta ao login com o motivo', () => {
-  async function run(post: ReturnType<typeof vi.fn>): Promise<{
+  async function run(post: ReturnType<typeof vi.fn>, getMe = vi.fn()): Promise<{
     navigate: ReturnType<typeof vi.fn>;
     clear: ReturnType<typeof vi.fn>;
   }> {
@@ -323,7 +323,7 @@ describe('OauthSuccess — falha na troca volta ao login com o motivo', () => {
       providers: [
         { provide: HttpClient, useValue: { post } },
         { provide: Router, useValue: { navigate, navigateByUrl: vi.fn() } },
-        { provide: AuthService, useValue: { getMe: vi.fn() } },
+        { provide: AuthService, useValue: { getMe } },
         {
           provide: SessionService,
           useValue: {
@@ -355,6 +355,16 @@ describe('OauthSuccess — falha na troca volta ao login com o motivo', () => {
       queryParams: { erro: 'google' },
       replaceUrl: true,
     });
+  });
+
+  it('a sessão mudou no caminho → volta ao login sem limpar a sessão nova', async () => {
+    const { navigate, clear } = await run(
+      vi.fn(() => of({ token: 'jwt' })),
+      vi.fn(() => throwError(() => new EmptyError())),
+    );
+    expect(navigate).toHaveBeenCalledWith(['/login'], expect.anything());
+    // Só a limpeza de antes de gravar o token; a do erro não acontece.
+    expect(clear).toHaveBeenCalledTimes(1);
   });
 
   it('resposta sem token → volta com ?erro=google', async () => {

@@ -123,7 +123,7 @@
 
                 @if (isAdmin() && task.authorName) {
                 <div class="flex items-center gap-1.5 mb-2">
-                  <div class="w-5 h-5 rounded-full bg-surface-sunken dark:bg-surface-strong flex items-center justify-center text-[10px] font-bold text-fg-muted">
+                  <div class="w-5 h-5 rounded-full bg-chip-neutral flex items-center justify-center text-[10px] font-bold text-fg-muted">
                     {{ authorInitial(task) }}
                   </div>
                   <span class="text-[10px] font-semibold text-fg-subtle uppercase tracking-wider truncate">
@@ -172,7 +172,8 @@
                     [class.bg-primary-low]="task.hasVoted" [class.dark:bg-primary-500/15]="task.hasVoted"
                     [class.text-primary-700]="task.hasVoted" [class.dark:text-primary-400]="task.hasVoted"
                     [class.border-primary-low]="task.hasVoted"
-                    [class.bg-surface-muted]="!task.hasVoted"
+                    [class.bg-surface-muted]="!task.hasVoted" [class.next:dark:bg-chip-neutral]="!task.hasVoted"
+                    [class.next:dark:hover:bg-primary-500/15]="!task.hasVoted"
                     [class.text-fg-subtle]="!task.hasVoted"
                     [class.border-edge]="!task.hasVoted"
                     [class.hover:bg-primary-low]="!task.hasVoted" [class.dark:hover:bg-primary-500/15]="!task.hasVoted"
@@ -247,7 +248,7 @@
       </div>
       <div class="flex items-center gap-3">
         <span class="inline-flex items-center justify-center min-w-[28px] px-2 py-0.5 text-[11px] font-bold
-                     text-fg-muted bg-surface-sunken border border-edge rounded-full tracking-wider uppercase">
+                     text-fg-muted bg-surface-sunken next:bg-chip-neutral border border-edge rounded-full tracking-wider uppercase">
           {{ rejectedTasks().length }}
         </span>
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
@@ -401,7 +402,7 @@
             {{ statusLabel(detail.status) }}
           </span>
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold
-                       text-fg-muted bg-surface-muted border border-edge">
+                       text-fg-muted bg-surface-muted next:bg-chip-neutral border border-edge">
             <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none"
               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path>
@@ -410,7 +411,7 @@
           </span>
           @if (isAdmin() && detail.authorName) {
             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold
-                         text-fg-muted bg-surface-muted border border-edge">
+                         text-fg-muted bg-surface-muted next:bg-chip-neutral border border-edge">
               {{ detail.authorName }}
             </span>
           }

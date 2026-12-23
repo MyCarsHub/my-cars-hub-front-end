@@ -89,6 +89,8 @@ a.app:focus-visible { outline: 2px solid var(--color-primary-400); outline-offse
 .tile.g svg { width: 24px; height: 24px; }
 .app.paint .tile.g { background: rgba(255, 255, 255, 0.2); color: var(--color-white); }
 .app:not(.paint) .chip { background: var(--color-surface-sunken); color: var(--color-fg-muted); }
+/* No escuro o fundo do chip e do quadro teria a cor do cartão: o visual novo usa o tom neutro. */
+:host-context(.ui-next) .app:not(.paint) :is(.chip, .tile.g) { background: var(--color-chip-neutral); }
 .amt.count { font-family: inherit; font-size: min(36px, 11cqi); letter-spacing: -0.02em; white-space: normal; }
 .amt.count small { font-size: 0.42em; margin: 0 0 0 4px; }
 

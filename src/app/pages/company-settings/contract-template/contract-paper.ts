@@ -141,7 +141,7 @@ export type PaperMode = 'example' | 'names';
       >
         <div class="mx-auto mb-3 h-4 w-3/5 rounded bg-surface-strong dark:bg-placeholder-fill motion-safe:animate-pulse"></div>
         @for (w of skeleton; track $index) {
-          <div class="h-3 rounded bg-surface-sunken dark:bg-placeholder-fill motion-safe:animate-pulse" [style.width]="w"></div>
+          <div class="h-3 rounded bg-placeholder-fill motion-safe:animate-pulse" [style.width]="w"></div>
         }
       </div>
     } @else if (paragraphs().length === 0) {
@@ -162,7 +162,7 @@ export type PaperMode = 'example' | 'names';
             <div class="h-1.5 w-3/5 rounded bg-surface-strong"></div>
           </div>
           <span class="absolute -bottom-3 -right-3 flex h-10 w-10 items-center justify-center theme-paper rounded-full bg-surface text-primary-700 dark:text-primary-400 shadow-md ring-1 ring-black/5">
-            <app-contract-icon [name]="emptyIcon()" [size]="20" />
+            <app-contract-icon paper [name]="emptyIcon()" [size]="20" />
           </span>
         </div>
         <p class="m-0 max-w-[34ch] text-[15px] leading-relaxed text-fg-soft">{{ emptyText() }}</p>
@@ -182,7 +182,7 @@ export type PaperMode = 'example' | 'names';
               class="m-0 rounded-md doc-serif leading-[1.75] text-fg-body break-words transition-colors duration-300"
               [class]="paragraphClass(p)"
               [attr.data-focus]="p.focus ? 'true' : null"
-            ><!-- Uma linha só: espaço entre os spans viraria espaço no texto do contrato. -->@for (s of p.segments; track $index) {@if (s.kind === 'protected') {<span data-protected [class]="segmentClass(s)" [attr.title]="s.label"><app-contract-icon name="lock" [size]="12" [stroke]="2.5" class="mr-0.5 align-[-1px] text-fg-muted" />{{ s.text }}<span class="sr-only"> ({{ s.label }})</span></span>}@else {<span [class]="segmentClass(s)" [attr.title]="segmentTitle(s)" [attr.data-focus]="isFocused(s) ? 'true' : null">{{ segmentText(s) }}@if (segmentNote(s); as note) {<span data-field-note [class]="noteClass(s)">{{ note }}</span>}@if (segmentCode(s); as code) {<span data-field-code class="ml-1 select-all font-mono text-[12px] font-normal text-fg-soft">{{ code }}</span>}</span>}}</p>
+            ><!-- Uma linha só: espaço entre os spans viraria espaço no texto do contrato. -->@for (s of p.segments; track $index) {@if (s.kind === 'protected') {<span data-protected [class]="segmentClass(s)" [attr.title]="s.label"><app-contract-icon paper name="lock" [size]="12" [stroke]="2.5" class="mr-0.5 align-[-1px] text-fg-muted" />{{ s.text }}<span class="sr-only"> ({{ s.label }})</span></span>}@else {<span [class]="segmentClass(s)" [attr.title]="segmentTitle(s)" [attr.data-focus]="isFocused(s) ? 'true' : null">{{ segmentText(s) }}@if (segmentNote(s); as note) {<span data-field-note [class]="noteClass(s)">{{ note }}</span>}@if (segmentCode(s); as code) {<span data-field-code class="ml-1 select-all font-mono text-[12px] font-normal text-fg-soft">{{ code }}</span>}</span>}}</p>
           }
         </article>
       </div>

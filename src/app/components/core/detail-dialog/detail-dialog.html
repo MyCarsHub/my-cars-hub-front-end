@@ -1,4 +1,19 @@
+<!-- Um `ng-content` por componente: repetido nos dois visuais, só um deles receberia o conteúdo. -->
+<ng-template #content><ng-content /></ng-template>
+<ng-template #actions><ng-content select="[dialogActions]" /></ng-template>
+
 @if (open()) {
+@if (next()) {
+<app-bottom-sheet #sheet comesBack [title]="title()" [subtitle]="subtitle() || null" (closed)="onClose()">
+  <ng-container [ngTemplateOutlet]="content" />
+  <div sheetFooter class="flex flex-wrap gap-2 *:grow empty:hidden">
+    <ng-container [ngTemplateOutlet]="actions" />
+    @if (showCloseAction()) {
+    <button appButton="neutral" type="button" (click)="sheet.requestClose()">{{ closeLabel() }}</button>
+    }
+  </div>
+</app-bottom-sheet>
+} @else {
 <div @backdrop class="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm" (click)="onClose()" aria-hidden="true"></div>
 
 <div @dialog role="dialog" aria-modal="true" [attr.aria-labelledby]="titleId" [attr.aria-describedby]="bodyId"
@@ -29,12 +44,12 @@
     </div>
 
     <div [id]="bodyId" class="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 pb-5 sm:pb-6">
-      <ng-content />
+      <ng-container [ngTemplateOutlet]="content" />
     </div>
 
     <div class="flex justify-end gap-2 px-4 sm:px-6 py-3 sm:py-4 bg-surface-muted border-t border-edge-soft">
       <!-- Ações de quem abriu (opcional). Sem elas, o rodapé é só o botão de fechar. -->
-      <ng-content select="[dialogActions]" />
+      <ng-container [ngTemplateOutlet]="actions" />
       @if (showCloseAction()) {
       <button type="button" (click)="onClose()"
         class="w-full sm:w-auto px-4 py-2.5 text-sm font-medium text-fg-muted bg-surface border border-edge hover:bg-surface-sunken rounded-xl transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-edge-strong cursor-pointer">
@@ -44,4 +59,5 @@
     </div>
   </div>
 </div>
+}
 }

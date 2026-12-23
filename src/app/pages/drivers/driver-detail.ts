@@ -9,10 +9,14 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { BackLink } from '../../components/core/back-link/back-link';
+import { listReturn } from '../../components/lists/list-return';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { DetailActions } from '../../components/core/detail-actions/detail-actions';
+import { Icon } from '../../components/core/icon/icon';
+import { DataListMenuItem } from '../../components/lists/data-list/data-list-menu-item';
+import { NgTemplateOutlet } from '@angular/common';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { InviteShare } from '../../components/invite-share/invite-share';
 import { ApiErrorService } from '../../services/api-error.service';
@@ -45,6 +49,9 @@ import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-
     PageCard,
     ConfirmDialog,
     DetailActions,
+    DataListMenuItem,
+    Icon,
+    NgTemplateOutlet,
     AlertBanner,
     InviteShare,
     DriverDocumentsCard,
@@ -66,6 +73,7 @@ export class DriverDetail implements OnInit {
   private readonly session = inject(SessionService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  protected readonly list = listReturn('/motoristas');
 
   protected readonly driver = signal<DriverResponse | null>(null);
   protected readonly loading = signal(false);
@@ -168,7 +176,7 @@ export class DriverDetail implements OnInit {
 
   protected readonly statusInfo = computed(() => {
     const s = this.driver()?.status;
-    if (!s) return { label: '—', chip: 'bg-surface-sunken dark:bg-surface-strong text-fg-soft' };
+    if (!s) return { label: '—', chip: 'bg-chip-neutral text-fg-soft' };
     const meta = driverStatusMeta(s);
     return { label: meta.label, chip: meta.chip };
   });

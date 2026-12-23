@@ -37,7 +37,7 @@ const MAX_BYTES = 5 * 1024 * 1024;
         <span>
           Abra seu contrato no Word e faça <strong>Localizar e substituir</strong>: troque os dados fixos pelos campos. Por exemplo, para
           <strong data-field-label class="font-semibold text-fg">{{ driverLabel }}</strong> digite
-          <code class="select-all rounded bg-surface-sunken px-1.5 py-px font-mono text-[13px] text-fg-soft">{{ driverCode }}</code>.
+          <code class="select-all rounded bg-surface-sunken next:bg-chip-neutral px-1.5 py-px font-mono text-[13px] text-fg-soft">{{ driverCode }}</code>.
           No contrato exemplo, cada campo mostra o nome e, ao lado, o que digitar.
         </span>
       </li>

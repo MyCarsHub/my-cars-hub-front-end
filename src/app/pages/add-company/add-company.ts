@@ -12,7 +12,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
-import { Subject, catchError, map, of, switchMap } from 'rxjs';
+import { Subject, catchError, map, of, switchMap, throwIfEmpty } from 'rxjs';
 
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
@@ -508,7 +508,11 @@ export class AddCompany implements OnInit {
     this.error.set(null);
     this.companySelection
       .select(created.companyId)
-      .pipe(switchMap(() => this.companySelection.refreshCompaniesFromMe()))
+      .pipe(
+        switchMap(() => this.companySelection.refreshCompaniesFromMe()),
+        // Empty = the session changed during the switch: same answer as a failed switch.
+        throwIfEmpty(),
+      )
       .subscribe({
         next: () => {
           const tenant = {

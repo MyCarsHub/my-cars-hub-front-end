@@ -1,5 +1,5 @@
 <app-default-page-layout [title]="name" description="Consulta as multas da frota e traz para a página Multas.">
-  <app-back-link pageBack link="/configuracoes/integracoes" label="Integrações" placement="none" />
+  <app-back-link pageBack link="/configuracoes/integracoes" label="Integrações" placement="none" class="next:lg:mb-4" />
   @if (chip(); as ch) {
     <app-status-chip pageBadge [tone]="ch.tone" data-testid="finder-chip">{{ ch.label }}</app-status-chip>
   }

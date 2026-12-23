@@ -1,43 +1,37 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
   computed,
+  inject,
   input,
   output,
   viewChild,
 } from '@angular/core';
-import { animate, style, transition, trigger } from '@angular/animations';
+
+import { UiNext } from '../../../services/ui-next.service';
+import { BottomSheet } from '../bottom-sheet/bottom-sheet';
+import { Button, ButtonKind } from '../button/button';
+import { DIALOG_ANIMATIONS } from '../overlay/dialog-animations';
 
 export type ConfirmDialogVariant = 'info' | 'warning' | 'danger' | 'success';
+
+/** No visual novo a cor diz o que a ação faz, não o ícone: laranja segue, rosa apaga, verde entra. */
+const CONFIRM_KIND: Record<ConfirmDialogVariant, ButtonKind> = {
+  info: 'primary',
+  warning: 'primary',
+  danger: 'danger',
+  success: 'positive',
+};
 
 @Component({
   selector: 'app-confirm-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './confirm-dialog.html',
-  animations: [
-    trigger('backdrop', [
-      transition(':enter', [
-        style({ opacity: 0 }),
-        animate('150ms ease-out', style({ opacity: 1 })),
-      ]),
-      transition(':leave', [
-        animate('150ms ease-in', style({ opacity: 0 })),
-      ]),
-    ]),
-    trigger('dialog', [
-      transition(':enter', [
-        style({ opacity: 0, transform: 'scale(0.95) translateY(-8px)' }),
-        animate('200ms cubic-bezier(0.4, 0, 0.2, 1)',
-          style({ opacity: 1, transform: 'scale(1) translateY(0)' })),
-      ]),
-      transition(':leave', [
-        animate('150ms cubic-bezier(0.4, 0, 0.2, 1)',
-          style({ opacity: 0, transform: 'scale(0.95) translateY(-8px)' })),
-      ]),
-    ]),
-  ],
+  imports: [BottomSheet, Button, NgTemplateOutlet],
+  animations: DIALOG_ANIMATIONS,
 })
 export class ConfirmDialog {
   /** Controls visibility */
@@ -106,6 +100,8 @@ export class ConfirmDialog {
   private readonly cancelBtn = viewChild<ElementRef<HTMLButtonElement>>('cancelBtn');
 
   protected readonly large = computed(() => this.size() === 'large');
+  protected readonly next = inject(UiNext).on;
+  protected readonly confirmKind = computed(() => CONFIRM_KIND[this.variant()]);
 
   constructor() {
     afterRenderEffect(() => {
