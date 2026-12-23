@@ -403,7 +403,7 @@ export function copyFields(data: RentalInvoiceIssueData): CopyField[] {
     return { key, label, value: lacks ? absent : value, copy: lacks ? null : copy, numeric };
   };
   const lacks = (what: RentalInvoiceMissing) => data.missing.includes(what);
-  return [
+  const fields = [
     field('driver', 'Motorista', data.driverName),
     field('document', data.documentType === 'CNPJ' ? 'CNPJ' : 'CPF', data.document, {
       numeric: true,
@@ -424,6 +424,8 @@ export function copyFields(data: RentalInvoiceIssueData): CopyField[] {
       copy: data.serviceCode,
     }),
   ];
+  // Já marcada, o dado que sumiu (motorista ou aluguel apagados) não é algo a preencher.
+  return data.item.mark ? fields.filter((f) => f.copy) : fields;
 }
 
 /** "Copiar tudo": uma linha por dado, só o que existe. */

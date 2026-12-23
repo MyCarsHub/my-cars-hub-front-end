@@ -247,6 +247,8 @@ describe('Notas do aluguel', () => {
     issue('c3').flush(issueData(erased, { document: null, address: null }));
     fixture.detectChanges();
     expect(id('invoice-issued')?.textContent).toContain('Nota 14');
+    expect(id('invoice-field-amount')).toBeTruthy();
+    expect(text()).not.toContain('Falta preencher');
     expect(text()).not.toMatch(/null|undefined/);
   });
 
@@ -428,8 +430,9 @@ describe('Notas do aluguel', () => {
       expect(text()).toContain('Use só números.');
       http.expectNone((r) => r.method === 'POST');
       type('invoice-number', '17');
-      click(id('invoice-save'));
-      click(id('invoice-save'));
+      const form = id('invoice-number')?.closest('form');
+      form?.dispatchEvent(new Event('submit', { cancelable: true }));
+      form?.dispatchEvent(new Event('submit', { cancelable: true }));
       const request = post();
       expect(request.request.body).toEqual({
         scope: 'CHARGE',
@@ -453,7 +456,7 @@ describe('Notas do aluguel', () => {
       fixture.detectChanges();
       expect(id('invoice-done')?.textContent).toContain('Nota 17 anotada');
       expect(id('invoice-done')?.textContent).toContain('Falta 1 em janeiro.');
-      expect(text()).not.toContain(CPF);
+      expect(fixture.componentInstance['noteView']()?.['data']()).toBeNull();
       list().flush(month({ items: [issued, DEBORA, BEATRIZ], summary }));
       fixture.detectChanges();
       expect(id('invoice-done')).toBeTruthy();
