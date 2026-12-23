@@ -80,11 +80,12 @@ const TONE: Record<HeroTone, PaintedTone> = {
         <div
           class="flex flex-col gap-5 px-card pb-card sm:px-6 sm:flex-row sm:items-center [&_img]:mx-0 [&_img]:shrink-0"
         >
-          <div class="contents"><app-driver-pix-code /></div>
+          <app-driver-pix-code>
+            <p class="m-0 text-sm/5 text-fg-muted">
+              Confirmamos em até 1 minuto. Pagou por fora? Avise a locadora.
+            </p>
+          </app-driver-pix-code>
         </div>
-        <p class="m-0 px-card pb-card sm:px-6 text-sm/5 text-fg-muted">
-          Confirmamos em até 1 minuto. Pagou por fora? Avise a locadora.
-        </p>
       </app-page-card>
     }
   `,

@@ -130,6 +130,7 @@ export class DriverDashboard {
   /** Selo "Locadora verificada" no "Aluguel da semana" (canvas de selos, 07/12). */
   protected readonly companyBadgeOn = injectAchievementsEnabled();
   private readonly sheet = viewChild.required(LedgerEntrySheet);
+  protected readonly lateNotice = viewChild(DriverOverdueNotice);
   private readonly heroAction = viewChild<ElementRef<HTMLElement>>('heroAction');
 
   protected readonly next = inject(UiNext).on;

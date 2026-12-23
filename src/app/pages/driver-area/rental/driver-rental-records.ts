@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import {
@@ -11,9 +11,13 @@ import {
 } from '../../../components/lists/data-list/data-list';
 import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
 import { VehicleThumb } from '../../../components/vehicles/vehicle-thumb/vehicle-thumb';
+import type { RentalBillingFrequency } from '../../../types/rental.types';
 import { formatPlate } from '../../../utils/display-format';
 import { PlatePipe } from '../../../pipes/plate.pipe';
+import { plural } from './driver-rental-view';
 import type { DriverRentalCard } from './driver-rentals-list';
+
+const RATE_HEADER = { DAILY: 'Dia', WEEKLY: 'Semana', MONTHLY: 'Mês', EACH: 'Valor' } as const;
 
 /**
  * The rows of "Meus aluguéis" in the new look, on the shared list. Not `app-rental-records`: that one
@@ -36,7 +40,7 @@ import type { DriverRentalCard } from './driver-rentals-list';
   host: { class: 'block' },
   template: `
     <app-data-list
-      [columns]="columns"
+      [columns]="columns()"
       [rows]="cards()"
       [rowId]="rowId"
       [loading]="loading()"
@@ -68,7 +72,7 @@ import type { DriverRentalCard } from './driver-rentals-list';
         <a
           [routerLink]="['/alugueis', c.id]"
           [attr.aria-label]="'Abrir aluguel do veículo ' + c.plate"
-          class="block rounded-lg font-semibold text-fg tabular-nums focus-visible:outline-2 focus-visible:outline-primary-500"
+          class="relative block rounded-lg font-semibold before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 text-fg tabular-nums focus-visible:outline-2 focus-visible:outline-primary-500"
           data-open
           >{{ c.plate | plate }}</a
         >
@@ -76,19 +80,15 @@ import type { DriverRentalCard } from './driver-rentals-list';
       </ng-template>
       <ng-template dataListCell="next" let-row let-card="card">
         @if (asCard(row).alert; as alert) {
-          <span
-            [class]="
-              alert.tone === 'danger' ? 'font-semibold text-rose-700 dark:text-rose-300' : ''
-            "
-            data-alert
-            >{{ card ? alert.text : inColumn(alert.text) }}</span
-          >
+          <span data-alert>{{ card ? alert.text : inColumn(alert.text) }}</span>
+        } @else if (asCard(row).settled) {
+          <span data-settled>Tudo quitado</span>
         }
       </ng-template>
       <ng-template dataListCell="rate" let-row let-card="card">
         @if (asCard(row).rate; as rate) {
           <span class="whitespace-nowrap" data-rate>{{
-            card ? rate.replace(' por ', '/') : rate
+            per() ? rate.split(' por ')[0] : card ? rate.replace(' por ', '/') : rate
           }}</span>
         }
       </ng-template>
@@ -102,10 +102,15 @@ import type { DriverRentalCard } from './driver-rentals-list';
         <a dataListMenuItem routerLink="/vistorias">Vistorias</a>
       </ng-template>
     </app-data-list>
+    @if (countText(); as text) {
+      <p class="mt-4 mb-0 px-1 text-sm text-fg-muted tabular-nums" data-list-count>{{ text }}</p>
+    }
   `,
 })
 export class DriverRentalRecords {
   readonly cards = input.required<readonly DriverRentalCard[]>();
+  /** Every rental is charged like this, and the page says it: the amounts come without the unit. */
+  readonly per = input<RentalBillingFrequency | null>(null);
   readonly loading = input(false);
   readonly error = input<string | null>(null);
   readonly filtered = input(false);
@@ -120,13 +125,19 @@ export class DriverRentalRecords {
   private readonly router = inject(Router);
 
   protected readonly noun = ['aluguel', 'aluguéis'] as const;
-  protected readonly columns: readonly DataListColumn<DriverRentalCard>[] = [
+  /** The list counts by itself when it has pages, and the toolbar when it is filtered. */
+  protected readonly countText = computed(() => {
+    const total = this.total();
+    if (!total || this.loading() || this.error() || this.filtered() || this.totalPages() > 1) return '';
+    return plural(total, ...this.noun);
+  });
+  protected readonly columns = computed<readonly DataListColumn<DriverRentalCard>[]>(() => [
     { key: 'vehicle', header: 'Carro', value: (c) => c.plate, primary: true },
     { key: 'period', header: 'Período', value: (c) => c.periodText, card: 'line' },
-    { key: 'next', header: 'Próxima cobrança', value: (c) => c.alert?.text ?? null, card: 'below' },
-    { key: 'rate', header: 'Valor', value: (c) => c.rate || null, end: true, card: 'end' },
+    { key: 'next', header: 'Próxima cobrança', value: (c) => c.alert?.text ?? (c.settled ? 'Tudo quitado' : null), card: 'below' },
+    { key: 'rate', header: RATE_HEADER[this.per() ?? 'EACH'], value: (c) => c.rate || null, end: true, card: 'end' },
     { key: 'status', header: 'Situação', kind: 'status', value: (c) => c.chipLabel, card: 'line' },
-  ];
+  ]);
   protected readonly rowId = (c: DriverRentalCard): string => c.id;
   protected readonly actionsLabel = (c: DriverRentalCard): string =>
     `Ações do aluguel de ${c.plate}`;

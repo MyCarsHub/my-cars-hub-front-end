@@ -247,6 +247,10 @@ describe.each(LOOKS)('driver finance screens, $look', ({ next }) => {
         const day = q('app-driver-day-sheet')!;
         expect(text(day)).toContain('R$ 150,00');
         expect(text(day)).toContain('R$ 40,00');
+        // The day opens in the same sheet as the others, and money has no colour of status.
+        expect(day.querySelector('app-bottom-sheet')).not.toBeNull();
+        expect(day.querySelector('app-members-sheet')).toBeNull();
+        expect(day.innerHTML).not.toMatch(/emerald|text-red|amber|rose/);
         day.querySelector<HTMLButtonElement>('button[aria-label^="Editar"]')!.click();
         fixture.detectChanges();
         expect(q('[data-field="amount"]')).not.toBeNull();

@@ -269,12 +269,15 @@ export function buildHero(
     const days = oldest.dueDate ? daysBetween(oldest.dueDate, today) : 0;
     const many = groups.overdue.length > 1;
     const since = oldest.dueDate
-      ? `${many ? 'A mais antiga venceu' : 'Venceu'} em ${dayMonth(oldest.dueDate)} (${plural(days, 'dia', 'dias')} de atraso). `
+      ? `Venceu em ${dayMonth(oldest.dueDate)} (${plural(days, 'dia', 'dias')} de atraso). `
       : '';
     const payable = isPayable(oldest, today);
     return {
       tone: 'overdue',
-      label: many ? plural(groups.overdue.length, 'cobrança atrasada', 'cobranças atrasadas') : 'Cobrança atrasada',
+      // The amount below is ONE charge: the server sends no total and the screen does not sum.
+      label: many
+        ? `${oldest.dueDate ? 'A mais antiga' : 'Uma'} de ${groups.overdue.length} atrasadas`
+        : 'Cobrança atrasada',
       value: money(oldest.amount),
       valueIsMoney: true,
       sub: `${since}Pode incluir multa e juros.${payable ? '' : NO_LINK}`,
@@ -477,6 +480,16 @@ export function listAlert(
   }
   if (status === 'RESERVED') return { text: `Começa em ${dayMonth(startDate)}`, tone: 'warning' };
   return null;
+}
+
+/**
+ * A finished rental with everything paid. `false` also when it cannot be said: no charge read, or one
+ * that is still the rental company's to sort out (failed, disputed).
+ */
+export function isSettled(status: RentalStatus, charges: readonly DriverCharge[] | null): boolean {
+  if (status !== 'COMPLETED' || !charges?.length) return false;
+  const closed: readonly DriverCharge['status'][] = ['PAID', 'REFUNDED', 'RELEASED', 'CANCELED', 'RENEGOTIATED'];
+  return charges.some((c) => c.status === 'PAID') && charges.every((c) => closed.includes(c.status));
 }
 
 /**

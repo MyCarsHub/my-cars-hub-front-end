@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,6 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { UiNext } from '../../../services/ui-next.service';
 import { DriverPix } from './driver-pix';
 
 /**
@@ -17,7 +19,7 @@ import { DriverPix } from './driver-pix';
 @Component({
   selector: 'app-driver-pix-code',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertBanner],
+  imports: [AlertBanner, NgTemplateOutlet],
   host: { class: 'contents' },
   template: `
     @if (pix.payload(); as payload) {
@@ -50,12 +52,13 @@ import { DriverPix } from './driver-pix';
           <span
             class="text-xs text-fg-subtle tabular-nums next:text-base next:text-fg"
             data-pix-valid
-            >{{ until }}</span
+            >{{ next() ? asDrawn(until) : until }}</span
           >
         }
         @if (pix.copyHint(); as hint) {
           <p role="status" class="text-sm text-fg-body" data-copy-hint>{{ hint }}</p>
         }
+        <ng-container [ngTemplateOutlet]="note" />
       </div>
     } @else if (pix.error(); as message) {
       <div class="flex flex-col gap-2" data-pix-error>
@@ -71,6 +74,7 @@ import { DriverPix } from './driver-pix';
             {{ pix.retryIn() > 0 ? 'Tentar de novo em ' + pix.retryIn() + ' s' : 'Tentar de novo' }}
           </button>
         }
+        <ng-container [ngTemplateOutlet]="note" />
       </div>
     } @else {
       <div
@@ -84,15 +88,24 @@ import { DriverPix } from './driver-pix';
           >Pix copia e cola</span
         >
         <div class="h-16 rounded-xl bg-placeholder-fill animate-pulse"></div>
+        <ng-container [ngTemplateOutlet]="note" />
       </div>
     }
+    <!-- What the owner of the card has to say goes under the code, beside the QR. -->
+    <ng-template #note><ng-content /></ng-template>
   `,
 })
 export class DriverPixCode {
   protected readonly pix = inject(DriverPix);
+  protected readonly next = inject(UiNext).on;
   private readonly code = viewChild<ElementRef<HTMLElement>>('pixCode');
 
   constructor() {
     effect(() => this.pix.shownIn(this.code()?.nativeElement ?? null));
+  }
+
+  /** "Válido até 26/12, 23:59" in the words of the new look: "Vale até 26/12, às 23:59." */
+  protected asDrawn(until: string): string {
+    return until.replace('Válido', 'Vale').replace(', ', ', às ') + '.';
   }
 }

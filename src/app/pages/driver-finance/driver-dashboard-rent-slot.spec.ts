@@ -99,6 +99,59 @@ describe.each(LOOKS)('DriverDashboard — «Aluguel da semana», $look', ({ next
     charges.list.mockReturnValue(of([]));
   });
 
+  if (next) {
+    it('atrasada e a próxima: um só «Pagar agora», e cada cobrança aparece uma vez', () => {
+      const charge = (id: string, status: string, dueDate: string, amount: number) => ({
+        id,
+        kind: 'RENTAL_PERIOD',
+        amount,
+        status,
+        dueDate,
+        periodIndex: 1,
+        paidAt: null,
+        checkoutUrl: 'https://pay.example/i/1',
+      });
+      const late = charge('c1', 'PAST_DUE', '2026-09-01', 61000);
+      source.contextValue = {
+        firstName: 'Carlos',
+        licenseExpiry: null,
+        rental: {
+          rentalId: 'rental-1',
+          vehicleLabel: 'Mobi',
+          plate: null,
+          periodAmount: 70000,
+          periodDays: 7,
+          startDate: '2026-08-01',
+          nextCharge: null,
+          charges: [],
+        },
+      };
+      const pays = (host: HTMLElement) =>
+        [...host.querySelectorAll('a')].filter((a) => a.textContent!.includes('Pagar agora'));
+      const card = (host: HTMLElement) =>
+        host.querySelector('app-driver-next-charge')!.textContent!.replace(/\s+/g, ' ');
+
+      charges.list.mockReturnValue(of([late, charge('c2', 'PENDING', '2099-10-13', 65000)]));
+      const both = mount();
+      expect(pays(both)).toHaveLength(1);
+      expect(card(both)).toContain('R$ 650,00');
+      expect(card(both)).not.toContain('R$ 610,00');
+      expect(card(both)).toContain('Ver aluguel');
+
+      TestBed.resetTestingModule();
+      charges.list.mockReturnValue(of([late]));
+      expect(card(mount())).toContain('Nenhuma outra cobrança em aberto');
+
+      TestBed.resetTestingModule();
+      charges.list.mockReturnValue(of([charge('c2', 'PENDING', '2099-10-13', 65000)]));
+      const calm = mount();
+      expect(pays(calm)).toHaveLength(1);
+      // Nothing to say: the host leaves no gap behind.
+      expect(calm.querySelector('app-driver-overdue-notice')!.className).toContain('empty:hidden');
+      charges.list.mockReturnValue(of([]));
+    });
+  }
+
   it('sem aluguel, não há card', () => {
     const host = mount();
     expect(host.querySelector('app-driver-overdue-notice')).toBeNull();

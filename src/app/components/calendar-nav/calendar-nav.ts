@@ -14,6 +14,8 @@ const BARE_TODAY =
   'press min-h-11 px-1 rounded-field text-sm text-fg focus-visible:outline-2 focus-visible:outline-primary-500';
 /** Sobe para a linha do título do cartão; o mês fica logo abaixo dele. */
 const BARE_HOST = 'mb-5 h-14 -mt-13';
+/** Sem cartão em volta (numa folha), não há título ao lado do qual subir: fica no lugar. */
+const BARE_FLAT_HOST = 'mb-3';
 
 /**
  * Cabeçalho de calendário: o mês à esquerda e "‹ Hoje ›" à direita. É o do Calendário
@@ -32,7 +34,7 @@ const BARE_HOST = 'mb-5 h-14 -mt-13';
   host: { class: 'flex items-center justify-between gap-2', '[class]': 'hostClass()' },
   template: `
     <p [class]="labelClass()" aria-live="polite" data-calendar-month>{{ label() }}</p>
-    <div class="flex items-center shrink-0" [class]="bare() ? 'self-start -mr-2' : 'gap-1.5'">
+    <div class="flex items-center shrink-0" [class]="buttonsClass()">
       <button
         type="button"
         [class]="arrowClass()"
@@ -81,10 +83,13 @@ export class CalendarNav {
 
   /* Classes por extenso para o Tailwind achar no código. */
   protected readonly arrowClass = computed(() => (this.bare() ? BARE_ARROW : ARROW));
-  protected readonly todayClass = computed(() => (this.bare() ? BARE_TODAY : TODAY));
-  protected readonly hostClass = computed(() => (this.bare() ? BARE_HOST : this.inCard() ? 'mb-4 sm:h-12 sm:-mt-[3.25rem]' : 'mb-3'));
+  protected readonly todayClass = computed(() => (!this.bare() ? TODAY : this.inCard() ? BARE_TODAY : BARE_TODAY + ' min-w-11'));
+  protected readonly buttonsClass = computed(() =>
+    !this.bare() ? 'gap-1.5' : this.inCard() ? 'self-start -mr-2' : '-mr-2',
+  );
+  protected readonly hostClass = computed(() => (this.bare() ? (this.inCard() ? BARE_HOST : BARE_FLAT_HOST) : this.inCard() ? 'mb-4 sm:h-12 sm:-mt-[3.25rem]' : 'mb-3'));
   protected readonly labelClass = computed(() =>
-    this.bare() ? 'text-sm/5 text-fg-muted self-end min-w-0 truncate' : this.inCard()
+    this.bare() ? (this.inCard() ? 'text-sm/5 text-fg-muted self-end min-w-0 truncate' : 'text-base text-fg min-w-0 truncate') : this.inCard()
       ? 'text-xs text-fg-muted sm:self-end min-w-0 truncate'
       : 'text-[17px] font-semibold text-fg min-w-0 truncate [text-wrap:balance]',
   );

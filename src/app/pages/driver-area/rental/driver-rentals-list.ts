@@ -12,6 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EMPTY, Subject, catchError, from, map, mergeMap, of, switchMap, tap } from 'rxjs';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { DockStore } from '../../../components/core/dock/dock.store';
 import { tabsWithCounts } from '../../../components/lists/list-tabs';
 import { ListKpiCards } from '../../../components/lists/list-kpis/list-kpis';
 import {
@@ -25,7 +26,7 @@ import { ApiErrorService } from '../../../services/api-error.service';
 import { DriverRentalChargesService } from '../../../services/driver-rental-charges.service';
 import { UiNext } from '../../../services/ui-next.service';
 import { DriverCharge } from '../../../types/driver-charges.types';
-import { RentalListItemDto, RentalStatus } from '../../../types/rental.types';
+import { RentalBillingFrequency, RentalListItemDto, RentalStatus } from '../../../types/rental.types';
 import { liveDay } from '../../../utils/live-day';
 import { RENTAL_STATUS_META, rentalStatusMeta } from '../../../utils/status-maps';
 import { RentalService } from '../../rentals/rental.service';
@@ -35,6 +36,7 @@ import {
   DRIVER_RENTAL_TODAY,
   ListAlert,
   fullDate,
+  isSettled,
   listAlert,
   plural,
   rateLine,
@@ -59,6 +61,12 @@ const TABS: readonly { readonly value: RentalStatus | ''; readonly label: string
   { value: 'CANCELED', label: 'Cancelados' },
 ];
 
+const RATE_LEAD: Record<RentalBillingFrequency, string> = {
+  DAILY: 'Valores por dia',
+  WEEKLY: 'Valores por semana',
+  MONTHLY: 'Valores por mês',
+};
+
 /** One rental as both looks draw it. */
 export interface DriverRentalCard {
   readonly id: string;
@@ -73,6 +81,8 @@ export interface DriverRentalCard {
   readonly carModel: string | null;
   readonly rate: string;
   readonly alert: ListAlert | null;
+  /** Finished and paid up, new look. */
+  readonly settled: boolean;
 }
 
 /**
@@ -190,6 +200,7 @@ export class DriverRentalsList {
           carModel: r.vehicleModel ?? null,
           rate: rateLine(own, r.billingFrequency),
           alert: listAlert(r.status, r.startDate, own, today),
+          settled: isSettled(r.status, own),
         };
       });
   });
@@ -206,6 +217,19 @@ export class DriverRentalsList {
   // ---- new look
   protected readonly ui = inject(UiNext);
   protected readonly noun = ['aluguel', 'aluguéis'] as const;
+  protected readonly dock = inject(DockStore);
+  /** How every rental of his is charged, or `null`: then each amount says its own. */
+  protected readonly per = computed<RentalBillingFrequency | null>(() => {
+    const [first, ...others] = new Set(this.items().map((r) => r.billingFrequency));
+    return first && others.length === 0 ? first : null;
+  });
+  protected readonly lead = computed(() => {
+    const per = this.per();
+    if (per) return RATE_LEAD[per];
+    return this.loading()
+      ? ''
+      : 'Contratos, cobranças e o que foi combinado com a locadora.';
+  });
   protected readonly total = computed(() => this.filtered().length);
   /** The same situations, in the order of the drawing, with how many of each. */
   protected readonly tabs = computed(() =>

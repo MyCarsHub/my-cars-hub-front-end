@@ -16,6 +16,15 @@ describe('home do motorista, visual novo', () => {
     expect(flat(hero.goal?.strong ?? '')).toBe('R$ 39,40 para a meta');
   });
 
+  it('nenhum valor dos dois cartões quebra depois do R$', () => {
+    const items = [income({ amount: 21000 }), expense({ amount: 22886 })];
+    const dash = simulateDashboard(items, TODAY, TODAY, TODAY, null, GOALS);
+    const hero = homeHero(dash.today, simulateGoals(items, GOALS, TODAY));
+    const texts = [hero.profit, hero.goalText, ...hero.parts.map((p) => p.value), ...hero.stats.map((s) => s.value)];
+    for (const text of texts) expect(text).not.toMatch(/R\$ |-R\$/);
+    expect(hero.profit).toBe('Hoje está em -\u2060R$\u00a018,86.');
+  });
+
   it('meta batida não diz "Faltam R$ 0"; sem meta convida a definir', () => {
     const items = [income({ amount: 30000 })];
     const dash = simulateDashboard(items, TODAY, TODAY, TODAY, null, GOALS);

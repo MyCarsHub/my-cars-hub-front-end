@@ -116,6 +116,9 @@ export class FinancialCalendar implements OnInit {
     /** The caller's totals are loading or failed: the tiles show a dash, never a made-up R$ 0. */
     readonly totalsPending = input(false);
 
+    /** New look: under the title of a card the month's buttons go up beside it; in a sheet, `false`. */
+    readonly inCard = input(true);
+
     /** Accessible name of a day cell; `null` keeps "Dia 3, 1 recebimento, 1 pagamento". */
     readonly describeDay = input<((date: string, dayOfMonth: number) => string) | null>(null);
 

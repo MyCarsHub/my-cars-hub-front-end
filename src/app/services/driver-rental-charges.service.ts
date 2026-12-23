@@ -35,16 +35,24 @@ export class DriverRentalChargesService {
         `${RENTALS}/${encodeURIComponent(rentalId)}/charges/${encodeURIComponent(chargeId)}/pix`,
         { observe: 'response' },
       )
-      .pipe(map((res) => toPix(res.body, res.headers.get('Date'))));
+      .pipe(map((res) => toPix(res.body, answeredAt(res.headers.get('Date'), res.headers.get('Age')))));
   }
 }
 
-/** `date`: when the server answered, by its own clock (readable because the API is same-origin). */
-function toPix(raw: unknown, date: string | null): DriverChargePix {
+/**
+ * What time it is for the server, from its answer (readable because the API is same-origin). `Age`
+ * = seconds the answer waited in a cache on the way. NaN when there is no usable date.
+ */
+function answeredAt(date: string | null, age: string | null): number {
+  const waited = /^\d+$/.test(age?.trim() ?? '') ? Number(age) * 1000 : 0;
+  return Date.parse(date ?? '') + waited;
+}
+
+function toPix(raw: unknown, now: number): DriverChargePix {
   const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
   const payload = typeof r['payload'] === 'string' ? r['payload'].trim() : '';
   if (!payload) throw new Error('Pix sem código');
-  const lifetimeMs = Date.parse(String(r['expiresAt'])) - Date.parse(date ?? '');
+  const lifetimeMs = Date.parse(String(r['expiresAt'])) - now;
   return {
     payload,
     qrCodeBase64: typeof r['qrCodeBase64'] === 'string' ? r['qrCodeBase64'] : null,

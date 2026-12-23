@@ -22,6 +22,18 @@ const PIX_EXPIRED = 'O código Pix desta cobrança venceu.';
  */
 export const PIX_RETRY_WAIT_S = 5;
 
+/**
+ * How long a code is trusted when the answer has an expiry but does not say what time it was (no
+ * usable `Date`). It stays on the screen; coming back to the tab or copying after this asks again.
+ */
+export const PIX_UNDATED_MAX_MS = 10 * 60 * 1000;
+
+/** The phone's clock only shortens that wait, and only when what it says is possible. */
+function undatedLife(expiresAt: string): number {
+  const byPhone = Date.parse(expiresAt) - Date.now();
+  return byPhone > 0 ? Math.min(byPhone, PIX_UNDATED_MAX_MS) : PIX_UNDATED_MAX_MS;
+}
+
 const VALID_UNTIL = new Intl.DateTimeFormat('pt-BR', {
   timeZone: BUSINESS_TIME_ZONE,
   day: '2-digit',
@@ -83,6 +95,8 @@ type PixState =
       readonly validUntil: string;
       /** Time left of the code, in ms; `null` = no known limit. */
       readonly left: (() => number) | null;
+      /** The limit came from the server: the code leaves the screen by itself when it is over. */
+      readonly timed: boolean;
     }
   | { readonly kind: 'error'; readonly message: string; readonly retryable: boolean };
 
@@ -145,12 +159,14 @@ export class DriverPix {
               if (lifetime !== undefined && lifetime <= 0)
                 return { kind: 'error', message: PIX_EXPIRED, retryable: true };
               const elapsed = stopwatch();
+              const life = lifetime ?? (res.expiresAt ? undatedLife(res.expiresAt) : null);
               return {
                 kind: 'ready',
                 payload: res.payload,
                 qrSrc: qrSource(res.qrCodeBase64),
                 validUntil: validUntil(res.expiresAt),
-                left: lifetime === undefined ? null : () => lifetime - elapsed(),
+                left: life === null ? null : () => life - elapsed(),
+                timed: lifetime !== undefined,
               };
             }),
             catchError((err: unknown) =>
@@ -258,7 +274,7 @@ export class DriverPix {
     if (this.expiryTimer) clearTimeout(this.expiryTimer);
     this.expiryTimer = null;
     const state = this.state();
-    if (state.kind !== 'ready' || state.left === null) return;
+    if (state.kind !== 'ready' || state.left === null || !state.timed) return;
     const wait = Math.min(Math.max(0, state.left()), LONGEST_TIMER_MS);
     this.expiryTimer = setTimeout(() => {
       if (!this.renewIfExpired()) this.watchExpiry();

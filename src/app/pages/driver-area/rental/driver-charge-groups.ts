@@ -28,7 +28,7 @@ import type { ChargeGroup } from './driver-rental-next.model';
                   <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <b data-charge-title>{{ line.title }}</b>
                     <app-status-chip size="sm" [colorClass]="line.row.chipClass">{{
-                      line.row.chipLabel
+                      line.chip
                     }}</app-status-chip>
                   </span>
                   <small>{{ line.sub }}</small>

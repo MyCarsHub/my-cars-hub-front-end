@@ -12,10 +12,10 @@
   (monthChange)="showMonth($event)"
 >
   @if (rentalId(); as id) {
-    <app-driver-overdue-notice homeNotice class="block" [rentalId]="id" />
+    <app-driver-overdue-notice homeNotice class="block empty:hidden" [rentalId]="id" />
   }
   @if (rentalId(); as id) {
-    <app-driver-next-charge homeRent class="block" [rentalId]="id">
+    <app-driver-next-charge homeRent class="block" [rentalId]="id" [overdueAbove]="!!lateNotice()?.overdue()">
       @if (companyBadgeOn()) {
         <app-driver-company-badge nextChargeBadge />
       }

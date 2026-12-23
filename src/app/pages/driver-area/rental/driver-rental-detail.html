@@ -79,7 +79,7 @@
           }
           @if (termsText().length > 0) {
             <app-list-group heading="O que foi combinado" class="@2xl:@max-4xl:col-start-1 @2xl:@max-4xl:row-span-2 @2xl:@max-4xl:row-start-1" data-terms>
-              <dl appKvList dense>
+              <dl appKvList dense class="@4xl:[&>div]:gap-2! @4xl:[&_dd]:tracking-tight">
                 @for (term of termsText(); track term.label) {
                   <div><dt class="whitespace-nowrap">{{ term.label }}</dt><dd>{{ term.value }}</dd></div>
                 }

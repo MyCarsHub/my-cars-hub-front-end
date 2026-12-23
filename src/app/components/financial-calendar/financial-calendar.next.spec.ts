@@ -34,6 +34,15 @@ describe('FinancialCalendar no visual novo', () => {
     expect(picked).toHaveBeenCalledExactlyOnceWith('2026-12-04');
   });
 
+  it('dentro de uma folha a troca de mês não sobe para o título do cartão', () => {
+    const fixture = renderNext(FinancialCalendar, { events });
+    const nav = (fixture.nativeElement as HTMLElement).querySelector('app-calendar-nav')!;
+    expect(nav.className).toContain('-mt-13');
+    fixture.componentRef.setInput('inCard', false);
+    fixture.detectChanges();
+    expect(nav.className).not.toMatch(/-mt-/);
+  });
+
   it('com o dia do negócio informado, hoje e o mês aberto são os dele, não os do aparelho', () => {
     vi.setSystemTime('2027-01-01T02:00:00Z');
     const fixture = renderNext(FinancialCalendar, { events, today: '2026-11-30' });

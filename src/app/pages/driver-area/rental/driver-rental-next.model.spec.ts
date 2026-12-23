@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DriverCharge } from '../../../types/driver-charges.types';
-import { chargeGroups, hasHiddenCharges, nextTerms, paidPeriods } from './driver-rental-next.model';
+import { allChargesLabel, chargeGroups, hasHiddenCharges, nextTerms, paidPeriods } from './driver-rental-next.model';
 import type { ChargeRow } from './driver-rental-view';
 
 const charge = (over: Partial<DriverCharge>): DriverCharge =>
@@ -43,6 +43,25 @@ describe('driver-rental-next.model', () => {
     const moved = charge({ status: 'RENEGOTIATED', periodIndex: 2 });
     expect(paidPeriods([paid, moved], 'WEEKLY')).toEqual({ text: '1 de 1 semana paga', percent: 100 });
     expect(paidPeriods([moved], 'WEEKLY')).toBeNull();
+  });
+
+  it('paga é chamada de "Paga", como a semana', () => {
+    const paid = { ...row({ status: 'PAID', paidAt: '2026-12-21T10:00:00' }), chipLabel: 'Pago' };
+    const [group] = chargeGroups({ rows: [paid], openCount: 0, paidCount: 1 }, 'WEEKLY', false);
+    expect(group.lines[0].chip).toBe('Paga');
+  });
+
+  it('"Ver as 14 semanas e a caução" só quando é isso mesmo que há', () => {
+    const weeks = Array.from({ length: 14 }, (_, i) => row({ periodIndex: i }));
+    const caucao = row({ kind: 'CAUCAO', periodIndex: null });
+    const label = (rows: ChargeRow[], f: 'WEEKLY' | 'DAILY' | 'MONTHLY' | null = 'WEEKLY') =>
+      allChargesLabel({ rows, openCount: rows.length, paidCount: 0 }, f);
+    expect(label([...weeks, caucao])).toBe('Ver as 14 semanas e a caução');
+    expect(label(weeks, 'MONTHLY')).toBe('Ver os 14 meses');
+    expect(label(weeks, 'DAILY')).toBe('Ver os 14 dias');
+    expect(label([...weeks, row({ kind: 'ADJUSTMENT' })])).toBe('Ver todas as 15 cobranças');
+    expect(label([...weeks, row({ periodIndex: 13 })])).toBe('Ver todas as 15 cobranças');
+    expect(label(weeks, null)).toBe('Ver todas as 14 cobranças');
   });
 
   it('o atraso nunca fica escondido, mesmo na lista curta', () => {

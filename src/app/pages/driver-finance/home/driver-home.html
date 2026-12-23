@@ -36,7 +36,7 @@
               </h2>
               <dl class="m-0 mt-auto grid gap-2">
                 @for (part of hero().parts; track part.label) {
-                  <div class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 rounded-full border border-dashed border-white/60 bg-black/20 py-2 pr-3 pl-2.5">
+                  <div class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-1.5 rounded-full border border-dashed border-white/60 bg-black/20 px-2 py-2 @md:gap-x-2 @md:pr-3 @md:pl-2.5">
                     <span class="col-start-1 row-span-2 row-start-1 grid size-6 place-items-center rounded-full bg-white text-primary-500" aria-hidden="true">
                       <app-icon name="check" [size]="16" />
                     </span>
@@ -100,7 +100,7 @@
 
           <section class="space-y-stack" aria-label="Como estão seus números" data-home-period>
             <app-filter-chip-group
-              class="block"
+              class="block lg:[&>[role=radiogroup]]:flex-nowrap! lg:[&>[role=radiogroup]]:overflow-x-auto!"
               [options]="presets"
               [value]="view().preset"
               [scrollable]="true"
@@ -153,7 +153,7 @@
             >
               <app-icon name="car" [size]="24" class="shrink-0" />
               <span class="t"
-                ><b>{{ c.label }}</b><small>{{ c.plate | plate }}{{ c.rent ? ', ' + c.rent : '' }}</small></span
+                ><b>{{ c.label }}</b><small>{{ c.plate | plate }}{{ rent() ? ', ' + rent() : '' }}</small></span
               >
               <app-list-chevron />
             </a>
@@ -181,7 +181,7 @@
                     [attr.aria-valuenow]="goal.pct"
                     [attr.aria-label]="'Meta: ' + goal.label"
                   >
-                    <i class="block h-full rounded-full" [class]="goal.hit ? 'bg-success-500' : 'bg-primary-500'" [style.width.%]="goal.pct"></i>
+                    <i class="block h-full rounded-full" [class]="goal.hit || $last ? 'bg-success-500' : 'bg-primary-500'" [style.width.%]="goal.pct"></i>
                   </div>
                 </div>
               } @empty {
@@ -240,7 +240,7 @@
     <app-bottom-sheet title="Seus melhores dias" [subtitle]="range()" (closed)="more.set(null)">
       <div class="@container space-y-5">
         <app-day-bars [bars]="dayBars()" />
-        <p class="text-base/6 text-fg-muted" data-best-insight>{{ period().insight }}</p>
+        <p class="text-base/6 text-fg-muted" data-best-insight>{{ insight() }}</p>
       </div>
     </app-bottom-sheet>
   }
@@ -272,6 +272,8 @@
     >
       <div class="space-y-4">
         <app-financial-calendar
+          class="block"
+          [inCard]="false"
           [events]="calendar().events"
           [today]="view().today"
           [labels]="calendarLabels"

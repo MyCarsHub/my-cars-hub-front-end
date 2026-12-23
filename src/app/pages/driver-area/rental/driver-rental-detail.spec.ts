@@ -577,7 +577,7 @@ describe('DriverRentalDetail', () => {
       ]);
       expect(flat(rows[2])).toMatch(/Paga em 29\/09 ?R\$/);
       expect(rows[2].querySelector('app-actions-menu')).toBeNull();
-      expect(flat(q('[data-more]'))).toBe('Ver todas as 7 cobranças4 pagas, 3 em aberto');
+      expect(flat(q('[data-more]'))).toBe('Ver as 6 semanas e a caução4 pagas, 3 em aberto');
       q('[data-more]')!.click();
       fixture.detectChanges();
       expect(qa('[data-charge-row]')).toHaveLength(7);

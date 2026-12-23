@@ -17,6 +17,7 @@ import {
   integer,
   plural,
 } from '../driver-finance.calc';
+import { unbrokenMoney } from '../../../utils/unbroken-money';
 import type { weekModel } from '../driver-dashboard.model';
 import type {
   DriverCalendarData,
@@ -67,14 +68,13 @@ export const HOME_PRESETS = PRESET_ORDER.map((value) => ({
  * reading the Metas page has: the server sends the goal and what came in, both in cents.
  */
 export function homeHero(today: DriverDashboardData['today'], goals: DriverGoalsState | null) {
-  /** The amount never breaks after "R$". */
-  const keep = (cents: number) => brl(cents).replace(' ', '\u00a0');
+  const keep = (cents: number) => unbrokenMoney(brl(cents));
   const parts = [
-    { label: 'Ganhou', value: brl(today.incomeCents) },
-    { label: 'Gastou', value: brl(today.expenseCents) },
+    { label: 'Ganhou', value: keep(today.incomeCents) },
+    { label: 'Gastou', value: keep(today.expenseCents) },
   ];
   if (today.rentAccruedCents > 0) {
-    parts.push({ label: 'Do aluguel', value: brl(today.rentAccruedCents) });
+    parts.push({ label: 'Do aluguel', value: keep(today.rentAccruedCents) });
   }
   const goal = goals?.goal ? goals.today : null;
   return {
@@ -94,14 +94,14 @@ export function homeHero(today: DriverDashboardData['today'], goals: DriverGoals
               strong: `${keep(Math.max(0, goal.goalCents - goal.incomeCents))} para a meta`,
             },
     goalText: goal
-      ? `${goal.percent}% da meta de ${brl0(goal.goalCents)}`
+      ? unbrokenMoney(`${goal.percent}% da meta de ${brl0(goal.goalCents)}`)
       : 'Você ainda não definiu uma meta.',
     stats: [
       { value: integer(today.rides), label: 'corridas' },
       { value: `${integer(today.km)} km`, label: 'rodados' },
       { value: `${decimal(today.hours)} h`, label: 'online' },
       {
-        value: today.avgPerRideCents !== null ? brl(today.avgPerRideCents) : '—',
+        value: today.avgPerRideCents !== null ? keep(today.avgPerRideCents) : '—',
         label: 'por corrida',
       },
     ],
@@ -126,8 +126,8 @@ export function homeWeek(week: ReturnType<typeof weekModel>) {
   return {
     bars,
     goalPct: week.goalBottom === null ? null : ((week.goalBottom - CHART_BASE) / CHART) * 100,
-    goalLabel: week.goalLabel,
-    text: week.text,
+    goalLabel: unbrokenMoney(week.goalLabel),
+    text: unbrokenMoney(week.text),
     range: week.range.replace(' – ', ' a '),
   };
 }
@@ -213,7 +213,7 @@ export function homeSplit({ breakdown: b }: DriverDashboardData): RingSlice[] {
 export function bestDayLine({ weekdays }: DriverDashboardData): string {
   const best = weekdays.days.find((d) => d.isoDay === weekdays.bestIsoDay);
   if (!best?.avgIncomeCents) return 'Ainda sem dias suficientes';
-  return `${WEEKDAY_LONG[best.isoDay % 7]}, ${brl(best.avgIncomeCents)} em média`;
+  return unbrokenMoney(`${WEEKDAY_LONG[best.isoDay % 7]}, ${brl(best.avgIncomeCents)} em média`);
 }
 
 /** The line of "Média em cada app" before it opens. */
@@ -222,7 +222,9 @@ export function bestAppLine({ incomeByApp }: DriverDashboardData): string {
     .filter((a) => a.app && a.avgPerRideCents !== null && a.rides > 0)
     .sort((x, y) => (y.avgPerRideCents ?? 0) - (x.avgPerRideCents ?? 0));
   if (!best) return 'Ainda sem corridas neste período';
-  return `${appLabel(best.app)} paga mais: ${brl(best.avgPerRideCents ?? 0)} por corrida`;
+  return unbrokenMoney(
+    `${appLabel(best.app)} paga mais: ${brl(best.avgPerRideCents ?? 0)} por corrida`,
+  );
 }
 
 /** The month the server answered for, as the shared calendar reads it. */
@@ -248,7 +250,9 @@ export function homeCalendar(cal: DriverCalendarData | null, month: string) {
     // A total the server did not send is a dash there, never zero.
     pending: !totals || !Object.values(totals).every(Number.isFinite),
     truncated: own?.truncated ?? false,
-    due: own?.totals.dueCents ? `${brl(own.totals.dueCents)} ainda a vencer neste mês.` : '',
+    due: own?.totals.dueCents 
+      ? unbrokenMoney(`${brl(own.totals.dueCents)} ainda a vencer neste mês.`)
+      : '',
   };
 }
 

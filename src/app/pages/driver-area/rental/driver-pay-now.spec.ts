@@ -57,6 +57,14 @@ describe('DriverPayNow', () => {
 
   afterEach(() => vi.useRealTimers());
 
+  it('a validade e o "Confirmamos…" ficam ao lado do QR, com as palavras do desenho', () => {
+    mount([charge()], {}, () =>
+      of({ payload: 'CODIGO', qrCodeBase64: null, expiresAt: '2099-12-26T23:59:00-03:00' }),
+    );
+    expect(flat(q('[data-pix-valid]'))).toBe('Vale até 26/12, às 23:59.');
+    expect(q('[data-pix-valid]')!.parentElement!.textContent).toContain('Confirmamos em até 1 minuto');
+  });
+
   it('valor do servidor, dia e o Pix daquela cobrança, que é o botão da barra', () => {
     mount([charge()], { progress: { text: '1 de 2 semanas pagas', percent: 50 } });
     expect(flat(q('[data-hero-value]'))).toBe('R$ 650,00');

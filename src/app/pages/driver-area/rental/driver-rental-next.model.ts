@@ -64,6 +64,7 @@ export interface ChargeLine {
   readonly row: ChargeRow;
   readonly title: string;
   readonly sub: string;
+  readonly chip: string;
 }
 
 export interface ChargeGroup {
@@ -86,6 +87,7 @@ function line(row: ChargeRow): ChargeLine {
   return {
     row,
     sub,
+    chip: row.charge.status === 'PAID' ? 'Paga' : row.chipLabel,
     title: withCommas(row.title.replace(/ · Aluguel (diário|semanal|mensal)/, '')),
   };
 }
@@ -119,6 +121,30 @@ export function chargeGroups(
 export function hasHiddenCharges(list: ChargeList): boolean {
   const shown = chargeGroups(list, null, false).reduce((n, g) => n + g.lines.length, 0);
   return shown < list.rows.length;
+}
+
+const ALL_PERIODS: Record<RentalBillingFrequency, (n: number) => string> = {
+  DAILY: (n) => `Ver os ${n} dias`,
+  WEEKLY: (n) => `Ver as ${n} semanas`,
+  MONTHLY: (n) => `Ver os ${n} meses`,
+};
+
+/**
+ * "Ver as 14 semanas e a caução" when that is exactly what there is: each period once and at most one
+ * caução. Anything else on the list (a fine, a period in instalments) and it counts the charges.
+ */
+export function allChargesLabel(list: ChargeList, frequency: RentalBillingFrequency | null): string {
+  const charges = list.rows.map((r) => r.charge);
+  const periods = charges.filter((c) => c.kind === 'RENTAL_PERIOD');
+  const each = new Set(periods.map((c) => c.periodIndex).filter((i) => i !== null && i !== undefined));
+  const caucao = charges.filter((c) => c.kind === 'CAUCAO').length;
+  const plain =
+    each.size > 1 &&
+    each.size === periods.length &&
+    caucao <= 1 &&
+    periods.length + caucao === charges.length;
+  if (!frequency || !plain) return `Ver todas as ${charges.length} cobranças`;
+  return ALL_PERIODS[frequency](each.size) + (caucao ? ' e a caução' : '');
 }
 
 export function chargeCountText(list: ChargeList): string {

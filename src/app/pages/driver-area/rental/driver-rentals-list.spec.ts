@@ -318,10 +318,14 @@ describe('DriverRentalsList', () => {
       const text = flat(root());
       for (const plate of ['RTA-9C55', 'SJH-2B17', 'QWE-4F21']) expect(text).toContain(plate);
       expect(text).toContain('1 cobrança atrasada');
-      expect(text).toMatch(/R\$ 650,00( por |\/)semana/);
+      expect(text).toContain('Valores por semana');
+      const rates = qa('[data-rate]').map(flat);
+      expect(rates).toContain('R$ 650,00');
+      expect(rates.join()).not.toContain('semana');
       expect(text).toContain('04/08/2026 a 03/02/2027');
       expect(kpi('next')).toContain('650,00');
       expect(kpi('next')).toContain('Em 13/10');
+      expect(flat(q('[data-kpi="next"] [data-kpi-date]'))).toBe('13out');
       expect(kpi('paid')).toContain('1');
       expect(kpi('rentals')).toContain('1 ativo');
       expect(kpi('overdue')).toContain('1');
@@ -337,6 +341,38 @@ describe('DriverRentalsList', () => {
       expect(kpi('next')).toContain('em 2 dias');
       fixture.destroy();
       vi.useRealTimers();
+    });
+
+    it('o atraso é dito em palavras, sem cor fora do chip, e a placa tem 44px de toque', () => {
+      next(ROWS);
+      const list = q('app-driver-rental-records')!;
+      for (const el of qa('[data-alert]')) expect(el.className).not.toContain('rose');
+      expect(list.querySelector('[data-open]')!.className).toContain('before:h-11');
+    });
+
+    it('frequências diferentes: cada valor volta a dizer a sua', () => {
+      next([ROWS[0], { ...ROWS[1], billingFrequency: 'MONTHLY' }, ROWS[2]]);
+      expect(flat(root())).not.toContain('Valores por semana');
+      expect(flat(root())).toMatch(/R\$ 650,00( por |\/)(semana|mês)/);
+    });
+
+    it('concluído com tudo pago diz "Tudo quitado"; com algo por resolver, não', () => {
+      const done = ROWS.find((r) => r.status === 'COMPLETED')!;
+      const paid = { ...CHARGES['r1'][0], id: 'p', status: 'PAID' as const, paidAt: '2026-10-01T10:00:00' };
+      const open = (list: DriverCharge[]) => {
+        TestBed.resetTestingModule();
+        next(ROWS, (id) => of(id === done.id ? list : (CHARGES[id] ?? [])));
+        return flat(root());
+      };
+      expect(open([paid])).toContain('Tudo quitado');
+      expect(open([paid, { ...paid, id: 'f', status: 'FAILED' }])).not.toContain('Tudo quitado');
+      expect(open([paid, { ...paid, id: 'd', status: 'DISPUTED' }])).not.toContain('Tudo quitado');
+      expect(open([])).not.toContain('Tudo quitado');
+    });
+
+    it('diz quantos aluguéis há no pé da lista', () => {
+      next(ROWS);
+      expect(flat(q('[data-list-count]'))).toBe('3 aluguéis');
     });
 
     it('uma atrasada só: diz qual valor e quando venceu', () => {

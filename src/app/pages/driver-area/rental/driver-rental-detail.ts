@@ -27,6 +27,7 @@ import { UiNext } from '../../../services/ui-next.service';
 import { DriverChargeGroups } from './driver-charge-groups';
 import { DriverPayNow } from './driver-pay-now';
 import {
+  allChargesLabel,
   chargeCountText,
   chargeGroups,
   hasHiddenCharges,
@@ -239,7 +240,11 @@ export class DriverRentalDetail {
   );
 
   protected readonly moreLabel = computed(() =>
-    this.showAll() ? 'Mostrar menos' : `Ver todas as ${this.chargeList().rows.length} cobranças`,
+    this.showAll()
+      ? 'Mostrar menos'
+      : this.next()
+        ? allChargesLabel(this.chargeList(), this.rental()?.billingFrequency ?? null)
+        : `Ver todas as ${this.chargeList().rows.length} cobranças`,
   );
 
   protected readonly terms = computed(() => {

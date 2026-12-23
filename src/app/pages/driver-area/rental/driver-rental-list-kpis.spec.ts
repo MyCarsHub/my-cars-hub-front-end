@@ -50,6 +50,13 @@ describe('driverRentalKpis', () => {
     expect(kpi('overdue', [late])).toEqual({ value: 1, detail: 'R$ 650,00, venceu em 21/12' });
   });
 
+  it('a próxima leva o dia dela no quadradinho; sem data ou sem próxima, o ícone', () => {
+    const next = (list: DriverCharge[]) => driverRentalKpis(RENTALS, new Map([['r1', list]]), TODAY)[0];
+    expect(next([charge({})]).date).toBe('2026-12-28');
+    expect(next([caucao({ dueDate: null })]).date).toBeNull();
+    expect(next([]).date).toBeNull();
+  });
+
   it('devolvida não conta como paga', () => {
     const paid = charge({ id: 'p', status: 'PAID', paidAt: '2026-12-20T10:00:00' });
     expect(kpi('paid', [paid, caucao({ status: 'REFUNDED' })]).value).toBe(1);

@@ -4,6 +4,7 @@ import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DriverRentalChargesService } from '../../../services/driver-rental-charges.service';
 import { DriverCharge } from '../../../types/driver-charges.types';
+import { renderNext } from '../../../services/ui-next.testing';
 import { DriverOverdueNotice } from './driver-overdue-notice';
 import { DRIVER_RENTAL_TODAY } from './driver-rental-view';
 
@@ -166,5 +167,49 @@ describe('DriverOverdueNotice — aviso de cobrança em atraso do motorista', ()
   it('se a leitura falha, o aviso fica quieto (o card ao lado oferece o retry)', () => {
     service.list.mockReturnValue(throwError(() => new Error('boom')));
     expect(mount().querySelector('[data-driver-overdue-notice]')).toBeNull();
+  });
+
+  describe('visual novo', () => {
+    const next = (list: DriverCharge[]) => {
+      service.list.mockReturnValue(of(list));
+      TestBed.resetTestingModule();
+      const fixture = renderNext(DriverOverdueNotice, { rentalId: 'rental-1' }, [
+        provideRouter([]),
+        { provide: DriverRentalChargesService, useValue: service },
+        { provide: DRIVER_RENTAL_TODAY, useValue: () => TODAY },
+      ]);
+      expect(fixture.componentInstance.overdue()).toBe(list.some((c) => c.status !== 'FAILED'));
+      const host = fixture.nativeElement as HTMLElement;
+      const text = (host.textContent ?? '').replace(/\s+/g, ' ').trim();
+      return { host, text };
+    };
+    const two = [
+      charge({ id: 'a', dueDate: '2026-10-06' }),
+      charge({ id: 'b', dueDate: '2026-09-29', amount: 60000 }),
+    ];
+
+    it('cartão da cor da página: só o chip tem a cor da situação, e um só «Pagar agora»', () => {
+      const { host } = next(two);
+      const rose = [...host.querySelectorAll('[class*="rose"]')];
+      expect(rose.map((el) => el.textContent!.trim())).toEqual(['Atrasada']);
+      const pay = host.querySelectorAll<HTMLAnchorElement>('[data-pay-now]');
+      expect(pay).toHaveLength(1);
+      expect(pay[0].getAttribute('href')).toBe('/alugueis/rental-1');
+    });
+
+    it('o valor é o da mais antiga, como o servidor mandou: a tela não soma', () => {
+      const { text } = next(two);
+      expect(text).toContain('2 cobranças em atraso');
+      expect(text).toContain('A mais antiga: R$ 600,00, venceu em 29/09');
+      expect(text).toContain('11 dias de atraso');
+      expect(text).not.toContain('1.250');
+    });
+
+    it('só a que a locadora regulariza: o aviso fica, sem botão e sem chip', () => {
+      const { host, text } = next([charge({ status: 'FAILED' })]);
+      expect(text).toContain('Esta cobrança está sendo regularizada pela locadora');
+      expect(text).not.toContain('Atrasada');
+      expect(host.querySelector('[data-pay-now]')).toBeNull();
+    });
   });
 });

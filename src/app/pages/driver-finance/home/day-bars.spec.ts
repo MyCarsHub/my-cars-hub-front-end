@@ -43,6 +43,14 @@ describe('DayBars', () => {
     expect(buttons[1].disabled).toBe(true);
   });
 
+  it('cada dia tem 44px de toque num celular de 360: o espaço entre as barras é do botão', () => {
+    const { el, buttons } = mount([bar()], { pickable: true });
+    const grid = el.querySelector('[data-day-bars]')!;
+    expect(grid.className).not.toMatch(/\bgap-/);
+    expect(grid.className).toContain('-mx-2.5');
+    expect(buttons[0].className).toContain('px-1.5');
+  });
+
   it('sem pickable é só leitura; sem meta não há linha', () => {
     const { el, buttons } = mount([bar()]);
     expect(buttons[0].disabled).toBe(true);

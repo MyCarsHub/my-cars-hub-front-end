@@ -51,6 +51,7 @@ export function driverRentalKpis(
       key: 'next',
       label: 'Próxima',
       icon: 'calendar',
+      date: next?.dueDate ?? null,
       format: 'brl-cents',
       value: next?.amount ?? null,
       detail: next

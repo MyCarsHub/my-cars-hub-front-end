@@ -24,12 +24,13 @@ export interface DayBar {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block min-w-0' },
   template: `
-    <div class="relative grid h-40 grid-cols-7 gap-1.5 @lg:gap-4" data-day-bars>
+    <!-- The space between the bars belongs to the buttons: 44px of touch on a 360px phone. -->
+    <div class="relative -mx-2.5 grid h-40 grid-cols-7 @lg:-mx-2" data-day-bars>
       @if (goalPct(); as goal) {
         <!-- The label of the day (28px) is under the axis; the value (24px) is over the tallest bar. -->
         <span
           aria-hidden="true"
-          class="pointer-events-none absolute inset-x-0 top-6 bottom-7"
+          class="pointer-events-none absolute inset-x-1.5 top-6 bottom-7 @lg:inset-x-2"
           data-goal-line
         >
           <i
@@ -41,7 +42,7 @@ export interface DayBar {
       @for (bar of bars(); track bar.key; let i = $index) {
         <button
           type="button"
-          class="relative flex min-w-0 flex-col items-center justify-end rounded-field text-sm
+          class="relative flex min-w-0 flex-col items-center justify-end rounded-field px-1.5 text-sm @lg:px-2
                  focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
           [class]="pickable() && !bar.disabled ? 'press cursor-pointer' : ''"
           [disabled]="!pickable() || bar.disabled"

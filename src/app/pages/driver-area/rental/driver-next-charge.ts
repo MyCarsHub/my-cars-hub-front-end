@@ -20,6 +20,7 @@ import { ApiErrorService } from '../../../services/api-error.service';
 import { DriverRentalChargesService } from '../../../services/driver-rental-charges.service';
 import { UiNext } from '../../../services/ui-next.service';
 import { DriverCharge } from '../../../types/driver-charges.types';
+import { groupDriverCharges } from '../../../utils/driver-charges';
 import { liveDay } from '../../../utils/live-day';
 import {
   DRIVER_RENTAL_TODAY,
@@ -56,7 +57,7 @@ import {
               }
             </div>
             <div class="flex flex-wrap gap-2">
-              @if (amount()) {
+              @if (amount() && !overdueAbove()) {
                 <a appButton="primary" [routerLink]="['/alugueis', rentalId()]" data-how-to-pay>
                   <app-icon name="money" [size]="20" /> Pagar agora
                 </a>
@@ -132,6 +133,8 @@ import {
 })
 export class DriverNextCharge {
   readonly rentalId = input.required<string>();
+  /** The notice above already shows what is late, with its button: this card shows what comes next. */
+  readonly overdueAbove = input(false);
 
   private readonly service = inject(DriverRentalChargesService);
   private readonly apiErrors = inject(ApiErrorService);
@@ -148,9 +151,15 @@ export class DriverNextCharge {
   /** Same choice as the colored block of the rental: overdue first, then the next one. */
   private readonly hero = computed(() =>
     this.loaded()
-      ? buildHero('ACTIVE', this.charges(), this.today(), { startDate: '', endDate: '' })
+      ? buildHero('ACTIVE', this.shown(), this.today(), { startDate: '', endDate: '' })
       : null,
   );
+
+  private readonly shown = computed(() => {
+    if (!this.overdueAbove()) return this.charges();
+    const { next, upcoming } = groupDriverCharges(this.charges(), this.today());
+    return next ? [next, ...upcoming] : [];
+  });
 
   protected readonly overdue = computed(() => this.hero()?.tone === 'overdue');
 
@@ -179,7 +188,7 @@ export class DriverNextCharge {
   protected readonly line = computed(() => {
     const value = this.amount();
     const due = this.hero()?.charge?.dueDate;
-    if (!value) return 'Nenhuma cobrança em aberto';
+    if (!value) return `Nenhuma ${this.overdueAbove() ? 'outra ' : ''}cobrança em aberto`;
     if (!due) return value;
     if (this.overdue()) return `${value}, venceu em ${dayMonth(due)}`;
     const day = weekday(due);

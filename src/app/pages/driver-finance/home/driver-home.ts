@@ -34,6 +34,7 @@ import {
   mondayOf,
   plural,
 } from '../driver-finance.calc';
+import { unbrokenMoney } from '../../../utils/unbroken-money';
 import { carModel, goalsModel, periodModel, weekModel } from '../driver-dashboard.model';
 import { DRIVER_FINANCE_LINKS } from '../driver-finance.source';
 import { type DayBar, DayBars } from './day-bars';
@@ -126,16 +127,22 @@ export class DriverHome {
   protected readonly week = computed(() => homeWeek(weekModel(this.reading())));
   protected readonly car = computed(() => carModel(this.reading()));
   protected readonly rentalId = computed(() => this.view().context.rental?.rentalId ?? null);
-  protected readonly goals = computed(() => goalsModel(this.view().dash.goals));
+  protected readonly goals = computed(() =>
+    goalsModel(this.view().dash.goals)?.map((g) => ({ ...g, value: unbrokenMoney(g.value) })),
+  );
+  protected readonly rent = computed(() => unbrokenMoney(this.car()?.rent ?? ''));
+  protected readonly insight = computed(() => unbrokenMoney(this.period().insight));
 
   protected readonly period = computed(() => periodModel(this.view().dash));
   protected readonly tiles = computed(() => homeTiles(this.view().dash));
   protected readonly split = computed(() => homeSplit(this.view().dash));
   protected readonly splitText = computed(() => {
     const { incomeCents, leftCents } = this.view().dash.breakdown;
-    return leftCents < 0
-      ? `De ${brl(incomeCents)} ganhos no período. Saiu mais do que entrou: ${brl(leftCents)}.`
-      : `De ${brl(incomeCents)} ganhos no período`;
+    return unbrokenMoney(
+      leftCents < 0
+        ? `De ${brl(incomeCents)} ganhos no período. Saiu mais do que entrou: ${brl(leftCents)}.`
+        : `De ${brl(incomeCents)} ganhos no período`,
+    );
   });
   protected readonly range = computed(
     () => `${ddmmyyyy(this.view().dash.from)} a ${ddmmyyyy(this.view().dash.to)}`,
@@ -163,7 +170,11 @@ export class DriverHome {
     })),
   );
   protected readonly apps = computed(() =>
-    this.period().byApp.map((a) => ({ ...a, note: a.note.replace(' · ', ', ') })),
+    this.period().byApp.map((a) => ({
+      ...a,
+      value: unbrokenMoney(a.value),
+      note: unbrokenMoney(a.note.replace(' · ', ', ')),
+    })),
   );
   protected readonly calendar = computed(() =>
     homeCalendar(this.view().calendar, this.view().calendarMonth),
