@@ -10,8 +10,9 @@ import { OwnerJourneySteps } from '../owner-journey/owner-journey-steps';
 
 /**
  * `/convite` de um proprietário de veículo (`validate.roleCode === 'VEHICLE_OWNER'`): a porta
- * da área dele, escura como `/convite/codigo` e a própria área, com o logo, o passo 1 de 3 e a
- * entrada em cascata. Só apresenta: o Google, o CPF, o aceite e os erros continuam no
+ * da área dele, escura como `/convite/codigo` e a própria área, com o logo e a entrada em
+ * cascata. O aviso dos termos vem antes das duas entradas, uma vez só; os passos ficam no caminho
+ * do CPF, porque o Google pula os outros. Só apresenta: o Google, o CPF, o aceite e os erros continuam no
  * `InviteLanding`, que responde `INVITE_EMAIL_CODE_REQUIRED` levando ao `/convite/codigo`.
  *
  * As duas entradas aparecem para TODO proprietário: a locadora pode ter cadastrado só o CNPJ, e

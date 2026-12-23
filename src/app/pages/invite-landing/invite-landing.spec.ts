@@ -1044,6 +1044,27 @@ describe('InviteLanding (/convite)', () => {
       expect(text()).not.toMatch(/cadastr|CNPJ/i);
     });
 
+    it('the terms notice is read before either way in, once', async () => {
+      await openWithValidate(pending({ roleCode: 'VEHICLE_OWNER' }));
+      expect(text().match(/você concorda/g)).toHaveLength(1);
+      const notice = dom().querySelector('[data-owner-invite-terms]') as HTMLElement;
+      expect(notice.textContent).toContain('Ao entrar com Google ou continuar com o CPF, você concorda');
+      expect(Array.from(notice.querySelectorAll('a'), (a) => a.getAttribute('href'))).toEqual([
+        '/termos-de-uso',
+        '/politica-de-privacidade',
+      ]);
+      expect(notice.nextElementSibling).toBe(google());
+      expect(notice.compareDocumentPosition(cpfInput() as Element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+
+    it('the steps belong to the CPF way only: Google skips the other two', async () => {
+      await openWithValidate(pending({ roleCode: 'VEHICLE_OWNER' }));
+      const steps = dom().querySelectorAll('app-owner-journey-steps');
+      expect(steps).toHaveLength(1);
+      expect(steps[0].closest('form')).toBe(cpfInput()?.closest('form'));
+      expect(google()?.closest('form')).toBeNull();
+    });
+
     it('"Entrar com Google" keeps the invite in this tab and takes the route of the login', async () => {
       await openWithValidate(pending({ roleCode: 'VEHICLE_OWNER' }));
       sessionStorage.removeItem(PENDING_INVITE_TOKEN_KEY);

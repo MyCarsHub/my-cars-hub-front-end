@@ -260,13 +260,20 @@ describe('public/gtag-init.js', () => {
         'gtm.elementUrl': 'https://wa.me/5511999998888?text=Ola',
         'gtm.elementText': 'Falar com Fulano',
       });
+      // Formulario sem `action`: o navegador responde com o endereco inteiro da tela.
+      win.dataLayer?.push({
+        event: 'gtm.formInteract',
+        'gtm.elementId': 'cadastro',
+        'gtm.elementUrl': `${HOME}convite?token=SEGREDO123`,
+      });
       win.gtag?.('event', 'sign_up', { method: 'google' });
 
-      expect(sent.slice(0, 2)).toEqual([
+      expect(sent.slice(0, 3)).toEqual([
         { event: 'gtm.historyChange-v2', 'gtm.oldUrl': `${HOME}motoristas`, 'gtm.newUrl': `${HOME}convite` },
         { event: 'gtm.linkClick', 'gtm.elementUrl': 'https://wa.me', 'gtm.elementText': '' },
+        { event: 'gtm.formInteract', 'gtm.elementId': 'cadastro', 'gtm.elementUrl': HOME.slice(0, -1) },
       ]);
-      expect(Array.from(sent[2] as ArrayLike<unknown>)).toEqual(['event', 'sign_up', { method: 'google' }]);
+      expect(Array.from(sent[3] as ArrayLike<unknown>)).toEqual(['event', 'sign_up', { method: 'google' }]);
     });
 
     it('revogar em OUTRA aba para o envio nesta; outra chave nao muda nada', () => {
