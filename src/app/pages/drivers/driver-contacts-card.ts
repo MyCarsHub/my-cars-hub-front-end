@@ -9,8 +9,12 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable } from 'rxjs';
+import { Button } from '../../components/core/button/button';
+import { Icon } from '../../components/core/icon/icon';
+import { UiNext } from '../../services/ui-next.service';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
 import { BottomSheet } from '../../components/core/bottom-sheet/bottom-sheet';
@@ -44,6 +48,9 @@ import { formatPersonName } from '../../utils/display-format';
   imports: [
     ReactiveFormsModule,
     AlertBanner,
+    Button,
+    Icon,
+    NgTemplateOutlet,
     ActionsMenu,
     BottomSheet,
     ConfirmDialog,
@@ -53,6 +60,39 @@ import { formatPersonName } from '../../utils/display-format';
     PersonNamePipe,
   ],
   template: `
+    @if (next()) {
+      <section class="space-y-3 pt-4" aria-labelledby="driver-contacts-title">
+        <div class="flex min-h-11 items-center justify-between gap-3">
+          <h3 id="driver-contacts-title" class="text-base font-medium text-fg">Contatos de terceiros</h3>
+          @if (contacts().length < maxContacts) {
+            <button type="button" appButton="neutral" appButtonSize="sm" class="shrink-0" data-contact-add (click)="openAdd()">
+              <app-icon name="plus" [size]="20" /> Adicionar
+            </button>
+          }
+        </div>
+        @if (actionError(); as failure) {
+          <app-alert-banner variant="error" [message]="failure" />
+        }
+        @if (contacts().length === 0) {
+          <p class="text-base text-fg-muted">Nenhum contato de terceiro cadastrado.</p>
+        } @else {
+          <ul class="space-y-2" data-third-party-contacts>
+            @for (contact of contacts(); track contact.id ?? $index) {
+              <li class="flex min-h-11 items-center justify-between gap-3" [attr.data-contact-row]="$index">
+                <div class="min-w-0">
+                  <p class="text-base text-fg wrap-anywhere">{{ contact.fullName | personName }}</p>
+                  <p class="text-sm text-fg-muted">
+                    @if (relationshipLabel(contact); as kin) {<span data-contact-relationship>{{ kin }}</span>, }
+                    <span class="tabular-nums">{{ formatPhone(contact.phone) }}</span>
+                  </p>
+                </div>
+                <ng-container [ngTemplateOutlet]="contactMenu" [ngTemplateOutletContext]="{ $implicit: contact, index: $index }" />
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    } @else {
     <app-page-card title="Contatos de terceiros">
       <div class="p-4 sm:p-6 space-y-4">
         @if (actionError(); as failure) {
@@ -77,29 +117,7 @@ import { formatPersonName } from '../../utils/display-format';
                     <span class="tabular-nums">{{ formatPhone(contact.phone) }}</span>
                   </p>
                 </div>
-                @if (contact.id) {
-                  <app-actions-menu [label]="'Ações do contato ' + ($index + 1)">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      data-contact-action="edit"
-                      (click)="openEdit(contact)"
-                      class="w-full text-left text-base px-4 py-3 text-fg-soft hover:bg-canvas min-h-[44px]"
-                    >
-                      Editar
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      data-contact-action="remove"
-                      (click)="askRemove(contact)"
-                      class="w-full text-left text-base px-4 py-3 text-rose-700 dark:text-rose-300
-                             hover:bg-canvas min-h-[44px]"
-                    >
-                      Remover
-                    </button>
-                  </app-actions-menu>
-                }
+                <ng-container [ngTemplateOutlet]="contactMenu" [ngTemplateOutletContext]="{ $implicit: contact, index: $index }" />
               </li>
             }
           </ul>
@@ -125,6 +143,33 @@ import { formatPersonName } from '../../utils/display-format';
         }
       </div>
     </app-page-card>
+    }
+
+    <ng-template #contactMenu let-contact let-index="index">
+      @if (contact.id) {
+                  <app-actions-menu [label]="'Ações do contato ' + (index + 1)">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-contact-action="edit"
+                      (click)="openEdit(contact)"
+                      class="w-full text-left text-base px-4 py-3 text-fg-soft hover:bg-canvas min-h-[44px]"
+                    >
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-contact-action="remove"
+                      (click)="askRemove(contact)"
+                      class="w-full text-left text-base px-4 py-3 text-rose-700 dark:text-rose-300
+                             hover:bg-canvas min-h-[44px]"
+                    >
+                      Remover
+                    </button>
+                  </app-actions-menu>
+                }
+    </ng-template>
 
     @if (sheet(); as kind) {
       <app-bottom-sheet
@@ -259,6 +304,8 @@ export class DriverContactsCard {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   private readonly fb = inject(FormBuilder);
+
+  protected readonly next = inject(UiNext).on;
 
   readonly driverId = input.required<string>();
   readonly contacts = input<ThirdPartyContact[]>([]);

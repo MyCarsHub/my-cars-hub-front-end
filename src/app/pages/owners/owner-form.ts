@@ -1,12 +1,17 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { AddressFields, addressFormGroup } from '../../components/address-fields/address-fields';
-import { DockActionOffer } from '../../components/core/dock/dock.store';
+import { BackLink } from '../../components/core/back-link/back-link';
+import { FormLoading } from '../../components/core/form-board/form-loading';
+import { CheckRow } from '../../components/check-row/check-row';
+import { OptionGroup } from '../../components/option-group/option-group';
+import { FieldBox } from '../../components/form-field/field-box';
+import { OwnerFormBoard } from './owner-form/owner-form-board';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { PageCard } from '../../components/core/page-card/page-card';
@@ -25,8 +30,9 @@ import {
   maskCpf,
   normalizeDocument,
 } from '../../utils/document-mask';
+import { maskCep } from '../../utils/cep-mask';
 import { toAddressFormValue, toOwnerAddressPayload } from '../../utils/owner-address';
-import { applyMaskedPhoneInput, normalizePhone } from '../../utils/phone-mask';
+import { applyMaskedPhoneInput, maskPhone, normalizePhone } from '../../utils/phone-mask';
 import {
   PAYOUT_FREQUENCY_OPTIONS,
   feeTypeForSave,
@@ -62,7 +68,12 @@ const CNPJ_REMOVAL_TEXT = 'O CNPJ gravado será apagado quando você salvar.';
     FieldControl,
     SegmentedToggle,
     AddressFields,
-    DockActionOffer,
+    BackLink,
+    CheckRow,
+    FieldBox,
+    FormLoading,
+    OptionGroup,
+    OwnerFormBoard,
     NgTemplateOutlet,
   ],
   templateUrl: './owner-form.html',
@@ -74,6 +85,8 @@ export class OwnerForm implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly next = inject(UiNext).on;
   protected readonly consentText = OWNER_CONSENT_TEXT;
@@ -132,6 +145,15 @@ export class OwnerForm implements OnInit {
   protected readonly isPercent = computed(() => this.feeKindValue() === 'PERCENT');
   protected readonly fixedPeriodLabel = computed(() => `Por carro, ${periodWord(this.frequency())}`);
 
+  protected readonly feeOptions = computed(() => [
+    { value: 'PERCENT', label: 'Porcentagem', hint: 'Do aluguel recebido no mês' },
+    { value: 'FIXED', label: 'Valor fixo', hint: this.fixedPeriodLabel() },
+  ]);
+  protected readonly feeText = computed(() => {
+    if (this.next()) return this.isPercent() ? 'Porcentagem' : 'Valor por carro';
+    return this.isPercent() ? 'Porcentagem (%)' : 'Valor por carro (R$)';
+  });
+
   protected readonly nameMessages = { required: 'Informe o nome completo ou a razão social.' };
   protected readonly cpfMessages = {
     documentRequired: 'Informe o CPF ou o CNPJ. Pelo menos um dos dois é obrigatório.',
@@ -161,9 +183,10 @@ export class OwnerForm implements OnInit {
     this.ownersService.get(id).subscribe({
       next: ({ owner }) => {
         this.stored.set(owner);
+        const address = toAddressFormValue(owner.address);
         this.form.patchValue({
           fullName: owner.fullName,
-          phone: owner.phone ?? '',
+          phone: this.next() ? maskPhone(owner.phone) : (owner.phone ?? ''),
           email: owner.email ?? '',
           feeKind: isFixedFee(owner.feeType) ? 'FIXED' : 'PERCENT',
           payoutFrequency: owner.payoutFrequency ?? 'MONTHLY',
@@ -175,7 +198,7 @@ export class OwnerForm implements OnInit {
                 ? formatPtBrMoney(owner.feeValue)
                 : percentText(owner.feeValue),
           consent: owner.consentAt != null,
-          address: toAddressFormValue(owner.address),
+          address: this.next() ? { ...address, cep: maskCep(address.cep) } : address,
         });
         this.loading.set(false);
       },
@@ -294,7 +317,8 @@ export class OwnerForm implements OnInit {
       next: (o) => {
         this.saving.set(false);
         this.notifications.success(id ? 'Proprietário atualizado.' : 'Proprietário cadastrado.');
-        void this.router.navigate(['/proprietarios', o.id]);
+        // Saiu antes da resposta: não é puxado de volta.
+        if (!this.destroyRef.destroyed) void this.router.navigate(['/proprietarios', o.id]);
       },
       error: (err: HttpErrorResponse) => {
         this.saving.set(false);

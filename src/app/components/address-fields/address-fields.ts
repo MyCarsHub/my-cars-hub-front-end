@@ -1,9 +1,12 @@
-import { ChangeDetectionStrategy, Component, Injector, inject, input, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, Injector, computed, inject, input, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { CepService } from '../../services/cep.service';
 import { BR_UFS } from '../../utils/br-ufs';
 import { onCepAutofillInput } from '../../utils/cep-autofill';
+import { UiNext } from '../../services/ui-next.service';
+import { FieldBox } from '../form-field/field-box';
 import { FieldControl, FormField } from '../form-field/form-field';
 
 /** Os sete campos de endereço, todos texto; quem monta o grupo decide o que é obrigatório. */
@@ -35,6 +38,8 @@ export function addressFormGroup(): AddressFormGroup {
   });
 }
 
+type Messages = Readonly<Record<string, string>>;
+
 const INPUT =
   'w-full text-base bg-surface-muted border rounded-xl px-4 py-3 text-fg-body ' +
   'focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors';
@@ -47,62 +52,101 @@ const INPUT =
 @Component({
   selector: 'app-address-fields',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, FormField, FieldControl],
-  host: { class: 'block' },
+  imports: [NgTemplateOutlet, ReactiveFormsModule, FormField, FieldControl, FieldBox],
+  host: { class: 'block next:@container' },
   template: `
-    <div class="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-6" [formGroup]="group()">
+    <!-- Cada campo é escrito uma vez; os dois visuais só mudam a ordem e a largura. -->
+    @if (next()) {
+      <div class="grid gap-5 @lg:grid-cols-6">
+        <ng-container [ngTemplateOutlet]="cep" />
+        <ng-container [ngTemplateOutlet]="number" />
+        <ng-container [ngTemplateOutlet]="complement" />
+        <ng-container [ngTemplateOutlet]="street" />
+        <ng-container [ngTemplateOutlet]="district" />
+        <ng-container [ngTemplateOutlet]="city" />
+        <ng-container [ngTemplateOutlet]="state" />
+      </div>
+    } @else {
+      <div class="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-6">
+        <ng-container [ngTemplateOutlet]="cep" />
+        <ng-container [ngTemplateOutlet]="street" />
+        <ng-container [ngTemplateOutlet]="number" />
+        <ng-container [ngTemplateOutlet]="complement" />
+        <ng-container [ngTemplateOutlet]="district" />
+        <ng-container [ngTemplateOutlet]="city" />
+        <ng-container [ngTemplateOutlet]="state" />
+      </div>
+    }
+
+    <ng-template #cep>
       <app-form-field
-        class="md:col-span-2"
+        [class]="next() ? '@lg:col-span-2' : 'md:col-span-2'"
         label="CEP"
+        [required]="required()"
         [controlId]="idPrefix() + '-cep'"
         [hint]="cepLoading() ? 'Buscando endereço…' : 'Preenche rua, bairro e cidade.'"
         [control]="group().controls.cep"
-        [messages]="cepMessages"
+        [messages]="texts().cep"
       >
         <input appFieldControl type="text" inputmode="numeric" autocomplete="postal-code"
-          formControlName="cep" placeholder="00000-000" maxlength="9" data-address-cep
+          [formControl]="group().controls.cep" placeholder="00000-000" maxlength="9" data-address-cep
           (input)="onCepInput($event)" [class]="inputClass + ' tabular-nums'" />
       </app-form-field>
+    </ng-template>
 
-      <app-form-field class="md:col-span-4" label="Rua" [controlId]="idPrefix() + '-street'"
-        [control]="group().controls.street">
+    <ng-template #street>
+      <app-form-field [class]="next() ? '@lg:col-span-3' : 'md:col-span-4'" label="Rua" [controlId]="idPrefix() + '-street'"
+        [required]="required()" [control]="group().controls.street" [messages]="texts().street">
         <input appFieldControl type="text" autocomplete="address-line1" maxlength="200"
-          formControlName="street" placeholder="Rua das Flores" data-address-street [class]="inputClass" />
+          [formControl]="group().controls.street" [placeholder]="next() ? 'Rua, avenida' : 'Rua das Flores'" data-address-street [class]="inputClass" />
       </app-form-field>
+    </ng-template>
 
-      <app-form-field class="md:col-span-2" label="Número" [controlId]="idPrefix() + '-number'"
+    <ng-template #number>
+      <app-form-field [class]="next() ? '@lg:col-span-2' : 'md:col-span-2'" label="Número" [controlId]="idPrefix() + '-number'"
         [control]="group().controls.number">
         <input appFieldControl type="text" inputmode="numeric" autocomplete="off" maxlength="20"
-          formControlName="number" placeholder="123" data-address-number [class]="inputClass" />
+          [formControl]="group().controls.number" [placeholder]="next() ? 'Ex.: 100' : '123'" data-address-number [class]="inputClass" />
       </app-form-field>
+    </ng-template>
 
-      <app-form-field class="md:col-span-4" label="Complemento" [controlId]="idPrefix() + '-complement'"
+    <ng-template #complement>
+      <app-form-field [class]="next() ? '@lg:col-span-2' : 'md:col-span-4'" label="Complemento" [controlId]="idPrefix() + '-complement'"
         [control]="group().controls.complement">
         <input appFieldControl type="text" autocomplete="address-line2" maxlength="100"
-          formControlName="complement" placeholder="Apto 4, bloco B" data-address-complement [class]="inputClass" />
+          [formControl]="group().controls.complement" [placeholder]="next() ? 'Ex.: apto 12' : 'Apto 4, bloco B'" data-address-complement [class]="inputClass" />
       </app-form-field>
+    </ng-template>
 
-      <app-form-field class="md:col-span-3" label="Bairro" [controlId]="idPrefix() + '-district'"
-        [control]="group().controls.district">
+    <ng-template #district>
+      <app-form-field [class]="next() ? '@lg:col-span-3' : 'md:col-span-3'" label="Bairro" [controlId]="idPrefix() + '-district'"
+        [required]="required()" [control]="group().controls.district" [messages]="texts().district">
         <input appFieldControl type="text" autocomplete="off" maxlength="100"
-          formControlName="district" placeholder="Centro" data-address-district [class]="inputClass" />
+          [formControl]="group().controls.district" [placeholder]="next() ? 'Bairro' : 'Centro'" data-address-district [class]="inputClass" />
       </app-form-field>
+    </ng-template>
 
-      <app-form-field class="md:col-span-2" label="Cidade" [controlId]="idPrefix() + '-city'"
-        [control]="group().controls.city">
+    <ng-template #city>
+      <app-form-field [class]="next() ? '@lg:col-span-3' : 'md:col-span-2'" label="Cidade" [controlId]="idPrefix() + '-city'"
+        [required]="required()" [control]="group().controls.city" [messages]="texts().city">
         <input appFieldControl type="text" autocomplete="address-level2" maxlength="120"
-          formControlName="city" placeholder="São Paulo" data-address-city [class]="inputClass" />
+          [formControl]="group().controls.city" [placeholder]="next() ? 'Cidade' : 'São Paulo'" data-address-city [class]="inputClass" />
       </app-form-field>
+    </ng-template>
 
-      <app-form-field label="UF" [controlId]="idPrefix() + '-uf'" [control]="group().controls.uf">
-        <select appFieldControl formControlName="uf" data-address-uf [class]="inputClass">
-          <option value="">—</option>
-          @for (uf of ufs; track uf) {
-            <option [value]="uf">{{ uf }}</option>
-          }
-        </select>
+    <ng-template #state>
+      <app-form-field [class]="next() ? '@lg:col-span-3' : ''" label="UF" [controlId]="idPrefix() + '-uf'"
+        [required]="required()" [control]="group().controls.uf" [messages]="texts().uf">
+        <app-field-box select>
+          <select appFieldControl [formControl]="group().controls.uf" data-address-uf [class]="selectClass">
+            <option value="">{{ next() ? 'Escolha' : '—' }}</option>
+            @for (uf of ufs; track uf) {
+              <option [value]="uf">{{ uf }}</option>
+            }
+          </select>
+        </app-field-box>
       </app-form-field>
-    </div>
+    </ng-template>
   `,
 })
 export class AddressFields {
@@ -115,11 +159,23 @@ export class AddressFields {
   readonly group = input.required<AddressFormGroup>();
   /** Prefixo dos ids (`owner-address-cep`...), para dois blocos na mesma tela não colidirem. */
   readonly idPrefix = input('address');
+  /** Marca com `*` os campos que quem monta exige: todos menos número e complemento. */
+  readonly required = input(false);
+  /** O texto dos erros, de quem exige algum campo: `{ street: { required: 'Informe a rua.' } }`. */
+  readonly messages = input<Partial<Record<'cep' | 'street' | 'district' | 'city' | 'uf', Messages>>>({});
+
+  protected readonly next = inject(UiNext).on;
 
   protected readonly ufs = BR_UFS;
   protected readonly inputClass = INPUT;
+  /** Sem escolha, o "Escolha" tem o cinza de um exemplo. */
+  protected readonly selectClass = `${INPUT} next:has-[option[value='']:checked]:text-fg-subtle`;
   protected readonly cepLoading = signal(false);
-  protected readonly cepMessages = { pattern: 'CEP inválido (00000-000).' };
+  protected readonly texts = computed(() => {
+    const none: Messages = {};
+    const base = { street: none, district: none, city: none, uf: none };
+    return { ...base, cep: { pattern: 'CEP inválido (00000-000).' } as Messages, ...this.messages() };
+  });
 
   protected onCepInput(event: Event): void {
     onCepAutofillInput(event, this.group(), this.injector.get(CepService), this.cepLoading);

@@ -3,6 +3,7 @@ import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { EMPTY, Subject, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { DriverForm } from './driver-form';
 import { DriverService } from '../../services/driver.service';
 import { CepService } from '../../services/cep.service';
@@ -14,7 +15,7 @@ import type { DriverResponse, UpdateDriverRequest } from '../../types/driver.typ
  * "Completar" opens the form on the block with "Voltar para o aluguel depois de salvar", and
  * saving goes back to the rental — only to `/alugueis/novo…`, never anywhere else.
  */
-describe('DriverForm — trava no aluguel', () => {
+describe.each(LOOKS)('DriverForm — trava no aluguel ($look)', ({ next }) => {
   const complete = {
     id: 'drv-9',
     createdDate: '2025-01-01T00:00:00Z',
@@ -60,6 +61,9 @@ describe('DriverForm — trava no aluguel', () => {
     TestBed.resetTestingModule();
   });
 
+  const cardAfter = (line: Element) =>
+    next ? line.nextElementSibling?.id : line.nextElementSibling?.getAttribute('aria-labelledby');
+
   function setup(driver: DriverResponse, query: Record<string, string> = {}) {
     const saved = { ...driver } as DriverResponse;
     const update = vi.fn().mockReturnValue(of(saved));
@@ -68,6 +72,7 @@ describe('DriverForm — trava no aluguel', () => {
     TestBed.configureTestingModule({
       imports: [DriverForm],
       providers: [
+        ...lookProviders(next),
         provideRouter([{ path: '**', children: [] }]),
         {
           provide: ActivatedRoute,
@@ -80,7 +85,7 @@ describe('DriverForm — trava no aluguel', () => {
         },
         {
           provide: DriverService,
-          useValue: { getOne: vi.fn().mockReturnValue(read), create: vi.fn().mockReturnValue(EMPTY), update },
+          useValue: { getOne: vi.fn().mockReturnValue(read), listDocuments: vi.fn().mockReturnValue(of([])), create: vi.fn().mockReturnValue(EMPTY), update },
         },
         { provide: CepService, useValue: { lookup: vi.fn().mockReturnValue(of(null)) } },
       ],
@@ -140,7 +145,7 @@ describe('DriverForm — trava no aluguel', () => {
       c.form.patchValue({ address: { number: '20' }, licenseCategory: 'AB' });
       c.submit();
       const payload = update.mock.calls[0][1] as UpdateDriverRequest;
-      expect(payload.address).toEqual(expect.objectContaining({ cep: '01001000', number: '20', uf: 'SP' }));
+      expect(payload.address).toEqual(expect.objectContaining({ cep: next ? '01001-000' : '01001000', number: '20', uf: 'SP' }));
       expect(payload.licenseNumber).toBe('04512378910');
       expect(payload.licenseCategory).toBe('AB');
       expect(payload.licenseExpiry).toBe('2030-01-01');
@@ -182,7 +187,7 @@ describe('DriverForm — trava no aluguel', () => {
     const line = el.querySelector('[data-testid="return-to-rental"]')!;
     expect(line.textContent?.trim()).toBe('Voltar para o aluguel depois de salvar');
     expect(el.querySelectorAll('[data-testid="return-to-rental"]')).toHaveLength(1);
-    expect(line.nextElementSibling?.getAttribute('aria-labelledby')).toBe('motorista-card-cnh');
+    expect(cardAfter(line)).toBe('motorista-card-cnh');
     c.submit();
     expect(navigateByUrl).toHaveBeenCalledWith('/alugueis/novo');
     expect(navigate).not.toHaveBeenCalledWith(['/motoristas', 'drv-9']);
@@ -191,7 +196,7 @@ describe('DriverForm — trava no aluguel', () => {
   it('?abrir=endereco: a linha fica acima do Endereço', () => {
     const { el } = setup(complete, { abrir: 'endereco', voltar: '/alugueis/novo?vehicleId=veh-1' });
     const line = el.querySelector('[data-testid="return-to-rental"]')!;
-    expect(line.nextElementSibling?.getAttribute('aria-labelledby')).toBe('motorista-card-endereco');
+    expect(cardAfter(line)).toBe('motorista-card-endereco');
   });
 
   it.each(['https://evil.example', '//evil.example/alugueis/novo', '/admin', '/alugueis/novo/../../admin'])(
@@ -235,6 +240,7 @@ describe('DriverForm — trava no aluguel', () => {
     ] as const)('%s gravado: travado, sem "inválido", e salvar outro dado não manda o documento', (type, value) => {
       const { update, c, el } = setup(masked(type, value));
       expect(field(el).disabled).toBe(true);
+      expect(field(el).value).toBe(value);
       expect(el.textContent).toContain('Documento não pode ser alterado após a criação.');
       expect(el.textContent).not.toContain('CPF inválido');
       expect(el.textContent).not.toContain('11 dígitos');
@@ -288,6 +294,16 @@ describe('DriverForm — trava no aluguel', () => {
       expect('document' in payload).toBe(false);
     });
 
+    it.runIf(next)('aberto pelo link: o Resumo diz que o documento falta para alugar, até ser digitado', () => {
+      const { el, fixture } = setup(masked('CPF', '***.***.**X-12'), { abrir: 'documento', voltar: '/alugueis/novo' });
+      const notes = () => [...el.querySelectorAll('[data-form-note]')].map((n) => [...n.children].map((p) => p.textContent).join(': '));
+      expect(notes()).toEqual(['Falta para alugar: Número do documento']);
+      field(el).value = '529.982.247-25';
+      field(el).dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(notes()).toEqual([]);
+    });
+
     it.each([
       ['de tamanho errado', '*******12'],
       ['terminada em letras', '***.***.**X-AB'],
@@ -308,6 +324,18 @@ describe('DriverForm — trava no aluguel', () => {
     input.dispatchEvent(new Event('input'));
     c.submit();
     expect((update.mock.calls[0][1] as UpdateDriverRequest).document).toEqual({ type: 'CPF', value: '52998224725' });
+  });
+
+  it.each([{}, { voltar: '/alugueis/novo' }])('o salvar que termina depois de sair da tela %j não puxa a pessoa de volta', (query) => {
+    const answer = new Subject<DriverResponse>();
+    const { update, c, fixture, navigate, navigateByUrl } = setup(complete, query as Record<string, string>);
+    update.mockReturnValue(answer);
+    c.submit();
+    fixture.destroy();
+    answer.next(complete);
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(navigateByUrl).not.toHaveBeenCalled();
   });
 
   it('CNH vencida: "Venceu em … Com a CNH vencida, o aluguel não pode ser criado."', () => {

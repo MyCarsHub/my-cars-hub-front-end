@@ -6,6 +6,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { DriverDetail } from './driver-detail';
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { AdjustmentsService } from '../../services/adjustments.service';
+import { InspectionsService } from '../../services/inspections.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { DriverService } from '../../services/driver.service';
 import { NotificationService } from '../../services/notification.service';
@@ -13,6 +16,12 @@ import { RentalService } from '../rentals/rental.service';
 import { InvitesService } from '../../services/invites.service';
 import { FinesService } from '../../services/fines.service';
 import type { DriverResponse, ThirdPartyContact } from '../../types/driver.types';
+
+/** O que o histórico do visual novo também lê. */
+const historyProviders = [
+  { provide: AdjustmentsService, useValue: { list: () => of({ page: { content: [], total: 0 } }) } },
+  { provide: InspectionsService, useValue: { peek: () => of({ content: [], total: 0 }) } },
+];
 
 /**
  * FEAT-0067 — card "Contatos de terceiros" no detalhe do motorista.
@@ -22,7 +31,7 @@ import type { DriverResponse, ThirdPartyContact } from '../../types/driver.types
  * consistente com os cards vizinhos quando vazia, e NÃO estoura se um backend
  * antigo omitir a chave (mesma postura fail-closed do `isAppDriver`).
  */
-describe('DriverDetail — contatos de terceiros (FEAT-0067)', () => {
+describe.each(LOOKS)('DriverDetail — contatos de terceiros (FEAT-0067) ($look)', ({ next }) => {
   const DRIVER_ID = 'drv-1';
 
   const baseDriver: DriverResponse = {
@@ -68,6 +77,8 @@ describe('DriverDetail — contatos de terceiros (FEAT-0067)', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
+        ...lookProviders(next),
+        ...historyProviders,
         provideRouter([]),
         provideNoopAnimations(),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => DRIVER_ID } } } },
@@ -128,10 +139,9 @@ describe('DriverDetail — contatos de terceiros (FEAT-0067)', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(finesQuery).toHaveBeenCalledWith(expect.objectContaining({ driverId: DRIVER_ID }));
-    expect(host().querySelector('app-linked-fines-card')?.textContent).toContain(
-      'Nenhuma multa ligada a este motorista.',
-    );
+    expect(finesQuery.mock.calls[0][0]).toEqual(expect.objectContaining({ driverId: DRIVER_ID }));
+    const place = next ? '[data-history="fines"]' : 'app-linked-fines-card';
+    expect(host().querySelector(place)?.textContent).toContain('Nenhuma multa ligada a este motorista.');
   });
 
   it('mostra o empty-state quando o motorista não tem contatos', async () => {
@@ -177,7 +187,7 @@ describe('DriverDetail — contatos de terceiros (FEAT-0067)', () => {
  *    foram medidas no backend e têm textos próprios; o 409 genérico de convites
  *    fala de outra coisa.
  */
-describe('DriverDetail — convidar a partir do cadastro', () => {
+describe.each(LOOKS)('DriverDetail — convidar a partir do cadastro ($look)', ({ next }) => {
   const DRIVER_ID = 'drv-1';
 
   const baseDriver: DriverResponse = {
@@ -217,6 +227,15 @@ describe('DriverDetail — convidar a partir do cadastro', () => {
     );
   }
 
+  /** O botão "Convidar": solto no visual de hoje, dentro dos 3 pontos no novo. */
+  function invites(): HTMLButtonElement[] {
+    if (next && buttons('Convidar').length === 0) {
+      host().querySelector<HTMLButtonElement>('button[aria-label="Ações do motorista"]')?.click();
+      fixture.detectChanges();
+    }
+    return buttons('Convidar');
+  }
+
   async function setup(driver: DriverResponse): Promise<void> {
     create = vi.fn().mockReturnValue(of({ id: 'inv-1' }));
     success = vi.fn();
@@ -225,6 +244,8 @@ describe('DriverDetail — convidar a partir do cadastro', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
+        ...lookProviders(next),
+        ...historyProviders,
         provideRouter([]),
         provideNoopAnimations(),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => DRIVER_ID } } } },
@@ -254,7 +275,7 @@ describe('DriverDetail — convidar a partir do cadastro', () => {
   it('manda o e-mail do CONTATO e o papel DRIVER — nunca outro e-mail', async () => {
     await setup(baseDriver);
 
-    buttons('Convidar')[0].click();
+    invites()[0].click();
 
     expect(create).toHaveBeenCalledTimes(1);
     expect(create.mock.calls[0][0]).toEqual({
@@ -269,16 +290,17 @@ describe('DriverDetail — convidar a partir do cadastro', () => {
 
     // O bloco mobile é `lg:hidden` e o desktop é `hidden lg:flex`: os dois
     // existem no DOM, e é por isso que a contagem é 2.
-    expect(buttons('Convidar').length).toBe(2);
+    // No visual novo os 3 pontos são um só, à vista em toda largura.
+    expect(invites().length).toBe(next ? 1 : 2);
   });
 
   it('"Criar aluguel" mora no ⋮ (celular e desktop) e abre o Novo aluguel com o motorista', async () => {
     await setup(baseDriver);
 
     const triggers = Array.from(
-      host().querySelectorAll('app-actions-menu button[aria-label="Ações do motorista"]'),
+      host().querySelectorAll('button[aria-label="Ações do motorista"]'),
     ) as HTMLButtonElement[];
-    expect(triggers.length).toBe(2);
+    expect(triggers.length).toBe(next ? 1 : 2);
     // Não é um botão solto: só aparece com o menu aberto.
     expect(host().querySelector('[data-testid="driver-create-rental"]')).toBeNull();
 
@@ -293,7 +315,7 @@ describe('DriverDetail — convidar a partir do cadastro', () => {
   it('avisa para quem foi, com o e-mail, depois de criar', async () => {
     await setup(baseDriver);
 
-    buttons('Convidar')[0].click();
+    invites()[0].click();
 
     expect(success).toHaveBeenCalledWith('Convite enviado para joao@empresa.com.');
   });
@@ -304,7 +326,7 @@ describe('DriverDetail — convidar a partir do cadastro', () => {
       of({ id: 'inv-1', acceptUrl: 'https://mycarshub.app.br/convite/tok_drv9' }),
     );
 
-    buttons('Convidar')[0].click();
+    invites()[0].click();
     fixture.detectChanges();
 
     const area = host().querySelector<HTMLElement>('[data-invite-sent]');
@@ -327,7 +349,7 @@ describe('DriverDetail — convidar a partir do cadastro', () => {
   it('sem acceptUrl (backend antigo) nao ha area de link, so o aviso de sempre', async () => {
     await setup(baseDriver);
 
-    buttons('Convidar')[0].click();
+    invites()[0].click();
     fixture.detectChanges();
 
     expect(host().querySelector('[data-invite-sent]')).toBeNull();
@@ -337,7 +359,7 @@ describe('DriverDetail — convidar a partir do cadastro', () => {
   it('sem e-mail no contato NÃO oferece o botão, e diz por quê', async () => {
     await setup({ ...baseDriver, contact: { email: '', phone: '11987654321' } });
 
-    expect(buttons('Convidar')).toHaveLength(0);
+    expect(invites()).toHaveLength(0);
     expect(host().textContent).toContain('não tem e-mail cadastrado');
     expect(create).not.toHaveBeenCalled();
   });
@@ -345,15 +367,15 @@ describe('DriverDetail — convidar a partir do cadastro', () => {
   it('e-mail só com espaços conta como ausente', async () => {
     await setup({ ...baseDriver, contact: { email: '   ', phone: '11987654321' } });
 
-    expect(buttons('Convidar')).toHaveLength(0);
+    expect(invites()).toHaveLength(0);
     expect(host().textContent).toContain('não tem e-mail cadastrado');
   });
 
   it('quem já tem conta não é convidado de novo, e a tela explica', async () => {
     await setup({ ...baseDriver, userId: 'usr-1' });
 
-    expect(buttons('Convidar')).toHaveLength(0);
-    expect(host().textContent).toContain('já tem acesso');
+    expect(invites()).toHaveLength(0);
+    expect(host().textContent).toContain(next ? 'já usa o aplicativo' : 'já tem acesso');
   });
 
   it('o conflito mostra a mensagem do SERVIDOR, não uma inventada', async () => {
@@ -362,7 +384,7 @@ describe('DriverDetail — convidar a partir do cadastro', () => {
       throwError(() => new HttpErrorResponse({ status: 409, error: {} })),
     );
 
-    buttons('Convidar')[0].click();
+    invites()[0].click();
     fixture.detectChanges();
 
     expect(messageFor).toHaveBeenCalled();
@@ -374,7 +396,7 @@ describe('DriverDetail — convidar a partir do cadastro', () => {
     await setup(baseDriver);
     create.mockReturnValue(NEVER);
 
-    const button = buttons('Convidar')[0];
+    const button = invites()[0];
     button.click();
     fixture.detectChanges();
     button.click();

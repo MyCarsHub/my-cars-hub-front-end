@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorService } from '../../services/api-error.service';
@@ -61,11 +61,11 @@ describe.each(LOOKS)('OwnerForm — edição não apaga o que está gravado ($lo
       fixture.detectChanges();
     };
     const save = (): OwnerRequest => {
-      click('[data-owner-save]');
+      click('[data-owner-save], [data-form-save]');
       expect(update).toHaveBeenCalledTimes(1);
       return update.mock.calls[0][1] as OwnerRequest;
     };
-    return { el, click, type, save, update, create };
+    return { el, fixture, click, type, save, update, create };
   }
 
   function description(el: HTMLElement, selector: string): string {
@@ -140,7 +140,7 @@ describe.each(LOOKS)('OwnerForm — edição não apaga o que está gravado ($lo
   it('remover o único documento é recusado; desfazer libera e mantém o gravado', () => {
     const { el, click, save, update } = setup({ cpfMasked: null });
     click('[data-owner-cnpj-remove]');
-    click('[data-owner-save]');
+    click('[data-owner-save], [data-form-save]');
     expect(update).not.toHaveBeenCalled();
     expect(description(el, '[data-owner-cnpj]')).toContain('Para remover o CNPJ, informe o CPF');
     click('[data-owner-cnpj-remove]');
@@ -150,9 +150,20 @@ describe.each(LOOKS)('OwnerForm — edição não apaga o que está gravado ($lo
   it('trocar o único documento: digitar o CPF libera a remoção do CNPJ', () => {
     const { click, type, save } = setup({ cpfMasked: null });
     click('[data-owner-cnpj-remove]');
-    click('[data-owner-save]');
+    click('[data-owner-save], [data-form-save]');
     type('[data-owner-cpf]', '529.982.247-25');
     expect(save()).toEqual(expect.objectContaining({ cpf: '52998224725', cnpj: '' }));
+  });
+
+  it('o salvar que termina depois de sair da tela não puxa a pessoa de volta', () => {
+    const answer = new Subject<{ id: string }>();
+    const { click, update, fixture } = setup();
+    update.mockReturnValue(answer);
+    click('[data-owner-save], [data-form-save]');
+    fixture.destroy();
+    answer.next({ id: 'o1' });
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(TestBed.inject(Router).navigate).not.toHaveBeenCalled();
   });
 
   it('se a leitura falha, não abre um formulário em branco que gravaria por cima', () => {
@@ -166,7 +177,7 @@ describe.each(LOOKS)('OwnerForm — edição não apaga o que está gravado ($lo
     type('[data-owner-phone]', '(11) 98412-3377');
     type('[data-owner-pix]', 'antonio@exemplo.com');
     type('[data-owner-fee]', '15');
-    click('[data-owner-consent]');
+    click('input[data-owner-consent], [data-owner-consent] input');
   }
 
   it.each([
@@ -178,7 +189,7 @@ describe.each(LOOKS)('OwnerForm — edição não apaga o que está gravado ($lo
     expect(el.querySelector('[data-owner-cnpj-remove]')).toBeNull();
     fillNew(type, click);
     type(field, value);
-    click('[data-owner-save]');
+    click('[data-owner-save], [data-form-save]');
     expect(create).toHaveBeenCalledWith(expect.objectContaining(documents));
   });
 
@@ -186,12 +197,12 @@ describe.each(LOOKS)('OwnerForm — edição não apaga o que está gravado ($lo
     const { el, click, type, create } = setup({}, undefined, null);
     expect(description(el, '[data-owner-cpf]')).toContain('CPF, CNPJ ou os dois');
     fillNew(type, click);
-    click('[data-owner-save]');
+    click('[data-owner-save], [data-form-save]');
     expect(create).not.toHaveBeenCalled();
     expect(description(el, '[data-owner-cpf]')).toContain('Informe o CPF ou o CNPJ');
     type('[data-owner-cnpj]', '11.222.333/0001-81');
     expect(description(el, '[data-owner-cpf]')).not.toContain('Informe o CPF ou o CNPJ');
-    click('[data-owner-save]');
+    click('[data-owner-save], [data-form-save]');
     expect(create).toHaveBeenCalledTimes(1);
   });
 
@@ -200,7 +211,7 @@ describe.each(LOOKS)('OwnerForm — edição não apaga o que está gravado ($lo
     fillNew(type, click);
     type('[data-owner-cpf]', '111.111.111-11');
     type('[data-owner-cnpj]', '11.222.333/0001-81');
-    click('[data-owner-save]');
+    click('[data-owner-save], [data-form-save]');
     expect(create).not.toHaveBeenCalled();
     expect(description(el, '[data-owner-cpf]')).toContain('CPF inválido');
   });

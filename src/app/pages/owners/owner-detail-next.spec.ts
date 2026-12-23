@@ -21,7 +21,7 @@ import { OwnerDetail } from './owner-detail';
 
 const DETAIL: Detail = {
   owner: {
-    id: 'o1', createdDate: '2026-06-04T10:00:00', fullName: 'Olívia Exemplo', cpfMasked: '***.000.000-**',
+    id: 'o1', createdDate: '2026-06-04T10:00:00', fullName: 'Olívia Exemplo', cpfMasked: '***.***.**X-00',
     cnpjMasked: null, phone: null, email: null, pixKeyMasked: 'p***@exemplo.test', feeType: 'PERCENT',
     feeValue: 1500, payoutFrequency: 'MONTHLY', administratorName: null, consentAt: null, vehicleCount: 2, complete: true,
   },

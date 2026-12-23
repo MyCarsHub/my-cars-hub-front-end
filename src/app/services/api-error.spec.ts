@@ -83,6 +83,12 @@ describe('parseApiError', () => {
       );
     });
 
+    it('mensagem em branco vale como ausente: a tela nunca recebe um erro vazio', () => {
+      expect(flatErrorMessage(parseApiError(httpError(404, { message: '  ' })), 'Motorista não encontrado.')).toBe(
+        'Motorista não encontrado.',
+      );
+    });
+
     /** A correção não pode calar o backend: envelope legítimo continua sendo lido. */
     it('não suprime mensagem legítima — envelope do backend segue intacto', () => {
       const parsed = parseApiError(

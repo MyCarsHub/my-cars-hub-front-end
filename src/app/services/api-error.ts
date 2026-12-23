@@ -116,7 +116,8 @@ export function parseApiError(error: unknown): ParsedApiError {
   const fieldErrors = readFieldErrors(body);
   return {
     status,
-    message: typeof body['message'] === 'string' ? body['message'] : null,
+    // Em branco vale como ausente: a tela que decide por "há erro?" não pode receber um texto vazio.
+    message: typeof body['message'] === 'string' && body['message'].trim() ? body['message'] : null,
     code: typeof body['code'] === 'string' && body['code'].length > 0 ? body['code'] : null,
     fieldErrors,
     hasFieldErrors: Object.keys(fieldErrors).length > 0,

@@ -1,6 +1,10 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 
+import { Button } from '../../components/core/button/button';
+import { PageCard } from '../../components/core/page-card/page-card';
+import { createProgress } from '../../components/core/step-progress/progress';
+import { StepProgress } from '../../components/core/step-progress/step-progress';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { OnboardingPathBar } from '../../components/onboarding-path/onboarding-path-bar';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
@@ -9,6 +13,8 @@ import {
   onboardingStepLabel,
   onboardingStepText,
 } from '../../components/onboarding-path/onboarding-path';
+import { OptionGroup } from '../../components/option-group/option-group';
+import { UiNext } from '../../services/ui-next.service';
 import { DriverStatus } from '../../types/driver.types';
 import { DRIVER_STATUS_META } from '../../utils/status-maps';
 
@@ -19,23 +25,42 @@ const STATUSES: ReadonlyArray<{ value: DriverStatus; label: string }> = (
   ['AVAILABLE', 'WORKING', 'SUSPENDED'] as DriverStatus[]
 ).map((v) => ({ value: v, label: DRIVER_STATUS_META[v].label }));
 
+const STATUS_HINT: Readonly<Record<DriverStatus, string>> = {
+  AVAILABLE: 'Pronto para alugar',
+  WORKING: 'Já está com um carro',
+  SUSPENDED: 'Não pode alugar',
+};
+
 /** The "Passo 3 de 4" bar on top of the 1st driver (same bar as the 1st car). */
 @Component({
   selector: 'app-driver-first-path',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [OnboardingPathBar],
+  imports: [OnboardingPathBar, StepProgress],
+  // `contents`: a barra do visual novo gruda no topo da coluna da página, não deste elemento.
+  host: { class: 'next:contents' },
   template: `
-    <app-onboarding-path-bar
-      data-testid="driver-first-path"
-      [step]="3"
-      [leading]="leading"
-      [trailing]="trailing"
-      label="Primeiros passos"
-      [valueText]="text"
-    />
+    @if (next()) {
+      <app-step-progress
+        data-testid="driver-first-path"
+        label="Primeiros passos"
+        [progress]="progress"
+        [step]="trailing"
+      />
+    } @else {
+      <app-onboarding-path-bar
+        data-testid="driver-first-path"
+        [step]="3"
+        [leading]="leading"
+        [trailing]="trailing"
+        label="Primeiros passos"
+        [valueText]="text"
+      />
+    }
   `,
 })
 export class DriverFirstPath {
+  protected readonly next = inject(UiNext).on;
+  protected readonly progress = createProgress([true, true, false, false]);
   protected readonly leading = onboardingStepLabel(3);
   protected readonly trailing = ONBOARDING_STEPS[2];
   protected readonly text = onboardingStepText(3);
@@ -48,17 +73,26 @@ export class DriverFirstPath {
 @Component({
   selector: 'app-driver-more-data',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [StatusChip],
+  imports: [Button, PageCard, StatusChip],
   template: `
+    @if (next()) {
+      <app-page-card title="Mais dados" data-testid="driver-more-data">
+        <app-status-chip cardActions size="sm" tone="neutral">Opcional</app-status-chip>
+        <div class="space-y-5 p-4 sm:p-6">
+          <p class="text-base text-pretty text-fg-muted">{{ list }}</p>
+          <button type="button" appButton="neutral" full aria-expanded="false" data-testid="driver-more-open" (click)="open.emit()">
+            Preencher agora
+          </button>
+        </div>
+      </app-page-card>
+    } @else {
     <section class="rc-card" aria-labelledby="motorista-mais-dados" data-testid="driver-more-data">
       <div class="flex items-center justify-between gap-3">
         <h2 class="rc-ch" id="motorista-mais-dados">Mais dados</h2>
         <app-status-chip tone="neutral">Opcional</app-status-chip>
       </div>
       <div class="rc-cb">
-        <p class="text-sm text-fg-subtle">
-          RG, nacionalidade, estado civil, endereço, contato de emergência e documentos.
-        </p>
+        <p class="text-sm text-fg-subtle">{{ list }}</p>
         <button
           type="button"
           aria-expanded="false"
@@ -72,9 +106,13 @@ export class DriverFirstPath {
         </button>
       </div>
     </section>
+    }
   `,
 })
 export class DriverMoreData {
+  protected readonly next = inject(UiNext).on;
+  protected readonly list =
+    'RG, nacionalidade, estado civil, endereço, contato de emergência e documentos.';
   readonly open = output<void>();
 }
 
@@ -82,8 +120,23 @@ export class DriverMoreData {
 @Component({
   selector: 'app-driver-status-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, FormField, FieldControl],
+  imports: [ReactiveFormsModule, FormField, FieldControl, OptionGroup, PageCard],
   template: `
+    @if (next()) {
+      <app-page-card id="motorista-card-status" title="Situação">
+        <div class="p-4 sm:p-6">
+          <app-option-group
+            label="Situação atual"
+            [required]="true"
+            [columns]="3"
+            testId="motorista-status"
+            [options]="options"
+            [value]="[control().value]"
+            (valueChange)="pick($event)"
+          />
+        </div>
+      </app-page-card>
+    } @else {
     <section class="rc-card" aria-labelledby="motorista-card-status">
       <h2 class="rc-ch" id="motorista-card-status">Status</h2>
       <div class="rc-cb">
@@ -100,11 +153,20 @@ export class DriverMoreData {
         </app-form-field>
       </div>
     </section>
+    }
   `,
 })
 export class DriverStatusCard {
   readonly control = input.required<FormControl<DriverStatus>>();
+  protected readonly next = inject(UiNext).on;
   protected readonly statuses = STATUSES;
+  protected readonly options = STATUSES.map((s) => ({ ...s, hint: STATUS_HINT[s.value] }));
+
+  protected pick(value: readonly string[]): void {
+    const control = this.control();
+    control.setValue(value[0] as DriverStatus);
+    control.markAsDirty();
+  }
 }
 
 /**

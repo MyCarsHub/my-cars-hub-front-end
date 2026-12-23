@@ -7,22 +7,27 @@ import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CepService } from '../../services/cep.service';
+import { stubMedia } from '../../components/core/bottom-sheet/sheet.testing';
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { DriverForm } from './driver-form';
 
 /**
  * Auditoria do caminho até o 1º aluguel (15/12): #1 (a CNH é necessária para alugar) e #9
  * (CEP com máscara e busca aos 8 dígitos; teclado numérico no CPF).
  */
-describe('DriverForm — caminho até o 1º aluguel', () => {
+describe.each(LOOKS)('DriverForm — caminho até o 1º aluguel ($look)', ({ next }) => {
   let harness: RouterTestingHarness;
   let lookup: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
+    // No computador a data é digitada; no celular ela abre o calendário da folha.
+    if (next) stubMedia('64rem');
     lookup = vi.fn().mockReturnValue(
       of({ street: 'Praça da Sé', district: 'Sé', city: 'São Paulo', uf: 'SP' }),
     );
     TestBed.configureTestingModule({
       providers: [
+        ...lookProviders(next),
         provideRouter([{ path: 'motoristas/novo', component: DriverForm }]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -34,7 +39,10 @@ describe('DriverForm — caminho até o 1º aluguel', () => {
     harness.detectChanges();
   });
 
-  afterEach(() => sessionStorage.clear());
+  afterEach(() => {
+    sessionStorage.clear();
+    vi.unstubAllGlobals();
+  });
 
   const dom = () => harness.fixture.nativeElement as HTMLElement;
   const byId = <T extends HTMLElement>(id: string) => dom().querySelector(`#${id}`) as T;
@@ -47,22 +55,27 @@ describe('DriverForm — caminho até o 1º aluguel', () => {
   }
 
   function labelled(label: string): HTMLInputElement {
-    const host = Array.from(dom().querySelectorAll('app-primary-input')).find((el) =>
-      el.querySelector('label')?.textContent?.trim().startsWith(label),
-    );
-    if (!host) throw new Error(`no field labelled ${label}`);
-    return host.querySelector('input') as HTMLInputElement;
+    const tag = Array.from(dom().querySelectorAll('label')).find((el) => el.textContent?.trim().startsWith(label));
+    const input = tag && dom().querySelector<HTMLInputElement>(`#${tag.htmlFor}`);
+    if (!input) throw new Error(`no field labelled ${label}`);
+    return input;
   }
 
   describe('#1 CNH necessária para alugar', () => {
     it('o cartão da CNH diz que ela é necessária para alugar, e os três campos apontam para a frase', () => {
       const hint = dom().querySelector('[data-testid="cnh-required-hint"]');
-      expect(hint?.textContent?.trim()).toBe('Necessária para alugar: número, categoria e validade.');
+      expect(hint?.textContent?.trim()).toBe(
+        next
+          ? 'Pode cadastrar sem. A CNH só é pedida na hora de alugar.'
+          : 'Necessária para alugar: número, categoria e validade.',
+      );
       expect(hint?.id).toBe('motorista-cnh-required');
-      for (const id of ['motorista-cnh', 'motorista-categoria', 'motorista-vencimento']) {
+      // A data do visual novo é o campo comum, que só aponta para a própria ajuda.
+      for (const id of ['motorista-cnh', 'motorista-categoria', ...(next ? [] : ['motorista-vencimento'])]) {
         expect(byId(id).getAttribute('aria-describedby')).toContain('motorista-cnh-required');
       }
       expect(dom().textContent).not.toContain('completa a CNH e o endereço no primeiro');
+      if (next) return; // The same sentence, already checked above.
       expect(dom().querySelector('[data-testid="invite-info"]')?.textContent).toContain(
         'A CNH é necessária para alugar',
       );

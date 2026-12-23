@@ -3,8 +3,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { stubMedia } from '../../components/core/bottom-sheet/sheet.testing';
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { DriverForm } from './driver-form';
 import { NotificationService } from '../../services/notification.service';
 import { environment } from '../../../environments/environment';
@@ -21,14 +23,17 @@ const driverResponse = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-describe('DriverForm - register and invite', () => {
+describe.each(LOOKS)('DriverForm - register and invite ($look)', ({ next }) => {
   let harness: RouterTestingHarness;
   let backend: HttpTestingController;
   let router: Router;
 
   beforeEach(async () => {
+    // No computador a data é digitada; no celular ela abre o calendário da folha.
+    if (next) stubMedia('64rem');
     TestBed.configureTestingModule({
       providers: [
+        ...lookProviders(next),
         provideRouter([
           { path: 'motoristas/novo', component: DriverForm },
           { path: 'motoristas/:id/editar', component: DriverForm },
@@ -46,7 +51,10 @@ describe('DriverForm - register and invite', () => {
     harness.detectChanges();
   });
 
-  afterEach(() => sessionStorage.clear());
+  afterEach(() => {
+    sessionStorage.clear();
+    vi.unstubAllGlobals();
+  });
 
   const dom = () => harness.fixture.nativeElement as HTMLElement;
   const text = () => dom().textContent?.replace(/\s+/g, ' ') ?? '';
@@ -57,13 +65,12 @@ describe('DriverForm - register and invite', () => {
     harness.detectChanges();
   }
 
-  /** Input of an `app-primary-input` found by its label text. */
+  /** The input a label points to, found by the label text. */
   function labelled(label: string): HTMLInputElement {
-    const host = Array.from(dom().querySelectorAll('app-primary-input')).find((el) =>
-      el.querySelector('label')?.textContent?.trim().startsWith(label),
-    );
-    if (!host) throw new Error(`no field labelled ${label}`);
-    return host.querySelector('input') as HTMLInputElement;
+    const tag = Array.from(dom().querySelectorAll('label')).find((el) => el.textContent?.trim().startsWith(label));
+    const input = tag && dom().querySelector<HTMLInputElement>(`#${tag.htmlFor}`);
+    if (!input) throw new Error(`no field labelled ${label}`);
+    return input;
   }
 
   async function type(el: HTMLInputElement | HTMLSelectElement, value: string): Promise<void> {
@@ -105,6 +112,13 @@ describe('DriverForm - register and invite', () => {
 
   describe('form', () => {
     it('explains the invite: info banner and the e-mail helper', () => {
+      if (next) {
+        // The banner became one line under each block it spoke about.
+        expect(text()).toContain('O convite para o aplicativo vai para este e-mail.');
+        expect(text()).toContain('O motorista também pode completar no primeiro acesso.');
+        expect(text()).toContain('A CNH só é pedida na hora de alugar.');
+        return;
+      }
       expect(dom().querySelector('[data-testid="invite-info"]')?.textContent).toContain(
         'O motorista receberá um convite por e-mail e pode completar o endereço no primeiro acesso. A CNH é necessária para alugar: preencha agora para criar o aluguel sem parar.',
       );
@@ -181,7 +195,10 @@ describe('DriverForm - register and invite', () => {
    * `aria-required` on the control is the measurable proxy for the visible asterisk.
    */
   describe('required marks of the optional blocks (address, CNH)', () => {
-    const marked = (el: HTMLElement) => el.getAttribute('aria-required') === 'true';
+    // The shared date field shows the `*` without `aria-required`.
+    const marked = (el: HTMLElement) =>
+      el.getAttribute('aria-required') === 'true' ||
+      (el instanceof HTMLInputElement && el.type === 'date' && !!el.labels?.[0]?.textContent?.includes('*'));
     const address = () => [
       byId<HTMLInputElement>('motorista-cep'),
       labelled('Rua'),
@@ -198,11 +215,15 @@ describe('DriverForm - register and invite', () => {
     it('registering: no mark on an untouched block; the CNH says it is needed to rent', () => {
       expect(address().map(marked)).toEqual([false, false, false, false, false]);
       expect(license().map(marked)).toEqual([false, false, false]);
-      const copy = 'Opcional agora. Se começar, preencha os campos marcados.';
+      const copy = next
+        ? 'Opcional. O motorista também pode completar no primeiro acesso.'
+        : 'Opcional agora. Se começar, preencha os campos marcados.';
       expect(dom().querySelector('[data-testid="address-optional-hint"]')?.textContent?.trim()).toBe(copy);
       expect(dom().querySelector('[data-testid="cnh-optional-hint"]')).toBeNull();
       expect(dom().querySelector('[data-testid="cnh-required-hint"]')?.textContent?.trim()).toBe(
-        'Necessária para alugar: número, categoria e validade.',
+        next
+          ? 'Pode cadastrar sem. A CNH só é pedida na hora de alugar.'
+          : 'Necessária para alugar: número, categoria e validade.',
       );
     });
 
