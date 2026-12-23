@@ -36,17 +36,27 @@
                focus-visible:ring-2 focus-visible:ring-primary-400"
         >{{ formatPlate(vehicle.plate) }}</a
       >
-      <span class="block text-sm font-normal text-fg-muted">{{ vehicle.brand | vehicleLabel: vehicle.model }}@if (card && vehicle.yearModel) {, {{ vehicle.yearModel }}}</span>
+      <span
+        class="block font-normal"
+        [class]="card ? 'mt-1.5 text-sm/5 text-fg-body' : 'mt-1 text-xs text-fg-subtle'"
+        >{{ vehicle.brand | vehicleLabel: vehicle.model }}@if (card && vehicle.yearModel) {, {{ vehicle.yearModel }}}</span
+      >
     </ng-template>
 
     <ng-template dataListCell="licensing" let-row>
       @let vehicle = asVehicle(row);
-      <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
-        {{ formatDate(vehicle.licensingExpiration) }}
-        @if (licensingBadge(vehicle.licensingExpiration); as badge) {
-          <app-status-chip size="sm" [colorClass]="badge.chip">{{ badge.label }}</app-status-chip>
-        }
-      </span>
+      <span class="block tabular-nums">{{ formatDate(vehicle.licensingExpiration) }}</span>
+      @if (licensingBadge(vehicle.licensingExpiration); as badge) {
+        <span class="block mt-1 text-xs text-fg">{{ badge.label }}</span>
+      }
+    </ng-template>
+
+    <ng-template dataListCell="holder" let-row>
+      @let lines = holderLines(asVehicle(row));
+      {{ lines.first }}
+      @if (lines.second) {
+        <span class="block mt-1 text-xs text-fg">{{ lines.second }}</span>
+      }
     </ng-template>
 
     <ng-template dataListCell="status" let-row let-card="card">
@@ -57,8 +67,8 @@
         } @else {
           <app-status-chip size="sm" [colorClass]="statusChip(vehicle.status)">{{ statusLabel(vehicle.status) }}</app-status-chip>
         }
-        @if (note(vehicle, card); as said) {
-          <span data-vehicle-note [class]="said.urgent ? 'text-fg' : 'text-fg-muted'">{{ said.text }}</span>
+        @if ((card || vehicle.sold) && note(vehicle); as said) {
+          <span data-vehicle-note [class]="said.urgent ? 'text-fg-body' : ''">{{ said.text }}</span>
         }
       </span>
     </ng-template>

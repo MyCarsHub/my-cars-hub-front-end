@@ -91,7 +91,7 @@ describe('ListToolbar no visual novo', () => {
   });
 
   it.each([
-    [null, 'Ver lista'],
+    [null, 'Ver resultado'],
     [0, 'Nenhum resultado'],
     [1, 'Ver 1 cobrança'],
   ])('com contagem %s o botão da folha diz "%s"', (count, label) => {

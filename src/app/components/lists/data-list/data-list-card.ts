@@ -26,8 +26,8 @@ import type { DataListRowView } from './data-list-column';
       }
       <div class="min-w-0 grow self-baseline">
         <!-- The title keeps two fifths of the line: a value longer than the rest goes below it. -->
-        <div class="flex flex-wrap items-start justify-between gap-x-3">
-          <div class="min-w-0 flex-1 basis-2/5 text-base font-semibold text-fg">
+        <div class="flex flex-wrap items-start justify-between gap-x-3 pt-1">
+          <div class="min-w-0 flex-1 basis-2/5 text-base/5.5 font-semibold text-fg">
             <ng-container
               [ngTemplateOutlet]="cell()"
               [ngTemplateOutletContext]="{ $implicit: view().title, row: view().row, card: true }"
@@ -36,7 +36,7 @@ import type { DataListRowView } from './data-list-column';
           @for (c of view().end; track c.column.key) {
             <div
               data-card-end
-              class="max-w-full text-base font-semibold text-fg tabular-nums whitespace-nowrap"
+              class="max-w-full text-base/5.5 font-semibold text-fg tabular-nums whitespace-nowrap"
             >
               <span class="sr-only">{{ c.column.header }}: </span>
               <ng-container
@@ -47,7 +47,7 @@ import type { DataListRowView } from './data-list-column';
           }
         </div>
         @for (c of view().below; track c.column.key) {
-          <div data-card-below class="mt-0.5 text-sm text-fg-body [overflow-wrap:anywhere]">
+          <div data-card-below class="mt-1.5 text-sm/5 text-fg-body [overflow-wrap:anywhere]">
             <ng-container
               [ngTemplateOutlet]="cell()"
               [ngTemplateOutletContext]="{ $implicit: c, row: view().row, card: true }"
@@ -59,7 +59,7 @@ import type { DataListRowView } from './data-list-column';
           <div
             data-card-line
             [class.-mr-8]="menu() && view().hasActions"
-            class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg-muted"
+            class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm/5 text-fg-subtle"
           >
             @for (c of view().line; track c.column.key) {
               <span class="min-w-0 [overflow-wrap:anywhere]">

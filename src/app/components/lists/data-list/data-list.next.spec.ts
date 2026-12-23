@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 
 import { provideUiNextOn } from '../../../services/ui-next.testing';
+import { pagerRange } from './data-list-pager';
 import { DataList, DataListActions, DataListLeading, type DataListColumn, type DataListMenuHeader } from './data-list';
 
 interface Row {
@@ -85,6 +86,17 @@ function render(on: boolean, set: (host: Host) => void = () => undefined) {
   return { fixture, el, host: fixture.componentInstance };
 }
 
+describe('rodapé do visual novo', () => {
+  it.each([
+    [0, 5, 87, 20, '1 a 20 de 87 multas'],
+    [4, 5, 87, 7, '81 a 87 de 87 multas'],
+    [1, 2, 21, 1, '21 a 21 de 21 multas'],
+    [0, 5, null, 20, 'Página 1 de 5'],
+  ])('página %s de %s, total %s, %s linhas', (page, pages, total, shown, text) => {
+    expect(pagerRange(page, pages, total, shown, ['multa', 'multas'])).toBe(text);
+  });
+});
+
 describe('DataList no visual novo', () => {
   it('a linha do celular é foto, título com o valor ao lado, linha corrida e o resto com rótulo', () => {
     const card = render(true).el.querySelector<HTMLElement>('[data-card]')!;
@@ -138,7 +150,7 @@ describe('DataList no visual novo', () => {
       expect(box.className).not.toMatch(/bg-surface|border|divide|rounded/);
     }
     const table = el.querySelector('[data-table-wrap]')!;
-    expect([...table.classList]).toEqual(expect.arrayContaining(['rounded-card', 'bg-surface']));
+    expect([...table.classList]).toEqual(expect.arrayContaining(['rounded-3xl', 'bg-surface']));
     const pictures = [...el.querySelectorAll('[data-table] [data-picture]')];
     expect(pictures).toHaveLength(2);
     expect(pictures.every((p) => p.parentElement!.classList.contains('shrink-0'))).toBe(true);

@@ -2,10 +2,10 @@
 <app-default-page-layout title="Motoristas">
   <app-list-create pageActions link="/motoristas/novo" label="Novo motorista" />
 
-  <div class="space-y-stack">
+  <div class="space-y-stack max-sm:space-y-4">
     <app-list-toolbar
       searchLabel="Buscar por nome"
-      searchPlaceholder="Buscar por nome"
+      searchPlaceholder="Nome"
       [searchDebounce]="300"
       [query]="search()"
       (queryChange)="search.set($event); onFilterChange()"
@@ -17,20 +17,20 @@
       [resultCount]="filtered() && !loading() ? total() : null"
       [resultNoun]="noun"
     >
-      <select listFilterSelect aria-label="Categoria" (change)="categoryFilter.set($any($event.target).value); onFilterChange()">
+      <label listFilters>Categoria <select listFilterSelect (change)="categoryFilter.set($any($event.target).value); onFilterChange()">
         @for (opt of categoryOptions; track opt.value) {
-          <option [value]="opt.value" [selected]="opt.value === categoryFilter()">Categoria: {{ opt.label }}</option>
+          <option [value]="opt.value" [selected]="opt.value === categoryFilter()">{{ opt.label }}</option>
         }
-      </select>
-      <label listFilters class="flex flex-col gap-1.5 text-sm font-medium text-fg-soft">
+      </select></label>
+      <label listFilters>
         CNH vence até
         <input listFilterSelect type="date" [value]="expiryBefore()" (change)="onExpiryDate($any($event.target).value)" />
       </label>
-      <select listFilterSelect="sort" aria-label="Ordenação" (change)="sort.set($any($event.target).value); onFilterChange()">
+      <label listFilters>Ordenar por <select listFilterSelect="sort" (change)="sort.set($any($event.target).value); onFilterChange()">
         @for (opt of sortOptions; track opt.value) {
-          <option [value]="opt.value" [selected]="opt.value === sort()">Ordem: {{ opt.label }}</option>
+          <option [value]="opt.value" [selected]="opt.value === sort()">{{ opt.label }}</option>
         }
-      </select>
+      </select></label>
       <app-list-kpis listSummary ariaLabel="Resumo dos motoristas" [cards]="kpis()" [loading]="totals.loading()" />
     </app-list-toolbar>
 
@@ -39,7 +39,7 @@
     }
 
     <app-driver-records
-      [drivers]="items()"
+      [drivers]="items()" [holders]="holders.byDriver()"
       [loading]="loading()"
       [error]="error()"
       [filtered]="filtered()"

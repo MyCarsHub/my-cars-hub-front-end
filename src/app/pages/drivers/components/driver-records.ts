@@ -17,7 +17,9 @@ import { DataListMenuItem } from '../../../components/lists/data-list/data-list-
 import { PersonNamePipe } from '../../../pipes/person-name.pipe';
 import { UiNext } from '../../../services/ui-next.service';
 import type { DriverListItem, DriverStatus } from '../../../types/driver.types';
-import { formatPersonName } from '../../../utils/display-format';
+import type { RentalListItemDto } from '../../../types/rental.types';
+import { todayInBusinessTz } from '../../../utils/business-clock';
+import { formatPersonName, formatPlate, formatVehicleLabel } from '../../../utils/display-format';
 import { driverStatusMeta } from '../../../utils/status-maps';
 
 function formatPhone(phone: string | null): string {
@@ -60,6 +62,9 @@ function licenseText(driver: DriverListItem): string {
 export class DriverRecords {
   readonly drivers = input.required<readonly DriverListItem[]>();
 
+  /** O aluguel em aberto de cada motorista, por id: o carro que está com ele. */
+  readonly holders = input<ReadonlyMap<string, RentalListItemDto>>(new Map());
+
   readonly loading = input(false);
   readonly error = input<string | null>(null);
   readonly filtered = input(false);
@@ -80,15 +85,16 @@ export class DriverRecords {
   protected readonly noun = ['motorista', 'motoristas'] as const;
   protected readonly columns: readonly DataListColumn<DriverListItem>[] = [
     { key: 'name', header: 'Motorista', value: (d) => d.name, primary: true },
-    { key: 'phone', header: 'Telefone', value: (d) => formatPhone(d.phone), card: 'none' },
-    { key: 'license', header: 'CNH', value: licenseText, card: 'none' },
     {
-      key: 'expiry',
-      header: 'CNH vence',
-      value: (d) => d.licenseExpiry,
-      card: 'line',
-      cardLabel: 'CNH vence',
+      key: 'phone',
+      header: 'Telefone',
+      value: (d) => formatPhone(d.phone),
+      card: 'none',
+      nowrap: true,
     },
+    { key: 'car', header: 'Carro', value: (d) => this.car(d)?.plate, card: 'below', nowrap: true },
+    { key: 'license', header: 'CNH', value: licenseText, card: 'none', nowrap: true },
+    { key: 'expiry', header: 'CNH vence', value: (d) => d.licenseExpiry, card: 'none' },
     { key: 'status', header: 'Situação', kind: 'status', value: (d) => d.status, card: 'line' },
   ];
   protected readonly rowId = (d: DriverListItem): string => d.id;
@@ -102,6 +108,40 @@ export class DriverRecords {
   /** O contexto do `ng-template` não carrega o tipo da linha. */
   protected asDriver(row: unknown): DriverListItem {
     return row as DriverListItem;
+  }
+
+  /** O carro que está com ele agora; reservado ainda não está. */
+  private car(d: DriverListItem): { plate: string; label: string } | null {
+    const rental = this.holders().get(d.id);
+    if (rental?.status !== 'ACTIVE' || !rental.vehiclePlate) return null;
+    return {
+      plate: formatPlate(rental.vehiclePlate),
+      label: formatVehicleLabel(rental.vehicleBrand, rental.vehicleModel),
+    };
+  }
+
+  /** "TST-3D13, Renault Kwid Zen 1.0" na linha do celular; na tabela, a placa. */
+  protected carText(d: DriverListItem, card: boolean): string {
+    const car = this.car(d);
+    if (!card) return car?.plate ?? '—';
+    if (car) return [car.plate, car.label].filter(Boolean).join(', ');
+    return this.isWorking(d) ? 'Com carro alugado' : 'Sem carro';
+  }
+
+  protected expired(iso: string | null): boolean {
+    return iso !== null && iso < todayInBusinessTz();
+  }
+
+  /** O fato da CNH na linha do celular: a data, ou o número e a data quando ela não preocupa. */
+  protected licenseFact(d: DriverListItem): string {
+    const day = this.formatDate(d.licenseExpiry);
+    if (this.expired(d.licenseExpiry)) return `CNH venceu em ${day}`;
+    if (this.isExpiringSoon(d.licenseExpiry)) return `CNH vence em ${day}`;
+    const parts = [
+      d.licenseNumber ? `CNH ${d.licenseNumber}` : 'CNH',
+      d.licenseExpiry && `até ${day}`,
+    ];
+    return d.licenseNumber || d.licenseExpiry ? parts.filter(Boolean).join(', ') : 'Sem CNH';
   }
 
   protected openDetail(driver: DriverListItem): void {

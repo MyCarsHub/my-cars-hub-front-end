@@ -4,7 +4,7 @@
     <app-list-create pageActions link="/alugueis/novo" label="Novo aluguel" />
   }
 
-  <div class="space-y-stack">
+  <div class="space-y-stack max-sm:space-y-4">
     <app-list-toolbar
       [search]="false"
       [statusOptions]="tabs()"
@@ -229,7 +229,7 @@
 
 <!-- Folha "Filtros" compartilhada (app-filter-sheet): rascunho que só vale no Aplicar. -->
 @if (filtersOpen()) {
-  <app-filter-sheet (cleared)="clearFilters()" (applied)="applyFilters()" (closed)="closeFilters()">
+  <app-filter-sheet [applyLabel]="ui.on() ? 'Ver resultado' : 'Aplicar'" (cleared)="clearFilters()" (applied)="applyFilters()" (closed)="closeFilters()">
     <div class="space-y-3">
       <!-- No visual novo o status são as abas da página. -->
       @if (!ui.on()) {

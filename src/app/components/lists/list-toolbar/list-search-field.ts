@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
 import { Icon } from '../../core/icon/icon';
-import { CHOICE_FILL } from '../../core/selection-marker/selection-marker';
 
 /**
  * The search pill of the new look, inside the toolbar's top row.
@@ -66,16 +65,16 @@ export class ListSearchField {
 
   protected readonly hostClass = computed(
     () =>
-      'relative block min-w-0 basis-12 md:grow md:max-w-md transition-[flex-grow] duration-enter ' +
+      'relative block min-w-0 basis-12 md:grow md:max-w-110 transition-[flex-grow] duration-enter ' +
       `ease-ios motion-reduce:transition-none ${this.open() ? 'grow' : 'grow-0'}`,
   );
 
-  /** Resting as a circle there is no room for text: the 48px on the left are the whole field. */
+  /** Resting as a circle there is no room for text: the icon is the whole field. */
   protected readonly inputClass = computed(() => {
     const right = this.open() ? (this.value() ? 'pr-12' : 'pr-4') : 'pr-0 md:pr-4';
     return (
-      `w-full min-h-12 pl-12 ${right} rounded-full ${CHOICE_FILL} text-base text-fg ` +
-      'placeholder:text-fg-muted focus:outline-none focus:ring-2 focus:ring-inset ' +
+      `w-full min-h-12 pl-11 ${right} rounded-full bg-surface text-base text-fg ` +
+      'placeholder:text-fg-subtle focus:outline-none focus:ring-2 focus:ring-inset ' +
       'focus:ring-primary-400 [&::-webkit-search-cancel-button]:hidden'
     );
   });

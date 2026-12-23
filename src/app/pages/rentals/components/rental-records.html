@@ -39,37 +39,41 @@
       >
       <!-- No celular o modelo, a cobrança e a caução ficam na página do aluguel. -->
       @if (!card) {
-        <span class="block max-w-36 truncate text-sm font-normal text-fg-muted" [title]="vehicleModel(r)">{{ vehicleModel(r) }}</span>
+        <span class="block mt-1 text-xs font-normal text-fg-subtle">{{ vehicleModel(r) }}</span>
       }
     </ng-template>
 
-    <ng-template dataListCell="driver" let-row let-card="card">
-      @let name = driverName(asRental(row));
-      @if (card) {
-        {{ name }}
+    <ng-template dataListCell="driver" let-row>{{ driverName(asRental(row)) }}</ng-template>
+
+    <ng-template dataListCell="period" let-row let-card="card">
+      @let r = asRental(row);
+      @if (card && r.status === 'RESERVED') {
+        <span data-rental-pickup class="tabular-nums">{{ pickupText(r) }}</span>
       } @else {
-        <span class="block max-w-36 truncate" [title]="name">{{ name }}</span>
+        <span class="whitespace-nowrap tabular-nums">{{ periodText(r) }}</span>
       }
-    </ng-template>
-
-    <ng-template dataListCell="period" let-row>
-      <span class="whitespace-nowrap tabular-nums">{{ periodText(asRental(row)) }}</span>
     </ng-template>
 
     <ng-template dataListCell="billing" let-row>
       @let r = asRental(row);
       <span class="block whitespace-nowrap">{{ billingFrequencyLabel(r.billingFrequency) }}</span>
-      <span class="block whitespace-nowrap text-fg-muted">{{ r.automaticCharge ? 'Asaas' : 'Por fora' }}</span>
+      <span class="block mt-1 text-xs whitespace-nowrap text-fg-subtle">{{
+        r.automaticCharge ? 'Asaas' : 'Por fora'
+      }}</span>
     </ng-template>
 
-    <ng-template dataListCell="status" let-row>
+    <ng-template dataListCell="status" let-row let-card="card">
       @let r = asRental(row);
-      <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
-        <app-status-chip size="sm" [colorClass]="statusInfo(r.status).chip">{{ statusInfo(r.status).label }}</app-status-chip>
-        @if (isAwaitingPayment(r)) {
-          <span class="text-fg-muted" title="Ativação automática após confirmação do pagamento Asaas">Aguardando pagamento</span>
-        }
-      </span>
+      <app-status-chip size="sm" [colorClass]="statusInfo(r.status).chip">{{
+        statusInfo(r.status).label
+      }}</app-status-chip>
+      @if (!card && isAwaitingPayment(r)) {
+        <span
+          class="block mt-1 text-xs text-fg-subtle"
+          title="Ativação automática após confirmação do pagamento Asaas"
+          >Aguardando pagamento</span
+        >
+      }
     </ng-template>
 
     <ng-template dataListActions let-row>

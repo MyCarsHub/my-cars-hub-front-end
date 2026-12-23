@@ -1,7 +1,7 @@
 import { Observable } from 'rxjs';
 
 import { rangeForPreset } from '../../components/date-range-picker/date-range-picker';
-import type { ListKpis } from '../../components/lists/list-kpis/list-kpis';
+import { type ListKpis, partsOf } from '../../components/lists/list-kpis/list-kpis';
 import type { DriverService } from '../../services/driver.service';
 import type { DriverStatus } from '../../types/driver.types';
 
@@ -11,7 +11,7 @@ export type DriverTab = DriverStatus | 'EXPIRING' | '';
 export const DRIVER_TABS: readonly { readonly value: DriverTab; readonly label: string }[] = [
   { value: '', label: 'Todos' },
   { value: 'WORKING', label: 'Em serviço' },
-  { value: 'AVAILABLE', label: 'Disponíveis' },
+  { value: 'AVAILABLE', label: 'Livres' },
   { value: 'EXPIRING', label: 'CNH vencendo' },
   { value: 'SUSPENDED', label: 'Suspensos' },
 ];
@@ -35,25 +35,32 @@ export function driverTotalSources(
 
 export function driverKpis(of: (key: DriverTab) => number | null): ListKpis {
   const all = of('');
-  const working = of('WORKING');
   return [
-    { key: 'all', label: 'Motoristas', glyph: 'user', value: all, detail: 'Cadastrados' },
+    { key: 'all', label: 'Motoristas', icon: 'users', value: all, detail: 'Cadastrados' },
     {
       key: 'working',
       label: 'Em serviço',
-      glyph: 'key',
-      value: working,
+      icon: 'key',
+      value: of('WORKING'),
       detail: 'Com carro alugado',
-      parts: working !== null && all !== null ? { done: working, of: all } : null,
+      parts: partsOf(of('WORKING'), all),
     },
-    { key: 'available', label: 'Disponíveis', glyph: 'check', value: of('AVAILABLE'), detail: 'Sem carro' },
+    {
+      key: 'available',
+      label: 'Livres',
+      icon: 'user',
+      value: of('AVAILABLE'),
+      detail: 'Sem carro',
+      parts: partsOf(of('AVAILABLE'), all),
+    },
     {
       key: 'expiring',
       label: 'CNH vencendo',
-      glyph: 'alert',
+      icon: 'alert',
       value: of('EXPIRING'),
-      detail: 'Vencida ou a vencer',
-      tone: (of('EXPIRING') ?? 0) > 0 ? 'danger' : 'default',
+      // Conta também a que já venceu.
+      detail: 'Em até 30 dias',
+      parts: partsOf(of('EXPIRING'), all),
     },
   ];
 }

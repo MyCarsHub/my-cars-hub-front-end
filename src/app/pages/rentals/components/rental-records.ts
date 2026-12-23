@@ -29,6 +29,7 @@ import {
 } from '../../../types/rental.types';
 import type { VehicleListItem } from '../../../types/vehicle.types';
 import { formatPersonName, formatPlate, formatVehicleLabel } from '../../../utils/display-format';
+import { todayInBusinessTz } from '../../../utils/business-clock';
 
 export type RentalAction = 'activate' | 'cancel' | 'delete';
 
@@ -137,10 +138,11 @@ export class RentalRecords {
     return row as RentalListItemDto;
   }
 
-  /** A linha traz modelo e cor; o tipo (moto, van) vem do cadastro carregado, quando ele tem o carro. */
+  /** A linha traz modelo e cor; a foto e o tipo (moto, van) vêm do cadastro carregado, quando ele tem o carro. */
   protected picture(r: RentalListItemDto): VehicleThumbSource {
     const v = this.vehicles().get(r.vehicleId);
     return {
+      photoUrl: v?.photoUrl,
       type: v?.type,
       model: r.vehicleModel ?? v?.model,
       color: r.vehicleColor ?? v?.color,
@@ -154,6 +156,13 @@ export class RentalRecords {
       ? (iso: string) => this.formatDate(iso)
       : (iso: string) => this.formatDate(iso).slice(0, 5);
     return `${day(r.startDate)} a ${day(r.endDate)}, ` + (days === 1 ? '1 dia' : `${days} dias`);
+  }
+
+  /** O reservado, na linha do celular: a retirada e o que falta para começar, num fato só. */
+  protected pickupText(r: RentalListItemDto): string {
+    const day = this.formatDate(r.startDate).slice(0, 5);
+    const when = r.startDate < todayInBusinessTz() ? `Retirada era ${day}` : `Retira em ${day}`;
+    return `${when}, ${this.isAwaitingPayment(r) ? 'aguardando pagamento' : 'cobrança por fora'}`;
   }
 
   protected actFromCard(action: RentalAction, rental: RentalListItemDto, event: Event): void {

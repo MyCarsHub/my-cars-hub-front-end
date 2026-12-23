@@ -1,5 +1,6 @@
 import {
   HttpClient,
+  HttpContext,
   HttpErrorResponse,
   HttpEvent,
   HttpParams,
@@ -7,6 +8,7 @@ import {
 import { Injectable, Signal, WritableSignal, inject, signal } from '@angular/core';
 import { Observable, catchError, finalize, forkJoin, map, of, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
 import { OverdueFeeSummary } from '../../types/overdue.types';
 import { normalizeChargePreview } from '../../utils/rental-charge-preview';
 import { PagedResponse } from '../../types/paged.types';
@@ -181,10 +183,14 @@ export class RentalService {
     });
   }
 
-  list(filters: RentalFilters = {}): Observable<PagedResponse<RentalListItemDto>> {
-    this._loading.set(true);
-    this._error.set(null);
-
+  /**
+   * `apart`: para quem só lê (a lista de Veículos dizendo com quem está cada carro). Não passa pelo
+   * estado da lista daqui, e a falha é de quem pediu.
+   */
+  list(
+    filters: RentalFilters = {},
+    options: { apart?: boolean } = {},
+  ): Observable<PagedResponse<RentalListItemDto>> {
     let params = new HttpParams();
     if (filters.status) params = params.set('status', filters.status);
     if (filters.vehicleId) params = params.set('vehicleId', filters.vehicleId);
@@ -195,6 +201,13 @@ export class RentalService {
     if (filters.page !== undefined) params = params.set('page', String(filters.page));
     if (filters.size !== undefined) params = params.set('size', String(filters.size));
 
+    if (options.apart) {
+      const context = new HttpContext().set(OWNED_HTTP_ERRORS, true);
+      return this.http.get<PagedResponse<RentalListItemDto>>(BASE, { params, context });
+    }
+
+    this._loading.set(true);
+    this._error.set(null);
     return this.http
       .get<PagedResponse<RentalListItemDto>>(BASE, { params })
       .pipe(

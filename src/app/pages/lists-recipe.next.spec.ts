@@ -13,6 +13,7 @@ import { DockStore } from '../components/core/dock/dock.store';
 import { provideUiNextOn } from '../services/ui-next.testing';
 import { VehiclesService } from '../services/vehicles.service';
 import { DriversList } from './drivers/drivers-list';
+import { receivedCaption } from './rentals/rental-list-kpis';
 import { RentalService } from './rentals/rental.service';
 import { RentalsList } from './rentals/rentals-list';
 import { VehiclesList } from './vehicles/vehicles-list';
@@ -35,10 +36,43 @@ const RENTALS = [
   { id: 'r1', vehicleId: 'v1', driverId: 'd1', startDate: '2026-12-01', endDate: '2026-12-31', totalAmount: 120000, caucaoAmount: 50000, status: 'RESERVED', billingFrequency: 'WEEKLY', automaticCharge: false, vehiclePlate: 'TST1A11', vehicleBrand: 'Fiat', vehicleModel: 'Argo', vehicleColor: 'Preto', driverName: 'ana modelo' },
   { id: 'r2', vehicleId: 'v2', driverId: 'd2', startDate: '2026-11-01', endDate: '2026-12-31', totalAmount: 90000, caucaoAmount: 0, status: 'COMPLETED', billingFrequency: 'MONTHLY', automaticCharge: true, vehiclePlate: 'TST2B22', vehicleBrand: 'VW', vehicleModel: 'Gol', driverName: 'beto exemplo' },
 ];
+/** Quem está com o quê: o que `list(…, { apart: true })` responde, por status. */
+const OPEN: Record<string, unknown[]> = {
+  RESERVED: [
+    {
+      id: 'o1',
+      vehicleId: 'v1',
+      driverId: 'd1',
+      startDate: '2026-12-23',
+      status: 'RESERVED',
+      vehiclePlate: 'TST1A11',
+      driverName: 'ana modelo',
+    },
+  ],
+  ACTIVE: [
+    {
+      id: 'o2',
+      vehicleId: 'v2',
+      driverId: 'd2',
+      startDate: '2026-11-01',
+      status: 'ACTIVE',
+      vehiclePlate: 'TST2B22',
+      vehicleBrand: 'VW',
+      vehicleModel: 'Gol',
+      driverName: 'beto exemplo',
+    },
+  ],
+};
 const SUMMARY = {
+  fleet: { utilizationPct: 75 },
   alerts: { overdueCharges: { count: 4, amountCents: 77700, rentals: 3 } },
-  finance: { receivedCents: 250000, pendingChargesCents: 60000 },
-  distributions: { rentalsByStatus: [{ status: 'ACTIVE', count: 7 }, { status: 'RESERVED', count: 1 }] },
+  finance: { receivedCents: 250000, previousReceivedCents: 200000, pendingChargesCents: 60000 },
+  distributions: {
+    rentalsByStatus: [
+      { status: 'ACTIVE', count: 7 },
+      { status: 'RESERVED', count: 1 },
+    ],
+  },
 };
 
 function service(rows: unknown[]) {
@@ -58,12 +92,23 @@ function service(rows: unknown[]) {
   };
 }
 
-interface Options { empty?: boolean; role?: string; summary?: () => Observable<unknown> }
+interface Options {
+  open?: (status: string) => Observable<unknown>;
+  empty?: boolean;
+  role?: string;
+  summary?: () => Observable<unknown>;
+}
 
 async function open(page: Type<unknown>, url: string, options: Options = {}) {
   const vehicles = service(options.empty && page === VehiclesList ? [] : VEHICLES);
   const drivers = service(options.empty && page === DriversList ? [] : DRIVERS);
   const rentals = service(options.empty ? [] : RENTALS);
+  const openList = vi.fn(
+    options.open ??
+      ((status: string): Observable<unknown> =>
+        of({ content: OPEN[status], page: 0, size: 100, total: 1 })),
+  );
+  const rentalList = rentals.list;
   const loadOverview = vi.fn(options.summary ?? ((): Observable<unknown> => of(SUMMARY)));
   TestBed.configureTestingModule({
     providers: [
@@ -71,7 +116,14 @@ async function open(page: Type<unknown>, url: string, options: Options = {}) {
       provideRouter([{ path: 'lista', component: page }, { path: '**', children: [] }]),
       { provide: VehiclesService, useValue: vehicles },
       { provide: DriverService, useValue: drivers },
-      { provide: RentalService, useValue: rentals },
+      {
+        provide: RentalService,
+        useValue: {
+          ...rentals,
+          list: (filters: { status: string }, how?: { apart?: boolean }) =>
+            how?.apart ? openList(filters.status) : rentalList(filters),
+        },
+      },
       { provide: DashboardService, useValue: { loadOverview } },
       { provide: NotificationService, useValue: { push: vi.fn(), success: vi.fn(), error: vi.fn() } },
       ...(options.role
@@ -85,7 +137,17 @@ async function open(page: Type<unknown>, url: string, options: Options = {}) {
   const el = harness.routeNativeElement as HTMLElement;
   const settle = async () => { await harness.fixture.whenStable(); harness.detectChanges(); };
   await settle();
-  return { harness, el, settle, vehicles, drivers, rentals, loadOverview, router: TestBed.inject(Router) };
+  return {
+    harness,
+    el,
+    settle,
+    vehicles,
+    drivers,
+    rentals,
+    openList,
+    loadOverview,
+    router: TestBed.inject(Router),
+  };
 }
 
 const PAGES = [
@@ -216,25 +278,79 @@ describe('Veículos, the phone row', () => {
     expect(pending.querySelectorAll('app-status-chip')).toHaveLength(1);
     expect(pending.querySelector('[data-vehicle-note]')!.textContent).toBe('Dados pendentes');
     expect(claim.querySelector('[data-vehicle-note]')).toBeNull();
-    expect(pending.textContent).not.toContain('Carro');
-    expect(el.querySelector('[data-row]')!.textContent).toMatch(/Carro[\s\S]*2023/);
-    expect(el.querySelector('[data-vehicle-open]')!.getAttribute('aria-label')).toBe('Ver detalhes do veículo TST-1A11');
+    expect(el.querySelector('[data-row]')!.textContent).toMatch(
+      /2023[\s\S]*Reservado para 23\/12[\s\S]*Dados pendentes/,
+    );
+    expect(el.querySelector('[data-vehicle-open]')!.getAttribute('aria-label')).toBe(
+      'Ver detalhes do veículo TST-1A11',
+    );
+  });
+
+  it('says who has the car, in the row and in the table', async () => {
+    const { el } = await open(VehiclesList, '/lista');
+    expect(
+      el.querySelectorAll('[data-card]')[1].querySelector('[data-vehicle-note]')!.textContent,
+    ).toBe('Com Beto Exemplo');
+    expect(el.querySelectorAll('[data-row]')[1].textContent).toContain('Beto Exemplo');
+  });
+
+  it('without the rentals the list is whole, only without that name', async () => {
+    const { el } = await open(VehiclesList, '/lista', {
+      open: () => throwError(() => new Error('403')),
+    });
+    expect(el.querySelectorAll('[data-card]')).toHaveLength(3);
+    expect(el.textContent).not.toContain('Beto');
+  });
+
+  it('reads every page of the rentals', async () => {
+    const { openList } = await open(VehiclesList, '/lista', {
+      open: (status) =>
+        of({ content: OPEN[status], page: 0, size: 100, total: status === 'ACTIVE' ? 250 : 1 }),
+    });
+    expect(openList.mock.calls.filter(([status]) => status === 'ACTIVE')).toHaveLength(3);
+  });
+
+  it('three cards draw their part of the fleet; the percentage is the one the server gives', async () => {
+    const { el } = await open(VehiclesList, '/lista');
+    expect(
+      [...el.querySelectorAll('[data-kpi]')].map(
+        (c) => c.querySelector('[data-kpi-blocks]') !== null,
+      ),
+    ).toEqual([false, true, false, true]);
+    expect(el.querySelector('[data-kpi="rented"]')!.textContent).toContain('75% da frota');
+    TestBed.resetTestingModule();
+    const failed = await open(VehiclesList, '/lista', {
+      summary: () => throwError(() => new Error('403')),
+    });
+    expect(failed.el.querySelector('[data-kpi="rented"]')!.textContent).not.toMatch(/%|null/);
   });
 
   it('the tabs follow the order of the cards', async () => {
     const { el } = await open(VehiclesList, '/lista');
-    const names = [...el.querySelectorAll('app-filter-chip-group button')].map((b) => b.textContent!.replace(/[\s\d]+$/, '').trim());
-    expect(names).toEqual(['Todos', 'Alugados', 'Disponíveis', 'Na oficina', 'Inativos', 'Sinistro']);
+    const names = [...el.querySelectorAll('app-filter-chip-group button')].map((b) =>
+      b.textContent!.replace(/[\s\d]+$/, '').trim(),
+    );
+    expect(names).toEqual([
+      'Todos',
+      'Alugados',
+      'Disponíveis',
+      'Manutenção',
+      'Sinistro',
+      'Inativos',
+    ]);
   });
 });
 
 describe('Motoristas, new look', () => {
   it('the phone row leaves e-mail, phone and licence number to the record', async () => {
     const { el } = await open(DriversList, '/lista');
-    const card = el.querySelector('[data-card]')!.textContent!;
-    expect(card).toMatch(/CNH vence\s+01\/01\/2030/);
-    expect(card).not.toMatch(/@|\(11\)|nº/);
-    expect(el.querySelector('[data-row]')!.textContent).toMatch(/ana@x\.test[\s\S]*\(11\)[\s\S]*nº 123/);
+    const cards = [...el.querySelectorAll('[data-card]')].map((c) => c.textContent!);
+    expect(cards[0]).toMatch(/Sem carro[\s\S]*Cadastro pendente/);
+    expect(cards[1]).toMatch(/TST-2B22, VW Gol[\s\S]*CNH venceu em 01\/01\/2020/i);
+    expect(cards.join()).not.toMatch(/@|\(11\)|nº/);
+    expect(el.querySelector('[data-row]')!.textContent).toMatch(
+      /ana@x\.test[\s\S]*\(11\)[\s\S]*nº 123/,
+    );
   });
 
   it('every action of today; pending registration and initials are shown', async () => {
@@ -267,7 +383,9 @@ describe('Aluguéis, new look', () => {
   it('the phone row has plate, total, driver, chip and short period; the table has the rest', async () => {
     const { el } = await open(RentalsList, '/lista');
     const card = el.querySelector('[data-card]')!.textContent!;
-    expect(card).toMatch(/01\/12 a 31\/12, 30 dias/);
+    expect(card).toMatch(/(Retira em|Retirada era) 01\/12, cobrança por fora/);
+    expect(card).not.toContain('a 31/12');
+    expect(el.querySelectorAll('[data-card]')[1].textContent).toMatch(/01\/11 a 31\/12, 60 dias/);
     expect(card).not.toMatch(/Argo|Semanal|Caução|500,00|2026/);
     expect(el.querySelector('[data-row]')!.textContent).toMatch(/Argo[\s\S]*Semanal[\s\S]*Por fora[\s\S]*500,00/);
   });
@@ -279,7 +397,7 @@ describe('Aluguéis, new look', () => {
     const press = (name: RegExp) =>
       [...document.querySelectorAll<HTMLElement>('app-filter-sheet button')].find((b) => name.test(b.textContent!))!.click();
     press(/Limpar/);
-    press(/Aplicar/);
+    press(/Ver resultado/);
     await settle();
     expect(rentals.list).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'ACTIVE', vehicleId: undefined }));
     el.querySelector<HTMLElement>('[data-list-clear]')!.click();
@@ -303,10 +421,19 @@ describe('Aluguéis, new look', () => {
     const { el, loadOverview } = await open(RentalsList, '/lista');
     expect(loadOverview).toHaveBeenCalledTimes(1);
     expect(el.querySelector('[data-kpi="active"]')!.textContent).toMatch(/7[\s\S]*1 reservado/);
-    expect(el.querySelector('[data-kpi="received"]')!.textContent).toMatch(/2\.500,00/);
+    expect(el.querySelector('[data-kpi="received"]')!.textContent).toMatch(
+      /2\.500,00[\s\S]*No mês, 25% a mais/,
+    );
     expect(el.querySelector('[data-kpi="receivable"]')!.textContent).toMatch(/600,00/);
     expect(el.querySelector('[data-kpi="overdue"]')!.textContent).toMatch(/777,00[\s\S]*3 aluguéis/);
     expect(tabNamed(el, 'Com atraso').textContent).toContain('3');
+  });
+
+  it('the caption of the money received only compares with a real number', () => {
+    expect(receivedCaption(100, 0)).toBe('No mês');
+    expect(receivedCaption(null, 100)).toBe('No mês');
+    expect(receivedCaption(50, 100)).toBe('No mês, 50% a menos');
+    expect(receivedCaption(100, 100)).toBe('No mês, igual ao anterior');
   });
 
   it.each([

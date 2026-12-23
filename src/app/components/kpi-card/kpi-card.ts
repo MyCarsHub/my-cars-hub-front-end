@@ -14,8 +14,15 @@ import { Icon } from '../core/icon/icon';
 import type { IconName } from '../core/icon/icon-set';
 import { countUp } from './kpi-count-up';
 import { KpiBlocks, KpiDrawing, KpiParts, KpiRing, drawingOf, shareOf } from './kpi-drawing';
-import { KpiCardSize, KpiCardTone, KpiCardVariant, KpiDelta, KpiFace, KpiFaceState } from './kpi-face';
-import { drawingInk, nextFace } from './kpi-face-next';
+import {
+  KpiCardSize,
+  KpiCardTone,
+  KpiCardVariant,
+  KpiDelta,
+  KpiFace,
+  KpiFaceState,
+} from './kpi-face';
+import { drawingInk, emptyBlock, nextFace } from './kpi-face-next';
 import { todayFace } from './kpi-face-today';
 import { figureSize, fitSize, splitFigure } from './kpi-figure';
 import { KpiFigureText } from './kpi-figure-text';
@@ -85,7 +92,7 @@ export { formatKpiNumber, type KpiNumberFormat } from './kpi-number';
       <span [class]="face().labelText">{{ label() }}</span>
       @if (ring(); as parts) {
         <app-kpi-ring
-          class="col-start-2 row-start-1 row-span-2 ml-auto -mt-1 -mr-1"
+          class="col-start-2 row-start-1 row-span-2 ml-auto -mt-1.5 -mr-1.5"
           [class]="ink()"
           [parts]="parts"
           [ink]="variant() === 'light' ? 'text-black' : ''"
@@ -113,7 +120,7 @@ export { formatKpiNumber, type KpiNumberFormat } from './kpi-number';
         <p [class]="face().value" [style.--kpi-fit]="fit().full" [style.--kpi-fit-sm]="fit().small" data-kpi-value>—</p>
       }
       @if (blocks(); as parts) {
-        <app-kpi-blocks [class]="ink()" [parts]="parts" />
+        <app-kpi-blocks [class]="ink()" [parts]="parts" [empty]="emptyBlock()" />
       }
       @if (face().spacer) {
         <span aria-hidden="true" [class]="face().spacer" data-kpi-spacer></span>
@@ -232,6 +239,7 @@ export class KpiCard {
   protected readonly ring = computed(() => (this.drawn() === 'ring' ? this.parts() : null));
   protected readonly blocks = computed(() => (this.drawn() === 'blocks' ? this.parts() : null));
   protected readonly ink = computed(() => drawingInk(this.variant(), this.tone()));
+  protected readonly emptyBlock = computed(() => emptyBlock(this.variant()));
   protected readonly barShare = computed(() => {
     const parts = this.parts();
     return this.drawn() === 'bar' && parts ? shareOf(parts) : this.progress();

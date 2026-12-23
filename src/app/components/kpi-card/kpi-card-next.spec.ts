@@ -278,7 +278,7 @@ describe('KpiCard, visual novo: cartões iguais', () => {
       TestBed.resetTestingModule();
       return card;
     });
-    for (const card of cards) expect(card.classList).toContain('min-h-40');
+    for (const card of cards) expect(card.classList).toContain('min-h-39');
     expect(
       cards[0]
         .querySelector('[data-kpi-spacer]')!
@@ -292,11 +292,11 @@ describe('KpiCard, visual novo: cartões iguais', () => {
       detail: 'a',
       delta: { text: 'no mês', chip: '8%', tone: 'good' },
     });
-    expect(withChip.querySelector('[data-kpi-delta]')!.classList).toContain('text-sm/4.5');
-    expect(withChip.querySelector('[data-kpi-detail]')!.classList).toContain('text-sm/4.5');
+    expect(withChip.querySelector('[data-kpi-delta]')!.classList).toContain('@min-[8rem]:text-sm/4.5');
+    expect(withChip.querySelector('[data-kpi-detail]')!.classList).toContain('@min-[8rem]:text-sm/4.5');
     TestBed.resetTestingModule();
     const plain = el({ value: 1, delta: { text: '3 novos', tone: 'good' } });
-    expect(plain.querySelector('[data-kpi-delta]')!.classList).toContain('text-sm/4.5');
+    expect(plain.querySelector('[data-kpi-delta]')!.classList).toContain('@min-[8rem]:text-sm/4.5');
   });
 
   it('no compacto ancorado o número continua no pé, como hoje', () => {
@@ -358,8 +358,18 @@ describe('KpiCard, desenho do próprio dado', () => {
     const card = el({ value: 9, parts: { done: 9, of: 12 } });
     const blocks = Array.from(card.querySelectorAll('[data-kpi-blocks] i'));
     expect(blocks).toHaveLength(12);
-    expect(blocks.filter((b) => !b.classList.contains('opacity-20'))).toHaveLength(9);
+    expect(blocks.filter((b) => !b.hasAttribute('data-empty'))).toHaveLength(9);
     expect(card.querySelector('[data-kpi-blocks] .sr-only')!.textContent).toBe('9 de 12');
+  });
+
+  it('o bloco por preencher é um tom cheio do cartão, não o do preenchido apagado', () => {
+    for (const variant of ['primary', 'light', 'blue', 'white'] as const) {
+      const card = el({ variant, value: 1, parts: { done: 1, of: 3 } });
+      const [first, last] = [0, 2].map((i) => card.querySelectorAll('[data-kpi-blocks] i')[i]);
+      expect(first.classList, variant).toContain('bg-current');
+      expect(last.className, variant).not.toMatch(/bg-current|opacity|emerald/);
+      TestBed.resetTestingModule();
+    }
   });
 
   it('muitos itens viram anel, que toma o lugar do ícone', () => {

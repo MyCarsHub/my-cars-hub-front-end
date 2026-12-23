@@ -21,6 +21,8 @@ export interface DataListColumn<T> {
   readonly tone?: (row: T) => StatusChipTone;
   /** Right-align (numbers and money). */
   readonly end?: boolean;
+  /** The table never breaks this value (a phone, a plate, a document number). */
+  readonly nowrap?: boolean;
   /** The row's title on the phone card (one per list; first column when none is marked). */
   readonly primary?: boolean;
   /** Skip this column in the CSV (e.g. an actions-only or presentational column). */

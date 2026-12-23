@@ -71,6 +71,8 @@ export class StatusChip {
       return `${WRAP_BASE} ${size} ${color}`;
     }
     const size = this.size() === 'sm' ? 'h-[22px] px-2 text-xs' : 'h-[26px] px-2.5 text-[12.5px]';
-    return `${BASE} ${size} ${color}`;
+    // The new look has one small chip, 24px high.
+    const room = this.size() === 'sm' ? ' next:h-6 next:px-2.5' : '';
+    return `${BASE} ${size}${room} ${color}`;
   });
 }

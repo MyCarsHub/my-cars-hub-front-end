@@ -102,13 +102,13 @@ const CARD_BOX =
  * New look: no box per record. On the phone each one is text on the page, apart by space; the table
  * is one card. Hover brightens the text and a press dims the row, never a grey.
  */
-const NEXT_TABLE = 'rounded-card bg-surface pt-1 pb-3';
+const NEXT_TABLE = 'rounded-3xl bg-surface pt-1 pb-3';
 /**
  * Two columns once each has 20rem, never three. By the size of the tracks and not by a container
  * query: a query container around the kebab displaces its `fixed` menu in older Safari.
  */
 const NEXT_CARDS =
-  'grid gap-x-8 gap-y-5 py-1 ' +
+  'grid gap-x-8 gap-y-6 py-1 ' +
   'grid-cols-[repeat(auto-fill,minmax(min(100%,max(20rem,50%_-_1rem)),1fr))]';
 const NEXT_CARD = 'flex items-start min-w-0 transition-opacity duration-tap motion-reduce:transition-none';
 
@@ -223,7 +223,7 @@ function runningLine(cells: readonly DataListCellView[]): readonly DataListCellV
                 @for (col of columns(); track col.key) {
                   <th
                     scope="col"
-                    class="pt-1 pb-0 text-xs font-medium text-fg-subtle next:pt-3 next:first:pl-4"
+                    class="pt-1 pb-0 text-xs font-medium text-fg-subtle next:pt-4 next:pb-1 next:first:pl-5"
                     [attr.data-optional]="col.optional ? '' : null"
                     [class.hidden]="dropped(col)"
                     [class.px-4]="!tight()"
@@ -251,14 +251,14 @@ function runningLine(cells: readonly DataListCellView[]): readonly DataListCellV
                 >
                   @for (c of r.cells; track c.column.key) {
                     <td
-                      class="text-fg-body align-middle next:first:pl-4"
+                      class="text-fg-body align-middle next:first:pl-5"
                       [class]="cellClass()"
                       [class.hidden]="dropped(c.column)"
                       [class.px-4]="!tight()"
                       [class.py-3]="!dense()"
                       [class.px-3]="tight()"
                       [class.py-2]="dense()"
-                      [class.whitespace-nowrap]="dense()"
+                      [class.whitespace-nowrap]="dense() || c.column.nowrap"
                       [class.text-right]="c.column.end"
                       [class.tabular-nums]="c.column.end"
                     >
@@ -324,6 +324,7 @@ function runningLine(cells: readonly DataListCellView[]): readonly DataListCellV
           [page]="page() ?? 0"
           [totalPages]="totalPages() ?? 0"
           [total]="total()"
+          [shown]="rows().length"
           [noun]="itemNoun()"
           [loading]="loading()"
           (pageChange)="pageChange.emit($event)"
@@ -332,7 +333,7 @@ function runningLine(cells: readonly DataListCellView[]): readonly DataListCellV
     </div>
 
     <ng-template #pictured let-c let-row="row">
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2.5">
         <div class="shrink-0">
           <ng-container
             [ngTemplateOutlet]="picture() ?? null"

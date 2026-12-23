@@ -90,10 +90,10 @@ describe('tabsWithCounts', () => {
 });
 
 const CARDS: ListKpis = [
-  { key: 'a', label: 'Um', glyph: 'car', value: 12 },
-  { key: 'b', label: 'Dois', glyph: 'key', value: 0 },
-  { key: 'c', label: 'Três', glyph: 'clock', value: 12345, format: 'brl-cents' },
-  { key: 'd', label: 'Quatro', glyph: 'alert', value: null },
+  { key: 'a', label: 'Um', icon: 'car', value: 12 },
+  { key: 'b', label: 'Dois', icon: 'key', value: 0 },
+  { key: 'c', label: 'Três', icon: 'clock', value: 12345, format: 'brl-cents' },
+  { key: 'd', label: 'Quatro', icon: 'alert', value: null },
 ];
 
 @Component({
