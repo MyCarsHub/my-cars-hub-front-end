@@ -1,46 +1,31 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  OnInit,
   computed,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
 import { formatBRL } from '../../types/dashboard.types';
-import { PayoutPeriodRef, PeriodStatement } from '../../types/owner-period.types';
+import { MarkPeriodRequest, PayoutPeriodRef, PeriodStatement } from '../../types/owner-period.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
-import { periodTitle } from '../../utils/payout-periods';
-import { applyPtBrMoneyMask } from '../../utils/ptbr-money-mask';
+import { markPayoutErrors } from '../../utils/mark-payout-errors';
+import { cannotMark, isOtherMark, payoutTitle } from '../../utils/payout-edit-view';
+import { saveOutcome } from '../../utils/payout-save-outcome';
 import { formatPtBrMoney, parsePtBrMoneyCents } from '../../utils/ptbr-number';
 import { AlertBanner } from '../alert-banner/alert-banner';
 import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
 import { AttachmentPicker } from './attachment-picker';
-
-/** Valida o formulário de "Marcar como repassado". Vazio = válido. */
-export function markPayoutErrors(
-  amount: string,
-  paidOn: string,
-  today: string,
-  periodStart: string | null = null,
-): { amount?: string; paidOn?: string } {
-  const errors: { amount?: string; paidOn?: string } = {};
-  const parsed = parsePtBrMoneyCents(amount);
-  if (!amount.trim()) errors.amount = 'Informe o valor repassado.';
-  else if (parsed.scaled === null) errors.amount = 'Valor inválido. Use o formato 1.250,00.';
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(paidOn)) errors.paidOn = 'Informe o dia do Pix.';
-  else if (paidOn > today) errors.paidOn = 'O dia do repasse não pode ser no futuro.';
-  else if (periodStart && paidOn < periodStart) {
-    errors.paidOn = 'O dia do repasse não pode ser antes do início do período.';
-  }
-  return errors;
-}
+import { PayoutMarkFields } from './payout-mark-fields';
 
 /**
  * "Marcar como repassado": valor, dia do Pix e o comprovante (opcional). O Pix é feito
@@ -49,19 +34,16 @@ export function markPayoutErrors(
 @Component({
   selector: 'app-mark-payout-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, AlertBanner, AttachmentPicker],
+  imports: [BottomSheet, AlertBanner, AttachmentPicker, PayoutMarkFields],
   template: `
     <app-bottom-sheet
       title="Marcar como repassado"
-      [subtitle]="ownerName() + ' · ' + title()"
+      [subtitle]="ownerName()"
       [busy]="busy()"
+      [quietScroll]="true"
       (closed)="onClosed()"
     >
       <form id="mark-payout-form" class="flex flex-col gap-5" novalidate (submit)="submit($event)">
-        @if (serverError(); as message) {
-          <app-alert-banner variant="error" [message]="message" />
-        }
-
         <div class="rounded-2xl bg-emerald-700 text-white px-4 py-3.5 flex items-baseline justify-between gap-3">
           <span class="text-sm text-white/85">{{ negative() ? 'Total do período' : 'Total a repassar' }}</span>
           <span class="text-xl font-bold tabular-nums" data-mark-total>{{ total() }}</span>
@@ -71,45 +53,35 @@ export function markPayoutErrors(
           <p class="text-sm text-fg-soft text-pretty" data-mark-negative>
             O total é negativo, então não há Pix ao proprietário. A marca registra o período com este total.
           </p>
-        } @else {
-        <div class="flex flex-col gap-1.5">
-          <label for="mark-amount" class="text-sm font-medium text-fg-soft">Valor repassado</label>
-          <div class="relative">
-            <span class="absolute inset-y-0 left-3 flex items-center text-base text-fg-subtle" aria-hidden="true">R$</span>
-            <input
-              id="mark-amount"
-              data-mark-amount
-              inputmode="decimal"
-              autocomplete="off"
-              [value]="amount()"
-              (input)="onAmount($event)"
-              [attr.aria-invalid]="!!shown().amount"
-              aria-describedby="mark-amount-hint"
-              class="w-full min-h-12 pl-10 pr-3 text-base tabular-nums border border-edge-field rounded-xl bg-surface text-fg
-                     focus:outline-none focus:ring-2 focus:ring-primary-400"
-            />
-          </div>
-          <p id="mark-amount-hint" class="text-xs" [class]="shown().amount ? 'text-red-700 dark:text-red-300' : 'text-fg-subtle'">
-            {{ shown().amount ?? (pixKeyMasked() ? 'Pix para a chave ' + pixKeyMasked() + '.' : 'O valor que saiu no Pix.') }}
-          </p>
-        </div>
         }
 
-        <div class="flex flex-col gap-1.5">
-          <label for="mark-date" class="text-sm font-medium text-fg-soft">Dia do Pix</label>
-          <input
-            id="mark-date"
-            type="date"
-            data-mark-date
-            [value]="paidOn()"
-            [min]="period().start"
-            [max]="today"
-            (input)="onDate($event)"
-            [attr.aria-invalid]="!!shown().paidOn"
-            class="w-full min-h-12 px-3 text-base border border-edge-field rounded-xl bg-surface text-fg
-                   focus:outline-none focus:ring-2 focus:ring-primary-400"
-          />
-          @if (shown().paidOn; as e) { <p class="text-xs text-red-700 dark:text-red-300" data-mark-error="paidOn">{{ e }}</p> }
+        <app-payout-mark-fields
+          [amount]="amount()"
+          (amountChange)="onAmount($event)"
+          [(paidOn)]="paidOn"
+          [withAmount]="!negative()"
+          [amountHint]="amountHint()"
+          [min]="period().start"
+          [max]="today"
+          [errors]="shown()"
+        />
+
+        <div class="flex items-center justify-between gap-3 min-h-12">
+          <p class="min-w-0">
+            <span class="block text-base font-medium text-fg tabular-nums" data-mark-period>{{ title() }}</span>
+            <span class="block text-sm text-fg-subtle">Período do repasse</span>
+          </p>
+          @if (!marked()) {
+            <button
+              type="button"
+              data-mark-change-dates
+              aria-label="Mudar as datas do repasse"
+              [disabled]="busy() || reloading()"
+              (click)="changeDates.emit()"
+              class="press min-h-11 px-4 rounded-xl text-sm font-semibold text-fg-soft bg-surface-sunken dark:bg-canvas hover:text-fg
+                     disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+            >Mudar</button>
+          }
         </div>
 
         <app-attachment-picker
@@ -119,11 +91,15 @@ export function markPayoutErrors(
         />
 
         <p class="text-xs text-fg-subtle text-pretty">
-          Depois de marcado, o período fica fechado: reembolsos dele não mudam mais. Dá para desfazer pelo extrato.
+          Depois de marcado, o período fica fechado: reembolsos dele não mudam mais. Dá para editar ou desfazer nos 3 pontos do extrato.
         </p>
       </form>
 
-      <div sheetFooter class="flex flex-col-reverse lg:flex-row lg:justify-end gap-2 lg:gap-3">
+      <div sheetFooter class="flex flex-col gap-3 pt-3">
+        @if (serverError(); as message) {
+          <app-alert-banner variant="error" [message]="message" data-mark-server-error />
+        }
+        <div class="flex flex-col-reverse lg:flex-row lg:justify-end gap-2 lg:gap-3">
         <button
           type="button"
           (click)="sheet().requestClose()"
@@ -135,16 +111,17 @@ export function markPayoutErrors(
           type="submit"
           form="mark-payout-form"
           data-mark-confirm
-          [disabled]="busy()"
+          [disabled]="busy() || reloading()"
           class="press w-full lg:w-auto min-h-12 px-6 rounded-xl text-sm font-semibold text-white bg-primary-500 hover:bg-primary-600
                  shadow-sm disabled:opacity-60 transition-colors duration-150
                  focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
-        >{{ busy() ? 'Salvando…' : marked() ? 'Enviar comprovante' : 'Marcar como repassado' }}</button>
+        >{{ confirmLabel() }}</button>
+        </div>
       </div>
     </app-bottom-sheet>
   `,
 })
-export class MarkPayoutSheet implements OnInit {
+export class MarkPayoutSheet {
   private readonly service = inject(OwnerPayoutPeriodsService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
@@ -155,11 +132,26 @@ export class MarkPayoutSheet implements OnInit {
   readonly totalCents = input.required<number>();
   readonly pixKeyMasked = input<string | null>(null);
   readonly done = output<PeriodStatement>();
+  /** "Mudar" no período: quem usa troca esta folha pela de "Mudar datas". */
+  readonly changeDates = output<void>();
+  /** O repasse mudou: quem usa o lê de novo (`reloading`) e a pessoa confirma outra vez aqui. */
+  readonly stale = output<void>();
+  /** Enquanto o repasse de agora não chega, não dá para confirmar. */
+  readonly reloading = input(false);
   readonly closed = output<void>();
 
   protected readonly sheet = viewChild.required(BottomSheet);
   protected readonly today = todayInBusinessTz();
-  protected readonly amount = signal('');
+  /** O total que estava na tela quando a pessoa digitou outro valor; null = não digitou. */
+  private readonly typedAt = signal<number | null>(null);
+  /** Nasce com o total mostrado e o acompanha; o valor digitado nunca é trocado. */
+  protected readonly amount = linkedSignal<number, string>({
+    source: this.totalCents,
+    computation: (total, previous) => {
+      if (previous && untracked(this.typedAt) !== null) return previous.value;
+      return total < 0 ? '' : formatPtBrMoney(total);
+    },
+  });
   protected readonly paidOn = signal(this.today);
   protected readonly file = signal<File | null>(null);
   protected readonly busy = signal(false);
@@ -168,10 +160,23 @@ export class MarkPayoutSheet implements OnInit {
   /** Marcado, mas o comprovante falhou: tentar de novo só envia o arquivo. */
   protected readonly marked = signal<PeriodStatement | null>(null);
 
-  protected readonly title = computed(() => periodTitle(this.period()));
+  protected readonly confirmLabel = computed(() => {
+    if (this.busy()) return 'Salvando…';
+    if (this.reloading()) return 'Atualizando…';
+    return this.marked() ? 'Enviar comprovante' : 'Marcar como repassado';
+  });
+  protected readonly title = computed(() => payoutTitle(this.period()));
   protected readonly total = computed(() => formatBRL(this.totalCents()));
   /** Total negativo: sem campo de valor; o back grava o total que a tela mostrou. */
   protected readonly negative = computed(() => this.totalCents() < 0);
+  protected readonly amountHint = computed(() => {
+    const typedAt = this.typedAt();
+    if (typedAt !== null && typedAt !== this.totalCents()) {
+      return `O total agora é ${this.total()}. O valor que você digitou não mudou: confira antes de marcar.`;
+    }
+    const pix = this.pixKeyMasked();
+    return pix ? `Pix para a chave ${pix}.` : 'O valor que saiu no Pix.';
+  });
   protected readonly errors = computed(() => {
     const errors = markPayoutErrors(this.amount(), this.paidOn(), this.today, this.period().start);
     if (this.negative()) delete errors.amount;
@@ -179,22 +184,14 @@ export class MarkPayoutSheet implements OnInit {
   });
   protected readonly shown = computed(() => (this.submitted() ? this.errors() : {}));
 
-  /** O valor nasce com o total mostrado na tela (o mesmo que o back congela ao marcar). */
-  ngOnInit(): void {
-    if (!this.negative()) this.amount.set(formatPtBrMoney(this.totalCents()));
-  }
-
-  protected onAmount(event: Event): void {
-    this.amount.set(applyPtBrMoneyMask(event, this.amount()).value);
-  }
-
-  protected onDate(event: Event): void {
-    this.paidOn.set((event.target as HTMLInputElement).value);
+  protected onAmount(value: string): void {
+    this.typedAt.set(this.totalCents());
+    this.amount.set(value);
   }
 
   protected submit(event: Event): void {
     event.preventDefault();
-    if (this.busy()) return;
+    if (this.busy() || this.reloading()) return;
     this.submitted.set(true);
     if (Object.keys(this.errors()).length > 0) return;
     this.busy.set(true);
@@ -204,20 +201,31 @@ export class MarkPayoutSheet implements OnInit {
       this.sendReceipt(already);
       return;
     }
-    const key = this.period().key;
+    const sent: MarkPeriodRequest = {
+      paidOn: this.paidOn(),
+      amountCents: this.negative() ? null : parsePtBrMoneyCents(this.amount()).scaled,
+      end: this.period().end,
+    };
     this.service
-      .mark(this.ownerId(), key, {
-        paidOn: this.paidOn(),
-        amountCents: this.negative() ? null : parsePtBrMoneyCents(this.amount()).scaled,
-      })
+      .mark(this.ownerId(), this.period().key, sent)
       .subscribe({
         next: (statement) => {
+          // Antes do comprovante: o arquivo daqui não pode trocar o de quem marcou primeiro.
+          const notice = isOtherMark(statement, sent) ? cannotMark(statement, this.today) : null;
+          if (notice) {
+            this.notifications.warning(notice);
+            this.leave(statement);
+            return;
+          }
           this.marked.set(statement);
           this.sendReceipt(statement);
         },
         error: (err: unknown) => {
           this.busy.set(false);
           this.serverError.set(this.apiErrors.messageFor(err, 'Não foi possível marcar o repasse.'));
+          // O repasse mudou no meio: a folha fica, com o motivo, e recebe o repasse de agora.
+          const conflict = err instanceof HttpErrorResponse && err.status === 409;
+          if (conflict || saveOutcome(err) === 'stale') this.stale.emit();
         },
       });
   }
@@ -248,9 +256,13 @@ export class MarkPayoutSheet implements OnInit {
   private finished = false;
 
   private finish(statement: PeriodStatement): void {
-    this.finished = true;
-    this.busy.set(false);
     this.notifications.success('Repasse marcado como realizado.');
+    this.leave(statement);
+  }
+
+  /** `busy` segue ligado até a folha sair: um toque atrasado não marca nem envia de novo. */
+  private leave(statement: PeriodStatement): void {
+    this.finished = true;
     this.done.emit(statement);
     this.sheet().requestClose(true);
   }

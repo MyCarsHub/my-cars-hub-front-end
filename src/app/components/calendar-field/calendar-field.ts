@@ -16,10 +16,10 @@ import { DOCUMENT } from '@angular/common';
 
 import { todayInBusinessTz } from '../../utils/business-clock';
 import {
-  addDays,
-  addMonthsClamped,
+  CALENDAR_WEEKDAYS,
   brDay,
   clampDay,
+  dayForKey,
   dayLabel,
   isDay,
   monthDiff,
@@ -28,20 +28,9 @@ import {
   monthWeeks,
   outOfBounds,
   shiftMonth,
-  weekdayIndex,
 } from './calendar-math';
 
 let nextId = 0;
-
-const WEEKDAYS = [
-  { short: 'D', long: 'domingo' },
-  { short: 'S', long: 'segunda' },
-  { short: 'T', long: 'terça' },
-  { short: 'Q', long: 'quarta' },
-  { short: 'Q', long: 'quinta' },
-  { short: 'S', long: 'sexta' },
-  { short: 'S', long: 'sábado' },
-] as const;
 
 /** Largura a partir da qual o painel flutua e mostra dois meses (a mesma do shell). */
 const WIDE_QUERY = '(min-width: 1024px)';
@@ -107,7 +96,7 @@ export class CalendarField {
   private readonly injector = inject(Injector);
 
   protected readonly id = `cf-${++nextId}`;
-  protected readonly weekdays = WEEKDAYS;
+  protected readonly weekdays = CALENDAR_WEEKDAYS;
   protected readonly open = signal(false);
   /** Primeiro mês visível (`yyyy-MM`). */
   protected readonly view = signal('');
@@ -240,40 +229,13 @@ export class CalendarField {
   }
 
   protected onDayKey(event: KeyboardEvent, iso: string): void {
-    let next: string | null = null;
-    switch (event.key) {
-      case 'ArrowLeft':
-        next = addDays(iso, -1);
-        break;
-      case 'ArrowRight':
-        next = addDays(iso, 1);
-        break;
-      case 'ArrowUp':
-        next = addDays(iso, -7);
-        break;
-      case 'ArrowDown':
-        next = addDays(iso, 7);
-        break;
-      case 'Home':
-        next = addDays(iso, -weekdayIndex(iso));
-        break;
-      case 'End':
-        next = addDays(iso, 6 - weekdayIndex(iso));
-        break;
-      case 'PageUp':
-        next = addMonthsClamped(iso, event.shiftKey ? -12 : -1);
-        break;
-      case 'PageDown':
-        next = addMonthsClamped(iso, event.shiftKey ? 12 : 1);
-        break;
-      case 'Enter':
-      case ' ':
-        event.preventDefault();
-        this.pick(iso);
-        return;
-      default:
-        return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      this.pick(iso);
+      return;
     }
+    const next = dayForKey(event.key, event.shiftKey, iso);
+    if (!next) return;
     event.preventDefault();
     this.moveFocus(next);
   }

@@ -68,7 +68,7 @@ export interface ReceiptView {
       }
 
       @if (s.status === 'PAID') {
-        <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
+        <div class="flex flex-col items-start gap-x-5 gap-y-4 sm:flex-row sm:items-center">
           <div
             class="seal inline-flex items-center gap-2 rounded-xl border-2 border-emerald-600 dark:border-emerald-400 px-3.5 py-2
                    text-emerald-700 dark:text-emerald-300"
@@ -82,7 +82,7 @@ export interface ReceiptView {
               <span class="text-xs font-semibold tabular-nums">{{ date(s.paidOn) }}</span>
             </span>
           </div>
-          <p class="text-sm text-fg-muted text-pretty min-w-0 flex-1">
+          <p class="text-sm text-fg-muted text-pretty min-w-0 sm:flex-1">
             Marcado {{ s.markedByName ? 'por ' + s.markedByName : 'pela equipe' }}. O Pix foi feito fora do MyCarsHub; os valores deste período ficaram congelados.
           </p>
         </div>
@@ -94,6 +94,15 @@ export interface ReceiptView {
             Nenhum aluguel recebido neste período, então não há repasse a marcar. O total acima é o que o período soma.
           }
         </p>
+        @if (!s.settledLater) {
+          <button
+            type="button"
+            data-not-received-dates
+            (click)="changeDates.emit()"
+            class="press no-print w-full lg:w-auto lg:self-start min-h-12 px-6 rounded-xl bg-surface-sunken dark:bg-canvas text-fg-soft hover:text-fg
+                   text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+          >Mudar datas</button>
+        }
       } @else if (!markable()) {
         <p class="text-sm text-fg-muted text-pretty" data-mark-later>
           O período ainda está aberto. Dá para marcar o repasse a partir de {{ date(markFrom()) }}, quando ele termina.
@@ -147,6 +156,7 @@ export class StatementSummary {
   readonly markable = input(true);
   readonly markFrom = input<string | null>(null);
   readonly mark = output<void>();
+  readonly changeDates = output<void>();
 
   protected readonly lines = computed(() => statementSummary(this.statement()));
   /** Repassado: o valor que saiu no Pix (pode diferir do calculado). */
