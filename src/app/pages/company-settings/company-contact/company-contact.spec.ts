@@ -209,6 +209,15 @@ describe('CompanyContact (Configurações → Dados de contato)', () => {
     }
   });
 
+  it.each(['+55 11 98412-3377', '5511984123377'])('telefone gravado %s: abre inteiro e, intocado, volta igual', (phone) => {
+    configure(of(snapshotOf({ ...FILLED, phone })));
+    const fixture = render();
+    expect(contactGroup(fixture).form.controls.contact.getRawValue().phone).toBe(phone);
+
+    contactGroup(fixture).save();
+    expect((saveSpy.mock.calls[0] as [string, CompanyContactPayload])[1].phone).toBe(phone);
+  });
+
   it('limpar o BLOCO INTEIRO manda "" nas onze chaves — é assim que se apaga o contato', () => {
     const fixture = render();
 

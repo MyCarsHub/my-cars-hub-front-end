@@ -195,6 +195,14 @@ describe('driver-area adapters', () => {
       expect(maskDocumentForDisplay(null)).toBe('—');
     });
 
+    it.each([
+      ['+55 11 98765-4321', '11987654321'],
+      ['5511987654321', '11987654321'],
+      ['+55 11 3265-4321', '1132654321'],
+    ])('telefone gravado %s vira %s: o +55 não corta o número no perfil', (phone, digits) => {
+      expect(toDriverProfile({ ...wire, phone }).phone).toBe(digits);
+    });
+
     it('telefone fica só com dígitos; cadastro sem endereço devolve null', () => {
       const p = toDriverProfile({ ...wire, phone: '(11) 98765-4321', address: null });
       expect(p.phone).toBe('11987654321');

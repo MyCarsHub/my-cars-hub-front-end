@@ -3,6 +3,7 @@ import { FormControl } from '@angular/forms';
 
 import {
   applyMaskedPhoneInput, caretAfterDigits, formatPhoneDisplay, maskPhone, nationalPhone, normalizePhone, phoneToSave,
+  withoutCountryCode,
 } from './phone-mask';
 
 describe('phone-mask — telefone brasileiro', () => {
@@ -164,6 +165,15 @@ describe('nationalPhone e phoneToSave: o código do país não corta o número',
   it.each(['+55 11 98765-4321', '1133000003', '(11) 98765-4321', '+1 415 555 0100'])(
     'gravado como %s e intocado, volta igual',
     (stored) => expect(phoneToSave(formatPhoneDisplay(stored), stored)).toBe(stored),
+  );
+
+  it.each([
+    ['+55 11 98765-4321', '11987654321'],
+    ['+551133000003', '1133000003'],
+    ['551133000003', '551133000003'],
+    [null, ''],
+  ])('withoutCountryCode(%s) é %s, sem cortar nada', (value, digits) =>
+    expect(withoutCountryCode(value)).toBe(digits),
   );
 
   it('mexido, vão só os números', () => {

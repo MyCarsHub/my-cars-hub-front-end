@@ -55,6 +55,16 @@ describe('CompanyContactQuickForm', () => {
     expect(input(f, 'qc-rep').value).toBe('João');
   });
 
+  it.each(['+55 11 98412-3377', '5511984123377'])('shows the stored phone %s whole and, untouched, saves it as it was', (phone) => {
+    const f = setup({
+      ...EMPTY_COMPANY_CONTACT, phone, addressCep: '13010-111', addressStreet: 'Rua das Flores', addressNumber: '10',
+      addressDistrict: 'Centro', addressCity: 'Campinas', addressUf: 'SP', representativeRole: 'Dona',
+    });
+    expect(input(f, 'qc-phone').value).toBe(phone);
+    (f.nativeElement as HTMLElement).querySelector('form')!.dispatchEvent(new Event('submit'));
+    expect(save.mock.calls[0]?.[1].phone).toBe(phone);
+  });
+
   it('autofills street, district, city and UF from the CEP', () => {
     const f = setup();
     type(input(f, 'qc-cep'), '13010111');

@@ -101,6 +101,27 @@ describe.each(LOOKS)('DriverForm — trava no aluguel ($look)', ({ next }) => {
     return { update, navigate, navigateByUrl, fixture, el, c: fixture.componentInstance as unknown as Internals };
   }
 
+  // O servidor só aceita DDD + número (10 ou 11 dígitos): o +55 sai, o número nunca é cortado.
+  it.each([
+    ['+55 11 98412-3377', '(11) 98412-3377', '11984123377'],
+    ['5511984123377', '(11) 98412-3377', '11984123377'],
+    ['+55 11 3265-4321', '(11) 3265-4321', '1132654321'],
+    ['11984123377', '(11) 98412-3377', '11984123377'],
+    ['1132654321', '(11) 3265-4321', '1132654321'],
+  ])('telefone gravado %s: abre inteiro e, intocado, salva o mesmo número', (stored, shown, sent) => {
+    const { update, c, el } = setup({ ...complete, contact: { email: 'a@b.com', phone: stored } } as DriverResponse);
+    expect(el.querySelector<HTMLInputElement>('#motorista-phone')!.value).toBe(shown);
+    c.submit();
+    expect((update.mock.calls[0][1] as UpdateDriverRequest).contact.phone).toBe(sent);
+  });
+
+  it('telefone gravado que não cabe na regra: aparece inteiro e o salvar pede a correção, sem cortar', () => {
+    const { update, c, el } = setup({ ...complete, contact: { email: 'a@b.com', phone: '551132654321' } } as DriverResponse);
+    expect(el.querySelector<HTMLInputElement>('#motorista-phone')!.value).toBe('551132654321');
+    c.submit();
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it('edição de motorista sem CNH e sem endereço salva, e o PUT deixa os dois blocos fora', () => {
     const { update, c } = setup(incomplete);
     expect(c.addressRequired()).toBe(false);

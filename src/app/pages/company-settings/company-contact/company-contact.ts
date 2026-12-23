@@ -30,7 +30,7 @@ import {
   CompanyContactSnapshot,
 } from '../../../types/company-contact.types';
 import { applyMaskedCepInput, maskCep, normalizeCep } from '../../../utils/cep-mask';
-import { applyMaskedPhoneInput, maskPhone } from '../../../utils/phone-mask';
+import { applyMaskedPhoneInput, formatPhoneDisplay } from '../../../utils/phone-mask';
 import { allOrNothingBlock } from '../../../utils/validators/all-or-nothing.validator';
 
 const LOAD_FALLBACK = 'Não foi possível carregar os dados de contato da empresa.';
@@ -754,8 +754,8 @@ export class CompanyContact implements OnInit {
     const contact = snapshot.contact;
 
     this.contactGroup.setValue({
-      // Re-mascarado na hidratação para renderizar igual ao que o usuário digitaria.
-      phone: maskPhone(contact.phone),
+      // Com máscara quando cabe nela; com +55 fica inteiro, e intocado volta como estava.
+      phone: formatPhoneDisplay(contact.phone),
       email: contact.email ?? '',
       addressStreet: contact.addressStreet ?? '',
       addressNumber: contact.addressNumber ?? '',

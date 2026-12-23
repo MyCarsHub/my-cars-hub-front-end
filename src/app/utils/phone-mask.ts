@@ -52,13 +52,19 @@ export function formatPhoneDisplay(value: string | null | undefined): string {
 }
 
 /**
- * Digits of a Brazilian phone without the country code: `+55 11 98765-4321` and `5511987654321`
- * give `11987654321`. Twelve digits without the `+` stay as typed: they may be DDD 55 plus a slip.
+ * Digits of a stored Brazilian phone without the country code, never cut: `+55 11 98765-4321` and
+ * `5511987654321` give `11987654321`. Twelve digits without the `+` stay as they are: they may be
+ * DDD 55 plus a slip.
  */
-export function nationalPhone(value: string | null | undefined): string {
+export function withoutCountryCode(value: string | null | undefined): string {
   const digits = (value ?? '').replace(/\D/g, '');
   const withCountry = (value ?? '').trim().startsWith('+') || digits.length === PHONE_LENGTH + 2;
-  return normalizePhone(withCountry && digits.startsWith('55') ? digits.slice(2) : digits);
+  return withCountry && digits.startsWith('55') ? digits.slice(2) : digits;
+}
+
+/** `withoutCountryCode` capped at the phone length: what a phone field accepts while typing. */
+export function nationalPhone(value: string | null | undefined): string {
+  return normalizePhone(withoutCountryCode(value));
 }
 
 /**

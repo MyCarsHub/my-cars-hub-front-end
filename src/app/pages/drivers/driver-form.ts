@@ -80,6 +80,7 @@ import { createProgress, progressDone } from '../../components/core/step-progres
 import { onboardingNextState } from '../../components/onboarding-path/onboarding-path';
 import { DriverFirstPath, DriverFormActions, DriverMoreData, DriverStatusCard, FIRST_DRIVER_PARAM } from './driver-first-mode';
 import { DriverDocumentsCard } from './driver-documents-card';
+import { formatPhoneDisplay, withoutCountryCode } from '../../utils/phone-mask';
 import { contactGroup, contactPhoneDisplay, formatPhone, onlyDigits, ThirdPartyContactGroup } from './driver-form/driver-contact-group';
 import { DriverContactsFields } from './driver-form/driver-contacts-fields';
 import { DriverFormBoard } from './driver-form/driver-form-board';
@@ -552,12 +553,13 @@ export class DriverForm implements OnInit {
     this.loadError.set(null);
     this.driverService.getOne(id).subscribe({
       next: (driver) => {
-        const phoneDigits = (driver.contact.phone ?? '').replace(/\D/g, '').slice(0, 11);
+        // The server takes 10 or 11 digits: +55 leaves, any other extra digit stays and is an error.
+        const phoneDigits = withoutCountryCode(driver.contact.phone);
         const licenseRaw = (driver.licenseNumber ?? '').toUpperCase().slice(0, 11);
         const reported = this.route.snapshot.queryParamMap?.get(OPEN_BLOCK_PARAM) === DOCUMENT_BLOCK;
         const storedDocument = readStoredDocument(driver.document, reported);
         const rgDigits = (driver.rg ?? '').replace(/\D/g, '').slice(0, 15);
-        this.phoneDisplay.set(formatPhone(phoneDigits));
+        this.phoneDisplay.set(formatPhoneDisplay(phoneDigits));
         this.licenseDisplay.set(licenseRaw);
         this.documentDisplay.set(storedDocument.value);
         this.rgDisplay.set(formatRg(rgDigits));
@@ -570,10 +572,7 @@ export class DriverForm implements OnInit {
             type: driver.document.type ?? 'CPF',
             value: storedDocument.value,
           },
-          contact: {
-            email: driver.contact.email,
-            phone: phoneDigits,
-          },
+          contact: { email: driver.contact.email, phone: phoneDigits },
           // A PENDING_ONBOARDING driver has no address and no CNH yet (null from the API).
           address: {
             cep: this.next() ? maskCep(driver.address?.cep) : (driver.address?.cep ?? ''),

@@ -19,7 +19,7 @@ import { NotificationService } from '../../services/notification.service';
 import { SessionService } from '../../services/session.service';
 import { CompanyContactPayload, CompanyContactSnapshot } from '../../types/company-contact.types';
 import { applyMaskedCepInput, maskCep, normalizeCep } from '../../utils/cep-mask';
-import { applyMaskedPhoneInput, maskPhone } from '../../utils/phone-mask';
+import { applyMaskedPhoneInput, formatPhoneDisplay } from '../../utils/phone-mask';
 import { AlertBanner } from '../alert-banner/alert-banner';
 import { FieldControl, FormField } from '../form-field/form-field';
 
@@ -71,7 +71,7 @@ function clean(value: string | null | undefined): string {
       <form [formGroup]="form" (ngSubmit)="save()" class="grid grid-cols-1 gap-4" novalidate data-testid="contact-quick-form">
         <app-form-field label="Telefone" controlId="qc-phone" [required]="true" [control]="form.controls.phone" [messages]="m.phone">
           <input appFieldControl type="tel" inputmode="tel" autocomplete="tel" formControlName="phone"
-                 placeholder="(00) 00000-0000" maxlength="15" (input)="onPhoneInput($event)" [class]="inputClass" />
+                 placeholder="(00) 00000-0000" maxlength="30" (input)="onPhoneInput($event)" [class]="inputClass" />
         </app-form-field>
 
         <app-form-field label="E-mail" controlId="qc-email" [required]="true" [control]="form.controls.email" [messages]="m.email">
@@ -241,7 +241,7 @@ export class CompanyContactQuickForm implements OnInit {
     const c = snapshot.contact;
     const identity = this.session.getIdentityFromToken();
     this.form.patchValue({
-      phone: maskPhone(c.phone ?? ''),
+      phone: formatPhoneDisplay(c.phone),
       email: c.email ?? identity?.email ?? '',
       addressCep: maskCep(c.addressCep ?? ''),
       addressStreet: c.addressStreet ?? '',
