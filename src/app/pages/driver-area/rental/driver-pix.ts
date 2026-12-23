@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, Subject, catchError, map, of, startWith, switchMap } from 'rxjs';
 import { ApiErrorService } from '../../../services/api-error.service';
@@ -14,6 +14,7 @@ export const PIX_COPIED = 'Código Pix copiado. Cole no app do seu banco.';
 export const PIX_COPY_FALLBACK =
   'Não deu para copiar sozinho. O código está selecionado: toque e segure para copiar.';
 const PIX_ERROR = 'Não foi possível gerar o código Pix agora.';
+const PIX_EXPIRED = 'O código Pix desta cobrança venceu.';
 
 /**
  * The gateway's 503 can repeat for a few seconds (contract: up to ~5 s). "Tentar de novo"
@@ -47,14 +48,35 @@ function qrSource(base64: string | null): string {
 /** A second tap inside this window is the same tap: it would open the page twice. */
 const DOUBLE_TAP_LOCK_MS = 1000;
 
+/** The longest wait a timer accepts; past it the browser fires at once. */
+const LONGEST_TIMER_MS = 2 ** 31 - 1;
+
+/** When the code stops being accepted, in ms; `null` = no limit, or a date nobody can read. */
+function expiryOf(expiresAt: string | null): number | null {
+  const at = Date.parse(expiresAt ?? '');
+  return Number.isNaN(at) ? null : at;
+}
+
+/**
+ * What makes a code THIS code. The server can put a new payment (link, amount, due date) on the
+ * same charge id, and the code of the old one no longer pays it.
+ */
+function paymentKey(rentalId: string, charge: DriverCharge | null): string | null {
+  if (!charge) return null;
+  return JSON.stringify([rentalId, charge.id, charge.checkoutUrl, charge.amount, charge.dueDate]);
+}
+
 type PixState =
   | { readonly kind: 'idle' }
+  /** The code ran out with the tab hidden: another is asked for when the driver comes back. */
+  | { readonly kind: 'expired' }
   | { readonly kind: 'loading' }
   | {
       readonly kind: 'ready';
       readonly payload: string;
       readonly qrSrc: string;
       readonly validUntil: string;
+      readonly expiresAt: number | null;
     }
   | { readonly kind: 'error'; readonly message: string; readonly retryable: boolean };
 
@@ -102,6 +124,7 @@ export class DriverPix {
   private codeElement: HTMLElement | null = null;
   private retryTimer: ReturnType<typeof setInterval> | null = null;
   private lockTimer: ReturnType<typeof setTimeout> | null = null;
+  private expiryTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly request$ = new Subject<{ rentalId: string; charge: DriverCharge } | null>();
 
   constructor() {
@@ -110,12 +133,19 @@ export class DriverPix {
         switchMap((ask) => {
           if (!ask) return of<PixState>({ kind: 'idle' });
           return this.service.pix(ask.rentalId, ask.charge.id).pipe(
-            map((res): PixState => ({
-              kind: 'ready',
-              payload: res.payload,
-              qrSrc: qrSource(res.qrCodeBase64),
-              validUntil: validUntil(res.expiresAt),
-            })),
+            map((res): PixState => {
+              const expiresAt = expiryOf(res.expiresAt);
+              // Already over on arrival: said once, never asked for in a loop.
+              if (expiresAt !== null && expiresAt <= Date.now())
+                return { kind: 'error', message: PIX_EXPIRED, retryable: true };
+              return {
+                kind: 'ready',
+                payload: res.payload,
+                qrSrc: qrSource(res.qrCodeBase64),
+                validUntil: validUntil(res.expiresAt),
+                expiresAt,
+              };
+            }),
             catchError((err: unknown) =>
               of<PixState>({
                 kind: 'error',
@@ -133,16 +163,35 @@ export class DriverPix {
         this.state.set(state);
         if (state.kind === 'error' && state.retryable) this.startRetryWait();
         else this.stopRetryWait();
+        this.watchExpiry();
       });
 
+    // A timer sleeps with the tab: the clock is read again when the driver comes back.
+    const onVisible = (): void => void this.renewIfExpired();
+    this.document.addEventListener('visibilitychange', onVisible);
+
     inject(DestroyRef).onDestroy(() => {
+      this.document.removeEventListener('visibilitychange', onVisible);
+      if (this.expiryTimer) clearTimeout(this.expiryTimer);
       if (this.lockTimer) clearTimeout(this.lockTimer);
       this.stopRetryWait();
     });
   }
 
-  /** `null` clears it. Call it once per charge ID: asking again would blank a good code. */
-  ask(rentalId: string, charge: DriverCharge | null): void {
+  /**
+   * Keeps the code of the charge on the screen; `null` clears it. Call it from a constructor. The
+   * quiet refresh brings a NEW object for the same payment: that asks for nothing, so a good code is
+   * not blanked. A payment re-issued on the same id drops the old code and asks for the new one.
+   */
+  follow(rentalId: () => string, charge: () => DriverCharge | null): void {
+    const key = computed(() => paymentKey(rentalId(), charge()));
+    effect(() => {
+      key();
+      untracked(() => this.ask(rentalId(), charge()));
+    });
+  }
+
+  private ask(rentalId: string, charge: DriverCharge | null): void {
     this.asked = charge ? { rentalId, charge } : null;
     this.copyHint.set(null);
     this.request$.next(this.asked);
@@ -160,6 +209,7 @@ export class DriverPix {
 
   /** `true` = copied. Without a clipboard the code is left selected: never pretend it was copied. */
   async copy(): Promise<boolean> {
+    if (this.renewIfExpired()) return false;
     const payload = this.payload();
     if (!payload) return false;
     const clipboard = this.document.defaultView?.navigator?.clipboard;
@@ -181,6 +231,30 @@ export class DriverPix {
     this.linkLocked.set(true);
     this.externalNav.openExternal(url);
     this.lockTimer = setTimeout(() => this.linkLocked.set(false), DOUBLE_TAP_LOCK_MS);
+  }
+
+  /** `true` = the code had run out: it left the screen, and another is asked for if he is looking. */
+  private renewIfExpired(): boolean {
+    const state = this.state();
+    const over =
+      state.kind === 'expired' ||
+      (state.kind === 'ready' && state.expiresAt !== null && state.expiresAt <= Date.now());
+    if (!over) return false;
+    this.copyHint.set(null);
+    if (this.document.visibilityState === 'visible') this.request$.next(this.asked);
+    else this.state.set({ kind: 'expired' });
+    return true;
+  }
+
+  private watchExpiry(): void {
+    if (this.expiryTimer) clearTimeout(this.expiryTimer);
+    this.expiryTimer = null;
+    const state = this.state();
+    if (state.kind !== 'ready' || state.expiresAt === null) return;
+    const wait = Math.min(Math.max(0, state.expiresAt - Date.now()), LONGEST_TIMER_MS);
+    this.expiryTimer = setTimeout(() => {
+      if (!this.renewIfExpired()) this.watchExpiry();
+    }, wait);
   }
 
   private startRetryWait(): void {

@@ -2,11 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   inject,
   input,
   output,
-  untracked,
 } from '@angular/core';
 import { DetailDialog } from '../../../components/core/detail-dialog/detail-dialog';
 import { UiNext } from '../../../services/ui-next.service';
@@ -45,8 +43,6 @@ export class DriverPaySheet {
   private readonly next = inject(UiNext).on;
   private readonly today = inject(DRIVER_RENTAL_TODAY);
 
-  private readonly chargeId = computed(() => this.charge()?.id ?? null);
-
   protected readonly amount = computed(() => {
     const c = this.charge();
     return c ? money(c.amount) : '';
@@ -68,13 +64,7 @@ export class DriverPaySheet {
   protected readonly checkoutUrl = computed(() => this.charge()?.checkoutUrl ?? null);
 
   constructor() {
-    // Keyed on the charge ID, not the object: the detail refetches the charges quietly when
-    // the driver comes back to the tab, which hands in a NEW object for the same charge.
-    // Re-asking the Pix then would blank a good code (or swap it for a transient 503).
-    effect(() => {
-      this.chargeId();
-      untracked(() => this.pix.ask(this.rentalId(), this.charge()));
-    });
+    this.pix.follow(this.rentalId, this.charge);
   }
 
   protected close(): void {

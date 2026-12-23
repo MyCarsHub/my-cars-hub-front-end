@@ -123,6 +123,112 @@ describe.each(LOOKS)('DriverPaySheet, $look', ({ next }) => {
     expect(pixCall).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    ['link novo', { checkoutUrl: 'https://pay.example/i/novo' }],
+    ['valor novo', { amount: 70000 }],
+    ['vencimento novo', { dueDate: '2026-10-20' }],
+  ])('MESMO id reemitido (%s): o código antigo some na hora e o Pix é pedido de novo', (_, over) => {
+    const second = new Subject<DriverChargePix>();
+    let calls = 0;
+    build(() => (++calls === 1 ? ready() : second));
+    expect(flat(q('[data-pix-code]'))).toBe(PAYLOAD);
+
+    fixture.componentRef.setInput('charge', charge(over));
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(pixCall).toHaveBeenCalledTimes(2);
+    expect(q('[data-pix-code]')).toBeNull();
+    expect((q('[data-copy]') as HTMLButtonElement).disabled).toBe(true);
+
+    second.next({ payload: 'NOVO', qrCodeBase64: null, expiresAt: null });
+    fixture.detectChanges();
+    expect(flat(q('[data-pix-code]'))).toBe('NOVO');
+  });
+
+  describe('código vencido', () => {
+    const NOW = new Date('2026-10-10T12:00:00-03:00');
+    const expiring = (payload: string, expiresAt: string) => () =>
+      of({ payload, qrCodeBase64: null, expiresAt });
+    const inOneMinute = expiring(PAYLOAD, '2026-10-10T12:01:00-03:00');
+    const later = expiring('NOVO', '2026-10-10T13:00:00-03:00');
+    const tab = (state: DocumentVisibilityState) => {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+      document.dispatchEvent(new Event('visibilitychange'));
+      fixture.detectChanges();
+    };
+
+    it('na aba aberta: ao vencer, o código some e outro é pedido', () => {
+      vi.useFakeTimers({ now: NOW });
+      let calls = 0;
+      build(() => (++calls === 1 ? inOneMinute() : later()));
+
+      vi.advanceTimersByTime(59_000);
+      fixture.detectChanges();
+      expect(flat(q('[data-pix-code]'))).toBe(PAYLOAD);
+
+      vi.advanceTimersByTime(1_000);
+      fixture.detectChanges();
+      expect(pixCall).toHaveBeenCalledTimes(2);
+      expect(flat(q('[data-pix-code]'))).toBe('NOVO');
+    });
+
+    it('na aba escondida: o código some, e só na volta outro é pedido', () => {
+      vi.useFakeTimers({ now: NOW });
+      let calls = 0;
+      build(() => (++calls === 1 ? inOneMinute() : later()));
+
+      tab('hidden');
+      vi.advanceTimersByTime(60_000);
+      fixture.detectChanges();
+      expect(pixCall).toHaveBeenCalledTimes(1);
+      expect(q('[data-pix-code]')).toBeNull();
+
+      tab('visible');
+      expect(pixCall).toHaveBeenCalledTimes(2);
+      expect(flat(q('[data-pix-code]'))).toBe('NOVO');
+    });
+
+    it('volta com o relógio adiantado e o timer parado: pede outro, e o antigo não é copiado', async () => {
+      const writeText = vi.fn(() => Promise.resolve());
+      setClipboard({ writeText });
+      vi.useFakeTimers({ now: NOW });
+      const second = new Subject<DriverChargePix>();
+      let calls = 0;
+      build(() => (++calls === 1 ? inOneMinute() : second));
+
+      vi.setSystemTime(new Date('2026-10-10T18:00:00-03:00'));
+      q('[data-copy]')!.click();
+      await Promise.resolve();
+      fixture.detectChanges();
+
+      expect(writeText).not.toHaveBeenCalled();
+      expect(closed).toBe(0);
+      expect(pixCall).toHaveBeenCalledTimes(2);
+      expect(q('[data-pix-code]')).toBeNull();
+    });
+
+    it('volta à aba com o código ainda bom: não pede de novo', () => {
+      vi.useFakeTimers({ now: NOW });
+      build(later);
+      tab('hidden');
+      tab('visible');
+      expect(pixCall).toHaveBeenCalledTimes(1);
+    });
+
+    it('o servidor manda um código já vencido: avisa e não entra em laço', () => {
+      vi.useFakeTimers({ now: NOW });
+      build(expiring(PAYLOAD, '2026-10-10T11:00:00-03:00'));
+      vi.advanceTimersByTime(60_000);
+      fixture.detectChanges();
+
+      expect(pixCall).toHaveBeenCalledTimes(1);
+      expect(q('[data-pix-code]')).toBeNull();
+      expect(flat(q('[data-pix-error]'))).toContain('O código Pix desta cobrança venceu.');
+      expect(q('[data-open-checkout]')).not.toBeNull();
+    });
+  });
+
   it('enquanto o Pix não chega: esqueleto e "Copiar" desabilitado', () => {
     const pending = new Subject<DriverChargePix>();
     build(() => pending);
@@ -185,6 +291,7 @@ describe.each(LOOKS)('DriverPaySheet, $look', ({ next }) => {
 
   describe('QR e validade', () => {
     it('mostra o QR (PNG base64 sem prefixo) e "Válido até dd/mm, HH:mm"', () => {
+      vi.useFakeTimers({ now: new Date('2026-10-10T12:00:00-03:00') });
       build(() => of({ payload: PAYLOAD, qrCodeBase64: 'iVBORw0KGgo=', expiresAt: '2026-10-22T23:59:00-03:00' }));
 
       const img = q('[data-pix-qr]') as HTMLImageElement;

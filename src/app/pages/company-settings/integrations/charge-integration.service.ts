@@ -2,6 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, finalize, tap, throwError } from 'rxjs';
 import { environment as env } from '../../../../environments/environment';
+import { TenantResetRegistry } from '../../../services/tenant-reset.registry';
 import {
   ChargeIntegrationStatus,
   ConnectChargeIntegrationRequest,
@@ -27,6 +28,14 @@ export class ChargeIntegrationService {
   readonly loading = this._loading.asReadonly();
   readonly saving = this._saving.asReadonly();
   readonly error = this._error.asReadonly();
+
+  constructor() {
+    // Troca de empresa e fim de sessão: o estado da integração anterior não aparece na seguinte.
+    inject(TenantResetRegistry).register(() => {
+      this._status.set(null);
+      this._error.set(null);
+    });
+  }
 
   load(): Observable<ChargeIntegrationStatus> {
     this._loading.set(true);

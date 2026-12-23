@@ -1,12 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  inject,
-  input,
-  untracked,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
 import { Button } from '../../../components/core/button/button';
 import { DockStore } from '../../../components/core/dock/dock.store';
 import { Icon } from '../../../components/core/icon/icon';
@@ -112,15 +104,9 @@ export class DriverPayNow {
   protected readonly ink = computed(() => this.tone() === 'white');
   protected readonly sub = computed(() => withCommas(this.hero().sub));
   protected readonly payable = computed(() => (this.readOnly() ? null : this.hero().payCharge));
-  /** By id: the quiet refresh brings a new object for the same charge, and its code is still good. */
-  private readonly payableId = computed(() => this.payable()?.id ?? null);
 
   constructor() {
-    effect(() => {
-      this.payableId();
-      const rentalId = this.rentalId();
-      untracked(() => this.pix.ask(rentalId, this.payable()));
-    });
+    this.pix.follow(this.rentalId, this.payable);
     effect((onCleanup) => {
       if (!this.pix.payload()) return;
       onCleanup(

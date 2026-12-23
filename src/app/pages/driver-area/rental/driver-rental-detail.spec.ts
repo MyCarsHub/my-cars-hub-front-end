@@ -378,6 +378,36 @@ describe('DriverRentalDetail', () => {
     });
   });
 
+  describe('cobrança que mudou com o popup aberto', () => {
+    const openPopup = (after: DriverCharge[]) => {
+      let calls = 0;
+      build({ charges: () => of(++calls === 1 ? PROTOTYPE_CHARGES : after) });
+      q('[data-hero-pay]')!.click();
+      fixture.detectChanges();
+      fixture.detectChanges();
+      expect(q('[role="dialog"]')).not.toBeNull();
+      document.dispatchEvent(new Event('visibilitychange'));
+      fixture.detectChanges();
+      fixture.detectChanges();
+    };
+
+    it('paga: o popup fecha e nenhum Pix morto é pedido', async () => {
+      openPopup(PROTOTYPE_CHARGES.map((c) => (c.id === 'w9' ? weekly(9, '2026-10-06', true) : c)));
+      await vi.waitFor(() => expect(q('[role="dialog"]')).toBeNull());
+      expect(pixCall).toHaveBeenCalledTimes(1);
+    });
+
+    it('reemitida: pede o Pix do pagamento novo', () => {
+      openPopup(
+        PROTOTYPE_CHARGES.map((c) =>
+          c.id === 'w9' ? { ...c, checkoutUrl: 'https://pay.example/i/novo' } : c,
+        ),
+      );
+      expect(q('[role="dialog"]')).not.toBeNull();
+      expect(pixCall).toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe('o resto do detalhe', () => {
     it('"O que foi combinado" com os termos do aluguel', () => {
       build();
@@ -464,6 +494,33 @@ describe('DriverRentalDetail', () => {
       fixture.detectChanges();
       expect(chargesCall).toHaveBeenCalledTimes(2);
       expect(pixCall).toHaveBeenCalledTimes(1);
+    });
+
+    it('reemitida com o mesmo id: o código antigo sai da tela e da barra até o novo chegar', () => {
+      let calls = 0;
+      next({
+        charges: () =>
+          of(
+            ++calls === 1
+              ? PROTOTYPE_CHARGES
+              : PROTOTYPE_CHARGES.map((c) =>
+                  c.id === 'w9' ? { ...c, checkoutUrl: 'https://pay.example/i/novo' } : c,
+                ),
+          ),
+      });
+      const second = new Subject<unknown>();
+      pixCall.mockReturnValue(second);
+      document.dispatchEvent(new Event('visibilitychange'));
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      expect(pixCall).toHaveBeenCalledTimes(2);
+      expect(q('[data-pix-code]')).toBeNull();
+      expect(TestBed.inject(DockStore).offer()).toBeNull();
+
+      second.next({ payload: 'NOVO', qrCodeBase64: null, expiresAt: null });
+      fixture.detectChanges();
+      expect(flat(q('[data-pix-code]'))).toBe('NOVO');
     });
 
     it('próxima: rótulo do período, vírgulas e períodos pagos contados, sem caução', () => {

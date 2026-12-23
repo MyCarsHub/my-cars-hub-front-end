@@ -63,6 +63,7 @@ import {
   chargeTitle,
   collapsedRows,
   fullDate,
+  isPayable,
   plural,
   reservedBanner,
 } from './driver-rental-view';
@@ -346,6 +347,9 @@ export class DriverRentalDetail {
         this.charges.set(list);
         this.chargesLoaded.set(true);
         this.chargesError.set(null);
+        // Paid (or closed) with the popup open: there is no Pix left to show for it.
+        const paying = this.payingCharge();
+        if (paying && !isPayable(paying, this.today())) this.closePay();
       });
 
     this.docs$

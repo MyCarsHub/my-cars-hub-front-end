@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Subject, of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
+import { TenantResetRegistry } from '../../services/tenant-reset.registry';
 import { RentalService } from './rental.service';
 import { environment } from '../../../environments/environment';
 
@@ -473,5 +474,40 @@ describe('RentalService.readiness (trava no aluguel)', () => {
     const [url, options] = httpGet.mock.calls[0] as [string, { params: { toString(): string } }];
     expect(url).toBe(`${environment.apiUrl}/rentals/readiness`);
     expect(options.params.toString()).toBe('start=2026-12-10&driverId=drv-1&contractMode=MANUAL');
+  });
+});
+
+describe('RentalService: troca de conta ou de empresa na mesma aba', () => {
+  const PAGE = { content: [{ id: 'r-A', vehiclePlate: 'TST-0A10' }], page: 2, size: 50, total: 101 };
+
+  function setup(get: (url: string) => unknown) {
+    TestBed.configureTestingModule({
+      providers: [RentalService, { provide: HttpClient, useValue: { get: vi.fn(get) } }],
+    });
+    return { service: TestBed.inject(RentalService), registry: TestBed.inject(TenantResetRegistry) };
+  }
+
+  it('a lista e os documentos de quem saiu não ficam para quem entra', () => {
+    const { service, registry } = setup((url) => of(url.endsWith('/rentals') ? PAGE : []));
+    service.list().subscribe();
+    service.loadRentalState('r-A');
+    expect(service.items()).toHaveLength(1);
+    expect(service.rentalState('r-A')()).not.toBeNull();
+
+    registry.run();
+
+    expect(service.items()).toEqual([]);
+    expect([service.page(), service.size(), service.total()]).toEqual([0, 20, 0]);
+    expect(service.error()).toBeNull();
+    expect(service.rentalState('r-A')()).toBeNull();
+  });
+
+  it('a resposta que ainda estava em voo não escreve na sessão nova', () => {
+    const late = new Subject<unknown>();
+    const { service, registry } = setup(() => late);
+    service.list().subscribe();
+    registry.run();
+    late.next(PAGE);
+    expect(service.items()).toEqual([]);
   });
 });
