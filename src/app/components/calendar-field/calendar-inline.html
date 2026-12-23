@@ -34,7 +34,7 @@
   <table class="cf-grid" role="grid" [attr.aria-labelledby]="id + '-m'">
     <thead>
       <tr>
-        @for (w of weekdays; track $index) {
+        @for (w of weekdays(); track $index) {
           <th scope="col" [attr.abbr]="w.long"><span aria-hidden="true">{{ w.short }}</span></th>
         }
       </tr>
@@ -43,7 +43,7 @@
       @for (week of weeks(); track $index) {
         <tr>
           @for (c of week; track $index) {
-            @if (c) {
+            @if (c && !c.out) {
               <td
                 role="gridcell"
                 [class]="c.cls"
@@ -57,7 +57,7 @@
                 (keydown)="onDayKey($event, c.iso)"
               ><i>{{ c.day }}</i></td>
             } @else {
-              <td aria-hidden="true"></td>
+              <td aria-hidden="true" [class]="c?.cls ?? ''">@if (c) {<i>{{ c.day }}</i>}</td>
             }
           }
         </tr>
@@ -67,8 +67,15 @@
 </div>
 
 @if (blocked().length > 0 || marked().length > 0) {
-  <p class="ci-legend" aria-hidden="true">
-    @if (blocked().length > 0) { <span><i class="box">8</i>{{ blockedLabel() }}</span> }
-    @if (marked().length > 0) { <span><i class="dot"></i>{{ markedLabel() }}</span> }
-  </p>
+  @if (next()) {
+    <ul class="cf-lg" aria-hidden="true">
+      @if (blocked().length > 0) { <li><i></i>{{ blockedLabel() }}</li> }
+      @if (marked().length > 0) { <li><i class="mk"></i>{{ markedLabel() }}</li> }
+    </ul>
+  } @else {
+    <p class="ci-legend" aria-hidden="true">
+      @if (blocked().length > 0) { <span><i class="box">8</i>{{ blockedLabel() }}</span> }
+      @if (marked().length > 0) { <span><i class="dot"></i>{{ markedLabel() }}</span> }
+    </p>
+  }
 }

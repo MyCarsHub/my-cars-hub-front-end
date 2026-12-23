@@ -12,6 +12,47 @@
   </svg>
 </ng-template>
 
+<!-- Visual novo: cada arquivo é uma folha (toca e abre a folha com Abrir e Remover); o que falta é a
+     moldura tracejada. Vale para as duas variantes. -->
+<ng-template #tiles>
+  <ul class="grid grid-cols-2 gap-x-3 gap-y-5 md:grid-cols-3 2xl:grid-cols-4">
+    @for (slot of slots(); track slot.kind) {
+      @for (doc of slot.files; track doc.id) {
+        <li [attr.data-kind]="slot.kind" [attr.data-state]="slot.state" data-filled="true">
+          <app-attachment-tile
+            data-file-row
+            [state]="slot.state === 'gated' ? 'gated' : 'filled'"
+            [label]="slot.label"
+            [note]="doc.fileName"
+            [photo]="slot.icon === 'image'"
+            [ariaLabel]="fileRowAriaLabel(slot, doc)"
+            (pressed)="openFileSheet(slot, doc)"
+          />
+        </li>
+      }
+      @if (slot.uploadable && slot.files.length < maxPerKind()) {
+        <li [attr.data-kind]="slot.kind" [attr.data-state]="slot.state" data-filled="false">
+          <app-attachment-tile
+            [state]="slot.uploading ? 'sending' : failedKind() === slot.kind ? 'failed' : isMissing(slot) ? 'missing' : 'optional'"
+            [label]="slot.label"
+            [note]="slot.uploading ? 'Enviando…' : failedKind() === slot.kind ? 'Não foi. Toque para tentar de novo' : emptyNote(slot)"
+            [cancelable]="true"
+            [hint]="slot.hint"
+            [photo]="slot.icon === 'image'"
+            [ariaLabel]="slotAriaLabel(slot)"
+            [disabled]="uploading()"
+            (pressed)="openPicker(slot)"
+            (cancelled)="cancelUpload()"
+          />
+          @if (slot.uploading) {
+            <p class="sr-only" role="status">{{ uploadingText() }}</p>
+          }
+        </li>
+      }
+    }
+  </ul>
+</ng-template>
+
 @if (variant() === 'rows') {
   <!-- Linhas, como os grupos da página do veículo. O slot continua sendo a afordância;
        arquivo anexado abre uma folha com Abrir e Remover, porque a linha só tem espaço
@@ -26,6 +67,8 @@
         <div class="h-12 rounded-xl bg-placeholder-fill animate-pulse"></div>
         <div class="h-12 rounded-xl bg-placeholder-fill animate-pulse"></div>
       </div>
+    } @else if (next()) {
+      <div class="p-4"><ng-container *ngTemplateOutlet="tiles" /></div>
     } @else {
       <ul class="m-0 p-0 list-none">
         @for (slot of slots(); track slot.kind) {
@@ -92,42 +135,6 @@
       </ul>
     }
   </app-list-group>
-
-  @if (fileSheet(); as sheet) {
-    <app-bottom-sheet
-      [title]="sheet.label"
-      [subtitle]="sheet.doc.fileName"
-      (closed)="closeFileSheet()"
-    >
-      <dl appKvList flush>
-        <div><dt>Tamanho</dt><dd>{{ sizeText(sheet.doc) }}</dd></div>
-        <div><dt>Enviado em</dt><dd>{{ uploadedAtText(sheet.doc) }}</dd></div>
-      </dl>
-      <div sheetFooter class="grid gap-2">
-        <button
-          type="button"
-          [attr.aria-label]="openAriaLabel(sheet.doc)"
-          (click)="openDocument(sheet.doc)"
-          class="press w-full min-h-12 px-4 rounded-xl bg-primary-700 hover:bg-primary-800 text-white
-                 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2
-                 focus-visible:ring-primary-600 focus-visible:ring-offset-2"
-        >
-          Abrir
-        </button>
-        <button
-          type="button"
-          [attr.aria-label]="removeAriaLabel(sheet.doc)"
-          (click)="removeFromSheet(sheet.doc)"
-          class="press w-full min-h-12 px-4 rounded-xl border border-rose-300 dark:border-rose-500/40
-                 text-rose-700 dark:text-rose-300 text-sm font-medium cursor-pointer
-                 hover:bg-rose-50 dark:hover:bg-rose-500/10 focus-visible:outline-none
-                 focus-visible:ring-2 focus-visible:ring-rose-500"
-        >
-          Remover
-        </button>
-      </div>
-    </app-bottom-sheet>
-  }
 } @else {
   <app-page-card [title]="title()">
     <div class="p-4 sm:p-6 space-y-4">
@@ -141,53 +148,7 @@
            qualquer coisa. Conta só os tipos essenciais; entidade SEM tipo
            essencial (sinistro) não ganha um contador "0 de 0" sem sentido. -->
       @if (requiredTotal() > 0) {
-      <div
-        class="flex items-center gap-3 rounded-xl border p-3"
-        [class.border-success-100]="allRequiredFilled()" [class.dark:border-success-500/20]="allRequiredFilled()"
-        [class.bg-success-50]="allRequiredFilled()" [class.dark:bg-success-500/10]="allRequiredFilled()"
-        [class.border-primary-100]="!allRequiredFilled()" [class.dark:border-primary-500/20]="!allRequiredFilled()"
-        [class.bg-primary-50]="!allRequiredFilled()" [class.dark:bg-primary-500/10]="!allRequiredFilled()"
-        role="status"
-        aria-live="polite"
-      >
-        <span
-          class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-          [class.bg-success-700]="allRequiredFilled()"
-          [class.text-white]="allRequiredFilled()"
-          [class.bg-primary-100]="!allRequiredFilled()" [class.dark:bg-primary-500/15]="!allRequiredFilled()"
-          [class.text-primary-800]="!allRequiredFilled()" [class.dark:text-primary-400]="!allRequiredFilled()"
-          aria-hidden="true"
-        >
-          @if (allRequiredFilled()) {
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="3"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <polyline points="20 6 9 17 4 12" />
-            </svg>
-          } @else {
-            <span class="text-xs font-semibold tabular-nums">{{ requiredFilled() }}</span>
-          }
-        </span>
-        <p
-          class="text-sm font-medium"
-          [class.text-success-900]="allRequiredFilled()" [class.dark:text-emerald-300]="allRequiredFilled()"
-          [class.text-primary-900]="!allRequiredFilled()" [class.dark:text-primary-400]="!allRequiredFilled()"
-        >
-          @if (allRequiredFilled()) {
-            Todos os documentos essenciais foram anexados.
-          } @else {
-            {{ requiredFilled() }} de {{ requiredTotal() }} documentos essenciais anexados.
-          }
-        </p>
-      </div>
+        <app-required-progress [filled]="requiredFilled()" [total]="requiredTotal()" />
       }
 
       @if (loading()) {
@@ -196,6 +157,8 @@
           <div class="h-20 rounded-xl bg-placeholder-fill animate-pulse"></div>
           <div class="h-20 rounded-xl bg-placeholder-fill animate-pulse"></div>
         </div>
+      } @else if (next()) {
+        <ng-container *ngTemplateOutlet="tiles" />
       } @else {
         <!-- Um slot por TIPO. O slot é a afordância: o cabeçalho inteiro é o
              botão que abre o seletor daquele tipo — SÓ enquanto tem vaga
@@ -389,6 +352,42 @@
 
     </div>
   </app-page-card>
+}
+
+@if (fileSheet(); as sheet) {
+  <app-bottom-sheet
+    [title]="sheet.label"
+    [subtitle]="sheet.doc.fileName"
+    (closed)="closeFileSheet()"
+  >
+    <dl appKvList flush>
+      <div><dt>Tamanho</dt><dd>{{ sizeText(sheet.doc) }}</dd></div>
+      <div><dt>Enviado em</dt><dd>{{ uploadedAtText(sheet.doc) }}</dd></div>
+    </dl>
+    <div sheetFooter class="grid gap-2">
+      <button
+        type="button"
+        [attr.aria-label]="openAriaLabel(sheet.doc)"
+        (click)="openDocument(sheet.doc)"
+        class="press w-full min-h-12 px-4 rounded-xl bg-primary-700 hover:bg-primary-800 text-white
+               text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2
+               focus-visible:ring-primary-600 focus-visible:ring-offset-2"
+      >
+        Abrir
+      </button>
+      <button
+        type="button"
+        [attr.aria-label]="removeAriaLabel(sheet.doc)"
+        (click)="removeFromSheet(sheet.doc)"
+        class="press w-full min-h-12 px-4 rounded-xl border border-rose-300 dark:border-rose-500/40
+               text-rose-700 dark:text-rose-300 text-sm font-medium cursor-pointer
+               hover:bg-rose-50 dark:hover:bg-rose-500/10 focus-visible:outline-none
+               focus-visible:ring-2 focus-visible:ring-rose-500"
+      >
+        Remover
+      </button>
+    </div>
+  </app-bottom-sheet>
 }
 
 <input

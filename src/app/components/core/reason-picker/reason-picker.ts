@@ -29,15 +29,15 @@ let nextId = 0;
         @for (opt of options(); track opt.value) {
           <label
             class="press flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5
-                   transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-400"
+                   transition-colors next:rounded-field next:py-3 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-400"
             [class]="reason() === opt.value
-              ? 'border-primary-500 bg-primary-50 dark:bg-primary-500/10'
-              : 'border-edge hover:bg-canvas'"
+              ? 'border-primary-500 bg-primary-50 dark:bg-primary-500/10 next:border-transparent next:bg-fg/[0.07] next:dark:bg-fg/[0.07]'
+              : 'border-edge hover:bg-canvas next:border-edge-field next:hover:bg-fg/[0.04]'"
             [attr.data-testid]="'reason-' + opt.value"
           >
             <input
               type="radio"
-              class="mt-1 h-4 w-4 shrink-0 accent-primary-500"
+              class="mt-1 h-4 w-4 shrink-0 accent-primary-500 next:accent-emerald-700 next:dark:accent-emerald-500"
               [name]="name"
               [value]="opt.value"
               [checked]="reason() === opt.value"
@@ -46,7 +46,7 @@ let nextId = 0;
             <span class="min-w-0">
               <span class="block text-base text-fg">{{ opt.label }}</span>
               @if (opt.hint) {
-                <span class="block text-xs text-fg-subtle">{{ opt.hint }}</span>
+                <span class="block text-xs text-fg-subtle next:text-sm">{{ opt.hint }}</span>
               }
             </span>
           </label>
@@ -60,12 +60,12 @@ let nextId = 0;
           rows="2"
           maxlength="500"
           data-testid="reason-note"
-          class="rounded-xl border border-edge-field bg-surface px-3 py-2 text-base text-fg
+          class="rounded-field border border-edge-field bg-surface px-3 py-2 text-base text-fg
                  focus:outline-none focus:ring-2 focus:ring-primary-400"
           [value]="note()"
           (input)="note.set($any($event.target).value)"
         ></textarea>
-        <span class="flex justify-between gap-3 text-xs text-fg-subtle">
+        <span class="flex justify-between gap-3 text-xs text-fg-subtle next:text-sm">
           <span>{{ noteHint() }}</span>
           @if (noteCounter()) {
             <span class="tabular-nums" data-testid="reason-note-count">{{ note().length }}/500</span>

@@ -7,6 +7,9 @@ import {
   signal,
 } from '@angular/core';
 
+import { UiNext } from '../../services/ui-next.service';
+import { Icon } from '../core/icon/icon';
+
 let nextId = 0;
 
 /**
@@ -19,6 +22,7 @@ let nextId = 0;
 @Component({
   selector: 'app-info-tip',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Icon],
   host: {
     class: 'it',
     '(document:pointerdown)': 'onOutside($event)',
@@ -33,11 +37,15 @@ let nextId = 0;
       [attr.aria-controls]="controls() ?? id"
       (click)="open.set(!open())"
     >
+      @if (next()) {
+        <app-icon name="info" [size]="20" />
+      } @else {
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="12" cy="12" r="9"></circle>
         <path d="M12 11v5M12 8h.01"></path>
       </svg>
+      }
     </button>
     @if (!controls()) {
       <span class="it-bub" [id]="id" role="note" [hidden]="!open()">{{ text() }}<ng-content /></span>
@@ -50,6 +58,7 @@ let nextId = 0;
       border: 0; background: transparent; color: var(--color-fg-muted); cursor: pointer; border-radius: 22px;
     }
     .it-b[aria-expanded='true'] { color: var(--color-primary-600); }
+    :host-context(.ui-next) .it-b[aria-expanded='true'] { color: var(--color-brand-blue-strong); }
     .it-b:focus-visible { outline: 2px solid var(--color-primary-400); outline-offset: -6px; }
     .it-bub {
       position: absolute; top: calc(100% + 10px); left: -12px; z-index: 30; width: min(300px, calc(100vw - 48px));
@@ -76,6 +85,7 @@ export class InfoTip {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly id = `it-${++nextId}`;
+  protected readonly next = inject(UiNext).on;
   protected readonly open = signal(false);
   /** Aberto? (para o balão desenhado pelo chamador). */
   readonly expanded = this.open.asReadonly();

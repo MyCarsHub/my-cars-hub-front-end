@@ -11,6 +11,7 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl } from '@angular/forms';
 import { EMPTY, switchMap } from 'rxjs';
 import { resolveValidationMessage } from '../../services/validation-messages';
+import { InfoTip } from '../info-tip/info-tip';
 
 let nextFieldId = 0;
 
@@ -27,24 +28,35 @@ let nextFieldId = 0;
 @Component({
   selector: 'app-form-field',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [InfoTip],
   host: { class: 'block' },
   template: `
     @if (label()) {
-      <label class="block text-sm font-medium text-fg-soft mb-1.5" [attr.for]="fieldId()">
+      <label
+        class="block text-sm font-medium text-fg-soft mb-1.5"
+        [class]="tip() ? 'inline-block! align-top' : ''"
+        [attr.for]="fieldId()"
+      >
         {{ label() }}
         @if (required()) {
           <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span>
         }
       </label>
+      @if (tip(); as text) {
+        <app-info-tip #info class="ml-3 align-top!" [label]="'Explicar ' + label()" [controls]="tipId()" />
+        <p class="mb-2 text-sm text-brand-blue-strong" [id]="tipId()" [hidden]="!info.expanded()">
+          {{ text }}
+        </p>
+      }
     }
 
     <ng-content />
 
     @if (hint() && !errorMessage()) {
-      <p class="text-xs text-fg-faint mt-1" [id]="hintId()">{{ hint() }}</p>
+      <p class="text-xs text-fg-faint mt-1 next:text-sm next:text-fg-subtle" [id]="hintId()">{{ hint() }}</p>
     }
     @if (errorMessage(); as message) {
-      <p class="text-xs text-rose-600 dark:text-rose-300 mt-1" [id]="errorId()" role="alert">{{ message }}</p>
+      <p class="text-xs text-rose-600 dark:text-rose-300 mt-1 next:text-sm" [id]="errorId()" role="alert">{{ message }}</p>
     }
   `,
 })
@@ -59,6 +71,8 @@ export class FormField {
   readonly hint = input('');
   /** Renders the `*` marker and sets `aria-required` on the control. */
   readonly required = input(false);
+  /** Explicação do campo atrás de um "i" ao lado do rótulo; abre no fluxo, acima do campo. */
+  readonly tip = input('');
   /** Per-validator copy overrides, e.g. `{ pattern: 'Placa inválida.' }`. */
   readonly messages = input<Readonly<Record<string, string>>>({});
   /** `touched` (default) only shows after interaction; `always` shows immediately. */
@@ -87,6 +101,8 @@ export class FormField {
   readonly fieldId = computed(() => this.controlId() || this.autoId);
   readonly errorId = computed(() => `${this.fieldId()}-error`);
   readonly hintId = computed(() => `${this.fieldId()}-hint`);
+
+  protected readonly tipId = computed(() => `${this.fieldId()}-tip`);
 
   readonly errorMessage = computed<string | null>(() => {
     this.controlEvent();
@@ -120,6 +136,8 @@ export class FormField {
 @Directive({
   selector: '[appFieldControl]',
   host: {
+    // Visual novo: 48px, texto 16 e o raio do token em todo controle ligado a um campo.
+    class: 'next:min-h-12 next:rounded-field next:text-base',
     '[attr.id]': 'field.fieldId()',
     '[attr.aria-invalid]': 'field.invalid() ? "true" : null',
     '[attr.aria-describedby]': 'field.describedBy()',

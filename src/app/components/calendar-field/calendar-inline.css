@@ -1,6 +1,10 @@
 /* O calendário sempre aberto. A grade e o campo são os do `calendar-field.css`. */
 :host { display: flex; flex-direction: column; position: static; }
 
+/* Visual novo: só a grade alcança as bordas da folha; os campos ficam na margem dela. */
+:host(.next) { display: flex; position: static; margin-inline: 0; }
+:host(.next) .cf-cal { margin-inline: -8px; }
+
 .ci-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
 .ci-fields .cf-f { justify-content: flex-start; }
 

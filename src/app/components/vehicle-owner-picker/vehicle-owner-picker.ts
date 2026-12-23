@@ -12,14 +12,17 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormSubmittedEvent, ReactiveFormsModule, ValidatorFn } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
+import { startWith, switchMap } from 'rxjs';
 
 import { SERVER_ERROR_KEY, ServerFieldError } from '../../services/validation-messages';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnersService } from '../../services/owners.service';
+import { UiNext } from '../../services/ui-next.service';
+import { SearchSelect, SearchSelectOption } from '../search-select/search-select';
 import { Owner } from '../../types/owner.types';
 import { OwnerDocumentType } from '../../types/vehicle.types';
 import { applyMaskedDocumentInput, maskDocument, normalizeDocument } from '../../utils/document-mask';
@@ -44,7 +47,7 @@ const DOCUMENT_OPTIONS: readonly SegmentedToggleOption<OwnerDocumentType>[] = ([
 @Component({
   selector: 'app-vehicle-owner-picker',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, SegmentedToggle],
+  imports: [ReactiveFormsModule, SearchSelect, SegmentedToggle],
   templateUrl: './vehicle-owner-picker.html',
 })
 export class VehicleOwnerPicker implements OnInit {
@@ -98,6 +101,30 @@ export class VehicleOwnerPicker implements OnInit {
   protected readonly quickName = new FormControl('', { nonNullable: true });
   protected readonly quickDocument = new FormControl('', { nonNullable: true });
   protected readonly quickConsent = new FormControl(false, { nonNullable: true });
+
+  protected readonly next = inject(UiNext).on;
+  /** O valor do `FormControl` como sinal: ele não é um. */
+  protected readonly ownerId = toSignal(
+    toObservable(this.control).pipe(switchMap((c) => c.valueChanges.pipe(startWith(c.value)))),
+    { initialValue: '' },
+  );
+  /** Visual novo: as mesmas opções do `<select>`, com o documento na segunda linha (a busca o acha). */
+  protected readonly options = computed<readonly SearchSelectOption[]>(() => {
+    const owners = this.owners().map((o) => ({
+      id: o.id,
+      title: o.fullName,
+      // Com os dois documentos, qual deles o carro usa é dito logo abaixo do campo.
+      subtitle: o.cpfMasked && o.cnpjMasked ? 'CPF e CNPJ' : documentLabel(o) || undefined,
+    }));
+    return this.legacyMasked()
+      ? [{ id: '', title: 'Manter o documento já informado' }, ...owners]
+      : owners;
+  });
+
+  protected choose(id: string): void {
+    this.control().setValue(id);
+    this.control().markAsDirty();
+  }
 
   /** Proprietário digitado e não cadastrado: segura o salvar do carro, que o perderia calado. */
   private readonly draftValidator: ValidatorFn = () => (this.hasDraft() ? { ownerDraft: true } : null);
