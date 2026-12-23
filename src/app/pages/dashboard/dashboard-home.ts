@@ -385,13 +385,14 @@ export class DashboardHome {
     /** No summary yet and no failure: every board card shows a placeholder in its own slot. */
     protected readonly pending = computed(() => !this.summary() && !this.error());
 
-    /** What the blocks of the chosen period draw; in the new look, never another period's numbers. */
-    protected readonly numbers = computed(() => (this.next() ? this.period.current() : this.summary()));
-    protected readonly periodFailed = computed(() => !this.numbers() && !!this.error());
-    protected readonly periodPending = computed(() => !this.numbers() && !this.error());
-    /** New look: the costs card says the failure too, unless the server is known not to send it. */
+    /** What the blocks of the chosen period draw. Today's look keeps the old numbers only while it loads. */
+    protected readonly numbers = computed(() => (this.next() ? this.period.current() : this.period.settled()));
+    /** Today's look stays failed while it tries again: no skeleton and no old number in between. */
+    protected readonly periodFailed = computed(() => !this.numbers() && (!!this.error() || (!this.next() && !!this.summary())));
+    protected readonly periodPending = computed(() => !this.numbers() && !this.periodFailed());
+    /** The costs card says the failure too, where the server sends it (first load: new look only). */
     protected readonly costsShown = computed(() =>
-        this.next() && this.periodFailed() ? !this.summary() || !!this.overview() : !!this.numbers()?.overview,
+        this.periodFailed() ? (this.summary() ? !!this.overview() : this.next()) : !!this.numbers()?.overview,
     );
 
     /** The cash curve is its own request: its slot is held until it answers (or fails). */
@@ -570,7 +571,7 @@ export class DashboardHome {
     protected reload(): void {
         const r = this.currentRange();
         if (r) this.period.load(r);
-        if (this.next()) this.calendar.retry();
+        this.calendar.retry();
     }
 
     protected onDaySelect(iso: string): void {

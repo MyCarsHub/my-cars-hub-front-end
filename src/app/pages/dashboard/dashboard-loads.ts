@@ -21,6 +21,8 @@ export interface PeriodSummary {
     readonly summary: Signal<DashboardSummaryDto | null>;
     /** The answer of the period asked for; null while it loads and when it failed. */
     readonly current: Signal<DashboardSummaryDto | null>;
+    /** The last answer, kept while another period loads; null from a failure until the next answer. */
+    readonly settled: Signal<DashboardSummaryDto | null>;
     readonly loading: Signal<boolean>;
     readonly error: Signal<string | null>;
     load(range: DateRange): void;
@@ -34,11 +36,13 @@ export function injectPeriodSummary(): PeriodSummary {
     /** The period asked for, and the one `summary` belongs to. */
     const asked = signal<string | null>(null);
     const answered = signal<string | null>(null);
+    const failedSince = signal(false);
     const loading = signal(false);
     const error = signal<string | null>(null);
     return {
         summary,
         current: computed(() => (answered() === asked() ? summary() : null)),
+        settled: computed(() => (failedSince() ? null : summary())),
         loading,
         error,
         load(range) {
@@ -50,11 +54,13 @@ export function injectPeriodSummary(): PeriodSummary {
                 next: (res) => {
                     summary.set(res);
                     answered.set(key);
+                    failedSince.set(false);
                     loading.set(false);
                 },
                 error: (err) => {
                     const message = (err as HttpErrorResponse | null)?.error?.message;
                     error.set(message ?? 'Não foi possível carregar o dashboard. Tente novamente.');
+                    failedSince.set(true);
                     loading.set(false);
                 },
             });

@@ -244,7 +244,12 @@ describe('Dashboard: foto, ofensores e margem no visual novo', () => {
 /** November answered well with everything the board draws. */
 function november(): DashboardSummaryDto {
   return {
-    ...answer(100_000, { byDriver: [{ id: 'd1', label: 'Carla', revenueCents: 100 }], saleRevenueCents: 7_700 }),
+    ...answer(100_000, {
+      byDriver: [{ id: 'd1', label: 'Carla', revenueCents: 100 }],
+      saleRevenueCents: 7_700,
+      overdueChargesCents: 55_500,
+      overdueRateBp: 940,
+    }),
     distributions: { rentalsByStatus: [{ status: 'ACTIVE', count: 9 }], vehiclesByStatus: [{ status: 'RENTED', count: 9 }] },
     overview: {
       monthlyResult: [{ month: '2025-11', revenueCents: 100_000, costCents: 0, profitCents: 100_000, costBreakdown: {} }],
@@ -261,13 +266,15 @@ function novemberThen(next: boolean) {
   page.period('2025-11-01', '2025-11-30');
   page.last('2025-11-01').reply.next(november());
   page.settle();
-  const kpis = () => text(page.host.querySelector('[data-kpi-grid]'));
-  const cards = () => PERIOD_CARDS.flatMap((s) => Array.from(page.host.querySelectorAll(s))).map(text);
+  const kpi = (name: string) => text(page.host.querySelector(`[data-${name}]`));
+  /** The four numbers of the period; Ocupação and Em atraso are about now. */
+  const kpis = () => ['billed-card', 'received-card', 'expenses-kpi', 'result-kpi'].map(kpi).join(' ');
+  const cards =() => PERIOD_CARDS.flatMap((s) => Array.from(page.host.querySelectorAll(s))).map(text);
   const retry = () => {
     page.host.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
     page.settle();
   };
-  return { ...page, cards, kpis, retry };
+  return { ...page, cards, kpi, kpis, retry };
 }
 
 describe('Dashboard no visual novo: o número é sempre do período escolhido', () => {
@@ -337,13 +344,88 @@ describe('Dashboard no visual novo: o número é sempre do período escolhido', 
     expect(page.kpis()).toMatch(/1\.000/);
   });
 
-  it('visual de hoje: segue como estava, com os números anteriores e o aviso', () => {
+  it('primeira carga falhou: os seis números mostram travessão', () => {
+    const page = open(true);
+    for (const a of page.asked) a.reply.error(new Error('500'));
+    page.settle();
+    expect(text(page.host.querySelector('[data-kpi-grid]')).match(/—/g)).toHaveLength(6);
+  });
+});
+
+describe.each([
+  { look: 'visual novo', next: true },
+  { look: 'visual de hoje', next: false },
+])('Dashboard: Ocupação e Em atraso são de agora, não do período ($look)', ({ next }) => {
+  it('ficam com o último valor bom ao trocar de período e quando ele falha; o % do período sai', () => {
+    const page = novemberThen(next);
+    const stay = () => {
+      expect(page.kpi('occupancy-card')).toContain('50%');
+      expect(page.kpi('overdue-kpi')).toMatch(/555/);
+    };
+    expect(page.kpi('overdue-kpi')).toContain('9,4% do faturado');
+    page.period('2025-12-01', '2025-12-31');
+    stay();
+    page.last('2025-12-01').reply.error(new Error('500'));
+    page.settle();
+    stay();
+    expect(page.kpi('overdue-kpi')).not.toContain('do faturado');
+  });
+});
+
+describe('Dashboard no visual de hoje: período que falhou', () => {
+  function failedDecember() {
     const page = novemberThen(false);
     page.period('2025-12-01', '2025-12-31');
     page.last('2025-12-01').reply.error(new Error('500'));
     page.settle();
+    return page;
+  }
+
+  it('carregando segue como sempre: números na tela, sem esqueleto', () => {
+    const page = novemberThen(false);
+    page.period('2025-12-01', '2025-12-31');
     expect(page.kpis()).toMatch(/1\.000/);
-    expect(page.host.querySelector('[role="alert"]')).not.toBeNull();
+    expect(page.kpi('overdue-kpi')).toContain('9,4% do faturado');
+    expect(page.host.querySelector('.animate-pulse')).toBeNull();
+  });
+
+  it('falhou: travessão nos números, e custos, rankings e ofensores dizem a falha', () => {
+    const page = failedDecember();
+    expect(page.kpis()).not.toMatch(/\d/);
+    expect(page.kpis().match(/—/g)).toHaveLength(4);
+    expect(page.cards()).toHaveLength(4);
+    for (const card of page.cards()) expect(card).toContain('Não foi possível carregar.');
+    expect(page.host.querySelector('[data-sale-revenue-card]')).toBeNull();
+    expect(text(page.host.querySelector('[data-distributions]'))).toContain('Alugados');
+    expect(page.host.querySelector('app-monthly-result-chart')).not.toBeNull();
+  });
+
+  it('tentando de novo: o número antigo não volta, nem esqueleto; a resposta entra', () => {
+    const page = failedDecember();
+    page.retry();
+    expect(page.kpis()).not.toMatch(/\d/);
+    expect(page.host.querySelector('.animate-pulse')).toBeNull();
+    page.last('2025-12-01').reply.next(answer(200_000));
+    page.settle();
+    expect(page.kpis()).toMatch(/2\.000/);
+  });
+
+  it('primeira carga falhou: travessão, nunca vazio, e nenhum cartão novo', () => {
+    const page = open(false);
+    for (const a of page.asked) a.reply.error(new Error('500'));
+    page.settle();
+    expect(text(page.host.querySelector('[data-kpi-grid]')).match(/—/g)).toHaveLength(6);
+    expect(page.host.querySelector('[data-money-section]')).toBeNull();
+  });
+
+  it('o "Tentar novamente" da página pede também o mês do calendário que falhou', () => {
+    const page = failedDecember();
+    page.month('2025-03');
+    page.last('2025-03-01').reply.error(new Error('500'));
+    page.settle();
+    const before = page.asked.length;
+    page.retry();
+    expect(page.asked.slice(before).map((a) => a.from).sort()).toEqual(['2025-03-01', '2025-12-01']);
   });
 });
 

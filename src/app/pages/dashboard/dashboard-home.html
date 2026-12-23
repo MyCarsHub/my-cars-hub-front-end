@@ -58,7 +58,7 @@
     @if (next()) {
         <ng-container [ngTemplateOutlet]="period" />
     }
-    <app-dashboard-kpis [summary]="numbers()" [loading]="loading()" [range]="currentRange()" />
+    <app-dashboard-kpis [summary]="numbers()" [now]="summary()" [loading]="loading() && periodPending()" [failed]="periodFailed()" [range]="currentRange()" />
 
     <!-- Selos (canvas "Checklist: onde fica", 08/12, opção A): nada acima dos números; o nível
          (com o "Próximo passo" enquanto o checklist não termina) e a faixa de selos vêm logo
@@ -290,7 +290,7 @@
             />
         }
         <div class="dash-enter min-w-0" [class]="board().offenders" style="--stagger-i: 5">
-            <app-offenders-card [top]="numbers()?.topOffenders ?? null" [loading]="loading() && !numbers()" [failed]="periodFailed()" />
+            <app-offenders-card [top]="numbers()?.topOffenders ?? null" [loading]="loading() && periodPending()" [failed]="periodFailed()" />
         </div>
     </section>
 
