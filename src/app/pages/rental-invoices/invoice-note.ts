@@ -367,9 +367,9 @@ export class InvoiceNote {
     this.apiErrors.claim(err);
     const { status, code, fieldErrors, message } = parseApiError(err);
     if (code && STALE.has(code)) {
-      this.notify.warning('Outra pessoa mudou esta cobrança agora. A lista foi atualizada.');
       this.stale.emit();
       this.go('note');
+      this.failure.set('Outra pessoa mudou esta cobrança agora. A lista foi atualizada.');
       return;
     }
     if (status === 404) {

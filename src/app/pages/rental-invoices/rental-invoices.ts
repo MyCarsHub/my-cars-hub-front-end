@@ -101,7 +101,7 @@ interface OpenNote {
 }
 
 /** Abaixo disto a lista ao lado da nota não teria largura para as colunas. */
-const BESIDE = '(min-width: 84rem)';
+const BESIDE = '(min-width: 90rem)';
 /** Com a tabela na tela e sem largura para a coluna do carro. */
 const NARROW_TABLE = '(min-width: 64rem) and (max-width: 79.99rem)';
 const UNDO_TOAST_MS = 8000;

@@ -105,6 +105,7 @@
 <ng-template #body>
   @switch (step()) {
     @case ('note') {
+      <ng-container [ngTemplateOutlet]="notSaved" />
       @if (current(); as item) {
         @if (item.status === 'ISSUED') {
           <app-invoice-green-card

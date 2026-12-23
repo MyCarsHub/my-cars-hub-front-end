@@ -465,7 +465,7 @@ describe('Notas do aluguel', () => {
     });
 
     it('no computador a nota fica ao lado da lista, e a marcada não volta sozinha para os dados', () => {
-      stubMedia('min-width: 84rem', 'min-width: 80rem', 'min-width: 64rem');
+      stubMedia('min-width: 90rem', 'min-width: 80rem', 'min-width: 64rem');
       toMark();
       expect(host.querySelector('app-bottom-sheet')).toBeNull();
       expect(host.querySelector('[data-row][aria-current="true"]')?.textContent).toContain('Carlos');
@@ -523,9 +523,8 @@ describe('Notas do aluguel', () => {
         { status: 409, statusText: 'Conflict' },
       );
       fixture.detectChanges();
-      expect(TestBed.inject(NotificationService).notifications()[0].message).toContain(
-        'Outra pessoa mudou',
-      );
+      expect(id('invoice-failure')?.textContent).toContain('Outra pessoa mudou');
+      expect(TestBed.inject(NotificationService).notifications()).toHaveLength(0);
       expect(id('invoice-number')).toBeNull();
       list().flush(month({ items: [{ ...CARLOS, status: 'ISSUED', mark: mark('20') }] }));
       fixture.detectChanges();
