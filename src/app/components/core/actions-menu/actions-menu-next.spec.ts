@@ -187,6 +187,11 @@ describe('ActionsMenu no visual novo', () => {
     expect(document.activeElement).toBe(trigger());
   });
 
+  it('os três pontos são cheios, sem furo no meio', () => {
+    start(DESKTOP);
+    expect(trigger().querySelector('svg')!.getAttribute('fill')).toBe('currentColor');
+  });
+
   it('o menu da página é um botão redondo cheio, com os pontos claros; o de uma linha não', () => {
     start(DESKTOP);
     expect(trigger().className).toContain('text-fg-subtle');

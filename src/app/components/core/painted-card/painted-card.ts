@@ -7,17 +7,20 @@ import {
   input,
 } from '@angular/core';
 
-export type PaintedTone = 'orange' | 'green' | 'blue' | 'white';
+/** `dark` é o neutro: o cartão que não afirma nem "em dia" nem "atenção". */
+export type PaintedTone = 'orange' | 'green' | 'blue' | 'white' | 'dark';
 
 const FILL: Record<PaintedTone, string> = {
+  dark: 'bg-black dark:bg-surface',
   orange: 'bg-primary-500',
   green: 'bg-emerald-700',
   blue: 'bg-brand-blue',
   white: 'bg-white',
 };
 
-/** Tinta sobre cada cor: branca no laranja e no verde, preta no azul oficial e no branco. */
+/** Tinta sobre cada cor: branca no laranja, no verde e no escuro, preta no azul oficial e no branco. */
 const INK: Record<PaintedTone, string> = {
+  dark: 'text-white',
   orange: 'text-white',
   green: 'text-white',
   blue: 'text-on-brand-blue',
@@ -50,6 +53,7 @@ export class PaintedCard {
 
 /** Arco e trilho do anel por cor do cartão. No branco o arco é o verde de destaque. */
 const ARC: Record<PaintedTone, readonly [arc: string, track: string]> = {
+  dark: ['var(--color-white)', 'rgb(255 255 255 / 0.25)'],
   orange: ['var(--color-white)', 'rgb(255 255 255 / 0.25)'],
   green: ['var(--color-white)', 'rgb(255 255 255 / 0.25)'],
   blue: ['var(--color-black)', 'rgb(0 0 0 / 0.15)'],
@@ -154,9 +158,10 @@ export class PaintedStats {
   );
 }
 
-/** No visual novo é preto com texto e ícone brancos em toda cor de cartão, no claro e no escuro. */
+/** No visual novo é preto com texto e ícone brancos em toda cor, no claro e no escuro (menos no cartão escuro, onde sumiria). */
 const ACTION_NEXT = 'next:bg-black next:text-white next:dark:text-white ';
 const ACTION: Record<PaintedTone, string> = {
+  dark: 'bg-surface-strong text-fg focus-visible:ring-white focus-visible:ring-offset-black',
   orange:
     ACTION_NEXT +
     'bg-surface text-primary-700 dark:text-primary-400 focus-visible:ring-surface focus-visible:ring-offset-primary-500',

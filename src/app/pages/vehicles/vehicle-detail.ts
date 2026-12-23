@@ -28,7 +28,7 @@ import { VehicleHeroCard } from './components/vehicle-hero-card/vehicle-hero-car
 import { VehicleMainActionBar } from './components/vehicle-main-action/vehicle-main-action';
 import { VehicleAttention } from './components/vehicle-attention/vehicle-attention';
 import { VehicleSections } from './components/vehicle-sections/vehicle-sections';
-import { SummaryRead } from './components/vehicle-sections/vehicle-sections-next';
+import { SummaryRead } from './components/vehicle-sections/vehicle-sections.model';
 import {
   SellVehicleDialog,
   SellVehicleFormValue,
@@ -262,7 +262,10 @@ export class VehicleDetail implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         this.apiErrors.claim(err);
-        this.summaryRead.set(isNoAccess(err) ? 'denied' : 'failed');
+        const denied = isNoAccess(err);
+        // Perdeu o acesso com a página aberta: os números já lidos também saem.
+        if (denied) this.summary.set(null);
+        this.summaryRead.set(denied ? 'denied' : 'failed');
       },
     });
   }
@@ -283,6 +286,8 @@ export class VehicleDetail implements OnInit {
       error: (err: HttpErrorResponse) => {
         if (isNoAccess(err)) {
           this.apiErrors.claim(err);
+          this.pendencias.set([]);
+          this.pendenciasLoaded.set(false);
           this.pendenciasDenied.set(true);
           return;
         }

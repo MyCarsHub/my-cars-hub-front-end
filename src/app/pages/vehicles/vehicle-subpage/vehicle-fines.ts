@@ -11,13 +11,14 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
-import { EMPTY, Subject, catchError, forkJoin, map, switchMap } from 'rxjs';
+import { EMPTY, Subject, catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { ListChevron, ListRow } from '../../../components/core/list-group/list-group';
 import { MonthGroup } from '../../../components/core/month-group/month-group';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import { FilterChipGroup } from '../../../components/filter-chip-group/filter-chip-group';
 import { KpiCard } from '../../../components/kpi-card/kpi-card';
+import { isNoAccess } from '../../../services/api-error';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { FinesService } from '../../../services/fines.service';
 import { VehiclesService } from '../../../services/vehicles.service';
@@ -67,34 +68,42 @@ export const VEHICLE_FINES_PAGE = 100;
       (searched)="reload()"
     />
 
-    <div class="grid grid-cols-2 gap-2" data-fines-money>
-      <div
-        app-kpi-card
-        data-kpi="open"
-        label="Em aberto"
-        placeholder="skeleton"
-        [value]="openAmount()"
-        [detail]="openDetail()"
-      ></div>
-      <div
-        app-kpi-card
-        data-kpi="paid"
-        label="Pagas"
-        placeholder="skeleton"
-        [value]="paidValue()"
-        detail="multas pagas"
-      ></div>
-    </div>
+    @if (!denied()) {
+      <div class="grid gap-2" [class.grid-cols-2]="!openDenied()" data-fines-money>
+        @if (!openDenied()) {
+          <div
+            app-kpi-card
+            data-kpi="open"
+            label="Em aberto"
+            placeholder="skeleton"
+            [value]="openAmount()"
+            [detail]="openDetail()"
+          ></div>
+        }
+        <div
+          app-kpi-card
+          data-kpi="paid"
+          label="Pagas"
+          placeholder="skeleton"
+          [value]="paidValue()"
+          detail="multas pagas"
+        ></div>
+      </div>
 
-    <app-filter-chip-group
-      ariaLabel="Filtrar multas"
-      [scrollable]="true"
-      [options]="options()"
-      [value]="filter()"
-      (selectionChange)="select($event)"
-    />
+      <app-filter-chip-group
+        ariaLabel="Filtrar multas"
+        [scrollable]="true"
+        [options]="options()"
+        [value]="filter()"
+        (selectionChange)="select($event)"
+      />
+    }
 
-    @if (error(); as message) {
+    @if (denied()) {
+      <p class="py-10 text-center text-base text-fg-muted" data-fines-denied>
+        Seu acesso não mostra as multas.
+      </p>
+    } @else if (error(); as message) {
       <app-alert-banner variant="error" data-fines-error>
         {{ message }}
         <button
@@ -165,6 +174,10 @@ export class VehicleFines implements OnInit {
   private readonly counts = signal<VehicleFinesCounts | null>(null);
   private readonly open = signal<GerenciaFinesChunk | null>(null);
   protected readonly error = signal<string | null>(null);
+  /** A pessoa da equipe não vê multas: uma frase, sem falha nem "Tentar novamente". */
+  protected readonly denied = signal(false);
+  /** Vê multas, mas não o resumo do carro, de onde sai o valor em aberto: só esse cartão some. */
+  protected readonly openDenied = signal(false);
   private readonly driverNames = signal<ReadonlyMap<string, string>>(new Map());
   private driversRequested = false;
   /** Cada pedido novo cancela o anterior: resposta velha nunca chega por último. */
@@ -207,6 +220,11 @@ export class VehicleFines implements OnInit {
             })
             .pipe(
               catchError((err: HttpErrorResponse) => {
+                if (isNoAccess(err)) {
+                  this.apiErrors.claim(err);
+                  this.denied.set(true);
+                  return EMPTY;
+                }
                 this.error.set(
                   this.apiErrors.messageFor(err, 'Não foi possível carregar as multas.'),
                 );
@@ -235,7 +253,13 @@ export class VehicleFines implements OnInit {
                   .pipe(map((page) => [f, page.total] as const)),
               ),
             ),
-            summary: this.vehicles.getGerenciaSummary(vehicleId),
+            summary: this.vehicles.getGerenciaSummary(vehicleId).pipe(
+              catchError((err: unknown) => {
+                if (!isNoAccess(err)) return throwError(() => err);
+                this.apiErrors.claim(err);
+                return of(null);
+              }),
+            ),
           }).pipe(
             // Sem os números os cartões ficam no esqueleto; a lista segue.
             catchError((err: HttpErrorResponse) => {
@@ -248,7 +272,8 @@ export class VehicleFines implements OnInit {
       )
       .subscribe(({ counts, summary }) => {
         this.counts.set(Object.fromEntries(counts) as VehicleFinesCounts);
-        this.open.set(summary.fines);
+        this.open.set(summary?.fines ?? null);
+        this.openDenied.set(summary === null);
       });
   }
 
@@ -267,6 +292,7 @@ export class VehicleFines implements OnInit {
   /** Também depois de uma busca que trouxe resultado: lista, contagens e o "em aberto". */
   protected reload(): void {
     this.error.set(null);
+    this.denied.set(false);
     this.loadList();
     this.numberReads.next(this.vehicleId());
   }

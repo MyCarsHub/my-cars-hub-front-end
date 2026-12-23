@@ -85,6 +85,17 @@ describe.each([
     expect(row.getAttribute('href')).toBe('/multas/t-a');
   });
 
+  if (on)
+    it('o valor nunca encosta na etiqueta: sem espaço para os dois, ele desce, à direita', () => {
+      const { rows } = render((h) => h.items.set([pendencia('a')]));
+      const value = rows()[0].querySelector('.v')!;
+      for (const c of ['flex-wrap', 'gap-x-2'])
+        expect(value.parentElement!.classList, c).toContain(c);
+      expect(value.classList).toContain('ml-auto');
+      // A coluna do texto não fica menor que a etiqueta, que não quebra.
+      expect(value.parentElement!.querySelector('.t')!.classList).toContain('min-w-min!');
+    });
+
   it('sem valor, mostra a data; vencer depois (LATER) e sem data não pedem atenção', () => {
     const { rows } = render((h) =>
       h.items.set([

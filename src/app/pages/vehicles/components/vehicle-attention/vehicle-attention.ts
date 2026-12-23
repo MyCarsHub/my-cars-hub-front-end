@@ -126,18 +126,21 @@ function rowValue(p: VehiclePendencia): string | null {
           @for (row of rows(); track row.id) {
             <a appListRow data-attention-row [routerLink]="row.route">
               <app-icon class="w-8 flex-none justify-center text-fg" [name]="row.glyph" />
-              <span class="t">
-                <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <b>{{ row.title }}</b>
-                  <app-status-chip size="sm" [tone]="row.tone">{{
-                    row.chip.label
-                  }}</app-status-chip>
+              <!-- O texto não fica menor que a etiqueta: faltando espaço, o valor desce, à direita. -->
+              <span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span class="t min-w-min!">
+                  <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <b>{{ row.title }}</b>
+                    <app-status-chip size="sm" [tone]="row.tone">{{
+                      row.chip.label
+                    }}</app-status-chip>
+                  </span>
+                  <small>{{ row.reason }}</small>
                 </span>
-                <small>{{ row.reason }}</small>
+                @if (row.amount) {
+                  <span class="v ml-auto text-fg!">{{ row.amount }}</span>
+                }
               </span>
-              @if (row.amount) {
-                <span class="v text-fg!">{{ row.amount }}</span>
-              }
               <app-list-chevron />
             </a>
           } @empty {

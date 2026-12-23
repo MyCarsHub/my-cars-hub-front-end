@@ -10,6 +10,7 @@ import { UiNext } from '../../../../services/ui-next.service';
 import { VehicleHero } from '../../vehicle-page.model';
 import { VehicleIcon } from '../vehicle-icon/vehicle-icon';
 import { vehicleMainAction } from '../vehicle-main-action/vehicle-main-action';
+import { withCommas } from '../vehicle-sections/vehicle-sections-next';
 
 /** O que está acontecendo com o carro agora; no computador, com a ação principal. */
 @Component({
@@ -28,8 +29,8 @@ import { vehicleMainAction } from '../vehicle-main-action/vehicle-main-action';
               data-hero-driver
               class="text-2xl next:lg:text-3xl font-semibold tracking-tight leading-tight [overflow-wrap:anywhere]"
             >{{ h.driver }}</span>
-            @if (h.line) {
-              <span data-hero-line class="text-xs text-white/85 leading-snug next:text-base next:text-white">{{ h.line }}</span>
+            @if (line(); as text) {
+              <span data-hero-line class="text-xs text-white/85 leading-snug next:text-base next:text-white">{{ text }}</span>
             }
           </div>
           <app-painted-ring
@@ -85,6 +86,10 @@ export class VehicleRentalHero {
   readonly sold = input(false);
 
   protected readonly action = computed(() => vehicleMainAction(this.hero(), this.sold()));
+
+  protected readonly line = computed(() =>
+    this.next() ? withCommas(this.hero().line) : this.hero().line,
+  );
 
   /** No visual novo o nome do dado começa com maiúscula: "Início", "Por semana". */
   protected readonly stats = computed(() => {

@@ -12,11 +12,11 @@ import { SERVER_ERROR_KEY, ServerFieldError } from './validation-messages';
  *
  * The backend never sends `error` or `exception`.
  *
- * `code` is the one exception to shape 3 and vem só das recusas escritas dentro
- * do `JwtAuthFilter` (impersonação: `IMPERSONATION_READ_ONLY`,
- * `IMPERSONATION_INVALID_TOKEN`, …), que não passam pelo
- * `GlobalExceptionHandler`. Ausente em todo o resto — trate sempre como
- * opcional.
+ * `code` is the one exception to shape 3 and vem das recusas escritas dentro dos
+ * filtros (`JwtAuthFilter`, impersonação: `IMPERSONATION_READ_ONLY`,
+ * `IMPERSONATION_INVALID_TOKEN`, …; `StaffScopeFilter`: `STAFF_NO_ACCESS`), que
+ * não passam pelo `GlobalExceptionHandler`. Ausente em quase todo o resto — trate
+ * sempre como opcional.
  */
 export interface ApiErrorBody {
   message?: string;
@@ -29,7 +29,7 @@ export interface ParsedApiError {
   status: number;
   /** Backend `message`, or `null` when absent / not a JSON body. */
   message: string | null;
-  /** Backend `code`, or `null` — presente apenas nas recusas do `JwtAuthFilter`. */
+  /** Backend `code`, or `null` — presente nas recusas dos filtros (ver `ApiErrorBody`). */
   code: string | null;
   /** Never null — empty object when the backend omitted the key. */
   fieldErrors: Readonly<Record<string, string>>;
@@ -123,14 +123,20 @@ export function parseApiError(error: unknown): ParsedApiError {
   };
 }
 
+/** O `code` do `StaffScopeFilter`: a permissão da pessoa não cobre a rota. */
+const STAFF_NO_ACCESS = 'STAFF_SCOPE_FORBIDDEN';
+
 /**
- * 403 numa LEITURA: a pessoa da equipe não tem esse acesso, e tentar de novo não muda nada. A tela
- * trata como parte que não é dela (texto neutro, sem aviso vermelho, sem "Tentar novamente", sem
- * zero inventado), nunca como falha. A requisição precisa de `OWNED_HTTP_ERRORS`, senão o
+ * LEITURA recusada porque a pessoa da equipe não tem esse acesso: tentar de novo não muda nada. A
+ * tela trata como parte que não é dela (texto neutro, sem aviso vermelho, sem "Tentar novamente",
+ * sem zero inventado), nunca como falha. A requisição precisa de `OWNED_HTTP_ERRORS`, senão o
  * interceptor ainda avisa "Acesso negado".
+ *
+ * Só com o código da equipe: um 403 sem ele (vínculo revogado, rota de suporte, proxy) é falha.
  */
 export function isNoAccess(error: unknown): boolean {
-  return error instanceof HttpErrorResponse && error.status === 403;
+  const { status, code } = parseApiError(error);
+  return status === 403 && code === STAFF_NO_ACCESS;
 }
 
 /**

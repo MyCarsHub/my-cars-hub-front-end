@@ -2,7 +2,13 @@ import type { IconName } from '../../../../components/core/icon/icon-set';
 import type { StatusChipTone } from '../../../../components/core/status-chip/status-chip';
 import { formatSaleDate } from '../../vehicle-sale-copy';
 import { pendenciaKm } from '../../vehicle-page.model';
-import type { FichaRow, SectionRow, SectionsInput, VehicleSection } from './vehicle-sections.model';
+import type {
+  FichaRow,
+  SectionRow,
+  SectionsInput,
+  SummaryRead,
+  VehicleSection,
+} from './vehicle-sections.model';
 
 /** Uma linha de seção com o ícone do desenho novo. */
 export interface NextSectionRow extends SectionRow {
@@ -14,8 +20,12 @@ export interface NextSection {
   readonly rows: readonly NextSectionRow[];
 }
 
-/** O desenho separa os dados com vírgula, nunca com ponto no meio. */
-export const withCommas = (text: string): string => text.replaceAll(' · ', ', ');
+/**
+ * O desenho separa os dados com vírgula, nunca com ponto no meio, e o "R$" não se separa do número.
+ * Só no visual novo: no de hoje a linha estreita conta com essa quebra para não cobrir a etiqueta.
+ */
+export const withCommas = (text: string): string =>
+  text.replaceAll(' · ', ', ').replaceAll('R$ ', 'R$\u00a0');
 
 /** Atrasado é vermelho no visual novo; o laranja fica para a ação principal. */
 export const nextTone = (tone: StatusChipTone): StatusChipTone =>
@@ -46,15 +56,6 @@ const GLYPH: Readonly<Record<string, IconName>> = {
 
 const UNREAD = { failed: 'Não foi possível ler agora', loading: 'Carregando' } as const;
 
-/** As linhas cujo texto de hoje, sem resumo, afirmaria o que a pessoa não pode ver. */
-const NO_ACCESS: Readonly<Record<string, string>> = {
-  revenue: 'Cobranças pagas',
-  'next-maintenance': 'Agenda de manutenção do carro',
-};
-
-/** Como terminou a leitura do resumo. `denied`: a pessoa não tem acesso a ele, e isso não é falha. */
-export type SummaryRead = 'ready' | 'loading' | 'failed' | 'denied';
-
 export interface NextSectionsInput extends SectionsInput {
   readonly summaryRead: SummaryRead;
   readonly rentalRead: 'ready' | 'loading' | 'failed';
@@ -78,9 +79,10 @@ function nextRow(r: SectionRow, input: NextSectionsInput): NextSectionRow {
   };
   if (!input.summary && FROM_SUMMARY.includes(r.key)) {
     // Sem acesso, a linha diz o que há atrás dela, como as que não dependem do resumo.
+    const known = r.key === 'revenue' ? 'Cobranças pagas' : row.sub;
     const sub =
       input.summaryRead === 'denied'
-        ? (NO_ACCESS[r.key] ?? row.sub)
+        ? known
         : UNREAD[input.summaryRead === 'failed' ? 'failed' : 'loading'];
     return { ...row, sub, value: null, chip: null };
   }
@@ -140,7 +142,6 @@ export function nextFicha(rows: readonly FichaRow[], editLink: readonly string[]
   return rows.map((r): FichaRow => {
     const missing = r.value === '—' && (r.name === 'Chassi' || r.name === 'RENAVAM');
     if (missing && editLink) return { ...r, value: 'Informar', link: editLink };
-    // Coluna estreita quebra entre a data e o valor, nunca entre o "R$" e o número.
-    return { ...r, value: withCommas(r.value).replace('R$ ', 'R$\u00a0') };
+    return { ...r, value: withCommas(r.value) };
   });
 }

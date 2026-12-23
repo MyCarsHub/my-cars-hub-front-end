@@ -7,6 +7,7 @@ import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorService } from '../../services/api-error.service';
+import { staffNoAccess } from '../../services/api-error.testing';
 import { NotesService } from '../../services/notes.service';
 import { NotificationService } from '../../services/notification.service';
 import { UiNext } from '../../services/ui-next.service';
@@ -113,6 +114,7 @@ describe.each([
       askUndoSale(): void;
       confirmDelete(): void;
       confirmUndoSale(): void;
+      refreshGerencia(id: string): void;
     };
 
   async function setup(options: Options = {}): Promise<void> {
@@ -261,10 +263,17 @@ describe.each([
 
   describe('membro da equipe sem Cobranças nem Gastos', () => {
     const denied = {
-      summary: () => failure(403),
-      pendenciasRead: () => failure(403),
+      // O servidor tira do JSON o que a pessoa não vê: os campos faltam, não vêm nulos.
+      getOne: (id: string) => {
+        const { ipvaAmount, ipvaDueDate, ipvaStatus, ...seen } = { ...VEHICLE, id };
+        void [ipvaAmount, ipvaDueDate, ipvaStatus];
+        return of(seen as unknown as Vehicle);
+      },
+      summary: staffNoAccess,
+      pendenciasRead: staffNoAccess,
       rental: { id: 'r-1' },
     };
+    const rowText = (key: string) => text(host().querySelector(`[data-row="${key}"]`));
 
     it('403 é falta de acesso: sem aviso de falha, sem tentar de novo e sem inventar vazio', async () => {
       await setup(denied);
@@ -291,6 +300,57 @@ describe.each([
       expect(text()).not.toContain('NaN');
     });
 
+    it('403 sem o código da equipe continua falha, com o aviso e o tentar de novo', async () => {
+      await setup({ summary: () => failure(403), pendenciasRead: () => failure(403) });
+      expect(host().querySelector('[data-attention-denied]')).toBeNull();
+      expect(text()).toContain('Tentar novamente');
+      expect(host().querySelector('[data-summary-failed]') !== null).toBe(on);
+    });
+
+    it('IPVA e próxima manutenção dizem o que há na linha, nunca que falta ou que não há', async () => {
+      await setup(denied);
+      expect(rowText('ipva')).toContain('Valor e vencimento por ano');
+      expect(rowText('next-maintenance')).toContain('Agenda de manutenção do carro');
+      await setup();
+      expect(rowText('ipva')).toContain('Sem valor informado');
+      expect(rowText('next-maintenance')).toContain('Nenhuma agendada');
+    });
+
+    it('perdeu o acesso com a página aberta: o que já tinha sido lido sai da tela', async () => {
+      await setup({ pendencias: [FINE] });
+      expect(rowText('fines')).toContain('1 em aberto');
+      api['getGerenciaSummary'].mockImplementation(staffNoAccess);
+      api['getPendencias'].mockImplementation(staffNoAccess);
+      page().refreshGerencia('veh-1');
+      await settle();
+      expect(rowText('fines')).toContain('Todas as multas do carro');
+      expect(text()).not.toContain('Excesso de velocidade');
+      expect(host().querySelector('[data-attention-all]')).toBeNull();
+    });
+
+    it('sem ver as cobranças, o cartão do aluguel é neutro: laranja diria que há problema', async () => {
+      const tone = () =>
+        host().querySelector('app-painted-card[data-rental-hero]')?.getAttribute('data-tone');
+      await setup(denied);
+      expect(tone()).toBe('dark');
+      await setup({ rental: { id: 'r-1', periodRate: 65_000, charges: [] } });
+      expect(tone()).toBe('orange');
+    });
+
+    // No visual de hoje fica como está: sem a quebra, o valor do IPVA cobriria a etiqueta em 1024.
+    it('só no visual novo o "R$" não se separa do número quando a frase quebra', async () => {
+      const charge = { id: 'c', kind: 'RENT', status: 'PAST_DUE', dueDate: '2026-12-06' };
+      const charges = [{ ...charge, amount: 62_000 }];
+      await setup({
+        getOne: (id) => of({ ...VEHICLE, id, ipvaAmount: 210_000 }),
+        rental: { id: 'r-1', periodRate: 62_000, charges },
+      });
+      const line = host().querySelector('[data-hero-line]')!.textContent;
+      expect(line).toContain(on ? 'R$\u00a0620,00' : 'R$ 620,00');
+      const ipva = host().querySelector('[data-row="ipva"]')!.textContent;
+      expect(ipva).toContain(on ? 'R$\u00a02.100,00' : 'R$ 2.100,00');
+    });
+
     it('com o acesso, o valor e as cobranças continuam lá', async () => {
       await setup({ rental: { id: 'r-1', periodRate: 65_000, charges: [] } });
       const hero = host().querySelector('[data-rental-hero]')!;
@@ -303,7 +363,7 @@ describe.each([
 
   describe('o que só o visual novo tem', () => {
     it('sem acesso ao resumo, as linhas dele dizem o que são, sem número nem falha', async () => {
-      await setup({ summary: () => failure(403) });
+      await setup({ summary: staffNoAccess });
       const row = (key: string) => text(host().querySelector(`[data-row="${key}"]`));
       expect(row('fines')).toContain('Todas as multas do carro');
       expect(row('next-maintenance')).toContain('Agenda de manutenção do carro');

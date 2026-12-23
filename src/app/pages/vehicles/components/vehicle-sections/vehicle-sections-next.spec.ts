@@ -49,7 +49,7 @@ describe('nextColumns', () => {
 
   it('separa com vírgula, e a situação segue em minúscula', () => {
     expect(find('rental').sub).toBe('Nenhum, em manutenção');
-    expect(find('fines').sub).toBe('1 em aberto, R$ 130,16');
+    expect(find('fines').sub).toBe('1 em aberto, R$\u00a0130,16');
     expect(find('owner').sub).toBe('O carro é da minha empresa');
   });
 
