@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, Provider, signal } from '@angular/core';
+import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -134,6 +135,17 @@ describe('AppShell: topo do celular no visual novo', () => {
     fixture.detectChanges();
   }
 
+  async function openMenu(host: HTMLElement, button: string): Promise<HTMLElement> {
+    host.querySelector<HTMLButtonElement>(button)!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('app-menu-sheet')).not.toBeNull();
+    });
+    await settle();
+    expect(host.querySelector('aside.app-sidebar')).toBeNull();
+    return host.querySelector<HTMLElement>('app-menu-sheet')!;
+  }
+
   const HAMBURGER = 'button[aria-label="Abrir menu"]';
 
   it.each([
@@ -182,16 +194,37 @@ describe('AppShell: topo do celular no visual novo', () => {
   });
 
   it.each(['/alugueis/novo', '/veiculos/v-1/editar', '/configuracoes/contratos', '/vistorias/i-1/captura'])(
-    '%s não tem a barra de baixo: a conta no topo abre o menu',
+    '%s não tem a barra de baixo: voltar antes do título, e a conta abre o menu',
     async (url) => {
       const host = await render('OWNER', url);
       expect(host.querySelector('app-dock, app-dock-detail')).toBeNull();
-      host.querySelector<HTMLButtonElement>('[data-page-account]')!.click();
-      await settle();
-      expect(TestBed.inject(LayoutStore).isMobileOpen()).toBe(true);
-      expect(host.querySelector('[data-account-logout], [data-account-kebab]')).not.toBeNull();
+      expect(host.querySelector('app-page-top [data-page-back]')?.getAttribute('aria-label')).toBe('Voltar');
+      const menu = await openMenu(host, '[data-page-account]');
+      expect(menu.querySelector('[data-menu-logout]')).not.toBeNull();
+      expect(menu.querySelector('[data-menu-account]')).not.toBeNull();
     },
   );
+
+  it('o voltar vai para a tela de onde a pessoa veio', async () => {
+    const host = await render('OWNER', '/relatorios');
+    const router = TestBed.inject(Router);
+    router.setUpLocationChangeListener();
+    await router.navigateByUrl('/gastos/novo');
+    await settle();
+    host.querySelector<HTMLButtonElement>('[data-page-back]')!.click();
+    await vi.waitFor(() => expect(router.url).toBe('/relatorios'));
+  });
+
+  it.each([
+    ['/veiculos/v-1/editar', '/veiculos/v-1'],
+    ['/configuracoes/contratos', '/configuracoes'],
+    ['/gastos/novo?veiculo=1', '/gastos'],
+  ])('num link direto, o voltar de %s leva a %s', async (url, up) => {
+    const host = await render('OWNER', url);
+    vi.spyOn(TestBed.inject(Location), 'getState').mockReturnValue({ navigationId: 1 });
+    host.querySelector<HTMLButtonElement>('[data-page-back]')!.click();
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(up));
+  });
 
   it('trocar de página não desliga o contador do sino', async () => {
     await render('OWNER', '/veiculos');
@@ -208,16 +241,9 @@ describe('AppShell: topo do celular no visual novo', () => {
       items.flatMap((i) => [i.route, ...(i.children ?? []).map((c) => c.route)]).filter((r): r is string => !!r);
 
     async function openFrom(host: HTMLElement, button: string): Promise<Set<string>> {
-      host.querySelector<HTMLButtonElement>(button)!.click();
-      await settle();
-      const drawer = host.querySelector<HTMLElement>('aside.app-sidebar')!;
-      drawer
-        .querySelectorAll<HTMLButtonElement>('[data-nav-group] > button[aria-expanded="false"]')
-        .forEach((group) => group.click());
-      drawer.querySelector<HTMLButtonElement>('[data-account-kebab]')?.click();
-      await settle();
+      const menu = await openMenu(host, button);
       return new Set(
-        Array.from(drawer.querySelectorAll('a[href]')).map((a) => a.getAttribute('href')!.split('?')[0]),
+        Array.from(menu.querySelectorAll('a[href]')).map((a) => a.getAttribute('href')!.split('?')[0]),
       );
     }
 
@@ -231,7 +257,7 @@ describe('AppShell: topo do celular no visual novo', () => {
       const wanted = routesOf(visibleNavItems(NAV_ITEMS, { role, platformAdmin: false }));
       expect(wanted.length).toBeGreaterThan(15);
       expect(wanted.filter((r) => !seen.has(r))).toEqual([]);
-      expect(host.querySelector('[data-account-logout]')).not.toBeNull();
+      expect(host.querySelector('[data-menu-logout]')).not.toBeNull();
     });
 
     it.each([['[data-dock-menu]'], ['[data-page-account]']])('DRIVER por %s', async (button) => {
@@ -241,15 +267,13 @@ describe('AppShell: topo do celular no visual novo', () => {
       const wanted = routesOf(visibleNavItems(items, { role: 'DRIVER', platformAdmin: false }));
       expect(wanted.length).toBeGreaterThan(8);
       expect(wanted.filter((r) => !seen.has(r))).toEqual([]);
-      expect(host.querySelector('[data-account-logout]')).not.toBeNull();
+      expect(host.querySelector('[data-menu-logout]')).not.toBeNull();
     });
 
     it('quem é dono de uma e motorista de outra troca de empresa pelo menu', async () => {
       const host = await render('OWNER', '/veiculos', { companies: COMPANIES });
-      await openFrom(host, '[data-dock-menu]');
-      TestBed.inject(LayoutStore).toggleTenant();
-      await settle();
-      expect(host.querySelector('aside.app-sidebar')!.textContent).toContain('Segunda Frota');
+      const menu = await openMenu(host, '[data-page-account]');
+      expect(menu.querySelector('[data-menu-account]')!.textContent).toContain('Segunda Frota');
     });
 
     it('administração', async () => {

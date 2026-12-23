@@ -21,7 +21,7 @@ import { UiNext } from '../../../services/ui-next.service';
 import { focusableIn, trapTab } from '../overlay/focus-trap';
 import { LiveSheet } from './live-sheet';
 import { TOP_RANK, stayAbove } from './top-layer';
-import { SHEET_NEXT, SHEET_TODAY, SheetLook, SheetShape, SheetSize } from './sheet-look';
+import { SHEET_EDGE, SHEET_NEXT, SHEET_TODAY, SheetShape, SheetSize } from './sheet-look';
 import { SheetStack } from './sheet-stack.service';
 import {
   BOTTOM_SHEET_LEAVE_MS,
@@ -62,14 +62,14 @@ let nextId = 0;
   template: `
     <div
       #layer
-      [class]="look.layer"
+      [class]="look().layer"
       [class.leaving]="leaving() && !next"
       [class.is-bare]="bare()"
       [attr.popover]="next ? 'manual' : null"
       data-testid="bottom-sheet"
     >
-      <div #veil [class]="look.veil" (click)="requestClose()" aria-hidden="true"></div>
-      <div [class]="look.stage">
+      <div #veil [class]="look().veil" (click)="requestClose()" aria-hidden="true"></div>
+      <div [class]="look().stage">
         <section
           #panel
           [attr.role]="dialogRole()"
@@ -85,22 +85,22 @@ let nextId = 0;
             @if (!labelledBy()) {
               <h2 [id]="titleId" class="sr-only">{{ title() }}</h2>
             }
-            <div #body [class]="look.bareBody" (scroll)="measure()"><ng-content select="[sheetBare]" /></div>
+            <div #body [class]="look().bareBody" (scroll)="measure()"><ng-content select="[sheetBare]" /></div>
           } @else {
-          <header [class]="look.header" [attr.data-sheet-handle]="next ? '' : null">
-            <div [class]="look.grabber" aria-hidden="true"></div>
+          <header [class]="look().header" [attr.data-sheet-handle]="next ? '' : null">
+            <div [class]="look().grabber" aria-hidden="true"></div>
             <div class="flex items-start justify-between gap-3">
               <ng-content select="[sheetLead]" />
               <div class="min-w-0" [class.grow]="next">
-                <h2 [id]="titleId" [class]="look.title" [class.sr-only]="hideTitle()">{{ title() }}</h2>
+                <h2 [id]="titleId" [class]="look().title" [class.sr-only]="hideTitle()">{{ title() }}</h2>
                 @if (subtitle()) {
-                  <p [id]="next ? titleId + '-text' : null" [class]="look.subtitle">{{ subtitle() }}</p>
+                  <p [id]="next ? titleId + '-text' : null" [class]="look().subtitle">{{ subtitle() }}</p>
                 }
               </div>
               @if (closable()) {
                 <button
                   type="button"
-                  [class]="look.close"
+                  [class]="look().close"
                   aria-label="Fechar"
                   data-testid="bottom-sheet-close"
                   (click)="requestClose()"
@@ -114,7 +114,7 @@ let nextId = 0;
           </header>
           <div
             #body
-            [class]="look.body"
+            [class]="look().body"
             [class.quiet]="quietScroll()"
             [style.mask-image]="fade() ? 'linear-gradient(to bottom, #000 calc(100% - 32px), transparent)' : null"
             [style.-webkit-mask-image]="fade() ? 'linear-gradient(to bottom, #000 calc(100% - 32px), transparent)' : null"
@@ -122,7 +122,7 @@ let nextId = 0;
           >
             <ng-content />
           </div>
-          <footer [class]="look.footer">
+          <footer [class]="look().footer">
             <ng-content select="[sheetFooter]" />
           </footer>
           }
@@ -169,9 +169,11 @@ export class BottomSheet implements OnInit, OnDestroy {
   readonly comesBack = input(false, { transform: booleanAttribute });
   /** O bloqueio de acesso: nada que abra depois fica por cima dele, só o aviso. Só no visual novo. */
   readonly pinned = input(false, { transform: booleanAttribute });
+  /** Encostada nas bordas de baixo, larga e quase da altura da tela (o Menu). Só no visual novo. */
+  readonly edge = input(false, { transform: booleanAttribute });
   protected readonly bare = computed(() => this.variant() === 'bare');
   protected readonly panelClass = computed(() => {
-    const { panel, bare, framed, width } = this.look;
+    const { panel, bare, framed, width } = this.look();
     return this.bare() ? `${panel} ${bare}` : `${panel} ${framed} ${width[this.size()]}`;
   });
   readonly closed = output<void>();
@@ -190,9 +192,10 @@ export class BottomSheet implements OnInit, OnDestroy {
   private readonly stack = inject(SheetStack);
   /** Vale para a vida toda desta folha: a chave não troca o visual de um popup aberto. */
   protected readonly next = untracked(inject(UiNext).on);
-  protected get look(): SheetLook {
-    return this.next ? SHEET_NEXT[this.shape()] : SHEET_TODAY;
-  }
+  protected readonly look = computed(() => {
+    if (!this.next) return SHEET_TODAY;
+    return this.edge() ? SHEET_EDGE : SHEET_NEXT[this.shape()];
+  });
   private opener: HTMLElement | null = null;
   private leaveTimer: ReturnType<typeof setTimeout> | null = null;
   private observer: ResizeObserver | null = null;

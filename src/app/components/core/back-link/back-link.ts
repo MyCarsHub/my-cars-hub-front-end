@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { UiNext } from '../../../services/ui-next.service';
@@ -59,8 +59,8 @@ export type BackLinkPlacement = 'top' | 'bottom' | 'none';
   templateUrl: './back-link.html',
   host: {
     class: 'block',
-    // No detalhe do celular (visual novo) o voltar mora na barra de baixo.
-    '[style.display]': "dock.head() === 'detail' ? 'none' : null",
+    // No celular (visual novo) o voltar mora na barra de baixo ou, sem ela, antes do título.
+    '[style.display]': "moved() ? 'none' : null",
     '[class.mb-2]': "placement() === 'top'",
     '[class.next:mb-4]': "placement() === 'top'",
     '[class.mt-6]': "placement() === 'bottom'",
@@ -77,4 +77,9 @@ export class BackLink {
   readonly label = input.required<string>();
 
   readonly placement = input<BackLinkPlacement>('bottom');
+
+  protected readonly moved = computed(
+    () =>
+      this.dock.head() === 'detail' || (this.dock.head() === 'form' && this.placement() === 'top'),
+  );
 }

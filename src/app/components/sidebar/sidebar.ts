@@ -31,6 +31,7 @@ import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { NewsUnreadBadgeStore } from '../../services/news-unread-badge.store';
 import { ClickOutsideDirective } from '../../utils/directives/click-outside.directive';
 import { AuthService } from '../../services/auth.service';
+import { UiNext } from '../../services/ui-next.service';
 import {
   COMPANY_ACHIEVEMENTS_FEATURE,
   featuresSessionVersion,
@@ -152,6 +153,12 @@ export class Sidebar {
   private readonly router = inject(Router);
   private readonly newsBadge = inject(NewsUnreadBadgeStore);
 
+  private readonly uiNext = inject(UiNext).on;
+  /** A gaveta do celular. No visual novo o menu é a folha de `core/dock/menu-sheet`. */
+  protected readonly drawerOpen = computed(
+    () => !this.uiNext() && this.layout.isMobile() && this.layout.isMobileOpen(),
+  );
+
   private readonly currentUrl = toSignal(
     this.router.events.pipe(
       filter((e) => e instanceof NavigationEnd),
@@ -247,7 +254,7 @@ export class Sidebar {
     let wasOpen = false;
     let opener: HTMLElement | null = null;
     effect(() => {
-      const open = this.modalDrawer() && this.layout.isMobile() && this.layout.isMobileOpen();
+      const open = this.modalDrawer() && this.drawerOpen();
       if (open && !wasOpen) {
         // Guarda quem tinha o foco ao abrir (o ☰ que o usuário tocou), sem saber que ele é o
         // ☰: o Sidebar não depende do marcador de nenhuma barra de topo.
@@ -366,7 +373,7 @@ export class Sidebar {
       this.closeAccountMenu(true);
       return;
     }
-    if (this.modalDrawer() && this.layout.isMobile() && this.layout.isMobileOpen()) {
+    if (this.modalDrawer() && this.drawerOpen()) {
       this.layout.closeMobile();
     }
   }

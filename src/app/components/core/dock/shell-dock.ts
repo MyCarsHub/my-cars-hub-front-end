@@ -1,3 +1,4 @@
+import { NgComponentOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -6,6 +7,10 @@ import {
   computed,
   effect,
   inject,
+  input,
+  signal,
+  untracked,
+  type Type,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
@@ -22,6 +27,7 @@ import { LayoutStore } from '../layouts/layout.store';
 import { Dock, DockAction, dockPlaces } from './dock';
 import { DockDetail } from './dock-detail';
 import { DOCK_SPACE, DockStore, PhoneHead } from './dock.store';
+import type { MenuArea } from './menu-plan';
 
 /**
  * Telas com o próprio rodapé de ação: criar, editar, a captura da vistoria, os passos de cadastro e
@@ -32,6 +38,11 @@ const OWN_FOOTER =
 
 export function hasOwnFooter(url: string): boolean {
   return OWN_FOOTER.test(url.split(/[?#]/, 1)[0]);
+}
+
+/** A página acima de uma tela sem a barra: "/veiculos/1/editar" → "/veiculos/1". */
+function pageAbove(url: string): string | null {
+  return hasOwnFooter(url) ? url.split(/[?#]/, 1)[0].replace(/\/[^/]+$/, '') || '/' : null;
 }
 
 /** O que se cria na página aberta: só na lista dela, nunca no detalhe de um registro. */
@@ -63,7 +74,10 @@ export function parentPage(items: readonly NavItem[], url: string): NavItem | nu
 
 /**
  * A barra de baixo dentro da casca do app: escolhe o menu (empresa ou administração), diz onde a
- * pessoa está e abre a gaveta com o menu inteiro. Só no visual novo e abaixo de `lg`.
+ * pessoa está e abre a folha com o menu inteiro. Só no visual novo e abaixo de `lg`.
+ *
+ * A folha também é dela, e não depende da barra: quem abre o menu numa tela com rodapé próprio (o ☰,
+ * "Trocar de empresa") chega à mesma folha. Vem num pedaço próprio do build, pedido com a barra.
  *
  * No detalhe de um registro ela vira voltar, agir e 3 pontos (`app-dock-detail`): a página oferece os
  * três no `DockStore`, e sem oferta o voltar leva à página do menu que contém o endereço.
@@ -75,7 +89,7 @@ export function parentPage(items: readonly NavItem[], url: string): NavItem | nu
 @Component({
   selector: 'app-shell-dock',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Dock, DockDetail],
+  imports: [Dock, DockDetail, NgComponentOutlet],
   host: { class: 'contents' },
   template: `
     @if (shown() && detail()) {
@@ -100,9 +114,15 @@ export function parentPage(items: readonly NavItem[], url: string): NavItem | nu
         (actionClick)="store.offer()?.run()"
       />
     }
+    @if (menuOpen()) {
+      <ng-container *ngComponentOutlet="sheet(); inputs: sheetInputs()" />
+    }
   `,
 })
 export class ShellDock {
+  /** "Teste · N dias" do bloco da empresa. */
+  readonly trialLabel = input<string | null>(null);
+
   protected readonly layout = inject(LayoutStore);
   protected readonly store = inject(DockStore);
   private readonly ui = inject(UiNext);
@@ -166,14 +186,37 @@ export class ShellDock {
     return offer ? { label: offer.label() } : createFor(this.items(), this.url());
   });
 
+  protected readonly menuOpen = computed(
+    () => this.ui.on() && this.layout.isMobile() && this.layout.isMobileOpen(),
+  );
+  protected readonly sheet = signal<Type<unknown> | null>(null);
+  protected readonly sheetInputs = computed(() => {
+    const area: MenuArea = isAdminAreaUrl(this.url())
+      ? 'admin'
+      : this.company.role() === 'DRIVER'
+        ? 'driver'
+        : 'company';
+    return {
+      area,
+      items: area === 'admin' ? this.admin() : this.company.pages(),
+      url: this.url(),
+      trialLabel: this.trialLabel(),
+    };
+  });
+
   constructor() {
+    effect(() => {
+      if ((this.shown() || this.menuOpen()) && !untracked(this.sheet)) this.loadSheet();
+    });
     effect(() => this.publish(this.shown()));
     effect(() => this.store.create.set(this.shown() ? (this.action()?.route ?? null) : null));
     effect(() => this.store.head.set(this.head()));
+    effect(() => this.store.up.set(pageAbove(this.url())));
     inject(DestroyRef).onDestroy(() => {
       this.publish(false);
       this.store.create.set(null);
       this.store.head.set(null);
+      this.store.up.set(null);
     });
   }
 
@@ -181,6 +224,14 @@ export class ShellDock {
     const own = this.store.back();
     if (own) own.run();
     else void this.router.navigateByUrl(this.parent()?.route ?? '/');
+  }
+
+  private loadSheet(): void {
+    import('./menu-sheet').then(
+      (m) => this.sheet.set(m.MenuSheet),
+      // Sem rede: o botão não fica preso em "aberto", e o próximo toque pede de novo.
+      () => this.layout.closeMobile(),
+    );
   }
 
   private publish(shown: boolean): void {
