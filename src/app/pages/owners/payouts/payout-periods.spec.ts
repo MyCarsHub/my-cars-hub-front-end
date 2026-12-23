@@ -11,7 +11,7 @@ import { OwnerPayoutEditService } from '../../../services/owner-payout-edit.serv
 import { OwnerPayoutPeriodsService } from '../../../services/owner-payout-periods.service';
 import { OwnersService } from '../../../services/owners.service';
 import { Owner, PayoutFrequency } from '../../../types/owner.types';
-import { PayoutPeriodRef, PeriodStatement, PeriodSummary } from '../../../types/owner-period.types';
+import { PayoutPeriodRef, PeriodOwnerRow, PeriodStatement, PeriodSummary } from '../../../types/owner-period.types';
 import { periodContaining, periodFromKey } from '../../../utils/payout-periods';
 import { PayoutPeriods } from './payout-periods';
 
@@ -39,20 +39,20 @@ function summaryFor(frequency: PayoutFrequency, period: string | null): PeriodSu
   const p: PayoutPeriodRef = period ? periodFromKey(frequency, period) : periodContaining(frequency, '2026-12-14');
   return {
     period: p,
-    pendingCents: 62780,
+    pendingCents: 75180,
     pendingCount: 1,
     paidCents: 50000,
     paidCount: 1,
     ownerCount: 2,
     owners: [
-      { ownerId: 'o1', ownerName: 'José Antônio', period: p, carCount: 1, totalCents: 62780, status: 'PENDING', paidOn: null, markedAt: null, carriedFromEarlierCents: 12400 },
+      { ownerId: 'o1', ownerName: 'José Antônio', period: p, carCount: 1, totalCents: 62780, amountDueCents: 75180, status: 'PENDING', paidOn: null, markedAt: null, carriedFromEarlierCents: 12400 },
       { ownerId: 'o2', ownerName: 'Maria Lima', period: p, carCount: 2, totalCents: 50000, status: 'PAID', paidOn: '2026-12-15', markedAt: '2026-12-15T09:00:00', carriedFromEarlierCents: 0 },
     ],
   };
 }
 
 const WEEK: PayoutPeriodRef = { key: '2026-12-07', frequency: 'WEEKLY', start: '2026-12-07', end: '2026-12-13' };
-/** O extrato soma o que veio de antes: 627,80 da linha + 124,00. */
+/** O extrato soma o que veio de antes: 627,80 do período + 124,00. */
 const statement = (extra: Partial<PeriodStatement> = {}) =>
   ({ ownerId: 'o1', ownerName: 'José Antônio', period: WEEK, status: 'PENDING', totalCents: 75180, pixKeyMasked: null, paidOn: null, ...extra }) as PeriodStatement;
 
@@ -184,15 +184,15 @@ describe('PayoutPeriods', () => {
     click(el, '[data-period-prev]');
     fixture.detectChanges();
     expect(el.querySelector('[data-periods-open]')).toBeNull();
-    expect(text(el.querySelector('[data-periods-pending]'))).toBe('R$ 627,80');
+    expect(text(el.querySelector('[data-periods-pending]'))).toBe('R$ 751,80');
     const rows = el.querySelectorAll('[data-period-row]');
     expect(rows.length).toBe(2);
     expect(text(rows[0].querySelector('[data-period-chip]'))).toBe('Pendente');
     expect(text(rows[1].querySelector('[data-period-chip]'))).toBe('Pago em 15/12');
     expect(rows[1].querySelector('[data-period-mark]')).toBeNull();
-    // Só informa o que veio de antes: o total da linha não muda.
+    // A linha mostra o valor a repassar, já com o que veio de antes.
     expect(text(rows[0].querySelector('[data-period-carried]'))).toBe('inclui R$ 124,00 de períodos anteriores');
-    expect(text(rows[0].querySelector('[data-period-total]'))).toBe('R$ 627,80');
+    expect(text(rows[0].querySelector('[data-period-total]'))).toBe('R$ 751,80');
     expect(rows[1].querySelector('[data-period-carried]')).toBeNull();
     expect(rows[0].querySelector('[data-period-open]')?.getAttribute('href')).toContain('/proprietarios/o1/repasse?periodo=');
     click(rows[0] as HTMLElement, '[data-period-mark]');
@@ -204,6 +204,42 @@ describe('PayoutPeriods', () => {
     (document.querySelector('[data-mark-confirm]') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(periods.mark).toHaveBeenCalledWith('o1', '2026-12-07', { paidOn: '2026-12-16', amountCents: 75180, end: '2026-12-13' });
+  });
+
+  describe('o valor da linha', () => {
+    /** A primeira linha da lista, com os campos dados. */
+    function row(extra: Partial<PeriodOwnerRow>) {
+      const { el } = setup([owner('o1', 'A', 'WEEKLY')], {}, (f, p) => {
+        const s = summaryFor(f, p);
+        return of({ ...s, owners: [{ ...s.owners[0], totalCents: 165500, carriedFromEarlierCents: 58500, ...extra }] });
+      });
+      return {
+        total: text(el.querySelector('[data-period-total]')),
+        carried: el.querySelector('[data-period-carried]') && text(el.querySelector('[data-period-carried]')),
+      };
+    }
+
+    it('em aberto: o valor a repassar, que inclui o que veio de antes', () => {
+      expect(row({ amountDueCents: 224000 })).toEqual({
+        total: 'R$ 2.240,00',
+        carried: 'inclui R$ 585,00 de períodos anteriores',
+      });
+    });
+
+    it('valor a repassar zero é mostrado, sem cair no total do período', () => {
+      expect(row({ amountDueCents: 0 }).total).toBe('R$ 0,00');
+    });
+
+    it('back sem o campo, em aberto: o total do período, sem dizer que inclui o de antes', () => {
+      expect(row({ amountDueCents: undefined })).toEqual({ total: 'R$ 1.655,00', carried: null });
+    });
+
+    it('back sem o campo, já pago: o total gravado inclui o que veio de antes', () => {
+      expect(row({ amountDueCents: undefined, status: 'PAID', paidOn: '2026-12-15', totalCents: 224000 })).toEqual({
+        total: 'R$ 2.240,00',
+        carried: 'inclui R$ 585,00 de períodos anteriores',
+      });
+    });
   });
 
   describe('marcar pela lista', () => {

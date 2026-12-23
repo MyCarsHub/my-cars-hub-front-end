@@ -85,9 +85,17 @@ export class PayoutPeriodRowItem {
   protected readonly chip = computed(() =>
     breakdownChip({ ...this.row(), end: this.row().period.end }, this.today()),
   );
-  protected readonly total = computed(() => formatBRL(this.row().totalCents));
-  /** Só informa: já está dentro do total, nunca é somado de novo. */
-  protected readonly carried = computed(() => carriedLine(this.row().carriedFromEarlierCents ?? 0));
+  /** O valor a repassar, igual ao do extrato e ao da folha de marcar. */
+  protected readonly total = computed(() => formatBRL(this.row().amountDueCents ?? this.row().totalCents));
+  /**
+   * Só informa: já está dentro do total, nunca é somado de novo. Sem `amountDueCents`, o total
+   * de um repasse em aberto não traz o que veio de antes: a linha "inclui" não aparece.
+   */
+  protected readonly carried = computed(() => {
+    const r = this.row();
+    if (r.amountDueCents == null && r.status !== 'PAID') return null;
+    return carriedLine(r.carriedFromEarlierCents ?? 0);
+  });
   protected readonly subline = computed(() => {
     const r = this.row();
     const parts = [carCountLabel(r.carCount)];

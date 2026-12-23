@@ -86,7 +86,7 @@ export function hasNextPeriod(p: PayoutPeriodRef, today: string): boolean {
  * (do mais novo ao mais antigo) quando a lista do back não a trouxe.
  */
 export function withPeriod(rows: readonly PeriodOwnerRow[], s: PeriodStatement): PeriodOwnerRow[] {
-  const current = { status: s.status, totalCents: s.totalCents, paidOn: s.paidOn };
+  const current = { status: s.status, totalCents: s.totalCents, amountDueCents: s.totalCents, paidOn: s.paidOn };
   if (rows.some((r) => r.period.key === s.period.key)) {
     return rows.map((r) => (r.period.key === s.period.key ? { ...r, ...current } : r));
   }

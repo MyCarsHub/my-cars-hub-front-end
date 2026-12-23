@@ -153,6 +153,8 @@ describe('OwnerDetail', () => {
     expect(el.querySelector('app-painted-card')).toBeNull();
     expect(kpi(el, 'month')).toContain('R$ 4.865,77');
     expect(kpi(el, 'month')).toContain('Repasse deste mês');
+    // O rótulo quebra em duas linhas no celular, sem "…".
+    expect(el.querySelector('[data-kpi="month"] p')?.className).not.toContain('truncate');
     expect(kpi(el, 'month')).toContain('a receber');
     expect(kpi(el, 'cars')).toContain('2');
     expect(kpi(el, 'cars')).toContain('1 alugado agora');

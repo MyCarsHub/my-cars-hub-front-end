@@ -23,7 +23,7 @@
           app-kpi-card
           data-kpi="month"
           variant="primary"
-          [label]="currentLabel()"
+          [label]="currentLabel()" [wrapLabel]="true"
           [link]="['/proprietarios', d.owner.id, 'repasse']"
           [value]="monthValue()"
           [detail]="monthDetail()"
