@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { StickyActionBar } from '../../../../components/core/sticky-action-bar/sticky-action-bar';
-import { faltamLabel } from '../cards/first-rental';
+import { faltamLabel, missingNames } from '../cards/first-rental';
 import { MissingRow } from '../create-summary';
 
 /**
  * O rodapé do Novo aluguel abaixo de 1024px, só no visual novo (prancha AlugueisNovoPhone): voltar,
- * "29 semanas" com o total e "Criar". Os números são os da prévia que a página já mostra; antes de
- * haver valor, diz o que falta, e tocar no texto leva ao primeiro cartão que falta.
+ * "29 semanas" com o total e "Criar". Os números são os da prévia que a página já mostra. Enquanto
+ * falta algo, diz tudo o que falta, e tocar no texto leva ao primeiro cartão que falta.
  *
  * `contents`: a barra se prende ao fundo da página, não a esta caixa.
  */
@@ -21,14 +21,13 @@ import { MissingRow } from '../create-summary';
       data-testid="create-bar"
       ariaLabel="Criar aluguel"
       backLabel="Voltar para Aluguéis"
-      [actionLabel]="busy() ? 'Conferindo…' : 'Criar'"
+      [actionLabel]="created() ? 'Abrir' : busy() ? 'Conferindo…' : 'Criar'"
       [actionDisabled]="busy()"
       (actionClick)="create.emit()"
       (back)="back.emit()"
     >
-      @if (total(); as value) {
-        <span class="truncate text-sm text-fg-muted" data-testid="create-bar-periods">{{ periods() }}</span>
-        <span class="truncate text-base text-fg tabular-nums" data-testid="create-bar-total">{{ value }}</span>
+      @if (created()) {
+        <span class="truncate text-base text-fg" role="status">Aluguel criado</span>
       } @else if (first(); as f) {
         <button
           type="button"
@@ -38,8 +37,13 @@ import { MissingRow } from '../create-summary';
           (click)="go.emit(f.card)"
         >
           <span class="max-w-full truncate text-sm text-fg-muted">{{ label() }}</span>
-          <span class="max-w-full truncate text-base text-fg">{{ f.name }}</span>
+          <span class="line-clamp-2 text-sm text-fg">{{ names() }}</span>
         </button>
+      } @else if (total(); as value) {
+        <span class="truncate text-sm text-fg-muted" data-testid="create-bar-periods"
+          >{{ periods() }}{{ hasCaucao() ? ', sem a caução' : '' }}</span
+        >
+        <span class="truncate text-base text-fg tabular-nums" data-testid="create-bar-total">{{ value }}</span>
       }
     </app-sticky-action-bar>
   `,
@@ -50,7 +54,11 @@ export class RcCreateBar {
   readonly periods = input('');
   /** O total da prévia da página; `null` sem valor ou sem datas. */
   readonly total = input<string | null>(null);
+  /** O total é só o do aluguel: com caução, a barra diz que ela fica de fora. */
+  readonly hasCaucao = input(false);
   readonly busy = input(false);
+  /** Já criado: a ação passa a ser abrir o aluguel. */
+  readonly created = input(false);
 
   readonly create = output<void>();
   readonly back = output<void>();
@@ -58,4 +66,5 @@ export class RcCreateBar {
 
   protected readonly first = computed(() => this.missing()[0] ?? null);
   protected readonly label = computed(() => faltamLabel(this.missing().length));
+  protected readonly names = computed(() => missingNames(this.missing()));
 }

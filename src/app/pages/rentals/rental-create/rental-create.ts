@@ -24,7 +24,6 @@ import { VehiclesService } from '../../../services/vehicles.service';
 import {
   ChargePlanDto,
   CreateRentalRequest,
-  RENTAL_CHARGE_SYNC_STATE_KEY,
   RentalBillingFrequency,
   RentalChargePreviewDto,
   RentalChargeSyncDto,
@@ -81,8 +80,8 @@ import { CreateActions } from './end/create-actions';
 import { BlockedSheet, ConfirmSheet, SheetExit } from './end/create-sheets';
 import { CreatedView } from './end/created-view';
 import { RcCreateBar } from './end/create-bar';
-import { createdSteps, savedLines } from './end/created-steps';
-import { CreatedSheet, OfflineSheet, OfflineStage } from './end/result-sheets';
+import { CONNECTION_NOTICE, createdSteps, lateNotice, openExtras, savedLines } from './end/created-steps';
+import { CreatedSheet, OfflineSheet } from './end/result-sheets';
 import { StepMark } from '../../../components/core/form-board/step-mark';
 import { BackLink } from '../../../components/core/back-link/back-link';
 import { UiNext } from '../../../services/ui-next.service';
@@ -379,6 +378,7 @@ export class RentalCreate implements OnInit {
   );
 
   // ---- prévias (conta local, na hora)
+  protected readonly caucaoSingleDue = computed(() => this.v().startDate && caucaoDue(this.v().startDate, this.firstDue()));
   protected readonly caucaoPreviewModel = computed(() => {
     const p = this.planInput();
     return caucaoPreview({
@@ -1235,7 +1235,9 @@ export class RentalCreate implements OnInit {
   protected readonly periodsText = computed(() => plural(this.periods(), this.words().lower, this.words().lowerMany));
 
   /** Visual novo: a internet caiu ao conferir ou ao criar, e o que já está preenchido. */
-  protected readonly offline = signal<OfflineStage | null>(null);
+  protected readonly offline = signal(false);
+  /** O POST ficou sem resposta: o aluguel pode existir, até uma conferência passar. */
+  protected readonly unconfirmed = signal(false);
   protected readonly savedLines = computed(() =>
     savedLines(this.pickedDriver()?.name ?? '', this.plateOf(this.v().vehicleId), this.periodsText(), this.chargesPreviewModel()?.total ?? '', this.caucao().net),
   );
@@ -1261,6 +1263,8 @@ export class RentalCreate implements OnInit {
   /** "Criar aluguel": com algo faltando, mostra o que falta; senão, confere com o servidor. */
   protected create(): void {
     if (this.checking() || this.saving()) return;
+    // Já criado, a tela do aluguel ainda carregando: o botão abre o aluguel, nunca cria outro.
+    if (this.created()) return this.openRental();
     this.submitted.set(true);
     if (this.missing().length > 0) {
       this.showMissing.set(true);
@@ -1311,7 +1315,7 @@ export class RentalCreate implements OnInit {
             if (refusal) this.openMissingSheet(refusal.missing, refusal.issues);
             else {
               this.checkFailed.set(true);
-              if (this.next() && (err as HttpErrorResponse)?.status === 0) this.showOffline('check');
+              if (this.next() && (err as HttpErrorResponse)?.status === 0) this.showOffline();
             }
           }
           return of(null);
@@ -1323,6 +1327,7 @@ export class RentalCreate implements OnInit {
         this.checking.set(false);
         this.requestedKey = null;
         if (!preview) return;
+        this.unconfirmed.set(false);
         // O corpo mudou enquanto o servidor respondia: esta resposta não é do que está na tela.
         if (this.bodyKey() !== key) {
           this.checkStale.set(true);
@@ -1374,7 +1379,7 @@ export class RentalCreate implements OnInit {
 
   /** "Criar aluguel e cobranças" no Confira: dados da locadora completos, e o corpo da prévia. */
   protected confirmCreate(): void {
-    if (this.saving() || !this.previewedBody() || this.bodyKey() !== this.previewedKey()) return;
+    if (this.created() || this.saving() || !this.previewedBody() || this.bodyKey() !== this.previewedKey()) return;
     this.contactRetried = false;
     this.saving.set(true);
     this.contactGate.ensureComplete().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((ok) => {
@@ -1385,7 +1390,7 @@ export class RentalCreate implements OnInit {
 
   private send(): void {
     const body = this.previewedBody();
-    if (!body) {
+    if (!body || this.created()) {
       this.saving.set(false);
       return;
     }
@@ -1399,7 +1404,7 @@ export class RentalCreate implements OnInit {
         this.dropDraft();
         // A tela já saiu: o aluguel existe e o rascunho dele some, mas ninguém é levado a lugar nenhum.
         if (this.destroyRef.destroyed) {
-          if (this.draft.sameSession()) this.notifications.success('Aluguel criado.');
+          if (this.draft.sameSession()) this.notifications.success(lateNotice(r.chargeSync ?? null));
           return;
         }
         this.confirmOpen.set(false);
@@ -1451,7 +1456,8 @@ export class RentalCreate implements OnInit {
     if (this.next() && err.status === 0) {
       this.apiErrors.claim(err);
       this.confirmOpen.set(false);
-      this.showOffline('create');
+      this.unconfirmed.set(true);
+      this.showOffline();
       return;
     }
     // Trava no aluguel: the create 409 says what is missing; same sheet, each with "Completar".
@@ -1522,13 +1528,13 @@ export class RentalCreate implements OnInit {
   }
 
   /** A folha já diz o que houve: o aviso solto de "sem conexão" sai de cima dos botões dela. */
-  private showOffline(stage: OfflineStage): void {
-    for (const n of this.notifications.notifications()) if (n.kind === 'error') this.notifications.dismiss(n.id);
-    this.offline.set(stage);
+  private showOffline(): void {
+    for (const n of this.notifications.notifications()) if (n.message === CONNECTION_NOTICE) this.notifications.dismiss(n.id);
+    this.offline.set(true);
   }
 
   protected retryOffline(): void {
-    this.offline.set(null);
+    this.offline.set(false);
     this.create();
   }
 
@@ -1539,12 +1545,7 @@ export class RentalCreate implements OnInit {
 
   protected openRental(): void {
     const c = this.created();
-    if (!c) return;
-    if (c.sync && c.sync.failed > 0) {
-      this.router.navigate(['/alugueis', c.id], { state: { [RENTAL_CHARGE_SYNC_STATE_KEY]: c.sync } });
-    } else {
-      this.router.navigate(['/alugueis', c.id]);
-    }
+    if (c) this.router.navigate(['/alugueis', c.id], ...openExtras(c.sync, this.next()));
   }
 
   protected restart(): void {
@@ -1606,8 +1607,6 @@ export class RentalCreate implements OnInit {
   /** "Começar do zero": apaga o rascunho e recomeça a tela. */
   protected discardDraft(): void {
     this.dropDraft();
-    this.router
-      .navigateByUrl('/alugueis', { skipLocationChange: true })
-      .then(() => this.router.navigate(['/alugueis', 'novo']));
+    this.restart();
   }
 }

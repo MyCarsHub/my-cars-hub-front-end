@@ -19,6 +19,12 @@
   color: var(--color-fg-subtle);
 }
 .ui-next app-rental-create .rc-draft { border-radius: var(--radius-card); padding: 1rem var(--rc-pad); }
+/* Celular estreito: "* obrigatório" respira do título, e o ícone do calendário da borda do campo */
+@media (max-width: 374px) {
+  .ui-next app-rental-create { --rc-pad: 1rem; }
+  .ui-next app-rental-create .rc-card > app-step-mark + .rc-ch { padding-left: calc(var(--rc-pad) + 2.75rem); }
+  .ui-next app-rental-create .pe-two { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 0.5rem; }
+}
 
 /* Rótulo e apoio */
 .ui-next app-rental-create .rc-link { font-weight: 400; color: var(--color-fg); }

@@ -25,6 +25,13 @@ export function faltamLabel(n: number): string {
   return n === 1 ? 'Falta 1' : `Faltam ${n}`;
 }
 
+/** "Período, Caução e Observações": every card that still misses something. */
+export function missingNames(rows: readonly MissingRow[]): string {
+  const names = rows.map((m) => m.name);
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`;
+}
+
 /** The "Passo 4 de 4" bar on top of the 1st rental. */
 @Component({
   selector: 'app-rc-first-path',
@@ -142,9 +149,5 @@ export class RcMissingBar {
 
   protected readonly first = computed(() => this.missing()[0] ?? null);
   protected readonly label = computed(() => faltamLabel(this.missing().length));
-  protected readonly names = computed(() => {
-    const names = this.missing().map((m) => m.name);
-    if (names.length <= 1) return names[0] ?? '';
-    return `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`;
-  });
+  protected readonly names = computed(() => missingNames(this.missing()));
 }

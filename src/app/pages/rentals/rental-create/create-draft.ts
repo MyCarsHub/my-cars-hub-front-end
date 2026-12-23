@@ -45,9 +45,16 @@ export class CreateDraftStore {
   read(): CreateDraft | null {
     const raw = this.key ? this.session.getItem(this.key) : null;
     if (!raw) return null;
+    // Um rascunho estragado não vale: a página abre como se ele não existisse.
     try {
-      const draft = JSON.parse(raw) as CreateDraft;
-      return draft?.v === 1 && draft.form ? draft : null;
+      const d = JSON.parse(raw) as CreateDraft;
+      if (d?.v !== 1 || !d.form || typeof d.form !== 'object') return null;
+      return {
+        ...d,
+        parts: (d.parts ?? []).map((p) => ({ amount: String(p.amount ?? ''), due: String(p.due ?? '') })),
+        periodParts: d.periodParts?.map((p) => ({ amount: String(p.amount ?? ''), offset: Number(p.offset) || 0 })),
+        selected: (d.selected ?? []).filter((i) => Number.isInteger(i)),
+      };
     } catch {
       return null;
     }
@@ -64,6 +71,6 @@ export class CreateDraftStore {
 
 /** Devolve as partes do rascunho às duas listas. */
 export function restoreParts(draft: CreateDraft, caucao: FormArray<CaucaoPartGroup>, periods: FormArray<PeriodPartGroup>): void {
-  (draft.parts ?? []).forEach((p) => caucao.push(newCaucaoPart(p.amount ?? '', p.due ?? '')));
-  (draft.periodParts ?? []).forEach((p) => periods.push(newPeriodPart(p.amount ?? '', Number(p.offset) || 0)));
+  draft.parts.forEach((p) => caucao.push(newCaucaoPart(p.amount, p.due)));
+  draft.periodParts?.forEach((p) => periods.push(newPeriodPart(p.amount, p.offset)));
 }

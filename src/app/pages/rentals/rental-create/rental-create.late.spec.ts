@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CompanyContactGate } from '../../../services/company-contact-gate.service';
 import { DriverService } from '../../../services/driver.service';
+import { NotificationService } from '../../../services/notification.service';
 import { VehiclesService } from '../../../services/vehicles.service';
 import { AsaasIntegrationService } from '../../company-settings/integrations/asaas-integration.service';
 import { ContractTemplateService } from '../../company-settings/contract-template/contract-template-service';
@@ -36,7 +37,7 @@ describe('RentalCreate: respostas que chegam depois de a tela sair', () => {
   let fixture: ComponentFixture<RentalCreate>;
   let gate: Subject<boolean>;
   let prompt: Subject<boolean>;
-  let created: Subject<{ id: string; chargeSync: null }>;
+  let created: Subject<{ id: string; chargeSync: { failed: number } | null }>;
   let preflightAnswer: () => Observable<unknown>;
   const rentals = {
     readiness: vi.fn(() => of({ missing: [] })),
@@ -140,5 +141,20 @@ describe('RentalCreate: respostas que chegam depois de a tela sair', () => {
     switchCompany();
     answer.next({ ok: true, issues: [], warnings: [], limits: null });
     expect(rentals.chargePreview).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { quando: 'na mesma empresa, avisa', troca: false, failed: 0, avisos: ['Aluguel criado.'] },
+    { quando: 'com cobrança que não saiu, avisa isso também', troca: false, failed: 2, avisos: ['Aluguel criado. 2 cobranças não saíram: abra o aluguel para tentar de novo.'] },
+    { quando: 'em outra empresa, fica calado', troca: true, failed: 0, avisos: [] },
+  ])('criado depois da saída, $quando', async ({ troca, failed, avisos }) => {
+    page().create();
+    await settle();
+    page().confirmCreate();
+    gate.next(true);
+    if (troca) switchCompany();
+    else fixture.destroy();
+    created.next({ id: 'novo', chargeSync: failed ? { failed } : null });
+    expect(TestBed.inject(NotificationService).notifications().map((n) => n.message)).toEqual(avisos);
   });
 });
