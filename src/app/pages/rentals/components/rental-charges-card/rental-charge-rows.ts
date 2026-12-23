@@ -20,7 +20,11 @@ export interface ChargeRow {
   readonly origin: ChargeOrigin;
   /** "Há 15 dias", only on a late charge. */
   readonly late: string | null;
-  readonly chip: { readonly label: string; readonly tone: StatusChipTone; readonly color: string | null };
+  readonly chip: {
+    readonly label: string;
+    readonly tone: StatusChipTone;
+    readonly color: string | null;
+  };
 }
 
 /** One piece of the strip: `grow` periods in a row in the same state. */

@@ -6,7 +6,9 @@ const DAY_MS = 86_400_000;
 
 /** Whole days between two civil dates (yyyy-MM-dd), in UTC: no clock and no time zone. */
 export function daysBetween(fromIso: string, toIso: string): number {
-  return Math.round((Date.parse(`${toIso}T00:00:00Z`) - Date.parse(`${fromIso}T00:00:00Z`)) / DAY_MS);
+  return Math.round(
+    (Date.parse(`${toIso}T00:00:00Z`) - Date.parse(`${fromIso}T00:00:00Z`)) / DAY_MS,
+  );
 }
 
 export interface RentalPeriodView {

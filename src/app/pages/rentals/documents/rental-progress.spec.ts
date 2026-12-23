@@ -51,7 +51,9 @@ const reserved = [
 describe('rental progress', () => {
   it('the step in hand is the first open one, and the return is never it', () => {
     expect(currentStep(reserved, 'RESERVED')).toBe('CONTRACT');
-    expect(currentStep([step('CONTRACT', 'done'), step('CHECKOUT', 'pending')], 'ACTIVE')).toBeNull();
+    expect(
+      currentStep([step('CONTRACT', 'done'), step('CHECKOUT', 'pending')], 'ACTIVE'),
+    ).toBeNull();
     expect(currentStep(reserved, 'CANCELED')).toBeNull();
   });
 

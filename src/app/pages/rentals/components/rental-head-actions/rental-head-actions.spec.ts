@@ -11,7 +11,11 @@ async function mount(inputs: Record<string, boolean>) {
   fixture.detectChanges();
   await fixture.whenStable();
   const host: HTMLElement = fixture.nativeElement;
-  return { fixture, host, find: (id: string) => host.querySelector<HTMLElement>(`[data-testid=${id}]`) };
+  return {
+    fixture,
+    host,
+    find: (id: string) => host.querySelector<HTMLElement>(`[data-testid=${id}]`),
+  };
 }
 
 describe('RentalHeadActions', () => {

@@ -5,8 +5,7 @@ export const MAX_CONTRACT_BYTES = 20 * 1024 * 1024;
 export const MAX_CONTRACT_LABEL = `${MAX_CONTRACT_BYTES / (1024 * 1024)} MB`;
 
 const PDF_MIME = 'application/pdf';
-export const DOCX_MIME =
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+export const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 /** O que o seletor de arquivo aceita. */
 export const CONTRACT_ACCEPT = `.pdf,.docx,${PDF_MIME},${DOCX_MIME}`;
 
@@ -55,9 +54,18 @@ export interface SignatureBadge {
 }
 
 const SIGNATURE_BADGE: Record<Exclude<SignatureStatus, 'NOT_REQUIRED'>, SignatureBadge> = {
-  PENDING: { label: 'Aguardando assinatura', chip: 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200' },
-  SIGNED: { label: 'Assinado', chip: 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200' },
-  REFUSED: { label: 'Recusado', chip: 'bg-rose-100 dark:bg-rose-500/15 text-rose-800 dark:text-rose-200' },
+  PENDING: {
+    label: 'Aguardando assinatura',
+    chip: 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200',
+  },
+  SIGNED: {
+    label: 'Assinado',
+    chip: 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200',
+  },
+  REFUSED: {
+    label: 'Recusado',
+    chip: 'bg-rose-100 dark:bg-rose-500/15 text-rose-800 dark:text-rose-200',
+  },
   EXPIRED: { label: 'Expirado', chip: 'bg-surface-strong text-fg-soft' },
 };
 

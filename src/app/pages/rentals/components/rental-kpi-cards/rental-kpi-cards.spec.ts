@@ -13,7 +13,13 @@ describe('RentalKpiCards in the new look', () => {
 
   function remainingText(remainingCents: number): string {
     const fixture = TestBed.createComponent(RentalKpiCards);
-    const inputs = { paidCents: 600_000, remainingCents, paidCount: 10, totalCount: 14, progressPct: 71 };
+    const inputs = {
+      paidCents: 600_000,
+      remainingCents,
+      paidCount: 10,
+      totalCount: 14,
+      progressPct: 71,
+    };
     for (const [name, value] of Object.entries({ ...inputs, frequency: 'WEEKLY' })) {
       fixture.componentRef.setInput(name, value);
     }

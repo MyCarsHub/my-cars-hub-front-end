@@ -80,10 +80,7 @@ export function currentStep(steps: readonly Step[], status: RentalStatus): StepK
  * What starts open: the step in hand and, before the car leaves, the pickup inspection too, because
  * both are what is missing to start.
  */
-export function openByDefault(
-  steps: readonly Step[],
-  status: RentalStatus,
-): ReadonlySet<StepKey> {
+export function openByDefault(steps: readonly Step[], status: RentalStatus): ReadonlySet<StepKey> {
   const current = currentStep(steps, status);
   return new Set(
     steps
@@ -132,7 +129,11 @@ function contractLead(f: ProgressFacts): Omit<ProgressHero, 'text'> & { running:
     case 'REFUSED':
       return { lead: 'Contrato', strong: 'recusado', running: 'Um signatário recusou o contrato.' };
     case 'EXPIRED':
-      return { lead: 'A assinatura', strong: 'expirou', running: 'O contrato precisa ser reenviado.' };
+      return {
+        lead: 'A assinatura',
+        strong: 'expirou',
+        running: 'O contrato precisa ser reenviado.',
+      };
     default:
       return {
         lead: 'Falta',
@@ -146,7 +147,11 @@ function contractLead(f: ProgressFacts): Omit<ProgressHero, 'text'> & { running:
 export function progressHero(f: ProgressFacts, current: StepKey | null): ProgressHero {
   const name = firstName(f.driverName);
   if (f.status === 'COMPLETED') {
-    return { lead: 'Aluguel', strong: 'concluído', text: `O carro voltou e o aluguel de ${name} terminou.` };
+    return {
+      lead: 'Aluguel',
+      strong: 'concluído',
+      text: `O carro voltou e o aluguel de ${name} terminou.`,
+    };
   }
   if (f.status === 'CANCELED') {
     return { lead: 'Aluguel', strong: 'cancelado', text: 'Nada mais será cobrado neste aluguel.' };
@@ -207,7 +212,10 @@ function contractLine(f: ProgressFacts): StepLine {
     case 'REFUSED':
       return { badge: { label: 'Recusado', tone: 'red' }, text: 'Um signatário recusou' };
     case 'EXPIRED':
-      return { badge: { label: 'Expirado', tone: 'neutral' }, text: 'O link de assinatura expirou' };
+      return {
+        badge: { label: 'Expirado', tone: 'neutral' },
+        text: 'O link de assinatura expirou',
+      };
   }
   if (f.contract.generated) {
     return {
@@ -243,7 +251,9 @@ export function stepLine(step: Step, f: ProgressFacts): StepLine {
       return {
         badge,
         text:
-          step.state === 'pending' ? `${f.photos.total} fotos do carro e o laudo` : step.description,
+          step.state === 'pending'
+            ? `${f.photos.total} fotos do carro e o laudo`
+            : step.description,
       };
     case 'ACTIVATE':
       if (f.status === 'ACTIVE') {
@@ -267,7 +277,9 @@ export function stepLine(step: Step, f: ProgressFacts): StepLine {
       return {
         badge,
         text:
-          step.state === 'pending' ? 'Quando o carro voltar, fotografe e gere o laudo' : step.description,
+          step.state === 'pending'
+            ? 'Quando o carro voltar, fotografe e gere o laudo'
+            : step.description,
       };
   }
 }

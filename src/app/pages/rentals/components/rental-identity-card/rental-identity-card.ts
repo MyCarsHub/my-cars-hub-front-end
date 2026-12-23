@@ -27,7 +27,17 @@ import { formatCurrency, formatDate } from '../../rental-format';
 @Component({
   selector: 'app-rental-identity-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, Initials, KvList, ListRow, PageCard, PersonNamePipe, RouterLink, StatusChip, VehicleThumb],
+  imports: [
+    Icon,
+    Initials,
+    KvList,
+    ListRow,
+    PageCard,
+    PersonNamePipe,
+    RouterLink,
+    StatusChip,
+    VehicleThumb,
+  ],
   host: { class: 'block next:h-full' },
   templateUrl: './rental-identity-card.html',
 })

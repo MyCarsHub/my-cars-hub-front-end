@@ -38,7 +38,9 @@ describe('chargeOrigin', () => {
 
   it('says outside when flagged, settled by a person or never sent to the gateway', () => {
     expect(chargeOrigin(charge({ ...paid, receivedOutside: true }))).toBe('outside');
-    expect(chargeOrigin(charge({ ...paid, settledBy: { userId: 'u-1', name: 'Ana' } }))).toBe('outside');
+    expect(chargeOrigin(charge({ ...paid, settledBy: { userId: 'u-1', name: 'Ana' } }))).toBe(
+      'outside',
+    );
     expect(chargeOrigin(charge({ ...paid, externalId: null }))).toBe('outside');
   });
 });

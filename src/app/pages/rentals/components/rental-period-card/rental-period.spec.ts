@@ -36,7 +36,12 @@ describe('rentalPeriod', () => {
   it('stops at the day it ended, and says so when the car never left', () => {
     const done = { ...base, status: 'COMPLETED' as const, completedAt: '2026-11-06' };
     expect(rentalPeriod(done, '2026-12-21').caption).toBe('Ficou 30 de 98 dias');
-    const never = { ...base, status: 'CANCELED' as const, activatedAt: null, canceledAt: '2026-10-06' };
+    const never = {
+      ...base,
+      status: 'CANCELED' as const,
+      activatedAt: null,
+      canceledAt: '2026-10-06',
+    };
     expect(rentalPeriod(never, '2026-12-21').caption).toBe('O carro não saiu neste aluguel');
   });
 });

@@ -94,7 +94,14 @@ describe('RentalDetail in the new look', () => {
     http.expectOne(`${BASE}/r-1`).flush(
       rental('r-1', {
         charges: [
-          { id: 'c-1', kind: 'RENTAL_PERIOD', periodIndex: 0, amount: 60_000, status: 'PENDING', dueDate: '2099-01-01' },
+          {
+            id: 'c-1',
+            kind: 'RENTAL_PERIOD',
+            periodIndex: 0,
+            amount: 60_000,
+            status: 'PENDING',
+            dueDate: '2099-01-01',
+          },
         ] as RentalResponseDto['charges'],
       }),
     );

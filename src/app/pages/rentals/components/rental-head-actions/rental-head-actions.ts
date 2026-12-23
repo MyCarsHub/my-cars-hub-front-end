@@ -31,13 +31,24 @@ interface HeadAction {
   host: { class: 'flex items-center gap-2', '[class.hidden]': "dock.head() === 'detail'" },
   template: `
     @if (main(); as a) {
-      <button type="button" appButton [phase]="busy() ? 'busy' : 'idle'" data-testid="head-main" (click)="a.run()">
+      <button
+        type="button"
+        appButton
+        [phase]="busy() ? 'busy' : 'idle'"
+        data-testid="head-main"
+        (click)="a.run()"
+      >
         <app-icon [name]="a.icon" [size]="20" />
         {{ a.label }}
       </button>
     }
     @if (canComplete()) {
-      <button type="button" appButton="positive" data-testid="head-complete" (click)="complete.emit()">
+      <button
+        type="button"
+        appButton="positive"
+        data-testid="head-complete"
+        (click)="complete.emit()"
+      >
         <app-icon name="check" [size]="20" />
         Concluir aluguel
       </button>

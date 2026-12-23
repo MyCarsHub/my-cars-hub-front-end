@@ -58,7 +58,11 @@ const BLOCK: Partial<Record<SignatureStatus, ContractBlock>> = {
     } @else {
       @if (contract(); as file) {
         @if (block(); as b) {
-          <app-painted-card class="relative overflow-hidden" [tone]="b.tone" data-testid="contract-block">
+          <app-painted-card
+            class="relative overflow-hidden"
+            [tone]="b.tone"
+            data-testid="contract-block"
+          >
             <div class="flex items-center gap-4">
               <div class="min-w-0 flex-1">
                 <p class="text-xl/7 font-medium">{{ b.title }}</p>
@@ -74,17 +78,33 @@ const BLOCK: Partial<Record<SignatureStatus, ContractBlock>> = {
             {{ text }}
           </p>
         }
-        <div data-testid="contract-file-row" class="flex items-center gap-3 rounded-inner bg-canvas p-4 pr-2">
-          <span class="grid size-9 flex-none place-items-center rounded-full bg-surface-strong text-fg">
+        <div
+          data-testid="contract-file-row"
+          class="flex items-center gap-3 rounded-inner bg-canvas p-4 pr-2"
+        >
+          <span
+            class="grid size-9 flex-none place-items-center rounded-full bg-surface-strong text-fg"
+          >
             <app-icon name="file" [size]="20" />
           </span>
           <div class="min-w-0 flex-1">
             <p class="text-base text-fg">Contrato</p>
             <p class="text-sm text-fg-muted tabular-nums">{{ fileLine(file) }}</p>
           </div>
-          <app-actions-menu label="Ações do contrato" heading="Contrato" [subtitle]="fileLine(file)">
-            <button type="button" dataListMenuItem [disabled]="downloading()" (click)="download.emit()">
-              <app-icon name="download" [size]="24" />{{ downloading() ? 'Baixando...' : 'Baixar contrato' }}
+          <app-actions-menu
+            label="Ações do contrato"
+            heading="Contrato"
+            [subtitle]="fileLine(file)"
+          >
+            <button
+              type="button"
+              dataListMenuItem
+              [disabled]="downloading()"
+              (click)="download.emit()"
+            >
+              <app-icon name="download" [size]="24" />{{
+                downloading() ? 'Baixando...' : 'Baixar contrato'
+              }}
             </button>
             <button type="button" dataListMenuItem (click)="open.emit()">
               <app-icon name="eye" [size]="24" />Abrir contrato
@@ -95,7 +115,12 @@ const BLOCK: Partial<Record<SignatureStatus, ContractBlock>> = {
               </button>
             }
             @if (canMarkSigned()) {
-              <button type="button" dataListMenuItem [disabled]="markingSigned()" (click)="markSigned.emit()">
+              <button
+                type="button"
+                dataListMenuItem
+                [disabled]="markingSigned()"
+                (click)="markSigned.emit()"
+              >
                 <app-icon name="check" [size]="24" />Já Assinado
               </button>
             }
@@ -136,12 +161,22 @@ const BLOCK: Partial<Record<SignatureStatus, ContractBlock>> = {
             </button>
           }
           @if (canMarkSigned()) {
-            <button appButton="outline" type="button" [disabled]="markingSigned()" (click)="markSigned.emit()">
+            <button
+              appButton="outline"
+              type="button"
+              [disabled]="markingSigned()"
+              (click)="markSigned.emit()"
+            >
               <app-icon name="check" [size]="20" />Já Assinado
             </button>
           }
           @if (status() === 'SIGNED') {
-            <button appButton="strong" type="button" [phase]="downloading() ? 'busy' : 'idle'" (click)="download.emit()">
+            <button
+              appButton="strong"
+              type="button"
+              [phase]="downloading() ? 'busy' : 'idle'"
+              (click)="download.emit()"
+            >
               <app-icon name="download" [size]="20" />Baixar contrato
             </button>
           }
