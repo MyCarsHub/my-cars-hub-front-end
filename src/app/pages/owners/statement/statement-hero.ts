@@ -68,7 +68,7 @@ export class StatementHero {
     if (s.settledLater) return 'Os itens deste período entraram em um repasse posterior.';
     switch (this.state()) {
       case 'paid':
-        return `Repasse realizado em ${fullDate(s.paidOn)}. Os valores estão congelados.`;
+        return `Repasse realizado em ${fullDate(s.paidOn)}. Os valores estão congelados: para corrigir o dia, o valor ou o comprovante, use Editar repasse nos 3 pontos.`;
       case 'ready':
         return 'O período fechou. Faça o Pix pelo seu banco e marque como repassado.';
       case 'none':

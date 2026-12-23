@@ -131,7 +131,7 @@
           <app-alert-banner class="no-print" variant="error" [message]="message" data-undo-error />
         }
         @if (locked()) {
-          <p class="no-print text-sm text-fg-muted text-pretty px-1" data-statement-locked>
+          <p class="no-print next:hidden text-sm text-fg-muted text-pretty px-1" data-statement-locked>
             Repassado em {{ date(s.paidOn) }}: os valores e as datas deste período estão congelados e os reembolsos não mudam mais. Para corrigir o dia do Pix, o valor ou o comprovante, use “Editar repasse” nos 3 pontos.
           </p>
         }
