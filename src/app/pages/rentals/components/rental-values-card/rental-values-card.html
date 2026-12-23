@@ -7,7 +7,7 @@
       <p class="mt-1 text-figure-sm text-fg tabular-nums" data-testid="values-total">
         <app-kpi-figure [figure]="totalFigure()" [final]="totalFigure()" [text]="total()" />
       </p>
-      <dl appKvList flush dense>
+      <dl appKvList flush dense class="next:pt-3! next:pb-0!">
         <div>
           <dt>Cobrança</dt>
           <dd>{{ billingFrequencyLabel(rental().billingFrequency) }}</dd>

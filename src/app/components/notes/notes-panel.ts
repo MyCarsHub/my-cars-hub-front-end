@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  booleanAttribute,
   computed,
   effect,
   inject,
@@ -20,6 +19,7 @@ import { todayInBusinessTz } from '../../utils/business-clock';
 import { Button } from '../core/button/button';
 import { Icon } from '../core/icon/icon';
 import { ListGroup } from '../core/list-group/list-group';
+import { PageCard } from '../core/page-card/page-card';
 import { NoteDetailSheet } from './note-detail-sheet';
 import { NoteFormSheet, NoteLinkPreset } from './note-form-sheet';
 import { NoteListState } from './note-list-state';
@@ -39,14 +39,50 @@ export const NOTES_PANEL_SIZE = 5;
 @Component({
   selector: 'app-notes-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Button, Icon, ListGroup, NoteRow, NoteFormSheet, NoteDetailSheet, NoteResolveSheet, RouterLink],
+  imports: [Button, Icon, ListGroup, PageCard, NoteRow, NoteFormSheet, NoteDetailSheet, NoteResolveSheet, RouterLink],
   host: { class: 'block min-w-0' },
   template: `
-    <app-list-group heading="Anotações" [headInside]="headInside()" data-notes-panel>
+    @if (next()) {
+      <app-page-card title="Anotações" data-notes-panel>
+        @if (total() > 0) {
+          <a cardActions [routerLink]="['/anotacoes']" [queryParams]="{ vinculo: linkType(), id: linkId() }"
+             class="press -my-2.5 inline-flex min-h-11 items-center rounded-button px-2 text-sm text-fg-muted hover:text-fg
+                    focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+             data-notes-see-all>Ver todas{{ total() > shown().length ? ' (' + total() + ')' : '' }}</a>
+        }
+        <div class="p-4 sm:p-6">
+          @if (loading() && shown().length === 0) {
+            <div class="mb-4 h-6 w-2/3 rounded-md bg-placeholder-fill animate-pulse motion-reduce:animate-none" aria-busy="true"></div>
+          } @else if (error(); as e) {
+            <p class="mb-4 text-base text-danger-note" role="alert">{{ e }}
+              <button type="button" class="min-h-11 font-semibold underline underline-offset-2" (click)="load()">Tentar de novo</button>
+            </p>
+          } @else if (shown().length > 0) {
+            <div class="-mx-4 mb-3">
+              @for (note of shown(); track note.id) {
+                <app-note-row
+                  [note]="note"
+                  [today]="today"
+                  [showLink]="false"
+                  [busy]="state.busy().has(note.id)"
+                  (toggled)="toggle($event)"
+                  (opened)="detail.set($event)"
+                />
+              }
+            </div>
+          } @else {
+            <p class="mb-4 text-base text-fg-muted" data-notes-empty>Nenhuma anotação.</p>
+          }
+          <button type="button" appButton="outline" small data-notes-add (click)="creating.set(true)">
+            <app-icon name="plus" [size]="20" />Nova anotação
+          </button>
+        </div>
+      </app-page-card>
+    } @else {
+    <app-list-group heading="Anotações" data-notes-panel>
       <a groupNote [routerLink]="['/anotacoes']" [queryParams]="{ vinculo: linkType(), id: linkId() }"
          class="mb-1.5 inline-flex items-center min-h-11 px-1.5 text-sm font-semibold text-primary-700 dark:text-primary-300
                 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded-lg"
-         [class]="headInside() ? 'next:mb-0 next:-mr-1.5 next:mt-2 next:font-normal next:text-fg-body' : ''"
          data-notes-see-all>
         Ver todas{{ total() > shown().length ? ' (' + total() + ')' : '' }}
       </a>
@@ -70,16 +106,9 @@ export const NOTES_PANEL_SIZE = 5;
             (opened)="detail.set($event)"
           />
         } @empty {
-          <p class="px-4 pt-4 pb-1 text-sm text-fg-subtle" [class]="headInside() ? 'next:px-card next:pt-0 next:text-base next:text-fg-muted' : ''"
-             data-notes-empty>{{ emptyText() }}</p>
+          <p class="px-4 pt-4 pb-1 text-sm text-fg-subtle" data-notes-empty>{{ emptyText() }}</p>
         }
       }
-      @if (headInside() && next()) {
-        <button type="button" appButton="outline" class="mx-card mt-3 mb-2" data-notes-add (click)="creating.set(true)">
-          <app-icon name="plus" [size]="20" />
-          Nova anotação
-        </button>
-      } @else {
       <button type="button" class="press w-full flex items-center gap-3 px-4 min-h-12 py-4 text-left text-[15px] font-semibold
                                    text-primary-700 dark:text-primary-300 focus:outline-none focus-visible:ring-2
                                    focus-visible:ring-inset focus-visible:ring-primary-400 [--press-scale:0.99]"
@@ -89,8 +118,8 @@ export const NOTES_PANEL_SIZE = 5;
         </span>
         Nova anotação
       </button>
-      }
     </app-list-group>
+    }
 
     @if (creating()) {
       <app-note-form-sheet
@@ -128,6 +157,7 @@ export const NOTES_PANEL_SIZE = 5;
   `,
 })
 export class NotesPanel {
+  protected readonly next = inject(UiNext).on;
   private readonly notes = inject(NotesService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly toasts = inject(NotificationService);
@@ -138,9 +168,6 @@ export class NotesPanel {
   readonly linkLabel = input('');
   /** Aluguel e vistoria abrem a criação em Reclamação; o resto em Tarefa. */
   readonly defaultKind = input<NoteKind>('TASK');
-  /** Visual novo: o título dentro do cartão, como os outros cartões da página. */
-  readonly headInside = input(false, { transform: booleanAttribute });
-  protected readonly next = inject(UiNext).on;
 
   protected readonly today = todayInBusinessTz();
   protected readonly state = new NoteListState((id, status) => this.notes.setStatus(id, status));

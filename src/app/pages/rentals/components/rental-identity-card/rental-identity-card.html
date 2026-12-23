@@ -25,7 +25,7 @@
         </p>
       }
       @if (isTerminal()) {
-        <dl appKvList flush dense data-testid="rental-end-facts">
+        <dl appKvList flush dense class="next:pt-3! next:pb-0!" data-testid="rental-end-facts">
           <div>
             <dt>{{ rental().status === 'CANCELED' ? 'Cancelado em' : 'Concluído em' }}</dt>
             <dd>{{ endDateLabel() }}</dd>

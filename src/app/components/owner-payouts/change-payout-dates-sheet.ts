@@ -10,6 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, catchError, of, switchMap, tap, timer } from 'rxjs';
 
@@ -17,6 +18,7 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerPayoutEditService } from '../../services/owner-payout-edit.service';
 import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
+import { UiNext } from '../../services/ui-next.service';
 import { formatBRL } from '../../types/dashboard.types';
 import { PayoutDatesPreview, PayoutDays } from '../../types/owner-payout-edit.types';
 import { PayoutPeriodRef, PeriodStatement } from '../../types/owner-period.types';
@@ -24,9 +26,13 @@ import { todayInBusinessTz } from '../../utils/business-clock';
 import { feeLess, suggestionLabel } from '../../utils/payout-edit-view';
 import { addDays, dayMonth, periodContaining, periodRange } from '../../utils/payout-periods';
 import { SaveOutcome, saveOutcome } from '../../utils/payout-save-outcome';
+import { mediaQuerySignal } from '../../utils/viewport';
 import { AlertBanner } from '../alert-banner/alert-banner';
 import { CalendarInline } from '../calendar-field/calendar-inline';
 import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
+import { Button } from '../core/button/button';
+import { IconRow } from '../core/icon-row/icon-row';
+import { Icon } from '../core/icon/icon';
 import { PayoutPreview } from './payout-preview';
 import { SheetActions } from './sheet-actions';
 
@@ -43,8 +49,111 @@ const PREVIEW_DELAY_MS = 250;
 @Component({
   selector: 'app-change-payout-dates-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, AlertBanner, CalendarInline, PayoutPreview, SheetActions],
+  imports: [
+    AlertBanner,
+    BottomSheet,
+    Button,
+    CalendarInline,
+    Icon,
+    IconRow,
+    NgTemplateOutlet,
+    PayoutPreview,
+    SheetActions,
+  ],
   template: `
+    @if (next()) {
+    <app-bottom-sheet
+      title="Mudar datas"
+      [subtitle]="ownerName()"
+      [busy]="busy()"
+      [quietScroll]="true"
+      [size]="wide() ? 'wide' : 'md'"
+      (closed)="closed.emit()"
+    >
+      <div class="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr_auto] lg:gap-x-8 lg:gap-y-3">
+        <div class="min-h-16 lg:col-start-2 lg:row-start-1">
+          @if (suggestion(); as s) {
+            <app-icon-row boxed icon="calendar" [title]="s.range" [detail]="s.label">
+              @if (s.active) {
+                <span class="mr-1 grid size-7 flex-none place-items-center rounded-full bg-emerald-700 text-white" role="img" aria-label="Datas em uso">
+                  <app-icon name="check" [size]="16" />
+                </span>
+              } @else {
+                <button type="button" appButton="neutral" small class="flex-none" data-dates-suggested (click)="use(s.period)">Usar</button>
+              }
+            </app-icon-row>
+          }
+        </div>
+
+        <app-calendar-inline
+          ariaLabel="Datas do repasse"
+          [split]="true"
+          [start]="start()"
+          [end]="end()"
+          (startChange)="pickStart($event)"
+          (endChange)="pickEnd($event)"
+          [max]="max()"
+          [blocked]="days()?.paid ?? []"
+          blockedLabel="Já repassado"
+          [marked]="rentDays()"
+          markedLabel="Dia em que entrou aluguel"
+        />
+
+        <div class="flex flex-col gap-4 lg:col-start-2 lg:row-span-2 lg:row-start-3 lg:justify-end">
+          @if (daysError()) {
+            <p class="text-sm text-fg-muted lg:mb-auto" data-days-error>
+              Não deu para marcar no calendário os dias já repassados.
+              <button type="button" (click)="loadDays()" class="min-h-11 font-semibold underline">Tentar de novo</button>
+            </p>
+          }
+          @if (!previewError() && outcome() !== 'stale') {
+            <app-payout-preview
+              [totalCents]="preview()?.totalCents ?? null"
+              [previousCents]="preview()?.previousTotalCents ?? null"
+              [loading]="previewing()"
+            >
+              @for (line of previewLines(); track line) { <p data-preview-line>{{ line }}</p> }
+              @if (preview(); as p) { <p data-dates-next>O próximo começa em {{ short(p.nextStart) }}</p> }
+            </app-payout-preview>
+          }
+          @if (wide()) { <ng-container [ngTemplateOutlet]="actions" /> }
+        </div>
+      </div>
+      @if (!wide()) {
+        <div sheetFooter><ng-container [ngTemplateOutlet]="actions" /></div>
+      }
+    </app-bottom-sheet>
+
+    <ng-template #actions>
+      <app-sheet-actions
+        class="lg:pt-0"
+        [label]="saveLabel()"
+        [busy]="busy()"
+        [disabled]="outcome() !== 'stale' && (!changed() || refused())"
+        (confirmed)="outcome() === 'stale' ? refresh() : save()"
+      >
+        @if (saveError(); as reason) {
+          <app-alert-banner variant="error" data-dates-error>
+            <b class="block font-semibold">As datas não foram salvas</b>
+            {{ reason }}
+            @if (outcome() !== 'stale') { Continua valendo {{ currentRange() }}. }
+          </app-alert-banner>
+        }
+        @if (previewError(); as reason) {
+          <app-alert-banner variant="error" data-dates-refused>
+            <span class="flex items-center justify-between gap-3">
+              <span class="min-w-0">{{ reason }}</span>
+              @if (overlapFix(); as day) {
+                <button type="button" appButton="black" small class="flex-none" data-dates-fix (click)="startAt(day)">
+                  Usar {{ short(day) }}
+                </button>
+              }
+            </span>
+          </app-alert-banner>
+        }
+      </app-sheet-actions>
+    </ng-template>
+    } @else {
     <app-bottom-sheet title="Mudar datas" [subtitle]="ownerName()" [busy]="busy()" [quietScroll]="true" size="wide" (closed)="closed.emit()">
       <div class="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr] lg:gap-x-8">
         @if (suggestion(); as s) {
@@ -129,9 +238,12 @@ const PREVIEW_DELAY_MS = 250;
         }
       </app-sheet-actions>
     </app-bottom-sheet>
+    }
   `,
 })
 export class ChangePayoutDatesSheet implements OnInit {
+  protected readonly next = inject(UiNext).on;
+  protected readonly wide = mediaQuerySignal('(min-width: 64rem)');
   private readonly service = inject(OwnerPayoutEditService);
   private readonly periods = inject(OwnerPayoutPeriodsService);
   private readonly apiErrors = inject(ApiErrorService);

@@ -70,7 +70,7 @@ export class FieldBox {
     [
       this.prefix() && 'next:[&>input]:pl-11!',
       this.suffix() && 'next:[&>input]:pr-12!',
-      this.select() && 'next:[&>select]:appearance-none next:[&>select]:pr-11!',
+      this.select() && 'next:[&>select]:appearance-none next:[&>select]:bg-none! next:[&>select]:pr-11!',
     ]
       .filter(Boolean)
       .join(' '),

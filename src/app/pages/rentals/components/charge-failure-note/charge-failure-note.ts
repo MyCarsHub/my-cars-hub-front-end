@@ -24,7 +24,7 @@ import { RentalChargeDto } from '../../../../types/rental.types';
           @if (canRetry()) {
             <button
               type="button"
-              appButton="strong"
+              appButton="black"
               class="mt-3"
               data-testid="charge-regenerate"
               [disabled]="retrying() !== null && retrying() !== c.id"

@@ -180,7 +180,7 @@ const PAGES: readonly PageCase[] = [
       owner: { id: '1', fullName: 'Olívia Exemplo', createdDate: '2026-03-02T10:00:00' },
       vehicles: [{ id: 'v', plate: 'TST0A10', brand: 'Fiat', model: 'Uno', status: 'RENTED' }],
     },
-    menu: ['Editar', 'Excluir Tire os carros deste proprietário antes de excluir.'],
+    menu: ['Editar', 'Ver prestação de contas', 'Excluir Tire os carros deste proprietário antes de excluir.'],
     title: 'Olívia Exemplo',
     editHref: '/proprietarios/1/editar',
   },

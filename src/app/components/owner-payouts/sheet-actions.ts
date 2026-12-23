@@ -1,15 +1,31 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+
+import { UiNext } from '../../services/ui-next.service';
+import { Button } from '../core/button/button';
 
 /**
- * Rodapé das folhas de repasse: "Cancelar" e a ação laranja. O motivo de não salvar entra por
+ * Rodapé das folhas de repasse: "Cancelar" e a ação laranja (no visual novo só ela, de ponta a
+ * ponta: quem fecha é o X). O motivo de não salvar entra por
  * projeção, em cima do botão: o rodapé é fixo, então ele aparece mesmo com a folha rolada.
  */
 @Component({
   selector: 'app-sheet-actions',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Button],
   host: { class: 'flex flex-col gap-3 pt-3' },
   template: `
     <ng-content />
+    @if (next()) {
+    <button
+      type="button"
+      full
+      data-sheet-save
+      [appButton]="disabled() ? 'neutral' : 'primary'"
+      [phase]="busy() ? 'busy' : 'idle'"
+      [disabled]="disabled()"
+      (click)="confirmed.emit()"
+    >{{ label() }}</button>
+    } @else {
     <div class="flex flex-col-reverse lg:flex-row lg:justify-end gap-2 lg:gap-3">
     <button
       type="button"
@@ -28,9 +44,11 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
              focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
     >{{ busy() ? 'Salvando…' : label() }}</button>
     </div>
+    }
   `,
 })
 export class SheetActions {
+  protected readonly next = inject(UiNext).on;
   readonly label = input.required<string>();
   readonly busy = input(false);
   readonly disabled = input(false);

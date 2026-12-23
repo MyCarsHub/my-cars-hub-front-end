@@ -72,9 +72,12 @@ export class ListSearchField {
   /** Resting as a circle there is no room for text: the icon is the whole field. */
   protected readonly inputClass = computed(() => {
     const right = this.open() ? (this.value() ? 'pr-12' : 'pr-4') : 'pr-0 md:pr-4';
+    const hint = this.open()
+      ? 'placeholder:text-fg-subtle'
+      : 'placeholder:text-transparent md:placeholder:text-fg-subtle';
     return (
-      `w-full min-h-12 pl-11 ${right} rounded-full bg-surface text-base text-fg ` +
-      'placeholder:text-fg-subtle focus:outline-none focus:ring-2 focus:ring-inset ' +
+      `w-full min-h-12 pl-11 ${right} rounded-full bg-surface text-base text-fg ${hint} ` +
+      'focus:outline-none focus:ring-2 focus:ring-inset ' +
       'focus:ring-primary-400 [&::-webkit-search-cancel-button]:hidden'
     );
   });

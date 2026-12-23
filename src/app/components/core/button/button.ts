@@ -11,14 +11,14 @@ import {
 
 /**
  * `primary` = a ação laranja, uma por tela · `positive` = entrou dinheiro, aprovou, enviou ·
- * `strong` = the main action of a block when the page already has its orange one ·
- * `outline` = the quiet pair of `strong`.
+ * `black` = dentro de um cartão pintado · `contrast` = a ação de um bloco quando a laranja da página
+ * já existe · `outline` = a ação de apoio dentro de um cartão neutro.
  */
-export type ButtonKind = 'primary' | 'positive' | 'neutral' | 'danger' | 'strong' | 'outline';
+export type ButtonKind = 'primary' | 'positive' | 'neutral' | 'danger' | 'black' | 'outline' | 'contrast';
 export type ButtonPhase = 'idle' | 'busy' | 'done';
 
 const BASE =
-  'press relative items-center justify-center min-h-action px-5 py-2 rounded-button ' +
+  'press relative items-center justify-center rounded-button ' +
   'text-center text-base leading-tight font-semibold select-none focus:outline-none ' +
   'focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 ' +
   'focus-visible:ring-offset-canvas';
@@ -28,8 +28,9 @@ const KIND: Record<ButtonKind, string> = {
   positive: 'bg-emerald-700 text-white hover:bg-emerald-800',
   neutral: 'bg-surface-strong text-fg-body hover:text-fg',
   danger: 'bg-rose-600 text-white hover:bg-rose-700',
-  strong: 'bg-fg-strong text-canvas hover:bg-fg-body',
-  outline: 'border border-edge-strong bg-transparent text-fg hover:bg-surface-sunken',
+  black: 'bg-black text-white hover:bg-neutral-900',
+  contrast: 'bg-fg text-canvas hover:opacity-90',
+  outline: 'ring-1 ring-inset ring-edge-field text-fg hover:bg-fg/[0.07]',
 };
 
 /**
@@ -125,6 +126,8 @@ export class Button {
   readonly phase = input<ButtonPhase>('idle');
   /** Ocupa a linha inteira. */
   readonly full = input(false, { transform: booleanAttribute });
+  /** 44px: a ação de uma linha ("Mudar", "Anexar"), ao lado do texto dela. */
+  readonly small = input(false, { transform: booleanAttribute });
   readonly disabled = input(false, { transform: booleanAttribute });
 
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -136,7 +139,8 @@ export class Button {
     const color = KIND[this.phase() === 'done' ? 'positive' : this.kind() || 'primary'];
     const width = this.full() ? 'flex w-full' : 'inline-flex';
     const cursor = this.disabled() ? 'cursor-not-allowed opacity-50' : 'cursor-pointer';
-    return `${BASE} ${color} ${width} ${cursor}`;
+    const size = this.small() ? 'min-h-11 px-4 py-1.5' : 'min-h-action px-5 py-2';
+    return `${BASE} ${size} ${color} ${width} ${cursor}`;
   });
 
   constructor() {

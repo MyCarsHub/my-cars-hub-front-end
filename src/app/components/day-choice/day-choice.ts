@@ -3,6 +3,7 @@ import {
   Component,
   ElementRef,
   computed,
+  inject,
   input,
   model,
   signal,
@@ -95,11 +96,15 @@ function shortDay(iso: string): string {
       </p>
     }
 
-    @if (open()) {
+    @if (open() || beside()) {
       @if (wide()) {
-        <div class="mt-3 max-w-sm rounded-inner bg-fg/[0.04] p-3" data-testid="day-calendar">
+        <div
+          [class]="beside() ? 'mt-4' : 'mt-3 max-w-sm rounded-inner bg-fg/[0.04] p-3'"
+          data-testid="day-calendar"
+        >
           <app-calendar
             [(value)]="value"
+            [focusOnOpen]="!beside()"
             [min]="min()"
             [max]="max()"
           />
@@ -140,10 +145,14 @@ export class DayChoice {
   readonly min = input<string | null>(null);
   readonly max = input<string | null>(null);
   readonly error = input<string | null>(null);
+  /** No computador o calendário já nasce aberto (a coluna da direita de uma folha larga). */
+  readonly alwaysOpen = input(false);
 
   protected readonly id = `day-choice-${++nextId}`;
   protected readonly wide = mediaQuerySignal('(min-width: 64rem)');
+  protected readonly beside = computed(() => this.alwaysOpen() && this.wide());
   protected readonly open = signal(false);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   protected readonly draft = signal('');
   private readonly today = signal(todayInBusinessTz());
   private readonly items = viewChildren<ElementRef<HTMLButtonElement>>('item');
@@ -203,6 +212,10 @@ export class DayChoice {
   protected choose(choice: Choice): void {
     // Uma tela aberta de um dia para o outro: "Hoje" é o de agora.
     this.today.set(todayInBusinessTz());
+    if (choice === 'other' && this.beside()) {
+      this.host.querySelector<HTMLElement>('[data-day][tabindex="0"]')?.focus();
+      return;
+    }
     if (choice === 'other') {
       this.draft.set(this.value());
       this.open.set(true);

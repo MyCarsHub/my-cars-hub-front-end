@@ -10,6 +10,7 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
 import { OwnersService } from '../../services/owners.service';
+import { UiNext } from '../../services/ui-next.service';
 import { Owner, OwnerPayoutSummary } from '../../types/owner.types';
 import { OwnersList } from './owners-list';
 
@@ -61,7 +62,7 @@ describe('OwnersList', () => {
   let summary: ReturnType<typeof vi.fn>;
   let navigate: MockInstance<Router['navigate']>;
 
-  function setup(opts: { mobile?: boolean; query?: Record<string, string> } = {}) {
+  function setup(opts: { mobile?: boolean; query?: Record<string, string>; uiNext?: Pick<UiNext, 'on' | 'enterShell'> } = {}) {
     TestBed.resetTestingModule();
     summary = vi.fn().mockReturnValue(of(SUMMARY));
     TestBed.configureTestingModule({
@@ -70,6 +71,7 @@ describe('OwnersList', () => {
         provideRouter([]),
         provideNoopAnimations(),
         ApiErrorService,
+        ...(opts.uiNext ? [{ provide: UiNext, useValue: opts.uiNext }] : []),
         { provide: LayoutStore, useValue: { isMobile: signal(opts.mobile ?? false) } },
         {
           provide: ActivatedRoute,
@@ -252,5 +254,14 @@ describe('OwnersList', () => {
     fixture.detectChanges();
     expect(el.querySelector('app-alert-banner')).toBeNull();
     expect(text(kpi(el, 'pending'))).toContain('R$ 4.865,77');
+  });
+
+  it('o visual novo é desligado com a página aberta: a lista de hoje carrega, sem ficar no esqueleto', () => {
+    const on = signal(true);
+    const { fixture, el } = setup({ mobile: true, uiNext: { on, enterShell: () => () => undefined } });
+    on.set(false);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('[data-owner-card]').length).toBe(3);
   });
 });

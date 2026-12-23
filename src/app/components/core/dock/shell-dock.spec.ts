@@ -185,6 +185,14 @@ describe('ShellDock', () => {
     expect(action(el)?.getAttribute('href')).toBe('/manutencoes/novo');
   });
 
+  it.each(['/proprietarios?status=PENDING', '/proprietarios/novo', '/proprietarios/o-1', '/proprietarios/o-1/repasse?periodo=2026-11'])(
+    '%s: Frota, e só ela',
+    (url) => {
+      const active = dockPlaces(NAV_ITEMS, url).filter((place) => place.active);
+      expect(active.map((place) => place.label)).toEqual(['Frota']);
+    },
+  );
+
   it('em Multas só Multas acende, nunca Frota junto, e o + é "Nova multa"', async () => {
     const el = await render({ role: 'OWNER', url: '/multas?status=PENDING' });
     const marked = [...el.querySelectorAll('[aria-current]')];

@@ -36,7 +36,7 @@ type RangeEnd = 'start' | 'end';
   imports: [Calendar],
   templateUrl: './calendar-inline.html',
   styleUrls: ['./calendar-field.css', './calendar-inline.css'],
-  host: { '[class.next]': 'next()' },
+  host: { '[class.next]': 'next()', '[class.split]': 'split()' },
 })
 export class CalendarInline {
   readonly mode = input<'range' | 'day'>('range');
@@ -50,6 +50,8 @@ export class CalendarInline {
   readonly blockedLabel = input('Bloqueado');
   readonly marked = input<readonly string[]>([]);
   readonly markedLabel = input('Marcado');
+  /** Folha de duas colunas (visual novo): a grade é a de quem usa, com o mês à esquerda. */
+  readonly split = input(false);
 
   protected readonly id = `ci-${++nextId}`;
   protected readonly next = inject(UiNext).on;

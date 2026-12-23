@@ -1,4 +1,4 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -8,16 +8,22 @@ import {
   OnInit,
   ViewEncapsulation,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
 import { BackLink } from '../../../components/core/back-link/back-link';
+import { Icon } from '../../../components/core/icon/icon';
 import { ConfirmDialog } from '../../../components/core/confirm-dialog/confirm-dialog';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
+import { DockStore } from '../../../components/core/dock/dock.store';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
 import { CarSinceSheet } from '../../../components/owner-payouts/car-since-sheet';
 import { ChangePayoutDatesSheet } from '../../../components/owner-payouts/change-payout-dates-sheet';
@@ -36,10 +42,13 @@ import { ApiErrorService } from '../../../services/api-error.service';
 import { NotificationService } from '../../../services/notification.service';
 import { OwnerPayoutPeriodsService } from '../../../services/owner-payout-periods.service';
 import { OwnerReimbursementsService } from '../../../services/owner-reimbursements.service';
+import { UiNext } from '../../../services/ui-next.service';
+import { VehiclePictures } from '../../../services/vehicle-pictures';
 import { SessionService } from '../../../services/session.service';
 import { PeriodOwnerRow, PeriodStatement } from '../../../types/owner-period.types';
 import { isImageUrl } from '../../../utils/open-signed-url';
 import { fullDate } from '../../../utils/owners-view';
+import { formatPlate } from '../../../utils/display-format';
 import { todayInBusinessTz } from '../../../utils/business-clock';
 import {
   addDays,
@@ -49,11 +58,14 @@ import {
   statementFileName,
   withPeriod,
 } from '../../../utils/payout-periods';
+import { periodChip, statementState } from '../../../utils/owner-payout-now';
 import { cannotMark, payoutTitle } from '../../../utils/payout-edit-view';
 import { breakdownChip } from '../../../utils/period-breakdown';
 import { StatementCarSection } from './statement-car';
 import { StatementEdit } from './statement-edit';
 import { StatementEmail } from './statement-email';
+import { StatementHero, nothingReceived } from './statement-hero';
+import { StatementSide } from './statement-side';
 import { ReceiptView, StatementSummary } from './statement-summary';
 
 /** Até um ano de semanas para trás no seletor (o máximo do back). */
@@ -78,7 +90,7 @@ type SheetState =
   // Só a folha de impressão (prefixada, `@media print`): precisa alcançar o body e o shell.
   encapsulation: ViewEncapsulation.None,
   styleUrl: './owner-statement.print.css',
-  providers: [StatementEmail, StatementEdit],
+  providers: [StatementEmail, StatementEdit, VehiclePictures],
   imports: [
     RouterLink,
     DefaultPageLayout,
@@ -89,6 +101,10 @@ type SheetState =
     ConfirmDialog,
     StatementCarSection,
     StatementSummary,
+    StatementHero,
+    StatementSide,
+    Icon,
+    NgTemplateOutlet,
     MarkPayoutSheet,
     ReimbursementSheet,
     PeriodStepper,
@@ -111,10 +127,18 @@ export class OwnerStatement implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly doc = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly dock = inject(DockStore);
+  /** Visual novo: o cartão laranja no topo e a ação na barra de baixo. A folha impressa não muda. */
+  protected readonly next = inject(UiNext).on;
+  protected readonly pictures = inject(VehiclePictures);
   protected readonly email = inject(StatementEmail);
   protected readonly edit = inject(StatementEdit);
 
   protected readonly ownerId = this.route.snapshot.paramMap.get('id') ?? '';
+  /** A leitura do extrato em curso: a seguinte a cancela, para a velha não chegar por último. */
+  private reading = Subscription.EMPTY;
+  /** Idem para o endereço do comprovante: o de um período não aparece no outro. */
+  private receiptReading = Subscription.EMPTY;
   protected readonly history = signal<PeriodOwnerRow[]>([]);
   protected readonly key = signal<string | null>(null);
   protected readonly statement = signal<PeriodStatement | null>(null);
@@ -135,7 +159,7 @@ export class OwnerStatement implements OnInit {
 
   protected readonly loading = computed(() => this.statement() === null && this.error() === null);
   protected readonly locked = computed(() => this.statement()?.status === 'PAID');
-  private readonly today = todayInBusinessTz();
+  protected readonly today = todayInBusinessTz();
   protected readonly markable = computed(() => {
     const s = this.statement();
     return !!s && canMarkPeriod(s.period, this.today);
@@ -156,7 +180,13 @@ export class OwnerStatement implements OnInit {
     const s = this.statement();
     if (!s) return null;
     const status = s.settledLater ? 'PAID' : s.status;
-    return breakdownChip({ status, paidOn: s.paidOn, end: s.period.end }, this.today);
+    const chipOf = this.next() ? periodChip : breakdownChip;
+    return chipOf({ status, paidOn: s.paidOn, end: s.period.end, totalCents: s.totalCents }, this.today);
+  });
+  /** Fechado em R$ 0,00: marcar não é sugerido, mas segue nos 3 pontos. */
+  protected readonly emptyMarkable = computed(() => {
+    const s = this.statement();
+    return !!s && s.status === 'PENDING' && statementState(s, this.today) === 'none';
   });
   protected readonly index = computed(() => this.history().findIndex((r) => r.period.key === this.key()));
   protected readonly older = computed(() => {
@@ -177,6 +207,20 @@ export class OwnerStatement implements OnInit {
   protected readonly currentLabel = computed(() =>
     this.edit.details()?.datesChosen ? 'Período atual, datas escolhidas' : 'Período atual',
   );
+  /** Embaixo do título, na pílula do visual novo. */
+  protected readonly periodDetail = computed(() => {
+    const s = this.statement();
+    if (!s || !this.next()) return null;
+    if (this.locked()) return 'Período fechado';
+    if (this.edit.details()?.datesChosen) return 'Datas escolhidas';
+    if (s.period.frequency === 'MONTHLY') return null;
+    return s.period.frequency === 'WEEKLY' ? 'Repasse semanal' : 'Repasse quinzenal';
+  });
+  /**
+   * A folha: hoje é a própria tela. No visual novo só existe ao imprimir, ou escondida quando há
+   * comprovante em imagem, que precisa ter baixado antes da impressão.
+   */
+  protected readonly paper = computed(() => !this.next() || this.printing() || !!this.receipt()?.image);
   protected readonly administrator = computed(
     () => this.statement()?.administratorName || this.session.getItem('selectedCompanyName') || 'Administradora',
   );
@@ -197,7 +241,7 @@ export class OwnerStatement implements OnInit {
   protected readonly vehicleOptions = computed<ReimbursementVehicleOption[]>(() =>
     (this.statement()?.cars ?? []).map((c) => ({
       id: c.vehicleId,
-      label: [c.plate, [c.brand, c.model].filter(Boolean).join(' ')].filter(Boolean).join(' · '),
+      label: [this.next() ? formatPlate(c.plate) : c.plate, [c.brand, c.model].filter(Boolean).join(' ')].filter(Boolean).join(' · '),
     })),
   );
   protected readonly sheetVehicles = computed<ReimbursementVehicleOption[]>(() => {
@@ -210,6 +254,31 @@ export class OwnerStatement implements OnInit {
     const state = this.sheet();
     return state?.kind === 'edit' ? state.item : null;
   });
+
+  constructor() {
+    effect((onCleanup) => {
+      const s = this.statement();
+      if (!this.next() || !s) return;
+      const state = statementState(s, this.today);
+      const ready = state === 'ready';
+      const dates = nothingReceived(s);
+      onCleanup(
+        untracked(() =>
+          this.dock.take({
+            label: () => (dates ? 'Mudar datas' : ready ? 'Marcar como repassado' : 'Compartilhar'),
+            icon: () => (dates ? 'calendar' : ready ? 'check' : 'upload'),
+            // Embaixo do cartão laranja o botão da barra é o claro.
+            quiet: () => !dates && (state === 'open' || ready),
+            run: () => (dates ? this.changeDates() : ready ? this.marking.set(true) : this.share()),
+          }),
+        ),
+      );
+    });
+    effect(() => {
+      const ids = (this.statement()?.cars ?? []).map((c) => c.vehicleId);
+      if (this.next()) untracked(() => this.pictures.load(ids));
+    });
+  }
 
   ngOnInit(): void {
     if (!this.email.owner()) this.email.load(this.ownerId);
@@ -248,9 +317,11 @@ export class OwnerStatement implements OnInit {
       replaceUrl: true,
     });
     this.edit.load(this.ownerId, key, soft);
-    this.periods.statement(this.ownerId, key).subscribe({
+    this.reading.unsubscribe();
+    this.receiptReading.unsubscribe();
+    this.receiptLoading.set(false);
+    this.reading = this.periods.statement(this.ownerId, key).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (s) => {
-        if (key !== this.key()) return;
         const blocked = this.reloading() ? cannotMark(s, this.today) : null;
         this.reloading.set(false);
         if (blocked) {
@@ -263,7 +334,6 @@ export class OwnerStatement implements OnInit {
         if (canMarkPeriod(s.period, this.today)) this.email.loadStatus(this.ownerId, key);
       },
       error: (err: unknown) => {
-        if (key !== this.key()) return;
         // Sem o repasse de agora não há o que confirmar: a folha sai e o motivo fica na página.
         if (this.reloading()) this.closeMark();
         const message = this.apiErrors.messageFor(err, 'Não foi possível carregar o extrato.');
@@ -329,7 +399,7 @@ export class OwnerStatement implements OnInit {
       return;
     }
     this.receiptLoading.set(true);
-    this.periods.receiptUrl(this.ownerId, s.period.key).subscribe({
+    this.receiptReading = this.periods.receiptUrl(this.ownerId, s.period.key).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ url }) => {
         this.receiptLoading.set(false);
         this.receipt.set({ url, image: isImageUrl(url) });

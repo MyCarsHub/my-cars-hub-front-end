@@ -27,6 +27,6 @@ export class KvList {
   readonly inset = input(false, { transform: booleanAttribute });
   /** Dentro de uma folha, que já tem o próprio respiro. */
   readonly flush = input(false, { transform: booleanAttribute });
-  /** New look: rows a line apart, for a card that also carries a big number or a drawing. */
+  /** Linhas juntas e valor no peso normal: a ficha de uma pessoa, a conta de um repasse. */
   readonly dense = input(false, { transform: booleanAttribute });
 }

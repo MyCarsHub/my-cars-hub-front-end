@@ -9,11 +9,13 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerPayoutEditService } from '../../services/owner-payout-edit.service';
 import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
+import { UiNext } from '../../services/ui-next.service';
 import { formatBRL } from '../../types/dashboard.types';
 import { EditPayoutRequest } from '../../types/owner-payout-edit.types';
 import { PeriodStatement } from '../../types/owner-period.types';
@@ -21,8 +23,12 @@ import { todayInBusinessTz } from '../../utils/business-clock';
 import { markPayoutErrors } from '../../utils/mark-payout-errors';
 import { periodRange, dayMonth } from '../../utils/payout-periods';
 import { formatPtBrMoney, parsePtBrMoneyCents } from '../../utils/ptbr-number';
+import { mediaQuerySignal } from '../../utils/viewport';
 import { AlertBanner } from '../alert-banner/alert-banner';
 import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
+import { PaintedCard } from '../core/painted-card/painted-card';
+import { DayChoice } from '../day-choice/day-choice';
+import { AmountBox } from './amount-box';
 import { AttachmentPicker } from './attachment-picker';
 import { PayoutMarkFields } from './payout-mark-fields';
 import { SheetActions } from './sheet-actions';
@@ -34,8 +40,97 @@ import { SheetActions } from './sheet-actions';
 @Component({
   selector: 'app-edit-payout-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, AlertBanner, AttachmentPicker, PayoutMarkFields, SheetActions],
+  imports: [
+    AlertBanner,
+    AmountBox,
+    AttachmentPicker,
+    BottomSheet,
+    DayChoice,
+    NgTemplateOutlet,
+    PaintedCard,
+    PayoutMarkFields,
+    SheetActions,
+  ],
   template: `
+    @if (next()) {
+    <app-bottom-sheet
+      title="Editar repasse"
+      [subtitle]="subtitle()"
+      [busy]="busy()"
+      [quietScroll]="true"
+      [size]="wide() ? 'wide' : 'md'"
+      (closed)="onClosed()"
+    >
+      <form class="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:gap-x-8" novalidate (submit)="submit($event)">
+        <div class="flex flex-col gap-5">
+          @if (!negative()) {
+            <app-amount-box
+              [(amount)]="amount"
+              [totalCents]="statement().totalCents"
+              [error]="errors().amount ?? null"
+            />
+          }
+          <app-day-choice
+            label="Dia do Pix"
+            [required]="true"
+            [(value)]="paidOn"
+            [min]="statement().period.start"
+            [max]="today"
+            [error]="errors().paidOn ?? null"
+          />
+          <app-attachment-picker
+            label="Comprovante do Pix"
+            hint="PDF ou foto, até 20 MB"
+            [current]="statement().hasReceipt"
+            [currentName]="receiptName()"
+            (picked)="file.set($event)"
+          />
+        </div>
+        <div class="flex flex-col justify-end gap-4">
+          @if (changes().length > 0) {
+            <app-painted-card tone="white" data-edit-changes>
+              <div>
+                <h3 class="text-sm font-normal text-black/70">O que muda</h3>
+                <dl class="mt-1 flex flex-col gap-1.5">
+                  @for (c of changes(); track c.label) {
+                    <div class="flex items-baseline justify-between gap-3 text-base">
+                      <dt>{{ c.label }}</dt>
+                      <dd class="text-right tabular-nums">
+                        @if (c.from) {
+                          <span class="sr-only">de </span><s class="mr-1.5 text-black/70">{{ c.from }}</s><span class="sr-only"> para </span>
+                        }{{ c.to }}
+                      </dd>
+                    </div>
+                  }
+                </dl>
+              </div>
+            </app-painted-card>
+          }
+          <p class="px-1 text-sm text-fg-muted text-pretty">
+            Fica registrado quem mudou. Para trocar as datas do período, use Desfazer repasse.
+          </p>
+          @if (wide()) { <ng-container [ngTemplateOutlet]="actions" /> }
+        </div>
+      </form>
+      @if (!wide()) {
+        <div sheetFooter><ng-container [ngTemplateOutlet]="actions" /></div>
+      }
+    </app-bottom-sheet>
+
+    <ng-template #actions>
+      <app-sheet-actions
+        class="lg:pt-0"
+        [label]="saveLabel()"
+        [busy]="busy()"
+        [disabled]="changes().length === 0"
+        (confirmed)="save()"
+      >
+        @if (serverError(); as message) {
+          <app-alert-banner variant="error" [message]="message" data-edit-error />
+        }
+      </app-sheet-actions>
+    </ng-template>
+    } @else {
     <app-bottom-sheet title="Editar repasse" [subtitle]="subtitle()" [busy]="busy()" (closed)="onClosed()">
       <form class="flex flex-col gap-5" novalidate (submit)="submit($event)">
         <app-payout-mark-fields
@@ -61,7 +156,7 @@ import { SheetActions } from './sheet-actions';
               @for (c of changes(); track c.label) {
                 <div class="flex items-baseline justify-between gap-3 text-base">
                   <dt class="text-fg-soft">{{ c.label }}</dt>
-                  <dd class="text-right text-fg tabular-nums">{{ c.text }}</dd>
+                  <dd class="text-right text-fg tabular-nums">{{ c.from ? 'de ' + c.from + ' para ' + c.to : c.to }}</dd>
                 </div>
               }
             </dl>
@@ -75,7 +170,7 @@ import { SheetActions } from './sheet-actions';
 
       <app-sheet-actions
         sheetFooter
-        [label]="saved() ? 'Enviar comprovante' : 'Salvar mudanças'"
+        [label]="saveLabel()"
         [busy]="busy()"
         [disabled]="changes().length === 0"
         (cancelled)="sheet().requestClose()"
@@ -86,9 +181,12 @@ import { SheetActions } from './sheet-actions';
         }
       </app-sheet-actions>
     </app-bottom-sheet>
+    }
   `,
 })
 export class EditPayoutSheet implements OnInit {
+  protected readonly next = inject(UiNext).on;
+  protected readonly wide = mediaQuerySignal('(min-width: 64rem)');
   private readonly service = inject(OwnerPayoutEditService);
   private readonly periods = inject(OwnerPayoutPeriodsService);
   private readonly apiErrors = inject(ApiErrorService);
@@ -141,17 +239,17 @@ export class EditPayoutSheet implements OnInit {
   protected readonly changes = computed(() => {
     const { amountCents, paidOn } = this.body();
     const before = this.current().paidOn;
-    const out: { label: string; text: string }[] = [];
+    const out: { label: string; from: string | null; to: string }[] = [];
     if (amountCents !== undefined) {
-      out.push({ label: 'Valor', text: `de ${formatBRL(this.currentCents())} para ${formatBRL(amountCents)}` });
+      out.push({ label: 'Valor', from: formatBRL(this.currentCents()), to: formatBRL(amountCents) });
     }
     if (paidOn) {
-      const text = before ? `de ${dayMonth(before)} para ${dayMonth(paidOn)}` : dayMonth(paidOn);
-      out.push({ label: 'Dia do Pix', text });
+      out.push({ label: 'Dia do Pix', from: before && dayMonth(before), to: dayMonth(paidOn) });
     }
-    if (this.file()) out.push({ label: 'Comprovante', text: 'Arquivo novo' });
+    if (this.file()) out.push({ label: 'Comprovante', from: null, to: 'Arquivo novo' });
     return out;
   });
+  protected readonly saveLabel = computed(() => (this.saved() ? 'Enviar comprovante' : 'Salvar mudanças'));
 
   ngOnInit(): void {
     if (!this.negative()) this.amount.set(formatPtBrMoney(this.currentCents()));

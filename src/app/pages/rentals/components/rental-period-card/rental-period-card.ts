@@ -37,7 +37,7 @@ import { rentalPeriod } from './rental-period';
           <p class="mt-2.5 text-sm text-fg-body tabular-nums" data-testid="period-caption">
             {{ period().caption }}
           </p>
-          <dl appKvList flush dense>
+          <dl appKvList flush dense class="next:pt-3! next:pb-0!">
             @if (pickup(); as p) {
               <div data-testid="period-pickup">
                 <dt>Retirada</dt>

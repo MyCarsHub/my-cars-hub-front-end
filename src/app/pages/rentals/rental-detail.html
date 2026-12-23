@@ -690,7 +690,7 @@
       @if (!isDriver) {
         <app-linked-fines-card headInside [rentalId]="r.id" [vehiclePlate]="vehiclePlate()" />
         <div class="space-y-4 sm:space-y-6 next:space-y-0 next:grid next:gap-stack next:items-start next:md:grid-cols-2 next:lg:grid-cols-1">
-          <app-notes-panel headInside linkType="RENTAL" defaultKind="COMPLAINT" [linkId]="r.id" [linkLabel]="vehiclePlate()" />
+          <app-notes-panel linkType="RENTAL" defaultKind="COMPLAINT" [linkId]="r.id" [linkLabel]="vehiclePlate()" />
           @if (r.notes || next()) {
             <app-page-card title="Observações">
               <div class="p-4 sm:p-6 text-sm next:text-base text-fg-soft next:text-fg-muted whitespace-pre-line wrap-anywhere">{{ r.notes || 'Sem observações neste aluguel.' }}</div>

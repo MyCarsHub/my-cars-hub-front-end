@@ -154,7 +154,7 @@ export interface StepPanelContext {
                       />
                       <div class="mt-3 grid grid-cols-2 gap-2 sm:flex">
                         <button
-                          appButton="strong"
+                          appButton="contrast"
                           type="button"
                           class="px-3! sm:px-5!"
                           [attr.aria-pressed]="view(row.step.key) === 'photos'"

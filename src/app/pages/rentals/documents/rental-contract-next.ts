@@ -155,7 +155,7 @@ const BLOCK: Partial<Record<SignatureStatus, ContractBlock>> = {
       } @else if (contract()) {
         <div class="grid gap-2 sm:flex sm:flex-wrap">
           @if (canRequest()) {
-            <button appButton="strong" type="button" (click)="request.emit()">
+            <button appButton="contrast" type="button" (click)="request.emit()">
               <app-icon [name]="resend() ? 'refresh' : 'edit'" [size]="20" />
               {{ resend() ? 'Reenviar para assinatura' : 'Solicitar assinatura' }}
             </button>
@@ -172,7 +172,7 @@ const BLOCK: Partial<Record<SignatureStatus, ContractBlock>> = {
           }
           @if (status() === 'SIGNED') {
             <button
-              appButton="strong"
+              appButton="contrast"
               type="button"
               [phase]="downloading() ? 'busy' : 'idle'"
               (click)="download.emit()"

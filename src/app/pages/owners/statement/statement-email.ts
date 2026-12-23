@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { NotificationService } from '../../../services/notification.service';
 import { OwnerStatementEmailService } from '../../../services/owner-statement-email.service';
+import { UiNext } from '../../../services/ui-next.service';
 import {
   OwnerStatementEmailOwner,
   StatementEmailSend,
@@ -28,6 +29,7 @@ export class StatementEmail {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly next = inject(UiNext).on;
 
   /** `null` enquanto não leu ou se a leitura falhou (back sem a rota): a ação não aparece. */
   readonly owner = signal<OwnerStatementEmailOwner | null>(null);
@@ -75,7 +77,7 @@ export class StatementEmail {
   /** "Último envio 08/12 · 14:32", ou `null` quando o período nunca saiu. */
   lastSent(period: string): string | null {
     const at = this.sends().get(period)?.sentAt;
-    return at ? `Último envio ${dayTime(at)}` : null;
+    return at ? `Último envio ${dayTime(at, this.next() ? ', ' : undefined)}` : null;
   }
 
   private remember(period: string, r: StatementEmailSend): void {
