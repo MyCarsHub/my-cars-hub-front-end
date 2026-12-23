@@ -1,5 +1,5 @@
 <app-default-page-layout
-  [title]="isEdit() ? 'Editar motorista' : 'Novo motorista'"
+  [title]="(next() ? !creating : isEdit()) ? 'Editar motorista' : 'Novo motorista'"
   [description]="next() ? (stored()?.name ?? '') : 'Preencha as informações do motorista.'"
 >
   @if (next() && !firstDriver() && !sentInvite() && !inviteResult()) {

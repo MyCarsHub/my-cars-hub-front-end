@@ -307,12 +307,13 @@ describe.each(LOOKS)('DriverForm - register and invite ($look)', ({ next }) => {
       const LINK = 'https://mycarshub.app.br/convite/tok_drv42';
       const sentArea = () => dom().querySelector<HTMLElement>('[data-testid="invite-sent"]');
 
-      it('PENDING + acceptUrl: stays on a share panel instead of leaving, and keeps the toast', async () => {
+      it('PENDING + acceptUrl: stays on a share panel instead of leaving', async () => {
         await register({ status: 'PENDING', inviteId: 'inv-1', emailDelivery: 'QUEUED', acceptUrl: LINK });
 
         expect(router.url).toBe('/motoristas/novo');
-        expect(toasts().map((t) => t.message)).toContain(
-          'Motorista cadastrado. Convite enviado para joao@example.com.',
+        // No visual novo o painel já diz isso: o aviso por cima repetia a frase.
+        expect(toasts().map((t) => t.message)).toEqual(
+          next ? [] : ['Motorista cadastrado. Convite enviado para joao@example.com.'],
         );
         const area = sentArea();
         expect(area?.textContent).toContain('Motorista cadastrado e convite enviado');
@@ -324,6 +325,17 @@ describe.each(LOOKS)('DriverForm - register and invite ($look)', ({ next }) => {
         expect(new URL(wa?.getAttribute('href') ?? '').searchParams.get('text')).toContain(LINK);
         expect(wa?.getAttribute('rel')).toContain('noopener');
         expect(dom().querySelector('form')).toBeNull();
+      });
+
+      it('the panel keeps the registration title and names the link once', async () => {
+        await register({ status: 'PENDING', inviteId: 'inv-1', acceptUrl: LINK });
+
+        expect(dom().querySelector('h1')?.textContent?.trim()).toBe(next ? 'Novo motorista' : 'Editar motorista');
+        expect(sentArea()?.textContent?.match(/Link do convite/g)).toHaveLength(next ? 1 : 2);
+        expect(labelled('Link do convite').value).toBe(LINK);
+        expect(sentArea()?.querySelector('[role="status"]')?.textContent).toContain(
+          'Motorista cadastrado e convite enviado',
+        );
       });
 
       it('Concluir goes where a registration without a link goes, and drops the link', async () => {
@@ -372,6 +384,7 @@ describe.each(LOOKS)('DriverForm - register and invite ($look)', ({ next }) => {
       expect(dom().querySelector('[role="alert"]')?.textContent).toContain(
         'Motorista cadastrado, mas o convite não foi enviado (já existe um convite pendente para este e-mail).',
       );
+      expect(dom().querySelector('h1')?.textContent?.trim()).toBe(next ? 'Novo motorista' : 'Editar motorista');
       expect(dom().querySelector('[data-testid="invite-from-members"]')).not.toBeNull();
       expect(dom().querySelector('[data-testid="resend-invite"]')).toBeNull();
       expect(dom().querySelector('form')).toBeNull();

@@ -842,8 +842,8 @@ export class DriverForm implements OnInit {
       return;
     }
     if (outcome.kind === 'sent') {
-      this.notifications.success(outcome.message + docs);
       const link = this.savedInvite?.acceptUrl?.trim();
+      if (!link || !this.next()) this.notifications.success(outcome.message + docs);
       if (link) {
         // Keep the link out of the field that outlives this call: only the panel holds it.
         this.savedInvite = { ...this.savedInvite, status: 'PENDING', acceptUrl: null };
