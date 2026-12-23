@@ -17,18 +17,18 @@ import { UiNext } from '../../../services/ui-next.service';
       <button
         type="button"
         data-detran-only-toggle
-        class="flex w-full items-center gap-3 rounded-card bg-surface px-4 py-3 text-left cursor-pointer
+        class="flex w-full items-center gap-3.5 min-h-14 rounded-card bg-surface px-4 py-2.5 text-left cursor-pointer
                focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
         [attr.aria-pressed]="only()"
         (click)="toggled.emit()"
       >
-        <app-icon name="alert" class="shrink-0 text-fg" />
+        <app-icon name="alert" class="w-8 shrink-0 justify-center text-fg" />
         <span class="min-w-0 grow">
-          <span class="block text-base font-semibold text-fg">{{ title() }}</span>
+          <span class="block text-base font-semibold text-fg">{{ nextTitle() }}</span>
           @if (only()) {
             <span class="block text-sm font-semibold text-fg">{{ action() }}</span>
           } @else {
-            <span class="block text-sm text-fg-muted">Complete para buscar multas</span>
+            <span class="block text-sm text-fg-muted">Complete para alugar e buscar multas</span>
           }
         </span>
         @if (!only()) {
@@ -90,6 +90,10 @@ export class VehiclesPending {
   protected readonly title = computed(() => {
     const n = this.count();
     return n === 1 ? '1 carro sem RENAVAM ou UF' : `${n} carros sem RENAVAM ou UF`;
+  });
+  protected readonly nextTitle = computed(() => {
+    const n = this.count();
+    return n === 1 ? '1 carro com dados pendentes' : `${n} carros com dados pendentes`;
   });
   protected readonly action = computed(() => (this.only() ? 'Mostrar todos' : 'Ver só esses'));
 }

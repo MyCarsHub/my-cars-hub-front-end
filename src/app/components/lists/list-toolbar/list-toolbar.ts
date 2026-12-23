@@ -19,7 +19,6 @@ import {
 } from '@angular/core';
 import { UiNext } from '../../../services/ui-next.service';
 import { FilterButton, FilterSheet } from '../../core/filter-sheet/filter-sheet';
-import { CHOICE_FILL } from '../../core/selection-marker/selection-marker';
 import { FilterChipGroup, type FilterChipOption } from '../../filter-chip-group/filter-chip-group';
 import { ListSearchField } from './list-search-field';
 
@@ -35,8 +34,8 @@ import { ListSearchField } from './list-search-field';
  * On a checkbox it adds no look: in the new look the box counts as one filter while it is checked,
  * brings up "Limpar filtros" by itself and is unchecked by it.
  *
- * A date has the look of a select and counts while it holds a day. Its label goes around it, in an
- * element marked `listFilters`.
+ * A date has the look of a select and counts while it holds a day. In the new look the name of a
+ * field goes above it: `<label listFilters>` around it (`ListFilterLabel`).
  */
 @Directive({
   selector:
@@ -86,10 +85,17 @@ export class ListPeriod {
       'w-full text-base text-fg cursor-pointer focus:outline-none focus-visible:ring-2 ' +
       'focus-visible:ring-inset focus-visible:ring-primary-400 ' +
       (this.ui.on()
-        ? `min-h-12 pl-5 pr-10 rounded-full font-semibold text-left text-ellipsis ${CHOICE_FILL}`
+        ? 'min-h-12 pl-5 pr-10 rounded-full font-semibold text-left text-ellipsis bg-surface'
         : 'sm:w-auto min-h-[44px] px-3 rounded-xl border border-edge-field bg-surface'),
   );
 }
+
+/** The name above a field of the "Filtros" sheet: `<label listFilters>Tipo <select …></label>`. */
+@Directive({
+  selector: 'label[listFilters]',
+  host: { class: 'flex flex-col gap-1.5 text-sm font-medium text-fg-muted' },
+})
+export class ListFilterLabel {}
 
 /** The four cards of a list (`app-list-kpis`), between the search row and the tabs. New look only. */
 @Directive({ selector: '[listSummary]' })
@@ -129,7 +135,7 @@ let nextId = 0;
     <!-- A second line that a select opens (e.g. "Vencimento: Escolher datas" → De / Até). -->
     <ng-template #below><ng-content select="[listFiltersBelow]" /></ng-template>
 
-    <div [class]="next() ? 'space-y-stack' : 'space-y-3'">
+    <div [class]="next() ? 'space-y-stack max-sm:space-y-4' : 'space-y-3'">
       @if (next()) {
         @if (hasTopRow()) {
         <div data-list-top class="flex items-center gap-2">
@@ -319,7 +325,7 @@ export class ListToolbar<T = string> implements AfterContentChecked {
   /** Each choice in the sheet already filters the list behind it; the button says what is there. */
   protected readonly applyLabel = computed(() => {
     const count = this.resultCount();
-    if (count === null) return 'Ver lista';
+    if (count === null) return 'Ver resultado';
     return count === 0 ? 'Nenhum resultado' : `Ver ${this.resultsText()}`;
   });
 

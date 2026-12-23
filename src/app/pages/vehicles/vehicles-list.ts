@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
   OnInit,
   computed,
   inject,
@@ -17,6 +18,7 @@ import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { ApiErrorService } from '../../services/api-error.service';
+import { DashboardService } from '../../services/dashboard.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { NotificationService } from '../../services/notification.service';
 import { UiNext } from '../../services/ui-next.service';
@@ -24,6 +26,7 @@ import { ListCreate } from '../../components/lists/list-create/list-create';
 import { ListKpiCards } from '../../components/lists/list-kpis/list-kpis';
 import { tabsWithCounts } from '../../components/lists/list-tabs';
 import {
+  ListFilterLabel,
   ListFilterSelect,
   ListSummary,
   ListToolbar,
@@ -32,7 +35,9 @@ import { ListLoad } from '../../components/lists/list-load';
 import { ListTotals } from '../../components/lists/list-totals';
 import { VehicleRecords } from './components/vehicle-records';
 import { VehiclesPending } from './components/vehicles-pending';
-import { FLEET_TABS, type FleetTotal, fleetKpis, fleetTotalSources } from './vehicle-list-kpis';
+import { OpenRentals } from '../rentals/open-rentals';
+import { RentalService } from '../rentals/rental.service';
+import { FLEET_TABS, type FleetFigure, fleetKpis, fleetTotalSources } from './vehicle-list-kpis';
 import {
   VEHICLE_SORT_OPTIONS,
   VEHICLE_TYPE_OPTIONS,
@@ -66,6 +71,7 @@ const TYPE_OPTIONS: Array<{ value: VehicleType | ''; label: string }> = [
     VehiclesPending,
     ListCreate,
     ListKpiCards,
+    ListFilterLabel,
     ListFilterSelect,
     ListSummary,
     ListToolbar,
@@ -77,6 +83,7 @@ export class VehiclesList implements OnInit {
   private readonly vehiclesService = inject(VehiclesService);
   protected readonly ui = inject(UiNext);
   private readonly life = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly notify = inject(NotificationService);
   private readonly apiErrors = inject(ApiErrorService);
 
@@ -122,7 +129,9 @@ export class VehiclesList implements OnInit {
   });
 
   /** Visual novo: os números da frota (cartões e abas). Só carrega com a chave ligada. */
-  protected readonly totals = new ListTotals<FleetTotal>();
+  protected readonly totals = new ListTotals<FleetFigure>();
+  /** Visual novo: com quem está cada carro. */
+  protected readonly holders = new OpenRentals();
   protected readonly kpis = computed(() => fleetKpis((key) => this.totals.of(key)));
   protected readonly noun = ['veículo', 'veículos'] as const;
 
@@ -277,7 +286,9 @@ export class VehiclesList implements OnInit {
   }
 
   private loadTotals(): void {
-    if (this.ui.on()) this.totals.load(fleetTotalSources(this.vehiclesService));
+    if (!this.ui.on()) return;
+    this.totals.load(fleetTotalSources(this.vehiclesService, this.injector.get(DashboardService)));
+    this.holders.load(this.injector.get(RentalService));
   }
 
   /** "Ver só esses" ↔ "Mostrar todos". */

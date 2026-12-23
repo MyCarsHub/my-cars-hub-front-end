@@ -10,10 +10,19 @@ import {
 import { Router, type Params } from '@angular/router';
 
 import { UiNext } from '../../services/ui-next.service';
+import { Icon } from '../core/icon/icon';
+import type { IconName } from '../core/icon/icon-set';
 import { countUp } from './kpi-count-up';
 import { KpiBlocks, KpiDrawing, KpiParts, KpiRing, drawingOf, shareOf } from './kpi-drawing';
-import { KpiCardSize, KpiCardTone, KpiCardVariant, KpiDelta, KpiFace, KpiFaceState } from './kpi-face';
-import { drawingInk, nextFace } from './kpi-face-next';
+import {
+  KpiCardSize,
+  KpiCardTone,
+  KpiCardVariant,
+  KpiDelta,
+  KpiFace,
+  KpiFaceState,
+} from './kpi-face';
+import { drawingInk, emptyBlock, nextFace } from './kpi-face-next';
 import { todayFace } from './kpi-face-today';
 import { figureSize, fitSize, splitFigure } from './kpi-figure';
 import { KpiFigureText } from './kpi-figure-text';
@@ -48,7 +57,7 @@ export { formatKpiNumber, type KpiNumberFormat } from './kpi-number';
 @Component({
   selector: 'div[app-kpi-card]',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KpiFigureText, KpiRing, KpiBlocks],
+  imports: [Icon, KpiFigureText, KpiRing, KpiBlocks],
   encapsulation: ViewEncapsulation.None,
   /*
    * New look: the cards of one strip (up to six, nothing else in the grid) have ONE height, in
@@ -73,11 +82,17 @@ export { formatKpiNumber, type KpiNumberFormat } from './kpi-number';
   },
   template: `
     <p [class]="face().label">
-      <i [class]="face().icon"><ng-content select="[kpiIcon]" /></i>
+      <i [class]="face().icon">
+        @if (drawnIcon(); as name) {
+          <app-icon [name]="name" [size]="16" />
+        } @else {
+          <ng-content select="[kpiIcon]" />
+        }
+      </i>
       <span [class]="face().labelText">{{ label() }}</span>
       @if (ring(); as parts) {
         <app-kpi-ring
-          class="col-start-2 row-start-1 row-span-2 ml-auto -mt-1 -mr-1"
+          class="col-start-2 row-start-1 row-span-2 ml-auto -mt-1.5 -mr-1.5"
           [class]="ink()"
           [parts]="parts"
           [ink]="variant() === 'light' ? 'text-black' : ''"
@@ -105,7 +120,7 @@ export { formatKpiNumber, type KpiNumberFormat } from './kpi-number';
         <p [class]="face().value" [style.--kpi-fit]="fit().full" [style.--kpi-fit-sm]="fit().small" data-kpi-value>—</p>
       }
       @if (blocks(); as parts) {
-        <app-kpi-blocks [class]="ink()" [parts]="parts" />
+        <app-kpi-blocks [class]="ink()" [parts]="parts" [empty]="emptyBlock()" />
       }
       @if (face().spacer) {
         <span aria-hidden="true" [class]="face().spacer" data-kpi-spacer></span>
@@ -184,6 +199,8 @@ export class KpiCard {
    */
   readonly parts = input<KpiParts | null>(null);
   readonly drawing = input<KpiDrawing>('auto');
+  /** New look only: the card's icon from the app's own set. Wins over the `kpiIcon` slot. */
+  readonly icon = input<IconName | null>(null);
   /** Índice da entrada em escada (40ms por índice); liga `enter-up lift`. */
   readonly stagger = input<number | null>(null);
 
@@ -206,6 +223,7 @@ export class KpiCard {
 
   private readonly router = inject(Router);
   private readonly next = inject(UiNext).on;
+  protected readonly drawnIcon = computed(() => (this.next() ? this.icon() : null));
 
   protected readonly interactive = computed(() => this.link() !== null || this.pressable());
   protected readonly role = computed(() =>
@@ -221,6 +239,7 @@ export class KpiCard {
   protected readonly ring = computed(() => (this.drawn() === 'ring' ? this.parts() : null));
   protected readonly blocks = computed(() => (this.drawn() === 'blocks' ? this.parts() : null));
   protected readonly ink = computed(() => drawingInk(this.variant(), this.tone()));
+  protected readonly emptyBlock = computed(() => emptyBlock(this.variant()));
   protected readonly barShare = computed(() => {
     const parts = this.parts();
     return this.drawn() === 'bar' && parts ? shareOf(parts) : this.progress();

@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  Injector,
   OnInit,
   computed,
   inject,
@@ -20,12 +21,15 @@ import { ListCreate } from '../../components/lists/list-create/list-create';
 import { ListKpiCards } from '../../components/lists/list-kpis/list-kpis';
 import { tabsWithCounts } from '../../components/lists/list-tabs';
 import {
+  ListFilterLabel,
   ListFilterSelect,
   ListSummary,
   ListToolbar,
 } from '../../components/lists/list-toolbar/list-toolbar';
 import { ListLoad } from '../../components/lists/list-load';
 import { ListTotals } from '../../components/lists/list-totals';
+import { OpenRentals } from '../rentals/open-rentals';
+import { RentalService } from '../rentals/rental.service';
 import { DriverRecords } from './components/driver-records';
 import {
   DRIVER_TABS,
@@ -74,6 +78,7 @@ const SORT_OPTIONS = [
     DriverRecords,
     ListCreate,
     ListKpiCards,
+    ListFilterLabel,
     ListFilterSelect,
     ListSummary,
     ListToolbar,
@@ -86,6 +91,7 @@ export class DriversList implements OnInit {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   protected readonly ui = inject(UiNext);
+  private readonly injector = inject(Injector);
 
   protected readonly statusOptions = STATUS_OPTIONS;
   protected readonly categoryOptions = CATEGORY_OPTIONS;
@@ -139,6 +145,8 @@ export class DriversList implements OnInit {
   );
   /** Visual novo: os números da empresa (cartões e abas). Só carrega com a chave ligada. */
   protected readonly totals = new ListTotals<DriverTab>();
+  /** Visual novo: o carro de cada motorista. */
+  protected readonly holders = new OpenRentals();
   protected readonly kpis = computed(() => driverKpis((key) => this.totals.of(key)));
   protected readonly noun = ['motorista', 'motoristas'] as const;
   protected readonly filtered = computed(() => this.hasFilters() || this.expiring());
@@ -209,7 +217,9 @@ export class DriversList implements OnInit {
   }
 
   private loadTotals(): void {
-    if (this.ui.on()) this.totals.load(driverTotalSources(this.driverService));
+    if (!this.ui.on()) return;
+    this.totals.load(driverTotalSources(this.driverService));
+    this.holders.load(this.injector.get(RentalService));
   }
 
   protected onSearchSubmit(): void {

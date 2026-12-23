@@ -36,23 +36,49 @@
       >
       <!-- No celular o e-mail, o telefone e o número da CNH ficam na página do motorista. -->
       @if (!card) {
-        <span class="block text-sm font-normal text-fg-muted [overflow-wrap:anywhere]">{{ driver.email ?? 'Sem e-mail' }}</span>
+        <span class="block mt-1 text-xs font-normal text-fg-subtle [overflow-wrap:anywhere]">{{
+          driver.email ?? 'Sem e-mail'
+        }}</span>
       }
     </ng-template>
 
+    <ng-template dataListCell="car" let-row let-card="card">{{
+      carText(asDriver(row), card)
+    }}</ng-template>
+
     <ng-template dataListCell="expiry" let-row>
       @let driver = asDriver(row);
-      <span class="tabular-nums" [class]="isExpiringSoon(driver.licenseExpiry) ? 'text-rose-700 dark:text-rose-300' : ''">{{
-        formatDate(driver.licenseExpiry)
-      }}</span>
+      <span class="block tabular-nums">{{ formatDate(driver.licenseExpiry) }}</span>
+      @if (isExpiringSoon(driver.licenseExpiry)) {
+        <span class="block mt-1 text-xs text-fg">{{
+          expired(driver.licenseExpiry) ? 'Vencida' : 'Vence logo'
+        }}</span>
+      }
     </ng-template>
 
-    <ng-template dataListCell="status" let-row>
+    <ng-template dataListCell="status" let-row let-card="card">
       @let driver = asDriver(row);
-      <span class="inline-flex flex-wrap items-center gap-1.5">
-        <app-status-chip size="sm" [colorClass]="statusChip(driver.status)">{{ statusLabel(driver.status) }}</app-status-chip>
+      <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+        <app-status-chip size="sm" [colorClass]="statusChip(driver.status)">{{
+          statusLabel(driver.status)
+        }}</app-status-chip>
         @if (driver.registrationStatus === 'PENDING_ONBOARDING') {
-          <span data-testid="registration-pending-chip" class="text-fg">Cadastro pendente</span>
+          <span data-testid="registration-pending-chip" class="text-fg-body"
+            >Cadastro pendente</span
+          >
+        }
+        <!-- Um fato só: o cadastro pendente cala a CNH, a não ser que ela esteja vencendo. -->
+        @if (
+          card &&
+          (driver.registrationStatus !== 'PENDING_ONBOARDING' ||
+            isExpiringSoon(driver.licenseExpiry))
+        ) {
+          <span
+            data-driver-license
+            class="tabular-nums"
+            [class]="isExpiringSoon(driver.licenseExpiry) ? 'text-fg-body' : ''"
+            >{{ licenseFact(driver) }}</span
+          >
         }
       </span>
     </ng-template>

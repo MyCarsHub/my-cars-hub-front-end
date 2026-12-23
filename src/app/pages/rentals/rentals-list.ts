@@ -318,7 +318,11 @@ export class RentalsList implements OnInit {
     if (!this.isDriver) {
       // Só para os seletores e os nomes: fora do estado das listas de Veículos e de Motoristas.
       this.vehiclesService
-        .list({ size: 500, sort: 'plate_asc' }, { apart: true })
+        // A foto do carro é do visual novo: hoje a lista não a mostra.
+        .list(
+          { size: 500, sort: 'plate_asc', ...(this.ui.on() && { includePhoto: true }) },
+          { apart: true },
+        )
         .pipe(takeUntilDestroyed(this.life))
         .subscribe({
           next: (res) => this.vehicles.set(res.content ?? []),

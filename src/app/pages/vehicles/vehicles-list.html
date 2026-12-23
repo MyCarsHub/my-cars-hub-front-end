@@ -2,10 +2,10 @@
 <app-default-page-layout title="Veículos" description="Gerencie a frota da sua empresa.">
   <app-list-create pageActions link="/veiculos/novo" label="Novo veículo" />
 
-  <div class="space-y-stack">
+  <div class="space-y-stack max-sm:space-y-4">
     <app-list-toolbar
       searchLabel="Buscar por placa, marca ou modelo"
-      searchPlaceholder="Placa, marca ou modelo"
+      searchPlaceholder="Placa ou modelo"
       [searchDebounce]="300"
       [query]="search()"
       (queryChange)="search.set($event); onFilterChange()"
@@ -17,20 +17,20 @@
       [resultCount]="filtered() && !loading() ? total() : null"
       [resultNoun]="noun"
     >
-      <select listFilterSelect aria-label="Tipo" (change)="typeFilter.set($any($event.target).value); onFilterChange()">
+      <label listFilters>Tipo <select listFilterSelect (change)="typeFilter.set($any($event.target).value); onFilterChange()">
         @for (opt of typeOptions; track opt.value) {
-          <option [value]="opt.value" [selected]="opt.value === typeFilter()">Tipo: {{ opt.label }}</option>
+          <option [value]="opt.value" [selected]="opt.value === typeFilter()">{{ opt.label }}</option>
         }
-      </select>
-      <select listFilterSelect aria-label="Veículos vendidos" (change)="onSoldFilterChange($any($event.target).value === 'true')">
-        <option value="false" [selected]="!soldFilter()">Frota: atual</option>
-        <option value="true" [selected]="soldFilter()">Frota: vendidos</option>
-      </select>
-      <select listFilterSelect="sort" aria-label="Ordenação" (change)="sort.set($any($event.target).value); onFilterChange()">
+      </select></label>
+      <label listFilters>Frota <select listFilterSelect (change)="onSoldFilterChange($any($event.target).value === 'true')">
+        <option value="false" [selected]="!soldFilter()">Atual</option>
+        <option value="true" [selected]="soldFilter()">Vendidos</option>
+      </select></label>
+      <label listFilters>Ordenar por <select listFilterSelect="sort" (change)="sort.set($any($event.target).value); onFilterChange()">
         @for (opt of sortOptions; track opt.value) {
-          <option [value]="opt.value" [selected]="opt.value === sort()">Ordem: {{ opt.label }}</option>
+          <option [value]="opt.value" [selected]="opt.value === sort()">{{ opt.label }}</option>
         }
-      </select>
+      </select></label>
       <app-list-kpis listSummary ariaLabel="Resumo da frota" [cards]="kpis()" [loading]="totals.loading()" />
     </app-list-toolbar>
 
@@ -46,7 +46,7 @@
     }
 
     <app-vehicle-records
-      [vehicles]="items()"
+      [vehicles]="items()" [holders]="holders.byVehicle()"
       [busyId]="transitioningId()"
       [loading]="loading()"
       [error]="error()"

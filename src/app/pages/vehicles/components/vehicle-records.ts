@@ -31,7 +31,8 @@ import {
   type VehicleStatus,
   type VehicleType,
 } from '../../../types/vehicle.types';
-import { formatPlate } from '../../../utils/display-format';
+import type { RentalListItemDto } from '../../../types/rental.types';
+import { formatPersonName, formatPlate } from '../../../utils/display-format';
 import { licensingBadge, vehicleStatusMeta } from '../../../utils/status-maps';
 
 export type VehicleStatusTarget = 'AVAILABLE' | 'MAINTENANCE' | 'INACTIVE';
@@ -47,7 +48,7 @@ interface StatusMove {
   readonly tone: DataListMenuItemTone;
 }
 
-/** Um fato ao lado do chip; `urgent` = pede ação, então lê mais forte. */
+/** Um fato da linha; `urgent` = pede ação, então lê mais forte. */
 interface VehicleNote {
   readonly text: string;
   readonly urgent: boolean;
@@ -82,6 +83,8 @@ const typeLabel = (type: VehicleType): string =>
 })
 export class VehicleRecords {
   readonly vehicles = input.required<readonly VehicleListItem[]>();
+  /** O aluguel em aberto de cada carro, por id: com quem ele está, ou para quando está reservado. */
+  readonly holders = input<ReadonlyMap<string, RentalListItemDto>>(new Map());
   /** O carro com uma troca de status a caminho. */
   readonly busyId = input<string | null>(null);
 
@@ -109,8 +112,8 @@ export class VehicleRecords {
   protected readonly noun = ['veículo', 'veículos'] as const;
   protected readonly columns: readonly DataListColumn<VehicleListItem>[] = [
     { key: 'plate', header: 'Veículo', value: (v) => v.plate, primary: true },
-    { key: 'type', header: 'Tipo', value: (v) => typeLabel(v.type), card: 'none', optional: true },
     { key: 'year', header: 'Ano', value: (v) => v.yearModel, card: 'none' },
+    { key: 'holder', header: 'Com quem está', value: (v) => this.standing(v)?.text, card: 'none' },
     {
       key: 'licensing',
       header: 'Licenciamento',
@@ -221,25 +224,46 @@ export class VehicleRecords {
     return badge.label === 'Vencido' || badge.label.startsWith('Vence em') ? badge : null;
   }
 
-  /**
-   * Visual novo: o que o carro pede, em texto ao lado do único chip. No celular só um fato, o mais
-   * urgente (o resto está na página do carro); na tabela o licenciamento já tem a coluna dele.
-   */
-  protected note(v: VehicleListItem, card: boolean): VehicleNote | null {
+  /** Visual novo: com quem o carro está, ou para quando está reservado. */
+  private standing(v: VehicleListItem): { text: string; person: boolean } | null {
+    const rental = v.sold ? undefined : this.holders().get(v.id);
+    if (rental?.status === 'RESERVED') {
+      return {
+        text: `Reservado para ${this.formatDate(rental.startDate).slice(0, 5)}`,
+        person: false,
+      };
+    }
+    const name = formatPersonName(rental?.driverName);
+    return name ? { text: name, person: true } : null;
+  }
+
+  /** O que trava o carro, menos o licenciamento, que na tabela tem a coluna dele. */
+  private pendings(v: VehicleListItem): string[] {
+    if (v.sold) return [];
+    return [
+      this.showIpvaOverdue(v) ? 'IPVA vencido' : '',
+      this.showDetranChip(v) ? 'Dados pendentes' : '',
+    ].filter(Boolean);
+  }
+
+  /** Na tabela: com quem está e, embaixo, o que o carro pede; sem ninguém, só o que ele pede. */
+  protected holderLines(v: VehicleListItem): { first: string; second: string } {
+    const lines = [this.standing(v)?.text ?? '', ...this.pendings(v)].filter(Boolean);
+    return { first: lines[0] ?? '—', second: lines.slice(1).join(', ') };
+  }
+
+  /** No celular, um fato só ao lado do chip, o mais urgente; o resto está na página do carro. */
+  protected note(v: VehicleListItem): VehicleNote | null {
     if (v.sold)
       return { text: `Último status: ${this.statusLabel(v.status).toLowerCase()}`, urgent: false };
-    const ipva = this.showIpvaOverdue(v) ? 'IPVA vencido' : null;
-    const missing = this.showDetranChip(v) ? 'Dados pendentes' : null;
-    if (!card) {
-      const text = [ipva, missing?.toLowerCase()].filter(Boolean).join(', ');
-      return text ? { text: text[0].toUpperCase() + text.slice(1), urgent: true } : null;
-    }
     const day = v.licensingExpiration ? this.formatDate(v.licensingExpiration) : null;
     const badge = this.licensingBadge(v.licensingExpiration);
     const expired = badge?.label === 'Vencido' ? `Licenciamento venceu ${day}` : null;
-    const soon = badge ? `Licenciamento vence ${day?.slice(0, 5)}` : null;
-    const text = expired ?? ipva ?? missing ?? soon;
+    const soon = badge ? `Licenciamento vence em ${day?.slice(0, 5)}` : null;
+    const text = expired ?? this.pendings(v)[0] ?? soon;
     if (text) return { text, urgent: true };
+    const now = this.standing(v);
+    if (now) return { text: now.person ? `Com ${now.text}` : now.text, urgent: false };
     return day ? { text: `Licenciado até ${day.slice(3)}`, urgent: false } : null;
   }
 

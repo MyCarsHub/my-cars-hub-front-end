@@ -27,7 +27,7 @@ export interface VehicleThumbSource {
     'aria-hidden': 'true',
     '[attr.data-vehicle-picture]': 'kind()',
     class:
-      'relative grid h-14 w-19 lg:h-11 lg:w-15 place-items-center overflow-hidden rounded-inner ' +
+      'relative grid h-14.5 w-19 lg:h-9 lg:w-12 place-items-center overflow-hidden rounded-field lg:rounded-xl ' +
       `text-fg-muted ${CHOICE_FILL}`,
   },
   template: `

@@ -90,13 +90,16 @@ export class DataListState {
     'data-loading': '',
     role: 'status',
     'aria-label': 'Carregando',
-    '[class]': "next() ? 'space-y-5 py-1' : 'space-y-2 ' + area()",
+    '[class]': "next() ? 'space-y-6 py-1' : 'space-y-2 ' + area()",
   },
   template: `
     @for (n of rows; track n) {
       @if (next()) {
         <div class="flex items-center gap-3.5 animate-pulse motion-reduce:animate-none">
-          <div class="shrink-0 bg-placeholder-fill" [class]="wide() ? 'h-14 w-19 rounded-inner' : 'size-12 rounded-full'"></div>
+          <div
+            class="shrink-0 bg-placeholder-fill"
+            [class]="wide() ? 'h-14.5 w-19 rounded-field' : 'size-12 rounded-full'"
+          ></div>
           <div class="grow space-y-2">
             <div class="h-4 w-2/5 rounded-full bg-placeholder-fill"></div>
             <div class="h-4 w-3/5 rounded-full bg-placeholder-fill"></div>

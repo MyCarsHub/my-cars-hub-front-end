@@ -5,7 +5,8 @@ import {
   type DateRangePresetKey,
   rangeForPreset,
 } from '../../components/date-range-picker/date-range-picker';
-import type { ListKpis } from '../../components/lists/list-kpis/list-kpis';
+import { MAX_BLOCKS } from '../../components/kpi-card/kpi-drawing';
+import { type ListKpis, partsOf } from '../../components/lists/list-kpis/list-kpis';
 import type { DashboardService } from '../../services/dashboard.service';
 import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
 import type { DashboardSummaryDto } from '../../types/dashboard.types';
@@ -23,7 +24,8 @@ export const RENTAL_TABS: readonly { readonly value: RentalTab; readonly label: 
   { value: 'CANCELED', label: 'Cancelados' },
 ];
 
-export type RentalTotal = RentalTab | 'received' | 'receivable' | 'overdueCents';
+export type RentalTotal =
+  RentalTab | 'received' | 'previousReceived' | 'receivable' | 'overdueCents';
 
 /**
  * Um pedido só, o resumo do painel no mês corrente: o número daqui e o do painel são o mesmo. Um
@@ -51,6 +53,7 @@ export function rentalTotalSources(
     CANCELED: inStatus('CANCELED'),
     OVERDUE: read((s) => s.alerts?.overdueCharges?.rentals),
     received: read((s) => s.finance?.receivedCents),
+    previousReceived: read((s) => s.finance?.previousReceivedCents),
     receivable: read((s) => s.finance?.pendingChargesCents),
     overdueCents: read((s) => s.alerts?.overdueCharges?.amountCents),
   };
@@ -60,39 +63,51 @@ function counted(n: number | null, one: string, many: string): string | null {
   return n === null ? null : n === 1 ? `1 ${one}` : `${n} ${many}`;
 }
 
+/** O recebido do mês contra a janela anterior do resumo, a mesma comparação do painel. */
+export function receivedCaption(received: number | null, previous: number | null): string {
+  if (received === null || !previous || previous < 0) return 'No mês';
+  const pct = Math.round(((received - previous) / previous) * 100);
+  if (pct === 0) return 'No mês, igual ao anterior';
+  return `No mês, ${Math.abs(pct)}% a ${pct > 0 ? 'mais' : 'menos'}`;
+}
+
 export function rentalKpis(of: (key: RentalTotal) => number | null): ListKpis {
   const overdue = of('overdueCents');
+  const all = of('');
   return [
     {
       key: 'active',
       label: 'Ativos',
-      glyph: 'key',
+      icon: 'key',
       value: of('ACTIVE'),
       detail: counted(of('RESERVED'), 'reservado', 'reservados'),
+      // De todos os que a empresa já fez: com muitos a parte dos ativos não diz mais nada.
+      parts: all !== null && all <= MAX_BLOCKS ? partsOf(of('ACTIVE'), all) : null,
     },
     {
       key: 'received',
       label: 'Recebido',
-      glyph: 'check',
+      icon: 'money',
       value: of('received'),
       format: 'brl-cents',
-      detail: 'Neste mês',
+      detail: receivedCaption(of('received'), of('previousReceived')),
     },
     {
       key: 'receivable',
       label: 'A receber',
-      glyph: 'clock',
+      icon: 'calendar',
       value: of('receivable'),
       format: 'brl-cents',
-      detail: 'Vence neste mês',
+      detail: 'Ainda a vencer',
     },
     {
       key: 'overdue',
       label: 'Em atraso',
-      glyph: 'alert',
+      icon: 'alert',
       value: overdue,
       format: 'brl-cents',
       detail: counted(of('OVERDUE'), 'aluguel', 'aluguéis'),
+      parts: partsOf(of('OVERDUE'), of('ACTIVE')),
       tone: (overdue ?? 0) > 0 ? 'danger' : 'default',
     },
   ];

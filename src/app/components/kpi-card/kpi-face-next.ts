@@ -45,7 +45,7 @@ const WHITE_INK = {
 const BLACK_INK = {
   number: 'text-black',
   text: 'text-black',
-  circle: 'bg-black/10 text-black',
+  circle: 'bg-black/15 text-black',
   pill: BLACK_PILL,
   track: 'bg-black/10',
   fill: 'bg-black',
@@ -105,23 +105,29 @@ export function drawingInk(variant: KpiCardVariant, tone: KpiCardTone): string {
   return PAINTS[variant].number || TONES[tone];
 }
 
+/** The blocks still to fill: the card's own faint track, one step stronger on the dark card. */
+export function emptyBlock(variant: KpiCardVariant): string {
+  const paint = PAINTS[variant];
+  return paint.pill ? paint.track : 'bg-surface-strong';
+}
+
 /*
  * The padding follows the CARD (a percentage is of the grid cell), so a narrow card on a 360px
  * phone keeps room for the number and a wide one breathes: 16 up to `--spacing-card`.
  */
 const REGULAR = {
   card: 'rounded-card p-[clamp(1rem,11%,var(--spacing-card))]',
-  tall: ' min-h-40 lg:min-h-46',
+  tall: ' min-h-39 lg:min-h-46',
   label:
-    'grid grid-cols-[minmax(0,1fr)_auto] content-start gap-x-1.5 min-h-10 lg:min-h-11 text-sm/5 @min-[8rem]:text-base/5',
+    'grid grid-cols-[minmax(0,1fr)_auto] content-start gap-x-1.5 min-h-9 lg:min-h-11 text-sm/5 @min-[8rem]:text-base/5',
   icon:
-    'empty:hidden @max-[6rem]:hidden col-start-2 row-start-1 row-span-2 -mt-1 -mr-1 grid size-9' +
-    ' @min-[8rem]:size-11 place-items-center rounded-full [&_svg]:size-5 ',
+    'empty:hidden @max-[6rem]:hidden col-start-2 row-start-1 row-span-2 -mt-1.5 -mr-1.5 grid size-9' +
+    ' @min-[8rem]:size-11 @min-[8rem]:lg:size-12 place-items-center rounded-full [&_svg]:size-5 ',
   tag: 'col-start-1 justify-self-start rounded-full px-2 text-xs/4.5 font-semibold ',
-  value: 'mt-1 text-figure font-semibold tabular-nums',
+  value: 'lg:mt-1 text-figure font-semibold tabular-nums',
   words: 'text-figure-sm font-semibold break-words min-h-10 lg:min-h-11.5',
   skeleton: 'my-1.5 h-7 w-3/4 rounded-lg animate-pulse lg:h-8.5 ',
-  caption: 'text-sm/4.5',
+  caption: 'text-xs/4.5 @min-[8rem]:text-sm/4.5',
 } as const;
 
 const COMPACT = {
@@ -154,10 +160,10 @@ export function nextFace(s: KpiFaceState): KpiFace {
     icon: s.ring ? 'hidden' : size.icon + (compact ? '' : paint.circle),
     tag: size.tag + (paint.pill || 'bg-chip-neutral text-fg'),
     value:
-      `${s.words ? size.words : size.value} ${paint.number || TONES[s.tone]}` +
+      `${s.words ? size.words : size.value} ${paint.number || (s.tone === 'muted' ? 'text-fg-muted' : 'text-fg')}` +
       (compact && s.anchored && !s.valueTop ? ' mt-auto' : ''),
     skeleton: size.skeleton + paint.track,
-    spacer: compact && !(s.anchored && s.valueTop) ? '' : 'min-h-2 flex-1',
+    spacer: compact && !(s.anchored && s.valueTop) ? '' : 'min-h-1.5 lg:min-h-2 flex-1',
     deltaText: `${size.caption} break-words ${plain ? DELTA_TEXT[s.delta] : paint.text}`,
     deltaRow: `mb-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 ${size.caption} ${paint.text}`,
     chip:
