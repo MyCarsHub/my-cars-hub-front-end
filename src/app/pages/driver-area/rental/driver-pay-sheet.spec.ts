@@ -1,4 +1,5 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Observable, Subject, of, throwError } from 'rxjs';
@@ -8,13 +9,15 @@ import { DriverRentalChargesService } from '../../../services/driver-rental-char
 import { ExternalNavigationService } from '../../../services/external-navigation.service';
 import { NotificationService } from '../../../services/notification.service';
 import { DriverCharge, DriverChargePix } from '../../../types/driver-charges.types';
+import { LOOKS, lookProviders } from '../../../services/ui-next.testing';
+import { DriverPaySheet } from './driver-pay-sheet';
 import {
-  DriverPaySheet,
   PIX_COPIED,
   PIX_COPY_FALLBACK,
   PIX_RETRY_WAIT_S,
+  PIX_UNDATED_MAX_MS,
   validUntil,
-} from './driver-pay-sheet';
+} from './driver-pix';
 import { DRIVER_RENTAL_TODAY } from './driver-rental-view';
 
 const flat = (el: Element | null | undefined): string =>
@@ -35,7 +38,7 @@ const charge = (over: Partial<DriverCharge> = {}): DriverCharge => ({
   ...over,
 });
 
-describe('DriverPaySheet', () => {
+describe.each(LOOKS)('DriverPaySheet, $look', ({ next }) => {
   let fixture: ComponentFixture<DriverPaySheet>;
   let pixCall: ReturnType<typeof vi.fn>;
   let openExternal: ReturnType<typeof vi.fn>;
@@ -52,6 +55,7 @@ describe('DriverPaySheet', () => {
     closed = 0;
     TestBed.configureTestingModule({
       providers: [
+        ...lookProviders(next),
         provideNoopAnimations(),
         ApiErrorService,
         { provide: DRIVER_RENTAL_TODAY, useValue: () => TODAY },
@@ -95,7 +99,9 @@ describe('DriverPaySheet', () => {
     const dialog = q('[role="dialog"]')!;
     expect(dialog).not.toBeNull();
     expect(flat(dialog)).toContain('Pagar cobrança');
-    expect(flat(dialog)).toContain('Semana 11 · Aluguel semanal · vence 13/10/2026');
+    expect(flat(dialog)).toContain(
+      `Semana 11 · Aluguel semanal${next ? ',' : ' ·'} vence 13/10/2026`,
+    );
     expect(flat(q('[data-pay-value]'))).toBe('R$ 650,00');
     expect(pixCall).toHaveBeenCalledWith('r1', 'c10');
     expect(flat(q('[data-pix-code]'))).toBe(PAYLOAD);
@@ -117,6 +123,235 @@ describe('DriverPaySheet', () => {
     fixture.componentRef.setInput('charge', charge({ id: 'c11' }));
     fixture.detectChanges();
     expect(pixCall).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['link novo', { checkoutUrl: 'https://pay.example/i/novo' }],
+    ['valor novo', { amount: 70000 }],
+    ['vencimento novo', { dueDate: '2026-10-20' }],
+  ])('MESMO id reemitido (%s): o código antigo some na hora e o Pix é pedido de novo', (_, over) => {
+    const second = new Subject<DriverChargePix>();
+    let calls = 0;
+    build(() => (++calls === 1 ? ready() : second));
+    expect(flat(q('[data-pix-code]'))).toBe(PAYLOAD);
+
+    fixture.componentRef.setInput('charge', charge(over));
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(pixCall).toHaveBeenCalledTimes(2);
+    expect(q('[data-pix-code]')).toBeNull();
+    expect((q('[data-copy]') as HTMLButtonElement).disabled).toBe(true);
+
+    second.next({ payload: 'NOVO', qrCodeBase64: null, expiresAt: null });
+    fixture.detectChanges();
+    expect(flat(q('[data-pix-code]'))).toBe('NOVO');
+  });
+
+  const tab = (state: DocumentVisibilityState) => {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+    document.dispatchEvent(new Event('visibilitychange'));
+    fixture.detectChanges();
+  };
+
+  describe('código vencido', () => {
+    const NOW = new Date('2026-10-10T12:00:00-03:00');
+    const expiring = (payload: string, expiresAt: string) => () =>
+      of({
+        payload,
+        qrCodeBase64: null,
+        expiresAt,
+        lifetimeMs: Date.parse(expiresAt) - Date.now(),
+      });
+    const inOneMinute = expiring(PAYLOAD, '2026-10-10T12:01:00-03:00');
+    const later = expiring('NOVO', '2026-10-10T13:00:00-03:00');
+
+    it('na aba aberta: ao vencer, o código some e outro é pedido', () => {
+      vi.useFakeTimers({ now: NOW });
+      let calls = 0;
+      build(() => (++calls === 1 ? inOneMinute() : later()));
+
+      vi.advanceTimersByTime(59_000);
+      fixture.detectChanges();
+      expect(flat(q('[data-pix-code]'))).toBe(PAYLOAD);
+
+      vi.advanceTimersByTime(1_000);
+      fixture.detectChanges();
+      expect(pixCall).toHaveBeenCalledTimes(2);
+      expect(flat(q('[data-pix-code]'))).toBe('NOVO');
+    });
+
+    it('na aba escondida: o código some, e só na volta outro é pedido', () => {
+      vi.useFakeTimers({ now: NOW });
+      let calls = 0;
+      build(() => (++calls === 1 ? inOneMinute() : later()));
+
+      tab('hidden');
+      vi.advanceTimersByTime(60_000);
+      fixture.detectChanges();
+      expect(pixCall).toHaveBeenCalledTimes(1);
+      expect(q('[data-pix-code]')).toBeNull();
+
+      tab('visible');
+      expect(pixCall).toHaveBeenCalledTimes(2);
+      expect(flat(q('[data-pix-code]'))).toBe('NOVO');
+    });
+
+    it('volta com o relógio adiantado e o timer parado: pede outro, e o antigo não é copiado', async () => {
+      const writeText = vi.fn(() => Promise.resolve());
+      setClipboard({ writeText });
+      vi.useFakeTimers({ now: NOW });
+      const second = new Subject<DriverChargePix>();
+      let calls = 0;
+      build(() => (++calls === 1 ? inOneMinute() : second));
+
+      vi.setSystemTime(new Date('2026-10-10T18:00:00-03:00'));
+      q('[data-copy]')!.click();
+      await Promise.resolve();
+      fixture.detectChanges();
+
+      expect(writeText).not.toHaveBeenCalled();
+      expect(closed).toBe(0);
+      expect(pixCall).toHaveBeenCalledTimes(2);
+      expect(q('[data-pix-code]')).toBeNull();
+    });
+
+    it('volta à aba com o código ainda bom: não pede de novo', () => {
+      vi.useFakeTimers({ now: NOW });
+      build(later);
+      tab('hidden');
+      tab('visible');
+      expect(pixCall).toHaveBeenCalledTimes(1);
+    });
+
+    it('o servidor manda um código já vencido: avisa e não entra em laço', () => {
+      vi.useFakeTimers({ now: NOW });
+      build(expiring(PAYLOAD, '2026-10-10T11:00:00-03:00'));
+      vi.advanceTimersByTime(60_000);
+      fixture.detectChanges();
+
+      expect(pixCall).toHaveBeenCalledTimes(1);
+      expect(q('[data-pix-code]')).toBeNull();
+      expect(flat(q('[data-pix-error]'))).toContain('O código Pix desta cobrança venceu.');
+      expect(q('[data-open-checkout]')).not.toBeNull();
+    });
+  });
+
+  /** Through the real HTTP: the server says it is 12:00 and the code lives for one hour. */
+  describe.each([
+    ['2 h adiantado', 2],
+    ['2 h atrasado', -2],
+    ['certo', 0],
+  ])('relógio do celular %s', (_, hours) => {
+    const SERVER = Date.parse('2026-10-10T12:00:00-03:00');
+    const HOUR = 3_600_000;
+    let http: HttpTestingController;
+
+    function open(): void {
+      vi.useFakeTimers({ now: SERVER + hours * HOUR });
+      pixCall = vi.fn();
+      TestBed.configureTestingModule({
+        providers: [
+          ...lookProviders(next),
+          provideNoopAnimations(),
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: DRIVER_RENTAL_TODAY, useValue: () => TODAY },
+          { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } },
+        ],
+      });
+      http = TestBed.inject(HttpTestingController);
+      fixture = TestBed.createComponent(DriverPaySheet);
+      fixture.componentRef.setInput('rentalId', 'r1');
+      fixture.componentRef.setInput('chargeTitle', 'Semana 11');
+      fixture.componentRef.setInput('charge', charge());
+      fixture.detectChanges();
+    }
+    const answer = (payload: string, serverNow: number, expiresAt: number, dated = true) => {
+      http
+        .expectOne((r) => r.url.endsWith('/pix'))
+        .flush(
+          { payload, qrCodeBase64: null, expiresAt: new Date(expiresAt).toISOString() },
+          { headers: dated ? { Date: new Date(serverNow).toUTCString() } : {} },
+        );
+      fixture.detectChanges();
+    };
+
+    it('o código que acabou de chegar aparece, dura a hora dele, sai e outro é pedido', () => {
+      open();
+      answer(PAYLOAD, SERVER, SERVER + HOUR);
+      expect(flat(q('[data-pix-code]'))).toBe(PAYLOAD);
+
+      vi.advanceTimersByTime(HOUR - 1_000);
+      fixture.detectChanges();
+      http.expectNone((r) => r.url.endsWith('/pix'));
+      expect(flat(q('[data-pix-code]'))).toBe(PAYLOAD);
+
+      vi.advanceTimersByTime(1_000);
+      fixture.detectChanges();
+      expect(q('[data-pix-code]')).toBeNull();
+      answer('NOVO', SERVER + HOUR, SERVER + 2 * HOUR);
+      expect(flat(q('[data-pix-code]'))).toBe('NOVO');
+    });
+
+    it('vencido pelo relógio do servidor: avisa, sem laço', () => {
+      open();
+      answer(PAYLOAD, SERVER, SERVER - HOUR);
+      vi.advanceTimersByTime(HOUR);
+      fixture.detectChanges();
+      http.expectNone((r) => r.url.endsWith('/pix'));
+      expect(flat(q('[data-pix-error]'))).toContain('O código Pix desta cobrança venceu.');
+    });
+
+    it('resposta sem a hora do servidor: mostra o código e, passado o máximo, pede outro na volta', () => {
+      open();
+      answer(PAYLOAD, SERVER, SERVER + HOUR, false);
+      expect(flat(q('[data-pix-code]'))).toBe(PAYLOAD);
+
+      vi.advanceTimersByTime(PIX_UNDATED_MAX_MS - 1_000);
+      tab('hidden');
+      tab('visible');
+      http.expectNone((r) => r.url.endsWith('/pix'));
+      vi.advanceTimersByTime(1_000);
+      fixture.detectChanges();
+      // Still on the screen: only a return or a copy asks again.
+      expect(flat(q('[data-pix-code]'))).toBe(PAYLOAD);
+      http.expectNone((r) => r.url.endsWith('/pix'));
+
+      tab('hidden');
+      tab('visible');
+      answer('NOVO', SERVER, SERVER + HOUR, false);
+      expect(flat(q('[data-pix-code]'))).toBe('NOVO');
+      tab('hidden');
+      tab('visible');
+      http.expectNone((r) => r.url.endsWith('/pix'));
+    });
+
+    it('resposta sem a hora do servidor: passado o máximo, copiar pede outro em vez do antigo', async () => {
+      const writeText = vi.fn(() => Promise.resolve());
+      setClipboard({ writeText });
+      open();
+      answer(PAYLOAD, SERVER, SERVER + HOUR, false);
+      vi.advanceTimersByTime(PIX_UNDATED_MAX_MS);
+      q('[data-copy]')!.click();
+      await Promise.resolve();
+      expect(writeText).not.toHaveBeenCalled();
+      answer('NOVO', SERVER, SERVER + HOUR, false);
+      q('[data-copy]')!.click();
+      await Promise.resolve();
+      expect(writeText).toHaveBeenCalledExactlyOnceWith('NOVO');
+    });
+
+    it('resposta sem a hora do servidor e vida curta: vale a vida, quando o celular não a desmente', () => {
+      open();
+      answer(PAYLOAD, SERVER, SERVER + 60_000, false);
+      vi.advanceTimersByTime(60_000);
+      tab('hidden');
+      tab('visible');
+      if (hours === 0) answer('NOVO', SERVER, SERVER + HOUR, false);
+      else http.expectNone((r) => r.url.endsWith('/pix'));
+      expect(flat(q('[data-pix-code]'))).toBe(hours === 0 ? 'NOVO' : PAYLOAD);
+    });
   });
 
   it('enquanto o Pix não chega: esqueleto e "Copiar" desabilitado', () => {
@@ -180,13 +415,16 @@ describe('DriverPaySheet', () => {
   });
 
   describe('QR e validade', () => {
-    it('mostra o QR (PNG base64 sem prefixo) e "Válido até dd/mm, HH:mm"', () => {
+    it('mostra o QR (PNG base64 sem prefixo) e até quando o código vale', () => {
+      vi.useFakeTimers({ now: new Date('2026-10-10T12:00:00-03:00') });
       build(() => of({ payload: PAYLOAD, qrCodeBase64: 'iVBORw0KGgo=', expiresAt: '2026-10-22T23:59:00-03:00' }));
 
       const img = q('[data-pix-qr]') as HTMLImageElement;
       expect(img.getAttribute('src')).toBe('data:image/png;base64,iVBORw0KGgo=');
       expect(img.getAttribute('alt')).toBe('QR code do Pix');
-      expect(flat(q('[data-pix-valid]'))).toBe('Válido até 22/10, 23:59');
+      expect(flat(q('[data-pix-valid]'))).toBe(
+        next ? 'Vale até 22/10, às 23:59.' : 'Válido até 22/10, 23:59',
+      );
     });
 
     it('sem QR nem validade: só o copia e cola', () => {
@@ -332,11 +570,11 @@ describe('DriverPaySheet', () => {
     });
   });
 
-  it('fechar (X) emite closed', () => {
+  it('fechar (X) emite closed', async () => {
     build(ready);
 
     root().querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="Fechar"]')!.click();
 
-    expect(closed).toBe(1);
+    await vi.waitFor(() => expect(closed).toBe(1));
   });
 });

@@ -188,8 +188,12 @@ export function relativeDay(iso: string, today: string): string {
 
 // ---------------------------------------------------------------- numbers
 
+/** Written in place of an amount the server did not send. */
+export const NO_AMOUNT = '—';
+
 /** `R$ 1.234,56` (`-R$ 12,00` when negative). */
 export function brl(cents: number): string {
+  if (!Number.isFinite(cents)) return NO_AMOUNT;
   const rounded = Math.round(cents);
   const body = formatPtBrNumber(Math.abs(rounded), 2);
   return `${rounded < 0 ? '-R$' : 'R$'} ${body}`;
@@ -197,12 +201,14 @@ export function brl(cents: number): string {
 
 /** `R$ 1.235` — whole reais, for goals. */
 export function brl0(cents: number): string {
+  if (!Number.isFinite(cents)) return NO_AMOUNT;
   const reais = Math.round(cents / 100);
   return `${reais < 0 ? '-R$' : 'R$'} ${formatPtBrNumber(Math.abs(reais), 0)}`;
 }
 
 /** `R$1,2k` / `R$186` — the compact label above a bar. */
 export function brlShort(cents: number): string {
+  if (!Number.isFinite(cents)) return NO_AMOUNT;
   const reais = cents / 100;
   if (reais >= 1000) return `R$${(reais / 1000).toFixed(1).replace('.', ',')}k`;
   return `R$${Math.round(reais)}`;

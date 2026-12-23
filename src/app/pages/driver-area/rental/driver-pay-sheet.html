@@ -8,84 +8,44 @@
 >
   <div class="flex flex-col gap-4 pt-2" data-pay-sheet>
     <div class="flex flex-col gap-0.5">
-      <span class="text-xs uppercase tracking-wide text-fg-subtle">Valor a pagar</span>
+      <span class="text-xs uppercase tracking-wide text-fg-subtle next:text-sm next:normal-case next:tracking-normal next:text-fg-muted">Valor a pagar</span>
       <span class="text-3xl font-semibold leading-tight tracking-tight tabular-nums text-fg" data-pay-value>
         {{ amount() }}
       </span>
       @if (overdue()) {
-        <span class="text-[13px] leading-relaxed text-rose-700 dark:text-rose-300" data-pay-late>
+        <span class="text-[13px] leading-relaxed text-rose-700 dark:text-rose-300" data-pay-late> <!-- gate-ok: fe-loose-font-size size of today, the key OFF look cannot change -->
           Pode incluir multa e juros por atraso.
         </span>
       }
     </div>
 
-    @if (pixPayload(); as payload) {
-        @if (pixQr(); as qr) {
-          <!-- O QR só aparece onde cabe e faz sentido (tela de tablet/computador): no celular, quem paga
-               é o próprio aparelho, e o copia e cola é o que importa. -->
-          <img [src]="qr" alt="QR code do Pix" width="160" height="160"
-            class="theme-paper mx-auto hidden sm:block w-40 h-40 rounded-xl border border-edge bg-surface p-2"
-            data-pix-qr />
-        }
-        <div role="group" aria-labelledby="driver-pix-label" class="flex flex-col gap-2">
-          <span id="driver-pix-label" class="text-xs font-medium uppercase tracking-wide text-fg-subtle">
-            Pix copia e cola
-          </span>
-          <p
-            #pixCode
-            class="m-0 rounded-xl border border-edge bg-surface-muted p-3 font-mono text-xs leading-relaxed text-fg-soft break-all"
-            data-pix-code
-          >{{ payload }}</p>
-          @if (pixValidUntil(); as until) {
-            <span class="text-xs text-fg-subtle tabular-nums" data-pix-valid>{{ until }}</span>
-          }
-          @if (copyHint(); as hint) {
-            <p role="status" class="text-sm text-fg-body" data-copy-hint>{{ hint }}</p>
-          }
-        </div>
-    } @else if (pixError(); as message) {
-        <div class="flex flex-col gap-2" data-pix-error>
-          <app-alert-banner variant="error" [message]="message" />
-          @if (retryable()) {
-            <button type="button" (click)="retry()" [disabled]="retryIn() > 0"
-              class="self-start min-h-11 px-3 rounded-lg text-sm font-semibold text-primary-700 dark:text-primary-400 underline underline-offset-2 disabled:text-fg-subtle disabled:no-underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 cursor-pointer disabled:cursor-not-allowed"
-              data-pix-retry>
-              {{ retryIn() > 0 ? 'Tentar de novo em ' + retryIn() + ' s' : 'Tentar de novo' }}
-            </button>
-          }
-        </div>
-    } @else {
-        <div class="flex flex-col gap-2" role="status" aria-label="Gerando o código Pix" data-pix-loading>
-          <span class="text-xs font-medium uppercase tracking-wide text-fg-subtle">Pix copia e cola</span>
-          <div class="h-16 rounded-xl bg-placeholder-fill animate-pulse"></div>
-        </div>
-    }
+    <app-driver-pix-code />
 
-    <p class="text-xs leading-relaxed text-fg-subtle">
+    <p class="text-xs leading-relaxed text-fg-subtle next:text-sm next:text-fg-muted">
       O pagamento é confirmado em até 1 minuto e o aluguel segue em dia. Pagou por fora? Avise a
       locadora.
     </p>
   </div>
 
   <div dialogActions class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-    @if (checkoutUrl() && !pixError()) {
+    @if (checkoutUrl() && !pix.error()) {
       <button
         type="button"
         (click)="openCheckout()"
-        [disabled]="linkLocked()"
-        class="min-h-12 w-full sm:w-auto px-5 rounded-xl border border-rule-contrast bg-surface text-base font-semibold text-fg hover:bg-surface-sunken focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 disabled:opacity-60 cursor-pointer"
+        [disabled]="pix.linkLocked()"
+        class="min-h-12 w-full sm:w-auto px-5 rounded-xl next:rounded-button next:border-0 next:bg-surface-strong border border-rule-contrast bg-surface text-base font-semibold text-fg hover:bg-surface-sunken focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 disabled:opacity-60 cursor-pointer"
         data-invoice
       >
         Ver fatura
       </button>
     }
-    @if (pixError()) {
+    @if (pix.error()) {
       @if (checkoutUrl()) {
         <button
           type="button"
           (click)="openCheckout()"
-          [disabled]="linkLocked()"
-          class="min-h-12 w-full sm:w-auto px-5 rounded-xl bg-primary-500 text-base font-semibold text-white hover:bg-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 disabled:opacity-60 cursor-pointer"
+          [disabled]="pix.linkLocked()"
+          class="min-h-12 w-full sm:w-auto px-5 rounded-xl next:rounded-button bg-primary-500 text-base font-semibold text-white hover:bg-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 disabled:opacity-60 cursor-pointer"
           data-open-checkout
         >
           Abrir página de pagamento
@@ -95,8 +55,8 @@
       <button
         type="button"
         (click)="copy()"
-        [disabled]="!pixPayload()"
-        class="min-h-12 w-full sm:w-auto px-5 rounded-xl bg-primary-500 text-base font-semibold text-white hover:bg-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 disabled:opacity-60 cursor-pointer"
+        [disabled]="!pix.payload()"
+        class="min-h-12 w-full sm:w-auto px-5 rounded-xl next:rounded-button bg-primary-500 text-base font-semibold text-white hover:bg-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 disabled:opacity-60 cursor-pointer"
         data-copy
       >
         Copiar código Pix

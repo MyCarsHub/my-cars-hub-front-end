@@ -1,9 +1,11 @@
 import { Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DockStore } from '../../components/core/dock/dock.store';
 import { NotificationService } from '../../services/notification.service';
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { DriverDashboard } from './driver-dashboard';
 import { DriverEarnings } from './driver-earnings';
 import { DriverExpenses } from './driver-expenses';
@@ -17,7 +19,7 @@ import { FakeFinanceSource, TODAY, expense, income } from './driver-finance.test
  * same popup, and the four states (skeleton, erro com «Tentar novamente», vazio, vazio com
  * filtros) on Ganhos and Custos.
  */
-describe('driver finance screens', () => {
+describe.each(LOOKS)('driver finance screens, $look', ({ next }) => {
   let source: FakeFinanceSource;
 
   function mount<T>(component: Type<T>): ComponentFixture<T> {
@@ -25,6 +27,7 @@ describe('driver finance screens', () => {
       imports: [component],
       providers: [
         provideRouter([]),
+        ...lookProviders(next),
         { provide: DriverFinanceSource, useValue: source },
         { provide: DRIVER_FINANCE_TODAY, useValue: () => TODAY },
       ],
@@ -88,12 +91,14 @@ describe('driver finance screens', () => {
   });
 
   describe('Dashboard — lançar em até 3 toques', () => {
+    const launch = next ? '[data-home-launch]' : '[data-action="launch"]';
+
     it('Lançar → valor → Salvar grava um ganho de hoje', () => {
       const fixture = mount(DriverDashboard);
       const success = vi.spyOn(TestBed.inject(NotificationService), 'success');
 
       // 1º toque
-      q('[data-action="launch"]')!.click();
+      q(launch)!.click();
       fixture.detectChanges();
       expect(q('[role="dialog"]')).not.toBeNull();
       // 2º toque: o valor (o foco já está nele)
@@ -110,7 +115,7 @@ describe('driver finance screens', () => {
 
     it('a aba Custo do mesmo popup grava um custo', () => {
       const fixture = mount(DriverDashboard);
-      q('[data-action="launch"]')!.click();
+      q(launch)!.click();
       fixture.detectChanges();
       q('[data-tab="EXPENSE"]')!.click();
       fixture.detectChanges();
@@ -122,7 +127,7 @@ describe('driver finance screens', () => {
 
     it('sem valor não salva e diz por quê', () => {
       const fixture = mount(DriverDashboard);
-      q('[data-action="launch"]')!.click();
+      q(launch)!.click();
       fixture.detectChanges();
       q('[data-action="save"]')!.click();
       fixture.detectChanges();
@@ -133,20 +138,138 @@ describe('driver finance screens', () => {
     it('mostra o lucro de hoje a partir do ledger', () => {
       source.items = [income({ amount: 26060 }), expense({ amount: 12000 })];
       mount(DriverDashboard);
-      expect(text(q('[data-hero-net]'))).toBe('R$ 140,60');
+      expect(text(q(next ? '[data-hero-profit]' : '[data-hero-net]'))).toBe(
+        next ? 'Sobraram R$ 140,60.' : 'R$ 140,60',
+      );
     });
 
     it('erro na carga mostra o aviso com «Tentar novamente»', () => {
       source.mode = 'error';
       const fixture = mount(DriverDashboard);
-      expect(text(q('[data-state="error"]'))).toContain('Não foi possível carregar seus números.');
+      const failed = next ? 'app-load-failed' : '[data-state="error"]';
+      expect(text(q(failed))).toContain('Não foi possível carregar seus números.');
       source.mode = 'ok';
-      q<HTMLButtonElement>('[data-state="error"] button')!.click();
+      q<HTMLButtonElement>(`${failed} button`)!.click();
       fixture.detectChanges();
-      expect(q('[data-hero]')).not.toBeNull();
-      expect(q('[data-state="error"]')).toBeNull();
+      expect(q(next ? '[data-home-hero]' : '[data-hero]')).not.toBeNull();
+      expect(q(failed)).toBeNull();
     });
   });
+
+  describe('o dia aberto fora do mês do calendário', () => {
+    const sheet = () => q('app-driver-day-sheet')!;
+    const openToday = (fixture: ComponentFixture<unknown>) => {
+      q<HTMLButtonElement>('button[aria-label^="Sábado, 10/10"]')!.click();
+      fixture.detectChanges();
+    };
+    /** The calendar is moved to another month, in the way of each look. */
+    const lastMonth = (fixture: ComponentFixture<unknown>) => {
+      const click = (label: string) =>
+        q<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click();
+      if (next) {
+        qa('[data-home-more] button').find((b) => text(b).includes('Calendário financeiro'))!.click();
+        fixture.detectChanges();
+      }
+      click('Mês anterior');
+      fixture.detectChanges();
+      if (next) {
+        click('Fechar');
+        fixture.detectChanges();
+      }
+    };
+
+    beforeEach(() => {
+      source.items = [income({ amount: 15000 })];
+    });
+
+    it('calendário em outro mês: lê o mês daquele dia e mostra o ganho', () => {
+      const fixture = mount(DriverDashboard);
+      lastMonth(fixture);
+      openToday(fixture);
+      expect(text(sheet())).toContain('R$ 150,00');
+      expect(source.calendarCalls.at(-1)).toBe('2026-10');
+    });
+
+    it('enquanto o mês não chega: esqueleto, nunca zero nem "Nenhum evento"', () => {
+      const fixture = mount(DriverDashboard);
+      lastMonth(fixture);
+      const answer = new Subject<void>();
+      source.slowMonths.set('2026-10', answer);
+      openToday(fixture);
+      expect(sheet().querySelector('[data-day-loading]')).not.toBeNull();
+      expect(text(sheet())).not.toMatch(/R\$|Nenhum evento/);
+      answer.next();
+      fixture.detectChanges();
+      expect(sheet().querySelector('[data-day-loading]')).toBeNull();
+      expect(text(sheet())).toContain('R$ 150,00');
+    });
+
+    it('o calendário falhou na carga: tenta de novo, e o erro oferece repetir', () => {
+      source.failMonths.add('2026-10');
+      const fixture = mount(DriverDashboard);
+      openToday(fixture);
+      expect(text(sheet())).toContain('Não foi possível carregar este dia.');
+      expect(text(sheet())).not.toMatch(/R\$|Nenhum evento/);
+      source.failMonths.clear();
+      sheet().querySelector<HTMLButtonElement>('[data-day-error] button')!.click();
+      fixture.detectChanges();
+      expect(text(sheet())).toContain('R$ 150,00');
+    });
+
+    it('salvar relê também o mês daquele dia', () => {
+      const fixture = mount(DriverDashboard);
+      lastMonth(fixture);
+      openToday(fixture);
+      sheet().querySelector<HTMLButtonElement>('button[aria-label^="Editar"]')!.click();
+      fixture.detectChanges();
+      source.items = [income({ amount: 17000 })];
+      q('[data-action="save"]')!.click();
+      fixture.detectChanges();
+      openToday(fixture);
+      expect(text(sheet())).toContain('R$ 170,00');
+    });
+  });
+
+  if (next) {
+    describe('Início no visual novo', () => {
+      const row = (label: string) =>
+        qa('[data-home-more] button').find((b) => text(b).includes(label))!;
+
+      it('tocar no dia da semana abre a folha do dia; tocar no lançamento abre a edição', () => {
+        source.items = [income({ amount: 15000 }), expense({ amount: 4000 })];
+        const fixture = mount(DriverDashboard);
+        const bars = qa('[data-home-week] [data-day-bars] button') as HTMLButtonElement[];
+        expect(bars).toHaveLength(7);
+        // 10/10/2026 é sábado: domingo ainda não chegou.
+        expect(bars[6].disabled).toBe(true);
+        bars[5].click();
+        fixture.detectChanges();
+        const day = q('app-driver-day-sheet')!;
+        expect(text(day)).toContain('R$ 150,00');
+        expect(text(day)).toContain('R$ 40,00');
+        // The day opens in the same sheet as the others, and money has no colour of status.
+        expect(day.querySelector('app-bottom-sheet')).not.toBeNull();
+        expect(day.querySelector('app-members-sheet')).toBeNull();
+        expect(day.innerHTML).not.toMatch(/emerald|text-red|amber|rose/);
+        day.querySelector<HTMLButtonElement>('button[aria-label^="Editar"]')!.click();
+        fixture.detectChanges();
+        expect(q('[data-field="amount"]')).not.toBeNull();
+      });
+
+      it.each([
+        ['Seus melhores dias', 'Seus melhores dias'],
+        ['Média em cada app', 'Lançamentos sem o número de corridas não entram'],
+        ['Calendário financeiro', 'Toque em um dia para ver o detalhe'],
+      ])('«%s» abre a folha com o que a tela mostra hoje', (label, inside) => {
+        source.items = [income()];
+        const fixture = mount(DriverDashboard);
+        expect(q('app-driver-home [role="dialog"]')).toBeNull();
+        row(label).click();
+        fixture.detectChanges();
+        expect(text(q('app-driver-home [role="dialog"]'))).toContain(inside);
+      });
+    });
+  }
 
   describe('Ganhos', () => {
     it('editar abre o mesmo popup preenchido e salva por PUT', () => {

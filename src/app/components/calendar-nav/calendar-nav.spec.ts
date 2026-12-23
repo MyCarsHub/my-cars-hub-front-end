@@ -7,12 +7,13 @@ import { CalendarNav } from './calendar-nav';
 @Component({
   imports: [CalendarNav],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<app-calendar-nav [label]="label()" [inCard]="inCard()" (prev)="log.push('prev')"
+  template: `<app-calendar-nav [label]="label()" [inCard]="inCard()" [bare]="bare()" (prev)="log.push('prev')"
                                (today)="log.push('today')" (next)="log.push('next')" />`,
 })
 class Host {
   readonly label = signal('Dezembro de 2026');
   readonly inCard = signal(true);
+  readonly bare = signal(false);
   readonly log: string[] = [];
 }
 
@@ -59,6 +60,16 @@ describe('CalendarNav', () => {
     fixture.detectChanges();
     expect(nav().className).not.toContain('sm:-mt-[3.25rem]');
     expect(month().className).toContain('text-[17px]');
+  });
+
+  it('sem moldura só sobe para o título quando há cartão; numa folha fica no lugar, ao alcance', () => {
+    host.bare.set(true);
+    fixture.detectChanges();
+    expect(nav().className).toContain('-mt-13');
+    host.inCard.set(false);
+    fixture.detectChanges();
+    expect(nav().className).not.toMatch(/-mt-/);
+    expect(month().className).toContain('text-base');
   });
 
   it('o mês muda com o rótulo', () => {
