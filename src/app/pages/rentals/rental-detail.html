@@ -15,7 +15,7 @@
     <div class="mb-4">
       <app-alert-banner variant="error">
         {{ loadError }}
-        <button type="button" (click)="backToList()"
+        <button type="button" (click)="list.go()"
           class="ml-2 underline font-medium text-rose-800 dark:text-rose-200 rounded
                  focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 focus-visible:ring-offset-2">
           Voltar para a lista
@@ -30,7 +30,7 @@
         <span class="text-base">Aluguel excluído. Veja o que aconteceu com cada cobrança.</span>
       </app-alert-banner>
       <app-charge-removal-list [removals]="removals" />
-      <button type="button" (click)="backToList()"
+      <button type="button" (click)="list.go()"
         class="w-full sm:w-auto min-h-[44px] rounded-xl bg-primary-500 px-4 py-2 text-base
                font-semibold text-white hover:bg-primary-700 focus:outline-none
                focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2">
@@ -988,7 +988,7 @@
       }
     </div>
 
-    <app-back-link link="/alugueis" label="Voltar para a lista" />
+    <app-back-link [link]="list.link" label="Voltar para a lista" />
 
     @if (renewOpen() && canRenew()) {
       <app-renew-sheet

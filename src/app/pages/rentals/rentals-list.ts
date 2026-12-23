@@ -1,16 +1,17 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   Injector,
   OnInit,
   computed,
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Subscription } from 'rxjs';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
@@ -35,8 +36,8 @@ import { ListCreate } from '../../components/lists/list-create/list-create';
 import { ListKpiCards } from '../../components/lists/list-kpis/list-kpis';
 import { tabsWithCounts } from '../../components/lists/list-tabs';
 import { ListPeriod, ListSummary, ListToolbar } from '../../components/lists/list-toolbar/list-toolbar';
+import { ListLoad } from '../../components/lists/list-load';
 import { ListTotals } from '../../components/lists/list-totals';
-import { ListUrl, pageInstead } from '../../components/lists/list-url';
 import { type RentalAction, RentalRecords } from './components/rental-records';
 import {
   RENTAL_TABS,
@@ -98,7 +99,7 @@ export class RentalsList implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly session = inject(SessionService);
   protected readonly ui = inject(UiNext);
-  private readonly url = new ListUrl();
+  private readonly life = inject(DestroyRef);
   private readonly injector = inject(Injector);
 
   /**
@@ -288,18 +289,58 @@ export class RentalsList implements OnInit {
     }
   });
 
+  private readonly list = new ListLoad({
+    page: this.page,
+    readFilters: () => this.readAddress(),
+    filters: () => ({
+      status: this.statusFilter(),
+      vehicleId: this.vehicleFilter(),
+      driverId: this.driverFilter(),
+      from: this.fromFilter(),
+      to: this.toFilter(),
+      emAtraso: this.overdueFilter(),
+    }),
+    loadTotals: () => this.loadTotals(),
+    request: (page) =>
+      this.rentalService.list({
+        status: this.statusFilter() || undefined,
+        vehicleId: this.vehicleFilter() || undefined,
+        driverId: this.driverFilter() || undefined,
+        from: this.fromFilter() || undefined,
+        to: this.toFilter() || undefined,
+        overdueCharges: this.overdueFilter() || undefined,
+        page,
+        size: this.pageSize(),
+      }),
+  });
+
   ngOnInit(): void {
     if (!this.isDriver) {
-      this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).subscribe({
-        next: (res) => this.vehicles.set(res.content ?? []),
-        error: () => this.vehicles.set([]),
-      });
-      this.driverService.list({ size: 500, sort: 'name_asc' }).subscribe({
-        next: (res) => this.drivers.set(res.content ?? []),
-        error: () => this.drivers.set([]),
-      });
+      // Só para os seletores e os nomes: fora do estado das listas de Veículos e de Motoristas.
+      this.vehiclesService
+        .list({ size: 500, sort: 'plate_asc' }, { apart: true })
+        .pipe(takeUntilDestroyed(this.life))
+        .subscribe({
+          next: (res) => this.vehicles.set(res.content ?? []),
+          error: () => this.vehicles.set([]),
+        });
+      this.driverService
+        .list({ size: 500, sort: 'name_asc' }, { apart: true })
+        .pipe(takeUntilDestroyed(this.life))
+        .subscribe({
+          next: (res) => this.drivers.set(res.content ?? []),
+          error: () => this.drivers.set([]),
+        });
     }
-    // Hydrate filters from URL so shared links restore state.
+    this.life.onDestroy(() => {
+      if (this.debounceTimer) clearTimeout(this.debounceTimer);
+    });
+    this.readAddress();
+    this.list.start();
+  }
+
+  /** Hydrate filters from URL so shared links restore state. */
+  private readAddress(): void {
     const qp = this.route.snapshot.queryParamMap;
     const status = (qp.get('status') as RentalStatus | null) ?? '';
     this.statusFilter.set(status);
@@ -311,8 +352,6 @@ export class RentalsList implements OnInit {
     // Nas abas o atraso e o status são uma escolha só.
     if (this.ui.on() && this.overdueFilter()) this.statusFilter.set('');
     this.syncDraftFromActive();
-    this.loadTotals();
-    this.load(this.ui.on() ? this.url.page() : 0);
   }
 
   /** O motorista não alcança o resumo da empresa (403): para ele, nem cartões nem contagens. */
@@ -341,6 +380,7 @@ export class RentalsList implements OnInit {
 
   protected resetFilters(): void {
     this.clearFilters();
+    this.draftStatus.set('');
     this.overdueFilter.set(false);
     this.applyFilters();
   }
@@ -370,7 +410,8 @@ export class RentalsList implements OnInit {
 
   protected clearFilters(): void {
     // Clears draft state — user still has to press Apply to commit.
-    this.draftStatus.set('');
+    // No visual novo o status é a aba, fora da folha: limpar a folha não mexe nela.
+    if (!this.ui.on()) this.draftStatus.set('');
     this.draftVehicle.set('');
     this.draftDriver.set('');
     this.draftFrom.set('');
@@ -415,7 +456,7 @@ export class RentalsList implements OnInit {
   }
 
   private syncUrl(): void {
-    if (this.ui.on()) return; // `reload` grava filtros e página juntos.
+    if (this.ui.on()) return; // `ListLoad` grava filtros e página juntos.
     const queryParams = {
       status: this.statusFilter() || null,
       vehicleId: this.vehicleFilter() || null,
@@ -440,46 +481,12 @@ export class RentalsList implements OnInit {
     if (this.page() + 1 < this.totalPages()) this.reload(this.page() + 1);
   }
 
-  protected reload(page: number): void {
-    if (this.ui.on()) {
-      this.url.save(
-        {
-          status: this.statusFilter(),
-          vehicleId: this.vehicleFilter(),
-          driverId: this.driverFilter(),
-          from: this.fromFilter(),
-          to: this.toFilter(),
-          emAtraso: this.overdueFilter(),
-        },
-        page,
-      );
-    }
-    this.load(page);
+  protected retry(): void {
+    this.list.retry();
   }
 
-  private request: Subscription | null = null;
-
-  private load(page: number): void {
-    // Quem troca de filtro duas vezes seguidas fica com a resposta do último, não com a que demorou.
-    this.request?.unsubscribe();
-    this.request = this.rentalService
-      .list({
-        status: this.statusFilter() || undefined,
-        vehicleId: this.vehicleFilter() || undefined,
-        driverId: this.driverFilter() || undefined,
-        from: this.fromFilter() || undefined,
-        to: this.toFilter() || undefined,
-        overdueCharges: this.overdueFilter() || undefined,
-        page,
-        size: this.pageSize(),
-      })
-      .subscribe({
-        next: (res) => {
-          const instead = this.ui.on() ? pageInstead(res, page) : null;
-          if (instead !== null) this.reload(instead);
-        },
-        error: () => {},
-      });
+  protected reload(page: number): void {
+    this.list.reload(page);
   }
 
   protected formatPlate(plate: string): string {

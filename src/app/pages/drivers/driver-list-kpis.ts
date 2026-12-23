@@ -52,7 +52,7 @@ export function driverKpis(of: (key: DriverTab) => number | null): ListKpis {
       label: 'CNH vencendo',
       glyph: 'alert',
       value: of('EXPIRING'),
-      detail: 'Vencida ou em até 30 dias',
+      detail: 'Vencida ou a vencer',
       tone: (of('EXPIRING') ?? 0) > 0 ? 'danger' : 'default',
     },
   ];

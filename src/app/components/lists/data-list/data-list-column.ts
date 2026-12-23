@@ -34,18 +34,25 @@ export interface DataListColumn<T> {
    * New look, where this column goes in the phone row: `end` = beside the title (the amount),
    * `line` = in the running line under the title, without its header (a situation chip with a tone
    * goes there by itself), `below` = a line of its own right under the title (the driver of a
-   * rental). Omitted = header and value.
+   * rental), `none` = only in the table and the CSV: the value must be on the record's own page.
+   * Omitted = header and value.
    */
-  readonly card?: 'end' | 'line' | 'below';
+  readonly card?: 'end' | 'line' | 'below' | 'none';
   /** Words before the value in the running line ("Caução R$ 500,00"), which has no headers. */
   readonly cardLabel?: string;
+}
+
+/** What a `[dataListCell]` template receives: the row, and `card` = drawn in a phone row. */
+export interface DataListCellContext {
+  readonly $implicit: unknown;
+  readonly card: boolean;
 }
 
 /** One value of one row, ready to draw. */
 export interface DataListCellView {
   readonly column: DataListColumn<unknown>;
   readonly text: string;
-  readonly custom: TemplateRef<{ $implicit: unknown }> | null;
+  readonly custom: TemplateRef<DataListCellContext> | null;
 }
 
 /** A row, ready to draw in the table and in the card. */

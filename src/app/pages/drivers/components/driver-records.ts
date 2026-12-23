@@ -79,8 +79,8 @@ export class DriverRecords {
   protected readonly noun = ['motorista', 'motoristas'] as const;
   protected readonly columns: readonly DataListColumn<DriverListItem>[] = [
     { key: 'name', header: 'Motorista', value: (d) => d.name, primary: true },
-    { key: 'phone', header: 'Telefone', value: (d) => formatPhone(d.phone), card: 'line' },
-    { key: 'license', header: 'CNH', value: licenseText, card: 'line', cardLabel: 'CNH' },
+    { key: 'phone', header: 'Telefone', value: (d) => formatPhone(d.phone), card: 'none' },
+    { key: 'license', header: 'CNH', value: licenseText, card: 'none' },
     {
       key: 'expiry',
       header: 'CNH vence',

@@ -78,12 +78,20 @@ export class DriverService {
     this._error.set(null);
   }
 
-  list(filters: DriverFilters = {}): Observable<PagedResponse<DriverListItem>> {
+  /**
+   * `apart`: para um seletor de outra tela. Não passa pelo estado da lista (`items`, `page`,
+   * `total`, `error`), que uma resposta atrasada trocaria debaixo de quem está na lista.
+   */
+  list(
+    filters: DriverFilters = {},
+    options: { apart?: boolean } = {},
+  ): Observable<PagedResponse<DriverListItem>> {
+    const answer = this.http.get<PagedResponse<DriverListItem>>(BASE, { params: listParams(filters) });
+    if (options.apart) return answer;
+
     this._loading.set(true);
     this._error.set(null);
-
-    const params = listParams(filters);
-    return this.http.get<PagedResponse<DriverListItem>>(BASE, { params }).pipe(
+    return answer.pipe(
       tap((res) => {
         this._items.set(res.content ?? []);
         this._page.set(res.page ?? 0);

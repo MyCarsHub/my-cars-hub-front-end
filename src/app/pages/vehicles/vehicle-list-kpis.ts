@@ -7,6 +7,16 @@ import type { VehicleStatus } from '../../types/vehicle.types';
 /** O que a página conta da frota atual (sem vendidos): a frota inteira (`''`) e cada status. */
 export type FleetTotal = VehicleStatus | '';
 
+/** As abas na ordem dos cartões: alugados, disponíveis, na oficina, e o que está fora de uso. */
+export const FLEET_TABS: readonly { readonly value: FleetTotal; readonly label: string }[] = [
+  { value: '', label: 'Todos' },
+  { value: 'RENTED', label: 'Alugados' },
+  { value: 'AVAILABLE', label: 'Disponíveis' },
+  { value: 'MAINTENANCE', label: 'Na oficina' },
+  { value: 'INACTIVE', label: 'Inativos' },
+  { value: 'SINISTRO', label: 'Sinistro' },
+];
+
 export function fleetTotalSources(
   service: Pick<VehiclesService, 'count'>,
 ): Record<FleetTotal, Observable<number>> {
@@ -24,7 +34,7 @@ export function fleetKpis(of: (key: FleetTotal) => number | null): ListKpis {
   const fleet = of('');
   const rented = of('RENTED');
   return [
-    { key: 'fleet', label: 'Frota', glyph: 'car', value: fleet, detail: 'Sem contar os vendidos' },
+    { key: 'fleet', label: 'Frota', glyph: 'car', value: fleet, detail: 'Carros ativos' },
     {
       key: 'rented',
       label: 'Alugados',
@@ -38,7 +48,7 @@ export function fleetKpis(of: (key: FleetTotal) => number | null): ListKpis {
       label: 'Disponíveis',
       glyph: 'check',
       value: of('AVAILABLE'),
-      detail: 'Prontos para alugar',
+      detail: 'Para alugar',
     },
     {
       key: 'maintenance',

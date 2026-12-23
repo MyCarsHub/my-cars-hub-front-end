@@ -25,17 +25,17 @@
   >
     <ng-template dataListLeading let-row><app-vehicle-thumb [vehicle]="$any(row)" /></ng-template>
 
-    <ng-template dataListCell="plate" let-row>
+    <ng-template dataListCell="plate" let-row let-card="card">
       @let vehicle = asVehicle(row);
       <a
         data-vehicle-open
         [routerLink]="['/veiculos', vehicle.id]"
-        [attr.aria-label]="'Ver detalhes do veículo ' + vehicle.plate"
+        [attr.aria-label]="'Ver detalhes do veículo ' + formatPlate(vehicle.plate)"
         class="block rounded-lg font-semibold text-fg tabular-nums focus:outline-none
                focus-visible:ring-2 focus-visible:ring-primary-400"
         >{{ formatPlate(vehicle.plate) }}</a
       >
-      <span class="block text-sm font-normal text-fg-muted">{{ vehicle.brand | vehicleLabel: vehicle.model }}</span>
+      <span class="block text-sm font-normal text-fg-muted">{{ vehicle.brand | vehicleLabel: vehicle.model }}@if (card && vehicle.yearModel) {, {{ vehicle.yearModel }}}</span>
     </ng-template>
 
     <ng-template dataListCell="licensing" let-row>
@@ -48,18 +48,16 @@
       </span>
     </ng-template>
 
-    <ng-template dataListCell="status" let-row>
+    <ng-template dataListCell="status" let-row let-card="card">
       @let vehicle = asVehicle(row);
-      <span class="inline-flex flex-wrap items-center gap-1.5">
-        <app-status-chip size="sm" [colorClass]="statusChip(vehicle.status)">{{ statusLabel(vehicle.status) }}</app-status-chip>
+      <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
         @if (vehicle.sold) {
           <app-status-chip size="sm">Vendido</app-status-chip>
+        } @else {
+          <app-status-chip size="sm" [colorClass]="statusChip(vehicle.status)">{{ statusLabel(vehicle.status) }}</app-status-chip>
         }
-        @if (showIpvaOverdue(vehicle)) {
-          <app-status-chip size="sm" tone="red">IPVA vencido</app-status-chip>
-        }
-        @if (showDetranChip(vehicle)) {
-          <app-status-chip size="sm" tone="orange">Falta dado para consultar</app-status-chip>
+        @if (note(vehicle, card); as said) {
+          <span data-vehicle-note [class]="said.urgent ? 'text-fg' : 'text-fg-muted'">{{ said.text }}</span>
         }
       </span>
     </ng-template>

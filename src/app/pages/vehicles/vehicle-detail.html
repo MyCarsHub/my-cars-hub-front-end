@@ -2,7 +2,7 @@
      computador no cabeçalho, ao lado do menu (VdDesk). -->
 <app-default-page-layout [title]="pageTitle()">
   <div pageBack class="flex items-center justify-between gap-3">
-    <app-back-link placement="none" data-back link="/veiculos" label="Veículos" />
+    <app-back-link placement="none" data-back [link]="list.link" label="Veículos" />
     <!-- Celular (VdCel): o menu de 3 pontos divide a linha com a volta. -->
     @if (vehicle()) {
       <div class="lg:hidden" data-page-actions="mobile">

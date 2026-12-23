@@ -36,6 +36,16 @@ export interface RentalActionRequest {
   readonly rental: RentalListItemDto;
 }
 
+const YEAR_DAYS = 365;
+
+/** Um período de 12 meses ou mais, ou um a mais de 12 meses de hoje, repete dia e mês. */
+function needsYear(start: string, end: string, days: number): boolean {
+  if (days >= YEAR_DAYS) return true;
+  const away = (iso: string): number =>
+    Math.abs(new Date(iso + 'T00:00:00').getTime() - Date.now()) / 86_400_000;
+  return away(start) >= YEAR_DAYS || away(end) >= YEAR_DAYS;
+}
+
 /**
  * Os registros da lista de Aluguéis, nos dois visuais: hoje, cards no celular e tabela no
  * computador; no visual novo, a `app-data-list`, com os estados e a paginação. Não decide nada: diz
@@ -87,15 +97,19 @@ export class RentalRecords {
     { key: 'vehicle', header: 'Veículo', value: (r) => this.vehiclePlate(r), primary: true },
     { key: 'driver', header: 'Motorista', value: (r) => this.driverName(r), card: 'below' },
     { key: 'period', header: 'Período', value: (r) => this.periodText(r), card: 'line' },
-    { key: 'billing', header: 'Cobrança', value: (r) => this.billingText(r), card: 'line' },
+    {
+      key: 'billing',
+      header: 'Cobrança',
+      value: (r) => this.billingFrequencyLabel(r.billingFrequency),
+      card: 'none',
+    },
     {
       key: 'deposit',
       header: 'Caução',
       kind: 'money-cents',
       value: (r) => (r.caucaoAmount > 0 ? r.caucaoAmount : null),
       end: true,
-      card: 'line',
-      cardLabel: 'Caução',
+      card: 'none',
       optional: true,
     },
     {
@@ -128,19 +142,13 @@ export class RentalRecords {
     };
   }
 
-  private periodText(r: RentalListItemDto): string {
+  /** "10/10 a 16/01, 98 dias". O ano só entra quando sem ele a data ficaria em dúvida. */
+  protected periodText(r: RentalListItemDto): string {
     const days = this.daysBetween(r.startDate, r.endDate);
-    return (
-      `${this.formatDate(r.startDate)} a ${this.formatDate(r.endDate)}, ` +
-      (days === 1 ? '1 dia' : `${days} dias`)
-    );
-  }
-
-  private billingText(r: RentalListItemDto): string {
-    return [
-      this.billingFrequencyLabel(r.billingFrequency),
-      r.automaticCharge ? 'pelo Asaas' : 'por fora',
-    ].join(', ');
+    const day = needsYear(r.startDate, r.endDate, days)
+      ? (iso: string) => this.formatDate(iso)
+      : (iso: string) => this.formatDate(iso).slice(0, 5);
+    return `${day(r.startDate)} a ${day(r.endDate)}, ` + (days === 1 ? '1 dia' : `${days} dias`);
   }
 
   protected actFromCard(action: RentalAction, rental: RentalListItemDto, event: Event): void {

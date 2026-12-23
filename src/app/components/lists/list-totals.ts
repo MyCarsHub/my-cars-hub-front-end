@@ -16,8 +16,10 @@ export class ListTotals<K extends string> {
   /** No answer yet for at least one number of the first load. */
   readonly loading = this.pending.asReadonly();
 
+  private readonly life = inject(DestroyRef);
+
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.requests.unsubscribe());
+    this.life.onDestroy(() => this.requests.unsubscribe());
   }
 
   /** `null` = not known (loading or failed). */
@@ -26,6 +28,7 @@ export class ListTotals<K extends string> {
   }
 
   load(sources: Readonly<Record<K, Observable<number | null>>>): void {
+    if (this.life.destroyed) return;
     this.requests.unsubscribe();
     this.requests = new Subscription();
     const entries = Object.entries(sources) as [K, Observable<number | null>][];

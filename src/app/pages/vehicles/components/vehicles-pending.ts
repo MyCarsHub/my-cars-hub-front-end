@@ -17,22 +17,24 @@ import { UiNext } from '../../../services/ui-next.service';
       <button
         type="button"
         data-detran-only-toggle
-        class="flex w-full items-center gap-3.5 rounded-card bg-surface p-4 text-left cursor-pointer
+        class="flex w-full items-center gap-3 rounded-card bg-surface px-4 py-3 text-left cursor-pointer
                focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
         [attr.aria-pressed]="only()"
         (click)="toggled.emit()"
       >
-        <span
-          class="grid size-11 shrink-0 place-items-center rounded-full bg-brand-blue text-on-brand-blue"
-          ><app-icon name="alert"
-        /></span>
+        <app-icon name="alert" class="shrink-0 text-fg" />
         <span class="min-w-0 grow">
           <span class="block text-base font-semibold text-fg">{{ title() }}</span>
-          <span class="block text-sm text-fg-muted">
-            Complete para ligar a consulta de multas, IPVA e licenciamento.
-          </span>
+          @if (only()) {
+            <span class="block text-sm font-semibold text-fg">{{ action() }}</span>
+          } @else {
+            <span class="block text-sm text-fg-muted">Complete para buscar multas</span>
+          }
         </span>
-        <span class="shrink-0 text-sm font-semibold text-fg">{{ action() }}</span>
+        @if (!only()) {
+          <span class="sr-only">{{ action() }}</span>
+          <app-icon name="chevron-right" class="shrink-0 text-fg-muted" />
+        }
       </button>
     } @else {
       <!-- Fundo tingido sem borda e o ícone (i): não é o app-alert-banner. -->
@@ -42,10 +44,21 @@ import { UiNext } from '../../../services/ui-next.service';
         class="flex items-start gap-3 rounded-[14px] px-4 py-3.5 text-sm leading-snug
                bg-sky-100 dark:bg-sky-500/15 text-sky-800 dark:text-sky-200"
       >
-        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
-          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-          aria-hidden="true" class="shrink-0">
-          <circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" />
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+          class="shrink-0"
+        >
+          <circle cx="12" cy="12" r="10" />
+          <path d="M12 16v-4M12 8h.01" />
         </svg>
         <div class="flex flex-col gap-0.5 flex-1 min-w-0">
           <span>

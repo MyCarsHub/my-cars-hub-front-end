@@ -26,7 +26,7 @@
   >
     <ng-template dataListLeading let-row><app-vehicle-thumb [vehicle]="picture(asRental(row))" /></ng-template>
 
-    <ng-template dataListCell="vehicle" let-row>
+    <ng-template dataListCell="vehicle" let-row let-card="card">
       @let r = asRental(row);
       <a
         data-rental-open
@@ -36,17 +36,37 @@
                focus-visible:ring-2 focus-visible:ring-primary-400"
         >{{ vehiclePlate(r) }}</a
       >
-      <span class="block text-sm font-normal text-fg-muted">{{ vehicleModel(r) }}</span>
+      <!-- No celular o modelo, a cobrança e a caução ficam na página do aluguel. -->
+      @if (!card) {
+        <span class="block max-w-36 truncate text-sm font-normal text-fg-muted" [title]="vehicleModel(r)">{{ vehicleModel(r) }}</span>
+      }
+    </ng-template>
+
+    <ng-template dataListCell="driver" let-row let-card="card">
+      @let name = driverName(asRental(row));
+      @if (card) {
+        {{ name }}
+      } @else {
+        <span class="block max-w-36 truncate" [title]="name">{{ name }}</span>
+      }
+    </ng-template>
+
+    <ng-template dataListCell="period" let-row>
+      <span class="whitespace-nowrap tabular-nums">{{ periodText(asRental(row)) }}</span>
+    </ng-template>
+
+    <ng-template dataListCell="billing" let-row>
+      @let r = asRental(row);
+      <span class="block whitespace-nowrap">{{ billingFrequencyLabel(r.billingFrequency) }}</span>
+      <span class="block whitespace-nowrap text-fg-muted">{{ r.automaticCharge ? 'Asaas' : 'Por fora' }}</span>
     </ng-template>
 
     <ng-template dataListCell="status" let-row>
       @let r = asRental(row);
-      <span class="inline-flex flex-wrap items-center gap-1.5">
+      <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
         <app-status-chip size="sm" [colorClass]="statusInfo(r.status).chip">{{ statusInfo(r.status).label }}</app-status-chip>
         @if (isAwaitingPayment(r)) {
-          <app-status-chip size="sm" tone="amber" title="Ativação automática após confirmação do pagamento Asaas">
-            Aguardando pagamento
-          </app-status-chip>
+          <span class="text-fg-muted" title="Ativação automática após confirmação do pagamento Asaas">Aguardando pagamento</span>
         }
       </span>
     </ng-template>

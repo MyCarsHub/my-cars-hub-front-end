@@ -129,7 +129,7 @@ let nextId = 0;
     <!-- A second line that a select opens (e.g. "Vencimento: Escolher datas" → De / Até). -->
     <ng-template #below><ng-content select="[listFiltersBelow]" /></ng-template>
 
-    <div class="space-y-3">
+    <div [class]="next() ? 'space-y-stack' : 'space-y-3'">
       @if (next()) {
         @if (hasTopRow()) {
         <div data-list-top class="flex items-center gap-2">
@@ -221,7 +221,7 @@ let nextId = 0;
 
       <!-- The four cards of the list, between the search row and the tabs. -->
       @if (next() && summary()) {
-        <div data-list-summary class="py-1"><ng-content select="[listSummary]" /></div>
+        <div data-list-summary><ng-content select="[listSummary]" /></div>
       }
 
       @if (statusOptions(); as options) {
@@ -237,7 +237,7 @@ let nextId = 0;
       @if (resultCount() !== null || canClear()) {
         <div
           class="flex items-center justify-between gap-3"
-          [class]="next() && !canClear() ? 'pt-2' : 'min-h-[44px]'"
+          [class]="next() && !canClear() ? '' : 'min-h-[44px]'"
         >
           <p data-list-results role="status" aria-live="polite"
             class="text-xs text-fg-subtle tabular-nums next:text-sm">

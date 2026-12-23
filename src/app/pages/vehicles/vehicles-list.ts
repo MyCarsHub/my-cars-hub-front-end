@@ -1,11 +1,13 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnInit,
   computed,
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { NgTemplateOutlet } from '@angular/common';
@@ -26,11 +28,11 @@ import {
   ListSummary,
   ListToolbar,
 } from '../../components/lists/list-toolbar/list-toolbar';
+import { ListLoad } from '../../components/lists/list-load';
 import { ListTotals } from '../../components/lists/list-totals';
-import { ListUrl, pageInstead } from '../../components/lists/list-url';
 import { VehicleRecords } from './components/vehicle-records';
 import { VehiclesPending } from './components/vehicles-pending';
-import { type FleetTotal, fleetKpis, fleetTotalSources } from './vehicle-list-kpis';
+import { FLEET_TABS, type FleetTotal, fleetKpis, fleetTotalSources } from './vehicle-list-kpis';
 import {
   VEHICLE_SORT_OPTIONS,
   VEHICLE_TYPE_OPTIONS,
@@ -43,7 +45,6 @@ import {
   VEHICLE_STATUS_FILTER_OPTIONS,
   vehicleStatusMeta,
 } from '../../utils/status-maps';
-import { Subscription } from 'rxjs';
 import { formatPlate, formatVehicleLabel } from '../../utils/display-format';
 
 const TYPE_OPTIONS: Array<{ value: VehicleType | ''; label: string }> = [
@@ -75,7 +76,7 @@ const TYPE_OPTIONS: Array<{ value: VehicleType | ''; label: string }> = [
 export class VehiclesList implements OnInit {
   private readonly vehiclesService = inject(VehiclesService);
   protected readonly ui = inject(UiNext);
-  private readonly url = new ListUrl();
+  private readonly life = inject(DestroyRef);
   private readonly notify = inject(NotificationService);
   private readonly apiErrors = inject(ApiErrorService);
 
@@ -141,7 +142,7 @@ export class VehiclesList implements OnInit {
   protected readonly tabs = computed(() =>
     this.soldFilter()
       ? null
-      : tabsWithCounts(this.statusOptions, (key) => this.totals.of(key), !this.otherFilters()),
+      : tabsWithCounts(FLEET_TABS, (key) => this.totals.of(key), !this.otherFilters()),
   );
   protected readonly pageSize = signal(20);
 
@@ -219,44 +220,60 @@ export class VehiclesList implements OnInit {
     );
   });
 
-  ngOnInit(): void {
-    if (this.ui.on()) {
-      this.readUrl();
-      this.loadTotals();
-      this.load(this.url.page());
-    } else {
-      this.reload(0);
-    }
-    this.loadMissingDetranCount();
-  }
-
-  /** Voltar do detalhe encontra os mesmos filtros e a mesma página. */
-  private readUrl(): void {
-    const values = <T extends string>(options: readonly { value: T }[]): T[] =>
-      options.map((o) => o.value);
-    this.search.set(this.url.text('busca'));
-    this.typeFilter.set(this.url.oneOf('tipo', values(this.typeOptions), ''));
-    this.soldFilter.set(this.url.flag('vendidos'));
-    if (!this.soldFilter()) {
-      this.statusFilter.set(this.url.oneOf('status', values(this.statusOptions), ''));
-      this.onlyMissingDetran.set(this.url.flag('pendentes'));
-    }
-    this.sort.set(this.url.oneOf('ordem', values(this.sortOptions), 'plate_asc'));
-  }
-
-  private writeUrl(page: number): void {
-    const sort = this.sort() ?? '';
-    this.url.save(
-      {
+  protected readonly loads = signal(0);
+  private readonly list = new ListLoad({
+    page: this.page,
+    // Voltar do detalhe encontra os mesmos filtros e a mesma página.
+    readFilters: (url) => {
+      const values = <T extends string>(options: readonly { value: T }[]): T[] =>
+        options.map((o) => o.value);
+      this.search.set(url.text('busca'));
+      this.typeFilter.set(url.oneOf('tipo', values(this.typeOptions), ''));
+      this.soldFilter.set(url.flag('vendidos'));
+      if (!this.soldFilter()) {
+        this.statusFilter.set(url.oneOf('status', values(this.statusOptions), ''));
+        this.onlyMissingDetran.set(url.flag('pendentes'));
+      }
+      this.sort.set(url.oneOf('ordem', values(this.sortOptions), 'plate_asc'));
+    },
+    filters: () => {
+      const sort = this.sort() ?? '';
+      return {
         busca: this.search().trim(),
         tipo: this.typeFilter(),
         status: this.statusFilter(),
         vendidos: this.soldFilter(),
         pendentes: this.onlyMissingDetran(),
         ordem: sort === 'plate_asc' ? '' : sort,
-      },
-      page,
-    );
+      };
+    },
+    loadTotals: () => this.loadTotals(),
+    request: (page) => {
+      this.actionError.set(null);
+      return this.vehiclesService.list({
+        q: this.search().trim() || undefined,
+        type: this.typeFilter() || undefined,
+        status: this.statusFilter() || undefined,
+        // Ausente na operação; `true` só quando o operador pede os vendidos.
+        sold: this.soldFilter() || undefined,
+        missingDetranData: this.onlyMissingDetran() || undefined,
+        sort: this.sort(),
+        page,
+        size: this.pageSize(),
+        // Só ESTA tela pede a miniatura; pickers que reusam o endpoint não pagam
+        // as assinaturas de foto.
+        includePhoto: true,
+      });
+    },
+    answered: () => this.loads.update((n) => n + 1),
+    // `VehiclesService` já expõe a mensagem em `error()` (banner inline);
+    // aqui só reivindicamos o erro pra o safety net do interceptor não toastar.
+    failed: (err) => this.apiErrors.claim(err as HttpErrorResponse),
+  });
+
+  ngOnInit(): void {
+    this.list.start();
+    this.loadMissingDetranCount();
   }
 
   private loadTotals(): void {
@@ -271,7 +288,7 @@ export class VehiclesList implements OnInit {
 
   /** Falha é silenciosa: sem a contagem o aviso só não aparece, a lista segue. */
   private loadMissingDetranCount(): void {
-    this.vehiclesService.countMissingDetranData().subscribe({
+    this.vehiclesService.countMissingDetranData().pipe(takeUntilDestroyed(this.life)).subscribe({
       next: (count) => {
         this.missingDetranCount.set(count);
         // Recorte ligado e nada mais faltando: volta à lista inteira em vez de uma vazia.
@@ -333,46 +350,11 @@ export class VehiclesList implements OnInit {
 
   /** «Tentar novamente» do erro de carga: a MESMA página, com os MESMOS filtros. */
   protected retry(): void {
-    this.reload(this.page());
+    this.list.retry();
   }
 
   protected reload(page: number): void {
-    if (this.ui.on()) this.writeUrl(page);
-    this.load(page);
-  }
-
-  protected readonly loads = signal(0);
-  private request: Subscription | null = null;
-
-  private load(page: number): void {
-    this.actionError.set(null);
-    // Quem troca de filtro duas vezes seguidas fica com a resposta do último, não com a que demorou.
-    this.request?.unsubscribe();
-    this.request = this.vehiclesService
-      .list({
-        q: this.search().trim() || undefined,
-        type: this.typeFilter() || undefined,
-        status: this.statusFilter() || undefined,
-        // Ausente na operação; `true` só quando o operador pede os vendidos.
-        sold: this.soldFilter() || undefined,
-        missingDetranData: this.onlyMissingDetran() || undefined,
-        sort: this.sort(),
-        page,
-        size: this.pageSize(),
-        // Só ESTA tela pede a miniatura; pickers que reusam o endpoint não pagam
-        // as assinaturas de foto.
-        includePhoto: true,
-      })
-      .subscribe({
-        next: (res) => {
-          this.loads.update((n) => n + 1);
-          const instead = this.ui.on() ? pageInstead(res, page) : null;
-          if (instead !== null) this.reload(instead);
-        },
-        // `VehiclesService` já expõe a mensagem em `error()` (banner inline);
-        // aqui só reivindicamos o erro pra o safety net do interceptor não toastar.
-        error: (err: HttpErrorResponse) => this.apiErrors.claim(err),
-      });
+    this.list.reload(page);
   }
 
   protected statusLabel(status: VehicleStatus): string {

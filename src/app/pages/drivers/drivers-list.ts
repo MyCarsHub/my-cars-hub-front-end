@@ -24,8 +24,8 @@ import {
   ListSummary,
   ListToolbar,
 } from '../../components/lists/list-toolbar/list-toolbar';
+import { ListLoad } from '../../components/lists/list-load';
 import { ListTotals } from '../../components/lists/list-totals';
-import { ListUrl, pageInstead } from '../../components/lists/list-url';
 import { DriverRecords } from './components/driver-records';
 import {
   DRIVER_TABS,
@@ -40,7 +40,6 @@ import {
   DriverStatus,
   LicenseCategory,
 } from '../../types/driver.types';
-import { Subscription } from 'rxjs';
 import { DRIVER_STATUS_FILTER_OPTIONS } from '../../utils/status-maps';
 import { formatPersonName } from '../../utils/display-format';
 
@@ -87,7 +86,6 @@ export class DriversList implements OnInit {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   protected readonly ui = inject(UiNext);
-  private readonly url = new ListUrl();
 
   protected readonly statusOptions = STATUS_OPTIONS;
   protected readonly categoryOptions = CATEGORY_OPTIONS;
@@ -152,14 +150,49 @@ export class DriversList implements OnInit {
     ),
   );
 
+  private readonly list = new ListLoad({
+    page: this.page,
+    // Voltar do detalhe encontra os mesmos filtros e a mesma página.
+    readFilters: (url) => {
+      const values = <T extends string>(options: readonly { value: T }[]): T[] =>
+        options.map((o) => o.value);
+      this.search.set(url.text('busca'));
+      const tab = url.oneOf('status', values(DRIVER_TABS), '');
+      this.expiring.set(tab === 'EXPIRING');
+      this.statusFilter.set(tab === 'EXPIRING' ? '' : tab);
+      this.categoryFilter.set(url.oneOf('categoria', values(CATEGORY_OPTIONS), ''));
+      const until = url.text('cnhAte');
+      if (/^\d{4}-\d{2}-\d{2}$/.test(until) && !this.expiring()) this.expiryBefore.set(until);
+      this.sort.set(url.oneOf('ordem', values(SORT_OPTIONS), 'name_asc'));
+    },
+    filters: () => {
+      const sort = this.sort() ?? '';
+      return {
+        busca: this.search().trim(),
+        status: this.tab(),
+        categoria: this.categoryFilter(),
+        cnhAte: this.expiryBefore(),
+        ordem: sort === 'name_asc' ? '' : sort,
+      };
+    },
+    loadTotals: () => this.loadTotals(),
+    request: (page) =>
+      this.driverService.list({
+        name: this.search().trim() || undefined,
+        status: this.statusFilter() || undefined,
+        licenseCategory: this.categoryFilter() || undefined,
+        licenseExpiryBefore: (this.expiring() ? expiringUntil() : this.expiryBefore()) || undefined,
+        sort: this.sort(),
+        page,
+        size: this.pageSize(),
+      }),
+    // `DriverService` already writes the failure into its `error` signal, which the
+    // template renders as a banner — claim it so the safety net doesn't toast it too.
+    failed: (err) => this.apiErrors.claim(err),
+  });
+
   ngOnInit(): void {
-    if (!this.ui.on()) {
-      this.reload(0);
-      return;
-    }
-    this.readUrl();
-    this.loadTotals();
-    this.load(this.url.page());
+    this.list.start();
   }
 
   protected onTab(tab: DriverTab): void {
@@ -173,34 +206,6 @@ export class DriversList implements OnInit {
     this.expiryBefore.set(date);
     this.expiring.set(false);
     this.reload(0);
-  }
-
-  /** Voltar do detalhe encontra os mesmos filtros e a mesma página. */
-  private readUrl(): void {
-    const values = <T extends string>(options: readonly { value: T }[]): T[] =>
-      options.map((o) => o.value);
-    this.search.set(this.url.text('busca'));
-    const tab = this.url.oneOf('status', values(DRIVER_TABS), '');
-    this.expiring.set(tab === 'EXPIRING');
-    this.statusFilter.set(tab === 'EXPIRING' ? '' : tab);
-    this.categoryFilter.set(this.url.oneOf('categoria', values(CATEGORY_OPTIONS), ''));
-    const until = this.url.text('cnhAte');
-    if (/^\d{4}-\d{2}-\d{2}$/.test(until) && !this.expiring()) this.expiryBefore.set(until);
-    this.sort.set(this.url.oneOf('ordem', values(SORT_OPTIONS), 'name_asc'));
-  }
-
-  private writeUrl(page: number): void {
-    const sort = this.sort() ?? '';
-    this.url.save(
-      {
-        busca: this.search().trim(),
-        status: this.tab(),
-        categoria: this.categoryFilter(),
-        cnhAte: this.expiryBefore(),
-        ordem: sort === 'name_asc' ? '' : sort,
-      },
-      page,
-    );
   }
 
   private loadTotals(): void {
@@ -233,33 +238,12 @@ export class DriversList implements OnInit {
     if (this.page() + 1 < this.totalPages()) this.reload(this.page() + 1);
   }
 
-  protected reload(page: number): void {
-    if (this.ui.on()) this.writeUrl(page);
-    this.load(page);
+  protected retry(): void {
+    this.list.retry();
   }
 
-  private request: Subscription | null = null;
-
-  private load(page: number): void {
-    // Quem troca de filtro duas vezes seguidas fica com a resposta do último, não com a que demorou.
-    this.request?.unsubscribe();
-    this.request = this.driverService.list({
-      name: this.search().trim() || undefined,
-      status: this.statusFilter() || undefined,
-      licenseCategory: this.categoryFilter() || undefined,
-      licenseExpiryBefore: (this.expiring() ? expiringUntil() : this.expiryBefore()) || undefined,
-      sort: this.sort(),
-      page,
-      size: this.pageSize(),
-      // `DriverService` already writes the failure into its `error` signal, which the
-      // template renders as a banner — claim it so the safety net doesn't toast it too.
-    }).subscribe({
-      next: (res) => {
-        const instead = this.ui.on() ? pageInstead(res, page) : null;
-        if (instead !== null) this.reload(instead);
-      },
-      error: (err: unknown) => this.apiErrors.claim(err),
-    });
+  protected reload(page: number): void {
+    this.list.reload(page);
   }
 
   protected askDelete(driver: DriverListItem, event?: Event): void {

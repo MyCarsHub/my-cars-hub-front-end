@@ -19,7 +19,7 @@ function urlWith(params: Record<string, string>) {
   TestBed.configureTestingModule({
     providers: [
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(params) } } },
-      { provide: Router, useValue: { navigate } },
+      { provide: Router, useValue: { navigate, url: '/lista', currentNavigation: () => null, createUrlTree: () => ({}), serializeUrl: () => '/lista' } },
     ],
   });
   return { url: TestBed.runInInjectionContext(() => new ListUrl()), navigate };

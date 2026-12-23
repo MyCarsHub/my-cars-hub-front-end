@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, input, linkedSignal, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  input,
+  linkedSignal,
+  output,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
@@ -38,6 +45,12 @@ interface StatusMove {
   readonly label: string;
   readonly target: VehicleStatusTarget;
   readonly tone: DataListMenuItemTone;
+}
+
+/** Um fato ao lado do chip; `urgent` = pede ação, então lê mais forte. */
+interface VehicleNote {
+  readonly text: string;
+  readonly urgent: boolean;
 }
 
 const typeLabel = (type: VehicleType): string =>
@@ -96,14 +109,13 @@ export class VehicleRecords {
   protected readonly noun = ['veículo', 'veículos'] as const;
   protected readonly columns: readonly DataListColumn<VehicleListItem>[] = [
     { key: 'plate', header: 'Veículo', value: (v) => v.plate, primary: true },
-    { key: 'type', header: 'Tipo', value: (v) => typeLabel(v.type), card: 'line', optional: true },
-    { key: 'year', header: 'Ano', value: (v) => v.yearModel, card: 'line' },
+    { key: 'type', header: 'Tipo', value: (v) => typeLabel(v.type), card: 'none', optional: true },
+    { key: 'year', header: 'Ano', value: (v) => v.yearModel, card: 'none' },
     {
       key: 'licensing',
       header: 'Licenciamento',
       value: (v) => v.licensingExpiration,
-      card: 'line',
-      cardLabel: 'Licenciamento',
+      card: 'none',
     },
     { key: 'status', header: 'Situação', kind: 'status', value: (v) => v.status, card: 'line' },
   ];
@@ -154,7 +166,11 @@ export class VehicleRecords {
     return moves;
   }
 
-  protected moveFromCard(vehicle: VehicleListItem, target: VehicleStatusTarget, event: Event): void {
+  protected moveFromCard(
+    vehicle: VehicleListItem,
+    target: VehicleStatusTarget,
+    event: Event,
+  ): void {
     event.stopPropagation();
     this.statusChange.emit({ vehicle, target });
   }
@@ -203,6 +219,28 @@ export class VehicleRecords {
     if (!iso) return null;
     const badge = licensingBadge(iso);
     return badge.label === 'Vencido' || badge.label.startsWith('Vence em') ? badge : null;
+  }
+
+  /**
+   * Visual novo: o que o carro pede, em texto ao lado do único chip. No celular só um fato, o mais
+   * urgente (o resto está na página do carro); na tabela o licenciamento já tem a coluna dele.
+   */
+  protected note(v: VehicleListItem, card: boolean): VehicleNote | null {
+    if (v.sold)
+      return { text: `Último status: ${this.statusLabel(v.status).toLowerCase()}`, urgent: false };
+    const ipva = this.showIpvaOverdue(v) ? 'IPVA vencido' : null;
+    const missing = this.showDetranChip(v) ? 'Dados pendentes' : null;
+    if (!card) {
+      const text = [ipva, missing?.toLowerCase()].filter(Boolean).join(', ');
+      return text ? { text: text[0].toUpperCase() + text.slice(1), urgent: true } : null;
+    }
+    const day = v.licensingExpiration ? this.formatDate(v.licensingExpiration) : null;
+    const badge = this.licensingBadge(v.licensingExpiration);
+    const expired = badge?.label === 'Vencido' ? `Licenciamento venceu ${day}` : null;
+    const soon = badge ? `Licenciamento vence ${day?.slice(0, 5)}` : null;
+    const text = expired ?? ipva ?? missing ?? soon;
+    if (text) return { text, urgent: true };
+    return day ? { text: `Licenciado até ${day.slice(3)}`, urgent: false } : null;
   }
 
   /** O back também recusa (409); aqui o motivo aparece sem ir até lá. */

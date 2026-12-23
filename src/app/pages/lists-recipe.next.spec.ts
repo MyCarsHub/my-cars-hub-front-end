@@ -165,7 +165,7 @@ describe('Veículos, new look', () => {
     expect(el.querySelector('[data-kpi="available"]')!.textContent).toContain('—');
     expect(el.querySelector('[data-kpi="rented"]')!.textContent).toContain('5');
     expect(tabNamed(el, 'Alugado').textContent).toContain('5');
-    expect(tabNamed(el, 'Disponível').textContent).not.toMatch(/\d/);
+    expect(tabNamed(el, 'Disponíveis').textContent).not.toMatch(/\d/);
   });
 
   it('every action of today, by status', async () => {
@@ -192,7 +192,35 @@ describe('Veículos, new look', () => {
   });
 });
 
+describe('Veículos, the phone row', () => {
+  it('says plate, model with year, one chip and one fact; the table keeps the rest', async () => {
+    const { el } = await open(VehiclesList, '/lista');
+    const [pending, , claim] = el.querySelectorAll<HTMLElement>('[data-card]');
+    expect(pending.textContent).toMatch(/Argo, 2023/);
+    expect(pending.querySelectorAll('app-status-chip')).toHaveLength(1);
+    expect(pending.querySelector('[data-vehicle-note]')!.textContent).toBe('Dados pendentes');
+    expect(claim.querySelector('[data-vehicle-note]')).toBeNull();
+    expect(pending.textContent).not.toContain('Carro');
+    expect(el.querySelector('[data-row]')!.textContent).toMatch(/Carro[\s\S]*2023/);
+    expect(el.querySelector('[data-vehicle-open]')!.getAttribute('aria-label')).toBe('Ver detalhes do veículo TST-1A11');
+  });
+
+  it('the tabs follow the order of the cards', async () => {
+    const { el } = await open(VehiclesList, '/lista');
+    const names = [...el.querySelectorAll('app-filter-chip-group button')].map((b) => b.textContent!.replace(/[\s\d]+$/, '').trim());
+    expect(names).toEqual(['Todos', 'Alugados', 'Disponíveis', 'Na oficina', 'Inativos', 'Sinistro']);
+  });
+});
+
 describe('Motoristas, new look', () => {
+  it('the phone row leaves e-mail, phone and licence number to the record', async () => {
+    const { el } = await open(DriversList, '/lista');
+    const card = el.querySelector('[data-card]')!.textContent!;
+    expect(card).toMatch(/CNH vence\s+01\/01\/2030/);
+    expect(card).not.toMatch(/@|\(11\)|nº/);
+    expect(el.querySelector('[data-row]')!.textContent).toMatch(/ana@x\.test[\s\S]*\(11\)[\s\S]*nº 123/);
+  });
+
   it('every action of today; pending registration and initials are shown', async () => {
     const { el } = await open(DriversList, '/lista');
     expect(menuOf(el, 0)).toEqual(['Editar', 'Suspender', 'Excluir']);
@@ -220,6 +248,41 @@ describe('Motoristas, new look', () => {
 });
 
 describe('Aluguéis, new look', () => {
+  it('the phone row has plate, total, driver, chip and short period; the table has the rest', async () => {
+    const { el } = await open(RentalsList, '/lista');
+    const card = el.querySelector('[data-card]')!.textContent!;
+    expect(card).toMatch(/01\/12 a 31\/12, 30 dias/);
+    expect(card).not.toMatch(/Argo|Semanal|Caução|500,00|2026/);
+    expect(el.querySelector('[data-row]')!.textContent).toMatch(/Argo[\s\S]*Semanal[\s\S]*Por fora[\s\S]*500,00/);
+  });
+
+  it('"Limpar" and "Aplicar" in the sheet keep the tab; "Limpar filtros" does not', async () => {
+    const { el, settle, rentals } = await open(RentalsList, '/lista?status=ACTIVE&vehicleId=v1');
+    el.querySelector<HTMLElement>('app-filter-button button')!.click();
+    await settle();
+    const press = (name: RegExp) =>
+      [...document.querySelectorAll<HTMLElement>('app-filter-sheet button')].find((b) => name.test(b.textContent!))!.click();
+    press(/Limpar/);
+    press(/Aplicar/);
+    await settle();
+    expect(rentals.list).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'ACTIVE', vehicleId: undefined }));
+    el.querySelector<HTMLElement>('[data-list-clear]')!.click();
+    await settle();
+    expect(rentals.list).toHaveBeenLastCalledWith(expect.objectContaining({ status: undefined }));
+  });
+
+  it('a tab, a page and a retry ask for no other summary', async () => {
+    const { el, settle, rentals, loadOverview } = await open(RentalsList, '/lista?pagina=2');
+    tabNamed(el, 'Ativos').click();
+    await settle();
+    rentals.error.set('Não foi possível carregar.');
+    await settle();
+    [...el.querySelectorAll<HTMLElement>('app-data-list button')].find((b) => /Tentar/.test(b.textContent!))!.click();
+    await settle();
+    expect(rentals.list).toHaveBeenCalledTimes(3);
+    expect(loadOverview).toHaveBeenCalledTimes(1);
+  });
+
   it('one summary request feeds the cards and the tabs', async () => {
     const { el, loadOverview } = await open(RentalsList, '/lista');
     expect(loadOverview).toHaveBeenCalledTimes(1);
