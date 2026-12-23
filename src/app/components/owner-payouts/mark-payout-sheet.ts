@@ -205,6 +205,7 @@ export class MarkPayoutSheet {
       paidOn: this.paidOn(),
       amountCents: this.negative() ? null : parsePtBrMoneyCents(this.amount()).scaled,
       end: this.period().end,
+      expectedTotalCents: this.totalCents(),
     };
     this.service
       .mark(this.ownerId(), this.period().key, sent)
@@ -214,6 +215,14 @@ export class MarkPayoutSheet {
           const notice = isOtherMark(statement, sent) ? cannotMark(statement, this.today) : null;
           if (notice) {
             this.notifications.warning(notice);
+            this.leave(statement);
+            return;
+          }
+          // Marca igual à enviada, mas já com comprovante: é de uma marcação anterior.
+          if (this.file() && statement.hasReceipt) {
+            this.notifications.warning(
+              'Este repasse já estava marcado e com comprovante. O arquivo que você escolheu não foi enviado: para trocar, use os 3 pontos do extrato.',
+            );
             this.leave(statement);
             return;
           }
