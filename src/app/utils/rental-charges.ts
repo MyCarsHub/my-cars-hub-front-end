@@ -100,3 +100,32 @@ export function shouldWarnAboutGatewayCharges(
     overdueUnpaidGatewayCharges(charges, todayIso).length > 0
   );
 }
+
+/**
+ * FIX-0755 — o aviso de cobranças que não foram criadas, com os motivos DISTINTOS na ordem em que
+ * aparecem. É o `failureReason` que o backend gravou (FIX-0753), não um texto inventado aqui: sem
+ * ele o banner dizia "N cobranças falharam" e o dono não sabia o que corrigir.
+ */
+export function chargesNotCreatedMessage(
+  failed: number,
+  charges: readonly RentalChargeDto[],
+): string {
+  const subject =
+    failed === 1
+      ? '1 cobrança não pôde ser criada no Asaas.'
+      : `${failed} cobranças não puderam ser criadas no Asaas.`;
+  const reasons = [
+    ...new Set(
+      charges
+        .filter((c) => c.status === 'FAILED')
+        .map((c) => c.failureReason?.trim() ?? '')
+        .filter((reason) => reason.length > 0),
+    ),
+  ];
+  const label = reasons.length === 1 ? 'Motivo' : 'Motivos';
+  const why = reasons.length === 0 ? '' : ` ${label}: ${reasons.join(' | ')}`;
+  return (
+    `${subject}${why} O aluguel foi criado e o sistema tenta criá-las de novo automaticamente. ` +
+    'Para tentar agora, toque em Gerar de novo na linha de cada cobrança que falhou.'
+  );
+}

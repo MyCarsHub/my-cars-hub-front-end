@@ -45,7 +45,7 @@ export interface VehicleThumbSource {
       @case ('car') {
         @if (look(); as car) {
           <app-car-image
-            sizes="76px"
+            [sizes]="sizes()"
             [body]="car.body"
             [color]="car.color"
             (failed)="carBroken.set(true)"
@@ -60,6 +60,8 @@ export interface VehicleThumbSource {
 })
 export class VehicleThumb {
   readonly vehicle = input.required<VehicleThumbSource>();
+  /** How wide the drawn car is shown, for whoever gives the picture another size. */
+  readonly sizes = input('76px');
 
   protected readonly look = computed(() => carLook(this.vehicle()));
 

@@ -1,7 +1,8 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 
+import { UiNext } from '../../../services/ui-next.service';
 import { RentalProgressChecklist } from './rental-progress-checklist';
 import { RentalService, RentalStateSnapshot } from '../rental.service';
 
@@ -23,6 +24,7 @@ describe('RentalProgressChecklist step derivation', () => {
   const state = signal<RentalStateSnapshot | null>(null);
   const rentalService = {
     rentalState: vi.fn(() => state),
+    rentalStateFailed: vi.fn(() => signal(false)),
     loadRentalState: vi.fn(),
     refreshRentalState: vi.fn(),
   };
@@ -312,6 +314,7 @@ describe('RentalProgressChecklist accordion behavior', () => {
   const state = signal<RentalStateSnapshot | null>(null);
   const rentalService = {
     rentalState: vi.fn(() => state),
+    rentalStateFailed: vi.fn(() => signal(false)),
     loadRentalState: vi.fn(),
     refreshRentalState: vi.fn(),
   };
@@ -468,5 +471,45 @@ describe('RentalProgressChecklist accordion behavior', () => {
     fixture.detectChanges();
     const activate = getStep(fixture, 'ACTIVATE');
     expect(activate.badge).toEqual({ label: 'pronto', tone: 'amber' });
+  });
+
+  describe('new look: what opens by itself', () => {
+    const open = (fixture: ComponentFixture<RentalProgressChecklist>): string[] => [
+      ...(fixture.componentInstance as unknown as { openSteps: () => Set<string> }).openSteps(),
+    ];
+
+    function mountNext(status: 'RESERVED' | 'ACTIVE') {
+      TestBed.overrideProvider(UiNext, { useValue: { on: signal(true) } });
+      const fixture = makeComponent(status);
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    it('waits for the first read, then opens the contract and the pickup inspection', () => {
+      state.set(null);
+      const fixture = mountNext('RESERVED');
+      expect(open(fixture)).toEqual([]);
+      state.set(makeSnapshot());
+      fixture.detectChanges();
+      expect(open(fixture)).toEqual(['CONTRACT', 'CHECKIN']);
+    });
+
+    it('starting the rental does not close the inspection that is sending photos', () => {
+      const fixture = mountNext('RESERVED');
+      fixture.componentRef.setInput('status', 'ACTIVE');
+      fixture.detectChanges();
+      expect(open(fixture)).toEqual(['CONTRACT', 'CHECKIN']);
+    });
+
+    it('a contract that arrives does not close it either, and a tap still does', () => {
+      const fixture = mountNext('RESERVED');
+      state.set(makeSnapshot({ documents: [{ kind: 'CONTRACT' } as never] }));
+      fixture.detectChanges();
+      expect(open(fixture)).toEqual(['CONTRACT', 'CHECKIN']);
+      (fixture.componentInstance as unknown as { toggleNext: (s: unknown) => void }).toggleNext(
+        getStep(fixture, 'CHECKIN'),
+      );
+      expect(open(fixture)).toEqual(['CONTRACT']);
+    });
   });
 });

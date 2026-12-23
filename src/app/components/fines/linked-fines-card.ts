@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  booleanAttribute,
   computed,
   inject,
   input,
@@ -13,6 +14,7 @@ import { catchError, map, of, switchMap } from 'rxjs';
 import { ListChevron, ListGroup, ListRow } from '../core/list-group/list-group';
 import { StatusChip } from '../core/status-chip/status-chip';
 import { FinesService } from '../../services/fines.service';
+import { UiNext } from '../../services/ui-next.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { FineFilters, FineListItem } from '../../types/fine.types';
 import { FINE_STATUS_META } from '../../utils/status-maps';
@@ -41,7 +43,7 @@ type LoadState =
   imports: [RouterLink, ListGroup, ListRow, ListChevron, StatusChip],
   host: { class: 'block' },
   template: `
-    <app-list-group [heading]="heading()">
+    <app-list-group [heading]="heading()" [headInside]="headInside()">
       @if (total() > shown()) {
         <span groupNote data-fines-count class="pb-2 px-1.5 text-[13px] text-fg-muted tabular-nums">
           As {{ shown() }} mais recentes de {{ total() }}
@@ -82,10 +84,14 @@ export class LinkedFinesCard {
   private readonly vehiclesService = inject(VehiclesService);
   private readonly destroyRef = inject(DestroyRef);
 
+  private readonly next = inject(UiNext).on;
+
   readonly rentalId = input<string | null>(null);
   readonly driverId = input<string | null>(null);
   /** Placa do carro do aluguel; sem ela (motorista), a seção busca as placas da frota. */
   readonly vehiclePlate = input<string | null>(null);
+  /** Visual novo: o título dentro do cartão, como os outros cartões da página. */
+  readonly headInside = input(false, { transform: booleanAttribute });
   /** O detalhe do aluguel usa '—' enquanto o carro não carregou: é o mesmo que ausente. */
   private readonly knownPlate = computed(() => {
     const p = (this.vehiclePlate() ?? '').trim();
@@ -160,16 +166,19 @@ export class LinkedFinesCard {
       });
   }
 
-  /** "RTA-2C81 · 02/12 · achada na consulta" ou "RTA-2C81 · 02/12 · Aluguel de 28/11 a 12/12". */
+  /**
+   * "RTA-2C81 · 02/12 · achada na consulta" ou "RTA-2C81 · 02/12 · Aluguel de 28/11 a 12/12".
+   * No visual novo, com vírgulas, e sem a placa no aluguel: o carro é um só e já está no topo.
+   */
   protected line(f: FineListItem): string {
     const plate = this.knownPlate() ?? this.plates().get(f.vehicleId);
-    const parts = [plate, shortDate(f.infractionDate)];
+    const parts = [this.next() && this.rentalId() ? '' : plate, shortDate(f.infractionDate)];
     if (this.rentalId()) {
       if (isAutoFine(f)) parts.push('achada na consulta');
     } else {
       parts.push(f.rental ? `Aluguel de ${rentalPeriodLabel(f.rental)}` : 'sem aluguel ligado');
     }
-    return parts.filter(Boolean).join(' · ');
+    return parts.filter(Boolean).join(this.next() ? ', ' : ' · ');
   }
 
   protected money(cents: number): string {

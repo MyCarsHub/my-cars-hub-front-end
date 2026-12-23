@@ -77,6 +77,33 @@ describe('Button', () => {
     expect(classList.contains('bg-primary-500')).toBe(kind === 'primary');
   });
 
+  it.each<ButtonKind>(['primary', 'positive', 'neutral', 'danger', 'black', 'contrast', 'outline'])(
+    '%s: no click, submit or link goes through while it is busy, done or disabled',
+    (kind) => {
+      const { fixture, button, link, host, goes } = render((h) => h.kind.set(kind));
+      const press = () => {
+        fixture.detectChanges();
+        button.click();
+        link.click();
+      };
+      for (const phase of ['busy', 'done'] as const) {
+        host.phase.set(phase);
+        press();
+      }
+      host.phase.set('idle');
+      host.disabled.set(true);
+      press();
+      expect(host.clicked).not.toHaveBeenCalled();
+      expect(host.submitted).not.toHaveBeenCalled();
+      expect(goes).not.toHaveBeenCalled();
+
+      host.disabled.set(false);
+      press();
+      expect(host.clicked).toHaveBeenCalledTimes(1);
+      expect(goes).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it('small: 44px high beside the text of its row, and the usual height without it', () => {
     const { classList } = render((h) => h.small.set(true)).button;
     expect(classList).toContain('min-h-11');
