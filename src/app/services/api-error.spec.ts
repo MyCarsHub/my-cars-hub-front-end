@@ -8,13 +8,41 @@ import {
   formLevelMessage,
   isNoAccess,
   parseApiError,
+  refusalMessage,
+  serverSentence,
   toControlPath,
+  withReadableBody,
 } from './api-error';
 import { SERVER_ERROR_KEY } from './validation-messages';
 
 function httpError(status: number, body?: unknown): HttpErrorResponse {
   return new HttpErrorResponse({ status, error: body, url: 'http://localhost/v1/x' });
 }
+
+describe('o motivo de uma recusa', () => {
+  const refused = { message: 'Seu acesso não inclui as cobranças.', code: 'X' };
+
+  it('um 403 do nosso servidor traz a frase dele, em objeto ou em texto JSON', () => {
+    expect(refusalMessage(httpError(403, refused))).toBe(refused.message);
+    expect(refusalMessage(httpError(403, JSON.stringify(refused)))).toBe(refused.message);
+  });
+
+  it('outro status, ou um 403 que não é nosso, segue como falha comum', () => {
+    expect(refusalMessage(httpError(500, refused))).toBeNull();
+    expect(refusalMessage(httpError(403, '<html>Forbidden</html>'))).toBeNull();
+    expect(refusalMessage(httpError(403))).toBeNull();
+    expect(refusalMessage(new Error('x'))).toBeNull();
+    expect(serverSentence(httpError(409, refused))).toBe(refused.message);
+  });
+
+  it('lê o corpo que chegou como arquivo, e devolve o mesmo erro quando não é arquivo', async () => {
+    const file = httpError(403, new Blob([JSON.stringify(refused)]));
+    expect(refusalMessage(file)).toBeNull();
+    expect(refusalMessage(await withReadableBody(file))).toBe(refused.message);
+    const plain = httpError(403, refused);
+    expect(await withReadableBody(plain)).toBe(plain);
+  });
+});
 
 describe('parseApiError', () => {
   it('reads shape 1 (bean validation) with fieldErrors', () => {

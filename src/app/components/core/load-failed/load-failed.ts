@@ -19,7 +19,7 @@ import { AlertBanner } from '../../alert-banner/alert-banner';
           type="button"
           data-load-back
           (click)="back.emit()"
-          class="w-full sm:w-auto min-h-12 px-5 py-3 rounded-xl text-base font-medium text-fg-soft bg-surface
+          class="w-full sm:w-auto min-h-12 px-5 py-3 rounded-button text-base font-medium text-fg-soft bg-surface
                  border border-edge hover:bg-surface-muted focus:outline-none focus-visible:ring-2
                  focus-visible:ring-primary-400"
         >
@@ -30,7 +30,7 @@ import { AlertBanner } from '../../alert-banner/alert-banner';
         type="button"
         data-load-retry
         (click)="retry.emit()"
-        class="w-full sm:w-auto min-h-12 px-5 py-3 rounded-xl text-base font-semibold bg-primary-500 text-white
+        class="w-full sm:w-auto min-h-12 px-5 py-3 rounded-button text-base font-semibold bg-primary-500 text-white
                hover:bg-primary-600 shadow-sm focus:outline-none focus-visible:ring-2
                focus-visible:ring-primary-400 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
       >

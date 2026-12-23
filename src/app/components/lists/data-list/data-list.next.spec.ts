@@ -51,6 +51,8 @@ const COLUMNS: DataListColumn<Row>[] = [
       [filtered]="filtered()"
       [hasActions]="can()"
       [menuHeader]="header()"
+      [selectedId]="open()"
+      [chevron]="arrow()"
       emptyText="Nenhuma cobrança."
       [page]="0"
       [totalPages]="3"
@@ -72,6 +74,8 @@ class Host {
   readonly error = signal<string | null>(null);
   readonly filtered = signal(false);
   readonly can = signal<((row: Row) => boolean) | null>(null);
+  readonly open = signal<number | null>(null);
+  readonly arrow = signal(false);
   readonly header = signal<((row: Row) => DataListMenuHeader) | null>(null);
   readonly retry = vi.fn();
   readonly clear = vi.fn();
@@ -154,6 +158,29 @@ describe('DataList no visual novo', () => {
     const pictures = [...el.querySelectorAll('[data-table] [data-picture]')];
     expect(pictures).toHaveLength(2);
     expect(pictures.every((p) => p.parentElement!.classList.contains('shrink-0'))).toBe(true);
+  });
+
+  it('o registro aberto ao lado fica marcado na tabela, e só ele', () => {
+    const { el } = render(true, (h) => h.open.set(0));
+    const current = [...el.querySelectorAll('[data-row][aria-current="true"]')];
+    expect(current).toHaveLength(1);
+    expect(current[0].textContent).toContain('TST-2C12');
+  });
+
+  it('no visual de hoje nada fica marcado', () => {
+    const { el } = render(false, (h) => h.open.set(0));
+    expect(el.querySelector('[data-row][aria-current]')).toBeNull();
+  });
+
+  it.each([
+    [false, 0],
+    [true, 2],
+  ])('linha sem menu termina em seta só quando a página pede (%s)', (asked, arrows) => {
+    const { el } = render(true, (h) => {
+      h.can.set(() => false);
+      h.arrow.set(asked);
+    });
+    expect(el.querySelectorAll('[data-row] td:last-child app-icon')).toHaveLength(arrows);
   });
 
   it('carregando tem a forma da linha', () => {

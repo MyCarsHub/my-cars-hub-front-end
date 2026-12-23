@@ -951,6 +951,16 @@ export const routes: Routes = [
                         ],
                     },
                     {
+                        // Notas do aluguel. A chave é conferida lá dentro: aqui o serviço das
+                        // chaves entraria no bundle inicial.
+                        path: 'notas-do-aluguel',
+                        canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                        loadChildren: () =>
+                            import('./pages/rental-invoices/rental-invoices.routes').then(
+                                (m) => m.RENTAL_INVOICES_ROUTES
+                            ),
+                    },
+                    {
                         path: 'relatorios',
                         canActivate: [roleGuard(['OWNER', 'MANAGER'])],
                         loadComponent: () =>

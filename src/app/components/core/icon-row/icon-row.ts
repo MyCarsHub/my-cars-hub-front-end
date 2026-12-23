@@ -51,10 +51,16 @@ export class IconRow {
   readonly done = input(false, { transform: booleanAttribute });
   /** Círculo âmbar: algo a conferir ("O Pix foi menor que o total"). */
   readonly warning = input(false, { transform: booleanAttribute });
+  /** Círculo azul: só explica ("Confirme com seu contador"). */
+  readonly info = input(false, { transform: booleanAttribute });
+  /** Círculo rosa: não deu certo ("Não foi possível salvar agora"). */
+  readonly failed = input(false, { transform: booleanAttribute });
   readonly boxed = input(false, { transform: booleanAttribute });
 
   protected readonly circle = computed(() => {
     if (this.done()) return 'bg-emerald-700 text-white';
+    if (this.info()) return 'bg-brand-blue text-on-brand-blue';
+    if (this.failed()) return 'bg-rose-700 text-white';
     return this.warning() ? 'bg-amber-300 text-black' : `${CHOICE_FILL} text-fg`;
   });
   protected readonly hostClass = computed(

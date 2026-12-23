@@ -98,11 +98,16 @@ import {
   vehicleOutcomeFields,
 } from './components/end-rental-dialog/end-rental-dialog';
 import { todayInBusinessTz } from '../../utils/business-clock';
+import { copyWithTextarea } from '../../utils/copy-with-textarea';
 import { formatPersonName, formatPlate, formatVehicleLabel } from '../../utils/display-format';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { UiNext } from '../../services/ui-next.service';
 import { Button } from '../../components/core/button/button';
 import { ChargeFailureNote } from './components/charge-failure-note/charge-failure-note';
+import {
+  ChargeInvoiceItem,
+  injectChargeInvoiceLabel,
+} from './components/charge-invoice-item/charge-invoice-item';
 import { Icon } from '../../components/core/icon/icon';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { DataListMenuItem } from '../../components/lists/data-list/data-list-menu-item';
@@ -188,6 +193,7 @@ const UNMARK_RECEIVED_OUTSIDE_COPY =
     StatusChip,
     Button,
     ChargeFailureNote,
+    ChargeInvoiceItem,
   ],
   templateUrl: './rental-detail.html',
 })
@@ -203,6 +209,7 @@ export class RentalDetail implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
+  private readonly invoiceLabel = injectChargeInvoiceLabel();
   protected readonly rental = signal<RentalResponseDto | null>(null);
   protected readonly loading = signal(false);
   /** O aluguel não existe (404) — banner com CTA de volta pra lista. */
@@ -1067,31 +1074,17 @@ export class RentalDetail implements OnInit {
       if (nav?.clipboard?.writeText) {
         await nav.clipboard.writeText(url);
       } else {
-        this.copyWithTextarea(url);
+        copyWithTextarea(this.document, url);
       }
       this.notifications.success('Link da cobrança copiado.');
     } catch {
       try {
-        this.copyWithTextarea(url);
+        copyWithTextarea(this.document, url);
         this.notifications.success('Link da cobrança copiado.');
       } catch {
         this.notifications.push('error', 'Não foi possível copiar o link. Tente novamente.');
       }
     }
-  }
-
-  private copyWithTextarea(text: string): void {
-    const doc = this.document;
-    const ta = doc.createElement('textarea');
-    ta.value = text;
-    ta.setAttribute('readonly', '');
-    ta.style.position = 'fixed';
-    ta.style.left = '-9999px';
-    doc.body.appendChild(ta);
-    ta.select();
-    const ok = doc.execCommand('copy');
-    doc.body.removeChild(ta);
-    if (!ok) throw new Error('copy failed');
   }
 
   /** "Marcar como paga" no menu: a caução recebida por fora não oferece baixa. */
@@ -1114,7 +1107,8 @@ export class RentalDetail implements OnInit {
       this.canMarkPaidFromMenu(charge) ||
       this.canUnmarkAsPaid(charge) ||
       this.canCancelCaucaoCharge(charge) ||
-      this.canSettleCaucaoRefund(charge)
+      this.canSettleCaucaoRefund(charge) ||
+      this.invoiceLabel(charge) !== null
     );
   }
 

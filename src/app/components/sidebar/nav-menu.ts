@@ -1,5 +1,11 @@
 import { Signal, computed, inject } from '@angular/core';
 
+import {
+  NEW_INTERFACE_FEATURE,
+  featuresSessionVersion,
+  isFeatureListed,
+} from '../../services/features-session';
+import { IMPERSONATION_STATE_KEY } from '../../services/impersonation.context';
 import { SessionService } from '../../services/session.service';
 import { LayoutStore } from '../core/layouts/layout.store';
 import { DRIVER_NAV_ROUTES } from './driver-nav';
@@ -10,6 +16,8 @@ export interface NavViewer {
   /** Papel do TOKEN, a mesma fonte do `roleGuard`. */
   readonly role: string | null;
   readonly platformAdmin: boolean;
+  /** Recursos em liberação que esta pessoa vê. Sem a lista, nenhum. */
+  readonly features?: { includes(feature: string): boolean };
 }
 
 /**
@@ -24,6 +32,7 @@ export function visibleNavItems(
 ): NavItem[] {
   const allows = (item: NavItem): boolean => {
     if (item.requiresPlatformAdmin && !viewer.platformAdmin) return false;
+    if (item.feature && !viewer.features?.includes(item.feature)) return false;
     return !item.roles || (viewer.role !== null && item.roles.includes(viewer.role));
   };
   const visible = items.filter(allows).flatMap((item): NavItem[] => {
@@ -78,11 +87,26 @@ export function injectNavMenu(): NavMenu {
     return session.isPlatformAdmin();
   });
 
+  // A mesma regra de `rental-invoices-gate.ts`, lida da sessão crua: o serviço das chaves não entra
+  // no bundle inicial. Na sessão de suporte nenhum recurso em liberação aparece.
+  const features = computed(() => {
+    featuresSessionVersion();
+    layout.selectedTenant();
+    const raw = session.getItem('features');
+    const open =
+      !session.getItem(IMPERSONATION_STATE_KEY) && isFeatureListed(raw, NEW_INTERFACE_FEATURE);
+    return { includes: (feature: string) => open && isFeatureListed(raw, feature) };
+  });
+
   const visible = (withTabs: boolean) =>
     computed(() =>
       role() === 'DRIVER'
         ? visibleNavItems(buildDriverNavItems(driverRoutes), { role: 'DRIVER', platformAdmin: false })
-        : visibleNavItems(NAV_ITEMS, { role: role(), platformAdmin: platformAdmin() }, { withTabs }),
+        : visibleNavItems(
+            NAV_ITEMS,
+            { role: role(), platformAdmin: platformAdmin(), features: features() },
+            { withTabs },
+          ),
     );
 
   return { role, items: visible(false), pages: visible(true) };

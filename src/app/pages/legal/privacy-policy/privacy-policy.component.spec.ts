@@ -583,15 +583,41 @@ describe('PrivacyPolicyComponent — frases conferidas com o código', () => {
     'It also records when you start filling in a form, and may record when you submit it: the identifier and internal name of the form and of the first field used, the type and position of that field, the number of fields and the destination domain. What you type in the fields and the text of the buttons are not sent.',
     'campaign of the arrival link, only with cookies accepted (ga4Campaign)',
   ];
+  /** Fornecedores conferidos com o servidor: só entra o que o código envia hoje. */
+  const SUPPLIERS = {
+    pt: [
+      'Os provedores que contratamos tratam os dados conforme os contratos e termos de cada serviço. As consultas públicas e gratuitas (BrasilAPI, ViaCEP e tabela FIPE) recebem só o que está nesta tabela.',
+      'Nome e e-mail do signatário e o PDF do contrato, com os dados que estão nele, como CPF e endereço',
+      'Acesso de suporte: usado só no navegador da nossa equipe, quando ela entra na conta de uma locadora para ajudar (impersonationAdminToken, impersonation, impersonationAdminContext).',
+    ],
+    en: [
+      'The providers we hire handle the data under the contracts and terms of each service. The free public lookups (BrasilAPI, ViaCEP and the FIPE table) receive only what is in this table.',
+      "Signer's name and email and the contract PDF, with the data in it, such as CPF and address",
+      "Support access: used only in our team's browser, when it enters a rental company's account to help (impersonationAdminToken, impersonation, impersonationAdminContext).",
+    ],
+  };
+  const FIPE_ROW = {
+    pt: ['Tabela FIPE (Parallelum)', 'Só marca, modelo e ano, sem placa nem pessoa', 'Mostrar o valor de referência do veículo', 'Brasil'],
+    en: ['FIPE table (Parallelum)', 'Only make, model and year, with no plate or person', "Showing the vehicle's reference value", 'Brazil'],
+  };
   const GONE = {
-    pt: ['garantindo que cada empresa', 'consentimento negado por padrão', 'não é enviada a terceiros', 'authToken'],
-    en: ['ensuring each company', 'consent denied by default', 'it is not sent to third parties', 'authToken'],
+    pt: ['obrigados por contrato', 'PDF do contrato + nome', 'garantindo que cada empresa', 'consentimento negado por padrão', 'não é enviada a terceiros', 'authToken'],
+    en: ['contractually required', 'Contract PDF + signer', 'ensuring each company', 'consent denied by default', 'it is not sent to third parties', 'authToken'],
   };
 
   it.each([['pt', PT], ['en', EN]] as const)('%s: diz o que o código faz, e não o que dizia', async (lang, sentences) => {
     const text = await visit(lang);
     for (const sentence of sentences) expect(text).toContain(sentence);
     for (const old of GONE[lang]) expect(text).not.toContain(old);
+  });
+
+  it.each(['pt', 'en'] as const)('%s: fornecedores, com a tabela FIPE na lista', async (lang) => {
+    const text = await visit(lang);
+    for (const sentence of SUPPLIERS[lang]) expect(text).toContain(sentence);
+    const rows = Array.from(document.querySelectorAll('.legal-table tbody tr'), (row) =>
+      Array.from(row.querySelectorAll('td'), (cell) => (cell.textContent ?? '').replace(/\s+/g, ' ').trim()),
+    );
+    expect(rows).toContainEqual(FIPE_ROW[lang]);
   });
 
   it.each(['pt', 'en'] as const)('%s: lista as chaves que o app grava no navegador', async (lang) => {

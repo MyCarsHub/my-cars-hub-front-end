@@ -219,6 +219,12 @@ export interface RentalChargeDto {
   receivedOutsideOn?: string | null;
   /** Quem marcou como paga / registrou recebida por fora. */
   settledBy?: { userId: string; name: string } | null;
+  /** Notas do aluguel: nulo para o motorista, sem a chave e enquanto ninguém marcou. */
+  invoice?: {
+    status: 'ISSUED' | 'NOT_NEEDED';
+    noteNumber: string | null;
+    issuedOn: string | null;
+  } | null;
 }
 
 /** V118 — `GET /v1/charges/attention`: uma cobrança FAILED com o aviso à locadora. */

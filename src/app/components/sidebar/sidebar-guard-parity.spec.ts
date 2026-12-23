@@ -178,6 +178,7 @@ describe('paridade nav x guard de rota', () => {
     '/motoristas',
     '/gastos',
     '/ajustes',
+    '/notas-do-aluguel',
     '/relatorios',
     '/financiamentos',
     '/seguros',
@@ -205,16 +206,17 @@ describe('paridade nav x guard de rota', () => {
    * Suporte) e 16 filhos (Frota 6, Financeiro 6, Configuracoes 4). `/alertas` saiu do menu
    * (aba Vencimentos do sino), a rota continua.
    */
-  it('a arvore do menu mantem a forma: 14 itens de topo, 16 filhos (menu novo, 13/11; Proprietários em 11/12; Anotações em 16/12)', () => {
+  it('a arvore do menu mantem a forma: 14 itens de topo, 17 filhos (menu novo, 13/11; Proprietários em 11/12; Anotações em 16/12; Notas do aluguel em 23/12)', () => {
     const children = NAV_ITEMS.reduce((total, item) => total + (item.children?.length ?? 0), 0);
 
-    expect({ topo: NAV_ITEMS.length, filhos: children }).toEqual({ topo: 14, filhos: 16 });
+    expect({ topo: NAV_ITEMS.length, filhos: children }).toEqual({ topo: 14, filhos: 17 });
     const group = (label: string) =>
       NAV_ITEMS.find((i) => i.label === label)?.children?.map((c) => c.label);
     expect(group('Frota')).toEqual(['Veículos', 'Proprietários', 'Manutenções', 'Vistorias', 'Multas', 'Sinistros']);
     expect(group('Financeiro')).toEqual([
       'Gastos',
       'Ajustes',
+      'Notas do aluguel',
       'Relatórios',
       'Financiamentos',
       'Seguros',
@@ -398,10 +400,15 @@ describe('paridade nav x guard de rota', () => {
    * para dono e gerente. O back-end nega o DRIVER em todo verbo de /v1/expenses.
    */
   describe('Gastos', () => {
-    it('abre o grupo Financeiro, seguida de Ajustes e Relatorios, e nao e filho de Frota', () => {
+    it('abre o grupo Financeiro, seguida de Ajustes, Notas do aluguel e Relatorios, e nao e filho de Frota', () => {
       const financeiro = NAV_ITEMS.find((i) => i.label === 'Financeiro')!;
       const routes = financeiro.children!.map((c) => c.route);
-      expect(routes.slice(0, 3)).toEqual(['/gastos', '/ajustes', '/relatorios']);
+      expect(routes.slice(0, 4)).toEqual([
+        '/gastos',
+        '/ajustes',
+        '/notas-do-aluguel',
+        '/relatorios',
+      ]);
       const frota = NAV_ITEMS.find((i) => i.label === 'Frota');
       expect(frota?.children?.some((c) => c.route === '/gastos')).toBe(false);
     });

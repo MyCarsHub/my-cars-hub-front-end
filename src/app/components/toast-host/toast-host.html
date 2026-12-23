@@ -34,6 +34,17 @@
 
       <p class="flex-1 text-sm leading-snug break-words">{{ toast.message }}</p>
 
+      @if (toast.action; as action) {
+        <button
+          type="button"
+          data-toast-action
+          (click)="dismiss(toast.id); action.run()"
+          class="flex-none min-h-11 px-2 -my-2 rounded-md text-sm font-semibold underline focus:outline-none focus-visible:ring-2 focus-visible:ring-current/40"
+        >
+          {{ action.label }}
+        </button>
+      }
+
       <button
         type="button"
         (click)="dismiss(toast.id)"

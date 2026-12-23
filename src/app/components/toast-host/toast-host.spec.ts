@@ -52,6 +52,20 @@ describe('ToastHost', () => {
     expect(toasts[3].className).toContain('bg-red-50');
   });
 
+  it('o botão do aviso faz a ação e fecha o aviso; sem ação não há botão', () => {
+    let undone = 0;
+    notifications.push('success', 'Sem ação', 0);
+    notifications.push('success', 'Saiu da lista', 0, { label: 'Desfazer', run: () => undone++ });
+    fixture.detectChanges();
+    const buttons = fixture.nativeElement.querySelectorAll('[data-toast-action]');
+    expect(buttons.length).toBe(1);
+    expect(buttons[0].textContent.trim()).toBe('Desfazer');
+    buttons[0].click();
+    fixture.detectChanges();
+    expect(undone).toBe(1);
+    expect(notifications.notifications().map((n) => n.message)).toEqual(['Sem ação']);
+  });
+
   it('dismisses a toast when the close button is clicked', () => {
     notifications.push('info', 'Dismiss me', 0);
     fixture.detectChanges();

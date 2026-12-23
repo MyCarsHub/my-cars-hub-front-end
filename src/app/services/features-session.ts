@@ -19,6 +19,9 @@ export const COMPANY_ACHIEVEMENTS_FEATURE = 'COMPANY_ACHIEVEMENTS';
 /** Visual novo do app. É da PESSOA (lista de usuários no backend), não da empresa. */
 export const NEW_INTERFACE_FEATURE = 'NEW_INTERFACE';
 
+/** Notas do aluguel: a página, a linha do menu e a nota na cobrança do aluguel. */
+export const RENTAL_INVOICES_FEATURE = 'RENTAL_INVOICES';
+
 /**
  * O que sobra da lista na troca de empresa, até o `/auth/me` da empresa nova regravá-la: só o
  * que é da pessoa. O resto é decidido pela empresa e não pode valer na outra.

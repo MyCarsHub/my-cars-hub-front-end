@@ -8,6 +8,13 @@ export interface Notification {
   message: string;
   /** Duration in ms before auto-dismiss. 0 disables the auto-dismiss. */
   duration: number;
+  /** Um botão no aviso ("Desfazer"). O toque também o fecha. */
+  action?: NotificationAction;
+}
+
+export interface NotificationAction {
+  readonly label: string;
+  run(): void;
 }
 
 const DEFAULT_DURATION_MS = 5000;
@@ -25,9 +32,15 @@ export class NotificationService {
 
   readonly notifications = this._notifications.asReadonly();
 
-  push(kind: NotificationKind, message: string, duration = DEFAULT_DURATION_MS): number {
+  push(
+    kind: NotificationKind,
+    message: string,
+    duration = DEFAULT_DURATION_MS,
+    action?: NotificationAction,
+  ): number {
     const id = this.nextId++;
-    this._notifications.update((list) => [...list, { id, kind, message, duration }]);
+    const toast = { id, kind, message, duration, ...(action ? { action } : {}) };
+    this._notifications.update((list) => [...list, toast]);
     if (duration > 0 && typeof window !== 'undefined') {
       window.setTimeout(() => this.dismiss(id), duration);
     }
