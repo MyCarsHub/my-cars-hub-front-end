@@ -1,0 +1,86 @@
+<!--
+    KPI da operação (protótipo Main.dc.html): seis cartões, nunca uma fileira
+    quebrada. Celular 2x3, tablet 3x2, desktop 6x1 (no visual novo, só onde o
+    dinheiro cabe num sexto da página; antes disso segue 3x2). Os números do
+    período são os do seletor logo abaixo.
+-->
+@let f = summary()?.finance;
+<section app-summary-grid layout="6" class="mb-6 next:mb-4 next:lg:mb-6" data-kpi-grid>
+    <div
+        app-kpi-card
+        data-billed-card
+        variant="primary" icon="file"
+        label="Faturado"
+        numberFormat="brl-cents-whole"
+        [anchored]="true"
+        [stagger]="0"
+        [loading]="loading() && !summary()" [placeholder]="next() ? 'dash' : 'none'"
+        [value]="f ? f.revenueCents : null"
+        [delta]="billingKpiDelta()"
+        [detail]="f && !billingKpiDelta() ? 'aluguel e caução com vencimento no período' : null"
+    ><svg kpiIcon xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M16 13H8 M16 17H8 M10 9H8" /></svg></div>
+    <div
+        app-kpi-card
+        data-received-card
+        [variant]="next() ? 'light' : 'emerald'" icon="money"
+        label="Recebido"
+        numberFormat="brl-cents-whole"
+        [anchored]="true"
+        [stagger]="1"
+        [loading]="loading() && !summary()" [placeholder]="next() ? 'dash' : 'none'"
+        [value]="f ? f.receivedCents : null"
+        [delta]="receivedKpiDelta()"
+        [detail]="f && !receivedKpiDelta() ? 'dinheiro que entrou no período' : null"
+    ><svg kpiIcon xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h20v12H2z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" /></svg></div>
+    <div
+        app-kpi-card
+        data-expenses-kpi
+        variant="white" [icon]="next() ? 'wallet' : 'receipt'"
+        label="Despesas"
+        numberFormat="brl-cents-whole"
+        [anchored]="true"
+        [stagger]="2"
+        [loading]="loading() && !summary()" [placeholder]="next() ? 'dash' : 'none'"
+        [value]="f ? f.expensesCents : null"
+        [detail]="expensesDetail()"
+    ><svg kpiIcon xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z M8 8h8 M8 12h8 M8 16h5" /></svg></div>
+    <div
+        app-kpi-card
+        data-result-kpi
+        [variant]="next() ? 'blue' : 'emerald-dark'" icon="trend"
+        label="Lucro"
+        numberFormat="brl-cents-whole"
+        [anchored]="true"
+        [stagger]="3"
+        [loading]="loading() && !summary()" [placeholder]="next() ? 'dash' : 'none'"
+        [value]="f ? f.resultCents : null"
+        [delta]="marginKpiDelta()"
+        [detail]="resultKpiDetail()"
+    ><svg kpiIcon xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 7l-8.5 8.5-5-5L2 17 M16 7h6v6" /></svg></div>
+    <div
+        app-kpi-card
+        data-occupancy-card
+        variant="white" icon="gauge"
+        [parts]="occupancyParts()"
+        [drawing]="next() ? 'ring' : 'auto'"
+        label="Ocupação"
+        numberFormat="percent"
+        [anchored]="true"
+        [stagger]="4"
+        [loading]="loading() && !summary()" [placeholder]="next() ? 'dash' : 'none'"
+        [value]="summary() ? summary()!.fleet.utilizationPct : null"
+        [detail]="summary() ? summary()!.fleet.rentedNow + ' alugados agora' : null"
+    ><svg kpiIcon xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14l4-4 M3.34 19a10 10 0 1 1 17.32 0" /></svg></div>
+    <div
+        app-kpi-card
+        data-overdue-kpi
+        variant="white" icon="alert"
+        label="Em atraso"
+        numberFormat="brl-cents-whole"
+        [anchored]="true"
+        [stagger]="5"
+        [loading]="loading() && !summary()" [placeholder]="next() ? 'dash' : 'none'"
+        [value]="f ? f.overdueChargesCents : null"
+        [detail]="overdueDetailLabel()"
+    ><svg kpiIcon xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z M12 9v4 M12 17h.01" /></svg></div>
+</section>

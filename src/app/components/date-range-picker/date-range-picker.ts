@@ -151,7 +151,7 @@ export function rangeForPreset(preset: DateRangePresetKey, end: DateRangePeriodE
             <app-filter-chip-group
                 [options]="presets()"
                 [value]="selected()"
-                [scrollable]="!wrapChips()"
+                [scrollable]="next() || !wrapChips()"
                 ariaLabel="Período"
                 (selectionChange)="selectPreset($event)"
             />
@@ -208,7 +208,7 @@ export function rangeForPreset(preset: DateRangePresetKey, end: DateRangePeriodE
                 }
             }
             @if (showRange() && rangeText(); as text) {
-                <p class="text-xs text-fg-subtle tabular-nums" aria-live="polite" data-range-text>
+                <p class="text-xs text-fg-subtle tabular-nums next:-mt-1 next:px-1 next:text-sm/5 next:text-fg-muted" aria-live="polite" data-range-text>
                     {{ text }}
                 </p>
             }
@@ -228,6 +228,8 @@ export function rangeForPreset(preset: DateRangePresetKey, end: DateRangePeriodE
     `,
 })
 export class DateRangePicker implements OnInit {
+    /** New look: the chips are always one row that slides sideways. */
+    protected readonly next = inject(UiNext).on;
     readonly rangeChange = output<DateRange>();
 
     /**
@@ -349,7 +351,6 @@ export class DateRangePicker implements OnInit {
     // "Mês atual" is the default (it replaced a rolling 30 days). With `periodEnd` `calendar` it
     // also holds the rest of the month: rentals that start next week count on first paint.
     protected readonly selected = signal<DateRangePresetKey | null>('monthCurrent');
-    private readonly next = inject(UiNext).on;
     private readonly wide = mediaQuerySignal('(min-width: 64rem)');
     /** Visual novo no celular: De/Até abrem o nosso calendário numa folha. */
     protected readonly inSheet = computed(() => this.next() && !this.wide());

@@ -20,6 +20,8 @@ import { ChecklistSheetStore } from './checklist-sheet.store';
 import { ChecklistReminders } from './checklist-reminders';
 import { checklistReminders, checklistView } from './checklist-view';
 import { CompanyLevel } from './company-level';
+import { LevelAndSeals } from './level-and-seals';
+import { UiNext } from '../../services/ui-next.service';
 import { SealComponent } from './seal';
 import { VEHICLE_LOOKUPS } from '../../pages/vehicles/vehicle-lookups.flags';
 
@@ -33,10 +35,38 @@ import { VEHICLE_LOOKUPS } from '../../pages/vehicles/vehicle-lookups.flags';
 @Component({
   selector: 'app-dashboard-achievements',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, CompanyLevel, SealComponent, ChecklistReminders],
+  imports: [RouterLink, CompanyLevel, LevelAndSeals, SealComponent, ChecklistReminders],
   styleUrl: './achievements.css',
-  host: { class: 'flex flex-col gap-6 mb-6', 'data-dashboard-achievements': '' },
+  host: { class: 'flex flex-col gap-6 mb-6 next:mb-4 next:lg:mb-6', 'data-dashboard-achievements': '' },
   template: `
+    @if (look()) {
+    <app-level-and-seals [data]="data()" [canSeeAll]="canSeeAll()">
+      @if (next(); as n) {
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2" data-checklist>
+          <p class="w-full text-sm/5 text-neutral-700">Próximo passo: <b class="font-semibold text-black">{{ n.name }}</b></p>
+          <a
+            class="press inline-flex min-h-11 items-center rounded-full bg-primary-500 px-5 text-sm font-semibold text-white"
+            [routerLink]="n.link"
+            [queryParams]="n.query"
+            data-next-step
+            >{{ n.action }}</a
+          >
+          <button
+            #openStepsButton
+            type="button"
+            class="press min-h-11 rounded-field text-sm text-primary-700"
+            aria-haspopup="dialog"
+            (click)="openSteps()"
+            data-open-steps
+          >
+            Ver os passos
+          </button>
+        </div>
+      } @else if (laterReminders().length) {
+        <app-checklist-reminders [reminders]="laterReminders()" data-reminders />
+      }
+    </app-level-and-seals>
+    } @else {
     <div class="lvrow">
       <app-company-level [data]="data()" headingId="dash-level-title">
         @if (next(); as n) {
@@ -89,9 +119,11 @@ import { VEHICLE_LOOKUPS } from '../../pages/vehicles/vehicle-lookups.flags';
         </ul>
       </section>
     </div>
+    }
   `,
 })
 export class DashboardAchievements {
+  protected readonly look = inject(UiNext).on;
   readonly data = input.required<CompanyAchievements>();
   /** "Ver todos" leva às Configurações da Empresa, rota de dono e gerente. */
   readonly canSeeAll = input(true);

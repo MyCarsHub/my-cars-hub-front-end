@@ -1,8 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { UiNext } from '../../../services/ui-next.service';
 import { MonthlyResultDto, formatBRL } from '../../../types/dashboard.types';
+import { monthName } from '../../../utils/cash-accumulation-view';
 import { moneyAxisTopFor } from '../../../utils/money-axis';
+import { shortMoney } from '../dashboard-look';
+import { MonthBar, MonthBars } from './month-bars';
 
 const MONTH_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+/** Pure: `2026-12` -> `Dezembro`. */
+function monthTitle(key: string): string {
+    const name = monthName(key);
+    return name.charAt(0).toUpperCase() + name.slice(1);
+}
 
 interface ResultBar {
     month: string;
@@ -41,8 +51,10 @@ export function shortBrl(cents: number): string {
 @Component({
     selector: 'app-monthly-result-chart',
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [MonthBars],
     host: { class: 'flex flex-col min-w-0' },
     template: `
+        @if (!next()) {
         <ul class="flex gap-3 text-xs text-fg-muted mb-3 sm:hidden" aria-label="Legenda">
             <li class="inline-flex items-center gap-1.5">
                 <span class="size-2.5 rounded-[3px]" aria-hidden="true" style="background-color: #F63B04"></span>
@@ -65,6 +77,7 @@ export function shortBrl(cents: number): string {
                 <span>Lucro <b class="font-semibold" [class.text-fg]="!ab.profitNegative" [class.text-rose-500]="ab.profitNegative">{{ ab.profitText }}</b></span>
             </p>
         }
+        }
         @if (empty()) {
             <div
                 data-empty
@@ -76,6 +89,8 @@ export function shortBrl(cents: number): string {
                     <p data-losses class="text-xs text-rose-500">Resultado negativo: {{ losses().join(' · ') }}</p>
                 }
             </div>
+        } @else if (next()) {
+            <app-month-bars [bars]="nextBars()" [active]="active()" (pick)="monthSelect.emit($event)" />
         } @else {
             <div class="flex items-stretch gap-1.5 sm:gap-2.5 flex-1 min-h-56 sm:min-h-72 [--bar-k:1] sm:[--bar-k:0.82]" role="list" data-bars>
                 @for (bar of bars(); track bar.month; let i = $index) {
@@ -124,6 +139,7 @@ export function shortBrl(cents: number): string {
     `,
 })
 export class MonthlyResultChart {
+    protected readonly next = inject(UiNext).on;
     readonly months = input.required<readonly MonthlyResultDto[]>();
     /** Month (`yyyy-MM`) whose detail is open; highlighted. */
     readonly selected = input<string | null>(null);
@@ -144,6 +160,23 @@ export class MonthlyResultChart {
             .filter((m) => m.profitCents < 0)
             .map((m) => `${resultMonthLabel(m.month)} ${formatBRL(m.profitCents)}`),
     );
+
+    /** New look: the tallest bar fills the chart, there is no axis to round up to. */
+    protected readonly nextBars = computed<MonthBar[]>(() => {
+        const rows = this.months();
+        const top = Math.max(1, ...rows.flatMap((m) => [m.revenueCents, m.profitCents]));
+        return rows.map((m) => ({
+            month: m.month,
+            short: MONTH_SHORT[Number(m.month.slice(5)) - 1] ?? m.month,
+            long: monthTitle(m.month),
+            revenueText: shortMoney(m.revenueCents),
+            profitText: shortMoney(m.profitCents),
+            revenuePct: (Math.max(0, m.revenueCents) / top) * 100,
+            profitPct: (Math.max(0, m.profitCents) / top) * 100,
+            profitNegative: m.profitCents < 0,
+            aria: `${resultMonthLabel(m.month)}: recebido ${formatBRL(m.revenueCents)}, lucro ${formatBRL(m.profitCents)}`,
+        }));
+    });
 
     protected readonly bars = computed<ResultBar[]>(() => {
         const rows = this.months();

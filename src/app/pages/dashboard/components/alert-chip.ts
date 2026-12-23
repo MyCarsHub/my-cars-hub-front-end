@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { UiNext } from '../../../services/ui-next.service';
 
 export type AlertVariant = 'rose' | 'danger' | 'warning' | 'info';
 
@@ -42,11 +43,28 @@ const PALETTES: Record<AlertVariant, Palette> = {
     },
 };
 
+/** New look: an outlined pill on one line, and only the number has colour. */
+const NEXT_CHIP =
+    'press inline-flex items-center gap-2 min-h-11.5 px-4 rounded-full border-[1.5px] border-surface-strong ' +
+    'text-sm text-fg whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500';
+const NEXT_NUMBERS: Record<AlertVariant, string> = {
+    rose: 'text-rose-700 dark:text-rose-300',
+    danger: 'text-rose-700 dark:text-rose-300',
+    warning: 'text-amber-700 dark:text-amber-300',
+    info: 'text-brand-blue-strong dark:text-brand-blue',
+};
+
 @Component({
     selector: 'app-alert-chip',
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { class: 'min-w-0 max-w-full' },
     template: `
+        @if (next()) {
+        <button type="button" [class]="nextChip" (click)="chipClick.emit()">
+            <b class="font-bold tabular-nums" [class]="nextNumber()">{{ count() }}</b>
+            <span>{{ nextLabel() }}</span>
+        </button>
+        } @else {
         <button
             type="button"
             class="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-2xl border max-w-full
@@ -61,12 +79,23 @@ const PALETTES: Record<AlertVariant, Palette> = {
                 <span class="text-xs text-fg-muted shrink-0">{{ a }}</span>
             }
         </button>
+        }
     `,
 })
 export class AlertChip {
+    protected readonly next = inject(UiNext).on;
+    protected readonly nextChip = NEXT_CHIP;
+    protected readonly nextNumber = computed(() => NEXT_NUMBERS[this.variant()]);
+    protected readonly nextLabel = computed(() => {
+        const label = (this.count() === 1 ? this.one() : null) ?? this.label();
+        const amount = this.amountLabel();
+        return amount ? `${label}, ${amount}` : label;
+    });
     readonly variant = input<AlertVariant>('info');
     readonly label = input.required<string>();
     readonly count = input.required<number>();
+    /** New look: the label when the count is one ("seguro a vencer"). */
+    readonly one = input<string | null>(null);
     /** Extra detail, only for chips the canvas does not have (fines, failed charges); the canvas chips are count + label. */
     readonly amountLabel = input<string | null>(null);
     /** Kept for call-site compatibility; the prototype chip is text only (coloured number + label). */

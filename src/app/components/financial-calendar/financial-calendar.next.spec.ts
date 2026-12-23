@@ -1,0 +1,41 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { renderNext } from '../../services/ui-next.testing';
+import type { CashflowEventDto } from '../../types/dashboard.types';
+import { FinancialCalendar } from './financial-calendar';
+
+const ev = (date: string, direction: 'IN' | 'OUT', amountCents: number): CashflowEventDto => ({
+  date,
+  kind: direction === 'IN' ? 'RENTAL_RECEIPT_DUE' : 'FINE_PAID',
+  direction,
+  amountCents,
+  label: 'x',
+});
+
+describe('FinancialCalendar no visual novo', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime('2026-12-04T15:00:00Z');
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const events = [ev('2026-12-04', 'IN', 150000), ev('2026-12-10', 'OUT', 30000)];
+
+  it('dias com traço de entrada e saída, hoje pintado, totais no pé e o toque no dia', () => {
+    const fixture = renderNext(FinancialCalendar, { events });
+    const el = fixture.nativeElement as HTMLElement;
+    const picked = vi.fn();
+    fixture.componentInstance.daySelect.subscribe(picked);
+    expect(el.querySelector('[data-today]')!.className).toContain('bg-primary-500');
+    expect(el.querySelectorAll('[data-dot="in"]')).toHaveLength(1);
+    expect(el.querySelectorAll('[data-dot="out"]')).toHaveLength(1);
+    expect(el.querySelector('[data-tile="balance"]')!.textContent).toContain('1.200');
+    el.querySelector<HTMLButtonElement>('[data-today]')!.click();
+    expect(picked).toHaveBeenCalledExactlyOnceWith('2026-12-04');
+  });
+
+  it('o caixa da plataforma, no admin, continua como hoje', () => {
+    const el = renderNext(FinancialCalendar, { events, variant: 'platform' }).nativeElement as HTMLElement;
+    expect(el.querySelector('app-calendar-face')).toBeNull();
+  });
+});
