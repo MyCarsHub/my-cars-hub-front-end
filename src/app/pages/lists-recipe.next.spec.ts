@@ -9,6 +9,7 @@ import { DashboardService } from '../services/dashboard.service';
 import { DriverService } from '../services/driver.service';
 import { NotificationService } from '../services/notification.service';
 import { SessionService } from '../services/session.service';
+import { DockStore } from '../components/core/dock/dock.store';
 import { provideUiNextOn } from '../services/ui-next.testing';
 import { VehiclesService } from '../services/vehicles.service';
 import { DriversList } from './drivers/drivers-list';
@@ -121,6 +122,21 @@ describe.each(PAGES)('$name, new look', ({ page, own, create, tabs }) => {
     expect(el.querySelectorAll('[data-kpi]')).toHaveLength(4);
     expect(el.querySelectorAll('app-filter-chip-group button')).toHaveLength(tabs);
     expect(el.querySelector('app-list-create a')!.getAttribute('href')).toBe(create);
+  });
+
+  it('the row menu says whose it is, and the page button gives way to the one in the bar', async () => {
+    const { el } = await open(page, '/lista');
+    el.querySelector<HTMLElement>('[data-card] app-actions-menu button')!.click();
+    TestBed.tick();
+    const title = el.querySelector('[data-card] [data-driver-open], [data-card] [data-vehicle-open], [data-card] a[href]')!;
+    expect(document.querySelector('app-actions-menu [role="dialog"] h2')!.textContent!.trim()).toBe(
+      title.textContent!.trim(),
+    );
+    const create = el.querySelector<HTMLElement>('app-list-create')!;
+    expect(create.style.display).toBe('');
+    TestBed.inject(DockStore).create.set('/x/novo');
+    TestBed.tick();
+    expect(create.style.display).toBe('none');
   });
 
   it('no control inside another control, and a row opens its record by a link', async () => {

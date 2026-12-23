@@ -14,10 +14,15 @@
      e o fundo da landing, no `blog-detail`). Sem offset o anel encosta na borda
      `rounded-lg` e fica correto em qualquer fundo. -->
 <a
+  [appDockBack]="label()"
   [routerLink]="link()"
-  class="inline-flex max-w-full items-center gap-1 min-h-[44px] text-sm font-medium text-primary-700 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-400 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
+  class="inline-flex max-w-full items-center gap-1 min-h-[44px] text-sm font-medium text-primary-700 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-400 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 next:rounded-full next:bg-surface next:pl-2.5 next:pr-4 next:text-base next:text-fg next:hover:text-fg"
 >
-  <span aria-hidden="true">←</span>
+  @if (next.on()) {
+    <app-icon name="chevron-left" [size]="20" />
+  } @else {
+    <span aria-hidden="true">←</span>
+  }
   <!-- Numa linha apertada (volta + menu a 360px), o rótulo corta com reticências em vez de quebrar. -->
   <span class="min-w-0 truncate">{{ label() }}</span>
 </a>

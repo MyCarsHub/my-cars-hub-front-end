@@ -45,7 +45,7 @@ import { ListSearchField } from './list-search-field';
   host: { '[class]': 'look' },
 })
 export class ListFilterSelect {
-  readonly purpose = input<'' | 'sort'>('', { alias: 'listFilterSelect' });
+  readonly listFilterSelect = input<'' | 'sort'>('');
   private readonly field = inject<ElementRef<HTMLSelectElement | HTMLInputElement>>(ElementRef)
     .nativeElement;
 
@@ -58,7 +58,7 @@ export class ListFilterSelect {
 
   isOn(): boolean {
     if ('selectedIndex' in this.field) {
-      return this.purpose() !== 'sort' && this.field.selectedIndex > 0;
+      return this.listFilterSelect() !== 'sort' && this.field.selectedIndex > 0;
     }
     return this.isCheck ? this.field.checked : this.field.value !== '';
   }

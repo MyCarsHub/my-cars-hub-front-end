@@ -8,6 +8,8 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { DockStore } from '../../components/core/dock/dock.store';
+import { PageTop } from '../../components/layout/page-top/page-top';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { NotificationService } from '../../services/notification.service';
@@ -32,16 +34,20 @@ const MAX_DAILY_GOAL_CENTS = 9_999_900;
 @Component({
   selector: 'app-driver-goals',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertBanner, ArrowSelect],
+  imports: [AlertBanner, ArrowSelect, PageTop],
   providers: [DriverFinanceClock],
   host: { class: 'block' },
   template: `
     <section [class]="ui.PAGE" aria-labelledby="goals-title">
       <div [class]="ui.STACK">
+        @if (dock.head()) {
+          <app-page-top titleId="goals-title" title="Metas" />
+        } @else {
         <header class="flex flex-col gap-1">
           <h1 id="goals-title" [class]="ui.H1">Metas</h1>
           <p [class]="ui.LEAD">Quanto você quer ganhar.</p>
         </header>
+        }
 
         @switch (state()) {
           @case ('error') {
@@ -153,6 +159,7 @@ const MAX_DAILY_GOAL_CENTS = 9_999_900;
   `,
 })
 export class DriverGoalsPage {
+  protected readonly dock = inject(DockStore);
   private readonly source = inject(DriverFinanceSource);
   /** A signal: the page re-reads when the day turns over with it open. */
   private readonly today = inject(DriverFinanceClock).today;

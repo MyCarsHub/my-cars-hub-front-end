@@ -94,6 +94,7 @@ const ITEM =
     } @else {
       <app-actions-menu
         label="Ações do veículo"
+        [page]="variant() === 'sheet'"
         [heading]="heading()"
         [subtitle]="subtitle()"
         [menuWidth]="288"

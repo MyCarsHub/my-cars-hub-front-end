@@ -575,8 +575,11 @@ export class DashboardHome {
     });
 
     /** "Olá, Lorran": first name from the session; plain "Olá" when the session has none. */
+    protected readonly firstName = computed(
+        () => this.session.getItem('name')?.trim().split(/\s+/)[0] || null,
+    );
     protected readonly greeting = computed(() => {
-        const first = this.session.getItem('name')?.trim().split(/\s+/)[0];
+        const first = this.firstName();
         return first ? `Olá, ${first}` : 'Olá';
     });
 

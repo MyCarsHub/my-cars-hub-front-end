@@ -67,6 +67,8 @@ export class NotificationFeedService {
   /** Últimos parâmetros de `list()` — usados para recarregar após mutações. */
   private lastUnreadOnly = false;
 
+  /** Quantos pediram o contador e ainda estão na tela. */
+  private pollers = 0;
   private pollHandle: ReturnType<typeof setInterval> | null = null;
   private visibilityListener: (() => void) | null = null;
 
@@ -219,6 +221,7 @@ export class NotificationFeedService {
    * Não roda em SSR, não roda com a aba escondida e não roda sem token.
    */
   startPolling(): void {
+    this.pollers++;
     if (!isPlatformBrowser(this.platformId) || this.pollHandle !== null) return;
 
     this.tickUnreadCount();
@@ -231,7 +234,10 @@ export class NotificationFeedService {
     document.addEventListener('visibilitychange', this.visibilityListener);
   }
 
+  /** Para quando o ÚLTIMO que pediu sai: no visual novo cada página monta o próprio sino. */
   stopPolling(): void {
+    this.pollers = Math.max(0, this.pollers - 1);
+    if (this.pollers > 0) return;
     if (this.pollHandle !== null) {
       clearInterval(this.pollHandle);
       this.pollHandle = null;

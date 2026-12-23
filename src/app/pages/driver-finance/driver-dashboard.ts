@@ -59,6 +59,7 @@ import { ArrowSelect } from './arrow-select';
 import { PlatePipe } from '../../pipes/plate.pipe';
 import { DriverCompanyBadge } from '../../components/achievements/driver-company-badge';
 import { injectAchievementsEnabled } from '../../services/achievements-gate';
+import { PageTop } from '../../components/layout/page-top/page-top';
 import { DockStore, offerDockAction } from '../../components/core/dock/dock.store';
 
 const WEEKDAY_HEAD = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -106,6 +107,7 @@ function latest<K, V>(requests: Subject<K>, call: (key: K) => Observable<V>) {
     DriverOverdueNotice,
     LedgerEntrySheet,
     MembersSheet,
+    PageTop,
     RouterLink,
     DriverCompanyBadge,
   ],
@@ -138,7 +140,7 @@ export class DriverDashboard {
   protected readonly todayLabel = computed(() => longDate(this.today()));
 
   protected readonly state = signal<LoadState>('loading');
-  private readonly context = signal<DriverFinanceContext>(NO_CONTEXT);
+  protected readonly context = signal<DriverFinanceContext>(NO_CONTEXT);
   private readonly recent = signal<LedgerItem[]>([]);
   private readonly dash = signal<DriverDashboardData>(toDashboard({}, '', ''));
   private readonly cal = signal<DriverCalendarData | null>(null);

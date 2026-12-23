@@ -32,6 +32,7 @@ import { LedgerItem, LoadState } from './driver-finance.types';
 import * as ui from './driver-finance.ui';
 import { LedgerEntrySheet } from './ledger-entry-sheet';
 import { ArrowSelect } from './arrow-select';
+import { PageTop } from '../../components/layout/page-top/page-top';
 import { DockStore, offerDockAction } from '../../components/core/dock/dock.store';
 
 /**
@@ -44,12 +45,15 @@ import { DockStore, offerDockAction } from '../../components/core/dock/dock.stor
 @Component({
   selector: 'app-driver-earnings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertBanner, ArrowSelect, LedgerEntrySheet],
+  imports: [AlertBanner, ArrowSelect, LedgerEntrySheet, PageTop],
   providers: [DriverFinanceClock],
   host: { class: 'block' },
   template: `
     <section [class]="ui.PAGE" aria-labelledby="earnings-title">
       <div [class]="ui.STACK">
+        @if (dock.head()) {
+          <app-page-top titleId="earnings-title" title="Ganhos" />
+        } @else {
         <header class="flex items-start justify-between gap-3">
           <div class="flex flex-col gap-1 min-w-0">
             <h1 id="earnings-title" [class]="ui.H1">Ganhos</h1>
@@ -63,6 +67,7 @@ import { DockStore, offerDockAction } from '../../components/core/dock/dock.stor
             </div>
           }
         </header>
+        }
 
         @switch (state()) {
           @case ('error') {

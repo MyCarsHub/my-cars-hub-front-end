@@ -17,6 +17,7 @@ import {
   DataListCell,
   DataListLeading,
   type DataListColumn,
+  type DataListMenuHeader,
 } from '../../../components/lists/data-list/data-list';
 import {
   DataListMenuItem,
@@ -31,7 +32,7 @@ import {
   type VehicleStatus,
   type VehicleType,
 } from '../../../types/vehicle.types';
-import { formatPlate } from '../../../utils/display-format';
+import { formatPlate, formatVehicleLabel } from '../../../utils/display-format';
 import { licensingBadge, vehicleStatusMeta } from '../../../utils/status-maps';
 
 export type VehicleStatusTarget = 'AVAILABLE' | 'MAINTENANCE' | 'INACTIVE';
@@ -122,6 +123,11 @@ export class VehicleRecords {
   protected readonly rowId = (v: VehicleListItem): string => v.id;
   protected readonly actionsLabel = (v: VehicleListItem): string =>
     `Ações do veículo ${formatPlate(v.plate)}`;
+  protected readonly menuHeader = (v: VehicleListItem): DataListMenuHeader => ({
+    heading: formatPlate(v.plate),
+    subtitle: formatVehicleLabel(v.brand, v.model) || null,
+    photo: this.photoFor(v),
+  });
 
   /**
    * URLs de miniatura que falharam ao carregar (assinatura vencida, objeto sumido): o card cai no

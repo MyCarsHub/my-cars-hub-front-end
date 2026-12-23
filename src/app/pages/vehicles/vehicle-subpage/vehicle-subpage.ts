@@ -97,7 +97,7 @@ export function subpageKind(value: unknown): VehicleSubpageKind {
           [label]="backLabel()"
         />
         @if (kind === 'multas') {
-          <app-actions-menu label="Ações das multas" data-subpage-actions>
+          <app-actions-menu page label="Ações das multas" data-subpage-actions>
             <a
               role="menuitem"
               routerLink="/multas/novo"

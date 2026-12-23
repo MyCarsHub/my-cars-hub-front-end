@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { DockCreate } from '../../core/dock/dock.store';
 import { Button } from '../../core/button/button';
 import { Icon } from '../../core/icon/icon';
 
@@ -8,15 +9,15 @@ import { Icon } from '../../core/icon/icon';
  * The one orange action of a list ("Novo veículo"), in the page layout's `pageActions` slot:
  * `<app-list-create pageActions link="/veiculos/novo" label="Novo veículo" />`.
  *
- * Below `lg` the shell's bottom bar has the same action under the thumb. That bar publishes
- * `--dock-h` on `<html>` while it is on screen, and then this one steps aside; without the bar it
- * stays, so the action never disappears.
+ * Below `lg` the shell's bottom bar has the same action under the thumb, and this one steps aside
+ * (`appDockCreate`); without the bar it stays, so the action never disappears.
  */
 @Component({
   selector: 'app-list-create',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Button, Icon, RouterLink],
-  host: { class: "block shrink-0 max-lg:[html[style*='--dock-h']_&]:hidden" },
+  hostDirectives: [DockCreate],
+  host: { class: 'block shrink-0' },
   template: `
     <a appButton [routerLink]="link()"><app-icon name="plus" /> {{ label() }}</a>
   `,

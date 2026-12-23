@@ -20,6 +20,7 @@ import {
 import { UiNext } from '../../../services/ui-next.service';
 import { focusableIn, trapTab } from '../overlay/focus-trap';
 import { LiveSheet } from './live-sheet';
+import { TOP_RANK, stayAbove } from './top-layer';
 import { SHEET_NEXT, SHEET_TODAY, SheetLook, SheetShape, SheetSize } from './sheet-look';
 import { SheetStack } from './sheet-stack.service';
 import {
@@ -166,6 +167,8 @@ export class BottomSheet implements OnInit, OnDestroy {
    * vez de ficar invisível e por cima da página. Só no visual novo.
    */
   readonly comesBack = input(false, { transform: booleanAttribute });
+  /** O bloqueio de acesso: nada que abra depois fica por cima dele, só o aviso. Só no visual novo. */
+  readonly pinned = input(false, { transform: booleanAttribute });
   protected readonly bare = computed(() => this.variant() === 'bare');
   protected readonly panelClass = computed(() => {
     const { panel, bare, framed, width } = this.look;
@@ -195,10 +198,15 @@ export class BottomSheet implements OnInit, OnDestroy {
   private observer: ResizeObserver | null = null;
   /** Só no visual novo. */
   private live: LiveSheet | null = null;
+  private unpin: (() => void) | null = null;
 
   constructor() {
     afterNextRender(() => {
       if (this.next) this.live = this.rise();
+      if (this.live?.pinned) {
+        const layer = this.live.layer;
+        this.unpin = stayAbove(this.doc, TOP_RANK.paywall, () => layer);
+      }
       this.focusFirst();
       this.measure();
       const view = this.doc.defaultView;
@@ -231,6 +239,7 @@ export class BottomSheet implements OnInit, OnDestroy {
     // disso dispara NG0953 (quem usa navegou ou destruiu a folha no meio da animação).
     if (this.leaveTimer !== null) clearTimeout(this.leaveTimer);
     this.observer?.disconnect();
+    this.unpin?.();
     if (this.next) {
       this.live?.destroy();
       return;
@@ -271,6 +280,7 @@ export class BottomSheet implements OnInit, OnDestroy {
         panel: this.panel().nativeElement,
         body: this.body().nativeElement,
         alert: this.shape() === 'alert',
+        pinned: this.pinned(),
         busy: () => this.busy(),
         close: (velocity) => this.close(false, velocity),
       },

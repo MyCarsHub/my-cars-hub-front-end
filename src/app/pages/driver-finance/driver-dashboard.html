@@ -1,9 +1,13 @@
 <section [class]="ui.PAGE" aria-labelledby="dash-title">
   <div [class]="ui.STACK">
+    @if (dock.head()) {
+      <app-page-top titleId="dash-title" [title]="greeting()" [greeting]="context().firstName || null" />
+    } @else {
     <header class="flex flex-col gap-1 min-w-0">
       <h1 id="dash-title" [class]="ui.H1">{{ greeting() }}</h1>
       <p [class]="ui.LEAD">{{ todayLabel() }}</p>
     </header>
+    }
 
     <!-- Cobrança em atraso: o aviso mais urgente, no topo. Só as cobranças DELE. -->
     @if (rentalId(); as overdueRentalId) {

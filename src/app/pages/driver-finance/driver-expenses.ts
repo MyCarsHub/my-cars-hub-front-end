@@ -32,6 +32,7 @@ import { ExpenseCategory, LedgerItem, LoadState } from './driver-finance.types';
 import * as ui from './driver-finance.ui';
 import { LedgerEntrySheet } from './ledger-entry-sheet';
 import { ArrowSelect } from './arrow-select';
+import { PageTop } from '../../components/layout/page-top/page-top';
 import { DockStore, offerDockAction } from '../../components/core/dock/dock.store';
 
 type CategoryFilter = ExpenseCategory | 'ALL';
@@ -44,12 +45,15 @@ type CategoryFilter = ExpenseCategory | 'ALL';
 @Component({
   selector: 'app-driver-expenses',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertBanner, ArrowSelect, LedgerEntrySheet],
+  imports: [AlertBanner, ArrowSelect, LedgerEntrySheet, PageTop],
   providers: [DriverFinanceClock],
   host: { class: 'block' },
   template: `
     <section [class]="ui.PAGE" aria-labelledby="expenses-title">
       <div [class]="ui.STACK">
+        @if (dock.head()) {
+          <app-page-top titleId="expenses-title" title="Custos" />
+        } @else {
         <header class="flex items-start justify-between gap-3">
           <div class="flex flex-col gap-1 min-w-0">
             <h1 id="expenses-title" [class]="ui.H1">Custos</h1>
@@ -63,6 +67,7 @@ type CategoryFilter = ExpenseCategory | 'ALL';
             </div>
           }
         </header>
+        }
 
         @switch (state()) {
           @case ('error') {

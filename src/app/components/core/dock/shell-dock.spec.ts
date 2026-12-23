@@ -21,8 +21,9 @@ import { provideUiNextOn } from '../../../services/ui-next.testing';
 import { NAV_ITEMS } from '../../sidebar/nav-items';
 import { ADMIN_MENU } from '../../../pages/admin/shell/admin-menu';
 import { LayoutStore } from '../layouts/layout.store';
-import { DockActionOffer, DockStore } from './dock.store';
-import { ShellDock, hasOwnFooter } from './shell-dock';
+import { ActionsMenu } from '../actions-menu/actions-menu';
+import { DockActionOffer, DockBack, DockCreate, DockStore } from './dock.store';
+import { ShellDock, hasOwnFooter, parentPage } from './shell-dock';
 
 /**
  * A barra de baixo do visual novo, papel por papel, pelo DOM: o que ela mostra sai dos modelos de
@@ -38,6 +39,27 @@ class StubPage {}
 })
 class PageWithButton {
   clicks = 0;
+}
+
+@Component({
+  template: `<a appDockCreate href="/veiculos/novo">Novo veículo</a>`,
+  imports: [DockCreate],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class PageWithCreate {}
+
+@Component({
+  template: `
+    <a appDockBack="Multas" (click)="backs = backs + 1">Multas</a>
+    <button type="button" appDockAction="Marcar como paga" (click)="acts = acts + 1"></button>
+    <app-actions-menu page label="Ações da multa"><button type="button" role="menuitem">Editar</button></app-actions-menu>
+  `,
+  imports: [ActionsMenu, DockActionOffer, DockBack],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class PageWithDetail {
+  backs = 0;
+  acts = 0;
 }
 
 function token(payload: Record<string, unknown>): string {
@@ -162,10 +184,54 @@ describe('ShellDock', () => {
     expect(action(el)?.getAttribute('href')).toBe('/multas/novo');
   });
 
-  it('no detalhe de um registro o lugar continua aceso e o + sai', async () => {
+  it('no detalhe de um registro a barra vira voltar, com o nome da lista, e o + sai', async () => {
     const el = await render({ role: 'OWNER', url: '/veiculos/v-1' });
-    expect(lit(el)).toBe('Frota');
+    expect(places(el)).toEqual([]);
     expect(action(el)).toBeNull();
+    expect(el.querySelector('[data-dock-dots]')).toBeNull();
+    const back = el.querySelector<HTMLButtonElement>('[data-dock-back]')!;
+    expect(back.textContent).toContain('Veículos');
+    back.click();
+    await fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/veiculos');
+    expect(TestBed.inject(DockStore).visible()).toBe(true);
+  });
+
+  it('no detalhe, o voltar, a ação e o menu da página moram na barra e fazem o clique dela', async () => {
+    const el = await render({ role: 'OWNER', url: '/multas/m-1' });
+    const page = TestBed.createComponent(PageWithDetail);
+    page.detectChanges();
+    fixture.detectChanges();
+    page.detectChanges();
+    const own = page.nativeElement as HTMLElement;
+    expect(own.querySelector<HTMLElement>('a')!.style.display).toBe('none');
+    expect(own.querySelector<HTMLElement>('[aria-haspopup=menu]')!.style.display).toBe('none');
+
+    el.querySelector<HTMLButtonElement>('[data-dock-back]')!.click();
+    expect(page.componentInstance.backs).toBe(1);
+    (action(el) as HTMLButtonElement).click();
+    expect(page.componentInstance.acts).toBe(1);
+
+    document.body.append(el, own);
+    const dots = el.querySelector<HTMLButtonElement>('[data-dock-dots]')!;
+    expect(dots.getAttribute('aria-label')).toBe('Ações da multa');
+    dots.click();
+    page.detectChanges();
+    expect(own.querySelector('[role=menu]')?.textContent).toContain('Editar');
+    own.querySelector<HTMLElement>('[role=menuitem]')!.click();
+    page.detectChanges();
+    expect(own.querySelector('[role=menu]')).toBeNull();
+    expect(document.activeElement).toBe(dots);
+    el.remove();
+    own.remove();
+  });
+
+  it('parentPage: a página do menu mais funda que contém o endereço', () => {
+    const label = (url: string) => parentPage(NAV_ITEMS, url)?.label ?? null;
+    expect(label('/veiculos/1/ipva?ano=2026')).toBe('Veículos');
+    expect(label('/configuracoes/integracoes/asaas')).toBe('Integrações');
+    expect(label('/configuracoes/integracoes')).toBeNull();
+    expect(label('/planos')).toBeNull();
   });
 
   it('página que só existe no Menu: nenhum lugar aceso, e o Menu abre a gaveta inteira', async () => {
@@ -195,7 +261,7 @@ describe('ShellDock', () => {
 
   it.each(['/configuracoes', '/configuracoes/contato'])('%s não tem rodapé: a barra fica', async (url) => {
     const el = await render({ role: 'OWNER', url });
-    expect(el.querySelector('app-dock')).not.toBeNull();
+    expect(el.querySelector('app-dock, app-dock-detail')).not.toBeNull();
   });
 
   it('um detalhe não tem rodapé próprio', () => {
@@ -237,6 +303,21 @@ describe('ShellDock', () => {
     page.destroy();
     fixture.detectChanges();
     expect(action(el)).toBeNull();
+  });
+
+  it.each([
+    ['a barra cria o mesmo: o "Novo" da página sai', { url: '/veiculos' }, true],
+    ['computador: o "Novo" fica', { url: '/veiculos', mobile: false }, false],
+    ['a barra sem criar: o "Novo" fica', { url: '/configuracoes' }, false],
+  ])('%s', async (_, setup, hidden) => {
+    await render({ role: 'OWNER', ...setup });
+    const page = TestBed.createComponent(PageWithCreate);
+    page.detectChanges();
+    const own = page.nativeElement.querySelector('a') as HTMLElement;
+    expect(own.style.display).toBe(hidden ? 'none' : '');
+    fixture.destroy();
+    page.detectChanges();
+    expect(own.style.display).toBe('');
   });
 
   it('toda rota de criar do menu existe e deixa entrar quem vê o item', () => {

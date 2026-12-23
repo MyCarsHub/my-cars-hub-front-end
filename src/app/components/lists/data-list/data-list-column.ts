@@ -55,6 +55,14 @@ export interface DataListCellView {
   readonly custom: TemplateRef<DataListCellContext> | null;
 }
 
+/** Whose actions the row menu shows, on top of its sheet (new look, phone and tablet). */
+export interface DataListMenuHeader {
+  readonly heading: string;
+  readonly subtitle?: string | null;
+  /** Address of the record's photo. */
+  readonly photo?: string | null;
+}
+
 /** A row, ready to draw in the table and in the card. */
 export interface DataListRowView {
   readonly row: unknown;
@@ -68,6 +76,7 @@ export interface DataListRowView {
   readonly below: readonly DataListCellView[];
   /** The kebab's accessible name for this row. */
   readonly actionsLabel: string;
+  readonly menuHeader: DataListMenuHeader | null;
   /** `false` = this row draws no kebab (the table keeps the empty cell so columns stay aligned). */
   readonly hasActions: boolean;
 }

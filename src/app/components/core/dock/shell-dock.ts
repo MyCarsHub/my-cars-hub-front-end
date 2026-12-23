@@ -15,11 +15,13 @@ import { isAdminAreaUrl } from '../../../pages/admin/shell/admin-menu';
 import { injectAdminNav } from '../../../pages/admin/shell/admin-nav';
 import { SessionService } from '../../../services/session.service';
 import { UiNext } from '../../../services/ui-next.service';
+import type { IconName } from '../icon/icon-set';
 import type { NavCreate, NavItem } from '../../sidebar/nav-items';
 import { injectNavMenu } from '../../sidebar/nav-menu';
 import { LayoutStore } from '../layouts/layout.store';
 import { Dock, DockAction, dockPlaces } from './dock';
-import { DOCK_SPACE, DockStore } from './dock.store';
+import { DockDetail } from './dock-detail';
+import { DOCK_SPACE, DockStore, PhoneHead } from './dock.store';
 
 /**
  * Telas com o próprio rodapé de ação: criar, editar, a captura da vistoria, os passos de cadastro e
@@ -41,9 +43,30 @@ export function createFor(items: readonly NavItem[], url: string): NavCreate | n
   return page?.create ?? null;
 }
 
+/** Todas as páginas que o menu abre, com os filhos dos grupos. */
+function menuPages(items: readonly NavItem[]): NavItem[] {
+  return items.flatMap((item) => [item, ...(item.children ?? [])]).filter((item) => !!item.route);
+}
+
+/** A página do menu que contém `url` ("/veiculos/1/ipva" → Veículos); `null` se `url` é ela mesma. */
+export function parentPage(items: readonly NavItem[], url: string): NavItem | null {
+  const path = url.split(/[?#]/, 1)[0];
+  const pages = menuPages(items);
+  if (pages.some((page) => page.route === path)) return null;
+  return pages
+    .filter((page) => path.startsWith(`${page.route}/`))
+    .reduce<NavItem | null>(
+      (best, page) => (page.route!.length > (best?.route?.length ?? 0) ? page : best),
+      null,
+    );
+}
+
 /**
  * A barra de baixo dentro da casca do app: escolhe o menu (empresa ou administração), diz onde a
  * pessoa está e abre a gaveta com o menu inteiro. Só no visual novo e abaixo de `lg`.
+ *
+ * No detalhe de um registro ela vira voltar, agir e 3 pontos (`app-dock-detail`): a página oferece os
+ * três no `DockStore`, e sem oferta o voltar leva à página do menu que contém o endereço.
  *
  * Publica `--dock-h` no `<html>` enquanto está na tela: é por ele que o conteúdo que rola termina
  * acima dela (e, com isso, o que gruda no pé da rolagem) e que os avisos sobem. `--action-bar-pb`
@@ -52,10 +75,22 @@ export function createFor(items: readonly NavItem[], url: string): NavCreate | n
 @Component({
   selector: 'app-shell-dock',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Dock],
+  imports: [Dock, DockDetail],
   host: { class: 'contents' },
   template: `
-    @if (shown()) {
+    @if (shown() && detail()) {
+      <app-dock-detail
+        class="absolute inset-x-0 bottom-0 z-30"
+        [backLabel]="'Voltar para ' + backName()"
+        [backName]="backName()"
+        [action]="store.offer()?.label() ?? null"
+        [icon]="actionIcon()"
+        [menuLabel]="store.menu()?.label() ?? null"
+        (back)="goBack()"
+        (act)="store.offer()?.run()"
+        (menu)="store.menu()?.run($event)"
+      />
+    } @else if (shown()) {
       <app-dock
         class="absolute inset-x-0 bottom-0 z-30"
         [places]="places()"
@@ -93,7 +128,7 @@ export class ShellDock {
 
   protected readonly places = computed(() => dockPlaces(this.items(), this.url()));
 
-  /** Sem lugar nenhum (sessão sem papel de empresa) não há barra: o ☰ do topo já é o menu. */
+  /** Sem lugar nenhum (sessão sem papel de empresa) não há barra: a conta, no topo, abre o menu. */
   protected readonly shown = computed(
     () =>
       this.ui.on() &&
@@ -103,6 +138,29 @@ export class ShellDock {
       this.places().length > 0,
   );
 
+  private readonly parent = computed(() => parentPage(this.items(), this.url()));
+  /** Um registro ou uma sub-página: o que está dentro de uma página do menu, ou oferece um voltar. */
+  protected readonly detail = computed(() => {
+    const path = this.url().split(/[?#]/, 1)[0];
+    const inMenu = menuPages(this.items()).some((page) => page.route === path);
+    return !inMenu && (this.parent() !== null || this.store.back() !== null);
+  });
+  /** "Voltar para a lista" vira o nome da lista. */
+  protected readonly backName = computed(() => {
+    const own = this.store.back()?.label() ?? '';
+    if (own && !/^voltar\b/i.test(own)) return own;
+    return this.parent()?.label ?? 'a página anterior';
+  });
+  protected readonly actionIcon = computed<IconName | null>(
+    () => this.store.offer()?.icon?.() ?? null,
+  );
+
+  private readonly head = computed<PhoneHead>(() => {
+    if (!this.ui.on() || !this.layout.isMobile()) return null;
+    if (!this.shown()) return 'form';
+    return this.detail() ? 'detail' : 'place';
+  });
+
   protected readonly action = computed<DockAction | null>(() => {
     const offer = this.store.offer();
     return offer ? { label: offer.label() } : createFor(this.items(), this.url());
@@ -110,7 +168,19 @@ export class ShellDock {
 
   constructor() {
     effect(() => this.publish(this.shown()));
-    inject(DestroyRef).onDestroy(() => this.publish(false));
+    effect(() => this.store.create.set(this.shown() ? (this.action()?.route ?? null) : null));
+    effect(() => this.store.head.set(this.head()));
+    inject(DestroyRef).onDestroy(() => {
+      this.publish(false);
+      this.store.create.set(null);
+      this.store.head.set(null);
+    });
+  }
+
+  protected goBack(): void {
+    const own = this.store.back();
+    if (own) own.run();
+    else void this.router.navigateByUrl(this.parent()?.route ?? '/');
   }
 
   private publish(shown: boolean): void {

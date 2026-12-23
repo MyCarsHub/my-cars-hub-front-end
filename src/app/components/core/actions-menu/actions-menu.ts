@@ -5,6 +5,7 @@ import {
   DestroyRef,
   ElementRef,
   PLATFORM_ID,
+  booleanAttribute,
   computed,
   effect,
   inject,
@@ -15,6 +16,7 @@ import {
 import { UiNext } from '../../../services/ui-next.service';
 import { ClickOutsideDirective } from '../../../utils/directives/click-outside.directive';
 import { BottomSheet } from '../bottom-sheet/bottom-sheet';
+import { DockStore } from '../dock/dock.store';
 import { MENU_BESIDE, MENU_IN_SHEET, MENU_TODAY } from './menu-look';
 import { MENU_START, placeMenu } from './menu-position';
 
@@ -113,6 +115,21 @@ export class ActionsMenu {
   readonly subtitle = input<string | null>(null);
   /** Endereço da foto do registro (o carro, por exemplo). */
   readonly photo = input<string | null>(null);
+  /** O endereço que não abriu (assinatura vencida): sem foto em vez de um quadro quebrado. */
+  protected readonly brokenPhoto = signal<string | null>(null);
+  protected readonly shownPhoto = computed(() =>
+    this.photo() === this.brokenPhoto() ? null : this.photo(),
+  );
+
+  /**
+   * É o menu da PÁGINA (o do título de um detalhe). No celular do visual novo ele abre pelos 3 pontos
+   * da barra de baixo, e o botão daqui some.
+   */
+  readonly page = input(false, { transform: booleanAttribute });
+  private readonly dock = inject(DockStore);
+  protected readonly inDock = computed(() => this.page() && this.dock.head() === 'detail');
+  /** O botão da barra que abriu o menu: é a ele que o foco volta. */
+  private opener: HTMLElement | null = null;
 
   private readonly triggerRef = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
   private readonly menuRef = viewChild<ElementRef<HTMLElement>>('menu');
@@ -144,6 +161,17 @@ export class ActionsMenu {
   };
 
   constructor() {
+    effect((onCleanup) => {
+      if (!this.page()) return;
+      const offer = {
+        label: this.label,
+        run: (from?: HTMLElement) => {
+          this.opener = from ?? null;
+          this.show();
+        },
+      };
+      onCleanup(this.dock.take(offer, 'menu'));
+    });
     effect(() => {
       const menu = this.menuRef();
       if (!this.open() || this.sheet() || !menu) return;
@@ -180,7 +208,7 @@ export class ActionsMenu {
     this.positioned.set(false);
     this.sheet.set(this.next() && !this.document.defaultView?.matchMedia?.(DESKTOP).matches);
     // A folha devolve o foco a quem o tinha, e no iPhone tocar num botão não o foca.
-    if (this.sheet()) this.triggerRef().nativeElement.focus({ preventScroll: true });
+    if (this.sheet()) this.owner().focus({ preventScroll: true });
     this.open.set(true);
   }
 
@@ -188,7 +216,12 @@ export class ActionsMenu {
     if (!this.open()) return;
     this.open.set(false);
     this.positioned.set(false);
-    if (focusTrigger) this.triggerRef().nativeElement.focus();
+    if (focusTrigger) this.owner().focus();
+    this.opener = null;
+  }
+
+  private owner(): HTMLElement {
+    return this.opener ?? this.triggerRef().nativeElement;
   }
 
   /**

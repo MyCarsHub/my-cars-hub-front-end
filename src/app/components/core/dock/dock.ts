@@ -47,13 +47,13 @@ export function dockPlaces(
   });
 }
 
-const PLACE = 'place flex h-13 min-w-11 items-center justify-center rounded-full';
-const PLACE_ON = `${PLACE} flex-none bg-black px-3 @max-[18.5rem]:px-2 @max-[17.5rem]:px-1.5 text-white dark:bg-white dark:text-black`;
-const PLACE_OFF = `${PLACE} flex-1 text-fg-soft hover:text-fg`;
+const PLACE = 'place flex h-13 items-center justify-center rounded-full';
+const PLACE_ON = `${PLACE} flex-none bg-black pl-3 pr-3.5 @max-[18.75rem]:px-2.5 @max-[17.5rem]:px-2 text-white dark:bg-white dark:text-black`;
+const PLACE_OFF = `${PLACE} min-w-0 flex-1 text-fg-soft hover:text-fg`;
 
 /**
  * A barra flutuante de baixo, no alcance do polegar: os lugares principais, Menu e a ação laranja.
- * Só ícones; o lugar atual abre numa pílula com o nome. Não sabe de papel, de rota nem de casca:
+ * Só ícones; o lugar atual abre numa pílula com o ícone e o nome. Não sabe de papel, de rota nem de casca:
  * quem a usa entrega os lugares prontos (`dockPlaces`) e a posiciona (`absolute` ou `fixed`, com
  * z-index, que é o que segura o véu atrás dela). A altura que ela ocupa é `DOCK_SPACE`.
  */
@@ -69,7 +69,7 @@ const PLACE_OFF = `${PLACE} flex-1 text-fg-soft hover:text-fg`;
       aria-hidden="true"
     ></div>
     <div
-      class="mx-auto flex w-full max-w-120 items-center justify-center gap-2 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      class="mx-auto flex w-full max-w-120 items-center justify-center gap-2 px-3 max-[379px]:gap-1.5 max-[379px]:px-2 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
     >
       <nav
         [attr.aria-label]="ariaLabel()"
@@ -83,13 +83,9 @@ const PLACE_OFF = `${PLACE} flex-1 text-fg-soft hover:text-fg`;
             [attr.aria-current]="place.current ? 'page' : place.active ? 'true' : null"
             [attr.data-dock-place]="place.route"
           >
-            <app-icon
-              [name]="place.icon"
-              [size]="24"
-              [class]="place.active ? iconRoom(place.label) : ''"
-            />
+            <app-icon [name]="place.icon" [size]="24" />
             <span class="name" [class.open]="place.active" aria-hidden="true"
-              ><span class="text-sm font-semibold">{{ place.label }}</span></span
+              ><span class="text-dock @max-[17.5rem]:text-sm font-semibold">{{ place.label }}</span></span
             >
           </a>
         }
@@ -104,7 +100,7 @@ const PLACE_OFF = `${PLACE} flex-1 text-fg-soft hover:text-fg`;
         >
           <app-icon name="menu" [size]="24" />
           <span class="name" [class.open]="elsewhere()" aria-hidden="true"
-            ><span class="text-sm font-semibold">Menu</span></span
+            ><span class="text-dock @max-[17.5rem]:text-sm font-semibold">Menu</span></span
           >
         </button>
       </nav>
@@ -161,10 +157,10 @@ const PLACE_OFF = `${PLACE} flex-1 text-fg-soft hover:text-fg`;
     .name.open > span {
       padding-inline: 0.375rem 0.125rem;
     }
-    /* Telefone de 360px com a ação ao lado: só o nome na pílula, e os vizinhos seguem com 44px. */
+    /* Telefone estreito com a ação ao lado: o desenho e o nome ficam, o respiro é que encolhe. */
     @container (max-width: 17.5rem) {
       .name.open > span {
-        padding-inline: 0;
+        padding-inline: 0.25rem 0;
       }
     }
     @media (prefers-reduced-motion: no-preference) {
@@ -197,11 +193,6 @@ export class Dock {
 
   /** A página não é de nenhum lugar da barra: ela veio do Menu, e é ele que fica marcado. */
   protected readonly elsewhere = computed(() => !this.places().some((place) => place.active));
-
-  /** Sem largura para tudo, o nome fica e o desenho sai: antes nos nomes longos ("Financeiro"). */
-  protected iconRoom(label: string): string {
-    return label.length > 8 ? '@max-[18.5rem]:hidden' : '@max-[17.5rem]:hidden';
-  }
 
   protected readonly on = PLACE_ON;
   protected readonly off = PLACE_OFF;

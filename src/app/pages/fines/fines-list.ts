@@ -12,6 +12,7 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged, skip } from 'rxjs';
 import { FormsModule } from '@angular/forms';
+import { DockCreate } from '../../components/core/dock/dock.store';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
@@ -92,6 +93,7 @@ export const FINE_SEARCH_DEBOUNCE_MS = 300;
     FineUnlistedCard,
     VehicleFineLookupCard,
     FineResponsibilitySheet,
+    DockCreate,
   ],
   templateUrl: './fines-list.html',
 })

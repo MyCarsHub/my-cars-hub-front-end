@@ -1,7 +1,8 @@
 <app-default-page-layout [title]="fine()?.description ?? 'Detalhes da multa'" [description]="subtitle()">
   <div pageBack class="flex items-center justify-between gap-3">
     <a
-      routerLink="/multas"
+      appDockBack="Multas"
+    routerLink="/multas"
       data-back
       class="-ml-1 inline-flex min-h-11 items-center gap-1.5 px-1 rounded-lg text-sm font-medium
              text-primary-700 dark:text-primary-400 hover:text-primary-800
@@ -12,7 +13,7 @@
       Multas
     </a>
     @if (fine()) {
-      <app-actions-menu class="lg:hidden" label="Ações da multa" [menuWidth]="208" [pop]="true">
+      <app-actions-menu page class="lg:hidden" label="Ações da multa" [menuWidth]="208" [pop]="true">
         <ng-container [ngTemplateOutlet]="menuItems" />
       </app-actions-menu>
     }

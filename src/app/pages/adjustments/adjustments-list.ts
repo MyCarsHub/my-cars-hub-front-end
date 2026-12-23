@@ -18,6 +18,7 @@ import {
   FilterChipGroup,
   FilterChipOption,
 } from '../../components/filter-chip-group/filter-chip-group';
+import { DockCreate } from '../../components/core/dock/dock.store';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { AdjustmentsService } from '../../services/adjustments.service';
 import { ApiErrorService } from '../../services/api-error.service';
@@ -62,6 +63,7 @@ const SEARCH_DEBOUNCE_MS = 300;
     FilterChipGroup,
     ActionsMenu,
     AlertBanner,
+    DockCreate,
   ],
   templateUrl: './adjustments-list.html',
 })

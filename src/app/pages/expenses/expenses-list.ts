@@ -18,6 +18,7 @@ import {
   FilterChipGroup,
   FilterChipOption,
 } from '../../components/filter-chip-group/filter-chip-group';
+import { DockCreate } from '../../components/core/dock/dock.store';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { VehicleFilterChip } from '../../components/lists/vehicle-filter-chip/vehicle-filter-chip';
 import { VehicleQueryFilter } from '../../components/lists/vehicle-filter-chip/vehicle-query-filter';
@@ -62,6 +63,7 @@ const PAGE_SIZE = 20;
     ConfirmDialog,
     AlertBanner,
     VehicleFilterChip,
+    DockCreate,
   ],
   providers: [VehicleQueryFilter],
   templateUrl: './expenses-list.html',

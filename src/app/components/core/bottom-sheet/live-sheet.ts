@@ -13,6 +13,7 @@ export interface LiveSheetParts {
   readonly body: HTMLElement;
   /** Centrado em qualquer tela, e a página atrás não recua: como o alerta do iPhone. */
   readonly alert: boolean;
+  readonly pinned: boolean;
   busy(): boolean;
   /** Pediram para fechar: Esc, ou o dedo, que manda a velocidade com que soltou. */
   close(velocity?: number): void;
@@ -22,6 +23,7 @@ export interface LiveSheetParts {
 export class LiveSheet implements StackedSheet {
   readonly layer: HTMLElement;
   readonly panel: HTMLElement;
+  readonly pinned: boolean;
 
   private readonly motion: SheetMotion;
   /** De onde o Angular vai tirá-lo: é para lá que o fantasma volta. */
@@ -41,6 +43,7 @@ export class LiveSheet implements StackedSheet {
     const { host, layer, veil, panel, body } = parts;
     this.layer = layer;
     this.panel = panel;
+    this.pinned = parts.pinned;
     this.home = host.parentElement;
     this.motion = new SheetMotion({
       panel,

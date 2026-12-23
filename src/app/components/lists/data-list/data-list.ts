@@ -24,6 +24,7 @@ import {
   type DataListCellContext,
   type DataListCellView,
   type DataListColumn,
+  type DataListMenuHeader,
   type DataListRowView,
 } from './data-list-column';
 import { buildCsv, downloadCsv, type CsvColumn } from './data-list-csv';
@@ -31,7 +32,7 @@ import { DataListFitMeter, joinPt } from './data-list-fit';
 import { DataListPager } from './data-list-pager';
 import { DataListSkeleton, DataListState, type DataListStateKind } from './data-list-state';
 
-export type { DataListColumn } from './data-list-column';
+export type { DataListColumn, DataListMenuHeader } from './data-list-column';
 export { fitLayout, joinPt, type DataListFit } from './data-list-fit';
 export { pagerLabel } from './data-list-pager';
 
@@ -117,6 +118,10 @@ const NEXT_EXPORT =
   `inline-flex items-center min-h-[44px] px-5 rounded-full ${CHOICE_FILL} text-fg text-sm ` +
   'font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 ' +
   'focus-visible:ring-primary-400 disabled:opacity-50';
+
+function titleHeader(title: DataListCellView): DataListMenuHeader | null {
+  return title.custom || title.text === NO_VALUE ? null : { heading: title.text };
+}
 
 /** Chips first; a value the row does not have is left out, for the line has no header to explain it. */
 function runningLine(cells: readonly DataListCellView[]): readonly DataListCellView[] {
@@ -266,7 +271,12 @@ function runningLine(cells: readonly DataListCellView[]): readonly DataListCellV
                   @if (actions(); as menu) {
                     <td class="px-2 py-1 text-right align-middle" [class]="cellClass()">
                       @if (r.hasActions) {
-                        <app-actions-menu [label]="r.actionsLabel">
+                        <app-actions-menu
+                          [label]="r.actionsLabel"
+                          [heading]="r.menuHeader?.heading ?? null"
+                          [subtitle]="r.menuHeader?.subtitle ?? null"
+                          [photo]="r.menuHeader?.photo ?? null"
+                        >
                           <ng-container
                             [ngTemplateOutlet]="menu.template"
                             [ngTemplateOutletContext]="{ $implicit: r.row }"
@@ -368,6 +378,11 @@ export class DataList<T = unknown> {
    * reader can tell twenty kebabs apart.
    */
   readonly actionsLabel = input<string | ((row: T) => string)>('Mais ações');
+  /**
+   * New look: the record on top of the menu's sheet. `null` (default) = the row's title, when it is
+   * plain text; a title drawn by a template says nothing here, and the sheet keeps `actionsLabel`.
+   */
+  readonly menuHeader = input<((row: T) => DataListMenuHeader) | null>(null);
   /**
    * Which rows draw a kebab. `null` (default) = every row, as before. A row for which it returns
    * `false` has no kebab at all, instead of a menu with nothing to do in it (e.g. a read-only
@@ -489,6 +504,7 @@ export class DataList<T = unknown> {
     const defs = new Map(this.cellDefs().map((d) => [d.key(), d.template]));
     const idOf = this.rowId() as (row: unknown, index: number) => string | number;
     const label = this.actionsLabel() as string | ((row: unknown) => string);
+    const header = this.menuHeader() as ((row: unknown) => DataListMenuHeader) | null;
     const can = this.hasActions() as ((row: unknown) => boolean) | null;
     const primary = cols.find((c) => c.primary) ?? cols[0];
     return (this.rows() as readonly unknown[]).map((row, i) => {
@@ -514,6 +530,7 @@ export class DataList<T = unknown> {
         line: runningLine(others.filter((c) => place(c) === 'line')),
         below: others.filter((c) => place(c) === 'below'),
         actionsLabel: typeof label === 'function' ? label(row) : label,
+        menuHeader: header ? header(row) : titleHeader(title),
         hasActions: can ? can(row) : true,
       };
     });

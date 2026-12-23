@@ -234,6 +234,15 @@
   --leading-figure: 1.35;
   --tracking-figure: 0em;
   --text-unit: 1em;
+  /* Celular, visual novo: o título da página, o nome no "Olá," e o que a barra de baixo escreve. */
+  --text-head: 2.125rem;
+  --text-head--line-height: 2.5625rem;
+  --text-head-name: 1.75rem;
+  --text-head-name--line-height: 2rem;
+  --text-bar: 1.0625rem;
+  --text-bar--line-height: 1.5rem;
+  --text-dock: 0.9375rem;
+  --text-dock--line-height: 1.25rem;
   /* Sombra do cartão: o visual novo não tem. A variável é outra porque o Tailwind copia para o
      utilitário o valor de um `--shadow-*`, e copiado ele não trocaria sob `.ui-next`. */
   --shadow-card: var(--elevation-card);    /* shadow-card  ← shadow-sm de cartão */

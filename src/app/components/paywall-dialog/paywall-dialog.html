@@ -1,7 +1,7 @@
 @if (open()) {
 @if (next()) {
   <!-- Bloqueio: a folha não fecha por fora. A saída é a ação dela. -->
-  <app-bottom-sheet comesBack [title]="copy().title" [subtitle]="copy().body" [closable]="false" [busy]="hardBlock()"
+  <app-bottom-sheet comesBack pinned [title]="copy().title" [subtitle]="copy().body" [closable]="false" [busy]="hardBlock()"
     (closed)="onDismiss()">
     @if (trialPlans().length) {
       <ul class="flex flex-col gap-2" aria-label="Planos" data-paywall-plans>
@@ -43,7 +43,6 @@
   </app-bottom-sheet>
 } @else {
   <div
-    #layer
     class="fixed inset-0 z-[70] flex items-end md:items-center justify-center"
     role="dialog"
     aria-modal="true"

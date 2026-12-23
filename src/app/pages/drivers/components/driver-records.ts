@@ -11,6 +11,7 @@ import {
   DataListCell,
   DataListLeading,
   type DataListColumn,
+  type DataListMenuHeader,
 } from '../../../components/lists/data-list/data-list';
 import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
 import { PersonNamePipe } from '../../../pipes/person-name.pipe';
@@ -93,6 +94,10 @@ export class DriverRecords {
   protected readonly rowId = (d: DriverListItem): string => d.id;
   protected readonly actionsLabel = (d: DriverListItem): string =>
     `Ações de ${formatPersonName(d.name)}`;
+  protected readonly menuHeader = (d: DriverListItem): DataListMenuHeader => ({
+    heading: formatPersonName(d.name),
+    subtitle: driverStatusMeta(d.status).label,
+  });
 
   /** O contexto do `ng-template` não carrega o tipo da linha. */
   protected asDriver(row: unknown): DriverListItem {

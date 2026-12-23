@@ -10,6 +10,7 @@ import {
   DataListCell,
   DataListLeading,
   type DataListColumn,
+  type DataListMenuHeader,
 } from '../../../components/lists/data-list/data-list';
 import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
 import {
@@ -125,6 +126,10 @@ export class RentalRecords {
   protected readonly rowId = (r: RentalListItemDto): string => r.id;
   protected readonly actionsLabel = (r: RentalListItemDto): string =>
     `Ações do aluguel de ${this.vehiclePlate(r)}`;
+  protected readonly menuHeader = (r: RentalListItemDto): DataListMenuHeader => ({
+    heading: this.vehiclePlate(r),
+    subtitle: [this.vehicleModel(r), this.driverName(r)].filter((t) => t && t !== '—').join(', '),
+  });
   protected readonly hasActions = (r: RentalListItemDto): boolean => this.canDelete(r);
 
   /** O contexto do `ng-template` não carrega o tipo da linha. */

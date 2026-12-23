@@ -104,7 +104,12 @@ import type { DataListRowView } from './data-list-column';
     <ng-template #kebab>
       @if (menu(); as items) {
         @if (view().hasActions) {
-          <app-actions-menu [label]="view().actionsLabel">
+          <app-actions-menu
+            [label]="view().actionsLabel"
+            [heading]="view().menuHeader?.heading ?? null"
+            [subtitle]="view().menuHeader?.subtitle ?? null"
+            [photo]="view().menuHeader?.photo ?? null"
+          >
             <ng-container
               [ngTemplateOutlet]="items"
               [ngTemplateOutletContext]="{ $implicit: view().row }"

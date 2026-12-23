@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TOP_RANK, raiseAboveAll } from '../core/bottom-sheet/top-layer';
 import { PaywallDialog } from './paywall-dialog';
 import type { BlockReason } from '../../types/billing-access.types';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { ScrollLock } from '../core/overlay/scroll-lock.service';
 import { PlanIntentService } from '../../services/plan-intent.service';
 
@@ -231,7 +232,11 @@ describe('PaywallDialog — por cima de uma folha aberta', () => {
   let raised: number;
   let fixture: ComponentFixture<PaywallDialog>;
 
-  function render(): HTMLElement {
+  function render(next = true): HTMLElement {
+    if (next) {
+      document.documentElement.classList.add('ui-next');
+      TestBed.configureTestingModule({ providers: [provideUiNextOn()] });
+    }
     fixture = TestBed.createComponent(PaywallDialog);
     fixture.componentRef.setInput('open', true);
     fixture.componentRef.setInput('reason', 'TRIAL_EXPIRED');
@@ -253,10 +258,9 @@ describe('PaywallDialog — por cima de uma folha aberta', () => {
   });
 
   it('visual novo: sobe para a camada do topo e avisa a pilha de folhas pela trava', () => {
-    document.documentElement.classList.add('ui-next');
-    const locks = TestBed.inject(ScrollLock).count;
     const el = render();
-    expect(el.querySelector('[role="dialog"]')?.getAttribute('popover')).toBe('manual');
+    const locks = TestBed.inject(ScrollLock).count;
+    expect(el.querySelector('[data-testid="bottom-sheet"]')?.getAttribute('popover')).toBe('manual');
     expect(raised).toBeGreaterThan(0);
     expect(locks()).toBe(1);
 
@@ -274,7 +278,6 @@ describe('PaywallDialog — por cima de uma folha aberta', () => {
   };
 
   it('uma folha que abre depois do bloqueio não o esconde: ele sobe de novo', () => {
-    document.documentElement.classList.add('ui-next');
     render();
     const before = raised;
     opens(document.createElement('div'));
@@ -288,7 +291,6 @@ describe('PaywallDialog — por cima de uma folha aberta', () => {
   });
 
   it('o aviso continua por cima: o bloqueio não disputa com ele', () => {
-    document.documentElement.classList.add('ui-next');
     render();
     const toast = document.createElement('div');
     document.body.append(toast);
@@ -299,7 +301,7 @@ describe('PaywallDialog — por cima de uma folha aberta', () => {
   });
 
   it('visual de hoje: nada muda', () => {
-    const el = render();
+    const el = render(false);
     expect(el.querySelector('[role="dialog"]')?.hasAttribute('popover')).toBe(false);
     expect(raised).toBe(0);
     expect(TestBed.inject(ScrollLock).count()).toBe(0);
