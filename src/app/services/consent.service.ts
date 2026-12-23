@@ -26,8 +26,8 @@ import { analyticsCookieNames, expiryAssignments } from './analytics-cookies';
  *
  * Desligar a tag interrompe a coleta dali para a frente e NAO faz
  * limpeza retroativa — um `_ga` gravado num aceite anterior sobreviveria a
- * revogacao. Por decisao do dono, revogar limpa. Ver `analytics-cookies.ts` para
- * por que apagar cookie de terceiro dominio falha em silencio.
+ * revogacao. Por decisao do dono, revogar limpa, e recusar tambem. Ver
+ * `analytics-cookies.ts` para por que apagar cookie de terceiro dominio falha em silencio.
  */
 export type ConsentDecision = 'granted' | 'denied';
 
@@ -51,8 +51,10 @@ export class ConsentService {
     this.apply('granted');
   }
 
+  /** Um `_ga` de um aceite antigo pode estar la com a escolha ja perdida: recusar tambem limpa. */
   reject(): void {
     this.apply('denied');
+    this.clearAnalyticsCookies();
   }
 
   /**
