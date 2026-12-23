@@ -155,7 +155,9 @@ const PAGES: readonly PageCase[] = [
     record: {
       id: '1',
       vehicleId: 'v',
+      type: 'OIL',
       description: 'Troca de óleo',
+      serviceDate: '2026-12-18',
       status: 'SCHEDULED',
       items: [],
     },
@@ -192,6 +194,7 @@ const PAGES: readonly PageCase[] = [
       id: '1',
       vehicleId: 'v',
       incidentTypeLabel: 'Colisão',
+      occurredAt: '2026-12-18T10:00:00',
       resolutionStatus: 'OPEN',
       insuranceStatus: 'NOT_FILED',
     },
