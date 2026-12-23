@@ -19,6 +19,7 @@ import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
 import { BackLink } from '../../../components/core/back-link/back-link';
 import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
+import { isNoAccess } from '../../../services/api-error';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { VehiclesService } from '../../../services/vehicles.service';
 import type { GerenciaSummary } from '../../../types/gerencia-summary.types';
@@ -126,6 +127,8 @@ export function subpageKind(value: unknown): VehicleSubpageKind {
             Tentar novamente
           </button>
         </app-alert-banner>
+      } @else if (denied(); as message) {
+        <p class="py-10 text-center text-base text-fg-muted" data-subpage-denied>{{ message }}</p>
       } @else if (vehicle(); as v) {
         <div class="enter-up min-w-0" [attr.data-subpage]="kind">
           @switch (kind) {
@@ -199,6 +202,8 @@ export class VehicleSubpage implements OnInit {
   protected readonly summary = signal<GerenciaSummary | null>(null);
   protected readonly pendencias = signal<readonly VehiclePendencia[] | null>(null);
   protected readonly error = signal<string | null>(null);
+  /** A pessoa da equipe não vê esta parte: uma frase, sem falha nem "Tentar novamente". */
+  protected readonly denied = signal<string | null>(null);
 
   protected readonly sold = computed(() => this.vehicle()?.sale != null);
   protected readonly lockReason = computed(() => soldLockReason(this.vehicle()?.sale ?? null));
@@ -244,12 +249,14 @@ export class VehicleSubpage implements OnInit {
 
   protected load(): void {
     this.error.set(null);
+    this.denied.set(null);
     this.read(this.vehicles.getOne(this.id), (v) => this.vehicle.set(v), 'Veículo não encontrado.');
     if (this.kind === 'retorno') {
       this.read(
         this.vehicles.getGerenciaSummary(this.id),
         (s) => this.summary.set(s),
         'Não foi possível carregar os números do carro.',
+        'Seu acesso não mostra o retorno do carro.',
       );
     }
     if (this.kind === 'pendencias') {
@@ -261,14 +268,25 @@ export class VehicleSubpage implements OnInit {
           else this.error.set('Não foi possível carregar as pendências.');
         },
         'Não foi possível carregar as pendências.',
+        'Seu acesso não mostra as pendências.',
       );
     }
   }
 
-  private read<T>(source: Observable<T>, next: (value: T) => void, fallback: string): void {
+  private read<T>(
+    source: Observable<T>,
+    next: (value: T) => void,
+    fallback: string,
+    noAccess?: string,
+  ): void {
     source.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next,
-      error: (err: HttpErrorResponse) => this.error.set(this.apiErrors.messageFor(err, fallback)),
+      error: (err: HttpErrorResponse) => {
+        if (noAccess && isNoAccess(err)) {
+          this.apiErrors.claim(err);
+          this.denied.set(noAccess);
+        } else this.error.set(this.apiErrors.messageFor(err, fallback));
+      },
     });
   }
 }

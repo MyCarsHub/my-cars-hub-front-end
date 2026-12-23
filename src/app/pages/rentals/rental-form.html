@@ -51,7 +51,7 @@
             <li class="min-w-0">
               <span>{{ entry.text }}</span>
               @if (entry.link; as link) {
-                <a [routerLink]="link.commands"
+                <a [routerLink]="link.commands" [queryParams]="link.queryParams"
                   class="mt-1 flex min-h-[44px] w-fit items-center font-medium underline rounded
                          focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-700
                          focus-visible:ring-offset-2">

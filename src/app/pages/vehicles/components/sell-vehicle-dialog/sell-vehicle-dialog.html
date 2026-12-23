@@ -1,4 +1,4 @@
-<!-- Os campos são os mesmos nos dois visuais. -->
+<!-- Os campos são os mesmos nos dois visuais; só a data muda de componente. -->
 <ng-template #fields>
   <!-- Comprador -->
   <div>
@@ -30,7 +30,20 @@
     }
   </div>
 
-  <!-- Data da venda -->
+  <!-- Data da venda: no visual novo, o campo de data do sistema, com o fundo dos vizinhos. -->
+  @if (next()) {
+    <app-date-field
+      class="next:[--field-fill:var(--color-surface-muted)]"
+      label="Data da venda"
+      controlId="sell-vehicle-date"
+      testId="sell-vehicle-date"
+      [required]="false"
+      [max]="maxSaleDate()"
+      [disabled]="busy()"
+      [message]="dateInvalid() ? dateErrorText() : null"
+      [(value)]="saleDate"
+    />
+  } @else {
   <div>
     <label for="sell-vehicle-date" class="block text-sm font-medium text-fg-soft mb-1.5">
       Data da venda
@@ -45,7 +58,7 @@
       [disabled]="busy()"
       [attr.aria-invalid]="dateInvalid() ? 'true' : null"
       [attr.aria-describedby]="dateInvalid() ? 'sell-vehicle-date-error' : null"
-      class="w-full bg-surface-muted border rounded-xl next:rounded-field px-4 py-3 min-h-[44px] text-fg-body
+      class="w-full bg-surface-muted border rounded-xl px-4 py-3 min-h-[44px] text-fg-body
              tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500
              focus-visible:border-primary-500 transition-colors disabled:opacity-60"
       [class.border-edge-field]="!dateInvalid()"
@@ -57,6 +70,7 @@
       </p>
     }
   </div>
+  }
 
   <!-- Valor -->
   <div>

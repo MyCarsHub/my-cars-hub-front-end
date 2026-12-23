@@ -31,7 +31,7 @@ import { VehiclePhotoSource } from '../../../../types/vehicle.types';
 @Component({
   selector: 'app-vehicle-detail-photo',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'enter-up block w-full h-full' },
+  host: { class: 'enter-up block w-full h-full next:h-auto' },
   template: `
     <button
       type="button"
@@ -39,7 +39,7 @@ import { VehiclePhotoSource } from '../../../../types/vehicle.types';
       [attr.data-photo-source]="source()"
       (click)="open()"
       [attr.aria-label]="label()"
-      class="press relative block w-full h-[168px] sm:h-[220px] lg:h-full lg:min-h-[200px] rounded-2xl overflow-hidden
+      class="press relative block w-full h-[168px] sm:h-[220px] lg:h-full lg:min-h-[200px] next:h-54 next:sm:h-54 next:lg:h-63 rounded-2xl next:rounded-none next:border-0 next:-outline-offset-2 overflow-hidden
              bg-surface-sunken border border-edge cursor-zoom-in
              focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2
              focus-visible:outline-primary-600"
@@ -62,7 +62,7 @@ import { VehiclePhotoSource } from '../../../../types/vehicle.types';
         [class.opacity-0]="!loaded()"
       />
       <span
-        class="absolute right-2 bottom-2 inline-flex items-center justify-center size-7 rounded-full
+        class="absolute right-2 bottom-2 inline-flex next:hidden items-center justify-center size-7 rounded-full
                bg-neutral-900/60 text-white"
         aria-hidden="true"
       >

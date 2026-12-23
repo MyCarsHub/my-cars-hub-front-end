@@ -6,6 +6,7 @@ import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { By } from '@angular/platform-browser';
 import { ApiErrorService } from '../../../services/api-error.service';
+import { staffNoAccess } from '../../../services/api-error.testing';
 import { VehiclesService } from '../../../services/vehicles.service';
 import type { GerenciaSummary } from '../../../types/gerencia-summary.types';
 import type { Vehicle } from '../../../types/vehicle.types';
@@ -64,6 +65,7 @@ describe('VehicleSubpage', () => {
     query?: Record<string, string>;
     vehicle?: Observable<Vehicle>;
     pendencias?: Observable<VehiclePendencia[]>;
+    summary?: Observable<GerenciaSummary>;
   }
 
   let fixture: ComponentFixture<VehicleSubpage>;
@@ -83,7 +85,7 @@ describe('VehicleSubpage', () => {
 
   async function setup(options: Options): Promise<void> {
     getOne = vi.fn(() => options.vehicle ?? of(vehicle));
-    getGerenciaSummary = vi.fn(() => of(summary));
+    getGerenciaSummary = vi.fn(() => options.summary ?? of(summary));
     getPendencias = vi.fn(() => options.pendencias ?? of([pendencia]));
     inventoryRead = new Subject<VehicleInventory>();
     TestBed.configureTestingModule({
@@ -218,6 +220,24 @@ describe('VehicleSubpage', () => {
     await setup({ kind: 'pendencias', pendencias: of({} as unknown as VehiclePendencia[]) });
     expect(host().querySelector('app-vehicle-pendencias')).toBeNull();
     expect(text(host().querySelector('[data-subpage-error]'))).toContain('pendências');
+  });
+
+  it.each([
+    ['retorno', 'Seu acesso não mostra o retorno do carro.'],
+    ['pendencias', 'Seu acesso não mostra as pendências.'],
+  ])('%s sem acesso: diz só isso, sem falha nem tentar de novo', async (kind, message) => {
+    await setup({ kind, summary: staffNoAccess(), pendencias: staffNoAccess() });
+    expect(text(host().querySelector('[data-subpage-denied]'))).toBe(message);
+    expect(host().querySelector('[data-subpage-error]')).toBeNull();
+    expect(host().querySelector('[aria-label="Carregando"]')).toBeNull();
+    expect(text(host())).not.toContain('Nada a resolver');
+  });
+
+  it.each(['retorno', 'pendencias'])('%s com 403 sem o código da equipe é falha', async (kind) => {
+    const refused = throwError(() => new HttpErrorResponse({ status: 403 }));
+    await setup({ kind, summary: refused, pendencias: refused });
+    expect(host().querySelector('[data-subpage-denied]')).toBeNull();
+    expect(text(host().querySelector('[data-subpage-error]'))).toContain('Tentar novamente');
   });
 
   it('falha ao ler o carro mostra o erro e tentar de novo relê', async () => {
