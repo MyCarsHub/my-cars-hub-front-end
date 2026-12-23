@@ -197,13 +197,14 @@ describe('PayoutPeriods', () => {
     expect(rows[0].querySelector('[data-period-open]')?.getAttribute('href')).toContain('/proprietarios/o1/repasse?periodo=');
     click(rows[0] as HTMLElement, '[data-period-mark]');
     fixture.detectChanges();
-    // A folha abre com o total do extrato (com o que veio de antes), igual à outra tela.
-    expect(periods.statement).toHaveBeenCalledWith('o1', '2026-12-07');
+    // A folha abre com o valor da linha, sem ler o extrato, e com a chave Pix do cadastro.
+    expect(periods.statement).not.toHaveBeenCalled();
+    expect(text(document.querySelector('#mark-amount-hint'))).toBe('Pix para a chave p***@x.com.');
     expect(text(document.querySelector('[data-mark-total]'))).toBe('R$ 751,80');
     expect((document.querySelector('[data-mark-amount]') as HTMLInputElement).value).toBe('751,80');
     (document.querySelector('[data-mark-confirm]') as HTMLButtonElement).click();
     fixture.detectChanges();
-    expect(periods.mark).toHaveBeenCalledWith('o1', '2026-12-07', { paidOn: '2026-12-16', amountCents: 75180, end: '2026-12-13' });
+    expect(periods.mark).toHaveBeenCalledWith('o1', '2026-12-07', { paidOn: '2026-12-16', amountCents: 75180, end: '2026-12-13', expectedTotalCents: 75180 });
   });
 
   describe('o valor da linha', () => {
@@ -284,7 +285,7 @@ describe('PayoutPeriods', () => {
       expect(text(el.querySelector('[data-mark-total]'))).toBe('R$ 900,00');
       expect(confirmButton(el).disabled).toBe(false);
       click(el, '[data-mark-confirm]');
-      expect(periods.mark).toHaveBeenLastCalledWith('o1', now.key, { paidOn: '2026-12-16', amountCents: 90000, end: '2026-12-15' });
+      expect(periods.mark).toHaveBeenLastCalledWith('o1', now.key, { paidOn: '2026-12-16', amountCents: 90000, end: '2026-12-15', expectedTotalCents: 90000 });
     });
 
     it('409 com valor digitado: o valor fica, com o total novo ao lado', () => {
@@ -293,7 +294,7 @@ describe('PayoutPeriods', () => {
       expect(text(el.querySelector('[data-mark-total]'))).toBe('R$ 900,00');
       expect(text(el.querySelector('#mark-amount-hint'))).toContain('O total agora é R$ 900,00.');
       click(el, '[data-mark-confirm]');
-      expect(periods.mark).toHaveBeenLastCalledWith('o1', now.key, { paidOn: '2026-12-16', amountCents: 70000, end: '2026-12-15' });
+      expect(periods.mark).toHaveBeenLastCalledWith('o1', now.key, { paidOn: '2026-12-16', amountCents: 70000, end: '2026-12-15', expectedTotalCents: 90000 });
     });
 
     it('409 e o repasse já está marcado: fecha e diz que alguém já marcou, sem o aviso de sucesso', () => {
@@ -312,8 +313,24 @@ describe('PayoutPeriods', () => {
       expect(toast.error).toHaveBeenCalledWith(reason);
     });
 
+    /** Back que ainda não manda `amountDueCents`: o total vem do extrato, lido ao tocar. */
+    const olderServer = (f: PayoutFrequency, p: string | null) => {
+      const s = summaryFor(f, p);
+      return of({ ...s, owners: s.owners.map((o) => ({ ...o, amountDueCents: undefined })) });
+    };
+
+    it('back sem o valor a repassar na linha: a folha abre com o total do extrato', () => {
+      const { fixture, el } = setup([owner('o1', 'A', 'WEEKLY')], {}, olderServer);
+      click(el, '[data-period-prev]');
+      fixture.detectChanges();
+      click(el, '[data-period-mark]');
+      fixture.detectChanges();
+      expect(periods.statement).toHaveBeenCalledWith('o1', '2026-12-07');
+      expect(text(el.querySelector('[data-mark-total]'))).toBe('R$ 751,80');
+    });
+
     it('o extrato não abre: diz o motivo e a folha não aparece', () => {
-      const { fixture, el } = setup([owner('o1', 'A', 'WEEKLY')]);
+      const { fixture, el } = setup([owner('o1', 'A', 'WEEKLY')], {}, olderServer);
       click(el, '[data-period-prev]');
       fixture.detectChanges();
       periods.statement.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404, error: { message: 'Sumiu.' } })));

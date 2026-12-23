@@ -21,6 +21,7 @@ import { formatBRL } from '../../../types/dashboard.types';
 import { Owner, PayoutFrequency } from '../../../types/owner.types';
 import {
   PayoutPeriodRef,
+  PayoutToMark,
   PeriodOwnerRow,
   PeriodStatement,
   PeriodSummary,
@@ -83,10 +84,10 @@ export class PayoutPeriods implements OnInit {
   protected readonly error = signal<string | null>(null);
   /** A linha cujo extrato está sendo lido para abrir a folha de marcar. */
   protected readonly opening = signal<PeriodOwnerRow | null>(null);
-  protected readonly marking = signal<PeriodStatement | null>(null);
+  protected readonly marking = signal<PayoutToMark | null>(null);
   /** Marcar foi recusado e o repasse está sendo lido de novo. */
   protected readonly reloading = signal(false);
-  protected readonly changing = signal<PeriodStatement | null>(null);
+  protected readonly changing = signal<PayoutToMark | null>(null);
   /** `?periodo=` que o back não reconhece nesta frequência: nada é deduzido da chave na tela. */
   protected readonly notFound = signal(false);
 
@@ -224,8 +225,22 @@ export class PayoutPeriods implements OnInit {
     this.load();
   }
 
-  /** A linha não soma o que veio de antes: a folha abre com o total do extrato, igual à outra tela. */
+  /**
+   * A folha abre com o valor a repassar da linha, o mesmo do extrato. Back que não o manda: a
+   * linha não soma o que veio de antes, então o total vem do extrato.
+   */
   protected askMark(row: PeriodOwnerRow): void {
+    if (row.amountDueCents != null) {
+      this.opening.set(null);
+      this.marking.set({
+        ownerId: row.ownerId,
+        ownerName: row.ownerName,
+        period: row.period,
+        totalCents: row.amountDueCents,
+        pixKeyMasked: this.owners().find((o) => o.id === row.ownerId)?.pixKeyMasked ?? null,
+      });
+      return;
+    }
     this.opening.set(row);
     this.periods.statement(row.ownerId, row.period.key).subscribe({
       next: (s) => {
@@ -245,7 +260,7 @@ export class PayoutPeriods implements OnInit {
    * Marcar foi recusado porque o repasse mudou: ele pode estar em outra página da lista, então
    * a folha espera o extrato do proprietário no dia em que o período começava.
    */
-  protected rereadMark(open: PeriodStatement): void {
+  protected rereadMark(open: PayoutToMark): void {
     const day = open.period.start;
     this.reloading.set(true);
     this.load(true);
@@ -287,7 +302,7 @@ export class PayoutPeriods implements OnInit {
   }
 
   /** "Mudar" na folha de marcar: ela sai e entra a de "Mudar datas" do mesmo repasse. */
-  protected changeDates(row: PeriodStatement): void {
+  protected changeDates(row: PayoutToMark): void {
     this.closeMark();
     this.changing.set(row);
   }

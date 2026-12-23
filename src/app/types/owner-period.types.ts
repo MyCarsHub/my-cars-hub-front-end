@@ -162,13 +162,21 @@ export interface PeriodStatement {
 
 /**
  * Sem `paidOn` e `amountCents` o back usa hoje e o total calculado. `end` é o último dia do
- * período que a pessoa estava vendo: se as datas mudaram no meio, o back recusa (409).
+ * período que a pessoa estava vendo e `expectedTotalCents` o total calculado que estava na tela
+ * (nunca o valor digitado): se um deles mudou no meio, o back recusa (409) e nada é gravado.
  */
 export interface MarkPeriodRequest {
   paidOn: string | null;
   amountCents: number | null;
   end: string;
+  expectedTotalCents: number;
 }
+
+/** O que a folha de marcar mostra de um repasse: vem da linha da lista ou do extrato. */
+export type PayoutToMark = Pick<
+  PeriodStatement,
+  'ownerId' | 'ownerName' | 'period' | 'totalCents' | 'pixKeyMasked'
+>;
 
 export interface AttachmentUrl {
   url: string;
