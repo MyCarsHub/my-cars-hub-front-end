@@ -112,6 +112,8 @@ const INTEGRATION_COPY: Readonly<Record<string, string>> = {
 };
 
 export const SERVER_FALLBACK = 'O sistema recusou um dos dados. Confira os cards e tente de novo.';
+/** O POST caiu no servidor: não dá para dizer que o aluguel não foi criado. */
+export const ANSWER_LOST_COPY = 'Não recebemos a resposta do servidor.';
 export const CREATE_FALLBACK = 'Não foi possível criar o aluguel. Tente de novo.';
 export const CONTACT_STILL_INCOMPLETE_COPY =
   'Os dados de contato da locadora ainda estão incompletos. Confira em Configurações > Dados de contato e tente de novo.';
