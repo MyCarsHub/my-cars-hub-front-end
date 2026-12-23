@@ -94,6 +94,8 @@ describe('DocumentPreviewViewer', () => {
   afterEach(() => {
     fixture?.destroy();
     vi.restoreAllMocks();
+    // O documento é o mesmo para os specs do worker: o que um teste põe no `body` não pode sobrar.
+    document.body.style.overflow = '';
   });
 
   describe('abrir e fechar', () => {

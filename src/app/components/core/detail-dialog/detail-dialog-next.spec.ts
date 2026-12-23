@@ -33,6 +33,8 @@ describe('DetailDialog no visual novo', () => {
     [...root().querySelectorAll('footer button')].map((b) => b.textContent!.trim());
 
   beforeEach(() => {
+    // A trava devolve o que achou: cada teste parte de uma página sem `overflow` próprio.
+    document.body.style.overflow = '';
     TestBed.configureTestingModule({ providers: [provideUiNextOn()] });
     fixture = TestBed.createComponent(Host);
     fixture.detectChanges();
