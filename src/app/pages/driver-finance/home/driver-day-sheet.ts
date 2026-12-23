@@ -28,7 +28,7 @@ const INK = {
     >
       @if (state() === 'loading') {
         <div
-          class="p-4 next:px-0 flex flex-col gap-3"
+          class="p-4 flex flex-col gap-3"
           role="status"
           aria-label="Carregando o dia"
           data-day-loading
@@ -38,7 +38,7 @@ const INK = {
           }
         </div>
       } @else if (state() === 'error') {
-        <div class="p-4 next:px-0" data-day-error>
+        <div class="p-4" data-day-error>
           <app-load-failed
             message="Não foi possível carregar este dia."
             [canGoBack]="false"
@@ -47,7 +47,7 @@ const INK = {
         </div>
       } @else if (day(); as d) {
         <dl
-          class="m-0 px-4 py-3 grid grid-cols-2 gap-3 border-b border-edge-soft next:border-0 next:px-0 next:pb-5"
+          class="m-0 px-4 py-3 grid grid-cols-2 gap-3 border-b border-edge-soft next:border-0 next:pb-5"
         >
           <div>
             <dt
@@ -78,7 +78,7 @@ const INK = {
             </dd>
           </div>
         </dl>
-        <ul class="m-0 list-none p-4 flex flex-col gap-3 next:px-0 next:gap-1">
+        <ul class="m-0 list-none p-4 flex flex-col gap-3 next:gap-1">
           @for (e of d.events; track $index) {
             <li>
               @if (e.ledgerId) {
