@@ -121,7 +121,7 @@ interface AppealView {
                 }
               </app-actions-menu>
             </div>
-            <app-fine-appeal-documents class="next:-mx-card" [fineId]="fine().id" [appeal]="v.appeal" />
+            <app-fine-appeal-documents [fineId]="fine().id" [appeal]="v.appeal" />
           </section>
         }
       </div>

@@ -219,7 +219,7 @@ interface PickOption {
         <app-alert-banner class="mt-4 block" variant="error" [message]="message" />
       }
 
-      <div sheetFooter class="flex flex-col-reverse lg:flex-row lg:justify-end gap-2">
+      <div sheetFooter class="flex flex-col-reverse lg:flex-row next:lg:flex-col-reverse lg:justify-end gap-2">
         @if (next()) {
           @if (showCharge()) {
             @if (start() === 'pick') {
@@ -387,7 +387,7 @@ export class FineResponsibilitySheet implements OnInit {
   private readonly amountText = signal('');
   protected readonly chargeButton = computed(() => {
     const cents = ptBrMoneyCents(this.amountText());
-    return cents && cents > 0 ? `Gerar cobrança de R$ ${formatPtBrMoney(cents)}` : 'Gerar cobrança';
+    return cents && cents > 0 ? `Gerar cobrança de R$${this.next() ? '\u00a0' : ' '}${formatPtBrMoney(cents)}` : 'Gerar cobrança';
   });
 
   ngOnInit(): void {
