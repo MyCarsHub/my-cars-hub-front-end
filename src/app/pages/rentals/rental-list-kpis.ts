@@ -1,0 +1,140 @@
+import { HttpContext } from '@angular/common/http';
+import { Observable, map, shareReplay } from 'rxjs';
+
+import {
+  type DateRangePresetKey,
+  rangeForPreset,
+} from '../../components/date-range-picker/date-range-picker';
+import type { ListKpis } from '../../components/lists/list-kpis/list-kpis';
+import type { DashboardService } from '../../services/dashboard.service';
+import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
+import type { DashboardSummaryDto } from '../../types/dashboard.types';
+import type { RentalStatus } from '../../types/rental.types';
+
+/** As abas de Aluguéis: todos (`''`), cada status e os que têm cobrança vencida. */
+export type RentalTab = RentalStatus | 'OVERDUE' | '';
+
+export const RENTAL_TABS: readonly { readonly value: RentalTab; readonly label: string }[] = [
+  { value: '', label: 'Todos' },
+  { value: 'RESERVED', label: 'Reservados' },
+  { value: 'ACTIVE', label: 'Ativos' },
+  { value: 'OVERDUE', label: 'Com atraso' },
+  { value: 'COMPLETED', label: 'Concluídos' },
+  { value: 'CANCELED', label: 'Cancelados' },
+];
+
+export type RentalTotal = RentalTab | 'received' | 'receivable' | 'overdueCents';
+
+/**
+ * Um pedido só, o resumo do painel no mês corrente: o número daqui e o do painel são o mesmo. Um
+ * campo que o back não mandou é `null` (traço), nunca zero.
+ */
+export function rentalTotalSources(
+  dashboard: Pick<DashboardService, 'loadOverview'>,
+): Record<RentalTotal, Observable<number | null>> {
+  const month = rangeForPreset('monthCurrent');
+  const summary = dashboard
+    .loadOverview(month?.from, month?.to, new HttpContext().set(OWNED_HTTP_ERRORS, true))
+    .pipe(shareReplay({ bufferSize: 1, refCount: true }));
+  const read = (pick: (s: DashboardSummaryDto) => number | null | undefined) =>
+    summary.pipe(map((s) => pick(s) ?? null));
+  const inStatus = (status: RentalStatus) =>
+    read((s) => {
+      const all = s.distributions?.rentalsByStatus;
+      return all ? (all.find((row) => row.status === status)?.count ?? 0) : null;
+    });
+  return {
+    '': read((s) => s.distributions?.rentalsByStatus?.reduce((sum, row) => sum + row.count, 0)),
+    RESERVED: inStatus('RESERVED'),
+    ACTIVE: inStatus('ACTIVE'),
+    COMPLETED: inStatus('COMPLETED'),
+    CANCELED: inStatus('CANCELED'),
+    OVERDUE: read((s) => s.alerts?.overdueCharges?.rentals),
+    received: read((s) => s.finance?.receivedCents),
+    receivable: read((s) => s.finance?.pendingChargesCents),
+    overdueCents: read((s) => s.alerts?.overdueCharges?.amountCents),
+  };
+}
+
+function counted(n: number | null, one: string, many: string): string | null {
+  return n === null ? null : n === 1 ? `1 ${one}` : `${n} ${many}`;
+}
+
+export function rentalKpis(of: (key: RentalTotal) => number | null): ListKpis {
+  const overdue = of('overdueCents');
+  return [
+    {
+      key: 'active',
+      label: 'Ativos',
+      glyph: 'key',
+      value: of('ACTIVE'),
+      detail: counted(of('RESERVED'), 'reservado', 'reservados'),
+    },
+    {
+      key: 'received',
+      label: 'Recebido',
+      glyph: 'check',
+      value: of('received'),
+      format: 'brl-cents',
+      detail: 'Neste mês',
+    },
+    {
+      key: 'receivable',
+      label: 'A receber',
+      glyph: 'clock',
+      value: of('receivable'),
+      format: 'brl-cents',
+      detail: 'Vence neste mês',
+    },
+    {
+      key: 'overdue',
+      label: 'Em atraso',
+      glyph: 'alert',
+      value: overdue,
+      format: 'brl-cents',
+      detail: counted(of('OVERDUE'), 'aluguel', 'aluguéis'),
+      tone: (overdue ?? 0) > 0 ? 'danger' : 'default',
+    },
+  ];
+}
+
+/** `custom` = as datas da folha de filtros. */
+export type RentalPeriodKey = Extract<
+  DateRangePresetKey,
+  'monthCurrent' | 'monthPast' | 'next30d' | 'year' | 'custom'
+> | '';
+
+const PERIODS: readonly { readonly value: RentalPeriodKey; readonly label: string }[] = [
+  { value: '', label: 'Todo o período' },
+  { value: 'monthCurrent', label: 'Este mês' },
+  { value: 'monthPast', label: 'Mês passado' },
+  { value: 'next30d', label: 'Próximos 30 dias' },
+  { value: 'year', label: 'Este ano' },
+];
+
+export function periodRange(key: RentalPeriodKey): { from: string; to: string } {
+  return (key && rangeForPreset(key)) || { from: '', to: '' };
+}
+
+/** Qual opção do período as datas de agora são. */
+export function periodKeyOf(from: string, to: string): RentalPeriodKey {
+  const found = PERIODS.find(({ value }) => {
+    const range = periodRange(value);
+    return range.from === from && range.to === to;
+  });
+  return found?.value ?? 'custom';
+}
+
+const br = (iso: string): string => iso.split('-').reverse().join('/');
+
+/** As opções; a última abre a folha e, com datas escolhidas, diz quais são. */
+export function periodOptions(
+  from: string,
+  to: string,
+): readonly { readonly value: RentalPeriodKey; readonly label: string }[] {
+  let label = 'Escolher datas';
+  if (periodKeyOf(from, to) === 'custom') {
+    label = from && to ? `${br(from)} a ${br(to)}` : from ? `Desde ${br(from)}` : `Até ${br(to)}`;
+  }
+  return [...PERIODS, { value: 'custom', label }];
+}

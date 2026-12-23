@@ -25,12 +25,12 @@ import type { DataListRowView } from './data-list-column';
         </div>
       }
       <div class="min-w-0 grow self-baseline">
-        <!-- The title keeps half of the line: a value longer than the other half goes below it. -->
+        <!-- The title keeps two fifths of the line: a value longer than the rest goes below it. -->
         <div class="flex flex-wrap items-start justify-between gap-x-3">
-          <div class="min-w-0 flex-1 basis-1/2 text-base font-semibold text-fg">
+          <div class="min-w-0 flex-1 basis-2/5 text-base font-semibold text-fg">
             <ng-container
               [ngTemplateOutlet]="cell()"
-              [ngTemplateOutletContext]="{ $implicit: view().title, row: view().row }"
+              [ngTemplateOutletContext]="{ $implicit: view().title, row: view().row, card: true }"
             />
           </div>
           @for (c of view().end; track c.column.key) {
@@ -41,21 +41,34 @@ import type { DataListRowView } from './data-list-column';
               <span class="sr-only">{{ c.column.header }}: </span>
               <ng-container
                 [ngTemplateOutlet]="cell()"
-                [ngTemplateOutletContext]="{ $implicit: c, row: view().row }"
+                [ngTemplateOutletContext]="{ $implicit: c, row: view().row, card: true }"
               />
             </div>
           }
         </div>
+        @for (c of view().below; track c.column.key) {
+          <div data-card-below class="mt-0.5 text-sm text-fg-body [overflow-wrap:anywhere]">
+            <ng-container
+              [ngTemplateOutlet]="cell()"
+              [ngTemplateOutletContext]="{ $implicit: c, row: view().row, card: true }"
+            />
+          </div>
+        }
         @if (view().line.length) {
+          <!-- The menu only takes the first line: this one uses the width under it. -->
           <div
             data-card-line
+            [class.-mr-8]="menu() && view().hasActions"
             class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg-muted"
           >
             @for (c of view().line; track c.column.key) {
               <span class="min-w-0 [overflow-wrap:anywhere]">
+                @if (c.column.cardLabel; as label) {
+                  {{ label }}
+                }
                 <ng-container
                   [ngTemplateOutlet]="cell()"
-                  [ngTemplateOutletContext]="{ $implicit: c, row: view().row }"
+                  [ngTemplateOutletContext]="{ $implicit: c, row: view().row, card: true }"
                 />
               </span>
             }
@@ -80,7 +93,7 @@ import type { DataListRowView } from './data-list-column';
         <div class="min-w-0 font-semibold text-fg">
           <ng-container
             [ngTemplateOutlet]="cell()"
-            [ngTemplateOutletContext]="{ $implicit: view().title, row: view().row }"
+            [ngTemplateOutletContext]="{ $implicit: view().title, row: view().row, card: true }"
           />
         </div>
         <ng-container [ngTemplateOutlet]="kebab" />
@@ -115,7 +128,7 @@ import type { DataListRowView } from './data-list-column';
               >
                 <ng-container
                   [ngTemplateOutlet]="cell()"
-                  [ngTemplateOutletContext]="{ $implicit: c, row: view().row }"
+                  [ngTemplateOutletContext]="{ $implicit: c, row: view().row, card: true }"
                 />
               </dd>
             </div>

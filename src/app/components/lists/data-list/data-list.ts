@@ -19,7 +19,9 @@ import { CHOICE_FILL } from '../../core/selection-marker/selection-marker';
 import { StatusChip, type StatusChipTone } from '../../core/status-chip/status-chip';
 import { DataListCard } from './data-list-card';
 import {
+  NO_VALUE,
   cellText,
+  type DataListCellContext,
   type DataListCellView,
   type DataListColumn,
   type DataListRowView,
@@ -36,11 +38,14 @@ export { pagerLabel } from './data-list-pager';
 /** Below this width the rows become stacked cards; from it up they are a table. */
 export type DataListBreakpoint = 'sm' | 'md' | 'lg';
 
-/** `<ng-template dataListCell="status" let-row>` — custom cell for one column key. */
+/**
+ * `<ng-template dataListCell="status" let-row let-card="card">` — custom cell for one column key.
+ * `card` is true in a phone row, for a cell that says less there than in the table.
+ */
 @Directive({ selector: 'ng-template[dataListCell]' })
 export class DataListCell {
   readonly key = input.required<string>({ alias: 'dataListCell' });
-  readonly template = inject<TemplateRef<{ $implicit: unknown }>>(TemplateRef);
+  readonly template = inject<TemplateRef<DataListCellContext>>(TemplateRef);
 }
 
 /**
@@ -113,6 +118,13 @@ const NEXT_EXPORT =
   'font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 ' +
   'focus-visible:ring-primary-400 disabled:opacity-50';
 
+/** Chips first; a value the row does not have is left out, for the line has no header to explain it. */
+function runningLine(cells: readonly DataListCellView[]): readonly DataListCellView[] {
+  const present = cells.filter((c) => c.custom !== null || c.text !== NO_VALUE);
+  const isChip = (c: DataListCellView): boolean => c.column.kind === 'status';
+  return [...present.filter(isChip), ...present.filter((c) => !isChip(c))];
+}
+
 /**
  * The platform list (owner decision D1, 18/11/2026). One list, two layouts from the SAME column
  * config: a table from `cardsBelow` up, stacked cards below it (default `sm` = 640px).
@@ -168,7 +180,7 @@ const NEXT_EXPORT =
       [class.relative]="fit()"
     >
       @if (loading()) {
-        <div dataListSkeleton [area]="area"></div>
+        <div dataListSkeleton [area]="area" [wide]="pictureShape() === 'wide'"></div>
       } @else if (state(); as kind) {
         <div
           [dataListState]="kind"
@@ -206,11 +218,11 @@ const NEXT_EXPORT =
                 @for (col of columns(); track col.key) {
                   <th
                     scope="col"
-                    class="pt-1 pb-0 text-xs font-medium text-fg-subtle next:pt-3"
+                    class="pt-1 pb-0 text-xs font-medium text-fg-subtle next:pt-3 next:first:pl-4"
                     [attr.data-optional]="col.optional ? '' : null"
                     [class.hidden]="dropped(col)"
-                    [class.px-4]="!dense()"
-                    [class.px-3]="dense()"
+                    [class.px-4]="!tight()"
+                    [class.px-3]="tight()"
                     [class.text-left]="!col.end"
                     [class.text-right]="col.end"
                   >
@@ -234,12 +246,12 @@ const NEXT_EXPORT =
                 >
                   @for (c of r.cells; track c.column.key) {
                     <td
-                      class="text-fg-body align-middle"
+                      class="text-fg-body align-middle next:first:pl-4"
                       [class]="cellClass()"
                       [class.hidden]="dropped(c.column)"
-                      [class.px-4]="!dense()"
+                      [class.px-4]="!tight()"
                       [class.py-3]="!dense()"
-                      [class.px-3]="dense()"
+                      [class.px-3]="tight()"
                       [class.py-2]="dense()"
                       [class.whitespace-nowrap]="dense()"
                       [class.text-right]="c.column.end"
@@ -326,9 +338,9 @@ const NEXT_EXPORT =
       </div>
     </ng-template>
 
-    <ng-template #cellTpl let-c let-row="row">
+    <ng-template #cellTpl let-c let-row="row" let-card="card">
       @if (c.custom) {
-        <ng-container [ngTemplateOutlet]="c.custom" [ngTemplateOutletContext]="{ $implicit: row }" />
+        <ng-container [ngTemplateOutlet]="c.custom" [ngTemplateOutletContext]="{ $implicit: row, card: !!card }" />
       } @else if (c.column.kind === 'status') {
         <app-status-chip size="sm" [tone]="tone(c.column, row)">{{ c.text }}</app-status-chip>
       } @else {
@@ -371,6 +383,8 @@ export class DataList<T = unknown> {
   readonly animateRows = input(false);
   /** File name for the CSV; `null` hides the Exportar button. */
   readonly exportFilename = input<string | null>(null);
+  /** New look: the picture's outline while the rows load, a circle or a photo of a vehicle. */
+  readonly pictureShape = input<'circle' | 'wide'>('circle');
   /** Rows become cards BELOW this breakpoint. Default `sm` (phones, < 640px). */
   readonly cardsBelow = input<DataListBreakpoint>('sm');
 
@@ -414,6 +428,8 @@ export class DataList<T = unknown> {
   private readonly leading = contentChild(DataListLeading);
 
   protected readonly next = inject(UiNext).on;
+  /** 12px at the sides of a cell: with 16 the table of Aluguéis loses a column at 1440. */
+  protected readonly tight = computed(() => this.dense() || this.next());
   protected readonly picture = computed(() => (this.next() ? this.leading()?.template : undefined));
   protected readonly area = AREA;
   protected readonly nextTable = NEXT_TABLE;
@@ -483,7 +499,7 @@ export class DataList<T = unknown> {
       }));
       const title = cells.find((c) => c.column === primary) ?? cells[0];
       const others = cells.filter((c) => c !== title);
-      const place = (c: DataListCellView): 'end' | 'line' | undefined => {
+      const place = (c: DataListCellView): DataListColumn<unknown>['card'] => {
         if (!this.next()) return undefined;
         const chip = c.column.kind === 'status' && c.column.tone !== undefined;
         return c.column.card ?? (chip ? 'line' : undefined);
@@ -495,7 +511,8 @@ export class DataList<T = unknown> {
         title,
         rest: others.filter((c) => place(c) === undefined),
         end: others.filter((c) => place(c) === 'end'),
-        line: others.filter((c) => place(c) === 'line'),
+        line: runningLine(others.filter((c) => place(c) === 'line')),
+        below: others.filter((c) => place(c) === 'below'),
         actionsLabel: typeof label === 'function' ? label(row) : label,
         hasActions: can ? can(row) : true,
       };

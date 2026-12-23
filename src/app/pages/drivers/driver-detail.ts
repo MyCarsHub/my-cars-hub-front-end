@@ -9,6 +9,7 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { BackLink } from '../../components/core/back-link/back-link';
+import { listReturn } from '../../components/lists/list-return';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
@@ -72,6 +73,7 @@ export class DriverDetail implements OnInit {
   private readonly session = inject(SessionService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  protected readonly list = listReturn('/motoristas');
 
   protected readonly driver = signal<DriverResponse | null>(null);
   protected readonly loading = signal(false);

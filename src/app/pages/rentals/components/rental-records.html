@@ -1,0 +1,364 @@
+@if (next()) {
+  <app-data-list
+    [columns]="columns"
+    [rows]="rentals()"
+    [rowId]="rowId"
+    [loading]="loading()"
+    [error]="error()"
+    [filtered]="filtered()"
+    noMatchText="Nenhum aluguel encontrado com esses filtros."
+    emptyText="Nenhum aluguel cadastrado."
+    ariaLabel="Aluguéis"
+    pictureShape="wide"
+    cardsBelow="lg"
+    [fit]="true"
+    [rowTarget]="true"
+    [actionsLabel]="actionsLabel"
+    [hasActions]="hasActions"
+    [page]="page()"
+    [totalPages]="totalPages()"
+    [total]="total()"
+    [itemNoun]="noun"
+    (rowActivate)="openDetail($event)"
+    (pageChange)="pageChange.emit($event)"
+    (retry)="retry.emit()"
+    (clearFilters)="clearFilters.emit()"
+  >
+    <ng-template dataListLeading let-row><app-vehicle-thumb [vehicle]="picture(asRental(row))" /></ng-template>
+
+    <ng-template dataListCell="vehicle" let-row let-card="card">
+      @let r = asRental(row);
+      <a
+        data-rental-open
+        [routerLink]="['/alugueis', r.id]"
+        [attr.aria-label]="'Ver detalhes do aluguel de ' + vehiclePlate(r)"
+        class="block rounded-lg font-semibold text-fg tabular-nums focus:outline-none
+               focus-visible:ring-2 focus-visible:ring-primary-400"
+        >{{ vehiclePlate(r) }}</a
+      >
+      <!-- No celular o modelo, a cobrança e a caução ficam na página do aluguel. -->
+      @if (!card) {
+        <span class="block max-w-36 truncate text-sm font-normal text-fg-muted" [title]="vehicleModel(r)">{{ vehicleModel(r) }}</span>
+      }
+    </ng-template>
+
+    <ng-template dataListCell="driver" let-row let-card="card">
+      @let name = driverName(asRental(row));
+      @if (card) {
+        {{ name }}
+      } @else {
+        <span class="block max-w-36 truncate" [title]="name">{{ name }}</span>
+      }
+    </ng-template>
+
+    <ng-template dataListCell="period" let-row>
+      <span class="whitespace-nowrap tabular-nums">{{ periodText(asRental(row)) }}</span>
+    </ng-template>
+
+    <ng-template dataListCell="billing" let-row>
+      @let r = asRental(row);
+      <span class="block whitespace-nowrap">{{ billingFrequencyLabel(r.billingFrequency) }}</span>
+      <span class="block whitespace-nowrap text-fg-muted">{{ r.automaticCharge ? 'Asaas' : 'Por fora' }}</span>
+    </ng-template>
+
+    <ng-template dataListCell="status" let-row>
+      @let r = asRental(row);
+      <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+        <app-status-chip size="sm" [colorClass]="statusInfo(r.status).chip">{{ statusInfo(r.status).label }}</app-status-chip>
+        @if (isAwaitingPayment(r)) {
+          <span class="text-fg-muted" title="Ativação automática após confirmação do pagamento Asaas">Aguardando pagamento</span>
+        }
+      </span>
+    </ng-template>
+
+    <ng-template dataListActions let-row>
+      @let r = asRental(row);
+      @if (canEdit(r)) {
+        <a role="menuitem" dataListMenuItem [routerLink]="['/alugueis', r.id, 'editar']">Editar</a>
+      }
+      @if (canActivate(r)) {
+        <button type="button" role="menuitem" dataListMenuItem (click)="act.emit({ action: 'activate', rental: r })">
+          Iniciar aluguel
+        </button>
+      }
+      @if (canCancel(r)) {
+        <button type="button" role="menuitem" dataListMenuItem (click)="act.emit({ action: 'cancel', rental: r })">
+          Cancelar
+        </button>
+      }
+      <button type="button" role="menuitem" dataListMenuItem="danger" (click)="act.emit({ action: 'delete', rental: r })">
+        Excluir
+      </button>
+    </ng-template>
+
+    @if (!readOnly()) {
+      <a dataListEmptyAction appButton="neutral" routerLink="/alugueis/novo">Cadastrar primeiro aluguel</a>
+    }
+  </app-data-list>
+} @else {
+  <!-- Cards (mobile / tablet) -->
+  <div class="space-y-3 lg:hidden">
+    @for (r of rentals(); track r.id) {
+      <article
+        class="rounded-xl border border-edge bg-surface p-4 space-y-3 relative"
+      >
+        <div
+          class="flex items-start justify-between gap-2 cursor-pointer"
+          (click)="openDetail(r)"
+          (keydown.enter)="openDetail(r)"
+          (keydown.space)="$event.preventDefault(); openDetail(r)"
+          tabindex="0"
+          [attr.aria-label]="'Ver detalhes do aluguel'"
+        >
+          <div class="min-w-0 flex-1">
+            <p class="text-sm font-semibold text-fg tabular-nums tracking-wider">
+              {{ vehiclePlate(r) }}
+            </p>
+            <p class="text-xs text-fg-subtle mt-0.5 truncate">
+              {{ vehicleModel(r) }}
+            </p>
+            <p class="text-xs text-fg-muted mt-1 truncate">
+              <span class="text-fg-faint">Motorista:</span> {{ driverName(r) }}
+            </p>
+          </div>
+          <div class="flex flex-col items-end gap-1 shrink-0">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold" [class]="statusInfo(r.status).chip"> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->
+              {{ statusInfo(r.status).label }}
+            </span>
+            <!-- Integração Asaas: cobrança gerada/baixada automaticamente. -->
+            @if (r.automaticCharge) {
+              <span role="img" title="Cobrança automática via Asaas" aria-label="Cobrança automática via Asaas" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-sunken next:bg-chip-neutral text-fg-soft"> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->
+                <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"
+                  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+                </svg>
+                Asaas
+              </span>
+            }
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs text-fg-muted cursor-pointer"
+          (click)="openDetail(r)"
+          tabindex="-1">
+          <div>
+            <span class="text-fg-faint uppercase tracking-wide text-[10px]">Período</span> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->
+            <p class="tabular-nums">{{ formatDate(r.startDate) }} → {{ formatDate(r.endDate) }}</p>
+            <p class="text-fg-faint text-[10px]"> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->
+              {{ daysBetween(r.startDate, r.endDate) }} dia(s)
+            </p>
+          </div>
+          <div>
+            <span class="text-fg-faint uppercase tracking-wide text-[10px]">Total</span> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->
+            <p class="font-semibold text-fg tabular-nums">{{ formatCurrency(r.totalAmount) }}</p>
+            @if (r.billingFrequency) {
+              <p class="text-fg-subtle text-[10px]"> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->
+                {{ billingFrequencyLabel(r.billingFrequency) }}
+              </p>
+            }
+            @if (r.caucaoAmount > 0) {
+              <p class="text-fg-faint text-[10px]">Caução {{ formatCurrency(r.caucaoAmount) }}</p> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->
+            }
+          </div>
+        </div>
+
+        <!-- Actions row (mobile 3-dot menu) -->
+        @if (canEdit(r) || canDelete(r) || canCancel(r) || canActivate(r) || isAwaitingPayment(r)) {
+          <div class="flex justify-end items-center gap-2 pt-2 border-t border-edge-soft">
+            @if (isAwaitingPayment(r)) {
+              <span
+                role="status"
+                title="Ativação automática após confirmação do pagamento Asaas"
+                aria-label="Aguardando pagamento — ativação automática após confirmação Asaas"
+                class="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px]
+                       rounded-full text-xs font-semibold bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200
+                       border border-amber-200 dark:border-amber-500/30">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14"
+                  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"/>
+                  <polyline points="12 6 12 12 16 14"/>
+                </svg>
+                Aguardando pagamento
+              </span>
+            }
+            @if (canEdit(r) || canDelete(r) || canCancel(r) || canActivate(r)) {
+              <app-actions-menu label="Ações do aluguel">
+                @if (canEdit(r)) {
+                  <a
+                    role="menuitem"
+                    [routerLink]="['/alugueis', r.id, 'editar']"
+                    class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">
+                    Editar
+                  </a>
+                }
+                @if (canActivate(r)) {
+                  <button
+                    type="button"
+                    role="menuitem"
+                    (click)="actFromCard('activate', r, $event)"
+                    class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">
+                    Iniciar aluguel
+                  </button>
+                }
+                @if (canCancel(r)) {
+                  <button
+                    type="button"
+                    role="menuitem"
+                    (click)="actFromCard('cancel', r, $event)"
+                    class="w-full flex items-center gap-2 px-3 py-3 text-sm text-amber-800 dark:text-amber-200 hover:bg-amber-50 dark:hover:bg-amber-500/10 min-h-[44px] text-left">
+                    Cancelar
+                  </button>
+                }
+                @if (canDelete(r)) {
+                  <button
+                    type="button"
+                    role="menuitem"
+                    (click)="actFromCard('delete', r, $event)"
+                    class="w-full flex items-center gap-2 px-3 py-3 text-sm text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 min-h-[44px] text-left border-t border-edge-soft">
+                    Excluir
+                  </button>
+                }
+              </app-actions-menu>
+            }
+          </div>
+        }
+      </article>
+    }
+  </div>
+
+  <!-- Table (desktop) -->
+  <div class="hidden lg:block overflow-x-auto">
+    <table class="min-w-full text-sm">
+      <thead>
+        <tr class="text-left text-xs text-fg-subtle uppercase border-b border-edge-soft">
+          <th class="py-2 pr-4 font-medium">Veículo</th>
+          <th class="py-2 pr-4 font-medium">Motorista</th>
+          <th class="py-2 pr-4 font-medium">Período</th>
+          <th class="py-2 pr-4 font-medium">Dias</th>
+          <th class="py-2 pr-4 font-medium">Cobrança</th>
+          <th class="py-2 pr-4 font-medium">Total</th>
+          <th class="py-2 pr-4 font-medium">Caução</th>
+          <th class="py-2 pr-4 font-medium">Status</th>
+          <th class="py-2 pr-4 font-medium text-right">Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of rentals(); track r.id) {
+          <tr class="border-b border-edge-faint hover:bg-surface-muted/60">
+            <td class="py-3 pr-4 cursor-pointer" (click)="openDetail(r)">
+              <p class="font-semibold text-fg tabular-nums tracking-wider">
+                {{ vehiclePlate(r) }}
+              </p>
+              <p class="text-xs text-fg-subtle">{{ vehicleModel(r) }}</p>
+            </td>
+            <td class="py-3 pr-4 text-fg-soft cursor-pointer" (click)="openDetail(r)">
+              {{ driverName(r) }}
+            </td>
+            <td class="py-3 pr-4 tabular-nums cursor-pointer" (click)="openDetail(r)">
+              {{ formatDate(r.startDate) }} → {{ formatDate(r.endDate) }}
+            </td>
+            <td class="py-3 pr-4 tabular-nums cursor-pointer" (click)="openDetail(r)">
+              {{ daysBetween(r.startDate, r.endDate) }}
+            </td>
+            <td class="py-3 pr-4 cursor-pointer" (click)="openDetail(r)">
+              <div class="flex flex-wrap items-center gap-1">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-surface-sunken next:bg-chip-neutral text-fg-soft">
+                  {{ billingFrequencyLabel(r.billingFrequency) }}
+                </span>
+                <!-- Integração Asaas: cobrança gerada/baixada automaticamente. -->
+                @if (r.automaticCharge) {
+                  <span
+                    role="img"
+                    title="Cobrança automática via Asaas"
+                    aria-label="Cobrança automática via Asaas"
+                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs
+                           font-medium bg-surface-sunken next:bg-chip-neutral text-fg-soft">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11"
+                      viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+                    </svg>
+                    Asaas
+                  </span>
+                }
+              </div>
+            </td>
+            <td class="py-3 pr-4 font-semibold text-fg tabular-nums cursor-pointer" (click)="openDetail(r)">
+              {{ formatCurrency(r.totalAmount) }}
+            </td>
+            <td class="py-3 pr-4 tabular-nums text-fg-soft cursor-pointer" (click)="openDetail(r)">
+              @if (r.caucaoAmount > 0) {
+                {{ formatCurrency(r.caucaoAmount) }}
+              } @else {
+                <span class="text-fg-faint">—</span>
+              }
+            </td>
+            <td class="py-3 pr-4 cursor-pointer" (click)="openDetail(r)">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                [class]="statusInfo(r.status).chip">
+                {{ statusInfo(r.status).label }}
+              </span>
+            </td>
+            <td class="py-3 pr-4 text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1">
+                @if (isAwaitingPayment(r)) {
+                  <span role="status" title="Ativação automática após confirmação do pagamento Asaas" aria-label="Aguardando pagamento — ativação automática após confirmação Asaas" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-500/30 whitespace-nowrap"> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"
+                      viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                      aria-hidden="true">
+                      <circle cx="12" cy="12" r="10"/>
+                      <polyline points="12 6 12 12 16 14"/>
+                    </svg>
+                    Aguardando pagamento
+                  </span>
+                }
+                @if (canEdit(r) || canDelete(r) || canCancel(r) || canActivate(r)) {
+                  <app-actions-menu label="Ações do aluguel" [menuWidth]="208">
+                    @if (canEdit(r)) {
+                      <a
+                        role="menuitem"
+                        [routerLink]="['/alugueis', r.id, 'editar']"
+                        class="flex items-center w-full px-3 py-2 min-h-[44px] text-xs text-fg-soft hover:bg-surface-muted text-left">
+                        Editar
+                      </a>
+                    }
+                    @if (canActivate(r)) {
+                      <button
+                        type="button"
+                        role="menuitem"
+                        (click)="actFromCard('activate', r, $event)"
+                        class="w-full px-3 py-2 min-h-[44px] text-xs text-fg-soft hover:bg-surface-muted text-left">
+                        Iniciar aluguel
+                      </button>
+                    }
+                    @if (canCancel(r)) {
+                      <button
+                        type="button"
+                        role="menuitem"
+                        (click)="actFromCard('cancel', r, $event)"
+                        class="w-full px-3 py-2 min-h-[44px] text-xs text-amber-800 dark:text-amber-200 hover:bg-amber-50 dark:hover:bg-amber-500/10 text-left">
+                        Cancelar
+                      </button>
+                    }
+                    @if (canDelete(r)) {
+                      <button
+                        type="button"
+                        role="menuitem"
+                        (click)="actFromCard('delete', r, $event)"
+                        class="w-full px-3 py-2 min-h-[44px] text-xs text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 text-left border-t border-edge-soft">
+                        Excluir
+                      </button>
+                    }
+                  </app-actions-menu>
+                }
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

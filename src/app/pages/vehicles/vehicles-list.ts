@@ -1,12 +1,14 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnInit,
   computed,
   inject,
   signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -17,7 +19,20 @@ import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { ApiErrorService } from '../../services/api-error.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { NotificationService } from '../../services/notification.service';
-import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
+import { UiNext } from '../../services/ui-next.service';
+import { ListCreate } from '../../components/lists/list-create/list-create';
+import { ListKpiCards } from '../../components/lists/list-kpis/list-kpis';
+import { tabsWithCounts } from '../../components/lists/list-tabs';
+import {
+  ListFilterSelect,
+  ListSummary,
+  ListToolbar,
+} from '../../components/lists/list-toolbar/list-toolbar';
+import { ListLoad } from '../../components/lists/list-load';
+import { ListTotals } from '../../components/lists/list-totals';
+import { VehicleRecords } from './components/vehicle-records';
+import { VehiclesPending } from './components/vehicles-pending';
+import { FLEET_TABS, type FleetTotal, fleetKpis, fleetTotalSources } from './vehicle-list-kpis';
 import {
   VEHICLE_SORT_OPTIONS,
   VEHICLE_TYPE_OPTIONS,
@@ -28,11 +43,9 @@ import {
 } from '../../types/vehicle.types';
 import {
   VEHICLE_STATUS_FILTER_OPTIONS,
-  licensingBadge,
   vehicleStatusMeta,
 } from '../../utils/status-maps';
 import { formatPlate, formatVehicleLabel } from '../../utils/display-format';
-import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 
 const TYPE_OPTIONS: Array<{ value: VehicleType | ''; label: string }> = [
   { value: '', label: 'Todos' },
@@ -43,21 +56,27 @@ const TYPE_OPTIONS: Array<{ value: VehicleType | ''; label: string }> = [
   selector: 'app-vehicles-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    VehicleLabelPipe,
     FormsModule,
     NgTemplateOutlet,
     RouterLink,
     DefaultPageLayout,
     PageCard,
     ConfirmDialog,
-    ActionsMenu,
+    VehicleRecords,
+    VehiclesPending,
+    ListCreate,
+    ListKpiCards,
+    ListFilterSelect,
+    ListSummary,
+    ListToolbar,
     AlertBanner,
   ],
   templateUrl: './vehicles-list.html',
 })
 export class VehiclesList implements OnInit {
   private readonly vehiclesService = inject(VehiclesService);
-  private readonly router = inject(Router);
+  protected readonly ui = inject(UiNext);
+  private readonly life = inject(DestroyRef);
   private readonly notify = inject(NotificationService);
   private readonly apiErrors = inject(ApiErrorService);
 
@@ -102,10 +121,29 @@ export class VehiclesList implements OnInit {
     return !this.soldFilter() && count !== null && count > 0;
   });
 
-  protected readonly detranBannerLead = computed(() => {
-    const n = this.missingDetranCount() ?? 0;
-    return n === 1 ? '1 carro sem RENAVAM ou UF:' : `${n} carros sem RENAVAM ou UF:`;
-  });
+  /** Visual novo: os números da frota (cartões e abas). Só carrega com a chave ligada. */
+  protected readonly totals = new ListTotals<FleetTotal>();
+  protected readonly kpis = computed(() => fleetKpis((key) => this.totals.of(key)));
+  protected readonly noun = ['veículo', 'veículos'] as const;
+
+  private readonly otherFilters = computed(
+    () =>
+      this.search().trim() !== '' ||
+      this.typeFilter() !== '' ||
+      this.soldFilter() ||
+      this.onlyMissingDetran(),
+  );
+  protected readonly filtered = computed(() => this.otherFilters() || this.statusFilter() !== '');
+  /** Só o modo Vendidos ligado: lista vazia quer dizer que nada foi vendido, não que nada casou. */
+  protected readonly onlySold = computed(
+    () => this.soldFilter() && !this.search().trim() && !this.typeFilter(),
+  );
+  /** Vendido não tem status operacional: as abas saem, como hoje o select fica desativado. */
+  protected readonly tabs = computed(() =>
+    this.soldFilter()
+      ? null
+      : tabsWithCounts(FLEET_TABS, (key) => this.totals.of(key), !this.otherFilters()),
+  );
   protected readonly pageSize = signal(20);
 
   /**
@@ -153,18 +191,6 @@ export class VehiclesList implements OnInit {
   /** Quantos cards o skeleton desenha enquanto a primeira página não chega. */
   protected readonly skeletonSlots = [0, 1, 2, 3];
 
-  /**
-   * URLs de miniatura que falharam ao carregar (assinatura vencida, objeto
-   * sumido). O card cai no placeholder em vez de mostrar um quadro quebrado.
-   *
-   * A chave é a URL, NUNCA o veículo. A falha é da assinatura, e não do carro: a
-   * lista fica retida no serviço, então voltar à tela pinta URLs já vencidas
-   * enquanto a recarga não responde. Com a chave no id, o erro dessa URL velha
-   * apagava também a URL nova que vinha a caminho, e uma foto gravada sumia até
-   * a carga seguinte. A URL nova nunca está neste conjunto.
-   */
-  private readonly brokenPhotos = signal<ReadonlySet<string>>(new Set());
-
   protected readonly deletingVehicle = signal<VehicleListItem | null>(null);
   protected readonly deleting = signal(false);
   protected readonly transitioningId = signal<string | null>(null);
@@ -194,9 +220,64 @@ export class VehiclesList implements OnInit {
     );
   });
 
+  protected readonly loads = signal(0);
+  private readonly list = new ListLoad({
+    page: this.page,
+    // Voltar do detalhe encontra os mesmos filtros e a mesma página.
+    readFilters: (url) => {
+      const values = <T extends string>(options: readonly { value: T }[]): T[] =>
+        options.map((o) => o.value);
+      this.search.set(url.text('busca'));
+      this.typeFilter.set(url.oneOf('tipo', values(this.typeOptions), ''));
+      this.soldFilter.set(url.flag('vendidos'));
+      if (!this.soldFilter()) {
+        this.statusFilter.set(url.oneOf('status', values(this.statusOptions), ''));
+        this.onlyMissingDetran.set(url.flag('pendentes'));
+      }
+      this.sort.set(url.oneOf('ordem', values(this.sortOptions), 'plate_asc'));
+    },
+    filters: () => {
+      const sort = this.sort() ?? '';
+      return {
+        busca: this.search().trim(),
+        tipo: this.typeFilter(),
+        status: this.statusFilter(),
+        vendidos: this.soldFilter(),
+        pendentes: this.onlyMissingDetran(),
+        ordem: sort === 'plate_asc' ? '' : sort,
+      };
+    },
+    loadTotals: () => this.loadTotals(),
+    request: (page) => {
+      this.actionError.set(null);
+      return this.vehiclesService.list({
+        q: this.search().trim() || undefined,
+        type: this.typeFilter() || undefined,
+        status: this.statusFilter() || undefined,
+        // Ausente na operação; `true` só quando o operador pede os vendidos.
+        sold: this.soldFilter() || undefined,
+        missingDetranData: this.onlyMissingDetran() || undefined,
+        sort: this.sort(),
+        page,
+        size: this.pageSize(),
+        // Só ESTA tela pede a miniatura; pickers que reusam o endpoint não pagam
+        // as assinaturas de foto.
+        includePhoto: true,
+      });
+    },
+    answered: () => this.loads.update((n) => n + 1),
+    // `VehiclesService` já expõe a mensagem em `error()` (banner inline);
+    // aqui só reivindicamos o erro pra o safety net do interceptor não toastar.
+    failed: (err) => this.apiErrors.claim(err as HttpErrorResponse),
+  });
+
   ngOnInit(): void {
-    this.reload(0);
+    this.list.start();
     this.loadMissingDetranCount();
+  }
+
+  private loadTotals(): void {
+    if (this.ui.on()) this.totals.load(fleetTotalSources(this.vehiclesService));
   }
 
   /** "Ver só esses" ↔ "Mostrar todos". */
@@ -207,7 +288,7 @@ export class VehiclesList implements OnInit {
 
   /** Falha é silenciosa: sem a contagem o aviso só não aparece, a lista segue. */
   private loadMissingDetranCount(): void {
-    this.vehiclesService.countMissingDetranData().subscribe({
+    this.vehiclesService.countMissingDetranData().pipe(takeUntilDestroyed(this.life)).subscribe({
       next: (count) => {
         this.missingDetranCount.set(count);
         // Recorte ligado e nada mais faltando: volta à lista inteira em vez de uma vazia.
@@ -269,106 +350,19 @@ export class VehiclesList implements OnInit {
 
   /** «Tentar novamente» do erro de carga: a MESMA página, com os MESMOS filtros. */
   protected retry(): void {
-    this.reload(this.page());
+    this.list.retry();
   }
 
-  protected photoFor(vehicle: VehicleListItem): string | null {
-    const url = vehicle.photoUrl ?? null;
-    return url && !this.brokenPhotos().has(url) ? url : null;
-  }
-
-  protected onPhotoError(url: string): void {
-    this.brokenPhotos.update((current) => new Set(current).add(url));
-  }
-
-  private reload(page: number): void {
-    this.actionError.set(null);
-    this.vehiclesService
-      .list({
-        q: this.search().trim() || undefined,
-        type: this.typeFilter() || undefined,
-        status: this.statusFilter() || undefined,
-        // Ausente na operação; `true` só quando o operador pede os vendidos.
-        sold: this.soldFilter() || undefined,
-        missingDetranData: this.onlyMissingDetran() || undefined,
-        sort: this.sort(),
-        page,
-        size: this.pageSize(),
-        // Só ESTA tela pede a miniatura; pickers que reusam o endpoint não pagam
-        // as assinaturas de foto.
-        includePhoto: true,
-      })
-      .subscribe({
-        // Só agora: zerar antes da resposta devolveria à tela, por um instante,
-        // as URLs vencidas que já tinham falhado.
-        next: () => this.brokenPhotos.set(new Set()),
-        // `VehiclesService` já expõe a mensagem em `error()` (banner inline);
-        // aqui só reivindicamos o erro pra o safety net do interceptor não toastar.
-        error: (err: HttpErrorResponse) => this.apiErrors.claim(err),
-      });
+  protected reload(page: number): void {
+    this.list.reload(page);
   }
 
   protected statusLabel(status: VehicleStatus): string {
     return vehicleStatusMeta(status).label;
   }
 
-  protected statusChip(status: VehicleStatus): string {
-    return vehicleStatusMeta(status).chip;
-  }
-
-  protected typeLabel(type: VehicleType): string {
-    return VEHICLE_TYPE_OPTIONS.find((o) => o.value === type)?.label ?? type;
-  }
-
-  protected typeChip(type: VehicleType): string {
-    return type === 'CAR'
-      ? 'bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300'
-      : 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200';
-  }
-
   protected formatPlate(plate: string): string {
     return formatPlate(plate);
-  }
-
-  protected formatDate(iso: string | null): string {
-    if (!iso) return '—';
-    return new Date(iso + 'T00:00:00').toLocaleDateString('pt-BR');
-  }
-
-  protected licensingDaysLeft(iso: string | null): number | null {
-    if (!iso) return null;
-    const expiry = new Date(iso + 'T00:00:00').getTime();
-    const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    return Math.round((expiry - startOfToday) / 86400000);
-  }
-
-  /**
-   * Chip "Falta dado para consultar". Vendido nunca acende: o back já devolve `false`
-   * (rodada 2 do back) e a guarda aqui mantém isso na janela de deploy.
-   */
-  protected showDetranChip(v: VehicleListItem): boolean {
-    return v.missingDetranData === true && !v.sold;
-  }
-
-  protected showIpvaOverdue(v: VehicleListItem): boolean {
-    if (v.ipvaStatus === 'PAID') return false;
-    return v.ipvaStatus === 'OVERDUE' || v.ipvaExpired === true;
-  }
-
-  protected licensingBadge(iso: string | null): { label: string; chip: string } | null {
-    if (!iso) return null;
-    const badge = licensingBadge(iso);
-    // list only surfaces alertful states (overdue / near-due). "Em dia" is
-    // covered by the plain date column, no chip needed.
-    if (badge.label === 'Vencido' || badge.label.startsWith('Vence em')) {
-      return badge;
-    }
-    return null;
-  }
-
-  protected openDetail(vehicle: VehicleListItem): void {
-    this.router.navigate(['/veiculos', vehicle.id]);
   }
 
   protected askDelete(vehicle: VehicleListItem, event?: Event): void {
@@ -392,6 +386,7 @@ export class VehiclesList implements OnInit {
         this.deletingVehicle.set(null);
         this.notify.success(`Veículo «${this.formatPlate(vehicle.plate)}» removido.`);
         this.reload(this.page());
+        this.loadTotals();
         this.loadMissingDetranCount();
       },
       error: (err: HttpErrorResponse) => {
@@ -402,45 +397,6 @@ export class VehiclesList implements OnInit {
         );
       },
     });
-  }
-
-  /**
-   * Delete is disabled when the vehicle is currently RENTED — backend also
-   * blocks it (409), but the tooltip surfaces the reason without a round-trip.
-   */
-  protected deleteDisabledReason(vehicle: VehicleListItem): string | null {
-    if (vehicle.status === 'RENTED') {
-      return 'Veículo está alugado. Finalize o aluguel para remover.';
-    }
-    return null;
-  }
-
-  protected canGoMaintenance(vehicle: VehicleListItem): boolean {
-    return (
-      vehicle.status === 'AVAILABLE' ||
-      vehicle.status === 'INACTIVE' ||
-      vehicle.status === 'SINISTRO'
-    );
-  }
-
-  /**
-   * Sair do Sinistro tem nome próprio e vem primeiro no ⋮ (prancha SinLista, 09/12): é a
-   * pergunta que o operador vem responder. O destino é o mesmo de "Marcar disponível".
-   */
-  protected canRelease(vehicle: VehicleListItem): boolean {
-    return vehicle.status === 'SINISTRO';
-  }
-
-  protected canGoAvailable(vehicle: VehicleListItem): boolean {
-    return vehicle.status === 'MAINTENANCE' || vehicle.status === 'INACTIVE';
-  }
-
-  protected canGoInactive(vehicle: VehicleListItem): boolean {
-    return (
-      vehicle.status === 'AVAILABLE' ||
-      vehicle.status === 'MAINTENANCE' ||
-      vehicle.status === 'SINISTRO'
-    );
   }
 
   protected transitionStatus(
@@ -455,6 +411,7 @@ export class VehiclesList implements OnInit {
     this.vehiclesService.updateStatus(vehicle.id, target).subscribe({
       next: (v) => {
         this.transitioningId.set(null);
+        this.loadTotals();
         this.notify.success(
           `Status do veículo «${this.formatPlate(vehicle.plate)}» atualizado para ${this.statusLabel(v.status)}.`,
         );

@@ -55,7 +55,8 @@ const GROUP_SCROLL =
  */
 const NEXT_WRAP = 'relative flex flex-wrap gap-2';
 const NEXT_SCROLL = `relative flex gap-1 p-1 -m-1 scroll-px-10 ${CHOICE_SCROLL} lg:overflow-visible lg:flex-wrap`;
-const NEXT_COUNT = 'text-xs tabular-nums';
+/** Do tamanho do rótulo e a um espaço dele: o respiro entre ícone e texto da opção não vale aqui. */
+const NEXT_COUNT = 'tabular-nums -ml-0.5';
 
 /**
  * Grupo de chips de filtro mutuamente exclusivo.

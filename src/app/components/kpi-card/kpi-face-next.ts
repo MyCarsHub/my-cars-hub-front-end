@@ -119,12 +119,12 @@ const REGULAR = {
   card: 'rounded-card p-[clamp(1rem,11%,var(--spacing-card))]',
   tall: ' min-h-40 lg:min-h-46',
   label:
-    'grid grid-cols-[minmax(0,1fr)_auto] content-start gap-x-1.5 min-h-10 text-sm/5 @min-[8rem]:text-base/5',
+    'grid grid-cols-[minmax(0,1fr)_auto] content-start gap-x-1.5 min-h-10 lg:min-h-11 text-sm/5 @min-[8rem]:text-base/5',
   icon:
     'empty:hidden @max-[6rem]:hidden col-start-2 row-start-1 row-span-2 -mt-1 -mr-1 grid size-9' +
     ' @min-[8rem]:size-11 place-items-center rounded-full [&_svg]:size-5 ',
   tag: 'col-start-1 justify-self-start rounded-full px-2 text-xs/4.5 font-semibold ',
-  value: 'text-figure font-semibold tabular-nums',
+  value: 'mt-1 text-figure font-semibold tabular-nums',
   words: 'text-figure-sm font-semibold break-words min-h-10 lg:min-h-11.5',
   skeleton: 'my-1.5 h-7 w-3/4 rounded-lg animate-pulse lg:h-8.5 ',
   caption: 'text-sm/4.5',

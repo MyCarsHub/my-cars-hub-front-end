@@ -1,0 +1,289 @@
+@if (next()) {
+  <app-data-list
+    [columns]="columns"
+    [rows]="vehicles()"
+    [rowId]="rowId"
+    [loading]="loading()"
+    [error]="error()"
+    [filtered]="filtered()"
+    noMatchText="Nenhum veículo encontrado com esses filtros."
+    [emptyText]="sold() ? 'Nenhum veículo vendido ainda.' : 'Você ainda não cadastrou nenhum veículo.'"
+    ariaLabel="Veículos"
+    pictureShape="wide"
+    cardsBelow="lg"
+    [fit]="true"
+    [rowTarget]="true"
+    [actionsLabel]="actionsLabel"
+    [page]="page()"
+    [totalPages]="totalPages()"
+    [total]="total()"
+    [itemNoun]="noun"
+    (rowActivate)="open($event)"
+    (pageChange)="pageChange.emit($event)"
+    (retry)="retry.emit()"
+    (clearFilters)="clearFilters.emit()"
+  >
+    <ng-template dataListLeading let-row><app-vehicle-thumb [vehicle]="$any(row)" /></ng-template>
+
+    <ng-template dataListCell="plate" let-row let-card="card">
+      @let vehicle = asVehicle(row);
+      <a
+        data-vehicle-open
+        [routerLink]="['/veiculos', vehicle.id]"
+        [attr.aria-label]="'Ver detalhes do veículo ' + formatPlate(vehicle.plate)"
+        class="block rounded-lg font-semibold text-fg tabular-nums focus:outline-none
+               focus-visible:ring-2 focus-visible:ring-primary-400"
+        >{{ formatPlate(vehicle.plate) }}</a
+      >
+      <span class="block text-sm font-normal text-fg-muted">{{ vehicle.brand | vehicleLabel: vehicle.model }}@if (card && vehicle.yearModel) {, {{ vehicle.yearModel }}}</span>
+    </ng-template>
+
+    <ng-template dataListCell="licensing" let-row>
+      @let vehicle = asVehicle(row);
+      <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
+        {{ formatDate(vehicle.licensingExpiration) }}
+        @if (licensingBadge(vehicle.licensingExpiration); as badge) {
+          <app-status-chip size="sm" [colorClass]="badge.chip">{{ badge.label }}</app-status-chip>
+        }
+      </span>
+    </ng-template>
+
+    <ng-template dataListCell="status" let-row let-card="card">
+      @let vehicle = asVehicle(row);
+      <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+        @if (vehicle.sold) {
+          <app-status-chip size="sm">Vendido</app-status-chip>
+        } @else {
+          <app-status-chip size="sm" [colorClass]="statusChip(vehicle.status)">{{ statusLabel(vehicle.status) }}</app-status-chip>
+        }
+        @if (note(vehicle, card); as said) {
+          <span data-vehicle-note [class]="said.urgent ? 'text-fg' : 'text-fg-muted'">{{ said.text }}</span>
+        }
+      </span>
+    </ng-template>
+
+    <ng-template dataListActions let-row>
+      @let vehicle = asVehicle(row);
+      <a role="menuitem" dataListMenuItem [routerLink]="['/veiculos', vehicle.id, 'editar']">Editar</a>
+      @for (move of statusMoves(vehicle); track move.label) {
+        <button
+          type="button"
+          role="menuitem"
+          [dataListMenuItem]="move.tone"
+          [disabled]="busyId() === vehicle.id"
+          (click)="statusChange.emit({ vehicle, target: move.target })"
+        >
+          {{ move.label }}
+        </button>
+      }
+      <button
+        type="button"
+        role="menuitem"
+        dataListMenuItem="danger"
+        [disabled]="deleteDisabledReason(vehicle) !== null"
+        [attr.title]="deleteDisabledReason(vehicle)"
+        (click)="removed.emit(vehicle)"
+      >
+        Remover
+      </button>
+    </ng-template>
+
+    @if (!sold()) {
+      <a dataListEmptyAction appButton="neutral" routerLink="/veiculos/novo">Cadastrar primeiro veículo</a>
+    }
+  </app-data-list>
+} @else {
+  <div data-vehicles-cards class="grid grid-cols-1 @min-[820px]:grid-cols-2 gap-3">
+    @for (vehicle of vehicles(); track vehicle.id) {
+      <article
+        data-vehicle-card
+        class="rounded-2xl border border-edge bg-surface p-3 flex gap-3 min-w-0"
+      >
+        <!--
+          A miniatura: foto do veículo, senão a frente da última vistoria aprovada
+          (o backend decide e assina), senão o placeholder com o carro e a placa.
+          A foto é OPCIONAL — sem ela o card continua inteiro.
+        -->
+        <div
+          data-vehicle-thumb
+          [attr.data-photo-source]="photoFor(vehicle) ? vehicle.photoSource : null"
+          class="relative shrink-0 self-start aspect-square size-[104px] @min-[592px]:size-[148px]
+                 rounded-xl overflow-hidden bg-surface-sunken flex flex-col items-center justify-center
+                 gap-1.5 text-fg-subtle"
+        >
+          @if (photoFor(vehicle); as url) {
+            <img
+              data-vehicle-photo
+              [src]="url"
+              alt=""
+              loading="lazy"
+              (error)="onPhotoError(url)"
+              class="absolute inset-0 w-full h-full object-cover"
+            />
+          } @else {
+            <svg
+              data-vehicle-photo-placeholder
+              xmlns="http://www.w3.org/2000/svg"
+              width="40"
+              height="40"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M5 16H4a1 1 0 0 1-1-1v-2.5a2 2 0 0 1 1.3-1.9L7 9.5l1.7-2.6A2 2 0 0 1 10.4 6H14a2 2 0 0 1 1.7 1l1.6 2.6 2.3.8A2 2 0 0 1 21 12.3V15a1 1 0 0 1-1 1h-1" />
+              <path d="M9 16h6" />
+              <path d="M8.5 10h7" />
+              <circle cx="7" cy="16" r="2" />
+              <circle cx="17" cy="16" r="2" />
+            </svg>
+            <span data-vehicle-placeholder-plate aria-hidden="true" class="font-mono text-[11px] @min-[592px]:text-xs font-semibold tracking-wider rounded border border-edge-strong bg-surface px-1.5 py-0.5 text-fg-soft"> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->
+              {{ formatPlate(vehicle.plate) }}
+            </span>
+          }
+        </div>
+
+        <div class="flex-1 min-w-0 flex flex-col gap-1.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3
+              data-vehicle-plate
+              class="font-mono text-base font-semibold tracking-wide text-fg"
+            >
+              {{ formatPlate(vehicle.plate) }}
+            </h3>
+            <span
+              data-vehicle-status-chip
+              class="inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium"
+              [class]="statusChip(vehicle.status)"
+            >
+              {{ statusLabel(vehicle.status) }}
+            </span>
+            @if (vehicle.sold) {
+              <!-- Mesmos tokens do chip Vendido do detalhe (vehicle-detail.html). -->
+              <span
+                data-sold-chip
+                class="inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium
+                       bg-neutral-800 dark:bg-neutral-700 text-white"
+              >
+                Vendido
+              </span>
+            }
+          </div>
+
+          <p data-vehicle-model class="text-sm text-fg-muted truncate">
+            {{ vehicle.brand | vehicleLabel: vehicle.model }}
+          </p>
+
+          <p data-vehicle-meta class="text-[13px] text-fg-subtle tabular-nums"> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->
+            {{ typeLabel(vehicle.type) }} · {{ vehicle.yearModel }}
+          </p>
+          <p data-vehicle-licensing class="text-[13px] text-fg-subtle tabular-nums"> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->
+            Licenciamento {{ formatDate(vehicle.licensingExpiration) }}
+          </p>
+
+          @if (licensingBadge(vehicle.licensingExpiration) || showIpvaOverdue(vehicle) || showDetranChip(vehicle)) {
+            <div class="flex flex-wrap items-center gap-1.5">
+              @if (licensingBadge(vehicle.licensingExpiration); as badge) {
+                <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium"
+                  [class]="badge.chip">
+                  {{ badge.label }}
+                </span>
+              }
+              @if (showIpvaOverdue(vehicle)) {
+                <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-red-100 dark:bg-red-500/15 text-red-800 dark:text-red-200"> <!-- gate-ok: fe-banned-palette moved as is, today's look stays the same with the key off -->
+                  IPVA vencido
+                </span>
+              }
+              @if (showDetranChip(vehicle)) {
+                <!-- Detran passo 1: laranja da marca, só no chip. -->
+                <span
+                  data-detran-missing-chip
+                  class="inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold
+                         bg-primary-50 dark:bg-primary-500/15 text-primary-700 dark:text-primary-300"
+                >
+                  Falta dado para consultar
+                </span>
+              }
+            </div>
+          }
+
+          <div class="flex-1 min-h-2"></div>
+
+          <div class="flex items-center gap-2">
+            <a
+              data-vehicle-open
+              [routerLink]="['/veiculos', vehicle.id]"
+              [attr.aria-label]="'Ver detalhes do veículo ' + vehicle.plate"
+              class="flex-1 min-w-0 min-h-11 inline-flex items-center justify-center rounded-full border
+                     border-edge bg-surface px-4 text-sm font-medium text-fg
+                     hover:border-primary-500 hover:bg-surface-muted transition-colors
+                     focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+            >
+              Ver detalhes
+            </a>
+            <app-actions-menu label="Ações do veículo" [menuWidth]="208">
+              <a
+                role="menuitem"
+                [routerLink]="['/veiculos', vehicle.id, 'editar']"
+                class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">
+                Editar
+              </a>
+              @if (canRelease(vehicle)) {
+                <button
+                  type="button"
+                  role="menuitem"
+                  [disabled]="busyId() === vehicle.id"
+                  (click)="moveFromCard(vehicle, 'AVAILABLE', $event)"
+                  class="w-full flex items-center gap-2 px-3 py-3 text-sm text-emerald-800 dark:text-emerald-200 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 min-h-[44px] disabled:opacity-50 text-left">
+                  Liberar para aluguel
+                </button>
+              }
+              @if (canGoMaintenance(vehicle)) {
+                <button
+                  type="button"
+                  role="menuitem"
+                  [disabled]="busyId() === vehicle.id"
+                  (click)="moveFromCard(vehicle, 'MAINTENANCE', $event)"
+                  class="w-full flex items-center gap-2 px-3 py-3 text-sm text-amber-800 dark:text-amber-200 hover:bg-amber-50 dark:hover:bg-amber-500/10 min-h-[44px] disabled:opacity-50 text-left">
+                  Marcar em manutenção
+                </button>
+              }
+              @if (canGoAvailable(vehicle)) {
+                <button
+                  type="button"
+                  role="menuitem"
+                  [disabled]="busyId() === vehicle.id"
+                  (click)="moveFromCard(vehicle, 'AVAILABLE', $event)"
+                  class="w-full flex items-center gap-2 px-3 py-3 text-sm text-emerald-800 dark:text-emerald-200 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 min-h-[44px] disabled:opacity-50 text-left">
+                  Marcar disponível
+                </button>
+              }
+              @if (canGoInactive(vehicle)) {
+                <button
+                  type="button"
+                  role="menuitem"
+                  [disabled]="busyId() === vehicle.id"
+                  (click)="moveFromCard(vehicle, 'INACTIVE', $event)"
+                  class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] disabled:opacity-50 text-left">
+                  Marcar inativo
+                </button>
+              }
+              <button
+                type="button"
+                role="menuitem"
+                [disabled]="deleteDisabledReason(vehicle) !== null"
+                [attr.title]="deleteDisabledReason(vehicle)"
+                (click)="removeFromCard(vehicle, $event)"
+                class="w-full flex items-center gap-2 px-3 py-3 text-sm text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 min-h-[44px] disabled:opacity-40 disabled:cursor-not-allowed text-left border-t border-edge-soft">
+                Remover
+              </button>
+            </app-actions-menu>
+          </div>
+        </div>
+      </article>
+    }
+  </div>
+}

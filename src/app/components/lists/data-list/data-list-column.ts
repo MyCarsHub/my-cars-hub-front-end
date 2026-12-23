@@ -33,16 +33,26 @@ export interface DataListColumn<T> {
   /**
    * New look, where this column goes in the phone row: `end` = beside the title (the amount),
    * `line` = in the running line under the title, without its header (a situation chip with a tone
-   * goes there by itself). Omitted = header and value.
+   * goes there by itself), `below` = a line of its own right under the title (the driver of a
+   * rental), `none` = only in the table and the CSV: the value must be on the record's own page.
+   * Omitted = header and value.
    */
-  readonly card?: 'end' | 'line';
+  readonly card?: 'end' | 'line' | 'below' | 'none';
+  /** Words before the value in the running line ("Caução R$ 500,00"), which has no headers. */
+  readonly cardLabel?: string;
+}
+
+/** What a `[dataListCell]` template receives: the row, and `card` = drawn in a phone row. */
+export interface DataListCellContext {
+  readonly $implicit: unknown;
+  readonly card: boolean;
 }
 
 /** One value of one row, ready to draw. */
 export interface DataListCellView {
   readonly column: DataListColumn<unknown>;
   readonly text: string;
-  readonly custom: TemplateRef<{ $implicit: unknown }> | null;
+  readonly custom: TemplateRef<DataListCellContext> | null;
 }
 
 /** A row, ready to draw in the table and in the card. */
@@ -51,19 +61,23 @@ export interface DataListRowView {
   readonly id: string | number;
   readonly cells: readonly DataListCellView[];
   readonly title: DataListCellView;
-  /** Labelled pairs of the card: every other column (in the new look, without `end` and `line`). */
+  /** Labelled pairs of the card: every other column (in the new look, without the placed ones). */
   readonly rest: readonly DataListCellView[];
   readonly end: readonly DataListCellView[];
   readonly line: readonly DataListCellView[];
+  readonly below: readonly DataListCellView[];
   /** The kebab's accessible name for this row. */
   readonly actionsLabel: string;
   /** `false` = this row draws no kebab (the table keeps the empty cell so columns stay aligned). */
   readonly hasActions: boolean;
 }
 
+/** What a cell without a value shows. */
+export const NO_VALUE = '—';
+
 export function cellText(column: DataListColumn<unknown>, row: unknown): string {
   const raw = column.value(row);
-  if (raw === null || raw === undefined || raw === '') return '—';
+  if (raw === null || raw === undefined || raw === '') return NO_VALUE;
   if (column.kind === 'money-cents') return formatKpiNumber('brl-cents', Number(raw));
   if (column.kind === 'integer') return formatKpiNumber('integer', Number(raw));
   return String(raw);

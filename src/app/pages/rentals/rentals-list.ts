@@ -1,11 +1,14 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  Injector,
   OnInit,
   computed,
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -22,25 +25,39 @@ import { VehiclesService } from '../../services/vehicles.service';
 import { DriverService } from '../../services/driver.service';
 import {
   RENTAL_STATUS_OPTIONS,
-  RentalBillingFrequency,
   RentalListItemDto,
   RentalStatus,
-  billingFrequencyLabel,
-  rentalStatusInfo,
 } from '../../types/rental.types';
 import { VehicleListItem } from '../../types/vehicle.types';
 import { DriverListItem } from '../../types/driver.types';
-import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
+import { DashboardService } from '../../services/dashboard.service';
+import { UiNext } from '../../services/ui-next.service';
+import { ListCreate } from '../../components/lists/list-create/list-create';
+import { ListKpiCards } from '../../components/lists/list-kpis/list-kpis';
+import { tabsWithCounts } from '../../components/lists/list-tabs';
+import { ListPeriod, ListSummary, ListToolbar } from '../../components/lists/list-toolbar/list-toolbar';
+import { ListLoad } from '../../components/lists/list-load';
+import { ListTotals } from '../../components/lists/list-totals';
+import { type RentalAction, RentalRecords } from './components/rental-records';
+import {
+  RENTAL_TABS,
+  type RentalPeriodKey,
+  type RentalTab,
+  type RentalTotal,
+  periodKeyOf,
+  periodOptions,
+  periodRange,
+  rentalKpis,
+  rentalTotalSources,
+} from './rental-list-kpis';
 import {
   FilterChipGroup,
   FilterChipOption,
 } from '../../components/filter-chip-group/filter-chip-group';
 import { FilterButton, FilterSheet } from '../../components/core/filter-sheet/filter-sheet';
-import { formatPlate, formatVehicleLabel, formatPersonName } from '../../utils/display-format';
+import { formatPlate } from '../../utils/display-format';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
-
-type PendingAction = 'activate' | 'cancel' | 'delete';
 
 /**
  * Chips de status. Mesma fonte do `<select>` do painel de filtros — só
@@ -59,7 +76,12 @@ const STATUS_CHIPS: readonly FilterChipOption<RentalStatus | ''>[] = RENTAL_STAT
     DefaultPageLayout,
     PageCard,
     ConfirmDialog,
-    ActionsMenu,
+    RentalRecords,
+    ListCreate,
+    ListKpiCards,
+    ListPeriod,
+    ListSummary,
+    ListToolbar,
     AlertBanner,
     FilterChipGroup,
     FilterButton,
@@ -76,6 +98,9 @@ export class RentalsList implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly session = inject(SessionService);
+  protected readonly ui = inject(UiNext);
+  private readonly life = inject(DestroyRef);
+  private readonly injector = inject(Injector);
 
   /**
    * O MOTORISTA enxerga os proprios alugueis e nada da frota: `/v1/vehicles` e
@@ -154,8 +179,26 @@ export class RentalsList implements OnInit {
     return n;
   });
 
+  /** Visual novo: os números da empresa (cartões e abas). Só carrega com a chave ligada. */
+  protected readonly totals = new ListTotals<RentalTotal>();
+  protected readonly kpis = computed(() => rentalKpis((key) => this.totals.of(key)));
+  protected readonly noun = ['aluguel', 'aluguéis'] as const;
+  protected readonly tab = computed<RentalTab>(() =>
+    this.overdueFilter() ? 'OVERDUE' : this.statusFilter(),
+  );
+  protected readonly tabs = computed(() =>
+    tabsWithCounts(RENTAL_TABS, (key) => this.totals.of(key), this.activeFilterCount() === 0),
+  );
+  protected readonly periodKey = computed(() => periodKeyOf(this.fromFilter(), this.toFilter()));
+  protected readonly periods = computed(() => periodOptions(this.fromFilter(), this.toFilter()));
+  /** O período tem o próprio controle ao lado do botão; aqui contam os da folha. */
+  protected readonly sheetFilterCount = computed(
+    () => (this.vehicleFilter() ? 1 : 0) + (this.driverFilter() ? 1 : 0),
+  );
+  protected readonly filtered = computed(() => this.activeFilterCount() > 0 || this.tab() !== '');
+
   // Confirm dialog + pending action state.
-  protected readonly pendingAction = signal<PendingAction | null>(null);
+  protected readonly pendingAction = signal<RentalAction | null>(null);
   protected readonly pendingRental = signal<RentalListItemDto | null>(null);
   protected readonly actionBusy = signal(false);
   /**
@@ -246,18 +289,58 @@ export class RentalsList implements OnInit {
     }
   });
 
+  private readonly list = new ListLoad({
+    page: this.page,
+    readFilters: () => this.readAddress(),
+    filters: () => ({
+      status: this.statusFilter(),
+      vehicleId: this.vehicleFilter(),
+      driverId: this.driverFilter(),
+      from: this.fromFilter(),
+      to: this.toFilter(),
+      emAtraso: this.overdueFilter(),
+    }),
+    loadTotals: () => this.loadTotals(),
+    request: (page) =>
+      this.rentalService.list({
+        status: this.statusFilter() || undefined,
+        vehicleId: this.vehicleFilter() || undefined,
+        driverId: this.driverFilter() || undefined,
+        from: this.fromFilter() || undefined,
+        to: this.toFilter() || undefined,
+        overdueCharges: this.overdueFilter() || undefined,
+        page,
+        size: this.pageSize(),
+      }),
+  });
+
   ngOnInit(): void {
     if (!this.isDriver) {
-      this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).subscribe({
-        next: (res) => this.vehicles.set(res.content ?? []),
-        error: () => this.vehicles.set([]),
-      });
-      this.driverService.list({ size: 500, sort: 'name_asc' }).subscribe({
-        next: (res) => this.drivers.set(res.content ?? []),
-        error: () => this.drivers.set([]),
-      });
+      // Só para os seletores e os nomes: fora do estado das listas de Veículos e de Motoristas.
+      this.vehiclesService
+        .list({ size: 500, sort: 'plate_asc' }, { apart: true })
+        .pipe(takeUntilDestroyed(this.life))
+        .subscribe({
+          next: (res) => this.vehicles.set(res.content ?? []),
+          error: () => this.vehicles.set([]),
+        });
+      this.driverService
+        .list({ size: 500, sort: 'name_asc' }, { apart: true })
+        .pipe(takeUntilDestroyed(this.life))
+        .subscribe({
+          next: (res) => this.drivers.set(res.content ?? []),
+          error: () => this.drivers.set([]),
+        });
     }
-    // Hydrate filters from URL so shared links restore state.
+    this.life.onDestroy(() => {
+      if (this.debounceTimer) clearTimeout(this.debounceTimer);
+    });
+    this.readAddress();
+    this.list.start();
+  }
+
+  /** Hydrate filters from URL so shared links restore state. */
+  private readAddress(): void {
     const qp = this.route.snapshot.queryParamMap;
     const status = (qp.get('status') as RentalStatus | null) ?? '';
     this.statusFilter.set(status);
@@ -266,8 +349,40 @@ export class RentalsList implements OnInit {
     this.fromFilter.set(qp.get('from') ?? '');
     this.toFilter.set(qp.get('to') ?? '');
     this.overdueFilter.set(qp.get('emAtraso') === 'true');
+    // Nas abas o atraso e o status são uma escolha só.
+    if (this.ui.on() && this.overdueFilter()) this.statusFilter.set('');
     this.syncDraftFromActive();
+  }
+
+  /** O motorista não alcança o resumo da empresa (403): para ele, nem cartões nem contagens. */
+  private loadTotals(): void {
+    if (!this.ui.on() || this.isDriver) return;
+    this.totals.load(rentalTotalSources(this.injector.get(DashboardService)));
+  }
+
+  protected onTab(tab: RentalTab): void {
+    this.overdueFilter.set(tab === 'OVERDUE');
+    this.setStatus(tab === 'OVERDUE' ? '' : tab);
+  }
+
+  /** Devolve a opção que o campo deve mostrar: "Escolher datas" abre a folha e não muda nada. */
+  protected onPeriod(value: string): RentalPeriodKey {
+    if (value === 'custom') {
+      this.openFilters();
+      return this.periodKey();
+    }
+    const range = periodRange(value as RentalPeriodKey);
+    this.fromFilter.set(range.from);
+    this.toFilter.set(range.to);
     this.reload(0);
+    return this.periodKey();
+  }
+
+  protected resetFilters(): void {
+    this.clearFilters();
+    this.draftStatus.set('');
+    this.overdueFilter.set(false);
+    this.applyFilters();
   }
 
   protected clearOverdueFilter(): void {
@@ -295,7 +410,8 @@ export class RentalsList implements OnInit {
 
   protected clearFilters(): void {
     // Clears draft state — user still has to press Apply to commit.
-    this.draftStatus.set('');
+    // No visual novo o status é a aba, fora da folha: limpar a folha não mexe nela.
+    if (!this.ui.on()) this.draftStatus.set('');
     this.draftVehicle.set('');
     this.draftDriver.set('');
     this.draftFrom.set('');
@@ -340,6 +456,7 @@ export class RentalsList implements OnInit {
   }
 
   private syncUrl(): void {
+    if (this.ui.on()) return; // `ListLoad` grava filtros e página juntos.
     const queryParams = {
       status: this.statusFilter() || null,
       vehicleId: this.vehicleFilter() || null,
@@ -364,115 +481,22 @@ export class RentalsList implements OnInit {
     if (this.page() + 1 < this.totalPages()) this.reload(this.page() + 1);
   }
 
-  private reload(page: number): void {
-    this.rentalService
-      .list({
-        status: this.statusFilter() || undefined,
-        vehicleId: this.vehicleFilter() || undefined,
-        driverId: this.driverFilter() || undefined,
-        from: this.fromFilter() || undefined,
-        to: this.toFilter() || undefined,
-        overdueCharges: this.overdueFilter() || undefined,
-        page,
-        size: this.pageSize(),
-      })
-      .subscribe({ error: () => {} });
+  protected retry(): void {
+    this.list.retry();
   }
 
-  protected statusInfo(status: RentalStatus): { label: string; chip: string } {
-    return rentalStatusInfo(status);
-  }
-
-  protected billingFrequencyLabel(f: RentalBillingFrequency | undefined | null): string {
-    return f ? billingFrequencyLabel(f) : '—';
-  }
-
-  /** A linha manda; o cadastro carregado e o plano B para uma resposta sem os campos. */
-  protected vehiclePlate(r: RentalListItemDto): string {
-    if (r.vehiclePlate) return this.formatPlate(r.vehiclePlate);
-    const v = this.vehiclesById().get(r.vehicleId);
-    if (!v) return '—';
-    return this.formatPlate(v.plate);
-  }
-
-  protected vehicleModel(r: RentalListItemDto): string {
-    const fromRow = formatVehicleLabel(r.vehicleBrand, r.vehicleModel);
-    if (fromRow) return fromRow;
-    const v = this.vehiclesById().get(r.vehicleId);
-    return v ? formatVehicleLabel(v.brand, v.model) : '';
-  }
-
-  protected driverName(r: RentalListItemDto): string {
-    if (r.driverName) return formatPersonName(r.driverName);
-    return formatPersonName(this.driversById().get(r.driverId)?.name) || '—';
+  protected reload(page: number): void {
+    this.list.reload(page);
   }
 
   protected formatPlate(plate: string): string {
     return formatPlate(plate);
   }
 
-  protected formatDate(iso: string | null): string {
-    if (!iso) return '—';
-    return new Date(iso.length === 10 ? iso + 'T00:00:00' : iso).toLocaleDateString('pt-BR');
-  }
-
-  protected formatCurrency(cents: number | null | undefined): string {
-    if (cents == null) return '—';
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-    }).format(cents / 100);
-  }
-
-  protected daysBetween(startIso: string, endIso: string): number {
-    if (!startIso || !endIso) return 0;
-    const s = new Date(startIso + 'T00:00:00').getTime();
-    const e = new Date(endIso + 'T00:00:00').getTime();
-    // Fim EXCLUSIVO, igual ao backend e à prévia do form (ver rental-form.ts).
-    // Piso de 1 diária para `start == end`, alinhado a `RentalPeriodPlanner
-    // .billableDays()`.
-    const diff = Math.round((e - s) / 86_400_000);
-    return diff > 0 ? diff : 1;
-  }
-
-  protected openDetail(r: RentalListItemDto): void {
-    this.router.navigate(['/alugueis', r.id]);
-  }
-
   // ---------------------------------------------------------------- actions
 
-  protected canEdit(r: RentalListItemDto): boolean {
-    return !this.isDriver && (r.status === 'RESERVED' || r.status === 'ACTIVE');
-  }
-
-  protected canDelete(_r: RentalListItemDto): boolean {
-    // Backend agora libera delete em qualquer status (RentalService.delete()).
-    // O motorista nao gerencia aluguel: o servidor nega, entao o menu nem oferece.
-    return !this.isDriver;
-  }
-
-  protected canCancel(r: RentalListItemDto): boolean {
-    return !this.isDriver && r.status === 'RESERVED';
-  }
-
-  /**
-   * Manual activation only for rentals created without automatic Asaas charge.
-   * Aligns with backend `RentalService.activate` guard (isAutomaticCharge ⇒ 409).
-   */
-  protected canActivate(r: RentalListItemDto): boolean {
-    return !this.isDriver && r.status === 'RESERVED' && r.automaticCharge === false;
-  }
-
-  /**
-   * True when the rental is waiting for Asaas payment confirmation to be
-   * activated by webhook (no manual "Iniciar" button should be shown).
-   */
-  protected isAwaitingPayment(r: RentalListItemDto): boolean {
-    return r.status === 'RESERVED' && r.automaticCharge === true;
-  }
-
-  protected askAction(action: PendingAction, r: RentalListItemDto, ev: Event): void {
-    ev.stopPropagation();
+  protected askAction(action: RentalAction, r: RentalListItemDto, ev?: Event): void {
+    ev?.stopPropagation();
     this.removeOverdueCharges.set(false);
     this.pendingAction.set(action);
     this.pendingRental.set(r);
@@ -506,6 +530,7 @@ export class RentalsList implements OnInit {
       this.pendingRental.set(null);
       this.notifications.push('success', successMsg);
       this.reload(this.page());
+      this.loadTotals();
     };
     const onError = (err: HttpErrorResponse, fallback: string): void => {
       this.actionBusy.set(false);

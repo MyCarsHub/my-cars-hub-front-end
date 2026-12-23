@@ -1,0 +1,77 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+
+import { SummaryGrid } from '../../core/summary-grid/summary-grid';
+import { KpiCard, type KpiCardTone, type KpiParts } from '../../kpi-card/kpi-card';
+import { KpiGlyph, type KpiGlyphName } from '../../kpi-card/kpi-glyph';
+
+export interface ListKpi {
+  readonly key: string;
+  readonly label: string;
+  readonly glyph: KpiGlyphName;
+  /** From an API answer, never computed here. `null` = the source failed: a dash. */
+  readonly value: number | null;
+  /** `integer` by default. */
+  readonly format?: 'integer' | 'brl-cents';
+  readonly detail?: string | null;
+  /** x of y, drawn as blocks or a ring; both must be numbers already on the page. */
+  readonly parts?: KpiParts | null;
+  /** Colour of the number on the last (dark) card. */
+  readonly tone?: KpiCardTone;
+}
+
+export type ListKpis = readonly [ListKpi, ListKpi, ListKpi, ListKpi];
+
+/** The colour belongs to the PLACE, not to the number: every list of the app reads the same. */
+const PAINT = ['primary', 'light', 'blue', 'white'] as const;
+
+/**
+ * The four cards at the top of a list, in the recipe's order of colours: orange, white, blue and
+ * dark; two per line on the phone. Goes in the toolbar's summary slot:
+ *
+ * ```html
+ * <app-list-toolbar …>
+ *   <app-list-kpis listSummary ariaLabel="Resumo da frota" [cards]="kpis()" [loading]="…" />
+ * </app-list-toolbar>
+ * ```
+ */
+@Component({
+  selector: 'app-list-kpis',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [KpiCard, KpiGlyph, SummaryGrid],
+  host: { class: 'block' },
+  template: `
+    <section
+      app-summary-grid
+      [attr.aria-label]="ariaLabel()"
+      [attr.aria-busy]="loading() ? 'true' : null"
+    >
+      @for (card of cards(); track card.key; let i = $index) {
+        <div
+          app-kpi-card
+          [attr.data-kpi]="card.key"
+          [variant]="paint[i]"
+          [label]="card.label"
+          [value]="card.value"
+          [numberFormat]="card.format ?? 'integer'"
+          [detail]="card.detail ?? null"
+          [parts]="card.parts ?? null"
+          [tone]="card.tone ?? 'default'"
+          [loading]="loading()"
+          [anchored]="true"
+          [valueTop]="true"
+          [stagger]="i"
+          placeholder="dash"
+        >
+          <app-kpi-glyph kpiIcon [name]="card.glyph" />
+        </div>
+      }
+    </section>
+  `,
+})
+export class ListKpiCards {
+  readonly cards = input.required<ListKpis>();
+  readonly ariaLabel = input('Resumo');
+  readonly loading = input(false);
+
+  protected readonly paint = PAINT;
+}

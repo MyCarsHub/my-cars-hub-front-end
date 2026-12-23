@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, finalize, map, tap, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -16,9 +16,29 @@ import {
   ThirdPartyContactPayload,
   UpdateDriverRequest,
 } from '../types/driver.types';
+import { OWNED_HTTP_ERRORS } from './http-errors.context';
 import { TenantResetRegistry } from './tenant-reset.registry';
 
 const BASE = `${environment.apiUrl}/drivers`;
+
+function listParams(filters: DriverFilters): HttpParams {
+  let params = new HttpParams();
+  if (filters.name?.trim()) params = params.set('name', filters.name.trim());
+  if (filters.status) params = params.set('status', filters.status);
+  if (filters.licenseCategory) params = params.set('licenseCategory', filters.licenseCategory);
+  if (filters.licenseExpiryBefore) params = params.set('licenseExpiryBefore', filters.licenseExpiryBefore);
+  if (filters.sort) params = params.set('sort', filters.sort);
+  if (filters.page !== undefined) params = params.set('page', String(filters.page));
+  if (filters.size !== undefined) params = params.set('size', String(filters.size));
+  if (filters.availableForRental) params = params.set('availableForRental', 'true');
+  if (filters.includeCurrentRentalId)
+    params = params.set('includeCurrentRentalId', filters.includeCurrentRentalId);
+  // Par indivisível: o backend responde 400 se receber só uma das pontas.
+  // Quem chama é responsável por mandar as duas ou nenhuma.
+  if (filters.periodStart) params = params.set('periodStart', filters.periodStart);
+  if (filters.periodEnd) params = params.set('periodEnd', filters.periodEnd);
+  return params;
+}
 
 @Injectable({ providedIn: 'root' })
 export class DriverService {
@@ -58,27 +78,20 @@ export class DriverService {
     this._error.set(null);
   }
 
-  list(filters: DriverFilters = {}): Observable<PagedResponse<DriverListItem>> {
+  /**
+   * `apart`: para um seletor de outra tela. Não passa pelo estado da lista (`items`, `page`,
+   * `total`, `error`), que uma resposta atrasada trocaria debaixo de quem está na lista.
+   */
+  list(
+    filters: DriverFilters = {},
+    options: { apart?: boolean } = {},
+  ): Observable<PagedResponse<DriverListItem>> {
+    const answer = this.http.get<PagedResponse<DriverListItem>>(BASE, { params: listParams(filters) });
+    if (options.apart) return answer;
+
     this._loading.set(true);
     this._error.set(null);
-
-    let params = new HttpParams();
-    if (filters.name?.trim()) params = params.set('name', filters.name.trim());
-    if (filters.status) params = params.set('status', filters.status);
-    if (filters.licenseCategory) params = params.set('licenseCategory', filters.licenseCategory);
-    if (filters.licenseExpiryBefore) params = params.set('licenseExpiryBefore', filters.licenseExpiryBefore);
-    if (filters.sort) params = params.set('sort', filters.sort);
-    if (filters.page !== undefined) params = params.set('page', String(filters.page));
-    if (filters.size !== undefined) params = params.set('size', String(filters.size));
-    if (filters.availableForRental) params = params.set('availableForRental', 'true');
-    if (filters.includeCurrentRentalId)
-      params = params.set('includeCurrentRentalId', filters.includeCurrentRentalId);
-    // Par indivisível: o backend responde 400 se receber só uma das pontas.
-    // Quem chama é responsável por mandar as duas ou nenhuma.
-    if (filters.periodStart) params = params.set('periodStart', filters.periodStart);
-    if (filters.periodEnd) params = params.set('periodEnd', filters.periodEnd);
-
-    return this.http.get<PagedResponse<DriverListItem>>(BASE, { params }).pipe(
+    return answer.pipe(
       tap((res) => {
         this._items.set(res.content ?? []);
         this._page.set(res.page ?? 0);
@@ -91,6 +104,19 @@ export class DriverService {
       }),
       finalize(() => this._loading.set(false)),
     );
+  }
+
+  /**
+   * Quantos motoristas o recorte tem: o `total` de uma página de um item, sem passar pelo estado da
+   * lista na tela. `OWNED_HTTP_ERRORS`: se falhar, quem chama mostra um traço, não um aviso.
+   */
+  count(filters: DriverFilters = {}): Observable<number> {
+    return this.http
+      .get<PagedResponse<DriverListItem>>(BASE, {
+        params: listParams({ ...filters, page: 0, size: 1 }),
+        context: new HttpContext().set(OWNED_HTTP_ERRORS, true),
+      })
+      .pipe(map((res) => res.total ?? 0));
   }
 
   getOne(id: string): Observable<DriverResponse> {

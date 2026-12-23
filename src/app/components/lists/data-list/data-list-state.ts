@@ -96,7 +96,7 @@ export class DataListState {
     @for (n of rows; track n) {
       @if (next()) {
         <div class="flex items-center gap-3.5 animate-pulse motion-reduce:animate-none">
-          <div class="size-12 shrink-0 rounded-full bg-placeholder-fill"></div>
+          <div class="shrink-0 bg-placeholder-fill" [class]="wide() ? 'h-14 w-19 rounded-inner' : 'size-12 rounded-full'"></div>
           <div class="grow space-y-2">
             <div class="h-4 w-2/5 rounded-full bg-placeholder-fill"></div>
             <div class="h-4 w-3/5 rounded-full bg-placeholder-fill"></div>
@@ -111,6 +111,8 @@ export class DataListState {
 export class DataListSkeleton {
   /** Today's list area, which the loading rows sit on. */
   readonly area = input.required<string>();
+  /** The rows have the photo of a vehicle, not a circle. */
+  readonly wide = input(false);
 
   protected readonly next = inject(UiNext).on;
   protected readonly rows = [0, 1, 2, 3];

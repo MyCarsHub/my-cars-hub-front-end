@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -17,15 +17,20 @@ export class DashboardService {
      * Load the aggregate dashboard summary for the current tenant.
      *
      * Both `from` and `to` are optional and expected as ISO `yyyy-MM-dd`.
-     * When omitted, the backend defaults to `[today-30d, today]`.
+     * When omitted, the backend defaults to `[today-30d, today]`. `context`: a page that only
+     * reads a few numbers here owns the failure (`OWNED_HTTP_ERRORS`) and shows a dash.
      */
-    loadOverview(from?: string, to?: string): Observable<DashboardSummaryDto> {
+    loadOverview(
+        from?: string,
+        to?: string,
+        context?: HttpContext,
+    ): Observable<DashboardSummaryDto> {
         let params = new HttpParams();
         if (from) params = params.set('from', from);
         if (to) params = params.set('to', to);
         return this.http.get<DashboardSummaryDto>(
             `${environment.apiUrl}/dashboard/summary`,
-            { params },
+            context ? { params, context } : { params },
         );
     }
 
