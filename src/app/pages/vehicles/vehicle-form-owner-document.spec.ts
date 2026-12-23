@@ -71,6 +71,7 @@ describe.each(LOOKS)('VehicleForm: documento deste carro ($look)', ({ next }) =>
         flushOwners();
       },
       refresh: () => fixture.detectChanges(),
+      summary: () => el.querySelector('[data-form-summary] dl')?.textContent ?? '',
     };
   }
 
@@ -134,5 +135,14 @@ describe.each(LOOKS)('VehicleForm: documento deste carro ($look)', ({ next }) =>
     expect(form.block()?.querySelector('[role="alert"]')?.textContent).toContain(message);
     form.choose('CPF');
     expect(form.block()?.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it.runIf(next)('o Resumo diz o nome de quem foi escolhido', () => {
+    const form = open({ ownerDocumentType: 'CPF' });
+    form.refresh();
+    expect(form.summary()).toContain('Olívia Exemplo');
+    form.owner('other');
+    form.refresh();
+    expect(form.summary()).toContain('Pedro Exemplo');
   });
 });

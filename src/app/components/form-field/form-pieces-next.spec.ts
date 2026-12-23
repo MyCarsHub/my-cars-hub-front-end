@@ -1,5 +1,5 @@
 import { Component } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -141,6 +141,19 @@ describe('peças de formulário no visual novo', () => {
     expect(wide.textContent).toContain('A data não pode ser depois de 22/12/2026.');
   });
 
+  it('um fundo só: a data e a lista com busca aceitam o dos campos vizinhos', () => {
+    const search = renderNext(SearchSelect, { label: 'Motorista', options: [] });
+    const css = componentCss(q(search.nativeElement as HTMLElement, '.ss-f'));
+    expect(css).toContain('--field-fill');
+    TestBed.resetTestingModule();
+    const date = renderNext(DateField, { label: 'Data' }).nativeElement as HTMLElement;
+    expect(componentCss(q(date, '.cf-f'))).toContain('--field-fill');
+    TestBed.resetTestingModule();
+    stubMedia('64rem');
+    const typed = renderNext(DateField, { label: 'Data' }).nativeElement as HTMLElement;
+    expect(q(typed, 'input').className).toContain('--field-fill');
+  });
+
   it('período: De e Até abrem o calendário e só emitem com os dois', () => {
     const f = renderNext(DateRangePicker, { initialPreset: 'custom' });
     const root = f.nativeElement as HTMLElement;
@@ -171,6 +184,14 @@ describe('anexos no visual novo', () => {
     files,
     sent,
   });
+  /** Abre os 3 pontos do arquivo e devolve a ação pelo nome. */
+  const menuItem = (f: ComponentFixture<unknown>, name: string): HTMLButtonElement => {
+    q<HTMLButtonElement>(f.nativeElement as HTMLElement, '[aria-haspopup="menu"]').click();
+    f.detectChanges();
+    return Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')).find(
+      (item) => item.textContent!.trim() === name,
+    )!;
+  };
   const notes = (root: HTMLElement) =>
     Array.from(root.querySelectorAll('[data-testid="attachment-note"]')).map((n) => n.textContent);
 
@@ -203,6 +224,58 @@ describe('anexos no visual novo', () => {
     expect(q(root, '[data-doc-slot="CRLV"] button').getAttribute('aria-label')).toMatch(
       /^Substituir CRLV/,
     );
+  });
+
+  it('cadastro: com o arquivo em mãos, "Abrir" mostra os bytes dele antes de enviar', () => {
+    const open = vi.fn();
+    const blob = new Blob(['x'], { type: 'application/pdf' });
+    const f = renderNext(
+      PendingDocumentsBlock,
+      { description: 'Documentos.', slots: [slot('CRLV', [{ ...file, blob } as typeof file])] },
+      [{ provide: DocumentPreviewService, useValue: { open } }],
+    );
+    menuItem(f, 'Abrir').click();
+    expect(open).toHaveBeenCalledWith(
+      expect.objectContaining({ source: blob, fileName: 'cnh.pdf' }),
+    );
+  });
+
+  it('detalhe: o menu do arquivo abre o visualizador e só remove depois de confirmar', () => {
+    const doc = {
+      id: 'd1',
+      kind: 'CNH',
+      kindLabel: 'CNH',
+      fileName: 'cnh.pdf',
+      sizeBytes: 2048,
+      createdDate: '2026-03-02T12:00:00',
+    };
+    const open = vi.fn();
+    const remove = vi.fn(() => of(undefined));
+    const f = renderNext(
+      DocumentsCard,
+      {
+        description: 'Documentos.',
+        slotDefs: [{ kind: 'CNH', label: 'CNH', hint: 'Apoio.', required: true }],
+        ops: { list: () => of([doc]), upload: vi.fn(), remove, signedUrl: vi.fn() },
+      },
+      [
+        { provide: DocumentPreviewService, useValue: { open } },
+        { provide: NotificationService, useValue: { success: vi.fn(), info: vi.fn() } },
+        { provide: ApiErrorService, useValue: { claim: vi.fn(), messageFor: () => 'erro' } },
+      ],
+    );
+    f.detectChanges();
+    menuItem(f, 'Abrir').click();
+    f.detectChanges();
+    expect(open).toHaveBeenCalledWith(expect.objectContaining({ fileName: 'cnh.pdf' }));
+    menuItem(f, 'Remover').click();
+    f.detectChanges();
+    expect(remove).not.toHaveBeenCalled();
+    const confirm = q(f.nativeElement as HTMLElement, 'app-confirm-dialog');
+    Array.from(confirm.querySelectorAll('button'))
+      .find((b) => /^(Remover|Excluir)/.test(b.textContent!.trim()))!
+      .click();
+    expect(remove).toHaveBeenCalledOnce();
   });
 
   it.each(['card', 'rows'] as const)(
