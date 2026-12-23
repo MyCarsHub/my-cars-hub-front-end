@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  booleanAttribute,
   computed,
   inject,
   input,
@@ -41,7 +42,7 @@ type LoadState =
   imports: [RouterLink, ListGroup, ListRow, ListChevron, StatusChip],
   host: { class: 'block' },
   template: `
-    <app-list-group [heading]="heading()">
+    <app-list-group [heading]="heading()" [headInside]="headInside()">
       @if (total() > shown()) {
         <span groupNote data-fines-count class="pb-2 px-1.5 text-[13px] text-fg-muted tabular-nums">
           As {{ shown() }} mais recentes de {{ total() }}
@@ -86,6 +87,8 @@ export class LinkedFinesCard {
   readonly driverId = input<string | null>(null);
   /** Placa do carro do aluguel; sem ela (motorista), a seção busca as placas da frota. */
   readonly vehiclePlate = input<string | null>(null);
+  /** Visual novo: o título dentro do cartão, como os outros cartões da página. */
+  readonly headInside = input(false, { transform: booleanAttribute });
   /** O detalhe do aluguel usa '—' enquanto o carro não carregou: é o mesmo que ausente. */
   private readonly knownPlate = computed(() => {
     const p = (this.vehiclePlate() ?? '').trim();

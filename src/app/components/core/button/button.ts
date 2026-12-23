@@ -9,8 +9,12 @@ import {
   input,
 } from '@angular/core';
 
-/** `primary` = a ação laranja, uma por tela · `positive` = entrou dinheiro, aprovou, enviou. */
-export type ButtonKind = 'primary' | 'positive' | 'neutral' | 'danger';
+/**
+ * `primary` = a ação laranja, uma por tela · `positive` = entrou dinheiro, aprovou, enviou ·
+ * `strong` = the main action of a block when the page already has its orange one ·
+ * `outline` = the quiet pair of `strong`.
+ */
+export type ButtonKind = 'primary' | 'positive' | 'neutral' | 'danger' | 'strong' | 'outline';
 export type ButtonPhase = 'idle' | 'busy' | 'done';
 
 const BASE =
@@ -24,6 +28,8 @@ const KIND: Record<ButtonKind, string> = {
   positive: 'bg-emerald-700 text-white hover:bg-emerald-800',
   neutral: 'bg-surface-strong text-fg-body hover:text-fg',
   danger: 'bg-rose-600 text-white hover:bg-rose-700',
+  strong: 'bg-fg-strong text-canvas hover:bg-fg-body',
+  outline: 'border border-edge-strong bg-transparent text-fg hover:bg-surface-sunken',
 };
 
 /**

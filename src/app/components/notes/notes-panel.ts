@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  booleanAttribute,
   computed,
   effect,
   inject,
@@ -13,8 +14,11 @@ import { RouterLink } from '@angular/router';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotesService } from '../../services/notes.service';
 import { NotificationService } from '../../services/notification.service';
+import { UiNext } from '../../services/ui-next.service';
 import { NoteDto, NoteKind, NoteLinkType } from '../../types/note.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
+import { Button } from '../core/button/button';
+import { Icon } from '../core/icon/icon';
 import { ListGroup } from '../core/list-group/list-group';
 import { NoteDetailSheet } from './note-detail-sheet';
 import { NoteFormSheet, NoteLinkPreset } from './note-form-sheet';
@@ -35,13 +39,14 @@ export const NOTES_PANEL_SIZE = 5;
 @Component({
   selector: 'app-notes-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ListGroup, NoteRow, NoteFormSheet, NoteDetailSheet, NoteResolveSheet, RouterLink],
+  imports: [Button, Icon, ListGroup, NoteRow, NoteFormSheet, NoteDetailSheet, NoteResolveSheet, RouterLink],
   host: { class: 'block min-w-0' },
   template: `
-    <app-list-group heading="Anotações" data-notes-panel>
+    <app-list-group heading="Anotações" [headInside]="headInside()" data-notes-panel>
       <a groupNote [routerLink]="['/anotacoes']" [queryParams]="{ vinculo: linkType(), id: linkId() }"
          class="mb-1.5 inline-flex items-center min-h-11 px-1.5 text-sm font-semibold text-primary-700 dark:text-primary-300
                 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded-lg"
+         [class]="headInside() ? 'next:mb-0 next:-mr-1.5 next:mt-2 next:font-normal next:text-fg-body' : ''"
          data-notes-see-all>
         Ver todas{{ total() > shown().length ? ' (' + total() + ')' : '' }}
       </a>
@@ -65,9 +70,16 @@ export const NOTES_PANEL_SIZE = 5;
             (opened)="detail.set($event)"
           />
         } @empty {
-          <p class="px-4 pt-4 pb-1 text-sm text-fg-subtle" data-notes-empty>{{ emptyText() }}</p>
+          <p class="px-4 pt-4 pb-1 text-sm text-fg-subtle" [class]="headInside() ? 'next:px-card next:pt-0 next:text-base next:text-fg-muted' : ''"
+             data-notes-empty>{{ emptyText() }}</p>
         }
       }
+      @if (headInside() && next()) {
+        <button type="button" appButton="outline" class="mx-card mt-3 mb-2" data-notes-add (click)="creating.set(true)">
+          <app-icon name="plus" [size]="20" />
+          Nova anotação
+        </button>
+      } @else {
       <button type="button" class="press w-full flex items-center gap-3 px-4 min-h-12 py-4 text-left text-[15px] font-semibold
                                    text-primary-700 dark:text-primary-300 focus:outline-none focus-visible:ring-2
                                    focus-visible:ring-inset focus-visible:ring-primary-400 [--press-scale:0.99]"
@@ -77,6 +89,7 @@ export const NOTES_PANEL_SIZE = 5;
         </span>
         Nova anotação
       </button>
+      }
     </app-list-group>
 
     @if (creating()) {
@@ -125,6 +138,9 @@ export class NotesPanel {
   readonly linkLabel = input('');
   /** Aluguel e vistoria abrem a criação em Reclamação; o resto em Tarefa. */
   readonly defaultKind = input<NoteKind>('TASK');
+  /** Visual novo: o título dentro do cartão, como os outros cartões da página. */
+  readonly headInside = input(false, { transform: booleanAttribute });
+  protected readonly next = inject(UiNext).on;
 
   protected readonly today = todayInBusinessTz();
   protected readonly state = new NoteListState((id, status) => this.notes.setStatus(id, status));

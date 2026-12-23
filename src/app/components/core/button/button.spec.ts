@@ -66,6 +66,8 @@ describe('Button', () => {
     ['positive', 'bg-emerald-700'],
     ['neutral', 'bg-surface-strong'],
     ['danger', 'bg-rose-600'],
+    ['strong', 'bg-fg-strong'],
+    ['outline', 'border-edge-strong'],
   ])('%s is painted %s', (kind, background) => {
     expect(render((h) => h.kind.set(kind)).button.classList).toContain(background);
   });
