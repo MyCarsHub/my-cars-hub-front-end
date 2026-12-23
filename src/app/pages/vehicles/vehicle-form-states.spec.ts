@@ -111,3 +111,12 @@ describe('VehicleForm no visual novo', () => {
   });
 });
 
+describe.each(LOOKS)('VehicleForm: dono do documento na grade ($look)', ({ next }) => {
+  it('ocupa a linha inteira da grade em que está, qualquer que seja a largura dela', () => {
+    const form = open(next, 'v1');
+    form.answer();
+    const classes = form.el.querySelector('[data-document-owner]')!.classList;
+    expect(classes.contains('col-span-full')).toBe(next);
+    expect(classes.contains('md:col-span-2')).toBe(!next);
+  });
+});

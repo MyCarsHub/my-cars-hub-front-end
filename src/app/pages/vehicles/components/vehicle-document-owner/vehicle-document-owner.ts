@@ -49,7 +49,12 @@ function ownerOptions(companyName: string, documentType: string | null): OptionC
   selector: 'app-vehicle-document-owner',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [OptionGroup, VehicleOwnerPicker],
-  host: { class: 'block md:col-span-2', 'data-document-owner': '' },
+  host: {
+    class: 'block',
+    // Visual novo: a grade responde ao cartão, não à janela, então a linha inteira é a dela.
+    '[class]': "next() ? 'col-span-full' : 'md:col-span-2'",
+    'data-document-owner': '',
+  },
   template: `
     @if (next()) {
       <app-option-group
