@@ -31,6 +31,7 @@ import { brDate, brDayMonth, brl } from '../charges-flex/charges-flex';
 import { centsText } from '../rental-create/create-form';
 import { PreviewSheet } from '../rental-create/cards/preview-sheet';
 import { periodWords } from '../rental-wizard/wizard-format';
+import { RenewActions } from './renew-actions';
 import { RentalRenewalService } from './rental-renewal.service';
 import {
   RENEWAL_AMOUNT_MAX,
@@ -76,7 +77,7 @@ type PreviewState =
 @Component({
   selector: 'app-renew-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, PaintedCard, PreviewSheet, ReactiveFormsModule],
+  imports: [BottomSheet, PaintedCard, PreviewSheet, ReactiveFormsModule, RenewActions],
   styles: `
     .rn-body { display: flex; flex-direction: column; gap: 14px; }
     .rn-lb { display: block; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--color-fg-soft); margin-bottom: 6px; }
@@ -117,17 +118,7 @@ type PreviewState =
     :host-context(.dark) .rn-warn b { color: var(--color-primary-400); }
     .rn-say { margin: 0; font-size: 15px; line-height: 22px; color: var(--color-fg-body); }
     .rn-say b { font-weight: 600; color: var(--color-fg); }
-    .rn-act { display: flex; flex-direction: column; gap: 10px; }
-    .rn-go {
-      display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 52px; border: 0; border-radius: 12px;
-      background: var(--color-primary-500); color: #fff; font: inherit; font-size: 17px; line-height: 24px; font-weight: 600; cursor: pointer;
-    }
-    .rn-go:disabled { opacity: 0.45; cursor: not-allowed; }
-    .rn-no {
-      width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: transparent; cursor: pointer;
-      font: inherit; font-size: 16px; font-weight: 600; color: var(--color-fg-muted);
-    }
-    .rn-go:focus-visible, .rn-no:focus-visible, .rn-lnk:focus-visible { outline: 2px solid var(--color-primary-400); outline-offset: 2px; }
+    .rn-lnk:focus-visible { outline: 2px solid var(--color-primary-400); outline-offset: 2px; }
     @media (prefers-reduced-motion: reduce) { .rn-tot { transition: none; } }
   `,
   template: `
@@ -238,28 +229,18 @@ type PreviewState =
           }
           <p class="sr-only" aria-live="polite" data-testid="renew-live">{{ liveText() }}</p>
         </div>
-        <div sheetFooter class="rn-act">
-          @if (takenMax() && !fitting()) {
-            @if (fit()) {
-              <button type="button" class="rn-go" data-testid="renew-fit" (click)="applyFit()">
-                Renovar até {{ takenUntil() }}
-              </button>
-            }
-            <button type="button" class="rn-no" data-testid="renew-back" (click)="close()">Voltar</button>
-          } @else {
-            <button
-              type="button"
-              class="rn-go"
-              data-testid="renew-submit"
-              [disabled]="!canSubmit()"
-              [attr.aria-busy]="saving() || fitting() ? 'true' : null"
-              (click)="submit()"
-            >
-              {{ saving() || fitting() ? 'Renovando…' : 'Renovar e criar cobranças' }}
-            </button>
-            <button type="button" class="rn-no" data-testid="renew-cancel" [disabled]="saving()" (click)="close()">Cancelar</button>
-          }
-        </div>
+        <app-renew-actions
+          sheetFooter
+          [taken]="!!takenMax() && !fitting()"
+          [canFit]="!!fit()"
+          [until]="takenUntil()"
+          [canSubmit]="canSubmit()"
+          [busy]="saving() || fitting()"
+          [saving]="saving()"
+          (fit)="applyFit()"
+          (send)="submit()"
+          (dismiss)="close()"
+        />
       </app-bottom-sheet>
     } @else if (chargesPreview(); as m) {
       <app-rc-preview-sheet title="Cobranças da renovação" [model]="m" testId="renew-charges" (closed)="backToForm()" />

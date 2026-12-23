@@ -1,0 +1,122 @@
+<ng-template #failure>
+  <app-load-failed
+    [canGoBack]="false"
+    message="Não foi possível carregar o histórico."
+    (retry)="retry.emit()"
+  />
+</ng-template>
+
+@if (next()) {
+  <app-page-card title="Histórico de status">
+    <div class="p-4 sm:p-6">
+      @if (loading()) {
+        <div class="space-y-3" aria-busy="true">
+          <div class="h-14 rounded-inner bg-placeholder-fill animate-pulse"></div>
+          <div class="h-14 rounded-inner bg-placeholder-fill animate-pulse"></div>
+        </div>
+      } @else if (failed()) {
+        <ng-container [ngTemplateOutlet]="failure" />
+      } @else if (history().length === 0) {
+        <p class="text-base text-fg-muted">Nenhum evento registrado.</p>
+      } @else {
+        <ol>
+          @for (entry of history(); track entry.id; let last = $last) {
+            <li appTrackStep state="done" [last]="last">
+              <p class="text-base text-fg">
+                @if (entry.fromStatus) {
+                  De {{ statusMeta(entry.fromStatus).label }} para {{ statusMeta(entry.toStatus).label }}
+                } @else {
+                  Criado como {{ statusMeta(entry.toStatus).label }}
+                }
+              </p>
+              <p class="mt-0.5 text-sm text-fg-muted tabular-nums">
+                {{ momentLabel(entry.createdAt) }}{{ entry.changedByName ? ', por ' + (entry.changedByName | personName) : '' }}
+              </p>
+              @if (entry.reason) {
+                <p class="mt-1 text-sm text-fg-body wrap-anywhere">{{ entry.reason }}</p>
+              }
+            </li>
+          }
+        </ol>
+      }
+    </div>
+  </app-page-card>
+} @else {
+  <app-page-card
+    title="Histórico de status"
+    [collapsible]="true"
+    [defaultOpen]="true"
+    storageKey="rental-detail:history"
+  >
+    <div class="p-4 sm:p-6">
+      <div>
+        @if (loading()) {
+          <div class="space-y-3">
+            <div class="h-14 rounded-xl bg-placeholder-fill animate-pulse"></div>
+            <div class="h-14 rounded-xl bg-placeholder-fill animate-pulse"></div>
+          </div>
+        } @else if (failed()) {
+          <ng-container [ngTemplateOutlet]="failure" />
+        } @else if (history().length === 0) {
+          <p class="text-sm text-fg-subtle text-center py-6">
+            Nenhum evento registrado.
+          </p>
+        } @else {
+          <ol class="relative border-l-2 border-edge pl-5 space-y-4">
+            @for (entry of history(); track entry.id) {
+              <li class="relative">
+                <!-- Bolinha colorida pelo status destino -->
+                <span
+                  class="absolute -left-[27px] top-1 inline-flex h-4 w-4 items-center justify-center rounded-full ring-4 ring-surface"
+                  [style.background-color]="statusMeta(entry.toStatus).color"
+                  aria-hidden="true"
+                ></span>
+
+                <div class="flex flex-col gap-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    @if (entry.fromStatus) {
+                      <span
+                        class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                        [class]="statusMeta(entry.fromStatus).chip"
+                      >
+                        {{ statusMeta(entry.fromStatus).label }}
+                      </span>
+                      <span class="text-fg-faint text-xs" aria-hidden="true">→</span>
+                    } @else {
+                      <span class="text-xs text-fg-subtle font-medium">Criado como</span>
+                    }
+                    <span
+                      class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold"
+                      [class]="statusMeta(entry.toStatus).chip"
+                    >
+                      {{ statusMeta(entry.toStatus).label }}
+                    </span>
+                  </div>
+
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-subtle">
+                    <span class="tabular-nums">{{ formatDateTime(entry.createdAt) }}</span>
+                    @if (entry.changedByName) {
+                      <span class="inline-flex items-center gap-1">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"
+                          viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                          <circle cx="12" cy="7" r="4"/>
+                        </svg>
+                        {{ entry.changedByName | personName }}
+                      </span>
+                    }
+                  </div>
+
+                  @if (entry.reason) {
+                    <p class="text-xs text-fg-muted mt-1">{{ entry.reason }}</p>
+                  }
+                </div>
+              </li>
+            }
+          </ol>
+        }
+      </div>
+    </div>
+  </app-page-card>
+}

@@ -11,7 +11,8 @@ import {
 
 /**
  * `primary` = a ação laranja, uma por tela · `positive` = entrou dinheiro, aprovou, enviou ·
- * `black` = dentro de um cartão pintado · `outline` = a ação de apoio dentro de um cartão neutro.
+ * `black` = dentro de um cartão pintado · `contrast` = a ação de um bloco quando a laranja da página
+ * já existe · `outline` = a ação de apoio dentro de um cartão neutro.
  */
 export type ButtonKind = 'primary' | 'positive' | 'neutral' | 'danger' | 'black' | 'outline' | 'contrast';
 export type ButtonPhase = 'idle' | 'busy' | 'done';

@@ -1,4 +1,5 @@
 import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
+import { NgTemplateOutlet } from '@angular/common';
 import { Subscription, tap } from 'rxjs';
 import {
   ChangeDetectionStrategy,
@@ -40,50 +41,21 @@ import {
   SIGNATURE_REQUEST_EMAIL_NOTICE,
 } from './signature-notice';
 import { DocumentPreviewService } from '../../../components/document-preview/document-preview.service';
-
-interface SignatureBadge {
-  label: string;
-  chip: string;
-}
-
-/** Teto de upload do cliente; casa com o limite do backend (10MB). */
-const MAX_CONTRACT_BYTES = 20 * 1024 * 1024;
-const MAX_CONTRACT_LABEL = '10MB';
-
-const PDF_MIME = 'application/pdf';
-const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-
-/**
- * Content-Type que o backend espera, decidido pelo arquivo escolhido. Alguns
- * browsers/SOs entregam `File.type` vazio pra .docx, então a extensão é o
- * fallback. `null` = formato não suportado.
- */
-function contractMimeOf(file: File): string | null {
-  if (file.type === PDF_MIME || file.type === DOCX_MIME) return file.type;
-  const name = file.name.toLowerCase();
-  if (name.endsWith('.pdf')) return PDF_MIME;
-  if (name.endsWith('.docx')) return DOCX_MIME;
-  return null;
-}
-
-/**
- * Assinatura de um PDF (`%PDF-`), a ÚNICA autoridade sobre o formato do arquivo.
- *
- * O `mimeType` da linha só pode mentir nas linhas LEGADAS. Desde o FIX-0771 o
- * webhook do Autentique (`AutentiqueWebhookService`) grava o PDF assinado num objeto
- * `.pdf` e atualiza `mime_type`. Antes dele, o backend sobrescrevia o MESMO objeto
- * `.docx` do storage com o PDF assinado e nunca atualizava `mime_type`: um contrato
- * AUTO assinado nessa época se declara DOCX pra sempre, e essas linhas continuam no
- * banco. Decidir pelo MIME jogaria bytes de PDF num parser de DOCX e quebraria
- * justamente o contrato ASSINADO, que é o mais importante de conseguir abrir. Por
- * isso os bytes continuam sendo a autoridade, mesmo para as linhas novas.
- */
-const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d];
-
-/** `true` quando os primeiros bytes do arquivo são `%PDF-`. */
-function isPdfBytes(head: Uint8Array): boolean {
-  return PDF_MAGIC.every((byte, index) => head[index] === byte);
-}
+import { UiNext } from '../../../services/ui-next.service';
+import {
+  CONTRACT_ACCEPT,
+  DOCX_MIME,
+  MAX_CONTRACT_BYTES,
+  MAX_CONTRACT_LABEL,
+  PDF_MAGIC,
+  SignatureBadge,
+  contractMimeOf,
+  contractSizeLabel,
+  isPdfBytes,
+  signatureBadgeOf,
+} from './contract-file';
+import { RentalContractNext } from './rental-contract-next';
+import { UploadBar } from './upload-bar';
 
 /**
  * Card do contrato. Fetches CONTRACT + status de assinatura. Fluxo de assinatura
@@ -93,35 +65,61 @@ function isPdfBytes(head: Uint8Array): boolean {
   selector: 'app-rental-contract-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  imports: [FormsModule, RouterLink, PageCard, ConfirmDialog, AlertBanner, BottomSheet],
+  imports: [
+    FormsModule,
+    NgTemplateOutlet,
+    RouterLink,
+    PageCard,
+    ConfirmDialog,
+    AlertBanner,
+    BottomSheet,
+    RentalContractNext,
+    UploadBar,
+  ],
   template: `
+    <ng-template #failure>
+      @if (error(); as cardError) {
+        <app-alert-banner variant="error" [message]="cardError" />
+        <!-- FIX-0754: aluguel legado sem o % ao mês — o contrato novo só sai depois que o
+             dono define os juros no aluguel; o atalho leva direto à edição. -->
+        @if (cardError === interestRequiredMessage()) {
+          <a
+            data-testid="edit-rental-shortcut"
+            [routerLink]="['/alugueis', rentalId(), 'editar']"
+            class="flex min-h-[44px] w-fit items-center text-base font-medium text-primary-700 dark:text-primary-400 underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2"
+          >
+            Editar aluguel e definir os juros ao mês
+          </a>
+        }
+        <!-- Campo essencial vazio na geração: a mensagem do servidor diz o que e onde; o
+             atalho aparece quando o que falta se corrige na própria edição do aluguel. -->
+        @if (cardError === requiredFieldInRentalMessage()) {
+          <a
+            data-testid="edit-rental-required-shortcut"
+            [routerLink]="['/alugueis', rentalId(), 'editar']"
+            class="flex min-h-[44px] w-fit items-center text-base font-medium text-primary-700 dark:text-primary-400 underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2"
+          >
+            Editar aluguel
+          </a>
+        }
+      }
+    </ng-template>
+    @if (next()) {
+      <div class="space-y-3">
+        <ng-container [ngTemplateOutlet]="failure" />
+        <app-rental-contract-next
+          [loading]="loading()" [contract]="contract()" [status]="signatureStatus()" [fileType]="fileTypeLabel()"
+          [uploading]="uploading()" [downloading]="downloading()" [markingSigned]="markingSigned()"
+          [canReplace]="canReplaceFile()" [canRequest]="canRequestSignature()" [canMarkSigned]="canMarkSigned()"
+          (pick)="picker.click()" (cancelUpload)="cancelUpload()" (download)="downloadContract()" (open)="openContract()"
+          (remove)="askDelete()" (request)="openSignatureModal()" (markSigned)="askMarkSigned()"
+        />
+        <input #picker type="file" [accept]="accept" hidden (change)="onFileSelected($event)" />
+      </div>
+    } @else {
     <app-page-card title="Contrato">
       <div class="p-4 sm:p-6 space-y-4">
-        @if (error(); as cardError) {
-          <app-alert-banner variant="error" [message]="cardError" />
-          <!-- FIX-0754: aluguel legado sem o % ao mês — o contrato novo só sai depois que o
-               dono define os juros no aluguel; o atalho leva direto à edição. -->
-          @if (cardError === interestRequiredMessage()) {
-            <a
-              data-testid="edit-rental-shortcut"
-              [routerLink]="['/alugueis', rentalId(), 'editar']"
-              class="flex min-h-[44px] w-fit items-center text-base font-medium text-primary-700 dark:text-primary-400 underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2"
-            >
-              Editar aluguel e definir os juros ao mês
-            </a>
-          }
-          <!-- Campo essencial vazio na geração: a mensagem do servidor diz o que e onde; o
-               atalho aparece quando o que falta se corrige na própria edição do aluguel. -->
-          @if (cardError === requiredFieldInRentalMessage()) {
-            <a
-              data-testid="edit-rental-required-shortcut"
-              [routerLink]="['/alugueis', rentalId(), 'editar']"
-              class="flex min-h-[44px] w-fit items-center text-base font-medium text-primary-700 dark:text-primary-400 underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2"
-            >
-              Editar aluguel
-            </a>
-          }
-        }
+        <ng-container [ngTemplateOutlet]="failure" />
         @if (loading()) {
           <div class="h-16 rounded-xl bg-placeholder-fill motion-safe:animate-pulse"></div>
         } @else if (contract(); as c) {
@@ -229,10 +227,7 @@ function isPdfBytes(head: Uint8Array): boolean {
                   Cancelar
                 </button>
               </div>
-              <div class="h-1.5 rounded-full bg-primary-100 dark:bg-primary-500/15 overflow-hidden"
-                   role="progressbar" aria-label="Enviando contrato">
-                <div class="h-full w-1/3 rounded-full bg-primary-500 indeterminate-bar"></div>
-              </div>
+              <app-upload-bar />
             </div>
           } @else if (canReplaceFile()) {
             <button type="button" (click)="picker.click()"
@@ -258,10 +253,7 @@ function isPdfBytes(head: Uint8Array): boolean {
                     Cancelar
                   </button>
                 </div>
-                <div class="h-1.5 rounded-full bg-primary-100 dark:bg-primary-500/15 overflow-hidden"
-                     role="progressbar" aria-label="Enviando contrato">
-                  <div class="h-full w-1/3 rounded-full bg-primary-500 indeterminate-bar"></div>
-                </div>
+                <app-upload-bar />
               </div>
             } @else {
               <button type="button" (click)="picker.click()"
@@ -272,14 +264,15 @@ function isPdfBytes(head: Uint8Array): boolean {
           </div>
         }
 
-        <input #picker type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden (change)="onFileSelected($event)" />
+        <input #picker type="file" [accept]="accept" hidden (change)="onFileSelected($event)" />
       </div>
     </app-page-card>
+    }
 
     <app-confirm-dialog
       [open]="deleteOpen()"
       title="Remover contrato?"
-      message="O arquivo será apagado do storage e não poderá ser recuperado. Tem certeza?"
+      message="O arquivo será apagado e não poderá ser recuperado. Tem certeza?"
       confirmLabel="Remover"
       variant="danger"
       (confirmed)="confirmDelete()"
@@ -304,30 +297,30 @@ function isPdfBytes(head: Uint8Array): boolean {
         [busy]="requesting()"
         (closed)="closeSignatureModal()"
       >
-        <div data-testid="signature-sheet" class="space-y-4 pb-4">
-          <div class="flex items-start gap-3 rounded-2xl bg-surface-sunken px-4 py-3.5 text-sm leading-relaxed text-fg-soft">
+        <div data-testid="signature-sheet" class="space-y-4 next:space-y-3 pb-4">
+          <div class="flex items-start gap-3 rounded-2xl bg-surface-sunken next:bg-transparent px-4 next:px-0 py-3.5 next:py-0 text-sm next:text-base leading-relaxed text-fg-soft next:text-fg-muted">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-              class="mt-0.5 shrink-0 text-fg-muted" aria-hidden="true">
+              class="mt-0.5 shrink-0 text-fg-muted next:hidden" aria-hidden="true">
               <circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" />
             </svg>
             <p class="m-0">
               <span data-testid="signature-email-notice">{{ emailNotice }}</span>
-              <span data-testid="signature-consent-notice"> {{ consentNotice }}</span>
+              <span data-testid="signature-consent-notice" class="next:hidden"> {{ consentNotice }}</span>
             </p>
           </div>
           @for (s of signers(); track $index; let i = $index) {
-            <section class="enter-up rounded-2xl bg-surface-sunken p-4 space-y-3" [style.--stagger-i]="i"
+            <section class="enter-up rounded-2xl next:rounded-inner bg-surface-sunken p-4 space-y-3" [style.--stagger-i]="i"
               [attr.aria-label]="roleOf(i)">
               <div class="flex items-center gap-3">
                 <span aria-hidden="true"
-                  class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-50 dark:bg-primary-500/15 text-sm font-semibold text-primary-700 dark:text-primary-300">
+                  class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-50 dark:bg-primary-500/15 next:bg-surface-strong text-sm font-semibold text-primary-700 dark:text-primary-300 next:text-fg">
                   {{ initials(s.name) }}
                 </span>
                 <p class="m-0 min-w-0 flex-1 truncate text-base font-semibold text-fg">{{ roleOf(i) }}</p>
                 @if (signers().length > 1) {
                   <button type="button" (click)="removeSigner(i)"
-                    class="press -mr-2 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-strong dark:hover:bg-transparent hover:text-rose-600 dark:hover:text-rose-300"
+                    class="press -mr-2 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full next:m-0 next:bg-surface-strong text-fg-subtle next:text-fg hover:bg-surface-strong dark:hover:bg-transparent next:hover:bg-surface-strong hover:text-rose-600 dark:hover:text-rose-300"
                     aria-label="Remover signatário">
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
                       fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -339,7 +332,7 @@ function isPdfBytes(head: Uint8Array): boolean {
               <div class="grid gap-3 lg:grid-cols-2">
               <div>
                 <label class="mb-1 block text-sm font-medium text-fg-soft" [attr.for]="'signer-' + i + '-name'">
-                  Nome<span class="sr-only"> do signatário {{ i + 1 }}</span>
+                  Nome <span class="hidden next:inline text-primary-700 dark:text-primary-400" aria-hidden="true">*</span><span class="sr-only"> do signatário {{ i + 1 }}</span>
                 </label>
                 <input type="text" [(ngModel)]="s.name" [name]="'signer-' + i + '-name'"
                   [id]="'signer-' + i + '-name'"
@@ -347,7 +340,7 @@ function isPdfBytes(head: Uint8Array): boolean {
                   (blur)="touch('n' + i)"
                   [attr.aria-invalid]="showNameError(i, s.name) ? 'true' : null"
                   [attr.aria-describedby]="showNameError(i, s.name) ? 'signer-' + i + '-name-error' : null"
-                  [class]="'w-full px-4 py-3 rounded-xl border bg-surface text-fg placeholder:text-fg-faint text-base min-h-[48px] ' + (showNameError(i, s.name) ? 'border-rose-400' : 'border-edge-field')" />
+                  [class]="'w-full px-4 py-3 rounded-xl next:rounded-field border bg-surface next:bg-canvas text-fg placeholder:text-fg-faint text-base min-h-[48px] ' + (showNameError(i, s.name) ? 'border-rose-400' : 'border-edge-field')" />
                 @if (showNameError(i, s.name)) {
                   <p class="text-sm text-rose-600 dark:text-rose-300 mt-1" [id]="'signer-' + i + '-name-error'" role="alert">
                     Informe o nome do signatário.
@@ -356,7 +349,7 @@ function isPdfBytes(head: Uint8Array): boolean {
               </div>
               <div>
                 <label class="mb-1 block text-sm font-medium text-fg-soft" [attr.for]="'signer-' + i + '-email'">
-                  E-mail<span class="sr-only"> do signatário {{ i + 1 }}</span>
+                  E-mail <span class="hidden next:inline text-primary-700 dark:text-primary-400" aria-hidden="true">*</span><span class="sr-only"> do signatário {{ i + 1 }}</span>
                 </label>
                 <input type="email" [(ngModel)]="s.email" [name]="'signer-' + i + '-email'"
                   [id]="'signer-' + i + '-email'"
@@ -364,7 +357,7 @@ function isPdfBytes(head: Uint8Array): boolean {
                   (blur)="touch('e' + i)"
                   [attr.aria-invalid]="showEmailError(i, s.email) ? 'true' : null"
                   [attr.aria-describedby]="showEmailError(i, s.email) ? 'signer-' + i + '-email-error' : null"
-                  [class]="'w-full px-4 py-3 rounded-xl border bg-surface text-fg placeholder:text-fg-faint text-base min-h-[48px] ' + (showEmailError(i, s.email) ? 'border-rose-400' : 'border-edge-field')" />
+                  [class]="'w-full px-4 py-3 rounded-xl next:rounded-field border bg-surface next:bg-canvas text-fg placeholder:text-fg-faint text-base min-h-[48px] ' + (showEmailError(i, s.email) ? 'border-rose-400' : 'border-edge-field')" />
                 @if (showEmailError(i, s.email)) {
                   <p class="text-sm text-rose-600 dark:text-rose-300 mt-1" [id]="'signer-' + i + '-email-error'" role="alert">
                     Informe um e-mail válido (ex.: nome@empresa.com.br).
@@ -376,7 +369,7 @@ function isPdfBytes(head: Uint8Array): boolean {
           }
           @if (signers().length < 6) {
             <button type="button" (click)="addSigner()"
-              class="press inline-flex min-h-[48px] items-center gap-2 rounded-xl px-2 text-base font-semibold text-primary-700 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-500/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+              class="press inline-flex next:flex next:w-full next:justify-center min-h-[48px] items-center gap-2 rounded-xl next:rounded-button next:bg-surface-strong next:hover:bg-surface-strong px-2 text-base font-semibold text-primary-700 dark:text-primary-400 next:text-fg hover:bg-primary-50 dark:hover:bg-primary-500/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
                 stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
@@ -384,38 +377,19 @@ function isPdfBytes(head: Uint8Array): boolean {
               Adicionar signatário
             </button>
           }
+          <p class="hidden next:block text-sm text-fg-muted">{{ consentNotice }}</p>
         </div>
-        <div sheetFooter class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+        <div sheetFooter class="flex flex-col-reverse sm:flex-row sm:justify-end next:grid next:grid-cols-[auto_1fr] gap-2 pt-2">
           <button type="button" (click)="closeSignatureModal()" [disabled]="requesting()"
-            class="press w-full sm:w-auto px-5 py-2.5 rounded-xl text-base font-semibold text-fg-soft hover:bg-surface-sunken min-h-[48px] disabled:opacity-60">
+            class="press w-full sm:w-auto px-5 next:px-8 py-2.5 rounded-xl next:rounded-button next:bg-surface-strong text-base font-semibold text-fg-soft next:text-fg hover:bg-surface-sunken next:hover:bg-surface-strong min-h-[48px] disabled:opacity-60">
             Cancelar
           </button>
           <button type="button" (click)="submitSignature()" [disabled]="requesting()"
-            class="press w-full sm:w-auto px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-base font-semibold shadow-sm min-h-[48px] disabled:opacity-60 disabled:cursor-not-allowed">
+            class="press w-full sm:w-auto px-6 next:px-3 py-2.5 rounded-xl next:rounded-button bg-emerald-600 hover:bg-emerald-700 next:bg-primary-500 next:hover:bg-primary-600 text-white text-base font-semibold shadow-sm min-h-[48px] disabled:opacity-60 disabled:cursor-not-allowed">
             @if (requesting()) { Enviando… } @else { Enviar para assinatura }
           </button>
         </div>
       </app-bottom-sheet>
-    }
-  `,
-  // Tailwind não tem token de barra indeterminada; keyframe local (encapsulado
-  // pelo Angular) é o mínimo necessário. Respeita prefers-reduced-motion.
-  styles: `
-    .indeterminate-bar {
-      animation: contract-upload-indeterminate 1.2s ease-in-out infinite;
-    }
-    @keyframes contract-upload-indeterminate {
-      0% { transform: translateX(-110%); }
-      100% { transform: translateX(310%); }
-    }
-    /* Sem animação a barra vira estática: largura PARCIAL de propósito —
-       100% leria como "concluído" num upload que ainda está em andamento. */
-    @media (prefers-reduced-motion: reduce) {
-      .indeterminate-bar {
-        animation: none;
-        width: 40%;
-        opacity: 0.7;
-      }
     }
   `,
 })
@@ -428,12 +402,13 @@ export class RentalContractCard implements OnInit, OnDestroy {
   private readonly logger = inject(LoggerService);
   private readonly preview = inject(DocumentPreviewService);
 
+  protected readonly next = inject(UiNext).on;
+  protected readonly accept = CONTRACT_ACCEPT;
+
   readonly rentalId = input.required<string>();
-  /**
-   * Origem do contrato do rental. `null` = ainda não carregado ou rental antigo;
-   * nesse caso o botão "Já Assinado" fica oculto (fail-closed — o backend também
-   * recusa marcar contrato AUTO como assinado manualmente).
-   */
+  /** Quem abriu o card acabou de ler o snapshot: não lê de novo. */
+  readonly justLoaded = input(false);
+  /** `null` = não carregado ou rental antigo: o botão "Já Assinado" fica oculto, e o backend recusa AUTO. */
   readonly contractSource = input<RentalContractSource | null>(null);
   readonly changed = output<void>();
 
@@ -499,16 +474,9 @@ export class RentalContractCard implements OnInit, OnDestroy {
 
   private pollHandle: ReturnType<typeof setInterval> | null = null;
 
-  protected readonly signatureBadge = computed<SignatureBadge | null>(() => {
-    const s = this.signatureStatus();
-    if (!s || s === 'NOT_REQUIRED') return null;
-    return {
-      PENDING: { label: 'Aguardando assinatura', chip: 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200' },
-      SIGNED: { label: 'Assinado', chip: 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200' },
-      REFUSED: { label: 'Recusado', chip: 'bg-rose-100 dark:bg-rose-500/15 text-rose-800 dark:text-rose-200' },
-      EXPIRED: { label: 'Expirado', chip: 'bg-surface-strong text-fg-soft' },
-    }[s];
-  });
+  protected readonly signatureBadge = computed<SignatureBadge | null>(() =>
+    signatureBadgeOf(this.signatureStatus()),
+  );
 
   /**
    * Trocar ou remover o arquivo só antes da assinatura: com SIGNED/PENDING o
@@ -592,7 +560,7 @@ export class RentalContractCard implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.rentalService.loadRentalState(this.rentalId());
+    if (!this.justLoaded()) this.rentalService.loadRentalState(this.rentalId());
   }
 
   ngOnDestroy(): void {
@@ -1002,12 +970,7 @@ export class RentalContractCard implements OnInit, OnDestroy {
     }
   }
 
-  protected formatSize(bytes: number | null): string {
-    if (bytes == null) return '—';
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  }
+  protected readonly formatSize = contractSizeLabel;
 
   protected formatDate(iso: string): string {
     return new Date(iso).toLocaleDateString('pt-BR');

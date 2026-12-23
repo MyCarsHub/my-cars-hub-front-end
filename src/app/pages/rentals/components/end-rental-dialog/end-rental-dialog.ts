@@ -3,11 +3,18 @@ import {
   Component,
   computed,
   effect,
+  inject,
   input,
   output,
   signal,
 } from '@angular/core';
-import { animate, style, transition, trigger } from '@angular/animations';
+import { NgTemplateOutlet } from '@angular/common';
+import { AlertBanner } from '../../../../components/alert-banner/alert-banner';
+import { CheckRow } from '../../../../components/check-row/check-row';
+import { BottomSheet } from '../../../../components/core/bottom-sheet/bottom-sheet';
+import { Button } from '../../../../components/core/button/button';
+import { DIALOG_ANIMATIONS } from '../../../../components/core/overlay/dialog-animations';
+import { UiNext } from '../../../../services/ui-next.service';
 import {
   OverdueFeeSummary,
   formatLocalDateTime,
@@ -29,6 +36,8 @@ import {
   SINISTRO_NOTE_MAX,
 } from '../../../../types/rental.types';
 import { nowHhMmInBusinessTz, todayInBusinessTz } from '../../../../utils/business-clock';
+import { EndRentalChoice, EndRentalChoices } from './end-rental-choices';
+import { EndRentalLateNotice } from './end-rental-late-notice';
 
 /**
  * Payload emitido pelo dialog — mesma forma que o backend aceita em
@@ -95,11 +104,17 @@ export const VEHICLE_OUTCOME_OPTIONS: ReadonlyArray<{
   },
 ];
 
+/** A devolução manual quando o estorno pelo gateway não existe. */
+const REFUND_BY_HAND = {
+  label: 'Registrar devolução feita por fora',
+  hint: 'Você devolve o dinheiro por fora; o sistema registra o valor e a data.',
+};
+
 /** O fim da frase do rodapé: o operador lê o destino do carro antes de confirmar. */
 const VEHICLE_OUTCOME_PHRASE: Record<EndRentalVehicleOutcome, string> = {
-  AVAILABLE: '· o carro fica disponível.',
-  MAINTENANCE: '· o carro vai para manutenção.',
-  SINISTRO: '· o carro fica em Sinistro.',
+  AVAILABLE: 'o carro fica disponível.',
+  MAINTENANCE: 'o carro vai para manutenção.',
+  SINISTRO: 'o carro fica em Sinistro.',
 };
 
 /**
@@ -146,32 +161,12 @@ export type CaucaoRefundState = 'GATEWAY' | 'PAID_OFFLINE' | 'UNPAID' | 'NO_CAUC
   host: {
     '(document:keydown.escape)': 'onEscape($event)',
   },
-  animations: [
-    trigger('backdrop', [
-      transition(':enter', [
-        style({ opacity: 0 }),
-        animate('150ms ease-out', style({ opacity: 1 })),
-      ]),
-      transition(':leave', [animate('150ms ease-in', style({ opacity: 0 }))]),
-    ]),
-    trigger('dialog', [
-      transition(':enter', [
-        style({ opacity: 0, transform: 'scale(0.95) translateY(-8px)' }),
-        animate(
-          '200ms cubic-bezier(0.4, 0, 0.2, 1)',
-          style({ opacity: 1, transform: 'scale(1) translateY(0)' }),
-        ),
-      ]),
-      transition(':leave', [
-        animate(
-          '150ms cubic-bezier(0.4, 0, 0.2, 1)',
-          style({ opacity: 0, transform: 'scale(0.95) translateY(-8px)' }),
-        ),
-      ]),
-    ]),
-  ],
+  imports: [AlertBanner, BottomSheet, Button, CheckRow, EndRentalChoices, EndRentalLateNotice, NgTemplateOutlet],
+  animations: DIALOG_ANIMATIONS,
 })
 export class EndRentalDialog {
+  protected readonly next = inject(UiNext).on;
+
   open = input.required<boolean>();
   rental = input.required<RentalResponseDto>();
   busy = input<boolean>(false);
@@ -235,12 +230,17 @@ export class EndRentalDialog {
   protected readonly vehicleOutcome = signal<EndRentalVehicleOutcome>('AVAILABLE');
   protected readonly sinistroNote = signal<string>('');
 
-  protected readonly vehicleOutcomeOptions = VEHICLE_OUTCOME_OPTIONS;
+  protected readonly vehicleOutcomeOptions = VEHICLE_OUTCOME_OPTIONS.map((o) => ({
+    value: o.value,
+    label: o.title,
+    hint: o.description,
+  }));
   protected readonly sinistroNoteMax = SINISTRO_NOTE_MAX;
   protected readonly isSinistro = computed(() => this.vehicleOutcome() === 'SINISTRO');
-  protected readonly vehicleOutcomePhrase = computed(
-    () => VEHICLE_OUTCOME_PHRASE[this.vehicleOutcome()],
-  );
+  protected readonly vehicleOutcomePhrase = computed(() => {
+    const phrase = VEHICLE_OUTCOME_PHRASE[this.vehicleOutcome()];
+    return this.next() ? `O${phrase.slice(1)}` : `· ${phrase}`;
+  });
 
   protected readonly minDate = computed(() => this.rental().startDate);
   protected readonly maxDate = computed(() => this.today());
@@ -335,12 +335,13 @@ export class EndRentalDialog {
       return `Cancelamento em ${chosenLabel}`;
     }
     const diff = this.daysBeforeEnd();
-    if (diff > 0) return `Concluído em ${chosenLabel} — ${diff} dia(s) antes do fim programado`;
+    const join = this.next() ? ', ' : ' — ';
+    if (diff > 0) return `Concluído em ${chosenLabel}${join}${diff} dia(s) antes do fim programado`;
     // "Dentro do prazo" só quando a prévia confirma. Antes desta feature a
     // frase saía de `endDate - data escolhida <= 0`, que é devolução PONTUAL ou
     // ATRASADA — e o rodapé jurava "dentro do prazo" logo abaixo do painel que
     // mostrava a multa.
-    if (this.hasOverdueFee()) return `Concluído em ${chosenLabel} — devolução em atraso`;
+    if (this.hasOverdueFee()) return `Concluído em ${chosenLabel}${join}devolução em atraso`;
     if (this.onTimeConfirmed()) return `Concluído em ${chosenLabel} (dentro do prazo)`;
     return `Concluído em ${chosenLabel}`;
   });
@@ -406,31 +407,30 @@ export class EndRentalDialog {
     if (!this.allowAutomaticRefund() && this.caucaoRefundState() === 'GATEWAY') {
       return 'No modo edição o estorno automático pelo Asaas não está disponível. Se a caução for devolvida, devolva por fora e registre aqui o valor.';
     }
+    const record = `${this.next() ? '. Aqui' : ' — aqui'} você só registra o que devolveu.`;
     switch (this.caucaoRefundState()) {
       case 'PAID_OFFLINE':
-        return 'Esta caução não tem cobrança no Asaas para estornar. Devolver o dinheiro é uma etapa manual, feita por você fora do sistema — aqui você só registra o que devolveu.';
+        return `Esta caução não tem cobrança no Asaas para estornar. Devolver o dinheiro é uma etapa manual, feita por você fora do sistema${record}`;
       case 'UNPAID':
-        return 'O sistema não tem registro de pagamento desta caução. Se você recebeu o valor por fora, devolver é uma etapa manual, feita por você fora do sistema — aqui você só registra o que devolveu.';
+        return `O sistema não tem registro de pagamento desta caução. Se você recebeu o valor por fora, devolver é uma etapa manual, feita por você fora do sistema${record}`;
       default:
         return '';
     }
   });
 
-  protected readonly manualOptionTitle = computed<string>(() =>
-    this.canRefundViaGateway() ? 'Manual' : 'Registrar devolução feita por fora',
-  );
-
-  protected readonly manualOptionDescription = computed<string>(() =>
-    this.canRefundViaGateway()
-      ? 'Devolvi por fora (dinheiro / PIX manual).'
-      : 'Você devolve o dinheiro por fora; o sistema registra o valor e a data.',
-  );
-
-  protected readonly noneOptionDescription = computed<string>(() =>
-    this.caucaoRefundState() === 'UNPAID'
-      ? 'Nada a devolver, ou o valor fica retido.'
-      : 'Reter o valor da caução.',
-  );
+  /** "Automática" só existe quando o estorno pelo gateway é possível de verdade. */
+  protected readonly refundOptions = computed<readonly EndRentalChoice<CaucaoRefundMethod>[]>(() => {
+    const unpaid = this.caucaoRefundState() === 'UNPAID';
+    const hint = unpaid ? 'Nada a devolver, ou o valor fica retido.' : 'Reter o valor da caução.';
+    const none = { value: 'NONE', label: 'Não devolver', hint } as const;
+    return this.canRefundViaGateway()
+      ? [
+          { value: 'AUTOMATIC', label: 'Automática', hint: 'Devolve via Asaas (estorno na cobrança da caução).' },
+          { value: 'MANUAL', label: 'Manual', hint: 'Devolvi por fora (dinheiro / PIX manual).' },
+          none,
+        ]
+      : [{ value: 'MANUAL', ...REFUND_BY_HAND }, none];
+  });
 
   // ------------------------------------------------------------------
   // Multa por devolução em atraso (V53). Nada disso existe no cancelamento.
@@ -555,6 +555,13 @@ export class EndRentalDialog {
     this.intent() === 'cancel' ? 'Cancelar aluguel' : 'Concluir aluguel',
   );
 
+  /** Só cita a caução quando a seção dela existe: prometer "se houver" confundia. */
+  protected readonly askLabel = computed(() =>
+    this.showRefundSection()
+      ? 'Informe a data efetiva e a devolução da caução.'
+      : 'Informe a data efetiva do encerramento.',
+  );
+
   protected readonly confirmBtnClass = computed(() =>
     this.intent() === 'cancel'
       ? 'bg-red-500 hover:bg-red-600 focus-visible:ring-red-400'
@@ -623,14 +630,6 @@ export class EndRentalDialog {
     this.dropOverdueConsent();
   }
 
-  protected onOverdueAckToggle(event: Event): void {
-    this.overdueAck.set((event.target as HTMLInputElement).checked);
-  }
-
-  protected onOverdueBlindAckToggle(event: Event): void {
-    this.overdueBlindAck.set((event.target as HTMLInputElement).checked);
-  }
-
   /**
    * Repete o pedido da prévia para o instante já escolhido. É o caminho barato
    * de sair do estado "não sei": sem ele, a única saída seria mexer na hora da
@@ -662,10 +661,6 @@ export class EndRentalDialog {
   protected onSinistroNoteInput(event: Event): void {
     const value = (event.target as HTMLTextAreaElement).value;
     this.sinistroNote.set(value.slice(0, SINISTRO_NOTE_MAX));
-  }
-
-  protected onRemoveOverdueToggle(event: Event): void {
-    this.removeOverdueCharges.set((event.target as HTMLInputElement).checked);
   }
 
   protected onRefundMethodChange(method: CaucaoRefundMethod): void {
@@ -725,7 +720,8 @@ export class EndRentalDialog {
   }
 
   protected onEscape(event: Event): void {
-    if (!this.open() || this.busy()) return;
+    // No visual novo quem ouve o Esc é a folha.
+    if (!this.open() || this.busy() || this.next()) return;
     event.preventDefault();
     this.cancelled.emit();
   }

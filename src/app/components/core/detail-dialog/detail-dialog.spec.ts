@@ -58,6 +58,8 @@ describe('DetailDialog', () => {
 
   beforeEach(() => {
     TestBed.resetTestingModule();
+    // Depois do reset (que solta a trava do teste anterior): parte de uma página sem `overflow`.
+    document.body.style.overflow = '';
     TestBed.configureTestingModule({
       imports: [DetailDialogHost],
       providers: [provideNoopAnimations()],

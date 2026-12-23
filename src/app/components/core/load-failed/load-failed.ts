@@ -14,16 +14,18 @@ import { AlertBanner } from '../../alert-banner/alert-banner';
   template: `
     <app-alert-banner variant="error" [message]="message()" />
     <div class="flex flex-col-reverse sm:flex-row gap-2 sm:gap-3">
-      <button
-        type="button"
-        data-load-back
-        (click)="back.emit()"
-        class="w-full sm:w-auto min-h-12 px-5 py-3 rounded-xl text-base font-medium text-fg-soft bg-surface
-               border border-edge hover:bg-surface-muted focus:outline-none focus-visible:ring-2
-               focus-visible:ring-primary-400"
-      >
-        Voltar
-      </button>
+      @if (canGoBack()) {
+        <button
+          type="button"
+          data-load-back
+          (click)="back.emit()"
+          class="w-full sm:w-auto min-h-12 px-5 py-3 rounded-xl text-base font-medium text-fg-soft bg-surface
+                 border border-edge hover:bg-surface-muted focus:outline-none focus-visible:ring-2
+                 focus-visible:ring-primary-400"
+        >
+          Voltar
+        </button>
+      }
       <button
         type="button"
         data-load-retry
@@ -40,6 +42,8 @@ import { AlertBanner } from '../../alert-banner/alert-banner';
 export class LoadFailed {
   /** Por que a leitura falhou, já em português. */
   readonly message = input.required<string>();
+  /** Desligado quando o que falhou é só uma parte da página: não há de onde voltar. */
+  readonly canGoBack = input(true);
   readonly retry = output<void>();
   readonly back = output<void>();
 }

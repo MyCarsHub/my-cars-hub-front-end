@@ -1,7 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { KvList } from '../../../../components/core/kv-list/kv-list';
 import { PageCard } from '../../../../components/core/page-card/page-card';
+import { UiNext } from '../../../../services/ui-next.service';
 import { RentalResponseDto } from '../../../../types/rental.types';
 import { minimumTermLabel, renewalsLabel } from '../../renewal/renewal';
+import { formatDate, momentLabel } from '../../rental-format';
+import { rentalPeriod } from './rental-period';
 
 /**
  * Card "Período" do detalhe do aluguel: início, fim, tempo mínimo, renovações e o total
@@ -11,9 +15,55 @@ import { minimumTermLabel, renewalsLabel } from '../../renewal/renewal';
 @Component({
   selector: 'app-rental-period-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageCard],
-  host: { class: 'block' },
+  imports: [KvList, PageCard],
+  host: { class: 'block next:h-full' },
   template: `
+    @if (next()) {
+      <app-page-card title="Período" [fill]="true">
+        <div class="p-4 sm:p-6">
+          <div class="flex items-start justify-between gap-4 text-sm text-fg-muted">
+            <p>
+              Início
+              <span class="mt-0.5 block text-xl text-fg tabular-nums">{{ period().start }}</span>
+            </p>
+            <p class="text-right">
+              Fim
+              <span class="mt-0.5 block text-xl text-fg tabular-nums">{{ period().end }}</span>
+            </p>
+          </div>
+          <div class="mt-4 h-2.5 overflow-hidden rounded-full bg-surface-strong" aria-hidden="true">
+            <div class="h-full rounded-full bg-brand-blue" [style.width.%]="period().pct"></div>
+          </div>
+          <p class="mt-2.5 text-sm text-fg-body tabular-nums" data-testid="period-caption">
+            {{ period().caption }}
+          </p>
+          <dl appKvList flush dense class="next:pt-3! next:pb-0!">
+            @if (pickup(); as p) {
+              <div data-testid="period-pickup">
+                <dt>Retirada</dt>
+                <dd>{{ p }}</dd>
+              </div>
+            }
+            @if (minimumTermText(); as m) {
+              <div data-testid="period-minimum">
+                <dt>Tempo mínimo</dt>
+                <dd>{{ m }}</dd>
+              </div>
+            }
+            @if (renewalsText(); as n) {
+              <div data-testid="period-renewals">
+                <dt>Renovações</dt>
+                <dd>{{ n }}</dd>
+              </div>
+            }
+            <div>
+              <dt>Total</dt>
+              <dd>{{ period().totalDays }} {{ period().totalDays === 1 ? 'dia' : 'dias' }}</dd>
+            </div>
+          </dl>
+        </div>
+      </app-page-card>
+    } @else {
     <app-page-card title="Período">
       <div class="p-4 sm:p-6 space-y-2">
         <div class="flex items-baseline justify-between">
@@ -44,12 +94,22 @@ import { minimumTermLabel, renewalsLabel } from '../../renewal/renewal';
         </div>
       </div>
     </app-page-card>
+    }
   `,
 })
 export class RentalPeriodCard {
   readonly rental = input.required<RentalResponseDto>();
   /** Flag "cobranças flexíveis": sem ela não há tempo mínimo nem renovações. */
   readonly chargesFlex = input(false);
+  /** The page's own "today" (business day): what is gone and what is left count from it. */
+  readonly today = input('');
+
+  protected readonly next = inject(UiNext).on;
+  protected readonly period = computed(() => rentalPeriod(this.rental(), this.today()));
+  protected readonly pickup = computed(() => {
+    const r = this.rental();
+    return r.status === 'RESERVED' && r.pickupDate ? momentLabel(r.pickupDate) : null;
+  });
 
   protected readonly totalDays = computed(() => {
     const r = this.rental();
@@ -73,8 +133,5 @@ export class RentalPeriodCard {
     return r.status === 'ACTIVE' || count > 0 ? renewalsLabel(count) : null;
   });
 
-  protected formatDate(iso: string | null): string {
-    if (!iso) return '—';
-    return new Date(iso.length === 10 ? iso + 'T00:00:00' : iso).toLocaleDateString('pt-BR');
-  }
+  protected readonly formatDate = formatDate;
 }
