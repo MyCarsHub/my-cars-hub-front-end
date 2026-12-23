@@ -14,7 +14,7 @@
 
       <app-page-card title="Dados do proprietário">
         <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-          <app-form-field class="md:col-span-2" label="Nome completo" controlId="owner-name" [required]="true"
+          <app-form-field class="md:col-span-2" label="Nome completo ou razão social" controlId="owner-name" [required]="true"
             [control]="form.controls.fullName" [messages]="nameMessages">
             <input appFieldControl data-owner-name type="text" autocomplete="name" maxlength="180"
               formControlName="fullName" placeholder="Como está no documento"
@@ -22,8 +22,8 @@
                      focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
           </app-form-field>
 
-          <app-form-field label="CPF" controlId="owner-cpf" [required]="!stored()?.cpfMasked"
-            [hint]="stored()?.cpfMasked ? 'Gravado. Preencha só para trocar.' : ''"
+          <app-form-field label="CPF" controlId="owner-cpf"
+            [hint]="stored()?.cpfMasked ? 'Gravado. Preencha só para trocar.' : 'Informe CPF, CNPJ ou os dois.'"
             [control]="form.controls.cpf" [messages]="cpfMessages">
             <input appFieldControl data-owner-cpf type="text" inputmode="numeric" autocomplete="off"
               formControlName="cpf" [placeholder]="stored()?.cpfMasked || '000.000.000-00'" (input)="onCpfInput($event)"
@@ -32,7 +32,7 @@
           </app-form-field>
 
           <div>
-            <app-form-field label="CNPJ (opcional)" controlId="owner-cnpj" [hint]="cnpjHint()"
+            <app-form-field label="CNPJ" controlId="owner-cnpj" [hint]="cnpjHint()"
               [control]="form.controls.cnpj" [messages]="cnpjMessages">
               <input appFieldControl data-owner-cnpj type="text" inputmode="numeric" autocomplete="off"
                 formControlName="cnpj" [placeholder]="cnpjPlaceholder()" (input)="onCnpjInput($event)"

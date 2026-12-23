@@ -4,7 +4,17 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { INVITE_ONBOARDING_TOKEN_KEY } from '../../../services/invite-onboarding-token.store';
+import { RETURN_AFTER_LOGIN_KEY } from '../../../services/session.service';
+import { THEME_STORAGE_KEY } from '../../../services/theme.service';
+import { PENDING_INVITE_TOKEN_KEY } from '../../invites/invite-session';
+import { LP_CTA_KEY, LP_VARIANT_KEY } from '../../landing/ab/lp-variant';
+import { ONBOARDING_DRAFT_PREFIX } from '../../onboarding/components/step-account-draft';
+import { CREATE_DRAFT_PREFIX } from '../../rentals/rental-create/rental-create';
 import { PrivacyPolicyComponent } from './privacy-policy.component';
+import { ADD_COMPANY_RETURN_KEY } from '../../../services/add-company-return-note';
+import { ACQUISITION_KEY } from '../../../services/acquisition-source.service';
+import { CHECKOUT_PENDING_KEY, CHECKOUT_PLAN_CODE_KEY } from '../../../services/billing.service';
 import { ConsentService } from '../../../services/consent.service';
 
 /**
@@ -105,7 +115,6 @@ describe('PrivacyPolicyComponent — secao de cookies (GA4)', () => {
     expect(text).toContain('localStorage por até 90 dias');
     expect(text).toContain('sessionStorage e some quando você fecha a aba');
     expect(text).toContain('registrada na empresa enquanto ela existir');
-    expect(text).toContain('não é enviada a terceiros');
   });
 
   it('EN: descreve a origem guardada, onde, por quanto tempo e para quem', async () => {
@@ -117,7 +126,6 @@ describe('PrivacyPolicyComponent — secao de cookies (GA4)', () => {
     expect(text).toContain('localStorage for up to 90 days');
     expect(text).toContain('sessionStorage and is gone when you close the tab');
     expect(text).toContain('recorded on the company for as long as it exists');
-    expect(text).toContain('not sent to third parties');
   });
 
   it('o botao de revogar devolve o consentimento para indeciso', async () => {
@@ -318,7 +326,7 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
   }
 
   it('PT: data da revisão', async () => {
-    expect(await visit('pt')).toContain('Última atualização: 2026-12-18');
+    expect(await visit('pt')).toContain('Última atualização: 2026-12-23');
   });
 
   it('PT: roteiro de fotos real (carro 18, moto 12 + 2 opcionais)', async () => {
@@ -403,7 +411,7 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
 
   it('EN: the same facts', async () => {
     const text = await visit('en');
-    expect(text).toContain('Last updated: 2026-12-18');
+    expect(text).toContain('Last updated: 2026-12-23');
     expect(text).not.toContain('14 standardized angles');
     expect(text).toContain('18 required photos for cars');
     expect(text).toContain('12 required and 2 optional for motorcycles');
@@ -462,5 +470,137 @@ describe('PrivacyPolicyComponent — prestação de contas por e-mail ao proprie
     expect(text).toContain('only the name of the driver');
     expect(text).toContain('whether or not they were invited to the owner area');
     expect(text).toContain('ask the rental company to stop these emails');
+  });
+});
+
+/**
+ * Revisão de 2026-12-23: a política dizia que a Vercel só recebia arquivos estáticos (a chamada
+ * `/api/v1` do site passa por ela, ver `vercel.json`), que não havia outra medição além do Google
+ * Analytics (ver `utils/vercel-analytics.ts`) e que o CPF do proprietário era obrigatório.
+ */
+describe('PrivacyPolicyComponent — Vercel e documento do proprietário', () => {
+  async function visit(lang: 'pt' | 'en'): Promise<string> {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'politica-de-privacidade', component: PrivacyPolicyComponent }]),
+        { provide: PLATFORM_ID, useValue: 'browser' },
+      ],
+    });
+    const suffix = lang === 'en' ? '?lang=en' : '';
+    const harness = await RouterTestingHarness.create(`/politica-de-privacidade${suffix}`);
+    harness.detectChanges();
+    return ((harness.fixture.nativeElement as HTMLElement).textContent ?? '').replace(/\s+/g, ' ');
+  }
+
+  it('PT: a Vercel recebe dados em trânsito e conta visitas', async () => {
+    const text = await visit('pt');
+    expect(text).not.toContain('apenas arquivos estáticos');
+    expect(text).toContain('Em trânsito, os dados que o site envia ao backend e recebe dele');
+    expect(text).toContain('contagem de visitas (Vercel Web Analytics, seção 8)');
+  });
+
+  it('PT: diz que o Vercel Web Analytics não depende do aceite, não grava cookie e o que sai do endereço', async () => {
+    const text = await visit('pt');
+    expect(text).not.toContain('Além do Google Analytics, não usamos outros trackers');
+    expect(text).toContain('não depende da sua escolha de cookies');
+    expect(text).toContain('não grava cookie no seu navegador');
+    expect(text).toContain('retiramos do endereço da página');
+    expect(text).toContain('identificador interno de um cadastro');
+    expect(text).toContain('Fora o Google Analytics e o Vercel Web Analytics');
+  });
+
+  it('PT e EN: a transferência internacional cita a Vercel', async () => {
+    expect(await visit('pt')).toContain('(Supabase, Stripe, Google, Resend, Render, Vercel, Mapbox e Anthropic)');
+    expect(await visit('en')).toContain('(Supabase, Stripe, Google, Resend, Render, Vercel, Mapbox and Anthropic)');
+  });
+
+  it('PT: proprietário com CPF ou CNPJ', async () => {
+    const text = await visit('pt');
+    expect(text).toContain('nome, CPF ou CNPJ, pelo menos um dos dois, telefone');
+    expect(text).not.toContain('CPF (obrigatório)');
+  });
+
+  it('EN: the same facts', async () => {
+    const text = await visit('en');
+    expect(text).not.toContain('static assets only');
+    expect(text).toContain('In transit, the data the site sends to the backend and receives from it');
+    expect(text).toContain('visit counting (Vercel Web Analytics, section 8)');
+    expect(text).not.toContain('Apart from Google Analytics, we use no other trackers');
+    expect(text).toContain('does not depend on your cookie choice');
+    expect(text).toContain('stores no cookie in your browser');
+    expect(text).toContain('we remove from the page address');
+    expect(text).toContain('internal identifier of a record');
+    expect(text).toContain('Other than Google Analytics and Vercel Web Analytics');
+    expect(text).toContain('name, CPF or CNPJ, at least one of the two, phone');
+    expect(text).not.toContain('CPF (required)');
+  });
+});
+
+/**
+ * As frases corrigidas em 23/12, cada uma conferida no codigo: `public/gtag-init.js`, a V112 do
+ * back (RLS sem policy), o cliente do Asaas, o `CepService` e as chaves de storage do app.
+ */
+describe('PrivacyPolicyComponent — frases conferidas com o código', () => {
+  async function visit(lang: 'pt' | 'en'): Promise<string> {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'politica-de-privacidade', component: PrivacyPolicyComponent }]),
+        { provide: PLATFORM_ID, useValue: 'browser' },
+      ],
+    });
+    const harness = await RouterTestingHarness.create(`/politica-de-privacidade?lang=${lang}`);
+    harness.detectChanges();
+    return ((harness.fixture.nativeElement as HTMLElement).textContent ?? '').replace(/\s+/g, ' ');
+  }
+
+  const PT = [
+    'o Row Level Security (RLS) bloqueia o acesso direto às tabelas. Quem separa os dados de cada empresa é o nosso servidor',
+    'Nome, CPF/CNPJ, e-mail, telefone, endereço, valores e datas do motorista cobrado',
+    'O CEP digitado e, como o pedido sai do seu navegador, o endereço IP',
+    'No login com Google, nome e e-mail. Só depois do aceite de cookies, os dados de visita do Google Analytics (seção 8)',
+    'o Google Analytics nem é carregado: ele não grava nada e nada é enviado a ele',
+    'desliga o Google Analytics na hora',
+    'Esse registro só a equipe do MyCarsHub vê',
+    'vão para as ferramentas de visita: a Vercel e, só se você aceitar os cookies, o Google',
+    'podem ter o seu nome, CPF, CNPJ e telefone',
+  ];
+  const EN = [
+    "Row Level Security (RLS) blocks direct access to the tables. What separates each company's data is our server",
+    'Name, CPF/CNPJ, email, phone, address, amounts and dates of the driver being charged',
+    'The postal code typed and, since the request leaves from your browser, the IP address',
+    'When signing in with Google, name and email. Only after cookies are accepted, the Google Analytics visit data (section 8)',
+    'Google Analytics is not even loaded: it stores nothing and nothing is sent to it',
+    'turns Google Analytics off right away',
+    'Only the MyCarsHub team sees this record',
+    'go to the visit tools: Vercel and, only if you accept cookies, Google',
+    'may hold your name, CPF, CNPJ and phone',
+  ];
+  const GONE = {
+    pt: ['garantindo que cada empresa', 'consentimento negado por padrão', 'não é enviada a terceiros', 'authToken'],
+    en: ['ensuring each company', 'consent denied by default', 'it is not sent to third parties', 'authToken'],
+  };
+
+  it.each([['pt', PT], ['en', EN]] as const)('%s: diz o que o código faz, e não o que dizia', async (lang, sentences) => {
+    const text = await visit(lang);
+    for (const sentence of sentences) expect(text).toContain(sentence);
+    for (const old of GONE[lang]) expect(text).not.toContain(old);
+  });
+
+  it.each(['pt', 'en'] as const)('%s: lista as chaves que o app grava no navegador', async (lang) => {
+    const text = await visit(lang);
+    for (const key of [
+      'token', 'userCompanies', 'selectedCompanyId', 'selectedRole', 'features', 'authMethod',
+      'onboardingCompleted', 'tourSeen', RETURN_AFTER_LOGIN_KEY, PENDING_INVITE_TOKEN_KEY,
+      INVITE_ONBOARDING_TOKEN_KEY, ONBOARDING_DRAFT_PREFIX, CREATE_DRAFT_PREFIX, 'rentalDraft',
+      'contractAiDraftId', 'contractAiDecisions', 'contractAiBlocks', 'planIntent',
+      CHECKOUT_PENDING_KEY, CHECKOUT_PLAN_CODE_KEY, ADD_COMPANY_RETURN_KEY, 'fineLookupBatch',
+      'ga4Campaign', LP_CTA_KEY, 'tipsLater', 'mch:paywall-shown', 'mch:past-due-later',
+      'rental-detail', 'analyticsConsent', THEME_STORAGE_KEY, LP_VARIANT_KEY, 'mch:tips-off',
+      'mch:tips-replay', 'firstVehicleSkipped', 'ga4Conversion', ACQUISITION_KEY,
+    ]) {
+      expect(text, key).toContain(key);
+    }
   });
 });

@@ -183,7 +183,7 @@
           <p>
             A locadora pode cadastrar os proprietários dos veículos que ela administra para
             terceiros, para controlar o repasse mensal a cada um. Do proprietário guardamos:
-            nome, CPF (obrigatório), CNPJ (opcional), telefone, e-mail, chave Pix e endereço
+            nome, CPF ou CNPJ, pelo menos um dos dois, telefone, e-mail, chave Pix e endereço
             (opcional). CPF, CNPJ, chave Pix e endereço são criptografados em repouso; CPF, CNPJ e
             chave Pix aparecem mascarados nas telas.
           </p>
@@ -299,7 +299,7 @@
                 </tr>
                 <tr>
                   <td>Asaas</td>
-                  <td>Nome, CPF/CNPJ, e-mail, telefone, valores e datas do motorista cobrado</td>
+                  <td>Nome, CPF/CNPJ, e-mail, telefone, endereço, valores e datas do motorista cobrado</td>
                   <td>
                     Cobranças da locadora aos motoristas (Pix, boleto, cartão), feitas na conta
                     Asaas da própria locadora, com a chave de API dela
@@ -325,9 +325,12 @@
                   <td>Brasil</td>
                 </tr>
                 <tr>
-                  <td>Google (OAuth)</td>
-                  <td>Nome e e-mail</td>
-                  <td>Login com Google</td>
+                  <td>Google</td>
+                  <td>
+                    No login com Google, nome e e-mail. Só depois do aceite de cookies, os dados de
+                    visita do Google Analytics (seção 8)
+                  </td>
+                  <td>Login com Google e, se você aceitar, medição do uso do site</td>
                   <td>EUA</td>
                 </tr>
                 <tr>
@@ -349,6 +352,12 @@
                   <td>Global</td>
                 </tr>
                 <tr>
+                  <td>ViaCEP</td>
+                  <td>O CEP digitado e, como o pedido sai do seu navegador, o endereço IP</td>
+                  <td>Preencher rua, bairro, cidade e estado a partir do CEP</td>
+                  <td>Brasil</td>
+                </tr>
+                <tr>
                   <td>Mapbox</td>
                   <td>Latitude e longitude arredondadas da foto, sem empresa, motorista ou placa</td>
                   <td>Endereço aproximado da foto de vistoria, quando o recurso está ativo</td>
@@ -362,8 +371,14 @@
                 </tr>
                 <tr>
                   <td>Vercel</td>
-                  <td>Nenhum dado pessoal (apenas arquivos estáticos)</td>
-                  <td>Hospedagem do site (SPA)</td>
+                  <td>
+                    Em trânsito, os dados que o site envia ao backend e recebe dele; e os dados de
+                    visita descritos na seção 8
+                  </td>
+                  <td>
+                    Hospedagem do site, encaminhamento das chamadas ao backend (Render) e contagem
+                    de visitas (Vercel Web Analytics, seção 8)
+                  </td>
                   <td>Global (edge)</td>
                 </tr>
                 <tr>
@@ -388,8 +403,8 @@
         <section id="transferencia-internacional">
           <h2>5. Transferência internacional</h2>
           <p>
-            Alguns dos nossos provedores (Supabase, Stripe, Google, Resend, Render, Mapbox e
-            Anthropic) estão sediados ou armazenam dados nos Estados Unidos. Quando dados pessoais
+            Alguns dos nossos provedores (Supabase, Stripe, Google, Resend, Render, Vercel,
+            Mapbox e Anthropic) estão sediados ou armazenam dados nos Estados Unidos. Quando dados pessoais
             são processados por eles, ocorre uma <strong>transferência internacional</strong>.
           </p>
           <p>
@@ -527,8 +542,9 @@
               <strong>TLS</strong> (HTTPS).
             </li>
             <li>
-              O banco Supabase é protegido por <strong>Row Level Security (RLS)</strong>,
-              garantindo que cada empresa só enxerga os próprios dados.
+              No banco de dados (Supabase), o <strong>Row Level Security (RLS)</strong> bloqueia o
+              acesso direto às tabelas. Quem separa os dados de cada empresa é o
+              <strong>nosso servidor</strong>, que confere a empresa de quem faz o pedido.
             </li>
             <li>
               Backups automáticos e logs de auditoria são mantidos pelos provedores de
@@ -545,22 +561,48 @@
             decidir o que melhorar. Ele grava um <strong>cookie</strong> no seu navegador.
           </p>
           <p>
-            Esse cookie <strong>só é gravado se você aceitar</strong>. A tag é carregada
-            com o consentimento negado por padrão: enquanto você não decidir, ou se você
-            recusar, nada é gravado e nada é enviado. Recusar não limita nenhuma
-            funcionalidade do site.
+            Esse cookie <strong>só é gravado se você aceitar</strong>. Enquanto você
+            não decidir, ou se você recusar, o Google Analytics nem é carregado: ele não grava nada
+            e nada é enviado a ele. Recusar não limita nenhuma funcionalidade do site.
+          </p>
+          <p>
+            Se você aceitar, o Google recebe o endereço e o título das páginas que você visita, a
+            página de onde você veio, a data e a hora, a localização aproximada, o tipo de aparelho,
+            o sistema e o navegador. Do endereço saem antes os códigos de acesso e as buscas; o
+            caminho pode conter o identificador interno de um cadastro. O Google recebe também a
+            rolagem da página e o clique em links para outros sites (só o domínio do link), e é
+            avisado quando uma conta é criada ou o primeiro veículo é cadastrado, sem nome, e-mail
+            ou empresa.
           </p>
           <p>
             Você pode mudar de ideia quando quiser:
             <button type="button" class="legal-inline-button" (click)="revokeAnalyticsConsent()">
               rever minha escolha de cookies
-            </button>. Isso volta o consentimento para negado, <strong>apaga os cookies que o
+            </button>. Isso desliga o Google Analytics na hora, <strong>apaga os cookies que o
             Google Analytics já tinha gravado neste navegador para este site</strong> e
             pergunta de novo.
           </p>
           <p>
-            Além do Google Analytics, não usamos outros trackers (não temos Amplitude,
-            PostHog, Hotjar, Sentry ou similares).
+            Usamos também o <strong>Vercel Web Analytics</strong>, da empresa que hospeda o
+            site, para contar as visitas às páginas. Ele é carregado em todas as páginas,
+            <strong>não depende da sua escolha de cookies</strong> e não grava cookie no seu
+            navegador. A cada página, a Vercel pode registrar o endereço da página, a data e
+            a hora, o site de onde você veio, a localização aproximada (país, estado e cidade), o
+            tipo de aparelho, o sistema e o navegador. Segundo a Vercel, o visitante é
+            reconhecido por um código criado a partir da requisição, e a sessão é descartada
+            depois de 24 horas.
+          </p>
+          <p>
+            Antes de enviar, <strong>retiramos do endereço da página</strong> os parâmetros e o
+            que vem depois do <code>#</code>, onde podem estar códigos de acesso e buscas. Ficam
+            só os marcadores de campanha (<code>utm_source</code> e similares), sem os que
+            contêm <code>&#64;</code>. O caminho da página é enviado e pode conter o identificador
+            interno de um cadastro. Na página inicial e no login, podemos acrescentar qual versão
+            da página inicial você viu e em que parte dela clicou.
+          </p>
+          <p>
+            Fora o Google Analytics e o Vercel Web Analytics, não usamos outras ferramentas de
+            análise de uso (não temos Amplitude, PostHog, Hotjar, Sentry ou similares).
           </p>
           <p>
             <strong>De onde você veio.</strong> Quando você chega ao site por um link com
@@ -575,18 +617,62 @@
           </p>
           <p>
             Quando você cria a sua empresa, essa origem vai junto com o cadastro, fica
-            registrada na empresa enquanto ela existir e é apagada do seu navegador. Só a
-            equipe do MyCarsHub a vê, para saber quais canais trazem clientes; ela não é
-            enviada a terceiros.
+            registrada na empresa enquanto ela existir e é apagada do seu navegador. Esse registro
+            só a equipe do MyCarsHub vê, para saber quais canais trazem clientes.
           </p>
           <p>
-            Para manter você logado, guardamos algumas informações no
-            <strong>sessionStorage</strong> do seu navegador — que é apagado quando você
-            fecha a aba. São elas: token de autenticação (<code>authToken</code>),
-            dados básicos do usuário, empresa selecionada
-            (<code>selectedCompanyId</code>), papel ativo
-            (<code>selectedRole</code>) e um marcador de onboarding concluído
-            (<code>onboardingCompleted</code>).
+            Os marcadores de campanha do link, junto com o endereço da página, também vão para as
+            ferramentas de visita: a Vercel e, só se você aceitar os cookies, o Google, que recebe
+            ainda os marcadores de anúncio dele (como <code>gclid</code>). O código de indicação não
+            vai para nenhuma das duas.
+          </p>
+          <p>
+            Para manter você logado e não perder o que você digitou, guardamos informações no
+            <strong>sessionStorage</strong> do seu navegador, que é apagado quando você fecha a aba:
+          </p>
+          <ul>
+            <li>
+              <strong>Acesso</strong>: token de autenticação, dados básicos do usuário, empresas, empresa e
+              papel selecionados, recursos ligados, forma de entrada e etapas já vistas
+              (<code>token</code>, <code>id</code>, <code>name</code>, <code>email</code>, <code>systemRole</code>, <code>userCompanies</code>, <code>selectedCompanyId</code>, <code>selectedCompanyName</code>, <code>selectedRole</code>, <code>features</code>, <code>authMethod</code>, <code>onboardingCompleted</code>, <code>tourSeen</code>); convite em andamento
+              (<code>pendingInviteToken</code>, <code>inviteOnboardingToken</code>) e a página para
+              onde voltar depois do login (<code>returnAfterLogin</code>).
+            </li>
+            <li>
+              <strong>Rascunhos de formulários</strong>: os da criação da conta
+              (<code>mch.onboarding.account.v1</code>) podem ter o seu nome, CPF, CNPJ e
+              telefone; os de um aluguel novo (<code>rentalCreateDraft</code>, <code>rentalDraft</code>) têm o
+              motorista e o carro escolhidos, valores, datas e observações; os do ajuste de
+              contrato (<code>contractAiDraftId</code>, <code>contractAiDecisions</code>, <code>contractAiBlocks</code>)
+              têm só as suas respostas, sem o texto.
+            </li>
+            <li>
+              <strong>Andamento de telas</strong>: plano escolhido e pagamento em andamento
+              (<code>planIntent</code>, <code>billingCheckoutPending</code>, <code>billingCheckoutPlanCode</code>),
+              locadora adicionada, com o e-mail do dono (<code>addCompanyReturn</code>), placas da
+              consulta de multas em andamento (<code>fineLookupBatch</code>), campanha do link de
+              chegada e clique na página inicial (<code>ga4Campaign</code>, <code>mch:lp-cta</code>), avisos
+              já vistos e cartões abertos (<code>tipsLater</code>, <code>mch:paywall-shown</code>, <code>mch:past-due-later</code>, <code>rental-detail</code>).
+            </li>
+          </ul>
+          <p>
+            No <strong>localStorage</strong>, que fica até você limpar os dados do navegador, guardamos:
+          </p>
+          <ul>
+            <li>
+              <strong>Suas preferências</strong>: escolha de cookies (<code>analyticsConsent</code>), tema
+              (<code>mch:theme</code>), dicas (<code>mch:tips-off</code>, <code>mch:tips-replay</code>) e o
+              aviso do primeiro veículo dispensado (<code>firstVehicleSkipped</code>).
+            </li>
+            <li>
+              <strong>Medição</strong>: versão da página inicial sorteada (<code>mch:lp</code>) e, só com
+              cookies aceitos, a marca de que o Google já foi avisado de um cadastro
+              (<code>ga4Conversion</code>).
+            </li>
+          </ul>
+          <p>
+            O navegador guarda também uma cópia dos arquivos do site (telas e imagens), para abrir
+            mais rápido.
           </p>
           <p>
             A ferramenta de build (Angular CLI) coleta telemetria anônima de
@@ -849,7 +935,7 @@
           <p>
             A rental company may register the owners of the vehicles it manages on their behalf,
             to track the monthly payout to each one. For each owner we keep: name, CPF
-            (required), CNPJ (optional), phone, email, Pix key and address (optional). CPF, CNPJ,
+            or CNPJ, at least one of the two, phone, email, Pix key and address (optional). CPF, CNPJ,
             Pix key and address are encrypted at rest; CPF, CNPJ and Pix key are shown masked on
             screen.
           </p>
@@ -963,7 +1049,7 @@
                 </tr>
                 <tr>
                   <td>Asaas</td>
-                  <td>Name, CPF/CNPJ, email, phone, amounts and dates of the driver being charged</td>
+                  <td>Name, CPF/CNPJ, email, phone, address, amounts and dates of the driver being charged</td>
                   <td>
                     The rental company's charges to drivers (Pix, boleto, card), made in the
                     rental company's own Asaas account, with its own API key
@@ -989,9 +1075,12 @@
                   <td>Brazil</td>
                 </tr>
                 <tr>
-                  <td>Google (OAuth)</td>
-                  <td>Name and email</td>
-                  <td>Sign in with Google</td>
+                  <td>Google</td>
+                  <td>
+                    When signing in with Google, name and email. Only after cookies are accepted, the
+                    Google Analytics visit data (section 8)
+                  </td>
+                  <td>Sign in with Google and, if you accept, measuring how the site is used</td>
                   <td>USA</td>
                 </tr>
                 <tr>
@@ -1013,6 +1102,12 @@
                   <td>Global</td>
                 </tr>
                 <tr>
+                  <td>ViaCEP</td>
+                  <td>The postal code typed and, since the request leaves from your browser, the IP address</td>
+                  <td>Filling in street, district, city and state from the postal code</td>
+                  <td>Brazil</td>
+                </tr>
+                <tr>
                   <td>Mapbox</td>
                   <td>Rounded latitude and longitude of the photo, with no company, driver or plate</td>
                   <td>Approximate address of the inspection photo, when the feature is on</td>
@@ -1026,8 +1121,14 @@
                 </tr>
                 <tr>
                   <td>Vercel</td>
-                  <td>No personal data (static assets only)</td>
-                  <td>Frontend (SPA) hosting</td>
+                  <td>
+                    In transit, the data the site sends to the backend and receives from it; and the
+                    visit data described in section 8
+                  </td>
+                  <td>
+                    Site hosting, forwarding of calls to the backend (Render) and visit counting
+                    (Vercel Web Analytics, section 8)
+                  </td>
                   <td>Global (edge)</td>
                 </tr>
                 <tr>
@@ -1052,8 +1153,8 @@
         <section id="transferencia-internacional">
           <h2>5. International transfers</h2>
           <p>
-            Some of our providers (Supabase, Stripe, Google, Resend, Render, Mapbox and Anthropic)
-            are headquartered or store data in the United States. When personal data is processed
+            Some of our providers (Supabase, Stripe, Google, Resend, Render, Vercel, Mapbox and
+            Anthropic) are headquartered or store data in the United States. When personal data is processed
             by them, an <strong>international transfer</strong> takes place.
           </p>
           <p>
@@ -1186,8 +1287,9 @@
               <strong>TLS</strong> (HTTPS).
             </li>
             <li>
-              The Supabase database is protected by <strong>Row Level Security (RLS)</strong>,
-              ensuring each company only sees its own data.
+              In the database (Supabase), <strong>Row Level Security (RLS)</strong> blocks direct
+              access to the tables. What separates each company's data is
+              <strong>our server</strong>, which checks the company of whoever makes the request.
             </li>
             <li>
               Automatic backups and audit logs are maintained by the hosting providers.
@@ -1203,22 +1305,46 @@
             what to improve. It stores a <strong>cookie</strong> in your browser.
           </p>
           <p>
-            That cookie <strong>is only stored if you accept it</strong>. The tag loads
-            with consent denied by default: until you decide, or if you decline, nothing
-            is stored and nothing is sent. Declining does not limit any feature of the
-            site.
+            That cookie <strong>is only stored if you accept it</strong>. Until you decide, or
+            if you decline, Google Analytics is not even loaded: it stores nothing and nothing is
+            sent to it. Declining does not limit any feature of the site.
+          </p>
+          <p>
+            If you accept, Google receives the address and title of the pages you visit, the page
+            you came from, the date and time, the approximate location, the type of device, the
+            system and the browser. Access codes and searches are removed from the address first;
+            the path may contain the internal identifier of a record. Google also receives page
+            scrolling and clicks on links to other sites (only the link's domain), and is told when
+            an account is created or the first vehicle is registered, with no name, email or
+            company.
           </p>
           <p>
             You can change your mind at any time:
             <button type="button" class="legal-inline-button" (click)="revokeAnalyticsConsent()">
               review my cookie choice
-            </button>. This returns consent to denied, <strong>deletes the cookies Google
+            </button>. This turns Google Analytics off right away, <strong>deletes the cookies Google
             Analytics had already stored in this browser for this site</strong> and asks
             again.
           </p>
           <p>
-            Apart from Google Analytics, we use no other trackers (no Amplitude, PostHog,
-            Hotjar, Sentry or similar).
+            We also use <strong>Vercel Web Analytics</strong>, from the company that hosts the
+            site, to count page visits. It loads on every page, <strong>does not depend on
+            your cookie choice</strong> and stores no cookie in your browser. For each page, Vercel may record the page address, the date and time,
+            the site you came from, the approximate location (country, state and city), the type
+            of device, the system and the browser. According to Vercel, the visitor is recognised
+            by a code created from the request, and the session is discarded after 24 hours.
+          </p>
+          <p>
+            Before sending, <strong>we remove from the page address</strong> the parameters and
+            whatever comes after the <code>#</code>, where access codes and searches may be. Only
+            campaign tags stay (<code>utm_source</code> and similar), without those that contain
+            <code>&#64;</code>. The page path is sent and may contain the internal identifier of a
+            record. On the home page and at login, we may add which version of the home page you
+            saw and which part of it you clicked.
+          </p>
+          <p>
+            Other than Google Analytics and Vercel Web Analytics, we use no other usage analysis
+            tools (no Amplitude, PostHog, Hotjar, Sentry or similar).
           </p>
           <p>
             <strong>Where you came from.</strong> When you reach the site through a link
@@ -1234,16 +1360,60 @@
           <p>
             When you create your company, this origin is sent with the sign-up, recorded on
             the company for as long as it exists, and deleted from your browser. Only the
-            MyCarsHub team sees it, to learn which channels bring customers; it is not sent
-            to third parties.
+            MyCarsHub team sees this record, to learn which channels bring customers.
           </p>
           <p>
-            To keep you signed in, we store some information in your browser's
-            <strong>sessionStorage</strong> — which is cleared when you close the tab.
-            These are: authentication token (<code>authToken</code>), basic user data,
-            selected company (<code>selectedCompanyId</code>), active role
-            (<code>selectedRole</code>) and an onboarding-completed flag
-            (<code>onboardingCompleted</code>).
+            The campaign tags of the link, together with the page address, also go to the visit
+            tools: Vercel and, only if you accept cookies, Google, which also receives its own ad
+            tags (such as <code>gclid</code>). The referral code goes to neither of them.
+          </p>
+          <p>
+            To keep you signed in and not lose what you typed, we store information in your
+            browser's <strong>sessionStorage</strong>, which is cleared when you close the tab:
+          </p>
+          <ul>
+            <li>
+              <strong>Access</strong>: authentication token, basic user data, companies, selected company and
+              role, features turned on, sign-in method and steps already seen
+              (<code>token</code>, <code>id</code>, <code>name</code>, <code>email</code>, <code>systemRole</code>, <code>userCompanies</code>, <code>selectedCompanyId</code>, <code>selectedCompanyName</code>, <code>selectedRole</code>, <code>features</code>, <code>authMethod</code>, <code>onboardingCompleted</code>, <code>tourSeen</code>); invite in progress
+              (<code>pendingInviteToken</code>, <code>inviteOnboardingToken</code>) and the page to
+              return to after signing in (<code>returnAfterLogin</code>).
+            </li>
+            <li>
+              <strong>Form drafts</strong>: those of account creation
+              (<code>mch.onboarding.account.v1</code>) may hold your name, CPF, CNPJ and
+              phone; those of a new rental (<code>rentalCreateDraft</code>, <code>rentalDraft</code>) hold the
+              chosen driver and car, amounts, dates and notes; those of the contract adjustment
+              (<code>contractAiDraftId</code>, <code>contractAiDecisions</code>, <code>contractAiBlocks</code>)
+              hold only your answers, without the text.
+            </li>
+            <li>
+              <strong>Screens in progress</strong>: chosen plan and payment in progress
+              (<code>planIntent</code>, <code>billingCheckoutPending</code>, <code>billingCheckoutPlanCode</code>),
+              rental company added, with its owner's email (<code>addCompanyReturn</code>), plates
+              of the fine lookup in progress (<code>fineLookupBatch</code>), campaign of the
+              arrival link and click on the home page (<code>ga4Campaign</code>, <code>mch:lp-cta</code>),
+              notices already seen and open cards (<code>tipsLater</code>, <code>mch:paywall-shown</code>, <code>mch:past-due-later</code>, <code>rental-detail</code>).
+            </li>
+          </ul>
+          <p>
+            In <strong>localStorage</strong>, which stays until you clear your browser data, we store:
+          </p>
+          <ul>
+            <li>
+              <strong>Your preferences</strong>: cookie choice (<code>analyticsConsent</code>), theme
+              (<code>mch:theme</code>), tips (<code>mch:tips-off</code>, <code>mch:tips-replay</code>) and the
+              dismissed first-vehicle notice (<code>firstVehicleSkipped</code>).
+            </li>
+            <li>
+              <strong>Measurement</strong>: the home page version drawn for you (<code>mch:lp</code>) and, only
+              with cookies accepted, the mark that Google was already told of a registration
+              (<code>ga4Conversion</code>).
+            </li>
+          </ul>
+          <p>
+            The browser also keeps a copy of the site's files (screens and images), to open
+            faster.
           </p>
           <p>
             The build tool (Angular CLI) collects anonymous development telemetry, but
