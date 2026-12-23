@@ -105,7 +105,7 @@ export interface ReimbursementVehicleOption {
             />
           </div>
           @if (vehicles().length > 1 && !editing()) {
-            <app-form-field label="Carro" [required]="true" describedByExtra="rb-vehicle-error">
+            <app-form-field label="Carro" [required]="true" [error]="shown().vehicleId ?? null">
               <app-field-box select>
                 <select
                   appFieldControl
@@ -120,7 +120,6 @@ export interface ReimbursementVehicleOption {
                   }
                 </select>
               </app-field-box>
-              <p id="rb-vehicle-error" class="mt-1 text-sm text-danger-note empty:hidden" aria-live="polite">{{ shown().vehicleId }}</p>
             </app-form-field>
           }
           <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-3">
@@ -171,7 +170,7 @@ export interface ReimbursementVehicleOption {
             [max]="today"
             [error]="shown().date ?? null"
           />
-          <app-form-field label="Hora (opcional)" describedByExtra="rb-time-error">
+          <app-form-field label="Hora (opcional)" [error]="shown().time ?? null">
             <input
               appFieldControl
               type="time"
@@ -180,7 +179,6 @@ export interface ReimbursementVehicleOption {
               [value]="draft().time"
               (input)="onField('time', $event)"
             />
-            <p id="rb-time-error" class="mt-1 text-sm text-danger-note empty:hidden" aria-live="polite">{{ shown().time }}</p>
           </app-form-field>
           <app-attachment-picker
             label="Comprovante"

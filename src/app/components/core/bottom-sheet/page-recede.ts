@@ -36,19 +36,25 @@ export class PageRecede {
    * aparece. Por isso ela é montada com a página no lugar; tudo na mesma tarefa, nada pisca.
    */
   whileInPlace(layer: HTMLElement, raise: () => void): void {
-    const moved = this.frame?.style.transform;
-    if (!this.frame || !moved) {
+    const frame = this.frame;
+    const moved = frame?.style.transform;
+    if (!frame || !moved) {
       raise();
       return;
     }
-    this.frame.style.transform = '';
-    layer.style.display = 'none';
-    // Ler a altura obriga o navegador a desmontar e a remontar a folha agora.
-    void layer.offsetHeight;
-    layer.style.display = '';
-    raise();
-    void layer.offsetHeight;
-    this.frame.style.transform = moved;
+    try {
+      frame.style.transform = '';
+      layer.style.display = 'none';
+      // Ler a altura obriga o navegador a desmontar e a remontar a folha agora.
+      void layer.offsetHeight;
+      layer.style.display = '';
+      raise();
+      void layer.offsetHeight;
+    } finally {
+      // Se a folha não subir, a página ainda volta para onde estava.
+      layer.style.display = '';
+      frame.style.transform = moved;
+    }
   }
 
   private take(): HTMLElement | null {

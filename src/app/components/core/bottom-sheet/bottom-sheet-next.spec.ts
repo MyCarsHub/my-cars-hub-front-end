@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideUiNextOn } from '../../../services/ui-next.testing';
 import { ScrollLock } from '../overlay/scroll-lock.service';
 import { BottomSheet } from './bottom-sheet';
+import { PageRecede } from './page-recede';
 import type { SheetShape } from './sheet-look';
 import { drag, dropTopLayer, stubMedia, stubSheetHeight, stubTopLayer } from './sheet.testing';
 
@@ -402,6 +403,22 @@ describe('BottomSheet no visual novo', () => {
       const layer = dialogs()[1].closest<HTMLElement>('[popover]')!;
       expect(layer.style.display).toBe('');
       expect(layer.contains(document.activeElement)).toBe(true);
+    });
+
+    it('se a folha não sobe, a página volta para onde estava e a folha não fica escondida', () => {
+      const frame = $('#frame');
+      const recede = new PageRecede(document);
+      const layer = document.createElement('div');
+      recede.to(1);
+      const moved = frame.style.transform;
+      expect(moved).toContain('scale(');
+      const failing = () => {
+        throw new Error('não subiu');
+      };
+      expect(() => recede.whileInPlace(layer, failing)).toThrow('não subiu');
+      expect(frame.style.transform).toBe(moved);
+      expect(layer.style.display).toBe('');
+      recede.to(0);
     });
 
     it('o alerta cresce no centro também no celular, sem arrastar nem recuar a página', () => {

@@ -127,6 +127,7 @@ describe('OwnerStatement no visual novo', () => {
     expect(text(el.querySelector('[data-payout-hero-value]'))).toBe('R$ 627,80');
     expect(text(el.querySelector('#statement-hero-title'))).toBe('A repassar para Olívia');
     expect(action()?.label()).toBe('Marcar como repassado');
+    expect(action()?.quiet?.()).toBe(true);
     action()!.run();
     fixture.detectChanges();
     expect(el.querySelector('app-mark-payout-sheet')).toBeTruthy();
@@ -144,6 +145,21 @@ describe('OwnerStatement no visual novo', () => {
     expect(action()?.label()).toBe('Compartilhar');
     action()!.run();
     expect(print).toHaveBeenCalledTimes(1);
+  });
+
+  it('nada recebido: "Mudar datas" segue laranja na barra, com o período aberto ou fechado', () => {
+    for (const day of ['2026-12-10', '2026-12-16']) {
+      vi.setSystemTime(new Date(`${day}T15:00:00Z`));
+      const { action } = setup({ ...PENDING, status: 'NOT_RECEIVED', totalCents: 0 });
+      expect(action()?.label()).toBe('Mudar datas');
+      expect(action()?.quiet?.()).toBe(false);
+    }
+  });
+
+  it('quem recebe: CPF ou CNPJ conforme o documento que o back manda', () => {
+    const row = (documentMasked: string) => text(setup({ ...PENDING, documentMasked }).el.querySelector('[data-side-document] dt'));
+    expect(row('***.***.**X-56')).toBe('CPF');
+    expect(row('**.***.***/****-81')).toBe('CNPJ');
   });
 
   it('repassado: mostra o valor pago, não o recalculado', () => {

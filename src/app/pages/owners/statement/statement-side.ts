@@ -12,6 +12,7 @@ import type { PeriodStatement } from '../../../types/owner-period.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
 import { statementState } from '../../../utils/owner-payout-now';
 import { changeWhen } from '../../../utils/payout-edit-view';
+import { documentKind } from '../../../utils/owners-view';
 import { statementAccount } from '../../../utils/payout-periods';
 import type { ReceiptView } from './statement-summary';
 
@@ -74,8 +75,8 @@ import type { ReceiptView } from './statement-summary';
     <app-list-group heading="Quem recebe" flushTop data-side-owner>
       <dl appKvList dense>
         <div><dt>Proprietário</dt><dd>{{ s.ownerName }}</dd></div>
-        @if (s.documentMasked) {
-          <div><dt>CPF</dt><dd>{{ s.documentMasked }}</dd></div>
+        @if (s.documentMasked; as masked) {
+          <div data-side-document><dt>{{ documentKind(masked) }}</dt><dd>{{ masked }}</dd></div>
         }
         <div><dt>Chave Pix</dt><dd>{{ s.pixKeyMasked ?? 'Não cadastrada' }}</dd></div>
         <div><dt>Carros no período</dt><dd>{{ s.cars.length }}</dd></div>
@@ -103,6 +104,7 @@ export class StatementSide {
   readonly receipt = input<ReceiptView | null>(null);
   readonly receiptLoading = input(false);
   private readonly today = todayInBusinessTz();
+  protected readonly documentKind = documentKind;
 
   protected readonly account = computed(() => statementAccount(this.statement()));
   protected readonly total = computed(() => formatBRL(this.statement().totalCents));

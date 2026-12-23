@@ -267,7 +267,8 @@ export class OwnerStatement implements OnInit {
           this.dock.take({
             label: () => (dates ? 'Mudar datas' : ready ? 'Marcar como repassado' : 'Compartilhar'),
             icon: () => (dates ? 'calendar' : ready ? 'check' : 'upload'),
-            quiet: () => state === 'open',
+            // Embaixo do cartão laranja o botão da barra é o claro.
+            quiet: () => !dates && (state === 'open' || ready),
             run: () => (dates ? this.changeDates() : ready ? this.marking.set(true) : this.share()),
           }),
         ),
@@ -319,7 +320,7 @@ export class OwnerStatement implements OnInit {
     this.reading.unsubscribe();
     this.receiptReading.unsubscribe();
     this.receiptLoading.set(false);
-    this.reading =this.periods.statement(this.ownerId, key).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.reading = this.periods.statement(this.ownerId, key).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (s) => {
         const blocked = this.reloading() ? cannotMark(s, this.today) : null;
         this.reloading.set(false);

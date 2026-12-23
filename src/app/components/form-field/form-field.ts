@@ -65,6 +65,8 @@ export class FormField {
   readonly label = input('');
   /** The control this field represents. Drives the error message and ARIA state. */
   readonly control = input<AbstractControl | null>(null);
+  /** O erro de quem valida sem reactive forms (as folhas de repasse); `null` = sem erro. */
+  readonly error = input<string | null>(null);
   /** Explicit DOM id; auto-generated when omitted. */
   readonly controlId = input('');
   /** Persistent helper text, hidden while an error is showing. */
@@ -106,6 +108,8 @@ export class FormField {
 
   readonly errorMessage = computed<string | null>(() => {
     this.controlEvent();
+    const given = this.error();
+    if (given) return given;
     const control = this.control();
     if (!control) return null;
     if (this.showWhen() === 'touched' && !control.touched && !control.dirty) return null;
