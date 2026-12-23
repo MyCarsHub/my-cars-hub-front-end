@@ -3,9 +3,9 @@
   description="Preencha as informações do motorista."
 >
   @if (loading()) {
-    <div class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm">
-      Carregando…
-    </div>
+    <div class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm">Carregando…</div>
+  } @else if (loadError(); as reason) {
+    <app-load-failed [message]="reason" (retry)="loadDriver()" (back)="cancel()" />
   } @else if (sentInvite(); as sent) {
     <!-- Driver saved AND invite sent: stay here so the link can be copied / sent before leaving. -->
     <section class="space-y-4" data-testid="invite-sent">

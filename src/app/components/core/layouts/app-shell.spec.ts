@@ -3,7 +3,7 @@ import { Router, provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Component, signal } from '@angular/core';
 import { of } from 'rxjs';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 
 import { AppShell, isPageChange } from './app-shell';
 import { LayoutStore } from './layout.store';
@@ -142,6 +142,11 @@ describe('AppShell — gate do sino de notificações', () => {
  * `billingAccessGuard`, então a tela nunca manda para `/billing` quem esses guards recusam.
  */
 describe('AppShell — paywall por papel', () => {
+  // Já baixada, a folha abre na hora, com a máquina ocupada ou não.
+  beforeAll(async () => {
+    await import('../../added-company-block/added-company-block-sheet');
+  });
+
   function configure(
     role: string | null,
     blocked = true,

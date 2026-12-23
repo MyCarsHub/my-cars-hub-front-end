@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { DockCreate } from '../../components/core/dock/dock.store';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
@@ -71,6 +72,7 @@ import { VehicleQueryFilter } from '../../components/lists/vehicle-filter-chip/v
     AlertBanner,
     PaidByBadge,
     VehicleFilterChip,
+    DockCreate,
   ],
   providers: [VehicleQueryFilter],
   templateUrl: './incidents-list.html',

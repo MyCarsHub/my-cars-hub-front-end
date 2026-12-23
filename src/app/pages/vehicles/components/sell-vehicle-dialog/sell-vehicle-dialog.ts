@@ -1,15 +1,20 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
   computed,
   effect,
+  inject,
   input,
   output,
   signal,
   viewChild,
 } from '@angular/core';
 import { animate, style, transition, trigger } from '@angular/animations';
+import { BottomSheet } from '../../../../components/core/bottom-sheet/bottom-sheet';
+import { Button } from '../../../../components/core/button/button';
+import { UiNext } from '../../../../services/ui-next.service';
 import { parsePtBrMoneyCents } from '../../../../utils/ptbr-number';
 import { applyPtBrMoneyMask } from '../../../../utils/ptbr-money-mask';
 import { CreateVehicleSaleRequest } from '../../../../types/vehicle.types';
@@ -41,6 +46,7 @@ export type SellVehicleFormValue = CreateVehicleSaleRequest;
 @Component({
   selector: 'app-sell-vehicle-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [BottomSheet, Button, NgTemplateOutlet],
   templateUrl: './sell-vehicle-dialog.html',
   host: {
     '(document:keydown.escape)': 'onEscape($event)',
@@ -87,6 +93,7 @@ export class SellVehicleDialog {
   readonly confirmed = output<SellVehicleFormValue>();
   readonly cancelled = output<void>();
 
+  protected readonly next = inject(UiNext).on;
   private readonly buyerRef = viewChild<ElementRef<HTMLInputElement>>('buyerInput');
 
   /**
@@ -213,7 +220,7 @@ export class SellVehicleDialog {
   }
 
   /** Há algo digitado que seria perdido ao fechar. */
-  private readonly dirty = computed(
+  protected readonly dirty = computed(
     () => this.buyerName().trim() !== '' || this.saleDate() !== '' || this.amount().trim() !== '',
   );
 
@@ -234,7 +241,8 @@ export class SellVehicleDialog {
   }
 
   protected onEscape(event: Event): void {
-    if (!this.open() || this.busy() || this.dirty()) return;
+    // No visual novo quem ouve o Esc é a folha.
+    if (this.next() || !this.open() || this.busy() || this.dirty()) return;
     event.preventDefault();
     this.cancelled.emit();
   }

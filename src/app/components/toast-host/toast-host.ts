@@ -1,10 +1,21 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DOCUMENT,
+  DestroyRef,
+  ElementRef,
+  afterRenderEffect,
+  computed,
+  inject,
+  viewChild,
+} from '@angular/core';
 import { animate, style, transition, trigger } from '@angular/animations';
 import {
   NotificationKind,
   NotificationService,
 } from '../../services/notification.service';
 import { ImpersonationService } from '../../services/impersonation.service';
+import { TOP_RANK, raiseAboveAll, stayAbove } from '../core/bottom-sheet/top-layer';
 
 interface ToastStyle {
   container: string;
@@ -42,6 +53,20 @@ const KIND_STYLES: Record<NotificationKind, ToastStyle> = {
   selector: 'app-toast-host',
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './toast-host.html',
+  // Desfaz o que o navegador põe em todo `popover`; sem o atributo nada disto se aplica.
+  styles: `
+    [popover] {
+      height: auto;
+      overflow: visible;
+      background: none;
+    }
+    @media (max-width: 639.98px) {
+      [popover] {
+        top: auto;
+        width: auto;
+      }
+    }
+  `,
   animations: [
     trigger('toast', [
       transition(':enter', [
@@ -57,6 +82,7 @@ const KIND_STYLES: Record<NotificationKind, ToastStyle> = {
 export class ToastHost {
   private readonly notificationService = inject(NotificationService);
   private readonly impersonation = inject(ImpersonationService);
+  private readonly layer = viewChild.required<ElementRef<HTMLElement>>('layer');
 
   /**
    * No desktop os toasts moram no topo à direita — exatamente onde a barra de
@@ -78,6 +104,17 @@ export class ToastHost {
       styles: KIND_STYLES[n.kind],
     })),
   );
+
+  constructor() {
+    afterRenderEffect(() => {
+      if (this.toasts().length > 0) raiseAboveAll(this.layer().nativeElement, TOP_RANK.toast);
+    });
+    inject(DestroyRef).onDestroy(
+      stayAbove(inject(DOCUMENT), TOP_RANK.toast, () =>
+        this.toasts().length > 0 ? this.layer().nativeElement : null,
+      ),
+    );
+  }
 
   protected dismiss(id: number): void {
     this.notificationService.dismiss(id);

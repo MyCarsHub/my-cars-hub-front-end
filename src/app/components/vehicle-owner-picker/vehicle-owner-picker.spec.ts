@@ -1,13 +1,14 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnersService } from '../../services/owners.service';
 import { Owner } from '../../types/owner.types';
+import { OwnerDocumentType } from '../../types/vehicle.types';
 import { VehicleOwnerPicker } from './vehicle-owner-picker';
 
 function owner(id: string, name: string, cpf: string | null, cnpj: string | null = null): Owner {
@@ -19,11 +20,14 @@ function owner(id: string, name: string, cpf: string | null, cnpj: string | null
 
 @Component({
   imports: [VehicleOwnerPicker],
-  template: `<app-vehicle-owner-picker [control]="control" [legacyMasked]="legacy()" />`,
+  template: `<app-vehicle-owner-picker [control]="control" [documentType]="documentType" [legacyMasked]="legacy()"
+    [storedOwnerId]="stored()" />`,
 })
 class Host {
   readonly control = new FormControl('', { nonNullable: true });
   readonly legacy = signal<string | null>(null);
+  readonly documentType = new FormControl<OwnerDocumentType | ''>('', { nonNullable: true });
+  readonly stored = signal('');
 }
 
 /** Como no cadastro do carro: o seletor mora dentro do `<form>` que salva o veículo. */
@@ -31,12 +35,13 @@ class Host {
   imports: [ReactiveFormsModule, VehicleOwnerPicker],
   template: `<form [formGroup]="form">
     @if (open()) {
-      <app-vehicle-owner-picker [control]="form.controls.ownerId" />
+      <app-vehicle-owner-picker [control]="form.controls.ownerId" [documentType]="documentType" />
     }
   </form>`,
 })
 class FormHost {
   readonly form = new FormGroup({ ownerId: new FormControl('', { nonNullable: true }) });
+  readonly documentType = new FormControl<OwnerDocumentType | ''>('', { nonNullable: true });
   readonly open = signal(true);
 }
 
@@ -86,6 +91,29 @@ describe('VehicleOwnerPicker', () => {
     fixture.detectChanges();
     expect(host.control.value).toBe('o1');
     expect(el.textContent).toContain('O CPF ou CNPJ vem do cadastro do proprietário');
+  });
+
+  it('com CPF e CNPJ, o seletor mostra só o nome', () => {
+    setup();
+    vi.spyOn(TestBed.inject(OwnersService), 'list').mockReturnValue(of([owner('o4', 'Olívia Exemplo', '***.***.**X-09', '**.***.***/****-81')]));
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    const labels = Array.from(q<HTMLSelectElement>(fixture.nativeElement, '[data-owner-select]').options).map((o) => o.textContent?.trim());
+    expect(labels).toContain('Olívia Exemplo');
+  });
+
+  it('lista que não carregou: diz o motivo sob o seletor e tenta de novo', () => {
+    setup();
+    const list = vi.spyOn(TestBed.inject(OwnersService), 'list').mockReturnValue(throwError(() => new Error('boom')));
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBeTruthy();
+    list.mockReturnValue(of([owner('o1', 'Antônio Ribeiro', '***.***.**X-56')]));
+    q<HTMLButtonElement>(el, '[data-owner-list-retry]').click();
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    expect(q<HTMLSelectElement>(el, '[data-owner-select]').textContent).toContain('Antônio Ribeiro');
   });
 
   it('carro com documento avulso antigo: avisa que continua valendo até escolher alguém', () => {
@@ -152,6 +180,67 @@ describe('VehicleOwnerPicker', () => {
       closed.fixture.componentInstance.open.set(false);
       closed.fixture.detectChanges();
       expect(closed.form.valid).toBe(true);
+    });
+
+    it('o motivo aparece no campo do nome e some quando o que foi digitado é apagado (FIX-0983)', () => {
+      const { fixture, el } = openDraft();
+      const name = q<HTMLInputElement>(el, '[data-quick-name]');
+      const submit = () => {
+        q<HTMLFormElement>(el, 'form').dispatchEvent(new Event('submit'));
+        fixture.detectChanges();
+      };
+      type(el, '[data-quick-name]', 'Nova Dona');
+      submit();
+      expect(name.getAttribute('aria-invalid')).toBe('true');
+      expect(q(el, `#${name.getAttribute('aria-describedby')}`).textContent).toContain('ainda não foi cadastrado');
+      type(el, '[data-quick-name]', '');
+      fixture.detectChanges();
+      expect(el.querySelector('[data-owner-quick] [role=alert]')).toBeNull();
+      expect(name.getAttribute('aria-invalid')).toBeNull();
+    });
+
+    it('traz o bloco para a tela só quando o foco foi para o nome', async () => {
+      const { fixture, el } = openDraft();
+      document.body.append(fixture.nativeElement);
+      const scroll = vi.fn();
+      q<HTMLElement>(el, '[data-owner-quick]').scrollIntoView = scroll;
+      type(el, '[data-quick-name]', 'Nova Dona');
+      const submit = async () => {
+        q<HTMLFormElement>(el, 'form').dispatchEvent(new Event('submit'));
+        fixture.detectChanges();
+        await fixture.whenStable();
+      };
+      await submit();
+      expect(scroll).not.toHaveBeenCalled();
+      q<HTMLInputElement>(el, '[data-quick-name]').focus();
+      await submit();
+      expect(scroll).toHaveBeenCalledWith({ block: 'center' });
+    });
+
+    it('sem proprietário escolhido, diz como o carro fica salvo', () => {
+      const { fixture, el } = openDraft();
+      const note = () => el.querySelector('[data-owner-none]')?.textContent ?? null;
+      expect(note()).toContain('sem proprietário cadastrado');
+      type(el, '[data-quick-name]', 'Nova Dona');
+      fixture.detectChanges();
+      expect(note()).toBeNull();
+      q<HTMLButtonElement>(el, '[data-quick-cancel]').click();
+      fixture.detectChanges();
+      expect(note()).toContain('sem proprietário cadastrado');
+      fixture.componentInstance.form.controls.ownerId.setValue('o1');
+      fixture.componentRef.changeDetectorRef.markForCheck();
+      q<HTMLSelectElement>(el, '[data-owner-select]').dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(note()).toBeNull();
+    });
+
+    it('com documento antigo ou proprietário já gravado, não diz que fica sem proprietário', () => {
+      expect(setup('***.***.**X-25').el.querySelector('[data-owner-none]')).toBeNull();
+      const { fixture, el } = setup();
+      expect(el.querySelector('[data-owner-none]')).not.toBeNull();
+      fixture.componentInstance.stored.set('o1');
+      fixture.detectChanges();
+      expect(el.querySelector('[data-owner-none]')).toBeNull();
     });
 
     it('Enter no cadastro rápido cadastra o proprietário, não salva o carro', () => {

@@ -17,6 +17,23 @@ export function pagerLabel(
   return `${count} · ${where.charAt(0).toLowerCase()}${where.slice(1)}`;
 }
 
+/** New look: "1 a 20 de 87 usuários", the rows on screen. Without a total, today's text. */
+export function pagerRange(
+  page: number,
+  totalPages: number,
+  total: number | null,
+  shown: number,
+  noun: readonly [string, string],
+): string {
+  if (total === null || !Number.isFinite(total) || shown < 1) {
+    return pagerLabel(page, totalPages, total, noun);
+  }
+  // The last page is the only one that may be short, and it ends at the total.
+  const from = page + 1 >= totalPages ? total - shown + 1 : page * shown + 1;
+  const range = `${INTEGER.format(from)} a ${INTEGER.format(from + shown - 1)}`;
+  return `${range} de ${INTEGER.format(total)} ${total === 1 ? noun[0] : noun[1]}`;
+}
+
 const NAV =
   'mt-4 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3';
 const BUTTON =
@@ -38,7 +55,9 @@ const NEXT_BUTTON =
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { 'data-pager': '', 'aria-label': 'Paginação', '[class]': 'next() ? nextNav : nav' },
   template: `
-    <p data-pager-text class="text-xs text-fg-subtle tabular-nums next:text-sm">{{ text() }}</p>
+    <p data-pager-text class="text-xs text-fg-subtle tabular-nums next:pl-1 next:text-sm">
+      {{ text() }}
+    </p>
     <div class="flex gap-2 justify-end next:gap-0">
       <button
         type="button"
@@ -65,6 +84,8 @@ export class DataListPager {
   readonly page = input.required<number>();
   readonly totalPages = input.required<number>();
   readonly total = input<number | null>(null);
+  /** Rows on screen. */
+  readonly shown = input(0);
   readonly noun = input.required<readonly [string, string]>();
   readonly loading = input(false);
 
@@ -80,7 +101,9 @@ export class DataListPager {
     () => !this.loading() && this.page() + 1 < this.totalPages(),
   );
   protected readonly text = computed(() =>
-    pagerLabel(this.page(), this.totalPages(), this.total(), this.noun()),
+    this.next()
+      ? pagerRange(this.page(), this.totalPages(), this.total(), this.shown(), this.noun())
+      : pagerLabel(this.page(), this.totalPages(), this.total(), this.noun()),
   );
 
   protected goTo(delta: -1 | 1): void {

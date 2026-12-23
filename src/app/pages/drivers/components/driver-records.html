@@ -1,0 +1,279 @@
+@if (next()) {
+  <app-data-list
+    [columns]="columns"
+    [rows]="drivers()"
+    [rowId]="rowId"
+    [loading]="loading()"
+    [error]="error()"
+    [filtered]="filtered()"
+    noMatchText="Nenhum motorista encontrado com esses filtros."
+    emptyText="Nenhum motorista cadastrado."
+    ariaLabel="Motoristas"
+    cardsBelow="lg"
+    [fit]="true"
+    [rowTarget]="true"
+    [actionsLabel]="actionsLabel"
+    [menuHeader]="menuHeader"
+    [page]="page()"
+    [totalPages]="totalPages()"
+    [total]="total()"
+    [itemNoun]="noun"
+    (rowActivate)="openDetail($event)"
+    (pageChange)="pageChange.emit($event)"
+    (retry)="retry.emit()"
+    (clearFilters)="clearFilters.emit()"
+  >
+    <ng-template dataListLeading let-row><app-initials [name]="asDriver(row).name | personName" /></ng-template>
+
+    <ng-template dataListCell="name" let-row let-card="card">
+      @let driver = asDriver(row);
+      <a
+        data-driver-open
+        [routerLink]="['/motoristas', driver.id]"
+        [attr.aria-label]="'Ver detalhes de ' + (driver.name | personName)"
+        class="block rounded-lg font-semibold text-fg [overflow-wrap:anywhere] focus:outline-none
+               focus-visible:ring-2 focus-visible:ring-primary-400"
+        >{{ driver.name | personName }}</a
+      >
+      <!-- No celular o e-mail, o telefone e o número da CNH ficam na página do motorista. -->
+      @if (!card) {
+        <span class="block mt-1 text-xs font-normal text-fg-subtle [overflow-wrap:anywhere]">{{
+          driver.email ?? 'Sem e-mail'
+        }}</span>
+      }
+    </ng-template>
+
+    <ng-template dataListCell="car" let-row let-card="card">{{
+      carText(asDriver(row), card)
+    }}</ng-template>
+
+    <ng-template dataListCell="expiry" let-row>
+      @let driver = asDriver(row);
+      <span class="block tabular-nums">{{ formatDate(driver.licenseExpiry) }}</span>
+      @if (isExpiringSoon(driver.licenseExpiry)) {
+        <span class="block mt-1 text-xs text-fg">{{
+          expired(driver.licenseExpiry) ? 'Vencida' : 'Vence logo'
+        }}</span>
+      }
+    </ng-template>
+
+    <ng-template dataListCell="status" let-row let-card="card">
+      @let driver = asDriver(row);
+      <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+        <app-status-chip size="sm" [colorClass]="statusChip(driver.status)">{{
+          statusLabel(driver.status)
+        }}</app-status-chip>
+        @if (driver.registrationStatus === 'PENDING_ONBOARDING') {
+          <span data-testid="registration-pending-chip" class="text-fg-body"
+            >Cadastro pendente</span
+          >
+        }
+        <!-- Um fato só: o cadastro pendente cala a CNH, a não ser que ela esteja vencendo. -->
+        @if (
+          card &&
+          (driver.registrationStatus !== 'PENDING_ONBOARDING' ||
+            isExpiringSoon(driver.licenseExpiry))
+        ) {
+          <span
+            data-driver-license
+            class="tabular-nums"
+            [class]="isExpiringSoon(driver.licenseExpiry) ? 'text-fg-body' : ''"
+            >{{ licenseFact(driver) }}</span
+          >
+        }
+      </span>
+    </ng-template>
+
+    <ng-template dataListActions let-row>
+      @let driver = asDriver(row);
+      <a role="menuitem" dataListMenuItem [routerLink]="['/motoristas', driver.id, 'editar']">Editar</a>
+      <button
+        type="button"
+        role="menuitem"
+        [dataListMenuItem]="driver.status === 'SUSPENDED' ? 'success' : 'default'"
+        [disabled]="isWorking(driver)"
+        [attr.title]="toggleStatusTooltip(driver)"
+        (click)="statusToggled.emit(driver)"
+      >
+        {{ toggleStatusLabel(driver) }}
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        dataListMenuItem="danger"
+        [disabled]="isWorking(driver)"
+        [attr.title]="deleteTooltip(driver)"
+        (click)="removed.emit(driver)"
+      >
+        Excluir
+      </button>
+    </ng-template>
+
+    <a dataListEmptyAction appButton="neutral" routerLink="/motoristas/novo">Cadastrar primeiro motorista</a>
+  </app-data-list>
+} @else {
+  <div class="space-y-3 lg:hidden">
+    @for (driver of drivers(); track driver.id) {
+      <article
+        class="rounded-xl border border-edge bg-surface p-4 space-y-3 cursor-pointer
+               hover:border-primary-300 dark:hover:border-primary-500/40 transition-colors"
+        (click)="openDetail(driver)"
+        (keydown.enter)="openDetail(driver)"
+        tabindex="0"
+        [attr.aria-label]="'Ver detalhes de ' + (driver.name | personName)"
+      >
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0 flex-1">
+            <h3 class="text-sm font-semibold text-fg break-words">{{ driver.name | personName }}</h3>
+            <p class="text-xs text-fg-subtle mt-0.5 break-all">{{ driver.email ?? '—' }}</p>
+          </div>
+          <div class="flex flex-col items-end gap-1 shrink-0">
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide" [class]="statusChip(driver.status)"> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->
+            {{ statusLabel(driver.status) }}
+          </span>
+          @if (driver.registrationStatus === 'PENDING_ONBOARDING') {
+            <span data-testid="registration-pending-chip" class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200"> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->
+              Cadastro pendente
+            </span>
+          }
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs text-fg-muted">
+          <div>
+            <span class="text-fg-faint uppercase tracking-wide text-[10px]">CNH</span> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->
+            <p class="font-medium">{{ driver.licenseNumber ?? '—' }}{{ driver.licenseCategory ? ' · ' + driver.licenseCategory : '' }}</p>
+          </div>
+          <div>
+            <span class="text-fg-faint uppercase tracking-wide text-[10px]">Vencimento</span> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->
+            <p class="font-medium tabular-nums"
+              [class.text-rose-600]="isExpiringSoon(driver.licenseExpiry)" [class.dark:text-rose-300]="isExpiringSoon(driver.licenseExpiry)">
+              {{ formatDate(driver.licenseExpiry) }}
+            </p>
+          </div>
+          <div class="col-span-2">
+            <span class="text-fg-faint uppercase tracking-wide text-[10px]">Telefone</span> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->
+            <p class="font-medium tabular-nums">{{ formatPhone(driver.phone) }}</p>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-1 border-t border-edge-faint">
+          <app-actions-menu label="Ações do motorista">
+            <a
+              role="menuitem"
+              [routerLink]="['/motoristas', driver.id, 'editar']"
+              class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">
+              Editar
+            </a>
+            <button
+              type="button"
+              role="menuitem"
+              (click)="toggleFromCard(driver, $event)"
+              [disabled]="isWorking(driver)"
+              [attr.title]="toggleStatusTooltip(driver)"
+              [attr.aria-label]="toggleStatusLabel(driver) + ' motorista ' + (driver.name | personName)"
+              class="w-full flex items-center gap-2 px-3 py-3 text-sm hover:bg-surface-muted min-h-[44px]
+                     disabled:opacity-40 disabled:cursor-not-allowed text-left"
+              [class.text-amber-800]="driver.status !== 'SUSPENDED'" [class.dark:text-amber-200]="driver.status !== 'SUSPENDED'"
+              [class.text-emerald-800]="driver.status === 'SUSPENDED'" [class.dark:text-emerald-200]="driver.status === 'SUSPENDED'">
+              {{ toggleStatusLabel(driver) }}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              (click)="removeFromCard(driver, $event)"
+              [disabled]="isWorking(driver)"
+              [attr.title]="deleteTooltip(driver)"
+              class="w-full flex items-center gap-2 px-3 py-3 text-sm text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 min-h-[44px]
+                     disabled:opacity-40 disabled:cursor-not-allowed text-left border-t border-edge-soft">
+              Excluir
+            </button>
+          </app-actions-menu>
+        </div>
+      </article>
+    }
+  </div>
+
+  <!-- Table (desktop) -->
+  <div class="hidden lg:block overflow-x-auto">
+    <table class="min-w-full text-sm">
+      <thead>
+        <tr class="text-left text-xs text-fg-subtle uppercase border-b border-edge-soft">
+          <th class="py-2 pr-4 font-medium">Nome</th>
+          <th class="py-2 pr-4 font-medium">CNH</th>
+          <th class="py-2 pr-4 font-medium">Categoria</th>
+          <th class="py-2 pr-4 font-medium">Status</th>
+          <th class="py-2 pr-4 font-medium">E-mail</th>
+          <th class="py-2 pr-4 font-medium">Telefone</th>
+          <th class="py-2 pr-4 font-medium">Vencimento</th>
+          <th class="py-2 pr-4 font-medium text-right">Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (driver of drivers(); track driver.id) {
+          <tr class="border-b border-edge-faint hover:bg-surface-muted/60 cursor-pointer"
+            (click)="openDetail(driver)"
+            (keydown.enter)="openDetail(driver)"
+            tabindex="0"
+            [attr.aria-label]="'Ver detalhes de ' + (driver.name | personName)">
+            <td class="py-3 pr-4 font-medium text-fg">{{ driver.name | personName }}</td>
+            <td class="py-3 pr-4 text-fg-soft tabular-nums">{{ driver.licenseNumber ?? '—' }}</td>
+            <td class="py-3 pr-4 text-fg-soft">{{ driver.licenseCategory ?? '—' }}</td>
+            <td class="py-3 pr-4">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                [class]="statusChip(driver.status)">
+                {{ statusLabel(driver.status) }}
+              </span>
+          @if (driver.registrationStatus === 'PENDING_ONBOARDING') {
+            <span data-testid="registration-pending-chip" class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide ml-1 bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200"> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->
+              Cadastro pendente
+            </span>
+          }
+            </td>
+            <td class="py-3 pr-4 text-fg-soft">{{ driver.email ?? '—' }}</td>
+            <td class="py-3 pr-4 text-fg-soft tabular-nums">{{ formatPhone(driver.phone) }}</td>
+            <td class="py-3 pr-4 tabular-nums"
+              [class.text-rose-600]="isExpiringSoon(driver.licenseExpiry)" [class.dark:text-rose-300]="isExpiringSoon(driver.licenseExpiry)">
+              {{ formatDate(driver.licenseExpiry) }}
+            </td>
+            <td class="py-3 pr-4">
+              <div class="flex items-center justify-end gap-1">
+                <app-actions-menu label="Ações do motorista" [menuWidth]="208">
+                  <a
+                    role="menuitem"
+                    [routerLink]="['/motoristas', driver.id, 'editar']"
+                    class="flex items-center w-full px-3 py-2 min-h-[44px] text-xs text-fg-soft hover:bg-surface-muted text-left">
+                    Editar
+                  </a>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    (click)="toggleFromCard(driver, $event)"
+                    [disabled]="isWorking(driver)"
+                    [attr.title]="toggleStatusTooltip(driver)"
+                    [attr.aria-label]="toggleStatusLabel(driver) + ' motorista ' + (driver.name | personName)"
+                    class="w-full px-3 py-2 min-h-[44px] text-xs hover:bg-surface-muted
+                           disabled:opacity-40 disabled:cursor-not-allowed text-left"
+                    [class.text-amber-800]="driver.status !== 'SUSPENDED'" [class.dark:text-amber-200]="driver.status !== 'SUSPENDED'"
+                    [class.text-emerald-800]="driver.status === 'SUSPENDED'" [class.dark:text-emerald-200]="driver.status === 'SUSPENDED'">
+                    {{ toggleStatusLabel(driver) }}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    (click)="removeFromCard(driver, $event)"
+                    [disabled]="isWorking(driver)"
+                    [attr.title]="deleteTooltip(driver)"
+                    class="w-full px-3 py-2 min-h-[44px] text-xs text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10
+                           disabled:opacity-40 disabled:cursor-not-allowed text-left border-t border-edge-soft">
+                    Excluir
+                  </button>
+                </app-actions-menu>
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

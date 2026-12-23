@@ -11,6 +11,7 @@ import {
 import { UiNext } from '../../services/ui-next.service';
 import {
   CHOICE_FILL_OVER,
+  CHOICE_GROUP,
   CHOICE_SCROLL,
   SelectionMarker,
   choiceOption,
@@ -73,7 +74,7 @@ const BADGE_INACTIVE = 'bg-success-800';
  * Visual novo: o canto vence o que o CSS de três telas dá ao trilho, e o fundo é o dos outros
  * seletores, porque o `bg-surface-sunken` das telas some no cartão escuro.
  */
-const NEXT_CONTAINER = `relative max-w-full rounded-full! ${CHOICE_FILL_OVER} ${CHOICE_SCROLL}`;
+const NEXT_CONTAINER = `${CHOICE_GROUP} max-w-full rounded-full! ${CHOICE_FILL_OVER} ${CHOICE_SCROLL}`;
 /** Um verde só nos dois estados: o par da escolha (branco ou preto) não deixa um fundo translúcido. */
 const NEXT_BADGE = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-success-800 text-white';
 

@@ -1,5 +1,5 @@
 <app-default-page-layout title="Asaas" [description]="description()">
-  <app-back-link pageBack link="/configuracoes/integracoes" label="Integrações" placement="none" />
+  <app-back-link pageBack link="/configuracoes/integracoes" label="Integrações" placement="none" class="next:lg:mb-4" />
   @if (headChip(); as chip) {
     <app-status-chip pageBadge [tone]="chip.tone" data-testid="asaas-chip">{{ chip.label }}</app-status-chip>
   }

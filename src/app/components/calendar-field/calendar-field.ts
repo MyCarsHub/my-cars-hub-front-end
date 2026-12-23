@@ -90,7 +90,7 @@ export class CalendarField {
 
   protected readonly next = inject(UiNext).on;
   /** Visual novo no computador: o painel sobe para a camada do topo, e nenhum cartão o corta. */
-  protected readonly floats = this.next() && hasTopLayer();
+  protected readonly floats = computed(() => this.next() && this.wide() && hasTopLayer());
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   protected readonly id = `cf-${++nextId}`;
   protected readonly open = signal(false);
@@ -107,7 +107,7 @@ export class CalendarField {
     const view = inject(DOCUMENT).defaultView;
     afterRenderEffect((onCleanup) => {
       const panel = this.panel()?.nativeElement;
-      if (!panel || !this.floats || !view) return;
+      if (!panel || !this.floats() || !view) return;
       const place = (): void => {
         const field = this.host.nativeElement.querySelector<HTMLElement>('.cf-anchor');
         if (field) placePanel(panel, field, view);

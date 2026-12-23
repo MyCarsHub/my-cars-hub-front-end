@@ -39,6 +39,7 @@ import { DefaultPageLayout } from '../../components/layout/default-page-layout/d
 import { PageCard } from '../../components/core/page-card/page-card';
 import { PrimaryInput } from '../../components/primary-input/primary-input';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { InviteShare } from '../../components/invite-share/invite-share';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { ApiErrorService } from '../../services/api-error.service';
@@ -82,6 +83,7 @@ import { StepProgress } from '../../components/core/step-progress/step-progress'
 import { createProgress, progressDone } from '../../components/core/step-progress/progress';
 import { onboardingNextState } from '../../components/onboarding-path/onboarding-path';
 import { DriverFirstPath, DriverFormActions, DriverMoreData, DriverStatusCard, FIRST_DRIVER_PARAM } from './driver-first-mode';
+import { formatRg } from './driver-rg-mask';
 import { RETURN_PARAM, safeReturnUrl } from '../rentals/rental-readiness';
 import { ADDRESS_ALL_KEYS, ADDRESS_KEYS, LICENSE_KEYS, blockStarted } from './driver-block-rules';
 import { OPEN_BLOCK_PARAM } from '../../types/fleet-finance.types';
@@ -160,6 +162,7 @@ type ThirdPartyContactGroup = FormGroup<{
     PageCard,
     PrimaryInput,
     AlertBanner,
+    LoadFailed,
     FormField,
     FieldControl,
     InviteShare,
@@ -190,6 +193,8 @@ export class DriverForm implements OnInit {
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** A leitura do registro falhou: o formulário não aparece (FIX-0983). */
+  protected readonly loadError = signal<string | null>(null);
   protected readonly cepLoading = signal(false);
 
   /**
@@ -659,17 +664,7 @@ export class DriverForm implements OnInit {
     const raw = (event.target as HTMLInputElement).value.replace(/\D/g, '').slice(0, 15);
     this.form.controls.rg.setValue(raw);
     this.form.controls.rg.markAsTouched();
-    this.rgDisplay.set(this.formatRg(raw));
-  }
-
-  private formatRg(digits: string): string {
-    const d = digits.slice(0, 15);
-    // Até 10 dígitos, a máscara 00.000.000-00; RG maior (alguns estados, até 15) fica cru.
-    if (d.length === 0 || d.length > 10) return d;
-    if (d.length <= 2) return d;
-    if (d.length <= 5) return `${d.slice(0, 2)}.${d.slice(2)}`;
-    if (d.length <= 8) return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5)}`;
-    return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}-${d.slice(8)}`;
+    this.rgDisplay.set(formatRg(raw));
   }
 
   protected onDocumentInput(event: Event): void {
@@ -691,9 +686,9 @@ export class DriverForm implements OnInit {
     return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7, 11)}`;
   }
 
-  private loadDriver(id: string): void {
+  protected loadDriver(id = this.editingId() ?? ''): void {
     this.loading.set(true);
-    this.error.set(null);
+    this.loadError.set(null);
     this.driverService.getOne(id).subscribe({
       next: (driver) => {
         const phoneDigits = (driver.contact.phone ?? '').replace(/\D/g, '').slice(0, 11);
@@ -703,7 +698,7 @@ export class DriverForm implements OnInit {
         this.phoneDisplay.set(this.formatPhone(phoneDigits));
         this.licenseDisplay.set(licenseRaw);
         this.documentDisplay.set(documentRaw);
-        this.rgDisplay.set(this.formatRg(rgDigits));
+        this.rgDisplay.set(formatRg(rgDigits));
         this.form.patchValue({
           name: driver.name,
           rg: rgDigits,
@@ -757,7 +752,7 @@ export class DriverForm implements OnInit {
         this.revealOpenBlock();
       },
       error: (err: HttpErrorResponse) => {
-        this.error.set(this.apiErrors.messageFor(err, 'Motorista não encontrado.'));
+        this.loadError.set(this.apiErrors.messageFor(err, 'Motorista não encontrado.'));
         this.loading.set(false);
       },
     });

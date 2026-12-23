@@ -1,4 +1,47 @@
 @if (open()) {
+@if (next()) {
+  <!-- Bloqueio: a folha não fecha por fora. A saída é a ação dela. -->
+  <app-bottom-sheet comesBack pinned [title]="copy().title" [subtitle]="copy().body" [closable]="false" [busy]="hardBlock()"
+    (closed)="onDismiss()">
+    @if (trialPlans().length) {
+      <ul class="flex flex-col gap-2" aria-label="Planos" data-paywall-plans>
+        @for (plan of trialPlans(); track plan.name) {
+          <li class="flex items-center gap-3 rounded-field bg-chip-neutral px-4 py-3.5">
+            <span class="min-w-0 flex-1">
+              <span class="flex flex-wrap items-center gap-x-2 text-base font-semibold text-fg">
+                {{ plan.name }}
+                @if (plan.tier === chosenTier()) {
+                  <span class="rounded-full bg-brand-blue px-2.5 text-xs leading-6 text-on-brand-blue" data-paywall-choice>Sua escolha</span>
+                }
+              </span>
+              <span class="block text-sm text-fg-muted">{{ plan.cap }}</span>
+            </span>
+            <span class="text-right text-base font-semibold whitespace-nowrap text-fg tabular-nums">
+              {{ plan.price }}
+              <span class="block text-xs font-normal text-fg-muted">por mês</span>
+            </span>
+          </li>
+        }
+      </ul>
+    }
+    @if (paymentPaused() && amountDue()) {
+      <dl>
+        <dt class="text-base text-fg-muted">Em aberto</dt>
+        <dd class="text-4xl tracking-tight text-fg tabular-nums">{{ amountDue() }}</dd>
+      </dl>
+    }
+    <div sheetFooter class="flex flex-col gap-2 pt-2">
+      <button appButton type="button" full data-paywall-cta data-autofocus (click)="onConfirm()">{{ copy().cta }}</button>
+      @if (paymentPaused()) {
+        <button appButton="neutral" type="button" full (click)="changeCard.emit()">Trocar cartão</button>
+        <button type="button" [class]="textAction" (click)="contactSupport.emit()">Falar com o suporte</button>
+      }
+      @if (!hardBlock()) {
+        <button type="button" [class]="textAction" (click)="onDismiss()">Agora não</button>
+      }
+    </div>
+  </app-bottom-sheet>
+} @else {
   <div
     class="fixed inset-0 z-[70] flex items-end md:items-center justify-center"
     role="dialog"
@@ -146,4 +189,5 @@
       </div>
     </div>
   </div>
+}
 }

@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
+import { DockStore } from '../../../../components/core/dock/dock.store';
+import { LEGACY_ICONS } from '../../../../components/core/icon/legacy-icons';
 import { StickyActionBar } from '../../../../components/core/sticky-action-bar/sticky-action-bar';
 import { PER_PERIOD, VehicleHero } from '../../vehicle-page.model';
 import { VehicleIconName } from '../vehicle-icon/vehicle-icon';
@@ -64,7 +66,8 @@ export function vehicleMainAction(
   imports: [StickyActionBar],
   host: { class: 'contents' },
   template: `
-    @if (action(); as a) {
+    <!-- No visual novo, a barra de baixo do celular é quem mostra a ação. -->
+    @if (shown(); as a) {
       <app-sticky-action-bar
         class="-mx-4 sm:-mx-6 mt-6 px-4 sm:px-6"
         data-main-action-bar
@@ -83,7 +86,21 @@ export class VehicleMainActionBar {
   readonly hero = input<VehicleHero | null>(null);
   readonly sold = input(false);
 
-  protected readonly action = computed(() => vehicleMainAction(this.hero(), this.sold()));
+  private readonly dock = inject(DockStore);
+  private readonly action = computed(() => vehicleMainAction(this.hero(), this.sold()));
+  protected readonly shown = computed(() =>
+    this.dock.head() === 'detail' ? null : this.action(),
+  );
+
+  constructor() {
+    effect((onCleanup) => {
+      const a = this.action();
+      if (!a) return;
+      onCleanup(
+        this.dock.take({ label: () => a.label, icon: () => LEGACY_ICONS.vehicle[a.icon], run: () => this.go(a) }),
+      );
+    });
+  }
 
   protected go(a: VehicleMainAction): void {
     void this.router.navigate([...a.link], { queryParams: a.query ?? {} });

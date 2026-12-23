@@ -9,6 +9,7 @@ import {
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
+import { DockBack } from '../../components/core/dock/dock.store';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { DetailActions } from '../../components/core/detail-actions/detail-actions';
@@ -28,6 +29,7 @@ import { monthName, monthOf } from '../../utils/expenses-view';
   selector: 'app-expense-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DockBack,
     RouterLink,
     DefaultPageLayout,
     PaintedCard,

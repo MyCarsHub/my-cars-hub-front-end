@@ -1,15 +1,17 @@
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { NEVER, Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerStatementEmailService } from '../../services/owner-statement-email.service';
+import { OwnerPayoutEditService } from '../../services/owner-payout-edit.service';
 import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
 import { OwnerAccessService } from '../../services/owner-access.service';
 import { OwnersService } from '../../services/owners.service';
+import { CarSince } from '../../types/owner-payout-edit.types';
 import { OwnerDetail as Detail, OwnerPayoutRow, PeriodBreakdown } from '../../types/owner.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { periodContaining, shiftPeriod } from '../../utils/payout-periods';
@@ -76,7 +78,15 @@ const HISTORY: OwnerPayoutRow[] = [
   month(2, breakdown(2, 0, 'PAID', { ownCents: 30000, paidOn: null, paidInStart: '2026-10-01', paidInEnd: '2026-10-31' }), 'PAID', 0),
 ];
 
+const since = (vehicleId: string, day: string | null, leftOutCents: number): CarSince => ({
+  vehicleId, plate: 'RTA4E12', brand: 'Chevrolet', model: 'Onix', since: day, earliestSince: null, firstRentalStart: '2026-01-05',
+  leftOutPayments: leftOutCents ? 3 : 0, leftOutCents, rentDays: [], lastChange: null,
+});
+
 describe('OwnerDetail', () => {
+  let carsSince: Observable<CarSince[]>;
+  let saveCarSince: ReturnType<typeof vi.fn>;
+  let history: ReturnType<typeof vi.fn>;
   let remove: ReturnType<typeof vi.fn>;
 
   function setup(
@@ -85,6 +95,7 @@ describe('OwnerDetail', () => {
     access: Record<string, unknown> = { state: 'NONE' },
   ) {
     TestBed.resetTestingModule();
+    history = vi.fn(() => of(HISTORY));
     remove = vi.fn().mockReturnValue(of(void 0));
     TestBed.configureTestingModule({
       imports: [OwnerDetail],
@@ -108,7 +119,11 @@ describe('OwnerDetail', () => {
         },
         {
           provide: OwnerPayoutPeriodsService,
-          useValue: { history: () => of(HISTORY) },
+          useValue: { history },
+        },
+        {
+          provide: OwnerPayoutEditService,
+          useValue: { carsSince: () => carsSince, previewCarSince: () => NEVER, saveCarSince },
         },
         {
           provide: OwnerStatementEmailService,
@@ -125,7 +140,11 @@ describe('OwnerDetail', () => {
   }
   const text = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-  beforeEach(() => TestBed.resetTestingModule());
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+    carsSince = of([since('v1', '2026-03-10', 195000), since('v2', null, 0)]);
+    saveCarSince = vi.fn(() => of(since('v1', null, 0)));
+  });
 
   const kpi = (el: HTMLElement, key: string) => text(el.querySelector(`[data-kpi="${key}"]`));
 
@@ -134,6 +153,8 @@ describe('OwnerDetail', () => {
     expect(el.querySelector('app-painted-card')).toBeNull();
     expect(kpi(el, 'month')).toContain('R$ 4.865,77');
     expect(kpi(el, 'month')).toContain('Repasse deste mês');
+    // O rótulo quebra em duas linhas no celular, sem "…".
+    expect(el.querySelector('[data-kpi="month"] p')?.className).not.toContain('truncate');
     expect(kpi(el, 'month')).toContain('a receber');
     expect(kpi(el, 'cars')).toContain('2');
     expect(kpi(el, 'cars')).toContain('1 alugado agora');
@@ -141,6 +162,13 @@ describe('OwnerDetail', () => {
     expect(kpi(el, 'last-paid')).toContain('Pix em');
     expect(kpi(el, 'fee')).toContain('15%');
     expect(kpi(el, 'fee')).toContain('do aluguel recebido');
+  });
+
+  it('sem carros não sobra um bloco vazio no fim da página; com carros, o motivo aparece', () => {
+    const lastBlock = (el: HTMLElement) =>
+      el.querySelector('[data-page-actions="mobile"]')!.nextElementSibling;
+    expect(lastBlock(setup({ ...DETAIL, vehicles: [] }).el)).toBeNull();
+    expect(text(lastBlock(setup().el))).toContain('Tire os carros');
   });
 
   it('o número do período abre a prestação de contas', () => {
@@ -170,6 +198,39 @@ describe('OwnerDetail', () => {
     expect(text(periods[1].querySelector('[data-period-chip]'))).toMatch(/^Pago em \d\d\/\d\d$/);
     expect(text(periods[2].querySelector('[data-period-paid-in]'))).toBe('repassado junto com 01/10 a 31/10');
     expect(text(periods[2].querySelector('[data-period-amount]'))).toBe('R$ 300,00');
+  });
+
+  it('cada carro diz desde quando conta e quanto ficou de fora; a linha abre o carro', () => {
+    const { el } = setup();
+    const rows = el.querySelectorAll('[data-owner-car]');
+    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/veiculos/v1');
+    expect(text(rows[0].querySelector('[data-car-since]'))).toBe('Conta desde 10/03/2026');
+    expect(text(rows[0].querySelector('[data-car-left-out]'))).toBe('R$ 1.950,00 de fora');
+    expect(text(rows[1].querySelector('[data-car-since]'))).toBe('Conta desde o início');
+    expect(rows[1].querySelector('[data-car-left-out]')).toBeNull();
+  });
+
+  it('mudar a data de um carro salva e traz os totais de novo', () => {
+    const { fixture, el } = setup();
+    const tap = (sel: string) => {
+      (el.querySelector(sel) as HTMLElement).click();
+      fixture.detectChanges();
+    };
+    tap('[data-owner-car] button[aria-haspopup="menu"]');
+    tap('[data-car-change-since]');
+    carsSince = of([since('v1', null, 0)]);
+    tap('[data-testid="reason-BEGINNING"] input');
+    tap('[data-sheet-save]');
+    expect(saveCarSince).toHaveBeenCalledWith('o1', 'v1', null);
+    expect(history).toHaveBeenCalledTimes(2);
+    expect(text(el.querySelector('[data-car-since]'))).toBe('Conta desde o início');
+  });
+
+  it('datas dos carros fora do ar: a lista fica, com o aviso e nova tentativa', () => {
+    carsSince = throwError(() => new Error('fora do ar'));
+    const { el } = setup();
+    expect(el.querySelectorAll('[data-owner-car]').length).toBe(2);
+    expect(text(el.querySelector('[data-cars-since-error]'))).toContain('Tentar de novo');
   });
 
   it('quem tem CPF e CNPJ vê os dois gravados (FIX-0981)', () => {
@@ -220,4 +281,23 @@ describe('OwnerDetail', () => {
       );
     },
   );
+
+  describe('documento de cada carro (FIX-0984)', () => {
+    const lines = (el: HTMLElement) =>
+      Array.from(el.querySelectorAll('[data-vehicle-document]')).map((line) => line.textContent?.trim());
+    const vehicles: Detail['vehicles'] = [
+      { ...DETAIL.vehicles[0], ownerDocumentType: 'CNPJ' },
+      { ...DETAIL.vehicles[1], ownerDocumentType: null },
+    ];
+
+    it('com CPF e CNPJ, cada carro diz qual usa; sem a informação, não diz nada', () => {
+      const owner = { ...DETAIL.owner, cnpjMasked: '**.***.***/****-81' };
+      expect(lines(setup({ owner, vehicles }).el)).toEqual(['Documento do carro: CNPJ']);
+      expect(lines(setup({ owner, vehicles: DETAIL.vehicles }).el)).toEqual([]);
+    });
+
+    it('com um documento só, nenhum carro diz', () => {
+      expect(lines(setup({ owner: DETAIL.owner, vehicles }).el)).toEqual([]);
+    });
+  });
 });

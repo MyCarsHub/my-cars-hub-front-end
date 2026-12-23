@@ -12,7 +12,6 @@ import { BottomSheet } from '../bottom-sheet/bottom-sheet';
 import { Button } from '../button/button';
 import { CountBadge } from '../count-badge/count-badge';
 import { Icon } from '../icon/icon';
-import { CHOICE_FILL } from '../selection-marker/selection-marker';
 
 const BUTTON =
   'relative shrink-0 inline-flex items-center gap-2 px-3 py-2 min-h-[44px] rounded-full text-sm ' +
@@ -20,8 +19,8 @@ const BUTTON =
   'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400';
 /** Um círculo de 48 só com o ícone; a contagem entra na pílula, sem sair pela borda. */
 const NEXT_BUTTON =
-  `shrink-0 inline-flex items-center justify-center gap-2 min-w-12 min-h-12 px-3.5 rounded-full ` +
-  `${CHOICE_FILL} text-sm font-medium text-fg cursor-pointer transition-transform ` +
+  'shrink-0 inline-flex items-center justify-center gap-2 min-w-12 min-h-12 px-3.5 rounded-full ' +
+  'bg-surface text-sm font-medium text-fg-soft cursor-pointer transition-transform ' +
   'duration-tap ease-ios active:scale-95 motion-reduce:transition-none ' +
   'motion-reduce:active:scale-100 focus:outline-none focus-visible:ring-2 ' +
   'focus-visible:ring-primary-400';

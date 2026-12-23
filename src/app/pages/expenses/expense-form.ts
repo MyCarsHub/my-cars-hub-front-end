@@ -9,9 +9,10 @@ import {
 import { HttpErrorResponse } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
@@ -50,7 +51,7 @@ import { ptBrMoneyCents } from '../../utils/validators/ptbr-money.validator';
 @Component({
   selector: 'app-expense-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink, DefaultPageLayout, PageCard, AlertBanner, FormField, FieldControl],
+  imports: [ReactiveFormsModule, LoadFailed, DefaultPageLayout, PageCard, AlertBanner, FormField, FieldControl],
   templateUrl: './expense-form.html',
 })
 export class ExpenseForm implements OnInit {
@@ -71,7 +72,7 @@ export class ExpenseForm implements OnInit {
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   /** Editing a gasto that could not be loaded (404...): there is nothing to save over. */
-  protected readonly loadFailed = signal(false);
+  protected readonly loadError = signal<string | null>(null);
   protected readonly vehicles = signal<VehicleListItem[]>([]);
 
   /** Future dates are allowed, up to the same last month the list stepper reaches. */
@@ -128,12 +129,15 @@ export class ExpenseForm implements OnInit {
     const id = this.route.snapshot.paramMap.get('id');
     if (id) {
       this.editingId.set(id);
-      this.load(id);
+      this.load();
     }
   }
 
-  private load(id: string): void {
+  protected load(): void {
+    const id = this.editingId();
+    if (!id) return;
     this.loading.set(true);
+    this.loadError.set(null);
     this.expensesService.getOne(id).subscribe({
       next: (e) => {
         this.form.patchValue({
@@ -146,8 +150,7 @@ export class ExpenseForm implements OnInit {
         this.loading.set(false);
       },
       error: (err: HttpErrorResponse) => {
-        this.error.set(this.apiErrors.messageFor(err, 'Gasto não encontrado.'));
-        this.loadFailed.set(true);
+        this.loadError.set(this.apiErrors.messageFor(err, 'Gasto não encontrado.'));
         this.loading.set(false);
       },
     });
@@ -175,7 +178,7 @@ export class ExpenseForm implements OnInit {
   }
 
   protected submit(): void {
-    if (this.saving() || this.loadFailed()) return;
+    if (this.saving() || this.loadError()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.error.set('Verifique os campos destacados e tente novamente.');

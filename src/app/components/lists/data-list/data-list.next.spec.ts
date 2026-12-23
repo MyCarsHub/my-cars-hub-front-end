@@ -3,7 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 
 import { provideUiNextOn } from '../../../services/ui-next.testing';
-import { DataList, DataListActions, DataListLeading, type DataListColumn } from './data-list';
+import { pagerRange } from './data-list-pager';
+import { DataList, DataListActions, DataListLeading, type DataListColumn, type DataListMenuHeader } from './data-list';
 
 interface Row {
   id: string;
@@ -49,6 +50,7 @@ const COLUMNS: DataListColumn<Row>[] = [
       [error]="error()"
       [filtered]="filtered()"
       [hasActions]="can()"
+      [menuHeader]="header()"
       emptyText="Nenhuma cobrança."
       [page]="0"
       [totalPages]="3"
@@ -70,6 +72,7 @@ class Host {
   readonly error = signal<string | null>(null);
   readonly filtered = signal(false);
   readonly can = signal<((row: Row) => boolean) | null>(null);
+  readonly header = signal<((row: Row) => DataListMenuHeader) | null>(null);
   readonly retry = vi.fn();
   readonly clear = vi.fn();
 }
@@ -82,6 +85,17 @@ function render(on: boolean, set: (host: Host) => void = () => undefined) {
   const el = fixture.nativeElement as HTMLElement;
   return { fixture, el, host: fixture.componentInstance };
 }
+
+describe('rodapé do visual novo', () => {
+  it.each([
+    [0, 5, 87, 20, '1 a 20 de 87 multas'],
+    [4, 5, 87, 7, '81 a 87 de 87 multas'],
+    [1, 2, 21, 1, '21 a 21 de 21 multas'],
+    [0, 5, null, 20, 'Página 1 de 5'],
+  ])('página %s de %s, total %s, %s linhas', (page, pages, total, shown, text) => {
+    expect(pagerRange(page, pages, total, shown, ['multa', 'multas'])).toBe(text);
+  });
+});
 
 describe('DataList no visual novo', () => {
   it('a linha do celular é foto, título com o valor ao lado, linha corrida e o resto com rótulo', () => {
@@ -102,6 +116,28 @@ describe('DataList no visual novo', () => {
     expect(cards.map((c) => c.querySelector('[data-card-menu]') !== null)).toEqual([true, false]);
   });
 
+  it('o menu da linha diz de quem é: o título dela, ou o que a tela mandar (com foto)', () => {
+    const { el, host, fixture } = render(true);
+    const open = () => {
+      el.querySelector<HTMLElement>('[data-card] app-actions-menu button')!.click();
+      fixture.detectChanges();
+      return document.querySelector<HTMLElement>('app-actions-menu [role="dialog"]')!;
+    };
+    expect(open().textContent).toContain('TST-2C12');
+    document.querySelector<HTMLElement>('[role="menuitem"]')!.click();
+    fixture.detectChanges();
+
+    host.header.set((r) => ({ heading: `Carro ${r.plate}`, subtitle: r.driver, photo: '/carro.webp' }));
+    fixture.detectChanges();
+    const sheet = open();
+    expect(sheet.textContent).toContain('Carro TST-2C12');
+    expect(sheet.textContent).toContain('Ana Modelo');
+    const photo = sheet.querySelector<HTMLImageElement>('img[src="/carro.webp"]')!;
+    photo.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(sheet.querySelector('img')).toBeNull();
+  });
+
   it('nenhum contêiner de medida em volta do menu, que é fixo na tela', () => {
     const { el } = render(true);
     expect(el.querySelector('app-actions-menu')!.closest('[class*="@container"]')).toBeNull();
@@ -114,7 +150,7 @@ describe('DataList no visual novo', () => {
       expect(box.className).not.toMatch(/bg-surface|border|divide|rounded/);
     }
     const table = el.querySelector('[data-table-wrap]')!;
-    expect([...table.classList]).toEqual(expect.arrayContaining(['rounded-card', 'bg-surface']));
+    expect([...table.classList]).toEqual(expect.arrayContaining(['rounded-3xl', 'bg-surface']));
     const pictures = [...el.querySelectorAll('[data-table] [data-picture]')];
     expect(pictures).toHaveLength(2);
     expect(pictures.every((p) => p.parentElement!.classList.contains('shrink-0'))).toBe(true);

@@ -42,12 +42,46 @@
       <p class="text-[13px] text-rose-600 dark:text-rose-300" role="alert">Escolha o proprietário ou cadastre um novo.</p>
     }
   }
-  <p id="veiculo-owner-hint" class="text-[13px] text-fg-subtle">
+  @if (listError(); as reason) {
+    <div class="flex flex-wrap items-center gap-x-2" data-owner-list-error>
+      <p class="text-sm text-rose-600 dark:text-rose-300" role="alert">{{ reason }}</p>
+      <button type="button" data-owner-list-retry (click)="loadOwners()"
+        class="min-h-11 text-sm font-semibold text-primary-700 dark:text-primary-400 underline">Tentar de novo</button>
+    </div>
+  }
+  <p id="veiculo-owner-hint" class="text-sm text-fg-subtle">
     @if (legacyMasked(); as legacy) {
       Documento já informado: {{ legacy }}. Ele continua valendo até você escolher um proprietário.
     }
     O CPF ou CNPJ vem do cadastro do proprietário e é usado para consultar os débitos no Detran.
+    @if (!control().value && !legacyMasked() && !storedOwnerId() && !hasDraft()) {
+      <span class="mt-1 block text-fg-body" data-owner-none>
+        Se salvar sem escolher, o carro fica em nome de outra pessoa ou empresa, sem proprietário cadastrado.
+      </span>
+    }
   </p>
+
+  @if (twoDocumentsOwner()) {
+    <div class="pt-2" data-owner-document>
+      <span id="veiculo-owner-document-label" class="block text-sm font-medium text-fg-soft mb-2">Documento deste carro</span>
+      @if (disabled()) {
+        <p class="text-base text-fg-body" data-owner-document-text>{{ pickedDocument() || 'Não informado' }}</p>
+      } @else {
+        <app-segmented-toggle
+          ariaLabelledby="veiculo-owner-document-label"
+          [options]="documentOptions"
+          [value]="pickedDocument()"
+          (selectionChange)="pickDocument($event)"
+        />
+      }
+      @if (documentError(); as message) {
+        <p class="mt-1.5 text-sm text-rose-600 dark:text-rose-300" role="alert" data-owner-document-error>{{ message }}</p>
+      }
+      @if (pickedDocumentMasked(); as masked) {
+        <p class="mt-1.5 text-sm text-fg-subtle tabular-nums">{{ pickedDocument() }} {{ masked }}</p>
+      }
+    </div>
+  }
 
   @if (!disabled()) {
     @if (!creating()) {
@@ -63,10 +97,16 @@
           <label for="veiculo-quick-name" class="block text-sm font-medium text-fg-soft mb-1.5">
             Nome completo ou razão social <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span>
           </label>
-          <input id="veiculo-quick-name" data-quick-name type="text" autocomplete="off" maxlength="180"
+          <input #quickNameInput id="veiculo-quick-name" data-quick-name type="text" autocomplete="off" maxlength="180"
             [formControl]="quickName" (keydown.enter)="onQuickEnter($event)"
-            class="w-full text-base bg-surface-muted border border-edge-field rounded-field px-4 py-3 text-fg-body
-                   focus:ring-2 focus:ring-primary-600 focus:border-primary-600" />
+            [attr.aria-invalid]="draftBlocked() ? 'true' : null"
+            [attr.aria-describedby]="draftBlocked() ? 'veiculo-quick-name-error' : null"
+            class="w-full text-base bg-surface-muted border rounded-field px-4 py-3 text-fg-body
+                   focus:ring-2 focus:ring-primary-600 focus:border-primary-600"
+            [class]="draftBlocked() ? 'border-rose-400' : 'border-edge-field'" />
+          @if (draftBlocked()) {
+            <p id="veiculo-quick-name-error" class="mt-1.5 text-sm text-rose-600 dark:text-rose-300" role="alert">{{ draftText }}</p>
+          }
         </div>
         <div>
           <label for="veiculo-quick-document" class="block text-sm font-medium text-fg-soft mb-1.5">

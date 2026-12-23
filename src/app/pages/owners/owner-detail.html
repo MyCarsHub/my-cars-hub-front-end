@@ -1,7 +1,7 @@
 <app-default-page-layout [title]="detail()?.owner?.fullName ?? 'Proprietário'" [description]="subtitle()">
   <app-back-link pageBack placement="top" link="/proprietarios" label="Proprietários" />
 
-  <div pageActions data-page-actions="desktop" class="hidden lg:flex shrink-0 items-center gap-3">
+  <div pageActions data-page-actions="desktop" class="hidden lg:flex next:hidden shrink-0 items-center gap-3">
     @if (detail(); as d) {
       <app-detail-actions
         [editRouterLink]="['/proprietarios', d.owner.id, 'editar']"
@@ -11,6 +11,20 @@
       />
     }
   </div>
+
+  @if (detail(); as d) {
+    <app-detail-actions
+      pageActions
+      menu
+      label="Ações do proprietário"
+      [heading]="d.owner.fullName"
+      [subtitle]="subtitle()"
+      [editRouterLink]="['/proprietarios', d.owner.id, 'editar']"
+      [deleteDisabled]="deleteReason() !== null"
+      [deleteDisabledReason]="deleteReason()"
+      (delete)="confirming.set(true)"
+    />
+  }
 
   @if (loading()) {
     <div class="h-40 rounded-2xl bg-placeholder-fill animate-pulse" aria-busy="true"></div>
@@ -23,7 +37,7 @@
           app-kpi-card
           data-kpi="month"
           variant="primary"
-          [label]="currentLabel()"
+          [label]="currentLabel()" [wrapLabel]="true"
           [link]="['/proprietarios', d.owner.id, 'repasse']"
           [value]="monthValue()"
           [detail]="monthDetail()"
@@ -91,21 +105,13 @@
         <app-owner-statement-email-card class="lg:order-4" [ownerId]="d.owner.id" />
 
         <div>
-          <app-list-group [heading]="'Carros dele (' + d.vehicles.length + ')'" flushTop>
-            @for (v of d.vehicles; track v.id) {
-              @let chip = vehicleChip(v);
-              <a appListRow [routerLink]="['/veiculos', v.id]">
-                <span class="t">
-                  <b class="tabular-nums">{{ v.plate }}</b>
-                  <small>{{ vehicleLine(v) }}</small>
-                </span>
-                <app-status-chip [tone]="chip.tone" size="sm">{{ chip.label }}</app-status-chip>
-                <app-list-chevron />
-              </a>
-            } @empty {
-              <div appListRow><span class="t"><small>Nenhum carro ligado a este proprietário. Escolha-o no cadastro do veículo.</small></span></div>
-            }
-          </app-list-group>
+          <app-owner-cars
+            [ownerId]="d.owner.id"
+            [ownerName]="d.owner.fullName"
+            [vehicles]="d.vehicles"
+            [showDocument]="!!d.owner.cpfMasked && !!d.owner.cnpjMasked"
+            (changed)="reloadHistory()"
+          />
 
           <app-owner-payout-history [ownerId]="d.owner.id" [rows]="history()" [today]="today" />
         </div>
@@ -113,7 +119,7 @@
 
       <app-notes-panel linkType="OWNER" [linkId]="d.owner.id" [linkLabel]="d.owner.fullName" />
 
-      <div class="lg:hidden" data-page-actions="mobile">
+      <div class="lg:hidden next:hidden" data-page-actions="mobile">
         <app-detail-actions
           [editRouterLink]="['/proprietarios', d.owner.id, 'editar']"
           [deleteDisabled]="deleteReason() !== null"
@@ -121,7 +127,8 @@
           (delete)="confirming.set(true)"
         />
       </div>
-      @if (deleteReason(); as reason) {
+      <!-- No visual novo o motivo fica embaixo do Excluir, dentro do menu. -->
+      @if (!uiNext() && deleteReason(); as reason) {
         <p class="text-[13px] text-fg-subtle lg:text-right">{{ reason }}</p>
       }
     </div>

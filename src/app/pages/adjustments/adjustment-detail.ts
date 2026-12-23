@@ -9,6 +9,7 @@ import {
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
+import { DockBack } from '../../components/core/dock/dock.store';
 import { PaintedCard } from '../../components/core/painted-card/painted-card';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
@@ -36,7 +37,7 @@ type HeroTone = 'orange' | 'green' | 'plain';
 @Component({
   selector: 'app-adjustment-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, DefaultPageLayout, PaintedCard, StatusChip],
+  imports: [DockBack, RouterLink, DefaultPageLayout, PaintedCard, StatusChip],
   templateUrl: './adjustment-detail.html',
 })
 export class AdjustmentDetail implements OnInit {

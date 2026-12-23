@@ -10,7 +10,7 @@ export interface KpiParts {
 export type KpiDrawing = 'auto' | 'ring' | 'blocks' | 'bar';
 
 /** Above this the blocks are slivers on a phone card, so the same data becomes a ring. */
-const MAX_BLOCKS = 16;
+export const MAX_BLOCKS = 16;
 
 /** Pure: the drawing for `parts`, or `null` when there is nothing real to draw. */
 export function drawingOf(
@@ -75,20 +75,29 @@ export class KpiRing {
   });
 }
 
-/** One block per item, the first `done` filled. Same `currentColor` rule as the ring. */
+/**
+ * One block per item, the first `done` filled in the colour of the text around it; the others take
+ * `empty`, a solid tone of the card, so what is missing never reads as a faded part of what is there.
+ */
 @Component({
   selector: 'app-kpi-blocks',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'mt-2 flex h-4 gap-[3px] lg:h-5', 'data-kpi-blocks': '' },
+  host: { class: 'mt-2 flex h-4 gap-[3px] lg:mt-3 lg:h-5.5', 'data-kpi-blocks': '' },
   template: `
     <span class="sr-only">{{ parts().done }} de {{ parts().of }}</span>
     @for (filled of blocks(); track $index) {
-      <i aria-hidden="true" class="flex-1 rounded-sm bg-current" [class.opacity-20]="!filled"></i>
+      <i
+        aria-hidden="true"
+        class="flex-1 rounded-sm"
+        [class]="filled ? 'bg-current' : empty()"
+        [attr.data-empty]="filled ? null : ''"
+      ></i>
     }
   `,
 })
 export class KpiBlocks {
   readonly parts = input.required<KpiParts>();
+  readonly empty = input('opacity-20 bg-current');
   protected readonly blocks = computed(() =>
     Array.from({ length: this.parts().of }, (_, i) => i < this.parts().done),
   );

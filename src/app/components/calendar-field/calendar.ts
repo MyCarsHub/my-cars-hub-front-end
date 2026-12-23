@@ -15,9 +15,11 @@ import {
 import { UiNext } from '../../services/ui-next.service';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import {
+  CALENDAR_WEEKDAYS,
+  CALENDAR_WEEKDAYS_NEXT,
   addDays,
-  addMonthsClamped,
   clampDay,
+  dayForKey,
   dayLabel,
   fullMonthWeeks,
   isDay,
@@ -32,27 +34,6 @@ import {
 } from './calendar-math';
 
 let nextId = 0;
-
-const WEEKDAYS = [
-  { short: 'D', long: 'domingo' },
-  { short: 'S', long: 'segunda' },
-  { short: 'T', long: 'terça' },
-  { short: 'Q', long: 'quarta' },
-  { short: 'Q', long: 'quinta' },
-  { short: 'S', long: 'sexta' },
-  { short: 'S', long: 'sábado' },
-] as const;
-
-/** Visual novo: a semana começa na segunda, com o nome curto. */
-const WEEKDAYS_NEXT = [
-  { short: 'seg', long: 'segunda' },
-  { short: 'ter', long: 'terça' },
-  { short: 'qua', long: 'quarta' },
-  { short: 'qui', long: 'quinta' },
-  { short: 'sex', long: 'sexta' },
-  { short: 'sáb', long: 'sábado' },
-  { short: 'dom', long: 'domingo' },
-] as const;
 
 interface DayCell {
   iso: string;
@@ -114,7 +95,7 @@ export class Calendar implements OnInit {
   protected readonly next = inject(UiNext).on;
 
   protected readonly id = `cal-${++nextId}`;
-  protected readonly weekdays = computed(() => (this.next() ? WEEKDAYS_NEXT : WEEKDAYS));
+  protected readonly weekdays = computed(() => (this.next() ? CALENDAR_WEEKDAYS_NEXT : CALENDAR_WEEKDAYS));
   /** Primeiro mês visível (`yyyy-MM`). */
   protected readonly view = signal('');
   /** O dia com o foco do teclado. */
@@ -239,40 +220,13 @@ export class Calendar implements OnInit {
   }
 
   protected onDayKey(event: KeyboardEvent, iso: string): void {
-    let next: string | null = null;
-    switch (event.key) {
-      case 'ArrowLeft':
-        next = addDays(iso, -1);
-        break;
-      case 'ArrowRight':
-        next = addDays(iso, 1);
-        break;
-      case 'ArrowUp':
-        next = addDays(iso, -7);
-        break;
-      case 'ArrowDown':
-        next = addDays(iso, 7);
-        break;
-      case 'Home':
-        next = addDays(iso, -this.weekIndex(iso));
-        break;
-      case 'End':
-        next = addDays(iso, 6 - this.weekIndex(iso));
-        break;
-      case 'PageUp':
-        next = addMonthsClamped(iso, event.shiftKey ? -12 : -1);
-        break;
-      case 'PageDown':
-        next = addMonthsClamped(iso, event.shiftKey ? 12 : 1);
-        break;
-      case 'Enter':
-      case ' ':
-        event.preventDefault();
-        this.pick(iso);
-        return;
-      default:
-        return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      this.pick(iso);
+      return;
     }
+    const next = dayForKey(event.key, event.shiftKey, iso, (day) => this.weekIndex(day));
+    if (!next) return;
     event.preventDefault();
     this.moveFocus(next);
   }

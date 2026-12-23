@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { ThemeService } from '../../services/theme.service';
+import { UiNext } from '../../services/ui-next.service';
+import { Icon } from '../core/icon/icon';
 
 /**
  * Botão de tema ao lado do sino, em toda tela autenticada (dono, gerente e motorista).
@@ -15,6 +17,7 @@ import { ThemeService } from '../../services/theme.service';
 @Component({
   selector: 'app-theme-toggle',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Icon],
   styles: `
     .icon {
       position: absolute;
@@ -48,7 +51,14 @@ import { ThemeService } from '../../services/theme.service';
       (click)="theme.toggle()"
       class="relative flex items-center justify-center w-11 h-11 text-gray-700 dark:text-fg-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
       [class]="bare() ? 'rounded-xl hover:bg-surface-sunken active:scale-95 transition-transform' : 'rounded-lg bg-surface shadow-md border border-gray-200 dark:border-edge hover:bg-canvas'"
+      [class.next:rounded-full]="!bare()"
+      [class.next:border-0]="!bare()"
+      [class.next:shadow-none]="!bare()"
     >
+      @if (next.on() && !bare()) {
+        <app-icon class="icon size-5" name="sun" [attr.data-on]="!dark()" />
+        <app-icon class="icon size-5" name="moon" [attr.data-on]="dark()" />
+      } @else {
       <!-- Sol: tema claro ativo. -->
       <svg
         class="icon"
@@ -84,12 +94,14 @@ import { ThemeService } from '../../services/theme.service';
       >
         <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
       </svg>
+      }
     </button>
   `,
 })
 export class ThemeToggle {
   /** Sem caixa (fundo, borda, sombra): dentro da barra de topo do celular, ao lado do sino. */
   readonly bare = input(false);
+  protected readonly next = inject(UiNext);
   protected readonly theme = inject(ThemeService);
   protected readonly dark = computed(() => this.theme.resolved() === 'dark');
   protected readonly label = computed(() =>

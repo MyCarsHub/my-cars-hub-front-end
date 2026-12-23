@@ -1,4 +1,58 @@
+<!-- O campo é um só nos dois visuais. -->
+<ng-template #field>
+  <label for="conclude-maint-hodometer" class="block text-sm font-medium text-fg-soft mb-1.5">
+    Hodômetro atual (km)
+  </label>
+  <!-- type="text" (não "number"): com number o browser devolve '' para
+       entrada não numérica, o valor bruto some antes de chegar em parsed()
+       e o erro inline abaixo nunca renderiza. -->
+  <input
+    #hodometerInput
+    id="conclude-maint-hodometer"
+    type="text"
+    inputmode="numeric"
+    autocomplete="off"
+    required
+    [value]="value()"
+    (input)="onInput($event)"
+    [disabled]="busy()"
+    [attr.aria-invalid]="invalid() || errorMessage() ? 'true' : null"
+    [attr.aria-describedby]="describedBy()"
+    class="w-full bg-surface-muted border border-edge-field rounded-xl next:rounded-field px-4 py-3 min-h-[44px] text-fg-body
+           tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500
+           focus-visible:border-primary-500 transition-colors disabled:opacity-60"
+  />
+  @if (invalid()) {
+    <p id="conclude-maint-error" role="alert" class="mt-1.5 text-sm text-rose-700 dark:text-rose-300">
+      Informe um número inteiro de quilômetros (0 ou maior).
+    </p>
+  } @else {
+    <p id="conclude-maint-hint" class="mt-1.5 text-sm text-fg-subtle">{{ hint() }}</p>
+  }
+  @if (errorMessage(); as serverError) {
+    <p
+      id="conclude-maint-server-error"
+      role="alert"
+      class="mt-2 rounded-lg bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 px-3 py-2 text-sm text-rose-700 dark:text-rose-300"
+    >
+      {{ serverError }}
+    </p>
+  }
+</ng-template>
+
 @if (open()) {
+@if (next()) {
+  <app-bottom-sheet comesBack title="Concluir manutenção" [subtitle]="entityLabel() || null" [closable]="false"
+    [busy]="busy()" (closed)="onCancel()">
+    <ng-container [ngTemplateOutlet]="field" />
+    <div sheetFooter class="flex flex-wrap-reverse gap-2">
+      <button appButton="neutral" type="button" class="min-w-fit grow basis-1/4" [disabled]="busy()"
+        (click)="onCancel()">Voltar</button>
+      <button appButton type="button" class="min-w-fit grow basis-2/5" [disabled]="!busy() && !canConfirm()"
+        [phase]="busy() ? 'busy' : 'idle'" (click)="onConfirm()">Concluir manutenção</button>
+    </div>
+  </app-bottom-sheet>
+} @else {
   <div
     @backdrop
     class="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm"
@@ -49,44 +103,7 @@
       </div>
 
       <div class="px-4 sm:px-6 pb-2">
-        <label for="conclude-maint-hodometer" class="block text-sm font-medium text-fg-soft mb-1.5">
-          Hodômetro atual (km)
-        </label>
-        <!-- type="text" (não "number"): com number o browser devolve '' para
-             entrada não numérica, o valor bruto some antes de chegar em parsed()
-             e o erro inline abaixo nunca renderiza. -->
-        <input
-          #hodometerInput
-          id="conclude-maint-hodometer"
-          type="text"
-          inputmode="numeric"
-          autocomplete="off"
-          required
-          [value]="value()"
-          (input)="onInput($event)"
-          [disabled]="busy()"
-          [attr.aria-invalid]="invalid() || errorMessage() ? 'true' : null"
-          [attr.aria-describedby]="describedBy()"
-          class="w-full bg-surface-muted border border-edge-field rounded-xl px-4 py-3 min-h-[44px] text-fg-body
-                 tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500
-                 focus-visible:border-primary-500 transition-colors disabled:opacity-60"
-        />
-        @if (invalid()) {
-          <p id="conclude-maint-error" role="alert" class="mt-1.5 text-sm text-rose-700 dark:text-rose-300">
-            Informe um número inteiro de quilômetros (0 ou maior).
-          </p>
-        } @else {
-          <p id="conclude-maint-hint" class="mt-1.5 text-sm text-fg-subtle">{{ hint() }}</p>
-        }
-        @if (errorMessage(); as serverError) {
-          <p
-            id="conclude-maint-server-error"
-            role="alert"
-            class="mt-2 rounded-lg bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 px-3 py-2 text-sm text-rose-700 dark:text-rose-300"
-          >
-            {{ serverError }}
-          </p>
-        }
+        <ng-container [ngTemplateOutlet]="field" />
       </div>
 
       <div
@@ -116,4 +133,5 @@
       </div>
     </div>
   </div>
+}
 }

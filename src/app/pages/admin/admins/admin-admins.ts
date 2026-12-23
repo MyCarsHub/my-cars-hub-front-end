@@ -31,6 +31,7 @@ import { AdminRolesService } from './admin-roles.service';
 import { PersonNamePipe } from '../../../pipes/person-name.pipe';
 import { formatPersonName } from '../../../utils/display-format';
 import { exactDateTime, lastAccessLabel } from '../users/admin-users-view';
+import { DockActionOffer } from '../../../components/core/dock/dock.store';
 
 const ADMIN_ROLE_LABEL: Record<AdminRole, string> = {
   OWNER: 'Dono da plataforma',
@@ -104,6 +105,7 @@ export const REVOKE_WORD = 'REMOVER';
   imports: [
     PersonNamePipe,
     DefaultPageLayout,
+    DockActionOffer,
     AlertBanner,
     BottomSheet,
     ReasonPicker,

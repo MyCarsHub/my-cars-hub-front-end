@@ -4,12 +4,14 @@ import { Injectable, effect, inject } from '@angular/core';
 import { trapTab } from '../overlay/focus-trap';
 import { ScrollLock } from '../overlay/scroll-lock.service';
 import { PageRecede } from './page-recede';
-import { hasTopLayer, lower, raise } from './top-layer';
+import { TOP_RANK, hasTopLayer, lower, raise, raiseAboveAll } from './top-layer';
 
 export interface StackedSheet {
   /** O elemento que vai para a camada do topo do navegador (`popover="manual"`). */
   readonly layer: HTMLElement;
   readonly panel: HTMLElement;
+  /** O bloqueio de acesso: quem abre depois entra por baixo dele. */
+  readonly pinned?: boolean;
   controls(): HTMLElement[];
   requestClose(): void;
   /** Outra folha entrou por cima (1) ou saiu (0). */
@@ -64,8 +66,10 @@ export class SheetStack {
       opener: active instanceof HTMLElement ? active : null,
       release: this.lock.hold(),
     };
-    this.entries.push(entry);
+    const pinned = sheet.pinned ? -1 : this.entries.findIndex((other) => other.sheet.pinned);
+    this.entries.splice(pinned < 0 ? this.entries.length : pinned, 0, entry);
     raise(sheet.layer);
+    if (sheet.pinned) raiseAboveAll(sheet.layer, TOP_RANK.paywall);
     return () => this.leave(entry);
   }
 

@@ -88,6 +88,8 @@ export interface VehicleListItem {
   licensingExpiration: string | null;
   status: VehicleStatus;
   createdDate: string;
+  /** FEAT-0774: a cor do cadastro, texto livre. Ausente em back anterior: o desenho sai branco. */
+  color?: string | null;
   /** FIX-0263/0264: o backend deriva na própria query da listagem — nunca null. */
   sold: boolean;
   ipvaStatus?: IpvaStatus | null;
@@ -213,7 +215,7 @@ export interface Vehicle {
   plateUf?: string | null;
   /** `true` = documento do carro em nome da própria locadora ("Da minha empresa"). */
   documentOwnerIsCompany?: boolean;
-  ownerDocumentType?: 'CPF' | 'CNPJ' | null;
+  ownerDocumentType?: OwnerDocumentType | null;
   /**
    * Documento do dono, SEMPRE mascarado (ex.: `***.***.**X-25`). O valor inteiro nunca
    * sai da API — e por isso o formulário nunca o reenvia (o back responde 400).
@@ -238,6 +240,9 @@ export interface PlateLookupResult {
   fuel: string | null;
   color: string | null;
 }
+
+/** Qual documento do proprietário o carro usa. */
+export type OwnerDocumentType = 'CPF' | 'CNPJ';
 
 export interface CreateVehicleRequest {
   plate: string;
@@ -269,6 +274,8 @@ export interface CreateVehicleRequest {
   ownerDocument?: string | null;
   /** V188 — proprietário cadastrado; vence o `ownerDocument`. */
   ownerId?: string | null;
+  /** FIX-0984 — só quando ele tem os dois documentos. Ausente = o CPF, ou o único que houver. */
+  ownerDocumentType?: OwnerDocumentType;
 }
 
 export interface UpdateVehicleRequest {
@@ -316,6 +323,8 @@ export interface UpdateVehicleRequest {
   ownerDocument?: string | null;
   /** V188 — ausente = não mexe; valor = troca o proprietário cadastrado. */
   ownerId?: string | null;
+  /** FIX-0984 — ausente = o carro fica no documento em que está. */
+  ownerDocumentType?: OwnerDocumentType;
 }
 
 export interface CreateFinancingRequest {

@@ -5,7 +5,7 @@
 -->
 
 <!-- ==================== MOBILE OVERLAY ==================== -->
-@if (layout.isMobile() && layout.isMobileOpen()) {
+@if (drawerOpen()) {
 <div class="fixed inset-0 bg-black/50 z-40" @overlayFade (click)="onMobileOverlayClick()" aria-hidden="true"></div>
 }
 
@@ -21,7 +21,7 @@
 }
 
 <!-- ==================== SIDEBAR (MOBILE DRAWER) ==================== -->
-@if (layout.isMobile() && layout.isMobileOpen()) {
+@if (drawerOpen()) {
 <aside #drawer class="app-sidebar fixed top-0 left-0 z-50 h-[calc(100dvh-var(--consent-banner-h,0px))] w-[min(304px,85vw)] bg-surface
            rounded-r-3xl flex flex-col shadow-2xl" @mobileSlide [attr.role]="modalDrawer() ? 'dialog' : 'navigation'"
   [attr.aria-modal]="modalDrawer() ? 'true' : null" [attr.aria-label]="menuLabel()" (keydown)="trapTab($event)">
@@ -170,7 +170,7 @@
             [title]="collapsedDesk() ? item.label : ''"
             [attr.aria-expanded]="isExpanded(item)" [attr.aria-label]="item.label"
             [attr.data-tour]="item.tourKey ?? null">
-            <span class="nav-icon shrink-0 flex items-center justify-center w-5 h-5" [innerHTML]="safeIcon(item.icon)"></span>
+            <span class="nav-icon shrink-0 flex items-center justify-center w-5 h-5" [appNavIcon]="item"></span>
             @if (!collapsedDesk()) {
             <span class="flex-1 text-left truncate" @fadeLabel>{{ item.label }}</span>
             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
@@ -248,7 +248,7 @@
           class="min-h-11 flex items-center gap-3 px-3 rounded-xl text-[15px] text-fg-body hover:bg-surface-strong dark:hover:bg-transparent dark:hover:text-fg-strong
                  focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500"
           [attr.data-account-item]="item.route">
-          <span class="nav-icon shrink-0 flex items-center justify-center w-5 h-5" [innerHTML]="safeIcon(item.icon)"></span>
+          <span class="nav-icon shrink-0 flex items-center justify-center w-5 h-5" [appNavIcon]="item"></span>
           {{ item.label }}
         </a>
         }
@@ -256,11 +256,7 @@
           class="min-h-11 flex items-center gap-3 px-3 rounded-xl text-[15px] text-fg-body text-left hover:bg-surface-strong dark:hover:bg-transparent dark:hover:text-fg-strong
                  focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500"
           data-account-logout>
-          <span class="nav-icon shrink-0 flex items-center justify-center w-5 h-5">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5l-5-5M21 12H9" />
-            </svg>
-          </span>
+          <span class="nav-icon shrink-0 flex items-center justify-center w-5 h-5" [appNavIcon]="logoutIcon"></span>
           Sair
         </button>
       </div>
@@ -300,7 +296,7 @@
     [class.justify-center]="collapsedDesk()" [class.px-3]="!collapsedDesk()"
     [title]="collapsedDesk() ? item.label : ''" (click)="onNavClick()"
     [attr.aria-label]="itemAriaLabel(item)" [attr.data-tour]="item.tourKey ?? null">
-    <span class="nav-icon shrink-0 flex items-center justify-center w-5 h-5" [innerHTML]="safeIcon(item.icon)"></span>
+    <span class="nav-icon shrink-0 flex items-center justify-center w-5 h-5" [appNavIcon]="item"></span>
     @if (!collapsedDesk()) {
     <span class="flex-1 truncate" @fadeLabel>{{ item.label }}</span>
     }

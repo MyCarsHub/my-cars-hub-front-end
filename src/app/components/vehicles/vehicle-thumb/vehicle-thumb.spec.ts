@@ -1,0 +1,40 @@
+import { TestBed } from '@angular/core/testing';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { VehicleThumb, type VehicleThumbSource } from './vehicle-thumb';
+
+function render(vehicle: VehicleThumbSource) {
+  const fixture = TestBed.createComponent(VehicleThumb);
+  fixture.componentRef.setInput('vehicle', vehicle);
+  fixture.detectChanges();
+  const el = fixture.nativeElement as HTMLElement;
+  return { fixture, el, kind: () => el.getAttribute('data-vehicle-picture') };
+}
+
+describe('VehicleThumb', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('the uploaded photo wins', () => {
+    const { el, kind } = render({ photoUrl: 'https://x.test/1.jpg', type: 'CAR', model: 'Argo' });
+    expect(kind()).toBe('photo');
+    expect(el.querySelector('img')!.getAttribute('src')).toBe('https://x.test/1.jpg');
+  });
+
+  it('a photo that does not load becomes the drawn car, and a new address is tried again', () => {
+    const { fixture, el, kind } = render({ photoUrl: 'https://x.test/old.jpg', type: 'CAR', model: 'Argo' });
+    el.querySelector('img')!.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(kind()).toBe('car');
+    fixture.componentRef.setInput('vehicle', { photoUrl: 'https://x.test/new.jpg', type: 'CAR', model: 'Argo' });
+    fixture.detectChanges();
+    expect(kind()).toBe('photo');
+  });
+
+  it('no photo and no colour: the drawn car', () => {
+    expect(render({ type: 'CAR', model: 'Onix' }).kind()).toBe('car');
+  });
+
+  it('a motorcycle has no drawing: the icon', () => {
+    expect(render({ type: 'MOTORCYCLE', model: 'CG 160' }).kind()).toBe('icon');
+  });
+});

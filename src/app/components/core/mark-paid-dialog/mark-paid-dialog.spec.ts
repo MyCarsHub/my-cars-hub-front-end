@@ -36,6 +36,23 @@ class Host {
   }
 }
 
+it('visual novo: dispensado com Esc, o toque durante a saída não dá baixa', () => {
+  vi.useFakeTimers();
+  TestBed.configureTestingModule({ providers: [provideNoopAnimations(), provideUiNextOn()] });
+  const fixture = TestBed.createComponent(Host);
+  fixture.detectChanges();
+  const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')];
+
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+  expect(fixture.componentInstance.cancelled).toBe(0);
+  buttons.find((b) => b.textContent?.trim() === 'Marcar como paga')!.click();
+  vi.advanceTimersByTime(1000);
+  vi.useRealTimers();
+
+  expect(fixture.componentInstance.paid).toEqual([]);
+  expect(fixture.componentInstance.cancelled).toBe(1);
+});
+
 /** As duas aparências mandam a MESMA data para quem chamou: é ela que vira a baixa. */
 describe.each([
   ['hoje', []],

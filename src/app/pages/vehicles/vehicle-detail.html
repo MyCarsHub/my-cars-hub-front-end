@@ -1,11 +1,11 @@
 <!-- Com o carro aberto, o título sai do layout: no celular ele mora no herói (VdCel), no
      computador no cabeçalho, ao lado do menu (VdDesk). -->
 <app-default-page-layout [title]="pageTitle()">
-  <div pageBack class="flex items-center justify-between gap-3">
-    <app-back-link placement="none" data-back link="/veiculos" label="Veículos" />
+  <div pageBack class="flex items-center justify-between gap-3 next:lg:mb-4">
+    <app-back-link placement="none" data-back [link]="list.link" label="Veículos" />
     <!-- Celular (VdCel): o menu de 3 pontos divide a linha com a volta. -->
     @if (vehicle()) {
-      <div class="lg:hidden" data-page-actions="mobile">
+      <div class="flex lg:hidden" data-page-actions="mobile">
         <ng-container [ngTemplateOutlet]="actionsMenu" [ngTemplateOutletContext]="{ $implicit: 'sheet' }" />
       </div>
     }
@@ -25,7 +25,7 @@
   <div
     pageActions
     data-page-actions="desktop"
-    class="hidden lg:flex shrink-0 items-center gap-3 lg:-mr-[var(--page-header-end,0px)]"
+    class="hidden lg:flex shrink-0 items-center gap-3"
   >
     @if (vehicle()) {
       <ng-container [ngTemplateOutlet]="actionsMenu" />
@@ -155,6 +155,8 @@
     <app-vehicle-actions-menu
       [variant]="variant ?? 'menu'"
       [vehicleId]="v.id"
+      [heading]="v.brand | vehicleLabel: v.model"
+      [subtitle]="v.plate | plate"
       [status]="v.status"
       [sold]="sold()"
       [lockReason]="soldLockReason()"

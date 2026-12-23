@@ -1,5 +1,6 @@
 <app-default-page-layout
     [title]="greeting()"
+    [greeting]="firstName()"
     description="Sua frota em detalhes."
 >
     <!-- Error banner -->
@@ -169,7 +170,7 @@
         <div
             app-kpi-card
             data-billed-card
-            variant="primary"
+            variant="primary" icon="file"
             label="Faturado"
             numberFormat="brl-cents-whole"
             [anchored]="true"
@@ -182,7 +183,7 @@
         <div
             app-kpi-card
             data-received-card
-            variant="emerald"
+            variant="emerald" icon="money"
             label="Recebido"
             numberFormat="brl-cents-whole"
             [anchored]="true"
@@ -195,7 +196,7 @@
         <div
             app-kpi-card
             data-expenses-kpi
-            variant="white"
+            variant="white" icon="receipt"
             label="Despesas"
             numberFormat="brl-cents-whole"
             [anchored]="true"
@@ -207,7 +208,7 @@
         <div
             app-kpi-card
             data-result-kpi
-            variant="emerald-dark"
+            variant="emerald-dark" icon="trend"
             label="Lucro"
             numberFormat="brl-cents-whole"
             [anchored]="true"
@@ -220,7 +221,7 @@
         <div
             app-kpi-card
             data-occupancy-card
-            variant="white"
+            variant="white" icon="gauge"
             label="Ocupação"
             numberFormat="percent"
             [anchored]="true"
@@ -232,7 +233,7 @@
         <div
             app-kpi-card
             data-overdue-kpi
-            variant="white"
+            variant="white" icon="alert"
             label="Em atraso"
             numberFormat="brl-cents-whole"
             [anchored]="true"

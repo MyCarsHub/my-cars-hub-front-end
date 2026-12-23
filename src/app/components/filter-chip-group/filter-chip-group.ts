@@ -9,8 +9,10 @@ import {
   viewChildren,
 } from '@angular/core';
 import { UiNext } from '../../services/ui-next.service';
+import { EdgeFade } from '../core/edge-fade/edge-fade';
 import {
   CHOICE_FILL,
+  CHOICE_GROUP,
   CHOICE_SCROLL,
   SelectionMarker,
   choiceOption,
@@ -49,11 +51,13 @@ const GROUP_SCROLL =
 /**
  * Visual novo. A fileira é só texto com o marcador por baixo; o respiro de 4px é do contorno do
  * foco, que a fileira que rola cortaria. Quebrando linha (folha, formulário) as opções paradas têm
- * fundo: soltas em duas linhas, texto puro não parece botão.
+ * fundo: soltas em duas linhas, texto puro não parece botão. A borda que esconde opções se apaga
+ * aos poucos (`appEdgeFade`), e a opção focada pelo teclado para antes dela (`scroll-px`).
  */
-const NEXT_WRAP = 'relative flex flex-wrap gap-2';
-const NEXT_SCROLL = `relative flex gap-1 p-1 -m-1 ${CHOICE_SCROLL} lg:overflow-visible lg:flex-wrap`;
-const NEXT_COUNT = 'text-xs tabular-nums';
+const NEXT_WRAP = `${CHOICE_GROUP} flex flex-wrap gap-2`;
+const NEXT_SCROLL = `${CHOICE_GROUP} flex gap-1 p-1 -m-1 scroll-px-10 ${CHOICE_SCROLL} lg:overflow-visible lg:flex-wrap`;
+/** Do tamanho do rótulo e a um espaço dele: o respiro entre ícone e texto da opção não vale aqui. */
+const NEXT_COUNT = 'tabular-nums -ml-0.5';
 
 /**
  * Grupo de chips de filtro mutuamente exclusivo.
@@ -72,10 +76,27 @@ const NEXT_COUNT = 'text-xs tabular-nums';
 @Component({
   selector: 'app-filter-chip-group',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SelectionMarker],
+  imports: [EdgeFade, SelectionMarker],
+  styles: `
+    [data-more='end'] {
+      mask-image: linear-gradient(to left, transparent, black 2.5rem);
+    }
+    [data-more='start'] {
+      mask-image: linear-gradient(to right, transparent, black 2.5rem);
+    }
+    [data-more='both'] {
+      mask-image: linear-gradient(
+        to right,
+        transparent,
+        black 2.5rem calc(100% - 2.5rem),
+        transparent
+      );
+    }
+  `,
   template: `
     <div
       role="radiogroup"
+      [appEdgeFade]="next() && scrollable() ? options() : null"
       [class]="containerClass()"
       [attr.aria-label]="ariaLabel()"
       [attr.aria-labelledby]="ariaLabelledby()"

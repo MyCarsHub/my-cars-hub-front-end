@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink, ActivatedRoute } from '@angular/router';
+import { Router, ActivatedRoute } from '@angular/router';
 import { forkJoin } from 'rxjs';
 
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
@@ -7,8 +7,7 @@ import { BackLink } from '../../components/core/back-link/back-link';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { DetailActions } from '../../components/core/detail-actions/detail-actions';
 import { KvList } from '../../components/core/kv-list/kv-list';
-import { ListChevron, ListGroup, ListRow } from '../../components/core/list-group/list-group';
-import { StatusChip } from '../../components/core/status-chip/status-chip';
+import { ListGroup, ListRow } from '../../components/core/list-group/list-group';
 import { KpiCard } from '../../components/kpi-card/kpi-card';
 import { NotesPanel } from '../../components/notes/notes-panel';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
@@ -16,8 +15,9 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
 import { OwnersService } from '../../services/owners.service';
+import { UiNext } from '../../services/ui-next.service';
 import { formatBRL } from '../../types/dashboard.types';
-import { OwnerDetail as Detail, OwnerPayoutRow, OwnerVehicle } from '../../types/owner.types';
+import { OwnerDetail as Detail, OwnerPayoutRow } from '../../types/owner.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import {
   carCountLabel,
@@ -33,36 +33,27 @@ import { breakdownChip } from '../../utils/period-breakdown';
 import { addressLine } from '../../utils/owner-address';
 import { OWNER_INVITE_PARAM } from '../../utils/owner-access-view';
 import { formatPhoneDisplay } from '../../utils/phone-mask';
-import { vehicleStatusMeta } from '../../utils/status-maps';
-import { StatusChipTone } from '../../components/core/status-chip/status-chip';
 import { OwnerAccessCard } from './owner-access-card';
+import { OwnerCars } from './owner-cars';
 import { OwnerStatementEmailCard } from './owner-statement-email-card';
 import { OwnerPayoutHistory } from './payouts/owner-payout-history';
-
-const VEHICLE_TONE: Record<string, StatusChipTone> = {
-  AVAILABLE: 'green',
-  RENTED: 'blue',
-  MAINTENANCE: 'amber',
-};
 
 /** Detalhe do proprietário (canvas de 11/12): o que falta repassar, dados, carros e meses. */
 @Component({
   selector: 'app-owner-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    RouterLink,
     DefaultPageLayout,
     BackLink,
     DetailActions,
     KpiCard,
-    StatusChip,
     ListGroup,
     ListRow,
-    ListChevron,
     KvList,
     AlertBanner,
     ConfirmDialog,
     OwnerAccessCard,
+    OwnerCars,
     OwnerStatementEmailCard,
     NotesPanel,
     OwnerPayoutHistory,
@@ -70,6 +61,7 @@ const VEHICLE_TONE: Record<string, StatusChipTone> = {
   templateUrl: './owner-detail.html',
 })
 export class OwnerDetail implements OnInit {
+  protected readonly uiNext = inject(UiNext).on;
   private readonly ownersService = inject(OwnersService);
   private readonly periodsService = inject(OwnerPayoutPeriodsService);
   private readonly apiErrors = inject(ApiErrorService);
@@ -156,6 +148,17 @@ export class OwnerDetail implements OnInit {
     });
   }
 
+  /** Mudou desde quando um carro conta: os totais dos períodos vêm de novo do back. */
+  protected reloadHistory(): void {
+    this.periodsService.history(this.id).subscribe({
+      next: (history) => this.history.set(history),
+      error: (err: unknown) =>
+        this.notifications.error(
+          this.apiErrors.messageFor(err, 'A data foi salva, mas os totais não atualizaram. Recarregue a página.'),
+        ),
+    });
+  }
+
   protected confirmDelete(): void {
     this.deleting.set(true);
     this.ownersService.remove(this.id).subscribe({
@@ -185,14 +188,6 @@ export class OwnerDetail implements OnInit {
 
   protected money(cents: number | null | undefined): string {
     return formatBRL(cents ?? 0);
-  }
-
-  protected vehicleLine(v: OwnerVehicle): string {
-    return [[v.brand, v.model].filter(Boolean).join(' '), v.yearModel].filter(Boolean).join(' · ');
-  }
-
-  protected vehicleChip(v: OwnerVehicle): { tone: StatusChipTone; label: string } {
-    return { tone: VEHICLE_TONE[v.status ?? ''] ?? 'neutral', label: vehicleStatusMeta(v.status).label };
   }
 
   protected readonly documentLabel = documentLabel;

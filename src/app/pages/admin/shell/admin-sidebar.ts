@@ -1,13 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { LayoutStore } from '../../../components/core/layouts/layout.store';
-import { NavItem, Sidebar, SidebarHeaderCard } from '../../../components/sidebar/sidebar';
+import { Sidebar, SidebarHeaderCard } from '../../../components/sidebar/sidebar';
 import { AdminCapabilitiesService } from '../../../services/admin-capabilities.service';
 import { SessionService } from '../../../services/session.service';
-import { homeRouteForRole } from '../../../utils/home-route';
-import { buildAdminNavItems, visibleAdminMenu } from './admin-menu';
-
-const ICON_BACK = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6l-6 6l6 6M4 12h16"/></svg>`;
-const ICON_PROFILE = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
+import { injectAdminNav } from './admin-nav';
 
 /**
  * Menu da administração (FIX-0864): NÃO tem visual próprio. É a `app-sidebar` do app, a mesma de
@@ -33,15 +28,8 @@ const ICON_PROFILE = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height=
   `,
 })
 export class AdminSidebar {
-  private readonly layout = inject(LayoutStore);
   private readonly caps = inject(AdminCapabilitiesService);
   private readonly session = inject(SessionService);
-
-  /** Volta para a casa do papel na empresa do admin; relido a cada troca de credencial. */
-  private readonly appHome = computed(() => {
-    this.layout.selectedTenant();
-    return homeRouteForRole(this.session.getCompanyRoleFromToken());
-  });
 
   protected readonly headerCard = computed<SidebarHeaderCard>(() => {
     const identity = this.session.getIdentityFromToken();
@@ -53,19 +41,7 @@ export class AdminSidebar {
     };
   });
 
-  protected readonly navModel = computed<NavItem[]>(() => {
-    // `capabilities()` é lido para o menu recalcular quando o papel chega; sem `self`, nada de
-    // item de administração (falha fechada) — só a saída da área e o Perfil.
-    this.caps.capabilities();
-    const adminItems = this.caps.self()
-      ? buildAdminNavItems(visibleAdminMenu((code) => this.caps.can(code)))
-      : [];
-    return [
-      ...adminItems,
-      { route: this.appHome(), label: 'Voltar ao app', icon: ICON_BACK, pinBottom: true },
-      { route: '/perfil', label: 'Perfil', icon: ICON_PROFILE, pinBottom: true },
-    ];
-  });
+  protected readonly navModel = injectAdminNav();
 
   constructor() {
     this.caps.ensureLoaded().subscribe();

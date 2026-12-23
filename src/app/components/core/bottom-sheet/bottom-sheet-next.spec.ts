@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideUiNextOn } from '../../../services/ui-next.testing';
 import { ScrollLock } from '../overlay/scroll-lock.service';
 import { BottomSheet } from './bottom-sheet';
+import type { SheetShape } from './sheet-look';
 import { drag, dropTopLayer, stubMedia, stubSheetHeight, stubTopLayer } from './sheet.testing';
 
 const HEIGHT = 600;
@@ -24,6 +25,7 @@ const SETTLED_MS = 2000;
         subtitle="Explica o primeiro"
         [busy]="busy()"
         [comesBack]="refuses()"
+        [shape]="shape()"
         (closed)="close()"
       >
         <button type="button" id="a">a</button>
@@ -43,6 +45,7 @@ class Host {
   readonly second = signal(false);
   readonly busy = signal(false);
   readonly refuses = signal(false);
+  readonly shape = signal<SheetShape>('sheet');
   closed = 0;
   close(): void {
     this.closed++;
@@ -118,8 +121,8 @@ describe('BottomSheet no visual novo', () => {
     expect(Number($('[aria-hidden]').style.opacity)).toBeGreaterThan(0.5);
   });
 
-  it('do computador para cima cresce no centro, sem subir da borda', () => {
-    stubMedia('64rem');
+  it('do tablet para cima cresce no centro, sem subir da borda', () => {
+    stubMedia('48rem');
     show('first');
     expect(dialogs()[0].style.transform).toContain('scale(0.93)');
     expect(dialogs()[0].style.opacity).toBe('0');
@@ -152,7 +155,11 @@ describe('BottomSheet no visual novo', () => {
     it('Tab no último volta ao primeiro e Shift+Tab no primeiro vai ao último', () => {
       open();
       $('#z').focus();
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus');
       expect(press('Tab').defaultPrevented).toBe(true);
+      // Sem `preventScroll`: o controle pode estar fora do que se vê da folha.
+      expect(focus.mock.calls).toEqual([[undefined]]);
+      focus.mockRestore();
       expect(document.activeElement?.getAttribute('data-testid')).toBe('bottom-sheet-close');
 
       expect(press('Tab', true).defaultPrevented).toBe(true);
@@ -290,8 +297,8 @@ describe('BottomSheet no visual novo', () => {
       expect(clicked).toHaveBeenCalledTimes(1);
     });
 
-    it('no computador o dedo não arrasta o diálogo', () => {
-      stubMedia('64rem');
+    it('do tablet para cima o dedo não arrasta o diálogo', () => {
+      stubMedia('48rem');
       open();
       drag(header(), [[100, 0], [160, 16], [300, 48]]);
       expect(dialogs()[0].style.transform).toBe('');
@@ -312,6 +319,40 @@ describe('BottomSheet no visual novo', () => {
     wait(SETTLED_MS);
     expect($('[inert]')).toBeNull();
     expect(host.closed).toBe(0);
+  });
+
+  it('dispensada, a folha não aceita mais toque; recusado o fechamento, volta a aceitar', () => {
+    host.refuses.set(true);
+    open();
+    const tapped = vi.fn();
+    $('#z').addEventListener('click', tapped);
+    $('#z').focus();
+
+    press('Escape');
+    expect(dialogs()[0].hasAttribute('inert')).toBe(true);
+    $('#z').click();
+    expect(tapped).not.toHaveBeenCalled();
+
+    wait(SETTLED_MS);
+    wait(SETTLED_MS);
+    expect(dialogs()[0].hasAttribute('inert')).toBe(false);
+    $('#z').click();
+    expect(tapped).toHaveBeenCalledTimes(1);
+  });
+
+  it('o popup aberto na resposta ao fechamento devolve o foco para dentro da folha', () => {
+    host.refuses.set(true);
+    open();
+    $('#z').focus();
+    press('Escape');
+    // O navegador tira o foco do que ficou inerte; o jsdom não.
+    $('#z').blur();
+    wait(SETTLED_MS);
+    open('second');
+    press('Escape');
+    wait(SETTLED_MS);
+    expect(host.second()).toBe(false);
+    expect(document.activeElement).toBe($('#z'));
   });
 
   it('quem usa recusou fechar: a folha volta, em vez de ficar invisível por cima da página', () => {
@@ -343,6 +384,18 @@ describe('BottomSheet no visual novo', () => {
       wait(SETTLED_MS);
       expect($('#frame').getAttribute('style') ?? '').toBe('');
       expect(document.body.style.backgroundColor).toBe('red');
+    });
+
+    it('o alerta cresce no centro também no celular, sem arrastar nem recuar a página', () => {
+      stubTopLayer();
+      host.shape.set('alert');
+      show('first');
+      expect(dialogs()[0].style.transform).toContain('scale(0.93)');
+
+      wait(SETTLED_MS);
+      expect($('#frame').style.transform).toBe('');
+      drag($('[data-sheet-handle]'), [[100, 0], [160, 16], [300, 48]]);
+      expect(dialogs()[0].style.transform).toBe('');
     });
 
     it('sem suporte, a página fica parada: recuar levaria a folha junto', () => {

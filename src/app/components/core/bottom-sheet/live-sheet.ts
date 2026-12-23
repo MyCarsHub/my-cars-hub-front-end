@@ -11,6 +11,9 @@ export interface LiveSheetParts {
   readonly panel: HTMLElement;
   /** O que rola. */
   readonly body: HTMLElement;
+  /** Centrado em qualquer tela, e a página atrás não recua: como o alerta do iPhone. */
+  readonly alert: boolean;
+  readonly pinned: boolean;
   busy(): boolean;
   /** Pediram para fechar: Esc, ou o dedo, que manda a velocidade com que soltou. */
   close(velocity?: number): void;
@@ -20,6 +23,7 @@ export interface LiveSheetParts {
 export class LiveSheet implements StackedSheet {
   readonly layer: HTMLElement;
   readonly panel: HTMLElement;
+  readonly pinned: boolean;
 
   private readonly motion: SheetMotion;
   /** De onde o Angular vai tirá-lo: é para lá que o fantasma volta. */
@@ -28,6 +32,9 @@ export class LiveSheet implements StackedSheet {
   private readonly stopKeyboard: () => void;
   private scrollTop = 0;
   private gone = false;
+  private leaving = false;
+  /** Onde o foco estava quando pediram para fechar. */
+  private focused: HTMLElement | null = null;
 
   constructor(
     private readonly parts: LiveSheetParts,
@@ -36,17 +43,21 @@ export class LiveSheet implements StackedSheet {
     const { host, layer, veil, panel, body } = parts;
     this.layer = layer;
     this.panel = panel;
+    this.pinned = parts.pinned;
     this.home = host.parentElement;
     this.motion = new SheetMotion({
       panel,
       veil,
+      alwaysCentered: parts.alert,
       locked: () => parts.busy(),
-      progress: (shown) => stack.progress(this, shown),
+      progress: (shown) => stack.progress(this, parts.alert ? 0 : shown),
       flung: (velocity) => parts.close(velocity),
     });
     this.leaveStack = stack.enter(this);
     this.stopKeyboard = followKeyboard(layer);
     body.addEventListener('scroll', () => (this.scrollTop = body.scrollTop), { passive: true });
+    // Navegador antigo não conhece `inert`, e um toque aqui pode excluir ou dar baixa.
+    panel.addEventListener('click', this.blockClick, { capture: true });
     this.motion.enter();
   }
 
@@ -62,16 +73,33 @@ export class LiveSheet implements StackedSheet {
     this.motion.recede(amount);
   }
 
-  /** Sai da tela e só então avisa. */
+  /** Sai da tela e só então avisa. Dispensada, a folha não aceita mais toque nem tecla. */
   leave(gone: () => void, velocity?: number): void {
+    if (!this.leaving) {
+      this.leaving = true;
+      const active = this.panel.ownerDocument.activeElement;
+      this.focused = active instanceof HTMLElement && this.panel.contains(active) ? active : null;
+      this.panel.toggleAttribute('inert', true);
+    }
     this.motion.leave(() => {
       this.gone = true;
       gone();
     }, velocity);
   }
 
+  /**
+   * Já fora da tela, antes de avisar quem pode recusar: devolve o foco, para um popup aberto na
+   * resposta saber para onde voltar. O toque só volta a valer em `comeBack()`.
+   */
+  returnFocus(): void {
+    this.panel.toggleAttribute('inert', false);
+    this.focused?.focus({ preventScroll: true });
+    this.focused = null;
+  }
+
   comeBack(): void {
     this.gone = false;
+    this.leaving = false;
     this.motion.comeBack();
   }
 
@@ -91,6 +119,12 @@ export class LiveSheet implements StackedSheet {
       }),
     );
   }
+
+  private readonly blockClick = (event: Event): void => {
+    if (!this.leaving) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
 
   private clear(): void {
     this.motion.destroy();

@@ -3,6 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { BackLink } from '../../components/core/back-link/back-link';
+import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
@@ -40,6 +41,7 @@ import {
     DefaultPageLayout,
     PageCard,
     AlertBanner,
+    LoadFailed,
     InsuranceFormFields,
   ],
   templateUrl: './insurance-form.html',
@@ -58,6 +60,8 @@ export class InsuranceForm implements OnInit {
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** A leitura do registro falhou: o formulário não aparece (FIX-0983). */
+  protected readonly loadError = signal<string | null>(null);
   /** Apólice cancelada/expirada: somente leitura. */
   protected readonly readOnly = signal(false);
 
@@ -80,11 +84,14 @@ export class InsuranceForm implements OnInit {
     const id = this.route.snapshot.paramMap.get('id');
     if (!id) return;
     this.insuranceId.set(id);
-    this.load(id);
+    this.load();
   }
 
-  private load(id: string): void {
+  protected load(): void {
+    const id = this.insuranceId();
+    if (!id) return;
     this.loading.set(true);
+    this.loadError.set(null);
     this.error.set(null);
     this.insurancesService.getOne(id).subscribe({
       next: (i) => {
@@ -108,7 +115,7 @@ export class InsuranceForm implements OnInit {
         this.loading.set(false);
       },
       error: (err: HttpErrorResponse) => {
-        this.error.set(this.apiErrors.messageFor(err, 'Apólice não encontrada.'));
+        this.loadError.set(this.apiErrors.messageFor(err, 'Apólice não encontrada.'));
         this.loading.set(false);
       },
     });

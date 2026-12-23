@@ -11,6 +11,9 @@ import { BlockReason } from '../../types/billing-access.types';
 import { PLAN_CAPACITY } from '../../utils/plan-limits';
 import { PLAN_PRICES } from '../../pages/landing/landing-plans';
 import { PlanIntent, PlanIntentService } from '../../services/plan-intent.service';
+import { UiNext } from '../../services/ui-next.service';
+import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
+import { Button } from '../core/button/button';
 
 interface PaywallCopy {
   title: string;
@@ -73,8 +76,14 @@ const NON_OWNER_COPY: PaywallCopy = {
 @Component({
   selector: 'app-paywall-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [BottomSheet, Button],
   templateUrl: './paywall-dialog.html',
   styles: `
+    /* Desfaz o que o navegador põe em todo popover; sem o atributo nada disto se aplica. */
+    [popover] {
+      width: auto; height: auto; margin: 0; border: 0; padding: 0;
+      background: none; color: inherit; overflow: visible;
+    }
     /* Atraso (mockup 07): borda acesa no tom de bloqueio, mesma receita do cartão de status. */
     .paused { isolation: isolate; overflow: visible; }
     .paused::before {
@@ -118,6 +127,11 @@ const NON_OWNER_COPY: PaywallCopy = {
   ],
 })
 export class PaywallDialog {
+  protected readonly next = inject(UiNext).on;
+  protected readonly textAction =
+    'press min-h-11 w-full rounded-button px-5 text-base text-fg-muted hover:text-fg ' +
+    'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400';
+
   open = input.required<boolean>();
   reason = input<BlockReason | null>(null);
   /** When true, no backdrop-close, no dismiss button. */

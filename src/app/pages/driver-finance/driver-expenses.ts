@@ -32,6 +32,8 @@ import { ExpenseCategory, LedgerItem, LoadState } from './driver-finance.types';
 import * as ui from './driver-finance.ui';
 import { LedgerEntrySheet } from './ledger-entry-sheet';
 import { ArrowSelect } from './arrow-select';
+import { PageTop } from '../../components/layout/page-top/page-top';
+import { DockStore, offerDockAction } from '../../components/core/dock/dock.store';
 
 type CategoryFilter = ExpenseCategory | 'ALL';
 
@@ -43,12 +45,15 @@ type CategoryFilter = ExpenseCategory | 'ALL';
 @Component({
   selector: 'app-driver-expenses',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertBanner, ArrowSelect, LedgerEntrySheet],
+  imports: [AlertBanner, ArrowSelect, LedgerEntrySheet, PageTop],
   providers: [DriverFinanceClock],
   host: { class: 'block' },
   template: `
     <section [class]="ui.PAGE" aria-labelledby="expenses-title">
       <div [class]="ui.STACK">
+        @if (dock.head()) {
+          <app-page-top titleId="expenses-title" title="Custos" />
+        } @else {
         <header class="flex items-start justify-between gap-3">
           <div class="flex flex-col gap-1 min-w-0">
             <h1 id="expenses-title" [class]="ui.H1">Custos</h1>
@@ -62,6 +67,7 @@ type CategoryFilter = ExpenseCategory | 'ALL';
             </div>
           }
         </header>
+        }
 
         @switch (state()) {
           @case ('error') {
@@ -192,7 +198,7 @@ type CategoryFilter = ExpenseCategory | 'ALL';
       </div>
     </section>
 
-    @if (state() === 'ready' && hasAny()) {
+    @if (state() === 'ready' && hasAny() && !dock.visible()) {
       <div class="sm:hidden">
         <button type="button" data-action="fab" (click)="openNew()" [class]="ui.FAB">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -211,6 +217,8 @@ export class DriverExpenses {
   /** A signal: the page re-reads when the day turns over with it open. */
   private readonly today = inject(DriverFinanceClock).today;
   private readonly destroyRef = inject(DestroyRef);
+  /** Com a barra de baixo na tela, o + é o dela. */
+  protected readonly dock = inject(DockStore);
   private readonly sheet = viewChild.required(LedgerEntrySheet);
 
   protected readonly ui = ui;
@@ -309,6 +317,7 @@ export class DriverExpenses {
   );
 
   constructor() {
+    offerDockAction('Novo custo', () => this.state() === 'ready', () => this.openNew());
     // First load, and again when "hoje" turns over (the windows are relative to it).
     effect(() => {
       this.today();
