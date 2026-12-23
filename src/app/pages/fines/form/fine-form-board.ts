@@ -59,7 +59,7 @@ const REQUIRED: readonly (readonly [path: string, label: string])[] = [
   host: { class: 'block' },
   template: `
     @let p = parts();
-    <app-form-board class="[&_[data-form-cancel]]:bg-surface-strong!" [steps]="stored() ? [] : steps()" [missing]="missing()" [notes]="notes()" [ready]="ready()"
+    <app-form-board class="[&_[data-form-cancel]]:mt-2! [&_[data-form-cancel]]:bg-surface-strong!" [steps]="stored() ? [] : steps()" [missing]="missing()" [notes]="notes()" [ready]="ready()"
       [saveLabel]="stored() ? 'Salvar alterações' : 'Salvar multa'" [saving]="saving()"
       (save)="save.emit()" (cancelled)="cancelled.emit()">
       @if (stored()) {

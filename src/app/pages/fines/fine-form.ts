@@ -17,6 +17,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { BannerInView } from '../../components/alert-banner/banner-in-view';
 import { BackLink } from '../../components/core/back-link/back-link';
 import { Icon } from '../../components/core/icon/icon';
 import { FormLoading } from '../../components/core/form-board/form-loading';
@@ -67,7 +68,7 @@ const STATUS_VALUES: FineStatus[] = ['PENDING', 'PAID', 'CONTESTED', 'CANCELED']
 @Component({
   selector: 'app-fine-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ReactiveFormsModule, DefaultPageLayout, PageCard, AlertBanner, LoadFailed, FormField, FieldControl, FormDate, SearchSelect, FineRentalField, FineOriginCard, BackLink, FieldBox, FineFormBoard, FormLoading, Icon, NgTemplateOutlet, SegmentedToggle],
+  imports: [RouterLink, ReactiveFormsModule, DefaultPageLayout, PageCard, AlertBanner, BannerInView, LoadFailed, FormField, FieldControl, FormDate, SearchSelect, FineRentalField, FineOriginCard, BackLink, FieldBox, FineFormBoard, FormLoading, Icon, NgTemplateOutlet, SegmentedToggle],
   templateUrl: './fine-form.html',
 })
 export class FineForm implements OnInit {

@@ -27,6 +27,7 @@ import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
 import { BottomSheet } from '../../components/core/bottom-sheet/bottom-sheet';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { BannerInView } from '../../components/alert-banner/banner-in-view';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { VehicleSummary } from '../../components/vehicles/vehicle-summary-chip/vehicle-summary-chip';
@@ -98,6 +99,7 @@ export const FINE_CHARGE_EXISTS = 'Já existe uma cobrança para esta multa.';
     BottomSheet,
     StatusChip,
     AlertBanner,
+    BannerInView,
     FineOriginCard,
     FineUnlistedCard,
     FineLinksCard,

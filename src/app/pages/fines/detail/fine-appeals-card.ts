@@ -16,6 +16,7 @@ import { ListGroup } from '../../../components/core/list-group/list-group';
 import { PageCard } from '../../../components/core/page-card/page-card';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { BannerInView } from '../../../components/alert-banner/banner-in-view';
 import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
 import { FineAppealsService } from '../../../services/fine-appeals.service';
 import { NotificationService } from '../../../services/notification.service';
@@ -56,6 +57,7 @@ interface AppealView {
     PageCard,
     StatusChip,
     AlertBanner,
+    BannerInView,
     FineAppealDocuments,
     FineAppealResultSheet,
     FineAppealSheet,
@@ -78,7 +80,7 @@ interface AppealView {
           </div>
         }
         @if (actionError(); as message) {
-          <app-alert-banner variant="error" [message]="message" />
+          <app-alert-banner appInView variant="error" [message]="message" />
         }
         @for (v of views(); track v.appeal.id) {
           <section class="flex flex-col gap-3" [attr.data-appeal]="v.appeal.id" [attr.aria-label]="'Recurso ' + v.title">
@@ -123,7 +125,7 @@ interface AppealView {
               </app-actions-menu>
             </div>
             <!-- O cartão do anexo já está dentro deste: sem margem própria, alinha com o recurso. -->
-            <app-fine-appeal-documents class="next:[&_div:has(>ul)]:p-0 next:[&_h2]:px-0 next:[&_h2]:pt-0" [fineId]="fine().id" [appeal]="v.appeal" />
+            <app-fine-appeal-documents class="next:[&_div:has(>div>ul)]:overflow-visible next:[&_div:has(>div>ul)]:rounded-none next:[&_div:has(>ul)]:p-0 next:[&_h2]:px-0 next:[&_h2]:pt-0" [fineId]="fine().id" [appeal]="v.appeal" />
           </section>
         }
       </div>

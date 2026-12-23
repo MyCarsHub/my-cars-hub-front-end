@@ -14,6 +14,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { BannerInView } from '../../../components/alert-banner/banner-in-view';
 import { Button } from '../../../components/core/button/button';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
 import { FieldBox } from '../../../components/form-field/field-box';
@@ -96,7 +97,7 @@ interface PickOption {
 @Component({
   selector: 'app-fine-responsibility-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, ReactiveFormsModule, AlertBanner, Button, FieldBox, DateField, OptionGroup, FormField, FieldControl, FineSubject, NgTemplateOutlet],
+  imports: [BottomSheet, ReactiveFormsModule, AlertBanner, BannerInView, Button, FieldBox, DateField, OptionGroup, FormField, FieldControl, FineSubject, NgTemplateOutlet],
   template: `
     <app-bottom-sheet
       [title]="step() === 'charge' ? 'Gerar cobrança para o motorista?' : 'Quem paga esta multa?'"
@@ -233,7 +234,7 @@ interface PickOption {
       </ng-template>
 
       @if (error(); as message) {
-        <app-alert-banner class="mt-4 block" variant="error" [message]="message">
+        <app-alert-banner appInView class="mt-4 block" variant="error" [message]="message">
           @if (unanswered()) {
             <button type="button" data-action="check" [disabled]="saving()" (click)="check()"
               class="mt-1 flex min-h-11 items-center font-semibold underline underline-offset-4 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-current">
