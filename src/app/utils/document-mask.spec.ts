@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { FormControl } from '@angular/forms';
 
+import { pressBackspace } from './phone-cases.testing';
 import {
   applyMaskedDocumentInput,
   caretAfterAlphanumeric,
@@ -133,6 +134,26 @@ describe('document-mask — CPF e CNPJ alfanumérico', () => {
       const control = new FormControl('x');
       applyMaskedDocumentInput({ target: null } as unknown as Event, control, maskCpf);
       expect(control.value).toBe('x');
+    });
+
+    it.each([
+      ['CPF, último', maskCpf, '012.345.678-90', 14, '012.345.678-9'],
+      ['CPF, meio', maskCpf, '012.345.678-90', 5, '012.456.789-0'],
+      ['CPF, separador', maskCpf, '012.345.678-90', 4, '013.456.789-0'],
+      ['CPF aberto sem máscara', maskCpf, '01234567890', 11, '012.345.678-9'],
+      ['CNPJ, último', maskCnpj, '12.345.678/0001-95', 18, '12.345.678/0001-9'],
+      ['CNPJ, meio', maskCnpj, '12.345.678/0001-95', 5, '12.356.780/0019-5'],
+      ['CNPJ, separador', maskCnpj, '12.345.678/0001-95', 11, '12.345.670/0019-5'],
+      ['CNPJ aberto sem máscara', maskCnpj, '12345678000195', 14, '12.345.678/0001-9'],
+      ['CNPJ que volta a caber num CPF', maskDocument, '12.345.678/0001', 15, '123.456.780-00'],
+    ] as const)('um backspace apaga um caractere só: %s', (_name, mask, shown, caret, after) => {
+      const input = document.createElement('input');
+      const control = new FormControl(shown as string);
+      input.value = shown;
+      input.addEventListener('input', (event) => applyMaskedDocumentInput(event, control, mask));
+      pressBackspace(input, caret);
+      expect(control.value).toBe(after);
+      expect(input.value).toBe(after);
     });
 
     it('no backspace sobre um separador, apaga também o caractere anterior', () => {

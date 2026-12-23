@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { FormControl } from '@angular/forms';
 
-import { putPhone, typePhone } from './phone-cases.testing';
+import { PHONE_BACKSPACES, pressBackspace, putPhone, typePhone } from './phone-cases.testing';
 import {
   applyMaskedPhoneInput, caretAfterDigits, formatPhoneDisplay, maskPhone, nationalPhone, phoneDigits, phoneFormatValidator, phoneToSave,
 } from './phone-mask';
@@ -151,6 +151,9 @@ describe('o 55: código do país ou DDD', () => {
     ['55987654321', '55987654321'],
     ['5555987654321', '55987654321'],
     ['5532221234', '5532221234'],
+    ['(55) 99999-99991', null],
+    ['(55) 99999-999912', null],
+    ['(55) 91 98412-3378', '91984123378'],
     ['+1 415 555 0100', null],
     ['119841233771', null],
     ['(11) 3300-0003 ramal 2', null],
@@ -210,6 +213,24 @@ describe('o 55: código do país ou DDD', () => {
     input.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: '8' }));
     expect(input.value).toBe('(55) 99123-4567');
   });
+
+  it.each(PHONE_BACKSPACES)('um backspace em %s, na posição %i, deixa %s', (shown, caret, after) => {
+    const { input, control } = field(shown);
+    pressBackspace(input, caret);
+    expect(input.value).toBe(after);
+    expect(control.value).toBe(after);
+  });
+
+  it.each(['insertFromPaste', 'insertReplacementText', 'insertText'])(
+    'um número com máscara e um dígito a mais, colado de uma vez (%s), aparece inteiro e não vale',
+    (inputType) => {
+      const { input, control } = field('');
+      input.value = '(11) 98412-33771';
+      input.dispatchEvent(new InputEvent('input', { inputType, data: input.value }));
+      expect(input.value).toBe('119841233771');
+      expect(phoneFormatValidator(control)).toEqual({ phoneFormat: true });
+    },
+  );
 
   it('número a mais colado aparece inteiro, sem máscara, e volta à máscara quando cabe', () => {
     const { input } = field('');

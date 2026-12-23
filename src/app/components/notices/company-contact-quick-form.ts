@@ -19,7 +19,7 @@ import { NotificationService } from '../../services/notification.service';
 import { SessionService } from '../../services/session.service';
 import { CompanyContactPayload, CompanyContactSnapshot } from '../../types/company-contact.types';
 import { applyMaskedCepInput, maskCep, normalizeCep } from '../../utils/cep-mask';
-import { applyMaskedPhoneInput, formatPhoneDisplay, phoneFormatValidator, phoneToSave } from '../../utils/phone-mask';
+import { applyMaskedPhoneInput, formatPhoneDisplay, phoneToSave, phoneUnlessStoredValidator } from '../../utils/phone-mask';
 import { AlertBanner } from '../alert-banner/alert-banner';
 import { FieldControl, FormField } from '../form-field/form-field';
 
@@ -170,7 +170,7 @@ export class CompanyContactQuickForm implements OnInit {
   } as const;
 
   protected readonly form = this.fb.nonNullable.group({
-    phone: ['', [Validators.required, phoneFormatValidator]],
+    phone: ['', [Validators.required, phoneUnlessStoredValidator(() => this.snapshot?.contact.phone)]],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(180)]],
     addressCep: ['', [Validators.required, Validators.pattern(/^\d{5}-\d{3}$/)]],
     addressStreet: ['', [Validators.required, Validators.maxLength(180)]],

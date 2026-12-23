@@ -1,4 +1,4 @@
-import { AbstractControl, ValidationErrors } from '@angular/forms';
+import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 import { applyMaskedDocumentInput } from './document-mask';
 
 /**
@@ -30,6 +30,11 @@ function fits(digits: string): boolean {
   return digits.length === PHONE_LENGTH || digits.length === PHONE_LENGTH - 1;
 }
 
+/** A mobile of the area code 55 (RS) in our own mask with digits to spare: that 55 is no country code. */
+function isLongAreaCodeNumber(text: string): boolean {
+  return /^\(55\) 9[\d-]+$/.test(text) && digitsOf(text).length > PHONE_LENGTH;
+}
+
 /**
  * The 10 or 11 digits of a Brazilian phone, or `null` when it is not one. The single place that
  * decides what 55 means: after a `+`, or in front of a number of its own (12 or 13 digits), it is
@@ -37,7 +42,7 @@ function fits(digits: string): boolean {
  */
 export function nationalPhone(value: string | null | undefined): string | null {
   const text = (value ?? '').trim();
-  if (!PHONE_CHARACTERS.test(text)) return null;
+  if (!PHONE_CHARACTERS.test(text) || isLongAreaCodeNumber(text)) return null;
   const digits = digitsOf(text);
   if (!text.startsWith('+') && fits(digits)) return digits;
   const rest = digits.startsWith(COUNTRY) ? digits.slice(COUNTRY.length) : '';
@@ -59,6 +64,15 @@ export function phoneDigits(value: string | null | undefined): string {
 export function phoneFormatValidator(control: AbstractControl): ValidationErrors | null {
   const value = String(control.value ?? '').trim();
   return !value || nationalPhone(value) ? null : { phoneFormat: true };
+}
+
+/**
+ * `phoneFormatValidator` for what the person changes: the stored phone, still shown as it opened
+ * (`formatPhoneDisplay`), is accepted whatever its shape, because `phoneToSave` sends it back as is.
+ */
+export function phoneUnlessStoredValidator(stored: () => string | null | undefined): ValidatorFn {
+  return (control) =>
+    control.value === formatPhoneDisplay(stored()) ? null : phoneFormatValidator(control);
 }
 
 /** Progressive layout of up to 11 digits; a whole landline has its own. */
@@ -83,6 +97,8 @@ function landline(digits: string): string {
 export function maskPhone(value: string | null | undefined, format: (digits: string) => string = layout): string {
   const text = (value ?? '').trim().replace(/[^\d\s()+./-]/g, '');
   const digits = nationalPhone(text) ?? digitsOf(text);
+  // Kept as it came: bare digits starting with 55 would be read as a country code.
+  if (isLongAreaCodeNumber(text)) return text;
   if (digits.length > PHONE_LENGTH) return digits;
   return text.startsWith('+') && !nationalPhone(text) ? `+${digits}` : format(digits);
 }
@@ -110,6 +126,12 @@ export function formatPhoneDisplay(value: string | null | undefined): string {
   const digits = nationalPhone(value);
   if (!digits) return (value ?? '').trim();
   return digits.length === PHONE_LENGTH ? layout(digits) : landline(digits);
+}
+
+/** One key, as opposed to a paste or an autofill, which bring a whole number at once. */
+function isOneKey(event: Event): boolean {
+  if (!(event instanceof InputEvent)) return false;
+  return event.inputType === 'insertCompositionText' || (event.inputType === 'insertText' && (event.data ?? '').length < 2);
 }
 
 /**
@@ -160,5 +182,6 @@ export function applyMaskedPhoneInput(
   const target = event.target;
   if (!(target instanceof HTMLInputElement)) return;
   const typed = digitsOf(target.value.slice(0, target.selectionStart ?? target.value.length)).length;
-  applyMaskedDocumentInput(event, control, (text) => maskPhone(withoutExtraKey(text, typed), format));
+  const oneKey = isOneKey(event);
+  applyMaskedDocumentInput(event, control, (text) => maskPhone(oneKey ? withoutExtraKey(text, typed) : text, format));
 }

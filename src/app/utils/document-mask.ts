@@ -127,6 +127,16 @@ function alphanumericsOf(value: string): string {
 }
 
 /**
+ * True when the deletion at `caret` took only separators: putting back the ones `masked` has right
+ * there gives `masked` itself. A longer mask alone proves nothing: a value that was on screen
+ * without a mask gains every separator at once when one of its characters goes away.
+ */
+function onlySeparatorsLeft(source: string, caret: number, masked: string): boolean {
+  const removed = masked.slice(caret, caret + masked.length - source.length);
+  return removed !== '' && !alphanumericsOf(removed) && source.slice(0, caret) + removed + source.slice(caret) === masked;
+}
+
+/**
  * Re-formats a masked document field on every keystroke and puts the caret back where
  * the user was typing — re-writing the control value would otherwise park it at the end
  * of the string, which makes mid-string edits unusable on a phone.
@@ -143,8 +153,7 @@ function alphanumericsOf(value: string): string {
  * runs BEFORE this template handler, so by now the control ALREADY holds the post-edit
  * value — the comparison was `source` against itself, always true, and every backspace ate
  * a second character (FIX-0285). So the previous value is reconstructed from the mask
- * instead: re-masking what is left re-inserts exactly the separators the mask owns, and it
- * can only grow the string when the deleted character was one of them.
+ * instead (`onlySeparatorsLeft`).
  *
  * Pass the field's own mask (`maskCpf`, `maskCnpj` or `maskDocument`).
  */
@@ -163,11 +172,7 @@ export function applyMaskedDocumentInput(
 
   const deletedBackwards =
     event instanceof InputEvent && event.inputType === 'deleteContentBackward';
-  // Re-masking grows the string only when the deletion took a separator: removing an
-  // alphanumeric can never add one back, so this never fires on a real character.
-  const onlyPunctuationWentAway = mask(source).length > source.length;
-
-  if (deletedBackwards && onlyPunctuationWentAway && typedBeforeCaret > 0) {
+  if (deletedBackwards && typedBeforeCaret > 0 && onlySeparatorsLeft(source, caret, mask(source))) {
     const characters = alphanumericsOf(source);
     source = characters.slice(0, typedBeforeCaret - 1) + characters.slice(typedBeforeCaret);
     typedBeforeCaret--;

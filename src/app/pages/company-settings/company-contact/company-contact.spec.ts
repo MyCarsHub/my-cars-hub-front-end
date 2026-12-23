@@ -14,7 +14,7 @@ import type {
   CompanyContact as CompanyContactBlock,
 } from '../../../types/company-contact.types';
 import { EMPTY_COMPANY_CONTACT } from '../../../types/company-contact.types';
-import { PHONES, UNFIT_PHONES, acceptsPaste, putPhone, typePhone } from '../../../utils/phone-cases.testing';
+import { PHONES, STORED_ODD_PHONES, UNFIT_PHONES, acceptsPaste, putPhone, typePhone } from '../../../utils/phone-cases.testing';
 
 /**
  * Cobre Configurações → Dados de contato da empresa.
@@ -231,6 +231,17 @@ describe('CompanyContact (Configurações → Dados de contato)', () => {
       const { field, saved } = open(stored);
       expect(field.value).toBe(shown);
       expect(saved()).toBe(stored);
+    });
+
+    it.each(STORED_ODD_PHONES)('gravado %s: intocado, volta igual; mexido, é conferido', (stored) => {
+      const untouched = open(stored);
+      expect(untouched.field.value).toBe(stored);
+      expect(untouched.saved()).toBe(stored);
+      saveSpy.mockClear();
+      const { field, saved, fixture } = open(stored);
+      putPhone(field, '4004-1235');
+      expect(saved()).toBeUndefined();
+      expect(host(fixture).querySelector('#empresa-telefone-error')?.textContent).toContain('DDD');
     });
 
     it.each(PHONES)('trocado por %s mostra e salva %s', (typed, shown) => {

@@ -7,7 +7,7 @@ import { NotificationService } from '../../services/notification.service';
 import { SessionService } from '../../services/session.service';
 import { EMPTY_COMPANY_CONTACT } from '../../types/company-contact.types';
 import { CompanyContactQuickForm } from './company-contact-quick-form';
-import { PHONES, UNFIT_PHONES, acceptsPaste, putPhone, typePhone } from '../../utils/phone-cases.testing';
+import { PHONES, STORED_ODD_PHONES, UNFIT_PHONES, acceptsPaste, putPhone, typePhone } from '../../utils/phone-cases.testing';
 
 describe('CompanyContactQuickForm', () => {
   const save = vi.fn();
@@ -75,6 +75,17 @@ describe('CompanyContactQuickForm', () => {
       expect(input(f, 'qc-phone').value).toBe(shown);
       submit(f);
       expect(save.mock.calls[0]?.[1].phone).toBe(stored);
+    });
+
+    it.each(STORED_ODD_PHONES)('stored %s: untouched it is saved as it was, changed it is checked', (stored) => {
+      const f = setup(filled(stored));
+      expect(input(f, 'qc-phone').value).toBe(stored);
+      submit(f);
+      expect(save.mock.calls[0]?.[1].phone).toBe(stored);
+      save.mockClear();
+      putPhone(input(f, 'qc-phone'), '4004-1235');
+      submit(f);
+      expect(save).not.toHaveBeenCalled();
     });
 
     it.each(PHONES)('edited to %s shows and saves %s', (typed, shown) => {

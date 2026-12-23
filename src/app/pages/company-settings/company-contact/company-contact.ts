@@ -30,7 +30,7 @@ import {
   CompanyContactSnapshot,
 } from '../../../types/company-contact.types';
 import { applyMaskedCepInput, maskCep, normalizeCep } from '../../../utils/cep-mask';
-import { applyMaskedPhoneInput, formatPhoneDisplay, phoneFormatValidator, phoneToSave } from '../../../utils/phone-mask';
+import { applyMaskedPhoneInput, formatPhoneDisplay, phoneToSave, phoneUnlessStoredValidator } from '../../../utils/phone-mask';
 import { allOrNothingBlock } from '../../../utils/validators/all-or-nothing.validator';
 
 const LOAD_FALLBACK = 'Não foi possível carregar os dados de contato da empresa.';
@@ -267,7 +267,7 @@ export class CompanyContact implements OnInit {
   protected readonly form = this.fb.nonNullable.group({
     contact: this.fb.nonNullable.group(
       {
-        phone: ['', [phoneFormatValidator]],
+        phone: ['', [phoneUnlessStoredValidator(() => this.snapshot()?.contact.phone)]],
         email: ['', [Validators.email, Validators.maxLength(180)]],
         addressStreet: ['', [Validators.maxLength(180)]],
         addressNumber: ['', [Validators.maxLength(20)]],
