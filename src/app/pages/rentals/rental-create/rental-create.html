@@ -1,4 +1,4 @@
-@if (done(); as d) {
+@if (!next() && done(); as d) {
   <app-default-page-layout title="Aluguel criado" [description]="d.subtitle">
     <!-- Onboarding v2 (OnbUnProxAluguel): no 1º aluguel da empresa, o caminho completo. -->
     <app-onboarding-next-step class="mb-5" saved="rental" [justSaved]="true" />
@@ -9,6 +9,9 @@
   title="Novo aluguel"
   description="Escolha o motorista, o carro, as datas e o valor. O resto é opcional."
 >
+  @if (next()) {
+    <app-back-link pageBack placement="top" link="/alugueis" label="Aluguéis" />
+  }
   <div class="rc-page">
     @if (firstRental) {
       <app-rc-first-path />
@@ -30,7 +33,11 @@
     }
 
     <section class="rc-card" aria-labelledby="rc-c1">
+      @if (next()) { <app-step-mark [step]="1" [done]="progress().segments[0] === 'done'" /> }
       <h2 class="rc-ch" id="rc-c1" tabindex="-1">{{ cardNames[0] }}</h2>
+      @if (next()) {
+        <p class="rc-must" aria-hidden="true"><span class="pe-req">*</span> obrigatório</p>
+      }
       <app-rc-driver-vehicle
         [drivers]="driverOptions()"
         [vehicles]="vehicleOptions()"
@@ -45,6 +52,8 @@
         [driverWarning]="driverWarning()"
         [vehicleWarning]="vehicleWarning()"
         [failed]="pickersFailed()"
+        [driversLoading]="!pickersFailed() && drivers() === notLoaded"
+        [vehiclesLoading]="!pickersFailed() && vehicles() === notLoaded"
         (driverChange)="setDriver($event)"
         (vehicleChange)="setVehicle($event)"
         (touched)="markTouched($event)"
@@ -53,6 +62,7 @@
     </section>
 
     <section class="rc-card" aria-labelledby="rc-c2">
+      @if (next()) { <app-step-mark [step]="2" [done]="progress().segments[1] === 'done'" /> }
       <h2 class="rc-ch" id="rc-c2" tabindex="-1">{{ cardNames[1] }}</h2>
       <app-rc-period
         [value]="period()"
@@ -64,6 +74,7 @@
     </section>
 
     <section class="rc-card" aria-labelledby="rc-c3">
+      @if (next()) { <app-step-mark [step]="3" [done]="progress().segments[2] === 'done'" /> }
       <h2 class="rc-ch" id="rc-c3" tabindex="-1">{{ cardNames[2] }}</h2>
       <app-rc-caucao
         [form]="form"
@@ -78,6 +89,7 @@
         [partsSum]="caucaoSum()"
         [errors]="shownErrors()"
         [today]="today"
+        [due]="caucaoSingleDue()"
         [preview]="caucaoPreviewModel()"
         (check)="caucaoCheck($event)"
         (togglePaid)="toggleCaucaoPaid()"
@@ -89,6 +101,7 @@
     </section>
 
     <section class="rc-card" aria-labelledby="rc-c4">
+      @if (next()) { <app-step-mark [step]="4" [done]="progress().segments[3] === 'done'" /> }
       <h2 class="rc-ch" id="rc-c4" tabindex="-1">{{ cardNames[3] }}</h2>
       <app-rc-charges
         [form]="form"
@@ -126,6 +139,7 @@
     </section>
 
     <section class="rc-card" aria-labelledby="rc-c5">
+      @if (next()) { <app-step-mark [step]="5" [done]="progress().segments[4] === 'done'" /> }
       <h2 class="rc-ch" id="rc-c5" tabindex="-1">{{ cardNames[4] }}</h2>
       <app-rc-terms
         [form]="form"
@@ -142,6 +156,7 @@
       <app-rc-more-options (open)="moreOpen.set(true)" />
     } @else {
     <section class="rc-card" aria-labelledby="rc-c6">
+      @if (next()) { <app-step-mark [step]="6" [done]="progress().segments[5] === 'done'" /> }
       <h2 class="rc-ch" id="rc-c6" tabindex="-1">{{ cardNames[5] }}</h2>
       <app-rc-contract
         [useTemplate]="v().useContractTemplate"
@@ -152,6 +167,7 @@
     </section>
 
     <section class="rc-card" aria-labelledby="rc-c7">
+      @if (next()) { <app-step-mark [step]="7" [done]="progress().segments[6] === 'done'" /> }
       <h2 class="rc-ch" id="rc-c7" tabindex="-1">{{ cardNames[6] }}</h2>
       <app-rc-billing
         [automatic]="v().automaticCharge"
@@ -163,6 +179,7 @@
     </section>
 
     <section class="rc-card" aria-labelledby="rc-c8">
+      @if (next()) { <app-step-mark [step]="8" [done]="progress().segments[7] === 'done'" /> }
       <h2 class="rc-ch" id="rc-c8" tabindex="-1">{{ cardNames[7] }}</h2>
       <app-rc-notes [value]="v().notes" (valueChange)="setNotes($event)" />
     </section>
@@ -174,11 +191,17 @@
       [busy]="checking()"
       [checkFailed]="checkFailed()"
       [stale]="checkStale()"
+      [unconfirmed]="unconfirmed()"
+      [created]="created() !== null"
       (create)="create()"
       (cancel)="cancel()"
       (go)="goToCard($event)"
     />
-    @if (firstRental) {
+    @if (next()) {
+      <app-rc-create-bar [missing]="missing()" [periods]="periodsText()" [total]="chargesPreviewModel()?.total ?? null"
+        [hasCaucao]="caucao().gross > 0" [busy]="checking()" [created]="created() !== null"
+        (create)="create()" (back)="cancel()" (go)="goToCard($event)" />
+    } @else if (firstRental) {
       <app-rc-missing-bar [missing]="missing()" [busy]="checking()" (create)="create()" (go)="goToCard($event)" />
     }
   </div>
@@ -188,6 +211,13 @@
   <app-rc-confirm-sheet [model]="c" [saving]="saving()" (create)="confirmCreate()" (closed)="onConfirmClosed($event)" />
 }
 @if (blockReasons(); as reasons) {
-  <app-rc-blocked-sheet [reasons]="reasons" (closed)="onBlockedClosed($event)" />
+  <app-rc-blocked-sheet [reasons]="reasons" [unconfirmed]="unconfirmed()" (closed)="onBlockedClosed($event)" />
+}
+@if (offline()) {
+  <app-rc-offline-sheet [unconfirmed]="unconfirmed()" [saved]="savedLines()" (retry)="retryOffline()" (later)="cancel()" (closed)="offline.set(false)" />
+}
+@if (doneSteps(); as d) {
+  <app-rc-created-sheet [model]="d" [photo]="pickedVehicle()?.photoUrl ?? null" photoAlt=""
+    (open)="openRental()" (again)="restart()" />
 }
 }

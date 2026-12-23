@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import { FeatureFlagsService } from '../../services/feature-flags.service';
-import { RentalForm } from './rental-form';
+import { RentalFormPage } from './rental-form-page';
 import { RentalCreate } from './rental-create/rental-create';
 
 /**
  * `/alugueis/novo`. Com `CHARGES_FLEX`, o Novo aluguel em uma página (carregado à parte, só
  * para quem tem a chave); sem ela, o formulário de hoje, sem nenhuma mudança. A edição
- * (`/alugueis/:id/editar`) continua indo direto ao formulário de hoje.
+ * (`/alugueis/:id/editar`) abre a mesma `RentalFormPage`.
  *
  * O passo a passo (`rental-wizard/`) saiu daqui e só é apagado depois da liberação.
  *
@@ -16,7 +16,7 @@ import { RentalCreate } from './rental-create/rental-create';
 @Component({
   selector: 'app-rental-new',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RentalForm, RentalCreate],
+  imports: [RentalFormPage, RentalCreate],
   host: { style: 'display: contents' },
   template: `
     @if (flex) {
@@ -28,7 +28,7 @@ import { RentalCreate } from './rental-create/rental-create';
         </p>
       }
     } @else {
-      <app-rental-form />
+      <app-rental-form-page />
     }
   `,
 })

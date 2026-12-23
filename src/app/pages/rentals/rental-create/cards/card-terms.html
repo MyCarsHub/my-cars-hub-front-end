@@ -43,7 +43,7 @@
         Cobrada <b>uma vez</b> em cada cobrança paga com atraso. Em %, sobre o valor da cobrança; em
         R$, um valor fixo. Coloque 0 para não cobrar.
       </p>
-      <app-segmented-toggle class="rt-seg" data-testid="fine-type" [options]="fineOptions"
+      <app-segmented-toggle field class="rt-seg" data-testid="fine-type" [options]="fineOptions"
         [value]="value().lateFineType" ariaLabelledby="rt-fine-lb"
         containerClass="border border-edge-field" activeClass="text-white"
         inactiveClass="text-fg-muted hover:text-fg" textClass="text-base"
@@ -128,7 +128,7 @@
         Com limite, cada km rodado <b>acima do limite do dia</b> pode ser cobrado no fim. O limite e o
         preço do km vão escritos no contrato.
       </p>
-      <app-segmented-toggle class="rt-seg" data-testid="km-limit" [options]="limitOptions"
+      <app-segmented-toggle field class="rt-seg" data-testid="km-limit" [options]="limitOptions"
         [value]="value().hasKmLimit" ariaLabelledby="rt-limit-lb"
         containerClass="border border-edge-field" activeClass="text-white"
         inactiveClass="text-fg-muted hover:text-fg" textClass="text-base"

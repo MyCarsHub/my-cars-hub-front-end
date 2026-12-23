@@ -116,6 +116,11 @@ export function missingLicenseParts(d: BeforeStartDriver): string[] {
     }
     .bs-go:disabled { opacity: 0.6; cursor: progress; }
     .bs-go:focus-visible { outline: 2px solid var(--color-primary-400); outline-offset: 2px; }
+    :host-context(.ui-next) .bs-title { font-size: var(--text-xl); line-height: 28px; font-weight: 400; letter-spacing: -0.02em; color: var(--color-fg); }
+    :host-context(.ui-next) :is(.bs-sub, .bs-tx span) { color: var(--color-fg-muted); }
+    :host-context(.ui-next) .bs-row { padding: 0; background: none; }
+    :host-context(.ui-next) .bs-tx b { font-size: var(--text-base); font-weight: 400; }
+    :host-context(.ui-next) .bs-go { font-size: var(--text-base); font-weight: 400; }
     :host-context(.dark) .bs-go { color: var(--color-primary-400); }
   `,
 })

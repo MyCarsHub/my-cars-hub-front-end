@@ -23,7 +23,7 @@ function providers(): unknown[] {
     provideNoopAnimations(),
     {
       provide: ActivatedRoute,
-      useValue: { snapshot: { paramMap: { get: () => null }, queryParamMap: { get: () => null } } },
+      useValue: { paramMap: EMPTY, snapshot: { paramMap: { get: () => null }, queryParamMap: { get: () => null } } },
     },
     { provide: VehiclesService, useValue: { list: () => of({ content: [], page: 0, size: 500, total: 0 }) } },
     { provide: DriverService, useValue: { list: () => of({ content: [], page: 0, size: 500, total: 0 }) } },
