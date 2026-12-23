@@ -5,6 +5,7 @@ import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FineLookupService } from '../../../../services/fine-lookup.service';
+import { provideUiNextOn } from '../../../../services/ui-next.testing';
 
 import type { VehicleStatus } from '../../../../types/vehicle.types';
 import {
@@ -52,6 +53,8 @@ class Host {
     <app-vehicle-actions-menu
       variant="sheet"
       vehicleId="veh-1"
+      heading="Chevrolet Onix"
+      subtitle="TST-0A10"
       status="AVAILABLE"
       [hasPhoto]="true"
       (sell)="events.push('sell')"
@@ -238,5 +241,25 @@ describe('VehicleActionsMenu', () => {
     const { item } = render((h) => h.busy.set(true));
     expect(item('status-MAINTENANCE')?.disabled).toBe(true);
     expect(item('status-MAINTENANCE')?.getAttribute('title')).toBeNull();
+  });
+
+  it('visual novo: a variante de folha usa o menu compartilhado, e escolher fecha', () => {
+    TestBed.configureTestingModule({ providers: [provideUiNextOn()] });
+    const fixture = TestBed.createComponent(SheetHost);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    root.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click();
+    fixture.detectChanges();
+    const labels = [...root.querySelectorAll('[aria-modal] [role="menu"] [role="menuitem"]')].map(
+      (el) => el.querySelector('span')?.textContent?.trim(),
+    );
+    expect(root.querySelector('[aria-modal] h2')!.textContent).toBe('Chevrolet Onix');
+    expect(root.querySelector('[aria-modal] header p')!.textContent).toBe('TST-0A10');
+    expect(labels[0]).toBe('Editar');
+    expect(labels.at(-1)).toBe('Excluir');
+    root.querySelector<HTMLButtonElement>('[data-menu="sell"]')!.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.events).toEqual(['sell']);
+    expect(root.querySelector('[aria-haspopup="menu"]')!.getAttribute('aria-expanded')).toBe('false');
   });
 });

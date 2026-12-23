@@ -164,6 +164,13 @@ describe('OwnerDetail', () => {
     expect(kpi(el, 'fee')).toContain('do aluguel recebido');
   });
 
+  it('sem carros não sobra um bloco vazio no fim da página; com carros, o motivo aparece', () => {
+    const lastBlock = (el: HTMLElement) =>
+      el.querySelector('[data-page-actions="mobile"]')!.nextElementSibling;
+    expect(lastBlock(setup({ ...DETAIL, vehicles: [] }).el)).toBeNull();
+    expect(text(lastBlock(setup().el))).toContain('Tire os carros');
+  });
+
   it('o número do período abre a prestação de contas', () => {
     const { el } = setup();
     const card = el.querySelector('[data-kpi="month"]') as HTMLElement;

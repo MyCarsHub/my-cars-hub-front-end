@@ -108,6 +108,36 @@ export const AUDIT_ACTIONS: Readonly<Record<string, AuditActionMeta>> = {
   ANNOUNCEMENT_DELETED: { label: 'Novidade excluída', tone: 'red' },
   ANNOUNCEMENT_MEDIA_SET: { label: 'Mídia da novidade trocada', tone: 'amber' },
   ANNOUNCEMENT_MEDIA_REMOVED: { label: 'Mídia da novidade removida', tone: 'red' },
+
+  // Parceiros, bônus de veículos e contato com a empresa
+  COMPANY_CONTACT_LOGGED: { label: 'Contato com a empresa registrado', tone: 'green' },
+  COMPANY_ASAAS_ENVIRONMENT_SWITCHED: { label: 'Ambiente do Asaas trocado', tone: 'amber' },
+  COMPANY_VEHICLE_BONUS_GRANTED: { label: 'Bônus de veículos concedido', tone: 'green' },
+  COMPANY_VEHICLE_BONUS_CHANGED: { label: 'Bônus de veículos alterado', tone: 'amber' },
+  COMPANY_VEHICLE_BONUS_REMOVED: { label: 'Bônus de veículos removido', tone: 'red' },
+  PARTNER_CREATED: { label: 'Empresa virou parceira', tone: 'green' },
+  PARTNER_PLAN_CHANGED: { label: 'Plano do parceiro alterado', tone: 'amber' },
+  PARTNER_REMOVED: { label: 'Parceria encerrada', tone: 'red' },
+
+  // Assinatura, Stripe e notas fiscais
+  SUBSCRIPTION_STRIPE_RELINKED: { label: 'Assinatura religada ao Stripe', tone: 'amber' },
+  STRIPE_HISTORY_SYNCED: { label: 'Histórico do Stripe sincronizado', tone: 'amber' },
+  EXTRA_CHARGE_RESOLVED: { label: 'Cobrança extra resolvida', tone: 'green' },
+  SERVICE_INVOICE_ISSUE_DATA_REVEALED: { label: 'Dados para a nota fiscal vistos', tone: 'neutral' },
+  SERVICE_INVOICE_SAVED: { label: 'Nota fiscal anexada', tone: 'green' },
+  SERVICE_INVOICE_SENT: { label: 'Nota fiscal enviada', tone: 'neutral' },
+  SERVICE_INVOICE_PDF_REPLACED: { label: 'PDF da nota fiscal trocado', tone: 'amber' },
+  SERVICE_INVOICE_CANCELLED: { label: 'Nota fiscal cancelada', tone: 'red' },
+
+  // Custos fixos, saldo do fornecedor e preço da consulta de multas
+  PLATFORM_COST_SCHEDULE_CREATED: { label: 'Custo fixo criado', tone: 'green' },
+  PLATFORM_COST_SCHEDULE_UPDATED: { label: 'Custo fixo editado', tone: 'amber' },
+  PLATFORM_COST_SCHEDULE_CHANGED: { label: 'Valor do custo fixo alterado', tone: 'amber' },
+  // O backend grava o mesmo código ao encerrar e ao reabrir.
+  PLATFORM_COST_SCHEDULE_ENDED: { label: 'Fim do custo fixo alterado', tone: 'amber' },
+  PROVIDER_BALANCE_TOPUP: { label: 'Recarga de saldo lançada', tone: 'green' },
+  PROVIDER_BALANCE_THRESHOLD_SET: { label: 'Aviso de saldo baixo alterado', tone: 'amber' },
+  FINE_LOOKUP_PRICING_CHANGED: { label: 'Preço da consulta de multas alterado', tone: 'amber' },
 };
 
 export const AUDIT_TARGETS: Readonly<Record<string, string>> = {
@@ -122,6 +152,10 @@ export const AUDIT_TARGETS: Readonly<Record<string, string>> = {
   DRIVER: 'Motorista',
   PLATFORM_VENDOR: 'Fornecedor',
   PLATFORM_COST: 'Custo da plataforma',
+  PLATFORM_COST_SCHEDULE: 'Custo fixo',
+  PROVIDER_BALANCE: 'Saldo do fornecedor',
+  STRIPE_ACCOUNT: 'Conta do Stripe',
+  FINE_LOOKUP_PRICING: 'Preço da consulta de multas',
   ANNOUNCEMENT: 'Novidade',
 };
 
@@ -174,9 +208,15 @@ const VERB_NOUNS: Readonly<Record<string, { noun: string; tone: AuditTone }>> = 
   RESENT: { noun: 'Reenvio', tone: 'neutral' },
   DISPATCHED: { noun: 'Envio', tone: 'neutral' },
   REPLIED: { noun: 'Resposta', tone: 'neutral' },
+  ATTACHED: { noun: 'Anexo', tone: 'green' },
+  UPLOADED: { noun: 'Anexo', tone: 'green' },
+  GENERATED: { noun: 'Geração', tone: 'green' },
+  RENEWED: { noun: 'Renovação', tone: 'green' },
+  SUBMITTED: { noun: 'Envio', tone: 'neutral' },
+  RECAPTURED: { noun: 'Nova foto', tone: 'amber' },
 };
 
-/** Palavras do sujeito do código, para a frase de reserva. Palavra fora daqui fica minúscula. */
+/** Palavras do sujeito do código, para a frase de reserva. Palavra fora daqui nunca aparece na tela. */
 const SUBJECT_WORDS: Readonly<Record<string, string>> = {
   USER: 'usuário',
   USERS: 'usuários',
@@ -224,7 +264,23 @@ const SUBJECT_WORDS: Readonly<Record<string, string>> = {
   EDIT: 'edição',
   REQUEST: 'pedido',
   SESSION: 'sessão',
+  INCIDENT: 'sinistro',
+  INSPECTION: 'vistoria',
+  DOCUMENT: 'documento',
+  PHOTO: 'foto',
+  REPORT: 'laudo',
+  CHECKLIST: 'roteiro',
+  INSURANCE: 'seguro',
+  POLICY: 'apólice',
+  MAINTENANCE: 'manutenção',
+  EXPENSE: 'gasto',
+  FINE: 'multa',
+  OWNER: 'proprietário',
+  NOTE: 'anotação',
 };
+
+/** Código sem rótulo e sem nada traduzível. */
+const UNKNOWN_ACTION = 'Ação registrada';
 
 function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -238,21 +294,24 @@ function splitCode(raw: string): string[] {
     .filter(Boolean);
 }
 
+/** As palavras do código em português; nulo quando alguma é desconhecida (seria inglês na tela). */
+function subjectOf(words: readonly string[]): string | null {
+  const known = words.map((w) => SUBJECT_WORDS[w]);
+  return known.some((w) => w === undefined) ? null : known.filter(Boolean).join(' ');
+}
+
 /**
- * Frase em português para um código que a tela ainda não conhece. Nunca devolve vazio:
- * `SUPPORT_TICKET_CLOSED` → "Encerramento de suporte ticket"; sem verbo conhecido,
- * `FOO_BAR_ZAPPED` → "Foo bar zapped" (ainda legível, nunca o código cru com sublinhado).
+ * Frase em português para um código que a tela ainda não conhece. Nunca devolve vazio nem palavra em
+ * inglês: `SUPPORT_TICKET_CLOSED` → "Encerramento de suporte ticket"; com o sujeito desconhecido
+ * fica só o verbo (`FOO_CREATED` → "Criação"); sem verbo, "Ação registrada".
  */
 export function fallbackActionLabel(raw: string): string {
   const words = splitCode(raw);
   if (!words.length) return 'Ação sem nome';
   const verb = VERB_NOUNS[words[words.length - 1]];
-  const subjectWords = (verb ? words.slice(0, -1) : words)
-    .map((w) => SUBJECT_WORDS[w] ?? w.toLowerCase())
-    .filter(Boolean);
-  const subject = subjectWords.join(' ');
+  const subject = subjectOf(verb ? words.slice(0, -1) : words);
   if (verb) return subject ? `${verb.noun} de ${subject}` : verb.noun;
-  return capitalize(subject || raw.toLowerCase());
+  return subject ? capitalize(subject) : UNKNOWN_ACTION;
 }
 
 /** Rótulo em português da ação (mapa; reserva em frase). */
@@ -270,12 +329,8 @@ export function auditActionTone(raw: string | null | undefined): AuditTone {
   return VERB_NOUNS[words[words.length - 1] ?? '']?.tone ?? 'neutral';
 }
 
-/** Tipo do alvo em português; desconhecido vira texto legível, nunca o código cru. */
+/** Tipo do alvo em português; desconhecido vira um nome neutro, nunca o código nem inglês. */
 export function auditTargetLabel(raw: string | null | undefined): string {
   if (!raw) return 'Sem alvo';
-  if (AUDIT_TARGETS[raw]) return AUDIT_TARGETS[raw];
-  const words = splitCode(raw)
-    .map((w) => SUBJECT_WORDS[w] ?? w.toLowerCase())
-    .filter(Boolean);
-  return capitalize(words.join(' ') || raw.toLowerCase());
+  return AUDIT_TARGETS[raw] ?? capitalize(subjectOf(splitCode(raw)) || 'outro registro');
 }

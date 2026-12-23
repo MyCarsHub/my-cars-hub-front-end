@@ -163,6 +163,21 @@ describe('AdminAudit', () => {
     expect(labels).toContain('Ação: Post publicado');
   });
 
+  it('deixa fora do filtro a ação ainda sem nome', () => {
+    actions.set(['ZAPPED_ONE', 'BLOG_POST_PUBLISHED', 'ZAPPED_TWO', 'WIDGET_CREATED']);
+    configure();
+    const fixture = TestBed.createComponent(AdminAudit);
+    fixture.detectChanges();
+
+    const select: HTMLSelectElement = fixture.nativeElement.querySelector(
+      '[data-testid="action-filter"]',
+    );
+    expect(Array.from(select.options).map((o) => o.textContent?.trim())).toEqual([
+      'Ação: Todas',
+      'Ação: Post publicado',
+    ]);
+  });
+
   it('refaz a busca com o filtro de ação cru e volta para a primeira página', () => {
     items.set([ENTRY]);
     total.set(1);
@@ -275,7 +290,9 @@ describe('AdminAudit', () => {
     const text: string = fixture.nativeElement.textContent;
     expect(text).toContain('Mídia da novidade trocada');
     expect(text).toContain('Novidade');
-    expect(text).toContain('Criação de widget gadget');
+    expect(text).toContain('Criação');
+    expect(text).toContain('Outro registro');
+    expect(text).not.toMatch(/widget|gadget/i);
     expect(text).not.toMatch(/[A-Z]+_[A-Z]+/);
   });
 

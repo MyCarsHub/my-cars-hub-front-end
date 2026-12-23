@@ -155,6 +155,8 @@
     <app-vehicle-actions-menu
       [variant]="variant ?? 'menu'"
       [vehicleId]="v.id"
+      [heading]="v.brand | vehicleLabel: v.model"
+      [subtitle]="v.plate | plate"
       [status]="v.status"
       [sold]="sold()"
       [lockReason]="soldLockReason()"

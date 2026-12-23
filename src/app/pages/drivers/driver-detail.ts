@@ -13,6 +13,9 @@ import { DefaultPageLayout } from '../../components/layout/default-page-layout/d
 import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { DetailActions } from '../../components/core/detail-actions/detail-actions';
+import { Icon } from '../../components/core/icon/icon';
+import { DataListMenuItem } from '../../components/lists/data-list/data-list-menu-item';
+import { NgTemplateOutlet } from '@angular/common';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { InviteShare } from '../../components/invite-share/invite-share';
 import { ApiErrorService } from '../../services/api-error.service';
@@ -45,6 +48,9 @@ import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-
     PageCard,
     ConfirmDialog,
     DetailActions,
+    DataListMenuItem,
+    Icon,
+    NgTemplateOutlet,
     AlertBanner,
     InviteShare,
     DriverDocumentsCard,

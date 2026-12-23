@@ -1,3 +1,44 @@
+@if (menu()) {
+  @if (next()) {
+    <app-actions-menu
+      [label]="label()"
+      [heading]="heading()"
+      [subtitle]="subtitle()"
+      [photo]="photo()"
+    >
+      @if (editRouterLink(); as link) {
+        @if (editDisabled()) {
+          <button type="button" dataListMenuItem disabled>
+            <app-icon name="edit" [size]="24" />
+            Editar
+          </button>
+        } @else {
+          <a dataListMenuItem [routerLink]="link">
+            <app-icon name="edit" [size]="24" />
+            Editar
+          </a>
+        }
+      }
+      <ng-content />
+      <button
+        type="button"
+        dataListMenuItem="danger"
+        class="disabled:opacity-100"
+        [disabled]="deleteDisabled()"
+        (click)="onDelete()"
+      >
+        <!-- Desligado, apaga o ícone e o nome; o motivo continua legível. -->
+        <app-icon name="trash" [size]="24" [class.opacity-50]="deleteDisabled()" />
+        <span class="min-w-0">
+          <span [class.opacity-50]="deleteDisabled()">Excluir</span>&ngsp;
+          @if (deleteDisabled() && deleteDisabledReason(); as reason) {
+            <small class="block text-sm text-fg-muted">{{ reason }}</small>
+          }
+        </span>
+      </button>
+    </app-actions-menu>
+  }
+} @else if (!next()) {
 <div class="flex flex-col lg:flex-row gap-3 w-full lg:justify-end">
   @if (editRouterLink(); as link) {
     <a
@@ -40,3 +81,4 @@
     Excluir
   </button>
 </div>
+}

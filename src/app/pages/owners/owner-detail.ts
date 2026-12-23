@@ -15,6 +15,7 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
 import { OwnersService } from '../../services/owners.service';
+import { UiNext } from '../../services/ui-next.service';
 import { formatBRL } from '../../types/dashboard.types';
 import { OwnerDetail as Detail, OwnerPayoutRow } from '../../types/owner.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
@@ -60,6 +61,7 @@ import { OwnerPayoutHistory } from './payouts/owner-payout-history';
   templateUrl: './owner-detail.html',
 })
 export class OwnerDetail implements OnInit {
+  protected readonly uiNext = inject(UiNext).on;
   private readonly ownersService = inject(OwnersService);
   private readonly periodsService = inject(OwnerPayoutPeriodsService);
   private readonly apiErrors = inject(ApiErrorService);

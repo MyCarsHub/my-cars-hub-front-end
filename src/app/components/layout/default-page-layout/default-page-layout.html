@@ -27,7 +27,7 @@
 -->
 <section class="w-full h-full px-4 sm:px-6 lg:px-10 pt-[var(--page-top,calc(4.5rem+env(safe-area-inset-top)))] lg:pt-[var(--page-top-lg,2.5rem)] pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-8 lg:pb-10 max-w-8xl mx-auto space-y-6 sm:space-y-8 lg:space-y-10 bg-canvas">
     <!-- `--page-header-end`: folga à direita que o shell pede quando o sino divide a linha do título (motorista no celular). Sem ela, 0. -->
-    <header class="flex flex-col md:flex-row md:items-end justify-between gap-4 pr-[var(--page-header-end,0px)]">
+    <header class="flex flex-col md:flex-row md:items-end justify-between gap-4 has-[[data-page-menu]]:flex-row has-[[data-page-menu]]:items-start pr-[var(--page-header-end,0px)]">
         <div class="min-w-0">
             <!-- Slot opcional ACIMA do titulo (ex.: "‹ Vistorias" na tela de detalhes). Vazio nao ocupa nada. -->
             <ng-content select="[pageBack]"></ng-content>
@@ -52,7 +52,8 @@
             <!-- Slot opcional EMBAIXO da descricao (ex.: origem da empresa no admin). Vazio não ocupa nada. -->
             <ng-content select="[pageSubtitle]"></ng-content>
         </div>
-        <!-- Slot opcional à direita do título (ex.: Editar e Excluir). Vazio não ocupa nada. -->
+        <!-- Slot opcional à direita do título (ex.: Editar e Excluir). Vazio não ocupa nada.
+             O menu de 3 pontos do detalhe (`data-page-menu`, visual novo) fica na linha do título também no celular. -->
         <ng-content select="[pageActions]"></ng-content>
     </header>
     <div class="w-full">

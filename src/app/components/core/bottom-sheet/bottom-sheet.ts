@@ -36,7 +36,7 @@ let nextId = 0;
  * Folha inferior no celular, diálogo centralizado no desktop (≥1024px).
  *
  * Reutilizável: o conteúdo entra por projeção; o rodapé de ações, pelo slot
- * `[sheetFooter]`. Quem usa controla a existência com `@if` e recebe `closed`
+ * `[sheetFooter]`; uma foto ao lado do título, pelo `[sheetLead]`. Quem usa controla a existência com `@if` e recebe `closed`
  * DEPOIS da animação de saída — então basta trocar o sinal no handler.
  *
  * Movimento (só transform/opacity, GPU):
@@ -89,7 +89,8 @@ let nextId = 0;
           <header [class]="look.header" [attr.data-sheet-handle]="next ? '' : null">
             <div [class]="look.grabber" aria-hidden="true"></div>
             <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
+              <ng-content select="[sheetLead]" />
+              <div class="min-w-0" [class.grow]="next">
                 <h2 [id]="titleId" [class]="look.title" [class.sr-only]="hideTitle()">{{ title() }}</h2>
                 @if (subtitle()) {
                   <p [id]="next ? titleId + '-text' : null" [class]="look.subtitle">{{ subtitle() }}</p>
