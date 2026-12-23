@@ -61,7 +61,7 @@ describe.each([
       el.querySelector('form')?.dispatchEvent(new Event('submit'));
       fixture.detectChanges();
     };
-    return { el, click, type, submit };
+    return { el, fixture, click, type, submit };
   }
 
   const BANNER = 'Verifique os campos destacados';
@@ -74,6 +74,14 @@ describe.each([
     type('#veiculo-plate', '');
     submit();
     expect(document.activeElement?.id).toBe('veiculo-plate');
+  });
+
+  it.runIf(!next)('outro erro no proprietário, vindo do servidor, leva o foco ao seletor', () => {
+    const { fixture, submit } = open();
+    fixture.componentInstance['form'].controls.ownerId.setErrors({ server: 'Proprietário inválido.' });
+    fixture.detectChanges();
+    submit();
+    expect(document.activeElement?.id).toBe('veiculo-owner-select');
   });
 
   it('voltar para "Da minha empresa" tira o aviso do topo', () => {

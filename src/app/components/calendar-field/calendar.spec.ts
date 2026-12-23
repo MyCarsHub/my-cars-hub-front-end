@@ -39,6 +39,17 @@ describe('calendar-math: a semana que começa na segunda', () => {
 });
 
 describe('Calendar: dias marcados', () => {
+  it('no campo, só o valor conta como escolhido: a retirada é pintada, não marcada', () => {
+    const f = TestBed.createComponent(Calendar);
+    f.componentRef.setInput('value', '2026-12-20');
+    f.componentRef.setInput('rangeStart', '2026-12-16');
+    f.detectChanges();
+    const root = f.nativeElement as HTMLElement;
+    const chosen = Array.from(root.querySelectorAll<HTMLElement>('[aria-selected="true"]'));
+    expect(chosen.map((d) => d.dataset['day'])).toEqual(['2026-12-20']);
+    expect(day(root, '2026-12-16').className).toContain('on');
+  });
+
   it('sem conjuntos: sem legenda e sem marca', () => {
     const el = TestBed.createComponent(Calendar);
     el.detectChanges();
