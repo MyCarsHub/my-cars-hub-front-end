@@ -1,5 +1,7 @@
 /** Proprietários e repasse (V188). CPF, CNPJ e Pix só chegam mascarados. */
 
+import { OwnerDocumentType } from './vehicle.types';
+
 export type OwnerFeeType = 'PERCENT' | 'FIXED_PER_CAR_PER_MONTH' | 'FIXED_PER_CAR_PER_PERIOD';
 export type PayoutFrequency = 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY';
 export type PayoutStatus = 'PENDING' | 'PAID';
@@ -52,6 +54,8 @@ export interface OwnerVehicle {
   model: string | null;
   yearModel: number | null;
   status: string | null;
+  /** Em qual documento dele o carro está; ausente no backend anterior ao campo. */
+  ownerDocumentType?: OwnerDocumentType | null;
 }
 
 export interface OwnerDetail {

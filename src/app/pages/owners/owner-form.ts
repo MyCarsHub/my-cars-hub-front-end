@@ -6,6 +6,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { AddressFields, addressFormGroup } from '../../components/address-fields/address-fields';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { SegmentedToggle } from '../../components/segmented-toggle/segmented-toggle';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
@@ -53,6 +54,7 @@ const CNPJ_REMOVAL_TEXT = 'O CNPJ gravado será apagado quando você salvar.';
     DefaultPageLayout,
     PageCard,
     AlertBanner,
+    LoadFailed,
     FormField,
     FieldControl,
     SegmentedToggle,
@@ -74,6 +76,8 @@ export class OwnerForm implements OnInit {
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** A leitura do registro falhou: o formulário não aparece (FIX-0983). */
+  protected readonly loadError = signal<string | null>(null);
   protected readonly consentError = signal(false);
   /** Na edição: o que está gravado; a máscara vira o placeholder do campo vazio. */
   protected readonly stored = signal<Owner | null>(null);
@@ -136,9 +140,12 @@ export class OwnerForm implements OnInit {
   };
 
   ngOnInit(): void {
-    const id = this.editingId();
-    if (!id) return;
+    if (this.isEdit()) this.load();
+  }
+
+  protected load(id = this.editingId() ?? ''): void {
     this.loading.set(true);
+    this.loadError.set(null);
     this.ownersService.get(id).subscribe({
       next: ({ owner }) => {
         this.stored.set(owner);
@@ -163,7 +170,7 @@ export class OwnerForm implements OnInit {
       error: (err: unknown) => {
         this.apiErrors.claim(err);
         this.loading.set(false);
-        this.error.set(this.apiErrors.messageFor(err, 'Não foi possível carregar o proprietário.'));
+        this.loadError.set(this.apiErrors.messageFor(err, 'Não foi possível carregar o proprietário.'));
       },
     });
   }

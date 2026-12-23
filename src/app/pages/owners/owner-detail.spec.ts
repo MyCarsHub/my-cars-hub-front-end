@@ -274,4 +274,23 @@ describe('OwnerDetail', () => {
       );
     },
   );
+
+  describe('documento de cada carro (FIX-0984)', () => {
+    const lines = (el: HTMLElement) =>
+      Array.from(el.querySelectorAll('[data-vehicle-document]')).map((line) => line.textContent?.trim());
+    const vehicles: Detail['vehicles'] = [
+      { ...DETAIL.vehicles[0], ownerDocumentType: 'CNPJ' },
+      { ...DETAIL.vehicles[1], ownerDocumentType: null },
+    ];
+
+    it('com CPF e CNPJ, cada carro diz qual usa; sem a informação, não diz nada', () => {
+      const owner = { ...DETAIL.owner, cnpjMasked: '**.***.***/****-81' };
+      expect(lines(setup({ owner, vehicles }).el)).toEqual(['Documento do carro: CNPJ']);
+      expect(lines(setup({ owner, vehicles: DETAIL.vehicles }).el)).toEqual([]);
+    });
+
+    it('com um documento só, nenhum carro diz', () => {
+      expect(lines(setup({ owner: DETAIL.owner, vehicles }).el)).toEqual([]);
+    });
+  });
 });
