@@ -61,7 +61,7 @@ type Load = { readonly state: 'loading' } | { readonly state: 'error'; readonly 
           [formControl]="search"
           placeholder="Placa, marca ou modelo…"
           data-testid="picker-search"
-          class="w-full min-h-[48px] pl-9 pr-3 text-base border border-edge-field rounded-xl bg-surface
+          class="w-full min-h-[48px] pl-9 pr-3 text-base border border-edge-field rounded-field bg-surface
                  text-fg focus:outline-none focus:ring-2 focus:ring-primary-400"
         />
       </div>
@@ -70,7 +70,7 @@ type Load = { readonly state: 'loading' } | { readonly state: 'error'; readonly 
         @case ('loading') {
           <div class="space-y-2" role="status" aria-label="Carregando veículos" data-testid="picker-loading">
             @for (i of [1, 2, 3]; track i) {
-              <div class="h-14 rounded-xl bg-placeholder-fill animate-pulse motion-reduce:animate-none"></div>
+              <div class="h-14 rounded-inner bg-placeholder-fill animate-pulse motion-reduce:animate-none"></div>
             }
           </div>
         }
@@ -84,7 +84,7 @@ type Load = { readonly state: 'loading' } | { readonly state: 'error'; readonly 
         }
         @default {
           @if (items().length === 0) {
-            <p class="rounded-xl border border-dashed border-edge-strong p-5 text-center text-sm font-semibold text-fg" data-testid="picker-empty">
+            <p class="rounded-inner border border-dashed border-edge-strong p-5 text-center text-sm font-semibold text-fg" data-testid="picker-empty">
               {{ search.value.trim() ? 'Nenhum veículo encontrado com essa busca.' : emptyText() }}
             </p>
           } @else {
@@ -96,12 +96,12 @@ type Load = { readonly state: 'loading' } | { readonly state: 'error'; readonly 
                     data-testid="picker-option"
                     (click)="picked.emit(v)"
                     class="enter-up press press-soft w-full min-h-[56px] px-3 py-2 rounded-xl text-left flex items-center gap-3
-                           hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                           hover:bg-surface-muted next:hover:bg-fg/[0.04] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
                     [style.--stagger-i]="i"
                   >
                     <span class="min-w-0 flex-1">
                       <b class="block text-base font-semibold text-fg tabular-nums tracking-wider">{{ plate(v.plate) }}</b>
-                      <small class="block text-xs text-fg-subtle truncate">{{ v.brand | vehicleLabel: v.model }} · {{ v.yearModel }}</small>
+                      <small class="block text-xs text-fg-subtle truncate next:text-sm">{{ v.brand | vehicleLabel: v.model }} · {{ v.yearModel }}</small>
                     </span>
                     <svg class="shrink-0 text-fg-faint" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
                          fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -112,7 +112,7 @@ type Load = { readonly state: 'loading' } | { readonly state: 'error'; readonly 
               }
             </ul>
             @if (total() > items().length) {
-              <p class="text-xs text-fg-subtle text-center" data-testid="picker-more">
+              <p class="text-xs text-fg-subtle text-center next:text-sm" data-testid="picker-more">
                 Mostrando {{ items().length }} de {{ total() }}. Busque pela placa para achar os outros.
               </p>
             }

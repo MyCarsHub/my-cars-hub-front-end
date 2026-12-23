@@ -4,10 +4,14 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { VehicleForm } from './vehicle-form';
 
 /** FIX-0983: proprietário digitado e não cadastrado trava o salvar do carro. */
-describe('VehicleForm: proprietário só digitado', () => {
+describe.each([
+  ['visual de hoje', false],
+  ['visual novo', true],
+])('VehicleForm: proprietário só digitado (%s)', (_name, next) => {
   let host: HTMLElement | null = null;
 
   beforeEach(() => TestBed.resetTestingModule());
@@ -16,6 +20,7 @@ describe('VehicleForm: proprietário só digitado', () => {
   function open() {
     TestBed.configureTestingModule({
       providers: [
+        ...(next ? [provideUiNextOn()] : []),
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -56,7 +61,7 @@ describe('VehicleForm: proprietário só digitado', () => {
       el.querySelector('form')?.dispatchEvent(new Event('submit'));
       fixture.detectChanges();
     };
-    return { el, click, type, submit };
+    return { el, fixture, click, type, submit };
   }
 
   const BANNER = 'Verifique os campos destacados';
@@ -69,6 +74,14 @@ describe('VehicleForm: proprietário só digitado', () => {
     type('#veiculo-plate', '');
     submit();
     expect(document.activeElement?.id).toBe('veiculo-plate');
+  });
+
+  it.runIf(!next)('outro erro no proprietário, vindo do servidor, leva o foco ao seletor', () => {
+    const { fixture, submit } = open();
+    fixture.componentInstance['form'].controls.ownerId.setErrors({ server: 'Proprietário inválido.' });
+    fixture.detectChanges();
+    submit();
+    expect(document.activeElement?.id).toBe('veiculo-owner-select');
   });
 
   it('voltar para "Da minha empresa" tira o aviso do topo', () => {

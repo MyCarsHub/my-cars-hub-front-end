@@ -72,15 +72,19 @@ export class ListFilterSelect {
 
 /**
  * The period of a list ("Dezembro de 2026"), first in the toolbar's top row: a native `select` or
- * the `button` that opens a picker. One per toolbar; it is not counted as a filter.
+ * the `button` that opens a picker. One per toolbar; it is not counted as a filter. The stepper with
+ * arrows (`<app-period-stepper listPeriod pill …>`) has its own look.
  */
 @Directive({
-  selector: 'select[listPeriod], button[listPeriod]',
+  selector: 'select[listPeriod], button[listPeriod], app-period-stepper[listPeriod]',
   host: { '[class]': 'look()' },
 })
 export class ListPeriod {
   private readonly ui = inject(UiNext);
-  protected readonly look = computed(
+  private readonly stepper =
+    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.nodeName === 'APP-PERIOD-STEPPER';
+  protected readonly look = computed(() => (this.stepper ? '' : this.fieldLook()));
+  private readonly fieldLook = computed(
     () =>
       'w-full text-base text-fg cursor-pointer focus:outline-none focus-visible:ring-2 ' +
       'focus-visible:ring-inset focus-visible:ring-primary-400 ' +

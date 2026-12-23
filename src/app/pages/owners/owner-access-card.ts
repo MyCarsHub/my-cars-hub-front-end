@@ -16,12 +16,19 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
+import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
+import { Button } from '../../components/core/button/button';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
+import { Icon } from '../../components/core/icon/icon';
+import { Initials } from '../../components/core/initials/initials';
 import { ListGroup, ListRow } from '../../components/core/list-group/list-group';
+import { PageCard } from '../../components/core/page-card/page-card';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
+import { DataListMenuItem } from '../../components/lists/data-list/data-list-menu-item';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerAccessService } from '../../services/owner-access.service';
+import { UiNext } from '../../services/ui-next.service';
 import { OwnerAccessStatus } from '../../types/owner-access.types';
 import {
   MEMBERS_ROUTE,
@@ -44,8 +51,67 @@ export { OWNER_ACCESS_SCOPE };
 @Component({
   selector: 'app-owner-access-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ListGroup, ListRow, StatusChip, ConfirmDialog],
+  imports: [
+    ActionsMenu,
+    Button,
+    ConfirmDialog,
+    DataListMenuItem,
+    Icon,
+    Initials,
+    ListGroup,
+    ListRow,
+    PageCard,
+    RouterLink,
+    StatusChip,
+  ],
   template: `
+    @if (next()) {
+      <app-page-card title="Acesso" data-owner-access>
+        @if (status()) {
+          <app-status-chip cardActions [tone]="chip().tone" size="sm" data-owner-access-state>{{ chip().label }}</app-status-chip>
+        }
+        <div class="flex flex-col gap-3 p-4 sm:p-6">
+          @if (loading()) {
+            <div class="h-12 rounded-inner bg-placeholder-fill animate-pulse motion-reduce:animate-none" aria-busy="true"></div>
+          } @else if (loadError()) {
+            <div class="flex items-center justify-between gap-3 text-base text-fg-muted">
+              <p role="alert">Não foi possível ver o acesso agora.</p>
+              <button type="button" appButton="neutral" small class="flex-none" (click)="load()">Tentar de novo</button>
+            </div>
+          } @else if (status(); as s) {
+            <div class="flex items-center gap-3">
+              <app-initials class="flex-none" [name]="ownerName() || 'Proprietário'" />
+              <p class="min-w-0 flex-1">
+                <span class="block text-base text-fg">{{ s.state === 'ACTIVE' ? 'Área do proprietário' : headline() }}</span>
+                <span class="block text-sm text-fg-muted text-pretty wrap-anywhere">{{ s.state === 'ACTIVE' ? (s.email ?? 'Conta ativa') : detail() }}</span>
+              </p>
+              @if (s.state === 'ACTIVE') {
+                <app-actions-menu class="-mr-2 flex-none" label="Ações do acesso" heading="Área do proprietário" [subtitle]="s.email ?? null" [pop]="true">
+                  <button type="button" dataListMenuItem="danger" (click)="confirming.set(true)" data-owner-access-revoke>
+                    <app-icon name="user-minus" [size]="24" /> Revogar acesso
+                  </button>
+                </app-actions-menu>
+              }
+            </div>
+            @if (actionError(); as msg) {
+              <p role="alert" class="text-sm text-danger-note">{{ msg }}</p>
+            }
+            @if (s.state !== 'ACTIVE') {
+              <a
+                appButton="outline"
+                small
+                class="self-start"
+                [routerLink]="membersRoute"
+                [queryParams]="inviteQuery()"
+                data-owner-access-invite
+              >Convidar em Membros</a>
+              <p class="text-sm text-fg-muted text-pretty" data-owner-access-scope>{{ scope }}</p>
+            }
+          }
+          <ng-content />
+        </div>
+      </app-page-card>
+    } @else {
     <app-list-group heading="Acesso do proprietário" data-owner-access>
       @if (loading()) {
         <div appListRow aria-busy="true">
@@ -88,6 +154,7 @@ export { OWNER_ACCESS_SCOPE };
         <p class="px-4 pb-4 text-[13px] text-fg-subtle [text-wrap:pretty]" data-owner-access-scope>{{ scope }}</p>
       }
     </app-list-group>
+    }
 
     <app-confirm-dialog
       [open]="confirming()"
@@ -102,6 +169,7 @@ export { OWNER_ACCESS_SCOPE };
   `,
 })
 export class OwnerAccessCard implements OnInit {
+  protected readonly next = inject(UiNext).on;
   private readonly access = inject(OwnerAccessService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);

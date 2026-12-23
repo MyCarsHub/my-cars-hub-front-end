@@ -1,3 +1,4 @@
+@if (!uiNext()) {
 <app-default-page-layout title="Repasses" description="Quanto repassar a cada proprietário, no ritmo combinado com cada um.">
   <app-back-link pageBack placement="top" link="/proprietarios" label="Proprietários" />
 
@@ -98,7 +99,7 @@
             <ul class="flex flex-col gap-2" aria-label="Proprietários no período">
               @for (r of rows(); track r.ownerId + r.period.key; let i = $index) {
                 <li class="enter-up" [style.--stagger-i]="i">
-                  <app-payout-period-row [row]="r" [today]="today" [pageStart]="s.period.start" [pageEnd]="s.period.end" [markable]="canMark(r)" [opening]="opening() === r" (mark)="askMark($event)" />
+                  <app-payout-period-row [row]="r" [today]="today" [pageStart]="s.period.start" [pageEnd]="s.period.end" [markable]="canMark(r)" [opening]="isOpening(r)" (mark)="askMark($event)" />
                 </li>
               }
             </ul>
@@ -108,29 +109,6 @@
     }
   </div>
 </app-default-page-layout>
-
-@if (marking(); as row) {
-  <app-mark-payout-sheet
-    [ownerId]="row.ownerId"
-    [ownerName]="row.ownerName"
-    [period]="row.period"
-    [totalCents]="row.totalCents"
-    [pixKeyMasked]="row.pixKeyMasked"
-    [reloading]="reloading()"
-    (done)="onMarked()"
-    (changeDates)="changeDates(row)"
-    (stale)="rereadMark(row)"
-    (closed)="closeMark()"
-  />
 }
 
-@if (changing(); as row) {
-  <app-change-payout-dates-sheet
-    [ownerId]="row.ownerId"
-    [ownerName]="row.ownerName"
-    [period]="row.period"
-    (done)="load(true)"
-    (stale)="load(true)"
-    (closed)="changing.set(null)"
-  />
-}
+<app-payout-mark-flow (changed)="load(true)" />

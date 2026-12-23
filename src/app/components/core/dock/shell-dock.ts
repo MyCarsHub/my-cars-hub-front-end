@@ -99,6 +99,7 @@ export function parentPage(items: readonly NavItem[], url: string): NavItem | nu
         [backName]="backName()"
         [action]="store.offer()?.label() ?? null"
         [icon]="actionIcon()"
+        [quiet]="store.offer()?.quiet?.() ?? false"
         [menuLabel]="store.menu()?.label() ?? null"
         (back)="goBack()"
         (act)="store.offer()?.run()"

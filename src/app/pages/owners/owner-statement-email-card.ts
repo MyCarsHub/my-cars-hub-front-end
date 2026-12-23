@@ -12,9 +12,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
 import { ListGroup, ListRow } from '../../components/core/list-group/list-group';
+import { SwitchRow } from '../../components/access-row/switch-row';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerStatementEmailService } from '../../services/owner-statement-email.service';
+import { UiNext } from '../../services/ui-next.service';
 import { OwnerStatementEmailOwner } from '../../types/owner-statement-email.types';
 
 /**
@@ -26,9 +28,33 @@ import { OwnerStatementEmailOwner } from '../../types/owner-statement-email.type
 @Component({
   selector: 'app-owner-statement-email-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ListGroup, ListRow],
+  imports: [ListGroup, ListRow, RouterLink, SwitchRow],
   template: `
-    @if (state(); as s) {
+    @if (next()) {
+      @if (state(); as s) {
+        <div data-owner-statement-email>
+          <app-switch-row
+            label="Prestação de contas por e-mail"
+            [hint]="detail()"
+            [checked]="!s.optedOut"
+            [disabled]="saving()"
+            (checkedChange)="toggle()"
+          />
+          @if (!s.hasEmail) {
+            <p class="text-sm text-fg-muted text-pretty" data-owner-statement-email-no-email>
+              Sem e-mail no cadastro, a prestação de contas não tem para onde ir.
+              <a class="inline-flex min-h-11 items-center font-semibold text-fg underline" [routerLink]="['/proprietarios', ownerId(), 'editar']">Cadastrar e-mail</a>
+            </p>
+          }
+          @if (!s.companyEnabled) {
+            <p class="text-sm text-fg-muted text-pretty" data-owner-statement-email-company-off>
+              O envio automático está desligado nas
+              <a class="inline-flex min-h-11 items-center font-semibold text-fg underline" routerLink="/configuracoes">Configurações da empresa</a>. Dá para enviar cada período pelo extrato.
+            </p>
+          }
+        </div>
+      }
+    } @else if (state(); as s) {
       <app-list-group heading="Prestação de contas por e-mail" data-owner-statement-email>
         <div appListRow>
           <span class="t">
@@ -96,6 +122,7 @@ import { OwnerStatementEmailOwner } from '../../types/owner-statement-email.type
   `,
 })
 export class OwnerStatementEmailCard implements OnInit {
+  protected readonly next = inject(UiNext).on;
   private readonly service = inject(OwnerStatementEmailService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);

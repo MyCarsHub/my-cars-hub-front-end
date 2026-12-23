@@ -8,9 +8,10 @@
   display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px;
   font: inherit; font-size: 16px; line-height: 24px; text-align: left; cursor: pointer;
   background: var(--color-surface); color: var(--color-fg-body);
-  border: 1px solid var(--color-edge-field); border-radius: 12px; padding: 11px 16px;
+  border: 1px solid var(--color-edge-field); border-radius: var(--radius-field); padding: 11px 16px;
   transition: border-color 200ms cubic-bezier(0.32, 0.72, 0, 1), box-shadow 200ms cubic-bezier(0.32, 0.72, 0, 1);
 }
+.ss-f:disabled { opacity: 0.6; cursor: not-allowed; }
 .ss-f.empty { color: var(--color-fg-faint); }
 .ss-f.bad { border-color: #f43f5e; }
 .ss-f.open, .ss-f:focus-visible { outline: none; border-color: var(--color-primary-600); box-shadow: 0 0 0 1px var(--color-primary-600); }
@@ -60,8 +61,26 @@
 .ss-empty { margin: 0; padding: 8px 12px; font-size: 14px; line-height: 20px; color: var(--color-fg-subtle); }
 .ss-err { margin: 6px 0 0; font-size: 14px; line-height: 20px; font-weight: 500; }
 
+/* Visual novo: avatar neutro, escolha em cinza com o visto verde, painel sem linha em volta. */
+:host(.next) .ss-av { background: var(--color-chip-neutral); color: var(--color-fg); }
+:host(.next) .ss-lb { font-weight: 400; }
+:host(.next) .ss-av { font-weight: 500; }
+:host(.next) .ss-av.sm { margin-left: -6px; }
+:host(.next) .ss-pn { border: 0; border-radius: var(--radius-card); padding: 12px; }
+:host(.next) .ss-sx { border-width: 1px; border-color: var(--color-edge-field); border-radius: var(--radius-field); }
+:host(.next) .ss-sx:focus-within { border-color: var(--color-primary-600); box-shadow: 0 0 0 1px var(--color-primary-600); }
+:host(.next) .ss-row { border-radius: var(--radius-field); }
+:host(.next) .ss-row.on { background: color-mix(in srgb, var(--color-fg) 7%, transparent); }
+:host(.next) .ss-row.on .ss-rt b { color: var(--color-fg); }
+/* Na folha quem rola é a folha. A altura da lista não muda enquanto se busca: a folha não pula. */
+:host(.next) .ss-pn.sheet { margin: 0; padding: 0; background: transparent; animation: none; }
+.ss-pn.sheet .ss-sx { position: sticky; top: 0; z-index: 1; background: var(--color-sheet); }
+.ss-pn.sheet .ss-lst { max-height: none; min-height: 45dvh; overflow: visible; }
+
 @media (min-width: 1024px) {
   .ss-pn { position: absolute; left: 0; right: 0; top: 100%; z-index: 30; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28); }
+  /* Solto por cima do cartão: o mesmo papel dos popups, senão some no escuro. */
+  :host(.next) .ss-pn:not(.sheet) { background: var(--color-sheet); border: 1px solid var(--color-sheet-edge); }
 }
 
 @media (prefers-reduced-motion: reduce) {

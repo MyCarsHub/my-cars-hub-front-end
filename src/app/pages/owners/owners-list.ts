@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { switchMap } from 'rxjs';
 
@@ -12,6 +12,7 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
 import { OwnersService } from '../../services/owners.service';
+import { UiNext } from '../../services/ui-next.service';
 import { Owner, OwnerPayoutSummary } from '../../types/owner.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { monthTitle, shiftMonth } from '../../utils/expenses-view';
@@ -24,6 +25,7 @@ import {
   monthWord,
 } from '../../utils/owners-view';
 import { OwnerCard } from './owner-card';
+import { OwnersOverview } from './owners-overview';
 import { OwnersKpis } from './owners-kpis';
 import { OwnersTable } from './owners-table';
 
@@ -38,6 +40,7 @@ function payoutRank(r: OwnerRow): number {
 /**
  * Proprietários, página única (canvas de 14/12): mês no topo, os quatro números do mês e o
  * cartão Lista com busca e Situação, no molde de Membros. Tocar num número filtra a lista.
+ * No visual novo a página é outra (`OwnersOverview`), que carrega o que é dela.
  * A antiga aba Repasses (`?aba=repasses`) cai aqui mesmo: a página já mostra o mês de todos.
  */
 @Component({
@@ -49,6 +52,7 @@ function payoutRank(r: OwnerRow): number {
     PageCard,
     ConfirmDialog,
     AlertBanner,
+    OwnersOverview,
     OwnersKpis,
     OwnerCard,
     OwnersTable,
@@ -56,13 +60,14 @@ function payoutRank(r: OwnerRow): number {
   ],
   templateUrl: './owners-list.html',
 })
-export class OwnersList implements OnInit {
+export class OwnersList {
   private readonly ownersService = inject(OwnersService);
   private readonly periodsService = inject(OwnerPayoutPeriodsService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  protected readonly ui = inject(UiNext);
   protected readonly isMobile = inject(LayoutStore).isMobile;
 
   private readonly today = todayInBusinessTz();
@@ -122,9 +127,18 @@ export class OwnersList implements OnInit {
     return `${n} ${n === 1 ? 'proprietário' : 'proprietários'} · ${cars}`;
   });
 
-  ngOnInit(): void {
-    this.dropOldTab();
-    this.load();
+  private started = false;
+
+  constructor() {
+    // Num efeito, e não uma vez ao abrir: o visual novo pode ser desligado com a página aberta.
+    effect(() => {
+      if (this.ui.on() || this.started) return;
+      this.started = true;
+      untracked(() => {
+        this.dropOldTab();
+        this.load();
+      });
+    });
   }
 
   /** Links antigos da aba Repasses (`?aba=repasses`): a página única já é ela; limpa o URL. */

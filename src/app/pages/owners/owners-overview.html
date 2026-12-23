@@ -1,0 +1,156 @@
+<app-default-page-layout title="Proprietários" description="Donos dos carros que você administra">
+  <app-list-create pageActions link="/proprietarios/novo" label="Novo proprietário" />
+
+  <div class="space-y-stack max-sm:space-y-4">
+    <app-list-toolbar
+      searchLabel="Buscar por nome"
+      searchPlaceholder="Nome"
+      [query]="query()"
+      (queryChange)="onQuery($event)"
+      [statusOptions]="tabs()"
+      [status]="tab()"
+      (statusChange)="onTab($event)"
+      [filtersActive]="filtered()"
+      (clearFilters)="clearFilters()"
+      [resultCount]="filtered() && !loading() && !error() ? rows().length : null"
+      [resultNoun]="noun"
+    >
+      <app-period-stepper
+        listPeriod
+        pill
+        [title]="''"
+        [swapKey]="period().key"
+        [options]="periodOptions()"
+        [canNext]="canNext()"
+        [direction]="direction()"
+        (prev)="step(-1)"
+        (next)="step(1)"
+        (picked)="jump($event)"
+      />
+      <label listFilters
+        >Repasses por
+        <select #rhythmField listFilterSelect data-owners-rhythm (change)="onRhythm(rhythmField.value)">
+          @for (o of rhythmOptions; track o.value) {
+            <option [value]="o.value" [selected]="o.value === rhythm()">{{ o.label }}</option>
+          }
+        </select></label
+      >
+      <app-list-kpis
+        listSummary
+        ariaLabel="Resumo dos proprietários"
+        [cards]="kpis()"
+        [loading]="loading()"
+      />
+    </app-list-toolbar>
+
+    <app-data-list
+      [columns]="columns"
+      [rows]="rows()"
+      [rowId]="rowId"
+      [loading]="loading()"
+      [error]="error()"
+      [filtered]="filtered()"
+      noMatchText="Nenhum proprietário encontrado com esses filtros."
+      emptyText="Cadastre os donos dos carros que você administra. O repasse de cada um aparece aqui."
+      ariaLabel="Proprietários"
+      cardsBelow="lg"
+      [fit]="true"
+      [rowTarget]="true"
+      [actionsLabel]="actionsLabel"
+      [menuHeader]="menuHeader"
+      (rowActivate)="openDetail($event)"
+      (retry)="load()"
+      (clearFilters)="clearFilters()"
+    >
+      <ng-template dataListLeading let-row
+        ><app-initials [name]="asRow(row).owner.fullName"
+      /></ng-template>
+
+      <ng-template dataListCell="name" let-row let-card="card">
+        @let r = asRow(row);
+        <a
+          data-owner-open
+          [routerLink]="['/proprietarios', r.owner.id]"
+          class="block rounded-lg font-semibold text-fg [overflow-wrap:anywhere] focus:outline-none
+                 focus-visible:ring-2 focus-visible:ring-primary-400"
+          >{{ r.owner.fullName }}</a
+        >
+        @if (!card) {
+          <span class="mt-1 block text-sm font-normal text-fg-subtle [overflow-wrap:anywhere]">{{
+            r.owner.email || 'Sem e-mail'
+          }}</span>
+        }
+      </ng-template>
+
+      <ng-template dataListCell="status" let-row>
+        @let r = asRow(row);
+        <span class="flex flex-col items-start gap-2">
+          <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            @if (r.chip; as chip) {
+              <app-status-chip size="sm" [tone]="chip.tone">{{ chip.label }}</app-status-chip>
+            }
+            @if (!r.owner.complete) {
+              <span class="text-fg-body" data-owner-incomplete>Cadastro incompleto</span>
+            } @else if (r.note) {
+              <span class="tabular-nums" data-owner-note>{{ r.note }}</span>
+            }
+          </span>
+          @if (r.readyText) {
+            <span class="tabular-nums text-fg-body" data-owner-ready>{{ r.readyText }}</span>
+          }
+          @if (r.ready) {
+            <button
+              type="button"
+              appButton="neutral"
+              small
+              data-owner-mark
+              [phase]="isOpening(r) ? 'busy' : 'idle'"
+              [attr.aria-label]="'Marcar como repassado para ' + r.owner.fullName"
+              (click)="mark(r)"
+              class="whitespace-nowrap"
+            >
+              Marcar como repassado
+            </button>
+          }
+        </span>
+      </ng-template>
+
+      <ng-template dataListActions let-row>
+        @let r = asRow(row);
+        <a
+          dataListMenuItem
+          [routerLink]="['/proprietarios', r.owner.id, 'repasse']"
+          [queryParams]="r.statement"
+          >Ver prestação de contas</a
+        >
+        <a dataListMenuItem [routerLink]="['/proprietarios', r.owner.id, 'editar']">Editar</a>
+        @if (r.owner.vehicleCount === 0) {
+          <button type="button" dataListMenuItem="danger" (click)="deleting.set(r.owner)">
+            Excluir
+          </button>
+        }
+      </ng-template>
+
+      <a dataListEmptyAction appButton="neutral" routerLink="/proprietarios/novo"
+        >Cadastrar proprietário</a
+      >
+    </app-data-list>
+
+    @if (rows().length && !loading() && !error() && !filtered()) {
+      <p class="text-sm text-fg-subtle tabular-nums" data-owners-footer>{{ footer() }}</p>
+    }
+  </div>
+</app-default-page-layout>
+
+<app-payout-mark-flow (changed)="load(true)" />
+
+<app-confirm-dialog
+  [open]="deleting() !== null"
+  title="Excluir proprietário"
+  [message]="'O cadastro de ' + (deleting()?.fullName ?? '') + ' e os repasses marcados saem do MyCarsHub. Não dá para desfazer.'"
+  confirmLabel="Excluir"
+  variant="danger"
+  [busy]="deletingBusy()"
+  (confirmed)="confirmDelete()"
+  (cancelled)="cancelDelete()"
+/>

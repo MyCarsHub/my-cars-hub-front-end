@@ -30,6 +30,33 @@ export class PageRecede {
     frame.style.borderRadius = `${radius * amount}px`;
   }
 
+  /**
+   * Põe na tela uma folha que mora dentro da página recuada (a que o menu abre enquanto ele sai).
+   * No Safari, a que nasce com um pai em `transform` deixa de repintar: o que chega depois não
+   * aparece. Por isso ela é montada com a página no lugar; tudo na mesma tarefa, nada pisca.
+   */
+  whileInPlace(layer: HTMLElement, raise: () => void): void {
+    const frame = this.frame;
+    const moved = frame?.style.transform;
+    if (!frame || !moved) {
+      raise();
+      return;
+    }
+    try {
+      frame.style.transform = '';
+      layer.style.display = 'none';
+      // Ler a altura obriga o navegador a desmontar e a remontar a folha agora.
+      void layer.offsetHeight;
+      layer.style.display = '';
+      raise();
+      void layer.offsetHeight;
+    } finally {
+      // Se a folha não subir, a página ainda volta para onde estava.
+      layer.style.display = '';
+      frame.style.transform = moved;
+    }
+  }
+
   private take(): HTMLElement | null {
     const shell = this.document.querySelector('[data-main-scroller]')?.closest('app-shell');
     const frame = shell?.firstElementChild;

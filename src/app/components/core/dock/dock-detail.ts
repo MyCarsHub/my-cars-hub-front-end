@@ -45,9 +45,10 @@ const ROUND =
         @if (action(); as label) {
           <button
             type="button"
-            class="press flex h-13 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-primary-500 px-4
-                   text-bar font-medium text-white hover:bg-primary-600 focus-visible:outline-2
+            class="press flex h-13 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-2.5
+                   text-bar font-medium focus-visible:outline-2
                    focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+            [class]="quiet() ? 'bg-fg text-canvas' : 'bg-primary-500 text-white hover:bg-primary-600'"
             (click)="act.emit()"
             data-dock-action
           >
@@ -89,6 +90,8 @@ export class DockDetail {
   readonly backName = input.required<string>();
   readonly action = input<string | null>(null);
   readonly icon = input<IconName | null>(null);
+  /** Ação de só olhar: botão claro no lugar do laranja. */
+  readonly quiet = input(false);
   /** Nome do menu de 3 pontos; sem ele, a página não tem menu. */
   readonly menuLabel = input<string | null>(null);
 
