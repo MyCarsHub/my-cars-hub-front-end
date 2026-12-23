@@ -1,3 +1,4 @@
+import { NgComponentOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -6,6 +7,10 @@ import {
   computed,
   effect,
   inject,
+  input,
+  signal,
+  untracked,
+  type Type,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
@@ -20,6 +25,7 @@ import { injectNavMenu } from '../../sidebar/nav-menu';
 import { LayoutStore } from '../layouts/layout.store';
 import { Dock, DockAction, dockPlaces } from './dock';
 import { DOCK_SPACE, DockStore } from './dock.store';
+import type { MenuArea } from './menu-plan';
 
 /**
  * Telas com o próprio rodapé de ação: criar, editar, a captura da vistoria, os passos de cadastro e
@@ -43,7 +49,10 @@ export function createFor(items: readonly NavItem[], url: string): NavCreate | n
 
 /**
  * A barra de baixo dentro da casca do app: escolhe o menu (empresa ou administração), diz onde a
- * pessoa está e abre a gaveta com o menu inteiro. Só no visual novo e abaixo de `lg`.
+ * pessoa está e abre a folha com o menu inteiro. Só no visual novo e abaixo de `lg`.
+ *
+ * A folha também é dela, e não depende da barra: quem abre o menu numa tela com rodapé próprio (o ☰,
+ * "Trocar de empresa") chega à mesma folha. Vem num pedaço próprio do build, pedido com a barra.
  *
  * Publica `--dock-h` no `<html>` enquanto está na tela: é por ele que o conteúdo que rola termina
  * acima dela (e, com isso, o que gruda no pé da rolagem) e que os avisos sobem. `--action-bar-pb`
@@ -52,7 +61,7 @@ export function createFor(items: readonly NavItem[], url: string): NavCreate | n
 @Component({
   selector: 'app-shell-dock',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Dock],
+  imports: [Dock, NgComponentOutlet],
   host: { class: 'contents' },
   template: `
     @if (shown()) {
@@ -65,9 +74,15 @@ export function createFor(items: readonly NavItem[], url: string): NavCreate | n
         (actionClick)="store.offer()?.run()"
       />
     }
+    @if (menuOpen()) {
+      <ng-container *ngComponentOutlet="sheet(); inputs: sheetInputs()" />
+    }
   `,
 })
 export class ShellDock {
+  /** "Teste · N dias" do bloco da empresa. */
+  readonly trialLabel = input<string | null>(null);
+
   protected readonly layout = inject(LayoutStore);
   protected readonly store = inject(DockStore);
   private readonly ui = inject(UiNext);
@@ -108,9 +123,38 @@ export class ShellDock {
     return offer ? { label: offer.label() } : createFor(this.items(), this.url());
   });
 
+  protected readonly menuOpen = computed(
+    () => this.ui.on() && this.layout.isMobile() && this.layout.isMobileOpen(),
+  );
+  protected readonly sheet = signal<Type<unknown> | null>(null);
+  protected readonly sheetInputs = computed(() => {
+    const area: MenuArea = isAdminAreaUrl(this.url())
+      ? 'admin'
+      : this.company.role() === 'DRIVER'
+        ? 'driver'
+        : 'company';
+    return {
+      area,
+      items: area === 'admin' ? this.admin() : this.company.pages(),
+      url: this.url(),
+      trialLabel: this.trialLabel(),
+    };
+  });
+
   constructor() {
+    effect(() => {
+      if ((this.shown() || this.menuOpen()) && !untracked(this.sheet)) this.loadSheet();
+    });
     effect(() => this.publish(this.shown()));
     inject(DestroyRef).onDestroy(() => this.publish(false));
+  }
+
+  private loadSheet(): void {
+    import('./menu-sheet').then(
+      (m) => this.sheet.set(m.MenuSheet),
+      // Sem rede: o botão não fica preso em "aberto", e o próximo toque pede de novo.
+      () => this.layout.closeMobile(),
+    );
   }
 
   private publish(shown: boolean): void {

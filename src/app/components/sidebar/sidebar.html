@@ -5,7 +5,7 @@
 -->
 
 <!-- ==================== MOBILE OVERLAY ==================== -->
-@if (layout.isMobile() && layout.isMobileOpen()) {
+@if (drawerOpen()) {
 <div class="fixed inset-0 bg-black/50 z-40" @overlayFade (click)="onMobileOverlayClick()" aria-hidden="true"></div>
 }
 
@@ -21,7 +21,7 @@
 }
 
 <!-- ==================== SIDEBAR (MOBILE DRAWER) ==================== -->
-@if (layout.isMobile() && layout.isMobileOpen()) {
+@if (drawerOpen()) {
 <aside #drawer class="app-sidebar fixed top-0 left-0 z-50 h-[calc(100dvh-var(--consent-banner-h,0px))] w-[min(304px,85vw)] bg-surface
            rounded-r-3xl flex flex-col shadow-2xl" @mobileSlide [attr.role]="modalDrawer() ? 'dialog' : 'navigation'"
   [attr.aria-modal]="modalDrawer() ? 'true' : null" [attr.aria-label]="menuLabel()" (keydown)="trapTab($event)">

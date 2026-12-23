@@ -151,7 +151,7 @@ const PAST_DUE_SNOOZE_MS = 24 * 60 * 60 * 1000;
           <router-outlet />
         </div>
         <!-- Visual novo, abaixo de lg: a barra de baixo. Publica \`--dock-h\`, lido na rolagem acima. -->
-        <app-shell-dock />
+        <app-shell-dock [trialLabel]="trialLabel()" />
       </main>
     </div>
     <app-notices-popup />

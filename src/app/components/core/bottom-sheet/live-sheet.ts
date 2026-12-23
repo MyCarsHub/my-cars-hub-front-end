@@ -11,6 +11,8 @@ export interface LiveSheetParts {
   readonly panel: HTMLElement;
   /** O que rola. */
   readonly body: HTMLElement;
+  /** Largura a partir da qual ela é um diálogo no centro. */
+  readonly centeredFrom: string;
   busy(): boolean;
   /** Pediram para fechar: Esc, ou o dedo, que manda a velocidade com que soltou. */
   close(velocity?: number): void;
@@ -40,6 +42,7 @@ export class LiveSheet implements StackedSheet {
     this.motion = new SheetMotion({
       panel,
       veil,
+      centeredFrom: parts.centeredFrom,
       locked: () => parts.busy(),
       progress: (shown) => stack.progress(this, shown),
       flung: (velocity) => parts.close(velocity),

@@ -1,9 +1,6 @@
 import { Spring, SpringMove } from '../../../utils/spring';
 import { followFinger } from './sheet-drag';
 
-/** Daqui para cima a folha é um diálogo centrado (o `lg` do Tailwind). */
-const CENTERED = '(min-width: 64rem)';
-
 const SHEET_IN: SpringMove = { response: 0.46, damping: 0.86 };
 const SHEET_OUT: SpringMove = { response: 0.4, damping: 1 };
 const SHEET_BACK: SpringMove = { response: 0.42, damping: 0.84 };
@@ -39,6 +36,8 @@ const LEAVE_LIMIT_MS = 700;
 export interface SheetMotionParts {
   readonly panel: HTMLElement;
   readonly veil: HTMLElement;
+  /** Daqui para cima a folha é um diálogo centrado: a mesma largura das classes do visual dela. */
+  readonly centeredFrom: string;
   /** Uma ação está em voo: o dedo sente o elástico, mas a folha não fecha. */
   locked(): boolean;
   /** O quanto da folha está na tela, de 0 a 1. */
@@ -64,7 +63,7 @@ export class SheetMotion {
   private readonly stopFollowing: () => void;
 
   constructor(private readonly parts: SheetMotionParts) {
-    this.wide = parts.panel.ownerDocument.defaultView?.matchMedia?.(CENTERED) ?? null;
+    this.wide = parts.panel.ownerDocument.defaultView?.matchMedia?.(`(min-width: ${parts.centeredFrom})`) ?? null;
     this.stopFollowing = followFinger(parts.panel, {
       enabled: () => !this.gone && !this.wide?.matches,
       grab: () => this.grab(),

@@ -18,6 +18,8 @@ export interface SheetLook {
   readonly close: string;
   readonly body: string;
   readonly footer: string;
+  /** Largura a partir da qual a folha é um diálogo no centro (o `lg` do Tailwind, quase sempre). */
+  readonly centeredFrom: string;
 }
 
 export const SHEET_TODAY: SheetLook = {
@@ -48,6 +50,7 @@ export const SHEET_TODAY: SheetLook = {
     'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400',
   body: 'px-5 lg:px-6 py-4 overflow-y-auto overscroll-contain grow',
   footer: 'px-5 lg:px-6 pb-5 lg:pb-6 shrink-0 empty:hidden',
+  centeredFrom: '64rem',
 };
 
 /**
@@ -88,4 +91,42 @@ export const SHEET_NEXT: SheetLook = {
     '[&:has(+footer:empty)]:pb-[max(1.25rem,env(safe-area-inset-bottom))]',
   footer:
     'px-5 pt-1 pb-[max(1.25rem,env(safe-area-inset-bottom))] shrink-0 empty:hidden lg:px-6 lg:pb-6',
+  centeredFrom: '64rem',
+};
+
+/**
+ * O Menu: de borda a borda e com os cantos de baixo retos no celular, diálogo de 460px a partir de
+ * `md`. O título e o X ficam para leitores de tela e teclado: o puxador, o fundo e o Esc fecham.
+ * A sombra cheia embaixo cobre o vão quando a mola ou o dedo levantam a folha.
+ */
+export const SHEET_EDGE: SheetLook = {
+  ...SHEET_NEXT,
+  stage:
+    'absolute inset-x-0 top-0 bottom-(--sheet-keyboard,0px) flex items-end justify-center ' +
+    'pointer-events-none md:items-center md:p-6',
+  panel:
+    'relative flex w-full flex-col overflow-hidden pointer-events-auto rounded-t-sheet md:rounded-sheet ' +
+    '[--sheet-fill:var(--color-canvas)] ' +
+    'dark:[--sheet-fill:color-mix(in_srgb,var(--color-surface-strong)_40%,var(--color-surface))] ' +
+    'bg-(--sheet-fill) shadow-[0_20rem_0_0_var(--sheet-fill)] md:shadow-2xl ' +
+    'max-h-[calc(var(--sheet-view,100dvh)-max(1.25rem,env(safe-area-inset-top)))] ' +
+    'md:max-h-[calc(var(--sheet-view,100dvh)-4rem)]',
+  width: {
+    sm: 'md:max-w-[460px]',
+    md: 'md:max-w-[460px]',
+    lg: 'md:max-w-2xl',
+    wide: 'md:max-w-[820px]',
+    xl: 'md:max-w-[1220px]',
+  },
+  header: 'px-4 pt-3 shrink-0 touch-none select-none',
+  grabber: 'mx-auto h-[5px] w-10 rounded-full bg-fg/25 md:hidden',
+  close:
+    'sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-2 focus-visible:right-3 ' +
+    'focus-visible:z-10 focus-visible:grid focus-visible:size-11 focus-visible:place-items-center ' +
+    'focus-visible:rounded-full focus-visible:bg-(--sheet-fill) focus-visible:text-fg ' +
+    'focus-visible:outline-2 focus-visible:outline-primary-400',
+  body: 'px-4 pt-4 pb-1 overflow-y-auto overscroll-contain grow',
+  footer:
+    'px-4 pt-4 pb-[max(0.75rem,calc(env(safe-area-inset-bottom)+0.5rem))] shrink-0 md:pb-6',
+  centeredFrom: '48rem',
 };
