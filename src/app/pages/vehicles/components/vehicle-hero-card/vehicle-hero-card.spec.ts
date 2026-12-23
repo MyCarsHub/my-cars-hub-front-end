@@ -13,6 +13,7 @@ import { VehiclesService } from '../../../../services/vehicles.service';
 import type { Vehicle, VehiclePhotoSource } from '../../../../types/vehicle.types';
 import { VehicleHeroCard } from './vehicle-hero-card';
 import { heroSpecs } from './vehicle-hero.model';
+import { provideUiNextOn } from '../../../../services/ui-next.testing';
 
 const VEHICLE: Vehicle = {
   id: 'veh-1',
@@ -114,7 +115,10 @@ class Host {
   added = 0;
 }
 
-describe('VehicleHeroCard', () => {
+describe.each([
+  { look: 'visual de hoje', on: false },
+  { look: 'visual novo', on: true },
+])('VehicleHeroCard ($look)', ({ on }) => {
   let uploadDocument: ReturnType<typeof vi.fn>;
   let compress: ReturnType<typeof vi.fn>;
   let listDocuments: ReturnType<typeof vi.fn>;
@@ -127,6 +131,7 @@ describe('VehicleHeroCard', () => {
     deleteDocument = vi.fn(() => of(void 0));
     TestBed.configureTestingModule({
       providers: [
+        ...(on ? [provideUiNextOn()] : []),
         provideRouter([]),
         { provide: VehiclesService, useValue: { uploadDocument, listDocuments, deleteDocument } },
         { provide: ImageCompressionService, useValue: { compress } },
@@ -152,6 +157,13 @@ describe('VehicleHeroCard', () => {
 
   it('o cartão tem o h1 com o ano, a placa e o status, e "Vendido" só no vendido', () => {
     const { fixture, root } = render();
+    if (on) {
+      // Visual novo: o nome, a placa e o status são do cabeçalho da página, uma vez só.
+      expect(root.querySelector('h1')).toBeNull();
+      expect(root.querySelector('app-plate-chip')).toBeNull();
+      expect(root.querySelector('[data-vehicle-status]')).toBeNull();
+      return;
+    }
     expect(plain(root.querySelector('h1')?.textContent)).toBe('Fiat Argo 2024');
     expect(root.textContent).toContain('Prata · 2023/2024');
     expect(plain(root.querySelector('app-plate-chip')?.textContent)).toBe('RTA-4B21');

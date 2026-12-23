@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiErrorService } from '../../../services/api-error.service';
+import { staffNoAccess } from '../../../services/api-error.testing';
 import { FineLookupService } from '../../../services/fine-lookup.service';
 import { FinesService } from '../../../services/fines.service';
 import { SessionService } from '../../../services/session.service';
@@ -255,6 +256,29 @@ describe('VehicleFines (sub-página Multas)', () => {
     const open = text(host().querySelector('[data-kpi="open"]'));
     expect(open).toContain('100,00');
     expect(open).not.toContain('999,00');
+  });
+
+  it('sem acesso ao resumo do carro: some só "Em aberto"; pagas e chips seguem', async () => {
+    await setup(() => of(page([fine()])), staffNoAccess);
+    expect(host().querySelector('[data-kpi="open"]')).toBeNull();
+    expect(text(host().querySelector('[data-kpi="paid"]'))).toContain('5');
+    expect(text(host().querySelector('app-filter-chip-group'))).toContain('Em aberto 2');
+    expect(host().querySelector('a[data-fine="f-1"]')).not.toBeNull();
+  });
+
+  it('sem acesso às multas: diz só isso, sem falha, números nem filtros', async () => {
+    await setup(staffNoAccess);
+    expect(text(host().querySelector('[data-fines-denied]'))).toBe(
+      'Seu acesso não mostra as multas.',
+    );
+    for (const mark of ['[data-fines-error]', '[data-fines-money]', 'app-filter-chip-group'])
+      expect(host().querySelector(mark), mark).toBeNull();
+  });
+
+  it('403 sem o código da equipe é falha, com tentar de novo', async () => {
+    await setup(() => throwError(() => new HttpErrorResponse({ status: 403 })));
+    expect(host().querySelector('[data-fines-denied]')).toBeNull();
+    expect(text(host().querySelector('[data-fines-error]'))).toContain('Tentar novamente');
   });
 
   it('trocar de chip depois de uma falha tira o aviso de erro', async () => {

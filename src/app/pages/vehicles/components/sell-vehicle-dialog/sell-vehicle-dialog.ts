@@ -14,6 +14,7 @@ import {
 import { animate, style, transition, trigger } from '@angular/animations';
 import { BottomSheet } from '../../../../components/core/bottom-sheet/bottom-sheet';
 import { Button } from '../../../../components/core/button/button';
+import { DateField } from '../../../../components/core/date-field/date-field';
 import { UiNext } from '../../../../services/ui-next.service';
 import { parsePtBrMoneyCents } from '../../../../utils/ptbr-number';
 import { applyPtBrMoneyMask } from '../../../../utils/ptbr-money-mask';
@@ -46,7 +47,7 @@ export type SellVehicleFormValue = CreateVehicleSaleRequest;
 @Component({
   selector: 'app-sell-vehicle-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, Button, NgTemplateOutlet],
+  imports: [BottomSheet, Button, DateField, NgTemplateOutlet],
   templateUrl: './sell-vehicle-dialog.html',
   host: {
     '(document:keydown.escape)': 'onEscape($event)',

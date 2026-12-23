@@ -7,9 +7,13 @@ import { VehiclesService } from '../../../../services/vehicles.service';
 import type { GerenciaSummary } from '../../../../types/gerencia-summary.types';
 import type { Vehicle, VehicleDocument } from '../../../../types/vehicle.types';
 import { VehicleSections } from './vehicle-sections';
+import { provideUiNextOn } from '../../../../services/ui-next.testing';
 
 /** "Comece por aqui" só pede o CRLV quando a lista de anexos diz que ele falta. */
-describe('VehicleSections: o CRLV do carro novo', () => {
+describe.each([
+  { look: 'visual de hoje', on: false },
+  { look: 'visual novo', on: true },
+])('VehicleSections: o CRLV do carro novo ($look)', ({ on }) => {
   const vehicle = {
     id: 'veh-1',
     plate: 'RTA4B21',
@@ -35,6 +39,7 @@ describe('VehicleSections: o CRLV do carro novo', () => {
     TestBed.configureTestingModule({
       imports: [VehicleSections],
       providers: [
+        ...(on ? [provideUiNextOn()] : []),
         provideRouter([]),
         { provide: VehiclesService, useValue: { listDocuments } },
         { provide: ApiErrorService, useValue: { claim: vi.fn() } },

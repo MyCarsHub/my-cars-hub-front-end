@@ -9,6 +9,7 @@ import { provideUiNextOn } from '../../../../services/ui-next.testing';
 
 import type { VehicleStatus } from '../../../../types/vehicle.types';
 import {
+  RENTED_DELETE_HINT,
   RENTED_DELETE_REASON,
   RENTED_LOCK_REASON,
   SOLD_LOCK_HINT,
@@ -65,13 +66,18 @@ class SheetHost {
   readonly events: string[] = [];
 }
 
-describe('VehicleActionsMenu', () => {
+describe.each([
+  { look: 'visual de hoje', on: false },
+  { look: 'visual novo', on: true },
+])('VehicleActionsMenu ($look)', ({ on }) => {
   let lookupStatus: ReturnType<typeof vi.fn>;
+  const finesLabel = on ? 'Buscar multas, R$ 5,36' : 'Buscar multas agora · R$ 5,36';
 
   beforeEach(() => {
     lookupStatus = vi.fn(() => of({ priceCents: 536 }));
     TestBed.configureTestingModule({
       providers: [
+        ...(on ? [provideUiNextOn()] : []),
         provideRouter([]),
         { provide: FineLookupService, useValue: { vehicle: lookupStatus } },
       ],
@@ -87,7 +93,8 @@ describe('VehicleActionsMenu', () => {
     fixture.detectChanges();
     const items = () => Array.from(root.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
     const item = (key: string) => root.querySelector<HTMLButtonElement>(`[data-menu="${key}"]`);
-    const labels = () => items().map((i) => i.querySelector('span')?.textContent?.trim());
+    const labels = () =>
+      items().map((i) => i.querySelector('[data-label]')?.textContent?.replace(/\s/g, ' ').trim());
     return { fixture, root, items, item, labels };
   }
 
@@ -112,7 +119,7 @@ describe('VehicleActionsMenu', () => {
       ...transitions,
       'Conferir inventário',
       'Nova vistoria',
-      'Buscar multas agora · R$ 5,36',
+      finesLabel,
       'Nova anotação',
       'Vender',
       'Excluir',
@@ -149,7 +156,7 @@ describe('VehicleActionsMenu', () => {
     }
     expect(item('delete')?.disabled).toBe(true);
     expect(item('delete')?.getAttribute('title')).toBe(RENTED_DELETE_REASON);
-    expect(item('delete')?.textContent).toContain(RENTED_DELETE_REASON);
+    expect(item('delete')?.textContent).toContain(on ? RENTED_DELETE_HINT : RENTED_DELETE_REASON);
     expect(item('edit')?.tagName).toBe('A');
     expect(item('sell')?.disabled).toBe(false);
     item('delete')!.click();
@@ -194,9 +201,7 @@ describe('VehicleActionsMenu', () => {
     const { fixture, root, item } = render();
     expect(lookupStatus).toHaveBeenCalledTimes(1);
     expect(lookupStatus).toHaveBeenCalledWith('veh-1');
-    expect(item('fines-lookup')?.textContent?.replace(/\s/g, ' ').trim()).toBe(
-      'Buscar multas agora · R$ 5,36',
-    );
+    expect(item('fines-lookup')?.textContent?.replace(/\s/g, ' ').trim()).toBe(finesLabel);
     root.querySelector('app-vehicle-actions-menu')!.dispatchEvent(new Event('pointerdown'));
     fixture.detectChanges();
     expect(lookupStatus).toHaveBeenCalledTimes(1);
@@ -215,27 +220,30 @@ describe('VehicleActionsMenu', () => {
     expect(item('inventory')?.textContent).toContain(SOLD_LOCK_HINT);
   });
 
-  it('celular: o gatilho abre a folha de baixo com os mesmos itens; escolher fecha a folha', async () => {
-    const fixture = TestBed.createComponent(SheetHost);
-    fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
-    const trigger = root.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
-    expect(trigger.getAttribute('aria-label')).toBe('Ações do veículo');
-    expect(root.querySelector('app-bottom-sheet')).toBeNull();
-    trigger.click();
-    fixture.detectChanges();
-    const sheet = root.querySelector('app-bottom-sheet')!;
-    expect(sheet.querySelector('[role="menu"]')).not.toBeNull();
-    expect(sheet.querySelectorAll('[role="menuitem"]').length).toBe(10);
-    sheet.querySelector<HTMLButtonElement>('[data-menu="sell"]')!.click();
-    fixture.detectChanges();
-    // A folha sai com a animação (requestClose), não some no mesmo tique.
-    expect(root.querySelector('app-bottom-sheet')).not.toBeNull();
-    await new Promise((resolve) => setTimeout(resolve, 260));
-    fixture.detectChanges();
-    expect(fixture.componentInstance.events).toEqual(['sell']);
-    expect(root.querySelector('app-bottom-sheet')).toBeNull();
-  });
+  it.skipIf(on)(
+    'celular: o gatilho abre a folha de baixo com os mesmos itens; escolher fecha a folha',
+    async () => {
+      const fixture = TestBed.createComponent(SheetHost);
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const trigger = root.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
+      expect(trigger.getAttribute('aria-label')).toBe('Ações do veículo');
+      expect(root.querySelector('app-bottom-sheet')).toBeNull();
+      trigger.click();
+      fixture.detectChanges();
+      const sheet = root.querySelector('app-bottom-sheet')!;
+      expect(sheet.querySelector('[role="menu"]')).not.toBeNull();
+      expect(sheet.querySelectorAll('[role="menuitem"]').length).toBe(10);
+      sheet.querySelector<HTMLButtonElement>('[data-menu="sell"]')!.click();
+      fixture.detectChanges();
+      // A folha sai com a animação (requestClose), não some no mesmo tique.
+      expect(root.querySelector('app-bottom-sheet')).not.toBeNull();
+      await new Promise((resolve) => setTimeout(resolve, 260));
+      fixture.detectChanges();
+      expect(fixture.componentInstance.events).toEqual(['sell']);
+      expect(root.querySelector('app-bottom-sheet')).toBeNull();
+    },
+  );
 
   it('em transição as trocas de status esperam', () => {
     const { item } = render((h) => h.busy.set(true));
@@ -243,23 +251,27 @@ describe('VehicleActionsMenu', () => {
     expect(item('status-MAINTENANCE')?.getAttribute('title')).toBeNull();
   });
 
-  it('visual novo: a variante de folha usa o menu compartilhado, e escolher fecha', () => {
-    TestBed.configureTestingModule({ providers: [provideUiNextOn()] });
-    const fixture = TestBed.createComponent(SheetHost);
-    fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
-    root.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click();
-    fixture.detectChanges();
-    const labels = [...root.querySelectorAll('[aria-modal] [role="menu"] [role="menuitem"]')].map(
-      (el) => el.querySelector('span')?.textContent?.trim(),
-    );
-    expect(root.querySelector('[aria-modal] h2')!.textContent).toBe('Chevrolet Onix');
-    expect(root.querySelector('[aria-modal] header p')!.textContent).toBe('TST-0A10');
-    expect(labels[0]).toBe('Editar');
-    expect(labels.at(-1)).toBe('Excluir');
-    root.querySelector<HTMLButtonElement>('[data-menu="sell"]')!.click();
-    fixture.detectChanges();
-    expect(fixture.componentInstance.events).toEqual(['sell']);
-    expect(root.querySelector('[aria-haspopup="menu"]')!.getAttribute('aria-expanded')).toBe('false');
-  });
+  it.runIf(on)(
+    'visual novo: a variante de folha usa o menu compartilhado, e escolher fecha',
+    () => {
+      const fixture = TestBed.createComponent(SheetHost);
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      root.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click();
+      fixture.detectChanges();
+      const labels = [...root.querySelectorAll('[aria-modal] [role="menu"] [role="menuitem"]')].map(
+        (el) => el.querySelector('[data-label]')?.textContent?.trim(),
+      );
+      expect(root.querySelector('[aria-modal] h2')!.textContent).toBe('Chevrolet Onix');
+      expect(root.querySelector('[aria-modal] header p')!.textContent).toBe('TST-0A10');
+      expect(labels[0]).toBe('Editar');
+      expect(labels.at(-1)).toBe('Excluir');
+      root.querySelector<HTMLButtonElement>('[data-menu="sell"]')!.click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.events).toEqual(['sell']);
+      expect(root.querySelector('[aria-haspopup="menu"]')!.getAttribute('aria-expanded')).toBe(
+        'false',
+      );
+    },
+  );
 });
