@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { EMPTY, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { VehicleDetail } from './vehicle-detail';
 import { ApiErrorService } from '../../services/api-error.service';
@@ -13,6 +13,7 @@ import { VehiclesService } from '../../services/vehicles.service';
 import { VehicleIpvaService } from '../../services/vehicle-ipva.service';
 import { RentalService } from '../rentals/rental.service';
 import type { Vehicle, VehicleSale } from '../../types/vehicle.types';
+import { stubMedia } from '../../components/core/bottom-sheet/sheet.testing';
 import { provideUiNextOn } from '../../services/ui-next.testing';
 
 /**
@@ -78,6 +79,10 @@ describe.each([
   let updateStatus: ReturnType<typeof vi.fn>;
   let successToast: ReturnType<typeof vi.fn>;
   let fixture: ComponentFixture<VehicleDetail>;
+
+  // Computador: a data da venda é digitada (no celular, no visual novo, ela abre o calendário).
+  beforeEach(() => stubMedia('64rem'));
+  afterEach(() => vi.unstubAllGlobals());
 
   function host(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
