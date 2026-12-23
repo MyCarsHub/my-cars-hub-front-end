@@ -1,4 +1,4 @@
-import { DOCUMENT, Location } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -12,16 +12,15 @@ import {
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
-import { KpiCard, KpiDelta } from '../../components/kpi-card/kpi-card';
+import { KpiCard } from '../../components/kpi-card/kpi-card';
 import { ExpenseBreakdown } from '../../components/expense-breakdown/expense-breakdown';
 import { FleetActivationService } from '../../services/fleet-activation.service';
 import { SessionService } from '../../services/session.service';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { CardSkeleton } from './components/card-skeleton';
 import { PageCard } from '../../components/core/page-card/page-card';
-import { SummaryGrid } from '../../components/core/summary-grid/summary-grid';
 import { DashboardService } from '../../services/dashboard.service';
 import {
     CashflowEventDto,
@@ -31,10 +30,7 @@ import {
     formatBRLWhole,
 } from '../../types/dashboard.types';
 import { DateRange, DateRangePicker, DateRangePresetKey } from '../../components/date-range-picker/date-range-picker';
-import { AlertChip } from './components/alert-chip';
-import { FailedChargeNotices } from './components/failed-charge-notices';
 import { MonthlyResultChart, shortBrl } from './components/monthly-result-chart';
-import { OffenderRow } from './components/top-offenders-table';
 import { FinancialCalendar } from '../../components/financial-calendar/financial-calendar';
 import { CashflowDaySheet } from './components/cashflow-day-sheet';
 import { CashAccumulationResponse } from '../../types/cash-accumulation.types';
@@ -43,25 +39,22 @@ import { MONEY_AXIS_FLOOR_CENTS } from '../../utils/money-axis';
 import { GrowthChart, GrowthSeries, GrowthXTick } from '../../components/charts/growth-chart/growth-chart';
 import { RingLegendCard, RingSlice } from '../../components/charts/ring-legend-card/ring-legend-card';
 import { RankingCard, RankingItem } from '../../components/charts/ranking-card/ranking-card';
-import { PillTabs, PillTabOption } from '../../components/core/pill-tabs/pill-tabs';
 import { DetailDialog } from '../../components/core/detail-dialog/detail-dialog';
-import { QuickActionCard } from './components/quick-action-card';
-import { NotificationBellStore } from '../../components/notification-bell/notification-bell.store';
 import { injectAchievementsEnabled } from '../../services/achievements-gate';
 import { AchievementsService } from '../../services/achievements.service';
+import { DashboardAlerts } from './components/dashboard-alerts';
+import { DashboardKpis } from './components/dashboard-kpis';
+import { DashboardQuickActions } from './components/dashboard-quick-actions';
+import { OffendersCard } from './components/offenders-card';
+import { injectCarPhotos } from './dashboard-car-photos';
+import { boardLook, moneyAxisMark, moneyAxisTop, nextCostColor, nextStatusColor, painted, shortMoney, withoutPlate } from './dashboard-look';
+import { UiNext } from '../../services/ui-next.service';
 import { DashboardAchievements } from '../../components/achievements/dashboard-achievements';
 import {
     hasOpenChecklistMark,
     withoutOpenChecklistMark,
 } from '../../components/achievements/checklist-sheet.store';
 import type { VehicleStatus } from '../../types/vehicle.types';
-
-/** Delta comparativo entre janela atual e imediatamente anterior. */
-export interface DeltaInfo {
-    /** "+12,3%" ou "-8,0%"; null quando não há base de comparação. */
-    label: string | null;
-    direction: 'up' | 'down' | 'flat';
-}
 
 interface StatusMeta {
     label: string;
@@ -124,35 +117,37 @@ function monthLong(key: string): string {
         DefaultPageLayout,
         PageCard,
         DateRangePicker,
-        AlertChip,
-        FailedChargeNotices,
         MonthlyResultChart,
         FinancialCalendar,
         CashflowDaySheet,
         GrowthChart,
         RingLegendCard,
         RankingCard,
-        PillTabs,
         DetailDialog,
-        QuickActionCard,
         AlertBanner,
         RouterLink,
         KpiCard,
-        SummaryGrid,
         ExpenseBreakdown,
         CardSkeleton,
         DashboardAchievements,
+        DashboardAlerts,
+        DashboardKpis,
+        DashboardQuickActions,
+        OffendersCard,
+        NgTemplateOutlet,
     ],
     templateUrl: './dashboard-home.html',
 })
 export class DashboardHome {
     private readonly service = inject(DashboardService);
-    private readonly router = inject(Router);
-    private readonly bell = inject(NotificationBellStore);
-    private readonly doc = inject(DOCUMENT);
     private readonly activation = inject(FleetActivationService);
 
     private readonly session = inject(SessionService);
+    protected readonly next = inject(UiNext).on;
+    protected readonly board = computed(() => boardLook(this.next(), !!this.cashView() || this.cashPending()));
+    protected readonly resultTitle = computed(() => (this.next() ? 'Recebido e lucro' : 'Recebido vs lucro'));
+    protected readonly axisMark = moneyAxisMark;
+    protected readonly cashAxisTop = computed(() => moneyAxisTop(Math.max(0, ...this.cashSeries().flatMap((s) => s.values.map((v) => v ?? 0))), MONEY_AXIS_FLOOR_CENTS));
 
     /**
      * FEAT-0080 — lembrete persistente pós-pulo: quem pulou o gate cai aqui e
@@ -206,7 +201,7 @@ export class DashboardHome {
     protected readonly cashXTicks = computed<GrowthXTick[]>(() => {
         const days = this.cashView()?.axisDays ?? 0;
         return [1, 5, 10, 15, 20, 25, 30]
-            .filter((d) => d <= days)
+            .filter((d) => d <= days && !(this.next() && d === 1))
             .map((d) => ({ index: d - 1, text: d === 1 ? 'dia 1' : String(d) }));
     });
 
@@ -215,7 +210,7 @@ export class DashboardHome {
         const r = this.cashAccumulation();
         if (!r || !(r.previousSameDayCents > 0)) return null;
         const pct = Math.round((r.deltaCents / r.previousSameDayCents) * 100);
-        return { up: pct >= 0, text: `${pct >= 0 ? '↗' : '↘'} ${Math.abs(pct)}% ${pct >= 0 ? 'à frente' : 'atrás'}` };
+        return { up: pct >= 0, text: `${this.next() ? '' : pct >= 0 ? '↗ ' : '↘ '}${Math.abs(pct)}% ${pct >= 0 ? 'à frente' : 'atrás'}` };
     });
 
     protected readonly cashSeries = computed<GrowthSeries[]>(() => {
@@ -379,7 +374,9 @@ export class DashboardHome {
     ];
 
     protected readonly summary = signal<DashboardSummaryDto | null>(null);
+    private readonly carPhotos = injectCarPhotos(this.summary, this.isOperator);
     protected readonly loading = signal(false);
+    protected readonly numbersFailed = computed(() => this.next() && !this.summary() && !!this.error());
     protected readonly error = signal<string | null>(null);
 
     /** No summary yet and no failure: every board card shows a placeholder in its own slot. */
@@ -389,57 +386,10 @@ export class DashboardHome {
     protected readonly cashPending = signal(true);
 
     /** Currently applied range — used on reload after failure. */
-    private readonly currentRange = signal<DateRange | null>(null);
-
-    protected readonly offenderMode = signal<'vehicles' | 'drivers'>('vehicles');
-    protected readonly offenderModeOptions: PillTabOption<'vehicles' | 'drivers'>[] = [
-        { value: 'vehicles', label: 'Veículos' },
-        { value: 'drivers', label: 'Motoristas' },
-    ];
+    protected readonly currentRange = signal<DateRange | null>(null);
 
     /** Currently selected day in the calendar — drives the detail sheet. */
     protected readonly selectedDay = signal<string | null>(null);
-
-    // ---- Alerts ---------------------------------------------------------
-    protected readonly showAlerts = computed(() => {
-        const a = this.summary()?.alerts;
-        if (!a) return false;
-        /**
-         * FEAT-0146 — para quem não é operador, TODO chip desta faixa leva a uma
-         * rota de `roleGuard`, então a faixa inteira sai. Deixá-la abrir
-         * renderizaria uma seção VAZIA na tela — um buraco no lugar de um alerta.
-         *
-         * DÍVIDA TÉCNICA, NÃO REGRA DE PRODUTO (FEAT-0108, 2026-09-25).
-         *
-         * O dono decidiu o contrário do que este código faz: o motorista DEVE
-         * ver os alertas de CNH e dos documentos DELE. O que impede é o backend,
-         * não o produto — `DocumentAlertService.listDocumentAlerts` recorta só
-         * por EMPRESA (`requireTenant()` → `findDocumentAlerts(companyId, …)`) e
-         * não tem recorte por motorista. Abrir `/alertas` ao DRIVER hoje faria
-         * cada motorista ver a CNH de todos os outros e o CRLV de toda a frota:
-         * vazamento de tenant, não lacuna de escopo.
-         *
-         * Abrir a rota NÃO é recortar o dado. O FEAT-0178 é o nó que dá escopo
-         * por motorista ao endpoint de alertas; ele remove esta trava, o
-         * `isOperator()` do chip em `dashboard-home.html` e o `roleGuard` de
-         * `/alertas`. Até ele existir, esconder é o comportamento correto.
-         */
-        if (!this.isOperator()) return false;
-        return (
-            a.openFines.count > 0 ||
-            a.openMaintenances.count > 0 ||
-            a.expiringCnh30d.count > 0 ||
-            a.expiringLicensing30d.count > 0 ||
-            a.reservedRentals.count > 0 ||
-            // Campos aditivos: `?.` protege contra um backend mais antigo que
-            // ainda não os envia — o dashboard inteiro não pode quebrar por isso.
-            (a.overdueCharges?.count ?? 0) > 0 ||
-            (a.failedCharges?.count ?? 0) > 0 ||
-            (a.docsExpiring7d?.count ?? 0) > 0 ||
-            (a.expiringInsurance30d?.count ?? 0) > 0 ||
-            (a.ipva?.count ?? 0) > 0
-        );
-    });
 
     // ---- Fleet ----------------------------------------------------------
 
@@ -469,110 +419,6 @@ export class DashboardHome {
     protected readonly overdueChargesLabel = computed(() =>
         formatBRL(this.summary()?.finance?.overdueChargesCents ?? 0),
     );
-
-    protected readonly billingDelta = computed<DeltaInfo>(() => {
-        const f = this.summary()?.finance;
-        return this.formatDelta(f?.revenueCents ?? 0, f?.previousRevenueCents ?? 0);
-    });
-
-    protected readonly receivedDelta = computed<DeltaInfo>(() => {
-        const f = this.summary()?.finance;
-        return this.formatDelta(f?.receivedCents ?? 0, f?.previousReceivedCents ?? 0);
-    });
-
-    /** Delta as the KPI card wants it: a tinted chip (`↗ 8%`) plus a caption; `null` with no base to compare. */
-    private kpiDelta(d: DeltaInfo, caption: string): KpiDelta | null {
-        if (!d.label) return null;
-        const arrow = d.direction === 'up' ? '↗ ' : d.direction === 'down' ? '↘ ' : '';
-        const tone = d.direction === 'up' ? 'good' : d.direction === 'down' ? 'bad' : 'neutral';
-        return { chip: `${arrow}${d.label.replace(/^[+-]/, '')}`, text: caption, tone };
-    }
-
-    /**
-     * Caption of a delta. The backend compares with the period of the same length right before; when
-     * the range is a whole calendar month that period is the previous month, so say so.
-     */
-    protected readonly comparisonCaption = computed(() => {
-        const r = this.currentRange();
-        if (r && /^\d{4}-\d{2}-01$/.test(r.from)) {
-            const [y, m] = r.from.split('-').map(Number);
-            const last = new Date(y, m, 0).getDate();
-            if (r.to === `${r.from.slice(0, 8)}${String(last).padStart(2, '0')}`) return 'vs mês passado';
-        }
-        return 'vs período anterior';
-    });
-
-    protected readonly billingKpiDelta = computed(() =>
-        this.kpiDelta(this.billingDelta(), this.comparisonCaption()),
-    );
-
-    /**
-     * Recebido is cash by payment day, Faturado is accrual by due date: cash over accrual can pass
-     * 100%, so the card never prints a share of the billed amount (it once read 151%).
-     */
-    protected readonly receivedKpiDelta = computed(() =>
-        this.kpiDelta(this.receivedDelta(), this.comparisonCaption()),
-    );
-
-    /**
-     * Profit margin over what came IN (Recebido + vehicle sales: the same base Lucro is built from,
-     * so it cannot pass 100% while expenses are >= 0; never over Faturado), as the chip of the
-     * Lucro card. `null` when nothing came in: a margin over zero is not a number.
-     */
-    protected readonly marginKpiDelta = computed<KpiDelta | null>(() => {
-        const f = this.summary()?.finance;
-        if (!f || !Number.isFinite(f.resultCents)) return null;
-        const base = f.receivedCents + (f.saleRevenueCents ?? 0);
-        if (!(base > 0)) return null;
-        const pct = Math.round((f.resultCents / base) * 100);
-        return { chip: `margem ${pct}%`, text: 'recebido + vendas − despesas', tone: pct < 0 ? 'bad' : 'neutral' };
-    });
-
-    /**
-     * Despesas caption. With Gastos that have no vehicle in the window, says how much of the total
-     * is "locadora toda" (FEAT-0424): it is already INSIDE the total and is never spread by car.
-     * Zero or absent (company without Gastos, or an older back-end): the caption is what it was.
-     */
-    protected readonly expensesDetail = computed(() => {
-        const f = this.summary()?.finance;
-        if (!f) return null;
-        const wide = f.companyWideExpensesCents ?? 0;
-        return wide > 0
-            ? `tudo que saiu no período, com ${formatBRLWhole(wide)} da locadora toda`
-            : 'tudo que saiu no período';
-    });
-
-    /** Lucro caption: the formula, always; the margin chip replaces it only when there is a margin. */
-    protected readonly resultKpiDetail = computed(() => {
-        const f = this.summary()?.finance;
-        return f && !this.marginKpiDelta() ? 'recebido + vendas − despesas' : null;
-    });
-
-    /**
-     * Em atraso caption: the overdue share of the period's Faturado (`4,3% do faturado`) from
-     * `overdueRateBp`. Faturado counts rent and the deposit, and so does the overdue figure that
-     * sits under the percent (`overdueInPeriodCents`). The amount on the card is the whole stock
-     * overdue today, so when it is larger than the in-period part (an older period is also late)
-     * the caption says the total includes earlier periods, instead of letting the percent
-     * pass for amount / Faturado. With no rate (Faturado zero, or a backend that does not send
-     * it) the old caption (how many charges are behind the amount) stands, never a percent.
-     */
-    protected readonly overdueDetailLabel = computed(() => {
-        const f = this.summary()?.finance;
-        if (!f) return null;
-        const bp = f.overdueRateBp;
-        if (typeof bp === 'number' && Number.isFinite(bp)) {
-            const pct = (bp / 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
-            const inPeriod = f.overdueInPeriodCents;
-            const stockOutsidePeriod =
-                typeof inPeriod === 'number' && f.overdueChargesCents > inPeriod;
-            return stockOutsidePeriod
-                ? `${pct}% do faturado · total com períodos anteriores`
-                : `${pct}% do faturado`;
-        }
-        const n = this.summary()?.alerts?.overdueCharges?.count ?? 0;
-        return n > 0 ? `${n} ${n === 1 ? 'cobrança' : 'cobranças'}` : 'cobranças vencidas ou falhas';
-    });
 
     /** "Olá, Lorran": first name from the session; plain "Olá" when the session has none. */
     protected readonly firstName = computed(
@@ -611,6 +457,8 @@ export class DashboardHome {
     // Kept separate from the filtered `summary` so the calendar always shows
     // every entry/exit for the visible month, regardless of the chart filters.
     protected readonly calendarCashflow = signal<CashflowEventDto[]>([]);
+    /** New look: a month that failed to load shows a dash in the totals, never R$ 0. */
+    protected readonly calendarFailed = signal(false);
 
     /** Month currently displayed by the calendar (`YYYY-MM`). */
     private readonly calendarMonth = signal<string | null>(null);
@@ -668,23 +516,29 @@ export class DashboardHome {
             .filter((c) => c.category !== 'EXPENSES' || c.amountCents > 0)
             .map((c) => {
             const meta = COST_CATEGORY_META[c.category] ?? { label: c.category, color: '#9ca3af' };
-            return { label: meta.label, value: c.amountCents, color: meta.color };
+            return painted({ label: meta.label, value: c.amountCents, color: meta.color }, this.next() ? nextCostColor(c.category) : null);
         });
         const profit = Math.max(0, this.summary()?.finance?.resultCents ?? 0);
         // Biggest first, like the canvas.
+        if (this.next()) return [{ label: 'Lucro', value: profit, color: nextCostColor('PROFIT') }, ...costs].sort((a, b) => b.value - a.value);
         return [{ label: 'Lucro', value: profit, color: '#0a9b62' }, ...costs].sort((a, b) => b.value - a.value);
     });
 
     // ---- Top 5 by revenue -----------------------------------------------
-    protected readonly topVehiclesByRevenue = computed<RankingItem[]>(() =>
-        (this.summary()?.finance?.byVehicle ?? []).map((v) => ({
+    protected readonly topVehiclesByRevenue = computed<RankingItem[]>(() => {
+        const rows = this.summary()?.finance?.byVehicle ?? [];
+        // New look: the car without its plate, except when two cars would read the same.
+        const names = rows.map((v) => withoutPlate(v.label));
+        const namesOnce = new Set(names.filter((n) => names.indexOf(n) === names.lastIndexOf(n)));
+        return rows.map((v) => ({
             id: v.id,
-            name: v.label,
+            name: this.next() && namesOnce.has(withoutPlate(v.label)) ? withoutPlate(v.label) : v.label,
             value: formatBRLWhole(v.revenueCents),
-            short: shortBrl(v.revenueCents),
+            short: this.next() ? shortMoney(v.revenueCents) : shortBrl(v.revenueCents),
             amount: v.revenueCents,
-        })),
-    );
+            picture: this.carPhotos().get(v.id) ?? { model: withoutPlate(v.label) },
+        }));
+    });
 
     protected readonly topDriversByRevenue = computed<RankingItem[]>(() =>
         (this.summary()?.finance?.byDriver ?? []).map((d) => ({
@@ -695,41 +549,6 @@ export class DashboardHome {
             amount: d.revenueCents,
         })),
     );
-
-    // ---- Top offenders --------------------------------------------------
-    protected readonly offenderRows = computed<OffenderRow[]>(() => {
-        const top = this.summary()?.topOffenders;
-        if (!top) return [];
-        if (this.offenderMode() === 'vehicles') {
-            // The canvas names the car (`Onix 3`); two cars of one model would be indistinguishable,
-            // so the plate is added only for the models that repeat.
-            const modelCount = new Map<string, number>();
-            for (const v of top.vehicles) modelCount.set(v.model, (modelCount.get(v.model) ?? 0) + 1);
-            return top.vehicles.map((v) => ({
-                id: v.vehicleId,
-                title: v.model && (modelCount.get(v.model) ?? 0) === 1 ? v.model : `${v.model ?? ''} ${v.plate}`.trim(),
-                subtitle: `${v.brand} ${v.model}`,
-                count: v.count,
-                totalAmountCents: v.totalAmountCents,
-            }));
-        }
-        return top.drivers.map((d) => ({
-            id: d.driverId,
-            title: d.name,
-            subtitle: `${d.count} multa(s)`,
-            count: d.count,
-            totalAmountCents: d.totalAmountCents,
-        }));
-    });
-
-    /** Footer of the offenders card: `9 multas · R$ 2.018 no período`; null with no fines. */
-    protected readonly offenderSummary = computed(() => {
-        const rows = this.offenderRows();
-        const n = rows.reduce((t, r) => t + r.count, 0);
-        if (n === 0) return null;
-        const cents = rows.reduce((t, r) => t + r.totalAmountCents, 0);
-        return `${n} ${n === 1 ? 'multa' : 'multas'} · ${formatBRLWhole(cents)} no período`;
-    });
 
     // The picker fires (rangeChange) on init with the 30d default,
     // which calls onRangeChange → reload(). No manual ngOnInit needed.
@@ -742,20 +561,6 @@ export class DashboardHome {
     protected reload(): void {
         const r = this.currentRange();
         if (r) this.load(r);
-    }
-
-    /** V118 — o chip das cobranças não criadas leva ao painel com a frase e o "Gerar de novo". */
-    protected scrollToFailedNotices(): void {
-        this.doc.getElementById('cobrancas-paradas')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-
-    protected onAlertClick(target: string): void {
-        this.router.navigateByUrl(target);
-    }
-
-    /** Documentos a vencer: os vencimentos moram na aba Vencimentos do sino (menu novo). */
-    protected openDueAlerts(): void {
-        this.bell.openOn('vencimentos');
     }
 
     protected onDaySelect(iso: string): void {
@@ -778,45 +583,15 @@ export class DashboardHome {
         const lastDay = new Date(year, month, 0).getDate();
         const to = `${monthKey}-${lastDay < 10 ? '0' : ''}${lastDay}`;
         this.service.loadOverview(from, to).subscribe({
-            next: (res) => this.calendarCashflow.set(res.finance?.cashflow ?? []),
-            error: () => this.calendarCashflow.set([]),
+            next: (res) => {
+                this.calendarCashflow.set(res.finance?.cashflow ?? []);
+                this.calendarFailed.set(false);
+            },
+            error: () => {
+                this.calendarCashflow.set([]);
+                this.calendarFailed.set(true);
+            },
         });
-    }
-
-    /**
-     * Compara valor atual com valor da janela anterior. Retorna delta em % com
-     * 1 casa decimal, mais direção (up/down/flat) para colorir a seta.
-     */
-    protected formatDelta(current: number, previous: number): DeltaInfo {
-        if (previous === 0 && current === 0) {
-            return { label: null, direction: 'flat' };
-        }
-        if (previous === 0) {
-            return { label: 'novo', direction: 'up' };
-        }
-        const pct = ((current - previous) / Math.abs(previous)) * 100;
-        const rounded = Math.round(pct * 10) / 10;
-        if (rounded === 0) return { label: '0%', direction: 'flat' };
-        const sign = rounded > 0 ? '+' : '';
-        const label = `${sign}${rounded.toString().replace('.', ',')}%`;
-        return { label, direction: rounded > 0 ? 'up' : 'down' };
-    }
-
-    protected onOffenderClick(row: OffenderRow): void {
-        const base = this.offenderMode() === 'vehicles' ? '/veiculos' : '/motoristas';
-        this.router.navigateByUrl(`${base}/${row.id}`);
-    }
-
-    protected overdueLabel(count: number): string {
-        return count === 1 ? 'cobrança vencida' : 'cobranças vencidas';
-    }
-
-    protected format(cents: number | null | undefined): string {
-        return formatBRL(cents);
-    }
-
-    protected setOffenderMode(mode: 'vehicles' | 'drivers'): void {
-        this.offenderMode.set(mode);
     }
 
     // ---- Internals ------------------------------------------------------
@@ -827,7 +602,7 @@ export class DashboardHome {
     ): RingSlice[] {
         return raw.map((r) => {
             const m = meta[r.status] ?? { label: r.status, color: '#9ca3af' };
-            return { label: m.label, value: r.count, color: m.color };
+            return painted({ label: m.label, value: r.count, color: m.color }, this.next() ? nextStatusColor(r.status) : null);
         });
     }
 

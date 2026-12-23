@@ -1,5 +1,20 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
+const ARROW =
+  'press size-11 rounded-xl bg-surface-sunken text-fg-soft hover:text-fg focus:outline-none ' +
+  'lg:size-9 lg:rounded-[10px] lg:border lg:border-edge lg:bg-transparent ' +
+  'focus-visible:ring-2 focus-visible:ring-primary-400 flex items-center justify-center';
+const TODAY =
+  'press min-h-11 px-3.5 rounded-xl bg-surface-sunken text-fg-soft text-sm font-medium hover:text-fg ' +
+  'lg:min-h-9 lg:px-3 lg:rounded-[10px] lg:border lg:border-edge lg:bg-transparent lg:text-xs lg:font-normal ' +
+  'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400';
+const BARE_ARROW =
+  '[&_svg]:size-5.5 press grid size-11 place-items-center rounded-full text-fg focus-visible:outline-2 focus-visible:outline-primary-500';
+const BARE_TODAY =
+  'press min-h-11 px-1 rounded-field text-sm text-fg focus-visible:outline-2 focus-visible:outline-primary-500';
+/** Sobe para a linha do título do cartão; o mês fica logo abaixo dele. */
+const BARE_HOST = 'mb-5 h-14 -mt-13';
+
 /**
  * Cabeçalho de calendário: o mês à esquerda e "‹ Hoje ›" à direita. É o do Calendário
  * financeiro do Dashboard, usado também pelas Anotações (mês e faixa da semana), para que os
@@ -17,12 +32,10 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
   host: { class: 'flex items-center justify-between gap-2', '[class]': 'hostClass()' },
   template: `
     <p [class]="labelClass()" aria-live="polite" data-calendar-month>{{ label() }}</p>
-    <div class="flex items-center gap-1.5 shrink-0">
+    <div class="flex items-center shrink-0" [class]="bare() ? 'self-start -mr-2' : 'gap-1.5'">
       <button
         type="button"
-        class="press size-11 rounded-xl bg-surface-sunken text-fg-soft hover:text-fg focus:outline-none
-               lg:size-9 lg:rounded-[10px] lg:border lg:border-edge lg:bg-transparent
-               focus-visible:ring-2 focus-visible:ring-primary-400 flex items-center justify-center"
+        [class]="arrowClass()"
         [attr.aria-label]="prevLabel()"
         (click)="prev.emit()"
       >
@@ -33,9 +46,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
       </button>
       <button
         type="button"
-        class="press min-h-11 px-3.5 rounded-xl bg-surface-sunken text-fg-soft text-sm font-medium hover:text-fg
-               lg:min-h-9 lg:px-3 lg:rounded-[10px] lg:border lg:border-edge lg:bg-transparent lg:text-xs lg:font-normal
-               focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+        [class]="todayClass()"
         data-calendar-today
         (click)="today.emit()"
       >
@@ -43,9 +54,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
       </button>
       <button
         type="button"
-        class="press size-11 rounded-xl bg-surface-sunken text-fg-soft hover:text-fg focus:outline-none
-               lg:size-9 lg:rounded-[10px] lg:border lg:border-edge lg:bg-transparent
-               focus-visible:ring-2 focus-visible:ring-primary-400 flex items-center justify-center"
+        [class]="arrowClass()"
         [attr.aria-label]="nextLabel()"
         (click)="next.emit()"
       >
@@ -61,6 +70,8 @@ export class CalendarNav {
   /** "Dezembro de 2026". */
   readonly label = input.required<string>();
   readonly inCard = input(true);
+  /** Under the title of a card, only the arrows and the word: no box around them (new Dashboard). */
+  readonly bare = input(false);
   readonly prevLabel = input('Mês anterior');
   readonly nextLabel = input('Próximo mês');
 
@@ -69,9 +80,11 @@ export class CalendarNav {
   readonly today = output<void>();
 
   /* Classes por extenso para o Tailwind achar no código. */
-  protected readonly hostClass = computed(() => (this.inCard() ? 'mb-4 sm:h-12 sm:-mt-[3.25rem]' : 'mb-3'));
+  protected readonly arrowClass = computed(() => (this.bare() ? BARE_ARROW : ARROW));
+  protected readonly todayClass = computed(() => (this.bare() ? BARE_TODAY : TODAY));
+  protected readonly hostClass = computed(() => (this.bare() ? BARE_HOST : this.inCard() ? 'mb-4 sm:h-12 sm:-mt-[3.25rem]' : 'mb-3'));
   protected readonly labelClass = computed(() =>
-    this.inCard()
+    this.bare() ? 'text-sm/5 text-fg-muted self-end min-w-0 truncate' : this.inCard()
       ? 'text-xs text-fg-muted sm:self-end min-w-0 truncate'
       : 'text-[17px] font-semibold text-fg min-w-0 truncate [text-wrap:balance]',
   );

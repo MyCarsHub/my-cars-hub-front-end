@@ -3,6 +3,21 @@
     [greeting]="firstName()"
     description="Sua frota em detalhes."
 >
+    <!-- Período: UM seletor de período (o mês do gráfico é o toque na barra, não outro seletor). -->
+    <ng-template #period>
+        <div class="mb-3 flex flex-col gap-1 next:mb-0">
+            <h2 class="text-base font-semibold text-fg next:sr-only">Resultado do período</h2>
+            @if (hasSaleRevenue()) {
+                <p class="text-xs text-fg-muted next:mb-3" data-sale-revenue-card>
+                    Venda de veículos no período: {{ saleRevenueLabel() }} (entrada única: entra no lucro, fica fora do recebido).
+                </p>
+            }
+        </div>
+        <div class="mb-4 next:lg:mb-6">
+            <app-date-range-picker [presetKeys]="periodPresets" [presetListOrder]="true" [wrapChips]="true" (rangeChange)="onRangeChange($event)" />
+        </div>
+    </ng-template>
+
     <!-- Error banner -->
     @if (error(); as msg) {
         <div
@@ -37,212 +52,13 @@
         </app-alert-banner>
     }
 
-    <!--
-        Alerts row: only rendered when at least one count > 0.
+    <app-dashboard-alerts [summary]="summary()" [isOperator]="isOperator()" />
 
-        FEAT-0146 — cada chip NAVEGA, e seis dos sete vão para rotas
-        `roleGuard(['OWNER', 'MANAGER'])`. Sem trava de papel o motorista via o
-        chip, tocava e o guard o devolvia para cá — a tela recarregando nela
-        mesma, sem erro e sem explicação.
-
-        FEAT-0108 (2026-09-25) — o chip de "Documentos a vencer" PASSOU a ser
-        travado. Ele era a exceção porque `/alertas` não tinha `roleGuard` e o
-        motorista podia abrir; agora tem, porque `/v1/alerts` não está na lista
-        de permitidos do `DriverReadScopePolicy` e a tela era 403 inteira.
-
-        >>> ISTO É DÍVIDA TÉCNICA COM DATA, NÃO REGRA DE PRODUTO. O dono decidiu
-        que o motorista DEVE ver os alertas de CNH e documento DELE. O que
-        impede é o backend: `DocumentAlertService.listDocumentAlerts` recorta só
-        por empresa, sem recorte por motorista, então abrir a rota hoje mostraria
-        a CNH de todos os motoristas e o CRLV de toda a frota a cada um deles.
-        Abrir a rota não é recortar o dado. O nó que fecha esta dívida é o
-        FEAT-0178 (escopo por motorista no endpoint de alertas): com ele,
-        remova o `isOperator()` daqui e a trava em `dashboard-home.ts`
-        (`showAlerts`). Ver o bloco lá para o raciocínio completo. <<<
-    -->
-    @if (showAlerts()) {
-        @if (summary(); as s) {
-            <section class="flex flex-wrap gap-2 mb-4" data-alert-chips>
-                @if (isOperator() && s.alerts.overdueCharges; as overdue) {
-                    @if (overdue.count > 0) {
-                        <app-alert-chip
-                            data-overdue-charges-alert
-                            variant="rose"
-                            [label]="overdueLabel(overdue.count)"
-                            [count]="overdue.count"
-                            (chipClick)="onAlertClick('/alugueis?emAtraso=true')"
-                        />
-                    }
-                }
-                @if (isOperator() && s.alerts.failedCharges?.count; as failedCount) {
-                    <!-- V118 — irmão do atraso: cobranças que não ficaram prontas no Asaas. -->
-                    <app-alert-chip
-                        data-failed-charges-alert
-                        variant="warning"
-                        label="cobranças não criadas no Asaas"
-                        [count]="failedCount"
-                        [amountLabel]="format(s.alerts.failedCharges?.amountCents ?? 0)"
-                        (chipClick)="scrollToFailedNotices()"
-                    />
-                }
-                @if (isOperator() && s.alerts.docsExpiring7d?.count; as docsExpiringCount) {
-                    <app-alert-chip
-                        variant="danger"
-                        label="documentos a vencer (7d)"
-                        [count]="docsExpiringCount"
-                        (chipClick)="openDueAlerts()"
-                    />
-                }
-                @if (isOperator() && s.alerts.expiringInsurance30d?.count; as expiringInsuranceCount) {
-                    <app-alert-chip
-                        variant="warning"
-                        label="seguros a vencer (30d)"
-                        [count]="expiringInsuranceCount"
-                        (chipClick)="onAlertClick('/seguros')"
-                    />
-                }
-                @if (isOperator() && s.alerts.ipva?.count; as ipvaCount) {
-                    <!-- STORY-VEHICLE-FINANCE — parcelas de IPVA a vencer; a tela da frota as lista. -->
-                    <app-alert-chip
-                        data-ipva-alert
-                        variant="warning"
-                        label="IPVA a vencer"
-                        [count]="ipvaCount"
-                        (chipClick)="onAlertClick('/ipva')"
-                    />
-                }
-                @if (isOperator() && s.alerts.openFines.count > 0) {
-                    <app-alert-chip
-                        variant="danger"
-                        label="multas em aberto"
-                        [count]="s.alerts.openFines.count"
-                        [amountLabel]="format(s.alerts.openFines.amountCents)"
-                        (chipClick)="onAlertClick('/multas')"
-                    />
-                }
-                @if (isOperator() && s.alerts.openMaintenances.count > 0) {
-                    <app-alert-chip
-                        variant="warning"
-                        label="manutenções abertas"
-                        [count]="s.alerts.openMaintenances.count"
-                        (chipClick)="onAlertClick('/manutencoes')"
-                    />
-                }
-                @if (isOperator() && s.alerts.expiringCnh30d.count > 0) {
-                    <app-alert-chip
-                        variant="warning"
-                        label="CNH vencendo"
-                        [count]="s.alerts.expiringCnh30d.count"
-                        (chipClick)="onAlertClick('/motoristas')"
-                    />
-                }
-                @if (isOperator() && s.alerts.expiringLicensing30d.count > 0) {
-                    <app-alert-chip
-                        variant="warning"
-                        label="licenciamentos a vencer (30d)"
-                        [count]="s.alerts.expiringLicensing30d.count"
-                        (chipClick)="onAlertClick('/veiculos')"
-                    />
-                }
-                @if (isOperator() && s.alerts.reservedRentals.count > 0) {
-                    <app-alert-chip
-                        variant="info"
-                        label="aluguéis reservados"
-                        [count]="s.alerts.reservedRentals.count"
-                        (chipClick)="onAlertClick('/alugueis')"
-                    />
-                }
-            </section>
-            @if (isOperator() && (s.alerts.failedCharges?.count ?? 0) > 0) {
-                <app-failed-charge-notices />
-            }
-        }
+    <!-- New look: the period is above the numbers it rules; today it is below them. -->
+    @if (next()) {
+        <ng-container [ngTemplateOutlet]="period" />
     }
-
-    <!--
-        KPI da operação (protótipo Main.dc.html): seis cartões, nunca uma fileira
-        quebrada. Celular 2x3, tablet 3x2, desktop 6x1 (no visual novo, só onde o
-        dinheiro cabe num sexto da página; antes disso segue 3x2). Os números do
-        período são os do seletor logo abaixo.
-    -->
-    @let f = summary()?.finance;
-    <section app-summary-grid layout="6" class="mb-6" data-kpi-grid>
-        <div
-            app-kpi-card
-            data-billed-card
-            variant="primary" icon="file"
-            label="Faturado"
-            numberFormat="brl-cents-whole"
-            [anchored]="true"
-            [stagger]="0"
-            [loading]="loading() && !summary()"
-            [value]="f ? f.revenueCents : null"
-            [delta]="billingKpiDelta()"
-            [detail]="f && !billingKpiDelta() ? 'aluguel e caução com vencimento no período' : null"
-        ><svg kpiIcon xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M16 13H8 M16 17H8 M10 9H8" /></svg></div>
-        <div
-            app-kpi-card
-            data-received-card
-            variant="emerald" icon="money"
-            label="Recebido"
-            numberFormat="brl-cents-whole"
-            [anchored]="true"
-            [stagger]="1"
-            [loading]="loading() && !summary()"
-            [value]="f ? f.receivedCents : null"
-            [delta]="receivedKpiDelta()"
-            [detail]="f && !receivedKpiDelta() ? 'dinheiro que entrou no período' : null"
-        ><svg kpiIcon xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h20v12H2z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" /></svg></div>
-        <div
-            app-kpi-card
-            data-expenses-kpi
-            variant="white" icon="receipt"
-            label="Despesas"
-            numberFormat="brl-cents-whole"
-            [anchored]="true"
-            [stagger]="2"
-            [loading]="loading() && !summary()"
-            [value]="f ? f.expensesCents : null"
-            [detail]="expensesDetail()"
-        ><svg kpiIcon xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z M8 8h8 M8 12h8 M8 16h5" /></svg></div>
-        <div
-            app-kpi-card
-            data-result-kpi
-            variant="emerald-dark" icon="trend"
-            label="Lucro"
-            numberFormat="brl-cents-whole"
-            [anchored]="true"
-            [stagger]="3"
-            [loading]="loading() && !summary()"
-            [value]="f ? f.resultCents : null"
-            [delta]="marginKpiDelta()"
-            [detail]="resultKpiDetail()"
-        ><svg kpiIcon xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 7l-8.5 8.5-5-5L2 17 M16 7h6v6" /></svg></div>
-        <div
-            app-kpi-card
-            data-occupancy-card
-            variant="white" icon="gauge"
-            label="Ocupação"
-            numberFormat="percent"
-            [anchored]="true"
-            [stagger]="4"
-            [loading]="loading() && !summary()"
-            [value]="summary() ? summary()!.fleet.utilizationPct : null"
-            [detail]="summary() ? summary()!.fleet.rentedNow + ' alugados agora' : null"
-        ><svg kpiIcon xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14l4-4 M3.34 19a10 10 0 1 1 17.32 0" /></svg></div>
-        <div
-            app-kpi-card
-            data-overdue-kpi
-            variant="white" icon="alert"
-            label="Em atraso"
-            numberFormat="brl-cents-whole"
-            [anchored]="true"
-            [stagger]="5"
-            [loading]="loading() && !summary()"
-            [value]="f ? f.overdueChargesCents : null"
-            [detail]="overdueDetailLabel()"
-        ><svg kpiIcon xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z M12 9v4 M12 17h.01" /></svg></div>
-    </section>
+    <app-dashboard-kpis [summary]="summary()" [loading]="loading()" [range]="currentRange()" />
 
     <!-- Selos (canvas "Checklist: onde fica", 08/12, opção A): nada acima dos números; o nível
          (com o "Próximo passo" enquanto o checklist não termina) e a faixa de selos vêm logo
@@ -257,18 +73,9 @@
         />
     }
 
-    <!-- Período: UM seletor de período (o mês do gráfico é o toque na barra, não outro seletor). -->
-    <div class="mb-3 flex flex-col gap-1">
-        <h2 class="text-base font-semibold text-fg">Resultado do período</h2>
-        @if (hasSaleRevenue()) {
-            <p class="text-xs text-fg-muted" data-sale-revenue-card>
-                Venda de veículos no período: {{ saleRevenueLabel() }} (entrada única: entra no lucro, fica fora do recebido).
-            </p>
-        }
-    </div>
-    <div class="mb-4">
-        <app-date-range-picker [presetKeys]="periodPresets" [presetListOrder]="true" [wrapChips]="true" (rangeChange)="onRangeChange($event)" />
-    </div>
+    @if (!next()) {
+        <ng-container [ngTemplateOutlet]="period" />
+    }
 
     <!--
         Recebido x lucro (esquerda) e calendário financeiro (direita), mesma altura
@@ -276,13 +83,14 @@
         gráfico some e o calendário ocupa a linha inteira.
     -->
     <section
-        class="mb-4 grid gap-4 grid-cols-1 items-stretch"
-        [class.xl:grid-cols-[minmax(0,1fr)_374px]]="hasResult() || pending()"
+        class="mb-4 grid gap-4 grid-cols-1 items-stretch next:lg:mb-6"
+        [class.xl:grid-cols-[minmax(0,1fr)_374px]]="!next() && (hasResult() || pending())"
+        [class]="next() && (hasResult() || pending()) ? 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : ''"
         data-result-section
     >
         @if (hasResult()) {
-            <app-page-card class="dash-enter" title="Recebido vs lucro" [fill]="true">
-                <ul cardActions class="hidden sm:flex gap-3 text-xs text-fg-muted" aria-label="Legenda">
+            <app-page-card class="dash-enter" [title]="resultTitle()" [fill]="true">
+                <ul cardActions class="hidden sm:flex next:hidden gap-3 text-xs text-fg-muted" aria-label="Legenda">
                     <li class="inline-flex items-center gap-1.5">
                         <span class="size-2.5 rounded-[3px]" aria-hidden="true" style="background-color: #F63B04"></span>
                         Recebido
@@ -292,8 +100,8 @@
                         Lucro
                     </li>
                 </ul>
-                <div class="px-4 pb-4 sm:px-6 min-w-0 flex-1 flex flex-col">
-                    <p class="text-xs text-fg-muted mb-3 -mt-3">Últimos 6 meses · toque num mês para ver o detalhe</p>
+                <div class="next:max-sm:px-card px-4 pb-4 sm:px-6 next:pb-5 min-w-0 flex-1 flex flex-col">
+                    <p class="text-xs text-fg-muted mb-3 -mt-3 next:-mt-4 next:mb-5 next:text-sm/5">{{ next() ? 'Últimos 6 meses. Toque num mês para ver.' : 'Últimos 6 meses · toque num mês para ver o detalhe' }}</p>
                     <app-monthly-result-chart
                         class="flex-1"
                         [months]="monthlyResultMonths()"
@@ -304,14 +112,15 @@
             </app-page-card>
         } @else if (pending()) {
             <!-- Same slot as the chart card: while loading, the calendar never gets the whole row. -->
-            <app-card-skeleton title="Recebido vs lucro" bodyClass="min-h-[22rem]" data-chart-skeleton />
+            <app-card-skeleton [title]="resultTitle()" bodyClass="min-h-[22rem]" data-chart-skeleton />
         }
         <app-page-card class="dash-enter" style="--stagger-i: 1" title="Calendário financeiro" [fill]="true">
-            <div class="px-4 pb-4 sm:px-6 min-w-0 flex-1 flex flex-col">
+            <div class="next:max-sm:px-card px-4 pb-4 sm:px-6 next:pb-5 min-w-0 flex-1 flex flex-col">
                 <app-financial-calendar
                     class="block lg:flex-1 lg:min-h-0"
                     [events]="calendarCashflow()"
                     [selectedDate]="selectedDay()"
+                    [totalsPending]="next() && calendarFailed()"
                     (daySelect)="onDaySelect($event)"
                     (monthChange)="onCalendarMonthChange($event)"
                 />
@@ -351,13 +160,13 @@
         quatro cartões, tudo de mesma altura por linha (items-stretch).
     -->
     <section
-        class="mb-4 grid gap-4 grid-cols-1 md:grid-cols-2 xl:grid-cols-[repeat(20,minmax(0,1fr))] items-stretch"
+        class="grid gap-4 grid-cols-1 items-stretch"
+        [class]="board().grid"
         data-board
     >
         <div
-            class="min-w-0 grid gap-4 grid-cols-1 md:col-span-2 md:grid-cols-2 xl:flex xl:flex-col xl:order-1"
-            [class.xl:col-span-8]="!!cashView() || cashPending()"
-            [class.xl:col-span-20]="!cashView() && !cashPending()"
+            class="min-w-0 grid gap-4 grid-cols-1"
+            [class]="board().rings"
             data-distributions
         >
             @if (pending()) {
@@ -367,13 +176,13 @@
                 <app-ring-legend-card
                     class="dash-enter xl:flex-1"
                     title="Aluguéis por status"
-                    totalLabel="aluguéis"
+                    totalLabel="aluguéis" [failed]="numbersFailed()"
                     [slices]="rentalsByStatusSlices()"
                 />
                 <app-ring-legend-card
                     class="dash-enter xl:flex-1" style="--stagger-i: 1"
                     title="Veículos por status"
-                    totalLabel="veículos"
+                    totalLabel="veículos" [failed]="numbersFailed()"
                     [slices]="vehiclesByStatusSlices()"
                 />
             }
@@ -381,9 +190,9 @@
 
         @if (overview()) {
             <app-ring-legend-card
-                class="dash-enter md:col-span-2 xl:col-span-5 xl:order-3" style="--stagger-i: 2"
+                class="dash-enter" [class]="board().costs" style="--stagger-i: 2"
                 data-money-section
-                [reserveTitle]="true"
+                [reserveTitle]="!next()"
                 layout="bar"
                 title="Para onde vai cada centavo recebido"
                 totalLabel="custos do período"
@@ -392,30 +201,30 @@
             />
         } @else if (pending()) {
             <app-card-skeleton
-                class="md:col-span-2 xl:col-span-5 xl:order-3"
+                [class]="board().costs"
                 title="Para onde vai cada centavo recebido"
                 bodyClass="min-h-64"
-                [reserveTitle]="true"
+                [reserveTitle]="!next()"
                 data-money-skeleton
             />
         }
 
         <!-- Este mês vs mês passado (caixa): só some se o endpoint falhar. -->
         @if (cashView(); as cv) {
-            <div class="dash-enter min-w-0 md:col-span-2 xl:col-span-12 xl:order-2" style="--stagger-i: 2" data-cash-section>
+            <div class="dash-enter min-w-0" [class]="board().cash" style="--stagger-i: 2" data-cash-section>
                 <app-page-card title="Recebido no mês (acumulado)" [fill]="true">
                     <span cardActions class="contents">
                     @if (cashLead(); as lead) {
                         <span
                             data-cash-lead
-                            class="rounded-full px-2.5 py-1 text-xs font-semibold"
-                            [class]="lead.up ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300' : 'bg-rose-500/15 text-rose-600 dark:text-rose-300'"
+                            class="rounded-full px-2.5 py-1 text-xs font-semibold next:px-3 next:py-1.5 next:text-sm/4 next:font-medium"
+                            [class]="next() ? (lead.up ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white') : lead.up ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300' : 'bg-rose-500/15 text-rose-600 dark:text-rose-300'"
                             >{{ lead.text }}</span
                         >
                     }
                     </span>
-                    <div class="px-4 pb-4 sm:px-6 min-w-0 flex-1">
-                        <p class="text-xs text-fg-muted mb-1 -mt-3">Comparado ao mesmo dia do mês passado</p>
+                    <div class="next:max-sm:px-card px-4 pb-4 sm:px-6 next:pb-5 min-w-0 flex-1">
+                        <p class="text-xs text-fg-muted mb-1 -mt-3 next:-mt-4 next:mb-5 next:text-sm/5">Comparado ao mesmo dia do mês passado</p>
                         <p class="sr-only" data-cash-summary>
                             {{ cv.total }} recebidos em {{ cashMonthLabel() }} · {{ cv.comparison }}
                         </p>
@@ -424,13 +233,15 @@
                             [labels]="cashLabels()"
                             valueFormat="brl-cents-compact"
                             [axisFloor]="cashAxisFloor"
-                            [axisTop]="cv.axisTopCents"
+                            [axisTop]="next() ? cashAxisTop() : cv.axisTopCents"
+                            [area]="!next()"
                             [xTickMarks]="cashXTicks()"
                             [smooth]="false"
                             [endDot]="true"
-                            [endTooltip]="true"
+                            [endTooltip]="!next()"
                             [legendTop]="true"
-                            [yDivisions]="5"
+                            [yDivisions]="next() ? 4 : 5"
+                            [axisText]="next() ? axisMark : null"
                             tooltipLabelPrefix="dia "
                             [heightPx]="260"
                             emptyText="Nada recebido neste mês ainda."
@@ -441,7 +252,7 @@
             </div>
         } @else if (cashPending()) {
             <app-card-skeleton
-                class="md:col-span-2 xl:col-span-12 xl:order-2"
+                [class]="board().cash"
                 title="Recebido no mês (acumulado)"
                 bodyClass="min-h-[20rem]"
                 data-cash-skeleton
@@ -449,63 +260,28 @@
         }
 
         @if (pending()) {
-            <app-card-skeleton class="xl:col-span-5 xl:order-4" title="Top 5 veículos por receita" [reserveTitle]="true" bodyClass="min-h-[12.25rem]" data-ranking-skeleton />
-            <app-card-skeleton class="xl:col-span-5 xl:order-5" title="Top 5 motoristas por receita" [reserveTitle]="true" bodyClass="min-h-[12.25rem]" data-ranking-skeleton />
+            <app-card-skeleton [class]="board().vehicles" title="Top 5 veículos por receita" [reserveTitle]="!next()" bodyClass="min-h-[12.25rem]" data-ranking-skeleton />
+            <app-card-skeleton [class]="board().drivers" title="Top 5 motoristas por receita" [reserveTitle]="!next()" bodyClass="min-h-[12.25rem]" data-ranking-skeleton />
         } @else {
             <app-ranking-card
-                class="dash-enter xl:col-span-5 xl:order-4" style="--stagger-i: 3"
+                class="dash-enter" [class]="board().vehicles" style="--stagger-i: 3"
                 title="Top 5 veículos por receita"
                 subtitle="Por valor recebido no período"
-                [reserveTitle]="true"
+                [reserveTitle]="!next()"
                 layout="bars"
                 [items]="topVehiclesByRevenue()"
             />
             <app-ranking-card
-                class="dash-enter xl:col-span-5 xl:order-5" style="--stagger-i: 4"
+                class="dash-enter" [class]="board().drivers" style="--stagger-i: 4"
                 title="Top 5 motoristas por receita"
                 subtitle="Por valor recebido no período"
-                [reserveTitle]="true"
+                [reserveTitle]="!next()"
                 layout="podium"
                 [items]="topDriversByRevenue()"
             />
         }
-        <div class="dash-enter min-w-0 md:col-span-2 xl:col-span-5 xl:order-6" style="--stagger-i: 5">
-            <app-page-card title="Top ofensores (multas)" [fill]="true" [reserveTitleLines]="true" data-offenders>
-                <div class="px-4 pb-5 sm:px-6 min-w-0 flex-1 flex flex-col gap-3">
-                    <p class="text-xs text-fg-muted">Quanto maior o selo, mais multas</p>
-                    <app-pill-tabs
-                        [options]="offenderModeOptions"
-                        [value]="offenderMode()"
-                        ariaLabel="Top ofensores por"
-                        (selected)="setOffenderMode($event)"
-                    />
-                    @if (loading() && !summary()) {
-                        <div class="h-14 rounded bg-placeholder-fill animate-pulse"></div>
-                    } @else if (offenderRows().length === 0) {
-                        <p class="text-sm text-fg-subtle py-4">Sem multas no período.</p>
-                    } @else {
-                        <ul class="flex flex-wrap gap-2 min-w-0" data-offender-chips>
-                            @for (r of offenderRows(); track r.id) {
-                                <li class="min-w-0 max-w-full">
-                                    <button
-                                        type="button"
-                                        data-offender-chip
-                                        class="inline-flex max-w-full min-w-0 items-center gap-1.5 h-11 rounded-xl bg-rose-500/10 px-3 text-sm text-rose-600 dark:text-rose-300 hover:bg-rose-500/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-                                        [attr.aria-label]="'Ver detalhes de ' + r.title"
-                                        [title]="r.title"
-                                        (click)="onOffenderClick(r)"
-                                    >
-                                        <span class="min-w-0 truncate">{{ r.title }}</span>&ngsp;<b class="shrink-0 font-semibold">{{ r.count }}</b>
-                                    </button>
-                                </li>
-                            }
-                        </ul>
-                    }
-                    @if (offenderSummary(); as sum) {
-                        <p class="mt-auto text-xs text-fg-muted break-words" data-offender-summary>{{ sum }}</p>
-                    }
-                </div>
-            </app-page-card>
+        <div class="dash-enter min-w-0" [class]="board().offenders" style="--stagger-i: 5">
+            <app-offenders-card [top]="summary()?.topOffenders ?? null" [loading]="loading() && !summary()" />
         </div>
     </section>
 
@@ -522,37 +298,7 @@
         primeira tela que todo motorista vê.
     -->
     @if (isOperator()) {
-    <section class="mb-4 min-w-0">
-        <app-page-card title="Ações rápidas">
-            <p class="px-4 sm:px-6 -mt-3 pb-3 text-xs text-fg-muted">Cadastre em um toque</p>
-            <div class="px-4 pb-4 sm:px-6 min-w-0 grid gap-3 grid-cols-2 xl:grid-cols-4" data-quick-actions>
-                <app-quick-action-card
-                    route="/alugueis/novo"
-                    label="Novo aluguel"
-                    description="Reservar veículo"
-                    icon="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"
-                />
-                <app-quick-action-card
-                    route="/veiculos/novo"
-                    label="Novo veículo"
-                    description="Cadastrar frota"
-                    icon="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2 M7 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M17 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"
-                />
-                <app-quick-action-card
-                    route="/manutencoes/novo"
-                    label="Nova manutenção"
-                    description="Agendar serviço"
-                    icon="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"
-                />
-                <app-quick-action-card
-                    route="/multas/novo"
-                    label="Registrar multa"
-                    description="Nova infração"
-                    icon="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z M12 9v4 M12 17h.01"
-                />
-            </div>
-        </app-page-card>
-    </section>
+    <app-dashboard-quick-actions />
     }
 
     <!-- Day detail sheet (mobile bottom / desktop right) -->

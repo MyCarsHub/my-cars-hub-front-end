@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { UiNext } from '../../../services/ui-next.service';
 import { formatKpiNumber, type KpiNumberFormat } from '../../kpi-card/kpi-card';
 import {
   ChartTooltip,
@@ -194,10 +195,10 @@ interface DrawnSeries {
   host: { class: 'block min-w-0' },
   template: `
     @if (legendTop() && series().length > 1) {
-      <ul data-legend-top class="mb-3 flex flex-wrap justify-end gap-x-4 gap-y-1.5 text-xs text-fg-muted" aria-label="Legenda">
+      <ul data-legend-top class="mb-3 flex flex-wrap justify-end gap-x-4 gap-y-1.5 text-xs text-fg-muted next:mb-8 next:justify-start next:gap-x-5 next:text-sm next:text-fg-body" aria-label="Legenda">
         @for (s of legendSeries(); track s.key) {
-          <li class="inline-flex items-center gap-1.5">
-            <span class="size-3 rounded-[3px] shrink-0" aria-hidden="true" [style.background-color]="s.color"></span>
+          <li class="inline-flex items-center gap-1.5 next:gap-2">
+            <span class="size-3 rounded-[3px] shrink-0 next:rounded-full" aria-hidden="true" [style.background-color]="s.color"></span>
             {{ s.label }}
           </li>
         }
@@ -208,6 +209,7 @@ interface DrawnSeries {
       <div
         data-y-axis
         class="flex flex-col justify-between text-right text-[10px] sm:text-[11px] text-fg-muted tabular-nums min-w-9 pb-5"
+        [class]="'next:-my-2 next:text-left next:text-sm/4 next:pb-6'"
         aria-hidden="true"
       >
         @for (tick of yTicks(); track $index) {
@@ -215,7 +217,7 @@ interface DrawnSeries {
         }
       </div>
       }
-      <div class="flex-1 min-w-0 flex flex-col">
+      <div class="flex-1 min-w-0 flex flex-col" [class]="'next:[&>[data-x-axis]]:h-6 next:[&>[data-x-axis]]:pt-2 next:[&>[data-x-axis]]:text-sm/4'">
         @if (empty()) {
           <div
             data-empty
@@ -262,6 +264,12 @@ interface DrawnSeries {
               }
             }
           </defs>
+          @if (next()) {
+            @for (tick of yTicks(); track $index; let i = $index) {
+              <path data-grid class="stroke-surface-strong/60" vector-effect="non-scaling-stroke" stroke-width="1"
+                [attr.d]="'M0 ' + (i * 100) / (yTicks().length - 1) + 'H100'" />
+            }
+          }
           @for (s of drawn(); track s.key) {
             @if (!s.reference && area()) {
               <path data-area [attr.d]="s.area" [attr.fill]="'url(#' + gradientId(s.key) + ')'" stroke="none" />
@@ -274,8 +282,8 @@ interface DrawnSeries {
               stroke-linejoin="round"
               vector-effect="non-scaling-stroke"
               [style.stroke]="s.color"
-              [attr.stroke-width]="s.reference ? 1.25 : 2.5"
-              [attr.stroke-dasharray]="s.reference ? '4 4' : null"
+              [attr.stroke-width]="next() ? (s.reference ? 2.5 : 4.5) : s.reference ? 1.25 : 2.5"
+              [attr.stroke-dasharray]="s.reference ? (next() ? '3 7' : '4 4') : null"
             />
           }
         </svg>
@@ -284,9 +292,10 @@ interface DrawnSeries {
             @if (!s.reference && s.end; as end) {
               <span
                 data-end-dot
-                class="fade-in absolute h-2.5 w-2.5 rounded-full border-2 border-white dark:border-surface -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+                class="fade-in absolute h-2.5 w-2.5 rounded-full border-2 border-white dark:border-surface -translate-x-1/2 -translate-y-1/2 pointer-events-none next:size-5.5 next:border-5 next:bg-white!"
                 aria-hidden="true"
                 style="animation-delay: 800ms"
+                [style.border-color]="next() ? s.color : null"
                 [style.left.%]="end.x"
                 [style.top.%]="end.y"
                 [style.background-color]="s.color"
@@ -386,6 +395,7 @@ interface DrawnSeries {
   `,
 })
 export class GrowthChart {
+  protected readonly next = inject(UiNext).on;
   readonly series = input.required<readonly GrowthSeries[]>();
   /** X label per point (all series share them). */
   readonly labels = input.required<readonly string[]>();
@@ -400,6 +410,8 @@ export class GrowthChart {
   readonly maxXTicks = input(6);
   /** Pin the axis top (same unit as the values); null keeps the "real max or floor" rule. */
   readonly axisTop = input<number | null>(null);
+  /** Text of a y mark, when the format's own axis text is not the one drawn (`16 mil`). */
+  readonly axisText = input<((v: number) => string) | null>(null);
   /** Dot on the last value of each non-reference series. */
   readonly endDot = input(false);
   /** Explicit x marks (by index in `labels`), spread over the FULL label axis; overrides `maxXTicks`. */
@@ -599,7 +611,8 @@ export class GrowthChart {
   protected readonly yTicks = computed(() => {
     const top = this.top();
     const n = Math.max(1, this.yDivisions());
-    return Array.from({ length: n + 1 }, (_, i) => formatKpiNumber(this.valueFormat(), (top * (n - i)) / n));
+    const text = this.axisText() ?? ((v: number) => formatKpiNumber(this.valueFormat(), v));
+    return Array.from({ length: n + 1 }, (_, i) => text((top * (n - i)) / n));
   });
 
   protected readonly xTicks = computed(() => {

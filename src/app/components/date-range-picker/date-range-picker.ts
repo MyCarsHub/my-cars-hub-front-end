@@ -4,6 +4,7 @@ import {
     OnInit,
     computed,
     effect,
+    inject,
     input,
     output,
     signal,
@@ -12,6 +13,7 @@ import {
     FilterChipGroup,
     FilterChipOption,
 } from '../filter-chip-group/filter-chip-group';
+import { UiNext } from '../../services/ui-next.service';
 import { todayInBusinessTz } from '../../utils/business-clock';
 
 export interface DateRange {
@@ -147,7 +149,7 @@ export function rangeForPreset(preset: DateRangePresetKey, end: DateRangePeriodE
             <app-filter-chip-group
                 [options]="presets()"
                 [value]="selected()"
-                [scrollable]="!wrapChips()"
+                [scrollable]="next() || !wrapChips()"
                 ariaLabel="Período"
                 (selectionChange)="selectPreset($event)"
             />
@@ -182,7 +184,7 @@ export function rangeForPreset(preset: DateRangePresetKey, end: DateRangePeriodE
                 }
             }
             @if (showRange() && rangeText(); as text) {
-                <p class="text-xs text-fg-subtle tabular-nums" aria-live="polite" data-range-text>
+                <p class="text-xs text-fg-subtle tabular-nums next:-mt-1 next:px-1 next:text-sm/5 next:text-fg-muted" aria-live="polite" data-range-text>
                     {{ text }}
                 </p>
             }
@@ -202,6 +204,8 @@ export function rangeForPreset(preset: DateRangePresetKey, end: DateRangePeriodE
     `,
 })
 export class DateRangePicker implements OnInit {
+    /** New look: the chips are always one row that slides sideways. */
+    protected readonly next = inject(UiNext).on;
     readonly rangeChange = output<DateRange>();
 
     /**
