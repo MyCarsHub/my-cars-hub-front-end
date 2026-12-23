@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { DockCreate } from '../../core/dock/dock.store';
@@ -19,10 +19,12 @@ import { Icon } from '../../core/icon/icon';
   hostDirectives: [DockCreate],
   host: { class: 'block shrink-0' },
   template: `
-    <a appButton [routerLink]="link()"><app-icon name="plus" /> {{ label() }}</a>
+    <a appButton [routerLink]="link()" [attr.aria-label]="label()"><app-icon name="plus" /> {{ short() }}</a>
   `,
 })
 export class ListCreate {
   readonly link = input.required<string>();
   readonly label = input.required<string>();
+  /** Only "Novo" is drawn: the page title already says of what. The full label is the spoken name. */
+  protected readonly short = computed(() => this.label().split(' ', 1)[0]);
 }
