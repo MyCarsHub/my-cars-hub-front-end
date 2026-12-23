@@ -1,9 +1,25 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  booleanAttribute,
+  computed,
+  input,
+  output,
+} from '@angular/core';
+
+/** Um período da lista que o título abre, com `options`. */
+export interface PeriodOption {
+  readonly value: string;
+  readonly label: string;
+}
 
 /**
  * O período com setas (anterior / seguinte), estilo iOS: o título novo desliza do lado de
  * onde veio (só transform/opacity; com movimento reduzido, troca sem movimento). Fora do
  * período atual aparece "Voltar para hoje".
+ *
+ * `pill` (visual novo): uma linha só, em pílula. Com `options` o título é o próprio seletor do
+ * aparelho, para pular direto a um período (o atual é o primeiro).
  */
 @Component({
   selector: 'app-period-stepper',
@@ -18,22 +34,37 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
     @media (prefers-reduced-motion: reduce) { .period-swap { animation: none; } }
   `,
   template: `
-    <div class="flex items-center gap-1 rounded-2xl bg-surface p-1" data-period-stepper>
+    <div class="flex items-center bg-surface" [class]="pill() ? 'rounded-full' : 'gap-1 rounded-2xl p-1'" data-period-stepper>
       <button
         type="button"
         data-period-prev
         (click)="prev.emit()"
         [disabled]="!canPrev()"
         aria-label="Período anterior"
-        class="press size-11 shrink-0 grid place-items-center rounded-xl text-fg-soft hover:bg-surface-muted
+        class="press shrink-0 grid place-items-center text-fg-soft hover:bg-surface-muted
                disabled:opacity-35 disabled:hover:bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+        [class]="arrow()"
       >
         <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
       </button>
       <div class="flex-1 min-w-0 text-center overflow-hidden" aria-live="polite">
         @for (k of [swapKey()]; track k) {
           <div class="period-swap" [style.--dir]="direction()">
-            @if (titleAction(); as action) {
+            @if (options(); as list) {
+              <select
+                #jump
+                data-period-title
+                aria-label="Período"
+                (change)="picked.emit(jump.value)"
+                class="block w-full min-h-12 appearance-none bg-transparent text-base font-semibold text-fg text-center
+                       [text-align-last:center] text-ellipsis tabular-nums cursor-pointer rounded-full
+                       focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400"
+              >
+                @for (o of list; track o.value) {
+                  <option [value]="o.value" [selected]="o.value === swapKey()">{{ o.label }}</option>
+                }
+              </select>
+            } @else if (titleAction(); as action) {
               <button
                 type="button"
                 data-period-edit
@@ -49,7 +80,9 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
             } @else {
               <p class="text-[15px] font-semibold text-fg truncate tabular-nums" data-period-title>{{ title() }}</p>
             }
-            @if (isCurrent()) {
+            @if (pill()) {
+              <!-- Uma linha só: o título já diz o período. -->
+            } @else if (isCurrent()) {
               <p class="text-xs text-fg-subtle">{{ currentLabel() }}</p>
             } @else if (canGoCurrent()) {
               <button
@@ -69,8 +102,9 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
         (click)="next.emit()"
         [disabled]="!canNext()"
         aria-label="Próximo período"
-        class="press size-11 shrink-0 grid place-items-center rounded-xl text-fg-soft hover:bg-surface-muted
+        class="press shrink-0 grid place-items-center text-fg-soft hover:bg-surface-muted
                disabled:opacity-35 disabled:hover:bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+        [class]="arrow()"
       >
         <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
       </button>
@@ -94,4 +128,12 @@ export class PeriodStepper {
   /** O que o título faz ("mudar datas"): com ele o título vira botão, com a seta para baixo. */
   readonly titleAction = input<string | null>(null);
   readonly titlePressed = output<void>();
+  readonly pill = input(false, { transform: booleanAttribute });
+  /** Os períodos que o título oferece; o mostrado (`swapKey`) precisa estar entre eles. */
+  readonly options = input<readonly PeriodOption[] | null>(null);
+  readonly picked = output<string>();
+
+  protected readonly arrow = computed(() =>
+    this.pill() ? 'h-12 w-11 rounded-full' : 'size-11 rounded-xl',
+  );
 }

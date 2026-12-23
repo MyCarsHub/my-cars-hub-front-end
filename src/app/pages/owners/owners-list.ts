@@ -12,6 +12,7 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
 import { OwnersService } from '../../services/owners.service';
+import { UiNext } from '../../services/ui-next.service';
 import { Owner, OwnerPayoutSummary } from '../../types/owner.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { monthTitle, shiftMonth } from '../../utils/expenses-view';
@@ -24,6 +25,7 @@ import {
   monthWord,
 } from '../../utils/owners-view';
 import { OwnerCard } from './owner-card';
+import { OwnersOverview } from './owners-overview';
 import { OwnersKpis } from './owners-kpis';
 import { OwnersTable } from './owners-table';
 
@@ -38,6 +40,7 @@ function payoutRank(r: OwnerRow): number {
 /**
  * Proprietários, página única (canvas de 14/12): mês no topo, os quatro números do mês e o
  * cartão Lista com busca e Situação, no molde de Membros. Tocar num número filtra a lista.
+ * No visual novo a página é outra (`OwnersOverview`), que carrega o que é dela.
  * A antiga aba Repasses (`?aba=repasses`) cai aqui mesmo: a página já mostra o mês de todos.
  */
 @Component({
@@ -49,6 +52,7 @@ function payoutRank(r: OwnerRow): number {
     PageCard,
     ConfirmDialog,
     AlertBanner,
+    OwnersOverview,
     OwnersKpis,
     OwnerCard,
     OwnersTable,
@@ -63,6 +67,7 @@ export class OwnersList implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  protected readonly ui = inject(UiNext);
   protected readonly isMobile = inject(LayoutStore).isMobile;
 
   private readonly today = todayInBusinessTz();
@@ -123,6 +128,7 @@ export class OwnersList implements OnInit {
   });
 
   ngOnInit(): void {
+    if (this.ui.on()) return;
     this.dropOldTab();
     this.load();
   }

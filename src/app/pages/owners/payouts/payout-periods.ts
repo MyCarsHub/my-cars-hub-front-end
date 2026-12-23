@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
@@ -14,6 +14,7 @@ import { PeriodStepper } from '../../../components/owner-payouts/period-stepper'
 import { ApiErrorService } from '../../../services/api-error.service';
 import { OwnerPayoutPeriodsService } from '../../../services/owner-payout-periods.service';
 import { OwnersService } from '../../../services/owners.service';
+import { UiNext } from '../../../services/ui-next.service';
 import { formatBRL } from '../../../types/dashboard.types';
 import { Owner, PayoutFrequency } from '../../../types/owner.types';
 import {
@@ -39,6 +40,7 @@ import { PayoutPeriodRowItem } from './payout-period-row';
  * aba por frequência em uso, o período com setas, o total a repassar pintado de verde e a
  * lista: quem falta repassar primeiro, com "Marcar como repassado" ali mesmo.
  * `?freq=WEEKLY&periodo=2026-12-07` guarda a vista (voltar do extrato cai no mesmo lugar).
+ * No visual novo a página não existe: Proprietários é a única lista, e o endereço cai nela.
  */
 @Component({
   selector: 'app-payout-periods',
@@ -63,6 +65,8 @@ export class PayoutPeriods implements OnInit {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+
+  protected readonly uiNext = inject(UiNext).on;
 
   protected readonly today = todayInBusinessTz();
   protected readonly owners = signal<Owner[]>([]);
@@ -107,7 +111,28 @@ export class PayoutPeriods implements OnInit {
     ];
   });
 
+  constructor() {
+    effect(() => {
+      if (this.uiNext()) this.goToOwners();
+    });
+  }
+
+  /** O mesmo período e ritmo na lista única; sem período pedido, o que falta repassar. */
+  private goToOwners(): void {
+    const params = this.route.snapshot.queryParamMap;
+    const periodo = params.get('periodo');
+    void this.router.navigate(['/proprietarios'], {
+      queryParams: {
+        ritmo: params.get('freq'),
+        periodo,
+        status: periodo ? null : 'PENDING',
+      },
+      replaceUrl: true,
+    });
+  }
+
   ngOnInit(): void {
+    if (this.uiNext()) return;
     this.ownersService.list().subscribe({
       next: (owners) => {
         this.owners.set(owners);

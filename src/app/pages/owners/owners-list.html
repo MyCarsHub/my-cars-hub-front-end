@@ -1,3 +1,6 @@
+@if (ui.on()) {
+<app-owners-overview />
+} @else {
 <app-default-page-layout
   title="Proprietários"
   description="Donos dos carros que você administra e quanto repassar a cada um."
@@ -164,3 +167,4 @@
   (confirmed)="confirmDelete()"
   (cancelled)="cancelDelete()"
 />
+}

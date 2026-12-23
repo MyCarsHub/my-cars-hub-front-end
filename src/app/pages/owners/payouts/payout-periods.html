@@ -1,3 +1,4 @@
+@if (!uiNext()) {
 <app-default-page-layout title="Repasses" description="Quanto repassar a cada proprietário, no ritmo combinado com cada um.">
   <app-back-link pageBack placement="top" link="/proprietarios" label="Proprietários" />
 
@@ -108,5 +109,6 @@
     }
   </div>
 </app-default-page-layout>
+}
 
 <app-payout-mark-flow (changed)="load(true)" />
