@@ -10,7 +10,7 @@ import { THEME_STORAGE_KEY } from '../../../services/theme.service';
 import { PENDING_INVITE_TOKEN_KEY } from '../../invites/invite-session';
 import { LP_CTA_KEY, LP_VARIANT_KEY } from '../../landing/ab/lp-variant';
 import { ONBOARDING_DRAFT_PREFIX } from '../../onboarding/components/step-account-draft';
-import { CREATE_DRAFT_PREFIX } from '../../rentals/rental-create/rental-create';
+import { CREATE_DRAFT_PREFIX } from '../../rentals/rental-create/create-draft';
 import { PrivacyPolicyComponent } from './privacy-policy.component';
 import { ADD_COMPANY_RETURN_KEY } from '../../../services/add-company-return-note';
 import { ACQUISITION_KEY } from '../../../services/acquisition-source.service';

@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   OnInit,
@@ -110,6 +111,7 @@ import {
   newPeriodPart,
   resplit,
 } from './create-form';
+import { CreateDraftStore, restoreParts } from './create-draft';
 import { followVehicleOdometer, queryChoices, soleChoices } from './create-prefill';
 import {
   CreatePlanInput,
@@ -143,22 +145,6 @@ import {
 import { OnboardingNextStep } from '../../../components/onboarding-path/onboarding-next-step';
 import { RcBeforeStart } from './cards/before-start';
 import { FIRST_RENTAL_FOLDED, FIRST_RENTAL_PARAM, RcFirstPath, RcMissingBar, RcMoreOptions } from './cards/first-rental';
-
-interface CreateDraft {
-  v: 1;
-  form: Record<string, unknown>;
-  parts: Array<{ amount: string; due: string }>;
-  periodParts?: Array<{ amount: string; offset: number }>;
-  /** O usuário já mexeu no valor de uma parte: ela não se redivide mais sozinha. */
-  caucaoPartsEdited?: boolean;
-  periodPartsEdited?: boolean;
-  selected: number[];
-  selectedFreq: RentalBillingFrequency;
-}
-
-
-/** Chave nova (não lê o rascunho do passo a passo nem o do formulário de hoje). */
-export const CREATE_DRAFT_PREFIX = 'rentalCreateDraft';
 
 /** Erros que aparecem sem esperar o campo ser visitado: as linhas de soma e a escolha de semanas. */
 const ALWAYS_SHOWN = new Set(['caucaoPartsSum', 'periodPartsSum', 'splitSel']);
@@ -214,6 +200,8 @@ export class RentalCreate implements OnInit {
   private readonly contactGate = inject(CompanyContactGate);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly draft = new CreateDraftStore(this.session);
 
   protected readonly cardNames = CREATE_CARDS;
   /** 1st rental of the onboarding path (`?ativacao=1`, prancha OnbAluguelCurto): Contrato, Como cobrar and Observações fold into "Mais opções". */
@@ -682,7 +670,7 @@ export class RentalCreate implements OnInit {
     }
     const [driverId, vehicleId, start, mode] = key.split('|');
     const contractMode = mode === 'AUTO' ? 'AUTO' : 'MANUAL';
-    this.rentalService.readiness({ driverId, vehicleId, start, contractMode }).subscribe({
+    this.rentalService.readiness({ driverId, vehicleId, start, contractMode }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         if (seq === this.readinessSeq) this.readiness.set({ key, missing: uniqueMissing(readMissing(res?.missing)) });
       },
@@ -843,7 +831,7 @@ export class RentalCreate implements OnInit {
     this.loadAll();
     // Padrões do passo a passo: com a cobrança por Pix ligada, "Cobranças automáticas"; com
     // modelo de contrato, "gerar pelo modelo". O rascunho vence os dois.
-    this.asaasService.load().subscribe({
+    this.asaasService.load().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () =>
         this.whenIdle(() => {
           const automatic = this.form.controls.automaticCharge;
@@ -853,7 +841,7 @@ export class RentalCreate implements OnInit {
         }),
       error: (err: HttpErrorResponse) => this.apiErrors.claim(err),
     });
-    this.contractTemplateService.get().subscribe({
+    this.contractTemplateService.get().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () =>
         this.whenIdle(() => {
           this.hasContractTemplate.set(true);
@@ -917,7 +905,7 @@ export class RentalCreate implements OnInit {
       this.apiErrors.claim(err);
       this.pickersFailed.set(true);
     };
-    this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).subscribe({
+    this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         if (id !== this.allRequest) return;
         this.vehicles.set(res.content ?? []);
@@ -925,7 +913,7 @@ export class RentalCreate implements OnInit {
       },
       error: fail,
     });
-    this.driverService.list({ size: 500, sort: 'name_asc' }).subscribe({
+    this.driverService.list({ size: 500, sort: 'name_asc' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         if (id !== this.allRequest) return;
         // Suspensos ficam na lista, apagados com o motivo (trava, 08/12).
@@ -957,7 +945,7 @@ export class RentalCreate implements OnInit {
       this.apiErrors.claim(err);
       this.pickersFailed.set(true);
     };
-    this.vehiclesService.list({ ...free, sort: 'plate_asc' }).subscribe({
+    this.vehiclesService.list({ ...free, sort: 'plate_asc' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         if (id !== this.freeRequest) return;
         const ids = new Set((res.content ?? []).map((c) => c.id));
@@ -971,7 +959,7 @@ export class RentalCreate implements OnInit {
       },
       error: fail,
     });
-    this.driverService.list({ ...free, sort: 'name_asc' }).subscribe({
+    this.driverService.list({ ...free, sort: 'name_asc' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         if (id !== this.freeRequest) return;
         const ids = new Set((res.content ?? []).filter((d) => d.status !== 'SUSPENDED').map((d) => d.id));
@@ -1323,6 +1311,7 @@ export class RentalCreate implements OnInit {
           }
           return of(null);
         }),
+        takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((preview) => {
         if (seq !== this.checkSeq) return;
@@ -1383,7 +1372,7 @@ export class RentalCreate implements OnInit {
     if (this.saving() || !this.previewedBody() || this.bodyKey() !== this.previewedKey()) return;
     this.contactRetried = false;
     this.saving.set(true);
-    this.contactGate.ensureComplete().subscribe((ok) => {
+    this.contactGate.ensureComplete().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((ok) => {
       if (ok) this.send();
       else this.saving.set(false);
     });
@@ -1403,6 +1392,11 @@ export class RentalCreate implements OnInit {
         this.sending = false;
         this.saving.set(false);
         this.dropDraft();
+        // A tela já saiu: o aluguel existe e o rascunho dele some, mas ninguém é levado a lugar nenhum.
+        if (this.destroyRef.destroyed) {
+          if (this.draft.sameSession()) this.notifications.success('Aluguel criado.');
+          return;
+        }
         this.confirmOpen.set(false);
         this.created.set({ id: r.id, sync: r.chargeSync ?? null });
         // Como antes (dono, 22/11): o aviso "Aluguel criado." e direto para o detalhe do aluguel,
@@ -1412,7 +1406,7 @@ export class RentalCreate implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         this.sending = false;
-        this.fail(err);
+        if (!this.destroyRef.destroyed) this.fail(err);
       },
     });
   }
@@ -1436,7 +1430,7 @@ export class RentalCreate implements OnInit {
         return;
       }
       this.contactRetried = true;
-      this.contactGate.promptAfterServerRefusal().subscribe((ok) => {
+      this.contactGate.promptAfterServerRefusal().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((ok) => {
         if (ok) {
           this.send();
         } else {
@@ -1543,15 +1537,9 @@ export class RentalCreate implements OnInit {
   /** Só grava depois de restaurar: senão o formulário vazio apagaria o rascunho. */
   private draftReady = false;
 
-  private draftKey(): string | null {
-    const userId = this.session.getItem('id');
-    const companyId = this.session.getItem('selectedCompanyId');
-    return userId && companyId ? `${CREATE_DRAFT_PREFIX}:${userId}:${companyId}` : null;
-  }
-
   private readonly draftAutosave = effect(() => {
-    const data: CreateDraft = {
-      v: 1,
+    const data = {
+      v: 1 as const,
       form: this.v(),
       parts: this.partsValue(),
       periodParts: this.periodPartsValue(),
@@ -1564,44 +1552,31 @@ export class RentalCreate implements OnInit {
     // página do carro) sozinhos não são rascunho, e a próxima visita não diria "continuamos".
     const edited = this.userEdited();
     untracked(() => {
-      const key = this.draftKey();
-      if (!key || !this.draftReady || this.draftOff || !edited) return;
-      this.session.setItem(key, JSON.stringify(data));
+      if (this.draftReady && !this.draftOff && edited) this.draft.write(data);
     });
   });
 
   private restoreDraft(): boolean {
-    const key = this.draftKey();
-    const raw = key ? this.session.getItem(key) : null;
-    if (!raw) return false;
-    try {
-      const d = JSON.parse(raw) as CreateDraft;
-      if (d?.v !== 1 || !d.form) return false;
-      this.programmatic(() => {
-        this.form.patchValue(d.form);
-        (d.parts ?? []).forEach((p) => this.caucaoParts.push(newCaucaoPart(p.amount ?? '', p.due ?? '')));
-        (d.periodParts ?? []).forEach((p) =>
-          this.periodParts.push(newPeriodPart(p.amount ?? '', Number(p.offset) || 0)),
-        );
-      });
-      // Um rascunho já é do usuário: continua sendo guardado.
-      this.userEdited.set(true);
-      this.caucaoPartsEdited.set(d.caucaoPartsEdited === true);
-      this.periodPartsEdited.set(d.periodPartsEdited === true);
-      this.selected.set(d.selected ?? []);
-      this.selectedFreq.set(d.selectedFreq ?? 'WEEKLY');
-      this.draftRestored.set(true);
-      return true;
-    } catch {
-      return false;
-    }
+    const d = this.draft.read();
+    if (!d) return false;
+    this.programmatic(() => {
+      this.form.patchValue(d.form);
+      restoreParts(d, this.caucaoParts, this.periodParts);
+    });
+    // Um rascunho já é do usuário: continua sendo guardado.
+    this.userEdited.set(true);
+    this.caucaoPartsEdited.set(d.caucaoPartsEdited === true);
+    this.periodPartsEdited.set(d.periodPartsEdited === true);
+    this.selected.set(d.selected ?? []);
+    this.selectedFreq.set(d.selectedFreq ?? 'WEEKLY');
+    this.draftRestored.set(true);
+    return true;
   }
 
   /** Apaga o rascunho (ao criar e no "Começar do zero"). */
   protected dropDraft(): void {
     this.draftOff = true;
-    const key = this.draftKey();
-    if (key) this.session.removeItem(key);
+    this.draft.drop();
   }
 
   /** "Começar do zero": apaga o rascunho e recomeça a tela. */
