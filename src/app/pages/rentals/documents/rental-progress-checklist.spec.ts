@@ -506,7 +506,7 @@ describe('RentalProgressChecklist accordion behavior', () => {
       state.set(makeSnapshot({ documents: [{ kind: 'CONTRACT' } as never] }));
       fixture.detectChanges();
       expect(open(fixture)).toEqual(['CONTRACT', 'CHECKIN']);
-      (fixture.componentInstance as unknown as { toggle: (s: unknown) => void }).toggle(
+      (fixture.componentInstance as unknown as { toggleNext: (s: unknown) => void }).toggleNext(
         getStep(fixture, 'CHECKIN'),
       );
       expect(open(fixture)).toEqual(['CONTRACT']);

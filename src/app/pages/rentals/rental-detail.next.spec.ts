@@ -167,39 +167,27 @@ describe('RentalDetail in the new look', () => {
     expect(reads()).toHaveLength(0);
   });
 
-  it('the 3 dots of the page renew, complete and cancel', async () => {
+  // A running rental is renewed or completed; only a reserved one is cancelled, as today.
+  it.each([
+    ['ACTIVE', 'Renovar aluguel', 'renewOpen'],
+    ['ACTIVE', 'Concluir aluguel', 'completeOpen'],
+    ['RESERVED', 'Cancelar aluguel', 'cancelOpen'],
+  ] as const)('the 3 dots of a rental %s: %s', async (status, label, opened) => {
     const { fixture, http, host } = await mount(true, 'OWNER', ['CHARGES_FLEX', 'RENTAL_RENEWAL']);
-    http.expectOne(`${BASE}/r-1`).flush(rental('r-1', { endDate: '2099-12-22' }));
+    http.expectOne(`${BASE}/r-1`).flush(rental('r-1', { status, endDate: '2099-12-22' }));
     await settle(fixture);
     answer(http);
     await settle(fixture);
-    const pick = async (label: string) => {
-      const trigger = host.querySelector<HTMLButtonElement>(
-        'app-detail-actions button[aria-haspopup]',
-      );
-      trigger?.click();
-      await settle(fixture);
-      const item = [
-        ...document.querySelectorAll<HTMLButtonElement>('button[dataListMenuItem]'),
-      ].find((b) => b.textContent?.trim() === label);
-      expect(item, label).toBeDefined();
-      item?.click();
-      await settle(fixture);
-    };
     const page = fixture.componentInstance as unknown as Page;
-
-    await pick('Renovar aluguel');
-    expect(page['renewOpen']()).toBe(true);
-    page['renewOpen'].set(false);
+    expect(page[opened]()).toBe(false);
+    host.querySelector<HTMLButtonElement>('app-detail-actions button[aria-haspopup]')?.click();
     await settle(fixture);
-
-    await pick('Concluir aluguel');
-    expect(page['completeOpen']()).toBe(true);
-    page['completeOpen'].set(false);
+    const items = [...document.querySelectorAll<HTMLButtonElement>('button[dataListMenuItem]')];
+    const item = items.find((b) => b.textContent?.trim() === label);
+    expect(item, label).toBeDefined();
+    item?.click();
     await settle(fixture);
-
-    await pick('Cancelar aluguel');
-    expect(page['cancelOpen']()).toBe(true);
+    expect(page[opened]()).toBe(true);
   });
 });
 
