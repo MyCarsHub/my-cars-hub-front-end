@@ -35,7 +35,6 @@ import { DocumentLike, DocumentSlot, DocumentSlotDef, DocumentsCardOps } from '.
 import { AttachmentTile } from './attachment-tile';
 import { RequiredProgress } from './required-progress';
 import { UiNext } from '../../services/ui-next.service';
-import { Button } from '../core/button/button';
 
 export type { DocumentLike, DocumentSlot, DocumentSlotDef, DocumentsCardOps } from './documents-card.types';
 
@@ -86,7 +85,6 @@ export type { DocumentLike, DocumentSlot, DocumentSlotDef, DocumentsCardOps } fr
     StatusChip,
     AttachmentTile,
     RequiredProgress,
-    Button,
   ],
   templateUrl: './documents-card.html',
 })
@@ -162,6 +160,8 @@ export class DocumentsCard implements OnInit, OnDestroy {
    * "Enviando…" aparece e que trava os outros slots.
    */
   protected readonly uploadingKind = signal<string | null>(null);
+  /** O último tipo cujo envio não foi: o quadro dele oferece tentar de novo (visual novo). */
+  protected readonly failedKind = signal<string | null>(null);
 
   private readonly picker = viewChild<ElementRef<HTMLInputElement>>('picker');
 
@@ -328,6 +328,7 @@ export class DocumentsCard implements OnInit, OnDestroy {
     // O estado "Enviando…" nasce AQUI, junto do request, e não no toque do
     // slot: o diálogo nativo pode ter sido dispensado sem escolher arquivo.
     this.uploadingKind.set(kind);
+    this.failedKind.set(null);
     // Sem compressão, salvo o slot que pede (`prepare`): comprimir uma CNH a
     // deixa ilegível. O preparo mora dentro da assinatura para o "Cancelar
     // envio" valer também enquanto ele roda.
@@ -356,6 +357,7 @@ export class DocumentsCard implements OnInit, OnDestroy {
         },
         error: (err: HttpErrorResponse) => {
           this.finishUpload();
+          this.failedKind.set(kind);
           this.error.set(this.uploadErrorMessage(err, def));
         },
       });

@@ -266,6 +266,7 @@ describe('proprietário do veículo no visual novo', () => {
     });
     const f = TestBed.createComponent(VehicleOwnerPicker);
     f.componentRef.setInput('control', control);
+    f.componentRef.setInput('documentType', new FormControl('', { nonNullable: true }));
     f.componentRef.setInput('legacyMasked', '***.111');
     f.detectChanges();
     const root = f.nativeElement as HTMLElement;

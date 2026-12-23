@@ -63,6 +63,9 @@
 
 /* Visual novo: avatar neutro, escolha em cinza com o visto verde, painel sem linha em volta. */
 :host(.next) .ss-av { background: var(--color-chip-neutral); color: var(--color-fg); }
+:host(.next) .ss-lb { font-weight: 400; }
+:host(.next) .ss-av { font-weight: 500; }
+:host(.next) .ss-av.sm { margin-left: -6px; }
 :host(.next) .ss-pn { border: 0; border-radius: var(--radius-card); padding: 12px; }
 :host(.next) .ss-sx { border-width: 1px; border-color: var(--color-edge-field); border-radius: var(--radius-field); }
 :host(.next) .ss-sx:focus-within { border-color: var(--color-primary-600); box-shadow: 0 0 0 1px var(--color-primary-600); }
@@ -71,11 +74,13 @@
 :host(.next) .ss-row.on .ss-rt b { color: var(--color-fg); }
 /* Na folha quem rola é a folha. A altura da lista não muda enquanto se busca: a folha não pula. */
 :host(.next) .ss-pn.sheet { margin: 0; padding: 0; background: transparent; animation: none; }
-.ss-pn.sheet .ss-sx { position: sticky; top: 0; z-index: 1; background: var(--color-surface); }
+.ss-pn.sheet .ss-sx { position: sticky; top: 0; z-index: 1; background: var(--color-sheet); }
 .ss-pn.sheet .ss-lst { max-height: none; min-height: 45dvh; overflow: visible; }
 
 @media (min-width: 1024px) {
   .ss-pn { position: absolute; left: 0; right: 0; top: 100%; z-index: 30; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28); }
+  /* Solto por cima do cartão: o mesmo papel dos popups, senão some no escuro. */
+  :host(.next) .ss-pn:not(.sheet) { background: var(--color-sheet); border: 1px solid var(--color-sheet-edge); }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -17,6 +17,7 @@ import { UiNext } from '../../services/ui-next.service';
 import { mediaQuerySignal } from '../../utils/viewport';
 import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
 import { Icon } from '../core/icon/icon';
+import { VehicleThumb, type VehicleThumbSource } from '../vehicles/vehicle-thumb/vehicle-thumb';
 
 let nextId = 0;
 
@@ -28,6 +29,8 @@ export interface SearchSelectOption {
   readonly subtitle?: string;
   /** Iniciais do avatar laranja. Ausente = sem avatar. */
   readonly initials?: string;
+  /** O carro desta opção: a foto (ou o desenho) no campo e na lista. Só no visual novo. */
+  readonly vehicle?: VehicleThumbSource;
   /** Ocupado: aparece apagado, com o motivo, e não pode ser escolhido. */
   readonly busy?: boolean;
   /** O motivo DESTE item ocupado (ex.: "Em aluguel até 30/11"); ausente = o `busyText` da lista. */
@@ -54,7 +57,7 @@ function fold(text: string): string {
 @Component({
   selector: 'app-search-select',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, Icon, NgTemplateOutlet],
+  imports: [BottomSheet, Icon, NgTemplateOutlet, VehicleThumb],
   templateUrl: './search-select.html',
   styleUrl: './search-select.css',
   host: {

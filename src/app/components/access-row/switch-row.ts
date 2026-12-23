@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
 
 import { Icon } from '../core/icon/icon';
+import { InfoTip } from '../info-tip/info-tip';
 import type { IconName } from '../core/icon/icon-set';
 
 let nextId = 0;
@@ -12,8 +13,8 @@ let nextId = 0;
 @Component({
   selector: 'app-switch-row',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon],
-  host: { class: 'block' },
+  imports: [Icon, InfoTip],
+  host: { class: 'relative block' },
   template: `
     <button
       type="button"
@@ -36,6 +37,9 @@ let nextId = 0;
           <span class="block text-sm text-fg-subtle" [id]="id + '-hint'">{{ hint() }}</span>
         }
       </span>
+      @if (tip()) {
+        <span class="size-11 shrink-0"></span>
+      }
       <span
         class="flex h-8 w-13 shrink-0 items-center rounded-full p-0.5 ring-1 ring-inset transition-colors
                duration-change motion-reduce:transition-none"
@@ -49,11 +53,25 @@ let nextId = 0;
         ></span>
       </span>
     </button>
+    @if (tip(); as text) {
+      <!-- Irmão do botão, no vão que ele deixa: um botão não pode ficar dentro do outro. -->
+      <app-info-tip
+        #info
+        class="absolute! top-4.5 right-18.5"
+        [label]="'Explicar ' + label()"
+        [controls]="id + '-tip'"
+      />
+      <p class="pb-2 text-sm text-brand-blue-strong" [id]="id + '-tip'" [hidden]="!info.expanded()">
+        {{ text }}
+      </p>
+    }
   `,
 })
 export class SwitchRow {
   readonly label = input.required<string>();
   readonly hint = input('');
+  /** Explicação atrás de um "i", ao lado da chave. */
+  readonly tip = input('');
   readonly icon = input<IconName | null>(null);
   readonly checked = model(false);
   readonly disabled = input(false);

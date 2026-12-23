@@ -33,20 +33,19 @@
       @if (slot.uploadable && slot.files.length < maxPerKind()) {
         <li [attr.data-kind]="slot.kind" [attr.data-state]="slot.state" data-filled="false">
           <app-attachment-tile
-            [state]="slot.uploading ? 'sending' : isMissing(slot) ? 'missing' : 'optional'"
+            [state]="slot.uploading ? 'sending' : failedKind() === slot.kind ? 'failed' : isMissing(slot) ? 'missing' : 'optional'"
             [label]="slot.label"
-            [note]="slot.uploading ? 'Enviando…' : emptyNote(slot)"
+            [note]="slot.uploading ? 'Enviando…' : failedKind() === slot.kind ? 'Não foi. Toque para tentar de novo' : emptyNote(slot)"
+            [cancelable]="true"
             [hint]="slot.hint"
             [photo]="slot.icon === 'image'"
             [ariaLabel]="slotAriaLabel(slot)"
             [disabled]="uploading()"
             (pressed)="openPicker(slot)"
+            (cancelled)="cancelUpload()"
           />
           @if (slot.uploading) {
             <p class="sr-only" role="status">{{ uploadingText() }}</p>
-            <button type="button" appButton="neutral" full class="mt-2" (click)="cancelUpload()">
-              Cancelar envio
-            </button>
           }
         </li>
       }
