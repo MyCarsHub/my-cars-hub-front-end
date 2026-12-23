@@ -44,7 +44,7 @@
         </div>
 
         @if (isComplete()) {
-          <p id="end-return-time-hint" class="-mt-2 text-[11px] text-fg-subtle">
+          <p id="end-return-time-hint" class="-mt-2 text-[11px] next:text-sm text-fg-subtle"> <!-- gate-ok: fe-loose-font-size today's size kept with the key off -->
             A hora decide a multa por atraso: a tolerância é contada em horas.
           </p>
 
@@ -224,7 +224,7 @@
                    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400
                    focus-visible:border-primary-400 transition-colors disabled:opacity-60 resize-none"
           ></textarea>
-          <p class="mt-1 text-[11px] text-fg-faint text-right tabular-nums">
+          <p class="mt-1 text-[11px] next:text-sm text-fg-faint next:text-fg-muted text-right tabular-nums"> <!-- gate-ok: fe-loose-font-size today's size kept with the key off -->
             {{ reason().length }}/500
           </p>
         </div>
@@ -259,7 +259,7 @@
                      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400
                      focus-visible:border-primary-400 transition-colors disabled:opacity-60 resize-none"
             ></textarea>
-            <p id="end-sinistro-note-hint" class="mt-1 text-[11px] text-fg-faint text-right tabular-nums">
+            <p id="end-sinistro-note-hint" class="mt-1 text-[11px] next:text-sm text-fg-faint next:text-fg-muted text-right tabular-nums"> <!-- gate-ok: fe-loose-font-size today's size kept with the key off -->
               {{ sinistroNote().length }}/{{ sinistroNoteMax }}
             </p>
           </div>
@@ -321,7 +321,7 @@
                        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400
                        focus-visible:border-primary-400 transition-colors disabled:opacity-60"
               />
-              <p class="mt-1 text-[11px] text-fg-faint">Máximo: {{ formattedRefundMax() }}</p>
+              <p class="mt-1 text-[11px] next:text-sm text-fg-faint next:text-fg-muted">Máximo: {{ formattedRefundMax() }}</p> <!-- gate-ok: fe-loose-font-size today's size kept with the key off -->
             </div>
             }
           </div>

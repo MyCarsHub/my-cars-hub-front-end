@@ -20,7 +20,7 @@ import { RentalChargeDto } from '../../../../types/rental.types';
     @if (c.status === 'FAILED' && c.failureNotice && !readOnly()) {
       @if (next()) {
         <app-alert-banner class="basis-full" variant="warning" data-testid="charge-failure-notice">
-          {{ c.failureNotice }}
+          <p>{{ c.failureNotice }}</p>
           @if (canRetry()) {
             <button
               type="button"
