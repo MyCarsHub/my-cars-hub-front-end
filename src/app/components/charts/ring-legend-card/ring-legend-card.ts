@@ -68,9 +68,9 @@ export function ringGradient(slices: readonly RingSlice[], gap: string): string 
       }
       @if (next()) {
         @if (layout() === 'ring') {
-          <app-slice-ring class="px-card pb-5 sm:px-6" [rows]="rows()" [total]="totalText()" [totalLabel]="totalLabel()" [summary]="title() + ': ' + summary()" />
+          <app-slice-ring class="px-card pb-5 sm:px-6" [rows]="rows()" [total]="totalText()" [totalLabel]="totalLabel()" [emptyText]="emptyText()" [summary]="title() + ': ' + summary()" />
         } @else {
-          <app-slice-bar class="px-card pb-5 sm:px-6" [rows]="rows()" [summary]="title() + ': ' + summary()" />
+          <app-slice-bar class="px-card pb-5 sm:px-6" [rows]="rows()" [emptyText]="emptyText()" [summary]="title() + ': ' + summary()" />
         }
       } @else {
       <!-- @container: the card decides by its OWN content width, never the viewport (three of
@@ -127,7 +127,7 @@ export function ringGradient(slices: readonly RingSlice[], gap: string): string 
               </span>
             </li>
           } @empty {
-            <li class="text-sm text-fg-subtle text-center py-4">Sem dados no período.</li>
+            <li class="text-sm text-fg-subtle text-center py-4">{{ emptyText() }}</li>
           }
         </ul>
       </div>
@@ -157,8 +157,9 @@ export class RingLegendCard {
   );
 
   protected readonly bodyClass = computed(() => (this.layout() === 'ring' ? RING_BODY : BAR_BODY));
-  /** The source failed: the centre says so with a dash instead of a made-up zero. */
+  /** The source failed: a dash in the centre and the failure in the legend, never a made-up zero. */
   readonly failed = input(false);
+  protected readonly emptyText = computed(() => (this.failed() ? 'Não foi possível carregar.' : 'Sem dados no período.'));
   protected readonly totalText = computed(() => (this.failed() ? '—' : formatKpiNumber(this.valueFormat(), this.total())));
   protected readonly gradient = computed(() => ringGradient(this.slices(), this.gapColor()));
   protected readonly rows = computed<LegendRow[]>(() => {

@@ -19,7 +19,7 @@ import type { OffenderRow } from './top-offenders-table';
                 @if (!next()) {
                     <p class="text-xs text-fg-muted">Quanto maior o selo, mais multas</p>
                 } @else if (footer(); as sum) {
-                    <p class="-mt-4 mb-1 text-sm/5 text-fg-muted" data-offender-summary>{{ sum.replace(' · ', ', ') }}</p>
+                    <p class="-mt-4 mb-1 text-sm/5 text-fg-muted" data-offender-summary>{{ sum }}</p>
                 }
                 <app-pill-tabs
                     [options]="modes"
@@ -30,7 +30,7 @@ import type { OffenderRow } from './top-offenders-table';
                 @if (loading()) {
                     <div class="h-14 rounded bg-placeholder-fill animate-pulse"></div>
                 } @else if (rows().length === 0) {
-                    <p class="text-sm text-fg-subtle py-4">Sem multas no período.</p>
+                    <p class="text-sm text-fg-subtle py-4">{{ failed() ? 'Não foi possível carregar.' : 'Sem multas no período.' }}</p>
                 } @else if (next()) {
                     <app-offender-rows [rows]="rows()" (pick)="open($event)" />
                 } @else {
@@ -61,6 +61,7 @@ import type { OffenderRow } from './top-offenders-table';
 export class OffendersCard {
     readonly top = input.required<DashboardSummaryDto['topOffenders'] | null>();
     readonly loading = input(false);
+    readonly failed = input(false);
 
     private readonly router = inject(Router);
     protected readonly next = inject(UiNext).on;
@@ -95,13 +96,21 @@ export class OffendersCard {
         }));
     });
 
-    /** Footer of the offenders card: `9 multas · R$ 2.018 no período`; null with no fines. */
+    /**
+     * Sum of the LISTED rows: the server sends only the first five and no total of the period. The
+     * new look says so (`9 multas, R$ 2.018 nos 5 veículos da lista`); today's text is kept with the
+     * key off. Null with no fines.
+     */
     protected readonly footer = computed(() => {
         const rows = this.rows();
         const n = rows.reduce((t, r) => t + r.count, 0);
         if (n === 0) return null;
         const cents = rows.reduce((t, r) => t + r.totalAmountCents, 0);
-        return `${n} ${n === 1 ? 'multa' : 'multas'} · ${formatBRLWhole(cents)} no período`;
+        const fines = `${n} ${n === 1 ? 'multa' : 'multas'}`;
+        if (!this.next()) return `${fines} · ${formatBRLWhole(cents)} no período`;
+        const who = this.mode() === 'vehicles' ? 'veículo' : 'motorista';
+        const listed = rows.length === 1 ? `no ${who}` : `nos ${rows.length} ${who}s`;
+        return `${fines}, ${formatBRLWhole(cents)} ${listed} da lista`;
     });
 
     protected open(row: OffenderRow): void {

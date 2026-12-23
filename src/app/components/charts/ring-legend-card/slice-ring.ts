@@ -83,13 +83,14 @@ export function arcsOf(rows: readonly Pick<SliceRow, 'value' | 'color'>[]): Arc[
             <span class="shrink-0 tabular-nums text-fg">{{ row.text }}</span>
           </li>
         } @empty {
-          <li class="text-sm text-fg-muted">Sem dados no período.</li>
+          <li class="text-sm text-fg-muted">{{ emptyText() }}</li>
         }
       </ul>
     </div>
   `,
 })
 export class SliceRing {
+  readonly emptyText = input('Sem dados no período.');
   readonly rows = input.required<readonly SliceRow[]>();
   readonly total = input.required<string>();
   readonly totalLabel = input('total');
@@ -122,12 +123,13 @@ export class SliceRing {
           <span class="shrink-0 tabular-nums text-fg">{{ row.text }}</span>
         </li>
       } @empty {
-        <li class="text-sm text-fg-muted">Sem dados no período.</li>
+        <li class="text-sm text-fg-muted">{{ emptyText() }}</li>
       }
     </ul>
   `,
 })
 export class SliceBar {
+  readonly emptyText = input('Sem dados no período.');
   readonly rows = input.required<readonly SliceRow[]>();
   readonly summary = input.required<string>();
 }

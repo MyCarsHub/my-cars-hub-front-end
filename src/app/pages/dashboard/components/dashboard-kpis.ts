@@ -91,8 +91,10 @@ export class DashboardKpis {
         const base = f.receivedCents + (f.saleRevenueCents ?? 0);
         if (!(base > 0)) return null;
         const pct = Math.round((f.resultCents / base) * 100);
-        if (this.next()) return { text: `Margem ${pct}%`, tone: 'neutral' };
-        return { chip: `margem ${pct}%`, text: 'recebido + vendas − despesas', tone: pct < 0 ? 'bad' : 'neutral' };
+        const formula = 'recebido + vendas − despesas';
+        if (!this.next()) return { chip: `margem ${pct}%`, text: formula, tone: pct < 0 ? 'bad' : 'neutral' };
+        // A loss stands out by the chip with its minus and by the formula, not by a colour on the number.
+        return pct < 0 ? { chip: `Margem −${-pct}%`, text: formula, tone: 'bad' } : { text: `Margem ${pct}%`, tone: 'neutral' };
     });
 
     /**

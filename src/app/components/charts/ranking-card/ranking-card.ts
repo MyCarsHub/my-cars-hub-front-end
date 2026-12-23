@@ -107,7 +107,7 @@ function heightOf(it: RankingItem, all: readonly RankingItem[]): number {
               }
             </ol>
           } @else {
-            <p class="text-sm text-fg-subtle text-center py-6">Sem dados no período.</p>
+            <p class="text-sm text-fg-subtle text-center py-6">{{ emptyText() }}</p>
           }
         } @else if (layout() === 'podium') {
           @if (rows().length) {
@@ -136,7 +136,7 @@ function heightOf(it: RankingItem, all: readonly RankingItem[]): number {
               </ol>
             </div>
           } @else {
-            <p class="text-sm text-fg-subtle text-center py-6">Sem dados no período.</p>
+            <p class="text-sm text-fg-subtle text-center py-6">{{ emptyText() }}</p>
           }
         } @else {
         <ol class="space-y-1.5 min-w-0">
@@ -172,7 +172,7 @@ function heightOf(it: RankingItem, all: readonly RankingItem[]): number {
               <span class="shrink-0 text-sm font-semibold tabular-nums">{{ row.value }}</span>
             </li>
           } @empty {
-            <li class="text-sm text-fg-subtle text-center py-6">Sem dados no período.</li>
+            <li class="text-sm text-fg-subtle text-center py-6">{{ emptyText() }}</li>
           }
         </ol>
         }
@@ -193,6 +193,9 @@ export class RankingCard {
   readonly hero = input(false);
   /** `list` (default), `bars` (vertical bars with rank) or `podium` (painted first place + small chips). */
   readonly layout = input<'list' | 'bars' | 'podium'>('list');
+  /** The source failed: with no rows, the card says so instead of "no data in the period". */
+  readonly failed = input(false);
+  protected readonly emptyText = computed(() => (this.failed() ? 'Não foi possível carregar.' : 'Sem dados no período.'));
 
   /** Bars layout: the bar being read (hover, tap, focus); its tooltip says the full value. */
   protected readonly active = signal<number | null>(null);

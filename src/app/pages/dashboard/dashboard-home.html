@@ -118,11 +118,11 @@
             <div class="next:max-sm:px-card px-4 pb-4 sm:px-6 next:pb-5 min-w-0 flex-1 flex flex-col">
                 <app-financial-calendar
                     class="block lg:flex-1 lg:min-h-0"
-                    [events]="calendarCashflow()"
+                    [events]="calendar.events()"
                     [selectedDate]="selectedDay()"
-                    [totalsPending]="next() && calendarFailed()"
+                    [totalsPending]="calendar.pending()"
                     (daySelect)="onDaySelect($event)"
-                    (monthChange)="onCalendarMonthChange($event)"
+                    (monthChange)="calendar.show($event)"
                 />
             </div>
         </app-page-card>
@@ -268,7 +268,7 @@
                 title="Top 5 veículos por receita"
                 subtitle="Por valor recebido no período"
                 [reserveTitle]="!next()"
-                layout="bars"
+                layout="bars" [failed]="numbersFailed()"
                 [items]="topVehiclesByRevenue()"
             />
             <app-ranking-card
@@ -276,12 +276,12 @@
                 title="Top 5 motoristas por receita"
                 subtitle="Por valor recebido no período"
                 [reserveTitle]="!next()"
-                layout="podium"
+                layout="podium" [failed]="numbersFailed()"
                 [items]="topDriversByRevenue()"
             />
         }
         <div class="dash-enter min-w-0" [class]="board().offenders" style="--stagger-i: 5">
-            <app-offenders-card [top]="summary()?.topOffenders ?? null" [loading]="loading() && !summary()" />
+            <app-offenders-card [top]="summary()?.topOffenders ?? null" [loading]="loading() && !summary()" [failed]="numbersFailed()" />
         </div>
     </section>
 

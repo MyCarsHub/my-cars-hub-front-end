@@ -10,7 +10,6 @@ import {
     signal,
     untracked,
 } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
@@ -24,7 +23,6 @@ import { PageCard } from '../../components/core/page-card/page-card';
 import { DashboardService } from '../../services/dashboard.service';
 import {
     CashflowEventDto,
-    DashboardSummaryDto,
     MonthlyResultDto,
     formatBRL,
     formatBRLWhole,
@@ -47,6 +45,7 @@ import { DashboardKpis } from './components/dashboard-kpis';
 import { DashboardQuickActions } from './components/dashboard-quick-actions';
 import { OffendersCard } from './components/offenders-card';
 import { injectCarPhotos } from './dashboard-car-photos';
+import { injectCalendarMonth, injectPeriodSummary } from './dashboard-loads';
 import { boardLook, moneyAxisMark, moneyAxisTop, nextCostColor, nextStatusColor, painted, shortMoney, withoutPlate } from './dashboard-look';
 import { UiNext } from '../../services/ui-next.service';
 import { DashboardAchievements } from '../../components/achievements/dashboard-achievements';
@@ -373,11 +372,13 @@ export class DashboardHome {
         'today', '7d', 'monthCurrent', '30d', 'monthPast', 'year', 'custom',
     ];
 
-    protected readonly summary = signal<DashboardSummaryDto | null>(null);
+    private readonly period = injectPeriodSummary();
+    protected readonly summary = this.period.summary;
     private readonly carPhotos = injectCarPhotos(this.summary, this.isOperator);
-    protected readonly loading = signal(false);
-    protected readonly numbersFailed = computed(() => this.next() && !this.summary() && !!this.error());
-    protected readonly error = signal<string | null>(null);
+    protected readonly loading = this.period.loading;
+    protected readonly error = this.period.error;
+    /** Nothing ever loaded: the cards say the failure, not "no data in the period". */
+    protected readonly numbersFailed = computed(() => !this.summary() && !!this.error());
 
     /** No summary yet and no failure: every board card shows a placeholder in its own slot. */
     protected readonly pending = computed(() => !this.summary() && !this.error());
@@ -456,17 +457,12 @@ export class DashboardHome {
     // ---- Cashflow (calendar) ---------------------------------------------
     // Kept separate from the filtered `summary` so the calendar always shows
     // every entry/exit for the visible month, regardless of the chart filters.
-    protected readonly calendarCashflow = signal<CashflowEventDto[]>([]);
-    /** New look: a month that failed to load shows a dash in the totals, never R$ 0. */
-    protected readonly calendarFailed = signal(false);
-
-    /** Month currently displayed by the calendar (`YYYY-MM`). */
-    private readonly calendarMonth = signal<string | null>(null);
+    protected readonly calendar = injectCalendarMonth();
 
     protected readonly selectedDayEvents = computed<CashflowEventDto[]>(() => {
         const iso = this.selectedDay();
         if (!iso) return [];
-        return this.calendarCashflow().filter((e) => e.date === iso);
+        return this.calendar.events().filter((e) => e.date === iso);
     });
 
     // ---- Distributions --------------------------------------------------
@@ -555,12 +551,12 @@ export class DashboardHome {
 
     protected onRangeChange(range: DateRange): void {
         this.currentRange.set(range);
-        this.load(range);
+        this.period.load(range);
     }
 
     protected reload(): void {
         const r = this.currentRange();
-        if (r) this.load(r);
+        if (r) this.period.load(r);
     }
 
     protected onDaySelect(iso: string): void {
@@ -569,29 +565,6 @@ export class DashboardHome {
 
     protected onDaySheetClose(): void {
         this.selectedDay.set(null);
-    }
-
-    protected onCalendarMonthChange(monthKey: string): void {
-        if (this.calendarMonth() === monthKey) return;
-        this.calendarMonth.set(monthKey);
-        this.loadCalendarMonth(monthKey);
-    }
-
-    private loadCalendarMonth(monthKey: string): void {
-        const [year, month] = monthKey.split('-').map(Number);
-        const from = `${monthKey}-01`;
-        const lastDay = new Date(year, month, 0).getDate();
-        const to = `${monthKey}-${lastDay < 10 ? '0' : ''}${lastDay}`;
-        this.service.loadOverview(from, to).subscribe({
-            next: (res) => {
-                this.calendarCashflow.set(res.finance?.cashflow ?? []);
-                this.calendarFailed.set(false);
-            },
-            error: () => {
-                this.calendarCashflow.set([]);
-                this.calendarFailed.set(true);
-            },
-        });
     }
 
     // ---- Internals ------------------------------------------------------
@@ -603,24 +576,6 @@ export class DashboardHome {
         return raw.map((r) => {
             const m = meta[r.status] ?? { label: r.status, color: '#9ca3af' };
             return painted({ label: m.label, value: r.count, color: m.color }, this.next() ? nextStatusColor(r.status) : null);
-        });
-    }
-
-    private load(range: DateRange): void {
-        this.loading.set(true);
-        this.error.set(null);
-        this.service.loadOverview(range.from, range.to).subscribe({
-            next: (res) => {
-                this.summary.set(res);
-                this.loading.set(false);
-            },
-            error: (err: HttpErrorResponse) => {
-                const message =
-                    err?.error?.message ??
-                    'Não foi possível carregar o dashboard. Tente novamente.';
-                this.error.set(message);
-                this.loading.set(false);
-            },
         });
     }
 }

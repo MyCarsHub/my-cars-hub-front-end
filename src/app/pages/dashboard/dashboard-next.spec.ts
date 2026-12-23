@@ -209,7 +209,7 @@ describe('Dashboard no visual novo', () => {
     const rows = host.querySelectorAll<HTMLButtonElement>('[data-offenders] [data-offender-chip]');
     expect(rows[1].querySelectorAll('i')).toHaveLength(3);
     expect(rows[1].querySelectorAll('i.bg-primary-500')).toHaveLength(1);
-    expect(text(host.querySelector('[data-offender-summary]'))).toBe('4 multas, R$ 1.290 no período');
+    expect(text(host.querySelector('[data-offender-summary]'))).toBe('4 multas, R$ 1.290 nos 2 veículos da lista');
     const go = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     rows[0].click();
     expect(go).toHaveBeenCalledWith('/veiculos/v1');
