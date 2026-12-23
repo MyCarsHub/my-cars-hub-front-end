@@ -1396,28 +1396,22 @@ export class VehicleForm implements OnInit {
       this.revealAndFocusFirstInvalid(this.form);
       return;
     }
-    // Vale tanto na criação quanto na edição: se o usuário abriu o bloco, ele é validado.
-    if (this.willSubmitFinancing() && this.financingForm.invalid) {
-      this.financingForm.markAllAsTouched();
-      this.bannerSource = this.financingForm;
-      this.error.set('Verifique os campos do financiamento.');
-      this.revealAndFocusFirstInvalid(this.financingForm);
-      return;
-    }
-    if (this.willSubmitInsurance() && this.insuranceForm.invalid) {
-      this.insuranceForm.markAllAsTouched();
-      this.bannerSource = this.insuranceForm;
-      this.error.set('Verifique os campos do seguro.');
-      this.revealAndFocusFirstInvalid(this.insuranceForm);
-      return;
-    }
-
-    // Fila pendente de um envio que falhou: o grupo já foi consumido, não revalida.
-    if (this.ipvaSeriesRequired() && this.ipvaSeries.invalid) {
-      this.ipvaSeries.markAllAsTouched();
-      this.bannerSource = this.ipvaSeries;
-      this.error.set('Verifique os campos do IPVA.');
-      this.revealAndFocusFirstInvalid(this.ipvaSeries);
+    // Vale tanto na criação quanto na edição: se o usuário abriu o bloco, ele é validado. A ordem é a
+    // da tela, para o aviso e o foco falarem do mesmo bloco.
+    const optional: [sent: boolean, group: FormGroup, name: string][] = [
+      [this.willSubmitFinancing(), this.financingForm, 'financiamento'],
+      [this.willSubmitInsurance(), this.insuranceForm, 'seguro'],
+    ];
+    if (this.next()) optional.reverse();
+    // Fila pendente de um envio que falhou: o grupo do IPVA já foi consumido, não revalida.
+    optional.unshift([this.ipvaSeriesRequired(), this.ipvaSeries, 'IPVA']);
+    const wrong = optional.find(([sent, group]) => sent && group.invalid);
+    if (wrong) {
+      const [, group, name] = wrong;
+      group.markAllAsTouched();
+      this.bannerSource = group;
+      this.error.set(`Verifique os campos do ${name}.`);
+      this.revealAndFocusFirstInvalid(group);
       return;
     }
 

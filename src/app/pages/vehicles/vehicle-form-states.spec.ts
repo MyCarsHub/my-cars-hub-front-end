@@ -5,7 +5,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { DockStore } from '../../components/core/dock/dock.store';
-import { lookProviders } from '../../services/ui-next.testing';
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { VehicleForm } from './vehicle-form';
 
 const VEHICLE = {
@@ -71,6 +71,30 @@ function open(next: boolean, id: string | null, query: Record<string, string> = 
       )?.tagName,
   };
 }
+
+describe.each(LOOKS)('VehicleForm: aviso e foco no mesmo problema ($look)', ({ next }) => {
+  it('seguro e financiamento incompletos: fala do primeiro da tela e o foco vai para ele', () => {
+    const form = open(next, 'v1');
+    form.answer();
+    form.blocks.toggleInsurance();
+    form.blocks.toggleFinancing();
+    form.refresh();
+    form.save();
+    expect(form.banner()).toContain(next ? 'campos do seguro' : 'campos do financiamento');
+    expect(form.focused()).toBe(next ? 'APP-INSURANCE-FORM-FIELDS' : 'APP-FINANCING-FORM-FIELDS');
+  });
+
+  it('com o IPVA incompleto também, o primeiro é ele', () => {
+    const form = open(next, 'v1');
+    form.answer();
+    form.blocks.toggleIpva();
+    form.blocks.toggleFinancing();
+    form.refresh();
+    form.save();
+    expect(form.banner()).toContain('campos do IPVA');
+    expect(form.focused()).toBe('APP-IPVA-INSTALLMENTS-FIELDS');
+  });
+});
 
 describe('VehicleForm no visual novo', () => {
   it('1º carro: sem voltar no topo nem na barra, só o "Pular por enquanto"', () => {
