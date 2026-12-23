@@ -28,6 +28,7 @@ import { NotificationBell } from '../../notification-bell/notification-bell';
 import { ImpersonationService } from '../../../services/impersonation.service';
 import { TourSpotlight } from '../../tour/tour-spotlight';
 import { TourService } from '../../tour/tour.service';
+import { ShellDock } from '../dock/shell-dock';
 import { DriverTopBar } from '../../sidebar/driver-top-bar';
 import { ThemeToggle } from '../../theme-toggle/theme-toggle';
 import { AdminSidebar } from '../../../pages/admin/shell/admin-sidebar';
@@ -59,7 +60,7 @@ const PAST_DUE_SNOOZE_MS = 24 * 60 * 60 * 1000;
 @Component({
   selector: 'app-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, Sidebar, AdminSidebar, PaywallDialog, NoticesPopup, NotificationBell, TourSpotlight, DriverTopBar, ThemeToggle, AsaasTestModeBar, NgComponentOutlet],
+  imports: [RouterOutlet, Sidebar, AdminSidebar, PaywallDialog, NoticesPopup, NotificationBell, TourSpotlight, DriverTopBar, ShellDock, ThemeToggle, AsaasTestModeBar, NgComponentOutlet],
   animations: [
     trigger('contentMargin', [
       // As MESMAS constantes da largura da sidebar: margem e coluna não podem divergir (o
@@ -146,9 +147,11 @@ const PAST_DUE_SNOOZE_MS = 24 * 60 * 60 * 1000;
           conteúdo. Sem ele, o bloco de referência é o <main>, que corta e não rola: focar esse
           campo empurra o <main> e a tela some.
         -->
-        <div #mainScroller class="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip" data-main-scroller>
+        <div #mainScroller class="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip next:pb-[var(--dock-h,0px)] next:*:block" data-main-scroller>
           <router-outlet />
         </div>
+        <!-- Visual novo, abaixo de lg: a barra de baixo. Publica \`--dock-h\`, lido na rolagem acima. -->
+        <app-shell-dock />
       </main>
     </div>
     <app-notices-popup />
@@ -332,7 +335,8 @@ export class AppShell implements OnInit, OnDestroy {
       if (url.startsWith('/onboarding') || isAdminAreaUrl(url)) return;
       if (!this.session.isOnboardingCompleted()) return;
       try {
-        this.news.maybeShow();
+        // Com o acesso bloqueado, a tela é do bloqueio.
+        if (!this.access.isBlocked()) this.news.maybeShow();
         // "N novas" no item Novidades do menu (uma busca por pessoa e papel).
         this.newsFeed.loadUnreadCount();
       } catch {

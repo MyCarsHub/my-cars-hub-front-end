@@ -1,13 +1,20 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DOCUMENT,
+  DestroyRef,
+  ElementRef,
+  afterRenderEffect,
   computed,
   inject,
   input,
   output,
+  viewChild,
 } from '@angular/core';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { BlockReason } from '../../types/billing-access.types';
+import { TOP_RANK, raiseAboveAll, stayAbove } from '../core/bottom-sheet/top-layer';
+import { ScrollLock } from '../core/overlay/scroll-lock.service';
 import { PLAN_CAPACITY } from '../../utils/plan-limits';
 import { PLAN_PRICES } from '../../pages/landing/landing-plans';
 import { PlanIntent, PlanIntentService } from '../../services/plan-intent.service';
@@ -79,6 +86,11 @@ const NON_OWNER_COPY: PaywallCopy = {
   imports: [BottomSheet, Button],
   templateUrl: './paywall-dialog.html',
   styles: `
+    /* Desfaz o que o navegador põe em todo popover; sem o atributo nada disto se aplica. */
+    [popover] {
+      width: auto; height: auto; margin: 0; border: 0; padding: 0;
+      background: none; color: inherit; overflow: visible;
+    }
     /* Atraso (mockup 07): borda acesa no tom de bloqueio, mesma receita do cartão de status. */
     .paused { isolation: isolate; overflow: visible; }
     .paused::before {
@@ -150,6 +162,22 @@ export class PaywallDialog {
   changeCard = output<void>();
   /** Atraso: "Falar com o suporte". */
   contactSupport = output<void>();
+
+  private readonly lock = inject(ScrollLock);
+  private readonly layer = viewChild<ElementRef<HTMLElement>>('layer');
+
+  constructor() {
+    // Uma folha aberta não pode esconder o bloqueio. A trava avisa a pilha de folhas que há algo por
+    // cima delas: param de responder ao Esc e ao Tab até ele fechar.
+    afterRenderEffect((onCleanup) => {
+      const layer = this.layer()?.nativeElement;
+      if (layer && raiseAboveAll(layer, TOP_RANK.paywall)) onCleanup(this.lock.hold());
+    });
+    // O que abre depois (uma novidade, outra folha) também não.
+    inject(DestroyRef).onDestroy(
+      stayAbove(inject(DOCUMENT), TOP_RANK.paywall, () => this.layer()?.nativeElement ?? null),
+    );
+  }
 
   /** Dono com fatura em aberto: o paywall vira a folha "Acesso pausado". */
   protected readonly paymentPaused = computed(() => {
