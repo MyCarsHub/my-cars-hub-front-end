@@ -246,7 +246,8 @@ describe('RentalForm — preflight (FIX-0754)', () => {
     const summary = el<HTMLElement>('[data-testid="preflight-summary"]')!;
     expect(summary.textContent).toContain('O CPF/CNPJ do motorista é inválido.');
     const link = summary.querySelector('a')!;
-    expect(link.getAttribute('href')).toBe('/motoristas/drv-1/editar');
+    // A API mascara o CPF/CNPJ: é o link que diz ao cadastro que ele pode ser corrigido.
+    expect(link.getAttribute('href')).toBe('/motoristas/drv-1/editar?abrir=documento');
     expect(submitButton().disabled).toBe(true);
   });
 

@@ -253,10 +253,12 @@ describe('DriverForm — trava no aluguel', () => {
       expect('document' in (update.mock.calls[0][1] as object)).toBe(false);
     });
 
-    it('o aluguel disse que o documento é inválido: abre vazio, exige um válido e o PUT leva a correção', () => {
+    it('o aluguel disse que o documento é inválido: abre vazio, recusa um inválido e o PUT leva a correção', () => {
       const { update, c, el } = setup(masked('CPF', '***.***.**X-12'), { abrir: 'documento', voltar: '/alugueis/novo' });
       expect(field(el).disabled).toBe(false);
       expect(field(el).value).toBe('');
+      field(el).value = '529.982.247-24';
+      field(el).dispatchEvent(new Event('input'));
       c.submit();
       expect(update).not.toHaveBeenCalled();
       field(el).value = '529.982.247-25';
@@ -265,14 +267,47 @@ describe('DriverForm — trava no aluguel', () => {
       expect((update.mock.calls[0][1] as UpdateDriverRequest).document).toEqual({ type: 'CPF', value: '52998224725' });
     });
 
+    it('o aluguel disse que o CNPJ é inválido: o PUT leva o CNPJ corrigido', () => {
+      const { update, c, el } = setup(masked('CNPJ', '**.***.***/****-82'), { abrir: 'documento', voltar: '/alugueis/novo' });
+      expect(field(el).value).toBe('');
+      field(el).value = '11222333000181';
+      field(el).dispatchEvent(new Event('input'));
+      c.submit();
+      expect((update.mock.calls[0][1] as UpdateDriverRequest).document).toEqual({ type: 'CNPJ', value: '11222333000181' });
+    });
+
+    it('aberto só pelo link e deixado vazio: salvar outro dado funciona e o PUT não leva o documento', () => {
+      const { update, c, el, fixture } = setup(masked('CPF', '***.***.**X-12'), { abrir: 'documento', voltar: '/alugueis/novo' });
+      c.form.patchValue({ name: 'João Pedro Alves Neto' });
+      c.submit();
+      fixture.detectChanges();
+      expect(el.textContent).not.toContain('Informe o CPF ou o CNPJ.');
+      expect(update).toHaveBeenCalledTimes(1);
+      const payload = update.mock.calls[0][1] as UpdateDriverRequest;
+      expect(payload.name).toBe('João Pedro Alves Neto');
+      expect('document' in payload).toBe(false);
+    });
+
     it.each([
       ['de tamanho errado', '*******12'],
-      ['vazio', ''],
-    ])('gravado %s, a máscara já diz que não vale: editável sem depender do aluguel', (_, value) => {
+      ['terminada em letras', '***.***.**X-AB'],
+    ])('máscara %s já diz que o documento não vale: abre vazio sem depender do aluguel', (_, value) => {
       const { el } = setup(masked('CPF', value));
       expect(field(el).disabled).toBe(false);
       expect(field(el).value).toBe('');
     });
+  });
+
+  it.each([{}, { abrir: 'documento' }])('sem documento gravado (null) %j: continua obrigatório e o PUT leva o digitado', (query) => {
+    const none = { ...complete, document: { type: null, value: null } } as unknown as DriverResponse;
+    const { update, c, el } = setup(none, query as Record<string, string>);
+    const input = el.querySelector<HTMLInputElement>('#motorista-doc-valor')!;
+    c.submit();
+    expect(update).not.toHaveBeenCalled();
+    input.value = '529.982.247-25';
+    input.dispatchEvent(new Event('input'));
+    c.submit();
+    expect((update.mock.calls[0][1] as UpdateDriverRequest).document).toEqual({ type: 'CPF', value: '52998224725' });
   });
 
   it('CNH vencida: "Venceu em … Com a CNH vencida, o aluguel não pode ser criado."', () => {

@@ -149,7 +149,8 @@ describe('recusas do servidor', () => {
       [
         { field: 'vehicleId', code: 'VEHICLE_BUSY', message: 'O carro já está em outro aluguel.', acceptedValue: null, severity: 'BLOCKING' },
         { field: null, code: 'ASAAS_KEY_REVOKED', message: 'O Asaas recusou a chave.', acceptedValue: null, severity: 'BLOCKING' },
-        { field: 'driver.cpf', code: 'DRIVER_CPF_MISSING', message: 'Falta o CPF do motorista.', acceptedValue: null, severity: 'BLOCKING' },
+        { field: 'driver.phone', code: 'DRIVER_PHONE_INVALID', message: 'O telefone do motorista é inválido.', acceptedValue: null, severity: 'BLOCKING' },
+        { field: 'driver.document', code: 'DRIVER_DOCUMENT_INVALID', message: 'O CPF do motorista é inválido.', acceptedValue: null, severity: 'BLOCKING' },
         { field: 'notes', code: 'X', message: 'aviso', acceptedValue: null, severity: 'WARNING' },
       ],
       'drv-1',
@@ -159,7 +160,9 @@ describe('recusas do servidor', () => {
       [0, null],
       [6, 'Abrir Configurações > Integrações'],
       [0, 'Abrir o cadastro do motorista'],
+      [0, 'Abrir o cadastro do motorista'],
     ]);
+    expect(r.reasons.slice(2).map((x) => x.link?.queryParams)).toEqual([{}, { abrir: 'documento' }]);
     expect(r.reasons[1].text).not.toMatch(/asaas/i);
   });
 });

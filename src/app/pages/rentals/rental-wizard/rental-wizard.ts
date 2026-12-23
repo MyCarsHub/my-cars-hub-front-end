@@ -56,7 +56,7 @@ import { VehicleListItem } from '../../../types/vehicle.types';
 import { DriverListItem } from '../../../types/driver.types';
 import { IntervalUnit, addDaysIso, percentTextToBps, splitEvenly } from '../charges-flex/charges-flex';
 import { PLAN_ERROR_MESSAGES, apiErrorCode, companySafe, planBlockerMessage } from '../charges-flex/flex-errors';
-import { messageWithAccepted, readPreflightError } from '../rental-preflight';
+import { PreflightLink, driverRefusalLink, messageWithAccepted, readPreflightError } from '../rental-preflight';
 import {
   CAUCAO_PARTS_MAX,
   INTEREST_MAX_PERCENT,
@@ -193,7 +193,7 @@ interface TopIssue {
   key: string;
   text: string;
   step: Step | null;
-  link: { label: string; commands: string[] } | null;
+  link: Omit<PreflightLink, 'kind'> | null;
   /** "Tentar de novo" (prévia que falhou). */
   retry?: boolean;
 }
@@ -1568,7 +1568,7 @@ export class RentalWizard implements OnInit {
       const link = INTEGRATION_CODES.has(item.code)
         ? { label: 'Abrir Configurações > Integrações', commands: ['/configuracoes/integracoes'] }
         : isDriver && item.code !== 'DRIVER_NOT_FOUND' && driverId
-          ? { label: 'Abrir o cadastro do motorista', commands: ['/motoristas', driverId, 'editar'] }
+          ? driverRefusalLink(item.code, driverId)
           : null;
       summary.push({ key: `${item.code}-${item.field}`, text, step: INTEGRATION_CODES.has(item.code) ? 4 : isDriver ? 2 : null, link });
     }

@@ -128,7 +128,7 @@
               <app-form-field
                 label="Número do documento"
                 controlId="motorista-doc-valor"
-                [required]="true"
+                [required]="documentRequired()"
                 [hint]="isEdit() && !documentFixable() ? 'Documento não pode ser alterado após a criação.' : ''"
                 [control]="form.controls.document.controls.value"
                 [messages]="documentMessages"

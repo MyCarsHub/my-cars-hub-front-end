@@ -483,6 +483,10 @@ export class DriverForm implements OnInit {
     );
   }
 
+  protected documentRequired(): boolean {
+    return this.form.controls.document.controls.value.hasValidator(Validators.required);
+  }
+
   /**
    * Required mark of a contact's relationship follows its validator: a legacy contact (saved
    * before the field existed) only gets `Validators.required` once it is edited (`contactGroup`).
@@ -739,6 +743,7 @@ export class DriverForm implements OnInit {
         if (storedDocument.fixable) {
           this.documentFixable.set(true);
           this.form.controls.document.enable({ emitEvent: false });
+          if (storedDocument.optional) this.form.controls.document.controls.value.removeValidators(Validators.required);
           this.form.controls.document.controls.value.updateValueAndValidity();
           this.form.controls.document.controls.value.markAsTouched();
         }
@@ -885,8 +890,8 @@ export class DriverForm implements OnInit {
         // Só quando o usuário mexeu nos contatos nesta edição: a lista inteira SUBSTITUI o
         // conjunto (vazia apaga todos). Intocados, ficam fora do PUT e o servidor os mantém.
         ...(this.contactsChanged ? { thirdPartyContacts: contactsPayload } : {}),
-        // Only the correction of an invalid stored document travels; a valid one stays locked.
-        ...(this.documentFixable()
+        // Only the correction of an invalid stored document travels; locked or left empty, it stays out.
+        ...(this.documentFixable() && raw.document.value.trim()
           ? { document: { type: raw.document.type, value: raw.document.value.trim() } }
           : {}),
       };
