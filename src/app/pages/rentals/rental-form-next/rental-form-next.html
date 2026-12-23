@@ -70,7 +70,7 @@
           <div class="grid gap-x-4 gap-y-5 @lg:grid-cols-2">
             @if (pairLocked()) {
               <app-icon-row icon="lock" [title]="driver()?.title ?? 'Motorista deste aluguel'" [detail]="pairReason()" data-testid="driver-locked" />
-              <app-icon-row icon="lock" [title]="vehicle()?.title ?? 'Veículo deste aluguel'" [detail]="pairReason() ?? vehicle()?.subtitle ?? null" data-testid="vehicle-locked" />
+              <app-icon-row icon="lock" [title]="vehicleText()" [detail]="pairReason()" data-testid="vehicle-locked" />
             } @else {
               <app-search-select
                 label="Motorista"
@@ -236,7 +236,7 @@
           [on]="useContractTemplateOn()"
           [hasTemplate]="hasContractTemplate()"
           [isOwner]="isOwner"
-          (onChange)="setSwitch('useContractTemplate', $event)"
+          (switched)="setSwitch('useContractTemplate', $event)"
         />
       </app-page-card>
 
@@ -249,7 +249,7 @@
           [known]="asaasStatus() !== null"
           [connected]="asaasConnected()"
           [isOwner]="isOwner"
-          (onChange)="setSwitch('automaticCharge', $event)"
+          (switched)="setSwitch('automaticCharge', $event)"
         />
       </app-page-card>
 
@@ -287,6 +287,7 @@
         [missing]="missing()"
         [wrong]="wrong()"
         [toFix]="toFix()"
+        [refused]="refused()"
         [caption]="totalCaption()"
         [periods]="barCaption()"
         [total]="totalAmountLabel()"

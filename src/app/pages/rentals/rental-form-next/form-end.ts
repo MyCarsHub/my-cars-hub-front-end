@@ -77,6 +77,8 @@ export class FormEnd {
   readonly missing = input<readonly string[]>([]);
   readonly wrong = input<readonly string[]>([]);
   readonly toFix = input<readonly string[]>([]);
+  /** O que o servidor recusa sem campo na página. */
+  readonly refused = input<readonly string[]>([]);
   /** "Total previsto, 29 semanas" / "29 semanas". */
   readonly caption = input.required<string>();
   readonly periods = input.required<string>();
@@ -92,10 +94,16 @@ export class FormEnd {
         return { label: missing.length === 1 ? 'Falta 1 campo' : `Faltam ${missing.length} campos`, text: sentence(missing) };
       }
       if (wrong.length) return { label: 'Confira para salvar', text: sentence(wrong) };
-      if (problems) return { label: 'Corrija para salvar', text: problems === 1 ? '1 problema' : `${problems} problemas` };
+      if (problems) return { label: 'Corrija para salvar', text: this.refusedText(problems) };
     }
     return { label: this.periods(), text: this.total() };
   });
+
+  private refusedText(problems: number): string {
+    const [first, ...others] = this.refused();
+    if (!first) return problems === 1 ? '1 problema' : `${problems} problemas`;
+    return others.length ? `${first} e mais ${others.length}` : first;
+  }
 
   protected readonly barLabel = computed(() => {
     if (this.readOnly()) return null;

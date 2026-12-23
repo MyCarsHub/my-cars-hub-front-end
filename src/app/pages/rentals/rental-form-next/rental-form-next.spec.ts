@@ -113,6 +113,23 @@ describe('RentalFormNext', () => {
     expect(test('rental-bar')!.textContent).toContain('Faltam 3 campos');
   });
 
+  it('o que o servidor recusa sem campo aparece pelo nome na barra e no fim', async () => {
+    const refuses = {
+      'POST /rentals/preflight': (r: TestRequest) =>
+        r.flush({
+          ok: false, issues: [], warnings: [], limits: null,
+          missing: [{ subject: 'VEHICLE', id: 'veh-1', field: 'RENAVAM', reason: 'MISSING', detail: null, usedFor: null }],
+        }),
+    };
+    await open({}, refuses);
+    // O espaço da conferência entre uma mudança e o pedido.
+    await new Promise((done) => setTimeout(done, 450));
+    await settle(refuses);
+    expect(test('rental-bar')!.textContent).toContain('Falta o RENAVAM do TST-0K20');
+    expect(test('rental-to-fix')!.textContent).toContain('Falta o RENAVAM do TST-0K20.');
+    expect(test('rental-save')!.hasAttribute('disabled')).toBe(true);
+  });
+
   it('a retirada acompanha o primeiro dia até ele escolher outro', async () => {
     await open();
     await type('rental-start', '2026-12-28');

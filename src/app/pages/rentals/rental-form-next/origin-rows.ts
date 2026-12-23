@@ -30,7 +30,7 @@ const LINK =
         label="Gerar o contrato pelo modelo"
         hint="Sai pronto com os dados do motorista e do carro. Desligado, você envia o PDF depois."
         [checked]="on()"
-        (checkedChange)="onChange.emit($event)"
+        (checkedChange)="switched.emit($event)"
       />
       @if (on() && !hasTemplate()) {
         <app-alert-banner variant="warning" data-testid="contract-no-template">
@@ -50,7 +50,7 @@ export class ContractRow {
   readonly on = input(false);
   readonly hasTemplate = input(false);
   readonly isOwner = input(false);
-  readonly onChange = output<boolean>();
+  readonly switched = output<boolean>();
 
   protected readonly link = LINK;
 }
@@ -72,7 +72,7 @@ export class ContractRow {
         hint="Pix pela sua conta Asaas. Desligado, você recebe por fora."
         [tip]="on() && connected() ? 'Ao criar, mostramos um resumo das cobranças e você confirma antes de elas irem ao Asaas.' : ''"
         [checked]="on()"
-        (checkedChange)="onChange.emit($event)"
+        (checkedChange)="switched.emit($event)"
       />
     }
     @if (on() && known() && !connected()) {
@@ -99,7 +99,7 @@ export class BillingRow {
   readonly known = input(false);
   readonly connected = input(false);
   readonly isOwner = input(false);
-  readonly onChange = output<boolean>();
+  readonly switched = output<boolean>();
 
   protected readonly link = LINK;
   protected readonly lockedDetail = computed(() =>

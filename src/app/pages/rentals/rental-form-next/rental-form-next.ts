@@ -121,6 +121,11 @@ export class RentalFormNext extends RentalForm {
   protected readonly vehicle = computed(
     () => this.vehicleOptions().find((v) => v.id === this.formValue().vehicleId) ?? null,
   );
+  /** "TST-0A10, Renault Logan": o carro travado diz também qual é. */
+  protected readonly vehicleText = computed(() => {
+    const v = this.vehicle();
+    return v ? [v.title, v.subtitle].filter(Boolean).join(', ') : 'Veículo deste aluguel';
+  });
   protected readonly subtitle = computed(() => {
     if (!this.isEdit()) return 'Escolha o motorista, o carro, as datas e o valor. O resto é opcional.';
     return [this.driver()?.title, this.vehicle()?.title].filter(Boolean).join(', ');
@@ -224,12 +229,20 @@ export class RentalFormNext extends RentalForm {
   /** O que ainda trava o salvar, pelo nome que a tela dá a cada campo: o vazio e o que está errado. */
   protected readonly missing = computed(() => this.fieldsWith(true));
   protected readonly wrong = computed(() => this.fieldsWith(false));
+  /** O que o servidor recusa e não tem campo aqui: "Falta o RENAVAM do TST-0K20". */
+  protected readonly refused = computed(() => [
+    ...this.missingLines().map(({ sentence: s }) => s.bold || s.text),
+    ...this.preflightSummary().map((entry) => entry.text),
+  ]);
   protected readonly toFix = computed(() => {
     const lines = [
       ['Falta para salvar', this.missing()],
       ['Confira para salvar', this.wrong()],
     ] as const;
-    return lines.filter(([, names]) => names.length).map(([label, names]) => `${label}: ${sentence(names)}.`);
+    return [
+      ...lines.filter(([, names]) => names.length).map(([label, names]) => `${label}: ${sentence(names)}.`),
+      ...this.refused().map((text) => `${text.replace(/\.$/, '')}.`),
+    ];
   });
 
   private fieldsWith(empty: boolean): string[] {
