@@ -1,4 +1,4 @@
-@if (done(); as d) {
+@if (!next() && done(); as d) {
   <app-default-page-layout title="Aluguel criado" [description]="d.subtitle">
     <!-- Onboarding v2 (OnbUnProxAluguel): no 1º aluguel da empresa, o caminho completo. -->
     <app-onboarding-next-step class="mb-5" saved="rental" [justSaved]="true" />
@@ -9,6 +9,9 @@
   title="Novo aluguel"
   description="Escolha o motorista, o carro, as datas e o valor. O resto é opcional."
 >
+  @if (next()) {
+    <app-back-link pageBack placement="top" link="/alugueis" label="Aluguéis" />
+  }
   <div class="rc-page">
     @if (firstRental) {
       <app-rc-first-path />
@@ -31,6 +34,9 @@
 
     <section class="rc-card" aria-labelledby="rc-c1">
       <h2 class="rc-ch" id="rc-c1" tabindex="-1">{{ cardNames[0] }}</h2>
+      @if (next()) {
+        <p class="rc-must" aria-hidden="true"><span class="pe-req">*</span> obrigatório</p>
+      }
       <app-rc-driver-vehicle
         [drivers]="driverOptions()"
         [vehicles]="vehicleOptions()"
@@ -178,7 +184,10 @@
       (cancel)="cancel()"
       (go)="goToCard($event)"
     />
-    @if (firstRental) {
+    @if (next()) {
+      <app-rc-create-bar [missing]="missing()" [periods]="periodsText()" [total]="chargesPreviewModel()?.total ?? null"
+        [busy]="checking()" (create)="create()" (back)="cancel()" (go)="goToCard($event)" />
+    } @else if (firstRental) {
       <app-rc-missing-bar [missing]="missing()" [busy]="checking()" (create)="create()" (go)="goToCard($event)" />
     }
   </div>
@@ -189,5 +198,12 @@
 }
 @if (blockReasons(); as reasons) {
   <app-rc-blocked-sheet [reasons]="reasons" (closed)="onBlockedClosed($event)" />
+}
+@if (offline(); as stage) {
+  <app-rc-offline-sheet [stage]="stage" [saved]="savedLines()" (retry)="retryOffline()" (later)="cancel()" (closed)="offline.set(null)" />
+}
+@if (doneSteps(); as d) {
+  <app-rc-created-sheet [model]="d" [photo]="pickedVehicle()?.photoUrl ?? null" photoAlt=""
+    (open)="openRental()" (again)="restart()" />
 }
 }

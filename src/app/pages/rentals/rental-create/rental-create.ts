@@ -4,9 +4,7 @@ import {
   DestroyRef,
   ElementRef,
   Injector,
-  OnInit,
-  ViewEncapsulation,
-  afterNextRender,
+  OnInit, ViewEncapsulation, afterNextRender,
   computed,
   effect,
   inject,
@@ -83,12 +81,18 @@ import {
   CardCompleteness,
   completenessFrom,
   confirmModel,
+  createdInput,
   createdModel,
   missingRows,
 } from './create-summary';
 import { CreateActions } from './end/create-actions';
 import { BlockedSheet, ConfirmSheet, SheetExit } from './end/create-sheets';
 import { CreatedView } from './end/created-view';
+import { RcCreateBar } from './end/create-bar';
+import { createdSteps, savedLines } from './end/created-steps';
+import { CreatedSheet, OfflineSheet, OfflineStage } from './end/result-sheets';
+import { BackLink } from '../../../components/core/back-link/back-link';
+import { UiNext } from '../../../services/ui-next.service';
 import { DriverListItem, DriverResponse } from '../../../types/driver.types';
 import { VehicleListItem } from '../../../types/vehicle.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
@@ -97,7 +101,7 @@ import { ptBrMoneyCents } from '../../../utils/validators/ptbr-money.validator';
 import { addDaysIso, splitEvenly } from '../charges-flex/charges-flex';
 import { caucaoDue, minChargeCents, periodCount, periodDue } from '../rental-wizard/wizard-math';
 import { RentalCreateRaw, buildCreateBody, buildPreflightBody } from '../rental-wizard/wizard-payload';
-import { FUEL_OTHER, brl, decimalOf, dShort, intOf, periodWords } from '../rental-wizard/wizard-format';
+import { FUEL_OTHER, brl, decimalOf, dShort, intOf, periodWords, plural } from '../rental-wizard/wizard-format';
 import { CardCaucao } from './cards/card-caucao';
 import { CardCharges, WeekItem } from './cards/card-charges';
 import { CardDriverVehicle, PickerWarning } from './cards/card-driver-vehicle';
@@ -152,8 +156,6 @@ const ALWAYS_SHOWN = new Set(['caucaoPartsSum', 'periodPartsSum', 'splitSel']);
 /** Onde a 2ª parte nasce, em dias depois do vencimento (por semana: terça → sexta, a prancha). */
 const SECOND_PART_OFFSET: Readonly<Record<RentalBillingFrequency, number>> = { DAILY: 1, WEEKLY: 3, MONTHLY: 15 };
 
-
-
 /**
  * Novo aluguel em uma página só, com 8 cards (plano 2026-11-20). Só para quem tem a chave
  * `CHARGES_FLEX`: `/alugueis/novo` abre `RentalNew`, que mostra esta página no lugar do passo a
@@ -161,7 +163,6 @@ const SECOND_PART_OFFSET: Readonly<Record<RentalBillingFrequency, number>> = { D
  *
  * A página é dona do formulário (o formato do passo a passo, para o corpo sair de
  * `buildCreateBody`) e de tudo o que os cards mostram. Os cards só mostram e avisam.
- * Entregas 1 e 2: cards 1 a 4; os outros são o lugar reservado.
  */
 @Component({
   selector: 'app-rental-create',
@@ -179,12 +180,12 @@ const SECOND_PART_OFFSET: Readonly<Record<RentalBillingFrequency, number>> = { D
     CreateActions,
     ConfirmSheet,
     BlockedSheet,
-    CreatedView,
+    CreatedView, CreatedSheet, OfflineSheet, RcCreateBar, BackLink,
     StepProgress,
     OnboardingNextStep, RcBeforeStart, RcFirstPath, RcMoreOptions, RcMissingBar,
   ],
   templateUrl: './rental-create.html',
-  styleUrls: ['../../../components/core/create-card/create-card.css', './rental-create.css'],
+  styleUrls: ['../../../components/core/create-card/create-card.css', './rental-create.css', './rental-create.next.css'],
   // Sem encapsulamento: os cards usam as classes `rc-*` desta folha (uma folha só, no orçamento).
   encapsulation: ViewEncapsulation.None,
 })
@@ -201,6 +202,7 @@ export class RentalCreate implements OnInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly next = inject(UiNext).on;
   private readonly draft = new CreateDraftStore(this.session);
 
   protected readonly cardNames = CREATE_CARDS;
@@ -583,6 +585,7 @@ export class RentalCreate implements OnInit {
           id: c.id,
           title: formatPlate(c.plate),
           subtitle: formatVehicleLabel(c.brand, c.model),
+          vehicle: c,
           busy: !!reason || (!!free && !free.has(c.id)),
           busyReason: reason,
         };
@@ -905,7 +908,7 @@ export class RentalCreate implements OnInit {
       this.apiErrors.claim(err);
       this.pickersFailed.set(true);
     };
-    this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.vehiclesService.list({ size: 500, sort: 'plate_asc', ...(this.next() && { includePhoto: true }) }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         if (id !== this.allRequest) return;
         this.vehicles.set(res.content ?? []);
@@ -1221,22 +1224,27 @@ export class RentalCreate implements OnInit {
     });
   });
 
-  protected readonly done = computed(() => {
+  private readonly createdInput = computed(() => {
     const c = this.created();
     const body = this.previewedBody();
-    if (!c || !body) return null;
-    return createdModel({
-      driverName: this.driverNameOf(body.driverId),
-      plate: this.plateOf(body.vehicleId),
-      startDate: body.startDate,
-      endDate: body.endDate,
-      automatic: body.automaticCharge === true,
-      preview: this.serverPreview(),
-      useContractTemplate: body.contractSource === 'AUTO',
-      sync: c.sync,
-      minimum: body.minimumTerm === true,
-    });
+    return c && body && createdInput(body, this.serverPreview(), c.sync, this.driverNameOf(body.driverId), this.plateOf(body.vehicleId));
   });
+  protected readonly done = computed(() => {
+    const i = this.createdInput();
+    return i && createdModel(i);
+  });
+  protected readonly doneSteps = computed(() => {
+    const i = this.createdInput();
+    return i && createdSteps(i);
+  });
+  protected readonly pickedVehicle = computed(() => this.vehicles().find((c) => c.id === this.v().vehicleId) ?? null);
+  protected readonly periodsText = computed(() => plural(this.periods(), this.words().lower, this.words().lowerMany));
+
+  /** Visual novo: a internet caiu ao conferir ou ao criar, e o que já está preenchido. */
+  protected readonly offline = signal<OfflineStage | null>(null);
+  protected readonly savedLines = computed(() =>
+    savedLines(this.pickedDriver()?.name ?? '', this.plateOf(this.v().vehicleId), this.periodsText(), this.chargesPreviewModel()?.total ?? '', this.caucao().net),
+  );
 
   /** O corpo mudou: a conferência em voo é descartada e a prévia na tela deixa de valer. */
   private invalidateIfChanged(key: string): void {
@@ -1307,7 +1315,10 @@ export class RentalCreate implements OnInit {
           const refusal = refusalFromError(err);
           if (seq === this.checkSeq) {
             if (refusal) this.openMissingSheet(refusal.missing, refusal.issues);
-            else this.checkFailed.set(true);
+            else {
+              this.checkFailed.set(true);
+              if (this.next() && (err as HttpErrorResponse)?.status === 0) this.offline.set('check');
+            }
           }
           return of(null);
         }),
@@ -1400,7 +1411,8 @@ export class RentalCreate implements OnInit {
         this.confirmOpen.set(false);
         this.created.set({ id: r.id, sync: r.chargeSync ?? null });
         // Como antes (dono, 22/11): o aviso "Aluguel criado." e direto para o detalhe do aluguel,
-        // com o aviso de falha do Asaas junto quando houver.
+        // com o aviso de falha do Asaas junto quando houver. No visual novo, a folha "Aluguel criado".
+        if (this.next()) return;
         this.notifications.success('Aluguel criado.');
         this.openRental();
       },
@@ -1441,6 +1453,13 @@ export class RentalCreate implements OnInit {
       return;
     }
     this.saving.set(false);
+    // Sem resposta, o aluguel pode existir: "Tentar agora" refaz a conferência antes de criar.
+    if (this.next() && err.status === 0) {
+      this.apiErrors.claim(err);
+      this.confirmOpen.set(false);
+      this.offline.set('create');
+      return;
+    }
     // Trava no aluguel: the create 409 says what is missing; same sheet, each with "Completar".
     const refusal = refusalFromError(err);
     if (refusal) {
@@ -1506,6 +1525,11 @@ export class RentalCreate implements OnInit {
       },
       { injector: this.injector },
     );
+  }
+
+  protected retryOffline(): void {
+    this.offline.set(null);
+    this.create();
   }
 
   /** "Cancelar": volta à lista e o rascunho fica (dá para continuar depois). */
