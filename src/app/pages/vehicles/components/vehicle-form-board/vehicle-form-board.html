@@ -87,7 +87,9 @@
           @if (files(); as count) {
             <p cardActions class="text-sm text-fg-muted tabular-nums">{{ count.done }} de {{ count.total }}</p>
           }
-          <ng-container [ngTemplateOutlet]="p.files" />
+          <div class="@container">
+            <ng-container [ngTemplateOutlet]="p.files" />
+          </div>
         </app-page-card>
       }
 

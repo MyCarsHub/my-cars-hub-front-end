@@ -75,9 +75,9 @@ export function todayInSaoPaulo(now: Date = new Date()): string {
         [attr.data-testid]="testId()"
         class="min-h-12 w-full sm:max-w-xs next:sm:max-w-none rounded-field border bg-surface px-3 text-base text-fg tabular-nums
                focus:outline-none focus:ring-2 focus:ring-primary-400
-               next:bg-[var(--field-fill,var(--color-surface))] next:disabled:cursor-not-allowed next:disabled:opacity-60
+               next:bg-[var(--field-fill,var(--color-surface))] next:disabled:cursor-not-allowed next:disabled:opacity-60 next:disabled:[-webkit-text-fill-color:var(--color-fg)]
                next:h-12 next:align-top next:px-4 next:pr-3.5 next:[&::-webkit-calendar-picker-indicator]:opacity-0"
-        [class]="error() ? 'border-rose-500' : 'border-edge-field'"
+        [class]="error() ? 'border-rose-500 next:border-rose-400' : 'border-edge-field'"
         [disabled]="disabled()"
         [attr.min]="min()"
         [attr.max]="max()"

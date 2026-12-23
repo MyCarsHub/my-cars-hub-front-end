@@ -138,6 +138,12 @@ describe('VehicleForm no visual novo', () => {
       expect(field.disabled).toBe(true);
   });
 
+  it('as fotos seguem a largura do cartão, não a da janela', () => {
+    const tiles = open(true).el.querySelector('[data-photo-tile]')!.closest('ul')!;
+    expect(tiles.className).toContain('next:@max-lg:grid-cols-2');
+    expect(tiles.closest('[class*="@container"]')).not.toBeNull();
+  });
+
   it('fora do 1º carro o voltar continua', () => {
     expect(open(true, null).el.querySelector('app-back-link')).not.toBeNull();
   });
