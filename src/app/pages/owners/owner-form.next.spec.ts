@@ -30,6 +30,6 @@ describe('OwnerForm no visual novo', () => {
     expect(offer?.label()).toBe('Salvar');
     offer!.run();
     fixture.detectChanges();
-    expect(el.textContent).toContain('Informe o nome completo.');
+    expect(el.textContent).toContain('Informe o nome completo ou a razão social.');
   });
 });

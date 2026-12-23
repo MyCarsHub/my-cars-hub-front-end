@@ -241,6 +241,15 @@ describe('OwnerDetail', () => {
     expect(setup().el.querySelector('[data-owner-cnpj-line]')).toBeNull();
   });
 
+  it('o cartão de acesso diz só as entradas que este proprietário tem', () => {
+    const scope = (cpfMasked: string | null) => {
+      const owner = { ...DETAIL.owner, cpfMasked, cnpjMasked: '**.***.***/****-81' };
+      return text(setup({ ...DETAIL, owner }).el.querySelector('[data-owner-access-scope]'));
+    };
+    expect(scope(null)).toContain('Ele entra com Google, e só consulta:');
+    expect(scope('***.***.**X-56')).toContain('Ele entra com Google ou com CPF e um código no e-mail, e só consulta:');
+  });
+
   it('não deixa excluir quem ainda tem carros', () => {
     const { el } = setup();
     expect(text(el)).toContain('Tire os carros deste proprietário antes de excluir.');

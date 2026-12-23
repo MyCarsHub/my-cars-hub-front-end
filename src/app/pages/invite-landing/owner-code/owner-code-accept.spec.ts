@@ -224,6 +224,18 @@ describe('OwnerCodeAccept (/convite/codigo)', () => {
     );
   });
 
+  /** Said only after the right code: the e-mail is proven, and the server is the one telling. */
+  it('an owner with no CPF on file is sent to Google, not back to the rental company', async () => {
+    await open();
+    await sendCode();
+    expect(byTestId('owner-code-google')).toBeNull();
+    await fail({ code: 'INVITE_CPF_NOT_ON_FILE', message: 'x' });
+    expect(text()).toContain('entre com a conta Google deste e-mail');
+    expect(text()).not.toContain('reenviar o convite');
+    expect(byTestId('owner-code-google')?.getAttribute('href')).toBe('/convite');
+    expect(sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY)).toBe('tok-123');
+  });
+
   it('resend is throttled with a countdown, then sends a fresh code', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     await open();

@@ -12,11 +12,14 @@
   <app-owner-invite-form
     [companyName]="companyName()"
     [inviterName]="inviterName()"
+    [email]="inviteeEmail()"
     [cpf]="cpf"
     [cpfMessages]="cpfMessages()"
     [submitting]="submitting()"
+    [redirecting]="redirecting()"
     [locked]="locked()"
     [lockMinutes]="lockMinutes"
+    (google)="continueWithGoogle()"
     (submitCpf)="submit()"
   />
 } @else {
@@ -244,6 +247,19 @@
             <img ngSrc="png/google-logo.png" width="20" height="20" alt="" />
             <span>Entrar com outra conta Google</span>
           </button>
+          @if (canUseCpf()) {
+            <button
+              type="button"
+              data-testid="owner-use-cpf"
+              (click)="view.set('form')"
+              class="mt-3 w-full min-h-12 inline-flex items-center justify-center rounded-xl border
+                     border-edge text-base font-semibold text-fg-body px-5 py-3
+                     hover:bg-surface-muted focus:outline-none focus-visible:ring-2
+                     focus-visible:ring-primary-600"
+            >
+              Confirmar com CPF
+            </button>
+          }
         } @else {
           <a
             routerLink="/login"
