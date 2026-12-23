@@ -549,7 +549,6 @@ body {
   --color-danger: var(--color-red-300);
   --color-danger-note: var(--color-red-300);
   --color-danger-edge: color-mix(in oklab, var(--color-red-500) 40%, transparent);
-  --color-danger-edge-hover: color-mix(in oklab, var(--color-red-500) 40%, transparent);
   --color-danger-soft: color-mix(in oklab, var(--color-red-500) 10%, transparent);
   --color-danger-ring: color-mix(in oklab, var(--color-red-500) 30%, transparent);
 }
