@@ -83,7 +83,7 @@ export class NotificationBell implements OnInit, OnDestroy {
       ? 'h-12 w-12 px-0! text-fg! rounded-full border-[1.5px] border-surface-strong'
       : this.variant() === 'bar'
       ? 'rounded-xl hover:bg-surface-sunken'
-      : 'rounded-lg bg-surface shadow-md border border-gray-200 dark:border-edge hover:bg-canvas',
+      : 'rounded-lg bg-surface shadow-md border border-control-edge hover:bg-canvas',
   );
 
   constructor() {
