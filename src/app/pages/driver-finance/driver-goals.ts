@@ -11,6 +11,7 @@ import {
 import { DockStore } from '../../components/core/dock/dock.store';
 import { PageTop } from '../../components/layout/page-top/page-top';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { NotificationService } from '../../services/notification.service';
 import { applyPtBrMoneyMask } from '../../utils/ptbr-money-mask';
@@ -21,6 +22,9 @@ import { DriverFinanceSource } from './driver-finance.source';
 import { DriverGoalsState, GoalProgress, LoadState } from './driver-finance.types';
 import * as ui from './driver-finance.ui';
 import { ArrowSelect } from './arrow-select';
+import { GoalsView, type GoalsViewData } from './money/goals-view';
+import { UiNext } from '../../services/ui-next.service';
+import { injectStillHere } from '../../services/still-here';
 
 /** The server's ceiling (`DriverGoalsRequestDto`): R$ 99.999,00 per day. */
 const MAX_DAILY_GOAL_CENTS = 9_999_900;
@@ -34,10 +38,19 @@ const MAX_DAILY_GOAL_CENTS = 9_999_900;
 @Component({
   selector: 'app-driver-goals',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertBanner, ArrowSelect, PageTop],
+  imports: [AlertBanner, ArrowSelect, GoalsView, PageTop],
   providers: [DriverFinanceClock],
   host: { class: 'block' },
   template: `
+    @if (next()) {
+      <app-goals-view
+        [view]="view()"
+        (daily)="onDaily($event)"
+        (days)="selectDays($event)"
+        (save)="save()"
+        (retry)="load()"
+      />
+    } @else {
     <section [class]="ui.PAGE" aria-labelledby="goals-title">
       <div [class]="ui.STACK">
         @if (dock.head()) {
@@ -156,6 +169,7 @@ const MAX_DAILY_GOAL_CENTS = 9_999_900;
         }
       </div>
     </section>
+    }
   `,
 })
 export class DriverGoalsPage {
@@ -165,6 +179,9 @@ export class DriverGoalsPage {
   private readonly today = inject(DriverFinanceClock).today;
   private readonly notify = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
+
+  private readonly since = injectStillHere();
+  protected readonly next = inject(UiNext).on;
 
   protected readonly ui = ui;
   protected readonly dayOptions = [1, 2, 3, 4, 5, 6, 7];
@@ -186,6 +203,17 @@ export class DriverGoalsPage {
     const t = goalTargets(this.dailyCents(), this.days());
     return { week: brl(t.week), month: brl(t.month) };
   });
+
+  protected readonly view = computed<GoalsViewData>(() => ({
+    state: this.state(),
+    goals: this.goals(),
+    daily: this.daily(),
+    days: this.days(),
+    dailyError: this.dailyError(),
+    saving: this.saving(),
+    saveError: this.saveError(),
+    preview: this.preview(),
+  }));
 
   /** Today / week / month: the server's progress, as is. */
   protected readonly progress = computed(() => {
@@ -232,10 +260,14 @@ export class DriverGoalsPage {
     });
   }
 
+  /** The read on its way: a newer read or a save takes its place, whatever the order of the answers. */
+  private reading?: Subscription;
+
   /** Re-reads the progress; the form follows only if the driver has not touched it. */
   private refreshProgress(): void {
-    if (this.state() !== 'ready') return;
-    this.source
+    if (this.state() !== 'ready' || this.saving()) return;
+    this.reading?.unsubscribe();
+    this.reading = this.source
       .goals()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -263,7 +295,8 @@ export class DriverGoalsPage {
   load(): void {
     this.dirty = false;
     this.state.set('loading');
-    this.source
+    this.reading?.unsubscribe();
+    this.reading = this.source
       .goals()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -293,6 +326,8 @@ export class DriverGoalsPage {
       this.dailyError.set('Meta acima de R$ 99.999,00 por dia. Confira os zeros.');
       return;
     }
+    const here = this.since();
+    this.reading?.unsubscribe();
     this.saving.set(true);
     this.saveError.set(false);
     this.source
@@ -300,14 +335,15 @@ export class DriverGoalsPage {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (state) => {
+          this.saving.set(false);
+          if (!here()) return;
           this.goals.set(state);
           this.dirty = false;
-          this.saving.set(false);
           this.notify.success('Metas salvas.');
         },
         error: () => {
           this.saving.set(false);
-          this.saveError.set(true);
+          this.saveError.set(here());
         },
       });
   }

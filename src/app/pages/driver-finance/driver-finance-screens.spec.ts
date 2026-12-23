@@ -1,5 +1,6 @@
 import { Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -27,6 +28,7 @@ describe.each(LOOKS)('driver finance screens, $look', ({ next }) => {
       imports: [component],
       providers: [
         provideRouter([]),
+        provideNoopAnimations(),
         ...lookProviders(next),
         { provide: DriverFinanceSource, useValue: source },
         { provide: DRIVER_FINANCE_TODAY, useValue: () => TODAY },
@@ -37,6 +39,9 @@ describe.each(LOOKS)('driver finance screens, $look', ({ next }) => {
     return fixture;
   }
 
+  /** The amount field, today and in the new look. */
+  const AMOUNT = next ? '[data-entry] [data-amount-box]' : '[data-field="amount"]';
+
   const doc = () => document.body;
   const q = <E extends HTMLElement>(sel: string) => doc().querySelector<E>(sel);
   const qa = (sel: string) => Array.from(doc().querySelectorAll<HTMLElement>(sel));
@@ -45,16 +50,16 @@ describe.each(LOOKS)('driver finance screens, $look', ({ next }) => {
   describe('o + da barra de baixo', () => {
     it.each<[string, Type<unknown>, string]>([
       ['Dashboard, sem rolar', DriverDashboard, 'Lançar'],
-      ['Ganhos vazio', DriverEarnings, 'Novo ganho'],
-      ['Custos vazio', DriverExpenses, 'Novo custo'],
+      ['Ganhos vazio', DriverEarnings, next ? 'Lançar' : 'Novo ganho'],
+      ['Custos vazio', DriverExpenses, next ? 'Lançar' : 'Novo custo'],
     ])('%s: a página pronta já oferece, e ele abre a folha', (_, page, label) => {
       const fixture = mount(page);
       const offer = TestBed.inject(DockStore).offer();
       expect(offer?.label()).toBe(label);
-      expect(q('[data-field="amount"]')).toBeNull();
+      expect(q(AMOUNT)).toBeNull();
       offer?.run();
       fixture.detectChanges();
-      expect(q('[data-field="amount"]')).not.toBeNull();
+      expect(q(AMOUNT)).not.toBeNull();
       fixture.destroy();
       expect(TestBed.inject(DockStore).offer()).toBeNull();
     });
@@ -68,7 +73,8 @@ describe.each(LOOKS)('driver finance screens, $look', ({ next }) => {
       expect(TestBed.inject(DockStore).offer()).toBeNull();
     });
 
-    it('com a barra na tela o botão flutuante da lista sai', () => {
+    // The new look draws no floating button of its own: `money-page.spec.ts`.
+    it.skipIf(next)('com a barra na tela o botão flutuante da lista sai', () => {
       source.items = [income({})];
       const fixture = mount(DriverEarnings);
       expect(q('[data-action="fab"]')).not.toBeNull();
@@ -78,8 +84,13 @@ describe.each(LOOKS)('driver finance screens, $look', ({ next }) => {
     });
   });
 
+  function confirmRemove(fixture: ComponentFixture<unknown>): void {
+    qa('app-confirm-dialog button').find((b) => text(b) === 'Excluir')!.click();
+    fixture.detectChanges();
+  }
+
   function typeAmount(fixture: ComponentFixture<unknown>, value: string): void {
-    const input = q<HTMLInputElement>('[data-field="amount"]')!;
+    const input = q<HTMLInputElement>(AMOUNT)!;
     input.value = value;
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
@@ -93,7 +104,7 @@ describe.each(LOOKS)('driver finance screens, $look', ({ next }) => {
   describe('Dashboard — lançar em até 3 toques', () => {
     const launch = next ? '[data-home-launch]' : '[data-action="launch"]';
 
-    it('Lançar → valor → Salvar grava um ganho de hoje', () => {
+    it('Lançar → valor → Salvar grava um ganho de hoje', async () => {
       const fixture = mount(DriverDashboard);
       const success = vi.spyOn(TestBed.inject(NotificationService), 'success');
 
@@ -109,7 +120,11 @@ describe.each(LOOKS)('driver finance screens, $look', ({ next }) => {
 
       expect(source.created).toHaveLength(1);
       expect(source.created[0]).toMatchObject({ type: 'INCOME', amount: 15050, date: TODAY, app: 'UBER' });
-      expect(q('[role="dialog"]')).toBeNull();
+      // In the new look the sheet leaves with its own motion.
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(q('[role="dialog"]')).toBeNull();
+      });
       expect(success).toHaveBeenCalledWith('Ganho de R$ 150,50 lançado.');
     });
 
@@ -117,7 +132,7 @@ describe.each(LOOKS)('driver finance screens, $look', ({ next }) => {
       const fixture = mount(DriverDashboard);
       q(launch)!.click();
       fixture.detectChanges();
-      q('[data-tab="EXPENSE"]')!.click();
+      q(next ? '[data-testid="entry-EXPENSE"]' : '[data-tab="EXPENSE"]')!.click();
       fixture.detectChanges();
       typeAmount(fixture, '80');
       q('[data-action="save"]')!.click();
@@ -132,7 +147,7 @@ describe.each(LOOKS)('driver finance screens, $look', ({ next }) => {
       q('[data-action="save"]')!.click();
       fixture.detectChanges();
       expect(source.created).toHaveLength(0);
-      expect(text(q('#ledger-amount-error'))).toBe('Informe o valor.');
+      expect(text(q(next ? '[data-entry] [role="alert"]' : '#ledger-amount-error'))).toBe('Informe o valor.');
     });
 
     it('mostra o lucro de hoje a partir do ledger', () => {
@@ -253,7 +268,7 @@ describe.each(LOOKS)('driver finance screens, $look', ({ next }) => {
         expect(day.innerHTML).not.toMatch(/emerald|text-red|amber|rose/);
         day.querySelector<HTMLButtonElement>('button[aria-label^="Editar"]')!.click();
         fixture.detectChanges();
-        expect(q('[data-field="amount"]')).not.toBeNull();
+        expect(q(AMOUNT)).not.toBeNull();
       });
 
       it.each([
@@ -271,14 +286,15 @@ describe.each(LOOKS)('driver finance screens, $look', ({ next }) => {
     });
   }
 
-  describe('Ganhos', () => {
+  // The new look of these two pages is in `money/money-page.spec.ts`.
+  describe.skipIf(next)('Ganhos', () => {
     it('editar abre o mesmo popup preenchido e salva por PUT', () => {
       source.items = [income()];
       const fixture = mount(DriverEarnings);
       qa('[data-row]')[0].click();
       fixture.detectChanges();
       expect(text(q('[role="dialog"] h2'))).toBe('Editar ganho');
-      expect(q<HTMLInputElement>('[data-field="amount"]')!.value).toBe('186,40');
+      expect(q<HTMLInputElement>(AMOUNT)!.value).toBe('186,40');
       typeAmount(fixture, '200');
       q('[data-action="save"]')!.click();
       fixture.detectChanges();
@@ -296,6 +312,8 @@ describe.each(LOOKS)('driver finance screens, $look', ({ next }) => {
       expect(text(q('[data-action="remove"]'))).toBe('Excluir ganho');
       q('[data-action="remove"]')!.click();
       fixture.detectChanges();
+      expect(source.removed).toHaveLength(0);
+      confirmRemove(fixture);
       expect(source.removed).toHaveLength(1);
       expect(qa('[data-row]')).toHaveLength(1);
     });
@@ -337,7 +355,7 @@ describe.each(LOOKS)('driver finance screens, $look', ({ next }) => {
     });
   });
 
-  describe('Custos', () => {
+  describe.skipIf(next)('Custos', () => {
     it('editar e excluir pelo mesmo popup', () => {
       source.items = [expense(), expense({ id: 'c2', category: 'TOLL_PARKING', amount: 1890 })];
       const fixture = mount(DriverExpenses);
@@ -347,6 +365,8 @@ describe.each(LOOKS)('driver finance screens, $look', ({ next }) => {
       expect(text(q('#ledger-odometer-hint'))).toBe('Último registro: 48.320 km.');
       q('[data-action="remove"]')!.click();
       fixture.detectChanges();
+      expect(source.removed).toHaveLength(0);
+      confirmRemove(fixture);
       expect(source.removed).toHaveLength(1);
       expect(qa('[data-row]')).toHaveLength(1);
     });
@@ -390,7 +410,7 @@ describe.each(LOOKS)('driver finance screens, $look', ({ next }) => {
       const input = q<HTMLInputElement>('[data-field="daily"]')!;
       input.value = '250';
       input.dispatchEvent(new Event('input'));
-      q('[data-days="5"]')!.click();
+      q(next ? '[data-testid="days-5"]' : '[data-days="5"]')!.click();
       fixture.detectChanges();
       expect(text(q('[data-week-goal]'))).toBe('R$ 1.250,00');
       expect(text(q('[data-month-goal]'))).toBe('R$ 5.000,00');

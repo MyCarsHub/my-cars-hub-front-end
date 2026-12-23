@@ -10,7 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { of, switchMap } from 'rxjs';
+import { Subscription, of, switchMap } from 'rxjs';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import {
   LIST_PERIODS,
@@ -31,6 +31,8 @@ import { DriverFinanceSource } from './driver-finance.source';
 import { LedgerItem, LoadState } from './driver-finance.types';
 import * as ui from './driver-finance.ui';
 import { LedgerEntrySheet } from './ledger-entry-sheet';
+import { MoneyPage } from './money/money-page';
+import { UiNext } from '../../services/ui-next.service';
 import { ArrowSelect } from './arrow-select';
 import { PageTop } from '../../components/layout/page-top/page-top';
 import { DockStore, offerDockAction } from '../../components/core/dock/dock.store';
@@ -45,10 +47,13 @@ import { DockStore, offerDockAction } from '../../components/core/dock/dock.stor
 @Component({
   selector: 'app-driver-earnings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertBanner, ArrowSelect, LedgerEntrySheet, PageTop],
+  imports: [AlertBanner, ArrowSelect, LedgerEntrySheet, PageTop, MoneyPage],
   providers: [DriverFinanceClock],
   host: { class: 'block' },
   template: `
+    @if (next()) {
+      <app-money-page type="INCOME" />
+    } @else {
     <section [class]="ui.PAGE" aria-labelledby="earnings-title">
       <div [class]="ui.STACK">
         @if (dock.head()) {
@@ -201,6 +206,7 @@ import { DockStore, offerDockAction } from '../../components/core/dock/dock.stor
     }
 
     <app-ledger-entry-sheet (saved)="onSaved($event.item)" (removed)="onRemoved($event)" />
+    }
   `,
 })
 export class DriverEarnings {
@@ -211,6 +217,9 @@ export class DriverEarnings {
   /** Com a barra de baixo na tela, o + é o dela. */
   protected readonly dock = inject(DockStore);
   private readonly sheet = viewChild.required(LedgerEntrySheet);
+
+  /** The new look has its own reads: this page then only opens it. */
+  protected readonly next = inject(UiNext).on;
 
   protected readonly ui = ui;
   protected readonly periods = LIST_PERIODS;
@@ -303,15 +312,20 @@ export class DriverEarnings {
     offerDockAction('Novo ganho', () => this.state() === 'ready', () => this.openNew());
     // First load, and again when "hoje" turns over (the windows are relative to it).
     effect(() => {
+      if (this.next()) return;
       this.today();
       untracked(() => this.load());
     });
   }
 
+  /** The read on its way: a newer one takes its place, whatever the order of the answers. */
+  private reading?: Subscription;
+
   load(): void {
+    this.reading?.unsubscribe();
     this.state.set('loading');
     const today = this.today();
-    this.source
+    this.reading = this.source
       .list({ from: addDays(today, -29), to: today, type: 'INCOME' })
       .pipe(
         switchMap((items) =>
