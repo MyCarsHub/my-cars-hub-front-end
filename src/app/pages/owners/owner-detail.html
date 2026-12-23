@@ -73,7 +73,8 @@
         </div>
         <div class="grid min-w-0 items-start gap-(--spacing-stack) md:max-lg:grid-cols-2">
           <app-page-card title="Dados" data-owner-data>
-            <dl appKvList flush dense class="px-card pt-0! pb-4! sm:px-6">
+            <div class="px-4 pt-2 pb-4 sm:px-6">
+            <dl appKvList flush dense class="py-0!">
               @if (d.owner.cpfMasked || !d.owner.cnpjMasked) {
                 <div><dt>CPF</dt><dd>{{ d.owner.cpfMasked ?? 'Falta completar' }}</dd></div>
               }
@@ -89,6 +90,7 @@
               <div><dt>Autorização LGPD</dt><dd>{{ d.owner.consentAt ? fullDate(d.owner.consentAt) : '—' }}</dd></div>
               <div><dt>Administradora</dt><dd>{{ d.owner.administratorName || 'Nome da sua locadora' }}</dd></div>
             </dl>
+            </div>
           </app-page-card>
           <app-owner-payout-history [ownerId]="d.owner.id" [rows]="history()" [today]="today" [focus]="payout()?.period()?.key ?? null" />
           <app-notes-panel class="md:max-lg:col-span-2" linkType="OWNER" [linkId]="d.owner.id" [linkLabel]="d.owner.fullName" />

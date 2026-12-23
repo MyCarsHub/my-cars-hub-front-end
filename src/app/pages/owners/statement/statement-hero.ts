@@ -52,7 +52,7 @@ import { addDays, periodRange } from '../../../utils/payout-periods';
         [state]="look()"
         data-statement-hero
       >
-        <p class="mt-3 text-base text-pretty" data-statement-hero-line>{{ line() }}</p>
+        <p class="mt-3 text-base text-pretty whitespace-pre-line" data-statement-hero-line>{{ line() }}</p>
         <div class="mt-4 flex flex-wrap gap-2 max-lg:hidden">
           @if (state() === 'ready') {
             <button type="button" appButton="black" data-statement-hero-mark (click)="mark.emit()">
@@ -122,7 +122,7 @@ export class StatementHero {
     if (s.settledLater) return 'Os itens deste período entraram em um repasse posterior.';
     switch (this.state()) {
       case 'paid':
-        return `Pix em ${fullDate(s.paidOn)}. Marcado ${s.markedByName ? 'por ' + s.markedByName : 'pela equipe'}.`;
+        return `Pix em ${fullDate(s.paidOn)}\nMarcado ${s.markedByName ? 'por ' + s.markedByName : 'pela equipe'}`;
       case 'ready':
         return 'O período fechou. Faça o Pix pelo seu banco e marque como repassado.';
       case 'none':

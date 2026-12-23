@@ -9,8 +9,8 @@ export type PayoutHeroState = 'due' | 'paid' | 'none';
 
 /**
  * O cartão grande do repasse no visual novo: título, valor e o que a página puser embaixo. Laranja
- * enquanto falta sair; repassado, o mesmo rosto do cartão "Já repassado" da lista (branco, letra
- * preta, o certo no círculo verde), para pago e a pagar não se parecerem; sem nada a repassar, quieto.
+ * enquanto falta sair; repassado, verde com o certo no círculo branco, para pago e a pagar não se
+ * parecerem; sem nada a repassar, quieto.
  */
 @Component({
   selector: 'app-payout-hero',
@@ -26,7 +26,7 @@ export type PayoutHeroState = 'due' | 'paid' | 'none';
     >
       @if (state() === 'paid') {
         <span
-          class="absolute right-3 top-3 grid size-11 place-items-center rounded-full bg-emerald-700 text-white lg:right-6 lg:top-6 lg:size-12"
+          class="absolute right-3 top-3 grid size-11 place-items-center rounded-full bg-white text-emerald-700 lg:right-6 lg:top-6 lg:size-12"
           aria-hidden="true"
           data-payout-hero-check
         >
@@ -54,7 +54,7 @@ export class PayoutHero {
 
   protected readonly FACES: Record<PayoutHeroState, string> = {
     due: 'bg-primary-500 text-white',
-    paid: 'bg-white text-black',
+    paid: 'bg-emerald-700 text-white',
     none: 'bg-surface text-fg',
   };
 

@@ -31,6 +31,7 @@ import { mediaQuerySignal } from '../../utils/viewport';
 import { AlertBanner } from '../alert-banner/alert-banner';
 import { CalendarInline } from '../calendar-field/calendar-inline';
 import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
+import { OptionGroup } from '../option-group/option-group';
 import { ReasonOption, ReasonPicker } from '../core/reason-picker/reason-picker';
 import { VehicleThumb } from '../vehicles/vehicle-thumb/vehicle-thumb';
 import { PayoutPreview } from './payout-preview';
@@ -54,6 +55,7 @@ const PREVIEW_DELAY_MS = 250;
     NgTemplateOutlet,
     PayoutPreview,
     PlatePipe,
+    OptionGroup,
     ReasonPicker,
     SheetActions,
     VehicleThumb,
@@ -83,13 +85,12 @@ const PREVIEW_DELAY_MS = 250;
                 <span class="block text-sm text-fg-muted text-pretty">{{ whose() }}</span>
               </p>
             </div>
-            <app-reason-picker
-              legend="O aluguel deste carro entra no repasse"
-              [showNote]="false"
+            <app-option-group
+              label="O aluguel deste carro entra no repasse"
               [columns]="1"
               [options]="options()"
-              [reason]="choice()"
-              (reasonChange)="pickChoice($event)"
+              [value]="chosen()"
+              (valueChange)="pickChoice($event[0])"
             />
             @if (limit(); as text) {
               <p class="text-sm text-fg-muted text-pretty" data-since-limit>{{ text }}</p>
@@ -327,6 +328,7 @@ export class CarSinceSheet implements OnInit {
     const from = c.firstRentalStart ? `, desde ${fullDate(c.firstRentalStart)}` : '';
     return [{ value: 'BEGINNING', label: 'Desde o início', hint: `Todo o aluguel${from}` }, day];
   });
+  protected readonly chosen = computed(() => [this.choice()]);
   protected readonly limit = computed(() => {
     const first = this.car()?.earliestSince;
     return first
@@ -416,7 +418,7 @@ export class CarSinceSheet implements OnInit {
     this.asked.next();
   }
 
-  protected pickChoice(choice: string | null): void {
+  protected pickChoice(choice: string | null | undefined): void {
     this.choice.set(choice === 'BEGINNING' ? 'BEGINNING' : 'DAY');
     this.ask();
   }

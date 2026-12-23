@@ -10,7 +10,7 @@ import { PlatePipe } from '../../../pipes/plate.pipe';
 import { UiNext } from '../../../services/ui-next.service';
 import { formatBRL } from '../../../types/dashboard.types';
 import { PayoutFine, PayoutLine } from '../../../types/owner.types';
-import { AdjustmentLine, ReimbursementLine, StatementCar } from '../../../types/owner-period.types';
+import { AdjustmentLine, ReimbursementLine, StatementCar, StatementRental } from '../../../types/owner-period.types';
 import { fineLine, fullDate, shortDate } from '../../../utils/owners-view';
 import { feeShort, rentalTerms, rentWeekLabel } from '../../../utils/payout-periods';
 import { ownerSinceLine } from '../../../utils/period-breakdown';
@@ -84,7 +84,7 @@ function fineRow(f: PayoutFine): DeductionRow {
               </div>
               <div class="col-span-2 next:col-span-1 lg:col-span-1">
                 <dt class="text-fg-subtle next:text-sm">Aluguel</dt>
-                <dd class="mt-0.5 font-medium text-fg tabular-nums text-pretty" data-rental-terms>{{ terms(r) }}</dd>
+                <dd class="mt-0.5 font-medium text-fg tabular-nums text-pretty" data-rental-terms>{{ next() && c.nextDueDate ? rate(r) : terms(r) }}</dd>
               </div>
               @if (c.nextDueDate && $first) {
                 <div class="hidden next:block" data-next-due>
@@ -148,7 +148,7 @@ function fineRow(f: PayoutFine): DeductionRow {
       </div>
 
       <div class="flex flex-col gap-2">
-        <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center justify-between gap-3 next:max-sm:gap-1">
           <h4 class="text-sm next:text-base font-semibold text-fg"><span class="next:hidden">Despesas reembolsadas <span class="font-normal text-fg-subtle">· sem taxa</span></span><span class="hidden next:inline">Reembolsos ao proprietário<span class="max-sm:hidden font-normal text-fg-subtle">, sem taxa</span></span></h4>
           @if (!locked()) {
             <button
@@ -312,4 +312,8 @@ export class StatementCarSection {
 
   protected readonly week = rentWeekLabel;
   protected readonly terms = rentalTerms;
+  /** Com a próxima semana ao lado, o dia do vencimento não repete. */
+  protected rate(r: StatementRental): string {
+    return rentalTerms({ ...r, dueWeekday: null });
+  }
 }
