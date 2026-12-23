@@ -116,9 +116,12 @@ export class VehicleOwnerPicker implements OnInit {
       subtitle:
         o.cpfMasked && o.cnpjMasked ? `CPF ${o.cpfMasked}, CNPJ ${o.cnpjMasked}` : documentLabel(o),
     }));
-    // Como no `<select>`: sempre dá para voltar a nenhum.
-    const none = this.legacyMasked() ? 'Manter o documento já informado' : 'Nenhum proprietário';
-    return [{ id: '', title: none }, ...owners];
+    return [{ id: '', title: this.emptyChoice() }, ...owners];
+  });
+  /** A escolha vazia diz o que salvar faz: sem um id, o servidor mantém o que já está no carro. */
+  private readonly emptyChoice = computed(() => {
+    if (this.storedOwnerId()) return 'Manter o proprietário atual';
+    return this.legacyMasked() ? 'Manter o documento já informado' : 'Nenhum proprietário';
   });
 
   protected choose(id: string): void {

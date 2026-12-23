@@ -224,8 +224,9 @@ export class Calendar implements OnInit {
   }
 
   private isChosen(iso: string): boolean {
+    if (!this.controlled()) return iso === this.value();
     const range = this.range();
-    if (!this.controlled() || !range) return this.choiceClasses(iso).includes('on');
+    if (!range) return this.choiceClasses(iso).includes('on');
     return iso >= range[0] && iso <= range[1];
   }
 
