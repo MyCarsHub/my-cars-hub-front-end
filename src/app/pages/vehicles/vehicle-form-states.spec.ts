@@ -138,6 +138,34 @@ describe('VehicleForm no visual novo', () => {
       expect(field.disabled).toBe(true);
   });
 
+  it('vendido com tudo preenchido: o Resumo não diz que pode alugar', () => {
+    const complete = { renavam: '00000000000', chassis: '9BWTESTE000000000', plateUf: 'SP' };
+    const pending = (sale?: object) => {
+      const form = open(true, 'v1');
+      form.answer({ ...complete, sale });
+      return form.el.querySelector('[data-summary-pending]')!.textContent!;
+    };
+    expect(pending()).toContain('Nenhum. Pode alugar e buscar multas.');
+    fixture.nativeElement.remove();
+    TestBed.resetTestingModule();
+    const sold = pending({ id: 's1', buyerName: 'Maria', saleDate: '2026-08-20' });
+    expect(sold).toContain('Nenhum');
+    expect(sold).not.toContain('Pode alugar');
+  });
+
+  it('seguro e financiamento abertos: as colunas seguem o cartão, não a janela', () => {
+    const form = open(true, 'v1');
+    form.answer();
+    form.blocks.toggleInsurance();
+    form.blocks.toggleFinancing();
+    form.refresh();
+    for (const block of ['app-insurance-form-fields', 'app-financing-form-fields']) {
+      const host = form.el.querySelector(block)!;
+      expect(host.className).toContain('next:@container');
+      expect(host.firstElementChild!.className).toContain('next:grid-cols-1 next:@lg:grid-cols-2');
+    }
+  });
+
   it('um fundo só: Marca e Modelo seguem o que o formulário define', () => {
     const el = open(true, null).el;
     const board = el.querySelector('app-vehicle-form-board')!;

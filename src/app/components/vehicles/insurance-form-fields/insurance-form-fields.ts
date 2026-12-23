@@ -22,6 +22,8 @@ import {
   selector: 'app-insurance-form-fields',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, FormField, FieldControl, FormDate, FieldBox],
+  // As colunas seguem a largura do cartão: na tela do veículo ele divide a linha com o Resumo.
+  host: { class: 'next:block next:@container' },
   templateUrl: './insurance-form-fields.html',
 })
 export class InsuranceFormFields {

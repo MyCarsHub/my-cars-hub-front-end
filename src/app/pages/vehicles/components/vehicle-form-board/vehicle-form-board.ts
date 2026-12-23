@@ -177,7 +177,7 @@ export class VehicleFormBoard {
   protected readonly pendingText = computed(() => {
     const list = sentence(this.pending());
     if (list) return list;
-    return this.editing() ? 'Nenhum. Pode alugar e buscar multas.' : 'Nenhum';
+    return this.editing() && !this.lockReason() ? 'Nenhum. Pode alugar e buscar multas.' : 'Nenhum';
   });
 
   protected readonly missingText = computed(() => sentence(this.missing()));

@@ -8,6 +8,8 @@ import { applyPtBrMoneyMaskToControl } from '../../../utils/ptbr-money-mask';
   selector: 'app-financing-form-fields',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, FormField, FieldControl, FormDate],
+  // As colunas seguem a largura do cartão: na tela do veículo ele divide a linha com o Resumo.
+  host: { class: 'next:block next:@container' },
   templateUrl: './financing-form-fields.html',
 })
 export class FinancingFormFields {

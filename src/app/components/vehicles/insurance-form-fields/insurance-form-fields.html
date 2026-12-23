@@ -1,4 +1,4 @@
-<div [formGroup]="formGroup()" class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+<div [formGroup]="formGroup()" class="grid grid-cols-1 md:grid-cols-2 next:grid-cols-1 next:@lg:grid-cols-2 gap-4 sm:gap-6">
   <app-form-field
     label="Seguradora"
     controlId="seguro-insurer"
@@ -136,7 +136,7 @@
   </div>
 
   @if (hasDateRangeError()) {
-    <p class="md:col-span-2 text-xs next:text-sm text-rose-600 dark:text-rose-300" role="alert">
+    <p class="md:col-span-2 next:col-span-full text-xs next:text-sm text-rose-600 dark:text-rose-300" role="alert">
       O fim da vigência deve ser posterior ao início.
     </p>
   }
@@ -144,7 +144,7 @@
   <app-form-field
     label="Observações"
     controlId="seguro-notes"
-    class="md:col-span-2"
+    class="md:col-span-2 next:col-span-full"
     [control]="control('notes')"
   >
     <textarea

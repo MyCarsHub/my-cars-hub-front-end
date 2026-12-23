@@ -21,7 +21,7 @@
 }
 
 <!-- `pt-3`: a barra de etapas zera a margem dela. -->
-<div class="grid items-start gap-stack lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_24.5rem]" [class.pt-3]="!editing() && !activation()">
+<div class="grid items-start gap-stack lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_24.5rem]" [class.pt-3]="!editing()">
   <div class="min-w-0 space-y-stack">
     <app-page-card title="Placa">
       <ng-container cardIcon [ngTemplateOutlet]="mark" [ngTemplateOutletContext]="{ $implicit: marks()[0] }" />
