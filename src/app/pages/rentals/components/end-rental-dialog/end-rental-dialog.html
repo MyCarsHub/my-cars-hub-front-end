@@ -79,6 +79,13 @@
                   Se houver atraso, a cobrança será lançada na conclusão do mesmo jeito.
                 </p>
 
+                @if (next()) {
+                <button appButton="outline" type="button" [disabled]="busy()" (click)="retryPreview()">Tentar de novo</button>
+                <app-check-row [(checked)]="overdueBlindAck">
+                  Estou ciente de que estou concluindo <b>sem saber o valor</b> da multa, e de que
+                  o cliente pode ser cobrado por um valor que não apareceu nesta tela.
+                </app-check-row>
+                } @else {
                 <button
                   type="button"
                   (click)="retryPreview()"
@@ -100,7 +107,7 @@
                     id="end-overdue-blind-ack"
                     type="checkbox"
                     [checked]="overdueBlindAck()"
-                    (change)="onOverdueBlindAckToggle($event)"
+                    #blind (change)="overdueBlindAck.set(blind.checked)"
                     [disabled]="busy()"
                     class="mt-0.5 h-4 w-4 shrink-0 accent-rose-700 disabled:opacity-60
                            focus-visible:outline-none focus-visible:ring-2
@@ -111,6 +118,7 @@
                     o cliente pode ser cobrado por um valor que não apareceu nesta tela.
                   </span>
                 </label>
+                }
               </div>
             } @else if (hasOverdueFee()) {
               <!--
@@ -158,6 +166,11 @@
                   <p class="text-xs next:text-sm text-amber-800 dark:text-amber-200">
                     Esta cobrança já existe no aluguel — concluir não gera outra.
                   </p>
+                } @else if (next()) {
+                  <app-check-row [(checked)]="overdueAck">
+                    Estou ciente de que concluir vai lançar esta multa de
+                    <b class="tabular-nums">{{ overdueFormulaTotal() }}</b> no aluguel.
+                  </app-check-row>
                 } @else {
                   <label
                     class="flex items-start gap-3 rounded-lg border border-amber-300 dark:border-amber-500/40 bg-surface px-3 py-2.5 cursor-pointer"
@@ -167,7 +180,7 @@
                     <input
                       type="checkbox"
                       [checked]="overdueAck()"
-                      (change)="onOverdueAckToggle($event)"
+                      #ack (change)="overdueAck.set(ack.checked)"
                       [disabled]="busy()"
                       class="mt-0.5 h-4 w-4 shrink-0 accent-amber-700 disabled:opacity-60
                              focus-visible:outline-none focus-visible:ring-2
@@ -221,16 +234,11 @@
           por quê → carro → caução → consequências. Abre sempre em "Disponível", que é o que
           o encerramento fazia antes desta pergunta.
         -->
-        <fieldset class="space-y-2" data-testid="vehicle-outcome">
-          <legend class="block text-sm font-medium text-fg-soft mb-1.5">Como o carro fica?</legend>
-          @for (opt of vehicleOutcomeOptions; track opt.value) {
-            <app-end-rental-option
-              name="vehicle-outcome" [value]="opt.value" [label]="opt.title" [hint]="opt.description"
-              [checked]="vehicleOutcome() === opt.value" [disabled]="busy()"
-              (picked)="onVehicleOutcomeChange(opt.value)"
-            />
-          }
-        </fieldset>
+        <app-end-rental-choices
+          data-testid="vehicle-outcome" name="vehicle-outcome" label="Como o carro fica?"
+          [options]="vehicleOutcomeOptions" [value]="vehicleOutcome()" [disabled]="busy()"
+          (picked)="onVehicleOutcomeChange($event)"
+        />
 
         @if (isSinistro()) {
           <div>
@@ -289,34 +297,12 @@
               </p>
             }
 
-            <fieldset
-              class="space-y-2"
-              [attr.aria-describedby]="refundStateNotice() ? 'refund-state-notice' : null"
-            >
-              <legend class="sr-only">Método de devolução</legend>
-
-              <!-- Só existe quando o estorno pelo gateway é possível de verdade. -->
-              @if (canRefundViaGateway()) {
-                <app-end-rental-option
-                  name="refund-method" value="AUTOMATIC" label="Automática"
-                  hint="Devolve via Asaas (estorno na cobrança da caução)."
-                  [checked]="refundMethod() === 'AUTOMATIC'" [disabled]="busy()"
-                  (picked)="onRefundMethodChange('AUTOMATIC')"
-                />
-              }
-
-              <app-end-rental-option
-                name="refund-method" value="MANUAL" [label]="manualOptionTitle()" [hint]="manualOptionDescription()"
-                [checked]="refundMethod() === 'MANUAL'" [disabled]="busy()"
-                (picked)="onRefundMethodChange('MANUAL')"
-              />
-
-              <app-end-rental-option
-                name="refund-method" value="NONE" label="Não devolver" [hint]="noneOptionDescription()"
-                [checked]="refundMethod() === 'NONE'" [disabled]="busy()"
-                (picked)="onRefundMethodChange('NONE')"
-              />
-            </fieldset>
+            <app-end-rental-choices
+              name="refund-method" label="Método de devolução" [quiet]="true"
+              [describedBy]="refundStateNotice() ? 'refund-state-notice' : null"
+              [options]="refundOptions()" [value]="refundMethod()" [disabled]="busy()"
+              (picked)="onRefundMethodChange($event)"
+            />
 
             <!-- N19 — "Não devolver" não tem valor a devolver: o campo some. -->
             @if (refundMethod() !== 'NONE') {
@@ -364,6 +350,14 @@
           da sessão de suporte, onde a vencida é prova e o backend a recusa.
         -->
         @if (hasOverdueUnpaidCharges() && allowRemoveOverdue()) {
+          @if (next()) {
+          <app-check-row [(checked)]="removeOverdueCharges">
+            Apagar também as cobranças vencidas e não pagas
+            <span class="mt-0.5 block text-sm text-fg-muted">
+              Elas somem do Asaas e deixam de ser cobráveis por lá. Não dá para desfazer.
+            </span>
+          </app-check-row>
+          } @else {
           <label
             class="flex items-start gap-3 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-surface px-3 py-2.5 cursor-pointer"
             [class.ring-2]="removeOverdueCharges()"
@@ -372,7 +366,7 @@
             <input
               type="checkbox"
               [checked]="removeOverdueCharges()"
-              (change)="onRemoveOverdueToggle($event)"
+              #remove (change)="removeOverdueCharges.set(remove.checked)"
               [disabled]="busy()"
               class="mt-0.5 h-4 w-4 shrink-0 accent-amber-600 disabled:opacity-60
                      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500
@@ -387,6 +381,7 @@
               </span>
             </span>
           </label>
+          }
         }
 
         <p class="text-xs next:text-sm text-fg-subtle next:text-fg-muted border-t next:border-t-0 border-edge-soft pt-3 next:pt-0" data-testid="end-preview">

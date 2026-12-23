@@ -9,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { CheckRow } from '../../../../components/check-row/check-row';
 import { BottomSheet } from '../../../../components/core/bottom-sheet/bottom-sheet';
 import { Button } from '../../../../components/core/button/button';
 import { DIALOG_ANIMATIONS } from '../../../../components/core/overlay/dialog-animations';
@@ -34,7 +35,7 @@ import {
   SINISTRO_NOTE_MAX,
 } from '../../../../types/rental.types';
 import { nowHhMmInBusinessTz, todayInBusinessTz } from '../../../../utils/business-clock';
-import { EndRentalOption } from './end-rental-option';
+import { EndRentalChoice, EndRentalChoices } from './end-rental-choices';
 
 /**
  * Payload emitido pelo dialog — mesma forma que o backend aceita em
@@ -101,6 +102,12 @@ export const VEHICLE_OUTCOME_OPTIONS: ReadonlyArray<{
   },
 ];
 
+/** A devolução manual quando o estorno pelo gateway não existe. */
+const REFUND_BY_HAND = {
+  label: 'Registrar devolução feita por fora',
+  hint: 'Você devolve o dinheiro por fora; o sistema registra o valor e a data.',
+};
+
 /** O fim da frase do rodapé: o operador lê o destino do carro antes de confirmar. */
 const VEHICLE_OUTCOME_PHRASE: Record<EndRentalVehicleOutcome, string> = {
   AVAILABLE: '· o carro fica disponível.',
@@ -152,7 +159,7 @@ export type CaucaoRefundState = 'GATEWAY' | 'PAID_OFFLINE' | 'UNPAID' | 'NO_CAUC
   host: {
     '(document:keydown.escape)': 'onEscape($event)',
   },
-  imports: [BottomSheet, Button, EndRentalOption, NgTemplateOutlet],
+  imports: [BottomSheet, Button, CheckRow, EndRentalChoices, NgTemplateOutlet],
   animations: DIALOG_ANIMATIONS,
 })
 export class EndRentalDialog {
@@ -221,7 +228,11 @@ export class EndRentalDialog {
   protected readonly vehicleOutcome = signal<EndRentalVehicleOutcome>('AVAILABLE');
   protected readonly sinistroNote = signal<string>('');
 
-  protected readonly vehicleOutcomeOptions = VEHICLE_OUTCOME_OPTIONS;
+  protected readonly vehicleOutcomeOptions = VEHICLE_OUTCOME_OPTIONS.map((o) => ({
+    value: o.value,
+    label: o.title,
+    hint: o.description,
+  }));
   protected readonly sinistroNoteMax = SINISTRO_NOTE_MAX;
   protected readonly isSinistro = computed(() => this.vehicleOutcome() === 'SINISTRO');
   protected readonly vehicleOutcomePhrase = computed(
@@ -402,21 +413,19 @@ export class EndRentalDialog {
     }
   });
 
-  protected readonly manualOptionTitle = computed<string>(() =>
-    this.canRefundViaGateway() ? 'Manual' : 'Registrar devolução feita por fora',
-  );
-
-  protected readonly manualOptionDescription = computed<string>(() =>
-    this.canRefundViaGateway()
-      ? 'Devolvi por fora (dinheiro / PIX manual).'
-      : 'Você devolve o dinheiro por fora; o sistema registra o valor e a data.',
-  );
-
-  protected readonly noneOptionDescription = computed<string>(() =>
-    this.caucaoRefundState() === 'UNPAID'
-      ? 'Nada a devolver, ou o valor fica retido.'
-      : 'Reter o valor da caução.',
-  );
+  /** "Automática" só existe quando o estorno pelo gateway é possível de verdade. */
+  protected readonly refundOptions = computed<readonly EndRentalChoice<CaucaoRefundMethod>[]>(() => {
+    const unpaid = this.caucaoRefundState() === 'UNPAID';
+    const hint = unpaid ? 'Nada a devolver, ou o valor fica retido.' : 'Reter o valor da caução.';
+    const none = { value: 'NONE', label: 'Não devolver', hint } as const;
+    return this.canRefundViaGateway()
+      ? [
+          { value: 'AUTOMATIC', label: 'Automática', hint: 'Devolve via Asaas (estorno na cobrança da caução).' },
+          { value: 'MANUAL', label: 'Manual', hint: 'Devolvi por fora (dinheiro / PIX manual).' },
+          none,
+        ]
+      : [{ value: 'MANUAL', ...REFUND_BY_HAND }, none];
+  });
 
   // ------------------------------------------------------------------
   // Multa por devolução em atraso (V53). Nada disso existe no cancelamento.
@@ -616,14 +625,6 @@ export class EndRentalDialog {
     this.dropOverdueConsent();
   }
 
-  protected onOverdueAckToggle(event: Event): void {
-    this.overdueAck.set((event.target as HTMLInputElement).checked);
-  }
-
-  protected onOverdueBlindAckToggle(event: Event): void {
-    this.overdueBlindAck.set((event.target as HTMLInputElement).checked);
-  }
-
   /**
    * Repete o pedido da prévia para o instante já escolhido. É o caminho barato
    * de sair do estado "não sei": sem ele, a única saída seria mexer na hora da
@@ -655,10 +656,6 @@ export class EndRentalDialog {
   protected onSinistroNoteInput(event: Event): void {
     const value = (event.target as HTMLTextAreaElement).value;
     this.sinistroNote.set(value.slice(0, SINISTRO_NOTE_MAX));
-  }
-
-  protected onRemoveOverdueToggle(event: Event): void {
-    this.removeOverdueCharges.set((event.target as HTMLInputElement).checked);
   }
 
   protected onRefundMethodChange(method: CaucaoRefundMethod): void {
