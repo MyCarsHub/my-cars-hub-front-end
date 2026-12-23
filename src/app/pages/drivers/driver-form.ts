@@ -73,7 +73,6 @@ import {
 } from '../../types/driver.types';
 import { BR_UFS } from '../../utils/br-ufs';
 import { isValidCpf } from '../../utils/validators/cpf.validator';
-import { isValidCnpj } from '../../utils/validators/cnpj.validator';
 import { formatDocumentSize } from '../../components/documents/document-file-rules';
 import {
   PendingDocumentsBlock,
@@ -85,7 +84,7 @@ import { onboardingNextState } from '../../components/onboarding-path/onboarding
 import { DriverFirstPath, DriverFormActions, DriverMoreData, DriverStatusCard, FIRST_DRIVER_PARAM } from './driver-first-mode';
 import { formatRg } from './driver-rg-mask';
 import { RETURN_PARAM, safeReturnUrl } from '../rentals/rental-readiness';
-import { ADDRESS_ALL_KEYS, ADDRESS_KEYS, LICENSE_KEYS, blockStarted } from './driver-block-rules';
+import { ADDRESS_ALL_KEYS, ADDRESS_KEYS, DOCUMENT_BLOCK, LICENSE_KEYS, blockStarted, readStoredDocument } from './driver-block-rules';
 import { OPEN_BLOCK_PARAM } from '../../types/fleet-finance.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 
@@ -453,17 +452,11 @@ export class DriverForm implements OnInit {
   })();
 
   /**
-   * The stored CPF/CNPJ fails the check digit (or is empty): the document is editable in this
-   * edit, the one correction the back-end accepts on the PUT (review 08/12 H2). A valid stored
-   * document stays locked, as before.
+   * The stored CPF/CNPJ is empty or invalid: the document is editable in this edit, the one
+   * correction the back-end accepts on the PUT (review 08/12 H2). Any other stays locked and out
+   * of the PUT, the masked one the API returns included (`readStoredDocument`).
    */
   protected readonly documentFixable = signal(false);
-
-  private storedDocumentInvalid(type: 'CPF' | 'CNPJ', value: string): boolean {
-    const v = (value ?? '').trim();
-    if (!v) return true;
-    return type === 'CNPJ' ? !isValidCnpj(v) : !isValidCpf(v);
-  }
 
   /**
    * RG, address and CNH as the GET returned them (edit). The PUT contract is omit = keep,
@@ -693,11 +686,12 @@ export class DriverForm implements OnInit {
       next: (driver) => {
         const phoneDigits = (driver.contact.phone ?? '').replace(/\D/g, '').slice(0, 11);
         const licenseRaw = (driver.licenseNumber ?? '').toUpperCase().slice(0, 11);
-        const documentRaw = (driver.document.value ?? '').toUpperCase().slice(0, 14);
+        const reported = this.route.snapshot.queryParamMap?.get(OPEN_BLOCK_PARAM) === DOCUMENT_BLOCK;
+        const storedDocument = readStoredDocument(driver.document, reported);
         const rgDigits = (driver.rg ?? '').replace(/\D/g, '').slice(0, 15);
         this.phoneDisplay.set(this.formatPhone(phoneDigits));
         this.licenseDisplay.set(licenseRaw);
-        this.documentDisplay.set(documentRaw);
+        this.documentDisplay.set(storedDocument.value);
         this.rgDisplay.set(formatRg(rgDigits));
         this.form.patchValue({
           name: driver.name,
@@ -706,7 +700,7 @@ export class DriverForm implements OnInit {
           maritalStatus: driver.maritalStatus ?? '',
           document: {
             type: driver.document.type ?? 'CPF',
-            value: driver.document.value ?? '',
+            value: storedDocument.value,
           },
           contact: {
             email: driver.contact.email,
@@ -742,7 +736,7 @@ export class DriverForm implements OnInit {
           },
           license: { number: licenseRaw, category: driver.licenseCategory ?? '', expiry: driver.licenseExpiry ?? '' },
         };
-        if (this.storedDocumentInvalid(driver.document.type ?? 'CPF', driver.document.value ?? '')) {
+        if (storedDocument.fixable) {
           this.documentFixable.set(true);
           this.form.controls.document.enable({ emitEvent: false });
           this.form.controls.document.controls.value.updateValueAndValidity();
