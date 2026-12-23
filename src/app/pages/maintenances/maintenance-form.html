@@ -11,7 +11,7 @@
       Canvas de 08/12 ("Nova manutenção: fluxo com barra"): os cartões das telas de criação
       (core/create-card), um assunto por card, e a barra de etapas do Novo aluguel.
     -->
-    <form [formGroup]="form" (ngSubmit)="submit()" class="rc-page">
+    <form [formGroup]="form" (ngSubmit)="submit()" class="rc-page next:[--field-fill:var(--color-surface-muted)]">
       <!-- Barra de etapas, só no cadastro (em Editar não aparece, como no Novo motorista).
            Conta os cards com campo obrigatório: Veículo e data, O que foi feito e Valores. -->
       @if (showProgress()) {

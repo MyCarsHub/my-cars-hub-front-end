@@ -21,7 +21,11 @@ import { FieldControl, FormField } from './form-field';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DateField, FieldControl, FormField, ReactiveFormsModule],
   // `ng-invalid` como num controle ligado: é por ela que o formulário acha o primeiro campo errado.
-  host: { class: 'block min-w-0', '[class.ng-invalid]': 'state().invalid' },
+  host: {
+    // O fundo dos outros campos de formulário (`bg-surface-muted`).
+    class: 'block min-w-0 next:[--field-fill:var(--color-surface-muted)]',
+    '[class.ng-invalid]': 'state().invalid',
+  },
   template: `
     @if (next()) {
       <app-date-field

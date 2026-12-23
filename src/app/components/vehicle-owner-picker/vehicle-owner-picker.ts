@@ -53,6 +53,8 @@ const DOCUMENT_OPTIONS: readonly SegmentedToggleOption<OwnerDocumentType>[] = ([
 @Component({
   selector: 'app-vehicle-owner-picker',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // O fundo dos outros campos de formulário.
+  host: { class: 'next:[--field-fill:var(--color-surface-muted)]' },
   imports: [
     Button,
     CheckRow,

@@ -124,4 +124,8 @@ describe.each(PLACES)('FormDate ($place)', ({ next, wide, typed }) => {
     expect(form.controls.date.value).toBe('2026-12-10');
     expect(form.controls.date.dirty).toBe(true);
   });
+
+  it.runIf(next)('usa o fundo dos outros campos do formulário', () => {
+    expect(open().host().className).toContain('[--field-fill:var(--color-surface-muted)]');
+  });
 });
