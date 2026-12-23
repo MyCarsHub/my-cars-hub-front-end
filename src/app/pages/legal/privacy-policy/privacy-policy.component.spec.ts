@@ -510,9 +510,9 @@ describe('PrivacyPolicyComponent — Vercel e documento do proprietário', () =>
     expect(text).toContain('Fora o Google Analytics e o Vercel Web Analytics');
   });
 
-  it('PT e EN: a transferência internacional cita a Vercel', async () => {
-    expect(await visit('pt')).toContain('(Supabase, Stripe, Google, Resend, Render, Vercel, Mapbox e Anthropic)');
-    expect(await visit('en')).toContain('(Supabase, Stripe, Google, Resend, Render, Vercel, Mapbox and Anthropic)');
+  it('PT e EN: a transferência internacional cita a Vercel e o WhatsApp', async () => {
+    expect(await visit('pt')).toContain('(Supabase, Stripe, Google, Resend, Render, Vercel, Mapbox, Anthropic e WhatsApp)');
+    expect(await visit('en')).toContain('(Supabase, Stripe, Google, Resend, Render, Vercel, Mapbox, Anthropic and WhatsApp)');
   });
 
   it('PT: proprietário com CPF ou CNPJ', async () => {
@@ -600,6 +600,11 @@ describe('PrivacyPolicyComponent — frases conferidas com o código', () => {
     pt: ['Tabela FIPE (Parallelum)', 'Só marca, modelo e ano, sem placa nem pessoa', 'Mostrar o valor de referência do veículo', 'Brasil'],
     en: ['FIPE table (Parallelum)', 'Only make, model and year, with no plate or person', "Showing the vehicle's reference value", 'Brazil'],
   };
+  /** O botão do detalhe do motorista (`driver-hero.ts`). */
+  const WHATSAPP_ROW = {
+    pt: ['WhatsApp (Meta)', 'O telefone do motorista, só quando alguém da locadora toca no botão de WhatsApp', 'Abrir a conversa', 'EUA'],
+    en: ['WhatsApp (Meta)', "The driver's phone, only when someone from the rental company taps the WhatsApp button", 'Opening the conversation', 'USA'],
+  };
   const GONE = {
     pt: ['obrigados por contrato', 'PDF do contrato + nome', 'garantindo que cada empresa', 'consentimento negado por padrão', 'não é enviada a terceiros', 'authToken'],
     en: ['contractually required', 'Contract PDF + signer', 'ensuring each company', 'consent denied by default', 'it is not sent to third parties', 'authToken'],
@@ -611,13 +616,14 @@ describe('PrivacyPolicyComponent — frases conferidas com o código', () => {
     for (const old of GONE[lang]) expect(text).not.toContain(old);
   });
 
-  it.each(['pt', 'en'] as const)('%s: fornecedores, com a tabela FIPE na lista', async (lang) => {
+  it.each(['pt', 'en'] as const)('%s: fornecedores, com a tabela FIPE e o WhatsApp na lista', async (lang) => {
     const text = await visit(lang);
     for (const sentence of SUPPLIERS[lang]) expect(text).toContain(sentence);
     const rows = Array.from(document.querySelectorAll('.legal-table tbody tr'), (row) =>
       Array.from(row.querySelectorAll('td'), (cell) => (cell.textContent ?? '').replace(/\s+/g, ' ').trim()),
     );
     expect(rows).toContainEqual(FIPE_ROW[lang]);
+    expect(rows).toContainEqual(WHATSAPP_ROW[lang]);
   });
 
   it.each(['pt', 'en'] as const)('%s: lista as chaves que o app grava no navegador', async (lang) => {
