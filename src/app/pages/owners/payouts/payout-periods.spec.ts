@@ -2,15 +2,16 @@ import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, of, throwError } from 'rxjs';
+import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorService } from '../../../services/api-error.service';
 import { NotificationService } from '../../../services/notification.service';
+import { OwnerPayoutEditService } from '../../../services/owner-payout-edit.service';
 import { OwnerPayoutPeriodsService } from '../../../services/owner-payout-periods.service';
 import { OwnersService } from '../../../services/owners.service';
 import { Owner, PayoutFrequency } from '../../../types/owner.types';
-import { PayoutPeriodRef, PeriodSummary } from '../../../types/owner-period.types';
+import { PayoutPeriodRef, PeriodOwnerRow, PeriodStatement, PeriodSummary } from '../../../types/owner-period.types';
 import { periodContaining, periodFromKey } from '../../../utils/payout-periods';
 import { PayoutPeriods } from './payout-periods';
 
@@ -38,20 +39,26 @@ function summaryFor(frequency: PayoutFrequency, period: string | null): PeriodSu
   const p: PayoutPeriodRef = period ? periodFromKey(frequency, period) : periodContaining(frequency, '2026-12-14');
   return {
     period: p,
-    pendingCents: 62780,
+    pendingCents: 75180,
     pendingCount: 1,
     paidCents: 50000,
     paidCount: 1,
     ownerCount: 2,
     owners: [
-      { ownerId: 'o1', ownerName: 'José Antônio', period: p, carCount: 1, totalCents: 62780, status: 'PENDING', paidOn: null, markedAt: null, carriedFromEarlierCents: 12400 },
+      { ownerId: 'o1', ownerName: 'José Antônio', period: p, carCount: 1, totalCents: 62780, amountDueCents: 75180, status: 'PENDING', paidOn: null, markedAt: null, carriedFromEarlierCents: 12400 },
       { ownerId: 'o2', ownerName: 'Maria Lima', period: p, carCount: 2, totalCents: 50000, status: 'PAID', paidOn: '2026-12-15', markedAt: '2026-12-15T09:00:00', carriedFromEarlierCents: 0 },
     ],
   };
 }
 
+const WEEK: PayoutPeriodRef = { key: '2026-12-07', frequency: 'WEEKLY', start: '2026-12-07', end: '2026-12-13' };
+/** O extrato soma o que veio de antes: 627,80 do período + 124,00. */
+const statement = (extra: Partial<PeriodStatement> = {}) =>
+  ({ ownerId: 'o1', ownerName: 'José Antônio', period: WEEK, status: 'PENDING', totalCents: 75180, pixKeyMasked: null, paidOn: null, ...extra }) as PeriodStatement;
+
 describe('PayoutPeriods', () => {
-  let periods: { summary: ReturnType<typeof vi.fn>; mark: ReturnType<typeof vi.fn>; uploadReceipt: ReturnType<typeof vi.fn> };
+  let periods: Record<'summary' | 'mark' | 'uploadReceipt' | 'statement' | 'periods', ReturnType<typeof vi.fn>>;
+  let toast: Record<'success' | 'error' | 'warning', ReturnType<typeof vi.fn>>;
 
   function setup(
     owners: Owner[],
@@ -63,7 +70,10 @@ describe('PayoutPeriods', () => {
       summary: vi.fn(answer),
       mark: vi.fn().mockReturnValue(of({})),
       uploadReceipt: vi.fn(),
+      statement: vi.fn(() => of(statement())),
+      periods: vi.fn(() => of([{ period: WEEK }])),
     };
+    toast = { success: vi.fn(), error: vi.fn(), warning: vi.fn() };
     TestBed.configureTestingModule({
       imports: [PayoutPeriods],
       providers: [
@@ -73,7 +83,8 @@ describe('PayoutPeriods', () => {
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(query) } } },
         { provide: OwnersService, useValue: { list: () => of(owners) } },
         { provide: OwnerPayoutPeriodsService, useValue: periods },
-        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
+        { provide: OwnerPayoutEditService, useValue: { days: () => NEVER, previewDates: () => NEVER } },
+        { provide: NotificationService, useValue: toast },
       ],
     });
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -173,23 +184,171 @@ describe('PayoutPeriods', () => {
     click(el, '[data-period-prev]');
     fixture.detectChanges();
     expect(el.querySelector('[data-periods-open]')).toBeNull();
-    expect(text(el.querySelector('[data-periods-pending]'))).toBe('R$ 627,80');
+    expect(text(el.querySelector('[data-periods-pending]'))).toBe('R$ 751,80');
     const rows = el.querySelectorAll('[data-period-row]');
     expect(rows.length).toBe(2);
     expect(text(rows[0].querySelector('[data-period-chip]'))).toBe('Pendente');
     expect(text(rows[1].querySelector('[data-period-chip]'))).toBe('Pago em 15/12');
     expect(rows[1].querySelector('[data-period-mark]')).toBeNull();
-    // Só informa o que veio de antes: o total da linha não muda.
+    // A linha mostra o valor a repassar, já com o que veio de antes.
     expect(text(rows[0].querySelector('[data-period-carried]'))).toBe('inclui R$ 124,00 de períodos anteriores');
-    expect(text(rows[0].querySelector('[data-period-total]'))).toBe('R$ 627,80');
+    expect(text(rows[0].querySelector('[data-period-total]'))).toBe('R$ 751,80');
     expect(rows[1].querySelector('[data-period-carried]')).toBeNull();
     expect(rows[0].querySelector('[data-period-open]')?.getAttribute('href')).toContain('/proprietarios/o1/repasse?periodo=');
     click(rows[0] as HTMLElement, '[data-period-mark]');
     fixture.detectChanges();
-    expect(text(document.querySelector('[data-mark-total]'))).toBe('R$ 627,80');
+    // A folha abre com o total do extrato (com o que veio de antes), igual à outra tela.
+    expect(periods.statement).toHaveBeenCalledWith('o1', '2026-12-07');
+    expect(text(document.querySelector('[data-mark-total]'))).toBe('R$ 751,80');
+    expect((document.querySelector('[data-mark-amount]') as HTMLInputElement).value).toBe('751,80');
     (document.querySelector('[data-mark-confirm]') as HTMLButtonElement).click();
     fixture.detectChanges();
-    expect(periods.mark).toHaveBeenCalledWith('o1', '2026-12-07', { paidOn: '2026-12-16', amountCents: 62780 });
+    expect(periods.mark).toHaveBeenCalledWith('o1', '2026-12-07', { paidOn: '2026-12-16', amountCents: 75180, end: '2026-12-13' });
+  });
+
+  describe('o valor da linha', () => {
+    /** A primeira linha da lista, com os campos dados. */
+    function row(extra: Partial<PeriodOwnerRow>) {
+      const { el } = setup([owner('o1', 'A', 'WEEKLY')], {}, (f, p) => {
+        const s = summaryFor(f, p);
+        return of({ ...s, owners: [{ ...s.owners[0], totalCents: 165500, carriedFromEarlierCents: 58500, ...extra }] });
+      });
+      return {
+        total: text(el.querySelector('[data-period-total]')),
+        carried: el.querySelector('[data-period-carried]') && text(el.querySelector('[data-period-carried]')),
+      };
+    }
+
+    it('em aberto: o valor a repassar, que inclui o que veio de antes', () => {
+      expect(row({ amountDueCents: 224000 })).toEqual({
+        total: 'R$ 2.240,00',
+        carried: 'inclui R$ 585,00 de períodos anteriores',
+      });
+    });
+
+    it('valor a repassar zero é mostrado, sem cair no total do período', () => {
+      expect(row({ amountDueCents: 0 }).total).toBe('R$ 0,00');
+    });
+
+    it('back sem o campo, em aberto: o total do período, sem dizer que inclui o de antes', () => {
+      expect(row({ amountDueCents: undefined })).toEqual({ total: 'R$ 1.655,00', carried: null });
+    });
+
+    it('back sem o campo, já pago: o total gravado inclui o que veio de antes', () => {
+      expect(row({ amountDueCents: undefined, status: 'PAID', paidOn: '2026-12-15', totalCents: 224000 })).toEqual({
+        total: 'R$ 2.240,00',
+        carried: 'inclui R$ 585,00 de períodos anteriores',
+      });
+    });
+  });
+
+  describe('marcar pela lista', () => {
+    const message = 'As datas deste repasse mudaram.';
+    const now = { ...WEEK, key: '2026-12-05', start: '2026-12-05', end: '2026-12-15' };
+
+    /** Abre a folha e leva um 409; `periods.statement` responde a leitura seguinte. */
+    function conflict(reply: Observable<PeriodStatement>, typed?: string) {
+      const r = setup([owner('o1', 'A', 'WEEKLY')]);
+      click(r.el, '[data-period-prev]');
+      r.fixture.detectChanges();
+      click(r.el, '[data-period-mark]');
+      r.fixture.detectChanges();
+      if (typed) {
+        const amount = r.el.querySelector('[data-mark-amount]') as HTMLInputElement;
+        amount.value = typed;
+        amount.dispatchEvent(new Event('input'));
+        r.fixture.detectChanges();
+      }
+      // A linha some desta página da lista: o repasse agora está em outra semana.
+      periods.summary.mockReturnValue(of({ ...summaryFor('WEEKLY', '2026-12-07'), owners: [] }));
+      periods.periods.mockReturnValue(of([{ period: now }]));
+      periods.statement.mockReturnValue(reply);
+      periods.mark.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409, error: { message } })));
+      click(r.el, '[data-mark-confirm]');
+      r.fixture.detectChanges();
+      return r;
+    }
+    const confirmButton = (el: HTMLElement) => el.querySelector('[data-mark-confirm]') as HTMLButtonElement;
+
+    it('409: espera o extrato do proprietário, mesmo fora desta página, e confirma o de agora', () => {
+      const reply = new Subject<PeriodStatement>();
+      const { fixture, el } = conflict(reply);
+      expect(text(el.querySelector('app-mark-payout-sheet app-alert-banner'))).toContain(message);
+      expect(confirmButton(el).disabled).toBe(true);
+      expect(text(confirmButton(el))).toBe('Atualizando…');
+      expect(periods.statement).toHaveBeenLastCalledWith('o1', now.key);
+      el.querySelector('#mark-payout-form')!.dispatchEvent(new Event('submit'));
+      expect(periods.mark).toHaveBeenCalledTimes(1);
+      reply.next(statement({ period: now, totalCents: 90000 }));
+      fixture.detectChanges();
+      expect(text(el.querySelector('[data-mark-total]'))).toBe('R$ 900,00');
+      expect(confirmButton(el).disabled).toBe(false);
+      click(el, '[data-mark-confirm]');
+      expect(periods.mark).toHaveBeenLastCalledWith('o1', now.key, { paidOn: '2026-12-16', amountCents: 90000, end: '2026-12-15' });
+    });
+
+    it('409 com valor digitado: o valor fica, com o total novo ao lado', () => {
+      const { el } = conflict(of(statement({ period: now, totalCents: 90000 })), '700,00');
+      expect((el.querySelector('[data-mark-amount]') as HTMLInputElement).value).toBe('700,00');
+      expect(text(el.querySelector('[data-mark-total]'))).toBe('R$ 900,00');
+      expect(text(el.querySelector('#mark-amount-hint'))).toContain('O total agora é R$ 900,00.');
+      click(el, '[data-mark-confirm]');
+      expect(periods.mark).toHaveBeenLastCalledWith('o1', now.key, { paidOn: '2026-12-16', amountCents: 70000, end: '2026-12-15' });
+    });
+
+    it('409 e o repasse já está marcado: fecha e diz que alguém já marcou, sem o aviso de sucesso', () => {
+      const { el } = conflict(of(statement({ status: 'PAID', paidOn: '2026-12-15' })));
+      expect(el.querySelector('app-mark-payout-sheet')).toBeNull();
+      expect(toast.warning).toHaveBeenCalledWith(
+        'Alguém já marcou este repasse como feito, com Pix em 15/12. Nada foi marcado agora.',
+      );
+      expect(toast.success).not.toHaveBeenCalled();
+    });
+
+    it('409 e não dá para ler o repasse de agora: fecha com o motivo', () => {
+      const reason = 'Proprietário não encontrado.';
+      const { el } = conflict(throwError(() => new HttpErrorResponse({ status: 404, error: { message: reason } })));
+      expect(el.querySelector('app-mark-payout-sheet')).toBeNull();
+      expect(toast.error).toHaveBeenCalledWith(reason);
+    });
+
+    it('o extrato não abre: diz o motivo e a folha não aparece', () => {
+      const { fixture, el } = setup([owner('o1', 'A', 'WEEKLY')]);
+      click(el, '[data-period-prev]');
+      fixture.detectChanges();
+      periods.statement.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404, error: { message: 'Sumiu.' } })));
+      click(el, '[data-period-mark]');
+      fixture.detectChanges();
+      expect(el.querySelector('app-mark-payout-sheet')).toBeNull();
+      expect(toast.error).toHaveBeenCalledWith('Sumiu.');
+      expect((el.querySelector('[data-period-mark]') as HTMLButtonElement).disabled).toBe(false);
+    });
+  });
+
+  it('datas escolhidas: a linha mostra o intervalo, e dois repasses do mesmo proprietário aparecem', () => {
+    const long = { key: '2026-12-07', frequency: 'WEEKLY' as const, start: '2026-12-07', end: '2026-12-15' };
+    const rest = { key: '2026-12-16', frequency: 'WEEKLY' as const, start: '2026-12-16', end: '2026-12-20' };
+    const { el } = setup([owner('o1', 'A', 'WEEKLY')], {}, (f, p) => {
+      const s = summaryFor(f, p);
+      return of({ ...s, owners: [long, rest].map((period) => ({ ...s.owners[0], period })) });
+    });
+    const rows = el.querySelectorAll('[data-period-row]');
+    expect(rows.length).toBe(2);
+    expect(text(rows[0])).toContain('1 carro · 07/12 a 15/12');
+    expect(text(rows[1])).toContain('1 carro · 16/12 a 20/12');
+    expect(text(el)).not.toMatch(/datas escolhidas|período parcial/);
+  });
+
+  it('"Mudar" na folha de marcar troca para "Mudar datas" do mesmo repasse', () => {
+    const { fixture, el } = setup([owner('o1', 'A', 'WEEKLY')]);
+    click(el, '[data-period-prev]');
+    fixture.detectChanges();
+    click(el, '[data-period-mark]');
+    fixture.detectChanges();
+    click(el, '[data-mark-change-dates]');
+    fixture.detectChanges();
+    expect(el.querySelector('app-mark-payout-sheet')).toBeNull();
+    expect(el.querySelector('app-change-payout-dates-sheet')).not.toBeNull();
   });
 
   it('sem proprietários: estado vazio com o caminho do cadastro', () => {
