@@ -7,8 +7,10 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DriverForm } from './drivers/driver-form';
+import { ExpenseForm } from './expenses/expense-form';
 import { FineForm } from './fines/fine-form';
 import { IncidentForm } from './incidents/incident-form';
+import { InsuranceForm } from './insurances/insurance-form';
 import { MaintenanceForm } from './maintenances/maintenance-form';
 import { OwnerForm } from './owners/owner-form';
 import { RentalForm } from './rentals/rental-form';
@@ -55,6 +57,14 @@ const FORMS: EditForm[] = [
     name: 'sinistro', component: IncidentForm, url: `/vehicle-incidents/${ID}`, back: ['/sinistros', ID],
     record: { id: ID, vehicleId: 'v1', incidentType: 'COLLISION', occurredAt: '2026-12-01T10:00:00', description: 'Batida', atFaultParty: 'UNKNOWN' },
   },
+  {
+    name: 'apólice', component: InsuranceForm, url: `/insurances/${ID}`, back: ['/seguros', ID],
+    record: { id: ID, vehicleId: 'v1', insurer: 'Seguradora Exemplo', policyNumber: '1', coverageType: 'COMPREHENSIVE', premiumAmount: 100_000, deductibleAmount: null, startDate: '2026-01-01', endDate: '2026-12-31', status: 'ACTIVE' },
+  },
+  {
+    name: 'gasto', component: ExpenseForm, url: `/expenses/${ID}`, back: ['/gastos', ID],
+    record: { id: ID, category: 'FUEL', amountCents: 10_000, expenseDate: '2026-12-01', vehicleId: null, description: 'Combustível' },
+  },
 ];
 
 /**
@@ -97,6 +107,16 @@ describe.each(FORMS)('Editar $name quando a leitura falha', ({ component, url, b
     };
     return { fixture, el, read, fail, click, navigate };
   }
+
+  it('enquanto lê, na primeira vez e no "Tentar de novo", não há formulário para salvar', () => {
+    const { el, fail, click } = open();
+    expect(el.querySelector('form')).toBeNull();
+    expect(el.textContent).toContain('Carregando');
+    fail();
+    click('[data-load-retry]');
+    expect(el.querySelector('form')).toBeNull();
+    expect(el.textContent).toContain('Carregando');
+  });
 
   it('mostra o motivo e as saídas, nunca o formulário', () => {
     const { el, fail, click, navigate } = open();

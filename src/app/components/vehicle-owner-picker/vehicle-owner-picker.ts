@@ -72,6 +72,8 @@ export class VehicleOwnerPicker implements OnInit {
   protected readonly consentText = CONSENT_TEXT;
   protected readonly draftText = DRAFT_TEXT;
   protected readonly owners = signal<Owner[]>([]);
+  /** Os proprietários não puderam ser lidos: o motivo aparece sob o seletor. */
+  protected readonly listError = signal<string | null>(null);
   protected readonly documentOptions = DOCUMENT_OPTIONS;
   private readonly pickedOwnerId = signal('');
   /** O proprietário escolhido, só quando ele tem CPF e CNPJ: é quando o carro precisa dizer qual usa. */
@@ -103,6 +105,11 @@ export class VehicleOwnerPicker implements OnInit {
   ngOnInit(): void {
     this.guardDraft();
     this.followOwner();
+    this.loadOwners();
+  }
+
+  protected loadOwners(): void {
+    this.listError.set(null);
     this.ownersService.list().subscribe({
       next: (list) => {
         this.owners.set(list);
@@ -110,7 +117,7 @@ export class VehicleOwnerPicker implements OnInit {
       },
       error: (err: unknown) => {
         this.apiErrors.claim(err);
-        this.quickError.set(this.apiErrors.messageFor(err, 'Não foi possível carregar os proprietários.'));
+        this.listError.set(this.apiErrors.messageFor(err, 'Não foi possível carregar os proprietários.'));
       },
     });
   }
@@ -187,9 +194,9 @@ export class VehicleOwnerPicker implements OnInit {
     this.saveQuick();
   }
 
+  /** Com CPF e CNPJ vai só o nome: qual dos dois o carro usa é dito logo abaixo. */
   protected optionLabel(o: Owner): string {
-    const doc = documentLabel(o);
-    return doc ? `${o.fullName} · ${doc}` : o.fullName;
+    return o.cpfMasked && o.cnpjMasked ? o.fullName : `${o.fullName} · ${documentLabel(o)}`;
   }
 
   protected openQuick(): void {

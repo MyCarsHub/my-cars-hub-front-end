@@ -37,8 +37,11 @@ describe('VehicleForm: documento deste carro', () => {
       yearManufacture: 2022, yearModel: 2022, documentOwnerIsCompany: false, ownerId: 'both', ...stored,
     });
     fixture.detectChanges();
-    http.expectOne((r) => r.url.endsWith('/owners')).flush([BOTH, OTHER, SINGLE]);
-    fixture.detectChanges();
+    const flushOwners = () => {
+      http.expectOne((r) => r.url.endsWith('/owners')).flush([BOTH, OTHER, SINGLE]);
+      fixture.detectChanges();
+    };
+    flushOwners();
     const block = () => el.querySelector('[data-owner-document]');
     const radios = () => Array.from(block()?.querySelectorAll<HTMLElement>('[role="radio"]') ?? []);
     return {
@@ -58,6 +61,14 @@ describe('VehicleForm: documento deste carro', () => {
         el.querySelector('form')?.dispatchEvent(new Event('submit'));
         fixture.detectChanges();
         return http.expectOne((r) => r.method === 'PUT' && r.url.endsWith('/vehicles/v1'));
+      },
+      ownerId: () => (el.querySelector('[data-owner-select]') as HTMLSelectElement).value,
+      backToThirdParty: () => {
+        for (const option of ['COMPANY', 'THIRD_PARTY']) {
+          el.querySelector<HTMLElement>(`[data-owner-option="${option}"] input`)?.click();
+          fixture.detectChanges();
+        }
+        flushOwners();
       },
       refresh: () => fixture.detectChanges(),
     };
@@ -83,6 +94,16 @@ describe('VehicleForm: documento deste carro', () => {
     expect(form.picked()).toEqual(['CNPJ']);
     form.owner('other');
     expect(form.save().request.body).toMatchObject({ ownerId: 'other', ownerDocumentType: 'CPF' });
+  });
+
+  it('"Da minha empresa" e de volta: o proprietário e o documento gravados reaparecem', () => {
+    const form = open({ ownerDocumentType: 'CNPJ' });
+    form.backToThirdParty();
+    expect(form.ownerId()).toBe('both');
+    expect(form.picked()).toEqual(['CNPJ']);
+    const { body } = form.save().request;
+    expect('ownerId' in body).toBe(false);
+    expect('documentOwnerIsCompany' in body).toBe(false);
   });
 
   it('com um documento só, nada aparece e nada é enviado', () => {

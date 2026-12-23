@@ -23,6 +23,7 @@ import {
   debounceTime,
   distinctUntilChanged,
   filter,
+  finalize,
   map,
   of,
   startWith,
@@ -64,6 +65,7 @@ import {
   syncServerMarks,
 } from './rental-preflight';
 import { fromDateTimeLocalInput, toDateTimeLocalInput } from './rental-datetime-input';
+import { isLiveRentalCharge } from './rental-live-charge';
 import { openRentalConflicts, openRentalMessage, openRentalReason } from './open-rental';
 import { SERVER_ERROR_KEY } from '../../services/validation-messages';
 import { ChargePreviewSummary, summarizeChargePreview } from '../../utils/rental-charge-preview';
@@ -174,14 +176,14 @@ export class RentalForm implements OnInit {
    */
   protected readonly isOwner = this.sessionService.getCompanyRoleFromToken() === 'OWNER';
 
-
   protected readonly editingId = signal<string | null>(null);
   protected readonly editingStatus = signal<string | null>(null);
   protected readonly isEdit = computed(() => this.editingId() !== null);
   /** Criação/atualização em voo. Também é o `busy` do diálogo de confirmação. */
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
-  /** A leitura do registro falhou: o formulário não aparece (FIX-0983). */
+  /** Edição: sem a leitura (em curso ou com falha) o formulário não aparece (FIX-0983). */
+  protected readonly loading = signal(false);
   protected readonly loadError = signal<string | null>(null);
 
   /**
@@ -1070,7 +1072,8 @@ export class RentalForm implements OnInit {
     const id = this.editingId();
     this.loadError.set(null);
     if (id) {
-      this.rentalService.getById(id).subscribe({
+      this.loading.set(true);
+      this.rentalService.getById(id).pipe(finalize(() => this.loading.set(false))).subscribe({
         next: (r) => {
           const lateFineType: RentalLateFineType = r.lateFineType ?? 'PERCENT';
           const lateFineValueInput =
@@ -1132,11 +1135,7 @@ export class RentalForm implements OnInit {
           // N12 — cronograma emitido (uma parcela de aluguel ou de acordo viva, a regra do
           // servidor): trava já na abertura o que o PUT recusaria, e o total é o real.
           if (r.status === 'ACTIVE' || r.status === 'RESERVED') {
-            const live = (r.charges ?? []).some(
-              (c) =>
-                (c.kind === 'RENTAL_PERIOD' || c.kind === 'RENTAL_TOTAL' || c.kind === 'AGREEMENT') &&
-                !['CANCELED', 'REFUNDED', 'RELEASED', 'RENEGOTIATED'].includes(c.status),
-            );
+            const live = (r.charges ?? []).some(isLiveRentalCharge);
             this.scheduleEmitted.set(live);
             this.emittedTotalCents.set(live ? r.totalAmount : null);
             if (live) {

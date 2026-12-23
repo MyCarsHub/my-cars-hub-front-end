@@ -25,7 +25,14 @@
   @if (showRequired()) {
     <p class="text-[13px] text-rose-600 dark:text-rose-300" role="alert">Escolha o proprietário ou cadastre um novo.</p>
   }
-  <p id="veiculo-owner-hint" class="text-[13px] text-fg-subtle">
+  @if (listError(); as reason) {
+    <div class="flex flex-wrap items-center gap-x-2" data-owner-list-error>
+      <p class="text-sm text-rose-600 dark:text-rose-300" role="alert">{{ reason }}</p>
+      <button type="button" data-owner-list-retry (click)="loadOwners()"
+        class="min-h-11 text-sm font-semibold text-primary-700 dark:text-primary-400 underline">Tentar de novo</button>
+    </div>
+  }
+  <p id="veiculo-owner-hint" class="text-sm text-fg-subtle">
     @if (legacyMasked(); as legacy) {
       Documento já informado: {{ legacy }}. Ele continua valendo até você escolher um proprietário.
     }

@@ -773,8 +773,8 @@ export class VehicleForm implements OnInit {
     if (control.value === isCompany) return;
     control.setValue(isCompany);
     control.markAsDirty();
-    // O proprietário só existe com "De outra pessoa ou empresa".
-    if (isCompany) this.form.controls.ownerId.reset('');
+    // O proprietário só existe com "De outra pessoa ou empresa"; na volta, o gravado reaparece.
+    this.form.controls.ownerId.reset(isCompany ? '' : this.storedOwnerId);
   }
 
 

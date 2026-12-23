@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorService } from '../../services/api-error.service';
@@ -91,6 +91,29 @@ describe('VehicleOwnerPicker', () => {
     fixture.detectChanges();
     expect(host.control.value).toBe('o1');
     expect(el.textContent).toContain('O CPF ou CNPJ vem do cadastro do proprietário');
+  });
+
+  it('com CPF e CNPJ, o seletor mostra só o nome', () => {
+    setup();
+    vi.spyOn(TestBed.inject(OwnersService), 'list').mockReturnValue(of([owner('o4', 'Olívia Exemplo', '***.***.**X-09', '**.***.***/****-81')]));
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    const labels = Array.from(q<HTMLSelectElement>(fixture.nativeElement, '[data-owner-select]').options).map((o) => o.textContent?.trim());
+    expect(labels).toContain('Olívia Exemplo');
+  });
+
+  it('lista que não carregou: diz o motivo sob o seletor e tenta de novo', () => {
+    setup();
+    const list = vi.spyOn(TestBed.inject(OwnersService), 'list').mockReturnValue(throwError(() => new Error('boom')));
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBeTruthy();
+    list.mockReturnValue(of([owner('o1', 'Antônio Ribeiro', '***.***.**X-56')]));
+    q<HTMLButtonElement>(el, '[data-owner-list-retry]').click();
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    expect(q<HTMLSelectElement>(el, '[data-owner-select]').textContent).toContain('Antônio Ribeiro');
   });
 
   it('carro com documento avulso antigo: avisa que continua valendo até escolher alguém', () => {
