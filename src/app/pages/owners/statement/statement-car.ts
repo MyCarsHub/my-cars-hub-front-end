@@ -142,7 +142,7 @@ function fineRow(f: PayoutFine): DeductionRow {
 
       <div class="flex flex-col gap-2">
         <div class="flex items-center justify-between gap-3">
-          <h4 class="text-sm next:text-base font-semibold text-fg"><span class="next:hidden">Despesas reembolsadas</span><span class="hidden next:inline">Reembolsos ao proprietário</span><span class="next:max-sm:hidden font-normal text-fg-subtle"><span class="next:hidden"> · </span><span class="hidden next:inline">, </span>sem taxa</span></h4>
+          <h4 class="text-sm next:text-base font-semibold text-fg"><span class="next:hidden">Despesas reembolsadas <span class="font-normal text-fg-subtle">· sem taxa</span></span><span class="hidden next:inline">Reembolsos ao proprietário<span class="max-sm:hidden font-normal text-fg-subtle">, sem taxa</span></span></h4>
           @if (!locked()) {
             <button
               type="button"
