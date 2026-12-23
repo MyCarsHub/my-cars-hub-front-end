@@ -39,6 +39,7 @@
  *    entra na pagina quando a escolha gravada e `granted`, ou quando a pessoa aceita no
  *    banner. Quem avisa e o `ConsentService`, por `window.setAnalyticsConsent`; antes do
  *    aceite `window.gtag` nem existe, e evento disparado antes nao e guardado nem reenviado.
+ *    Vale para o aparelho tambem: a campanha do link so e gravada na aba com aceite.
  */
 (function () {
   /*
@@ -116,36 +117,36 @@
   }
 
   /**
-   * A campanha da ENTRADA sobrevive na aba (sessionStorage, primeiro toque vence).
-   * Motivo: o login do Google recarrega a SPA em `/oauth-success?code=`, sem utm e
+   * Com aceite, a campanha da ENTRADA sobrevive na aba (sessionStorage, primeiro toque
+   * vence). Motivo: o login do Google recarrega a SPA em `/oauth-success?code=`, sem utm e
    * com referrer `accounts.google.com`. Sem isto o `sign_up` que vem depois sairia
    * sem a origem paga. So o que passou pela lista fechada e guardado.
-   * Storage bloqueado (modo privado) so faz a campanha nao atravessar o reload.
+   *
+   * Antes da escolha ela fica so nesta variavel: quem entra com o Google sem ter escolhido
+   * perde a campanha (aceito). Recusar ou revogar apaga a gravada e esta.
    */
   var CAMPAIGN_KEY = 'ga4Campaign';
+  var campaign = campaignQuery(window.location.href);
 
-  function readStoredCampaign() {
+  function keepCampaign() {
     try {
-      return window.sessionStorage.getItem(CAMPAIGN_KEY) || '';
+      var first = window.sessionStorage.getItem(CAMPAIGN_KEY);
+      if (campaign && !first) {
+        window.sessionStorage.setItem(CAMPAIGN_KEY, campaign);
+      }
+      campaign = campaign || first || '';
     } catch (error) {
-      return '';
+      // Sem storage (modo privado) a campanha vale so para esta carga da pagina.
     }
   }
 
-  function storeCampaign(query) {
+  function eraseStoredCampaign() {
     try {
-      window.sessionStorage.setItem(CAMPAIGN_KEY, query);
+      window.sessionStorage.removeItem(CAMPAIGN_KEY);
     } catch (error) {
-      // Sem storage a campanha vale so para esta carga da pagina.
+      // Sem storage nada foi gravado.
     }
   }
-
-  var currentCampaign = campaignQuery(window.location.href);
-  var storedCampaign = readStoredCampaign();
-  if (currentCampaign && !storedCampaign) {
-    storeCampaign(currentCampaign);
-  }
-  var campaign = currentCampaign || storedCampaign;
 
   /**
    * Chave da escolha no localStorage, a mesma do `ConsentService`. Lida aqui, e nao so la,
@@ -188,10 +189,11 @@
   }
 
   /**
-   * O gtag.js mede sozinho troca de tela, clique em link e rolagem (a "medicao otimizada" da
-   * conta), e nesses eventos ele le o endereco CRU: o `page_location` do config nao vale. Sem
-   * isto sairiam a busca e o token da tela seguinte, o telefone de um link do WhatsApp e o nome
-   * escrito no link. Roda depois de o script carregar, porque ele troca o `push` da fila.
+   * O gtag.js mede sozinho troca de tela, clique em link, formulario e rolagem (a "medicao
+   * otimizada" da conta), e nesses eventos ele le o endereco CRU: o `page_location` do config nao
+   * vale. Sem isto sairiam a busca e o token da tela seguinte, o telefone de um link do WhatsApp e
+   * o texto do link ou do botao de envio, que pode ter nome ou valor. Roda depois de o script
+   * carregar, porque ele troca o `push` da fila.
    */
   function cleanAutomaticEvents() {
     var forward = window.dataLayer.push;
@@ -209,9 +211,11 @@
         if ('gtm.elementUrl' in item) {
           item['gtm.elementUrl'] = originOf(item['gtm.elementUrl']);
         }
-        if ('gtm.elementText' in item) {
-          item['gtm.elementText'] = '';
-        }
+        ['gtm.elementText', 'gtm.formSubmitElementText'].forEach(function (key) {
+          if (key in item) {
+            item[key] = '';
+          }
+        });
       }
       return forward.apply(window.dataLayer, arguments);
     };
@@ -262,6 +266,7 @@
   }
 
   function start() {
+    keepCampaign();
     window[DISABLE_FLAG] = false;
     window.dataLayer = window.dataLayer || [];
     window.gtag = gtag;
@@ -301,6 +306,8 @@
 
   /** Sem `gtag` na pagina, os eventos do app viram nada; a marca e a saida fechada calam o que ja carregou. */
   function stop() {
+    campaign = '';
+    eraseStoredCampaign();
     if (!loaded) {
       return;
     }
@@ -324,7 +331,18 @@
     }
   });
 
+  // Pagina que volta inteira da memoria do navegador (Voltar): parada la, nao ouviu o aviso acima.
+  // So a que tinha aceite: a que ainda nao escolheu guarda a campanha na variavel.
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted && loaded && !hasSavedConsent()) {
+      stop();
+    }
+  });
+
   if (hasSavedConsent()) {
     start();
+  } else {
+    // Sobra de quando havia aceite: revogado em outra aba com esta fora do site.
+    eraseStoredCampaign();
   }
 })();

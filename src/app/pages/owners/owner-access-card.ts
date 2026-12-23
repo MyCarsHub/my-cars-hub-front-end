@@ -33,13 +33,10 @@ import { OwnerAccessStatus } from '../../types/owner-access.types';
 import {
   MEMBERS_ROUTE,
   OWNER_ACCESS_CHIP,
-  OWNER_ACCESS_SCOPE,
+  ownerAccessScope,
   ownerInviteQuery,
 } from '../../utils/owner-access-view';
 import { fullDate } from '../../utils/owners-view';
-
-/** Kept for importers of the old location; the sentence lives in `owner-access-view`. */
-export { OWNER_ACCESS_SCOPE };
 
 /**
  * "Acesso do proprietário" no detalhe do proprietário: o ESTADO (sem acesso, convite enviado,
@@ -105,7 +102,7 @@ export { OWNER_ACCESS_SCOPE };
                 [queryParams]="inviteQuery()"
                 data-owner-access-invite
               >Convidar em Membros</a>
-              <p class="text-sm text-fg-muted text-pretty" data-owner-access-scope>{{ scope }}</p>
+              <p class="text-sm text-fg-muted text-pretty" data-owner-access-scope>{{ scope() }}</p>
             }
           }
           <ng-content />
@@ -151,7 +148,7 @@ export { OWNER_ACCESS_SCOPE };
             </span>
           </a>
         }
-        <p class="px-4 pb-4 text-[13px] text-fg-subtle [text-wrap:pretty]" data-owner-access-scope>{{ scope }}</p>
+        <p class="px-4 pb-4 text-sm text-fg-subtle text-pretty" data-owner-access-scope>{{ scope() }}</p>
       }
     </app-list-group>
     }
@@ -181,6 +178,7 @@ export class OwnerAccessCard implements OnInit {
 
   readonly ownerId = input.required<string>();
   readonly ownerName = input('');
+  readonly hasCpf = input.required<boolean>();
   /**
    * Veio de um link antigo `?convidar=1`: ao ler o estado, rola até o cartão e foca o
    * "Convidar em Membros" (ou o próprio cartão, se ele já tem acesso). Avisa
@@ -189,7 +187,7 @@ export class OwnerAccessCard implements OnInit {
   readonly autoInvite = input(false);
   readonly autoInviteDone = output<void>();
 
-  protected readonly scope = OWNER_ACCESS_SCOPE;
+  protected readonly scope = computed(() => ownerAccessScope(this.hasCpf()));
   protected readonly membersRoute = MEMBERS_ROUTE;
   protected readonly status = signal<OwnerAccessStatus | null>(null);
   protected readonly loading = signal(true);

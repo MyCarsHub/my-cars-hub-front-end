@@ -33,13 +33,20 @@ import { describe, it, expect, beforeEach } from 'vitest';
 describe('public/gtag-init.js', () => {
   const source = readFileSync(resolve(process.cwd(), 'public/gtag-init.js'), 'utf8');
 
+  /** O que o arquivo le de um evento `storage` ou `pageshow`. */
+  interface PageEvent {
+    key?: string | null;
+    newValue?: string | null;
+    persisted?: boolean;
+  }
+
   interface FakeWindow {
     location: { hostname: string; href: string; origin: string };
-    sessionStorage: Pick<Storage, 'getItem' | 'setItem'>;
+    sessionStorage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
     localStorage: Pick<Storage, 'getItem'>;
     fetch: (url: string) => Promise<unknown>;
     navigator: { sendBeacon: (url: string) => boolean };
-    addEventListener: (type: string, listener: (event: { key: string | null; newValue: string | null }) => void) => void;
+    addEventListener: (type: string, listener: (event: PageEvent) => void) => void;
     dataLayer?: unknown[];
     gtag?: (...args: unknown[]) => void;
     setAnalyticsConsent?: (granted: boolean) => void;
@@ -59,25 +66,26 @@ describe('public/gtag-init.js', () => {
   let saved: string | null;
   /** O que saiu para a rede, pelos dois caminhos que o gtag.js usa. */
   let network: string[];
-  let onStorage: ((event: { key: string | null; newValue: string | null }) => void) | null;
+  let listeners: Map<string, (event: PageEvent) => void>;
+  /** O navegador avisa a pagina. */
+  const fire = (type: string, event: PageEvent) => listeners.get(type)?.(event);
 
   /** Roda o arquivo REAL com um `window`/`document` controlados. */
   function run(hostname: string, href: string, referrer = ''): void {
     appended = [];
-    onStorage = null;
+    listeners = new Map();
     network = [];
     win = {
       location: { hostname, href, origin: `https://${hostname}` },
       sessionStorage: {
         getItem: (k: string) => tab.get(k) ?? null,
         setItem: (k: string, v: string) => void tab.set(k, v),
+        removeItem: (k: string) => void tab.delete(k),
       },
       localStorage: { getItem: (k: string) => (k === 'analyticsConsent' ? saved : null) },
       fetch: (url) => Promise.resolve(network.push(url)),
       navigator: { sendBeacon: (url) => network.push(url) > 0 },
-      addEventListener: (type, listener) => {
-        if (type === 'storage') onStorage = listener;
-      },
+      addEventListener: (type, listener) => void listeners.set(type, listener),
     };
     doc = {
       referrer,
@@ -235,7 +243,7 @@ describe('public/gtag-init.js', () => {
      * Medicao do proprio Google (troca de tela, clique em link): ele le o endereco CRU e ignora
      * o `page_location` do config. Vazavam a busca, o token e o telefone de um link do WhatsApp.
      */
-    it('os eventos automaticos do gtag.js saem sem query, sem telefone e sem o texto do link', () => {
+    it('os eventos automaticos do gtag.js saem sem query, sem telefone e sem o texto do link ou do botao', () => {
       run(HOST, HOME);
       const sent: unknown[] = [];
       const queue = win.dataLayer as unknown[];
@@ -252,20 +260,54 @@ describe('public/gtag-init.js', () => {
         'gtm.elementUrl': 'https://wa.me/5511999998888?text=Ola',
         'gtm.elementText': 'Falar com Fulano',
       });
+      // Formulario sem `action`: o navegador responde com o endereco inteiro da tela.
+      win.dataLayer?.push({
+        event: 'gtm.formInteract',
+        'gtm.elementId': 'cadastro',
+        'gtm.elementUrl': `${HOME}convite?token=SEGREDO123`,
+      });
+      // O botao de envio pode mostrar o que a pessoa digitou ("Gerar cobranca de R$ X").
+      win.dataLayer?.push({
+        event: 'gtm.formSubmit',
+        'gtm.elementUrl': HOME,
+        'gtm.formSubmitElementText': 'Gerar cobrança de R$ 1.234,00',
+      });
       win.gtag?.('event', 'sign_up', { method: 'google' });
 
-      expect(sent.slice(0, 2)).toEqual([
+      expect(sent.slice(0, 4)).toEqual([
         { event: 'gtm.historyChange-v2', 'gtm.oldUrl': `${HOME}motoristas`, 'gtm.newUrl': `${HOME}convite` },
         { event: 'gtm.linkClick', 'gtm.elementUrl': 'https://wa.me', 'gtm.elementText': '' },
+        { event: 'gtm.formInteract', 'gtm.elementId': 'cadastro', 'gtm.elementUrl': HOME.slice(0, -1) },
+        { event: 'gtm.formSubmit', 'gtm.elementUrl': HOME.slice(0, -1), 'gtm.formSubmitElementText': '' },
       ]);
-      expect(Array.from(sent[2] as ArrayLike<unknown>)).toEqual(['event', 'sign_up', { method: 'google' }]);
+      expect(Array.from(sent[4] as ArrayLike<unknown>)).toEqual(['event', 'sign_up', { method: 'google' }]);
     });
 
     it('revogar em OUTRA aba para o envio nesta; outra chave nao muda nada', () => {
       run(HOST, HOME);
-      onStorage?.({ key: 'mch:theme', newValue: 'dark' });
+      fire('storage', { key: 'mch:theme', newValue: 'dark' });
       expect(typeof win.gtag).toBe('function');
-      onStorage?.({ key: 'analyticsConsent', newValue: null });
+      fire('storage', { key: 'analyticsConsent', newValue: null });
+      expect(win.gtag).toBeUndefined();
+      expect(win[DISABLED]).toBe(true);
+    });
+
+    /** `localStorage.clear()` avisa com a chave nula, e a escolha foi junto. */
+    it('limpar o armazenamento inteiro em OUTRA aba tambem para o envio nesta', () => {
+      run(HOST, HOME);
+      fire('storage', { key: null, newValue: null });
+      expect(win.gtag).toBeUndefined();
+      expect(win[DISABLED]).toBe(true);
+    });
+
+    /** Parada na memoria do navegador, a pagina nao ouviu o aviso da outra aba. */
+    it('pagina que volta com o Voltar le a escolha de novo: revogada em outra aba, para', () => {
+      run(HOST, HOME);
+      fire('pageshow', { persisted: true });
+      expect(typeof win.gtag).toBe('function');
+
+      saved = null;
+      fire('pageshow', { persisted: true });
       expect(win.gtag).toBeUndefined();
       expect(win[DISABLED]).toBe(true);
     });
@@ -379,7 +421,7 @@ describe('public/gtag-init.js', () => {
           href: 'https://www.mycarshub.app.br/?utm_source=google',
           origin: 'https://www.mycarshub.app.br',
         },
-        sessionStorage: { getItem: broken, setItem: broken },
+        sessionStorage: { getItem: broken, setItem: broken, removeItem: broken },
         localStorage: { getItem: () => 'granted' },
         fetch: () => Promise.resolve(),
         navigator: { sendBeacon: () => true },
@@ -393,6 +435,59 @@ describe('public/gtag-init.js', () => {
       new Function('window', 'document', 'URL', source)(win, doc, URL);
 
       expect(config()?.page_location).toBe('https://www.mycarshub.app.br/?utm_source=google');
+      expect(() => win.setAnalyticsConsent?.(false)).not.toThrow();
+    });
+
+    /** Sem aceite nada desta medicao fica no aparelho, nem a campanha. */
+    describe('a campanha so fica guardada com aceite', () => {
+      const ARRIVAL = `${HOME}?utm_source=google&gclid=ABC`;
+      const kept = () => tab.get('ga4Campaign');
+
+      it('antes da escolha fica so na memoria, mesmo saindo e voltando; aceitar guarda', () => {
+        saved = null;
+        run(HOST, ARRIVAL);
+        fire('pageshow', { persisted: true });
+        expect(tab.size).toBe(0);
+        win.setAnalyticsConsent?.(true);
+        expect(kept()).toBe('utm_source=google&gclid=ABC');
+      });
+
+      it('recusar esquece: nada guardado, nem se a pessoa aceitar depois', () => {
+        saved = null;
+        run(HOST, ARRIVAL);
+        win.setAnalyticsConsent?.(false);
+        expect(tab.size).toBe(0);
+        win.setAnalyticsConsent?.(true);
+        expect(tab.size).toBe(0);
+        expect(config()?.page_location).toBe(HOME);
+      });
+
+      it.each<[string, () => void]>([
+        ['nesta aba', () => win.setAnalyticsConsent?.(false)],
+        ['em outra aba', () => fire('storage', { key: 'analyticsConsent', newValue: null })],
+        ['limpando tudo em outra aba', () => fire('storage', { key: null, newValue: null })],
+      ])('revogar %s apaga o que estava guardado', (_where, revoke) => {
+        run(HOST, ARRIVAL);
+        expect(kept()).toBe('utm_source=google&gclid=ABC');
+        revoke();
+        expect(tab.size).toBe(0);
+      });
+
+      it('carga sem aceite apaga o que uma anterior deixou na aba', () => {
+        tab.set('ga4Campaign', 'utm_source=google');
+        saved = 'denied';
+        run(HOST, HOME);
+        expect(tab.size).toBe(0);
+      });
+
+      /** Aceito: quem entra com o Google antes de escolher perde a origem paga. */
+      it('ir ao login do Google antes de escolher perde a campanha', () => {
+        saved = null;
+        run(HOST, ARRIVAL);
+        run(HOST, `${HOME}oauth-success?code=UNICO`, 'https://accounts.google.com/');
+        win.setAnalyticsConsent?.(true);
+        expect(config()?.page_location).toBe(`${HOME}oauth-success`);
+      });
     });
 
     it('o referrer continua sem query, mesmo com campanha', () => {

@@ -961,6 +961,8 @@ describe('InviteLanding (/convite)', () => {
     });
 
     const owner = () => dom().querySelector('app-owner-invite-form') as HTMLElement | null;
+    const google = () => dom().querySelector<HTMLButtonElement>('[data-testid="owner-invite-google"]');
+    const cpfInput = () => dom().querySelector('input#invite-cpf');
 
     it('opens its own dark screen: logo, "Passo 1 de 3", the company, and a dark <html>', async () => {
       TestBed.inject(ThemeService).setPreference('light');
@@ -1027,6 +1029,97 @@ describe('InviteLanding (/convite)', () => {
       expect(dom().querySelector('[data-owner-invite-locked]')).not.toBeNull();
       const button = dom().querySelector('[data-testid="owner-invite-submit"]') as HTMLButtonElement;
       expect(button.disabled).toBe(true);
+      // The backend refuses both ways while the invite is locked.
+      expect(google()?.disabled).toBe(true);
+    });
+
+    /** The rental company may not have this owner's CPF, and only the server knows it. */
+    it('every new owner may enter with Google, and the page says nothing about a CPF on file', async () => {
+      await openWithValidate(pending({ roleCode: 'VEHICLE_OWNER', email: 'antonio@exemplo.com' }));
+      expect(google()?.textContent).toContain('Entrar com Google');
+      expect(google()?.querySelector('img')?.getAttribute('src')).toBe('png/google-logo.png');
+      expect(cpfInput()).not.toBeNull();
+      // Which Google account to pick: the one the invite was sent to.
+      expect(dom().querySelector('[data-owner-invite-summary]')?.textContent).toContain('antonio@exemplo.com');
+      expect(text()).not.toMatch(/cadastr|CNPJ/i);
+    });
+
+    it('the terms notice is read before either way in, once', async () => {
+      await openWithValidate(pending({ roleCode: 'VEHICLE_OWNER' }));
+      expect(text().match(/você concorda/g)).toHaveLength(1);
+      const notice = dom().querySelector('[data-owner-invite-terms]') as HTMLElement;
+      expect(notice.textContent).toContain('Ao entrar com Google ou continuar com o CPF, você concorda');
+      expect(Array.from(notice.querySelectorAll('a'), (a) => a.getAttribute('href'))).toEqual([
+        '/termos-de-uso',
+        '/politica-de-privacidade',
+      ]);
+      expect(notice.nextElementSibling).toBe(google());
+      expect(notice.compareDocumentPosition(cpfInput() as Element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+
+    it('the steps belong to the CPF way only: Google skips the other two', async () => {
+      await openWithValidate(pending({ roleCode: 'VEHICLE_OWNER' }));
+      const steps = dom().querySelectorAll('app-owner-journey-steps');
+      expect(steps).toHaveLength(1);
+      expect(steps[0].closest('form')).toBe(cpfInput()?.closest('form'));
+      expect(google()?.closest('form')).toBeNull();
+    });
+
+    it('"Entrar com Google" keeps the invite in this tab and takes the route of the login', async () => {
+      await openWithValidate(pending({ roleCode: 'VEHICLE_OWNER' }));
+      sessionStorage.removeItem(PENDING_INVITE_TOKEN_KEY);
+      google()?.click();
+      harness.detectChanges();
+      expect(sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY)).toBe('tok-123');
+      expect(loginWithGoogle).toHaveBeenCalledTimes(1);
+      expect(google()?.disabled).toBe(true);
+      expect(google()?.textContent).toContain('Redirecionando…');
+      backend.expectNone(byUrl(`${API}/invites/accept`));
+
+      // "Back" from the page of Google restores this one as it was left.
+      window.dispatchEvent(new Event('pageshow'));
+      harness.detectChanges();
+      expect(google()?.disabled).toBe(false);
+    });
+
+    async function backFromGoogle(overrides: Partial<InviteValidateResponse>): Promise<void> {
+      sessionStorage.setItem('token', jwt({ sub: 'u2', exp: 4_000_000_000 }));
+      sessionStorage.setItem(PENDING_INVITE_TOKEN_KEY, 'tok-123');
+      await open('/convite', { [INVITE_RESUME_STATE_KEY]: true });
+      validateRequest().flush(pending(overrides));
+      await settle();
+    }
+
+    async function refuseAccount(): Promise<void> {
+      backend
+        .expectOne(byUrl(`${API}/invites/accept-as-member`))
+        .flush({ code: 'INVITE_EMAIL_MISMATCH', message: 'x' }, { status: 403, statusText: 'x' });
+      await settle();
+    }
+
+    it('back with ANOTHER Google account (the invite still reads as NEW): says so, and the CPF is one tap away', async () => {
+      await backFromGoogle({ roleCode: 'VEHICLE_OWNER', accountKind: 'NEW' });
+      await refuseAccount();
+      expect(text()).toContain('Este convite foi enviado para outro e-mail');
+      expect(text()).toContain('Entrar com outra conta Google');
+      dom().querySelector<HTMLButtonElement>('[data-testid="owner-use-cpf"]')?.click();
+      harness.detectChanges();
+      expect(cpfInput()).not.toBeNull();
+      expect(google()).not.toBeNull();
+    });
+
+    it('an owner who already has an account is not sent to the CPF (the server would refuse it)', async () => {
+      await backFromGoogle({ roleCode: 'VEHICLE_OWNER', accountKind: 'EXISTING' });
+      await refuseAccount();
+      expect(text()).toContain('Entrar com outra conta Google');
+      expect(dom().querySelector('[data-testid="owner-use-cpf"]')).toBeNull();
+    });
+
+    it('a new MANAGER back from a Google login still gets the CPF form, and no Google button', async () => {
+      await backFromGoogle({ roleCode: 'MANAGER', accountKind: 'NEW' });
+      backend.expectNone(byUrl(`${API}/invites/accept-as-member`));
+      expect(cpfInput()).not.toBeNull();
+      expect(google()).toBeNull();
     });
   });
 });

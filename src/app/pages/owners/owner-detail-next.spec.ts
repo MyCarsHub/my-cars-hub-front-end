@@ -62,7 +62,7 @@ describe('OwnerDetail no visual novo', () => {
   let history: ReturnType<typeof vi.fn>;
   let read: ReturnType<typeof vi.fn>;
 
-  function setup(rows: PeriodBreakdown[]) {
+  function setup(rows: PeriodBreakdown[], detail = DETAIL) {
     TestBed.resetTestingModule();
     // Objetos novos a cada leitura, como os do servidor.
     history = vi.fn(() => of(rows.map((p) => row({ ...p }))));
@@ -76,7 +76,7 @@ describe('OwnerDetail no visual novo', () => {
           provide: ActivatedRoute,
           useValue: { snapshot: { paramMap: convertToParamMap({ id: 'o1' }), queryParamMap: convertToParamMap({}) } },
         },
-        { provide: OwnersService, useValue: { get: () => of(DETAIL), remove: () => NEVER } },
+        { provide: OwnersService, useValue: { get: () => of(detail), remove: () => NEVER } },
         { provide: OwnerPayoutPeriodsService, useValue: { history, statement: read, periods: () => NEVER, mark: () => NEVER } },
         { provide: OwnerPayoutEditService, useValue: { carsSince: () => of([]), days: () => NEVER, previewDates: () => NEVER } },
         { provide: OwnerAccessService, useValue: { status: () => of({ state: 'NONE' }) } },
@@ -121,6 +121,13 @@ describe('OwnerDetail no visual novo', () => {
     expect(dock.offer()?.quiet?.()).toBe(true);
     dock.offer()?.run();
     expect(navigate).toHaveBeenCalledWith(['/proprietarios', 'o1', 'repasse'], { queryParams: { periodo: '2026-12' } });
+  });
+
+  it('o cartão de acesso diz só as entradas que este proprietário tem', () => {
+    const scope = (cpfMasked: string | null) =>
+      setup([], { ...DETAIL, owner: { ...DETAIL.owner, cpfMasked, cnpjMasked: '**.***.***/****-81' } }).text('[data-owner-access-scope]');
+    expect(scope(null)).toContain('Ele entra com Google, e só consulta:');
+    expect(scope('***.000.000-**')).toContain('Ele entra com Google ou com CPF e um código no e-mail, e só consulta:');
   });
 
   it('período fechado: o mais antigo a marcar vem primeiro e um toque abre a folha', () => {

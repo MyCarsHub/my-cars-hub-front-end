@@ -572,7 +572,12 @@
             caminho pode conter o identificador interno de um cadastro. O Google recebe também a
             rolagem da página e o clique em links para outros sites (só o domínio do link), e é
             avisado quando uma conta é criada ou o primeiro veículo é cadastrado, sem nome, e-mail
-            ou empresa.
+            ou empresa. Recebe também o idioma, o tamanho da tela, o tempo em cada página e um
+            código aleatório, guardado no cookie, que reconhece este navegador. Registra ainda
+            quando você começa a preencher um formulário, e pode registrar quando o envia: o
+            identificador e o nome interno do formulário e do primeiro campo usado, o tipo e a
+            posição desse campo, o número de campos e o domínio de destino. O que você digita nos
+            campos e o texto dos botões não são enviados.
           </p>
           <p>
             Você pode mudar de ideia quando quiser:
@@ -650,9 +655,10 @@
               <strong>Andamento de telas</strong>: plano escolhido e pagamento em andamento
               (<code>planIntent</code>, <code>billingCheckoutPending</code>, <code>billingCheckoutPlanCode</code>),
               locadora adicionada, com o e-mail do dono (<code>addCompanyReturn</code>), placas da
-              consulta de multas em andamento (<code>fineLookupBatch</code>), campanha do link de
-              chegada e clique na página inicial (<code>ga4Campaign</code>, <code>mch:lp-cta</code>), avisos
-              já vistos e cartões abertos (<code>tipsLater</code>, <code>mch:paywall-shown</code>, <code>mch:past-due-later</code>, <code>rental-detail</code>).
+              consulta de multas em andamento (<code>fineLookupBatch</code>), clique na página
+              inicial (<code>mch:lp-cta</code>), campanha do link de chegada, só com cookies aceitos
+              (<code>ga4Campaign</code>), avisos já vistos e cartões abertos
+              (<code>tipsLater</code>, <code>mch:paywall-shown</code>, <code>mch:past-due-later</code>, <code>rental-detail</code>).
             </li>
           </ul>
           <p>
@@ -1316,7 +1322,12 @@
             the path may contain the internal identifier of a record. Google also receives page
             scrolling and clicks on links to other sites (only the link's domain), and is told when
             an account is created or the first vehicle is registered, with no name, email or
-            company.
+            company. It also receives the language, the screen size, the time on each page and a
+            random code, kept in the cookie, that recognises this browser. It also records when you
+            start filling in a form, and may record when you submit it: the identifier and internal
+            name of the form and of the first field used, the type and position of that field, the
+            number of fields and the destination domain. What you type in the fields and the text of
+            the buttons are not sent.
           </p>
           <p>
             You can change your mind at any time:
@@ -1391,9 +1402,10 @@
               <strong>Screens in progress</strong>: chosen plan and payment in progress
               (<code>planIntent</code>, <code>billingCheckoutPending</code>, <code>billingCheckoutPlanCode</code>),
               rental company added, with its owner's email (<code>addCompanyReturn</code>), plates
-              of the fine lookup in progress (<code>fineLookupBatch</code>), campaign of the
-              arrival link and click on the home page (<code>ga4Campaign</code>, <code>mch:lp-cta</code>),
-              notices already seen and open cards (<code>tipsLater</code>, <code>mch:paywall-shown</code>, <code>mch:past-due-later</code>, <code>rental-detail</code>).
+              of the fine lookup in progress (<code>fineLookupBatch</code>), click on the home page
+              (<code>mch:lp-cta</code>), campaign of the arrival link, only with cookies accepted
+              (<code>ga4Campaign</code>), notices already seen and open cards
+              (<code>tipsLater</code>, <code>mch:paywall-shown</code>, <code>mch:past-due-later</code>, <code>rental-detail</code>).
             </li>
           </ul>
           <p>

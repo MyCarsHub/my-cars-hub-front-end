@@ -92,6 +92,7 @@ describe('OwnerInviteForm', () => {
       const id = el.querySelector('[data-owner-invite-email]')?.getAttribute('aria-describedby');
       return el.querySelector(`[id="${id}"]`)?.textContent;
     };
+    const scope = (el: HTMLElement) => el.querySelector('[data-owner-invite-scope]')?.textContent;
 
     it.each(['NONE', 'INVITED'] as const)('%s: avisa da conta Google antes de enviar, sem travar', (state) => {
       const { el, submit, invite } = setup({ state, email: 'a@exemplo.com' }, undefined, CNPJ_ONLY, next);
@@ -100,9 +101,16 @@ describe('OwnerInviteForm', () => {
       expect(invite).toHaveBeenCalledTimes(1);
     });
 
-    it('com CPF no cadastro o aviso não aparece', () => {
+    it.each(['NONE', 'INVITED', 'ACTIVE'] as const)('%s: a folha inteira só fala do Google', (state) => {
+      const { el } = setup({ state, email: 'a@exemplo.com' }, undefined, CNPJ_ONLY, next);
+      expect(scope(el)).toContain('Ele entra com Google, e só consulta:');
+      expect(el.textContent).not.toContain('código');
+    });
+
+    it('com CPF no cadastro o aviso não aparece, e a frase diz as duas entradas', () => {
       const { el } = setup({ state: 'NONE' }, undefined, OWNER, next);
       expect(el.textContent).not.toContain('conta Google');
+      expect(scope(el)).toContain('Ele entra com Google ou com CPF e um código no e-mail, e só consulta:');
     });
   });
 

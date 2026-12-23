@@ -144,6 +144,17 @@ describe('ConsentService', () => {
     });
   });
 
+  /** Cookie de um aceite antigo, com a escolha ja perdida: recusar nao pode deixa-lo la. */
+  it('recusar tambem apaga os cookies do GA4, e so eles', () => {
+    document.cookie = '_ga=GA1.1.1; path=/';
+    document.cookie = '_ga_SW8RSDYTQN=GS1.1.1; path=/';
+    document.cookie = 'preferencia=escuro; path=/';
+
+    make().reject();
+
+    expect(document.cookie).toBe('preferencia=escuro');
+  });
+
   it('valor invalido guardado a mao e tratado como indeciso', () => {
     localStorage.setItem('analyticsConsent', 'talvez');
 
