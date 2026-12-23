@@ -41,15 +41,15 @@ export const CHOICE_CHOSEN = 'bg-black text-white dark:bg-white dark:text-black'
  * porque três telas arredondam a opção pelo CSS da página, que vence utilitário.
  */
 const OPTION =
-  'relative inline-flex items-center justify-center gap-1.5 min-h-[44px] shrink-0 rounded-full! ' +
+  'relative inline-flex items-center justify-center gap-1.5 min-h-[44px] shrink-0 ' +
   'border-0 whitespace-nowrap cursor-pointer select-none transition-colors duration-200 ' +
   'motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 ' +
   'focus-visible:outline-primary-500';
 const OPTION_ON = 'text-white dark:text-black font-semibold';
 const OPTION_OFF = 'text-fg-muted hover:text-fg font-medium';
 
-export function choiceOption(chosen: boolean): string {
-  return `${OPTION} ${chosen ? OPTION_ON : OPTION_OFF}`;
+export function choiceOption(chosen: boolean, corner = 'rounded-full!'): string {
+  return `${OPTION} ${corner} ${chosen ? OPTION_ON : OPTION_OFF}`;
 }
 
 const LOOK = 'absolute -z-1 top-0 left-0 rounded-full bg-black dark:bg-white pointer-events-none';

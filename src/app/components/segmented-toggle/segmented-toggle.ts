@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  booleanAttribute,
   computed,
   inject,
   input,
@@ -75,6 +76,12 @@ const BADGE_INACTIVE = 'bg-success-800';
  * seletores, porque o `bg-surface-sunken` das telas some no cartão escuro.
  */
 const NEXT_CONTAINER = `${CHOICE_GROUP} max-w-full rounded-full! ${CHOICE_FILL_OVER} ${CHOICE_SCROLL}`;
+/** Dentro de um formulário: a caixa de um campo (48px, contorno), com as opções em partes iguais. */
+const NEXT_FIELD =
+  `${CHOICE_GROUP} w-full max-w-full rounded-field! bg-transparent! shadow-none! p-0.5! gap-0! border-0! ` +
+  `ring-1 ring-inset ring-edge-field ${CHOICE_SCROLL}`;
+/** O canto da opção e do marcador, 2px para dentro do canto do campo. */
+const FIELD_CORNER = 'rounded-xl!';
 /** Um verde só nos dois estados: o par da escolha (branco ou preto) não deixa um fundo translúcido. */
 const NEXT_BADGE = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-success-800 text-white';
 
@@ -99,7 +106,7 @@ const NEXT_BADGE = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-success-80
 @Component({
   selector: 'app-segmented-toggle',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'inline-block next:max-w-full' },
+  host: { class: 'inline-block next:max-w-full', '[class.next:block]': 'field()' },
   imports: [SelectionMarker],
   template: `
     <div
@@ -112,7 +119,7 @@ const NEXT_BADGE = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-success-80
       (focusout)="keyboard.onFocusOut($event)"
     >
       @if (next()) {
-        <span [appSelectionMarker]="value()" [among]="options()"></span>
+        <span [appSelectionMarker]="value()" [among]="options()" [class]="corner()"></span>
       }
       @for (option of options(); track option.value; let i = $index) {
         <button
@@ -154,13 +161,25 @@ export class SegmentedToggle<T> {
   /** Tamanho do texto das opções. Substitui, não acumula. */
   readonly textClass = input('text-sm');
 
+  /**
+   * Visual novo: o toggle é um CAMPO do formulário ('Frequência'), com a altura, o canto e o contorno
+   * dos outros campos e as opções dividindo a largura. Sem efeito no visual de hoje.
+   */
+  readonly field = input(false, { transform: booleanAttribute });
+
   readonly selectionChange = output<T>();
 
   protected readonly next = inject(UiNext).on;
   private readonly segments = viewChildren<ElementRef<HTMLButtonElement>>('segment');
 
+  private readonly look = computed(() => {
+    if (!this.next()) return '';
+    return ` ${this.field() ? NEXT_FIELD : NEXT_CONTAINER}`;
+  });
+  protected readonly corner = computed(() => (this.field() ? FIELD_CORNER : ''));
+
   protected readonly containerClasses = computed(
-    () => `${CONTAINER_BASE} ${this.containerClass()}${this.next() ? ` ${NEXT_CONTAINER}` : ''}`,
+    () => `${CONTAINER_BASE} ${this.containerClass()}${this.look()}`,
   );
 
   protected readonly keyboard = new RovingChoice<T>({
@@ -172,7 +191,11 @@ export class SegmentedToggle<T> {
 
   protected segmentClass(option: SegmentedToggleOption<T>): string {
     const chosen = option.value === this.value();
-    if (this.next()) return `${choiceOption(chosen)} px-5 ${this.textClass()}`;
+    if (this.next()) {
+      return this.field()
+        ? `${choiceOption(chosen, FIELD_CORNER)} flex-1 px-3 text-base`
+        : `${choiceOption(chosen)} px-5 ${this.textClass()}`;
+    }
     const state = chosen ? this.activeClass() : this.inactiveClass();
     return `${SEGMENT_BASE} ${this.textClass()} ${state}`;
   }

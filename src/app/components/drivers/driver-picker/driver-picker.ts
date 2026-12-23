@@ -60,13 +60,13 @@ export function filterDrivers<T extends DriverPickerItem>(items: readonly T[], q
           data-testid="driver-picker-search"
           [value]="query()"
           (input)="onSearch($event)"
-          class="w-full min-h-[48px] pl-9 pr-3 text-base border border-edge-field rounded-xl bg-surface
+          class="w-full min-h-[48px] pl-9 pr-3 text-base border border-edge-field rounded-field bg-surface
                  text-fg focus:outline-none focus:ring-2 focus:ring-primary-400"
         />
       </div>
 
       @if (visible().length === 0) {
-        <p class="rounded-xl border border-dashed border-edge-strong p-5 text-center text-sm font-semibold text-fg"
+        <p class="rounded-inner border border-dashed border-edge-strong p-5 text-center text-sm font-semibold text-fg"
            data-testid="driver-picker-empty">
           {{ query().trim() ? 'Nenhum motorista encontrado com essa busca.' : emptyText() }}
         </p>
@@ -80,14 +80,14 @@ export function filterDrivers<T extends DriverPickerItem>(items: readonly T[], q
                 [attr.aria-pressed]="d.id === selectedId()"
                 (click)="picked.emit(d)"
                 class="enter-up press press-soft w-full min-h-[56px] px-3 py-2 rounded-xl text-left flex items-center gap-3
-                       hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                       hover:bg-surface-muted next:hover:bg-fg/[0.04] next:aria-pressed:bg-fg/[0.07] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
                 [class.bg-primary-50]="d.id === selectedId()"
                 [class.dark:bg-primary-500/10]="d.id === selectedId()"
                 [style.--stagger-i]="i"
               >
                 <span class="min-w-0 flex-1 block text-base font-semibold text-fg truncate">{{ label(d.name) }}</span>
                 @if (d.id === selectedId()) {
-                  <svg class="shrink-0 text-primary-600 dark:text-primary-400" xmlns="http://www.w3.org/2000/svg" width="18" height="18"
+                  <svg class="shrink-0 text-primary-600 dark:text-primary-400 next:text-emerald-700 next:dark:text-emerald-400" xmlns="http://www.w3.org/2000/svg" width="18" height="18"
                        viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
                        stroke-linejoin="round" aria-hidden="true">
                     <polyline points="20 6 9 17 4 12" />
@@ -99,7 +99,7 @@ export function filterDrivers<T extends DriverPickerItem>(items: readonly T[], q
         </ul>
       }
       @if (truncated() && !query().trim()) {
-        <p class="text-xs text-fg-subtle text-center" data-testid="driver-picker-more">
+        <p class="text-xs text-fg-subtle text-center next:text-sm" data-testid="driver-picker-more">
           Mostrando {{ drivers().length }} de {{ total() }}. Busque pelo nome para achar os outros.
         </p>
       }
