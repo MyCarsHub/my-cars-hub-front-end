@@ -1,17 +1,25 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ListGroup, ListRow } from '../../../../components/core/list-group/list-group';
+import { ListChevron, ListGroup, ListRow } from '../../../../components/core/list-group/list-group';
 import { AlertBanner } from '../../../../components/alert-banner/alert-banner';
-import { StatusChip } from '../../../../components/core/status-chip/status-chip';
+import { Icon } from '../../../../components/core/icon/icon';
+import type { IconName } from '../../../../components/core/icon/icon-set';
+import { LEGACY_ICONS } from '../../../../components/core/icon/legacy-icons';
+import { StatusChip, StatusChipTone } from '../../../../components/core/status-chip/status-chip';
+import { UiNext } from '../../../../services/ui-next.service';
+import type { Vehicle } from '../../../../types/vehicle.types';
 import { VehiclePendencia } from '../../../../types/vehicle-pendencia.types';
 import {
   brl,
   dayMonth,
   pendenciaChip,
+  pendenciaIcon,
   pendenciaKm,
   pendenciaRoute,
   pendenciaTitle,
 } from '../../vehicle-page.model';
+import { nextTone, withCommas } from '../vehicle-sections/vehicle-sections-next';
 
 /** "Precisa de atenção" mostra no máximo isto; o resto fica em "Ver tudo". */
 export const ATTENTION_MAX_ROWS = 3;
@@ -22,6 +30,37 @@ interface AttentionRow {
   readonly chip: ReturnType<typeof pendenciaChip>;
   readonly value: string | null;
   readonly route: string[];
+  /** Visual novo: o ícone, a cor do chip, o motivo por extenso e só o dinheiro à direita. */
+  readonly glyph: IconName;
+  readonly tone: StatusChipTone;
+  readonly reason: string;
+  readonly amount: string | null;
+}
+
+/** IPVA é dinheiro no desenho novo; o resto segue o ícone de hoje. */
+const glyphOf = (p: VehiclePendencia): IconName =>
+  p.type === 'IPVA' ? 'money' : LEGACY_ICONS.vehicle[pendenciaIcon(p)];
+
+/** "Troca de óleo e filtro, em 28/12 ou 52.000 km": o motivo, e até quando o que ainda não venceu. */
+function reasonOf(p: VehiclePendencia): string {
+  const by = [
+    p.urgency === 'DUE_SOON' && p.dueDate ? `em ${dayMonth(p.dueDate)}` : null,
+    p.dueHodometer !== null ? pendenciaKm(p.dueHodometer) : null,
+  ].filter(Boolean);
+  return withCommas([p.description, by.join(' ou ')].filter(Boolean).join(', '));
+}
+
+/** RENAVAM, chassi e UF são pedidos na hora de usar (alugar, buscar multas): faltar não é erro. */
+function missingData(v: Vehicle | null): string | null {
+  if (!v || v.sale) return null;
+  const names = [
+    v.renavam ? null : 'RENAVAM',
+    v.chassis ? null : 'chassi',
+    v.plateUf ? null : 'UF da placa',
+  ].filter((n) => n !== null);
+  if (names.length === 0) return null;
+  const last = names.at(-1);
+  return `Falta ${names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${last}` : last}`;
 }
 
 function rowValue(p: VehiclePendencia): string | null {
@@ -39,65 +78,148 @@ function rowValue(p: VehiclePendencia): string | null {
 @Component({
   selector: 'app-vehicle-attention',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertBanner, ListGroup, ListRow, RouterLink, StatusChip],
+  imports: [
+    AlertBanner,
+    Icon,
+    ListChevron,
+    ListGroup,
+    ListRow,
+    NgTemplateOutlet,
+    RouterLink,
+    StatusChip,
+  ],
   host: { class: 'block min-w-0' },
   template: `
-    <app-list-group heading="Precisa de atenção" headingId="vehicle-attention" flushTop>
-      @if (more() > 0) {
-        <a
-          groupNote
-          data-attention-all
-          class="press inline-flex min-h-11 items-end px-1.5 pb-2 text-sm font-semibold text-primary-700 dark:text-primary-300"
-          [routerLink]="['/veiculos', vehicleId(), 'pendencias']"
-          >Ver tudo · {{ total() }}</a
-        >
-      }
-      @if (error()) {
-        <div class="p-3" data-pendencias-failed>
-          <app-alert-banner variant="error">
-            Não foi possível ler as pendências deste carro.
-            <button
-              type="button"
-              (click)="retry.emit()"
-              class="ml-2 min-h-11 cursor-pointer font-semibold underline"
-            >
-              Tentar novamente
-            </button>
-          </app-alert-banner>
-        </div>
-      } @else if (!loaded()) {
-        <div
-          class="h-36 bg-placeholder-fill animate-pulse motion-reduce:animate-none"
-          role="status"
-          aria-label="Carregando o que precisa de atenção"
-        ></div>
-      } @else {
-        @for (row of rows(); track row.id) {
-          <a appListRow data-attention-row [routerLink]="row.route">
-            <span class="t"
-              ><b class="truncate">{{ row.title }}</b></span
-            >
-            <app-status-chip size="sm" [tone]="row.chip.tone">{{ row.chip.label }}</app-status-chip>
-            @if (row.value) {
-              <span class="v tabular-nums">{{ row.value }}</span>
-            }
-          </a>
-        } @empty {
-          <div appListRow data-attention-empty>
-            <span class="t"><b>Nada a resolver</b></span>
-            <app-status-chip size="sm" tone="green">Em dia</app-status-chip>
-          </div>
+    @if (next()) {
+      <app-list-group heading="Precisa de atenção" headingId="vehicle-attention" flushTop>
+        @if (items().length > 0) {
+          <a
+            groupNote
+            data-attention-all
+            class="press -mt-4 -mb-1 inline-flex min-h-11 items-center rounded-button px-1.5 text-sm font-semibold text-primary-700 dark:text-primary-300
+                   focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+            [routerLink]="['/veiculos', vehicleId(), 'pendencias']"
+            >Ver todas{{ more() > 0 ? ' (' + total() + ')' : '' }}</a
+          >
         }
-      }
-    </app-list-group>
+        @if (missing(); as fields) {
+          <a appListRow data-missing-data [routerLink]="['/veiculos', vehicleId(), 'editar']">
+            <app-icon class="w-8 flex-none justify-center text-fg" name="file" />
+            <span class="t"
+              ><b>Dados pendentes</b><small>{{ fields }}</small></span
+            >
+            <app-list-chevron />
+          </a>
+        }
+        @if (error()) {
+          <ng-container [ngTemplateOutlet]="failed" />
+        } @else if (!loaded()) {
+          <ng-container [ngTemplateOutlet]="reading" />
+        } @else {
+          @for (row of rows(); track row.id) {
+            <a appListRow data-attention-row [routerLink]="row.route">
+              <app-icon class="w-8 flex-none justify-center text-fg" [name]="row.glyph" />
+              <span class="t">
+                <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <b>{{ row.title }}</b>
+                  <app-status-chip size="sm" [tone]="row.tone">{{
+                    row.chip.label
+                  }}</app-status-chip>
+                </span>
+                <small>{{ row.reason }}</small>
+              </span>
+              @if (row.amount) {
+                <span class="v text-fg!">{{ row.amount }}</span>
+              }
+              <app-list-chevron />
+            </a>
+          } @empty {
+            @if (!missing()) {
+              <div appListRow data-attention-empty>
+                <app-icon class="w-8 flex-none justify-center text-fg" name="check-circle" />
+                <span class="t">
+                  <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <b>Nada a resolver</b>
+                    <app-status-chip size="sm" tone="green">Em dia</app-status-chip>
+                  </span>
+                </span>
+              </div>
+            }
+          }
+        }
+      </app-list-group>
+    } @else {
+      <app-list-group heading="Precisa de atenção" headingId="vehicle-attention" flushTop>
+        @if (more() > 0) {
+          <a
+            groupNote
+            data-attention-all
+            class="press inline-flex min-h-11 items-end px-1.5 pb-2 text-sm font-semibold text-primary-700 dark:text-primary-300"
+            [routerLink]="['/veiculos', vehicleId(), 'pendencias']"
+            >Ver tudo · {{ total() }}</a
+          >
+        }
+        @if (error()) {
+          <ng-container [ngTemplateOutlet]="failed" />
+        } @else if (!loaded()) {
+          <ng-container [ngTemplateOutlet]="reading" />
+        } @else {
+          @for (row of rows(); track row.id) {
+            <a appListRow data-attention-row [routerLink]="row.route">
+              <span class="t"
+                ><b class="truncate">{{ row.title }}</b></span
+              >
+              <app-status-chip size="sm" [tone]="row.chip.tone">{{
+                row.chip.label
+              }}</app-status-chip>
+              @if (row.value) {
+                <span class="v tabular-nums">{{ row.value }}</span>
+              }
+            </a>
+          } @empty {
+            <div appListRow data-attention-empty>
+              <span class="t"><b>Nada a resolver</b></span>
+              <app-status-chip size="sm" tone="green">Em dia</app-status-chip>
+            </div>
+          }
+        }
+      </app-list-group>
+    }
+
+    <ng-template #failed>
+      <div class="p-3" data-pendencias-failed>
+        <app-alert-banner variant="error">
+          Não foi possível ler as pendências deste carro.
+          <button
+            type="button"
+            (click)="retry.emit()"
+            class="ml-2 min-h-11 cursor-pointer font-semibold underline"
+          >
+            Tentar novamente
+          </button>
+        </app-alert-banner>
+      </div>
+    </ng-template>
+    <ng-template #reading>
+      <div
+        class="h-36 bg-placeholder-fill animate-pulse motion-reduce:animate-none"
+        role="status"
+        aria-label="Carregando o que precisa de atenção"
+      ></div>
+    </ng-template>
   `,
 })
 export class VehicleAttention {
   readonly vehicleId = input.required<string>();
+  /** Visual novo: o cadastro, para dizer o que falta nele. */
+  readonly vehicle = input<Vehicle | null>(null);
   readonly items = input<readonly VehiclePendencia[]>([]);
   readonly loaded = input(false);
   readonly error = input(false);
   readonly retry = output<void>();
+
+  protected readonly next = inject(UiNext).on;
+  protected readonly missing = computed(() => missingData(this.vehicle()));
 
   private readonly urgent = computed(() =>
     this.items().filter((p) => p.urgency === 'OVERDUE' || p.urgency === 'DUE_SOON'),
@@ -115,6 +237,10 @@ export class VehicleAttention {
         chip: pendenciaChip(p),
         value: rowValue(p),
         route: pendenciaRoute(p),
+        glyph: glyphOf(p),
+        tone: nextTone(pendenciaChip(p).tone),
+        reason: reasonOf(p),
+        amount: p.amountCents === null ? null : brl(p.amountCents),
       })),
   );
 }

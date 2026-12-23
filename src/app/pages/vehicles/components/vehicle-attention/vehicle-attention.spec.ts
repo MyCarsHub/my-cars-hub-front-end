@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { VehiclePendencia } from '../../../../types/vehicle-pendencia.types';
 import { VehicleAttention } from './vehicle-attention';
+import { provideUiNextOn } from '../../../../services/ui-next.testing';
 
 const pendencia = (id: string, over: Partial<VehiclePendencia> = {}): VehiclePendencia => ({
   type: 'FINE',
@@ -38,8 +39,15 @@ class Host {
   retries = 0;
 }
 
-describe('VehicleAttention', () => {
-  beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([])] }));
+describe.each([
+  { look: 'visual de hoje', on: false },
+  { look: 'visual novo', on: true },
+])('VehicleAttention ($look)', ({ on }) => {
+  beforeEach(() =>
+    TestBed.configureTestingModule({
+      providers: [...(on ? [provideUiNextOn()] : []), provideRouter([])],
+    }),
+  );
 
   function render(init: (h: Host) => void = () => undefined) {
     const fixture = TestBed.createComponent(Host);
@@ -55,14 +63,15 @@ describe('VehicleAttention', () => {
       h.items.set(['a', 'b', 'c', 'd', 'e'].map((id) => pendencia(id))),
     );
     expect(rows()).toHaveLength(3);
-    expect(all()?.textContent?.trim()).toBe('Ver tudo · 5');
+    expect(all()?.textContent?.trim()).toBe(on ? 'Ver todas (5)' : 'Ver tudo · 5');
     expect(all()?.getAttribute('href')).toBe('/veiculos/veh-1/pendencias');
   });
 
-  it('com 3 ou menos não há "Ver tudo"', () => {
+  it('com 3 ou menos: hoje sem "Ver tudo"; no visual novo "Ver todas", sem a conta', () => {
     const { rows, all } = render((h) => h.items.set(['a', 'b', 'c'].map((id) => pendencia(id))));
     expect(rows()).toHaveLength(3);
-    expect(all()).toBeNull();
+    if (on) expect(all()?.textContent?.trim()).toBe('Ver todas');
+    else expect(all()).toBeNull();
   });
 
   it('linha curta: nome, chip e valor, e leva a onde se resolve', () => {

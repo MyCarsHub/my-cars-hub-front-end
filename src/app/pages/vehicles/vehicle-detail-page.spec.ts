@@ -22,9 +22,13 @@ import type { IpvaYear } from '../../types/vehicle-ipva.types';
 import type {
   VehiclePendencia,
 } from '../../types/vehicle-pendencia.types';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 
 /** A página única do carro: segmentos, os dois vazios, pendências e o que cada falha deixa em pé. */
-describe('VehicleDetail, página única', () => {
+describe.each([
+  { look: 'visual de hoje', on: false },
+  { look: 'visual novo', on: true },
+])('VehicleDetail, página única ($look)', ({ on }) => {
   const VEHICLE_ID = 'veh-1';
 
   const baseVehicle: Vehicle = {
@@ -156,7 +160,7 @@ describe('VehicleDetail, página única', () => {
     (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
   /** Abre o menu de 3 pontos (do computador, ou do celular) e devolve os itens. */
   const menuItems = (where: 'desktop' | 'mobile' = 'desktop'): HTMLButtonElement[] => {
-    const root = host().querySelector<HTMLElement>(`[data-page-actions="${where}"]`)!;
+    const root = host().querySelector<HTMLElement>(`[data-page-actions="${on ? 'page' : where}"]`)!;
     // Computador: menu suspenso; celular: folha de baixo (VdCel).
     const trigger = root.querySelector<HTMLButtonElement>('button[aria-haspopup]')!;
     if (trigger.getAttribute('aria-expanded') !== 'true') {
@@ -166,7 +170,7 @@ describe('VehicleDetail, página única', () => {
     return Array.from(root.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
   };
   const menuItem = (label: string, where: 'desktop' | 'mobile' = 'desktop') =>
-    menuItems(where).find((x) => text(x.querySelector('span')) === label);
+    menuItems(where).find((x) => text(x.querySelector('[data-label]')) === label);
   /** A página única (sem abas desde o FEAT-0701). */
   const page = () => host().querySelector<HTMLElement>('[data-vehicle-page]')!;
   /** As linhas de "Precisa de atenção": o número de pendências mora nelas agora. */
@@ -215,7 +219,7 @@ describe('VehicleDetail, página única', () => {
 
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      providers: [
+      providers: [...(on ? [provideUiNextOn()] : []), 
         provideRouter([]),
         provideNoopAnimations(),
         // A seção de IPVA nunca vai à rede neste spec.
@@ -313,7 +317,7 @@ describe('VehicleDetail, página única', () => {
       'para a devolução',
     );
     expect(text(hero)).toContain('Semanal');
-    expect(text(hero)).toContain('por semana');
+    expect(text(hero)).toContain(on ? 'Por semana' : 'por semana');
     expect(hero?.querySelector('a')?.getAttribute('href')).toBe('/alugueis/r-1');
     expect(text(hero?.querySelector('a') ?? null)).toBe('Ver aluguel');
   });
@@ -698,7 +702,7 @@ describe('VehicleDetail, página única', () => {
       });
       const chip = host().querySelector('[data-row="licensing"] app-status-chip');
       expect(text(chip)).toContain('Vencido');
-      expect(chip?.className).toContain('bg-primary-50');
+      expect(chip?.className).toContain(on ? 'bg-rose-100' : 'bg-primary-50');
     });
 
     it('IPVA vencido guardado como PENDING não lê "Pendente"', async () => {
@@ -708,7 +712,7 @@ describe('VehicleDetail, página única', () => {
       });
       const chip = host().querySelector('[data-row="ipva"] app-status-chip');
       expect(text(chip)).toContain('Vencido');
-      expect(chip?.className).toContain('bg-primary-50');
+      expect(chip?.className).toContain(on ? 'bg-rose-100' : 'bg-primary-50');
     });
 
     it('licenciamento futuro segue sem chip', async () => {
@@ -741,8 +745,18 @@ describe('VehicleDetail, página única', () => {
     expect(text(host().querySelector('[data-row="ipva"] app-status-chip'))).toBe('Pago');
   });
 
-  it('título com o ano, placa e status moram no herói; o cabeçalho fica vazio', async () => {
+  it('título, placa e status: no herói e no cabeçalho hoje; só no cabeçalho no visual novo', async () => {
     await setup();
+    if (on) {
+      const title = host().querySelector('h1')!;
+      expect(text(title)).toBe('Fiat Argo');
+      expect(host().querySelectorAll('h1')).toHaveLength(1);
+      expect(title.closest('[data-vehicle-page]')).toBeNull();
+      expect(text(host())).toContain('RTA-4B21, 2024, prata');
+      expect(text(host().querySelector('[data-vehicle-status]'))).toBe('Alugado');
+      expect(host().querySelector('app-plate-chip')).toBeNull();
+      return;
+    }
     const card = host().querySelector<HTMLElement>('[data-vehicle-hero-card]')!;
     expect(text(card.querySelector('h1'))).toBe('Fiat Argo 2024');
     expect(text(card)).toContain('Prata · 2023/2024');
@@ -772,8 +786,29 @@ describe('VehicleDetail, página única', () => {
   });
 
   describe('menu de 3 pontos: todas as ações, inclusive Editar e Excluir (dono, 19/12)', () => {
+    const expected = [
+      'Editar',
+      'Marcar em manutenção',
+      'Marcar inativo',
+      'Conferir inventário',
+      'Nova vistoria',
+      'Buscar multas agora',
+      'Nova anotação',
+      'Vender',
+      'Excluir',
+    ];
+
     it('o mesmo menu no cabeçalho do computador e na linha da volta no celular', async () => {
       await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
+      if (on) {
+        // Visual novo: um menu só, no cabeçalho; no celular a barra de baixo é quem o abre.
+        expect(host().querySelectorAll('app-vehicle-actions-menu')).toHaveLength(1);
+        expect(host().querySelector('app-back-link[data-back] a')?.getAttribute('href')).toBe(
+          '/veiculos',
+        );
+        expect(menuItems().map((b) => text(b.querySelector('[data-label]')))).toEqual(expected);
+        return;
+      }
       const desktop = host().querySelector<HTMLElement>('[data-page-actions="desktop"]')!;
       const mobile = host().querySelector<HTMLElement>('[data-page-actions="mobile"]')!;
       expect(desktop.closest('header')).not.toBeNull();
@@ -783,18 +818,7 @@ describe('VehicleDetail, página única', () => {
       const back = mobile.parentElement?.querySelector('app-back-link[data-back] a');
       expect(back?.getAttribute('href')).toBe('/veiculos');
       const labels = (where: 'desktop' | 'mobile') =>
-        menuItems(where).map((b) => text(b.querySelector('span')));
-      const expected = [
-        'Editar',
-        'Marcar em manutenção',
-        'Marcar inativo',
-        'Conferir inventário',
-        'Nova vistoria',
-        'Buscar multas agora',
-        'Nova anotação',
-        'Vender',
-        'Excluir',
-      ];
+        menuItems(where).map((b) => text(b.querySelector('[data-label]')));
       expect(labels('desktop')).toEqual(expected);
       expect(labels('mobile')).toEqual(expected);
       expect(host().querySelector('app-detail-actions')).toBeNull();
@@ -803,9 +827,8 @@ describe('VehicleDetail, página única', () => {
 
     it('fica no cabeçalho, fora do corpo da página', async () => {
       await setup();
-      expect(
-        host().querySelector('[data-page-actions="desktop"]')?.closest('[data-vehicle-page]'),
-      ).toBeNull();
+      const actions = host().querySelector(`[data-page-actions="${on ? 'page' : 'desktop'}"]`)!;
+      expect(actions.closest('[data-vehicle-page]')).toBeNull();
       expect(menuItem('Editar')).toBeDefined();
     });
 
@@ -881,8 +904,10 @@ describe('VehicleDetail, página única', () => {
       expect(skeleton.getAttribute('role')).toBe('status');
       expect(skeleton.getAttribute('aria-label')).toBe('Carregando o veículo');
       expect(text()).not.toContain('Carregando…');
-      const bones = Array.from(skeleton.querySelectorAll<HTMLElement>('.animate-pulse'));
-      expect(bones.length).toBeGreaterThan(5);
+      const bones = on
+        ? [skeleton]
+        : Array.from(skeleton.querySelectorAll<HTMLElement>('.animate-pulse'));
+      expect(skeleton.querySelectorAll('.bg-placeholder-fill').length).toBeGreaterThan(5);
       expect(bones.every((b) => b.className.includes('motion-reduce:animate-none'))).toBe(true);
       expect(skeleton.querySelector('.border')).toBeNull();
     });
@@ -894,7 +919,7 @@ describe('VehicleDetail, página única', () => {
           ++calls === 1 ? throwError(() => new HttpErrorResponse({ status: 500 })) : of(baseVehicle),
       });
       const retryButton = host().querySelector<HTMLButtonElement>('[data-load-retry]')!;
-      expect(text(retryButton)).toBe('Tentar novamente');
+      expect(text(retryButton)).toBe(on ? 'Tentar de novo' : 'Tentar novamente');
       retryButton.click();
       fixture.detectChanges();
       expect(calls).toBe(2);
@@ -903,6 +928,13 @@ describe('VehicleDetail, página única', () => {
 
     it('computador: a coluna do carro tem 380px e fica presa ao rolar', async () => {
       await setup();
+      if (on) {
+        // Visual novo: carro e aluguel lado a lado, e as seções em duas colunas embaixo.
+        const pair = host().querySelector('app-vehicle-hero-card')!.parentElement!;
+        expect(pair.className).toContain('@xl:grid-cols-2');
+        expect(host().querySelector('[data-hero-column]')).toBeNull();
+        return;
+      }
       const column = host().querySelector<HTMLElement>('[data-hero-column]')!;
       expect(column.className).toContain('lg:sticky');
       expect(column.parentElement?.className).toContain('lg:grid-cols-[380px_minmax(0,1fr)]');
@@ -911,8 +943,10 @@ describe('VehicleDetail, página única', () => {
     it('o esqueleto do aluguel também para com movimento reduzido', async () => {
       await setup({ active: activeRental, detailFails: false });
       const fixtureHost = host();
-      const comp = fixture.componentInstance as unknown as { rentalLoading: { set(v: boolean): void } };
-      comp.rentalLoading.set(true);
+      const comp = fixture.componentInstance as unknown as {
+        rental: { reading: { set(v: boolean): void } };
+      };
+      comp.rental.reading.set(true);
       fixture.detectChanges();
       const bone = fixtureHost.querySelector<HTMLElement>('[aria-label="Carregando o aluguel"]')!;
       expect(bone.className).toContain('motion-reduce:animate-none');
@@ -1074,7 +1108,7 @@ describe('VehicleDetail, página única', () => {
 
     it('Ações: Liberar para aluguel primeiro, depois manutenção, inativo e Vender', async () => {
       await setup({ vehicle: sinistro });
-      expect(actionRows().map((b) => text(b.querySelector('span')))).toEqual([
+      expect(actionRows().map((b) => text(b.querySelector('[data-label]')))).toEqual([
         'Liberar para aluguel',
         'Marcar em manutenção',
         'Marcar inativo',
@@ -1092,7 +1126,7 @@ describe('VehicleDetail, página única', () => {
       (TestBed.inject(VehiclesService) as unknown as { updateStatus: unknown }).updateStatus =
         updateStatus;
       actionRows()
-        .find((b) => text(b.querySelector('span')) === label)
+        .find((b) => text(b.querySelector('[data-label]')) === label)
         ?.click();
       fixture.detectChanges();
       expect(updateStatus).toHaveBeenCalledWith(VEHICLE_ID, target);
@@ -1107,7 +1141,7 @@ describe('VehicleDetail, página única', () => {
       (TestBed.inject(ApiErrorService) as unknown as { messageFor: unknown }).messageFor = () =>
         blocked;
       actionRows()
-        .find((b) => text(b.querySelector('span')) === 'Liberar para aluguel')
+        .find((b) => text(b.querySelector('[data-label]')) === 'Liberar para aluguel')
         ?.click();
       fixture.detectChanges();
       expect(text()).toContain(blocked);

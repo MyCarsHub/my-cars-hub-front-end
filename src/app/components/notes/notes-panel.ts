@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  booleanAttribute,
   computed,
   effect,
   inject,
@@ -18,7 +19,7 @@ import { NoteDto, NoteKind, NoteLinkType } from '../../types/note.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { Button } from '../core/button/button';
 import { Icon } from '../core/icon/icon';
-import { ListGroup } from '../core/list-group/list-group';
+import { ListChevron, ListGroup, ListRow } from '../core/list-group/list-group';
 import { PageCard } from '../core/page-card/page-card';
 import { NoteDetailSheet } from './note-detail-sheet';
 import { NoteFormSheet, NoteLinkPreset } from './note-form-sheet';
@@ -39,10 +40,44 @@ export const NOTES_PANEL_SIZE = 5;
 @Component({
   selector: 'app-notes-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Button, Icon, ListGroup, PageCard, NoteRow, NoteFormSheet, NoteDetailSheet, NoteResolveSheet, RouterLink],
+  imports: [Button, Icon, ListChevron, ListGroup, ListRow, PageCard, NoteRow, NoteFormSheet, NoteDetailSheet, NoteResolveSheet, RouterLink],
   host: { class: 'block min-w-0' },
   template: `
-    @if (next()) {
+    @if (next() && grouped()) {
+      <app-list-group heading="Anotações" flushTop data-notes-panel>
+        <span groupNote class="-mt-4 -mb-1 flex items-center gap-1">
+          @if (total() > 0) {
+            <a [routerLink]="['/anotacoes']" [queryParams]="{ vinculo: linkType(), id: linkId() }" [class]="noteLink" data-notes-see-all
+              >Ver todas{{ total() > shown().length ? ' (' + total() + ')' : '' }}</a>
+          }
+          <button type="button" [class]="noteLink" aria-label="Nova anotação" data-notes-add (click)="creating.set(true)">Nova</button>
+        </span>
+        @if (loading() && shown().length === 0) {
+          <div class="mx-card my-4 h-6 rounded-inner bg-placeholder-fill animate-pulse motion-reduce:animate-none" aria-busy="true"></div>
+        } @else if (error(); as e) {
+          <p class="m-0 px-card py-3 text-base text-danger-note" role="alert">{{ e }}
+            <button type="button" class="min-h-11 font-semibold underline underline-offset-2" (click)="load()">Tentar de novo</button>
+          </p>
+        } @else {
+          @for (note of shown(); track note.id) {
+            <app-note-row
+              [note]="note"
+              [today]="today"
+              [showLink]="false"
+              [busy]="state.busy().has(note.id)"
+              (toggled)="toggle($event)"
+              (opened)="detail.set($event)"
+            />
+          } @empty {
+            <button type="button" appListRow data-notes-empty (click)="creating.set(true)">
+              <app-icon class="w-8 flex-none justify-center text-fg" name="note" />
+              <span class="t"><b>Nenhuma anotação</b><small>Anote o que precisa lembrar</small></span>
+              <app-list-chevron />
+            </button>
+          }
+        }
+      </app-list-group>
+    } @else if (next()) {
       <app-page-card title="Anotações" data-notes-panel>
         @if (total() > 0) {
           <a cardActions [routerLink]="['/anotacoes']" [queryParams]="{ vinculo: linkType(), id: linkId() }"
@@ -161,6 +196,12 @@ export class NotesPanel {
   private readonly notes = inject(NotesService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly toasts = inject(NotificationService);
+
+  /** Visual novo: título sobre o cartão, na página cujas outras seções são `app-list-group`. */
+  readonly grouped = input(false, { transform: booleanAttribute });
+  protected readonly noteLink =
+    'press inline-flex min-h-11 items-center rounded-button px-1.5 text-sm font-semibold text-primary-700 ' +
+    'dark:text-primary-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400';
 
   readonly linkType = input.required<NoteLinkType>();
   readonly linkId = input.required<string>();

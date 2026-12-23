@@ -16,6 +16,8 @@ import { BottomSheet } from '../../../../components/core/bottom-sheet/bottom-she
 import { formatBrl } from '../../../../pipes/brl.pipe';
 import { FineLookupService } from '../../../../services/fine-lookup.service';
 import { UiNext } from '../../../../services/ui-next.service';
+import { Icon } from '../../../../components/core/icon/icon';
+import type { IconName } from '../../../../components/core/icon/icon-set';
 import { ActionsMenu } from '../../../../components/core/actions-menu/actions-menu';
 import { VehicleStatus } from '../../../../types/vehicle.types';
 
@@ -27,12 +29,16 @@ export const RENTED_LOCK_REASON = 'Encerre o aluguel para alterar';
 /** Excluir travado pelo aluguel: a mesma frase do `app-detail-actions` de antes. */
 export const RENTED_DELETE_REASON = 'Veículo está alugado. Finalize o aluguel para excluir.';
 
+/** Visual novo: a mesma regra, na frase curta que cabe embaixo do nome. */
+export const RENTED_DELETE_HINT = 'Finalize o aluguel para excluir';
+
 /** No vendido a frase longa fica no `title`; aqui ela se repetiria em cada item. */
 export const SOLD_LOCK_HINT = 'Desfaça a venda para alterar';
 
 interface StatusItem {
   readonly target: VehicleStatusTarget;
   readonly label: string;
+  readonly glyph: IconName;
   /** Frase curta embaixo do item travado; `null` com o item livre. */
   readonly hint: string | null;
   /** Frase inteira do `title`; `null` com o item livre. */
@@ -41,7 +47,10 @@ interface StatusItem {
 
 const ITEM =
   'flex min-h-11 w-full flex-col justify-center gap-0.5 px-3 py-2 text-left text-sm no-underline ' +
-  'hover:bg-surface-muted disabled:cursor-default disabled:opacity-55 disabled:hover:bg-transparent';
+  'hover:bg-surface-muted disabled:cursor-default disabled:opacity-55 disabled:hover:bg-transparent ' +
+  // Visual novo: ícone na frente; travado, apagam o ícone e o nome, e o motivo continua legível.
+  'next:flex-row next:items-center next:justify-start next:disabled:opacity-100 ' +
+  'next:disabled:[&>app-icon]:opacity-50 next:disabled:[&_[data-label]]:opacity-50';
 
 /**
  * Todas as ações do carro no menu de 3 pontos (VdCel e VdDesk, 19/12), igual no celular e no
@@ -54,7 +63,7 @@ const ITEM =
 @Component({
   selector: 'app-vehicle-actions-menu',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ActionsMenu, BottomSheet, NgTemplateOutlet, RouterLink],
+  imports: [ActionsMenu, BottomSheet, Icon, NgTemplateOutlet, RouterLink],
   host: {
     class: 'inline-flex',
     '(pointerdown)': 'loadPrice()',
@@ -97,6 +106,7 @@ const ITEM =
         [page]="variant() === 'sheet'"
         [heading]="heading()"
         [subtitle]="subtitle()"
+        [photo]="photo()"
         [menuWidth]="288"
         [pop]="true"
       >
@@ -114,8 +124,15 @@ const ITEM =
           disabled
           [attr.title]="lockReason()"
         >
-          <span class="text-fg">Editar</span
-          ><small class="text-xs text-fg-muted">{{ soldHint }}</small>
+          @if (next()) {
+            <app-icon name="edit" [size]="24" />
+          }
+          <span class="contents next:block next:min-w-0"
+            ><span data-label class="text-fg">Editar</span
+            ><small class="text-xs next:block next:text-sm text-fg-muted">{{
+              soldHint
+            }}</small></span
+          >
         </button>
       } @else {
         <a
@@ -124,8 +141,13 @@ const ITEM =
           [class]="item"
           [routerLink]="['/veiculos', vehicleId(), 'editar']"
         >
-          <span class="text-fg">Editar</span>
-        </a>
+          @if (next()) {
+            <app-icon name="edit" [size]="24" />
+          }
+          <span class="contents next:block next:min-w-0"
+            ><span data-label class="text-fg">Editar</span></span
+          ></a
+        >
       }
       @if (canChangePhoto()) {
         <button
@@ -135,7 +157,12 @@ const ITEM =
           [class]="item"
           (click)="changePhoto.emit()"
         >
-          <span class="text-fg">Trocar foto</span>
+          @if (next()) {
+            <app-icon name="image" [size]="24" />
+          }
+          <span class="contents next:block next:min-w-0"
+            ><span data-label class="text-fg">Trocar foto</span></span
+          >
         </button>
       }
       @for (s of statusItems(); track s.target) {
@@ -148,10 +175,15 @@ const ITEM =
           [attr.title]="s.reason"
           (click)="transition.emit(s.target)"
         >
-          <span class="text-fg">{{ s.label }}</span>
-          @if (s.hint) {
-            <small class="text-xs text-fg-muted">{{ s.hint }}</small>
+          @if (next()) {
+            <app-icon [name]="s.glyph" [size]="24" />
           }
+          <span class="contents next:block next:min-w-0"
+            ><span data-label class="text-fg">{{ s.label }}</span>
+            @if (s.hint) {
+              <small class="text-xs next:block next:text-sm text-fg-muted">{{ s.hint }}</small>
+            }
+          </span>
         </button>
       }
       <button
@@ -163,10 +195,15 @@ const ITEM =
         [attr.title]="lockReason()"
         (click)="checkInventory.emit()"
       >
-        <span class="text-fg">Conferir inventário</span>
-        @if (sold()) {
-          <small class="text-xs text-fg-muted">{{ soldHint }}</small>
+        @if (next()) {
+          <app-icon name="list-checks" [size]="24" />
         }
+        <span class="contents next:block next:min-w-0"
+          ><span data-label class="text-fg">Conferir inventário</span>
+          @if (sold()) {
+            <small class="text-xs next:block next:text-sm text-fg-muted">{{ soldHint }}</small>
+          }
+        </span>
       </button>
       <a
         role="menuitem"
@@ -175,16 +212,26 @@ const ITEM =
         [routerLink]="['/vistorias', 'nova']"
         [queryParams]="{ vehicleId: vehicleId() }"
       >
-        <span class="text-fg">Nova vistoria</span>
-      </a>
+        @if (next()) {
+          <app-icon name="camera" [size]="24" />
+        }
+        <span class="contents next:block next:min-w-0"
+          ><span data-label class="text-fg">Nova vistoria</span></span
+        ></a
+      >
       <a
         role="menuitem"
         data-menu="fines-lookup"
         [class]="item"
         [routerLink]="['/veiculos', vehicleId(), 'multas']"
       >
-        <span class="text-fg">{{ finesLabel() }}</span>
-      </a>
+        @if (next()) {
+          <app-icon name="search" [size]="24" />
+        }
+        <span class="contents next:block next:min-w-0"
+          ><span data-label class="text-fg">{{ finesLabel() }}</span></span
+        ></a
+      >
       <button
         type="button"
         role="menuitem"
@@ -192,7 +239,12 @@ const ITEM =
         [class]="item"
         (click)="newNote.emit()"
       >
-        <span class="text-fg">Nova anotação</span>
+        @if (next()) {
+          <app-icon name="note" [size]="24" />
+        }
+        <span class="contents next:block next:min-w-0"
+          ><span data-label class="text-fg">Nova anotação</span></span
+        >
       </button>
       @if (sold()) {
         <button
@@ -203,11 +255,23 @@ const ITEM =
           [disabled]="undoing()"
           (click)="undoSale.emit()"
         >
-          <span class="text-fg">{{ undoing() ? 'Desfazendo…' : 'Desfazer venda' }}</span>
+          @if (next()) {
+            <app-icon name="undo" [size]="24" />
+          }
+          <span class="contents next:block next:min-w-0"
+            ><span data-label class="text-fg">{{
+              undoing() ? 'Desfazendo…' : 'Desfazer venda'
+            }}</span></span
+          >
         </button>
       } @else {
         <button type="button" role="menuitem" data-menu="sell" [class]="item" (click)="sell.emit()">
-          <span class="text-fg">Vender</span>
+          @if (next()) {
+            <app-icon name="tag" [size]="24" />
+          }
+          <span class="contents next:block next:min-w-0"
+            ><span data-label class="text-fg">Vender</span></span
+          >
         </button>
       }
       <button
@@ -219,10 +283,15 @@ const ITEM =
         [attr.title]="deleteReason()"
         (click)="delete.emit()"
       >
-        <span class="text-rose-700 dark:text-rose-300">Excluir</span>
-        @if (deleteReason(); as reason) {
-          <small class="text-xs text-fg-muted">{{ reason }}</small>
+        @if (next()) {
+          <app-icon name="trash" [size]="24" />
         }
+        <span class="contents next:block next:min-w-0"
+          ><span data-label class="text-rose-700 dark:text-rose-300">Excluir</span>
+          @if (deleteHint(); as reason) {
+            <small class="text-xs next:block next:text-sm text-fg-muted">{{ reason }}</small>
+          }
+        </span>
       </button>
     </ng-template>
   `,
@@ -239,6 +308,7 @@ export class VehicleActionsMenu {
   /** O carro, no topo da folha do visual novo. */
   readonly heading = input<string | null>(null);
   readonly subtitle = input<string | null>(null);
+  readonly photo = input<string | null>(null);
   /** Motivo único do veículo vendido; nulo fora dele. */
   readonly lockReason = input<string | null>(null);
   /** O carro tem foto para trocar (anexo ou vistoria). Sem foto, o herói mostra o upload. */
@@ -277,7 +347,10 @@ export class VehicleActionsMenu {
   private priceRequested = false;
   protected readonly finesLabel = computed(() => {
     const cents = this.lookupPrice();
-    return cents == null ? 'Buscar multas agora' : `Buscar multas agora · ${formatBrl(cents)}`;
+    if (cents == null) return 'Buscar multas agora';
+    return this.next()
+      ? `Buscar multas, ${formatBrl(cents)}`
+      : `Buscar multas agora · ${formatBrl(cents)}`;
   });
 
   protected loadPrice(): void {
@@ -297,6 +370,12 @@ export class VehicleActionsMenu {
   protected readonly deleteReason = computed(
     () => this.lockReason() ?? (this.status() === 'RENTED' ? RENTED_DELETE_REASON : null),
   );
+  /** O que vai embaixo de Excluir: no visual novo, a frase curta (a inteira segue no `title`). */
+  protected readonly deleteHint = computed(() => {
+    const reason = this.deleteReason();
+    if (!reason || !this.next()) return reason;
+    return this.sold() ? SOLD_LOCK_HINT : RENTED_DELETE_HINT;
+  });
   protected readonly canChangePhoto = computed(() => this.hasPhoto() && !this.sold());
 
   protected readonly statusItems = computed<readonly StatusItem[]>(() => {
@@ -308,12 +387,31 @@ export class VehicleActionsMenu {
     if (s === 'MAINTENANCE' || s === 'INACTIVE' || s === 'SINISTRO') {
       // Do Sinistro o carro volta "para aluguel": é a frase da prancha SinDetalhe (09/12).
       const label = s === 'SINISTRO' ? 'Liberar para aluguel' : 'Marcar disponível';
-      items.push({ target: 'AVAILABLE', label, hint: sold ? hint : null, reason: sold });
+      items.push({
+        target: 'AVAILABLE',
+        glyph: 'check-circle',
+        label,
+        hint: sold ? hint : null,
+        reason: sold,
+      });
     }
     if (s !== 'MAINTENANCE') {
-      items.push({ target: 'MAINTENANCE', label: 'Marcar em manutenção', hint, reason });
+      items.push({
+        target: 'MAINTENANCE',
+        glyph: 'wrench',
+        label: 'Marcar em manutenção',
+        hint,
+        reason,
+      });
     }
-    if (s !== 'INACTIVE') items.push({ target: 'INACTIVE', label: 'Marcar inativo', hint, reason });
+    if (s !== 'INACTIVE')
+      items.push({
+        target: 'INACTIVE',
+        glyph: 'pause-circle',
+        label: 'Marcar inativo',
+        hint,
+        reason,
+      });
     return items;
   });
 }
