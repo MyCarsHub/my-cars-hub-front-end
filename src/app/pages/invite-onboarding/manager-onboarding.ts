@@ -23,7 +23,7 @@ import {
   INVITE_TERMS_VERSION,
   InviteOnboardingContext,
 } from '../../types/invite-flow.types';
-import { applyMaskedPhoneInput, maskPhone, normalizePhone } from '../../utils/phone-mask';
+import { applyMaskedPhoneInput, formatPhoneDisplay, phoneDigits } from '../../utils/phone-mask';
 import { homeRouteForRole } from '../../utils/home-route';
 
 /** Same pattern as the owner onboarding and the old accept page: DDD + number. */
@@ -154,6 +154,14 @@ export class ManagerOnboarding implements OnInit {
     }
     this.termsError.set(false);
     this.errorMessage.set(null);
+    const { phone } = this.form.controls;
+    // The owner starts on the terms: a stored phone that does not fit is corrected before it is sent.
+    if (this.editable() && phone.value && phone.invalid) {
+      phone.markAsTouched();
+      this.sawStepOne.set(true);
+      this.step.set(1);
+      return;
+    }
     this.submitting.set(true);
 
     const raw = this.form.getRawValue();
@@ -162,7 +170,7 @@ export class ManagerOnboarding implements OnInit {
       .submitManager({
         name,
         // Masked display value, as the backend gave it, when the identity is read-only.
-        phone: this.editable() ? normalizePhone(raw.phone) : raw.phone,
+        phone: this.editable() ? phoneDigits(raw.phone) : raw.phone,
         acceptedTermsVersion: INVITE_TERMS_VERSION,
       })
       .subscribe({
@@ -210,7 +218,7 @@ export class ManagerOnboarding implements OnInit {
     this.form.patchValue({
       name: context.prefill.name ?? '',
       // A masked number ("(11) 9****-4321") cannot be submitted, so an editable field starts empty.
-      phone: !context.identityEditable || phoneIsConcrete ? maskPhone(context.prefill.phoneMasked ?? '') : '',
+      phone: !context.identityEditable || phoneIsConcrete ? formatPhoneDisplay(context.prefill.phoneMasked) : '',
     });
     if (!context.identityEditable) {
       this.form.controls.name.disable();

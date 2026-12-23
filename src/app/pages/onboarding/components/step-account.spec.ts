@@ -5,6 +5,7 @@ import { StepAccount } from './step-account';
 import { of, Subject } from 'rxjs';
 import { OnboardingService, type CnpjLookupResponse } from '../onboarding.service';
 import type { OnboardingData } from '../onboarding.types';
+import { PHONES, UNFIT_PHONES, acceptsPaste, putPhone } from '../../../utils/phone-cases.testing';
 
 const NOT_FOUND: CnpjLookupResponse = { found: false, legalName: null, tradeName: null, address: null, status: null };
 /** Public CNPJ lookup (FIX-0948); each test that cares re-arms it. */
@@ -50,6 +51,20 @@ describe('StepAccount — CPF no onboarding', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it.each(PHONES)('telefone %s mostra %s e emite %s', (typed, shown, digits) => {
+    const input = fixture.nativeElement.querySelector('#ob-phone') as HTMLInputElement;
+    expect(acceptsPaste(input)).toBe(true);
+    putPhone(input, typed);
+    expect(input.value).toBe(shown);
+    expect(component.form.controls.phoneNumber.valid).toBe(true);
+    expect(lastEmitted().phoneNumber).toBe(digits);
+  });
+
+  it.each(UNFIT_PHONES)('telefone %s não vale', (typed) => {
+    putPhone(fixture.nativeElement.querySelector('#ob-phone') as HTMLInputElement, typed);
+    expect(component.form.controls.phoneNumber.errors).toEqual({ pattern: expect.anything() });
   });
 
   it('preserva o zero à esquerda do CPF até o valor emitido', () => {

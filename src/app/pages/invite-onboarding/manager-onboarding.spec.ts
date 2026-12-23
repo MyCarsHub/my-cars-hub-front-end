@@ -11,6 +11,7 @@ import { authInterceptor } from '../../services/auth.interceptor';
 import { INVITE_ONBOARDING_TOKEN_KEY } from '../../services/invite-onboarding-token.store';
 import { environment } from '../../../environments/environment';
 import { INVITE_TERMS_VERSION, InviteOnboardingContext } from '../../types/invite-flow.types';
+import { PHONES, UNFIT_PHONES, acceptsPaste, putPhone } from '../../utils/phone-cases.testing';
 
 const API = environment.apiUrl;
 
@@ -187,6 +188,40 @@ describe('ManagerOnboarding (/convite/cadastro)', () => {
     it('leaves the phone empty for editing when the backend only gave a masked number', async () => {
       await open(context({ prefill: { name: 'Patrícia Souza', phoneMasked: '(11) 9****-4321' } }));
       expect(input('onb-phone').value).toBe('');
+    });
+
+    it.each([
+      ['+55 11 98412-3377', '(11) 98412-3377'],
+      ['551132654321', '(11) 3265-4321'],
+      ['55999999999', '(55) 99999-9999'],
+    ])('the stored phone %s opens as %s', async (phoneMasked, shown) => {
+      await open(context({ prefill: { name: 'Patrícia Souza', phoneMasked } }));
+      expect(input('onb-phone').value).toBe(shown);
+      expect(acceptsPaste(input('onb-phone'))).toBe(true);
+    });
+
+    it('a read-only phone stays exactly as the backend gave it', async () => {
+      await open(context({ identityEditable: false, prefill: { name: 'P', phoneMasked: '(11) 9****-4321' } }));
+      expect(input('onb-phone').value).toBe('(11) 9****-4321');
+    });
+
+    it.each(PHONES)('the phone edited to %s shows %s and sends %s', async (typed, shown, digits) => {
+      await open();
+      putPhone(input('onb-phone'), typed);
+      expect(input('onb-phone').value).toBe(shown);
+      await toTermsStep();
+      checkTerms();
+      await click('Aceitar e continuar');
+      const req = backend.expectOne(byUrl(`${ONBOARDING_URL}/manager`));
+      expect(req.request.body.phone).toBe(digits);
+    });
+
+    it.each(UNFIT_PHONES)('the phone %s does not advance', async (typed) => {
+      await open();
+      putPhone(input('onb-phone'), typed);
+      await click('Continuar');
+      expect(text()).toContain('Passo 1 de 3');
+      expect(text()).toContain('Confira o telefone com o DDD');
     });
 
     it('does not advance with an empty name or an invalid phone', async () => {

@@ -36,7 +36,7 @@ import {
   maskCpf,
   normalizeCpf,
 } from '../../../utils/document-mask';
-import { applyMaskedPhoneInput, normalizePhone } from '../../../utils/phone-mask';
+import { applyMaskedPhoneInput, phoneDigits } from '../../../utils/phone-mask';
 import { companyRoleLabel } from '../../../utils/role-labels';
 import { cpfValidator } from '../../../utils/validators/cpf.validator';
 import { InvitableDrivers } from './invitable-drivers';
@@ -214,7 +214,7 @@ interface SentInvite {
             [messages]="phoneMessages"
           >
             <input appFieldControl formControlName="phone" type="tel" inputmode="tel"
-              autocomplete="tel" maxlength="15" placeholder="(00) 00000-0000"
+              autocomplete="tel" maxlength="30" placeholder="(00) 00000-0000"
               (input)="onPhoneInput($event)" [class]="inputClass + ' tabular-nums'" />
           </app-form-field>
         </form>
@@ -551,7 +551,7 @@ export class InviteSheet {
       role: 'MANAGER',
       name: raw.name.trim(),
       cpf: normalizeCpf(raw.cpf),
-      phone: normalizePhone(raw.phone),
+      phone: phoneDigits(raw.phone),
     };
     this.sending.set(true);
     this.invites.create(payload).subscribe({

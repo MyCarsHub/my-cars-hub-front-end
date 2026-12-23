@@ -129,6 +129,15 @@ describe('ManagerOnboarding — proprietário de veículo (só os termos)', () =
     expect(text()).not.toContain('Cuidar da frota');
   });
 
+  it('telefone gravado que não cabe na regra: nada é enviado cortado, abre "Seus dados" para corrigir', async () => {
+    await open(ownerContext({ identityEditable: true, prefill: { name: 'Antônio Ribeiro', phoneMasked: '119841233771' } }));
+    await accept();
+    backend.expectNone(byUrl(`${ONBOARDING_URL}/manager`));
+    expect(heading()).toContain('Seus dados');
+    expect((dom().querySelector('input#onb-phone') as HTMLInputElement).value).toBe('119841233771');
+    expect(text()).toContain('Confira o telefone com o DDD');
+  });
+
   it('se o backend recusar o telefone, abre "Seus dados" para corrigir, com Voltar', async () => {
     await open(ownerContext({ identityEditable: true }));
     await accept();

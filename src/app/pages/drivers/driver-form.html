@@ -1,87 +1,282 @@
 <app-default-page-layout
-  [title]="isEdit() ? 'Editar motorista' : 'Novo motorista'"
-  description="Preencha as informações do motorista."
+  [title]="(next() ? !creating : isEdit()) ? 'Editar motorista' : 'Novo motorista'"
+  [description]="next() ? (stored()?.name ?? '') : 'Preencha as informações do motorista.'"
 >
-  @if (loading()) {
+  @if (next() && !firstDriver() && !sentInvite() && !inviteResult()) {
+    <app-back-link pageBack placement="top" [link]="creating ? '/motoristas' : ['/motoristas', editingId()]"
+      [label]="creating ? 'Motoristas' : 'Motorista'" />
+  }
+  @if (loading() && next()) {
+    <app-form-loading label="Abrindo os dados do motorista." />
+  } @else if (loading()) {
     <div class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm">Carregando…</div>
   } @else if (loadError(); as reason) {
     <app-load-failed [message]="reason" (retry)="loadDriver()" (back)="cancel()" />
-  } @else if (sentInvite(); as sent) {
-    <!-- Driver saved AND invite sent: stay here so the link can be copied / sent before leaving. -->
-    <section class="space-y-4" data-testid="invite-sent">
-      <app-alert-banner variant="success">
-        <p class="font-semibold">Motorista cadastrado e convite enviado</p>
-        <p class="text-xs mt-0.5 leading-relaxed break-words">
-          {{ sent.detail }} Se preferir, mande o link você mesmo.
-        </p>
-      </app-alert-banner>
-      <app-page-card title="Link do convite">
-        <div class="p-4 sm:p-6">
-          <app-invite-share [link]="sent.link" [companyName]="sent.companyName" />
-        </div>
-      </app-page-card>
-      <div class="flex sm:justify-end">
-        <button
-          type="button"
-          data-testid="invite-sent-done"
-          (click)="finishSent()"
-          class="w-full sm:w-auto min-h-12 px-5 py-3 rounded-xl text-base font-semibold bg-primary-500
-                 text-white hover:bg-primary-600 shadow-sm focus:outline-none focus-visible:ring-2
-                 focus-visible:ring-primary-400 focus-visible:ring-offset-2">
-          Concluir
-        </button>
-      </div>
-    </section>
-  } @else if (inviteResult(); as result) {
-    <!-- The driver IS saved; only the invite was refused. Stay here: this screen has the action. -->
-    <section class="space-y-4" data-testid="invite-result">
-      <app-alert-banner variant="warning" [message]="result.message" />
-      @if (resendError(); as resendFailure) {
-        <app-alert-banner variant="error" [message]="resendFailure" />
-      }
-      @if (!result.inviteId) {
-        <p class="text-sm text-fg-muted" data-testid="invite-from-members">{{ membersHint }}</p>
-      }
-      <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3">
-        <button
-          type="button"
-          (click)="openSavedDriver()"
-          class="w-full sm:w-auto min-h-12 px-5 py-3 rounded-xl text-base font-medium text-fg-soft
-                 bg-surface border border-edge hover:bg-surface-muted">
-          Ver motorista
-        </button>
-        @if (result.inviteId) {
-          <button
-            type="button"
-            data-testid="resend-invite"
-            (click)="resendInvite()"
-            [disabled]="resending()"
-            class="w-full sm:w-auto min-h-12 px-5 py-3 rounded-xl text-base font-semibold bg-primary-500
-                   text-white hover:bg-primary-600 shadow-sm disabled:opacity-60 disabled:cursor-not-allowed">
-            {{ resending() ? 'Reenviando…' : 'Reenviar convite' }}
-          </button>
-        }
-      </div>
-    </section>
+  } @else if (sentInvite() || inviteResult()) {
+    <app-driver-invite-panels [sent]="sentInvite()" [refused]="inviteResult()" [resending]="resending()" [resendError]="resendError()"
+      (done)="finishSent()" (openDriver)="openSavedDriver()" (resend)="resendInvite()" />
   } @else {
-    <form [formGroup]="form" (ngSubmit)="submit()" class="rc-page">
+    <form [formGroup]="form" (ngSubmit)="submit()" [class]="next() ? 'block space-y-stack' : 'rc-page'">
 
       <!-- Barra de etapas do Novo aluguel (core/step-progress), só no cadastro. Conta os
            cards com campo obrigatório: Identidade, Contato e Status (que já abre pronto). -->
       @if (firstDriver()) {
         <app-driver-first-path />
-      } @else if (creating) {
-        <app-step-progress
-          label="Progresso do cadastro"
-          [progress]="progress()"
-          data-testid="create-progress"
-        />
+      } @else if (creating && !next()) {
+        <app-step-progress label="Progresso do cadastro" [progress]="progress()" data-testid="create-progress" />
       }
 
       @if (error(); as formError) {
         <app-alert-banner variant="error" [message]="formError" />
       }
 
+      <!-- Cada campo é escrito UMA vez; os dois visuais só mudam o lugar dele. -->
+      <ng-template #name>
+        <app-form-field
+          [class]="next() ? '' : 'md:col-span-2'"
+          [control]="form.controls.name"
+          [messages]="messages.name"
+        >
+          <app-primary-input label="Nome completo" [required]="true" placeholder="Ex: João da Silva" formControlName="name" autocomplete="off" />
+        </app-form-field>
+      </ng-template>
+      <ng-template #docType>
+        <app-form-field
+          label="Tipo de documento"
+          controlId="motorista-doc-tipo"
+          [required]="true"
+          [control]="form.controls.document.controls.type"
+        >
+          <app-field-box select>
+            <select
+              appFieldControl
+              [formControl]="form.controls.document.controls.type"
+              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60">
+              <option value="CPF">CPF</option>
+              <option value="CNPJ">CNPJ</option>
+            </select>
+          </app-field-box>
+        </app-form-field>
+      </ng-template>
+      <ng-template #docValue>
+        <app-form-field
+          label="Número do documento"
+          controlId="motorista-doc-valor"
+          [required]="documentRequired()"
+          [hint]="isEdit() && !documentFixable() ? 'Documento não pode ser alterado após a criação.' : next() ? 'CPF tem 11 números. CNPJ tem 14.' : ''"
+          [control]="form.controls.document.controls.value"
+          [messages]="messages.document"
+        >
+          <input
+            appFieldControl
+            type="text"
+            [placeholder]="next() ? '000.000.000-00' : '11 - 14 dígitos'"
+            [attr.maxlength]="next() ? 18 : 14" autocomplete="off" [attr.inputmode]="documentInputMode()"
+            autocapitalize="characters"
+            [value]="next() ? documentMasked() : documentDisplay()"
+            (input)="onDocumentInput($event)"
+            [disabled]="isEdit() && !documentFixable()"
+            class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tracking-wider next:tracking-normal
+                   focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60" />
+        </app-form-field>
+      </ng-template>
+      <ng-template #rg>
+        <app-form-field
+          [class]="next() ? '' : 'md:col-span-2'"
+          label="RG"
+          controlId="motorista-rg"
+          [required]="false"
+          [control]="form.controls.rg"
+          [messages]="messages.rg"
+        >
+          <input
+            appFieldControl
+            type="text"
+            inputmode="numeric"
+            [placeholder]="next() ? '00.000.000-0' : '12.345.678-9'"
+            maxlength="15"
+            [value]="rgDisplay()"
+            (input)="onRgInput($event)"
+            class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+                   focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
+        </app-form-field>
+      </ng-template>
+      <ng-template #nationality>
+        <app-form-field
+          label="Nacionalidade"
+          controlId="motorista-nacionalidade"
+          [control]="form.controls.nationality"
+          [messages]="messages.nationality"
+        >
+          <input
+            appFieldControl
+            type="text"
+            formControlName="nationality"
+            maxlength="60"
+            [placeholder]="next() ? 'Brasileira' : 'Ex: brasileiro(a)'"
+            class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+                   focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
+        </app-form-field>
+      </ng-template>
+      <ng-template #marital>
+        <app-form-field
+          label="Estado civil"
+          controlId="motorista-estado-civil"
+          [control]="form.controls.maritalStatus"
+        >
+          <app-field-box select>
+            <select
+              appFieldControl
+              formControlName="maritalStatus"
+              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body next:has-[option[value='']:checked]:text-fg-subtle
+                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors">
+              <option value="">{{ next() ? 'Escolha' : '—' }}</option>
+              @for (opt of maritalStatuses; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </app-field-box>
+        </app-form-field>
+      </ng-template>
+      <ng-template #email>
+        <app-form-field
+          [control]="form.controls.contact.controls.email"
+          [messages]="messages.email"
+          [hint]="creating ? next() ? 'O convite para o aplicativo vai para este e-mail.' : 'O convite de acesso será enviado para este e-mail' : ''"
+        >
+          <app-primary-input label="E-mail" [required]="true" type="email" inputMode="email" [placeholder]="next() ? 'nome@exemplo.com' : 'motorista@empresa.com'" [formControl]="form.controls.contact.controls.email" autocomplete="off" />
+        </app-form-field>
+      </ng-template>
+      <ng-template #phone>
+        <app-form-field
+          label="Telefone"
+          controlId="motorista-phone"
+          [required]="true"
+          [control]="form.controls.contact.controls.phone"
+          [messages]="messages.phone"
+        >
+          <input
+            appFieldControl
+            type="tel" autocomplete="off"
+            inputmode="numeric"
+            placeholder="(11) 98765-4321"
+            maxlength="30"
+            [value]="phoneDisplay()"
+            (beforeinput)="onlyDigits($event)"
+            (input)="onPhoneInput($event)"
+            class="w-full bg-surface next:bg-surface-muted rounded-xl border px-4 py-3
+                   focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-colors" />
+        </app-form-field>
+      </ng-template>
+      <ng-template #cnhNumber>
+        <app-form-field
+          label="Número da CNH"
+          controlId="motorista-cnh" describedByExtra="motorista-cnh-required"
+          [required]="licenseRequired()"
+          [control]="form.controls.licenseNumber"
+          [messages]="messages.licenseNumber"
+        >
+          <input
+            appFieldControl
+            type="text"
+            [placeholder]="next() ? '11 números' : 'Ex: A1B2C3D4E5F'"
+            maxlength="11"
+            autocapitalize="characters" autocomplete="off" spellcheck="false"
+            [value]="licenseDisplay()"
+            (input)="onLicenseInput($event)"
+            class="w-full bg-surface next:bg-surface-muted rounded-xl border px-4 py-3 tracking-wider next:tracking-normal
+                   focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-colors" />
+        </app-form-field>
+      </ng-template>
+      <ng-template #cnhCategory>
+        <app-form-field
+          label="Categoria"
+          controlId="motorista-categoria" describedByExtra="motorista-cnh-required"
+          [required]="licenseRequired()"
+          [control]="form.controls.licenseCategory"
+          [messages]="messages.licenseCategory"
+        >
+          <app-field-box select>
+            <select
+              appFieldControl
+              formControlName="licenseCategory"
+              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body next:has-[option[value='']:checked]:text-fg-subtle
+                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors">
+              <option value="">{{ next() ? 'Escolha' : '—' }}</option>
+              @for (cat of categories; track cat) {
+                <option [value]="cat">{{ cat }}</option>
+              }
+            </select>
+          </app-field-box>
+        </app-form-field>
+      </ng-template>
+      <ng-template #cnhExpiry>
+        @if (next()) {
+          <app-form-date label="Validade" controlId="motorista-vencimento" [required]="licenseRequired()"
+            [control]="form.controls.licenseExpiry" [messages]="messages.licenseExpiry" />
+        } @else {
+          <app-form-field
+            label="Validade"
+            controlId="motorista-vencimento" describedByExtra="motorista-cnh-required"
+            [required]="licenseRequired()"
+            [control]="form.controls.licenseExpiry"
+            [messages]="messages.licenseExpiry"
+          >
+            <input
+              appFieldControl
+              type="date"
+              formControlName="licenseExpiry"
+              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
+          </app-form-field>
+        }
+      </ng-template>
+      <ng-template #cnhExpired>
+        @if (licenseExpiredText(); as expired) {
+          <p class="text-sm font-medium next:mt-5 text-rose-700 dark:text-rose-300" role="status" data-testid="cnh-expired">
+            {{ expired }}
+          </p>
+        }
+      </ng-template>
+      <ng-template #contacts>
+        <app-driver-contacts-fields [groups]="contactGroups()" [phones]="contactPhoneDisplays()" [disabled]="saving()"
+          (added)="addContact()" (removed)="removeContact($event)" (phoneTyped)="onContactPhoneInput($event.index, $event.event)" />
+      </ng-template>
+      <ng-template #pendingDocuments>
+        <app-pending-documents-block class="next:[&>div]:pt-0"
+          [description]="next() ? 'JPG, PNG ou PDF, até 10 MB cada' : 'Toque em um tipo para anexar os documentos do motorista. São aceitos PDF, JPG ou PNG até 10MB cada.'"
+          [slots]="documentSlots()"
+          [disabled]="saving()"
+          sentNote="Gerencie pelo detalhe do motorista."
+          (filePicked)="onDocFilePicked($event)"
+          (fileRejected)="onDocRejected($event)"
+          (fileRemoved)="removePendingFile($event)"
+        />
+      </ng-template>
+      <ng-template #returnLine>
+        <p class="text-sm text-fg-muted" data-testid="return-to-rental">Voltar para o aluguel depois de salvar</p>
+      </ng-template>
+
+      @if (next()) {
+        <ng-template #address>
+          <app-address-fields idPrefix="motorista" [group]="form.controls.address" [required]="addressRequired()" [messages]="messages.address" />
+        </ng-template>
+        <ng-template #documents>
+          @if (canAttachDocuments) {
+            <ng-container [ngTemplateOutlet]="pendingDocuments" />
+          } @else {
+            <app-driver-documents-card id="motorista-card-documentos" [driverId]="editingId()!" [isAppDriver]="stored()?.isAppDriver" />
+          }
+        </ng-template>
+        <ng-template #status><app-driver-status-card [control]="form.controls.status" /></ng-template>
+
+        <app-driver-form-board
+          [parts]="{ name, docType, docValue, rg, nationality, marital, phone, email, cnhNumber, cnhCategory, cnhExpiry, cnhExpired, address, contacts, documents, status, returnLine }"
+          [form]="form" [creating]="creating" [saved]="isEdit()" [stored]="stored()" [first]="firstDriver()" [compact]="compact()"
+          [cnhExpired]="licenseExpiredText() !== null" [returnTo]="returnTo" [files]="filesCount()" [saving]="saving()"
+          (save)="submit()" (cancelled)="firstDriver() ? skipFirst() : cancel()" (moreOpened)="moreDetails.set(true)" />
+      } @else {
       @if (creating) {
         <app-alert-banner variant="info" data-testid="invite-info">
           O motorista receberá um convite por e-mail e pode completar o endereço no primeiro acesso.
@@ -91,161 +286,36 @@
 
       <!-- Trava no aluguel (prancha AlugFaltaCompletar): veio do "Completar" do aluguel. A linha
            fica logo acima do bloco aberto (ou no topo, sem bloco), para aparecer na rolagem. -->
-      @if (returnUrl && !creating && !openBlock) {
-        <p class="text-sm text-fg-muted" data-testid="return-to-rental">Voltar para o aluguel depois de salvar</p>
-      }
+      @if (returnTo === 'top') { <ng-container [ngTemplateOutlet]="returnLine" /> }
 
-      <!-- ====== Identidade (nome, CPF/CNPJ, RG, nacionalidade, estado civil) ====== -->
       <section class="rc-card" aria-labelledby="motorista-card-identidade">
         <h2 class="rc-ch" id="motorista-card-identidade">Identidade</h2>
         <div class="rc-cb">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-            <app-form-field
-              class="md:col-span-2"
-              [control]="form.controls.name"
-              [messages]="nameMessages"
-            >
-              <app-primary-input label="Nome completo" [required]="true" placeholder="Ex: João da Silva" formControlName="name" autocomplete="off" />
-            </app-form-field>
-
-            <div formGroupName="document" class="contents">
-              <app-form-field
-                label="Tipo de documento"
-                controlId="motorista-doc-tipo"
-                [required]="true"
-                [control]="form.controls.document.controls.type"
-              >
-                <select
-                  appFieldControl
-                  formControlName="type"
-                  class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                         focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60">
-                  <option value="CPF">CPF</option>
-                  <option value="CNPJ">CNPJ</option>
-                </select>
-              </app-form-field>
-
-              <app-form-field
-                label="Número do documento"
-                controlId="motorista-doc-valor"
-                [required]="documentRequired()"
-                [hint]="isEdit() && !documentFixable() ? 'Documento não pode ser alterado após a criação.' : ''"
-                [control]="form.controls.document.controls.value"
-                [messages]="documentMessages"
-              >
-                <input
-                  appFieldControl
-                  type="text"
-                  placeholder="11 - 14 dígitos"
-                  maxlength="14" autocomplete="off" [attr.inputmode]="documentInputMode()"
-                  autocapitalize="characters"
-                  [value]="documentDisplay()"
-                  (input)="onDocumentInput($event)"
-                  [disabled]="isEdit() && !documentFixable()"
-                  class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tracking-wider
-                         focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60" />
-              </app-form-field>
-            </div>
-
+            <ng-container [ngTemplateOutlet]="name" />
+            <ng-container [ngTemplateOutlet]="docType" />
+            <ng-container [ngTemplateOutlet]="docValue" />
             @if (!compact()) {
-            <app-form-field
-              class="md:col-span-2"
-              label="RG"
-              controlId="motorista-rg"
-              [required]="false"
-              [control]="form.controls.rg"
-              [messages]="rgMessages"
-            >
-              <input
-                appFieldControl
-                type="text"
-                inputmode="numeric"
-                placeholder="12.345.678-9"
-                maxlength="15"
-                [value]="rgDisplay()"
-                (input)="onRgInput($event)"
-                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                       focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
-            </app-form-field>
-
-            <app-form-field
-              label="Nacionalidade"
-              controlId="motorista-nacionalidade"
-              [control]="form.controls.nationality"
-              [messages]="nationalityMessages"
-            >
-              <input
-                appFieldControl
-                type="text"
-                formControlName="nationality"
-                maxlength="60"
-                placeholder="Ex: brasileiro(a)"
-                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                       focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
-            </app-form-field>
-
-            <app-form-field
-              label="Estado civil"
-              controlId="motorista-estado-civil"
-              [control]="form.controls.maritalStatus"
-            >
-              <select
-                appFieldControl
-                formControlName="maritalStatus"
-                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                       focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors">
-                <option value="">—</option>
-                @for (opt of maritalStatuses; track opt.value) {
-                  <option [value]="opt.value">{{ opt.label }}</option>
-                }
-              </select>
-            </app-form-field>
+              <ng-container [ngTemplateOutlet]="rg" />
+              <ng-container [ngTemplateOutlet]="nationality" />
+              <ng-container [ngTemplateOutlet]="marital" />
             }
           </div>
         </div>
       </section>
 
-      <!-- ====== Contato ====== -->
       <section class="rc-card" aria-labelledby="motorista-card-contato">
         <h2 class="rc-ch" id="motorista-card-contato">Contato</h2>
         <div class="rc-cb">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6" formGroupName="contact">
-            <app-form-field
-              [control]="form.controls.contact.controls.email"
-              [messages]="emailMessages"
-              [hint]="creating ? 'O convite de acesso será enviado para este e-mail' : ''"
-            >
-              <app-primary-input label="E-mail" [required]="true" type="email" inputMode="email" placeholder="motorista@empresa.com" formControlName="email" autocomplete="off" />
-            </app-form-field>
-
-            <app-form-field
-              label="Telefone"
-              controlId="motorista-phone"
-              [required]="true"
-              [control]="form.controls.contact.controls.phone"
-              [messages]="phoneMessages"
-            >
-              <input
-                appFieldControl
-                type="tel" autocomplete="off"
-                inputmode="numeric"
-                placeholder="(11) 98765-4321"
-                maxlength="15"
-                [value]="phoneDisplay()"
-                (beforeinput)="onPhoneBeforeInput($event)"
-                (input)="onPhoneInput($event)"
-                class="w-full bg-surface rounded-xl border px-4 py-3
-                       focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-colors" />
-            </app-form-field>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+            <ng-container [ngTemplateOutlet]="email" />
+            <ng-container [ngTemplateOutlet]="phone" />
           </div>
         </div>
       </section>
 
-      @if (returnUrl && !creating && openBlock === 'cnh') {
-        <p class="text-sm text-fg-muted" data-testid="return-to-rental">Voltar para o aluguel depois de salvar</p>
-      }
+      @if (returnTo === 'cnh') { <ng-container [ngTemplateOutlet]="returnLine" /> }
 
-      <!-- ====== CNH ====== -->
       <section class="rc-card scroll-mt-4" aria-labelledby="motorista-card-cnh">
         <h2 class="rc-ch" id="motorista-card-cnh">Carteira de habilitação</h2>
         <div class="rc-cb">
@@ -253,64 +323,11 @@
             Necessária para alugar: número, categoria e validade.
           </p>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-            <app-form-field
-              label="Número da CNH"
-              controlId="motorista-cnh" describedByExtra="motorista-cnh-required"
-              [required]="licenseRequired()"
-              [control]="form.controls.licenseNumber"
-              [messages]="licenseNumberMessages"
-            >
-              <input
-                appFieldControl
-                type="text"
-                placeholder="Ex: A1B2C3D4E5F"
-                maxlength="11"
-                autocapitalize="characters" autocomplete="off" spellcheck="false"
-                [value]="licenseDisplay()"
-                (input)="onLicenseInput($event)"
-                class="w-full bg-surface rounded-xl border px-4 py-3 tracking-wider
-                       focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-colors" />
-            </app-form-field>
-
-            <app-form-field
-              label="Categoria"
-              controlId="motorista-categoria" describedByExtra="motorista-cnh-required"
-              [required]="licenseRequired()"
-              [control]="form.controls.licenseCategory"
-              [messages]="licenseCategoryMessages"
-            >
-              <select
-                appFieldControl
-                formControlName="licenseCategory"
-                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                       focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors">
-                <option value="">—</option>
-                @for (cat of categories; track cat) {
-                  <option [value]="cat">{{ cat }}</option>
-                }
-              </select>
-            </app-form-field>
-
-            <app-form-field
-              label="Validade"
-              controlId="motorista-vencimento" describedByExtra="motorista-cnh-required"
-              [required]="licenseRequired()"
-              [control]="form.controls.licenseExpiry"
-              [messages]="licenseExpiryMessages"
-            >
-              <input
-                appFieldControl
-                type="date"
-                formControlName="licenseExpiry"
-                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                       focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
-            </app-form-field>
+            <ng-container [ngTemplateOutlet]="cnhNumber" />
+            <ng-container [ngTemplateOutlet]="cnhCategory" />
+            <ng-container [ngTemplateOutlet]="cnhExpiry" />
           </div>
-          @if (licenseExpiredText(); as expired) {
-            <p class="text-sm font-medium text-rose-700 dark:text-rose-300" role="status" data-testid="cnh-expired">
-              {{ expired }}
-            </p>
-          }
+          <ng-container [ngTemplateOutlet]="cnhExpired" />
         </div>
       </section>
 
@@ -318,11 +335,8 @@
       @if (compact()) {
         <app-driver-more-data (open)="moreDetails.set(true)" />
       } @else {
-      @if (returnUrl && !creating && openBlock === 'endereco') {
-        <p class="text-sm text-fg-muted" data-testid="return-to-rental">Voltar para o aluguel depois de salvar</p>
-      }
+      @if (returnTo === 'endereco') { <ng-container [ngTemplateOutlet]="returnLine" /> }
 
-      <!-- ====== Endereço ====== -->
       <section class="rc-card scroll-mt-4" aria-labelledby="motorista-card-endereco">
         <h2 class="rc-ch" id="motorista-card-endereco">Endereço</h2>
         <div class="rc-cb">
@@ -339,7 +353,7 @@
               [required]="addressRequired()"
               [hint]="cepLoading() ? 'Buscando endereço…' : ''"
               [control]="form.controls.address.controls.cep"
-              [messages]="cepMessages"
+              [messages]="messages.address.cep"
             >
               <input
                 appFieldControl
@@ -355,7 +369,7 @@
             <app-form-field
               class="md:col-span-4"
               [control]="form.controls.address.controls.street"
-              [messages]="streetMessages"
+              [messages]="messages.address.street"
             >
               <app-primary-input label="Rua" [required]="addressRequired()" placeholder="Rua das Flores" formControlName="street" autocomplete="off" />
             </app-form-field>
@@ -371,7 +385,7 @@
             <app-form-field
               class="md:col-span-3"
               [control]="form.controls.address.controls.district"
-              [messages]="districtMessages"
+              [messages]="messages.address.district"
             >
               <app-primary-input label="Bairro" [required]="addressRequired()" placeholder="Centro" formControlName="district" autocomplete="off" />
             </app-form-field>
@@ -379,7 +393,7 @@
             <app-form-field
               class="md:col-span-2"
               [control]="form.controls.address.controls.city"
-              [messages]="cityMessages"
+              [messages]="messages.address.city"
             >
               <app-primary-input label="Cidade" [required]="addressRequired()" placeholder="São Paulo" formControlName="city" autocomplete="off" />
             </app-form-field>
@@ -389,7 +403,7 @@
               controlId="motorista-uf"
               [required]="addressRequired()"
               [control]="form.controls.address.controls.uf"
-              [messages]="ufMessages"
+              [messages]="messages.address.uf"
             >
               <select
                 appFieldControl
@@ -406,141 +420,21 @@
         </div>
       </section>
 
-      <!-- ====== Contatos de terceiros (opcional) — cadastro E edição: no cadastro a lista
-           viaja DENTRO do POST /drivers (`thirdPartyContacts`); na edição o PUT leva a lista
-           inteira (mesma chave) e substitui o conjunto. Máx. 3 blocos; a ordem dos blocos é a
-           ordem de exibição no detalhe (o servidor preserva a ordem enviada). ====== -->
+      <!-- Contatos de terceiros (opcional), cadastro E edição: no cadastro a lista viaja DENTRO do
+           POST /drivers; na edição o PUT leva a lista inteira e substitui o conjunto. -->
       <section class="rc-card" aria-labelledby="motorista-card-terceiros">
         <h2 class="rc-ch" id="motorista-card-terceiros">Contatos de terceiros (opcional)</h2>
         <div class="rc-cb">
-          <p class="text-sm text-fg-muted">
-            Pessoas de referência do motorista — até {{ maxContacts }} contatos, exibidos no
-            detalhe na ordem em que forem adicionados.
-          </p>
-
-          @for (group of contactsArray.controls; track group; let i = $index) {
-            <div
-              class="rounded-xl border border-edge bg-surface-muted p-4 space-y-4"
-              [attr.data-contact-block]="i"
-            >
-              <div class="flex items-center justify-between gap-3">
-                <p class="text-sm font-semibold text-fg-body">Contato {{ i + 1 }}</p>
-                <button
-                  type="button"
-                  (click)="removeContact(i)"
-                  [disabled]="saving()"
-                  [attr.aria-label]="removeContactAriaLabel(i)"
-                  class="inline-flex items-center px-3 min-h-[44px] rounded-lg text-sm font-medium
-                         text-fg-muted hover:text-rose-700 dark:hover:text-rose-300
-                         focus-visible:outline focus-visible:outline-2
-                         focus-visible:outline-primary-600 disabled:opacity-60
-                         disabled:cursor-not-allowed">
-                  Remover
-                </button>
-              </div>
-
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <app-form-field
-                  label="Nome completo"
-                  [controlId]="'motorista-contato-terceiro-nome-' + i"
-                  [required]="true"
-                  [control]="group.controls.fullName"
-                  [messages]="contactNameMessages"
-                >
-                  <input
-                    appFieldControl
-                    type="text"
-                    placeholder="Ex: Maria da Silva"
-                    maxlength="180"
-                    [formControl]="group.controls.fullName"
-                    class="w-full bg-surface border rounded-xl px-4 py-3 text-fg-body
-                           focus:ring-2 focus:ring-primary-600 focus:border-primary-600
-                           transition-colors disabled:opacity-60" />
-                </app-form-field>
-
-                <app-form-field
-                  label="Telefone"
-                  [controlId]="'motorista-contato-terceiro-telefone-' + i"
-                  [required]="true"
-                  [control]="group.controls.phone"
-                  [messages]="phoneMessages"
-                >
-                  <input
-                    appFieldControl
-                    type="tel"
-                    inputmode="numeric"
-                    placeholder="(11) 98765-4321"
-                    maxlength="15"
-                    [value]="contactPhoneDisplays()[i]"
-                    [disabled]="saving()"
-                    (beforeinput)="onPhoneBeforeInput($event)"
-                    (input)="onContactPhoneInput(i, $event)"
-                    class="w-full bg-surface rounded-xl border px-4 py-3
-                           focus:outline-none focus:ring-2 focus:ring-primary-500/20
-                           focus:border-primary-500 transition-colors disabled:opacity-60" />
-                </app-form-field>
-
-                <app-form-field
-                  label="Grau de parentesco"
-                  [controlId]="'motorista-contato-terceiro-parentesco-' + i"
-                  [required]="relationshipRequired(group)"
-                  [control]="group.controls.relationship"
-                  [messages]="relationshipMessages"
-                >
-                  <select
-                    appFieldControl
-                    [formControl]="group.controls.relationship"
-                    class="w-full bg-surface border rounded-xl px-4 py-3 text-fg-body
-                           focus:ring-2 focus:ring-primary-600 focus:border-primary-600
-                           transition-colors disabled:opacity-60">
-                    <option value="">Selecione</option>
-                    @for (opt of relationships; track opt.value) {
-                      <option [value]="opt.value">{{ opt.label }}</option>
-                    }
-                  </select>
-                </app-form-field>
-              </div>
-            </div>
-          }
-
-          <button
-            type="button"
-            (click)="addContact()"
-            [disabled]="saving() || contactCount() >= maxContacts"
-            class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5
-                   min-h-[44px] rounded-xl border border-edge text-sm font-medium
-                   text-fg-soft hover:bg-surface-muted disabled:opacity-60
-                   disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2
-                   focus-visible:outline-primary-600">
-            + Adicionar contato
-          </button>
-          @if (contactCount() >= maxContacts) {
-            <p class="text-xs text-fg-subtle">
-              Limite de {{ maxContacts }} contatos atingido.
-            </p>
-          }
+          <ng-container [ngTemplateOutlet]="contacts" />
         </div>
       </section>
 
-      <!-- ====== Documentos (opcional) — só no cadastro; bloco decidido pela ROTA, ver
-           canAttachDocuments. Vem ANTES do Status na coluna única do mobile, como no
-           vehicle-form: anexo é conteúdo do motorista, o Status fecha o formulário.
-
-           O miolo é o `PendingDocumentsBlock` compartilhado (FIX-0231): ele é dono do
-           gesto (seletor + validação pelas regras compartilhadas); o form segue dono do
-           estado — UM arquivo por tipo, substituição, `sent` do retry, banner de erro. -->
+      <!-- Documentos (opcional), só no cadastro: bloco decidido pela ROTA, ver canAttachDocuments. O
+           `PendingDocumentsBlock` é dono do gesto; o form segue dono do estado (FIX-0231). -->
       @if (canAttachDocuments) {
         <section class="rc-card" aria-labelledby="motorista-card-documentos">
           <h2 class="rc-ch" id="motorista-card-documentos">Documentos (opcional)</h2>
-          <app-pending-documents-block
-            description="Toque em um tipo para anexar os documentos do motorista. São aceitos PDF, JPG ou PNG até 10MB cada."
-            [slots]="documentSlots()"
-            [disabled]="saving()"
-            sentNote="Gerencie pelo detalhe do motorista."
-            (filePicked)="onDocFilePicked($event)"
-            (fileRejected)="onDocRejected($event)"
-            (fileRemoved)="removePendingFile($event)"
-          />
+          <ng-container [ngTemplateOutlet]="pendingDocuments" />
         </section>
       }
 
@@ -549,6 +443,7 @@
 
       <app-driver-form-actions [saving]="saving()" [isEdit]="isEdit()" [first]="firstDriver()"
         (cancel)="cancel()" (skip)="skipFirst()" />
+      }
     </form>
   }
 </app-default-page-layout>

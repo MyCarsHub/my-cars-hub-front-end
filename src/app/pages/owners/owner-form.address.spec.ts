@@ -8,10 +8,11 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnersService } from '../../services/owners.service';
 import { OwnerAddress } from '../../types/owner.types';
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { OwnerForm } from './owner-form';
 
 /** "Endereço (opcional)" do proprietário, mapeado para `address` do `OwnerRequest`. */
-describe('OwnerForm — endereço (opcional)', () => {
+describe.each(LOOKS)('OwnerForm — endereço (opcional) ($look)', ({ next }) => {
   const STORED: OwnerAddress = {
     cep: '01310-100', street: 'Avenida Paulista', number: '1000', complement: null,
     district: 'Bela Vista', city: 'São Paulo', uf: 'SP',
@@ -22,13 +23,14 @@ describe('OwnerForm — endereço (opcional)', () => {
     const create = vi.fn().mockReturnValue(of({ id: 'o1' }));
     const update = vi.fn().mockReturnValue(of({ id: 'o1' }));
     const owner = {
-      id: 'o1', fullName: 'Antônio Ribeiro', phone: '11984123377', email: null, pixKeyMasked: '***',
-      cpfMasked: '***', cnpjMasked: null, feeType: 'PERCENT', feeValue: 1500,
+      id: 'o1', fullName: 'Antônio Ribeiro', phone: '11984123377', email: null, pixKeyMasked: '*******0001',
+      cpfMasked: '***.***.**X-56', cnpjMasked: null, feeType: 'PERCENT', feeValue: 1500,
       payoutFrequency: 'MONTHLY', administratorName: null, consentAt: '2026-03-02T10:00:00', address,
     };
     TestBed.configureTestingModule({
       imports: [OwnerForm],
       providers: [
+        ...lookProviders(next),
         provideRouter([]),
         provideNoopAnimations(),
         ApiErrorService,
@@ -61,12 +63,12 @@ describe('OwnerForm — endereço (opcional)', () => {
     type(el, '[data-owner-phone]', '(11) 98412-3377');
     type(el, '[data-owner-pix]', 'antonio@exemplo.com');
     type(el, '[data-owner-fee]', '15');
-    (el.querySelector('[data-owner-consent]') as HTMLInputElement).click();
+    (el.querySelector('input[data-owner-consent], [data-owner-consent] input') as HTMLInputElement).click();
   }
 
   it('mostra o bloco "Endereço (opcional)" com os sete campos em 16px', () => {
     const { el } = setup(null);
-    expect(el.textContent).toContain('Endereço (opcional)');
+    expect(el.textContent).toContain(next ? 'Opcional. Aparece no contrato' : 'Endereço (opcional)');
     for (const f of ['cep', 'street', 'number', 'complement', 'district', 'city', 'uf']) {
       const field = el.querySelector(`[data-address-${f}]`);
       expect(field, f).not.toBeNull();
@@ -77,7 +79,7 @@ describe('OwnerForm — endereço (opcional)', () => {
   it('cadastro sem endereço envia address null', () => {
     const { el, create } = setup(null);
     fillRequired(el);
-    (el.querySelector('[data-owner-save]') as HTMLButtonElement).click();
+    (el.querySelector('[data-owner-save], [data-form-save]') as HTMLButtonElement).click();
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ address: null }));
   });
 
@@ -90,7 +92,7 @@ describe('OwnerForm — endereço (opcional)', () => {
     type(el, '[data-address-district]', 'Bela Vista');
     type(el, '[data-address-city]', 'São Paulo');
     type(el, '[data-address-uf]', 'SP');
-    (el.querySelector('[data-owner-save]') as HTMLButtonElement).click();
+    (el.querySelector('[data-owner-save], [data-form-save]') as HTMLButtonElement).click();
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
         address: {
@@ -107,7 +109,7 @@ describe('OwnerForm — endereço (opcional)', () => {
     const { el, update } = setup('o1', STORED);
     expect((el.querySelector('[data-address-street]') as HTMLInputElement).value).toBe('Avenida Paulista');
     type(el, '[data-owner-administrator]', 'Lima Frotas');
-    (el.querySelector('[data-owner-save]') as HTMLButtonElement).click();
+    (el.querySelector('[data-owner-save], [data-form-save]') as HTMLButtonElement).click();
     expect(update).toHaveBeenCalledTimes(1);
     expect(update.mock.calls[0][1].address).toBeNull();
     expect(update.mock.calls[0][1].administratorName).toBe('Lima Frotas');
@@ -116,7 +118,7 @@ describe('OwnerForm — endereço (opcional)', () => {
   it('edição que mexe no endereço manda o endereço inteiro do formulário', () => {
     const { el, update } = setup('o1', STORED);
     type(el, '[data-address-number]', '2000');
-    (el.querySelector('[data-owner-save]') as HTMLButtonElement).click();
+    (el.querySelector('[data-owner-save], [data-form-save]') as HTMLButtonElement).click();
     expect(update.mock.calls[0][1].address).toEqual(
       expect.objectContaining({ street: 'Avenida Paulista', number: '2000', cep: '01310100', city: 'São Paulo' }),
     );
@@ -126,7 +128,7 @@ describe('OwnerForm — endereço (opcional)', () => {
     const { el, update } = setup('o1', STORED);
     for (const f of ['cep', 'street', 'number', 'district', 'city']) type(el, `[data-address-${f}]`, '');
     type(el, '[data-address-uf]', '');
-    (el.querySelector('[data-owner-save]') as HTMLButtonElement).click();
+    (el.querySelector('[data-owner-save], [data-form-save]') as HTMLButtonElement).click();
     expect(update).toHaveBeenCalledWith(
       'o1',
       expect.objectContaining({
@@ -137,7 +139,7 @@ describe('OwnerForm — endereço (opcional)', () => {
 
   it('edição de quem não tinha endereço, sem preencher: address null (mantém)', () => {
     const { el, update } = setup('o1', null);
-    (el.querySelector('[data-owner-save]') as HTMLButtonElement).click();
+    (el.querySelector('[data-owner-save], [data-form-save]') as HTMLButtonElement).click();
     expect(update).toHaveBeenCalledWith('o1', expect.objectContaining({ address: null }));
   });
 });
