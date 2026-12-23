@@ -36,8 +36,19 @@
 .cf-grid td:focus { outline: none; }
 .cf-grid td:focus-visible i { outline: 2px solid var(--color-primary-400); outline-offset: 1px; }
 .cf-nav button:focus-visible { outline: 2px solid var(--color-primary-400); outline-offset: 2px; }
+.cf-nav button:disabled { opacity: 0.35; cursor: not-allowed; }
 
-/* Dias já repassados: faixa verde contínua. Dia com aluguel: traço azul embaixo do número. */
+/* Visual de hoje: o dia já repassado é riscado; o dia com aluguel tem um ponto verde. */
+.cf-grid td.paid i { text-decoration: line-through; background: var(--color-surface-sunken); }
+.cf-grid td.paid { opacity: 0.6; }
+.cf-grid td.mark i { position: relative; }
+.cf-grid td.mark i::after {
+  content: ''; position: absolute; left: 50%; bottom: 4px; width: 5px; height: 5px; margin-left: -2.5px;
+  border-radius: 50%; background: var(--color-success-500);
+}
+.cf-grid td.on.mark i::after { background: var(--color-white); }
+
+/* Visual novo. Dias já repassados: faixa verde contínua. Dia com aluguel: traço azul embaixo do número. */
 .cf-grid td.dn, .cf-grid td.mk { position: relative; }
 .cf-grid td.dn i, .cf-grid td.mk i { position: relative; }
 .cf-grid td.dn { color: var(--color-success-900); }

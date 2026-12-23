@@ -15,9 +15,7 @@ let nextId = 0;
   imports: [Icon],
   host: { class: 'block' },
   template: `
-    <label
-      class="flex min-h-12 cursor-pointer items-start gap-3 py-2.5 has-disabled:cursor-not-allowed has-disabled:opacity-50"
-    >
+    <label class="flex min-h-12 cursor-pointer items-start gap-3 py-2.5">
       <span class="relative grid size-6.5 shrink-0 place-items-center">
         <input
           type="checkbox"
@@ -26,7 +24,6 @@ let nextId = 0;
                  checked:bg-emerald-700 aria-invalid:border-rose-500 motion-reduce:transition-none
                  focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
           [checked]="checked()"
-          [disabled]="disabled()"
           [attr.aria-required]="required() ? 'true' : null"
           [attr.aria-invalid]="error() ? 'true' : null"
           [attr.aria-describedby]="error() ? id : null"
@@ -54,7 +51,6 @@ let nextId = 0;
 export class CheckRow {
   readonly checked = model(false);
   readonly required = input(false, { transform: booleanAttribute });
-  readonly disabled = input(false, { transform: booleanAttribute });
   readonly error = input<string | null>(null);
 
   protected readonly id = `check-row-${++nextId}-err`;

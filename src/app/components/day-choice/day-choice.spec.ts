@@ -74,8 +74,8 @@ describe('DayChoice: Hoje, Ontem ou Outro dia', () => {
     expect(value()).toBe('2026-12-20');
   });
 
-  it('Ontem fora do intervalo ou já repassado fica apagado e não vale', () => {
-    const { get, click, value } = mount({ blockedDays: new Set(['2026-12-21']) });
+  it('Ontem fora do intervalo fica apagado e não vale', () => {
+    const { get, click, value } = mount({ min: '2026-12-22' });
     expect(get('day-yesterday').getAttribute('aria-disabled')).toBe('true');
     click(get('day-yesterday'));
     expect(value()).toBe('');

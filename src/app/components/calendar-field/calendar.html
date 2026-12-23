@@ -5,7 +5,12 @@
         <b [id]="id + '-' + g.ym" aria-live="polite">{{ g.title }}</b>
         @if (first) {
           <div class="cf-nav">
-            <button type="button" aria-label="Mês anterior" (click)="prevMonth()">
+            <button
+              type="button"
+              aria-label="Mês anterior"
+              [attr.data-calendar-prev]="controlled() ? '' : null"
+              (click)="prevMonth()"
+            >
               <svg
                 width="18"
                 height="18"
@@ -21,7 +26,13 @@
               </svg>
             </button>
             @if (last) {
-              <button type="button" aria-label="Próximo mês" (click)="nextMonth()">
+              <button
+                type="button"
+                aria-label="Próximo mês"
+                [attr.data-calendar-next]="controlled() ? '' : null"
+                [disabled]="!canNext()"
+                (click)="nextMonth()"
+              >
                 <svg
                   width="18"
                   height="18"
@@ -40,7 +51,13 @@
           </div>
         } @else if (last) {
           <div class="cf-nav">
-            <button type="button" aria-label="Próximo mês" (click)="nextMonth()">
+            <button
+              type="button"
+              aria-label="Próximo mês"
+              [attr.data-calendar-next]="controlled() ? '' : null"
+              [disabled]="!canNext()"
+              (click)="nextMonth()"
+            >
               <svg
                 width="18"
                 height="18"
@@ -78,7 +95,7 @@
                     [class]="c.cls"
                     [attr.data-day]="c.iso"
                     [attr.tabindex]="c.tab ? 0 : -1"
-                    [attr.data-autofocus]="c.tab && focusOnOpen() ? '' : null"
+                    [attr.data-autofocus]="c.tab && !controlled() ? '' : null"
                     [attr.aria-selected]="c.sel"
                     [attr.aria-disabled]="c.off ? 'true' : null"
                     [attr.aria-current]="c.today ? 'date' : null"
@@ -103,7 +120,7 @@
     </div>
   }
 </div>
-@if (doneDays()?.size || markedDays()?.size) {
+@if (next() && (doneDays()?.size || markedDays()?.size)) {
   <ul class="cf-lg" data-testid="calendar-legend">
     @if (doneDays()?.size) {
       <li><i aria-hidden="true"></i>{{ doneLabel() }}</li>

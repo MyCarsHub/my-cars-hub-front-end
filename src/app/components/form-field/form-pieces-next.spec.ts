@@ -251,36 +251,64 @@ describe('anexos no visual novo', () => {
 });
 
 describe('proprietário do veículo no visual novo', () => {
-  it('escolhe pela lista com busca, escreve no formulário e acompanha quem escreve por fora', () => {
-    const control = new FormControl('', { nonNullable: true });
-    TestBed.configureTestingModule({
-      providers: [
-        provideUiNextOn(),
-        {
-          provide: OwnersService,
-          useValue: { list: () => of([{ id: 'o1', fullName: 'Antônio', cpfMasked: '***.456' }]) },
-        },
+  function mount(legacy: string | null, start = '') {
+    const control = new FormControl(start, { nonNullable: true });
+    const owners = [
+      { id: 'o1', fullName: 'Antônio', cpfMasked: '***.456' },
+      { id: 'o2', fullName: 'Bruna', cpfMasked: '***.789', cnpjMasked: '**.***/****-81' },
+    ];
+    const f = renderNext(
+      VehicleOwnerPicker,
+      {
+        control,
+        documentType: new FormControl('', { nonNullable: true }),
+        legacyMasked: legacy,
+      },
+      [
+        { provide: OwnersService, useValue: { list: () => of(owners) } },
         { provide: NotificationService, useValue: {} },
         { provide: ApiErrorService, useValue: {} },
       ],
-    });
-    const f = TestBed.createComponent(VehicleOwnerPicker);
-    f.componentRef.setInput('control', control);
-    f.componentRef.setInput('documentType', new FormControl('', { nonNullable: true }));
-    f.componentRef.setInput('legacyMasked', '***.111');
+    );
     f.detectChanges();
     const root = f.nativeElement as HTMLElement;
+    const open = () => {
+      q(root, '.ss-f').click();
+      f.detectChanges();
+      return Array.from(root.querySelectorAll<HTMLElement>('[role="option"]'));
+    };
+    return { f, root, control, open };
+  }
+
+  it('escolhe pela lista com busca, escreve no formulário e acompanha quem escreve por fora', () => {
+    const { f, root, control, open } = mount('***.111');
     expect(root.querySelector('select')).toBeNull();
     expect(q(root, '.ss-f').textContent).toContain('Manter o documento já informado');
     expect(q(root, '.ss-f').getAttribute('aria-describedby')).toBe('veiculo-owner-hint');
-    q(root, '.ss-f').click();
-    f.detectChanges();
-    root.querySelectorAll<HTMLElement>('[role="option"]')[1].click();
+    open()[1].click();
     f.detectChanges();
     expect(control.value).toBe('o1');
     expect(control.dirty).toBe(true);
     control.setValue('');
     f.detectChanges();
     expect(q(root, '.ss-f').textContent).toContain('Manter o documento');
+  });
+
+  it('quem já escolheu consegue voltar a nenhum', () => {
+    const { f, root, control, open } = mount(null, 'o1');
+    const none = open()[0];
+    expect(none.textContent).toContain('Nenhum proprietário');
+    none.click();
+    f.detectChanges();
+    expect(control.value).toBe('');
+    expect(q(root, '.ss-f').textContent).toContain('Nenhum proprietário');
+  });
+
+  it('a busca promete só o nome, e o que tem CPF e CNPJ mostra os dois mascarados', () => {
+    const { root, open } = mount(null);
+    const options = open();
+    expect(q<HTMLInputElement>(root, '.ss-q').placeholder).toBe('Nome');
+    expect(options[2].textContent).toContain('CPF ***.789');
+    expect(options[2].textContent).toContain('CNPJ **.***/****-81');
   });
 });

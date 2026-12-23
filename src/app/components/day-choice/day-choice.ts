@@ -40,8 +40,7 @@ function shortDay(iso: string): string {
  *
  * - "Outro dia" no celular abre a folha com o calendário e só vale no botão "Usar 20/12"; fechar a
  *   folha não muda nada. No computador o calendário abre embaixo e cada toque já vale.
- * - Hoje e Ontem ficam apagados quando `min`, `max` ou `blockedDays` não os deixam.
- * - Os dias marcados (`doneDays`, `markedDays`) são os do `app-calendar`.
+ * - Hoje e Ontem ficam apagados quando `min` ou `max` não os deixam.
  */
 @Component({
   selector: 'app-day-choice',
@@ -103,11 +102,6 @@ function shortDay(iso: string): string {
             [(value)]="value"
             [min]="min()"
             [max]="max()"
-            [blockedDays]="blockedDays()"
-            [doneDays]="doneDays()"
-            [doneLabel]="doneLabel()"
-            [markedDays]="markedDays()"
-            [markedLabel]="markedLabel()"
           />
         </div>
       } @else {
@@ -121,11 +115,6 @@ function shortDay(iso: string): string {
             [(value)]="draft"
             [min]="min()"
             [max]="max()"
-            [blockedDays]="blockedDays()"
-            [doneDays]="doneDays()"
-            [doneLabel]="doneLabel()"
-            [markedDays]="markedDays()"
-            [markedLabel]="markedLabel()"
           />
           <button
             sheetFooter
@@ -151,12 +140,6 @@ export class DayChoice {
   readonly min = input<string | null>(null);
   readonly max = input<string | null>(null);
   readonly error = input<string | null>(null);
-  /** Dias marcados e vedados: ver `Calendar`. */
-  readonly blockedDays = input<ReadonlySet<string> | null>(null);
-  readonly doneDays = input<ReadonlySet<string> | null>(null);
-  readonly doneLabel = input('Já repassado');
-  readonly markedDays = input<ReadonlySet<string> | null>(null);
-  readonly markedLabel = input('Dia em que entrou aluguel');
 
   protected readonly id = `day-choice-${++nextId}`;
   protected readonly wide = mediaQuerySignal('(min-width: 64rem)');
@@ -232,6 +215,6 @@ export class DayChoice {
   }
 
   private isOff(day: string): boolean {
-    return outOfBounds(day, this.min(), this.max()) || !!this.blockedDays()?.has(day);
+    return outOfBounds(day, this.min(), this.max());
   }
 }

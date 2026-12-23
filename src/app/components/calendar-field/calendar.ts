@@ -5,10 +5,12 @@ import {
   Injector,
   OnInit,
   afterNextRender,
+  booleanAttribute,
   computed,
   inject,
   input,
   model,
+  output,
   signal,
 } from '@angular/core';
 
@@ -61,6 +63,8 @@ interface MonthGrid {
  * - `rangeStart` / `rangeEnd` pintam o período até (ou a partir de) o valor.
  * - `doneDays` = faixa verde; `markedDays` = traço azul; cada um traz a própria legenda. São
  *   informação: para impedir a escolha, passe os dias também em `blockedDays`.
+ * - `controlled`: o toque só sai em `(picked)` e quem usa decide o que muda; o período inteiro conta
+ *   como escolhido, o mês para no limite e o calendário nasce em `openAt`, sem tomar o foco.
  * - Teclado do padrão de calendário do APG: setas (dia/semana), Home/End (semana),
  *   PageUp/PageDown (mês), Enter/Espaço escolhem.
  */
@@ -87,15 +91,19 @@ export class Calendar implements OnInit {
   readonly doneLabel = input('Já repassado');
   readonly markedDays = input<ReadonlySet<string> | null>(null);
   readonly markedLabel = input('Dia em que entrou aluguel');
-  /** Leva o foco ao dia ao aparecer. `false` para o calendário que já nasce na tela. */
-  readonly focusOnOpen = input(true);
+  readonly controlled = input(false, { transform: booleanAttribute });
+  /** O dia cujo mês aparece primeiro, no `controlled`. */
+  readonly openAt = input('');
+  readonly picked = output<string>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   protected readonly next = inject(UiNext).on;
 
   protected readonly id = `cal-${++nextId}`;
-  protected readonly weekdays = computed(() => (this.next() ? CALENDAR_WEEKDAYS_NEXT : CALENDAR_WEEKDAYS));
+  protected readonly weekdays = computed(() =>
+    this.next() ? CALENDAR_WEEKDAYS_NEXT : CALENDAR_WEEKDAYS,
+  );
   /** Primeiro mês visível (`yyyy-MM`). */
   protected readonly view = signal('');
   /** O dia com o foco do teclado. */
@@ -103,12 +111,19 @@ export class Calendar implements OnInit {
   /** "Hoje" no fuso do negócio, lido ao abrir (uma tela aberta de um dia para o outro). */
   private readonly today = signal(todayInBusinessTz());
 
-  /** O dia que recebe o Tab: o do foco, se está à vista; senão o primeiro dia do mês. */
+  /** O dia que recebe o Tab: o do foco (ou uma ponta), se está à vista; senão o primeiro do mês. */
   private readonly tabDay = computed(() => {
-    const f = this.focusDay();
     const v = this.view();
-    const d = isDay(f) ? monthDiff(v, monthOf(f)) : -1;
-    return d >= 0 && d < this.months() ? f : `${v}-01`;
+    const ends = this.controlled() ? [this.rangeStart(), this.value()] : [];
+    const day = [this.focusDay(), ...ends].find((iso) => {
+      const d = isDay(iso) ? monthDiff(v, monthOf(iso)) : -1;
+      return d >= 0 && d < this.months();
+    });
+    return day ?? `${v}-01`;
+  });
+  protected readonly canNext = computed(() => {
+    const max = this.max();
+    return !this.controlled() || !max || this.view() < monthOf(max);
   });
 
   /** As duas pontas a pintar; `null` = não há período. */
@@ -133,6 +148,10 @@ export class Calendar implements OnInit {
   });
 
   ngOnInit(): void {
+    if (this.controlled()) {
+      this.show(this.openAt());
+      return;
+    }
     const value = this.value();
     const start = this.rangeStart();
     const base = isDay(value) ? value : isDay(start) && start > this.today() ? start : this.today();
@@ -146,7 +165,12 @@ export class Calendar implements OnInit {
       view = d === 0 || d === 1 ? sm : d > 1 ? shiftMonth(fm, -1) : fm;
     }
     this.view.set(view);
-    if (this.focusOnOpen()) this.focusCell();
+    this.focusCell();
+  }
+
+  /** Traz à vista o mês do dia. */
+  show(iso: string): void {
+    this.view.set(monthOf(isDay(iso) ? iso : this.today()));
   }
 
   private isOff(iso: string): boolean {
@@ -159,8 +183,7 @@ export class Calendar implements OnInit {
 
   private cell(iso: string, ym: string): DayCell {
     const out = monthOf(iso) !== ym;
-    const done = this.doneDays();
-    const isDone = !!done?.has(iso);
+    const isDone = !!this.doneDays()?.has(iso);
     const marked = !out && !!this.markedDays()?.has(iso);
     const off = this.isOff(iso);
     const today = iso === this.today();
@@ -175,19 +198,33 @@ export class Calendar implements OnInit {
         ...(out ? ['out'] : this.choiceClasses(iso)),
         today && !out && 'today',
         off && 'off',
-        isDone && 'dn',
-        isDone && !done?.has(addDays(iso, -1)) && 'dns',
-        isDone && !done?.has(addDays(iso, 1)) && 'dne',
-        marked && 'mk',
+        ...this.markClasses(iso, isDone, marked),
       ]
         .filter(Boolean)
         .join(' '),
-      sel: iso === this.value(),
+      sel: this.isChosen(iso) && !out,
       off,
       tab: !out && iso === this.tabDay(),
       today,
       out,
     };
+  }
+
+  private markClasses(iso: string, isDone: boolean, marked: boolean): (string | false)[] {
+    if (!this.next()) return [isDone && 'paid', marked && 'mark'];
+    const done = this.doneDays();
+    return [
+      isDone && 'dn',
+      isDone && !done?.has(addDays(iso, -1)) && 'dns',
+      isDone && !done?.has(addDays(iso, 1)) && 'dne',
+      marked && 'mk',
+    ];
+  }
+
+  private isChosen(iso: string): boolean {
+    const range = this.range();
+    if (!this.controlled() || !range) return this.choiceClasses(iso).includes('on');
+    return iso >= range[0] && iso <= range[1];
   }
 
   private choiceClasses(iso: string): string[] {
@@ -215,8 +252,9 @@ export class Calendar implements OnInit {
 
   protected pick(iso: string): void {
     if (this.isOff(iso)) return;
-    this.value.set(iso);
+    if (!this.controlled()) this.value.set(iso);
     this.focusDay.set(iso);
+    this.picked.emit(iso);
   }
 
   protected onDayKey(event: KeyboardEvent, iso: string): void {

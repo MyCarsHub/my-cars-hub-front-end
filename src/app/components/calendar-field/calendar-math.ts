@@ -147,6 +147,16 @@ export function fullMonthWeeks(ym: string): string[][] {
   return weeks;
 }
 
+/** Todos os dias dos intervalos, com as duas pontas. */
+export function daysOf(spans: readonly { start: string; end: string }[]): ReadonlySet<string> {
+  const days = new Set<string>();
+  for (const { start, end } of spans) {
+    if (!isDay(start) || !isDay(end)) continue;
+    for (let day = start; day <= end; day = addDays(day, 1)) days.add(day);
+  }
+  return days;
+}
+
 /** Fora de `min`/`max` (texto `yyyy-MM-dd` ordena como data). */
 export function outOfBounds(iso: string, min: string | null, max: string | null): boolean {
   return (!!min && iso < min) || (!!max && iso > max);
