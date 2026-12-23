@@ -37,10 +37,10 @@ import { MissingRow } from '../create-summary';
           (click)="go.emit(f.card)"
         >
           <span class="max-w-full truncate text-sm text-fg-muted">{{ label() }}</span>
-          <span class="line-clamp-2 text-sm text-fg">{{ names() }}</span>
+          <span class="text-sm leading-tight text-fg">{{ names() }}</span>
         </button>
       } @else if (total(); as value) {
-        <span class="truncate text-sm text-fg-muted" data-testid="create-bar-periods"
+        <span class="text-sm leading-tight text-fg-muted" data-testid="create-bar-periods"
           >{{ periods() }}{{ hasCaucao() ? ', sem a caução' : '' }}</span
         >
         <span class="truncate text-base text-fg tabular-nums" data-testid="create-bar-total">{{ value }}</span>
