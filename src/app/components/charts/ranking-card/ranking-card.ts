@@ -1,6 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { UiNext } from '../../../services/ui-next.service';
+import type { VehicleThumbSource } from '../../vehicles/vehicle-thumb/vehicle-thumb';
 import { PageCard } from '../../core/page-card/page-card';
 import { ChartTooltip, type ChartTooltipRow } from '../chart-tooltip/chart-tooltip';
+import { RankingRows } from './ranking-rows';
 
 export interface RankingItem {
   readonly id: string;
@@ -13,6 +16,8 @@ export interface RankingItem {
   readonly short?: string;
   /** Bars layout: height basis (bars are drawn relative to the largest). */
   readonly amount?: number;
+  /** Bars layout, new look: the vehicle whose picture goes beside the name. */
+  readonly picture?: VehicleThumbSource;
 }
 
 interface RankedRow extends RankingItem {
@@ -48,15 +53,17 @@ function heightOf(it: RankingItem, all: readonly RankingItem[]): number {
 @Component({
   selector: 'app-ranking-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageCard, ChartTooltip],
+  imports: [PageCard, ChartTooltip, RankingRows],
   host: { class: 'block min-w-0 h-full' },
   template: `
-    <app-page-card [title]="title()" [fill]="true" [truncateTitle]="!reserveTitle()" [reserveTitleLines]="reserveTitle()">
-      <div class="px-4 sm:px-6 pb-5 min-w-0 flex-1">
+    <app-page-card [title]="title()" [fill]="true" [truncateTitle]="!reserveTitle() && !next()" [reserveTitleLines]="reserveTitle()">
+      <div class="next:max-sm:px-card px-4 sm:px-6 pb-5 min-w-0 flex-1">
         @if (subtitle()) {
-          <p class="text-xs text-fg-muted mb-3">{{ subtitle() }}</p>
+          <p class="text-xs text-fg-muted mb-3 next:-mt-4 next:mb-5 next:text-sm/5">{{ subtitle() }}</p>
         }
-        @if (layout() === 'bars') {
+        @if (next() && layout() !== 'list' && rows().length) {
+          <app-ranking-rows [rows]="rows()" [kind]="layout() === 'bars' ? 'bars' : 'people'" />
+        } @else if (layout() === 'bars') {
           @if (rows().length) {
             <ol data-rank-bars class="flex items-end gap-2 h-44 min-w-0">
               @for (row of rows(); track row.id; let i = $index) {
@@ -100,7 +107,7 @@ function heightOf(it: RankingItem, all: readonly RankingItem[]): number {
               }
             </ol>
           } @else {
-            <p class="text-sm text-fg-subtle text-center py-6">Sem dados no período.</p>
+            <p class="text-sm text-fg-subtle text-center py-6">{{ emptyText() }}</p>
           }
         } @else if (layout() === 'podium') {
           @if (rows().length) {
@@ -129,7 +136,7 @@ function heightOf(it: RankingItem, all: readonly RankingItem[]): number {
               </ol>
             </div>
           } @else {
-            <p class="text-sm text-fg-subtle text-center py-6">Sem dados no período.</p>
+            <p class="text-sm text-fg-subtle text-center py-6">{{ emptyText() }}</p>
           }
         } @else {
         <ol class="space-y-1.5 min-w-0">
@@ -165,7 +172,7 @@ function heightOf(it: RankingItem, all: readonly RankingItem[]): number {
               <span class="shrink-0 text-sm font-semibold tabular-nums">{{ row.value }}</span>
             </li>
           } @empty {
-            <li class="text-sm text-fg-subtle text-center py-6">Sem dados no período.</li>
+            <li class="text-sm text-fg-subtle text-center py-6">{{ emptyText() }}</li>
           }
         </ol>
         }
@@ -174,6 +181,7 @@ function heightOf(it: RankingItem, all: readonly RankingItem[]): number {
   `,
 })
 export class RankingCard {
+  protected readonly next = inject(UiNext).on;
   readonly title = input.required<string>();
   readonly subtitle = input<string | null>(null);
   /** Wrap the title on up to two lines and reserve both (cards side by side stay aligned). */
@@ -185,6 +193,9 @@ export class RankingCard {
   readonly hero = input(false);
   /** `list` (default), `bars` (vertical bars with rank) or `podium` (painted first place + small chips). */
   readonly layout = input<'list' | 'bars' | 'podium'>('list');
+  /** The source failed: with no rows, the card says so instead of "no data in the period". */
+  readonly failed = input(false);
+  protected readonly emptyText = computed(() => (this.failed() ? 'Não foi possível carregar.' : 'Sem dados no período.'));
 
   /** Bars layout: the bar being read (hover, tap, focus); its tooltip says the full value. */
   protected readonly active = signal<number | null>(null);

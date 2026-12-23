@@ -1,3 +1,19 @@
+@if (face()) {
+<div class="min-w-0" data-financial-calendar>
+    <app-calendar-nav [label]="monthLabel()" [bare]="true" (prev)="prevMonth()" (today)="goToday()" (next)="nextMonth()" />
+    <app-calendar-face
+        [cells]="cells()"
+        [weekdays]="weekdays"
+        [labels]="labels()"
+        [inText]="inLabel()"
+        [outText]="outLabel()"
+        [balanceText]="balanceLabel()"
+        [selectedDate]="selectedDate()"
+        [describe]="describeCell"
+        (pick)="onCellClick($event)"
+    />
+</div>
+} @else {
 <div class="min-w-0 lg:flex lg:flex-col lg:h-full lg:min-h-0" data-financial-calendar>
     <!-- Header: month subtitle left, Hoje + arrows right (pulled up beside the card title from sm) -->
     <app-calendar-nav [label]="monthLabel()" (prev)="prevMonth()" (today)="goToday()" (next)="nextMonth()" />
@@ -109,3 +125,4 @@
         <ng-container [ngTemplateOutlet]="tiles" />
     }
 </div>
+}
