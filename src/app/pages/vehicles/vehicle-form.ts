@@ -10,7 +10,8 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import {
   AbstractControl,
@@ -37,6 +38,7 @@ import {
 } from 'rxjs';
 import { soldLockReason } from './vehicle-sale-copy';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
+import { Button } from '../../components/core/button/button';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { PrimaryInput } from '../../components/primary-input/primary-input';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
@@ -45,8 +47,6 @@ import { FieldControl, FormField } from '../../components/form-field/form-field'
 import { ApiErrorService } from '../../services/api-error.service';
 import { clearServerErrors } from '../../services/api-error';
 import { NotificationService } from '../../services/notification.service';
-import { FinancingFormFields } from '../../components/vehicles/financing-form-fields/financing-form-fields';
-import { IpvaInstallmentsFields } from '../../components/vehicles/ipva-installments-fields/ipva-installments-fields';
 import {
   IpvaDraft,
   IpvaExistingSummary,
@@ -61,7 +61,6 @@ import { toCents } from '../../components/vehicles/financing-form-fields/financi
 import { applyPtBrMoneyMaskToControl } from '../../utils/ptbr-money-mask';
 import { formatPtBrMoney } from '../../utils/ptbr-number';
 import { ptBrMoneyCents, ptBrMoneyValidator } from '../../utils/validators/ptbr-money.validator';
-import { InsuranceFormFields } from '../../components/vehicles/insurance-form-fields/insurance-form-fields';
 import { insuranceDateRangeValidator } from '../../components/vehicles/insurance-form-fields/insurance-utils';
 import { VehiclesService } from '../../services/vehicles.service';
 import { InsurancesService } from '../../services/insurances.service';
@@ -71,6 +70,10 @@ import { LoggerService } from '../../services/logger.service';
 import { FleetActivationService } from '../../services/fleet-activation.service';
 import { OnboardingPathBar } from '../../components/onboarding-path/onboarding-path-bar';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
+import { createProgress } from '../../components/core/step-progress/progress';
+import { StepProgress } from '../../components/core/step-progress/step-progress';
+import { VehicleFormLoading } from './components/vehicle-form-board/vehicle-form-loading';
+import { VehicleSoldNotice } from './components/vehicle-sold-notice/vehicle-sold-notice';
 import {
   ONBOARDING_STEPS,
   onboardingNextState,
@@ -121,16 +124,18 @@ import { intOf } from '../rentals/rental-wizard/wizard-format';
 import { CompanyContactService } from '../../services/company-contact.service';
 import { BR_UFS } from '../../utils/br-ufs';
 import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
-import { VehicleOwnerPicker } from '../../components/vehicle-owner-picker/vehicle-owner-picker';
-
-/** Detran passo 1 — as duas respostas de "Em nome de quem está o documento do carro?". */
-type DocumentOwnerChoice = 'COMPANY' | 'THIRD_PARTY';
-
-interface DocumentOwnerOption {
-  value: DocumentOwnerChoice;
-  label: string;
-  hint: string;
-}
+import { BackLink } from '../../components/core/back-link/back-link';
+import { FieldBox } from '../../components/form-field/field-box';
+import { FormDate } from '../../components/form-field/form-date';
+import { PlatePipe } from '../../pipes/plate.pipe';
+import { UiNext } from '../../services/ui-next.service';
+import { vehicleLine } from '../../utils/display-format';
+import {
+  DocumentOwnerChoice,
+  VehicleDocumentOwner,
+} from './components/vehicle-document-owner/vehicle-document-owner';
+import { VehicleExtraBlocks } from './components/vehicle-extra-blocks/vehicle-extra-blocks';
+import { VehicleFormBoard } from './components/vehicle-form-board/vehicle-form-board';
 
 /** Ajuda da UF quando ela veio do endereço da locadora (canvas Detran passo 1, rodada 2). */
 const UF_FROM_COMPANY_HINT =
@@ -210,19 +215,24 @@ function yearRangeValidator(group: AbstractControl): ValidationErrors | null {
     DefaultPageLayout,
     PageCard,
     PrimaryInput,
-    FinancingFormFields,
-    IpvaInstallmentsFields,
-    InsuranceFormFields,
+    NgTemplateOutlet,
+    BackLink,
+    PlatePipe,
+    FieldBox,
+    FormDate,
+    VehicleDocumentOwner,
+    VehicleExtraBlocks,
+    VehicleFormBoard,
     AlertBanner,
+    Button,
     LoadFailed,
     FormField,
     FieldControl,
-    RouterLink,
     PendingDocumentsBlock,
     VehiclePhotoField,
     OnboardingPathBar,
     StatusChip,
-    VehicleOwnerPicker,
+    StepProgress, VehicleFormLoading, VehicleSoldNotice,
     VehicleDriveFields,
     VehicleFipeValue,
   ],
@@ -321,6 +331,7 @@ export class VehicleForm implements OnInit {
   protected readonly pathLeading = onboardingStepLabel(2);
   protected readonly pathTrailing = ONBOARDING_STEPS[1];
   protected readonly pathText = onboardingStepText(2);
+  protected readonly pathProgress = createProgress([true, false, false, false]);
   /** O POST deste formulário passou: o detalhe abre com o cartão de próximo passo. */
   private createdHere = false;
 
@@ -355,6 +366,20 @@ export class VehicleForm implements OnInit {
       { injector: this.injector },
     );
   }
+  /** Visual novo: o que o painel mostra e o formulário não guarda em controle. */
+  protected readonly next = inject(UiNext).on;
+  protected readonly savedLine = signal('');
+  protected readonly ownerName = signal('');
+  protected readonly photoPreview = signal<string | null>(null);
+  protected readonly fileCount = computed(() => {
+    if (!this.documentsEnabled()) return null;
+    const slots = this.documentSlots();
+    const photo = this.canManagePhoto && (this.photoFile() !== null || this.photoHasCurrent());
+    return {
+      done: slots.filter((slot) => slot.files.length > 0).length + (photo ? 1 : 0),
+      total: slots.length + (this.canManagePhoto ? 1 : 0),
+    };
+  });
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -378,8 +403,8 @@ export class VehicleForm implements OnInit {
 
   /** UF do endereço da locadora (Minha empresa), já validada contra as 27 siglas. */
   private readonly companyUf = signal<string | null>(null);
-  private readonly companyName = signal('');
-  private readonly companyDocumentType = signal<string | null>(null);
+  protected readonly companyName = signal('');
+  protected readonly companyDocumentType = signal<string | null>(null);
 
   /** O que está gravado no servidor (edição). O PUT só leva o que MUDOU. */
   private storedPlateUf = '';
@@ -579,6 +604,7 @@ export class VehicleForm implements OnInit {
           name: d.file.name,
           sizeText: formatDocumentSize(d.file.size),
           sent: d.status === 'uploaded',
+          blob: d.file,
         })),
         sent: docs.some((d) => d.status === 'uploaded'),
       };
@@ -636,26 +662,6 @@ export class VehicleForm implements OnInit {
   protected readonly ownerChoice = computed<DocumentOwnerChoice>(() =>
     this.ownerIsCompanyValue() ? 'COMPANY' : 'THIRD_PARTY',
   );
-
-  /** As duas opções do canvas; a primeira diz de quem é o documento usado. */
-  protected readonly ownerOptions = computed<DocumentOwnerOption[]>(() => {
-    const name = this.companyName().trim();
-    const type = this.companyDocumentType();
-    // Sem tipo informado, o texto não arrisca "CNPJ" para uma locadora que pode ser CPF.
-    const doc = type === 'CPF' || type === 'CNPJ' ? `o ${type}` : 'o documento';
-    return [
-      {
-        value: 'COMPANY',
-        label: 'Da minha empresa',
-        hint: name ? `Usa ${doc} da ${name}` : 'Usa o documento da sua empresa',
-      },
-      {
-        value: 'THIRD_PARTY',
-        label: 'De outra pessoa ou empresa',
-        hint: 'Escolha o proprietário cadastrado',
-      },
-    ];
-  });
 
   /**
    * A ajuda "Veio do endereço da sua empresa" só é verdade enquanto o campo mostra a UF
@@ -1074,6 +1080,7 @@ export class VehicleForm implements OnInit {
     this.vehiclesService.getOne(id).subscribe({
       next: (v) => {
         this.plateDisplay.set(v.plate ?? '');
+        this.savedLine.set(vehicleLine(v) ?? '');
         this.existingFinancing.set(v.activeFinancing ?? null);
         this.sale.set(v.sale ?? null);
         // Vendido: os três formulários ficam inertes de verdade, não só com o
@@ -1395,28 +1402,22 @@ export class VehicleForm implements OnInit {
       this.revealAndFocusFirstInvalid(this.form);
       return;
     }
-    // Vale tanto na criação quanto na edição: se o usuário abriu o bloco, ele é validado.
-    if (this.willSubmitFinancing() && this.financingForm.invalid) {
-      this.financingForm.markAllAsTouched();
-      this.bannerSource = this.financingForm;
-      this.error.set('Verifique os campos do financiamento.');
-      this.revealAndFocusFirstInvalid(this.financingForm);
-      return;
-    }
-    if (this.willSubmitInsurance() && this.insuranceForm.invalid) {
-      this.insuranceForm.markAllAsTouched();
-      this.bannerSource = this.insuranceForm;
-      this.error.set('Verifique os campos do seguro.');
-      this.revealAndFocusFirstInvalid(this.insuranceForm);
-      return;
-    }
-
-    // Fila pendente de um envio que falhou: o grupo já foi consumido, não revalida.
-    if (this.ipvaSeriesRequired() && this.ipvaSeries.invalid) {
-      this.ipvaSeries.markAllAsTouched();
-      this.bannerSource = this.ipvaSeries;
-      this.error.set('Verifique os campos do IPVA.');
-      this.revealAndFocusFirstInvalid(this.ipvaSeries);
+    // Vale tanto na criação quanto na edição: se o usuário abriu o bloco, ele é validado. A ordem é a
+    // da tela, para o aviso e o foco falarem do mesmo bloco.
+    const optional: [sent: boolean, group: FormGroup, name: string][] = [
+      [this.willSubmitFinancing(), this.financingForm, 'financiamento'],
+      [this.willSubmitInsurance(), this.insuranceForm, 'seguro'],
+    ];
+    if (this.next()) optional.reverse();
+    // Fila pendente de um envio que falhou: o grupo do IPVA já foi consumido, não revalida.
+    optional.unshift([this.ipvaSeriesRequired(), this.ipvaSeries, 'IPVA']);
+    const wrong = optional.find(([sent, group]) => sent && group.invalid);
+    if (wrong) {
+      const [, group, name] = wrong;
+      group.markAllAsTouched();
+      this.bannerSource = group;
+      this.error.set(`Verifique os campos do ${name}.`);
+      this.revealAndFocusFirstInvalid(group);
       return;
     }
 
@@ -1523,12 +1524,13 @@ export class VehicleForm implements OnInit {
       ['veiculo-quick-name', this.form.controls.ownerId],
     ];
     const fields = Array.from(
-      this.host.nativeElement.querySelectorAll<HTMLElement>('input, select, textarea'),
+      this.host.nativeElement.querySelectorAll<HTMLElement>('input, select, textarea, app-form-date button.cf-f, app-search-select button.ss-f'),
     );
     const draft = this.form.controls.ownerId.hasError('ownerDraft');
     const target = fields.find((el) => {
+      if (el.dataset['testid'] === 'veiculo-owner-select') return !draft && this.form.controls.ownerId.invalid;
       if (el.classList.contains('ng-invalid') && !(draft && el.matches('[data-owner-select]'))) return true;
-      if (el.closest('app-primary-input')?.classList.contains('ng-invalid')) return true;
+      if (el.closest('app-primary-input, app-form-date')?.classList.contains('ng-invalid')) return true;
       return manualControls.some(([id, control]) => id === el.id && control.invalid);
     });
     target?.focus();
@@ -1880,23 +1882,6 @@ export class VehicleForm implements OnInit {
     let ctrl: AbstractControl | null = this.form;
     for (const seg of path) ctrl = ctrl?.get(seg) ?? null;
     return !!ctrl && ctrl.invalid && ctrl.touched;
-  }
-
-  protected financingFieldInvalid(name: string): boolean {
-    const ctrl = this.financingForm.get(name);
-    return !!ctrl && ctrl.invalid && ctrl.touched;
-  }
-
-  protected formatCurrency(cents: number | null | undefined): string {
-    if (cents == null) return '—';
-    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
-      cents / 100,
-    );
-  }
-
-  protected formatDate(iso: string | null): string {
-    if (!iso) return '—';
-    return new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString('pt-BR');
   }
 
   /** Mensagem na linha dos anos (obrigatórios): vazio pede o ano; fora de 1900–2100, a faixa. */

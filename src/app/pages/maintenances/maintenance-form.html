@@ -11,7 +11,7 @@
       Canvas de 08/12 ("Nova manutenção: fluxo com barra"): os cartões das telas de criação
       (core/create-card), um assunto por card, e a barra de etapas do Novo aluguel.
     -->
-    <form [formGroup]="form" (ngSubmit)="submit()" class="rc-page">
+    <form [formGroup]="form" (ngSubmit)="submit()" class="rc-page next:[--field-fill:var(--color-surface-muted)]">
       <!-- Barra de etapas, só no cadastro (em Editar não aparece, como no Novo motorista).
            Conta os cards com campo obrigatório: Veículo e data, O que foi feito e Valores. -->
       @if (showProgress()) {
@@ -69,20 +69,14 @@
               />
             }
 
-            <app-form-field
+            <app-form-date
               label="Data do serviço"
               controlId="maint-date"
+              data-control="serviceDate"
               [required]="true"
               [control]="form.controls.serviceDate"
               [messages]="serviceDateMessages"
-            >
-              <input
-                appFieldControl
-                type="date"
-                formControlName="serviceDate"
-                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-              />
-            </app-form-field>
+            />
 
             <app-form-field
               label="Status"
@@ -477,7 +471,7 @@
                A frase do "enviados depois" fica: o pending mode mostra a fila,
                mas não diz sozinho QUANDO ela sobe. -->
           <app-pending-documents-block
-            class="-mt-4 lg:-mt-6"
+            class="-mt-4 lg:-mt-6 next:max-lg:[&>div]:p-4"
             description="Toque em um tipo para anexar os documentos da manutenção. São aceitos PDF, JPG ou PNG até 10MB cada. Os arquivos são enviados depois que a manutenção for salva."
             [slots]="documentSlots()"
             [disabled]="saving()"
@@ -494,18 +488,12 @@
         <h2 class="rc-ch" id="maint-card-next">Próxima manutenção (opcional)</h2>
         <div class="rc-cb">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-            <app-form-field
+            <app-form-date
               label="Data prevista"
               controlId="maint-next-date"
+              data-control="nextServiceDate"
               [control]="form.controls.nextServiceDate"
-            >
-              <input
-                appFieldControl
-                type="date"
-                formControlName="nextServiceDate"
-                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-              />
-            </app-form-field>
+            />
 
             <app-form-field
               label="Hodômetro previsto (km)"

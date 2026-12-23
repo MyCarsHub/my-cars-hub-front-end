@@ -30,3 +30,14 @@ export function renderNext<T>(
   fixture.detectChanges();
   return fixture;
 }
+
+/** Os dois visuais, para `describe.each(LOOKS)`: a mesma prova com a chave desligada e ligada. */
+export const LOOKS = [
+  { look: 'visual de hoje', next: false },
+  { look: 'visual novo', next: true },
+] as const;
+
+/** `providers: [...lookProviders(next)]` no TestBed de cada visual. */
+export function lookProviders(next: boolean) {
+  return next ? [provideUiNextOn()] : [];
+}

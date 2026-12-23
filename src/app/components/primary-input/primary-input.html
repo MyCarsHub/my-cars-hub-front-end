@@ -16,7 +16,7 @@
             [attr.autocomplete]="autocomplete()"
             [attr.inputmode]="inputMode()"
             [attr.autocapitalize]="autocapitalize()"
-            (input)="onInput($event)" (blur)="onTouched()" class="w-full min-h-12 mt-1 next:mt-0 next:h-12 next:block bg-surface rounded-field border pr-4 py-3 text-base
+            (input)="onInput($event)" (blur)="onTouched()" class="w-full min-h-12 mt-1 next:mt-0 next:h-12 next:block bg-surface next:enabled:bg-[var(--field-fill,var(--color-surface))] rounded-field border pr-4 py-3 text-base
                     focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-colors
                     disabled:opacity-60 disabled:bg-surface-muted disabled:cursor-not-allowed" [class.pl-12]="iconSrc()"
             [class.pl-4]="!iconSrc()" [class.border-edge-field]="!ariaInvalid()" [class.border-rose-400]="ariaInvalid()" />

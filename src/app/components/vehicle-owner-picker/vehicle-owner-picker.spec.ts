@@ -10,6 +10,8 @@ import { OwnersService } from '../../services/owners.service';
 import { Owner } from '../../types/owner.types';
 import { OwnerDocumentType } from '../../types/vehicle.types';
 import { VehicleOwnerPicker } from './vehicle-owner-picker';
+import { ownerSelect } from './owner-picker.testing';
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 
 function owner(id: string, name: string, cpf: string | null, cnpj: string | null = null): Owner {
   return {
@@ -45,7 +47,7 @@ class FormHost {
   readonly open = signal(true);
 }
 
-describe('VehicleOwnerPicker', () => {
+describe.each(LOOKS)('VehicleOwnerPicker ($look)', ({ next }) => {
   let quickCreate: ReturnType<typeof vi.fn>;
 
   function setup(legacy: string | null = null) {
@@ -54,6 +56,7 @@ describe('VehicleOwnerPicker', () => {
     TestBed.configureTestingModule({
       imports: [Host, FormHost],
       providers: [
+        ...lookProviders(next),
         ApiErrorService,
         {
           provide: OwnersService,
@@ -77,29 +80,33 @@ describe('VehicleOwnerPicker', () => {
     input.dispatchEvent(new Event('input'));
   }
 
+  /** A caixa do aceite: o próprio campo hoje, dentro do `app-check-row` no visual novo. */
+  const consent = (el: HTMLElement) =>
+    q<HTMLElement>(el, 'input[data-quick-consent], [data-quick-consent] [role="checkbox"], [data-quick-consent] input');
+
   beforeEach(() => TestBed.resetTestingModule());
 
   it('lista os proprietários como "Nome · documento mascarado" e grava o id escolhido', () => {
     const { fixture, el, host } = setup();
-    const select = q<HTMLSelectElement>(el, '[data-owner-select]');
-    const labels = Array.from(select.options).map((o) => o.textContent?.trim());
-    expect(labels).toContain('Antônio Ribeiro · CPF ***.***.**X-56');
-    expect(labels).toContain('Frota Sul Ltda · CNPJ **.***.***/****-81');
-    expect(select.className).toContain('text-base');
-    select.value = 'o1';
-    select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    const select = ownerSelect(fixture);
+    const joiner = next ? ' ' : ' · ';
+    expect(select.labels()).toContain(`Antônio Ribeiro${joiner}CPF ***.***.**X-56`);
+    expect(select.labels()).toContain(`Frota Sul Ltda${joiner}CNPJ **.***.***/****-81`);
+    // O `app-search-select` já tem 16px na folha dele.
+    if (!next) expect(q(el, '[data-owner-select]').className).toContain('text-base');
+    select.pick('o1');
     expect(host.control.value).toBe('o1');
     expect(el.textContent).toContain('O CPF ou CNPJ vem do cadastro do proprietário');
   });
 
-  it('com CPF e CNPJ, o seletor mostra só o nome', () => {
+  it(`com CPF e CNPJ, o seletor mostra ${next ? 'o nome e os dois documentos' : 'só o nome'}`, () => {
     setup();
     vi.spyOn(TestBed.inject(OwnersService), 'list').mockReturnValue(of([owner('o4', 'Olívia Exemplo', '***.***.**X-09', '**.***.***/****-81')]));
     const fixture = TestBed.createComponent(Host);
     fixture.detectChanges();
-    const labels = Array.from(q<HTMLSelectElement>(fixture.nativeElement, '[data-owner-select]').options).map((o) => o.textContent?.trim());
-    expect(labels).toContain('Olívia Exemplo');
+    expect(ownerSelect(fixture).labels()).toContain(
+      next ? 'Olívia Exemplo CPF ***.***.**X-09, CNPJ **.***.***/****-81' : 'Olívia Exemplo',
+    );
   });
 
   it('lista que não carregou: diz o motivo sob o seletor e tenta de novo', () => {
@@ -113,7 +120,7 @@ describe('VehicleOwnerPicker', () => {
     q<HTMLButtonElement>(el, '[data-owner-list-retry]').click();
     fixture.detectChanges();
     expect(el.querySelector('[role="alert"]')).toBeNull();
-    expect(q<HTMLSelectElement>(el, '[data-owner-select]').textContent).toContain('Antônio Ribeiro');
+    expect(ownerSelect(fixture).labels().join()).toContain('Antônio Ribeiro');
   });
 
   it('carro com documento avulso antigo: avisa que continua valendo até escolher alguém', () => {
@@ -132,7 +139,7 @@ describe('VehicleOwnerPicker', () => {
     expect(quickCreate).not.toHaveBeenCalled();
     expect(el.textContent).toContain('Declare que tem autorização');
 
-    q<HTMLInputElement>(el, '[data-quick-consent]').click();
+    consent(el).click();
     q<HTMLButtonElement>(el, '[data-quick-save]').click();
     fixture.detectChanges();
     expect(quickCreate).toHaveBeenCalledWith({ fullName: 'Nova Dona', document: '52998224725', consent: true });
@@ -165,7 +172,7 @@ describe('VehicleOwnerPicker', () => {
       const saved = openDraft();
       type(saved.el, '[data-quick-name]', 'Nova Dona');
       type(saved.el, '[data-quick-document]', '529.982.247-25');
-      q<HTMLInputElement>(saved.el, '[data-quick-consent]').click();
+      consent(saved.el).click();
       q<HTMLButtonElement>(saved.el, '[data-quick-save]').click();
       expect(saved.form.valid).toBe(true);
       expect(saved.form.value.ownerId).toBe('o3');
@@ -247,7 +254,7 @@ describe('VehicleOwnerPicker', () => {
       const { el } = openDraft();
       type(el, '[data-quick-name]', 'Nova Dona');
       type(el, '[data-quick-document]', '529.982.247-25');
-      q<HTMLInputElement>(el, '[data-quick-consent]').click();
+      consent(el).click();
       const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
       q(el, '[data-quick-document]').dispatchEvent(enter);
       expect(enter.defaultPrevented).toBe(true);

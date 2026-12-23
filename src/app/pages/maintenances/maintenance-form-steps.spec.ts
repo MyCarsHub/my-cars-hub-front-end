@@ -8,6 +8,8 @@ import { MaintenanceForm } from './maintenance-form';
 import { MaintenancesService } from '../../services/maintenances.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { SegmentedToggle } from '../../components/segmented-toggle/segmented-toggle';
+import { stubMedia } from '../../components/core/bottom-sheet/sheet.testing';
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import type { Maintenance } from '../../types/maintenance.types';
 
 /**
@@ -40,10 +42,11 @@ const EXISTING: Maintenance = {
   notes: null,
 };
 
-function setup(existing: Maintenance | null = null) {
+function setup(existing: Maintenance | null = null, next = false) {
   TestBed.configureTestingModule({
     imports: [MaintenanceForm],
     providers: [
+      ...lookProviders(next),
       provideRouter([]),
       {
         provide: ActivatedRoute,
@@ -95,7 +98,7 @@ function typeInto(
 
 function control(host: HTMLElement, name: string): HTMLInputElement | HTMLSelectElement {
   const el = host.querySelector<HTMLInputElement | HTMLSelectElement>(
-    `[formcontrolname="${name}"]`,
+    `[formcontrolname="${name}"], [data-control="${name}"] input`,
   );
   expect(el, `campo ${name} não encontrado`).not.toBeNull();
   return el as HTMLInputElement | HTMLSelectElement;
@@ -170,6 +173,27 @@ describe('MaintenanceForm — cards do canvas (08/12)', () => {
     const values = host.querySelector('[data-card="values"]')!;
     expect(values.querySelector('[class*="bg-primary-50"]')).toBeNull();
     expect(values.querySelector('[class*="border-t"]')).toBeNull();
+  });
+});
+
+describe.each(LOOKS)('MaintenanceForm — datas ($look)', ({ next }) => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('as duas datas são o campo de data do app no visual novo, e a digitada vai para o envio', () => {
+    stubMedia('64rem');
+    const { fixture, host } = setup(null, next);
+    const dates = host.querySelectorAll('input[type="date"]');
+    expect(dates).toHaveLength(2);
+    for (const date of dates) expect(!!date.closest('app-date-field')).toBe(next);
+
+    pickVehicle(fixture, host, 'veh-1');
+    typeInto(fixture, control(host, 'serviceDate'), '2026-08-10');
+    typeInto(fixture, control(host, 'nextServiceDate'), '2027-02-10');
+    typeInto(fixture, control(host, 'description'), 'Troca de óleo');
+    host.querySelector('form')!.dispatchEvent(new Event('submit'));
+    expect(TestBed.inject(MaintenancesService).create).toHaveBeenCalledWith(
+      expect.objectContaining({ serviceDate: '2026-08-10', nextServiceDate: '2027-02-10' }),
+    );
   });
 });
 

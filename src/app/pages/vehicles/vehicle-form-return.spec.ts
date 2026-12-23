@@ -11,13 +11,14 @@ import { NotificationService } from '../../services/notification.service';
 import { VehicleIpvaService } from '../../services/vehicle-ipva.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { VehicleForm } from './vehicle-form';
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 
 /**
  * Trava no aluguel (08/12): the rental's "Completar" opens Editar veículo with `?abrir=renavam`
  * and `?voltar=/alugueis/novo`. The form shows "Voltar para o aluguel depois de salvar" and goes
  * back after saving — only to `/alugueis/novo…`, never to an outside or crafted URL.
  */
-describe('VehicleForm — voltar ao aluguel depois de salvar', () => {
+describe.each(LOOKS)('VehicleForm — voltar ao aluguel depois de salvar ($look)', ({ next }) => {
   const VEHICLE = {
     id: 'veh-1',
     plate: 'RDC4A21',
@@ -47,6 +48,7 @@ describe('VehicleForm — voltar ao aluguel depois de salvar', () => {
     await TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
+        ...lookProviders(next),
         provideRouter([{ path: '**', children: [] }]),
         ApiErrorService,
         {
@@ -94,7 +96,7 @@ describe('VehicleForm — voltar ao aluguel depois de salvar', () => {
     expect(returnLine(el)).toHaveLength(1);
     const line = returnLine(el)[0];
     expect(line.textContent?.trim()).toBe('Voltar para o aluguel depois de salvar');
-    expect(line.nextElementSibling?.textContent).toContain('Documentação');
+    expect(line.nextElementSibling?.textContent).toContain(next ? 'Documento' : 'Documentação');
     submit();
     expect(update).toHaveBeenCalledTimes(1);
     expect(navigateByUrl).toHaveBeenCalledWith('/alugueis/novo');
@@ -104,7 +106,7 @@ describe('VehicleForm — voltar ao aluguel depois de salvar', () => {
   it('a field outside Documentação (cor): the line goes to the top, the return still works', async () => {
     const { el, submit, navigateByUrl } = await setup({ abrir: 'cor', voltar: '/alugueis/novo?vehicleId=veh-1' });
     expect(returnLine(el)).toHaveLength(1);
-    expect(returnLine(el)[0].nextElementSibling?.textContent ?? '').not.toContain('Documentação');
+    expect(returnLine(el)[0].nextElementSibling?.textContent ?? '').not.toMatch(/^\s*3?\s*Documento|Documentação/);
     submit();
     expect(navigateByUrl).toHaveBeenCalledWith('/alugueis/novo?vehicleId=veh-1');
   });

@@ -86,6 +86,11 @@ export function monthDiff(a: string, b: string): number {
   return (yb - ya) * 12 + (mb - ma);
 }
 
+/** "novembro". */
+export function monthName(ym: string): string {
+  return MONTHS[Number(ym.slice(5, 7)) - 1].toLowerCase();
+}
+
 /** "Novembro 2026". */
 export function monthTitle(ym: string): string {
   const [y, m] = ym.split('-').map(Number);
