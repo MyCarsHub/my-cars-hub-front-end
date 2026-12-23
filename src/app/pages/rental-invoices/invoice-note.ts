@@ -15,6 +15,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { Observable, Subscription } from 'rxjs';
 
@@ -27,7 +28,7 @@ import { IconRow } from '../../components/core/icon-row/icon-row';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { DataListMenuItem } from '../../components/lists/data-list/data-list-menu-item';
 import { formatBrl } from '../../pipes/brl.pipe';
-import { parseApiError } from '../../services/api-error';
+import { parseApiError, refusalMessage } from '../../services/api-error';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { RentalInvoicesService } from '../../services/rental-invoices.service';
@@ -42,12 +43,12 @@ import type {
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { EMISSOR_NACIONAL_URL } from '../../utils/nfse-emissor';
 import {
+  NOT_IN_INVOICES,
   chargeStateDetail,
   copyAllText,
   copyFields,
   firstName,
   isSeparate,
-  itemKey,
   leftLine,
   missingNotice,
   noteMoment,
@@ -58,16 +59,11 @@ import {
 import { InvoiceGreenCard } from './invoice-green-card';
 import { InvoiceMarkForm, type MarkValue } from './invoice-mark-form';
 import { InvoiceSkipForm, type SkipValue } from './invoice-skip-form';
+import { InvoiceWrites, type WriteProblem } from './invoice-writes';
 
 export type NoteStep = 'note' | 'mark' | 'skip' | 'done';
-export type NoteChange = 'issued' | 'corrected' | 'skipped';
 
-/** Alguém mexeu na mesma cobrança: a linha da tela está velha. */
-const STALE = new Set([
-  'RENTAL_INVOICE_CHANGED',
-  'RENTAL_INVOICE_ALREADY_MARKED',
-  'RENTAL_INVOICE_NOT_MARKED',
-]);
+const ONLY_SEES = 'Você só consulta. Marcar como emitida é para quem pode mexer em cobranças.';
 const COPIED_ALL_MS = 1600;
 const ROUND =
   'press grid size-11 shrink-0 place-items-center rounded-full bg-surface-strong text-fg ' +
@@ -79,7 +75,7 @@ const ROUND =
  *
  * CPF e endereço inteiros só existem no sinal `data`, pedidos quando a pessoa abre a nota (o servidor
  * registra quem abriu) e apagados ao fechar, ao trocar de cobrança e ao terminar. Nenhum aviso os
- * repete.
+ * repete. Quem salva é o `InvoiceWrites`: fechar ou trocar de cobrança não cancela o que já saiu.
  */
 @Component({
   selector: 'app-invoice-note',
@@ -106,23 +102,26 @@ export class InvoiceNote {
   private readonly api = inject(RentalInvoicesService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notify = inject(NotificationService);
+  private readonly writes = inject(InvoiceWrites);
   private readonly doc = inject(DOCUMENT);
   private readonly injector = inject(Injector);
 
   readonly target = input.required<RentalInvoiceRef>();
+  /** Muda a cada vez que a pessoa abre uma nota, mesmo que seja a mesma: tudo recomeça. */
+  readonly opening = input.required<number>();
   /** A linha da lista; nula quando a nota abriu por um link e a lista ainda não veio. */
   readonly item = input<RentalInvoiceItem | null>(null);
   readonly start = input<NoteStep>('note');
+  /** O que mudou nesta cobrança, dito ao abrir. */
+  readonly warning = input<string | null>(null);
   readonly canManage = input(false);
   /** Cartão ao lado da lista, em vez de folha. */
   readonly beside = input(false);
 
-  /** Os dados chegaram: quem abriu por um link descobre o mês da cobrança. */
+  /** Os dados chegaram, com a versão mais nova da linha. */
   readonly found = output<RentalInvoiceItem>();
   /** A cobrança não está nas notas (ou não existe). */
   readonly lost = output<void>();
-  readonly changed = output<{ kind: NoteChange; result: RentalInvoiceMarkResult }>();
-  readonly stale = output<void>();
   readonly undo = output<RentalInvoiceItem>();
   readonly openNext = output<RentalInvoiceNext>();
   readonly closed = output<void>();
@@ -131,25 +130,36 @@ export class InvoiceNote {
   protected readonly emissorUrl = EMISSOR_NACIONAL_URL;
   protected readonly round = ROUND;
   protected readonly skeleton = [0, 1, 2, 3, 4];
-  protected readonly step = signal<NoteStep>('note');
+  protected readonly onlySees = ONLY_SEES;
+  readonly step = signal<NoteStep>('note');
   private readonly data = signal<RentalInvoiceIssueData | null>(null);
   protected readonly loading = signal(false);
   protected readonly loadError = signal<string | null>(null);
-  protected readonly saving = signal(false);
+  /** O servidor não deixa ler esta nota: o motivo, sem tentar de novo. */
+  protected readonly loadDenied = signal<string | null>(null);
+  /** O servidor não deixou marcar. */
+  private readonly saveDenied = signal(false);
+  /** A cobrança tem uma marca a caminho, desta abertura ou de outra. */
+  protected readonly saving = computed(() => this.writes.isBusy(this.target()));
+  private readonly sent = signal(false);
+  /** A marca a caminho saiu daqui: a folha espera por ela. */
+  protected readonly holding = computed(() => this.sent() && this.saving());
   protected readonly failure = signal<string | null>(null);
   protected readonly fieldErrors = signal<Readonly<Record<string, string>>>({});
   protected readonly allCopied = signal(false);
   protected readonly result = signal<RentalInvoiceMarkResult | null>(null);
 
   protected readonly current = computed(() => this.item() ?? this.data()?.item ?? null);
-  protected readonly manages = computed(() => this.data()?.canManage ?? this.canManage());
+  protected readonly manages = computed(
+    () => !this.saveDenied() && (this.data()?.canManage ?? this.canManage()),
+  );
   protected readonly separate = computed(() => {
     const item = this.current();
     return item ? isSeparate(item) : this.target().scope === 'LATE_FEE';
   });
   protected readonly fields = computed(() => {
     const data = this.data();
-    return data ? copyFields(data) : [];
+    return data ? copyFields(data, !!this.current()?.mark) : [];
   });
   protected readonly notice = computed(() => {
     const item = this.current();
@@ -234,41 +244,59 @@ export class InvoiceNote {
   private readonly markForm = viewChild(InvoiceMarkForm);
   private readonly skipForm = viewChild(InvoiceSkipForm);
   private reading = Subscription.EMPTY;
-  private writing = Subscription.EMPTY;
   private copiedTimer: ReturnType<typeof setTimeout> | null = null;
   private opener: HTMLElement | null = null;
 
-  private readonly targetKey = computed(() => itemKey(this.target()));
-
   constructor() {
     effect(() => {
-      this.targetKey();
-      const start = this.start();
-      untracked(() => this.reset(start));
+      this.opening();
+      untracked(() => this.reset());
+    });
+    this.writes.answers.pipe(takeUntilDestroyed()).subscribe(({ write, result, problem }) => {
+      if (write.kind === 'undone' || write.opening !== this.opening()) return;
+      if (result) this.saved(write.kind, result);
+      else if (problem) this.refused(problem);
     });
     inject(DestroyRef).onDestroy(() => this.forget());
   }
 
-  private reset(start: NoteStep): void {
+  private reset(): void {
     this.forget();
-    this.step.set(start);
+    this.step.set(this.start());
+    this.failure.set(this.warning());
     this.focusPanel();
     this.enter();
   }
 
-  /** Apaga os dados da pessoa e cancela o que está a caminho. */
+  /** Apaga os dados da pessoa e cancela a leitura a caminho. */
   private forget(): void {
-    this.reading.unsubscribe();
-    this.writing.unsubscribe();
+    this.dropData();
     if (this.copiedTimer) clearTimeout(this.copiedTimer);
-    this.data.set(null);
     this.result.set(null);
-    this.loading.set(false);
-    this.loadError.set(null);
-    this.saving.set(false);
+    this.loadDenied.set(null);
+    this.saveDenied.set(false);
+    this.sent.set(false);
     this.failure.set(null);
     this.fieldErrors.set({});
     this.allCopied.set(false);
+  }
+
+  private dropData(): void {
+    this.reading.unsubscribe();
+    this.data.set(null);
+    this.loading.set(false);
+    this.loadError.set(null);
+  }
+
+  /** A linha saiu da lista: o que foi lido pode ser de outro motorista. Lê de novo. */
+  recheck(): void {
+    this.dropData();
+    this.enter();
+  }
+
+  /** Um aviso na nota aberta, sem recomeçar. */
+  warn(text: string): void {
+    this.failure.set(text);
   }
 
   /** Só a nota aberta de um aluguel pede os dados; as separadas não precisam deles. */
@@ -281,6 +309,7 @@ export class InvoiceNote {
     this.reading.unsubscribe();
     this.loading.set(true);
     this.loadError.set(null);
+    this.loadDenied.set(null);
     this.reading = this.api.issueData(this.target()).subscribe({
       next: (data) => {
         this.data.set(data);
@@ -290,8 +319,10 @@ export class InvoiceNote {
       error: (err: unknown) => {
         this.loading.set(false);
         const text = this.apiErrors.messageFor(err, 'Não foi possível abrir os dados da nota.');
+        this.loadDenied.set(refusalMessage(err));
+        if (this.loadDenied()) return;
         if (parseApiError(err).status === 404) {
-          this.notify.warning('Esta cobrança não está nas notas do aluguel.');
+          this.notify.warning(NOT_IN_INVOICES);
           this.lost.emit();
           return;
         }
@@ -301,7 +332,7 @@ export class InvoiceNote {
   }
 
   protected go(step: NoteStep): void {
-    if (this.saving()) return;
+    if (this.holding()) return;
     this.failure.set(null);
     this.fieldErrors.set({});
     this.step.set(step);
@@ -316,80 +347,58 @@ export class InvoiceNote {
   }
 
   protected saveMark(value: MarkValue): void {
-    const fixing = this.current()?.status === 'ISSUED';
-    const call = fixing
-      ? this.api.correct(this.target(), value.noteNumber, value.issuedOn)
-      : this.api.markIssued(this.target(), value.noteNumber, value.issuedOn);
-    this.save(call, (result) => {
-      this.changed.emit({ kind: fixing ? 'corrected' : 'issued', result });
-      if (fixing) {
-        this.notify.success(`Nota ${result.item?.mark?.noteNumber ?? value.noteNumber} corrigida`);
-        this.go('note');
-        return;
-      }
-      this.reading.unsubscribe();
-      this.data.set(null);
-      this.result.set(result);
-      this.step.set('done');
-      this.focusPanel();
-    });
+    const { noteNumber, issuedOn } = value;
+    if (this.current()?.status === 'ISSUED') {
+      this.save('corrected', this.api.correct(this.target(), noteNumber, issuedOn));
+    } else {
+      this.save('issued', this.api.markIssued(this.target(), noteNumber, issuedOn));
+    }
   }
 
   protected saveSkip(value: SkipValue): void {
-    const call = this.api.markNotNeeded(this.target(), value.reasonCode, value.reasonText);
-    this.save(call, (result) => {
-      this.changed.emit({ kind: 'skipped', result });
-      this.close(true);
-    });
+    this.save('skipped', this.api.markNotNeeded(this.target(), value.reasonCode, value.reasonText));
   }
 
   private save(
+    kind: 'issued' | 'corrected' | 'skipped',
     call: Observable<RentalInvoiceMarkResult>,
-    done: (result: RentalInvoiceMarkResult) => void,
   ): void {
-    if (this.saving() || !this.manages()) return;
-    this.saving.set(true);
-    this.failure.set(null);
-    this.fieldErrors.set({});
-    this.writing = call.subscribe({
-      next: (result) => {
-        this.saving.set(false);
-        done(result);
-      },
-      error: (err: unknown) => {
-        this.saving.set(false);
-        this.refused(err);
-      },
-    });
-  }
-
-  private refused(err: unknown): void {
-    this.apiErrors.claim(err);
-    const { status, code, fieldErrors, message } = parseApiError(err);
-    if (code && STALE.has(code)) {
-      this.stale.emit();
-      this.go('note');
-      this.failure.set('Outra pessoa mudou esta cobrança agora. A lista foi atualizada.');
+    if (this.saving()) return;
+    const item = this.current();
+    if (!item || !this.manages()) {
+      this.failure.set(ONLY_SEES);
       return;
     }
-    if (status === 404) {
-      this.notify.warning('Esta cobrança não está mais nas notas deste mês.');
-      this.stale.emit();
+    this.failure.set(null);
+    this.fieldErrors.set({});
+    const write = { ref: this.target(), kind, item, opening: this.opening() };
+    this.sent.set(this.writes.start(write, call));
+  }
+
+  private saved(kind: 'issued' | 'corrected' | 'skipped', result: RentalInvoiceMarkResult): void {
+    if (kind === 'skipped') {
+      this.close(true);
+    } else if (kind === 'corrected') {
+      this.notify.success(`Nota ${result.item?.mark?.noteNumber ?? ''} corrigida`);
+      this.go('note');
+    } else {
+      this.dropData();
+      this.result.set(result);
+      this.step.set('done');
+      this.focusPanel();
+    }
+  }
+
+  private refused(problem: WriteProblem): void {
+    if (problem.kind === 'gone') {
+      this.notify.warning(problem.text);
       this.close(true);
       return;
     }
-    const known = { ...fieldErrors };
-    if (code === 'RENTAL_INVOICE_NUMBER_USED' && !known['noteNumber']) {
-      known['noteNumber'] = message ?? 'Este número já está em outra cobrança.';
-    }
-    this.fieldErrors.set(known);
-    const shown = ['noteNumber', 'issuedOn', 'reasonCode', 'reasonText'].some((f) => known[f]);
-    if (shown) return;
-    this.failure.set(
-      code === 'RENTAL_INVOICE_BUSY'
-        ? 'Outra pessoa está marcando uma nota agora. Espere um pouco e tente de novo.'
-        : 'Não foi possível salvar agora. Tente de novo.',
-    );
+    if (problem.kind === 'changed') this.go('note');
+    this.saveDenied.set(problem.kind === 'denied');
+    this.fieldErrors.set(problem.fields);
+    this.failure.set(problem.kind === 'field' ? null : problem.text);
   }
 
   protected copyFailed(): void {
@@ -398,9 +407,9 @@ export class InvoiceNote {
   }
 
   protected async copyAll(): Promise<void> {
-    const key = this.targetKey();
+    const opening = this.opening();
     const ok = await copyText(this.doc, copyAllText(this.fields()));
-    if (key !== this.targetKey() || !this.data()) return;
+    if (opening !== this.opening() || !this.data()) return;
     if (!ok) {
       this.copyFailed();
       return;
@@ -422,7 +431,7 @@ export class InvoiceNote {
 
   /** Fecha com a animação da folha; ao lado da lista, na hora. */
   close(force = false): void {
-    if (this.saving() && !force) return;
+    if (this.holding() && !force) return;
     const sheet = this.sheet();
     if (sheet) sheet.requestClose(force);
     else this.leave();

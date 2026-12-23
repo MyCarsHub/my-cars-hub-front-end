@@ -14,6 +14,7 @@ import type {
 import { OWNED_HTTP_ERRORS } from './http-errors.context';
 
 const API = `${environment.apiUrl}/rental-invoices`;
+const chargePath = (ref: RentalInvoiceRef): string => `${API}/${encodeURIComponent(ref.chargeId)}`;
 
 /**
  * Notas do aluguel. O app ajuda a emitir: guarda o número da nota, não envia nada ao governo. A
@@ -27,7 +28,6 @@ export class RentalInvoicesService {
 
   month(query: RentalInvoiceQuery): Observable<RentalInvoiceMonth> {
     let params = new HttpParams().set('month', query.month);
-    if (query.q) params = params.set('q', query.q);
     if (query.paid != null) params = params.set('paid', query.paid);
     if (query.driverId) params = params.set('driverId', query.driverId);
     if (query.ownerCar != null) params = params.set('ownerCar', query.ownerCar);
@@ -36,7 +36,7 @@ export class RentalInvoicesService {
 
   /** O servidor registra quem abriu: chamar só quando a pessoa abre a nota. */
   issueData(ref: RentalInvoiceRef): Observable<RentalInvoiceIssueData> {
-    return this.http.get<RentalInvoiceIssueData>(`${API}/${ref.chargeId}/issue-data`, {
+    return this.http.get<RentalInvoiceIssueData>(`${chargePath(ref)}/issue-data`, {
       params: { scope: ref.scope },
       context: this.context,
     });
@@ -48,7 +48,7 @@ export class RentalInvoicesService {
     issuedOn: string,
   ): Observable<RentalInvoiceMarkResult> {
     const body = { scope: ref.scope, noteNumber, issuedOn };
-    return this.http.post<RentalInvoiceMarkResult>(`${API}/${ref.chargeId}/issued`, body, {
+    return this.http.post<RentalInvoiceMarkResult>(`${chargePath(ref)}/issued`, body, {
       context: this.context,
     });
   }
@@ -59,7 +59,7 @@ export class RentalInvoicesService {
     issuedOn: string,
   ): Observable<RentalInvoiceMarkResult> {
     const body = { scope: ref.scope, noteNumber, issuedOn };
-    return this.http.patch<RentalInvoiceMarkResult>(`${API}/${ref.chargeId}/issued`, body, {
+    return this.http.patch<RentalInvoiceMarkResult>(`${chargePath(ref)}/issued`, body, {
       context: this.context,
     });
   }
@@ -70,13 +70,13 @@ export class RentalInvoicesService {
     reasonText: string | null,
   ): Observable<RentalInvoiceMarkResult> {
     const body = { scope: ref.scope, reasonCode, ...(reasonText ? { reasonText } : {}) };
-    return this.http.post<RentalInvoiceMarkResult>(`${API}/${ref.chargeId}/not-needed`, body, {
+    return this.http.post<RentalInvoiceMarkResult>(`${chargePath(ref)}/not-needed`, body, {
       context: this.context,
     });
   }
 
   undo(ref: RentalInvoiceRef): Observable<RentalInvoiceMarkResult> {
-    return this.http.delete<RentalInvoiceMarkResult>(`${API}/${ref.chargeId}/mark`, {
+    return this.http.delete<RentalInvoiceMarkResult>(`${chargePath(ref)}/mark`, {
       params: { scope: ref.scope },
       context: this.context,
     });

@@ -918,7 +918,8 @@
         </button>
       }
       @if (canMarkPaidFromMenu(charge)) {
-        <button type="button" role="menuitem" (click)="askMarkPaid(charge)" class="w-full next:flex next:items-center text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
+        <button type="button" role="menuitem" (click)="askMarkPaid(charge)"
+          class="w-full next:flex next:items-center text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
           @if (next()) { <app-icon name="check-circle" [size]="24" /> }
           Marcar como paga
         </button>

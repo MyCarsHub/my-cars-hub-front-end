@@ -18,10 +18,18 @@ import { Icon } from '../../components/core/icon/icon';
 import { IconRow } from '../../components/core/icon-row/icon-row';
 import { downloadBlob } from '../../components/lists/data-list/data-list-csv';
 import { OptionGroup } from '../../components/option-group/option-group';
+import {
+  parseApiError,
+  refusalMessage,
+  serverSentence,
+  withReadableBody,
+} from '../../services/api-error';
 import { ApiErrorService } from '../../services/api-error.service';
 import { RentalInvoicesService } from '../../services/rental-invoices.service';
 import { csvRowCount, monthWord } from '../../utils/rental-invoices-view';
 import { InvoiceGreenCard } from './invoice-green-card';
+
+const FAILED = 'Não foi possível gerar a planilha agora. Tente de novo.';
 
 /** A planilha pronta, só na memória e só até a folha fechar: ela leva CPF e endereço. */
 interface ReadyFile {
@@ -69,20 +77,20 @@ interface ReadyFile {
             icon="lock"
             title="A planilha leva CPF e endereço dos motoristas. Envie só para quem cuida das suas notas."
           />
-          @if (failed()) {
+          @if (failure(); as text) {
             <app-icon-row
               boxed
               failed
               icon="alert"
               role="alert"
               data-testid="invoice-export-failed"
-              title="Não foi possível gerar a planilha agora. Tente de novo."
+              [title]="text"
             />
           }
         </div>
       }
       <div sheetFooter class="grid gap-2.5 pt-3">
-        @if (ready()) {
+        @if (ready() || denied()) {
           @if (canShare()) {
             <button
               type="button"
@@ -130,7 +138,9 @@ export class InvoiceExport {
   ];
   protected readonly scope = signal<'ALL' | 'PENDING'>('ALL');
   protected readonly loading = signal(false);
-  protected readonly failed = signal(false);
+  protected readonly failure = signal<string | null>(null);
+  /** Sem permissão: o motivo fica, e não há o que tentar de novo. */
+  protected readonly denied = signal(false);
   protected readonly sharing = signal(false);
   protected readonly ready = signal<ReadyFile | null>(null);
   protected readonly word = computed(() => monthWord(this.month()));
@@ -160,24 +170,41 @@ export class InvoiceExport {
   protected download(): void {
     if (this.loading()) return;
     this.loading.set(true);
-    this.failed.set(false);
+    this.failure.set(null);
     const name = `notas-${this.month()}.csv`;
     this.request = this.api.export(this.month(), this.scope()).subscribe({
       next: (blob) => void this.save(blob, name),
       error: (err: unknown) => {
         this.apiErrors.claim(err);
-        this.loading.set(false);
-        this.failed.set(true);
+        void this.refused(err);
       },
     });
   }
 
   private async save(blob: Blob, name: string): Promise<void> {
-    const rows = csvRowCount(await blob.text());
+    try {
+      const rows = csvRowCount(await blob.text());
+      if (this.gone) return;
+      downloadBlob(name, blob);
+      this.ready.set({ blob, name, rows });
+    } catch {
+      // Sem o erro no aviso nem no console: o arquivo leva CPF e endereço.
+      this.failure.set(FAILED);
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  private async refused(err: unknown): Promise<void> {
+    const readable = await withReadableBody(err);
     if (this.gone) return;
-    downloadBlob(name, blob);
+    const refusal = refusalMessage(readable);
+    const { status } = parseApiError(readable);
+    // Um 409 ou 429 também explica o que houve; de um 5xx a frase é a nossa.
+    const said = status >= 400 && status < 500 ? serverSentence(readable) : null;
+    this.denied.set(refusal !== null);
+    this.failure.set(refusal ?? said ?? FAILED);
     this.loading.set(false);
-    this.ready.set({ blob, name, rows });
   }
 
   protected async share(): Promise<void> {

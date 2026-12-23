@@ -20,10 +20,11 @@ import {
   NO_INVOICE_FILTERS,
   filterQuery,
   firstName,
+  matchesSearch,
   shortName,
 } from '../../utils/rental-invoices-view';
 
-/** Os filtros da lista. O botão diz quantas cobranças vêm; quem conta é o servidor. */
+/** Os filtros da lista. O botão diz quantas cobranças vêm, já com a busca que está na tela. */
 @Component({
   selector: 'app-invoice-filters',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -70,6 +71,7 @@ export class InvoiceFilterSheet implements OnInit {
   private readonly apiErrors = inject(ApiErrorService);
 
   readonly month = input.required<string>();
+  /** A busca da lista: filtra aqui, nunca vai ao servidor. */
   readonly query = input('');
   readonly value = input.required<InvoiceFilters>();
   /** Quantas a lista mostra agora, com `value`. */
@@ -128,9 +130,10 @@ export class InvoiceFilterSheet implements OnInit {
     this.count.set(null);
     this.counting.unsubscribe();
     this.counting = this.api
-      .month({ month: this.month(), q: this.query(), ...filterQuery(this.draft()) })
+      .month({ month: this.month(), ...filterQuery(this.draft()) })
       .subscribe({
-        next: (page) => this.count.set(page.tabs.all),
+        next: (page) =>
+          this.count.set(page.items.filter((item) => matchesSearch(item, this.query())).length),
         // Sem a contagem o botão segue valendo, só não diz quantas.
         error: (err: unknown) => this.apiErrors.claim(err),
       });

@@ -103,7 +103,6 @@ export interface RentalInvoiceMonth {
 
 export interface RentalInvoiceQuery {
   readonly month: string;
-  readonly q?: string;
   readonly paid?: boolean | null;
   readonly driverId?: string;
   readonly ownerCar?: boolean | null;

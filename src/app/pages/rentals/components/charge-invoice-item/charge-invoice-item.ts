@@ -9,7 +9,21 @@ import type { RentalChargeDto } from '../../../../types/rental.types';
 import { todayInBusinessTz } from '../../../../utils/business-clock';
 import { FIRST_INVOICE_MONTH } from '../../../../utils/rental-invoices-view';
 
-const ON_THE_PAGE: readonly RentalChargeDto['status'][] = ['PENDING', 'PAST_DUE', 'PAID', 'DISPUTED'];
+/** A mesma regra do servidor: paga e depois devolvida entra; dispensada, ou que nunca saiu, não. */
+function isOnThePage({ status, paidAt, externalId }: RentalChargeDto): boolean {
+  switch (status) {
+    case 'CANCELED':
+    case 'RENEGOTIATED':
+      return false;
+    case 'REFUNDED':
+    case 'RELEASED':
+      return !!paidAt;
+    case 'FAILED':
+      return !!externalId;
+    default:
+      return true;
+  }
+}
 
 /**
  * O item de menu da cobrança do aluguel que abre a nota dela, ou `null` quando ela não está em
@@ -21,7 +35,7 @@ export function chargeInvoiceLabel(charge: RentalChargeDto, today: string): stri
     return invoice.status === 'ISSUED' ? `Ver nota ${invoice.noteNumber}` : 'Ver dados da nota';
   }
   if (charge.kind !== 'RENTAL_PERIOD' && charge.kind !== 'RENTAL_TOTAL') return null;
-  if (!ON_THE_PAGE.includes(charge.status)) return null;
+  if (!isOnThePage(charge)) return null;
   const paidOn = paidAt ? todayInBusinessTz(new Date(paidAt)) : null;
   if (!paidOn && !(dueDate && dueDate <= today)) return null;
   const competence = [dueDate, paidOn].filter((d) => d !== null).sort()[0];

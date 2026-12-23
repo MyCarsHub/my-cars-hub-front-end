@@ -15,7 +15,7 @@ import type {
   RentalInvoiceTabs,
 } from '../types/rental-invoice.types';
 import { formatBrl } from '../pipes/brl.pipe';
-import { monthName, shiftMonth } from './expenses-view';
+import { fold, monthName, shiftMonth } from './expenses-view';
 import { emissorAmount } from './nfse-emissor';
 import { dayMonth, periodRange } from './payout-periods';
 
@@ -388,11 +388,13 @@ export interface CopyField {
 }
 
 function brDate(iso: string): string {
-  return iso.length === 7 ? `${iso.slice(5)}/${iso.slice(0, 4)}` : `${dayMonth(iso)}/${iso.slice(0, 4)}`;
+  return iso.length === 7
+    ? `${iso.slice(5)}/${iso.slice(0, 4)}`
+    : `${dayMonth(iso)}/${iso.slice(0, 4)}`;
 }
 
 /** Os dados na ordem do site do governo. */
-export function copyFields(data: RentalInvoiceIssueData): CopyField[] {
+export function copyFields(data: RentalInvoiceIssueData, marked = !!data.item.mark): CopyField[] {
   const field = (
     key: string,
     label: string,
@@ -420,12 +422,17 @@ export function copyFields(data: RentalInvoiceIssueData): CopyField[] {
     field('competence', 'Competência', data.competence && brDate(data.competence), {
       numeric: true,
     }),
-    field('service', 'Código do serviço', data.serviceCode && `${data.serviceCode}, locação de bens móveis`, {
-      copy: data.serviceCode,
-    }),
+    field(
+      'service',
+      'Código do serviço',
+      data.serviceCode && `${data.serviceCode}, locação de bens móveis`,
+      {
+        copy: data.serviceCode,
+      },
+    ),
   ];
   // Já marcada, o dado que sumiu (motorista ou aluguel apagados) não é algo a preencher.
-  return data.item.mark ? fields.filter((f) => f.copy) : fields;
+  return marked ? fields.filter((f) => f.copy) : fields;
 }
 
 /** "Copiar tudo": uma linha por dado, só o que existe. */
@@ -518,11 +525,48 @@ export function withoutDueDateLine(count: number): string | null {
     : `${count} cobranças abertas estão sem vencimento e não aparecem em mês nenhum. Defina a data no aluguel.`;
 }
 
-/** A busca que pode ir para o endereço: uma sequência longa de números pode ser um CPF. */
+/**
+ * A busca que pode ir para o endereço. Nove algarismos seguidos, mesmo com pontos, traços, barras ou
+ * espaços no meio, podem ser um CPF, inteiro ou pela metade.
+ */
 export function addressableQuery(text: string): string {
   const query = text.trim();
-  return query.replace(/\D/g, '').length >= 11 ? '' : query;
+  return /\d{9}/.test(query.replace(/[^\p{L}\d]/gu, '')) ? '' : query;
 }
+
+/** A busca da lista, com a regra do servidor: motorista, carro, placa e "nota 14", sem acento. */
+export function matchesSearch(item: RentalInvoiceItem, query: string): boolean {
+  const note = item.mark?.noteNumber;
+  const text = [item.driver.name, item.vehicle.name, item.vehicle.plate, note && `nota ${note}`];
+  return fold(text.filter(Boolean).join(' ')).includes(fold(query.trim()));
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** O `?nota=` vai para o caminho da API: só um id de verdade serve. */
+export function isChargeId(text: string): boolean {
+  return UUID.test(text);
+}
+
+/** O que a nota aberta mostra ou copia: mudou, os dados lidos antes não valem mais. */
+function copied(item: RentalInvoiceItem): string {
+  const { driver, vehicle } = item;
+  return JSON.stringify([
+    [driver.name, driver.maskedDocument, vehicle.id, vehicle.name, vehicle.plate, vehicle.year],
+    [item.amountCents, item.periodStart, item.periodEnd, item.competence, [...item.missing].sort()],
+  ]);
+}
+
+/** O que avisar quando a cobrança aberta mudou no servidor; nulo quando está igual. */
+export function changedNotice(seen: RentalInvoiceItem, now: RentalInvoiceItem): string | null {
+  const check = now.mark ? 'Confira os dados.' : 'Confira os dados antes de emitir a nota.';
+  if (seen.driver.id !== now.driver.id) return `O motorista desta cobrança mudou. ${check}`;
+  if (!seen.mark !== !now.mark) return CHANGED_BY_OTHER;
+  return copied(seen) === copied(now) ? null : `Os dados desta cobrança mudaram. ${check}`;
+}
+
+export const NOT_IN_INVOICES = 'Esta cobrança não está nas notas do aluguel.';
+export const CHANGED_BY_OTHER = 'Outra pessoa mudou esta cobrança agora. A lista foi atualizada.';
 
 /** O que muda ao desfazer, dito antes. */
 export function undoCopy(item: RentalInvoiceItem): { title: string; message: string } {

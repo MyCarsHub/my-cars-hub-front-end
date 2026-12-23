@@ -39,7 +39,7 @@
     [subtitle]="subtitle()"
     [hideTitle]="step() === 'done'"
     [closable]="step() === 'note'"
-    [busy]="saving()"
+    [busy]="holding()"
     (closed)="leave()"
   >
     <div sheetLead class="contents"><ng-container [ngTemplateOutlet]="back" /></div>
@@ -123,21 +123,43 @@
           />
         }
         @if (stateText(); as text) {
-          <app-icon-row boxed warning icon="alert" data-testid="invoice-charge-state" [title]="text" />
+          <app-icon-row
+            boxed
+            warning
+            icon="alert"
+            data-testid="invoice-charge-state"
+            [title]="text"
+          />
         }
         @if (originals(); as text) {
-          <app-icon-row boxed warning icon="receipt" data-testid="invoice-originals" [title]="text" />
+          <app-icon-row
+            boxed
+            warning
+            icon="receipt"
+            data-testid="invoice-originals"
+            [title]="text"
+          />
         }
         @if (separateText(); as text) {
           <app-icon-row boxed info icon="info" [title]="text" />
         }
       }
-      @if (loadError(); as message) {
+      @if (loadDenied(); as message) {
+        <app-icon-row
+          boxed
+          icon="lock"
+          role="alert"
+          data-testid="invoice-denied"
+          [title]="message"
+        />
+      } @else if (loadError(); as message) {
         <app-load-failed [message]="message" [canGoBack]="false" (retry)="load()" />
       } @else if (loading()) {
         <div class="grid gap-3" role="status" aria-label="Carregando os dados da nota">
           @for (n of skeleton; track n) {
-            <div class="grid min-h-14 content-center gap-2 animate-pulse motion-reduce:animate-none">
+            <div
+              class="grid min-h-14 content-center gap-2 animate-pulse motion-reduce:animate-none"
+            >
               <span class="h-3.5 w-1/4 rounded-full bg-placeholder-fill"></span>
               <span class="h-4 w-3/5 rounded-full bg-placeholder-fill"></span>
             </div>
@@ -145,7 +167,13 @@
         </div>
       } @else if (fields().length) {
         @if (notice(); as lack) {
-          <app-icon-row boxed warning data-testid="invoice-missing" [icon]="lack.icon" [title]="lack.text" />
+          <app-icon-row
+            boxed
+            warning
+            data-testid="invoice-missing"
+            [icon]="lack.icon"
+            [title]="lack.text"
+          />
         } @else if (manages() && !current()?.mark) {
           <div class="grid grid-cols-2 gap-2.5">
             <ng-container [ngTemplateOutlet]="copyEverything" />
@@ -179,7 +207,7 @@
         </div>
         @if (!manages()) {
           <p class="text-sm text-fg-muted text-pretty" data-testid="invoice-view-only">
-            Você só consulta. Marcar como emitida é para quem pode mexer em cobranças.
+            {{ onlySees }}
           </p>
         } @else if (!notice() && !current()?.mark) {
           <p class="text-sm text-fg-muted text-pretty">
@@ -230,7 +258,22 @@
 
 <ng-template #notSaved>
   @if (failure(); as message) {
-    <app-icon-row boxed failed icon="alert" role="alert" data-testid="invoice-failure" [title]="message" />
+    <app-icon-row
+      boxed
+      failed
+      icon="alert"
+      role="alert"
+      data-testid="invoice-failure"
+      [title]="message"
+    />
+  } @else if (step() !== 'note' && !manages()) {
+    <app-icon-row
+      boxed
+      icon="lock"
+      role="alert"
+      data-testid="invoice-view-only"
+      [title]="onlySees"
+    />
   }
 </ng-template>
 
@@ -262,11 +305,25 @@
           }
         } @else if (separate() || fields().length) {
           <div class="grid gap-2.5">
-            <button type="button" appButton full data-testid="invoice-mark" (click)="go('mark')">
+            <button
+              type="button"
+              appButton
+              full
+              data-testid="invoice-mark"
+              [phase]="saving() ? 'busy' : 'idle'"
+              (click)="go('mark')"
+            >
               Marcar como emitida
             </button>
             @if (separate()) {
-              <button type="button" appButton="neutral" full data-testid="invoice-skip" (click)="go('skip')">
+              <button
+                type="button"
+                appButton="neutral"
+                full
+                data-testid="invoice-skip"
+                [disabled]="saving()"
+                (click)="go('skip')"
+              >
                 Não precisa de nota
               </button>
             }
@@ -285,29 +342,36 @@
           <button type="button" appButton="neutral" data-testid="invoice-undo" (click)="askUndo()">
             Desfazer
           </button>
-          <button type="button" appButton="neutral" data-testid="invoice-done-close" (click)="close()">
+          <button
+            type="button"
+            appButton="neutral"
+            data-testid="invoice-done-close"
+            (click)="close()"
+          >
             Fechar
           </button>
         </div>
       </div>
     }
     @default {
-      <button
-        type="button"
-        appButton
-        full
-        data-testid="invoice-save"
-        [phase]="saving() ? 'busy' : 'idle'"
-        (click)="submit()"
-      >
-        {{
-          step() === 'skip'
-            ? 'Marcar que não precisa'
-            : current()?.status === 'ISSUED'
-              ? 'Salvar'
-              : 'Marcar como emitida'
-        }}
-      </button>
+      @if (manages()) {
+        <button
+          type="button"
+          appButton
+          full
+          data-testid="invoice-save"
+          [phase]="saving() ? 'busy' : 'idle'"
+          (click)="submit()"
+        >
+          {{
+            step() === 'skip'
+              ? 'Marcar que não precisa'
+              : current()?.status === 'ISSUED'
+                ? 'Salvar'
+                : 'Marcar como emitida'
+          }}
+        </button>
+      }
     }
   }
 </ng-template>

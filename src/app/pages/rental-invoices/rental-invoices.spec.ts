@@ -1,17 +1,13 @@
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { HttpTestingController } from '@angular/common/http/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+import { describe, expect, it, vi } from 'vitest';
 
 import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
-import { stubMedia } from '../../components/core/bottom-sheet/sheet.testing';
 import { NotificationService } from '../../services/notification.service';
 import { markFeaturesChanged } from '../../services/features-session';
-import { provideUiNextOn } from '../../services/ui-next.testing';
-import type { RentalInvoiceItem, RentalInvoiceMonth } from '../../types/rental-invoice.types';
-import { RentalInvoices } from './rental-invoices';
+import type { RentalInvoiceItem } from '../../types/rental-invoice.types';
+import type { RentalInvoices } from './rental-invoices';
 import {
   ADDRESS,
   BEATRIZ,
@@ -19,6 +15,7 @@ import {
   CPF,
   DEBORA,
   DEPOSIT,
+  invoicesPage,
   issueData,
   item,
   mark,
@@ -26,85 +23,18 @@ import {
 } from './rental-invoices.testing';
 
 const API = '/rental-invoices';
+const LINKED = '7d0c1f52-3a6e-4b8f-9c1d-2e5a60b7c891';
 
 describe('Notas do aluguel', () => {
   let fixture: ComponentFixture<RentalInvoices>;
   let http: HttpTestingController;
   let host: HTMLElement;
 
-  beforeEach(() => {
-    vi.useFakeTimers({ now: new Date('2027-01-25T15:00:00Z') });
-    sessionStorage.clear();
-    localStorage.clear();
-    sessionStorage.setItem('features', '["RENTAL_INVOICES","NEW_INTERFACE"]');
-    markFeaturesChanged();
-  });
-  afterEach(() => {
-    fixture?.destroy();
-    TestBed.resetTestingModule();
-    sessionStorage.clear();
-    vi.unstubAllGlobals();
-    vi.useRealTimers();
-  });
-
+  const page = invoicesPage();
+  const { list, issue, answer, q, id, text, click, openRow, openNote, type, settle, wide } = page;
   function setup(query: Record<string, string> = {}): void {
-    TestBed.configureTestingModule({
-      providers: [
-        provideUiNextOn(),
-        provideRouter([]),
-        provideNoopAnimations(),
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        {
-          provide: ActivatedRoute,
-          useValue: { snapshot: { queryParamMap: convertToParamMap(query) } },
-        },
-      ],
-    });
-    http = TestBed.inject(HttpTestingController);
-    fixture = TestBed.createComponent(RentalInvoices);
-    host = fixture.nativeElement as HTMLElement;
-    fixture.detectChanges();
-  }
-
-  const list = () =>
-    http.expectOne((r) => r.url.endsWith(API) && r.method === 'GET');
-  const issue = (id: string) => http.expectOne((r) => r.url.endsWith(`${API}/${id}/issue-data`));
-
-  function answer(page: RentalInvoiceMonth): void {
-    list().flush(page);
-    fixture.detectChanges();
-  }
-
-  const q = <T extends HTMLElement>(sel: string): T | null => host.querySelector<T>(sel);
-  const id = (name: string) => q(`[data-testid="${name}"]`);
-  const text = () => (host.textContent ?? '').replace(/\s+/g, ' ');
-  function click(el: HTMLElement | null | undefined): void {
-    expect(el, 'elemento a clicar').toBeTruthy();
-    el?.click();
-    fixture.detectChanges();
-  }
-  function openRow(name: string): void {
-    const row = [...host.querySelectorAll<HTMLElement>('[data-invoice-open]')].find((b) =>
-      b.textContent?.includes(name),
-    );
-    click(row);
-  }
-  function openNote(row: RentalInvoiceItem): void {
-    openRow((row.driver.name ?? 'Motorista').split(' ')[0]);
-    issue(row.chargeId).flush(issueData(row));
-    fixture.detectChanges();
-  }
-  function type(testId: string, value: string): void {
-    const input = id(testId) as HTMLInputElement;
-    input.value = value;
-    input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-  }
-  /** O que o jsdom não anima some no tempo da saída da folha. */
-  function settle(): void {
-    vi.advanceTimersByTime(1500);
-    fixture.detectChanges();
+    page.setup(query);
+    ({ fixture, http, host } = page);
   }
 
   describe('o mês', () => {
@@ -176,7 +106,11 @@ describe('Notas do aluguel', () => {
     it('a recusa do mês pelo servidor aparece em português', () => {
       setup();
       list().flush(
-        { message: 'x', code: 'RENTAL_INVOICE_MONTH_TOO_EARLY', fieldErrors: { month: 'As notas começam em 01/2027.' } },
+        {
+          message: 'x',
+          code: 'RENTAL_INVOICE_MONTH_TOO_EARLY',
+          fieldErrors: { month: 'As notas começam em 01/2027.' },
+        },
         { status: 400, statusText: 'Bad Request' },
       );
       fixture.detectChanges();
@@ -193,7 +127,14 @@ describe('Notas do aluguel', () => {
 
     it('mês vazio, tudo emitido, busca sem resultado e cobrança sem vencimento', () => {
       setup();
-      const zero = { total: 0, toIssue: 0, toIssueCents: 0, missingData: 0, issued: 0, notNeeded: 0 };
+      const zero = {
+        total: 0,
+        toIssue: 0,
+        toIssueCents: 0,
+        missingData: 0,
+        issued: 0,
+        notNeeded: 0,
+      };
       answer(month({ items: [], separate: [], summary: zero, withoutDueDate: 2 }));
       expect(id('invoices-empty')?.textContent).toContain('Nenhuma cobrança em janeiro');
       expect(id('invoices-undated')?.textContent).toContain('2 cobranças abertas');
@@ -211,8 +152,8 @@ describe('Notas do aluguel', () => {
 
       setup({ busca: 'Marcos' });
       const request = list();
-      expect(request.request.params.get('q')).toBe('Marcos');
-      request.flush(month({ items: [] }));
+      expect(request.request.params.has('q')).toBe(false);
+      request.flush(month());
       fixture.detectChanges();
       expect(id('invoices-no-match')?.textContent).toContain('Nada encontrado para “Marcos”');
     });
@@ -394,17 +335,18 @@ describe('Notas do aluguel', () => {
     });
 
     it('aberta pelo aluguel: a nota diz o mês, com uma leitura só', () => {
-      setup({ nota: 'c9' });
+      setup({ nota: LINKED });
       http.expectNone((r) => r.url.endsWith(API));
-      issue('c9').flush(issueData(item('c9', 'Carlos Fictício', { competence: '2027-02-02' })));
+      const row = item(LINKED, 'Carlos Fictício', { competence: '2027-02-02' });
+      issue(LINKED).flush(issueData(row));
       fixture.detectChanges();
       expect(list().request.params.get('month')).toBe('2027-02');
       http.expectNone((r) => r.url.includes('issue-data'));
     });
 
     it('link de uma cobrança que não está nas notas: avisa, fecha e abre o mês', () => {
-      setup({ nota: 'zz' });
-      issue('zz').flush({ message: 'x' }, { status: 404, statusText: 'Not Found' });
+      setup({ nota: LINKED });
+      issue(LINKED).flush({ message: 'x' }, { status: 404, statusText: 'Not Found' });
       fixture.detectChanges();
       expect(TestBed.inject(NotificationService).notifications()[0].message).toContain(
         'não está nas notas',
@@ -465,10 +407,12 @@ describe('Notas do aluguel', () => {
     });
 
     it('no computador a nota fica ao lado da lista, e a marcada não volta sozinha para os dados', () => {
-      stubMedia('min-width: 90rem', 'min-width: 80rem', 'min-width: 64rem');
+      wide();
       toMark();
       expect(host.querySelector('app-bottom-sheet')).toBeNull();
-      expect(host.querySelector('[data-row][aria-current="true"]')?.textContent).toContain('Carlos');
+      expect(host.querySelector('[data-row][aria-current="true"]')?.textContent).toContain(
+        'Carlos',
+      );
       type('invoice-number', '17');
       click(id('invoice-save'));
       const issued = { ...CARLOS, status: 'ISSUED' as const, mark: mark('17') };
@@ -507,7 +451,11 @@ describe('Notas do aluguel', () => {
       type('invoice-number', '17');
       click(id('invoice-save'));
       post().flush(
-        { message: 'x', code: 'RENTAL_INVOICE_DATE_INVALID', fieldErrors: { issuedOn: 'A data é antes do aluguel.' } },
+        {
+          message: 'x',
+          code: 'RENTAL_INVOICE_DATE_INVALID',
+          fieldErrors: { issuedOn: 'A data é antes do aluguel.' },
+        },
         { status: 400, statusText: 'Bad Request' },
       );
       fixture.detectChanges();
@@ -605,14 +553,18 @@ describe('Notas do aluguel', () => {
       expect(text()).toContain('Desfazer a nota 14?');
       expect(text()).toContain('Isto não cancela a nota no site do governo.');
       http.expectNone((r) => r.method === 'DELETE');
-      fixture.componentInstance['confirmUndo']();
+      click(
+        [...host.querySelectorAll<HTMLElement>('button')].find((b) =>
+          /^\s*Desfazer\s*$/.test(b.textContent ?? ''),
+        ),
+      );
       http
         .expectOne((r) => r.method === 'DELETE')
         .flush({ month: '2027-01', item: null, summary: month().summary, next: null });
       fixture.detectChanges();
-      expect([...host.querySelectorAll('[data-invoice-open]')].map((b) => b.textContent)).not.toEqual(
-        expect.arrayContaining([expect.stringContaining('Beatriz')]),
-      );
+      expect(
+        [...host.querySelectorAll('[data-invoice-open]')].map((b) => b.textContent),
+      ).not.toEqual(expect.arrayContaining([expect.stringContaining('Beatriz')]));
     });
   });
 
