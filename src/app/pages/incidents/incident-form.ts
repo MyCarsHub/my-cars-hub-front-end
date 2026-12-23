@@ -7,6 +7,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { ApiErrorService } from '../../services/api-error.service';
 import { clearServerErrors } from '../../services/api-error';
@@ -47,7 +48,7 @@ import { PersonNamePipe } from '../../pipes/person-name.pipe';
 @Component({
   selector: 'app-incident-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PersonNamePipe, PlatePipe, VehicleLabelPipe, ReactiveFormsModule, DefaultPageLayout, PageCard, AlertBanner, FormField, FieldControl, PaidByField],
+  imports: [PersonNamePipe, PlatePipe, VehicleLabelPipe, ReactiveFormsModule, DefaultPageLayout, PageCard, AlertBanner, LoadFailed, FormField, FieldControl, PaidByField],
   templateUrl: './incident-form.html',
 })
 export class IncidentForm implements OnInit {
@@ -68,6 +69,8 @@ export class IncidentForm implements OnInit {
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** A leitura do registro falhou: o formulário não aparece (FIX-0983). */
+  protected readonly loadError = signal<string | null>(null);
 
   protected readonly vehicles = signal<VehicleListItem[]>([]);
   protected readonly drivers = signal<DriverListItem[]>([]);
@@ -132,9 +135,9 @@ export class IncidentForm implements OnInit {
     }
   }
 
-  private load(id: string): void {
+  protected load(id = this.editingId() ?? ''): void {
     this.loading.set(true);
-    this.error.set(null);
+    this.loadError.set(null);
     this.incidentsService.getOne(id).subscribe({
       next: (incident) => {
         this.form.patchValue({
@@ -157,7 +160,7 @@ export class IncidentForm implements OnInit {
         this.loading.set(false);
       },
       error: (err: HttpErrorResponse) => {
-        this.error.set(this.apiErrors.messageFor(err, 'Sinistro não encontrado.'));
+        this.loadError.set(this.apiErrors.messageFor(err, 'Sinistro não encontrado.'));
         this.loading.set(false);
       },
     });

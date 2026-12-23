@@ -2,21 +2,21 @@
   [title]="isEdit() ? 'Aluguel' : 'Novo aluguel'"
   [description]="isEdit() ? 'Edite os campos permitidos. Aluguéis concluídos ou cancelados são somente leitura.' : 'Escolha o motorista, o carro, as datas e o valor. O resto é opcional.'"
 >
-  <!-- FIX-0754: no celular, ajuda e erro de campo a 16px — abaixo disso o iOS da zoom
-       e a mensagem fica pequena demais para ler. O seletor alcanca os <p> de ajuda/erro
-       do app-form-field sem mexer no componente compartilhado. -->
-  <form [formGroup]="form" (ngSubmit)="submit()"
-    class="space-y-3 sm:space-y-4 [&_app-form-field_p]:text-base">
+  @if (loading()) {
+    <div class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm">Carregando…</div>
+  } @else if (loadError(); as reason) {
+    <app-load-failed [message]="reason" (retry)="loadRental()" (back)="cancel()" />
+  } @else {
+  <!-- FIX-0754: no celular, ajuda e erro de campo a 16px (abaixo disso o iOS dá zoom). O seletor
+       alcança os <p> de ajuda/erro do app-form-field sem mexer no componente compartilhado. -->
+  <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-3 sm:space-y-4 [&_app-form-field_p]:text-base">
     <!-- 0: rascunho recuperado (ex.: voltou de "Configure agora" nas integrações) -->
     @if (draftRestored()) {
       <div role="status"
         class="rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-emerald-900 dark:text-emerald-200 text-sm p-3
                flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <p class="min-w-0">
-          Recuperamos os dados que você já havia preenchido neste aluguel.
-        </p>
-        <button type="button"
-          (click)="discardDraft()"
+        <p class="min-w-0">Recuperamos os dados que você já havia preenchido neste aluguel.</p>
+        <button type="button" (click)="discardDraft()"
           class="self-start sm:self-auto shrink-0 underline font-medium rounded
                  hover:text-emerald-950 dark:hover:text-emerald-200 focus:outline-none focus-visible:ring-2
                  focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
@@ -879,6 +879,7 @@
       }
     </div>
   </form>
+  }
 
   <!-- Confirmação da cobrança automática: criar o aluguel JÁ gera as cobranças no
        Asaas, então o usuário vê o resumo da prévia antes. "Voltar e editar" não
@@ -922,8 +923,7 @@
 
   <app-confirm-dialog
     [open]="missingIntegrationTarget() !== null"
-    [title]="missingIntegrationTitle()"
-    [message]="missingIntegrationMessage()"
+    [title]="missingIntegrationTitle()" [message]="missingIntegrationMessage()"
     [confirmLabel]="missingIntegrationConfirmLabel()"
     [cancelLabel]="missingIntegrationCancelLabel()"
     variant="warning"

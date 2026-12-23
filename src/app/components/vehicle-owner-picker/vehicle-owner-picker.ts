@@ -2,27 +2,39 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
   OnInit,
+  afterNextRender,
+  computed,
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormSubmittedEvent, ReactiveFormsModule, ValidatorFn } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { SERVER_ERROR_KEY, ServerFieldError } from '../../services/validation-messages';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnersService } from '../../services/owners.service';
 import { Owner } from '../../types/owner.types';
+import { OwnerDocumentType } from '../../types/vehicle.types';
 import { applyMaskedDocumentInput, maskDocument, normalizeDocument } from '../../utils/document-mask';
 import { documentLabel } from '../../utils/owners-view';
+import { SegmentedToggle, SegmentedToggleOption } from '../segmented-toggle/segmented-toggle';
 import { isValidCnpj } from '../../utils/validators/cnpj.validator';
 import { isValidCpf } from '../../utils/validators/cpf.validator';
 
 const CONSENT_TEXT = 'Você declara ter autorização do proprietário para cadastrar estes dados.';
 const DRAFT_TEXT =
   'Este proprietário ainda não foi cadastrado. Toque em "Cadastrar e escolher" ou em "Cancelar" antes de salvar o carro.';
+
+const DOCUMENT_OPTIONS: readonly SegmentedToggleOption<OwnerDocumentType>[] = (['CPF', 'CNPJ'] as const).map(
+  (value) => ({ value, label: value, activeBackground: 'var(--color-primary-500)' }),
+);
 
 /**
  * "De outra pessoa ou empresa" no cadastro do carro (canvas de 11/12): escolhe um proprietário
@@ -32,7 +44,7 @@ const DRAFT_TEXT =
 @Component({
   selector: 'app-vehicle-owner-picker',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, SegmentedToggle],
   templateUrl: './vehicle-owner-picker.html',
 })
 export class VehicleOwnerPicker implements OnInit {
@@ -40,21 +52,49 @@ export class VehicleOwnerPicker implements OnInit {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
 
   /** O id do proprietário escolhido (`''` = nenhum). */
   readonly control = input.required<FormControl<string>>();
   /** Documento avulso gravado antes dos proprietários: continua valendo até alguém ser escolhido. */
   readonly legacyMasked = input<string | null>(null);
+  /** Qual documento do proprietário o carro usa; `''` = a escolha não apareceu e nada é enviado. */
+  readonly documentType = input.required<FormControl<OwnerDocumentType | ''>>();
+  /** Proprietário gravado no carro (`''` = nenhum): salvar sem escolher outro mantém esse. */
+  readonly storedOwnerId = input('');
+  /** Documento gravado no carro; `null` = nenhum dos dois, ou o backend não informou. */
+  readonly storedDocumentType = input<OwnerDocumentType | null>(null);
   readonly disabled = input(false);
   readonly required = input(false);
   /** Erro de obrigatório vindo do formulário pai, depois de tentar salvar. */
   readonly showRequired = input(false);
 
   protected readonly consentText = CONSENT_TEXT;
+  protected readonly draftText = DRAFT_TEXT;
   protected readonly owners = signal<Owner[]>([]);
+  /** Os proprietários não puderam ser lidos: o motivo aparece sob o seletor. */
+  protected readonly listError = signal<string | null>(null);
+  protected readonly documentOptions = DOCUMENT_OPTIONS;
+  private readonly pickedOwnerId = signal('');
+  /** O proprietário escolhido, só quando ele tem CPF e CNPJ: é quando o carro precisa dizer qual usa. */
+  protected readonly twoDocumentsOwner = computed(() => {
+    const picked = this.owners().find((o) => o.id === this.pickedOwnerId());
+    return picked?.cpfMasked && picked.cnpjMasked ? picked : null;
+  });
+  protected readonly pickedDocument = signal<OwnerDocumentType | ''>('');
+  protected readonly pickedDocumentMasked = computed(() => {
+    const owner = this.twoDocumentsOwner();
+    const type = this.pickedDocument();
+    return type === 'CPF' ? owner?.cpfMasked : type === 'CNPJ' ? owner?.cnpjMasked : null;
+  });
+  /** O motivo do back (400 em `ownerDocumentType`), mostrado na própria escolha. */
+  protected readonly documentError = signal<string | null>(null);
   protected readonly creating = signal(false);
   protected readonly saving = signal(false);
   protected readonly quickError = signal<string | null>(null);
+  /** Tentaram salvar o carro com o proprietário só digitado: o motivo aparece sob o nome. */
+  protected readonly draftBlocked = signal(false);
+  private readonly quickNameInput = viewChild<ElementRef<HTMLInputElement>>('quickNameInput');
   protected readonly quickName = new FormControl('', { nonNullable: true });
   protected readonly quickDocument = new FormControl('', { nonNullable: true });
   protected readonly quickConsent = new FormControl(false, { nonNullable: true });
@@ -64,16 +104,55 @@ export class VehicleOwnerPicker implements OnInit {
 
   ngOnInit(): void {
     this.guardDraft();
+    this.followOwner();
+    this.loadOwners();
+  }
+
+  protected loadOwners(): void {
+    this.listError.set(null);
     this.ownersService.list().subscribe({
-      next: (list) => this.owners.set(list),
+      next: (list) => {
+        this.owners.set(list);
+        this.presetDocument(this.control().value);
+      },
       error: (err: unknown) => {
         this.apiErrors.claim(err);
-        this.quickError.set(this.apiErrors.messageFor(err, 'Não foi possível carregar os proprietários.'));
+        this.listError.set(this.apiErrors.messageFor(err, 'Não foi possível carregar os proprietários.'));
       },
     });
   }
 
-  private hasDraft(): boolean {
+  private followOwner(): void {
+    this.presetDocument(this.control().value);
+    this.control()
+      .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      // O rascunho também revalida o controle: só um proprietário diferente refaz a escolha.
+      .subscribe((id) => {
+        if (id !== this.pickedOwnerId()) this.presetDocument(id);
+      });
+    const type = this.documentType();
+    type.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.pickedDocument.set(type.value);
+      const failure = type.getError(SERVER_ERROR_KEY) as ServerFieldError | null;
+      this.documentError.set(failure?.message ?? null);
+    });
+  }
+
+  /** O carro que continua com o proprietário mostra o documento gravado; os outros nascem no CPF. */
+  private presetDocument(ownerId: string): void {
+    this.pickedOwnerId.set(ownerId);
+    const kept = ownerId === this.storedOwnerId() ? (this.storedDocumentType() ?? '') : 'CPF';
+    const next = this.twoDocumentsOwner() ? kept : '';
+    this.pickedDocument.set(next);
+    this.documentType().setValue(next);
+  }
+
+  protected pickDocument(type: OwnerDocumentType | ''): void {
+    this.documentType().setValue(type);
+    this.documentType().markAsDirty();
+  }
+
+  protected hasDraft(): boolean {
     return this.creating() && !!(this.quickName.value.trim() || this.quickDocument.value.trim());
   }
 
@@ -83,17 +162,30 @@ export class VehicleOwnerPicker implements OnInit {
     for (const field of [this.quickName, this.quickDocument]) {
       field.valueChanges
         .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe(() => control.updateValueAndValidity());
+        .subscribe(() => {
+          if (!this.hasDraft()) this.draftBlocked.set(false);
+          control.updateValueAndValidity();
+        });
     }
     control.root.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
       if (event instanceof FormSubmittedEvent && this.hasDraft() && !this.saving()) {
-        this.quickError.set(DRAFT_TEXT);
+        this.quickError.set(null);
+        this.draftBlocked.set(true);
+        afterNextRender(() => this.revealDraft(), { injector: this.injector });
       }
     });
     this.destroyRef.onDestroy(() => {
       control.removeValidators(this.draftValidator);
-      control.updateValueAndValidity({ emitEvent: false });
+      // Com evento: o formulário do carro tira o aviso de "campos destacados" quando volta a valer.
+      control.updateValueAndValidity();
     });
+  }
+
+  /** Só rola até aqui se o carro pôs o foco no nome; um erro mais acima na tela vem primeiro. */
+  private revealDraft(): void {
+    const name = this.quickNameInput()?.nativeElement;
+    if (!name || name.ownerDocument.activeElement !== name) return;
+    name.closest('[data-owner-quick]')?.scrollIntoView?.({ block: 'center' });
   }
 
   /** Enter aqui cadastra o proprietário; sem isto, salvaria o carro inteiro. */
@@ -102,9 +194,9 @@ export class VehicleOwnerPicker implements OnInit {
     this.saveQuick();
   }
 
+  /** Com CPF e CNPJ vai só o nome: qual dos dois o carro usa é dito logo abaixo. */
   protected optionLabel(o: Owner): string {
-    const doc = documentLabel(o);
-    return doc ? `${o.fullName} · ${doc}` : o.fullName;
+    return o.cpfMasked && o.cnpjMasked ? o.fullName : `${o.fullName} · ${documentLabel(o)}`;
   }
 
   protected openQuick(): void {
@@ -126,6 +218,7 @@ export class VehicleOwnerPicker implements OnInit {
 
   protected saveQuick(): void {
     if (this.saving()) return;
+    this.draftBlocked.set(false);
     const fullName = this.quickName.value.trim();
     const document = normalizeDocument(this.quickDocument.value);
     if (!fullName) {

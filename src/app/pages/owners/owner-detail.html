@@ -95,6 +95,7 @@
             [ownerId]="d.owner.id"
             [ownerName]="d.owner.fullName"
             [vehicles]="d.vehicles"
+            [showDocument]="!!d.owner.cpfMasked && !!d.owner.cnpjMasked"
             (changed)="reloadHistory()"
           />
 
