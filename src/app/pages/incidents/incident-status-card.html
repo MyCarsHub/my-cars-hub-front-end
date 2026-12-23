@@ -1,3 +1,15 @@
+@if (next()) {
+  @if (cardError(); as conflictMessage) {
+    <app-alert-banner class="mb-stack block" variant="warning" [message]="conflictMessage" />
+  }
+  <app-incident-state-cards [incident]="current()" [resolutionSteps]="resolutionOptions()" [insuranceSteps]="insuranceOptions()"
+    (pick)="openTransition($event)" />
+  @if (pending(); as step) {
+    <app-incident-transition-sheet [option]="step" [saving]="saving()" [ready]="canConfirm()" [error]="sheetError()"
+      [(actualCost)]="actualCostReais" [(claimNumber)]="claimNumber" [(indemnified)]="indemnifiedReais"
+      [(deductible)]="deductibleReais" [(notes)]="notes" (closed)="closeSheet()" (confirmed)="confirm()" />
+  }
+} @else {
 <app-page-card title="Situação">
   <div class="p-4 sm:p-6 space-y-4">
     @if (cardError(); as conflictMessage) {
@@ -304,4 +316,5 @@
       </div>
     </div>
   </div>
+}
 }

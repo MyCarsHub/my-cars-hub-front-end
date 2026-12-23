@@ -1,18 +1,46 @@
 <app-default-page-layout
-  title="Sinistro"
-  description="Situação do veículo, processo de seguro, custos e anexos."
+  [title]="title()"
+  [description]="next() ? (vehicleLine() ?? '') : 'Situação do veículo, processo de seguro, custos e anexos.'"
 >
-  @if (!loading() && !error() && incident(); as i) {
-    <app-detail-actions
-      pageActions
-      menu
-      label="Ações do sinistro"
-      [heading]="i.incidentTypeLabel"
-      [subtitle]="vehicleLine()"
-      [editRouterLink]="['/sinistros', i.id, 'editar']"
-      (delete)="askDelete()"
-    />
+  @if (next()) {
+    <app-back-link pageBack placement="top" link="/sinistros" label="Sinistros" />
   }
+  @if (next() && status(); as s) {
+    <app-status-chip pageBadge size="sm" [colorClass]="s.chip" data-status>{{ s.label }}</app-status-chip>
+  }
+  @if (!loading() && !error() && incident(); as i) {
+    <div pageActions class="contents next:flex next:flex-none next:items-center next:gap-2">
+      <!-- No celular e no tablet a ação mora na barra de baixo. -->
+      @if (canResolve() && !dock.visible()) {
+        <button appButton type="button" class="shrink-0 px-5" aria-haspopup="dialog" data-resolve (click)="resolve()">
+          <app-icon name="check" [size]="20" /> Marcar resolvido
+        </button>
+      }
+      <app-detail-actions
+        menu
+        label="Ações do sinistro"
+        [heading]="i.incidentTypeLabel"
+        [subtitle]="vehicleLine()"
+        [editRouterLink]="['/sinistros', i.id, 'editar']"
+        (delete)="askDelete()"
+      />
+    </div>
+  }
+  @if (next()) {
+    @if (loading()) {
+      <app-detail-loading label="Abrindo o sinistro." />
+    } @else if (error(); as loadError) {
+      <app-load-failed [message]="loadError" (retry)="retry()" (back)="leave()" />
+    } @else if (incident(); as i) {
+      <div class="space-y-stack">
+        @if (actionError(); as actionMessage) {
+          <app-alert-banner variant="error" [message]="actionMessage" />
+        }
+        <app-incident-status-card [incident]="i" (changed)="onStatusChanged($event)" />
+        <app-incident-detail-board [incident]="i" [vehicle]="car()" [driverName]="driverName()" />
+      </div>
+    }
+  } @else {
   @if (loading()) {
     <div class="space-y-3">
       <div class="h-28 rounded-xl bg-placeholder-fill animate-pulse"></div>
@@ -167,7 +195,7 @@
 
       <app-incident-documents-card [incidentId]="i.id" />
 
-      <div class="flex next:hidden flex-col lg:flex-row lg:items-center lg:justify-end gap-2">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-end gap-2">
         <app-detail-actions
           [editRouterLink]="['/sinistros', i.id, 'editar']"
           (delete)="askDelete()"
@@ -177,6 +205,7 @@
 
     <app-back-link link="/sinistros" label="Voltar para a lista" />
   }
+  }
 </app-default-page-layout>
 
 <app-confirm-dialog
@@ -184,6 +213,7 @@
   title="Excluir sinistro"
   message="Tem certeza que deseja excluir este sinistro? Os anexos também serão apagados. Esta ação não pode ser desfeita."
   confirmLabel="Excluir"
+  [busy]="next() && deleting()"
   variant="danger"
   (confirmed)="confirmDelete()"
   (cancelled)="cancelDelete()"

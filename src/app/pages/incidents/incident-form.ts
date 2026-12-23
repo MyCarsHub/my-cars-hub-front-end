@@ -1,9 +1,21 @@
 import { ExpensePaidBy, EXPENSE_PAID_BY_DEFAULT, paidByOrDefault } from '../../types/expense-paid-by.types';
 import { PaidByField } from '../../components/paid-by/paid-by-field';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
+import { EMPTY, type Observable, catchError, map, switchMap, tap } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { BackLink } from '../../components/core/back-link/back-link';
+import { FormLoading } from '../../components/core/form-board/form-loading';
+import { FieldBox } from '../../components/form-field/field-box';
+import { ownedErrors } from '../../services/http-errors.context';
+import { UiNext } from '../../services/ui-next.service';
+import { formatPersonName } from '../../utils/display-format';
+import { RentalVisit } from '../rentals/rental-visit';
+import { IncidentAttachments } from './form/incident-attachments';
+import { IncidentFormBoard } from './form/incident-form-board';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
@@ -25,6 +37,7 @@ import {
   IncidentFaultParty,
   IncidentType,
   UpdateVehicleIncidentRequest,
+  VehicleIncident,
 } from '../../types/vehicle-incident.types';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PlatePipe } from '../../pipes/plate.pipe';
@@ -48,7 +61,7 @@ import { PersonNamePipe } from '../../pipes/person-name.pipe';
 @Component({
   selector: 'app-incident-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PersonNamePipe, PlatePipe, VehicleLabelPipe, ReactiveFormsModule, DefaultPageLayout, PageCard, AlertBanner, LoadFailed, FormField, FieldControl, PaidByField],
+  imports: [PersonNamePipe, PlatePipe, VehicleLabelPipe, ReactiveFormsModule, DefaultPageLayout, PageCard, AlertBanner, LoadFailed, FormField, FieldControl, PaidByField, BackLink, FieldBox, FormLoading, IncidentFormBoard, NgTemplateOutlet],
   templateUrl: './incident-form.html',
 })
 export class IncidentForm implements OnInit {
@@ -60,12 +73,20 @@ export class IncidentForm implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  protected readonly next = inject(UiNext).on;
+  /** Saiu da tela com o pedido no caminho: a resposta não leva a pessoa de volta. */
+  private readonly visit = new RentalVisit();
 
   protected readonly typeOptions = INCIDENT_TYPE_OPTIONS;
   protected readonly faultPartyOptions = INCIDENT_FAULT_PARTY_OPTIONS;
 
   protected readonly editingId = signal<string | null>(null);
+  /** O sinistro existe: ou a tela abriu como edição, ou o registro passou e faltou subir um anexo. */
   protected readonly isEdit = computed(() => this.editingId() !== null);
+  /** A tela abriu como registro. */
+  protected readonly creating = signal(true);
+  /** Os arquivos do registro, só no visual novo. */
+  protected readonly files = new IncidentAttachments();
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -116,8 +137,18 @@ export class IncidentForm implements OnInit {
     takeVehicleOutOfService: [false],
   });
 
+  private readonly formEvents = toSignal(this.form.events, { initialValue: null });
+  protected readonly driverName = computed(() => {
+    this.formEvents();
+    const id = this.form.controls.driverId.value;
+    return formatPersonName(this.drivers().find((d) => d.id === id)?.name) || '';
+  });
+
   ngOnInit(): void {
-    this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).subscribe({
+    const id = this.route.snapshot.paramMap.get('id');
+    // A foto só entra na edição do visual novo, que mostra o carro travado.
+    const query = { size: 500, sort: 'plate_asc' as const };
+    this.vehiclesService.list(this.next() && id ? { ...query, includePhoto: true } : query).subscribe({
       next: (res) => this.vehicles.set(res.content ?? []),
       error: () => this.vehicles.set([]),
     });
@@ -126,9 +157,9 @@ export class IncidentForm implements OnInit {
       error: () => this.drivers.set([]),
     });
 
-    const id = this.route.snapshot.paramMap.get('id');
     if (id) {
       this.editingId.set(id);
+      this.creating.set(false);
       this.load(id);
       // Veículo é imutável depois do registro — o backend nem lê o campo no PUT.
       this.form.controls.vehicleId.disable();
@@ -138,7 +169,7 @@ export class IncidentForm implements OnInit {
   protected load(id = this.editingId() ?? ''): void {
     this.loading.set(true);
     this.loadError.set(null);
-    this.incidentsService.getOne(id).subscribe({
+    this.incidentsService.getOne(id, this.next() ? ownedErrors() : undefined).pipe(this.visit.whileOpen()).subscribe({
       next: (incident) => {
         this.form.patchValue({
           vehicleId: incident.vehicleId,
@@ -198,7 +229,10 @@ export class IncidentForm implements OnInit {
 
     if (this.isEdit()) {
       const payload: UpdateVehicleIncidentRequest = shared;
-      this.incidentsService.update(this.editingId()!, payload).subscribe({
+      this.incidentsService.update(this.editingId()!, payload).pipe(
+        switchMap((incident) => this.sendFiles(incident)),
+        this.visit.ifStillOpen(),
+      ).subscribe({
         next: (incident) => this.onSaved(incident.id, 'Sinistro atualizado.'),
         error: (err: HttpErrorResponse) => this.handleError(err),
       });
@@ -210,21 +244,47 @@ export class IncidentForm implements OnInit {
       vehicleId: raw.vehicleId,
       takeVehicleOutOfService: raw.takeVehicleOutOfService,
     };
-    this.incidentsService.create(payload).subscribe({
-      next: (incident) => {
-        // O backend só para o veículo se ele estava AVAILABLE; quando o pedido
-        // não pôde ser atendido o usuário precisa saber, ou vai supor que o
-        // carro saiu de circulação e ele continua alugável.
-        if (raw.takeVehicleOutOfService && incident.vehicleTakenOutOfService === false) {
-          this.notifications.warning(
-            'Sinistro registrado, mas o veículo NÃO foi parado: ele não estava disponível ' +
-              '(alugado ou já em manutenção). Ajuste o status do veículo manualmente.',
-          );
-        }
-        this.onSaved(incident.id, 'Sinistro registrado.');
-      },
+    this.incidentsService.create(payload).pipe(
+      tap((incident) => this.onCreated(incident, raw.takeVehicleOutOfService)),
+      switchMap((incident) => this.sendFiles(incident)),
+      this.visit.ifStillOpen(),
+    ).subscribe({
+      next: (incident) => this.onSaved(incident.id, 'Sinistro registrado.'),
       error: (err: HttpErrorResponse) => this.handleError(err),
     });
+  }
+
+  private onCreated(incident: VehicleIncident, asked: boolean): void {
+    // O backend só para o veículo se ele estava AVAILABLE; quando o pedido
+    // não pôde ser atendido o usuário precisa saber, ou vai supor que o
+    // carro saiu de circulação e ele continua alugável.
+    if (asked && incident.vehicleTakenOutOfService === false) {
+      this.notifications.warning(
+        'Sinistro registrado, mas o veículo NÃO foi parado: ele não estava disponível ' +
+          '(alugado ou já em manutenção). Ajuste o status do veículo manualmente.',
+      );
+    }
+    if (this.files.waiting().length === 0) return;
+    // Daqui em diante salvar de novo é edição: um anexo que falhou não pode registrar outro sinistro.
+    this.editingId.set(incident.id);
+    this.form.controls.vehicleId.disable();
+  }
+
+  /** Os anexos sobem depois de o sinistro existir. Se um falha, a tela fica, e salvar de novo manda só o que faltou. */
+  private sendFiles(incident: VehicleIncident): Observable<VehicleIncident> {
+    return this.files.send((kind, file) => this.incidentsService.uploadDocument(incident.id, kind, file)).pipe(
+      map(() => incident),
+      catchError((err: HttpErrorResponse) => {
+        this.saving.set(false);
+        this.apiErrors.claim(err);
+        const reason = err.status === 413 ? 'O arquivo passou do limite de 10 MB.' : this.apiErrors.messageFor(err, 'Não foi possível enviar o arquivo.');
+        const left = this.files.waiting().length;
+        this.error.set(
+          `O sinistro foi registrado. ${reason} ${left === 1 ? '1 arquivo continua' : `${left} arquivos continuam`} na lista: salve de novo para enviar só o que faltou.`,
+        );
+        return EMPTY;
+      }),
+    );
   }
 
   private onSaved(id: string, message: string): void {

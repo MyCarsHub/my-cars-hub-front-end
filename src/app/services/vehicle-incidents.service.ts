@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, finalize, map, of, switchMap, tap, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -128,8 +128,8 @@ export class VehicleIncidentsService {
   }
 
   /** Detalhe. ÚNICO lugar de onde vêm os dados do terceiro envolvido (LGPD). */
-  getOne(id: string): Observable<VehicleIncident> {
-    return this.http.get<VehicleIncident>(`${BASE}/${id}`);
+  getOne(id: string, context?: HttpContext): Observable<VehicleIncident> {
+    return this.http.get<VehicleIncident>(`${BASE}/${id}`, { context });
   }
 
   /** Nasce sempre OPEN / NOT_FILED — o corpo não carrega status. */

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { UiNext } from '../../services/ui-next.service';
 import {
   DocumentsCard,
   DocumentsCardOps,
@@ -31,18 +32,20 @@ import {
   imports: [DocumentsCard],
   template: `
     <app-documents-card
-      title="Anexos"
+      [title]="next() ? 'Fotos e documentos' : 'Anexos'"
       nounSingular="anexo"
       nounPlural="anexos"
       [slotDefs]="slotDefs"
       [ops]="ops"
       [maxPerKind]="maxPerKind"
-      description="Fotos do dano, boletim de ocorrência, orçamento de reparo. Aceitos PDF, JPG, PNG, WebP e HEIC/HEIF, até 10MB por arquivo."
+      [description]="next() ? 'PDF, JPG, PNG, WebP ou HEIC, até 10 MB cada.' : 'Fotos do dano, boletim de ocorrência, orçamento de reparo. Aceitos PDF, JPG, PNG, WebP e HEIC/HEIF, até 10MB por arquivo.'"
     />
   `,
 })
 export class IncidentDocumentsCard {
   private readonly incidentsService = inject(VehicleIncidentsService);
+
+  protected readonly next = inject(UiNext).on;
 
   readonly incidentId = input.required<string>();
 
@@ -53,31 +56,31 @@ export class IncidentDocumentsCard {
     {
       kind: 'DAMAGE_PHOTO',
       label: INCIDENT_DOCUMENT_KIND_META['DAMAGE_PHOTO'],
-      hint: 'Fotos tiradas no local valem mais que qualquer descrição depois.',
+      hint: this.next() ? '' : 'Fotos tiradas no local valem mais que qualquer descrição depois.',
       required: false,
     },
     {
       kind: 'POLICE_REPORT',
       label: INCIDENT_DOCUMENT_KIND_META['POLICE_REPORT'],
-      hint: 'O B.O. registrado da ocorrência.',
+      hint: this.next() ? '' : 'O B.O. registrado da ocorrência.',
       required: false,
     },
     {
       kind: 'REPAIR_QUOTE',
       label: INCIDENT_DOCUMENT_KIND_META['REPAIR_QUOTE'],
-      hint: 'Orçamento da oficina para o reparo.',
+      hint: this.next() ? 'Da oficina' : 'Orçamento da oficina para o reparo.',
       required: false,
     },
     {
       kind: 'INSURANCE_CLAIM',
       label: INCIDENT_DOCUMENT_KIND_META['INSURANCE_CLAIM'],
-      hint: 'Comunicação ou processo junto à seguradora.',
+      hint: this.next() ? 'Aviso ou processo' : 'Comunicação ou processo junto à seguradora.',
       required: false,
     },
     {
       kind: 'OTHER',
       label: INCIDENT_DOCUMENT_KIND_META['OTHER'],
-      hint: 'Qualquer outro arquivo do sinistro.',
+      hint: this.next() ? '' : 'Qualquer outro arquivo do sinistro.',
       required: false,
     },
   ];

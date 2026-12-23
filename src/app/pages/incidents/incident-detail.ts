@@ -1,8 +1,25 @@
 import { PaidByBadge } from '../../components/paid-by/paid-by-badge';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { distinctUntilChanged, map, skip, startWith } from 'rxjs';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { BackLink } from '../../components/core/back-link/back-link';
+import { Button } from '../../components/core/button/button';
+import { DetailLoading } from '../../components/core/detail-loading/detail-loading';
+import { DockStore, offerDockAction } from '../../components/core/dock/dock.store';
+import { Icon } from '../../components/core/icon/icon';
+import { LoadFailed } from '../../components/core/load-failed/load-failed';
+import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
@@ -13,16 +30,23 @@ import {
   VehicleSummary,
   VehicleSummaryChip,
 } from '../../components/vehicles/vehicle-summary-chip/vehicle-summary-chip';
+import { ownedErrors } from '../../services/http-errors.context';
+import { UiNext } from '../../services/ui-next.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { VehicleIncidentsService } from '../../services/vehicle-incidents.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { DriverService } from '../../services/driver.service';
 import { formatBRL } from '../../types/dashboard.types';
+import type { Vehicle } from '../../types/vehicle.types';
+import { fullDate } from '../../utils/owners-view';
+import { RentalVisit } from '../rentals/rental-visit';
+import { IncidentDetailBoard } from './detail/incident-detail-board';
 import { IncidentDocumentsCard } from './incident-documents-card';
 import { IncidentStatusCard } from './incident-status-card';
 import {
   INCIDENT_FAULT_PARTY_META,
+  INCIDENT_RESOLUTION_META,
   VehicleIncident,
 } from '../../types/vehicle-incident.types';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
@@ -52,6 +76,12 @@ import { PlatePipe } from '../../pipes/plate.pipe';
     IncidentStatusCard,
     IncidentDocumentsCard,
     PaidByBadge,
+    Button,
+    DetailLoading,
+    Icon,
+    IncidentDetailBoard,
+    LoadFailed,
+    StatusChip,
   ],
   templateUrl: './incident-detail.html',
 })
@@ -63,9 +93,13 @@ export class IncidentDetail implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  protected readonly dock = inject(DockStore);
+  protected readonly next = inject(UiNext).on;
 
   protected readonly incident = signal<VehicleIncident | null>(null);
-  protected readonly vehicle = signal<VehicleSummary | null>(null);
+  protected readonly car = signal<Vehicle | null>(null);
+  protected readonly vehicle = computed<VehicleSummary | null>(() => this.car());
   /** O carro, embaixo do título do menu de ações. */
   protected readonly vehicleLine = computed(() => vehicleLine(this.vehicle()));
   protected readonly driverName = signal<string | null>(null);
@@ -90,15 +124,65 @@ export class IncidentDetail implements OnInit {
     return Boolean(i.thirdPartyName || i.thirdPartyDocument || i.thirdPartyPhone || i.thirdPartyPlate);
   });
 
+  protected readonly title = computed(() => {
+    const i = this.incident();
+    if (!this.next()) return 'Sinistro';
+    return i ? `${i.incidentTypeLabel}, ${fullDate(i.occurredAt).slice(0, 5)}` : 'Sinistro';
+  });
+  protected readonly status = computed(() => {
+    const status = this.incident()?.resolutionStatus;
+    return status ? INCIDENT_RESOLUTION_META[status] : null;
+  });
+
+  private readonly steps = viewChild(IncidentStatusCard);
+  /** A ação laranja da página: existe enquanto o carro ainda não teve desfecho. */
+  protected readonly canResolve = computed(
+    () => this.next() && !this.loading() && !this.error() && this.status()?.terminal === false,
+  );
+
+  /** O endereço pode ir de um sinistro para outro sem recriar a página: nada do primeiro age no segundo. */
+  private readonly visit = new RentalVisit();
+
+  constructor() {
+    this.visit.startsOver(
+      this.incident, this.car, this.driverName, this.loading, this.error, this.actionError, this.deleteOpen, this.deleting,
+    );
+    offerDockAction('Marcar resolvido', () => this.canResolve(), () => this.resolve(), 'check');
+  }
+
   ngOnInit(): void {
-    const id = this.route.snapshot.paramMap.get('id');
-    if (id) this.load(id);
+    const first = this.route.snapshot.paramMap.get('id');
+    if (first) this.load(first);
+    this.route.paramMap
+      ?.pipe(
+        map((params) => params.get('id')),
+        startWith(first),
+        distinctUntilChanged(),
+        skip(1),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((id) => {
+        this.visit.leave();
+        if (id) this.load(id);
+      });
+  }
+
+  protected retry(): void {
+    this.load(this.route.snapshot.paramMap.get('id') ?? '');
+  }
+
+  protected leave(): void {
+    void this.router.navigate(['/sinistros']);
+  }
+
+  protected resolve(): void {
+    this.steps()?.resolve();
   }
 
   private load(id: string): void {
     this.loading.set(true);
     this.error.set(null);
-    this.incidentsService.getOne(id).subscribe({
+    this.incidentsService.getOne(id, this.next() ? ownedErrors() : undefined).pipe(this.visit.whileOpen()).subscribe({
       next: (incident) => {
         this.incident.set(incident);
         this.loading.set(false);
@@ -113,23 +197,16 @@ export class IncidentDetail implements OnInit {
   }
 
   private loadVehicle(id: string): void {
-    this.vehiclesService.getOne(id).subscribe({
-      next: (v) =>
-        this.vehicle.set({
-          id: v.id,
-          plate: v.plate,
-          brand: v.brand,
-          model: v.model,
-          type: v.type,
-          hodometer: v.hodometer,
-          licensingExpiration: v.licensingExpiration,
-        }),
-      error: () => this.vehicle.set(null),
+    // A foto só entra no visual novo; o de hoje faz o mesmo pedido de sempre.
+    const read = this.next() ? this.vehiclesService.getOne(id, { includePhoto: true }) : this.vehiclesService.getOne(id);
+    read.pipe(this.visit.whileOpen()).subscribe({
+      next: (v) => this.car.set(v),
+      error: () => this.car.set(null),
     });
   }
 
   private loadDriver(id: string): void {
-    this.driverService.getOne(id).subscribe({
+    this.driverService.getOne(id).pipe(this.visit.whileOpen()).subscribe({
       next: (d) => this.driverName.set(d.name),
       error: () => this.driverName.set(null),
     });
@@ -155,10 +232,10 @@ export class IncidentDetail implements OnInit {
 
   protected confirmDelete(): void {
     const incident = this.incident();
-    if (!incident) return;
+    if (!incident || this.deleting()) return;
     this.actionError.set(null);
     this.deleting.set(true);
-    this.incidentsService.remove(incident.id).subscribe({
+    this.incidentsService.remove(incident.id).pipe(this.visit.ifStillOpen()).subscribe({
       next: () => {
         this.notifications.success('Sinistro removido.');
         this.router.navigate(['/sinistros']);
