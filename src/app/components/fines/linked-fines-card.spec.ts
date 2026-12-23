@@ -4,6 +4,8 @@ import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { LinkedFinesCard } from './linked-fines-card';
+import { signal } from '@angular/core';
+import { UiNext } from '../../services/ui-next.service';
 import { FinesService } from '../../services/fines.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import type { FineListItem } from '../../types/fine.types';
@@ -44,7 +46,11 @@ describe('LinkedFinesCard (FEAT-0596)', () => {
   let vehicles: ReturnType<typeof vi.fn>;
   let pageList: ReturnType<typeof vi.fn>;
 
-  async function mount(inputs: Record<string, string>, result = of({ content: [AUTO, PAID], total: 2 })) {
+  async function mount(
+    inputs: Record<string, string>,
+    result = of({ content: [AUTO, PAID], total: 2 }),
+    newLook = false,
+  ) {
     TestBed.resetTestingModule();
     query = vi.fn().mockReturnValue(result);
     pageList = vi.fn();
@@ -57,6 +63,7 @@ describe('LinkedFinesCard (FEAT-0596)', () => {
         provideRouter([]),
         { provide: FinesService, useValue: { query, list: pageList } },
         { provide: VehiclesService, useValue: { list: vehicles } },
+        { provide: UiNext, useValue: { on: signal(newLook) } },
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(LinkedFinesCard);
@@ -68,6 +75,17 @@ describe('LinkedFinesCard (FEAT-0596)', () => {
   }
 
   afterEach(() => TestBed.resetTestingModule());
+
+  it.each([
+    ['aluguel sem a placa', { rentalId: 'r-1', vehiclePlate: 'RTA-2C81' }, '02/12, achada na consulta'],
+    ['motorista com a placa', { driverId: 'd-1' }, 'RTA-2C81, 02/12, Aluguel de 28/11 a 12/12'],
+  ])('visual novo, %s: a linha usa vírgulas', async (_, inputs, text) => {
+    const el = await mount(inputs, undefined, true);
+    const row = el.querySelector('a[data-linked-fine]');
+    expect(row?.textContent).toContain(text);
+    expect(row?.textContent).not.toContain('·');
+    expect(row?.textContent?.includes('RTA-2C81')).toBe('driverId' in inputs);
+  });
 
   it('aluguel: "Multas do período" filtra pelo aluguel e marca a achada na consulta', async () => {
     const el = await mount({ rentalId: 'r-1', vehiclePlate: 'RTA-2C81' });
