@@ -49,6 +49,9 @@ export const OTHER_CATEGORY_LABEL: Record<string, string> = {
   OTHER_INCOME: 'Outros ganhos',
 };
 
+/** Offered as a chip only in the new look; today it is only shown and kept. */
+export const FOOD_CATEGORY = 'FOOD';
+
 /** Label of any ledger category; an unknown one shows as itself rather than as "Outros". */
 export function expenseLabel(category: string): string {
   return EXPENSE_LABEL[category as ExpenseCategory] ?? OTHER_CATEGORY_LABEL[category] ?? category;

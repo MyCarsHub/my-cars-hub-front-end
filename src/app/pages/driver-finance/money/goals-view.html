@@ -1,0 +1,195 @@
+<app-default-page-layout title="Metas" description="Quanto você quer ganhar.">
+  <div class="space-y-stack">
+    <app-money-nav current="metas" />
+
+    @switch (view().state) {
+      @case ('error') {
+        <app-load-failed
+          data-state="error"
+          message="Não foi possível carregar suas metas."
+          [canGoBack]="false"
+          (retry)="retry.emit()"
+        />
+      }
+      @case ('loading') {
+        <p class="sr-only" role="status">Carregando metas…</p>
+        <div aria-hidden="true" data-state="loading" class="space-y-stack">
+          <div class="grid gap-3 md:grid-cols-2 lg:grid-cols-[1.25fr_1fr_1fr]">
+            <div
+              class="h-40 animate-pulse rounded-card bg-surface motion-reduce:animate-none md:max-lg:col-span-2"
+            ></div>
+            <div
+              class="h-40 animate-pulse rounded-card bg-surface motion-reduce:animate-none"
+            ></div>
+            <div
+              class="h-40 animate-pulse rounded-card bg-surface motion-reduce:animate-none"
+            ></div>
+          </div>
+          <div class="h-96 animate-pulse rounded-card bg-surface motion-reduce:animate-none"></div>
+        </div>
+      }
+      @default {
+        <section
+          class="grid gap-3 md:grid-cols-2 lg:grid-cols-[1.25fr_1fr_1fr]"
+          aria-label="Como você está"
+        >
+          <app-painted-card
+            tone="orange"
+            class="justify-center md:max-lg:col-span-2"
+            data-progress="day"
+          >
+            <div class="flex items-center justify-between gap-4">
+              <div class="min-w-0 tabular-nums">
+                <h2 class="m-0 text-base font-normal">{{ hero().label }}</h2>
+                <p class="my-1 text-4xl/11 tracking-tight" data-goal-hero>{{ hero().value }}</p>
+                <p class="m-0 text-base/5 text-pretty lg:text-sm/5">{{ hero().text }}</p>
+              </div>
+              @if (hero().percent; as pct) {
+                <app-painted-ring
+                  tone="orange"
+                  [percent]="pct"
+                  [value]="pct + '%'"
+                  unit="da meta"
+                  [ariaLabel]="pct + '% da meta de hoje'"
+                />
+              }
+            </div>
+          </app-painted-card>
+          @for (card of cards(); track card.key) {
+            <section
+              class="flex min-w-0 flex-col justify-center gap-3 rounded-card border border-edge bg-surface p-card sm:px-6 tabular-nums"
+              [attr.data-progress]="card.key"
+            >
+              <div class="flex flex-wrap items-baseline justify-between gap-x-3">
+                <h2 class="m-0 text-lg/6 font-medium text-fg">{{ card.label }}</h2>
+                @if (card.goal) {
+                  <span class="text-sm text-fg-muted">de {{ card.goal }}</span>
+                }
+              </div>
+              <p class="m-0 text-3xl/9 tracking-tight text-fg">{{ card.value }}</p>
+              <div
+                class="h-2 overflow-hidden rounded-full bg-chip-neutral"
+                role="progressbar"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                [attr.aria-label]="card.label"
+                [attr.aria-valuenow]="card.pct"
+              >
+                <i class="block h-full rounded-full bg-success-500" [style.width.%]="card.pct"></i>
+              </div>
+              <p class="m-0 text-sm/5 text-fg-body">{{ card.status }}</p>
+            </section>
+          }
+        </section>
+
+        <div class="grid items-start gap-stack lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
+          <div class="min-w-0 space-y-stack">
+            <app-page-card [title]="view().goals?.goal ? 'Mudar metas' : 'Definir metas'">
+              <form
+                novalidate
+                class="grid gap-5 px-card pb-card sm:px-6"
+                (submit)="$event.preventDefault(); save.emit()"
+              >
+                <p class="-mt-3 mb-0 text-sm/5 text-pretty text-fg-muted">
+                  A semana é o dia vezes os dias de trabalho. O mês são 4 semanas.
+                </p>
+                <app-form-field
+                  class="block md:max-w-90"
+                  label="Quanto você quer ganhar por dia"
+                  controlId="goal-daily"
+                  [error]="view().dailyError"
+                >
+                  <app-field-box prefix="R$">
+                    <input
+                      appFieldControl
+                      data-field="daily"
+                      inputmode="decimal"
+                      autocomplete="off"
+                      placeholder="0,00"
+                      class="w-full border bg-surface-muted px-4 text-fg tabular-nums placeholder:text-fg-faint focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                      [value]="view().daily"
+                      (input)="daily.emit($event)"
+                    />
+                  </app-field-box>
+                </app-form-field>
+                <div>
+                  <p id="goal-days-label" class="mt-0 mb-1.5 text-sm font-medium text-fg-soft">
+                    Dias de trabalho por semana
+                  </p>
+                  <app-filter-chip-group
+                    [class]="dayGrid"
+                    ariaLabelledby="goal-days-label"
+                    [options]="dayOptions"
+                    [value]="view().days"
+                    (selectionChange)="days.emit($event)"
+                  />
+                </div>
+                <dl class="m-0 grid grid-cols-2 gap-3 tabular-nums" aria-live="polite">
+                  <div class="min-w-0">
+                    <dt class="text-sm text-fg-muted">Meta da semana</dt>
+                    <dd class="m-0 text-xl/7 text-fg" data-week-goal>{{ view().preview.week }}</dd>
+                  </div>
+                  <div class="min-w-0">
+                    <dt class="text-sm text-fg-muted">Meta do mês</dt>
+                    <dd class="m-0 text-xl/7 text-fg" data-month-goal>
+                      {{ view().preview.month }}
+                    </dd>
+                  </div>
+                </dl>
+                @if (view().saveError) {
+                  <app-alert-banner
+                    variant="error"
+                    message="Não foi possível salvar. Tente novamente."
+                  />
+                }
+                <button
+                  type="submit"
+                  appButton
+                  full
+                  data-action="save"
+                  [phase]="view().saving ? 'busy' : 'idle'"
+                >
+                  Salvar metas
+                </button>
+              </form>
+            </app-page-card>
+
+            @if (weeks().bars.length) {
+              <app-page-card [title]="weeks().title" data-goal-weeks>
+                <div class="@container grid gap-4 px-card pb-card sm:px-6">
+                  @if (weeks().goal; as goal) {
+                    <p class="-mt-3 mb-0 text-sm text-fg-muted tabular-nums">
+                      A meta é {{ goal }} por semana
+                    </p>
+                  }
+                  <app-day-bars [bars]="weeks().bars" />
+                </div>
+              </app-page-card>
+            }
+          </div>
+
+          @if (closed().length) {
+            <app-list-group heading="Últimas semanas" [flushTop]="true">
+              @for (week of closed(); track week.range) {
+                <div appListRow data-closed-week>
+                  <app-icon name="calendar" [size]="24" class="shrink-0" />
+                  <span class="t">
+                    <span class="l1 justify-start!"
+                      ><b>{{ week.range }}</b>
+                      @if (week.chip) {
+                        <app-status-chip size="sm" [tone]="week.hit ? 'green' : 'neutral'">{{
+                          week.chip
+                        }}</app-status-chip>
+                      }
+                    </span>
+                    <small>{{ week.text }}</small>
+                  </span>
+                </div>
+              }
+            </app-list-group>
+          }
+        </div>
+      }
+    }
+  </div>
+</app-default-page-layout>

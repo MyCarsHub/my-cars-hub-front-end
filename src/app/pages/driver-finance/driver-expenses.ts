@@ -10,7 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
+import { Subscription, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import {
   EXPENSE_CATEGORIES,
@@ -31,6 +31,8 @@ import { DriverFinanceSource } from './driver-finance.source';
 import { ExpenseCategory, LedgerItem, LoadState } from './driver-finance.types';
 import * as ui from './driver-finance.ui';
 import { LedgerEntrySheet } from './ledger-entry-sheet';
+import { MoneyPage } from './money/money-page';
+import { UiNext } from '../../services/ui-next.service';
 import { ArrowSelect } from './arrow-select';
 import { PageTop } from '../../components/layout/page-top/page-top';
 import { DockStore, offerDockAction } from '../../components/core/dock/dock.store';
@@ -45,10 +47,13 @@ type CategoryFilter = ExpenseCategory | 'ALL';
 @Component({
   selector: 'app-driver-expenses',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertBanner, ArrowSelect, LedgerEntrySheet, PageTop],
+  imports: [AlertBanner, ArrowSelect, LedgerEntrySheet, PageTop, MoneyPage],
   providers: [DriverFinanceClock],
   host: { class: 'block' },
   template: `
+    @if (next()) {
+      <app-money-page type="EXPENSE" />
+    } @else {
     <section [class]="ui.PAGE" aria-labelledby="expenses-title">
       <div [class]="ui.STACK">
         @if (dock.head()) {
@@ -210,6 +215,7 @@ type CategoryFilter = ExpenseCategory | 'ALL';
 
     <app-ledger-entry-sheet [lastOdometer]="lastOdometer()" (saved)="onSaved($event.item)"
       (removed)="onRemoved($event)" />
+    }
   `,
 })
 export class DriverExpenses {
@@ -220,6 +226,9 @@ export class DriverExpenses {
   /** Com a barra de baixo na tela, o + é o dela. */
   protected readonly dock = inject(DockStore);
   private readonly sheet = viewChild.required(LedgerEntrySheet);
+
+  /** The new look has its own reads: this page then only opens it. */
+  protected readonly next = inject(UiNext).on;
 
   protected readonly ui = ui;
   protected readonly periods = LIST_PERIODS;
@@ -320,16 +329,21 @@ export class DriverExpenses {
     offerDockAction('Novo custo', () => this.state() === 'ready', () => this.openNew());
     // First load, and again when "hoje" turns over (the windows are relative to it).
     effect(() => {
+      if (this.next()) return;
       this.today();
       untracked(() => this.load());
     });
   }
 
+  /** The read on its way: a newer one takes its place, whatever the order of the answers. */
+  private reading?: Subscription;
+
   load(): void {
+    this.reading?.unsubscribe();
     this.state.set('loading');
     const today = this.today();
     const from = addDays(today, -29);
-    forkJoin({
+    this.reading = forkJoin({
       items: this.source.list({ from, to: today, type: 'EXPENSE' }),
       // Only for "Último registro" (the server's last odometer, older than the window too):
       // optional, the list is what the screen is about.
