@@ -1,20 +1,21 @@
 <app-default-page-layout
   [title]="isEdit() ? 'Editar manutenção' : 'Nova manutenção'"
-  description="Registre um serviço realizado ou agende uma próxima manutenção."
+  [description]="next() ? (stored()?.description ?? '') : 'Registre um serviço realizado ou agende uma próxima manutenção.'"
 >
-  @if (loading()) {
+  @if (next()) {
+    <app-back-link pageBack placement="top" [link]="isEdit() ? ['/manutencoes', editingId()] : '/manutencoes'" [label]="isEdit() ? 'Manutenção' : 'Manutenções'" />
+  }
+  @if (loading() && next()) {
+    <app-form-loading label="Abrindo a manutenção." [cards]="[[1, 2, 3, 4], [1, 2], [1, 2, 3]]" />
+  } @else if (loading()) {
     <div class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm">Carregando…</div>
   } @else if (loadError(); as reason) {
     <app-load-failed [message]="reason" (retry)="load()" (back)="cancel()" />
   } @else {
-    <!--
-      Canvas de 08/12 ("Nova manutenção: fluxo com barra"): os cartões das telas de criação
-      (core/create-card), um assunto por card, e a barra de etapas do Novo aluguel.
-    -->
-    <form [formGroup]="form" (ngSubmit)="submit()" class="rc-page next:[--field-fill:var(--color-surface-muted)]">
-      <!-- Barra de etapas, só no cadastro (em Editar não aparece, como no Novo motorista).
-           Conta os cards com campo obrigatório: Veículo e data, O que foi feito e Valores. -->
-      @if (showProgress()) {
+    <form [formGroup]="form" (ngSubmit)="submit()" [class]="next() ? 'block space-y-stack' : 'rc-page'">
+      <!-- Barra de etapas, só no cadastro. Conta os cards com campo obrigatório: Veículo e data,
+           O que foi feito e Valores. No visual novo ela é do painel. -->
+      @if (showProgress() && !next()) {
         <app-step-progress
           label="Progresso da manutenção"
           [progress]="progress()"
@@ -26,512 +27,430 @@
         <app-alert-banner variant="error" [message]="formError" />
       }
 
-      <!-- ====== Veículo e data ====== -->
+      <!-- Cada campo é escrito UMA vez; os dois visuais só mudam o lugar dele. -->
+      <ng-template #vehicle>
+        @if (isEdit() && next()) {
+          <app-locked-vehicle [vehicle]="car()" />
+        } @else if (isEdit()) {
+          <app-form-field
+            label="Veículo"
+            controlId="maint-vehicle"
+            [required]="true"
+            hint="Veículo não pode ser alterado."
+            [control]="form.controls.vehicleId"
+            [messages]="vehicleMessages"
+          >
+            <select
+              appFieldControl
+              formControlName="vehicleId"
+              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60"
+            >
+              <option value="">Selecione…</option>
+              @for (v of vehicles(); track v.id) {
+                <option [value]="v.id">{{ v.plate | plate: false }} · {{ v.brand | vehicleLabel: v.model }}</option>
+              }
+            </select>
+          </app-form-field>
+        } @else {
+          <app-search-select
+            label="Veículo"
+            [required]="true"
+            placeholder="Selecione o veículo"
+            searchPlaceholder="Buscar pela placa ou modelo"
+            [foundWords]="['veículo encontrado', 'veículos encontrados']"
+            emptyText="Nenhum veículo encontrado."
+            testId="maint-vehicle"
+            data-control="vehicleId"
+            [options]="vehicleOptions()"
+            [value]="vehicleIdValue()"
+            [error]="vehicleError()"
+            (valueChange)="onVehicleChange($event)"
+            (closed)="onVehicleClosed()"
+          />
+        }
+      </ng-template>
+      <ng-template #status>
+        @if (next()) {
+          <div data-field="status">
+            <p class="mb-1.5 text-sm font-medium text-fg-soft" id="maint-status-label">Situação <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span></p>
+            <app-filter-chip-group ariaLabelledby="maint-status-label" [options]="statusChips" [value]="currentStatus()" (selectionChange)="setStatus($event)" />
+          </div>
+        } @else {
+          <app-form-field
+            label="Status"
+            controlId="maint-status"
+            [required]="true"
+            [control]="form.controls.status"
+            [messages]="statusMessages"
+          >
+            <select
+              appFieldControl
+              formControlName="status"
+              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+            >
+              @for (opt of statusOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </app-form-field>
+        }
+      </ng-template>
+      <ng-template #date>
+        <app-form-date
+          label="Data do serviço"
+          controlId="maint-date"
+          data-control="serviceDate"
+          [required]="true"
+          [control]="form.controls.serviceDate"
+          [messages]="serviceDateMessages"
+        />
+      </ng-template>
+      <ng-template #hodometer>
+        <app-form-field
+          [label]="next() ? 'Hodômetro' : 'Hodômetro (km)'"
+          controlId="maint-hodo"
+          [required]="hodometerRequired()"
+          [hint]="hodometerHint()"
+          [control]="form.controls.hodometerReading"
+          [messages]="hodometerMessages"
+        >
+          <!--
+            type="text" e nao type="number": o detalhe imprime "150.000 km" e
+            redigitar isso num input numerico entregava 150 — mil vezes menos, sem
+            recusa e sem mensagem. E digitar "150,000" fazia o sanitizador do
+            navegador ZERAR o campo na frente do usuario. inputmode="numeric"
+            (nao "decimal") porque km e inteiro: nao ha virgula a digitar.
+          -->
+          <app-field-box [suffix]="next() ? 'km' : ''">
+            <input
+              appFieldControl
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              formControlName="hodometerReading"
+              [placeholder]="next() ? 'Ex.: 42.000' : ''"
+              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+            />
+          </app-field-box>
+        </app-form-field>
+      </ng-template>
+      <ng-template #type>
+        <app-form-field
+          label="Tipo"
+          controlId="maint-type"
+          [required]="true"
+          [control]="form.controls.type"
+          [messages]="typeMessages"
+        >
+          <app-field-box select>
+            <select
+              appFieldControl
+              formControlName="type"
+              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+            >
+              @for (opt of typeOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </app-field-box>
+        </app-form-field>
+      </ng-template>
+      <ng-template #description>
+        <app-form-field
+          [class]="next() ? '' : 'md:col-span-2'"
+          label="Descrição"
+          controlId="maint-desc"
+          [required]="true"
+          [control]="form.controls.description"
+          [messages]="descriptionMessages"
+        >
+          <input
+            appFieldControl
+            type="text"
+            maxlength="300"
+            formControlName="description"
+            [placeholder]="next() ? 'Ex.: troca de óleo e filtros' : 'Ex: Troca de óleo e filtros'"
+            class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+          />
+        </app-form-field>
+      </ng-template>
+      <ng-template #pieces>
+        <app-maintenance-items-field [items]="items" [totals]="lineTotalLabels()" [subtotal]="itemsTotalLabel()" (added)="addItem()" (removed)="removeItem($event)" />
+      </ng-template>
+      <ng-template #paidBy>
+        <app-paid-by-field tone="brand" labelledby="maint-card-paid-by" [control]="form.controls.paidBy" />
+      </ng-template>
+      <ng-template #labour>
+        <app-form-field
+          [label]="next() ? 'Mão de obra' : 'Mão de obra (R$)'"
+          controlId="maint-labour"
+          [hint]="next() ? '' : moneyHint"
+          [control]="form.controls.labourReais"
+          [messages]="moneyMessages"
+        >
+          <app-field-box [prefix]="next() ? 'R$' : ''">
+            <input
+              appFieldControl
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              formControlName="labourReais"
+              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+            />
+          </app-field-box>
+        </app-form-field>
+      </ng-template>
+      <ng-template #discount>
+        <app-form-field
+          [label]="next() ? 'Desconto' : 'Desconto (R$)'"
+          controlId="maint-discount"
+          [hint]="next() ? '' : moneyHint"
+          [control]="form.controls.discountReais"
+          [messages]="moneyMessages"
+        >
+          <app-field-box [prefix]="next() ? 'R$' : ''">
+            <input
+              appFieldControl
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              formControlName="discountReais"
+              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+            />
+          </app-field-box>
+        </app-form-field>
+      </ng-template>
+      <ng-template #surcharge>
+        <app-form-field
+          [label]="next() ? 'Acréscimos' : 'Acréscimos (R$)'"
+          controlId="maint-surcharge"
+          [hint]="next() ? '' : moneyHint"
+          [control]="form.controls.surchargeReais"
+          [messages]="moneyMessages"
+        >
+          <app-field-box [prefix]="next() ? 'R$' : ''">
+            <input
+              appFieldControl
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              formControlName="surchargeReais"
+              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+            />
+          </app-field-box>
+        </app-form-field>
+      </ng-template>
+      <ng-template #surchargeNote>
+        <app-form-field
+          [class]="next() ? '' : 'md:col-span-3'"
+          label="Descrição do acréscimo"
+          controlId="maint-surcharge-note"
+          [hint]="next() ? '' : 'Opcional.'"
+          [control]="form.controls.surchargeNote"
+        >
+          <input
+            appFieldControl
+            type="text"
+            maxlength="120"
+            formControlName="surchargeNote"
+            [placeholder]="next() ? 'Ex.: guincho' : 'Ex: Taxa de urgência'"
+            class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+          />
+        </app-form-field>
+      </ng-template>
+      <ng-template #total>
+        <!-- Total ao vivo: calculado a cada tecla, nunca digitado. Última linha do card,
+             sem caixa tingida. -->
+        <div class="flex items-end justify-between gap-3 pt-2 next:grid next:grid-cols-[minmax(0,1fr)_auto] next:items-center next:gap-y-1">
+          <div class="next:contents">
+            <p class="text-sm font-semibold text-fg-body next:text-base next:font-normal next:text-fg">Custo total</p>
+            <p class="text-xs text-fg-subtle next:text-sm next:col-span-2 next:row-start-2 next:text-pretty next:text-fg-muted">{{ next() ? 'Peças, mais mão de obra e acréscimos, menos o desconto.' : 'Peças + mão de obra − desconto + acréscimos' }}</p>
+          </div>
+          <p
+            class="shrink-0 text-2xl font-semibold text-primary-700 dark:text-primary-400 tabular-nums next:font-medium next:text-fg! next:whitespace-nowrap"
+            aria-live="polite"
+          >
+            {{ totalLabel() }}
+          </p>
+        </div>
+
+        @if (discountExceedsBase()) {
+          <p class="text-xs text-rose-600 dark:text-rose-300 next:mt-2 next:text-sm" role="alert">
+            O desconto não pode ser maior que peças + mão de obra + acréscimos.
+          </p>
+        }
+      </ng-template>
+      <ng-template #provider>
+        <app-form-field
+          label="Fornecedor"
+          controlId="maint-provider"
+          [control]="form.controls.provider"
+        >
+          <input
+            appFieldControl
+            type="text"
+            maxlength="120"
+            formControlName="provider"
+            [placeholder]="next() ? 'Ex.: Oficina Exemplo' : 'Ex: Oficina do Zé'"
+            class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+          />
+        </app-form-field>
+      </ng-template>
+      <ng-template #invoice>
+        <app-form-field
+          [label]="next() ? 'Número da nota fiscal' : 'Nota fiscal'"
+          controlId="maint-invoice"
+          [control]="form.controls.invoiceNumber"
+        >
+          <input
+            appFieldControl
+            type="text"
+            maxlength="60"
+            formControlName="invoiceNumber"
+            [placeholder]="next() ? 'Ex.: NF-0001' : 'Ex: NF-12345'"
+            class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+          />
+        </app-form-field>
+      </ng-template>
+      <ng-template #documents>
+        <app-pending-documents-block
+          class="-mt-4 lg:-mt-6 next:mt-0! next:[&>div]:pt-0"
+          [description]="next() ? 'JPG, PNG ou PDF, até 10 MB cada. Sobem depois que a manutenção for salva.' : 'Toque em um tipo para anexar os documentos da manutenção. São aceitos PDF, JPG ou PNG até 10MB cada. Os arquivos são enviados depois que a manutenção for salva.'"
+          [slots]="documentSlots()"
+          [disabled]="saving()"
+          sentNote="Gerencie pelo detalhe da manutenção."
+          (filePicked)="onDocFilePicked($event)"
+          (fileRejected)="onDocRejected($event)"
+          (fileRemoved)="removePendingDoc($event)"
+        />
+      </ng-template>
+      <ng-template #nextDate>
+        <app-form-date
+          label="Data prevista"
+          controlId="maint-next-date"
+          data-control="nextServiceDate"
+          [control]="form.controls.nextServiceDate"
+        />
+      </ng-template>
+      <ng-template #nextHodometer>
+        <app-form-field
+          [label]="next() ? 'Hodômetro previsto' : 'Hodômetro previsto (km)'"
+          controlId="maint-next-hodo"
+          [hint]="next() ? '' : nextHodometerHint"
+          [control]="form.controls.nextServiceHodometer"
+          [messages]="hodometerMessages"
+        >
+          <!-- Mesma gramatica do hodometro atual: km inteiro, ponto e milhar. -->
+          <app-field-box [suffix]="next() ? 'km' : ''">
+            <input
+              appFieldControl
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              formControlName="nextServiceHodometer"
+              [placeholder]="next() ? 'Ex.: 52.000' : ''"
+              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+            />
+          </app-field-box>
+        </app-form-field>
+      </ng-template>
+      <ng-template #notes>
+        <app-form-field
+          [label]="next() ? 'Só para você e sua equipe' : 'Observações'"
+          controlId="maint-notes"
+          [control]="form.controls.notes"
+        >
+          <textarea
+            appFieldControl
+            rows="3"
+            formControlName="notes"
+            [placeholder]="next() ? 'Ex.: garantia de 90 dias' : ''"
+            class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+          ></textarea>
+        </app-form-field>
+      </ng-template>
+
+      @if (next()) {
+        <app-maintenance-form-board [parts]="{ vehicle, status, date, hodometer, type, description, items: pieces, paidBy, labour, discount, surcharge, surchargeNote, total, provider, invoice, documents, nextDate, nextHodometer, notes }"
+          [form]="form" [cost]="breakdown()" [cards]="cardsDone()" [creating]="showProgress()" [plate]="plate()"
+          [savedId]="showDocuments() ? null : editingId()" [saveLabel]="isEdit() ? 'Salvar alterações' : 'Cadastrar manutenção'"
+          [saving]="saving()" (save)="submit()" (cancelled)="cancel()" />
+      } @else {
       <section class="rc-card" aria-labelledby="maint-card-vehicle" data-card="vehicle">
         <h2 class="rc-ch" id="maint-card-vehicle">Veículo e data</h2>
         <div class="rc-cb">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-            @if (isEdit()) {
-              <app-form-field
-                label="Veículo"
-                controlId="maint-vehicle"
-                [required]="true"
-                hint="Veículo não pode ser alterado."
-                [control]="form.controls.vehicleId"
-                [messages]="vehicleMessages"
-              >
-                <select
-                  appFieldControl
-                  formControlName="vehicleId"
-                  class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60"
-                >
-                  <option value="">Selecione…</option>
-                  @for (v of vehicles(); track v.id) {
-                    <option [value]="v.id">{{ v.plate | plate: false }} · {{ v.brand | vehicleLabel: v.model }}</option>
-                  }
-                </select>
-              </app-form-field>
-            } @else {
-              <app-search-select
-                label="Veículo"
-                [required]="true"
-                placeholder="Selecione o veículo"
-                searchPlaceholder="Buscar pela placa ou modelo"
-                [foundWords]="['veículo encontrado', 'veículos encontrados']"
-                emptyText="Nenhum veículo encontrado."
-                testId="maint-vehicle"
-                data-control="vehicleId"
-                [options]="vehicleOptions()"
-                [value]="vehicleIdValue()"
-                [error]="vehicleError()"
-                (valueChange)="onVehicleChange($event)"
-                (closed)="onVehicleClosed()"
-              />
-            }
-
-            <app-form-date
-              label="Data do serviço"
-              controlId="maint-date"
-              data-control="serviceDate"
-              [required]="true"
-              [control]="form.controls.serviceDate"
-              [messages]="serviceDateMessages"
-            />
-
-            <app-form-field
-              label="Status"
-              controlId="maint-status"
-              [required]="true"
-              [control]="form.controls.status"
-              [messages]="statusMessages"
-            >
-              <select
-                appFieldControl
-                formControlName="status"
-                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-              >
-                @for (opt of statusOptions; track opt.value) {
-                  <option [value]="opt.value">{{ opt.label }}</option>
-                }
-              </select>
-            </app-form-field>
-
-            <app-form-field
-              label="Hodômetro (km)"
-              controlId="maint-hodo"
-              [required]="hodometerRequired()"
-              [hint]="hodometerHint()"
-              [control]="form.controls.hodometerReading"
-              [messages]="hodometerMessages"
-            >
-              <!--
-                type="text" e nao type="number": o detalhe imprime "150.000 km" e
-                redigitar isso num input numerico entregava 150 — mil vezes menos, sem
-                recusa e sem mensagem. E digitar "150,000" fazia o sanitizador do
-                navegador ZERAR o campo na frente do usuario. inputmode="numeric"
-                (nao "decimal") porque km e inteiro: nao ha virgula a digitar.
-              -->
-              <input
-                appFieldControl
-                type="text"
-                inputmode="numeric"
-                autocomplete="off"
-                formControlName="hodometerReading"
-                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-              />
-            </app-form-field>
+            <ng-container [ngTemplateOutlet]="vehicle" />
+            <ng-container [ngTemplateOutlet]="date" />
+            <ng-container [ngTemplateOutlet]="status" />
+            <ng-container [ngTemplateOutlet]="hodometer" />
           </div>
         </div>
       </section>
 
-      <!-- ====== O que foi feito ====== -->
       <section class="rc-card" aria-labelledby="maint-card-work" data-card="work">
         <h2 class="rc-ch" id="maint-card-work">O que foi feito</h2>
         <div class="rc-cb">
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-            <app-form-field
-              label="Tipo"
-              controlId="maint-type"
-              [required]="true"
-              [control]="form.controls.type"
-              [messages]="typeMessages"
-            >
-              <select
-                appFieldControl
-                formControlName="type"
-                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-              >
-                @for (opt of typeOptions; track opt.value) {
-                  <option [value]="opt.value">{{ opt.label }}</option>
-                }
-              </select>
-            </app-form-field>
-
-            <app-form-field
-              class="md:col-span-2"
-              label="Descrição"
-              controlId="maint-desc"
-              [required]="true"
-              [control]="form.controls.description"
-              [messages]="descriptionMessages"
-            >
-              <input
-                appFieldControl
-                type="text"
-                maxlength="300"
-                formControlName="description"
-                placeholder="Ex: Troca de óleo e filtros"
-                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-              />
-            </app-form-field>
+            <ng-container [ngTemplateOutlet]="type" />
+            <ng-container [ngTemplateOutlet]="description" />
           </div>
-
-          <!--
-            Peças. O FormArray abre VAZIO de propósito: peça é opcional, e uma linha em
-            branco obrigatória diria o contrário ao usuário logo na abertura da tela.
-          -->
-          <div formArrayName="items" class="space-y-3">
-            <div class="flex items-baseline justify-between gap-3">
-              <h3 class="text-sm font-semibold text-fg-body">Peças</h3>
-              <p class="text-xs text-fg-subtle tabular-nums">Subtotal {{ itemsTotalLabel() }}</p>
-            </div>
-
-            <!-- Cabeçalho de tabela: só a partir de lg, onde os rótulos dos campos somem. -->
-            @if (hasItems()) {
-              <div
-                aria-hidden="true"
-                class="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_7rem_10rem_9rem_3.5rem] lg:gap-3 px-1 text-xs uppercase tracking-wide text-fg-faint"
-              >
-                <span>Peça</span>
-                <span>Qtd.</span>
-                <span>Valor unitário (R$)</span>
-                <span class="text-right">Total</span>
-                <span></span>
-              </div>
-            }
-
-            @for (item of items.controls; track item; let i = $index) {
-              <!--
-                Cartão empilhado no celular; a MESMA marcação vira linha de tabela em lg,
-                onde `[&_label]:sr-only` esconde os rótulos sem tirá-los do DOM — o
-                cabeçalho acima passa a ser o rótulo visual, e o leitor de tela continua
-                com o `<label for>` real associado a cada input.
-              -->
-              <div
-                [formGroupName]="i"
-                class="rounded-xl border border-edge p-4 space-y-3 lg:rounded-none lg:border-0 lg:border-b lg:border-edge-soft lg:p-0 lg:pb-3 lg:space-y-0 lg:grid lg:grid-cols-[minmax(0,1fr)_7rem_10rem_9rem_3.5rem] lg:gap-3 lg:items-start lg:[&_label]:sr-only"
-              >
-                <app-form-field
-                  label="Peça"
-                  [required]="true"
-                  [control]="item.controls.name"
-                  [messages]="itemNameMessages"
-                >
-                  <input
-                    appFieldControl
-                    type="text"
-                    maxlength="120"
-                    formControlName="name"
-                    placeholder="Ex: Filtro de óleo"
-                    class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-                  />
-                </app-form-field>
-
-                <app-form-field
-                  label="Qtd."
-                  [required]="true"
-                  [hint]="quantityHint"
-                  [control]="item.controls.quantity"
-                  [messages]="quantityMessages"
-                >
-                  <!--
-                    type="text" e não type="number": a quantidade é NUMERIC(10,3) e o
-                    usuário digita com VÍRGULA, que o input numérico recusa no teclado
-                    pt-BR e entrega como NaN, apagando o valor em silêncio.
-                  -->
-                  <input
-                    appFieldControl
-                    type="text"
-                    inputmode="decimal"
-                    autocomplete="off"
-                    formControlName="quantity"
-                    placeholder="1"
-                    class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-                  />
-                </app-form-field>
-
-                <app-form-field
-                  label="Valor unitário (R$)"
-                  [required]="true"
-                  [hint]="moneyHint"
-                  [control]="item.controls.unitPriceReais"
-                  [messages]="unitPriceMessages"
-                >
-                  <!--
-                    type="text" e nao type="number": o input numerico entrega o valor
-                    por parseFloat, entao "1.500" virava 1.5 e gravava R$ 1,50 no lugar
-                    de R$ 1.500,00 — sem recusa e sem mensagem. inputmode="decimal"
-                    mantem o teclado numerico no celular, que e onde esta tela e usada.
-                  -->
-                  <input
-                    appFieldControl
-                    type="text"
-                    inputmode="decimal"
-                    autocomplete="off"
-                    formControlName="unitPriceReais"
-                    class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-                  />
-                </app-form-field>
-
-                <div class="flex items-center justify-between gap-2 lg:block lg:pt-3">
-                  <span class="text-xs uppercase tracking-wide text-fg-faint lg:hidden">
-                    Total da peça
-                  </span>
-                  <span
-                    class="text-sm font-semibold text-fg tabular-nums lg:block lg:text-right"
-                  >
-                    {{ lineTotalLabels()[i] }}
-                  </span>
-                </div>
-
-                <div class="flex lg:justify-end lg:pt-2">
-                  <button
-                    type="button"
-                    (click)="removeItem(i)"
-                    [attr.aria-label]="'Remover peça ' + (i + 1)"
-                    class="w-full lg:w-auto inline-flex items-center justify-center gap-2 min-h-[44px] min-w-[44px] px-3 rounded-xl text-sm font-medium text-fg-muted border border-edge hover:text-rose-600 dark:hover:text-rose-300 hover:border-rose-200 dark:hover:border-rose-500/30 hover:bg-rose-50 dark:hover:bg-rose-500/10 focus:outline-none focus:ring-2 focus:ring-rose-400 lg:border-0"
-                  >
-                    <span aria-hidden="true">✕</span>
-                    <span class="lg:sr-only">Remover</span>
-                  </button>
-                </div>
-              </div>
-            } @empty {
-              <p
-                class="rounded-xl border border-dashed border-edge-strong p-4 text-center text-sm text-fg-subtle"
-              >
-                Nenhuma peça lançada. Manutenção só de mão de obra pode ser salva assim mesmo.
-              </p>
-            }
-
-            @if (items.length < itemsMax) {
-              <button
-                type="button"
-                (click)="addItem()"
-                class="w-full min-h-[44px] py-3 rounded-xl border border-dashed border-edge-strong text-sm font-medium text-fg-muted hover:border-primary-400 hover:text-primary-700 dark:hover:text-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-600"
-              >
-                + Adicionar peça
-              </button>
-            }
-          </div>
+          <ng-container [ngTemplateOutlet]="pieces" />
         </div>
       </section>
 
-      <!-- ====== Quem pagou? ======
-           Card só dele, antes de Valores. Seletor laranja da Frequência do Novo aluguel;
-           meia largura no computador. As opções, as frases e o valor gravado são os de sempre. -->
       <section class="rc-card" aria-labelledby="maint-card-paid-by" data-card="paid-by">
         <h2 class="rc-ch" id="maint-card-paid-by">Quem pagou?</h2>
         <div class="rc-cb">
           <!-- Duas colunas no computador, o seletor só na primeira: meia largura menos meio gap. -->
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-6">
-            <app-paid-by-field
-              tone="brand"
-              labelledby="maint-card-paid-by"
-              [control]="form.controls.paidBy"
-            />
+            <ng-container [ngTemplateOutlet]="paidBy" />
           </div>
         </div>
       </section>
 
-      <!-- ====== Valores ====== -->
       <section class="rc-card" aria-labelledby="maint-card-values" data-card="values">
         <h2 class="rc-ch" id="maint-card-values">Valores</h2>
         <div class="rc-cb">
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-            <app-form-field
-              label="Mão de obra (R$)"
-              controlId="maint-labour"
-              [hint]="moneyHint"
-              [control]="form.controls.labourReais"
-              [messages]="moneyMessages"
-            >
-              <input
-                appFieldControl
-                type="text"
-                inputmode="decimal"
-                autocomplete="off"
-                formControlName="labourReais"
-                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-              />
-            </app-form-field>
-
-            <app-form-field
-              label="Desconto (R$)"
-              controlId="maint-discount"
-              [hint]="moneyHint"
-              [control]="form.controls.discountReais"
-              [messages]="moneyMessages"
-            >
-              <input
-                appFieldControl
-                type="text"
-                inputmode="decimal"
-                autocomplete="off"
-                formControlName="discountReais"
-                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-              />
-            </app-form-field>
-
-            <app-form-field
-              label="Acréscimos (R$)"
-              controlId="maint-surcharge"
-              [hint]="moneyHint"
-              [control]="form.controls.surchargeReais"
-              [messages]="moneyMessages"
-            >
-              <input
-                appFieldControl
-                type="text"
-                inputmode="decimal"
-                autocomplete="off"
-                formControlName="surchargeReais"
-                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-              />
-            </app-form-field>
-
-            <app-form-field
-              class="md:col-span-3"
-              label="Descrição do acréscimo"
-              controlId="maint-surcharge-note"
-              hint="Opcional."
-              [control]="form.controls.surchargeNote"
-            >
-              <input
-                appFieldControl
-                type="text"
-                maxlength="120"
-                formControlName="surchargeNote"
-                placeholder="Ex: Taxa de urgência"
-                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-              />
-            </app-form-field>
+            <ng-container [ngTemplateOutlet]="labour" />
+            <ng-container [ngTemplateOutlet]="discount" />
+            <ng-container [ngTemplateOutlet]="surcharge" />
+            <ng-container [ngTemplateOutlet]="surchargeNote" />
           </div>
-
-          <!-- Total ao vivo: calculado a cada tecla, nunca digitado. Última linha do card,
-               sem caixa tingida. -->
-          <div class="flex items-end justify-between gap-3 pt-2">
-            <div>
-              <p class="text-sm font-semibold text-fg-body">Custo total</p>
-              <p class="text-xs text-fg-subtle">Peças + mão de obra − desconto + acréscimos</p>
-            </div>
-            <p
-              class="shrink-0 text-2xl font-semibold text-primary-700 dark:text-primary-400 tabular-nums"
-              aria-live="polite"
-            >
-              {{ totalLabel() }}
-            </p>
-          </div>
-
-          @if (discountExceedsBase()) {
-            <p class="text-xs text-rose-600 dark:text-rose-300" role="alert">
-              O desconto não pode ser maior que peças + mão de obra + acréscimos.
-            </p>
-          }
+          <ng-container [ngTemplateOutlet]="total" />
         </div>
       </section>
 
-      <!-- ====== Fornecedor e comprovantes ====== -->
       <section class="rc-card" aria-labelledby="maint-card-provider" data-card="provider">
         <h2 class="rc-ch" id="maint-card-provider">Fornecedor e comprovantes</h2>
         <div class="rc-cb">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-            <app-form-field
-              label="Fornecedor"
-              controlId="maint-provider"
-              [control]="form.controls.provider"
-            >
-              <input
-                appFieldControl
-                type="text"
-                maxlength="120"
-                formControlName="provider"
-                placeholder="Ex: Oficina do Zé"
-                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-              />
-            </app-form-field>
-
-            <app-form-field
-              label="Nota fiscal"
-              controlId="maint-invoice"
-              [control]="form.controls.invoiceNumber"
-            >
-              <input
-                appFieldControl
-                type="text"
-                maxlength="60"
-                formControlName="invoiceNumber"
-                placeholder="Ex: NF-12345"
-                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-              />
-            </app-form-field>
+            <ng-container [ngTemplateOutlet]="provider" />
+            <ng-container [ngTemplateOutlet]="invoice" />
           </div>
         </div>
-
-        <!--
-          Anexos no CADASTRO (FEAT-0055). Só aparece quando a tela NÃO foi aberta
-          como edição: na edição quem anexa é o card do detalhe. A condição é
-          `showDocuments()` e não `!isEdit()` de propósito — `isEdit()` vira true
-          assim que a manutenção é criada, e o bloco sumiria justamente quando o
-          usuário precisa reenviar um anexo que falhou.
-        -->
+        <!-- Não `!isEdit()`: ele vira true assim que a manutenção é criada, e o bloco sumiria
+             justamente quando falta reenviar um anexo que falhou (FEAT-0055). -->
         @if (showDocuments()) {
-          <!-- Miolo compartilhado (FIX-0233): UMA nota fiscal por manutenção —
-               escolher de novo substitui; mais notas = manutenções por evento.
-               A frase do "enviados depois" fica: o pending mode mostra a fila,
-               mas não diz sozinho QUANDO ela sobe. -->
-          <app-pending-documents-block
-            class="-mt-4 lg:-mt-6 next:max-lg:[&>div]:p-4"
-            description="Toque em um tipo para anexar os documentos da manutenção. São aceitos PDF, JPG ou PNG até 10MB cada. Os arquivos são enviados depois que a manutenção for salva."
-            [slots]="documentSlots()"
-            [disabled]="saving()"
-            sentNote="Gerencie pelo detalhe da manutenção."
-            (filePicked)="onDocFilePicked($event)"
-            (fileRejected)="onDocRejected($event)"
-            (fileRemoved)="removePendingDoc($event)"
-          />
+          <ng-container [ngTemplateOutlet]="documents" />
         }
       </section>
 
-      <!-- ====== Próxima manutenção (opcional) ====== -->
       <section class="rc-card" aria-labelledby="maint-card-next" data-card="next">
         <h2 class="rc-ch" id="maint-card-next">Próxima manutenção (opcional)</h2>
         <div class="rc-cb">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-            <app-form-date
-              label="Data prevista"
-              controlId="maint-next-date"
-              data-control="nextServiceDate"
-              [control]="form.controls.nextServiceDate"
-            />
-
-            <app-form-field
-              label="Hodômetro previsto (km)"
-              controlId="maint-next-hodo"
-              [hint]="nextHodometerHint"
-              [control]="form.controls.nextServiceHodometer"
-              [messages]="hodometerMessages"
-            >
-              <!-- Mesma gramatica do hodometro atual: km inteiro, ponto e milhar. -->
-              <input
-                appFieldControl
-                type="text"
-                inputmode="numeric"
-                autocomplete="off"
-                formControlName="nextServiceHodometer"
-                class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-              />
-            </app-form-field>
+            <ng-container [ngTemplateOutlet]="nextDate" />
+            <ng-container [ngTemplateOutlet]="nextHodometer" />
           </div>
         </div>
       </section>
 
-      <!-- ====== Observações ====== -->
       <section class="rc-card" aria-labelledby="maint-card-notes" data-card="notes">
         <h2 class="rc-ch" id="maint-card-notes">Observações</h2>
         <div class="rc-cb">
-          <app-form-field
-            label="Observações"
-            controlId="maint-notes"
-            [control]="form.controls.notes"
-          >
-            <textarea
-              appFieldControl
-              rows="3"
-              formControlName="notes"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-            ></textarea>
-          </app-form-field>
+          <ng-container [ngTemplateOutlet]="notes" />
         </div>
       </section>
 
@@ -551,6 +470,7 @@
           {{ saving() ? 'Salvando…' : isEdit() ? 'Salvar alterações' : 'Cadastrar manutenção' }}
         </button>
       </div>
+      }
     </form>
   }
 </app-default-page-layout>

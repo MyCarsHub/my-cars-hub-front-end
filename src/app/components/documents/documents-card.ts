@@ -106,6 +106,8 @@ export class DocumentsCard implements OnInit, OnDestroy {
   readonly title = input('Documentos');
   /** Teto POR TIPO. 1 = regra canônica; N continua possível (incidentes). */
   readonly maxPerKind = input(1);
+  /** Com um só essencial, o contador repete o que o próprio espaço já diz. */
+  readonly showProgress = input(true);
   /**
    * `card` é o cartão com slots. `rows` é a mesma regra em linhas agrupadas, para quem
    * mora numa coluna de grupos: sem descrição nem contador, que ali seriam ruído.

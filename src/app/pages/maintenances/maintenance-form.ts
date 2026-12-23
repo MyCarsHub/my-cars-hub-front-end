@@ -13,23 +13,23 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { EMPTY, Observable, catchError, concatMap, from, map, of, switchMap, tap, toArray } from 'rxjs';
-import {
-  AbstractControl,
-  FormBuilder,
-  FormControl,
-  FormGroup,
-  ReactiveFormsModule,
-  ValidationErrors,
-  ValidatorFn,
-  Validators,
-} from '@angular/forms';
+import { NgTemplateOutlet } from '@angular/common';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { BackLink } from '../../components/core/back-link/back-link';
+import { FormLoading } from '../../components/core/form-board/form-loading';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { StepProgress } from '../../components/core/step-progress/step-progress';
 import { createProgress, progressDone } from '../../components/core/step-progress/progress';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
+import { FieldBox } from '../../components/form-field/field-box';
 import { FormDate } from '../../components/form-field/form-date';
+import { FilterChipGroup } from '../../components/filter-chip-group/filter-chip-group';
+import { LockedVehicle } from '../../components/vehicles/locked-vehicle/locked-vehicle';
+import { UiNext } from '../../services/ui-next.service';
+import { ownedErrors } from '../../services/http-errors.context';
+import { MAINTENANCE_STATUS_META } from '../../utils/status-maps';
 import { ApiErrorService } from '../../services/api-error.service';
 import { clearServerErrors } from '../../services/api-error';
 import { NotificationService } from '../../services/notification.service';
@@ -55,21 +55,31 @@ import {
 } from '../../components/documents/pending-documents-block';
 import { formatBRL } from '../../types/dashboard.types';
 import { VehicleListItem } from '../../types/vehicle.types';
+import { MaintenanceFormBoard } from './form/maintenance-form-board';
+import {
+  DESCRIPTION_MESSAGES,
+  HODOMETER_MESSAGES,
+  type ItemGroup,
+  MONEY_HINT,
+  MONEY_MESSAGES,
+  SERVICE_DATE_MESSAGES,
+  STATUS_MESSAGES,
+  TYPE_MESSAGES,
+  VEHICLE_MESSAGES,
+  hodometerValidator,
+  moneyValidator,
+  quantityValidator,
+} from './form/maintenance-form-model';
+import { MaintenanceItemsField } from './form/maintenance-items-field';
 import {
   ITEMS_MAX,
-  QUANTITY_MAX,
   UNIT_PRICE_MAX_CENTS,
   computeCostBreakdown,
   formatQuantity,
   parseQuantityMilli,
   quantityMilliToNumber,
 } from './maintenance-cost';
-import {
-  MONEY_DECIMALS,
-  formatPtBrMoney,
-  parsePtBrMoneyCents,
-  parsePtBrNumber,
-} from '../../utils/ptbr-number';
+import { formatPtBrMoney, parsePtBrMoneyCents, parsePtBrNumber } from '../../utils/ptbr-number';
 import { HODOMETER_DECIMALS, hodometerText } from './maintenance-hodometer';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PlatePipe } from '../../pipes/plate.pipe';
@@ -77,125 +87,12 @@ import { SearchSelect, SearchSelectOption } from '../../components/search-select
 import { formatPlate, formatVehicleLabel } from '../../utils/display-format';
 import { resolveValidationMessage } from '../../services/validation-messages';
 
-/** Uma linha de peça do `FormArray`. */
-type ItemGroup = FormGroup<{
-  name: FormControl<string>;
-  quantity: FormControl<string>;
-  unitPriceReais: FormControl<string>;
-}>;
-
 /**
  * Índices dos cards da barra de etapas (Veículo e data, O que foi feito, Valores) que já abrem
  * prontos: Valores abre com 0,00 nos três campos, então só conta quando os de cima estão prontos
  * e a tela abre em 0%, como no canvas.
  */
 const PROGRESS_PREFILLED: ReadonlySet<number> = new Set([2]);
-
-/**
- * Todo campo numérico desta tela é `type="text"` + `inputmode`, nunca `type="number"`.
- *
- * `<input type="number">` foi o veículo do defeito que este arquivo conserta. Ele
- * recusa a vírgula no teclado pt-BR (visível, chato) e — pior — passa o resto por
- * `parseFloat`, de modo que `1.500` chegava ao formulário como `1.5`: R$ 1,50 gravado
- * no lugar de R$ 1.500,00, sem recusa e sem mensagem. Um campo que reinterpreta em
- * silêncio o que a pessoa digitou não pode segurar dinheiro.
- *
- * Com texto, o controle guarda exatamente o que foi digitado e estes validadores são
- * os únicos que decidem o que aquilo significa — na gramática de `utils/ptbr-number`,
- * a mesma que a tela imprime. `inputmode` mantém o teclado numérico no celular, que é
- * onde este formulário mais é usado: `decimal` onde há vírgula, `numeric` no hodômetro,
- * que só tem dígitos.
- *
- * O hodômetro entrou nesta regra depois dos cinco campos de custo, e pelo mesmo motivo:
- * a tela de detalhe imprime `150.000 km`, e redigitar essa string num `type="number"`
- * entregava `hodometerReading: 150` — mil vezes menos, sem recusa e sem mensagem.
- */
-/**
- * FIX-0538 — AUSENTE e TIPO ERRADO nao sao a mesma coisa, e confundi-los custa caro.
- *
- * Os tres validadores abaixo comecavam com `String(raw).trim() === ''`. Essa coercao
- * apagava a diferenca entre "nao preencheu" e "veio outra coisa que nao texto", e o
- * resultado medido em b4a35d6 era pior do que um diagnostico ruim: `String(45)` e
- * `'45'`, que a gramatica pt-BR aceita, entao um NUMERO passava batido e virava
- * R$ 45,00 — exatamente a coercao silenciosa que o campo de texto existe para impedir.
- * Com 1500 o estrago e maior: vira R$ 1.500,00.
- *
- * O contrato nao muda: estes campos guardam TEXTO pt-BR. Numero nao e aceito — agora
- * e RECUSADO com o codigo de formato, em vez de aceito por acidente. E o que de fato
- * nao foi preenchido continua caindo em `required`.
- */
-type RawKind = 'absent' | 'not-text' | 'text';
-
-function classifyRaw(value: unknown): RawKind {
-  if (value === null || value === undefined) return 'absent';
-  if (typeof value !== 'string') return 'not-text';
-  return value.trim() === '' ? 'absent' : 'text';
-}
-
-function quantityValidator(control: AbstractControl): ValidationErrors | null {
-  const raw = control.value as unknown;
-  const kind = classifyRaw(raw);
-  if (kind === 'absent') return { required: true };
-  if (kind === 'not-text') return { quantityFormat: true };
-
-  // Formato inválido e casa decimal a mais compartilham a chave `quantityFormat` de
-  // propósito: uma mensagem só cobre as duas causas ("vírgula para decimais, até 3
-  // casas, ponto só para milhar") e o contrato de erro do campo continua o mesmo.
-  const milli = parseQuantityMilli(raw as string);
-  if (milli === null) return { quantityFormat: true };
-  if (milli <= 0) return { quantityMin: true };
-  if (milli > QUANTITY_MAX * 1000) return { quantityMax: { max: QUANTITY_MAX } };
-  return null;
-}
-
-/**
- * Validador de dinheiro — a MESMA gramática da quantidade, só que com precisão 2.
- *
- * Nada é arredondado: `1500,555` num campo de centavos é recusado com mensagem, não
- * convertido para `1500,56`. O `type="number"` antigo arredondava (via `Math.round`
- * dentro de `toCents`) e essa era mais uma coerção silenciosa.
- */
-function moneyValidator(maxCents?: number): ValidatorFn {
-  return (control: AbstractControl): ValidationErrors | null => {
-    const raw = control.value as unknown;
-    const kind = classifyRaw(raw);
-    if (kind === 'absent') return { required: true };
-    if (kind === 'not-text') return { moneyFormat: true };
-
-    const { scaled, error } = parsePtBrMoneyCents(raw as string);
-    if (error === 'decimals') return { moneyDecimals: { max: MONEY_DECIMALS } };
-    if (error !== null || scaled === null) return { moneyFormat: true };
-    if (maxCents !== undefined && scaled > maxCents) return { max: { max: maxCents / 100 } };
-    return null;
-  };
-}
-
-/**
- * Validador do hodômetro — a MESMA gramática do dinheiro e da quantidade, na precisão
- * INTEIRA. `150.000` é cento e cinquenta mil km, que é exatamente o que a tela de
- * detalhe imprime.
- *
- * `Validators.min(0)` saiu junto com o `type="number"`: a gramática não tem sinal, então
- * `-1` já é recusado como formato e o `min` não tinha mais o que fazer. Vazio continua
- * válido quando o campo é opcional — hodômetro em branco significa "ainda não sei", e é
- * um estado legítimo de uma manutenção agendada.
- */
-function hodometerValidator(required: boolean): ValidatorFn {
-  return (control: AbstractControl): ValidationErrors | null => {
-    const raw = control.value as unknown;
-    const kind = classifyRaw(raw);
-    if (kind === 'absent') return required ? { required: true } : null;
-    // Opcional vale para AUSENTE, nao para lixo: um nao-texto e invalido nos dois casos.
-    if (kind === 'not-text') return { hodometerFormat: true };
-
-    const { scaled, error } = parsePtBrNumber(raw as string, HODOMETER_DECIMALS);
-    // Casa decimal aqui é quase sempre o separador trocado (`150,000`). Recusa com
-    // mensagem — nunca lido como 150, nunca como 150000 por adivinhação.
-    if (error === 'decimals') return { hodometerDecimals: true };
-    if (error !== null || scaled === null) return { hodometerFormat: true };
-    return null;
-  };
-}
 
 @Component({
   selector: 'app-maintenance-form',
@@ -212,6 +109,7 @@ function hodometerValidator(required: boolean): ValidatorFn {
     PendingDocumentsBlock,
     PaidByField,
     SearchSelect,
+    BackLink, FieldBox, FilterChipGroup, FormLoading, MaintenanceFormBoard, LockedVehicle, MaintenanceItemsField, NgTemplateOutlet,
   ],
   templateUrl: './maintenance-form.html',
   // Cartões das telas de criação (`rc-page`, `rc-card`, `rc-ch`, `rc-cb`), como no Novo motorista.
@@ -226,11 +124,15 @@ export class MaintenanceForm implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly next = inject(UiNext).on;
 
   protected readonly typeOptions = MAINTENANCE_TYPE_OPTIONS.filter((o) => o.value !== '');
   protected readonly statusOptions = MAINTENANCE_STATUS_OPTIONS.filter((o) => o.value !== '');
 
-  protected readonly itemsMax = ITEMS_MAX;
+  protected readonly statusChips = (['SCHEDULED', 'IN_PROGRESS', 'DONE', 'CANCELED'] as const).map((value) => ({
+    value,
+    label: MAINTENANCE_STATUS_META[value].label,
+  }));
 
   protected readonly editingId = signal<string | null>(null);
   protected readonly isEdit = computed(() => this.editingId() !== null);
@@ -277,7 +179,7 @@ export class MaintenanceForm implements OnInit {
     ).map((def) => ({
       kind: def.kind,
       label: MAINTENANCE_DOCUMENT_KIND_META[def.kind],
-      hint: def.hint,
+      hint: this.next() ? (def.kind === 'NOTA_FISCAL' ? 'Uma por manutenção.' : '') : def.hint,
       files: this.pendingDocs()
         .filter((d) => d.kind === def.kind)
         .map((d) => ({
@@ -285,6 +187,7 @@ export class MaintenanceForm implements OnInit {
           name: d.file.name,
           sizeText: formatDocumentSize(d.file.size),
           sent: false,
+          blob: d.file,
         })),
       sent: false,
     })),
@@ -359,8 +262,6 @@ export class MaintenanceForm implements OnInit {
    */
   protected readonly discountExceedsBase = computed(() => this.breakdown().totalCents < 0);
 
-  protected readonly hasItems = computed(() => this.breakdown().lineTotals.length > 0);
-
   /** Muda a cada evento do form (valor, status, validade): faz o `progress` reler os campos. */
   private readonly formEvents = toSignal(this.form.events, { initialValue: null });
 
@@ -369,7 +270,7 @@ export class MaintenanceForm implements OnInit {
    * inválido; o veículo desabilitado na edição não conta como pendente. Valores também exige
    * o desconto dentro do total, a mesma trava do envio.
    */
-  protected readonly progress = computed(() => {
+  protected readonly cardsDone = computed(() => {
     this.formEvents();
     const c = this.form.controls;
     const vehicleAndDate = [c.vehicleId, c.serviceDate, c.status, c.hodometerReading].every(
@@ -380,8 +281,9 @@ export class MaintenanceForm implements OnInit {
       [c.labourReais, c.discountReais, c.surchargeReais, c.surchargeNote].every(
         (ctrl) => !ctrl.invalid,
       ) && this.readBreakdown().totalCents >= 0;
-    return createProgress(progressDone([vehicleAndDate, work, values], PROGRESS_PREFILLED));
+    return progressDone([vehicleAndDate, work, values], PROGRESS_PREFILLED);
   });
+  protected readonly progress = computed(() => createProgress(this.cardsDone()));
 
   /**
    * Veículo na criação: a mesma lista com busca do Novo aluguel (placa + modelo), em vez do
@@ -400,6 +302,10 @@ export class MaintenanceForm implements OnInit {
     this.formEvents();
     return this.form.controls.vehicleId.value;
   });
+
+  /** O carro escolhido, para o Resumo e para a linha travada da edição. */
+  protected readonly car = computed(() => this.vehicles().find((v) => v.id === this.vehicleIdValue()) ?? null);
+  protected readonly plate = computed(() => formatPlate(this.car()?.plate, { empty: '' }));
 
   /** Mesma regra do `app-form-field`: o erro só aparece depois de tocado ou alterado. */
   protected readonly vehicleError = computed<string | null>(() => {
@@ -434,72 +340,29 @@ export class MaintenanceForm implements OnInit {
    * Um campo que mostra `150.000 km` e não diz que aceita `150.000` de volta é o
    * começo do defeito que este arquivo conserta.
    */
-  protected readonly hodometerHint = computed(() =>
-    this.hodometerRequired()
+  protected readonly hodometerHint = computed(() => {
+    if (this.next()) {
+      return this.hodometerRequired() ? 'No momento do serviço.' : 'Só é pedido quando o serviço terminar.';
+    }
+    return this.hodometerRequired()
       ? 'Leitura no momento do serviço, em km inteiros. Ex: 150.000'
-      : 'Só é exigido quando o status for “Concluída”. Deixe em branco se ainda não sabe. Ex: 150.000',
-  );
+      : 'Só é exigido quando o status for “Concluída”. Deixe em branco se ainda não sabe. Ex: 150.000';
+  });
 
   /** Dica do hodômetro previsto — a mesma gramática, o mesmo exemplo. */
   protected readonly nextHodometerHint = 'Km inteiros. Ex: 150.000';
 
-  /** Copy overrides per validator key for the `app-form-field` message resolver. */
-  protected readonly vehicleMessages: Readonly<Record<string, string>> = {
-    required: 'Selecione um veículo.',
-  };
-  protected readonly typeMessages: Readonly<Record<string, string>> = {
-    required: 'Selecione o tipo de manutenção.',
-  };
-  protected readonly descriptionMessages: Readonly<Record<string, string>> = {
-    required: 'Descreva o serviço.',
-  };
-  protected readonly serviceDateMessages: Readonly<Record<string, string>> = {
-    required: 'Informe a data do serviço.',
-  };
-  protected readonly statusMessages: Readonly<Record<string, string>> = {
-    required: 'Selecione o status da manutenção.',
-  };
-  protected readonly hodometerMessages: Readonly<Record<string, string>> = {
-    required: 'Informe o hodômetro atual para registrar uma manutenção já realizada.',
-    hodometerFormat: 'Use km inteiros. O ponto separa milhar. Ex: 150.000',
-    hodometerDecimals: 'O hodômetro é em km inteiros, sem casas decimais. Ex: 150.000',
-  };
-  protected readonly itemNameMessages: Readonly<Record<string, string>> = {
-    required: 'Informe o nome da peça.',
-    maxlength: 'Máximo de 120 caracteres.',
-  };
-  /**
-   * Toda recusa diz o que fazer, e diz com um exemplo escrito na gramática do próprio
-   * campo. Se o texto não vira número, ele vira mensagem — nunca vira outro número.
-   */
-  protected readonly quantityMessages: Readonly<Record<string, string>> = {
-    required: 'Informe a quantidade.',
-    quantityFormat:
-      'Use vírgula para os decimais, até 3 casas. O ponto separa milhar. Ex: 3,5 ou 1.500',
-    quantityMin: 'A quantidade deve ser maior que zero.',
-    quantityMax: `Máximo de ${QUANTITY_MAX} por peça.`,
-  };
-  private readonly moneyFormatMessage =
-    'Use vírgula para os centavos e ponto só para o milhar. Ex: 1.500,50';
-  private readonly moneyDecimalsMessage =
-    'Use no máximo 2 casas decimais, os centavos. Ex: 1.500,50';
-  protected readonly unitPriceMessages: Readonly<Record<string, string>> = {
-    required: 'Informe o valor unitário. Ex: 1.500,50',
-    moneyFormat: this.moneyFormatMessage,
-    moneyDecimals: this.moneyDecimalsMessage,
-    max: 'Valor unitário acima do limite aceito.',
-  };
-  protected readonly moneyMessages: Readonly<Record<string, string>> = {
-    required: 'Informe um valor. Use 0,00 se não houver. Ex: 1.500,50',
-    moneyFormat: this.moneyFormatMessage,
-    moneyDecimals: this.moneyDecimalsMessage,
-  };
-  /** Dica persistente dos campos numéricos — ensina a MESMA gramática que eles aceitam. */
-  protected readonly moneyHint = 'Ex: 1.500,50';
-  protected readonly quantityHint = 'Ex: 3,5';
+  protected readonly moneyHint = MONEY_HINT;
+  protected readonly vehicleMessages = VEHICLE_MESSAGES;
+  protected readonly typeMessages = TYPE_MESSAGES;
+  protected readonly descriptionMessages = DESCRIPTION_MESSAGES;
+  protected readonly serviceDateMessages = SERVICE_DATE_MESSAGES;
+  protected readonly statusMessages = STATUS_MESSAGES;
+  protected readonly hodometerMessages = HODOMETER_MESSAGES;
+  protected readonly moneyMessages = MONEY_MESSAGES;
 
-  /** Leitura vinda do backend na edição — usada para não apagar valor sem intenção. */
-  private readonly loadedHodometer = signal<number | null>(null);
+  /** A manutenção como o servidor a devolveu, na edição. */
+  protected readonly stored = signal<Maintenance | null>(null);
 
   ngOnInit(): void {
     this.form.controls.status.valueChanges
@@ -507,7 +370,10 @@ export class MaintenanceForm implements OnInit {
       .subscribe((status) => this.onStatusChange(status));
     this.applyHodometerValidators(this.form.controls.status.value);
 
-    this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).subscribe({
+    // A foto só entra na edição do visual novo, que mostra o carro travado.
+    const query = { size: 500, sort: 'plate_asc' as const };
+    const photo = this.next() && this.route.snapshot.paramMap.get('id') !== null;
+    this.vehiclesService.list(photo ? { ...query, includePhoto: true } : query).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => this.vehicles.set(res.content ?? []),
       error: () => this.vehicles.set([]),
     });
@@ -583,7 +449,7 @@ export class MaintenanceForm implements OnInit {
   protected load(id = this.editingId() ?? ''): void {
     this.loading.set(true);
     this.loadError.set(null);
-    this.maintenancesService.getOne(id).subscribe({
+    this.maintenancesService.getOne(id, this.next() ? ownedErrors() : undefined).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (m) => {
         this.items.clear();
         for (const item of m.items ?? []) {
@@ -616,7 +482,7 @@ export class MaintenanceForm implements OnInit {
           notes: m.notes ?? '',
           paidBy: paidByOrDefault(m.paidBy),
         });
-        this.loadedHodometer.set(m.hodometerReading ?? null);
+        this.stored.set(m);
         this.onStatusChange(m.status);
         this.loading.set(false);
       },
@@ -703,6 +569,12 @@ export class MaintenanceForm implements OnInit {
     }
   }
 
+  protected setStatus(status: MaintenanceStatus): void {
+    const ctrl = this.form.controls.status;
+    ctrl.setValue(status);
+    ctrl.markAsDirty();
+  }
+
   private onStatusChange(status: MaintenanceStatus): void {
     this.currentStatus.set(status);
     this.applyHodometerValidators(status);
@@ -723,7 +595,7 @@ export class MaintenanceForm implements OnInit {
   private hodometerForUpdate(value: string): number | null {
     const km = this.kmOf(value);
     if (km !== null) return km;
-    if (this.form.controls.hodometerReading.pristine) return this.loadedHodometer();
+    if (this.form.controls.hodometerReading.pristine) return this.stored()?.hodometerReading ?? null;
     return null;
   }
 

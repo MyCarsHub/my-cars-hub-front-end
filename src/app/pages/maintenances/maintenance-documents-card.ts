@@ -5,6 +5,7 @@ import {
   DocumentSlotDef,
 } from '../../components/documents/documents-card';
 import { MaintenancesService } from '../../services/maintenances.service';
+import { UiNext } from '../../services/ui-next.service';
 import {
   MAINTENANCE_DOCUMENT_KIND_META,
   MaintenanceDocumentKind,
@@ -30,30 +31,36 @@ import {
   imports: [DocumentsCard],
   template: `
     <app-documents-card
-      title="Documentos anexados"
+      [title]="next() ? title() : 'Documentos anexados'"
       [slotDefs]="slotDefs"
       [ops]="ops"
-      description="Toque em um tipo para anexar os documentos da manutenção. São aceitos PDF, JPG ou PNG até 10MB cada."
+      [showProgress]="!next()"
+      [description]="next() ? 'JPG, PNG ou PDF, até 10 MB cada.' : 'Toque em um tipo para anexar os documentos da manutenção. São aceitos PDF, JPG ou PNG até 10MB cada.'"
     />
   `,
 })
 export class MaintenanceDocumentsCard {
+  protected readonly next = inject(UiNext).on;
   private readonly maintenancesService = inject(MaintenancesService);
 
   readonly maintenanceId = input.required<string>();
+  /** O título no visual novo: "Documentos" no detalhe, "Comprovantes" na edição. */
+  readonly title = input('Documentos');
 
   /** Dois tipos, SEM PORTÃO — lista constante. */
   protected readonly slotDefs: DocumentSlotDef[] = [
     {
       kind: 'NOTA_FISCAL',
       label: MAINTENANCE_DOCUMENT_KIND_META['NOTA_FISCAL'],
-      hint: 'Uma por manutenção. Para mais notas, registre manutenções por evento.',
+      hint: this.next()
+        ? 'Uma por manutenção.'
+        : 'Uma por manutenção. Para mais notas, registre manutenções por evento.',
       required: true,
     },
     {
       kind: 'OTHER',
       label: MAINTENANCE_DOCUMENT_KIND_META['OTHER'],
-      hint: 'Qualquer outro arquivo da manutenção.',
+      hint: this.next() ? '' : 'Qualquer outro arquivo da manutenção.',
       required: false,
     },
   ];

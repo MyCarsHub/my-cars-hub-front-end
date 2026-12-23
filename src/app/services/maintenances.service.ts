@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, finalize, map, tap, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -85,8 +85,8 @@ export class MaintenancesService {
     );
   }
 
-  getOne(id: string): Observable<Maintenance> {
-    return this.http.get<Maintenance>(`${BASE}/${id}`);
+  getOne(id: string, context?: HttpContext): Observable<Maintenance> {
+    return this.http.get<Maintenance>(`${BASE}/${id}`, { context });
   }
 
   create(payload: CreateMaintenanceRequest): Observable<Maintenance> {
