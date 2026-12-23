@@ -251,7 +251,7 @@ describe('anexos no visual novo', () => {
 });
 
 describe('proprietário do veículo no visual novo', () => {
-  function mount(legacy: string | null, start = '') {
+  function mount(legacy: string | null, start = '', stored = '') {
     const control = new FormControl(start, { nonNullable: true });
     const owners = [
       { id: 'o1', fullName: 'Antônio', cpfMasked: '***.456' },
@@ -263,6 +263,7 @@ describe('proprietário do veículo no visual novo', () => {
         control,
         documentType: new FormControl('', { nonNullable: true }),
         legacyMasked: legacy,
+        storedOwnerId: stored,
       },
       [
         { provide: OwnersService, useValue: { list: () => of(owners) } },
@@ -302,6 +303,17 @@ describe('proprietário do veículo no visual novo', () => {
     f.detectChanges();
     expect(control.value).toBe('');
     expect(q(root, '.ss-f').textContent).toContain('Nenhum proprietário');
+  });
+
+  it('carro com proprietário gravado: a escolha vazia mantém o atual, como o servidor faz', () => {
+    const { f, root, control, open } = mount(null, 'o1', 'o1');
+    const keep = open()[0];
+    expect(keep.textContent).toContain('Manter o proprietário atual');
+    keep.click();
+    f.detectChanges();
+    expect(control.value).toBe('');
+    expect(q(root, '.ss-f').textContent).toContain('Manter o proprietário atual');
+    expect(root.textContent).not.toContain('Nenhum proprietário');
   });
 
   it('a busca promete só o nome, e o que tem CPF e CNPJ mostra os dois mascarados', () => {
