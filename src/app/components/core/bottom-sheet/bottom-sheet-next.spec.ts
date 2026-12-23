@@ -386,6 +386,24 @@ describe('BottomSheet no visual novo', () => {
       expect(document.body.style.backgroundColor).toBe('red');
     });
 
+    it('a folha que abre com a página recuada nasce com ela no lugar, e a página segue recuada', () => {
+      stubTopLayer();
+      open();
+      const born: string[] = [];
+      const raise = HTMLElement.prototype.showPopover;
+      vi.spyOn(HTMLElement.prototype, 'showPopover').mockImplementation(function (this: HTMLElement) {
+        born.push($('#frame').style.transform);
+        raise.call(this);
+      });
+      show('second');
+
+      expect(born).toEqual(['']);
+      expect($('#frame').style.transform).toContain('scale(0.928)');
+      const layer = dialogs()[1].closest<HTMLElement>('[popover]')!;
+      expect(layer.style.display).toBe('');
+      expect(layer.contains(document.activeElement)).toBe(true);
+    });
+
     it('o alerta cresce no centro também no celular, sem arrastar nem recuar a página', () => {
       stubTopLayer();
       host.shape.set('alert');

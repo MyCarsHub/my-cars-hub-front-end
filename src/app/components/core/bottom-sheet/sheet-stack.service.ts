@@ -68,8 +68,8 @@ export class SheetStack {
     };
     const pinned = sheet.pinned ? -1 : this.entries.findIndex((other) => other.sheet.pinned);
     this.entries.splice(pinned < 0 ? this.entries.length : pinned, 0, entry);
-    raise(sheet.layer);
-    if (sheet.pinned) raiseAboveAll(sheet.layer, TOP_RANK.paywall);
+    this.page.whileInPlace(sheet.layer, () => raise(sheet.layer));
+    if (sheet.pinned)raiseAboveAll(sheet.layer, TOP_RANK.paywall);
     return () => this.leave(entry);
   }
 
