@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { TOP_RANK, raiseAboveAll } from '../core/bottom-sheet/top-layer';
 import { PaywallDialog } from './paywall-dialog';
 import type { BlockReason } from '../../types/billing-access.types';
 import { ScrollLock } from '../core/overlay/scroll-lock.service';
@@ -263,6 +264,38 @@ describe('PaywallDialog — por cima de uma folha aberta', () => {
     fixture.detectChanges();
     TestBed.tick();
     expect(locks()).toBe(0);
+  });
+
+  /** Outra camada do topo acaba de abrir. */
+  const opens = (layer: HTMLElement) => {
+    document.body.append(layer);
+    layer.dispatchEvent(Object.assign(new Event('toggle'), { newState: 'open' }));
+    layer.remove();
+  };
+
+  it('uma folha que abre depois do bloqueio não o esconde: ele sobe de novo', () => {
+    document.documentElement.classList.add('ui-next');
+    render();
+    const before = raised;
+    opens(document.createElement('div'));
+    expect(raised).toBe(before + 1);
+
+    fixture.componentRef.setInput('open', false);
+    fixture.detectChanges();
+    TestBed.tick();
+    opens(document.createElement('div'));
+    expect(raised).toBe(before + 1);
+  });
+
+  it('o aviso continua por cima: o bloqueio não disputa com ele', () => {
+    document.documentElement.classList.add('ui-next');
+    render();
+    const toast = document.createElement('div');
+    document.body.append(toast);
+    raiseAboveAll(toast, TOP_RANK.toast);
+    const before = raised;
+    opens(toast);
+    expect(raised).toBe(before);
   });
 
   it('visual de hoje: nada muda', () => {

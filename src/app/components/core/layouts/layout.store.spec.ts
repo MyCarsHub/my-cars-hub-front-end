@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LayoutStore } from './layout.store';
 import { SessionService } from '../../../services/session.service';
+import { SessionResetRegistry } from '../../../services/session-reset.registry';
 import { NotificationFeedService } from '../../../services/notification-feed.service';
 import { NotificationService } from '../../../services/notification.service';
 import { BillingAccessService } from '../../../services/billing-access.service';
@@ -216,10 +217,17 @@ describe('LayoutStore — troca de tenant', () => {
     session.clears = 0;
     start();
     session.clears = 1;
-    fail(new HttpErrorResponse({ status: 401 }));
-
-    expect(TestBed.inject(NotificationService).notifications()).toEqual([]);
+    TestBed.inject(SessionResetRegistry).run();
+    // Já solto antes de a resposta chegar: ela pode nunca chegar.
     expect(layout.switchingTenantId()).toBeNull();
+
+    // A sessão nova começa a própria troca; o erro atrasado da antiga não a solta nem avisa.
+    const failOld = fail;
+    start();
+    expect(httpPost).toHaveBeenCalledTimes(2);
+    failOld(new HttpErrorResponse({ status: 401 }));
+    expect(TestBed.inject(NotificationService).notifications()).toEqual([]);
+    expect(layout.switchingTenantId()).toBe('company-b');
   });
 
   it('um segundo clique enquanto a troca está em voo não dispara outra chamada', async () => {

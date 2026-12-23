@@ -4,6 +4,7 @@ import {
   ElementRef,
   Injectable,
   computed,
+  effect,
   inject,
   input,
   signal,
@@ -33,6 +34,17 @@ export class DockStore {
     this.offers.update((all) => [...all, offer]);
     return () => this.offers.update((all) => all.filter((one) => one !== offer));
   }
+}
+
+/**
+ * A página oferece a ação enquanto `ready`, sem depender de um botão desenhado nela (o flutuante só
+ * aparece depois de rolar, ou com a lista cheia). Chame no construtor.
+ */
+export function offerDockAction(label: string, ready: () => boolean, run: () => void): void {
+  const store = inject(DockStore);
+  effect((onCleanup) => {
+    if (ready()) onCleanup(store.take({ label: () => label, run }));
+  });
 }
 
 /**

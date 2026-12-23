@@ -186,10 +186,16 @@ describe('ShellDock', () => {
     '/vistorias/i-1/captura',
     '/admin/preco-multas',
     '/adicionar-locadora',
+    '/configuracoes/contratos',
   ])('%s tem rodapé próprio: a barra sai e devolve o espaço', async (url) => {
     const el = await render({ role: 'OWNER', admin: true, can: ['X'], url });
     expect(el.querySelector('app-dock')).toBeNull();
     expect(root.style.getPropertyValue('--dock-h')).toBe('');
+  });
+
+  it.each(['/configuracoes', '/configuracoes/contato'])('%s não tem rodapé: a barra fica', async (url) => {
+    const el = await render({ role: 'OWNER', url });
+    expect(el.querySelector('app-dock')).not.toBeNull();
   });
 
   it('um detalhe não tem rodapé próprio', () => {

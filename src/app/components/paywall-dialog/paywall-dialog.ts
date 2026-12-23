@@ -1,6 +1,8 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DOCUMENT,
+  DestroyRef,
   ElementRef,
   afterRenderEffect,
   computed,
@@ -11,7 +13,7 @@ import {
 } from '@angular/core';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { BlockReason } from '../../types/billing-access.types';
-import { raiseAboveAll } from '../core/bottom-sheet/top-layer';
+import { TOP_RANK, raiseAboveAll, stayAbove } from '../core/bottom-sheet/top-layer';
 import { ScrollLock } from '../core/overlay/scroll-lock.service';
 import { PLAN_CAPACITY } from '../../utils/plan-limits';
 import { PLAN_PRICES } from '../../pages/landing/landing-plans';
@@ -160,8 +162,12 @@ export class PaywallDialog {
     // cima delas: param de responder ao Esc e ao Tab até ele fechar.
     afterRenderEffect((onCleanup) => {
       const layer = this.layer()?.nativeElement;
-      if (layer && raiseAboveAll(layer)) onCleanup(this.lock.hold());
+      if (layer && raiseAboveAll(layer, TOP_RANK.paywall)) onCleanup(this.lock.hold());
     });
+    // O que abre depois (uma novidade, outra folha) também não.
+    inject(DestroyRef).onDestroy(
+      stayAbove(inject(DOCUMENT), TOP_RANK.paywall, () => this.layer()?.nativeElement ?? null),
+    );
   }
 
   /** Dono com fatura em aberto: o paywall vira a folha "Acesso pausado". */

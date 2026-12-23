@@ -335,7 +335,8 @@ export class AppShell implements OnInit, OnDestroy {
       if (url.startsWith('/onboarding') || isAdminAreaUrl(url)) return;
       if (!this.session.isOnboardingCompleted()) return;
       try {
-        this.news.maybeShow();
+        // Com o acesso bloqueado, a tela é do bloqueio.
+        if (!this.access.isBlocked()) this.news.maybeShow();
         // "N novas" no item Novidades do menu (uma busca por pessoa e papel).
         this.newsFeed.loadUnreadCount();
       } catch {

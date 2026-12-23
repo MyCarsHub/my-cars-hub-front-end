@@ -20,11 +20,13 @@ import { AppShell } from './app-shell';
  */
 describe('AppShell — dica e Novidades não disputam a tela', () => {
   const holds = signal(true);
+  const blocked = signal(false);
   const maybeShow = vi.fn();
   const onNavigate = vi.fn();
 
   beforeEach(() => {
     holds.set(true);
+    blocked.set(false);
     maybeShow.mockReset();
     onNavigate.mockReset();
     TestBed.resetTestingModule();
@@ -48,7 +50,7 @@ describe('AppShell — dica e Novidades não disputam a tela', () => {
           provide: BillingAccessService,
           useValue: {
             load: () => of(null),
-            isBlocked: signal(false),
+            isBlocked: blocked,
             status: signal(null),
             reason: signal<string | null>(null), blockedReason: signal(null),
           },
@@ -103,5 +105,13 @@ describe('AppShell — dica e Novidades não disputam a tela', () => {
     holds.set(false);
     fixture.detectChanges();
     expect(maybeShow).toHaveBeenCalledOnce();
+  });
+
+  it('acesso bloqueado: a Novidade não abre por cima do bloqueio', () => {
+    blocked.set(true);
+    holds.set(false);
+    TestBed.createComponent(AppShell).detectChanges();
+    expect(onNavigate).toHaveBeenCalled();
+    expect(maybeShow).not.toHaveBeenCalled();
   });
 });

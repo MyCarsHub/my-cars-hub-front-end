@@ -32,7 +32,7 @@ import { ExpenseCategory, LedgerItem, LoadState } from './driver-finance.types';
 import * as ui from './driver-finance.ui';
 import { LedgerEntrySheet } from './ledger-entry-sheet';
 import { ArrowSelect } from './arrow-select';
-import { DockActionOffer } from '../../components/core/dock/dock.store';
+import { DockStore, offerDockAction } from '../../components/core/dock/dock.store';
 
 type CategoryFilter = ExpenseCategory | 'ALL';
 
@@ -44,7 +44,7 @@ type CategoryFilter = ExpenseCategory | 'ALL';
 @Component({
   selector: 'app-driver-expenses',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertBanner, ArrowSelect, DockActionOffer, LedgerEntrySheet],
+  imports: [AlertBanner, ArrowSelect, LedgerEntrySheet],
   providers: [DriverFinanceClock],
   host: { class: 'block' },
   template: `
@@ -193,9 +193,9 @@ type CategoryFilter = ExpenseCategory | 'ALL';
       </div>
     </section>
 
-    @if (state() === 'ready' && hasAny()) {
+    @if (state() === 'ready' && hasAny() && !dock.visible()) {
       <div class="sm:hidden">
-        <button type="button" data-action="fab" appDockAction="Novo custo" (click)="openNew()" [class]="ui.FAB">
+        <button type="button" data-action="fab" (click)="openNew()" [class]="ui.FAB">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
             stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           Novo custo
@@ -212,6 +212,8 @@ export class DriverExpenses {
   /** A signal: the page re-reads when the day turns over with it open. */
   private readonly today = inject(DriverFinanceClock).today;
   private readonly destroyRef = inject(DestroyRef);
+  /** Com a barra de baixo na tela, o + é o dela. */
+  protected readonly dock = inject(DockStore);
   private readonly sheet = viewChild.required(LedgerEntrySheet);
 
   protected readonly ui = ui;
@@ -310,6 +312,7 @@ export class DriverExpenses {
   );
 
   constructor() {
+    offerDockAction('Novo custo', () => this.state() === 'ready', () => this.openNew());
     // First load, and again when "hoje" turns over (the windows are relative to it).
     effect(() => {
       this.today();

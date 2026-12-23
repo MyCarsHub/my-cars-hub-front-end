@@ -59,7 +59,7 @@ import { ArrowSelect } from './arrow-select';
 import { PlatePipe } from '../../pipes/plate.pipe';
 import { DriverCompanyBadge } from '../../components/achievements/driver-company-badge';
 import { injectAchievementsEnabled } from '../../services/achievements-gate';
-import { DockActionOffer } from '../../components/core/dock/dock.store';
+import { DockStore, offerDockAction } from '../../components/core/dock/dock.store';
 
 const WEEKDAY_HEAD = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
@@ -102,7 +102,6 @@ function latest<K, V>(requests: Subject<K>, call: (key: K) => Observable<V>) {
     PlatePipe,
     AlertBanner,
     ArrowSelect,
-    DockActionOffer,
     DriverNextCharge,
     DriverOverdueNotice,
     LedgerEntrySheet,
@@ -119,6 +118,8 @@ export class DriverDashboard {
   protected readonly links = inject(DRIVER_FINANCE_LINKS);
   private readonly clock = inject(DriverFinanceClock);
   private readonly destroyRef = inject(DestroyRef);
+  /** Com a barra de baixo na tela, o + é o dela. */
+  protected readonly dock = inject(DockStore);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   /** Selo "Locadora verificada" no "Aluguel da semana" (canvas de selos, 07/12). */
   protected readonly companyBadgeOn = injectAchievementsEnabled();
@@ -194,6 +195,7 @@ export class DriverDashboard {
   protected readonly lastOdometer = computed(() => this.dash().expenseStats.lastOdometerKm);
 
   constructor() {
+    offerDockAction('Lançar', () => this.state() === 'ready', () => this.openLaunch());
     latest(this.periodRequests, (r) => this.source.dashboard(r.from, r.to))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ value }) => {

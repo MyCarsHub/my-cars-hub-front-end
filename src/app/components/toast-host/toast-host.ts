@@ -15,7 +15,7 @@ import {
   NotificationService,
 } from '../../services/notification.service';
 import { ImpersonationService } from '../../services/impersonation.service';
-import { raiseAboveAll } from '../core/bottom-sheet/top-layer';
+import { TOP_RANK, raiseAboveAll, stayAbove } from '../core/bottom-sheet/top-layer';
 
 interface ToastStyle {
   container: string;
@@ -82,7 +82,6 @@ const KIND_STYLES: Record<NotificationKind, ToastStyle> = {
 export class ToastHost {
   private readonly notificationService = inject(NotificationService);
   private readonly impersonation = inject(ImpersonationService);
-  private readonly document = inject(DOCUMENT);
   private readonly layer = viewChild.required<ElementRef<HTMLElement>>('layer');
 
   /**
@@ -108,17 +107,12 @@ export class ToastHost {
 
   constructor() {
     afterRenderEffect(() => {
-      if (this.toasts().length > 0) raiseAboveAll(this.layer().nativeElement);
+      if (this.toasts().length > 0) raiseAboveAll(this.layer().nativeElement, TOP_RANK.toast);
     });
-    // Uma folha que abre DEPOIS do aviso entra por cima dele: ele sobe de novo. O `toggle` do
-    // popover não borbulha, por isso a captura.
-    const onToggle = (event: Event) => {
-      if (event.target === this.layer().nativeElement || this.toasts().length === 0) return;
-      if ((event as ToggleEvent).newState === 'open') raiseAboveAll(this.layer().nativeElement);
-    };
-    this.document.addEventListener('toggle', onToggle, true);
-    inject(DestroyRef).onDestroy(() =>
-      this.document.removeEventListener('toggle', onToggle, true),
+    inject(DestroyRef).onDestroy(
+      stayAbove(inject(DOCUMENT), TOP_RANK.toast, () =>
+        this.toasts().length > 0 ? this.layer().nativeElement : null,
+      ),
     );
   }
 
