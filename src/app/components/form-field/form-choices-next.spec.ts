@@ -58,7 +58,7 @@ class CheckHost {
 describe('escolhas de formulário no visual novo', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('blocos, uma só: rádio, setas andam, Enter escolhe, apagado não muda', () => {
+  it('blocos, uma só: rádios nativos do mesmo grupo, com o nome, e o apagado não muda', () => {
     const f = renderNext(OptionGroup, {
       label: 'Como cobrar',
       required: true,
@@ -66,31 +66,22 @@ describe('escolhas de formulário no visual novo', () => {
       value: ['full'],
     });
     const root = f.nativeElement as HTMLElement;
-    const group = q(root, '[role="radiogroup"]');
-    expect(byId(root, group.getAttribute('aria-labelledby')).textContent).toContain('Como cobrar');
-    const radios = all(root, '[role="radio"]');
-    expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual([
-      'true',
-      'false',
-      'false',
-      'false',
-    ]);
-    expect(radios.map((r) => r.getAttribute('tabindex'))).toEqual(['0', '-1', '-1', '-1']);
-    radios[0].focus();
-    radios[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    f.detectChanges();
-    expect(f.componentInstance.value()).toEqual(['full']);
-    radios[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(q(root, 'fieldset legend').textContent).toContain('Como cobrar');
+    expect(q(root, 'fieldset').getAttribute('aria-required')).toBe('true');
+    const radios = all<HTMLInputElement>(root, 'input[type="radio"]');
+    expect(new Set(radios.map((r) => r.name)).size).toBe(1);
+    expect(radios.map((r) => r.checked)).toEqual([true, false, false, false]);
+    radios[1].click();
     expect(f.componentInstance.value()).toEqual(['off']);
     radios[3].click();
     expect(f.componentInstance.value()).toEqual(['off']);
   });
 
-  it('blocos, várias: caixas, na ordem das opções, e cada uma é uma parada do Tab', () => {
+  it('blocos, várias: caixas, na ordem das opções', () => {
     const f = renderNext(OptionGroup, { multiple: true, options: OPTIONS, ariaLabel: 'Caução' });
     const root = f.nativeElement as HTMLElement;
-    const boxes = all(root, '[role="checkbox"]');
-    expect(boxes.map((b) => b.getAttribute('tabindex'))).toEqual(['0', '0', '0', '0']);
+    expect(q(root, 'fieldset').getAttribute('aria-label')).toBe('Caução');
+    const boxes = all<HTMLInputElement>(root, 'input[type="checkbox"]');
     boxes[2].click();
     boxes[1].click();
     expect(f.componentInstance.value()).toEqual(['off', 'split']);
@@ -98,14 +89,13 @@ describe('escolhas de formulário no visual novo', () => {
     expect(f.componentInstance.value()).toEqual(['off']);
   });
 
-  it('blocos: o "i" fica fora do botão, abre a explicação e não escolhe', () => {
+  it('blocos: o "i" fica fora do rótulo, abre a explicação e não escolhe', () => {
     const f = renderNext(OptionGroup, { options: OPTIONS, value: ['full'] });
     const root = f.nativeElement as HTMLElement;
     const tip = q(root, '[aria-label="Explicar Dar desconto"]');
-    expect(tip.closest('[role="radio"]')).toBeNull();
+    expect(tip.closest('label')).toBeNull();
     const text = byId(root, tip.getAttribute('aria-controls'));
     expect(text.hidden).toBe(true);
-    tip.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     tip.click();
     f.detectChanges();
     expect(text.hidden).toBe(false);

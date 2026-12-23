@@ -108,17 +108,17 @@ export class VehicleOwnerPicker implements OnInit {
     toObservable(this.control).pipe(switchMap((c) => c.valueChanges.pipe(startWith(c.value)))),
     { initialValue: '' },
   );
-  /** Visual novo: as mesmas opções do `<select>`, com o documento na segunda linha (a busca o acha). */
+  /** Visual novo: as opções do `<select>`, com o documento mascarado na segunda linha. */
   protected readonly options = computed<readonly SearchSelectOption[]>(() => {
     const owners = this.owners().map((o) => ({
       id: o.id,
       title: o.fullName,
-      // Com os dois documentos, qual deles o carro usa é dito logo abaixo do campo.
-      subtitle: o.cpfMasked && o.cnpjMasked ? 'CPF e CNPJ' : documentLabel(o) || undefined,
+      subtitle:
+        o.cpfMasked && o.cnpjMasked ? `CPF ${o.cpfMasked}, CNPJ ${o.cnpjMasked}` : documentLabel(o),
     }));
-    return this.legacyMasked()
-      ? [{ id: '', title: 'Manter o documento já informado' }, ...owners]
-      : owners;
+    // Como no `<select>`: sempre dá para voltar a nenhum.
+    const none = this.legacyMasked() ? 'Manter o documento já informado' : 'Nenhum proprietário';
+    return [{ id: '', title: none }, ...owners];
   });
 
   protected choose(id: string): void {

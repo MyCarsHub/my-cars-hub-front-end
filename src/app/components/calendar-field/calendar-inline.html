@@ -11,71 +11,37 @@
           [attr.aria-labelledby]="id + f.end + ' ' + id + f.end + '-v'"
           [attr.data-calendar-end]="f.end"
           (click)="activate(f.end)"
-        ><span [id]="id + f.end + '-v'" class="tabular-nums">{{ f.text }}</span></button>
+        >
+          <span [id]="id + f.end + '-v'" class="tabular-nums">{{ f.text }}</span>
+        </button>
       </div>
     }
   </div>
 }
 
-<div class="cf-cal">
-  <div class="cf-cmh">
-    <b [id]="id + '-m'" aria-live="polite">{{ title() }}</b>
-    <div class="cf-nav">
-      <button type="button" aria-label="Mês anterior" data-calendar-prev (click)="shift(-1)">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6l6 6"></path></svg>
-      </button>
-      <button type="button" aria-label="Próximo mês" data-calendar-next [disabled]="!canNext()" (click)="shift(1)">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6l-6 6"></path></svg>
-      </button>
-    </div>
-  </div>
-  <table class="cf-grid" role="grid" [attr.aria-labelledby]="id + '-m'">
-    <thead>
-      <tr>
-        @for (w of weekdays(); track $index) {
-          <th scope="col" [attr.abbr]="w.long"><span aria-hidden="true">{{ w.short }}</span></th>
-        }
-      </tr>
-    </thead>
-    <tbody>
-      @for (week of weeks(); track $index) {
-        <tr>
-          @for (c of week; track $index) {
-            @if (c && !c.out) {
-              <td
-                role="gridcell"
-                [class]="c.cls"
-                [attr.data-day]="c.iso"
-                [attr.tabindex]="c.tab ? 0 : -1"
-                [attr.aria-selected]="c.sel"
-                [attr.aria-disabled]="c.off ? 'true' : null"
-                [attr.aria-current]="c.today ? 'date' : null"
-                [attr.aria-label]="c.label"
-                (click)="pick(c.iso)"
-                (keydown)="onDayKey($event, c.iso)"
-              ><i>{{ c.day }}</i></td>
-            } @else {
-              <td aria-hidden="true" [class]="c?.cls ?? ''">@if (c) {<i>{{ c.day }}</i>}</td>
-            }
-          }
-        </tr>
-      }
-    </tbody>
-  </table>
-</div>
+<app-calendar
+  controlled
+  [focusOnOpen]="false"
+  [openAt]="openAt()"
+  [value]="mode() === 'range' ? end() : start()"
+  [rangeStart]="mode() === 'range' ? start() || null : null"
+  [min]="min()"
+  [max]="max()"
+  [blockedDays]="blockedDays()"
+  [doneDays]="blockedDays()"
+  [doneLabel]="blockedLabel()"
+  [markedDays]="markedDays()"
+  [markedLabel]="markedLabel()"
+  (picked)="pick($event)"
+/>
 
-@if (blocked().length > 0 || marked().length > 0) {
-  @if (next()) {
-    <ul class="cf-lg" aria-hidden="true">
-      @if (blocked().length > 0) { <li><i></i>{{ blockedLabel() }}</li> }
-      @if (marked().length > 0) { <li><i class="mk"></i>{{ markedLabel() }}</li> }
-    </ul>
-  } @else {
-    <p class="ci-legend" aria-hidden="true">
-      @if (blocked().length > 0) { <span><i class="box">8</i>{{ blockedLabel() }}</span> }
-      @if (marked().length > 0) { <span><i class="dot"></i>{{ markedLabel() }}</span> }
-    </p>
-  }
+@if (!next() && (blocked().length > 0 || marked().length > 0)) {
+  <p class="ci-legend" aria-hidden="true">
+    @if (blocked().length > 0) {
+      <span><i class="box">8</i>{{ blockedLabel() }}</span>
+    }
+    @if (marked().length > 0) {
+      <span><i class="dot"></i>{{ markedLabel() }}</span>
+    }
+  </p>
 }

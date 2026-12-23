@@ -26,7 +26,10 @@ describe('repasse no visual novo: as peças', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-22T15:00:00Z'));
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   it('valor grande: igual, a menos e a mais que o total do período; o erro toma o lugar', () => {
     const f = renderNext(AmountBox, { amount: '1.755,00', totalCents: 175500 });
@@ -111,7 +114,12 @@ describe('repasse no visual novo: as peças', () => {
     expect(el.querySelectorAll('[data-trail-row]')).toHaveLength(6);
   });
 
-  it('dia sempre aberto: o calendário já aparece ao lado, sem tocar em "Outro dia"', () => {
+  it('dia sempre aberto no computador: o calendário já aparece ao lado, sem tocar em "Outro dia"', () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
     const f = renderNext(Days, {}, [provideRouter([])]);
     const el = f.nativeElement as HTMLElement;
     expect(el.querySelector('[data-day]')).not.toBeNull();

@@ -15,3 +15,21 @@ export function placePanel(
   panel.style.top = `${Math.max(GAP, Math.min(top, view.innerHeight - height - GAP))}px`;
   panel.style.left = `${Math.max(GAP, Math.min(box.left, view.innerWidth - width - GAP))}px`;
 }
+
+/**
+ * Põe o painel e o mantém no lugar enquanto a página rola, a janela muda ou o mês muda de altura.
+ * Devolve quem solta.
+ */
+export function keepPlaced(panel: HTMLElement, field: HTMLElement, view: Window): () => void {
+  const place = (): void => placePanel(panel, field, view);
+  place();
+  view.addEventListener('scroll', place, { capture: true, passive: true });
+  view.addEventListener('resize', place);
+  const size = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+  size?.observe(panel);
+  return () => {
+    view.removeEventListener('scroll', place, { capture: true });
+    view.removeEventListener('resize', place);
+    size?.disconnect();
+  };
+}

@@ -23,7 +23,7 @@ import { Button } from '../core/button/button';
 import { Icon } from '../core/icon/icon';
 import { Calendar } from './calendar';
 import { brDay } from './calendar-math';
-import { placePanel } from './place-panel';
+import { keepPlaced } from './place-panel';
 
 let nextId = 0;
 
@@ -41,7 +41,7 @@ const WIDE_QUERY = '(min-width: 1024px)';
  * - `rangeStart` pinta o período de `rangeStart` até o valor (a devolução).
  * - Tocar um dia escolhe; "Pronto", Esc ou um toque fora fecham. O texto do rodapé é do
  *   chamador (conteúdo projetado), porque é ele quem sabe o que a data significa.
- * - Os meses, o teclado e os dias marcados são do `app-calendar`.
+ * - Os meses e o teclado são do `app-calendar`.
  * - Visual novo no celular: o calendário abre numa folha, o motor de todos os popups.
  */
 @Component({
@@ -69,12 +69,6 @@ export class CalendarField {
   readonly rangeEnd = input<string | null>(null);
   /** Meses lado a lado no computador (no celular, sempre um). */
   readonly months = input<1 | 2>(1);
-  /** Dias marcados: ver `Calendar`. */
-  readonly blockedDays = input<ReadonlySet<string> | null>(null);
-  readonly doneDays = input<ReadonlySet<string> | null>(null);
-  readonly doneLabel = input('Já repassado');
-  readonly markedDays = input<ReadonlySet<string> | null>(null);
-  readonly markedLabel = input('Dia em que entrou aluguel');
   /** Mostra "Limpar" ao lado do "Pronto": para a data que pode ficar vazia. */
   readonly clearable = input(false);
   /** Texto de apoio abaixo do campo; dá lugar ao erro. */
@@ -107,19 +101,10 @@ export class CalendarField {
     const view = inject(DOCUMENT).defaultView;
     afterRenderEffect((onCleanup) => {
       const panel = this.panel()?.nativeElement;
-      if (!panel || !this.floats() || !view) return;
-      const place = (): void => {
-        const field = this.host.nativeElement.querySelector<HTMLElement>('.cf-anchor');
-        if (field) placePanel(panel, field, view);
-      };
+      const field = this.host.nativeElement.querySelector<HTMLElement>('.cf-anchor');
+      if (!panel || !field || !this.floats() || !view) return;
       raise(panel);
-      place();
-      view.addEventListener('scroll', place, { capture: true, passive: true });
-      view.addEventListener('resize', place);
-      onCleanup(() => {
-        view.removeEventListener('scroll', place, { capture: true });
-        view.removeEventListener('resize', place);
-      });
+      onCleanup(keepPlaced(panel, field, view));
     });
     const mq = view?.matchMedia?.(WIDE_QUERY);
     if (mq) {
