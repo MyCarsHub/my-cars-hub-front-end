@@ -10,6 +10,7 @@ import { DriverProfileService } from '../../services/driver-profile.service';
 import { NotificationService } from '../../services/notification.service';
 import { DriverProfileData } from '../../types/driver-ledger.types';
 import { DriverProfile } from './driver-profile';
+import { PHONES, UNFIT_PHONES, acceptsPaste, typePhone } from '../../utils/phone-cases.testing';
 
 const profile = (over: Partial<DriverProfileData> = {}): DriverProfileData => ({
   driverId: 'd-1',
@@ -192,6 +193,17 @@ describe('DriverProfile', () => {
     });
   });
 
+  it.each([
+    ['551132654321', '(11) 3265-4321', '1132654321'],
+    ['5511984123377', '(11) 98412-3377', '11984123377'],
+    ['55999999999', '(55) 99999-9999', '55999999999'],
+  ])('telefone gravado %s abre como %s e, intocado, salva o mesmo número', (phone, shown, digits) => {
+    build(() => of(profile({ phone })));
+    expect(field('driver-phone').value).toBe(shown);
+    save();
+    expect(update.mock.calls[0]?.[0].phone).toBe(digits);
+  });
+
   describe('edição de telefone e endereço', () => {
     beforeEach(() => build());
 
@@ -211,6 +223,28 @@ describe('DriverProfile', () => {
       expect(q<HTMLButtonElement>('[data-edit-form] button[type="submit"]')!.className).toContain(
         'min-h-12',
       );
+    });
+
+    it.each(PHONES)('telefone trocado por %s mostra %s e salva %s', (typed, shown, digits) => {
+      expect(acceptsPaste(field('driver-phone'))).toBe(true);
+      type('driver-phone', typed);
+      expect(field('driver-phone').value).toBe(shown);
+      save();
+      expect(update.mock.calls[0]?.[0].phone).toBe(digits);
+    });
+
+    it('telefone digitado tecla a tecla com o 55 na frente', () => {
+      type('driver-phone', '');
+      typePhone(field('driver-phone'), '5511984123378');
+      save();
+      expect(update.mock.calls[0]?.[0].phone).toBe('11984123378');
+    });
+
+    it.each(UNFIT_PHONES)('telefone trocado por %s não salva', (typed) => {
+      type('driver-phone', typed);
+      save();
+      expect(update).not.toHaveBeenCalled();
+      expect(text()).toContain('Telefone com DDD');
     });
 
     it('salva mandando o telefone só com dígitos e o endereço completo', () => {

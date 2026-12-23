@@ -1,4 +1,4 @@
-import { AbstractControl } from '@angular/forms';
+import { AbstractControl, ValidationErrors } from '@angular/forms';
 import { applyMaskedDocumentInput } from './document-mask';
 
 /**
@@ -13,66 +13,115 @@ import { applyMaskedDocumentInput } from './document-mask';
  * Shape only — there are no check digits to verify on a phone number.
  */
 
-/** Raw phone length (DDD + 9-digit mobile). */
+/** Raw phone length (DDD + 9-digit mobile). A landline has one digit less. */
 const PHONE_LENGTH = 11;
+const COUNTRY = '55';
 
-/** Digits-only, capped at the phone length. Leading zeros survive — it stays a string. */
-export function normalizePhone(value: string | null | undefined): string {
-  if (!value) return '';
-  return value.replace(/\D/g, '').slice(0, PHONE_LENGTH);
+/** What only a phone is made of; a letter or a `*` means text or a masked number. */
+const PHONE_CHARACTERS = /^[\d\s()+./-]*$/;
+/** A whole mobile in our own mask: what the field holds when one key too many is pressed. */
+const FULL_MASK = /^\(\d{2}\) \d{5}-\d{4}$/;
+
+function digitsOf(value: string): string {
+  return value.replace(/\D/g, '');
+}
+
+function fits(digits: string): boolean {
+  return digits.length === PHONE_LENGTH || digits.length === PHONE_LENGTH - 1;
 }
 
 /**
- * Progressive `(00) 00000-0000` mask. Shared by the input handler and by hydration
- * `patchValue`, so a value coming back from the backend (raw digits) renders exactly
- * like one the user typed.
+ * The 10 or 11 digits of a Brazilian phone, or `null` when it is not one. The single place that
+ * decides what 55 means: after a `+`, or in front of a number of its own (12 or 13 digits), it is
+ * the country code and leaves; in a 10 or 11-digit number it is the area code (RS) and stays.
  */
-export function maskPhone(value: string | null | undefined): string {
-  const digits = normalizePhone(value);
-  if (digits.length > 6) {
-    return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
-  }
-  if (digits.length > 2) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
-  if (digits.length > 0) return `(${digits}`;
-  return digits;
+export function nationalPhone(value: string | null | undefined): string | null {
+  const text = (value ?? '').trim();
+  if (!PHONE_CHARACTERS.test(text)) return null;
+  const digits = digitsOf(text);
+  if (!text.startsWith('+') && fits(digits)) return digits;
+  const rest = digits.startsWith(COUNTRY) ? digits.slice(COUNTRY.length) : '';
+  return fits(rest) ? rest : null;
 }
 
 /**
- * Display (not typing) format of a stored phone: 11 digits `(31) 98765-4321`, 10 digits — a
- * landline — `(31) 3300-0003`. `maskPhone` is progressive and would cut a landline as
- * `(31) 33000-003`. Anything else comes back trimmed as it was; empty is `''`.
+ * What a phone means as a value: its 10 or 11 digits; an unfinished one, the digits so far;
+ * anything that does not fit, the text itself, which no phone validator accepts. Never cut.
+ */
+export function phoneDigits(value: string | null | undefined): string {
+  const text = (value ?? '').trim();
+  const digits = digitsOf(text);
+  const unfinished = digits.length < PHONE_LENGTH && !text.startsWith('+') && PHONE_CHARACTERS.test(text);
+  return nationalPhone(text) ?? (unfinished ? digits : text);
+}
+
+/** Empty is valid (pair with `Validators.required`); otherwise a whole Brazilian phone. */
+export function phoneFormatValidator(control: AbstractControl): ValidationErrors | null {
+  const value = String(control.value ?? '').trim();
+  return !value || nationalPhone(value) ? null : { phoneFormat: true };
+}
+
+/** Progressive layout of up to 11 digits; a whole landline has its own. */
+function layout(digits: string): string {
+  if (digits.length === PHONE_LENGTH - 1 && digits[2] !== '9') return landline(digits);
+  if (digits.length > 6) return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+  if (digits.length > 2) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+  return digits ? `(${digits}` : '';
+}
+
+function landline(digits: string): string {
+  return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+}
+
+/**
+ * Progressive `(00) 00000-0000` mask of what is being typed. Shared by the input handler and by
+ * the forms that open with a draft. A number that does not fit stays whole, without a mask, so the
+ * person sees it and the validator stops the save.
+ *
+ * `format` draws up to 11 digits, for a form with its own layout while typing.
+ */
+export function maskPhone(value: string | null | undefined, format: (digits: string) => string = layout): string {
+  const text = (value ?? '').trim().replace(/[^\d\s()+./-]/g, '');
+  const digits = nationalPhone(text) ?? digitsOf(text);
+  if (digits.length > PHONE_LENGTH) return digits;
+  return text.startsWith('+') && !nationalPhone(text) ? `+${digits}` : format(digits);
+}
+
+/**
+ * Drops the key that does not fit in a full mobile: `(55) 99999-9999` plus one digit is a slip,
+ * and that 55 is the area code. A mobile starts with 9 after the area code, so
+ * `(55) 11984-1233` is a country code still being typed and is left alone.
+ */
+function withoutExtraKey(text: string, digitsBeforeCaret: number): string {
+  if (digitsOf(text).length !== PHONE_LENGTH + 1) return text;
+  const end = digitsBeforeCaret > 0 ? caretAfterDigits(text, digitsBeforeCaret) : text.length;
+  const full = layout(digitsOf(text.slice(0, end - 1) + text.slice(end)));
+  const masked = text.startsWith('(') && text.length === full.length + 1 && FULL_MASK.test(full);
+  const areaCode = !full.startsWith(`(${COUNTRY})`) || full[5] === '9';
+  return masked && areaCode ? full : text;
+}
+
+/**
+ * Display format of a stored phone, for reading and for opening a form: 11 digits
+ * `(31) 98765-4321`, 10 digits `(31) 3300-0003`, both without the country code. Anything else
+ * comes back trimmed as it was; empty is `''`.
  */
 export function formatPhoneDisplay(value: string | null | undefined): string {
-  const digits = (value ?? '').replace(/\D/g, '');
-  if (digits.length === PHONE_LENGTH) return maskPhone(digits);
-  if (digits.length === PHONE_LENGTH - 1) {
-    return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
-  }
-  return (value ?? '').trim();
-}
-
-/**
- * Digits of a stored Brazilian phone without the country code, never cut: `+55 11 98765-4321` and
- * `5511987654321` give `11987654321`. Twelve digits without the `+` stay as they are: they may be
- * DDD 55 plus a slip.
- */
-export function withoutCountryCode(value: string | null | undefined): string {
-  const digits = (value ?? '').replace(/\D/g, '');
-  const withCountry = (value ?? '').trim().startsWith('+') || digits.length === PHONE_LENGTH + 2;
-  return withCountry && digits.startsWith('55') ? digits.slice(2) : digits;
-}
-
-/** `withoutCountryCode` capped at the phone length: what a phone field accepts while typing. */
-export function nationalPhone(value: string | null | undefined): string {
-  return normalizePhone(withoutCountryCode(value));
+  const digits = nationalPhone(value);
+  if (!digits) return (value ?? '').trim();
+  return digits.length === PHONE_LENGTH ? layout(digits) : landline(digits);
 }
 
 /**
  * What a phone field sends: the stored text itself while the field still shows it
- * (`formatPhoneDisplay`), so opening and saving never rewrites a number; else the typed digits.
+ * (`formatPhoneDisplay`), so opening and saving never rewrites a number; else what was typed.
  */
-export function phoneToSave(shown: string, stored: string | null | undefined): string {
-  return stored && shown === formatPhoneDisplay(stored) ? stored : nationalPhone(shown);
+export function phoneToSave(
+  shown: string,
+  stored: string | null | undefined,
+  typed: (shown: string) => string = phoneDigits,
+): string {
+  return stored && shown === formatPhoneDisplay(stored) ? stored : typed(shown);
 }
 
 /**
@@ -106,6 +155,10 @@ export function caretAfterDigits(masked: string, count: number): number {
 export function applyMaskedPhoneInput(
   event: Event,
   control: AbstractControl | null | undefined,
+  format?: (digits: string) => string,
 ): void {
-  applyMaskedDocumentInput(event, control, maskPhone);
+  const target = event.target;
+  if (!(target instanceof HTMLInputElement)) return;
+  const typed = digitsOf(target.value.slice(0, target.selectionStart ?? target.value.length)).length;
+  applyMaskedDocumentInput(event, control, (text) => maskPhone(withoutExtraKey(text, typed), format));
 }

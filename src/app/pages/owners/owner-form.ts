@@ -17,10 +17,13 @@ import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { SegmentedToggle } from '../../components/segmented-toggle/segmented-toggle';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
+import { DockStore } from '../../components/core/dock/dock.store';
+import { LayoutStore } from '../../components/core/layouts/layout.store';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { clearServerErrors } from '../../services/api-error';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
+import { ownedErrors } from '../../services/http-errors.context';
 import { UiNext } from '../../services/ui-next.service';
 import { OwnersService } from '../../services/owners.service';
 import { injectStillHere } from '../../services/still-here';
@@ -33,7 +36,7 @@ import {
 } from '../../utils/document-mask';
 import { maskCep } from '../../utils/cep-mask';
 import { toAddressFormValue, toOwnerAddressPayload } from '../../utils/owner-address';
-import { formatPhoneDisplay, maskPhone, nationalPhone, phoneToSave } from '../../utils/phone-mask';
+import { applyMaskedPhoneInput, formatPhoneDisplay, nationalPhone, phoneToSave } from '../../utils/phone-mask';
 import {
   PAYOUT_FREQUENCY_OPTIONS,
   feeTypeForSave,
@@ -90,6 +93,19 @@ export class OwnerForm implements OnInit {
   private readonly stillHere = injectStillHere();
 
   protected readonly next = inject(UiNext).on;
+  /** A locadora aberta: é o nome que sai no relatório quando a Administradora fica em branco. */
+  protected readonly company = inject(LayoutStore).selectedTenant;
+
+  private readonly dock = inject(DockStore);
+  /** No celular, antes de a edição abrir, o título divide a linha com o voltar e a conta: o curto cabe. */
+  protected readonly title = computed(() => {
+    if (!this.isEdit()) return 'Novo proprietário';
+    return this.dock.head() && !this.stored() ? 'Proprietário' : 'Editar proprietário';
+  });
+  protected readonly description = computed(() => {
+    if (!this.next()) return 'Dono de um ou mais carros que você administra. O repasse do mês sai destes dados.';
+    return this.isEdit() ? (this.stored()?.fullName ?? '') : 'Dono de um ou mais carros que você administra.';
+  });
   protected readonly consentText = OWNER_CONSENT_TEXT;
   protected readonly editingId = signal<string | null>(this.route.snapshot.paramMap.get('id'));
   protected readonly isEdit = computed(() => this.editingId() !== null);
@@ -181,7 +197,7 @@ export class OwnerForm implements OnInit {
   protected load(id = this.editingId() ?? ''): void {
     this.loading.set(true);
     this.loadError.set(null);
-    this.ownersService.get(id).subscribe({
+    this.ownersService.get(id, this.next() ? ownedErrors() : undefined).subscribe({
       next: ({ owner }) => {
         this.stored.set(owner);
         const address = toAddressFormValue(owner.address);
@@ -238,7 +254,7 @@ export class OwnerForm implements OnInit {
   }
 
   protected onPhoneInput(event: Event): void {
-    applyMaskedDocumentInput(event, this.form.controls.phone, (value) => maskPhone(nationalPhone(value)));
+    applyMaskedPhoneInput(event, this.form.controls.phone);
   }
 
   protected pickFeeKind(kind: 'PERCENT' | 'FIXED'): void {
@@ -260,7 +276,7 @@ export class OwnerForm implements OnInit {
     }
     if (cpf && !isValidCpf(cpf)) c.cpf.setErrors({ cpf: true });
     if (cnpj && !isValidCnpj(cnpj)) c.cnpj.setErrors({ cnpj: true });
-    if (phone && phone !== this.stored()?.phone && phone.length < 10) c.phone.setErrors({ phone: true });
+    if (phone && phone !== this.stored()?.phone && !nationalPhone(phone)) c.phone.setErrors({ phone: true });
     if (!c.pixKey.value.trim() && !(this.isEdit() && this.stored()?.pixKeyMasked)) {
       c.pixKey.setErrors({ required: true });
     }

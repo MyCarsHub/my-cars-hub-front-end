@@ -41,6 +41,7 @@ const STATUS_HINT: Readonly<Record<DriverStatus, string>> = {
   template: `
     @if (next()) {
       <app-step-progress
+        class="[&_.rc-evh]:flex-wrap [&_.rc-evh_span]:whitespace-nowrap"
         data-testid="driver-first-path"
         label="Primeiros passos"
         [progress]="progress"

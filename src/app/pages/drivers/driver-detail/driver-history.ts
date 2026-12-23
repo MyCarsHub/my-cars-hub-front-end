@@ -112,7 +112,7 @@ const LAST = 5;
 
     @if (sheet() === 'rentals') {
       <app-bottom-sheet title="Últimos aluguéis" (closed)="sheet.set(null)">
-        <app-list-group flat>
+        <app-list-group flat class="-mx-card">
           @for (r of lastRentals(); track r.id) {
             <a appListRow [routerLink]="['/alugueis', r.id]" data-last-rental>
               <span class="t"><b>{{ date(r.startDate) }} a {{ date(r.endDate) }}</b><small>{{ car(r) }}</small></span>
@@ -135,7 +135,7 @@ const LAST = 5;
       </app-bottom-sheet>
     } @else if (sheet() === 'adjustments') {
       <app-bottom-sheet title="Ajustes deste mês" (closed)="sheet.set(null)">
-        <app-list-group flat>
+        <app-list-group flat class="-mx-card">
           @for (a of monthAdjustments(); track a.id) {
             <a appListRow [routerLink]="['/ajustes', a.id]" data-adjustment>
               <span class="t"><b>{{ a.description }}</b><small>{{ due(a) }} em {{ day(a.dueDate) }}</small></span>
@@ -275,7 +275,7 @@ export class DriverHistory {
   }
 
   private finesRow(): Row | null {
-    const base = { key: 'fines', icon: 'fine', title: 'Multas' } as const;
+    const base = { key: 'fines', icon: 'alert', title: 'Multas' } as const;
     if (this.fines.isLoading()) return { ...base, detail: '', loading: true };
     const res = this.fines.value();
     if (!res) return null;

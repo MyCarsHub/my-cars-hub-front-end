@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { LoadFailed } from '../../../components/core/load-failed/load-failed';
 import { KvList } from '../../../components/core/kv-list/kv-list';
 import { PageCard } from '../../../components/core/page-card/page-card';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
@@ -26,7 +25,7 @@ import { DriverHistory } from './driver-history';
   selector: 'app-driver-detail-board',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    DriverContactsCard, DriverDocumentsCard, DriverHero, DriverHistory, KvList, LoadFailed, NotesPanel,
+    DriverContactsCard, DriverDocumentsCard, DriverHero, DriverHistory, KvList, NotesPanel,
     PageCard, StatusChip,
   ],
   host: { class: 'block' },
@@ -36,15 +35,14 @@ import { DriverHistory } from './driver-history';
       <div class="min-w-0 space-y-stack">
         @if (rentals() === undefined) {
           <div class="h-40 rounded-card bg-placeholder-fill animate-pulse motion-reduce:animate-none" aria-hidden="true"></div>
-        } @else if (rentals() === 'failed') {
-          <app-load-failed message="Não foi possível carregar o aluguel deste motorista." [canGoBack]="false" (retry)="retryRentals.emit()" />
-        } @else if (rentals()) {
+        } @else if (rentals() && rentals() !== 'failed') {
+          <!-- Se os aluguéis falham, quem diz e tenta de novo é a linha deles no Histórico. -->
           <app-driver-hero [driver]="d" [rental]="rental()" [detail]="detail()" [cnhExpired]="cnh().days < 0" (reactivate)="reactivate.emit()" />
         }
         <app-driver-history [driverId]="d.id" [rentals]="rentals()" [rentalsTotal]="rentalsTotal()" [rental]="rental()" [detail]="detail()"
           [today]="today()" (retryRentals)="retryRentals.emit()" />
         <div class="@container"><app-driver-documents-card [driverId]="d.id" [isAppDriver]="d.isAppDriver" /></div>
-        <app-notes-panel linkType="DRIVER" [linkId]="d.id" [linkLabel]="d.name" />
+        <app-notes-panel linkType="DRIVER" [linkId]="d.id" [linkLabel]="d.name" emptyHint="Registre combinados e reclamações aqui." />
       </div>
 
       <div class="grid min-w-0 items-start gap-stack md:max-lg:grid-cols-2">
@@ -52,7 +50,7 @@ import { DriverHistory } from './driver-history';
           @if (cnh().chip; as chip) {
             <app-status-chip cardActions size="sm" [tone]="chip.tone" data-cnh-chip>{{ chip.label }}</app-status-chip>
           }
-          <div class="px-4 pb-4 sm:px-6">
+          <div class="px-card pb-4 sm:px-6">
             @if (d.licenseNumber) {
               <dl appKvList flush dense class="py-0!">
                 <div><dt>Número</dt><dd>{{ d.licenseNumber }}</dd></div>
@@ -66,7 +64,7 @@ import { DriverHistory } from './driver-history';
         </app-page-card>
 
         <app-page-card title="Contato">
-          <div class="px-4 pb-4 sm:px-6">
+          <div class="px-card pb-4 sm:px-6">
             <dl appKvList flush dense class="py-0!">
               <div><dt>Telefone</dt><dd>{{ d.contact.phone ? phone(d.contact.phone) : '—' }}</dd></div>
               <div><dt>E-mail</dt><dd>{{ d.contact.email || '—' }}</dd></div>
@@ -80,7 +78,7 @@ import { DriverHistory } from './driver-history';
         </app-page-card>
 
         <app-page-card title="Pessoal" class="md:max-lg:col-span-2">
-          <div class="px-4 pb-4 sm:px-6">
+          <div class="px-card pb-4 sm:px-6">
             <dl appKvList flush dense class="py-0!">
               <div><dt>RG</dt><dd>{{ rg() }}</dd></div>
               <div><dt>{{ d.document.type || 'Documento' }}</dt><dd>{{ d.document.value || '—' }}</dd></div>

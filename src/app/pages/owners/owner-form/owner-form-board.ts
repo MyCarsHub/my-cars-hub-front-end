@@ -24,7 +24,7 @@ import {
   fullDate,
   parsePercent,
 } from '../../../utils/owners-view';
-import { phoneToSave } from '../../../utils/phone-mask';
+import { nationalPhone, phoneToSave } from '../../../utils/phone-mask';
 import { isValidCnpj } from '../../../utils/validators/cnpj.validator';
 import { isValidCpf } from '../../../utils/validators/cpf.validator';
 import { ptBrMoneyCents } from '../../../utils/validators/ptbr-money.validator';
@@ -190,7 +190,7 @@ export class OwnerFormBoard {
     return [
       this.text('fullName') ? '' : 'nome',
       this.document() ? '' : 'CPF ou CNPJ',
-      phone && (phone === this.stored()?.phone || phone.length >= 10) ? '' : 'telefone',
+      phone && (phone === this.stored()?.phone || nationalPhone(phone)) ? '' : 'telefone',
       this.text('pixKey') || this.stored()?.pixKeyMasked ? '' : 'chave Pix',
       this.feeValue() == null ? 'taxa' : '',
       this.text('consent') === 'true' ? '' : 'autorização do proprietário',

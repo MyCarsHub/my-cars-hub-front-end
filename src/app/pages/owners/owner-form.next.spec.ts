@@ -1,9 +1,13 @@
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { NEVER, Observable, of } from 'rxjs';
-import { describe, expect, it } from 'vitest';
+import { NEVER, Observable, of, throwError } from 'rxjs';
+import { describe, expect, it, vi } from 'vitest';
 
+import { DockStore } from '../../components/core/dock/dock.store';
+import { LayoutStore } from '../../components/core/layouts/layout.store';
+import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
 import { OwnersService } from '../../services/owners.service';
 import { provideUiNextOn } from '../../services/ui-next.testing';
 import type { Owner } from '../../types/owner.types';
@@ -32,14 +36,17 @@ describe('OwnerForm no visual novo', () => {
     expect(el.textContent).toContain('Informe o nome completo ou a razão social.');
   });
 
+  let get: ReturnType<typeof vi.fn<(id: string, context?: HttpContext) => Observable<unknown>>>;
+
   function mount(owner: Partial<Owner> | null, read?: Observable<never>) {
+    get = vi.fn((_id: string, _context?: HttpContext) => read ?? of({ owner, vehicles: [] }));
     TestBed.configureTestingModule({
       providers: [
         provideUiNextOn(),
         provideRouter([]),
         provideNoopAnimations(),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(owner ? { id: 'o1' } : {}) } } },
-        { provide: OwnersService, useValue: { get: () => read ?? of({ owner, vehicles: [] }) } },
+        { provide: OwnersService, useValue: { get } },
       ],
     });
     const fixture = TestBed.createComponent(OwnerForm);
@@ -86,6 +93,45 @@ describe('OwnerForm no visual novo', () => {
     el.querySelector<HTMLButtonElement>('[data-owner-cnpj-remove]')!.click();
     fixture.detectChanges();
     expect(summary()).toContain('Falta para salvarCPF ou CNPJ');
+  });
+
+  const head = (el: HTMLElement) => el.querySelector('header')!.textContent!.replace(/\s+/g, ' ').trim();
+
+  it.each([
+    ['lendo', NEVER],
+    ['falhou', throwError(() => new HttpErrorResponse({ status: 500 }))],
+  ])('edição que ainda não abriu (%s): título curto e nada do cadastro novo', (_, read) => {
+    const { el, fixture } = mount({ id: 'o1' }, read);
+    expect(el.querySelector('h1')!.textContent!.trim()).toBe('Editar proprietário');
+    TestBed.inject(DockStore).head.set('form');
+    fixture.detectChanges();
+    expect(el.querySelector('h1')!.textContent!.trim()).toBe('Proprietário');
+    expect(head(el)).not.toContain('Dono de um ou mais carros');
+  });
+
+  it('aberta, a edição tem o título do desenho e o nome da pessoa', () => {
+    const { el } = mount({ id: 'o1', fullName: 'Lima Frotas', pixKeyMasked: 'f***@exemplo.test' });
+    expect(el.querySelector('h1')!.textContent!.trim()).toBe('Editar proprietário');
+    expect(head(el)).toContain('Lima Frotas');
+    expect(el.querySelector('[data-owner-pix]')!.closest('app-form-field')!.textContent).toContain(
+      'O Pix é feito por você, no seu banco.',
+    );
+  });
+
+  it('o e-mail diz para que serve, e a administradora mostra o nome da locadora', () => {
+    const { el, fixture } = mount(null);
+    const store = TestBed.inject(LayoutStore);
+    store.selectedTenant.set({ ...store.selectedTenant(), id: 'c1', name: 'Locadora Exemplo' });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-owner-email]')!.closest('app-form-field')!.textContent).toContain(
+      'Para onde vai a prestação de contas.',
+    );
+    expect(el.querySelector<HTMLInputElement>('[data-owner-administrator]')!.placeholder).toBe('Locadora Exemplo');
+  });
+
+  it('a falha da leitura é da página: nenhum aviso geral repete', () => {
+    mount({ id: 'o1', fullName: 'Lima Frotas' });
+    expect(get.mock.calls[0][1]?.get(OWNED_HTTP_ERRORS)).toBe(true);
   });
 
   it('abrindo a edição, blocos no lugar dos campos, nunca um formulário vazio', () => {

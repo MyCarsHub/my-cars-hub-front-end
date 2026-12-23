@@ -71,12 +71,6 @@ export function formatPhone(digits: string): string {
   return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7, 11)}`;
 }
 
-/** Máscara quando os dígitos cabem nela (10 ou 11); senão o texto como está, sem cortar nada. */
-export function contactPhoneDisplay(value: string): string {
-  const digits = value.replace(/\D/g, '');
-  return digits.length === 10 || digits.length === 11 ? formatPhone(digits) : value;
-}
-
 /** Bloqueia o que não é número ANTES de entrar no campo; colar passa e o `(input)` limpa. */
 export function onlyDigits(event: InputEvent): void {
   if (event.inputType === 'insertText' && event.data && !/^\d+$/.test(event.data)) {

@@ -11,7 +11,7 @@ import {
   LedgerEntry,
   LedgerKind,
 } from '../types/driver-ledger.types';
-import { withoutCountryCode } from './phone-mask';
+import { phoneDigits } from './phone-mask';
 
 /**
  * The seam between the `/v1/driver/**` wire shape and what the screens read.
@@ -190,7 +190,7 @@ export function toDriverProfile(raw: unknown): DriverProfileData {
     documentType: r['documentType'] === 'CNPJ' ? 'CNPJ' : 'CPF',
     documentMasked: maskDocumentForDisplay(str(r['documentMasked'])),
     email: str(r['email']),
-    phone: withoutCountryCode(str(r['phone'])),
+    phone: phoneDigits(str(r['phone'])),
     licenseCategory: str(r['licenseCategory']),
     licenseExpiry: str(r['licenseExpiry']),
     address: toAddress(r['address']),

@@ -13,13 +13,14 @@ import { NgTemplateOutlet } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { Button } from '../../components/core/button/button';
-import { Icon } from '../../components/core/icon/icon';
+import { ListRow } from '../../components/core/list-group/list-group';
 import { UiNext } from '../../services/ui-next.service';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
 import { BottomSheet } from '../../components/core/bottom-sheet/bottom-sheet';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { PageCard } from '../../components/core/page-card/page-card';
+import { FieldBox } from '../../components/form-field/field-box';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { ApiErrorService } from '../../services/api-error.service';
@@ -33,6 +34,8 @@ import {
   ThirdPartyContact,
 } from '../../types/driver.types';
 import { formatPersonName } from '../../utils/display-format';
+import { applyMaskedPhoneInput, formatPhoneDisplay, phoneDigits } from '../../utils/phone-mask';
+import { formatPhone } from './driver-form/driver-contact-group';
 
 /**
  * Contatos de terceiros no detalhe do motorista: lista na ordem do servidor e, depois do
@@ -49,33 +52,33 @@ import { formatPersonName } from '../../utils/display-format';
     ReactiveFormsModule,
     AlertBanner,
     Button,
-    Icon,
+    ListRow,
     NgTemplateOutlet,
     ActionsMenu,
     BottomSheet,
     ConfirmDialog,
     PageCard,
+    FieldBox,
     FormField,
     FieldControl,
     PersonNamePipe,
   ],
   template: `
     @if (next()) {
-      <section class="space-y-3 pt-4" aria-labelledby="driver-contacts-title">
-        <div class="flex min-h-11 items-center justify-between gap-3">
-          <h3 id="driver-contacts-title" class="text-base font-medium text-fg">Contatos de terceiros</h3>
-          @if (contacts().length < maxContacts) {
-            <button type="button" appButton="neutral" appButtonSize="sm" class="shrink-0" data-contact-add (click)="openAdd()">
-              <app-icon name="plus" [size]="20" /> Adicionar
-            </button>
-          }
-        </div>
+      <section class="space-y-1" aria-labelledby="driver-contacts-title">
+        <!-- Mais uma linha da lista do cartão, como no desenho; a linha inteira responde ao toque. -->
+        @if (contacts().length < maxContacts) {
+          <button type="button" appListRow class="min-h-11! p-0!" data-contacts-row data-contact-add (click)="openAdd()">
+            <span id="driver-contacts-title" class="t text-base text-fg-muted">Contatos de terceiros</span>&ngsp;
+            <span class="v add text-base!">Adicionar</span>
+          </button>
+        } @else {
+          <p id="driver-contacts-title" class="flex min-h-11 items-center text-base text-fg-muted" data-contacts-row>Contatos de terceiros</p>
+        }
         @if (actionError(); as failure) {
           <app-alert-banner variant="error" [message]="failure" />
         }
-        @if (contacts().length === 0) {
-          <p class="text-base text-fg-muted">Nenhum contato de terceiro cadastrado.</p>
-        } @else {
+        @if (contacts().length > 0) {
           <ul class="space-y-2" data-third-party-contacts>
             @for (contact of contacts(); track contact.id ?? $index) {
               <li class="flex min-h-11 items-center justify-between gap-3" [attr.data-contact-row]="$index">
@@ -219,7 +222,7 @@ import { formatPersonName } from '../../utils/display-format';
                 appFieldControl
                 type="tel"
                 inputmode="numeric"
-                maxlength="15"
+                maxlength="30"
                 placeholder="(11) 98765-4321"
                 [value]="phoneDisplay()"
                 (beforeinput)="onPhoneBeforeInput($event)"
@@ -237,23 +240,31 @@ import { formatPersonName } from '../../utils/display-format';
               [control]="form.controls.relationship"
               [messages]="relationshipMessages"
             >
-              <select
-                appFieldControl
-                formControlName="relationship"
-                class="w-full px-4 py-3 rounded-xl border border-edge-field bg-surface text-fg
-                       text-base min-h-[48px]
-                       focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-              >
-                <option value="">Selecione</option>
-                @for (opt of relationships; track opt.value) {
-                  <option [value]="opt.value">{{ opt.label }}</option>
-                }
-              </select>
+              <app-field-box select>
+                <select
+                  appFieldControl
+                  formControlName="relationship"
+                  class="w-full px-4 py-3 rounded-xl border border-edge-field bg-surface text-fg
+                         text-base min-h-[48px] next:has-[option[value='']:checked]:text-fg-subtle
+                         focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+                >
+                  <option value="">Selecione</option>
+                  @for (opt of relationships; track opt.value) {
+                    <option [value]="opt.value">{{ opt.label }}</option>
+                  }
+                </select>
+              </app-field-box>
             </app-form-field>
           </form>
         </div>
 
-        <div sheetFooter class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+        <div sheetFooter [class]="next() ? 'flex flex-wrap-reverse gap-2' : 'flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2'">
+          @if (next()) {
+          <button type="button" appButton="neutral" class="min-w-fit grow basis-1/4" [disabled]="saving()" data-contact-cancel
+            (click)="requestCloseSheet()">Cancelar</button>
+          <button type="submit" appButton form="driver-contact-form" class="min-w-fit grow basis-2/5" data-contact-submit
+            [phase]="saving() ? 'busy' : 'idle'">{{ kind === 'edit' ? 'Salvar' : 'Adicionar' }}</button>
+          } @else {
           <button
             type="button"
             (click)="requestCloseSheet()"
@@ -282,6 +293,7 @@ import { formatPersonName } from '../../utils/display-format';
               Adicionar
             }
           </button>
+          }
         </div>
       </app-bottom-sheet>
     }
@@ -371,14 +383,14 @@ export class DriverContactsCard {
   protected openEdit(contact: ThirdPartyContact): void {
     const stored = contact.phone ?? '';
     const digits = stored.replace(/\D/g, '');
-    const legacy = digits.length > 11 ? stored : null;
+    const legacy = digits.length > 11 || stored.trim().startsWith('+') ? stored : null;
     this.form.reset({
       fullName: contact.fullName ?? '',
-      phone: legacy ? digits : digits.slice(0, 11),
+      phone: digits,
       relationship: contact.relationship ?? '',
     });
     this.setLegacyPhone(legacy);
-    this.phoneDisplay.set(legacy ?? this.maskPhone(digits));
+    this.phoneDisplay.set(formatPhoneDisplay(stored));
     this.openSheet('edit', contact);
   }
 
@@ -421,11 +433,12 @@ export class DriverContactsCard {
 
   protected onPhoneInput(event: Event): void {
     if (this.legacyPhone()) this.setLegacyPhone(null);
-    const raw = (event.target as HTMLInputElement).value.replace(/\D/g, '').slice(0, 11);
+    applyMaskedPhoneInput(event, null, formatPhone);
+    const shown = (event.target as HTMLInputElement).value;
     const ctrl = this.form.controls.phone;
-    ctrl.setValue(raw);
+    ctrl.setValue(phoneDigits(shown));
     ctrl.markAsTouched();
-    this.phoneDisplay.set(this.maskPhone(raw));
+    this.phoneDisplay.set(shown);
   }
 
   protected submit(): void {
@@ -499,20 +512,7 @@ export class DriverContactsCard {
     });
   }
 
-  /** Máscara progressiva enquanto digita — mesma do cadastro (driver-form). */
-  private maskPhone(digits: string): string {
-    const d = digits.slice(0, 11);
-    if (d.length === 0) return '';
-    if (d.length <= 2) return `(${d}`;
-    if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
-    if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
-    return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7, 11)}`;
-  }
-
   protected formatPhone(phone: string | null | undefined): string {
-    const d = (phone ?? '').replace(/\D/g, '');
-    if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
-    if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
-    return phone ?? '—';
+    return formatPhoneDisplay(phone) || '—';
   }
 }

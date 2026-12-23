@@ -20,6 +20,7 @@ import type {
   DriverResponse,
   UpdateDriverRequest,
 } from '../../types/driver.types';
+import { PHONES, acceptsPaste } from '../../utils/phone-cases.testing';
 
 /**
  * Covers the RG mask behavior:
@@ -863,10 +864,10 @@ describe.each(LOOKS)('DriverForm — contatos de terceiros (FEAT-0067) ($look)',
       return { ...editDriver, thirdPartyContacts: contacts };
     }
 
-    it('mostra o telefone com DDI como está e salvar outra coisa não manda os contatos', () => {
+    it('mostra o telefone com DDI sem o código do país e salvar outra coisa não manda os contatos', () => {
       configure('drv-1', withContacts([{ id: 'ct-1', fullName: 'Carlos', phone: DDI_PHONE, relationship: 'UNCLE' }]));
 
-      expect(phoneInput(0).value).toBe(DDI_PHONE);
+      expect(phoneInput(0).value).toBe('(11) 98765-4321');
       renameDriver('Fulano de Tal');
       submit();
 
@@ -896,6 +897,23 @@ describe.each(LOOKS)('DriverForm — contatos de terceiros (FEAT-0067) ($look)',
 
       expect(update).not.toHaveBeenCalled();
       expect(el().querySelector('#motorista-contato-terceiro-telefone-0-error')).not.toBeNull();
+    });
+
+    it.each(PHONES)('contato com +55 trocado por %s mostra %s e salva %s', (typed, shown, digits) => {
+      configure('drv-1', withContacts([{ id: 'ct-1', fullName: 'Carlos', phone: DDI_PHONE, relationship: 'UNCLE' }]));
+      expect(acceptsPaste(phoneInput(0))).toBe(true);
+      typeInto(phoneInput(0), typed);
+      expect(phoneInput(0).value).toBe(shown);
+      submit();
+      expect((update.mock.calls[0][1] as UpdateDriverRequest).thirdPartyContacts?.[0].phone).toBe(digits);
+    });
+
+    it('contato de outro país: aparece inteiro e mexer nele cobra a regra', () => {
+      configure('drv-1', withContacts([{ id: 'ct-1', fullName: 'Carlos', phone: '+1 415 555 0100', relationship: 'UNCLE' }]));
+      expect(phoneInput(0).value).toBe('+1 415 555 0100');
+      typeInto(phoneInput(0), '+1 415 555 0101');
+      submit();
+      expect(update).not.toHaveBeenCalled();
     });
 
     it('telefone curto gravado não trava salvar outra alteração', () => {

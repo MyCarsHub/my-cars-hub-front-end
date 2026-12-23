@@ -14,6 +14,7 @@ import type {
   CompanyContact as CompanyContactBlock,
 } from '../../../types/company-contact.types';
 import { EMPTY_COMPANY_CONTACT } from '../../../types/company-contact.types';
+import { PHONES, UNFIT_PHONES, acceptsPaste, putPhone, typePhone } from '../../../utils/phone-cases.testing';
 
 /**
  * Cobre Configurações → Dados de contato da empresa.
@@ -209,13 +210,50 @@ describe('CompanyContact (Configurações → Dados de contato)', () => {
     }
   });
 
-  it.each(['+55 11 98412-3377', '5511984123377'])('telefone gravado %s: abre inteiro e, intocado, volta igual', (phone) => {
-    configure(of(snapshotOf({ ...FILLED, phone })));
-    const fixture = render();
-    expect(contactGroup(fixture).form.controls.contact.getRawValue().phone).toBe(phone);
+  describe('telefone', () => {
+    const open = (phone: string) => {
+      configure(of(snapshotOf({ ...FILLED, phone })));
+      const fixture = render();
+      const field = host(fixture).querySelector<HTMLInputElement>('#empresa-telefone')!;
+      const saved = () => {
+        contactGroup(fixture).save();
+        fixture.detectChanges();
+        return (saveSpy.mock.calls[0] as [string, CompanyContactPayload] | undefined)?.[1].phone;
+      };
+      return { fixture, field, saved };
+    };
 
-    contactGroup(fixture).save();
-    expect((saveSpy.mock.calls[0] as [string, CompanyContactPayload])[1].phone).toBe(phone);
+    it.each([
+      ['+55 11 98412-3377', '(11) 98412-3377'],
+      ['551132654321', '(11) 3265-4321'],
+      ['55999999999', '(55) 99999-9999'],
+    ])('gravado %s abre como %s e, intocado, volta igual', (stored, shown) => {
+      const { field, saved } = open(stored);
+      expect(field.value).toBe(shown);
+      expect(saved()).toBe(stored);
+    });
+
+    it.each(PHONES)('trocado por %s mostra e salva %s', (typed, shown) => {
+      const { field, saved } = open('+55 11 98412-3377');
+      expect(acceptsPaste(field)).toBe(true);
+      putPhone(field, typed);
+      expect(field.value).toBe(shown);
+      expect(saved()).toBe(shown);
+    });
+
+    it('digitado tecla a tecla com o 55 na frente', () => {
+      const { field, saved } = open('11987654321');
+      putPhone(field, '');
+      typePhone(field, '5511984123378');
+      expect(saved()).toBe('(11) 98412-3378');
+    });
+
+    it.each(UNFIT_PHONES)('%s não é salvo e diz por quê', (typed) => {
+      const { field, saved, fixture } = open('11987654321');
+      putPhone(field, typed);
+      expect(saved()).toBeUndefined();
+      expect(host(fixture).querySelector('#empresa-telefone-error')?.textContent).toContain('DDD');
+    });
   });
 
   it('limpar o BLOCO INTEIRO manda "" nas onze chaves — é assim que se apaga o contato', () => {

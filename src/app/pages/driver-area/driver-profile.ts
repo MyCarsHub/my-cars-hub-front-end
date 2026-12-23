@@ -6,7 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { PageCard } from '../../components/core/page-card/page-card';
@@ -25,19 +25,12 @@ import { DriverProfileData, DriverProfileUpdate } from '../../types/driver-ledge
 import { BR_UFS } from '../../utils/br-ufs';
 import { maskCep } from '../../utils/cep-mask';
 import { onCepAutofillInput } from '../../utils/cep-autofill';
-import { applyMaskedPhoneInput, maskPhone, normalizePhone } from '../../utils/phone-mask';
+import { applyMaskedPhoneInput, formatPhoneDisplay, phoneDigits, phoneFormatValidator } from '../../utils/phone-mask';
 import { companyRoleLabel } from '../../utils/role-labels';
 import { ThemePicker } from '../../components/theme-picker/theme-picker';
 import { formatVehicleLabel } from '../../utils/display-format';
 import { PlatePipe } from '../../pipes/plate.pipe';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
-
-/** DDD + number: 10 (landline) or 11 (mobile) digits — the server's own rule. */
-export function phoneDigitsValidator(control: AbstractControl): ValidationErrors | null {
-  const digits = normalizePhone(String(control.value ?? ''));
-  if (digits === '') return null;
-  return digits.length === 10 || digits.length === 11 ? null : { phoneFormat: true };
-}
 
 /**
  * `/perfil` for a DRIVER, drawn from the owner's prototype (`Motorista Perfil.dc.html`): his
@@ -153,7 +146,7 @@ export class DriverProfile implements OnInit {
    * the page must not force him to invent one just to fix a phone number.
    */
   protected readonly form = this.fb.nonNullable.group({
-    phone: ['', [Validators.required, phoneDigitsValidator]],
+    phone: ['', [Validators.required, phoneFormatValidator]],
     address: this.fb.nonNullable.group({
       cep: ['', [Validators.pattern(/^\d{5}-?\d{3}$/), Validators.maxLength(9)]],
       street: ['', [Validators.maxLength(180)]],
@@ -226,7 +219,7 @@ export class DriverProfile implements OnInit {
     }
 
     const raw = this.form.getRawValue();
-    const payload: DriverProfileUpdate = { phone: normalizePhone(raw.phone) };
+    const payload: DriverProfileUpdate = { phone: phoneDigits(raw.phone) };
     if (this.addressStarted()) {
       const a = raw.address;
       payload.address = {
@@ -271,7 +264,7 @@ export class DriverProfile implements OnInit {
   private hydrate(profile: DriverProfileData): void {
     const a = profile.address;
     this.form.reset({
-      phone: maskPhone(profile.phone),
+      phone: formatPhoneDisplay(profile.phone),
       address: {
         cep: maskCep(a?.cep ?? ''),
         street: a?.street ?? '',

@@ -1,3 +1,4 @@
+import type { HttpContext } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { EMPTY, Subject, of } from 'rxjs';
@@ -7,7 +8,9 @@ import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { DriverForm } from './driver-form';
 import { DriverService } from '../../services/driver.service';
 import { CepService } from '../../services/cep.service';
+import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
 import type { DriverResponse, UpdateDriverRequest } from '../../types/driver.types';
+import { PHONES, UNFIT_PHONES, acceptsPaste, putPhone, typePhone } from '../../utils/phone-cases.testing';
 
 /**
  * Trava no aluguel (dono, 08/12; prancha AlugFaltaCompletar): editing a driver accepts an
@@ -101,6 +104,20 @@ describe.each(LOOKS)('DriverForm — trava no aluguel ($look)', ({ next }) => {
     return { update, navigate, navigateByUrl, fixture, el, c: fixture.componentInstance as unknown as Internals };
   }
 
+  it.runIf(next)('os exemplos dos campos são os do desenho', () => {
+    const { el } = setup(incomplete);
+    const example = (id: string) => el.querySelector<HTMLInputElement>(id)!.placeholder;
+    expect(example('#motorista-rg')).toBe('00.000.000-0');
+    expect(example('#motorista-nacionalidade')).toBe('Brasileira');
+    expect(example('input[type=email]')).toBe('nome@exemplo.com');
+  });
+
+  it('só o visual novo cala o aviso geral da leitura', () => {
+    setup(complete);
+    const read = TestBed.inject(DriverService).getOne as unknown as { mock: { calls: [string, HttpContext?][] } };
+    expect(read.mock.calls[0][1]?.get(OWNED_HTTP_ERRORS) ?? false).toBe(next);
+  });
+
   // O servidor só aceita DDD + número (10 ou 11 dígitos): o +55 sai, o número nunca é cortado.
   it.each([
     ['+55 11 98412-3377', '(11) 98412-3377', '11984123377'],
@@ -108,6 +125,8 @@ describe.each(LOOKS)('DriverForm — trava no aluguel ($look)', ({ next }) => {
     ['+55 11 3265-4321', '(11) 3265-4321', '1132654321'],
     ['11984123377', '(11) 98412-3377', '11984123377'],
     ['1132654321', '(11) 3265-4321', '1132654321'],
+    ['551132654321', '(11) 3265-4321', '1132654321'],
+    ['55999999999', '(55) 99999-9999', '55999999999'],
   ])('telefone gravado %s: abre inteiro e, intocado, salva o mesmo número', (stored, shown, sent) => {
     const { update, c, el } = setup({ ...complete, contact: { email: 'a@b.com', phone: stored } } as DriverResponse);
     expect(el.querySelector<HTMLInputElement>('#motorista-phone')!.value).toBe(shown);
@@ -115,9 +134,41 @@ describe.each(LOOKS)('DriverForm — trava no aluguel ($look)', ({ next }) => {
     expect((update.mock.calls[0][1] as UpdateDriverRequest).contact.phone).toBe(sent);
   });
 
-  it('telefone gravado que não cabe na regra: aparece inteiro e o salvar pede a correção, sem cortar', () => {
-    const { update, c, el } = setup({ ...complete, contact: { email: 'a@b.com', phone: '551132654321' } } as DriverResponse);
-    expect(el.querySelector<HTMLInputElement>('#motorista-phone')!.value).toBe('551132654321');
+  const withPhone = (phone: string) => ({ ...complete, contact: { email: 'a@b.com', phone } }) as DriverResponse;
+  const phoneField = (el: HTMLElement) => el.querySelector<HTMLInputElement>('#motorista-phone')!;
+
+  it.each(PHONES)('telefone trocado por %s: mostra %s e salva %s', (typed, shown, digits) => {
+    const { update, c, el, fixture } = setup(withPhone('+55 11 98412-3377'));
+    expect(acceptsPaste(phoneField(el))).toBe(true);
+    putPhone(phoneField(el), typed);
+    fixture.detectChanges();
+    expect(phoneField(el).value).toBe(shown);
+    c.submit();
+    expect((update.mock.calls[0][1] as UpdateDriverRequest).contact.phone).toBe(digits);
+  });
+
+  it('telefone digitado tecla a tecla com o 55 na frente salva o número certo', () => {
+    const { update, c, el, fixture } = setup(withPhone('11987654321'));
+    putPhone(phoneField(el), '');
+    typePhone(phoneField(el), '5511984123378', () => fixture.detectChanges());
+    expect(phoneField(el).value).toBe('(11) 98412-3378');
+    c.submit();
+    expect((update.mock.calls[0][1] as UpdateDriverRequest).contact.phone).toBe('11984123378');
+  });
+
+  it.each(['+1 415 555 0100', '119841233771'])('telefone gravado %s não cabe: inteiro na tela, salvar pede a correção', (stored) => {
+    const { update, c, el, fixture } = setup(withPhone(stored));
+    expect(phoneField(el).value).toBe(stored);
+    c.submit();
+    fixture.detectChanges();
+    expect(update).not.toHaveBeenCalled();
+    expect(el.querySelector('#motorista-phone-error')).not.toBeNull();
+  });
+
+  it.each(UNFIT_PHONES)('telefone trocado por %s não salva', (typed) => {
+    const { update, c, el } = setup(withPhone('11987654321'));
+    putPhone(phoneField(el), typed);
+    expect(phoneField(el).value.replace(/\D/g, '')).toBe(typed.replace(/\D/g, ''));
     c.submit();
     expect(update).not.toHaveBeenCalled();
   });

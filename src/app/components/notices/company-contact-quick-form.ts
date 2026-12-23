@@ -19,7 +19,7 @@ import { NotificationService } from '../../services/notification.service';
 import { SessionService } from '../../services/session.service';
 import { CompanyContactPayload, CompanyContactSnapshot } from '../../types/company-contact.types';
 import { applyMaskedCepInput, maskCep, normalizeCep } from '../../utils/cep-mask';
-import { applyMaskedPhoneInput, formatPhoneDisplay } from '../../utils/phone-mask';
+import { applyMaskedPhoneInput, formatPhoneDisplay, phoneFormatValidator, phoneToSave } from '../../utils/phone-mask';
 import { AlertBanner } from '../alert-banner/alert-banner';
 import { FieldControl, FormField } from '../form-field/form-field';
 
@@ -163,14 +163,14 @@ export class CompanyContactQuickForm implements OnInit {
 
   protected readonly m = {
     required: { required: REQUIRED },
-    phone: { required: REQUIRED, maxlength: 'O telefone deve ter no máximo 30 caracteres.' },
+    phone: { required: REQUIRED, phoneFormat: 'Telefone com DDD, 10 ou 11 números.' },
     email: { required: REQUIRED, email: 'Informe um e-mail válido.' },
     cep: { required: REQUIRED, pattern: 'CEP inválido (00000-000).' },
     uf: { required: REQUIRED, pattern: 'Use 2 letras (ex.: SP).' },
   } as const;
 
   protected readonly form = this.fb.nonNullable.group({
-    phone: ['', [Validators.required, Validators.maxLength(30)]],
+    phone: ['', [Validators.required, phoneFormatValidator]],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(180)]],
     addressCep: ['', [Validators.required, Validators.pattern(/^\d{5}-\d{3}$/)]],
     addressStreet: ['', [Validators.required, Validators.maxLength(180)]],
@@ -312,7 +312,7 @@ export class CompanyContactQuickForm implements OnInit {
   private payload(): CompanyContactPayload {
     const r = this.form.getRawValue();
     return {
-      phone: clean(r.phone),
+      phone: phoneToSave(r.phone, this.snapshot?.contact.phone, clean),
       email: clean(r.email),
       addressStreet: clean(r.addressStreet),
       addressNumber: clean(r.addressNumber),

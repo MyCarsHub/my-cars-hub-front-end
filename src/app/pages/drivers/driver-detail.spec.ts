@@ -148,7 +148,8 @@ describe.each(LOOKS)('DriverDetail — contatos de terceiros (FEAT-0067) ($look)
     await setup(baseDriver);
 
     expect(contactRows()).toHaveLength(0);
-    expect(host().textContent).toContain('Nenhum contato de terceiro cadastrado.');
+    if (next) expect(host().querySelector('button[data-contacts-row]')?.textContent).toContain('Adicionar');
+    else expect(host().textContent).toContain('Nenhum contato de terceiro cadastrado.');
   });
 
   /**
@@ -162,7 +163,8 @@ describe.each(LOOKS)('DriverDetail — contatos de terceiros (FEAT-0067) ($look)
     await setup(semChave as unknown as DriverResponse);
 
     expect(contactRows()).toHaveLength(0);
-    expect(host().textContent).toContain('Nenhum contato de terceiro cadastrado.');
+    if (next) expect(host().querySelector('button[data-contacts-row]')?.textContent).toContain('Adicionar');
+    else expect(host().textContent).toContain('Nenhum contato de terceiro cadastrado.');
     // A página continua de pé com os cards vizinhos.
     expect(host().textContent).toContain('João da Silva');
   });

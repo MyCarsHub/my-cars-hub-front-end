@@ -149,7 +149,7 @@ export class DriverHero {
   /** Só um telefone brasileiro inteiro abre conversa; qualquer outro ficaria sem destino. */
   protected readonly whatsapp = computed(() => {
     const digits = nationalPhone(this.driver().contact?.phone);
-    return digits.length === 10 || digits.length === 11 ? `https://wa.me/55${digits}` : null;
+    return digits ? `https://wa.me/55${digits}` : null;
   });
 
   constructor() {

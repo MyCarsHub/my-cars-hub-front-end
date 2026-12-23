@@ -15,7 +15,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   AbstractControl,
-  FormBuilder,
+  FormBuilder, FormControl,
   ValidatorFn,
   ReactiveFormsModule,
   Validators,
@@ -47,6 +47,7 @@ import { clearServerErrors } from '../../services/api-error';
 import { NotificationService } from '../../services/notification.service';
 import { DriverService } from '../../services/driver.service';
 import { InvitesService } from '../../services/invites.service';
+import { ownedErrors } from '../../services/http-errors.context';
 import { SessionService } from '../../services/session.service';
 import { injectStillHere } from '../../services/still-here';
 import { driverInviteOutcome } from '../../services/driver-invite-outcome';
@@ -80,8 +81,8 @@ import { createProgress, progressDone } from '../../components/core/step-progres
 import { onboardingNextState } from '../../components/onboarding-path/onboarding-path';
 import { DriverFirstPath, DriverFormActions, DriverMoreData, DriverStatusCard, FIRST_DRIVER_PARAM } from './driver-first-mode';
 import { DriverDocumentsCard } from './driver-documents-card';
-import { formatPhoneDisplay, withoutCountryCode } from '../../utils/phone-mask';
-import { contactGroup, contactPhoneDisplay, formatPhone, onlyDigits, ThirdPartyContactGroup } from './driver-form/driver-contact-group';
+import { applyMaskedPhoneInput, formatPhoneDisplay, phoneDigits } from '../../utils/phone-mask';
+import { contactGroup, formatPhone, onlyDigits, ThirdPartyContactGroup } from './driver-form/driver-contact-group';
 import { DriverContactsFields } from './driver-form/driver-contacts-fields';
 import { DriverFormBoard } from './driver-form/driver-form-board';
 import { DRIVER_FORM_MESSAGES } from './driver-form/driver-form-messages';
@@ -464,7 +465,7 @@ export class DriverForm implements OnInit {
     for (const contact of list) {
       this.contactsArray.push(contactGroup(contact), { emitEvent: false });
     }
-    this.contactPhoneDisplays.set(list.map((c) => contactPhoneDisplay(c.phone ?? '')));
+    this.contactPhoneDisplays.set(list.map((c) => formatPhoneDisplay(c.phone)));
     this.contactsChanged = false;
   }
 
@@ -482,13 +483,7 @@ export class DriverForm implements OnInit {
   }
 
   protected onContactPhoneInput(index: number, event: Event): void {
-    // Sem `slice`: dígito a mais (ex.: um DDI herdado) vira erro visível no campo, nunca um
-    // número cortado em silêncio.
-    const raw = (event.target as HTMLInputElement).value.replace(/\D/g, '');
-    const ctrl = this.contactsArray.at(index).controls.phone;
-    ctrl.setValue(raw);
-    ctrl.markAsTouched();
-    const shown = raw.length <= 11 ? formatPhone(raw) : raw;
+    const shown = this.typePhone(event, this.contactsArray.at(index).controls.phone);
     this.contactPhoneDisplays.update((list) =>
       list.map((v, i) => (i === index ? shown : v)),
     );
@@ -517,10 +512,16 @@ export class DriverForm implements OnInit {
   }
 
   protected onPhoneInput(event: Event): void {
-    const raw = (event.target as HTMLInputElement).value.replace(/\D/g, '').slice(0, 11);
-    this.form.controls.contact.controls.phone.setValue(raw);
-    this.form.controls.contact.controls.phone.markAsTouched();
-    this.phoneDisplay.set(formatPhone(raw));
+    this.phoneDisplay.set(this.typePhone(event, this.form.controls.contact.controls.phone));
+  }
+
+  /** O campo mostra a máscara; o controle guarda só os números (o que não cabe fica inteiro). */
+  private typePhone(event: Event, control: FormControl<string>): string {
+    applyMaskedPhoneInput(event, null, formatPhone);
+    const shown = (event.target as HTMLInputElement).value;
+    control.setValue(phoneDigits(shown));
+    control.markAsTouched();
+    return shown;
   }
 
   protected onLicenseInput(event: Event): void {
@@ -551,15 +552,13 @@ export class DriverForm implements OnInit {
   protected loadDriver(id = this.editingId() ?? ''): void {
     this.loading.set(true);
     this.loadError.set(null);
-    this.driverService.getOne(id).subscribe({
+    this.driverService.getOne(id, this.next() ? ownedErrors() : undefined).subscribe({
       next: (driver) => {
-        // The server takes 10 or 11 digits: +55 leaves, any other extra digit stays and is an error.
-        const phoneDigits = withoutCountryCode(driver.contact.phone);
         const licenseRaw = (driver.licenseNumber ?? '').toUpperCase().slice(0, 11);
         const reported = this.route.snapshot.queryParamMap?.get(OPEN_BLOCK_PARAM) === DOCUMENT_BLOCK;
         const storedDocument = readStoredDocument(driver.document, reported);
         const rgDigits = (driver.rg ?? '').replace(/\D/g, '').slice(0, 15);
-        this.phoneDisplay.set(formatPhoneDisplay(phoneDigits));
+        this.phoneDisplay.set(formatPhoneDisplay(driver.contact.phone));
         this.licenseDisplay.set(licenseRaw);
         this.documentDisplay.set(storedDocument.value);
         this.rgDisplay.set(formatRg(rgDigits));
@@ -572,7 +571,7 @@ export class DriverForm implements OnInit {
             type: driver.document.type ?? 'CPF',
             value: storedDocument.value,
           },
-          contact: { email: driver.contact.email, phone: phoneDigits },
+          contact: { email: driver.contact.email, phone: phoneDigits(driver.contact.phone) },
           // A PENDING_ONBOARDING driver has no address and no CNH yet (null from the API).
           address: {
             cep: this.next() ? maskCep(driver.address?.cep) : (driver.address?.cep ?? ''),

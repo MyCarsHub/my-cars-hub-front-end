@@ -106,7 +106,7 @@ export const NOTES_PANEL_SIZE = 5;
               }
             </div>
           } @else {
-            <p class="mb-4 text-base text-fg-muted" data-notes-empty>Nenhuma anotação.</p>
+            <p class="mb-4 text-base text-fg-muted" data-notes-empty>Nenhuma anotação.{{ emptyHint() && ' ' + emptyHint() }}</p>
           }
           <button type="button" appButton="outline" small data-notes-add (click)="creating.set(true)">
             <app-icon name="plus" [size]="20" />Nova anotação
@@ -207,6 +207,8 @@ export class NotesPanel {
   readonly linkId = input.required<string>();
   /** "ABC1D23", "Maria Souza": aparece na folha de criar no lugar do seletor. */
   readonly linkLabel = input('');
+  /** Visual novo: o que anotar aqui, depois de "Nenhuma anotação.", nas palavras da página. */
+  readonly emptyHint = input('');
   /** Aluguel e vistoria abrem a criação em Reclamação; o resto em Tarefa. */
   readonly defaultKind = input<NoteKind>('TASK');
 

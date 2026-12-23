@@ -30,7 +30,7 @@ import {
   CompanyContactSnapshot,
 } from '../../../types/company-contact.types';
 import { applyMaskedCepInput, maskCep, normalizeCep } from '../../../utils/cep-mask';
-import { applyMaskedPhoneInput, formatPhoneDisplay } from '../../../utils/phone-mask';
+import { applyMaskedPhoneInput, formatPhoneDisplay, phoneFormatValidator, phoneToSave } from '../../../utils/phone-mask';
 import { allOrNothingBlock } from '../../../utils/validators/all-or-nothing.validator';
 
 const LOAD_FALLBACK = 'Não foi possível carregar os dados de contato da empresa.';
@@ -267,7 +267,7 @@ export class CompanyContact implements OnInit {
   protected readonly form = this.fb.nonNullable.group({
     contact: this.fb.nonNullable.group(
       {
-        phone: ['', [Validators.maxLength(30)]],
+        phone: ['', [phoneFormatValidator]],
         email: ['', [Validators.email, Validators.maxLength(180)]],
         addressStreet: ['', [Validators.maxLength(180)]],
         addressNumber: ['', [Validators.maxLength(20)]],
@@ -342,7 +342,7 @@ export class CompanyContact implements OnInit {
   // chave: ele nunca fica obrigatório.
   protected readonly phoneMessages: Readonly<Record<string, string>> = {
     required: BLOCK_RULE,
-    maxlength: 'O telefone deve ter no máximo 30 caracteres.',
+    phoneFormat: 'Telefone com DDD, 10 ou 11 números.',
   };
   protected readonly emailMessages: Readonly<Record<string, string>> = {
     required: BLOCK_RULE,
@@ -726,7 +726,7 @@ export class CompanyContact implements OnInit {
   private buildPayload(): CompanyContactPayload {
     const raw = this.form.getRawValue().contact;
     return {
-      phone: clean(raw.phone),
+      phone: phoneToSave(raw.phone, this.snapshot()?.contact.phone, clean),
       email: clean(raw.email),
       addressStreet: clean(raw.addressStreet),
       addressNumber: clean(raw.addressNumber),
@@ -754,7 +754,7 @@ export class CompanyContact implements OnInit {
     const contact = snapshot.contact;
 
     this.contactGroup.setValue({
-      // Com máscara quando cabe nela; com +55 fica inteiro, e intocado volta como estava.
+      // Sem o código do país; intocado, volta como estava gravado (`phoneToSave`).
       phone: formatPhoneDisplay(contact.phone),
       email: contact.email ?? '',
       addressStreet: contact.addressStreet ?? '',

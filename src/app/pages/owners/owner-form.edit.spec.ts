@@ -12,6 +12,7 @@ import { SessionService } from '../../services/session.service';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { Owner, OwnerRequest } from '../../types/owner.types';
 import { OwnerForm } from './owner-form';
+import { PHONES, UNFIT_PHONES, acceptsPaste, typePhone } from '../../utils/phone-cases.testing';
 
 const CPF_MASK = '***.***.**X-56';
 const CNPJ_MASK = '**.***.***/****-81';
@@ -185,8 +186,11 @@ describe.each(LOOKS)('OwnerForm — edição não apaga o que está gravado ($lo
   });
 
   it.each([
-    ['com +55', '+55 11 98412-3377', '+55 11 98412-3377'],
-    ['com 55 e sem o mais', '5511984123377', '5511984123377'],
+    ['com +55', '+55 11 98412-3377', '(11) 98412-3377'],
+    ['de 12 dígitos', '551132654321', '(11) 3265-4321'],
+    ['do DDD 55', '55999999999', '(55) 99999-9999'],
+    ['de fora, sem formato', '+1 415 555 0100', '+1 415 555 0100'],
+    ['com 55 e sem o mais', '5511984123377', '(11) 98412-3377'],
     ['fixo', '1133000003', '(11) 3300-0003'],
     ['celular', '11984123377', '(11) 98412-3377'],
   ])('telefone gravado %s: abre inteiro e, intocado, volta exatamente como estava', (_, stored, shown) => {
@@ -194,6 +198,29 @@ describe.each(LOOKS)('OwnerForm — edição não apaga o que está gravado ($lo
     expect(el.querySelector<HTMLInputElement>('[data-owner-phone]')!.value).toBe(shown);
     expect(el.textContent).not.toContain('telefone.');
     expect(save().phone).toBe(stored);
+  });
+
+  it.each(PHONES)('telefone trocado por %s: mostra %s e salva %s', (typed, shown, digits) => {
+    const { el, type, save } = setup({ phone: '+55 11 98412-3377' });
+    expect(acceptsPaste(el.querySelector<HTMLInputElement>('[data-owner-phone]')!)).toBe(true);
+    type('[data-owner-phone]', typed);
+    expect(el.querySelector<HTMLInputElement>('[data-owner-phone]')!.value).toBe(shown);
+    expect(save().phone).toBe(digits);
+  });
+
+  it('telefone digitado tecla a tecla com o 55 na frente salva o número certo', () => {
+    const { el, type, save } = setup();
+    type('[data-owner-phone]', '');
+    typePhone(el.querySelector<HTMLInputElement>('[data-owner-phone]')!, '5511984123378');
+    expect(save().phone).toBe('11984123378');
+  });
+
+  it.each(UNFIT_PHONES)('telefone trocado por %s não salva', (typed) => {
+    const { el, type, click, update } = setup();
+    type('[data-owner-phone]', typed);
+    click('[data-owner-save], [data-form-save]');
+    expect(update).not.toHaveBeenCalled();
+    expect(el.textContent).toContain('Telefone com DDD');
   });
 
   it('telefone gravado com +55 e corrigido: vai o número certo, sem o código do país', () => {

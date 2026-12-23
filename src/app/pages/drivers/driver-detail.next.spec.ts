@@ -186,8 +186,16 @@ describe('Detalhe do motorista, visual novo', () => {
       expect(host().querySelector('[data-hero-whatsapp]')!.getAttribute('href')).toBe('https://wa.me/5511987654321');
     });
 
-    it('sem telefone inteiro não há WhatsApp', async () => {
-      await open({ driver: () => of(driver({ contact: { email: 'a@b.com', phone: '119' } })) });
+    it.each([
+      ['551132654321', 'https://wa.me/551132654321'],
+      ['55999999999', 'https://wa.me/5555999999999'],
+    ])('telefone gravado %s abre %s', async (phone, link) => {
+      await open({ driver: () => of(driver({ contact: { email: 'a@b.com', phone } })) });
+      expect(host().querySelector('[data-hero-whatsapp]')!.getAttribute('href')).toBe(link);
+    });
+
+    it.each(['119', '119841233771', '+1 415 555 0100'])('telefone %s não é um número daqui: sem WhatsApp', async (phone) => {
+      await open({ driver: () => of(driver({ contact: { email: 'a@b.com', phone } })) });
       expect(host().querySelector('[data-hero-whatsapp]')).toBeNull();
     });
   });
@@ -196,10 +204,12 @@ describe('Detalhe do motorista, visual novo', () => {
     it('os aluguéis não abriram: diz e tenta de novo, nunca "não teve aluguéis"', async () => {
       const { list } = await open({ rentals: () => httpError(500) });
       expect(host().querySelector('[data-driver-hero]')).toBeNull();
-      expect(text()).toContain('Não foi possível carregar o aluguel deste motorista.');
+      // Uma vez só: a linha diz, sem um cartão de erro repetindo em cima.
+      expect(text('[data-history="rentals"]')).toContain('Não foi possível carregar.');
+      expect(host().querySelector('app-load-failed')).toBeNull();
       expect(text()).not.toContain('ainda não teve aluguéis');
       list.mockImplementation(() => of({ content: [] }));
-      await click('[data-load-retry]');
+      await click('[data-history="rentals"]');
       expect(text('[data-driver-hero]')).toContain('Pronto para alugar');
     });
 
@@ -217,7 +227,6 @@ describe('Detalhe do motorista, visual novo', () => {
 
     it('403 sem o código da equipe é falha: diz e deixa tentar de novo', async () => {
       await open({ rentals: () => httpError(403), fines: () => httpError(403), adjustments: () => httpError(403) });
-      expect(host().querySelector('[data-load-retry]')).not.toBeNull();
       for (const row of ['rentals', 'fines', 'adjustments']) {
         expect(text(`[data-history="${row}"]`), row).toContain('Não foi possível carregar.');
       }
@@ -233,6 +242,11 @@ describe('Detalhe do motorista, visual novo', () => {
       for (const read of [fines, adjustments, inspections, detail]) {
         expect(read.mock.calls[0][1]?.get(OWNED_HTTP_ERRORS)).toBe(true);
       }
+    });
+
+    it('a falha do próprio motorista também é só da página', async () => {
+      const { service } = await open();
+      expect((service.getOne.mock.calls[0] as unknown as [string, HttpContext?])[1]?.get(OWNED_HTTP_ERRORS)).toBe(true);
     });
 
     it('multas não abriram: a linha diz e tenta de novo', async () => {
@@ -285,6 +299,34 @@ describe('Detalhe do motorista, visual novo', () => {
     });
   });
 
+  describe('o cartão Contato', () => {
+    const row = () => host().querySelector<HTMLElement>('[data-contacts-row]')!;
+
+    it('sem ninguém: uma linha só, rótulo e "Adicionar"', async () => {
+      await open();
+      expect(row().textContent!.replace(/\s+/g, ' ').trim()).toBe('Contatos de terceiros Adicionar');
+      expect(row().matches('button[data-contact-add]')).toBe(true);
+      expect(text()).not.toContain('Nenhum contato de terceiro cadastrado.');
+    });
+
+    it('com os 3 do limite a linha é só o rótulo', async () => {
+      const contact = { fullName: 'Maria', phone: '11987654321', relationship: 'MOTHER' as const };
+      await open({ driver: () => of(driver({ thirdPartyContacts: [1, 2, 3].map((n) => ({ ...contact, id: `c${n}` })) })) });
+      expect(host().querySelector('[data-contact-add]')).toBeNull();
+      expect(row().textContent!.trim()).toBe('Contatos de terceiros');
+      expect(host().querySelectorAll('[data-contact-row]')).toHaveLength(3);
+    });
+
+    it('a folha usa os botões e a caixa de lista do app', async () => {
+      await open();
+      await click('[data-contact-add]');
+      const page = host().ownerDocument;
+      expect(page.querySelector('#driver-contact-relationship')!.closest('app-field-box')).not.toBeNull();
+      expect(page.querySelector('[data-contact-submit]')!.hasAttribute('appButton')).toBe(true);
+      expect(page.querySelector('[data-contact-cancel]')!.hasAttribute('appButton')).toBe(true);
+    });
+  });
+
   describe('os últimos aluguéis', () => {
     const page = () => host().ownerDocument;
     const many = Array.from({ length: 7 }, (_, i) =>
@@ -307,7 +349,7 @@ describe('Detalhe do motorista, visual novo', () => {
     it('sem acesso a Cobranças, a linha não inventa valor', async () => {
       await open({ rentals: () => of({ content: [rental({ totalAmount: undefined })] }) });
       await click('[data-history="rentals"]');
-      expect(rows()[0].textContent).not.toMatch(/NaN|R\$/);
+      expect(rows()[0].textContent).not.toMatch(/NaN|R\$|—/);
     });
   });
 

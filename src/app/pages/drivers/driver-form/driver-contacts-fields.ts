@@ -17,8 +17,9 @@ import { DRIVER_FORM_MESSAGES } from './driver-form-messages';
   selector: 'app-driver-contacts-fields',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ExtraRow, FieldBox, FieldControl, FormField, ReactiveFormsModule],
-  // `contents`: os blocos são filhos do espaçamento do cartão de quem usa.
-  host: { class: 'contents' },
+  // `contents`: os blocos são filhos do espaçamento do cartão de quem usa; no visual novo o cartão
+  // não espaça, e o espaço entre as pessoas é daqui.
+  host: { class: 'contents next:block next:space-y-6' },
   template: `
     @if (!next()) {
       <p class="text-sm text-fg-muted">
@@ -82,7 +83,7 @@ import { DRIVER_FORM_MESSAGES } from './driver-form-messages';
               type="tel"
               inputmode="numeric"
               placeholder="(11) 98765-4321"
-              maxlength="15"
+              maxlength="30"
               [value]="phones()[i]"
               [disabled]="disabled()"
               (beforeinput)="onlyDigits($event)"

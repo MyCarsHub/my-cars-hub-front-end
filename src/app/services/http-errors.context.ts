@@ -1,4 +1,4 @@
-import { HttpContextToken } from '@angular/common/http';
+import { HttpContext, HttpContextToken } from '@angular/common/http';
 
 /**
  * Marca uma requisição cujo fracasso NÃO é assunto do usuário.
@@ -45,3 +45,6 @@ export const SILENT_HTTP_ERRORS = new HttpContextToken<boolean>(() => false);
  * caminho padrão.
  */
 export const OWNED_HTTP_ERRORS = new HttpContextToken<boolean>(() => false);
+
+/** O contexto pronto de uma leitura cuja falha a própria tela mostra. */
+export const ownedErrors = (): HttpContext => new HttpContext().set(OWNED_HTTP_ERRORS, true);

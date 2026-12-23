@@ -77,7 +77,7 @@
             [value]="next() ? documentMasked() : documentDisplay()"
             (input)="onDocumentInput($event)"
             [disabled]="isEdit() && !documentFixable()"
-            class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tracking-wider
+            class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tracking-wider next:tracking-normal
                    focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors disabled:opacity-60" />
         </app-form-field>
       </ng-template>
@@ -94,7 +94,7 @@
             appFieldControl
             type="text"
             inputmode="numeric"
-            placeholder="12.345.678-9"
+            [placeholder]="next() ? '00.000.000-0' : '12.345.678-9'"
             maxlength="15"
             [value]="rgDisplay()"
             (input)="onRgInput($event)"
@@ -114,7 +114,7 @@
             type="text"
             formControlName="nationality"
             maxlength="60"
-            placeholder="Ex: brasileiro(a)"
+            [placeholder]="next() ? 'Brasileira' : 'Ex: brasileiro(a)'"
             class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
                    focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
         </app-form-field>
@@ -145,7 +145,7 @@
           [messages]="messages.email"
           [hint]="creating ? next() ? 'O convite para o aplicativo vai para este e-mail.' : 'O convite de acesso será enviado para este e-mail' : ''"
         >
-          <app-primary-input label="E-mail" [required]="true" type="email" inputMode="email" placeholder="motorista@empresa.com" [formControl]="form.controls.contact.controls.email" autocomplete="off" />
+          <app-primary-input label="E-mail" [required]="true" type="email" inputMode="email" [placeholder]="next() ? 'nome@exemplo.com' : 'motorista@empresa.com'" [formControl]="form.controls.contact.controls.email" autocomplete="off" />
         </app-form-field>
       </ng-template>
       <ng-template #phone>
@@ -161,7 +161,7 @@
             type="tel" autocomplete="off"
             inputmode="numeric"
             placeholder="(11) 98765-4321"
-            maxlength="15"
+            maxlength="30"
             [value]="phoneDisplay()"
             (beforeinput)="onlyDigits($event)"
             (input)="onPhoneInput($event)"
@@ -185,7 +185,7 @@
             autocapitalize="characters" autocomplete="off" spellcheck="false"
             [value]="licenseDisplay()"
             (input)="onLicenseInput($event)"
-            class="w-full bg-surface next:bg-surface-muted rounded-xl border px-4 py-3 tracking-wider
+            class="w-full bg-surface next:bg-surface-muted rounded-xl border px-4 py-3 tracking-wider next:tracking-normal
                    focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-colors" />
         </app-form-field>
       </ng-template>

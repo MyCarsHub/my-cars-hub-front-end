@@ -10,7 +10,7 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { distinctUntilChanged, map, of, skip, startWith, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { HttpContext, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { BackLink } from '../../components/core/back-link/back-link';
 import { listReturn } from '../../components/lists/list-return';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
@@ -25,7 +25,7 @@ import { InviteShare } from '../../components/invite-share/invite-share';
 import { isNoAccess } from '../../services/api-error';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
-import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
+import { ownedErrors } from '../../services/http-errors.context';
 import { DriverService } from '../../services/driver.service';
 import { InvitesService } from '../../services/invites.service';
 import { SessionService } from '../../services/session.service';
@@ -313,7 +313,7 @@ export class DriverDetail implements OnInit {
   protected reload(): void {
     const id = this.driver()?.id;
     if (!id) return;
-    this.driverService.getOne(id).pipe(this.visit.whileOpen()).subscribe({
+    this.driverService.getOne(id, this.next() ? ownedErrors() : undefined).pipe(this.visit.whileOpen()).subscribe({
       next: (d) => this.driver.set(d),
       error: (err: HttpErrorResponse) =>
         this.actionError.set(this.apiErrors.messageFor(err, 'Não foi possível atualizar os contatos.')),
@@ -323,7 +323,7 @@ export class DriverDetail implements OnInit {
   private load(id: string): void {
     this.loading.set(true);
     this.error.set(null);
-    this.driverService.getOne(id).pipe(this.visit.whileOpen()).subscribe({
+    this.driverService.getOne(id, this.next() ? ownedErrors() : undefined).pipe(this.visit.whileOpen()).subscribe({
       next: (d) => {
         this.driver.set(d);
         this.loading.set(false);
@@ -354,7 +354,7 @@ export class DriverDetail implements OnInit {
           const current = this.activeRental();
           // Só o visual novo mostra as cobranças; a falha delas fica no cartão, com tentar de novo.
           return this.next() && current
-            ? answer(this.rentalService.getById(current.id, new HttpContext().set(OWNED_HTTP_ERRORS, true)))
+            ? answer(this.rentalService.getById(current.id, ownedErrors()))
             : of(null);
         }),
         this.visit.whileOpen(),

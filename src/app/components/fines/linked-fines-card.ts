@@ -46,7 +46,7 @@ type LoadState =
     @if (inSheet() && total() > shown()) {
       <p data-fines-count class="m-0 pb-2 text-sm text-fg-muted tabular-nums">As {{ shown() }} mais recentes de {{ total() }}</p>
     }
-    <app-list-group [heading]="inSheet() ? null : heading()" [headInside]="headInside()" [flat]="inSheet()">
+    <app-list-group [heading]="inSheet() ? null : heading()" [headInside]="headInside()" [flat]="inSheet()" [class.-mx-card]="inSheet()">
       @if (!inSheet() && total() > shown()) {
         <span groupNote data-fines-count class="pb-2 px-1.5 text-[13px] text-fg-muted tabular-nums">
           As {{ shown() }} mais recentes de {{ total() }}
