@@ -63,7 +63,7 @@ export interface OwnerDetail {
   vehicles: OwnerVehicle[];
 }
 
-/** Na edição, CPF e Pix vazios mantêm o gravado; CNPJ `''` limpa, ausente mantém. */
+/** Pelo menos um entre CPF e CNPJ. Na edição `null` mantém o gravado e `''` remove; Pix vazio mantém. */
 export interface OwnerRequest {
   fullName: string;
   cpf: string | null;
