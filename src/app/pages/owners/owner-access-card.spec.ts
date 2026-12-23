@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { environment } from '../../../environments/environment';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerAccessCard } from './owner-access-card';
 
@@ -35,7 +36,7 @@ describe('OwnerAccessCard', () => {
   let http: HttpTestingController;
   const success = vi.fn();
 
-  function setup(state: Record<string, unknown>, auto = false) {
+  function setup(state: Record<string, unknown>, auto = false, next = false) {
     TestBed.resetTestingModule();
     success.mockReset();
     TestBed.configureTestingModule({
@@ -45,6 +46,7 @@ describe('OwnerAccessCard', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         provideNoopAnimations(),
+        ...(next ? [provideUiNextOn()] : []),
         {
           provide: NotificationService,
           useValue: { success, error: vi.fn(), push: vi.fn(), notifications: () => [] },
@@ -159,5 +161,26 @@ describe('OwnerAccessCard', () => {
       const { fixture } = setup({ state: 'NONE' });
       expect(fixture.componentInstance.done).toBe(0);
     });
+  });
+
+  it('visual novo, ativo: selo no cartão e "Revogar acesso" nos 3 pontos, nunca solto', () => {
+    const { el, click } = setup({ state: 'ACTIVE', email: 'dono@exemplo.test' }, false, true);
+    expect(el.querySelector('[data-owner-access-state]')?.textContent?.trim()).toBe('Ativo');
+    expect(el.textContent).toContain('dono@exemplo.test');
+    expect(document.querySelector('[data-owner-access-revoke]')).toBeNull();
+    click('app-actions-menu button');
+    TestBed.tick();
+    expect(document.querySelector('[data-owner-access-revoke]')?.textContent).toContain(
+      'Revogar acesso',
+    );
+  });
+
+  it('visual novo, sem acesso: o convite continua a um toque, sem ser o laranja', () => {
+    const { el } = setup({ state: 'NONE' }, false, true);
+    expect(inviteLink(el)?.getAttribute('href')).toBe(
+      '/configuracoes/membros?convidar=proprietario&proprietario=o1',
+    );
+    expect(inviteLink(el)?.className).not.toContain('bg-primary');
+    expect(el.querySelector('app-actions-menu')).toBeNull();
   });
 });

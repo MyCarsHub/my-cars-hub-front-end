@@ -10,23 +10,29 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, catchError, of, switchMap, tap, timer } from 'rxjs';
 
+import { PlatePipe } from '../../pipes/plate.pipe';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerPayoutEditService } from '../../services/owner-payout-edit.service';
+import { UiNext } from '../../services/ui-next.service';
+import { VehiclePictures } from '../../services/vehicle-pictures';
 import { formatBRL } from '../../types/dashboard.types';
 import { CarSince, CarSincePreview } from '../../types/owner-payout-edit.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { fullDate } from '../../utils/owners-view';
-import { sinceLabel } from '../../utils/payout-edit-view';
+import { firstName, sinceLabel } from '../../utils/payout-edit-view';
 import { periodRange } from '../../utils/payout-periods';
 import { SaveOutcome, saveOutcome } from '../../utils/payout-save-outcome';
+import { mediaQuerySignal } from '../../utils/viewport';
 import { AlertBanner } from '../alert-banner/alert-banner';
 import { CalendarInline } from '../calendar-field/calendar-inline';
 import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
 import { ReasonOption, ReasonPicker } from '../core/reason-picker/reason-picker';
+import { VehicleThumb } from '../vehicles/vehicle-thumb/vehicle-thumb';
 import { PayoutPreview } from './payout-preview';
 import { SheetActions } from './sheet-actions';
 
@@ -41,8 +47,127 @@ const PREVIEW_DELAY_MS = 250;
 @Component({
   selector: 'app-car-since-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, AlertBanner, CalendarInline, ReasonPicker, PayoutPreview, SheetActions],
+  imports: [
+    AlertBanner,
+    BottomSheet,
+    CalendarInline,
+    NgTemplateOutlet,
+    PayoutPreview,
+    PlatePipe,
+    ReasonPicker,
+    SheetActions,
+    VehicleThumb,
+  ],
   template: `
+    @if (next()) {
+    <app-bottom-sheet
+      title="Desde quando conta?"
+      [subtitle]="car() ? null : ownerName()"
+      [busy]="busy()"
+      [quietScroll]="true"
+      [size]="wide() ? 'wide' : 'md'"
+      (closed)="closed.emit()"
+    >
+      @if (loadError(); as message) {
+        <app-alert-banner variant="error" data-since-load-error>
+          {{ message }}
+          <button type="button" (click)="load()" class="block min-h-11 font-semibold underline">Tentar de novo</button>
+        </app-alert-banner>
+      } @else if (car(); as c) {
+        <div class="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:gap-x-8">
+          <div class="flex flex-col gap-4">
+            <div class="flex items-center gap-3">
+              <app-vehicle-thumb class="flex-none lg:h-14.5! lg:w-19!" [vehicle]="look()" />
+              <p class="min-w-0">
+                <span class="block text-base text-fg">{{ c.plate | plate }}</span>
+                <span class="block text-sm text-fg-muted text-pretty">{{ whose() }}</span>
+              </p>
+            </div>
+            <app-reason-picker
+              legend="O aluguel deste carro entra no repasse"
+              [showNote]="false"
+              [columns]="1"
+              [options]="options()"
+              [reason]="choice()"
+              (reasonChange)="pickChoice($event)"
+            />
+            @if (limit(); as text) {
+              <p class="text-sm text-fg-muted text-pretty" data-since-limit>{{ text }}</p>
+            }
+            @if (choice() === 'DAY') {
+              <app-calendar-inline
+                mode="day"
+                [start]="day()"
+                (startChange)="pickDay($event)"
+                [min]="c.earliestSince"
+                [max]="today"
+                [marked]="c.rentDays"
+                markedLabel="Dia em que entrou aluguel"
+              />
+            }
+          </div>
+          <div class="flex flex-col justify-end gap-4">
+            @if (!previewError() && outcome() !== 'stale') {
+              @if (preview() && changed() && weeks().length === 0) {
+                <p class="px-1 text-sm text-fg-muted" data-since-same>Nenhum aluguel muda de lugar com essa data.</p>
+              }
+              <app-payout-preview
+                [totalCents]="preview()?.totalCents ?? null"
+                [previousCents]="preview()?.previousTotalCents ?? null"
+                [loading]="previewing()"
+              >
+                @if (weeks().length > 0) {
+                  <div previewTop class="mb-2">
+                    <h3 class="text-sm font-normal text-black/70">{{ allEnter() ? 'Entra neste repasse' : 'O que muda' }}</h3>
+                    <ul>
+                      @for (w of weeks(); track w.range) {
+                        <li class="flex items-baseline justify-between gap-3 py-1 text-base tabular-nums" data-since-week>
+                          <span class="min-w-0">
+                            {{ w.range }}
+                            @if (!allEnter()) { <span class="block text-sm text-black/70">{{ w.note }}</span> }
+                          </span>
+                          <span class="whitespace-nowrap">{{ w.amount }}</span>
+                        </li>
+                      }
+                    </ul>
+                  </div>
+                }
+                @for (line of previewLines(); track line) { <p data-preview-line>{{ line }}</p> }
+              </app-payout-preview>
+            }
+            @if (wide()) { <ng-container [ngTemplateOutlet]="actions" /> }
+          </div>
+        </div>
+      } @else {
+        <div class="h-64 rounded-inner bg-placeholder-fill animate-pulse" aria-hidden="true"></div>
+        <span class="sr-only" role="status">Carregando o carro</span>
+      }
+      @if (car() && !wide()) {
+        <div sheetFooter><ng-container [ngTemplateOutlet]="actions" /></div>
+      }
+    </app-bottom-sheet>
+
+    <ng-template #actions>
+      <app-sheet-actions
+        class="lg:pt-0"
+        [label]="saveLabel()"
+        [busy]="busy()"
+        [disabled]="outcome() !== 'stale' && (!changed() || refused())"
+        (confirmed)="outcome() === 'stale' ? refresh() : save()"
+      >
+        @if (saveError(); as reason) {
+          <app-alert-banner variant="error" data-since-error>
+            <b class="block font-semibold">A data não foi salva</b>
+            {{ reason }}
+            @if (outcome() !== 'stale') { {{ currentLabel() }}, como antes. }
+          </app-alert-banner>
+        }
+        @if (previewError(); as reason) {
+          <app-alert-banner variant="error" [message]="reason" data-since-refused />
+        }
+      </app-sheet-actions>
+    </ng-template>
+    } @else {
     <app-bottom-sheet title="Desde quando conta?" [subtitle]="subtitle()" [busy]="busy()" [quietScroll]="true" (closed)="closed.emit()">
       @if (loadError(); as message) {
         <app-alert-banner variant="error" data-since-load-error>
@@ -131,9 +256,14 @@ const PREVIEW_DELAY_MS = 250;
         }
       </app-sheet-actions>
     </app-bottom-sheet>
+    }
   `,
 })
 export class CarSinceSheet implements OnInit {
+  protected readonly next = inject(UiNext).on;
+  protected readonly wide = mediaQuerySignal('(min-width: 64rem)');
+  /** As fotos que a página já leu; a folha não pede de novo. */
+  private readonly pictures = inject(VehiclePictures, { optional: true });
   private readonly service = inject(OwnerPayoutEditService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
@@ -175,6 +305,16 @@ export class CarSinceSheet implements OnInit {
     if (!c) return this.ownerName();
     return [[c.brand, c.model].filter(Boolean).join(' '), c.plate, this.ownerName()].filter(Boolean).join(', ');
   });
+  protected readonly look = computed(() => {
+    const model = this.car()?.model ?? null;
+    return this.pictures?.of(this.vehicleId(), model) ?? { model };
+  });
+  /** "De Sérgio, primeiro aluguel em 30/11/2026": o back não diz com qual motorista. */
+  protected readonly whose = computed(() => {
+    const first = this.car()?.firstRentalStart;
+    const owner = `De ${firstName(this.ownerName())}`;
+    return first ? `${owner}, primeiro aluguel em ${fullDate(first)}` : owner;
+  });
   protected readonly currentLabel = computed(() => sinceLabel(this.car()?.since ?? null));
   protected readonly since = computed(() => (this.choice() === 'BEGINNING' ? null : this.day()));
   protected readonly changed = computed(() => !!this.car() && this.since() !== this.car()?.since);
@@ -204,6 +344,10 @@ export class CarSinceSheet implements OnInit {
         amount: `${enters ? '+' : '−'} ${formatBRL(Math.abs(w.cents))}`,
       };
     }),
+  );
+  /** Tudo entra neste repasse: o título do cartão diz por todas. */
+  protected readonly allEnter = computed(() =>
+    (this.preview()?.weeks ?? []).every((w) => w.inThisPayout && w.cents >= 0),
   );
   protected readonly previewLines = computed(() => {
     const p = this.preview();

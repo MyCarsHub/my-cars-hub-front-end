@@ -9,13 +9,16 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { Observable, of, switchMap, tap } from 'rxjs';
 
 import { ApiErrorService } from '../../services/api-error.service';
 import { OwnerReimbursementsService } from '../../services/owner-reimbursements.service';
+import { UiNext } from '../../services/ui-next.service';
 import { Reimbursement, ReimbursementKind } from '../../types/owner-period.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { applyPtBrMoneyMask } from '../../utils/ptbr-money-mask';
+import { mediaQuerySignal } from '../../utils/viewport';
 import {
   REIMBURSEMENT_KINDS,
   REIMBURSEMENT_LIMITS,
@@ -29,6 +32,12 @@ import {
 } from '../../utils/reimbursements';
 import { AlertBanner } from '../alert-banner/alert-banner';
 import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
+import { Button } from '../core/button/button';
+import { DayChoice } from '../day-choice/day-choice';
+import { FilterChipGroup } from '../filter-chip-group/filter-chip-group';
+import { FieldBox } from '../form-field/field-box';
+import { FieldControl, FormField } from '../form-field/form-field';
+import { AmountBox } from './amount-box';
 import { AttachmentPicker } from './attachment-picker';
 
 /** O que a folha precisa de um reembolso para editá-lo (o extrato não traz `rentalId`). */
@@ -50,8 +59,152 @@ export interface ReimbursementVehicleOption {
 @Component({
   selector: 'app-reimbursement-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, AlertBanner, AttachmentPicker],
+  imports: [
+    AlertBanner,
+    AmountBox,
+    AttachmentPicker,
+    BottomSheet,
+    Button,
+    DayChoice,
+    FieldBox,
+    FieldControl,
+    FilterChipGroup,
+    FormField,
+    NgTemplateOutlet,
+  ],
   template: `
+    @if (next()) {
+    <app-bottom-sheet
+      [title]="editing() ? 'Editar reembolso' : 'Novo reembolso'"
+      subtitle="Soma ao repasse do proprietário, sem taxa."
+      [busy]="busy()"
+      [quietScroll]="true"
+      [size]="wide() ? 'wide' : 'md'"
+      (closed)="closed.emit()"
+    >
+      <form
+        id="reimbursement-form"
+        class="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:gap-x-8"
+        novalidate
+        (submit)="save($event)"
+      >
+        <div class="flex flex-col gap-5">
+          <app-amount-box
+            label="Valor"
+            [amount]="draft().amount"
+            (amountChange)="set('amount', $event)"
+            [error]="shown().amount ?? null"
+          />
+          <div>
+            <p class="mb-1.5 text-sm font-medium text-fg-soft" id="rb-kind">Tipo</p>
+            <app-filter-chip-group
+              ariaLabelledby="rb-kind"
+              [options]="kinds"
+              [value]="draft().kind"
+              (selectionChange)="pickKind($event)"
+            />
+          </div>
+          @if (vehicles().length > 1 && !editing()) {
+            <app-form-field label="Carro" [required]="true" [error]="shown().vehicleId ?? null">
+              <app-field-box select>
+                <select
+                  appFieldControl
+                  data-rb-vehicle
+                  [class]="field"
+                  [value]="draft().vehicleId"
+                  (change)="onField('vehicleId', $event)"
+                >
+                  <option value="" disabled [selected]="!draft().vehicleId">Escolha o carro</option>
+                  @for (v of vehicles(); track v.id) {
+                    <option [value]="v.id" [selected]="v.id === draft().vehicleId">{{ v.label }}</option>
+                  }
+                </select>
+              </app-field-box>
+            </app-form-field>
+          }
+          <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-3">
+            <app-form-field [label]="draft().kind === 'TOLL' ? 'Praça' : 'Local'">
+              <input
+                appFieldControl
+                data-rb-plaza
+                autocomplete="off"
+                [class]="field"
+                [attr.maxlength]="limits.plaza"
+                [value]="draft().plaza"
+                (input)="onField('plaza', $event)"
+                [placeholder]="draft().kind === 'TOLL' ? 'Ex.: Itapevi' : 'Opcional'"
+              />
+            </app-form-field>
+            <app-form-field [label]="draft().kind === 'TOLL' ? 'Concessionária' : 'Fornecedor'">
+              <input
+                appFieldControl
+                data-rb-provider
+                autocomplete="off"
+                [class]="field"
+                [attr.maxlength]="limits.provider"
+                [value]="draft().provider"
+                (input)="onField('provider', $event)"
+                [placeholder]="draft().kind === 'TOLL' ? 'Ex.: CCR ViaOeste' : 'Opcional'"
+              />
+            </app-form-field>
+          </div>
+          <app-form-field label="Descrição (opcional)">
+            <input
+              appFieldControl
+              data-rb-description
+              autocomplete="off"
+              [class]="field"
+              [attr.maxlength]="limits.description"
+              [value]="draft().description"
+              (input)="onField('description', $event)"
+              placeholder="Ex.: tag do carro, motorista Carlos"
+            />
+          </app-form-field>
+        </div>
+        <div class="flex flex-col gap-5">
+          <app-day-choice
+            label="Data"
+            [required]="true"
+            [value]="draft().date"
+            (valueChange)="set('date', $event)"
+            [max]="today"
+            [error]="shown().date ?? null"
+          />
+          <app-form-field label="Hora (opcional)" [error]="shown().time ?? null">
+            <input
+              appFieldControl
+              type="time"
+              data-rb-time
+              [class]="field"
+              [value]="draft().time"
+              (input)="onField('time', $event)"
+            />
+          </app-form-field>
+          <app-attachment-picker
+            label="Comprovante"
+            hint="Opcional. PDF ou foto, até 20 MB"
+            [current]="!!reimbursement()?.hasAttachment"
+            (picked)="file.set($event)"
+          />
+          @if (wide()) { <div class="mt-auto"><ng-container [ngTemplateOutlet]="actions" /></div> }
+        </div>
+      </form>
+      @if (!wide()) {
+        <div sheetFooter class="pt-3"><ng-container [ngTemplateOutlet]="actions" /></div>
+      }
+    </app-bottom-sheet>
+
+    <ng-template #actions>
+      <div class="flex flex-col gap-3">
+        @if (serverError(); as message) {
+          <app-alert-banner variant="error" [message]="message" />
+        }
+        <button type="submit" appButton full form="reimbursement-form" data-rb-save [phase]="busy() ? 'busy' : 'idle'">
+          {{ editing() ? 'Salvar' : 'Adicionar reembolso' }}
+        </button>
+      </div>
+    </ng-template>
+    } @else {
     <app-bottom-sheet
       [title]="editing() ? 'Editar reembolso' : 'Novo reembolso'"
       subtitle="Soma ao repasse do proprietário, sem taxa."
@@ -229,9 +382,14 @@ export interface ReimbursementVehicleOption {
         >{{ busy() ? 'Salvando…' : editing() ? 'Salvar' : 'Adicionar reembolso' }}</button>
       </div>
     </app-bottom-sheet>
+    }
   `,
 })
 export class ReimbursementSheet implements OnInit {
+  protected readonly next = inject(UiNext).on;
+  protected readonly wide = mediaQuerySignal('(min-width: 64rem)');
+  protected readonly field =
+    'w-full border bg-surface px-4 text-fg focus:outline-none focus:ring-2 focus:ring-primary-400';
   private readonly service = inject(OwnerReimbursementsService);
   private readonly apiErrors = inject(ApiErrorService);
 

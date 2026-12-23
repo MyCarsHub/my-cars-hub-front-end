@@ -15,6 +15,7 @@ import { Button, ButtonKind, ButtonPhase } from './button';
         [appButton]="kind()"
         [phase]="phase()"
         [full]="full()"
+        [small]="small()"
         [disabled]="disabled()"
         (click)="clicked()"
       >
@@ -28,6 +29,7 @@ class Host {
   readonly kind = signal<ButtonKind | ''>('');
   readonly phase = signal<ButtonPhase>('idle');
   readonly full = signal(false);
+  readonly small = signal(false);
   readonly disabled = signal(false);
   readonly clicked = vi.fn();
   readonly submitted = vi.fn();
@@ -66,8 +68,20 @@ describe('Button', () => {
     ['positive', 'bg-emerald-700'],
     ['neutral', 'bg-surface-strong'],
     ['danger', 'bg-rose-600'],
+    ['black', 'bg-black'],
+    ['contrast', 'bg-fg'],
+    ['outline', 'ring-edge-field'],
   ])('%s is painted %s', (kind, background) => {
-    expect(render((h) => h.kind.set(kind)).button.classList).toContain(background);
+    const { classList } = render((h) => h.kind.set(kind)).button;
+    expect(classList).toContain(background);
+    expect(classList.contains('bg-primary-500')).toBe(kind === 'primary');
+  });
+
+  it('small: 44px high beside the text of its row, and the usual height without it', () => {
+    const { classList } = render((h) => h.small.set(true)).button;
+    expect(classList).toContain('min-h-11');
+    expect(classList).not.toContain('min-h-action');
+    expect(render().button.classList).not.toContain('min-h-11');
   });
 
   it('idle: clicks, submits and says nothing about being busy', () => {

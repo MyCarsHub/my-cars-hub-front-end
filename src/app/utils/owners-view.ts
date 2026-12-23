@@ -36,6 +36,11 @@ export function documentLabel(o: Pick<Owner, 'cpfMasked' | 'cnpjMasked'>): strin
   return 'Sem documento';
 }
 
+/** O extrato manda um documento só, já mascarado pelo back: a barra só existe no CNPJ. */
+export function documentKind(masked: string): 'CPF' | 'CNPJ' {
+  return masked.includes('/') ? 'CNPJ' : 'CPF';
+}
+
 export function carCountLabel(n: number): string {
   if (n <= 0) return 'Nenhum carro';
   return n === 1 ? '1 carro' : `${n} carros`;

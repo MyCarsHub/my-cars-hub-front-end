@@ -17,6 +17,7 @@ import {
   host: {
     '[class.kv-list-inset]': 'inset()',
     '[class.kv-list-flush]': 'flush()',
+    '[class.kv-list-dense]': 'dense()',
   },
   styleUrl: './kv-list.css',
   template: `<ng-content />`,
@@ -26,4 +27,6 @@ export class KvList {
   readonly inset = input(false, { transform: booleanAttribute });
   /** Dentro de uma folha, que já tem o próprio respiro. */
   readonly flush = input(false, { transform: booleanAttribute });
+  /** Linhas juntas e valor no peso normal: a ficha de uma pessoa, a conta de um repasse. */
+  readonly dense = input(false, { transform: booleanAttribute });
 }

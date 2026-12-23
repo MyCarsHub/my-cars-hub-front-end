@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideUiNextOn } from '../../../services/ui-next.testing';
 import { ScrollLock } from '../overlay/scroll-lock.service';
 import { BottomSheet } from './bottom-sheet';
+import { PageRecede } from './page-recede';
 import type { SheetShape } from './sheet-look';
 import { drag, dropTopLayer, stubMedia, stubSheetHeight, stubTopLayer } from './sheet.testing';
 
@@ -384,6 +385,40 @@ describe('BottomSheet no visual novo', () => {
       wait(SETTLED_MS);
       expect($('#frame').getAttribute('style') ?? '').toBe('');
       expect(document.body.style.backgroundColor).toBe('red');
+    });
+
+    it('a folha que abre com a página recuada nasce com ela no lugar, e a página segue recuada', () => {
+      stubTopLayer();
+      open();
+      const born: string[] = [];
+      const raise = HTMLElement.prototype.showPopover;
+      vi.spyOn(HTMLElement.prototype, 'showPopover').mockImplementation(function (this: HTMLElement) {
+        born.push($('#frame').style.transform);
+        raise.call(this);
+      });
+      show('second');
+
+      expect(born).toEqual(['']);
+      expect($('#frame').style.transform).toContain('scale(0.928)');
+      const layer = dialogs()[1].closest<HTMLElement>('[popover]')!;
+      expect(layer.style.display).toBe('');
+      expect(layer.contains(document.activeElement)).toBe(true);
+    });
+
+    it('se a folha não sobe, a página volta para onde estava e a folha não fica escondida', () => {
+      const frame = $('#frame');
+      const recede = new PageRecede(document);
+      const layer = document.createElement('div');
+      recede.to(1);
+      const moved = frame.style.transform;
+      expect(moved).toContain('scale(');
+      const failing = () => {
+        throw new Error('não subiu');
+      };
+      expect(() => recede.whileInPlace(layer, failing)).toThrow('não subiu');
+      expect(frame.style.transform).toBe(moved);
+      expect(layer.style.display).toBe('');
+      recede.to(0);
     });
 
     it('o alerta cresce no centro também no celular, sem arrastar nem recuar a página', () => {

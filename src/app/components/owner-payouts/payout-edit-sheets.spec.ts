@@ -7,11 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerPayoutEditService } from '../../services/owner-payout-edit.service';
 import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { CarSince, CarSincePreview, PayoutDatesPreview } from '../../types/owner-payout-edit.types';
 import { PeriodStatement } from '../../types/owner-period.types';
 import { CarSinceSheet } from './car-since-sheet';
 import { ChangePayoutDatesSheet } from './change-payout-dates-sheet';
 import { EditPayoutSheet } from './edit-payout-sheet';
+import { amountField, locked, pickDay } from './payout-sheets.testing';
 
 const WEEK = { key: '2026-12-07', frequency: 'WEEKLY' as const, start: '2026-12-07', end: '2026-12-13' };
 const TWO = { ...WEEK, end: '2026-12-20' };
@@ -40,7 +42,7 @@ const refusal = (status: number, message: string, field = 'start') =>
   new HttpErrorResponse({ status, error: { message, fieldErrors: { [field]: message } } });
 const refused = (status: number, message: string, field = 'start') => throwError(() => refusal(status, message, field));
 
-describe('folhas do repasse editável', () => {
+describe.each([false, true])('folhas do repasse editável (visual novo: %s)', (next) => {
   let edit: Record<
     'days' | 'previewDates' | 'saveDates' | 'editPaid' | 'carsSince' | 'previewCarSince' | 'saveCarSince',
     ReturnType<typeof vi.fn>
@@ -70,6 +72,7 @@ describe('folhas do repasse editável', () => {
     TestBed.configureTestingModule({
       providers: [
         provideNoopAnimations(),
+        ...(next ? [provideUiNextOn()] : []),
         { provide: OwnerPayoutEditService, useValue: edit },
         { provide: OwnerPayoutPeriodsService, useValue: { uploadReceipt, periods } },
         { provide: NotificationService, useValue: toast },
@@ -154,11 +157,12 @@ describe('folhas do repasse editável', () => {
       expect([stale.mock.calls.length, closed.mock.calls.length]).toEqual([1, 1]);
     });
 
-    it('total e "Antes" ficam no rodapé fixo, junto do botão', () => {
+    it('total e "Antes": no rodapé fixo, junto do botão; no visual novo, no cartão branco', () => {
       const { f } = open();
       extend(f);
-      expect($(f, 'app-sheet-actions [data-preview-total]')).not.toBeNull();
-      expect($(f, 'app-sheet-actions [data-preview-before]')).not.toBeNull();
+      const place = next ? 'app-painted-card' : 'app-sheet-actions';
+      expect($(f, `${place} [data-preview-total]`)).not.toBeNull();
+      expect($(f, `${place} [data-preview-before]`)).not.toBeNull();
     });
 
     it('duas escolhas seguidas: a resposta da antiga não aparece nem trava o salvar', () => {
@@ -219,7 +223,7 @@ describe('folhas do repasse editável', () => {
       const button = save(f);
       button.click();
       f.detectChanges();
-      expect(button.disabled).toBe(true);
+      expect(locked(button)).toBe(true);
       button.click();
       settle(f);
       expect(edit.saveDates).toHaveBeenCalledTimes(1);
@@ -270,7 +274,7 @@ describe('folhas do repasse editável', () => {
       const { f, done } = open(true);
       expect(edit.previewCarSince).toHaveBeenLastCalledWith('o1', 'v1', null, '2026-12-07');
       const weeks = Array.from(f.nativeElement.querySelectorAll('[data-since-week]') as NodeListOf<HTMLElement>, (w) =>
-        (w.textContent ?? '').replace(/\s+/g, ' ').trim(),
+        (w.textContent ?? '').replace(/\s+/g, ' ').replace(/ (?=Entra|Sai)/, '').trim(),
       );
       expect(weeks).toEqual([
         '07/12 a 13/12Entra neste repasse+ R$ 650,00',
@@ -288,7 +292,12 @@ describe('folhas do repasse editável', () => {
       const note = (period: typeof WEEK, inThisPayout: boolean, cents = 65000) => {
         const week = { start: '2026-12-07', end: '2026-12-13', cents, inThisPayout };
         edit.previewCarSince.mockReturnValue(of({ ...SINCE_PREVIEW, period, weeks: [week] }));
-        return text(open(true).f, '[data-since-week]');
+        const { f } = open(true);
+        // No visual novo, quando tudo entra neste repasse, quem diz é o título da lista.
+        const heading = $(f, '[data-since-week]')!.closest('div')!.querySelector('h3')?.textContent;
+        return text(f, '[data-since-week]')
+          .replace(/ (?=Entra|Sai)/, '')
+          .replace(/ \+/, `${heading}+`);
       };
       // Visto do repasse aberto, o dinheiro entra nele; visto do já feito, vai para outro.
       const later = { ...WEEK, key: '2026-12-14', start: '2026-12-14', end: '2026-12-20' };
@@ -334,7 +343,7 @@ describe('folhas do repasse editável', () => {
       settle(f);
       second.next({ ...SINCE_PREVIEW, totalCents: 90000 });
       f.detectChanges();
-      expect(text(f, 'app-sheet-actions [data-preview-total]')).toBe('R$ 900,00');
+      expect(text(f, '[data-preview-total]')).toBe('R$ 900,00');
       expect(text(f, 'app-bottom-sheet')).not.toContain('Recusa do dia antigo.');
       expect(save(f).disabled).toBe(false);
     });
@@ -359,18 +368,13 @@ describe('folhas do repasse editável', () => {
       settle(f);
       return { f, done, closed };
     }
-    const type = (f: ComponentFixture<unknown>, sel: string, value: string) => {
-      const input = $(f, sel) as HTMLInputElement;
-      input.value = value;
-      input.dispatchEvent(new Event('input'));
-      settle(f);
-    };
+    const day = (f: ComponentFixture<unknown>, value: string) => pickDay(next, value, () => settle(f));
 
     it('manda só o que mudou e mostra de quanto para quanto', () => {
       const { f, done, closed } = open();
-      expect(($(f, '[data-mark-amount]') as HTMLInputElement).value).toBe('585,00');
+      expect(amountField(next).value).toBe('585,00');
       expect(save(f).disabled).toBe(true);
-      type(f, '[data-mark-date]', '2026-12-15');
+      day(f, '2026-12-15');
       expect(text(f, '[data-edit-changes] dd')).toBe('de 14/12 para 15/12');
       expect(f.nativeElement.querySelectorAll('[data-edit-changes] dd').length).toBe(1);
       click(f, '[data-sheet-save]');
@@ -381,12 +385,13 @@ describe('folhas do repasse editável', () => {
 
     it('recusado: fica aberta com o motivo; dia no futuro nem chega ao back', () => {
       const { f, closed } = open();
-      type(f, '[data-mark-date]', '2026-12-23');
+      // O calendário do visual novo nem deixa escolher; o campo de hoje aceita e a folha recusa.
+      expect(day(f, '2026-12-23')).toBe(!next);
       click(f, '[data-sheet-save]');
       expect(edit.editPaid).not.toHaveBeenCalled();
-      expect(text(f, '[data-mark-error="paidOn"]')).toContain('não pode ser no futuro');
+      if (!next) expect(text(f, '[data-mark-error="paidOn"]')).toContain('não pode ser no futuro');
       edit.editPaid.mockReturnValue(refused(404, 'Esse repasse não está marcado como feito.'));
-      type(f, '[data-mark-date]', '2026-12-15');
+      day(f, '2026-12-15');
       click(f, '[data-sheet-save]');
       expect(text(f, 'app-sheet-actions [data-edit-error]')).toBe('As mudanças não foram salvas. Esse repasse não está marcado como feito.');
       expect(closed).not.toHaveBeenCalled();
@@ -398,7 +403,7 @@ describe('folhas do repasse editável', () => {
       const picker = $(f, '[data-attachment-input]') as HTMLInputElement;
       Object.defineProperty(picker, 'files', { value: [new File(['x'], 'pix.pdf', { type: 'application/pdf' })] });
       picker.dispatchEvent(new Event('change'));
-      type(f, '[data-mark-date]', '2026-12-15');
+      day(f, '2026-12-15');
       click(f, '[data-sheet-save]');
       expect(text(f, 'app-sheet-actions [data-edit-error]')).toBe('O valor e o dia foram salvos, mas o comprovante não subiu. Arquivo inválido.');
       uploadReceipt.mockReturnValue(of(STATEMENT));

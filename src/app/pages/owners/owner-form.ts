@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -5,6 +6,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { AddressFields, addressFormGroup } from '../../components/address-fields/address-fields';
+import { DockActionOffer } from '../../components/core/dock/dock.store';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { PageCard } from '../../components/core/page-card/page-card';
@@ -14,6 +16,7 @@ import { DefaultPageLayout } from '../../components/layout/default-page-layout/d
 import { clearServerErrors } from '../../services/api-error';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
+import { UiNext } from '../../services/ui-next.service';
 import { OwnersService } from '../../services/owners.service';
 import { Owner, OwnerRequest, PayoutFrequency } from '../../types/owner.types';
 import {
@@ -59,6 +62,8 @@ const CNPJ_REMOVAL_TEXT = 'O CNPJ gravado será apagado quando você salvar.';
     FieldControl,
     SegmentedToggle,
     AddressFields,
+    DockActionOffer,
+    NgTemplateOutlet,
   ],
   templateUrl: './owner-form.html',
 })
@@ -70,6 +75,7 @@ export class OwnerForm implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
+  protected readonly next = inject(UiNext).on;
   protected readonly consentText = OWNER_CONSENT_TEXT;
   protected readonly editingId = signal<string | null>(this.route.snapshot.paramMap.get('id'));
   protected readonly isEdit = computed(() => this.editingId() !== null);

@@ -103,7 +103,7 @@ const LEFT_COLUMN = ['Comece por aqui', 'Operação', 'Dinheiro'];
           }
         </dl>
       </app-list-group>
-      <div class="min-w-0" data-section="Anotações"><ng-content /></div>
+      <div class="min-w-0 next:pt-5" data-section="Anotações"><ng-content /></div>
     </div>
 
     <ng-template #body let-r>

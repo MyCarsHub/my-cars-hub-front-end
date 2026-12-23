@@ -3,6 +3,25 @@
 
 :host(.next) { display: flex; position: static; }
 
+/* Visual novo: "De" e "Até" são caixas cheias com o rótulo dentro; a ponta em edição tem contorno. */
+:host(.next) .ci-fields .cf-anchor { position: relative; }
+:host(.next) .ci-fields .cf-lb {
+  position: absolute; z-index: 1; left: 16px; top: 9px; margin: 0; pointer-events: none; color: var(--color-fg-muted);
+}
+:host(.next) .ci-fields .cf-f {
+  min-height: 64px; padding: 29px 14px 9px; border-radius: var(--radius-inner);
+  border: 1.5px solid transparent; background: color-mix(in srgb, var(--color-fg) 7%, transparent); color: var(--color-fg);
+}
+:host(.next) .ci-fields .cf-f.open { border-color: var(--color-fg); box-shadow: none; }
+:host(.next) .ci-fields .cf-f:focus-visible { border-color: var(--color-primary-400); }
+
+/* `split`: numa folha de duas colunas o mês fica à esquerda e os campos à direita, na 2ª linha. */
+@media (min-width: 64rem) {
+  :host(.next.split) { display: contents; }
+  :host(.next.split) app-calendar { grid-column: 1; grid-row: 1 / 5; }
+  :host(.next.split) .ci-fields { grid-column: 2; grid-row: 2; margin: 0; }
+}
+
 .ci-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
 .ci-fields .cf-f { justify-content: flex-start; }
 

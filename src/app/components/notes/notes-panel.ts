@@ -13,9 +13,13 @@ import { RouterLink } from '@angular/router';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotesService } from '../../services/notes.service';
 import { NotificationService } from '../../services/notification.service';
+import { UiNext } from '../../services/ui-next.service';
 import { NoteDto, NoteKind, NoteLinkType } from '../../types/note.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
+import { Button } from '../core/button/button';
+import { Icon } from '../core/icon/icon';
 import { ListGroup } from '../core/list-group/list-group';
+import { PageCard } from '../core/page-card/page-card';
 import { NoteDetailSheet } from './note-detail-sheet';
 import { NoteFormSheet, NoteLinkPreset } from './note-form-sheet';
 import { NoteListState } from './note-list-state';
@@ -35,9 +39,46 @@ export const NOTES_PANEL_SIZE = 5;
 @Component({
   selector: 'app-notes-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ListGroup, NoteRow, NoteFormSheet, NoteDetailSheet, NoteResolveSheet, RouterLink],
+  imports: [Button, Icon, ListGroup, PageCard, NoteRow, NoteFormSheet, NoteDetailSheet, NoteResolveSheet, RouterLink],
   host: { class: 'block min-w-0' },
   template: `
+    @if (next()) {
+      <app-page-card title="Anotações" data-notes-panel>
+        @if (total() > 0) {
+          <a cardActions [routerLink]="['/anotacoes']" [queryParams]="{ vinculo: linkType(), id: linkId() }"
+             class="press -my-2.5 inline-flex min-h-11 items-center rounded-button px-2 text-sm text-fg-muted hover:text-fg
+                    focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+             data-notes-see-all>Ver todas{{ total() > shown().length ? ' (' + total() + ')' : '' }}</a>
+        }
+        <div class="p-4 sm:p-6">
+          @if (loading() && shown().length === 0) {
+            <div class="mb-4 h-6 w-2/3 rounded-md bg-placeholder-fill animate-pulse motion-reduce:animate-none" aria-busy="true"></div>
+          } @else if (error(); as e) {
+            <p class="mb-4 text-base text-danger-note" role="alert">{{ e }}
+              <button type="button" class="min-h-11 font-semibold underline underline-offset-2" (click)="load()">Tentar de novo</button>
+            </p>
+          } @else if (shown().length > 0) {
+            <div class="-mx-4 mb-3">
+              @for (note of shown(); track note.id) {
+                <app-note-row
+                  [note]="note"
+                  [today]="today"
+                  [showLink]="false"
+                  [busy]="state.busy().has(note.id)"
+                  (toggled)="toggle($event)"
+                  (opened)="detail.set($event)"
+                />
+              }
+            </div>
+          } @else {
+            <p class="mb-4 text-base text-fg-muted" data-notes-empty>Nenhuma anotação.</p>
+          }
+          <button type="button" appButton="outline" small data-notes-add (click)="creating.set(true)">
+            <app-icon name="plus" [size]="20" />Nova anotação
+          </button>
+        </div>
+      </app-page-card>
+    } @else {
     <app-list-group heading="Anotações" data-notes-panel>
       <a groupNote [routerLink]="['/anotacoes']" [queryParams]="{ vinculo: linkType(), id: linkId() }"
          class="mb-1.5 inline-flex items-center min-h-11 px-1.5 text-sm font-semibold text-primary-700 dark:text-primary-300
@@ -78,6 +119,7 @@ export const NOTES_PANEL_SIZE = 5;
         Nova anotação
       </button>
     </app-list-group>
+    }
 
     @if (creating()) {
       <app-note-form-sheet
@@ -115,6 +157,7 @@ export const NOTES_PANEL_SIZE = 5;
   `,
 })
 export class NotesPanel {
+  protected readonly next = inject(UiNext).on;
   private readonly notes = inject(NotesService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly toasts = inject(NotificationService);
