@@ -41,6 +41,19 @@ describe('Spring', () => {
     expect(seen.length).toBe(frames);
   });
 
+  // Os specs dividem o processo: a janela de um arquivo fecha com o quadro pedido e não entregue.
+  it('parada a última mola, o quadro pedido é cancelado e a próxima não espera por ele', () => {
+    const lost = new Spring(0, () => undefined);
+    lost.to(300);
+    lost.stop();
+    expect(vi.getTimerCount()).toBe(0);
+
+    const spring = new Spring(0, () => undefined);
+    spring.to(300);
+    vi.advanceTimersByTime(2000);
+    expect(spring.value).toBe(300);
+  });
+
   it('com amortecimento abaixo de 1, passa do alvo e volta', () => {
     const seen: number[] = [];
     const spring = new Spring(0, (v) => seen.push(v));

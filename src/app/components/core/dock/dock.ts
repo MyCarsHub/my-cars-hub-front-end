@@ -23,7 +23,7 @@ export interface DockAction {
   readonly route?: string;
 }
 
-/** Os itens de menu marcados com `dock`, na ordem do menu, vistos da página `url`. */
+/** Os itens de menu marcados com `dock`, na ordem do menu, vistos da página `url`. Um lugar aceso só. */
 export function dockPlaces(
   items: readonly Pick<
     NavItem,
@@ -33,16 +33,19 @@ export function dockPlaces(
 ): DockPlace[] {
   const path = url.split(/[?#]/, 1)[0];
   return items.flatMap((item): DockPlace[] => {
-    const route = item.route ?? item.children?.[0]?.route;
-    if (!item.dock || !item.glyph || !route) return [];
+    const own = dockPlaces(item.children?.filter((child) => child.dock) ?? [], url);
+    const rest = item.children?.filter((child) => !child.dock);
+    const route = item.route ?? rest?.[0]?.route;
+    if (!item.dock || !item.glyph || !route) return own;
     return [
       {
         label: item.dock,
         icon: item.glyph,
         route,
-        active: isNavItemActive(item, url),
+        active: isNavItemActive({ ...item, children: rest }, url),
         current: path === route,
       },
+      ...own,
     ];
   });
 }
