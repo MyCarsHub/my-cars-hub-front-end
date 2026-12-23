@@ -139,6 +139,48 @@ export function isNoAccess(error: unknown): boolean {
   return status === 403 && code === STAFF_NO_ACCESS;
 }
 
+/** A frase do nosso servidor; `null` quando o corpo é de outro (HTML de proxy, texto solto, nada). */
+export function serverSentence(error: unknown): string | null {
+  const raw: unknown = error instanceof HttpErrorResponse ? error.error : null;
+  const body = typeof raw === 'string' ? reviveJsonEnvelope(raw) : raw;
+  return isPlainRecord(body) ? parseApiError(error).message : null;
+}
+
+/**
+ * O motivo de um 403 dado pelo nosso servidor, para a tela mostrar como veio e sem "Tente de novo":
+ * repetir não muda a resposta. `null` = trate como falha comum.
+ */
+export function refusalMessage(error: unknown): string | null {
+  return error instanceof HttpErrorResponse && error.status === 403 ? serverSentence(error) : null;
+}
+
+/**
+ * Num pedido `responseType: 'blob'` o corpo do ERRO também chega como arquivo. Devolve o mesmo erro
+ * com o corpo em texto, pronto para as funções daqui; sem conseguir ler, devolve o original.
+ */
+export function withReadableBody(error: unknown): Promise<unknown> {
+  if (!(error instanceof HttpErrorResponse) || !(error.error instanceof Blob)) {
+    return Promise.resolve(error);
+  }
+  const { status, statusText, headers, url } = error;
+  const file: Blob = error.error;
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onerror = () => resolve(error);
+    reader.onload = () =>
+      resolve(
+        new HttpErrorResponse({
+          status,
+          statusText,
+          headers,
+          url: url ?? undefined,
+          error: `${reader.result}`,
+        }),
+      );
+    reader.readAsText(file);
+  });
+}
+
 /**
  * Converts a backend field key into an Angular control path.
  * `address.zipCode` → `address.zipCode`; `signers[0].name` → `signers.0.name`.

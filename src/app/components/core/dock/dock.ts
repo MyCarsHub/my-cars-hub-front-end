@@ -21,6 +21,8 @@ export interface DockPlace {
 export interface DockAction {
   readonly label: string;
   readonly route?: string;
+  /** Sem ele o botão é o de criar (o mais). */
+  readonly icon?: IconName;
 }
 
 /** Os itens de menu marcados com `dock`, na ordem do menu, vistos da página `url`. Um lugar aceso só. */
@@ -116,7 +118,7 @@ const PLACE_OFF = `${PLACE} min-w-0 flex-1 text-fg-soft hover:text-fg`;
             [attr.aria-label]="act.label"
             data-dock-action
           >
-            <app-icon name="plus" [size]="28" />
+            <app-icon [name]="act.icon ?? 'plus'" [size]="28" />
           </a>
         } @else {
           <button
@@ -126,7 +128,7 @@ const PLACE_OFF = `${PLACE} min-w-0 flex-1 text-fg-soft hover:text-fg`;
             (click)="actionClick.emit()"
             data-dock-action
           >
-            <app-icon name="plus" [size]="28" />
+            <app-icon [name]="act.icon ?? 'plus'" [size]="28" />
           </button>
         }
       }

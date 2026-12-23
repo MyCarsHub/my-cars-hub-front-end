@@ -126,12 +126,16 @@ export class ActionsMenu {
    * da barra de baixo, e o botão daqui some.
    */
   readonly page = input(false, { transform: booleanAttribute });
+  /** Visual novo: ao lado do X de um painel, os pontos têm a mesma tinta dele. */
+  readonly strong = input(false, { transform: booleanAttribute });
   private readonly dock = inject(DockStore);
   protected readonly inDock = computed(() => this.page() && this.dock.head() === 'detail');
   /** O da página é um botão cheio, com os pontos claros; o de uma linha são só os pontos. */
-  protected readonly face = computed(() =>
-    this.page() && this.next() ? 'bg-surface text-fg' : 'text-fg-subtle',
-  );
+  protected readonly face = computed(() => {
+    if (!this.next()) return 'text-fg-subtle';
+    if (this.page()) return 'bg-surface text-fg';
+    return this.strong() ? 'text-fg' : 'text-fg-subtle';
+  });
   /** O botão da barra que abriu o menu: é a ele que o foco volta. */
   private opener: HTMLElement | null = null;
 

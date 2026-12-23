@@ -23,7 +23,8 @@ import { NotificationBell } from '../../notification-bell/notification-bell';
   selector: 'app-page-top',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Icon, NgTemplateOutlet, NotificationBell],
-  host: { class: 'flex items-start justify-between gap-3' },
+  // 8px até os botões, o mesmo que há entre eles: é o que deixa "Notas do aluguel" numa linha.
+  host: { class: 'flex items-start justify-between gap-2' },
   template: `
     <ng-template #account>
       <button
@@ -68,7 +69,8 @@ import { NotificationBell } from '../../notification-bell/notification-bell';
         @if (title()) {
           <h1
             [id]="titleId()"
-            class="m-0 min-w-0 text-head font-bold tracking-tight text-fg break-words max-[374px]:text-3xl"
+            class="m-0 min-w-0 text-head font-bold tracking-tight text-fg break-words
+                   max-[389px]:text-3xl max-[374px]:tracking-tighter"
           >
             {{ title() }}
           </h1>

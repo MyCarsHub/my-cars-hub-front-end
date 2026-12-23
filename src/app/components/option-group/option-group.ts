@@ -71,20 +71,22 @@ export interface OptionCard {
             <label
               class="press flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5
                      transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-400
-                     next:min-h-16 next:flex-1 next:rounded-inner next:border-0! next:bg-transparent! next:px-3.5
-                     next:py-3 next:has-disabled:cursor-not-allowed next:has-disabled:opacity-50"
+                     next:grid next:min-h-16 next:flex-1 next:grid-cols-[auto_minmax(0,1fr)]
+                     next:rounded-inner next:border-0! next:bg-transparent! next:px-3.5 next:py-3 next:has-disabled:cursor-not-allowed next:has-disabled:opacity-50"
               [class]="
                 on
                   ? 'border-primary-500 bg-primary-50 dark:bg-primary-500/10'
                   : 'border-edge hover:bg-canvas'
               "
+              [class.next:content-center]="!o.hint"
               [class.next:pr-12]="o.tip"
               [attr.data-testid]="testId() + '-' + o.value"
             >
               <input
                 #box
                 [type]="multiple() ? 'checkbox' : 'radio'"
-                class="mt-1 h-4 w-4 shrink-0 accent-primary-500 next:mt-0 next:size-6.5 next:appearance-none
+                class="mt-1 h-4 w-4 shrink-0 accent-primary-500 next:col-start-1
+                       next:row-start-1 next:mt-0 next:size-6.5 next:appearance-none
                        next:border-2 next:border-edge-field next:outline-none"
                 [class]="mark()"
                 [name]="id"
@@ -97,10 +99,10 @@ export interface OptionCard {
                 <app-icon
                   name="check"
                   [size]="16"
-                  class="pointer-events-none absolute top-4.25 left-4.75 text-white dark:text-black"
+                  class="pointer-events-none col-start-1 row-start-1 m-1.25 text-white dark:text-black"
                 />
               }
-              <span class="min-w-0">
+              <span class="min-w-0 next:col-start-2">
                 <span class="block text-base text-fg">{{ o.label }}</span>
                 @if (o.hint) {
                   <span
@@ -113,7 +115,8 @@ export interface OptionCard {
             @if (o.tip; as text) {
               <app-info-tip
                 #info
-                class="absolute! top-3.5 right-3"
+                class="absolute! right-3"
+                [class]="o.hint ? 'top-3.5' : 'top-5.25'"
                 [label]="'Explicar ' + o.label"
                 [controls]="id + '-t' + i"
               />

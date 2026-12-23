@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 import { UiNext } from '../../../services/ui-next.service';
 import { ActionsMenu } from '../../core/actions-menu/actions-menu';
+import { Icon } from '../../core/icon/icon';
 import { CHOICE_FILL } from '../../core/selection-marker/selection-marker';
 import { StatusChip, type StatusChipTone } from '../../core/status-chip/status-chip';
 import { DataListCard } from './data-list-card';
@@ -161,6 +162,7 @@ function runningLine(cells: readonly DataListCellView[]): readonly DataListCellV
     DataListPager,
     DataListSkeleton,
     DataListState,
+    Icon,
     StatusChip,
   ],
   host: { class: 'block min-w-0' },
@@ -244,6 +246,7 @@ function runningLine(cells: readonly DataListCellView[]): readonly DataListCellV
                 <tr
                   data-row
                   class="group"
+                  [attr.aria-current]="selected(r.id) ? 'true' : null"
                   [class.cursor-pointer]="rowTarget()"
                   [class.enter-up]="animateRows()"
                   [style.--stagger-i]="animateRows() ? i : null"
@@ -252,7 +255,7 @@ function runningLine(cells: readonly DataListCellView[]): readonly DataListCellV
                   @for (c of r.cells; track c.column.key) {
                     <td
                       class="text-fg-body align-middle next:first:pl-5"
-                      [class]="cellClass()"
+                      [class]="cellClass() + lit(r.id)"
                       [class.hidden]="dropped(c.column)"
                       [class.px-4]="!tight()"
                       [class.py-3]="!dense()"
@@ -269,7 +272,7 @@ function runningLine(cells: readonly DataListCellView[]): readonly DataListCellV
                     </td>
                   }
                   @if (actions(); as menu) {
-                    <td class="px-2 py-1 text-right align-middle" [class]="cellClass()">
+                    <td class="px-2 py-1 text-right align-middle" [class]="cellClass() + lit(r.id)">
                       @if (r.hasActions) {
                         <app-actions-menu
                           [label]="r.actionsLabel"
@@ -282,6 +285,10 @@ function runningLine(cells: readonly DataListCellView[]): readonly DataListCellV
                             [ngTemplateOutletContext]="{ $implicit: r.row }"
                           />
                         </app-actions-menu>
+                      } @else if (chevron()) {
+                        <span class="inline-grid size-11 place-items-center text-fg-subtle">
+                          <app-icon name="chevron-right" [size]="20" />
+                        </span>
                       }
                     </td>
                   }
@@ -308,6 +315,7 @@ function runningLine(cells: readonly DataListCellView[]): readonly DataListCellV
               [cell]="cellTpl"
               [picture]="picture() ?? null"
               [menu]="actions()?.template ?? null"
+              [chevron]="chevron()"
               [class]="cardClass()"
               [class.cursor-pointer]="rowTarget()"
               [class.enter-up]="animateRows()"
@@ -410,6 +418,10 @@ export class DataList<T = unknown> {
    * stop, so the row itself is deliberately not focusable.
    */
   readonly rowTarget = input(false);
+  /** New look, table only: the `rowId` of the record open beside the list. Its row is highlighted. */
+  readonly selectedId = input<string | number | null>(null);
+  /** New look: a row that opens and has no kebab ends in an arrow. */
+  readonly chevron = input(false);
   /** Linhas baixas (~56px) e células sem quebra, para tabelas largas ao lado de outros blocos. */
   readonly dense = input(false);
   /**
@@ -460,6 +472,14 @@ export class DataList<T = unknown> {
     if (this.next()) return this.rowTarget() ? `${NEXT_CARD} active:opacity-70` : NEXT_CARD;
     return this.rowTarget() ? `${CARD_BOX} ${CARD_PRESS}` : CARD_BOX;
   });
+
+  protected lit(id: string | number): string {
+    return this.selected(id) ? ' bg-fg/6 first:rounded-l-2xl last:rounded-r-2xl' : '';
+  }
+
+  protected selected(id: string | number): boolean {
+    return this.next() && this.selectedId() !== null && this.selectedId() === id;
+  }
 
   /** What replaces the rows, if anything does. */
   protected readonly state = computed<DataListStateKind | null>(() => {
