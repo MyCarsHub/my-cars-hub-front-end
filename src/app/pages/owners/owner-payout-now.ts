@@ -16,7 +16,7 @@ import { DockStore } from '../../components/core/dock/dock.store';
 import { Icon } from '../../components/core/icon/icon';
 import type { IconName } from '../../components/core/icon/icon-set';
 import { PageCard } from '../../components/core/page-card/page-card';
-import { splitFigure } from '../../components/kpi-card/kpi-figure';
+import { PayoutHero } from '../../components/owner-payouts/payout-hero';
 import {
   PayoutMarkFlow,
   type PayoutToOpen,
@@ -55,7 +55,7 @@ interface MainAction {
 @Component({
   selector: 'app-owner-payout-now',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, PageCard, PayoutMarkFlow, RouterLink],
+  imports: [Icon, PageCard, PayoutHero, PayoutMarkFlow, RouterLink],
   host: { class: 'block min-w-0 space-y-stack' },
   templateUrl: './owner-payout-now.html',
 })
@@ -95,7 +95,6 @@ export class OwnerPayoutNow {
     const s = this.statement();
     return s ? (s.paidAmountCents ?? s.totalCents) : (this.period()?.totalCents ?? 0);
   });
-  protected readonly figure = computed(() => splitFigure(formatBRL(this.cents())));
   protected readonly line = computed(() => {
     const p = this.period();
     const state = this.state();

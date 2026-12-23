@@ -42,7 +42,7 @@ const MENU_ITEM = 'w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft
       <app-page-card title="Carros">
         <app-status-chip cardActions size="sm" [tone]="rented().tone" data-cars-rented>{{ rented().label }}</app-status-chip>
         <div class="p-4 sm:p-6">
-          <ul class="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-2" [class.sm:grid-cols-2]="rows().length < 3">
+          <ul class="grid grid-cols-2 gap-x-3 gap-y-5 lg:grid-cols-2" [class.sm:grid-cols-3]="rows().length > 2">
             @for (v of rows(); track v.id) {
               <li class="relative min-w-0" data-owner-car>
                 <app-vehicle-thumb class="h-auto! w-full! lg:h-auto! lg:w-full! aspect-4/3 rounded-2xl!" [vehicle]="v.look" />

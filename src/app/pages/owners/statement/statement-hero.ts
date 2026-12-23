@@ -1,8 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { Icon } from '../../../components/core/icon/icon';
-import { splitFigure } from '../../../components/kpi-card/kpi-figure';
-import { formatBRL } from '../../../types/dashboard.types';
+import { PayoutHero } from '../../../components/owner-payouts/payout-hero';
 import type { PeriodStatement } from '../../../types/owner-period.types';
 import { fullDate } from '../../../utils/owners-view';
 import { payoutState, periodWord } from '../../../utils/owner-payout-now';
@@ -15,22 +14,16 @@ import { addDays } from '../../../utils/payout-periods';
 @Component({
   selector: 'app-statement-hero',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon],
+  imports: [Icon, PayoutHero],
   host: { class: 'block' },
   template: `
-    <section
-      class="enter-up rounded-card bg-primary-500 p-card text-white lg:p-8"
-      aria-labelledby="statement-hero-title"
+    <app-payout-hero
+      titleId="statement-hero-title"
+      [title]="title()"
+      [cents]="cents()"
+      [paid]="state() === 'paid'"
       data-statement-hero
     >
-      <h2 id="statement-hero-title" class="text-base font-normal">{{ title() }}</h2>
-      <p
-        class="mt-1.5 text-[length:calc(var(--text-figure)*7/6)] leading-figure font-medium tracking-figure tabular-nums whitespace-nowrap"
-        data-statement-hero-value
-      >
-        <span class="text-unit tracking-normal">{{ figure().sign }}{{ figure().lead }}</span
-        >{{ figure().main }}<span class="text-unit tracking-normal">{{ figure().tail }}</span>
-      </p>
       <p class="mt-3 text-base text-pretty" data-statement-hero-line>{{ line() }}</p>
       @if (state() === 'ready' && !statement().settledLater) {
         <button
@@ -43,7 +36,7 @@ import { addDays } from '../../../utils/payout-periods';
           <app-icon name="check" [size]="20" />Marcar como repassado
         </button>
       }
-    </section>
+    </app-payout-hero>
   `,
 })
 export class StatementHero {
@@ -59,10 +52,7 @@ export class StatementHero {
     const name = s.ownerName.trim().split(/\s+/)[0];
     return s.status === 'PAID' ? `Repassado para ${name}` : `A repassar para ${name}`;
   });
-  protected readonly figure = computed(() => {
-    const s = this.statement();
-    return splitFigure(formatBRL(s.paidAmountCents ?? s.totalCents));
-  });
+  protected readonly cents = computed(() => this.statement().paidAmountCents ?? this.statement().totalCents);
   protected readonly line = computed(() => {
     const s = this.statement();
     if (s.settledLater) return 'Os itens deste período entraram em um repasse posterior.';

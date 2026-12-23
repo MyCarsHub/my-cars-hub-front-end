@@ -65,6 +65,7 @@
           <app-owner-payout-history [ownerId]="d.owner.id" [rows]="history()" [today]="today" [focus]="payout()?.period()?.key ?? null" />
         </div>
         <div class="min-w-0">
+          <ng-container [ngTemplateOutlet]="dataCard" />
           <app-owner-access-card
             [ownerId]="d.owner.id"
             [ownerName]="d.owner.fullName"
@@ -72,7 +73,6 @@
             (autoInviteDone)="clearInviteParam()"
           />
           <app-owner-statement-email-card [ownerId]="d.owner.id" />
-          <ng-container [ngTemplateOutlet]="dataCard" />
           <app-notes-panel linkType="OWNER" [linkId]="d.owner.id" [linkLabel]="d.owner.fullName" />
         </div>
       </div>

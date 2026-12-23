@@ -123,7 +123,7 @@ describe('OwnerStatement no visual novo', () => {
 
   it('período fechado: o valor do back no topo e marcar como ação da barra', () => {
     const { fixture, el, action } = setup(PENDING);
-    expect(text(el.querySelector('[data-statement-hero-value]'))).toBe('R$ 627,80');
+    expect(text(el.querySelector('[data-payout-hero-value]'))).toBe('R$ 627,80');
     expect(text(el.querySelector('#statement-hero-title'))).toBe('A repassar para Olívia');
     expect(action()?.label()).toBe('Marcar como repassado');
     action()!.run();
@@ -138,6 +138,8 @@ describe('OwnerStatement no visual novo', () => {
       'O período ainda está aberto e o valor pode mudar. A partir de 14/12/2026 você marca como repassado.',
     );
     expect(el.querySelector('[data-statement-hero-mark]')).toBeNull();
+    expect(el.querySelector('[data-payout-hero="due"]')).toBeTruthy();
+    expect(el.querySelector('[data-payout-hero-check]')).toBeNull();
     expect(action()?.label()).toBe('Compartilhar');
     action()!.run();
     expect(print).toHaveBeenCalledTimes(1);
@@ -145,7 +147,8 @@ describe('OwnerStatement no visual novo', () => {
 
   it('repassado: mostra o valor pago, não o recalculado', () => {
     const { el, action } = setup(PAID);
-    expect(text(el.querySelector('[data-statement-hero-value]'))).toBe('R$ 600,00');
+    expect(text(el.querySelector('[data-payout-hero-value]'))).toBe('R$ 600,00');
+    expect(el.querySelector('[data-payout-hero="paid"] [data-payout-hero-check]')).toBeTruthy();
     expect(action()?.label()).toBe('Compartilhar');
   });
 

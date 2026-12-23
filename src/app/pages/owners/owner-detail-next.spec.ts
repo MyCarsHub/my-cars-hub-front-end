@@ -110,7 +110,7 @@ describe('OwnerDetail no visual novo', () => {
   it('período aberto: o valor, como chegou nele e a barra só para ver a prestação de contas', () => {
     const { text, dock, navigate, el } = setup([part('2026-12', 'PENDING', 777700)]);
     expect(text('#owner-payout-title')).toBe('Repasse de dezembro');
-    expect(text('[data-owner-payout-value]')).toBe('R$ 7.777,00');
+    expect(text('[data-payout-hero-value]')).toBe('R$ 7.777,00');
     expect(text('[data-owner-payout-line]')).toBe('Dá para marcar como repassado quando dezembro fechar.');
     expect(text('[data-owner-why-line="reimbursements"]')).toContain('+ R$ 10,00');
     expect(text('[data-owner-why-line="deductions"]')).toContain('− R$ 20,00');
@@ -142,6 +142,7 @@ describe('OwnerDetail no visual novo', () => {
 
   it('tudo repassado: a ação é compartilhar', () => {
     const { text, dock, navigate } = setup([part('2026-11', 'PAID', 777700)]);
+    expect(document.querySelector('[data-payout-hero="paid"] [data-payout-hero-check]')).not.toBeNull();
     expect(text('[data-owner-payout-line]')).toBe('Repassado em 05/12/2026.');
     dock.offer()?.run();
     expect(navigate).toHaveBeenCalledWith(['/proprietarios', 'o1', 'repasse'], {
@@ -166,7 +167,7 @@ describe('OwnerDetail no visual novo', () => {
     history.mockReturnValueOnce(of([row(part('2026-11', 'PENDING', 4200))]));
     (fixture.componentInstance as unknown as { reloadHistory(): void }).reloadHistory();
     fixture.detectChanges();
-    expect(text('[data-owner-payout-value]')).toBe('R$ 42,00');
+    expect(text('[data-payout-hero-value]')).toBe('R$ 42,00');
     (el.querySelector('[data-owner-why] [role="alert"] button') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(text('[data-owner-why-total]')).toContain('R$ 7.777,00');

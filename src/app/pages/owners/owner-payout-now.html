@@ -1,23 +1,16 @@
 @if (period()) {
-  <section
-    class="enter-up rounded-card bg-primary-500 p-card text-white lg:p-8"
-    aria-labelledby="owner-payout-title"
+  <app-payout-hero
+    titleId="owner-payout-title"
+    [title]="title()"
+    [cents]="cents()"
+    [paid]="state() === 'paid'"
     data-owner-payout
   >
-    <h2 id="owner-payout-title" class="text-base font-normal">{{ title() }}</h2>
-    <p
-      class="mt-1.5 text-[length:calc(var(--text-figure)*7/6)] leading-figure font-medium tracking-figure tabular-nums whitespace-nowrap"
-      data-owner-payout-value
-    >
-      <span class="text-unit tracking-normal">{{ figure().sign }}{{ figure().lead }}</span
-      >{{ figure().main }}<span class="text-unit tracking-normal">{{ figure().tail }}</span>
-    </p>
-
     @if (split(); as s) {
       @if (s.share !== null) {
         <div class="mt-5 flex gap-1" aria-hidden="true" data-owner-payout-bar>
-          <i class="h-4 min-w-1 flex-1 rounded-md bg-white"></i>
-          <i class="h-4 rounded-md bg-white/35" [style.width.%]="s.share"></i>
+          <i class="h-4 min-w-1 flex-1 rounded-md bg-current"></i>
+          <i class="h-4 rounded-md bg-current opacity-35" [style.width.%]="s.share"></i>
         </div>
       }
       <dl class="mt-3 flex justify-between gap-4 text-base">
@@ -31,7 +24,7 @@
         </div>
       </dl>
     } @else if (!failed()) {
-      <div class="mt-5 h-19 animate-pulse rounded-md bg-white/20 motion-reduce:animate-none" aria-hidden="true"></div>
+      <div class="mt-5 h-19 animate-pulse rounded-md bg-current opacity-20 motion-reduce:animate-none" aria-hidden="true"></div>
     }
 
     <p class="mt-5 text-base text-pretty" data-owner-payout-line>{{ line() }}</p>
@@ -43,7 +36,7 @@
           data-owner-payout-main
           (click)="action.run()"
           class="press hidden min-h-action cursor-pointer items-center gap-2 rounded-button bg-black px-5 text-base
-                 font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white lg:inline-flex"
+                 font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-current lg:inline-flex"
         >
           <app-icon [name]="action.icon" [size]="20" />{{ action.label }}
         </button>
@@ -53,14 +46,15 @@
           type="button"
           data-owner-payout-next
           (click)="focus(next.key)"
-          class="press min-h-11 cursor-pointer rounded-button bg-black/20 px-4 text-base font-medium text-white
-                 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          [class]="state() === 'paid' ? 'bg-black/10' : 'bg-black/20'"
+          class="press min-h-11 cursor-pointer rounded-button px-4 text-base font-medium
+                 focus:outline-none focus-visible:ring-2 focus-visible:ring-current"
         >
           Falta marcar também {{ next.label }}
         </button>
       }
     </div>
-  </section>
+  </app-payout-hero>
 
   <app-page-card title="Como chegou neste valor" data-owner-why>
     <div class="p-4 sm:p-6">
