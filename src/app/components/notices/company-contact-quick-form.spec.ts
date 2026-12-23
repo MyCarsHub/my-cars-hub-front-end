@@ -7,6 +7,7 @@ import { NotificationService } from '../../services/notification.service';
 import { SessionService } from '../../services/session.service';
 import { EMPTY_COMPANY_CONTACT } from '../../types/company-contact.types';
 import { CompanyContactQuickForm } from './company-contact-quick-form';
+import { PHONES, STORED_ODD_PHONES, UNFIT_PHONES, acceptsPaste, putPhone, typePhone } from '../../utils/phone-cases.testing';
 
 describe('CompanyContactQuickForm', () => {
   const save = vi.fn();
@@ -53,6 +54,62 @@ describe('CompanyContactQuickForm', () => {
     const f = setup({ ...EMPTY_COMPANY_CONTACT, email: 'contato@loc.com', representativeName: 'João' });
     expect(input(f, 'qc-email').value).toBe('contato@loc.com');
     expect(input(f, 'qc-rep').value).toBe('João');
+  });
+
+  describe('phone', () => {
+    const filled = (phone: string) => ({
+      ...EMPTY_COMPANY_CONTACT, phone, addressCep: '13010-111', addressStreet: 'Rua das Flores', addressNumber: '10',
+      addressDistrict: 'Centro', addressCity: 'Campinas', addressUf: 'SP', representativeRole: 'Dona',
+    });
+    const submit = (f: { nativeElement: HTMLElement; detectChanges: () => void }) => {
+      f.nativeElement.querySelector('form')!.dispatchEvent(new Event('submit'));
+      f.detectChanges();
+    };
+
+    it.each([
+      ['+55 11 98412-3377', '(11) 98412-3377'],
+      ['551132654321', '(11) 3265-4321'],
+      ['55999999999', '(55) 99999-9999'],
+    ])('stored %s opens as %s and, untouched, is saved as it was', (stored, shown) => {
+      const f = setup(filled(stored));
+      expect(input(f, 'qc-phone').value).toBe(shown);
+      submit(f);
+      expect(save.mock.calls[0]?.[1].phone).toBe(stored);
+    });
+
+    it.each(STORED_ODD_PHONES)('stored %s: untouched it is saved as it was, changed it is checked', (stored) => {
+      const f = setup(filled(stored));
+      expect(input(f, 'qc-phone').value).toBe(stored);
+      submit(f);
+      expect(save.mock.calls[0]?.[1].phone).toBe(stored);
+      save.mockClear();
+      putPhone(input(f, 'qc-phone'), '4004-1235');
+      submit(f);
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it.each(PHONES)('edited to %s shows and saves %s', (typed, shown) => {
+      const f = setup(filled('+55 11 98412-3377'));
+      expect(acceptsPaste(input(f, 'qc-phone'))).toBe(true);
+      putPhone(input(f, 'qc-phone'), typed);
+      expect(input(f, 'qc-phone').value).toBe(shown);
+      submit(f);
+      expect(save.mock.calls[0]?.[1].phone).toBe(shown);
+    });
+
+    it('typed key by key with 55 in front', () => {
+      const f = setup(filled(''));
+      typePhone(input(f, 'qc-phone'), '5511984123378');
+      expect(input(f, 'qc-phone').value).toBe('(11) 98412-3378');
+    });
+
+    it.each(UNFIT_PHONES)('%s is never saved and says why', (typed) => {
+      const f = setup(filled('11984123377'));
+      putPhone(input(f, 'qc-phone'), typed);
+      submit(f);
+      expect(save).not.toHaveBeenCalled();
+      expect(f.nativeElement.querySelector('#qc-phone-error')?.textContent).toContain('DDD');
+    });
   });
 
   it('autofills street, district, city and UF from the CEP', () => {

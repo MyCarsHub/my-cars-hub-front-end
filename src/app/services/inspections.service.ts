@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, finalize, tap, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -276,9 +276,10 @@ export class InspectionsService {
    * For a screen that needs one answer from the list (e.g. "is this the vehicle's latest?")
    * without overwriting the list state another screen owns.
    */
-  peek(filters: InspectionFilters = {}): Observable<PagedResponse<InspectionListItem>> {
+  peek(filters: InspectionFilters = {}, context?: HttpContext): Observable<PagedResponse<InspectionListItem>> {
     return this.http.get<PagedResponse<InspectionListItem>>(BASE, {
       params: this.toParams(filters),
+      context,
     });
   }
 

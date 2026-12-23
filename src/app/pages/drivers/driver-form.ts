@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -14,10 +15,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   AbstractControl,
-  FormBuilder,
+  FormBuilder, FormControl,
   ValidatorFn,
-  FormControl,
-  FormGroup,
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
@@ -28,32 +27,34 @@ import {
   concatMap,
   from,
   map,
-  merge,
   of,
   switchMap,
-  take,
   tap,
   toArray,
 } from 'rxjs';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
-import { PageCard } from '../../components/core/page-card/page-card';
 import { PrimaryInput } from '../../components/primary-input/primary-input';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
-import { InviteShare } from '../../components/invite-share/invite-share';
+import { AddressFields } from '../../components/address-fields/address-fields';
+import { BackLink } from '../../components/core/back-link/back-link';
+import { FormLoading } from '../../components/core/form-board/form-loading';
+import { FieldBox } from '../../components/form-field/field-box';
+import { FormDate } from '../../components/form-field/form-date';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { ApiErrorService } from '../../services/api-error.service';
 import { clearServerErrors } from '../../services/api-error';
 import { NotificationService } from '../../services/notification.service';
 import { DriverService } from '../../services/driver.service';
 import { InvitesService } from '../../services/invites.service';
+import { ownedErrors } from '../../services/http-errors.context';
 import { SessionService } from '../../services/session.service';
-import {
-  DRIVER_INVITE_FROM_MEMBERS_HINT,
-  driverInviteOutcome,
-} from '../../services/driver-invite-outcome';
+import { injectStillHere } from '../../services/still-here';
+import { driverInviteOutcome } from '../../services/driver-invite-outcome';
+import { UiNext } from '../../services/ui-next.service';
 import { CepService } from '../../services/cep.service';
 import { onCepAutofillInput } from '../../utils/cep-autofill';
+import { maskCep } from '../../utils/cep-mask';
 import {
   CreateDriverRequest,
   DRIVER_DOCUMENT_KIND_META,
@@ -63,8 +64,6 @@ import {
   DriverStatus,
   LicenseCategory,
   MARITAL_STATUS_OPTIONS,
-  CONTACT_RELATIONSHIP_OPTIONS,
-  ContactRelationship,
   MAX_NATIONALITY_LENGTH,
   MAX_THIRD_PARTY_CONTACTS,
   MaritalStatus,
@@ -72,7 +71,6 @@ import {
   UpdateDriverRequest,
 } from '../../types/driver.types';
 import { BR_UFS } from '../../utils/br-ufs';
-import { isValidCpf } from '../../utils/validators/cpf.validator';
 import { formatDocumentSize } from '../../components/documents/document-file-rules';
 import {
   PendingDocumentsBlock,
@@ -82,9 +80,17 @@ import { StepProgress } from '../../components/core/step-progress/step-progress'
 import { createProgress, progressDone } from '../../components/core/step-progress/progress';
 import { onboardingNextState } from '../../components/onboarding-path/onboarding-path';
 import { DriverFirstPath, DriverFormActions, DriverMoreData, DriverStatusCard, FIRST_DRIVER_PARAM } from './driver-first-mode';
+import { DriverDocumentsCard } from './driver-documents-card';
+import { applyMaskedPhoneInput, formatPhoneDisplay, phoneDigits } from '../../utils/phone-mask';
+import { contactGroup, formatPhone, onlyDigits, ThirdPartyContactGroup } from './driver-form/driver-contact-group';
+import { DriverContactsFields } from './driver-form/driver-contacts-fields';
+import { DriverFormBoard } from './driver-form/driver-form-board';
+import { DRIVER_FORM_MESSAGES } from './driver-form/driver-form-messages';
+import { DriverInvitePanels, RefusedDriverInvite, SentDriverInvite } from './driver-form/driver-invite-panels';
+import { applyMaskedDocumentInput, maskCnpj, maskDocument, normalizeDocument } from '../../utils/document-mask';
 import { formatRg } from './driver-rg-mask';
 import { RETURN_PARAM, safeReturnUrl } from '../rentals/rental-readiness';
-import { ADDRESS_ALL_KEYS, ADDRESS_KEYS, DOCUMENT_BLOCK, LICENSE_KEYS, blockStarted, readStoredDocument } from './driver-block-rules';
+import { ADDRESS_ALL_KEYS, ADDRESS_KEYS, DOCUMENT_BLOCK, LICENSE_KEYS, blockStarted, documentTypeValidator, readStoredDocument } from './driver-block-rules';
 import { OPEN_BLOCK_PARAM } from '../../types/fleet-finance.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 
@@ -135,36 +141,19 @@ interface PendingDriverFile {
   sent: boolean;
 }
 
-/**
- * Os `validators` não cobram o valor gravado no servidor: só o que o usuário mudou nesta tela.
- * Sem valor gravado (contato novo), valem sempre.
- */
-function unlessStored(stored: string | null | undefined, validators: ValidatorFn[]): ValidatorFn {
-  const check = Validators.compose(validators) ?? (() => null);
-  return (control) =>
-    stored !== null && stored !== undefined && control.value === stored ? null : check(control);
-}
-
-/** Bloco repetível de contato de terceiro (FEAT-0067) — máx. 3, ver types. */
-type ThirdPartyContactGroup = FormGroup<{
-  fullName: FormControl<string>;
-  phone: FormControl<string>;
-  relationship: FormControl<ContactRelationship | ''>;
-}>;
-
 @Component({
   selector: 'app-driver-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule,
     DefaultPageLayout,
-    PageCard,
+    NgTemplateOutlet, AddressFields, BackLink, FormLoading, FieldBox, FormDate,
     PrimaryInput,
     AlertBanner,
     LoadFailed,
     FormField,
     FieldControl,
-    InviteShare,
+    DriverContactsFields, DriverDocumentsCard, DriverFormBoard, DriverInvitePanels,
     PendingDocumentsBlock,
     StepProgress, DriverFirstPath, DriverMoreData, DriverStatusCard, DriverFormActions,
   ],
@@ -181,12 +170,16 @@ export class DriverForm implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly stillHere = injectStillHere();
 
   protected readonly categories = CATEGORIES;
   protected readonly ufs = UFS;
   protected readonly maritalStatuses = MARITAL_STATUS_OPTIONS;
-  protected readonly relationships = CONTACT_RELATIONSHIP_OPTIONS;
 
+  protected readonly next = inject(UiNext).on;
+  protected readonly onlyDigits = onlyDigits;
+  /** O motorista como o servidor o devolveu, na edição. */
+  protected readonly stored = signal<DriverResponse | null>(null);
   protected readonly editingId = signal<string | null>(null);
   protected readonly isEdit = computed(() => this.editingId() !== null);
   protected readonly loading = signal(false);
@@ -219,27 +212,16 @@ export class DriverForm implements OnInit {
   protected readonly compact = computed(() => this.firstDriver() && !this.moreDetails());
 
   /** Result panel after a saved driver whose invite was refused (stays on screen: it has an action). */
-  protected readonly inviteResult = signal<{
-    driverId: string;
-    message: string;
-    inviteId: string | null;
-  } | null>(null);
+  protected readonly inviteResult = signal<RefusedDriverInvite | null>(null);
   /**
    * The registration that sent its invite AND returned the accept link: the screen stays on
    * the share panel until "Concluir", so the link can be copied or sent before leaving.
    * Component state only — dropped by `finishSent()` and gone with the component; never
    * stored, never logged.
    */
-  protected readonly sentInvite = signal<{
-    driverId: string;
-    email: string;
-    detail: string;
-    link: string;
-    companyName: string | null;
-  } | null>(null);
+  protected readonly sentInvite = signal<SentDriverInvite | null>(null);
   protected readonly resending = signal(false);
   protected readonly resendError = signal<string | null>(null);
-  protected readonly membersHint = DRIVER_INVITE_FROM_MEMBERS_HINT;
   private savedInvite: DriverInviteSummary | undefined;
 
   /** Arquivos escolhidos no cadastro, enviados como elo filho do submit. */
@@ -272,67 +254,24 @@ export class DriverForm implements OnInit {
     }),
   );
 
-  /** Copy overrides per validator key for the `app-form-field` message resolver. */
-  protected readonly nameMessages: Readonly<Record<string, string>> = {
-    required: 'Informe o nome do motorista.',
-  };
-  protected readonly rgMessages: Readonly<Record<string, string>> = {
-    required: 'Informe o RG.',
-  };
-  protected readonly nationalityMessages: Readonly<Record<string, string>> = {
-    maxlength: 'A nacionalidade deve ter no máximo 60 caracteres.',
-  };
-  protected readonly emailMessages: Readonly<Record<string, string>> = {
-    required: 'Informe o e-mail.',
-    email: 'Informe um e-mail válido.',
-  };
-  protected readonly phoneMessages: Readonly<Record<string, string>> = {
-    required: 'Informe o telefone.',
-    pattern: 'Informe um telefone válido (10 ou 11 dígitos).',
-  };
-  protected readonly cepMessages: Readonly<Record<string, string>> = {
-    required: 'Informe o CEP.',
-    pattern: 'CEP inválido (00000-000).',
-  };
-  protected readonly streetMessages: Readonly<Record<string, string>> = {
-    required: 'Informe a rua.',
-  };
-  protected readonly districtMessages: Readonly<Record<string, string>> = {
-    required: 'Informe o bairro.',
-  };
-  protected readonly cityMessages: Readonly<Record<string, string>> = {
-    required: 'Informe a cidade.',
-  };
-  protected readonly ufMessages: Readonly<Record<string, string>> = {
-    required: 'Selecione a UF.',
-    pattern: 'Selecione a UF.',
-  };
-  protected readonly licenseNumberMessages: Readonly<Record<string, string>> = {
-    required: 'Informe o número da CNH.',
-    pattern: 'A CNH deve ter 11 caracteres.',
-  };
-  protected readonly licenseCategoryMessages: Readonly<Record<string, string>> = {
-    required: 'Selecione a categoria.',
-  };
-  protected readonly licenseExpiryMessages: Readonly<Record<string, string>> = {
-    required: 'Informe a data de vencimento.',
-  };
-  protected readonly documentMessages: Readonly<Record<string, string>> = {
-    required: 'Informe o CPF ou o CNPJ.',
-    pattern: 'CPF: 11 dígitos. CNPJ: 14 dígitos.',
-    cpfInvalid: 'CPF inválido.',
-  };
-  protected readonly contactNameMessages: Readonly<Record<string, string>> = {
-    required: 'Informe o nome completo do contato.',
-  };
-  protected readonly relationshipMessages: Readonly<Record<string, string>> = {
-    required: 'Informe o grau de parentesco.',
-  };
+  /** Quantos tipos já têm um arquivo escolhido ("1 de 4"). */
+  protected readonly filesCount = computed(() => ({
+    done: this.documentSlots().filter((slot) => slot.files.length > 0).length,
+    total: CADASTRO_SLOT_DEFS.length,
+  }));
+
+  protected readonly messages = DRIVER_FORM_MESSAGES;
 
   // Máscaras visuais — o form control guarda só dígitos (telefone) / alfanumérico (CNH/doc).
   protected readonly phoneDisplay = signal('');
   protected readonly licenseDisplay = signal('');
   protected readonly documentDisplay = signal('');
+  /** Visual novo: a máscara do tipo. Com CPF, o que passa de um CPF continua à vista (`maskDocument`). */
+  private readonly documentMask = computed(() => (this.documentInputMode() === 'numeric' ? maskDocument : maskCnpj));
+  protected readonly documentMasked = computed(() => {
+    const value = this.documentDisplay();
+    return value.includes('*') ? value : this.documentMask()(value);
+  });
   protected readonly rgDisplay = signal('');
 
   protected readonly form = this.fb.nonNullable.group({
@@ -346,11 +285,7 @@ export class DriverForm implements OnInit {
       value: ['', [
         Validators.required,
         Validators.pattern(/^[A-Z0-9]{11,14}$/),
-        (ctrl: AbstractControl) => {
-          const type = ctrl.parent?.get('type')?.value;
-          if (type !== 'CPF' || !ctrl.value) return null;
-          return isValidCpf(String(ctrl.value)) ? null : { cpfInvalid: true };
-        },
+        documentTypeValidator,
       ]],
     }),
     contact: this.fb.nonNullable.group({
@@ -450,6 +385,8 @@ export class DriverForm implements OnInit {
     const v = this.route.snapshot.queryParamMap?.get(OPEN_BLOCK_PARAM);
     return v === 'cnh' || v === 'endereco' ? v : null;
   })();
+  /** Onde fica o "Voltar para o aluguel depois de salvar"; `null` = não veio do aluguel. */
+  protected readonly returnTo = this.returnUrl && !this.creating ? (this.openBlock ?? 'top') : null;
 
   /**
    * The stored CPF/CNPJ is empty or invalid: the document is editable in this edit, the one
@@ -487,14 +424,6 @@ export class DriverForm implements OnInit {
     return this.form.controls.document.controls.value.hasValidator(Validators.required);
   }
 
-  /**
-   * Required mark of a contact's relationship follows its validator: a legacy contact (saved
-   * before the field existed) only gets `Validators.required` once it is edited (`contactGroup`).
-   */
-  protected relationshipRequired(group: ThirdPartyContactGroup): boolean {
-    return group.controls.relationship.hasValidator(Validators.required);
-  }
-
   /** Re-run the "empty or complete" validators of a block when any sibling changes. */
   private linkBlock(parent: AbstractControl, keys: readonly string[]): void {
     parent.valueChanges.subscribe(() => {
@@ -509,8 +438,6 @@ export class DriverForm implements OnInit {
     return this.form.controls.thirdPartyContacts;
   }
 
-  protected readonly maxContacts = MAX_THIRD_PARTY_CONTACTS;
-
   /**
    * Máscara visual dos telefones dos contatos, uma entrada por bloco (mesmo
    * padrão do telefone principal: o control guarda só dígitos). Sinal próprio
@@ -521,53 +448,11 @@ export class DriverForm implements OnInit {
   /** O usuário adicionou, removeu ou editou um contato desde a carga (ou o último save). */
   private contactsChanged = false;
 
-  /** Quantos blocos existem — dirige o botão "+ Adicionar contato" e o teto. */
-  protected readonly contactCount = computed(() => this.contactPhoneDisplays().length);
-
-  /**
-   * Contato gravado entra EXATAMENTE como veio do servidor (nome e telefone sem corte nem
-   * reformatação — um telefone com DDI tem mais de 11 dígitos) e só é validado depois que o
-   * usuário mexe nele: um valor antigo fora da regra de hoje não trava o salvar de outra coisa.
-   */
-  private contactGroup(existing?: ThirdPartyContact): ThirdPartyContactGroup {
-    // Contato gravado antes do parentesco existir chega com `relationship` nulo. Intocado, ele
-    // volta como veio (o servidor aceita ausente); exigir o campo já na carga travaria o salvar
-    // de QUALQUER alteração do motorista. Passa a ser obrigatório quando o contato é editado.
-    const legacy = existing !== undefined && !existing.relationship;
-    const group = this.fb.nonNullable.group({
-      fullName: [
-        existing?.fullName ?? '',
-        [unlessStored(existing?.fullName, [Validators.required, Validators.maxLength(180)])],
-      ],
-      // Validação idêntica ao telefone principal do form.
-      phone: [
-        existing?.phone ?? '',
-        [unlessStored(existing?.phone, [Validators.required, Validators.pattern(/^\d{10,11}$/)])],
-      ],
-      // Obrigatório para contato novo ou editado (decisão do dono, 16/11); o servidor aceita
-      // ausente só por compatibilidade com cliente antigo.
-      relationship: [
-        (existing?.relationship ?? '') as ContactRelationship | '',
-        legacy ? [] : [Validators.required],
-      ],
-    });
-    if (legacy) {
-      // Self-completing: dispara uma vez e morre junto com o grupo.
-      merge(group.controls.fullName.valueChanges, group.controls.phone.valueChanges)
-        .pipe(take(1))
-        .subscribe(() => {
-          group.controls.relationship.setValidators([Validators.required]);
-          group.controls.relationship.updateValueAndValidity();
-        });
-    }
-    return group;
-  }
-
-  /** Máscara quando os dígitos cabem nela (10 ou 11); senão o texto como está, sem cortar nada. */
-  private contactPhoneDisplay(value: string): string {
-    const digits = value.replace(/\D/g, '');
-    return digits.length === 10 || digits.length === 11 ? this.formatPhone(digits) : value;
-  }
+  /** A lista dos blocos, nova a cada adicionar e remover (o `FormArray` muda por dentro). */
+  protected readonly contactGroups = computed(() => {
+    this.contactPhoneDisplays();
+    return [...this.contactsArray.controls];
+  });
 
   /**
    * Edição: os contatos gravados viram blocos editáveis, na ordem do servidor — TODOS, sem
@@ -578,16 +463,16 @@ export class DriverForm implements OnInit {
     this.contactsArray.clear({ emitEvent: false });
     const list = contacts ?? [];
     for (const contact of list) {
-      this.contactsArray.push(this.contactGroup(contact), { emitEvent: false });
+      this.contactsArray.push(contactGroup(contact), { emitEvent: false });
     }
-    this.contactPhoneDisplays.set(list.map((c) => this.contactPhoneDisplay(c.phone ?? '')));
+    this.contactPhoneDisplays.set(list.map((c) => formatPhoneDisplay(c.phone)));
     this.contactsChanged = false;
   }
 
   protected addContact(): void {
     if (this.saving()) return;
     if (this.contactsArray.length >= MAX_THIRD_PARTY_CONTACTS) return;
-    this.contactsArray.push(this.contactGroup());
+    this.contactsArray.push(contactGroup());
     this.contactPhoneDisplays.update((list) => [...list, '']);
   }
 
@@ -598,13 +483,7 @@ export class DriverForm implements OnInit {
   }
 
   protected onContactPhoneInput(index: number, event: Event): void {
-    // Sem `slice`: dígito a mais (ex.: um DDI herdado) vira erro visível no campo, nunca um
-    // número cortado em silêncio.
-    const raw = (event.target as HTMLInputElement).value.replace(/\D/g, '');
-    const ctrl = this.contactsArray.at(index).controls.phone;
-    ctrl.setValue(raw);
-    ctrl.markAsTouched();
-    const shown = raw.length <= 11 ? this.formatPhone(raw) : raw;
+    const shown = this.typePhone(event, this.contactsArray.at(index).controls.phone);
     this.contactPhoneDisplays.update((list) =>
       list.map((v, i) => (i === index ? shown : v)),
     );
@@ -632,19 +511,17 @@ export class DriverForm implements OnInit {
     }
   }
 
-  protected onPhoneBeforeInput(event: InputEvent): void {
-    // Bloqueia caracteres não-numéricos ANTES de entrarem no DOM (evita flash de letra).
-    // Paste (insertFromPaste) passa direto — o (input) faz o strip.
-    if (event.inputType === 'insertText' && event.data && !/^\d+$/.test(event.data)) {
-      event.preventDefault();
-    }
+  protected onPhoneInput(event: Event): void {
+    this.phoneDisplay.set(this.typePhone(event, this.form.controls.contact.controls.phone));
   }
 
-  protected onPhoneInput(event: Event): void {
-    const raw = (event.target as HTMLInputElement).value.replace(/\D/g, '').slice(0, 11);
-    this.form.controls.contact.controls.phone.setValue(raw);
-    this.form.controls.contact.controls.phone.markAsTouched();
-    this.phoneDisplay.set(this.formatPhone(raw));
+  /** O campo mostra a máscara; o controle guarda só os números (o que não cabe fica inteiro). */
+  private typePhone(event: Event, control: FormControl<string>): string {
+    applyMaskedPhoneInput(event, null, formatPhone);
+    const shown = (event.target as HTMLInputElement).value;
+    control.setValue(phoneDigits(shown));
+    control.markAsTouched();
+    return shown;
   }
 
   protected onLicenseInput(event: Event): void {
@@ -665,35 +542,23 @@ export class DriverForm implements OnInit {
   }
 
   protected onDocumentInput(event: Event): void {
-    const raw = (event.target as HTMLInputElement).value
-      .replace(/[^A-Za-z0-9]/g, '')
-      .toUpperCase()
-      .slice(0, 14);
+    if (this.next()) applyMaskedDocumentInput(event, null, this.documentMask());
+    const raw = normalizeDocument((event.target as HTMLInputElement).value);
     this.form.controls.document.controls.value.setValue(raw);
     this.form.controls.document.controls.value.markAsTouched();
     this.documentDisplay.set(raw);
   }
 
-  private formatPhone(digits: string): string {
-    const d = digits.slice(0, 11);
-    if (d.length === 0) return '';
-    if (d.length <= 2) return `(${d}`;
-    if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
-    if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
-    return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7, 11)}`;
-  }
-
   protected loadDriver(id = this.editingId() ?? ''): void {
     this.loading.set(true);
     this.loadError.set(null);
-    this.driverService.getOne(id).subscribe({
+    this.driverService.getOne(id, this.next() ? ownedErrors() : undefined).subscribe({
       next: (driver) => {
-        const phoneDigits = (driver.contact.phone ?? '').replace(/\D/g, '').slice(0, 11);
         const licenseRaw = (driver.licenseNumber ?? '').toUpperCase().slice(0, 11);
         const reported = this.route.snapshot.queryParamMap?.get(OPEN_BLOCK_PARAM) === DOCUMENT_BLOCK;
         const storedDocument = readStoredDocument(driver.document, reported);
         const rgDigits = (driver.rg ?? '').replace(/\D/g, '').slice(0, 15);
-        this.phoneDisplay.set(this.formatPhone(phoneDigits));
+        this.phoneDisplay.set(formatPhoneDisplay(driver.contact.phone));
         this.licenseDisplay.set(licenseRaw);
         this.documentDisplay.set(storedDocument.value);
         this.rgDisplay.set(formatRg(rgDigits));
@@ -706,13 +571,10 @@ export class DriverForm implements OnInit {
             type: driver.document.type ?? 'CPF',
             value: storedDocument.value,
           },
-          contact: {
-            email: driver.contact.email,
-            phone: phoneDigits,
-          },
+          contact: { email: driver.contact.email, phone: phoneDigits(driver.contact.phone) },
           // A PENDING_ONBOARDING driver has no address and no CNH yet (null from the API).
           address: {
-            cep: driver.address?.cep ?? '',
+            cep: this.next() ? maskCep(driver.address?.cep) : (driver.address?.cep ?? ''),
             street: driver.address?.street ?? '',
             number: driver.address?.number ?? '',
             complement: driver.address?.complement ?? '',
@@ -725,6 +587,7 @@ export class DriverForm implements OnInit {
           licenseExpiry: driver.licenseExpiry ?? '',
           status: driver.status,
         });
+        this.stored.set(driver);
         this.loadContacts(driver.thirdPartyContacts);
         const a = this.form.controls.address.getRawValue();
         this.loadedOptional = {
@@ -751,7 +614,8 @@ export class DriverForm implements OnInit {
         this.revealOpenBlock();
       },
       error: (err: HttpErrorResponse) => {
-        this.loadError.set(this.apiErrors.messageFor(err, 'Motorista não encontrado.'));
+        const fallback = err.status === 404 ? 'Motorista não encontrado.' : 'Não foi possível carregar o motorista.';
+        this.loadError.set(this.apiErrors.messageFor(err, fallback));
         this.loading.set(false);
       },
     });
@@ -805,10 +669,6 @@ export class DriverForm implements OnInit {
     // Só arquivos ainda não enviados têm botão de remover — o que já subiu
     // pertence ao motorista e sai pelo card de documentos do detalhe.
     this.pendingFiles.update((list) => list.filter((f) => f.id !== id || f.sent));
-  }
-
-  protected removeContactAriaLabel(index: number): string {
-    return `Remover contato ${index + 1}`;
   }
 
   protected submit(): void {
@@ -935,6 +795,7 @@ export class DriverForm implements OnInit {
    */
   private saveChildren(save$: Observable<DriverResponse>): void {
     const hadPendingUploads = this.pendingFiles().some((f) => !f.sent);
+    const here = this.stillHere();
     save$
       .pipe(
         tap((driver) => {
@@ -956,14 +817,15 @@ export class DriverForm implements OnInit {
           // PUT do retry só leva `thirdPartyContacts` se o usuário mexer neles depois.
           this.contactsChanged = false;
         }),
-        switchMap((driver) => this.documentsStep(driver)),
+        switchMap((driver) => this.documentsStep(driver, here)),
       )
       .subscribe({
         next: (driver) => {
+          if (!here()) return;
           this.saving.set(false);
           this.finishSave(driver, hadPendingUploads);
         },
-        error: (err: HttpErrorResponse) => this.handleError(err),
+        error: (err: HttpErrorResponse) => here() && this.handleError(err),
       });
   }
 
@@ -980,8 +842,8 @@ export class DriverForm implements OnInit {
       return;
     }
     if (outcome.kind === 'sent') {
-      this.notifications.success(outcome.message + docs);
       const link = this.savedInvite?.acceptUrl?.trim();
+      if (!link || !this.next()) this.notifications.success(outcome.message + docs);
       if (link) {
         // Keep the link out of the field that outlives this call: only the panel holds it.
         this.savedInvite = { ...this.savedInvite, status: 'PENDING', acceptUrl: null };
@@ -1030,13 +892,16 @@ export class DriverForm implements OnInit {
     if (!result?.inviteId || this.resending()) return;
     this.resending.set(true);
     this.resendError.set(null);
+    const here = this.stillHere();
     this.invites.resend(result.inviteId).subscribe({
       next: () => {
+        if (!here()) return;
         this.resending.set(false);
         this.notifications.success('Convite reenviado.');
         this.openDriver(result.driverId);
       },
       error: (err: HttpErrorResponse) => {
+        if (!here()) return;
         this.resending.set(false);
         this.resendError.set(this.apiErrors.messageFor(err, 'Não foi possível reenviar o convite.'));
       },
@@ -1059,23 +924,24 @@ export class DriverForm implements OnInit {
    * Sobe os anexos UM POR CHAMADA (contrato do endpoint), em sequência, e SÓ
    * os que ainda têm `sent: false` — no retry, o que já subiu não é reenviado.
    * A primeira falha interrompe a fila: os arquivos restantes continuam
-   * pendentes e sobem no próximo submit.
+   * pendentes e sobem no próximo submit. Quem saiu da tela não envia mais nada, e a falha do
+   * que estava a caminho fica sem dono: o aviso geral a conta.
    */
-  private documentsStep(driver: DriverResponse): Observable<DriverResponse> {
+  private documentsStep(driver: DriverResponse, here: () => boolean): Observable<DriverResponse> {
     const queue = this.pendingFiles().filter((f) => !f.sent);
     if (queue.length === 0) return of(driver);
     return from(queue).pipe(
       concatMap((item) =>
-        this.driverService
-          .uploadDocument(driver.id, item.kind, item.file)
-          .pipe(tap(() => this.markSent(item.id))),
+        here()
+          ? this.driverService.uploadDocument(driver.id, item.kind, item.file).pipe(tap(() => this.markSent(item.id)))
+          : EMPTY,
       ),
       // `toArray()` em vez de `last()`: espera a fila completar sem a
       // possibilidade teórica de `EmptyError` vazar para o handler de anexo.
       toArray(),
       map(() => driver),
       catchError((err: HttpErrorResponse) => {
-        this.handleDocumentsError(err);
+        if (here()) this.handleDocumentsError(err);
         return EMPTY;
       }),
     );

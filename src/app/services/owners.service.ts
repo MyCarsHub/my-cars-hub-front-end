@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
@@ -21,8 +21,8 @@ export class OwnersService {
     return this.http.get<Owner[]>(`${API}/owners`);
   }
 
-  get(id: string): Observable<OwnerDetail> {
-    return this.http.get<OwnerDetail>(`${API}/owners/${id}`);
+  get(id: string, context?: HttpContext): Observable<OwnerDetail> {
+    return this.http.get<OwnerDetail>(`${API}/owners/${id}`, { context });
   }
 
   create(payload: OwnerRequest): Observable<Owner> {

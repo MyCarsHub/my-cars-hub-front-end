@@ -60,7 +60,7 @@ export interface PeriodOption {
                 data-period-title
                 aria-label="Período"
                 (change)="picked.emit(jump.value)"
-                class="block w-full min-h-12 appearance-none bg-transparent text-base font-semibold text-fg text-center
+                class="block w-full min-h-12 p-0 appearance-none bg-transparent bg-none! text-base font-semibold text-fg text-center
                        [text-align-last:center] text-ellipsis tabular-nums cursor-pointer rounded-full
                        focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400"
               >

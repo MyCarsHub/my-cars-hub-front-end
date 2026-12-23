@@ -8,6 +8,7 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { DriverService } from '../../services/driver.service';
 import { NotificationService } from '../../services/notification.service';
 import type { ThirdPartyContact } from '../../types/driver.types';
+import { PHONES, UNFIT_PHONES, acceptsPaste } from '../../utils/phone-cases.testing';
 
 /**
  * Contatos de terceiros no detalhe: parentesco visível, kebab Editar/Remover por linha, folha
@@ -197,7 +198,7 @@ describe('DriverContactsCard', () => {
     await setup([comDdi]);
     openMenuItem(0, 'edit');
 
-    expect(input('driver-contact-phone').value).toBe('+55 21 99988-7766');
+    expect(input('driver-contact-phone').value).toBe('(21) 99988-7766');
     choose('AUNT');
     submit();
 
@@ -206,6 +207,32 @@ describe('DriverContactsCard', () => {
       phone: '+55 21 99988-7766',
       relationship: 'AUNT',
     });
+  });
+
+  it('telefone de outro país volta igual quando ninguém mexe', async () => {
+    await setup([{ id: 'c-7', fullName: 'Ana Pereira', phone: '+1 415 555 0100', relationship: 'AUNT' }]);
+    openMenuItem(0, 'edit');
+    expect(input('driver-contact-phone').value).toBe('+1 415 555 0100');
+    submit();
+    expect(updateContact.mock.calls[0]?.[2].phone).toBe('+1 415 555 0100');
+  });
+
+  it.each(PHONES)('telefone trocado por %s mostra %s e salva %s', async (typed, shown, digits) => {
+    await setup([{ id: 'c-7', fullName: 'Ana Pereira', phone: '+55 21 99988-7766', relationship: 'AUNT' }]);
+    openMenuItem(0, 'edit');
+    expect(acceptsPaste(input('driver-contact-phone'))).toBe(true);
+    type(input('driver-contact-phone'), typed);
+    expect(input('driver-contact-phone').value).toBe(shown);
+    submit();
+    expect(updateContact.mock.calls[0]?.[2].phone).toBe(digits);
+  });
+
+  it.each(UNFIT_PHONES)('telefone trocado por %s não salva', async (typed) => {
+    await setup([{ id: 'c-7', fullName: 'Ana Pereira', phone: '11987654321', relationship: 'AUNT' }]);
+    openMenuItem(0, 'edit');
+    type(input('driver-contact-phone'), typed);
+    submit();
+    expect(updateContact).not.toHaveBeenCalled();
   });
 
   it('telefone antigo editado passa a valer a regra de 10–11 dígitos', async () => {

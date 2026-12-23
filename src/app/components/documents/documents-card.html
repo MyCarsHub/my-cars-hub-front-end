@@ -15,7 +15,7 @@
 <!-- Visual novo: cada arquivo é uma folha (toca e abre a folha com Abrir e Remover); o que falta é a
      moldura tracejada. Vale para as duas variantes. -->
 <ng-template #tiles>
-  <ul class="grid grid-cols-2 gap-x-3 gap-y-5 md:grid-cols-3 2xl:grid-cols-4">
+  <ul class="grid grid-cols-2 gap-x-3 gap-y-5 md:grid-cols-3 2xl:grid-cols-4 next:@max-lg:grid-cols-2">
     @for (slot of slots(); track slot.kind) {
       @for (doc of slot.files; track doc.id) {
         <li [attr.data-kind]="slot.kind" [attr.data-state]="slot.state" data-filled="true">
