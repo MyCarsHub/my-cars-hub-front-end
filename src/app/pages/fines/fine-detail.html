@@ -1,4 +1,4 @@
-<app-default-page-layout [title]="fine()?.description ?? (next() ? 'Multa' : 'Detalhes da multa')" [description]="subtitle()">
+<app-default-page-layout [title]="fine()?.description ?? (next() ? 'Multa' : 'Detalhes da multa')" [description]="subtitle()" [class]="titleSize()">
   @if (next()) {
     <app-back-link pageBack placement="top" link="/multas" label="Multas" />
   } @else {
@@ -28,7 +28,7 @@
   }
 
   @if (next() && fine(); as f) {
-      <app-detail-actions pageActions menu label="Ações da multa" [heading]="f.description" [subtitle]="statusChip()?.label ?? null"
+      <app-detail-actions pageActions menu label="Ações da multa" [heading]="shortName()" [subtitle]="statusChip()?.label ?? null"
         [editRouterLink]="['/multas', f.id, 'editar']" (delete)="askDelete()">
         @if (canAppeal()) {
           <button type="button" dataListMenuItem data-menu="appeal" aria-haspopup="dialog" (click)="appealOpen.set(true)">
@@ -146,8 +146,11 @@
   }
 }
 
+@if (next() && deleteOpen()) {
+  <app-fine-delete-sheet [hasDriver]="!!fine()?.driverId" [busy]="deleting()" (confirmed)="confirmDelete()" (cancelled)="cancelDelete()" />
+}
 <app-confirm-dialog
-  [open]="deleteOpen()"
+  [open]="!next() && deleteOpen()"
   title="Excluir multa"
   message="Tem certeza que deseja excluir esta multa? Esta ação não pode ser desfeita."
   confirmLabel="Excluir"
@@ -157,17 +160,19 @@
   (cancelled)="cancelDelete()"
 />
 
-@if (payOpen()) {
+@if (payOpen() && next()) {
+  @if (fine(); as f) {
+    <app-fine-pay-sheet #paySheet [fine]="f" [plate]="vehicle()?.plate ?? null" [driverName]="driverName() ?? payerName()" [busy]="paying()"
+      [error]="payError()" [(date)]="payDate" (confirmed)="confirmPay()" (closed)="onPayClosed()" />
+  }
+} @else if (payOpen()) {
   <app-bottom-sheet
     #paySheet
     title="Marcar multa como paga"
     subtitle="Informe a data em que o pagamento foi feito. Em branco, vale a data de hoje."
     [busy]="paying()"
-    (closed)="payOpen.set(false)"
+    (closed)="onPayClosed()"
   >
-    @if (next()) {
-      <app-date-field label="Data do pagamento" controlId="pay-date" [required]="false" [message]="null" [value]="payDate()" (valueChange)="payDate.set($event)" />
-    } @else {
     <label class="block text-sm font-medium text-fg-soft mb-1.5" for="pay-date">Data do pagamento</label>
     <input
       id="pay-date"
@@ -177,15 +182,10 @@
       class="w-full min-h-12 bg-surface-muted border border-edge-field rounded-xl px-4 py-3 text-base text-fg-body
              focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
     />
-    }
     @if (payError(); as payMessage) {
       <app-alert-banner class="mt-4 block" variant="error" [message]="payMessage" />
     }
     <div sheetFooter class="flex flex-col-reverse lg:flex-row lg:justify-end gap-2">
-      @if (next()) {
-        <button type="button" appButton="positive" full data-action="confirm-pay" [phase]="paying() ? 'busy' : 'idle'" (click)="confirmPay()">
-          Marcar como paga</button>
-      } @else {
       <button type="button" (click)="closePay()" [disabled]="paying()"
         class="press press-soft w-full lg:w-auto min-h-12 px-5 rounded-xl text-[15px] font-semibold text-fg-soft
                bg-surface border border-edge hover:bg-surface-muted disabled:opacity-60
@@ -198,7 +198,6 @@
                focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2">
         {{ paying() ? 'Salvando…' : 'Confirmar' }}
       </button>
-      }
     </div>
   </app-bottom-sheet>
 }

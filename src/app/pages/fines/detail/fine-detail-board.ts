@@ -216,6 +216,8 @@ export class FineDetailBoard {
       { label: 'Origem', value: fineSourceLabel(f) },
     ];
     if (f.status === 'PAID' && f.paidDate) list.splice(6, 0, { label: 'Paga em', value: fullDate(f.paidDate) });
+    // O título da página corta o nome comprido em 3 linhas: aqui ele está inteiro.
+    if (f.description.length > 54) list.unshift({ label: 'Infração', value: f.description });
     if (!this.auto()) return [...list, { label: 'Cadastrada em', value: fullDate(f.createdDate) }];
     const base = fineProviderBase(f.source);
     return [

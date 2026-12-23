@@ -13,13 +13,13 @@ import { Button } from '../../../components/core/button/button';
 import { DateField } from '../../../components/core/date-field/date-field';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
 import { OptionGroup } from '../../../components/option-group/option-group';
-import { ApiErrorService } from '../../../services/api-error.service';
 import { FineAppealsService } from '../../../services/fine-appeals.service';
 import { NotificationService } from '../../../services/notification.service';
 import { UiNext } from '../../../services/ui-next.service';
 import type { Fine } from '../../../types/fine.types';
 import type { DecideFineAppealRequest, FineAppeal } from '../../../types/fine-appeal.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
+import { FineWrites } from '../fine-write';
 import { APPEAL_FIELD_CLASS, appealTitle } from './fine-appeal-model';
 
 type Answer = DecideFineAppealRequest['result'];
@@ -119,7 +119,7 @@ const OPTIONS: readonly { value: Answer; label: string; detail: string }[] = [
 })
 export class FineAppealResultSheet {
   private readonly appeals = inject(FineAppealsService);
-  private readonly apiErrors = inject(ApiErrorService);
+  private readonly writes = new FineWrites();
   private readonly notifications = inject(NotificationService);
   protected readonly next = inject(UiNext).on;
 
@@ -163,16 +163,18 @@ export class FineAppealResultSheet {
     }
     this.saving.set(true);
     this.error.set(null);
-    this.appeals.decide(this.fine().id, this.appeal().id, { result, resultDate }).subscribe({
+    const words = { maybe: 'A resposta pode ter sido salva.', refused: 'Não foi possível salvar a resposta.' };
+    const sent$ = this.appeals.decide(this.fine().id, this.appeal().id, { result, resultDate });
+    sent$.pipe(this.writes.answer(this.fine(), words)).subscribe({
       next: (updated) => {
-        this.saving.set(false);
+        // `saving` fica até a folha sair: um segundo toque mandaria outra resposta.
         this.notifications.success(result === 'ACCEPTED' ? 'Recurso deferido.' : 'Recurso indeferido.');
         this.decided.emit(updated);
         this.sheet()?.requestClose(true);
       },
       error: (err: unknown) => {
         this.saving.set(false);
-        this.error.set(this.apiErrors.messageFor(err, 'Não foi possível salvar a resposta.'));
+        this.error.set(this.writes.failure(err, words));
       },
     });
   }

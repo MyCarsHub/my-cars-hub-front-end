@@ -56,6 +56,9 @@ import { formatPersonName, formatPlate, formatVehicleLabel } from '../../utils/d
 import { initialsOf } from '../../utils/adjustments-view';
 import { FineRentalField, FineRentalMode } from './fine-rental-field';
 import { FineOriginCard } from './fine-origin-card';
+import { FineWrites, fineLoadFallback, isAnswerLost } from './fine-write';
+
+const SAVE_WORDS = { maybe: 'A multa pode ter sido salva.', refused: 'Não foi possível salvar a multa.' };
 
 const SEVERITY_VALUES: FineSeverity[] = ['LEVE', 'MEDIA', 'GRAVE', 'GRAVISSIMA'];
 const STATUS_VALUES: FineStatus[] = ['PENDING', 'PAID', 'CONTESTED', 'CANCELED'];
@@ -87,6 +90,8 @@ export class FineForm implements OnInit {
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** O servidor não respondeu: a multa pode ter sido salva, e o aviso leva a conferir. */
+  protected readonly lost = signal(false);
   /** A leitura do registro falhou: o formulário não aparece (FIX-0983). */
   protected readonly loadError = signal<string | null>(null);
 
@@ -126,8 +131,11 @@ export class FineForm implements OnInit {
   /** Edição: o carro não muda; aparece só como texto. */
   protected readonly vehicleText = computed(() => {
     const id = this.vehicleIdValue() || this.saved()?.vehicleId;
-    const o = this.vehicleOptions().find((v) => v.id === id);
-    return o ? `${o.title}${this.next() ? ', ' : ' · '}${o.subtitle}` : '—';
+    const v = this.vehicles().find((x) => x.id === id);
+    if (!v) return '—';
+    // Visual novo: sem a marca, placa e modelo cabem numa linha no celular.
+    if (this.next()) return [formatPlate(v.plate), formatVehicleLabel('', v.model)].filter(Boolean).join(', ');
+    return `${formatPlate(v.plate)} · ${formatVehicleLabel(v.brand, v.model)}`;
   });
 
   /** Copy overrides per validator key for the `app-form-field` message resolver. */
@@ -268,9 +276,10 @@ export class FineForm implements OnInit {
 
   /** Outra multa no mesmo endereço, ou a página que ficou para trás: a resposta velha não age. */
   private readonly visit = new RentalVisit();
+  private readonly writes = new FineWrites(this.visit);
 
   constructor() {
-    this.visit.startsOver(this.saved, this.loading, this.saving, this.error, this.loadError, this.suggestion);
+    this.visit.startsOver(this.saved, this.loading, this.saving, this.error, this.lost,this.loadError, this.suggestion);
   }
 
   private edit(id: string): void {
@@ -305,7 +314,7 @@ export class FineForm implements OnInit {
         this.loading.set(false);
       },
       error: (err: HttpErrorResponse) => {
-        this.loadError.set(this.apiErrors.messageFor(err, 'Multa não encontrada.'));
+        this.loadError.set(this.apiErrors.messageFor(err, fineLoadFallback(err)));
         this.loading.set(false);
       },
     });
@@ -366,6 +375,7 @@ export class FineForm implements OnInit {
 
   protected submit(): void {
     if (this.saving()) return;
+    this.lost.set(false);
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.error.set('Verifique os campos destacados e tente novamente.');
@@ -393,7 +403,7 @@ export class FineForm implements OnInit {
         notes: raw.notes?.trim() || null,
         ...this.rentalChange(raw.rentalId),
       };
-      this.finesService.update(this.editingId()!, payload).pipe(this.visit.ifStillOpen()).subscribe({
+      this.finesService.update(this.editingId()!, payload).pipe(this.writes.answer(payload, SAVE_WORDS)).subscribe({
         next: (f) => this.onSaved(f.id),
         error: (err: HttpErrorResponse) => this.handleError(err),
       });
@@ -414,7 +424,7 @@ export class FineForm implements OnInit {
         notes: raw.notes?.trim() || null,
         ...this.rentalOnCreate(raw.rentalId),
       };
-      this.finesService.create(payload).pipe(this.visit.ifStillOpen()).subscribe({
+      this.finesService.create(payload).pipe(this.writes.answer(payload, SAVE_WORDS)).subscribe({
         next: (f) => this.onSaved(f.id),
         error: (err: HttpErrorResponse) => this.handleError(err),
       });
@@ -457,11 +467,12 @@ export class FineForm implements OnInit {
    */
   private handleError(err: HttpErrorResponse): void {
     this.saving.set(false);
-    const { formMessage } = this.apiErrors.handleForm(
-      err,
-      this.form,
-      'Não foi possível salvar a multa.',
-    );
+    if (isAnswerLost(err)) {
+      this.lost.set(true);
+      this.error.set(this.writes.failure(err, SAVE_WORDS, 'Confira antes de salvar de novo.'));
+      return;
+    }
+    const { formMessage } = this.apiErrors.handleForm(err, this.form, SAVE_WORDS.refused);
     this.error.set(formMessage);
   }
 

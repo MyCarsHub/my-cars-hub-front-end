@@ -17,12 +17,12 @@ import { PageCard } from '../../../components/core/page-card/page-card';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
-import { ApiErrorService } from '../../../services/api-error.service';
 import { FineAppealsService } from '../../../services/fine-appeals.service';
 import { NotificationService } from '../../../services/notification.service';
 import { UiNext } from '../../../services/ui-next.service';
 import type { Fine } from '../../../types/fine.types';
 import { FineAppeal, appealResultChip } from '../../../types/fine-appeal.types';
+import { FineWrites } from '../fine-write';
 import { FineAppealDocuments } from './fine-appeal-documents';
 import { FineAppealResultSheet } from './fine-appeal-result-sheet';
 import { FineAppealSheet } from './fine-appeal-sheet';
@@ -110,7 +110,7 @@ interface AppealView {
                   </button>
                   }
                   @if (next()) {
-                    <button type="button" dataListMenuItem danger data-appeal-menu="delete" (click)="deleting.set(v.appeal)"><app-icon name="trash" [size]="24" /> Excluir</button>
+                    <button type="button" dataListMenuItem="danger" data-appeal-menu="delete" (click)="deleting.set(v.appeal)"><app-icon name="trash" [size]="24" /> Excluir</button>
                   } @else {
                   <button type="button" role="menuitem" data-appeal-menu="delete" (click)="deleting.set(v.appeal)"
                     class="flex items-center min-h-11 px-3 text-sm text-rose-700 dark:text-rose-300
@@ -121,7 +121,8 @@ interface AppealView {
                 }
               </app-actions-menu>
             </div>
-            <app-fine-appeal-documents [fineId]="fine().id" [appeal]="v.appeal" />
+            <!-- O cartão do anexo já está dentro deste: sem margem própria, alinha com o recurso. -->
+            <app-fine-appeal-documents class="next:[&_div:has(>ul)]:p-0 next:[&_h2]:px-0 next:[&_h2]:pt-0" [fineId]="fine().id" [appeal]="v.appeal" />
           </section>
         }
       </div>
@@ -161,7 +162,7 @@ interface AppealView {
 })
 export class FineAppealsCard {
   private readonly appeals = inject(FineAppealsService);
-  private readonly apiErrors = inject(ApiErrorService);
+  private readonly writes = new FineWrites();
   private readonly notifications = inject(NotificationService);
   protected readonly next = inject(UiNext).on;
 
@@ -203,7 +204,8 @@ export class FineAppealsCard {
     if (!a || this.removing()) return;
     this.removing.set(true);
     this.actionError.set(null);
-    this.appeals.remove(this.fine().id, a.id).subscribe({
+    const words = { maybe: 'O recurso pode ter sido excluído.', refused: 'Não foi possível excluir o recurso.' };
+    this.appeals.remove(this.fine().id, a.id).pipe(this.writes.answer(this.fine(), words)).subscribe({
       next: (updated) => {
         this.removing.set(false);
         this.deleting.set(null);
@@ -213,7 +215,7 @@ export class FineAppealsCard {
       error: (err: unknown) => {
         this.removing.set(false);
         this.deleting.set(null);
-        this.actionError.set(this.apiErrors.messageFor(err, 'Não foi possível excluir o recurso.'));
+        this.actionError.set(this.writes.failure(err, words));
       },
     });
   }

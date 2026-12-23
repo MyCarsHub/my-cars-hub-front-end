@@ -126,6 +126,7 @@ describe.each(LOOKS)('Multas, o que vai ao servidor ($look)', ({ next }) => {
     const http = setup();
     const f = TestBed.createComponent(FineResponsibilitySheet);
     f.componentRef.setInput('fine', FINE);
+    f.componentRef.setInput('driverName', 'Anderson Exemplo');
     f.detectChanges();
     pick(f, 'data-option', 'COMPANY');
     click(f, '[data-action="confirm-pick"]');

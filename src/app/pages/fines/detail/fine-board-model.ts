@@ -5,7 +5,7 @@ import type { Fine } from '../../../types/fine.types';
 import { formatPersonName } from '../../../utils/display-format';
 import { brlFromCents, fullDate, shortDate } from '../../../utils/fine-display';
 import { fineRowStatus } from '../fine-row';
-import { driverChargeRow } from '../responsibility/fine-responsibility';
+import { driverChargeRow, isChargeIssuing } from '../responsibility/fine-responsibility';
 import {
   FineNextAction,
   FineTimelineStep,
@@ -50,6 +50,12 @@ function dueLine(dueDate: string, today: string): string {
   return `${dueDate < today ? 'Venceu' : 'Vence'} em ${shortDate(dueDate)}`;
 }
 
+/** Só a multa em aberto vence: com recurso no órgão, o prazo está parado (`fineAmountCaption`). */
+function fineDueLine(fine: Fine, today: string): string {
+  if (!fine.dueDate) return '';
+  return fine.status === 'PENDING' ? dueLine(fine.dueDate, today) : `Vence em ${shortDate(fine.dueDate)}`;
+}
+
 /** O que fazer agora. Laranja quando há algo a fazer, azul com o motorista, neutro no resto. */
 export function fineHero(fine: Fine, driverName: string | null, today: string): FineHeroView {
   const { action, button } = fineNextStep(fine);
@@ -75,7 +81,7 @@ export function fineHero(fine: Fine, driverName: string | null, today: string): 
       tone: 'blue',
       label: 'Com o motorista',
       big: `${brlFromCents(c.amountCents)} com ${first || 'o motorista'}`,
-      line: `A cobrança por Pix foi enviada. ${dueLine(c.dueDate, today)}.`,
+      line: `A cobrança por Pix ${isChargeIssuing(c) ? 'está sendo confirmada' : 'foi enviada'}. ${dueLine(c.dueDate, today)}.`,
     };
   }
   if (action === 'pay') {
@@ -132,7 +138,7 @@ export function fineAmountDetail(fine: Fine, today: string): string {
   if (fine.status === 'PAID') return fine.paidDate ? `Paga em ${shortDate(fine.paidDate)}` : 'Paga';
   if (!fine.dueDate) return 'Sem vencimento';
   // Multa cancelada não vence mais: só a data, sem dizer que passou.
-  return fine.status === 'CANCELED' ? `Vencimento ${shortDate(fine.dueDate)}` : dueLine(fine.dueDate, today);
+  return fine.status === 'CANCELED' ? `Vencimento ${shortDate(fine.dueDate)}` : fineDueLine(fine, today);
 }
 
 export interface FineStepView extends FineTimelineStep {
@@ -162,7 +168,7 @@ function stepWords(step: FineTimelineStep, fine: Fine, today: string): Pick<Fine
     return { label, detail };
   }
   if (step.key === 'payment' && step.state !== 'done') {
-    return { label: 'Pagamento', detail: fine.dueDate ? `Aguardando. ${dueLine(fine.dueDate, today)}` : 'Aguardando' };
+    return { label: 'Pagamento', detail: fine.dueDate ? `Aguardando. ${fineDueLine(fine, today)}` : 'Aguardando' };
   }
   return { label: step.label, detail };
 }

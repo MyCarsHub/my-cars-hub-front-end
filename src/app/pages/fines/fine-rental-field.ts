@@ -75,7 +75,7 @@ type SuggestionState =
         (change)="onPicked()"
         class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-base text-fg-body
                focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors
-               disabled:opacity-60"
+               disabled:opacity-60 next:truncate"
       >
         <!-- Sempre: no cadastro, escolhido, vira noRental (FEAT-0607); na edição, unlinkRental. -->
         <option value="">Sem aluguel</option>
@@ -146,10 +146,7 @@ export class FineRentalField {
     if (s.kind === 'dateOnly') {
       return 'Multa importada só com a data, sem a hora: o aluguel não é ligado sozinho. Escolha, se souber.';
     }
-    if (this.mode() === 'saved' && this.control().value) {
-      if (this.next()) return '';
-      return 'O aluguel gravado nesta multa. Dá para trocar.';
-    }
+    if (this.mode() === 'saved' && this.control().value) return 'O aluguel gravado nesta multa. Dá para trocar.';
     if (this.mode() === 'saved' && s.kind === 'done' && s.suggestion.match === 'SINGLE') {
       return 'Nenhum aluguel salvo; o sugerido está na lista.';
     }

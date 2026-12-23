@@ -441,9 +441,10 @@ describe('FEAT-0658 — Quem assume a multa', () => {
       expect(el.textContent).toContain(LIVE_CHARGE_MESSAGE);
     });
 
-    it('409 também vira a mensagem da cobrança ativa', async () => {
+    it('409 da cobrança de pé também vira a mensagem da cobrança ativa', async () => {
+      const message = 'Cancele a cobrança do motorista antes de mudar quem assume a multa.';
       const decide = vi.fn().mockReturnValue(
-        throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'Conflict' } })),
+        throwError(() => new HttpErrorResponse({ status: 409, error: { message, fieldErrors: { driverCharge: message } } })),
       );
       const { el, click } = await mountSheet({ decide, ownerId: 'own-1' });
       await click('[data-option="OWNER"]');
@@ -629,7 +630,7 @@ describe('FEAT-0658 — Quem assume a multa', () => {
     await fixture.whenStable();
     (fixture.componentInstance as unknown as { confirmDelete: () => void }).confirmDelete();
     fixture.detectChanges();
-    expect(remove).toHaveBeenCalledWith('fine-1');
+    expect(remove).toHaveBeenCalledWith('fine-1', expect.anything());
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(msg);
   });
 

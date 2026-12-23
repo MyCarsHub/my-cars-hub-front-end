@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { describe, expect, it } from 'vitest';
@@ -49,6 +50,22 @@ describe('fine-board-model, uma situação por vez', () => {
     expect(fineAmountDetail(fine({ status: 'CANCELED' }), TODAY)).toBe('Vencimento 17/12');
   });
 
+  it('multa recorrida não diz que venceu', () => {
+    const contested = fine({ status: 'CONTESTED' });
+    expect(fineAmountDetail(contested, TODAY)).toBe('Vence em 17/12');
+    expect(fineSteps(contested, null, TODAY).map((s) => s.detail).join()).not.toContain('Venceu');
+  });
+
+  it.each(['PAID', 'CANCELED'] as const)('multa %s do motorista, sem cobrança: nada a gerar', (status) => {
+    const tile = fineWhoTile(fine({ status, paidDate: '2026-12-10' }), 'Anderson Exemplo');
+    expect(tile).toMatchObject({ label: 'Quem paga', value: 'Motorista', detail: 'Anderson Exemplo, sem cobrança' });
+  });
+
+  it('a cobrança paga continua mostrando o valor cobrado', () => {
+    const tile = fineWhoTile(fine({ status: 'PAID', driverCharge: { ...CHARGE, status: 'PAID' } }), 'Anderson');
+    expect(tile.value).toMatch(/130,16/);
+  });
+
   it('o que o motorista assume é o que foi cobrado', () => {
     expect(fineWhoTile(fine(), 'Anderson').value).toMatch(/0,00/);
     expect(fineWhoTile(fine({ driverCharge: CHARGE }), 'Anderson').value).toMatch(/130,16/);
@@ -75,6 +92,14 @@ describe('FineDetailBoard', () => {
     expect(href('rental')).toBe('/alugueis/r1');
     expect(href('driver-charge')).toBe('/ajustes/c1');
     expect(href('driver-charge-pix')).toBe('https://exemplo.test/pix');
+  });
+
+  it('o nome que o título corta aparece inteiro em "A infração"', () => {
+    const long = 'Transitar em velocidade superior à máxima permitida para o local em mais de 20% até 50%';
+    const card = (f: Fine) => (render(f).nativeElement as HTMLElement).querySelector('[data-fine-origin-card]')?.textContent;
+    expect(card(fine({ description: long }))).toContain(long);
+    TestBed.resetTestingModule();
+    expect(card(fine())).not.toContain('Avançar o sinal');
   });
 
   it('sem motorista e sem aluguel, diz isso e onde ligar', () => {

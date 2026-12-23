@@ -17,11 +17,12 @@ import { brlFromCents, shortDate } from '../../../utils/fine-display';
     }
     <span class="min-w-0 flex flex-col">
       @if (next()) {
-        <b class="text-base font-semibold text-fg">{{ description() }}, <span class="whitespace-nowrap">{{ amount() }}</span></b>
+        <b class="line-clamp-2 text-base font-semibold text-fg">{{ description() }}</b>
+        <small class="text-sm text-fg-subtle tabular-nums"><span class="whitespace-nowrap">{{ amount() }}</span>, {{ line() }}</small>
       } @else {
       <b class="text-[15px] font-semibold text-fg">{{ description() }} · {{ amount() }}</b>
-      }
       <small class="text-[13px] text-fg-subtle tabular-nums">{{ line() }}</small>
+      }
     </span>
   `,
 })

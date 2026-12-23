@@ -16,8 +16,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { distinctUntilChanged, map, skip, startWith } from 'rxjs';
 import { BackLink } from '../../components/core/back-link/back-link';
-import { Button } from '../../components/core/button/button';
-import { DateField } from '../../components/core/date-field/date-field';
 import { DetailActions } from '../../components/core/detail-actions/detail-actions';
 import { DockBack } from '../../components/core/dock/dock.store';
 import { Icon } from '../../components/core/icon/icon';
@@ -52,7 +50,10 @@ import { FineTimeline } from './detail/fine-timeline';
 import { FineAppealSheet } from './detail/fine-appeal-sheet';
 import { FineAppealsCard } from './detail/fine-appeals-card';
 import { canFileAppeal } from './detail/fine-appeal-model';
+import { FineDeleteSheet } from './detail/fine-delete-sheet';
+import { FinePaySheet } from './detail/fine-pay-sheet';
 import { FINE_DETAIL_ACTION_QUERY } from './fine-row';
+import { FineWrites, clip, fineLoadFallback } from './fine-write';
 import { driverChargeRow, fineDriverId } from './responsibility/fine-responsibility';
 import { fineBoardStatus } from './detail/fine-board-model';
 import { FineDetailBoard } from './detail/fine-detail-board';
@@ -78,11 +79,11 @@ export const FINE_CHARGE_EXISTS = 'Já existe uma cobrança para esta multa.';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     BackLink,
-    Button,
     DataListMenuItem,
-    DateField,
     DetailActions,
     DockBack,
+    FineDeleteSheet,
+    FinePaySheet,
     FineDetailBoard,
     FineDetailLoading,
     Icon,
@@ -147,7 +148,7 @@ export class FineDetail implements OnInit {
   protected readonly payOpen = signal(false);
   protected readonly paying = signal(false);
   protected readonly payDate = signal('');
-  private readonly paySheet = viewChild<BottomSheet>('paySheet');
+  private readonly paySheet = viewChild<{ requestClose(force?: boolean): void }>('paySheet');
 
   /** FEAT-0658 — folha "Quem paga" aberta, e em que passo começa. */
   protected readonly responsibilitySheet = signal<'pick' | 'charge' | null>(null);
@@ -166,6 +167,13 @@ export class FineDetail implements OnInit {
     }
     return f ? fineSubtitle(f) : '';
   });
+  protected readonly shortName = computed(() => clip(this.fine()?.description ?? ''));
+  /** Nome comprido (visual novo): menor no celular e no máximo 3 linhas; inteiro em "A infração". */
+  protected readonly titleSize = computed(() => {
+    const length = this.next() ? (this.fine()?.description.length ?? 0) : 0;
+    if (length <= 36) return '';
+    return `[&_h1]:line-clamp-3 ${length > 54 ? 'max-lg:[&_h1]:text-2xl' : 'max-lg:[&_h1]:text-head-name'}`;
+  });
   protected readonly timeline = computed(() => {
     const f = this.fine();
     return f ? fineTimeline(f, this.payerName()) : [];
@@ -183,6 +191,7 @@ export class FineDetail implements OnInit {
 
   /** O endereço pode ir de uma multa para outra sem recriar a página: nada da primeira age na segunda. */
   private readonly visit = new RentalVisit();
+  private readonly writes = new FineWrites(this.visit);
 
   constructor() {
     this.visit.startsOver(
@@ -229,7 +238,7 @@ export class FineDetail implements OnInit {
         this.loadDrivers(f);
       },
       error: (err: HttpErrorResponse) => {
-        this.error.set(this.apiErrors.messageFor(err, 'Multa não encontrada.'));
+        this.error.set(this.apiErrors.messageFor(err, fineLoadFallback(err)));
         this.loading.set(false);
       },
     });
@@ -316,7 +325,8 @@ export class FineDetail implements OnInit {
     if (!f || this.deleting()) return;
     this.actionError.set(null);
     this.deleting.set(true);
-    this.finesService.remove(f.id).pipe(this.visit.ifStillOpen()).subscribe({
+    const words = { maybe: 'A multa pode ter sido excluída.', refused: 'Não foi possível excluir.' };
+    this.finesService.remove(f.id, ownedErrors()).pipe(this.writes.answer(f, words)).subscribe({
       next: () => {
         this.notifications.success('Multa removida.');
         this.router.navigate(['/multas']);
@@ -324,7 +334,7 @@ export class FineDetail implements OnInit {
       error: (err: HttpErrorResponse) => {
         this.deleting.set(false);
         this.deleteOpen.set(false);
-        this.actionError.set(this.apiErrors.messageFor(err, 'Não foi possível excluir.'));
+        this.actionError.set(this.writes.failure(err, words));
       },
     });
   }
@@ -338,14 +348,22 @@ export class FineDetail implements OnInit {
     if (this.paying()) return;
     this.paySheet()?.requestClose();
   }
+  protected onPayClosed(): void {
+    this.payOpen.set(false);
+    this.paying.set(false);
+  }
   protected confirmPay(): void {
     const f = this.fine();
     if (!f || this.paying()) return;
     this.payError.set(null);
     this.paying.set(true);
-    this.finesService.pay(f.id, { paidDate: this.payDate() || undefined }).pipe(this.visit.ifStillOpen()).subscribe({
+    const words = {
+      maybe: 'A multa pode ter sido marcada como paga.',
+      refused: 'Não foi possível marcar como paga.',
+    };
+    this.finesService.pay(f.id, { paidDate: this.payDate() || undefined }).pipe(this.writes.answer(f, words)).subscribe({
       next: (updated) => {
-        this.paying.set(false);
+        // `paying` fica até a folha sair (`onPayClosed`): um segundo toque pagaria de novo.
         this.fine.set(updated);
         this.notifications.success('Multa marcada como paga.');
         this.paySheet()?.requestClose(true);
@@ -353,7 +371,7 @@ export class FineDetail implements OnInit {
       error: (err: HttpErrorResponse) => {
         this.paying.set(false);
         // Sheet stays open so the message has somewhere visible to live.
-        this.payError.set(this.apiErrors.messageFor(err, 'Não foi possível marcar como paga.'));
+        this.payError.set(this.writes.failure(err, words));
       },
     });
   }

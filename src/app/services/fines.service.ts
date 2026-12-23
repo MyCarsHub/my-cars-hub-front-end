@@ -15,6 +15,7 @@ import {
   PayFineRequest,
   UpdateFineRequest,
 } from '../types/fine.types';
+import { ownedErrors } from './http-errors.context';
 import { TenantResetRegistry } from './tenant-reset.registry';
 
 const BASE = `${environment.apiUrl}/fines`;
@@ -103,23 +104,25 @@ export class FinesService {
     return this.http.get<Fine>(`${BASE}/${id}`, { context });
   }
 
+  // As escritas saem com `ownedErrors()`: a tela que manda mostra a falha no próprio aviso, e o
+  // toast genérico por cima dele diria outra coisa. `remove` recebe o contexto de quem chama.
   create(payload: CreateFineRequest): Observable<Fine> {
-    return this.http.post<Fine>(BASE, payload);
+    return this.http.post<Fine>(BASE, payload, { context: ownedErrors() });
   }
 
   update(id: string, payload: UpdateFineRequest): Observable<Fine> {
-    return this.http.put<Fine>(`${BASE}/${id}`, payload);
+    return this.http.put<Fine>(`${BASE}/${id}`, payload, { context: ownedErrors() });
   }
 
-  remove(id: string): Observable<void> {
-    return this.http.delete(`${BASE}/${id}`, { responseType: 'text' }).pipe(
+  remove(id: string, context?: HttpContext): Observable<void> {
+    return this.http.delete(`${BASE}/${id}`, { responseType: 'text', context }).pipe(
       map(() => void 0),
       tap(() => this._items.update((list) => list.filter((f) => f.id !== id))),
     );
   }
 
   pay(id: string, payload: PayFineRequest = {}): Observable<Fine> {
-    return this.http.post<Fine>(`${BASE}/${id}/pay`, payload);
+    return this.http.post<Fine>(`${BASE}/${id}/pay`, payload, { context: ownedErrors() });
   }
 
   /**
@@ -128,7 +131,7 @@ export class FinesService {
    * idempotente); uma cobrança viva recusa trocar para Locadora ou Proprietário.
    */
   decideResponsibility(id: string, payload: DecideFineResponsibilityRequest): Observable<Fine> {
-    return this.http.put<Fine>(`${BASE}/${id}/responsibility`, payload);
+    return this.http.put<Fine>(`${BASE}/${id}/responsibility`, payload, { context: ownedErrors() });
   }
 }
 

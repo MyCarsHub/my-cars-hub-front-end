@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import type { FormGroup } from '@angular/forms';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
@@ -54,8 +55,9 @@ describe('Formulário da multa no visual novo', () => {
     const { fixture, http, params } = open('a');
     const slow = http.expectOne((r) => r.url.endsWith('/fines/a'));
     params.next(convertToParamMap({ id: 'b' }));
-    if (!slow.cancelled) slow.flush(STORED);
     http.expectOne((r) => r.url.endsWith('/fines/b')).flush({ ...STORED, id: 'b', description: 'Rodízio municipal' });
+    // A atrasada chega por ÚLTIMO: antes da outra, seria coberta por ela e o teste não provaria nada.
+    if (!slow.cancelled) slow.flush(STORED);
     fixture.detectChanges();
     const form = (fixture.componentInstance as unknown as { form: { getRawValue(): { description: string } } }).form;
     expect(form.getRawValue().description).toBe('Rodízio municipal');
@@ -63,8 +65,26 @@ describe('Formulário da multa no visual novo', () => {
 
   it('leitura falhou: oferece tentar de novo', () => {
     const { fixture, el, http } = open('a');
-    http.expectOne((r) => r.url.endsWith('/fines/a')).flush({ message: 'x' }, { status: 500, statusText: 'x' });
+    http.expectOne((r) => r.url.endsWith('/fines/a')).flush(null, { status: 500, statusText: 'x' });
     fixture.detectChanges();
     expect(el.querySelector('app-load-failed')).not.toBeNull();
+    expect(el.textContent).toContain('Não foi possível carregar a multa.');
+    expect(el.textContent).not.toContain('Multa não encontrada.');
+  });
+
+  it('a gravidade que já vem escolhida só conta como etapa depois que a pessoa passa por ela', () => {
+    const { fixture, el } = open(null);
+    const form = (fixture.componentInstance as unknown as { form: FormGroup }).form;
+    const done = () => el.querySelector('[data-testid="create-progress"]')?.textContent?.replace(/\s+/g, ' ') ?? '';
+    const before = done();
+    form.controls['severity'].markAsTouched();
+    fixture.detectChanges();
+    expect(done()).not.toBe(before);
+    expect(el.querySelector('[data-form-note]')?.textContent).not.toMatch(/gravidade/i);
+  });
+
+  it('cadastro: a gravidade nunca aparece como campo que falta', () => {
+    const { el } = open(null);
+    expect(el.querySelector('[data-form-note]')?.textContent).not.toMatch(/gravidade/i);
   });
 });

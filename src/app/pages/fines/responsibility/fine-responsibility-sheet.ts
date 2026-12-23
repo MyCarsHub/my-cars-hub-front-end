@@ -24,6 +24,7 @@ import { parseApiError } from '../../../services/api-error';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { DriverService } from '../../../services/driver.service';
 import { FinesService } from '../../../services/fines.service';
+import { ownedErrors } from '../../../services/http-errors.context';
 import { NotificationService } from '../../../services/notification.service';
 import { OwnersService } from '../../../services/owners.service';
 import { UiNext } from '../../../services/ui-next.service';
@@ -46,8 +47,12 @@ import {
   FINE_CHARGE_DEFAULT_DUE_DAYS,
   FineResponsibilitySubject,
   fineDriverId,
+  isChargeIssuing,
   responsibilitySavedMessage,
+  responsibilityWasSaved,
 } from './fine-responsibility';
+import { FineWrites, isAnswerLost } from '../fine-write';
+import { RentalVisit } from '../../rentals/rental-visit';
 import { FineSubject } from '../detail/fine-subject';
 
 type Start = 'pick' | 'charge';
@@ -57,14 +62,16 @@ export const LIVE_CHARGE_MESSAGE =
   'Já existe uma cobrança ativa para esta multa. Cancele em Ajustes antes de mudar.';
 
 /**
- * A recusa da cobrança viva. Hoje o back-end a devolve como 400 no campo `paidBy`
- * (`InvalidDataException`); um 409 futuro é tratado igual.
+ * Só a recusa da cobrança viva: outro valor ou vencimento (`charge`), ou mudar quem paga com ela de
+ * pé (`driverCharge`; antes, 400 em `paidBy`). `driverCharge` também recusa quando outra pessoa
+ * mudou a multa, sem código próprio, e aí vale a frase do servidor, como em qualquer outro 409.
  */
 function isLiveChargeConflict(err: unknown): boolean {
-  const parsed = parseApiError(err);
-  if (parsed.status === 409) return true;
-  const field = parsed.fieldErrors['paidBy'] ?? '';
-  return parsed.status === 400 && /cobran/i.test(field);
+  const { status, code, fieldErrors } = parseApiError(err);
+  if (code === 'FINE_CANCELED') return false;
+  if (status === 409 && fieldErrors['charge']) return true;
+  if (status === 409) return /cancele/i.test(fieldErrors['driverCharge'] ?? fieldErrors['paidBy'] ?? '');
+  return status === 400 && /cobran/i.test(fieldErrors['paidBy'] ?? '');
 }
 
 interface PickOption {
@@ -91,8 +98,8 @@ interface PickOption {
   imports: [BottomSheet, ReactiveFormsModule, AlertBanner, Button, FieldBox, DateField, OptionGroup, FormField, FieldControl, FineSubject, NgTemplateOutlet],
   template: `
     <app-bottom-sheet
-      [title]="start() === 'charge' ? 'Gerar cobrança para o motorista?' : 'Quem paga esta multa?'"
-      [subtitle]="start() === 'charge' ? chargeSubtitle() : ''"
+      [title]="step() === 'charge' ? 'Gerar cobrança para o motorista?' : 'Quem paga esta multa?'"
+      [subtitle]="step() === 'charge' ? chargeSubtitle() : ''"
       [busy]="saving()"
       (closed)="closed.emit()"
     >
@@ -103,10 +110,10 @@ interface PickOption {
           [amountCents]="fine().amountCents"
           [infractionDate]="fine().infractionDate"
           [driverName]="driverFullName()"
-          [hadCar]="canCharge()"
+          [hadCar]="!!fine().rental"
         />
 
-        @if (start() === 'pick') {
+        @if (step() === 'pick') {
           @if (next()) {
             <app-option-group ariaLabel="Quem paga" testId="payer" data-responsibility-options [options]="choices()"
               [value]="choice() ? [choice()!] : []" (valueChange)="choose($event)" />
@@ -212,21 +219,37 @@ interface PickOption {
                          bg-surface-muted px-4 text-base font-semibold text-fg">Pix</span>
             <small class="text-sm text-fg-subtle">Cobrança avulsa no Asaas da empresa, fora da parcela semanal.</small>
           </div>
+
+          @if (nameMissing()) {
+            <app-alert-banner variant="warning" message="Não deu para ler quem é o motorista. A cobrança espera o nome aparecer.">
+              <button type="button" data-action="retry-driver" (click)="loadDriver()"
+                class="mt-1 flex min-h-11 items-center font-semibold underline underline-offset-4 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+                Tentar de novo
+              </button>
+            </app-alert-banner>
+          }
         </form>
       </ng-template>
 
       @if (error(); as message) {
-        <app-alert-banner class="mt-4 block" variant="error" [message]="message" />
+        <app-alert-banner class="mt-4 block" variant="error" [message]="message">
+          @if (unanswered()) {
+            <button type="button" data-action="check" [disabled]="saving()" (click)="check()"
+              class="mt-1 flex min-h-11 items-center font-semibold underline underline-offset-4 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-current">
+              Conferir a multa
+            </button>
+          }
+        </app-alert-banner>
       }
 
       <div sheetFooter class="flex flex-col-reverse lg:flex-row next:lg:flex-col-reverse lg:justify-end gap-2">
         @if (next()) {
           @if (showCharge()) {
-            @if (start() === 'pick') {
+            @if (step() === 'pick') {
               <button type="button" appButton="neutral" full data-action="skip-charge" [disabled]="saving()" (click)="skipCharge()">Só registrar</button>
             }
-            <button type="submit" form="fine-charge-form" appButton="primary" full data-action="confirm-charge"
-              [phase]="saving() ? 'busy' : 'idle'">{{ chargeButton() }}</button>
+            <button type="submit" form="fine-charge-form" [appButton]="driverFullName() ? 'primary' : 'neutral'" full data-action="confirm-charge"
+              [disabled]="!driverFullName()" [phase]="saving() ? 'busy' : 'idle'">{{ chargeButton() }}</button>
           } @else {
             <button type="button" full data-action="confirm-pick" [appButton]="choice() ? 'primary' : 'neutral'" [disabled]="!choice()"
               [phase]="saving() ? 'busy' : 'idle'" (click)="confirmPick()">Salvar</button>
@@ -234,13 +257,13 @@ interface PickOption {
         } @else {
         @if (showCharge()) {
           <button type="button" data-action="skip-charge" [disabled]="saving()" (click)="skipCharge()" [class]="secondaryBtn">
-            {{ start() === 'charge' ? 'Agora não' : 'Só registrar' }}
+            {{ step() === 'charge' ? 'Agora não' : 'Só registrar' }}
           </button>
           <button
             type="submit"
             form="fine-charge-form"
             data-action="confirm-charge"
-            [disabled]="saving()"
+            [disabled]="saving() || !driverFullName()"
             [class]="primaryBtn"
           >
             {{ saving() ? 'Gerando…' : chargeButton() }}
@@ -278,6 +301,8 @@ export class FineResponsibilitySheet implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly visit = new RentalVisit();
+  private readonly writes = new FineWrites(this.visit);
   protected readonly next = inject(UiNext).on;
 
   readonly fine = input.required<FineResponsibilitySubject>();
@@ -308,6 +333,10 @@ export class FineResponsibilitySheet implements OnInit {
   /** Placa do carro, para o bloco da multa no topo. */
   protected readonly plate = signal<string | null>(null);
   private readonly loadedDriverName = signal<string | null>(null);
+  private readonly nameFailed = signal(false);
+  protected readonly nameMissing = computed(() => this.nameFailed() && !this.driverFullName());
+  /** O pedido que ficou sem resposta: "Conferir a multa" relê e diz se ele valeu. */
+  protected readonly unanswered = signal<DecideFineResponsibilityRequest | null>(null);
 
   protected readonly minDate = todayInBusinessTz();
   protected readonly maxDate = lastAdjustmentDueDate(this.minDate);
@@ -354,9 +383,11 @@ export class FineResponsibilitySheet implements OnInit {
     list.push({
       value: 'DRIVER',
       label: 'Motorista',
-      detail: this.canCharge()
-        ? `${driver || 'O motorista'} paga. Você gera a cobrança aqui mesmo.`
-        : `${driver || 'O motorista'} paga.`,
+      detail: [
+        `${driver || 'O motorista'} paga.`,
+        this.canCharge() ? 'Você gera a cobrança aqui mesmo.' : '',
+        this.canceled() ? 'Multa cancelada não gera cobrança.' : '',
+      ].filter(Boolean).join(' '),
     });
     return list;
   });
@@ -370,12 +401,18 @@ export class FineResponsibilitySheet implements OnInit {
     this.choice.set(this.options().find((o) => o.value === value[0])?.value ?? null);
   }
 
-  /** A cobrança só existe com aluguel na data: o back-end liga o ajuste a ele. */
-  protected readonly canCharge = computed(() => !!this.fine().rental);
+  protected readonly canceled = computed(() => this.fine().status === 'CANCELED');
+  /**
+   * A cobrança só existe com aluguel na data (o back-end liga o ajuste a ele) e nunca numa multa
+   * cancelada, em que quem paga ainda pode mudar.
+   */
+  protected readonly canCharge = computed(() => !!this.fine().rental && !this.canceled());
+  /** Multa cancelada pedida para cobrar cai na escolha de quem paga, que diz o motivo. */
+  protected readonly step = computed<Start>(() => (this.canceled() ? 'pick' : this.start()));
 
   /** Motorista escolhido com aluguel na data: a cobrança abre no mesmo modal (canvas MultRedQuemPaga b). */
   protected readonly showCharge = computed(
-    () => this.start() === 'charge' || (this.choice() === 'DRIVER' && this.canCharge()),
+    () => this.step() === 'charge' || (this.choice() === 'DRIVER' && this.canCharge()),
   );
 
   protected readonly chargeSubtitle = computed(
@@ -400,8 +437,7 @@ export class FineResponsibilitySheet implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((v) => this.amountText.set(v));
     this.loadOwner(f.vehicleId);
-    const driverId = fineDriverId(f);
-    if (driverId && !this.driverName()) this.loadDriver(driverId);
+    if (!this.driverName()) this.loadDriver();
   }
 
   private loadOwner(vehicleId: string): void {
@@ -422,10 +458,17 @@ export class FineResponsibilitySheet implements OnInit {
     });
   }
 
-  private loadDriver(id: string): void {
+  /** Só se cobra uma pessoa com nome na tela: enquanto ele não vem, a cobrança fica travada. */
+  protected loadDriver(): void {
+    const id = fineDriverId(this.fine());
+    if (!id) return this.nameFailed.set(true);
+    this.nameFailed.set(false);
     this.driverService.getOne(id).subscribe({
-      next: (d) => this.loadedDriverName.set(d.name),
-      error: () => this.loadedDriverName.set(null),
+      next: (d) => {
+        this.loadedDriverName.set(d.name);
+        this.nameFailed.set(!d.name);
+      },
+      error: () => this.nameFailed.set(true),
     });
   }
 
@@ -459,7 +502,7 @@ export class FineResponsibilitySheet implements OnInit {
   /** "Só registrar": o motorista assume, sem cobrança. Aberta por "Cobrar do motorista", "Agora não" só fecha. */
   protected skipCharge(): void {
     if (this.saving()) return;
-    if (this.start() === 'charge') {
+    if (this.step() === 'charge') {
       this.close();
       return;
     }
@@ -467,7 +510,7 @@ export class FineResponsibilitySheet implements OnInit {
   }
 
   protected submitCharge(): void {
-    if (this.saving()) return;
+    if (this.saving() || this.canceled() || !this.driverFullName()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -483,21 +526,49 @@ export class FineResponsibilitySheet implements OnInit {
     if (this.saving()) return;
     this.saving.set(true);
     this.error.set(null);
-    this.finesService.decideResponsibility(this.fine().id, payload).subscribe({
-      next: (updated) => {
-        this.saving.set(false);
-        this.notifications.success(responsibilitySavedMessage(payload.paidBy, !!payload.charge));
-        this.decided.emit(updated);
-        this.sheet()?.requestClose(true);
-      },
+    this.unanswered.set(null);
+    const words = {
+      maybe: payload.charge ? 'A cobrança pode ter sido gerada.' : 'A escolha pode ter sido salva.',
+      refused: 'Não foi possível salvar. Tente novamente.',
+    };
+    const sent$ = this.finesService.decideResponsibility(this.fine().id, payload);
+    sent$.pipe(this.writes.answer(this.fine(), words)).subscribe({
+      next: (updated) => this.done(updated, payload),
       error: (err: unknown) => {
         this.saving.set(false);
         // A folha fica aberta: a mensagem mora nela, à vista.
-        this.error.set(
-          isLiveChargeConflict(err)
-            ? LIVE_CHARGE_MESSAGE
-            : this.apiErrors.messageFor(err, 'Não foi possível salvar. Tente novamente.'),
-        );
+        const text = this.writes.failure(err, words, 'Confira antes de repetir.');
+        this.error.set(isLiveChargeConflict(err) ? LIVE_CHARGE_MESSAGE : text);
+        if (isAnswerLost(err)) this.unanswered.set(payload);
+      },
+    });
+  }
+
+  /** Salvo. `saving` fica até a folha sair: um segundo toque mandaria outra cobrança. */
+  private done(updated: Fine, sent: DecideFineResponsibilityRequest): void {
+    const issuing = isChargeIssuing(updated.driverCharge);
+    this.notifications.success(responsibilitySavedMessage(sent.paidBy, !!sent.charge, issuing));
+    this.decided.emit(updated);
+    this.sheet()?.requestClose(true);
+  }
+
+  /** Relê a multa depois de uma resposta perdida: ou o pedido valeu, ou pode ser mandado de novo. */
+  protected check(): void {
+    const sent = this.unanswered();
+    if (!sent || this.saving()) return;
+    this.saving.set(true);
+    this.finesService.getOne(this.fine().id, ownedErrors()).pipe(this.visit.whileOpen()).subscribe({
+      next: (now) => {
+        if (responsibilityWasSaved(now, sent)) return this.done(now, sent);
+        this.saving.set(false);
+        this.unanswered.set(null);
+        const what = sent.charge ? 'A cobrança' : 'A escolha';
+        this.error.set(`${what} ainda não aparece na multa. Pode tentar de novo.`);
+      },
+      error: (err: unknown) => {
+        this.saving.set(false);
+        this.apiErrors.claim(err);
+        this.error.set('Ainda não deu para conferir a multa. Tente conferir de novo.');
       },
     });
   }

@@ -26,6 +26,7 @@ import {
 import { FieldBox } from '../../../components/form-field/field-box';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { FineAppealsService } from '../../../services/fine-appeals.service';
+import { ownedErrors } from '../../../services/http-errors.context';
 import { NotificationService } from '../../../services/notification.service';
 import { UiNext } from '../../../services/ui-next.service';
 import type { Fine } from '../../../types/fine.types';
@@ -37,6 +38,7 @@ import {
   FineAppealRequest,
 } from '../../../types/fine-appeal.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
+import { FineWrites, fineName } from '../fine-write';
 import { FineSubject } from './fine-subject';
 import {
   APPEAL_FIELD_CLASS,
@@ -194,6 +196,7 @@ export function appealRequest(v: {
 export class FineAppealSheet implements OnInit {
   private readonly appeals = inject(FineAppealsService);
   private readonly apiErrors = inject(ApiErrorService);
+  private readonly writes = new FineWrites();
   private readonly notifications = inject(NotificationService);
   protected readonly next = inject(UiNext).on;
 
@@ -288,9 +291,14 @@ export class FineAppealSheet implements OnInit {
     const a = this.appeal();
     const body = appealRequest(this.form.getRawValue());
     const request$ = a ? this.appeals.update(f.id, a.id, body) : this.appeals.file(f.id, body);
-    request$.pipe(switchMap((updated) => this.attach(updated))).subscribe({
+    const words = {
+      maybe: 'O recurso pode ter sido salvo.',
+      refused: 'Não foi possível salvar o recurso.',
+    };
+    const watch = this.writes.watch();
+    request$.pipe(switchMap((updated) => this.attach(updated, watch.left)), this.writes.answer(f, words)).subscribe({
       next: (updated) => {
-        this.saving.set(false);
+        // `saving` fica até a folha sair: um segundo toque registraria outro recurso.
         this.notifications.success(a ? 'Recurso atualizado.' : 'Recurso registrado.');
         this.saved.emit(updated);
         this.sheet()?.requestClose(true);
@@ -298,8 +306,8 @@ export class FineAppealSheet implements OnInit {
       error: (err: unknown) => {
         this.saving.set(false);
         const conflict = err instanceof HttpErrorResponse && err.status === 409;
-        const fallback = conflict ? FINE_APPEAL_IN_PROGRESS : 'Não foi possível salvar o recurso.';
-        this.error.set(this.apiErrors.messageFor(err, fallback));
+        const refused = conflict ? FINE_APPEAL_IN_PROGRESS : words.refused;
+        this.error.set(this.writes.failure(err, { ...words, refused }));
       },
     });
   }
@@ -308,17 +316,16 @@ export class FineAppealSheet implements OnInit {
    * O anexo sobe DEPOIS do recurso existir. Falhar no anexo não desfaz o recurso: avisa e deixa
    * anexar de novo no cartão Recursos.
    */
-  private attach(updated: Fine): Observable<Fine> {
+  private attach(updated: Fine, left: () => boolean): Observable<Fine> {
     const file = this.file();
     const pending = pendingAppeal(updated);
     if (this.appeal() || !file || !pending) return of(updated);
-    return this.appeals.uploadDocument(updated.id, pending.id, file).pipe(
+    return this.appeals.uploadDocument(updated.id, pending.id, file, ownedErrors()).pipe(
       map((doc) => withAppealDocument(updated, pending.id, doc)),
       catchError((err: unknown) => {
-        this.apiErrors.messageFor(err);
-        this.notifications.warning(
-          'Recurso registrado, mas o anexo não foi enviado. Anexe de novo em Recursos.',
-        );
+        this.apiErrors.claim(err);
+        const text = 'Recurso registrado, mas o anexo não foi enviado. Anexe de novo em Recursos.';
+        this.notifications.warning(left() ? `${fineName(updated)}: ${text}` : text);
         return of(updated);
       }),
     );

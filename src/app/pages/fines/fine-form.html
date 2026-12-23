@@ -27,7 +27,14 @@
   } @else {
     <form [formGroup]="form" (ngSubmit)="submit()" [class]="next() ? 'block space-y-stack' : 'space-y-4 sm:space-y-6'">
       @if (error(); as formError) {
-        <app-alert-banner variant="error" [message]="formError" />
+        <app-alert-banner variant="error" [message]="formError">
+          @if (lost()) {
+            <a [routerLink]="isEdit() ? ['/multas', editingId()] : '/multas'" data-action="check"
+              class="mt-1 flex min-h-11 w-fit items-center font-semibold underline underline-offset-4 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-current">
+              {{ isEdit() ? 'Abrir a multa' : 'Abrir a lista de multas' }}
+            </a>
+          }
+        </app-alert-banner>
       }
 
       <!-- Cada campo é escrito UMA vez; os dois visuais só mudam o lugar dele. -->
@@ -36,7 +43,7 @@
             <div class="flex flex-col gap-1.5" data-field="vehicle-readonly">
               <span class="text-sm font-medium text-fg-soft">Veículo</span>
               <p class="min-h-12 flex items-center rounded-xl bg-surface-muted px-4 text-base next:rounded-field next:border next:border-edge-field text-fg-body tabular-nums">
-                {{ vehicleText() }}
+                <span class="next:min-w-0 next:truncate">{{ vehicleText() }}</span>
               </p>
               <small class="text-sm text-fg-subtle">{{ next() ? 'O veículo não pode ser alterado.' : 'Veículo não pode ser alterado.' }}</small>
             </div>
@@ -219,7 +226,7 @@
               rows="3"
               formControlName="notes"
               [placeholder]="next() ? 'Ex.: motorista avisado por mensagem' : ''"
-              class="w-full min-h-12 bg-surface-muted border rounded-xl px-4 py-3 text-base text-fg-body
+              class="next:resize-none w-full min-h-12 bg-surface-muted border rounded-xl px-4 py-3 text-base text-fg-body
                      focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"></textarea>
           </app-form-field>
       </ng-template>

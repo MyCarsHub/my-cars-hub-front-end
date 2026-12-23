@@ -59,7 +59,7 @@ const REQUIRED: readonly (readonly [path: string, label: string])[] = [
   host: { class: 'block' },
   template: `
     @let p = parts();
-    <app-form-board [steps]="stored() ? [] : steps()" [missing]="missing()" [notes]="notes()" [ready]="ready()"
+    <app-form-board class="[&_[data-form-cancel]]:bg-surface-strong!" [steps]="stored() ? [] : steps()" [missing]="missing()" [notes]="notes()" [ready]="ready()"
       [saveLabel]="stored() ? 'Salvar alterações' : 'Salvar multa'" [saving]="saving()"
       (save)="save.emit()" (cancelled)="cancelled.emit()">
       @if (stored()) {
@@ -106,7 +106,7 @@ const REQUIRED: readonly (readonly [path: string, label: string])[] = [
       </app-page-card>
 
       @if (stored(); as f) {
-        <app-list-group heading="Origem" headInside>
+        <app-list-group heading="Origem">
           <div appListRow data-fine-origin>
             <span class="tile"><app-icon [name]="auto() ? 'search' : 'edit'" [size]="20" /></span>
             <span class="t"><b>{{ source() }}</b><small>{{ origin() }}</small></span>
@@ -167,11 +167,22 @@ export class FineFormBoard {
 
   protected readonly steps = computed(() => {
     this.version();
-    return REQUIRED.map(([path]) => !this.form().get(path)?.invalid);
+    return REQUIRED.map(([path]) => this.filled(path) && (path !== 'severity' || this.severitySeen()));
   });
-  protected readonly missing = computed(() =>
-    REQUIRED.filter((_, i) => !this.steps()[i]).map(([, label]) => label),
-  );
+  protected readonly missing = computed(() => {
+    this.version();
+    return REQUIRED.filter(([path]) => !this.filled(path)).map(([, label]) => label);
+  });
+
+  private filled(path: string): boolean {
+    return !this.form().get(path)?.invalid;
+  }
+
+  /** A gravidade já vem escolhida: a etapa só conta depois que a pessoa passa por ela. */
+  private severitySeen(): boolean {
+    const severity = this.form().get('severity');
+    return !!severity?.touched || !!severity?.dirty || this.filled('amountReais');
+  }
 
   protected readonly amount = computed(() => {
     const text = this.text('amountReais');
