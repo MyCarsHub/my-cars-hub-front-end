@@ -122,6 +122,12 @@ export class FinancialCalendar implements OnInit {
     /** Currently-selected day (ISO). */
     readonly selectedDate = input<string | null>(null);
 
+    /**
+     * The business day (`YYYY-MM-DD`), from whoever has a clock of its own. Without it, the device's
+     * day: a phone in another time zone would paint the wrong square and open the wrong month.
+     */
+    readonly today = input<string | null>(null);
+
     readonly daySelect = output<string>();
 
     /** Emitted with `YYYY-MM` on init and whenever the visible month changes. */
@@ -131,6 +137,7 @@ export class FinancialCalendar implements OnInit {
     private readonly monthCursor = signal<string>(this.buildTodayKey());
 
     ngOnInit(): void {
+        this.monthCursor.set(this.buildTodayKey());
         this.monthChange.emit(this.monthCursor());
     }
 
@@ -329,11 +336,12 @@ export class FinancialCalendar implements OnInit {
     }
 
     private buildTodayKey(): string {
-        const d = new Date();
-        return `${d.getFullYear()}-${this.pad(d.getMonth() + 1)}`;
+        return this.buildTodayIso().slice(0, 7);
     }
 
     private buildTodayIso(): string {
+        const given = this.today();
+        if (given) return given;
         const d = new Date();
         return `${d.getFullYear()}-${this.pad(d.getMonth() + 1)}-${this.pad(d.getDate())}`;
     }

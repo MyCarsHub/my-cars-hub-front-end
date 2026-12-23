@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -27,6 +26,7 @@ import { DriverRentalChargesService } from '../../../services/driver-rental-char
 import { UiNext } from '../../../services/ui-next.service';
 import { DriverCharge } from '../../../types/driver-charges.types';
 import { RentalListItemDto, RentalStatus } from '../../../types/rental.types';
+import { liveDay } from '../../../utils/live-day';
 import { RENTAL_STATUS_META, rentalStatusMeta } from '../../../utils/status-maps';
 import { RentalService } from '../../rentals/rental.service';
 import { driverRentalKpis } from './driver-rental-list-kpis';
@@ -105,12 +105,11 @@ export class DriverRentalsList {
   private readonly rentals = inject(RentalService);
   private readonly chargesApi = inject(DriverRentalChargesService);
   private readonly apiErrors = inject(ApiErrorService);
-  private readonly todayFn = inject(DRIVER_RENTAL_TODAY);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly document = inject(DOCUMENT);
 
-  /** "Today" of the cards' alert lines; refreshed on reload and when the tab comes back. */
-  private readonly today = signal(this.todayFn());
+  /** "Today" of the cards' alert lines; it also turns over with the screen open. */
+  private readonly day = liveDay(inject(DRIVER_RENTAL_TODAY));
+  private readonly today = this.day.today;
 
   /** "Todos" + the four situations, labels from status-maps (the prototype's chips). */
   protected readonly statusChips: readonly { value: RentalStatus | ''; label: string }[] = [
@@ -243,7 +242,7 @@ export class DriverRentalsList {
         tap(() => {
           this.loading.set(true);
           this.error.set(null);
-          this.today.set(this.todayFn());
+          this.day.refresh();
           // A reload drops what was read and cancels what is still in flight.
           this.chargesById.set(new Map());
           this.chargesFor$.next([]);
@@ -298,14 +297,6 @@ export class DriverRentalsList {
       const key = this.pageKey();
       untracked(() => this.chargesFor$.next(key ? key.split(',') : []));
     });
-
-    const onVisible = (): void => {
-      if (this.document.visibilityState === 'visible') this.today.set(this.todayFn());
-    };
-    this.document.addEventListener('visibilitychange', onVisible);
-    this.destroyRef.onDestroy(() =>
-      this.document.removeEventListener('visibilitychange', onVisible),
-    );
 
     this.load$.next();
   }

@@ -52,7 +52,7 @@
               <app-load-failed [message]="message" [canGoBack]="false" (retry)="reloadCharges()" data-charges-error />
             } @else if (!chargesLoaded()) {
               <div class="h-72 animate-pulse rounded-card bg-surface" aria-hidden="true"></div>
-            } @else if (groups().length === 0) {
+            } @else if (groups().length === 0 && !canExpand()) {
               <p class="m-0 rounded-card border border-edge bg-surface p-card text-base text-fg-muted" data-charges-empty>
                 Nenhuma cobrança por enquanto.
               </p>
@@ -63,6 +63,8 @@
                     <span class="t"><b>{{ moreLabel() }}</b><small data-charge-count>{{ countText() }}</small></span>
                     <app-icon [name]="showAll() ? 'arrow-up' : 'chevron-down'" [size]="20" class="text-fg-muted" />
                   </button>
+                } @else {
+                  <p class="m-0 px-card py-3 text-sm/5 text-fg-muted" data-charge-count>{{ countText() }}</p>
                 }
               </app-driver-charge-groups>
             }

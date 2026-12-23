@@ -79,18 +79,20 @@ export function homeHero(today: DriverDashboardData['today'], goals: DriverGoals
   const goal = goals?.goal ? goals.today : null;
   return {
     parts,
-    profit:
-      today.profitCents >= 0
+    profit: !Number.isFinite(today.profitCents)
+      ? 'Sem o resultado de hoje.'
+      : today.profitCents >= 0
         ? `Sobraram ${keep(today.profitCents)}.`
         : `Hoje está em ${keep(today.profitCents)}.`,
-    goal: !goal
-      ? null
-      : goal.reached
-        ? { lead: '', strong: 'Meta do dia batida' }
-        : {
-            lead: 'Faltam',
-            strong: `${keep(Math.max(0, goal.goalCents - goal.incomeCents))} para a meta`,
-          },
+    goal:
+      !goal || !Number.isFinite(goal.goalCents - goal.incomeCents)
+        ? null
+        : goal.reached
+          ? { lead: '', strong: 'Meta do dia batida' }
+          : {
+              lead: 'Faltam',
+              strong: `${keep(Math.max(0, goal.goalCents - goal.incomeCents))} para a meta`,
+            },
     goalText: goal
       ? `${goal.percent}% da meta de ${brl0(goal.goalCents)}`
       : 'Você ainda não definiu uma meta.',
@@ -201,7 +203,9 @@ export function homeSplit({ breakdown: b }: DriverDashboardData): RingSlice[] {
   if (b.rentAccruedCents > 0) {
     slices.push({ label: 'Aluguel', value: b.rentAccruedCents, color: 'var(--color-primary-500)' });
   }
-  slices.push({ label: 'Despesas', value: b.expenseCents, color: 'var(--color-brand-blue)' });
+  if (Number.isFinite(b.expenseCents)) {
+    slices.push({ label: 'Despesas', value: b.expenseCents, color: 'var(--color-brand-blue)' });
+  }
   return slices;
 }
 
@@ -241,7 +245,8 @@ export function homeCalendar(cal: DriverCalendarData | null, month: string) {
   return {
     events,
     totals,
-    pending: own === null,
+    // A total the server did not send is a dash there, never zero.
+    pending: !totals || !Object.values(totals).every(Number.isFinite),
     truncated: own?.truncated ?? false,
     due: own?.totals.dueCents ? `${brl(own.totals.dueCents)} ainda a vencer neste mês.` : '',
   };

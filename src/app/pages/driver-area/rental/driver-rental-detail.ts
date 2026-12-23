@@ -41,15 +41,18 @@ import { DocumentPreviewService } from '../../../components/document-preview/doc
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { ImpersonationService } from '../../../services/impersonation.service';
+import { NotificationService } from '../../../services/notification.service';
 import { DriverRentalChargesService } from '../../../services/driver-rental-charges.service';
 import { DriverCharge } from '../../../types/driver-charges.types';
 import {
+  ChargeStatus,
   RentalDocumentDto,
   RentalDocumentKind,
   RentalListItemDto,
   RentalResponseDto,
 } from '../../../types/rental.types';
 import { paidDayOf } from '../../../utils/driver-charges';
+import { liveDay } from '../../../utils/live-day';
 import { rentalStatusMeta } from '../../../utils/status-maps';
 import { RentalService } from '../../rentals/rental.service';
 import { DriverPaySheet } from './driver-pay-sheet';
@@ -73,6 +76,15 @@ const LOAD_ERROR = 'Não foi possível carregar o aluguel.';
 const NOT_FOUND = 'Não encontramos este aluguel.';
 const CHARGES_ERROR = 'Não foi possível carregar as cobranças.';
 const DOCS_ERROR = 'Não foi possível carregar os documentos.';
+
+/** Why the pay popup closed by itself. */
+const PAID_ALREADY = 'Esta cobrança já foi paga.';
+const PAY_CLOSED: Readonly<Partial<Record<ChargeStatus, string>>> = {
+  RENEGOTIATED: 'Esta cobrança foi renegociada.',
+  CANCELED: 'Esta cobrança foi cancelada.',
+  REFUNDED: 'Esta cobrança foi devolvida.',
+};
+const PAY_CLOSED_OTHER = 'Esta cobrança não pode mais ser paga por aqui.';
 
 /** Sizes the identity lookup when the list is not in memory (a driver has a handful). */
 const IDENTITY_PAGE_SIZE = 100;
@@ -145,9 +157,9 @@ export class DriverRentalDetail {
   private readonly rentals = inject(RentalService);
   private readonly chargesApi = inject(DriverRentalChargesService);
   private readonly apiErrors = inject(ApiErrorService);
+  private readonly notifications = inject(NotificationService);
   private readonly preview = inject(DocumentPreviewService);
   private readonly document = inject(DOCUMENT);
-  private readonly todayFn = inject(DRIVER_RENTAL_TODAY);
   private readonly destroyRef = inject(DestroyRef);
   private readonly impersonation = inject(ImpersonationService);
 
@@ -158,7 +170,8 @@ export class DriverRentalDetail {
    */
   protected readonly readOnlySession = computed(() => this.impersonation.readOnly?.() === true);
 
-  protected readonly today = signal(this.todayFn());
+  private readonly day = liveDay(inject(DRIVER_RENTAL_TODAY));
+  protected readonly today = this.day.today;
 
   protected readonly rental = signal<RentalResponseDto | null>(null);
   protected readonly loading = signal(true);
@@ -328,7 +341,7 @@ export class DriverRentalDetail {
     this.charges$
       .pipe(
         tap(({ quiet }) => {
-          this.today.set(this.todayFn());
+          this.day.refresh();
           if (quiet) return;
           this.chargesError.set(null);
         }),
@@ -347,9 +360,7 @@ export class DriverRentalDetail {
         this.charges.set(list);
         this.chargesLoaded.set(true);
         this.chargesError.set(null);
-        // Paid (or closed) with the popup open: there is no Pix left to show for it.
-        const paying = this.payingCharge();
-        if (paying && !isPayable(paying, this.today())) this.closePay();
+        this.closePaidPopup();
       });
 
     this.docs$
@@ -429,6 +440,16 @@ export class DriverRentalDetail {
 
   protected closePay(): void {
     this.payingId.set(null);
+  }
+
+  /** Paid (or closed) with the popup open: there is no Pix left to show, and he is told why. */
+  private closePaidPopup(): void {
+    if (this.payingId() === null) return;
+    const charge = this.payingCharge();
+    if (charge && isPayable(charge, this.today())) return;
+    this.closePay();
+    if (charge?.status === 'PAID') this.notifications.success(PAID_ALREADY);
+    else this.notifications.warning((charge && PAY_CLOSED[charge.status]) ?? PAY_CLOSED_OTHER);
   }
 
   protected openDoc(row: DocRow): void {

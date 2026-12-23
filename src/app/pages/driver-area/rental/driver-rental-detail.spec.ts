@@ -118,6 +118,8 @@ interface Setup {
   readOnly?: boolean;
   /** New look. */
   next?: boolean;
+  /** Read on every ask: a spec can turn the day over. */
+  today?: () => string;
   /** What `GET /rentals` answers (default: the row of this rental). */
   listed?: RentalListItemDto[];
 }
@@ -153,7 +155,7 @@ describe('DriverRentalDetail', () => {
         provideNoopAnimations(),
         ...lookProviders(setup.next ?? false),
         ApiErrorService,
-        { provide: DRIVER_RENTAL_TODAY, useValue: () => TODAY },
+        { provide: DRIVER_RENTAL_TODAY, useValue: setup.today ?? (() => TODAY) },
         {
           provide: RentalService,
           useValue: {
@@ -395,6 +397,27 @@ describe('DriverRentalDetail', () => {
       openPopup(PROTOTYPE_CHARGES.map((c) => (c.id === 'w9' ? weekly(9, '2026-10-06', true) : c)));
       await vi.waitFor(() => expect(q('[role="dialog"]')).toBeNull());
       expect(pixCall).toHaveBeenCalledTimes(1);
+      const notices = TestBed.inject(NotificationService);
+      expect(notices.success).toHaveBeenCalledExactlyOnceWith('Esta cobrança já foi paga.');
+    });
+
+    it.each([
+      ['renegociada', { status: 'RENEGOTIATED', checkoutUrl: null }, 'Esta cobrança foi renegociada.'],
+      ['cancelada', { status: 'CANCELED', checkoutUrl: null }, 'Esta cobrança foi cancelada.'],
+      ['sem link', { checkoutUrl: null }, 'Esta cobrança não pode mais ser paga por aqui.'],
+    ] as const)('%s: o popup fecha e diz por quê', async (_, over, message) => {
+      openPopup(PROTOTYPE_CHARGES.map((c) => (c.id === 'w9' ? { ...c, ...over } : c)));
+      await vi.waitFor(() => expect(q('[role="dialog"]')).toBeNull());
+      const notices = TestBed.inject(NotificationService);
+      expect(notices.warning).toHaveBeenCalledExactlyOnceWith(message);
+      expect(notices.success).not.toHaveBeenCalled();
+    });
+
+    it('sumiu da lista: o popup fecha e avisa, uma vez só', async () => {
+      openPopup(PROTOTYPE_CHARGES.filter((c) => c.id !== 'w9'));
+      await vi.waitFor(() => expect(q('[role="dialog"]')).toBeNull());
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(TestBed.inject(NotificationService).warning).toHaveBeenCalledTimes(1);
     });
 
     it('reemitida: pede o Pix do pagamento novo', () => {
@@ -406,6 +429,20 @@ describe('DriverRentalDetail', () => {
       expect(q('[role="dialog"]')).not.toBeNull();
       expect(pixCall).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it.each([false, true])('a tela aberta na virada do dia muda "Vence em N dias" (visual novo: %s)', (isNext) => {
+    vi.useFakeTimers();
+    let today = TODAY;
+    build({ next: isNext, today: () => today, charges: () => of([weekly(10, '2026-10-13', false)]) });
+    fixture.detectChanges();
+    expect(flat(q('[data-hero]'))).toContain('em 3 dias');
+    today = '2026-10-11';
+    vi.advanceTimersByTime(60_000);
+    fixture.detectChanges();
+    expect(flat(q('[data-hero]'))).toContain('em 2 dias');
+    fixture.destroy();
+    vi.useRealTimers();
   });
 
   describe('o resto do detalhe', () => {
@@ -551,6 +588,35 @@ describe('DriverRentalDetail', () => {
       fixture.detectChanges();
       fixture.detectChanges();
       expect(pixCall).toHaveBeenLastCalledWith('r1', 'w10');
+    });
+
+    it('só atrasada e renegociada: a renegociada continua alcançável', () => {
+      const renegotiated = { ...weekly(8, '2026-09-29', false), status: 'RENEGOTIATED' as const, checkoutUrl: null };
+      next({ charges: () => of([weekly(9, '2026-10-06', false), renegotiated]) });
+      expect(qa('[data-charge-row]')).toHaveLength(1);
+      q('[data-more]')!.click();
+      fixture.detectChanges();
+      expect(flat(q('[data-charges]'))).toContain('Semana 9');
+      expect(qa('[data-charge-row]')).toHaveLength(2);
+    });
+
+    it('só renegociada: nunca "Nenhuma cobrança por enquanto"', () => {
+      next({ charges: () => of([{ ...weekly(8, '2026-09-29', false), status: 'RENEGOTIATED', checkoutUrl: null }]) });
+      expect(q('[data-charges-empty]')).toBeNull();
+      expect(q('[data-more]')).not.toBeNull();
+    });
+
+    it('lista curta, sem "Ver todas": a contagem aparece do mesmo jeito', () => {
+      next({
+        charges: () =>
+          of([
+            weekly(8, '2026-09-29', true),
+            { ...weekly(7, '2026-09-22', true), status: 'REFUNDED' },
+            weekly(10, '2026-10-13', false),
+          ]),
+      });
+      expect(q('[data-more]')).toBeNull();
+      expect(flat(q('[data-charge-count]'))).toBe('1 paga, 1 em aberto');
     });
 
     it('sessão somente leitura: nenhum Pix pedido, nenhuma ação de pagar', () => {

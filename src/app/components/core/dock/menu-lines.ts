@@ -25,6 +25,10 @@ const LIMIT_MS = 5_000;
 const counted = (n: number, none: string, one: string, many = one): string =>
   n <= 0 ? none : `${n} ${n === 1 ? one : many}`;
 
+/** "R$ 186,40 hoje"; sem o valor do servidor, o cartão fica com a linha fixa. */
+const todayLine = (cents: number): string | null =>
+  Number.isFinite(cents) ? `${brl(cents)} hoje` : null;
+
 /** "Vence hoje", "Vence sábado" ou "Vence em 28/12". */
 export function dueLine(dueDate: string, today: string): string {
   if (dueDate === today) return 'Vence hoje';
@@ -88,8 +92,8 @@ export class MenuLines {
       settled(
         source.dashboard(today, today).pipe(
           map((data) => ({
-            '/meu-painel/ganhos': `${brl(data.today.incomeCents)} hoje`,
-            '/meu-painel/custos': `${brl(data.today.expenseCents)} hoje`,
+            '/meu-painel/ganhos': todayLine(data.today.incomeCents),
+            '/meu-painel/custos': todayLine(data.today.expenseCents),
             '/meu-painel/metas': goal(data),
           })),
         ),

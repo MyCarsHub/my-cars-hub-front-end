@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
 import { ListGroup, ListRow } from '../../../components/core/list-group/list-group';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
@@ -7,11 +8,14 @@ import { ExternalNavigationService } from '../../../services/external-navigation
 import type { DriverCharge } from '../../../types/driver-charges.types';
 import type { ChargeGroup } from './driver-rental-next.model';
 
-/** The driver's charges in the new look: what is late first, then the schedule. Paying is in the 3 dots. */
+/**
+ * The driver's charges in the new look: what is late first, then the schedule. Paying is in the 3
+ * dots. The content (the count and "Ver todas") closes the schedule, or stands alone without one.
+ */
 @Component({
   selector: 'app-driver-charge-groups',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ActionsMenu, DataListMenuItem, ListGroup, ListRow, StatusChip],
+  imports: [ActionsMenu, DataListMenuItem, ListGroup, ListRow, NgTemplateOutlet, StatusChip],
   host: { class: 'block' },
   template: `
     @for (group of groups(); track group.key) {
@@ -63,16 +67,24 @@ import type { ChargeGroup } from './driver-rental-next.model';
           }
         </ul>
         @if (group.key === 'schedule') {
-          <ng-content />
+          <ng-container [ngTemplateOutlet]="foot" />
         }
       </app-list-group>
     }
+    @if (!hasSchedule()) {
+      <app-list-group heading="Todas as cobranças" data-charge-foot>
+        <ng-container [ngTemplateOutlet]="foot" />
+      </app-list-group>
+    }
+    <ng-template #foot><ng-content /></ng-template>
   `,
 })
 export class DriverChargeGroups {
   readonly groups = input.required<readonly ChargeGroup[]>();
   readonly readOnly = input(false);
   readonly pay = output<DriverCharge>();
+
+  protected readonly hasSchedule = computed(() => this.groups().some((g) => g.key === 'schedule'));
 
   private readonly external = inject(ExternalNavigationService);
 

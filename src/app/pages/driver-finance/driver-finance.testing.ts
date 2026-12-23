@@ -1,4 +1,4 @@
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of, switchMap, throwError } from 'rxjs';
 import { DriverFinanceSource } from './driver-finance.source';
 import { simulateCalendar, simulateDashboard, simulateGoals } from './driver-finance.simulator';
 import {
@@ -97,7 +97,16 @@ export class FakeFinanceSource extends DriverFinanceSource {
     return this.read(this.failGoals ? { ...data, goals: null } : data);
   }
 
+  calendarCalls: string[] = [];
+  /** Months whose calendar fails, or answers only when the spec says so. */
+  failMonths = new Set<string>();
+  slowMonths = new Map<string, Observable<unknown>>();
+
   calendar(month: string): Observable<DriverCalendarData> {
+    this.calendarCalls.push(month);
+    if (this.failMonths.has(month)) return throwError(() => new Error('calendar'));
+    const slow = this.slowMonths.get(month);
+    if (slow) return slow.pipe(switchMap(() => this.read(simulateCalendar(this.items, this.contextValue.rental, month))));
     if (this.failList) return throwError(() => new Error('calendar'));
     return this.read(simulateCalendar(this.items, this.contextValue.rental, month));
   }

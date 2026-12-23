@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
+import { LoadFailed } from '../../../components/core/load-failed/load-failed';
 import { MembersSheet } from '../../company-settings/members/members-sheet';
 import type { dayModel } from '../driver-dashboard.model';
+import type { LoadState } from '../driver-finance.types';
 import * as ui from '../driver-finance.ui';
 
 export type DayDetail = ReturnType<typeof dayModel>;
@@ -16,7 +18,7 @@ const INK = {
 @Component({
   selector: 'app-driver-day-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MembersSheet],
+  imports: [LoadFailed, MembersSheet],
   template: `
     <app-members-sheet
       [open]="day() !== null"
@@ -24,7 +26,26 @@ const INK = {
       subtitle="Detalhes do dia"
       (closed)="closed.emit()"
     >
-      @if (day(); as d) {
+      @if (state() === 'loading') {
+        <div
+          class="p-4 next:px-0 flex flex-col gap-3"
+          role="status"
+          aria-label="Carregando o dia"
+          data-day-loading
+        >
+          @for (row of [1, 2, 3]; track row) {
+            <div class="h-14 animate-pulse rounded-xl bg-placeholder-fill"></div>
+          }
+        </div>
+      } @else if (state() === 'error') {
+        <div class="p-4 next:px-0" data-day-error>
+          <app-load-failed
+            message="Não foi possível carregar este dia."
+            [canGoBack]="false"
+            (retry)="retry.emit()"
+          />
+        </div>
+      } @else if (day(); as d) {
         <dl
           class="m-0 px-4 py-3 grid grid-cols-2 gap-3 border-b border-edge-soft next:border-0 next:px-0 next:pb-5"
         >
@@ -108,7 +129,10 @@ const INK = {
 })
 export class DriverDaySheet {
   readonly day = input.required<DayDetail | null>();
+  /** The day's month is read apart when the calendar does not have it. */
+  readonly state = input<LoadState>('ready');
   readonly closed = output<void>();
+  readonly retry = output<void>();
   readonly edit = output<string>();
 
   protected readonly ui = ui;

@@ -11,6 +11,7 @@ import { UiNext } from '../../../services/ui-next.service';
 import { DriverCharge } from '../../../types/driver-charges.types';
 import { DriverPix } from './driver-pix';
 import { DriverPixCode } from './driver-pix-code';
+import { liveDay } from '../../../utils/live-day';
 import { DRIVER_RENTAL_TODAY, fullDate, isOverdue, money } from './driver-rental-view';
 
 /**
@@ -41,7 +42,7 @@ export class DriverPaySheet {
 
   protected readonly pix = inject(DriverPix);
   private readonly next = inject(UiNext).on;
-  private readonly today = inject(DRIVER_RENTAL_TODAY);
+  private readonly today = liveDay(inject(DRIVER_RENTAL_TODAY)).today;
 
   protected readonly amount = computed(() => {
     const c = this.charge();

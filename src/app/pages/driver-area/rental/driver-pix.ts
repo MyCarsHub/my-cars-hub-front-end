@@ -110,7 +110,7 @@ export class DriverPix {
     const state = this.state();
     return state.kind === 'error' ? state.message : '';
   });
-  /** Only a 503 is worth repeating; 404/409 would answer the same. */
+  /** No answer (0) or a server failure (5xx) is worth repeating; 404/409 would answer the same. */
   readonly retryable = computed(() => {
     const state = this.state();
     return state.kind === 'error' && state.retryable;
@@ -150,7 +150,8 @@ export class DriverPix {
               of<PixState>({
                 kind: 'error',
                 message: this.apiErrors.messageFor(err, PIX_ERROR),
-                retryable: err instanceof HttpErrorResponse && err.status === 503,
+                retryable:
+                  err instanceof HttpErrorResponse && (err.status === 0 || err.status >= 500),
               }),
             ),
             startWith<PixState>({ kind: 'loading' }),

@@ -38,6 +38,13 @@ describe('driver-rental-next.model', () => {
     expect(paidPeriods([], 'WEEKLY')).toBeNull();
   });
 
+  it('renegociada não fica devendo para sempre: sai da conta', () => {
+    const paid = charge({ status: 'PAID', periodIndex: 1 });
+    const moved = charge({ status: 'RENEGOTIATED', periodIndex: 2 });
+    expect(paidPeriods([paid, moved], 'WEEKLY')).toEqual({ text: '1 de 1 semana paga', percent: 100 });
+    expect(paidPeriods([moved], 'WEEKLY')).toBeNull();
+  });
+
   it('o atraso nunca fica escondido, mesmo na lista curta', () => {
     const late = Array.from({ length: 5 }, () => row({}, true));
     const waiting = Array.from({ length: 4 }, () => row({}));

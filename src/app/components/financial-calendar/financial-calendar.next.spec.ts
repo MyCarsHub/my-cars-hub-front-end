@@ -34,6 +34,21 @@ describe('FinancialCalendar no visual novo', () => {
     expect(picked).toHaveBeenCalledExactlyOnceWith('2026-12-04');
   });
 
+  it('com o dia do negócio informado, hoje e o mês aberto são os dele, não os do aparelho', () => {
+    vi.setSystemTime('2027-01-01T02:00:00Z');
+    const fixture = renderNext(FinancialCalendar, { events, today: '2026-11-30' });
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Novembro de 2026');
+    expect(el.querySelector('[data-today]')!.textContent).toContain('30');
+    fixture.componentRef.setInput('today', '2026-12-01');
+    fixture.detectChanges();
+    expect(el.querySelector('[data-today]')).toBeNull();
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Hoje')!.click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Dezembro de 2026');
+    expect(el.querySelector('[data-today]')!.textContent).toContain('1');
+  });
+
   it('o caixa da plataforma, no admin, continua como hoje', () => {
     const el = renderNext(FinancialCalendar, { events, variant: 'platform' }).nativeElement as HTMLElement;
     expect(el.querySelector('app-calendar-face')).toBeNull();

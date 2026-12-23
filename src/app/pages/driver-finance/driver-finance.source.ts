@@ -243,7 +243,7 @@ export function toItem(raw: unknown): LedgerItem | null {
   const r = raw as Record<string, unknown>;
   const id = r['id'];
   const type = r['kind'] as LedgerType | undefined;
-  const amount = Number(r['amountCents']);
+  const amount = cents(r['amountCents']);
   const date = String(r['occurredOn'] ?? '');
   if (id === undefined || id === null || (type !== 'INCOME' && type !== 'EXPENSE')) return null;
   if (!Number.isFinite(amount) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
@@ -303,6 +303,12 @@ const int = (v: unknown): number => {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
 };
+/**
+ * Money. An amount the server did not send is `NaN`, never zero: every sum with it stays unknown
+ * and `brl` writes a dash, so the screen cannot say "R$ 0,00" about something nobody told it.
+ */
+const cents = (v: unknown): number =>
+  v === null || v === undefined || v === '' ? Number.NaN : Number(v);
 const opt = (v: unknown): number | null =>
   v === null || v === undefined || !Number.isFinite(Number(v)) ? null : Number(v);
 const str = (v: unknown, fallback = ''): string => (typeof v === 'string' ? v : fallback);
@@ -312,8 +318,8 @@ function toProgress(raw: unknown): GoalProgress {
   return {
     from: str(r['from']),
     to: str(r['to']),
-    incomeCents: int(r['incomeCents']),
-    goalCents: int(r['goalCents']),
+    incomeCents: cents(r['incomeCents']),
+    goalCents: cents(r['goalCents']),
     percent: int(r['percent']),
     reached: r['reached'] === true,
   };
@@ -331,15 +337,18 @@ export function toGoalsState(raw: unknown): DriverGoalsState {
     today: toProgress(r['today']),
     week: toProgress(r['week']),
     month: toProgress(r['month']),
-    weekDays: arr(r['weekDays']).map((d) => {
-      const x = obj(d);
-      return {
-        date: str(x['date']),
-        incomeCents: int(x['incomeCents']),
-        goalCents: int(x['goalCents']),
-        reached: x['reached'] === true,
-      };
-    }),
+    weekDays: arr(r['weekDays'])
+      .map((d) => {
+        const x = obj(d);
+        return {
+          date: str(x['date']),
+          incomeCents: cents(x['incomeCents']),
+          goalCents: cents(x['goalCents']),
+          reached: x['reached'] === true,
+        };
+      })
+      // Without its amount the day is read from the ledger, as when the server sends no week.
+      .filter((d) => Number.isFinite(d.incomeCents)),
     lastWeeks: arr(r['lastWeeks']).map(toProgress),
   };
 }
@@ -369,21 +378,21 @@ export function toDashboard(raw: unknown, from: string, to: string): DriverDashb
     from: str(r['from'], from),
     to: str(r['to'], to),
     totals: {
-      incomeCents: int(totals['incomeCents']),
-      expenseCents: int(totals['expenseCents']),
-      netCents: int(totals['netCents']),
+      incomeCents: cents(totals['incomeCents']),
+      expenseCents: cents(totals['expenseCents']),
+      netCents: cents(totals['netCents']),
       entryCount: int(totals['entryCount']),
     },
     expenseByCategory: arr(r['expenseByCategory']).map((c) => {
       const x = obj(c);
-      return { category: str(x['category']), totalCents: int(x['totalCents']), entryCount: int(x['entryCount']) };
+      return { category: str(x['category']), totalCents: cents(x['totalCents']), entryCount: int(x['entryCount']) };
     }),
     today: {
       date: str(today['date']),
-      incomeCents: int(today['incomeCents']),
-      expenseCents: int(today['expenseCents']),
-      rentAccruedCents: int(today['rentAccruedCents']),
-      profitCents: int(today['profitCents']),
+      incomeCents: cents(today['incomeCents']),
+      expenseCents: cents(today['expenseCents']),
+      rentAccruedCents: cents(today['rentAccruedCents']),
+      profitCents: cents(today['profitCents']),
       rides: int(today['rides']),
       hours: int(today['hours']),
       km: int(today['km']),
@@ -393,16 +402,16 @@ export function toDashboard(raw: unknown, from: string, to: string): DriverDashb
     efficiency: toEfficiency(r['efficiency']),
     previousEfficiency: r['previousEfficiency'] ? toEfficiency(r['previousEfficiency']) : null,
     breakdown: {
-      incomeCents: int(breakdown['incomeCents']),
-      expenseCents: int(breakdown['expenseCents']),
-      rentAccruedCents: int(breakdown['rentAccruedCents']),
-      leftCents: int(breakdown['leftCents']),
+      incomeCents: cents(breakdown['incomeCents']),
+      expenseCents: cents(breakdown['expenseCents']),
+      rentAccruedCents: cents(breakdown['rentAccruedCents']),
+      leftCents: cents(breakdown['leftCents']),
     },
     incomeByApp: arr(r['incomeByApp']).map((a) => {
       const x = obj(a);
       return {
         app: isRideApp(x['app']) ? x['app'] : null,
-        totalCents: int(x['totalCents']),
+        totalCents: cents(x['totalCents']),
         rides: int(x['rides']),
         entryCount: int(x['entryCount']),
         avgPerRideCents: opt(x['avgPerRideCents']),
@@ -411,10 +420,10 @@ export function toDashboard(raw: unknown, from: string, to: string): DriverDashb
     weekdays: {
       days: arr(weekdays['days']).map((d) => {
         const x = obj(d);
-        return { isoDay: int(x['isoDay']), avgIncomeCents: int(x['avgIncomeCents']), workedDays: int(x['workedDays']) };
+        return { isoDay: int(x['isoDay']), avgIncomeCents: cents(x['avgIncomeCents']), workedDays: int(x['workedDays']) };
       }),
       bestIsoDay: opt(weekdays['bestIsoDay']),
-      avgPerWorkedDayCents: int(weekdays['avgPerWorkedDayCents']),
+      avgPerWorkedDayCents: cents(weekdays['avgPerWorkedDayCents']),
     },
     expenseStats: {
       lastOdometerKm: opt(stats['lastOdometerKm']),
@@ -439,19 +448,19 @@ export function toCalendar(raw: unknown, month: string): DriverCalendarData {
   return {
     month: str(r['month'], `${month}-01`),
     totals: {
-      incomeCents: int(totals['incomeCents']),
-      outflowCents: int(totals['outflowCents']),
-      dueCents: int(totals['dueCents']),
-      balanceCents: int(totals['balanceCents']),
+      incomeCents: cents(totals['incomeCents']),
+      outflowCents: cents(totals['outflowCents']),
+      dueCents: cents(totals['dueCents']),
+      balanceCents: cents(totals['balanceCents']),
     },
     truncated: r['truncated'] === true,
     days: arr(r['days']).map((d) => {
       const x = obj(d);
       return {
         date: str(x['date']),
-        incomeCents: int(x['incomeCents']),
-        outflowCents: int(x['outflowCents']),
-        dueCents: int(x['dueCents']),
+        incomeCents: cents(x['incomeCents']),
+        outflowCents: cents(x['outflowCents']),
+        dueCents: cents(x['dueCents']),
         items: arr(x['items'])
           .map((i) => {
             const y = obj(i);
@@ -459,7 +468,7 @@ export function toCalendar(raw: unknown, month: string): DriverCalendarData {
               id: String(y['id'] ?? ''),
               type: str(y['type']) as CalendarItemType,
               label: str(y['label']),
-              amountCents: int(y['amountCents']),
+              amountCents: cents(y['amountCents']),
               status: typeof y['status'] === 'string' ? (y['status'] as string) : null,
             };
           })

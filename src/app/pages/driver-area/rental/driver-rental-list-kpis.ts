@@ -4,6 +4,15 @@ import type { RentalListItemDto } from '../../../types/rental.types';
 import { groupDriverCharges } from '../../../utils/driver-charges';
 import { dayMonth, daysBetween, money, plural } from './driver-rental-view';
 
+function nextDetail(charge: DriverCharge, today: string): string {
+  const due = charge.dueDate;
+  if (charge.kind === 'CAUCAO')
+    return due ? `Caução, vence em ${dayMonth(due)}` : 'Caução, sem data de vencimento';
+  if (!due) return 'Sem data de vencimento';
+  const days = daysBetween(today, due);
+  return `Em ${dayMonth(due)}, ${days === 0 ? 'hoje' : `em ${plural(days, 'dia', 'dias')}`}`;
+}
+
 /**
  * The four numbers over "Meus aluguéis". Money is one charge as the server sent it, never a sum:
  * the server has no total of what the driver paid. The counts need the charges of EVERY rental;
@@ -18,14 +27,16 @@ export function driverRentalKpis(
   const known = lists.every((list) => list !== null);
   const groups = lists.map((list) => groupDriverCharges([...(list ?? [])], today));
   const overdue = known ? groups.reduce((n, g) => n + g.overdue.length, 0) : null;
-  const paid = known ? groups.reduce((n, g) => n + g.history.length, 0) : null;
-  const next = known
-    ? (groups
-        .flatMap((g) => [...(g.next ? [g.next] : []), ...g.upcoming])
-        .filter((c) => c.kind !== 'CAUCAO' && c.dueDate)
-        .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''))[0] ?? null)
+  const paid = known
+    ? groups.reduce((n, g) => n + g.history.filter((c) => c.status === 'PAID').length, 0)
     : null;
-  const days = next?.dueDate ? daysBetween(today, next.dueDate) : 0;
+  const waiting = groups
+    .flatMap((g) => [...(g.next ? [g.next] : []), ...g.upcoming])
+    .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
+  // The rent first; the caução (or one with no date) only when nothing else is waiting.
+  const next = known
+    ? (waiting.find((c) => c.kind !== 'CAUCAO' && c.dueDate) ?? waiting[0] ?? null)
+    : null;
   const late = groups.flatMap((g) => g.overdue);
   const overdueText = !known
     ? null
@@ -42,10 +53,12 @@ export function driverRentalKpis(
       icon: 'calendar',
       format: 'brl-cents',
       value: next?.amount ?? null,
-      detail: next?.dueDate
-        ? `Em ${dayMonth(next.dueDate)}, ${days === 0 ? 'hoje' : `em ${plural(days, 'dia', 'dias')}`}`
+      detail: next
+        ? nextDetail(next, today)
         : known
-          ? 'Nenhuma em aberto'
+          ? overdue
+            ? 'Nenhuma a vencer'
+            : 'Nenhuma em aberto'
           : null,
     },
     {

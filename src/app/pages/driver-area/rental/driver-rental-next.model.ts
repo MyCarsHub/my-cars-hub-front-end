@@ -38,7 +38,8 @@ export function paidPeriods(
   for (const c of charges) {
     if (c.kind !== 'RENTAL_PERIOD' || c.periodIndex === null || c.periodIndex === undefined)
       continue;
-    if (c.status === 'CANCELED' || c.status === 'REFUNDED') continue;
+    // Renegotiated: it moved into an agreement, so this period is not owed any more.
+    if (c.status === 'CANCELED' || c.status === 'REFUNDED' || c.status === 'RENEGOTIATED') continue;
     periods.set(c.periodIndex, (periods.get(c.periodIndex) ?? true) && c.status === 'PAID');
   }
   const total = periods.size;
@@ -121,7 +122,9 @@ export function hasHiddenCharges(list: ChargeList): boolean {
 }
 
 export function chargeCountText(list: ChargeList): string {
-  return `${plural(list.paidCount, 'paga', 'pagas')}, ${list.openCount} em aberto`;
+  // `paidCount` also has what was given back; that is not a paid charge.
+  const paid = list.rows.filter((r) => r.charge.status === 'PAID').length;
+  return `${plural(paid, 'paga', 'pagas')}, ${list.openCount} em aberto`;
 }
 
 /** The words of the drawing. A label that is not here keeps today's. */

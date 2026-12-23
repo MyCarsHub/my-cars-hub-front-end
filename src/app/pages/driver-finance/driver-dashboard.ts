@@ -149,6 +149,9 @@ export class DriverDashboard {
   private readonly recent = signal<LedgerItem[]>([]);
   private readonly dash = signal<DriverDashboardData>(toDashboard({}, '', ''));
   private readonly cal = signal<DriverCalendarData | null>(null);
+  /** The month of the open day, when it is not the one the calendar shows. */
+  private readonly dayCal = signal<DriverCalendarData | null>(null);
+  private readonly dayFailed = signal(false);
   /** A later read failed: the screen stays, with a retry for that part. */
   protected readonly periodError = signal(false);
   protected readonly calendarError = signal(false);
@@ -163,6 +166,7 @@ export class DriverDashboard {
 
   private readonly periodRequests = new Subject<{ from: string; to: string }>();
   private readonly calendarRequests = new Subject<string>();
+  private readonly dayRequests = new Subject<string>();
   private readonly recentRequests = new Subject<string>();
 
   protected readonly range = computed(() =>
@@ -192,10 +196,18 @@ export class DriverDashboard {
     calendarModel(this.cal(), this.calMonth(), this.today()),
   );
   protected readonly calendarLabel = computed(() => monthLabel(this.calMonth()));
+  /** The month that holds the open day, from whichever read has it; `null` = not read yet. */
+  private readonly daySource = computed(() => {
+    const month = this.selectedDay()?.slice(0, 7);
+    return [this.cal(), this.dayCal()].find((c) => c && c.month.slice(0, 7) === month) ?? null;
+  });
   protected readonly day = computed(() => {
     const d = this.selectedDay();
-    return d ? dayModel(this.cal(), d, this.context().rental) : null;
+    return d ? dayModel(this.daySource(), d, this.context().rental) : null;
   });
+  protected readonly dayState = computed<LoadState>(() =>
+    this.daySource() ? 'ready' : this.dayFailed() ? 'error' : 'loading',
+  );
   protected readonly goalRows = computed(() => goalsModel(this.dash().goals));
   protected readonly car = computed(() => carModel(this.input()));
   /** The server's last odometer reading — the cost popup's "Último registro". */
@@ -231,6 +243,14 @@ export class DriverDashboard {
       .subscribe(({ value }) => {
         this.calendarError.set(value === null);
         if (value) this.cal.set(value);
+      });
+    latest(this.dayRequests, (month) =>
+      this.source.calendar(month).pipe(map((cal) => ({ ...cal, month: `${month}-01` }))),
+    )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ value }) => {
+        this.dayFailed.set(value === null);
+        if (value) this.dayCal.set(value);
       });
     latest(this.recentRequests, (today) =>
       this.source.list({ from: addDays(today, -RECENT_DAYS), to: today }),
@@ -289,6 +309,8 @@ export class DriverDashboard {
     this.retryPeriod();
     this.retryCalendar();
     this.recentRequests.next(this.today());
+    this.dayCal.set(null);
+    this.readDay();
   }
 
   // ------------------------------------------------------------ period + calendar
@@ -344,11 +366,25 @@ export class DriverDashboard {
       this.calMonth.set(month);
       this.retryCalendar();
     }
-    this.selectedDay.set(this.today());
+    this.openDay(this.today());
   }
 
   protected openDay(date: string | null): void {
-    if (date) this.selectedDay.set(date);
+    if (!date) return;
+    this.selectedDay.set(date);
+    this.readDay();
+  }
+
+  protected retryDay(): void {
+    this.readDay();
+  }
+
+  /** The open day is of a month no read has: a week that crosses months, or a failed calendar. */
+  private readDay(): void {
+    const day = this.selectedDay();
+    if (!day || this.daySource()) return;
+    this.dayFailed.set(false);
+    this.dayRequests.next(day.slice(0, 7));
   }
 
   protected closeDay(): void {

@@ -327,6 +327,18 @@ describe('DriverRentalsList', () => {
       expect(kpi('overdue')).toContain('1');
     });
 
+    it('a lista aberta na virada do dia conta de novo os dias', () => {
+      vi.useFakeTimers();
+      next(ROWS);
+      expect(kpi('next')).toContain('em 3 dias');
+      today = '2026-10-11';
+      vi.advanceTimersByTime(60_000);
+      fixture.detectChanges();
+      expect(kpi('next')).toContain('em 2 dias');
+      fixture.destroy();
+      vi.useRealTimers();
+    });
+
     it('uma atrasada só: diz qual valor e quando venceu', () => {
       next(ROWS);
       expect(kpi('overdue')).toContain('R$ 650,00, venceu em 06/10');

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, NEVER, of, throwError } from 'rxjs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DriverRentalChargesService } from '../../../services/driver-rental-charges.service';
 import { LOOKS, lookProviders } from '../../../services/ui-next.testing';
 import type { DriverCharge } from '../../../types/driver-charges.types';
@@ -21,12 +21,18 @@ const charge = (over: Partial<DriverCharge> = {}): DriverCharge => ({
 });
 
 describe.each(LOOKS)('DriverNextCharge, $look', ({ next }) => {
+  let today = '2026-12-23';
+  afterEach(() => {
+    today = '2026-12-23';
+    vi.useRealTimers();
+  });
+
   function mount(answer: Observable<DriverCharge[]>): HTMLElement {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         ...lookProviders(next),
-        { provide: DRIVER_RENTAL_TODAY, useValue: () => '2026-12-23' },
+        { provide: DRIVER_RENTAL_TODAY, useValue: () => today },
         { provide: DriverRentalChargesService, useValue: { list: () => answer } },
       ],
     });
@@ -52,6 +58,16 @@ describe.each(LOOKS)('DriverNextCharge, $look', ({ next }) => {
   });
 
   if (!next) return;
+
+  it('a tela aberta na virada do dia conta de novo os dias que faltam', () => {
+    vi.useFakeTimers();
+    const host = mount(of([charge()]));
+    expect(flat(host.querySelector('[data-next-due]'))).toBe('Vence em 3 dias.');
+    today = '2026-12-24';
+    vi.advanceTimersByTime(60_000);
+    TestBed.tick();
+    expect(flat(host.querySelector('[data-next-due]'))).toBe('Vence em 2 dias.');
+  });
 
   it('sábado leva "no", segunda leva "na"; hoje e atraso mudam a frase', () => {
     const line = (c: DriverCharge) => {

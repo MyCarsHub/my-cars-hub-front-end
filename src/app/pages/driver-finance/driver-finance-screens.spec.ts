@@ -1,6 +1,7 @@
 import { Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DockStore } from '../../components/core/dock/dock.store';
 import { NotificationService } from '../../services/notification.service';
@@ -152,6 +153,80 @@ describe.each(LOOKS)('driver finance screens, $look', ({ next }) => {
       fixture.detectChanges();
       expect(q(next ? '[data-home-hero]' : '[data-hero]')).not.toBeNull();
       expect(q(failed)).toBeNull();
+    });
+  });
+
+  describe('o dia aberto fora do mês do calendário', () => {
+    const sheet = () => q('app-driver-day-sheet')!;
+    const openToday = (fixture: ComponentFixture<unknown>) => {
+      q<HTMLButtonElement>('button[aria-label^="Sábado, 10/10"]')!.click();
+      fixture.detectChanges();
+    };
+    /** The calendar is moved to another month, in the way of each look. */
+    const lastMonth = (fixture: ComponentFixture<unknown>) => {
+      const click = (label: string) =>
+        q<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click();
+      if (next) {
+        qa('[data-home-more] button').find((b) => text(b).includes('Calendário financeiro'))!.click();
+        fixture.detectChanges();
+      }
+      click('Mês anterior');
+      fixture.detectChanges();
+      if (next) {
+        click('Fechar');
+        fixture.detectChanges();
+      }
+    };
+
+    beforeEach(() => {
+      source.items = [income({ amount: 15000 })];
+    });
+
+    it('calendário em outro mês: lê o mês daquele dia e mostra o ganho', () => {
+      const fixture = mount(DriverDashboard);
+      lastMonth(fixture);
+      openToday(fixture);
+      expect(text(sheet())).toContain('R$ 150,00');
+      expect(source.calendarCalls.at(-1)).toBe('2026-10');
+    });
+
+    it('enquanto o mês não chega: esqueleto, nunca zero nem "Nenhum evento"', () => {
+      const fixture = mount(DriverDashboard);
+      lastMonth(fixture);
+      const answer = new Subject<void>();
+      source.slowMonths.set('2026-10', answer);
+      openToday(fixture);
+      expect(sheet().querySelector('[data-day-loading]')).not.toBeNull();
+      expect(text(sheet())).not.toMatch(/R\$|Nenhum evento/);
+      answer.next();
+      fixture.detectChanges();
+      expect(sheet().querySelector('[data-day-loading]')).toBeNull();
+      expect(text(sheet())).toContain('R$ 150,00');
+    });
+
+    it('o calendário falhou na carga: tenta de novo, e o erro oferece repetir', () => {
+      source.failMonths.add('2026-10');
+      const fixture = mount(DriverDashboard);
+      openToday(fixture);
+      expect(text(sheet())).toContain('Não foi possível carregar este dia.');
+      expect(text(sheet())).not.toMatch(/R\$|Nenhum evento/);
+      source.failMonths.clear();
+      sheet().querySelector<HTMLButtonElement>('[data-day-error] button')!.click();
+      fixture.detectChanges();
+      expect(text(sheet())).toContain('R$ 150,00');
+    });
+
+    it('salvar relê também o mês daquele dia', () => {
+      const fixture = mount(DriverDashboard);
+      lastMonth(fixture);
+      openToday(fixture);
+      sheet().querySelector<HTMLButtonElement>('button[aria-label^="Editar"]')!.click();
+      fixture.detectChanges();
+      source.items = [income({ amount: 17000 })];
+      q('[data-action="save"]')!.click();
+      fixture.detectChanges();
+      openToday(fixture);
+      expect(text(sheet())).toContain('R$ 170,00');
     });
   });
 

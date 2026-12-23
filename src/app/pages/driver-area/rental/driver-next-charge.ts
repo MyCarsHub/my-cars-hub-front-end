@@ -20,6 +20,7 @@ import { ApiErrorService } from '../../../services/api-error.service';
 import { DriverRentalChargesService } from '../../../services/driver-rental-charges.service';
 import { UiNext } from '../../../services/ui-next.service';
 import { DriverCharge } from '../../../types/driver-charges.types';
+import { liveDay } from '../../../utils/live-day';
 import {
   DRIVER_RENTAL_TODAY,
   buildHero,
@@ -134,11 +135,11 @@ export class DriverNextCharge {
 
   private readonly service = inject(DriverRentalChargesService);
   private readonly apiErrors = inject(ApiErrorService);
-  private readonly todayFn = inject(DRIVER_RENTAL_TODAY);
   private readonly document = inject(DOCUMENT);
 
-  /** Refreshed on every load and when the tab comes back: the card is not frozen at mount. */
-  private readonly today = signal(this.todayFn());
+  /** Turns over with the screen open: the card is not frozen at mount. */
+  private readonly day = liveDay(inject(DRIVER_RENTAL_TODAY));
+  private readonly today = this.day.today;
 
   private readonly charges = signal<DriverCharge[]>([]);
   protected readonly loaded = signal(false);
@@ -201,7 +202,7 @@ export class DriverNextCharge {
       .pipe(
         tap(() => {
           this.failed.set(false);
-          this.today.set(this.todayFn());
+          this.day.refresh();
         }),
         switchMap((id) =>
           this.service.list(id).pipe(

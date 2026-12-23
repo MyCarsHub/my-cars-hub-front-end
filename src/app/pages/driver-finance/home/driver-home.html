@@ -273,6 +273,7 @@
       <div class="space-y-4">
         <app-financial-calendar
           [events]="calendar().events"
+          [today]="view().today"
           [labels]="calendarLabels"
           [totals]="calendar().totals"
           [totalsPending]="calendar().pending"

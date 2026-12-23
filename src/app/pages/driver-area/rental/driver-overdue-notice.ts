@@ -15,6 +15,7 @@ import { EMPTY, Subject, catchError, switchMap, tap } from 'rxjs';
 import { DriverRentalChargesService } from '../../../services/driver-rental-charges.service';
 import { DriverCharge } from '../../../types/driver-charges.types';
 import { groupDriverCharges, regularizingCharges } from '../../../utils/driver-charges';
+import { liveDay } from '../../../utils/live-day';
 import { DRIVER_RENTAL_TODAY, daysBetween, money, plural } from './driver-rental-view';
 
 /**
@@ -81,10 +82,10 @@ export class DriverOverdueNotice {
   readonly rentalId = input.required<string>();
 
   private readonly service = inject(DriverRentalChargesService);
-  private readonly todayFn = inject(DRIVER_RENTAL_TODAY);
   private readonly document = inject(DOCUMENT);
 
-  private readonly today = signal(this.todayFn());
+  private readonly day = liveDay(inject(DRIVER_RENTAL_TODAY));
+  private readonly today = this.day.today;
   private readonly charges = signal<DriverCharge[]>([]);
 
   /**
@@ -128,7 +129,7 @@ export class DriverOverdueNotice {
   constructor() {
     this.load$
       .pipe(
-        tap(() => this.today.set(this.todayFn())),
+        tap(() => this.day.refresh()),
         switchMap((id) => this.service.list(id).pipe(catchError(() => EMPTY))),
         takeUntilDestroyed(),
       )

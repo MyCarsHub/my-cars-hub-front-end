@@ -500,6 +500,6 @@
 }
 }
 
-<app-driver-day-sheet [day]="day()" (closed)="closeDay()" (edit)="editEvent($event)" />
+<app-driver-day-sheet [day]="day()" [state]="dayState()" (retry)="retryDay()" (closed)="closeDay()" (edit)="editEvent($event)" />
 
 <app-ledger-entry-sheet [lastOdometer]="lastOdometer()" (saved)="onSaved()" (removed)="onRemoved()" />
