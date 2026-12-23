@@ -1,7 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule } from '@angular/forms';
+import { Observable, tap } from 'rxjs';
 
 import { SwitchRow } from '../../../components/access-row/switch-row';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
@@ -20,14 +21,24 @@ import { FieldControl, FormField } from '../../../components/form-field/form-fie
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
 import { SearchSelect, SearchSelectOption } from '../../../components/search-select/search-select';
 import type { SegmentedToggleOption } from '../../../components/segmented-toggle/segmented-toggle';
+import { ownedErrors } from '../../../services/http-errors.context';
+import { RecordWrites, WriteWords, isAnswerLost } from '../../../services/record-write';
 import { resolveValidationMessage } from '../../../services/validation-messages';
-import type { RentalBillingFrequency, RentalLateFineType, RentalStatus } from '../../../types/rental.types';
+import type {
+  CreateRentalRequest,
+  RentalBillingFrequency,
+  RentalLateFineType,
+  RentalResponseDto,
+  RentalStatus,
+  RentalUpdateRequest,
+} from '../../../types/rental.types';
 import { formatPersonName, formatPlate, formatVehicleLabel } from '../../../utils/display-format';
 import { rentalStatusMeta } from '../../../utils/status-maps';
 import { NOTES_MAX, firstDueHint, notesCounter } from '../rental-create/cards/terms-rules';
 import { initialsOf } from '../rental-create/create-rules';
 import { RentalForm } from '../rental-form';
 import { dShort, periodWords, plural, weekdayLong } from '../rental-wizard/wizard-format';
+import { RentalService } from '../rental.service';
 import { ChoiceField } from './choice-field';
 import { FormEnd } from './form-end';
 import { FormNotices } from './form-notices';
@@ -35,6 +46,15 @@ import { BillingRow, ContractRow } from './origin-rows';
 import { PeriodFields } from './period-fields';
 import { ScheduleRows } from './schedule-rows';
 import { TermsFields, TermsMessages, TermsTexts } from './terms-fields';
+
+const SAVE_WORDS: WriteWords = {
+  maybe: 'As alterações podem ter sido salvas.',
+  refused: 'Não foi possível salvar as alterações.',
+};
+const CREATE_WORDS: WriteWords = {
+  maybe: 'O aluguel pode ter sido criado.',
+  refused: 'Não foi possível criar o aluguel.',
+};
 
 /** Os campos do formulário, para os cartões. */
 export type RentalGroup = RentalFormNext['group'];
@@ -77,6 +97,12 @@ export type RentalGroup = RentalFormNext['group'];
 })
 export class RentalFormNext extends RentalForm {
   readonly group = this.form;
+  private readonly rentals = inject(RentalService);
+  private readonly writes = new RecordWrites();
+  /** Quem salvou pela barra está no fim da página: o motivo no topo é levado até a vista. */
+  private readonly showsError = effect(() => {
+    if (this.error()) this.revealError();
+  });
 
   /** O formulário não é um sinal: toque, erro do servidor e trava também redesenham a tela. */
   private readonly formEvent = toSignal(this.group.events);
@@ -295,12 +321,34 @@ export class RentalFormNext extends RentalForm {
     );
   }
 
+  // ------------------------------------------------------------------ envio
+  // A falha tem uma mensagem só, na página; quem já saiu é avisado com o nome do aluguel.
+  protected override fetchRental(id: string): Observable<RentalResponseDto> {
+    return this.rentals.getById(id, ownedErrors());
+  }
+
+  protected override sendUpdate(id: string, payload: RentalUpdateRequest): Observable<RentalResponseDto> {
+    const name = `Aluguel de ${this.subtitle()}`;
+    return this.rentals.update(id, payload, ownedErrors()).pipe(this.writes.answer(name, SAVE_WORDS));
+  }
+
+  protected override sendCreate(payload: CreateRentalRequest): Observable<RentalResponseDto> {
+    return this.rentals.create(payload, ownedErrors()).pipe(
+      tap(() => this.dropDraft()),
+      this.writes.answer('Novo aluguel', CREATE_WORDS),
+    );
+  }
+
   /** Sem resposta não se sabe se salvou: a tela não afirma nem uma coisa nem outra. */
-  protected override saveFailedText(err: HttpErrorResponse, text: string): string {
-    if (![0, 502, 503, 504].includes(err.status)) return text;
-    return this.isEdit()
-      ? 'Não deu para confirmar se as alterações foram salvas. Confira a conexão e salve de novo.'
-      : 'Não deu para confirmar se o aluguel foi criado. Veja em Aluguéis antes de criar de novo.';
+  protected override claimLostAnswer(err: HttpErrorResponse): boolean {
+    if (!isAnswerLost(err)) return false;
+    this.chargeConfirmOpen.set(false);
+    this.error.set(
+      this.isEdit()
+        ? this.writes.failure(err, SAVE_WORDS, 'Confira a conexão e salve de novo.')
+        : this.writes.failure(err, CREATE_WORDS, 'Veja em Aluguéis antes de criar de novo.'),
+    );
+    return true;
   }
 
   // ------------------------------------------------------------------ gestos

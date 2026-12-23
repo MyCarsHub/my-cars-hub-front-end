@@ -8,6 +8,7 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { NotificationService } from '../../../services/notification.service';
 import { UiNext } from '../../../services/ui-next.service';
 import { provideUiNextOn } from '../../../services/ui-next.testing';
 import { RentalFormPage } from '../rental-form-page';
@@ -181,9 +182,21 @@ describe('RentalFormNext', () => {
     await type('rental-notes', 'Vidro trincado');
     test('rental-save')!.click();
     await settle({ 'PUT /rentals/r-1': (r) => r.error(new ProgressEvent('error')) });
-    expect(el().textContent).toContain('Não deu para confirmar se as alterações foram salvas.');
+    expect(el().textContent).toContain('As alterações podem ter sido salvas.');
     expect(field('rental-notes').value).toBe('Vidro trincado');
     expect(test('rental-save')!.getAttribute('aria-busy')).toBeNull();
+  });
+
+  it('quem saiu antes da falha é avisado uma vez, com o nome do aluguel', async () => {
+    await open();
+    const toast = vi.spyOn(TestBed.inject(NotificationService), 'error');
+    let put!: TestRequest;
+    test('rental-save')!.click();
+    await settle({ 'PUT /rentals/r-1': (r) => void (put = r) });
+    fixture.destroy();
+    put.flush({ message: 'x' }, { status: 503, statusText: 'x' });
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast.mock.calls[0][0]).toMatch(/^Aluguel de Joana Amostra Pires, TST-0K20: .*As alterações podem ter sido salvas\./);
   });
 
   it('as listas que falharam avisam e deixam tentar de novo', async () => {

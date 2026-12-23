@@ -265,8 +265,8 @@ export class RentalService {
     return this.http.get<RentalResponseDto>(`${BASE}/${id}`, { context });
   }
 
-  create(payload: CreateRentalRequest): Observable<RentalResponseDto> {
-    return this.http.post<RentalResponseDto>(BASE, payload);
+  create(payload: CreateRentalRequest, context?: HttpContext): Observable<RentalResponseDto> {
+    return this.http.post<RentalResponseDto>(BASE, payload, { context });
   }
 
   /**
@@ -304,8 +304,8 @@ export class RentalService {
     return this.http.get<RentalReadinessResponse>(`${BASE}/readiness`, { params });
   }
 
-  update(id: string, payload: RentalUpdateRequest): Observable<RentalResponseDto> {
-    return this.http.put<RentalResponseDto>(`${BASE}/${id}`, payload);
+  update(id: string, payload: RentalUpdateRequest, context?: HttpContext): Observable<RentalResponseDto> {
+    return this.http.put<RentalResponseDto>(`${BASE}/${id}`, payload, { context });
   }
 
   cancel(id: string, payload?: CancelRentalPayload): Observable<RentalResponseDto> {

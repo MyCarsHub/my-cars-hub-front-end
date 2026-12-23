@@ -112,6 +112,7 @@ import type { RentalMissing } from '../../types/rental.types';
 import {
   BILLING_FREQUENCY_OPTIONS,
   CreateRentalRequest,
+  RentalResponseDto,
   RENTAL_CHARGE_SYNC_STATE_KEY,
   RentalBillingFrequency,
   RentalLateFineType,
@@ -1090,7 +1091,7 @@ export class RentalForm implements OnInit {
     this.loadError.set(null);
     if (id) {
       this.loading.set(true);
-      this.rentalService.getById(id).pipe(finalize(() => this.loading.set(false))).subscribe({
+      this.fetchRental(id).pipe(finalize(() => this.loading.set(false))).subscribe({
         next: (r) => {
           const lateFineType: RentalLateFineType = r.lateFineType ?? 'PERCENT';
           const lateFineValueInput =
@@ -1363,7 +1364,7 @@ export class RentalForm implements OnInit {
   }
 
   /** Saída intencional do fluxo — o rascunho não deve sobreviver. */
-  private dropDraft(): void {
+  protected dropDraft(): void {
     this.draftSuspended.set(true);
     this.draftService.clear();
     this.draftRestored.set(false);
@@ -1493,7 +1494,7 @@ export class RentalForm implements OnInit {
   private updateRental(editingId: string): void {
     this.saving.set(true);
     const here = this.stillHere();
-    this.rentalService.update(editingId, this.buildUpdatePayload()).subscribe({
+    this.sendUpdate(editingId, this.buildUpdatePayload()).subscribe({
       next: (r) => {
         if (!here()) return;
         this.notifications.success('Alterações salvas.');
@@ -1502,22 +1503,35 @@ export class RentalForm implements OnInit {
       error: (err: HttpErrorResponse) => {
         if (!here()) return;
         this.saving.set(false);
+        if (this.claimLostAnswer(err)) return;
         if (this.claimPreflightError(err)) return;
         if (this.claimOpenRentalConflict(err)) return;
         if (this.claimFeeBelowChargeError(err)) return;
         const { formMessage } = this.apiErrors.handleForm(
           err,
           this.form,
-          this.saveFailedText(err, 'Não foi possível salvar as alterações.'),
+          'Não foi possível salvar as alterações.',
         );
         this.error.set(formMessage);
       },
     });
   }
 
-  /** O que dizer quando o salvar falha sem motivo do servidor. O visual novo separa a resposta perdida. */
-  protected saveFailedText(_err: HttpErrorResponse, text: string): string {
-    return text;
+  /** A leitura, os envios e a resposta que se perdeu: o visual novo troca só estes. */
+  protected fetchRental(id: string): Observable<RentalResponseDto> {
+    return this.rentalService.getById(id);
+  }
+
+  protected sendUpdate(id: string, payload: RentalUpdateRequest): Observable<RentalResponseDto> {
+    return this.rentalService.update(id, payload);
+  }
+
+  protected sendCreate(payload: CreateRentalRequest): Observable<RentalResponseDto> {
+    return this.rentalService.create(payload);
+  }
+
+  protected claimLostAnswer(_err: HttpErrorResponse): boolean {
+    return false;
   }
 
   /** Corpo do PUT a partir do formulário. */
@@ -1793,9 +1807,9 @@ export class RentalForm implements OnInit {
     this.saving.set(true);
     this.error.set(null);
     const here = this.stillHere();
-    this.rentalService.create(payload).subscribe({
+    // Aluguel criado: o rascunho cumpriu sua função e some, mesmo com a página já fechada.
+    this.sendCreate(payload).subscribe({
       next: (r) => {
-        // Aluguel criado: o rascunho cumpriu sua função e some, mesmo com a página já fechada.
         this.dropDraft();
         if (!here()) return;
         this.chargeConfirmOpen.set(false);
@@ -1817,7 +1831,8 @@ export class RentalForm implements OnInit {
       error: (err: HttpErrorResponse) => {
         if (!here()) return;
         this.saving.set(false);
-        this.failCreate(err, this.saveFailedText(err, 'Não foi possível criar o aluguel.'));
+        if (this.claimLostAnswer(err)) return;
+        this.failCreate(err, 'Não foi possível criar o aluguel.');
       },
     });
   }
@@ -1877,7 +1892,7 @@ export class RentalForm implements OnInit {
   }
 
   /** Leva o banner ao campo de visão — só se ele estiver fora da tela. */
-  private revealError(): void {
+  protected revealError(): void {
     afterNextRender(
       () => {
         const el = this.formErrorBanner()?.nativeElement;
