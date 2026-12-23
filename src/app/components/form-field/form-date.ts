@@ -12,7 +12,7 @@ import { FieldControl, FormField } from './form-field';
  * A data de um formulário reativo: o campo do navegador de hoje e, no visual novo, o
  * `app-date-field` (digitada no computador, calendário no celular). Ele não conhece `FormControl`;
  * aqui fica só a ligação do valor, do "visitado", da mensagem de erro e do travado, uma vez para as
- * cinco datas do veículo (licenciamento, compra, contrato e a vigência do seguro).
+ * datas dos formulários (veículo, seguro, financiamento, manutenção e multa).
  *
  * `controlId` é o id do campo e o `data-testid` dele no visual novo.
  */
@@ -30,6 +30,7 @@ import { FieldControl, FormField } from './form-field';
     @if (next()) {
       <app-date-field
         [label]="label()"
+        [hint]="hint()"
         [controlId]="controlId()"
         [testId]="controlId()"
         [required]="required()"
@@ -42,6 +43,7 @@ import { FieldControl, FormField } from './form-field';
     } @else {
       <app-form-field
         [label]="label()"
+        [hint]="hint()"
         [controlId]="controlId()"
         [required]="required()"
         [control]="control()"
@@ -54,6 +56,7 @@ import { FieldControl, FormField } from './form-field';
 })
 export class FormDate {
   readonly label = input.required<string>();
+  readonly hint = input('');
   readonly controlId = input.required<string>();
   readonly control = input.required<AbstractControl | null>();
   readonly required = input(false);

@@ -8,6 +8,7 @@ import {
   input,
   model,
   output,
+  signal,
   viewChild,
 } from '@angular/core';
 
@@ -75,18 +76,28 @@ export function todayInSaoPaulo(now: Date = new Date()): string {
         [attr.data-testid]="testId()"
         class="min-h-12 w-full sm:max-w-xs next:sm:max-w-none rounded-field border bg-surface px-3 text-base text-fg tabular-nums
                focus:outline-none focus:ring-2 focus:ring-primary-400
-               next:bg-[var(--field-fill,var(--color-surface))] next:disabled:cursor-not-allowed next:disabled:opacity-60 next:disabled:[-webkit-text-fill-color:var(--color-fg)]
+               next:bg-[var(--field-fill,var(--color-surface))] next:disabled:cursor-not-allowed next:disabled:opacity-60
                next:h-12 next:align-top next:px-4 next:pr-3.5 next:[&::-webkit-calendar-picker-indicator]:opacity-0"
-        [class]="error() ? 'border-rose-500 next:border-rose-400' : 'border-edge-field'"
+        [class]="(error() ? 'border-rose-500 next:border-rose-400 ' : 'border-edge-field ') + ink()"
         [disabled]="disabled()"
         [attr.min]="min()"
         [attr.max]="max()"
         [attr.aria-invalid]="error() ? true : null"
         [attr.aria-describedby]="id + '-help'"
-        (input)="value.set(typed.value)"
-        (blur)="left.emit()"
+        (input)="value.set(typed.value); look(typed)"
+        (focus)="focused.set(true)"
+        (blur)="focused.set(false); look(typed); left.emit()"
       />
       @if (next()) {
+        @if (blank()) {
+          <span
+            class="pointer-events-none absolute inset-0 flex items-center border border-transparent px-4 text-base text-fg-faint"
+            [class.opacity-60]="disabled()"
+            aria-hidden="true"
+            data-date-blank
+            >dd/mm/aaaa</span
+          >
+        }
         <!-- Por cima do indicador do navegador, que continua recebendo o toque. -->
         <app-icon
           name="calendar"
@@ -129,6 +140,21 @@ export class DateField {
   protected readonly fieldId = computed(() => this.controlId() || this.id);
   private readonly typed = viewChild<ElementRef<HTMLInputElement>>('typed');
 
+  protected readonly focused = signal(false);
+  private readonly halfTyped = signal(false);
+
+  /** Vazia e parada: o Safari pintaria a data de hoje ali, e ela passaria por preenchida. */
+  protected readonly blank = computed(
+    () => this.next() && !this.value() && !this.halfTyped() && (!this.focused() || this.disabled()),
+  );
+
+  /** O texto do navegador: escondido na vazia (o Firefox só obedece à cor), legível na travada com data. */
+  protected readonly ink = computed(() => {
+    if (this.blank())
+      return 'next:[&::-webkit-datetime-edit]:opacity-0 next:[-webkit-text-fill-color:transparent]';
+    return this.value() ? 'next:disabled:[-webkit-text-fill-color:var(--color-fg)]' : '';
+  });
+
   /** Mensagem de erro, ou null. Comparação de texto: yyyy-MM-dd ordena como data. */
   readonly error = computed<string | null>(() => {
     const given = this.message();
@@ -151,8 +177,15 @@ export class DateField {
     afterRenderEffect(() => {
       const input = this.typed()?.nativeElement;
       const value = this.value();
-      if (input && input.value !== value) input.value = value;
+      if (!input || input.value === value) return;
+      input.value = value;
+      this.halfTyped.set(false);
     });
+  }
+
+  /** Dia sem mês ou ano: o valor é vazio, mas há o que mostrar. */
+  protected look(input: HTMLInputElement): void {
+    this.halfTyped.set(input.validity.badInput);
   }
 }
 
