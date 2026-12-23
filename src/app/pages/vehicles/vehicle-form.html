@@ -3,9 +3,9 @@
   description="Preencha as informações do veículo."
 >
   @if (loading()) {
-    <div class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm">
-      Carregando…
-    </div>
+    <div class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm">Carregando…</div>
+  } @else if (loadError(); as reason) {
+    <app-load-failed [message]="reason" (retry)="loadVehicle()" (back)="cancel()" />
   } @else {
     <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-4 sm:space-y-6">
 
@@ -533,8 +533,8 @@
             @if (ownerChoice() === 'THIRD_PARTY') {
               <app-vehicle-owner-picker
                 [control]="form.controls.ownerId"
-                [legacyMasked]="ownerDocumentMasked()"
-                [disabled]="sold()"
+                [documentType]="form.controls.ownerDocumentType" [legacyMasked]="ownerDocumentMasked()"
+                [storedOwnerId]="storedOwnerId" [storedDocumentType]="storedDocumentType" [disabled]="sold()"
               />
             }
           </div>

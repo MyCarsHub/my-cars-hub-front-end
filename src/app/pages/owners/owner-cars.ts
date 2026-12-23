@@ -42,6 +42,7 @@ const MENU_ITEM = 'w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft
               >{{ v.plate }}</a>
             </b>
             <small>{{ v.line }}</small>
+            @if (v.document) { <small data-vehicle-document>Documento do carro: {{ v.document }}</small> }
             @if (v.since) { <small class="tabular-nums" data-car-since>{{ v.since }}</small> }
             @if (v.leftOut) { <small class="tabular-nums" data-car-left-out>{{ v.leftOut }}</small> }
           </span>
@@ -81,6 +82,8 @@ export class OwnerCars implements OnInit {
   readonly ownerId = input.required<string>();
   readonly ownerName = input.required<string>();
   readonly vehicles = input.required<readonly OwnerVehicle[]>();
+  /** O proprietário tem CPF e CNPJ: cada carro diz qual dos dois usa (FIX-0984). */
+  readonly showDocument = input(false);
   /** Uma data mudou: os totais do proprietário precisam vir de novo. */
   readonly changed = output<void>();
 
@@ -96,6 +99,7 @@ export class OwnerCars implements OnInit {
         id: v.id,
         plate: v.plate,
         line: [[v.brand, v.model].filter(Boolean).join(' '), v.yearModel].filter(Boolean).join(' · '),
+        document: this.showDocument() ? (v.ownerDocumentType ?? null) : null,
         tone: VEHICLE_TONE[v.status ?? ''] ?? ('neutral' as const),
         status: vehicleStatusMeta(v.status).label,
         since: s ? sinceLabel(s.since) : null,

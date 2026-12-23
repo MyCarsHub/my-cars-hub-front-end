@@ -18,7 +18,6 @@ import {
   FormGroup,
   ReactiveFormsModule,
   ValidationErrors,
-  ValidatorFn,
   Validators,
 } from '@angular/forms';
 import {
@@ -41,6 +40,7 @@ import { DefaultPageLayout } from '../../components/layout/default-page-layout/d
 import { PageCard } from '../../components/core/page-card/page-card';
 import { PrimaryInput } from '../../components/primary-input/primary-input';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { ApiErrorService } from '../../services/api-error.service';
 import { clearServerErrors } from '../../services/api-error';
@@ -85,6 +85,7 @@ import {
 import {
   CreateFinancingRequest,
   CreateVehicleRequest,
+  OwnerDocumentType,
   Financing,
   IpvaStatus,
   PlateLookupResult,
@@ -99,6 +100,8 @@ import {
   VehicleTransmission,
   VehicleType,
 } from '../../types/vehicle.types';
+import { detranCreateFields, detranUpdateFields } from './vehicle-detran-fields';
+import { patternUnlessStored } from './vehicle-stored-pattern';
 import { mapLookupFuel } from './vehicle-lookup-fuel';
 import { VehicleDriveFields } from './components/vehicle-drive-fields/vehicle-drive-fields';
 import { VehicleFipeValue } from './components/vehicle-fipe-value/vehicle-fipe-value';
@@ -211,6 +214,7 @@ function yearRangeValidator(group: AbstractControl): ValidationErrors | null {
     IpvaInstallmentsFields,
     InsuranceFormFields,
     AlertBanner,
+    LoadFailed,
     FormField,
     FieldControl,
     RouterLink,
@@ -354,6 +358,8 @@ export class VehicleForm implements OnInit {
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** A leitura do registro falhou: o formulário não aparece (FIX-0983). */
+  protected readonly loadError = signal<string | null>(null);
 
   /** Copy overrides per validator key for the `app-form-field` message resolver. */
   protected readonly plateMessages: Readonly<Record<string, string>> = {
@@ -378,7 +384,8 @@ export class VehicleForm implements OnInit {
   /** O que está gravado no servidor (edição). O PUT só leva o que MUDOU. */
   private storedPlateUf = '';
   private storedOwnerIsCompany = true;
-  private storedOwnerId = '';
+  protected storedOwnerId = '';
+  protected storedDocumentType: OwnerDocumentType | null = null;
 
   /**
    * Documento avulso de antes dos proprietários (V174), como a leitura devolve: SEMPRE
@@ -592,12 +599,12 @@ export class VehicleForm implements OnInit {
         null as number | null,
         [Validators.required, Validators.min(1900), Validators.max(2100)],
       ],
-      chassis: ['', [this.unlessStored(() => this.storedChassis, CHASSIS_PATTERN)]],
+      chassis: ['', [patternUnlessStored(() => this.storedChassis, CHASSIS_PATTERN)]],
       // N4 (23/11) — texto com ponto de milhar, como o km do aluguel ("45.000"); sem o "0"
       // inicial que virava "030000". O payload leva o número (`intOf`, a mesma leitura).
       hodometer: ['', [Validators.pattern(/^(\d+|\d{1,3}(\.\d{3})+)$/)]],
       licensingExpiration: [''],
-      renavam: ['', [this.unlessStored(() => this.storedRenavam, RENAVAM_PATTERN)]],
+      renavam: ['', [patternUnlessStored(() => this.storedRenavam, RENAVAM_PATTERN)]],
       color: [''],
       purchaseDate: [''],
       // TEXTO pt-BR no form (máscara de milhar ao digitar), centavos no payload.
@@ -612,6 +619,8 @@ export class VehicleForm implements OnInit {
       documentOwnerIsCompany: [true],
       // Proprietário cadastrado (V188): o documento do Detran vem dele. `''` = nenhum.
       ownerId: [''],
+      // Qual documento dele o carro usa: só tem valor quando ele tem CPF e CNPJ (FIX-0984).
+      ownerDocumentType: ['' as OwnerDocumentType | ''],
     },
     { validators: [yearRangeValidator] },
   );
@@ -764,8 +773,8 @@ export class VehicleForm implements OnInit {
     if (control.value === isCompany) return;
     control.setValue(isCompany);
     control.markAsDirty();
-    // O proprietário só existe com "De outra pessoa ou empresa".
-    if (isCompany) this.form.controls.ownerId.reset('');
+    // O proprietário só existe com "De outra pessoa ou empresa"; na volta, o gravado reaparece.
+    this.form.controls.ownerId.reset(isCompany ? '' : this.storedOwnerId);
   }
 
 
@@ -1059,9 +1068,9 @@ export class VehicleForm implements OnInit {
     el.setSelectionRange(caret, caret);
   }
 
-  private loadVehicle(id: string): void {
+  protected loadVehicle(id = this.editingId() ?? ''): void {
     this.loading.set(true);
-    this.error.set(null);
+    this.loadError.set(null);
     this.vehiclesService.getOne(id).subscribe({
       next: (v) => {
         this.plateDisplay.set(v.plate ?? '');
@@ -1115,7 +1124,7 @@ export class VehicleForm implements OnInit {
         this.loadExistingPhoto(id);
       },
       error: (err: HttpErrorResponse) => {
-        this.error.set(this.apiErrors.messageFor(err, 'Veículo não encontrado.'));
+        this.loadError.set(this.apiErrors.messageFor(err, 'Veículo não encontrado.'));
         this.loading.set(false);
       },
     });
@@ -1126,6 +1135,7 @@ export class VehicleForm implements OnInit {
     this.storedPlateUf = (v.plateUf ?? '').toUpperCase();
     this.storedOwnerIsCompany = v.documentOwnerIsCompany ?? true;
     this.storedOwnerId = v.ownerId ?? '';
+    this.storedDocumentType = v.ownerDocumentType ?? null;
     this.ownerDocumentMasked.set(v.ownerId ? null : (v.ownerDocumentMasked ?? null));
   }
 
@@ -1452,7 +1462,11 @@ export class VehicleForm implements OnInit {
         ...commonPayload,
         ...(chassis !== this.storedChassis ? { chassis } : {}),
         ...(renavam !== this.storedRenavam ? { renavam } : {}),
-        ...this.detranUpdateFields(raw.plateUf, raw.documentOwnerIsCompany, raw.ownerId),
+        ...detranUpdateFields(raw, {
+          plateUf: this.storedPlateUf,
+          documentOwnerIsCompany: this.storedOwnerIsCompany,
+          ownerId: this.storedOwnerId,
+        }),
       };
       const vehicleId = this.editingId()!; // isEdit() === true garante o id.
       this.saveChildren(this.vehiclesService.update(vehicleId, payload));
@@ -1461,7 +1475,7 @@ export class VehicleForm implements OnInit {
         ...commonPayload,
         chassis: raw.chassis?.trim() || null,
         renavam: raw.renavam?.trim() || null,
-        ...this.detranCreateFields(raw.plateUf, raw.documentOwnerIsCompany, raw.ownerId),
+        ...detranCreateFields(raw),
       };
       this.saveChildren(
         // O gate de ativação para de interceptar assim que o POST passa.
@@ -1473,38 +1487,6 @@ export class VehicleForm implements OnInit {
         ),
       );
     }
-  }
-
-  /** Cadastro: UF vazia e proprietário vazio ficam de fora (o carro salva com o chip). */
-  private detranCreateFields(
-    plateUf: string,
-    ownerIsCompany: boolean,
-    ownerId: string,
-  ): Pick<CreateVehicleRequest, 'plateUf' | 'documentOwnerIsCompany' | 'ownerId'> {
-    return {
-      ...(plateUf ? { plateUf } : {}),
-      documentOwnerIsCompany: ownerIsCompany,
-      ...(!ownerIsCompany && ownerId ? { ownerId } : {}),
-    };
-  }
-
-  /**
-   * Edição, na convenção de chassi/RENAVAM: só vai o que mudou. A UF apagada vai como
-   * `""` (limpa); o proprietário só vai quando foi TROCADO. Nenhum documento solto vai mais:
-   * o avulso de antes fica gravado até alguém escolher um proprietário.
-   */
-  private detranUpdateFields(
-    plateUf: string,
-    ownerIsCompany: boolean,
-    ownerId: string,
-  ): Pick<UpdateVehicleRequest, 'plateUf' | 'documentOwnerIsCompany' | 'ownerId'> {
-    return {
-      ...(plateUf !== this.storedPlateUf ? { plateUf } : {}),
-      ...(ownerIsCompany !== this.storedOwnerIsCompany
-        ? { documentOwnerIsCompany: ownerIsCompany }
-        : {}),
-      ...(!ownerIsCompany && ownerId && ownerId !== this.storedOwnerId ? { ownerId } : {}),
-    };
   }
 
   /**
@@ -1547,7 +1529,9 @@ export class VehicleForm implements OnInit {
       const manual = manualControls.find(([id]) => id === el.id);
       return manual !== undefined && manual[1].invalid;
     });
-    target?.focus();
+    // Proprietário digitado e não cadastrado: quem trava é o seletor, mas o que falta está no nome.
+    const draft = target?.id === 'veiculo-owner-select' && this.form.controls.ownerId.hasError('ownerDraft');
+    (draft ? fields.find((el) => el.id === 'veiculo-quick-name') : target)?.focus();
     return target !== undefined;
   }
 
@@ -1913,18 +1897,6 @@ export class VehicleForm implements OnInit {
   protected formatDate(iso: string | null): string {
     if (!iso) return '—';
     return new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString('pt-BR');
-  }
-
-  /**
-   * `Validators.pattern` que não cobra o valor gravado no servidor: só o que o usuário digitou
-   * nesta tela precisa estar no formato (vazio sempre passa, como no `pattern`).
-   */
-  private unlessStored(stored: () => string, pattern: RegExp): ValidatorFn {
-    const check = Validators.pattern(pattern);
-    return (control) => {
-      const value = (control.value as string | null)?.trim() ?? '';
-      return value !== '' && value === stored() ? null : check(control);
-    };
   }
 
   /** Mensagem na linha dos anos (obrigatórios): vazio pede o ano; fora de 1900–2100, a faixa. */
