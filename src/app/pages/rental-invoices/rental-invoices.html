@@ -1,0 +1,344 @@
+<app-default-page-layout
+  title="Notas do aluguel"
+  description="As cobranças de cada mês, com os dados da nota"
+>
+  @if (dock.head() === 'place') {
+    <p pageSubtitle class="mt-1 max-w-70 text-base text-fg-muted">
+      As cobranças de cada mês, com os dados da nota
+    </p>
+  }
+  <div pageActions class="shrink-0" [class.hidden]="dock.visible() || !canExport()">
+    <button
+      type="button"
+      [appButton]="beside() ? 'neutral' : 'primary'"
+      data-testid="invoices-export"
+      (click)="exporting.set(true)"
+    >
+      <app-icon name="download" [size]="20" /> Baixar planilha
+    </button>
+  </div>
+
+  <div class="space-y-stack max-sm:space-y-4">
+    @if (monthNotice(); as text) {
+      <app-alert-banner variant="info" [message]="text" />
+    }
+
+    <app-list-toolbar
+      searchLabel="Buscar por motorista, placa ou número da nota"
+      searchPlaceholder="Motorista, placa ou nº da nota"
+      [searchDebounce]="300"
+      [query]="query()"
+      (queryChange)="onQuery($event)"
+      [filterCount]="filterCount()"
+      (filtersPressed)="filtering.set(true)"
+    >
+      <app-period-stepper
+        listPeriod
+        pill
+        [title]="title()"
+        [swapKey]="month()"
+        [canPrev]="canPrev()"
+        [canNext]="canNext()"
+        [canGoCurrent]="false"
+        [direction]="direction()"
+        (prev)="step(-1)"
+        (next)="step(1)"
+      />
+    </app-list-toolbar>
+
+    @if (view() !== 'error' && view() !== 'no-match') {
+      <app-list-kpis ariaLabel="Resumo das notas do mês" [cards]="kpis()" [loading]="loading()" />
+    }
+
+    @if (view() === 'list') {
+      @if (resolved(); as text) {
+        @if (!beside()) {
+          <app-invoice-green-card
+            data-testid="invoices-resolved"
+            [heading]="'Nada a emitir em ' + word()"
+            [text]="text"
+          />
+        }
+      } @else if (!beside()) {
+        <section
+          class="flex flex-col gap-4 rounded-3xl bg-surface p-4 md:flex-row md:items-center lg:px-5"
+          data-testid="invoices-info"
+        >
+          <div class="flex min-w-0 flex-1 items-start gap-3.5">
+            <app-icon class="mt-0.5 shrink-0 text-fg-body" name="info" [size]="24" />
+            <div class="min-w-0">
+              <h2 class="text-base font-semibold text-fg">A nota sai no site do governo</h2>
+              <p class="mt-1 text-sm text-fg-muted text-pretty">
+                Aqui ficam os dados prontos para copiar. As regras ainda estão mudando: confirme com
+                seu contador.
+              </p>
+            </div>
+          </div>
+          <a
+            appButton="neutral"
+            class="max-md:w-full"
+            [href]="emissorUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="invoices-site"
+            ><app-icon name="arrow-up-right" [size]="20" /> Abrir o Emissor Nacional<span class="sr-only"
+              >, em outra aba</span
+            ></a
+          >
+        </section>
+      }
+    }
+
+    <div class="grid gap-6" [class.grid-cols-[minmax(0,1fr)_26.25rem]]="beside()">
+      <div class="min-w-0 space-y-stack max-sm:space-y-4">
+        @if (view() === 'list') {
+          <app-filter-chip-group
+            ariaLabel="Filtrar por situação da nota"
+            [options]="tabs()"
+            [value]="tab()"
+            [scrollable]="true"
+            (selectionChange)="onTab($event)"
+          />
+        }
+
+        @switch (view()) {
+          @case ('error') {
+            <app-invoice-state
+              role="alert"
+              data-testid="invoices-error"
+              badge="alert"
+              tone="red"
+              heading="Não foi possível carregar as notas"
+              [text]="error() ?? ''"
+            >
+              <button type="button" appButton (click)="load()">
+                <app-icon name="refresh" [size]="20" /> Tentar de novo
+              </button>
+            </app-invoice-state>
+          }
+          @case ('empty') {
+            <app-invoice-state
+              data-testid="invoices-empty"
+              badge="clock"
+              [heading]="'Nenhuma cobrança em ' + word()"
+              text="Cada cobrança entra aqui quando vence ou é paga."
+            />
+          }
+          @case ('no-match') {
+            <app-invoice-state
+              role="status"
+              data-testid="invoices-no-match"
+              badge="search"
+              [heading]="'Nada encontrado para “' + query().trim() + '”'"
+              [text]="'Procure por motorista, placa ou número da nota, dentro de ' + word() + '.'"
+            >
+              <button type="button" appButton="neutral" (click)="onQuery('')">Limpar a busca</button>
+            </app-invoice-state>
+          }
+          @default {
+            @if (view() === 'list' && rows().length === 0) {
+              <app-invoice-state
+                data-testid="invoices-empty-tab"
+                [badge]="filterCount() ? 'search' : 'check'"
+                [tone]="filterCount() ? 'neutral' : 'green'"
+                [heading]="emptyTab().title"
+                [text]="emptyTab().text"
+              />
+            } @else {
+              <app-data-list
+                data-testid="invoices-list"
+                [columns]="columns()"
+                [rows]="rows()"
+                [rowId]="rowId"
+                [loading]="loading()"
+                ariaLabel="Cobranças do mês"
+                pictureShape="wide"
+                cardsBelow="lg"
+                [fit]="true"
+                [rowTarget]="true"
+                [selectedId]="selectedKey()"
+                [chevron]="!canManage()"
+                [hasActions]="rowMenu"
+                [actionsLabel]="actionsLabel"
+                [menuHeader]="menuHeader"
+                (rowActivate)="open($event)"
+              >
+                <ng-template dataListLeading let-row
+                  ><app-vehicle-thumb
+                    [vehicle]="{
+                      photoUrl: asRow(row).vehicle.photoUrl,
+                      model: asRow(row).vehicle.name,
+                    }"
+                /></ng-template>
+
+                <ng-template dataListCell="driver" let-row let-card="card">
+                  @let r = asRow(row);
+                  <button
+                    type="button"
+                    data-invoice-open
+                    (click)="$event.stopPropagation(); open(r)"
+                    class="block max-w-full rounded-lg text-left font-semibold text-fg wrap-anywhere
+                           focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                  >
+                    {{ nameOf(r, card) }}
+                  </button>
+                  @if (!card) {
+                    <span class="mt-0.5 block text-sm font-normal text-fg-subtle tabular-nums">{{
+                      beside() ? r.vehicle.plate : period(r)
+                    }}</span>
+                  }
+                </ng-template>
+
+                <ng-template dataListCell="car" let-row let-card="card">
+                  @let r = asRow(row);
+                  @if (card) {
+                    {{ car(r) }}
+                  } @else {
+                    <span class="block">{{ model(r) }}</span>
+                    <span class="mt-0.5 block text-sm text-fg-subtle whitespace-nowrap">{{
+                      r.vehicle.plate
+                    }}</span>
+                  }
+                </ng-template>
+
+                <ng-template dataListCell="charge" let-row>
+                  @let when = moment(asRow(row));
+                  <span class="block whitespace-nowrap tabular-nums">{{ when.main }}</span>
+                  @if (when.detail) {
+                    <span class="mt-0.5 block text-sm text-fg-subtle tabular-nums">{{
+                      when.detail
+                    }}</span>
+                  }
+                </ng-template>
+
+                <ng-template dataListCell="note" let-row let-card="card">
+                  @let r = asRow(row);
+                  @let state = chip(r);
+                  <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <app-status-chip size="sm" [tone]="state.tone">{{ state.label }}</app-status-chip>
+                    @if (card) {
+                      <span class="tabular-nums" data-invoice-line>{{ cardLine(r) }}</span>
+                    } @else if (!beside() && markOf(r)) {
+                      <span class="text-sm text-fg-subtle tabular-nums" data-invoice-line>{{
+                        markOf(r)
+                      }}</span>
+                    }
+                  </span>
+                </ng-template>
+
+                <ng-template dataListActions let-row>
+                  @let r = asRow(row);
+                  <button type="button" dataListMenuItem (click)="open(r)">
+                    <app-icon name="copy" [size]="24" /> Abrir os dados
+                  </button>
+                  @if (!r.mark) {
+                    @if (fixOf(r); as fix) {
+                      <a dataListMenuItem [routerLink]="fix.link">
+                        <app-icon name="edit" [size]="24" /> {{ fix.label }}
+                      </a>
+                    }
+                    <button type="button" dataListMenuItem (click)="open(r, 'mark')">
+                      <app-icon name="check" [size]="24" /> Marcar como emitida
+                    </button>
+                    <button type="button" dataListMenuItem (click)="open(r, 'skip')">
+                      <app-icon name="ban" [size]="24" /> Não precisa de nota
+                    </button>
+                  }
+                  @if (r.status === 'ISSUED') {
+                    <button type="button" dataListMenuItem (click)="open(r, 'mark')">
+                      <app-icon name="edit" [size]="24" /> Corrigir número ou data
+                    </button>
+                  }
+                  @if (r.rentalId) {
+                    <a dataListMenuItem [routerLink]="['/alugueis', r.rentalId]">
+                      <app-icon name="key" [size]="24" /> Ver aluguel
+                    </a>
+                  }
+                  @if (r.status === 'ISSUED') {
+                    <button type="button" dataListMenuItem="danger" (click)="askUndo(r)">
+                      <app-icon name="undo" [size]="24" /> Desfazer
+                    </button>
+                  } @else if (r.mark) {
+                    <button type="button" dataListMenuItem (click)="askUndo(r)">
+                      <app-icon name="undo" [size]="24" /> Voltar para A emitir
+                    </button>
+                  }
+                </ng-template>
+              </app-data-list>
+              @if (view() === 'list') {
+                <p class="px-1 text-sm text-fg-subtle tabular-nums" role="status" data-testid="invoices-footer">
+                  {{ footer() }}
+                </p>
+              }
+            }
+          }
+        }
+
+        @if (undated() && (view() === 'list' || view() === 'empty')) {
+          <p class="px-1 text-sm text-fg-muted text-pretty" data-testid="invoices-undated">
+            {{ undated() }}
+          </p>
+        }
+        @if (separate().length) {
+          <app-invoice-separate
+            data-testid="invoices-separate"
+            [items]="separate()"
+            [canManage]="canManage()"
+            [narrow]="beside()"
+            (opened)="open($event.item, $event.step)"
+            (undo)="askUndo($event)"
+          />
+        }
+      </div>
+
+      @if (note(); as open) {
+        <app-invoice-note
+          [class.sticky]="beside()"
+          class="top-6 self-start"
+          [target]="open.ref"
+          [item]="open.item"
+          [start]="open.start"
+          [canManage]="canManage()"
+          [beside]="beside()"
+          (found)="onFound($event)"
+          (lost)="onLost()"
+          (changed)="onChanged($event)"
+          (stale)="load(true)"
+          (undo)="askUndo($event)"
+          (openNext)="openNext($event)"
+          (closed)="onClosed()"
+        />
+      }
+    </div>
+  </div>
+</app-default-page-layout>
+
+@if (filtering()) {
+  <app-invoice-filters
+    [month]="month()"
+    [query]="query().trim()"
+    [value]="filters()"
+    [shown]="page()?.tabs?.all ?? null"
+    [drivers]="page()?.drivers ?? []"
+    (applied)="applyFilters($event)"
+    (closed)="filtering.set(false)"
+  />
+}
+
+@if (exporting()) {
+  <app-invoice-export
+    [month]="month()"
+    [shares]="dock.visible()"
+    (closed)="exporting.set(false)"
+  />
+}
+
+<app-confirm-dialog
+  [open]="undoing() !== null"
+  [title]="undoText().title"
+  [message]="undoText().message"
+  confirmLabel="Desfazer"
+  [busy]="undoBusy()"
+  (confirmed)="confirmUndo()"
+  (cancelled)="cancelUndo()"
+/>

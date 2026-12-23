@@ -4,6 +4,8 @@ import { Router, provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { IMPERSONATION_STATE_KEY } from '../../services/impersonation.context';
+
 import { LayoutStore, Tenant } from '../core/layouts/layout.store';
 import { Sidebar } from './sidebar';
 
@@ -127,6 +129,27 @@ describe('Sidebar — o que cada papel vê no menu novo', () => {
     expect(tree(host)).toEqual(FLEET_TREE(true));
     expect(foot(host)).toEqual(['Novidades']);
     expect(accountMenu(host)).toEqual(['Perfil', 'Suporte', 'Sair']);
+  });
+
+  it('Notas do aluguel só com a chave E o visual novo, e nunca para motorista ou suporte', async () => {
+    const see = async (jwt: string, role: string, features: string[], support = false) => {
+      TestBed.resetTestingModule();
+      sessionStorage.clear();
+      sessionStorage.setItem('features', JSON.stringify(features));
+      if (support)
+        sessionStorage.setItem(
+          IMPERSONATION_STATE_KEY,
+          JSON.stringify({ sessionId: 's', companyId: 'c', expiresAt: '2999-01-01T00:00:00Z' }),
+        );
+      return tree(await render(jwt, role)).includes('  Notas do aluguel');
+    };
+    const both = ['RENTAL_INVOICES', 'NEW_INTERFACE'];
+    expect(await see(token({ role: 'OWNER' }), 'OWNER', both)).toBe(true);
+    expect(await see(token({ role: 'MANAGER' }), 'MANAGER', both)).toBe(true);
+    expect(await see(token({ role: 'OWNER' }), 'OWNER', ['RENTAL_INVOICES'])).toBe(false);
+    expect(await see(token({ role: 'OWNER' }), 'OWNER', ['NEW_INTERFACE'])).toBe(false);
+    expect(await see(token({ role: 'DRIVER' }), 'DRIVER', both)).toBe(false);
+    expect(await see(token({ impersonation: true }), 'OWNER', both, true)).toBe(false);
   });
 
   it('GERENTE: o mesmo menu do dono, sem Assinatura', async () => {

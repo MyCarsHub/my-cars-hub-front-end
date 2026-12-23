@@ -13,6 +13,7 @@ import { Icon } from '../../../../components/core/icon/icon';
 import { PageCard } from '../../../../components/core/page-card/page-card';
 import { StatusChip } from '../../../../components/core/status-chip/status-chip';
 import { TrackMark } from '../../../../components/core/track-step/track-step';
+import { injectRentalInvoicesEnabled } from '../../../../services/rental-invoices-gate';
 import {
   RentalBillingFrequency,
   RentalChargeDto,
@@ -94,6 +95,15 @@ export class RentalChargesCard {
   readonly depositNotes = input<TemplateRef<unknown> | null>(null);
 
   protected readonly formatCurrency = formatCurrency;
+  private readonly invoicesOn = injectRentalInvoicesEnabled();
+
+  /** "Nota 14 emitida". */
+  protected issuedNote(charge: RentalChargeDto | null): string | null {
+    const invoice = charge?.invoice;
+    return this.invoicesOn() && invoice?.status === 'ISSUED'
+      ? `Nota ${invoice.noteNumber} emitida`
+      : null;
+  }
 
   protected readonly summary = computed(() => {
     if (this.totalCount() > 0) {

@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -14,6 +13,7 @@ import {
 import { Subscription } from 'rxjs';
 
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { CopyRow } from '../../../components/core/copy-row/copy-row';
 import { formatBrl } from '../../../pipes/brl.pipe';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { NotificationService } from '../../../services/notification.service';
@@ -40,8 +40,6 @@ interface CopyField {
   readonly missing?: boolean;
 }
 
-const COPIED_MS = 1600;
-
 /**
  * Emitir a nota de UMA fatura paga: os dados para copiar no Emissor Nacional, o link do Emissor,
  * o número e o PDF da nota, e os dois desfechos ("Enviar para a locadora" ou "Salvar sem
@@ -50,7 +48,7 @@ const COPIED_MS = 1600;
 @Component({
   selector: 'app-service-invoice-issue',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertBanner],
+  imports: [AlertBanner, CopyRow],
   host: { class: 'flex flex-col gap-4' },
   templateUrl: './service-invoice-issue.html',
 })
@@ -58,7 +56,6 @@ export class ServiceInvoiceIssue {
   private readonly api = inject(AdminServiceInvoicesService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notify = inject(NotificationService);
-  private readonly document = inject(DOCUMENT);
 
   readonly item = input.required<ServiceInvoiceItem>();
   /** `nota_fiscal.gerir`: sem ela a parte de anexar, enviar e salvar não aparece. */
@@ -75,7 +72,6 @@ export class ServiceInvoiceIssue {
   protected readonly fileError = signal<string | null>(null);
   protected readonly saving = signal<'send' | 'save' | null>(null);
   protected readonly saveError = signal<string | null>(null);
-  protected readonly copied = signal<string | null>(null);
   protected readonly noteNumber = signal('');
 
   protected readonly paidDay = computed(() => dayMonth(this.item().paidAt));
@@ -148,7 +144,6 @@ export class ServiceInvoiceIssue {
 
   private loadSub: Subscription | null = null;
   private saveSub: Subscription | null = null;
-  private copiedTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     effect(() => {
@@ -158,7 +153,6 @@ export class ServiceInvoiceIssue {
     inject(DestroyRef).onDestroy(() => {
       this.loadSub?.unsubscribe();
       this.saveSub?.unsubscribe();
-      if (this.copiedTimer) clearTimeout(this.copiedTimer);
     });
   }
 
@@ -170,19 +164,9 @@ export class ServiceInvoiceIssue {
     this.load(this.item().paymentId);
   }
 
-  protected async copy(field: CopyField): Promise<void> {
-    if (!field.copy) return;
-    const clipboard = this.document.defaultView?.navigator?.clipboard;
-    try {
-      if (!clipboard?.writeText) throw new Error('sem clipboard');
-      await clipboard.writeText(field.copy);
-      this.copied.set(field.key);
-      if (this.copiedTimer) clearTimeout(this.copiedTimer);
-      this.copiedTimer = setTimeout(() => this.copied.set(null), COPIED_MS);
-    } catch {
-      // Nunca finge que copiou: entrega o valor por escrito.
-      this.notify.warning(`Não foi possível copiar. ${field.label}: ${field.copy}`);
-    }
+  /** Nunca finge que copiou: entrega o valor por escrito. */
+  protected copyFailed(field: CopyField): void {
+    this.notify.warning(`Não foi possível copiar. ${field.label}: ${field.copy}`);
   }
 
   protected onFile(event: Event): void {
@@ -244,7 +228,6 @@ export class ServiceInvoiceIssue {
     this.fileError.set(null);
     this.saveError.set(null);
     this.saving.set(null);
-    this.copied.set(null);
     this.noteNumber.set('');
     this.saveSub?.unsubscribe();
     this.load(paymentId);

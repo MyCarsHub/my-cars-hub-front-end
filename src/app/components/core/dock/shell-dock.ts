@@ -184,7 +184,9 @@ export class ShellDock {
 
   protected readonly action = computed<DockAction | null>(() => {
     const offer = this.store.offer();
-    return offer ? { label: offer.label() } : createFor(this.items(), this.url());
+    return offer
+      ? { label: offer.label(), icon: offer.icon?.() }
+      : createFor(this.items(), this.url());
   });
 
   protected readonly menuOpen = computed(

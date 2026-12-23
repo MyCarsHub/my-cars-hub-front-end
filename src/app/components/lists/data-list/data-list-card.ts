@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, TemplateRef, inject, input } from '
 
 import { UiNext } from '../../../services/ui-next.service';
 import { ActionsMenu } from '../../core/actions-menu/actions-menu';
+import { Icon } from '../../core/icon/icon';
 import type { DataListRowView } from './data-list-column';
 
 /**
@@ -13,7 +14,7 @@ import type { DataListRowView } from './data-list-column';
 @Component({
   selector: 'li[dataListCard]',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ActionsMenu, NgTemplateOutlet],
+  imports: [ActionsMenu, Icon, NgTemplateOutlet],
   template: `
     @if (next()) {
       @if (picture(); as tpl) {
@@ -87,6 +88,8 @@ import type { DataListRowView } from './data-list-column';
         >
           <ng-container [ngTemplateOutlet]="kebab" />
         </div>
+      } @else if (chevron()) {
+        <span class="-mr-1 shrink-0 text-fg-subtle"><app-icon name="chevron-right" [size]="20" /></span>
       }
     } @else {
       <div class="flex items-start justify-between gap-2 min-w-0">
@@ -149,6 +152,9 @@ export class DataListCard {
   readonly cell = input.required<TemplateRef<unknown>>();
   readonly picture = input<TemplateRef<{ $implicit: unknown }> | null>(null);
   readonly menu = input<TemplateRef<{ $implicit: unknown }> | null>(null);
+
+  /** A row that opens and has no kebab ends in an arrow. */
+  readonly chevron = input(false);
 
   protected readonly next = inject(UiNext).on;
 }

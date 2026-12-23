@@ -35,45 +35,19 @@
 } @else {
   <div class="flex flex-col gap-2" data-testid="nf-issue-fields">
     @for (f of fields(); track f.key) {
-      <div
-        class="flex min-h-[60px] items-center gap-3 rounded-2xl py-2.5 pl-4 pr-2.5"
-        [class]="f.missing ? 'bg-amber-100 dark:bg-amber-500/10' : 'bg-canvas'"
-        [attr.data-testid]="'nf-field-' + f.key"
-      >
-        <span class="min-w-0 flex-1">
-          <span class="block text-[12.5px] font-semibold text-fg-subtle">{{ f.label }}</span>
-          <b
-            class="block text-[15px] font-semibold leading-snug [overflow-wrap:anywhere]"
-            [class]="f.missing ? 'text-amber-800 dark:text-amber-200' : 'text-fg'"
-            [class.tabular-nums]="f.mono"
-          >{{ f.value }}</b>
-        </span>
-        @if (f.copy) {
-          <button
-            type="button"
-            class="press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-surface px-3 text-[13.5px]
-                   font-semibold text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-            [attr.aria-label]="'Copiar ' + f.label"
-            [attr.data-testid]="'nf-copy-' + f.key"
-            (click)="copy(f)"
-          >
-            @if (copied() === f.key) {
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
-              Copiado
-            } @else {
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" />
-              </svg>
-              Copiar
-            }
-          </button>
-        }
-      </div>
+      <app-copy-row
+        look="boxed"
+        testId="nf"
+        [key]="f.key"
+        [label]="f.label"
+        [value]="f.value"
+        [copy]="f.copy"
+        [numeric]="!!f.mono"
+        [missing]="!!f.missing"
+        (failed)="copyFailed(f)"
+      />
     }
   </div>
-  <p class="sr-only" aria-live="polite">{{ copied() ? 'Copiado.' : '' }}</p>
 }
 
 <a
