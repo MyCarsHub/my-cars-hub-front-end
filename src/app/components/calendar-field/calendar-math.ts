@@ -19,6 +19,17 @@ const MONTHS = [
 ];
 const WEEKDAYS_LONG = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 
+/** O cabeçalho da grade: uma letra à vista, o nome inteiro para o leitor de tela. */
+export const CALENDAR_WEEKDAYS = [
+  { short: 'D', long: 'domingo' },
+  { short: 'S', long: 'segunda' },
+  { short: 'T', long: 'terça' },
+  { short: 'Q', long: 'quarta' },
+  { short: 'Q', long: 'quinta' },
+  { short: 'S', long: 'sexta' },
+  { short: 'S', long: 'sábado' },
+] as const;
+
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 export function isDay(value: string | null | undefined): value is string {
@@ -114,4 +125,28 @@ export function clampDay(iso: string, min: string | null, max: string | null): s
   if (min && iso < min) return min;
   if (max && iso > max) return max;
   return iso;
+}
+
+/** O dia para onde a tecla leva (padrão de calendário do APG), ou `null` se ela não navega. */
+export function dayForKey(key: string, shift: boolean, iso: string): string | null {
+  switch (key) {
+    case 'ArrowLeft':
+      return addDays(iso, -1);
+    case 'ArrowRight':
+      return addDays(iso, 1);
+    case 'ArrowUp':
+      return addDays(iso, -7);
+    case 'ArrowDown':
+      return addDays(iso, 7);
+    case 'Home':
+      return addDays(iso, -weekdayIndex(iso));
+    case 'End':
+      return addDays(iso, 6 - weekdayIndex(iso));
+    case 'PageUp':
+      return addMonthsClamped(iso, shift ? -12 : -1);
+    case 'PageDown':
+      return addMonthsClamped(iso, shift ? 12 : 1);
+    default:
+      return null;
+  }
 }

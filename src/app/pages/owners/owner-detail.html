@@ -23,7 +23,7 @@
           app-kpi-card
           data-kpi="month"
           variant="primary"
-          [label]="currentLabel()"
+          [label]="currentLabel()" [wrapLabel]="true"
           [link]="['/proprietarios', d.owner.id, 'repasse']"
           [value]="monthValue()"
           [detail]="monthDetail()"
@@ -91,21 +91,12 @@
         <app-owner-statement-email-card class="lg:order-4" [ownerId]="d.owner.id" />
 
         <div>
-          <app-list-group [heading]="'Carros dele (' + d.vehicles.length + ')'" flushTop>
-            @for (v of d.vehicles; track v.id) {
-              @let chip = vehicleChip(v);
-              <a appListRow [routerLink]="['/veiculos', v.id]">
-                <span class="t">
-                  <b class="tabular-nums">{{ v.plate }}</b>
-                  <small>{{ vehicleLine(v) }}</small>
-                </span>
-                <app-status-chip [tone]="chip.tone" size="sm">{{ chip.label }}</app-status-chip>
-                <app-list-chevron />
-              </a>
-            } @empty {
-              <div appListRow><span class="t"><small>Nenhum carro ligado a este proprietário. Escolha-o no cadastro do veículo.</small></span></div>
-            }
-          </app-list-group>
+          <app-owner-cars
+            [ownerId]="d.owner.id"
+            [ownerName]="d.owner.fullName"
+            [vehicles]="d.vehicles"
+            (changed)="reloadHistory()"
+          />
 
           <app-owner-payout-history [ownerId]="d.owner.id" [rows]="history()" [today]="today" />
         </div>

@@ -20,12 +20,15 @@ export interface PeriodOwnerRow {
   ownerName: string;
   period: PayoutPeriodRef;
   carCount: number;
+  /** Em aberto: só o que tem data no período. Pago: o total gravado na marca, com o que veio de antes. */
   totalCents: number;
+  /** O valor a repassar (total do extrato, com o que veio de antes). Ausente em back mais antigo. */
+  amountDueCents?: number;
   status: PeriodStatus;
   paidOn: string | null;
   /** Quando o repasse foi marcado no sistema (`paidOn` é o dia do Pix). */
   markedAt: string | null;
-  /** Quanto do total veio de períodos anteriores sem repasse (já incluso em `totalCents`). */
+  /** Quanto veio de períodos anteriores sem repasse (já incluso em `amountDueCents`). */
   carriedFromEarlierCents: number;
 }
 
@@ -157,10 +160,14 @@ export interface PeriodStatement {
   cars: StatementCar[];
 }
 
-/** Ambos opcionais: sem eles o back usa hoje e o total calculado. */
+/**
+ * Sem `paidOn` e `amountCents` o back usa hoje e o total calculado. `end` é o último dia do
+ * período que a pessoa estava vendo: se as datas mudaram no meio, o back recusa (409).
+ */
 export interface MarkPeriodRequest {
   paidOn: string | null;
   amountCents: number | null;
+  end: string;
 }
 
 export interface AttachmentUrl {

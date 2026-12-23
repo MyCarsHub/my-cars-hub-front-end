@@ -33,7 +33,22 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
       <div class="flex-1 min-w-0 text-center overflow-hidden" aria-live="polite">
         @for (k of [swapKey()]; track k) {
           <div class="period-swap" [style.--dir]="direction()">
-            <p class="text-[15px] font-semibold text-fg truncate tabular-nums" data-period-title>{{ title() }}</p>
+            @if (titleAction(); as action) {
+              <button
+                type="button"
+                data-period-edit
+                [attr.aria-label]="title() + ', ' + action"
+                aria-haspopup="dialog"
+                (click)="titlePressed.emit()"
+                class="press flex w-fit max-w-full mx-auto min-h-11 px-3 items-center justify-center gap-1.5 rounded-xl text-fg hover:bg-surface-muted
+                       focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400"
+              >
+                <span class="text-base font-semibold truncate tabular-nums" data-period-title>{{ title() }}</span>
+                <svg viewBox="0 0 24 24" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+              </button>
+            } @else {
+              <p class="text-[15px] font-semibold text-fg truncate tabular-nums" data-period-title>{{ title() }}</p>
+            }
             @if (isCurrent()) {
               <p class="text-xs text-fg-subtle">{{ currentLabel() }}</p>
             } @else if (canGoCurrent()) {
@@ -76,4 +91,7 @@ export class PeriodStepper {
   readonly prev = output<void>();
   readonly next = output<void>();
   readonly current = output<void>();
+  /** O que o título faz ("mudar datas"): com ele o título vira botão, com a seta para baixo. */
+  readonly titleAction = input<string | null>(null);
+  readonly titlePressed = output<void>();
 }
