@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import {
@@ -7,6 +7,7 @@ import {
 } from '../../../components/owner-payouts/reimbursement-list';
 import { VehicleThumb, type VehicleThumbSource } from '../../../components/vehicles/vehicle-thumb/vehicle-thumb';
 import { PlatePipe } from '../../../pipes/plate.pipe';
+import { UiNext } from '../../../services/ui-next.service';
 import { formatBRL } from '../../../types/dashboard.types';
 import { PayoutFine, PayoutLine } from '../../../types/owner.types';
 import { AdjustmentLine, ReimbursementLine, StatementCar } from '../../../types/owner-period.types';
@@ -74,7 +75,7 @@ function fineRow(f: PayoutFine): DeductionRow {
           @for (r of c.rentals; track r.rentalId) {
             <dl class="grid grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,2fr)] gap-x-6 gap-y-4 text-sm next:text-base" data-rental>
               <div class="min-w-0">
-                <dt class="text-fg-subtle next:text-sm">Locatário</dt>
+                <dt class="text-fg-subtle next:text-sm"><span class="next:hidden">Locatário</span><span class="hidden next:inline">Motorista</span></dt>
                 <dd class="mt-0.5 font-medium text-fg break-words" data-rental-driver>{{ r.driverName || 'Motorista removido' }}</dd>
               </div>
               <div>
@@ -88,7 +89,7 @@ function fineRow(f: PayoutFine): DeductionRow {
             </dl>
           }
           @if (c.nextDueDate) {
-            <p class="text-sm text-fg-soft">Próximo vencimento <span class="font-medium text-fg tabular-nums">{{ date(c.nextDueDate) }}</span></p>
+            <p class="text-sm text-fg-soft"><span class="next:hidden">Próximo vencimento</span><span class="hidden next:inline">Próxima semana vence em</span> <span class="font-medium text-fg tabular-nums">{{ date(c.nextDueDate) }}</span></p>
           }
         </div>
       }
@@ -98,12 +99,12 @@ function fineRow(f: PayoutFine): DeductionRow {
       }
 
       <div class="flex flex-col gap-1">
-        <h4 class="text-sm next:text-base font-semibold text-fg mb-1">Aluguel</h4>
+        <h4 class="text-sm next:text-base font-semibold text-fg mb-1"><span class="next:hidden">Aluguel</span><span class="hidden next:inline">Aluguel recebido</span></h4>
         @for (r of rentNow(); track $index) {
           <div class="flex items-baseline justify-between gap-4 py-1" data-rent-line>
             <span class="min-w-0 text-sm next:text-base text-fg-soft">
-              Aluguel da {{ week(r) }}
-              <span class="block text-xs next:text-sm text-fg-subtle">vencimento {{ short(r.dueDate) }}@if (r.paidDate) {<span class="next:hidden"> · </span><span class="hidden next:inline">, </span>pago {{ short(r.paidDate) }}}</span>
+              @if (r.weekNumber > 0) {<span class="next:hidden">Aluguel da {{ week(r) }}</span><span class="hidden next:inline">Semana {{ r.weekNumber }}</span>} @else {Aluguel da {{ week(r) }}}
+              <span class="block text-xs next:text-sm text-fg-subtle"><span class="next:hidden">vencimento</span><span class="hidden next:inline">Venceu em</span> {{ short(r.dueDate) }}@if (r.paidDate) {<span class="next:hidden"> · </span><span class="hidden next:inline">, </span><span class="next:hidden">pago</span><span class="hidden next:inline">paga em</span> {{ short(r.paidDate) }}}</span>
             </span>
             <span class="text-sm next:text-base font-medium text-fg tabular-nums whitespace-nowrap">{{ money(r.cents) }}</span>
           </div>
@@ -117,8 +118,8 @@ function fineRow(f: PayoutFine): DeductionRow {
           @for (r of rentCarried(); track $index) {
             <div class="flex items-baseline justify-between gap-4 py-1" data-rent-line data-rent-carried>
               <span class="min-w-0 text-sm next:text-base text-fg-soft">
-                Aluguel da {{ week(r) }}
-                <span class="block text-xs next:text-sm text-fg-subtle">vencimento {{ short(r.dueDate) }}@if (r.paidDate) {<span class="next:hidden"> · </span><span class="hidden next:inline">, </span>pago {{ short(r.paidDate) }}}</span>
+                @if (r.weekNumber > 0) {<span class="next:hidden">Aluguel da {{ week(r) }}</span><span class="hidden next:inline">Semana {{ r.weekNumber }}</span>} @else {Aluguel da {{ week(r) }}}
+                <span class="block text-xs next:text-sm text-fg-subtle"><span class="next:hidden">vencimento</span><span class="hidden next:inline">Venceu em</span> {{ short(r.dueDate) }}@if (r.paidDate) {<span class="next:hidden"> · </span><span class="hidden next:inline">, </span><span class="next:hidden">pago</span><span class="hidden next:inline">paga em</span> {{ short(r.paidDate) }}}</span>
               </span>
               <span class="text-sm next:text-base font-medium text-fg tabular-nums whitespace-nowrap">{{ money(r.cents) }}</span>
             </div>
@@ -141,13 +142,13 @@ function fineRow(f: PayoutFine): DeductionRow {
 
       <div class="flex flex-col gap-2">
         <div class="flex items-center justify-between gap-3">
-          <h4 class="text-sm next:text-base font-semibold text-fg">Despesas reembolsadas<span class="font-normal text-fg-subtle"><span class="next:hidden"> · </span><span class="hidden next:inline">, </span>sem taxa</span></h4>
+          <h4 class="text-sm next:text-base font-semibold text-fg"><span class="next:hidden">Despesas reembolsadas</span><span class="hidden next:inline">Reembolsos ao proprietário</span><span class="font-normal text-fg-subtle"><span class="next:hidden"> · </span><span class="hidden next:inline">, </span>sem taxa</span></h4>
           @if (!locked()) {
             <button
               type="button"
               data-car-add-reimbursement
               (click)="add.emit(c.vehicleId)"
-              class="press no-print min-h-11 -mr-2 px-3 rounded-xl text-sm font-semibold text-primary-700 dark:text-primary-400
+              class="press no-print min-h-11 -mr-2 px-3 rounded-xl text-sm next:text-base font-semibold text-primary-700 dark:text-primary-400 next:text-fg!
                      hover:bg-surface-muted inline-flex items-center gap-1.5
                      focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
               [attr.aria-label]="'Adicionar reembolso ao carro ' + c.plate"
@@ -160,7 +161,7 @@ function fineRow(f: PayoutFine): DeductionRow {
         @if (current().length > 0) {
           <app-reimbursement-list class="-mx-3" [items]="current()" [locked]="locked()" (edit)="edit.emit($event)" (remove)="remove.emit($event)" />
         } @else if (carried().length === 0) {
-          <p class="text-sm next:text-base text-fg-muted">{{ settledLater() ? 'Itens incluídos em repasse posterior.' : 'Nenhuma despesa reembolsada neste período.' }}</p>
+          <p class="text-sm next:text-base text-fg-muted">{{ settledLater() ? 'Itens incluídos em repasse posterior.' : next() ? 'Nenhum neste período.' : 'Nenhuma despesa reembolsada neste período.' }}</p>
         }
         @if (carried().length > 0) {
           <p class="mt-2 text-xs next:text-sm font-semibold uppercase next:normal-case tracking-[0.08em] next:tracking-normal text-fg-subtle">De períodos anteriores</p>
@@ -221,6 +222,7 @@ function fineRow(f: PayoutFine): DeductionRow {
   `,
 })
 export class StatementCarSection {
+  protected readonly next = inject(UiNext).on;
   readonly car = input.required<StatementCar>();
   /** O período do extrato: o corte do proprietário (`ownerSince`) só aparece se cair dentro dele. */
   readonly period = input<{ start: string; end: string } | null>(null);

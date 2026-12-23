@@ -8,7 +8,7 @@ import { UiNext } from '../../../services/ui-next.service';
 import { formatBRL } from '../../../types/dashboard.types';
 import { OwnerPayoutRow } from '../../../types/owner.types';
 import { monthTitle } from '../../../utils/expenses-view';
-import { periodWord } from '../../../utils/owner-payout-now';
+import { periodChip, periodWord } from '../../../utils/owner-payout-now';
 import { openLine, payoutChip } from '../../../utils/owners-view';
 import { BreakdownView, breakdownView } from '../../../utils/period-breakdown';
 
@@ -16,6 +16,8 @@ interface PeriodItem {
   key: string;
   /** "Novembro" ou "07/12 a 13/12". */
   name: string;
+  /** O chip do visual novo; o de hoje é `view.chip`. */
+  chip: ReturnType<typeof periodChip>;
   view: BreakdownView;
 }
 
@@ -55,7 +57,7 @@ interface MonthItem {
                 data-owner-month
                 [routerLink]="['/proprietarios', ownerId(), 'repasse']"
                 [queryParams]="{ periodo: p.key }"
-                [attr.aria-label]="p.name + ', ' + p.view.amount + ', ' + p.view.chip.label"
+                [attr.aria-label]="p.name + ', ' + p.view.amount + ', ' + p.chip.label"
                 class="press flex min-h-14 items-center justify-between gap-3 rounded-xl py-2 focus:outline-none
                        focus-visible:ring-2 focus-visible:ring-primary-400"
               >
@@ -67,7 +69,7 @@ interface MonthItem {
                 </span>
                 <span class="flex flex-none flex-col items-end gap-1">
                   <span class="text-base text-fg tabular-nums" data-period-amount>{{ p.view.amount }}</span>
-                  <app-status-chip [tone]="p.view.chip.tone" size="sm" data-period-chip>{{ p.view.chip.label }}</app-status-chip>
+                  <app-status-chip [tone]="p.chip.tone" size="sm" data-period-chip>{{ p.chip.label }}</app-status-chip>
                 </span>
               </a>
             }
@@ -144,7 +146,12 @@ export class OwnerPayoutHistory {
       periods: (r.periods ?? [])
         .filter((p) => p.key !== this.focus())
         .sort((a, b) => b.start.localeCompare(a.start))
-        .map((p) => ({ key: p.key, name: periodWord(p), view: breakdownView(p, this.today()) })),
+        .map((p) => ({
+          key: p.key,
+          name: periodWord(p),
+          chip: periodChip(p, this.today()),
+          view: breakdownView(p, this.today()),
+        })),
     })),
   );
 }

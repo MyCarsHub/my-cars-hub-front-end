@@ -1,8 +1,9 @@
 import type { StatusChipTone } from '../components/core/status-chip/status-chip';
 import type { PeriodStatement } from '../types/owner-period.types';
 import type { OwnerPayoutRow, PayoutFrequency, PeriodBreakdown } from '../types/owner.types';
-import { fullDate, monthWord } from './owners-view';
+import { fullDate, monthWord, payoutChip } from './owners-view';
 import { canMarkPeriod, dayMonth, feeShort, frequencyNoun, periodShort } from './payout-periods';
+import { type BreakdownChip, breakdownChip } from './period-breakdown';
 
 /**
  * O repasse que a página do proprietário mostra no visual novo e o que fazer com ele. O dinheiro
@@ -54,6 +55,11 @@ export function periodWord(p: Pick<PeriodBreakdown, 'key' | 'start' | 'end'>): s
   // Só o mês cheio vira nome de mês: `periodShort` decide, e devolve o intervalo nos outros.
   const short = periodShort({ ...p, frequency: 'MONTHLY' });
   return short.includes('/') ? short : monthWord(p.start.slice(0, 7));
+}
+
+/** O que falta sair tem um nome só, aberto ou fechado: "A repassar", como na lista. */
+export function periodChip(p: Pick<PeriodBreakdown, 'status' | 'paidOn' | 'end'>, today: string): BreakdownChip {
+  return p.status === 'PENDING' ? payoutChip('PENDING') : breakdownChip(p, today);
 }
 
 /** A frase do cartão: o que falta, ou o que já foi feito. */

@@ -54,7 +54,7 @@ import {
   statementFileName,
   withPeriod,
 } from '../../../utils/payout-periods';
-import { payoutState } from '../../../utils/owner-payout-now';
+import { payoutState, periodChip } from '../../../utils/owner-payout-now';
 import { cannotMark, payoutTitle } from '../../../utils/payout-edit-view';
 import { breakdownChip } from '../../../utils/period-breakdown';
 import { StatementCarSection } from './statement-car';
@@ -169,7 +169,8 @@ export class OwnerStatement implements OnInit {
     const s = this.statement();
     if (!s) return null;
     const status = s.settledLater ? 'PAID' : s.status;
-    return breakdownChip({ status, paidOn: s.paidOn, end: s.period.end }, this.today);
+    const chipOf = this.next() ? periodChip : breakdownChip;
+    return chipOf({ status, paidOn: s.paidOn, end: s.period.end }, this.today);
   });
   protected readonly index = computed(() => this.history().findIndex((r) => r.period.key === this.key()));
   protected readonly older = computed(() => {
