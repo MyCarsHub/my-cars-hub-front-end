@@ -90,11 +90,14 @@ describe('VehicleFormBoard', () => {
     expect(el.querySelectorAll('[data-part]')).toHaveLength(NAMES.length - 1);
   });
 
-  it('o voltar da barra do rodapé esconde o do topo, e volta a mostrá-lo no 1º carro, que não tem voltar', () => {
-    const { host, refresh } = open();
-    expect(TestBed.inject(DockStore).footerBack()).toBe(true);
+  it('o voltar do topo não aparece: no cadastro ele está no rodapé, no 1º carro não há voltar', () => {
+    const { el, host, refresh } = open();
+    const store = TestBed.inject(DockStore);
+    expect(store.footerBack()).toBe(true);
+    expect(el.querySelector('[data-back]')).not.toBeNull();
     host.activation.set(true);
     refresh();
-    expect(TestBed.inject(DockStore).footerBack()).toBe(false);
+    expect(store.footerBack()).toBe(true);
+    expect(el.querySelector('[data-back]')).toBeNull();
   });
 });

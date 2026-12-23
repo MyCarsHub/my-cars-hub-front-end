@@ -53,7 +53,7 @@ export class DockStore {
   readonly head = signal<PhoneHead>(null);
   /** No `form`, a página acima desta: o voltar de quem chegou direto por um link. */
   readonly up = signal<string | null>(null);
-  /** O rodapé da página (`app-sticky-action-bar`) já tem o voltar: o do topo não se repete. */
+  /** O rodapé da página (`app-sticky-action-bar`) responde pelo voltar: o do topo não aparece. */
   readonly footerBack = signal(false);
   /** A ação da página aberta, se ela oferece uma. */
   readonly offer = latest(this.offers);

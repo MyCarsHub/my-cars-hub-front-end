@@ -2,7 +2,7 @@
   [title]="isEdit() ? 'Editar veículo' : 'Novo veículo'"
   [description]="next() ? savedLine() : 'Preencha as informações do veículo.'"
 >
-  @if (next()) {
+  @if (next() && (!fromActivation() || isEdit())) {
     <app-back-link pageBack placement="top" [link]="isEdit() ? ['/veiculos', editingId()] : '/veiculos'"
       [label]="isEdit() ? (plateDisplay() ? (plateDisplay() | plate) : 'Veículo') : 'Veículos'" />
   }

@@ -126,6 +126,8 @@ export class StickyActionBar {
   readonly ariaLabel = input('Ação principal');
   /** Só no visual novo: o voltar da página ("Voltar para Aluguéis"), dentro da barra. */
   readonly backLabel = input<string | null>(null);
+  /** A página não tem para onde voltar (o 1º carro): o voltar do topo também não aparece. */
+  readonly noWayBack = input(false);
   readonly actionClick = output<void>();
   readonly back = output<void>();
 
@@ -135,7 +137,7 @@ export class StickyActionBar {
 
   constructor() {
     effect((onCleanup) => {
-      if (!this.next() || !this.backLabel()) return;
+      if (!this.next() || !(this.backLabel() || this.noWayBack())) return;
       this.dock.footerBack.set(true);
       onCleanup(() => this.dock.footerBack.set(false));
     });

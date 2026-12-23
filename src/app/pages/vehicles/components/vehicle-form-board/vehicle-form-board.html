@@ -169,6 +169,7 @@
 <app-sticky-action-bar
   ariaLabel="Salvar o veículo"
   [backLabel]="activation() && !editing() ? null : 'Cancelar e voltar'"
+  [noWayBack]="activation() && !editing()"
   [actionLabel]="barLabel()"
   [actionDisabled]="saving() || disabled()"
   (actionClick)="save.emit()"
