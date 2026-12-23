@@ -1,3 +1,28 @@
+@if (next()) {
+<app-driver-home
+  [view]="view()"
+  (launch)="openLaunch()"
+  (dayPick)="openDay($event)"
+  (presetChange)="selectPreset($event)"
+  (fromChange)="setCustom('from', $event)"
+  (toChange)="setCustom('to', $event)"
+  (retryAll)="loadAll()"
+  (retryPeriod)="retryPeriod()"
+  (retryCalendar)="retryCalendar()"
+  (monthChange)="showMonth($event)"
+>
+  @if (rentalId(); as id) {
+    <app-driver-overdue-notice homeNotice class="block empty:hidden" [rentalId]="id" />
+  }
+  @if (rentalId(); as id) {
+    <app-driver-next-charge homeRent class="block" [rentalId]="id" [overdueAbove]="!!lateNotice()?.overdue()">
+      @if (companyBadgeOn()) {
+        <app-driver-company-badge nextChargeBadge />
+      }
+    </app-driver-next-charge>
+  }
+</app-driver-home>
+} @else {
 <section [class]="ui.PAGE" aria-labelledby="dash-title">
   <div [class]="ui.STACK">
     @if (dock.head()) {
@@ -473,41 +498,8 @@
     </button>
   </div>
 }
+}
 
-<app-members-sheet [open]="day() !== null" [title]="day()?.title ?? ''" subtitle="Detalhes do dia" (closed)="closeDay()">
-  @if (day(); as d) {
-    <dl class="m-0 px-4 py-3 grid grid-cols-2 gap-3 border-b border-edge-soft">
-      <div><dt [class]="ui.EYEBROW">Ganhos</dt><dd class="m-0 text-sm font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums">{{ d.income }}</dd></div>
-      <div><dt [class]="ui.EYEBROW">Saídas</dt><dd class="m-0 text-sm font-semibold text-red-700 dark:text-red-300 tabular-nums">{{ d.out }}</dd></div>
-    </dl>
-    <ul class="m-0 list-none p-4 flex flex-col gap-3">
-      @for (e of d.events; track $index) {
-        <li>
-          @if (e.ledgerId) {
-            <button type="button" (click)="editEvent(e.ledgerId)" [attr.aria-label]="'Editar: ' + e.kind + ', ' + e.value"
-              class="w-full text-left border border-edge rounded-xl p-3 flex items-start justify-between gap-2 bg-surface cursor-pointer
-                     hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
-              <span class="flex flex-col min-w-0">
-                <span class="text-xs font-medium" [class]="e.tone === 'in' ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300'">{{ e.kind }}</span>
-                <span class="text-sm text-fg">{{ e.label }}</span>
-              </span>
-              <span class="text-sm font-semibold whitespace-nowrap tabular-nums" [class]="e.tone === 'in' ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300'">{{ e.value }}</span>
-            </button>
-          } @else {
-            <div class="border border-edge rounded-xl p-3 flex items-start justify-between gap-2">
-              <span class="flex flex-col min-w-0">
-                <span class="text-xs font-medium" [class]="e.tone === 'due' ? 'text-amber-700 dark:text-amber-300' : 'text-red-700 dark:text-red-300'">{{ e.kind }}</span>
-                <span class="text-sm text-fg">{{ e.label }}</span>
-              </span>
-              <span class="text-sm font-semibold whitespace-nowrap tabular-nums" [class]="e.tone === 'due' ? 'text-amber-700 dark:text-amber-300' : 'text-red-700 dark:text-red-300'">{{ e.value }}</span>
-            </div>
-          }
-        </li>
-      } @empty {
-        <li class="py-6 text-center text-sm text-fg-subtle">Nenhum evento neste dia.</li>
-      }
-    </ul>
-  }
-</app-members-sheet>
+<app-driver-day-sheet [day]="day()" [state]="dayState()" (retry)="retryDay()" (closed)="closeDay()" (edit)="editEvent($event)" />
 
 <app-ledger-entry-sheet [lastOdometer]="lastOdometer()" (saved)="onSaved()" (removed)="onRemoved()" />

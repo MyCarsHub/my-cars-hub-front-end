@@ -6,6 +6,7 @@ import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DriverRentalChargesService } from '../../services/driver-rental-charges.service';
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { DriverDashboard } from './driver-dashboard';
 import { DRIVER_FINANCE_TODAY, DriverFinanceSource } from './driver-finance.source';
 import { FakeFinanceSource, TODAY } from './driver-finance.testing';
@@ -17,7 +18,7 @@ const URL = `${environment.apiUrl}/driver/company-badge`;
  * Prancha `SelosMotoristaCel` (07/12): o nome da locadora com o selo "Locadora verificada
  * MyCarsHub" no cartão "Aluguel da semana", só quando verificada.
  */
-describe('DriverDashboard — locadora verificada no «Aluguel da semana»', () => {
+describe.each(LOOKS)('DriverDashboard — locadora verificada no «Aluguel da semana», $look', ({ next }) => {
   let source: FakeFinanceSource;
   const charges = { list: vi.fn((_id: string) => of([] as unknown[])) };
 
@@ -27,6 +28,7 @@ describe('DriverDashboard — locadora verificada no «Aluguel da semana»', () 
       imports: [DriverDashboard],
       providers: [
         provideRouter([]),
+        ...lookProviders(next),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: DriverFinanceSource, useValue: source },
@@ -66,7 +68,7 @@ describe('DriverDashboard — locadora verificada no «Aluguel da semana»', () 
   it('chave desligada: o cartão fica como antes e nada é buscado', () => {
     const { host } = mount(false);
     TestBed.inject(HttpTestingController).expectNone(URL);
-    expect(host.querySelector('app-driver-next-charge[data-cover]')).not.toBeNull();
+    expect(host.querySelector(`app-driver-next-charge${next ? '' : '[data-cover]'}`)).not.toBeNull();
     expect(host.querySelector('app-driver-company-badge')).toBeNull();
   });
 
@@ -86,9 +88,8 @@ describe('DriverDashboard — locadora verificada no «Aluguel da semana»', () 
     expect(svg.getAttribute('width')).toBe('24');
     expect(svg.getAttribute('aria-label')).toBe('Locadora verificada MyCarsHub');
     // logo abaixo do título do cartão
-    expect(badge.closest('app-driver-company-badge')!.previousElementSibling!.textContent).toContain(
-      'Aluguel da semana',
-    );
+    const above = badge.closest('app-driver-company-badge')!.previousElementSibling!;
+    expect(above.textContent).toContain(next ? 'Nenhuma cobrança em aberto' : 'Aluguel da semana');
   });
 
   it('não verificada: nada aparece', () => {

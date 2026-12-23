@@ -8,6 +8,8 @@ export interface ListKpi {
   readonly key: string;
   readonly label: string;
   readonly icon: IconName;
+  /** `YYYY-MM-DD`: new look, the day is drawn in the place of the icon. */
+  readonly date?: string | null;
   /** From an API answer, never computed here. `null` = the source failed: a dash. */
   readonly value: number | null;
   /** `integer` by default. */
@@ -28,6 +30,8 @@ export function partsOf(done: number | null, of: number | null): KpiParts | null
 
 /** The colour belongs to the PLACE, not to the number: every list of the app reads the same. */
 const PAINT = ['primary', 'light', 'blue', 'white'] as const;
+
+const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 /**
  * The four cards at the top of a list, in the recipe's order of colours: orange, white, blue and
@@ -56,7 +60,7 @@ const PAINT = ['primary', 'light', 'blue', 'white'] as const;
           [attr.data-kpi]="card.key"
           [variant]="paint[i]"
           [label]="card.label"
-          [icon]="card.icon"
+          [icon]="card.date ? null : card.icon"
           [value]="card.value"
           [numberFormat]="card.format ?? 'integer'"
           [detail]="card.detail ?? null"
@@ -67,7 +71,20 @@ const PAINT = ['primary', 'light', 'blue', 'white'] as const;
           [valueTop]="true"
           [stagger]="i"
           placeholder="dash"
-        ></div>
+        >
+          @if (card.date; as date) {
+            <!-- The day is also said in the detail of the card. -->
+            <span
+              kpiIcon
+              class="grid size-full content-center justify-items-center rounded-xl bg-white leading-none text-black not-italic"
+              aria-hidden="true"
+              data-kpi-date
+            >
+              <b class="text-lg/5 font-medium tabular-nums">{{ +date.slice(8, 10) }}</b>
+              <small class="text-xs/3">{{ months[+date.slice(5, 7) - 1] }}</small>
+            </span>
+          }
+        </div>
       }
     </section>
   `,
@@ -78,4 +95,5 @@ export class ListKpiCards {
   readonly loading = input(false);
 
   protected readonly paint = PAINT;
+  protected readonly months = MONTHS;
 }

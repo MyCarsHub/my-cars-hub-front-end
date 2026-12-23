@@ -9,6 +9,7 @@ import { Injectable, Signal, WritableSignal, inject, signal } from '@angular/cor
 import { Observable, catchError, finalize, forkJoin, map, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
+import { TenantResetRegistry } from '../../services/tenant-reset.registry';
 import { OverdueFeeSummary } from '../../types/overdue.types';
 import { normalizeChargePreview } from '../../utils/rental-charge-preview';
 import { PagedResponse } from '../../types/paged.types';
@@ -77,6 +78,29 @@ export class RentalService {
   private readonly stateStore = new Map<string, WritableSignal<RentalStateSnapshot | null>>();
   private readonly failedStore = new Map<string, WritableSignal<boolean>>();
   private readonly inFlight = new Map<string, boolean>();
+
+  /** Sobe a cada troca de contexto: a resposta pedida antes dela não escreve na sessão nova. */
+  private epoch = 0;
+
+  constructor() {
+    // Troca de empresa e fim de sessão zeram este cache (FIX-0272).
+    inject(TenantResetRegistry).register(() => this.reset());
+  }
+
+  /** Zera a lista e os documentos lidos: placas e contratos de quem saiu não são de quem entra. */
+  reset(): void {
+    this.epoch++;
+    this._items.set([]);
+    this._page.set(0);
+    this._size.set(20);
+    this._total.set(0);
+    this._loading.set(false);
+    this._error.set(null);
+    for (const slot of this.stateStore.values()) slot.set(null);
+    this.stateStore.clear();
+    this.failedStore.clear();
+    this.inFlight.clear();
+  }
 
   private stateSlot(rentalId: string): WritableSignal<RentalStateSnapshot | null> {
     let slot = this.stateStore.get(rentalId);
@@ -216,20 +240,24 @@ export class RentalService {
 
     this._loading.set(true);
     this._error.set(null);
+    const epoch = this.epoch;
     return this.http
       .get<PagedResponse<RentalListItemDto>>(BASE, { params })
       .pipe(
         tap((res) => {
+          if (epoch !== this.epoch) return;
           this._items.set(res.content ?? []);
           this._page.set(res.page ?? 0);
           this._size.set(res.size ?? 20);
           this._total.set(res.total ?? 0);
         }),
         catchError((err: HttpErrorResponse) => {
-          this._error.set('Não foi possível carregar os aluguéis.');
+          if (epoch === this.epoch) this._error.set('Não foi possível carregar os aluguéis.');
           return throwError(() => err);
         }),
-        finalize(() => this._loading.set(false)),
+        finalize(() => {
+          if (epoch === this.epoch) this._loading.set(false);
+        }),
       );
   }
 

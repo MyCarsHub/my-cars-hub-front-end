@@ -99,15 +99,16 @@ describe('driver-rental-view', () => {
       expect(hero.payCharge?.id).toBe('late');
     });
 
-    it('duas atrasadas: diz quantas e de qual é a data', () => {
+    it('duas atrasadas: diz quantas, e que o valor e a data são da mais antiga', () => {
       const hero = buildHero(
         'ACTIVE',
-        [c({ id: 'a', dueDate: '2026-09-29' }), c({ id: 'b', dueDate: '2026-10-06' })],
+        [c({ id: 'a', dueDate: '2026-09-29', amount: 60000 }), c({ id: 'b', dueDate: '2026-10-06' })],
         TODAY,
         PERIOD,
       );
-      expect(hero.label).toBe('2 cobranças atrasadas');
-      expect(hero.sub).toContain('A mais antiga venceu em 29/09 (11 dias de atraso)');
+      expect(hero.label).toBe('A mais antiga de 2 atrasadas');
+      expect(hero.value.replace(/\s/g, ' ')).toBe('R$ 600,00');
+      expect(hero.sub).toContain('Venceu em 29/09 (11 dias de atraso)');
       expect(hero.payCharge?.id).toBe('a');
     });
 

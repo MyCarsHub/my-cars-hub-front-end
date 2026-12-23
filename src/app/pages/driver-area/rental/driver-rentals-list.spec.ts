@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiErrorService } from '../../../services/api-error.service';
@@ -8,6 +8,7 @@ import { DriverRentalChargesService } from '../../../services/driver-rental-char
 import { DriverCharge } from '../../../types/driver-charges.types';
 import { PagedResponse } from '../../../types/paged.types';
 import { RentalListItemDto } from '../../../types/rental.types';
+import { lookProviders } from '../../../services/ui-next.testing';
 import { RentalService } from '../../rentals/rental.service';
 import { DriverRentalsList } from './driver-rentals-list';
 import { DRIVER_RENTAL_TODAY } from './driver-rental-view';
@@ -72,6 +73,7 @@ describe('DriverRentalsList', () => {
   function build(
     list: () => Observable<PagedResponse<RentalListItemDto>>,
     charges?: (id: string) => Observable<DriverCharge[]>,
+    next = false,
   ): void {
     listCall = vi.fn(list);
     chargesCall = vi.fn(
@@ -84,6 +86,7 @@ describe('DriverRentalsList', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        ...lookProviders(next),
         ApiErrorService,
         { provide: DRIVER_RENTAL_TODAY, useValue: () => today },
         { provide: RentalService, useValue: { list: listCall } },
@@ -299,6 +302,117 @@ describe('DriverRentalsList', () => {
     it('rodapé com a página', () => {
       build(() => of(page(ROWS)));
       expect(flat(q('[data-pages]'))).toBe('3 aluguéis — página 1 de 1');
+    });
+  });
+
+  describe('visual novo', () => {
+    const all = (id: string) => of(CHARGES[id] ?? []);
+    const next = (rows: RentalListItemDto[], charges = all) => {
+      build(() => of(page(rows)), charges, true);
+      fixture.detectChanges();
+    };
+    const kpi = (key: string) => flat(q(`[data-kpi="${key}"]`));
+
+    it('abas com contagem, quatro números sem soma de dinheiro e as linhas de hoje', () => {
+      next(ROWS);
+      const text = flat(root());
+      for (const plate of ['RTA-9C55', 'SJH-2B17', 'QWE-4F21']) expect(text).toContain(plate);
+      expect(text).toContain('1 cobrança atrasada');
+      expect(text).toContain('Valores por semana');
+      const rates = qa('[data-rate]').map(flat);
+      expect(rates).toContain('R$ 650,00');
+      expect(rates.join()).not.toContain('semana');
+      expect(text).toContain('04/08/2026 a 03/02/2027');
+      expect(kpi('next')).toContain('650,00');
+      expect(kpi('next')).toContain('Em 13/10');
+      expect(flat(q('[data-kpi="next"] [data-kpi-date]'))).toBe('13out');
+      expect(kpi('paid')).toContain('1');
+      expect(kpi('rentals')).toContain('1 ativo');
+      expect(kpi('overdue')).toContain('1');
+    });
+
+    it('a lista aberta na virada do dia conta de novo os dias', () => {
+      vi.useFakeTimers();
+      next(ROWS);
+      expect(kpi('next')).toContain('em 3 dias');
+      today = '2026-10-11';
+      vi.advanceTimersByTime(60_000);
+      fixture.detectChanges();
+      expect(kpi('next')).toContain('em 2 dias');
+      fixture.destroy();
+      vi.useRealTimers();
+    });
+
+    it('o atraso é dito em palavras, sem cor fora do chip, e a placa tem 44px de toque', () => {
+      next(ROWS);
+      const list = q('app-driver-rental-records')!;
+      for (const el of qa('[data-alert]')) expect(el.className).not.toContain('rose');
+      expect(list.querySelector('[data-open]')!.className).toContain('before:h-11');
+    });
+
+    it('frequências diferentes: cada valor volta a dizer a sua', () => {
+      next([ROWS[0], { ...ROWS[1], billingFrequency: 'MONTHLY' }, ROWS[2]]);
+      expect(flat(root())).not.toContain('Valores por semana');
+      expect(flat(root())).toMatch(/R\$ 650,00( por |\/)(semana|mês)/);
+    });
+
+    it('concluído com tudo pago diz "Tudo quitado"; com algo por resolver, não', () => {
+      const done = ROWS.find((r) => r.status === 'COMPLETED')!;
+      const paid = { ...CHARGES['r1'][0], id: 'p', status: 'PAID' as const, paidAt: '2026-10-01T10:00:00' };
+      const open = (list: DriverCharge[]) => {
+        TestBed.resetTestingModule();
+        next(ROWS, (id) => of(id === done.id ? list : (CHARGES[id] ?? [])));
+        return flat(root());
+      };
+      expect(open([paid])).toContain('Tudo quitado');
+      expect(open([paid, { ...paid, id: 'f', status: 'FAILED' }])).not.toContain('Tudo quitado');
+      expect(open([paid, { ...paid, id: 'd', status: 'DISPUTED' }])).not.toContain('Tudo quitado');
+      expect(open([])).not.toContain('Tudo quitado');
+    });
+
+    it('diz quantos aluguéis há no pé da lista', () => {
+      next(ROWS);
+      expect(flat(q('[data-list-count]'))).toBe('3 aluguéis');
+    });
+
+    it('uma atrasada só: diz qual valor e quando venceu', () => {
+      next(ROWS);
+      expect(kpi('overdue')).toContain('R$ 650,00, venceu em 06/10');
+    });
+
+    it('os 3 pontos da linha levam ao aluguel e às vistorias', () => {
+      next(ROWS);
+      q('app-data-list app-actions-menu button')!.click();
+      fixture.detectChanges();
+      const items = Array.from(document.querySelectorAll<HTMLAnchorElement>('a[dataListMenuItem]'));
+      expect(items.map(flat)).toEqual(['Ver detalhes', 'Vistorias']);
+      expect(items[1].getAttribute('href')).toBe('/vistorias');
+    });
+
+    it('uma leitura de cobranças falhou: traço, nunca zero nem parte', () => {
+      next(ROWS, (id) => (id === 'r3' ? throwError(() => new HttpErrorResponse({ status: 500 })) : all(id)));
+      expect(kpi('paid')).toContain('—');
+      expect(kpi('overdue')).toContain('—');
+      expect(kpi('overdue')).not.toContain('Nada em atraso');
+    });
+
+    it('um aluguel só abre direto nele; vários ficam na lista', () => {
+      const go = vi.spyOn(Router.prototype, 'navigate').mockResolvedValue(true);
+      next([ROWS[0]]);
+      expect(go).toHaveBeenCalledWith(['/alugueis', 'r1'], { replaceUrl: true });
+      go.mockClear();
+      TestBed.resetTestingModule();
+      next(ROWS);
+      expect(go).not.toHaveBeenCalled();
+    });
+
+    it('erro e vazio com as mensagens de hoje', () => {
+      build(() => throwError(() => new HttpErrorResponse({ status: 500 })), all, true);
+      expect(flat(root())).toContain('Não foi possível carregar seus aluguéis.');
+      expect(q('[data-kpi]')).toBeNull();
+      TestBed.resetTestingModule();
+      next([]);
+      expect(flat(root())).toContain('Quando a locadora criar o seu, ele aparece aqui.');
     });
   });
 });

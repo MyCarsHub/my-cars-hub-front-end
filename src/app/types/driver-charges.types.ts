@@ -39,6 +39,11 @@ export interface DriverChargePix {
   qrCodeBase64: string | null;
   /** When the code stops being accepted (ISO with offset, e.g. `-03:00`). `null` = no limit. */
   expiresAt: string | null;
+  /**
+   * How long the code still had when the SERVER answered (`expiresAt` minus the response's `Date` and `Age`), in
+   * ms. The phone's clock is not in it. Absent = no limit, or the answer did not say what time it was.
+   */
+  lifetimeMs?: number;
 }
 
 /** What the screen draws, already sorted and split by what the driver has to do about it. */

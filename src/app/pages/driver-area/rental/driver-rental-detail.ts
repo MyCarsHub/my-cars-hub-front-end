@@ -14,21 +14,46 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { EMPTY, Subject, catchError, map, of, switchMap, tap } from 'rxjs';
+import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
+import { Icon } from '../../../components/core/icon/icon';
+import { KvList } from '../../../components/core/kv-list/kv-list';
+import { ListChevron, ListGroup, ListRow } from '../../../components/core/list-group/list-group';
+import { LoadFailed } from '../../../components/core/load-failed/load-failed';
+import { StatusChip } from '../../../components/core/status-chip/status-chip';
+import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
+import { CarImage } from '../../../components/vehicles/car-image/car-image';
+import { carLook } from '../../../components/vehicles/car-image/car-look';
+import { UiNext } from '../../../services/ui-next.service';
+import { DriverChargeGroups } from './driver-charge-groups';
+import { DriverPayNow } from './driver-pay-now';
+import {
+  allChargesLabel,
+  chargeCountText,
+  chargeGroups,
+  hasHiddenCharges,
+  heroLabel,
+  nextTerms,
+  paidPeriods,
+  withCommas,
+} from './driver-rental-next.model';
 import { DockBack } from '../../../components/core/dock/dock.store';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { DocumentPreviewService } from '../../../components/document-preview/document-preview.service';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { ImpersonationService } from '../../../services/impersonation.service';
+import { NotificationService } from '../../../services/notification.service';
 import { DriverRentalChargesService } from '../../../services/driver-rental-charges.service';
 import { DriverCharge } from '../../../types/driver-charges.types';
 import {
+  ChargeStatus,
   RentalDocumentDto,
   RentalDocumentKind,
   RentalListItemDto,
   RentalResponseDto,
 } from '../../../types/rental.types';
 import { paidDayOf } from '../../../utils/driver-charges';
+import { liveDay } from '../../../utils/live-day';
 import { rentalStatusMeta } from '../../../utils/status-maps';
 import { RentalService } from '../../rentals/rental.service';
 import { DriverPaySheet } from './driver-pay-sheet';
@@ -42,6 +67,7 @@ import {
   chargeTitle,
   collapsedRows,
   fullDate,
+  isPayable,
   plural,
   reservedBanner,
 } from './driver-rental-view';
@@ -51,6 +77,15 @@ const LOAD_ERROR = 'Não foi possível carregar o aluguel.';
 const NOT_FOUND = 'Não encontramos este aluguel.';
 const CHARGES_ERROR = 'Não foi possível carregar as cobranças.';
 const DOCS_ERROR = 'Não foi possível carregar os documentos.';
+
+/** Why the pay popup closed by itself. */
+const PAID_ALREADY = 'Esta cobrança já foi paga.';
+const PAY_CLOSED: Readonly<Partial<Record<ChargeStatus, string>>> = {
+  RENEGOTIATED: 'Esta cobrança foi renegociada.',
+  CANCELED: 'Esta cobrança foi cancelada.',
+  REFUNDED: 'Esta cobrança foi devolvida.',
+};
+const PAY_CLOSED_OTHER = 'Esta cobrança não pode mais ser paga por aqui.';
 
 /** Sizes the identity lookup when the list is not in memory (a driver has a handful). */
 const IDENTITY_PAGE_SIZE = 100;
@@ -95,7 +130,25 @@ interface DocRow {
 @Component({
   selector: 'app-driver-rental-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DockBack, AlertBanner, DefaultPageLayout, DriverPaySheet, RouterLink],
+  imports: [
+    ActionsMenu,
+    AlertBanner,
+    CarImage,
+    DataListMenuItem,
+    DefaultPageLayout,
+    DockBack,
+    DriverChargeGroups,
+    DriverPayNow,
+    DriverPaySheet,
+    Icon,
+    KvList,
+    ListChevron,
+    ListGroup,
+    ListRow,
+    LoadFailed,
+    RouterLink,
+    StatusChip,
+  ],
   templateUrl: './driver-rental-detail.html',
 })
 export class DriverRentalDetail {
@@ -105,9 +158,9 @@ export class DriverRentalDetail {
   private readonly rentals = inject(RentalService);
   private readonly chargesApi = inject(DriverRentalChargesService);
   private readonly apiErrors = inject(ApiErrorService);
+  private readonly notifications = inject(NotificationService);
   private readonly preview = inject(DocumentPreviewService);
   private readonly document = inject(DOCUMENT);
-  private readonly todayFn = inject(DRIVER_RENTAL_TODAY);
   private readonly destroyRef = inject(DestroyRef);
   private readonly impersonation = inject(ImpersonationService);
 
@@ -118,7 +171,8 @@ export class DriverRentalDetail {
    */
   protected readonly readOnlySession = computed(() => this.impersonation.readOnly?.() === true);
 
-  protected readonly today = signal(this.todayFn());
+  private readonly day = liveDay(inject(DRIVER_RENTAL_TODAY));
+  protected readonly today = this.day.today;
 
   protected readonly rental = signal<RentalResponseDto | null>(null);
   protected readonly loading = signal(true);
@@ -186,7 +240,11 @@ export class DriverRentalDetail {
   );
 
   protected readonly moreLabel = computed(() =>
-    this.showAll() ? 'Mostrar menos' : `Ver todas as ${this.chargeList().rows.length} cobranças`,
+    this.showAll()
+      ? 'Mostrar menos'
+      : this.next()
+        ? allChargesLabel(this.chargeList(), this.rental()?.billingFrequency ?? null)
+        : `Ver todas as ${this.chargeList().rows.length} cobranças`,
   );
 
   protected readonly terms = computed(() => {
@@ -220,6 +278,39 @@ export class DriverRentalDetail {
     const c = this.payingCharge();
     return c ? chargeTitle(c, this.rental()?.billingFrequency ?? null) : '';
   });
+
+  // ---- new look: the same data, said with commas and in groups
+  protected readonly next = inject(UiNext).on;
+  protected readonly vehicleText = computed(() => {
+    const row = this.identity();
+    if (!row) return '';
+    const car = formatVehicleLabel(row.vehicleBrand, row.vehicleModel);
+    return [formatPlate(row.vehiclePlate, { empty: '' }), car].filter(Boolean).join(', ');
+  });
+  protected readonly look = computed(() => {
+    const row = this.identity();
+    return row ? carLook({ model: row.vehicleModel ?? null, color: null, type: null }) : null;
+  });
+  protected readonly heroTitle = computed(() => {
+    const h = this.hero();
+    const r = this.rental();
+    if (!h || !r) return '';
+    return heroLabel(h, r.status, h.charge ? chargeTitle(h.charge, r.billingFrequency) : '');
+  });
+  protected readonly progress = computed(() => {
+    const r = this.rental();
+    return r ? paidPeriods(this.charges(), r.billingFrequency) : null;
+  });
+  protected readonly groups = computed(() =>
+    chargeGroups(this.chargeList(), this.rental()?.billingFrequency ?? null, this.showAll()),
+  );
+  protected readonly canExpand = computed(() => this.showAll() || hasHiddenCharges(this.chargeList()));
+  protected readonly countText = computed(() => chargeCountText(this.chargeList()));
+  protected readonly termsText = computed(() => nextTerms(this.terms()));
+  protected readonly payingText = computed(() => withCommas(this.payingTitle()));
+  protected readonly contractRow = computed(
+    () => this.docRows().find((row) => row.doc.kind === 'CONTRACT') ?? null,
+  );
 
   private readonly rental$ = new Subject<string>();
   private readonly charges$ = new Subject<{ id: string; quiet: boolean }>();
@@ -255,7 +346,7 @@ export class DriverRentalDetail {
     this.charges$
       .pipe(
         tap(({ quiet }) => {
-          this.today.set(this.todayFn());
+          this.day.refresh();
           if (quiet) return;
           this.chargesError.set(null);
         }),
@@ -274,6 +365,7 @@ export class DriverRentalDetail {
         this.charges.set(list);
         this.chargesLoaded.set(true);
         this.chargesError.set(null);
+        this.closePaidPopup();
       });
 
     this.docs$
@@ -353,6 +445,16 @@ export class DriverRentalDetail {
 
   protected closePay(): void {
     this.payingId.set(null);
+  }
+
+  /** Paid (or closed) with the popup open: there is no Pix left to show, and he is told why. */
+  private closePaidPopup(): void {
+    if (this.payingId() === null) return;
+    const charge = this.payingCharge();
+    if (charge && isPayable(charge, this.today())) return;
+    this.closePay();
+    if (charge?.status === 'PAID') this.notifications.success(PAID_ALREADY);
+    else this.notifications.warning((charge && PAY_CLOSED[charge.status]) ?? PAY_CLOSED_OTHER);
   }
 
   protected openDoc(row: DocRow): void {
