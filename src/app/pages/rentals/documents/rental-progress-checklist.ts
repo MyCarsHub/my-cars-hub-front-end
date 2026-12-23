@@ -9,37 +9,20 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { PageCard } from '../../../components/core/page-card/page-card';
-import { RentalContractSource, RentalStatus } from '../../../types/rental.types';
+import { VehicleThumbSource } from '../../../components/vehicles/vehicle-thumb/vehicle-thumb';
+import { UiNext } from '../../../services/ui-next.service';
+import { RentalContractSource, RentalResponseDto, RentalStatus } from '../../../types/rental.types';
+import { businessDayOf } from '../charges-flex/charges-flex';
 import { RentalService } from '../rental.service';
 import { RentalContractCard } from './rental-contract-card';
 import { RentalInspectionCard } from './rental-inspection-card';
 import { RentalInventoryCheck } from './inventory/rental-inventory-check';
 import { RentalPhotoRouteService, routeProgress } from './rental-photo-route';
-
-type StepKey = 'RESERVED' | 'CONTRACT' | 'CHECKIN' | 'ACTIVATE' | 'CHECKOUT';
-type StepState = 'pending' | 'progress' | 'done' | 'blocked';
-type BadgeTone = 'neutral' | 'amber' | 'emerald' | 'red';
-type StepPanel = 'contract' | 'checkin' | 'checkout' | null;
-
-interface StepBadge {
-  label: string;
-  tone: BadgeTone;
-}
-
-interface Step {
-  key: StepKey;
-  title: string;
-  description: string;
-  state: StepState;
-  visible: boolean;
-  panel: StepPanel;
-  badge: StepBadge | null;
-  showActionButton: boolean;
-  actionLabel: string;
-  actionKind: 'activate';
-}
+import { ProgressFacts, Step, StepBadge, StepKey, StepState, openByDefault } from './rental-progress';
+import { RentalProgressNext } from './rental-progress-next';
 
 const STEP_TO_QUERY: Record<StepKey, string> = {
   RESERVED: 'reserved',
@@ -61,9 +44,42 @@ const STEP_TO_QUERY: Record<StepKey, string> = {
 @Component({
   selector: 'app-rental-progress-checklist',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageCard, RentalContractCard, RentalInspectionCard, RentalInventoryCheck],
+  imports: [
+    NgTemplateOutlet,
+    PageCard,
+    RentalContractCard,
+    RentalInspectionCard,
+    RentalInventoryCheck,
+    RentalProgressNext,
+  ],
   host: { class: 'block' },
   template: `
+    <!-- The panel of a step, one for both looks. The new one asks for a half at a time (view). -->
+    <ng-template #panelTpl let-step let-view="view">
+      @switch (step.panel) {
+        @case ('contract') {
+          <app-rental-contract-card
+            [rentalId]="rentalId()"
+            [contractSource]="contractSource()"
+          />
+        }
+        @case ('checkin') {
+          @if (view !== 'items') { <app-rental-inspection-card [rentalId]="rentalId()" [vehicleId]="vehicleId()" kind="CHECKIN" /> }
+          @if (view !== 'photos' && vehicleId(); as vid) { <app-rental-inventory-check [rentalId]="rentalId()" [vehicleId]="vid" [status]="status()" kind="CHECKIN" /> }
+        }
+        @case ('checkout') {
+          @if (view !== 'items') { <app-rental-inspection-card [rentalId]="rentalId()" [vehicleId]="vehicleId()" kind="CHECKOUT" /> }
+          @if (view !== 'photos' && vehicleId(); as vid) { <app-rental-inventory-check [rentalId]="rentalId()" [vehicleId]="vid" [status]="status()" kind="CHECKOUT" /> }
+        }
+      }
+    </ng-template>
+    @if (next()) {
+      <app-rental-progress-next
+        [loading]="loading()" [steps]="steps()" [facts]="facts()" [open]="openSteps()" [asked]="asked()"
+        [vehicle]="vehicle()" [checkin]="photoCounts().checkin" [checkout]="photoCounts().checkout"
+        [panel]="panelTpl" (toggled)="toggleNext($event)"
+      />
+    } @else {
     <app-page-card title="Progresso do aluguel">
       <ol class="p-4 sm:p-6 space-y-3">
         @for (step of steps(); track step.key) {
@@ -186,22 +202,7 @@ const STEP_TO_QUERY: Record<StepKey, string> = {
                   role="region"
                   class="bg-surface p-3 sm:p-4"
                 >
-                  @switch (step.panel) {
-                    @case ('contract') {
-                      <app-rental-contract-card
-                        [rentalId]="rentalId()"
-                        [contractSource]="contractSource()"
-                      />
-                    }
-                    @case ('checkin') {
-                      <app-rental-inspection-card [rentalId]="rentalId()" [vehicleId]="vehicleId()" kind="CHECKIN" />
-                      @if (vehicleId(); as vid) { <app-rental-inventory-check [rentalId]="rentalId()" [vehicleId]="vid" [status]="status()" kind="CHECKIN" /> }
-                    }
-                    @case ('checkout') {
-                      <app-rental-inspection-card [rentalId]="rentalId()" [vehicleId]="vehicleId()" kind="CHECKOUT" />
-                      @if (vehicleId(); as vid) { <app-rental-inventory-check [rentalId]="rentalId()" [vehicleId]="vid" [status]="status()" kind="CHECKOUT" /> }
-                    }
-                  }
+                  <ng-container [ngTemplateOutlet]="panelTpl" [ngTemplateOutletContext]="{ $implicit: step, view: null }" />
                 </div>
               }
             </li>
@@ -209,6 +210,7 @@ const STEP_TO_QUERY: Record<StepKey, string> = {
         }
       </ol>
     </app-page-card>
+    }
   `,
 })
 export class RentalProgressChecklist implements OnInit {
@@ -221,6 +223,7 @@ export class RentalProgressChecklist implements OnInit {
   private readonly photoRoutes = inject(RentalPhotoRouteService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
 
   readonly rentalId = input.required<string>();
   /** O veículo do aluguel: o card de vistoria pede por ele o roteiro de fotos (carro ou moto). */
@@ -238,13 +241,57 @@ export class RentalProgressChecklist implements OnInit {
    */
   readonly wasActivated = input(false);
 
+  /** What the new look tells besides the steps: who has the car, since when, and its picture. */
+  readonly rental = input<RentalResponseDto | null>(null);
+  readonly driverName = input('');
+  readonly vehicle = input<VehicleThumbSource>({});
+  readonly today = input('');
+
   readonly activateRequested = output<void>();
+
+  protected readonly next = inject(UiNext).on;
 
   /** Accordion: apenas uma linha expandida por vez. */
   protected readonly expandedStep = signal<StepKey | null>(null);
+  /** The step the address asked for (`?step=`). */
+  protected readonly asked = signal<StepKey | null>(null);
+  /** New look: what the person opened and closed; before that, the steps still in hand are open. */
+  private readonly chosen = signal<ReadonlySet<StepKey> | null>(null);
+  protected readonly openSteps = computed<ReadonlySet<StepKey>>(() => {
+    const asked = this.asked();
+    return this.chosen() ?? (asked ? new Set([asked]) : openByDefault(this.steps(), this.status()));
+  });
 
   /** Snapshot compartilhado (docs + fotos + assinatura) mantido pelo service. */
   private readonly snapshot = computed(() => this.rentalService.rentalState(this.rentalId())());
+  protected readonly loading = computed(() => this.snapshot() === null);
+
+  protected readonly photoCounts = computed(() => {
+    const snap = this.snapshot();
+    const route = this.photoRoutes.route(this.vehicleId())();
+    return {
+      checkin: routeProgress(route, snap?.checkinPhotos ?? []),
+      checkout: routeProgress(route, snap?.checkoutPhotos ?? []),
+    };
+  });
+
+  protected readonly facts = computed<ProgressFacts>(() => {
+    const snap = this.snapshot();
+    const rental = this.rental();
+    return {
+      status: this.status(),
+      driverName: this.driverName(),
+      createdAt: rental?.createdDate ?? null,
+      pickup: rental?.pickupDate ?? rental?.startDate ?? null,
+      since: businessDayOf(rental?.activatedAt) ?? rental?.startDate ?? null,
+      today: this.today(),
+      automaticCharge: this.automaticCharge() === true,
+      operator: this.canActivateAction(),
+      contract: snap?.documents.find((d) => d.kind === 'CONTRACT') ?? null,
+      signature: snap?.contractSignature ?? null,
+      photos: this.photoCounts().checkin,
+    };
+  });
 
   constructor() {
     // Garante que o snapshot seja carregado sempre que o rentalId mudar.
@@ -260,8 +307,6 @@ export class RentalProgressChecklist implements OnInit {
   protected readonly steps = computed<Step[]>(() => {
     const snap = this.snapshot();
     const docs = snap?.documents ?? [];
-    const checkinPhotos = snap?.checkinPhotos ?? [];
-    const checkoutPhotos = snap?.checkoutPhotos ?? [];
     const status = this.status();
     const contractDoc = docs.find((d) => d.kind === 'CONTRACT');
     const signature = snap?.contractSignature ?? null;
@@ -274,11 +319,9 @@ export class RentalProgressChecklist implements OnInit {
     const checkinPdfDone = docs.some((d) => d.kind === 'CHECKIN');
     // CARRO: todas as fotos sobre o roteiro do lado (routeProgress). MOTO: só as obrigatórias sobre as do
     // roteiro — uma opcional (banco, baú) nunca conta nem falta.
-    const photoRoute = this.photoRoutes.route(this.vehicleId())();
-    const checkin = routeProgress(photoRoute, checkinPhotos);
+    const { checkin, checkout } = this.photoCounts();
     const checkinPhotoCount = checkin.done;
     const checkoutPdfDone = docs.some((d) => d.kind === 'CHECKOUT');
-    const checkout = routeProgress(photoRoute, checkoutPhotos);
     const checkoutPhotoCount = checkout.done;
     const startedThenCanceled = status === 'CANCELED' && this.wasActivated();
     const isActive = status === 'ACTIVE' || status === 'COMPLETED' || startedThenCanceled;
@@ -462,6 +505,15 @@ export class RentalProgressChecklist implements OnInit {
     this.writeDeepLink(next);
   }
 
+  /** New look: each step opens and closes on its own; the address keeps the last one opened. */
+  protected toggleNext(step: Step): void {
+    const open = new Set(this.openSteps());
+    const closing = open.delete(step.key);
+    if (!closing) open.add(step.key);
+    this.chosen.set(open);
+    this.writeDeepLink(closing ? null : step.key);
+  }
+
   protected handleAction(step: Step): void {
     if (step.actionKind === 'activate') {
       this.activateRequested.emit();
@@ -474,6 +526,19 @@ export class RentalProgressChecklist implements OnInit {
     const target = (Object.keys(STEP_TO_QUERY) as StepKey[]).find((k) => STEP_TO_QUERY[k] === raw);
     if (!target) return;
     this.expandedStep.set(target);
+    this.asked.set(target);
+  }
+
+  /** From the page menu ("Ver contrato", "Fazer a vistoria"): opens the step and goes to it. */
+  openStep(key: StepKey): void {
+    this.asked.set(key);
+    this.chosen.set(new Set([...this.openSteps(), key]));
+    this.writeDeepLink(key);
+    setTimeout(() => {
+      const head = this.document.getElementById(`header-${key}`);
+      head?.focus({ preventScroll: true });
+      head?.scrollIntoView({ block: 'center' });
+    });
   }
 
   private writeDeepLink(key: StepKey | null): void {

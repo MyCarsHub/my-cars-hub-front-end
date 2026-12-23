@@ -1,0 +1,134 @@
+@if (next()) {
+  <app-page-card title="Identificação" [fill]="true">
+    <app-status-chip cardActions size="sm" [colorClass]="statusInfo().chip">{{ statusInfo().label }}</app-status-chip>
+    <div class="p-4 sm:p-6">
+      <a appListRow class="press rounded-inner px-0!" [routerLink]="isDriver() ? null : ['/veiculos', rental().vehicleId]">
+        <app-vehicle-thumb class="h-14! w-18! flex-none rounded-inner!" [vehicle]="vehicle()" />
+        <span class="t"><b class="tabular-nums">{{ plate() }}</b><small>{{ vehicleLabel() }}</small></span>
+        @if (!isDriver()) {
+          <app-icon name="chevron-right" [size]="20" class="flex-none text-fg-subtle" />
+        }
+      </a>
+      <a appListRow class="press rounded-inner px-0!" [routerLink]="isDriver() ? null : ['/motoristas', rental().driverId]">
+        <span class="flex w-18 flex-none justify-center">
+          <app-initials class="size-13.5! text-xl!" [name]="driverName() | personName" />
+        </span>
+        <span class="t"><b>{{ driverName() | personName }}</b><small>Motorista</small></span>
+        @if (!isDriver()) {
+          <app-icon name="chevron-right" [size]="20" class="flex-none text-fg-subtle" />
+        }
+      </a>
+      @if (rental().automaticCharge && !isDriver()) {
+        <p class="mt-3 flex items-center gap-2 text-sm text-fg-body">
+          <app-icon name="bolt" [size]="20" class="flex-none text-fg-muted" />
+          Cobrança automática via Asaas
+        </p>
+      }
+      @if (isTerminal()) {
+        <dl appKvList flush dense data-testid="rental-end-facts">
+          <div>
+            <dt>{{ rental().status === 'CANCELED' ? 'Cancelado em' : 'Concluído em' }}</dt>
+            <dd>{{ endDateLabel() }}</dd>
+          </div>
+          @if (rental().endedEarly) {
+            <div>
+              <dt>Prazo</dt>
+              <dd>Encerrado antes do prazo</dd>
+            </div>
+          }
+          @if (rental().caucaoAmount > 0) {
+            <div>
+              <dt>Caução</dt>
+              <dd [attr.data-testid]="refundPending() ? 'caucao-refund-pending-summary' : null">{{ depositEnd() }}</dd>
+            </div>
+          }
+          @if (rental().endReason; as reason) {
+            <div>
+              <dt>Motivo</dt>
+              <dd>{{ reason }}</dd>
+            </div>
+          }
+        </dl>
+      }
+    </div>
+  </app-page-card>
+} @else {
+  <app-page-card title="Identificação">
+    <div class="p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="min-w-0">
+        <p class="text-xs uppercase tracking-wide text-fg-faint font-semibold">Veículo</p>
+        <p class="text-lg font-semibold text-fg tabular-nums tracking-wider">
+          {{ plate() }}
+        </p>
+        <p class="text-sm text-fg-subtle truncate">{{ vehicleLabel() }}</p>
+        <p class="mt-2 text-xs uppercase tracking-wide text-fg-faint font-semibold">Motorista</p>
+        <p class="text-sm text-fg-body">{{ driverName() | personName }}</p>
+      </div>
+      <div class="shrink-0 flex flex-wrap items-center gap-2 sm:flex-col sm:items-end">
+        <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold"
+          [class]="statusInfo().chip">
+          {{ statusInfo().label }}
+        </span>
+        <!-- Integração Asaas: cobrança gerada/baixada automaticamente. -->
+        @if (rental().automaticCharge && !isDriver()) {
+          <span
+            title="Cobrança automática via Asaas"
+            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs
+                   font-semibold bg-surface-sunken text-fg-soft">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"
+              viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+            </svg>
+            Cobrança automática via Asaas
+          </span>
+        }
+      </div>
+    </div>
+
+    @if (isTerminal()) {
+      <div class="border-t border-edge-soft px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-4 gap-y-2 text-xs">
+        <div class="flex items-baseline gap-1.5">
+          <span class="uppercase tracking-wide text-fg-faint font-semibold">
+            {{ rental().status === 'CANCELED' ? 'Cancelado em' : 'Concluído em' }}
+          </span>
+          <span class="tabular-nums text-fg-soft">{{ endDateLabel() }}</span>
+        </div>
+
+        @if (rental().endedEarly) {
+          <!-- gate-ok: fe-loose-font-size moved from rental-detail.html, today's look must not move a pixel -->
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200 text-[11px] font-semibold">
+            Encerrado antes do prazo
+          </span>
+        }
+
+        @if (rental().caucaoAmount > 0) {
+          <div class="flex items-baseline gap-1.5">
+            <span class="uppercase tracking-wide text-fg-faint font-semibold">Caução</span>
+            @if (rental().caucaoRefundMethod === 'NONE') {
+              <span class="text-fg-soft">Retida pelo locador</span>
+            } @else if (refundPending()) {
+              <span class="text-amber-800 dark:text-amber-200" data-testid="caucao-refund-pending-summary">
+                Estorno não confirmado pelo Asaas
+              </span>
+            } @else if ((rental().caucaoRefundedAmount ?? 0) > 0) {
+              <span class="tabular-nums text-fg-soft">
+                {{ formatCurrency(rental().caucaoRefundedAmount) }}
+                <span class="text-fg-faint">· {{ refundMethodLabel() }}</span>
+              </span>
+            } @else {
+              <span class="text-fg-subtle">—</span>
+            }
+          </div>
+        }
+
+        @if (rental().endReason) {
+          <div class="basis-full sm:basis-auto sm:flex-1 min-w-0">
+            <span class="uppercase tracking-wide text-fg-faint font-semibold">Motivo</span>
+            <span class="ml-1.5 text-fg-soft">{{ rental().endReason }}</span>
+          </div>
+        }
+      </div>
+    }
+  </app-page-card>
+}
