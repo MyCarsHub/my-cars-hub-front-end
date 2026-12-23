@@ -1,24 +1,40 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, InjectionToken, inject } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { environment } from '../../../environments/environment';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { NotesPanel } from './notes-panel';
 import { noteFixture } from './notes.testing';
 
 const BASE = `${environment.apiUrl}/notes`;
 
+const GROUPED = new InjectionToken<boolean>('GROUPED');
+
 @Component({
   imports: [NotesPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<app-notes-panel linkType="VEHICLE" linkId="v-1" linkLabel="ABC1D23" />`,
+  template: `<app-notes-panel
+    [grouped]="grouped"
+    linkType="VEHICLE"
+    linkId="v-1"
+    linkLabel="ABC1D23"
+  />`,
 })
-class Host {}
+class Host {
+  readonly grouped = inject(GROUPED, { optional: true }) ?? false;
+}
 
-describe('NotesPanel — notas da ficha, já vinculadas', () => {
+const LOOKS = [
+  { look: 'visual de hoje', on: false, grouped: false },
+  { look: 'visual novo, cartão com título dentro', on: true, grouped: false },
+  { look: 'visual novo, título sobre o cartão', on: true, grouped: true },
+];
+
+describe.each(LOOKS)('NotesPanel — notas da ficha, já vinculadas ($look)', ({ on, grouped }) => {
   let fixture: ComponentFixture<Host>;
   let http: HttpTestingController;
   let el: HTMLElement;
@@ -33,7 +49,13 @@ describe('NotesPanel — notas da ficha, já vinculadas', () => {
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
       imports: [Host],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        { provide: GROUPED, useValue: grouped },
+        ...(on ? [provideUiNextOn()] : []),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+      ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(Host);
@@ -43,8 +65,20 @@ describe('NotesPanel — notas da ficha, já vinculadas', () => {
       .expectOne((r) => r.url === `${BASE}/entity/VEHICLE/v-1`)
       .flush({
         content: [
-          noteFixture({ id: 'n1', kind: 'TASK', title: 'Alinhar', linkType: 'VEHICLE', linkId: 'v-1' }),
-          noteFixture({ id: 'n2', kind: 'NOTE', title: 'Pneu novo em março', linkType: 'VEHICLE', linkId: 'v-1' }),
+          noteFixture({
+            id: 'n1',
+            kind: 'TASK',
+            title: 'Alinhar',
+            linkType: 'VEHICLE',
+            linkId: 'v-1',
+          }),
+          noteFixture({
+            id: 'n2',
+            kind: 'NOTE',
+            title: 'Pneu novo em março',
+            linkType: 'VEHICLE',
+            linkId: 'v-1',
+          }),
         ],
         page: 0,
         size: 5,
@@ -86,7 +120,15 @@ describe('NotesPanel — notas da ficha, já vinculadas', () => {
     await conclude('Alinhado na oficina');
     const req = http.expectOne(`${BASE}/n1/resolve`);
     expect(req.request.body).toEqual({ conclusion: 'Alinhado na oficina' });
-    req.flush(noteFixture({ id: 'n1', status: 'DONE', resolution: 'Alinhado na oficina', linkType: 'VEHICLE', linkId: 'v-1' }));
+    req.flush(
+      noteFixture({
+        id: 'n1',
+        status: 'DONE',
+        resolution: 'Alinhado na oficina',
+        linkType: 'VEHICLE',
+        linkId: 'v-1',
+      }),
+    );
     await settle();
     expect(el.querySelector('[data-note-check]')?.getAttribute('aria-checked')).toBe('true');
   });
@@ -95,7 +137,9 @@ describe('NotesPanel — notas da ficha, já vinculadas', () => {
     (el.querySelector('[data-note-check]') as HTMLButtonElement).click();
     await settle();
     await conclude('ok');
-    http.expectOne(`${BASE}/n1/resolve`).flush(noteFixture({ id: 'n1', status: 'DONE', resolution: 'ok' }));
+    http
+      .expectOne(`${BASE}/n1/resolve`)
+      .flush(noteFixture({ id: 'n1', status: 'DONE', resolution: 'ok' }));
     await settle();
     (el.querySelector('[data-note-check]') as HTMLButtonElement).click();
     const req = http.expectOne(`${BASE}/n1/status`);
@@ -111,13 +155,16 @@ describe('NotesPanel — notas da ficha, já vinculadas', () => {
       await settle();
       http.expectOne(`${BASE}/n1/history`).flush([]);
       // Nota sem `linkLabel`: a folha busca a lista de veículos (o vínculo não aparece aqui).
-      for (const r of http.match((q) => q.url.endsWith('/vehicles'))) r.flush({ content: [], page: 0, size: 100, total: 0 });
+      for (const r of http.match((q) => q.url.endsWith('/vehicles')))
+        r.flush({ content: [], page: 0, size: 100, total: 0 });
       await settle();
     }
 
     it('o círculo do detalhe troca a folha pela "Concluir"', async () => {
       await openDetail();
-      (document.querySelector('[data-note-toggle-row] [data-note-check]') as HTMLButtonElement).click();
+      (
+        document.querySelector('[data-note-toggle-row] [data-note-check]') as HTMLButtonElement
+      ).click();
       await settle();
       expect(document.querySelector('[data-note-detail]')).toBeNull();
       expect(document.querySelector('[data-note-resolve]')).not.toBeNull();
@@ -131,7 +178,9 @@ describe('NotesPanel — notas da ficha, já vinculadas', () => {
       expect(button.textContent).not.toContain('Excluir');
       button.click();
       await settle();
-      expect(document.querySelector('[data-note-confirm]')?.textContent).toContain('Arquivar esta nota?');
+      expect(document.querySelector('[data-note-confirm]')?.textContent).toContain(
+        'Arquivar esta nota?',
+      );
       (document.querySelector('[data-note-confirm-delete]') as HTMLButtonElement).click();
       const req = http.expectOne(`${BASE}/n1`);
       expect(req.request.method).toBe('DELETE');
@@ -151,7 +200,9 @@ describe('NotesPanel — notas da ficha, já vinculadas', () => {
     title.value = 'Levar para revisão';
     title.dispatchEvent(new Event('input'));
     await settle();
-    (document.querySelector('[data-note-form]') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    (document.querySelector('[data-note-form]') as HTMLFormElement).dispatchEvent(
+      new Event('submit'),
+    );
     await settle();
 
     const post = http.expectOne(BASE);
@@ -162,29 +213,40 @@ describe('NotesPanel — notas da ficha, já vinculadas', () => {
       linkType: 'VEHICLE',
       linkId: 'v-1',
     });
-    post.flush(noteFixture({ id: 'n9', title: 'Levar para revisão', linkType: 'VEHICLE', linkId: 'v-1' }));
+    post.flush(
+      noteFixture({ id: 'n9', title: 'Levar para revisão', linkType: 'VEHICLE', linkId: 'v-1' }),
+    );
     await settle();
     expect(el.querySelector('[data-note-row]')?.textContent).toContain('Levar para revisão');
   });
 });
 
-describe('NotesPanel — ficha sem notas', () => {
+describe.each(LOOKS)('NotesPanel — ficha sem notas ($look)', ({ on, grouped }) => {
   it('o vazio diz "Nenhuma anotação"', async () => {
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
       imports: [Host],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        { provide: GROUPED, useValue: grouped },
+        ...(on ? [provideUiNextOn()] : []),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+      ],
     }).compileComponents();
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(Host);
     fixture.detectChanges();
     await fixture.whenStable();
-    http.expectOne((r) => r.url === `${BASE}/entity/VEHICLE/v-1`).flush({ content: [], page: 0, size: 5, total: 0 });
+    http
+      .expectOne((r) => r.url === `${BASE}/entity/VEHICLE/v-1`)
+      .flush({ content: [], page: 0, size: 5, total: 0 });
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    const empty = (fixture.nativeElement as HTMLElement).querySelector('[data-notes-empty]')?.textContent ?? '';
-    expect(empty).toContain('Nenhuma anotação.');
+    const empty =
+      (fixture.nativeElement as HTMLElement).querySelector('[data-notes-empty]')?.textContent ?? '';
+    expect(empty).toContain(grouped ? 'Anote o que precisa lembrar' : 'Nenhuma anotação.');
     expect(empty).not.toContain('Nenhuma nota');
     http.verify();
   });

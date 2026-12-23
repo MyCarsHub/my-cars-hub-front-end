@@ -1,17 +1,31 @@
-<!-- Com o carro aberto, o título sai do layout: no celular ele mora no herói (VdCel), no
-     computador no cabeçalho, ao lado do menu (VdDesk). -->
-<app-default-page-layout [title]="pageTitle()">
-  <div pageBack class="flex items-center justify-between gap-3 next:lg:mb-4">
-    <app-back-link placement="none" data-back [link]="list.link" label="Veículos" />
-    <!-- Celular (VdCel): o menu de 3 pontos divide a linha com a volta. -->
-    @if (vehicle()) {
-      <div class="flex lg:hidden" data-page-actions="mobile">
-        <ng-container [ngTemplateOutlet]="actionsMenu" [ngTemplateOutletContext]="{ $implicit: 'sheet' }" />
-      </div>
-    }
-  </div>
+<!-- Hoje, com o carro aberto, o título sai do layout: no celular ele mora no herói (VdCel), no
+     computador no cabeçalho, ao lado do menu (VdDesk). No visual novo ele é o título da página. -->
+<app-default-page-layout [title]="pageTitle()" [description]="next() ? vehicleLine() : ''">
+  @if (next()) {
+    <app-back-link pageBack placement="none" class="next:lg:mb-4" data-back [link]="list.link" label="Veículos" />
+  } @else {
+    <div pageBack class="flex items-center justify-between gap-3">
+      <app-back-link placement="none" data-back [link]="list.link" label="Veículos" />
+      <!-- Celular (VdCel): o menu de 3 pontos divide a linha com a volta. -->
+      @if (vehicle()) {
+        <div class="flex lg:hidden" data-page-actions="mobile">
+          <ng-container [ngTemplateOutlet]="actionsMenu" [ngTemplateOutletContext]="{ $implicit: 'sheet' }" />
+        </div>
+      }
+    </div>
+  }
 
-  @if (vehicle(); as v) {
+  @if (next() && status(); as s) {
+    <span pageBadge class="flex flex-wrap items-center gap-2">
+      @if (sold()) {
+        <app-status-chip size="sm" colorClass="bg-neutral-800 dark:bg-neutral-700 text-white">Vendido</app-status-chip>
+      } @else {
+        <app-status-chip data-vehicle-status size="sm" [colorClass]="s.chip">{{ s.label }}</app-status-chip>
+      }
+    </span>
+  }
+
+  @if (!next() && vehicle(); as v) {
     <app-vehicle-title
       pageSubtitle
       place="header"
@@ -22,26 +36,36 @@
     />
   }
 
-  <div
-    pageActions
-    data-page-actions="desktop"
-    class="hidden lg:flex shrink-0 items-center gap-3"
-  >
-    @if (vehicle()) {
-      <ng-container [ngTemplateOutlet]="actionsMenu" />
-    }
-  </div>
+  @if (next()) {
+    <!-- Um menu só: no celular quem o abre são os 3 pontos da barra de baixo, e a caixa vazia sai da
+         coluna para não somar um respiro antes da foto. No computador ele fica na linha do título. -->
+    <div pageActions data-page-actions="page" class="flex flex-none items-center gap-2 max-md:absolute lg:mb-8">
+      @if (vehicle()) {
+        <ng-container [ngTemplateOutlet]="actionsMenu" [ngTemplateOutletContext]="{ $implicit: 'sheet' }" />
+      }
+    </div>
+  } @else {
+    <div pageActions data-page-actions="desktop" class="hidden lg:flex shrink-0 items-center gap-3">
+      @if (vehicle()) {
+        <ng-container [ngTemplateOutlet]="actionsMenu" />
+      }
+    </div>
+  }
 
   @if (loading()) {
     <app-vehicle-detail-skeleton />
-  } @else if (error(); as loadError) {
+  } @else if (next() && loadFailed(); as why) {
+    <app-load-failed [message]="why" (retry)="retry('vehicle')" (back)="list.go()" />
+  } @else if (error() ?? loadFailed(); as loadError) {
     <!-- Falha de CARREGAMENTO: o veículo não abriu, então oferece tentar de novo e a saída. -->
     <app-alert-banner variant="error">
       {{ loadError }}
-      <button type="button" data-load-retry (click)="retry('vehicle')"
-        class="ml-2 min-h-11 cursor-pointer font-semibold underline text-rose-800 dark:text-rose-200">
-        Tentar novamente
-      </button>
+      @if (!next()) {
+        <button type="button" data-load-retry (click)="retry('vehicle')"
+          class="ml-2 min-h-11 cursor-pointer font-semibold underline text-rose-800 dark:text-rose-200">
+          Tentar novamente
+        </button>
+      }
       <a routerLink="/veiculos"
         class="ml-2 underline font-medium text-rose-800 dark:text-rose-200 rounded
                focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 focus-visible:ring-offset-2">
@@ -65,57 +89,58 @@
       [savedVehicleId]="v.id"
     />
 
+    @if (next()) {
+      <!-- Desenho "Veículo, detalhe": o carro e o aluguel lado a lado, e as seções em duas colunas. A
+           largura que decide é a da página, não a da tela: com o menu aberto sobra menos. -->
+      <div data-vehicle-page class="@container flex flex-col gap-stack">
+        <div class="grid grid-cols-1 gap-stack @xl:grid-cols-2">
+          <ng-container [ngTemplateOutlet]="carCard" [ngTemplateOutletContext]="{ $implicit: v }" />
+          <div class="flex min-w-0 flex-col gap-stack">
+            <ng-container [ngTemplateOutlet]="now" />
+          </div>
+        </div>
+        @if (summaryRead() === 'failed') {
+          <app-alert-banner variant="error" data-summary-failed>
+            Não foi possível ler os números deste carro.
+            <button type="button" data-summary-retry (click)="retry('summary')"
+              class="ml-2 min-h-11 cursor-pointer font-semibold underline">
+              Tentar novamente
+            </button>
+          </app-alert-banner>
+        }
+        <!-- Abaixo de lg o título do grupo já traz o próprio respiro em cima. -->
+        <app-vehicle-sections
+          class="max-lg:-mt-stack"
+          [vehicle]="v"
+          [summary]="summary()"
+          [summaryRead]="summaryRead()"
+          [rentalRead]="rental.state()"
+          [pendencias]="pendencias()"
+          [hero]="rental.loading() ? null : rental.hero()"
+          [sold]="sold()"
+        >
+          <app-vehicle-attention
+            sectionsLead
+            data-section="Precisa de atenção"
+            [vehicleId]="v.id"
+            [vehicle]="v"
+            [items]="pendencias()"
+            [loaded]="pendenciasLoaded()"
+            [error]="pendenciasError() !== null"
+            [denied]="pendenciasDenied()"
+            (retry)="retry('pendencias')"
+          />
+          <app-notes-panel grouped linkType="VEHICLE" [linkId]="v.id" [linkLabel]="v.plate" />
+        </app-vehicle-sections>
+      </div>
+    } @else {
     <!-- Uma página só (VdCel/VdDesk): sem abas; o que era Gerência mora nas seções. -->
     <div data-vehicle-page>
       <!-- VdDesk: coluna do carro de 380px, presa ao rolar; à direita, atenção e o resto. -->
       <div class="grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] lg:gap-x-6 items-start">
         <div class="mb-4 lg:mb-1.5 flex flex-col gap-3 min-w-0 lg:sticky lg:top-6" data-hero-column>
-          <app-vehicle-hero-card
-            [vehicle]="v"
-            [sold]="sold()"
-            [photo]="photo()"
-            [showPhoto]="showPhoto()"
-            [plate]="formatPlate(v.plate)"
-            (photoFailed)="onPhotoFailed()"
-            (photoAdded)="refreshPhoto()"
-          />
-          @if (sale(); as saleInfo) {
-            <!-- VENDIDO: o aviso vem logo depois do carro e explica a tela travada. -->
-            <app-painted-card tone="orange" role="status" data-sold-banner>
-              <div class="flex flex-col gap-1.5 min-w-0">
-                <span class="text-xs uppercase tracking-wide text-white/80">Vendido</span>
-                <span class="text-2xl font-semibold tracking-tight leading-tight tabular-nums">
-                  {{ formatMoney(saleInfo.saleValueCents) }}
-                </span>
-                <span class="text-sm text-white/85 leading-snug [overflow-wrap:anywhere]">
-                  Veículo vendido em {{ formatDate(saleInfo.saleDate) }} para {{ saleInfo.buyerName | personName }}.
-                </span>
-              </div>
-              <div class="pt-3 flex flex-col gap-1">
-                <p class="m-0 text-xs text-white/85 leading-snug">
-                  Ele saiu da frota: a tela fica só para consulta e as ações de operação ficam
-                  desabilitadas. Para voltar a operar, desfaça a venda.
-                </p>
-                <!-- Efeito na vaga (FIX-0262): mesma frase do diálogo de vender, e
-                     condicional de propósito: vendido-mas-alugado não libera vaga. -->
-                <p data-sale-slot-note class="m-0 text-xs text-white/85 leading-snug">{{ slotNote }}</p>
-                @if (rentalUnread()) {
-                  <p data-rental-unread class="m-0 text-xs font-semibold leading-snug">
-                    Não foi possível ler os aluguéis agora: pode haver aluguel em curso neste carro.
-                  </p>
-                }
-              </div>
-            </app-painted-card>
-          }
-          @if (rentalLoading()) {
-            <div
-              class="h-48 rounded-2xl bg-placeholder-fill animate-pulse motion-reduce:animate-none"
-              role="status"
-              aria-label="Carregando o aluguel"
-            ></div>
-          } @else if (hero(); as h) {
-            <app-vehicle-rental-hero [hero]="h" [sold]="sold()" />
-          }
+          <ng-container [ngTemplateOutlet]="carCard" [ngTemplateOutletContext]="{ $implicit: v }" />
+          <ng-container [ngTemplateOutlet]="now" />
         </div>
 
         <div class="min-w-0">
@@ -125,6 +150,7 @@
               [items]="pendencias()"
               [loaded]="pendenciasLoaded()"
               [error]="pendenciasError() !== null"
+              [denied]="pendenciasDenied()"
               (retry)="retry('pendencias')"
             />
           </div>
@@ -134,8 +160,9 @@
             <app-vehicle-sections
               [vehicle]="v"
               [summary]="summary()"
+              [summaryRead]="summaryRead()"
               [pendencias]="pendencias()"
-              [hero]="rentalLoading() ? null : hero()"
+              [hero]="rental.loading() ? null : rental.hero()"
               [sold]="sold()"
             >
               <app-notes-panel linkType="VEHICLE" [linkId]="v.id" [linkLabel]="v.plate" />
@@ -144,10 +171,65 @@
         </div>
       </div>
     </div>
+    }
 
-    <app-vehicle-main-action-bar [hero]="rentalLoading() ? null : hero()" [sold]="sold()" />
+    <app-vehicle-main-action-bar [hero]="rental.loading() ? null : rental.hero()" [sold]="sold()" />
   }
 </app-default-page-layout>
+
+<!-- O carro: foto, envio da foto e os quatro dados. -->
+<ng-template #carCard let-v>
+  <app-vehicle-hero-card
+    [vehicle]="v"
+    [sold]="sold()"
+    [photo]="photo()"
+    [showPhoto]="showPhoto()"
+    [plate]="formatPlate(v.plate)"
+    (photoFailed)="onPhotoFailed()"
+    (photoAdded)="refreshPhoto()"
+  />
+</ng-template>
+
+<!-- O que está acontecendo com o carro agora: a venda, o aluguel, ou por que está parado. -->
+<ng-template #now>
+  @if (sale(); as saleInfo) {
+    <!-- VENDIDO: o aviso vem logo depois do carro e explica a tela travada. -->
+    <app-painted-card class="next:grow" tone="orange" role="status" data-sold-banner>
+      <div class="flex flex-col gap-1.5 min-w-0">
+        <span class="text-xs uppercase tracking-wide text-white/80 next:text-sm next:font-medium next:normal-case next:tracking-normal next:text-white">Vendido</span>
+        <span class="text-2xl font-semibold tracking-tight leading-tight tabular-nums">
+          {{ formatMoney(saleInfo.saleValueCents) }}
+        </span>
+        <span class="text-sm text-white/85 leading-snug next:text-base next:text-white [overflow-wrap:anywhere]">
+          Veículo vendido em {{ formatDate(saleInfo.saleDate) }} para {{ saleInfo.buyerName | personName }}.
+        </span>
+      </div>
+      <div class="pt-3 flex flex-col gap-1">
+        <p class="m-0 text-xs text-white/85 leading-snug next:text-sm next:text-white">
+          Ele saiu da frota: a tela fica só para consulta e as ações de operação ficam
+          desabilitadas. Para voltar a operar, desfaça a venda.
+        </p>
+        <!-- Efeito na vaga (FIX-0262): mesma frase do diálogo de vender, e
+             condicional de propósito: vendido-mas-alugado não libera vaga. -->
+        <p data-sale-slot-note class="m-0 text-xs text-white/85 leading-snug next:text-sm next:text-white">{{ slotNote }}</p>
+        @if (rentalUnread()) {
+          <p data-rental-unread class="m-0 text-xs next:text-sm font-semibold leading-snug">
+            Não foi possível ler os aluguéis agora: pode haver aluguel em curso neste carro.
+          </p>
+        }
+      </div>
+    </app-painted-card>
+  }
+  @if (rental.loading()) {
+    <div
+      class="h-48 rounded-2xl next:min-h-48 next:grow next:rounded-card bg-placeholder-fill animate-pulse motion-reduce:animate-none"
+      role="status"
+      aria-label="Carregando o aluguel"
+    ></div>
+  } @else if (rental.hero(); as h) {
+    <app-vehicle-rental-hero class="next:grow" [hero]="h" [sold]="sold()" />
+  }
+</ng-template>
 
 <!-- Todas as ações do carro, iguais no celular e no computador (pedido do dono, 19/12). -->
 <ng-template #actionsMenu let-variant>
@@ -156,7 +238,8 @@
       [variant]="variant ?? 'menu'"
       [vehicleId]="v.id"
       [heading]="v.brand | vehicleLabel: v.model"
-      [subtitle]="v.plate | plate"
+      [subtitle]="vehicleLine()"
+      [photo]="showPhoto() ? (photo()?.url ?? null) : null"
       [status]="v.status"
       [sold]="sold()"
       [lockReason]="soldLockReason()"
@@ -192,6 +275,7 @@
   message="O veículo volta para a frota e ocupa uma vaga do plano. Confirma?"
   confirmLabel="Desfazer venda"
   cancelLabel="Voltar"
+  [busy]="undoingSale()"
   (confirmed)="confirmUndoSale()"
   (cancelled)="cancelUndoSale()"
 />
@@ -203,6 +287,7 @@
   [message]="'Tem certeza que deseja excluir o veículo «' + formatPlate(vehicle()?.plate) + '»?'"
   confirmLabel="Excluir"
   variant="danger"
+  [busy]="deleting()"
   (confirmed)="confirmDelete()"
   (cancelled)="cancelDelete()"
 />

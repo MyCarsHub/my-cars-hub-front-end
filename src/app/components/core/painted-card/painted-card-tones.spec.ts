@@ -51,6 +51,16 @@ describe('PaintedCard: as quatro cores', () => {
     expect(root.querySelector('app-painted-ring div')!.classList).toContain(fill);
   });
 
+  it('escuro: neutro nos dois temas, com texto branco e um botão que aparece sobre ele', () => {
+    const root = render('dark');
+    const card = root.querySelector('app-painted-card')!;
+    for (const c of ['bg-black', 'dark:bg-surface', 'text-white'])
+      expect(card.classList, c).toContain(c);
+    expect(root.querySelector('dt')!.classList).toContain('text-white/85');
+    expect(root.querySelector('a')!.classList).toContain('bg-surface-strong');
+    expect(root.querySelector('a')!.classList).not.toContain('next:bg-black');
+  });
+
   it('no azul e no branco nenhum texto de dentro continua branco, e o botão é preto', () => {
     for (const tone of ['blue', 'white'] as const) {
       const root = render(tone);
@@ -65,6 +75,14 @@ describe('PaintedCard: as quatro cores', () => {
       const root = render(tone);
       expect(root.querySelector('a')!.classList, tone).toContain('bg-surface');
       expect(root.querySelector('dt')!.classList, tone).toContain('text-white/85');
+    }
+  });
+
+  it('no visual novo o botão é preto com texto branco em qualquer cor de cartão, claro ou escuro', () => {
+    for (const tone of ['orange', 'green'] as const) {
+      const classes = render(tone).querySelector('a')!.classList;
+      for (const c of ['next:bg-black', 'next:text-white', 'next:dark:text-white'])
+        expect(classes, `${tone} ${c}`).toContain(c);
     }
   });
 

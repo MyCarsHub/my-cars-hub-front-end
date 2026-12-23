@@ -25,6 +25,7 @@ import {
 } from '../../../../components/vehicles/vehicle-photo-field/prepare-vehicle-photo';
 import { ApiErrorService } from '../../../../services/api-error.service';
 import { ImageCompressionService } from '../../../../services/image-compression.service';
+import { UiNext } from '../../../../services/ui-next.service';
 import { VehiclesService } from '../../../../services/vehicles.service';
 import { Vehicle, VehiclePhotoSource } from '../../../../types/vehicle.types';
 import { VehicleDetailPhoto } from '../vehicle-detail-photo/vehicle-detail-photo';
@@ -54,7 +55,8 @@ const CAMERA =
   template: `
     <section
       data-vehicle-hero-card
-      class="enter-up flex flex-col gap-4 rounded-2xl bg-surface p-3 pb-4"
+      class="enter-up flex flex-col gap-4 rounded-2xl bg-surface p-3 pb-4
+             next:h-full next:gap-0 next:overflow-hidden next:rounded-card next:p-0"
       aria-label="Carro"
     >
       @if (showPhoto() && photo(); as p) {
@@ -70,7 +72,7 @@ const CAMERA =
           type="button"
           data-vehicle-no-photo
           data-photo-upload
-          class="press flex h-[150px] w-full flex-col items-center justify-center gap-2 rounded-xl
+          class="press flex h-[150px] next:h-54 next:lg:h-63 next:rounded-none next:-outline-offset-2 w-full flex-col items-center justify-center gap-2 rounded-xl
                  bg-surface-sunken text-fg cursor-pointer
                  focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500
                  disabled:cursor-default disabled:opacity-60"
@@ -101,7 +103,7 @@ const CAMERA =
       } @else {
         <div
           data-vehicle-no-photo
-          class="flex h-28 flex-col items-center justify-center gap-1 rounded-xl bg-surface-sunken text-fg-muted"
+          class="flex h-28 next:h-54 next:lg:h-63 next:rounded-none flex-col items-center justify-center gap-1 rounded-xl bg-surface-sunken text-fg-muted"
         >
           <app-vehicle-icon name="car" [size]="28" />
           <span class="text-sm">Sem foto</span>
@@ -115,24 +117,34 @@ const CAMERA =
         [accept]="accept"
         (change)="onPicked($event)"
       />
-      <div class="flex flex-col gap-2.5 px-1">
-        <!-- Celular (VdCel): título, placa e status no cartão; no computador, no cabeçalho. -->
-        <app-vehicle-title
-          class="flex flex-col gap-2.5 lg:hidden"
-          [vehicle]="vehicle()"
-          [sold]="sold()"
-        />
-        <p class="m-0 text-sm text-fg-muted">{{ subtitle() }}</p>
-      </div>
+      @if (!next()) {
+        <div class="flex flex-col gap-2.5 px-1">
+          <!-- Celular (VdCel): título, placa e status no cartão; no computador, no cabeçalho. -->
+          <app-vehicle-title
+            class="flex flex-col gap-2.5 lg:hidden"
+            [vehicle]="vehicle()"
+            [sold]="sold()"
+          />
+          <p class="m-0 text-sm text-fg-muted">{{ subtitle() }}</p>
+        </div>
+      }
       @if (uploading() && !canUpload()) {
-        <p class="m-0 px-1 text-sm text-fg-muted" role="status" data-photo-replacing>
+        <p
+          class="m-0 px-1 next:px-card next:pt-4 text-sm text-fg-muted"
+          role="status"
+          data-photo-replacing
+        >
           Enviando a foto nova…
         </p>
       }
       @if (uploadError(); as message) {
-        <app-alert-banner variant="error" [message]="message" />
+        <app-alert-banner class="next:px-card next:pt-4" variant="error" [message]="message" />
       }
-      <app-spec-strip class="px-1" ariaLabel="Dados do carro" [items]="specs()" />
+      <app-spec-strip
+        class="px-1 next:my-auto next:p-card"
+        ariaLabel="Dados do carro"
+        [items]="specs()"
+      />
     </section>
   `,
 })
@@ -155,6 +167,7 @@ export class VehicleHeroCard {
   /** O anexo PHOTO foi gravado: a página relê os anexos e a foto. */
   readonly photoAdded = output<void>();
 
+  protected readonly next = inject(UiNext).on;
   protected readonly camera = CAMERA;
   protected readonly accept = PHOTO_ACCEPT;
   protected readonly maxLabel = MAX_PHOTO_LABEL;

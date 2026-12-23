@@ -24,7 +24,8 @@ describe('SellVehicleDialog no visual novo', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
 
   beforeEach(() => {
-    stubMedia('reduce');
+    // Computador: a data é digitada. No celular o mesmo campo abre o calendário na folha.
+    stubMedia('reduce', '64rem');
     cancelled.mockReset();
     confirmed.mockReset();
     fixture = renderNext(SellVehicleDialog, { open: true, maxSaleDate: '2026-08-20' });
@@ -49,6 +50,21 @@ describe('SellVehicleDialog no visual novo', () => {
       saleDate: '2026-08-20',
       saleValueCents: 4_500_000,
     });
+  });
+
+  it('a data é a do sistema: vazia mostra dd/mm/aaaa, e o erro só aparece ao registrar', () => {
+    const date = (): HTMLElement => root().querySelector<HTMLElement>('app-date-field')!;
+    expect(date().textContent).toContain('Data da venda');
+    expect(date().querySelector('[data-date-blank]')?.textContent).toBe('dd/mm/aaaa');
+    expect(date().textContent).not.toContain('Informe a data');
+
+    click('Registrar venda');
+    expect(date().querySelector('[role="alert"]')?.textContent).toBe('Informe a data da venda.');
+    type('#sell-vehicle-date', '2026-08-21');
+    expect(date().querySelector('[role="alert"]')?.textContent).toBe(
+      'A venda não pode ser no futuro.',
+    );
+    expect(confirmed).not.toHaveBeenCalled();
   });
 
   it('vazia, o Esc fecha uma vez', () => {

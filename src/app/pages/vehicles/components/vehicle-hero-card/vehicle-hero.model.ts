@@ -28,10 +28,10 @@ export function heroSpecs(v: Vehicle): readonly SpecStripItem[] {
     {
       label: 'Hodômetro',
       value: v.hodometer == null ? null : pendenciaKm(v.hodometer),
-      icon: ICON.km,
+      icon: ICON.km, glyph: 'gauge',
     },
-    { label: 'Combustível', value: fuel, icon: ICON.fuel },
-    { label: 'Câmbio', value: transmission, icon: ICON.gear },
-    { label: 'FIPE', value: fipe == null ? null : formatBrl(fipe), icon: ICON.tag },
+    { label: 'Combustível', value: fuel, icon: ICON.fuel, glyph: 'fuel' },
+    { label: 'Câmbio', value: transmission, icon: ICON.gear, glyph: 'gear' },
+    { label: 'FIPE', value: fipe == null ? null : formatBrl(fipe), icon: ICON.tag, glyph: 'tag' },
   ];
 }
