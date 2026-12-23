@@ -22,14 +22,20 @@ export interface DeltaInfo {
     templateUrl: './dashboard-kpis.html',
 })
 export class DashboardKpis {
+    /** The numbers of the chosen period; null while they are unknown. */
     readonly summary = input.required<DashboardSummaryDto | null>();
+    /** The last good answer, of any period: Ocupação and Em atraso are about now. */
+    readonly now = input.required<DashboardSummaryDto | null>();
+    /** The period has no numbers yet and they are on the way. */
     readonly loading = input(false);
+    readonly failed = input(false);
     readonly range = input<DateRange | null>(null);
     protected readonly next = inject(UiNext).on;
+    protected readonly placeholder = computed(() => (this.next() || this.failed() ? 'dash' : 'none'));
 
     /** New look: the occupancy is also drawn, as the ring that takes the place of the icon. */
     protected readonly occupancyParts = computed(() => {
-        const s = this.summary();
+        const s = this.now();
         return this.next() && s ? { done: s.fleet.utilizationPct, of: 100 } : null;
     });
 
@@ -125,12 +131,13 @@ export class DashboardKpis {
      * overdue today, so when it is larger than the in-period part (an older period is also late)
      * the caption says the total includes earlier periods, instead of letting the percent
      * pass for amount / Faturado. With no rate (Faturado zero, or a backend that does not send
-     * it) the old caption (how many charges are behind the amount) stands, never a percent.
+     * it) the old caption (how many charges are behind the amount) stands, never a percent. The same
+     * while the period has no numbers: the amount is of now, the percent would be of another period.
      */
     protected readonly overdueDetailLabel = computed(() => {
-        const f = this.summary()?.finance;
+        const f = this.now()?.finance;
         if (!f) return null;
-        const bp = f.overdueRateBp;
+        const bp = this.summary()?.finance?.overdueRateBp;
         if (typeof bp === 'number' && Number.isFinite(bp)) {
             const pct = (bp / 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
             const inPeriod = f.overdueInPeriodCents;
@@ -140,7 +147,7 @@ export class DashboardKpis {
                 ? `${pct}% do faturado · total com períodos anteriores`
                 : `${pct}% do faturado`;
         }
-        const n = this.summary()?.alerts?.overdueCharges?.count ?? 0;
+        const n = this.now()?.alerts?.overdueCharges?.count ?? 0;
         return n > 0 ? `${n} ${n === 1 ? 'cobrança' : 'cobranças'}` : 'cobranças vencidas ou falhas';
     });
 
