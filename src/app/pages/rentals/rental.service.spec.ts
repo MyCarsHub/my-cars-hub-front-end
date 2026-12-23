@@ -427,7 +427,7 @@ describe('RentalService — prévia das cobranças e reconciliação', () => {
     service.chargePreview(PAYLOAD).subscribe();
 
     expect(httpPost).toHaveBeenCalledTimes(1);
-    expect(httpPost).toHaveBeenCalledWith(`${environment.apiUrl}/rentals/charge-preview`, PAYLOAD);
+    expect(httpPost).toHaveBeenCalledWith(`${environment.apiUrl}/rentals/charge-preview`, PAYLOAD, { context: undefined });
   });
 
   it('chargePreview entrega a resposta já normalizada', () => {

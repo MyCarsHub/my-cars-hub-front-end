@@ -1,12 +1,13 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Router, provideRouter } from '@angular/router';
 import { EMPTY, NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CompanyContactGate } from '../../../services/company-contact-gate.service';
 import { DriverService } from '../../../services/driver.service';
+import { OWNED_HTTP_ERRORS } from '../../../services/http-errors.context';
 import { NotificationService } from '../../../services/notification.service';
 import { VehiclesService } from '../../../services/vehicles.service';
 import { lookProviders } from '../../../services/ui-next.testing';
@@ -105,6 +106,21 @@ describe('RentalCreate no visual novo', () => {
     await open(true, false);
     expect(find('vehicle')?.textContent).toContain('Carregando…');
     expect(find('driver')?.textContent).not.toContain('Carregando…');
+  });
+
+  it.each([[true, true], [false, undefined]])('a conferência que falhou é dita só na página: visual novo %s', async (next, owned) => {
+    await open(next);
+    page().create();
+    await settle();
+    for (const call of [rentals.preflight, rentals.chargePreview]) {
+      const [, context] = call.mock.calls[0] as unknown as [unknown, HttpContext | undefined];
+      expect(context?.get(OWNED_HTTP_ERRORS)).toBe(owned);
+    }
+  });
+
+  it('caução sem valor e sem data: a frase não deixa buraco', async () => {
+    await open(true, false);
+    expect(find('caucao-full')?.textContent).toContain('Tudo em uma cobrança só.');
   });
 
   it('criando, a barra corre; antes não existe', async () => {

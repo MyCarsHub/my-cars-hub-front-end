@@ -13,6 +13,7 @@ import { DefaultPageLayout } from '../../../components/layout/default-page-layou
 import { SearchSelectOption } from '../../../components/search-select/search-select';
 import { NotificationService } from '../../../services/notification.service';
 import { ApiErrorService } from '../../../services/api-error.service';
+import { ownedErrors } from '../../../services/http-errors.context';
 import { CompanyContactGate, isCompanyContactIncomplete } from '../../../services/company-contact-gate.service';
 import {
   DRIVER_REGISTRATION_INCOMPLETE_COPY,
@@ -1283,15 +1284,14 @@ export class RentalCreate implements OnInit {
   private check(): void {
     const seq = ++this.checkSeq;
     const body = this.body();
-    const key = this.bodyKey();
-    this.requestedKey = key;
+    const key = (this.requestedKey = this.bodyKey());
     this.checking.set(true);
     this.checkFailed.set(false);
     this.serverPreview.set(null);
     this.previewedBody.set(null);
     this.previewedKey.set(null);
     this.rentalService
-      .preflight(this.preflightBody())
+      .preflight(this.preflightBody(), this.next() ? ownedErrors() : undefined)
       .pipe(
         switchMap((res) => {
           if (seq !== this.checkSeq) return of(null);
@@ -1306,7 +1306,7 @@ export class RentalCreate implements OnInit {
             this.applyServerIssues(issues);
             return of(null);
           }
-          return this.rentalService.chargePreview(body);
+          return this.rentalService.chargePreview(body, this.next() ? ownedErrors() : undefined);
         }),
         catchError((err: unknown) => {
           this.apiErrors.claim(err);
