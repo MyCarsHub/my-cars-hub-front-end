@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, model, output, viewChild } from '@angular/core';
 
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { BannerInView } from '../../../components/alert-banner/banner-in-view';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
 import { Button } from '../../../components/core/button/button';
 import { DateField } from '../../../components/core/date-field/date-field';
@@ -14,7 +15,7 @@ import { formatPersonName, formatPlate } from '../../../utils/display-format';
 @Component({
   selector: 'app-fine-pay-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertBanner, BottomSheet, Button, DateField, Icon, KvList, SheetAmount],
+  imports: [AlertBanner, BannerInView, BottomSheet, Button, DateField, Icon, KvList, SheetAmount],
   template: `
     <app-bottom-sheet title="Marcar como paga?" [hideTitle]="true" [closable]="false" [busy]="busy()" (closed)="closed.emit()">
       <div class="text-center">
@@ -35,7 +36,7 @@ import { formatPersonName, formatPlate } from '../../../utils/display-format';
         </div>
       </div>
       @if (error(); as message) {
-        <app-alert-banner class="mt-4" variant="error" [message]="message" />
+        <app-alert-banner appInView class="mt-4" variant="error" [message]="message" />
       }
       <!-- O foco abre no Voltar: o campo de data abriria o calendário sem ninguém pedir. -->
       <div sheetFooter class="flex flex-wrap-reverse gap-2">

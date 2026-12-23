@@ -9,6 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { BannerInView } from '../../../components/alert-banner/banner-in-view';
 import { Button } from '../../../components/core/button/button';
 import { DateField } from '../../../components/core/date-field/date-field';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
@@ -37,7 +38,7 @@ const OPTIONS: readonly { value: Answer; label: string; detail: string }[] = [
 @Component({
   selector: 'app-fine-appeal-result-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, AlertBanner, Button, DateField, OptionGroup],
+  imports: [BottomSheet, AlertBanner, BannerInView, Button, DateField, OptionGroup],
   template: `
     <app-bottom-sheet
       title="Registrar resposta"
@@ -93,7 +94,7 @@ const OPTIONS: readonly { value: Answer; label: string; detail: string }[] = [
       </div>
 
       @if (error(); as message) {
-        <app-alert-banner class="mt-4 block" variant="error" [message]="message" />
+        <app-alert-banner appInView class="mt-4 block" variant="error" [message]="message" />
       }
 
       <div sheetFooter class="flex flex-col-reverse lg:flex-row lg:justify-end gap-2">

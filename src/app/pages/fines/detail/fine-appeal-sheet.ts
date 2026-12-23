@@ -14,6 +14,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, catchError, map, of, switchMap } from 'rxjs';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { BannerInView } from '../../../components/alert-banner/banner-in-view';
 import { Button } from '../../../components/core/button/button';
 import { DateField } from '../../../components/core/date-field/date-field';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
@@ -75,7 +76,7 @@ export function appealRequest(v: {
 @Component({
   selector: 'app-fine-appeal-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, AlertBanner, AttachmentTile, Button, DateField, FieldBox, FineSubject, ReactiveFormsModule],
+  imports: [BottomSheet, AlertBanner, BannerInView, AttachmentTile, Button, DateField, FieldBox, FineSubject, ReactiveFormsModule],
   template: `
     <app-bottom-sheet
       [title]="appeal() ? 'Editar recurso' : 'Registrar recurso'"
@@ -169,7 +170,7 @@ export function appealRequest(v: {
       </form>
 
       @if (error(); as message) {
-        <app-alert-banner class="mt-4 block" variant="error" [message]="message" />
+        <app-alert-banner appInView class="mt-4 block" variant="error" [message]="message" />
       }
 
       <div sheetFooter class="flex flex-col-reverse lg:flex-row lg:justify-end gap-2">
