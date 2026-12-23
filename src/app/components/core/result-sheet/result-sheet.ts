@@ -15,6 +15,7 @@ import { Button } from '../button/button';
 import { Icon } from '../icon/icon';
 import { CountdownRing } from './countdown';
 import { PixPayment } from './pix-payment';
+import { playsOnce } from './plays-once';
 import { ResultStep, ResultSuccess, ResultTone } from './result-success';
 
 export type { ResultStep, ResultTone };
@@ -89,6 +90,9 @@ export class ResultSheet {
 
   protected readonly titleId = `result-sheet-title-${++nextId}`;
   protected readonly succeeded = computed(() => this.kind() === 'success');
+  private readonly playing = playsOnce(this.kind);
+  /** A entrada do erro (prancha `LuxoErro`): o anel fecha e o texto sobe. A do sucesso é da peça dele. */
+  protected readonly failing = computed(() => this.kind() === 'error' && this.playing());
   protected readonly footerClass = computed(() => (this.succeeded() ? FOOTER_PAGE : FOOTER_SHEET));
   /** Vale para o código que está na tela: outro Pix volta a pedir a cópia. */
   protected readonly wasCopied = linkedSignal({

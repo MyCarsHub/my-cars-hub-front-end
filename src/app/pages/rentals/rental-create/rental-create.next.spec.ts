@@ -107,6 +107,17 @@ describe('RentalCreate no visual novo', () => {
     expect(find('driver')?.textContent).not.toContain('Carregando…');
   });
 
+  it('criando, a barra corre; antes não existe', async () => {
+    answer = () => NEVER;
+    await open(true);
+    page().create();
+    await settle();
+    expect(find('confirm-running')).toBeNull();
+    page().confirmCreate();
+    await settle();
+    expect(find('confirm-running')).not.toBeNull();
+  });
+
   it('a barra diz o que falta e, com valor e datas, as semanas e o total', async () => {
     await open(true, false);
     expect(find('create-bar-missing')?.textContent).toContain('Falta');
