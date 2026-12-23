@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
  * ## O que a versao anterior deste arquivo provava, e por que nao bastou
  *
  * Ela lia o `index.html` e conferia, com cuidado, que o `consent default`
- * NEGADO vinha antes do `config` e que o measurement id era o do produto.
+ * vinha antes do `config` e que o measurement id era o do produto.
  * Tudo isso era verdade no TEXTO — e o GA nunca recebeu um unico hit em
  * producao, porque o bloco era inline e a CSP (`script-src` sem
  * `'unsafe-inline'`) o tornava inerte. `window.gtag` ficava `undefined` e
@@ -45,15 +45,14 @@ describe('instalacao do GA4 em src/index.html', () => {
   });
 
   it('NAO carrega o googletagmanager direto do HTML', () => {
-    // O loader e injetado por `gtag-init.js`, DEPOIS do gate de host de
-    // producao. No HTML, ele dispararia tambem em preview e sujaria a
-    // propriedade real.
-    expect(markup).not.toMatch(/<script[^>]*googletagmanager/);
+    // O loader e injetado por `gtag-init.js`, DEPOIS do gate de host e do aceite. Nem
+    // `preconnect`/`dns-prefetch`: eles ja falariam com o Google antes da escolha.
+    expect(markup).not.toMatch(/googletagmanager|google-analytics/);
   });
 
   /**
-   * SINCRONO de proposito: sem `async`/`defer`, para a fila do `dataLayer` e o
-   * `consent default` existirem antes de qualquer coisa do Google rodar.
+   * SINCRONO de proposito: sem `async`/`defer`, para `setAnalyticsConsent` existir antes
+   * de o banner poder chama-lo.
    */
   it('o bootstrap e sincrono', () => {
     const tag = markup.match(/<script[^>]*gtag-init\.js[^>]*>/)?.[0] ?? '';

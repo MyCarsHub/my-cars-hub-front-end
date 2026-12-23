@@ -7,11 +7,11 @@ import { analyticsCookieNames, expiryAssignments } from './analytics-cookies';
  * Consentimento para o Google Analytics 4.
  *
  * <h4>Por que o servico existe, e nao so um booleano</h4>
- * A tag do GA4 e carregada em `src/index.html` com o Consent Mode em
- * **denied por padrao** — ela existe na pagina e nao grava NADA ate alguem
- * aceitar. Este servico e o unico lugar que muda esse estado, nos dois sentidos,
- * e o unico que fala com o `gtag`. Um segundo caminho para o mesmo `consent
- * update` e como as duas metades divergem.
+ * Nada do Google entra na pagina antes do aceite: quem carrega a tag e
+ * `public/gtag-init.js`, que le a escolha gravada no inicio de cada carga. Este
+ * servico e o unico lugar que MUDA a escolha, nos dois sentidos, e avisa aquele
+ * arquivo por `window.setAnalyticsConsent`. Um segundo caminho para o mesmo aviso
+ * e como as duas metades divergem.
  *
  * <h4>localStorage, e nao sessionStorage</h4>
  * Diferente da intencao de plano, a escolha de consentimento NAO pode morrer com
@@ -20,20 +20,21 @@ import { analyticsCookieNames, expiryAssignments } from './analytics-cookies';
  *
  * <h4>Revogar faz parte do contrato</h4>
  * A politica de privacidade afirma que da para revogar. `revoke()` e o que torna
- * essa frase verdadeira: volta o `gtag` para `denied`, APAGA os cookies que o GA4
+ * essa frase verdadeira: desliga o envio na mesma visita, APAGA os cookies que o GA4
  * ja gravou, e reabre o banner. Sem isso, o documento voltaria a prometer algo
  * que o produto nao faz.
  *
- * O Consent Mode sozinho interrompe a coleta dali para a frente e NAO faz
+ * Desligar a tag interrompe a coleta dali para a frente e NAO faz
  * limpeza retroativa — um `_ga` gravado num aceite anterior sobreviveria a
  * revogacao. Por decisao do dono, revogar limpa. Ver `analytics-cookies.ts` para
  * por que apagar cookie de terceiro dominio falha em silencio.
  */
 export type ConsentDecision = 'granted' | 'denied';
 
+/** A mesma chave e lida por `public/gtag-init.js`. */
 const KEY = 'analyticsConsent';
 
-type GtagFn = (...args: unknown[]) => void;
+type AnalyticsWindow = { setAnalyticsConsent?: (granted: boolean) => void };
 
 @Injectable({ providedIn: 'root' })
 export class ConsentService {
@@ -55,7 +56,7 @@ export class ConsentService {
   }
 
   /**
-   * Volta ao estado indeciso: `gtag` negado, cookies do GA4 apagados, banner de
+   * Volta ao estado indeciso: tag desligada, cookies do GA4 apagados, banner de
    * novo na tela.
    *
    * Devolve os nomes que SOBRARAM depois da tentativa — vazio e o caso normal.
@@ -64,7 +65,7 @@ export class ConsentService {
    */
   revoke(): string[] {
     this.write(null);
-    this.pushConsent('denied');
+    this.tellTag(false);
     const remaining = this.clearAnalyticsCookies();
     this._decision.set(null);
     return remaining;
@@ -90,25 +91,14 @@ export class ConsentService {
 
   private apply(decision: ConsentDecision): void {
     this.write(decision);
-    this.pushConsent(decision);
+    this.tellTag(decision === 'granted');
     this._decision.set(decision);
   }
 
-  /**
-   * Fala com a tag. Se o `gtag` nao existir — bloqueador de anuncio, rede caida,
-   * prerender — nao ha o que atualizar, e a ausencia dele nao pode derrubar a
-   * tela: sem tag nao ha coleta, que e justamente o estado seguro.
-   */
-  private pushConsent(decision: ConsentDecision): void {
+  /** Fora do host de producao (e no prerender) a tag nao existe: nao ha o que avisar. */
+  private tellTag(granted: boolean): void {
     if (!this.isBrowser) return;
-    const gtag = (this.document.defaultView as { gtag?: GtagFn } | null)?.gtag;
-    if (typeof gtag !== 'function') return;
-    gtag('consent', 'update', {
-      analytics_storage: decision,
-      ad_storage: 'denied',
-      ad_user_data: 'denied',
-      ad_personalization: 'denied',
-    });
+    (this.document.defaultView as AnalyticsWindow | null)?.setAnalyticsConsent?.(granted);
   }
 
   private read(): ConsentDecision | null {

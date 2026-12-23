@@ -31,11 +31,10 @@
        JetBrains Mono acrescentada só pra números tabulares na landing. -->
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
-  <!-- Google Analytics 4 com Consent Mode.
-       O `consent default` NEGADO vem ANTES do `config`, de proposito: a tag carrega,
-       fica pronta, e nao grava cookie nem envia hit ate alguem aceitar no banner
-       (`components/core/consent-banner`). Esse e o unico arranjo que deixa a tag
-       existir sem contradizer a politica de privacidade.
+  <!-- Google Analytics 4, so depois do aceite.
+       Este arquivo nao busca nada no Google por conta propria: ele le a escolha gravada
+       e so entao carrega a tag. Sem aceite no banner (`components/core/consent-banner`),
+       nenhum pedido do Analytics sai do navegador, como a politica de privacidade diz.
 
        O BOOTSTRAP MORA EM `/gtag-init.js`, NAO AQUI, e isso NAO e organizacao.
        A CSP de producao (`vercel.json`) usa `script-src` sem `'unsafe-inline'`.
@@ -51,13 +50,13 @@
        restricao em mente — ver `withEventReplay()` recusado em `app.config.ts`.
 
        O loader do googletagmanager e injetado de dentro do arquivo, DEPOIS do
-       gate de host de producao: assim localhost e preview nao sujam a
-       propriedade real. Nada e carregado do Google fora de producao.
+       gate de host de producao e do aceite: assim localhost e preview nao sujam a
+       propriedade real.
 
        Fica no `index.html` (e nao num componente) porque precisa estar no HTML
        prerenderizado, antes de o Angular subir. Mora fora do `<app-root>`,
-       entao nao participa da hidratacao. Sincrono de proposito: a fila do
-       `dataLayer` tem de existir antes de o loader assincrono processa-la. -->
+       entao nao participa da hidratacao. Sincrono de proposito: `setAnalyticsConsent`
+       tem de existir antes de o banner poder chama-lo. -->
   <script src="/gtag-init.js"></script>
 
   <!-- SEO + Social Sharing -->
