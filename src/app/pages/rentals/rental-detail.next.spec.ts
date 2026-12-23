@@ -167,6 +167,25 @@ describe('RentalDetail in the new look', () => {
     expect(reads()).toHaveLength(0);
   });
 
+  it.each([
+    [true, /Devolvida por fora, R\$\s500,00, 15\/12/],
+    [false, /Devolvida por fora · R\$\s500,00 · 15\/12/],
+  ])('the returned deposit, new look %s', async (on, line) => {
+    const { fixture, http, host } = await mount(on);
+    http.expectOne(`${BASE}/r-1`).flush(
+      rental('r-1', {
+        status: 'COMPLETED',
+        caucaoAmount: 50_000,
+        caucaoPaid: true,
+        caucaoRefundMethod: 'MANUAL',
+        caucaoRefundedAmount: 50_000,
+        caucaoRefundedAt: '2026-12-15T12:00:00',
+      }),
+    );
+    await settle(fixture);
+    expect(host.textContent).toMatch(line);
+  });
+
   // A running rental is renewed or completed; only a reserved one is cancelled, as today.
   it.each([
     ['ACTIVE', 'Renovar aluguel', 'renewOpen'],
