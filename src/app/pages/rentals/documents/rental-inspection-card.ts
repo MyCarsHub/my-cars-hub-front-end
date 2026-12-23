@@ -352,7 +352,7 @@ interface Slot {
     <app-confirm-dialog
       [open]="deleteOpen()"
       [title]="deleteDialogTitle()"
-      message="O PDF do laudo será apagado do storage e não poderá ser recuperado. Tem certeza?"
+      message="O PDF do laudo será apagado e não poderá ser recuperado. Tem certeza?"
       confirmLabel="Remover"
       variant="danger"
       (confirmed)="confirmDelete()"
@@ -378,10 +378,9 @@ export class RentalInspectionCard implements OnInit, OnDestroy {
 
   readonly rentalId = input.required<string>();
   readonly kind = input.required<RentalPhotoKind>();
-  /**
-   * O veículo do aluguel: é por ele que o card pergunta o roteiro de fotos ao servidor (carro
-   * 14, moto 12 + 2 opcionais). Ausente = o roteiro de carro de sempre.
-   */
+  /** Quem abriu o card acabou de ler o snapshot: não lê de novo. */
+  readonly justLoaded = input(false);
+  /** É por ele que o card pergunta o roteiro de fotos. Ausente = o roteiro de carro. */
   readonly vehicleId = input<string | null>(null);
   readonly changed = output<void>();
 
@@ -509,7 +508,7 @@ export class RentalInspectionCard implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.rentalService.loadRentalState(this.rentalId());
+    if (!this.justLoaded()) this.rentalService.loadRentalState(this.rentalId());
     // Uma leitura por veículo: o checklist normalmente já pediu, e aí isto não faz nada.
     this.photoRoutes.load(this.vehicleId());
   }

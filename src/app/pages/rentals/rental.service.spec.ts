@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { RentalService } from './rental.service';
@@ -130,6 +130,55 @@ describe('RentalService shared rentalState', () => {
     });
     service.refreshRentalState(RID);
     expect(service.rentalState(RID)()!.contractSignature?.status).toBe('PENDING');
+  });
+
+  it.each(['/documents', '/photos', '/contract/signature'])(
+    'a first read of %s that fails says so instead of looking empty',
+    (broken) => {
+      const answer = (url: string) =>
+        url.endsWith('/documents') ? [{ kind: 'CONTRACT', id: 'd1' }] : [];
+      httpGet.mockImplementation((url: string) =>
+        url.endsWith(broken) ? throwError(() => new Error('network')) : of(answer(url)),
+      );
+      service.loadRentalState(RID);
+      expect(service.rentalState(RID)()).toBeNull();
+      expect(service.rentalStateFailed(RID)()).toBe(true);
+
+      httpGet.mockImplementation((url: string) => of(answer(url)));
+      service.loadRentalState(RID);
+      expect(service.rentalStateFailed(RID)()).toBe(false);
+      expect(service.rentalState(RID)()?.documents).toHaveLength(1);
+    },
+  );
+
+  it('a failed refresh keeps what was already read and says it failed', () => {
+    httpGet.mockImplementation((url: string) =>
+      of(url.endsWith('/documents') ? [{ kind: 'CONTRACT', id: 'd1' }] : []),
+    );
+    service.loadRentalState(RID);
+    httpGet.mockImplementation(() => throwError(() => new Error('network')));
+    service.refreshRentalState(RID);
+    expect(service.rentalState(RID)()?.documents).toHaveLength(1);
+    expect(service.rentalStateFailed(RID)()).toBe(true);
+  });
+
+  it('a signature read never undoes what arrived while it was on its way', () => {
+    const signature = new Subject<unknown>();
+    httpGet.mockImplementation((url: string) =>
+      of(url.endsWith('/documents') ? [{ kind: 'CONTRACT', id: 'd1' }] : []),
+    );
+    service.loadRentalState(RID);
+    httpGet.mockImplementation((url: string) =>
+      url.endsWith('/contract/signature') ? signature : of([{ kind: 'CONTRACT', id: 'd2' }]),
+    );
+    service.refreshContractSignature(RID);
+    httpGet.mockImplementation((url: string) =>
+      of(url.endsWith('/documents') ? [{ kind: 'CONTRACT', id: 'd2' }] : []),
+    );
+    service.refreshRentalState(RID);
+    signature.next({ status: 'SIGNED' });
+    expect(service.rentalState(RID)()?.documents[0]?.id).toBe('d2');
+    expect(service.rentalState(RID)()?.contractSignature?.status).toBe('SIGNED');
   });
 
   /**

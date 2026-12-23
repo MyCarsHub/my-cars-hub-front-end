@@ -46,12 +46,13 @@ class BoxHost {}
 
 @Component({
   imports: [CheckRow],
-  template: `<app-check-row required [(checked)]="on" [error]="error()"
+  template: `<app-check-row required [(checked)]="on" [error]="error()" [disabled]="off()"
     >Aceito o <a href="#">termo</a></app-check-row
   >`,
 })
 class CheckHost {
   readonly on = signal(false);
+  readonly off = signal(false);
   readonly error = signal<string | null>('Marque para continuar.');
 }
 
@@ -133,6 +134,22 @@ describe('escolhas de formulário no visual novo', () => {
     f.detectChanges();
     expect(box.hasAttribute('aria-invalid')).toBe(false);
     expect(root.querySelector('label a')).not.toBeNull();
+  });
+
+  it('caixa de marcar desligada: o toque não muda a resposta, e volta a mudar depois', () => {
+    const f = renderNext(CheckHost);
+    const root = f.nativeElement as HTMLElement;
+    const box = q<HTMLInputElement>(root, 'input[type="checkbox"]');
+    expect(box.disabled).toBe(false);
+    f.componentInstance.off.set(true);
+    f.detectChanges();
+    expect(box.disabled).toBe(true);
+    q(root, 'label').click();
+    expect(f.componentInstance.on()).toBe(false);
+    f.componentInstance.off.set(false);
+    f.detectChanges();
+    box.click();
+    expect(f.componentInstance.on()).toBe(true);
   });
 
   it('chave com explicação: o "i" não liga nem desliga', () => {

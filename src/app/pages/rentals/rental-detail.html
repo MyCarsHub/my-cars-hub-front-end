@@ -1,19 +1,44 @@
-<app-default-page-layout
-  title="Detalhes do aluguel"
-  [description]="pageDescription"
->
+<app-default-page-layout [title]="pageTitle()" [description]="pageLine()">
+  @if (next()) {
+    <app-back-link pageBack placement="none" class="next:lg:mb-4" [link]="list.link" label="Aluguéis" />
+  }
+  @if (next() && statusInfo(); as s) {
+    <app-status-chip pageBadge size="sm" [colorClass]="s.chip">{{ s.label }}</app-status-chip>
+  }
   @if (!isDriver && rental(); as r) {
-    <app-detail-actions pageActions menu label="Ações do aluguel"
-      [heading]="driverNameSig() === '—' ? null : (driverNameSig() | personName)" [subtitle]="vehicleLabel() && vehiclePlate() !== '—' ? vehiclePlate() + ', ' + vehicleLabel() : null"
-      [editRouterLink]="['/alugueis', r.id, 'editar']" [deleteDisabled]="editSession()"
-      deleteDisabledReason="No modo edição, use Excluir aluguel no bloco de ações do administrador."
-      (delete)="askDelete()" />
+    <div pageActions class="contents next:flex next:flex-none next:items-center next:gap-2">
+      @if (next()) {
+        <app-rental-head-actions
+          [canActivate]="canActivate()" [canRenew]="canRenew()" [canComplete]="canComplete()" [busy]="activateBusy()"
+          (activate)="activate()" (renew)="openRenew()" (complete)="askComplete()" />
+      }
+      <app-detail-actions menu label="Ações do aluguel"
+        [heading]="driverNameSig() === '—' ? null : (driverNameSig() | personName)" [subtitle]="vehicleLine() || null" [photo]="vehicle().photoUrl ?? null"
+        [editRouterLink]="['/alugueis', r.id, 'editar']" [deleteDisabled]="editSession()"
+        deleteDisabledReason="No modo edição, use Excluir aluguel no bloco de ações do administrador."
+        (delete)="askDelete()">
+        @if (canRenew()) {
+          <button type="button" dataListMenuItem (click)="openRenew()"><app-icon name="refresh" [size]="24" /> Renovar aluguel</button>
+        }
+        @if (canComplete()) {
+          <button type="button" dataListMenuItem (click)="askComplete()"><app-icon name="check" [size]="24" /> Concluir aluguel</button>
+        }
+        @if (r.status === 'RESERVED') {
+          <button type="button" dataListMenuItem (click)="checklist()?.openStep('CONTRACT')"><app-icon name="file" [size]="24" /> Ver contrato</button>
+          <button type="button" dataListMenuItem (click)="checklist()?.openStep('CHECKIN')"><app-icon name="camera" [size]="24" /> Fazer a vistoria</button>
+        }
+        <button type="button" dataListMenuItem (click)="notesPanel()?.startCreate()"><app-icon name="note" [size]="24" /> Nova anotação</button>
+        @if (canCancel()) {
+          <button type="button" dataListMenuItem="danger" (click)="askCancel()"><app-icon name="ban" [size]="24" /> Cancelar aluguel</button>
+        }
+      </app-detail-actions>
+    </div>
   }
   @if (loading() && !rental()) {
-    <div class="space-y-3">
-      <div class="h-24 rounded-xl bg-placeholder-fill animate-pulse"></div>
-      <div class="h-40 rounded-xl bg-placeholder-fill animate-pulse"></div>
-      <div class="h-40 rounded-xl bg-placeholder-fill animate-pulse"></div>
+    <div class="space-y-3 next:space-y-stack" aria-busy="true">
+      <div class="h-24 next:h-80 rounded-xl next:rounded-card bg-placeholder-fill animate-pulse"></div>
+      <div class="h-40 rounded-xl next:rounded-card bg-placeholder-fill animate-pulse"></div>
+      <div class="h-40 rounded-xl next:rounded-card bg-placeholder-fill animate-pulse"></div>
     </div>
   }
 
@@ -29,6 +54,9 @@
         </button>
       </app-alert-banner>
     </div>
+  }
+  @if (loadFailed(); as why) {
+    <app-load-failed [message]="why" (retry)="load()" (back)="list.go()" />
   }
 
   @if (supportDeleteRemovals(); as removals) {
@@ -72,11 +100,14 @@
           </button>
         </app-alert-banner>
       }
-      <!-- V151 (RenR1/R6): "Termina em N dias" pintado de laranja; depois de renovar, verde. -->
+      <!-- V151 (RenR1/R6): "Termina em N dias" pintado de laranja; depois de renovar, verde.
+           No visual novo o laranja da tela é a ação: o aviso vai no azul oficial. -->
       @if (rentalNotice(); as n) {
         <div
-          class="flex items-start gap-3.5 rounded-2xl p-4 text-white"
+          class="flex items-start gap-3.5 rounded-2xl next:rounded-card p-4 next:p-card text-white"
           [class.bg-primary-500]="n.tone === 'orange'"
+          [class.next:bg-brand-blue]="n.tone === 'orange'"
+          [class.next:text-on-brand-blue]="n.tone === 'orange'"
           [class.bg-success-500]="n.tone === 'green'"
           role="status"
           data-testid="rental-end-notice"
@@ -125,223 +156,45 @@
         [automaticCharge]="r.automaticCharge"
         [contractSource]="r.contractSource"
         [wasActivated]="wasActivated()"
+        [rental]="r" [driverName]="driverNameSig()" [vehicle]="vehicle()" [today]="flexToday()"
         (activateRequested)="activate()"
       />
 
-      <!-- Header identification -->
-      <app-page-card title="Identificação">
-        <div class="p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div class="min-w-0">
-            <p class="text-xs uppercase tracking-wide text-fg-faint font-semibold">Veículo</p>
-            <p class="text-lg font-semibold text-fg tabular-nums tracking-wider">
-              {{ vehiclePlate() }}
-            </p>
-            <p class="text-sm text-fg-subtle truncate">{{ vehicleLabel() }}</p>
-            <p class="mt-2 text-xs uppercase tracking-wide text-fg-faint font-semibold">Motorista</p>
-            <p class="text-sm text-fg-body">{{ driverNameSig() | personName }}</p>
-          </div>
-          <div class="shrink-0 flex flex-wrap items-center gap-2 sm:flex-col sm:items-end">
-            @if (statusInfo(); as s) {
-              <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold"
-                [class]="s.chip">
-                {{ s.label }}
-              </span>
-            }
-            <!-- Integração Asaas: cobrança gerada/baixada automaticamente. -->
-            @if (r.automaticCharge && !isDriver) {
-              <span
-                title="Cobrança automática via Asaas"
-                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs
-                       font-semibold bg-surface-sunken next:bg-chip-neutral text-fg-soft">
-                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"
-                  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
-                </svg>
-                Cobrança automática via Asaas
-              </span>
-            }
-          </div>
+      <div class="space-y-4 sm:space-y-6 next:space-y-0 next:grid next:gap-stack next:md:grid-cols-2 next:lg:grid-cols-3">
+        <app-rental-identity-card class="next:md:max-lg:col-span-2"
+          [rental]="r" [plate]="vehiclePlate()" [vehicleLabel]="vehicleLabel()" [driverName]="driverNameSig()"
+          [vehicle]="vehicle()" [isDriver]="isDriver" [refundPending]="caucaoRefundPending()" />
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 next:contents">
+          <app-rental-period-card [rental]="r" [chargesFlex]="chargesFlex()" [today]="flexToday()" />
+          <app-rental-values-card [rental]="r" [inAgreementCents]="caucaoInAgreementCents()" [account]="asaasAccountRow()" />
         </div>
-
-        @if (isTerminal()) {
-          <div class="border-t border-edge-soft px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-4 gap-y-2 text-xs">
-            <div class="flex items-baseline gap-1.5">
-              <span class="uppercase tracking-wide text-fg-faint font-semibold">
-                {{ r.status === 'CANCELED' ? 'Cancelado em' : 'Concluído em' }}
-              </span>
-              <span class="tabular-nums text-fg-soft">{{ endDateLabel() }}</span>
-            </div>
-
-            @if (r.endedEarly) {
-              <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200 text-[11px] font-semibold">
-                Encerrado antes do prazo
-              </span>
-            }
-
-            @if (r.caucaoAmount > 0) {
-              <div class="flex items-baseline gap-1.5">
-                <span class="uppercase tracking-wide text-fg-faint font-semibold">Caução</span>
-                @if (r.caucaoRefundMethod === 'NONE') {
-                  <span class="text-fg-soft">Retida pelo locador</span>
-                } @else if (caucaoRefundPending()) {
-                  <span class="text-amber-800 dark:text-amber-200" data-testid="caucao-refund-pending-summary">
-                    Estorno não confirmado pelo Asaas
-                  </span>
-                } @else if (r.caucaoRefundedAmount != null && r.caucaoRefundedAmount > 0) {
-                  <span class="tabular-nums text-fg-soft">
-                    {{ formatCurrency(r.caucaoRefundedAmount) }}
-                    <span class="text-fg-faint">· {{ refundMethodLabel() }}</span>
-                  </span>
-                } @else {
-                  <span class="text-fg-subtle">—</span>
-                }
-              </div>
-            }
-
-            @if (r.endReason) {
-              <div class="basis-full sm:basis-auto sm:flex-1 min-w-0">
-                <span class="uppercase tracking-wide text-fg-faint font-semibold">Motivo</span>
-                <span class="ml-1.5 text-fg-soft">{{ r.endReason }}</span>
-              </div>
-            }
-          </div>
-        }
-      </app-page-card>
-
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-        <app-rental-period-card [rental]="r" [chargesFlex]="chargesFlex()" />
-
-        <app-page-card title="Valores">
-          <div class="p-4 sm:p-6 space-y-2">
-            <div class="flex items-baseline justify-between">
-              <span class="text-xs uppercase tracking-wide text-fg-faint font-semibold">Cobrança</span>
-              <span class="tabular-nums text-fg-body">{{ billingFrequencyLabel(r.billingFrequency) }}</span>
-            </div>
-            <div class="flex items-baseline justify-between">
-              <span class="text-xs uppercase tracking-wide text-fg-faint font-semibold">{{ rateLabel(r.billingFrequency) }}</span>
-              <span class="tabular-nums text-fg-body">{{ formatCurrency(r.periodRate) }}</span>
-            </div>
-            <div class="flex items-baseline justify-between">
-              <span class="text-xs uppercase tracking-wide text-fg-faint font-semibold">Caução</span>
-              <span class="tabular-nums text-fg-body">
-                @if (r.caucaoAmount > 0) {
-                  {{ formatCurrency(r.caucaoAmount) }}
-                } @else {
-                  <span class="text-fg-faint">—</span>
-                }
-              </span>
-            </div>
-            <div class="flex items-baseline justify-between pt-2 border-t border-edge-soft">
-              <span class="text-xs uppercase tracking-wide text-fg-faint font-semibold" data-testid="values-total-label">
-                {{ caucaoInAgreementCents() > 0 ? 'Aluguel + acordos' : 'Total' }}
-              </span>
-              <span class="text-lg font-semibold text-primary-700 dark:text-primary-400 tabular-nums">
-                {{ formatCurrency(r.totalAmount) }}
-              </span>
-            </div>
-            <!-- N10 — a caução que entrou num acordo é cobrada pelo acordo: não conta duas vezes. -->
-            @if (caucaoInAgreementCents() > 0) {
-              <p class="text-xs text-fg-subtle" data-testid="values-caucao-in-agreement">
-                Inclui {{ formatCurrency(caucaoInAgreementCents()) }} da caução, que passou a ser cobrada no acordo.
-              </p>
-            }
-            <!-- V170 — em qual conta Asaas o aluguel cobra; só quando a empresa tem duas contas. -->
-            @if (asaasAccountRow(); as acc) {
-              <div class="pt-2" data-testid="values-asaas-account">
-                <span class="block text-xs uppercase tracking-wide text-fg-faint font-semibold">Cobra na conta Asaas</span>
-                <span class="block mt-1 font-semibold text-fg break-words">{{ acc.value }}</span>
-                @if (acc.note) {
-                  <span class="block mt-0.5 text-sm text-fg-muted">{{ acc.note }}</span>
-                }
-              </div>
-            }
-          </div>
-        </app-page-card>
       </div>
 
+      <app-rental-kpi-cards
+        [paidCents]="paidCents()" [remainingCents]="remainingCents()" [nextCharge]="nextCharge()"
+        [paidCount]="paidCount()" [totalCount]="totalCount()" [progressPct]="progressPct()"
+        [renegotiatedCents]="renegotiatedCents()" [renegotiatedCaption]="renegotiatedCaption()"
+        [chargesFlex]="chargesFlex()" [frequency]="r.billingFrequency" [active]="r.status === 'ACTIVE'" [today]="flexToday()"
+      />
 
-      <!-- KPI cards — mesmo shell/estilo do financing-detail -->
-      <div class="grid grid-cols-2 gap-3"
-        [class.lg:grid-cols-4]="renegotiatedCents() === 0"
-        [class.lg:grid-cols-5]="renegotiatedCents() > 0">
-        <!-- FEAT-0573 (canvas aprovado, item 1): com CHARGES_FLEX, recebido pintado de verde. -->
-        @if (chargesFlex()) {
-          <app-painted-card tone="green" class="!p-4 !gap-1" data-testid="kpi-received-painted">
-            <p class="text-xs uppercase tracking-wide text-white/90">Valor recebido</p>
-            <p class="text-lg font-semibold tabular-nums">{{ formatCurrency(paidCents()) }}</p>
-          </app-painted-card>
-        } @else {
-        <div class="rounded-2xl border border-edge bg-surface p-4" data-testid="kpi-received">
-          <p class="text-xs uppercase tracking-wide text-fg-faint">Valor recebido</p>
-          <p class="mt-1 text-lg font-semibold text-fg tabular-nums">
-            {{ formatCurrency(paidCents()) }}
-          </p>
-        </div>
-        }
-        <div class="rounded-2xl border border-edge bg-surface p-4" data-testid="kpi-remaining">
-          <p class="text-xs uppercase tracking-wide text-fg-faint">Valor restante</p>
-          <p class="mt-1 text-lg font-semibold text-fg tabular-nums">
-            {{ formatCurrency(remainingCents()) }}
-          </p>
-        </div>
-        <!-- FEAT-0573 (canvas aprovado, item 1): com CHARGES_FLEX, próximo recebimento laranja. -->
-        @if (chargesFlex()) {
-          <app-painted-card tone="orange" class="!p-4 !gap-1" data-testid="kpi-next-painted">
-            <p class="text-xs uppercase tracking-wide text-white/90">Próximo recebimento</p>
-            @if (nextCharge(); as n) {
-              <p class="text-lg font-semibold tabular-nums">{{ formatDate(n.dueDate) }}</p>
-              <p class="text-xs text-white/90 tabular-nums">{{ formatCurrency(n.amount) }}</p>
-            } @else {
-              <p class="text-lg font-semibold tabular-nums">—</p>
-            }
-          </app-painted-card>
-        } @else {
-        <div class="rounded-2xl border border-edge bg-surface p-4">
-          <p class="text-xs uppercase tracking-wide text-fg-faint">Próximo recebimento</p>
-          @if (nextCharge(); as n) {
-            <p class="mt-1 text-lg font-semibold text-fg tabular-nums">
-              {{ formatDate(n.dueDate) }}
-            </p>
-            <p class="text-xs text-fg-subtle tabular-nums mt-0.5">
-              {{ formatCurrency(n.amount) }}
-            </p>
-          } @else {
-            <p class="mt-1 text-lg font-semibold text-fg-faint tabular-nums">—</p>
-          }
-        </div>
-        }
-        <div class="rounded-2xl border border-edge bg-surface p-4">
-          <p class="text-xs uppercase tracking-wide text-fg-faint">Progresso</p>
-          <p class="mt-1 text-lg font-semibold text-fg tabular-nums">{{ progressPct() }}%</p>
-          <div class="mt-2 h-1.5 rounded-full bg-placeholder-fill overflow-hidden">
-            <div
-              class="h-full bg-primary-500"
-              [style.width.%]="progressPct()"
-              aria-hidden="true"
-            ></div>
-          </div>
-          <p class="mt-1 text-xs text-fg-subtle tabular-nums">
-            {{ paidCount() }} / {{ totalCount() }} períodos
-          </p>
-        </div>
-        <!-- FEAT-0573 — só existe quando alguma cobrança virou acordo. -->
-        @if (renegotiatedCents() > 0) {
-          <div class="rounded-2xl border border-edge bg-surface p-4 enter-up" data-testid="kpi-renegotiated">
-            <p class="text-xs uppercase tracking-wide text-fg-faint">Renegociado</p>
-            <p class="mt-1 text-lg font-semibold text-fg tabular-nums">
-              {{ formatCurrency(renegotiatedCents()) }}
-            </p>
-            <p class="text-xs text-fg-subtle mt-0.5">{{ renegotiatedCaption() }}</p>
-          </div>
-        }
-      </div>
-
+      <!-- Visual novo: as cobranças à esquerda e o resto à direita no computador; empilhado antes disso. -->
+      <div class="space-y-4 sm:space-y-6 next:space-y-0 next:grid next:gap-stack next:items-start next:lg:grid-cols-[minmax(0,1.88fr)_minmax(0,1fr)]">
+      <div class="space-y-4 sm:space-y-6 next:space-y-stack min-w-0">
       <!--
         Caução e cobranças do OPERADOR. O motorista não chega a esta tela (a rota `/alugueis/:id`
         dele é `DriverRentalDetail`, escolhida por `driverRoleMatch`); o corte fica como defesa.
       -->
-      @if (!isDriver) {
+      @if (!isDriver && next()) {
+        <!-- A decisão da caução (FEAT-0785) entra em `depositNotesTpl`, logo abaixo da lista. -->
+        <app-rental-charges-card
+          [charges]="scheduleCharges()" [deposit]="caucaoRows()" [depositPlan]="depositPlan()" [depositOutside]="caucaoReceivedOutside()"
+          [status]="r.status" [frequency]="r.billingFrequency" [today]="flexToday()"
+          [paidCount]="paidCount()" [totalCount]="totalCount()" [overdueCount]="overdueCount()"
+          [nameOf]="chargeName" [originalOf]="chargeOriginal"
+          [menu]="chargeMenu" [notes]="rowNotes" [depositNotes]="depositNotesTpl"
+          [depositMenu]="canMarkCaucaoAsPaidPlaceholder() || canUnmarkCaucaoPlaceholder() ? caucaoPlaceholderMenu : null"
+        />
+      } @else if (!isDriver) {
       <!-- Caução — card dedicado ACIMA do cronograma. -->
       <app-page-card
         title="Caução"
@@ -538,74 +391,12 @@
               </table>
             </div>
 
-            @if (!caucaoReceivedOutside()) {
-              <p class="text-[11px] text-fg-subtle mt-1">
-                Marque como paga quando receber o valor da caução por fora (dinheiro, PIX, transferência).
-              </p>
-            }
           } @else {
             <p class="text-sm text-fg-subtle text-center py-6">
               Sem caução configurada para este aluguel.
             </p>
           }
-
-          @if (readOnlySession() && caucaoCharge()) {
-            <p class="text-xs text-fg-subtle" data-testid="cancel-charge-readonly-note">
-              Sessão somente leitura: para cancelar ou gerar a cobrança da caução, abra o modo edição
-              na página da empresa.
-            </p>
-          }
-          @if (caucaoRefundState(); as state) {
-            <p class="text-sm text-fg-soft tabular-nums" data-testid="caucao-refund-state">{{ state }}</p>
-          }
-          @if (caucaoRefundPending()) {
-            <div data-testid="caucao-refund-pending-banner">
-              <app-alert-banner
-                variant="warning"
-                message="O Asaas não confirmou o estorno da caução. Ele pode ter entrado: confira no Asaas. No menu da caução, tente de novo ou registre a devolução por fora."
-              />
-            </div>
-          }
-          @if (cancelChargeResult(); as res) {
-            <div data-testid="cancel-charge-result">
-              <app-alert-banner
-                [variant]="res.tone"
-                [message]="res.hint ? res.message + ' ' + res.hint : res.message"
-              />
-            </div>
-          }
-          @if (canGenerateCaucaoCharge()) {
-            <button
-              type="button"
-              (click)="generateCaucaoCharge()"
-              [disabled]="generatingCaucao()"
-              class="min-h-11 w-full sm:w-auto px-4 rounded-xl border border-edge bg-surface
-                     text-sm font-semibold text-fg-soft hover:bg-surface-muted focus:outline-none
-                     focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2
-                     disabled:opacity-60"
-              data-testid="generate-caucao-charge"
-            >
-              {{ generatingCaucao() ? 'Gerando…' : 'Gerar nova cobrança da caução' }}
-            </button>
-          }
-          @if (caucaoReceivedOutside()) {
-            <p class="text-[11px] text-fg-subtle" data-testid="caucao-received-note">
-              Caução marcada como recebida — nenhuma cobrança será feita no Asaas.
-            </p>
-          }
-          @if (caucaoStaleOpenCharge()) {
-            <div data-testid="caucao-open-charge-banner"
-              class="rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 text-blue-900 dark:text-blue-200 text-sm p-3 flex items-start gap-2">
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
-                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                stroke-linejoin="round" class="shrink-0 mt-0.5 text-blue-600 dark:text-blue-300" aria-hidden="true">
-                <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
-              </svg>
-              <div class="min-w-0 text-xs leading-relaxed">
-                Há uma cobrança de caução aberta no Asaas. Salve o aluguel em Editar para cancelá-la.
-              </div>
-            </div>
-          }
+          <ng-container [ngTemplateOutlet]="depositNotesTpl" />
         </div>
       </app-page-card>
       }
@@ -649,7 +440,7 @@
         </app-page-card>
       }
 
-      @if (!isDriver) {
+      @if (!isDriver && !next()) {
       <!-- Cronograma de cobrança (RENTAL_PERIOD + RENTAL_TOTAL, sem CAUCAO) -->
       <app-page-card
         title="Cronograma de cobrança"
@@ -829,85 +620,14 @@
       </app-page-card>
       }
 
-      <!-- Histórico de status -->
-      <app-page-card
-        title="Histórico de status"
-        [collapsible]="true"
-        [defaultOpen]="true"
-        storageKey="rental-detail:history"
-      >
-        <div class="p-4 sm:p-6">
-          <div>
-            @if (historyLoading()) {
-              <div class="space-y-3">
-                <div class="h-14 rounded-xl bg-placeholder-fill animate-pulse"></div>
-                <div class="h-14 rounded-xl bg-placeholder-fill animate-pulse"></div>
-              </div>
-            } @else if (history().length === 0) {
-              <p class="text-sm text-fg-subtle text-center py-6">
-                Nenhum evento registrado.
-              </p>
-            } @else {
-              <ol class="relative border-l-2 border-edge pl-5 space-y-4">
-                @for (entry of history(); track entry.id) {
-                  <li class="relative">
-                    <!-- Bolinha colorida pelo status destino -->
-                    <span
-                      class="absolute -left-[27px] top-1 inline-flex h-4 w-4 items-center justify-center rounded-full ring-4 ring-surface"
-                      [style.background-color]="historyStatusMeta(entry.toStatus).color"
-                      aria-hidden="true"
-                    ></span>
+      </div>
 
-                    <div class="flex flex-col gap-1">
-                      <div class="flex flex-wrap items-center gap-2">
-                        @if (entry.fromStatus) {
-                          <span
-                            class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
-                            [class]="historyStatusMeta(entry.fromStatus).chip"
-                          >
-                            {{ historyStatusMeta(entry.fromStatus).label }}
-                          </span>
-                          <span class="text-fg-faint text-xs" aria-hidden="true">→</span>
-                        } @else {
-                          <span class="text-xs text-fg-subtle font-medium">Criado como</span>
-                        }
-                        <span
-                          class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold"
-                          [class]="historyStatusMeta(entry.toStatus).chip"
-                        >
-                          {{ historyStatusMeta(entry.toStatus).label }}
-                        </span>
-                      </div>
+      <div class="space-y-4 sm:space-y-6 next:space-y-stack min-w-0">
+      <app-rental-history-card [history]="history()" [loading]="historyLoading()" [failed]="historyFailed()" (retry)="loadHistory(r.id)" />
 
-                      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-subtle">
-                        <span class="tabular-nums">{{ formatDateTime(entry.createdAt) }}</span>
-                        @if (entry.changedByName) {
-                          <span class="inline-flex items-center gap-1">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"
-                              viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                              <circle cx="12" cy="7" r="4"/>
-                            </svg>
-                            {{ entry.changedByName | personName }}
-                          </span>
-                        }
-                      </div>
-
-                      @if (entry.reason) {
-                        <p class="text-xs text-fg-muted mt-1">{{ entry.reason }}</p>
-                      }
-                    </div>
-                  </li>
-                }
-              </ol>
-            }
-          </div>
-        </div>
-      </app-page-card>
-
-      <!-- V151 (RenR1/D1): "Renovar aluguel" acima das ações do ciclo de vida, laranja sólido. -->
-      @if (canRenew()) {
+      <!-- V151 (RenR1/D1): "Renovar aluguel" acima das ações do ciclo de vida, laranja sólido.
+           No visual novo ela, o ativar e o concluir moram no topo, e o cancelar nos 3 pontos. -->
+      @if (canRenew() && !next()) {
         <div class="flex sm:justify-end">
           <button type="button"
             data-testid="renew-open"
@@ -921,7 +641,7 @@
       }
 
       <!-- Actions -->
-      @if (canCancel() || canComplete() || canActivate()) {
+      @if (!next() && (canCancel() || canComplete() || canActivate())) {
         <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
           @if (canCancel()) {
             <button type="button"
@@ -968,17 +688,18 @@
       }
 
       @if (!isDriver) {
-        <app-linked-fines-card [rentalId]="r.id" [vehiclePlate]="vehiclePlate()" />
-        <app-notes-panel linkType="RENTAL" defaultKind="COMPLAINT" [linkId]="r.id" [linkLabel]="vehiclePlate()" />
+        <app-linked-fines-card headInside [rentalId]="r.id" [vehiclePlate]="vehiclePlate()" />
+        <div class="space-y-4 sm:space-y-6 next:space-y-0 next:grid next:gap-stack next:items-start next:md:grid-cols-2 next:lg:grid-cols-1">
+          <app-notes-panel linkType="RENTAL" defaultKind="COMPLAINT" [linkId]="r.id" [linkLabel]="vehiclePlate()" />
+          @if (r.notes || next()) {
+            <app-page-card title="Observações">
+              <div class="p-4 sm:p-6 text-sm next:text-base text-fg-soft next:text-fg-muted whitespace-pre-line wrap-anywhere">{{ r.notes || 'Sem observações neste aluguel.' }}</div>
+            </app-page-card>
+          }
+        </div>
       }
-
-      @if (r.notes && !isDriver) {
-        <app-page-card title="Observações">
-          <div class="p-4 sm:p-6 text-sm text-fg-soft whitespace-pre-line">
-            {{ r.notes }}
-          </div>
-        </app-page-card>
-      }
+      </div>
+      </div>
 
       <!-- Mobile actions (bottom) -->
       @if (!isDriver) {
@@ -988,7 +709,9 @@
       }
     </div>
 
-    <app-back-link [link]="list.link" label="Voltar para a lista" />
+    @if (!next()) {
+      <app-back-link [link]="list.link" label="Voltar para a lista" />
+    }
 
     @if (renewOpen() && canRenew()) {
       <app-renew-sheet
@@ -1001,6 +724,88 @@
   }
 </app-default-page-layout>
 
+<!-- O que a tela diz da caução embaixo da linha dela, nos dois visuais. -->
+<ng-template #depositNotesTpl>
+  @if (depositPlan() && !caucaoReceivedOutside()) {
+    <p class="text-[11px] next:text-sm text-fg-subtle next:text-fg-muted mt-1"> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->
+      Marque como paga quando receber o valor da caução por fora (dinheiro, PIX, transferência).
+    </p>
+  }
+  @if (readOnlySession() && caucaoCharge()) {
+    <p class="text-xs next:text-sm text-fg-subtle next:text-fg-muted" data-testid="cancel-charge-readonly-note">
+      Sessão somente leitura: para cancelar ou gerar a cobrança da caução, abra o modo edição
+      na página da empresa.
+    </p>
+  }
+  @if (caucaoRefundState(); as state) {
+    <p class="text-sm text-fg-soft tabular-nums" data-testid="caucao-refund-state">{{ state }}</p>
+  }
+  @if (caucaoRefundPending()) {
+    <div data-testid="caucao-refund-pending-banner">
+      <app-alert-banner
+        variant="warning"
+        message="O Asaas não confirmou o estorno da caução. Ele pode ter entrado: confira no Asaas. No menu da caução, tente de novo ou registre a devolução por fora."
+      />
+    </div>
+  }
+  @if (cancelChargeResult(); as res) {
+    <div data-testid="cancel-charge-result">
+      <app-alert-banner
+        [variant]="res.tone"
+        [message]="res.hint ? res.message + ' ' + res.hint : res.message"
+      />
+    </div>
+  }
+  @if (canGenerateCaucaoCharge() && next()) {
+    <button type="button" appButton="neutral" class="w-full sm:w-auto" data-testid="generate-caucao-charge"
+      [phase]="generatingCaucao() ? 'busy' : 'idle'" (click)="generateCaucaoCharge()">Gerar nova cobrança da caução</button>
+  } @else if (canGenerateCaucaoCharge()) {
+    <button
+      type="button"
+      (click)="generateCaucaoCharge()"
+      [disabled]="generatingCaucao()"
+      class="min-h-11 w-full sm:w-auto px-4 rounded-xl border border-edge bg-surface
+             text-sm font-semibold text-fg-soft hover:bg-surface-muted focus:outline-none
+             focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2
+             disabled:opacity-60"
+      data-testid="generate-caucao-charge"
+    >
+      {{ generatingCaucao() ? 'Gerando…' : 'Gerar nova cobrança da caução' }}
+    </button>
+  }
+  @if (caucaoReceivedOutside()) {
+    <p class="text-[11px] next:text-sm text-fg-subtle next:text-fg-muted" data-testid="caucao-received-note"> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->
+      Caução marcada como recebida{{ next() ? '. Nenhuma' : ' — nenhuma' }} cobrança será feita no Asaas.
+    </p>
+  }
+  @if (caucaoStaleOpenCharge() && next()) {
+    <app-alert-banner variant="info" data-testid="caucao-open-charge-banner"
+      message="Há uma cobrança de caução aberta no Asaas. Salve o aluguel em Editar para cancelá-la." />
+  } @else if (caucaoStaleOpenCharge()) {
+    <div data-testid="caucao-open-charge-banner"
+      class="rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 text-blue-900 dark:text-blue-200 text-sm p-3 flex items-start gap-2">
+      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
+        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+        stroke-linejoin="round" class="shrink-0 mt-0.5 text-blue-600 dark:text-blue-300" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+      </svg>
+      <div class="min-w-0 text-xs leading-relaxed">
+        Há uma cobrança de caução aberta no Asaas. Salve o aluguel em Editar para cancelá-la.
+      </div>
+    </div>
+  }
+</ng-template>
+
+<!-- Visual novo: o que a linha da cobrança ganha embaixo dela (acordo, consulta ao Asaas, falha, sem ação). -->
+<ng-template #rowNotes let-charge>
+  <ng-container [ngTemplateOutlet]="flexRowNotes" [ngTemplateOutletContext]="{ $implicit: charge }" />
+  <ng-container [ngTemplateOutlet]="reconcileNoteTpl" [ngTemplateOutletContext]="{ $implicit: charge }" />
+  @if (charge.kind !== 'CAUCAO') {
+    <ng-container [ngTemplateOutlet]="failureNoteTpl" [ngTemplateOutletContext]="{ $implicit: charge, compact: true }" />
+  }
+  <ng-container [ngTemplateOutlet]="noActionNoteTpl" [ngTemplateOutletContext]="{ $implicit: charge, compact: true }" />
+</ng-template>
+
 <!--
   "Conferir no Asaas" no cartão mobile: linha própria (basis-full) para não espremer
   os botões de ação, com alvo de 44px. `name` completa o nome acessível.
@@ -1010,59 +815,10 @@
   `compact` = cartao do celular: no maximo tres linhas, o texto inteiro fica no `title`.
 -->
 <ng-template #failureNoteTpl let-charge let-compact="compact">
-  @if (charge.status === 'FAILED' && charge.failureNotice && !isDriver) {
-    <!-- V118 — o aviso pronto: o que houve, o motivo, o que corrigir, e o botão. -->
-    <div
-      data-testid="charge-failure-notice"
-      class="rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 p-2.5"
-      [class.basis-full]="compact"
-      [class.mt-1]="!compact"
-      [class.max-w-sm]="!compact"
-    >
-      <p
-        class="text-amber-900 dark:text-amber-100 leading-snug"
-        [class.text-base]="compact"
-        [class.text-sm]="!compact"
-      >
-        {{ charge.failureNotice }}
-      </p>
-      @if (canRetryCharge(charge)) {
-        <button
-          type="button"
-          data-testid="charge-regenerate"
-          (click)="retryCharge(charge)"
-          [disabled]="retrying() !== null"
-          class="mt-2 min-h-11 px-4 rounded-xl bg-amber-700 dark:bg-amber-400 text-white dark:text-amber-950 text-sm font-semibold disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
-        >
-          {{ retrying() === charge.id ? 'Gerando…' : 'Gerar de novo' }}
-        </button>
-      }
-    </div>
-  } @else if (charge.status === 'FAILED' && charge.failureReason) {
-    <p
-      data-testid="charge-failure-reason"
-      [title]="charge.failureReason"
-      class="text-rose-700 dark:text-rose-300 leading-snug"
-      [class.basis-full]="compact"
-      [class.line-clamp-3]="compact"
-      [class.text-base]="compact"
-      [class.text-xs]="!compact"
-      [class.mt-1]="!compact"
-      [class.max-w-xs]="!compact"
-    >
-      {{ charge.failureReason }}
-    </p>
-  }
-  @if ((charge.reissueCount ?? 0) > 0 && !isDriver) {
-    <p
-      data-testid="charge-reissued"
-      class="text-fg-subtle text-xs"
-      [class.basis-full]="compact"
-      [class.mt-1]="!compact"
-    >
-      Gerada de novo {{ charge.reissueCount === 1 ? '1 vez' : charge.reissueCount + ' vezes' }}
-    </p>
-  }
+  <app-charge-failure-note
+    [charge]="charge" [compact]="compact" [readOnly]="isDriver"
+    [canRetry]="canRetryCharge(charge)" [retrying]="retrying()" (retry)="retryCharge(charge)"
+  />
 </ng-template>
 
 <!-- FIX-0473 — por que a linha não tem "Pagar" (contestada; aberta no Asaas sem link). Só texto. -->
@@ -1102,14 +858,16 @@
     @if (canMarkCaucaoAsPaidPlaceholder()) {
       <button type="button" role="menuitem" (click)="askMarkCaucaoAsPaid()"
         data-testid="caucao-menu-mark"
-        class="w-full text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
+        class="w-full next:flex next:items-center text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
+        @if (next()) { <app-icon name="check-circle" [size]="24" /> }
         Marcar como paga
       </button>
     }
     @if (canUnmarkCaucaoPlaceholder()) {
       <button type="button" role="menuitem" (click)="askUnmarkCaucaoAsPaid()"
         data-testid="caucao-menu-unmark"
-        class="w-full text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
+        class="w-full next:flex next:items-center text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
+        @if (next()) { <app-icon name="undo" [size]="24" /> }
         Desmarcar como paga
       </button>
     }
@@ -1123,47 +881,54 @@
       @if (canPayCharge(charge)) {
         <button type="button" role="menuitem" (click)="payCharge(charge)"
           title="Abre a fatura para pagar"
-          class="w-full text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
+          class="w-full next:flex next:items-center text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
+          @if (next()) { <app-icon name="card" [size]="24" /> }
           Pagar (abrir cobrança)
         </button>
       }
       @if (canViewChargeAtGateway(charge)) {
         <button type="button" role="menuitem" (click)="viewChargeAtGateway(charge)"
           title="Abre a cobrança no site do Asaas para conferir"
-          class="w-full text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
+          class="w-full next:flex next:items-center text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
+          @if (next()) { <app-icon name="bolt" [size]="24" /> }
           Conferir no Asaas
         </button>
       }
       @if (canShareCharge(charge)) {
         <button type="button" role="menuitem" (click)="shareCharge(charge)"
-          class="w-full text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
+          class="w-full next:flex next:items-center text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
+          @if (next()) { <app-icon name="upload" [size]="24" /> }
           Compartilhar
         </button>
       }
       @if (canReconcileCharge(charge)) {
         <button type="button" role="menuitem" (click)="reconcileCharge(charge)"
           [disabled]="reconciling() !== null"
-          class="w-full text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted disabled:opacity-60">
+          class="w-full next:flex next:items-center text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted disabled:opacity-60">
+          @if (next()) { <app-icon name="refresh" [size]="24" /> }
           {{ reconciling() === charge.id ? 'Sincronizando…' : 'Sincronizar com o Asaas' }}
         </button>
       }
       @if (canRetryCharge(charge)) {
         <button type="button" role="menuitem" (click)="retryCharge(charge)"
           [disabled]="retrying() === charge.id"
-          class="w-full text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted disabled:opacity-60">
+          class="w-full next:flex next:items-center text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted disabled:opacity-60">
+          @if (next()) { <app-icon name="repeat" [size]="24" /> }
           {{ retrying() === charge.id ? 'Gerando…' : 'Gerar de novo' }}
         </button>
       }
       @if (canMarkPaidFromMenu(charge)) {
         <button type="button" role="menuitem" (click)="askMarkPaid(charge)"
-          class="w-full text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
+          class="w-full next:flex next:items-center text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
+          @if (next()) { <app-icon name="check-circle" [size]="24" /> }
           Marcar como paga
         </button>
       }
       @if (canUnmarkAsPaid(charge)) {
         <button type="button" role="menuitem" (click)="askUnmarkPaid(charge)"
           data-testid="charge-menu-unmark"
-          class="w-full text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
+          class="w-full next:flex next:items-center text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
+          @if (next()) { <app-icon name="undo" [size]="24" /> }
           Desmarcar como paga
         </button>
       }
@@ -1171,21 +936,24 @@
       @if (canRenegotiate(charge)) {
         <button type="button" role="menuitem" (click)="askRenegotiate(charge)"
           data-testid="charge-menu-renegotiate"
-          class="w-full text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
+          class="w-full next:flex next:items-center text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
+          @if (next()) { <app-icon name="swap" [size]="24" /> }
           Renegociar
         </button>
       }
       @if (canReceiveOutside(charge)) {
         <button type="button" role="menuitem" (click)="askReceivedOutside(charge)"
           data-testid="charge-menu-received-outside"
-          class="w-full text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
+          class="w-full next:flex next:items-center text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
+          @if (next()) { <app-icon name="wallet" [size]="24" /> }
           Recebida por fora
         </button>
       }
       @if (canViewAgreement(charge)) {
         <button type="button" role="menuitem" (click)="openAgreementFor(charge)"
           data-testid="charge-menu-view-agreement"
-          class="w-full text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
+          class="w-full next:flex next:items-center text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
+          @if (next()) { <app-icon name="file" [size]="24" /> }
           Ver acordo
         </button>
       }
@@ -1195,19 +963,22 @@
       @if (canSettleCaucaoRefund(charge)) {
         <button type="button" role="menuitem" (click)="askSettleCaucaoRefund('AUTOMATIC')"
           data-testid="charge-menu-refund-retry"
-          class="w-full text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
+          class="w-full next:flex next:items-center text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
+          @if (next()) { <app-icon name="repeat" [size]="24" /> }
           Tentar estorno de novo
         </button>
         <button type="button" role="menuitem" (click)="askSettleCaucaoRefund('MANUAL')"
           data-testid="charge-menu-refund-manual"
-          class="w-full text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
+          class="w-full next:flex next:items-center text-left text-sm px-4 py-3 min-h-[44px] text-fg-soft hover:bg-surface-muted">
+          @if (next()) { <app-icon name="wallet" [size]="24" /> }
           Registrar devolução por fora
         </button>
       }
       @if (canCancelCaucaoCharge(charge)) {
         <button type="button" role="menuitem" (click)="askCancelCharge(charge)"
           data-testid="cancel-charge-item"
-          class="w-full text-left text-sm px-4 py-3 min-h-[44px] text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 border-t border-edge-soft">
+          class="w-full next:flex next:items-center text-left text-sm px-4 py-3 min-h-[44px] text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 border-t next:border-t-0 border-edge-soft">
+          @if (next()) { <app-icon name="ban" [size]="24" /> }
           Cancelar cobrança
         </button>
       }
@@ -1220,14 +991,15 @@
   "Recebida por fora" ao lado do pago e quem registrou. Sem esses dados, nada aparece.
 -->
 <ng-template #flexRowNotes let-charge>
-  @if (receivedOutsideTag(charge)) {
+  <!-- No visual novo a própria linha diz "Recebido por fora". -->
+  @if (receivedOutsideTag(charge) && !next()) {
     <span data-testid="charge-received-outside-tag"
       class="mt-0.5 inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200">
       Recebida por fora
     </span>
   }
   @if (settledByLine(charge); as by) {
-    <p class="text-[11px] text-fg-faint" data-testid="charge-settled-by">{{ by }}</p>
+    <p class="text-[11px] next:text-sm text-fg-faint next:text-fg-muted" data-testid="charge-settled-by"> <!-- gate-ok: fe-loose-font-size today's look stays the same with the key off -->{{ by }}</p>
   }
   @if (canViewAgreement(charge)) {
     <button type="button" (click)="openAgreementFor(charge)" data-testid="charge-agreement-link"
