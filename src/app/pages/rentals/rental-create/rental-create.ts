@@ -1,15 +1,7 @@
 import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  ElementRef,
-  Injector,
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector,
   OnInit, ViewEncapsulation, afterNextRender,
-  computed,
-  effect,
-  inject,
-  signal,
-  untracked,
+  computed, effect, inject, signal, untracked,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -91,6 +83,7 @@ import { CreatedView } from './end/created-view';
 import { RcCreateBar } from './end/create-bar';
 import { createdSteps, savedLines } from './end/created-steps';
 import { CreatedSheet, OfflineSheet, OfflineStage } from './end/result-sheets';
+import { StepMark } from '../../../components/core/form-board/step-mark';
 import { BackLink } from '../../../components/core/back-link/back-link';
 import { UiNext } from '../../../services/ui-next.service';
 import { DriverListItem, DriverResponse } from '../../../types/driver.types';
@@ -180,12 +173,12 @@ const SECOND_PART_OFFSET: Readonly<Record<RentalBillingFrequency, number>> = { D
     CreateActions,
     ConfirmSheet,
     BlockedSheet,
-    CreatedView, CreatedSheet, OfflineSheet, RcCreateBar, BackLink,
+    CreatedView, CreatedSheet, OfflineSheet, RcCreateBar, BackLink, StepMark,
     StepProgress,
     OnboardingNextStep, RcBeforeStart, RcFirstPath, RcMoreOptions, RcMissingBar,
   ],
   templateUrl: './rental-create.html',
-  styleUrls: ['../../../components/core/create-card/create-card.css', './rental-create.css', './rental-create.next.css'],
+  styleUrls: ['../../../components/core/create-card/create-card.css', './rental-create.css', './rental-create.next.css', './rental-create.next-parts.css'],
   // Sem encapsulamento: os cards usam as classes `rc-*` desta folha (uma folha só, no orçamento).
   encapsulation: ViewEncapsulation.None,
 })
@@ -525,8 +518,9 @@ export class RentalCreate implements OnInit {
   }
 
   // ------------------------------------------------------------------ motoristas e carros
-  private readonly drivers = signal<DriverListItem[]>([]);
-  private readonly vehicles = signal<VehicleListItem[]>([]);
+  protected readonly notLoaded: never[] = [];
+  protected readonly drivers = signal<DriverListItem[]>(this.notLoaded);
+  protected readonly vehicles = signal<VehicleListItem[]>(this.notLoaded);
   /** Livres no período escolhido; `null` sem período (ninguém aparece ocupado). */
   private readonly freeDriverIds = signal<ReadonlySet<string> | null>(null);
   private readonly freeVehicleIds = signal<ReadonlySet<string> | null>(null);
@@ -1317,7 +1311,7 @@ export class RentalCreate implements OnInit {
             if (refusal) this.openMissingSheet(refusal.missing, refusal.issues);
             else {
               this.checkFailed.set(true);
-              if (this.next() && (err as HttpErrorResponse)?.status === 0) this.offline.set('check');
+              if (this.next() && (err as HttpErrorResponse)?.status === 0) this.showOffline('check');
             }
           }
           return of(null);
@@ -1457,7 +1451,7 @@ export class RentalCreate implements OnInit {
     if (this.next() && err.status === 0) {
       this.apiErrors.claim(err);
       this.confirmOpen.set(false);
-      this.offline.set('create');
+      this.showOffline('create');
       return;
     }
     // Trava no aluguel: the create 409 says what is missing; same sheet, each with "Completar".
@@ -1525,6 +1519,12 @@ export class RentalCreate implements OnInit {
       },
       { injector: this.injector },
     );
+  }
+
+  /** A folha já diz o que houve: o aviso solto de "sem conexão" sai de cima dos botões dela. */
+  private showOffline(stage: OfflineStage): void {
+    for (const n of this.notifications.notifications()) if (n.kind === 'error') this.notifications.dismiss(n.id);
+    this.offline.set(stage);
   }
 
   protected retryOffline(): void {

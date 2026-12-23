@@ -76,6 +76,9 @@ export class RcFirstPath {
       border-radius: 12px; background: var(--color-canvas); color: var(--color-fg); font: inherit; font-size: 16px;
       font-weight: 600; cursor: pointer;
     }
+    :host-context(.ui-next) .mo-title { font-size: var(--text-xl); line-height: 28px; font-weight: 400; letter-spacing: -0.02em; color: var(--color-fg); }
+    :host-context(.ui-next) .mo-tx { font-size: var(--text-base); line-height: 24px; color: var(--color-fg-muted); }
+    :host-context(.ui-next) .mo-btn { border-radius: var(--radius-button); background: var(--color-surface-strong); font-weight: 400; }
     .mo-btn:focus-visible { outline: 2px solid var(--color-primary-400); outline-offset: 2px; }
   `,
 })

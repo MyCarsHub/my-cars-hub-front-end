@@ -2,11 +2,12 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router, provideRouter } from '@angular/router';
-import { EMPTY, Observable, of, throwError } from 'rxjs';
+import { EMPTY, NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CompanyContactGate } from '../../../services/company-contact-gate.service';
 import { DriverService } from '../../../services/driver.service';
+import { NotificationService } from '../../../services/notification.service';
 import { VehiclesService } from '../../../services/vehicles.service';
 import { lookProviders } from '../../../services/ui-next.testing';
 import { AsaasIntegrationService } from '../../company-settings/integrations/asaas-integration.service';
@@ -20,6 +21,7 @@ const PREVIEW = {
   firstDueDate: '2026-11-24', blocker: null,
   charges: [{ kind: 'RENTAL_PERIOD', index: 0, dueDate: '2026-11-24', amountCents: 60_000, destination: 'ASAAS', instalmentIndex: 1, instalmentCount: 1 }],
 };
+const CARS = { content: [{ id: 'veh-1', plate: 'TST0K20', brand: 'Renault', model: 'Logan', sold: false, photoUrl: 'https://fotos.test/logan.jpg' }] };
 const OFFLINE = () => throwError(() => new HttpErrorResponse({ status: 0 }));
 
 interface Page {
@@ -33,7 +35,7 @@ describe('RentalCreate no visual novo', () => {
   let preflight: () => Observable<unknown>;
   let answer: () => Observable<unknown>;
   const vehicles = {
-    list: vi.fn((_: unknown) => of({ content: [{ id: 'veh-1', plate: 'TST0K20', brand: 'Renault', model: 'Logan', sold: false, photoUrl: 'https://fotos.test/logan.jpg' }] })),
+    list: vi.fn((_: unknown) => of(CARS)),
     getOne: () => EMPTY,
   };
   const rentals = {
@@ -82,6 +84,7 @@ describe('RentalCreate no visual novo', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-20T12:00:00-03:00'));
     vi.clearAllMocks();
+    vehicles.list.mockImplementation(() => of(CARS));
     sessionStorage.clear();
     preflight = () => of({ ok: true, issues: [], warnings: [], limits: null });
     answer = () => of({ id: 'ren-1', chargeSync: null });
@@ -95,6 +98,13 @@ describe('RentalCreate no visual novo', () => {
     vehicles.list.mockClear();
     await open(true, false);
     expect(vehicles.list.mock.calls[0][0]).toMatchObject({ size: 500, includePhoto: true });
+  });
+
+  it('com a lista a caminho o campo diz "Carregando…", nunca que não há veículo', async () => {
+    vehicles.list.mockImplementation(() => NEVER as never);
+    await open(true, false);
+    expect(find('vehicle')?.textContent).toContain('Carregando…');
+    expect(find('driver')?.textContent).not.toContain('Carregando…');
   });
 
   it('a barra diz o que falta e, com valor e datas, as semanas e o total', async () => {
@@ -146,14 +156,20 @@ describe('RentalCreate no visual novo', () => {
   });
 
   it('a internet cai ao criar: nada se perde, e tentar de novo confere antes de um segundo POST', async () => {
-    answer = OFFLINE;
     await open(true);
+    const notes = TestBed.inject(NotificationService);
+    answer = () => {
+      notes.error('Sem conexão com o servidor.');
+      return OFFLINE();
+    };
     page().create();
     await settle();
     page().confirmCreate();
     await settle();
     expect(find('offline-sheet')?.textContent).toContain('Não deu para confirmar se o aluguel foi criado');
     expect(page().form.getRawValue().periodRateReais).toBe('600,00');
+    // A folha já diz: o aviso solto de "sem conexão" não cobre os botões dela.
+    expect(notes.notifications()).toEqual([]);
     button('Tentar agora').click();
     await settle();
     expect(rentals.preflight).toHaveBeenCalledTimes(2);

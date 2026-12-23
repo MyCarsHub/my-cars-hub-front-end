@@ -26,6 +26,9 @@ const SHARED_STYLES = `
   .sh-lnk { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: transparent; font: inherit; font-size: 16px; font-weight: 600; color: var(--color-primary-700); cursor: pointer; }
   :host-context(.dark) .sh-lnk, :host-context(.dark) .kv-mu { color: var(--color-primary-400); }
   .sh-btn:focus-visible, .sh-btn2:focus-visible, .sh-lnk:focus-visible, .kv-mu:focus-visible { outline: 2px solid var(--color-primary-400); outline-offset: 2px; }
+  :host-context(.ui-next) .sh-btn { min-height: var(--spacing-action); border-radius: var(--radius-button); font-size: var(--text-base); font-weight: 500; }
+  :host-context(.ui-next) .sh-btn2 { border-radius: var(--radius-button); font-weight: 400; }
+  :host-context(.ui-next) :is(.sh-lnk, .sh-say b) { font-weight: 400; }
   @media (min-width: 1024px) {
     .sh-act { flex-direction: row-reverse; justify-content: flex-start; align-items: center; gap: 12px; }
     .sh-btn, .sh-btn2 { width: auto; }
@@ -107,6 +110,13 @@ const SHARED_STYLES = `
     .kv-tx span { font-size: 13px; line-height: 18px; color: var(--color-fg-subtle); }
     .kv-tx b { font-size: 15px; line-height: 22px; font-weight: 600; color: var(--color-fg); }
     .kv-mu { flex: none; min-height: 44px; padding: 0 4px; border: 0; background: transparent; font: inherit; font-size: 15px; font-weight: 600; color: var(--color-primary-700); cursor: pointer; }
+    :host-context(.ui-next) .tt-c { border-radius: var(--radius-inner); padding: 16px !important; }
+    :host-context(.ui-next) .tt-k { font-size: var(--text-sm); font-weight: 400; letter-spacing: 0; text-transform: none; }
+    :host-context(.ui-next) .tt-v { font-size: var(--text-xl); line-height: 28px; font-weight: 400; letter-spacing: -0.03em; }
+    :host-context(.ui-next) .kv-r { border-radius: var(--radius-inner); background: color-mix(in srgb, var(--color-fg) 6%, transparent); }
+    :host-context(.ui-next) :is(.kv-tx b, .kv-mu, .ln-tx b, .ln-v) { font-weight: 400; }
+    :host-context(.ui-next) .kv-tx span { color: var(--color-fg-muted); }
+    :host-context(.ui-next) .kv-tx b { font-size: var(--text-base); }
     .ln { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
     .ln li { display: flex; align-items: center; gap: 12px; min-height: 52px; }
     .ln-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -167,6 +177,7 @@ export class ConfirmSheet {
     .bad { display: flex; flex-direction: column; gap: 4px; background: var(--color-canvas); border-radius: 14px; padding: 14px 16px; }
     .bad p { margin: 0; font-size: 15px; line-height: 22px; color: var(--color-fg-body); }
     .bad b { font-weight: 600; color: var(--color-fg); }
+    :host-context(.ui-next) .bad { border-radius: var(--radius-inner); background: color-mix(in srgb, var(--color-fg) 6%, transparent); }
     a.sh-lnk { display: inline-flex; align-items: center; }
   `,
 })
