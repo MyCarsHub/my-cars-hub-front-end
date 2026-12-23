@@ -31,7 +31,7 @@ import { CreateProgress } from './progress';
   },
   template: `
     <div class="rc-evh">
-      <span>{{ word() }} {{ progress().step }} de {{ progress().total }}</span>
+      <span>{{ word() }} {{ progress().step }} de {{ progress().total }}{{ step() && ': ' + step() }}</span>
       <span
         ><b>{{ progress().percent }}%</b> concluído</span
       >
@@ -48,6 +48,11 @@ export class StepProgress {
   /** Nome acessível da barra ("Progresso do aluguel"). */
   readonly label = input.required<string>();
   /**
+   * O nome do passo atual, quando a barra conta um caminho e não os cards da tela (o 1º carro):
+   * "Passo 2 de 4: Cadastrar o 1º carro".
+   */
+  readonly step = input('');
+  /**
    * `checklist` = o "Comece por aqui" do Dashboard (canvas de 07/12): a barra não fica presa
    * no topo, diz "Passo X de N", o "% concluído" usa a cor normal do texto e o passo atual é
    * laranja sólido.
@@ -59,12 +64,14 @@ export class StepProgress {
    * "Passo" no checklist (a mesma palavra do onboarding e dos cartões "próximo passo"); "Etapa"
    * nas telas de criação, como sempre foi.
    */
-  protected readonly word = computed(() => (this.tone() === 'checklist' ? 'Passo' : 'Etapa'));
+  protected readonly word = computed(() =>
+    this.tone() === 'checklist' || this.step() ? 'Passo' : 'Etapa',
+  );
 
   /** Checklist: "Passo 2 de 4", como na prancha `OnbUnDash`. */
   protected readonly valueText = computed(() =>
-    this.tone() === 'checklist'
-      ? `Passo ${this.progress().step} de ${this.progress().total}`
+    this.word() === 'Passo'
+      ? `Passo ${this.progress().step} de ${this.progress().total}${this.step() && `: ${this.step()}`}`
       : `${this.progress().done} de ${this.progress().total} cards prontos`,
   );
 }

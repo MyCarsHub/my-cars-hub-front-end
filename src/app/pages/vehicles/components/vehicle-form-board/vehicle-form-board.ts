@@ -99,7 +99,11 @@ const CAR_FIELDS = ['brand', 'model', 'yearManufacture', 'yearModel'];
     StickyActionBar,
     VehicleThumb,
   ],
-  host: { class: 'block space-y-stack' },
+  host: {
+    // Travado (vendido) parece travado: os campos nativos vêm de quem usa, sem esse estado.
+    class:
+      'block space-y-stack [&_:is(input,select,textarea):disabled]:opacity-60 [&_:is(input,select,textarea):disabled]:cursor-not-allowed',
+  },
   templateUrl: './vehicle-form-board.html',
 })
 export class VehicleFormBoard {

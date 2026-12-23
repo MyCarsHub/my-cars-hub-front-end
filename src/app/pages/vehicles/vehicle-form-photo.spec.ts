@@ -13,7 +13,8 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { FipeService } from '../../services/fipe.service';
 import { SessionService } from '../../services/session.service';
 import { ImageCompressionService } from '../../services/image-compression.service';
-import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { VehiclePhotoField } from '../../components/vehicles/vehicle-photo-field/vehicle-photo-field';
+import { LOOKS, lookProviders, renderNext } from '../../services/ui-next.testing';
 
 /**
  * Foto do veículo no formulário (cadastro e edição): campo opcional, só dono e
@@ -545,4 +546,32 @@ describe.each(LOOKS)('VehicleForm — foto do veículo ($look)', ({ next }) => {
       expect(host().textContent).toContain(next ? 'Foto do carro' : 'Foto do veículo (opcional)');
     });
   });
+
+  it.runIf(next)('a foto escolhida aparece no Resumo, e some dele ao remover', async () => {
+    await setup({ role: 'OWNER' });
+    const inSummary = () => q<HTMLImageElement>('[data-form-summary] app-vehicle-thumb img')?.src;
+    const before = inSummary();
+    await choose(photo);
+    const tile = q<HTMLImageElement>('[data-photo-tile] [data-tile-image]')!.src;
+    expect(tile).toMatch(/^blob:/);
+    expect(inSummary()).toBe(tile);
+    openMenu();
+    q<HTMLButtonElement>('[data-photo-remove]')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(inSummary()).toBe(before);
+  });
+
+  it.runIf(next)('travada, a foto fica apagada e sem os 3 pontos', async () => {
+    const field = renderNextPhoto({ disabled: true, hasCurrent: true });
+    expect(field.querySelector('app-attachment-tile')!.classList.contains('opacity-60')).toBe(true);
+    expect(field.querySelector('[aria-haspopup="menu"]')).toBeNull();
+    expect(field.querySelector<HTMLButtonElement>('[data-photo-tile] > button')!.disabled).toBe(true);
+  });
 });
+
+function renderNextPhoto(inputs: Record<string, unknown>): HTMLElement {
+  TestBed.resetTestingModule();
+  return renderNext(VehiclePhotoField, inputs).nativeElement as HTMLElement;
+}

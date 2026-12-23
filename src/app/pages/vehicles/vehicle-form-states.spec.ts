@@ -106,6 +106,38 @@ describe('VehicleForm no visual novo', () => {
     expect(el.querySelector('[data-activation-skip]')).not.toBeNull();
   });
 
+  it('1º carro: a barra de etapas é a do app, em verde, com o passo pelo nome', () => {
+    const bar = open(true, null, { ativacao: '1' }).el.querySelector('app-step-progress')!;
+    expect(bar.textContent).toContain('Passo 2 de 4: Cadastrar o 1º carro');
+    expect(bar.textContent).toContain('25% concluído');
+    expect(bar.classList.contains('rc-evo--list')).toBe(false);
+    expect(bar.getAttribute('aria-valuetext')).toBe('Passo 2 de 4: Cadastrar o 1º carro');
+  });
+
+  it('enquanto o carro não chega: o esqueleto dos cartões, anunciado e sem "Carregando"', () => {
+    const form = open(true, 'v1');
+    const loading = form.el.querySelector('app-vehicle-form-loading')!;
+    expect(loading.getAttribute('aria-busy')).toBe('true');
+    expect(loading.querySelectorAll('.animate-pulse').length).toBeGreaterThan(4);
+    expect(form.el.textContent).not.toContain('Carregando');
+    form.answer();
+    expect(form.el.querySelector('app-vehicle-form-loading')).toBeNull();
+  });
+
+  it('vendido: aviso pintado, campos e foto apagados e sem ação na foto', () => {
+    const form = open(true, 'v1');
+    form.answer({ sale: { id: 's1', buyerName: 'Maria', saleDate: '2026-08-20' } });
+    const notice = form.el.querySelector('app-alert-banner[data-sold-notice]')!;
+    expect(notice.textContent).toContain('Veículo vendido em 20/08/2026');
+    expect(notice.textContent).toContain('desfaça a venda');
+    const board = form.el.querySelector('app-vehicle-form-board')!;
+    expect(board.className).toContain(':disabled]:opacity-60');
+    const enabled = board.querySelectorAll('input:enabled:not([type="file"]), select:enabled');
+    expect(enabled).toHaveLength(0);
+    for (const field of board.querySelectorAll<HTMLButtonElement>('.cf-f, .ss-f'))
+      expect(field.disabled).toBe(true);
+  });
+
   it('fora do 1º carro o voltar continua', () => {
     expect(open(true, null).el.querySelector('app-back-link')).not.toBeNull();
   });

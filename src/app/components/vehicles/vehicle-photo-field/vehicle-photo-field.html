@@ -8,6 +8,7 @@
     [image]="previewUrl()"
     [ariaLabel]="pickLabel()"
     [disabled]="locked()"
+    [class.opacity-60]="disabled()"
     (pressed)="openPicker()"
     data-photo-tile
   >
