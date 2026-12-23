@@ -1,4 +1,8 @@
+import type { NavigationExtras } from '@angular/router';
+
 import type { ResultStep } from '../../../../components/core/result-sheet/result-sheet';
+import { onboardingNextState } from '../../../../components/onboarding-path/onboarding-path';
+import { RENTAL_CHARGE_SYNC_STATE_KEY, RentalChargeSyncDto } from '../../../../types/rental.types';
 import { brl, dShort, plural } from '../../rental-wizard/wizard-format';
 import { CreatedInput, gatewaySplit, localText } from '../create-summary';
 import type { SavedLine } from './result-sheets';
@@ -21,6 +25,29 @@ export function savedLines(driver: string, plate: string, periods: string, total
     { title: 'Motorista e carro', detail: `${firstName(driver)}, ${plate}` },
     { title: 'Datas e valores', detail: `${periods}, ${total}` },
     ...(caucaoCents > 0 ? [{ title: 'Caução', detail: brl(caucaoCents) }] : []),
+  ];
+}
+
+/** O aviso do `errorInterceptor` quando o servidor não responde. */
+export const CONNECTION_NOTICE = 'Sem conexão com o servidor.';
+
+/** Criado depois de a pessoa sair da tela: o aviso solto diz também o que não saiu. */
+export function lateNotice(sync: RentalChargeSyncDto | null): string {
+  const failed = sync?.failed ?? 0;
+  return failed > 0
+    ? `Aluguel criado. ${plural(failed, 'cobrança não saiu', 'cobranças não saíram')}: abra o aluguel para tentar de novo.`
+    : 'Aluguel criado.';
+}
+
+/**
+ * O que vai junto ao abrir o aluguel criado: a falha do Asaas e, no visual novo, o pedido do cartão
+ * dos "4 passos" (o detalhe só o mostra no primeiro aluguel). Hoje a própria tela mostra o cartão.
+ */
+export function openExtras(sync: RentalChargeSyncDto | null, next: boolean): NavigationExtras[] {
+  const failed = sync !== null && sync.failed > 0;
+  if (!next && !failed) return [];
+  return [
+    { state: { ...(next ? onboardingNextState() : {}), ...(failed ? { [RENTAL_CHARGE_SYNC_STATE_KEY]: sync } : {}) } },
   ];
 }
 

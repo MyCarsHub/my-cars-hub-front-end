@@ -4,9 +4,6 @@ import { IconRow } from '../../../../components/core/icon-row/icon-row';
 import { ResultSheet } from '../../../../components/core/result-sheet/result-sheet';
 import { CreatedSteps } from './created-steps';
 
-/** Onde a internet caiu: ao conferir (nada foi criado) ou ao criar (não dá para saber). */
-export type OfflineStage = 'check' | 'create';
-
 export interface SavedLine {
   readonly title: string;
   readonly detail: string;
@@ -57,7 +54,7 @@ export class CreatedSheet {
     <app-result-sheet
       kind="error"
       lead="A internet caiu."
-      title="O que você preencheu está salvo"
+      title="Nada foi perdido"
       data-testid="offline-sheet"
       [message]="message()"
       actionLabel="Tentar agora"
@@ -75,15 +72,16 @@ export class CreatedSheet {
   `,
 })
 export class OfflineSheet {
-  readonly stage = input.required<OfflineStage>();
+  /** Um POST ficou sem resposta: não dá para dizer que nada foi criado. */
+  readonly unconfirmed = input(false);
   readonly saved = input<readonly SavedLine[]>([]);
   readonly retry = output<void>();
   readonly later = output<void>();
   readonly closed = output<void>();
 
   protected readonly message = computed(() =>
-    this.stage() === 'check'
-      ? 'Nada foi criado ainda.'
-      : 'Não deu para confirmar se o aluguel foi criado. Ao tentar de novo, a gente confere antes.',
+    this.unconfirmed()
+      ? 'Não deu para confirmar se o aluguel foi criado. Ao tentar de novo, a gente confere antes.'
+      : 'Nada foi criado ainda.',
   );
 }

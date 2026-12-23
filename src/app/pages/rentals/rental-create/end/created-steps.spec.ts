@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { RentalChargePreviewDto } from '../../../../types/rental.types';
+import { RENTAL_CHARGE_SYNC_STATE_KEY, RentalChargePreviewDto, RentalChargeSyncDto } from '../../../../types/rental.types';
 import { CreatedInput } from '../create-summary';
-import { createdSteps, savedLines } from './created-steps';
+import { createdSteps, openExtras, savedLines } from './created-steps';
 
 const charge = (dueDate: string, destination: 'ASAAS' | 'LOCAL', kind: 'RENTAL_PERIOD' | 'CAUCAO' = 'RENTAL_PERIOD') => ({
   kind, index: 0, dueDate, amountCents: kind === 'CAUCAO' ? 100_000 : 60_000, destination, instalmentIndex: 1, instalmentCount: 1,
@@ -48,5 +48,14 @@ describe('createdSteps ("Aluguel criado" do visual novo)', () => {
 
   it('sem caução, a folha de "sem internet" não fala dela', () => {
     expect(savedLines('Joana Pires', 'TST-0K20', '29 semanas', 'R$ 17.400,00', 0)).toHaveLength(2);
+  });
+
+  it('ao abrir: a falha do Asaas vai nos dois visuais; o cartão dos "4 passos", só no novo', () => {
+    const sync = { failed: 2 } as RentalChargeSyncDto;
+    expect(openExtras(null, false)).toEqual([]);
+    expect(openExtras(sync, false)).toEqual([{ state: { [RENTAL_CHARGE_SYNC_STATE_KEY]: sync } }]);
+    expect(openExtras(sync, true)).toEqual([
+      { state: { onboardingNextStep: true, [RENTAL_CHARGE_SYNC_STATE_KEY]: sync } },
+    ]);
   });
 });

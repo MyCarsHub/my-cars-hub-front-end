@@ -23,9 +23,7 @@
         @if (secondsLeft(); as left) {
           <app-countdown-ring class="mb-5" [seconds]="left" [total]="secondsTotal()" />
         } @else {
-          <span class="mb-5 grid size-16 place-items-center rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200" aria-hidden="true">
-            <app-icon name="alert" [size]="28" />
-          </span>
+          <span class="mb-5 grid size-24 place-items-center rounded-full border-5 border-current text-4xl font-light text-amber-700 dark:text-amber-300" aria-hidden="true" data-testid="result-ring">!</span>
         }
       }
 

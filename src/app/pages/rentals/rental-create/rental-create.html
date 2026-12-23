@@ -89,6 +89,7 @@
         [partsSum]="caucaoSum()"
         [errors]="shownErrors()"
         [today]="today"
+        [due]="caucaoSingleDue()"
         [preview]="caucaoPreviewModel()"
         (check)="caucaoCheck($event)"
         (togglePaid)="toggleCaucaoPaid()"
@@ -190,13 +191,16 @@
       [busy]="checking()"
       [checkFailed]="checkFailed()"
       [stale]="checkStale()"
+      [unconfirmed]="unconfirmed()"
+      [created]="created() !== null"
       (create)="create()"
       (cancel)="cancel()"
       (go)="goToCard($event)"
     />
     @if (next()) {
       <app-rc-create-bar [missing]="missing()" [periods]="periodsText()" [total]="chargesPreviewModel()?.total ?? null"
-        [busy]="checking()" (create)="create()" (back)="cancel()" (go)="goToCard($event)" />
+        [hasCaucao]="caucao().gross > 0" [busy]="checking()" [created]="created() !== null"
+        (create)="create()" (back)="cancel()" (go)="goToCard($event)" />
     } @else if (firstRental) {
       <app-rc-missing-bar [missing]="missing()" [busy]="checking()" (create)="create()" (go)="goToCard($event)" />
     }
@@ -207,10 +211,10 @@
   <app-rc-confirm-sheet [model]="c" [saving]="saving()" (create)="confirmCreate()" (closed)="onConfirmClosed($event)" />
 }
 @if (blockReasons(); as reasons) {
-  <app-rc-blocked-sheet [reasons]="reasons" (closed)="onBlockedClosed($event)" />
+  <app-rc-blocked-sheet [reasons]="reasons" [unconfirmed]="unconfirmed()" (closed)="onBlockedClosed($event)" />
 }
-@if (offline(); as stage) {
-  <app-rc-offline-sheet [stage]="stage" [saved]="savedLines()" (retry)="retryOffline()" (later)="cancel()" (closed)="offline.set(null)" />
+@if (offline()) {
+  <app-rc-offline-sheet [unconfirmed]="unconfirmed()" [saved]="savedLines()" (retry)="retryOffline()" (later)="cancel()" (closed)="offline.set(false)" />
 }
 @if (doneSteps(); as d) {
   <app-rc-created-sheet [model]="d" [photo]="pickedVehicle()?.photoUrl ?? null" photoAlt=""

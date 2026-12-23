@@ -110,7 +110,10 @@ describe('RentalCreate no visual novo', () => {
   it('a barra diz o que falta e, com valor e datas, as semanas e o total', async () => {
     await open(true, false);
     expect(find('create-bar-missing')?.textContent).toContain('Falta');
-    page().form.patchValue({ startDate: '2026-11-24', endDate: '2026-12-08', periodRateReais: '600,00' });
+    fixture.destroy();
+    TestBed.resetTestingModule();
+    await open(true);
+    page().form.patchValue({ endDate: '2026-12-08' });
     await settle();
     expect(find('create-bar-periods')?.textContent).toBe('2 semanas');
     expect(find('create-bar-total')?.textContent?.replace(/\s/g, ' ')).toBe('R$ 1.200,00');
@@ -141,7 +144,7 @@ describe('RentalCreate no visual novo', () => {
     expect(text).toContain('R$ 600,00, a partir de 24/11');
     expect(go).not.toHaveBeenCalled();
     button('Abrir o aluguel').click();
-    expect(go).toHaveBeenCalledExactlyOnceWith(['/alugueis', 'ren-1']);
+    expect(go).toHaveBeenCalledExactlyOnceWith(['/alugueis', 'ren-1'], { state: { onboardingNextStep: true } });
   });
 
   it('cobrança que não saiu no Asaas é dita na folha', async () => {
@@ -184,5 +187,145 @@ describe('RentalCreate no visual novo', () => {
     await settle();
     expect(find('offline-sheet')?.textContent).toContain('Nada foi criado');
     expect(rentals.create).not.toHaveBeenCalled();
+  });
+
+  async function createIt(): Promise<void> {
+    page().create();
+    await settle();
+    page().confirmCreate();
+    await settle();
+  }
+  const words = (id: string): string => find(id)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+  it('já criado: nenhum caminho manda um segundo POST, e o botão passa a abrir o aluguel', async () => {
+    await open(true);
+    const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await createIt();
+    button('Abrir o aluguel').click(); // a tela do aluguel ainda está carregando
+    await settle();
+    expect(words('create-submit')).toBe('Abrir o aluguel');
+    expect(words('create-bar')).toContain('Aluguel criado');
+    expect(words('create-bar')).toContain('Abrir');
+    find('create-submit')!.click();
+    await settle();
+    page().confirmCreate();
+    await settle();
+    expect(rentals.preflight).toHaveBeenCalledTimes(1);
+    expect(rentals.create).toHaveBeenCalledTimes(1);
+    expect(go).toHaveBeenCalledTimes(2);
+  });
+
+  it('o POST ficou sem resposta e a conferência também cai: continua "não deu para confirmar"', async () => {
+    answer = OFFLINE;
+    await open(true);
+    await createIt();
+    preflight = OFFLINE;
+    button('Tentar agora').click();
+    await settle();
+    expect(words('offline-sheet')).toContain('Não deu para confirmar se o aluguel foi criado');
+    expect(document.body.textContent).not.toContain('Nada foi criado');
+  });
+
+  it('o POST ficou sem resposta e a conferência recusa: não diz que nada foi criado', async () => {
+    answer = OFFLINE;
+    await open(true);
+    await createIt();
+    preflight = () => of({ ok: false, issues: [{ field: 'x', code: 'X', message: 'Recusado.', severity: 'BLOCKING' }] });
+    button('Tentar agora').click();
+    await settle();
+    expect(words('blocked-sheet')).toContain('Recusado.');
+    expect(words('blocked-sheet')).not.toContain('Nada foi criado');
+    expect(words('blocked-sheet')).toContain('Veja em Aluguéis se ele já foi criado');
+  });
+
+  it('a conferência respondeu bem: uma queda nova volta a dizer que nada foi criado', async () => {
+    answer = OFFLINE;
+    await open(true);
+    await createIt();
+    button('Tentar agora').click();
+    await settle();
+    preflight = OFFLINE;
+    page().create();
+    await settle();
+    expect(words('offline-sheet')).toContain('Nada foi criado');
+  });
+
+  it('sem a chave, a queda ao conferir e ao criar fica como hoje, sem a folha nova', async () => {
+    preflight = OFFLINE;
+    await open(false);
+    page().create();
+    await settle();
+    expect(find('check-failed')).not.toBeNull();
+    expect(find('offline-sheet')).toBeNull();
+    preflight = () => of({ ok: true, issues: [], warnings: [], limits: null });
+    answer = OFFLINE;
+    await createIt();
+    expect(find('blocked-sheet')).not.toBeNull();
+    expect(find('offline-sheet')).toBeNull();
+  });
+
+  it('a folha sem internet só tira o aviso da conexão: outro erro continua na tela', async () => {
+    preflight = OFFLINE;
+    await open(true);
+    const notes = TestBed.inject(NotificationService);
+    notes.error('O arquivo não subiu.');
+    notes.error('Sem conexão com o servidor.');
+    page().create();
+    await settle();
+    expect(notes.notifications().map((n) => n.message)).toEqual(['O arquivo não subiu.']);
+  });
+
+  it('abrir o aluguel leva o "4 passos" do primeiro aluguel', async () => {
+    await open(true);
+    const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await createIt();
+    button('Abrir o aluguel').click();
+    expect(go).toHaveBeenCalledWith(['/alugueis', 'ren-1'], { state: { onboardingNextStep: true } });
+  });
+
+  it('a barra diz tudo o que falta mesmo com o total pronto, e só depois o total sem a caução', async () => {
+    await open(true);
+    page().form.patchValue({ driverId: '', lateFineValue: '' });
+    await settle();
+    expect(words('create-bar')).toContain('Faltam 2');
+    expect(words('create-bar-missing')).toContain('Motorista e veículo e Condições de pagamento');
+    page().form.patchValue({ driverId: 'drv-1', lateFineValue: '2', caucaoReais: '500,00' });
+    await settle();
+    expect(words('create-bar-total').replace(/\s/g, ' ')).toBe('R$ 600,00');
+    expect(words('create-bar-periods')).toContain('sem a caução');
+  });
+
+  it.each([true, false])('a caução diz o dia em que vence de verdade (visual novo: %s)', async (next) => {
+    await open(next);
+    page().form.patchValue({ caucaoReais: '500,00', firstPaymentDate: '2026-11-28' });
+    await settle();
+    expect(words('caucao-full').replace(/\s/g, ' ')).toContain('Uma cobrança de R$ 500,00, com vencimento em 28/11.');
+    page().form.patchValue({ firstPaymentDate: '' });
+    await settle();
+    expect(words('caucao-full')).toContain('com vencimento em 24/11.');
+    page().form.patchValue({ automaticCharge: false });
+    await settle();
+    expect(words('caucao-full')).toContain('direto para você');
+    expect(words('caucao-full')).not.toContain('cobrança');
+  });
+
+  it.each([true, false])('um rascunho estragado não impede a página de abrir (visual novo: %s)', async (next) => {
+    sessionStorage.setItem('id', 'user');
+    sessionStorage.setItem('selectedCompanyId', 'empresa');
+    sessionStorage.setItem(
+      'rentalCreateDraft:user:empresa',
+      JSON.stringify({ v: 1, form: { notes: 'oi' }, parts: [null], selected: [], selectedFreq: 'WEEKLY' }),
+    );
+    await open(next, false);
+    expect(find('driver')).not.toBeNull();
+    expect(find('draft-restored')).toBeNull();
+  });
+
+  it('Confira: a frase do Asaas fica no rodapé, junto do botão', async () => {
+    await open(true);
+    page().create();
+    await settle();
+    expect(find('confirm-say')!.closest('footer')).not.toBeNull();
+    expect(find('confirm-create')!.hasAttribute('appButton')).toBe(true);
   });
 });

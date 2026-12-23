@@ -13,7 +13,7 @@ import { AbstractControl, ReactiveFormsModule } from '@angular/forms';
 import { CalendarField } from '../../../../components/calendar-field/calendar-field';
 import { InfoTip } from '../../../../components/info-tip/info-tip';
 import { applyPtBrMoneyMaskToControl } from '../../../../utils/ptbr-money-mask';
-import { brl } from '../../rental-wizard/wizard-format';
+import { brl, dShort } from '../../rental-wizard/wizard-format';
 import { CaucaoParts, CreateRentalForm } from '../create-form';
 import { PreviewModel, PreviewSheet } from './preview-sheet';
 
@@ -45,6 +45,8 @@ export class CardCaucao {
   readonly partsSum = input(0);
   readonly errors = input<Readonly<Partial<Record<string, string>>>>({});
   readonly today = input('');
+  /** Quando a cobrança única vence; vazio enquanto não há datas. */
+  readonly due = input('');
   readonly preview = input<PreviewModel | null>(null);
   /**
    * F3 (23/11) — "Eu recebo por fora": a caução nunca vira cobrança no aluguel manual (nem na
@@ -63,6 +65,12 @@ export class CardCaucao {
   protected readonly previewOpen = signal(false);
   protected readonly full = computed(() => !this.descOn() && !this.splitOn());
   protected readonly grossText = computed(() => brl(this.grossCents()));
+  /** O dia é o da regra do servidor (o mais tarde entre o início e a 1ª cobrança), não o da retirada. */
+  protected readonly fullText = computed(() => {
+    const value = this.grossCents() > 0 ? ` de ${this.grossText()}` : '';
+    if (this.manual()) return `Um pagamento${value}, direto para você.`;
+    return `Uma cobrança${value}${this.due() ? `, com vencimento em ${dShort(this.due())}` : ''}.`;
+  });
   protected readonly netText = computed(() => brl(this.netCents()));
   protected readonly sumOk = computed(() => this.partsSum() === this.netCents() && this.netCents() > 0);
   protected readonly sumText = computed(() => brl(this.partsSum()));

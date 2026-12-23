@@ -74,7 +74,11 @@
 :host(.next) .ss-row.on .ss-rt b { color: var(--color-fg); }
 /* Na folha quem rola é a folha. A altura da lista não muda enquanto se busca: a folha não pula. */
 :host(.next) .ss-pn.sheet { margin: 0; padding: 0; background: transparent; animation: none; }
-.ss-pn.sheet .ss-sx { position: sticky; top: 0; z-index: 1; background: var(--color-sheet); }
+/* Presa no topo, a busca fica 1rem abaixo da borda (o respiro da folha): a sombra da cor da folha
+   cobre esse vão e os cantos, senão as linhas passam por ali. */
+.ss-pn.sheet .ss-sx { --ss-gap: 0 -1rem var(--color-sheet), 0 -2rem var(--color-sheet); position: sticky; top: 0; z-index: 1; background: var(--color-sheet); }
+:host(.next) .ss-pn.sheet .ss-sx { box-shadow: var(--ss-gap); }
+:host(.next) .ss-pn.sheet .ss-sx:focus-within { box-shadow: 0 0 0 1px var(--color-primary-600), var(--ss-gap); }
 .ss-pn.sheet .ss-lst { max-height: none; min-height: 45dvh; overflow: visible; }
 
 @media (min-width: 1024px) {

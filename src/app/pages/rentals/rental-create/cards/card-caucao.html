@@ -59,7 +59,7 @@
         data-testid="caucao-full" (click)="check.emit('full')">
         <span class="rc-bx">@if (full()) { <ng-container [ngTemplateOutlet]="tick" /> }</span>
         <span class="pe-ot"><b>Valor cheio</b>
-          <span>Uma cobrança{{ grossCents() > 0 ? ' de ' + grossText() : '' }} no dia da retirada.</span></span>
+          <span>{{ fullText() }}</span></span>
       </button>
       <div class="rc-ckw">
         <div class="rc-ckr">
