@@ -14,7 +14,7 @@
         numberFormat="brl-cents-whole"
         [anchored]="true"
         [stagger]="0"
-        [loading]="loading() && !summary()" [placeholder]="next() ? 'dash' : 'none'"
+        [loading]="loading()" [placeholder]="placeholder()"
         [value]="f ? f.revenueCents : null"
         [delta]="billingKpiDelta()"
         [detail]="f && !billingKpiDelta() ? 'aluguel e caução com vencimento no período' : null"
@@ -27,7 +27,7 @@
         numberFormat="brl-cents-whole"
         [anchored]="true"
         [stagger]="1"
-        [loading]="loading() && !summary()" [placeholder]="next() ? 'dash' : 'none'"
+        [loading]="loading()" [placeholder]="placeholder()"
         [value]="f ? f.receivedCents : null"
         [delta]="receivedKpiDelta()"
         [detail]="f && !receivedKpiDelta() ? 'dinheiro que entrou no período' : null"
@@ -40,7 +40,7 @@
         numberFormat="brl-cents-whole"
         [anchored]="true"
         [stagger]="2"
-        [loading]="loading() && !summary()" [placeholder]="next() ? 'dash' : 'none'"
+        [loading]="loading()" [placeholder]="placeholder()"
         [value]="f ? f.expensesCents : null"
         [detail]="expensesDetail()"
     ><svg kpiIcon xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z M8 8h8 M8 12h8 M8 16h5" /></svg></div>
@@ -52,7 +52,7 @@
         numberFormat="brl-cents-whole"
         [anchored]="true"
         [stagger]="3"
-        [loading]="loading() && !summary()" [placeholder]="next() ? 'dash' : 'none'"
+        [loading]="loading()" [placeholder]="placeholder()"
         [value]="f ? f.resultCents : null"
         [delta]="marginKpiDelta()"
         [detail]="resultKpiDetail()"
@@ -67,9 +67,9 @@
         numberFormat="percent"
         [anchored]="true"
         [stagger]="4"
-        [loading]="loading() && !summary()" [placeholder]="next() ? 'dash' : 'none'"
-        [value]="summary() ? summary()!.fleet.utilizationPct : null"
-        [detail]="summary() ? summary()!.fleet.rentedNow + ' alugados agora' : null"
+        [loading]="loading() && !now()" [placeholder]="placeholder()"
+        [value]="now()?.fleet?.utilizationPct ?? null"
+        [detail]="now() ? now()!.fleet.rentedNow + ' alugados agora' : null"
     ><svg kpiIcon xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14l4-4 M3.34 19a10 10 0 1 1 17.32 0" /></svg></div>
     <div
         app-kpi-card
@@ -79,8 +79,8 @@
         numberFormat="brl-cents-whole"
         [anchored]="true"
         [stagger]="5"
-        [loading]="loading() && !summary()" [placeholder]="next() ? 'dash' : 'none'"
-        [value]="f ? f.overdueChargesCents : null"
+        [loading]="loading() && !now()" [placeholder]="placeholder()"
+        [value]="now()?.finance?.overdueChargesCents ?? null"
         [detail]="overdueDetailLabel()"
     ><svg kpiIcon xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z M12 9v4 M12 17h.01" /></svg></div>
 </section>
