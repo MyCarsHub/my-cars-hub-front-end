@@ -242,9 +242,8 @@ describe('AppShell: topo do celular no visual novo', () => {
 
     async function openFrom(host: HTMLElement, button: string): Promise<Set<string>> {
       const menu = await openMenu(host, button);
-      return new Set(
-        Array.from(menu.querySelectorAll('a[href]')).map((a) => a.getAttribute('href')!.split('?')[0]),
-      );
+      const links = [...menu.querySelectorAll('a[href]'), ...host.querySelectorAll('[data-dock-place]')];
+      return new Set(links.map((a) => a.getAttribute('href')!.split('?')[0]));
     }
 
     it.each([

@@ -15,6 +15,8 @@ interface CardPlace {
 interface MenuPlan {
   readonly cards: readonly CardPlace[];
   readonly groups: readonly { readonly title: string; readonly routes: readonly string[] }[];
+  /** O desenho não repete na folha: só aparecem aqui quando a barra desta tela não as tem. */
+  readonly onlyWithoutBar: readonly string[];
 }
 
 /**
@@ -27,6 +29,7 @@ interface MenuPlan {
  */
 const PLANS: Record<MenuArea, MenuPlan> = {
   company: {
+    onlyWithoutBar: ['/dashboard', '/alugueis'],
     cards: [
       { route: '/motoristas', text: 'Contatos e CNH' },
       { route: '/anotacoes', text: 'Tarefas e lembretes', live: true },
@@ -67,6 +70,7 @@ const PLANS: Record<MenuArea, MenuPlan> = {
     ],
   },
   driver: {
+    onlyWithoutBar: ['/meu-painel'],
     cards: [
       { route: '/meu-painel/ganhos', text: 'O que você recebeu', live: true },
       { route: '/meu-painel/custos', text: 'O que você gastou', live: true },
@@ -79,6 +83,7 @@ const PLANS: Record<MenuArea, MenuPlan> = {
     ],
   },
   admin: {
+    onlyWithoutBar: ['/admin'],
     cards: [
       { route: '/admin/companies', text: 'Contas e planos' },
       { route: '/admin/cobrancas', text: 'Falhas e atrasos', live: true },
@@ -129,8 +134,12 @@ export interface PlacedMenu {
 
 const isPage = (item: NavItem): item is MenuPage => !!item.route;
 
-/** Põe nos lugares do desenho os itens que a pessoa vê, sem perder nenhum. */
-export function placeMenu(area: MenuArea, items: readonly NavItem[]): PlacedMenu {
+/** Põe nos lugares do desenho os itens que a pessoa vê; entre a folha e a barra (`bar`), não perde nenhum. */
+export function placeMenu(
+  area: MenuArea,
+  items: readonly NavItem[],
+  bar: readonly string[] = [],
+): PlacedMenu {
   const pages = items.flatMap((item) => item.children ?? [item]).filter(isPage);
   const left = new Map(pages.map((page) => [page.route, page]));
   const take = (route: string): MenuPage[] => {
@@ -139,6 +148,7 @@ export function placeMenu(area: MenuArea, items: readonly NavItem[]): PlacedMenu
     return page ? [page] : [];
   };
   const plan = PLANS[area];
+  plan.onlyWithoutBar.filter((route) => bar.includes(route)).forEach((route) => left.delete(route));
   const cards = plan.cards.flatMap((card) => take(card.route).map((page) => ({ ...card, page })));
   const groups = plan.groups.map(({ title, routes }) => ({ title, pages: routes.flatMap(take) }));
   groups[groups.length - 1].pages.push(...left.values());

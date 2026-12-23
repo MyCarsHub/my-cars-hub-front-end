@@ -200,6 +200,7 @@ export class ShellDock {
       area,
       items: area === 'admin' ? this.admin() : this.company.pages(),
       url: this.url(),
+      bar: this.shown() && !this.detail() ? this.places().map((place) => place.route) : [],
       trialLabel: this.trialLabel(),
     };
   });

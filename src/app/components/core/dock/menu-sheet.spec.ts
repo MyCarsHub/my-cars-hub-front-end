@@ -143,11 +143,18 @@ describe('Folha do Menu', () => {
     return pages(el().querySelector('aside')!);
   }
 
-  it.each(PEOPLE)('%s: tem toda página que a gaveta tinha, e nada além do Roadmap', async (_, person) => {
+  it.each(PEOPLE)('%s: entre a barra e a folha, toda página que a gaveta tinha, e nada além do Roadmap', async (_, person) => {
     const before = await drawer(person);
     expect(before.length).toBeGreaterThan(1);
     await open(person);
-    const now = pages(el().querySelector('app-menu-sheet nav')!);
+    const route = (page: string) => page.slice(page.lastIndexOf(' ') + 1);
+    const bar = [...el().querySelectorAll('[data-dock-place]')].map((a) => a.getAttribute('href'));
+    const sheet = pages(el().querySelector('app-menu-sheet nav')!);
+    // O que o desenho deixa só na barra.
+    const inBar = before.filter((page) => !sheet.includes(page));
+    const undrawn = person.can ? ['/admin'] : person.role === 'DRIVER' ? ['/meu-painel'] : ['/alugueis', '/dashboard'];
+    expect(inBar.map(route)).toEqual(undrawn.filter((r) => bar.includes(r)));
+    const now = [...sheet, ...inBar].sort();
     const roadmap = person.role && person.role !== 'DRIVER' && !person.can ? ['Roadmap /roadmap'] : [];
     expect(now).toEqual([...new Set([...before, ...roadmap])].sort());
   });
@@ -200,7 +207,7 @@ describe('Folha do Menu', () => {
   it('numa tela com rodapé próprio, sem barra, quem pede o menu recebe a folha', async () => {
     await open({ role: 'OWNER', url: '/alugueis/novo' });
     expect($('app-dock')).toBeNull();
-    expect(names('[data-menu-pill]')).toContain('Aluguéis');
+    expect(names('[data-menu-pill]')).toEqual(expect.arrayContaining(['Dashboard', 'Aluguéis']));
   });
 
   it('marca a página aberta; em /roadmap, só o Roadmap', async () => {

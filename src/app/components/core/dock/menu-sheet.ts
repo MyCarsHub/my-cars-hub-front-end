@@ -241,6 +241,8 @@ export class MenuSheet implements OnInit {
   /** O modelo do menu, já filtrado para a pessoa (`injectNavMenu` ou `injectAdminNav`). */
   readonly items = input.required<readonly NavItem[]>();
   readonly url = input.required<string>();
+  /** As rotas que a barra de baixo mostra nesta tela; vazio onde ela não está. */
+  readonly bar = input<readonly string[]>([]);
   /** "Teste · N dias", só na empresa. */
   readonly trialLabel = input<string | null>(null);
 
@@ -254,7 +256,7 @@ export class MenuSheet implements OnInit {
   private readonly lineReader = inject(MenuLines);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly menu = computed(() => placeMenu(this.area(), this.items()));
+  protected readonly menu = computed(() => placeMenu(this.area(), this.items(), this.bar()));
   protected readonly current = computed(() => currentPage(this.items(), this.url()));
   protected readonly size = computed(() => (this.area() === 'company' ? COMPACT : ROOMY));
   private readonly lines = signal<MenuLine>({});

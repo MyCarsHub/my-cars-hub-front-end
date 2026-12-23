@@ -45,7 +45,9 @@ import { NotificationBell } from '../../notification-bell/notification-bell';
       <div class="flex min-w-0 items-center gap-3">
         <ng-container [ngTemplateOutlet]="account" />
         <h1 [id]="titleId()" class="m-0 min-w-0 font-bold tracking-tight text-fg">
-          <span class="block text-base font-normal leading-5 tracking-normal text-fg-body">Olá,</span>
+          <span class="block text-base font-normal leading-5 tracking-normal text-fg-body"
+            >Olá,</span
+          >
           <span class="block truncate text-head-name">{{ name }}</span>
         </h1>
       </div>
