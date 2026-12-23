@@ -183,7 +183,7 @@
           <p>
             A locadora pode cadastrar os proprietários dos veículos que ela administra para
             terceiros, para controlar o repasse mensal a cada um. Do proprietário guardamos:
-            nome, CPF (obrigatório), CNPJ (opcional), telefone, e-mail, chave Pix e endereço
+            nome, CPF ou CNPJ, pelo menos um dos dois, telefone, e-mail, chave Pix e endereço
             (opcional). CPF, CNPJ, chave Pix e endereço são criptografados em repouso; CPF, CNPJ e
             chave Pix aparecem mascarados nas telas.
           </p>
@@ -362,8 +362,14 @@
                 </tr>
                 <tr>
                   <td>Vercel</td>
-                  <td>Nenhum dado pessoal (apenas arquivos estáticos)</td>
-                  <td>Hospedagem do site (SPA)</td>
+                  <td>
+                    Em trânsito, os dados que o site envia ao backend e recebe dele; e os dados de
+                    visita descritos na seção 8
+                  </td>
+                  <td>
+                    Hospedagem do site, encaminhamento das chamadas ao backend (Render) e contagem
+                    de visitas (Vercel Web Analytics, seção 8)
+                  </td>
                   <td>Global (edge)</td>
                 </tr>
                 <tr>
@@ -559,8 +565,26 @@
             pergunta de novo.
           </p>
           <p>
-            Além do Google Analytics, não usamos outros trackers (não temos Amplitude,
-            PostHog, Hotjar, Sentry ou similares).
+            Usamos também o <strong>Vercel Web Analytics</strong>, da empresa que hospeda o
+            site, para contar as visitas às páginas. Ele é carregado em todas as páginas,
+            <strong>não depende da sua escolha de cookies</strong> e não grava cookie no seu
+            navegador. A cada página, a Vercel pode registrar o endereço da página, a data e
+            a hora, o site de onde você veio, a localização aproximada (país, estado e cidade), o
+            tipo de aparelho, o sistema e o navegador. Segundo a Vercel, o visitante é
+            reconhecido por um código criado a partir da requisição, e a sessão é descartada
+            depois de 24 horas.
+          </p>
+          <p>
+            Antes de enviar, <strong>retiramos do endereço da página</strong> os parâmetros e o
+            que vem depois do <code>#</code>, onde podem estar códigos de acesso e buscas. Ficam
+            só os marcadores de campanha (<code>utm_source</code> e similares), sem os que
+            contêm <code>&#64;</code>. O caminho da página é enviado e pode conter o identificador
+            interno de um cadastro. Na página inicial e no login, podemos acrescentar qual versão
+            da página inicial você viu e em que parte dela clicou.
+          </p>
+          <p>
+            Fora o Google Analytics e o Vercel Web Analytics, não usamos outras ferramentas de
+            análise de uso (não temos Amplitude, PostHog, Hotjar, Sentry ou similares).
           </p>
           <p>
             <strong>De onde você veio.</strong> Quando você chega ao site por um link com
@@ -849,7 +873,7 @@
           <p>
             A rental company may register the owners of the vehicles it manages on their behalf,
             to track the monthly payout to each one. For each owner we keep: name, CPF
-            (required), CNPJ (optional), phone, email, Pix key and address (optional). CPF, CNPJ,
+            or CNPJ, at least one of the two, phone, email, Pix key and address (optional). CPF, CNPJ,
             Pix key and address are encrypted at rest; CPF, CNPJ and Pix key are shown masked on
             screen.
           </p>
@@ -1026,8 +1050,14 @@
                 </tr>
                 <tr>
                   <td>Vercel</td>
-                  <td>No personal data (static assets only)</td>
-                  <td>Frontend (SPA) hosting</td>
+                  <td>
+                    In transit, the data the site sends to the backend and receives from it; and the
+                    visit data described in section 8
+                  </td>
+                  <td>
+                    Site hosting, forwarding of calls to the backend (Render) and visit counting
+                    (Vercel Web Analytics, section 8)
+                  </td>
                   <td>Global (edge)</td>
                 </tr>
                 <tr>
@@ -1217,8 +1247,24 @@
             again.
           </p>
           <p>
-            Apart from Google Analytics, we use no other trackers (no Amplitude, PostHog,
-            Hotjar, Sentry or similar).
+            We also use <strong>Vercel Web Analytics</strong>, from the company that hosts the
+            site, to count page visits. It loads on every page, <strong>does not depend on
+            your cookie choice</strong> and stores no cookie in your browser. For each page, Vercel may record the page address, the date and time,
+            the site you came from, the approximate location (country, state and city), the type
+            of device, the system and the browser. According to Vercel, the visitor is recognised
+            by a code created from the request, and the session is discarded after 24 hours.
+          </p>
+          <p>
+            Before sending, <strong>we remove from the page address</strong> the parameters and
+            whatever comes after the <code>#</code>, where access codes and searches may be. Only
+            campaign tags stay (<code>utm_source</code> and similar), without those that contain
+            <code>&#64;</code>. The page path is sent and may contain the internal identifier of a
+            record. On the home page and at login, we may add which version of the home page you
+            saw and which part of it you clicked.
+          </p>
+          <p>
+            Other than Google Analytics and Vercel Web Analytics, we use no other usage analysis
+            tools (no Amplitude, PostHog, Hotjar, Sentry or similar).
           </p>
           <p>
             <strong>Where you came from.</strong> When you reach the site through a link

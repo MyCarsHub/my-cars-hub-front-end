@@ -318,7 +318,7 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
   }
 
   it('PT: data da revisão', async () => {
-    expect(await visit('pt')).toContain('Última atualização: 2026-12-18');
+    expect(await visit('pt')).toContain('Última atualização: 2026-12-23');
   });
 
   it('PT: roteiro de fotos real (carro 18, moto 12 + 2 opcionais)', async () => {
@@ -403,7 +403,7 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
 
   it('EN: the same facts', async () => {
     const text = await visit('en');
-    expect(text).toContain('Last updated: 2026-12-18');
+    expect(text).toContain('Last updated: 2026-12-23');
     expect(text).not.toContain('14 standardized angles');
     expect(text).toContain('18 required photos for cars');
     expect(text).toContain('12 required and 2 optional for motorcycles');
@@ -462,5 +462,64 @@ describe('PrivacyPolicyComponent — prestação de contas por e-mail ao proprie
     expect(text).toContain('only the name of the driver');
     expect(text).toContain('whether or not they were invited to the owner area');
     expect(text).toContain('ask the rental company to stop these emails');
+  });
+});
+
+/**
+ * Revisão de 2026-12-23: a política dizia que a Vercel só recebia arquivos estáticos (a chamada
+ * `/api/v1` do site passa por ela, ver `vercel.json`), que não havia outra medição além do Google
+ * Analytics (ver `utils/vercel-analytics.ts`) e que o CPF do proprietário era obrigatório.
+ */
+describe('PrivacyPolicyComponent — Vercel e documento do proprietário', () => {
+  async function visit(lang: 'pt' | 'en'): Promise<string> {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'politica-de-privacidade', component: PrivacyPolicyComponent }]),
+        { provide: PLATFORM_ID, useValue: 'browser' },
+      ],
+    });
+    const suffix = lang === 'en' ? '?lang=en' : '';
+    const harness = await RouterTestingHarness.create(`/politica-de-privacidade${suffix}`);
+    harness.detectChanges();
+    return ((harness.fixture.nativeElement as HTMLElement).textContent ?? '').replace(/\s+/g, ' ');
+  }
+
+  it('PT: a Vercel recebe dados em trânsito e conta visitas', async () => {
+    const text = await visit('pt');
+    expect(text).not.toContain('apenas arquivos estáticos');
+    expect(text).toContain('Em trânsito, os dados que o site envia ao backend e recebe dele');
+    expect(text).toContain('contagem de visitas (Vercel Web Analytics, seção 8)');
+  });
+
+  it('PT: diz que o Vercel Web Analytics não depende do aceite, não grava cookie e o que sai do endereço', async () => {
+    const text = await visit('pt');
+    expect(text).not.toContain('Além do Google Analytics, não usamos outros trackers');
+    expect(text).toContain('não depende da sua escolha de cookies');
+    expect(text).toContain('não grava cookie no seu navegador');
+    expect(text).toContain('retiramos do endereço da página');
+    expect(text).toContain('identificador interno de um cadastro');
+    expect(text).toContain('Fora o Google Analytics e o Vercel Web Analytics');
+  });
+
+  it('PT: proprietário com CPF ou CNPJ', async () => {
+    const text = await visit('pt');
+    expect(text).toContain('nome, CPF ou CNPJ, pelo menos um dos dois, telefone');
+    expect(text).not.toContain('CPF (obrigatório)');
+  });
+
+  it('EN: the same facts', async () => {
+    const text = await visit('en');
+    expect(text).not.toContain('static assets only');
+    expect(text).toContain('In transit, the data the site sends to the backend and receives from it');
+    expect(text).toContain('visit counting (Vercel Web Analytics, section 8)');
+    expect(text).not.toContain('Apart from Google Analytics, we use no other trackers');
+    expect(text).toContain('does not depend on your cookie choice');
+    expect(text).toContain('stores no cookie in your browser');
+    expect(text).toContain('we remove from the page address');
+    expect(text).toContain('internal identifier of a record');
+    expect(text).toContain('Other than Google Analytics and Vercel Web Analytics');
+    expect(text).toContain('name, CPF or CNPJ, at least one of the two, phone');
+    expect(text).not.toContain('CPF (required)');
   });
 });
