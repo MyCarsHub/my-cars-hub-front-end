@@ -566,7 +566,7 @@ describe('PrivacyPolicyComponent — frases conferidas com o código', () => {
     'vão para as ferramentas de visita: a Vercel e, só se você aceitar os cookies, o Google',
     'podem ter o seu nome, CPF, CNPJ e telefone',
     'Recebe também o idioma, o tamanho da tela, o tempo em cada página e um código aleatório, guardado no cookie, que reconhece este navegador.',
-    'Registra ainda quando você começa a preencher e quando envia um formulário: o identificador e o nome interno do formulário e do primeiro campo usado, o tipo e a posição desse campo, o número de campos, o domínio de destino e o texto do botão de envio. O que você digita nos campos não é enviado.',
+    'Registra ainda quando você começa a preencher um formulário, e pode registrar quando o envia: o identificador e o nome interno do formulário e do primeiro campo usado, o tipo e a posição desse campo, o número de campos e o domínio de destino. O que você digita nos campos e o texto dos botões não são enviados.',
     'campanha do link de chegada, só com cookies aceitos (ga4Campaign)',
   ];
   const EN = [
@@ -580,7 +580,7 @@ describe('PrivacyPolicyComponent — frases conferidas com o código', () => {
     'go to the visit tools: Vercel and, only if you accept cookies, Google',
     'may hold your name, CPF, CNPJ and phone',
     'It also receives the language, the screen size, the time on each page and a random code, kept in the cookie, that recognises this browser.',
-    'It also records when you start filling in and when you submit a form: the identifier and internal name of the form and of the first field used, the type and position of that field, the number of fields, the destination domain and the text of the submit button. What you type in the fields is not sent.',
+    'It also records when you start filling in a form, and may record when you submit it: the identifier and internal name of the form and of the first field used, the type and position of that field, the number of fields and the destination domain. What you type in the fields and the text of the buttons are not sent.',
     'campaign of the arrival link, only with cookies accepted (ga4Campaign)',
   ];
   const GONE = {

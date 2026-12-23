@@ -189,10 +189,11 @@
   }
 
   /**
-   * O gtag.js mede sozinho troca de tela, clique em link e rolagem (a "medicao otimizada" da
-   * conta), e nesses eventos ele le o endereco CRU: o `page_location` do config nao vale. Sem
-   * isto sairiam a busca e o token da tela seguinte, o telefone de um link do WhatsApp e o nome
-   * escrito no link. Roda depois de o script carregar, porque ele troca o `push` da fila.
+   * O gtag.js mede sozinho troca de tela, clique em link, formulario e rolagem (a "medicao
+   * otimizada" da conta), e nesses eventos ele le o endereco CRU: o `page_location` do config nao
+   * vale. Sem isto sairiam a busca e o token da tela seguinte, o telefone de um link do WhatsApp e
+   * o texto do link ou do botao de envio, que pode ter nome ou valor. Roda depois de o script
+   * carregar, porque ele troca o `push` da fila.
    */
   function cleanAutomaticEvents() {
     var forward = window.dataLayer.push;
@@ -210,9 +211,11 @@
         if ('gtm.elementUrl' in item) {
           item['gtm.elementUrl'] = originOf(item['gtm.elementUrl']);
         }
-        if ('gtm.elementText' in item) {
-          item['gtm.elementText'] = '';
-        }
+        ['gtm.elementText', 'gtm.formSubmitElementText'].forEach(function (key) {
+          if (key in item) {
+            item[key] = '';
+          }
+        });
       }
       return forward.apply(window.dataLayer, arguments);
     };

@@ -243,7 +243,7 @@ describe('public/gtag-init.js', () => {
      * Medicao do proprio Google (troca de tela, clique em link): ele le o endereco CRU e ignora
      * o `page_location` do config. Vazavam a busca, o token e o telefone de um link do WhatsApp.
      */
-    it('os eventos automaticos do gtag.js saem sem query, sem telefone e sem o texto do link', () => {
+    it('os eventos automaticos do gtag.js saem sem query, sem telefone e sem o texto do link ou do botao', () => {
       run(HOST, HOME);
       const sent: unknown[] = [];
       const queue = win.dataLayer as unknown[];
@@ -266,14 +266,21 @@ describe('public/gtag-init.js', () => {
         'gtm.elementId': 'cadastro',
         'gtm.elementUrl': `${HOME}convite?token=SEGREDO123`,
       });
+      // O botao de envio pode mostrar o que a pessoa digitou ("Gerar cobranca de R$ X").
+      win.dataLayer?.push({
+        event: 'gtm.formSubmit',
+        'gtm.elementUrl': HOME,
+        'gtm.formSubmitElementText': 'Gerar cobrança de R$ 1.234,00',
+      });
       win.gtag?.('event', 'sign_up', { method: 'google' });
 
-      expect(sent.slice(0, 3)).toEqual([
+      expect(sent.slice(0, 4)).toEqual([
         { event: 'gtm.historyChange-v2', 'gtm.oldUrl': `${HOME}motoristas`, 'gtm.newUrl': `${HOME}convite` },
         { event: 'gtm.linkClick', 'gtm.elementUrl': 'https://wa.me', 'gtm.elementText': '' },
         { event: 'gtm.formInteract', 'gtm.elementId': 'cadastro', 'gtm.elementUrl': HOME.slice(0, -1) },
+        { event: 'gtm.formSubmit', 'gtm.elementUrl': HOME.slice(0, -1), 'gtm.formSubmitElementText': '' },
       ]);
-      expect(Array.from(sent[3] as ArrayLike<unknown>)).toEqual(['event', 'sign_up', { method: 'google' }]);
+      expect(Array.from(sent[4] as ArrayLike<unknown>)).toEqual(['event', 'sign_up', { method: 'google' }]);
     });
 
     it('revogar em OUTRA aba para o envio nesta; outra chave nao muda nada', () => {
