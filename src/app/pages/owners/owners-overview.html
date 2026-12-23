@@ -101,13 +101,13 @@
           @if (r.ready) {
             <button
               type="button"
+              appButton="neutral"
+              small
               data-owner-mark
-              [disabled]="isOpening(r)"
-              [attr.aria-busy]="isOpening(r) ? 'true' : null"
+              [phase]="isOpening(r) ? 'busy' : 'idle'"
               [attr.aria-label]="'Marcar como repassado para ' + r.owner.fullName"
               (click)="mark(r)"
-              class="press min-h-11 cursor-pointer rounded-button bg-surface-strong px-4 text-sm font-semibold
-                     text-fg disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+              class="whitespace-nowrap"
             >
               Marcar como repassado
             </button>

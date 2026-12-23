@@ -1,7 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
+import { Button } from '../../../components/core/button/button';
 import { Icon } from '../../../components/core/icon/icon';
+import { IconRow } from '../../../components/core/icon-row/icon-row';
 import { PayoutHero } from '../../../components/owner-payouts/payout-hero';
+import { formatBRL } from '../../../types/dashboard.types';
 import type { PeriodStatement } from '../../../types/owner-period.types';
 import { fullDate } from '../../../utils/owners-view';
 import {
@@ -10,47 +13,92 @@ import {
   periodWord,
   statementState,
 } from '../../../utils/owner-payout-now';
-import { addDays } from '../../../utils/payout-periods';
+import { addDays, periodRange } from '../../../utils/payout-periods';
 
 /**
  * O topo da prestação de contas no visual novo: quanto, para quem e quando dá para marcar. Fica fora
- * da folha impressa. No celular a ação mora na barra de baixo; no computador, aqui.
+ * da folha impressa. No celular a ação mora na barra de baixo; no computador, aqui. Repassado, diz
+ * também que os valores fecharam e se o Pix foi diferente do total; sem recebimento, leva às datas.
  */
 @Component({
   selector: 'app-statement-hero',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, PayoutHero],
-  host: { class: 'block' },
+  imports: [Button, Icon, IconRow, PayoutHero],
+  host: { class: 'flex flex-col gap-(--spacing-stack)' },
   template: `
-    <app-payout-hero
-      titleId="statement-hero-title"
-      [title]="title()"
-      [cents]="cents()"
-      [state]="look()"
-      data-statement-hero
-    >
-      <p class="mt-3 text-base text-pretty" data-statement-hero-line>{{ line() }}</p>
-      @if (state() === 'ready') {
-        <button
-          type="button"
-          data-statement-hero-mark
-          (click)="mark.emit()"
-          class="press mt-4 hidden min-h-action cursor-pointer items-center gap-2 rounded-button bg-black px-5 text-base
-                 font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white lg:inline-flex"
-        >
-          <app-icon name="check" [size]="20" />Marcar como repassado
+    @if (nothing(); as text) {
+      <section
+        class="enter-up flex flex-col items-center gap-2 rounded-card bg-surface px-card py-8 text-center"
+        aria-labelledby="statement-hero-title"
+        data-statement-nothing
+      >
+        <span class="mb-2 grid size-14 place-items-center rounded-full bg-surface-strong text-fg" aria-hidden="true">
+          <app-icon name="calendar" [size]="24" />
+        </span>
+        <h2 id="statement-hero-title" class="text-lg font-semibold text-fg text-balance">{{ text }}</h2>
+        <p class="max-w-sm text-base text-fg-muted text-pretty" data-not-received>
+          Sem aluguel recebido não há repasse a marcar. Os reembolsos e descontos passam para o próximo período com
+          aluguel recebido.
+        </p>
+        <button type="button" appButton class="mt-3 max-lg:hidden!" data-not-received-dates (click)="changeDates.emit()">
+          <app-icon name="calendar" [size]="20" />Mudar datas
         </button>
+      </section>
+    } @else {
+      <app-payout-hero
+        titleId="statement-hero-title"
+        [title]="title()"
+        [cents]="cents()"
+        [state]="look()"
+        data-statement-hero
+      >
+        <p class="mt-3 text-base text-pretty" data-statement-hero-line>{{ line() }}</p>
+        <div class="mt-4 flex flex-wrap gap-2 max-lg:hidden">
+          @if (state() === 'ready') {
+            <button type="button" appButton="black" data-statement-hero-mark (click)="mark.emit()">
+              <app-icon name="check" [size]="20" />Marcar como repassado
+            </button>
+          }
+          <button type="button" appButton="black" data-statement-share (click)="share.emit()">
+            <app-icon name="upload" [size]="20" />Compartilhar
+          </button>
+        </div>
+      </app-payout-hero>
+
+      @if (difference(); as d) {
+        <app-icon-row
+          class="enter-up rounded-card bg-surface p-card"
+          icon="alert"
+          warning
+          [title]="d.title"
+          [detail]="d.detail"
+          data-statement-difference
+        />
       }
-    </app-payout-hero>
+      @if (statement().status === 'PAID') {
+        <p class="flex items-start gap-2.5 px-2 text-sm text-fg-muted text-pretty" data-statement-closed>
+          <app-icon class="mt-0.5 flex-none" name="lock" [size]="16" />
+          Os valores e as datas deste período estão fechados. Para corrigir o dia do Pix, o valor ou o comprovante, use
+          Editar repasse nos 3 pontos.
+        </p>
+      }
+    }
   `,
 })
 export class StatementHero {
   readonly statement = input.required<PeriodStatement>();
   readonly today = input.required<string>();
   readonly mark = output<void>();
+  readonly share = output<void>();
+  readonly changeDates = output<void>();
 
   protected readonly state = computed(() => statementState(this.statement(), this.today()));
   protected readonly look = computed(() => heroLook(this.state()));
+  /** Nada entrou e nada soma: no lugar do valor, por quê e o caminho das datas. */
+  protected readonly nothing = computed(() => {
+    const s = this.statement();
+    return nothingReceived(s) ? `Nada recebido de ${periodRange(s.period)}` : null;
+  });
   protected readonly title = computed(() => {
     const s = this.statement();
     if (s.settledLater) return 'Repassado em outro período';
@@ -59,12 +107,22 @@ export class StatementHero {
     return this.state() === 'paid' ? `Repassado para ${name}` : `A repassar para ${name}`;
   });
   protected readonly cents = computed(() => this.statement().paidAmountCents ?? this.statement().totalCents);
+  /** O Pix que saiu diferente do que o período soma. */
+  protected readonly difference = computed(() => {
+    const s = this.statement();
+    if (s.status !== 'PAID' || s.paidAmountCents == null || s.paidAmountCents === s.totalCents) return null;
+    const gap = s.paidAmountCents - s.totalCents;
+    return {
+      title: `O Pix foi ${formatBRL(Math.abs(gap))} ${gap < 0 ? 'menor' : 'maior'} que o total`,
+      detail: `O período soma ${formatBRL(s.totalCents)} e o repasse diz ${formatBRL(s.paidAmountCents)}.`,
+    };
+  });
   protected readonly line = computed(() => {
     const s = this.statement();
     if (s.settledLater) return 'Os itens deste período entraram em um repasse posterior.';
     switch (this.state()) {
       case 'paid':
-        return `Repasse realizado em ${fullDate(s.paidOn)}. Os valores estão congelados: para corrigir o dia, o valor ou o comprovante, use Editar repasse nos 3 pontos.`;
+        return `Pix em ${fullDate(s.paidOn)}. Marcado ${s.markedByName ? 'por ' + s.markedByName : 'pela equipe'}.`;
       case 'ready':
         return 'O período fechou. Faça o Pix pelo seu banco e marque como repassado.';
       case 'none':
@@ -79,4 +137,9 @@ export class StatementHero {
       }
     }
   });
+}
+
+/** Sem aluguel e sem saldo, e não liquidado depois: o caminho é mudar as datas. */
+export function nothingReceived(s: PeriodStatement): boolean {
+  return s.status === 'NOT_RECEIVED' && !s.settledLater && s.totalCents === 0;
 }

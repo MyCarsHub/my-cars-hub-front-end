@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 
 import { Button } from '../core/button/button';
+import { Icon } from '../core/icon/icon';
 
 /** Um período da lista que o título abre, com `options`. */
 export interface PeriodOption {
@@ -26,7 +27,7 @@ export interface PeriodOption {
 @Component({
   selector: 'app-period-stepper',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Button],
+  imports: [Button, Icon],
   host: { class: 'block' },
   styles: `
     .period-swap { animation: period-swap 240ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
@@ -77,14 +78,18 @@ export interface PeriodOption {
                 class="press flex w-fit max-w-full mx-auto min-h-11 px-3 items-center justify-center gap-1.5 rounded-xl text-fg hover:bg-surface-muted
                        focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400"
               >
-                <span class="text-base font-semibold truncate tabular-nums" data-period-title>{{ title() }}</span>
+                @if (pill() && detail()) { <app-icon class="mr-1" name="calendar" [size]="20" /> }
+                <span class="min-w-0">
+                  <span class="block text-base font-semibold truncate tabular-nums" data-period-title>{{ title() }}</span>
+                  @if (pill() && detail()) { <span class="block text-sm text-fg-muted" data-period-detail>{{ detail() }}</span> }
+                </span>
                 <svg viewBox="0 0 24 24" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
               </button>
             } @else {
               <p class="text-[15px] font-semibold text-fg truncate tabular-nums" data-period-title>{{ title() }}</p>
             }
             @if (pill()) {
-              <!-- Uma linha só: o título já diz o período. -->
+              @if (detail() && !titleAction() && !options()) { <p class="pb-1 text-sm text-fg-muted" data-period-detail>{{ detail() }}</p> }
             } @else if (isCurrent()) {
               <p class="text-xs text-fg-subtle">{{ currentLabel() }}</p>
             } @else if (canGoCurrent()) {
@@ -113,7 +118,7 @@ export interface PeriodOption {
       </button>
     </div>
     @if (pill() && !options() && !isCurrent() && canGoCurrent()) {
-      <button type="button" appButton="neutral" full class="mt-3" data-period-today (click)="current.emit()">Voltar para hoje</button>
+      <button type="button" appButton="contrast" small class="mt-3" data-period-today (click)="current.emit()">Voltar para hoje</button>
     }
   `,
 })
@@ -135,6 +140,8 @@ export class PeriodStepper {
   readonly titleAction = input<string | null>(null);
   readonly titlePressed = output<void>();
   readonly pill = input(false, { transform: booleanAttribute });
+  /** Uma linha pequena sob o título da pílula ("Repasse semanal", "Datas escolhidas"). */
+  readonly detail = input<string | null>(null);
   /** Os períodos que o título oferece; o mostrado (`swapKey`) precisa estar entre eles. */
   readonly options = input<readonly PeriodOption[] | null>(null);
   readonly picked = output<string>();

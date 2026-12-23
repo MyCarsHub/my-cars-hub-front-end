@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription, forkJoin } from 'rxjs';
@@ -11,6 +10,7 @@ import { DetailActions } from '../../components/core/detail-actions/detail-actio
 import { KvList } from '../../components/core/kv-list/kv-list';
 import { ListGroup, ListRow } from '../../components/core/list-group/list-group';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
+import { PageCard } from '../../components/core/page-card/page-card';
 import { KpiCard } from '../../components/kpi-card/kpi-card';
 import { DataListMenuItem } from '../../components/lists/data-list/data-list-menu-item';
 import { Icon } from '../../components/core/icon/icon';
@@ -69,7 +69,7 @@ import { OwnerPayoutHistory } from './payouts/owner-payout-history';
     DataListMenuItem,
     Icon,
     RouterLink,
-    NgTemplateOutlet,
+    PageCard,
   ],
   templateUrl: './owner-detail.html',
 })
@@ -149,8 +149,7 @@ export class OwnerDetail implements OnInit {
     const d = this.detail();
     if (!d) return '';
     const cars = carCountLabel(d.vehicles.length);
-    if (this.uiNext()) return `${cars}, no cadastro desde ${fullDate(d.owner.createdDate)}`;
-    return `${cars} · cadastrado em ${fullDate(d.owner.createdDate)}`;
+    return `${cars}${this.uiNext() ? ',' : ' ·'} cadastrado em ${fullDate(d.owner.createdDate)}`;
   });
   protected readonly deleteReason = computed(() =>
     (this.detail()?.vehicles.length ?? 0) > 0 ? 'Tire os carros deste proprietário antes de excluir.' : null,

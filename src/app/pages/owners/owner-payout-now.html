@@ -35,9 +35,8 @@
           type="button"
           data-owner-payout-main
           (click)="action.run()"
-          [class]="look() === 'none' ? 'bg-surface-strong text-fg' : 'bg-black text-white'"
-          class="press hidden min-h-action cursor-pointer items-center gap-2 rounded-button px-5 text-base
-                 font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-current lg:inline-flex"
+          [appButton]="look() === 'none' ? 'neutral' : 'black'"
+          class="max-lg:hidden!"
         >
           <app-icon [name]="action.icon" [size]="20" />{{ action.label }}
         </button>
@@ -47,9 +46,7 @@
           type="button"
           data-owner-payout-next
           (click)="focus(next.key)"
-          [class]="look() === 'paid' ? 'bg-black/10' : look() === 'none' ? 'bg-surface-strong' : 'bg-black/20'"
-          class="press min-h-11 cursor-pointer rounded-button px-4 text-base font-medium
-                 focus:outline-none focus-visible:ring-2 focus-visible:ring-current"
+          [appButton]="look() === 'none' ? 'neutral' : 'black'"
         >
           Falta marcar também {{ next.label }}
         </button>
@@ -62,7 +59,7 @@
       @if (failed()) {
         <p class="text-base text-fg-muted" role="alert">
           Não deu para ler como o valor foi formado.
-          <button type="button" (click)="retry()" class="min-h-11 cursor-pointer font-semibold text-fg underline">
+          <button type="button" appButton="neutral" small class="mt-3" (click)="retry()">
             Tentar de novo
           </button>
         </p>
@@ -101,9 +98,10 @@
         <a
           [routerLink]="['/proprietarios', owner().id, 'repasse']"
           [queryParams]="statementQuery()"
+          appButton="neutral"
+          small
+          class="mt-4"
           data-owner-why-statement
-          class="press mt-4 inline-flex min-h-11 items-center rounded-button bg-surface-strong px-4 text-base font-medium
-                 text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
           >Ver prestação de contas</a
         >
       }

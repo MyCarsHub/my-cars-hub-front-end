@@ -26,3 +26,5 @@
 .ui-next [appKvList] > div { min-height: 56px; font-size: 16px; line-height: 1.35; }
 .ui-next [appKvList] dt { min-width: 0; overflow-wrap: break-word; }
 .ui-next [appKvList] dd { font-weight: var(--font-weight-semibold); font-variant-numeric: tabular-nums; }
+.ui-next [appKvList].kv-list-dense > div { min-height: 0; padding-top: 8px; padding-bottom: 8px; align-items: baseline; }
+.ui-next [appKvList].kv-list-dense dd { font-weight: var(--font-weight-normal); }

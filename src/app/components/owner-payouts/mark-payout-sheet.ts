@@ -10,11 +10,13 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
+import { UiNext } from '../../services/ui-next.service';
 import { formatBRL } from '../../types/dashboard.types';
 import { MarkPeriodRequest, PayoutPeriodRef, PeriodStatement } from '../../types/owner-period.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
@@ -22,8 +24,13 @@ import { markPayoutErrors } from '../../utils/mark-payout-errors';
 import { cannotMark, isOtherMark, payoutTitle } from '../../utils/payout-edit-view';
 import { saveOutcome } from '../../utils/payout-save-outcome';
 import { formatPtBrMoney, parsePtBrMoneyCents } from '../../utils/ptbr-number';
+import { mediaQuerySignal } from '../../utils/viewport';
 import { AlertBanner } from '../alert-banner/alert-banner';
 import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
+import { Button } from '../core/button/button';
+import { IconRow } from '../core/icon-row/icon-row';
+import { DayChoice } from '../day-choice/day-choice';
+import { AmountBox } from './amount-box';
 import { AttachmentPicker } from './attachment-picker';
 import { PayoutMarkFields } from './payout-mark-fields';
 
@@ -34,8 +41,112 @@ import { PayoutMarkFields } from './payout-mark-fields';
 @Component({
   selector: 'app-mark-payout-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, AlertBanner, AttachmentPicker, PayoutMarkFields],
+  imports: [
+    AlertBanner,
+    AmountBox,
+    AttachmentPicker,
+    BottomSheet,
+    Button,
+    DayChoice,
+    IconRow,
+    NgTemplateOutlet,
+    PayoutMarkFields,
+  ],
   template: `
+    @if (next()) {
+    <app-bottom-sheet
+      title="Marcar como repassado"
+      [subtitle]="ownerName()"
+      [busy]="busy()"
+      [quietScroll]="true"
+      [size]="wide() ? 'wide' : 'md'"
+      (closed)="onClosed()"
+    >
+      <form
+        id="mark-payout-form"
+        class="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr_auto] lg:gap-x-8"
+        novalidate
+        (submit)="submit($event)"
+      >
+        <div class="flex flex-col gap-3">
+          <p class="sr-only">{{ negative() ? 'Total do período' : 'Total a repassar' }}: <span data-mark-total>{{ total() }}</span></p>
+          @if (negative()) {
+            <app-icon-row boxed icon="money" [title]="total()" detail="Total do período" />
+            <p class="px-1 text-sm text-fg-soft text-pretty" data-mark-negative>
+              O total é negativo, então não há Pix ao proprietário. A marca registra o período com este total.
+            </p>
+          } @else {
+            <app-amount-box
+              [amount]="amount()"
+              (amountChange)="onAmount($event)"
+              [totalCents]="totalCents()"
+              [error]="shown().amount ?? null"
+            />
+            <p class="px-1 text-sm text-fg-muted text-pretty" data-mark-hint>{{ amountHint() }}</p>
+          }
+        </div>
+
+        <app-day-choice
+          class="lg:col-start-2 lg:row-start-1 lg:row-span-2"
+          label="Dia do Pix"
+          [required]="true"
+          [(value)]="paidOn"
+          [min]="period().start"
+          [max]="today"
+          [alwaysOpen]="true"
+          [error]="shown().paidOn ?? null"
+        />
+
+        <div class="flex flex-col gap-2 lg:col-start-1 lg:row-start-2">
+          <app-icon-row icon="calendar" [title]="title()" detail="Período do repasse" data-mark-period>
+            @if (!marked()) {
+              <button
+                type="button"
+                appButton="neutral"
+                small
+                class="flex-none"
+                data-mark-change-dates
+                aria-label="Mudar as datas do repasse"
+                [disabled]="busy() || reloading()"
+                (click)="changeDates.emit()"
+              >Mudar</button>
+            }
+          </app-icon-row>
+          <app-attachment-picker
+            label="Comprovante do Pix"
+            hint="Opcional. PDF ou foto, até 20 MB"
+            (picked)="file.set($event)"
+          />
+        </div>
+
+        @if (wide()) {
+          <div class="col-start-2 row-start-3"><ng-container [ngTemplateOutlet]="confirm" /></div>
+        }
+      </form>
+      @if (!wide()) {
+        <div sheetFooter class="pt-3"><ng-container [ngTemplateOutlet]="confirm" /></div>
+      }
+    </app-bottom-sheet>
+
+    <ng-template #confirm>
+      <div class="flex flex-col gap-3">
+        <p class="px-1 text-sm text-fg-muted text-pretty">
+          Depois de marcar, o período fica fechado. Dá para editar ou desfazer nos 3 pontos.
+        </p>
+        @if (serverError(); as message) {
+          <app-alert-banner variant="error" [message]="message" data-mark-server-error />
+        }
+        <button
+          type="submit"
+          appButton
+          full
+          form="mark-payout-form"
+          data-mark-confirm
+          [phase]="busy() || reloading() ? 'busy' : 'idle'"
+        >{{ confirmLabel() }}</button>
+      </div>
+    </ng-template>
+    } @else {
     <app-bottom-sheet
       title="Marcar como repassado"
       [subtitle]="ownerName()"
@@ -119,9 +230,12 @@ import { PayoutMarkFields } from './payout-mark-fields';
         </div>
       </div>
     </app-bottom-sheet>
+    }
   `,
 })
 export class MarkPayoutSheet {
+  protected readonly next = inject(UiNext).on;
+  protected readonly wide = mediaQuerySignal('(min-width: 64rem)');
   private readonly service = inject(OwnerPayoutPeriodsService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);

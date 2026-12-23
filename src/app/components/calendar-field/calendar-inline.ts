@@ -68,7 +68,7 @@ interface DayCell {
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './calendar-inline.html',
   styleUrls: ['./calendar-field.css', './calendar.css', './calendar-inline.css'],
-  host: { '[class.next]': 'next()' },
+  host: { '[class.next]': 'next()', '[class.split]': 'split()' },
 })
 export class CalendarInline implements OnInit {
   readonly mode = input<'range' | 'day'>('range');
@@ -82,6 +82,8 @@ export class CalendarInline implements OnInit {
   readonly blockedLabel = input('Bloqueado');
   readonly marked = input<readonly string[]>([]);
   readonly markedLabel = input('Marcado');
+  /** Folha de duas colunas (visual novo): a grade é a de quem usa, com o mês à esquerda. */
+  readonly split = input(false);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);

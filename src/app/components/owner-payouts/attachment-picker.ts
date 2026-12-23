@@ -11,7 +11,11 @@ import {
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 
+import { UiNext } from '../../services/ui-next.service';
 import { ATTACHMENT_ACCEPT, attachmentError } from '../../utils/reimbursements';
+import { Button } from '../core/button/button';
+import { Icon } from '../core/icon/icon';
+import { IconRow } from '../core/icon-row/icon-row';
 
 let nextId = 0;
 
@@ -23,8 +27,48 @@ let nextId = 0;
 @Component({
   selector: 'app-attachment-picker',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Button, Icon, IconRow],
   host: { class: 'block' },
   template: `
+    @if (next()) {
+      <span [id]="labelId" class="sr-only">{{ label() }}</span>
+      <input
+        #pick
+        type="file"
+        class="sr-only"
+        tabindex="-1"
+        [id]="inputId"
+        [accept]="accept"
+        [attr.aria-labelledby]="labelId"
+        [attr.aria-describedby]="hintId"
+        (change)="onPick($event)"
+        data-attachment-input
+      />
+      <app-icon-row
+        icon="receipt"
+        [title]="file()?.name ?? currentName() ?? label()"
+        [detail]="file() ? kindLabel() + ', ' + sizeLabel() : hint()"
+        [image]="preview()"
+        [done]="!!file()"
+        [attr.data-attachment-name]="file() ? '' : null"
+      >
+        <button type="button" appButton="neutral" small class="flex-none" data-attachment-pick [attr.aria-describedby]="labelId" (click)="pick.click()">
+          {{ file() || current() ? 'Trocar' : 'Anexar' }}
+        </button>
+        @if (file(); as f) {
+          <button
+            type="button"
+            (click)="clear(pick)"
+            [attr.aria-label]="'Remover ' + f.name"
+            class="press -mx-2 grid size-11 flex-none place-items-center rounded-full text-fg-muted hover:text-fg
+                   focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+          ><app-icon name="close" [size]="20" /></button>
+        }
+      </app-icon-row>
+      <p [id]="hintId" [class]="error() ? 'mt-1.5 text-sm text-danger-note' : 'sr-only'" [attr.role]="error() ? 'alert' : null">
+        {{ error() ?? hint() }}
+      </p>
+    } @else {
     <div class="flex flex-col gap-1.5">
       <span [id]="labelId" class="text-sm font-medium text-fg-soft">{{ label() }}</span>
       <input
@@ -94,13 +138,17 @@ let nextId = 0;
         {{ error() ?? hint() }}
       </p>
     </div>
+    }
   `,
 })
 export class AttachmentPicker {
+  protected readonly next = inject(UiNext).on;
   readonly label = input('Anexo (opcional)');
   readonly hint = input('PDF, JPG, PNG, WebP ou HEIC, até 20 MB.');
   /** Já existe um anexo gravado: o botão vira "Trocar o anexo". */
   readonly current = input(false);
+  /** O nome do anexo gravado, no lugar do rótulo (visual novo). */
+  readonly currentName = input<string | null>(null);
   readonly picked = output<File | null>();
 
   protected readonly accept = ATTACHMENT_ACCEPT;
@@ -110,6 +158,7 @@ export class AttachmentPicker {
   protected readonly file = signal<File | null>(null);
   protected readonly preview = signal<string | null>(null);
   protected readonly error = signal<string | null>(null);
+  protected readonly kindLabel = computed(() => (this.file()?.type === 'application/pdf' ? 'PDF' : 'Foto'));
   protected readonly sizeLabel = computed(() => {
     const bytes = this.file()?.size ?? 0;
     return bytes >= 1024 * 1024

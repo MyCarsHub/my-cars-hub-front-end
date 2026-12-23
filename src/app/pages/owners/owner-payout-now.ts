@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
+import { Button } from '../../components/core/button/button';
 import { DockStore } from '../../components/core/dock/dock.store';
 import { Icon } from '../../components/core/icon/icon';
 import type { IconName } from '../../components/core/icon/icon-set';
@@ -56,7 +57,7 @@ interface MainAction {
 @Component({
   selector: 'app-owner-payout-now',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, PageCard, PayoutHero, PayoutMarkFlow, RouterLink],
+  imports: [Button, Icon, PageCard, PayoutHero, PayoutMarkFlow, RouterLink],
   host: { class: 'block min-w-0 space-y-stack' },
   templateUrl: './owner-payout-now.html',
 })

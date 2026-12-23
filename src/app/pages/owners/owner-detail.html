@@ -62,18 +62,36 @@
             [showDocument]="!!d.owner.cpfMasked && !!d.owner.cnpjMasked"
             (changed)="reloadHistory()"
           />
-          <app-owner-payout-history [ownerId]="d.owner.id" [rows]="history()" [today]="today" [focus]="payout()?.period()?.key ?? null" />
-        </div>
-        <div class="min-w-0">
-          <ng-container [ngTemplateOutlet]="dataCard" />
           <app-owner-access-card
             [ownerId]="d.owner.id"
             [ownerName]="d.owner.fullName"
             [autoInvite]="autoInvite"
             (autoInviteDone)="clearInviteParam()"
-          />
-          <app-owner-statement-email-card [ownerId]="d.owner.id" />
-          <app-notes-panel linkType="OWNER" [linkId]="d.owner.id" [linkLabel]="d.owner.fullName" />
+          >
+            <app-owner-statement-email-card [ownerId]="d.owner.id" />
+          </app-owner-access-card>
+        </div>
+        <div class="grid min-w-0 items-start gap-(--spacing-stack) md:max-lg:grid-cols-2">
+          <app-page-card title="Dados" data-owner-data>
+            <dl appKvList flush dense class="px-card pt-0! pb-4! sm:px-6">
+              @if (d.owner.cpfMasked || !d.owner.cnpjMasked) {
+                <div><dt>CPF</dt><dd>{{ d.owner.cpfMasked ?? 'Falta completar' }}</dd></div>
+              }
+              @if (d.owner.cnpjMasked) {
+                <div><dt>CNPJ</dt><dd data-owner-cnpj-line>{{ d.owner.cnpjMasked }}</dd></div>
+              }
+              <div><dt>Telefone</dt><dd>{{ d.owner.phone ? phone(d.owner.phone) : 'Falta completar' }}</dd></div>
+              <div><dt>E-mail</dt><dd>{{ d.owner.email || '—' }}</dd></div>
+              <div><dt class="flex-none!">Endereço</dt><dd data-owner-address-line>{{ address() ?? '—' }}</dd></div>
+              <div><dt>Chave Pix</dt><dd>{{ d.owner.pixKeyMasked || 'Falta completar' }}</dd></div>
+              <div><dt>Repasse</dt><dd>{{ frequencyLabel(d.owner.payoutFrequency) }}</dd></div>
+              <div><dt>Taxa</dt><dd>{{ feeLabel(d.owner.feeType, d.owner.feeValue, d.owner.payoutFrequency) }}</dd></div>
+              <div><dt>Autorização LGPD</dt><dd>{{ d.owner.consentAt ? fullDate(d.owner.consentAt) : '—' }}</dd></div>
+              <div><dt>Administradora</dt><dd>{{ d.owner.administratorName || 'Nome da sua locadora' }}</dd></div>
+            </dl>
+          </app-page-card>
+          <app-owner-payout-history [ownerId]="d.owner.id" [rows]="history()" [today]="today" [focus]="payout()?.period()?.key ?? null" />
+          <app-notes-panel class="md:max-lg:col-span-2" linkType="OWNER" [linkId]="d.owner.id" [linkLabel]="d.owner.fullName" />
         </div>
       </div>
     } @else {
@@ -118,7 +136,27 @@
       </section>
 
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-x-6 items-start">
-        <ng-container [ngTemplateOutlet]="dataCard" />
+        <app-list-group heading="Dados" flushTop>
+          <div appListRow>
+            <span class="t">
+              <b>{{ d.owner.fullName }}</b>
+              <small class="tabular-nums">{{ documentLabel(d.owner) }}</small>
+            </span>
+          </div>
+          <dl appKvList>
+            @if (d.owner.cpfMasked && d.owner.cnpjMasked) {
+              <div><dt>CNPJ</dt><dd class="tabular-nums" data-owner-cnpj-line>{{ d.owner.cnpjMasked }}</dd></div>
+            }
+            <div><dt>Telefone</dt><dd class="tabular-nums">{{ d.owner.phone ? phone(d.owner.phone) : 'Falta completar' }}</dd></div>
+            <div><dt>E-mail</dt><dd>{{ d.owner.email || '—' }}</dd></div>
+            <div><dt>Endereço</dt><dd data-owner-address-line>{{ address() ?? '—' }}</dd></div>
+            <div><dt>Chave Pix</dt><dd>{{ d.owner.pixKeyMasked || 'Falta completar' }}</dd></div>
+            <div><dt>Repasse</dt><dd>{{ frequencyLabel(d.owner.payoutFrequency) }}</dd></div>
+            <div><dt>Taxa de administração</dt><dd>{{ feeLabel(d.owner.feeType, d.owner.feeValue, d.owner.payoutFrequency) }}</dd></div>
+            <div><dt>Administradora</dt><dd>{{ d.owner.administratorName || 'Nome da sua locadora' }}</dd></div>
+            <div><dt>Autorização LGPD</dt><dd>{{ d.owner.consentAt ? 'Declarada em ' + fullDate(d.owner.consentAt) : '—' }}</dd></div>
+          </dl>
+        </app-list-group>
 
         <app-owner-access-card
           class="lg:order-3"
@@ -160,32 +198,6 @@
     }
   }
 </app-default-page-layout>
-
-<ng-template #dataCard>
-  @if (detail(); as d) {
-        <app-list-group heading="Dados" flushTop>
-          <div appListRow>
-            <span class="t">
-              <b>{{ d.owner.fullName }}</b>
-              <small class="tabular-nums">{{ documentLabel(d.owner) }}</small>
-            </span>
-          </div>
-          <dl appKvList>
-            @if (d.owner.cpfMasked && d.owner.cnpjMasked) {
-              <div><dt>CNPJ</dt><dd class="tabular-nums" data-owner-cnpj-line>{{ d.owner.cnpjMasked }}</dd></div>
-            }
-            <div><dt>Telefone</dt><dd class="tabular-nums">{{ d.owner.phone ? phone(d.owner.phone) : 'Falta completar' }}</dd></div>
-            <div><dt>E-mail</dt><dd>{{ d.owner.email || '—' }}</dd></div>
-            <div><dt class="next:flex-none!">Endereço</dt><dd data-owner-address-line>{{ address() ?? '—' }}</dd></div>
-            <div><dt>Chave Pix</dt><dd>{{ d.owner.pixKeyMasked || 'Falta completar' }}</dd></div>
-            <div><dt>Repasse</dt><dd>{{ frequencyLabel(d.owner.payoutFrequency) }}</dd></div>
-            <div><dt>Taxa de administração</dt><dd>{{ feeLabel(d.owner.feeType, d.owner.feeValue, d.owner.payoutFrequency) }}</dd></div>
-            <div><dt>Administradora</dt><dd>{{ d.owner.administratorName || 'Nome da sua locadora' }}</dd></div>
-            <div><dt>Autorização LGPD</dt><dd>{{ d.owner.consentAt ? 'Declarada em ' + fullDate(d.owner.consentAt) : '—' }}</dd></div>
-          </dl>
-        </app-list-group>
-  }
-</ng-template>
 
 <app-confirm-dialog
   [open]="confirming()"

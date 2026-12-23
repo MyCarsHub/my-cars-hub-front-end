@@ -204,9 +204,9 @@ export function rentWeekLabel(line: Pick<StatementRentLine, 'weekNumber'>): stri
 }
 
 /** `2026-12-08T14:32:00` -> `08/12 · 14:32`. */
-export function dayTime(iso: string): string {
+export function dayTime(iso: string, between = ' · '): string {
   const time = iso.length > 10 ? iso.slice(11, 16) : '';
-  return time ? `${dayMonth(iso)} · ${time}` : dayMonth(iso);
+  return time ? `${dayMonth(iso)}${between}${time}` : dayMonth(iso);
 }
 
 /** "10%" ou "R$ 50,00 por carro". */
@@ -262,6 +262,33 @@ export function statementSummary(s: PeriodStatement): SummaryLine[] {
     },
   ];
   return lines.filter((l) => l.key === 'rent' || l.key === 'fee' || l.cents !== 0);
+}
+
+/** A conta curta do visual novo: as mesmas parcelas, todas à vista, "Taxa de 10%" no rótulo. */
+export function statementAccount(
+  s: PeriodStatement,
+): readonly { readonly key: string; readonly label: string; readonly value: string }[] {
+  const amount = (cents: number, sign: string) => (cents === 0 ? '' : `${sign} `) + formatBRL(cents);
+  const lines = [
+    { key: 'rent', label: 'Aluguel recebido', value: formatBRL(s.rentCents) },
+    {
+      key: 'fee',
+      label: s.feeType === 'PERCENT' ? `Taxa de ${feeShort(s.feeType, s.feeValue)}` : 'Taxa',
+      value: amount(s.feeCents, '−'),
+    },
+    { key: 'reimbursements', label: 'Reembolsos', value: amount(s.reimbursementsCents, '+') },
+    { key: 'deductions', label: 'Descontos', value: amount(s.deductionsCents, '−') },
+  ];
+  if (s.adjustmentsCents === 0) return lines;
+  const sign = s.adjustmentsCents < 0 ? '−' : '+';
+  return [
+    ...lines,
+    {
+      key: 'adjustments',
+      label: 'Ajustes de itens já repassados',
+      value: amount(Math.abs(s.adjustmentsCents), sign),
+    },
+  ];
 }
 
 /** A próxima data de vencimento entre os carros (a mais cedo). */

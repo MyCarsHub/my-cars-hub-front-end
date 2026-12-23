@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, ou
 import { RouterLink } from '@angular/router';
 
 import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
+import { Icon } from '../../components/core/icon/icon';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { ListGroup, ListRow } from '../../components/core/list-group/list-group';
 import { StatusChip, StatusChipTone } from '../../components/core/status-chip/status-chip';
@@ -16,6 +17,7 @@ import { formatBRL } from '../../types/dashboard.types';
 import { CarSince } from '../../types/owner-payout-edit.types';
 import { OwnerVehicle } from '../../types/owner.types';
 import { rentedChip } from '../../utils/owner-payout-now';
+import { fullDate } from '../../utils/owners-view';
 import { sinceLabel } from '../../utils/payout-edit-view';
 import { vehicleStatusMeta } from '../../utils/status-maps';
 
@@ -35,7 +37,7 @@ const MENU_ITEM = 'w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft
   selector: 'app-owner-cars',
   providers: [VehiclePictures],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ActionsMenu, ListGroup, ListRow, PageCard, PlatePipe, StatusChip, CarSinceSheet, VehicleThumb],
+  imports: [RouterLink, ActionsMenu, Icon, ListGroup, ListRow, PageCard, PlatePipe, StatusChip, CarSinceSheet, VehicleThumb],
   host: { class: 'block' },
   template: `
     @if (next()) {
@@ -56,15 +58,15 @@ const MENU_ITEM = 'w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft
                     <span class="mt-0.5 block text-sm text-fg-muted">{{ v.name }}</span>
                   </div>
                   <app-actions-menu class="relative z-[1] -mt-2.5 -mr-1.5 shrink-0" [label]="'Ações do ' + v.plate" [menuWidth]="220" [pop]="true">
-                    <button type="button" role="menuitem" data-car-change-since (click)="changing.set(v.id)" [class]="menuItem">Mudar a data</button>
-                    <a role="menuitem" [routerLink]="['/veiculos', v.id]" [class]="menuItem">Ver o carro</a>
+                    <button type="button" role="menuitem" data-car-change-since (click)="changing.set(v.id)" [class]="menuItem"><app-icon name="calendar" [size]="24" />Mudar a data</button>
+                    <a role="menuitem" [routerLink]="['/veiculos', v.id]" [class]="menuItem"><app-icon name="car" [size]="24" />Ver o carro</a>
                   </app-actions-menu>
                 </div>
                 <div class="space-y-1 pl-1 text-sm text-fg-muted tabular-nums">
                   @if (v.amount) { <b class="mt-1 block text-lg font-medium text-fg" data-car-amount>{{ v.amount }}</b> }
                   @if (!v.isRented) { <span class="block">{{ v.status }}</span> }
                   @if (v.document) { <span class="block" data-vehicle-document>Documento do carro: {{ v.document }}</span> }
-                  @if (v.since) { <span class="block" data-car-since>{{ v.since }}</span> }
+                  @if (v.sinceDay) { <span class="block" data-car-since>Conta desde <span class="block text-fg">{{ v.sinceDay }}</span></span> }
                   @if (v.leftOut) { <span class="block" data-car-left-out>{{ v.leftOut }}</span> }
                 </div>
               </li>
@@ -160,6 +162,7 @@ export class OwnerCars {
         tone: VEHICLE_TONE[v.status ?? ''] ?? ('neutral' as const),
         status: vehicleStatusMeta(v.status).label,
         since: s ? sinceLabel(s.since) : null,
+        sinceDay: s ? (s.since ? fullDate(s.since) : 'o início') : null,
         leftOut: s && s.leftOutCents > 0 ? `${formatBRL(s.leftOutCents)} de fora` : null,
       };
     }),

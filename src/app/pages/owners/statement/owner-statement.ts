@@ -1,4 +1,4 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -20,6 +20,7 @@ import { Subscription } from 'rxjs';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
 import { BackLink } from '../../../components/core/back-link/back-link';
+import { Icon } from '../../../components/core/icon/icon';
 import { ConfirmDialog } from '../../../components/core/confirm-dialog/confirm-dialog';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import { DockStore } from '../../../components/core/dock/dock.store';
@@ -47,6 +48,7 @@ import { SessionService } from '../../../services/session.service';
 import { PeriodOwnerRow, PeriodStatement } from '../../../types/owner-period.types';
 import { isImageUrl } from '../../../utils/open-signed-url';
 import { fullDate } from '../../../utils/owners-view';
+import { formatPlate } from '../../../utils/display-format';
 import { todayInBusinessTz } from '../../../utils/business-clock';
 import {
   addDays,
@@ -62,7 +64,8 @@ import { breakdownChip } from '../../../utils/period-breakdown';
 import { StatementCarSection } from './statement-car';
 import { StatementEdit } from './statement-edit';
 import { StatementEmail } from './statement-email';
-import { StatementHero } from './statement-hero';
+import { StatementHero, nothingReceived } from './statement-hero';
+import { StatementSide } from './statement-side';
 import { ReceiptView, StatementSummary } from './statement-summary';
 
 /** Até um ano de semanas para trás no seletor (o máximo do back). */
@@ -99,6 +102,9 @@ type SheetState =
     StatementCarSection,
     StatementSummary,
     StatementHero,
+    StatementSide,
+    Icon,
+    NgTemplateOutlet,
     MarkPayoutSheet,
     ReimbursementSheet,
     PeriodStepper,
@@ -201,6 +207,20 @@ export class OwnerStatement implements OnInit {
   protected readonly currentLabel = computed(() =>
     this.edit.details()?.datesChosen ? 'Período atual, datas escolhidas' : 'Período atual',
   );
+  /** Embaixo do título, na pílula do visual novo. */
+  protected readonly periodDetail = computed(() => {
+    const s = this.statement();
+    if (!s || !this.next()) return null;
+    if (this.locked()) return 'Período fechado';
+    if (this.edit.details()?.datesChosen) return 'Datas escolhidas';
+    if (s.period.frequency === 'MONTHLY') return null;
+    return s.period.frequency === 'WEEKLY' ? 'Repasse semanal' : 'Repasse quinzenal';
+  });
+  /**
+   * A folha: hoje é a própria tela. No visual novo só existe ao imprimir, ou escondida quando há
+   * comprovante em imagem, que precisa ter baixado antes da impressão.
+   */
+  protected readonly paper = computed(() => !this.next() || this.printing() || !!this.receipt()?.image);
   protected readonly administrator = computed(
     () => this.statement()?.administratorName || this.session.getItem('selectedCompanyName') || 'Administradora',
   );
@@ -221,7 +241,7 @@ export class OwnerStatement implements OnInit {
   protected readonly vehicleOptions = computed<ReimbursementVehicleOption[]>(() =>
     (this.statement()?.cars ?? []).map((c) => ({
       id: c.vehicleId,
-      label: [c.plate, [c.brand, c.model].filter(Boolean).join(' ')].filter(Boolean).join(' · '),
+      label: [this.next() ? formatPlate(c.plate) : c.plate, [c.brand, c.model].filter(Boolean).join(' ')].filter(Boolean).join(' · '),
     })),
   );
   protected readonly sheetVehicles = computed<ReimbursementVehicleOption[]>(() => {
@@ -239,14 +259,16 @@ export class OwnerStatement implements OnInit {
     effect((onCleanup) => {
       const s = this.statement();
       if (!this.next() || !s) return;
-      const ready = statementState(s, this.today) === 'ready';
+      const state = statementState(s, this.today);
+      const ready = state === 'ready';
+      const dates = nothingReceived(s);
       onCleanup(
         untracked(() =>
           this.dock.take({
-            label: () => (ready ? 'Marcar como repassado' : 'Compartilhar'),
-            icon: () => (ready ? 'check' : 'upload'),
-            quiet: () => !ready,
-            run: () => (ready ? this.marking.set(true) : this.share()),
+            label: () => (dates ? 'Mudar datas' : ready ? 'Marcar como repassado' : 'Compartilhar'),
+            icon: () => (dates ? 'calendar' : ready ? 'check' : 'upload'),
+            quiet: () => state === 'open',
+            run: () => (dates ? this.changeDates() : ready ? this.marking.set(true) : this.share()),
           }),
         ),
       );
