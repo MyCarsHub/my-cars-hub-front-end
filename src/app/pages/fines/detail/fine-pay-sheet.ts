@@ -23,7 +23,7 @@ import { formatPersonName, formatPlate } from '../../../utils/display-format';
         <p class="mt-1 line-clamp-2 text-base text-fg-muted" data-pay-description>{{ fine().description }}</p>
       </div>
       <div class="mt-5 rounded-inner bg-canvas" data-pay-facts>
-        <dl appKvList>
+        <dl appKvList dense>
           @if (plateText(); as text) {
             <div><dt>Carro</dt><dd class="whitespace-nowrap">{{ text }}</dd></div>
           }

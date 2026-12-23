@@ -123,7 +123,7 @@ interface AppealView {
               </app-actions-menu>
             </div>
             <!-- O cartão do anexo já está dentro deste: sem margem própria, alinha com o recurso. -->
-            <app-fine-appeal-documents class="next:[&_div:has(>ul)]:p-0 next:[&_h2]:px-0 next:[&_h2]:pt-0" [fineId]="fine().id" [appeal]="v.appeal" />
+            <app-fine-appeal-documents class="next:[&_div:has(>div>ul)]:overflow-visible next:[&_div:has(>div>ul)]:rounded-none next:[&_div:has(>ul)]:p-0 next:[&_h2]:px-0 next:[&_h2]:pt-0" [fineId]="fine().id" [appeal]="v.appeal" />
           </section>
         }
       </div>
