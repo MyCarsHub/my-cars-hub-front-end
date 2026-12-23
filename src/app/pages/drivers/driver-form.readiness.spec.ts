@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
-import { EMPTY, of } from 'rxjs';
+import { EMPTY, Subject, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DriverForm } from './driver-form';
@@ -63,6 +63,8 @@ describe('DriverForm — trava no aluguel', () => {
   function setup(driver: DriverResponse, query: Record<string, string> = {}) {
     const saved = { ...driver } as DriverResponse;
     const update = vi.fn().mockReturnValue(of(saved));
+    // Como em produção: a resposta chega depois de a tela abrir.
+    const read = new Subject<DriverResponse>();
     TestBed.configureTestingModule({
       imports: [DriverForm],
       providers: [
@@ -78,7 +80,7 @@ describe('DriverForm — trava no aluguel', () => {
         },
         {
           provide: DriverService,
-          useValue: { getOne: vi.fn().mockReturnValue(of(driver)), create: vi.fn().mockReturnValue(EMPTY), update },
+          useValue: { getOne: vi.fn().mockReturnValue(read), create: vi.fn().mockReturnValue(EMPTY), update },
         },
         { provide: CepService, useValue: { lookup: vi.fn().mockReturnValue(of(null)) } },
       ],
@@ -87,6 +89,8 @@ describe('DriverForm — trava no aluguel', () => {
     const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(DriverForm);
+    fixture.detectChanges();
+    read.next(driver);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     return { update, navigate, navigateByUrl, fixture, el, c: fixture.componentInstance as unknown as Internals };
@@ -218,6 +222,92 @@ describe('DriverForm — trava no aluguel', () => {
     expect(el.textContent).toContain('Documento não pode ser alterado após a criação.');
     c.submit();
     expect('document' in (update.mock.calls[0][1] as object)).toBe(false);
+  });
+
+  /** Os formatos exatos de `PiiMask.maskDocument`: é assim que a API devolve o CPF/CNPJ gravado. */
+  describe('documento mascarado pela API', () => {
+    const masked = (type: 'CPF' | 'CNPJ', value: string) => ({ ...complete, document: { type, value } }) as DriverResponse;
+    const field = (el: HTMLElement) => el.querySelector<HTMLInputElement>('#motorista-doc-valor')!;
+
+    it.each([
+      ['CPF', '***.***.**X-25'],
+      ['CNPJ', '**.***.***/****-81'],
+    ] as const)('%s gravado: travado, sem "inválido", e salvar outro dado não manda o documento', (type, value) => {
+      const { update, c, el } = setup(masked(type, value));
+      expect(field(el).disabled).toBe(true);
+      expect(el.textContent).toContain('Documento não pode ser alterado após a criação.');
+      expect(el.textContent).not.toContain('CPF inválido');
+      expect(el.textContent).not.toContain('11 dígitos');
+      c.form.patchValue({ name: 'João Pedro Alves Neto' });
+      c.submit();
+      expect(update).toHaveBeenCalledTimes(1);
+      const payload = update.mock.calls[0][1] as UpdateDriverRequest;
+      expect(payload.name).toBe('João Pedro Alves Neto');
+      expect('document' in payload).toBe(false);
+    });
+
+    it('veio do aluguel por outro dado (sem "documento" no link): continua travado', () => {
+      const { c, el, update } = setup(masked('CPF', '***.***.**X-25'), { voltar: '/alugueis/novo' });
+      expect(field(el).disabled).toBe(true);
+      c.submit();
+      expect('document' in (update.mock.calls[0][1] as object)).toBe(false);
+    });
+
+    it('o aluguel disse que o documento é inválido: abre vazio, recusa um inválido e o PUT leva a correção', () => {
+      const { update, c, el } = setup(masked('CPF', '***.***.**X-12'), { abrir: 'documento', voltar: '/alugueis/novo' });
+      expect(field(el).disabled).toBe(false);
+      expect(field(el).value).toBe('');
+      field(el).value = '529.982.247-24';
+      field(el).dispatchEvent(new Event('input'));
+      c.submit();
+      expect(update).not.toHaveBeenCalled();
+      field(el).value = '529.982.247-25';
+      field(el).dispatchEvent(new Event('input'));
+      c.submit();
+      expect((update.mock.calls[0][1] as UpdateDriverRequest).document).toEqual({ type: 'CPF', value: '52998224725' });
+    });
+
+    it('o aluguel disse que o CNPJ é inválido: o PUT leva o CNPJ corrigido', () => {
+      const { update, c, el } = setup(masked('CNPJ', '**.***.***/****-82'), { abrir: 'documento', voltar: '/alugueis/novo' });
+      expect(field(el).value).toBe('');
+      field(el).value = '11222333000181';
+      field(el).dispatchEvent(new Event('input'));
+      c.submit();
+      expect((update.mock.calls[0][1] as UpdateDriverRequest).document).toEqual({ type: 'CNPJ', value: '11222333000181' });
+    });
+
+    it('aberto só pelo link e deixado vazio: salvar outro dado funciona e o PUT não leva o documento', () => {
+      const { update, c, el, fixture } = setup(masked('CPF', '***.***.**X-12'), { abrir: 'documento', voltar: '/alugueis/novo' });
+      c.form.patchValue({ name: 'João Pedro Alves Neto' });
+      c.submit();
+      fixture.detectChanges();
+      expect(el.textContent).not.toContain('Informe o CPF ou o CNPJ.');
+      expect(update).toHaveBeenCalledTimes(1);
+      const payload = update.mock.calls[0][1] as UpdateDriverRequest;
+      expect(payload.name).toBe('João Pedro Alves Neto');
+      expect('document' in payload).toBe(false);
+    });
+
+    it.each([
+      ['de tamanho errado', '*******12'],
+      ['terminada em letras', '***.***.**X-AB'],
+    ])('máscara %s já diz que o documento não vale: abre vazio sem depender do aluguel', (_, value) => {
+      const { el } = setup(masked('CPF', value));
+      expect(field(el).disabled).toBe(false);
+      expect(field(el).value).toBe('');
+    });
+  });
+
+  it.each([{}, { abrir: 'documento' }])('sem documento gravado (null) %j: continua obrigatório e o PUT leva o digitado', (query) => {
+    const none = { ...complete, document: { type: null, value: null } } as unknown as DriverResponse;
+    const { update, c, el } = setup(none, query as Record<string, string>);
+    const input = el.querySelector<HTMLInputElement>('#motorista-doc-valor')!;
+    c.submit();
+    expect(update).not.toHaveBeenCalled();
+    input.value = '529.982.247-25';
+    input.dispatchEvent(new Event('input'));
+    c.submit();
+    expect((update.mock.calls[0][1] as UpdateDriverRequest).document).toEqual({ type: 'CPF', value: '52998224725' });
   });
 
   it('CNH vencida: "Venceu em … Com a CNH vencida, o aluguel não pode ser criado."', () => {
