@@ -85,6 +85,7 @@ import {
 import {
   CreateFinancingRequest,
   CreateVehicleRequest,
+  OwnerDocumentType,
   Financing,
   IpvaStatus,
   PlateLookupResult,
@@ -99,6 +100,7 @@ import {
   VehicleTransmission,
   VehicleType,
 } from '../../types/vehicle.types';
+import { detranCreateFields, detranUpdateFields } from './vehicle-detran-fields';
 import { patternUnlessStored } from './vehicle-stored-pattern';
 import { mapLookupFuel } from './vehicle-lookup-fuel';
 import { VehicleDriveFields } from './components/vehicle-drive-fields/vehicle-drive-fields';
@@ -383,6 +385,7 @@ export class VehicleForm implements OnInit {
   private storedPlateUf = '';
   private storedOwnerIsCompany = true;
   protected storedOwnerId = '';
+  protected storedDocumentType: OwnerDocumentType | null = null;
 
   /**
    * Documento avulso de antes dos proprietários (V174), como a leitura devolve: SEMPRE
@@ -616,6 +619,8 @@ export class VehicleForm implements OnInit {
       documentOwnerIsCompany: [true],
       // Proprietário cadastrado (V188): o documento do Detran vem dele. `''` = nenhum.
       ownerId: [''],
+      // Qual documento dele o carro usa: só tem valor quando ele tem CPF e CNPJ (FIX-0984).
+      ownerDocumentType: ['' as OwnerDocumentType | ''],
     },
     { validators: [yearRangeValidator] },
   );
@@ -1130,6 +1135,7 @@ export class VehicleForm implements OnInit {
     this.storedPlateUf = (v.plateUf ?? '').toUpperCase();
     this.storedOwnerIsCompany = v.documentOwnerIsCompany ?? true;
     this.storedOwnerId = v.ownerId ?? '';
+    this.storedDocumentType = v.ownerDocumentType ?? null;
     this.ownerDocumentMasked.set(v.ownerId ? null : (v.ownerDocumentMasked ?? null));
   }
 
@@ -1456,7 +1462,11 @@ export class VehicleForm implements OnInit {
         ...commonPayload,
         ...(chassis !== this.storedChassis ? { chassis } : {}),
         ...(renavam !== this.storedRenavam ? { renavam } : {}),
-        ...this.detranUpdateFields(raw.plateUf, raw.documentOwnerIsCompany, raw.ownerId),
+        ...detranUpdateFields(raw, {
+          plateUf: this.storedPlateUf,
+          documentOwnerIsCompany: this.storedOwnerIsCompany,
+          ownerId: this.storedOwnerId,
+        }),
       };
       const vehicleId = this.editingId()!; // isEdit() === true garante o id.
       this.saveChildren(this.vehiclesService.update(vehicleId, payload));
@@ -1465,7 +1475,7 @@ export class VehicleForm implements OnInit {
         ...commonPayload,
         chassis: raw.chassis?.trim() || null,
         renavam: raw.renavam?.trim() || null,
-        ...this.detranCreateFields(raw.plateUf, raw.documentOwnerIsCompany, raw.ownerId),
+        ...detranCreateFields(raw),
       };
       this.saveChildren(
         // O gate de ativação para de interceptar assim que o POST passa.
@@ -1477,38 +1487,6 @@ export class VehicleForm implements OnInit {
         ),
       );
     }
-  }
-
-  /** Cadastro: UF vazia e proprietário vazio ficam de fora (o carro salva com o chip). */
-  private detranCreateFields(
-    plateUf: string,
-    ownerIsCompany: boolean,
-    ownerId: string,
-  ): Pick<CreateVehicleRequest, 'plateUf' | 'documentOwnerIsCompany' | 'ownerId'> {
-    return {
-      ...(plateUf ? { plateUf } : {}),
-      documentOwnerIsCompany: ownerIsCompany,
-      ...(!ownerIsCompany && ownerId ? { ownerId } : {}),
-    };
-  }
-
-  /**
-   * Edição, na convenção de chassi/RENAVAM: só vai o que mudou. A UF apagada vai como
-   * `""` (limpa); o proprietário só vai quando foi TROCADO. Nenhum documento solto vai mais:
-   * o avulso de antes fica gravado até alguém escolher um proprietário.
-   */
-  private detranUpdateFields(
-    plateUf: string,
-    ownerIsCompany: boolean,
-    ownerId: string,
-  ): Pick<UpdateVehicleRequest, 'plateUf' | 'documentOwnerIsCompany' | 'ownerId'> {
-    return {
-      ...(plateUf !== this.storedPlateUf ? { plateUf } : {}),
-      ...(ownerIsCompany !== this.storedOwnerIsCompany
-        ? { documentOwnerIsCompany: ownerIsCompany }
-        : {}),
-      ...(!ownerIsCompany && ownerId && ownerId !== this.storedOwnerId ? { ownerId } : {}),
-    };
   }
 
   /**

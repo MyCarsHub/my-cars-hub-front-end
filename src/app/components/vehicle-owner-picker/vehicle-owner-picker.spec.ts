@@ -8,6 +8,7 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnersService } from '../../services/owners.service';
 import { Owner } from '../../types/owner.types';
+import { OwnerDocumentType } from '../../types/vehicle.types';
 import { VehicleOwnerPicker } from './vehicle-owner-picker';
 
 function owner(id: string, name: string, cpf: string | null, cnpj: string | null = null): Owner {
@@ -19,12 +20,14 @@ function owner(id: string, name: string, cpf: string | null, cnpj: string | null
 
 @Component({
   imports: [VehicleOwnerPicker],
-  template: `<app-vehicle-owner-picker [control]="control" [legacyMasked]="legacy()" [hasStoredOwner]="stored()" />`,
+  template: `<app-vehicle-owner-picker [control]="control" [documentType]="documentType" [legacyMasked]="legacy()"
+    [storedOwnerId]="stored()" />`,
 })
 class Host {
   readonly control = new FormControl('', { nonNullable: true });
   readonly legacy = signal<string | null>(null);
-  readonly stored = signal(false);
+  readonly documentType = new FormControl<OwnerDocumentType | ''>('', { nonNullable: true });
+  readonly stored = signal('');
 }
 
 /** Como no cadastro do carro: o seletor mora dentro do `<form>` que salva o veículo. */
@@ -32,12 +35,13 @@ class Host {
   imports: [ReactiveFormsModule, VehicleOwnerPicker],
   template: `<form [formGroup]="form">
     @if (open()) {
-      <app-vehicle-owner-picker [control]="form.controls.ownerId" />
+      <app-vehicle-owner-picker [control]="form.controls.ownerId" [documentType]="documentType" />
     }
   </form>`,
 })
 class FormHost {
   readonly form = new FormGroup({ ownerId: new FormControl('', { nonNullable: true }) });
+  readonly documentType = new FormControl<OwnerDocumentType | ''>('', { nonNullable: true });
   readonly open = signal(true);
 }
 
@@ -211,7 +215,7 @@ describe('VehicleOwnerPicker', () => {
       expect(setup('***.***.**X-25').el.querySelector('[data-owner-none]')).toBeNull();
       const { fixture, el } = setup();
       expect(el.querySelector('[data-owner-none]')).not.toBeNull();
-      fixture.componentInstance.stored.set(true);
+      fixture.componentInstance.stored.set('o1');
       fixture.detectChanges();
       expect(el.querySelector('[data-owner-none]')).toBeNull();
     });

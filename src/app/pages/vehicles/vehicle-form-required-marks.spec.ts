@@ -48,6 +48,8 @@ describe('VehicleForm — o * acompanha o que trava o salvar', () => {
     documentOwnerIsCompany: null,
     // Só existe com "De outra pessoa ou empresa": o proprietário cadastrado (canvas de 11/12).
     ownerId: '#veiculo-owner-select',
+    // Só aparece quando o proprietário tem CPF e CNPJ, e nunca trava o salvar.
+    ownerDocumentType: null,
   };
   const FINANCING_FIELDS: Readonly<Record<string, string>> = {
     contractDate: '#financiamento-contract-date',

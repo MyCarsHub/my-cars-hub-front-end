@@ -533,8 +533,8 @@
             @if (ownerChoice() === 'THIRD_PARTY') {
               <app-vehicle-owner-picker
                 [control]="form.controls.ownerId"
-                [legacyMasked]="ownerDocumentMasked()" [hasStoredOwner]="!!storedOwnerId"
-                [disabled]="sold()"
+                [documentType]="form.controls.ownerDocumentType" [legacyMasked]="ownerDocumentMasked()"
+                [storedOwnerId]="storedOwnerId" [storedDocumentType]="storedDocumentType" [disabled]="sold()"
               />
             }
           </div>

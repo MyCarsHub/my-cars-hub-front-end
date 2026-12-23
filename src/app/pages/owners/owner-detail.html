@@ -98,6 +98,9 @@
                 <span class="t">
                   <b class="tabular-nums">{{ v.plate }}</b>
                   <small>{{ vehicleLine(v) }}</small>
+                  @if (d.owner.cpfMasked && d.owner.cnpjMasked && v.ownerDocumentType) {
+                    <small data-vehicle-document>Documento do carro: {{ v.ownerDocumentType }}</small>
+                  }
                 </span>
                 <app-status-chip [tone]="chip.tone" size="sm">{{ chip.label }}</app-status-chip>
                 <app-list-chevron />

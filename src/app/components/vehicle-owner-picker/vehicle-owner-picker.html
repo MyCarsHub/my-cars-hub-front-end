@@ -30,12 +30,34 @@
       Documento já informado: {{ legacy }}. Ele continua valendo até você escolher um proprietário.
     }
     O CPF ou CNPJ vem do cadastro do proprietário e é usado para consultar os débitos no Detran.
-    @if (!control().value && !legacyMasked() && !hasStoredOwner() && !hasDraft()) {
+    @if (!control().value && !legacyMasked() && !storedOwnerId() && !hasDraft()) {
       <span class="mt-1 block text-fg-body" data-owner-none>
         Se salvar sem escolher, o carro fica em nome de outra pessoa ou empresa, sem proprietário cadastrado.
       </span>
     }
   </p>
+
+  @if (twoDocumentsOwner()) {
+    <div class="pt-2" data-owner-document>
+      <span id="veiculo-owner-document-label" class="block text-sm font-medium text-fg-soft mb-2">Documento deste carro</span>
+      @if (disabled()) {
+        <p class="text-base text-fg-body" data-owner-document-text>{{ pickedDocument() || 'Não informado' }}</p>
+      } @else {
+        <app-segmented-toggle
+          ariaLabelledby="veiculo-owner-document-label"
+          [options]="documentOptions"
+          [value]="pickedDocument()"
+          (selectionChange)="pickDocument($event)"
+        />
+      }
+      @if (documentError(); as message) {
+        <p class="mt-1.5 text-sm text-rose-600 dark:text-rose-300" role="alert" data-owner-document-error>{{ message }}</p>
+      }
+      @if (pickedDocumentMasked(); as masked) {
+        <p class="mt-1.5 text-sm text-fg-subtle tabular-nums">{{ pickedDocument() }} {{ masked }}</p>
+      }
+    </div>
+  }
 
   @if (!disabled()) {
     @if (!creating()) {
