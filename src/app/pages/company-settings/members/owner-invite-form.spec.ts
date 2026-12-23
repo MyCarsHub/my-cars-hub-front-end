@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { OwnerAccessService } from '../../../services/owner-access.service';
 import { OwnersService } from '../../../services/owners.service';
+import { LOOKS, lookProviders } from '../../../services/ui-next.testing';
 import type { CreateInviteResponse } from '../../../types/invite.types';
 import type { OwnerAccessStatus } from '../../../types/owner-access.types';
 import { OwnerInviteForm } from './owner-invite-form';
@@ -33,14 +34,17 @@ describe('OwnerInviteForm', () => {
   function setup(
     status: OwnerAccessStatus,
     invite: ReturnType<typeof vi.fn> = vi.fn(() => of({ id: 'i1', email: 'x' })),
+    owner: Record<string, unknown> = OWNER,
+    next = false,
   ) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [Host],
       providers: [
+        ...lookProviders(next),
         provideRouter([]),
         ApiErrorService,
-        { provide: OwnersService, useValue: { get: () => of({ owner: OWNER, vehicles: [] }) } },
+        { provide: OwnersService, useValue: { get: () => of({ owner, vehicles: [] }) } },
         {
           provide: OwnerAccessService,
           useValue: { status: () => of(status), inviteWithLink: invite },
@@ -79,6 +83,27 @@ describe('OwnerInviteForm', () => {
     );
     expect(el.textContent).toContain('válido até 24/12/2026');
     expect(el.querySelector('[data-owner-invite-send]')?.textContent).toContain('Enviar de novo');
+  });
+
+  describe.each(LOOKS)('proprietário só com CNPJ ($look)', ({ next }) => {
+    const CNPJ_ONLY = { ...OWNER, cpfMasked: null, cnpjMasked: '**.***.***/****-81' };
+    const LINE = 'Sem CPF no cadastro, ele entra com a conta Google deste e-mail.';
+    const described = (el: HTMLElement) => {
+      const id = el.querySelector('[data-owner-invite-email]')?.getAttribute('aria-describedby');
+      return el.querySelector(`[id="${id}"]`)?.textContent;
+    };
+
+    it.each(['NONE', 'INVITED'] as const)('%s: avisa da conta Google antes de enviar, sem travar', (state) => {
+      const { el, submit, invite } = setup({ state, email: 'a@exemplo.com' }, undefined, CNPJ_ONLY, next);
+      expect(described(el)).toContain(LINE);
+      submit();
+      expect(invite).toHaveBeenCalledTimes(1);
+    });
+
+    it('com CPF no cadastro o aviso não aparece', () => {
+      const { el } = setup({ state: 'NONE' }, undefined, OWNER, next);
+      expect(el.textContent).not.toContain('conta Google');
+    });
   });
 
   it('ACTIVE: sem formulário, diz que ele já entra e leva ao proprietário', () => {

@@ -137,6 +137,9 @@ const SEND_FALLBACK = 'Não foi possível enviar o convite agora.';
               } @else {
                 <p id="owner-invite-email-hint" class="mt-1.5 text-[13px] text-fg-subtle [text-wrap:pretty]">
                   {{ hint() }}
+                  @if (!o.cpfMasked) {
+                    <span class="mt-1 block" data-owner-invite-google>Sem CPF no cadastro, ele entra com a conta Google deste e-mail.</span>
+                  }
                 </p>
               }
             </div>

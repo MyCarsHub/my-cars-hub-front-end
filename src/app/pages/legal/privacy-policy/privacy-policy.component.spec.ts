@@ -502,6 +502,11 @@ describe('PrivacyPolicyComponent — Vercel e documento do proprietário', () =>
     expect(text).toContain('Fora o Google Analytics e o Vercel Web Analytics');
   });
 
+  it('PT e EN: a transferência internacional cita a Vercel', async () => {
+    expect(await visit('pt')).toContain('(Supabase, Stripe, Google, Resend, Render, Vercel, Mapbox e Anthropic)');
+    expect(await visit('en')).toContain('(Supabase, Stripe, Google, Resend, Render, Vercel, Mapbox and Anthropic)');
+  });
+
   it('PT: proprietário com CPF ou CNPJ', async () => {
     const text = await visit('pt');
     expect(text).toContain('nome, CPF ou CNPJ, pelo menos um dos dois, telefone');
