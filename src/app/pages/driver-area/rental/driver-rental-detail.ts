@@ -14,6 +14,27 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { EMPTY, Subject, catchError, map, of, switchMap, tap } from 'rxjs';
+import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
+import { Icon } from '../../../components/core/icon/icon';
+import { KvList } from '../../../components/core/kv-list/kv-list';
+import { ListChevron, ListGroup, ListRow } from '../../../components/core/list-group/list-group';
+import { LoadFailed } from '../../../components/core/load-failed/load-failed';
+import { StatusChip } from '../../../components/core/status-chip/status-chip';
+import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
+import { CarImage } from '../../../components/vehicles/car-image/car-image';
+import { carLook } from '../../../components/vehicles/car-image/car-look';
+import { UiNext } from '../../../services/ui-next.service';
+import { DriverChargeGroups } from './driver-charge-groups';
+import { DriverPayNow } from './driver-pay-now';
+import {
+  chargeCountText,
+  chargeGroups,
+  hasHiddenCharges,
+  heroLabel,
+  nextTerms,
+  paidPeriods,
+  withCommas,
+} from './driver-rental-next.model';
 import { DockBack } from '../../../components/core/dock/dock.store';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { DocumentPreviewService } from '../../../components/document-preview/document-preview.service';
@@ -95,7 +116,25 @@ interface DocRow {
 @Component({
   selector: 'app-driver-rental-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DockBack, AlertBanner, DefaultPageLayout, DriverPaySheet, RouterLink],
+  imports: [
+    ActionsMenu,
+    AlertBanner,
+    CarImage,
+    DataListMenuItem,
+    DefaultPageLayout,
+    DockBack,
+    DriverChargeGroups,
+    DriverPayNow,
+    DriverPaySheet,
+    Icon,
+    KvList,
+    ListChevron,
+    ListGroup,
+    ListRow,
+    LoadFailed,
+    RouterLink,
+    StatusChip,
+  ],
   templateUrl: './driver-rental-detail.html',
 })
 export class DriverRentalDetail {
@@ -220,6 +259,39 @@ export class DriverRentalDetail {
     const c = this.payingCharge();
     return c ? chargeTitle(c, this.rental()?.billingFrequency ?? null) : '';
   });
+
+  // ---- new look: the same data, said with commas and in groups
+  protected readonly next = inject(UiNext).on;
+  protected readonly vehicleText = computed(() => {
+    const row = this.identity();
+    if (!row) return '';
+    const car = formatVehicleLabel(row.vehicleBrand, row.vehicleModel);
+    return [formatPlate(row.vehiclePlate, { empty: '' }), car].filter(Boolean).join(', ');
+  });
+  protected readonly look = computed(() => {
+    const row = this.identity();
+    return row ? carLook({ model: row.vehicleModel ?? null, color: null, type: null }) : null;
+  });
+  protected readonly heroTitle = computed(() => {
+    const h = this.hero();
+    const r = this.rental();
+    if (!h || !r) return '';
+    return heroLabel(h, r.status, h.charge ? chargeTitle(h.charge, r.billingFrequency) : '');
+  });
+  protected readonly progress = computed(() => {
+    const r = this.rental();
+    return r ? paidPeriods(this.charges(), r.billingFrequency) : null;
+  });
+  protected readonly groups = computed(() =>
+    chargeGroups(this.chargeList(), this.rental()?.billingFrequency ?? null, this.showAll()),
+  );
+  protected readonly canExpand = computed(() => this.showAll() || hasHiddenCharges(this.chargeList()));
+  protected readonly countText = computed(() => chargeCountText(this.chargeList()));
+  protected readonly termsText = computed(() => nextTerms(this.terms()));
+  protected readonly payingText = computed(() => withCommas(this.payingTitle()));
+  protected readonly contractRow = computed(
+    () => this.docRows().find((row) => row.doc.kind === 'CONTRACT') ?? null,
+  );
 
   private readonly rental$ = new Subject<string>();
   private readonly charges$ = new Subject<{ id: string; quiet: boolean }>();

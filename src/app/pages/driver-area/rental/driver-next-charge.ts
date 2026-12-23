@@ -1,4 +1,4 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   DestroyRef,
@@ -12,10 +12,22 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { EMPTY, Subject, catchError, switchMap, tap } from 'rxjs';
+import { Button } from '../../../components/core/button/button';
+import { Icon } from '../../../components/core/icon/icon';
+import { LoadFailed } from '../../../components/core/load-failed/load-failed';
+import { PageCard } from '../../../components/core/page-card/page-card';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { DriverRentalChargesService } from '../../../services/driver-rental-charges.service';
+import { UiNext } from '../../../services/ui-next.service';
 import { DriverCharge } from '../../../types/driver-charges.types';
-import { DRIVER_RENTAL_TODAY, buildHero, dayMonth, weekday } from './driver-rental-view';
+import {
+  DRIVER_RENTAL_TODAY,
+  buildHero,
+  dayMonth,
+  daysBetween,
+  plural,
+  weekday,
+} from './driver-rental-view';
 
 /**
  * The "Aluguel da semana" card of the driver's dashboard, from the prototype: the next
@@ -25,8 +37,37 @@ import { DRIVER_RENTAL_TODAY, buildHero, dayMonth, weekday } from './driver-rent
 @Component({
   selector: 'app-driver-next-charge',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [Button, Icon, LoadFailed, NgTemplateOutlet, PageCard, RouterLink],
   template: `
+    @if (next()) {
+      <app-page-card title="Aluguel da semana" data-driver-next-charge>
+        <div class="space-y-4 px-card pb-card sm:px-6">
+          @if (failed()) {
+            <app-load-failed message="Não foi possível carregar a próxima cobrança." [canGoBack]="false" (retry)="reload()" data-next-error />
+          } @else if (!loaded()) {
+            <div class="h-24 animate-pulse rounded-inner bg-placeholder-fill" aria-hidden="true"></div>
+          } @else {
+            <div class="flex flex-col gap-1.5">
+              <p class="m-0 text-xl/7 text-fg tabular-nums text-pretty" data-next-line>{{ line() }}</p>
+              <ng-container [ngTemplateOutlet]="badge" />
+              @if (dueText(); as text) {
+                <p class="m-0 text-base/6 text-fg-muted" data-next-due>{{ text }}</p>
+              }
+            </div>
+            <div class="flex flex-wrap gap-2">
+              @if (amount()) {
+                <a appButton="primary" [routerLink]="['/alugueis', rentalId()]" data-how-to-pay>
+                  <app-icon name="money" [size]="20" /> Pagar agora
+                </a>
+              }
+              <a appButton="neutral" [routerLink]="['/alugueis', rentalId()]" data-open-rental>
+                <app-icon name="key" [size]="20" /> Ver aluguel
+              </a>
+            </div>
+          }
+        </div>
+      </app-page-card>
+    } @else {
     <section
       class="rounded-2xl border border-edge bg-surface shadow-sm overflow-hidden mb-4"
       aria-labelledby="driver-next-charge-title"
@@ -37,7 +78,7 @@ import { DRIVER_RENTAL_TODAY, buildHero, dayMonth, weekday } from './driver-rent
           Aluguel da semana
         </h2>
         <!-- Selos (canvas de 07/12): quem monta pode pôr aqui a locadora verificada. -->
-        <ng-content select="[nextChargeBadge]" />
+        <ng-container [ngTemplateOutlet]="badge" />
       </div>
       <div class="px-4 sm:px-6 pt-3 pb-4 sm:pb-6">
         @if (failed()) {
@@ -84,6 +125,8 @@ import { DRIVER_RENTAL_TODAY, buildHero, dayMonth, weekday } from './driver-rent
         }
       </div>
     </section>
+    }
+    <ng-template #badge><ng-content select="[nextChargeBadge]" /></ng-template>
   `,
 })
 export class DriverNextCharge {
@@ -127,6 +170,28 @@ export class DriverNextCharge {
     return this.overdue()
       ? `venceu em ${dayMonth(c.dueDate)}`
       : `${weekday(c.dueDate)}, ${dayMonth(c.dueDate)}`;
+  });
+
+  protected readonly next = inject(UiNext).on;
+
+  /** "R$ 650,00 no sábado, 26/12" / "R$ 650,00, venceu em 19/12". */
+  protected readonly line = computed(() => {
+    const value = this.amount();
+    const due = this.hero()?.charge?.dueDate;
+    if (!value) return 'Nenhuma cobrança em aberto';
+    if (!due) return value;
+    if (this.overdue()) return `${value}, venceu em ${dayMonth(due)}`;
+    const day = weekday(due);
+    return `${value} ${day === 'sábado' || day === 'domingo' ? 'no' : 'na'} ${day}, ${dayMonth(due)}`;
+  });
+
+  protected readonly dueText = computed(() => {
+    const due = this.hero()?.charge?.dueDate;
+    if (!this.amount()) return '';
+    if (!due) return 'Sem data de vencimento definida.';
+    const days = daysBetween(this.today(), due);
+    if (days < 0) return `${plural(-days, 'dia', 'dias')} de atraso. Pode incluir multa e juros.`;
+    return days === 0 ? 'Vence hoje.' : `Vence em ${plural(days, 'dia', 'dias')}.`;
   });
 
   private readonly load$ = new Subject<string>();

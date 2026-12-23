@@ -17,7 +17,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { Observable, Subject, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
-import { MembersSheet } from '../company-settings/members/members-sheet';
+import { DriverDaySheet } from './home/driver-day-sheet';
+import { DriverHome } from './home/driver-home';
+import type { DriverHomeView } from './home/driver-home.model';
+import { UiNext } from '../../services/ui-next.service';
 import {
   DASHBOARD_PRESETS,
   DashboardPreset,
@@ -106,7 +109,8 @@ function latest<K, V>(requests: Subject<K>, call: (key: K) => Observable<V>) {
     DriverNextCharge,
     DriverOverdueNotice,
     LedgerEntrySheet,
-    MembersSheet,
+    DriverDaySheet,
+    DriverHome,
     PageTop,
     RouterLink,
     DriverCompanyBadge,
@@ -128,6 +132,7 @@ export class DriverDashboard {
   private readonly sheet = viewChild.required(LedgerEntrySheet);
   private readonly heroAction = viewChild<ElementRef<HTMLElement>>('heroAction');
 
+  protected readonly next = inject(UiNext).on;
   protected readonly ui = ui;
   protected readonly presets = DASHBOARD_PRESETS;
   protected readonly weekdayHead = WEEKDAY_HEAD;
@@ -195,6 +200,23 @@ export class DriverDashboard {
   protected readonly car = computed(() => carModel(this.input()));
   /** The server's last odometer reading — the cost popup's "Último registro". */
   protected readonly lastOdometer = computed(() => this.dash().expenseStats.lastOdometerKm);
+
+  /** What the new look draws; everything in it is read above, once. */
+  protected readonly view = computed<DriverHomeView>(() => ({
+    state: this.state(),
+    today: this.today(),
+    dash: this.dash(),
+    context: this.context(),
+    recent: this.recent(),
+    preset: this.preset(),
+    customFrom: this.customFrom(),
+    customTo: this.customTo(),
+    periodError: this.periodError(),
+    calendar: this.cal(),
+    calendarMonth: this.calMonth(),
+    calendarError: this.calendarError(),
+    selectedDay: this.selectedDay(),
+  }));
 
   constructor() {
     offerDockAction('Lançar', () => this.state() === 'ready', () => this.openLaunch());
@@ -285,15 +307,25 @@ export class DriverDashboard {
   }
 
   protected onCustomFrom(event: Event): void {
-    const value = (event.target as HTMLInputElement).value;
-    if (value) this.customFrom.set(value);
-    this.retryPeriod();
+    this.setCustom('from', (event.target as HTMLInputElement).value);
   }
 
   protected onCustomTo(event: Event): void {
-    const value = (event.target as HTMLInputElement).value;
-    if (value) this.customTo.set(value);
+    this.setCustom('to', (event.target as HTMLInputElement).value);
+  }
+
+  /** An emptied field keeps the last day: a period never goes out without one. */
+  protected setCustom(end: 'from' | 'to', value: string): void {
+    if (value) (end === 'from' ? this.customFrom : this.customTo).set(value);
     this.retryPeriod();
+  }
+
+  /** `YYYY-MM` from the shared calendar, which also names its month when it opens. */
+  protected showMonth(month: string): void {
+    const first = `${month}-01`;
+    if (first === this.calMonth()) return;
+    this.calMonth.set(first);
+    this.retryCalendar();
   }
 
   protected calPrev(): void {

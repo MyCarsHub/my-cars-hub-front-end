@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { simulateDashboard, simulateGoals } from '../driver-finance.simulator';
+import { TODAY, expense, income } from '../driver-finance.testing';
+import { homeHero, homeSplit, licenseAlert } from './driver-home.model';
+
+const GOALS = { dailyGoal: 30000, workDaysPerWeek: 6 };
+const flat = (t: string) => t.replace(/\s+/g, ' ');
+
+describe('home do motorista, visual novo', () => {
+  it('meta: o que falta é a meta menos o que entrou, como em Metas', () => {
+    const items = [income({ amount: 26060 }), expense({ amount: 12000 })];
+    const dash = simulateDashboard(items, TODAY, TODAY, TODAY, null, GOALS);
+    const hero = homeHero(dash.today, simulateGoals(items, GOALS, TODAY));
+    expect(flat(hero.profit)).toBe('Sobraram R$ 140,60.');
+    expect(hero.goal?.lead).toBe('Faltam');
+    expect(flat(hero.goal?.strong ?? '')).toBe('R$ 39,40 para a meta');
+  });
+
+  it('meta batida não diz "Faltam R$ 0"; sem meta convida a definir', () => {
+    const items = [income({ amount: 30000 })];
+    const dash = simulateDashboard(items, TODAY, TODAY, TODAY, null, GOALS);
+    expect(homeHero(dash.today, simulateGoals(items, GOALS, TODAY)).goal).toEqual({
+      lead: '',
+      strong: 'Meta do dia batida',
+    });
+    const none = homeHero(dash.today, null);
+    expect(none.goal).toBeNull();
+    expect(none.goalText).toBe('Você ainda não definiu uma meta.');
+  });
+
+  it('prejuízo no período: nenhuma fatia negativa na barra', () => {
+    const dash = simulateDashboard(
+      [income({ amount: 1000 }), expense({ amount: 5000 })],
+      TODAY,
+      TODAY,
+      TODAY,
+      null,
+      null,
+    );
+    expect(dash.breakdown.leftCents).toBeLessThan(0);
+    expect(homeSplit(dash).every((s) => s.value >= 0)).toBe(true);
+  });
+
+  it('CNH: avisa a 30 dias, no dia e vencida; antes disso, nada', () => {
+    expect(licenseAlert(null, null)).toBeNull();
+    expect(licenseAlert('2027-02-01', 31)).toBeNull();
+    expect(licenseAlert('2027-01-20', 30)?.variant).toBe('warning');
+    expect(licenseAlert(TODAY, 0)?.text).toBe('Sua CNH vence hoje.');
+    expect(licenseAlert('2026-10-01', -3)?.variant).toBe('error');
+  });
+});

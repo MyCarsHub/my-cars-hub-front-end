@@ -1,3 +1,43 @@
+@if (ui.on()) {
+<app-default-page-layout title="Meus aluguéis" description="Contratos, cobranças e o que foi combinado com a locadora.">
+  <div class="space-y-stack">
+    <app-list-toolbar
+      searchLabel="Buscar por placa ou modelo"
+      searchPlaceholder="Placa ou modelo"
+      [query]="query()"
+      (queryChange)="search($event)"
+      [statusOptions]="tabs()"
+      [status]="status()"
+      statusLabel="Situação"
+      (statusChange)="setStatus($event)"
+      [resultCount]="hasFilters() && loaded() ? total() : null"
+      [resultNoun]="noun"
+      [filtersActive]="hasFilters()"
+      (clearFilters)="clearFilters()"
+    >
+      <label listFilters>Ordenar por <select listFilterSelect="sort" (change)="onOrder($event)" data-order>
+        <option value="DESC" [selected]="order() === 'DESC'">Mais recentes</option>
+        <option value="ASC" [selected]="order() === 'ASC'">Mais antigos</option>
+      </select></label>
+      @if (error() === null && !emptyAll()) {
+        <app-list-kpis listSummary ariaLabel="Resumo dos meus aluguéis" [cards]="kpis()" [loading]="!loaded()" />
+      }
+    </app-list-toolbar>
+    <app-driver-rental-records
+      [cards]="cards()"
+      [loading]="loading()"
+      [error]="error()"
+      [filtered]="hasFilters()"
+      [page]="page()"
+      [totalPages]="pageCount()"
+      [total]="total()"
+      (pageChange)="page.set($event)"
+      (retry)="reload()"
+      (clearFilters)="clearFilters()"
+    />
+  </div>
+</app-default-page-layout>
+} @else {
 <app-default-page-layout
   title="Meus aluguéis"
   description="Contratos, cobranças e o que foi combinado com a locadora."
@@ -153,3 +193,4 @@
     </section>
   </div>
 </app-default-page-layout>
+}

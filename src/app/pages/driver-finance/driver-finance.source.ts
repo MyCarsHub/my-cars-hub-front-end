@@ -32,9 +32,12 @@ export const DRIVER_FINANCE_TODAY = new InjectionToken<() => string>('DRIVER_FIN
 });
 
 /** Where the Dashboard's links point. The demo maps them to `/dev/driver/*`. */
-export const DRIVER_FINANCE_LINKS = new InjectionToken<{ goals: string }>('DRIVER_FINANCE_LINKS', {
+export const DRIVER_FINANCE_LINKS = new InjectionToken<{
+  goals: string;
+  earnings: string;
+}>('DRIVER_FINANCE_LINKS', {
   providedIn: 'root',
-  factory: () => ({ goals: '/meu-painel/metas' }),
+  factory: () => ({ goals: '/meu-painel/metas', earnings: '/meu-painel/ganhos' }),
 });
 
 /**

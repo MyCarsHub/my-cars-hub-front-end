@@ -1,0 +1,298 @@
+<app-default-page-layout [title]="greeting()" [greeting]="view().context.firstName" description="Seu dia, sua semana e seu aluguel.">
+  @if (view().state === 'error') {
+    <app-load-failed message="Não foi possível carregar seus números." [canGoBack]="false" (retry)="retryAll.emit()" />
+  } @else if (view().state === 'loading') {
+    <p class="sr-only" role="status">Carregando seus números…</p>
+    <div aria-hidden="true" class="grid gap-stack lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]" data-home-loading>
+      <div class="space-y-stack">
+        <div class="grid grid-cols-2 gap-3">
+          @for (n of [1, 2]; track n) {
+            <div class="h-72 rounded-card bg-surface animate-pulse"></div>
+          }
+        </div>
+        <div class="h-64 rounded-card bg-surface animate-pulse"></div>
+      </div>
+      <div class="space-y-stack">
+        <div class="h-44 rounded-card bg-surface animate-pulse"></div>
+        <div class="h-44 rounded-card bg-surface animate-pulse"></div>
+      </div>
+    </div>
+  } @else {
+    <div class="@container">
+      <div class="grid items-start gap-stack @4xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
+        <div class="min-w-0 space-y-stack">
+          <ng-content select="[homeNotice]" />
+          @if (license(); as alert) {
+            <app-alert-banner [variant]="alert.variant" [message]="alert.text" data-license />
+          }
+
+          <section class="grid grid-cols-2 gap-3" aria-label="Hoje" data-home-hero>
+            <app-painted-card tone="orange">
+              <h2 class="flex min-h-12 items-start justify-between gap-2 text-lg/6 font-medium">
+                Lucro hoje
+                <span class="grid size-12 shrink-0 place-items-center rounded-full bg-white/20" aria-hidden="true">
+                  <app-icon name="trend" [size]="24" />
+                </span>
+              </h2>
+              <dl class="m-0 mt-auto grid gap-2">
+                @for (part of hero().parts; track part.label) {
+                  <div class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 rounded-full border border-dashed border-white/60 bg-black/20 py-2 pr-3 pl-2.5">
+                    <span class="col-start-1 row-span-2 row-start-1 grid size-6 place-items-center rounded-full bg-white text-primary-500" aria-hidden="true">
+                      <app-icon name="check" [size]="16" />
+                    </span>
+                    <dt class="col-start-2 row-start-2 text-sm/4">{{ part.label }}</dt>
+                    <dd class="col-start-2 row-start-1 m-0 text-sm/5 font-semibold tabular-nums wrap-anywhere @md:text-base/5">{{ part.value }}</dd>
+                  </div>
+                }
+              </dl>
+            </app-painted-card>
+
+            <app-painted-card tone="blue">
+              <p class="m-0 text-sm/5">{{ todayLabel() }}</p>
+              <p class="m-0 text-2xl/7.5 tracking-tight tabular-nums @xl:text-3xl/9">
+                <span data-hero-profit>{{ hero().profit }}</span>
+                @if (hero().goal; as goal) {
+                  <span data-hero-goal> {{ goal.lead }} <b class="font-semibold">{{ goal.strong }}</b></span>
+                }
+              </p>
+              <p class="m-0 text-sm/5">
+                {{ hero().goalText }}
+                @if (!hero().goal) {
+                  <a [routerLink]="links.goals" class="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Definir meta</a>
+                }
+              </p>
+              <button
+                type="button"
+                class="press mt-auto flex min-h-14 items-center justify-between gap-2 rounded-full bg-white pr-1.5 pl-5 text-base text-black
+                       focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+                data-home-launch
+                (click)="launch.emit()"
+              >
+                Lançar
+                <span class="grid size-11 shrink-0 place-items-center rounded-full bg-black text-white" aria-hidden="true">
+                  <app-icon name="plus" [size]="20" />
+                </span>
+              </button>
+            </app-painted-card>
+          </section>
+
+          <dl class="flex flex-wrap justify-between gap-x-2 gap-y-4 rounded-card border border-edge bg-surface p-card @md:grid @md:grid-cols-4" aria-label="Números de hoje" data-home-stats>
+            @for (stat of hero().stats; track stat.label) {
+              <div class="flex min-w-0 flex-col">
+                <dt class="order-2 text-sm text-fg-muted">{{ stat.label }}</dt>
+                <dd class="m-0 text-lg/6 text-fg tabular-nums">{{ stat.value }}</dd>
+              </div>
+            }
+          </dl>
+
+          <app-page-card title="Minha semana" data-home-week>
+            <span cardActions class="text-sm text-fg-muted tabular-nums">{{ week().range }}</span>
+            <div class="space-y-5 px-card pb-card sm:px-6">
+              <p class="text-sm/5 text-pretty text-fg-muted tabular-nums">{{ week().text }}</p>
+              <app-day-bars [bars]="week().bars" [goalPct]="week().goalPct" [pickable]="true" (pick)="dayPick.emit($event)" />
+              @if (week().goalLabel; as label) {
+                <p class="m-0 flex items-center gap-2 text-sm text-fg-muted">
+                  <i class="w-6 border-t border-dashed border-fg-muted" aria-hidden="true"></i>{{ label }}
+                </p>
+              }
+            </div>
+          </app-page-card>
+
+          <section class="space-y-stack" aria-label="Como estão seus números" data-home-period>
+            <app-filter-chip-group
+              class="block"
+              [options]="presets"
+              [value]="view().preset"
+              [scrollable]="true"
+              ariaLabel="Período dos números"
+              (selectionChange)="presetChange.emit($event)"
+            />
+            @if (view().preset === 'custom') {
+              <div class="grid grid-cols-1 gap-3 @md:grid-cols-2">
+                <app-date-field label="De" [value]="view().customFrom" (valueChange)="fromChange.emit($event)" />
+                <app-date-field label="Até" [value]="view().customTo" (valueChange)="toChange.emit($event)" />
+              </div>
+            }
+            @if (view().periodError) {
+              <app-load-failed message="Não foi possível carregar este período." [canGoBack]="false" (retry)="retryPeriod.emit()" />
+            } @else if (period().empty) {
+              <p class="m-0 rounded-card border border-edge bg-surface p-card text-base text-fg-muted" data-period-empty>
+                Sem movimento neste período. Lance o dia pelo botão «Lançar».
+              </p>
+            } @else {
+              <p class="sr-only">{{ range() }}</p>
+              <div app-summary-grid layout="4">
+                @for (tile of tiles(); track tile.label) {
+                  <div
+                    app-kpi-card
+                    [variant]="tile.variant"
+                    [label]="tile.label"
+                    [icon]="tile.icon"
+                    [value]="tile.value"
+                    numberFormat="brl-cents"
+                    placeholder="dash"
+                    [detail]="tile.hint"
+                    [delta]="tile.delta"
+                  ></div>
+                }
+              </div>
+            }
+          </section>
+        </div>
+
+        <div class="grid min-w-0 items-start gap-stack @2xl:grid-cols-2 @4xl:grid-cols-1" data-home-side>
+          <div class="min-w-0 space-y-stack">
+          <ng-content select="[homeRent]" />
+
+          @if (car(); as c) {
+            <a
+              [routerLink]="rentalId() ? ['/alugueis', rentalId()] : null"
+              appListRow
+              class="rounded-card! border border-edge bg-surface!"
+              data-home-car
+            >
+              <app-icon name="car" [size]="24" class="shrink-0" />
+              <span class="t"
+                ><b>{{ c.label }}</b><small>{{ c.plate | plate }}{{ c.rent ? ', ' + c.rent : '' }}</small></span
+              >
+              <app-list-chevron />
+            </a>
+          }
+
+          <app-page-card title="Suas metas" data-home-goals>
+            <a
+              cardActions
+              [routerLink]="links.goals"
+              class="-my-2.5 inline-flex min-h-11 items-center rounded-field text-sm font-semibold text-primary-700 dark:text-primary-400
+                     focus-visible:outline-2 focus-visible:outline-primary-500"
+              >{{ goals() ? 'Mudar metas' : 'Definir metas' }}</a
+            >
+            <div class="space-y-4 px-card pb-card sm:px-6">
+              @for (goal of goals(); track goal.label) {
+                <div>
+                  <p class="m-0 flex justify-between gap-3 text-base text-fg tabular-nums">
+                    <span>{{ goal.label }}</span><span>{{ goal.value }}</span>
+                  </p>
+                  <div
+                    class="mt-2 h-2 overflow-hidden rounded-full bg-chip-neutral"
+                    role="progressbar"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    [attr.aria-valuenow]="goal.pct"
+                    [attr.aria-label]="'Meta: ' + goal.label"
+                  >
+                    <i class="block h-full rounded-full" [class]="goal.hit ? 'bg-success-500' : 'bg-primary-500'" [style.width.%]="goal.pct"></i>
+                  </div>
+                </div>
+              } @empty {
+                <p class="m-0 text-base/6 text-fg-muted">
+                  Defina quanto quer ganhar por dia e acompanhe a semana e o mês aqui.
+                </p>
+              }
+            </div>
+          </app-page-card>
+
+          </div>
+          <div class="min-w-0 space-y-stack">
+          @if (!view().periodError && !period().empty) {
+            <app-ring-legend-card
+              class="block"
+              title="Para onde vai o que você ganha"
+              [subtitle]="splitText()"
+              [slices]="split()"
+              valueFormat="brl-cents"
+              layout="bar"
+              data-home-split
+            />
+          }
+
+          <app-list-group heading="Mais números" data-home-more>
+            <a appListRow [routerLink]="links.earnings">
+              <app-icon name="gauge" [size]="24" class="shrink-0" />
+              <span class="t"><b>Km da semana</b><small>{{ weekLine() }}</small></span>
+              <app-list-chevron />
+            </a>
+            <button type="button" appListRow (click)="more.set('days')">
+              <app-icon name="calendar" [size]="24" class="shrink-0" />
+              <span class="t"><b>Seus melhores dias</b><small>{{ bestDay() }}</small></span>
+              <app-list-chevron />
+            </button>
+            <button type="button" appListRow (click)="more.set('apps')">
+              <app-icon name="car" [size]="24" class="shrink-0" />
+              <span class="t"><b>Média em cada app</b><small>{{ bestApp() }}</small></span>
+              <app-list-chevron />
+            </button>
+            <button type="button" appListRow (click)="more.set('calendar')">
+              <app-icon name="clock" [size]="24" class="shrink-0" />
+              <span class="t"><b>Calendário financeiro</b><small>Ganhos, gastos e o que vence</small></span>
+              <app-list-chevron />
+            </button>
+          </app-list-group>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</app-default-page-layout>
+
+@switch (more()) {
+  @case ('days') {
+    <app-bottom-sheet title="Seus melhores dias" [subtitle]="range()" (closed)="more.set(null)">
+      <div class="@container space-y-5">
+        <app-day-bars [bars]="dayBars()" />
+        <p class="text-base/6 text-fg-muted" data-best-insight>{{ period().insight }}</p>
+      </div>
+    </app-bottom-sheet>
+  }
+  @case ('apps') {
+    <app-bottom-sheet title="Média por corrida em cada app" [subtitle]="range()" (closed)="more.set(null)">
+      <ul class="m-0 list-none space-y-5 p-0">
+        @for (a of apps(); track a.label) {
+          <li>
+            <p class="m-0 flex justify-between gap-3 text-base text-fg tabular-nums">
+              <span>{{ a.label }}</span><span class="font-semibold">{{ a.value }}</span>
+            </p>
+            <div class="mt-2 h-2 overflow-hidden rounded-full bg-chip-neutral" aria-hidden="true">
+              <i class="block h-full rounded-full bg-primary-500" [style.width.%]="a.width"></i>
+            </div>
+            <p class="mt-1.5 mb-0 text-sm text-fg-muted tabular-nums">{{ a.note }}</p>
+          </li>
+        } @empty {
+          <li class="text-base text-fg-muted">Ainda sem corridas neste período.</li>
+        }
+      </ul>
+      <p class="mt-5 mb-0 text-sm/5 text-fg-muted">Lançamentos sem o número de corridas não entram nesta média.</p>
+    </app-bottom-sheet>
+  }
+  @case ('calendar') {
+    <app-bottom-sheet
+      title="Calendário financeiro"
+      subtitle="Ganhos e despesas de cada dia, mais cobranças e multas a vencer. Toque em um dia para ver o detalhe."
+      (closed)="more.set(null)"
+    >
+      <div class="space-y-4">
+        <app-financial-calendar
+          [events]="calendar().events"
+          [labels]="calendarLabels"
+          [totals]="calendar().totals"
+          [totalsPending]="calendar().pending"
+          [describeDay]="describeDay"
+          [selectedDate]="view().selectedDay"
+          (monthChange)="monthChange.emit($event)"
+          (daySelect)="openCalendarDay($event)"
+        />
+        @if (view().calendarError) {
+          <app-load-failed message="Não foi possível carregar este mês." [canGoBack]="false" (retry)="retryCalendar.emit()" />
+        }
+        @if (calendar().truncated) {
+          <p class="text-sm/5 text-fg-muted" data-calendar-truncated>
+            Este mês tem lançamentos demais para mostrar dia a dia: os dias mostram só parte deles. Os totais são do mês inteiro.
+          </p>
+        }
+        <p class="m-0 text-sm/5 text-fg-muted">
+          Saídas são despesas, aluguel e multas. {{ calendar().due }}
+        </p>
+      </div>
+    </app-bottom-sheet>
+  }
+}

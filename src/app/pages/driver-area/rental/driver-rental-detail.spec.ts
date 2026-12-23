@@ -17,6 +17,8 @@ import {
   RentalListItemDto,
   RentalResponseDto,
 } from '../../../types/rental.types';
+import { DockStore } from '../../../components/core/dock/dock.store';
+import { lookProviders } from '../../../services/ui-next.testing';
 import { RentalService } from '../../rentals/rental.service';
 import { DriverRentalDetail } from './driver-rental-detail';
 import { DRIVER_RENTAL_TODAY } from './driver-rental-view';
@@ -114,6 +116,8 @@ interface Setup {
   docs?: () => Observable<RentalDocumentDto[]>;
   cached?: RentalListItemDto[];
   readOnly?: boolean;
+  /** New look. */
+  next?: boolean;
   /** What `GET /rentals` answers (default: the row of this rental). */
   listed?: RentalListItemDto[];
 }
@@ -147,6 +151,7 @@ describe('DriverRentalDetail', () => {
       providers: [
         provideRouter([]),
         provideNoopAnimations(),
+        ...lookProviders(setup.next ?? false),
         ApiErrorService,
         { provide: DRIVER_RENTAL_TODAY, useValue: () => TODAY },
         {
@@ -432,6 +437,97 @@ describe('DriverRentalDetail', () => {
       expect(text).not.toContain('nota do operador');
       expect(text).not.toContain('Multas do veículo');
       expect(text).not.toContain('WhatsApp');
+    });
+  });
+
+  describe('visual novo', () => {
+    const next = (setup: Setup = {}) => {
+      build({ ...setup, next: true });
+      fixture.detectChanges();
+    };
+    const noOverdue = () => of(PROTOTYPE_CHARGES.filter((c) => c.id !== 'w9'));
+
+    it('o Pix da cobrança a pagar já vem aberto e é o botão da barra de baixo', () => {
+      next();
+      expect(pixCall).toHaveBeenCalledTimes(1);
+      expect(pixCall).toHaveBeenCalledWith('r1', 'w9');
+      expect(flat(q('[data-pix-card]'))).toContain('000201PIX');
+      expect(flat(q('[data-hero]'))).toContain('Venceu em 06/10 (4 dias de atraso).');
+      expect(TestBed.inject(DockStore).offer()?.label()).toBe('Copiar código Pix');
+      fixture.destroy();
+      expect(TestBed.inject(DockStore).offer()).toBeNull();
+    });
+
+    it('a recarga silenciosa traz outro objeto da mesma cobrança: não pede outro Pix', () => {
+      next({ charges: () => of(PROTOTYPE_CHARGES.map((c) => ({ ...c }))) });
+      document.dispatchEvent(new Event('visibilitychange'));
+      fixture.detectChanges();
+      expect(chargesCall).toHaveBeenCalledTimes(2);
+      expect(pixCall).toHaveBeenCalledTimes(1);
+    });
+
+    it('próxima: rótulo do período, vírgulas e períodos pagos contados, sem caução', () => {
+      next({ charges: noOverdue });
+      const hero = flat(q('[data-hero]'));
+      expect(hero).toContain('Semana 11 do aluguel');
+      expect(hero).toContain('Vence terça, 13/10, em 3 dias');
+      expect(flat(q('[data-hero-progress]'))).toBe('3 de 5 semanas pagas');
+    });
+
+    it('cobranças: atrasada no grupo dela, o resto no calendário; Pagar nos 3 pontos', () => {
+      next();
+      expect(qa('[data-charge-group="overdue"] [data-charge-row]')).toHaveLength(1);
+      const rows = qa('[data-charge-group="schedule"] [data-charge-row]');
+      expect(rows.map((r) => flat(r.querySelector('[data-charge-title]')))).toEqual([
+        'Semana 11', 'Semana 12', 'Semana 9', 'Semana 8',
+      ]);
+      expect(flat(rows[2])).toMatch(/Paga em 29\/09 ?R\$/);
+      expect(rows[2].querySelector('app-actions-menu')).toBeNull();
+      expect(flat(q('[data-more]'))).toBe('Ver todas as 7 cobranças4 pagas, 3 em aberto');
+      q('[data-more]')!.click();
+      fixture.detectChanges();
+      expect(qa('[data-charge-row]')).toHaveLength(7);
+
+      rows[0].querySelector<HTMLButtonElement>('app-actions-menu button')!.click();
+      fixture.detectChanges();
+      document.querySelector<HTMLElement>('[data-pay]')!.click();
+      fixture.detectChanges();
+      fixture.detectChanges();
+      expect(pixCall).toHaveBeenLastCalledWith('r1', 'w10');
+    });
+
+    it('sessão somente leitura: nenhum Pix pedido, nenhuma ação de pagar', () => {
+      next({ readOnly: true });
+      expect(pixCall).not.toHaveBeenCalled();
+      expect(q('[data-pix-card]')).toBeNull();
+      expect(q('[data-charges] app-actions-menu')).toBeNull();
+      expect(TestBed.inject(DockStore).offer()).toBeNull();
+    });
+
+    it('cobranças falharam: aviso com nova tentativa, sem bloco de valor nem vazio', () => {
+      next({ charges: () => throwError(() => new HttpErrorResponse({ status: 500 })) });
+      expect(flat(q('[data-charges]'))).toContain('Não foi possível carregar as cobranças.');
+      expect(q('[data-hero]')).toBeNull();
+      expect(q('[data-charges-empty]')).toBeNull();
+    });
+
+    it('404 diz que não encontrou; 500 oferece tentar de novo', () => {
+      next({ rental: () => throwError(() => new HttpErrorResponse({ status: 404 })) });
+      expect(flat(q('[data-load-error]'))).toBe('Não encontramos este aluguel.');
+      TestBed.resetTestingModule();
+      next({ rental: () => throwError(() => new HttpErrorResponse({ status: 500 })) });
+      expect(flat(q('[data-load-error]'))).toContain('Tentar de novo');
+    });
+
+    it('combinado, documentos e vistorias seguem na tela, sem ponto no meio', () => {
+      next();
+      expect(flat(q('[data-terms]'))).toContain('Multa de 2% e juros de 1% ao mês');
+      expect(qa('[data-doc-open]')).toHaveLength(2);
+      qa('[data-doc-open]')[0].click();
+      expect(previewOpen).toHaveBeenCalled();
+      expect(q('[data-inspections]')!.getAttribute('href')).toBe('/vistorias');
+      expect(flat(root())).not.toContain('·');
+      expect(flat(root())).not.toContain('nota do operador');
     });
   });
 });

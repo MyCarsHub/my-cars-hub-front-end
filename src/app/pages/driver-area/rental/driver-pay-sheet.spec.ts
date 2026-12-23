@@ -8,13 +8,14 @@ import { DriverRentalChargesService } from '../../../services/driver-rental-char
 import { ExternalNavigationService } from '../../../services/external-navigation.service';
 import { NotificationService } from '../../../services/notification.service';
 import { DriverCharge, DriverChargePix } from '../../../types/driver-charges.types';
+import { LOOKS, lookProviders } from '../../../services/ui-next.testing';
+import { DriverPaySheet } from './driver-pay-sheet';
 import {
-  DriverPaySheet,
   PIX_COPIED,
   PIX_COPY_FALLBACK,
   PIX_RETRY_WAIT_S,
   validUntil,
-} from './driver-pay-sheet';
+} from './driver-pix';
 import { DRIVER_RENTAL_TODAY } from './driver-rental-view';
 
 const flat = (el: Element | null | undefined): string =>
@@ -35,7 +36,7 @@ const charge = (over: Partial<DriverCharge> = {}): DriverCharge => ({
   ...over,
 });
 
-describe('DriverPaySheet', () => {
+describe.each(LOOKS)('DriverPaySheet, $look', ({ next }) => {
   let fixture: ComponentFixture<DriverPaySheet>;
   let pixCall: ReturnType<typeof vi.fn>;
   let openExternal: ReturnType<typeof vi.fn>;
@@ -52,6 +53,7 @@ describe('DriverPaySheet', () => {
     closed = 0;
     TestBed.configureTestingModule({
       providers: [
+        ...lookProviders(next),
         provideNoopAnimations(),
         ApiErrorService,
         { provide: DRIVER_RENTAL_TODAY, useValue: () => TODAY },
@@ -95,7 +97,9 @@ describe('DriverPaySheet', () => {
     const dialog = q('[role="dialog"]')!;
     expect(dialog).not.toBeNull();
     expect(flat(dialog)).toContain('Pagar cobrança');
-    expect(flat(dialog)).toContain('Semana 11 · Aluguel semanal · vence 13/10/2026');
+    expect(flat(dialog)).toContain(
+      `Semana 11 · Aluguel semanal${next ? ',' : ' ·'} vence 13/10/2026`,
+    );
     expect(flat(q('[data-pay-value]'))).toBe('R$ 650,00');
     expect(pixCall).toHaveBeenCalledWith('r1', 'c10');
     expect(flat(q('[data-pix-code]'))).toBe(PAYLOAD);
@@ -332,11 +336,11 @@ describe('DriverPaySheet', () => {
     });
   });
 
-  it('fechar (X) emite closed', () => {
+  it('fechar (X) emite closed', async () => {
     build(ready);
 
     root().querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="Fechar"]')!.click();
 
-    expect(closed).toBe(1);
+    await vi.waitFor(() => expect(closed).toBe(1));
   });
 });

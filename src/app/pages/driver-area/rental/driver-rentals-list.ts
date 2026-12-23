@@ -10,16 +10,27 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EMPTY, Subject, catchError, from, map, mergeMap, of, switchMap, tap } from 'rxjs';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { tabsWithCounts } from '../../../components/lists/list-tabs';
+import { ListKpiCards } from '../../../components/lists/list-kpis/list-kpis';
+import {
+  ListFilterSelect,
+  ListFilterLabel,
+  ListSummary,
+  ListToolbar,
+} from '../../../components/lists/list-toolbar/list-toolbar';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { DriverRentalChargesService } from '../../../services/driver-rental-charges.service';
+import { UiNext } from '../../../services/ui-next.service';
 import { DriverCharge } from '../../../types/driver-charges.types';
 import { RentalListItemDto, RentalStatus } from '../../../types/rental.types';
 import { RENTAL_STATUS_META, rentalStatusMeta } from '../../../utils/status-maps';
 import { RentalService } from '../../rentals/rental.service';
+import { driverRentalKpis } from './driver-rental-list-kpis';
+import { DriverRentalRecords } from './driver-rental-records';
 import {
   DRIVER_RENTAL_TODAY,
   ListAlert,
@@ -40,13 +51,26 @@ export const CHARGES_CONCURRENCY = 3;
 
 type Order = 'DESC' | 'ASC';
 
-interface Card {
+const TABS: readonly { readonly value: RentalStatus | ''; readonly label: string }[] = [
+  { value: '', label: 'Todos' },
+  { value: 'RESERVED', label: 'Reservados' },
+  { value: 'ACTIVE', label: 'Ativos' },
+  { value: 'COMPLETED', label: 'Concluídos' },
+  { value: 'CANCELED', label: 'Cancelados' },
+];
+
+/** One rental as both looks draw it. */
+export interface DriverRentalCard {
   readonly id: string;
   readonly plate: string;
   readonly model: string;
   readonly chipLabel: string;
   readonly chipClass: string;
   readonly period: string;
+  /** "10/10/2026 a 16/01/2027", new look. */
+  readonly periodText: string;
+  /** The model as it came, which picks the drawn car. */
+  readonly carModel: string | null;
   readonly rate: string;
   readonly alert: ListAlert | null;
 }
@@ -64,7 +88,17 @@ interface Card {
 @Component({
   selector: 'app-driver-rentals-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertBanner, DefaultPageLayout, RouterLink],
+  imports: [
+    AlertBanner,
+    DefaultPageLayout,
+    DriverRentalRecords,
+    ListFilterSelect,
+    ListFilterLabel,
+    ListKpiCards,
+    ListSummary,
+    ListToolbar,
+    RouterLink,
+  ],
   templateUrl: './driver-rentals-list.html',
 })
 export class DriverRentalsList {
@@ -140,7 +174,7 @@ export class DriverRentalsList {
       .join(','),
   );
 
-  protected readonly cards = computed<readonly Card[]>(() => {
+  protected readonly cards = computed<readonly DriverRentalCard[]>(() => {
     const today = this.today();
     const charges = this.chargesById();
     return this.pageItems().map((r) => {
@@ -153,6 +187,8 @@ export class DriverRentalsList {
           chipLabel: meta.label,
           chipClass: meta.chip,
           period: `${fullDate(r.startDate)} → ${fullDate(r.endDate)}`,
+          periodText: `${fullDate(r.startDate)} a ${fullDate(r.endDate)}`,
+          carModel: r.vehicleModel ?? null,
           rate: rateLine(own, r.billingFrequency),
           alert: listAlert(r.status, r.startDate, own, today),
         };
@@ -167,6 +203,34 @@ export class DriverRentalsList {
   protected readonly emptyFiltered = computed(
     () => this.loaded() && this.items().length > 0 && this.filtered().length === 0,
   );
+
+  // ---- new look
+  protected readonly ui = inject(UiNext);
+  protected readonly noun = ['aluguel', 'aluguéis'] as const;
+  protected readonly total = computed(() => this.filtered().length);
+  /** The same situations, in the order of the drawing, with how many of each. */
+  protected readonly tabs = computed(() =>
+    tabsWithCounts(
+      TABS,
+      (value) => this.items().filter((r) => !value || r.status === value).length,
+      this.loaded(),
+    ),
+  );
+  protected readonly kpis = computed(() =>
+    driverRentalKpis(this.items(), this.chargesById(), this.today()),
+  );
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
+  /**
+   * New look: with one rental only, "Meus aluguéis" IS that rental. The back of the rental asks for
+   * the list by name (`?lista=1`), so the two never send him round in circles.
+   */
+  private openOnlyRental(items: readonly RentalListItemDto[]): void {
+    if (!this.ui.on() || items.length !== 1) return;
+    if (this.loadGen() > 0 || this.route.snapshot.queryParamMap.has('lista')) return;
+    void this.router.navigate(['/alugueis', items[0].id], { replaceUrl: true });
+  }
 
   private readonly load$ = new Subject<void>();
   private readonly chargesFor$ = new Subject<string[]>();
@@ -200,6 +264,7 @@ export class DriverRentalsList {
         this.items.set(items);
         this.loading.set(false);
         this.loaded.set(true);
+        this.openOnlyRental(items);
         this.loadGen.update((n) => n + 1);
       });
 
@@ -250,7 +315,11 @@ export class DriverRentalsList {
   }
 
   protected onQuery(event: Event): void {
-    this.query.set((event.target as HTMLInputElement).value);
+    this.search((event.target as HTMLInputElement).value);
+  }
+
+  protected search(text: string): void {
+    this.query.set(text);
     this.page.set(0);
   }
 

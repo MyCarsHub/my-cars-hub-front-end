@@ -33,12 +33,13 @@ import { DRIVER_RENTAL_TODAY, daysBetween, money, plural } from './driver-rental
   template: `
     @if (view(); as v) {
       <section
-        class="flex items-center gap-3 px-3.5 py-2.5 min-h-14 rounded-xl border bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/30 text-rose-800 dark:text-rose-200"
+        class="flex items-center gap-3 px-3.5 py-2.5 min-h-14 rounded-xl border bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/30 text-rose-800 dark:text-rose-200
+               next:rounded-card next:border-0 next:bg-rose-700 next:p-card next:text-white"
         aria-label="Cobranças em atraso"
         data-driver-overdue-notice
       >
         <span
-          class="shrink-0 size-9 rounded-[10px] flex items-center justify-center bg-rose-100 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300"
+          class="shrink-0 size-9 rounded-[10px] flex items-center justify-center bg-rose-100 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 next:rounded-full next:bg-black/20 next:text-white"
           aria-hidden="true"
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -48,13 +49,13 @@ import { DRIVER_RENTAL_TODAY, daysBetween, money, plural } from './driver-rental
         </span>
         <span class="flex-1 min-w-0 flex flex-col">
           @if (v.pay; as s) {
-            <span class="text-xs font-medium opacity-80" data-notice-title>{{ s.title }}</span>
-            <span class="text-base font-semibold tabular-nums" data-notice-amount>{{ s.amount }}</span>
-            <span class="text-xs opacity-80" data-notice-late>{{ s.late }}</span>
+            <span class="text-xs font-medium opacity-80 next:text-sm next:opacity-100" data-notice-title>{{ s.title }}</span>
+            <span class="text-base font-semibold tabular-nums next:text-xl" data-notice-amount>{{ s.amount }}</span>
+            <span class="text-xs opacity-80 next:text-sm next:opacity-100" data-notice-late>{{ s.late }}</span>
           }
           @if (v.regularizing; as r) {
             <span
-              class="text-sm"
+              class="text-sm next:opacity-100!"
               [class.mt-1]="v.pay"
               [class.font-medium]="!v.pay"
               [class.opacity-80]="v.pay"
@@ -67,7 +68,7 @@ import { DRIVER_RENTAL_TODAY, daysBetween, money, plural } from './driver-rental
           <a
             [routerLink]="['/alugueis', rentalId()]"
             data-pay-now
-            class="shrink-0 min-h-11 px-4 inline-flex items-center rounded-xl bg-rose-700 dark:bg-rose-400 text-white dark:text-rose-950 text-sm font-semibold hover:bg-rose-800 dark:hover:bg-rose-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
+            class="shrink-0 min-h-11 px-4 inline-flex items-center rounded-xl bg-rose-700 dark:bg-rose-400 text-white dark:text-rose-950 text-sm font-semibold hover:bg-rose-800 dark:hover:bg-rose-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 next:rounded-button next:bg-white next:text-black next:hover:bg-white"
           >
             Pagar agora
           </a>
