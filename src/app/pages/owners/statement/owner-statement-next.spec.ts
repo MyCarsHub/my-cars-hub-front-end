@@ -201,6 +201,18 @@ describe('OwnerStatement no visual novo', () => {
     expect(text(el.querySelector('[data-statement-chip]'))).toBe('Pago em 14/12');
   });
 
+  it('comprovante de um período que chega depois de trocar de período não aparece no outro', () => {
+    const late = new Subject<{ url: string; expiresInSeconds: number }>();
+    const { fixture, read } = setup({ ...PAID, hasReceipt: true }, {}, vi.fn(() => late));
+    const page = fixture.componentInstance as unknown as { open(key: string, soft: boolean): void; receipt(): unknown; receiptLoading(): boolean };
+    read.mockReturnValue(of(PENDING));
+    page.open('2026-12-14', false);
+    late.next({ url: 'https://x/velho.png', expiresInSeconds: 60 });
+    fixture.detectChanges();
+    expect(page.receipt()).toBeNull();
+    expect(page.receiptLoading()).toBe(false);
+  });
+
   it('?compartilhar=1 não abre a impressão sozinha: quem imprime é o toque', () => {
     setup(PAID, { compartilhar: '1' });
     expect(print).not.toHaveBeenCalled();

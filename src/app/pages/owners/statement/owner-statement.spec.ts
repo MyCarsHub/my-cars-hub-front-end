@@ -414,6 +414,22 @@ describe('OwnerStatement', () => {
     expect(text(el.querySelector('[data-statement-total]'))).toContain('Total repassado');
   });
 
+  it('comprovante de um período que chega depois de trocar de período não aparece no outro', () => {
+    const late = new Subject<{ url: string; expiresInSeconds: number }>();
+    const { fixture } = setup(PENDING);
+    const page = fixture.componentInstance as unknown as { open(key: string, soft: boolean): void; receipt(): unknown; receiptLoading(): boolean };
+    svc.statement.mockReturnValue(of({ ...PAID, hasReceipt: true }));
+    svc.receiptUrl.mockReturnValue(late);
+    page.open(WEEK.key, true);
+    expect(page.receiptLoading()).toBe(true);
+    svc.statement.mockReturnValue(of(PENDING));
+    page.open(NOW.key, false);
+    late.next({ url: 'https://x/velho.png', expiresInSeconds: 60 });
+    fixture.detectChanges();
+    expect(page.receipt()).toBeNull();
+    expect(page.receiptLoading()).toBe(false);
+  });
+
   it('período ainda aberto: não marca, diz a partir de quando', () => {
     const { el } = setup({ ...PENDING, period: NOW }, { periodo: NOW.key });
     expect(el.querySelector('[data-statement-mark]')).toBeNull();

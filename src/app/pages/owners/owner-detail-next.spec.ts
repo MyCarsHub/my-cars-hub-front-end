@@ -141,10 +141,21 @@ describe('OwnerDetail no visual novo', () => {
     expect(text('#owner-payout-title')).toBe('Repasse de novembro');
   });
 
-  it('tudo repassado: a ação é compartilhar', () => {
+  it('marcar lê o extrato de novo no toque: o total da folha é o de agora, não o da tela', () => {
+    const { fixture, el, dock } = setup([part('2026-11', 'PENDING', 777700)]);
+    const before = read.mock.calls.length;
+    read.mockReturnValueOnce(of({ ...statement('2026-11', 'PENDING'), totalCents: 500000 }));
+    dock.offer()?.run();
+    fixture.detectChanges();
+    expect(read.mock.calls.length).toBe(before + 1);
+    expect(el.ownerDocument.querySelector('[data-mark-total]')?.textContent?.replace(/\s/g, ' ')).toContain('R$ 5.000,00');
+  });
+
+  it('tudo repassado: a ação é ver o documento', () => {
     const { text, dock, navigate } = setup([part('2026-11', 'PAID', 777700)]);
     expect(document.querySelector('[data-payout-hero="paid"] [data-payout-hero-check]')).not.toBeNull();
     expect(text('[data-owner-payout-line]')).toBe('Repassado em 05/12/2026.');
+    expect(dock.offer()?.label()).toBe('Ver documento');
     dock.offer()?.run();
     expect(navigate).toHaveBeenCalledWith(['/proprietarios', 'o1', 'repasse'], {
       queryParams: { periodo: '2026-11' },
@@ -191,7 +202,7 @@ describe('OwnerDetail no visual novo', () => {
     old.next([row(part('2026-11', 'PENDING', 777700))]);
     fixture.detectChanges();
     expect(text('[data-owner-payout-line]')).toBe('Repassado em 05/12/2026.');
-    expect(dock.offer()?.label()).toBe('Compartilhar');
+    expect(dock.offer()?.label()).toBe('Ver documento');
   });
 
   it('tentar de novo e mudar de período: a resposta velha não entra embaixo do título novo', () => {

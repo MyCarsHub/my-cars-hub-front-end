@@ -131,6 +131,8 @@ export class OwnerStatement implements OnInit {
   protected readonly ownerId = this.route.snapshot.paramMap.get('id') ?? '';
   /** A leitura do extrato em curso: a seguinte a cancela, para a velha não chegar por último. */
   private reading = Subscription.EMPTY;
+  /** Idem para o endereço do comprovante: o de um período não aparece no outro. */
+  private receiptReading = Subscription.EMPTY;
   protected readonly history = signal<PeriodOwnerRow[]>([]);
   protected readonly key = signal<string | null>(null);
   protected readonly statement = signal<PeriodStatement | null>(null);
@@ -293,7 +295,9 @@ export class OwnerStatement implements OnInit {
     });
     this.edit.load(this.ownerId, key, soft);
     this.reading.unsubscribe();
-    this.reading = this.periods.statement(this.ownerId, key).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.receiptReading.unsubscribe();
+    this.receiptLoading.set(false);
+    this.reading =this.periods.statement(this.ownerId, key).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (s) => {
         const blocked = this.reloading() ? cannotMark(s, this.today) : null;
         this.reloading.set(false);
@@ -372,7 +376,7 @@ export class OwnerStatement implements OnInit {
       return;
     }
     this.receiptLoading.set(true);
-    this.periods.receiptUrl(this.ownerId, s.period.key).subscribe({
+    this.receiptReading = this.periods.receiptUrl(this.ownerId, s.period.key).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ url }) => {
         this.receiptLoading.set(false);
         this.receipt.set({ url, image: isImageUrl(url) });

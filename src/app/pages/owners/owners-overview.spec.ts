@@ -257,6 +257,30 @@ describe('OwnersOverview (Proprietários no visual novo)', () => {
     expect(text('[data-kpi="pending"]')).toContain('Ninguém a pagar');
   });
 
+  it('marcar um e já tocar em outro: a recarga da lista não cancela a folha que está abrindo', () => {
+    const { fixture, el, card } = setup();
+    const page = fixture.debugElement.children[0].componentInstance as unknown as { load(soft: boolean): void };
+    const reply = new Subject<PeriodStatement>();
+    periods.statement.mockReturnValue(reply);
+    (card('Olívia').querySelector('[data-owner-mark]') as HTMLButtonElement).click();
+    // O que a página faz em `changed`, quando o repasse anterior acabou de ser marcado.
+    page.load(true);
+    reply.next(NOVEMBER);
+    fixture.detectChanges();
+    expect(el.ownerDocument.querySelector('app-mark-payout-sheet')).not.toBeNull();
+  });
+
+  it('mudar de período ou de ritmo cancela a folha que está abrindo', () => {
+    const { fixture, el, card } = setup();
+    const reply = new Subject<PeriodStatement>();
+    periods.statement.mockReturnValue(reply);
+    (card('Olívia').querySelector('[data-owner-mark]') as HTMLButtonElement).click();
+    (el.querySelector('[data-period-prev]') as HTMLButtonElement).click();
+    reply.next(NOVEMBER);
+    fixture.detectChanges();
+    expect(el.ownerDocument.querySelector('app-mark-payout-sheet')).toBeNull();
+  });
+
   it('saiu da página durante a leitura do extrato: nenhum aviso aparece depois', () => {
     const { fixture, card } = setup();
     const reply = new Subject<PeriodStatement>();

@@ -50,7 +50,7 @@ interface MainAction {
 /**
  * O repasse do proprietário no visual novo: quanto, por quê e o que fazer. O cartão laranja, "Como
  * chegou neste valor" e a única ação principal, que muda com o estado: ver a prestação de contas
- * enquanto o período corre, marcar quando ele fechou, compartilhar depois de repassado. No celular
+ * enquanto o período corre, marcar quando ele fechou, abrir o documento depois de repassado. No celular
  * ela mora na barra de baixo; no computador, no cartão.
  */
 @Component({
@@ -153,8 +153,8 @@ export class OwnerPayoutNow {
         };
       case 'paid':
         return {
-          label: 'Compartilhar',
-          icon: 'upload',
+          label: 'Ver documento',
+          icon: 'receipt',
           quiet: true,
           run: () => this.openStatement(),
         };
@@ -242,14 +242,14 @@ export class OwnerPayoutNow {
   private row(): PayoutToOpen | null {
     const p = this.period();
     if (!p) return null;
-    const s = this.statement();
     const owner = this.owner();
     this.chosen.set(p.key);
     return {
       ownerId: owner.id,
       ownerName: owner.fullName,
       period: { key: p.key, frequency: ownerFrequency(owner), start: p.start, end: p.end },
-      totalCents: s?.period.key === p.key ? s.totalCents : null,
+      // O extrato da tela pode ter ficado velho: a folha lê de novo no toque, como nas listas.
+      totalCents: null,
       pixKeyMasked: owner.pixKeyMasked,
     };
   }

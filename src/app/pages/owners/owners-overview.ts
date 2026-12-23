@@ -274,7 +274,6 @@ export class OwnersOverview implements OnInit {
       this.before.set(null);
     }
     this.error.set(null);
-    this.flow().cancelOpening();
     this.pages.unsubscribe();
     this.pages = this.ask(period, rhythm, owners).subscribe({
       next: (page) => this.page.set(page),
@@ -330,7 +329,9 @@ export class OwnersOverview implements OnInit {
     this.reloadPage();
   }
 
+  /** Outro período ou outro ritmo: a folha que estava abrindo era de uma linha que saiu da tela. */
   private reloadPage(): void {
+    this.flow().cancelOpening();
     const owners = this.owners();
     if (owners) this.loadPage(owners);
   }
