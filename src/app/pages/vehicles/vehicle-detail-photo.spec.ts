@@ -14,6 +14,7 @@ import { VehiclesService } from '../../services/vehicles.service';
 import { VehicleIpvaService } from '../../services/vehicle-ipva.service';
 import { RentalService } from '../rentals/rental.service';
 import type { Vehicle, VehicleDocument } from '../../types/vehicle.types';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 
 /**
  * A foto no detalhe do veículo é a mesma da lista: o backend resolve (o anexo
@@ -21,7 +22,10 @@ import type { Vehicle, VehicleDocument } from '../../types/vehicle.types';
  * do card de documentos serve de aviso: enviar ou remover no slot pergunta de
  * novo ao backend.
  */
-describe('VehicleDetail — foto do veículo', () => {
+describe.each([
+  { look: 'visual de hoje', on: false },
+  { look: 'visual novo', on: true },
+])('VehicleDetail — foto do veículo ($look)', ({ on }) => {
   const VEHICLE_ID = 'veh-1';
 
   const vehicle = {
@@ -75,7 +79,7 @@ describe('VehicleDetail — foto do veículo', () => {
   async function setup(): Promise<void> {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      providers: [
+      providers: [...(on ? [provideUiNextOn()] : []), 
         provideRouter([]),
         provideNoopAnimations(),
         // A seção de IPVA nunca vai à rede neste spec.

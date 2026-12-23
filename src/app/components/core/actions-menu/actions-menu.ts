@@ -128,6 +128,10 @@ export class ActionsMenu {
   readonly page = input(false, { transform: booleanAttribute });
   private readonly dock = inject(DockStore);
   protected readonly inDock = computed(() => this.page() && this.dock.head() === 'detail');
+  /** O da página é um botão cheio, com os pontos claros; o de uma linha são só os pontos. */
+  protected readonly face = computed(() =>
+    this.page() && this.next() ? 'bg-surface text-fg' : 'text-fg-subtle',
+  );
   /** O botão da barra que abriu o menu: é a ele que o foco volta. */
   private opener: HTMLElement | null = null;
 

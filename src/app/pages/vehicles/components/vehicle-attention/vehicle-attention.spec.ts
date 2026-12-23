@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { VehiclePendencia } from '../../../../types/vehicle-pendencia.types';
 import { VehicleAttention } from './vehicle-attention';
+import { provideUiNextOn } from '../../../../services/ui-next.testing';
 
 const pendencia = (id: string, over: Partial<VehiclePendencia> = {}): VehiclePendencia => ({
   type: 'FINE',
@@ -27,6 +28,7 @@ const pendencia = (id: string, over: Partial<VehiclePendencia> = {}): VehiclePen
       [items]="items()"
       [loaded]="loaded()"
       [error]="error()"
+      [denied]="denied()"
       (retry)="retries = retries + 1"
     />
   `,
@@ -35,11 +37,19 @@ class Host {
   readonly items = signal<readonly VehiclePendencia[]>([]);
   readonly loaded = signal(true);
   readonly error = signal(false);
+  readonly denied = signal(false);
   retries = 0;
 }
 
-describe('VehicleAttention', () => {
-  beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([])] }));
+describe.each([
+  { look: 'visual de hoje', on: false },
+  { look: 'visual novo', on: true },
+])('VehicleAttention ($look)', ({ on }) => {
+  beforeEach(() =>
+    TestBed.configureTestingModule({
+      providers: [...(on ? [provideUiNextOn()] : []), provideRouter([])],
+    }),
+  );
 
   function render(init: (h: Host) => void = () => undefined) {
     const fixture = TestBed.createComponent(Host);
@@ -55,14 +65,15 @@ describe('VehicleAttention', () => {
       h.items.set(['a', 'b', 'c', 'd', 'e'].map((id) => pendencia(id))),
     );
     expect(rows()).toHaveLength(3);
-    expect(all()?.textContent?.trim()).toBe('Ver tudo · 5');
+    expect(all()?.textContent?.trim()).toBe(on ? 'Ver todas (5)' : 'Ver tudo · 5');
     expect(all()?.getAttribute('href')).toBe('/veiculos/veh-1/pendencias');
   });
 
-  it('com 3 ou menos não há "Ver tudo"', () => {
+  it('com 3 ou menos: hoje sem "Ver tudo"; no visual novo "Ver todas", sem a conta', () => {
     const { rows, all } = render((h) => h.items.set(['a', 'b', 'c'].map((id) => pendencia(id))));
     expect(rows()).toHaveLength(3);
-    expect(all()).toBeNull();
+    if (on) expect(all()?.textContent?.trim()).toBe('Ver todas');
+    else expect(all()).toBeNull();
   });
 
   it('linha curta: nome, chip e valor, e leva a onde se resolve', () => {
@@ -73,6 +84,17 @@ describe('VehicleAttention', () => {
     expect(row.textContent?.replace(/\s/g, ' ')).toContain('R$ 195,23');
     expect(row.getAttribute('href')).toBe('/multas/t-a');
   });
+
+  if (on)
+    it('o valor nunca encosta na etiqueta: sem espaço para os dois, ele desce, à direita', () => {
+      const { rows } = render((h) => h.items.set([pendencia('a')]));
+      const value = rows()[0].querySelector('.v')!;
+      for (const c of ['flex-wrap', 'gap-x-2'])
+        expect(value.parentElement!.classList, c).toContain(c);
+      expect(value.classList).toContain('ml-auto');
+      // A coluna do texto não fica menor que a etiqueta, que não quebra.
+      expect(value.parentElement!.querySelector('.t')!.classList).toContain('min-w-min!');
+    });
 
   it('sem valor, mostra a data; vencer depois (LATER) e sem data não pedem atenção', () => {
     const { rows } = render((h) =>
@@ -105,6 +127,19 @@ describe('VehicleAttention', () => {
     expect(root.textContent).toContain('Não foi possível ler as pendências deste carro.');
     root.querySelector<HTMLButtonElement>('[data-pendencias-failed] button')!.click();
     expect(fixture.componentInstance.retries).toBe(1);
+  });
+
+  it('sem acesso diz só isso: nem falha, nem "Nada a resolver", nem esqueleto', () => {
+    const { root } = render((h) => {
+      h.loaded.set(false);
+      h.denied.set(true);
+    });
+    expect(root.querySelector('[data-attention-denied]')?.textContent).toContain(
+      'Seu acesso não mostra as pendências',
+    );
+    for (const mark of ['[data-pendencias-failed]', '[data-attention-empty]', '[role="status"]'])
+      expect(root.querySelector(mark), mark).toBeNull();
+    expect(root.querySelector('button')).toBeNull();
   });
 
   it('carregando mostra o esqueleto, sem dizer que está em dia', () => {

@@ -3,8 +3,13 @@ import {
   Component,
   ViewEncapsulation,
   computed,
+  inject,
   input,
 } from '@angular/core';
+
+import { UiNext } from '../../../services/ui-next.service';
+import { Icon } from '../icon/icon';
+import type { IconName } from '../icon/icon-set';
 
 /** Um dado da faixa: nome embaixo, valor em cima e, se houver, o traçado de um ícone de 24px. */
 export interface SpecStripItem {
@@ -12,12 +17,15 @@ export interface SpecStripItem {
   readonly value: string | number | null | undefined;
   /** Atributo `d` de um `path` em viewBox 24x24, traço de 1.8 (ícones Tabler do canvas). */
   readonly icon?: string;
+  /** Visual novo: o mesmo ícone, no desenho de dois tons do app. */
+  readonly glyph?: IconName;
 }
 
 interface SpecStripCell {
   readonly label: string;
   readonly value: string;
   readonly icon: string | null;
+  readonly glyph: IconName | null;
   readonly empty: boolean;
 }
 
@@ -42,14 +50,17 @@ function display(value: SpecStripItem['value']): string | null {
   selector: 'app-spec-strip',
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
+  imports: [Icon],
   /* Visual novo: ícone à esquerda e, ao lado, o valor sobre o nome. */
   styles: `
     .ui-next app-spec-strip:not(.theme-paper *) > dl {
+      /* Colunas iguais, que cedem espaço à vizinha antes de partir o dinheiro em duas linhas. */
+      grid-template-columns: repeat(2, minmax(min-content, 1fr));
       gap: calc(var(--spacing) * 5) calc(var(--spacing) * 4);
     }
     .ui-next app-spec-strip:not(.theme-paper *) [data-spec] {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-columns: auto minmax(min-content, 1fr);
       gap: 0 calc(var(--spacing) * 3);
       text-align: left;
     }
@@ -60,11 +71,21 @@ function display(value: SpecStripItem['value']): string | null {
     }
     .ui-next app-spec-strip:not(.theme-paper *) dd {
       grid-area: 1 / 2;
+      overflow-wrap: break-word;
       font-size: var(--text-base);
       line-height: var(--text-base--line-height);
     }
-    .ui-next app-spec-strip:not(.theme-paper *) svg {
+    .ui-next app-spec-strip:not(.theme-paper *) :is(svg, app-icon) {
       grid-row: 1 / span 2;
+    }
+    /* Meia página com o menu lateral aberto: aperta o vão, e "42.000 km" segue numa linha. */
+    @container (max-width: 17rem) {
+      .ui-next app-spec-strip:not(.theme-paper *) > dl {
+        column-gap: var(--spacing);
+      }
+      .ui-next app-spec-strip:not(.theme-paper *) [data-spec] {
+        column-gap: calc(var(--spacing) * 2);
+      }
     }
   `,
   host: { class: '@container block min-w-0' },
@@ -84,7 +105,9 @@ function display(value: SpecStripItem['value']): string | null {
           >
             {{ cell.value }}
           </dd>
-          @if (cell.icon; as d) {
+          @if (next() && cell.glyph; as glyph) {
+            <app-icon class="self-center text-fg-muted" [name]="glyph" [size]="24" />
+          } @else if (cell.icon; as d) {
             <svg
               class="h-[22px] w-[22px] flex-none text-fg-muted"
               viewBox="0 0 24 24"
@@ -106,6 +129,7 @@ function display(value: SpecStripItem['value']): string | null {
 export class SpecStrip {
   readonly items = input.required<readonly SpecStripItem[]>();
   readonly ariaLabel = input<string | null>(null);
+  protected readonly next = inject(UiNext).on;
 
   protected readonly cells = computed<readonly SpecStripCell[]>(() =>
     this.items().map((item) => {
@@ -114,6 +138,7 @@ export class SpecStrip {
         label: item.label,
         value: value ?? SPEC_STRIP_EMPTY,
         icon: item.icon ?? null,
+        glyph: item.glyph ?? null,
         empty: value === null,
       };
     }),

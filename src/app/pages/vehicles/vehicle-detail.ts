@@ -11,14 +11,16 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, Subscription, forkJoin } from 'rxjs';
+import { Subscription, distinctUntilChanged, map, skip, startWith } from 'rxjs';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { BackLink } from '../../components/core/back-link/back-link';
 import { listReturn } from '../../components/lists/list-return';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { NgTemplateOutlet } from '@angular/common';
+import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { PaintedCard } from '../../components/core/painted-card/painted-card';
+import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { VehicleActionsMenu } from './components/vehicle-actions-menu/vehicle-actions-menu';
 import { NotesPanel } from '../../components/notes/notes-panel';
 import { VehicleRentalHero } from './components/vehicle-rental-hero/vehicle-rental-hero';
@@ -26,37 +28,29 @@ import { VehicleHeroCard } from './components/vehicle-hero-card/vehicle-hero-car
 import { VehicleMainActionBar } from './components/vehicle-main-action/vehicle-main-action';
 import { VehicleAttention } from './components/vehicle-attention/vehicle-attention';
 import { VehicleSections } from './components/vehicle-sections/vehicle-sections';
+import { SummaryRead } from './components/vehicle-sections/vehicle-sections.model';
 import {
   SellVehicleDialog,
   SellVehicleFormValue,
 } from './components/sell-vehicle-dialog/sell-vehicle-dialog';
+import { isNoAccess } from '../../services/api-error';
 import { ApiErrorService } from '../../services/api-error.service';
 import { VehiclesService } from '../../services/vehicles.service';
-import { VehicleIncidentsService } from '../../services/vehicle-incidents.service';
 import { NotificationService } from '../../services/notification.service';
+import { UiNext } from '../../services/ui-next.service';
 import { Vehicle, VehiclePhotoSource } from '../../types/vehicle.types';
 import { GerenciaSummary } from '../../types/gerencia-summary.types';
-import { RentalListItemDto, RentalResponseDto } from '../../types/rental.types';
 import { VehiclePendencia } from '../../types/vehicle-pendencia.types';
 import { vehicleStatusMeta } from '../../utils/status-maps';
-import { RentalService } from '../rentals/rental.service';
-import {
-  SinistroRecord,
-  VehicleHero,
-  earliestStart,
-  idleHero,
-  latestEnd,
-  rentedHero,
-  sinistroHero,
-} from './vehicle-page.model';
+import { RentalVisit } from '../rentals/rental-visit';
+import { VehicleCurrentRental } from './vehicle-current-rental';
 import {
   formatSaleDate,
   saleReleasesSlotNote,
   soldLockReason as soldLockReasonFor,
   todayAsInputDate,
 } from './vehicle-sale-copy';
-import { formatPlate } from '../../utils/display-format';
-import { PlatePipe } from '../../pipes/plate.pipe';
+import { formatPlate, formatVehicleLabel } from '../../utils/display-format';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-next-step';
@@ -69,7 +63,6 @@ import { VehicleDetailSkeleton } from './components/vehicle-detail-skeleton/vehi
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     PersonNamePipe,
-    PlatePipe,
     VehicleLabelPipe,
     RouterLink,
     DefaultPageLayout,
@@ -77,7 +70,9 @@ import { VehicleDetailSkeleton } from './components/vehicle-detail-skeleton/vehi
     BackLink,
     NgTemplateOutlet,
     AlertBanner,
+    LoadFailed,
     PaintedCard,
+    StatusChip,
     VehicleActionsMenu,
     VehicleHeroCard,
     VehicleTitle,
@@ -94,21 +89,26 @@ import { VehicleDetailSkeleton } from './components/vehicle-detail-skeleton/vehi
 })
 export class VehicleDetail implements OnInit {
   private readonly vehiclesService = inject(VehiclesService);
-  private readonly rentalService = inject(RentalService);
-  private readonly incidentsService = inject(VehicleIncidentsService);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   protected readonly list = listReturn('/veiculos');
   private readonly notify = inject(NotificationService);
   private readonly apiErrors = inject(ApiErrorService);
+  protected readonly next = inject(UiNext).on;
 
   protected readonly transitioning = signal(false);
 
   protected readonly vehicle = signal<Vehicle | null>(null);
+  /** O tempo em que UM carro fica aberto: nada dele age sobre o próximo (nem diálogo, nem resposta). */
+  private readonly visit = new RentalVisit();
+  /** O aluguel de agora e o cartão pintado que sai dele. */
+  protected readonly rental = new VehicleCurrentRental(this.visit, this.vehicle);
   protected readonly loading = signal(false);
-  /** Falha ao CARREGAR o veículo — banner com "Tentar novamente" e a volta para a lista. */
+  /** O carro não existe (404): banner com a volta para a lista (e, hoje, "Tentar novamente"). */
   protected readonly error = signal<string | null>(null);
+  /** O carro existe, mas a leitura falhou: nunca diz "não encontrado". */
+  protected readonly loadFailed = signal<string | null>(null);
   /**
    * Falha de uma OPERAÇÃO da tela (excluir, transição de status). Banner inline,
    * nunca toast: o interceptor não toasta 4xx e `messageFor()` reivindica o erro.
@@ -117,43 +117,33 @@ export class VehicleDetail implements OnInit {
   protected readonly deleteOpen = signal(false);
   protected readonly deleting = signal(false);
 
-
   // Cada leitura carrega sozinha: se uma falha, as outras continuam na tela. A página só
   // LÊ daqui para baixo; quem resolve pendência ou cobrança é a tela de destino.
   protected readonly summary = signal<GerenciaSummary | null>(null);
+  protected readonly summaryRead = signal<SummaryRead>('loading');
   protected readonly pendencias = signal<readonly VehiclePendencia[]>([]);
   protected readonly pendenciasLoaded = signal(false);
   protected readonly pendenciasError = signal<string | null>(null);
+  protected readonly pendenciasDenied = signal(false);
 
-  private readonly activeRental = signal<RentalListItemDto | null>(null);
-  private readonly rentalDetail = signal<RentalResponseDto | null>(null);
-  private readonly reservedRental = signal<RentalListItemDto | null>(null);
-  /** `null`: nenhum concluído. `undefined`: não deu para saber. */
-  private readonly lastRentalEnd = signal<string | null | undefined>(undefined);
-  private readonly rentalFailed = signal(false);
-  protected readonly rentalLoading = signal(true);
-  /** O registro aberto em Sinistros, só lido com o carro em SINISTRO. */
-  private readonly sinistroRecord = signal<SinistroRecord | null>(null);
-
-  /** Com o carro aberto, o `h1` mora no herói (VdCel); o cabeçalho só fala enquanto carrega ou falha. */
-  protected readonly pageTitle = computed(() => (this.vehicle() ? '' : 'Veículo'));
-
-  protected readonly hero = computed<VehicleHero | null>(() => {
+  /**
+   * Hoje, com o carro aberto, o `h1` mora no herói (VdCel) e o cabeçalho só fala enquanto carrega
+   * ou falha. No visual novo o nome do carro é o título da página em qualquer largura.
+   */
+  protected readonly pageTitle = computed(() => {
     const v = this.vehicle();
-    if (!v) return null;
-    const rental = this.activeRental();
-    if (rental) return rentedHero(rental, this.rentalDetail());
-    const reserved = this.reservedRental();
-    // Vendido e sem aluguel: o bloco da venda já diz tudo.
-    if (v.sale && !reserved) return null;
-    const rentals = {
-      vehicleId: v.id,
-      lastEnd: this.lastRentalEnd(),
-      reserved,
-      failed: this.rentalFailed(),
-    };
-    if (!v.sale && v.status === 'SINISTRO') return sinistroHero(rentals, this.sinistroRecord());
-    return idleHero(v.sale ? 'AVAILABLE' : v.status, rentals);
+    if (!v) return 'Veículo';
+    return this.next() ? formatVehicleLabel(v.brand, v.model) : '';
+  });
+  /** "TST-0A10, 2023, branco": embaixo do título e no topo do menu de 3 pontos. */
+  protected readonly vehicleLine = computed(() => {
+    const v = this.vehicle();
+    if (!v) return '';
+    return [formatPlate(v.plate), v.yearModel, v.color?.toLowerCase()].filter(Boolean).join(', ');
+  });
+  protected readonly status = computed(() => {
+    const v = this.vehicle();
+    return v ? vehicleStatusMeta(v.status) : null;
   });
 
   /**
@@ -212,12 +202,12 @@ export class VehicleDetail implements OnInit {
   protected readonly sellEntityLabel = computed(() => {
     const v = this.vehicle();
     if (!v) return '';
-    return `${this.formatPlate(v.plate)} · ${v.brand} ${v.model}`;
+    return `${this.formatPlate(v.plate)}${this.next() ? ', ' : ' · '}${v.brand} ${v.model}`;
   });
 
   /** Carro vendido pode seguir alugado: sem leitura, o bloco da venda diz que não leu. */
   protected readonly rentalUnread = computed(
-    () => this.sold() && this.rentalFailed() && this.hero() === null,
+    () => this.sold() && this.rental.failed() && this.rental.hero() === null,
   );
 
   protected formatMoney(cents: number | null | undefined): string {
@@ -228,26 +218,62 @@ export class VehicleDetail implements OnInit {
     });
   }
 
+  constructor() {
+    this.visit.startsOver(
+      this.vehicle, this.loading, this.error, this.loadFailed, this.actionError, this.transitioning,
+      this.deleteOpen, this.deleting, this.sellOpen, this.selling, this.sellError, this.undoOpen, this.undoingSale,
+      this.summary, this.summaryRead, this.pendencias, this.pendenciasLoaded, this.pendenciasError, this.pendenciasDenied,
+      this.photo, this.photoFailed,
+    );
+  }
+
   ngOnInit(): void {
-    const id = this.route.snapshot.paramMap.get('id');
-    if (!id) return;
+    const first = this.route.snapshot.paramMap.get('id');
+    if (first) this.open(first);
+    // O endereço muda para outro carro sem a tela ser recriada (voltar do navegador, um aviso).
+    this.route.paramMap
+      ?.pipe(
+        map((params) => params.get('id')),
+        startWith(first),
+        distinctUntilChanged(),
+        skip(1),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((id) => {
+        this.visit.leave();
+        if (id) this.open(id);
+      });
+  }
+
+  private open(id: string): void {
     this.load(id);
     this.loadSummary(id);
     this.loadPendencias(id);
-    this.loadRental(id);
+    this.rental.load(id);
   }
 
   /** Sem o resumo as seções ficam, só sem os números: a falha não derruba a página. */
   private loadSummary(id: string): void {
-    this.vehiclesService.getGerenciaSummary(id).subscribe({
-      next: (s) => this.summary.set(s),
-      error: (err: HttpErrorResponse) => this.apiErrors.claim(err),
+    this.summaryRead.set('loading');
+    this.vehiclesService.getGerenciaSummary(id).pipe(this.visit.whileOpen()).subscribe({
+      next: (s) => {
+        this.summary.set(s);
+        this.summaryRead.set('ready');
+      },
+      error: (err: HttpErrorResponse) => {
+        this.apiErrors.claim(err);
+        const denied = isNoAccess(err);
+        // Perdeu o acesso com a página aberta: os números já lidos também saem.
+        if (denied) this.summary.set(null);
+        this.summaryRead.set(denied ? 'denied' : 'failed');
+      },
     });
   }
 
   private loadPendencias(id: string): void {
     this.pendenciasError.set(null);
-    this.vehiclesService.getPendencias(id).subscribe({
+    this.pendenciasDenied.set(false);
+    this.vehiclesService.getPendencias(id).pipe(this.visit.whileOpen()).subscribe({
       next: (items) => {
         // Um 200 que não é lista é falha: virar lista vazia diria "Nada a resolver".
         if (!Array.isArray(items)) {
@@ -258,6 +284,13 @@ export class VehicleDetail implements OnInit {
         this.pendenciasLoaded.set(true);
       },
       error: (err: HttpErrorResponse) => {
+        if (isNoAccess(err)) {
+          this.apiErrors.claim(err);
+          this.pendencias.set([]);
+          this.pendenciasLoaded.set(false);
+          this.pendenciasDenied.set(true);
+          return;
+        }
         this.pendenciasError.set(
           this.apiErrors.messageFor(err, 'Não foi possível carregar as pendências.'),
         );
@@ -265,83 +298,12 @@ export class VehicleDetail implements OnInit {
     });
   }
 
-  /** Só GET: o aluguel ativo e o detalhe dele, ou reserva e último concluído do carro parado. */
-  private loadRental(id: string): void {
-    this.rentalLoading.set(true);
-    this.rentalRead(this.vehiclesService.listRentals(id, 'ACTIVE', 1)).subscribe({
-      next: (res) => {
-        const active = res.content?.[0] ?? null;
-        this.activeRental.set(active);
-        if (active) this.loadRentalDetail(active.id);
-        else this.loadIdleRentals(id);
-      },
-      error: (err: HttpErrorResponse) => this.onRentalFailed(err),
-    });
-  }
-
-  private loadRentalDetail(rentalId: string): void {
-    this.rentalRead(this.rentalService.getById(rentalId)).subscribe({
-      next: (detail) => {
-        this.rentalDetail.set(detail);
-        this.rentalLoading.set(false);
-      },
-      error: (err: HttpErrorResponse) => this.onRentalFailed(err),
-    });
-  }
-
-  private loadIdleRentals(vehicleId: string): void {
-    this.rentalRead(
-      forkJoin({
-        reserved: this.vehiclesService.listRentals(vehicleId, 'RESERVED', 100),
-        completed: this.vehiclesService.listRentals(vehicleId, 'COMPLETED', 100),
-      }),
-    ).subscribe({
-      next: ({ reserved, completed }) => {
-        this.reservedRental.set(earliestStart(reserved.content ?? []));
-        this.lastRentalEnd.set(latestEnd(completed.content ?? []));
-        this.rentalLoading.set(false);
-      },
-      error: (err: HttpErrorResponse) => this.onRentalFailed(err),
-    });
-  }
-
-  /**
-   * O texto, a data e o aluguel do Sinistro. Falhar aqui não é erro da página: o bloco
-   * continua dizendo que o carro está fora da frota, só sem citar o registro.
-   */
-  private loadSinistro(vehicleId: string): void {
-    this.rentalRead(this.incidentsService.latestOpenForVehicle(vehicleId)).subscribe({
-      next: (incident) =>
-        this.sinistroRecord.set(
-          incident
-            ? {
-                note: incident.description,
-                occurredAt: incident.occurredAt,
-                rentalId: incident.rentalId,
-              }
-            : null,
-        ),
-      error: (err: HttpErrorResponse) => this.apiErrors.claim(err),
-    });
-  }
-
-  /** Sair da página cancela a leitura: resposta atrasada não cai em tela nenhuma. */
-  private rentalRead<T>(read: Observable<T>): Observable<T> {
-    return read.pipe(takeUntilDestroyed(this.destroyRef));
-  }
-
-  /** O hero diz que não leu; o aluguel em si não mudou, então nada de banner vermelho. */
-  private onRentalFailed(err: HttpErrorResponse): void {
-    this.apiErrors.claim(err);
-    this.rentalFailed.set(true);
-    this.rentalLoading.set(false);
-  }
-
   /** "Tentar novamente" das leituras que podem falhar sozinhas. */
-  protected retry(read: 'vehicle' | 'pendencias'): void {
+  protected retry(read: 'vehicle' | 'pendencias' | 'summary'): void {
     const id = this.vehicle()?.id ?? this.route.snapshot.paramMap.get('id');
     if (!id) return;
     if (read === 'vehicle') this.load(id);
+    else if (read === 'summary') this.loadSummary(id);
     else this.loadPendencias(id);
   }
 
@@ -354,15 +316,20 @@ export class VehicleDetail implements OnInit {
   private load(id: string): void {
     this.loading.set(true);
     this.error.set(null);
-    this.vehiclesService.getOne(id, { includePhoto: true }).subscribe({
+    this.loadFailed.set(null);
+    this.vehiclesService.getOne(id, { includePhoto: true }).pipe(this.visit.whileOpen()).subscribe({
       next: (v) => {
         this.vehicle.set(v);
         this.showPhotoOf(v);
         this.loading.set(false);
-        if (v.status === 'SINISTRO') this.loadSinistro(v.id);
+        if (v.status === 'SINISTRO') this.rental.loadSinistro(v.id);
       },
       error: (err: HttpErrorResponse) => {
-        this.error.set(this.apiErrors.messageFor(err, 'Veículo não encontrado.'));
+        if (err.status === 404) {
+          this.error.set(this.apiErrors.messageFor(err, 'Veículo não encontrado.'));
+        } else {
+          this.loadFailed.set(this.apiErrors.messageFor(err, 'Não foi possível abrir o veículo.'));
+        }
         this.loading.set(false);
       },
     });
@@ -373,7 +340,7 @@ export class VehicleDetail implements OnInit {
     const v = this.vehicle();
     if (!v) return;
     this.photoRefresh?.unsubscribe();
-    this.photoRefresh = this.vehiclesService.getOne(v.id, { includePhoto: true }).subscribe({
+    this.photoRefresh = this.vehiclesService.getOne(v.id, { includePhoto: true }).pipe(this.visit.whileOpen()).subscribe({
       next: (fresh) => this.showPhotoOf(fresh),
       error: (err: HttpErrorResponse) => {
         // Quem fala de falha de anexo é o herói, que enviou. O quadro não fica
@@ -413,10 +380,10 @@ export class VehicleDetail implements OnInit {
 
   protected confirmDelete(): void {
     const v = this.vehicle();
-    if (!v) return;
+    if (!v || this.deleting()) return;
     this.actionError.set(null);
     this.deleting.set(true);
-    this.vehiclesService.remove(v.id).subscribe({
+    this.vehiclesService.remove(v.id).pipe(this.visit.ifStillOpen()).subscribe({
       next: () => {
         this.notify.success(`Veículo «${this.formatPlate(v.plate)}» excluído.`);
         this.router.navigate(['/veiculos']);
@@ -456,7 +423,7 @@ export class VehicleDetail implements OnInit {
     if (!v || this.selling()) return;
     this.sellError.set(null);
     this.selling.set(true);
-    this.vehiclesService.sell(v.id, value).subscribe({
+    this.vehiclesService.sell(v.id, value).pipe(this.visit.ifStillOpen()).subscribe({
       next: (updated) => {
         this.selling.set(false);
         this.sellOpen.set(false);
@@ -495,7 +462,7 @@ export class VehicleDetail implements OnInit {
     if (!v || this.undoingSale()) return;
     this.actionError.set(null);
     this.undoingSale.set(true);
-    this.vehiclesService.undoSale(v.id, 'Venda desfeita pelo operador').subscribe({
+    this.vehiclesService.undoSale(v.id, 'Venda desfeita pelo operador').pipe(this.visit.ifStillOpen()).subscribe({
       next: (updated) => {
         this.undoingSale.set(false);
         this.undoOpen.set(false);
@@ -531,7 +498,7 @@ export class VehicleDetail implements OnInit {
     if (!v || this.transitioning() || this.sold() || v.status === 'RENTED') return;
     this.actionError.set(null);
     this.transitioning.set(true);
-    this.vehiclesService.updateStatus(v.id, target).subscribe({
+    this.vehiclesService.updateStatus(v.id, target).pipe(this.visit.ifStillOpen()).subscribe({
       next: (updated) => {
         this.transitioning.set(false);
         this.vehicle.set(updated);

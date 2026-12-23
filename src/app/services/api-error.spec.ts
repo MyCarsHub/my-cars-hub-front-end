@@ -6,6 +6,7 @@ import {
   clearServerErrors,
   flatErrorMessage,
   formLevelMessage,
+  isNoAccess,
   parseApiError,
   toControlPath,
 } from './api-error';
@@ -342,6 +343,22 @@ describe('formLevelMessage', () => {
   it('falls back to the caller fallback when the body has no message', () => {
     const parsed = parseApiError(httpError(400));
     expect(formLevelMessage(parsed, { applied: [], unmatched: {} }, 'Falhou.')).toBe('Falhou.');
+  });
+});
+
+describe('isNoAccess', () => {
+  it('só o 403 com o código da equipe é falta de acesso; o resto é falha', () => {
+    const code = 'STAFF_SCOPE_FORBIDDEN';
+    expect(isNoAccess(httpError(403, { code, message: 'x' }))).toBe(true);
+    expect(isNoAccess(httpError(403, JSON.stringify({ code, message: 'x' })))).toBe(true);
+    // Vínculo revogado, rota de suporte, proxy: 403 também, mas a tela precisa avisar.
+    expect(isNoAccess(httpError(403))).toBe(false);
+    expect(isNoAccess(httpError(403, { message: 'Acesso negado' }))).toBe(false);
+    expect(isNoAccess(httpError(403, { code: 'IMPERSONATION_READ_ONLY' }))).toBe(false);
+    expect(isNoAccess(httpError(403, '<html>Forbidden</html>'))).toBe(false);
+    expect(isNoAccess(httpError(500, { code }))).toBe(false);
+    for (const status of [0, 401, 404, 500]) expect(isNoAccess(httpError(status))).toBe(false);
+    expect(isNoAccess(new Error('403'))).toBe(false);
   });
 });
 

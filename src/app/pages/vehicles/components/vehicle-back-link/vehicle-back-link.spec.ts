@@ -7,14 +7,19 @@ import { ApiErrorService } from '../../../../services/api-error.service';
 import { VehiclesService } from '../../../../services/vehicles.service';
 import type { Vehicle } from '../../../../types/vehicle.types';
 import { VehicleBackLink } from './vehicle-back-link';
+import { provideUiNextOn } from '../../../../services/ui-next.testing';
 
 /** FEAT-0700, parte 4: a volta das sub-páginas leva o nome do carro, não "Voltar à gerência". */
-describe('VehicleBackLink', () => {
+describe.each([
+  { look: 'visual de hoje', on: false },
+  { look: 'visual novo', on: true },
+])('VehicleBackLink ($look)', ({ on }) => {
   function render(getOne: () => ReturnType<VehiclesService['getOne']>) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [VehicleBackLink],
       providers: [
+        ...(on ? [provideUiNextOn()] : []),
         provideRouter([]),
         { provide: VehiclesService, useValue: { getOne: vi.fn(getOne) } },
         { provide: ApiErrorService, useValue: { claim: vi.fn() } },

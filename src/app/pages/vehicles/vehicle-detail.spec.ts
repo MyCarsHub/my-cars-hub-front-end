@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { EMPTY, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { VehicleDetail } from './vehicle-detail';
 import { ApiErrorService } from '../../services/api-error.service';
@@ -13,6 +13,8 @@ import { VehiclesService } from '../../services/vehicles.service';
 import { VehicleIpvaService } from '../../services/vehicle-ipva.service';
 import { RentalService } from '../rentals/rental.service';
 import type { Vehicle, VehicleSale } from '../../types/vehicle.types';
+import { stubMedia } from '../../components/core/bottom-sheet/sheet.testing';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 
 /**
  * Venda de veículo na tela do detalhe (FEAT-0072).
@@ -27,7 +29,10 @@ import type { Vehicle, VehicleSale } from '../../types/vehicle.types';
  *  3. o 409 de desfazer venda vira mensagem com SAÍDA (a vaga do plano foi
  *     reocupada), não um "não foi possível" genérico.
  */
-describe('VehicleDetail — venda (FEAT-0072)', () => {
+describe.each([
+  { look: 'visual de hoje', on: false },
+  { look: 'visual novo', on: true },
+])('VehicleDetail — venda (FEAT-0072) ($look)', ({ on }) => {
   const VEHICLE_ID = 'veh-1';
 
   const baseVehicle: Vehicle = {
@@ -75,6 +80,10 @@ describe('VehicleDetail — venda (FEAT-0072)', () => {
   let successToast: ReturnType<typeof vi.fn>;
   let fixture: ComponentFixture<VehicleDetail>;
 
+  // Computador: a data da venda é digitada (no celular, no visual novo, ela abre o calendário).
+  beforeEach(() => stubMedia('64rem'));
+  afterEach(() => vi.unstubAllGlobals());
+
   function host(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
   }
@@ -86,7 +95,7 @@ describe('VehicleDetail — venda (FEAT-0072)', () => {
   /** As ações moram no menu de 3 pontos (19/12): abre o do cabeçalho antes de procurar. */
   function openMenu(): void {
     const trigger = host().querySelector<HTMLButtonElement>(
-      '[data-page-actions="desktop"] button[aria-haspopup="menu"]',
+      '[data-page-actions="desktop"] button[aria-haspopup="menu"], [data-page-actions="page"] button[aria-haspopup="menu"]',
     );
     if (trigger && trigger.getAttribute('aria-expanded') !== 'true') {
       trigger.click();
@@ -147,7 +156,7 @@ describe('VehicleDetail — venda (FEAT-0072)', () => {
 
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      providers: [
+      providers: [...(on ? [provideUiNextOn()] : []), 
         provideRouter([]),
         provideNoopAnimations(),
         // A seção de IPVA nunca vai à rede neste spec.
