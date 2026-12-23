@@ -13,6 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { Button } from '../../../../components/core/button/button';
 import { Icon } from '../../../../components/core/icon/icon';
+import { monthTitle } from '../../../../components/calendar-field/calendar-math';
 import { BrlPipe, formatBrl } from '../../../../pipes/brl.pipe';
 import { ApiErrorService } from '../../../../services/api-error.service';
 import { VehiclesService } from '../../../../services/vehicles.service';
@@ -52,7 +53,8 @@ import { fullDate } from '../../../../utils/fine-display';
         <div class="min-w-0 flex-1">
           <p class="text-base text-fg tabular-nums" data-fipe-price>{{ line() }}</p>
           @if (fipe()) {
-            <p class="text-sm text-pretty text-fg-muted" data-fipe-meta>{{ meta() }}</p>
+            <p class="text-sm text-pretty text-fg-muted" data-fipe-meta>{{ invite() }}</p>
+            <p class="text-sm text-fg-subtle" data-fipe-checked>{{ checked() }}</p>
           } @else if (!canRefresh() && !readOnly()) {
             <p class="text-sm text-pretty text-fg-muted" data-fipe-hint>
               Para a primeira consulta, escolha marca, modelo e ano na tabela FIPE.
@@ -167,6 +169,17 @@ export class VehicleFipeValue {
     const month = snapshot.referenceMonth ? `Referência ${snapshot.referenceMonth} · ` : '';
     return `${month}consultado em ${fullDate(snapshot.checkedAt)}`;
   });
+
+  /** Visual novo: "Dezembro de 2026. Toque para atualizar". O mês chega "2026-12" ou por extenso. */
+  protected readonly invite = computed(() => {
+    const given = this.fipe()?.referenceMonth ?? '';
+    const month = /^\d{4}-\d{2}$/.test(given) ? monthTitle(given).replace(' ', ' de ') : given;
+    const title = month.charAt(0).toUpperCase() + month.slice(1);
+    return [title, this.readOnly() ? '' : 'Toque para atualizar'].filter(Boolean).join('. ');
+  });
+  protected readonly checked = computed(
+    () => `Consultado em ${fullDate(this.fipe()?.checkedAt)}`,
+  );
 
   protected refresh(): void {
     if (!this.canRefresh() || this.refreshing()) return;

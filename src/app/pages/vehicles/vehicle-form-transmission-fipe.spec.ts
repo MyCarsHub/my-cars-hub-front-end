@@ -200,8 +200,11 @@ describe.each(LOOKS)('VehicleForm — câmbio e valor FIPE (FEAT-0697) ($look)',
     const block = el.querySelector('[data-fipe-value]') as HTMLElement;
     expect(block.querySelector('[data-fipe-price]')?.textContent?.trim()).toBe(`${next ? 'FIPE, ' : ''}R$\u00a098.765,43`);
     expect(block.querySelector('[data-fipe-meta]')?.textContent?.trim()).toBe(
-      'Referência dezembro de 2026 · consultado em 18/12/2026',
+      next
+        ? 'Dezembro de 2026. Toque para atualizar'
+        : 'Referência dezembro de 2026 · consultado em 18/12/2026',
     );
+    expect(block.textContent).toMatch(/consultado em 18\/12\/2026/i);
     expect(block.querySelectorAll('input, select, textarea')).toHaveLength(0);
     cmp.submit();
     expect(Object.keys(update.mock.calls[0][1])).not.toContain('fipe');
