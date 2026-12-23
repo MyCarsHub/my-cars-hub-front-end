@@ -17,7 +17,11 @@ export interface NavViewer {
  * recebem o que sai daqui. Uma regra nova de acesso (as permissões por pessoa de `/auth/me`) entra
  * em `NavViewer` e em `allows`; sem poder criar, o item perde o `create` e o botão laranja some.
  */
-export function visibleNavItems(items: readonly NavItem[], viewer: NavViewer): NavItem[] {
+export function visibleNavItems(
+  items: readonly NavItem[],
+  viewer: NavViewer,
+  { withTabs = false } = {},
+): NavItem[] {
   const allows = (item: NavItem): boolean => {
     if (item.requiresPlatformAdmin && !viewer.platformAdmin) return false;
     return !item.roles || (viewer.role !== null && item.roles.includes(viewer.role));
@@ -30,7 +34,9 @@ export function visibleNavItems(items: readonly NavItem[], viewer: NavViewer): N
     if (children.length === 1) return [promoted(children[0], item.dock)];
     return children.length > 0 ? [{ ...item, children }] : [];
   });
-  // `fallbackFor`: a linha só fica quando o item que ela substitui não está no menu.
+  // `fallbackFor`: a linha só fica quando o item que ela substitui não está no menu. A folha do Menu
+  // tem lugar para as duas (`withTabs`).
+  if (withTabs) return visible;
   const shown = new Set(visible.map((item) => item.route).filter(Boolean));
   return visible.filter((item) => !item.fallbackFor || !shown.has(item.fallbackFor));
 }
@@ -47,6 +53,8 @@ export interface NavMenu {
   readonly role: Signal<string | null>;
   /** Itens de primeiro nível que a pessoa vê, com os filhos já filtrados. */
   readonly items: Signal<NavItem[]>;
+  /** Os mesmos itens mais as páginas que na coluna são só uma aba (Roadmap). */
+  readonly pages: Signal<NavItem[]>;
 }
 
 /**
@@ -70,14 +78,14 @@ export function injectNavMenu(): NavMenu {
     return session.isPlatformAdmin();
   });
 
-  return {
-    role,
-    items: computed(() =>
+  const visible = (withTabs: boolean) =>
+    computed(() =>
       role() === 'DRIVER'
         ? visibleNavItems(buildDriverNavItems(driverRoutes), { role: 'DRIVER', platformAdmin: false })
-        : visibleNavItems(NAV_ITEMS, { role: role(), platformAdmin: platformAdmin() }),
-    ),
-  };
+        : visibleNavItems(NAV_ITEMS, { role: role(), platformAdmin: platformAdmin() }, { withTabs }),
+    );
+
+  return { role, items: visible(false), pages: visible(true) };
 }
 
 /** O que diz de quem é uma URL. */

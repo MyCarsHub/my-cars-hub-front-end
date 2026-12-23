@@ -27,8 +27,8 @@ export interface DockOffer {
 
 /**
  * O que a página mostra no topo do celular, no visual novo: `place`, o título com o sino e a conta;
- * `detail`, só o título (voltar, agir e os 3 pontos ficam na barra); `form`, o título e a conta, porque
- * a barra não está na tela. `null`: computador ou visual de hoje.
+ * `detail`, só o título (voltar, agir e os 3 pontos ficam na barra); `form`, o voltar, o título e a
+ * conta, porque a barra não está na tela. `null`: computador ou visual de hoje.
  */
 export type PhoneHead = 'place' | 'detail' | 'form' | null;
 
@@ -49,6 +49,8 @@ export class DockStore {
   readonly create = signal<string | null>(null);
   /** O topo da página aberta. Escreve só o `ShellDock`. */
   readonly head = signal<PhoneHead>(null);
+  /** No `form`, a página acima desta: o voltar de quem chegou direto por um link. */
+  readonly up = signal<string | null>(null);
   /** A ação da página aberta, se ela oferece uma. */
   readonly offer = latest(this.offers);
   /** O voltar e o menu de 3 pontos da página, que no detalhe moram na barra. */
