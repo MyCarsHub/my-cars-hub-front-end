@@ -1508,11 +1508,16 @@ export class RentalForm implements OnInit {
         const { formMessage } = this.apiErrors.handleForm(
           err,
           this.form,
-          'Não foi possível salvar as alterações.',
+          this.saveFailedText(err, 'Não foi possível salvar as alterações.'),
         );
         this.error.set(formMessage);
       },
     });
+  }
+
+  /** O que dizer quando o salvar falha sem motivo do servidor. O visual novo separa a resposta perdida. */
+  protected saveFailedText(_err: HttpErrorResponse, text: string): string {
+    return text;
   }
 
   /** Corpo do PUT a partir do formulário. */
@@ -1812,7 +1817,7 @@ export class RentalForm implements OnInit {
       error: (err: HttpErrorResponse) => {
         if (!here()) return;
         this.saving.set(false);
-        this.failCreate(err, 'Não foi possível criar o aluguel.');
+        this.failCreate(err, this.saveFailedText(err, 'Não foi possível criar o aluguel.'));
       },
     });
   }
