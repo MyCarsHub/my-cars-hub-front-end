@@ -6,7 +6,7 @@ import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { DriverDashboard } from './driver-dashboard';
-import { calendarModel, dayModel, periodModel } from './driver-dashboard.model';
+import { calendarModel, dayModel, goalsModel, heroModel, periodModel } from './driver-dashboard.model';
 import { previousWindow, simulateDashboard } from './driver-finance.simulator';
 import { DriverEarnings } from './driver-earnings';
 import { DriverExpenses } from './driver-expenses';
@@ -19,6 +19,7 @@ import {
   toCalendar,
   toDashboard,
 } from './driver-finance.source';
+import { homeCalendar, homeHero } from './home/driver-home.model';
 import { DriverGoalsPage } from './driver-goals';
 import { DriverRentalContext, LedgerItem } from './driver-finance.types';
 import { FakeFinanceSource, TODAY, expense, income } from './driver-finance.testing';
@@ -292,6 +293,21 @@ describe('driver finance — review fixes', () => {
       source.items = [income({ amount: 100000 }), expense({ category: 'RENTAL_FEE', amount: 70000, odometerKm: null })];
       mount(DriverDashboard);
       expect(text(q('[data-hero-net]'))).toBe('R$ 300,00');
+    });
+
+    it('a missing amount reads as a dash, never as R$ 0,00; a zero that was sent stays', () => {
+      const flat = (v: unknown) => JSON.stringify(v).replace(/\s/g, ' ');
+      const none = toDashboard({ totals: { entryCount: 3 }, goals: { configured: true, dailyGoalCents: 30000, weekDays: [{ date: TODAY }] } }, '2026-10-01', '2026-10-31');
+      for (const model of [heroModel(none.today, none.goals), homeHero(none.today, none.goals), periodModel(none), goalsModel(none.goals)]) {
+        expect(flat(model)).not.toMatch(/R\$ ?0|NaN/);
+      }
+      expect(heroModel(none.today, null).net).toBe('—');
+      const sent = toDashboard({ today: { incomeCents: 0, expenseCents: 0, profitCents: 0 } }, '', '');
+      expect(heroModel(sent.today, null).net).toMatch(/^R\$.0,00$/);
+
+      const cal = toCalendar({ month: '2026-10-01', days: [{ date: TODAY, items: [{ id: 'a', type: 'LEDGER_EXPENSE', label: 'FUEL', amountCents: null }] }] }, '2026-10');
+      expect(flat(dayModel(cal, TODAY, null))).not.toMatch(/R\$ ?0|NaN/);
+      expect(homeCalendar(cal, '2026-10-01').pending).toBe(true);
     });
 
     it('calendar: OVERDUE_FEE, FAILED and DISPUTED read in Portuguese; truncated is flagged', () => {

@@ -43,10 +43,8 @@ import { TenantResetRegistry } from './tenant-reset.registry';
  *   nacional), `TourService` e `NotificationService` (por usuário/efêmeros),
  *   `DashboardService` e `CompanyContactService` (sem estado), e os
  *   `admin-*.service` (contexto do administrador da plataforma).
- * - **Vazam e ainda não se registraram, por estarem fora de `fe:core`** —
- *   `pages/rentals/rental.service.ts` e os dois
- *   `pages/company-settings/integrations/*-integration.service.ts`. O gancho já
- *   existe para eles adotarem.
+ * - **Registrados depois** — `RentalService` e os dois
+ *   `pages/company-settings/integrations/*-integration.service.ts`.
  */
 @Injectable({ providedIn: 'root' })
 export class TenantCachesService {

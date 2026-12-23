@@ -116,11 +116,20 @@ export class FinancialCalendar implements OnInit {
     /** The caller's totals are loading or failed: the tiles show a dash, never a made-up R$ 0. */
     readonly totalsPending = input(false);
 
+    /** New look: under the title of a card the month's buttons go up beside it; in a sheet, `false`. */
+    readonly inCard = input(true);
+
     /** Accessible name of a day cell; `null` keeps "Dia 3, 1 recebimento, 1 pagamento". */
     readonly describeDay = input<((date: string, dayOfMonth: number) => string) | null>(null);
 
     /** Currently-selected day (ISO). */
     readonly selectedDate = input<string | null>(null);
+
+    /**
+     * The business day (`YYYY-MM-DD`), from whoever has a clock of its own. Without it, the device's
+     * day: a phone in another time zone would paint the wrong square and open the wrong month.
+     */
+    readonly today = input<string | null>(null);
 
     readonly daySelect = output<string>();
 
@@ -131,6 +140,7 @@ export class FinancialCalendar implements OnInit {
     private readonly monthCursor = signal<string>(this.buildTodayKey());
 
     ngOnInit(): void {
+        this.monthCursor.set(this.buildTodayKey());
         this.monthChange.emit(this.monthCursor());
     }
 
@@ -329,11 +339,12 @@ export class FinancialCalendar implements OnInit {
     }
 
     private buildTodayKey(): string {
-        const d = new Date();
-        return `${d.getFullYear()}-${this.pad(d.getMonth() + 1)}`;
+        return this.buildTodayIso().slice(0, 7);
     }
 
     private buildTodayIso(): string {
+        const given = this.today();
+        if (given) return given;
         const d = new Date();
         return `${d.getFullYear()}-${this.pad(d.getMonth() + 1)}-${this.pad(d.getDate())}`;
     }

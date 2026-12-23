@@ -50,6 +50,11 @@ export interface DashboardInput {
   today: string;
 }
 
+/** An amount going out. One that never came is only the dash, without a minus. */
+const spent = (cents: number): string => (Number.isFinite(cents) ? `- ${brl(cents)}` : brl(cents));
+/** A size to draw: what is not known has no bar. */
+const drawn = (value: number): number => (Number.isFinite(value) ? value : 0);
+
 /** Rent the driver typed himself as a cost (`RENTAL_FEE`) inside `from..to`. */
 export function rentFeesIn(items: readonly LedgerItem[], from: string, to: string): number {
   return items
@@ -255,11 +260,11 @@ export function periodModel(dash: DriverDashboardData) {
   const otherExpenses = b.expenseCents;
   const rent = b.rentAccruedCents;
   const net = b.leftCents;
-  const base = Math.max(b.incomeCents, otherExpenses + rent, 1);
-  const per100 = (v: number) => (b.incomeCents ? `R$ ${Math.round((v / b.incomeCents) * 100)}` : '—');
+  const base = Math.max(drawn(b.incomeCents), drawn(otherExpenses) + drawn(rent), 1);
+  const per100 = (v: number) => (b.incomeCents && Number.isFinite(v) ? `R$ ${Math.round((v / b.incomeCents) * 100)}` : '—');
   const rows = [
-    { key: 'net', label: 'Sobrou', per100: per100(Math.max(0, net)), value: brl(net), width: (Math.max(0, net) / base) * 100 },
-    { key: 'exp', label: 'Despesas', per100: per100(otherExpenses), value: brl(otherExpenses), width: (otherExpenses / base) * 100 },
+    { key: 'net', label: 'Sobrou', per100: per100(Math.max(0, net)), value: brl(net), width: (Math.max(0, drawn(net)) / base) * 100 },
+    { key: 'exp', label: 'Despesas', per100: per100(otherExpenses), value: brl(otherExpenses), width: (drawn(otherExpenses) / base) * 100 },
   ];
   if (rent > 0) {
     rows.push({ key: 'rent', label: 'Aluguel', per100: per100(rent), value: brl(rent), width: (rent / base) * 100 });
@@ -276,11 +281,11 @@ export function periodModel(dash: DriverDashboardData) {
   };
 
   const days = dash.weekdays.days;
-  const maxAvg = Math.max(1, ...days.map((d) => d.avgIncomeCents));
+  const maxAvg = Math.max(1, ...days.map((d) => drawn(d.avgIncomeCents)));
   const best = dash.weekdays.bestIsoDay;
   const weekdays = [1, 2, 3, 4, 5, 6, 7].map((iso) => {
     const d = days.find((x) => x.isoDay === iso);
-    const avg = d?.avgIncomeCents ?? 0;
+    const avg = drawn(d?.avgIncomeCents ?? 0);
     return {
       label: WEEKDAY_SHORT[isoToJs(iso)],
       value: avg ? brlShort(avg) : '—',
@@ -378,14 +383,14 @@ export function dayModel(cal: DriverCalendarData | null, date: string, rental: D
   const events: DayEvent[] = (day?.items ?? []).map((item) => {
     switch (item.type) {
       case 'LEDGER_INCOME':
-        return { kind: 'Ganho', label: expenseLabel(item.label), value: `+ ${brl(item.amountCents)}`, tone: 'in', ledgerId: item.id };
+        return { kind: 'Ganho', label: expenseLabel(item.label), value: Number.isFinite(item.amountCents) ? `+ ${brl(item.amountCents)}` : brl(item.amountCents), tone: 'in', ledgerId: item.id };
       case 'LEDGER_EXPENSE':
-        return { kind: 'Despesa', label: expenseLabel(item.label), value: `- ${brl(item.amountCents)}`, tone: 'out', ledgerId: item.id };
+        return { kind: 'Despesa', label: expenseLabel(item.label), value: spent(item.amountCents), tone: 'out', ledgerId: item.id };
       case 'CHARGE_PAID':
         return {
           kind: item.status === 'DISPUTED' ? 'Pagamento em contestação' : 'Pago',
           label: chargeLabel(item.label, rental),
-          value: `- ${brl(item.amountCents)}`,
+          value: spent(item.amountCents),
           tone: 'out',
           ledgerId: null,
         };
@@ -398,12 +403,12 @@ export function dayModel(cal: DriverCalendarData | null, date: string, rental: D
                 ? 'Cobrança não emitida'
                 : 'Cobrança a vencer',
           label: chargeLabel(item.label, rental),
-          value: `- ${brl(item.amountCents)}`,
+          value: spent(item.amountCents),
           tone: 'due',
           ledgerId: null,
         };
       default:
-        return { kind: 'Multa a vencer', label: item.label || 'Multa', value: `- ${brl(item.amountCents)}`, tone: 'due', ledgerId: null };
+        return { kind: 'Multa a vencer', label: item.label || 'Multa', value: spent(item.amountCents), tone: 'due', ledgerId: null };
     }
   });
   return {
