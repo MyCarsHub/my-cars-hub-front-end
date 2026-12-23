@@ -126,9 +126,10 @@ describe('rental-readiness', () => {
       text: '.',
       ariaLabel: 'Completar o CPF de João Pedro Alves',
     });
+    // The API masks the document, so only this link tells the form that it may be corrected.
     expect(completeLink(invalid, '/alugueis/novo')).toEqual({
       commands: ['/motoristas', 'drv-1', 'editar'],
-      queryParams: { voltar: '/alugueis/novo' },
+      queryParams: { abrir: 'documento', voltar: '/alugueis/novo' },
     });
     // The older form (reason MISSING + detail INVALID) reads the same.
     expect(cardWarningText([m({ field: 'CPF', detail: 'INVALID', usedBy: 'ALWAYS' })], 'DRIVER')).toBe(

@@ -410,6 +410,19 @@ describe('RentalWizard — Novo aluguel passo a passo', () => {
     expect(byId<HTMLButtonElement>('wizard-next')?.disabled).toBe(true);
   });
 
+  it('CPF do motorista inválido: o atalho abre o cadastro no documento', async () => {
+    await mount();
+    patch(CASE);
+    preflight.mockReturnValue(of({
+      ok: false,
+      issues: [{ field: 'driver.document', code: 'DRIVER_DOCUMENT_INVALID', message: 'O CPF do motorista é inválido.', acceptedValue: null, severity: 'BLOCKING' }],
+      warnings: [],
+      limits: null,
+    }));
+    await toConfira();
+    expect(byId('wizard-top-issues')!.querySelector('a')!.getAttribute('href')).toMatch(/^\/motoristas\/[^/]+\/editar\?abrir=documento$/);
+  });
+
   it('o "Novo aluguel" da página do carro chega com ?vehicleId= e o carro já vem escolhido', async () => {
     queryVehicleId = 'veh-1';
     await mount();

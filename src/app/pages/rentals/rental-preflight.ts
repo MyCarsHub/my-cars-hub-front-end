@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { AbstractControl, FormGroup } from '@angular/forms';
+import { Params } from '@angular/router';
 import { SERVER_ERROR_KEY } from '../../services/validation-messages';
 import {
   CreateRentalRequest,
@@ -9,6 +10,8 @@ import {
   RentalPreflightRange,
 } from '../../types/rental.types';
 import { formatPtBrMoney, formatPtBrNumber } from '../../utils/ptbr-number';
+import { OPEN_BLOCK_PARAM } from '../../types/fleet-finance.types';
+import { DOCUMENT_BLOCK } from '../drivers/driver-block-rules';
 
 /**
  * FIX-0754 — a ponte entre o preflight do backend (FIX-0752) e o formulário.
@@ -85,8 +88,8 @@ export function messageWithAccepted(item: RentalPreflightItem): string {
 }
 
 export type PreflightLink =
-  | { kind: 'driver'; label: string; commands: string[] }
-  | { kind: 'integrations'; label: string; commands: string[] };
+  | { kind: 'driver'; label: string; commands: string[]; queryParams?: Params }
+  | { kind: 'integrations'; label: string; commands: string[]; queryParams?: Params };
 
 export interface PreflightSummaryItem {
   item: RentalPreflightItem;
@@ -126,6 +129,18 @@ export function messagesByControl(issues: readonly RentalPreflightItem[]): Recor
   return out;
 }
 
+/**
+ * O atalho para o cadastro do motorista de uma recusa do servidor. O CPF/CNPJ inválido vai no link
+ * (`?abrir=documento`): a API devolve o documento mascarado e o cadastro não tem como saber sozinho.
+ */
+export function driverRefusalLink(code: string, driverId: string): { label: string; commands: string[]; queryParams: Params } {
+  return {
+    label: 'Abrir o cadastro do motorista',
+    commands: ['/motoristas', driverId, 'editar'],
+    queryParams: code === 'DRIVER_DOCUMENT_INVALID' ? { [OPEN_BLOCK_PARAM]: DOCUMENT_BLOCK } : {},
+  };
+}
+
 /** Atalho do resumo: cadastro do motorista (`driver.*`) ou Integrações. */
 export function linkFor(item: RentalPreflightItem, driverId: string | null): PreflightLink | null {
   if (INTEGRATION_CODES.has(item.code)) {
@@ -136,7 +151,7 @@ export function linkFor(item: RentalPreflightItem, driverId: string | null): Pre
     ((item.field?.startsWith('driver.') ?? false) || item.code.startsWith('DRIVER_')) &&
     item.code !== 'DRIVER_HAS_OPEN_RENTAL';
   if (isDriver && item.code !== 'DRIVER_NOT_FOUND' && driverId) {
-    return { kind: 'driver', label: 'Abrir o cadastro do motorista', commands: ['/motoristas', driverId, 'editar'] };
+    return { kind: 'driver', ...driverRefusalLink(item.code, driverId) };
   }
   return null;
 }
