@@ -6,6 +6,9 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { BehaviorSubject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
+import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
+import { NotificationService } from '../../services/notification.service';
+import { SessionService } from '../../services/session.service';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import type { Maintenance } from '../../types/maintenance.types';
 import { MaintenanceDetail } from './maintenance-detail';
@@ -117,8 +120,126 @@ describe.each(LOOKS)('Manutenção, o que vai ao servidor ($look)', ({ next }) =
     const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     f.destroy();
     http.expectOne((r) => r.method === 'POST').flush({ ...ITEM, id: 'novo' });
-    writes(http).forEach((upload) => upload.flush({}));
+    const uploads = writes(http);
+    expect(uploads.map((one) => wire(one).url)).toEqual(['/maintenances/novo/documents']);
+    uploads[0].flush({});
     expect(go).not.toHaveBeenCalled();
+  });
+
+  /** O cadastro pronto para salvar, com estes arquivos. */
+  function filled(kinds: readonly string[] = []): { http: HttpTestingController; f: ComponentFixture<MaintenanceForm>; page: FormPage } {
+    const http = setup();
+    const f = TestBed.createComponent(MaintenanceForm);
+    f.detectChanges();
+    const page = f.componentInstance as unknown as FormPage;
+    page.form.patchValue({ vehicleId: 'v1', serviceDate: '2026-12-10', description: 'Revisão' });
+    for (const kind of kinds) page.onDocFilePicked({ kind, file: new File(['x'], `${kind}.pdf`, { type: 'application/pdf' }) });
+    f.detectChanges();
+    return { http, f, page };
+  }
+
+  it('saiu no meio e a nota foi recusada: o aviso diz qual manutenção, que ela foi salva e a nota não', () => {
+    const { http, f } = filled(['NOTA_FISCAL']);
+    const told = vi.spyOn(TestBed.inject(NotificationService), 'error');
+    save(f);
+    f.destroy();
+    http.expectOne((r) => r.method === 'POST').flush({ ...ITEM, id: 'novo', description: 'Revisão' });
+    writes(http)[0].flush({ fieldErrors: { file: 'Arquivo recusado.' } }, { status: 400, statusText: 'x' });
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(told.mock.calls[0][0]).toMatch(/Revisão.*foi salva.*Arquivo recusado\./);
+  });
+
+  it('saiu no meio e o cadastro foi recusado: o aviso diz de qual manutenção é', () => {
+    const { http, f } = filled();
+    const told = vi.spyOn(TestBed.inject(NotificationService), 'error');
+    save(f);
+    f.destroy();
+    http.expectOne((r) => r.method === 'POST').flush({ message: 'Data inválida.' }, { status: 400, statusText: 'x' });
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(told.mock.calls[0][0]).toMatch(/Revisão.*Data inválida\./);
+  });
+
+  it('salvou e o detalhe ainda está abrindo: outro toque não manda nada', () => {
+    const { http, f } = filled();
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockReturnValue(new Promise(() => undefined));
+    save(f);
+    http.expectOne((r) => r.method === 'POST').flush({ ...ITEM, id: 'novo' });
+    f.detectChanges();
+    save(f);
+    expect(writes(http)).toHaveLength(0);
+  });
+
+  it('a sessão mudou: o arquivo que ainda esperava não sobe', () => {
+    const { http, f } = filled(['NOTA_FISCAL', 'OTHER']);
+    const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    save(f);
+    http.expectOne((r) => r.method === 'POST').flush({ ...ITEM, id: 'novo' });
+    const [first, ...more] = writes(http);
+    expect(more).toHaveLength(0);
+    TestBed.inject(SessionService).clear();
+    first.flush({});
+    expect(writes(http)).toHaveLength(0);
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it('a resposta se perdeu: a tela não diz que não salvou, e leva à lista para conferir', () => {
+    const { http, f } = filled();
+    save(f);
+    http.expectOne((r) => r.method === 'POST').error(new ProgressEvent('error'));
+    f.detectChanges();
+    const banner = dom(f).querySelector('app-alert-banner')!;
+    expect(banner.textContent).toContain('A manutenção pode ter sido salva.');
+    expect(banner.textContent).not.toContain('Não foi possível salvar');
+    expect(banner.querySelector('a[href="/manutencoes"]')).not.toBeNull();
+  });
+
+  it('a resposta da nota se perdeu: a tela diz que ela pode ter subido', () => {
+    const { http, f } = filled(['NOTA_FISCAL']);
+    save(f);
+    http.expectOne((r) => r.method === 'POST').flush({ ...ITEM, id: 'novo' });
+    writes(http)[0].flush(null, { status: 503, statusText: 'x' });
+    f.detectChanges();
+    expect(dom(f).querySelector('app-alert-banner')!.textContent).toMatch(/foi salva.*arquivo pode ter sido enviado/);
+  });
+
+  it('cada escrita do formulário é dona do erro dela', () => {
+    const { http, f } = filled(['NOTA_FISCAL']);
+    save(f);
+    const post = http.expectOne((r) => r.method === 'POST');
+    expect(post.request.context.get(OWNED_HTTP_ERRORS)).toBe(true);
+    post.flush({ ...ITEM, id: 'novo' });
+    const [upload] = writes(http);
+    expect(upload.request.context.get(OWNED_HTTP_ERRORS)).toBe(true);
+    upload.flush(null, { status: 400, statusText: 'x' });
+    f.detectChanges();
+    save(f);
+    expect(http.expectOne((r) => r.method === 'PUT').request.context.get(OWNED_HTTP_ERRORS)).toBe(true);
+  });
+
+  it('a edição pede só o carro dela, não a frota inteira', () => {
+    const http = setup('a');
+    const f = TestBed.createComponent(MaintenanceForm);
+    f.detectChanges();
+    answer(http, f);
+    http.expectNone((r) => r.method === 'GET' && r.url.endsWith('/vehicles'));
+    http.expectOne((r) => r.method === 'GET' && r.url.endsWith('/vehicles/v1')).flush({ id: 'v1', plate: 'TST0A10', brand: 'Chevrolet', model: 'Onix' });
+    f.detectChanges();
+    expect(text(f)).toContain('Onix');
+  });
+
+  it('o endereço muda de uma edição para outra: salva a que está no endereço', () => {
+    const http = setup('a');
+    const f = TestBed.createComponent(MaintenanceForm);
+    f.detectChanges();
+    answer(http, f);
+    const page = f.componentInstance as unknown as FormPage;
+    page.form.patchValue({ notes: 'Da primeira' });
+    params.next(convertToParamMap({ id: 'b' }));
+    f.detectChanges();
+    answer(http, f, 'b', { description: 'Pastilhas de freio', items: [], notes: null });
+    save(f);
+    const put = http.expectOne((r) => r.method === 'PUT');
+    expect(wire(put)).toMatchObject({ url: '/maintenances/b', body: { description: 'Pastilhas de freio', items: [], notes: null } });
   });
 
   it('editar, e o que foi digitado fica quando o servidor recusa', () => {
@@ -159,6 +280,36 @@ describe.each(LOOKS)('Manutenção, o que vai ao servidor ($look)', ({ next }) =
     http.expectOne((r) => r.method === 'POST' && r.url.endsWith('/a/cancel')).flush(ITEM);
     page.confirmDelete();
     expect(writes(http).map(wire)).toEqual([{ method: 'DELETE', url: '/maintenances/a', body: null }]);
+  });
+
+  it.each([
+    ['concluir', (page: DetailPage) => page.confirmConclude(49000), 'pode ter sido concluída'],
+    ['cancelar', (page: DetailPage) => page.confirmCancel(), 'pode ter sido cancelada'],
+    ['excluir', (page: DetailPage) => page.confirmDelete(), 'pode ter sido excluída'],
+  ] as const)('%s sem resposta: a tela diz que pode ter dado certo, uma vez só', (_, act, words) => {
+    const http = setup('a');
+    const f = TestBed.createComponent(MaintenanceDetail);
+    f.detectChanges();
+    answer(http, f);
+    act(f.componentInstance as unknown as DetailPage);
+    const [write] = writes(http);
+    expect(write.request.context.get(OWNED_HTTP_ERRORS)).toBe(true);
+    write.flush(null, { status: 502, statusText: 'x' });
+    f.detectChanges();
+    expect(text(f)).toContain(words);
+  });
+
+  it('saiu do detalhe e a exclusão foi recusada: o aviso diz de qual manutenção é', () => {
+    const http = setup('a');
+    const f = TestBed.createComponent(MaintenanceDetail);
+    f.detectChanges();
+    answer(http, f);
+    const told = vi.spyOn(TestBed.inject(NotificationService), 'error');
+    (f.componentInstance as unknown as DetailPage).confirmDelete();
+    f.destroy();
+    writes(http)[0].flush({ message: 'Já está em uma nota.' }, { status: 409, statusText: 'x' });
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(told.mock.calls[0][0]).toMatch(/Troca de óleo.*Já está em uma nota\./);
   });
 
   it('dois toques em Excluir fazem um pedido só', () => {

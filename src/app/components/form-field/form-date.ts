@@ -36,6 +36,7 @@ import { FieldControl, FormField } from './form-field';
         [required]="required()"
         [disabled]="state().disabled"
         [message]="state().error"
+        [max]="max()"
         [value]="state().value"
         (valueChange)="pick($event)"
         (left)="date().markAsTouched()"
@@ -49,7 +50,7 @@ import { FieldControl, FormField } from './form-field';
         [control]="control()"
         [messages]="messages()"
       >
-        <input appFieldControl type="date" [formControl]="date()" [class]="inputClass()" />
+        <input appFieldControl type="date" [attr.max]="max()" [formControl]="date()" [class]="inputClass()" />
       </app-form-field>
     }
   `,
@@ -60,6 +61,8 @@ export class FormDate {
   readonly controlId = input.required<string>();
   readonly control = input.required<AbstractControl | null>();
   readonly required = input(false);
+  /** O último dia que dá para escolher, `yyyy-MM-dd`. */
+  readonly max = input<string | null>(null);
   readonly messages = input<Readonly<Record<string, string>>>({});
   /** O respiro lateral do campo de hoje, que muda de tela para tela. */
   readonly narrow = input(false);

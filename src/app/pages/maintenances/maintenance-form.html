@@ -24,7 +24,14 @@
       }
 
       @if (error(); as formError) {
-        <app-alert-banner variant="error" [message]="formError" />
+        <app-alert-banner variant="error" [message]="formError">
+          @if (lost()) {
+            <a [routerLink]="isEdit() ? ['/manutencoes', editingId()] : '/manutencoes'" data-action="check"
+              class="mt-1 flex min-h-11 w-fit items-center font-semibold underline underline-offset-4 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-current">
+              {{ isEdit() ? 'Abrir a manutenção' : 'Abrir a lista de manutenções' }}
+            </a>
+          }
+        </app-alert-banner>
       }
 
       <!-- Cada campo é escrito UMA vez; os dois visuais só mudam o lugar dele. -->
@@ -372,9 +379,9 @@
 
       @if (next()) {
         <app-maintenance-form-board [parts]="{ vehicle, status, date, hodometer, type, description, items: pieces, paidBy, labour, discount, surcharge, surchargeNote, total, provider, invoice, documents, nextDate, nextHodometer, notes }"
-          [form]="form" [cost]="breakdown()" [cards]="cardsDone()" [creating]="showProgress()" [plate]="plate()"
+          [form]="form" [cost]="breakdown()" [cards]="cardsDone()" [creating]="showProgress()" [saved]="isEdit()" [plate]="plate()"
           [savedId]="showDocuments() ? null : editingId()" [saveLabel]="isEdit() ? 'Salvar alterações' : 'Cadastrar manutenção'"
-          [saving]="saving()" (save)="submit()" (cancelled)="cancel()" />
+          [saving]="saving()" [uploading]="upload.going()" (uploadingChange)="upload.going.set($event)" (save)="submit()" (cancelled)="cancel()" />
       } @else {
       <section class="rc-card" aria-labelledby="maint-card-vehicle" data-card="vehicle">
         <h2 class="rc-ch" id="maint-card-vehicle">Veículo e data</h2>

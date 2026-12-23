@@ -15,7 +15,7 @@ import { type OptionCard, OptionGroup } from '../../../components/option-group/o
 import { SearchSelect, type SearchSelectOption } from '../../../components/search-select/search-select';
 import { LockedVehicle } from '../../../components/vehicles/locked-vehicle/locked-vehicle';
 import type { IncidentType } from '../../../types/vehicle-incident.types';
-import type { VehicleListItem } from '../../../types/vehicle.types';
+import type { Vehicle, VehicleListItem } from '../../../types/vehicle.types';
 import { formatPlate, formatVehicleLabel } from '../../../utils/display-format';
 import { incidentMoment } from '../detail/incident-detail-board';
 import { IncidentMoneyField } from '../incident-money-field';
@@ -71,7 +71,7 @@ const BLOCKERS: readonly (readonly [path: string, label: string])[] = [
   host: { class: 'block' },
   template: `
     @let p = parts();
-    <app-form-board [steps]="creating() ? [ok(), true] : []" [missing]="missing()" [missingLabel]="creating() ? 'Falta para registrar' : 'Falta para salvar'"
+    <app-form-board [steps]="creating() ? [ok(), true] : []" [missing]="missing()" [missingLabel]="creating() && !saved() ? 'Falta para registrar' : 'Falta para salvar'"
       [notes]="later()" [ready]="{ label: type(), text: plate() }" [saveLabel]="creating() && !saved() ? 'Registrar sinistro' : 'Salvar alterações'"
       [barLabel]="creating() && !saved() ? 'Registrar' : 'Salvar'" [saving]="saving()" (save)="save.emit()" (cancelled)="cancelled.emit()">
       <app-page-card title="O que aconteceu" data-card="event">
@@ -85,7 +85,7 @@ const BLOCKERS: readonly (readonly [path: string, label: string])[] = [
               <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span></p>
             <app-filter-chip-group ariaLabelledby="incident-type-label" [options]="types" [value]="kind()" (selectionChange)="set('incidentType', $event)" />
           </div>
-          <div class="grid items-start gap-5 @lg:grid-cols-2">
+          <div class="grid grid-cols-1 items-start gap-5 @lg:grid-cols-2">
             @if (creating() && !saved()) {
               <app-search-select label="Veículo" [required]="true" placeholder="Selecione o veículo" searchPlaceholder="Buscar pela placa ou modelo"
                 [foundWords]="['veículo encontrado', 'veículos encontrados']" emptyText="Nenhum veículo encontrado." testId="incident-vehicle"
@@ -99,7 +99,7 @@ const BLOCKERS: readonly (readonly [path: string, label: string])[] = [
           </div>
           <div class="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start gap-x-3 gap-y-5 @lg:gap-x-5"
             [class]="creating() && !saved() ? '@lg:grid-cols-3' : '@lg:grid-cols-2'">
-            <app-incident-when-field [control]="control('occurredAt')" />
+            <app-incident-when-field [control]="control('occurredAt')" [max]="latest()" />
             @if (creating() && !saved()) {
               <div class="col-span-2 min-w-0 @lg:col-span-1"><ng-container [ngTemplateOutlet]="p.location" /></div>
             }
@@ -176,7 +176,9 @@ export class IncidentFormBoard {
   readonly parts = input.required<IncidentFormParts>();
   readonly form = input.required<FormGroup>();
   readonly files = input.required<IncidentAttachments>();
-  readonly vehicles = input<readonly VehicleListItem[]>([]);
+  readonly vehicles = input<readonly (Vehicle | VehicleListItem)[]>([]);
+  /** O último dia que um sinistro pode ter: hoje. */
+  readonly latest = input<string | null>(null);
   /** O nome do motorista escolhido, já escrito como nome. */
   readonly driver = input('');
   /** A tela abriu como registro; `saved` = ele já existe e só faltaram anexos. */

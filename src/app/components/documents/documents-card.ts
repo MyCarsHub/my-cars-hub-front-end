@@ -23,6 +23,7 @@ import { StatusChip } from '../core/status-chip/status-chip';
 import { AlertBanner } from '../alert-banner/alert-banner';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
+import { RecordWrites, isAnswerLost } from '../../services/record-write';
 import { DocumentPreviewService } from '../document-preview/document-preview.service';
 import {
   MAX_DOCUMENT_BYTES,
@@ -96,6 +97,7 @@ export class DocumentsCard implements OnInit, OnDestroy {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   private readonly preview = inject(DocumentPreviewService);
+  private readonly writes = new RecordWrites();
   protected readonly next = inject(UiNext).on;
 
   /** Slots esperados, NA ORDEM em que aparecem — fixa, para o usuário decorar. */
@@ -130,6 +132,8 @@ export class DocumentsCard implements OnInit, OnDestroy {
    * GET de documentos e sem ficar para trás quando o usuário mexe no slot.
    */
   readonly documentsChange = output<DocumentLike[]>();
+  /** Um arquivo começou ou terminou de subir: sair da tela agora o interromperia. */
+  readonly uploadingChange = output<boolean>();
 
   /** O substantivo em início de frase ("Documento enviado." / "Anexo enviado."). */
   protected readonly nounCapitalized = computed(() => {
@@ -197,6 +201,7 @@ export class DocumentsCard implements OnInit, OnDestroy {
           label: def.label,
           hint: def.hint,
           required: def.required,
+          missingNote: def.missingNote,
           icon: def.icon,
           files,
           uploading: sending === def.kind,
@@ -334,6 +339,7 @@ export class DocumentsCard implements OnInit, OnDestroy {
     // O estado "Enviando…" nasce AQUI, junto do request, e não no toque do
     // slot: o diálogo nativo pode ter sido dispensado sem escolher arquivo.
     this.uploadingKind.set(kind);
+    this.uploadingChange.emit(true);
     this.failedKind.set(null);
     // Sem compressão, salvo o slot que pede (`prepare`): comprimir uma CNH a
     // deixa ilegível. O preparo mora dentro da assinatura para o "Cancelar
@@ -376,7 +382,7 @@ export class DocumentsCard implements OnInit, OnDestroy {
   /**
    * `status === 0` devolve `null` de propósito: quem avisa "sem conexão" é o
    * `errorInterceptor`, e um banner aqui daria duas mensagens para a mesma
-   * falha. 413 usa o teto do cliente para não contradizer a guarda acima.
+   * falha (salvo `ops.ownsErrors`, em que só o card fala). 413 usa o teto do cliente para não contradizer a guarda acima.
    *
    * Os erros de negócio do backend chegam em `fieldErrors.file` — o teto de 20
    * anexos por pai entre eles — e `messageFor` já os prioriza sobre o
@@ -387,6 +393,9 @@ export class DocumentsCard implements OnInit, OnDestroy {
     def: DocumentSlotDef | undefined,
   ): string | null {
     this.apiErrors.claim(err);
+    if (this.ops().ownsErrors && isAnswerLost(err)) {
+      return this.writes.failure(err, { maybe: `O ${this.nounSingular()} pode ter sido enviado.`, refused: '' });
+    }
     if (err.status === 0) return null;
     if (err.status === 413) {
       return `O arquivo passou do limite de ${this.limitLabel(def)}. Reduza a qualidade e envie de novo.`;
@@ -408,6 +417,7 @@ export class DocumentsCard implements OnInit, OnDestroy {
   private finishUpload(): void {
     this.pendingKind.set(null);
     this.uploadingKind.set(null);
+    this.uploadingChange.emit(false);
     this.uploadSub = null;
   }
 
@@ -441,9 +451,13 @@ export class DocumentsCard implements OnInit, OnDestroy {
     if (!doc || this.deletingBusy()) return;
     this.error.set(null);
     this.deletingBusy.set(true);
-    this.ops()
-      .remove(doc)
-      .subscribe({
+    const words = {
+      maybe: `O ${this.nounSingular()} pode ter sido removido.`,
+      refused: `Não foi possível remover o ${this.nounSingular()}.`,
+    };
+    const owns = this.ops().ownsErrors === true;
+    const request = this.ops().remove(doc);
+    (owns ? request.pipe(this.writes.answer(doc.fileName, words)) : request).subscribe({
         next: () => {
           this.deletingBusy.set(false);
           this.deleting.set(null);
@@ -455,7 +469,7 @@ export class DocumentsCard implements OnInit, OnDestroy {
           this.deletingBusy.set(false);
           this.deleting.set(null);
           this.error.set(
-            this.apiErrors.messageFor(err, `Não foi possível remover o ${this.nounSingular()}.`),
+            owns ? this.writes.failure(err, words) : this.apiErrors.messageFor(err, words.refused),
           );
         },
       });
@@ -468,7 +482,7 @@ export class DocumentsCard implements OnInit, OnDestroy {
    */
   /** Falta de verdade: só um essencial vazio se parece com um erro. */
   protected isMissing(slot: DocumentSlot): boolean {
-    return slot.state === 'empty' && slot.required;
+    return slot.state === 'empty' && slot.required && !(this.next() && slot.missingNote);
   }
 
   /** Opcional vazio: nada está errado, é só um convite. */
@@ -479,7 +493,7 @@ export class DocumentsCard implements OnInit, OnDestroy {
   /** Visual novo, a linha da folha vazia. */
   protected emptyNote(slot: DocumentSlot): string {
     if (slot.files.length > 0) return 'Adicionar outro';
-    return slot.required ? 'Falta enviar' : 'Opcional';
+    return slot.required ? (slot.missingNote ?? 'Falta enviar') : 'Opcional';
   }
 
   protected openFileSheet(slot: DocumentSlot, doc: DocumentLike): void {

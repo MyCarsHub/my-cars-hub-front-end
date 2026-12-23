@@ -133,17 +133,17 @@ export class VehicleIncidentsService {
   }
 
   /** Nasce sempre OPEN / NOT_FILED — o corpo não carrega status. */
-  create(payload: CreateVehicleIncidentRequest): Observable<VehicleIncident> {
-    return this.http.post<VehicleIncident>(BASE, payload);
+  create(payload: CreateVehicleIncidentRequest, context?: HttpContext): Observable<VehicleIncident> {
+    return this.http.post<VehicleIncident>(BASE, payload, { context });
   }
 
   /** Só dados descritivos: sem status e sem troca de veículo. */
-  update(id: string, payload: UpdateVehicleIncidentRequest): Observable<VehicleIncident> {
-    return this.http.put<VehicleIncident>(`${BASE}/${id}`, payload);
+  update(id: string, payload: UpdateVehicleIncidentRequest, context?: HttpContext): Observable<VehicleIncident> {
+    return this.http.put<VehicleIncident>(`${BASE}/${id}`, payload, { context });
   }
 
-  remove(id: string): Observable<void> {
-    return this.http.delete(`${BASE}/${id}`, { responseType: 'text' }).pipe(
+  remove(id: string, context?: HttpContext): Observable<void> {
+    return this.http.delete(`${BASE}/${id}`, { responseType: 'text', context }).pipe(
       map(() => void 0),
       tap(() => this._items.update((list) => list.filter((i) => i.id !== id))),
     );
@@ -159,16 +159,18 @@ export class VehicleIncidentsService {
   changeResolutionStatus(
     id: string,
     payload: ChangeResolutionStatusRequest,
+    context?: HttpContext,
   ): Observable<VehicleIncident> {
-    return this.http.patch<VehicleIncident>(`${BASE}/${id}/resolution-status`, payload);
+    return this.http.patch<VehicleIncident>(`${BASE}/${id}/resolution-status`, payload, { context });
   }
 
   /** Transição do ciclo do PROCESSO (a seguradora). Mesmo contrato de 409. */
   changeInsuranceStatus(
     id: string,
     payload: ChangeInsuranceStatusRequest,
+    context?: HttpContext,
   ): Observable<VehicleIncident> {
-    return this.http.patch<VehicleIncident>(`${BASE}/${id}/insurance-status`, payload);
+    return this.http.patch<VehicleIncident>(`${BASE}/${id}/insurance-status`, payload, { context });
   }
 
   // ------------------------------------------------------------------ anexos
@@ -187,11 +189,12 @@ export class VehicleIncidentsService {
     incidentId: string,
     kind: IncidentDocumentKind,
     file: File,
+    context?: HttpContext,
   ): Observable<IncidentDocument> {
     const form = new FormData();
     form.append('file', file);
     form.append('kind', kind);
-    return this.http.post<IncidentDocument>(`${BASE}/${incidentId}/documents`, form);
+    return this.http.post<IncidentDocument>(`${BASE}/${incidentId}/documents`, form, { context });
   }
 
   /** URL assinada de TTL curto — o bucket é privado, o path nunca sai do backend. */
@@ -201,9 +204,9 @@ export class VehicleIncidentsService {
     );
   }
 
-  deleteDocument(incidentId: string, documentId: string): Observable<void> {
+  deleteDocument(incidentId: string, documentId: string, context?: HttpContext): Observable<void> {
     return this.http
-      .delete(`${BASE}/${incidentId}/documents/${documentId}`, { responseType: 'text' })
+      .delete(`${BASE}/${incidentId}/documents/${documentId}`, { responseType: 'text', context })
       .pipe(map(() => void 0));
   }
 }

@@ -49,6 +49,6 @@ export class MaintenanceItemsField {
     'lg:grid lg:grid-cols-[minmax(0,1fr)_7rem_10rem_9rem_3.5rem] lg:gap-3 lg:items-start lg:[&_label]:sr-only';
   /** Celular: a peça em cima, quantidade, valor e o X embaixo. Com largura, tudo numa linha. */
   protected readonly nextRow =
-    'grid grid-cols-[5rem_minmax(0,1fr)_2.75rem] items-start gap-x-2.5 gap-y-3 ' +
-    '@lg:grid-cols-[minmax(0,1fr)_5rem_8.5rem_6.5rem_2.75rem]';
+    'grid grid-cols-[5.75rem_minmax(0,1fr)_2.75rem] items-start gap-x-2.5 gap-y-3 ' +
+    '@lg:grid-cols-[minmax(0,1fr)_5.75rem_8.5rem_7.25rem_2.75rem]';
 }

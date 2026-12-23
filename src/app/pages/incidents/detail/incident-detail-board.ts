@@ -36,10 +36,10 @@ export function incidentMoment(iso: string): string {
       <div app-kpi-card data-kpi="estimated" label="Custo estimado" icon="wrench" placeholder="dash" numberFormat="brl-cents"
         detail="Orçamento inicial" [value]="i.estimatedCostCents" [stagger]="0"></div>
       <div app-kpi-card data-kpi="deductible" label="Franquia" icon="shield" placeholder="dash" numberFormat="brl-cents"
-        [detail]="i.deductibleCents === null ? 'Não informada' : i.insuranceId ? 'Da apólice do carro' : 'Informada por você'" [value]="i.deductibleCents" [stagger]="1"></div>
+        [detail]="i.deductibleCents === null ? 'Não informada' : 'Valor deste sinistro'" [value]="i.deductibleCents" [stagger]="1"></div>
       <div app-kpi-card data-kpi="indemnified" label="Indenizado" icon="money" placeholder="dash" numberFormat="brl-cents"
         [detail]="indemnity()" [value]="i.indemnifiedAmountCents" [stagger]="2"></div>
-      <div app-kpi-card data-kpi="net" variant="light" [label]="i.resolvedAt ? 'Prejuízo' : 'Prejuízo até agora'" icon="alert"
+      <div app-kpi-card data-kpi="net" variant="light" [plainIcon]="true" [label]="i.resolvedAt ? 'Prejuízo' : 'Prejuízo até agora'" icon="alert"
         placeholder="dash" numberFormat="brl-cents" [detail]="loss()" [value]="i.netCostCents" [stagger]="3"></div>
     </div>
 
@@ -49,7 +49,7 @@ export function incidentMoment(iso: string): string {
           <p class="px-card pb-3 text-base whitespace-pre-line text-pretty text-fg">{{ i.description }}</p>
           <dl appKvList dense>
             @for (fact of facts(); track fact.label) {
-              <div><dt class="shrink-0 whitespace-nowrap">{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
+              <div><dt class="shrink-0! whitespace-nowrap">{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
             }
           </dl>
         </app-list-group>
@@ -74,7 +74,7 @@ export function incidentMoment(iso: string): string {
           <app-list-group heading="Terceiro envolvido" headInside flushTop data-card="third">
             <dl appKvList dense>
               @for (fact of third(); track fact.label) {
-                <div><dt>{{ fact.label }}</dt><dd class="tabular-nums">{{ fact.value }}</dd></div>
+                <div><dt class="shrink-0! whitespace-nowrap">{{ fact.label }}</dt><dd class="tabular-nums">{{ fact.value }}</dd></div>
               }
             </dl>
             <p class="px-card py-2 text-sm text-pretty text-fg-muted">Use só para acionar o seguro e apurar o sinistro.</p>

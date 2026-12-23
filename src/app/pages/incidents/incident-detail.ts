@@ -10,7 +10,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { distinctUntilChanged, map, skip, startWith } from 'rxjs';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { BackLink } from '../../components/core/back-link/back-link';
@@ -31,6 +30,8 @@ import {
   VehicleSummaryChip,
 } from '../../components/vehicles/vehicle-summary-chip/vehicle-summary-chip';
 import { ownedErrors } from '../../services/http-errors.context';
+import { RecordWrites } from '../../services/record-write';
+import { routeIds } from '../../services/route-ids';
 import { UiNext } from '../../services/ui-next.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
@@ -44,6 +45,7 @@ import { RentalVisit } from '../rentals/rental-visit';
 import { IncidentDetailBoard } from './detail/incident-detail-board';
 import { IncidentDocumentsCard } from './incident-documents-card';
 import { IncidentStatusCard } from './incident-status-card';
+import { INCIDENT_WRITES, incidentName } from './incident-words';
 import {
   INCIDENT_FAULT_PARTY_META,
   INCIDENT_RESOLUTION_META,
@@ -142,6 +144,7 @@ export class IncidentDetail implements OnInit {
 
   /** O endereço pode ir de um sinistro para outro sem recriar a página: nada do primeiro age no segundo. */
   private readonly visit = new RentalVisit();
+  private readonly writes = new RecordWrites(this.visit);
 
   constructor() {
     this.visit.startsOver(
@@ -151,20 +154,10 @@ export class IncidentDetail implements OnInit {
   }
 
   ngOnInit(): void {
-    const first = this.route.snapshot.paramMap.get('id');
-    if (first) this.load(first);
-    this.route.paramMap
-      ?.pipe(
-        map((params) => params.get('id')),
-        startWith(first),
-        distinctUntilChanged(),
-        skip(1),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((id) => {
-        this.visit.leave();
-        if (id) this.load(id);
-      });
+    routeIds(this.route).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((id) => {
+      this.visit.leave();
+      if (id) this.load(id);
+    });
   }
 
   protected retry(): void {
@@ -235,7 +228,7 @@ export class IncidentDetail implements OnInit {
     if (!incident || this.deleting()) return;
     this.actionError.set(null);
     this.deleting.set(true);
-    this.incidentsService.remove(incident.id).pipe(this.visit.ifStillOpen()).subscribe({
+    this.incidentsService.remove(incident.id, ownedErrors()).pipe(this.writes.answer(incidentName(incident.occurredAt), INCIDENT_WRITES.remove)).subscribe({
       next: () => {
         this.notifications.success('Sinistro removido.');
         this.router.navigate(['/sinistros']);
@@ -243,7 +236,7 @@ export class IncidentDetail implements OnInit {
       error: (err: HttpErrorResponse) => {
         this.deleting.set(false);
         this.deleteOpen.set(false);
-        this.actionError.set(this.apiErrors.messageFor(err, 'Não foi possível excluir.'));
+        this.actionError.set(this.writes.failure(err, INCIDENT_WRITES.remove));
       },
     });
   }

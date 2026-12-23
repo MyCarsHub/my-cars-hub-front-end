@@ -13,10 +13,10 @@ import type { Maintenance } from '../../../types/maintenance.types';
 import type { Vehicle } from '../../../types/vehicle.types';
 import { formatPlate, formatVehicleLabel } from '../../../utils/display-format';
 import { fullDate } from '../../../utils/owners-view';
-import { MAINTENANCE_TYPE_META } from '../../../utils/status-maps';
 import { formatKm } from '../../inspections/inspection-view';
 import { formatQuantity } from '../maintenance-cost';
 import { MaintenanceDocumentsCard } from '../maintenance-documents-card';
+import { maintenanceTypeName } from '../maintenance-words';
 
 /**
  * O detalhe da manutenção no visual novo: a conta e os documentos; ao lado, o serviço, o próximo,
@@ -40,7 +40,7 @@ import { MaintenanceDocumentsCard } from '../maintenance-documents-card';
             @for (part of m.items; track part.id) {
               <div data-part>
                 <dt>{{ part.name }}@if (part.quantity !== 1) {, <span class="whitespace-nowrap">{{ quantity(part.quantity) }} × {{ part.unitPriceCents | brl }}</span>}</dt>
-                <dd class="whitespace-nowrap">{{ part.totalCents | brl }}</dd>
+                <dd class="shrink-0 whitespace-nowrap">{{ part.totalCents | brl }}</dd>
               </div>
             } @empty {
               <div><dt>Peças</dt><dd>Só mão de obra</dd></div>
@@ -49,7 +49,7 @@ import { MaintenanceDocumentsCard } from '../maintenance-documents-card';
             @if (m.surchargeCents) {
               <div>
                 <dt>Acréscimos@if (m.surchargeNote) {, {{ m.surchargeNote }}}</dt>
-                <dd class="whitespace-nowrap">{{ m.surchargeCents | brl }}</dd>
+                <dd class="shrink-0 whitespace-nowrap">{{ m.surchargeCents | brl }}</dd>
               </div>
             }
             @if (m.discountCents) {
@@ -65,7 +65,7 @@ import { MaintenanceDocumentsCard } from '../maintenance-documents-card';
         <app-list-group heading="Serviço" headInside flushTop data-card="service">
           <dl appKvList dense>
             @for (fact of facts(); track fact.label) {
-              <div><dt class="shrink-0 whitespace-nowrap">{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
+              <div><dt class="shrink-0! whitespace-nowrap">{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
             }
           </dl>
         </app-list-group>
@@ -109,7 +109,7 @@ export class MaintenanceDetailBoard {
   protected readonly facts = computed(() => {
     const m = this.item();
     return [
-      { label: 'Tipo', value: MAINTENANCE_TYPE_META[m.type].label },
+      { label: 'Tipo', value: maintenanceTypeName(m.type) },
       { label: 'Data', value: fullDate(m.serviceDate) },
       { label: 'Hodômetro', value: formatKm(m.hodometerReading) ?? 'Não informado' },
       { label: 'Oficina', value: m.provider || 'Não informada' },

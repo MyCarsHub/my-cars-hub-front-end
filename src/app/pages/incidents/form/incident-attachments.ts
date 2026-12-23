@@ -1,7 +1,8 @@
 import { computed, signal } from '@angular/core';
-import { type Observable, concatMap, from, last, map, of, tap } from 'rxjs';
+import { type Observable, of } from 'rxjs';
 
 import { formatDocumentSize } from '../../../components/documents/document-file-rules';
+import { sendInTurn } from '../../../components/documents/send-in-turn';
 import type { PendingSlotView } from '../../../components/documents/pending-documents-block';
 import type { IncidentDocumentKind } from '../../../types/vehicle-incident.types';
 
@@ -50,12 +51,8 @@ export class IncidentAttachments {
     this.waiting.update((all) => all.filter((one) => one.uid !== uid));
   }
 
-  send(upload: (kind: IncidentDocumentKind, file: File) => Observable<unknown>): Observable<void> {
+  send(upload: (kind: IncidentDocumentKind, file: File) => Observable<unknown>, here: () => boolean): Observable<unknown> {
     if (this.waiting().length === 0) return of(undefined);
-    return from(this.waiting()).pipe(
-      concatMap((one) => upload(one.kind, one.file).pipe(tap(() => this.remove(one.uid)))),
-      last(),
-      map(() => undefined),
-    );
+    return sendInTurn(this.waiting(), (one) => upload(one.kind, one.file), (one) => this.remove(one.uid), here);
   }
 }

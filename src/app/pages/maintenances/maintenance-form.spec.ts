@@ -88,6 +88,7 @@ function configure(existing: Maintenance | null) {
       {
         provide: VehiclesService,
         useValue: {
+          getOne: vi.fn(() => of({ id: 'veh-1', plate: 'ABC1D23', brand: 'Fiat', model: 'Argo' })),
           list: vi.fn().mockReturnValue(of({ content: [], page: 0, size: 20, total: 0 })),
         },
       },
@@ -256,6 +257,7 @@ describe('MaintenanceForm — erros de campo vindos do backend', () => {
         {
           provide: VehiclesService,
           useValue: {
+            getOne: vi.fn(() => of({ id: 'veh-1', plate: 'ABC1D23', brand: 'Fiat', model: 'Argo' })),
             list: vi.fn().mockReturnValue(of({ content: [], page: 0, size: 20, total: 0 })),
           },
         },
@@ -515,6 +517,7 @@ describe('MaintenanceForm — fieldError do backend dentro do FormArray', () => 
         {
           provide: VehiclesService,
           useValue: {
+            getOne: vi.fn(() => of({ id: 'veh-1', plate: 'ABC1D23', brand: 'Fiat', model: 'Argo' })),
             list: vi.fn().mockReturnValue(of({ content: [], page: 0, size: 20, total: 0 })),
           },
         },

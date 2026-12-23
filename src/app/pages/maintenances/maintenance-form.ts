@@ -10,9 +10,9 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { EMPTY, Observable, catchError, concatMap, from, map, of, switchMap, tap, toArray } from 'rxjs';
+import { EMPTY, Observable, catchError, finalize, of, switchMap, tap } from 'rxjs';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { BackLink } from '../../components/core/back-link/back-link';
@@ -30,6 +30,11 @@ import { LockedVehicle } from '../../components/vehicles/locked-vehicle/locked-v
 import { UiNext } from '../../services/ui-next.service';
 import { RentalVisit } from '../rentals/rental-visit';
 import { ownedErrors } from '../../services/http-errors.context';
+import { RecordWrites, isAnswerLost } from '../../services/record-write';
+import { routeIds } from '../../services/route-ids';
+import { injectSameSession } from '../../services/still-here';
+import { sendInTurn } from '../../components/documents/send-in-turn';
+import { UploadHold } from '../../components/documents/upload-hold';
 import { MAINTENANCE_STATUS_META } from '../../utils/status-maps';
 import { ApiErrorService } from '../../services/api-error.service';
 import { clearServerErrors } from '../../services/api-error';
@@ -55,8 +60,9 @@ import {
   PendingSlotView,
 } from '../../components/documents/pending-documents-block';
 import { formatBRL } from '../../types/dashboard.types';
-import { VehicleListItem } from '../../types/vehicle.types';
+import type { Vehicle, VehicleListItem } from '../../types/vehicle.types';
 import { MaintenanceFormBoard } from './form/maintenance-form-board';
+import { MAINTENANCE_WRITES, maintenanceName, maintenanceTypeName } from './maintenance-words';
 import {
   DESCRIPTION_MESSAGES,
   HODOMETER_MESSAGES,
@@ -109,7 +115,7 @@ const PROGRESS_PREFILLED: ReadonlySet<number> = new Set([2]);
     FormField, FieldControl, FormDate,
     PendingDocumentsBlock,
     PaidByField,
-    SearchSelect,
+    SearchSelect, RouterLink,
     BackLink, FieldBox, FilterChipGroup, FormLoading, MaintenanceFormBoard, LockedVehicle, MaintenanceItemsField, NgTemplateOutlet,
   ],
   templateUrl: './maintenance-form.html',
@@ -126,9 +132,13 @@ export class MaintenanceForm implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly visit = new RentalVisit();
+  private readonly writes = new RecordWrites(this.visit);
+  private readonly sameSession = injectSameSession();
   protected readonly next = inject(UiNext).on;
 
-  protected readonly typeOptions = MAINTENANCE_TYPE_OPTIONS.filter((o) => o.value !== '');
+  protected readonly typeOptions = MAINTENANCE_TYPE_OPTIONS.flatMap(({ value, label }) =>
+    value === '' ? [] : [{ value, label: this.next() ? maintenanceTypeName(value) : label }],
+  );
   protected readonly statusOptions = MAINTENANCE_STATUS_OPTIONS.filter((o) => o.value !== '');
 
   protected readonly statusChips = (['SCHEDULED', 'IN_PROGRESS', 'DONE', 'CANCELED'] as const).map((value) => ({
@@ -182,6 +192,7 @@ export class MaintenanceForm implements OnInit {
       kind: def.kind,
       label: MAINTENANCE_DOCUMENT_KIND_META[def.kind],
       hint: this.next() ? (def.kind === 'NOTA_FISCAL' ? 'Uma por manutenção.' : '') : def.hint,
+      optionalNote: this.next() && def.kind === 'NOTA_FISCAL' ? 'Falta anexar' : undefined,
       files: this.pendingDocs()
         .filter((d) => d.kind === def.kind)
         .map((d) => ({
@@ -196,11 +207,15 @@ export class MaintenanceForm implements OnInit {
   );
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
+  protected readonly upload = new UploadHold();
   protected readonly error = signal<string | null>(null);
+  /** O servidor não respondeu: a mensagem leva a pessoa a conferir antes de repetir. */
+  protected readonly lost = signal(false);
   /** A leitura do registro falhou: o formulário não aparece (FIX-0983). */
   protected readonly loadError = signal<string | null>(null);
 
-  protected readonly vehicles = signal<VehicleListItem[]>([]);
+  /** A frota no cadastro; na edição, só o carro da manutenção. */
+  protected readonly vehicles = signal<(Vehicle | VehicleListItem)[]>([]);
 
   protected readonly form = this.fb.nonNullable.group({
     vehicleId: ['', [Validators.required]],
@@ -372,21 +387,37 @@ export class MaintenanceForm implements OnInit {
       .subscribe((status) => this.onStatusChange(status));
     this.applyHodometerValidators(this.form.controls.status.value);
 
-    // A foto só entra na edição do visual novo, que mostra o carro travado.
-    const query = { size: 500, sort: 'plate_asc' as const };
-    const photo = this.next() && this.route.snapshot.paramMap.get('id') !== null;
-    this.vehiclesService.list(photo ? { ...query, includePhoto: true } : query).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.visit.startsOver(
+      this.vehicles, this.stored, this.pendingDocs, this.upload.going, this.loading, this.saving, this.error, this.lost, this.loadError,
+    );
+    routeIds(this.route).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((id) => this.open(id));
+  }
+
+  /** O endereço pode ir de uma edição para outra sem recriar a tela: nada da primeira fica na segunda. */
+  private open(id: string | null): void {
+    this.visit.leave();
+    this.editingId.set(id);
+    this.startedAsEdit.set(id !== null);
+    if (id) {
+      this.items.clear();
+      this.form.reset();
+      this.form.controls.vehicleId.disable();
+      this.load(id);
+      return;
+    }
+    this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).pipe(this.visit.whileOpen()).subscribe({
       next: (res) => this.vehicles.set(res.content ?? []),
       error: () => this.vehicles.set([]),
     });
+  }
 
-    const id = this.route.snapshot.paramMap.get('id');
-    if (id) {
-      this.editingId.set(id);
-      this.startedAsEdit.set(true);
-      this.load(id);
-      this.form.controls.vehicleId.disable();
-    }
+  private loadVehicle(id: string): void {
+    // A foto só entra no visual novo, que mostra o carro travado.
+    const read = this.next() ? this.vehiclesService.getOne(id, { includePhoto: true }) : this.vehiclesService.getOne(id);
+    read.pipe(this.visit.whileOpen()).subscribe({
+      next: (vehicle) => this.vehicles.set([vehicle]),
+      error: () => this.vehicles.set([]),
+    });
   }
 
   private newItemGroup(name = '', quantity = '1', unitPriceReais = '0,00'): ItemGroup {
@@ -451,7 +482,7 @@ export class MaintenanceForm implements OnInit {
   protected load(id = this.editingId() ?? ''): void {
     this.loading.set(true);
     this.loadError.set(null);
-    this.maintenancesService.getOne(id, this.next() ? ownedErrors() : undefined).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.maintenancesService.getOne(id, this.next() ? ownedErrors() : undefined).pipe(this.visit.whileOpen()).subscribe({
       next: (m) => {
         this.items.clear();
         for (const item of m.items ?? []) {
@@ -487,6 +518,7 @@ export class MaintenanceForm implements OnInit {
         this.stored.set(m);
         this.onStatusChange(m.status);
         this.loading.set(false);
+        this.loadVehicle(m.vehicleId);
       },
       error: (err: HttpErrorResponse) => {
         this.loadError.set(this.apiErrors.messageFor(err, 'Manutenção não encontrada.'));
@@ -505,7 +537,8 @@ export class MaintenanceForm implements OnInit {
   }
 
   protected submit(): void {
-    if (this.saving()) return;
+    if (this.saving() || this.upload.holds()) return;
+    this.lost.set(false);
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.error.set('Verifique os campos destacados e tente novamente.');
@@ -545,7 +578,7 @@ export class MaintenanceForm implements OnInit {
         notes: raw.notes?.trim() || null,
         paidBy: raw.paidBy,
       };
-      this.saveChildren(this.maintenancesService.update(this.editingId()!, payload));
+      this.saveChildren(this.maintenancesService.update(this.editingId()!, payload, ownedErrors()), payload.description);
     } else {
       const payload: CreateMaintenanceRequest = {
         vehicleId: raw.vehicleId,
@@ -567,7 +600,7 @@ export class MaintenanceForm implements OnInit {
         notes: raw.notes?.trim() || null,
         paidBy: raw.paidBy,
       };
-      this.saveChildren(this.maintenancesService.create(payload));
+      this.saveChildren(this.maintenancesService.create(payload, ownedErrors()), payload.description);
     }
   }
 
@@ -616,7 +649,10 @@ export class MaintenanceForm implements OnInit {
    * navega e NÃO cai no handler da manutenção, porque o POST/PUT já passou e o
    * usuário precisa saber que a manutenção existe.
    */
-  private saveChildren(save$: Observable<Maintenance>): void {
+  private saveChildren(save$: Observable<Maintenance>, description: string): void {
+    const name = maintenanceName(description);
+    const watch = this.writes.watch();
+    const same = this.sameSession();
     save$
       .pipe(
         tap((m) => {
@@ -628,15 +664,14 @@ export class MaintenanceForm implements OnInit {
           // salvaria, veria sucesso e a troca seria descartada em silêncio.
           this.form.controls.vehicleId.disable();
         }),
-        switchMap((m) => this.documentsStep(m)),
+        switchMap((m) => this.documentsStep(m, name, watch.left, same)),
+        finalize(() => watch.stop()),
         // Sair da tela no meio não derruba o pedido nem a nota que falta subir; só a resposta é ignorada.
-        this.visit.ifStillOpen(),
+        this.writes.answer(name, MAINTENANCE_WRITES.save),
       )
       .subscribe({
-        next: (m) => {
-          this.saving.set(false);
-          this.onSaved(m.id);
-        },
+        // `saving` fica: até o detalhe abrir, outro toque mandaria tudo de novo.
+        next: (m) => this.onSaved(m.id),
         error: (err: HttpErrorResponse) => this.handleError(err),
       });
   }
@@ -652,21 +687,29 @@ export class MaintenanceForm implements OnInit {
    * retry subir o primeiro e o segundo de novo, duplicando anexo — e anexo
    * duplicado aqui é nota fiscal repetida no custo da manutenção.
    */
-  private documentsStep(m: Maintenance): Observable<Maintenance> {
+  private documentsStep(m: Maintenance, name: string, left: () => boolean, same: () => boolean): Observable<Maintenance> {
     if (this.pendingDocs().length === 0) return of(m);
-    return from(this.pendingDocs()).pipe(
-      concatMap((doc) =>
-        this.maintenancesService.uploadDocument(m.id, doc.kind, doc.file).pipe(
-          tap(() => this.pendingDocs.update((list) => list.filter((d) => d.uid !== doc.uid))),
-        ),
-      ),
-      toArray(),
-      map(() => m),
+    return sendInTurn(
+      this.pendingDocs(),
+      (doc) => this.maintenancesService.uploadDocument(m.id, doc.kind, doc.file, ownedErrors()),
+      (doc) => this.pendingDocs.update((list) => list.filter((d) => d.uid !== doc.uid)),
+      same,
+    ).pipe(
+      switchMap(() => (same() ? of(m) : EMPTY)),
       catchError((err: HttpErrorResponse) => {
-        this.handleDocumentsError(err);
+        if (!left()) this.handleDocumentsError(err);
+        else if (same() && err.status !== 401) {
+          this.notifications.error(`${name} foi salva, mas um arquivo pode não ter subido. ${this.documentError(err, 'Confira nos documentos dela.')}`);
+        }
         return EMPTY;
       }),
     );
+  }
+
+  private documentError(err: HttpErrorResponse, check?: string): string {
+    this.apiErrors.claim(err);
+    if (err.status === 413) return 'O arquivo passou do limite de 10MB.';
+    return this.writes.failure(err, MAINTENANCE_WRITES.file, check);
   }
 
   /**
@@ -676,13 +719,8 @@ export class MaintenanceForm implements OnInit {
    */
   private handleDocumentsError(err: HttpErrorResponse): void {
     this.saving.set(false);
-    this.apiErrors.claim(err);
     const faltando = this.pendingDocs().length;
-    const detalhe =
-      err.status === 413
-        ? 'O arquivo passou do limite de 10MB.'
-        : (this.apiErrors.messageFor(err, 'Não foi possível enviar o documento.') ??
-          'Não foi possível enviar o documento.');
+    const detalhe = this.documentError(err, 'Confira antes de repetir.');
     const plural = faltando === 1 ? 'arquivo continua' : 'arquivos continuam';
     this.error.set(
       `A manutenção foi salva. ${detalhe} ${faltando} ${plural} na lista — ` +
@@ -737,11 +775,12 @@ export class MaintenanceForm implements OnInit {
    */
   private handleError(err: HttpErrorResponse): void {
     this.saving.set(false);
-    const { formMessage } = this.apiErrors.handleForm(
-      err,
-      this.form,
-      'Não foi possível salvar a manutenção.',
-    );
+    if (isAnswerLost(err)) {
+      this.lost.set(true);
+      this.error.set(this.writes.failure(err, MAINTENANCE_WRITES.save, 'Confira antes de salvar de novo.'));
+      return;
+    }
+    const { formMessage } = this.apiErrors.handleForm(err, this.form, MAINTENANCE_WRITES.save.refused);
     this.error.set(formMessage);
   }
 

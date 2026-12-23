@@ -1,11 +1,12 @@
 <!-- O campo é um só nos dois visuais. -->
 <ng-template #field>
   <label for="conclude-maint-hodometer" class="block text-sm font-medium text-fg-soft mb-1.5">
-    Hodômetro atual (km)
+    {{ next() ? 'Hodômetro atual' : 'Hodômetro atual (km)' }}
   </label>
   <!-- type="text" (não "number"): com number o browser devolve '' para
        entrada não numérica, o valor bruto some antes de chegar em parsed()
        e o erro inline abaixo nunca renderiza. -->
+  <app-field-box [suffix]="next() ? 'km' : ''">
   <input
     #hodometerInput
     id="conclude-maint-hodometer"
@@ -22,6 +23,7 @@
            tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500
            focus-visible:border-primary-500 transition-colors disabled:opacity-60"
   />
+  </app-field-box>
   @if (invalid()) {
     <p id="conclude-maint-error" role="alert" class="mt-1.5 text-sm text-rose-700 dark:text-rose-300">
       Informe um número inteiro de quilômetros (0 ou maior).

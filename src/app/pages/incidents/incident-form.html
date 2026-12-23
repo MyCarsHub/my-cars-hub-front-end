@@ -14,7 +14,14 @@
   } @else {
     <form [formGroup]="form" (ngSubmit)="submit()" novalidate [class]="next() ? 'block space-y-stack' : 'space-y-4 sm:space-y-6'">
       @if (error(); as formError) {
-        <app-alert-banner variant="error" [message]="formError" />
+        <app-alert-banner variant="error" [message]="formError">
+          @if (lost()) {
+            <a [routerLink]="isEdit() ? ['/sinistros', editingId()] : '/sinistros'" data-action="check"
+              class="mt-1 flex min-h-11 w-fit items-center font-semibold underline underline-offset-4 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-current">
+              {{ isEdit() ? 'Abrir o sinistro' : 'Abrir a lista de sinistros' }}
+            </a>
+          }
+        </app-alert-banner>
       }
 
       <!-- Cada campo dos dois visuais é escrito UMA vez; só muda o lugar dele. -->
@@ -144,7 +151,7 @@
 
       @if (next()) {
         <app-incident-form-board [parts]="{ driver, location, description, paidBy, thirdName, thirdDocument, thirdPhone, thirdPlate, notes }"
-          [form]="form" [files]="files" [vehicles]="vehicles()" [driver]="driverName()" [creating]="creating()" [saved]="isEdit()"
+          [form]="form" [files]="files" [vehicles]="vehicles()" [driver]="driverName()" [latest]="maxOccurredAt.slice(0, 10)" [creating]="creating()" [saved]="isEdit()"
           [saving]="saving()" (save)="submit()" (cancelled)="cancel()" (fileRefused)="error.set($event)" />
       } @else {
       <app-page-card title="O que aconteceu">

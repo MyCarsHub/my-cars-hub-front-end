@@ -321,7 +321,7 @@ describe('MaintenanceDocumentsCard', () => {
 
     attach('NOTA_FISCAL', file);
 
-    expect(uploadDocument).toHaveBeenCalledWith(MAINTENANCE_ID, 'NOTA_FISCAL', file);
+    expect(uploadDocument).toHaveBeenCalledWith(MAINTENANCE_ID, 'NOTA_FISCAL', file, expect.anything());
     expect(successToast).toHaveBeenCalledWith('Documento enviado.');
   });
 
@@ -330,7 +330,7 @@ describe('MaintenanceDocumentsCard', () => {
 
     attach('OTHER', doc('foto.jpg', 1024, 'image/jpeg'));
 
-    expect(uploadDocument).toHaveBeenCalledWith(MAINTENANCE_ID, 'OTHER', expect.any(File));
+    expect(uploadDocument).toHaveBeenCalledWith(MAINTENANCE_ID, 'OTHER', expect.any(File), expect.anything());
   });
 
   // ------------------------------------------------------------------ guardas
@@ -420,7 +420,7 @@ describe('MaintenanceDocumentsCard', () => {
     confirmDialogButton('Remover').click();
     fixture.detectChanges();
 
-    expect(deleteDocument).toHaveBeenCalledWith(MAINTENANCE_ID, 'doc-1');
+    expect(deleteDocument).toHaveBeenCalledWith(MAINTENANCE_ID, 'doc-1', expect.anything());
     expect(slotFileRows('NOTA_FISCAL')).toHaveLength(1);
     expect(slotText('NOTA_FISCAL')).toContain('nota-mao-de-obra.pdf');
   });

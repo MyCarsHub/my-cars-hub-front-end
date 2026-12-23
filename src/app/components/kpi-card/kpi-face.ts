@@ -47,6 +47,8 @@ export interface KpiFaceState {
   readonly foot: boolean;
   /** A ring took the place of the icon. */
   readonly ring: boolean;
+  /** New look: the circle behind the icon in black on a white card, for a number that is not good news. */
+  readonly plainIcon?: boolean;
   /** The value is plain words, not a number. */
   readonly words: boolean;
 }

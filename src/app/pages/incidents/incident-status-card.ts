@@ -13,10 +13,13 @@ import { FormsModule } from '@angular/forms';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { ownedErrors } from '../../services/http-errors.context';
+import { RecordWrites } from '../../services/record-write';
 import { UiNext } from '../../services/ui-next.service';
 import { RentalVisit } from '../rentals/rental-visit';
 import { IncidentStateCards } from './status/incident-state-cards';
 import { IncidentTransitionSheet } from './status/incident-transition-sheet';
+import { INCIDENT_WRITES, incidentName } from './incident-words';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { parseApiError } from '../../services/api-error';
@@ -108,6 +111,7 @@ export class IncidentStatusCard {
   protected readonly next = inject(UiNext).on;
   /** Saiu do sinistro com a resposta no caminho: ela não age no seguinte. */
   private readonly visit = new RentalVisit();
+  private readonly writes = new RecordWrites(this.visit);
 
   readonly incident = input.required<VehicleIncident>();
   /** Publica o sinistro atualizado (transição concluída OU recarga pós-conflito). */
@@ -235,7 +239,7 @@ export class IncidentStatusCard {
 
     this.sheetError.set(null);
     this.saving.set(true);
-    const id = this.current().id;
+    const { id, occurredAt } = this.current();
 
     const request$ =
       option.dimension === 'RESOLUTION'
@@ -243,15 +247,15 @@ export class IncidentStatusCard {
             status: option.target as IncidentResolutionStatus,
             actualCostCents: toCents(this.actualCostReais()),
             notes: this.notes().trim() || null,
-          })
+          }, ownedErrors())
         : this.incidentsService.changeInsuranceStatus(id, {
             status: option.target as IncidentInsuranceStatus,
             insuranceClaimNumber: this.claimNumber().trim() || null,
             indemnifiedAmountCents: toCents(this.indemnifiedReais()),
             deductibleCents: toCents(this.deductibleReais()),
-          });
+          }, ownedErrors());
 
-    request$.pipe(this.visit.ifStillOpen()).subscribe({
+    request$.pipe(this.writes.answer(incidentName(occurredAt), INCIDENT_WRITES.status)).subscribe({
       next: (updated) => {
         this.saving.set(false);
         this.pending.set(null);
@@ -283,9 +287,7 @@ export class IncidentStatusCard {
   private handleTransitionError(err: HttpErrorResponse): void {
     const parsed = parseApiError(err);
     if (parsed.status !== 409) {
-      this.sheetError.set(
-        this.apiErrors.messageFor(err, 'Não foi possível atualizar a situação do sinistro.'),
-      );
+      this.sheetError.set(this.writes.failure(err, INCIDENT_WRITES.status));
       return;
     }
 

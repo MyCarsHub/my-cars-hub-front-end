@@ -5,6 +5,7 @@ import {
   DocumentsCardOps,
   DocumentSlotDef,
 } from '../../components/documents/documents-card';
+import { ownedErrors } from '../../services/http-errors.context';
 import { VehicleIncidentsService } from '../../services/vehicle-incidents.service';
 import {
   INCIDENT_DOCUMENT_KIND_META,
@@ -86,10 +87,11 @@ export class IncidentDocumentsCard {
   ];
 
   protected readonly ops: DocumentsCardOps = {
+    ownsErrors: true,
     list: () => this.incidentsService.listDocuments(this.incidentId()),
     upload: (kind, file) =>
-      this.incidentsService.uploadDocument(this.incidentId(), kind as IncidentDocumentKind, file),
-    remove: (doc) => this.incidentsService.deleteDocument(this.incidentId(), doc.id),
+      this.incidentsService.uploadDocument(this.incidentId(), kind as IncidentDocumentKind, file, ownedErrors()),
+    remove: (doc) => this.incidentsService.deleteDocument(this.incidentId(), doc.id, ownedErrors()),
     signedUrl: (doc) => this.incidentsService.documentSignedUrl(this.incidentId(), doc.id),
   };
 }

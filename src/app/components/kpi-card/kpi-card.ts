@@ -201,6 +201,8 @@ export class KpiCard {
   readonly drawing = input<KpiDrawing>('auto');
   /** New look only: the card's icon from the app's own set. Wins over the `kpiIcon` slot. */
   readonly icon = input<IconName | null>(null);
+  /** New look, on the white card: the icon in black, not in the green of a good number. */
+  readonly plainIcon = input(false);
   /** Índice da entrada em escada (40ms por índice); liga `enter-up lift`. */
   readonly stagger = input<number | null>(null);
 
@@ -250,6 +252,7 @@ export class KpiCard {
 
   private readonly state = computed<KpiFaceState>(() => ({
     variant: this.variant(),
+    plainIcon: this.plainIcon(),
     size: this.size(),
     tone: this.tone(),
     anchored: this.anchored(),

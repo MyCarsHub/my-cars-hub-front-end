@@ -6,6 +6,9 @@ import { ActivatedRoute, convertToParamMap, Router, provideRouter } from '@angul
 import { BehaviorSubject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
+import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
+import { NotificationService } from '../../services/notification.service';
+import { SessionService } from '../../services/session.service';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import type { VehicleIncident } from '../../types/vehicle-incident.types';
 import { IncidentDetail } from './incident-detail';
@@ -24,6 +27,7 @@ const INCIDENT: VehicleIncident = {
 
 interface FormPage {
   form: { patchValue(v: Record<string, unknown>): void; getRawValue(): Record<string, unknown> };
+  files: { pick(kind: string, file: File): void };
 }
 interface DetailPage {
   askDelete(): void;
@@ -167,6 +171,173 @@ describe.each(LOOKS)('Sinistro, o que vai ao servidor ($look)', ({ next }) => {
     expect(post.cancelled).toBe(false);
     post.flush(INCIDENT);
     expect(go).not.toHaveBeenCalled();
+  });
+
+  /** O registro pronto para salvar, com estes arquivos. */
+  function filled(kinds: readonly string[] = []): { http: HttpTestingController; f: ComponentFixture<IncidentForm> } {
+    const http = setup();
+    const f = TestBed.createComponent(IncidentForm);
+    f.detectChanges();
+    const page = f.componentInstance as unknown as FormPage;
+    page.form.patchValue({ vehicleId: 'v1', occurredAt: '2026-12-07T12:00', description: 'Batida' });
+    for (const kind of kinds) page.files.pick(kind, new File(['x'], `${kind}.pdf`, { type: 'application/pdf' }));
+    f.detectChanges();
+    return { http, f };
+  }
+
+  it('saiu no meio: o anexo ainda sobe, e se for recusado o aviso diz de qual sinistro é', () => {
+    const { http, f } = filled(['POLICE_REPORT']);
+    const told = vi.spyOn(TestBed.inject(NotificationService), 'error');
+    save(f);
+    f.destroy();
+    http.expectOne((r) => r.method === 'POST').flush({ ...INCIDENT, id: 'novo' });
+    const uploads = writes(http);
+    expect(uploads.map((one) => wire(one).url)).toEqual(['/vehicle-incidents/novo/documents']);
+    uploads[0].flush({ fieldErrors: { file: 'Arquivo recusado.' } }, { status: 400, statusText: 'x' });
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(told.mock.calls[0][0]).toMatch(/Sinistro de 07\/12.*foi registrado.*Arquivo recusado\./);
+  });
+
+  it('saiu no meio e o registro foi recusado: o aviso diz de qual sinistro é', () => {
+    const { http, f } = filled();
+    const told = vi.spyOn(TestBed.inject(NotificationService), 'error');
+    save(f);
+    f.destroy();
+    http.expectOne((r) => r.method === 'POST').flush({ message: 'Dia inválido.' }, { status: 400, statusText: 'x' });
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(told.mock.calls[0][0]).toMatch(/Sinistro de 07\/12.*Dia inválido\./);
+  });
+
+  it('a sessão mudou: o anexo que ainda esperava não sobe', () => {
+    const { http, f } = filled(['POLICE_REPORT', 'OTHER']);
+    const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    save(f);
+    http.expectOne((r) => r.method === 'POST').flush({ ...INCIDENT, id: 'novo' });
+    const [first, ...more] = writes(http);
+    expect(more).toHaveLength(0);
+    TestBed.inject(SessionService).clear();
+    first.flush({});
+    expect(writes(http)).toHaveLength(0);
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it('a resposta se perdeu: a tela não diz que não registrou, e leva à lista para conferir', () => {
+    const { http, f } = filled();
+    save(f);
+    http.expectOne((r) => r.method === 'POST').error(new ProgressEvent('error'));
+    f.detectChanges();
+    const banner = dom(f).querySelector('app-alert-banner')!;
+    expect(banner.textContent).toContain('O sinistro pode ter sido salvo.');
+    expect(banner.querySelector('a[href="/sinistros"]')).not.toBeNull();
+  });
+
+  it('cada escrita do formulário é dona do erro dela', () => {
+    const { http, f } = filled(['OTHER']);
+    save(f);
+    const post = http.expectOne((r) => r.method === 'POST');
+    expect(post.request.context.get(OWNED_HTTP_ERRORS)).toBe(true);
+    post.flush({ ...INCIDENT, id: 'novo' });
+    const [upload] = writes(http);
+    expect(upload.request.context.get(OWNED_HTTP_ERRORS)).toBe(true);
+    upload.flush(null, { status: 400, statusText: 'x' });
+    f.detectChanges();
+    save(f);
+    expect(http.expectOne((r) => r.method === 'PUT').request.context.get(OWNED_HTTP_ERRORS)).toBe(true);
+  });
+
+  it('a edição pede só o carro dela, não a frota inteira', () => {
+    const http = setup('a');
+    const f = TestBed.createComponent(IncidentForm);
+    f.detectChanges();
+    answer(http, f);
+    http.expectNone((r) => r.method === 'GET' && r.url.endsWith('/vehicles'));
+    http.expectOne((r) => r.method === 'GET' && r.url.endsWith('/vehicles/v1')).flush({ id: 'v1', plate: 'TST0A10', brand: 'Chevrolet', model: 'Onix' });
+    f.detectChanges();
+    expect(text(f)).toContain('Onix');
+  });
+
+  it('o endereço muda de uma edição para outra: salva a que está no endereço', () => {
+    const http = setup('a');
+    const f = TestBed.createComponent(IncidentForm);
+    f.detectChanges();
+    answer(http, f);
+    (f.componentInstance as unknown as FormPage).form.patchValue({ notes: 'Do primeiro' });
+    params.next(convertToParamMap({ id: 'b' }));
+    f.detectChanges();
+    answer(http, f, 'b', { description: 'Outra batida', notes: null });
+    save(f);
+    expect(wire(http.expectOne((r) => r.method === 'PUT'))).toMatchObject({
+      url: '/vehicle-incidents/b', body: { description: 'Outra batida', notes: null },
+    });
+  });
+
+  it('o telefone e a placa que ninguém mexeu voltam como estavam gravados', () => {
+    const http = setup('a');
+    const f = TestBed.createComponent(IncidentForm);
+    f.detectChanges();
+    answer(http, f, 'a', { thirdPartyPhone: '11900000008', thirdPartyPlate: 'TST9Z99' });
+    const { form } = f.componentInstance as unknown as FormPage;
+    expect(form.getRawValue()).toMatchObject(
+      next ? { thirdPartyPhone: '(11) 90000-0008', thirdPartyPlate: 'TST-9Z99' } : { thirdPartyPhone: '11900000008', thirdPartyPlate: 'TST9Z99' },
+    );
+    save(f);
+    expect(wire(http.expectOne((r) => r.method === 'PUT')).body).toMatchObject({ thirdPartyPhone: '11900000008', thirdPartyPlate: 'TST9Z99' });
+  });
+
+  /** O card das situações com "Marcar resolvido" já confirmado. */
+  function closing(): { http: HttpTestingController; f: ComponentFixture<IncidentStatusCard> } {
+    const http = setup();
+    const f = TestBed.createComponent(IncidentStatusCard);
+    f.componentRef.setInput('incident', { ...INCIDENT, actualCostCents: 100 });
+    f.detectChanges();
+    const card = f.componentInstance as unknown as Card;
+    card.openTransition(card.resolutionOptions().find((o) => o.target === 'RESOLVED'));
+    f.detectChanges();
+    card.confirm();
+    return { http, f };
+  }
+
+  it('saiu do sinistro com a mudança no caminho: a resposta não age, e a recusa diz de qual é', () => {
+    const { http, f } = closing();
+    const notes = TestBed.inject(NotificationService);
+    const [won, told] = [vi.spyOn(notes, 'success'), vi.spyOn(notes, 'error')];
+    f.destroy();
+    const [change] = writes(http);
+    expect(change.cancelled).toBe(false);
+    change.flush({ ...INCIDENT, resolutionStatus: 'RESOLVED' });
+    expect(won).not.toHaveBeenCalled();
+    expect(told).not.toHaveBeenCalled();
+  });
+
+  it('saiu do sinistro e a mudança foi recusada: o aviso diz de qual sinistro é', () => {
+    const { http, f } = closing();
+    const told = vi.spyOn(TestBed.inject(NotificationService), 'error');
+    f.destroy();
+    writes(http)[0].flush({ message: 'Sem permissão.' }, { status: 403, statusText: 'x' });
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(told.mock.calls[0][0]).toMatch(/Sinistro de 07\/12/);
+  });
+
+  it('a mudança de situação sem resposta: a folha diz que pode ter dado certo, uma vez só', () => {
+    const { http, f } = closing();
+    const [change] = writes(http);
+    expect(change.request.context.get(OWNED_HTTP_ERRORS)).toBe(true);
+    change.flush(null, { status: 504, statusText: 'x' });
+    f.detectChanges();
+    expect(document.body.textContent).toContain('A situação pode ter mudado.');
+  });
+
+  it('excluir sem resposta: a tela diz que pode ter dado certo, uma vez só', () => {
+    const http = setup('a');
+    const f = TestBed.createComponent(IncidentDetail);
+    f.detectChanges();
+    answer(http, f);
+    (f.componentInstance as unknown as DetailPage).confirmDelete();
+    const [write] = writes(http);
+    expect(write.request.context.get(OWNED_HTTP_ERRORS)).toBe(true);
+    write.error(new ProgressEvent('error'));
+    f.detectChanges();
+    expect(text(f)).toContain('pode ter sido excluído');
   });
 
   it('dois toques em Excluir fazem um pedido só', () => {

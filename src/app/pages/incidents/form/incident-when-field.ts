@@ -20,7 +20,7 @@ const HOUR = { required: 'Informe a hora.' };
   host: { class: 'contents' },
   template: `
     <app-form-date label="Quando aconteceu" controlId="incident-day" data-control="occurredAt" [required]="true" hint="Não pode ser no futuro."
-      [control]="day" [messages]="dayMessages" />
+      [control]="day" [max]="max()" [messages]="dayMessages" />
     <app-form-field label="Às" controlId="incident-hour" [required]="true" [control]="hour" [messages]="hourMessages">
       <input appFieldControl type="time" [formControl]="hour" aria-label="Hora em que aconteceu"
         class="w-full rounded-xl border bg-surface-muted px-4 py-3 text-base text-fg-body tabular-nums transition-colors
@@ -30,6 +30,8 @@ const HOUR = { required: 'Informe a hora.' };
 })
 export class IncidentWhenField implements OnInit {
   readonly control = input.required<FormControl<string>>();
+  /** Hoje, `yyyy-MM-dd`: o calendário não oferece os dias depois dele. */
+  readonly max = input<string | null>(null);
 
   private readonly destroyRef = inject(DestroyRef);
   protected readonly dayMessages = DAY;

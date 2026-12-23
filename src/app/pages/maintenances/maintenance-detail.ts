@@ -11,7 +11,7 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable, distinctUntilChanged, map, skip, startWith } from 'rxjs';
+import type { Observable } from 'rxjs';
 import { BackLink } from '../../components/core/back-link/back-link';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../components/core/page-card/page-card';
@@ -38,6 +38,8 @@ import { NotificationService } from '../../services/notification.service';
 import { MaintenancesService } from '../../services/maintenances.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { ownedErrors } from '../../services/http-errors.context';
+import { RecordWrites, type WriteWords } from '../../services/record-write';
+import { routeIds } from '../../services/route-ids';
 import { UiNext } from '../../services/ui-next.service';
 import {
   MAINTENANCE_STATUS_OPTIONS,
@@ -50,6 +52,7 @@ import { licensingBadge } from '../../utils/status-maps';
 import { RentalVisit } from '../rentals/rental-visit';
 import { MaintenanceDetailBoard } from './detail/maintenance-detail-board';
 import { formatQuantity } from './maintenance-cost';
+import { MAINTENANCE_WRITES, maintenanceName } from './maintenance-words';
 
 /** Transições de status disponíveis (backend: `/conclude`, `/cancel`). */
 type MaintenanceTransition = 'conclude' | 'cancel';
@@ -154,14 +157,15 @@ export class MaintenanceDetail implements OnInit {
     const badge = licensingBadge(iso);
     // Only surface urgency states for the "próxima manutenção" chip — "Em dia"
     // is redundant next to the plain date.
-    if (badge.label === 'Vencido' || badge.label.startsWith('Vence em')) {
-      return badge;
-    }
-    return null;
+    if (badge.label !== 'Vencido' && !badge.label.startsWith('Vence em')) return null;
+    if (!this.next()) return badge;
+    const near = { 'Vence em 0 dias': 'Vence hoje', 'Vence em 1 dias': 'Vence amanhã' }[badge.label];
+    return near ? { ...badge, label: near } : badge;
   });
 
   /** O endereço pode ir de uma manutenção para outra sem recriar a página: nada da primeira age na segunda. */
   private readonly visit = new RentalVisit();
+  private readonly writes = new RecordWrites(this.visit);
 
   constructor() {
     this.visit.startsOver(
@@ -171,20 +175,10 @@ export class MaintenanceDetail implements OnInit {
   }
 
   ngOnInit(): void {
-    const first = this.route.snapshot.paramMap.get('id');
-    if (first) this.load(first);
-    this.route.paramMap
-      ?.pipe(
-        map((params) => params.get('id')),
-        startWith(first),
-        distinctUntilChanged(),
-        skip(1),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((id) => {
-        this.visit.leave();
-        if (id) this.load(id);
-      });
+    routeIds(this.route).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((id) => {
+      this.visit.leave();
+      if (id) this.load(id);
+    });
   }
 
   protected retry(): void {
@@ -232,7 +226,7 @@ export class MaintenanceDetail implements OnInit {
     if (!m || this.deleting()) return;
     this.actionError.set(null);
     this.deleting.set(true);
-    this.maintenancesService.remove(m.id).pipe(this.visit.ifStillOpen()).subscribe({
+    this.maintenancesService.remove(m.id, ownedErrors()).pipe(this.writes.answer(maintenanceName(m.description), MAINTENANCE_WRITES.remove)).subscribe({
       next: () => {
         this.notifications.success('Manutenção removida.');
         this.router.navigate(['/manutencoes']);
@@ -240,7 +234,7 @@ export class MaintenanceDetail implements OnInit {
       error: (err: HttpErrorResponse) => {
         this.deleting.set(false);
         this.deleteOpen.set(false);
-        this.actionError.set(this.apiErrors.messageFor(err, 'Não foi possível excluir.'));
+        this.actionError.set(this.writes.failure(err, MAINTENANCE_WRITES.remove));
       },
     });
   }
@@ -265,9 +259,10 @@ export class MaintenanceDetail implements OnInit {
     if (!m || this.actionBusy()) return;
     this.concludeError.set(null);
     this.runTransition(
-      this.maintenancesService.conclude(m.id, { hodometerReading }),
+      this.maintenancesService.conclude(m.id, { hodometerReading }, ownedErrors()),
+      m,
       'Manutenção concluída.',
-      'Não foi possível concluir a manutenção.',
+      MAINTENANCE_WRITES.conclude,
       // 400/422 = leitura recusada; corrigível no próprio campo do diálogo.
       (message) => this.concludeError.set(message),
     );
@@ -277,9 +272,10 @@ export class MaintenanceDetail implements OnInit {
     const m = this.item();
     if (!m || this.actionBusy()) return;
     this.runTransition(
-      this.maintenancesService.cancel(m.id),
+      this.maintenancesService.cancel(m.id, ownedErrors()),
+      m,
       'Manutenção cancelada.',
-      'Não foi possível cancelar a manutenção.',
+      MAINTENANCE_WRITES.cancel,
     );
   }
 
@@ -294,13 +290,14 @@ export class MaintenanceDetail implements OnInit {
    */
   private runTransition(
     request: Observable<Maintenance>,
+    { description }: Maintenance,
     successMessage: string,
-    fallbackError: string,
+    words: WriteWords,
     onFieldError?: (message: string) => void,
   ): void {
     this.actionError.set(null);
     this.actionBusy.set(true);
-    request.pipe(this.visit.ifStillOpen()).subscribe({
+    request.pipe(this.writes.answer(maintenanceName(description), words)).subscribe({
       next: (updated) => {
         this.actionBusy.set(false);
         this.pendingAction.set(null);
@@ -310,7 +307,7 @@ export class MaintenanceDetail implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         this.actionBusy.set(false);
-        const message = this.apiErrors.messageFor(err, fallbackError);
+        const message = this.writes.failure(err, words);
         if (onFieldError && isInputRejection(err)) {
           onFieldError(message);
           return;

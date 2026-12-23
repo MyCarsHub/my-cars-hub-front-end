@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import {
   DocumentsCard,
   DocumentsCardOps,
   DocumentSlotDef,
 } from '../../components/documents/documents-card';
+import { ownedErrors } from '../../services/http-errors.context';
 import { MaintenancesService } from '../../services/maintenances.service';
 import { UiNext } from '../../services/ui-next.service';
 import {
@@ -35,6 +36,7 @@ import {
       [slotDefs]="slotDefs"
       [ops]="ops"
       [showProgress]="!next()"
+      (uploadingChange)="uploadingChange.emit($event)"
       [description]="next() ? 'JPG, PNG ou PDF, até 10 MB cada.' : 'Toque em um tipo para anexar os documentos da manutenção. São aceitos PDF, JPG ou PNG até 10MB cada.'"
     />
   `,
@@ -46,6 +48,7 @@ export class MaintenanceDocumentsCard {
   readonly maintenanceId = input.required<string>();
   /** O título no visual novo: "Documentos" no detalhe, "Comprovantes" na edição. */
   readonly title = input('Documentos');
+  readonly uploadingChange = output<boolean>();
 
   /** Dois tipos, SEM PORTÃO — lista constante. */
   protected readonly slotDefs: DocumentSlotDef[] = [
@@ -56,6 +59,7 @@ export class MaintenanceDocumentsCard {
         ? 'Uma por manutenção.'
         : 'Uma por manutenção. Para mais notas, registre manutenções por evento.',
       required: true,
+      missingNote: 'Falta anexar',
     },
     {
       kind: 'OTHER',
@@ -66,14 +70,16 @@ export class MaintenanceDocumentsCard {
   ];
 
   protected readonly ops: DocumentsCardOps = {
+    ownsErrors: true,
     list: () => this.maintenancesService.listDocuments(this.maintenanceId()),
     upload: (kind, file) =>
       this.maintenancesService.uploadDocument(
         this.maintenanceId(),
         kind as MaintenanceDocumentKind,
         file,
+        ownedErrors(),
       ),
-    remove: (doc) => this.maintenancesService.deleteDocument(this.maintenanceId(), doc.id),
+    remove: (doc) => this.maintenancesService.deleteDocument(this.maintenanceId(), doc.id, ownedErrors()),
     signedUrl: (doc) => this.maintenancesService.documentSignedUrl(this.maintenanceId(), doc.id),
   };
 }

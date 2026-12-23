@@ -4,10 +4,11 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import type { FormGroup } from '@angular/forms';
 import { map, startWith, switchMap } from 'rxjs';
 
-import { FormBoard } from '../../../components/core/form-board/form-board';
+import { FormBoard, type FormNote } from '../../../components/core/form-board/form-board';
 import { StepMark } from '../../../components/core/form-board/step-mark';
 import { KvList } from '../../../components/core/kv-list/kv-list';
 import { PageCard } from '../../../components/core/page-card/page-card';
+import { UPLOAD_NOTE } from '../../../components/documents/upload-hold';
 import { BrlPipe, formatBrl } from '../../../pipes/brl.pipe';
 import type { MaintenanceStatus } from '../../../types/maintenance.types';
 import { fullDate } from '../../../utils/owners-view';
@@ -66,8 +67,8 @@ const BLOCKERS: readonly (readonly [path: string, label: string])[] = [
   template: `
     @let p = parts();
     @let sum = cost();
-    <app-form-board [steps]="creating() ? cards() : []" [missing]="missing()" [missingLabel]="creating() ? 'Falta para cadastrar' : 'Falta para salvar'"
-      [ready]="{ label: 'Custo total', text: total() }" [saveLabel]="saveLabel()" [barLabel]="creating() ? 'Cadastrar' : 'Salvar'"
+    <app-form-board [steps]="creating() ? cards() : []" [missing]="missing()" [missingLabel]="creating() && !saved() ? 'Falta para cadastrar' : 'Falta para salvar'"
+      [notes]="waiting()" [ready]="uploading() ? waiting()[0] : { label: 'Custo total', text: total() }" [saveLabel]="saveLabel()" [barLabel]="creating() && !saved() ? 'Cadastrar' : 'Salvar'"
       [saving]="saving()" (save)="save.emit()" (cancelled)="cancelled.emit()">
       <app-page-card title="Veículo e data" data-card="vehicle">
         <app-step-mark cardIcon [step]="1" [done]="cards()[0]" />
@@ -129,7 +130,7 @@ const BLOCKERS: readonly (readonly [path: string, label: string])[] = [
       </app-page-card>
 
       @if (savedId(); as id) {
-        <app-maintenance-documents-card title="Comprovantes" [maintenanceId]="id" />
+        <app-maintenance-documents-card title="Comprovantes" [maintenanceId]="id" [inert]="saving()" (uploadingChange)="uploadingChange.emit($event)" />
       } @else {
         <app-page-card title="Comprovantes" data-card="documents">
           <ng-container [ngTemplateOutlet]="p.documents" />
@@ -177,11 +178,16 @@ export class MaintenanceFormBoard {
   readonly cards = input.required<readonly boolean[]>();
   /** A rota é a do cadastro. Continua valendo depois de salvar com um arquivo por enviar. */
   readonly creating = input(true);
+  /** O cadastro já existe no servidor e só faltou um arquivo: o botão passa a dizer Salvar. */
+  readonly saved = input(false);
   /** Aberta como edição: os comprovantes são os que já estão no servidor. */
   readonly savedId = input<string | null>(null);
   readonly plate = input('');
   readonly saveLabel = input.required<string>();
   readonly saving = input(false);
+  /** Um comprovante subindo segura o salvar, porque sair da tela o interrompe. */
+  readonly uploading = input(false);
+  readonly uploadingChange = output<boolean>();
 
   readonly save = output<void>();
   readonly cancelled = output<void>();
@@ -204,6 +210,10 @@ export class MaintenanceFormBoard {
     this.version();
     return BLOCKERS.filter(([path]) => this.form().get(path)?.invalid).map(([, label]) => label);
   });
+
+  protected readonly waiting = computed<FormNote[]>(() =>
+    this.uploading() ? [UPLOAD_NOTE] : [],
+  );
 
   protected readonly total = computed(() => formatBrl(this.cost().totalCents));
   protected readonly day = computed(() => {
