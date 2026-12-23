@@ -18,6 +18,7 @@ import { OwnerAccessCard } from './owner-access-card';
   template: `<app-owner-access-card
     ownerId="o1"
     ownerName="Antônio"
+    [hasCpf]="true"
     [autoInvite]="auto()"
     (autoInviteDone)="done = done + 1"
   />`,

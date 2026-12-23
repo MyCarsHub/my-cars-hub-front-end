@@ -13,28 +13,34 @@
 
   <section class="mt-8 flex flex-1 flex-col sm:flex-none" aria-labelledby="invite-title">
     <div class="oc-rise flex flex-col gap-3" style="--i: 1">
-      <app-owner-journey-steps [current]="1" />
       <h1 id="invite-title" class="oc-balance text-[28px] font-bold leading-tight tracking-tight text-fg">
         Acompanhe seus carros na {{ companyName() }}
       </h1>
       <p class="text-[15px] leading-relaxed text-fg-muted">
-        Confirme seu CPF. Depois mandamos um código para o e-mail do convite e você entra.
+        Entre com a conta Google do e-mail que recebeu o convite, ou confirme seu CPF e o código que
+        mandamos para esse e-mail.
       </p>
     </div>
 
     <dl class="oc-rise mt-6 flex flex-col gap-3 rounded-2xl bg-surface p-4" style="--i: 2" data-owner-invite-summary>
       <div class="flex items-baseline justify-between gap-4">
-        <dt class="text-[13px] text-fg-subtle">Locadora</dt>
-        <dd class="min-w-0 truncate text-[15px] font-semibold text-fg">{{ companyName() }}</dd>
+        <dt class="text-sm text-fg-subtle">Locadora</dt>
+        <dd class="min-w-0 truncate text-base font-semibold text-fg">{{ companyName() }}</dd>
       </div>
       <div class="flex items-baseline justify-between gap-4">
-        <dt class="text-[13px] text-fg-subtle">Acesso</dt>
-        <dd class="text-[15px] text-fg">Proprietário · só consulta</dd>
+        <dt class="text-sm text-fg-subtle">Acesso</dt>
+        <dd class="text-base text-fg">Proprietário · só consulta</dd>
       </div>
+      @if (email()) {
+        <div class="flex items-baseline justify-between gap-4">
+          <dt class="text-sm text-fg-subtle">E-mail</dt>
+          <dd class="min-w-0 text-right text-base text-fg wrap-anywhere">{{ email() }}</dd>
+        </div>
+      }
       @if (inviterName()) {
         <div class="flex items-baseline justify-between gap-4">
-          <dt class="text-[13px] text-fg-subtle">Convidado por</dt>
-          <dd class="min-w-0 truncate text-[15px] text-fg">{{ inviterName() }}</dd>
+          <dt class="text-sm text-fg-subtle">Convidado por</dt>
+          <dd class="min-w-0 truncate text-base text-fg">{{ inviterName() }}</dd>
         </div>
       }
     </dl>
@@ -48,8 +54,32 @@
       </div>
     }
 
-    <form (submit)="onSubmit($event)" class="mt-6 flex flex-1 flex-col sm:flex-none" novalidate>
-      <div class="oc-rise" style="--i: 3">
+    <div class="oc-rise mt-6 flex flex-col gap-4" style="--i: 3">
+      <p class="text-center text-sm leading-relaxed text-fg-subtle" data-owner-invite-terms>
+        Ao entrar com Google ou continuar com o CPF, você concorda com os
+        <a routerLink="/termos-de-uso" target="_blank" rel="noopener" class="underline text-fg-body">Termos de uso</a>
+        e a
+        <a routerLink="/politica-de-privacidade" target="_blank" rel="noopener" class="underline text-fg-body">Política de privacidade</a>.
+      </p>
+      <button
+        type="button"
+        data-testid="owner-invite-google"
+        (click)="google.emit()"
+        [disabled]="redirecting() || submitting() || locked()"
+        [attr.aria-busy]="redirecting() ? 'true' : null"
+        class="press inline-flex min-h-[52px] w-full items-center justify-center gap-3 rounded-full bg-surface
+               px-5 text-base font-semibold text-fg focus:outline-none focus-visible:ring-2
+               focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        <img ngSrc="png/google-logo.png" width="20" height="20" alt="" />
+        {{ redirecting() ? 'Redirecionando…' : 'Entrar com Google' }}
+      </button>
+      <p class="text-center text-sm text-fg-subtle">ou</p>
+    </div>
+
+    <form (submit)="onSubmit($event)" class="mt-2 flex flex-1 flex-col sm:flex-none" novalidate>
+      <div class="oc-rise flex flex-col gap-4" style="--i: 4">
+        <app-owner-journey-steps [current]="1" />
         <app-form-field
           label="Seu CPF"
           controlId="invite-cpf"
@@ -74,7 +104,7 @@
         </app-form-field>
       </div>
 
-      <div class="oc-rise mt-auto flex flex-col gap-4 pt-6 sm:mt-2" style="--i: 4">
+      <div class="oc-rise mt-auto flex flex-col pt-6 sm:mt-2" style="--i: 5">
         <button
           type="submit"
           data-testid="owner-invite-submit"
@@ -91,12 +121,6 @@
             {{ submitting() ? 'Confirmando…' : 'Continuar' }}
           }
         </button>
-        <p class="text-center text-[13px] leading-relaxed text-fg-subtle">
-          Ao continuar, você concorda com os
-          <a routerLink="/termos-de-uso" target="_blank" rel="noopener" class="underline text-fg-body">Termos de uso</a>
-          e a
-          <a routerLink="/politica-de-privacidade" target="_blank" rel="noopener" class="underline text-fg-body">Política de privacidade</a>.
-        </p>
       </div>
     </form>
   </section>

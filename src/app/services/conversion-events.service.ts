@@ -10,10 +10,10 @@ import { IMPERSONATION_STATE_KEY } from './impersonation.context';
  * Google Ads importar.
  *
  * <h4>Mesmo gate do `page_view`, e mais estrito</h4>
- * O `page_view` sai por `public/gtag-init.js` sob o Consent Mode. Aqui o evento
- * NEM entra na fila sem `ConsentService.decision() === 'granted'`: sem aceite
- * nao ha evento, nem ping sem cookie. O `gtag` so existe no host de producao
- * (gate do `gtag-init.js`), entao localhost e preview tambem nao disparam.
+ * O `page_view` sai por `public/gtag-init.js`, so depois do aceite. Aqui o evento
+ * NEM entra na fila sem `ConsentService.decision() === 'granted'`. O `gtag` so existe
+ * no host de producao e com aceite (gates do `gtag-init.js`), entao localhost e preview
+ * tambem nao disparam.
  *
  * <h4>Quem nao conta</h4>
  * Sessao de impersonacao ("ver como empresa") e PLATFORM_ADMIN nunca disparam:

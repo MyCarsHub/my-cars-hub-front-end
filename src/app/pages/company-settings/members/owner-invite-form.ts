@@ -24,7 +24,7 @@ import { OwnersService } from '../../../services/owners.service';
 import { CreateInviteResponse, INVITE_TTL_LABEL } from '../../../types/invite.types';
 import { OwnerAccessStatus } from '../../../types/owner-access.types';
 import { Owner } from '../../../types/owner.types';
-import { OWNER_ACCESS_CHIP, OWNER_ACCESS_SCOPE } from '../../../utils/owner-access-view';
+import { OWNER_ACCESS_CHIP, ownerAccessScope } from '../../../utils/owner-access-view';
 import { documentLabel, fullDate } from '../../../utils/owners-view';
 import { MembersIcon } from './members-icon';
 
@@ -137,6 +137,9 @@ const SEND_FALLBACK = 'Não foi possível enviar o convite agora.';
               } @else {
                 <p id="owner-invite-email-hint" class="mt-1.5 text-[13px] text-fg-subtle [text-wrap:pretty]">
                   {{ hint() }}
+                  @if (!o.cpfMasked) {
+                    <span class="mt-1 block" data-owner-invite-google>Sem CPF no cadastro, ele entra com a conta Google deste e-mail.</span>
+                  }
                 </p>
               }
             </div>
@@ -155,7 +158,7 @@ const SEND_FALLBACK = 'Não foi possível enviar o convite agora.';
         }
 
         <p class="enter-up text-[13px] text-fg-subtle [text-wrap:pretty]" style="--stagger-i: 2" data-owner-invite-scope>
-          {{ scope }}
+          {{ scope() }}
         </p>
       </div>
     }
@@ -171,9 +174,9 @@ export class OwnerInviteForm implements OnInit {
   /** The creation answer, link included: the sheet moves to its "sent" step with it. */
   readonly created = output<CreateInviteResponse>();
 
-  protected readonly scope = OWNER_ACCESS_SCOPE;
   protected readonly document = documentLabel;
   protected readonly owner = signal<Owner | null>(null);
+  protected readonly scope = computed(() => ownerAccessScope(!!this.owner()?.cpfMasked));
   protected readonly status = signal<OwnerAccessStatus | null>(null);
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);

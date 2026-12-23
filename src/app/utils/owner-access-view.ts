@@ -13,10 +13,17 @@ export const OWNER_ACCESS_CHIP: Readonly<
   ACTIVE: { tone: 'green', label: 'Ativo' },
 };
 
-/** O que o proprietário vê quando entra: a frase curta do cartão e do convite em Membros. */
-export const OWNER_ACCESS_SCOPE =
-  'Ele entra com Google ou com CPF e um código no e-mail, e só consulta: os carros dele, as ' +
-  'multas desses carros, os repasses e o nome do motorista. Não altera nada.';
+/**
+ * Como o proprietário entra e o que ele vê: a frase curta do cartão e do convite em Membros. O
+ * código no e-mail só vale junto com o CPF do cadastro; sem CPF, a única entrada é o Google.
+ */
+export function ownerAccessScope(hasCpf: boolean): string {
+  const ways = hasCpf ? 'com Google ou com CPF e um código no e-mail' : 'com Google';
+  return (
+    `Ele entra ${ways}, e só consulta: os carros dele, as multas desses carros, os repasses e o ` +
+    'nome do motorista. Não altera nada.'
+  );
+}
 
 /**
  * Query param que veio do antigo atalho "Convidar proprietário" (`/proprietarios/:id?convidar=1`).

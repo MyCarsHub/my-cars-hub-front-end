@@ -65,6 +65,7 @@
           <app-owner-access-card
             [ownerId]="d.owner.id"
             [ownerName]="d.owner.fullName"
+            [hasCpf]="!!d.owner.cpfMasked"
             [autoInvite]="autoInvite"
             (autoInviteDone)="clearInviteParam()"
           >
@@ -164,6 +165,7 @@
           class="lg:order-3"
           [ownerId]="d.owner.id"
           [ownerName]="d.owner.fullName"
+          [hasCpf]="!!d.owner.cpfMasked"
           [autoInvite]="autoInvite"
           (autoInviteDone)="clearInviteParam()"
         />

@@ -127,5 +127,18 @@ describe('ConversionEventsService', () => {
 
       expect(localStorage.getItem('ga4Conversion:first_vehicle_created:c1')).toBeNull();
     });
+
+    it('aceitar depois não reenvia o que aconteceu antes', () => {
+      setup(null);
+      const tag = (window as Win).gtag;
+      // Antes do aceite a página nem tem `gtag`.
+      delete (window as Win).gtag;
+      service.signUp('company', 'c1');
+
+      (window as Win).gtag = tag;
+      TestBed.inject(ConsentService).accept();
+
+      expect(events()).toEqual([]);
+    });
   });
 });

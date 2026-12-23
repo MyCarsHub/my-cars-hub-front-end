@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { AddressFields, addressFormGroup } from '../../components/address-fields/address-fields';
@@ -96,7 +96,7 @@ export class OwnerForm implements OnInit {
     if (this.removingCnpj()) return CNPJ_REMOVAL_TEXT;
     return this.stored()?.cnpjMasked
       ? 'Gravado. Preencha só para trocar.'
-      : 'Se o carro estiver no nome de uma empresa dele.';
+      : 'Se o carro estiver no nome de uma empresa.';
   });
   protected readonly cnpjRemovalStatus = computed(() =>
     this.removingCnpj() ? CNPJ_REMOVAL_TEXT : '',
@@ -132,9 +132,15 @@ export class OwnerForm implements OnInit {
   protected readonly isPercent = computed(() => this.feeKindValue() === 'PERCENT');
   protected readonly fixedPeriodLabel = computed(() => `Por carro, ${periodWord(this.frequency())}`);
 
-  protected readonly nameMessages = { required: 'Informe o nome completo.' };
-  protected readonly cpfMessages = { required: 'Informe o CPF.', cpf: 'CPF inválido. Confira os 11 números.' };
-  protected readonly cnpjMessages = { cnpj: 'CNPJ inválido. Confira os 14 números.' };
+  protected readonly nameMessages = { required: 'Informe o nome completo ou a razão social.' };
+  protected readonly cpfMessages = {
+    documentRequired: 'Informe o CPF ou o CNPJ. Pelo menos um dos dois é obrigatório.',
+    cpf: 'CPF inválido. Confira os 11 números.',
+  };
+  protected readonly cnpjMessages = {
+    documentRequired: 'Para remover o CNPJ, informe o CPF. Pelo menos um dos dois é obrigatório.',
+    cnpj: 'CNPJ inválido. Confira os 14 números.',
+  };
   protected readonly phoneMessages = { required: 'Informe o telefone.', phone: 'Telefone com DDD, só números.' };
   protected readonly adminMessages = { maxlength: 'Use até 120 caracteres.' };
   protected readonly emailMessages = { email: 'E-mail inválido.' };
@@ -187,11 +193,18 @@ export class OwnerForm implements OnInit {
 
   protected onCpfInput(event: Event): void {
     applyMaskedDocumentInput(event, this.form.controls.cpf, maskCpf);
+    this.clearDocumentRequired(this.form.controls.cnpj);
   }
 
   protected onCnpjInput(event: Event): void {
     applyMaskedDocumentInput(event, this.form.controls.cnpj, maskCnpj);
     if (this.form.controls.cnpj.value) this.removingCnpj.set(false);
+    this.clearDocumentRequired(this.form.controls.cpf);
+  }
+
+  /** O "pelo menos um" fica em um campo só; mexer no outro o reabre, senão o formulário travaria. */
+  private clearDocumentRequired(control: FormControl<string>): void {
+    if (control.hasError('documentRequired')) control.updateValueAndValidity();
   }
 
   /** Marca (ou desfaz) a remoção do CNPJ gravado; nada muda no servidor até salvar. */
@@ -209,14 +222,18 @@ export class OwnerForm implements OnInit {
     this.form.controls.fee.setErrors(null);
   }
 
-  /** Validação que depende de outros campos ou do que já está gravado (CPF e Pix). */
+  /** Validação que depende de outros campos ou do que já está gravado (documentos e Pix). */
   private validate(): { cpf: string; cnpj: string; phone: string; feeValue: number | null } {
     const c = this.form.controls;
     const cpf = normalizeDocument(c.cpf.value);
     const cnpj = normalizeDocument(c.cnpj.value);
     const phone = normalizePhone(c.phone.value);
-    if (!cpf && !this.stored()?.cpfMasked) c.cpf.setErrors({ required: true });
-    else if (cpf && !isValidCpf(cpf)) c.cpf.setErrors({ cpf: true });
+    const removing = this.removingCnpj();
+    const keepsDocument = this.stored()?.cpfMasked || (this.stored()?.cnpjMasked && !removing);
+    if (!cpf && !cnpj && !keepsDocument) {
+      (removing ? c.cnpj : c.cpf).setErrors({ documentRequired: true });
+    }
+    if (cpf && !isValidCpf(cpf)) c.cpf.setErrors({ cpf: true });
     if (cnpj && !isValidCnpj(cnpj)) c.cnpj.setErrors({ cnpj: true });
     if (phone && (phone.length < 10 || phone.length > 11)) c.phone.setErrors({ phone: true });
     if (!c.pixKey.value.trim() && !(this.isEdit() && this.stored()?.pixKeyMasked)) {
