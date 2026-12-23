@@ -70,7 +70,7 @@
       </div>
     </app-bottom-sheet>
   } @else {
-    <div class="cf-pn" [class.two]="shown() === 2" role="dialog" [id]="id + '-pn'"
+    <div #panel class="cf-pn" [attr.popover]="floats ? 'manual' : null" [class.two]="shown() === 2" role="dialog" [id]="id + '-pn'"
       [attr.aria-label]="'Escolher a data: ' + label()" (keydown.escape)="close(true)">
       <ng-container [ngTemplateOutlet]="calendar" />
       <div class="cf-pf">

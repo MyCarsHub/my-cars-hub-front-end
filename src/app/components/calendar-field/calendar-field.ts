@@ -5,21 +5,25 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
+  afterRenderEffect,
   computed,
   inject,
   input,
   model,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 
 import { UiNext } from '../../services/ui-next.service';
 import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
+import { hasTopLayer, raise } from '../core/bottom-sheet/top-layer';
 import { Button } from '../core/button/button';
 import { Icon } from '../core/icon/icon';
 import { Calendar } from './calendar';
 import { brDay } from './calendar-math';
+import { placePanel } from './place-panel';
 
 let nextId = 0;
 
@@ -85,6 +89,9 @@ export class CalendarField {
   private readonly injector = inject(Injector);
 
   protected readonly next = inject(UiNext).on;
+  /** Visual novo no computador: o painel sobe para a camada do topo, e nenhum cartão o corta. */
+  protected readonly floats = this.next() && hasTopLayer();
+  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   protected readonly id = `cf-${++nextId}`;
   protected readonly open = signal(false);
   private readonly wide = signal(false);
@@ -97,7 +104,24 @@ export class CalendarField {
   protected readonly display = computed(() => brDay(this.value()));
 
   constructor() {
-    const mq = inject(DOCUMENT).defaultView?.matchMedia?.(WIDE_QUERY);
+    const view = inject(DOCUMENT).defaultView;
+    afterRenderEffect((onCleanup) => {
+      const panel = this.panel()?.nativeElement;
+      if (!panel || !this.floats || !view) return;
+      const place = (): void => {
+        const field = this.host.nativeElement.querySelector<HTMLElement>('.cf-anchor');
+        if (field) placePanel(panel, field, view);
+      };
+      raise(panel);
+      place();
+      view.addEventListener('scroll', place, { capture: true, passive: true });
+      view.addEventListener('resize', place);
+      onCleanup(() => {
+        view.removeEventListener('scroll', place, { capture: true });
+        view.removeEventListener('resize', place);
+      });
+    });
+    const mq = view?.matchMedia?.(WIDE_QUERY);
     if (mq) {
       this.wide.set(mq.matches);
       const onChange = (e: MediaQueryListEvent): void => this.wide.set(e.matches);
