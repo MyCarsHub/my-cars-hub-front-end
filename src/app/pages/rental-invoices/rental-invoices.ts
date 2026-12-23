@@ -474,21 +474,27 @@ export class RentalInvoices implements OnInit {
     } else if (note?.opening !== write.opening) {
       this.writes.tell(answer);
     }
-    // A mesma cobrança, aberta outra vez enquanto a marca ia: mostra como ela ficou.
-    if (same && result?.item && !undone && note.opening !== write.opening) {
+    // A mesma cobrança, aberta outra vez enquanto a marca ia: mostra como ela ficou. Se `merge` já
+    // a reabriu com um aviso, o aviso fica.
+    const reopened = this.note()?.opening !== note?.opening;
+    if (same && result?.item && !undone && !reopened && note.opening !== write.opening) {
       this.show(write.ref, 'note', result.item);
     }
   }
 
   private merge(ref: RentalInvoiceRef, result: RentalInvoiceMarkResult): void {
+    const { item } = result;
+    const note = this.note();
+    if (item && note && itemKey(note.ref) === itemKey(ref)) {
+      // A marca é a diferença esperada (com ela, `missing` vem vazio). O resto diferente quer dizer
+      // que os dados lidos, com CPF e endereço, podem ser de outro motorista.
+      const seen = note.item && { ...note.item, mark: item.mark, missing: item.missing };
+      const warning = seen && changedNotice(seen, item);
+      if (warning) this.show(ref, 'note', item, warning);
+      else this.note.set({ ...note, item });
+    }
     if (result.month !== this.month()) return;
     this.page.update((page) => page && mergeMark(page, ref, result));
-    const item = result.item;
-    if (item) {
-      this.note.update((note) =>
-        note && itemKey(note.ref) === itemKey(ref) ? { ...note, item } : note,
-      );
-    }
     this.load(true);
   }
 }

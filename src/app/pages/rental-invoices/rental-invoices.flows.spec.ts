@@ -472,6 +472,52 @@ describe('Notas do aluguel: o que acontece no caminho', () => {
       expect(id('invoice-field-driver')?.textContent).toContain('Paula');
     });
 
+    /** Salva a nota aberta e responde com `row`. */
+    function saveAs(verb: string, row: RentalInvoiceItem): void {
+      type('invoice-number', '15');
+      click(id('invoice-save'));
+      reply(
+        page.http.expectOne((r) => r.method === verb && r.url.endsWith('/issued')),
+        result(row),
+      );
+    }
+
+    it('a correção voltou com outro motorista: os dados do antigo saem, com o aviso', () => {
+      wide();
+      setup();
+      answer(month());
+      openNote(BEATRIZ);
+      expect(text()).toContain(CPF);
+      page.fixture.componentInstance['noteView']()?.['go']('mark');
+      page.fixture.detectChanges();
+      const moved = { ...BEATRIZ, mark: mark('15'), driver: MOVED.driver };
+      saveAs('PATCH', moved);
+      expect(text()).not.toContain(CPF);
+      expect(id('invoice-failure')?.textContent).toContain('O motorista desta cobrança mudou');
+      reply(issue('c3'), issueData(moved, { document: '111.111.111-11' }));
+      expect(id('invoice-field-driver')?.textContent).toContain('Paula');
+    });
+
+    it('a marca voltou com outro motorista: avisa em vez de festejar', () => {
+      wide();
+      setup();
+      answer(month());
+      open(CARLOS, 'mark');
+      saveAs('POST', { ...MOVED, status: 'ISSUED', mark: mark('15') });
+      expect(id('invoice-done')).toBeNull();
+      expect(id('invoice-failure')?.textContent).toContain('O motorista desta cobrança mudou');
+    });
+
+    it('só a marca mudou, e o dado que faltava deixa de contar: nenhum aviso', () => {
+      wide();
+      setup();
+      answer(month());
+      open(DEBORA, 'mark');
+      saveAs('POST', { ...DEBORA, status: 'ISSUED', missing: [], mark: mark('15') });
+      expect(id('invoice-done')).toBeTruthy();
+      expect(id('invoice-failure')).toBeNull();
+    });
+
     it('a leitura do antigo, ainda a caminho, é cancelada', () => {
       wide();
       setup();

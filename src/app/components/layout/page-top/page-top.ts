@@ -23,7 +23,8 @@ import { NotificationBell } from '../../notification-bell/notification-bell';
   selector: 'app-page-top',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Icon, NgTemplateOutlet, NotificationBell],
-  host: { class: 'flex items-start justify-between gap-3' },
+  // 8px até os botões, o mesmo que há entre eles: é o que deixa "Notas do aluguel" numa linha.
+  host: { class: 'flex items-start justify-between gap-2' },
   template: `
     <ng-template #account>
       <button

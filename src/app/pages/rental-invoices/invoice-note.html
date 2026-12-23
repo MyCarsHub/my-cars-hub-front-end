@@ -67,6 +67,7 @@
   @if (step() === 'note' && manages() && current(); as item) {
     <app-actions-menu
       [class]="beside() ? 'inline-flex rounded-full bg-surface-strong' : '-mt-1.5'"
+      strong
       label="Mais ações da nota"
       [heading]="title()"
       [subtitle]="subtitle()"
