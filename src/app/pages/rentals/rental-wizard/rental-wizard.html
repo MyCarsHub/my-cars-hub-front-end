@@ -107,7 +107,7 @@
               <button type="button" class="wz-link u-i-text-current u-i-px-0" (click)="retryCheck()" data-testid="retry-check">Tentar de novo</button>
             }
             @if (issue.link; as link) {
-              <a class="wz-link u-i-text-current u-i-px-0 inline-flex items-center" [routerLink]="link.commands">{{ link.label }}</a>
+              <a class="wz-link u-i-text-current u-i-px-0 inline-flex items-center" [routerLink]="link.commands" [queryParams]="link.queryParams">{{ link.label }}</a>
             }
           </div>
         </div>

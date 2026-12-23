@@ -2,7 +2,7 @@ import { Params } from '@angular/router';
 
 import { RentalPreflightItem } from '../../../types/rental.types';
 import { companySafe } from '../charges-flex/flex-errors';
-import { messageWithAccepted } from '../rental-preflight';
+import { driverRefusalLink, messageWithAccepted } from '../rental-preflight';
 import { OPEN_RENTAL_FIELD_BY_CODE } from '../open-rental';
 
 /**
@@ -153,7 +153,7 @@ export function readServerIssues(
     const link = INTEGRATION_CODES.has(item.code)
       ? { label: 'Abrir Configurações > Integrações', commands: ['/configuracoes/integracoes'] }
       : isDriver && item.code !== 'DRIVER_NOT_FOUND' && driverId
-        ? { label: 'Abrir o cadastro do motorista', commands: ['/motoristas', driverId, 'editar'] }
+        ? driverRefusalLink(item.code, driverId)
         : null;
     const card = control ? (CARD_OF_CONTROL[control] ?? null) : INTEGRATION_CODES.has(item.code) ? 6 : isDriver ? 0 : null;
     reasons.push({ key: `${item.code}-${item.field ?? ''}-${reasons.length}`, text, card, link });

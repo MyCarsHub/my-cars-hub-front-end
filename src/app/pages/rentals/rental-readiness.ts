@@ -5,6 +5,7 @@ import { OPEN_BLOCK_PARAM } from '../../types/fleet-finance.types';
 import { DriverStatus } from '../../types/driver.types';
 import { RentalMissing, RentalMissingSubject, RentalPreflightItem } from '../../types/rental.types';
 import { VehicleStatus } from '../../types/vehicle.types';
+import { DOCUMENT_BLOCK } from '../drivers/driver-block-rules';
 
 /**
  * "Trava no aluguel" (dono, 08/12; canvas "Novo aluguel: faltam dados", pranchas AlugFalta*).
@@ -162,6 +163,8 @@ export interface CompleteLink {
 }
 
 const DRIVER_BLOCK: Readonly<Record<string, string>> = {
+  CPF: DOCUMENT_BLOCK,
+  CNPJ: DOCUMENT_BLOCK,
   CNH_NUMBER: 'cnh',
   CNH_CATEGORY: 'cnh',
   CNH_EXPIRY: 'cnh',
