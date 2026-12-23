@@ -111,7 +111,14 @@ function rowValue(p: VehiclePendencia): string | null {
             <app-list-chevron />
           </a>
         }
-        @if (error()) {
+        @if (denied()) {
+          <div appListRow data-attention-denied>
+            <app-icon class="w-8 flex-none justify-center text-fg" name="lock" />
+            <span class="t"
+              ><b>Pendências</b><small>{{ noAccess }}</small></span
+            >
+          </div>
+        } @else if (error()) {
           <ng-container [ngTemplateOutlet]="failed" />
         } @else if (!loaded()) {
           <ng-container [ngTemplateOutlet]="reading" />
@@ -159,7 +166,13 @@ function rowValue(p: VehiclePendencia): string | null {
             >Ver tudo · {{ total() }}</a
           >
         }
-        @if (error()) {
+        @if (denied()) {
+          <div appListRow data-attention-denied>
+            <span class="t"
+              ><b>Pendências</b><small>{{ noAccess }}</small></span
+            >
+          </div>
+        } @else if (error()) {
           <ng-container [ngTemplateOutlet]="failed" />
         } @else if (!loaded()) {
           <ng-container [ngTemplateOutlet]="reading" />
@@ -216,9 +229,12 @@ export class VehicleAttention {
   readonly items = input<readonly VehiclePendencia[]>([]);
   readonly loaded = input(false);
   readonly error = input(false);
+  /** Quem está aqui não tem acesso às pendências: nem falha, nem "Nada a resolver". */
+  readonly denied = input(false);
   readonly retry = output<void>();
 
   protected readonly next = inject(UiNext).on;
+  protected readonly noAccess = 'Seu acesso não mostra as pendências';
   protected readonly missing = computed(() => missingData(this.vehicle()));
 
   private readonly urgent = computed(() =>

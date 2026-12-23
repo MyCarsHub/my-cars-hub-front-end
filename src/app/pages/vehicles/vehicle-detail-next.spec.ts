@@ -79,7 +79,20 @@ interface Options {
   getOne?: (id: string) => Observable<Vehicle>;
   summary?: (id: string) => Observable<GerenciaSummary>;
   pendencias?: VehiclePendencia[];
+  pendenciasRead?: () => Observable<VehiclePendencia[]>;
+  /** O detalhe do aluguel ativo; sem ele o carro está parado. */
+  rental?: Record<string, unknown>;
 }
+
+const ACTIVE = {
+  id: 'r-1',
+  vehicleId: 'veh-1',
+  driverName: 'Anderson Exemplo',
+  startDate: '2026-10-10',
+  endDate: '2027-01-16',
+  status: 'ACTIVE',
+  billingFrequency: 'WEEKLY',
+};
 
 describe.each([
   ['visual de hoje', false],
@@ -102,13 +115,17 @@ describe.each([
       confirmUndoSale(): void;
     };
 
-  async function setup({ getOne, summary, pendencias = [] }: Options = {}): Promise<void> {
+  async function setup(options: Options = {}): Promise<void> {
+    const { getOne, summary, pendencias = [], pendenciasRead, rental } = options;
+    const rentals = (status: string) => (rental && status === 'ACTIVE' ? [ACTIVE] : []);
     params = new BehaviorSubject(convertToParamMap({ id: 'veh-1' }));
     api = {
       getOne: vi.fn(getOne ?? ((id: string) => of({ ...VEHICLE, id }))),
       getGerenciaSummary: vi.fn(summary ?? (() => of(SUMMARY))),
-      getPendencias: vi.fn(() => of(pendencias)),
-      listRentals: vi.fn(() => of({ content: [], page: 0, size: 1, total: 0 })),
+      getPendencias: vi.fn(pendenciasRead ?? (() => of(pendencias))),
+      listRentals: vi.fn((_id: string, status: string) =>
+        of({ content: rentals(status), page: 0, size: 1, total: 0 }),
+      ),
       listDocuments: vi.fn(() => of([])),
       remove: vi.fn(() => new Subject<void>()),
       undoSale: vi.fn(() => new Subject<Vehicle>()),
@@ -136,7 +153,7 @@ describe.each([
           },
         },
         { provide: VehiclesService, useValue: api },
-        { provide: RentalService, useValue: { getById: vi.fn() } },
+        { provide: RentalService, useValue: { getById: () => of(rental) } },
         { provide: VehicleIncidentsService, useValue: { latestOpenForVehicle: () => of(null) } },
         {
           provide: NotesService,
@@ -242,9 +259,74 @@ describe.each([
     expect(host().querySelector('[data-vehicle-page]')).not.toBeNull();
   });
 
+  describe('membro da equipe sem Cobranças nem Gastos', () => {
+    const denied = {
+      summary: () => failure(403),
+      pendenciasRead: () => failure(403),
+      rental: { id: 'r-1' },
+    };
+
+    it('403 é falta de acesso: sem aviso de falha, sem tentar de novo e sem inventar vazio', async () => {
+      await setup(denied);
+      for (const mark of [
+        '[data-summary-failed]',
+        '[data-summary-retry]',
+        '[data-pendencias-failed]',
+        '[data-attention-empty]',
+        '[data-attention-all]',
+      ])
+        expect(host().querySelector(mark), mark).toBeNull();
+      expect(text(host().querySelector('[data-attention-denied]'))).toContain('Pendências');
+      expect(text()).not.toContain('Tentar novamente');
+      expect(text()).not.toContain('Não foi possível');
+    });
+
+    it('sem valor e sem cobranças no aluguel, o cartão esconde os dois', async () => {
+      await setup(denied);
+      const hero = host().querySelector('[data-rental-hero]')!;
+      expect(text(hero)).toContain('Anderson Exemplo');
+      expect(text(hero)).not.toMatch(/NaN|por semana|Nenhuma cobrança/i);
+      expect(hero.querySelector('[data-hero-line]')).toBeNull();
+      expect(hero.querySelectorAll('dt')).toHaveLength(3);
+      expect(text()).not.toContain('NaN');
+    });
+
+    it('com o acesso, o valor e as cobranças continuam lá', async () => {
+      await setup({ rental: { id: 'r-1', periodRate: 65_000, charges: [] } });
+      const hero = host().querySelector('[data-rental-hero]')!;
+      expect(text(hero)).toContain('R$ 650,00');
+      expect(text(hero)).toContain('Nenhuma cobrança registrada neste aluguel.');
+    });
+  });
+
   if (!on) return;
 
   describe('o que só o visual novo tem', () => {
+    it('sem acesso ao resumo, as linhas dele dizem o que são, sem número nem falha', async () => {
+      await setup({ summary: () => failure(403) });
+      const row = (key: string) => text(host().querySelector(`[data-row="${key}"]`));
+      expect(row('fines')).toContain('Todas as multas do carro');
+      expect(row('next-maintenance')).toContain('Agenda de manutenção do carro');
+      expect(row('maintenances')).toContain('Serviços registrados');
+      expect(row('return')).toContain('Quanto o carro já devolveu');
+      expect(row('revenue')).toContain('Cobranças pagas');
+      expect(host().querySelector('[data-row="revenue"] .v')).toBeNull();
+      expect(text()).not.toContain('Carregando');
+    });
+
+    it('vendido: só a etiqueta "Vendido", sem a situação de antes', async () => {
+      const sale = { id: 's', buyerName: 'Nestor', saleDate: '2026-12-17', saleValueCents: 1 };
+      await setup({ getOne: (id) => of({ ...VEHICLE, id, sale } as unknown as Vehicle) });
+      const chips = [...host().querySelectorAll('header app-status-chip')].map((c) => text(c));
+      expect(chips).toEqual(['Vendido']);
+    });
+
+    it('carro que não existe: só a volta para a lista', async () => {
+      await setup({ getOne: () => failure(404) });
+      expect(host().querySelector('[data-load-retry]')).toBeNull();
+      expect(text()).toContain('Voltar para a lista');
+    });
+
     it('cabeçalho: nome no título, placa em texto, ano e cor na linha de baixo, um menu só', async () => {
       await setup();
       expect(text(host().querySelector('h1'))).toBe('Chevrolet Onix 1.0 LT');

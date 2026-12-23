@@ -25,7 +25,7 @@ describe('nextColumns', () => {
   const input = (over: Partial<NextSectionsInput> = {}): NextSectionsInput =>
     ({
       summary: {},
-      summaryFailed: false,
+      summaryRead: 'loading',
       rentalRead: 'ready',
       pendencias: [],
       ...over,
@@ -73,7 +73,7 @@ describe('nextColumns', () => {
   });
 
   it('sem o resumo, as linhas dele não fingem estar vazias', () => {
-    const failed = find('revenue', { summary: null, summaryFailed: true });
+    const failed = find('revenue', { summary: null, summaryRead: 'failed' });
     expect([failed.sub, failed.value]).toEqual(['Não foi possível ler agora', null]);
     expect(find('fines', { summary: null }).sub).toBe('Carregando');
   });

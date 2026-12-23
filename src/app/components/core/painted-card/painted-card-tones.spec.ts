@@ -68,6 +68,14 @@ describe('PaintedCard: as quatro cores', () => {
     }
   });
 
+  it('no visual novo o botão é preto com texto branco em qualquer cor de cartão, claro ou escuro', () => {
+    for (const tone of ['orange', 'green'] as const) {
+      const classes = render(tone).querySelector('a')!.classList;
+      for (const c of ['next:bg-black', 'next:text-white', 'next:dark:text-white'])
+        expect(classes, `${tone} ${c}`).toContain(c);
+    }
+  });
+
   it('no visual novo o número do rodapé quebra de coluna em vez de ser cortado', () => {
     const root = render('green');
     expect(componentCss(root.querySelector('dl')!), 'visual de hoje').toBe('');

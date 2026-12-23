@@ -16,10 +16,10 @@ import { BottomSheet } from '../../../../components/core/bottom-sheet/bottom-she
 import { formatBrl } from '../../../../pipes/brl.pipe';
 import { FineLookupService } from '../../../../services/fine-lookup.service';
 import { UiNext } from '../../../../services/ui-next.service';
-import { Icon } from '../../../../components/core/icon/icon';
 import type { IconName } from '../../../../components/core/icon/icon-set';
 import { ActionsMenu } from '../../../../components/core/actions-menu/actions-menu';
 import { VehicleStatus } from '../../../../types/vehicle.types';
+import { VehicleActionBody } from './vehicle-action-body';
 
 export type VehicleStatusTarget = 'AVAILABLE' | 'MAINTENANCE' | 'INACTIVE';
 
@@ -49,8 +49,8 @@ const ITEM =
   'flex min-h-11 w-full flex-col justify-center gap-0.5 px-3 py-2 text-left text-sm no-underline ' +
   'hover:bg-surface-muted disabled:cursor-default disabled:opacity-55 disabled:hover:bg-transparent ' +
   // Visual novo: ícone na frente; travado, apagam o ícone e o nome, e o motivo continua legível.
-  'next:flex-row next:items-center next:justify-start next:disabled:opacity-100 ' +
-  'next:disabled:[&>app-icon]:opacity-50 next:disabled:[&_[data-label]]:opacity-50';
+  'next:flex-row next:items-center next:justify-start next:gap-4 next:disabled:opacity-100 ' +
+  'next:disabled:[&_app-icon]:opacity-50 next:disabled:[&_[data-label]]:opacity-50';
 
 /**
  * Todas as ações do carro no menu de 3 pontos (VdCel e VdDesk, 19/12), igual no celular e no
@@ -63,7 +63,7 @@ const ITEM =
 @Component({
   selector: 'app-vehicle-actions-menu',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ActionsMenu, BottomSheet, Icon, NgTemplateOutlet, RouterLink],
+  imports: [ActionsMenu, BottomSheet, NgTemplateOutlet, RouterLink, VehicleActionBody],
   host: {
     class: 'inline-flex',
     '(pointerdown)': 'loadPrice()',
@@ -124,15 +124,7 @@ const ITEM =
           disabled
           [attr.title]="lockReason()"
         >
-          @if (next()) {
-            <app-icon name="edit" [size]="24" />
-          }
-          <span class="contents next:block next:min-w-0"
-            ><span data-label class="text-fg">Editar</span
-            ><small class="text-xs next:block next:text-sm text-fg-muted">{{
-              soldHint
-            }}</small></span
-          >
+          <app-vehicle-action-body glyph="edit" label="Editar" [hint]="soldHint" />
         </button>
       } @else {
         <a
@@ -141,13 +133,8 @@ const ITEM =
           [class]="item"
           [routerLink]="['/veiculos', vehicleId(), 'editar']"
         >
-          @if (next()) {
-            <app-icon name="edit" [size]="24" />
-          }
-          <span class="contents next:block next:min-w-0"
-            ><span data-label class="text-fg">Editar</span></span
-          ></a
-        >
+          <app-vehicle-action-body glyph="edit" label="Editar" />
+        </a>
       }
       @if (canChangePhoto()) {
         <button
@@ -157,12 +144,7 @@ const ITEM =
           [class]="item"
           (click)="changePhoto.emit()"
         >
-          @if (next()) {
-            <app-icon name="image" [size]="24" />
-          }
-          <span class="contents next:block next:min-w-0"
-            ><span data-label class="text-fg">Trocar foto</span></span
-          >
+          <app-vehicle-action-body glyph="image" label="Trocar foto" />
         </button>
       }
       @for (s of statusItems(); track s.target) {
@@ -175,15 +157,7 @@ const ITEM =
           [attr.title]="s.reason"
           (click)="transition.emit(s.target)"
         >
-          @if (next()) {
-            <app-icon [name]="s.glyph" [size]="24" />
-          }
-          <span class="contents next:block next:min-w-0"
-            ><span data-label class="text-fg">{{ s.label }}</span>
-            @if (s.hint) {
-              <small class="text-xs next:block next:text-sm text-fg-muted">{{ s.hint }}</small>
-            }
-          </span>
+          <app-vehicle-action-body [glyph]="s.glyph" [label]="s.label" [hint]="s.hint" />
         </button>
       }
       <button
@@ -195,15 +169,11 @@ const ITEM =
         [attr.title]="lockReason()"
         (click)="checkInventory.emit()"
       >
-        @if (next()) {
-          <app-icon name="list-checks" [size]="24" />
-        }
-        <span class="contents next:block next:min-w-0"
-          ><span data-label class="text-fg">Conferir inventário</span>
-          @if (sold()) {
-            <small class="text-xs next:block next:text-sm text-fg-muted">{{ soldHint }}</small>
-          }
-        </span>
+        <app-vehicle-action-body
+          glyph="list-checks"
+          label="Conferir inventário"
+          [hint]="sold() ? soldHint : null"
+        />
       </button>
       <a
         role="menuitem"
@@ -212,26 +182,16 @@ const ITEM =
         [routerLink]="['/vistorias', 'nova']"
         [queryParams]="{ vehicleId: vehicleId() }"
       >
-        @if (next()) {
-          <app-icon name="camera" [size]="24" />
-        }
-        <span class="contents next:block next:min-w-0"
-          ><span data-label class="text-fg">Nova vistoria</span></span
-        ></a
-      >
+        <app-vehicle-action-body glyph="camera" label="Nova vistoria" />
+      </a>
       <a
         role="menuitem"
         data-menu="fines-lookup"
         [class]="item"
         [routerLink]="['/veiculos', vehicleId(), 'multas']"
       >
-        @if (next()) {
-          <app-icon name="search" [size]="24" />
-        }
-        <span class="contents next:block next:min-w-0"
-          ><span data-label class="text-fg">{{ finesLabel() }}</span></span
-        ></a
-      >
+        <app-vehicle-action-body glyph="search" [label]="finesLabel()" />
+      </a>
       <button
         type="button"
         role="menuitem"
@@ -239,12 +199,7 @@ const ITEM =
         [class]="item"
         (click)="newNote.emit()"
       >
-        @if (next()) {
-          <app-icon name="note" [size]="24" />
-        }
-        <span class="contents next:block next:min-w-0"
-          ><span data-label class="text-fg">Nova anotação</span></span
-        >
+        <app-vehicle-action-body glyph="note" label="Nova anotação" />
       </button>
       @if (sold()) {
         <button
@@ -255,23 +210,14 @@ const ITEM =
           [disabled]="undoing()"
           (click)="undoSale.emit()"
         >
-          @if (next()) {
-            <app-icon name="undo" [size]="24" />
-          }
-          <span class="contents next:block next:min-w-0"
-            ><span data-label class="text-fg">{{
-              undoing() ? 'Desfazendo…' : 'Desfazer venda'
-            }}</span></span
-          >
+          <app-vehicle-action-body
+            glyph="undo"
+            [label]="undoing() ? 'Desfazendo…' : 'Desfazer venda'"
+          />
         </button>
       } @else {
         <button type="button" role="menuitem" data-menu="sell" [class]="item" (click)="sell.emit()">
-          @if (next()) {
-            <app-icon name="tag" [size]="24" />
-          }
-          <span class="contents next:block next:min-w-0"
-            ><span data-label class="text-fg">Vender</span></span
-          >
+          <app-vehicle-action-body glyph="tag" label="Vender" />
         </button>
       }
       <button
@@ -283,15 +229,12 @@ const ITEM =
         [attr.title]="deleteReason()"
         (click)="delete.emit()"
       >
-        @if (next()) {
-          <app-icon name="trash" [size]="24" />
-        }
-        <span class="contents next:block next:min-w-0"
-          ><span data-label class="text-rose-700 dark:text-rose-300">Excluir</span>
-          @if (deleteHint(); as reason) {
-            <small class="text-xs next:block next:text-sm text-fg-muted">{{ reason }}</small>
-          }
-        </span>
+        <app-vehicle-action-body
+          glyph="trash"
+          label="Excluir"
+          [hint]="deleteHint()"
+          [danger]="true"
+        />
       </button>
     </ng-template>
   `,

@@ -24,6 +24,7 @@ const DESKTOP = '64rem';
         [heading]="heading()"
         [subtitle]="subtitle()"
         [photo]="photo()"
+        [page]="page()"
       >
         <button type="button" role="menuitem" disabled id="blocked">
           Bloqueado <small id="why">motivo</small>
@@ -45,6 +46,7 @@ class Host {
   readonly heading = signal<string | null>(null);
   readonly subtitle = signal<string | null>(null);
   readonly photo = signal<string | null>(null);
+  readonly page = signal(false);
   readonly asking = signal(false);
   readonly rowClicks = signal(0);
   picked: string[] = [];
@@ -183,6 +185,17 @@ describe('ActionsMenu no visual novo', () => {
     press('Escape');
     expect(menu()).toBeNull();
     expect(document.activeElement).toBe(trigger());
+  });
+
+  it('o menu da página é um botão redondo cheio, com os pontos claros; o de uma linha não', () => {
+    start(DESKTOP);
+    expect(trigger().className).toContain('text-fg-subtle');
+    expect(trigger().classList).not.toContain('bg-surface');
+    host.page.set(true);
+    fixture.detectChanges();
+    for (const c of ['bg-surface', 'text-fg', 'w-11', 'h-11', 'next:rounded-full'])
+      expect(trigger().classList, c).toContain(c);
+    expect(trigger().classList).not.toContain('text-fg-subtle');
   });
 
   describe.each([

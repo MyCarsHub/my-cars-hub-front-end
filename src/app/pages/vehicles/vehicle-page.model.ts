@@ -209,12 +209,12 @@ function chargeWhen(dueDate: string, charge: RentalChargeDto): string {
  * Verde e "em dia" andam juntos, e só com evidência: as cobranças foram lidas, nenhuma está
  * em estado ruim e existe ao menos uma de aluguel paga ou a vencer. Caução paga sozinha, ou
  * tudo cancelado, não diz que o aluguel está sendo cobrado. Qualquer outra coisa é laranja
- * com a frase do que foi visto. Abertas usam `isOpenChargeStatus`, a mesma regra do detalhe
- * do aluguel.
+ * com a frase do que foi visto; sem o campo (falta o acesso a Cobranças), nada é dito.
  */
 function chargeHealth(detail: RentalResponseDto | null): { ok: boolean; line: string } {
   if (!detail) return { ok: false, line: 'Não foi possível ler as cobranças agora.' };
-  const charges = detail.charges ?? [];
+  const charges: readonly RentalChargeDto[] | undefined = detail.charges;
+  if (!charges) return { ok: false, line: '' };
   if (charges.length === 0) {
     return { ok: false, line: 'Nenhuma cobrança registrada neste aluguel.' };
   }
@@ -289,11 +289,9 @@ export function rentedHero(
       { label: 'início', value: dayMonth(rental.startDate) },
       { label: 'devolução', value: dayMonth(rental.endDate) },
       { label: 'frequência', value: billingFrequencyLabel(rental.billingFrequency) },
-      {
-        label: PER_PERIOD[rental.billingFrequency],
-        value: detail ? brl(detail.periodRate) : '—',
-      },
-    ],
+      { label: PER_PERIOD[rental.billingFrequency], value: detail ? brl(detail.periodRate) : '—' },
+      // Sem o acesso a Cobranças o servidor não manda o valor: o dado some, não vira "NaN".
+    ].slice(0, detail && detail.periodRate == null ? 3 : 4),
   };
 }
 

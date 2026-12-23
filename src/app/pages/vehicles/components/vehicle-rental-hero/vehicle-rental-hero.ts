@@ -28,7 +28,9 @@ import { vehicleMainAction } from '../vehicle-main-action/vehicle-main-action';
               data-hero-driver
               class="text-2xl next:lg:text-3xl font-semibold tracking-tight leading-tight [overflow-wrap:anywhere]"
             >{{ h.driver }}</span>
-            <span data-hero-line class="text-xs text-white/85 leading-snug next:text-base next:text-white">{{ h.line }}</span>
+            @if (h.line) {
+              <span data-hero-line class="text-xs text-white/85 leading-snug next:text-base next:text-white">{{ h.line }}</span>
+            }
           </div>
           <app-painted-ring
             class="next:size-26"

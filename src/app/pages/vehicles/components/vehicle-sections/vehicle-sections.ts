@@ -25,7 +25,7 @@ import { ApiErrorService } from '../../../../services/api-error.service';
 import { UiNext } from '../../../../services/ui-next.service';
 import { VehiclesService } from '../../../../services/vehicles.service';
 import { VehicleIcon } from '../vehicle-icon/vehicle-icon';
-import { nextColumns, nextFicha } from './vehicle-sections-next';
+import { SummaryRead, nextColumns, nextFicha } from './vehicle-sections-next';
 import { isNewVehicle, vehicleFicha, vehicleSections } from './vehicle-sections.model';
 
 /** VdDesk: à esquerda o começo, a operação e o dinheiro; o resto à direita. */
@@ -208,8 +208,8 @@ export class VehicleSections {
   readonly pendencias = input<readonly VehiclePendencia[]>([]);
   readonly hero = input<VehicleHero | null>(null);
   readonly sold = input(false);
-  /** Visual novo: o resumo falhou, então as linhas dele dizem que não leram. */
-  readonly summaryFailed = input(false);
+  /** Visual novo: como terminou a leitura do resumo; sem ele as linhas dizem o que se sabe. */
+  readonly summaryRead = input<SummaryRead>('loading');
   /** Visual novo: a leitura do aluguel; só `ready` deixa a linha dizer que não há nenhum. */
   readonly rentalRead = input<'ready' | 'loading' | 'failed'>('ready');
 
@@ -260,7 +260,7 @@ export class VehicleSections {
   protected readonly nextSections = computed(() =>
     nextColumns(this.sections(), {
       ...this.data(),
-      summaryFailed: this.summaryFailed(),
+      summaryRead: this.summaryRead(),
       rentalRead: this.rentalRead(),
     }),
   );

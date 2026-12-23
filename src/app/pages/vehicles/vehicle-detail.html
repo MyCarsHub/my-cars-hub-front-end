@@ -17,9 +17,10 @@
 
   @if (next() && status(); as s) {
     <span pageBadge class="flex flex-wrap items-center gap-2">
-      <app-status-chip data-vehicle-status size="sm" [colorClass]="s.chip">{{ s.label }}</app-status-chip>
       @if (sold()) {
         <app-status-chip size="sm" colorClass="bg-neutral-800 dark:bg-neutral-700 text-white">Vendido</app-status-chip>
+      } @else {
+        <app-status-chip data-vehicle-status size="sm" [colorClass]="s.chip">{{ s.label }}</app-status-chip>
       }
     </span>
   }
@@ -36,8 +37,9 @@
   }
 
   @if (next()) {
-    <!-- Um menu só: no celular quem o abre são os 3 pontos da barra de baixo. -->
-    <div pageActions data-page-actions="page" class="flex flex-none items-center gap-2">
+    <!-- Um menu só: no celular quem o abre são os 3 pontos da barra de baixo, e a caixa vazia sai da
+         coluna para não somar um respiro antes da foto. No computador ele fica na linha do título. -->
+    <div pageActions data-page-actions="page" class="flex flex-none items-center gap-2 max-md:absolute lg:mb-8">
       @if (vehicle()) {
         <ng-container [ngTemplateOutlet]="actionsMenu" [ngTemplateOutletContext]="{ $implicit: 'sheet' }" />
       }
@@ -58,10 +60,12 @@
     <!-- Falha de CARREGAMENTO: o veículo não abriu, então oferece tentar de novo e a saída. -->
     <app-alert-banner variant="error">
       {{ loadError }}
-      <button type="button" data-load-retry (click)="retry('vehicle')"
-        class="ml-2 min-h-11 cursor-pointer font-semibold underline text-rose-800 dark:text-rose-200">
-        Tentar novamente
-      </button>
+      @if (!next()) {
+        <button type="button" data-load-retry (click)="retry('vehicle')"
+          class="ml-2 min-h-11 cursor-pointer font-semibold underline text-rose-800 dark:text-rose-200">
+          Tentar novamente
+        </button>
+      }
       <a routerLink="/veiculos"
         class="ml-2 underline font-medium text-rose-800 dark:text-rose-200 rounded
                focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 focus-visible:ring-offset-2">
@@ -95,7 +99,7 @@
             <ng-container [ngTemplateOutlet]="now" />
           </div>
         </div>
-        @if (summaryFailed()) {
+        @if (summaryRead() === 'failed') {
           <app-alert-banner variant="error" data-summary-failed>
             Não foi possível ler os números deste carro.
             <button type="button" data-summary-retry (click)="retry('summary')"
@@ -109,7 +113,7 @@
           class="max-lg:-mt-stack"
           [vehicle]="v"
           [summary]="summary()"
-          [summaryFailed]="summaryFailed()"
+          [summaryRead]="summaryRead()"
           [rentalRead]="rental.state()"
           [pendencias]="pendencias()"
           [hero]="rental.loading() ? null : rental.hero()"
@@ -123,6 +127,7 @@
             [items]="pendencias()"
             [loaded]="pendenciasLoaded()"
             [error]="pendenciasError() !== null"
+            [denied]="pendenciasDenied()"
             (retry)="retry('pendencias')"
           />
           <app-notes-panel grouped linkType="VEHICLE" [linkId]="v.id" [linkLabel]="v.plate" />
@@ -145,6 +150,7 @@
               [items]="pendencias()"
               [loaded]="pendenciasLoaded()"
               [error]="pendenciasError() !== null"
+              [denied]="pendenciasDenied()"
               (retry)="retry('pendencias')"
             />
           </div>
@@ -187,7 +193,7 @@
 <ng-template #now>
   @if (sale(); as saleInfo) {
     <!-- VENDIDO: o aviso vem logo depois do carro e explica a tela travada. -->
-    <app-painted-card tone="orange" role="status" data-sold-banner>
+    <app-painted-card class="next:grow" tone="orange" role="status" data-sold-banner>
       <div class="flex flex-col gap-1.5 min-w-0">
         <span class="text-xs uppercase tracking-wide text-white/80 next:text-sm next:font-medium next:normal-case next:tracking-normal next:text-white">Vendido</span>
         <span class="text-2xl font-semibold tracking-tight leading-tight tabular-nums">

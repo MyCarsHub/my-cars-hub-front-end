@@ -124,6 +124,16 @@ export function parseApiError(error: unknown): ParsedApiError {
 }
 
 /**
+ * 403 numa LEITURA: a pessoa da equipe não tem esse acesso, e tentar de novo não muda nada. A tela
+ * trata como parte que não é dela (texto neutro, sem aviso vermelho, sem "Tentar novamente", sem
+ * zero inventado), nunca como falha. A requisição precisa de `OWNED_HTTP_ERRORS`, senão o
+ * interceptor ainda avisa "Acesso negado".
+ */
+export function isNoAccess(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === 403;
+}
+
+/**
  * Converts a backend field key into an Angular control path.
  * `address.zipCode` → `address.zipCode`; `signers[0].name` → `signers.0.name`.
  */

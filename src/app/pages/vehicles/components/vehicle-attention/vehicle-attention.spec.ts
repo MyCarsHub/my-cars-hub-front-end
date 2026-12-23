@@ -28,6 +28,7 @@ const pendencia = (id: string, over: Partial<VehiclePendencia> = {}): VehiclePen
       [items]="items()"
       [loaded]="loaded()"
       [error]="error()"
+      [denied]="denied()"
       (retry)="retries = retries + 1"
     />
   `,
@@ -36,6 +37,7 @@ class Host {
   readonly items = signal<readonly VehiclePendencia[]>([]);
   readonly loaded = signal(true);
   readonly error = signal(false);
+  readonly denied = signal(false);
   retries = 0;
 }
 
@@ -114,6 +116,19 @@ describe.each([
     expect(root.textContent).toContain('Não foi possível ler as pendências deste carro.');
     root.querySelector<HTMLButtonElement>('[data-pendencias-failed] button')!.click();
     expect(fixture.componentInstance.retries).toBe(1);
+  });
+
+  it('sem acesso diz só isso: nem falha, nem "Nada a resolver", nem esqueleto', () => {
+    const { root } = render((h) => {
+      h.loaded.set(false);
+      h.denied.set(true);
+    });
+    expect(root.querySelector('[data-attention-denied]')?.textContent).toContain(
+      'Seu acesso não mostra as pendências',
+    );
+    for (const mark of ['[data-pendencias-failed]', '[data-attention-empty]', '[role="status"]'])
+      expect(root.querySelector(mark), mark).toBeNull();
+    expect(root.querySelector('button')).toBeNull();
   });
 
   it('carregando mostra o esqueleto, sem dizer que está em dia', () => {

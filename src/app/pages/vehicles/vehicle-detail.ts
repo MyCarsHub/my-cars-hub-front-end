@@ -28,10 +28,12 @@ import { VehicleHeroCard } from './components/vehicle-hero-card/vehicle-hero-car
 import { VehicleMainActionBar } from './components/vehicle-main-action/vehicle-main-action';
 import { VehicleAttention } from './components/vehicle-attention/vehicle-attention';
 import { VehicleSections } from './components/vehicle-sections/vehicle-sections';
+import { SummaryRead } from './components/vehicle-sections/vehicle-sections-next';
 import {
   SellVehicleDialog,
   SellVehicleFormValue,
 } from './components/sell-vehicle-dialog/sell-vehicle-dialog';
+import { isNoAccess } from '../../services/api-error';
 import { ApiErrorService } from '../../services/api-error.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { NotificationService } from '../../services/notification.service';
@@ -103,7 +105,7 @@ export class VehicleDetail implements OnInit {
   /** O aluguel de agora e o cartão pintado que sai dele. */
   protected readonly rental = new VehicleCurrentRental(this.visit, this.vehicle);
   protected readonly loading = signal(false);
-  /** O carro não existe (404) — banner com "Tentar novamente" e a volta para a lista. */
+  /** O carro não existe (404): banner com a volta para a lista (e, hoje, "Tentar novamente"). */
   protected readonly error = signal<string | null>(null);
   /** O carro existe, mas a leitura falhou: nunca diz "não encontrado". */
   protected readonly loadFailed = signal<string | null>(null);
@@ -118,10 +120,11 @@ export class VehicleDetail implements OnInit {
   // Cada leitura carrega sozinha: se uma falha, as outras continuam na tela. A página só
   // LÊ daqui para baixo; quem resolve pendência ou cobrança é a tela de destino.
   protected readonly summary = signal<GerenciaSummary | null>(null);
-  protected readonly summaryFailed = signal(false);
+  protected readonly summaryRead = signal<SummaryRead>('loading');
   protected readonly pendencias = signal<readonly VehiclePendencia[]>([]);
   protected readonly pendenciasLoaded = signal(false);
   protected readonly pendenciasError = signal<string | null>(null);
+  protected readonly pendenciasDenied = signal(false);
 
   /**
    * Hoje, com o carro aberto, o `h1` mora no herói (VdCel) e o cabeçalho só fala enquanto carrega
@@ -219,7 +222,7 @@ export class VehicleDetail implements OnInit {
     this.visit.startsOver(
       this.vehicle, this.loading, this.error, this.loadFailed, this.actionError, this.transitioning,
       this.deleteOpen, this.deleting, this.sellOpen, this.selling, this.sellError, this.undoOpen, this.undoingSale,
-      this.summary, this.summaryFailed, this.pendencias, this.pendenciasLoaded, this.pendenciasError,
+      this.summary, this.summaryRead, this.pendencias, this.pendenciasLoaded, this.pendenciasError, this.pendenciasDenied,
       this.photo, this.photoFailed,
     );
   }
@@ -251,18 +254,22 @@ export class VehicleDetail implements OnInit {
 
   /** Sem o resumo as seções ficam, só sem os números: a falha não derruba a página. */
   private loadSummary(id: string): void {
-    this.summaryFailed.set(false);
+    this.summaryRead.set('loading');
     this.vehiclesService.getGerenciaSummary(id).pipe(this.visit.whileOpen()).subscribe({
-      next: (s) => this.summary.set(s),
+      next: (s) => {
+        this.summary.set(s);
+        this.summaryRead.set('ready');
+      },
       error: (err: HttpErrorResponse) => {
         this.apiErrors.claim(err);
-        this.summaryFailed.set(true);
+        this.summaryRead.set(isNoAccess(err) ? 'denied' : 'failed');
       },
     });
   }
 
   private loadPendencias(id: string): void {
     this.pendenciasError.set(null);
+    this.pendenciasDenied.set(false);
     this.vehiclesService.getPendencias(id).pipe(this.visit.whileOpen()).subscribe({
       next: (items) => {
         // Um 200 que não é lista é falha: virar lista vazia diria "Nada a resolver".
@@ -274,6 +281,11 @@ export class VehicleDetail implements OnInit {
         this.pendenciasLoaded.set(true);
       },
       error: (err: HttpErrorResponse) => {
+        if (isNoAccess(err)) {
+          this.apiErrors.claim(err);
+          this.pendenciasDenied.set(true);
+          return;
+        }
         this.pendenciasError.set(
           this.apiErrors.messageFor(err, 'Não foi possível carregar as pendências.'),
         );

@@ -46,8 +46,17 @@ const GLYPH: Readonly<Record<string, IconName>> = {
 
 const UNREAD = { failed: 'Não foi possível ler agora', loading: 'Carregando' } as const;
 
+/** As linhas cujo texto de hoje, sem resumo, afirmaria o que a pessoa não pode ver. */
+const NO_ACCESS: Readonly<Record<string, string>> = {
+  revenue: 'Cobranças pagas',
+  'next-maintenance': 'Agenda de manutenção do carro',
+};
+
+/** Como terminou a leitura do resumo. `denied`: a pessoa não tem acesso a ele, e isso não é falha. */
+export type SummaryRead = 'ready' | 'loading' | 'failed' | 'denied';
+
 export interface NextSectionsInput extends SectionsInput {
-  readonly summaryFailed: boolean;
+  readonly summaryRead: SummaryRead;
   readonly rentalRead: 'ready' | 'loading' | 'failed';
 }
 
@@ -68,12 +77,12 @@ function nextRow(r: SectionRow, input: NextSectionsInput): NextSectionRow {
     chip: r.chip && { ...r.chip, tone: nextTone(r.chip.tone) },
   };
   if (!input.summary && FROM_SUMMARY.includes(r.key)) {
-    return {
-      ...row,
-      sub: UNREAD[input.summaryFailed ? 'failed' : 'loading'],
-      value: null,
-      chip: null,
-    };
+    // Sem acesso, a linha diz o que há atrás dela, como as que não dependem do resumo.
+    const sub =
+      input.summaryRead === 'denied'
+        ? (NO_ACCESS[r.key] ?? row.sub)
+        : UNREAD[input.summaryRead === 'failed' ? 'failed' : 'loading'];
+    return { ...row, sub, value: null, chip: null };
   }
   switch (r.key) {
     case 'rental':

@@ -154,10 +154,14 @@ export class PaintedStats {
   );
 }
 
+/** No visual novo é preto com texto e ícone brancos em toda cor de cartão, no claro e no escuro. */
+const ACTION_NEXT = 'next:bg-black next:text-white next:dark:text-white ';
 const ACTION: Record<PaintedTone, string> = {
   orange:
+    ACTION_NEXT +
     'bg-surface text-primary-700 dark:text-primary-400 focus-visible:ring-surface focus-visible:ring-offset-primary-500',
   green:
+    ACTION_NEXT +
     'bg-surface text-emerald-700 dark:text-emerald-300 focus-visible:ring-surface focus-visible:ring-offset-emerald-700',
   blue: 'bg-black text-white focus-visible:ring-black focus-visible:ring-offset-brand-blue',
   white: 'bg-black text-white focus-visible:ring-black focus-visible:ring-offset-white',

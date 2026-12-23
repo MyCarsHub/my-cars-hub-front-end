@@ -6,6 +6,7 @@ import {
   clearServerErrors,
   flatErrorMessage,
   formLevelMessage,
+  isNoAccess,
   parseApiError,
   toControlPath,
 } from './api-error';
@@ -342,6 +343,14 @@ describe('formLevelMessage', () => {
   it('falls back to the caller fallback when the body has no message', () => {
     const parsed = parseApiError(httpError(400));
     expect(formLevelMessage(parsed, { applied: [], unmatched: {} }, 'Falhou.')).toBe('Falhou.');
+  });
+});
+
+describe('isNoAccess', () => {
+  it('só o 403 é falta de acesso; o resto é falha', () => {
+    expect(isNoAccess(httpError(403))).toBe(true);
+    for (const status of [0, 401, 404, 500]) expect(isNoAccess(httpError(status))).toBe(false);
+    expect(isNoAccess(new Error('403'))).toBe(false);
   });
 });
 

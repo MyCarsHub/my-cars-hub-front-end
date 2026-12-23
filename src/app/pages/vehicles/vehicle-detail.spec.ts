@@ -90,7 +90,7 @@ describe.each([
   /** As ações moram no menu de 3 pontos (19/12): abre o do cabeçalho antes de procurar. */
   function openMenu(): void {
     const trigger = host().querySelector<HTMLButtonElement>(
-      '[data-page-actions="desktop"] button, [data-page-actions="page"] button[aria-haspopup="menu"]',
+      '[data-page-actions="desktop"] button[aria-haspopup="menu"], [data-page-actions="page"] button[aria-haspopup="menu"]',
     );
     if (trigger && trigger.getAttribute('aria-expanded') !== 'true') {
       trigger.click();
