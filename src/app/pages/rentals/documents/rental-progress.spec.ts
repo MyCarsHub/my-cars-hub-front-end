@@ -87,7 +87,12 @@ describe('rental progress', () => {
 
   it('finished and canceled say so', () => {
     expect(progressHero(facts({ status: 'COMPLETED' }), null).strong).toBe('concluído');
-    expect(progressHero(facts({ status: 'CANCELED' }), null).strong).toBe('cancelado');
+    // Overdue charges may still be collected: a canceled rental promises nothing about money.
+    expect(progressHero(facts({ status: 'CANCELED' }), null)).toEqual({
+      lead: 'Aluguel',
+      strong: 'cancelado',
+      text: '',
+    });
   });
 
   it('leaves out the hour nobody informed', () => {

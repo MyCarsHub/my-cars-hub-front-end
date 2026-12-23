@@ -14,6 +14,7 @@ import { catchError, map, of, switchMap } from 'rxjs';
 import { ListChevron, ListGroup, ListRow } from '../core/list-group/list-group';
 import { StatusChip } from '../core/status-chip/status-chip';
 import { FinesService } from '../../services/fines.service';
+import { UiNext } from '../../services/ui-next.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { FineFilters, FineListItem } from '../../types/fine.types';
 import { FINE_STATUS_META } from '../../utils/status-maps';
@@ -82,6 +83,8 @@ export class LinkedFinesCard {
   private readonly finesService = inject(FinesService);
   private readonly vehiclesService = inject(VehiclesService);
   private readonly destroyRef = inject(DestroyRef);
+
+  private readonly next = inject(UiNext).on;
 
   readonly rentalId = input<string | null>(null);
   readonly driverId = input<string | null>(null);
@@ -163,16 +166,19 @@ export class LinkedFinesCard {
       });
   }
 
-  /** "RTA-2C81 · 02/12 · achada na consulta" ou "RTA-2C81 · 02/12 · Aluguel de 28/11 a 12/12". */
+  /**
+   * "RTA-2C81 · 02/12 · achada na consulta" ou "RTA-2C81 · 02/12 · Aluguel de 28/11 a 12/12".
+   * No visual novo, com vírgulas, e sem a placa no aluguel: o carro é um só e já está no topo.
+   */
   protected line(f: FineListItem): string {
     const plate = this.knownPlate() ?? this.plates().get(f.vehicleId);
-    const parts = [plate, shortDate(f.infractionDate)];
+    const parts = [this.next() && this.rentalId() ? '' : plate, shortDate(f.infractionDate)];
     if (this.rentalId()) {
       if (isAutoFine(f)) parts.push('achada na consulta');
     } else {
       parts.push(f.rental ? `Aluguel de ${rentalPeriodLabel(f.rental)}` : 'sem aluguel ligado');
     }
-    return parts.filter(Boolean).join(' · ');
+    return parts.filter(Boolean).join(this.next() ? ', ' : ' · ');
   }
 
   protected money(cents: number): string {

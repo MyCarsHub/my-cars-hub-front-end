@@ -272,7 +272,7 @@ import { UploadBar } from './upload-bar';
     <app-confirm-dialog
       [open]="deleteOpen()"
       title="Remover contrato?"
-      message="O arquivo será apagado do storage e não poderá ser recuperado. Tem certeza?"
+      message="O arquivo será apagado e não poderá ser recuperado. Tem certeza?"
       confirmLabel="Remover"
       variant="danger"
       (confirmed)="confirmDelete()"
@@ -406,11 +406,9 @@ export class RentalContractCard implements OnInit, OnDestroy {
   protected readonly accept = CONTRACT_ACCEPT;
 
   readonly rentalId = input.required<string>();
-  /**
-   * Origem do contrato do rental. `null` = ainda não carregado ou rental antigo;
-   * nesse caso o botão "Já Assinado" fica oculto (fail-closed — o backend também
-   * recusa marcar contrato AUTO como assinado manualmente).
-   */
+  /** Quem abriu o card acabou de ler o snapshot: não lê de novo. */
+  readonly justLoaded = input(false);
+  /** `null` = não carregado ou rental antigo: o botão "Já Assinado" fica oculto, e o backend recusa AUTO. */
   readonly contractSource = input<RentalContractSource | null>(null);
   readonly changed = output<void>();
 
@@ -562,7 +560,7 @@ export class RentalContractCard implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.rentalService.loadRentalState(this.rentalId());
+    if (!this.justLoaded()) this.rentalService.loadRentalState(this.rentalId());
   }
 
   ngOnDestroy(): void {

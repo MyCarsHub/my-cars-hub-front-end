@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 
+import { LoadFailed } from '../../../../components/core/load-failed/load-failed';
 import { PageCard } from '../../../../components/core/page-card/page-card';
 import { TrackStep } from '../../../../components/core/track-step/track-step';
 import { PersonNamePipe } from '../../../../pipes/person-name.pipe';
@@ -19,13 +21,16 @@ const CREATED: StatusMeta = {
 @Component({
   selector: 'app-rental-history-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageCard, PersonNamePipe, TrackStep],
+  imports: [LoadFailed, NgTemplateOutlet, PageCard, PersonNamePipe, TrackStep],
   host: { class: 'block' },
   templateUrl: './rental-history-card.html',
 })
 export class RentalHistoryCard {
   readonly history = input.required<readonly RentalStatusHistoryDto[]>();
   readonly loading = input(false);
+  /** The read failed: an empty history would be a lie. */
+  readonly failed = input(false);
+  readonly retry = output<void>();
 
   protected readonly next = inject(UiNext).on;
   protected readonly formatDateTime = formatDateTime;

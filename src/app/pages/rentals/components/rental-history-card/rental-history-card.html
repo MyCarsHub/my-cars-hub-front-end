@@ -1,3 +1,11 @@
+<ng-template #failure>
+  <app-load-failed
+    [canGoBack]="false"
+    message="Não foi possível carregar o histórico."
+    (retry)="retry.emit()"
+  />
+</ng-template>
+
 @if (next()) {
   <app-page-card title="Histórico de status">
     <div class="p-4 sm:p-6">
@@ -6,6 +14,8 @@
           <div class="h-14 rounded-inner bg-placeholder-fill animate-pulse"></div>
           <div class="h-14 rounded-inner bg-placeholder-fill animate-pulse"></div>
         </div>
+      } @else if (failed()) {
+        <ng-container [ngTemplateOutlet]="failure" />
       } @else if (history().length === 0) {
         <p class="text-base text-fg-muted">Nenhum evento registrado.</p>
       } @else {
@@ -45,6 +55,8 @@
             <div class="h-14 rounded-xl bg-placeholder-fill animate-pulse"></div>
             <div class="h-14 rounded-xl bg-placeholder-fill animate-pulse"></div>
           </div>
+        } @else if (failed()) {
+          <ng-container [ngTemplateOutlet]="failure" />
         } @else if (history().length === 0) {
           <p class="text-sm text-fg-subtle text-center py-6">
             Nenhum evento registrado.

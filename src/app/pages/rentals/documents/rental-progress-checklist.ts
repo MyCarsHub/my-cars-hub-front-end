@@ -6,11 +6,14 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
+import { LoadFailed } from '../../../components/core/load-failed/load-failed';
 import { PageCard } from '../../../components/core/page-card/page-card';
 import { VehicleThumbSource } from '../../../components/vehicles/vehicle-thumb/vehicle-thumb';
 import { UiNext } from '../../../services/ui-next.service';
@@ -45,6 +48,7 @@ const STEP_TO_QUERY: Record<StepKey, string> = {
   selector: 'app-rental-progress-checklist',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    LoadFailed,
     NgTemplateOutlet,
     PageCard,
     RentalContractCard,
@@ -61,19 +65,28 @@ const STEP_TO_QUERY: Record<StepKey, string> = {
           <app-rental-contract-card
             [rentalId]="rentalId()"
             [contractSource]="contractSource()"
+            [justLoaded]="openedAlone()"
           />
         }
         @case ('checkin') {
-          @if (view !== 'items') { <app-rental-inspection-card [rentalId]="rentalId()" [vehicleId]="vehicleId()" kind="CHECKIN" /> }
+          @if (view !== 'items') { <app-rental-inspection-card [rentalId]="rentalId()" [vehicleId]="vehicleId()" kind="CHECKIN" [justLoaded]="openedAlone()" /> }
           @if (view !== 'photos' && vehicleId(); as vid) { <app-rental-inventory-check [rentalId]="rentalId()" [vehicleId]="vid" [status]="status()" kind="CHECKIN" /> }
         }
         @case ('checkout') {
-          @if (view !== 'items') { <app-rental-inspection-card [rentalId]="rentalId()" [vehicleId]="vehicleId()" kind="CHECKOUT" /> }
+          @if (view !== 'items') { <app-rental-inspection-card [rentalId]="rentalId()" [vehicleId]="vehicleId()" kind="CHECKOUT" [justLoaded]="openedAlone()" /> }
           @if (view !== 'photos' && vehicleId(); as vid) { <app-rental-inventory-check [rentalId]="rentalId()" [vehicleId]="vid" [status]="status()" kind="CHECKOUT" /> }
         }
       }
     </ng-template>
-    @if (next()) {
+    @if (failed()) {
+      <app-load-failed
+        class="mb-4" [canGoBack]="false" data-testid="progress-failed"
+        message="Não foi possível carregar o contrato e as vistorias." (retry)="retry()"
+      />
+    }
+    @if (failed() && loading()) {
+      <!-- Nothing was read: a step drawn now would ask for a contract that may be signed. -->
+    } @else if (next()) {
       <app-rental-progress-next
         [loading]="loading()" [steps]="steps()" [facts]="facts()" [open]="openSteps()" [asked]="asked()"
         [vehicle]="vehicle()" [checkin]="photoCounts().checkin" [checkout]="photoCounts().checkout"
@@ -256,15 +269,30 @@ export class RentalProgressChecklist implements OnInit {
   /** The step the address asked for (`?step=`). */
   protected readonly asked = signal<StepKey | null>(null);
   /** New look: what the person opened and closed; before that, the steps still in hand are open. */
-  private readonly chosen = signal<ReadonlySet<StepKey> | null>(null);
+  protected readonly chosen = linkedSignal<string, ReadonlySet<StepKey> | null>({
+    source: () => this.rentalId(),
+    computation: () => null,
+  });
+  /**
+   * Settled by the first read and never again in the same visit: starting the rental or getting the
+   * contract would otherwise close a card in use, with its photos on their way.
+   */
+  private readonly firstOpen = computed<ReadonlySet<StepKey>>(() => {
+    this.rentalId();
+    if (this.loading()) return new Set();
+    return untracked(() => openByDefault(this.steps(), this.status()));
+  });
+  /** A card that opened without a tap uses the read the checklist just made, not a second one. */
+  protected readonly openedAlone = computed(() => this.next() && this.chosen() === null);
   protected readonly openSteps = computed<ReadonlySet<StepKey>>(() => {
     const asked = this.asked();
-    return this.chosen() ?? (asked ? new Set([asked]) : openByDefault(this.steps(), this.status()));
+    return this.chosen() ?? (asked ? new Set([asked]) : this.firstOpen());
   });
 
   /** Snapshot compartilhado (docs + fotos + assinatura) mantido pelo service. */
   private readonly snapshot = computed(() => this.rentalService.rentalState(this.rentalId())());
   protected readonly loading = computed(() => this.snapshot() === null);
+  protected readonly failed = computed(() => this.rentalService.rentalStateFailed(this.rentalId())());
 
   protected readonly photoCounts = computed(() => {
     const snap = this.snapshot();
@@ -512,6 +540,10 @@ export class RentalProgressChecklist implements OnInit {
     if (!closing) open.add(step.key);
     this.chosen.set(open);
     this.writeDeepLink(closing ? null : step.key);
+  }
+
+  protected retry(): void {
+    this.rentalService.refreshRentalState(this.rentalId());
   }
 
   protected handleAction(step: Step): void {

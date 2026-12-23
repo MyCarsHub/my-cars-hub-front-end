@@ -75,6 +75,7 @@ export class RentalService {
 
   // ------- Per-rental shared state (source of truth for docs/photos/signature) -------
   private readonly stateStore = new Map<string, WritableSignal<RentalStateSnapshot | null>>();
+  private readonly failedStore = new Map<string, WritableSignal<boolean>>();
   private readonly inFlight = new Map<string, boolean>();
 
   private stateSlot(rentalId: string): WritableSignal<RentalStateSnapshot | null> {
@@ -94,6 +95,17 @@ export class RentalService {
     return this.stateSlot(rentalId).asReadonly();
   }
 
+  /** The last read of the shared snapshot failed: what is on screen may be old, or nothing. */
+  rentalStateFailed(rentalId: string): Signal<boolean> {
+    return this.failedSlot(rentalId).asReadonly();
+  }
+
+  private failedSlot(rentalId: string): WritableSignal<boolean> {
+    let slot = this.failedStore.get(rentalId);
+    if (!slot) this.failedStore.set(rentalId, (slot = signal(false)));
+    return slot;
+  }
+
   /**
    * Fetch (or refetch) documents + photos + signature in parallel and populate
    * the shared signal. Safe to call from every consumer's ngOnInit — repeated
@@ -103,40 +115,36 @@ export class RentalService {
     if (this.inFlight.get(rentalId)) return;
     this.inFlight.set(rentalId, true);
     const slot = this.stateSlot(rentalId);
+    const failed = this.failedSlot(rentalId);
+    failed.set(false);
+    // A failed read is never an empty list: a signed contract would look missing.
+    const fail = () => {
+      failed.set(true);
+      this.inFlight.set(rentalId, false);
+    };
+    const done = (snapshot: RentalStateSnapshot) => {
+      slot.set(snapshot);
+      this.inFlight.set(rentalId, false);
+    };
     forkJoin({
-      documents: this.listDocuments(rentalId).pipe(catchError(() => of([] as RentalDocumentDto[]))),
-      checkinPhotos: this.listPhotos(rentalId, 'CHECKIN').pipe(catchError(() => of([] as RentalPhotoDto[]))),
-      checkoutPhotos: this.listPhotos(rentalId, 'CHECKOUT').pipe(catchError(() => of([] as RentalPhotoDto[]))),
+      documents: this.listDocuments(rentalId),
+      checkinPhotos: this.listPhotos(rentalId, 'CHECKIN'),
+      checkoutPhotos: this.listPhotos(rentalId, 'CHECKOUT'),
     }).subscribe({
-      next: ({ documents, checkinPhotos, checkoutPhotos }) => {
-        const hasContract = documents.some((d) => d.kind === 'CONTRACT');
-        if (!hasContract) {
-          slot.set({ documents, checkinPhotos, checkoutPhotos, contractSignature: null });
-          this.inFlight.set(rentalId, false);
-          return;
-        }
+      next: (read) => {
+        const hasContract = read.documents.some((d) => d.kind === 'CONTRACT');
+        if (!hasContract) return done({ ...read, contractSignature: null });
         this.getContractSignatureStatus(rentalId).subscribe({
-          next: (contractSignature) => {
-            slot.set({ documents, checkinPhotos, checkoutPhotos, contractSignature });
-            this.inFlight.set(rentalId, false);
-          },
+          next: (contractSignature) => done({ ...read, contractSignature }),
           error: () => {
-            // Preserva assinatura anterior em erros transitórios de rede — evita
-            // rebaixar um PENDING pra NOT_REQUIRED silenciosamente no UI.
-            const prev = slot();
-            slot.set({
-              documents,
-              checkinPhotos,
-              checkoutPhotos,
-              contractSignature: prev?.contractSignature ?? null,
-            });
-            this.inFlight.set(rentalId, false);
+            // A assinatura já lida continua valendo: um erro de rede não rebaixa um PENDING.
+            const contractSignature = slot()?.contractSignature;
+            if (contractSignature) done({ ...read, contractSignature });
+            else fail();
           },
         });
       },
-      error: () => {
-        this.inFlight.set(rentalId, false);
-      },
+      error: fail,
     });
   }
 
@@ -170,13 +178,13 @@ export class RentalService {
    */
   refreshContractSignature(rentalId: string): void {
     const slot = this.stateSlot(rentalId);
-    const current = slot();
-    if (!current) {
+    if (!slot()) {
       this.loadRentalState(rentalId);
       return;
     }
     this.getContractSignatureStatus(rentalId).subscribe({
-      next: (contractSignature) => slot.set({ ...current, contractSignature }),
+      // Sobre o que está na tela AGORA: um PDF trocado durante a leitura não volta atrás.
+      next: (contractSignature) => slot.update((now) => now && { ...now, contractSignature }),
       error: () => {
         /* keep previous status — transient network failures shouldn't flip UI. */
       },

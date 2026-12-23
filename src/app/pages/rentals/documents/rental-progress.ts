@@ -154,7 +154,8 @@ export function progressHero(f: ProgressFacts, current: StepKey | null): Progres
     };
   }
   if (f.status === 'CANCELED') {
-    return { lead: 'Aluguel', strong: 'cancelado', text: 'Nada mais será cobrado neste aluguel.' };
+    // Nothing about money: an overdue charge may still be collected.
+    return { lead: 'Aluguel', strong: 'cancelado', text: '' };
   }
   const reserved = f.status === 'RESERVED';
   const since = f.since ? `O carro está com ${name} desde ${shortDate(f.since)}.` : '';

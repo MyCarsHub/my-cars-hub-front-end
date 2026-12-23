@@ -1,11 +1,11 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { WritableSignal, provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { environment } from '../../../environments/environment';
 import { UiNext } from '../../services/ui-next.service';
@@ -46,9 +46,10 @@ async function settle(fixture: ComponentFixture<RentalDetail>): Promise<void> {
   fixture.detectChanges();
 }
 
-async function mount(on: boolean, role = 'OWNER') {
+async function mount(on: boolean, role = 'OWNER', features: string[] = []) {
   sessionStorage.clear();
   signIn(role);
+  sessionStorage.setItem('features', JSON.stringify(features));
   const params = new BehaviorSubject(convertToParamMap({ id: 'r-1' }));
   TestBed.configureTestingModule({
     imports: [RentalDetail],
@@ -151,5 +152,221 @@ describe('RentalDetail in the new look', () => {
     const first = http.expectOne(`${BASE}/r-1`);
     fixture.destroy();
     expect(first.cancelled).toBe(true);
+  });
+
+  it('opens by itself with one read of the documents and of the photos', async () => {
+    const { fixture, http, host } = await mount(true);
+    http.expectOne(`${BASE}/r-1`).flush(rental('r-1'));
+    await settle(fixture);
+    const reads = () => http.match((r) => /\/(documents|photos)$/.test(r.url));
+    const first = reads();
+    expect(first).toHaveLength(3);
+    first.forEach((req) => req.flush([]));
+    await settle(fixture);
+    expect(host.querySelector('app-rental-contract-card')).not.toBeNull();
+    expect(reads()).toHaveLength(0);
+  });
+
+  it('the 3 dots of the page renew, complete and cancel', async () => {
+    const { fixture, http, host } = await mount(true, 'OWNER', ['CHARGES_FLEX', 'RENTAL_RENEWAL']);
+    http.expectOne(`${BASE}/r-1`).flush(rental('r-1', { endDate: '2099-12-22' }));
+    await settle(fixture);
+    answer(http);
+    await settle(fixture);
+    const pick = async (label: string) => {
+      const trigger = host.querySelector<HTMLButtonElement>(
+        'app-detail-actions button[aria-haspopup]',
+      );
+      trigger?.click();
+      await settle(fixture);
+      const item = [
+        ...document.querySelectorAll<HTMLButtonElement>('button[dataListMenuItem]'),
+      ].find((b) => b.textContent?.trim() === label);
+      expect(item, label).toBeDefined();
+      item?.click();
+      await settle(fixture);
+    };
+    const page = fixture.componentInstance as unknown as Page;
+
+    await pick('Renovar aluguel');
+    expect(page['renewOpen']()).toBe(true);
+    page['renewOpen'].set(false);
+    await settle(fixture);
+
+    await pick('Concluir aluguel');
+    expect(page['completeOpen']()).toBe(true);
+    page['completeOpen'].set(false);
+    await settle(fixture);
+
+    await pick('Cancelar aluguel');
+    expect(page['cancelOpen']()).toBe(true);
+  });
+});
+
+/** The page's own signals, by name. */
+type Page = Record<string, WritableSignal<unknown>> &
+  Record<'askDelete' | 'confirmDelete' | 'activate', () => void>;
+
+/** What a dialog, a sheet or a note leaves behind, and how each one looks closed. */
+const CLOSED: Record<string, unknown> = {
+  cancelOpen: false,
+  cancelBusy: false,
+  completeOpen: false,
+  completeBusy: false,
+  overduePreview: null,
+  overduePreviewLoading: false,
+  overduePreviewError: null,
+  deleteOpen: false,
+  deleting: false,
+  deleteRemoveOverdue: false,
+  supportDeleteRemovals: null,
+  activateBusy: false,
+  retrying: null,
+  markCaucaoOpen: false,
+  unmarkCaucaoOpen: false,
+  caucaoBusy: false,
+  settleRefundMethod: null,
+  settleRefundBusy: false,
+  markPaidTarget: null,
+  markPaidBusy: false,
+  unmarkPaidTarget: null,
+  unmarkPaidBusy: false,
+  reconciling: null,
+  reconcileNote: null,
+  cancelChargeTarget: null,
+  cancelChargeNote: '',
+  cancelChargeBusy: false,
+  cancelChargeMarkReceived: false,
+  cancelChargeResult: null,
+  generatingCaucao: false,
+  renewOpen: false,
+  renegotiateFor: null,
+  agreementSheetId: null,
+  receivedOutsideTarget: null,
+  receivedOutsideSheetOpen: false,
+  receivedOutsideDraft: null,
+  receivedOutsideConfirmOpen: false,
+  receivedOutsideBusy: false,
+  receivedOutsideDateError: null,
+  receivedOutsideServerError: null,
+};
+
+describe.each([
+  ['new look', true],
+  ['today', false],
+])('RentalDetail when the address changes or a read fails (%s)', (_, on) => {
+  afterEach(() => sessionStorage.clear());
+
+  async function open() {
+    const m = await mount(on);
+    m.http.expectOne(`${BASE}/r-1`).flush(rental('r-1', { status: 'RESERVED' }));
+    await settle(m.fixture);
+    const goToNext = async () => {
+      m.params.next(convertToParamMap({ id: 'r-2' }));
+      await settle(m.fixture);
+      m.http.expectOne(`${BASE}/r-2`).flush(rental('r-2', { status: 'RESERVED' }));
+      await settle(m.fixture);
+    };
+    return { ...m, goToNext, page: m.fixture.componentInstance as unknown as Page };
+  }
+
+  it('"Excluir" opened on one rental never deletes the next one', async () => {
+    const { http, page, goToNext, fixture } = await open();
+    page.askDelete();
+    await settle(fixture);
+    expect(document.querySelector('[role=alertdialog], [role=dialog]')).not.toBeNull();
+
+    await goToNext();
+
+    expect(document.querySelector('[role=alertdialog], [role=dialog]')).toBeNull();
+    expect(http.match((r) => r.method === 'DELETE')).toHaveLength(0);
+  });
+
+  it('every dialog, sheet, target and note starts over', async () => {
+    const { http, page, params, fixture } = await open();
+    for (const [name, closed] of Object.entries(CLOSED)) {
+      page[name].set(typeof closed === 'boolean' ? true : { id: 'of the previous rental' });
+    }
+    params.next(convertToParamMap({ id: 'r-2' }));
+    fixture.detectChanges();
+    const left = Object.keys(CLOSED).filter((name) => page[name]() !== CLOSED[name]);
+    expect(left).toEqual([]);
+    http.expectOne(`${BASE}/r-2`);
+  });
+
+  it('a late delete of the previous rental neither leaves the page nor frees the button', async () => {
+    const { http, page, goToNext, fixture } = await open();
+    const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    page.askDelete();
+    page.confirmDelete();
+    const late = http.expectOne((r) => r.method === 'DELETE');
+    await goToNext();
+    expect(late.cancelled).toBe(false);
+    page.askDelete();
+    page.confirmDelete();
+    expect(http.expectOne((r) => r.method === 'DELETE').request.url).toContain('/r-2');
+
+    late.flush(null);
+    await settle(fixture);
+
+    expect(go).not.toHaveBeenCalled();
+    expect(page['deleting']()).toBe(true);
+  });
+
+  it('a late activation of the previous rental does not replace the open one', async () => {
+    const { http, page, goToNext, fixture } = await open();
+    page.activate();
+    const late = http.expectOne(`${BASE}/r-1/activate`);
+    await goToNext();
+    late.flush(rental('r-1', { status: 'ACTIVE' }));
+    await settle(fixture);
+    expect(page['rental']()).toMatchObject({ id: 'r-2', status: 'RESERVED' });
+    expect(page['activateBusy']()).toBe(false);
+  });
+
+  it('only a 404 says the rental was not found; any other failure can be tried again', async () => {
+    const { fixture, http, host } = await mount(on);
+    http.expectOne(`${BASE}/r-1`).flush(null, { status: 500, statusText: 'Error' });
+    await settle(fixture);
+    expect(host.textContent).not.toContain('Aluguel não encontrado');
+    host.querySelector<HTMLButtonElement>('app-load-failed [data-load-retry]')?.click();
+    await settle(fixture);
+    http.expectOne(`${BASE}/r-1`).flush(null, { status: 404, statusText: 'Not Found' });
+    await settle(fixture);
+    expect(host.textContent).toContain('Aluguel não encontrado.');
+    expect(host.querySelector('app-load-failed')).toBeNull();
+  });
+
+  it('a history that failed to load says so and can be tried again', async () => {
+    const { fixture, http, host } = await open();
+    http
+      .expectOne(`${BASE}/r-1/history`)
+      .flush(null, { status: 500, statusText: 'Error' });
+    await settle(fixture);
+    const card = host.querySelector('app-rental-history-card');
+    expect(card?.textContent).not.toContain('Nenhum evento registrado');
+    card?.querySelector<HTMLButtonElement>('app-load-failed [data-load-retry]')?.click();
+    http.expectOne(`${BASE}/r-1/history`).flush([]);
+    await settle(fixture);
+    expect(card?.textContent).toContain('Nenhum evento registrado');
+  });
+
+  it('documents that failed to load never look like a missing contract', async () => {
+    const { fixture, http, host } = await open();
+    const reads = () => http.match((r) => /\/(documents|photos)$/.test(r.url));
+    reads().forEach((req) =>
+      req.request.url.endsWith('/documents')
+        ? req.flush(null, { status: 500, statusText: 'Error' })
+        : !req.cancelled && req.flush([]),
+    );
+    await settle(fixture);
+    const list = host.querySelector('app-rental-progress-checklist');
+    expect(list?.textContent).not.toContain('Falta o contrato');
+    expect(list?.textContent).not.toContain('Anexe o');
+    list?.querySelector<HTMLButtonElement>('app-load-failed [data-load-retry]')?.click();
+    reads().forEach((req) => req.flush([]));
+    await settle(fixture);
+    expect(list?.querySelector('app-load-failed')).toBeNull();
+    expect(list?.textContent).toContain('Contrato');
   });
 });

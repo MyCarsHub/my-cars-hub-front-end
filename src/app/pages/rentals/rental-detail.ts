@@ -22,7 +22,6 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   EMPTY,
-  MonoTypeOperatorFunction,
   Subject,
   catchError,
   debounceTime,
@@ -31,9 +30,9 @@ import {
   skip,
   startWith,
   switchMap,
-  takeUntil,
 } from 'rxjs';
 import {
+  chargesNotCreatedMessage,
   isOpenChargeStatus,
   overdueUnpaidGatewayCharges,
   shouldWarnAboutGatewayCharges,
@@ -59,6 +58,8 @@ import { ExternalNavigationService } from '../../services/external-navigation.se
 import { NotificationService } from '../../services/notification.service';
 import { RentalProgressChecklist } from './documents/rental-progress-checklist';
 import { RentalService } from './rental.service';
+import { RentalVisit } from './rental-visit';
+import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { AsaasIntegrationService } from '../company-settings/integrations/asaas-integration.service';
 import { RentalAsaasAccount } from '../company-settings/integrations/asaas-integration.types';
 import { VehiclesService } from '../../services/vehicles.service';
@@ -100,6 +101,8 @@ import { todayInBusinessTz } from '../../utils/business-clock';
 import { formatPersonName, formatPlate, formatVehicleLabel } from '../../utils/display-format';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { UiNext } from '../../services/ui-next.service';
+import { Button } from '../../components/core/button/button';
+import { ChargeFailureNote } from './components/charge-failure-note/charge-failure-note';
 import { Icon } from '../../components/core/icon/icon';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { DataListMenuItem } from '../../components/lists/data-list/data-list-menu-item';
@@ -154,6 +157,7 @@ const UNMARK_RECEIVED_OUTSIDE_COPY =
     OnboardingNextStep,
     PersonNamePipe,
     BackLink,
+    LoadFailed,
     DefaultPageLayout,
     PageCard,
     ConfirmDialog,
@@ -182,6 +186,8 @@ const UNMARK_RECEIVED_OUTSIDE_COPY =
     DataListMenuItem,
     Icon,
     StatusChip,
+    Button,
+    ChargeFailureNote,
   ],
   templateUrl: './rental-detail.html',
 })
@@ -199,8 +205,10 @@ export class RentalDetail implements OnInit {
 
   protected readonly rental = signal<RentalResponseDto | null>(null);
   protected readonly loading = signal(false);
-  /** Falha ao CARREGAR o aluguel — banner com CTA de volta pra lista. */
+  /** O aluguel não existe (404) — banner com CTA de volta pra lista. */
   protected readonly error = signal<string | null>(null);
+  /** A leitura falhou por outro motivo: dá para tentar de novo. */
+  protected readonly loadFailed = signal<string | null>(null);
   /**
    * Falha de uma OPERACAO da tela (cancelar, concluir, ativar, excluir, caucao,
    * cobrancas, retry). Banner inline, nunca toast: o interceptor nao toasta 4xx e
@@ -223,7 +231,28 @@ export class RentalDetail implements OnInit {
    */
   private activationErrorPendingReveal = false;
 
+  private readonly visit = new RentalVisit();
+
   constructor() {
+    // Todo sinal que é do aluguel aberto entra aqui, com o valor de "nada aberto".
+    this.visit.startsOver(
+      this.rental, this.loading, this.error, this.loadFailed, this.actionError,
+      this.chargeSyncNotice, this.vehicle, this.vehiclePlate, this.vehicleLabel, this.driverNameSig,
+      this.history, this.historyLoading, this.historyFailed, this.agreements, this.asaasAccount,
+      this.cancelOpen, this.cancelBusy, this.completeOpen, this.completeBusy, this.activateBusy,
+      this.overduePreview, this.overduePreviewLoading, this.overduePreviewError,
+      this.deleteOpen, this.deleting, this.deleteRemoveOverdue, this.supportDeleteRemovals,
+      this.markCaucaoOpen, this.unmarkCaucaoOpen, this.caucaoBusy, this.generatingCaucao,
+      this.settleRefundMethod, this.settleRefundBusy,
+      this.markPaidTarget, this.markPaidBusy, this.unmarkPaidTarget, this.unmarkPaidBusy,
+      this.retrying, this.reconciling, this.reconcileNote,
+      this.cancelChargeTarget, this.cancelChargeNote, this.cancelChargeBusy,
+      this.cancelChargeMarkReceived, this.cancelChargeResult,
+      this.renewOpen, this.renewedNoticeSig, this.renegotiateFor, this.agreementSheetId,
+      this.receivedOutsideTarget, this.receivedOutsideSheetOpen, this.receivedOutsideDraft,
+      this.receivedOutsideConfirmOpen, this.receivedOutsideBusy,
+      this.receivedOutsideDateError, this.receivedOutsideServerError,
+    );
     // Logo após criar o aluguel, o formulário entrega o resultado da emissão no
     // `state` da navegação. Só vale na entrada: lido aqui, enquanto a navegação
     // ainda está em curso, e nunca de `history.state` — numa recarga o aviso
@@ -278,10 +307,10 @@ export class RentalDetail implements OnInit {
     this.overdueReturnAt
       .pipe(
         debounceTime(250),
-        switchMap((returnedAt) => {
-          const id = this.rental()?.id;
-          if (!id) return EMPTY;
+        switchMap(({ id, returnedAt }) => {
+          if (id !== this.rental()?.id) return EMPTY;
           return this.rentalService.overduePreview(id, returnedAt).pipe(
+            this.visit.whileOpen(),
             catchError((err: HttpErrorResponse) => {
               this.overduePreviewLoading.set(false);
               this.overduePreview.set(null);
@@ -330,37 +359,9 @@ export class RentalDetail implements OnInit {
    */
   protected readonly chargeSyncNotice = signal<RentalChargeSyncDto | null>(null);
 
-  /**
-   * FIX-0755 — motivos DISTINTOS das cobranças FAILED, na ordem em que aparecem. É o
-   * `failureReason` que o backend gravou (FIX-0753), não um texto inventado aqui: sem
-   * ele o banner dizia "N cobranças falharam" e o dono não sabia o que corrigir.
-   */
-  private readonly failedReasons = computed<string[]>(() => {
-    const reasons = (this.rental()?.charges ?? [])
-      .filter((c) => c.status === 'FAILED')
-      .map((c) => c.failureReason?.trim() ?? '')
-      .filter((reason) => reason.length > 0);
-    return [...new Set(reasons)];
-  });
-
-  protected readonly chargeSyncMessage = computed<string>(() => {
-    const failed = this.chargeSyncNotice()?.failed ?? 0;
-    const subject =
-      failed === 1
-        ? '1 cobrança não pôde ser criada no Asaas.'
-        : `${failed} cobranças não puderam ser criadas no Asaas.`;
-    const reasons = this.failedReasons();
-    const why =
-      reasons.length === 0
-        ? ''
-        : reasons.length === 1
-          ? ` Motivo: ${reasons[0]}`
-          : ` Motivos: ${reasons.join(' | ')}`;
-    return (
-      `${subject}${why} O aluguel foi criado e o sistema tenta criá-las de novo automaticamente. ` +
-      'Para tentar agora, toque em Gerar de novo na linha de cada cobrança que falhou.'
-    );
-  });
+  protected readonly chargeSyncMessage = computed<string>(() =>
+    chargesNotCreatedMessage(this.chargeSyncNotice()?.failed ?? 0, this.rental()?.charges ?? []),
+  );
 
   protected dismissChargeSyncNotice(): void {
     this.chargeSyncNotice.set(null);
@@ -401,6 +402,7 @@ export class RentalDetail implements OnInit {
 
   protected readonly history = signal<RentalStatusHistoryDto[]>([]);
   protected readonly historyLoading = signal(false);
+  protected readonly historyFailed = signal(false);
   /** N20 — o aluguel já passou por ATIVO (o checklist não volta a "não iniciado" ao cancelar). */
   protected readonly wasActivated = computed(() => !!this.rental()?.activatedAt);
 
@@ -421,7 +423,7 @@ export class RentalDetail implements OnInit {
   protected readonly overduePreview = signal<OverdueFeeSummary | null>(null);
   protected readonly overduePreviewLoading = signal(false);
   protected readonly overduePreviewError = signal<string | null>(null);
-  private readonly overdueReturnAt = new Subject<string>();
+  private readonly overdueReturnAt = new Subject<{ id: string; returnedAt: string }>();
 
   /**
    * A multa efetivamente lançada neste aluguel. Filtra o caso "sem atraso": o
@@ -743,38 +745,18 @@ export class RentalDetail implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((id) => {
-        this.forget();
+        this.visit.leave();
         if (id) this.load(id);
       });
   }
 
   private readonly destroyRef = inject(DestroyRef);
-  /** Outro aluguel abriu: o que ainda está a caminho é do anterior. */
-  private readonly left = new Subject<void>();
 
-  /** Uma leitura só vale enquanto o aluguel que a pediu está na tela. */
-  private whileOpen<T>(): MonoTypeOperatorFunction<T> {
-    return (source) => source.pipe(takeUntil(this.left), takeUntilDestroyed(this.destroyRef));
-  }
-
-  private forget(): void {
-    this.left.next();
-    this.rental.set(null);
-    this.vehicle.set({});
-    this.vehiclePlate.set('—');
-    this.vehicleLabel.set('');
-    this.driverNameSig.set('—');
-    this.history.set([]);
-    this.agreements.set([]);
-    this.actionError.set(null);
-    this.renewedNoticeSig.set(null);
-    this.chargeSyncNotice.set(null);
-  }
-
-  private load(id: string): void {
+  protected load(id = this.route.snapshot.paramMap.get('id') ?? ''): void {
     this.loading.set(true);
     this.error.set(null);
-    this.rentalService.getById(id).pipe(this.whileOpen()).subscribe({
+    this.loadFailed.set(null);
+    this.rentalService.getById(id).pipe(this.visit.whileOpen()).subscribe({
       next: (r) => {
         this.rental.set(r);
         this.loading.set(false);
@@ -792,7 +774,11 @@ export class RentalDetail implements OnInit {
         this.loadAsaasAccount(r.id);
       },
       error: (err: HttpErrorResponse) => {
-        this.error.set(this.apiErrors.messageFor(err, 'Aluguel não encontrado.'));
+        if (err.status === 404) {
+          this.error.set(this.apiErrors.messageFor(err, 'Aluguel não encontrado.'));
+        } else {
+          this.loadFailed.set(this.apiErrors.messageFor(err, 'Não foi possível abrir o aluguel.'));
+        }
         this.loading.set(false);
       },
     });
@@ -810,7 +796,7 @@ export class RentalDetail implements OnInit {
   private loadAsaasAccount(rentalId: string): void {
     this.asaasAccount.set(null);
     if (this.isDriver) return;
-    this.asaasIntegration.rentalAccount(rentalId).pipe(this.whileOpen()).subscribe({
+    this.asaasIntegration.rentalAccount(rentalId).pipe(this.visit.whileOpen()).subscribe({
       next: (a) => this.asaasAccount.set(a ?? null),
       error: (err: unknown) => this.apiErrors.claim(err),
     });
@@ -859,7 +845,7 @@ export class RentalDetail implements OnInit {
   }
 
   private loadVehicle(id: string): void {
-    this.vehiclesService.getOne(id).pipe(this.whileOpen()).subscribe({
+    this.vehiclesService.getOne(id).pipe(this.visit.whileOpen()).subscribe({
       next: (v) => {
         this.vehicle.set({ photoUrl: v.photoUrl, type: v.type, model: v.model, color: v.color });
         this.vehiclePlate.set(formatPlate(v.plate));
@@ -873,7 +859,7 @@ export class RentalDetail implements OnInit {
   }
 
   private loadDriver(id: string): void {
-    this.driverService.getOne(id).pipe(this.whileOpen()).subscribe({
+    this.driverService.getOne(id).pipe(this.visit.whileOpen()).subscribe({
       next: (d) => this.driverNameSig.set(d.name),
       error: () => this.driverNameSig.set('—'),
     });
@@ -888,7 +874,7 @@ export class RentalDetail implements OnInit {
   }
   protected confirmCancel(event: EndRentalDialogPayload): void {
     const r = this.rental();
-    if (!r) return;
+    if (!r || this.cancelBusy()) return;
     const payload: CancelRentalPayload = {
       canceledAt: event.date,
       removeOverdueCharges: event.removeOverdueCharges,
@@ -898,7 +884,7 @@ export class RentalDetail implements OnInit {
     Object.assign(payload, vehicleOutcomeFields(event));
     this.actionError.set(null);
     this.cancelBusy.set(true);
-    this.rentalService.cancel(r.id, payload).subscribe({
+    this.rentalService.cancel(r.id, payload).pipe(this.visit.ifStillOpen()).subscribe({
       next: (updated) => {
         this.rental.set(updated);
         this.cancelBusy.set(false);
@@ -934,12 +920,12 @@ export class RentalDetail implements OnInit {
     if (!r) return;
     this.overduePreviewLoading.set(true);
     this.overduePreviewError.set(null);
-    this.overdueReturnAt.next(returnedAt);
+    this.overdueReturnAt.next({ id: r.id, returnedAt });
   }
 
   protected confirmComplete(event: EndRentalDialogPayload): void {
     const r = this.rental();
-    if (!r) return;
+    if (!r || this.completeBusy()) return;
     const payload: CompleteRentalPayload = {
       completedAt: event.date,
       removeOverdueCharges: event.removeOverdueCharges,
@@ -950,7 +936,7 @@ export class RentalDetail implements OnInit {
     Object.assign(payload, vehicleOutcomeFields(event));
     this.actionError.set(null);
     this.completeBusy.set(true);
-    this.rentalService.complete(r.id, payload).subscribe({
+    this.rentalService.complete(r.id, payload).pipe(this.visit.ifStillOpen()).subscribe({
       next: (updated) => {
         this.rental.set(updated);
         this.completeBusy.set(false);
@@ -977,7 +963,7 @@ export class RentalDetail implements OnInit {
     if (!r || this.activateBusy()) return;
     this.actionError.set(null);
     this.activateBusy.set(true);
-    this.rentalService.activate(r.id).subscribe({
+    this.rentalService.activate(r.id).pipe(this.visit.ifStillOpen()).subscribe({
       next: (updated) => {
         this.rental.set(updated);
         this.activateBusy.set(false);
@@ -1028,7 +1014,7 @@ export class RentalDetail implements OnInit {
     this.actionError.set(null);
     this.deleting.set(true);
     const removeOverdue = this.offerRemoveOverdue() && this.deleteRemoveOverdue();
-    this.rentalService.remove(r.id, removeOverdue).subscribe({
+    this.rentalService.remove(r.id, removeOverdue).pipe(this.visit.ifStillOpen()).subscribe({
       next: () => {
         this.notifications.push('success', 'Aluguel excluído.');
         this.router.navigate(['/alugueis']);
@@ -1320,7 +1306,7 @@ export class RentalDetail implements OnInit {
     if (!r || this.caucaoBusy()) return;
     this.actionError.set(null);
     this.caucaoBusy.set(true);
-    this.rentalService.markCaucaoAsPaid(r.id, paidAt).subscribe({
+    this.rentalService.markCaucaoAsPaid(r.id, paidAt).pipe(this.visit.ifStillOpen()).subscribe({
       next: (updated) => {
         this.rental.set(updated);
         this.caucaoBusy.set(false);
@@ -1351,7 +1337,7 @@ export class RentalDetail implements OnInit {
     if (!r || this.caucaoBusy()) return;
     this.actionError.set(null);
     this.caucaoBusy.set(true);
-    this.rentalService.unmarkCaucaoAsPaid(r.id).subscribe({
+    this.rentalService.unmarkCaucaoAsPaid(r.id).pipe(this.visit.ifStillOpen()).subscribe({
       next: (updated) => {
         this.rental.set(updated);
         this.caucaoBusy.set(false);
@@ -1424,7 +1410,7 @@ export class RentalDetail implements OnInit {
     if (!r || !method || this.settleRefundBusy()) return;
     this.actionError.set(null);
     this.settleRefundBusy.set(true);
-    this.rentalService.settlePendingCaucaoRefund(r.id, method).subscribe({
+    this.rentalService.settlePendingCaucaoRefund(r.id, method).pipe(this.visit.ifStillOpen()).subscribe({
       next: (updated) => {
         this.rental.set(updated);
         this.settleRefundBusy.set(false);
@@ -1532,7 +1518,7 @@ export class RentalDetail implements OnInit {
     if (!r || !target || this.markPaidBusy()) return;
     this.actionError.set(null);
     this.markPaidBusy.set(true);
-    this.rentalService.markChargeAsPaid(r.id, target.id, paidAt).subscribe({
+    this.rentalService.markChargeAsPaid(r.id, target.id, paidAt).pipe(this.visit.ifStillOpen()).subscribe({
       next: (updated) => {
         this.markPaidBusy.set(false);
         this.markPaidTarget.set(null);
@@ -1586,7 +1572,7 @@ export class RentalDetail implements OnInit {
     if (!r || !target || this.unmarkPaidBusy()) return;
     this.actionError.set(null);
     this.unmarkPaidBusy.set(true);
-    this.rentalService.unmarkChargeAsPaid(r.id, target.id).subscribe({
+    this.rentalService.unmarkChargeAsPaid(r.id, target.id).pipe(this.visit.ifStillOpen()).subscribe({
       next: (updated) => {
         this.unmarkPaidBusy.set(false);
         this.unmarkPaidTarget.set(null);
@@ -1656,7 +1642,7 @@ export class RentalDetail implements OnInit {
     this.actionError.set(null);
     this.reconcileNote.set(null);
     this.reconciling.set(charge.id);
-    this.rentalService.reconcileCharge(r.id, charge.id).subscribe({
+    this.rentalService.reconcileCharge(r.id, charge.id).pipe(this.visit.ifStillOpen()).subscribe({
       next: (res) => {
         this.reconciling.set(null);
         this.reconcileNote.set({
@@ -1784,6 +1770,7 @@ export class RentalDetail implements OnInit {
     const markReceived = this.cancelChargeMarkReceived();
     this.rentalService
       .cancelCharge(r.id, charge.id, this.cancelChargeNote(), markReceived)
+      .pipe(this.visit.ifStillOpen())
       .subscribe({
         next: (res) => {
           this.cancelChargeBusy.set(false);
@@ -1883,7 +1870,7 @@ export class RentalDetail implements OnInit {
     this.actionError.set(null);
     this.cancelChargeResult.set(null);
     this.generatingCaucao.set(true);
-    this.rentalService.createCaucaoCharge(r.id).subscribe({
+    this.rentalService.createCaucaoCharge(r.id).pipe(this.visit.ifStillOpen()).subscribe({
       next: () => {
         this.generatingCaucao.set(false);
         this.notifications.push('success', 'Nova cobrança da caução gerada.');
@@ -1901,7 +1888,7 @@ export class RentalDetail implements OnInit {
 
   /** Recarrega o aluguel (cobranças inclusive) sem mexer no resto da tela. */
   private reloadRental(id: string): void {
-    this.rentalService.getById(id).pipe(this.whileOpen()).subscribe({
+    this.rentalService.getById(id).pipe(this.visit.whileOpen()).subscribe({
       next: (fresh: RentalResponseDto) => {
         this.rental.set(fresh);
         // Aviso de "não foi criada" só enquanto restar linha pra regerar.
@@ -1915,7 +1902,7 @@ export class RentalDetail implements OnInit {
     if (!r || this.retrying()) return;
     this.actionError.set(null);
     this.retrying.set(charge.id);
-    this.rentalService.retryCharge(r.id, charge.id).subscribe({
+    this.rentalService.retryCharge(r.id, charge.id).pipe(this.visit.ifStillOpen()).subscribe({
       next: (res) => {
         this.retrying.set(null);
         this.notifications.push('success', this.retryMessage(res.outcome));
@@ -1944,15 +1931,17 @@ export class RentalDetail implements OnInit {
     }
   }
 
-  private loadHistory(id: string): void {
+  protected loadHistory(id: string): void {
     this.historyLoading.set(true);
-    this.rentalService.history(id).pipe(this.whileOpen()).subscribe({
+    this.historyFailed.set(false);
+    this.rentalService.history(id).pipe(this.visit.whileOpen()).subscribe({
       next: (list) => {
         this.history.set(list);
         this.historyLoading.set(false);
       },
-      error: () => {
-        this.history.set([]);
+      error: (err: unknown) => {
+        this.apiErrors.claim(err);
+        this.historyFailed.set(true);
         this.historyLoading.set(false);
       },
     });
@@ -2017,7 +2006,7 @@ export class RentalDetail implements OnInit {
   protected onRenewStale(): void {
     const id = this.rental()?.id;
     if (!id) return;
-    this.rentalService.getById(id).pipe(this.whileOpen()).subscribe({
+    this.rentalService.getById(id).pipe(this.visit.whileOpen()).subscribe({
       next: (r) => this.rental.set(r),
       error: (err: unknown) => this.apiErrors.claim(err),
     });
@@ -2038,7 +2027,7 @@ export class RentalDetail implements OnInit {
       this.agreements.set([]);
       return;
     }
-    this.chargesFlexApi.listAgreements(r.id).pipe(this.whileOpen()).subscribe({
+    this.chargesFlexApi.listAgreements(r.id).pipe(this.visit.whileOpen()).subscribe({
       next: (list) => this.agreements.set(list ?? []),
       // Só enfeita o rótulo do vínculo ("Acordo de 02/12"); sem a lista, o vínculo diz "Ver acordo".
       error: (err: unknown) => this.apiErrors.claim(err),
@@ -2139,7 +2128,7 @@ export class RentalDetail implements OnInit {
     const parts = [how];
     if (r.caucaoRefundedAmount != null && r.caucaoRefundedAmount > 0) parts.push(this.formatCurrency(r.caucaoRefundedAmount));
     if (r.caucaoRefundedAt) parts.push(brDate(r.caucaoRefundedAt.slice(0, 10)).slice(0, 5));
-    return parts.join(' · ');
+    return parts.join(this.next() ? ', ' : ' · ');
   });
 
   /** N10 — quanto da caução entrou num acordo (as linhas CAUCAO renegociadas). */
@@ -2228,7 +2217,7 @@ export class RentalDetail implements OnInit {
   }
 
   private reloadRentalAndAgreements(id: string): void {
-    this.rentalService.getById(id).pipe(this.whileOpen()).subscribe({
+    this.rentalService.getById(id).pipe(this.visit.whileOpen()).subscribe({
       next: (fresh: RentalResponseDto) => {
         this.rental.set(fresh);
         this.loadAgreements(fresh);
@@ -2341,7 +2330,7 @@ export class RentalDetail implements OnInit {
     if (!r || !c || !d || this.receivedOutsideBusy()) return;
     this.actionError.set(null);
     this.receivedOutsideBusy.set(true);
-    this.chargesFlexApi.receivedOutside(r.id, c.id, d).subscribe({
+    this.chargesFlexApi.receivedOutside(r.id, c.id, d).pipe(this.visit.ifStillOpen()).subscribe({
       next: (updated) => {
         this.receivedOutsideBusy.set(false);
         this.receivedOutsideConfirmOpen.set(false);

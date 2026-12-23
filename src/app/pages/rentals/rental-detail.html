@@ -55,6 +55,9 @@
       </app-alert-banner>
     </div>
   }
+  @if (loadFailed(); as why) {
+    <app-load-failed [message]="why" (retry)="load()" (back)="list.go()" />
+  }
 
   @if (supportDeleteRemovals(); as removals) {
     <div class="space-y-4" data-testid="support-delete-result">
@@ -620,7 +623,7 @@
       </div>
 
       <div class="space-y-4 sm:space-y-6 next:space-y-stack min-w-0">
-      <app-rental-history-card [history]="history()" [loading]="historyLoading()" />
+      <app-rental-history-card [history]="history()" [loading]="historyLoading()" [failed]="historyFailed()" (retry)="loadHistory(r.id)" />
 
       <!-- V151 (RenR1/D1): "Renovar aluguel" acima das ações do ciclo de vida, laranja sólido.
            No visual novo ela, o ativar e o concluir moram no topo, e o cancelar nos 3 pontos. -->
@@ -753,12 +756,15 @@
       />
     </div>
   }
-  @if (canGenerateCaucaoCharge()) {
+  @if (canGenerateCaucaoCharge() && next()) {
+    <button type="button" appButton="neutral" class="w-full sm:w-auto" data-testid="generate-caucao-charge"
+      [phase]="generatingCaucao() ? 'busy' : 'idle'" (click)="generateCaucaoCharge()">Gerar nova cobrança da caução</button>
+  } @else if (canGenerateCaucaoCharge()) {
     <button
       type="button"
       (click)="generateCaucaoCharge()"
       [disabled]="generatingCaucao()"
-      class="min-h-11 w-full sm:w-auto px-4 rounded-xl next:rounded-button border border-edge bg-surface
+      class="min-h-11 w-full sm:w-auto px-4 rounded-xl border border-edge bg-surface
              text-sm font-semibold text-fg-soft hover:bg-surface-muted focus:outline-none
              focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2
              disabled:opacity-60"
@@ -769,18 +775,21 @@
   }
   @if (caucaoReceivedOutside()) {
     <p class="text-[11px] next:text-sm text-fg-subtle next:text-fg-muted" data-testid="caucao-received-note"> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->
-      Caução marcada como recebida — nenhuma cobrança será feita no Asaas.
+      Caução marcada como recebida{{ next() ? '. Nenhuma' : ' — nenhuma' }} cobrança será feita no Asaas.
     </p>
   }
-  @if (caucaoStaleOpenCharge()) {
+  @if (caucaoStaleOpenCharge() && next()) {
+    <app-alert-banner variant="info" data-testid="caucao-open-charge-banner"
+      message="Há uma cobrança de caução aberta no Asaas. Salve o aluguel em Editar para cancelá-la." />
+  } @else if (caucaoStaleOpenCharge()) {
     <div data-testid="caucao-open-charge-banner"
-      class="rounded-xl next:rounded-inner bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 text-blue-900 dark:text-blue-200 text-sm p-3 flex items-start gap-2">
+      class="rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 text-blue-900 dark:text-blue-200 text-sm p-3 flex items-start gap-2">
       <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
         fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
         stroke-linejoin="round" class="shrink-0 mt-0.5 text-blue-600 dark:text-blue-300" aria-hidden="true">
         <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
       </svg>
-      <div class="min-w-0 text-xs next:text-sm leading-relaxed">
+      <div class="min-w-0 text-xs leading-relaxed">
         Há uma cobrança de caução aberta no Asaas. Salve o aluguel em Editar para cancelá-la.
       </div>
     </div>
@@ -806,59 +815,10 @@
   `compact` = cartao do celular: no maximo tres linhas, o texto inteiro fica no `title`.
 -->
 <ng-template #failureNoteTpl let-charge let-compact="compact">
-  @if (charge.status === 'FAILED' && charge.failureNotice && !isDriver) {
-    <!-- V118 — o aviso pronto: o que houve, o motivo, o que corrigir, e o botão. -->
-    <div
-      data-testid="charge-failure-notice"
-      class="rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 p-2.5"
-      [class.basis-full]="compact"
-      [class.mt-1]="!compact"
-      [class.max-w-sm]="!compact"
-    >
-      <p
-        class="text-amber-900 dark:text-amber-100 leading-snug"
-        [class.text-base]="compact"
-        [class.text-sm]="!compact"
-      >
-        {{ charge.failureNotice }}
-      </p>
-      @if (canRetryCharge(charge)) {
-        <button
-          type="button"
-          data-testid="charge-regenerate"
-          (click)="retryCharge(charge)"
-          [disabled]="retrying() !== null"
-          class="mt-2 min-h-11 px-4 rounded-xl bg-amber-700 dark:bg-amber-400 text-white dark:text-amber-950 text-sm font-semibold disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
-        >
-          {{ retrying() === charge.id ? 'Gerando…' : 'Gerar de novo' }}
-        </button>
-      }
-    </div>
-  } @else if (charge.status === 'FAILED' && charge.failureReason) {
-    <p
-      data-testid="charge-failure-reason"
-      [title]="charge.failureReason"
-      class="text-rose-700 dark:text-rose-300 leading-snug"
-      [class.basis-full]="compact"
-      [class.line-clamp-3]="compact"
-      [class.text-base]="compact"
-      [class.text-xs]="!compact"
-      [class.mt-1]="!compact"
-      [class.max-w-xs]="!compact"
-    >
-      {{ charge.failureReason }}
-    </p>
-  }
-  @if ((charge.reissueCount ?? 0) > 0 && !isDriver) {
-    <p
-      data-testid="charge-reissued"
-      class="text-fg-subtle text-xs"
-      [class.basis-full]="compact"
-      [class.mt-1]="!compact"
-    >
-      Gerada de novo {{ charge.reissueCount === 1 ? '1 vez' : charge.reissueCount + ' vezes' }}
-    </p>
-  }
+  <app-charge-failure-note
+    [charge]="charge" [compact]="compact" [readOnly]="isDriver"
+    [canRetry]="canRetryCharge(charge)" [retrying]="retrying()" (retry)="retryCharge(charge)"
+  />
 </ng-template>
 
 <!-- FIX-0473 — por que a linha não tem "Pagar" (contestada; aberta no Asaas sem link). Só texto. -->
@@ -1039,7 +999,7 @@
     </span>
   }
   @if (settledByLine(charge); as by) {
-    <p class="text-[11px] text-fg-faint" data-testid="charge-settled-by">{{ by }}</p>
+    <p class="text-[11px] next:text-sm text-fg-faint next:text-fg-muted" data-testid="charge-settled-by"> <!-- gate-ok: fe-loose-font-size today's look stays the same with the key off -->{{ by }}</p>
   }
   @if (canViewAgreement(charge)) {
     <button type="button" (click)="openAgreementFor(charge)" data-testid="charge-agreement-link"

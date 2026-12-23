@@ -3,11 +3,16 @@ import {
   Component,
   computed,
   effect,
+  inject,
   input,
   output,
   signal,
 } from '@angular/core';
-import { animate, style, transition, trigger } from '@angular/animations';
+import { NgTemplateOutlet } from '@angular/common';
+import { BottomSheet } from '../../../../components/core/bottom-sheet/bottom-sheet';
+import { Button } from '../../../../components/core/button/button';
+import { DIALOG_ANIMATIONS } from '../../../../components/core/overlay/dialog-animations';
+import { UiNext } from '../../../../services/ui-next.service';
 import {
   OverdueFeeSummary,
   formatLocalDateTime,
@@ -29,6 +34,7 @@ import {
   SINISTRO_NOTE_MAX,
 } from '../../../../types/rental.types';
 import { nowHhMmInBusinessTz, todayInBusinessTz } from '../../../../utils/business-clock';
+import { EndRentalOption } from './end-rental-option';
 
 /**
  * Payload emitido pelo dialog — mesma forma que o backend aceita em
@@ -146,32 +152,12 @@ export type CaucaoRefundState = 'GATEWAY' | 'PAID_OFFLINE' | 'UNPAID' | 'NO_CAUC
   host: {
     '(document:keydown.escape)': 'onEscape($event)',
   },
-  animations: [
-    trigger('backdrop', [
-      transition(':enter', [
-        style({ opacity: 0 }),
-        animate('150ms ease-out', style({ opacity: 1 })),
-      ]),
-      transition(':leave', [animate('150ms ease-in', style({ opacity: 0 }))]),
-    ]),
-    trigger('dialog', [
-      transition(':enter', [
-        style({ opacity: 0, transform: 'scale(0.95) translateY(-8px)' }),
-        animate(
-          '200ms cubic-bezier(0.4, 0, 0.2, 1)',
-          style({ opacity: 1, transform: 'scale(1) translateY(0)' }),
-        ),
-      ]),
-      transition(':leave', [
-        animate(
-          '150ms cubic-bezier(0.4, 0, 0.2, 1)',
-          style({ opacity: 0, transform: 'scale(0.95) translateY(-8px)' }),
-        ),
-      ]),
-    ]),
-  ],
+  imports: [BottomSheet, Button, EndRentalOption, NgTemplateOutlet],
+  animations: DIALOG_ANIMATIONS,
 })
 export class EndRentalDialog {
+  protected readonly next = inject(UiNext).on;
+
   open = input.required<boolean>();
   rental = input.required<RentalResponseDto>();
   busy = input<boolean>(false);
@@ -555,6 +541,13 @@ export class EndRentalDialog {
     this.intent() === 'cancel' ? 'Cancelar aluguel' : 'Concluir aluguel',
   );
 
+  /** Só cita a caução quando a seção dela existe: prometer "se houver" confundia. */
+  protected readonly askLabel = computed(() =>
+    this.showRefundSection()
+      ? 'Informe a data efetiva e a devolução da caução.'
+      : 'Informe a data efetiva do encerramento.',
+  );
+
   protected readonly confirmBtnClass = computed(() =>
     this.intent() === 'cancel'
       ? 'bg-red-500 hover:bg-red-600 focus-visible:ring-red-400'
@@ -725,7 +718,8 @@ export class EndRentalDialog {
   }
 
   protected onEscape(event: Event): void {
-    if (!this.open() || this.busy()) return;
+    // No visual novo quem ouve o Esc é a folha.
+    if (!this.open() || this.busy() || this.next()) return;
     event.preventDefault();
     this.cancelled.emit();
   }

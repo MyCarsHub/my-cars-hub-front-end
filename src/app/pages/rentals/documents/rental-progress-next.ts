@@ -81,7 +81,9 @@ export interface StepPanelContext {
               sizes="92px"
             />
           </div>
-          <p class="mt-2.5 max-w-105 text-base opacity-75">{{ hero().text }}</p>
+          @if (hero().text; as text) {
+            <p class="mt-2.5 max-w-105 text-base opacity-75">{{ text }}</p>
+          }
           <app-vehicle-thumb
             class="mt-6 hidden! min-h-50 w-full! flex-1 rounded-inner! lg:grid!"
             [vehicle]="vehicle()"
