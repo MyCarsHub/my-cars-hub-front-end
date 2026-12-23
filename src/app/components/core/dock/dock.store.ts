@@ -21,6 +21,8 @@ export interface DockOffer {
   readonly label: () => string;
   /** O desenho da ação na barra do detalhe. */
   readonly icon?: () => IconName;
+  /** Ação de só olhar (abrir um documento): o botão da barra é o claro, não o laranja. */
+  readonly quiet?: () => boolean;
   /** `from` é o botão da barra: é a ele que o foco volta. */
   run(from?: HTMLElement): void;
 }

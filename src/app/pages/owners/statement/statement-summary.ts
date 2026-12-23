@@ -31,24 +31,28 @@ export interface ReceiptView {
   template: `
     @let s = statement();
     <section class="statement-block rounded-2xl bg-surface p-5 lg:p-7 flex flex-col gap-5" aria-labelledby="statement-summary-title">
-      <h3 id="statement-summary-title" class="text-base font-semibold text-fg">Resumo</h3>
+      <h3 id="statement-summary-title" class="text-base next:text-lg font-semibold text-fg"><span class="next:hidden">Resumo</span><span class="hidden next:inline">Como chegou neste valor</span></h3>
 
-      <dl class="flex flex-col gap-2">
+      <dl class="flex flex-col gap-2 next:gap-3.5">
         @for (l of lines(); track l.key) {
           <div class="flex items-baseline justify-between gap-4" [attr.data-summary-line]="l.key">
-            <dt class="min-w-0 text-sm text-fg-soft">
+            <dt class="min-w-0 text-sm next:text-base text-fg-soft next:text-fg-muted">
               {{ l.label }}
-              @if (l.hint) { <span class="text-fg-subtle">· {{ l.hint }}</span> }
+              @if (l.hint) { <span class="text-fg-subtle next:block next:text-sm"><span class="next:hidden">· </span>{{ l.hint }}</span> }
               @if (l.key === 'fee' && s.feeRule) {
-                <span class="block mt-0.5 text-xs text-fg-subtle text-pretty" data-fee-rule>{{ s.feeRule }}</span>
+                <span class="block mt-0.5 text-xs next:text-sm text-fg-subtle text-pretty" data-fee-rule>{{ s.feeRule }}</span>
               }
             </dt>
-            <dd class="text-sm font-medium text-fg tabular-nums whitespace-nowrap">{{ l.sign ? l.sign + ' ' : '' }}{{ money(l.cents) }}</dd>
+            <dd class="text-sm next:text-base font-medium text-fg tabular-nums whitespace-nowrap">{{ l.sign ? l.sign + ' ' : '' }}{{ money(l.cents) }}</dd>
           </div>
         }
+        <div class="hidden next:flex items-baseline justify-between gap-4 pt-1 text-base font-semibold text-fg" data-summary-total>
+          <dt>{{ totalLabel() }}</dt>
+          <dd class="tabular-nums whitespace-nowrap">{{ money(shownTotal()) }}</dd>
+        </div>
       </dl>
 
-      <app-painted-card tone="green" data-statement-total>
+      <app-painted-card class="next:hidden" tone="green" data-statement-total>
         <div class="flex flex-col gap-1">
           <span class="text-sm text-white/85">{{ totalLabel() }}</span>
           <span class="text-4xl sm:text-5xl font-bold tabular-nums tracking-tight leading-none" data-total-value>{{ money(shownTotal()) }}</span>
@@ -104,7 +108,7 @@ export interface ReceiptView {
           >Mudar datas</button>
         }
       } @else if (!markable()) {
-        <p class="text-sm text-fg-muted text-pretty" data-mark-later>
+        <p class="next:hidden text-sm text-fg-muted text-pretty" data-mark-later>
           O período ainda está aberto. Dá para marcar o repasse a partir de {{ date(markFrom()) }}, quando ele termina.
         </p>
       } @else {
@@ -112,7 +116,7 @@ export interface ReceiptView {
           type="button"
           data-statement-mark
           (click)="mark.emit()"
-          class="press no-print w-full lg:w-auto lg:self-end min-h-12 px-6 rounded-xl bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold
+          class="press no-print next:hidden w-full lg:w-auto lg:self-end min-h-12 px-6 rounded-xl bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold
                  shadow-sm transition-colors duration-150
                  focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
         >Marcar como repassado</button>

@@ -1,15 +1,21 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
+import { PageCard } from '../../components/core/page-card/page-card';
 import { ListGroup, ListRow } from '../../components/core/list-group/list-group';
 import { StatusChip, StatusChipTone } from '../../components/core/status-chip/status-chip';
+import { VehicleThumb } from '../../components/vehicles/vehicle-thumb/vehicle-thumb';
 import { CarSinceSheet } from '../../components/owner-payouts/car-since-sheet';
+import { PlatePipe } from '../../pipes/plate.pipe';
 import { ApiErrorService } from '../../services/api-error.service';
 import { OwnerPayoutEditService } from '../../services/owner-payout-edit.service';
+import { UiNext } from '../../services/ui-next.service';
+import { VehiclePictures } from '../../services/vehicle-pictures';
 import { formatBRL } from '../../types/dashboard.types';
 import { CarSince } from '../../types/owner-payout-edit.types';
 import { OwnerVehicle } from '../../types/owner.types';
+import { rentedChip } from '../../utils/owner-payout-now';
 import { sinceLabel } from '../../utils/payout-edit-view';
 import { vehicleStatusMeta } from '../../utils/status-maps';
 
@@ -22,14 +28,53 @@ const MENU_ITEM = 'w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft
 
 /**
  * Os carros do proprietário, cada um com o dia desde quando o aluguel conta para ele e quanto
- * ficou de fora. A linha abre o carro; "Mudar a data" fica nos 3 pontos.
+ * ficou de fora. A linha abre o carro; "Mudar a data" fica nos 3 pontos. No visual novo cada carro é
+ * uma foto grande com o que rendeu no período do cartão laranja.
  */
 @Component({
   selector: 'app-owner-cars',
+  providers: [VehiclePictures],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ActionsMenu, ListGroup, ListRow, StatusChip, CarSinceSheet],
+  imports: [RouterLink, ActionsMenu, ListGroup, ListRow, PageCard, PlatePipe, StatusChip, CarSinceSheet, VehicleThumb],
   host: { class: 'block' },
   template: `
+    @if (next()) {
+      <app-page-card title="Carros">
+        <app-status-chip cardActions size="sm" [tone]="rented().tone" data-cars-rented>{{ rented().label }}</app-status-chip>
+        <div class="p-4 sm:p-6">
+          <ul class="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-2" [class.sm:grid-cols-2]="rows().length < 3">
+            @for (v of rows(); track v.id) {
+              <li class="relative min-w-0" data-owner-car>
+                <app-vehicle-thumb class="h-auto! w-full! lg:h-auto! lg:w-full! aspect-4/3 rounded-2xl!" [vehicle]="v.look" />
+                <div class="mt-2.5 flex items-start justify-between pl-1">
+                  <div class="min-w-0">
+                    <a
+                      [routerLink]="['/veiculos', v.id]"
+                      class="block text-base font-semibold text-fg after:absolute after:inset-0 after:rounded-2xl after:content-['']
+                             focus:outline-none focus-visible:after:ring-2 focus-visible:after:ring-primary-400"
+                    >{{ v.plate | plate }}</a>
+                    <span class="mt-0.5 block text-sm text-fg-muted">{{ v.name }}</span>
+                  </div>
+                  <app-actions-menu class="relative z-[1] -mt-2.5 -mr-1.5 shrink-0" [label]="'Ações do ' + v.plate" [menuWidth]="220" [pop]="true">
+                    <button type="button" role="menuitem" data-car-change-since (click)="changing.set(v.id)" [class]="menuItem">Mudar a data</button>
+                    <a role="menuitem" [routerLink]="['/veiculos', v.id]" [class]="menuItem">Ver o carro</a>
+                  </app-actions-menu>
+                </div>
+                <div class="space-y-1 pl-1 text-sm text-fg-muted tabular-nums">
+                  @if (v.amount) { <b class="mt-1 block text-lg font-medium text-fg" data-car-amount>{{ v.amount }}</b> }
+                  @if (!v.isRented) { <span class="block">{{ v.status }}</span> }
+                  @if (v.document) { <span class="block" data-vehicle-document>Documento do carro: {{ v.document }}</span> }
+                  @if (v.since) { <span class="block" data-car-since>{{ v.since }}</span> }
+                  @if (v.leftOut) { <span class="block" data-car-left-out>{{ v.leftOut }}</span> }
+                </div>
+              </li>
+            } @empty {
+              <li class="col-span-full text-base text-fg-muted">Nenhum carro ligado a este proprietário. Escolha-o no cadastro do veículo.</li>
+            }
+          </ul>
+        </div>
+      </app-page-card>
+    } @else {
     <app-list-group [heading]="'Carros dele (' + vehicles().length + ')'" flushTop>
       @for (v of rows(); track v.id) {
         <div appListRow data-owner-car>
@@ -56,6 +101,7 @@ const MENU_ITEM = 'w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft
         <div appListRow><span class="t"><small>Nenhum carro ligado a este proprietário. Escolha-o no cadastro do veículo.</small></span></div>
       }
     </app-list-group>
+    }
     @if (failed()) {
       <p class="mt-2 px-1.5 text-sm text-fg-muted" data-cars-since-error>
         Não deu para ler desde quando cada carro conta.
@@ -75,15 +121,19 @@ const MENU_ITEM = 'w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft
     }
   `,
 })
-export class OwnerCars implements OnInit {
+export class OwnerCars {
+  protected readonly next = inject(UiNext).on;
   private readonly service = inject(OwnerPayoutEditService);
   private readonly apiErrors = inject(ApiErrorService);
+  private readonly pictures = inject(VehiclePictures);
 
   readonly ownerId = input.required<string>();
   readonly ownerName = input.required<string>();
   readonly vehicles = input.required<readonly OwnerVehicle[]>();
   /** O proprietário tem CPF e CNPJ: cada carro diz qual dos dois usa (FIX-0984). */
   readonly showDocument = input(false);
+  /** O que cada carro rendeu no período da tela, por id (visual novo). */
+  readonly amounts = input<ReadonlyMap<string, number>>(new Map());
   /** Uma data mudou: os totais do proprietário precisam vir de novo. */
   readonly changed = output<void>();
 
@@ -92,13 +142,20 @@ export class OwnerCars implements OnInit {
   protected readonly failed = signal(false);
   private readonly since = signal<ReadonlyMap<string, CarSince>>(new Map());
 
+  protected readonly rented = computed(() => rentedChip(this.vehicles().map((v) => v.status)));
+
   protected readonly rows = computed(() =>
     this.vehicles().map((v) => {
       const s = this.since().get(v.id);
+      const cents = this.amounts().get(v.id);
       return {
         id: v.id,
         plate: v.plate,
         line: [[v.brand, v.model].filter(Boolean).join(' '), v.yearModel].filter(Boolean).join(' · '),
+        name: [v.model ?? v.brand, v.yearModel].filter(Boolean).join(', '),
+        look: this.pictures.of(v.id, v.model),
+        amount: cents === undefined ? null : formatBRL(cents),
+        isRented: v.status === 'RENTED',
         document: this.showDocument() ? (v.ownerDocumentType ?? null) : null,
         tone: VEHICLE_TONE[v.status ?? ''] ?? ('neutral' as const),
         status: vehicleStatusMeta(v.status).label,
@@ -108,8 +165,15 @@ export class OwnerCars implements OnInit {
     }),
   );
 
-  ngOnInit(): void {
-    this.load();
+  constructor() {
+    effect(() => {
+      this.ownerId();
+      untracked(() => this.load());
+    });
+    effect(() => {
+      const ids = this.vehicles().map((v) => v.id);
+      if (this.next()) untracked(() => this.pictures.load(ids));
+    });
   }
 
   protected load(): void {

@@ -68,7 +68,7 @@ export class PayoutMarkFlow {
   protected readonly marking = signal<PayoutToMark | null>(null);
   /** Marcar foi recusado e o repasse está sendo lido de novo. */
   protected readonly reloading = signal(false);
-  protected readonly changing = signal<PayoutToMark | null>(null);
+  protected readonly changing = signal<PayoutToOpen | null>(null);
 
   /**
    * A folha abre com o valor a repassar que a lista já tem, o mesmo do extrato. Back que não o
@@ -145,8 +145,8 @@ export class PayoutMarkFlow {
     this.reloading.set(false);
   }
 
-  /** "Mudar" na folha de marcar: ela sai e entra a de "Mudar datas" do mesmo repasse. */
-  protected changeDates(row: PayoutToMark): void {
+  /** "Mudar" na folha de marcar (ela sai e entra a de "Mudar datas") ou direto da página. */
+  changeDates(row: PayoutToOpen): void {
     this.closeMark();
     this.changing.set(row);
   }

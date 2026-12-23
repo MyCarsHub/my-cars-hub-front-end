@@ -151,7 +151,7 @@ describe('OwnersOverview (Proprietários no visual novo)', () => {
   it('o mês que fechou é marcado daqui mesmo, sem voltar uma página', () => {
     const { fixture, el, text, card } = setup();
     const olivia = card('Olívia');
-    expect(text('[data-owner-ready]', olivia)).toBe('Falta marcar Novembro de 2026, R$ 3.900,00');
+    expect(text('[data-owner-ready]', olivia)).toBe('Falta marcar novembro, R$ 3.900,00');
     (olivia.querySelector('[data-owner-mark]') as HTMLButtonElement).click();
     fixture.detectChanges();
     const sheet = el.ownerDocument.querySelector('app-mark-payout-sheet');

@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { Router, ActivatedRoute } from '@angular/router';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
@@ -8,7 +9,10 @@ import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dial
 import { DetailActions } from '../../components/core/detail-actions/detail-actions';
 import { KvList } from '../../components/core/kv-list/kv-list';
 import { ListGroup, ListRow } from '../../components/core/list-group/list-group';
+import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { KpiCard } from '../../components/kpi-card/kpi-card';
+import { DataListMenuItem } from '../../components/lists/data-list/data-list-menu-item';
+import { Icon } from '../../components/core/icon/icon';
 import { NotesPanel } from '../../components/notes/notes-panel';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { ApiErrorService } from '../../services/api-error.service';
@@ -17,6 +21,7 @@ import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.s
 import { OwnersService } from '../../services/owners.service';
 import { UiNext } from '../../services/ui-next.service';
 import { formatBRL } from '../../types/dashboard.types';
+import type { PeriodStatement } from '../../types/owner-period.types';
 import { OwnerDetail as Detail, OwnerPayoutRow } from '../../types/owner.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import {
@@ -35,6 +40,7 @@ import { OWNER_INVITE_PARAM } from '../../utils/owner-access-view';
 import { formatPhoneDisplay } from '../../utils/phone-mask';
 import { OwnerAccessCard } from './owner-access-card';
 import { OwnerCars } from './owner-cars';
+import { OwnerPayoutNow } from './owner-payout-now';
 import { OwnerStatementEmailCard } from './owner-statement-email-card';
 import { OwnerPayoutHistory } from './payouts/owner-payout-history';
 
@@ -57,6 +63,12 @@ import { OwnerPayoutHistory } from './payouts/owner-payout-history';
     OwnerStatementEmailCard,
     NotesPanel,
     OwnerPayoutHistory,
+    OwnerPayoutNow,
+    LoadFailed,
+    DataListMenuItem,
+    Icon,
+    RouterLink,
+    NgTemplateOutlet,
   ],
   templateUrl: './owner-detail.html',
 })
@@ -79,6 +91,13 @@ export class OwnerDetail implements OnInit {
   /** Os meses do proprietário (`/v1/owners/{id}/payouts`), do mais novo, cada um com os períodos. */
   protected readonly history = signal<OwnerPayoutRow[]>([]);
   protected readonly loading = signal(true);
+  /** O repasse em foco no visual novo: a ação principal e as datas são dele. */
+  protected readonly payout = viewChild(OwnerPayoutNow);
+  private readonly statement = signal<PeriodStatement | null>(null);
+  /** O que cada carro rendeu no período em foco. */
+  protected readonly carAmounts = computed(
+    () => new Map((this.statement()?.cars ?? []).map((c) => [c.vehicleId, c.totalCents])),
+  );
   protected readonly error = signal<string | null>(null);
   protected readonly confirming = signal(false);
   protected readonly deleting = signal(false);
@@ -124,13 +143,25 @@ export class OwnerDetail implements OnInit {
   protected readonly subtitle = computed(() => {
     const d = this.detail();
     if (!d) return '';
-    return `${carCountLabel(d.vehicles.length)} · cadastrado em ${fullDate(d.owner.createdDate)}`;
+    const cars = carCountLabel(d.vehicles.length);
+    if (this.uiNext()) return `${cars}, no cadastro desde ${fullDate(d.owner.createdDate)}`;
+    return `${cars} · cadastrado em ${fullDate(d.owner.createdDate)}`;
   });
   protected readonly deleteReason = computed(() =>
     (this.detail()?.vehicles.length ?? 0) > 0 ? 'Tire os carros deste proprietário antes de excluir.' : null,
   );
 
+  protected onStatement(s: PeriodStatement | null): void {
+    this.statement.set(s);
+  }
+
   ngOnInit(): void {
+    this.load();
+  }
+
+  protected load(): void {
+    this.loading.set(true);
+    this.error.set(null);
     forkJoin({
       detail: this.ownersService.get(this.id),
       history: this.periodsService.history(this.id),
@@ -148,13 +179,13 @@ export class OwnerDetail implements OnInit {
     });
   }
 
-  /** Mudou desde quando um carro conta: os totais dos períodos vêm de novo do back. */
+  /** Repassado, datas mudadas ou mudou desde quando um carro conta: os totais dos períodos vêm de novo do back. */
   protected reloadHistory(): void {
     this.periodsService.history(this.id).subscribe({
       next: (history) => this.history.set(history),
       error: (err: unknown) =>
         this.notifications.error(
-          this.apiErrors.messageFor(err, 'A data foi salva, mas os totais não atualizaram. Recarregue a página.'),
+          this.apiErrors.messageFor(err, 'Foi salvo, mas os totais não atualizaram. Recarregue a página.'),
         ),
     });
   }
@@ -195,5 +226,8 @@ export class OwnerDetail implements OnInit {
   protected readonly frequencyLabel = payoutFrequencyLabel;
   protected readonly fullDate = fullDate;
   protected readonly phone = formatPhoneDisplay;
-  protected readonly address = addressLine;
+  protected readonly address = computed(() => {
+    const line = addressLine(this.detail()?.owner.address);
+    return this.uiNext() ? (line?.replaceAll(' · ', ', ') ?? null) : line;
+  });
 }

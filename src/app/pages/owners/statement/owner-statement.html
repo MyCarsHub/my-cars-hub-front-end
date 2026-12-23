@@ -1,5 +1,5 @@
 <app-default-page-layout title="Prestação de contas" [description]="statement()?.ownerName ?? ''">
-  <app-back-link pageBack placement="top" [link]="['/proprietarios', 'repasses']" label="Repasses" />
+  <app-back-link pageBack placement="top" [link]="next() ? ['/proprietarios', ownerId] : ['/proprietarios', 'repasses']" [label]="next() ? 'Proprietário' : 'Repasses'" />
 
   @if (chip(); as c) {
     <app-status-chip pageBadge size="sm" [tone]="c.tone" data-statement-chip>{{ c.label }}</app-status-chip>
@@ -11,7 +11,7 @@
       data-statement-share
       (click)="share()"
       [disabled]="!statement()"
-      class="press flex-1 md:flex-none min-h-11 px-4 rounded-xl bg-surface text-fg-soft hover:text-fg text-sm font-semibold
+      class="press flex-1 md:flex-none next:max-lg:hidden next:rounded-button next:min-h-action next:text-base min-h-11 px-4 rounded-xl bg-surface text-fg-soft hover:text-fg text-sm font-semibold
              inline-flex items-center justify-center gap-2 shadow-[0_1px_2px_rgb(0_0_0/0.06)] dark:shadow-none disabled:opacity-50
              focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
     >
@@ -20,7 +20,11 @@
       </svg>
       Compartilhar
     </button>
-    <app-actions-menu label="Mais ações do extrato" [menuWidth]="240" [pop]="true">
+    <app-actions-menu [page]="next()" [attr.data-page-menu]="next() ? '' : null" label="Mais ações do extrato" [heading]="statement()?.ownerName ?? null" subtitle="Prestação de contas" [menuWidth]="240" [pop]="true">
+      @if (next() && statement()) {
+        <button type="button" role="menuitem" data-menu-share (click)="share()"
+          class="lg:hidden w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">Compartilhar</button>
+      }
       @if (statement() && !locked()) {
         <button type="button" role="menuitem" data-menu-dates (click)="changeDates()"
           class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">Mudar datas</button>
@@ -55,6 +59,7 @@
   <div class="flex flex-col gap-5 lg:gap-6">
     <app-period-stepper
       class="lg:max-w-[520px] no-print"
+      [pill]="next()"
       [title]="navTitle()"
       [swapKey]="key()"
       [isCurrent]="isCurrent()"
@@ -91,14 +96,18 @@
         [ownerName]="s.ownerName"
         (include)="edit.sheet.set({ kind: 'since', vehicleId: $event })"
       />
+      @if (next()) {
+        <app-statement-hero class="no-print" [statement]="s" [today]="today" (mark)="marking.set(true)" />
+      }
       <article class="mch-statement flex flex-col gap-4 lg:gap-5" [class.theme-paper]="printing()" aria-labelledby="statement-doc-title">
-        <header class="statement-block enter-up rounded-2xl bg-surface p-5 lg:p-7 flex flex-col gap-5">
-          <div class="flex flex-col gap-1">
+        <header class="next:order-last statement-block enter-up rounded-2xl bg-surface p-5 lg:p-7 flex flex-col gap-5">
+          <h3 class="hidden next:block text-lg font-semibold text-fg">Quem recebe</h3>
+          <div class="next:hidden flex flex-col gap-1">
             <p class="text-xs font-semibold uppercase tracking-[0.12em] text-fg-subtle" data-statement-admin>{{ administrator() }}</p>
             <h2 id="statement-doc-title" class="text-2xl lg:text-3xl font-bold tracking-tight text-fg text-balance">Prestação de Contas</h2>
             <p class="text-base font-medium text-fg-soft tabular-nums" data-statement-doc-period>{{ docPeriod() }}</p>
           </div>
-          <dl class="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-4 text-sm">
+          <dl class="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-4 text-sm next:text-base">
             <div>
               <dt class="text-fg-subtle">Locador (proprietário)</dt>
               <dd class="mt-0.5 font-medium text-fg">{{ s.ownerName }}@if (s.documentMasked) {<span class="block text-xs font-normal text-fg-subtle tabular-nums">{{ s.documentMasked }}</span>}</dd>
@@ -110,6 +119,10 @@
             <div>
               <dt class="text-fg-subtle">Carros no período</dt>
               <dd class="mt-0.5 font-medium text-fg tabular-nums">{{ s.cars.length }}</dd>
+            </div>
+            <div class="hidden next:block">
+              <dt class="text-fg-subtle">Administradora</dt>
+              <dd class="mt-0.5 font-medium text-fg">{{ administrator() }}</dd>
             </div>
           </dl>
         </header>
@@ -132,6 +145,7 @@
             [locked]="locked()"
             [settledLater]="settledLater()"
             [showTotal]="s.cars.length > 1"
+            [picture]="pictures.of(c.vehicleId, c.model)"
             (add)="addReimbursement($event)"
             (edit)="editReimbursement($event)"
             (remove)="deleting.set($event)"

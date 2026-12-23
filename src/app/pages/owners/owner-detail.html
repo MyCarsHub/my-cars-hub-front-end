@@ -23,14 +23,60 @@
       [deleteDisabled]="deleteReason() !== null"
       [deleteDisabledReason]="deleteReason()"
       (delete)="confirming.set(true)"
-    />
+    >
+      <a dataListMenuItem [routerLink]="['/proprietarios', d.owner.id, 'repasse']" [queryParams]="payout()?.statementQuery() ?? {}" data-owner-menu-statement>
+        <app-icon name="receipt" [size]="24" /> Ver prestação de contas
+      </a>
+      @if (payout()?.datesEditable()) {
+        <button type="button" dataListMenuItem (click)="payout()?.changeDates()" data-owner-menu-dates>
+          <app-icon name="calendar" [size]="24" /> Mudar datas do repasse
+        </button>
+      }
+    </app-detail-actions>
   }
 
   @if (loading()) {
     <div class="h-40 rounded-2xl bg-placeholder-fill animate-pulse" aria-busy="true"></div>
   } @else if (error(); as loadError) {
-    <app-alert-banner variant="error" [message]="loadError" />
+    @if (uiNext() && !detail()) {
+      <app-load-failed [message]="loadError" (retry)="load()" />
+    } @else {
+      <app-alert-banner variant="error" [message]="loadError" />
+    }
   } @else if (detail(); as d) {
+    @if (uiNext()) {
+      <div class="grid items-start gap-(--spacing-stack) lg:grid-cols-[minmax(0,1fr)_23.75rem]">
+        <div class="min-w-0 space-y-stack">
+          <app-owner-payout-now
+            [owner]="d.owner"
+            [history]="history()"
+            [today]="today"
+            (changed)="reloadHistory()"
+            (loaded)="onStatement($event)"
+          />
+          <app-owner-cars
+            [ownerId]="d.owner.id"
+            [ownerName]="d.owner.fullName"
+            [vehicles]="d.vehicles"
+            [amounts]="carAmounts()"
+            [showDocument]="!!d.owner.cpfMasked && !!d.owner.cnpjMasked"
+            (changed)="reloadHistory()"
+          />
+          <app-owner-payout-history [ownerId]="d.owner.id" [rows]="history()" [today]="today" [focus]="payout()?.period()?.key ?? null" />
+        </div>
+        <div class="min-w-0">
+          <app-owner-access-card
+            [ownerId]="d.owner.id"
+            [ownerName]="d.owner.fullName"
+            [autoInvite]="autoInvite"
+            (autoInviteDone)="clearInviteParam()"
+          />
+          <app-owner-statement-email-card [ownerId]="d.owner.id" />
+          <ng-container [ngTemplateOutlet]="dataCard" />
+          <app-notes-panel linkType="OWNER" [linkId]="d.owner.id" [linkLabel]="d.owner.fullName" />
+        </div>
+      </div>
+    } @else {
     <div class="flex flex-col gap-4 lg:gap-6">
       <section class="grid gap-3 grid-cols-2 lg:grid-cols-4" aria-label="Resumo do proprietário">
         <div
@@ -72,27 +118,7 @@
       </section>
 
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-x-6 items-start">
-        <app-list-group heading="Dados" flushTop>
-          <div appListRow>
-            <span class="t">
-              <b>{{ d.owner.fullName }}</b>
-              <small class="tabular-nums">{{ documentLabel(d.owner) }}</small>
-            </span>
-          </div>
-          <dl appKvList>
-            @if (d.owner.cpfMasked && d.owner.cnpjMasked) {
-              <div><dt>CNPJ</dt><dd class="tabular-nums" data-owner-cnpj-line>{{ d.owner.cnpjMasked }}</dd></div>
-            }
-            <div><dt>Telefone</dt><dd class="tabular-nums">{{ d.owner.phone ? phone(d.owner.phone) : 'Falta completar' }}</dd></div>
-            <div><dt>E-mail</dt><dd>{{ d.owner.email || '—' }}</dd></div>
-            <div><dt>Endereço</dt><dd data-owner-address-line>{{ address(d.owner.address) ?? '—' }}</dd></div>
-            <div><dt>Chave Pix</dt><dd>{{ d.owner.pixKeyMasked || 'Falta completar' }}</dd></div>
-            <div><dt>Repasse</dt><dd>{{ frequencyLabel(d.owner.payoutFrequency) }}</dd></div>
-            <div><dt>Taxa de administração</dt><dd>{{ feeLabel(d.owner.feeType, d.owner.feeValue, d.owner.payoutFrequency) }}</dd></div>
-            <div><dt>Administradora</dt><dd>{{ d.owner.administratorName || 'Nome da sua locadora' }}</dd></div>
-            <div><dt>Autorização LGPD</dt><dd>{{ d.owner.consentAt ? 'Declarada em ' + fullDate(d.owner.consentAt) : '—' }}</dd></div>
-          </dl>
-        </app-list-group>
+        <ng-container [ngTemplateOutlet]="dataCard" />
 
         <app-owner-access-card
           class="lg:order-3"
@@ -127,13 +153,39 @@
           (delete)="confirming.set(true)"
         />
       </div>
-      <!-- No visual novo o motivo fica embaixo do Excluir, dentro do menu. -->
-      @if (!uiNext() && deleteReason(); as reason) {
+      @if (deleteReason(); as reason) {
         <p class="text-[13px] text-fg-subtle lg:text-right">{{ reason }}</p>
       }
     </div>
+    }
   }
 </app-default-page-layout>
+
+<ng-template #dataCard>
+  @if (detail(); as d) {
+        <app-list-group heading="Dados" flushTop>
+          <div appListRow>
+            <span class="t">
+              <b>{{ d.owner.fullName }}</b>
+              <small class="tabular-nums">{{ documentLabel(d.owner) }}</small>
+            </span>
+          </div>
+          <dl appKvList>
+            @if (d.owner.cpfMasked && d.owner.cnpjMasked) {
+              <div><dt>CNPJ</dt><dd class="tabular-nums" data-owner-cnpj-line>{{ d.owner.cnpjMasked }}</dd></div>
+            }
+            <div><dt>Telefone</dt><dd class="tabular-nums">{{ d.owner.phone ? phone(d.owner.phone) : 'Falta completar' }}</dd></div>
+            <div><dt>E-mail</dt><dd>{{ d.owner.email || '—' }}</dd></div>
+            <div><dt class="next:flex-none!">Endereço</dt><dd data-owner-address-line>{{ address() ?? '—' }}</dd></div>
+            <div><dt>Chave Pix</dt><dd>{{ d.owner.pixKeyMasked || 'Falta completar' }}</dd></div>
+            <div><dt>Repasse</dt><dd>{{ frequencyLabel(d.owner.payoutFrequency) }}</dd></div>
+            <div><dt>Taxa de administração</dt><dd>{{ feeLabel(d.owner.feeType, d.owner.feeValue, d.owner.payoutFrequency) }}</dd></div>
+            <div><dt>Administradora</dt><dd>{{ d.owner.administratorName || 'Nome da sua locadora' }}</dd></div>
+            <div><dt>Autorização LGPD</dt><dd>{{ d.owner.consentAt ? 'Declarada em ' + fullDate(d.owner.consentAt) : '—' }}</dd></div>
+          </dl>
+        </app-list-group>
+  }
+</ng-template>
 
 <app-confirm-dialog
   [open]="confirming()"

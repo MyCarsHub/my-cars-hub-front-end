@@ -8,8 +8,10 @@ import {
   OnInit,
   ViewEncapsulation,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
@@ -18,6 +20,7 @@ import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu'
 import { BackLink } from '../../../components/core/back-link/back-link';
 import { ConfirmDialog } from '../../../components/core/confirm-dialog/confirm-dialog';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
+import { DockStore } from '../../../components/core/dock/dock.store';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
 import { CarSinceSheet } from '../../../components/owner-payouts/car-since-sheet';
 import { ChangePayoutDatesSheet } from '../../../components/owner-payouts/change-payout-dates-sheet';
@@ -36,6 +39,8 @@ import { ApiErrorService } from '../../../services/api-error.service';
 import { NotificationService } from '../../../services/notification.service';
 import { OwnerPayoutPeriodsService } from '../../../services/owner-payout-periods.service';
 import { OwnerReimbursementsService } from '../../../services/owner-reimbursements.service';
+import { UiNext } from '../../../services/ui-next.service';
+import { VehiclePictures } from '../../../services/vehicle-pictures';
 import { SessionService } from '../../../services/session.service';
 import { PeriodOwnerRow, PeriodStatement } from '../../../types/owner-period.types';
 import { isImageUrl } from '../../../utils/open-signed-url';
@@ -49,11 +54,13 @@ import {
   statementFileName,
   withPeriod,
 } from '../../../utils/payout-periods';
+import { payoutState } from '../../../utils/owner-payout-now';
 import { cannotMark, payoutTitle } from '../../../utils/payout-edit-view';
 import { breakdownChip } from '../../../utils/period-breakdown';
 import { StatementCarSection } from './statement-car';
 import { StatementEdit } from './statement-edit';
 import { StatementEmail } from './statement-email';
+import { StatementHero } from './statement-hero';
 import { ReceiptView, StatementSummary } from './statement-summary';
 
 /** Até um ano de semanas para trás no seletor (o máximo do back). */
@@ -78,7 +85,7 @@ type SheetState =
   // Só a folha de impressão (prefixada, `@media print`): precisa alcançar o body e o shell.
   encapsulation: ViewEncapsulation.None,
   styleUrl: './owner-statement.print.css',
-  providers: [StatementEmail, StatementEdit],
+  providers: [StatementEmail, StatementEdit, VehiclePictures],
   imports: [
     RouterLink,
     DefaultPageLayout,
@@ -89,6 +96,7 @@ type SheetState =
     ConfirmDialog,
     StatementCarSection,
     StatementSummary,
+    StatementHero,
     MarkPayoutSheet,
     ReimbursementSheet,
     PeriodStepper,
@@ -111,10 +119,15 @@ export class OwnerStatement implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly doc = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly dock = inject(DockStore);
+  /** Visual novo: o cartão laranja no topo e a ação na barra de baixo. A folha impressa não muda. */
+  protected readonly next = inject(UiNext).on;
+  protected readonly pictures = inject(VehiclePictures);
   protected readonly email = inject(StatementEmail);
   protected readonly edit = inject(StatementEdit);
 
   protected readonly ownerId = this.route.snapshot.paramMap.get('id') ?? '';
+  private shareAsked = this.route.snapshot.queryParamMap.get('compartilhar') === '1';
   protected readonly history = signal<PeriodOwnerRow[]>([]);
   protected readonly key = signal<string | null>(null);
   protected readonly statement = signal<PeriodStatement | null>(null);
@@ -135,7 +148,7 @@ export class OwnerStatement implements OnInit {
 
   protected readonly loading = computed(() => this.statement() === null && this.error() === null);
   protected readonly locked = computed(() => this.statement()?.status === 'PAID');
-  private readonly today = todayInBusinessTz();
+  protected readonly today = todayInBusinessTz();
   protected readonly markable = computed(() => {
     const s = this.statement();
     return !!s && canMarkPeriod(s.period, this.today);
@@ -211,6 +224,28 @@ export class OwnerStatement implements OnInit {
     return state?.kind === 'edit' ? state.item : null;
   });
 
+  constructor() {
+    effect((onCleanup) => {
+      const s = this.statement();
+      if (!this.next() || !s) return;
+      const ready = payoutState({ status: s.status, end: s.period.end }, this.today) === 'ready' && !s.settledLater;
+      onCleanup(
+        untracked(() =>
+          this.dock.take({
+            label: () => (ready ? 'Marcar como repassado' : 'Compartilhar'),
+            icon: () => (ready ? 'check' : 'upload'),
+            quiet: () => !ready,
+            run: () => (ready ? this.marking.set(true) : this.share()),
+          }),
+        ),
+      );
+    });
+    effect(() => {
+      const ids = (this.statement()?.cars ?? []).map((c) => c.vehicleId);
+      if (this.next()) untracked(() => this.pictures.load(ids));
+    });
+  }
+
   ngOnInit(): void {
     if (!this.email.owner()) this.email.load(this.ownerId);
     this.periods.periods(this.ownerId, HISTORY_LIMIT).subscribe({
@@ -243,7 +278,7 @@ export class OwnerStatement implements OnInit {
     }
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { periodo: key, mes: null },
+      queryParams: { periodo: key, mes: null, ...(this.shareAsked && { compartilhar: null }) },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
@@ -326,6 +361,7 @@ export class OwnerStatement implements OnInit {
   private loadReceipt(s: PeriodStatement): void {
     if (s.status !== 'PAID' || !s.hasReceipt) {
       this.receipt.set(null);
+      this.shareIfAsked();
       return;
     }
     this.receiptLoading.set(true);
@@ -333,11 +369,13 @@ export class OwnerStatement implements OnInit {
       next: ({ url }) => {
         this.receiptLoading.set(false);
         this.receipt.set({ url, image: isImageUrl(url) });
+        this.shareIfAsked();
       },
       error: (err: unknown) => {
         this.apiErrors.claim(err);
         this.receiptLoading.set(false);
         this.receipt.set(null);
+        this.shareIfAsked();
       },
     });
   }
@@ -441,6 +479,13 @@ export class OwnerStatement implements OnInit {
         this.notifications.error(this.apiErrors.messageFor(err, 'Não foi possível excluir o reembolso.'));
       },
     });
+  }
+
+  /** `?compartilhar=1`: veio do "Compartilhar" da página do proprietário. Vale uma vez. */
+  private shareIfAsked(): void {
+    if (!this.shareAsked) return;
+    this.shareAsked = false;
+    this.share();
   }
 
   /**

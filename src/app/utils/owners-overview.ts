@@ -19,6 +19,7 @@ import {
   openLine,
   payoutChip,
 } from './owners-view';
+import { periodWord } from './owner-payout-now';
 import {
   canMarkPeriod,
   dayMonth,
@@ -196,7 +197,7 @@ function overviewRow(
     chip: r ? payoutChip(r.status) : null,
     note: r?.note ?? null,
     ready,
-    readyText: ready && !same ? `Falta marcar ${periodShort(ready.period)}${amount}${more}` : null,
+    readyText: ready && !same ? `Falta marcar ${periodWord(ready.period)}${amount}${more}` : null,
     statement: r?.periodKey ? { periodo: r.periodKey } : { mes: month },
   };
 }
