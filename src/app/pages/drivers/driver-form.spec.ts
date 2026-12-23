@@ -7,6 +7,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { Router } from '@angular/router';
 
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { DriverForm } from './driver-form';
 import { DriverService } from '../../services/driver.service';
 import { CepService } from '../../services/cep.service';
@@ -19,6 +20,7 @@ import type {
   DriverResponse,
   UpdateDriverRequest,
 } from '../../types/driver.types';
+import { PHONES, acceptsPaste } from '../../utils/phone-cases.testing';
 
 /**
  * Covers the RG mask behavior:
@@ -26,7 +28,7 @@ import type {
  *  - the form control holds ONLY digits;
  *  - loading an existing driver with digits-only RG re-formats for display.
  */
-describe('DriverForm — RG mask', () => {
+describe.each(LOOKS)('DriverForm — RG mask ($look)', ({ next }) => {
   function configure(driver: DriverResponse | null): {
     createSpy: ReturnType<typeof vi.fn>;
     updateSpy: ReturnType<typeof vi.fn>;
@@ -42,9 +44,10 @@ describe('DriverForm — RG mask', () => {
     TestBed.configureTestingModule({
       imports: [DriverForm],
       providers: [
+        ...lookProviders(next),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: activatedRoute },
-        { provide: DriverService, useValue: { getOne, create: createSpy, update: updateSpy } },
+        { provide: DriverService, useValue: { getOne, create: createSpy, update: updateSpy, listDocuments: () => of([]) } },
         { provide: CepService, useValue: { lookup: vi.fn().mockReturnValue(of(null)) } },
       ],
     });
@@ -149,7 +152,7 @@ describe('DriverForm — RG mask', () => {
  *    nunca um segundo POST, e reenvia SÓ o que não subiu;
  *  - o bloco é decidido pela ROTA: some na edição, sobrevive à promoção.
  */
-describe('DriverForm — anexos no cadastro (FEAT-0054)', () => {
+describe.each(LOOKS)('DriverForm — anexos no cadastro (FEAT-0054) ($look)', ({ next }) => {
   const savedDriver = { id: 'drv-9' } as DriverResponse;
   const uploadedDoc = { id: 'doc-1' } as DriverDocument;
 
@@ -187,6 +190,7 @@ describe('DriverForm — anexos no cadastro (FEAT-0054)', () => {
     TestBed.configureTestingModule({
       imports: [DriverForm],
       providers: [
+        ...lookProviders(next),
         provideRouter([]),
         ApiErrorService,
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => routeId } } } },
@@ -232,7 +236,7 @@ describe('DriverForm — anexos no cadastro (FEAT-0054)', () => {
   function pick(kind: DriverDocumentKind, file: File): void {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
-    const slot = host.querySelector<HTMLButtonElement>(`[data-doc-slot="${kind}"] > button`);
+    const slot = host.querySelector<HTMLButtonElement>(`[data-doc-slot="${kind}"] button`);
     if (!slot) throw new Error(`slot ${kind} não está na tela`);
     slot.click();
     fixture.detectChanges();
@@ -408,8 +412,8 @@ describe('DriverForm — anexos no cadastro (FEAT-0054)', () => {
   /** FIX-0228: "Documentos (opcional)" (como no vehicle-form) e ANTES do Status. */
   it('no cadastro o card chama "Documentos (opcional)" e vem antes do Status', () => {
     const text = pageText();
-    const docs = text.indexOf('Documentos (opcional)');
-    const status = text.indexOf('Status');
+    const docs = text.indexOf(next ? 'Documentos' : 'Documentos (opcional)');
+    const status = text.indexOf(next ? 'Situação' : 'Status');
     expect(docs).toBeGreaterThan(-1);
     expect(status).toBeGreaterThan(-1);
     expect(docs).toBeLessThan(status);
@@ -418,8 +422,10 @@ describe('DriverForm — anexos no cadastro (FEAT-0054)', () => {
   /** FIX-0226: descrição com o texto EXATO da regra de um arquivo por tipo. */
   it('descreve o bloco com o texto exato', () => {
     expect(pageText()).toContain(
-      'Toque em um tipo para anexar os documentos do motorista. ' +
-        'São aceitos PDF, JPG ou PNG até 10MB cada.',
+      next
+        ? 'JPG, PNG ou PDF, até 10 MB cada'
+        : 'Toque em um tipo para anexar os documentos do motorista. ' +
+            'São aceitos PDF, JPG ou PNG até 10MB cada.',
     );
   });
 
@@ -435,6 +441,10 @@ describe('DriverForm — anexos no cadastro (FEAT-0054)', () => {
     pick('CNH', new File(['a'], 'cnh.jpg', { type: 'image/jpeg' }));
     fixture.detectChanges();
 
+    if (next) {
+      expect((fixture.nativeElement as HTMLElement).querySelector('[aria-label^="Substituir CNH"]')).not.toBeNull();
+      return;
+    }
     expect(pageText()).toContain('Substituir');
     // Os slots ainda vazios continuam com "Anexar".
     expect(pageText()).toContain('Anexar');
@@ -452,7 +462,7 @@ describe('DriverForm — anexos no cadastro (FEAT-0054)', () => {
  *
  * Interações pelo DOM real: cliques nos botões e `input` nos campos.
  */
-describe('DriverForm — contatos de terceiros (FEAT-0067)', () => {
+describe.each(LOOKS)('DriverForm — contatos de terceiros (FEAT-0067) ($look)', ({ next }) => {
   const savedDriver = { id: 'drv-9' } as DriverResponse;
 
   /**
@@ -499,6 +509,7 @@ describe('DriverForm — contatos de terceiros (FEAT-0067)', () => {
     TestBed.configureTestingModule({
       imports: [DriverForm],
       providers: [
+        ...lookProviders(next),
         provideRouter([]),
         ApiErrorService,
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => routeId } } } },
@@ -507,6 +518,7 @@ describe('DriverForm — contatos de terceiros (FEAT-0067)', () => {
           useValue: {
             // Na rota de edição o getOne EMITE — ver o comentário de `editDriver`.
             getOne: vi.fn().mockReturnValue(routeId ? of(loaded) : EMPTY),
+            listDocuments: vi.fn().mockReturnValue(of([])),
             create,
             update,
             uploadDocument: vi.fn().mockReturnValue(EMPTY),
@@ -533,7 +545,7 @@ describe('DriverForm — contatos de terceiros (FEAT-0067)', () => {
 
   function addButton(): HTMLButtonElement {
     const btn = Array.from(el().querySelectorAll('button')).find((b) =>
-      (b.textContent ?? '').includes('Adicionar contato'),
+      `${b.textContent} ${b.getAttribute('aria-label')}`.includes('Adicionar contato'),
     );
     if (!btn) throw new Error('o botão "+ Adicionar contato" não está na tela');
     return btn;
@@ -627,8 +639,12 @@ describe('DriverForm — contatos de terceiros (FEAT-0067)', () => {
 
     addContact();
     expect(blocks()).toHaveLength(3);
-    expect(addButton().disabled).toBe(true);
     expect(el().textContent).toContain('Limite de 3 contatos atingido');
+    if (next) {
+      expect(() => addButton()).toThrow();
+      return;
+    }
+    expect(addButton().disabled).toBe(true);
 
     // O clique no botão desabilitado não passa do teto (guarda dupla no método).
     addButton().click();
@@ -643,7 +659,8 @@ describe('DriverForm — contatos de terceiros (FEAT-0067)', () => {
     typeInto(nameInput(0), 'Primeiro Contato');
     typeInto(nameInput(1), 'Segundo Contato');
     typeInto(nameInput(2), 'Terceiro Contato');
-    expect(addButton().disabled).toBe(true);
+    if (next) expect(() => addButton()).toThrow();
+    else expect(addButton().disabled).toBe(true);
 
     blocks()[1]
       .querySelector<HTMLButtonElement>('button[aria-label="Remover contato 2"]')
@@ -847,10 +864,10 @@ describe('DriverForm — contatos de terceiros (FEAT-0067)', () => {
       return { ...editDriver, thirdPartyContacts: contacts };
     }
 
-    it('mostra o telefone com DDI como está e salvar outra coisa não manda os contatos', () => {
+    it('mostra o telefone com DDI sem o código do país e salvar outra coisa não manda os contatos', () => {
       configure('drv-1', withContacts([{ id: 'ct-1', fullName: 'Carlos', phone: DDI_PHONE, relationship: 'UNCLE' }]));
 
-      expect(phoneInput(0).value).toBe(DDI_PHONE);
+      expect(phoneInput(0).value).toBe('(11) 98765-4321');
       renameDriver('Fulano de Tal');
       submit();
 
@@ -880,6 +897,23 @@ describe('DriverForm — contatos de terceiros (FEAT-0067)', () => {
 
       expect(update).not.toHaveBeenCalled();
       expect(el().querySelector('#motorista-contato-terceiro-telefone-0-error')).not.toBeNull();
+    });
+
+    it.each(PHONES)('contato com +55 trocado por %s mostra %s e salva %s', (typed, shown, digits) => {
+      configure('drv-1', withContacts([{ id: 'ct-1', fullName: 'Carlos', phone: DDI_PHONE, relationship: 'UNCLE' }]));
+      expect(acceptsPaste(phoneInput(0))).toBe(true);
+      typeInto(phoneInput(0), typed);
+      expect(phoneInput(0).value).toBe(shown);
+      submit();
+      expect((update.mock.calls[0][1] as UpdateDriverRequest).thirdPartyContacts?.[0].phone).toBe(digits);
+    });
+
+    it('contato de outro país: aparece inteiro e mexer nele cobra a regra', () => {
+      configure('drv-1', withContacts([{ id: 'ct-1', fullName: 'Carlos', phone: '+1 415 555 0100', relationship: 'UNCLE' }]));
+      expect(phoneInput(0).value).toBe('+1 415 555 0100');
+      typeInto(phoneInput(0), '+1 415 555 0101');
+      submit();
+      expect(update).not.toHaveBeenCalled();
     });
 
     it('telefone curto gravado não trava salvar outra alteração', () => {
@@ -919,7 +953,7 @@ describe('DriverForm — contatos de terceiros (FEAT-0067)', () => {
  * registered) must render INLINE under the CNH field, must NOT be repeated in the
  * form banner, and must NEVER produce a toast.
  */
-describe('DriverForm — erros de campo vindos do backend', () => {
+describe.each(LOOKS)('DriverForm — erros de campo vindos do backend ($look)', ({ next }) => {
   let create: ReturnType<typeof vi.fn>;
   let notifyError: ReturnType<typeof vi.fn>;
   let fixture: ReturnType<typeof TestBed.createComponent<DriverForm>>;
@@ -983,6 +1017,7 @@ describe('DriverForm — erros de campo vindos do backend', () => {
     await TestBed.configureTestingModule({
       imports: [DriverForm],
       providers: [
+        ...lookProviders(next),
         provideRouter([]),
         ApiErrorService,
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => null } } } },
@@ -1133,7 +1168,7 @@ describe('DriverForm — erros de campo vindos do backend', () => {
 });
 
 /** Nacionalidade e estado civil (opcionais): no PUT, "" limpa e null preserva — por isso o form manda sempre o que se vê. */
-describe('DriverForm — nacionalidade e estado civil', () => {
+describe.each(LOOKS)('DriverForm — nacionalidade e estado civil ($look)', ({ next }) => {
   const stored = {
     id: 'drv-3',
     createdDate: '2025-01-01T00:00:00Z',
@@ -1173,6 +1208,7 @@ describe('DriverForm — nacionalidade e estado civil', () => {
     TestBed.configureTestingModule({
       imports: [DriverForm],
       providers: [
+        ...lookProviders(next),
         provideRouter([]),
         {
           provide: ActivatedRoute,
@@ -1182,7 +1218,7 @@ describe('DriverForm — nacionalidade e estado civil', () => {
         },
         {
           provide: DriverService,
-          useValue: { getOne: vi.fn().mockReturnValue(driver ? of(driver) : EMPTY), create, update },
+          useValue: { getOne: vi.fn().mockReturnValue(driver ? of(driver) : EMPTY), listDocuments: vi.fn().mockReturnValue(of([])), create, update },
         },
         { provide: CepService, useValue: { lookup: vi.fn().mockReturnValue(of(null)) } },
       ],
@@ -1242,7 +1278,7 @@ describe('DriverForm — nacionalidade e estado civil', () => {
       'select[formControlName="maritalStatus"]',
     );
     expect(Array.from(select!.options).map((o) => o.textContent?.trim())).toEqual([
-      '—', 'Solteiro(a)', 'Casado(a)', 'Divorciado(a)', 'Viúvo(a)', 'União estável', 'Separado(a)',
+      next ? 'Escolha' : '—', 'Solteiro(a)', 'Casado(a)', 'Divorciado(a)', 'Viúvo(a)', 'União estável', 'Separado(a)',
     ]);
   });
 });
@@ -1252,7 +1288,7 @@ describe('DriverForm — nacionalidade e estado civil', () => {
  * Contato, CNH, Endereço, contatos de terceiros, anexos, Status. O card "Associações" saiu: o
  * CPF/CNPJ mora na Identidade. A barra de etapas do Novo aluguel aparece só no cadastro.
  */
-describe('DriverForm — ordem dos cards e barra de etapas', () => {
+describe.each(LOOKS)('DriverForm — ordem dos cards e barra de etapas ($look)', ({ next }) => {
   const stored = {
     id: 'drv-7',
     createdDate: '2025-01-01T00:00:00Z',
@@ -1282,6 +1318,7 @@ describe('DriverForm — ordem dos cards e barra de etapas', () => {
     TestBed.configureTestingModule({
       imports: [DriverForm],
       providers: [
+        ...lookProviders(next),
         provideRouter([]),
         {
           provide: ActivatedRoute,
@@ -1293,6 +1330,7 @@ describe('DriverForm — ordem dos cards e barra de etapas', () => {
           provide: DriverService,
           useValue: {
             getOne: vi.fn().mockReturnValue(driver ? of(driver) : EMPTY),
+            listDocuments: vi.fn().mockReturnValue(of([])),
             create: vi.fn().mockReturnValue(EMPTY),
             update: vi.fn().mockReturnValue(EMPTY),
           },
@@ -1306,7 +1344,9 @@ describe('DriverForm — ordem dos cards e barra de etapas', () => {
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const titles = (): string[] =>
-    Array.from(host().querySelectorAll('form .rc-card > h2')).map((h) => h.textContent?.trim() ?? '');
+    Array.from(host().querySelectorAll(next ? 'app-page-card[id] h2' : 'form .rc-card > h2')).map(
+      (h) => h.textContent?.trim() ?? '',
+    );
   const bar = (): HTMLElement | null => host().querySelector('[data-testid="create-progress"]');
   const patch = (v: unknown): void => {
     (fixture.componentInstance as unknown as { form: { patchValue: (x: unknown) => void } }).form.patchValue(v);
@@ -1315,22 +1355,28 @@ describe('DriverForm — ordem dos cards e barra de etapas', () => {
 
   it('no cadastro, os cards seguem a ordem aprovada e o card Associações não existe', () => {
     setup(null);
-    expect(titles()).toEqual([
-      'Identidade',
-      'Contato',
-      'Carteira de habilitação',
-      'Endereço',
-      'Contatos de terceiros (opcional)',
-      'Documentos (opcional)',
-      'Status',
-    ]);
+    expect(titles()).toEqual(
+      next
+        ? ['Identidade', 'Contato', 'Habilitação', 'Endereço', 'Contatos de terceiros', 'Documentos', 'Situação']
+        : [
+            'Identidade',
+            'Contato',
+            'Carteira de habilitação',
+            'Endereço',
+            'Contatos de terceiros (opcional)',
+            'Documentos (opcional)',
+            'Status',
+          ],
+    );
     expect(host().textContent).not.toContain('Associações');
     expect(host().textContent).not.toContain('Informações pessoais');
   });
 
   it('o CPF/CNPJ fica dentro da Identidade, entre o nome e o RG', () => {
     setup(null);
-    const identity = host().querySelector<HTMLElement>('section[aria-labelledby="motorista-card-identidade"]')!;
+    const identity = host().querySelector<HTMLElement>(
+      next ? '#motorista-card-identidade' : 'section[aria-labelledby="motorista-card-identidade"]',
+    )!;
     expect(identity).not.toBeNull();
     const ids = Array.from(identity.querySelectorAll('[id^="motorista-"]')).map((e) => e.id);
     expect(ids).toContain('motorista-doc-tipo');
@@ -1363,8 +1409,9 @@ describe('DriverForm — ordem dos cards e barra de etapas', () => {
 
     patch({ contact: { email: 'joao@empresa.com', phone: '11987654321' } });
     expect(bar()!.textContent).toContain('Etapa 3 de 3');
-    expect(bar()!.textContent).toContain('100% concluído');
-    expect(bar()!.getAttribute('aria-valuetext')).toBe('3 de 3 cards prontos');
+    // Visual novo: a 3ª etapa é a habilitação, que ainda falta (e não segura o cadastro).
+    expect(bar()!.textContent).toContain(next ? '66% concluído' : '100% concluído');
+    expect(bar()!.getAttribute('aria-valuetext')).toBe(next ? '2 de 3 cards prontos' : '3 de 3 cards prontos');
   });
 
   it('CPF inválido segura a Identidade, mesmo com o nome preenchido', () => {
@@ -1374,17 +1421,45 @@ describe('DriverForm — ordem dos cards e barra de etapas', () => {
     expect(bar()!.textContent).toContain('0% concluído');
   });
 
+  it.runIf(next)('o Resumo diz o que falta para cadastrar, na ordem da tela, e o que falta para alugar', () => {
+    setup(null);
+    const notes = () =>
+      Array.from(host().querySelectorAll('[data-form-note]')).map((n) =>
+        Array.from(n.children).map((p) => p.textContent).join(': '),
+      );
+    expect(notes()).toEqual([
+      'Falta para cadastrar: Nome completo, número do documento, telefone e e-mail',
+      'Falta para alugar: Habilitação, RG e endereço',
+    ]);
+    patch({
+      name: 'João da Silva',
+      document: { type: 'CPF', value: '52998224725' },
+      contact: { email: 'joao@empresa.com', phone: '11987654321' },
+      licenseNumber: '04512378910',
+      licenseCategory: 'B',
+      licenseExpiry: '2099-01-01',
+    });
+    expect(notes()).toEqual(['Falta para alugar: RG e endereço']);
+    // Um bloco começado trava o cadastro até ficar inteiro.
+    patch({ address: { cep: '01001-000' } });
+    expect(notes()[0]).toBe('Falta para cadastrar: Rua, bairro, cidade e UF');
+  });
+
   it('na edição não há barra de etapas e a ordem é a mesma (sem o card de anexos)', () => {
     setup(stored);
     expect(bar()).toBeNull();
-    expect(titles()).toEqual([
-      'Identidade',
-      'Contato',
-      'Carteira de habilitação',
-      'Endereço',
-      'Contatos de terceiros (opcional)',
-      'Status',
-    ]);
+    expect(titles()).toEqual(
+      next
+        ? ['Identidade', 'Contato', 'Habilitação', 'Endereço', 'Contatos de terceiros', 'Situação']
+        : [
+            'Identidade',
+            'Contato',
+            'Carteira de habilitação',
+            'Endereço',
+            'Contatos de terceiros (opcional)',
+            'Status',
+          ],
+    );
     expect(host().textContent).not.toContain('Associações');
   });
 });

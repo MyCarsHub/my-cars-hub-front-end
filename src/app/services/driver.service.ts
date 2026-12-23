@@ -119,8 +119,8 @@ export class DriverService {
       .pipe(map((res) => res.total ?? 0));
   }
 
-  getOne(id: string): Observable<DriverResponse> {
-    return this.http.get<DriverResponse>(`${BASE}/${id}`);
+  getOne(id: string, context?: HttpContext): Observable<DriverResponse> {
+    return this.http.get<DriverResponse>(`${BASE}/${id}`, { context });
   }
 
   create(payload: CreateDriverRequest): Observable<DriverResponse> {

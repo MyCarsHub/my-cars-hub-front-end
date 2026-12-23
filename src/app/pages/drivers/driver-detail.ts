@@ -1,12 +1,15 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnInit,
   computed,
   inject,
   signal,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { distinctUntilChanged, map, of, skip, startWith, switchMap } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { BackLink } from '../../components/core/back-link/back-link';
 import { listReturn } from '../../components/lists/list-return';
@@ -19,22 +22,32 @@ import { DataListMenuItem } from '../../components/lists/data-list/data-list-men
 import { NgTemplateOutlet } from '@angular/common';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { InviteShare } from '../../components/invite-share/invite-share';
+import { isNoAccess } from '../../services/api-error';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
+import { ownedErrors } from '../../services/http-errors.context';
 import { DriverService } from '../../services/driver.service';
 import { InvitesService } from '../../services/invites.service';
 import { SessionService } from '../../services/session.service';
 import { DriverDocumentsCard } from './driver-documents-card';
-import { DriverContactsCard } from './driver-contacts-card';
-import { DriverAddressCard } from './driver-address-card';
+import { type Answer, answer } from './driver-detail/answer';
+import { DriverCardsToday } from './driver-detail/driver-cards-today';
+import { DriverDetailBoard } from './driver-detail/driver-detail-board';
+import { DriverDetailLoading } from './driver-detail/driver-detail-loading';
 import { LinkedFinesCard } from '../../components/fines/linked-fines-card';
 import { NotesPanel } from '../../components/notes/notes-panel';
-import { DriverResponse, DriverStatus, MARITAL_STATUS_LABELS } from '../../types/driver.types';
+import { DriverResponse, DriverStatus } from '../../types/driver.types';
 import { driverStatusMeta, rentalStatusMeta } from '../../utils/status-maps';
 import { RentalService } from '../rentals/rental.service';
-import { RentalListItemDto } from '../../types/rental.types';
+import { RentalVisit } from '../rentals/rental-visit';
+import { UiNext } from '../../services/ui-next.service';
+import { todayInBusinessTz } from '../../utils/business-clock';
+import { formatPhoneDisplay } from '../../utils/phone-mask';
+import { LoadFailed } from '../../components/core/load-failed/load-failed';
+import { StatusChip } from '../../components/core/status-chip/status-chip';
+import { RentalListItemDto, RentalResponseDto } from '../../types/rental.types';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
-import { formatCep, formatPersonName } from '../../utils/display-format';
+import { formatPersonName } from '../../utils/display-format';
 import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
 import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-next-step';
 
@@ -55,10 +68,13 @@ import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-
     AlertBanner,
     InviteShare,
     DriverDocumentsCard,
-    DriverContactsCard,
+    DriverCardsToday,
+    DriverDetailBoard,
+    DriverDetailLoading,
+    LoadFailed,
+    StatusChip,
     ActionsMenu,
     OnboardingNextStep,
-    DriverAddressCard,
     LinkedFinesCard,
     NotesPanel,
   ],
@@ -73,7 +89,12 @@ export class DriverDetail implements OnInit {
   private readonly session = inject(SessionService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly list = listReturn('/motoristas');
+  protected readonly next = inject(UiNext).on;
+  protected readonly today = signal(todayInBusinessTz());
+  protected readonly deleteBlocked =
+    'Motorista em serviço não pode ser excluído. Encerre o aluguel primeiro.';
 
   protected readonly driver = signal<DriverResponse | null>(null);
   protected readonly loading = signal(false);
@@ -134,6 +155,17 @@ export class DriverDetail implements OnInit {
 
   protected readonly rentals = signal<RentalListItemDto[]>([]);
   protected readonly rentalsLoading = signal(false);
+  protected readonly rentalsTotal = signal(0);
+  /** A leitura dos aluguéis falhou, ou esta pessoa não tem acesso a eles (403). */
+  protected readonly rentalsProblem = signal<'failed' | 'forbidden' | null>(null);
+  /** O aluguel em curso com as cobranças; só o visual novo lê. */
+  protected readonly rentalDetail = signal<Answer<RentalResponseDto>>(null);
+  /** `undefined` = lendo, `'failed'` = não deu, `null` = sem permissão. */
+  protected readonly rentalsShown = computed(() => {
+    if (this.rentalsLoading()) return undefined;
+    const problem = this.rentalsProblem();
+    return problem === 'failed' ? problem : problem ? null : this.rentals();
+  });
   protected readonly activeRental = computed<RentalListItemDto | null>(() => {
     const list = this.rentals();
     // ACTIVE takes precedence over RESERVED (driver becomes WORKING in both,
@@ -169,9 +201,18 @@ export class DriverDetail implements OnInit {
   });
   protected readonly recentRentals = computed(() => this.rentals().slice(0, 5));
 
-  protected readonly maritalStatusLabel = computed(() => {
-    const status = this.driver()?.maritalStatus;
-    return status ? (MARITAL_STATUS_LABELS[status] ?? null) : null;
+  protected readonly title = computed(() => {
+    if (!this.next()) return 'Detalhes do motorista';
+    const d = this.driver();
+    return d ? formatPersonName(d.name) : 'Motorista';
+  });
+
+  protected readonly description = computed(() => {
+    if (!this.next()) return 'Informações completas do motorista cadastrado.';
+    const d = this.driver();
+    if (!d) return '';
+    const phone = d.contact?.phone ? formatPhoneDisplay(d.contact.phone) : '';
+    return [phone, d.userId ? 'já usa o aplicativo' : ''].filter(Boolean).join(', ');
   });
 
   protected readonly statusInfo = computed(() => {
@@ -181,33 +222,49 @@ export class DriverDetail implements OnInit {
     return { label: meta.label, chip: meta.chip };
   });
 
-  /**
-   * Contatos de terceiros (FEAT-0067). O contrato diz "sempre lista, nunca
-   * null", mas a view não estoura se um backend antigo omitir a chave — mesma
-   * postura fail-closed do `isAppDriver` (ver driver.types.ts).
-   */
-  protected readonly thirdPartyContacts = computed(
-    () => this.driver()?.thirdPartyContacts ?? [],
-  );
-
   /** PENDING_ONBOARDING: out of rentals until the driver completes the CNH and address. */
   protected readonly registrationPending = computed(
     () => this.driver()?.registrationStatus === 'PENDING_ONBOARDING',
   );
 
-  protected readonly expiringSoon = computed(() => {
-    const iso = this.driver()?.licenseExpiry;
-    if (!iso) return false;
-    const days = (new Date(iso + 'T00:00:00').getTime() - Date.now()) / 86400000;
-    return days < 30;
-  });
+  /**
+   * O endereço muda para outro motorista sem a tela ser recriada: o que era do primeiro (diálogo
+   * aberto, resposta a caminho) fecha antes de o segundo abrir.
+   */
+  private readonly visit = new RentalVisit();
+
+  constructor() {
+    this.visit.startsOver(
+      this.driver, this.error, this.deleteOpen, this.deleting, this.toggleStatusOpen,
+      this.togglingStatus, this.actionError, this.inviting, this.sentInvite, this.rentals,
+      this.rentalsTotal, this.rentalsProblem, this.rentalDetail,
+    );
+  }
 
   ngOnInit(): void {
-    const id = this.route.snapshot.paramMap.get('id');
-    if (id) {
-      this.load(id);
-      this.loadRentals(id);
-    }
+    const first = this.route.snapshot.paramMap.get('id');
+    if (first) this.open(first);
+    this.route.paramMap
+      ?.pipe(
+        map((params) => params.get('id')),
+        startWith(first),
+        distinctUntilChanged(),
+        skip(1),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((id) => {
+        this.visit.leave();
+        if (id) this.open(id);
+      });
+  }
+
+  protected open(id = this.route.snapshot.paramMap.get('id') ?? ''): void {
+    this.load(id);
+    this.loadRentals(id);
+  }
+
+  protected leave(): void {
+    void this.router.navigate(['/motoristas']);
   }
 
   protected invite(): void {
@@ -221,7 +278,7 @@ export class DriverDetail implements OnInit {
 
     // Reusa o MESMO service da tela de convites: duplicar a criação aqui faria
     // as duas telas divergirem no contrato sem ninguém perceber.
-    this.invites.create({ email, role: 'DRIVER', name: d?.name ?? undefined }).subscribe({
+    this.invites.create({ email, role: 'DRIVER', name: d?.name ?? undefined }).pipe(this.visit.ifStillOpen()).subscribe({
       next: (invite) => {
         this.inviting.set(false);
         this.notifications.success(`Convite enviado para ${email}.`);
@@ -256,7 +313,7 @@ export class DriverDetail implements OnInit {
   protected reload(): void {
     const id = this.driver()?.id;
     if (!id) return;
-    this.driverService.getOne(id).subscribe({
+    this.driverService.getOne(id, this.next() ? ownedErrors() : undefined).pipe(this.visit.whileOpen()).subscribe({
       next: (d) => this.driver.set(d),
       error: (err: HttpErrorResponse) =>
         this.actionError.set(this.apiErrors.messageFor(err, 'Não foi possível atualizar os contatos.')),
@@ -266,32 +323,53 @@ export class DriverDetail implements OnInit {
   private load(id: string): void {
     this.loading.set(true);
     this.error.set(null);
-    this.driverService.getOne(id).subscribe({
+    this.driverService.getOne(id, this.next() ? ownedErrors() : undefined).pipe(this.visit.whileOpen()).subscribe({
       next: (d) => {
         this.driver.set(d);
         this.loading.set(false);
       },
       error: (err: HttpErrorResponse) => {
-        this.error.set(this.apiErrors.messageFor(err, 'Motorista não encontrado.'));
+        const missing = err.status === 404;
+        this.error.set(
+          this.apiErrors.messageFor(
+            err,
+            missing ? 'Motorista não encontrado.' : 'Não foi possível carregar o motorista.',
+          ),
+        );
         this.loading.set(false);
       },
     });
   }
 
-  private loadRentals(driverId: string): void {
+  protected loadRentals(driverId: string): void {
     this.rentalsLoading.set(true);
-    // We rely on a fresh HTTP call — the rentals list signal in RentalService is
-    // shared with the rentals page, so we don't read from it.
-    this.rentalService.list({ driverId, size: 20, page: 0 }).subscribe({
-      next: (res) => {
-        this.rentals.set(res.content ?? []);
-        this.rentalsLoading.set(false);
-      },
-      error: () => {
-        this.rentals.set([]);
-        this.rentalsLoading.set(false);
-      },
-    });
+    this.rentalsProblem.set(null);
+    // A fresh HTTP call: the rentals list signal in RentalService belongs to the rentals page.
+    this.rentalService
+      .list({ driverId, size: 20, page: 0 }, ...(this.next() ? [{ apart: true }] : []))
+      .pipe(
+        switchMap((res) => {
+          this.rentals.set(res.content ?? []);
+          this.rentalsTotal.set(res.total ?? 0);
+          const current = this.activeRental();
+          // Só o visual novo mostra as cobranças; a falha delas fica no cartão, com tentar de novo.
+          return this.next() && current
+            ? answer(this.rentalService.getById(current.id, ownedErrors()))
+            : of(null);
+        }),
+        this.visit.whileOpen(),
+      )
+      .subscribe({
+        next: (detail) => {
+          this.rentalDetail.set(detail);
+          this.rentalsLoading.set(false);
+        },
+        error: (err: unknown) => {
+          this.rentals.set([]);
+          this.rentalsProblem.set(isNoAccess(err) ? 'forbidden' : 'failed');
+          this.rentalsLoading.set(false);
+        },
+      });
   }
 
   protected rentalStatusInfo(status: RentalListItemDto['status']): { label: string; chip: string } {
@@ -332,7 +410,7 @@ export class DriverDetail implements OnInit {
     const next: DriverStatus = d.status === 'SUSPENDED' ? 'AVAILABLE' : 'SUSPENDED';
     this.actionError.set(null);
     this.togglingStatus.set(true);
-    this.driverService.changeStatus(d.id, next).subscribe({
+    this.driverService.changeStatus(d.id, next).pipe(this.visit.ifStillOpen()).subscribe({
       next: (updated) => {
         this.driver.set(updated);
         this.togglingStatus.set(false);
@@ -359,9 +437,7 @@ export class DriverDetail implements OnInit {
 
   protected askDelete(): void {
     if (!this.canDelete()) {
-      this.actionError.set(
-        'Motorista em serviço não pode ser excluído. Encerre o aluguel primeiro.',
-      );
+      this.actionError.set(this.deleteBlocked);
       return;
     }
     this.deleteOpen.set(true);
@@ -377,7 +453,7 @@ export class DriverDetail implements OnInit {
     if (!d) return;
     this.actionError.set(null);
     this.deleting.set(true);
-    this.driverService.remove(d.id).subscribe({
+    this.driverService.remove(d.id).pipe(this.visit.ifStillOpen()).subscribe({
       next: () => {
         this.notifications.success('Motorista removido.');
         this.router.navigate(['/motoristas']);
@@ -394,34 +470,5 @@ export class DriverDetail implements OnInit {
     if (!iso) return '—';
     if (iso.length === 10) return new Date(iso + 'T00:00:00').toLocaleDateString('pt-BR');
     return new Date(iso).toLocaleDateString('pt-BR');
-  }
-
-  protected formatDoc(type: string | null, value: string | null): string {
-    if (!type || !value) return '—';
-    if (type === 'CPF' && value.length === 11) {
-      return `${value.slice(0,3)}.${value.slice(3,6)}.${value.slice(6,9)}-${value.slice(9)}`;
-    }
-    if (type === 'CNPJ' && value.length === 14) {
-      return `${value.slice(0,2)}.${value.slice(2,5)}.${value.slice(5,8)}/${value.slice(8,12)}-${value.slice(12)}`;
-    }
-    return value;
-  }
-
-  protected formatPhone(phone: string | null | undefined): string {
-    const d = (phone ?? '').replace(/\D/g, '');
-    if (d.length === 11) return `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;
-    if (d.length === 10) return `(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`;
-    return phone ?? '—';
-  }
-
-  protected fullAddress(): string {
-    const a = this.driver()?.address;
-    if (!a) return '—';
-    const parts = [
-      a.street,
-      a.number ? `, ${a.number}` : '',
-      a.complement ? ` — ${a.complement}` : '',
-    ].join('');
-    return `${parts} · ${a.district} · ${a.city}/${a.uf} · CEP ${formatCep(a.cep)}`;
   }
 }

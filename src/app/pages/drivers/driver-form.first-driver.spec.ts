@@ -6,18 +6,20 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { DriverForm } from './driver-form';
 
 @Component({ template: '' })
 class Blank {}
 
 /** Prancha OnbMotorista (15/12): o 1º motorista do caminho abre compacto, com "Passo 3 de 4". */
-describe('DriverForm — 1º motorista (modo compacto)', () => {
+describe.each(LOOKS)('DriverForm — 1º motorista (modo compacto) ($look)', ({ next }) => {
   let harness: RouterTestingHarness;
 
   async function open(url: string): Promise<void> {
     TestBed.configureTestingModule({
       providers: [
+        ...lookProviders(next),
         provideRouter([
           { path: 'motoristas/novo', component: DriverForm },
           { path: 'dashboard', component: Blank },
@@ -38,6 +40,7 @@ describe('DriverForm — 1º motorista (modo compacto)', () => {
 
   const dom = () => harness.fixture.nativeElement as HTMLElement;
   const q = (sel: string) => dom().querySelector(sel);
+  const skip = next ? '[data-form-skip]' : '[data-testid="driver-first-skip"]';
 
   it('com ?ativacao=1: barra "Passo 3 de 4", só Identidade, Contato e CNH, e "Mais dados" fechado', async () => {
     await open('/motoristas/novo?ativacao=1');
@@ -53,7 +56,7 @@ describe('DriverForm — 1º motorista (modo compacto)', () => {
       expect(q(`#motorista-card-${card}`)).toBeNull();
     }
     expect(q('[data-testid="driver-more-data"]')?.textContent).toContain('Opcional');
-    expect(q('[data-testid="driver-first-skip"]')?.textContent?.trim()).toBe('Pular por enquanto');
+    expect(q(skip)?.textContent?.trim()).toBe('Pular por enquanto');
   });
 
   it('"Preencher agora" abre o formulário inteiro', async () => {
@@ -70,7 +73,7 @@ describe('DriverForm — 1º motorista (modo compacto)', () => {
 
   it('"Pular por enquanto" vai ao painel', async () => {
     await open('/motoristas/novo?ativacao=1');
-    (q('[data-testid="driver-first-skip"]') as HTMLButtonElement).click();
+    (q(skip) as HTMLButtonElement).click();
     await harness.fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/dashboard');
   });
@@ -81,7 +84,7 @@ describe('DriverForm — 1º motorista (modo compacto)', () => {
     expect(q('[data-testid="driver-more-data"]')).toBeNull();
     expect(q('#motorista-rg')).not.toBeNull();
     expect(q('#motorista-card-status')).not.toBeNull();
-    expect(q('[data-testid="driver-first-skip"]')).toBeNull();
+    expect(q(skip)).toBeNull();
     expect(dom().textContent).toContain('Cancelar');
   });
 });

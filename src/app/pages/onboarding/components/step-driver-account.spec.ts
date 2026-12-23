@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { StepDriverAccount } from './step-driver-account';
 import type { DriverOnboardingPayload } from '../onboarding.types';
+import { PHONES, UNFIT_PHONES, acceptsPaste, putPhone } from '../../../utils/phone-cases.testing';
 
 /** Motorista independente, "Seus dados": nome, CPF, telefone e CNH numa tela. */
 describe('StepDriverAccount — Seus dados', () => {
@@ -58,6 +59,22 @@ describe('StepDriverAccount — Seus dados', () => {
       licenseCategory: 'AB',
       licenseExpiry: '2030-05-10',
     });
+  });
+
+  it.each(PHONES)('telefone %s mostra %s e emite %s', (typed, shown, digits) => {
+    const { host, fixture, payloads } = render();
+    const input = host.querySelector<HTMLInputElement>('#obd-phone')!;
+    expect(acceptsPaste(input)).toBe(true);
+    putPhone(input, typed);
+    expect(input.value).toBe(shown);
+    expect(fixture.componentInstance.form.controls.phone.valid).toBe(true);
+    expect(payloads.at(-1)?.phone).toBe(digits);
+  });
+
+  it.each(UNFIT_PHONES)('telefone %s não vale', (typed) => {
+    const { host, fixture } = render();
+    putPhone(host.querySelector<HTMLInputElement>('#obd-phone')!, typed);
+    expect(fixture.componentInstance.form.controls.phone.valid).toBe(false);
   });
 
   it('CPF com dígito errado não libera', () => {

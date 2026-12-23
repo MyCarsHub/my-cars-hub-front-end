@@ -233,8 +233,8 @@ export class RentalService {
       );
   }
 
-  getById(id: string): Observable<RentalResponseDto> {
-    return this.http.get<RentalResponseDto>(`${BASE}/${id}`);
+  getById(id: string, context?: HttpContext): Observable<RentalResponseDto> {
+    return this.http.get<RentalResponseDto>(`${BASE}/${id}`, { context });
   }
 
   create(payload: CreateRentalRequest): Observable<RentalResponseDto> {

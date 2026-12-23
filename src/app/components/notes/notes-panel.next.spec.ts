@@ -14,10 +14,10 @@ const URL = `${environment.apiUrl}/notes/entity/OWNER/o-1`;
 describe('NotesPanel no visual novo', () => {
   let http: HttpTestingController;
 
-  function open() {
+  function open(inputs: Record<string, unknown> = {}) {
     const fixture = renderNext(
       NotesPanel,
-      { linkType: 'OWNER', linkId: 'o-1', linkLabel: 'Sérgio' },
+      { linkType: 'OWNER', linkId: 'o-1', linkLabel: 'Sérgio', ...inputs },
       [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     );
     http = TestBed.inject(HttpTestingController);
@@ -36,6 +36,16 @@ describe('NotesPanel no visual novo', () => {
     expect(el.querySelector('[data-notes-empty]')?.textContent).toContain('Nenhuma anotação.');
     expect(el.querySelector('[data-notes-add]')?.textContent).toContain('Nova anotação');
     expect(el.querySelector('[data-notes-see-all]')).toBeNull();
+  });
+
+  it('a página pode dizer o que anotar ali', async () => {
+    const { fixture, el } = open({ emptyHint: 'Registre combinados e reclamações aqui.' });
+    http.expectOne((r) => r.url === URL).flush(page([]));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-notes-empty]')?.textContent?.trim()).toBe(
+      'Nenhuma anotação. Registre combinados e reclamações aqui.',
+    );
   });
 
   it('com notas: as linhas, o total em "Ver todas" e o filtro desta ficha', async () => {

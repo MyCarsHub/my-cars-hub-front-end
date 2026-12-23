@@ -64,7 +64,7 @@ describe('inspection-view', () => {
 
     it('telefone: mascara 10 e 11 digitos; o resto passa como veio', () => {
       expect(formatPhone('11981234567')).toBe('(11) 98123-4567');
-      expect(formatPhone('1134567890')).toBe('(11) 34567-890');
+      expect(formatPhone('1134567890')).toBe('(11) 3456-7890');
       expect(formatPhone('+55 11 98123-4567')).toBe('+55 11 98123-4567');
       expect(formatPhone('  ')).toBeNull();
       expect(formatPhone(null)).toBeNull();

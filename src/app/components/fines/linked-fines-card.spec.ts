@@ -47,7 +47,7 @@ describe('LinkedFinesCard (FEAT-0596)', () => {
   let pageList: ReturnType<typeof vi.fn>;
 
   async function mount(
-    inputs: Record<string, string>,
+    inputs: Record<string, string | boolean>,
     result = of({ content: [AUTO, PAID], total: 2 }),
     newLook = false,
   ) {
@@ -127,6 +127,12 @@ describe('LinkedFinesCard (FEAT-0596)', () => {
 
   it('mais multas que o limite: a nota diz quantas são no total', async () => {
     const el = await mount({ driverId: 'd-1' }, of({ content: [AUTO, PAID], total: 14 }));
+    expect(el.querySelector('[data-fines-count]')?.textContent).toContain('As 2 mais recentes de 14');
+  });
+
+  it('dentro de uma folha, que já diz "Multas": sem repetir o título, e a nota do total fica', async () => {
+    const el = await mount({ driverId: 'd-1', inSheet: true }, of({ content: [AUTO, PAID], total: 14 }));
+    expect(el.querySelector('h2')).toBeNull();
     expect(el.querySelector('[data-fines-count]')?.textContent).toContain('As 2 mais recentes de 14');
   });
 
