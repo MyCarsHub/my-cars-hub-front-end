@@ -49,8 +49,10 @@ function setup(next: boolean) {
     fixture.detectChanges();
     host.querySelector<HTMLElement>('[data-testid="maint-vehicle-veh-1"]')!.click();
     fixture.detectChanges();
-    type('serviceDate', '2026-12-28');
-    type('description', 'Troca de óleo');
+    // No visual novo a data é digitada num campo sem `formControlName`: aqui só importa que ela exista.
+    const { form } = fixture.componentInstance as unknown as { form: { patchValue(v: object): void } };
+    form.patchValue({ serviceDate: '2026-12-28', description: 'Troca de óleo' });
+    fixture.detectChanges();
   };
   const submit = () => {
     host.querySelector('form')!.dispatchEvent(new Event('submit'));
@@ -103,8 +105,8 @@ describe.each(LOOKS)('MaintenanceForm, valores ($look)', ({ next }) => {
     const { host, create, type, fillTheRest, submit } = setup(next);
     fillTheRest();
     if (next) {
-      expect(host.textContent).toContain('Falta para cadastrar');
-      expect(host.textContent).toContain('custo');
+      const notes = [...host.querySelectorAll('[data-form-note] p')].map((p) => p.textContent!.trim());
+      expect(notes).toEqual(['Falta para cadastrar', 'Custo']);
     } else {
       expect(host.querySelector('app-step-progress')!.getAttribute('aria-valuenow')).toBe('2');
       expect(host.querySelector('app-step-progress')!.textContent).not.toContain('100%');
