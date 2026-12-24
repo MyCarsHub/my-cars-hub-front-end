@@ -120,6 +120,16 @@ export function vehicleSummaryLine(run: FineLookupRun | null, nextPassAt: string
   return line ? `${line.title} · ${line.detail}` : 'Ainda sem conferência';
 }
 
+/** Visual novo, sem ponto do meio: "Conferido em 14/12, nenhuma multa nova. Próxima em 28/12." */
+export function vehicleSummaryText(run: FineLookupRun | null, nextPassAt: string | null): string {
+  const result = run ? runResultText(run) : null;
+  const last =
+    run && result
+      ? `Conferido em ${dayMonth(run.date)}, ${result.charAt(0).toLowerCase()}${result.slice(1)}.`
+      : 'Ainda sem conferência.';
+  return nextPassAt ? `${last} Próxima em ${dayMonth(nextPassAt)}.` : last;
+}
+
 /** FEAT-0652 — "Última conferência" dentro da folha: data à direita, "25 carros · 1 multa nova" embaixo. */
 export function lastCheckRow(usage: FineLookupUsage): { value: string; detail: string } | null {
   if (!usage.lastRun) return null;

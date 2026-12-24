@@ -74,14 +74,14 @@ export class DockStore {
  * aparece depois de rolar, ou com a lista cheia). Chame no construtor.
  */
 export function offerDockAction(
-  label: string,
+  label: string | (() => string),
   ready: () => boolean,
   run: () => void,
   icon?: IconName,
 ): void {
   const store = inject(DockStore);
   effect((onCleanup) => {
-    if (ready()) onCleanup(store.take({ label: () => label, run, icon: icon && (() => icon) }));
+    if (ready()) onCleanup(store.take({ label: typeof label === 'string' ? () => label : label, run, icon: icon && (() => icon) }));
   });
 }
 

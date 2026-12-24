@@ -1,3 +1,57 @@
+@if (ui.on()) {
+<app-default-page-layout [title]="heading()" [description]="carLine()">
+  <app-list-create pageActions link="/multas/novo" label="Nova multa" />
+
+  <div class="space-y-stack max-sm:space-y-4">
+    <app-list-toolbar
+      searchLabel="Buscar multas"
+      [searchPlaceholder]="vehicleIdPrefilter() ? 'Infração, motorista ou código' : 'Placa, motorista ou código'"
+      [searchDebounce]="300"
+      [query]="query()"
+      (queryChange)="onSearch($event)"
+      [statusOptions]="tabs()"
+      [status]="tab()"
+      (statusChange)="onTab($event)"
+      [filterCount]="sheetFilterCount()"
+      (filtersPressed)="openFilters()"
+      [filtersActive]="filtered()"
+      (clearFilters)="clearFilters()"
+      [resultCount]="filtered() && !loading() ? total() : null"
+      [resultNoun]="noun"
+    >
+      <div listSummary class="space-y-stack max-sm:space-y-4">
+        <app-list-kpis ariaLabel="Resumo das multas" [cards]="cards()" [loading]="totals.loading()" (pressed)="onCard($event)" />
+        @if (vehicleIdPrefilter(); as vid) {
+          <app-vehicle-fine-lookup-card [vehicleId]="vid" [plate]="vehiclePlate(vid)" (searched)="onLookupSearched()" />
+        } @else {
+          <app-fine-lookup-card (searched)="onLookupSearched()" />
+        }
+        <app-fine-unlisted-card [vehicleId]="vehicleIdPrefilter()" />
+      </div>
+    </app-list-toolbar>
+
+    @if (actionError(); as actionMessage) {
+      <app-alert-banner variant="error" [message]="actionMessage" />
+    }
+
+    <app-fine-records
+      [rows]="rows()"
+      [vehicles]="vehiclesById()"
+      [loading]="loading()"
+      [error]="error()"
+      [filtered]="filtered()"
+      [page]="page()"
+      [totalPages]="totalPages()"
+      [total]="total()"
+      (decide)="deciding.set($event)"
+      (removed)="askDelete($event)"
+      (pageChange)="reload($event)"
+      (retry)="retry()"
+      (clearFilters)="clearFilters()"
+    />
+  </div>
+</app-default-page-layout>
+} @else {
 <app-default-page-layout
   title="Multas"
   description="Acompanhe multas da frota, valores e status de pagamento."
@@ -126,6 +180,7 @@
   </section>
   </div>
 </app-default-page-layout>
+}
 
 @if (deciding(); as fine) {
   <app-fine-responsibility-sheet [fine]="fine" [driverName]="driverNameOf(fine)" (decided)="onDecided()" (closed)="deciding.set(null)" />
@@ -137,6 +192,7 @@
   [message]="'Tem certeza que deseja excluir esta multa? Esta ação não pode ser desfeita.'"
   confirmLabel="Excluir"
   variant="danger"
+  [busy]="deletingBusy()"
   (confirmed)="confirmDelete()"
   (cancelled)="cancelDelete()"
 />
@@ -164,7 +220,7 @@
           (ngModelChange)="draftVehicle.set($event)">
           <option value="">Todos</option>
           @for (v of vehicles(); track v.id) {
-            <option [value]="v.id">{{ formatPlate(v.plate) }} · {{ v.brand | vehicleLabel: v.model }}</option>
+            <option [value]="v.id">{{ formatPlate(v.plate) }}{{ ui.on() ? ', ' : ' · ' }}{{ v.brand | vehicleLabel: v.model }}</option>
           }
         </select>
       </label>

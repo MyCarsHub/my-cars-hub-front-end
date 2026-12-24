@@ -96,8 +96,8 @@ export class FinesService {
    * FEAT-0652 — os números da empresa inteira para os cards do topo (`GET /fines/summary`).
    * Não escreve no estado da lista: quem chama decide o que mostrar na falha.
    */
-  summary(): Observable<FineSummary> {
-    return this.http.get<FineSummary>(`${BASE}/summary`);
+  summary(context?: HttpContext): Observable<FineSummary> {
+    return this.http.get<FineSummary>(`${BASE}/summary`, { context });
   }
 
   getOne(id: string, context?: HttpContext): Observable<Fine> {

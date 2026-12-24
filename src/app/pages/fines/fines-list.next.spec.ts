@@ -1,0 +1,189 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Subject, of, throwError } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { DockStore } from '../../components/core/dock/dock.store';
+import { dialogButtons, expectListRecipe, openListPage } from '../../components/lists/list-page.testing';
+import { DriverService } from '../../services/driver.service';
+import { FineLookupSettingsService } from '../../services/fine-lookup-settings.service';
+import { FinesService } from '../../services/fines.service';
+import { NotificationService } from '../../services/notification.service';
+import { VehiclesService } from '../../services/vehicles.service';
+import type { FineFilters } from '../../types/fine.types';
+import { FinesList } from './fines-list';
+
+const FINES = [
+  { id: 'f1', vehicleId: 'v1', driverId: 'd1', description: 'Avanço de sinal', infractionDate: '2026-01-05T08:00:00', amountCents: 13016, severity: 'MEDIA', status: 'PENDING', dueDate: '2020-02-05', rentalId: 'r1', responsibilityPending: true },
+  { id: 'f2', vehicleId: 'v9', driverId: null, description: 'Rodízio', infractionDate: '2026-01-05T08:00:00', amountCents: null, severity: 'LEVE', status: 'PAID', dueDate: null, rentalId: null },
+];
+const SUMMARY = {
+  openCount: 4, openCents: 74902, passedToDriverCount: 3, passedToDriverCents: 71710, dueSoonCount: 1, dueSoonCents: 29347,
+  paidThisMonthCount: 0, paidThisMonthCents: 0, responsibilityPendingCount: 1, responsibilityPendingCents: 19523,
+  driverAssumedCount: 3, driverAssumedCents: 71710, driverAssumedPaidCents: 0,
+};
+const CARS = [{ id: 'v1', plate: 'TST1A11', brand: 'Fiat', model: 'Argo', type: 'CAR' }];
+
+function fines(rows: unknown[] = FINES) {
+  const count = (f: FineFilters): number =>
+    f.status === 'PENDING' ? 4 : f.status || f.paidBy || f.dueWithinDays || f.responsibilityPending ? 1 : 6;
+  return {
+    items: signal(rows),
+    loading: signal(false),
+    error: signal<string | null>(null),
+    page: signal(0),
+    size: signal(20),
+    total: signal(rows.length),
+    list: vi.fn((_f?: FineFilters) => of({ content: rows, page: 0, size: 20, total: rows.length })),
+    query: vi.fn((f: FineFilters) => of({ content: [{ ...FINES[0], dueDate: '2026-12-27' }], page: 0, size: 1, total: count(f) })),
+    summary: vi.fn(() => of(SUMMARY)),
+    remove: vi.fn((_id: string) => new Subject<void>()),
+  };
+}
+
+@Component({ imports: [FinesList], template: '<app-fines-list vehicleIdPrefilter="v1" />' })
+class OneCar {}
+
+async function open(url = '/lista', service = fines(), page: typeof FinesList | typeof OneCar = FinesList) {
+  const notify = { push: vi.fn(), success: vi.fn(), error: vi.fn() };
+  const opened = await openListPage(page, url, [
+    { provide: FinesService, useValue: service },
+    { provide: FineLookupSettingsService, useValue: { get: () => throwError(() => new Error('off')) } },
+    { provide: VehiclesService, useValue: { list: () => of({ content: CARS }), getOne: () => of({ id: 'v1', ownerId: null }), getGerenciaSummary: () => of({ fines: { openCount: 2, openAmountCents: 26032 } }) } },
+    { provide: DriverService, useValue: { list: () => of({ content: [{ id: 'd1', name: 'CARLOS MENEZES' }] }) } },
+    { provide: NotificationService, useValue: notify },
+  ]);
+  return { ...opened, service, notify };
+}
+
+afterEach(() => TestBed.resetTestingModule());
+
+describe('Multas, new look', () => {
+  it('follows the recipe, with the numbers of the server', async () => {
+    const { el, kpi, tab } = await open();
+    expectListRecipe(el, '/multas/novo');
+    expect(kpi('open').textContent).toMatch(/Em aberto.*749.*4 multas/s);
+    expect(kpi('driver').textContent).toMatch(/717.*3 multas repassadas/s);
+    expect(kpi('decide').textContent).toContain('195,23');
+    expect(kpi('dueSoon').textContent).toMatch(/27.*dez.*293,47, em 27\/12/s);
+    expect(tab('Em aberto').textContent).toContain('4');
+    expect(el.querySelector('[data-fine-note]')!.textContent).toBe('Venceu em 05/02, com Carlos');
+    expect(el.querySelectorAll('[data-fine-note]')[1].textContent).toBe('Sem vencimento, sem motorista');
+  });
+
+  it('a summary that fails is a dash, never zero, and the tabs stay', async () => {
+    const service = { ...fines(), summary: vi.fn(() => throwError(() => new Error('500'))) };
+    const { kpi, tab } = await open('/lista', service as never);
+    expect(kpi('open').textContent).toContain('—');
+    expect(kpi('decide').textContent).toContain('—');
+    expect(tab('Todas').textContent).toContain('6');
+  });
+
+  it.each([
+    ['open', { status: 'PENDING' }],
+    ['driver', { paidBy: 'DRIVER' }],
+    ['decide', { responsibilityPending: true }],
+    ['dueSoon', { status: 'PENDING', dueWithinDays: 7, sort: 'due_date_asc' }],
+  ] as const)('the card %s filters the list, and pressed again shows everything', async (key, filters) => {
+    const { kpi, service, settle } = await open();
+    expect(kpi(key).getAttribute('aria-pressed')).toBe('false');
+    kpi(key).click();
+    await settle();
+    expect(service.list).toHaveBeenLastCalledWith(expect.objectContaining(filters));
+    expect(kpi(key).getAttribute('aria-pressed')).toBe('true');
+    kpi(key).click();
+    await settle();
+    const last = service.list.mock.lastCall![0]!;
+    expect([last.status, last.paidBy, last.dueWithinDays, last.responsibilityPending]).toEqual([
+      undefined, undefined, undefined, undefined,
+    ]);
+    expect(last.sort).toBe('infraction_date_desc');
+  });
+
+  it('a tab turns off the filter of a card', async () => {
+    const { kpi, tab, service, settle } = await open();
+    kpi('dueSoon').click();
+    await settle();
+    expect(tab('Todas').getAttribute('aria-checked')).toBe('false');
+    tab('Pagas').click();
+    await settle();
+    expect(service.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: 'PAID', dueWithinDays: undefined, sort: 'infraction_date_desc' }),
+    );
+  });
+
+  it('sorting by due date alone does not say the 7 days are on', async () => {
+    const { kpi } = await open('/lista?status=PENDING&ordem=due_date_asc');
+    expect(kpi('dueSoon').getAttribute('aria-pressed')).toBe('false');
+    expect(kpi('open').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('filters come back from the address; the search, that may be a name, never goes there', async () => {
+    const { service, router, el, settle } = await open(
+      '/lista?cartao=vencendo&gravidade=MEDIA&de=2026-01-01&ate=2026-02-01&veiculo=v1&ordem=due_date_asc&pagina=2',
+    );
+    expect(service.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ dueWithinDays: 7, severity: 'MEDIA', from: '2026-01-01', to: '2026-02-01', vehicleId: 'v1', page: 1 }),
+    );
+    vi.useFakeTimers();
+    const box = el.querySelector<HTMLInputElement>('input[type="search"]')!;
+    box.value = 'carlos';
+    box.dispatchEvent(new Event('input'));
+    vi.advanceTimersByTime(300);
+    vi.useRealTimers();
+    await settle();
+    expect(service.list).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'carlos', page: 0 }));
+    expect(service.list.mock.calls.filter(([f]) => f?.q === 'carlos')).toHaveLength(1);
+    expect(router.url).not.toContain('carlos');
+  });
+
+  it('every action of today is in the row menu', async () => {
+    const { menuOf } = await open();
+    expect(menuOf(0)).toEqual(['Decidir quem paga', 'Cobrar do motorista', 'Marcar como paga', 'Editar', 'Excluir']);
+    TestBed.resetTestingModule();
+    expect((await open()).menuOf(1)).toEqual(['Editar', 'Excluir']);
+  });
+
+  it('one delete for two taps, and a lost answer never says it was not deleted', async () => {
+    const { pick, service, settle, el, notify } = await open();
+    await pick(0, 'Excluir');
+    const confirm = () => dialogButtons().find((b) => b.textContent!.trim() === 'Excluir')!;
+    confirm().click();
+    confirm().click();
+    await settle();
+    expect(service.remove).toHaveBeenCalledTimes(1);
+    const answer = service.remove.mock.results[0].value as Subject<void>;
+    answer.error(new HttpErrorResponse({ status: 0 }));
+    await settle();
+    expect(el.textContent).toContain('A multa pode ter sido excluída.');
+    expect(notify.error).not.toHaveBeenCalled();
+  });
+
+  it('empty, no match and error are three different things', async () => {
+    const service = fines([]);
+    const { el, tab, settle } = await open('/lista', service);
+    expect(el.querySelector('app-data-list')!.textContent).toMatch(/Nenhuma multa cadastrada.*Cadastrar multa/s);
+    tab('Pagas').click();
+    await settle();
+    expect(el.querySelector('app-data-list')!.textContent).toContain('Limpar filtros');
+    service.error.set('Não foi possível carregar as multas.');
+    await settle();
+    expect(el.querySelector('app-data-list')!.textContent).toContain('Tentar');
+  });
+
+  it('one car: its own counts, never the numbers of the company', async () => {
+    const { el, kpi, service } = await open('/lista', fines(), OneCar);
+    expect(service.summary).not.toHaveBeenCalled();
+    expect(service.query.mock.calls.every(([f]) => f.vehicleId === 'v1')).toBe(true);
+    expect(kpi('open').textContent).toMatch(/260.*2 multas/s);
+    expect(kpi('driver').textContent).not.toContain('R$');
+    expect(el.querySelector('h1')!.textContent).toContain('Lista de multas');
+    expect(el.textContent).toContain('TST-1A11, Fiat Argo');
+    const dock = TestBed.inject(DockStore);
+    expect(dock.offer()).toBeNull();
+    dock.head.set('detail');
+    TestBed.tick();
+    expect(dock.offer()!.label()).toBe('Nova multa');
+  });
+});
