@@ -84,6 +84,7 @@ import { BlockedSheet, ConfirmSheet, SheetExit } from './end/create-sheets';
 import { CreatedView } from './end/created-view';
 import { RcCreateBar } from './end/create-bar';
 import { CONNECTION_NOTICE, createdSteps, lateNotice, openExtras, savedLines } from './end/created-steps';
+import { sendingView } from './end/sending-view';
 import { CreatedSheet, OfflineSheet } from './end/result-sheets';
 import { StepMark } from '../../../components/core/form-board/step-mark';
 import { BackLink } from '../../../components/core/back-link/back-link';
@@ -1181,7 +1182,7 @@ export class RentalCreate implements OnInit {
   private checkSeq = 0;
   private contactRetried = false;
   /** Um POST de criação em voo: nunca dois. */
-  private sending = false;
+  protected readonly sending = signal(false);
 
   /** O corpo do create como texto: muda quando qualquer coisa que vai no POST muda. */
   private readonly bodyKey = computed(() => {
@@ -1234,6 +1235,9 @@ export class RentalCreate implements OnInit {
     const i = this.createdInput();
     return i && createdSteps(i);
   });
+  protected readonly sendingView = computed(() =>
+    sendingView(this.previewedBody(), this.serverPreview(), this.driverOptions(), this.vehicles(), this.created()?.sync),
+  );
   protected readonly pickedVehicle = computed(() => this.vehicles().find((c) => c.id === this.v().vehicleId) ?? null);
   protected readonly periodsText = computed(() => plural(this.periods(), this.words().lower, this.words().lowerMany));
 
@@ -1395,12 +1399,12 @@ export class RentalCreate implements OnInit {
       this.saving.set(false);
       return;
     }
-    if (this.sending) return;
-    this.sending = true;
+    if (this.sending()) return;
+    this.sending.set(true);
     this.saving.set(true);
     this.rentalService.create(body).subscribe({
       next: (r) => {
-        this.sending = false;
+        this.sending.set(false);
         this.saving.set(false);
         this.dropDraft();
         // A tela já saiu: o aluguel existe e o rascunho dele some, mas ninguém é levado a lugar nenhum.
@@ -1418,7 +1422,7 @@ export class RentalCreate implements OnInit {
         this.openRental();
       },
       error: (err: HttpErrorResponse) => {
-        this.sending = false;
+        this.sending.set(false);
         if (!this.destroyRef.destroyed) this.fail(err);
       },
     });
