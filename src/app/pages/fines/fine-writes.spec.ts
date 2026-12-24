@@ -462,6 +462,17 @@ describe.each(LOOKS)('Multas, a resposta de cada escrita ($look)', ({ next }) =>
     expect(String(toasts.success.mock.lastCall?.[0])).toContain('sendo confirmada');
   });
 
+  it.each([
+    ['no detalhe', () => detail()],
+    ['na folha de quem assume', () => payer(FINE, { start: 'charge' })],
+  ])('o motorista não veio (%s): a tela já se vira, sem aviso vermelho por cima', (_, open) => {
+    open();
+    const asked = http.match((r) => r.url.endsWith('/drivers/d1'));
+    expect(asked.length).toBeGreaterThan(0);
+    for (const one of asked) one.flush({ message: 'Erro interno.' }, { status: 500, statusText: 'x' });
+    expect(toasts.error).not.toHaveBeenCalled();
+  });
+
   it('sem o nome do motorista não cobra; tentar de novo traz o nome e libera', () => {
     const { f } = payer(FINE, { start: 'charge' });
     const name = () => http.expectOne((r) => r.url.endsWith('/drivers/d1'));

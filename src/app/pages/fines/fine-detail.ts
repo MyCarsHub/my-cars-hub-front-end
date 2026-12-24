@@ -264,7 +264,7 @@ export class FineDetail implements OnInit {
   }
 
   private loadDriver(id: string, name: WritableSignal<string | null>): void {
-    this.driverService.getOne(id).pipe(this.visit.whileOpen()).subscribe({
+    this.driverService.getOne(id, ownedErrors()).pipe(this.visit.whileOpen()).subscribe({
       next: (d) => name.set(d.name),
       error: () => name.set(null),
     });

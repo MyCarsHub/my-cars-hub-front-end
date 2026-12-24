@@ -465,7 +465,7 @@ export class FineResponsibilitySheet implements OnInit {
     const id = fineDriverId(this.fine());
     if (!id) return this.nameFailed.set(true);
     this.nameFailed.set(false);
-    this.driverService.getOne(id).subscribe({
+    this.driverService.getOne(id, ownedErrors()).subscribe({
       next: (d) => {
         this.loadedDriverName.set(d.name);
         this.nameFailed.set(!d.name);
