@@ -70,6 +70,11 @@ export class TenantCachesService {
     this.tenantReset.run();
   }
 
+  /** O que espera para ser enviado não vai mais. Chame ANTES de sair das telas da sessão que acaba. */
+  dropUnsent(): void {
+    this.tenantReset.dropUnsent();
+  }
+
   /** Reconcilia o sino com a empresa/usuário correntes. Chame DEPOIS da troca de chaves. */
   syncTenant(): void {
     this.notificationFeed.syncTenant();

@@ -347,9 +347,9 @@ export class RentalService {
    * DELETE /rentals/{id}. `removeOverdueCharges` viaja como query param (não body):
    * `true` apaga também no Asaas as cobranças vencidas e não pagas.
    */
-  remove(id: string, removeOverdueCharges = false): Observable<void> {
+  remove(id: string, removeOverdueCharges = false, context?: HttpContext): Observable<void> {
     const params = new HttpParams().set('removeOverdueCharges', removeOverdueCharges);
-    return this.http.delete<void>(`${BASE}/${id}`, { params });
+    return this.http.delete<void>(`${BASE}/${id}`, { params, context });
   }
 
   /**

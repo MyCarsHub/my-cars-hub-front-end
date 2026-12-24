@@ -56,6 +56,32 @@ describe('ToastHost', () => {
     expect(toasts[3].className).toContain('bg-red-50');
   });
 
+  it('com contagem: o anel e os segundos, sem X, e o tempo espera com o dedo ou o foco no aviso', () => {
+    const left = signal(5000);
+    const hold = vi.fn();
+    const run = vi.fn();
+    notifications.push('success', 'Aluguel excluído', 0, { label: 'Desfazer', run }, { total: 5000, left, hold });
+    fixture.detectChanges();
+    const [toast] = renderedToasts();
+    const ring = toast.querySelector<HTMLElement>('[data-countdown]')!;
+    expect(ring.getAttribute('aria-hidden')).toBe('true');
+    expect(ring.textContent!.trim()).toBe('5');
+    left.set(2400);
+    fixture.detectChanges();
+    expect(ring.textContent!.trim()).toBe('3');
+    expect(toast.querySelectorAll('button')).toHaveLength(1);
+
+    toast.dispatchEvent(new Event('pointerdown'));
+    toast.dispatchEvent(new Event('pointerup'));
+    toast.querySelector('button')!.dispatchEvent(new Event('focusin', { bubbles: true }));
+    toast.querySelector('button')!.dispatchEvent(new Event('focusout', { bubbles: true }));
+    expect(hold.mock.calls.map((c) => c[0])).toEqual([true, false, true, false]);
+
+    toast.querySelector('button')!.click();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(notifications.notifications()).toHaveLength(0);
+  });
+
   it('no visual novo é a pílula da prancha, opaca: branca no escuro e preta no claro, em todos os tipos', () => {
     for (const kind of ['info', 'success', 'warning', 'error'] as const) {
       notifications.push(kind, kind, 0);

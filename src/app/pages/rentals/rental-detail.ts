@@ -116,6 +116,7 @@ import { RentalIdentityCard } from './components/rental-identity-card/rental-ide
 import { RentalValuesCard } from './components/rental-values-card/rental-values-card';
 import { RentalKpiCards } from './components/rental-kpi-cards/rental-kpi-cards';
 import { RentalHistoryCard } from './components/rental-history-card/rental-history-card';
+import { openAsked, revealCharges } from './open-asked';
 import { RentalHeadActions } from './components/rental-head-actions/rental-head-actions';
 import { DepositPlan, RentalChargesCard } from './components/rental-charges-card/rental-charges-card';
 import { chargeBadge, progressUnits } from './components/rental-charges-card/rental-charge-rows';
@@ -268,22 +269,21 @@ export class RentalDetail implements OnInit {
       RENTAL_CHARGE_SYNC_STATE_KEY
     ];
     if (isChargeSync(syncState) && syncState.failed > 0) this.chargeSyncNotice.set(syncState);
+    openAsked(this.rental, {
+      charges: () => revealCharges(this.document),
+      renew: () => this.openRenew(),
+      complete: () => this.canComplete() && this.askComplete(),
+      note: () => this.notesPanel()?.startCreate(),
+    });
 
     /**
      * Traz o banner de erro pro campo de visão — apenas no fluxo de ativação.
      *
-     * O banner mora no TOPO da página; "Marcar como ativo" (barra de ações) fica
-     * depois de identificação, período, valores, KPIs, caução, cronograma e
-     * histórico — várias telas de scroll abaixo no mobile. Como `messageFor()`
-     * reivindica o erro e desarma o toast do safety net (`ApiErrorService`), uma
-     * recusa do backend (400 status inválido, 402 assinatura, 403 papel, 404)
-     * não produzia NENHUMA mudança visível perto do botão: o usuário lia isso
-     * como "o botão está morto". Rolar + focar resolve pro vidente e pro
-     * teclado; o `role="alert"` do próprio banner já cobria o leitor de tela.
+     * O banner mora no TOPO; "Marcar como ativo" fica várias telas abaixo no mobile. Sem rolar até
+     * ele, uma recusa do backend (400, 402, 403, 404) não muda nada perto do botão, que parecia
+     * morto. Rolar e focar resolve; o `role="alert"` do banner já cobria o leitor de tela.
      *
-     * O efeito depende de `actionError()` (signal) e da flag (campo simples, de
-     * propósito NÃO rastreado — quem manda é a origem da ação, não a mudança do
-     * banner).
+     * A flag é campo simples, de propósito NÃO rastreado: quem manda é a origem da ação.
      */
     effect(() => {
       const message = this.actionError();

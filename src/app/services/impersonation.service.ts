@@ -231,10 +231,10 @@ export class ImpersonationService {
     }
     this.ending = true;
 
-    // Sai das telas da empresa observada ANTES de devolver o token do admin. Sem
-    // isso, a tela aberta (ex.: detalhe do aluguel) re-renderiza no meio da troca
-    // e refaz GETs do aluguel com a credencial do ADMIN — 404 em toast vermelho
-    // por cima do "Impersonação encerrada" (AUDIT 2026-10-25 F1).
+    this.tenantCaches.dropUnsent();
+
+    // Sai das telas da empresa observada ANTES de devolver o token do admin: a tela
+    // aberta refaria GETs com a credencial do ADMIN no meio da troca (AUDIT 2026-10-25 F1).
     const deleteSession = defer(() =>
       this.http.delete(`${API_BASE}/${current.sessionId}`, {
         responseType: 'text',
@@ -471,11 +471,11 @@ export class ImpersonationService {
       this.session.removeItem(IMPERSONATION_ADMIN_CONTEXT_KEY);
       this._state.set(null);
 
-      // O admin passou a sessão LENDO telas da empresa observada — sino,
-      // seguros, alertas e convites (que carregam o e-mail dos convidados)
-      // estão em serviços de raiz que sobrevivem à troca de contexto. Limpar
+      // Sino, seguros, alertas e convites da empresa observada (com o e-mail dos
+      // convidados) estão em serviços de raiz que sobrevivem à troca. Limpar
       // ANTES de restaurar o contexto administrativo deixa `syncTenant()`
       // enxergar a volta de empresa e recarregar o sino do admin na hora.
+      this.tenantCaches.dropUnsent();
       this.tenantCaches.resetAll();
 
       if (!adminToken) {

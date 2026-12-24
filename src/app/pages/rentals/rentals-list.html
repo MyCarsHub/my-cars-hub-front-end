@@ -37,6 +37,7 @@
       [readOnly]="isDriver"
       [vehicles]="vehiclesById()"
       [drivers]="driversById()"
+      [gone]="removal.gone()"
       [loading]="loading()"
       [error]="error()"
       [filtered]="filtered()"
@@ -301,6 +302,7 @@
 
 <app-confirm-dialog
   [open]="dialogOpen()"
+  [busy]="ui.on() && actionBusy()"
   [title]="dialogTitle()"
   [message]="dialogMessage()"
   [confirmLabel]="dialogConfirmLabel()"

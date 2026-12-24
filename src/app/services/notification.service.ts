@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, Signal, inject, signal } from '@angular/core';
 
 import { TenantResetRegistry } from './tenant-reset.registry';
 
@@ -12,11 +12,21 @@ export interface Notification {
   duration: number;
   /** Um botão no aviso ("Desfazer"). O toque também o fecha. */
   action?: NotificationAction;
+  /** O tempo que falta para a ação valer, num anel. Quem manda no tempo, e fecha, é quem avisou. */
+  countdown?: NotificationCountdown;
 }
 
 export interface NotificationAction {
   readonly label: string;
   run(): void;
+}
+
+export interface NotificationCountdown {
+  readonly total: number;
+  /** Quanto falta, em ms. */
+  readonly left: Signal<number>;
+  /** O dedo ou o foco está no aviso: o tempo espera. */
+  hold(on: boolean): void;
 }
 
 const DEFAULT_DURATION_MS = 5000;
@@ -49,9 +59,17 @@ export class NotificationService {
     message: string,
     duration = DEFAULT_DURATION_MS,
     action?: NotificationAction,
+    countdown?: NotificationCountdown,
   ): number {
     const id = this.nextId++;
-    const toast = { id, kind, message, duration, ...(action ? { action } : {}) };
+    const toast = {
+      id,
+      kind,
+      message,
+      duration,
+      ...(action && { action }),
+      ...(countdown && { countdown }),
+    };
     this._notifications.update((list) => [...list, toast]);
     if (kind === 'warning' || kind === 'error') {
       this.fresh.add(id);
