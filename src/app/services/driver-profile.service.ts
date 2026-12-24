@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -18,8 +18,8 @@ const PROFILE = `${environment.apiUrl}/driver/profile`;
 export class DriverProfileService {
   private readonly http = inject(HttpClient);
 
-  get(): Observable<DriverProfileData> {
-    return this.http.get<unknown>(PROFILE).pipe(map(toDriverProfile));
+  get(context?: HttpContext): Observable<DriverProfileData> {
+    return this.http.get<unknown>(PROFILE, { context }).pipe(map(toDriverProfile));
   }
 
   update(payload: DriverProfileUpdate): Observable<DriverProfileData> {

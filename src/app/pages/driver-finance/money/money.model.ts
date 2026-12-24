@@ -6,6 +6,9 @@ import { unbrokenMoney } from '../../../utils/unbroken-money';
 import { bestAppLine, homeSplit } from '../home/driver-home.model';
 import {
   type DashboardPreset,
+  EXPENSE_CATEGORIES,
+  FOOD_CATEGORY,
+  RIDE_APPS,
   WEEKDAY_LONG,
   appLabel,
   brl,
@@ -26,6 +29,7 @@ import type {
   DriverRentalContext,
   GoalProgress,
   LedgerItem,
+  LedgerType,
 } from '../driver-finance.types';
 
 /** Ganhos and Custos in the new look. Every amount here is the server's, as it was sent. */
@@ -64,6 +68,23 @@ const NO_APP = 'NONE';
 /** The tab an entry belongs to: the app of an earning, the category of a cost. */
 export const groupOf = (item: LedgerItem): string =>
   item.type === 'INCOME' ? (item.app ?? NO_APP) : item.category;
+
+/** The tabs always there, with or without entries; any other lives with the entries that carry it. */
+export const usualGroups = (type: LedgerType): readonly string[] =>
+  type === 'INCOME'
+    ? RIDE_APPS.filter((app) => app !== 'OUTRO')
+    : [...EXPENSE_CATEGORIES.filter((c) => c !== 'OTHER_EXPENSE'), FOOD_CATEGORY, 'OTHER_EXPENSE'];
+
+/** The usual tabs and the others the entries carry, the ones with entries first. */
+export function groupsOf(type: LedgerType, items: readonly LedgerItem[]): string[] {
+  const used = new Set(items.map(groupOf));
+  const all = [...new Set([...usualGroups(type), ...used])];
+  return [...all.filter((g) => used.has(g)), ...all.filter((g) => !used.has(g))];
+}
+
+/** The odometer of the newest cost that carries one: what is known without the server's numbers. */
+export const odometerIn = (items: readonly LedgerItem[]): number | undefined =>
+  items.filter((i) => i.odometerKm !== null).sort(newestFirst)[0]?.odometerKm ?? undefined;
 
 export const nameOf = (item: LedgerItem): string =>
   item.type === 'INCOME' ? appLabel(item.app) : expenseLabel(item.category);
@@ -294,6 +315,12 @@ export function efficiencyRows(dash: DriverDashboardData): { label: string; valu
   ];
 }
 
+/** The same parts as on the driver's home, with the names and colours drawn for Custos. */
+const COST_SPLIT: Readonly<Record<string, Partial<RingSlice>>> = {
+  Aluguel: { color: 'var(--color-amber-500)' },
+  Despesas: { label: 'Custos para rodar', color: 'var(--color-rose-500)' },
+};
+
 export function costSplit(
   dash: DriverDashboardData,
 ): { title: string; note: string; slices: RingSlice[] } | null {
@@ -302,9 +329,7 @@ export function costSplit(
   return {
     title: `De ${money(incomeCents)} que você ganhou`,
     note: leftCents < 0 ? `Saiu mais do que entrou: ${money(leftCents)}.` : '',
-    slices: homeSplit(dash).map((s) =>
-      s.label === 'Despesas' ? { ...s, label: 'Custos para rodar' } : s,
-    ),
+    slices: homeSplit(dash).map((s) => ({ ...s, ...COST_SPLIT[s.label] })),
   };
 }
 
@@ -313,11 +338,21 @@ export function rentRow(rental: DriverRentalContext | null, today: string) {
   if (!rental?.nextCharge || !rental.rentalId) return null;
   const { amount, dueDate } = rental.nextCharge;
   const days = daysBetween(today, dueDate);
-  const when = days <= 0 ? 'hoje' : days === 1 ? 'amanhã' : `em ${days} dias`;
+  const when =
+    days < -1
+      ? `há ${-days} dias`
+      : days === -1
+        ? 'ontem'
+        : days === 0
+          ? 'hoje'
+          : days === 1
+            ? 'amanhã'
+            : `em ${days} dias`;
   return {
     heading: rental.periodDays === 7 ? 'Aluguel da semana' : 'Aluguel',
     link: ['/alugueis', rental.rentalId],
-    text: `Vence ${WEEKDAY_LONG[weekdayOf(dueDate)].split('-')[0].toLowerCase()}, ${ddmm(dueDate)}, ${when}`,
+    label: days < 0 ? 'Cobrança vencida' : 'Próxima cobrança',
+    text: `${days < 0 ? 'Venceu' : 'Vence'} ${WEEKDAY_LONG[weekdayOf(dueDate)].split('-')[0].toLowerCase()}, ${ddmm(dueDate)}, ${when}`,
     value: money(amount),
   };
 }

@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { tabsWithCounts } from '../../../components/lists/list-tabs';
+import { ownedErrors } from '../../../services/http-errors.context';
 import { injectStillHere } from '../../../services/still-here';
 import { presetRange } from '../driver-finance.calc';
 import { DriverFinanceClock } from '../driver-finance.clock';
@@ -20,6 +21,7 @@ import {
   inOrder,
   matches,
   periodWords,
+  usualGroups,
 } from './money.model';
 
 const PAGE_SIZE = 8;
@@ -51,8 +53,11 @@ export class LedgerPeriod {
   /** At least one entry at any date; without it this is the first use. */
   readonly hasAny = signal(true);
 
+  /** The entries on screen are from before the last write: the read after it failed. */
+  readonly stale = signal(false);
+
   readonly loading = computed(() => this.state() === 'loading');
-  readonly firstUse = computed(() => this.state() === 'ready' && !this.hasAny());
+  readonly firstUse = computed(() => this.state() === 'ready' && !this.hasAny() && !this.stale());
   private readonly range = computed(() =>
     presetRange(this.period(), this.today(), { from: '', to: '' }),
   );
@@ -91,12 +96,16 @@ export class LedgerPeriod {
       .subscribe((answer) => {
         if (answer === undefined) return;
         if (!answer) {
-          this.state.set('error');
+          // Reading again in place: what is on screen stays, and the page says it is from before.
+          if (this.state() === 'ready') this.stale.set(true);
+          else this.state.set('error');
           return;
         }
+        this.stale.set(false);
         this.items.set(answer.items);
         this.dash.set(answer.dash);
         this.hasAny.set(answer.any);
+        this.dropMissingTab();
         this.state.set('ready');
       });
     // First read, and again when the period or "hoje" changes.
@@ -108,6 +117,7 @@ export class LedgerPeriod {
 
   load(): void {
     this.state.set('loading');
+    this.stale.set(false);
     this.requests.next();
   }
 
@@ -122,6 +132,13 @@ export class LedgerPeriod {
     const count = (value: string) =>
       value === ALL ? items.length : items.filter((i) => groupOf(i) === value).length;
     return tabsWithCounts(options, count, this.state() === 'ready' && !this.query().trim());
+  }
+
+  /** A tab that exists only because an entry carries it goes away with the last one. */
+  private dropMissingTab(): void {
+    const tab = this.tab();
+    if (tab === ALL || usualGroups(this.type()).includes(tab)) return;
+    if (!this.items().some((i) => groupOf(i) === tab)) this.setTab(ALL);
   }
 
   setPeriod(period: MoneyPeriod): void {
@@ -155,14 +172,16 @@ export class LedgerPeriod {
 
   private read() {
     const { from, to } = this.range();
+    // The page says every failure itself: a toast on top would cover "Lançar".
+    const context = ownedErrors();
     return forkJoin({
-      items: this.source.list({ from, to, type: this.type() }),
-      dash: this.source.dashboard(from, to).pipe(catchError(() => of(null))),
+      items: this.source.list({ from, to, type: this.type() }, context),
+      dash: this.source.dashboard(from, to, context).pipe(catchError(() => of(null))),
     }).pipe(
       switchMap(({ items, dash }) =>
         items.length
           ? of({ items, dash, any: true })
-          : this.source.hasAny(this.type()).pipe(map((any) => ({ items, dash, any }))),
+          : this.source.hasAny(this.type(), context).pipe(map((any) => ({ items, dash, any }))),
       ),
       catchError(() => of(null)),
     );
