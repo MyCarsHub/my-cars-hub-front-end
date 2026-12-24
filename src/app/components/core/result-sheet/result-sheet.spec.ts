@@ -170,4 +170,28 @@ describe('ResultSheet', () => {
   it('clockText: minutos e segundos, e a hora só quando existe', () => {
     expect([0, 59.2, 581, 4181].map(clockText)).toEqual(['00:00', '01:00', '09:41', '1:09:41']);
   });
+
+  it('esperando o servidor: sem título de sucesso, sem ações e sem fechar; depois, o resultado na mesma folha', () => {
+    const fixture = renderNext(ResultSheet, {
+      kind: 'success', title: 'Aluguel criado', actionLabel: 'Abrir', secondaryLabel: 'Criar outro', pending: true,
+    });
+    const dialog = root(fixture).querySelector('[role="dialog"]')!;
+    expect(root(fixture).querySelector('app-result-success')).toBeNull();
+    expect(root(fixture).querySelectorAll('button')).toHaveLength(0);
+    expect(root(fixture).querySelector('#' + dialog.getAttribute('aria-labelledby'))).not.toBeNull();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(root(fixture).querySelector('[inert]')).toBeNull();
+
+    fixture.componentRef.setInput('pending', false);
+    fixture.detectChanges();
+    expect(root(fixture).querySelector('[role="dialog"]')).toBe(dialog);
+    expect(text(root(fixture).querySelector('#' + dialog.getAttribute('aria-labelledby')))).toBe('Aluguel criado');
+    expect(text(main(fixture))).toBe('Abrir');
+  });
+
+  it('o carro que já estava na tela não chega de fora outra vez', () => {
+    const parked = renderNext(ResultSheet, { kind: 'success', title: 'Aluguel criado', car: true, carParked: true });
+    expect(root(parked).querySelector('app-car-image')!.className).not.toContain('drive-in');
+    expect(root(parked).querySelector('app-car-image')!.className).toContain('park-in');
+  });
 });

@@ -79,6 +79,14 @@ export class ResultSheet {
   /** A ação laranja. No `pix`, só depois de expirar: antes dela é "Copiar código Pix". */
   readonly actionLabel = input('');
   readonly secondaryLabel = input('');
+  /**
+   * Só `success`: o servidor ainda não respondeu. A mesma tela mostra apenas o slot `resultPending`,
+   * sem ações e sem fechar; quando passa a `false`, o resultado entra no lugar, sem trocar de folha.
+   */
+  readonly pending = input(false, { transform: booleanAttribute });
+  /** O carro 3D já estava na tela, neste lugar: aparece em vez de chegar de fora. */
+  readonly carParked = input(false, { transform: booleanAttribute });
+
   /** A ação está em voo: o anel gira nela e o popup não fecha. */
   readonly busy = input(false, { transform: booleanAttribute });
 

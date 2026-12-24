@@ -207,8 +207,8 @@
   </div>
 </app-default-page-layout>
 
-@if (confirmOpen() && confirm(); as c) {
-  <app-rc-confirm-sheet [model]="c" [saving]="saving()" (create)="confirmCreate()" (closed)="onConfirmClosed($event)" />
+@if (confirmOpen() && !(next() && sending()) && confirm(); as c) {
+  <app-rc-confirm-sheet animate.leave="rc-leaving" [model]="c" [saving]="saving()" (create)="confirmCreate()" (closed)="onConfirmClosed($event)" />
 }
 @if (blockReasons(); as reasons) {
   <app-rc-blocked-sheet [reasons]="reasons" [unconfirmed]="unconfirmed()" (closed)="onBlockedClosed($event)" />
@@ -216,8 +216,8 @@
 @if (offline()) {
   <app-rc-offline-sheet [unconfirmed]="unconfirmed()" [saved]="savedLines()" (retry)="retryOffline()" (later)="cancel()" (closed)="offline.set(false)" />
 }
-@if (doneSteps(); as d) {
-  <app-rc-created-sheet [model]="d" [photo]="pickedVehicle()?.photoUrl ?? null" photoAlt=""
+@if (next() && (sending() || doneSteps()) && sendingView(); as view) {
+  <app-rc-created-sheet animate.leave="rc-leaving" [view]="view" [model]="doneSteps()" [photo]="pickedVehicle()?.photoUrl ?? null" photoAlt=""
     (open)="openRental()" (again)="restart()" />
 }
 }

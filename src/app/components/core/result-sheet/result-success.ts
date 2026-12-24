@@ -54,6 +54,11 @@ const TONE: Record<ResultTone, Record<'top' | 'disc' | 'ring' | 'check' | 'close
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CarImage, Icon],
   host: { class: 'flex flex-col' },
+  styles: `
+    /* Um quadro: o carro de antes está parado em cima deste, igual, até sair. */
+    .park-in { animation: park-in 1ms linear 450ms backwards; }
+    @keyframes park-in { from { opacity: 0; } }
+  `,
   template: `
     <header
       [class]="look().top"
@@ -148,7 +153,8 @@ const TONE: Record<ResultTone, Record<'top' | 'disc' | 'ring' | 'check' | 'close
           tone="light"
           sizes="448px"
           class="pointer-events-none absolute -right-6 bottom-0 hidden w-md [--enter-at:260ms] md:block lg:w-139"
-          [class.drive-in]="playing()"
+          [class.drive-in]="playing() && !carParked()"
+          [class.park-in]="playing() && carParked()"
         />
       }
     </header>
@@ -206,6 +212,8 @@ export class ResultSuccess {
   readonly photo = input<string | null>(null);
   readonly photoAlt = input('');
   readonly car = input(false, { transform: booleanAttribute });
+  /** O carro já estava neste lugar: só aparece, quando o de antes sai. */
+  readonly carParked = input(false);
   readonly stepsTitle = input('');
   readonly steps = input<readonly ResultStep[]>([]);
 
