@@ -209,6 +209,14 @@ describe('mensagens', () => {
     );
   });
 
+  it.each([
+    ['MONTHLY' as const, 'no plano mensal que vocês escolherem.'],
+    ['YEARLY' as const, 'no plano anual que vocês escolherem.'],
+  ])('código de uma empresa só para um período (%s): a mensagem diz qual', (plansPeriod, where) => {
+    const coupon: AdminCoupon = { ...BEMVINDO20, mode: 'PROMOTION_CODE', companyId: 'co', plansPeriod };
+    expect(shareMessage({ code: 'X', coupon, company: 'Alfa Rent a Car' })).toContain(where);
+  });
+
   it('um plano só nomeia o plano; sem validade, não inventa data', () => {
     const coupon = { ...BEMVINDO20, planCode: 'PRO_MONTHLY_STRIPE', allPlans: false, expiresAt: null };
     const text = shareMessage({ code: 'PRO50OFF', coupon });

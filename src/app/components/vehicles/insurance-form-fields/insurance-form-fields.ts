@@ -15,10 +15,9 @@ export type InsuranceFormSection = 'policy' | 'values' | 'dates' | 'notes';
  * Campos da apólice de seguro, reaproveitados pelo cadastro dentro do
  * formulário de veículo e pela tela de edição da apólice.
  *
- * O prêmio é digitado como TEXTO pt-BR com máscara de milhar; a conversão para
- * centavos (contrato da API) continua sendo do formulário consumidor, via
- * `ptBrMoneyCents`. Os demais valores seguem em reais numéricos até terem nó
- * próprio.
+ * O prêmio e a franquia são digitados como TEXTO pt-BR com máscara de milhar; a
+ * conversão para centavos (contrato da API) continua sendo do formulário
+ * consumidor, via `ptBrMoneyCents`. Franquia vazia é `null`.
  */
 @Component({
   selector: 'app-insurance-form-fields',
@@ -50,6 +49,9 @@ export class InsuranceFormFields {
     required: 'Informe o valor do prêmio.',
     min: 'Informe o valor do prêmio.',
     moneyFormat: 'Informe um valor válido (ex.: 1.500,00).',
+  };
+  protected readonly deductibleMessages: Readonly<Record<string, string>> = {
+    moneyFormat: 'Informe um valor válido (ex.: 2.000,00).',
   };
   protected readonly startDateMessages: Readonly<Record<string, string>> = {
     required: 'Informe o início da vigência.',

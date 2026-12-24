@@ -10,6 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Button } from '../../components/core/button/button';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { MarkPaidDialog } from '../../components/core/mark-paid-dialog/mark-paid-dialog';
@@ -42,7 +43,7 @@ const MAX_INSTALLMENTS = 120;
   selector: 'app-insurance-installments-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  imports: [ReactiveFormsModule, PageCard, ConfirmDialog, MarkPaidDialog, AlertBanner, InsuranceFirstDue, InsuranceInstallmentsBoard],
+  imports: [ReactiveFormsModule, Button, PageCard, ConfirmDialog, MarkPaidDialog, AlertBanner, InsuranceFirstDue, InsuranceInstallmentsBoard],
   template: `
     @if (next() && hasSchedule()) {
       <div class="space-y-stack">
@@ -120,12 +121,9 @@ const MAX_INSTALLMENTS = 120;
 
             <button
               type="submit"
+              appButton
+              class="w-full sm:w-auto"
               [disabled]="generating()"
-              class="w-full sm:w-auto inline-flex items-center justify-center px-5 rounded-xl
-                     bg-primary-700 hover:bg-primary-800 text-white text-sm font-semibold shadow-sm
-                     transition-colors min-h-[48px] disabled:opacity-60 disabled:cursor-not-allowed
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600
-                     focus-visible:ring-offset-2"
             >
               @if (generating()) {
                 Gerando…

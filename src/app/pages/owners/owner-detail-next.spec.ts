@@ -133,6 +133,23 @@ describe('OwnerDetail no visual novo', () => {
     expect(el.querySelector('[data-owner-administrator-line]')!.textContent).toContain('Lima Frotas');
   });
 
+  it('remover endereço e administradora ficam no menu de 3 pontos, só com algo gravado, e pedem confirmação', () => {
+    const menu = (page: ReturnType<typeof setup>) => {
+      page.el.querySelector<HTMLButtonElement>('app-detail-actions button[aria-haspopup="menu"]')!.click();
+      page.fixture.detectChanges();
+      return [...document.querySelectorAll<HTMLElement>('[data-owner-menu-remove]')];
+    };
+    expect(menu(setup([]))).toEqual([]);
+    const address = { cep: null, street: 'Rua A', number: '12', complement: null, district: null, city: 'Itapevi', uf: 'SP' };
+    const page = setup([], { ...DETAIL, owner: { ...DETAIL.owner, address, administratorName: 'Lima Frotas' } });
+    const items = menu(page);
+    expect(items.map((i) => i.textContent?.trim())).toEqual(['Remover endereço', 'Remover administradora']);
+    expect(page.el.querySelector('[data-owner-data] button')).toBeNull();
+    items[1].click();
+    page.fixture.detectChanges();
+    expect(document.body.textContent).toContain('O nome da administradora de Olívia Exemplo sai do cadastro.');
+  });
+
   it('o cartão de acesso diz só as entradas que este proprietário tem', () => {
     const scope = (cpfMasked: string | null) =>
       setup([], { ...DETAIL, owner: { ...DETAIL.owner, cpfMasked, cnpjMasked: '**.***.***/****-81' } }).text('[data-owner-access-scope]');

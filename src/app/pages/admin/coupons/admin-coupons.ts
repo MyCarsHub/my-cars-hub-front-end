@@ -37,7 +37,7 @@ import {
   copyCouponCode,
   couponBrl,
   couponErrorMessage,
-  couponPlanName,
+  couponScope,
   couponStatus,
   couponValidity,
   createdLabel,
@@ -99,7 +99,7 @@ export interface CouponRow {
   /** O código; no desconto direto, a empresa. */
   title: string;
   company: string;
-  /** "Todos os planos" ou "Plano Pro". */
+  /** "Todos os planos", "Todos os planos mensais" ou "Plano Pro". */
   planLine: string;
   discount: string;
   /** "por 3 meses", "uma vez", "para sempre". */
@@ -232,7 +232,7 @@ export class AdminCoupons implements OnInit {
       const status = couponStatus(coupon, this.now);
       const isCode = coupon.mode !== 'APPLIED_TO_SUBSCRIPTION';
       const company = this.companyName(coupon.companyId);
-      const plan = couponPlanName(coupon.planCode);
+      const plan = couponScope(coupon);
       const used = coupon.timesRedeemed ?? 0;
       const max = coupon.maxRedemptions ?? 1;
       return {

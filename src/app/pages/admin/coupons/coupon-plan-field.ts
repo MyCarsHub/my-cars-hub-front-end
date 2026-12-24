@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { FieldBox } from '../../../components/form-field/field-box';
 import { SegmentedTabs, SegmentedTabsOption } from '../../../components/core/segmented-tabs/segmented-tabs';
 import { ALL_PLANS_CODE, CouponPlansPeriod } from '../../../types/admin-coupon.types';
 import { allPlansNames } from './coupon-copy';
@@ -25,23 +26,25 @@ const PERIOD_HINT: Record<CouponPeriodChoice, string> = {
 @Component({
   selector: 'app-coupon-plan-field',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, AlertBanner, SegmentedTabs],
+  imports: [ReactiveFormsModule, AlertBanner, FieldBox, SegmentedTabs],
   host: { class: 'flex flex-col gap-2' },
   template: `
     <label class="flex flex-col gap-1">
       <span class="text-sm font-medium text-fg-muted">Plano</span>
-      <select
-        [formControl]="control()"
-        data-testid="coupon-plan"
-        class="min-h-12 rounded-xl border border-edge-field bg-surface px-3 text-base text-fg
-               focus:outline-none focus:ring-2 focus:ring-primary-400"
-      >
-        <option value="" disabled>Escolha o plano</option>
-        <option [value]="allPlansCode" data-testid="coupon-plan-all">{{ allPlansLabel }}</option>
-        @for (option of options(); track option.code) {
-          <option [value]="option.code">{{ option.label }}</option>
-        }
-      </select>
+      <app-field-box select>
+        <select
+          [formControl]="control()"
+          data-testid="coupon-plan"
+          class="min-h-12 w-full rounded-xl border border-edge-field bg-surface px-3 text-base text-fg
+                 focus:outline-none focus:ring-2 focus:ring-primary-400"
+        >
+          <option value="" disabled>Escolha o plano</option>
+          <option [value]="allPlansCode" data-testid="coupon-plan-all">{{ allPlansLabel }}</option>
+          @for (option of options(); track option.code) {
+            <option [value]="option.code">{{ option.label }}</option>
+          }
+        </select>
+      </app-field-box>
     </label>
     @if (allPlans()) {
       <app-segmented-tabs

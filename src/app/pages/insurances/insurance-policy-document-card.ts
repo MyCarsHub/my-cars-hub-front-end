@@ -11,6 +11,7 @@ import {
   signal,
 } from '@angular/core';
 import { Subscription } from 'rxjs';
+import { Button } from '../../components/core/button/button';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
@@ -35,7 +36,7 @@ import { InsurancePolicyDocument } from '../../types/insurance.types';
   selector: 'app-insurance-policy-document-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  imports: [PageCard, ConfirmDialog, AlertBanner],
+  imports: [Button, PageCard, ConfirmDialog, AlertBanner],
   template: `
     <app-page-card title="Apólice em PDF">
       <div class="p-4 sm:p-6 space-y-4">
@@ -55,11 +56,10 @@ import { InsurancePolicyDocument } from '../../types/insurance.types';
             </p>
             <button
               type="button"
+              appButton="outline"
+              small
+              class="w-full sm:w-auto"
               (click)="cancelUpload()"
-              class="w-full sm:w-auto inline-flex items-center justify-center px-4 rounded-xl
-                     border border-edge-strong bg-surface text-sm font-medium text-fg-soft
-                     hover:bg-surface-muted transition-colors min-h-[44px]
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
             >
               Cancelar envio
             </button>
@@ -100,35 +100,29 @@ import { InsurancePolicyDocument } from '../../types/insurance.types';
             <div class="flex flex-col sm:flex-row next:flex-col next:*:w-full gap-2 shrink-0">
               <button
                 type="button"
+                appButton
+                small
+                class="w-full sm:w-auto"
                 (click)="openDocument()"
-                class="w-full sm:w-auto inline-flex items-center justify-center px-4 rounded-xl
-                       bg-primary-700 hover:bg-primary-800 text-white text-sm font-semibold
-                       shadow-sm transition-colors min-h-[44px]
-                       disabled:opacity-60 disabled:cursor-not-allowed
-                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600
-                       focus-visible:ring-offset-2"
               >
                 Abrir apólice
               </button>
               <button
                 type="button"
+                appButton="outline"
+                small
+                class="w-full sm:w-auto"
                 (click)="picker.click()"
-                class="w-full sm:w-auto inline-flex items-center justify-center px-4 rounded-xl
-                       border border-edge-strong text-fg-soft text-sm font-medium
-                       hover:bg-surface-muted transition-colors min-h-[44px]
-                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
               >
                 Substituir
               </button>
               <button
                 type="button"
-                (click)="askDelete()"
+                appButton="outline"
+                small
+                class="w-full sm:w-auto text-danger!"
                 [disabled]="deleting()"
-                class="w-full sm:w-auto inline-flex items-center justify-center px-4 rounded-xl
-                       border border-rose-300 dark:border-rose-500/40 text-rose-700 dark:text-rose-300 text-sm font-medium
-                       hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors min-h-[44px]
-                       disabled:opacity-60 disabled:cursor-not-allowed
-                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                (click)="askDelete()"
               >
                 Remover
               </button>
@@ -144,12 +138,9 @@ import { InsurancePolicyDocument } from '../../types/insurance.types';
             </p>
             <button
               type="button"
+              appButton
+              class="w-full sm:w-auto"
               (click)="picker.click()"
-              class="w-full sm:w-auto inline-flex items-center justify-center px-5 rounded-xl
-                     bg-primary-700 hover:bg-primary-800 text-white text-sm font-semibold
-                     shadow-sm transition-colors min-h-[48px]
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600
-                     focus-visible:ring-offset-2"
             >
               Anexar apólice em PDF
             </button>

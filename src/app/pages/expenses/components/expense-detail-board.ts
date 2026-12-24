@@ -28,7 +28,8 @@ import { fullDate } from '../../../utils/owners-view';
         </app-painted-card>
 
         <app-list-group heading="O que muda no painel" headInside flushTop data-card="effect">
-          <dl appKvList dense>
+          <!-- O rótulo fica inteiro; o valor que não cabe ao lado desce para a linha de baixo. -->
+          <dl appKvList dense class="[&>div]:flex-wrap [&>div]:gap-y-0.5! [&_dt]:flex-none! [&_dd]:ml-auto!">
             <div><dt>Despesas de {{ month() }}</dt><dd class="tabular-nums whitespace-nowrap">+ {{ e.amountCents | brl }}</dd></div>
             <div><dt>Lucro de {{ month() }}</dt><dd class="tabular-nums whitespace-nowrap">− {{ e.amountCents | brl }}</dd></div>
             <div><dt>Calendário financeiro</dt><dd>Saída em {{ date() }}</dd></div>
@@ -39,7 +40,7 @@ import { fullDate } from '../../../utils/owners-view';
 
       <div class="min-w-0 space-y-stack">
         <app-list-group heading="Gasto" headInside flushTop data-card="expense">
-          <dl appKvList dense>
+          <dl appKvList dense class="[&_dt]:flex-none!">
             <div><dt>Categoria</dt><dd>{{ e.categoryLabel }}</dd></div>
             <div><dt>Data</dt><dd class="tabular-nums">{{ date() }}</dd></div>
             <div><dt>Descrição</dt><dd class="wrap-anywhere">{{ e.description }}</dd></div>

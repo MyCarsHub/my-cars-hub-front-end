@@ -26,6 +26,7 @@ export interface CouponStatusView {
 const PERCENT = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 
 const PERIOD_LABEL: Record<string, string> = { MONTHLY: 'mensal', YEARLY: 'anual' };
+const PERIOD_PLURAL: Record<CouponPlansPeriod, string> = { MONTHLY: 'mensais', YEARLY: 'anuais' };
 
 /** O texto que quem lê vê no lugar de um plano só. */
 export const ALL_PLANS_LABEL = 'Todos os planos';
@@ -218,6 +219,12 @@ function anyPlan(coupon: PlanCoverage): string {
   return period ? `qualquer plano ${period}` : 'qualquer plano';
 }
 
+/** Onde o cupom vale: "Todos os planos", "Todos os planos mensais" ou "Pro". */
+export function couponScope(coupon: Pick<AdminCoupon, 'planCode'> & PlanCoverage): string {
+  if (!isAllPlans(coupon)) return couponPlanName(coupon.planCode);
+  return coupon.plansPeriod ? `${ALL_PLANS_LABEL} ${PERIOD_PLURAL[coupon.plansPeriod]}` : ALL_PLANS_LABEL;
+}
+
 /** "Starter, Pro e Scale" (ou "Starter, Pro ou Scale"). */
 export function allPlansNames(joiner: 'e' | 'ou' = 'e'): string {
   const names = ALL_PLANS_TIERS.map((tier) => PLAN_COPY[tier].name);
@@ -408,9 +415,10 @@ export function shareMessage({ code, coupon, company }: ShareMessageInput): stri
   const all = isAllPlans(coupon);
   const companyName = coupon.mode === 'PROMOTION_CODE' ? (company ?? '').trim() : '';
   const plan = `no plano ${couponPlanName(coupon.planCode)}`;
+  const period = coveredPeriod(coupon);
   const where = companyName
     ? all
-      ? 'no plano que vocês escolherem'
+      ? `no plano ${period ? `${period} ` : ''}que vocês escolherem`
       : plan
     : all
       ? `em ${anyPlan(coupon)}: ${allPlansNames('ou')}`

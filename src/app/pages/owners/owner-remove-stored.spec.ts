@@ -7,7 +7,7 @@ import { NotificationService } from '../../services/notification.service';
 import { OwnersService } from '../../services/owners.service';
 import { provideUiNextOn } from '../../services/ui-next.testing';
 import type { Owner } from '../../types/owner.types';
-import { OwnerRemoveStored, OwnerStoredField } from './owner-remove-stored';
+import { OwnerRemoveStored, type OwnerStoredField } from './owner-remove-stored';
 
 const OWNER: Owner = {
   id: 'o1',
@@ -49,12 +49,10 @@ describe('OwnerRemoveStored', () => {
     });
     const fixture = TestBed.createComponent(OwnerRemoveStored);
     fixture.componentRef.setInput('owner', OWNER);
-    fixture.componentRef.setInput('field', field);
     const removed = vi.fn();
     fixture.componentInstance.removed.subscribe(removed);
     fixture.detectChanges();
-    const el = fixture.nativeElement as HTMLElement;
-    (el.querySelector('[data-owner-remove]') as HTMLButtonElement).click();
+    fixture.componentInstance.ask(field);
     fixture.detectChanges();
     const confirm = () => {
       const buttons = [...document.querySelectorAll<HTMLButtonElement>('app-confirm-dialog button')];

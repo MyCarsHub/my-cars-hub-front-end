@@ -100,6 +100,7 @@ export class OwnerDetail implements OnInit {
   protected readonly loading = signal(true);
   /** O repasse em foco no visual novo: a ação principal e as datas são dele. */
   protected readonly payout = viewChild(OwnerPayoutNow);
+  protected readonly removeStored = viewChild(OwnerRemoveStored);
   private readonly statement = signal<PeriodStatement | null>(null);
   /** O que cada carro rendeu no período em foco. */
   protected readonly carAmounts = computed(

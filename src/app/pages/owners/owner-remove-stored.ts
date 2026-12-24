@@ -47,22 +47,12 @@ function without(owner: Owner, field: OwnerStoredField): OwnerRequest | null {
   };
 }
 
-/** "Remover" ao lado do endereço ou da administradora gravados, com confirmação. */
+/** A confirmação de "Remover endereço" e "Remover administradora", que o menu da página abre com `ask`. */
 @Component({
   selector: 'app-owner-remove-stored',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ConfirmDialog],
-  host: { class: 'block' },
   template: `
-    <button
-      type="button"
-      class="-mb-2 inline-flex min-h-11 items-center text-hint text-danger-fg focus-visible:outline-2"
-      [attr.aria-label]="copy().title"
-      [attr.data-owner-remove]="field()"
-      (click)="open.set(true)"
-    >
-      Remover
-    </button>
     <app-confirm-dialog
       [open]="open()"
       [title]="copy().title"
@@ -83,13 +73,19 @@ export class OwnerRemoveStored {
   private readonly notifications = inject(NotificationService);
 
   readonly owner = input.required<Owner>();
-  readonly field = input.required<OwnerStoredField>();
   /** O proprietário como ficou gravado. */
   readonly removed = output<Owner>();
 
+  private readonly field = signal<OwnerStoredField>('address');
   protected readonly open = signal(false);
   protected readonly busy = signal(false);
   protected readonly copy = computed(() => COPY[this.field()]);
+
+  ask(field: OwnerStoredField): void {
+    if (this.busy()) return;
+    this.field.set(field);
+    this.open.set(true);
+  }
 
   protected remove(): void {
     if (this.busy()) return;

@@ -113,6 +113,18 @@ describe.each(LOOKS)('InsuranceForm — prêmio com máscara de milhar (FIX-0261
     expect(update.mock.calls[0][2]).toMatchObject({ premiumAmount: 240_050 });
   });
 
+  it.each([
+    [200_000, '2.000,00', 200_000],
+    [0, '0,00', 0],
+    [null, '', null],
+  ])('franquia de %s centavos aparece como "%s" e volta igual ao salvar', async (saved, shown, sent) => {
+    await setup({ ...POLICY, deductibleAmount: saved });
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#seguro-deductible-amount')!;
+    expect(input.value).toBe(shown);
+    api().submit();
+    expect(update.mock.calls[0][2]).toMatchObject({ deductibleAmount: sent });
+  });
+
   it('digitacao incremental mostra o milhar e o PATCH leva os centavos novos', async () => {
     await setup();
 
@@ -162,7 +174,7 @@ describe.each(LOOKS)('InsuranceForm — prêmio com máscara de milhar (FIX-0261
       missing: () => string[];
     };
     expect(missing()).toEqual([]);
-    form.patchValue({ deductibleAmount: -1, endDate: '2025-12-31' });
+    form.patchValue({ deductibleAmount: '-1', endDate: '2025-12-31' });
     expect(missing()).toEqual(['franquia válida', 'fim da vigência depois do início']);
     api().submit();
     expect(update).not.toHaveBeenCalled();

@@ -12,11 +12,7 @@ import { DefaultPageLayout } from '../../components/layout/default-page-layout/d
 import { PageCard } from '../../components/core/page-card/page-card';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { InsuranceFormFields } from '../../components/vehicles/insurance-form-fields/insurance-form-fields';
-import {
-  insuranceDateRangeValidator,
-  toCents,
-  toReais,
-} from '../../components/vehicles/insurance-form-fields/insurance-utils';
+import { insuranceDateRangeValidator } from '../../components/vehicles/insurance-form-fields/insurance-utils';
 import { BrlPipe } from '../../pipes/brl.pipe';
 import { formatPlate, vehicleLine } from '../../utils/display-format';
 import { fullDate } from '../../utils/owners-view';
@@ -85,7 +81,7 @@ export class InsuranceForm implements OnInit {
       policyNumber: ['', [Validators.required, Validators.maxLength(60)]],
       coverageType: ['' as InsuranceCoverage | '', [Validators.required]],
       premiumAmount: ['', [ptBrMoneyValidator({ minCents: 1 })]],
-      deductibleAmount: [null as number | null, [Validators.min(0)]],
+      deductibleAmount: ['', [ptBrMoneyValidator({ optional: true })]],
       startDate: ['', [Validators.required]],
       endDate: ['', [Validators.required]],
       paymentMethod: ['' as InsurancePaymentMethod | ''],
@@ -162,7 +158,7 @@ export class InsuranceForm implements OnInit {
           policyNumber: i.policyNumber,
           coverageType: i.coverageType,
           premiumAmount: formatPtBrMoney(i.premiumAmount),
-          deductibleAmount: toReais(i.deductibleAmount),
+          deductibleAmount: i.deductibleAmount == null ? '' : formatPtBrMoney(i.deductibleAmount),
           startDate: i.startDate,
           endDate: i.endDate,
           paymentMethod: i.paymentMethod ?? '',
@@ -202,7 +198,7 @@ export class InsuranceForm implements OnInit {
       policyNumber: raw.policyNumber.trim(),
       coverageType: raw.coverageType as InsuranceCoverage,
       premiumAmount: ptBrMoneyCents(raw.premiumAmount) ?? 0,
-      deductibleAmount: raw.deductibleAmount != null ? toCents(Number(raw.deductibleAmount)) : null,
+      deductibleAmount: ptBrMoneyCents(raw.deductibleAmount),
       startDate: raw.startDate,
       endDate: raw.endDate,
       // `''` (opção "Não informada") vira null — o backend aceita null, mas
