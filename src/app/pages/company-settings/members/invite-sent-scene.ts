@@ -50,7 +50,7 @@ const SEES: Record<ListedInviteRole, ResultStep> = {
       (secondary)="inviteAnother()"
       (closed)="left()"
     >
-      <app-invite-share [link]="link()" [companyName]="companyName()" [ownCopy]="false" />
+      <app-invite-share [link]="link()" [companyName]="companyName()" [inScene]="true" />
     </app-result-sheet>
   `,
 })

@@ -184,7 +184,7 @@ const TONE: Record<ResultTone, Record<'top' | 'text' | 'disc' | 'ring' | 'check'
              [--color-chip-neutral:var(--color-neutral-100)] [--color-fg-body:var(--color-neutral-800)]
              [--color-fg-muted:var(--color-neutral-600)] [--color-fg-soft:var(--color-neutral-700)]
              [--color-fg-subtle:var(--color-neutral-600)] [--color-fg:var(--color-neutral-900)]
-             [--color-surface:var(--color-white)]
+             [--color-surface:var(--color-white)] [--color-surface-muted:var(--color-neutral-50)]
              [--enter-at:230ms] [--enter-opacity:1] [--enter-y:18rem] [--enter-ms:350ms] *:[--enter-ms:260ms] *:[--enter-opacity:0]
              *:[--enter-y:0.75rem] md:animate-none!
              md:mx-0 md:mt-0 md:rounded-none md:px-9 md:pt-8.5 md:pb-0"
