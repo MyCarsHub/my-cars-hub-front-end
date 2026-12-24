@@ -2,6 +2,17 @@
   title="Relatórios"
   description="Financeiro, operação e rankings da sua frota. Exporte pra PDF, Excel ou envie pra sua IA.">
 
+  @if (next()) {
+    <app-actions-menu pageActions label="Exportar relatório" [pop]="true">
+      <button type="button" role="menuitem" data-export-pdf [disabled]="!report() || exporting() !== null" (click)="exportPdf()"
+        class="flex min-h-11 items-center px-3 text-left text-sm text-fg-soft hover:bg-surface-muted disabled:opacity-60">Baixar PDF</button>
+      <button type="button" role="menuitem" data-export-excel [disabled]="!report() || exporting() !== null" (click)="exportExcel()"
+        class="flex min-h-11 items-center px-3 text-left text-sm text-fg-soft hover:bg-surface-muted disabled:opacity-60">Baixar Excel</button>
+      <button type="button" role="menuitem" data-export-md [disabled]="!report() || exporting() !== null" (click)="copyMarkdown()"
+        class="flex min-h-11 items-center px-3 text-left text-sm text-fg-soft hover:bg-surface-muted disabled:opacity-60">Copiar para a IA</button>
+    </app-actions-menu>
+  }
+
   <!-- Falha de CARREGAMENTO do relatório — superfície única, nunca toast. -->
   @if (error(); as msg) {
     <div class="mb-4">
@@ -9,6 +20,35 @@
     </div>
   }
 
+  @if (next()) {
+    <div class="mb-4 space-y-3">
+      <app-filter-chip-group [options]="nextChips" [value]="activePreset()" ariaLabel="Período" [scrollable]="true"
+        (selectionChange)="setPreset($event)" />
+      @if (activePreset() === 'custom') {
+        <div class="grid grid-cols-2 items-end gap-3 sm:flex">
+          <label class="block text-sm text-fg-muted">De
+            <input type="date" [ngModel]="from()" (ngModelChange)="from.set($event)" [attr.aria-invalid]="rangeError() ? 'true' : null"
+              class="mt-1 block min-h-11 w-full rounded-field border border-edge-field bg-surface px-3 text-base text-fg" />
+          </label>
+          <label class="block text-sm text-fg-muted">Até
+            <input type="date" [ngModel]="to()" (ngModelChange)="to.set($event)" [attr.aria-invalid]="rangeError() ? 'true' : null"
+              class="mt-1 block min-h-11 w-full rounded-field border border-edge-field bg-surface px-3 text-base text-fg" />
+          </label>
+          <button appButton="primary" type="button" class="col-span-2 min-h-11 px-5" [disabled]="loading()" (click)="load()">
+            {{ loading() ? 'Carregando…' : 'Atualizar' }}
+          </button>
+        </div>
+      }
+      @if (rangeError(); as rangeMsg) {
+        <p role="alert" class="text-sm text-rose-700 dark:text-rose-300">{{ rangeMsg }}</p>
+      }
+    </div>
+    @if (report(); as r) {
+      <app-reports-board [report]="r" [empty]="hasNoFinancialActivity()" />
+    } @else if (loading()) {
+      <app-detail-loading label="Carregando relatório." />
+    }
+  } @else {
   <!-- Controle: período + exports -->
   <section class="rounded-2xl bg-surface border border-gray-200 dark:border-edge p-4 sm:p-5 mb-4">
     <div class="flex flex-col lg:flex-row lg:items-end gap-5">
@@ -314,5 +354,6 @@
     <div class="rounded-2xl bg-surface border border-gray-200 dark:border-edge p-10 text-center text-gray-500 dark:text-fg-subtle">
       Selecione um período e clique em "Atualizar".
     </div>
+  }
   }
 </app-default-page-layout>

@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Injector, computed, inject, input, signal } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 
 import { CepService } from '../../services/cep.service';
 import { BR_UFS } from '../../utils/br-ufs';
@@ -19,24 +19,6 @@ export type AddressFormGroup = FormGroup<{
   city: FormControl<string>;
   uf: FormControl<string>;
 }>;
-
-/** Grupo vazio, com o padrão de CEP; nenhum campo obrigatório (endereço opcional). */
-export function addressFormGroup(): AddressFormGroup {
-  const text = (max: number): FormControl<string> =>
-    new FormControl('', { nonNullable: true, validators: [Validators.maxLength(max)] });
-  return new FormGroup({
-    cep: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.pattern(/^\d{5}-?\d{3}$/)],
-    }),
-    street: text(200),
-    number: text(20),
-    complement: text(100),
-    district: text(100),
-    city: text(120),
-    uf: text(2),
-  });
-}
 
 type Messages = Readonly<Record<string, string>>;
 

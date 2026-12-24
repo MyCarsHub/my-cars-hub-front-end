@@ -76,7 +76,13 @@
     />
   }
 } @else {
-<app-default-page-layout [title]="pageTitle()" [description]="pageDescription()">
+<app-default-page-layout [title]="next() ? (inspection()?.vehiclePlate ?? pageTitle()) : pageTitle()" [description]="pageDescription()">
+  @if (next()) {
+    <app-back-link pageBack placement="top" [link]="root" label="Vistorias" />
+  }
+  @if (next() && inspection()) {
+    <app-status-chip pageBadge size="sm" [colorClass]="statusChip().chip">{{ statusChip().label }}</app-status-chip>
+  }
   @if (error(); as message) {
     <app-alert-banner variant="error" [message]="message" />
     <a
@@ -88,6 +94,17 @@
     >
       Voltar para vistorias
     </a>
+  } @else if (next()) {
+    @if (inspection(); as current) {
+      <app-inspection-capture-board [inspection]="current" [status]="status()" [slots]="slots()" [done]="doneCount()"
+        [total]="totalCount()" [missing]="missingSlots()" [uploading]="uploading()" [canCapture]="canCapture()"
+        [canPickFromGallery]="canPickFromGallery()" [locationNote]="locationEnabled() && !locationDenied()"
+        [locationDenied]="locationDenied()" [odometerControl]="odometerControl" [odometerMessages]="odometerMessages()"
+        [odometerHint]="odometerHint()" [submitting]="submitting()" [submitError]="submitError()" [uploadError]="uploadError()"
+        [reviewedAt]="reviewedAtLabel()" [reason]="rejectionReason()" [recaptureError]="recaptureError()" [recapturing]="recapturing()"
+        (open)="openCamera($event)" (picked)="onFilePicked($event.event, $event.angle)" (retry)="retryUpload($event)"
+        (submitted)="submitInspection()" (recapture)="recapture()" />
+    }
   } @else {
     <!--
       O ESTADO MANDA. A tela e a mesma nos quatro estados, mas o que ela OFERECE e o que
@@ -101,53 +118,8 @@
     -->
 
     @if (rejected()) {
-      <div
-        data-rejected
-        class="rounded-2xl bg-surface border border-rose-200 dark:border-rose-500/30 p-4 sm:p-6 space-y-3"
-      >
-        <p class="text-base font-semibold text-rose-800 dark:text-rose-200">Esta vistoria foi recusada</p>
-        @if (reviewedAtLabel(); as when) {
-          <p class="text-xs text-fg-muted">Decidida em {{ when }}</p>
-        }
-
-        @if (rejectionReason(); as reason) {
-          <div class="rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-100 dark:border-rose-500/20 p-3">
-            <p class="text-xs font-semibold uppercase tracking-wide text-rose-800 dark:text-rose-200">Motivo</p>
-            <p
-              data-rejection-reason
-              class="mt-1 text-sm text-fg whitespace-pre-line break-words"
-            >{{ reason }}</p>
-          </div>
-        } @else {
-          <p class="text-sm text-fg-soft">
-            O motivo da recusa não foi informado. Fale com o dono ou o gerente da empresa
-            se precisar entender o que ajustar.
-          </p>
-        }
-
-        <p class="text-sm text-fg-muted">
-          Ao refazer, abrimos uma vistoria nova com todos os ângulos em branco. Esta fica
-          guardada como recusada.
-        </p>
-
-        @if (recaptureError(); as message) {
-          <app-alert-banner variant="error" [message]="message" />
-        }
-
-        <button
-          type="button"
-          data-recapture
-          (click)="recapture()"
-          [disabled]="recapturing()"
-          class="w-full min-h-14 inline-flex items-center justify-center rounded-xl
-                 bg-primary-500 text-white text-base font-semibold px-5 py-4
-                 hover:bg-primary-600 transition-colors focus:outline-none
-                 focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2
-                 disabled:opacity-60 disabled:cursor-wait"
-        >
-          {{ recapturing() ? 'Abrindo nova vistoria…' : 'Refazer vistoria' }}
-        </button>
-      </div>
+      <app-inspection-rejected-card [reviewedAt]="reviewedAtLabel()" [reason]="rejectionReason()" [error]="recaptureError()"
+        [busy]="recapturing()" (recapture)="recapture()" />
     }
 
     @if (submitted()) {
@@ -514,14 +486,10 @@
         <app-alert-banner variant="error" [message]="message" />
       </div>
     }
+  }
 
-    @if (activeAngle()) {
-      <app-live-camera-sheet
-        [label]="activeLabel()"
-        (captured)="onCaptured($event)"
-        (cancelled)="closeCamera()"
-      />
-    }
+  @if (!error() && activeAngle()) {
+    <app-live-camera-sheet [label]="activeLabel()" (captured)="onCaptured($event)" (cancelled)="closeCamera()" />
   }
 </app-default-page-layout>
 }

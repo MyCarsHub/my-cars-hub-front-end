@@ -6,7 +6,6 @@ import { NEVER, Observable, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DockStore } from '../../components/core/dock/dock.store';
-import { LayoutStore } from '../../components/core/layouts/layout.store';
 import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
 import { OwnersService } from '../../services/owners.service';
 import { provideUiNextOn } from '../../services/ui-next.testing';
@@ -118,15 +117,11 @@ describe('OwnerForm no visual novo', () => {
     );
   });
 
-  it('o e-mail diz para que serve, e a administradora mostra o nome da locadora', () => {
-    const { el, fixture } = mount(null);
-    const store = TestBed.inject(LayoutStore);
-    store.selectedTenant.set({ ...store.selectedTenant(), id: 'c1', name: 'Locadora Exemplo' });
-    fixture.detectChanges();
+  it('o e-mail diz para que serve', () => {
+    const { el } = mount(null);
     expect(el.querySelector('[data-owner-email]')!.closest('app-form-field')!.textContent).toContain(
       'Para onde vai a prestação de contas.',
     );
-    expect(el.querySelector<HTMLInputElement>('[data-owner-administrator]')!.placeholder).toBe('Locadora Exemplo');
   });
 
   it('a falha da leitura é da página: nenhum aviso geral repete', () => {

@@ -63,10 +63,10 @@ interface StatusMeta {
 }
 
 const RENTAL_STATUS_META: Record<string, StatusMeta> = {
-    RESERVED: { label: 'Reservados', color: '#3b82f6' },
-    ACTIVE: { label: 'Ativos', color: '#0a9b62' },
-    COMPLETED: { label: 'Concluídos', color: '#9aa3b2' },
-    CANCELED: { label: 'Cancelados', color: '#fb7185' },
+    RESERVED: { label: 'Reservados', color: 'var(--color-chart-blue)' },
+    ACTIVE: { label: 'Ativos', color: 'var(--color-chart-green)' },
+    COMPLETED: { label: 'Concluídos', color: 'var(--color-chart-slate)' },
+    CANCELED: { label: 'Cancelados', color: 'var(--color-chart-rose)' },
 };
 
 /**
@@ -75,20 +75,20 @@ const RENTAL_STATUS_META: Record<string, StatusMeta> = {
  * aluguéis), distinto do laranja de "Alugados".
  */
 const VEHICLE_STATUS_META: Record<VehicleStatus, StatusMeta> = {
-    AVAILABLE: { label: 'Disponíveis', color: '#34d399' },
-    RENTED: { label: 'Alugados', color: '#F63B04' },
-    MAINTENANCE: { label: 'Manutenção', color: '#3b82f6' },
-    SINISTRO: { label: 'Sinistro', color: '#fb7185' },
-    INACTIVE: { label: 'Inativos', color: '#9aa3b2' },
+    AVAILABLE: { label: 'Disponíveis', color: 'var(--color-chart-mint)' },
+    RENTED: { label: 'Alugados', color: 'var(--color-primary-500)' },
+    MAINTENANCE: { label: 'Manutenção', color: 'var(--color-chart-blue)' },
+    SINISTRO: { label: 'Sinistro', color: 'var(--color-chart-rose)' },
+    INACTIVE: { label: 'Inativos', color: 'var(--color-chart-slate)' },
 };
 
 const COST_CATEGORY_META: Record<string, StatusMeta> = {
-    MAINTENANCE: { label: 'Manutenção', color: '#3b82f6' },
-    FINES: { label: 'Multas', color: '#9aa3b2' },
-    IPVA: { label: 'IPVA', color: '#ec4899' },
-    INSURANCE: { label: 'Seguro', color: '#f59e0b' },
-    FINANCING: { label: 'Financiamento', color: '#8b5cf6' },
-    EXPENSES: { label: 'Gastos', color: '#14b8a6' },
+    MAINTENANCE: { label: 'Manutenção', color: 'var(--color-chart-blue)' },
+    FINES: { label: 'Multas', color: 'var(--color-chart-slate)' },
+    IPVA: { label: 'IPVA', color: 'var(--color-chart-pink)' },
+    INSURANCE: { label: 'Seguro', color: 'var(--color-chart-amber)' },
+    FINANCING: { label: 'Financiamento', color: 'var(--color-chart-violet)' },
+    EXPENSES: { label: 'Gastos', color: 'var(--color-chart-teal)' },
 };
 
 const MONTH_LONG = [
@@ -223,14 +223,14 @@ export class DashboardHome {
             {
                 key: 'previous',
                 label: 'Mês passado',
-                color: '#a3a3a3',
+                color: 'var(--color-chart-muted)',
                 reference: true,
                 values: view.previous.points.map((p) => p.cents),
             },
             {
                 key: 'current',
                 label: 'Este mês',
-                color: '#F63B04',
+                color: 'var(--color-primary-500)',
                 values: view.current.points.map((p) => p.cents),
             },
         ];
@@ -527,13 +527,13 @@ export class DashboardHome {
             // Gastos is zero-filled by the back-end: hide it at 0 so a company without Gastos sees the same ring and legend as before.
             .filter((c) => c.category !== 'EXPENSES' || c.amountCents > 0)
             .map((c) => {
-            const meta = COST_CATEGORY_META[c.category] ?? { label: c.category, color: '#9ca3af' };
+            const meta = COST_CATEGORY_META[c.category] ?? { label: c.category, color: 'var(--color-chart-other)' };
             return painted({ label: meta.label, value: c.amountCents, color: meta.color }, this.next() ? nextCostColor(c.category) : null);
         });
         const profit = Math.max(0, numbers.finance?.resultCents ?? 0);
         // Biggest first, like the canvas.
         if (this.next()) return [{ label: 'Lucro', value: profit, color: nextCostColor('PROFIT') }, ...costs].sort((a, b) => b.value - a.value);
-        return [{ label: 'Lucro', value: profit, color: '#0a9b62' }, ...costs].sort((a, b) => b.value - a.value);
+        return [{ label: 'Lucro', value: profit, color: 'var(--color-chart-green)' }, ...costs].sort((a, b) => b.value - a.value);
     });
 
     // ---- Top 5 by revenue -----------------------------------------------
@@ -591,7 +591,7 @@ export class DashboardHome {
         meta: Record<string, StatusMeta>,
     ): RingSlice[] {
         return raw.map((r) => {
-            const m = meta[r.status] ?? { label: r.status, color: '#9ca3af' };
+            const m = meta[r.status] ?? { label: r.status, color: 'var(--color-chart-other)' };
             return painted({ label: m.label, value: r.count, color: m.color }, this.next() ? nextStatusColor(r.status) : null);
         });
     }

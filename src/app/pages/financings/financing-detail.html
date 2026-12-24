@@ -1,5 +1,24 @@
-<app-default-page-layout title="Detalhes do financiamento">
-  @if (loading()) {
+<app-default-page-layout [title]="title()" [description]="next() ? carLine() : ''">
+  @if (next()) {
+    <app-back-link pageBack placement="top" link="/financiamentos" label="Financiamentos" />
+  }
+  @if (next() && financing()) {
+    <app-status-chip pageBadge size="sm" [colorClass]="statusBadge().chip">{{ statusBadge().label }}</app-status-chip>
+  }
+  @if (next() && loading()) {
+    <app-detail-loading label="Abrindo o financiamento." />
+  } @else if (next() && error(); as loadError) {
+    <app-load-failed [message]="loadError" (retry)="retry()" (back)="leave()" />
+  } @else if (next() && financing(); as f) {
+    <div class="space-y-stack">
+      @if (actionError(); as actionMessage) {
+        <app-alert-banner variant="error" [message]="actionMessage" />
+      }
+      <app-financing-detail-board [financing]="f" [paidCents]="paidCents()" [remainingCents]="remainingCents()"
+        [pct]="progressPct()" [lastDate]="lastInstallmentDate()" [paying]="paying()"
+        (pay)="askMarkPaid($event)" (unpay)="askUnmarkPaid($event)" />
+    </div>
+  } @else if (loading()) {
     <div class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm">
       Carregando…
     </div>

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { RouterLink } from '@angular/router';
 
 import { NoteLinksService } from '../../services/note-links.service';
+import { UiNext } from '../../services/ui-next.service';
 import { NOTE_KIND_LABEL, NOTE_LINK_ROUTE, NoteDto, NoteLinkType, isHigh, isResolved } from '../../types/note.types';
 import { formatDayMonth, formatTime, parseServerTime } from '../../utils/server-time';
 import { addDays } from '../calendar-field/calendar-math';
@@ -128,12 +129,12 @@ const FLAG = 'M5 21V4M5 4h11l-2 4 2 4H5';
         </a>
       }
 
-      <div class="flex items-end justify-between gap-2">
+      <div class="mt-auto flex items-end justify-between gap-2">
         <span class="flex min-w-0 flex-col gap-1 text-xs font-semibold" [class]="done() ? 'text-fg-subtle' : inkSoft">
           @if (late()) {
             <span class="self-start inline-flex h-5 items-center rounded-md bg-neutral-900 px-2 text-[11px] font-bold text-brand-soft" data-note-late>Atrasada</span>
           }
-          <span class="truncate tabular-nums" data-note-day>{{ day() }}</span>
+          <span class="truncate tabular-nums" data-note-day>{{ footer() }}</span>
         </span>
         <span class="flex shrink-0 items-center gap-1">
           @if (!archived()) {
@@ -213,6 +214,8 @@ const FLAG = 'M5 21V4M5 4h11l-2 4 2 4H5';
       transition: background-size 300ms 100ms cubic-bezier(0.65, 0, 0.35, 1);
     }
     .is-done .strike { background-size: 100% 1.5px; }
+    :host-context(.ui-next) { display: flex; flex: 1; flex-direction: column; }
+    :host-context(.ui-next) .card { flex: 1; }
     @media (prefers-reduced-motion: reduce) {
       .card, .tab, .strike, .act { transition: none; }
       .card:hover, .card:active { transform: none; }
@@ -222,6 +225,8 @@ const FLAG = 'M5 21V4M5 4h11l-2 4 2 4H5';
 })
 export class NoteCard {
   private readonly links = inject(NoteLinksService);
+
+  protected readonly next = inject(UiNext).on;
 
   readonly note = input.required<NoteDto>();
   /** `yyyy-MM-dd` de hoje no fuso do negócio. */
@@ -268,6 +273,11 @@ export class NoteCard {
     const today = formatDayMonth(at) === `${d}/${m}`;
     if (resolved) return today ? `Hoje, ${formatTime(at)}` : `Em ${formatDayMonth(at)}`;
     return today ? `Feita hoje, ${formatTime(at)}` : `Feita em ${formatDayMonth(at)}`;
+  });
+  /** No visual novo a resolvida diz também quem resolveu. */
+  protected readonly footer = computed(() => {
+    const who = this.next() && this.resolved() ? this.note().resolvedByName : null;
+    return who ? [who, this.day().toLowerCase()].filter(Boolean).join(', ') : this.day();
   });
   /** Aberta: "Concluir". Feita: só o menu (Reabrir, Arquivar). Arquivada: o botão "Desarquivar" embaixo. */
   protected readonly roundAction = computed<{ action: NoteMenuAction; label: string; icon: string } | null>(() => {

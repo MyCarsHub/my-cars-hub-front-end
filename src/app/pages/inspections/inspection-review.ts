@@ -17,12 +17,11 @@ import {
   Validators,
 } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Observable, map, of } from 'rxjs';
+import type { Observable } from 'rxjs';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { DocumentPreviewService } from '../../components/document-preview/document-preview.service';
-import type { DocumentPreviewItem } from '../../components/document-preview/document-preview.types';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { ApiErrorService } from '../../services/api-error.service';
@@ -52,7 +51,15 @@ import { NotesPanel } from '../../components/notes/notes-panel';
 import { InspectionPhotoStamp } from './inspection-photo-stamp';
 import { VehicleIcon } from '../vehicles/components/vehicle-icon/vehicle-icon';
 import { formatPlate } from '../../utils/display-format';
-import { PersonNamePipe } from '../../pipes/person-name.pipe';
+import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
+import { BackLink } from '../../components/core/back-link/back-link';
+import { Icon } from '../../components/core/icon/icon';
+import { StatusChip } from '../../components/core/status-chip/status-chip';
+import { DataListMenuItem } from '../../components/lists/data-list/data-list-menu-item';
+import { UiNext } from '../../services/ui-next.service';
+import { InspectionReviewBoard } from './components/inspection-review-board';
+import { InspectionSummaryCard } from './components/inspection-summary-card';
+import { viewerItem, viewerSource } from './inspection-viewer';
 
 /** Motivo em branco e motivo vazio sao a mesma coisa para quem vai ler. */
 function notBlank(control: AbstractControl): ValidationErrors | null {
@@ -84,7 +91,6 @@ function notBlank(control: AbstractControl): ValidationErrors | null {
   selector: 'app-inspection-review',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    PersonNamePipe,
     ReactiveFormsModule,
     RouterLink,
     DefaultPageLayout,
@@ -97,6 +103,7 @@ function notBlank(control: AbstractControl): ValidationErrors | null {
     InspectionPhotoStamp,
     VehicleIcon,
     NotesPanel,
+    ActionsMenu, BackLink, DataListMenuItem, Icon, StatusChip, InspectionReviewBoard, InspectionSummaryCard,
   ],
   templateUrl: './inspection-review.html',
 })
@@ -110,6 +117,9 @@ export class InspectionReview implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   /** Where the inspection screens live (`/vistorias`; the local demo mounts them elsewhere). */
   protected readonly root = inject(INSPECTIONS_ROOT);
+  protected readonly next = inject(UiNext).on;
+  /** A linha de baixo do título no visual novo: o carro e quem está com ele. */
+  protected readonly vehicleLine = computed(() => [this.vehicle(), this.driverName()].filter(Boolean).join(', com '));
 
   // ----------------------------------------------------------------- estado
 
@@ -383,54 +393,21 @@ export class InspectionReview implements OnInit {
     const startIndex = withPhoto.findIndex((f) => f.angle === angle);
     if (startIndex < 0) return;
     this.preview.open({
-      items: withPhoto.map((frame) => this.photoItem(frame)),
+      items: withPhoto.map((frame) =>
+        viewerItem(frame, this.inspection(), this.plateForFile(), this.photoSource(frame.angle)),
+      ),
       startIndex,
     });
   }
 
-  private photoItem(frame: AngleFrame): DocumentPreviewItem {
-    const current = this.inspection();
-    const stem = current
-      ? `vistoria-${kindWord(current.kind)}-${this.plateForFile() ?? current.id}`
-      : 'vistoria';
-    return {
-      source: this.photoSource(frame.angle),
-      fileName: `${stem}-${frame.angle.toLowerCase()}`,
-      title: frame.label,
-      // Sem ponto final: o visualizador concatena " · FORMATO · tamanho" depois da legenda.
-      caption: frame.takenAt ? `Tirada em ${frame.takenAt}` : undefined,
-      errorMessage: 'Esta foto não carregou agora. Ela está salva — tente de novo.',
-    };
-  }
-
-  /**
-   * De onde o visualizador busca os bytes da foto. A PRIMEIRA tentativa usa a URL que a tela
-   * ja tem; "Tentar de novo" (e a foto cuja assinatura falhou) pede a lista outra vez, porque
-   * a URL assinada expira e repetir a mesma so repetiria a falha.
-   */
   private photoSource(angle: string): () => Observable<string> {
-    let attempts = 0;
-    return () => {
-      const known = this.frames().find((f) => f.angle === angle)?.signedUrl ?? null;
-      if (attempts++ === 0 && known) return of(known);
-      return this.service.photos(this.id()).pipe(
-        map((list) => {
-          const current = this.inspection();
-          const fresh = buildFrames(list ?? [], current?.requiredAngles, false, {
-            vehicleType: current?.vehicleType,
-            optionalAngles: current?.optionalAngles,
-            status: current?.status,
-          }).find(
-            (f) => f.angle === angle,
-          )?.signedUrl;
-          if (!fresh) throw new Error('photo-url-unavailable');
-          // A lista nova vale para a tela inteira: a proxima abertura (e as outras fotos da
-          // galeria) nao comecam com a URL vencida.
-          this.photos.set(list);
-          return fresh;
-        }),
-      );
-    };
+    return viewerSource(angle, {
+      service: this.service,
+      id: () => this.id(),
+      frames: () => this.frames(),
+      inspection: () => this.inspection(),
+      relisted: (list) => this.photos.set(list),
+    });
   }
 
   // --------------------------------------------------------------- decisao

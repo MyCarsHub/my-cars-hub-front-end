@@ -13,6 +13,14 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
+import { NgTemplateOutlet } from '@angular/common';
+
+import { Button } from '../../components/core/button/button';
+import { BackLink } from '../../components/core/back-link/back-link';
+import { SheetAmount } from '../../components/core/sheet-amount/sheet-amount';
+import { StickyActionBar } from '../../components/core/sticky-action-bar/sticky-action-bar';
+import { BrlPipe } from '../../pipes/brl.pipe';
+import { UiNext } from '../../services/ui-next.service';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { BottomSheet } from '../../components/core/bottom-sheet/bottom-sheet';
 import { PageCard } from '../../components/core/page-card/page-card';
@@ -67,6 +75,12 @@ import { ptBrMoneyCents } from '../../utils/validators/ptbr-money.validator';
     BottomSheet,
     DriverPicker,
     PersonNamePipe,
+    NgTemplateOutlet,
+    BackLink,
+    Button,
+    SheetAmount,
+    StickyActionBar,
+    BrlPipe,
   ],
   templateUrl: './adjustment-form.html',
 })
@@ -78,6 +92,10 @@ export class AdjustmentForm implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly next = inject(UiNext).on;
+  /** No visual de hoje motorista e motivo ocupam as duas colunas; no novo, cada campo a sua. */
+  protected readonly wide = computed(() => (this.next() ? 'sm:col-span-2' : 'md:col-span-2'));
 
   /** Público para o spec trocar o gerador de chave por um determinístico. */
   readonly keys = new IdempotencyKeyKeeper();
@@ -138,6 +156,23 @@ export class AdjustmentForm implements OnInit {
     if (d) return `Motorista: ${formatPersonName(d.name)}`;
     return this.driversLoaded() ? 'Motorista: escolha o motorista' : 'Motorista: carregando';
   });
+
+  /** A prévia do visual novo: o que o motorista vai ver, com o que já foi preenchido. */
+  private readonly typed = toSignal(this.form.valueChanges, { initialValue: this.form.value });
+  protected readonly previewTitle = computed(() => {
+    const d = this.selectedDriver();
+    return d ? `O que ${formatPersonName(d.name).split(' ')[0]} vai ver` : 'O que o motorista vai ver';
+  });
+  protected readonly previewReason = computed(() => this.typed().description?.trim() || 'O motivo aparece aqui.');
+  protected readonly previewCents = computed(() => ptBrMoneyCents(this.typed().amountReais ?? '') ?? 0);
+  protected readonly previewDue = computed(() => {
+    const due = this.typed().dueDate;
+    return due ? `Vence em ${brDate(due)}` : 'Escolha o vencimento.';
+  });
+
+  protected leave(): void {
+    void this.router.navigateByUrl('/ajustes');
+  }
 
   ngOnInit(): void {
     this.loadDrivers();

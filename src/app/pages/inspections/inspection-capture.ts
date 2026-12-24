@@ -28,13 +28,19 @@ import { InspectionsService } from '../../services/inspections.service';
 import { PhotoLocationService, isoWithOffset } from '../../services/photo-location.service';
 import { SessionService } from '../../services/session.service';
 import {
-  INSPECTION_ODOMETER_MAX_KM,
   Inspection,
   InspectionKind,
   InspectionStatus,
   PhotoCaptureMeta,
 } from '../../types/inspection.types';
 import { parsePtBrNumber } from '../../utils/ptbr-number';
+import { AngleSlot, FailedUpload, STATUS_TITLES, odometerValidator } from './capture-slots';
+import { InspectionCaptureBoard } from './components/inspection-capture-board';
+import { InspectionRejectedCard } from './components/inspection-rejected-card';
+import { BackLink } from '../../components/core/back-link/back-link';
+import { StatusChip } from '../../components/core/status-chip/status-chip';
+import { INSPECTION_STATUS_META } from '../../utils/status-maps';
+import { UiNext } from '../../services/ui-next.service';
 import { formatKm } from './inspection-view';
 // A câmera ao vivo do ALUGUEL, importada SEM alteração. O dono foi literal: "o do
 // aluguel não é para mexer". Preferi o acoplamento entre pastas a extrair o
@@ -80,57 +86,6 @@ const NAV_FAILED_MESSAGE =
  * instante da foto, e a URL do servidor e a que sobrevive a recarga. O aluguel resolve
  * assim (`slot.previewUrl || slot.photo?.signedUrl`) e aqui e igual.
  */
-interface AngleSlot {
-  readonly angle: string;
-  readonly label: string;
-  readonly done: boolean;
-  /** `objectURL` da foto que acabou de ser tirada — feedback imediato, antes do servidor. */
-  readonly previewUrl: string | null;
-  /** URL assinada vinda de `GET /inspections/{id}/photos`; curta e reassinada a cada carga. */
-  readonly signedUrl: string | null;
-  /** `true` so no quadro cuja foto esta subindo AGORA — o envio e um por vez. */
-  readonly uploading: boolean;
-  /** Em que passo esta a foto deste quadro; `null` = parada. */
-  readonly phase: 'compressing' | 'uploading' | null;
-  /** Por que a foto deste quadro nao subiu; `null` = nao falhou. */
-  readonly failure: string | null;
-  /** `true` quando reenviar o MESMO arquivo adianta (falha de rede, nao de tamanho). */
-  readonly canRetry: boolean;
-  /** Foto OPCIONAL (moto: banco, bau): aparece marcada e nunca segura o envio. */
-  readonly optional: boolean;
-}
-
-/** Uma foto que nao subiu, guardada por angulo para reenviar sem refotografar. */
-interface FailedUpload {
-  readonly file: File;
-  readonly message: string;
-  readonly retryable: boolean;
-  /** Hora e local DO DISPARO: o reenvio manda os mesmos, nunca os da hora do reenvio. */
-  readonly meta: PhotoCaptureMeta;
-}
-
-/**
- * O hodometro e TEXTO ate o envio: o campo aceita `82109` e `82.109` (a gramatica pt-BR do
- * app). Inteiro, de 1 ate o teto do servidor. Cada recusa tem a sua frase — "invalido" nao
- * diz a quem esta de pe na rua o que corrigir.
- */
-function odometerValidator(control: AbstractControl): ValidationErrors | null {
-  const raw = String(control.value ?? '').trim();
-  if (raw === '') return { required: true };
-  const parsed = parsePtBrNumber(raw, 0);
-  if (parsed.scaled === null) return { pattern: true };
-  if (parsed.scaled < 1) return { min: { min: 1 } };
-  if (parsed.scaled > INSPECTION_ODOMETER_MAX_KM) return { max: { max: INSPECTION_ODOMETER_MAX_KM } };
-  return null;
-}
-
-const STATUS_TITLES: Readonly<Record<InspectionStatus, string>> = {
-  PENDING: 'Fazer vistoria',
-  SUBMITTED: 'Vistoria enviada',
-  APPROVED: 'Vistoria aprovada',
-  REJECTED: 'Vistoria recusada',
-};
-
 @Component({
   selector: 'app-inspection-capture',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -145,12 +100,14 @@ const STATUS_TITLES: Readonly<Record<InspectionStatus, string>> = {
     FormField,
     FieldControl,
     DriverInspectionWizard,
+    BackLink, StatusChip, InspectionCaptureBoard, InspectionRejectedCard,
   ],
   templateUrl: './inspection-capture.html',
 })
 export class InspectionCapture implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  protected readonly next = inject(UiNext).on;
   private readonly service = inject(InspectionsService);
   private readonly session = inject(SessionService);
   private readonly apiErrors = inject(ApiErrorService);
@@ -259,6 +216,9 @@ export class InspectionCapture implements OnInit, OnDestroy {
   protected readonly rejected = computed(() => this.status() === 'REJECTED');
   protected readonly approved = computed(() => this.status() === 'APPROVED');
 
+  protected readonly statusChip = computed(() =>
+    this.status() === 'PENDING' ? { ...INSPECTION_STATUS_META.PENDING, label: 'Em andamento' } : INSPECTION_STATUS_META[this.status()],
+  );
   protected readonly pageTitle = computed(() => STATUS_TITLES[this.status()]);
   protected readonly pageDescription = computed(() => {
     switch (this.status()) {

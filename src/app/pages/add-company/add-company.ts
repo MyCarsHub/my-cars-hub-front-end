@@ -19,6 +19,8 @@ import { FieldControl, FormField } from '../../components/form-field/form-field'
 import { OnboardingPathBar } from '../../components/onboarding-path/onboarding-path-bar';
 import { LayoutStore } from '../../components/core/layouts/layout.store';
 import { AddCompanyService } from '../../services/add-company.service';
+import { AddCompanyBoard } from './add-company-board';
+import { UiNext } from '../../services/ui-next.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { CHECKOUT_PLAN_CODE_KEY } from '../../services/billing.service';
 import { CepService } from '../../services/cep.service';
@@ -75,10 +77,11 @@ interface PlanCard {
 @Component({
   selector: 'app-add-company',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, NgTemplateOutlet, AlertBanner, FormField, FieldControl, OnboardingPathBar],
+  imports: [AddCompanyBoard, ReactiveFormsModule, NgTemplateOutlet, AlertBanner, FormField, FieldControl, OnboardingPathBar],
   templateUrl: './add-company.html',
   styles: `
     :host { display: block; height: 100%; }
+    app-add-company-board { position: fixed; inset: 0; z-index: 100; overflow-y: auto; }
     .step-in { animation: add-company-in 320ms cubic-bezier(0.32, 0.72, 0, 1) both; }
     @keyframes add-company-in {
       from { opacity: 0; transform: translateX(24px); }
@@ -98,35 +101,37 @@ export class AddCompany implements OnInit {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly newLook = inject(UiNext).on;
+  protected readonly self: AddCompany = this;
 
   /** Same field as the onboarding's "Criar sua conta": 16px text (no iOS zoom), 44px target. */
-  protected readonly inputClass =
+  readonly inputClass =
     'w-full min-h-11 px-4 py-2.5 border rounded-lg text-base bg-transparent text-fg-body transition-shadow ' +
     'focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent';
 
-  protected readonly phase = signal<Phase>('steps');
-  protected readonly ownership = signal<AddCompanyOwnership | null>(null);
-  protected readonly payer = signal<AddCompanyPayer | null>(null);
-  protected readonly planCode = signal<string | null>(null);
+  readonly phase = signal<Phase>('steps');
+  readonly ownership = signal<AddCompanyOwnership | null>(null);
+  readonly payer = signal<AddCompanyPayer | null>(null);
+  readonly planCode = signal<string | null>(null);
   protected readonly stepIndex = signal(0);
-  protected readonly busy = signal(false);
-  protected readonly error = signal<string | null>(null);
+  readonly busy = signal(false);
+  readonly error = signal<string | null>(null);
   /** "Escolha uma opção." under a radio group the person tried to skip. */
-  protected readonly choiceError = signal(false);
+  readonly choiceError = signal(false);
 
   protected readonly pricing = signal<AdditionalCompanyPricing[]>([]);
-  protected readonly pricingLoading = signal(true);
-  protected readonly pricingError = signal<string | null>(null);
+  readonly pricingLoading = signal(true);
+  readonly pricingError = signal<string | null>(null);
 
-  protected readonly cepHint = signal('Preenche o endereço sozinho.');
-  protected readonly hasCnpj = signal(false);
+  readonly cepHint = signal('Preenche o endereço sozinho.');
+  readonly hasCnpj = signal(false);
 
   /** Company already created on the server: a retry never POSTs a second one. */
   private readonly created = signal<CreateAdditionalCompanyResponse | null>(null);
   /** The company the person was in when the flow opened ("Voltar para a Locadora Exemplo"). */
-  protected readonly previousCompanyName = this.layout.selectedTenant().name;
+  readonly previousCompanyName = this.layout.selectedTenant().name;
 
-  protected readonly form = this.fb.nonNullable.group({
+  readonly form = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(200)]],
     hasCnpj: [false],
     cnpj: [''],
@@ -142,11 +147,11 @@ export class AddCompany implements OnInit {
   });
 
   /** The form as a signal, so the summaries below follow what was typed. */
-  private readonly values = toSignal(this.form.valueChanges.pipe(map(() => this.form.getRawValue())), {
+  readonly values = toSignal(this.form.valueChanges.pipe(map(() => this.form.getRawValue())), {
     initialValue: this.form.getRawValue(),
   });
 
-  protected readonly m = {
+  readonly m = {
     name: { required: 'Nome da empresa é obrigatório.' },
     cnpj: {
       required: 'Informe o CNPJ.',
@@ -177,11 +182,11 @@ export class AddCompany implements OnInit {
   );
   protected readonly stepLabel = computed(() => `Passo ${this.stepNumber()} de ${this.total()}`);
   protected readonly isLastStep = computed(() => this.stepIndex() === this.total() - 1);
-  protected readonly thirdParty = computed(() => this.ownership() === 'THIRD_PARTY');
+  readonly thirdParty = computed(() => this.ownership() === 'THIRD_PARTY');
   /** "CPF do dono" only for someone else's company without CNPJ; mine stays on my CPF. */
-  protected readonly needsOwnerCpf = computed(() => this.thirdParty() && !this.hasCnpj());
+  readonly needsOwnerCpf = computed(() => this.thirdParty() && !this.hasCnpj());
 
-  protected readonly planCards = computed<PlanCard[]>(() =>
+  readonly planCards = computed<PlanCard[]>(() =>
     this.pricing().map((p) => ({
       code: p.planCode,
       name: p.name,
@@ -196,7 +201,7 @@ export class AddCompany implements OnInit {
   );
 
   /** "R$ 134,91/mês" of the chosen plan (the payer cards and the plan line repeat it). */
-  protected readonly monthly = computed(() => {
+  readonly monthly = computed(() => {
     const plan = this.selectedPlan();
     return plan ? `${formatBrl(plan.discountedPrice)}/mês` : '';
   });
@@ -206,7 +211,7 @@ export class AddCompany implements OnInit {
   });
 
   /** Payment summary (v2·5 and v2·8). */
-  protected readonly summary = computed(() => {
+  readonly summary = computed(() => {
     const plan = this.selectedPlan();
     if (!plan) return null;
     const cap = planCapLabel(plan.planCode);
@@ -225,7 +230,7 @@ export class AddCompany implements OnInit {
   });
 
   /** "Convite enviado" (v2·6). */
-  protected readonly invite = computed(() => {
+  readonly invite = computed(() => {
     const plan = this.selectedPlan();
     const created = this.created();
     const values = this.values();
@@ -285,7 +290,7 @@ export class AddCompany implements OnInit {
     this.loadPricing();
   }
 
-  protected loadPricing(): void {
+  loadPricing(): void {
     this.pricingLoading.set(true);
     this.pricingError.set(null);
     this.service
@@ -303,7 +308,7 @@ export class AddCompany implements OnInit {
       });
   }
 
-  protected chooseOwnership(value: AddCompanyOwnership): void {
+  chooseOwnership(value: AddCompanyOwnership): void {
     this.ownership.set(value);
     this.choiceError.set(false);
     // SELF has no payer question: "Eu pago" by definition.
@@ -312,31 +317,43 @@ export class AddCompany implements OnInit {
     this.applyDocumentValidators();
   }
 
-  protected choosePlan(code: string): void {
+  choosePlan(code: string): void {
     this.planCode.set(code);
     this.choiceError.set(false);
   }
 
-  protected choosePayer(value: AddCompanyPayer): void {
+  choosePayer(value: AddCompanyPayer): void {
     this.payer.set(value);
     this.choiceError.set(false);
   }
 
-  protected onCnpjInput(event: Event): void {
+  onCnpjInput(event: Event): void {
     applyMaskedDocumentInput(event, this.form.controls.cnpj, maskCnpj);
   }
 
-  protected onCpfInput(event: Event): void {
+  onCpfInput(event: Event): void {
     applyMaskedDocumentInput(event, this.form.controls.ownerCpf, maskCpf);
   }
 
-  protected onCepInput(event: Event): void {
+  onCepInput(event: Event): void {
     applyMaskedCepInput(event, this.form.controls.cep);
     const digits = normalizeCep(this.form.controls.cep.value);
     if (digits.length === 8 && digits !== this.lastCep) {
       this.cepHint.set('Buscando endereço…');
       this.cepQueries.next(digits);
     }
+  }
+
+  /** Visual novo (uma página só): valida cada passo do caminho e, com tudo certo, envia. */
+  submitAll(): void {
+    if (this.busy()) return;
+    this.error.set(null);
+    this.choiceError.set(false);
+    for (let i = 0; i < this.total(); i++) {
+      this.stepIndex.set(i);
+      if (!this.stepIsValid()) return;
+    }
+    this.submit();
   }
 
   protected back(): void {
@@ -357,20 +374,20 @@ export class AddCompany implements OnInit {
     this.stepIndex.update((i) => i + 1);
   }
 
-  protected cancel(): void {
+  cancel(): void {
     if (this.busy()) return;
     void this.router.navigate([homeRouteForRole(this.session.getCompanyRoleFromToken())]);
   }
 
   /** "Ir para a Locadora Rota Sul": into the new company, where the waiting sheet shows. */
-  protected goToCreated(): void {
+  goToCreated(): void {
     const created = this.created();
     if (!created || this.busy()) return;
     this.enter(created, true);
   }
 
   /** "Voltar para a Locadora Exemplo": stays where the person was. */
-  protected backToPrevious(): void {
+  backToPrevious(): void {
     void this.router.navigate([homeRouteForRole(this.session.getCompanyRoleFromToken())]);
   }
 

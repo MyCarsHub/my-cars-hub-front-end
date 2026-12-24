@@ -36,6 +36,9 @@ import { StepDriverDone } from './components/step-driver-done';
 import { FeatureFlagsService } from '../../services/feature-flags.service';
 import { homeRouteForRole } from '../../utils/home-route';
 import { OnboardingTrialLine } from './components/trial-line';
+import { WelcomeReady } from './components/welcome-ready';
+import { PaintedCard } from '../../components/core/painted-card/painted-card';
+import { UiNext } from '../../services/ui-next.service';
 import { FleetActivationService } from '../../services/fleet-activation.service';
 import { AuthService } from '../../services/auth.service';
 import { LayoutStore } from '../../components/core/layouts/layout.store';
@@ -107,6 +110,8 @@ type OnboardingPhase = 'choose' | 'account' | 'welcome' | 'driver' | 'driverDone
     StepDriverDone,
     OnboardingTrialLine,
     AlertBanner,
+    WelcomeReady,
+    PaintedCard,
   ],
   templateUrl: './onboarding-container.html',
   styleUrl: './onboarding-container.css',
@@ -147,6 +152,9 @@ export class OnboardingContainer implements OnInit {
   protected readonly loaded = signal(false);
 
   private readonly flags = inject(FeatureFlagsService);
+  /** Visual novo: tela cheia, e o caminho da locadora conta 2 passos (conta e 1º carro). */
+  protected readonly next = inject(UiNext).on;
+  private readonly twoSteps = computed(() => this.next() && !this.driverPath());
 
   /** Com a liberação, o primeiro acesso começa pela escolha; sem ela, direto no formulário. */
   protected readonly phase = signal<OnboardingPhase>(
@@ -163,7 +171,7 @@ export class OnboardingContainer implements OnInit {
     this.phase() === 'account' || this.phase() === 'driver' ? 1 : 2,
   );
   protected readonly journeyTotal = computed(() =>
-    this.driverPath() ? DRIVER_ONBOARDING_TOTAL : ONBOARDING_TOTAL,
+    this.driverPath() ? DRIVER_ONBOARDING_TOTAL : this.next() ? 2 : ONBOARDING_TOTAL,
   );
   /** "Criar sua conta" / "Seus dados": o nome do passo, da fonte única do caminho. */
   protected readonly journeyTitle = computed(() =>
@@ -175,12 +183,16 @@ export class OnboardingContainer implements OnInit {
   protected readonly journeyLabel = computed(() =>
     this.driverPath()
       ? driverOnboardingStepLabel(this.journeyStep())
-      : onboardingStepLabel(this.journeyStep()),
+      : this.twoSteps()
+        ? `Passo ${this.journeyStep()} de 2`
+        : onboardingStepLabel(this.journeyStep()),
   );
   protected readonly journeyText = computed(() =>
     this.driverPath()
       ? driverOnboardingStepText(this.journeyStep())
-      : onboardingStepText(this.journeyStep()),
+      : this.twoSteps()
+        ? `Passo ${this.journeyStep()} de 2: ${ONBOARDING_STEPS[this.journeyStep() - 1]}`
+        : onboardingStepText(this.journeyStep()),
   );
 
   /**
@@ -247,6 +259,13 @@ export class OnboardingContainer implements OnInit {
     ...this.svc.formData(),
     ...this.pendingData(),
   }));
+
+  /** Visual novo: o cartão que se preenche enquanto a pessoa digita. */
+  protected readonly preview = computed(() => {
+    const data = this.formData();
+    const company = data.companyName?.trim() || 'Sua locadora';
+    return { company, person: data.name?.trim() || this.googleName(), initial: company.charAt(0).toUpperCase() };
+  });
 
   protected readonly nextLabel = computed(() => {
     if (this.svc.checkingCnpj()) return 'Verificando...';

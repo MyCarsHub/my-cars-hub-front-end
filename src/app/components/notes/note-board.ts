@@ -11,7 +11,9 @@ import {
 
 import { NgTemplateOutlet } from '@angular/common';
 
+import { UiNext } from '../../services/ui-next.service';
 import { NoteDto } from '../../types/note.types';
+import { Icon } from '../core/icon/icon';
 import { NoteCard } from './note-card';
 import { NoteMenuAction, NoteSteps } from './note-card-menu';
 import { DropTarget, MovePlan, inPriorityGroup, planMove, planStep } from './note-move';
@@ -39,7 +41,7 @@ const FLAG = 'M5 21V4M5 4h11l-2 4 2 4H5';
 @Component({
   selector: 'app-note-board',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, NoteCard, NoteSwipe],
+  imports: [Icon, NgTemplateOutlet, NoteCard, NoteSwipe],
   host: { class: 'flex flex-col gap-4' },
   styles: `
     .note-enter { animation: note-in 240ms cubic-bezier(0.32, 0.72, 0, 1) both; animation-delay: calc(min(var(--i), 8) * 40ms); }
@@ -60,6 +62,11 @@ const FLAG = 'M5 21V4M5 4h11l-2 4 2 4H5';
     app-note-swipe { transition: translate 200ms cubic-bezier(0.32, 0.72, 0, 1); }
     .drop-before { translate: 0 8px; }
     .drop-after { translate: 0 -8px; }
+    /* Visual novo: cartões baixos e largos, da mesma altura em cada linha. */
+    :host-context(.ui-next) .board { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 0.75rem; overflow: visible; }
+    @media (min-width: 640px) { :host-context(.ui-next) .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (min-width: 1536px) { :host-context(.ui-next) .board { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    :host-context(.ui-next) app-note-swipe { display: flex; flex-direction: column; }
     @media (prefers-reduced-motion: reduce) { .note-enter, .zone-in { animation: none; } app-note-swipe { transition: none; } }
   `,
   template: `
@@ -69,6 +76,9 @@ const FLAG = 'M5 21V4M5 4h11l-2 4 2 4H5';
           <svg viewBox="0 0 24 24" class="size-3.5 text-primary-500" fill="currentColor" stroke="currentColor" stroke-width="2"
                stroke-linejoin="round" aria-hidden="true"><path [attr.d]="flag" /></svg>
           Prioridade
+          @if (next()) {
+            <span class="tabular-nums" data-count-priority>{{ high().length }}</span>
+          }
         </h3>
         <div class="board" data-drop-priority>
           @for (note of high(); track note.id; let i = $index) {
@@ -78,10 +88,29 @@ const FLAG = 'M5 21V4M5 4h11l-2 4 2 4H5';
       </section>
     }
 
-    @if (rest().length) {
+    @if (open().length || showTile()) {
+      @if (next() && !archived() && (showPriority() || done().length)) {
+        <h3 class="px-0.5 text-sm font-medium text-fg-muted">Depois <span class="tabular-nums">{{ open().length }}</span></h3>
+      }
       <div class="board" data-notes-list>
-        @for (note of rest(); track note.id; let i = $index) {
+        @for (note of open(); track note.id; let i = $index) {
           <ng-container *ngTemplateOutlet="card; context: { $implicit: note, i: i + high().length }" />
+        }
+        @if (showTile()) {
+          <div class="mb-3 flex flex-col pt-6">
+            <button type="button" data-notes-tile (click)="create.emit()"
+              class="press flex min-h-28 flex-1 items-center justify-center gap-2 rounded-card border-2 border-dashed border-edge-strong text-base text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-primary-400">
+              <app-icon name="plus" [size]="20" /> Nova anotação
+            </button>
+          </div>
+        }
+      </div>
+    }
+    @if (done().length) {
+      <h3 class="px-0.5 text-sm font-medium text-fg-muted">Resolvidas <span class="tabular-nums">{{ done().length }}</span></h3>
+      <div class="board">
+        @for (note of done(); track note.id; let i = $index) {
+          <ng-container *ngTemplateOutlet="card; context: { $implicit: note, i: i + high().length + open().length }" />
         }
       </div>
     }
@@ -158,6 +187,10 @@ export class NoteBoard {
   readonly action = output<NoteBoardAction>();
   readonly moved = output<NoteBoardMove>();
 
+  /** O quadro tracejado "Nova anotação" do visual novo. */
+  readonly create = output<void>();
+
+  protected readonly next = inject(UiNext).on;
   protected readonly flag = FLAG;
   protected readonly still: NoteSteps = { up: false, down: false };
   readonly dragging = signal<NoteDto | null>(null);
@@ -167,6 +200,14 @@ export class NoteBoard {
   protected readonly rest = computed(() =>
     this.archived() ? this.notes() : this.notes().filter((n) => !inPriorityGroup(n)),
   );
+  /** No visual novo as resolvidas têm a própria seção; no de hoje ficam junto do resto. */
+  protected readonly done = computed(() =>
+    this.next() && !this.archived() ? this.rest().filter((n) => n.status === 'DONE') : [],
+  );
+  protected readonly open = computed(() =>
+    this.done().length ? this.rest().filter((n) => n.status !== 'DONE') : this.rest(),
+  );
+  protected readonly showTile = computed(() => this.next() && !this.archived() && this.notes().length > 0);
   /** Onde cada cartão ainda sobe ou desce no grupo (o "Mover" do menu). */
   protected readonly steps = computed(() => {
     const list = this.notes();

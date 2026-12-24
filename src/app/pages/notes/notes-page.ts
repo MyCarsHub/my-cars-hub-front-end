@@ -1,3 +1,4 @@
+import { UiNext } from '../../services/ui-next.service';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -203,6 +204,8 @@ export class NotesPage {
     settle: () => this.gate.settle(),
   });
 
+  protected readonly next = inject(UiNext).on;
+
   protected readonly statusOptions: readonly SegmentedTabsOption<StatusFilter>[] = [
     { value: 'ALL', label: 'Todas' },
     { value: 'OPEN', label: 'Pendentes' },
@@ -228,7 +231,8 @@ export class NotesPage {
   protected readonly subtitle = computed(() => {
     // Só o mês de hoje: navegar o calendário não muda a frase sobre "hoje".
     const t = this.month() === this.today.slice(0, 7) ? this.totals() : null;
-    const open = t ? ` · ${t.open === 1 ? '1 pendente' : `${t.open} pendentes`} no mês` : '';
+    const sep = this.next() ? ', ' : ' · ';
+    const open = t ? `${sep}${t.open === 1 ? '1 pendente' : `${t.open} pendentes`} no mês` : '';
     return `${longDay(this.today)}${open}`;
   });
 

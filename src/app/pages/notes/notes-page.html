@@ -119,8 +119,9 @@
 
       <div class="flex flex-col gap-3">
         <app-segmented-tabs ariaLabel="Situação" [options]="statusOptions" [value]="status()" (selected)="status.set($event)" />
-        <app-filter-chip-group ariaLabel="Tipo" [scrollable]="true" [options]="kindOptions()" [value]="kind()" (selectionChange)="kind.set($event)" />
-        <div class="flex flex-wrap items-center gap-2">
+        <div [class]="next() ? 'flex flex-wrap items-center gap-2' : 'contents'">
+        <app-filter-chip-group class="min-w-0 max-w-full" ariaLabel="Tipo" [scrollable]="true" [options]="kindOptions()" [value]="kind()" (selectionChange)="kind.set($event)" />
+        <div [class]="next() ? 'contents' : 'flex flex-wrap items-center gap-2'">
           <button type="button" data-notes-archived
                   class="press inline-flex items-center gap-2 min-h-11 px-4 rounded-full text-sm font-medium border transition-colors
                          outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
@@ -142,6 +143,7 @@
             <span class="sr-only">— mostrar todas</span>
           </button>
         }
+        </div>
         </div>
       </div>
 
@@ -189,6 +191,7 @@
           (opened)="detail.set($event)"
           (action)="onBoardAction($event)"
           (moved)="onMoved($event)"
+          (create)="creating.set(true)"
         />
         @if (hasMore()) {
           <button type="button" data-notes-more
