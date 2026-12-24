@@ -1,3 +1,6 @@
+import { Button } from '../../../components/core/button/button';
+import { UiNext } from '../../../services/ui-next.service';
+import { MembersToolbarNext } from './members-toolbar-next';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import {
@@ -106,6 +109,8 @@ export const MEMBERS_AUTO_REFRESH_MS = 15_000;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     NgTemplateOutlet,
+    MembersToolbarNext,
+    Button,
     DefaultPageLayout,
     PageCard,
     AlertBanner,
@@ -133,6 +138,7 @@ export class CompanyMembers implements OnInit {
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly next = inject(UiNext).on;
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   /** The app's single breakpoint source (< 1024px): cards + sheets vs table + menus. */
   protected readonly isMobile = inject(LayoutStore).isMobile;

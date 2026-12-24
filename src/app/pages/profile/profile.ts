@@ -28,10 +28,20 @@ import { TourService } from '../../components/tour/tour.service';
 import { companyRoleLabel } from '../../utils/role-labels';
 import { ThemePicker } from '../../components/theme-picker/theme-picker';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
+import { UiNext } from '../../services/ui-next.service';
+import { ProfileCompany, ProfileNext, ProfilePlan } from './profile-next';
 
 @Component({
   selector: 'app-profile',
-  imports: [PersonNamePipe, ReactiveFormsModule, DefaultPageLayout, PageCard, PrimaryInput, ThemePicker],
+  imports: [
+    PersonNamePipe,
+    ReactiveFormsModule,
+    DefaultPageLayout,
+    PageCard,
+    PrimaryInput,
+    ThemePicker,
+    ProfileNext,
+  ],
   templateUrl: './profile.html',
   styleUrl: './profile.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -48,6 +58,7 @@ export class Profile implements OnInit, OnDestroy {
   private readonly tour = inject(TourService);
   private meSub: Subscription | null = null;
 
+  protected readonly next = inject(UiNext).on;
   protected readonly subscription = this.billingService.subscription;
 
   /**
@@ -156,6 +167,44 @@ export class Profile implements OnInit, OnDestroy {
       .slice(0, 2)
       .map((part) => part[0]?.toUpperCase() ?? '')
       .join('');
+  });
+
+  protected readonly nextCompanies = computed<ProfileCompany[]>(() =>
+    this.companies().map((company) => ({
+      id: company.companyId,
+      name: company.companyName,
+      role: this.roleLabel(company.role),
+      active: this.isActiveTenant(company.companyId),
+    })),
+  );
+
+  /** A linha do plano no visual novo, com as mesmas regras do cartão de hoje. */
+  protected readonly nextPlan = computed<ProfilePlan | null>(() => {
+    if (!this.canManageBilling()) return null;
+    const sub = this.subscription();
+    if (!sub) {
+      return {
+        eyebrow: 'Assinatura',
+        title: 'Sem plano ativo',
+        status: '',
+        detail: 'Escolha um plano do tamanho da sua frota.',
+        pending: false,
+        cta: 'Ver Planos',
+      };
+    }
+    const pending = !!this.pendingPlanCode();
+    const free = this.isFreeActive();
+    const date = this.billingNextDate(sub);
+    return {
+      eyebrow: this.planEyebrow(),
+      title: this.planTitle(),
+      status: this.billingStatusLabel(sub),
+      detail: free
+        ? 'Sem cobrança'
+        : `${this.billingCycleLabel(sub)} · ${sub.status === 'TRIALING' ? 'fim do teste' : 'próxima cobrança'} ${date}`,
+      pending,
+      cta: pending ? 'Concluir pagamento' : free ? 'Escolher um plano' : 'Gerenciar',
+    };
   });
 
   ngOnInit(): void {

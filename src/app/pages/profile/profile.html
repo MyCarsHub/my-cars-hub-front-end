@@ -1,5 +1,12 @@
-<app-default-page-layout title="Meu Perfil"
+<app-default-page-layout [title]="next() ? 'Perfil' : 'Meu Perfil'"
     description="Suas informações de conta, empresas vinculadas e assinatura.">
+
+    @if (next()) {
+    <app-profile-next [name]="name()" [initials]="initials()" [email]="email()"
+        [role]="roleLabel(selectedRole())" [documentType]="documentType()" [document]="documentMasked()"
+        [companyName]="selectedCompanyName()" [companies]="nextCompanies()" [plan]="nextPlan()"
+        (billing)="goToBilling()" (tour)="replayTour()" (logout)="logout()" />
+    } @else {
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 lg:gap-8">
 
@@ -232,5 +239,7 @@
 
         </div>
     </div>
+
+    }
 
 </app-default-page-layout>
