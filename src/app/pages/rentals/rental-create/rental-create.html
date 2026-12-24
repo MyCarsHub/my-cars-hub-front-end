@@ -207,7 +207,9 @@
   </div>
 </app-default-page-layout>
 
-@if (confirmOpen() && confirm(); as c) {
+<!-- A folha do Confira e a de "Criando o aluguel" somem com o componente delas: é daqui que ainda saem. -->
+<div data-sheet-home class="contents">
+@if (confirmOpen() && !(next() && sending()) && confirm(); as c) {
   <app-rc-confirm-sheet [model]="c" [saving]="saving()" (create)="confirmCreate()" (closed)="onConfirmClosed($event)" />
 }
 @if (blockReasons(); as reasons) {
@@ -216,8 +218,9 @@
 @if (offline()) {
   <app-rc-offline-sheet [unconfirmed]="unconfirmed()" [saved]="savedLines()" (retry)="retryOffline()" (later)="cancel()" (closed)="offline.set(false)" />
 }
-@if (doneSteps(); as d) {
-  <app-rc-created-sheet [model]="d" [photo]="pickedVehicle()?.photoUrl ?? null" photoAlt=""
+@if (next() && (sending() || doneSteps()) && sendingView(); as view) {
+  <app-rc-created-sheet [view]="view" [model]="doneSteps()" [photo]="pickedVehicle()?.photoUrl ?? null" photoAlt=""
     (open)="openRental()" (again)="restart()" />
 }
+</div>
 }

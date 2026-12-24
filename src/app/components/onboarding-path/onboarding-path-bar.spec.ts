@@ -41,7 +41,8 @@ describe('OnboardingPathBar (variant card)', () => {
     TestBed.createComponent(OnboardingPathBar);
     const css = [...document.querySelectorAll('style')].map((s) => s.textContent ?? '').join('\n');
     const card = css.match(/[^}]*ob-bar--card[^{]*\bi\b[^{]*\{[^}]*\}/g) ?? [];
-    expect(card).toHaveLength(1);
-    expect(card[0]).not.toContain('background');
+    // Another spec of the same worker may have left copies of this very rule in the document.
+    expect(card.length).toBeGreaterThan(0);
+    for (const rule of card) expect(rule).not.toContain('background');
   });
 });

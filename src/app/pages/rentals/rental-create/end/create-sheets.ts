@@ -6,6 +6,7 @@ import { BottomSheet } from '../../../../components/core/bottom-sheet/bottom-she
 import { Button } from '../../../../components/core/button/button';
 import { PaintedCard } from '../../../../components/core/painted-card/painted-card';
 import { playsOnce } from '../../../../components/core/result-sheet/plays-once';
+import { CarImage } from '../../../../components/vehicles/car-image/car-image';
 import { UiNext } from '../../../../services/ui-next.service';
 import { BlockReason } from '../create-server';
 import { ConfirmModel } from '../create-summary';
@@ -31,6 +32,7 @@ const SHARED_STYLES = `
   :host-context(.dark) .sh-lnk, :host-context(.dark) .kv-mu { color: var(--color-primary-400); }
   .sh-btn:focus-visible, .sh-btn2:focus-visible, .sh-lnk:focus-visible, .kv-mu:focus-visible { outline: 2px solid var(--color-primary-400); outline-offset: 2px; }
   .sh-wd { width: 100%; }
+  .sh-car { position: absolute; width: 1px; opacity: 0; pointer-events: none; }
   :host-context(.ui-next) .sh-ft { display: flex; flex-direction: column; gap: 16px; padding-top: 12px; position: relative; }
   /* Fora do fluxo: a folha não cresce quando a criação começa. */
   .sh-run { position: absolute; inset: 0 0 auto; }
@@ -49,7 +51,7 @@ const SHARED_STYLES = `
 @Component({
   selector: 'app-rc-confirm-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, Button, NgTemplateOutlet, PaintedCard],
+  imports: [BottomSheet, Button, CarImage, NgTemplateOutlet, PaintedCard],
   template: `
     <app-bottom-sheet #sheet title="Confira antes de criar" size="lg" [busy]="saving()" (closed)="closed.emit(exit)">
       <div class="sh" data-testid="confirm-sheet">
@@ -86,7 +88,12 @@ const SHARED_STYLES = `
             }
           </ul>
         }
-        @if (!next()) { <ng-container [ngTemplateOutlet]="say" /> }
+        @if (!next()) {
+          <ng-container [ngTemplateOutlet]="say" />
+        } @else {
+          <!-- O carro de "Criando o aluguel" já baixa aqui, para a cena não começar vazia. -->
+          <app-car-image class="sh-car" aria-hidden="true" tone="light" [priority]="true" sizes="556px" />
+        }
       </div>
       <div sheetFooter class="sh-ft">
         <!-- Visual novo: o que acontece ao criar fica sempre à vista, junto do botão. -->

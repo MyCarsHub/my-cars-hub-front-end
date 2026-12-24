@@ -28,6 +28,8 @@ export class LiveSheet implements StackedSheet {
   private readonly motion: SheetMotion;
   /** De onde o Angular vai tirá-lo: é para lá que o fantasma volta. */
   private readonly home: HTMLElement | null;
+  /** O pai pode sair junto (a folha mora dentro de outro componente): quem usa marca o que fica. */
+  private readonly keeper: HTMLElement | null;
   private readonly leaveStack: () => boolean;
   private readonly stopKeyboard: () => void;
   private scrollTop = 0;
@@ -45,6 +47,7 @@ export class LiveSheet implements StackedSheet {
     this.panel = panel;
     this.pinned = parts.pinned;
     this.home = host.parentElement;
+    this.keeper = host.closest('[data-sheet-home]');
     this.motion = new SheetMotion({
       panel,
       veil,
@@ -107,17 +110,34 @@ export class LiveSheet implements StackedSheet {
   destroy(): void {
     const wasOnTop = this.leaveStack();
     this.stopKeyboard();
-    if (this.gone || !wasOnTop || !this.motion.drawn || !this.home?.isConnected) {
+    const home = this.gone || !wasOnTop || !this.motion.drawn ? null : this.standingHome();
+    if (!home) {
       this.clear();
       return;
     }
     const body = { element: this.parts.body, scrollTop: this.scrollTop };
-    leaveAsGhost(this.layer, this.home, body, (done) =>
+    leaveAsGhost(this.layer, home, body, (done) =>
       this.motion.leave(() => {
         this.clear();
         done();
+        if (home !== this.home) home.remove();
       }),
     );
+  }
+
+  /**
+   * Onde o fantasma fica. Com `data-sheet-home`, o pai já saiu da página ou sai logo em seguida: vai
+   * para uma cópia vazia dele, onde o estilo do `:host` vale.
+   */
+  private standingHome(): HTMLElement | null {
+    if (!this.home || !this.keeper || this.keeper === this.home) {
+      return this.home?.isConnected ? this.home : null;
+    }
+    if (!this.keeper.isConnected) return null;
+    const copy = this.home.cloneNode(false) as HTMLElement;
+    copy.removeAttribute('data-testid');
+    this.keeper.append(copy);
+    return copy;
   }
 
   private readonly blockClick = (event: Event): void => {
