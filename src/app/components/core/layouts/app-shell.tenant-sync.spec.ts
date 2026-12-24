@@ -202,4 +202,56 @@ describe('AppShell — sidebar company after a login without reload', () => {
     });
     expect(router.url).toBe('/dashboard');
   });
+
+  it.each([
+    ['opens: the switch ends there, in the new company', true],
+    ['never answers: the app loads again at home', false],
+  ])('a tap while home is still opening, and the tapped page %s', async (_, answers) => {
+    TestBed.overrideProvider(CompanySelectionService, {
+      useValue: { select: () => of('token'), refreshCompaniesFromMe: () => of([]) },
+    });
+    login(
+      [
+        { companyId: 'c-own', companyName: 'Mycarshub', role: 'OWNER' },
+        { companyId: 'c-tst', companyName: 'Teste', role: 'OWNER' },
+      ],
+      'c-own',
+    );
+    const never = () => new Promise<boolean>(() => undefined);
+    const homeGuard = vi.fn(never);
+    const router = TestBed.inject(Router);
+    router.resetConfig([
+      { path: 'trocando-empresa', component: Blank },
+      { path: 'dashboard', canActivate: [homeGuard], component: Blank },
+      { path: 'veiculos', component: CompanyPage },
+      { path: 'multas', canActivate: [answers ? () => true : never], component: CompanyPage },
+    ]);
+    const fixture = TestBed.createComponent(AppShell);
+    await router.navigateByUrl('/veiculos');
+    fixture.detectChanges();
+    const page = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('[data-company-page]')?.textContent;
+    expect(page()).toBe('c-own');
+
+    vi.useFakeTimers();
+    try {
+      const store = TestBed.inject(LayoutStore);
+      const load = vi
+        .spyOn(store as unknown as { loadAgain(path: string): void }, 'loadAgain')
+        .mockReturnValue(undefined);
+      store.selectTenant(store.tenants().find((tenant) => tenant.id === 'c-tst')!);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(homeGuard).toHaveBeenCalledOnce();
+
+      void router.navigateByUrl('/multas');
+      await vi.advanceTimersByTimeAsync(100);
+      fixture.detectChanges();
+      expect(page()).toBe(answers ? 'c-tst' : undefined);
+
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(load.mock.calls).toEqual(answers ? [] : [['/dashboard']]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

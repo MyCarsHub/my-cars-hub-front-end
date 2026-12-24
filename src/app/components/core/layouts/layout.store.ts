@@ -1,6 +1,7 @@
 import { SIDEBAR_WIDTH_COLLAPSED, SIDEBAR_WIDTH_EXPANDED } from '../../sidebar/sidebar-width';
 import { DOCUMENT, computed, Injectable, signal, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { type Event, NavigationEnd, NavigationSkipped, Router } from '@angular/router';
+import { filter, take } from 'rxjs';
 import { SessionService } from '../../../services/session.service';
 import { SessionResetRegistry } from '../../../services/session-reset.registry';
 import { TenantCachesService } from '../../../services/tenant-caches.service';
@@ -386,16 +387,24 @@ export class LayoutStore {
       if (mine()) this.loadAgain(home);
     };
     const limit = setTimeout(giveUp, SWITCH_LIMIT_MS);
+    // Only a page that opened (home, or one tapped meanwhile) ends the trip, or a target that is
+    // already the current address. `navigate` answers false for that, for a cancel and for a refusal.
+    const settled = (event: Event) =>
+      event instanceof NavigationEnd || event instanceof NavigationSkipped;
+    const arrive = () => {
+      clearTimeout(limit);
+      if (!mine()) return;
+      this.pageKey.update((key) => key + 1);
+      this.trip.set(null);
+      this._switchingTenantId.set(null);
+    };
     this.router
       .navigateByUrl('/trocando-empresa', { skipLocationChange: true })
       .catch(() => false)
-      .then(() => (mine() ? this.router.navigate([home]) : false))
       .then(() => {
-        clearTimeout(limit);
-        if (!mine()) return;
-        this.pageKey.update((key) => key + 1);
-        this.trip.set(null);
-        this._switchingTenantId.set(null);
+        if (!mine()) return false;
+        this.router.events.pipe(filter(settled), take(1)).subscribe(arrive);
+        return this.router.navigate([home]);
       })
       .catch(giveUp);
   }

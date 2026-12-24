@@ -2,8 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { HttpClient, HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { PLATFORM_ID } from '@angular/core';
-import { Router, provideRouter } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { type Event, NavigationEnd, Router, provideRouter } from '@angular/router';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LayoutStore, type Tenant } from './layout.store';
@@ -17,6 +17,10 @@ import { VehiclesService } from '../../../services/vehicles.service';
 import { MembershipsService } from '../../../services/memberships.service';
 import { IMPERSONATION_STATE_KEY } from '../../../services/impersonation.context';
 import { environment } from '../../../../environments/environment';
+
+/** What the router says when a page opened; the trip of a company switch ends on it. */
+const routerEvents = new Subject<Event>();
+const opened = () => routerEvents.next(new NavigationEnd(1, '/dashboard', '/dashboard'));
 
 /** Pivot, home and the unlock: a chain of promises, with no timer (some blocks fake the clock). */
 async function tripEnded(): Promise<void> {
@@ -58,7 +62,7 @@ describe('LayoutStore — troca de tenant', () => {
       userCompanies: JSON.stringify(companies),
       selectedCompanyId: 'company-a',
     };
-    navigate = vi.fn();
+    navigate = vi.fn(opened);
     // A troca passa pelo pivo ANTES do destino; sem este dobro o `.then` estoura.
     navigateByUrl = vi.fn(() => Promise.resolve(true));
     httpGet = vi.fn((url: string) =>
@@ -78,7 +82,7 @@ describe('LayoutStore — troca de tenant', () => {
         LayoutStore,
         NotificationFeedService,
         { provide: PLATFORM_ID, useValue: 'browser' },
-        { provide: Router, useValue: { navigate, navigateByUrl } },
+        { provide: Router, useValue: { navigate, navigateByUrl, events: routerEvents } },
         { provide: HttpClient, useValue: { get: httpGet, post: httpPost, patch: vi.fn() } },
         {
           provide: SessionService,
@@ -423,7 +427,7 @@ describe('LayoutStore durante uma sessão de impersonação', () => {
       userCompanies: JSON.stringify(adminCompanies),
       selectedCompanyId: 'admin-co',
     };
-    navigate = vi.fn();
+    navigate = vi.fn(opened);
     // A troca passa pelo pivo ANTES do destino; sem este dobro o `.then` estoura.
     navigateByUrl = vi.fn(() => Promise.resolve(true));
     httpPost = vi.fn(() => of({ token: 'jwt-da-admin-co-2' }));
@@ -433,7 +437,7 @@ describe('LayoutStore durante uma sessão de impersonação', () => {
         LayoutStore,
         NotificationFeedService,
         { provide: PLATFORM_ID, useValue: 'browser' },
-        { provide: Router, useValue: { navigate, navigateByUrl } },
+        { provide: Router, useValue: { navigate, navigateByUrl, events: routerEvents } },
         {
           provide: HttpClient,
           useValue: { get: vi.fn(() => of({ count: 0 })), post: httpPost, patch: vi.fn() },
@@ -568,7 +572,15 @@ describe('LayoutStore durante uma sessão de impersonação', () => {
       navigateByUrl.mockImplementation(
         () => new Promise<boolean>((resolve, reject) => (pivot = { resolve, reject })),
       );
-      navigate.mockImplementation(() => new Promise<boolean>((resolve) => (home = resolve)));
+      navigate.mockImplementation(
+        () =>
+          new Promise<boolean>((resolve) => {
+            home = (ok) => {
+              if (ok) opened();
+              resolve(ok);
+            };
+          }),
+      );
     });
     afterEach(() => vi.useRealTimers());
 
@@ -609,6 +621,20 @@ describe('LayoutStore durante uma sessão de impersonação', () => {
       await vi.advanceTimersByTimeAsync(60_000);
       expect(load).toHaveBeenCalledExactlyOnceWith('/dashboard');
       expect(layout.pageKeys()).toEqual([]);
+    });
+
+    it('home was cancelled or refused and no page opened: the limit still holds', async () => {
+      vi.useFakeTimers();
+      const load = loadAgain();
+      layout.selectTenant(beta);
+      pivot.resolve(true);
+      await vi.advanceTimersByTimeAsync(0);
+      home(false);
+      await vi.advanceTimersByTimeAsync(14_000);
+      expect(layout.pageKeys()).toEqual([]);
+      expect(layout.switchingTenantId()).toBe('company-b');
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(load).toHaveBeenCalledExactlyOnceWith('/dashboard');
     });
 
     it('home fails to open: the app loads again at home instead of an empty screen', async () => {

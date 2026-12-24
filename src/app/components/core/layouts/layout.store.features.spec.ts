@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Router } from '@angular/router';
+import { type Event, NavigationEnd, Router } from '@angular/router';
+import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LayoutStore } from './layout.store';
@@ -34,6 +35,7 @@ describe('LayoutStore — features acompanha a troca de empresa', () => {
 
   beforeEach(() => {
     TestBed.resetTestingModule();
+    const events = new Subject<Event>();
     sessionStorage.clear();
     sessionStorage.setItem('token', fakeJwt('co-a'));
     sessionStorage.setItem('userCompanies', JSON.stringify(companies));
@@ -45,7 +47,11 @@ describe('LayoutStore — features acompanha a troca de empresa', () => {
         provideHttpClientTesting(),
         {
           provide: Router,
-          useValue: { navigate: vi.fn(), navigateByUrl: vi.fn(() => Promise.resolve(true)) },
+          useValue: {
+            navigate: vi.fn(() => events.next(new NavigationEnd(1, '/dashboard', '/dashboard'))),
+            navigateByUrl: vi.fn(() => Promise.resolve(true)),
+            events,
+          },
         },
       ],
     });
