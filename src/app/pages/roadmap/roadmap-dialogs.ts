@@ -40,6 +40,7 @@ import { FieldControl, FormField } from '../../components/form-field/form-field'
             appFieldControl
             type="text"
             formControlName="title"
+            (keydown.enter)="onTitleEnter($event)"
             maxlength="120"
             placeholder="Ex: Notificações por WhatsApp"
             class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-base sm:text-sm text-fg-body focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
@@ -155,6 +156,13 @@ export class RoadmapTaskDialog {
   readonly closed = output<void>();
 
   private readonly sheet = viewChild(BottomSheet);
+
+  /** A folha nova não tem `<form>`; no visual de hoje o `ngSubmit` já cuida do Enter. */
+  protected onTitleEnter(event: Event): void {
+    if (!this.next() || (event as KeyboardEvent).isComposing) return;
+    event.preventDefault();
+    if (!this.submitting() && this.form().valid) this.submitted.emit();
+  }
 
   protected cancel(): void {
     this.sheet()?.requestClose();

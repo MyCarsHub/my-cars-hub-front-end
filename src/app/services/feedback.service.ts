@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, finalize, map, tap, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -10,6 +10,7 @@ import {
   PagedResponse,
   UpdateFeedbackTaskRequest,
 } from '../types/feedback.types';
+import { SILENT_HTTP_ERRORS } from './http-errors.context';
 
 const API_BASE = `${environment.apiUrl}/feedback/tasks`;
 const ADMIN_BASE = `${environment.apiUrl}/admin/feedback/tasks`;
@@ -19,6 +20,23 @@ export interface LoadTasksOptions {
   sort?: FeedbackSort;
   page?: number;
   size?: number;
+}
+
+function taskParams(options: LoadTasksOptions): HttpParams {
+  let params = new HttpParams();
+  if (options.status && options.status.length > 0) {
+    params = params.set('status', options.status.join(','));
+  }
+  if (options.sort) {
+    params = params.set('sort', options.sort);
+  }
+  if (options.page !== undefined) {
+    params = params.set('page', String(options.page));
+  }
+  if (options.size !== undefined) {
+    params = params.set('size', String(options.size));
+  }
+  return params;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -43,22 +61,8 @@ export class FeedbackService {
     this._loading.set(true);
     this._error.set(null);
 
-    let params = new HttpParams();
-    if (options.status && options.status.length > 0) {
-      params = params.set('status', options.status.join(','));
-    }
-    if (options.sort) {
-      params = params.set('sort', options.sort);
-    }
-    if (options.page !== undefined) {
-      params = params.set('page', String(options.page));
-    }
-    if (options.size !== undefined) {
-      params = params.set('size', String(options.size));
-    }
-
     return this.http
-      .get<PagedResponse<FeedbackTaskResponse>>(API_BASE, { params })
+      .get<PagedResponse<FeedbackTaskResponse>>(API_BASE, { params: taskParams(options) })
       .pipe(
         tap((res) => {
           this._tasks.set(res.content ?? []);
@@ -73,6 +77,17 @@ export class FeedbackService {
         }),
         finalize(() => this._loading.set(false)),
       );
+  }
+
+  /**
+   * Leitura de fora da página de Roadmap: não toca no estado compartilhado, e a falha é muda
+   * (quem chama só esconde o seu trecho).
+   */
+  peekTasks(options: LoadTasksOptions): Observable<PagedResponse<FeedbackTaskResponse>> {
+    return this.http.get<PagedResponse<FeedbackTaskResponse>>(API_BASE, {
+      params: taskParams(options),
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true),
+    });
   }
 
   getOne(id: string): Observable<FeedbackTaskResponse> {

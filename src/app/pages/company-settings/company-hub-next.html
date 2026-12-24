@@ -9,7 +9,7 @@
   </div>
 }
 
-@if (isOwner()) {
+@if (isOwner() && (name() || !loadError())) {
   <app-painted-card tone="orange" data-company-hero>
     @if (pending()) {
       @for (width of ['w-2/3', 'w-1/2', 'w-1/3']; track width) {
@@ -43,7 +43,9 @@
       </button>
     }
   </app-painted-card>
+}
 
+@if (isOwner()) {
   <!-- V170: salvou uma troca CPF ↔ CNPJ; o link fica até sair da página. -->
   @if (documentChange(); as change) {
     <app-alert-banner variant="warning" data-testid="company-document-asaas-saved">
@@ -103,9 +105,11 @@
       }
       <app-list-chevron />
     </a>
-    <a appListRow routerLink="/configuracoes/integracoes/buscador-de-multas">
-      <span class="t"><b>Buscador de multas</b><small>Consulta de multas dos seus carros</small></span>
-      <app-list-chevron />
-    </a>
+    @if (finesLookup()) {
+      <a appListRow routerLink="/configuracoes/integracoes/buscador-de-multas">
+        <span class="t"><b>Buscador de multas</b><small>Consulta de multas dos seus carros</small></span>
+        <app-list-chevron />
+      </a>
+    }
   </app-list-group>
 </div>

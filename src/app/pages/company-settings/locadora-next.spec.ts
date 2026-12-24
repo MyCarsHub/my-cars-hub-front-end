@@ -1,6 +1,8 @@
 import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 
+import { FineLookupSettingsService } from '../../services/fine-lookup-settings.service';
 import { renderNext } from '../../services/ui-next.testing';
 import { ProfileNext } from '../profile/profile-next';
 import { CompanyHubNext } from './company-hub-next';
@@ -15,11 +17,16 @@ const HUB = {
   asaasKeyParams: {},
 };
 
+const FINES = '/configuracoes/integracoes/buscador-de-multas';
+const hubProviders = (lookupEnabled = true) => [
+  provideRouter([]),
+  { provide: FineLookupSettingsService, useValue: { get: () => of({ lookupEnabled }) } },
+];
+
 describe('Empresa, visual novo', () => {
   it('o dono tem editar, contato, linha do dono e todos os atalhos', () => {
-    const el: HTMLElement = renderNext(CompanyHubNext, { ...HUB, isOwner: true }, [
-      provideRouter([]),
-    ]).nativeElement;
+    const el: HTMLElement = renderNext(CompanyHubNext, { ...HUB, isOwner: true }, hubProviders())
+      .nativeElement;
     expect(el.querySelector('[data-edit-toggle]')).not.toBeNull();
     expect(el.querySelector('[data-owner-row]')?.textContent).toContain('owner@exemplo.test');
     expect(hrefs(el)).toEqual(
@@ -33,11 +40,30 @@ describe('Empresa, visual novo', () => {
   });
 
   it('o gerente não vê os dados do dono', () => {
-    const el: HTMLElement = renderNext(CompanyHubNext, { ...HUB, isOwner: false }, [
-      provideRouter([]),
-    ]).nativeElement;
+    const el: HTMLElement = renderNext(CompanyHubNext, { ...HUB, isOwner: false }, hubProviders())
+      .nativeElement;
     expect(el.querySelector('[data-edit-toggle], [data-contact-link], [data-owner-row]')).toBeNull();
     expect(hrefs(el)).toContain('/configuracoes/inventario');
+  });
+});
+
+describe('Empresa, o que some', () => {
+  const render = (inputs: Record<string, unknown>, lookupEnabled = true): HTMLElement =>
+    renderNext(CompanyHubNext, { ...HUB, isOwner: true, ...inputs }, hubProviders(lookupEnabled))
+      .nativeElement;
+
+  it('o atalho do Buscador de multas some com a busca desligada', () => {
+    expect(hrefs(render({}, false))).not.toContain(FINES);
+  });
+
+  it('com a busca ligada o atalho aparece', () => {
+    expect(hrefs(render({}))).toContain(FINES);
+  });
+
+  it('sem os dados da empresa não sobra cartão vazio', () => {
+    const el = render({ name: null, canEdit: false, loadError: 'Falhou' });
+    expect(el.querySelector('[data-company-hero]')).toBeNull();
+    expect(el.querySelector('[data-retry]')).not.toBeNull();
   });
 });
 
@@ -72,5 +98,24 @@ describe('Membros, visual novo', () => {
     const chip = [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Dono');
     chip!.click();
     expect(fixture.componentInstance.access()).toBe('OWNER');
+  });
+
+  it('a situação escolhida e não aplicada some ao reabrir os filtros', () => {
+    const fixture = renderNext(MembersToolbarNext, { query: '', access: '', status: '' });
+    const el: HTMLElement = fixture.nativeElement;
+    const toolbar = fixture.componentInstance as unknown as {
+      open: { set(v: boolean): void };
+      draft: { (): string; set(v: string): void };
+    };
+    const openFilters = () => {
+      el.querySelector<HTMLButtonElement>('app-filter-button button')!.click();
+      fixture.detectChanges();
+    };
+    openFilters();
+    toolbar.draft.set('PENDING');
+    toolbar.open.set(false);
+    fixture.detectChanges();
+    openFilters();
+    expect(toolbar.draft()).toBe('');
   });
 });

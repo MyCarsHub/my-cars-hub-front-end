@@ -41,7 +41,7 @@ import { FeedbackService } from '../../services/feedback.service';
 export class NewsAsideNext {
   private readonly ideas = toSignal(
     inject(FeedbackService)
-      .loadTasks({ status: ['IN_PROGRESS', 'PLANNED'], sort: 'fuel', size: 2 })
+      .peekTasks({ status: ['IN_PROGRESS', 'PLANNED'], sort: 'fuel', size: 2 })
       .pipe(
         map((res) => res.content ?? []),
         catchError(() => of([])),

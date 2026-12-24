@@ -31,7 +31,7 @@ import { ACCESS_OPTIONS, AccessFilter, STATUS_OPTIONS, StatusFilter } from './me
         class="flex-1 min-w-0 lg:max-w-sm min-h-11 px-4 rounded-button bg-surface border border-edge-field
                text-base lg:text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary-400"
       />
-      <app-filter-button [count]="status() ? 1 : 0" (pressed)="open.set(true)" />
+      <app-filter-button [count]="status() ? 1 : 0" (pressed)="openFilters()" />
     </div>
 
     <app-filter-chip-group
@@ -85,6 +85,11 @@ export class MembersToolbarNext {
   protected readonly statusOptions = STATUS_OPTIONS;
   protected readonly open = signal(false);
   protected readonly draft = linkedSignal(() => this.status());
+
+  protected openFilters(): void {
+    this.draft.set(this.status());
+    this.open.set(true);
+  }
 
   protected onSearch(event: Event): void {
     this.query.set((event.target as HTMLInputElement).value);
