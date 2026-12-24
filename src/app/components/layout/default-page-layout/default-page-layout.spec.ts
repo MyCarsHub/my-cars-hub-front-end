@@ -51,7 +51,8 @@ describe('DefaultPageLayout', () => {
     const fixture = TestBed.createComponent(PlainHost);
     fixture.detectChanges();
     const entrance = fixture.debugElement.query(By.directive(ScreenEntrance));
-    expect(entrance?.nativeElement.querySelector('#corpo')).not.toBeNull();
+    expect(entrance).not.toBeNull();
+    expect(entrance.nativeElement.querySelector('#corpo')).not.toBeNull();
     expect(fixture.debugElement.query(By.directive(EaseHeight))?.name).toBe('header');
   });
 

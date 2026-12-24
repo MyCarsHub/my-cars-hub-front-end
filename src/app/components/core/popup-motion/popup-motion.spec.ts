@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -30,6 +30,34 @@ class Host {
   readonly open = signal(true);
   readonly fromButton = signal(false);
   readonly position = signal('fixed');
+}
+
+@Component({
+  selector: 'app-shell-stub',
+  imports: [PopupMotion],
+  template: `
+    @if (open()) {
+      <div appPopupMotion="popup" class="layer" style="position: fixed"><ng-content /></div>
+    }
+  `,
+})
+class Shell {
+  readonly open = signal(true);
+}
+
+/** O conteúdo projetado é um só: o Angular o põe de volta na próxima abertura. */
+@Component({
+  imports: [Shell],
+  template: `
+    <app-shell-stub>
+      <label for="day">Dia</label>
+      <input id="day" aria-describedby="day-error" />
+      <p id="day-error">Escolha o dia</p>
+    </app-shell-stub>
+  `,
+})
+class ProjectedForm {
+  readonly shell = viewChild.required(Shell);
 }
 
 interface Played {
@@ -127,7 +155,6 @@ describe('PopupMotion', () => {
     const [ghost] = layers();
     expect(ghost.hasAttribute('inert')).toBe(true);
     expect(ghost.id).toBe('');
-    expect(ghost.querySelector('[id]')).toBeNull();
     expect((ghost as HTMLElement).style.pointerEvents).toBe('none');
     expect(document.querySelector('[role=dialog]')).toBeNull();
     expect(played.slice(2).map((one) => one.options.fill)).toEqual(['forwards', 'forwards']);
@@ -181,6 +208,26 @@ describe('PopupMotion', () => {
     await Promise.resolve();
     expect(outer.querySelectorAll('.layer')).toHaveLength(left);
     outer.remove();
+  });
+
+  it('um formulário projetado, fechado e aberto de novo, continua ligado aos rótulos e ao erro', async () => {
+    TestBed.configureTestingModule({ providers: [...lookProviders(true)] });
+    const fixture = TestBed.createComponent(ProjectedForm);
+    document.body.append(fixture.nativeElement);
+    const toggle = (open: boolean): void => {
+      fixture.componentInstance.shell().open.set(open);
+      fixture.detectChanges();
+    };
+    fixture.detectChanges();
+    toggle(false);
+    release.forEach((done) => done());
+    await new Promise((done) => setTimeout(done));
+    toggle(true);
+    const label = document.querySelector<HTMLLabelElement>('.layer label')!;
+    const field = document.querySelector<HTMLInputElement>('.layer input')!;
+    expect(field.id).toBe('day');
+    expect(label.control).toBe(field);
+    expect(document.getElementById(field.getAttribute('aria-describedby')!)?.textContent).toBe('Escolha o dia');
   });
 
   it('aberto de novo antes de o outro sair, o novo é o único diálogo', () => {
