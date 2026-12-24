@@ -55,3 +55,9 @@
     <a role="menuitem" dataListMenuItem [routerLink]="[root, r.id]">{{ r.action }}</a>
   </ng-template>
 </app-data-list>
+<app-list-count
+  [total]="total()"
+  [totalPages]="totalPages()"
+  [noun]="noun"
+  [quiet]="loading() || !!error() || filtered()"
+/>

@@ -74,3 +74,9 @@
 
   <a dataListEmptyAction appButton="neutral" routerLink="/multas/novo">Cadastrar multa</a>
 </app-data-list>
+<app-list-count
+  [total]="total()"
+  [totalPages]="totalPages()"
+  [noun]="noun"
+  [quiet]="loading() || !!error() || filtered()"
+/>

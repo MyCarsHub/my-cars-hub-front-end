@@ -12,6 +12,7 @@ import {
   type DataListMenuHeader,
 } from '../../../components/lists/data-list/data-list';
 import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
+import { ListCount } from '../../../components/lists/list-count';
 import {
   VehicleThumb,
   type VehicleThumbSource,
@@ -34,6 +35,7 @@ import type { MaintenanceRowView } from '../maintenance-row';
     DataListCell,
     DataListLeading,
     DataListMenuItem,
+    ListCount,
     RouterLink,
     StatusChip,
     VehicleThumb,

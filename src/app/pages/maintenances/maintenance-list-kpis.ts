@@ -126,7 +126,7 @@ export function maintenanceKpis(
     {
       key: 'spent',
       // Conta também a agendada e a em andamento com data de serviço no período.
-      label: 'Manutenções',
+      label: 'Custo',
       icon: 'money',
       value: total('spentCents'),
       format: 'brl-cents',
@@ -172,7 +172,7 @@ export function carMaintenanceKpis(
     },
     {
       key: 'spent',
-      label: 'Manutenções',
+      label: 'Custo',
       icon: 'money',
       value: total('spentCents'),
       format: 'brl-cents',

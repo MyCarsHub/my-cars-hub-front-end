@@ -94,7 +94,7 @@ describe('Manutenções, new look', () => {
     expect(kpi('inProgress').textContent).toMatch(/Na oficina.*1.*Desde 20\/12/s);
     expect(kpi('done').textContent).toMatch(/3.*Desde 21\/11/s);
     expect(kpi('scheduled').textContent).toMatch(/26.*dez.*2.*Próxima em 26\/12/s);
-    expect(kpi('spent').textContent).toMatch(/Manutenções.*1\.240.*Últimos 30 dias, pela empresa/s);
+    expect(kpi('spent').textContent).toMatch(/Custo.*1\.240.*Últimos 30 dias, pela empresa/s);
     expect(tab('Concluídas').textContent).toContain('3');
     expect([...el.querySelectorAll('[data-maintenance-note]')].map((n) => n.textContent)).toEqual([
       'Preventiva, desde 20/12',

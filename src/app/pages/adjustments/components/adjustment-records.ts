@@ -13,6 +13,7 @@ import {
   type DataListMenuHeader,
 } from '../../../components/lists/data-list/data-list';
 import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
+import { ListCount } from '../../../components/lists/list-count';
 import type { Adjustment } from '../../../types/adjustment.types';
 import type { AdjustmentRowView } from '../adjustment-list-view';
 
@@ -27,6 +28,7 @@ import type { AdjustmentRowView } from '../adjustment-list-view';
     DataListCell,
     DataListLeading,
     DataListMenuItem,
+    ListCount,
     Initials,
     RouterLink,
     StatusChip,
@@ -99,6 +101,12 @@ import type { AdjustmentRowView } from '../adjustment-list-view';
 
       <a dataListEmptyAction appButton="neutral" routerLink="/ajustes/novo">Criar ajuste</a>
     </app-data-list>
+    <app-list-count
+      [total]="total()"
+      [totalPages]="totalPages()"
+      [noun]="noun"
+      [quiet]="loading() || !!error() || filtered()"
+    />
   `,
 })
 export class AdjustmentRecords {

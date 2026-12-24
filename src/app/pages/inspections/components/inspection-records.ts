@@ -11,6 +11,7 @@ import {
   type DataListMenuHeader,
 } from '../../../components/lists/data-list/data-list';
 import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
+import { ListCount } from '../../../components/lists/list-count';
 import { VehicleThumb } from '../../../components/vehicles/vehicle-thumb/vehicle-thumb';
 import { INSPECTIONS_ROOT } from '../driver/driver-inspection-guide';
 import type { InspectionRowView } from '../inspection-row';
@@ -25,6 +26,7 @@ import type { InspectionRowView } from '../inspection-row';
     DataListCell,
     DataListLeading,
     DataListMenuItem,
+    ListCount,
     RouterLink,
     StatusChip,
     VehicleThumb,

@@ -12,6 +12,7 @@ import {
   type DataListMenuHeader,
 } from '../../../components/lists/data-list/data-list';
 import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
+import { ListCount } from '../../../components/lists/list-count';
 import { VehicleThumb } from '../../../components/vehicles/vehicle-thumb/vehicle-thumb';
 import type { FinancingListItem } from '../../../types/vehicle.types';
 import type { FinancingRowView } from '../financing-row';
@@ -27,6 +28,7 @@ import type { FinancingRowView } from '../financing-row';
     DataListCell,
     DataListLeading,
     DataListMenuItem,
+    ListCount,
     RouterLink,
     StatusChip,
     VehicleThumb,
@@ -78,10 +80,13 @@ import type { FinancingRowView } from '../financing-row';
 
       <ng-template dataListCell="status" let-row let-card="card">
         @let r = asRow(row);
-        <app-status-chip size="sm" [tone]="r.status.tone">{{ r.status.label }}</app-status-chip>
-        @if (card) {
-          <span data-financing-note class="tabular-nums">{{ r.note }}</span>
-        } @else if (r.statusNote) {
+        <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+          <app-status-chip size="sm" [tone]="r.status.tone">{{ r.status.label }}</app-status-chip>
+          @if (card) {
+            <span data-financing-note class="tabular-nums">{{ r.note }}</span>
+          }
+        </span>
+        @if (!card && r.statusNote) {
           <span class="block mt-1 text-xs text-fg-subtle tabular-nums">{{ r.statusNote }}</span>
         }
       </ng-template>
@@ -105,6 +110,12 @@ import type { FinancingRowView } from '../financing-row';
         </button>
       }
     </app-data-list>
+    <app-list-count
+      [total]="total()"
+      [totalPages]="totalPages()"
+      [noun]="noun"
+      [quiet]="loading() || !!error() || filtered()"
+    />
   `,
 })
 export class FinancingRecords {

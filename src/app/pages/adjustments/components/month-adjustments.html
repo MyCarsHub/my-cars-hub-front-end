@@ -61,11 +61,5 @@
       (retry)="retry()"
       (clearFilters)="clearFilters()"
     />
-
-    @if (rows().length && totalPages() === 1) {
-      <p data-adjustments-count class="px-1 text-sm text-fg-subtle tabular-nums">
-        {{ total() }} {{ noun[total() === 1 ? 0 : 1] }}
-      </p>
-    }
   </div>
 </app-default-page-layout>

@@ -12,6 +12,7 @@ import {
   type DataListMenuHeader,
 } from '../../../components/lists/data-list/data-list';
 import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
+import { ListCount } from '../../../components/lists/list-count';
 import { VehicleThumb } from '../../../components/vehicles/vehicle-thumb/vehicle-thumb';
 import { formatBRL } from '../../../types/dashboard.types';
 import type { IpvaRowView } from '../ipva-row';
@@ -27,6 +28,7 @@ import type { IpvaRowView } from '../ipva-row';
     DataListCell,
     DataListLeading,
     DataListMenuItem,
+    ListCount,
     RouterLink,
     StatusChip,
     VehicleThumb,
@@ -88,10 +90,13 @@ import type { IpvaRowView } from '../ipva-row';
 
       <ng-template dataListCell="status" let-row let-card="card">
         @let r = asRow(row);
-        <app-status-chip size="sm" [tone]="r.status.tone">{{ r.status.label }}</app-status-chip>
-        @if (card) {
-          <span data-ipva-note class="tabular-nums">{{ r.note }}</span>
-        } @else if (r.lateNote) {
+        <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+          <app-status-chip size="sm" [tone]="r.status.tone">{{ r.status.label }}</app-status-chip>
+          @if (card) {
+            <span data-ipva-note class="tabular-nums">{{ r.note }}</span>
+          }
+        </span>
+        @if (!card && r.lateNote) {
           <span class="block mt-1 text-xs text-fg-subtle tabular-nums">{{ r.lateNote }}</span>
         }
       </ng-template>
@@ -107,6 +112,12 @@ import type { IpvaRowView } from '../ipva-row';
         Adicionar o primeiro IPVA
       </button>
     </app-data-list>
+    <app-list-count
+      [total]="total()"
+      [totalPages]="totalPages()"
+      [noun]="noun"
+      [quiet]="loading() || !!error() || filtered()"
+    />
   `,
 })
 export class IpvaRecords {

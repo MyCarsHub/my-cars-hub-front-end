@@ -12,6 +12,7 @@ import {
   type DataListMenuHeader,
 } from '../../../components/lists/data-list/data-list';
 import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
+import { ListCount } from '../../../components/lists/list-count';
 import { VehicleThumb } from '../../../components/vehicles/vehicle-thumb/vehicle-thumb';
 import type { InsuranceListItem } from '../../../types/insurance.types';
 import type { InsuranceRowView } from '../insurance-row';
@@ -27,6 +28,7 @@ import type { InsuranceRowView } from '../insurance-row';
     DataListCell,
     DataListLeading,
     DataListMenuItem,
+    ListCount,
     RouterLink,
     StatusChip,
     VehicleThumb,
@@ -118,6 +120,12 @@ import type { InsuranceRowView } from '../insurance-row';
         </button>
       }
     </app-data-list>
+    <app-list-count
+      [total]="total()"
+      [totalPages]="totalPages()"
+      [noun]="noun"
+      [quiet]="loading() || !!error() || filtered()"
+    />
   `,
 })
 export class InsuranceRecords {

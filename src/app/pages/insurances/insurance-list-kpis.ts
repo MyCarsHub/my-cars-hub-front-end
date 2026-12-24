@@ -101,7 +101,7 @@ export function insuranceKpis(total: (key: InsuranceTotal) => number | null): Li
       paint: 'white',
       value: total('expiring'),
       detail: `Nos próximos ${EXPIRING_SOON_DAYS} dias`,
-      parts: active !== null && active <= MAX_BLOCKS ? partsOf(total('expiring'), active) : null,
+      parts: active !== null && active > 1 && active <= MAX_BLOCKS ? partsOf(total('expiring'), active) : null,
     },
     {
       key: 'expired',
