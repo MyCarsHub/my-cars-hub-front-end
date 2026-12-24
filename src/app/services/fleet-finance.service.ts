@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -26,27 +26,27 @@ export class FleetFinanceService {
   private readonly http = inject(HttpClient);
   private readonly api = environment.apiUrl;
 
-  ipvaSummary(year: number): Observable<IpvaFleetSummary> {
+  ipvaSummary(year: number, context?: HttpContext): Observable<IpvaFleetSummary> {
     const params = new HttpParams().set('year', String(year));
-    return this.http.get<IpvaFleetSummary>(`${this.api}/ipva/summary`, { params });
+    return this.http.get<IpvaFleetSummary>(`${this.api}/ipva/summary`, { params, context });
   }
 
-  ipvaList(filters: IpvaFleetFilters): Observable<PagedResponse<IpvaFleetRow>> {
+  ipvaList(filters: IpvaFleetFilters, context?: HttpContext): Observable<PagedResponse<IpvaFleetRow>> {
     let params = new HttpParams().set('year', String(filters.year));
     if (filters.status) params = params.set('status', filters.status);
     if (filters.q?.trim()) params = params.set('q', filters.q.trim());
     if (filters.page !== undefined) params = params.set('page', String(filters.page));
     if (filters.size !== undefined) params = params.set('size', String(filters.size));
-    return this.http.get<PagedResponse<IpvaFleetRow>>(`${this.api}/ipva`, { params });
+    return this.http.get<PagedResponse<IpvaFleetRow>>(`${this.api}/ipva`, { params, context });
   }
 
-  financingsSummary(): Observable<FinancingsSummary> {
-    return this.http.get<FinancingsSummary>(`${this.api}/financings/summary`);
+  financingsSummary(context?: HttpContext): Observable<FinancingsSummary> {
+    return this.http.get<FinancingsSummary>(`${this.api}/financings/summary`, { context });
   }
 
-  insurancesSummary(expiringInDays: number): Observable<InsurancesSummary> {
+  insurancesSummary(expiringInDays: number, context?: HttpContext): Observable<InsurancesSummary> {
     const params = new HttpParams().set('expiringInDays', String(expiringInDays));
-    return this.http.get<InsurancesSummary>(`${this.api}/insurances/summary`, { params });
+    return this.http.get<InsurancesSummary>(`${this.api}/insurances/summary`, { params, context });
   }
 
   pickVehicles(filter: VehiclePickerFilter, q = ''): Observable<PagedResponse<VehicleListItem>> {

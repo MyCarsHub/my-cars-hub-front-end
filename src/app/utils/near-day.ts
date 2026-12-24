@@ -18,3 +18,8 @@ export function nearDay(iso: string | null | undefined, today: string): string {
   const short = `${day}/${month}`;
   return Math.abs(daysUntil(iso, today)) <= NEAR_DAYS ? short : `${short}/${year}`;
 }
+
+/** "2026-12-22" becomes "22/12/2026", without a `Date`: the zone never changes the day. */
+export function fullDay(iso: string | null | undefined): string {
+  return iso && iso.length >= 10 ? iso.slice(0, 10).split('-').reverse().join('/') : '—';
+}

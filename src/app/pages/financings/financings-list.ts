@@ -7,15 +7,16 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { toObservable } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { filter, takeUntil } from 'rxjs';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
-import { BottomSheet } from '../../components/core/bottom-sheet/bottom-sheet';
 import { PillTabOption, PillTabs } from '../../components/core/pill-tabs/pill-tabs';
 import { StatusChip, StatusChipTone } from '../../components/core/status-chip/status-chip';
 import { KpiCard } from '../../components/kpi-card/kpi-card';
 import { KpiGlyph } from '../../components/kpi-card/kpi-glyph';
-import { VehiclePicker } from '../../components/vehicles/vehicle-picker/vehicle-picker';
+import { PickVehicleSheet } from '../../components/vehicles/vehicle-picker/pick-vehicle-sheet';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
@@ -25,7 +26,6 @@ import { VehiclesService } from '../../services/vehicles.service';
 import { FleetFinanceService } from '../../services/fleet-finance.service';
 import {
   FinancingsSummary,
-  OPEN_BLOCK_PARAM,
   VehiclePickerFilter,
 } from '../../types/fleet-finance.types';
 import {
@@ -36,15 +36,11 @@ import {
 import { FINANCING_STATUS_FILTER_OPTIONS } from '../../utils/status-maps';
 import { formatPlate } from '../../utils/display-format';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
+import { UiNext } from '../../services/ui-next.service';
+import { FleetFinancings } from './components/fleet-financings';
+import { FINANCING_SORT_OPTIONS } from './financing-sorts';
 
 const STATUS_OPTIONS = FINANCING_STATUS_FILTER_OPTIONS;
-
-const SORT_OPTIONS = [
-  { value: 'created_desc', label: 'Cadastro (recente)' },
-  { value: 'created_asc', label: 'Cadastro (antigo)' },
-  { value: 'contract_date_desc', label: 'Contrato (recente)' },
-  { value: 'contract_date_asc', label: 'Contrato (antigo)' },
-] as const;
 
 /**
  * Ações do menu da linha. São as duas únicas operações do backend que atuam
@@ -61,7 +57,6 @@ type PendingAction = 'payOff' | 'delete';
     FormsModule,
     RouterLink,
     DefaultPageLayout,
-    BottomSheet,
     ConfirmDialog,
     ActionsMenu,
     AlertBanner,
@@ -69,7 +64,8 @@ type PendingAction = 'payOff' | 'delete';
     KpiGlyph,
     PillTabs,
     StatusChip,
-    VehiclePicker,
+    FleetFinancings,
+    PickVehicleSheet,
   ],
   templateUrl: './financings-list.html',
 })
@@ -80,6 +76,10 @@ export class FinancingsList implements OnInit {
   private readonly router = inject(Router);
   private readonly fleetFinance = inject(FleetFinanceService);
 
+  /** Visual novo: a página é o `FleetFinancings`; um pedido de hoje ainda a caminho é largado. */
+  protected readonly newLook = inject(UiNext).on;
+  private readonly handedOver = toObservable(this.newLook).pipe(filter(Boolean));
+
   /**
    * When provided, scopes the listing to a single vehicle and hides the vehicle dropdown.
    * Used by the vehicle Gerência drill-down pages.
@@ -87,7 +87,7 @@ export class FinancingsList implements OnInit {
   readonly vehicleIdPrefilter = input<string | undefined>(undefined);
 
   protected readonly statusOptions = STATUS_OPTIONS;
-  protected readonly sortOptions = SORT_OPTIONS;
+  protected readonly sortOptions = FINANCING_SORT_OPTIONS;
 
   protected readonly items = this.vehiclesService.financings;
   protected readonly loading = this.vehiclesService.financingsLoading;
@@ -183,6 +183,7 @@ export class FinancingsList implements OnInit {
   });
 
   ngOnInit(): void {
+    if (this.newLook()) return;
     const prefilter = this.vehicleIdPrefilter();
     if (prefilter) {
       this.vehicleFilter.set(prefilter);
@@ -228,14 +229,6 @@ export class FinancingsList implements OnInit {
     this.pickerOpen.set(true);
   }
 
-  /** O cadastro do financiamento continua no formulário do veículo, com o bloco já aberto. */
-  protected onPicked(vehicle: VehicleListItem): void {
-    this.pickerOpen.set(false);
-    void this.router.navigate(['/veiculos', vehicle.id, 'editar'], {
-      queryParams: { [OPEN_BLOCK_PARAM]: 'financiamento' },
-    });
-  }
-
   /** Cliques no kebab e nos itens dele têm dono próprio e não abrem o detalhe. */
   protected onRowClick(event: Event, f: FinancingListItem): void {
     const target = event.target;
@@ -276,6 +269,7 @@ export class FinancingsList implements OnInit {
       })
       // `VehiclesService` already writes the failure into its `financingsError` signal,
       // rendered as a banner — claim it so the safety net doesn't toast it too.
+      .pipe(takeUntil(this.handedOver))
       .subscribe({ error: (err: unknown) => this.apiErrors.claim(err) });
   }
 
