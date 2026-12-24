@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { EMPTY, Observable, expand, map, reduce } from 'rxjs';
 
@@ -59,7 +59,9 @@ export class ExpensesService {
     return this.http.put<Expense>(`${BASE}/${id}`, payload);
   }
 
-  remove(id: string): Observable<void> {
-    return this.http.delete(`${BASE}/${id}`, { responseType: 'text' }).pipe(map(() => void 0));
+  remove(id: string, context?: HttpContext): Observable<void> {
+    return this.http
+      .delete(`${BASE}/${id}`, { responseType: 'text', context })
+      .pipe(map(() => void 0));
   }
 }
