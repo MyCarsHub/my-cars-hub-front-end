@@ -93,8 +93,6 @@ const PAST_DUE_SNOOZE_MS = 24 * 60 * 60 * 1000;
       ocupa a altura toda (captura guiada da vistoria) desconta isso e cabe sem rolar.
     -->
     <div
-      data-shell
-      [attr.inert]="layout.pageKeys().length ? null : ''"
       class="flex h-[calc(100dvh-var(--consent-banner-h,0px))] overflow-hidden bg-canvas"
       [class.pt-14]="impersonating()"
       [class.flex-col]="layout.mobileTopBar()"

@@ -1,5 +1,5 @@
 import { SIDEBAR_WIDTH_COLLAPSED, SIDEBAR_WIDTH_EXPANDED } from '../../sidebar/sidebar-width';
-import { computed, Injectable, signal, inject } from '@angular/core';
+import { DOCUMENT, computed, Injectable, signal, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { SessionService } from '../../../services/session.service';
 import { SessionResetRegistry } from '../../../services/session-reset.registry';
@@ -13,6 +13,9 @@ import { sortByRolePriority } from '../../../services/company-role-priority';
 import { homeRouteForRole } from '../../../utils/home-route';
 import { IMPERSONATION_STATE_KEY } from '../../../services/impersonation.context';
 import { featuresKeptOnCompanySwitch, markFeaturesChanged } from '../../../services/features-session';
+
+/** How long a company switch may leave the screen empty before the app loads again. */
+const SWITCH_LIMIT_MS = 15_000;
 
 export interface Tenant {
   id: string;
@@ -69,6 +72,7 @@ export class LayoutStore {
   /** Currently selected tenant */
   readonly selectedTenant = signal<Tenant>(this.loadSelectedTenantFromStorage(this.tenants()));
 
+  private readonly document = inject(DOCUMENT);
   /** The trip of a company switch, from the commit until home opened. One object per trip. */
   private readonly trip = signal<object | null>(null);
   private readonly pageKey = signal(0);
@@ -371,20 +375,33 @@ export class LayoutStore {
    */
   private leaveForHome(tenant: Tenant): void {
     const trip = {};
+    const home = homeRouteFor(tenant.role);
     const mine = () => this.trip() === trip;
     this.trip.set(trip);
     this._switchingTenantId.set(tenant.id);
+    // A guard or a page file that never answers, or a home that fails: load the app again there,
+    // already in the new company. The empty screen has nothing else to offer.
+    const giveUp = () => {
+      clearTimeout(limit);
+      if (mine()) this.loadAgain(home);
+    };
+    const limit = setTimeout(giveUp, SWITCH_LIMIT_MS);
     this.router
       .navigateByUrl('/trocando-empresa', { skipLocationChange: true })
       .catch(() => false)
-      .then(() => (mine() ? this.router.navigate([homeRouteFor(tenant.role)]) : false))
-      .catch(() => false)
+      .then(() => (mine() ? this.router.navigate([home]) : false))
       .then(() => {
+        clearTimeout(limit);
         if (!mine()) return;
         this.pageKey.update((key) => key + 1);
         this.trip.set(null);
         this._switchingTenantId.set(null);
-      });
+      })
+      .catch(giveUp);
+  }
+
+  private loadAgain(path: string): void {
+    this.document.defaultView?.location.assign(path);
   }
 
   /**

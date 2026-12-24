@@ -570,6 +570,7 @@ describe('LayoutStore durante uma sessão de impersonação', () => {
       );
       navigate.mockImplementation(() => new Promise<boolean>((resolve) => (home = resolve)));
     });
+    afterEach(() => vi.useRealTimers());
 
     it.each([
       ['the pivot opens', () => pivot.resolve(true)],
@@ -591,6 +592,47 @@ describe('LayoutStore durante uma sessão de impersonação', () => {
       expect(layout.pageKeys()).toHaveLength(1);
       expect(layout.pageKeys()[0]).not.toBe(before);
       expect(layout.switchingTenantId()).toBeNull();
+    });
+
+    /** The full page load, which jsdom cannot do. */
+    const loadAgain = () =>
+      vi
+        .spyOn(layout as unknown as { loadAgain(path: string): void }, 'loadAgain')
+        .mockReturnValue(undefined);
+
+    it('a guard that never answers: the app loads again at home, once, and never the old page', async () => {
+      vi.useFakeTimers();
+      const load = loadAgain();
+      layout.selectTenant(beta);
+      await vi.advanceTimersByTimeAsync(14_000);
+      expect(load).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(load).toHaveBeenCalledExactlyOnceWith('/dashboard');
+      expect(layout.pageKeys()).toEqual([]);
+    });
+
+    it('home fails to open: the app loads again at home instead of an empty screen', async () => {
+      const load = loadAgain();
+      navigate.mockImplementation(() => Promise.reject(new Error('chunk')));
+      layout.selectTenant(beta);
+      pivot.resolve(true);
+      await settle();
+      expect(load).toHaveBeenCalledExactlyOnceWith('/dashboard');
+      expect(layout.pageKeys()).toEqual([]);
+    });
+
+    it.each(['home opened', 'the person signed out'])('%s: no page load later', async (how) => {
+      vi.useFakeTimers();
+      const load = loadAgain();
+      layout.selectTenant(beta);
+      if (how === 'home opened') {
+        pivot.resolve(true);
+        await vi.advanceTimersByTimeAsync(0);
+        home(true);
+      } else TestBed.inject(SessionResetRegistry).run();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(load).not.toHaveBeenCalled();
+      expect(layout.pageKeys()).toHaveLength(1);
     });
 
     it('a second switch cannot start while the first one is leaving', () => {

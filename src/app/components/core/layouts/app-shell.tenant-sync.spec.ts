@@ -184,15 +184,14 @@ describe('AppShell — sidebar company after a login without reload', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     const page = () => host.querySelector('[data-company-page]')?.textContent;
-    const shell = () => host.querySelector('[data-shell]')!;
     expect(page()).toBe('c-own');
-    expect(shell().hasAttribute('inert')).toBe(false);
 
     const store = TestBed.inject(LayoutStore);
     store.selectTenant(store.tenants().find((tenant) => tenant.id === 'c-tst')!);
     fixture.detectChanges();
     expect(page()).toBeUndefined();
-    expect(shell().hasAttribute('inert')).toBe(true);
+    // The menu, with "Sair", stays reachable while the guards answer.
+    expect(host.querySelector('app-sidebar')!.closest('[inert]')).toBeNull();
 
     await vi.waitFor(() => expect(guards).toBeDefined());
     // Cancels the pivot.
@@ -201,7 +200,6 @@ describe('AppShell — sidebar company after a login without reload', () => {
       fixture.detectChanges();
       expect(page()).toBe('c-tst');
     });
-    expect(shell().hasAttribute('inert')).toBe(false);
     expect(router.url).toBe('/dashboard');
   });
 });
