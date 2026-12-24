@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { animate, style, transition, trigger } from '@angular/animations';
 import {
+  NotificationCountdown,
   NotificationKind,
   NotificationService,
 } from '../../services/notification.service';
@@ -54,6 +55,9 @@ const KIND_STYLES: Record<NotificationKind, ToastStyle> = {
       'M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M12 22a10 10 0 100-20 10 10 0 000 20z',
   },
 };
+
+/** Visual novo: com mais texto que isto, o botão ao lado o espremeria em quatro linhas no celular. */
+const ACTION_BESIDE_MAX = 32;
 
 @Component({
   selector: 'app-toast-host',
@@ -119,6 +123,7 @@ export class ToastHost {
     return this.notificationService.notifications().map((n) => ({
       ...n,
       styles: KIND_STYLES[n.kind],
+      stacked: !!n.action && n.message.length > ACTION_BESIDE_MAX,
       move,
     }));
   });
@@ -139,6 +144,16 @@ export class ToastHost {
         this.toasts().length > 0 ? this.layer().nativeElement : null,
       ),
     );
+  }
+
+  protected secondsLeft(time: NotificationCountdown): number {
+    return Math.ceil(time.left() / 1000);
+  }
+
+  /** De 0 a 100. Com movimento reduzido, de segundo em segundo. */
+  protected spent(time: NotificationCountdown): number {
+    const left = this.move() === 'next' ? time.left() : this.secondsLeft(time) * 1000;
+    return 100 * (1 - left / time.total);
   }
 
   protected dismiss(id: number): void {

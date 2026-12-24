@@ -1,16 +1,26 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { of } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { AppShell } from './app-shell';
 import { LayoutStore } from './layout.store';
+import { CompanySelectionService } from '../../../services/company-selection.service';
 import { BillingAccessService } from '../../../services/billing-access.service';
 import { SessionService } from '../../../services/session.service';
 import { NotificationFeedService } from '../../../services/notification-feed.service';
 import { ImpersonationService } from '../../../services/impersonation.service';
+
+@Component({ template: '' })
+class Blank {}
+
+/** Holds the company it was born in, like the cards of a page. */
+@Component({ template: '<p data-company-page>{{ company }}</p>' })
+class CompanyPage {
+  protected readonly company = inject(SessionService).getItem('selectedCompanyId');
+}
 
 /**
  * The LayoutStore is a root singleton that used to read `userCompanies` ONCE, at construction.
@@ -45,6 +55,7 @@ describe('AppShell — sidebar company after a login without reload', () => {
             isOnboardingCompleted: () => false,
             isPlatformAdmin: () => false,
             getCompanyRoleFromToken: () => null,
+            getCompanyIdFromToken: () => null,
           },
         },
         { provide: ImpersonationService, useValue: { active: signal(false) } },
@@ -70,6 +81,7 @@ describe('AppShell — sidebar company after a login without reload', () => {
             refreshUnreadCount: vi.fn().mockReturnValue(of({ count: 0 })),
             startPolling: vi.fn(),
             stopPolling: vi.fn(),
+            syncTenant: vi.fn(),
           },
         },
       ],
@@ -146,5 +158,100 @@ describe('AppShell — sidebar company after a login without reload', () => {
 
     expect(store.selectedTenant().name).toBe('Sem Empresa');
     expect(sidebarText(host)).toContain('Sem Empresa');
+  });
+
+  it('a tap during the switch: the page of the previous company is destroyed at once and never comes back', async () => {
+    TestBed.overrideProvider(CompanySelectionService, {
+      useValue: { select: () => of('token'), refreshCompaniesFromMe: () => of([]) },
+    });
+    login(
+      [
+        { companyId: 'c-own', companyName: 'Mycarshub', role: 'OWNER' },
+        { companyId: 'c-tst', companyName: 'Teste', role: 'OWNER' },
+      ],
+      'c-own',
+    );
+    let guards!: (ok: boolean) => void;
+    const router = TestBed.inject(Router);
+    // The person is already at home: the hardest case, because going home changes no address.
+    router.resetConfig([
+      { path: 'trocando-empresa', canActivate: [() => new Promise<boolean>((r) => (guards = r))], component: Blank },
+      { path: 'dashboard', component: CompanyPage },
+    ]);
+    const fixture = TestBed.createComponent(AppShell);
+    fixture.detectChanges();
+    await router.navigateByUrl('/dashboard');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const page = () => host.querySelector('[data-company-page]')?.textContent;
+    expect(page()).toBe('c-own');
+
+    const store = TestBed.inject(LayoutStore);
+    store.selectTenant(store.tenants().find((tenant) => tenant.id === 'c-tst')!);
+    fixture.detectChanges();
+    expect(page()).toBeUndefined();
+    // The menu, with "Sair", stays reachable while the guards answer.
+    expect(host.querySelector('app-sidebar')!.closest('[inert]')).toBeNull();
+
+    await vi.waitFor(() => expect(guards).toBeDefined());
+    // Cancels the pivot.
+    void router.navigateByUrl('/dashboard');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(page()).toBe('c-tst');
+    });
+    expect(router.url).toBe('/dashboard');
+  });
+
+  it.each([
+    ['opens: the switch ends there, in the new company', true],
+    ['never answers: the app loads again at home', false],
+  ])('a tap while home is still opening, and the tapped page %s', async (_, answers) => {
+    TestBed.overrideProvider(CompanySelectionService, {
+      useValue: { select: () => of('token'), refreshCompaniesFromMe: () => of([]) },
+    });
+    login(
+      [
+        { companyId: 'c-own', companyName: 'Mycarshub', role: 'OWNER' },
+        { companyId: 'c-tst', companyName: 'Teste', role: 'OWNER' },
+      ],
+      'c-own',
+    );
+    const never = () => new Promise<boolean>(() => undefined);
+    const homeGuard = vi.fn(never);
+    const router = TestBed.inject(Router);
+    router.resetConfig([
+      { path: 'trocando-empresa', component: Blank },
+      { path: 'dashboard', canActivate: [homeGuard], component: Blank },
+      { path: 'veiculos', component: CompanyPage },
+      { path: 'multas', canActivate: [answers ? () => true : never], component: CompanyPage },
+    ]);
+    const fixture = TestBed.createComponent(AppShell);
+    await router.navigateByUrl('/veiculos');
+    fixture.detectChanges();
+    const page = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('[data-company-page]')?.textContent;
+    expect(page()).toBe('c-own');
+
+    vi.useFakeTimers();
+    try {
+      const store = TestBed.inject(LayoutStore);
+      const load = vi
+        .spyOn(store as unknown as { loadAgain(path: string): void }, 'loadAgain')
+        .mockReturnValue(undefined);
+      store.selectTenant(store.tenants().find((tenant) => tenant.id === 'c-tst')!);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(homeGuard).toHaveBeenCalledOnce();
+
+      void router.navigateByUrl('/multas');
+      await vi.advanceTimersByTimeAsync(100);
+      fixture.detectChanges();
+      expect(page()).toBe(answers ? 'c-tst' : undefined);
+
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(load.mock.calls).toEqual(answers ? [] : [['/dashboard']]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -3,6 +3,21 @@
   quando preciso, nao e acao do dia a dia — entao nada laranja e UM botao outline, que vira
   largura total no celular.
 -->
+@if (next()) {
+<div data-schedule-card class="overflow-hidden rounded-card bg-surface">
+  <button type="button" appListRow data-schedule-open [disabled]="loading()" (click)="pressRow()">
+    <span class="tile"><app-icon name="clock" /></span>
+    <span class="t" role="status">
+      <b>Vistorias automáticas</b>
+      <small data-schedule-text>{{ rowText() }}</small>
+    </span>
+    @if (!loading() && !loadFailed()) {
+      <span class="v" data-schedule-state>{{ active() ? 'Ligado' : 'Desligado' }}</span>
+    }
+    <app-list-chevron />
+  </button>
+</div>
+} @else {
 <section
   data-schedule-card
   aria-labelledby="schedule-card-title"
@@ -78,6 +93,7 @@
     </button>
   }
 </section>
+}
 
 <!--
   O DIALOGO. Folha no celular, caixa centrada de 520px a partir de `sm`: e o mesmo casco

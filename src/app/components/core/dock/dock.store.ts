@@ -23,6 +23,8 @@ export interface DockOffer {
   readonly icon?: () => IconName;
   /** Ação de só olhar (abrir um documento): o botão da barra é o claro, não o laranja. */
   readonly quiet?: () => boolean;
+  /** A ação laranja da página é outra: o botão redondo da barra fica neutro. */
+  readonly neutral?: () => boolean;
   /** `from` é o botão da barra: é a ele que o foco volta. */
   run(from?: HTMLElement): void;
 }
@@ -74,14 +76,15 @@ export class DockStore {
  * aparece depois de rolar, ou com a lista cheia). Chame no construtor.
  */
 export function offerDockAction(
-  label: string,
+  label: string | (() => string),
   ready: () => boolean,
   run: () => void,
   icon?: IconName,
+  neutral?: () => boolean,
 ): void {
   const store = inject(DockStore);
   effect((onCleanup) => {
-    if (ready()) onCleanup(store.take({ label: () => label, run, icon: icon && (() => icon) }));
+    if (ready()) onCleanup(store.take({ label: typeof label === 'string' ? () => label : label, run, icon: icon && (() => icon), neutral }));
   });
 }
 

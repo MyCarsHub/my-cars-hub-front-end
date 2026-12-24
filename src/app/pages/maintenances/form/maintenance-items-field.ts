@@ -5,6 +5,7 @@ import { Button } from '../../../components/core/button/button';
 import { Icon } from '../../../components/core/icon/icon';
 import { FieldBox } from '../../../components/form-field/field-box';
 import { FieldControl, FormField } from '../../../components/form-field/form-field';
+import { ZeroClears } from '../../../components/form-field/zero-clears';
 import { UiNext } from '../../../services/ui-next.service';
 import { ITEMS_MAX } from '../maintenance-cost';
 import {
@@ -23,7 +24,7 @@ import {
 @Component({
   selector: 'app-maintenance-items-field',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Button, FieldBox, FieldControl, FormField, Icon, ReactiveFormsModule],
+  imports: [Button, FieldBox, FieldControl, FormField, Icon, ReactiveFormsModule, ZeroClears],
   host: { class: 'block' },
   templateUrl: './maintenance-items-field.html',
 })

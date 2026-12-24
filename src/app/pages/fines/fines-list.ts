@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnInit,
   computed,
   inject,
@@ -10,26 +11,41 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { debounceTime, distinctUntilChanged, skip } from 'rxjs';
+import { debounceTime, distinctUntilChanged, filter, map, skip } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { DockCreate } from '../../components/core/dock/dock.store';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { everyCar } from '../../components/lists/every-car';
+import { EVERY_PAGE_SIZE, everyPage } from '../../components/lists/every-page';
+import { ListCreate } from '../../components/lists/list-create/list-create';
+import { ListKpiCards } from '../../components/lists/list-kpis/list-kpis';
+import { ListLoad } from '../../components/lists/list-load';
+import { ListSummary, ListToolbar } from '../../components/lists/list-toolbar/list-toolbar';
+import { RowAction } from '../../components/lists/row-action';
 import { ApiErrorService } from '../../services/api-error.service';
-import { NotificationService } from '../../services/notification.service';
 import { FinesService } from '../../services/fines.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { DriverService } from '../../services/driver.service';
+import { ownedErrors } from '../../services/http-errors.context';
+import { UiNext } from '../../services/ui-next.service';
 import {
   FilterChipGroup,
   FilterChipOption,
 } from '../../components/filter-chip-group/filter-chip-group';
 import { FilterButton, FilterSheet } from '../../components/core/filter-sheet/filter-sheet';
+import { FineRecords } from './components/fine-records';
+import type { FineTab } from './fine-list-kpis';
+import { FineListFilters, STATUS_CHIPS } from './fine-list-filters';
+import { FineListNumbers } from './fine-list-numbers';
+import { fineName } from './fine-write';
 import { FineTileKey, FinesKpis } from './fines-kpis';
 import { FinesListRows } from './fines-list-rows';
 import { fineRowView, todayIso } from './fine-row';
+import { FineLookupBlock } from './lookup/fine-lookup-block';
 import { FineLookupCard } from './lookup/fine-lookup-card';
+import { FineLookupInvite } from './lookup/fine-lookup-invite';
 import { FineUnlistedCard } from './lookup/fine-unlisted-card';
 import { FineResponsibilitySheet } from './responsibility/fine-responsibility-sheet';
 import { fineDriverId } from './responsibility/fine-responsibility';
@@ -39,40 +55,22 @@ import {
   FINE_SORT_OPTIONS,
   FineListItem,
   FineSeverity,
-  FineStatus,
 } from '../../types/fine.types';
 import { VehicleListItem } from '../../types/vehicle.types';
-import { formatPlate } from '../../utils/display-format';
+import { todayInBusinessTz } from '../../utils/business-clock';
+import { formatPlate, formatVehicleLabel } from '../../utils/display-format';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
-
-/**
- * "A decidir" (FEAT-0658) não é um status da multa: filtra `responsibilityPending=true`.
- * Mora na mesma escolha de situação da folha Filtros e é o filtro do tile "A decidir".
- */
-export const RESPONSIBILITY_PENDING_CHIP = 'RESPONSIBILITY_PENDING';
-type StatusChipValue = FineStatus | '' | typeof RESPONSIBILITY_PENDING_CHIP;
-
-/** Situação, na folha "Filtros" (canvas 15/12: sem fileira de chips em cima da lista). */
-const STATUS_CHIPS: readonly FilterChipOption<StatusChipValue>[] = [
-  { value: '', label: 'Todas' },
-  { value: 'PENDING', label: 'Em aberto' },
-  { value: RESPONSIBILITY_PENDING_CHIP, label: 'A decidir' },
-  { value: 'PAID', label: 'Pagas' },
-  { value: 'CONTESTED', label: 'Recorridas' },
-  { value: 'CANCELED', label: 'Canceladas' },
-];
 
 const SEVERITY_CHIPS: readonly FilterChipOption<FineSeverity | ''>[] = FINE_SEVERITY_OPTIONS.map(
   (o) => ({ value: o.value, label: o.label }),
 );
 
-const DEFAULT_SORT = 'infraction_date_desc';
-/** "Vencem em 7 dias": em aberto, o vencimento mais perto primeiro. */
-const DUE_SORT = 'due_date_asc';
-/** A janela do tile "Vencem em 7 dias" (`dueWithinDays`): a mesma do `dueSoon*` do resumo. */
-const DUE_SOON_DAYS = 7;
 /** A busca do cabeçalho vai ao servidor depois de uma pausa na digitação. */
 export const FINE_SEARCH_DEBOUNCE_MS = 300;
+const DELETE_WORDS = {
+  maybe: 'A multa pode ter sido excluída.',
+  refused: 'Não foi possível excluir a multa.',
+};
 
 @Component({
   selector: 'app-fines-list',
@@ -89,11 +87,18 @@ export const FINE_SEARCH_DEBOUNCE_MS = 300;
     FilterSheet,
     FinesKpis,
     FinesListRows,
+    FineLookupBlock,
     FineLookupCard,
+    FineLookupInvite,
     FineUnlistedCard,
     VehicleFineLookupCard,
     FineResponsibilitySheet,
     DockCreate,
+    FineRecords,
+    ListCreate,
+    ListKpiCards,
+    ListSummary,
+    ListToolbar,
   ],
   templateUrl: './fines-list.html',
 })
@@ -102,9 +107,15 @@ export class FinesList implements OnInit {
   private readonly vehiclesService = inject(VehiclesService);
   private readonly driverService = inject(DriverService);
   private readonly apiErrors = inject(ApiErrorService);
-  private readonly notifications = inject(NotificationService);
   private readonly router = inject(Router);
+  private readonly life = inject(DestroyRef);
   private readonly kpis = viewChild(FinesKpis);
+  protected readonly lookup = viewChild(FineLookupBlock);
+  /** A busca automática abre a página e tem a ação laranja; antes de o bloco existir, também. */
+  protected readonly lookupLeads = computed(
+    () => !this.vehicleIdPrefilter() && (this.lookup()?.leads() ?? true),
+  );
+  protected readonly ui = inject(UiNext);
 
   /**
    * When provided, the list is locked to a single vehicle: the vehicle filter dropdown
@@ -131,54 +142,17 @@ export class FinesList implements OnInit {
     return map;
   });
 
-  protected readonly vehicleFilter = signal<string>('');
-  protected readonly statusFilter = signal<StatusChipValue>('');
+  protected readonly filters = new FineListFilters(this.ui.on, () => this.vehicleIdPrefilter());
   /** Nome do motorista na coluna Motorista e na pergunta "quem paga". */
   private readonly driverNames = signal<ReadonlyMap<string, string>>(new Map());
   private driversRequested = false;
   /** Multa com a folha "Quem assume" aberta. */
   protected readonly deciding = signal<FineListItem | null>(null);
-  protected readonly severityFilter = signal<FineSeverity | ''>('');
-  protected readonly from = signal('');
-  protected readonly to = signal('');
-  protected readonly sort = signal<string>(DEFAULT_SORT);
   protected readonly pageSize = signal(20);
-  /** Busca do cabeçalho da Lista (no servidor, `q`): placa, modelo, motorista, infração ou auto. */
-  protected readonly query = signal('');
-  /** Os tiles cujo filtro não é a situação: `paidBy=DRIVER` e `dueWithinDays=7`. */
-  private readonly tileFilter = signal<'driver' | 'dueSoon' | null>(null);
-  private readonly today = todayIso();
+  private readonly today = computed(() => (this.ui.on() ? todayInBusinessTz() : todayIso()));
 
-  /** O tile que está filtrando, lido do próprio filtro: nada a manter em dia. */
-  protected readonly activeTile = computed<FineTileKey | null>(() => {
-    const extra = this.tileFilter();
-    if (extra) return extra;
-    const status = this.statusFilter();
-    if (status === RESPONSIBILITY_PENDING_CHIP) return 'decide';
-    if (status !== 'PENDING') return null;
-    return this.sort() === DUE_SORT ? 'dueSoon' : 'open';
-  });
-
-  /** Folha "Filtros": rascunho que só vale no Aplicar (como em Aluguéis). */
+  /** Folha "Filtros": o rascunho dela mora em `filters.draft`. */
   protected readonly filtersOpen = signal(false);
-  protected readonly draftStatus = signal<StatusChipValue>('');
-  protected readonly draftVehicle = signal('');
-  protected readonly draftSeverity = signal<FineSeverity | ''>('');
-  protected readonly draftFrom = signal('');
-  protected readonly draftTo = signal('');
-  protected readonly draftSort = signal<string>(DEFAULT_SORT);
-
-  /** Filtros da folha que estão valendo; o veículo travado da Gerência não conta. */
-  protected readonly activeFilterCount = computed(() => {
-    let n = 0;
-    if (this.statusFilter()) n++;
-    if (this.tileFilter() === 'driver') n++;
-    if (this.vehicleFilter() && !this.vehicleIdPrefilter()) n++;
-    if (this.severityFilter()) n++;
-    if (this.from() || this.to()) n++;
-    if (this.sort() !== DEFAULT_SORT) n++;
-    return n;
-  });
 
   /** As linhas prontas para a tela (a busca já veio filtrada do servidor). */
   protected readonly rows = computed(() => {
@@ -186,21 +160,56 @@ export class FinesList implements OnInit {
     const names = this.driverNames();
     return this.items().map((fine) => {
       const driverId = fineDriverId(fine);
-      return fineRowView(fine, vehicles.get(fine.vehicleId), driverId ? (names.get(driverId) ?? null) : null, this.today);
+      return fineRowView(fine, vehicles.get(fine.vehicleId), driverId ? (names.get(driverId) ?? null) : null, this.today());
     });
   });
 
+  protected readonly numbers = new FineListNumbers(this.filters);
+  protected readonly noun = ['multa', 'multas'] as const;
+  protected readonly heading = computed(() => (this.vehicleIdPrefilter() ? 'Lista de multas' : 'Multas'));
+  /** "TST-0A10, Chevrolet Onix", na lista de um carro só. */
+  protected readonly carLine = computed(() => {
+    const car = this.vehiclesById().get(this.vehicleIdPrefilter() ?? '');
+    if (!car) return '';
+    return [formatPlate(car.plate), formatVehicleLabel(car.brand, car.model)].filter(Boolean).join(', ');
+  });
+
+  private readonly list = new ListLoad({
+    page: this.page,
+    readFilters: (url) => this.filters.read(url),
+    filters: () => this.filters.address(),
+    loadTotals: () => this.numbers.load(),
+    answered: () => this.loadDriverNames(),
+    request: (page) =>
+      this.finesService.list({ ...this.filters.request(), page, size: this.pageSize() }),
+    // `FinesService` already writes the failure into its `error` signal, which the
+    // template renders as a banner — claim it so the safety net doesn't toast it too.
+    failed: (err) => this.apiErrors.claim(err),
+  });
+
   constructor() {
-    // A busca relê a lista da página 1 quando a digitação pausa; o valor inicial não conta.
-    toObservable(this.query)
-      .pipe(skip(1), debounceTime(FINE_SEARCH_DEBOUNCE_MS), distinctUntilChanged(), takeUntilDestroyed())
+    // A busca relê a lista da página 1 quando a digitação pausa; o valor inicial não conta. No
+    // visual novo quem espera a pausa é o campo da barra.
+    toObservable(this.filters.query)
+      .pipe(filter(() => !this.ui.on()), skip(1), debounceTime(FINE_SEARCH_DEBOUNCE_MS), distinctUntilChanged(), takeUntilDestroyed())
       .subscribe(() => this.reload(0));
   }
 
-  protected readonly deleting = signal<FineListItem | null>(null);
-  protected readonly deletingBusy = signal(false);
   /** Failure of a row action (delete). Banner, right above the list. */
   protected readonly actionError = signal<string | null>(null);
+  private readonly removal = new RowAction<FineListItem>({
+    request: (fine) => this.finesService.remove(fine.id, ownedErrors()),
+    name: fineName,
+    words: DELETE_WORDS,
+    success: 'Multa removida.',
+    error: this.actionError,
+    done: () => {
+      this.reloadNumbers();
+      this.reload(this.page());
+    },
+  });
+  protected readonly deleting = this.removal.record;
+  protected readonly deletingBusy = this.removal.busy;
 
   protected readonly totalPages = computed(() => {
     const t = this.total();
@@ -213,65 +222,70 @@ export class FinesList implements OnInit {
   ngOnInit(): void {
     const prefilter = this.vehicleIdPrefilter();
     if (prefilter) {
-      this.vehicleFilter.set(prefilter);
+      this.filters.vehicle.set(prefilter);
     }
     // Preload vehicles for denormalization + filter dropdown.
-    this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).subscribe({
-      next: (res) => this.vehicles.set(res.content ?? []),
-      error: () => this.vehicles.set([]),
+    // No visual novo, com a foto, e sem trocar a lista da página Veículos.
+    const cars = this.ui.on()
+      ? everyCar(this.vehiclesService, true)
+      : this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).pipe(map((res) => res.content ?? []));
+    cars.pipe(takeUntilDestroyed(this.life)).subscribe({
+      next: (more) => this.vehicles.update((all) => [...all, ...more]),
+      error: () => undefined,
     });
+    this.list.start();
+  }
+
+  protected onSearch(text: string): void {
+    this.filters.query.set(text);
     this.reload(0);
   }
 
-  /** Tile tocado: filtra por ele; tocar o que já filtra volta para todas. */
+  protected onTab(tab: FineTab): void {
+    this.filters.onTab(tab);
+    this.reload(0);
+  }
+
+  protected onCard(key: string): void {
+    this.selectTile(key as FineTileKey);
+  }
+
+  protected clearFilters(): void {
+    this.filters.clear();
+    this.reload(0);
+  }
+
+  protected retry(): void {
+    this.list.retry();
+  }
+
+  /** Os números do topo, de qual visual for: um só está na tela. */
+  private reloadNumbers(): void {
+    this.kpis()?.reload();
+    this.numbers.load();
+  }
+
   protected selectTile(tile: FineTileKey): void {
-    if (this.activeTile() === tile) {
-      this.statusFilter.set('');
-      this.tileFilter.set(null);
-      if (tile === 'dueSoon') this.sort.set(DEFAULT_SORT);
-    } else {
-      const status: StatusChipValue =
-        tile === 'decide' ? RESPONSIBILITY_PENDING_CHIP : tile === 'driver' ? '' : 'PENDING';
-      this.statusFilter.set(status);
-      this.tileFilter.set(tile === 'driver' || tile === 'dueSoon' ? tile : null);
-      this.sort.set(tile === 'dueSoon' ? DUE_SORT : this.sort() === DUE_SORT ? DEFAULT_SORT : this.sort());
-    }
+    this.filters.selectTile(tile);
     this.reload(0);
   }
 
   protected onQuery(event: Event): void {
-    this.query.set((event.target as HTMLInputElement).value);
+    this.filters.query.set((event.target as HTMLInputElement).value);
   }
 
   protected openFilters(): void {
-    this.draftStatus.set(this.statusFilter());
-    this.draftVehicle.set(this.vehicleFilter());
-    this.draftSeverity.set(this.severityFilter());
-    this.draftFrom.set(this.from());
-    this.draftTo.set(this.to());
-    this.draftSort.set(this.sort());
+    this.filters.draft.copy(this.filters);
     this.filtersOpen.set(true);
   }
 
   /** "Limpar filtros" zera o rascunho; o veículo travado da Gerência fica. */
   protected clearDraft(): void {
-    this.draftStatus.set('');
-    this.draftVehicle.set(this.vehicleIdPrefilter() ?? '');
-    this.draftSeverity.set('');
-    this.draftFrom.set('');
-    this.draftTo.set('');
-    this.draftSort.set(DEFAULT_SORT);
+    this.filters.draft.reset(this.vehicleIdPrefilter());
   }
 
   protected applyFilters(): void {
-    // Mudou a situação na folha: o filtro do tile ("Com o motorista", "Vencem em 7 dias") sai.
-    if (this.draftStatus() !== this.statusFilter()) this.tileFilter.set(null);
-    this.statusFilter.set(this.draftStatus());
-    this.vehicleFilter.set(this.vehicleIdPrefilter() ?? this.draftVehicle());
-    this.severityFilter.set(this.draftSeverity());
-    this.from.set(this.draftFrom());
-    this.to.set(this.draftTo());
-    this.sort.set(this.draftSort());
+    this.filters.applyDraft();
     this.reload(0);
   }
 
@@ -282,15 +296,18 @@ export class FinesList implements OnInit {
 
   /** A folha salvou: a linha sai de "A decidir" e os números do topo são relidos. */
   protected onDecided(): void {
-    this.kpis()?.reload();
+    this.reloadNumbers();
     this.reload(this.page());
   }
 
   private loadDriverNames(): void {
     if (this.driversRequested || !this.items().some((f) => fineDriverId(f))) return;
     this.driversRequested = true;
-    this.driverService.list({ size: 500, sort: 'name_asc' }).subscribe({
-      next: (res) => this.driverNames.set(new Map((res.content ?? []).map((d) => [d.id, d.name]))),
+    const drivers = this.ui.on()
+      ? everyPage((page) => this.driverService.list({ page, size: EVERY_PAGE_SIZE, sort: 'name_asc' }, { apart: true }))
+      : this.driverService.list({ size: 500, sort: 'name_asc' }).pipe(map((res) => res.content ?? []));
+    drivers.pipe(takeUntilDestroyed(this.life)).subscribe({
+      next: (more) => this.driverNames.update((all) => new Map([...all, ...more.map((d) => [d.id, d.name] as const)])),
       // Sem os nomes a coluna mostra "—": não trava nada.
       error: () => (this.driversRequested = false),
     });
@@ -306,38 +323,13 @@ export class FinesList implements OnInit {
 
   /** "Buscar agora" trouxe resultado: a lista e os números relêem. */
   protected onLookupSearched(): void {
-    this.kpis()?.reload();
+    this.reloadNumbers();
     this.reload(this.page());
   }
 
-  private reload(page: number): void {
-    this.finesService
-      .list({
-        vehicleId: this.vehicleFilter() || undefined,
-        ...this.statusParams(),
-        paidBy: this.tileFilter() === 'driver' ? 'DRIVER' : undefined,
-        dueWithinDays: this.tileFilter() === 'dueSoon' ? DUE_SOON_DAYS : undefined,
-        q: this.query().trim() || undefined,
-        severity: this.severityFilter() || undefined,
-        from: this.from() || undefined,
-        to: this.to() || undefined,
-        sort: this.sort(),
-        page,
-        size: this.pageSize(),
-      })
-      // `FinesService` already writes the failure into its `error` signal, which the
-      // template renders as a banner — claim it so the safety net doesn't toast it too.
-      .subscribe({
-        next: () => this.loadDriverNames(),
-        error: (err: unknown) => this.apiErrors.claim(err),
-      });
-  }
-
-  /** "A decidir" vira `responsibilityPending=true`; os outros valores são o status. */
-  private statusParams(): { status?: FineStatus; responsibilityPending?: true } {
-    const value = this.statusFilter();
-    if (value === RESPONSIBILITY_PENDING_CHIP) return { responsibilityPending: true };
-    return value ? { status: value } : {};
+  protected reload(page: number): void {
+    this.numbers.follow();
+    this.list.reload(page);
   }
 
   protected vehiclePlate(vehicleId: string): string {
@@ -354,34 +346,14 @@ export class FinesList implements OnInit {
   }
 
   protected askDelete(fine: FineListItem): void {
-    this.deleting.set(fine);
+    this.removal.ask(fine);
   }
 
   protected cancelDelete(): void {
-    if (this.deletingBusy()) return;
-    this.deleting.set(null);
+    this.removal.cancel();
   }
 
   protected confirmDelete(): void {
-    const f = this.deleting();
-    if (!f) return;
-    this.actionError.set(null);
-    this.deletingBusy.set(true);
-    this.finesService.remove(f.id).subscribe({
-      next: () => {
-        this.deletingBusy.set(false);
-        this.deleting.set(null);
-        this.notifications.success('Multa removida.');
-        this.kpis()?.reload();
-        this.reload(this.page());
-      },
-      // Business failures (409 / 404) get the inline banner above the list — there is
-      // no single field to anchor them to and the confirm dialog closes on error.
-      error: (err: unknown) => {
-        this.deletingBusy.set(false);
-        this.deleting.set(null);
-        this.actionError.set(this.apiErrors.messageFor(err, 'Não foi possível excluir a multa.'));
-      },
-    });
+    this.removal.confirm();
   }
 }

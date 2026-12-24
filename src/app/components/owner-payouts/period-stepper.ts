@@ -51,7 +51,7 @@ export interface PeriodOption {
       >
         <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
       </button>
-      <div class="flex-1 min-w-0 text-center overflow-hidden" aria-live="polite">
+      <div class="flex-1 min-w-0 text-center overflow-hidden" [class]="plainPill() ? 'max-[379px]:-mx-2.5 pointer-events-none' : ''" aria-live="polite">
         @for (k of [swapKey()]; track k) {
           <div class="period-swap" [style.--dir]="direction()">
             @if (options(); as list) {
@@ -146,6 +146,8 @@ export class PeriodStepper {
   readonly options = input<readonly PeriodOption[] | null>(null);
   readonly picked = output<string>();
 
+  /** On the narrowest phones the month takes the empty edge of the arrows instead of losing its end. */
+  protected readonly plainPill = computed(() => this.pill() && !this.options() && !this.titleAction());
   protected readonly arrow = computed(() =>
     this.pill() ? 'h-12 w-11 rounded-full' : 'size-11 rounded-xl',
   );

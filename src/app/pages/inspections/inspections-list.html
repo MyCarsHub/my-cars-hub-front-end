@@ -22,12 +22,11 @@
     (next)="next()"
     (photoError)="onPhotoError($event)"
   />
+} @else if (company()) {
+  <app-company-inspections />
 } @else {
 <app-default-page-layout title="Vistorias" [description]="pageDescription">
-  <!--
-    ORDEM (README do handoff): banner de erro -> tiles -> "Vistorias automaticas" -> "Lista".
-    Tudo em UMA coluna com `space-y-4 sm:space-y-6` — o respiro entre blocos da pagina.
-  -->
+  <!-- ORDEM (README do handoff): banner de erro -> tiles -> "Vistorias automaticas" -> "Lista". -->
   <!--
     `@container`: o desenho decide as colunas pela LARGURA DA AREA DE CONTEUDO (o `main` ao
     lado da barra lateral), nao pela da janela. Com a barra aberta, uma janela de 1100px deixa

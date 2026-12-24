@@ -20,6 +20,8 @@ export interface SheetLook {
   /** O que muda no painel quando o conteúdo desenha tudo (`bare`) e quando não. */
   readonly bare: string;
   readonly framed: string;
+  /** `bare` com `bareWide`: duas colunas do tablet para cima (o bloco pintado). */
+  readonly bareWide?: string;
   readonly width: Record<SheetSize, string>;
   readonly bareBody: string;
   readonly header: string;
@@ -83,6 +85,7 @@ const SHEET: SheetLook = {
   panel:
     PANEL + EDGE + MAX_HEIGHT + 'rounded-sheet [--color-surface:var(--color-sheet)] bg-surface',
   bare: 'max-w-xl md:max-w-[480px]',
+  bareWide: 'max-w-xl md:max-w-189 lg:max-w-235',
   framed: '',
   width: {
     sm: 'max-w-xl md:max-w-[22rem]',

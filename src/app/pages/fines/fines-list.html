@@ -1,10 +1,74 @@
+@if (ui.on()) {
+<app-default-page-layout [title]="heading()" [description]="carLine()">
+  <!-- Quem pode ligar a busca automática tem a ação laranja no bloco dela, e esta fica neutra. -->
+  <app-list-create
+    pageActions
+    link="/multas/novo"
+    [label]="lookupLeads() ? 'Cadastrar multa à mão' : 'Nova multa'"
+    [text]="lookupLeads() ? 'Cadastrar à mão' : null"
+    [tone]="lookupLeads() ? 'neutral' : 'primary'"
+  />
+
+  <div class="space-y-stack max-sm:space-y-4">
+    <app-list-toolbar
+      searchLabel="Buscar multas"
+      [searchPlaceholder]="vehicleIdPrefilter() ? 'Infração, motorista ou código' : 'Placa, motorista ou código'"
+      [searchDebounce]="300"
+      [query]="filters.query()"
+      (queryChange)="onSearch($event)"
+      [statusOptions]="numbers.tabs()"
+      [status]="filters.tab()"
+      (statusChange)="onTab($event)"
+      [filterCount]="filters.sheetCount()"
+      (filtersPressed)="openFilters()"
+      [filtersActive]="filters.any()"
+      (clearFilters)="clearFilters()"
+      [resultCount]="filters.any() && !loading() && !error() ? total() : null"
+      [resultNoun]="noun"
+    >
+      <div listSummary class="space-y-stack max-sm:space-y-4">
+        @if (!vehicleIdPrefilter()) {
+          <app-fine-lookup-block (searched)="onLookupSearched()" />
+        }
+        <app-list-kpis ariaLabel="Resumo das multas" [cards]="numbers.cards()" [loading]="numbers.loading()" (pressed)="onCard($event)" />
+        @if (vehicleIdPrefilter(); as vid) {
+          <app-vehicle-fine-lookup-card [vehicleId]="vid" [plate]="vehiclePlate(vid)" (searched)="onLookupSearched()" />
+          <app-fine-lookup-invite text="A busca automática está desligada" />
+        }
+        <app-fine-unlisted-card [vehicleId]="vehicleIdPrefilter()" />
+      </div>
+    </app-list-toolbar>
+
+    @if (actionError(); as actionMessage) {
+      <app-alert-banner variant="error" [message]="actionMessage" />
+    }
+
+    <app-fine-records
+      [rows]="rows()"
+      [vehicles]="vehiclesById()"
+      [loading]="loading()"
+      [error]="error()"
+      [filtered]="filters.any()"
+      [empty]="lookup()?.empty() ?? null"
+      [page]="page()"
+      [totalPages]="totalPages()"
+      [total]="total()"
+      (decide)="deciding.set($event)"
+      (removed)="askDelete($event)"
+      (pageChange)="reload($event)"
+      (retry)="retry()"
+      (clearFilters)="clearFilters()"
+    />
+  </div>
+</app-default-page-layout>
+} @else {
 <app-default-page-layout
   title="Multas"
   description="Acompanhe multas da frota, valores e status de pagamento."
 >
   <!-- Canvas "Multas: redesenho (15/12)": números (que filtram), cartão da busca, Lista. -->
   <div class="space-y-4 md:space-y-6 pb-[env(safe-area-inset-bottom)]">
-  <app-fines-kpis [active]="activeTile()" (selected)="selectTile($event)" />
+  <app-fines-kpis [active]="filters.activeTile()" (selected)="selectTile($event)" />
   @if (vehicleIdPrefilter(); as vid) {
     <app-vehicle-fine-lookup-card [vehicleId]="vid" [plate]="vehiclePlate(vid)" (searched)="onLookupSearched()" />
   } @else {
@@ -56,13 +120,13 @@
             autocomplete="off"
             data-fines-search
             placeholder="Placa, motorista ou código…"
-            [value]="query()"
+            [value]="filters.query()"
             (input)="onQuery($event)"
             class="w-full min-h-[44px] pl-9 pr-3 text-base rounded-xl border border-edge-field bg-surface md:bg-canvas
                    text-fg focus:outline-none focus:ring-2 focus:ring-primary-400"
           />
         </div>
-        <app-filter-button [count]="activeFilterCount()" (pressed)="openFilters()" />
+        <app-filter-button [count]="filters.activeCount()" (pressed)="openFilters()" />
       </div>
 
       @if (error(); as listError) {
@@ -83,9 +147,9 @@
       @if (!loading() && rows().length === 0) {
         <div class="text-center py-12 space-y-3" data-fines-empty>
           <p class="text-[15px] text-fg-subtle">
-            {{ query().trim() ? 'Nenhuma multa encontrada com essa busca.' : 'Nenhuma multa encontrada com esses filtros.' }}
+            {{ filters.query().trim() ? 'Nenhuma multa encontrada com essa busca.' : 'Nenhuma multa encontrada com esses filtros.' }}
           </p>
-          @if (!query().trim()) {
+          @if (!filters.query().trim()) {
             <a routerLink="/multas/novo"
               class="inline-flex items-center min-h-[44px] text-sm font-semibold text-primary-700 dark:text-primary-400 underline underline-offset-[3px]">
               Cadastrar multa
@@ -126,6 +190,7 @@
   </section>
   </div>
 </app-default-page-layout>
+}
 
 @if (deciding(); as fine) {
   <app-fine-responsibility-sheet [fine]="fine" [driverName]="driverNameOf(fine)" (decided)="onDecided()" (closed)="deciding.set(null)" />
@@ -137,6 +202,7 @@
   [message]="'Tem certeza que deseja excluir esta multa? Esta ação não pode ser desfeita.'"
   confirmLabel="Excluir"
   variant="danger"
+  [busy]="deletingBusy()"
   (confirmed)="confirmDelete()"
   (cancelled)="cancelDelete()"
 />
@@ -147,9 +213,9 @@
       <p id="fines-filter-status" class="text-sm font-medium text-fg-soft">Situação</p>
       <app-filter-chip-group
         [options]="statusChips"
-        [value]="draftStatus()"
+        [value]="filters.draft.status()"
         ariaLabelledby="fines-filter-status"
-        (selectionChange)="draftStatus.set($event)"
+        (selectionChange)="filters.draft.status.set($event)"
       />
     </div>
 
@@ -160,11 +226,11 @@
           data-filter-vehicle
           class="min-h-[44px] rounded-xl border border-edge-field px-3 py-2 text-base bg-surface text-fg
                  focus:outline-none focus:ring-2 focus:ring-primary-400"
-          [ngModel]="draftVehicle()"
-          (ngModelChange)="draftVehicle.set($event)">
+          [ngModel]="filters.draft.vehicle()"
+          (ngModelChange)="filters.draft.vehicle.set($event)">
           <option value="">Todos</option>
           @for (v of vehicles(); track v.id) {
-            <option [value]="v.id">{{ formatPlate(v.plate) }} · {{ v.brand | vehicleLabel: v.model }}</option>
+            <option [value]="v.id">{{ formatPlate(v.plate) }}{{ ui.on() ? ', ' : ' · ' }}{{ v.brand | vehicleLabel: v.model }}</option>
           }
         </select>
       </label>
@@ -174,9 +240,9 @@
       <p id="fines-filter-severity" class="text-sm font-medium text-fg-soft">Gravidade</p>
       <app-filter-chip-group
         [options]="severityChips"
-        [value]="draftSeverity()"
+        [value]="filters.draft.severity()"
         ariaLabelledby="fines-filter-severity"
-        (selectionChange)="draftSeverity.set($event)"
+        (selectionChange)="filters.draft.severity.set($event)"
       />
     </div>
 
@@ -186,16 +252,16 @@
         <input type="date" data-filter-from
           class="min-h-[44px] rounded-xl border border-edge-field px-3 py-2 text-base bg-surface text-fg
                  focus:outline-none focus:ring-2 focus:ring-primary-400"
-          [ngModel]="draftFrom()"
-          (ngModelChange)="draftFrom.set($event)" />
+          [ngModel]="filters.draft.from()"
+          (ngModelChange)="filters.draft.from.set($event)" />
       </label>
       <label class="flex flex-col gap-1.5 text-sm font-medium text-fg-soft">
         Até
         <input type="date" data-filter-to
           class="min-h-[44px] rounded-xl border border-edge-field px-3 py-2 text-base bg-surface text-fg
                  focus:outline-none focus:ring-2 focus:ring-primary-400"
-          [ngModel]="draftTo()"
-          (ngModelChange)="draftTo.set($event)" />
+          [ngModel]="filters.draft.to()"
+          (ngModelChange)="filters.draft.to.set($event)" />
       </label>
     </div>
 
@@ -205,8 +271,8 @@
         data-filter-sort
         class="min-h-[44px] rounded-xl border border-edge-field px-3 py-2 text-base bg-surface text-fg
                focus:outline-none focus:ring-2 focus:ring-primary-400"
-        [ngModel]="draftSort()"
-        (ngModelChange)="draftSort.set($event)">
+        [ngModel]="filters.draft.sort()"
+        (ngModelChange)="filters.draft.sort.set($event)">
         @for (opt of sortOptions; track opt.value) {
           <option [value]="opt.value">{{ opt.label }}</option>
         }

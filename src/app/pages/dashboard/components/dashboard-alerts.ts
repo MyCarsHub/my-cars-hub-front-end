@@ -5,6 +5,7 @@ import { CHOICE_SCROLL } from '../../../components/core/selection-marker/selecti
 import { NotificationBellStore } from '../../../components/notification-bell/notification-bell.store';
 import { UiNext } from '../../../services/ui-next.service';
 import { DashboardSummaryDto, formatBRL } from '../../../types/dashboard.types';
+import { injectTurnOnInvite } from '../../fines/lookup/lookup-turn-on-invite';
 import { AlertChip } from './alert-chip';
 import { FailedChargeNotices } from './failed-charge-notices';
 
@@ -25,6 +26,8 @@ export class DashboardAlerts {
     private readonly bell = inject(NotificationBellStore);
     private readonly doc = inject(DOCUMENT);
     protected readonly next = inject(UiNext).on;
+    /** O dono pode ligar a busca automática de multas e ela está desligada. */
+    protected readonly invited = injectTurnOnInvite();
     protected readonly rowLook = computed(() =>
         this.next()
             ? CHOICE_SCROLL + ' [&>app-alert-chip]:shrink-0 [&>app-alert-chip]:max-w-none flex-nowrap! lg:flex-wrap! -mx-4 px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0 py-0.5 -my-0.5'
@@ -56,6 +59,7 @@ export class DashboardAlerts {
        */
       if (!this.isOperator()) return false;
       return (
+          this.invited() ||
           a.openFines.count > 0 ||
           a.openMaintenances.count > 0 ||
           a.expiringCnh30d.count > 0 ||

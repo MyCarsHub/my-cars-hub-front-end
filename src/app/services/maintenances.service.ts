@@ -18,6 +18,19 @@ import { TenantResetRegistry } from './tenant-reset.registry';
 
 const BASE = `${environment.apiUrl}/maintenances`;
 
+function listParams(filters: MaintenanceFilters): HttpParams {
+  let params = new HttpParams();
+  if (filters.vehicleId) params = params.set('vehicleId', filters.vehicleId);
+  if (filters.type) params = params.set('type', filters.type);
+  if (filters.status) params = params.set('status', filters.status);
+  if (filters.from) params = params.set('from', filters.from);
+  if (filters.to) params = params.set('to', filters.to);
+  if (filters.sort) params = params.set('sort', filters.sort);
+  if (filters.page !== undefined) params = params.set('page', String(filters.page));
+  if (filters.size !== undefined) params = params.set('size', String(filters.size));
+  return params;
+}
+
 @Injectable({ providedIn: 'root' })
 export class MaintenancesService {
   private readonly http = inject(HttpClient);
@@ -60,17 +73,7 @@ export class MaintenancesService {
     this._loading.set(true);
     this._error.set(null);
 
-    let params = new HttpParams();
-    if (filters.vehicleId) params = params.set('vehicleId', filters.vehicleId);
-    if (filters.type) params = params.set('type', filters.type);
-    if (filters.status) params = params.set('status', filters.status);
-    if (filters.from) params = params.set('from', filters.from);
-    if (filters.to) params = params.set('to', filters.to);
-    if (filters.sort) params = params.set('sort', filters.sort);
-    if (filters.page !== undefined) params = params.set('page', String(filters.page));
-    if (filters.size !== undefined) params = params.set('size', String(filters.size));
-
-    return this.http.get<PagedResponse<MaintenanceListItem>>(BASE, { params }).pipe(
+    return this.http.get<PagedResponse<MaintenanceListItem>>(BASE, { params: listParams(filters) }).pipe(
       tap((res) => {
         this._items.set(res.content ?? []);
         this._page.set(res.page ?? 0);
@@ -83,6 +86,11 @@ export class MaintenancesService {
       }),
       finalize(() => this._loading.set(false)),
     );
+  }
+
+  /** Uma página que não escreve no estado da lista: os números do topo. */
+  query(filters: MaintenanceFilters, context?: HttpContext): Observable<PagedResponse<MaintenanceListItem>> {
+    return this.http.get<PagedResponse<MaintenanceListItem>>(BASE, { params: listParams(filters), context });
   }
 
   getOne(id: string, context?: HttpContext): Observable<Maintenance> {

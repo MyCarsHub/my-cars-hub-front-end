@@ -1,9 +1,12 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
-import { Subject, finalize } from 'rxjs';
+import { Subject, catchError, finalize, of, timeout } from 'rxjs';
+import { injectSavedMoment } from '../../components/core/result-sheet/saved-moment';
+import { ownedErrors } from '../../services/http-errors.context';
 import { NotificationService } from '../../services/notification.service';
 import { RecordWrites, type WriteWords, isAnswerLost } from '../../services/record-write';
+import { injectSameSession } from '../../services/still-here';
 import { UiNext } from '../../services/ui-next.service';
 import {
   formatPtBrMoney,
@@ -21,7 +24,11 @@ import {
 } from './driver-finance.calc';
 import { DriverFinanceClock } from './driver-finance.clock';
 import { DriverFinanceSource } from './driver-finance.source';
+import { goalReached, reachedGoal } from './ledger-moment';
 import { LedgerItem, LedgerItemRequest, LedgerType, RideApp } from './driver-finance.types';
+
+/** How long the notice waits to know whether the day's goal was reached. */
+const GOAL_WAIT_MS = 2000;
 
 /** Server ceiling per entry: R$ 1.000.000,00 — a guard-rail against an extra zero. */
 const MAX_AMOUNT_CENTS = 100_000_000;
@@ -103,6 +110,8 @@ export class LedgerEntryState {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly writes = new RecordWrites();
   private readonly next = inject(UiNext).on;
+  private readonly celebrate = injectSavedMoment();
+  private readonly sameSession = injectSameSession();
 
   /** An answer the screen still waits for: late ones (page gone, other company) never arrive. */
   readonly done = new Subject<LedgerEntryDone>();
@@ -267,7 +276,8 @@ export class LedgerEntryState {
           this.busy.set(false);
           this.open.set(false);
           this.written({ kind: 'saved', item, created: !editing });
-          this.notify.success(this.savedText(item, !editing));
+          if (!editing && this.next()) this.tellCreated(item);
+          else this.notify.success(this.savedText(item, !editing));
         },
         error: (error: unknown) => this.failed(error, SAVE_WORDS, 'salvar'),
       });
@@ -332,6 +342,45 @@ export class LedgerEntryState {
   }
 
   /** An entry of another day may not be in the list on screen: the message says which day it went to. */
+  /**
+   * New look (board `MdoDiaADia`): the notice with "Desfazer", unless this gain took the day past the
+   * goal. The server says that: a read that fails or takes too long leaves the notice.
+   */
+  private tellCreated(item: LedgerItem): void {
+    const notice = () =>
+      this.notify.push('success', this.savedText(item, true), undefined, { label: 'Desfazer', run: () => this.undo(item) });
+    const day = this.today();
+    if (item.type !== 'INCOME' || item.date !== day) {
+      notice();
+      return;
+    }
+    const same = this.sameSession();
+    this.source
+      .dashboard(day, day, ownedErrors())
+      .pipe(timeout(GOAL_WAIT_MS), catchError(() => of(null)))
+      .subscribe((data) => {
+        if (!same()) return;
+        const close = { then: () => undefined };
+        if (data && reachedGoal(item, data) && this.celebrate(() => goalReached(data), { action: close, secondary: close })) return;
+        notice();
+      });
+  }
+
+  /** The notice outlives the page, so its answer is told wherever the driver is. */
+  private undo(item: LedgerItem): void {
+    const same = this.sameSession();
+    this.source.remove(item.id).subscribe({
+      next: () => {
+        if (!same()) return;
+        this.written({ kind: 'removed', id: item.id });
+        this.notify.success(item.type === 'INCOME' ? 'Ganho removido.' : 'Custo removido.');
+      },
+      error: (error: unknown) => {
+        if (same()) this.notify.error(`${entryName(item)}: ${this.writes.failure(error, REMOVE_WORDS)}`);
+      },
+    });
+  }
+
   private savedText(item: LedgerItem, created: boolean): string {
     const noun = item.type === 'INCOME' ? 'Ganho' : 'Custo';
     if (!created) return `${noun} atualizado.`;

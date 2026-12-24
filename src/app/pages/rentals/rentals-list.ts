@@ -21,6 +21,7 @@ import { NotificationService } from '../../services/notification.service';
 import { SessionService } from '../../services/session.service';
 import { isImpersonationToken } from '../company-settings/integrations/asaas-integration.viewer';
 import { RentalService } from './rental.service';
+import { type RemovalPage, RentalRemovalService } from './rental-removal.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { DriverService } from '../../services/driver.service';
 import {
@@ -55,7 +56,7 @@ import {
   FilterChipOption,
 } from '../../components/filter-chip-group/filter-chip-group';
 import { FilterButton, FilterSheet } from '../../components/core/filter-sheet/filter-sheet';
-import { formatPlate } from '../../utils/display-format';
+import { formatPersonName, formatPlate } from '../../utils/display-format';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 
@@ -99,6 +100,7 @@ export class RentalsList implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly session = inject(SessionService);
   protected readonly ui = inject(UiNext);
+  protected readonly removal = inject(RentalRemovalService);
   private readonly life = inject(DestroyRef);
   private readonly injector = inject(Injector);
 
@@ -225,6 +227,12 @@ export class RentalsList implements OnInit {
 
   protected readonly dialogOpen = computed(() => this.pendingAction() !== null);
 
+  private readonly firstName = computed(() => {
+    const r = this.pendingRental();
+    const name = r && (r.driverName ?? this.driversById().get(r.driverId)?.name);
+    return formatPersonName(name).split(' ')[0];
+  });
+
   protected readonly dialogTitle = computed(() => {
     switch (this.pendingAction()) {
       case 'activate':
@@ -232,7 +240,7 @@ export class RentalsList implements OnInit {
       case 'cancel':
         return 'Cancelar aluguel';
       case 'delete':
-        return 'Excluir aluguel';
+        return this.ui.on() && this.firstName() ? `Excluir o aluguel de ${this.firstName()}?` : 'Excluir aluguel';
       default:
         return '';
     }
@@ -245,7 +253,7 @@ export class RentalsList implements OnInit {
       case 'cancel':
         return 'Tem certeza que deseja cancelar este aluguel? As cobranças em aberto que ainda não venceram serão apagadas no Asaas; as vencidas e não pagas permanecem cobráveis; as já pagas permanecem e não são estornadas.';
       case 'delete':
-        return 'Tem certeza que deseja excluir este aluguel? As cobranças em aberto que ainda não venceram serão apagadas no Asaas; as vencidas e não pagas permanecem cobráveis; as já pagas permanecem e não são estornadas. Esta ação não pode ser desfeita.';
+        return `${this.ui.on() ? '' : 'Tem certeza que deseja excluir este aluguel? '}As cobranças em aberto que ainda não venceram serão apagadas no Asaas; as vencidas e não pagas permanecem cobráveis; as já pagas permanecem e não são estornadas. ${this.ui.on() ? 'Você tem 5 segundos para desfazer.' : 'Esta ação não pode ser desfeita.'}`;
       default:
         return '';
     }
@@ -314,7 +322,16 @@ export class RentalsList implements OnInit {
       }),
   });
 
+  private readonly removalPage: RemovalPage = {
+    done: () => {
+      this.reload(this.page());
+      this.loadTotals();
+    },
+    failed: (message) => this.actionError.set(message),
+  };
+
   ngOnInit(): void {
+    this.life.onDestroy(() => this.removal.leave(this.removalPage));
     if (!this.isDriver) {
       // Só para os seletores e os nomes: fora do estado das listas de Veículos e de Motoristas.
       this.vehiclesService
@@ -525,6 +542,12 @@ export class RentalsList implements OnInit {
     const action = this.pendingAction();
     const r = this.pendingRental();
     if (!action || !r || this.actionBusy()) return;
+    if (action === 'delete' && this.ui.on()) {
+      this.actionError.set(null);
+      this.removal.schedule({ id: r.id, removeOverdue: this.sendRemoveOverdue() }, this.removalPage);
+      this.cancelDialog();
+      return;
+    }
     this.actionBusy.set(true);
     this.actionError.set(null);
 

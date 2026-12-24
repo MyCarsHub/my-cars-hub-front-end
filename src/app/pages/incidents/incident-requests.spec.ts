@@ -16,6 +16,7 @@ import type { VehicleIncident } from '../../types/vehicle-incident.types';
 import { IncidentDetail } from './incident-detail';
 import { IncidentForm } from './incident-form';
 import { IncidentStatusCard } from './incident-status-card';
+import { openSaved } from '../../components/core/result-sheet/saved-moment.testing';
 
 const INCIDENT: VehicleIncident = {
   id: 'a', createdDate: '2026-12-07T13:00:00', modifyDate: null, companyId: 'co', vehicleId: 'v1', rentalId: null,
@@ -234,6 +235,7 @@ describe.each(LOOKS)('Sinistro, o que vai ao servidor ($look)', ({ next }) => {
     vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(go);
     save(f);
     http.expectOne((r) => r.method === 'POST').flush({ ...INCIDENT, id: 'novo' });
+    openSaved(next);
     await f.whenStable();
     f.detectChanges();
     save(f);

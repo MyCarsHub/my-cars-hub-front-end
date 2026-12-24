@@ -10,6 +10,7 @@ import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { DriverForm } from './driver-form';
 import { NotificationService } from '../../services/notification.service';
 import { environment } from '../../../environments/environment';
+import { openSaved, savedMoment } from '../../components/core/result-sheet/saved-moment.testing';
 
 const API = environment.apiUrl;
 const byUrl = (url: string) => (r: { url: string }) => r.url === url;
@@ -294,12 +295,21 @@ describe.each(LOOKS)('DriverForm - register and invite ($look)', ({ next }) => {
       await settle();
     }
 
+    async function openRecord(): Promise<void> {
+      openSaved(next);
+      await settle();
+    }
+
     it('PENDING: success toast with the e-mail and goes to the driver', async () => {
       await register({ status: 'PENDING', inviteId: 'inv-1', emailDelivery: 'QUEUED' });
-      expect(toasts().map((t) => [t.kind, t.message])).toContainEqual([
-        'success',
-        'Motorista cadastrado. Convite enviado para joao@example.com.',
-      ]);
+      if (next) expect(savedMoment()!.textContent).toMatch(/Convite enviado\s*joao@example\.com/);
+      else {
+        expect(toasts().map((t) => [t.kind, t.message])).toContainEqual([
+          'success',
+          'Motorista cadastrado. Convite enviado para joao@example.com.',
+        ]);
+      }
+      await openRecord();
       expect(router.url).toBe('/motoristas/drv-1');
     });
 
@@ -364,10 +374,11 @@ describe.each(LOOKS)('DriverForm - register and invite ($look)', ({ next }) => {
         await register(invite);
 
         expect(sentArea()).toBeNull();
-        expect(router.url).toBe('/motoristas/drv-1');
-        expect(toasts().map((t) => t.message)).toContain(
-          'Motorista cadastrado. Convite enviado para joao@example.com.',
+        expect(toasts().map((t) => t.message)).toEqual(
+          next ? [] : ['Motorista cadastrado. Convite enviado para joao@example.com.'],
         );
+        await openRecord();
+        expect(router.url).toBe('/motoristas/drv-1');
       });
 
       it('FAILED never shows a link, even if one came along', async () => {
@@ -428,16 +439,21 @@ describe.each(LOOKS)('DriverForm - register and invite ($look)', ({ next }) => {
 
     it('NOT_SENT: neutral note, no warning', async () => {
       await register({ status: 'NOT_SENT', code: 'INVITE_ALREADY_MEMBER' });
-      expect(toasts().map((t) => [t.kind, t.message])).toContainEqual([
-        'info',
-        'Motorista cadastrado. Nenhum convite foi enviado: ele já tem acesso a esta empresa.',
-      ]);
+      if (next) expect(savedMoment()!.textContent).toContain('Nenhum convite foi enviado');
+      else {
+        expect(toasts().map((t) => [t.kind, t.message])).toContainEqual([
+          'info',
+          'Motorista cadastrado. Nenhum convite foi enviado: ele já tem acesso a esta empresa.',
+        ]);
+      }
+      await openRecord();
       expect(router.url).toBe('/motoristas/drv-1');
     });
 
     it('a response without the invite part (older backend) keeps the plain toast', async () => {
       await register(undefined);
-      expect(toasts().map((t) => t.message)).toContain('Motorista salvo.');
+      expect(toasts().map((t) => t.message)).toEqual(next ? [] : ['Motorista salvo.']);
+      await openRecord();
       expect(router.url).toBe('/motoristas/drv-1');
     });
   });

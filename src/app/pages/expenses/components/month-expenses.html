@@ -1,0 +1,85 @@
+<app-default-page-layout title="Gastos" description="Entram no lucro do painel e dos relatórios">
+  @if (dock.head() === 'place') {
+    <p pageSubtitle class="mt-1 max-w-70 text-base sm:max-w-none text-fg-muted">
+      Entram no lucro do painel e dos relatórios
+    </p>
+  }
+  <app-list-create pageActions link="/gastos/novo" label="Lançar gasto" />
+
+  <div class="space-y-stack max-sm:space-y-4">
+    <app-list-toolbar
+      searchLabel="Buscar por descrição, placa ou modelo"
+      searchPlaceholder="Descrição ou placa"
+      [query]="query()"
+      (queryChange)="onQuery($event)"
+      [statusOptions]="tabs()"
+      statusLabel="Filtrar por categoria"
+      [status]="category()"
+      (statusChange)="onCategory($event)"
+      [filtersActive]="filtered()"
+      (clearFilters)="clearFilters()"
+      [resultCount]="filtered() && !loading() && !error() ? total() : null"
+      [resultNoun]="noun"
+    >
+      <app-period-stepper
+        listPeriod
+        pill
+        [title]="month.title()"
+        [swapKey]="month.value()"
+        [canNext]="month.canNext()"
+        [canGoCurrent]="false"
+        [direction]="month.direction()"
+        (prev)="step(-1)"
+        (next)="step(1)"
+      />
+      <label listFilters>Veículo <select listFilterSelect (change)="onVehicle($any($event.target).value)">
+        <option value="" [selected]="!vehicleId()">Todos</option>
+        @for (car of cars(); track car.id) {
+          <option [value]="car.id" [selected]="car.id === vehicleId()">{{ carName(car) }}</option>
+        }
+      </select></label>
+      <app-list-kpis
+        listSummary
+        ariaLabel="Resumo dos gastos do mês"
+        [cards]="cards()"
+        [loading]="loading() && !items()"
+      />
+    </app-list-toolbar>
+
+    <app-vehicle-filter-chip [label]="vehicleChip()" (removed)="onVehicle('')" />
+
+    @if (actionError(); as message) {
+      <app-alert-banner variant="error" [message]="message" />
+    }
+
+    <app-expense-records
+      [rows]="rows()"
+      [emptyText]="emptyText()"
+      [loading]="loading() && !items()"
+      [error]="error()"
+      [filtered]="filtered()"
+      [page]="page()"
+      [totalPages]="totalPages()"
+      [total]="total()"
+      (removed)="removal.ask($event)"
+      (pageChange)="goTo($event)"
+      (retry)="load()"
+      (clearFilters)="clearFilters()"
+    />
+
+    @if (rows().length) {
+      <p data-expenses-sum class="px-1 text-sm text-fg-subtle tabular-nums">{{ sum() }}</p>
+    }
+  </div>
+</app-default-page-layout>
+
+<app-confirm-dialog
+  [open]="removal.record() !== null"
+  title="Excluir gasto"
+  message="Tem certeza que deseja excluir este gasto? Ele sai de Despesas do mês e o Lucro sobe o mesmo valor. Não dá para desfazer."
+  confirmLabel="Excluir"
+  variant="danger"
+  [busy]="removal.busy()"
+  (confirmed)="removal.confirm()"
+  (cancelled)="removal.cancel()"
+/>

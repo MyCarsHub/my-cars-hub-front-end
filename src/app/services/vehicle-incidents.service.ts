@@ -14,10 +14,29 @@ import {
   VehicleIncident,
   VehicleIncidentFilters,
   VehicleIncidentListItem,
+  VehicleIncidentSummary,
 } from '../types/vehicle-incident.types';
 import { TenantResetRegistry } from './tenant-reset.registry';
 
 const BASE = `${environment.apiUrl}/vehicle-incidents`;
+
+function listParams(filters: VehicleIncidentFilters): HttpParams {
+  let params = new HttpParams();
+  if (filters.vehicleId) params = params.set('vehicleId', filters.vehicleId);
+  if (filters.driverId) params = params.set('driverId', filters.driverId);
+  if (filters.rentalId) params = params.set('rentalId', filters.rentalId);
+  if (filters.incidentType) params = params.set('incidentType', filters.incidentType);
+  if (filters.resolutionStatus) {
+    params = params.set('resolutionStatus', filters.resolutionStatus);
+  }
+  if (filters.insuranceStatus) params = params.set('insuranceStatus', filters.insuranceStatus);
+  if (filters.from) params = params.set('from', filters.from);
+  if (filters.to) params = params.set('to', filters.to);
+  if (filters.sort) params = params.set('sort', filters.sort);
+  if (filters.page !== undefined) params = params.set('page', String(filters.page));
+  if (filters.size !== undefined) params = params.set('size', String(filters.size));
+  return params;
+}
 
 /**
  * Sinistros da frota. Mesmo desenho de cache em signals de `FinesService` /
@@ -75,22 +94,7 @@ export class VehicleIncidentsService {
     this._loading.set(true);
     this._error.set(null);
 
-    let params = new HttpParams();
-    if (filters.vehicleId) params = params.set('vehicleId', filters.vehicleId);
-    if (filters.driverId) params = params.set('driverId', filters.driverId);
-    if (filters.rentalId) params = params.set('rentalId', filters.rentalId);
-    if (filters.incidentType) params = params.set('incidentType', filters.incidentType);
-    if (filters.resolutionStatus) {
-      params = params.set('resolutionStatus', filters.resolutionStatus);
-    }
-    if (filters.insuranceStatus) params = params.set('insuranceStatus', filters.insuranceStatus);
-    if (filters.from) params = params.set('from', filters.from);
-    if (filters.to) params = params.set('to', filters.to);
-    if (filters.sort) params = params.set('sort', filters.sort);
-    if (filters.page !== undefined) params = params.set('page', String(filters.page));
-    if (filters.size !== undefined) params = params.set('size', String(filters.size));
-
-    return this.http.get<PagedResponse<VehicleIncidentListItem>>(BASE, { params }).pipe(
+    return this.http.get<PagedResponse<VehicleIncidentListItem>>(BASE, { params: listParams(filters) }).pipe(
       tap((res) => {
         this._items.set(res.content ?? []);
         this._page.set(res.page ?? 0);
@@ -103,6 +107,16 @@ export class VehicleIncidentsService {
       }),
       finalize(() => this._loading.set(false)),
     );
+  }
+
+  /** Uma página que não escreve no estado da lista: os números do topo. */
+  query(filters: VehicleIncidentFilters, context?: HttpContext): Observable<PagedResponse<VehicleIncidentListItem>> {
+    return this.http.get<PagedResponse<VehicleIncidentListItem>>(BASE, { params: listParams(filters), context });
+  }
+
+  /** Os números da empresa inteira (`GET /vehicle-incidents/summary`). Sem filtro por veículo. */
+  summary(context?: HttpContext): Observable<VehicleIncidentSummary> {
+    return this.http.get<VehicleIncidentSummary>(`${BASE}/summary`, { context });
   }
 
   /**

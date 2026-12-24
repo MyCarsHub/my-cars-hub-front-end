@@ -79,6 +79,21 @@ describe('ListTotals', () => {
     late.next(9);
     expect(totals.of('a')).toBe(2);
   });
+
+  it('only what is given is asked again; the rest keeps its number or its request', () => {
+    const totals = TestBed.runInInjectionContext(() => new ListTotals<'a' | 'b'>());
+    const slow = new Subject<number>();
+    totals.load({ a: of(3), b: slow });
+    totals.load({ a: of(4) });
+    expect(totals.of('a')).toBe(4);
+    expect(totals.loading()).toBe(true);
+    slow.next(7);
+    expect(totals.of('b')).toBe(7);
+    expect(totals.loading()).toBe(false);
+    totals.clear();
+    expect(totals.of('b')).toBeNull();
+    expect(totals.loading()).toBe(true);
+  });
 });
 
 describe('tabsWithCounts', () => {
@@ -129,6 +144,15 @@ describe('toolbar with the four cards', () => {
     expect(el.querySelector('[data-kpi="b"]')!.textContent).toContain('0');
     expect(el.querySelector('[data-kpi="d"]')!.textContent).toContain('—');
     expect(el.querySelector('[data-kpi="c"]')!.textContent).toMatch(/R\$\s123,45/);
+  });
+
+  it('the day on a white card is black, and on the others white', () => {
+    TestBed.configureTestingModule({ providers: [provideUiNextOn()] });
+    const fixture = TestBed.createComponent(ListKpiCards);
+    fixture.componentRef.setInput('cards', CARDS.map((card) => ({ ...card, date: '2026-12-26' })));
+    fixture.detectChanges();
+    const days = [...fixture.nativeElement.querySelectorAll('[data-kpi-date]')] as HTMLElement[];
+    expect(days.map((d) => d.classList.contains('bg-black'))).toEqual([false, true, false, false]);
   });
 
   it('a date counts as a filter while it holds a day', () => {

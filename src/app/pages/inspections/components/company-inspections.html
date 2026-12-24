@@ -1,0 +1,54 @@
+<app-default-page-layout title="Vistorias">
+  <app-list-create pageActions label="Nova vistoria" (pressed)="starting.set(true)" />
+
+  <div class="space-y-stack max-sm:space-y-4">
+    <app-list-toolbar
+      searchLabel="Buscar por placa, modelo ou motorista"
+      searchPlaceholder="Placa ou motorista"
+      [searchDebounce]="300"
+      [query]="query()"
+      (queryChange)="onQuery($event)"
+      [statusOptions]="tabs()"
+      [status]="status()"
+      (statusChange)="onTab($event)"
+      [filtersActive]="filtered()"
+      (clearFilters)="clearFilters()"
+      [resultCount]="filtered() && !loading() && !error() ? total() : null"
+      [resultNoun]="noun"
+    >
+      <label listFilters>Tipo <select listFilterSelect (change)="kind.set($any($event.target).value); reload()">
+        <option value="" [selected]="!kind()">Todos</option>
+        @for (k of kinds; track k.value) {
+          <option [value]="k.value" [selected]="k.value === kind()">{{ k.label }}</option>
+        }
+      </select></label>
+      <label listFilters>Ordenar por <select listFilterSelect="sort" (change)="sort.set($any($event.target).value); reload()">
+        <option [value]="newest" [selected]="sort() === newest">Mais recentes</option>
+        <option [value]="oldest" [selected]="sort() === oldest">Mais antigas</option>
+      </select></label>
+      <div listSummary class="space-y-stack max-sm:space-y-4">
+        <app-list-kpis ariaLabel="Resumo das vistorias" [cards]="cards()" [loading]="totals.loading()" />
+        <app-inspection-schedules-block class="block" [vehicleOptions]="carOptions()" />
+      </div>
+    </app-list-toolbar>
+
+    <app-vehicle-filter-chip [label]="vehicleChip()" (removed)="clearVehicle()" />
+
+    <app-inspection-records
+      [rows]="rows()"
+      [loading]="loading()"
+      [error]="error()"
+      [filtered]="filtered()"
+      [page]="page()"
+      [totalPages]="totalPages()"
+      [total]="total()"
+      (pageChange)="reload($event)"
+      (retry)="retry()"
+      (clearFilters)="clearFilters()"
+    />
+  </div>
+</app-default-page-layout>
+
+@if (starting()) {
+  <app-start-inspection-sheet [cars]="cars()" (closed)="starting.set(false)" />
+}

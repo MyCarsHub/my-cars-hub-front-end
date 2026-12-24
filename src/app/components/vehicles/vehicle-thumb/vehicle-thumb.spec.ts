@@ -20,6 +20,14 @@ describe('VehicleThumb', () => {
     expect(el.querySelector('img')!.getAttribute('src')).toBe('https://x.test/1.jpg');
   });
 
+  it('in a list the photo waits to be seen; as the scene itself (eager) it comes at once', () => {
+    const { fixture, el } = render({ photoUrl: 'https://x.test/1.jpg' });
+    expect(el.querySelector('img')!.getAttribute('loading')).toBe('lazy');
+    fixture.componentRef.setInput('eager', true);
+    fixture.detectChanges();
+    expect(el.querySelector('img')!.getAttribute('loading')).toBe('eager');
+  });
+
   it('a photo that does not load becomes the drawn car, and a new address is tried again', () => {
     const { fixture, el, kind } = render({ photoUrl: 'https://x.test/old.jpg', type: 'CAR', model: 'Argo' });
     el.querySelector('img')!.dispatchEvent(new Event('error'));

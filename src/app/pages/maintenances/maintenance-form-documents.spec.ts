@@ -65,6 +65,7 @@ describe('MaintenanceForm — anexos no cadastro', () => {
     description: 'Revisão dos 10.000 km',
     serviceDate: '2026-08-10',
     status: 'SCHEDULED',
+    labourReais: '10,00',
   };
 
   function savedDoc(id: string): MaintenanceDocument {

@@ -7,6 +7,7 @@ import { of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { MaintenancesList } from './maintenances-list';
+import { DashboardService } from '../../services/dashboard.service';
 import { MaintenancesService } from '../../services/maintenances.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { NotificationService } from '../../services/notification.service';
@@ -68,6 +69,7 @@ describe('MaintenancesList — menu de ações', () => {
             getOne: vi.fn().mockReturnValue(of({ id: 'v-1', hodometer: 51000 })),
           },
         },
+        { provide: DashboardService, useValue: {} },
         { provide: NotificationService, useValue: { success: vi.fn(), error: errorSpy } },
       ],
     });
@@ -131,7 +133,7 @@ describe('MaintenancesList — menu de ações', () => {
     expect(removeSpy).not.toHaveBeenCalled();
 
     component.confirmDelete();
-    expect(removeSpy).toHaveBeenCalledWith('m-1');
+    expect(removeSpy).toHaveBeenCalledWith('m-1', expect.anything());
   });
 
   it('erro do servidor mantém a manutenção na lista e mostra a mensagem inline, sem toast', () => {
@@ -229,6 +231,7 @@ describe('MaintenancesList — concluir e cancelar', () => {
             getOne: vehicleGetOneSpy,
           },
         },
+        { provide: DashboardService, useValue: {} },
         { provide: NotificationService, useValue: { success: successSpy, error: errorSpy } },
       ],
     });
@@ -320,7 +323,7 @@ describe('MaintenancesList — concluir e cancelar', () => {
     fixture.detectChanges();
 
     expect(concludeSpy).toHaveBeenCalledTimes(1);
-    expect(concludeSpy).toHaveBeenCalledWith('m-1', { hodometerReading: 52000 });
+    expect(concludeSpy).toHaveBeenCalledWith('m-1', { hodometerReading: 52000 }, expect.anything());
     expect(successSpy).toHaveBeenCalledWith('Manutenção concluída.');
   });
 
@@ -350,7 +353,7 @@ describe('MaintenancesList — concluir e cancelar', () => {
     fixture.detectChanges();
 
     expect(cancelSpy).toHaveBeenCalledTimes(1);
-    expect(cancelSpy).toHaveBeenCalledWith('m-1');
+    expect(cancelSpy).toHaveBeenCalledWith('m-1', expect.anything());
     expect(successSpy).toHaveBeenCalledWith('Manutenção cancelada.');
   });
 

@@ -15,7 +15,7 @@
       (filtersPressed)="openFilters()"
       [filtersActive]="filtered()"
       (clearFilters)="resetFilters()"
-      [resultCount]="filtered() && !loading() ? total() : null"
+      [resultCount]="filtered() && !loading() && !error() ? total() : null"
       [resultNoun]="noun"
     >
       <select #period listPeriod aria-label="Período" (change)="period.value = onPeriod(period.value)">
@@ -37,6 +37,7 @@
       [readOnly]="isDriver"
       [vehicles]="vehiclesById()"
       [drivers]="driversById()"
+      [gone]="removal.gone()"
       [loading]="loading()"
       [error]="error()"
       [filtered]="filtered()"
@@ -301,6 +302,7 @@
 
 <app-confirm-dialog
   [open]="dialogOpen()"
+  [busy]="ui.on() && actionBusy()"
   [title]="dialogTitle()"
   [message]="dialogMessage()"
   [confirmLabel]="dialogConfirmLabel()"

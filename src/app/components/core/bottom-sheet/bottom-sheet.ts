@@ -158,6 +158,8 @@ export class BottomSheet implements OnInit, OnDestroy {
    * Cantos de 28 px, janela de 480 px a partir de 1024 px, entrada em mola (novidade v2).
    */
   readonly variant = input<'default' | 'bare'>('default');
+  /** Só `bare`, no visual novo: 756px no tablet e 940px no computador (`app-painted-sheet`). */
+  readonly bareWide = input(false, { transform: booleanAttribute });
   /** Id do título que o conteúdo desenha (só `bare`). */
   readonly labelledBy = input<string | null>(null);
   /** `alertdialog`: interrompe e espera uma resposta (o confirmar). */
@@ -171,11 +173,14 @@ export class BottomSheet implements OnInit, OnDestroy {
   readonly comesBack = input(false, { transform: booleanAttribute });
   /** O bloqueio de acesso: nada que abra depois fica por cima dele, só o aviso. Só no visual novo. */
   readonly pinned = input(false, { transform: booleanAttribute });
+  /** No celular abre onde fica, sem subir: o conteúdo tem a entrada dele. Só no visual novo. */
+  readonly inPlace = input(false, { transform: booleanAttribute });
   /** Encostada nas bordas de baixo, larga e quase da altura da tela (o Menu). Só no visual novo. */
   readonly edge = input(false, { transform: booleanAttribute });
   protected readonly bare = computed(() => this.variant() === 'bare');
   protected readonly panelClass = computed(() => {
-    const { panel, bare, framed, width } = this.look();
+    const { panel, bare, bareWide, framed, width } = this.look();
+    if (this.bareWide() && bareWide) return `${panel} ${bareWide}`;
     return this.bare() ? `${panel} ${bare}` : `${panel} ${framed} ${width[this.size()]}`;
   });
   readonly closed = output<void>();
@@ -285,6 +290,7 @@ export class BottomSheet implements OnInit, OnDestroy {
         panel: this.panel().nativeElement,
         body: this.body().nativeElement,
         alert: this.shape() === 'alert',
+        inPlace: this.inPlace(),
         pinned: this.pinned(),
         busy: () => this.busy(),
         close: (velocity) => this.close(false, velocity),

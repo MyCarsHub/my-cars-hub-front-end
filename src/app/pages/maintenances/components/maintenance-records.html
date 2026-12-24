@@ -1,0 +1,82 @@
+<app-data-list
+  [columns]="columns"
+  [rows]="rows()"
+  [rowId]="rowId"
+  [loading]="loading()"
+  [error]="error()"
+  [filtered]="filtered()"
+  noMatchText="Nenhuma manutenção encontrada com esses filtros."
+  emptyText="Nenhuma manutenção cadastrada."
+  ariaLabel="Manutenções"
+  pictureShape="wide"
+  cardsBelow="lg"
+  [fit]="true"
+  [rowTarget]="true"
+  [animateRows]="true"
+  [actionsLabel]="actionsLabel"
+  [menuHeader]="menuHeader"
+  [page]="page()"
+  [totalPages]="totalPages()"
+  [total]="total()"
+  [itemNoun]="noun"
+  (rowActivate)="open($event)"
+  (pageChange)="pageChange.emit($event)"
+  (retry)="retry.emit()"
+  (clearFilters)="clearFilters.emit()"
+>
+  <ng-template dataListLeading let-row><app-vehicle-thumb [vehicle]="picture(asRow(row))" /></ng-template>
+
+  <ng-template dataListCell="vehicle" let-row let-card="card">
+    @let r = asRow(row);
+    <a
+      data-maintenance-open
+      [routerLink]="['/manutencoes', r.item.id]"
+      [attr.aria-label]="'Manutenção ' + r.plate + ', ' + r.item.description"
+      class="block rounded-lg font-semibold text-fg whitespace-nowrap tabular-nums focus:outline-none
+             focus-visible:ring-2 focus-visible:ring-primary-400"
+      >{{ r.plate }}</a
+    >
+    <!-- No celular o modelo fica na página da manutenção: a foto já diz qual carro é. -->
+    @if (!card) {
+      <span class="block mt-1 xl:min-w-40 text-xs font-normal text-fg-subtle">{{ r.model }}</span>
+    }
+  </ng-template>
+
+  <ng-template dataListCell="next" let-row>
+    @let r = asRow(row);
+    {{ r.next }}
+    @if (r.nextHint; as hint) {
+      <span class="block mt-1 text-xs text-fg-subtle">{{ hint }}</span>
+    }
+  </ng-template>
+
+  <ng-template dataListCell="status" let-row let-card="card">
+    @let r = asRow(row);
+    <app-status-chip size="sm" [tone]="r.status.tone" data-maintenance-status>{{ r.status.label }}</app-status-chip>
+    @if (card) {
+      <span data-maintenance-note class="block mt-1 tabular-nums">{{ r.note }}</span>
+    } @else if (r.paidBy; as paidBy) {
+      <span class="block mt-1 text-xs text-fg-subtle">{{ paidBy }}</span>
+    }
+  </ng-template>
+
+  <ng-template dataListActions let-row>
+    @let r = asRow(row);
+    @if (r.canTransition) {
+      <button type="button" role="menuitem" dataListMenuItem="success" (click)="conclude.emit(r.item)">Concluir</button>
+    }
+    <a role="menuitem" dataListMenuItem [routerLink]="['/manutencoes', r.item.id, 'editar']">Editar</a>
+    @if (r.canTransition) {
+      <button type="button" role="menuitem" dataListMenuItem="danger" (click)="canceled.emit(r.item)">Cancelar manutenção</button>
+    }
+    <button type="button" role="menuitem" dataListMenuItem="danger" (click)="removed.emit(r.item)">Excluir</button>
+  </ng-template>
+
+  <a dataListEmptyAction appButton="neutral" routerLink="/manutencoes/novo">Cadastrar manutenção</a>
+</app-data-list>
+<app-list-count
+  [total]="total()"
+  [totalPages]="totalPages()"
+  [noun]="noun"
+  [quiet]="loading() || !!error() || filtered()"
+/>

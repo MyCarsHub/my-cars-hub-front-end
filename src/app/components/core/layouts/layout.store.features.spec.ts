@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Router } from '@angular/router';
+import { type Event, NavigationEnd, Router } from '@angular/router';
+import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LayoutStore } from './layout.store';
@@ -34,6 +35,7 @@ describe('LayoutStore — features acompanha a troca de empresa', () => {
 
   beforeEach(() => {
     TestBed.resetTestingModule();
+    const events = new Subject<Event>();
     sessionStorage.clear();
     sessionStorage.setItem('token', fakeJwt('co-a'));
     sessionStorage.setItem('userCompanies', JSON.stringify(companies));
@@ -45,7 +47,11 @@ describe('LayoutStore — features acompanha a troca de empresa', () => {
         provideHttpClientTesting(),
         {
           provide: Router,
-          useValue: { navigate: vi.fn(), navigateByUrl: vi.fn(() => Promise.resolve(true)) },
+          useValue: {
+            navigate: vi.fn(() => events.next(new NavigationEnd(1, '/dashboard', '/dashboard'))),
+            navigateByUrl: vi.fn(() => Promise.resolve(true)),
+            events,
+          },
         },
       ],
     });
@@ -73,11 +79,13 @@ describe('LayoutStore — features acompanha a troca de empresa', () => {
     expect(flags.companyAchievements()).toBe(false);
   });
 
-  it('e de volta para a liberada: a chave liga sem recarregar a página', () => {
+  it('e de volta para a liberada: a chave liga sem recarregar a página', async () => {
     switchTo('co-b', 'Beta');
     http.expectOne(ME).flush({ companies, features: [] });
     expect(flags.companyAchievements()).toBe(false);
 
+    // The switcher only unlocks when home of the new company opens.
+    await vi.waitFor(() => expect(layout.switchingTenantId()).toBeNull());
     switchTo('co-a', 'Alpha');
     http.expectOne(ME).flush({ companies, features: ['COMPANY_ACHIEVEMENTS', 'CHARGES_FLEX'] });
     expect(flags.companyAchievements()).toBe(true);

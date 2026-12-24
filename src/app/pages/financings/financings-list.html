@@ -1,3 +1,6 @@
+@if (newLook()) {
+<app-fleet-financings [lockedCar]="vehicleIdPrefilter() ?? ''" />
+} @else {
 <app-default-page-layout
   title="Financiamentos"
   description="Visão consolidada dos contratos de financiamento da frota."
@@ -354,19 +357,14 @@
 </app-default-page-layout>
 
 @if (pickerOpen()) {
-  <app-bottom-sheet
+  <app-pick-vehicle-sheet
     title="Adicionar financiamento"
     subtitle="Escolha um veículo sem financiamento ativo."
+    emptyText="Todos os veículos da frota já têm um financiamento ativo."
+    [filter]="pickerFilter"
+    block="financiamento"
     (closed)="pickerOpen.set(false)"
-  >
-    <div class="pb-2">
-      <app-vehicle-picker
-        [filter]="pickerFilter"
-        emptyText="Todos os veículos da frota já têm um financiamento ativo."
-        (picked)="onPicked($event)"
-      />
-    </div>
-  </app-bottom-sheet>
+  />
 }
 
 <app-confirm-dialog
@@ -379,3 +377,4 @@
   (confirmed)="confirmAction()"
   (cancelled)="cancelAction()"
 />
+}

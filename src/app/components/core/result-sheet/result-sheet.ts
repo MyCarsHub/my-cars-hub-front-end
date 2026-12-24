@@ -10,6 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 
+import type { VehicleThumbSource } from '../../vehicles/vehicle-thumb/vehicle-thumb';
 import { BottomSheet } from '../bottom-sheet/bottom-sheet';
 import { Button } from '../button/button';
 import { Icon } from '../icon/icon';
@@ -62,6 +63,9 @@ export class ResultSheet {
   readonly tone = input<ResultTone>('blue');
   readonly photo = input<string | null>(null);
   readonly photoAlt = input('');
+  /** O retrato: o carro do registro, ou as iniciais de quem é o acontecimento. */
+  readonly vehicle = input<VehicleThumbSource | null>(null);
+  readonly person = input('');
   /** O carro 3D ao lado do título, do tablet para cima: o acontecimento é de um carro. */
   readonly car = input(false, { transform: booleanAttribute });
   readonly stepsTitle = input('');
@@ -90,6 +94,12 @@ export class ResultSheet {
   /** A ação está em voo: o anel gira nela e o popup não fecha. */
   readonly busy = input(false, { transform: booleanAttribute });
 
+  /** A página da ação está abrindo: o anel gira nela, e o X e a segunda saída continuam valendo. */
+  readonly opening = input(false, { transform: booleanAttribute });
+
+  /** A ação acabou de dar certo e a folha fica: o certo se risca no botão. Quem usa volta a `false`. */
+  readonly done = input(false, { transform: booleanAttribute });
+
   readonly action = output<void>();
   readonly secondary = output<void>();
   readonly closed = output<void>();
@@ -111,6 +121,12 @@ export class ResultSheet {
     () => this.kind() === 'pix' && (this.secondsLeft() ?? 1) > 0,
   );
   private readonly pix = viewChild(PixPayment);
+  private readonly popup = viewChild.required(BottomSheet);
+
+  /** Sai com a animação de fechar; `closed` chega depois. */
+  requestClose(): void {
+    this.popup().requestClose();
+  }
 
   protected async copy(): Promise<void> {
     const code = this.pixCode();

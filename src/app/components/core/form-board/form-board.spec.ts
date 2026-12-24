@@ -53,6 +53,15 @@ describe('FormBoard', () => {
     expect(notes).toEqual(['Falta para salvar Chave Pix', 'Depois Vincule os carros.']);
   });
 
+  it('com muitos campos a barra diz o primeiro e quantos mais; o Resumo segue com todos', () => {
+    const { fixture, el, host, bar } = setup();
+    host.missing.set(['nome completo', 'telefone', 'CNH', 'endereço']);
+    fixture.detectChanges();
+    expect(bar().textContent).toContain('Faltam 4 campos');
+    expect(bar().textContent).toContain('Nome completo e mais 3');
+    expect(el.querySelector('[data-form-note]')!.textContent).toContain('Nome completo, telefone, CNH e endereço');
+  });
+
   it('a barra conta o que falta e, sem falta, diz o que a tela quer', () => {
     const { fixture, host, bar } = setup();
     expect(bar().textContent).toContain('Falta 1 campo');

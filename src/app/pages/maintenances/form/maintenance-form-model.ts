@@ -1,7 +1,7 @@
 import type { AbstractControl, FormControl, FormGroup, ValidationErrors, ValidatorFn } from '@angular/forms';
 
 import { MONEY_DECIMALS, parsePtBrMoneyCents, parsePtBrNumber } from '../../../utils/ptbr-number';
-import { QUANTITY_MAX, parseQuantityMilli } from '../maintenance-cost';
+import { type MaintenanceCostBreakdown, QUANTITY_MAX, parseQuantityMilli } from '../maintenance-cost';
 import { HODOMETER_DECIMALS } from '../maintenance-hodometer';
 
 type Messages = Readonly<Record<string, string>>;
@@ -68,6 +68,15 @@ export function quantityValidator(control: AbstractControl): ValidationErrors | 
   if (milli <= 0) return { quantityMin: true };
   if (milli > QUANTITY_MAX * 1000) return { quantityMax: { max: QUANTITY_MAX } };
   return null;
+}
+
+/** O que o servidor recusa no custo, dito antes do envio; `null` quando o custo serve. */
+export function costRefusal({ totalCents }: MaintenanceCostBreakdown, discountCents: number): string | null {
+  if (totalCents > 0) return null;
+  if (totalCents < 0) return 'O desconto não pode ser maior que peças + mão de obra + acréscimos.';
+  return discountCents > 0
+    ? 'O desconto zera o custo total da manutenção. Reduza o desconto.'
+    : 'Informe ao menos um custo: peças, mão de obra ou acréscimos.';
 }
 
 /**

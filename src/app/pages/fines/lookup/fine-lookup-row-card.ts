@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { Icon } from '../../../components/core/icon/icon';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
+import { UiNext } from '../../../services/ui-next.service';
 
 /** O visual do botão outline do cartão, sem a largura (quem usa decide como ele ocupa a linha). */
 export const LOOKUP_OUTLINE_LOOK =
@@ -49,16 +51,20 @@ export const LOOKUP_TEXT_LINK =
 @Component({
   selector: 'app-fine-lookup-row-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [StatusChip],
+  imports: [Icon, StatusChip],
   host: { class: '@container block' },
   template: `
     <section
       [attr.aria-labelledby]="headingId()"
       class="rounded-2xl bg-surface border border-edge shadow-sm px-4 sm:px-6 py-4
              flex flex-col @min-[592px]:flex-row @min-[592px]:items-center
-             @min-[592px]:justify-between gap-3"
+             @min-[592px]:justify-between gap-3 next:gap-4 next:p-4"
     >
       <div class="flex items-start gap-3 min-w-0">
+        @if (next()) {
+          <!-- Visual novo: a lupa sozinha, sem fundo; a cor de estado é só do chip. -->
+          <app-icon name="search" [size]="20" class="mt-0.5 shrink-0 text-fg-body" data-lookup-icon />
+        } @else {
         <span
           data-lookup-icon
           class="shrink-0 w-11 h-11 rounded-xl flex items-center justify-center"
@@ -67,6 +73,7 @@ export const LOOKUP_TEXT_LINK =
         >
           <ng-content select="[cardIcon]" />
         </span>
+        }
         <div class="min-w-0 flex flex-col gap-0.5">
           <div class="flex flex-wrap items-center gap-2">
             <h2 [id]="headingId()" class="text-base font-semibold text-fg">{{ title() }}</h2>
@@ -87,4 +94,6 @@ export class FineLookupRowCard {
   readonly chip = input<string | null>(null);
   /** Ícone verde só com a busca ativa e nada a bloqueando; neutro no resto (como Vistorias). */
   readonly active = input(true);
+
+  protected readonly next = inject(UiNext).on;
 }

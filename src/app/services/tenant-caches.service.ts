@@ -40,7 +40,7 @@ import { TenantResetRegistry } from './tenant-reset.registry';
  *   do cache com a selecionada e se descartam; `RentalDraftService` sufixa a
  *   chave de armazenamento com usuário + empresa.
  * - **Fora do escopo por não serem do tenant** — `FipeService` (catálogo
- *   nacional), `TourService` e `NotificationService` (por usuário/efêmeros),
+ *   nacional), `TourService` (por usuário),
  *   `DashboardService` e `CompanyContactService` (sem estado), e os
  *   `admin-*.service` (contexto do administrador da plataforma).
  * - **Registrados depois** — `RentalService` e os dois
@@ -68,6 +68,11 @@ export class TenantCachesService {
    */
   resetAll(): void {
     this.tenantReset.run();
+  }
+
+  /** O que espera para ser enviado não vai mais. Chame ANTES de sair das telas da sessão que acaba. */
+  dropUnsent(): void {
+    this.tenantReset.dropUnsent();
   }
 
   /** Reconcilia o sino com a empresa/usuário correntes. Chame DEPOIS da troca de chaves. */

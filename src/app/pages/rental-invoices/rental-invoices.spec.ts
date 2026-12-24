@@ -275,6 +275,15 @@ describe('Notas do aluguel', () => {
       expect(text()).not.toContain('111.111.111-11');
     });
 
+    it('motorista que não é um id não vai para a API nem volta para o endereço', () => {
+      const id = '22222222-3333-4444-8555-666666666666';
+      for (const [typed, kept] of [['abc', null], [id, id]] as const) {
+        TestBed.resetTestingModule();
+        setup({ motorista: typed });
+        expect(list().request.params.get('driverId')).toBe(kept);
+      }
+    });
+
     it('um CPF digitado na busca não entra no endereço', () => {
       setup();
       answer(month());

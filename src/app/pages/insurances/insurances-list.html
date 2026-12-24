@@ -1,3 +1,7 @@
+@if (newLook()) {
+<!-- O carro da página muda sem ela ser refeita: a lista é outra a cada carro. -->
+@for (car of [vehicleIdPrefilter() ?? '']; track car) { <app-fleet-insurances [lockedCar]="car" /> }
+} @else {
 <app-default-page-layout
   title="Seguros"
   description="Apólices de seguro da frota, com alerta de vencimento próximo."
@@ -414,19 +418,14 @@
 </app-default-page-layout>
 
 @if (pickerOpen()) {
-  <app-bottom-sheet
+  <app-pick-vehicle-sheet
     title="Adicionar seguro"
     subtitle="Escolha um veículo sem apólice ativa."
+    emptyText="Todos os veículos da frota já têm uma apólice ativa."
+    [filter]="pickerFilter"
+    block="seguro"
     (closed)="pickerOpen.set(false)"
-  >
-    <div class="pb-2">
-      <app-vehicle-picker
-        [filter]="pickerFilter"
-        emptyText="Todos os veículos da frota já têm uma apólice ativa."
-        (picked)="onPicked($event)"
-      />
-    </div>
-  </app-bottom-sheet>
+  />
 }
 
 <app-confirm-dialog
@@ -439,3 +438,4 @@
   (confirmed)="confirmAction()"
   (cancelled)="cancelAction()"
 />
+}

@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import { SummaryGrid } from '../../core/summary-grid/summary-grid';
 import type { IconName } from '../../core/icon/icon-set';
-import { KpiCard, type KpiCardTone, type KpiParts } from '../../kpi-card/kpi-card';
+import { KpiCard, type KpiCardTone, type KpiParts, formatKpiNumber } from '../../kpi-card/kpi-card';
 
 export interface ListKpi {
   readonly key: string;
@@ -12,6 +12,8 @@ export interface ListKpi {
   readonly date?: string | null;
   /** From an API answer, never computed here. `null` = the source failed: a dash. */
   readonly value: number | null;
+  /** Words in the place of the number, for a card whose fact is a day ("19/02"). */
+  readonly text?: string | null;
   /** `integer` by default. */
   readonly format?: 'integer' | 'brl-cents';
   readonly detail?: string | null;
@@ -19,7 +21,16 @@ export interface ListKpi {
   readonly parts?: KpiParts | null;
   /** Colour of the drawing on the last (dark) card; the number stays in the ink of the card. */
   readonly tone?: KpiCardTone;
+  /**
+   * The card is also a filter of the list: it can be pressed (`pressed`), and `true` says "Filtrando"
+   * on it. Omitted = a card that only informs.
+   */
+  readonly selected?: boolean;
+  /** Only where the approved drawing gives this card another colour than the one of its place. */
+  readonly paint?: ListKpiPaint;
 }
+
+export type ListKpiPaint = (typeof PAINT)[number];
 
 export type ListKpis = readonly [ListKpi, ListKpi, ListKpi, ListKpi];
 
@@ -58,11 +69,11 @@ const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', '
         <div
           app-kpi-card
           [attr.data-kpi]="card.key"
-          [variant]="paint[i]"
+          [variant]="card.paint ?? paint[i]"
           [label]="card.label"
           [icon]="card.date ? null : card.icon"
-          [value]="card.value"
-          [numberFormat]="card.format ?? 'integer'"
+          [value]="card.text ?? card.value"
+          [numberFormat]="card.text ? null : (card.format ?? 'integer')"
           [detail]="card.detail ?? null"
           [parts]="card.parts ?? null"
           [tone]="card.tone ?? 'default'"
@@ -70,13 +81,18 @@ const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', '
           [anchored]="true"
           [valueTop]="true"
           [stagger]="i"
+          [pressable]="card.selected !== undefined"
+          [selected]="card.selected ?? null"
+          [ariaLabel]="card.selected === undefined ? null : spoken(card)"
+          (pressed)="pressed.emit(card.key)"
           placeholder="dash"
         >
           @if (card.date; as date) {
             <!-- The day is also said in the detail of the card. -->
             <span
               kpiIcon
-              class="grid size-full content-center justify-items-center rounded-xl bg-white leading-none text-black not-italic"
+              class="grid size-full content-center justify-items-center rounded-xl leading-none not-italic"
+              [class]="(card.paint ?? paint[i]) === 'light' ? 'bg-black text-white' : 'bg-white text-black'"
               aria-hidden="true"
               data-kpi-date
             >
@@ -93,7 +109,17 @@ export class ListKpiCards {
   readonly cards = input.required<ListKpis>();
   readonly ariaLabel = input('Resumo');
   readonly loading = input(false);
+  /** The `key` of a card with `selected`. */
+  readonly pressed = output<string>();
 
   protected readonly paint = PAINT;
   protected readonly months = MONTHS;
+
+  /** The name of a button hides what is inside it: the number and the detail go in the name. */
+  protected spoken(card: ListKpi): string {
+    const value =
+      card.text ??
+      (card.value === null ? null : formatKpiNumber(card.format ?? 'integer', card.value));
+    return `Filtrar a lista: ${[card.label, value, card.detail].filter(Boolean).join(', ')}`;
+  }
 }

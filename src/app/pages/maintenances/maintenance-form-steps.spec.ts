@@ -191,6 +191,7 @@ describe.each(LOOKS)('MaintenanceForm — datas ($look)', ({ next }) => {
     typeInto(fixture, control(host, 'serviceDate'), '2026-08-10');
     typeInto(fixture, control(host, 'nextServiceDate'), '2027-02-10');
     typeInto(fixture, control(host, 'description'), 'Troca de óleo');
+    typeInto(fixture, control(host, 'labourReais'), '80,00');
     host.querySelector('form')!.dispatchEvent(new Event('submit'));
     expect(TestBed.inject(MaintenancesService).create).toHaveBeenCalledWith(
       expect.objectContaining({ serviceDate: '2026-08-10', nextServiceDate: '2027-02-10' }),
@@ -213,7 +214,7 @@ describe('MaintenanceForm — barra de etapas', () => {
     expect(b.querySelectorAll('.rc-evb i').length).toBe(3);
   });
 
-  it('advances card by card; Valores (already 0,00) counts only once the cards above are ready', () => {
+  it('advances card by card; Valores counts only once there is a cost', () => {
     const { fixture, host } = setup();
 
     pickVehicle(fixture, host, 'veh-1');
@@ -223,6 +224,8 @@ describe('MaintenanceForm — barra de etapas', () => {
     expect(bar(host)!.textContent).toContain('33% concluído');
 
     typeInto(fixture, control(host, 'description'), 'Troca de óleo');
+    expect(bar(host)!.getAttribute('aria-valuenow')).toBe('2');
+    typeInto(fixture, control(host, 'labourReais'), '80,00');
     expect(bar(host)!.getAttribute('aria-valuenow')).toBe('3');
     expect(bar(host)!.textContent).toContain('100% concluído');
   });
@@ -232,10 +235,12 @@ describe('MaintenanceForm — barra de etapas', () => {
     pickVehicle(fixture, host, 'veh-1');
     typeInto(fixture, control(host, 'serviceDate'), '2026-08-10');
     typeInto(fixture, control(host, 'description'), 'Troca de óleo');
+    expect(bar(host)!.getAttribute('aria-valuenow')).toBe('2');
+    typeInto(fixture, control(host, 'labourReais'), '80,00');
     expect(bar(host)!.getAttribute('aria-valuenow')).toBe('3');
 
     typeInto(fixture, control(host, 'status'), 'DONE');
-    expect(bar(host)!.getAttribute('aria-valuenow')).toBe('1');
+    expect(bar(host)!.getAttribute('aria-valuenow')).toBe('2');
     expect(bar(host)!.textContent).toContain('Etapa 1 de 3');
   });
 
@@ -369,6 +374,7 @@ describe('MaintenanceForm — Veículo com a lista do Novo aluguel', () => {
     pickVehicle(fixture, host, 'veh-1');
     typeInto(fixture, control(host, 'serviceDate'), '2026-08-10');
     typeInto(fixture, control(host, 'description'), 'Troca de óleo');
+    typeInto(fixture, control(host, 'labourReais'), '10,00');
 
     host.querySelector('form')!.dispatchEvent(new Event('submit'));
     fixture.detectChanges();

@@ -16,6 +16,7 @@ import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { SegmentedToggle } from '../../components/segmented-toggle/segmented-toggle';
+import { injectSavedMoment } from '../../components/core/result-sheet/saved-moment';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { DockStore } from '../../components/core/dock/dock.store';
 import { LayoutStore } from '../../components/core/layouts/layout.store';
@@ -49,6 +50,7 @@ import { formatPtBrMoney } from '../../utils/ptbr-number';
 import { isValidCnpj } from '../../utils/validators/cnpj.validator';
 import { isValidCpf } from '../../utils/validators/cpf.validator';
 import { ptBrMoneyCents } from '../../utils/validators/ptbr-money.validator';
+import { ownerSaved } from './owner-moment';
 
 export const OWNER_CONSENT_TEXT =
   'Você declara ter autorização do proprietário para cadastrar estes dados.';
@@ -91,6 +93,7 @@ export class OwnerForm implements OnInit {
   private readonly router = inject(Router);
 
   private readonly stillHere = injectStillHere();
+  private readonly celebrate = injectSavedMoment();
 
   protected readonly next = inject(UiNext).on;
   /** A locadora aberta: é o nome que sai no relatório quando a Administradora fica em branco. */
@@ -336,6 +339,13 @@ export class OwnerForm implements OnInit {
       next: (o) => {
         // Saiu antes da resposta: sem aviso, e não é puxado de volta.
         if (!here()) return;
+        const stayed = () => {
+          // Ele existe: salvar de novo atualiza ele, nunca cadastra outro.
+          this.editingId.set(o.id);
+          this.stored.set(o);
+          this.saving.set(false);
+        };
+        if (!id && this.celebrate(() => ownerSaved(o), { page: ['/proprietarios', o.id], list: ['/proprietarios'], stayed })) return;
         this.saving.set(false);
         this.notifications.success(id ? 'Proprietário atualizado.' : 'Proprietário cadastrado.');
         void this.router.navigate(['/proprietarios', o.id]);

@@ -50,6 +50,8 @@ import { InvitesService } from '../../services/invites.service';
 import { ownedErrors } from '../../services/http-errors.context';
 import { SessionService } from '../../services/session.service';
 import { injectStillHere } from '../../services/still-here';
+import { injectSavedMoment } from '../../components/core/result-sheet/saved-moment';
+import { driverSaved, driverWays } from './driver-form/driver-moment';
 import { driverInviteOutcome } from '../../services/driver-invite-outcome';
 import { UiNext } from '../../services/ui-next.service';
 import { CepService } from '../../services/cep.service';
@@ -169,6 +171,7 @@ export class DriverForm implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly stillHere = injectStillHere();
+  private readonly celebrate = injectSavedMoment();
 
   protected readonly categories = CATEGORIES;
   protected readonly ufs = UFS;
@@ -780,17 +783,12 @@ export class DriverForm implements OnInit {
   }
 
   /**
-   * Encadeia os anexos escolhidos no cadastro depois do save do motorista,
-   * espelhando `vehicle-form.saveChildren()`. Uma falha de anexo trata o
-   * próprio erro inline e completa com `EMPTY` — não navega nem dispara o
-   * handler do motorista, porque o POST/PUT do motorista JÁ passou e o
-   * usuário precisa saber disso.
+   * Encadeia os anexos escolhidos no cadastro depois do save do motorista, como
+   * `vehicle-form.saveChildren()`. Uma falha de anexo trata o próprio erro inline e completa com
+   * `EMPTY`: não navega nem dispara o handler do motorista, porque o POST/PUT dele JÁ passou.
    *
-   * `editingId` é promovido assim que o motorista é salvo: na CRIAÇÃO, se um
-   * anexo falhar o form continua montado, e sem isso o próximo submit
-   * dispararia outro POST /drivers, cadastrando o motorista DUPLICADO. Com o
-   * id setado o reenvio vira PUT do mesmo motorista + retry só dos anexos que
-   * faltaram (`sent: false`).
+   * `editingId` é promovido assim que o motorista é salvo: se um anexo falhar, o reenvio vira PUT
+   * do mesmo motorista + os anexos que faltaram (`sent: false`), nunca outro POST DUPLICADO.
    */
   private saveChildren(save$: Observable<DriverResponse>): void {
     const hadPendingUploads = this.pendingFiles().some((f) => !f.sent);
@@ -801,15 +799,10 @@ export class DriverForm implements OnInit {
           // Only the POST carries the invite part; the retry's PUT does not, so keep the first.
           if (driver.invite) this.savedInvite = driver.invite;
           this.editingId.set(driver.id);
-          // A promoção também trava o CPF/CNPJ, como na rota de edição: o
-          // retry faz PUT, e `UpdateDriverRequest` NÃO carrega `document` —
-          // deixar o campo editável descartaria a alteração em silêncio.
+          // Trava também o CPF/CNPJ: o retry faz PUT, e `UpdateDriverRequest` NÃO carrega `document`.
           //
-          // `emitEvent: false` é obrigatório: o `disable()` do grupo marca o
-          // status DISABLED e SÓ DEPOIS desabilita os filhos; o valueChanges
-          // do `type` aciona o revalidador do CPF (ngOnInit), cujo
-          // `updateValueAndValidity()` sobe ao grupo enquanto `value` ainda
-          // está habilitado — e reescreve o status do grupo para VALID.
+          // `emitEvent: false` é obrigatório: o valueChanges do `type` aciona o revalidador do CPF
+          // (ngOnInit) antes de `value` ser desabilitado, e o grupo voltaria a VALID.
           this.form.controls.document.disable({ emitEvent: false });
           this.documentFixable.set(false);
           // Contatos de terceiros ficam editáveis: o que foi salvo vira a base, e o
@@ -833,6 +826,14 @@ export class DriverForm implements OnInit {
     const outcome = this.creating ? driverInviteOutcome(this.savedInvite, email) : null;
     const docs = hadPendingUploads ? ' Documentos enviados.' : '';
 
+    const link = outcome?.kind === 'sent' ? (this.savedInvite?.acceptUrl?.trim() ?? '') : '';
+    if (outcome && outcome.kind !== 'refused') {
+      const facts = { invite: outcome.kind, email, sentDocuments: hadPendingUploads, hasLink: link !== '' };
+      const ways = driverWays(this.router, driver.id, facts.hasLink, () => this.saving.set(false));
+      this.saving.set(this.celebrate(() => driverSaved(driver, facts), ways) && !link);
+      if (this.saving()) return;
+    }
+
     if (!outcome || outcome.kind === 'none') {
       this.notifications.success(
         hadPendingUploads ? 'Motorista salvo e documentos enviados.' : 'Motorista salvo.',
@@ -841,7 +842,6 @@ export class DriverForm implements OnInit {
       return;
     }
     if (outcome.kind === 'sent') {
-      const link = this.savedInvite?.acceptUrl?.trim();
       if (!link || !this.next()) this.notifications.success(outcome.message + docs);
       if (link) {
         // Keep the link out of the field that outlives this call: only the panel holds it.

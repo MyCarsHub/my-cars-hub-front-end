@@ -10,13 +10,15 @@ import { ImpersonationService } from '../../../services/impersonation.service';
 import { NotificationService } from '../../../services/notification.service';
 import { NotificationFeedService } from '../../../services/notification-feed.service';
 import { SessionService } from '../../../services/session.service';
+import { UiNext } from '../../../services/ui-next.service';
 import { FineLookupSettings } from '../../../types/fine-lookup-settings.types';
 import { FineLookupUsage } from '../../../types/fine-lookup.types';
 import { missingRenavam } from '../../../types/fine-lookup-pending-fields';
 import { carsLabel, foundText } from './fine-lookup-batch-plan';
 import { LookupNowClosed, LookupNowStep } from './fine-lookup-now-modal';
 
-export type FineLookupSheetKind = 'frequency' | 'usage' | 'renavam' | 'now';
+/** `turn-on` quem desenha é o bloco da página Multas (`FineLookupBlock`), não `app-fine-lookup-sheets`. */
+export type FineLookupSheetKind = 'frequency' | 'usage' | 'renavam' | 'now' | 'turn-on';
 
 /**
  * A busca de multas da empresa e as folhas dela (configurar, uso do mês, "Buscar agora" e
@@ -54,8 +56,14 @@ export class FineLookupSheetsController {
   /** "Ver como" do admin: a busca é paga pela plataforma e não usa o limite da locadora. */
   readonly platformPaid = inject(ImpersonationService).active;
 
-  /** Só o dono grava (o backend devolve 403 aos outros); o gerente lê. */
-  readonly canEdit = signal(inject(SessionService).getCompanyRoleFromToken() === 'OWNER');
+  private readonly owner = inject(SessionService).getCompanyRoleFromToken() === 'OWNER';
+  private readonly newLook = inject(UiNext).on;
+
+  /**
+   * Só o dono grava (o backend devolve 403 aos outros); o gerente lê. A sessão de suporte se
+   * apresenta como dona, mas não é ela quem assume uma cobrança: no visual novo, só lê.
+   */
+  readonly canEdit = computed(() => this.owner && !(this.newLook() && this.platformPaid()));
 
   /** "Buscar agora": a mesma regra do botão do carro, com o extra disponível no billing. */
   readonly canLookupNow = computed(() => {
@@ -124,6 +132,11 @@ export class FineLookupSheetsController {
     this.sheet.set('frequency');
   }
 
+  /** Escolher e confirmar antes de ligar: nada é pedido ao servidor ao abrir. */
+  openTurnOn(): void {
+    this.sheet.set('turn-on');
+  }
+
   openUsage(): void {
     this.sheet.set('usage');
   }
@@ -183,6 +196,12 @@ export class FineLookupSheetsController {
   onSaved(next: FineLookupSettings): void {
     this.settings.set(next);
     this.toasts.success(this.savedToast);
+    this.loadUsage();
+  }
+
+  /** Ligou pela folha de ligar, que tem a própria cena de sucesso: sem toast. */
+  onTurnedOn(next: FineLookupSettings): void {
+    this.settings.set(next);
     this.loadUsage();
   }
 

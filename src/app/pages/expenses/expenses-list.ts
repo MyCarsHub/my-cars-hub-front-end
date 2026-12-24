@@ -7,8 +7,10 @@ import {
   signal,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { filter, takeUntil } from 'rxjs';
 
 import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
@@ -41,6 +43,7 @@ import {
   shiftMonth,
   summarize,
 } from '../../utils/expenses-view';
+import { MonthExpenses } from './components/month-expenses';
 
 const PAGE_SIZE = 20;
 
@@ -64,6 +67,7 @@ const PAGE_SIZE = 20;
     AlertBanner,
     VehicleFilterChip,
     DockCreate,
+    MonthExpenses,
   ],
   providers: [VehicleQueryFilter],
   templateUrl: './expenses-list.html',
@@ -74,7 +78,9 @@ export class ExpensesList implements OnInit {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   protected readonly vehicleQuery = inject(VehicleQueryFilter);
-  private readonly uiNext = inject(UiNext);
+  /** The whole page is `app-month-expenses` then; a request of today still on its way is dropped. */
+  protected readonly newLook = inject(UiNext).on;
+  private readonly handedOver = toObservable(this.newLook).pipe(filter(Boolean));
 
   private readonly currentMonth = todayInBusinessTz().slice(0, 7);
   /** Future gastos (a scheduled IPVA) live in their own month: "next" goes up to the form's last month. */
@@ -102,11 +108,6 @@ export class ExpensesList implements OnInit {
   protected readonly canGoNext = computed(() => this.month() < this.lastMonth);
 
   protected readonly summary = computed(() => summarize(this.items()));
-  /** New look: the name may break after a "/" ("Contador/administrativo"), not inside a word. */
-  protected readonly biggestPieces = computed(() => {
-    const label = this.summary().biggest?.label ?? '';
-    return this.uiNext.on() ? label.split(/(?<=\/)/) : [label];
-  });
   /** Two KPI columns on desktop while a vehicle is filtered ("Só da locadora" is hidden). */
   protected readonly kpiGridClass = computed(() =>
     this.vehicleId()
@@ -141,6 +142,7 @@ export class ExpensesList implements OnInit {
   );
 
   ngOnInit(): void {
+    if (this.newLook()) return;
     this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).subscribe({
       next: (res) => this.vehicles.set(res.content ?? []),
       error: () => this.vehicles.set([]),
@@ -165,7 +167,7 @@ export class ExpensesList implements OnInit {
     const request = vehicle
       ? this.expensesService.listMonth(asked, vehicle)
       : this.expensesService.listMonth(asked);
-    request.subscribe({
+    request.pipe(takeUntil(this.handedOver)).subscribe({
       next: (list) => {
         // resposta de um mês (ou veículo) que já saiu da tela
         if (asked !== this.month() || vehicle !== this.vehicleId()) return;

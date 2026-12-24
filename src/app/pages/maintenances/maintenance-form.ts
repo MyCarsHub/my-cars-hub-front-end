@@ -19,12 +19,13 @@ import { BackLink } from '../../components/core/back-link/back-link';
 import { FormLoading } from '../../components/core/form-board/form-loading';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { StepProgress } from '../../components/core/step-progress/step-progress';
-import { createProgress, progressDone } from '../../components/core/step-progress/progress';
+import { createProgress } from '../../components/core/step-progress/progress';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { BannerInView } from '../../components/alert-banner/banner-in-view';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { FieldBox } from '../../components/form-field/field-box';
+import { ZeroClears } from '../../components/form-field/zero-clears';
 import { FormDate } from '../../components/form-field/form-date';
 import { FilterChipGroup } from '../../components/filter-chip-group/filter-chip-group';
 import { LockedVehicle } from '../../components/vehicles/locked-vehicle/locked-vehicle';
@@ -74,6 +75,7 @@ import {
   STATUS_MESSAGES,
   TYPE_MESSAGES,
   VEHICLE_MESSAGES,
+  costRefusal,
   hodometerValidator,
   moneyValidator,
   quantityValidator,
@@ -94,13 +96,8 @@ import { PlatePipe } from '../../pipes/plate.pipe';
 import { SearchSelect, SearchSelectOption } from '../../components/search-select/search-select';
 import { formatPlate, formatVehicleLabel } from '../../utils/display-format';
 import { resolveValidationMessage } from '../../services/validation-messages';
-
-/**
- * Índices dos cards da barra de etapas (Veículo e data, O que foi feito, Valores) que já abrem
- * prontos: Valores abre com 0,00 nos três campos, então só conta quando os de cima estão prontos
- * e a tela abre em 0%, como no canvas.
- */
-const PROGRESS_PREFILLED: ReadonlySet<number> = new Set([2]);
+import { injectSavedMoment } from '../../components/core/result-sheet/saved-moment';
+import { maintenanceSaved } from './maintenance-moment';
 
 @Component({
   selector: 'app-maintenance-form',
@@ -117,7 +114,7 @@ const PROGRESS_PREFILLED: ReadonlySet<number> = new Set([2]);
     PendingDocumentsBlock,
     PaidByField,
     SearchSelect, RouterLink,
-    BackLink, FieldBox, FilterChipGroup, FormLoading, MaintenanceFormBoard, LockedVehicle, MaintenanceItemsField, NgTemplateOutlet,
+    BackLink, FieldBox, ZeroClears, FilterChipGroup, FormLoading, MaintenanceFormBoard, LockedVehicle, MaintenanceItemsField, NgTemplateOutlet,
   ],
   templateUrl: './maintenance-form.html',
   // Cartões das telas de criação (`rc-page`, `rc-card`, `rc-ch`, `rc-cb`), como no Novo motorista.
@@ -134,6 +131,7 @@ export class MaintenanceForm implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly visit = new RentalVisit();
   private readonly writes = new RecordWrites(this.visit);
+  private readonly celebrate = injectSavedMoment();
   private readonly sameSession = injectSameSession();
   private readonly sendInTurn = injectSendInTurn();
   protected readonly next = inject(UiNext).on;
@@ -155,10 +153,8 @@ export class MaintenanceForm implements OnInit {
    * A tela foi ABERTA como edição (a rota trouxe id), diferente de `isEdit()`,
    * que passa a ser verdadeiro assim que a manutenção é criada.
    *
-   * A distinção não é estilística e é o que faz o reenvio funcionar: depois de
-   * um cadastro cujo anexo falhou, `editingId` já está preenchido; se o bloco de
-   * documentos fosse escondido por `isEdit()`, ele sumiria da tela exatamente no
-   * momento em que o usuário precisa dele para reenviar o que faltou.
+   * Depois de um cadastro cujo anexo falhou, `editingId` já está preenchido: escondido por
+   * `isEdit()`, o bloco de documentos sumiria justo na hora de reenviar o que faltou.
    */
   private readonly startedAsEdit = signal(false);
 
@@ -287,7 +283,7 @@ export class MaintenanceForm implements OnInit {
   /**
    * "Etapa X de 3": conta só os cards com campo obrigatório. Pronto = nenhum campo do card
    * inválido; o veículo desabilitado na edição não conta como pendente. Valores também exige
-   * o desconto dentro do total, a mesma trava do envio.
+   * um custo, a mesma trava do envio.
    */
   protected readonly cardsDone = computed(() => {
     this.formEvents();
@@ -299,8 +295,8 @@ export class MaintenanceForm implements OnInit {
     const values =
       [c.labourReais, c.discountReais, c.surchargeReais, c.surchargeNote].every(
         (ctrl) => !ctrl.invalid,
-      ) && this.readBreakdown().totalCents >= 0;
-    return progressDone([vehicleAndDate, work, values], PROGRESS_PREFILLED);
+      ) && this.readBreakdown().totalCents > 0;
+    return [vehicleAndDate, work, values];
   });
   protected readonly progress = computed(() => createProgress(this.cardsDone()));
 
@@ -546,9 +542,10 @@ export class MaintenanceForm implements OnInit {
       this.error.set('Verifique os campos destacados e tente novamente.');
       return;
     }
-    if (this.discountExceedsBase()) {
+    const refused = costRefusal(this.readBreakdown(), this.centsOf(this.form.controls.discountReais.value));
+    if (refused) {
       this.form.controls.discountReais.markAsTouched();
-      this.error.set('O desconto não pode ser maior que peças + mão de obra + acréscimos.');
+      this.error.set(refused);
       return;
     }
     this.saving.set(true);
@@ -647,9 +644,7 @@ export class MaintenanceForm implements OnInit {
    * a manutenção DUPLICADA; com o id setado o reenvio vira PUT da mesma
    * manutenção + retry só dos arquivos que faltaram.
    *
-   * O filho trata o próprio erro e completa com `EMPTY`: uma falha de anexo NÃO
-   * navega e NÃO cai no handler da manutenção, porque o POST/PUT já passou e o
-   * usuário precisa saber que a manutenção existe.
+   * O filho trata o próprio erro e completa com `EMPTY`: uma falha de anexo NÃO navega.
    */
   private saveChildren(save$: Observable<Maintenance>, description: string): void {
     const name = maintenanceName(description);
@@ -672,7 +667,7 @@ export class MaintenanceForm implements OnInit {
       )
       .subscribe({
         // `saving` fica: até o detalhe abrir, outro toque mandaria tudo de novo.
-        next: (m) => this.onSaved(m.id),
+        next: (m) => this.onSaved(m),
         error: (err: HttpErrorResponse) => this.handleError(err),
       });
   }
@@ -713,9 +708,8 @@ export class MaintenanceForm implements OnInit {
   }
 
   /**
-   * A manutenção FOI criada e o anexo não. A mensagem diz as duas coisas, nesta
-   * ordem, porque o usuário que só lê "falhou" acha que perdeu o cadastro
-   * inteiro e cadastra de novo.
+   * A manutenção FOI criada e o anexo não. A mensagem diz as duas coisas, nesta ordem: quem só lê
+   * "falhou" acha que perdeu o cadastro inteiro e cadastra de novo.
    */
   private handleDocumentsError(err: HttpErrorResponse): void {
     this.saving.set(false);
@@ -761,9 +755,11 @@ export class MaintenanceForm implements OnInit {
     this.pendingDocs.update((list) => list.filter((d) => d.uid !== uid));
   }
 
-  private onSaved(id: string): void {
+  private onSaved(m: Maintenance): void {
+    const ways = { page: ['/manutencoes', m.id], list: ['/manutencoes'], stayed: () => this.saving.set(false) };
+    if (!this.startedAsEdit() && this.celebrate(() => maintenanceSaved(m, this.car()), ways)) return;
     this.notifications.success('Manutenção salva.');
-    this.writes.open(['/manutencoes', id], () => this.saving.set(false));
+    this.writes.open(ways.page, ways.stayed);
   }
 
   /**

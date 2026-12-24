@@ -21,6 +21,7 @@ import type {
   UpdateDriverRequest,
 } from '../../types/driver.types';
 import { PHONES, acceptsPaste } from '../../utils/phone-cases.testing';
+import { openSaved, savedMoment } from '../../components/core/result-sheet/saved-moment.testing';
 
 /**
  * Covers the RG mask behavior:
@@ -269,9 +270,10 @@ describe.each(LOOKS)('DriverForm — anexos no cadastro (FEAT-0054) ($look)', ({
     expect(uploadDocument).toHaveBeenCalledTimes(2);
     expect(uploadDocument).toHaveBeenNthCalledWith(1, 'drv-9', 'CNH', cnh);
     expect(uploadDocument).toHaveBeenNthCalledWith(2, 'drv-9', 'ADDRESS_PROOF', proof);
-    // Um único toast cobrindo motorista + anexos — nunca dois seguidos.
-    expect(success).toHaveBeenCalledTimes(1);
-    expect(success).toHaveBeenCalledWith('Motorista salvo e documentos enviados.');
+    // Um único toast cobrindo motorista + anexos, nunca dois seguidos. No visual novo quem diz é a cena.
+    expect(success.mock.calls).toEqual(next ? [] : [['Motorista salvo e documentos enviados.']]);
+    if (next) expect(savedMoment()!.textContent).toContain('Documentos enviados');
+    openSaved(next);
     expect(navigate).toHaveBeenCalledWith(['/motoristas', 'drv-9'], { state: { onboardingNextStep: true } });
   });
 
@@ -281,6 +283,7 @@ describe.each(LOOKS)('DriverForm — anexos no cadastro (FEAT-0054) ($look)', ({
 
     expect(create).toHaveBeenCalledTimes(1);
     expect(uploadDocument).not.toHaveBeenCalled();
+    openSaved(next);
     expect(navigate).toHaveBeenCalledWith(['/motoristas', 'drv-9'], { state: { onboardingNextStep: true } });
   });
 
@@ -324,6 +327,7 @@ describe.each(LOOKS)('DriverForm — anexos no cadastro (FEAT-0054) ($look)', ({
     // …e o reenvio sobe APENAS o anexo que tinha faltado.
     expect(uploadDocument).toHaveBeenCalledTimes(1);
     expect(uploadDocument).toHaveBeenCalledWith('drv-9', 'ADDRESS_PROOF', proof);
+    openSaved(next);
     expect(navigate).toHaveBeenCalledWith(['/motoristas', 'drv-9'], { state: { onboardingNextStep: true } });
   });
 
@@ -692,6 +696,7 @@ describe.each(LOOKS)('DriverForm — contatos de terceiros (FEAT-0067) ($look)',
       { fullName: 'Maria da Silva', phone: '11987654321', relationship: 'MOTHER' },
       { fullName: 'José Souza', phone: '1132654321', relationship: 'MALE_FRIEND' },
     ]);
+    openSaved(next);
     expect(navigate).toHaveBeenCalledWith(['/motoristas', 'drv-9'], { state: { onboardingNextStep: true } });
   });
 

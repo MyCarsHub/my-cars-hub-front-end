@@ -1,6 +1,7 @@
 import { SIDEBAR_WIDTH_COLLAPSED, SIDEBAR_WIDTH_EXPANDED } from '../../sidebar/sidebar-width';
-import { computed, Injectable, signal, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { DOCUMENT, computed, Injectable, signal, inject } from '@angular/core';
+import { type Event, NavigationEnd, NavigationSkipped, Router } from '@angular/router';
+import { filter, take } from 'rxjs';
 import { SessionService } from '../../../services/session.service';
 import { SessionResetRegistry } from '../../../services/session-reset.registry';
 import { TenantCachesService } from '../../../services/tenant-caches.service';
@@ -13,6 +14,9 @@ import { sortByRolePriority } from '../../../services/company-role-priority';
 import { homeRouteForRole } from '../../../utils/home-route';
 import { IMPERSONATION_STATE_KEY } from '../../../services/impersonation.context';
 import { featuresKeptOnCompanySwitch, markFeaturesChanged } from '../../../services/features-session';
+
+/** How long a company switch may leave the screen empty before the app loads again. */
+const SWITCH_LIMIT_MS = 15_000;
 
 export interface Tenant {
   id: string;
@@ -68,6 +72,17 @@ export class LayoutStore {
 
   /** Currently selected tenant */
   readonly selectedTenant = signal<Tenant>(this.loadSelectedTenantFromStorage(this.tenants()));
+
+  private readonly document = inject(DOCUMENT);
+  /** The trip of a company switch, from the commit until home opened. One object per trip. */
+  private readonly trip = signal<object | null>(null);
+  private readonly pageKey = signal(0);
+  /**
+   * Key of the shell's page: none while the company changes, a new one after. The page of the
+   * previous company is destroyed at once (its cards hold their own numbers) and can never come
+   * back, whatever happens to the navigation.
+   */
+  readonly pageKeys = computed<readonly number[]>(() => (this.trip() ? [] : [this.pageKey()]));
 
   /** Id da empresa cuja troca está em voo, ou `null` quando nada está pendente. */
   private readonly _switchingTenantId = signal<string | null>(null);
@@ -216,7 +231,10 @@ export class LayoutStore {
   constructor() {
     // Quem sai e entra de novo no meio de uma troca: a resposta dela não chega mais aqui, e sem isto
     // o seletor ficaria travado na sessão nova.
-    inject(SessionResetRegistry).register(() => this._switchingTenantId.set(null));
+    inject(SessionResetRegistry).register(() => {
+      this._switchingTenantId.set(null);
+      this.trip.set(null);
+    });
   }
 
   /** Lists the memberships once per session; the shell calls this on start. */
@@ -255,7 +273,6 @@ export class LayoutStore {
     // estado local só muda DEPOIS do token — e, se o servidor recusar, nada muda.
     this.companySelection.select(tenant.id).subscribe({
       next: () => {
-        this._switchingTenantId.set(null);
         this.commitTenant(tenant);
         // FIX-0363 — a troca é o momento em que a lista pode ter mudado (um
         // convite aceito desde o login). Best-effort de propósito: a troca JÁ
@@ -345,13 +362,55 @@ export class LayoutStore {
      * sem efeito pretendido passaria a ter o custo de um recarregamento.
      */
     if (companyChanged) {
-      this.router
-        .navigateByUrl('/trocando-empresa', { skipLocationChange: true })
-        .then(() => this.router.navigate([homeRouteFor(tenant.role)]));
+      this.leaveForHome(tenant);
       return;
     }
 
+    this._switchingTenantId.set(null);
     this.router.navigate([homeRouteFor(tenant.role)]);
+  }
+
+  /**
+   * Pivot, then home. A cancelled or failed pivot still goes home, and the switcher stays locked
+   * until the end. Signing out (or a newer trip) in the middle ends this one without navigating.
+   */
+  private leaveForHome(tenant: Tenant): void {
+    const trip = {};
+    const home = homeRouteFor(tenant.role);
+    const mine = () => this.trip() === trip;
+    this.trip.set(trip);
+    this._switchingTenantId.set(tenant.id);
+    // A guard or a page file that never answers, or a home that fails: load the app again there,
+    // already in the new company. The empty screen has nothing else to offer.
+    const giveUp = () => {
+      clearTimeout(limit);
+      if (mine()) this.loadAgain(home);
+    };
+    const limit = setTimeout(giveUp, SWITCH_LIMIT_MS);
+    // Only a page that opened (home, or one tapped meanwhile) ends the trip, or a target that is
+    // already the current address. `navigate` answers false for that, for a cancel and for a refusal.
+    const settled = (event: Event) =>
+      event instanceof NavigationEnd || event instanceof NavigationSkipped;
+    const arrive = () => {
+      clearTimeout(limit);
+      if (!mine()) return;
+      this.pageKey.update((key) => key + 1);
+      this.trip.set(null);
+      this._switchingTenantId.set(null);
+    };
+    this.router
+      .navigateByUrl('/trocando-empresa', { skipLocationChange: true })
+      .catch(() => false)
+      .then(() => {
+        if (!mine()) return false;
+        this.router.events.pipe(filter(settled), take(1)).subscribe(arrive);
+        return this.router.navigate([home]);
+      })
+      .catch(giveUp);
+  }
+
+  private loadAgain(path: string): void {
+    this.document.defaultView?.location.assign(path);
   }
 
   /**

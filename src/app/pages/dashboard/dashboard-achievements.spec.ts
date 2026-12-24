@@ -14,6 +14,7 @@ import { BillingAccessService } from '../../services/billing-access.service';
 import { DashboardService } from '../../services/dashboard.service';
 import { FleetActivationService } from '../../services/fleet-activation.service';
 import { FeatureFlagsService } from '../../services/feature-flags.service';
+import { ImpersonationService } from '../../services/impersonation.service';
 import { SessionService } from '../../services/session.service';
 import type { DashboardSummaryDto } from '../../types/dashboard.types';
 import type { CompanyAchievements } from '../../types/achievements.types';
@@ -139,6 +140,7 @@ describe('DashboardHome — selos e "Próximo passo" (canvas de 07/12; opção A
           provide: VEHICLE_LOOKUPS,
           useValue: { fipeCatalog: false, plateLookup: opts.plateLookup ?? false },
         },
+        { provide: ImpersonationService, useValue: { active: signal(false) } },
         {
           provide: SessionService,
           useValue: {
@@ -423,6 +425,9 @@ describe('DashboardHome — selos e "Próximo passo" (canvas de 07/12; opção A
     const { fixture, host, http } = render({ flag: true, next });
     const held = () => host.querySelector('[data-achievements-pending]') !== null;
     expect(held()).toBe(next);
+    // O aviso "Busca de multas desligada" lê a situação dela, só no visual novo.
+    const lookup = http.match((r) => r.url.endsWith('/companies/current/fine-lookup-settings'));
+    expect(lookup).toHaveLength(next ? 1 : 0);
     http.expectOne(URL).flush(null, { status: 500, statusText: 'erro' });
     fixture.detectChanges();
     expect(held()).toBe(false);

@@ -129,6 +129,9 @@ import { FieldBox } from '../../components/form-field/field-box';
 import { FormDate } from '../../components/form-field/form-date';
 import { PlatePipe } from '../../pipes/plate.pipe';
 import { UiNext } from '../../services/ui-next.service';
+import { injectSameSession, injectStillHere } from '../../services/still-here';
+import { injectSavedMoment } from '../../components/core/result-sheet/saved-moment';
+import { extraNotices, savedAway, vehicleSaved } from './vehicle-moment';
 import { vehicleLine } from '../../utils/display-format';
 import {
   DocumentOwnerChoice,
@@ -334,6 +337,9 @@ export class VehicleForm implements OnInit {
   protected readonly pathProgress = createProgress([true, false, false, false]);
   /** O POST deste formulário passou: o detalhe abre com o cartão de próximo passo. */
   private createdHere = false;
+  private readonly celebrate = injectSavedMoment();
+  private readonly stillHere = injectStillHere();
+  private readonly sameSession = injectSameSession();
 
   // ---- trava no aluguel (08/12): the rental's "Completar" opens here and comes back
   /** The rental to go back to after saving: editing only, and only `/alugueis/novo…` (`safeReturnUrl`). */
@@ -1559,6 +1565,7 @@ export class VehicleForm implements OnInit {
   }
 
   private saveChildren(save$: Observable<Vehicle>): void {
+    const [here, same] = [this.stillHere(), this.sameSession()];
     save$
       .pipe(
         tap((v) => {
@@ -1578,31 +1585,24 @@ export class VehicleForm implements OnInit {
       )
       .subscribe({
         next: (v) => {
+          // `willSubmitDocuments()` não serve aqui: os arquivos já estão `uploaded`.
+          const extras = {
+            financing: this.willSubmitFinancing(),
+            insurance: this.willSubmitInsurance(),
+            documents: this.documentsEnabled() ? this.pendingDocuments().length : 0,
+            photo: this.photoSaved,
+          };
+          // Visual novo: quem já saiu da tela não é puxado de volta, mas fica sabendo.
+          if (this.next() && !here()) return same() ? this.notifications.success(savedAway(v, this.createdHere)) : undefined;
+          // Cadastro (inclusive o retry): o detalhe abre com o cartão "Próximo passo".
+          const page = ['/veiculos', v.id];
+          const state = { state: onboardingNextState() };
+          const ways = { page, list: ['/veiculos'], extras: state, stayed: () => this.saving.set(false) };
+          if (this.createdHere && this.celebrate(() => vehicleSaved(v, extras), ways)) return;
           this.saving.set(false);
-          if (this.willSubmitFinancing()) {
-            this.notifications.success('Financiamento adicionado ao veículo.');
-          }
-          if (this.willSubmitInsurance()) {
-            this.notifications.success('Seguro adicionado ao veículo.');
-          }
-          // `willSubmitDocuments()` não serve aqui: chegando neste ponto todos
-          // os arquivos já estão `uploaded` e ela responde false.
-          const sent = this.pendingDocuments().length;
-          if (this.documentsEnabled() && sent > 0) {
-            this.notifications.success(
-              sent === 1 ? 'Documento anexado ao veículo.' : `${sent} documentos anexados ao veículo.`,
-            );
-          }
-          if (this.photoSaved) {
-            this.notifications.success('Foto do veículo salva.');
-          }
-          // Cadastro (inclusive o retry depois de um filho que falhou): o detalhe abre com o
-          // cartão "Próximo passo", que só aparece enquanto o caminho de 4 passos não terminou.
-          if (this.createdHere) {
-            this.router.navigate(['/veiculos', v.id], { state: onboardingNextState() });
-          } else {
-            this.openVehicle(v.id);
-          }
+          for (const notice of extraNotices(extras)) this.notifications.success(notice);
+          if (this.createdHere) this.router.navigate(page, state);
+          else this.openVehicle(v.id);
         },
         error: (err: HttpErrorResponse) => this.handleError(err),
       });
