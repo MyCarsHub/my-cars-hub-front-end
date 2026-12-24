@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, booleanAttribute, computed, inject, input } from '@angular/core';
 import { UiNext } from '../../../services/ui-next.service';
 import { PageCard } from '../../core/page-card/page-card';
 import { formatKpiNumber, type KpiNumberFormat } from '../../kpi-card/kpi-card';
@@ -70,7 +70,7 @@ export function ringGradient(slices: readonly RingSlice[], gap: string): string 
         @if (layout() === 'ring') {
           <app-slice-ring class="px-card pb-5 sm:px-6" [rows]="rows()" [total]="totalText()" [totalLabel]="totalLabel()" [emptyText]="emptyText()" [summary]="title() + ': ' + summary()" />
         } @else {
-          <app-slice-bar class="px-card pb-5 sm:px-6" [rows]="rows()" [emptyText]="emptyText()" [summary]="title() + ': ' + summary()" />
+          <app-slice-bar class="px-card pb-5 sm:px-6" [plain]="plain()" [rows]="rows()" [emptyText]="emptyText()" [summary]="title() + ': ' + summary()" />
         }
       } @else {
       <!-- @container: the card decides by its OWN content width, never the viewport (three of
@@ -143,6 +143,8 @@ export class RingLegendCard {
   readonly valueFormat = input<KpiNumberFormat>('integer');
   /** `ring`: donut + list (statuses). `bar`: one stacked bar + list (where the money goes). */
   readonly layout = input<'ring' | 'bar'>('ring');
+  /** New look, `bar`: square marks and no percent, for a list where only the amounts matter. */
+  readonly plain = input(false, { transform: booleanAttribute });
   /** One line under the title (e.g. the plan capacity). */
   readonly subtitle = input<string | null>(null);
   /** Wrap the title on up to two lines and reserve both (cards side by side stay aligned). */

@@ -1,3 +1,4 @@
+import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
 import { renderNext } from '../../../services/ui-next.testing';
@@ -40,5 +41,17 @@ describe('RingLegendCard no visual novo', () => {
       .nativeElement as HTMLElement;
     expect(el.querySelectorAll('[data-split-bar] > i')).toHaveLength(2);
     expect(el.querySelector('[data-legend-row]')!.textContent).toContain('75%');
+  });
+
+  it('barra simples: marcas quadradas e sem porcentagem; as outras barras não mudam', () => {
+    const make = (plain: boolean) =>
+      renderNext(RingLegendCard, { title: 'Custos', layout: 'bar', plain, slices }).nativeElement as HTMLElement;
+    const row = make(true).querySelector('[data-legend-row]')!;
+    expect(row.textContent).not.toContain('%');
+    expect(row.querySelector('i')!.className).not.toContain('rounded-full');
+    TestBed.resetTestingModule();
+    const usual = make(false).querySelector('[data-legend-row]')!;
+    expect(usual.textContent).toContain('75%');
+    expect(usual.querySelector('i')!.className).toContain('rounded-full');
   });
 });
