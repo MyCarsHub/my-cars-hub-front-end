@@ -11,7 +11,7 @@
       role="status"
       [attr.aria-live]="ariaLive(toast.kind)"
       class="pointer-events-auto flex items-start gap-3 rounded-xl border p-3 shadow-lg backdrop-blur-sm sm:p-4 next:min-h-15 next:items-center next:rounded-[1.875rem] next:border-0 next:bg-black next:py-1.5 next:pr-1.5 next:pl-4.5 next:text-white next:shadow-[0_14px_50px_rgb(0_0_0/0.6)] next:backdrop-blur-none next:dark:bg-white next:dark:text-black"
-      [class]="toast.styles.container"
+      [class]="toast.styles.container + (toast.stacked ? ' next:flex-wrap' : '')"
     >
       <span
         class="mt-0.5 flex h-6 w-6 flex-none items-center justify-center next:mt-0"
@@ -38,6 +38,7 @@
         <button
           type="button"
           data-toast-action
+          [class]="toast.stacked ? 'next:order-1 next:mb-1 next:w-[calc(100%-0.8125rem)]' : ''"
           (click)="dismiss(toast.id); action.run()"
           class="flex-none min-h-11 px-2 -my-2 rounded-md text-sm font-semibold underline next:my-0 next:min-h-12 next:rounded-3xl next:bg-white next:px-5 next:text-base next:font-medium next:text-black next:no-underline next:dark:bg-black next:dark:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-current/40"
         >

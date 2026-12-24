@@ -1,4 +1,6 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
+
+import { TenantResetRegistry } from './tenant-reset.registry';
 
 export type NotificationKind = 'info' | 'success' | 'warning' | 'error';
 
@@ -31,6 +33,12 @@ export class NotificationService {
   private readonly _notifications = signal<Notification[]>([]);
 
   readonly notifications = this._notifications.asReadonly();
+
+  constructor() {
+    // Sair da conta ou trocar de empresa: o que está na tela pode citar motorista, placa ou valor da
+    // anterior. O aviso DA saída ou da troca é mandado depois da limpeza, então fica.
+    inject(TenantResetRegistry).register(() => this._notifications.set([]));
+  }
 
   push(
     kind: NotificationKind,

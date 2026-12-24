@@ -40,7 +40,7 @@ import { TenantResetRegistry } from './tenant-reset.registry';
  *   do cache com a selecionada e se descartam; `RentalDraftService` sufixa a
  *   chave de armazenamento com usuário + empresa.
  * - **Fora do escopo por não serem do tenant** — `FipeService` (catálogo
- *   nacional), `TourService` e `NotificationService` (por usuário/efêmeros),
+ *   nacional), `TourService` (por usuário),
  *   `DashboardService` e `CompanyContactService` (sem estado), e os
  *   `admin-*.service` (contexto do administrador da plataforma).
  * - **Registrados depois** — `RentalService` e os dois
