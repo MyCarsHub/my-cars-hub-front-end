@@ -86,6 +86,9 @@ export class ResultSheet {
   /** A ação está em voo: o anel gira nela e o popup não fecha. */
   readonly busy = input(false, { transform: booleanAttribute });
 
+  /** A página da ação está abrindo: o anel gira nela, e o X e a segunda saída continuam valendo. */
+  readonly opening = input(false, { transform: booleanAttribute });
+
   /** A ação acabou de dar certo e a folha fica: o certo se risca no botão. Quem usa volta a `false`. */
   readonly done = input(false, { transform: booleanAttribute });
 

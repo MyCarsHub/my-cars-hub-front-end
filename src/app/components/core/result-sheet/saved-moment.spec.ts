@@ -58,12 +58,41 @@ describe('injectSavedMoment', () => {
     expect(sheet()!.textContent).toContain('O que ficou salvo');
     button('Ver a multa').click();
     TestBed.tick();
-    // Enquanto a página abre, nenhum outro toque navega e a folha continua cobrindo o formulário.
-    button('Voltar para Multas').click();
+    // Enquanto a página abre, o mesmo toque não navega outra vez e a folha continua cobrindo o formulário.
+    button('Ver a multa').click();
     await settle();
     expect(go).toHaveBeenCalledTimes(1);
     expect(go).toHaveBeenCalledWith(['/multas', 'f1'], undefined);
     expect(sheet()).not.toBeNull();
+  });
+
+  it('página lenta: a outra saída vale, e a primeira, cancelada, não derruba a folha', async () => {
+    const { celebrate, router } = mount();
+    let cancel!: (opened: boolean) => void;
+    const go = vi.spyOn(router, 'navigate')
+      .mockReturnValueOnce(new Promise((done) => (cancel = done)))
+      .mockReturnValue(new Promise(() => undefined));
+    const stayed = vi.fn();
+    celebrate({ ...RECORD, stayed });
+    button('Ver a multa').click();
+    TestBed.tick();
+    button('Voltar para Multas').click();
+    expect(go).toHaveBeenLastCalledWith(['/multas']);
+    cancel(false);
+    await settle();
+    expect(sheet()).not.toBeNull();
+    expect(stayed).not.toHaveBeenCalled();
+  });
+
+  it('página lenta: o X fecha a folha, sem abrir a página outra vez', async () => {
+    const { celebrate, router } = mount();
+    const go = vi.spyOn(router, 'navigate').mockReturnValue(new Promise(() => undefined));
+    celebrate(RECORD);
+    button('Ver a multa').click();
+    TestBed.tick();
+    sheet()!.querySelector<HTMLButtonElement>('[data-testid="bottom-sheet-close"]')!.click();
+    await vi.waitFor(() => expect(sheet()).toBeNull());
+    expect(go).toHaveBeenCalledTimes(1);
   });
 
   it('a segunda saída vai para a lista', () => {

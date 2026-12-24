@@ -42,8 +42,9 @@ export interface SavedMoment {
 
 /**
  * Uma saída da folha. `go` navega: a folha fica até a outra página abrir, então o formulário não
- * volta a receber toque. `then` só fecha a folha, e roda depois que ela saiu. `stay` roda no próprio
- * toque (abrir o WhatsApp) e a folha continua.
+ * volta a receber toque; enquanto ela abre, dá para escolher a outra saída ou fechar. `then` só fecha
+ * a folha, e roda depois que ela saiu. `stay` roda no próprio toque (abrir o WhatsApp) e a folha
+ * continua.
  */
 export type MomentWay =
   | { readonly go: () => Promise<boolean> }
@@ -88,7 +89,7 @@ type Exit = 'action' | 'secondary' | 'closed';
       [steps]="moment().steps"
       [actionLabel]="moment().actionLabel"
       [secondaryLabel]="moment().secondaryLabel"
-      [busy]="busy()"
+      [opening]="opening()"
       (action)="chosen.emit('action')"
       (secondary)="chosen.emit('secondary')"
       (closed)="chosen.emit('closed')"
@@ -98,7 +99,7 @@ type Exit = 'action' | 'secondary' | 'closed';
 export class SavedMomentSheet {
   readonly moment = input.required<SavedMoment>();
   readonly chosen = output<Exit>();
-  readonly busy = signal(false);
+  readonly opening = signal(false);
   private readonly sheet = viewChild.required(ResultSheet);
 
   leave(): void {
@@ -159,14 +160,17 @@ export function injectSavedMoment(): (content: () => SavedMoment, to: MomentWays
     app.attachView(sheet.hostView);
 
     let left = false;
+    /** A saída cuja página está abrindo. */
+    let going: MomentWay | null = null;
     let after: (() => void) | null = null;
     const exit = (way: MomentWay, gone: boolean) => {
       if ('stay' in way) {
         way.stay();
         return;
       }
-      left = true;
       if ('then' in way) {
+        left = true;
+        going = null;
         if (gone) {
           drop();
           way.then();
@@ -176,10 +180,11 @@ export function injectSavedMoment(): (content: () => SavedMoment, to: MomentWays
         sheet.instance.leave();
         return;
       }
-      sheet.instance.busy.set(!gone);
+      going = way;
+      sheet.instance.opening.set(way === ways.action && !gone);
       const stay = () => {
-        // Outra folha já pode estar no lugar desta.
-        if (open?.sheet !== sheet) return;
+        // Outra folha já pode estar no lugar desta, ou outra saída ter cancelado esta.
+        if ((open && open.sheet !== sheet) || going !== way) return;
         drop();
         ways.stayed?.();
       };
@@ -202,9 +207,15 @@ export function injectSavedMoment(): (content: () => SavedMoment, to: MomentWays
         run();
         return;
       }
-      // Um toque só: o segundo abriria outra página por cima da primeira.
       if (left) return;
-      exit(chosen === 'closed' ? (ways.closed ?? ways.action) : ways[chosen], chosen === 'closed');
+      const closed = chosen === 'closed';
+      const way = closed ? (ways.closed ?? ways.action) : ways[chosen];
+      // Já está abrindo: o mesmo toque não abre outra vez. Fechar tira a folha e a página chega depois.
+      if (going && (closed ? !ways.closed : way === going)) {
+        if (closed) drop();
+        return;
+      }
+      exit(way, closed);
     });
     const moves = router.events.pipe(filter((event) => event instanceof NavigationEnd)).subscribe(drop);
     open = { sheet, moves };

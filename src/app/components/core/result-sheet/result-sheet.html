@@ -65,7 +65,7 @@
         </button>
       } @else if (actionLabel()) {
         <button appButton type="button" full [class]="succeeded() ? 'md:w-auto md:min-w-55' : ''"
-          [phase]="busy() ? 'busy' : done() ? 'done' : 'idle'" (click)="action.emit()">{{ actionLabel() }}</button>
+          [phase]="busy() || opening() ? 'busy' : done() ? 'done' : 'idle'" (click)="action.emit()">{{ actionLabel() }}</button>
       }
       @if (secondaryLabel()) {
         <button type="button" [disabled]="busy()" (click)="secondary.emit()" [class.md:w-auto]="succeeded()"
