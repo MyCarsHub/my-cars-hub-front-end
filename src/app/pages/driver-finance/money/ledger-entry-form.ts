@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { BannerInView } from '../../../components/alert-banner/banner-in-view';
 import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
 import { Button } from '../../../components/core/button/button';
@@ -37,6 +38,7 @@ import { type DetailField, LedgerEntryState, odometerHint } from '../ledger-entr
     ActionsMenu,
     AlertBanner,
     AmountBox,
+    BannerInView,
     BottomSheet,
     Button,
     DataListMenuItem,
@@ -86,7 +88,18 @@ import { type DetailField, LedgerEntryState, odometerHint } from '../ledger-entr
             />
           }
           @if (entry.serverError(); as message) {
-            <app-alert-banner variant="error" [message]="message" />
+            <app-alert-banner [appInView]="entry.lost()" variant="error" [message]="message">
+              @if (entry.lost()) {
+                <button
+                  type="button"
+                  data-action="check"
+                  class="mt-1 flex min-h-11 w-fit cursor-pointer items-center rounded font-semibold underline underline-offset-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-current"
+                  (click)="entry.check()"
+                >
+                  Conferir os lançamentos
+                </button>
+              }
+            </app-alert-banner>
           }
 
           <section class="grid gap-5">

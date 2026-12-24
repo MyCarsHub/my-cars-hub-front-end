@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { BannerInView } from '../../components/alert-banner/banner-in-view';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { UiNext } from '../../services/ui-next.service';
 import { applyPtBrMoneyMask } from '../../utils/ptbr-money-mask';
@@ -32,7 +33,7 @@ const CHIP_OFF = `${CHIP} bg-surface border-edge text-fg-soft hover:bg-surface-m
 @Component({
   selector: 'app-ledger-entry-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MembersSheet, AlertBanner, ArrowSelect, ConfirmDialog, LedgerEntryForm],
+  imports: [MembersSheet, AlertBanner, BannerInView, ArrowSelect, ConfirmDialog, LedgerEntryForm],
   providers: [LedgerEntryState],
   template: `
     @if (next()) {
@@ -67,7 +68,15 @@ const CHIP_OFF = `${CHIP} bg-surface border-edge text-fg-soft hover:bg-surface-m
         class="px-4 sm:px-6 pt-1 pb-4 flex flex-col gap-5"
       >
         @if (entry.serverError(); as message) {
-          <app-alert-banner variant="error" [message]="message" />
+          <app-alert-banner [appInView]="entry.lost()" variant="error" [message]="message">
+            @if (entry.lost()) {
+              <button type="button" data-action="check" (click)="entry.check()"
+                class="mt-1 flex min-h-11 w-fit items-center font-semibold underline underline-offset-4 rounded
+                       cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-current">
+                Conferir os lançamentos
+              </button>
+            }
+          </app-alert-banner>
         }
 
         <div class="flex flex-col gap-2">
@@ -189,7 +198,7 @@ const CHIP_OFF = `${CHIP} bg-surface border-edge text-fg-soft hover:bg-surface-m
       [title]="removeTitle()"
       [message]="removeText()"
       [confirmLabel]="entry.busy() ? 'Excluindo…' : 'Excluir'"
-      cancelLabel="Voltar"
+      [cancelLabel]="entry.lost() ? 'Conferir' : 'Voltar'"
       variant="danger"
       [busy]="entry.busy()"
       (confirmed)="entry.remove()"
@@ -206,6 +215,8 @@ export class LedgerEntrySheet {
 
   readonly saved = output<{ item: LedgerItem; created: boolean }>();
   readonly removed = output<string>();
+  /** A write whose answer got lost: the page reads its entries again. */
+  readonly check = output<void>();
 
   protected readonly apps = RIDE_APPS;
   protected readonly appLabels = RIDE_APP_LABEL;
@@ -229,7 +240,8 @@ export class LedgerEntrySheet {
 
   constructor() {
     this.entry.done.pipe(takeUntilDestroyed()).subscribe((done) => {
-      if (done.kind === 'removed') this.removed.emit(done.id);
+      if (done.kind === 'check') this.check.emit();
+      else if (done.kind === 'removed') this.removed.emit(done.id);
       else this.saved.emit({ item: done.item, created: done.created });
     });
   }
