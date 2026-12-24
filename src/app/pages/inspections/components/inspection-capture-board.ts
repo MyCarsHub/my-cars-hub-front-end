@@ -143,6 +143,9 @@ const OUTSIDE = new Set([
         @if (canCapture()) {
           <app-page-card title="Finalizar a vistoria">
             <div class="space-y-3 px-4 pb-4 sm:px-6 sm:pb-6">
+              @if (total() === 0) {
+                <p class="text-sm text-fg-muted">Esta vistoria não tem ângulos no roteiro, então não há o que fotografar.</p>
+              } @else {
               @if (locationNote()) {
                 <p data-location-note class="text-sm text-fg-muted">Cada foto guarda a hora e o local em que foi tirada, com o endereço aproximado.</p>
               }
@@ -155,10 +158,16 @@ const OUTSIDE = new Set([
                 <p data-missing-summary class="text-sm text-fg-muted">Faltam {{ missing().length }} fotos para finalizar.</p>
               }
               @if (submitError(); as message) { <app-alert-banner variant="error" [message]="message" /> }
+              @if (complete()) {
+                <p class="text-sm text-fg-muted">
+                  Ao enviar, esta vistoria vai para aprovação do dono e você não poderá trocar as fotos — a menos que ela seja recusada.
+                </p>
+              }
               <button appButton type="button" full data-submit-inspection class="inline-flex min-h-12" [phase]="submitting() ? 'busy' : 'idle'"
                 [disabled]="submitting() || !complete()" (click)="submitted.emit()">
                 Finalizar e enviar
               </button>
+              }
             </div>
           </app-page-card>
         }
@@ -173,7 +182,7 @@ const OUTSIDE = new Set([
       </div>
     </div>
 
-    @if (canCapture()) {
+    @if (canCapture() && total() > 0) {
       <app-sticky-action-bar ariaLabel="Fotografar a vistoria" [noWayBack]="true"
         [actionLabel]="nextAngle() ? 'Fotografar' : 'Finalizar'" [actionDisabled]="uploading() || submitting()" (actionClick)="bar()">
         <span class="truncate text-base tabular-nums text-fg">{{ missing().length ? 'Faltam ' + missing().length + ' fotos' : 'Fotos completas' }}</span>

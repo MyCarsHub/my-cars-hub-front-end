@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, input } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
@@ -8,6 +8,7 @@ import { StepProgress } from '../../components/core/step-progress/step-progress'
 import { TrackStep } from '../../components/core/track-step/track-step';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { Icon } from '../../components/core/icon/icon';
+import { formatBrl } from '../../utils/add-company-copy';
 import type { AddCompany } from './add-company';
 
 const CHOICES = [
@@ -67,6 +68,9 @@ const OPTION =
           <li appTrackStep state="todo" [number]="3"><b class="font-medium">Paga o 1º mês</b><span class="block text-sm text-fg-muted">{{ v.monthly() || 'Com cartão' }}</span></li>
           <li appTrackStep state="todo" [number]="4" last><b class="font-medium">Locadora aberta</b><span class="block text-sm text-fg-muted">Você fica como Gerenciador</span></li>
         </ol>
+        @if (v.error(); as message) {
+          <app-alert-banner variant="error" [message]="message" />
+        }
         <button appButton type="button" full data-testid="ac-go-created" [disabled]="v.busy()" (click)="v.goToCreated()">
           Ir para a {{ v.invite().companyName }}
         </button>
@@ -83,10 +87,6 @@ const OPTION =
           </p>
         </header>
         <app-step-progress label="Progresso da nova locadora" [progress]="progress()" />
-
-        @if (v.error(); as message) {
-          <app-alert-banner class="mt-4 block" variant="error" [message]="message" />
-        }
 
         <div class="mt-7 grid gap-9 lg:mt-12 lg:gap-14">
           <section>
@@ -113,7 +113,7 @@ const OPTION =
             </div>
           </section>
 
-          <form [formGroup]="v.form" (ngSubmit)="v.submitAll()" novalidate class="contents">
+          <form [formGroup]="v.form" (ngSubmit)="submit()" novalidate class="contents">
             @if (v.thirdParty()) {
               <section>
                 <h2 class="text-xl font-medium">Quem é o dono?</h2>
@@ -227,7 +227,7 @@ const OPTION =
                 <section class="theme-paper rounded-card bg-surface p-6 text-fg" data-testid="ac-summary">
                   <p class="text-sm text-fg-muted">Hoje</p>
                   <p class="text-figure font-medium tabular-nums">{{ today() }}</p>
-                  @if (v.summary(); as s) {
+                  @if (receipt(); as s) {
                     <p class="text-sm text-fg-muted">{{ s.later }}</p>
                     <dl class="mt-4 space-y-3 text-sm">
                       <div class="flex justify-between gap-4"><dt class="text-fg-muted">Locadora</dt><dd class="min-w-0 text-right wrap-break-word">{{ s.company || 'Sem nome ainda' }}</dd></div>
@@ -238,8 +238,11 @@ const OPTION =
                   @if (v.choiceError()) {
                     <p role="alert" class="mt-3 text-sm text-rose-700">Falta escolher uma opção acima.</p>
                   }
+                  @if (v.error(); as message) {
+                    <app-alert-banner class="mt-4 hidden lg:block" variant="error" [message]="message" />
+                  }
                   <button appButton type="submit" full class="mt-6 hidden! lg:inline-flex!" [disabled]="v.busy()">{{ action() }}</button>
-                  <p class="mt-4 text-sm text-fg-muted">O cartão é informado na página segura da Stripe.</p>
+                  <p class="mt-4 text-sm text-fg-muted">{{ ownerPays() ? 'O dono informa o cartão' : 'O cartão é informado' }} na página segura da Stripe.</p>
                 </section>
               </div>
             </div>
@@ -247,6 +250,9 @@ const OPTION =
             <div class="sticky bottom-0 z-20 -mx-4 bg-canvas px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:-mx-8 md:px-8 lg:hidden">
               @if (v.choiceError()) {
                 <p role="alert" class="mb-2 text-sm text-rose-700 dark:text-rose-300">Falta escolher uma opção.</p>
+              }
+              @if (v.error(); as message) {
+                <app-alert-banner class="mb-2 block" variant="error" [message]="message" />
               }
               <button appButton type="submit" full data-testid="ac-next" [disabled]="v.busy()">{{ action() }}</button>
             </div>
@@ -271,7 +277,27 @@ export class AddCompanyBoard {
     return createProgress([chosen, v.planCode() !== null, data]);
   });
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  private readonly injector = inject(Injector);
+
+  protected readonly ownerPays = computed(() => this.vm().thirdParty() && this.vm().payer() === 'OWNER');
+
+  /** O resumo da página, ajustado quando quem paga é o dono: você não é cobrado nem leva a nota. */
+  protected readonly receipt = computed(() => {
+    const v = this.vm();
+    const summary = v.summary();
+    if (!summary || !this.ownerPays()) return summary;
+    return {
+      ...summary,
+      // "Depois, R$ x/mês (N% de desconto…)" sem o "Depois": o valor e o desconto são os da página.
+      later: `O dono paga ${summary.later.replace('Depois, ', '')}`,
+      invoice: 'No nome da locadora.',
+    };
+  });
+
   protected readonly today = computed(() => {
+    if (this.ownerPays() && this.vm().planCode()) return formatBrl(0);
     const code = this.vm().planCode();
     return this.vm().planCards().find((p) => p.code === code)?.price ?? 'Escolha o plano';
   });
@@ -281,6 +307,20 @@ export class AddCompanyBoard {
     if (v.busy()) return 'Aguarde…';
     return v.thirdParty() && v.payer() === 'OWNER' ? 'Enviar convite' : 'Pagar com cartão';
   });
+
+  /** Envia pela página e leva o primeiro campo recusado para o meio da tela, acima da barra. */
+  protected submit(): void {
+    this.vm().submitAll();
+    // As classes de recusado só chegam ao DOM no próximo desenho.
+    afterNextRender(
+      () => {
+        const invalid = this.host.nativeElement.querySelector<HTMLElement>('input.ng-invalid.ng-touched[id]');
+        invalid?.focus();
+        invalid?.scrollIntoView?.({ block: 'center' });
+      },
+      { injector: this.injector },
+    );
+  }
 
   protected option(on: boolean): string {
     return OPTION + (on ? 'bg-white text-black dark:bg-white dark:text-black' : 'bg-surface text-fg');
