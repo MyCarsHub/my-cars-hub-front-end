@@ -1,3 +1,63 @@
+@if (ui.on()) {
+<app-default-page-layout title="Manutenções" [description]="carLine()">
+  <app-list-create pageActions link="/manutencoes/novo" label="Nova manutenção" />
+
+  <div class="space-y-stack max-sm:space-y-4">
+    <!-- Sem busca: o servidor ainda não procura manutenção por placa ou serviço. -->
+    <app-list-toolbar
+      [search]="false"
+      [statusOptions]="tabs()"
+      [status]="statusFilter()"
+      (statusChange)="onTab($event)"
+      [filtersActive]="filtered()"
+      (clearFilters)="clearFilters()"
+      [resultCount]="filtered() && !loading() ? total() : null"
+      [resultNoun]="noun"
+    >
+      @if (!vehicleIdPrefilter()) {
+        <label listFilters>Veículo <select listFilterSelect (change)="vehicleFilter.set($any($event.target).value); onFilterChange()">
+          <option value="" [selected]="!vehicleFilter()">Todos</option>
+          @for (v of vehicles(); track v.id) {
+            <option [value]="v.id" [selected]="v.id === vehicleFilter()">{{ formatPlate(v.plate) }}, {{ v.brand | vehicleLabel: v.model }}</option>
+          }
+        </select></label>
+      }
+      <label listFilters>Tipo <select listFilterSelect (change)="typeFilter.set($any($event.target).value); onFilterChange()">
+        @for (opt of typeOptions; track opt.value) {
+          <option [value]="opt.value" [selected]="opt.value === typeFilter()">{{ opt.label }}</option>
+        }
+      </select></label>
+      <label listFilters>Ordenar por <select listFilterSelect="sort" (change)="sort.set($any($event.target).value); onFilterChange()">
+        @for (opt of sortOptions; track opt.value) {
+          <option [value]="opt.value" [selected]="opt.value === sort()">{{ opt.label }}</option>
+        }
+      </select></label>
+      <app-list-kpis listSummary ariaLabel="Resumo das manutenções" [cards]="cards()" [loading]="totals.loading()" />
+    </app-list-toolbar>
+
+    @if (actionError(); as actionMessage) {
+      <app-alert-banner variant="error" [message]="actionMessage" />
+    }
+
+    <app-maintenance-records
+      [rows]="rows()"
+      [vehicles]="vehiclesById()"
+      [loading]="loading()"
+      [error]="error()"
+      [filtered]="filtered()"
+      [page]="page()"
+      [totalPages]="totalPages()"
+      [total]="total()"
+      (conclude)="askConclude($event)"
+      (canceled)="askCancel($event)"
+      (removed)="askDelete($event)"
+      (pageChange)="reload($event)"
+      (retry)="retry()"
+      (clearFilters)="clearFilters()"
+    />
+  </div>
+</app-default-page-layout>
+} @else {
 <app-default-page-layout
   title="Manutenções"
   description="Serviços realizados, agendados e próximos vencimentos da frota."
@@ -129,195 +189,14 @@
       }
 
       @if (items().length > 0) {
-        <div class="space-y-3 lg:hidden">
-          @for (m of items(); track m.id) {
-            <article
-              class="rounded-xl border border-edge bg-surface p-4 space-y-3 cursor-pointer
-                     hover:border-primary-300 dark:hover:border-primary-500/40 transition-colors"
-              (click)="openDetail(m)"
-              (keydown.enter)="openDetail(m)"
-              tabindex="0"
-            >
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0 flex-1">
-                  <p class="text-sm font-semibold text-fg tabular-nums tracking-wider">
-                    {{ vehiclePlate(m.vehicleId) }}
-                  </p>
-                  <p class="text-xs text-fg-subtle mt-0.5 truncate">{{ vehicleModel(m.vehicleId) }}</p>
-                </div>
-                <div class="flex flex-col items-end gap-1 shrink-0">
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold"
-                    [class]="statusInfo(m.status).chip">
-                    {{ statusInfo(m.status).label }}
-                  </span>
-                  <app-paid-by-badge [paidBy]="m.paidBy" />
-                  @if (nextServiceBadge(m.nextServiceDate); as badge) {
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold"
-                      [class]="badge.chip">
-                      {{ badge.label }}
-                    </span>
-                  }
-                </div>
-              </div>
-
-              <p class="text-sm text-fg-soft line-clamp-2">{{ m.description }}</p>
-
-              <div class="grid grid-cols-2 gap-2 text-xs text-fg-muted">
-                <div>
-                  <span class="text-fg-faint uppercase tracking-wide text-[10px]">Tipo</span>
-                  <p>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold mt-0.5"
-                      [class]="typeInfo(m.type).chip">
-                      {{ typeInfo(m.type).label }}
-                    </span>
-                  </p>
-                </div>
-                <div>
-                  <span class="text-fg-faint uppercase tracking-wide text-[10px]">Custo</span>
-                  <p class="font-semibold text-fg tabular-nums">{{ formatCurrency(m.costCents) }}</p>
-                </div>
-                <div>
-                  <span class="text-fg-faint uppercase tracking-wide text-[10px]">Serviço</span>
-                  <p class="tabular-nums">{{ formatDate(m.serviceDate) }}</p>
-                </div>
-                <div>
-                  <span class="text-fg-faint uppercase tracking-wide text-[10px]">Próximo</span>
-                  <p class="tabular-nums">{{ formatDate(m.nextServiceDate) }}</p>
-                </div>
-              </div>
-
-              <div class="flex items-center justify-end gap-2 pt-1 border-t border-edge-faint">
-                <app-actions-menu label="Ações da manutenção">
-                  <a
-                    role="menuitem"
-                    [routerLink]="['/manutencoes', m.id, 'editar']"
-                    class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">
-                    Editar
-                  </a>
-                  @if (canTransition(m)) {
-                    <button
-                      type="button"
-                      role="menuitem"
-                      (click)="askConclude(m)"
-                      class="w-full flex items-center gap-2 px-3 py-3 text-sm text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 min-h-[44px] text-left border-t border-edge-soft">
-                      Concluir
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      (click)="askCancel(m)"
-                      class="w-full flex items-center gap-2 px-3 py-3 text-sm text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-500/10 min-h-[44px] text-left border-t border-edge-soft">
-                      Cancelar manutenção
-                    </button>
-                  }
-                  <button
-                    type="button"
-                    role="menuitem"
-                    (click)="askDelete(m, $event)"
-                    class="w-full flex items-center gap-2 px-3 py-3 text-sm text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 min-h-[44px] text-left border-t border-edge-soft">
-                    Excluir
-                  </button>
-                </app-actions-menu>
-              </div>
-            </article>
-          }
-        </div>
-
-        <div class="hidden lg:block overflow-x-auto">
-          <table class="min-w-full text-sm">
-            <thead>
-              <tr class="text-left text-xs text-fg-subtle uppercase border-b border-edge-soft">
-                <th class="py-2 pr-4 font-medium">Veículo</th>
-                <th class="py-2 pr-4 font-medium">Tipo</th>
-                <th class="py-2 pr-4 font-medium">Descrição</th>
-                <th class="py-2 pr-4 font-medium">Serviço</th>
-                <th class="py-2 pr-4 font-medium">Próximo</th>
-                <th class="py-2 pr-4 font-medium">Custo</th>
-                <th class="py-2 pr-4 font-medium">Status</th>
-                <th class="py-2 pr-4 font-medium text-right">Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (m of items(); track m.id) {
-                <tr class="border-b border-edge-faint hover:bg-surface-muted/60 cursor-pointer"
-                  (click)="openDetail(m)"
-                  (keydown.enter)="openDetail(m)"
-                  tabindex="0">
-                  <td class="py-3 pr-4">
-                    <p class="font-semibold text-fg tabular-nums tracking-wider">
-                      {{ vehiclePlate(m.vehicleId) }}
-                    </p>
-                    <p class="text-xs text-fg-subtle">{{ vehicleModel(m.vehicleId) }}</p>
-                  </td>
-                  <td class="py-3 pr-4">
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
-                      [class]="typeInfo(m.type).chip">
-                      {{ typeInfo(m.type).label }}
-                    </span>
-                  </td>
-                  <td class="py-3 pr-4 text-fg-soft max-w-xs truncate">{{ m.description }}</td>
-                  <td class="py-3 pr-4 tabular-nums">{{ formatDate(m.serviceDate) }}</td>
-                  <td class="py-3 pr-4 tabular-nums">
-                    <div class="flex items-center gap-2">
-                      <span>{{ formatDate(m.nextServiceDate) }}</span>
-                      @if (nextServiceBadge(m.nextServiceDate); as badge) {
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold"
-                          [class]="badge.chip">
-                          {{ badge.label }}
-                        </span>
-                      }
-                    </div>
-                  </td>
-                  <td class="py-3 pr-4 font-semibold text-fg tabular-nums">{{ formatCurrency(m.costCents) }}</td>
-                  <td class="py-3 pr-4">
-                    <div class="flex flex-wrap items-center gap-1">
-                      <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
-                        [class]="statusInfo(m.status).chip">
-                        {{ statusInfo(m.status).label }}
-                      </span>
-                      <app-paid-by-badge [paidBy]="m.paidBy" />
-                    </div>
-                  </td>
-                  <td class="py-3 pr-4">
-                    <div class="flex items-center justify-end gap-1">
-                      <app-actions-menu label="Ações da manutenção" [menuWidth]="208">
-                        <a
-                          role="menuitem"
-                          [routerLink]="['/manutencoes', m.id, 'editar']"
-                          class="flex items-center w-full px-3 py-2 min-h-[44px] text-xs text-fg-soft hover:bg-surface-muted text-left">
-                          Editar
-                        </a>
-                        @if (canTransition(m)) {
-                          <button
-                            type="button"
-                            role="menuitem"
-                            (click)="askConclude(m)"
-                            class="w-full px-3 py-2 min-h-[44px] text-xs text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 text-left border-t border-edge-soft">
-                            Concluir
-                          </button>
-                          <button
-                            type="button"
-                            role="menuitem"
-                            (click)="askCancel(m)"
-                            class="w-full px-3 py-2 min-h-[44px] text-xs text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-500/10 text-left border-t border-edge-soft">
-                            Cancelar manutenção
-                          </button>
-                        }
-                        <button
-                          type="button"
-                          role="menuitem"
-                          (click)="askDelete(m, $event)"
-                          class="w-full px-3 py-2 min-h-[44px] text-xs text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 text-left border-t border-edge-soft">
-                          Excluir
-                        </button>
-                      </app-actions-menu>
-                    </div>
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+        <app-maintenances-list-rows
+          class="block"
+          [items]="items()"
+          [vehicles]="vehiclesById()"
+          (conclude)="askConclude($event)"
+          (canceled)="askCancel($event)"
+          (removed)="askDelete($event)"
+        />
 
         <div class="flex flex-col-reverse sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-edge-soft text-sm">
           <p class="text-fg-subtle">
@@ -342,6 +221,7 @@
     </div>
   </app-page-card>
 </app-default-page-layout>
+}
 
 <app-confirm-dialog
   [open]="deleting() !== null"
@@ -349,6 +229,7 @@
   message="Tem certeza que deseja excluir esta manutenção? Esta ação não pode ser desfeita."
   confirmLabel="Excluir"
   variant="danger"
+  [busy]="deletingBusy()"
   (confirmed)="confirmDelete()"
   (cancelled)="cancelDelete()"
 />
@@ -372,6 +253,7 @@
   confirmLabel="Cancelar manutenção"
   cancelLabel="Voltar"
   variant="danger"
+  [busy]="actionBusy()"
   (confirmed)="confirmCancel()"
   (cancelled)="closeActionDialog()"
 />

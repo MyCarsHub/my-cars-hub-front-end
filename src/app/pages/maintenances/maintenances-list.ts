@@ -1,14 +1,15 @@
-import { PaidByBadge } from '../../components/paid-by/paid-by-badge';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnInit,
   computed,
   inject,
   input,
   signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { DockCreate } from '../../components/core/dock/dock.store';
@@ -16,33 +17,56 @@ import { DefaultPageLayout } from '../../components/layout/default-page-layout/d
 import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { ListCreate } from '../../components/lists/list-create/list-create';
+import { ListKpiCards } from '../../components/lists/list-kpis/list-kpis';
+import { ListLoad } from '../../components/lists/list-load';
+import { tabsWithCounts } from '../../components/lists/list-tabs';
+import { ListFilterSelect, ListSummary, ListToolbar } from '../../components/lists/list-toolbar/list-toolbar';
+import { ListTotals } from '../../components/lists/list-totals';
 import { ApiErrorService } from '../../services/api-error.service';
+import { DashboardService } from '../../services/dashboard.service';
+import { ownedErrors } from '../../services/http-errors.context';
 import { NotificationService } from '../../services/notification.service';
 import { MaintenancesService } from '../../services/maintenances.service';
+import { RecordWrites, type WriteWords } from '../../services/record-write';
+import { UiNext } from '../../services/ui-next.service';
 import { VehiclesService } from '../../services/vehicles.service';
-import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
 import {
   ConcludeMaintenanceDialog,
   isInputRejection,
 } from './components/conclude-maintenance-dialog/conclude-maintenance-dialog';
+import { MaintenanceRecords } from './components/maintenance-records';
+import { MaintenancesListRows } from './components/maintenances-list-rows';
 import {
   MAINTENANCE_SORT_OPTIONS,
   MAINTENANCE_STATUS_OPTIONS,
   MAINTENANCE_TYPE_OPTIONS,
-  Maintenance,
   MaintenanceListItem,
   MaintenanceStatus,
   MaintenanceType,
 } from '../../types/maintenance.types';
 import { VehicleListItem } from '../../types/vehicle.types';
+import { todayInBusinessTz } from '../../utils/business-clock';
 import { formatPlate, formatVehicleLabel } from '../../utils/display-format';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
+import {
+  MAINTENANCE_TABS,
+  type MaintenanceDay,
+  type MaintenanceTab,
+  type MaintenanceTotal,
+  carMaintenanceKpis,
+  carOf,
+  maintenanceDaySources,
+  maintenanceKpis,
+  maintenanceTotalSources,
+} from './maintenance-list-kpis';
+import { maintenanceRowView } from './maintenance-row';
+import { MAINTENANCE_WRITES, maintenanceName } from './maintenance-words';
+
+const DEFAULT_SORT = 'service_date_desc';
 
 /** Transições de status disponíveis numa linha (backend: `/conclude`, `/cancel`). */
 type MaintenanceTransition = 'conclude' | 'cancel';
-
-/** Status a partir dos quais o backend aceita concluir/cancelar. */
-const TRANSITIONABLE: readonly MaintenanceStatus[] = ['SCHEDULED', 'IN_PROGRESS'];
 
 @Component({
   selector: 'app-maintenances-list',
@@ -55,10 +79,15 @@ const TRANSITIONABLE: readonly MaintenanceStatus[] = ['SCHEDULED', 'IN_PROGRESS'
     PageCard,
     ConfirmDialog,
     ConcludeMaintenanceDialog,
-    ActionsMenu,
     AlertBanner,
-    PaidByBadge,
     DockCreate,
+    ListCreate,
+    ListFilterSelect,
+    ListKpiCards,
+    ListSummary,
+    ListToolbar,
+    MaintenanceRecords,
+    MaintenancesListRows,
   ],
   templateUrl: './maintenances-list.html',
 })
@@ -67,7 +96,11 @@ export class MaintenancesList implements OnInit {
   private readonly vehiclesService = inject(VehiclesService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
-  private readonly router = inject(Router);
+  private readonly dashboard = inject(DashboardService);
+  private readonly life = inject(DestroyRef);
+  protected readonly ui = inject(UiNext);
+  private readonly writes = new RecordWrites();
+  private readonly today = todayInBusinessTz();
 
   /**
    * When provided, the list is locked to a single vehicle: the vehicle dropdown is hidden.
@@ -96,7 +129,7 @@ export class MaintenancesList implements OnInit {
   protected readonly vehicleFilter = signal<string>('');
   protected readonly typeFilter = signal<MaintenanceType | ''>('');
   protected readonly statusFilter = signal<MaintenanceStatus | ''>('');
-  protected readonly sort = signal<string>('service_date_desc');
+  protected readonly sort = signal<string>(DEFAULT_SORT);
   protected readonly pageSize = signal(20);
 
   protected readonly deleting = signal<MaintenanceListItem | null>(null);
@@ -132,7 +165,7 @@ export class MaintenancesList implements OnInit {
   protected readonly pendingLabel = computed(() => {
     const m = this.pendingItem();
     if (!m) return '';
-    return `${this.vehiclePlate(m.vehicleId)} · ${m.description}`;
+    return `${this.vehiclePlate(m.vehicleId)}${this.ui.on() ? ', ' : ' · '}${m.description}`;
   });
 
   protected readonly totalPages = computed(() => {
@@ -143,16 +176,95 @@ export class MaintenancesList implements OnInit {
 
   protected readonly pageNumber = computed(() => this.page() + 1);
 
+  protected readonly noun = ['manutenção', 'manutenções'] as const;
+  protected readonly rows = computed(() => {
+    const cars = this.vehiclesById();
+    return this.items().map((m) => maintenanceRowView(m, cars.get(m.vehicleId), this.today));
+  });
+  /** Visual novo: os números da empresa ou do carro. Só carregam com a chave ligada. */
+  protected readonly totals = new ListTotals<MaintenanceTotal>();
+  private readonly days = new ListTotals<MaintenanceDay, string>();
+  protected readonly cards = computed(() =>
+    (this.vehicleIdPrefilter() ? carMaintenanceKpis : maintenanceKpis)(
+      (key) => this.totals.of(key),
+      (key) => this.days.of(key),
+      this.today,
+    ),
+  );
+  private readonly otherFilters = computed(
+    () => this.typeFilter() !== '' || (this.vehicleFilter() !== '' && !this.vehicleIdPrefilter()),
+  );
+  protected readonly filtered = computed(() => this.statusFilter() !== '' || this.otherFilters());
+  protected readonly tabs = computed(() =>
+    tabsWithCounts(MAINTENANCE_TABS, (key) => this.totals.of(key), !this.otherFilters()),
+  );
+  /** "TST-0A10, Chevrolet Onix", na lista de um carro só. */
+  protected readonly carLine = computed(() => {
+    const car = this.vehiclesById().get(this.vehicleIdPrefilter() ?? '');
+    if (!car) return '';
+    return [formatPlate(car.plate), formatVehicleLabel(car.brand, car.model)].filter(Boolean).join(', ');
+  });
+
+  private readonly list = new ListLoad({
+    page: this.page,
+    readFilters: (url) => {
+      this.statusFilter.set(url.oneOf('status', MAINTENANCE_TABS.map((t) => t.value), ''));
+      if (!this.vehicleIdPrefilter()) this.vehicleFilter.set(url.text('veiculo'));
+      this.typeFilter.set(url.oneOf('tipo', MAINTENANCE_TYPE_OPTIONS.map((o) => o.value), ''));
+      this.sort.set(url.oneOf('ordem', MAINTENANCE_SORT_OPTIONS.map((o) => o.value), DEFAULT_SORT));
+    },
+    filters: () => ({
+      status: this.statusFilter(),
+      veiculo: this.vehicleIdPrefilter() ? '' : this.vehicleFilter(),
+      tipo: this.typeFilter(),
+      ordem: this.sort() === DEFAULT_SORT ? '' : this.sort(),
+    }),
+    loadTotals: () => this.loadTotals(),
+    request: (page) =>
+      this.maintenancesService.list({
+        vehicleId: this.vehicleFilter() || undefined,
+        type: this.typeFilter() || undefined,
+        status: this.statusFilter() || undefined,
+        sort: this.sort(),
+        page,
+        size: this.pageSize(),
+      }),
+    // `MaintenancesService` already writes the failure into its `error` signal, which
+    // the template renders as a banner — claim it so the safety net doesn't toast it.
+    failed: (err) => this.apiErrors.claim(err),
+  });
+
   ngOnInit(): void {
     const prefilter = this.vehicleIdPrefilter();
     if (prefilter) {
       this.vehicleFilter.set(prefilter);
     }
-    this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).subscribe({
+    // No visual novo, com a foto, e sem trocar a lista da página Veículos.
+    const cars = this.ui.on()
+      ? this.vehiclesService.list({ size: 500, sort: 'plate_asc', includePhoto: true }, { apart: true })
+      : this.vehiclesService.list({ size: 500, sort: 'plate_asc' });
+    cars.pipe(takeUntilDestroyed(this.life)).subscribe({
       next: (res) => this.vehicles.set(res.content ?? []),
       error: () => this.vehicles.set([]),
     });
+    this.list.start();
+  }
+
+  private loadTotals(): void {
+    if (!this.ui.on()) return;
+    const id = this.vehicleIdPrefilter();
+    const car = id ? carOf(id, this.vehiclesService.getGerenciaSummary(id)) : undefined;
+    this.totals.load(maintenanceTotalSources(this.maintenancesService, this.dashboard, car));
+    this.days.load(maintenanceDaySources(this.maintenancesService, car));
+  }
+
+  protected onTab(tab: MaintenanceTab): void {
+    this.statusFilter.set(tab);
     this.reload(0);
+  }
+
+  protected retry(): void {
+    this.list.retry();
   }
 
   protected onFilterChange(): void {
@@ -163,7 +275,7 @@ export class MaintenancesList implements OnInit {
     this.vehicleFilter.set(this.vehicleIdPrefilter() ?? '');
     this.typeFilter.set('');
     this.statusFilter.set('');
-    this.sort.set('service_date_desc');
+    this.sort.set(DEFAULT_SORT);
     this.reload(0);
   }
 
@@ -175,29 +287,8 @@ export class MaintenancesList implements OnInit {
     if (this.page() + 1 < this.totalPages()) this.reload(this.page() + 1);
   }
 
-  private reload(page: number): void {
-    this.maintenancesService
-      .list({
-        vehicleId: this.vehicleFilter() || undefined,
-        type: this.typeFilter() || undefined,
-        status: this.statusFilter() || undefined,
-        sort: this.sort(),
-        page,
-        size: this.pageSize(),
-      })
-      // `MaintenancesService` already writes the failure into its `error` signal, which
-      // the template renders as a banner — claim it so the safety net doesn't toast it.
-      .subscribe({ error: (err: unknown) => this.apiErrors.claim(err) });
-  }
-
-  protected typeInfo(t: MaintenanceType): { label: string; chip: string } {
-    const o = MAINTENANCE_TYPE_OPTIONS.find((x) => x.value === t);
-    return o ? { label: o.label, chip: o.chip } : { label: t, chip: 'bg-chip-neutral' };
-  }
-
-  protected statusInfo(s: MaintenanceStatus): { label: string; chip: string } {
-    const o = MAINTENANCE_STATUS_OPTIONS.find((x) => x.value === s);
-    return o ? { label: o.label, chip: o.chip } : { label: s, chip: 'bg-chip-neutral' };
+  protected reload(page: number): void {
+    this.list.reload(page);
   }
 
   protected vehiclePlate(vehicleId: string): string {
@@ -205,53 +296,8 @@ export class MaintenancesList implements OnInit {
     return v ? this.formatPlate(v.plate) : '—';
   }
 
-  protected vehicleModel(vehicleId: string): string {
-    const v = this.vehiclesById().get(vehicleId);
-    return v ? formatVehicleLabel(v.brand, v.model) : '';
-  }
-
   protected formatPlate(plate: string): string {
     return formatPlate(plate);
-  }
-
-  protected formatDate(iso: string | null): string {
-    if (!iso) return '—';
-    return new Date(iso.length === 10 ? iso + 'T00:00:00' : iso).toLocaleDateString('pt-BR');
-  }
-
-  protected formatCurrency(cents: number | null | undefined): string {
-    if (cents == null) return '—';
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-    }).format(cents / 100);
-  }
-
-  /**
-   * Returns a soft "Próxima em Nd" chip when `nextServiceDate` is within 30 days.
-   * Returns "Vencida" when already in the past.
-   */
-  protected nextServiceBadge(iso: string | null): { label: string; chip: string } | null {
-    if (!iso) return null;
-    const next = new Date(iso + 'T00:00:00').getTime();
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const days = Math.round((next - today) / 86400000);
-    if (days < 0) return { label: 'Vencida', chip: 'bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300' };
-    if (days <= 30) return { label: `Próxima em ${days}d`, chip: 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200' };
-    return null;
-  }
-
-  protected openDetail(m: MaintenanceListItem): void {
-    this.router.navigate(['/manutencoes', m.id]);
-  }
-
-  /**
-   * Concluir/cancelar só existem para `SCHEDULED` / `IN_PROGRESS`. A maioria dos
-   * registros antigos já nasce `DONE`, então o par some na maior parte das linhas.
-   */
-  protected canTransition(m: MaintenanceListItem): boolean {
-    return TRANSITIONABLE.includes(m.status);
   }
 
   /**
@@ -300,9 +346,10 @@ export class MaintenancesList implements OnInit {
     if (!m || this.actionBusy()) return;
     this.concludeError.set(null);
     this.runTransition(
-      this.maintenancesService.conclude(m.id, { hodometerReading }),
+      m,
+      this.maintenancesService.conclude(m.id, { hodometerReading }, ownedErrors()),
       'Manutenção concluída.',
-      'Não foi possível concluir a manutenção.',
+      MAINTENANCE_WRITES.conclude,
       // 400/422 = leitura recusada pelo backend; corrigível no próprio campo.
       (message) => this.concludeError.set(message),
     );
@@ -312,9 +359,10 @@ export class MaintenancesList implements OnInit {
     const m = this.pendingItem();
     if (!m || this.actionBusy()) return;
     this.runTransition(
-      this.maintenancesService.cancel(m.id),
+      m,
+      this.maintenancesService.cancel(m.id, ownedErrors()),
       'Manutenção cancelada.',
-      'Não foi possível cancelar a manutenção.',
+      MAINTENANCE_WRITES.cancel,
     );
   }
 
@@ -325,9 +373,10 @@ export class MaintenancesList implements OnInit {
    * banner — não há o que corrigir no campo.
    */
   private runTransition(
-    request: Observable<Maintenance>,
+    item: MaintenanceListItem,
+    request: Observable<unknown>,
     successMessage: string,
-    fallbackError: string,
+    words: WriteWords,
     onFieldError?: (message: string) => void,
   ): void {
     this.actionError.set(null);
@@ -339,15 +388,16 @@ export class MaintenancesList implements OnInit {
       this.pendingVehicleHodometer.set(null);
       this.pendingVehicleFailed.set(false);
     };
-    request.subscribe({
+    request.pipe(this.writes.answer(maintenanceName(item.description), words)).subscribe({
       next: () => {
         done();
         this.concludeError.set(null);
         this.notifications.success(successMessage);
+        this.loadTotals();
         this.reload(this.page());
       },
       error: (err: unknown) => {
-        const message = this.apiErrors.messageFor(err, fallbackError);
+        const message = this.writes.failure(err, words);
         if (onFieldError && isInputRejection(err)) {
           this.actionBusy.set(false);
           onFieldError(message);
@@ -359,8 +409,7 @@ export class MaintenancesList implements OnInit {
     });
   }
 
-  protected askDelete(m: MaintenanceListItem, event?: Event): void {
-    event?.stopPropagation();
+  protected askDelete(m: MaintenanceListItem): void {
     this.deleting.set(m);
   }
 
@@ -371,14 +420,17 @@ export class MaintenancesList implements OnInit {
 
   protected confirmDelete(): void {
     const m = this.deleting();
-    if (!m) return;
+    if (!m || this.deletingBusy()) return;
     this.actionError.set(null);
     this.deletingBusy.set(true);
-    this.maintenancesService.remove(m.id).subscribe({
+    const words = MAINTENANCE_WRITES.remove;
+    const name = maintenanceName(m.description);
+    this.maintenancesService.remove(m.id, ownedErrors()).pipe(this.writes.answer(name, words)).subscribe({
       next: () => {
         this.deletingBusy.set(false);
         this.deleting.set(null);
         this.notifications.success('Manutenção removida.');
+        this.loadTotals();
         this.reload(this.page());
       },
       // Business failures (409 / 404) get the inline banner above the list — there is
@@ -386,9 +438,7 @@ export class MaintenancesList implements OnInit {
       error: (err: unknown) => {
         this.deletingBusy.set(false);
         this.deleting.set(null);
-        this.actionError.set(
-          this.apiErrors.messageFor(err, 'Não foi possível excluir a manutenção.'),
-        );
+        this.actionError.set(this.writes.failure(err, words));
       },
     });
   }
