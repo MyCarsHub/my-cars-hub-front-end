@@ -59,6 +59,8 @@ import { FineRentalField, FineRentalMode } from './fine-rental-field';
 import { FineOriginCard } from './fine-origin-card';
 import { RecordWrites, isAnswerLost } from '../../services/record-write';
 import { fineLoadFallback, fineName } from './fine-write';
+import { injectSavedMoment } from '../../components/core/result-sheet/saved-moment';
+import { fineSaved } from './fine-moment';
 
 const SAVE_WORDS = { maybe: 'A multa pode ter sido salva.', refused: 'Não foi possível salvar a multa.' };
 
@@ -279,6 +281,7 @@ export class FineForm implements OnInit {
   /** Outra multa no mesmo endereço, ou a página que ficou para trás: a resposta velha não age. */
   private readonly visit = new RentalVisit();
   private readonly writes = new RecordWrites(this.visit);
+  private readonly celebrate = injectSavedMoment();
 
   constructor() {
     this.visit.startsOver(this.saved, this.loading, this.saving, this.error, this.lost, this.loadError, this.suggestion);
@@ -406,7 +409,7 @@ export class FineForm implements OnInit {
         ...this.rentalChange(raw.rentalId),
       };
       this.finesService.update(this.editingId()!, payload).pipe(this.writes.answer(fineName(payload), SAVE_WORDS)).subscribe({
-        next: (f) => this.onSaved(f),
+        next: (f) => this.onSaved(f, false),
         error: (err: HttpErrorResponse) => this.handleError(err),
       });
     } else {
@@ -427,7 +430,7 @@ export class FineForm implements OnInit {
         ...this.rentalOnCreate(raw.rentalId),
       };
       this.finesService.create(payload).pipe(this.writes.answer(fineName(payload), SAVE_WORDS)).subscribe({
-        next: (f) => this.onSaved(f),
+        next: (f) => this.onSaved(f, true),
         error: (err: HttpErrorResponse) => this.handleError(err),
       });
     }
@@ -458,15 +461,17 @@ export class FineForm implements OnInit {
     return this.rentalMode === 'user' ? { noRental: true } : {};
   }
 
-  private onSaved(fine: Fine): void {
-    this.notifications.success('Multa salva.');
-    this.writes.open(['/multas', fine.id], () => {
-      // A multa existe: salvar de novo atualiza ela, nunca cadastra outra.
+  private onSaved(fine: Fine, created: boolean): void {
+    // A multa existe: salvar de novo atualiza ela, nunca cadastra outra.
+    const stayed = () => {
       this.saved.set(fine);
       this.editingId.set(fine.id);
       this.form.controls.vehicleId.disable();
       this.saving.set(false);
-    });
+    };
+    if (created && this.celebrate(() => fineSaved(fine, this.vehicles().find((v) => v.id === fine.vehicleId) ?? null), { page: ['/multas', fine.id], list: ['/multas'], stayed })) return;
+    this.notifications.success('Multa salva.');
+    this.writes.open(['/multas', fine.id], stayed);
   }
 
   /**

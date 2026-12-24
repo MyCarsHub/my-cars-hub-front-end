@@ -21,6 +21,7 @@ import { FineAppealsCard } from './detail/fine-appeals-card';
 import { FineDetail } from './fine-detail';
 import { FineForm } from './fine-form';
 import { FineResponsibilitySheet, LIVE_CHARGE_MESSAGE } from './responsibility/fine-responsibility-sheet';
+import { openSaved } from '../../components/core/result-sheet/saved-moment.testing';
 
 const APPEAL: FineAppeal = {
   id: 'ap', fineId: 'a', instance: 'JARI', agency: null, protocolNumber: null, filedDate: '2026-11-20', deadline: null,
@@ -309,6 +310,7 @@ describe.each(LOOKS)('Multas, a resposta de cada escrita ($look)', ({ next }) =>
     write().flush({ ...FINE, id: 'nova', infractionDate: '2026-11-11T14:30:22' });
     page.submit();
     http.expectNone((r) => r.method !== 'GET');
+    openSaved(next);
     await f.whenStable();
     f.detectChanges();
     page.submit();
@@ -487,5 +489,58 @@ describe.each(LOOKS)('Multas, a resposta de cada escrita ($look)', ({ next }) =>
     expect(all(f)).toContain('Anderson Exemplo');
     click(f, '[data-action="confirm-charge"]');
     write();
+  });
+
+  describe('"Multa paga"', () => {
+    const PAID: Fine = { ...FINE, status: 'PAID', paidDate: '2026-12-21' };
+    const scene = () => document.querySelector<HTMLElement>('app-saved-moment');
+    function pay(phone: string | null) {
+      const { f, page } = detail();
+      http.match((r) => r.url.endsWith('/vehicles/v1')).forEach((r) => r.flush({ id: 'v1', plate: 'TST0A10', brand: 'FIAT', model: 'ARGO', type: 'CAR' }));
+      http.match((r) => r.url.endsWith('/drivers/d1')).forEach((r) => r.flush({ id: 'd1', name: 'ANDERSON EXEMPLO', contact: { phone } }));
+      page.openPay();
+      f.detectChanges();
+      page.confirmPay();
+      page.confirmPay();
+      return { f, page };
+    }
+
+    it('conta o que o servidor respondeu, e um pedido só', () => {
+      const { page } = pay('11987654321');
+      write().flush({ ...PAID, amountCents: 99900 });
+      TestBed.tick();
+      page.confirmPay();
+      http.expectNone((r) => r.method !== 'GET');
+      if (!next) {
+        expect(scene()).toBeNull();
+        expect(toasts.success).toHaveBeenCalledWith('Multa marcada como paga.');
+        return;
+      }
+      expect(toasts.success).not.toHaveBeenCalled();
+      expect(scene()!.textContent!.replace(/\u00a0/g, ' ')).toContain('R$ 999,00');
+      expect(scene()!.textContent).toContain('Entrou nas despesas do Fiat Argo');
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+      [...scene()!.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Avisar motorista')!.click();
+      expect(open).toHaveBeenCalledWith('https://wa.me/5511987654321', '_blank', 'noopener');
+      expect(scene()).not.toBeNull();
+      open.mockRestore();
+    });
+
+    it('sem telefone não oferece avisar, e a cena sai com a tela', () => {
+      pay(null);
+      write().flush(PAID);
+      TestBed.tick();
+      if (next) expect(scene()!.textContent).not.toContain('Avisar motorista');
+      TestBed.resetTestingModule();
+      expect(scene()).toBeNull();
+    });
+
+    it('resposta perdida não comemora', () => {
+      pay(null);
+      write().flush(null, DOWN);
+      TestBed.tick();
+      expect(scene()).toBeNull();
+      expect(toasts.success).not.toHaveBeenCalled();
+    });
   });
 });

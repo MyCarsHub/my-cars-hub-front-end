@@ -15,6 +15,7 @@ import { SessionService } from '../../services/session.service';
 import { ImageCompressionService } from '../../services/image-compression.service';
 import { VehiclePhotoField } from '../../components/vehicles/vehicle-photo-field/vehicle-photo-field';
 import { LOOKS, lookProviders, renderNext } from '../../services/ui-next.testing';
+import { openSaved, savedMoment } from '../../components/core/result-sheet/saved-moment.testing';
 
 /**
  * Foto do veículo no formulário (cadastro e edição): campo opcional, só dono e
@@ -187,7 +188,9 @@ describe.each(LOOKS)('VehicleForm — foto do veículo ($look)', ({ next }) => {
       expect(create.mock.invocationCallOrder[0]).toBeLessThan(
         uploadDocument.mock.invocationCallOrder[0],
       );
-      expect(notifySuccess).toHaveBeenCalledWith('Foto do veículo salva.');
+      if (next) expect(savedMoment()!.textContent).toMatch(/Salvo junto\s*Foto/i);
+      else expect(notifySuccess).toHaveBeenCalledWith('Foto do veículo salva.');
+      openSaved(next);
       expect(navigate).toHaveBeenCalledWith(['/veiculos', NEW_ID], { state: { onboardingNextStep: true } });
     });
 
@@ -199,6 +202,7 @@ describe.each(LOOKS)('VehicleForm — foto do veículo ($look)', ({ next }) => {
       expect(create).toHaveBeenCalledTimes(1);
       expect(uploadDocument).not.toHaveBeenCalled();
       expect(deleteDocument).not.toHaveBeenCalled();
+      openSaved(next);
       expect(navigate).toHaveBeenCalledWith(['/veiculos', NEW_ID], { state: { onboardingNextStep: true } });
     });
 

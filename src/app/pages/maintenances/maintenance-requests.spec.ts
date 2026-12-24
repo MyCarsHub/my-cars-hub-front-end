@@ -15,6 +15,7 @@ import { watchScroll } from '../../components/alert-banner/banner-in-view.testin
 import type { Maintenance } from '../../types/maintenance.types';
 import { MaintenanceDetail } from './maintenance-detail';
 import { MaintenanceForm } from './maintenance-form';
+import { openSaved } from '../../components/core/result-sheet/saved-moment.testing';
 
 const ITEM: Maintenance = {
   id: 'a', createdDate: '2026-12-01T09:00:00', modifyDate: null, companyId: 'co', vehicleId: 'v1', type: 'OIL',
@@ -211,6 +212,7 @@ describe.each(LOOKS)('Manutenção, o que vai ao servidor ($look)', ({ next }) =
     vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(go);
     save(f);
     http.expectOne((r) => r.method === 'POST').flush({ ...ITEM, id: 'novo' });
+    openSaved(next);
     await f.whenStable();
     f.detectChanges();
     save(f);

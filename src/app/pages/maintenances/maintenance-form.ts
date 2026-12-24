@@ -94,6 +94,8 @@ import { PlatePipe } from '../../pipes/plate.pipe';
 import { SearchSelect, SearchSelectOption } from '../../components/search-select/search-select';
 import { formatPlate, formatVehicleLabel } from '../../utils/display-format';
 import { resolveValidationMessage } from '../../services/validation-messages';
+import { injectSavedMoment } from '../../components/core/result-sheet/saved-moment';
+import { maintenanceSaved } from './maintenance-moment';
 
 /**
  * Índices dos cards da barra de etapas (Veículo e data, O que foi feito, Valores) que já abrem
@@ -134,6 +136,7 @@ export class MaintenanceForm implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly visit = new RentalVisit();
   private readonly writes = new RecordWrites(this.visit);
+  private readonly celebrate = injectSavedMoment();
   private readonly sameSession = injectSameSession();
   private readonly sendInTurn = injectSendInTurn();
   protected readonly next = inject(UiNext).on;
@@ -155,10 +158,8 @@ export class MaintenanceForm implements OnInit {
    * A tela foi ABERTA como edição (a rota trouxe id), diferente de `isEdit()`,
    * que passa a ser verdadeiro assim que a manutenção é criada.
    *
-   * A distinção não é estilística e é o que faz o reenvio funcionar: depois de
-   * um cadastro cujo anexo falhou, `editingId` já está preenchido; se o bloco de
-   * documentos fosse escondido por `isEdit()`, ele sumiria da tela exatamente no
-   * momento em que o usuário precisa dele para reenviar o que faltou.
+   * Depois de um cadastro cujo anexo falhou, `editingId` já está preenchido: escondido por
+   * `isEdit()`, o bloco de documentos sumiria justo na hora de reenviar o que faltou.
    */
   private readonly startedAsEdit = signal(false);
 
@@ -647,9 +648,7 @@ export class MaintenanceForm implements OnInit {
    * a manutenção DUPLICADA; com o id setado o reenvio vira PUT da mesma
    * manutenção + retry só dos arquivos que faltaram.
    *
-   * O filho trata o próprio erro e completa com `EMPTY`: uma falha de anexo NÃO
-   * navega e NÃO cai no handler da manutenção, porque o POST/PUT já passou e o
-   * usuário precisa saber que a manutenção existe.
+   * O filho trata o próprio erro e completa com `EMPTY`: uma falha de anexo NÃO navega.
    */
   private saveChildren(save$: Observable<Maintenance>, description: string): void {
     const name = maintenanceName(description);
@@ -672,7 +671,7 @@ export class MaintenanceForm implements OnInit {
       )
       .subscribe({
         // `saving` fica: até o detalhe abrir, outro toque mandaria tudo de novo.
-        next: (m) => this.onSaved(m.id),
+        next: (m) => this.onSaved(m),
         error: (err: HttpErrorResponse) => this.handleError(err),
       });
   }
@@ -713,9 +712,8 @@ export class MaintenanceForm implements OnInit {
   }
 
   /**
-   * A manutenção FOI criada e o anexo não. A mensagem diz as duas coisas, nesta
-   * ordem, porque o usuário que só lê "falhou" acha que perdeu o cadastro
-   * inteiro e cadastra de novo.
+   * A manutenção FOI criada e o anexo não. A mensagem diz as duas coisas, nesta ordem: quem só lê
+   * "falhou" acha que perdeu o cadastro inteiro e cadastra de novo.
    */
   private handleDocumentsError(err: HttpErrorResponse): void {
     this.saving.set(false);
@@ -761,9 +759,11 @@ export class MaintenanceForm implements OnInit {
     this.pendingDocs.update((list) => list.filter((d) => d.uid !== uid));
   }
 
-  private onSaved(id: string): void {
+  private onSaved(m: Maintenance): void {
+    const ways = { page: ['/manutencoes', m.id], list: ['/manutencoes'], stayed: () => this.saving.set(false) };
+    if (!this.startedAsEdit() && this.celebrate(() => maintenanceSaved(m, this.car()), ways)) return;
     this.notifications.success('Manutenção salva.');
-    this.writes.open(['/manutencoes', id], () => this.saving.set(false));
+    this.writes.open(ways.page, ways.stayed);
   }
 
   /**
