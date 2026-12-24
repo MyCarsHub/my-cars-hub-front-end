@@ -120,12 +120,9 @@ export class FineLookupOnScene implements StackedSheet {
   protected readonly counted = signal(0);
   protected readonly lit = signal(false);
 
-  protected readonly title = computed(() => {
-    const s = this.settings();
-    if (!s.nextRunDate) return 'Busca ligada';
-    // Quinzenal e semanal: quem ainda não foi conferido no mês pode entrar antes da data marcada.
-    return s.effectiveFrequency === 'MONTHLY' ? 'Busca ligada. A primeira é em' : 'Busca ligada. A próxima marcada é em';
-  });
+  protected readonly title = computed(() =>
+    this.settings().nextRunDate ? 'Busca ligada. A primeira é em' : 'Busca ligada',
+  );
   protected readonly date = computed(() => {
     const date = this.settings().nextRunDate;
     return date ? { day: date.slice(8, 10), month: `de ${monthName(date)}` } : null;

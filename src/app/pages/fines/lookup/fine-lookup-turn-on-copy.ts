@@ -71,11 +71,9 @@ export function turnOnNotes(
   dayIsGone: boolean,
 ): readonly string[] {
   const soon =
-    frequency !== 'MONTHLY'
-      ? 'Veículo ainda não conferido neste mês pode ser buscado já na próxima madrugada, pelo mesmo preço.'
-      : dayIsGone
-        ? 'O dia escolhido já passou neste mês: a primeira busca pode sair já na próxima madrugada.'
-        : null;
+    frequency === 'MONTHLY' && dayIsGone
+      ? 'O dia escolhido já passou neste mês: a primeira busca pode sair já na próxima madrugada.'
+      : null;
   return [
     `${estimateNote(settings)} ${PAID_WHEN}`,
     soon,
