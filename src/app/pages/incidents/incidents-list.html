@@ -11,7 +11,7 @@
       (statusChange)="onTab($event)"
       [filtersActive]="filtered()"
       (clearFilters)="clearFilters()"
-      [resultCount]="filtered() && !loading() ? total() : null"
+      [resultCount]="filtered() && !loading() && !error() ? total() : null"
       [resultNoun]="noun"
     >
       @if (!vehicleIdPrefilter()) {
@@ -141,7 +141,7 @@
                    focus:outline-none focus:ring-2 focus:ring-primary-400"
           >
             @for (opt of resolutionOptions; track opt.value) {
-              <option [value]="opt.value">{{ resolutionDimensionLabel }}: {{ opt.label }}</option>
+              <option [value]="opt.value">Situação: {{ opt.label }}</option>
             }
           </select>
         </div>

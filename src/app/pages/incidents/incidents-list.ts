@@ -40,7 +40,6 @@ import {
   IncidentInsuranceStatus,
   IncidentResolutionStatus,
   IncidentType,
-  RESOLUTION_DIMENSION_LABEL,
   VehicleIncidentListItem,
 } from '../../types/vehicle-incident.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
@@ -131,7 +130,6 @@ export class IncidentsList implements OnInit {
   protected readonly insuranceOptions = INCIDENT_INSURANCE_FILTER_OPTIONS;
   protected readonly sortOptions = INCIDENT_SORT_OPTIONS;
 
-  protected readonly resolutionDimensionLabel = RESOLUTION_DIMENSION_LABEL;
   protected readonly insuranceDimensionLabel = INSURANCE_DIMENSION_LABEL;
 
   protected readonly items = this.incidentsService.items;

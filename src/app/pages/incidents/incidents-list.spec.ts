@@ -105,6 +105,16 @@ describe('IncidentsList', () => {
     return fixture;
   }
 
+  /** QA in production (24/12, A5): two filters said "Veículo: Todos". */
+  it('no two filters say the same thing before a choice', () => {
+    const host = render().nativeElement as HTMLElement;
+    const first = [...host.querySelectorAll('select')].map((s) => s.options[0].textContent?.trim());
+
+    expect(first).toContain('Veículo: Todos');
+    expect(first).toContain('Situação: Todos');
+    expect(new Set(first).size).toBe(first.length);
+  });
+
   it('mostra as duas situações com o prefixo da sua dimensão', () => {
     const fixture = render();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';

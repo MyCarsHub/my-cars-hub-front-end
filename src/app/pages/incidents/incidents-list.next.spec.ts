@@ -8,6 +8,7 @@ import {
   confirmDialog,
   dialogButtons,
   expectAnswerAfterLeaving,
+  expectFailedList,
   expectListRecipe,
   expectOwnedErrors,
   expectTabsWithoutCounts,
@@ -228,5 +229,10 @@ describe('Sinistros, new look', () => {
     service.error.set('Não foi possível carregar os sinistros.');
     await settle();
     expect(list()).toContain('Tentar');
+  });
+
+  it('a list that failed says no total, and trying again reads its numbers too', async () => {
+    const opened = await open('/lista?status=RESOLVED');
+    await expectFailedList(opened, opened.service.error, opened.service.query);
   });
 });
