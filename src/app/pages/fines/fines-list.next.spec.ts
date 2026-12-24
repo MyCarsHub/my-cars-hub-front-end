@@ -9,6 +9,7 @@ import {
   confirmDialog,
   dialogButtons,
   expectAnswerAfterLeaving,
+  expectFailedList,
   expectListRecipe,
   expectOwnedErrors,
   expectTabsWithoutCounts,
@@ -64,6 +65,8 @@ async function open(url = '/lista', service = fines(), page: typeof FinesList | 
   ], newLook);
   return { ...opened, service, notify };
 }
+
+const CAR = '11111111-2222-4333-8444-555555555555';
 
 afterEach(() => TestBed.resetTestingModule());
 
@@ -129,10 +132,10 @@ describe('Multas, new look', () => {
 
   it('filters come back from the address; the search, that may be a name, never goes there', async () => {
     const { service, router, el, settle } = await open(
-      '/lista?cartao=vencendo&gravidade=MEDIA&de=2026-01-01&ate=2026-02-01&veiculo=v1&ordem=due_date_asc&pagina=2',
+      `/lista?cartao=vencendo&gravidade=MEDIA&de=2026-01-01&ate=2026-02-01&veiculo=${CAR}&ordem=due_date_asc&pagina=2`,
     );
     expect(service.list).toHaveBeenLastCalledWith(
-      expect.objectContaining({ dueWithinDays: 7, severity: 'MEDIA', from: '2026-01-01', to: '2026-02-01', vehicleId: 'v1', page: 1 }),
+      expect.objectContaining({ dueWithinDays: 7, severity: 'MEDIA', from: '2026-01-01', to: '2026-02-01', vehicleId: CAR, page: 1 }),
     );
     vi.useFakeTimers();
     const box = el.querySelector<HTMLInputElement>('input[type="search"]')!;
@@ -225,9 +228,9 @@ describe('Multas, new look', () => {
   });
 
   it('a car chosen in the address has its own numbers; without it, the company again', async () => {
-    const { el, kpi, tab, service, settle } = await open('/lista?veiculo=v1');
+    const { el, kpi, tab, service, settle } = await open(`/lista?veiculo=${CAR}`);
     expect(service.summary).not.toHaveBeenCalled();
-    expect(service.query.mock.calls.every(([f]) => f.vehicleId === 'v1')).toBe(true);
+    expect(service.query.mock.calls.every(([f]) => f.vehicleId === CAR)).toBe(true);
     expect(kpi('open').textContent).toMatch(/260.*2 multas/s);
     expect(tab('Em aberto').textContent).toContain('4');
     service.query.mockClear();
@@ -254,5 +257,17 @@ describe('Multas, new look', () => {
     dock.head.set('detail');
     TestBed.tick();
     expect(dock.offer()!.label()).toBe('Nova multa');
+  });
+
+  it('a list that failed says no total, and trying again reads its numbers too', async () => {
+    const opened = await open('/lista?status=PAID');
+    await expectFailedList(opened, opened.service.error, opened.service.query);
+  });
+
+  it('a car in the address that is not an id is dropped: it would go into the path of the API', async () => {
+    const { service } = await open('/lista?veiculo=../../x');
+    for (const [filters] of [...service.list.mock.calls, ...service.query.mock.calls]) {
+      expect(filters?.vehicleId).toBeUndefined();
+    }
   });
 });

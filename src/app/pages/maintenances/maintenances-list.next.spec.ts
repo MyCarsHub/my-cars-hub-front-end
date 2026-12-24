@@ -8,6 +8,7 @@ import {
   confirmDialog,
   dialogButtons,
   expectAnswerAfterLeaving,
+  expectFailedList,
   expectListRecipe,
   expectOwnedErrors,
   expectTabsWithoutCounts,
@@ -78,6 +79,8 @@ async function open(url = '/lista', service = maintenances(), page: typeof Maint
 const dialogButton = (words: string) => dialogButtons().find((b) => b.textContent!.trim() === words)!;
 
 beforeEach(() => vi.useFakeTimers({ now: new Date('2026-12-23T15:00:00Z'), toFake: ['Date'] }));
+const CAR = '11111111-2222-4333-8444-555555555555';
+
 afterEach(() => {
   vi.useRealTimers();
   TestBed.resetTestingModule();
@@ -114,9 +117,9 @@ describe('Manutenções, new look', () => {
   });
 
   it('filters come from the address and go back to it', async () => {
-    const { service, tab, settle, router } = await open('/lista?tipo=TIRE&veiculo=v1&ordem=cost_desc&pagina=2');
+    const { service, tab, settle, router } = await open(`/lista?tipo=TIRE&veiculo=${CAR}&ordem=cost_desc&pagina=2`);
     expect(service.list).toHaveBeenLastCalledWith(
-      expect.objectContaining({ type: 'TIRE', vehicleId: 'v1', sort: 'cost_desc', page: 1 }),
+      expect.objectContaining({ type: 'TIRE', vehicleId: CAR, sort: 'cost_desc', page: 1 }),
     );
     expect(tab('Todas').textContent!.trim()).toBe('Todas');
     tab('Agendadas').click();
@@ -199,9 +202,9 @@ describe('Manutenções, new look', () => {
   });
 
   it('a car chosen in the address has its own numbers; without it, the company again', async () => {
-    const { el, kpi, tab, service, dashboard, settle } = await open('/lista?veiculo=v1');
+    const { el, kpi, tab, service, dashboard, settle } = await open(`/lista?veiculo=${CAR}`);
     expect(dashboard.loadOverview).not.toHaveBeenCalled();
-    expect(service.query.mock.calls.every(([f]) => f.vehicleId === 'v1')).toBe(true);
+    expect(service.query.mock.calls.every(([f]) => f.vehicleId === CAR)).toBe(true);
     expect(kpi('spent').textContent).toMatch(/280.*Desde a compra/s);
     expect(tab('Concluídas').textContent).toContain('3');
     service.query.mockClear();
@@ -266,5 +269,17 @@ describe('Manutenções, new look', () => {
     expect(kpi('open').textContent).toMatch(/3.*1 na oficina/s);
     expect(kpi('spent').textContent).toMatch(/280.*Desde a compra/s);
     expect(el.textContent).toContain('TST-1A11, Fiat Argo');
+  });
+
+  it('a list that failed says no total, and trying again reads its numbers too', async () => {
+    const opened = await open('/lista?status=DONE');
+    await expectFailedList(opened, opened.service.error, opened.service.query);
+  });
+
+  it('a car in the address that is not an id is dropped: it would go into the path of the API', async () => {
+    const { service } = await open('/lista?veiculo=../../x');
+    for (const [filters] of [...service.list.mock.calls, ...service.query.mock.calls]) {
+      expect(filters?.vehicleId).toBeUndefined();
+    }
   });
 });

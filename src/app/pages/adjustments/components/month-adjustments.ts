@@ -119,7 +119,7 @@ export class MonthAdjustments implements OnInit {
     readFilters: (url) => {
       this.month.read(url);
       this.status.set(url.oneOf('status', ADJUSTMENT_TABS.map((t) => t.value), 'ALL'));
-      this.driverId.set(url.text('motorista'));
+      this.driverId.set(url.id('motorista'));
     },
     filters: () => ({
       [MONTH_PARAM]: this.month.param(),

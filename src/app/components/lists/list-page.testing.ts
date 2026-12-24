@@ -1,5 +1,5 @@
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
-import { EnvironmentProviders, Provider, Type } from '@angular/core';
+import { EnvironmentProviders, Provider, Type, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -99,6 +99,26 @@ export async function expectAnswerAfterLeaving(
   good.answer.next(undefined);
   good.answer.complete();
   expect(good.notify.success).not.toHaveBeenCalled();
+}
+
+/**
+ * The list failed with a filter on: the total of the filter before is not said, and trying again
+ * reads the numbers above (`numbers`) too.
+ */
+export async function expectFailedList(
+  { el, settle }: OpenedList,
+  error: WritableSignal<string | null>,
+  numbers: Mock,
+): Promise<void> {
+  const results = () => el.querySelector('[data-list-results]')!.textContent!;
+  expect(results()).toMatch(/\d/);
+  error.set('Não foi possível carregar.');
+  await settle();
+  expect(results()).not.toMatch(/\d/);
+  numbers.mockClear();
+  buttonNamed(el, 'app-data-list', 'Tentar').click();
+  await settle();
+  expect(numbers).toHaveBeenCalled();
 }
 
 /** Every request behind the numbers has its failure owned: a dash, never a notice for each. */

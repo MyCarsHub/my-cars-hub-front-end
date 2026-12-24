@@ -159,7 +159,7 @@ export class MaintenancesList implements OnInit {
     page: this.page,
     readFilters: (url) => {
       this.statusFilter.set(url.oneOf('status', MAINTENANCE_TABS.map((t) => t.value), ''));
-      if (!this.vehicleIdPrefilter()) this.vehicleFilter.set(url.text('veiculo'));
+      if (!this.vehicleIdPrefilter()) this.vehicleFilter.set(url.id('veiculo'));
       this.typeFilter.set(url.oneOf('tipo', MAINTENANCE_TYPE_OPTIONS.map((o) => o.value), ''));
       this.sort.set(url.oneOf('ordem', MAINTENANCE_SORT_OPTIONS.map((o) => o.value), DEFAULT_SORT));
     },

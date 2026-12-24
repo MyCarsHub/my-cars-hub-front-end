@@ -11,7 +11,7 @@ import type { AdjustmentListQuery } from '../../types/adjustment.types';
 import { AdjustmentsList } from './adjustments-list';
 
 const row = (over: object) => ({
-  id: 'a1', driverId: 'd1', driverName: 'Anderson Exemplo da Silva', description: 'Pedágio de novembro',
+  id: 'a1', driverId: '22222222-3333-4444-8555-666666666666', driverName: 'Anderson Exemplo da Silva', description: 'Pedágio de novembro',
   amountCents: 18000, dueDate: '2026-12-18', status: 'PENDING', pixAvailable: true, rentalId: 'r1', chargeId: 'c1', ...over,
 });
 const ROWS = [
@@ -32,7 +32,7 @@ const notes = { success: vi.fn(), error: vi.fn() };
 /** 101 drivers in pages of 100, like the server gives them. */
 const drivers = {
   list: vi.fn(({ page = 0 }: { page?: number }, _options?: object) =>
-    of({ content: [{ id: page ? 'd101' : 'd1', name: page ? 'ZULEICA MODELO' : 'ANDERSON EXEMPLO' }], page, size: 100, total: 101 }),
+    of({ content: [{ id: page ? 'd101' : '22222222-3333-4444-8555-666666666666', name: page ? 'ZULEICA MODELO' : 'ANDERSON EXEMPLO' }], page, size: 100, total: 101 }),
   ),
 };
 
@@ -84,10 +84,10 @@ describe('Ajustes, new look', () => {
 
   it('month, situation and driver come from the address; the search never goes there', async () => {
     const { el, service, settle, router, step } = await open(
-      '/lista?mes=2026-11&status=OVERDUE&motorista=d1',
+      '/lista?mes=2026-11&status=OVERDUE&motorista=22222222-3333-4444-8555-666666666666',
     );
     expect(service.list).toHaveBeenLastCalledWith(
-      expect.objectContaining({ month: '2026-11', status: 'OVERDUE', driverId: 'd1', page: 0 }),
+      expect.objectContaining({ month: '2026-11', status: 'OVERDUE', driverId: '22222222-3333-4444-8555-666666666666', page: 0 }),
     );
     const box = el.querySelector<HTMLInputElement>('app-list-toolbar input[type="search"]')!;
     box.value = 'Anderson';

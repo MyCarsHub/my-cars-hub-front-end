@@ -188,7 +188,7 @@ export class FineListFilters extends SheetFilters {
       card === 'decidir' ? RESPONSIBILITY_PENDING_CHIP : card === 'vencendo' ? 'PENDING' : card ? '' : status,
     );
     this.tile.set(card === 'motorista' ? 'driver' : card === 'vencendo' ? 'dueSoon' : null);
-    if (!this.car()) this.vehicle.set(url.text('veiculo'));
+    if (!this.car()) this.vehicle.set(url.id('veiculo'));
     this.severity.set(url.oneOf('gravidade', FINE_SEVERITY_OPTIONS.map((o) => o.value), ''));
     if (isDay(url.text('de'))) this.from.set(url.text('de'));
     if (isDay(url.text('ate'))) this.to.set(url.text('ate'));
