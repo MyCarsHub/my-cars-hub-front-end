@@ -34,9 +34,18 @@ import type {
 } from '../../../types/rental.types';
 import { formatPersonName, formatPlate, formatVehicleLabel } from '../../../utils/display-format';
 import { rentalStatusMeta } from '../../../utils/status-maps';
-import { NOTES_MAX, firstDueHint, notesCounter } from '../rental-create/cards/terms-rules';
+import { unbrokenMoney } from '../../../utils/unbroken-money';
+import { ptBrMoneyCents } from '../../../utils/validators/ptbr-money.validator';
+import {
+  NOTES_MAX,
+  dueStep,
+  firstDueHint,
+  interestPerDayCents,
+  notesCounter,
+} from '../rental-create/cards/terms-rules';
 import { initialsOf } from '../rental-create/create-rules';
 import { RentalForm } from '../rental-form';
+import { formatBrl } from '../rental-preflight';
 import { dShort, periodWords, plural, weekdayLong } from '../rental-wizard/wizard-format';
 import { RentalService } from '../rental.service';
 import { ChoiceField } from './choice-field';
@@ -209,10 +218,20 @@ export class RentalFormNext extends RentalForm {
 
   protected readonly termsTexts = computed<TermsTexts>(() => ({
     firstPayment: firstDueHint(this.formValue().firstPaymentDate, this.billingFrequency()),
-    fine: this.lateFineHint(),
-    interest: this.lateInterestHint(),
+    firstPaymentTip: `A primeira cobrança vence nessa data. As outras vêm ${dueStep(this.billingFrequency())} a partir dela.`,
+    fine:
+      this.formValue().lateFineType === 'FIXED'
+        ? unbrokenMoney(this.lateFineHint())
+        : 'Percentual sobre o valor de cada cobrança atrasada.',
+    interest: this.interestText(),
     legacyInterest: this.legacyInterestNotice(),
   }));
+  /** Quanto custa cada dia de atraso; sem juros ou sem valor, a faixa que o servidor aceita. */
+  private readonly interestText = computed(() => {
+    const { lateInterestPercent, periodRateReais } = this.formValue();
+    const day = interestPerDayCents(lateInterestPercent, ptBrMoneyCents(periodRateReais) ?? 0);
+    return unbrokenMoney(day === null ? this.lateInterestHint() : `Cerca de ${formatBrl(day)} por dia de atraso.`);
+  });
   protected readonly termsMessages: TermsMessages = {
     firstPayment: this.firstPaymentMessages,
     fine: this.lateFineValueMessages,

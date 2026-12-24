@@ -105,6 +105,30 @@ describe('RentalFormNext', () => {
     expect(test('rental-bar')!.querySelector('[data-action]')).toBeNull();
   });
 
+  it('as dicas do atraso são as do desenho, e o valor não se separa do R$', async () => {
+    await open({ lateFineType: 'PERCENT', lateFineValue: 200, lateInterestPercent: 100 } as never);
+    const hints = () => el().querySelector('app-rf-terms')!.textContent!;
+    expect(hints()).toContain('Percentual sobre o valor de cada cobrança atrasada.');
+    expect(hints()).toContain('Cerca de R$\u00a00,20 por dia de atraso.');
+    expect(hints()).not.toMatch(/Equivale|Faixa aceita|R\$ \d/);
+    // Sem juros não há conta a mostrar: fica quanto dá para digitar.
+    await type('rental-late-interest', '');
+    expect(hints()).toContain('Deixe vazio ou 0 para não cobrar.');
+  });
+
+  it('"Primeira cobrança vence em" explica a data no (i)', async () => {
+    await open();
+    const field = el().querySelector('app-form-date:has(#rental-first-payment), app-rf-terms app-form-date')!;
+    const info = field.querySelector<HTMLButtonElement>('app-info-tip button')!;
+    const tip = document.getElementById(info.getAttribute('aria-controls')!) ?? field.querySelector('[role="note"]')!;
+    expect(info.getAttribute('aria-label')).toBe('Explicar Primeira cobrança vence em');
+    expect((tip as HTMLElement).hidden).toBe(true);
+    info.click();
+    await settle();
+    expect((tip as HTMLElement).hidden).toBe(false);
+    expect(tip.textContent!.trim()).toBe('A primeira cobrança vence nessa data. As outras vêm a cada 7 dias a partir dela.');
+  });
+
   it('a barra e a frase dizem o nome de tudo o que falta', async () => {
     await open();
     await type('rental-daily', '');
