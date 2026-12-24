@@ -194,8 +194,22 @@ describe('Manutenções, new look', () => {
     expectOwnedErrors(service.query);
   });
 
-  it.each(['tipo=TIRE', 'veiculo=v1'])('%s: the tabs show no count', async (filter) => {
-    expectTabsWithoutCounts((await open(`/lista?${filter}`)).el);
+  it('another filter on: the tabs show no count', async () => {
+    expectTabsWithoutCounts((await open('/lista?tipo=TIRE')).el);
+  });
+
+  it('a car chosen in the address has its own numbers; without it, the company again', async () => {
+    const { el, kpi, tab, service, dashboard, settle } = await open('/lista?veiculo=v1');
+    expect(dashboard.loadOverview).not.toHaveBeenCalled();
+    expect(service.query.mock.calls.every(([f]) => f.vehicleId === 'v1')).toBe(true);
+    expect(kpi('spent').textContent).toMatch(/280.*Desde a compra/s);
+    expect(tab('Concluídas').textContent).toContain('3');
+    service.query.mockClear();
+    [...el.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Limpar filtros')!.click();
+    await settle();
+    expect(dashboard.loadOverview).toHaveBeenCalledTimes(1);
+    expect(service.query.mock.calls.every(([f]) => !f.vehicleId)).toBe(true);
+    expect(kpi('spent').textContent).toContain('1.240');
   });
 
   it("today's look never asks for the numbers of the new one, not even after a delete", async () => {

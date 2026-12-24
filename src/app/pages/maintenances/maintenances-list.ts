@@ -137,13 +137,16 @@ export class MaintenancesList implements OnInit {
     const cars = this.vehiclesById();
     return this.items().map((m) => maintenanceRowView(m, cars.get(m.vehicleId), this.today));
   });
-  protected readonly numbers = new MaintenanceListNumbers(() => this.vehicleIdPrefilter(), this.today);
-  private readonly otherFilters = computed(
-    () => this.typeFilter() !== '' || (this.vehicleFilter() !== '' && !this.vehicleIdPrefilter()),
+  protected readonly numbers = new MaintenanceListNumbers(() => this.vehicleFilter(), this.today);
+  protected readonly filtered = computed(
+    () =>
+      this.statusFilter() !== '' ||
+      this.typeFilter() !== '' ||
+      (this.vehicleFilter() !== '' && !this.vehicleIdPrefilter()),
   );
-  protected readonly filtered = computed(() => this.statusFilter() !== '' || this.otherFilters());
+  /** O carro não esconde as contagens: elas já são dele. */
   protected readonly tabs = computed(() =>
-    tabsWithCounts(MAINTENANCE_TABS, (tab) => this.numbers.count(tab), !this.otherFilters()),
+    tabsWithCounts(MAINTENANCE_TABS, (tab) => this.numbers.count(tab), this.typeFilter() === ''),
   );
   /** "TST-0A10, Chevrolet Onix", na lista de um carro só. */
   protected readonly carLine = computed(() => {
@@ -227,6 +230,7 @@ export class MaintenancesList implements OnInit {
   }
 
   protected reload(page: number): void {
+    this.numbers.follow();
     this.list.reload(page);
   }
 

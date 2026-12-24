@@ -10,7 +10,7 @@ import { FINE_TABS, type FineTotal, fineKpis, fineTotalSources, nextDueSource } 
 
 /**
  * Os números da lista de multas no visual novo: os quatro cartões e as contagens das abas, da
- * empresa ou do carro travado. Só carregam com a chave ligada. Criar num contexto de injeção.
+ * empresa ou do carro da lista, travado ou escolhido. Só carregam com a chave ligada. Criar num contexto de injeção.
  */
 export class FineListNumbers {
   private readonly ui = inject(UiNext);
@@ -19,10 +19,12 @@ export class FineListNumbers {
   private readonly totals = new ListTotals<FineTotal>();
   private readonly days = new ListTotals<'nextDue', string>();
 
-  constructor(
-    private readonly filters: FineListFilters,
-    private readonly car: () => string | undefined,
-  ) {}
+  /** O carro dos números na tela ('' = a empresa); `undefined` = ainda não pedidos. */
+  private loaded: string | undefined;
+
+  constructor(private readonly filters: FineListFilters) {}
+
+  private readonly car = (): string => this.filters.vehicle();
 
   readonly loading = this.totals.loading;
   readonly cards = computed(() =>
@@ -35,12 +37,21 @@ export class FineListNumbers {
   load(): void {
     if (!this.ui.on()) return;
     const car = this.car();
+    this.loaded = car;
     this.totals.load(
       fineTotalSources(
         this.fines,
         car ? { id: car, summary: this.vehicles.getGerenciaSummary(car) } : undefined,
       ),
     );
-    this.days.load({ nextDue: nextDueSource(this.fines, car) });
+    this.days.load({ nextDue: nextDueSource(this.fines, car || undefined) });
+  }
+
+  /** Depois de um filtro: com outro carro (ou nenhum), os números na tela são de outra coisa. */
+  follow(): void {
+    if (this.loaded === undefined || this.loaded === this.car()) return;
+    this.totals.clear();
+    this.days.clear();
+    this.load();
   }
 }

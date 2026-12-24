@@ -15,8 +15,8 @@ import {
 } from './maintenance-list-kpis';
 
 /**
- * Os números da lista de manutenções no visual novo, da empresa ou do carro travado. Só carregam
- * com a chave ligada. Criar num contexto de injeção.
+ * Os números da lista de manutenções no visual novo, da empresa ou do carro da lista, travado ou
+ * escolhido. Só carregam com a chave ligada. Criar num contexto de injeção.
  */
 export class MaintenanceListNumbers {
   private readonly ui = inject(UiNext);
@@ -26,8 +26,11 @@ export class MaintenanceListNumbers {
   private readonly totals = new ListTotals<MaintenanceTotal>();
   private readonly days = new ListTotals<MaintenanceDay, string>();
 
+  /** O carro dos números na tela ('' = a empresa); `undefined` = ainda não pedidos. */
+  private loaded: string | undefined;
+
   constructor(
-    private readonly car: () => string | undefined,
+    private readonly car: () => string,
     private readonly today: string,
   ) {}
 
@@ -48,6 +51,7 @@ export class MaintenanceListNumbers {
   load(spent = true): void {
     if (!this.ui.on()) return;
     const id = this.car();
+    this.loaded = id;
     const { totals, days } = maintenanceSources(
       this.maintenances,
       id
@@ -56,5 +60,13 @@ export class MaintenanceListNumbers {
     );
     this.totals.load(totals);
     this.days.load(days);
+  }
+
+  /** Depois de um filtro: com outro carro (ou nenhum), os números na tela são de outra coisa. */
+  follow(): void {
+    if (this.loaded === undefined || this.loaded === this.car()) return;
+    this.totals.clear();
+    this.days.clear();
+    this.load();
   }
 }

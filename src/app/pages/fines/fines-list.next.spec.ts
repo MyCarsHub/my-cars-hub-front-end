@@ -191,7 +191,7 @@ describe('Multas, new look', () => {
     expect(service.query).toHaveBeenCalled();
   });
 
-  it.each(['gravidade=MEDIA', 'veiculo=v1', 'de=2026-01-01'])('%s: the tabs show no count', async (filter) => {
+  it.each(['gravidade=MEDIA', 'de=2026-01-01'])('%s: the tabs show no count', async (filter) => {
     expectTabsWithoutCounts((await open(`/lista?${filter}`)).el);
   });
 
@@ -222,6 +222,23 @@ describe('Multas, new look', () => {
     service.error.set('Não foi possível carregar as multas.');
     await settle();
     expect(el.querySelector('app-data-list')!.textContent).toContain('Tentar');
+  });
+
+  it('a car chosen in the address has its own numbers; without it, the company again', async () => {
+    const { el, kpi, tab, service, settle } = await open('/lista?veiculo=v1');
+    expect(service.summary).not.toHaveBeenCalled();
+    expect(service.query.mock.calls.every(([f]) => f.vehicleId === 'v1')).toBe(true);
+    expect(kpi('open').textContent).toMatch(/260.*2 multas/s);
+    expect(tab('Em aberto').textContent).toContain('4');
+    service.query.mockClear();
+    tab('Pagas').click();
+    await settle();
+    expect(service.query).not.toHaveBeenCalled();
+    [...el.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Limpar filtros')!.click();
+    await settle();
+    expect(service.summary).toHaveBeenCalledTimes(1);
+    expect(service.query.mock.calls.every(([f]) => !f.vehicleId)).toBe(true);
+    expect(kpi('open').textContent).toMatch(/749.*4 multas/s);
   });
 
   it('one car: its own counts, never the numbers of the company', async () => {

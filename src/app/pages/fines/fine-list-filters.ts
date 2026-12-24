@@ -124,17 +124,25 @@ export class FineListFilters extends SheetFilters {
       ].filter(Boolean).length,
   );
 
-  /** Algo além da aba estreita a lista: as contagens das abas mentiriam ao lado dela. */
+  /**
+   * Algo além da aba e do carro estreita a lista: as contagens das abas mentiriam ao lado dela. O
+   * carro não entra, porque os números já são dele.
+   */
   readonly narrowed = computed(
     () =>
       this.query().trim() !== '' ||
-      (this.vehicle() !== '' && !this.car()) ||
       this.severity() !== '' ||
       this.from() !== '' ||
       this.to() !== '',
   );
 
-  readonly any = computed(() => this.narrowed() || this.status() !== '' || this.tile() !== null);
+  readonly any = computed(
+    () =>
+      this.narrowed() ||
+      (this.vehicle() !== '' && !this.car()) ||
+      this.status() !== '' ||
+      this.tile() !== null,
+  );
 
   onTab(tab: FineTab): void {
     if (this.tile() === 'dueSoon') this.sort.set(DEFAULT_SORT);

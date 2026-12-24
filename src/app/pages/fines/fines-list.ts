@@ -155,7 +155,7 @@ export class FinesList implements OnInit {
     });
   });
 
-  protected readonly numbers = new FineListNumbers(this.filters, () => this.vehicleIdPrefilter());
+  protected readonly numbers = new FineListNumbers(this.filters);
   protected readonly noun = ['multa', 'multas'] as const;
   protected readonly heading = computed(() => (this.vehicleIdPrefilter() ? 'Lista de multas' : 'Multas'));
   /** "TST-0A10, Chevrolet Onix", na lista de um carro só. */
@@ -319,6 +319,7 @@ export class FinesList implements OnInit {
   }
 
   protected reload(page: number): void {
+    this.numbers.follow();
     this.list.reload(page);
   }
 
