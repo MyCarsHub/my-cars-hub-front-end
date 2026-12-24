@@ -207,8 +207,10 @@
   </div>
 </app-default-page-layout>
 
+<!-- A folha do Confira e a de "Criando o aluguel" somem com o componente delas: é daqui que ainda saem. -->
+<div data-sheet-home class="contents">
 @if (confirmOpen() && !(next() && sending()) && confirm(); as c) {
-  <app-rc-confirm-sheet animate.leave="rc-leaving" [model]="c" [saving]="saving()" (create)="confirmCreate()" (closed)="onConfirmClosed($event)" />
+  <app-rc-confirm-sheet [model]="c" [saving]="saving()" (create)="confirmCreate()" (closed)="onConfirmClosed($event)" />
 }
 @if (blockReasons(); as reasons) {
   <app-rc-blocked-sheet [reasons]="reasons" [unconfirmed]="unconfirmed()" (closed)="onBlockedClosed($event)" />
@@ -217,7 +219,8 @@
   <app-rc-offline-sheet [unconfirmed]="unconfirmed()" [saved]="savedLines()" (retry)="retryOffline()" (later)="cancel()" (closed)="offline.set(false)" />
 }
 @if (next() && (sending() || doneSteps()) && sendingView(); as view) {
-  <app-rc-created-sheet animate.leave="rc-leaving" [view]="view" [model]="doneSteps()" [photo]="pickedVehicle()?.photoUrl ?? null" photoAlt=""
+  <app-rc-created-sheet [view]="view" [model]="doneSteps()" [photo]="pickedVehicle()?.photoUrl ?? null" photoAlt=""
     (open)="openRental()" (again)="restart()" />
 }
+</div>
 }

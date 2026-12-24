@@ -50,21 +50,21 @@ const CAR_EDGE = { front: 3, span: 1.08, feather: 11.5 } as const;
     </div>
 
     <div class="dark floor bg-surface text-white">
-      <span class="absolute top-2 left-1/2 h-1 w-9.5 -translate-x-1/2 rounded-full bg-white opacity-35 md:hidden" aria-hidden="true"></span>
+      <span class="grab rounded-full bg-white md:hidden" aria-hidden="true"></span>
       <div class="words">
-        <div class="shrink-0 md:w-60">
+        <div class="count shrink-0">
           <p class="m-0 text-base text-pretty text-fg-muted">{{ view().label }}</p>
-          <p class="mt-0.5 mb-2.5 -ml-1 flex items-start text-8xl leading-none font-extralight tracking-[-0.06em]" aria-hidden="true">
-            <span data-testid="sending-percent">{{ percent() }}</span><span class="mt-1.5 ml-1.5 text-3xl font-light tracking-normal">%</span>
+          <p class="number" aria-hidden="true">
+            <span data-testid="sending-percent">{{ percent() }}</span><span class="unit text-3xl font-light">%</span>
           </p>
         </div>
         <ol class="m-0 flex min-w-0 grow list-none flex-col p-0">
           @for (step of steps(); track step.title) {
-            <li class="step min-h-13 md:min-h-16" data-testid="sending-step" [attr.data-done]="step.isDone">
-              <span class="relative size-8.5" aria-hidden="true">
+            <li class="step" data-testid="sending-step" [attr.data-done]="step.isDone">
+              <span class="relative dial-box" aria-hidden="true">
                 @if (!step.isDone) {
                   <svg class="dial" [class.idle]="step.isActive && waiting()" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
-                    <circle cx="17" cy="17" r="15" class="text-surface-strong" />
+                    <circle cx="17" cy="17" r="15" class="track" />
                     @if (step.isActive) {
                       <circle cx="17" cy="17" r="15" pathLength="100" stroke-dasharray="100 120" [attr.stroke-dashoffset]="step.left" />
                     }
@@ -72,13 +72,13 @@ const CAR_EDGE = { front: 3, span: 1.08, feather: 11.5 } as const;
                 }
                 @if (step.isDone) {
                   <svg class="done absolute inset-0 overflow-visible" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="17" cy="17" r="17" stroke="none" class="disc fill-emerald-500" />
+                    <circle cx="17" cy="17" r="17" stroke="none" class="disc" />
                     <path d="M10.5 17.5l4.5 4.5 9-9.5" pathLength="100" class="tick" />
                   </svg>
                 }
               </span>
-              <span class="text-base leading-tight min-[23.5rem]:text-lg transition-colors duration-200" [class.text-fg-faint]="!step.isDone && !step.isActive">{{ step.title }}</span>
-              <span class="max-w-[11ch] truncate text-base text-fg-muted md:max-w-[16ch]">{{ step.note }}</span>
+              <span class="name leading-tight transition-colors duration-200" [class.text-fg-faint]="!step.isDone && !step.isActive">{{ step.title }}</span>
+              <span class="note truncate text-base text-fg-muted">{{ step.note }}</span>
             </li>
           }
         </ol>
@@ -108,13 +108,21 @@ const CAR_EDGE = { front: 3, span: 1.08, feather: 11.5 } as const;
       position: relative; min-height: 25.25rem; padding: 1.75rem 1.25rem max(1.5rem, env(safe-area-inset-bottom));
       border-radius: 2.375rem 2.375rem 0 0; box-shadow: 0 -14px 50px rgb(10 20 60 / 0.28);
     }
-    .step { display: grid; grid-template-columns: 2.125rem 1fr auto; align-items: center; gap: 0.75rem; }
+    .grab { position: absolute; top: 0.5rem; left: 50%; width: 2.375rem; height: 0.25rem; margin-left: -1.1875rem; opacity: 0.35; }
+    .number { display: flex; align-items: flex-start; margin: 0.125rem 0 0.625rem -0.25rem; font-size: calc(2 * var(--text-5xl)); line-height: 1; font-weight: 200; letter-spacing: -0.06em; }
+    .unit { margin: 0.375rem 0 0 0.375rem; letter-spacing: 0; }
+    .dial-box { width: 2.125rem; height: 2.125rem; }
+    .track { stroke: var(--color-surface-strong); }
+    .name { font-size: var(--text-lg); }
+    .note { max-width: 11ch; }
+    .step { min-height: 3.25rem; display: grid; grid-template-columns: 2.125rem 1fr auto; align-items: center; gap: 0.75rem; }
     /* A folha está indo embora sem o aluguel criado: nenhum certo fica na tela. */
     :host-context([inert]) .done { opacity: 0; }
     .dial { position: absolute; inset: 0; transform: rotate(-90deg); }
-    .disc { transform-origin: center; animation: disc 380ms cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+    .disc { fill: var(--color-emerald-500); transform-origin: center; animation: disc 380ms cubic-bezier(0.3, 1.5, 0.5, 1) both; }
     .tick { stroke-dasharray: 100 120; animation: tick 260ms ease-out 130ms backwards; }
 
+    @media (max-width: 23.4rem) { .name { font-size: var(--text-base); } }
     /* Na janela o carro já está no lugar em que o resultado o mostra: só desliza do meio até lá. */
     @media (min-width: 48rem) {
       /* A altura que o resultado tem: a janela não cresce quando ele entra. */
@@ -123,6 +131,9 @@ const CAR_EDGE = { front: 3, span: 1.08, feather: 11.5 } as const;
       .car { top: auto; bottom: 0; left: auto; right: -1.5rem; width: 28rem; margin: 0; transform: translate3d(calc(50% - 50cqw - 1.5rem), -1.5rem, 0); }
       .floor { display: flex; flex-grow: 1; align-items: center; min-height: 0; margin-top: -2.25rem; padding: 2.25rem; }
       .words { display: flex; align-items: center; flex-grow: 1; gap: 2.5rem; }
+      .count { width: 15rem; }
+      .step { min-height: 4rem; }
+      .note { max-width: 16ch; }
     }
     @media (min-width: 64rem) {
       :host { min-height: 40rem; }

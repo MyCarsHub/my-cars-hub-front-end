@@ -113,9 +113,3 @@
 @media (min-width: 1280px) {
   .ui-next app-rental-create .rc-checks { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.625rem; }
 }
-
-/* O Confira que dá lugar a "Criando o aluguel", e ela quando a criação é recusada: a folha ainda sai,
-   em vez de sumir em um quadro. Nada se move aqui: é só o tempo que a página segura a peça, e a mola
-   da folha faz a saída. */
-@keyframes rc-leaving { to { visibility: visible; } }
-.ui-next .rc-leaving { animation: rc-leaving 700ms linear; }

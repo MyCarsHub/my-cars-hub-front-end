@@ -32,6 +32,7 @@ const SHARED_STYLES = `
   :host-context(.dark) .sh-lnk, :host-context(.dark) .kv-mu { color: var(--color-primary-400); }
   .sh-btn:focus-visible, .sh-btn2:focus-visible, .sh-lnk:focus-visible, .kv-mu:focus-visible { outline: 2px solid var(--color-primary-400); outline-offset: 2px; }
   .sh-wd { width: 100%; }
+  .sh-car { position: absolute; width: 1px; opacity: 0; pointer-events: none; }
   :host-context(.ui-next) .sh-ft { display: flex; flex-direction: column; gap: 16px; padding-top: 12px; position: relative; }
   /* Fora do fluxo: a folha não cresce quando a criação começa. */
   .sh-run { position: absolute; inset: 0 0 auto; }
@@ -91,7 +92,7 @@ const SHARED_STYLES = `
           <ng-container [ngTemplateOutlet]="say" />
         } @else {
           <!-- O carro de "Criando o aluguel" já baixa aqui, para a cena não começar vazia. -->
-          <app-car-image class="pointer-events-none absolute size-px opacity-0" aria-hidden="true" tone="light" [priority]="true" sizes="556px" />
+          <app-car-image class="sh-car" aria-hidden="true" tone="light" [priority]="true" sizes="556px" />
         }
       </div>
       <div sheetFooter class="sh-ft">
