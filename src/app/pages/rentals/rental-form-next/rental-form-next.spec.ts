@@ -240,13 +240,18 @@ describe('RentalFormNext', () => {
   it('ativo: o 409 do salvar aparece na linha do carro travado, e a próxima conferência limpa', async () => {
     await open({ status: 'ACTIVE' });
     test('rental-save')!.click();
-    const body = { code: 'VEHICLE_HAS_OPEN_RENTAL', message: 'Este carro já está em outro aluguel.' };
+    // O corpo do período ocupado: o motivo vem no campo, sem `code` (o carro travado não muda).
+    const message =
+      'Este veículo já possui um aluguel reservado ou ativo nesse período. Escolha outro veículo ou ajuste as datas.';
+    const body = { message, fieldErrors: { vehicleId: message } };
     await settle({ 'PUT /rentals/r-1': (r) => r.flush(body, { status: 409, statusText: 'x' }) });
-    expect(test('vehicle-locked-error')!.textContent).toContain('Este carro já está em outro aluguel.');
+    expect(test('vehicle-locked-error')!.textContent).toContain(message);
+    expect(test('rental-bar')!.textContent).toContain('Veículo');
     expect(test('rental-save')!.getAttribute('aria-busy')).toBeNull();
     await type('rental-end', '2027-01-06');
     await checked();
     expect(test('vehicle-locked-error')).toBeNull();
+    expect(test('rental-bar')!.textContent).not.toContain('Veículo');
   });
 
   it('outro aluguel no endereço é outra tela: nada do primeiro fica', async () => {
