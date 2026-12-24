@@ -1,0 +1,57 @@
+<app-data-list
+  [columns]="columns"
+  [rows]="rows()"
+  [rowId]="rowId"
+  [loading]="loading()"
+  [error]="error()"
+  [filtered]="filtered()"
+  noMatchText="Nenhuma vistoria encontrada com estes filtros."
+  emptyText="Nenhuma vistoria ainda. Quando um motorista enviar as fotos pelo celular, ela aparece aqui para você aprovar."
+  ariaLabel="Vistorias"
+  pictureShape="wide"
+  cardsBelow="lg"
+  [fit]="true"
+  [rowTarget]="true"
+  [animateRows]="true"
+  [actionsLabel]="actionsLabel"
+  [menuHeader]="menuHeader"
+  [page]="page()"
+  [totalPages]="totalPages()"
+  [total]="total()"
+  [itemNoun]="noun"
+  (rowActivate)="open($event)"
+  (pageChange)="pageChange.emit($event)"
+  (retry)="retry.emit()"
+  (clearFilters)="clearFilters.emit()"
+>
+  <ng-template dataListLeading let-row><app-vehicle-thumb [vehicle]="asRow(row).picture" /></ng-template>
+
+  <ng-template dataListCell="vehicle" let-row let-card="card">
+    @let r = asRow(row);
+    <a
+      data-open-inspection
+      [routerLink]="[root, r.id]"
+      [attr.aria-label]="r.action + ' do veículo ' + r.plate"
+      class="block rounded-lg font-semibold text-fg tabular-nums focus:outline-none
+             focus-visible:ring-2 focus-visible:ring-primary-400"
+      >{{ r.plate }}</a
+    >
+    <!-- On the phone the model stays on the page of the inspection: the photo says which car it is. -->
+    @if (!card) {
+      <span class="block mt-1 text-xs font-normal text-fg-subtle">{{ r.model }}</span>
+    }
+  </ng-template>
+
+  <ng-template dataListCell="status" let-row let-card="card">
+    @let r = asRow(row);
+    <app-status-chip size="sm" [tone]="r.status.tone" data-inspection-status>{{ r.status.label }}</app-status-chip>
+    @if (card) {
+      <span data-inspection-note class="block mt-1 tabular-nums">{{ r.note }}</span>
+    }
+  </ng-template>
+
+  <ng-template dataListActions let-row>
+    @let r = asRow(row);
+    <a role="menuitem" dataListMenuItem [routerLink]="[root, r.id]">{{ r.action }}</a>
+  </ng-template>
+</app-data-list>

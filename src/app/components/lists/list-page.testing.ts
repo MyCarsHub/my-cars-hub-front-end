@@ -66,8 +66,11 @@ function buttonNamed(el: ParentNode, scope: string, words: string): HTMLElement 
   )!;
 }
 
-/** The recipe of every list: this order, four cards, one orange action, nothing nested. */
-export function expectListRecipe(el: HTMLElement, create: string): void {
+/**
+ * The recipe of every list: this order, four cards, one orange action, nothing nested.
+ * `create`: where the orange action goes; `null` = it is a button that asks something first.
+ */
+export function expectListRecipe(el: HTMLElement, create: string | null): void {
   const order = ['h1', '[data-list-top]', 'app-list-kpis', 'app-filter-chip-group', 'app-data-list'];
   order
     .map((s) => el.querySelector(s)!)
@@ -76,7 +79,7 @@ export function expectListRecipe(el: HTMLElement, create: string): void {
       return b;
     });
   expect(el.querySelectorAll('[data-kpi]')).toHaveLength(4);
-  expect(el.querySelector('app-list-create a')!.getAttribute('href')).toBe(create);
+  expect(el.querySelector('app-list-create a, app-list-create button')!.getAttribute('href')).toBe(create);
   expect(el.querySelector('a a, a button, button a, button button')).toBeNull();
   expect(el.textContent).not.toMatch(/[·•]/);
 }

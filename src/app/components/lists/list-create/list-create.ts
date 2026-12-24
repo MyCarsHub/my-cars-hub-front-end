@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { DockCreate, DockStore, offerDockAction } from '../../core/dock/dock.store';
@@ -11,33 +11,47 @@ import { Icon } from '../../core/icon/icon';
  *
  * Below `lg` the shell's bottom bar has the same action under the thumb, and this one steps aside
  * (`appDockCreate`); without the bar it stays, so the action never disappears. In the list of one
- * vehicle the bar has the way back, and this action goes beside it.
+ * vehicle the bar has the way back, and this action goes beside it. The bar only knows links by
+ * itself, so an action without one (`pressed`) is always offered to it.
  */
 @Component({
   selector: 'app-list-create',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Button, Icon, RouterLink],
   hostDirectives: [DockCreate],
-  host: { class: 'block shrink-0', '[class.hidden]': 'inDetail()' },
+  host: { class: 'block shrink-0', '[class.hidden]': 'inBar()' },
   template: `
-    <a appButton [routerLink]="link()" [attr.aria-label]="label()"><app-icon name="plus" /> {{ short() }}</a>
+    @if (link(); as to) {
+      <a appButton [routerLink]="to" [attr.aria-label]="label()"><app-icon name="plus" /> {{ short() }}</a>
+    } @else {
+      <button type="button" appButton [attr.aria-label]="label()" (click)="pressed.emit()">
+        <app-icon name="plus" /> {{ short() }}
+      </button>
+    }
   `,
 })
 export class ListCreate {
-  readonly link = input.required<string>();
+  /** `null`: the action needs an answer first (which car?), and the page asks on `pressed`. */
+  readonly link = input<string | null>(null);
   readonly label = input.required<string>();
+  readonly pressed = output<void>();
   /** Only "Novo" is drawn: the page title already says of what. The full label is the spoken name. */
   protected readonly short = computed(() => this.label().split(' ', 1)[0]);
 
   private readonly dock = inject(DockStore);
-  protected readonly inDetail = computed(() => this.dock.head() === 'detail');
+  private readonly offered = computed(() => this.dock.head() === 'detail' || !this.link());
+  protected readonly inBar = computed(() => this.dock.visible() && this.offered());
 
   constructor() {
     const router = inject(Router);
     offerDockAction(
       () => this.label(),
-      () => this.inDetail(),
-      () => void router.navigateByUrl(this.link()),
+      () => this.offered(),
+      () => {
+        const link = this.link();
+        if (link) void router.navigateByUrl(link);
+        else this.pressed.emit();
+      },
       'plus',
     );
   }
