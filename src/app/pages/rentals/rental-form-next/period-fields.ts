@@ -133,7 +133,8 @@ export class PeriodFields {
     computation: (pickup, previous) => {
       const start = untracked(this.start);
       const held = previous?.value;
-      const cleared = pickup === '' && untracked(this.group).controls.pickupDate.pristine;
+      // Só o formulário inteiro em branco leva a hora: apagar o primeiro dia não é apagar a retirada.
+      const cleared = pickup === '' && untracked(this.group).pristine;
       return held && !cleared && joinPickup(held, start) === pickup ? held : splitPickup(pickup, start);
     },
   });

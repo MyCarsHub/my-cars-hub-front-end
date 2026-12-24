@@ -1310,11 +1310,12 @@ export class RentalForm implements OnInit {
       const control = this.form.controls[o.field];
       control.setErrors({ ...(control.errors ?? {}), [SERVER_ERROR_KEY]: { message: o.message } });
       control.markAsTouched();
+      // Travado, ele não revalida: a próxima conferência limpa.
+      if (control.disabled) this.preflightMarked = new Set([...this.preflightMarked, o.field]);
     }
     this.error.set(null);
     this.revealFirstProblem();
-    // As listas voltam com o `openRental` novo: a opção recusada fica desabilitada, com o motivo, e o
-    // validador do campo mantém a mensagem depois de qualquer revalidação.
+    // As listas voltam com o `openRental` novo e desabilitam a opção; o validador mantém a mensagem.
     this.loadPickers();
     return true;
   }
