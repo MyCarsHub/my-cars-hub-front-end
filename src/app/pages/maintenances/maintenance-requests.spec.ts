@@ -183,6 +183,24 @@ describe.each(LOOKS)('Manutenção, o que vai ao servidor ($look)', ({ next }) =
     expect(go).not.toHaveBeenCalled();
   });
 
+  it('a resposta da edição anterior não troca qual manutenção está sendo editada', () => {
+    const http = setup('a');
+    const f = TestBed.createComponent(MaintenanceForm);
+    f.detectChanges();
+    answer(http, f);
+    save(f);
+    const late = http.expectOne((r) => r.method === 'PUT');
+    params.next(convertToParamMap({ id: 'b' }));
+    f.detectChanges();
+    answer(http, f, 'b', { description: 'Pastilhas de freio' });
+    late.flush(ITEM);
+    f.detectChanges();
+    save(f);
+    expect(wire(http.expectOne((r) => r.method === 'PUT'))).toMatchObject({
+      url: '/maintenances/b', body: { description: 'Pastilhas de freio' },
+    });
+  });
+
   describe('a fila de arquivos e a troca de empresa', () => {
     afterEach(() => TestBed.inject(SessionService).clear());
 

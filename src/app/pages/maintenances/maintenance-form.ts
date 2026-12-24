@@ -658,6 +658,8 @@ export class MaintenanceForm implements OnInit {
     save$
       .pipe(
         tap((m) => {
+          // Outra manutenção já está aberta: salvar a dela gravaria por cima desta.
+          if (watch.left()) return;
           this.editingId.set(m.id);
           // A manutenção agora EXISTE, então a tela passou a ser edição de fato. O PUT do
           // reenvio NÃO carrega `vehicleId`: uma troca de veículo seria descartada em silêncio.
