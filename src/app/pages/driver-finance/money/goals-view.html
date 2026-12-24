@@ -136,11 +136,19 @@
                     </dd>
                   </div>
                 </dl>
-                @if (view().saveError) {
-                  <app-alert-banner
-                    variant="error"
-                    message="Não foi possível salvar. Tente novamente."
-                  />
+                @if (view().saveError; as message) {
+                  <app-alert-banner [appInView]="view().lost" variant="error" [message]="message">
+                    @if (view().lost) {
+                      <button
+                        type="button"
+                        data-action="check"
+                        class="mt-1 flex min-h-11 w-fit cursor-pointer items-center rounded font-semibold underline underline-offset-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-current"
+                        (click)="check.emit()"
+                      >
+                        Conferir as metas
+                      </button>
+                    }
+                  </app-alert-banner>
                 }
                 <button
                   type="submit"

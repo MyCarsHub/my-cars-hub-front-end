@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { EMPTY, Observable, catchError, expand, map, of, reduce, switchMap } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -58,7 +58,7 @@ export abstract class DriverFinanceSource {
   abstract update(id: string, request: LedgerItemRequest): Observable<LedgerItem>;
   abstract remove(id: string): Observable<void>;
   /** The goal (null = never configured) and the server's progress against it. */
-  abstract goals(): Observable<DriverGoalsState>;
+  abstract goals(context?: HttpContext): Observable<DriverGoalsState>;
   abstract saveGoals(goals: DriverGoals): Observable<DriverGoalsState>;
   /** The server's aggregates of `from..to` (plus today, goals and the weekdays). */
   abstract dashboard(from: string, to: string): Observable<DriverDashboardData>;
@@ -144,13 +144,15 @@ export class HttpDriverFinanceSource extends DriverFinanceSource {
     return this.http.delete<void>(`${LEDGER}/${encodeURIComponent(id)}`, { context: ownedErrors() });
   }
 
-  goals(): Observable<DriverGoalsState> {
-    return this.http.get<unknown>(GOALS).pipe(map(toGoalsState));
+  goals(context?: HttpContext): Observable<DriverGoalsState> {
+    return this.http.get<unknown>(GOALS, { context }).pipe(map(toGoalsState));
   }
 
   saveGoals(goals: DriverGoals): Observable<DriverGoalsState> {
     const body = { dailyGoalCents: goals.dailyGoal, workDaysPerWeek: goals.workDaysPerWeek };
-    return this.http.put<unknown>(GOALS, body).pipe(map(toGoalsState));
+    return this.http
+      .put<unknown>(GOALS, body, { context: ownedErrors() })
+      .pipe(map(toGoalsState));
   }
 
   dashboard(from: string, to: string): Observable<DriverDashboardData> {

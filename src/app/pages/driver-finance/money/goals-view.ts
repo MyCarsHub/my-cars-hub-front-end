@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { BannerInView } from '../../../components/alert-banner/banner-in-view';
 import { Button } from '../../../components/core/button/button';
 import { Icon } from '../../../components/core/icon/icon';
 import { ListGroup, ListRow } from '../../../components/core/list-group/list-group';
@@ -25,7 +26,9 @@ export interface GoalsViewData {
   readonly days: number;
   readonly dailyError: string | null;
   readonly saving: boolean;
-  readonly saveError: boolean;
+  readonly saveError: string | null;
+  /** The save got no answer: offer to check. */
+  readonly lost: boolean;
   readonly preview: { readonly week: string; readonly month: string };
 }
 
@@ -35,6 +38,7 @@ export interface GoalsViewData {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AlertBanner,
+    BannerInView,
     Button,
     DayBars,
     DefaultPageLayout,
@@ -61,6 +65,7 @@ export class GoalsView {
   readonly daily = output<Event>();
   readonly days = output<number>();
   readonly save = output<void>();
+  readonly check = output<void>();
   readonly retry = output<void>();
 
   protected readonly dayOptions = [1, 2, 3, 4, 5, 6, 7].map((n) => ({
