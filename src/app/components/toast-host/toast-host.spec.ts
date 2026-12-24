@@ -52,6 +52,18 @@ describe('ToastHost', () => {
     expect(toasts[3].className).toContain('bg-red-50');
   });
 
+  it('no escuro do visual novo o fundo é opaco, no tom do alerta, em todos os tipos', () => {
+    for (const kind of ['info', 'success', 'warning', 'error'] as const) {
+      notifications.push(kind, kind, 0);
+    }
+    fixture.detectChanges();
+    for (const toast of renderedToasts()) {
+      expect([...toast.classList]).toEqual(
+        expect.arrayContaining(['next:dark:bg-sheet-alert', 'next:dark:border-sheet-edge']),
+      );
+    }
+  });
+
   it('o botão do aviso faz a ação e fecha o aviso; sem ação não há botão', () => {
     let undone = 0;
     notifications.push('success', 'Sem ação', 0);
