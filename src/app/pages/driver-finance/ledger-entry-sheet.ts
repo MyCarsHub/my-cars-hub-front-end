@@ -211,7 +211,8 @@ export class LedgerEntrySheet {
   protected readonly next = inject(UiNext).on;
 
   /** Highest odometer in what the page loaded — the "Último registro" hint. */
-  readonly lastOdometer = input<number | null>(null);
+  /** `null` = the driver never wrote one down; `undefined` = the page does not know. */
+  readonly lastOdometer = input<number | null | undefined>(null);
 
   readonly saved = output<{ item: LedgerItem; created: boolean }>();
   readonly removed = output<string>();
