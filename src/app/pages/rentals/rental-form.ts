@@ -4,7 +4,7 @@ import {
 } from '../../services/driver-invite-outcome';
 import {
   ChangeDetectionStrategy,
-  Component,
+  Component, DestroyRef,
   ElementRef,
   Injector,
   OnInit,
@@ -40,6 +40,7 @@ import {
 } from '@angular/forms';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../components/core/page-card/page-card';
+import { everyDriver, everyVehicle } from '../../components/lists/every-record';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
@@ -171,6 +172,7 @@ export class RentalForm implements OnInit {
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly stillHere = injectStillHere();
+  private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** V29: true se a company tem template de contrato — controla default do toggle. */
@@ -1196,9 +1198,8 @@ export class RentalForm implements OnInit {
     const failed = (): void => {
       if (requestId === this.pickerRequestId) this.pickersFailed.set(true);
     };
-    this.vehiclesService
-      .list({ size: 500, sort: 'plate_asc', ...availability })
-      .subscribe({
+    everyVehicle(this.vehiclesService, { sort: 'plate_asc', ...availability })
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (res) => {
           if (requestId !== this.pickerRequestId) return;
           this.applyVehicles(res.content ?? []);
@@ -1207,9 +1208,8 @@ export class RentalForm implements OnInit {
         // opções (e a escolha renderizável) por causa de um blip.
         error: failed,
       });
-    this.driverService
-      .list({ size: 500, sort: 'name_asc', ...availability })
-      .subscribe({
+    everyDriver(this.driverService, { sort: 'name_asc', ...availability })
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (res) => {
           if (requestId !== this.pickerRequestId) return;
           this.applyDrivers((res.content ?? []).filter((d) => d.status !== 'SUSPENDED'));

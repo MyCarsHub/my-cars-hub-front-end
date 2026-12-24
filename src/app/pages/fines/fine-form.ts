@@ -19,6 +19,7 @@ import { PageCard } from '../../components/core/page-card/page-card';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { BannerInView } from '../../components/alert-banner/banner-in-view';
 import { BackLink } from '../../components/core/back-link/back-link';
+import { everyDriver, everyVehicle } from '../../components/lists/every-record';
 import { Icon } from '../../components/core/icon/icon';
 import { FormLoading } from '../../components/core/form-board/form-loading';
 import { FieldBox } from '../../components/form-field/field-box';
@@ -245,11 +246,11 @@ export class FineForm implements OnInit {
   }
 
   ngOnInit(): void {
-    this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).subscribe({
+    everyVehicle(this.vehiclesService, { sort: 'plate_asc' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => this.vehicles.set(res.content ?? []),
       error: () => this.vehicles.set([]),
     });
-    this.driverService.list({ size: 500, sort: 'name_asc' }).subscribe({
+    everyDriver(this.driverService, { sort: 'name_asc' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => this.drivers.set(res.content ?? []),
       error: () => this.drivers.set([]),
     });

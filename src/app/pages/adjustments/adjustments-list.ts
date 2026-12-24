@@ -7,7 +7,8 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { toObservable } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { everyDriver } from '../../components/lists/every-record';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { filter, takeUntil } from 'rxjs';
@@ -146,7 +147,7 @@ export class AdjustmentsList implements OnInit {
     this.destroyRef.onDestroy(() => {
       if (this.searchTimer) clearTimeout(this.searchTimer);
     });
-    this.driverService.list({ size: 500, sort: 'name_asc' }).subscribe({
+    everyDriver(this.driverService, { sort: 'name_asc' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => this.drivers.set(res.content ?? []),
       error: () => this.drivers.set([]),
     });

@@ -1,13 +1,15 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnInit,
   computed,
   inject,
   signal,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { toObservable } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { everyVehicle } from '../../components/lists/every-record';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { filter, takeUntil } from 'rxjs';
@@ -75,6 +77,7 @@ const PAGE_SIZE = 20;
 export class ExpensesList implements OnInit {
   private readonly expensesService = inject(ExpensesService);
   private readonly vehiclesService = inject(VehiclesService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   protected readonly vehicleQuery = inject(VehicleQueryFilter);
@@ -143,7 +146,7 @@ export class ExpensesList implements OnInit {
 
   ngOnInit(): void {
     if (this.newLook()) return;
-    this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).subscribe({
+    everyVehicle(this.vehiclesService, { sort: 'plate_asc' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => this.vehicles.set(res.content ?? []),
       error: () => this.vehicles.set([]),
     });

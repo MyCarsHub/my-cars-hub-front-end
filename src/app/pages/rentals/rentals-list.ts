@@ -14,6 +14,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../components/core/page-card/page-card';
+import { everyDriver, everyVehicle } from '../../components/lists/every-record';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { ApiErrorService } from '../../services/api-error.service';
@@ -334,19 +335,14 @@ export class RentalsList implements OnInit {
     this.life.onDestroy(() => this.removal.leave(this.removalPage));
     if (!this.isDriver) {
       // Só para os seletores e os nomes: fora do estado das listas de Veículos e de Motoristas.
-      this.vehiclesService
-        // A foto do carro é do visual novo: hoje a lista não a mostra.
-        .list(
-          { size: 500, sort: 'plate_asc', ...(this.ui.on() && { includePhoto: true }) },
-          { apart: true },
-        )
+      // A foto do carro é do visual novo: hoje a lista não a mostra.
+      everyVehicle(this.vehiclesService, { sort: 'plate_asc', ...(this.ui.on() && { includePhoto: true }) })
         .pipe(takeUntilDestroyed(this.life))
         .subscribe({
           next: (res) => this.vehicles.set(res.content ?? []),
           error: () => this.vehicles.set([]),
         });
-      this.driverService
-        .list({ size: 500, sort: 'name_asc' }, { apart: true })
+      everyDriver(this.driverService, { sort: 'name_asc' })
         .pipe(takeUntilDestroyed(this.life))
         .subscribe({
           next: (res) => this.drivers.set(res.content ?? []),

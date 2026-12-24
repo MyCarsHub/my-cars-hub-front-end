@@ -16,6 +16,7 @@ import { EMPTY, Observable, catchError, finalize, of, switchMap, tap } from 'rxj
 import { NgTemplateOutlet } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { BackLink } from '../../components/core/back-link/back-link';
+import { everyVehicle } from '../../components/lists/every-record';
 import { FormLoading } from '../../components/core/form-board/form-loading';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { StepProgress } from '../../components/core/step-progress/step-progress';
@@ -57,10 +58,7 @@ import {
 } from '../../types/maintenance.types';
 import { PendingMaintenanceDoc } from './maintenance-document-upload';
 import { formatDocumentSize } from '../../components/documents/document-file-rules';
-import {
-  PendingDocumentsBlock,
-  PendingSlotView,
-} from '../../components/documents/pending-documents-block';
+import { PendingDocumentsBlock, PendingSlotView } from '../../components/documents/pending-documents-block';
 import { formatBRL } from '../../types/dashboard.types';
 import type { Vehicle, VehicleListItem } from '../../types/vehicle.types';
 import { MaintenanceFormBoard } from './form/maintenance-form-board';
@@ -403,7 +401,7 @@ export class MaintenanceForm implements OnInit {
       this.load(id);
       return;
     }
-    this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).pipe(this.visit.whileOpen()).subscribe({
+    everyVehicle(this.vehiclesService, { sort: 'plate_asc' }).pipe(this.visit.whileOpen()).subscribe({
       next: (res) => this.vehicles.set(res.content ?? []),
       error: () => this.vehicles.set([]),
     });

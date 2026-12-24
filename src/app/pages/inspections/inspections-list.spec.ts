@@ -912,14 +912,14 @@ describe('InspectionsList', () => {
       for (const [f] of vehiclesList.mock.calls) expect(f.size).toBe(100);
     });
 
-    it('falha numa pagina do meio mantem as que ja chegaram', () => {
+    it('falha numa pagina do meio nao deixa uma lista pela metade', () => {
       vehiclesList.mockImplementation((f: { page: number }) =>
         f.page === 0
           ? of({
               content: [{ id: 'veh-a', plate: 'AAA0001', model: 'Argo' }],
               page: 0,
-              size: 1,
-              total: 5,
+              size: 100,
+              total: 230,
             })
           : throwError(() => new HttpErrorResponse({ status: 500 })),
       );
@@ -927,7 +927,7 @@ describe('InspectionsList', () => {
       start(fixture)?.click();
       fixture.detectChanges();
 
-      expect(host(fixture).querySelectorAll('[data-start-vehicle] option').length).toBe(2);
+      expect(host(fixture).querySelectorAll('[data-start-vehicle] option').length).toBeLessThan(2);
     });
   });
 

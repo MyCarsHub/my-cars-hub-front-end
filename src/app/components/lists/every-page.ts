@@ -1,4 +1,4 @@
-import { EMPTY, Observable, expand, map } from 'rxjs';
+import { EMPTY, Observable, defer, expand, filter, map, reduce } from 'rxjs';
 
 import type { PagedResponse } from '../../types/paged.types';
 
@@ -7,21 +7,34 @@ export const EVERY_PAGE_SIZE = 100;
 /** A stop for the loop: 2000 records. */
 const MAX_PAGES = 20;
 
+/** The company on screen: pages of two companies are never one list. */
+const company = (): string | null =>
+  typeof sessionStorage === 'undefined' ? null : sessionStorage.getItem('selectedCompanyId');
+
 /**
- * Every record of a list of the server, for a select or to name the car of each row. `ask` requests
- * one page of `EVERY_PAGE_SIZE`. Emits each page as it arrives; a page that fails keeps the ones
- * that already came.
+ * Every record of a list of the server. `ask` requests one page of `EVERY_PAGE_SIZE`; up to that
+ * many records it is one request. Answers once, with everything: a page that fails is an error,
+ * never a shorter list. After a company switch no further page is asked and nothing is answered.
  */
 export function everyPage<T>(
   ask: (page: number) => Observable<PagedResponse<T>>,
-): Observable<readonly T[]> {
-  return ask(0).pipe(
-    expand((res) => {
-      const next = (res.page ?? 0) + 1;
-      const seen = next * (res.size || EVERY_PAGE_SIZE);
-      const more = (res.content ?? []).length > 0 && seen < (res.total ?? 0);
-      return more && next < MAX_PAGES ? ask(next) : EMPTY;
-    }),
-    map((res) => res.content ?? []),
-  );
+): Observable<PagedResponse<T>> {
+  return defer(() => {
+    const asked = company();
+    return ask(0).pipe(
+      expand((res, index) => {
+        const next = index + 1;
+        const more =
+          (res.content ?? []).length > 0 &&
+          next * (res.size || EVERY_PAGE_SIZE) < (res.total ?? 0);
+        return more && next < MAX_PAGES && company() === asked ? ask(next) : EMPTY;
+      }),
+      reduce<PagedResponse<T>, PagedResponse<T> | null>((all, res) => {
+        const content = [...(all?.content ?? []), ...(res.content ?? [])];
+        return { content, page: 0, size: content.length, total: res.total ?? content.length };
+      }, null),
+      filter(() => company() === asked),
+      map((all) => all as PagedResponse<T>),
+    );
+  });
 }
