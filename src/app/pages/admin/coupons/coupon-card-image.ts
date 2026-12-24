@@ -68,9 +68,7 @@ function allPlansLine(period: string | null): string {
 
 export function cardContent(
   coupon: Pick<AdminCoupon, 'planCode' | 'amountOffCents' | 'percentOff' | 'expiresAt'> &
-    Partial<
-      Pick<AdminCoupon, 'allPlans' | 'duration' | 'durationMonths' | 'planCodes' | 'uncoveredPlanCodes'>
-    >,
+    Partial<Pick<AdminCoupon, 'allPlans' | 'duration' | 'durationMonths' | 'plansPeriod'>>,
   code: string,
 ): CardContent {
   const off =

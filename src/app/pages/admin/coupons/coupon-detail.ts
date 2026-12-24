@@ -107,7 +107,7 @@ export class CouponDetail implements OnInit {
     () => this.canShare() && this.isCode() && !!this.code() && this.status().live,
   );
   protected readonly priceRows = computed(() => (this.allPlans() ? couponPriceRows(this.live(), this.plans()) : []));
-  protected readonly priceNote = computed(() => durationNote(this.live()));
+  protected readonly priceNote = computed(() => durationNote(this.live(), this.live().plansPeriod ?? 'BOTH'));
   /** Planos à venda que o cupom não cobre (Product novo na Stripe): avisar e pedir outro cupom. */
   protected readonly uncovered = computed(() =>
     this.allPlans() ? uncoveredNote(this.live().uncoveredPlanCodes, false) : null,

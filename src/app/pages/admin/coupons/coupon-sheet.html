@@ -217,7 +217,7 @@
               <span
                 class="flex min-h-12 items-center gap-2 rounded-xl border bg-surface px-3
                        focus-within:ring-2 focus-within:ring-primary-400"
-                [class]="monthsInvalid() ? 'border-rose-500 dark:border-rose-400' : 'border-edge-field'"
+                [class]="monthsError() ?'border-rose-500 dark:border-rose-400' : 'border-edge-field'"
               >
                 <input
                   type="text"
@@ -226,15 +226,15 @@
                   maxlength="2"
                   placeholder="Quantos meses"
                   [formControl]="monthsControl"
-                  [attr.aria-invalid]="monthsInvalid() ? 'true' : null"
+                  [attr.aria-invalid]="monthsError() ? 'true' : null"
                   data-testid="coupon-months"
                   class="min-h-12 min-w-0 flex-1 bg-transparent text-base text-fg tabular-nums focus:outline-none"
                 />
                 <span class="shrink-0 text-base text-fg-subtle" aria-hidden="true">meses</span>
               </span>
             </label>
-            @if (monthsInvalid()) {
-              <p class="text-sm text-rose-700 dark:text-rose-300" data-testid="coupon-months-error">De 1 a {{ maxMonths }} meses.</p>
+            @if (monthsError(); as message) {
+              <p class="text-sm text-rose-700 dark:text-rose-300" role="alert" data-testid="coupon-months-error">{{ message }}</p>
             }
           }
           <p class="text-xs text-fg-subtle" data-testid="coupon-duration-hint">{{ durationHint() }}</p>

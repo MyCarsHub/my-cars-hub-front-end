@@ -130,7 +130,8 @@ describe('planos que ficam de fora', () => {
     expect(uncoveredNote([...yearly, 'SCALE_MONTHLY_STRIPE'], true, 'MONTHLY')).toBe(
       'O plano Scale mensal não está à venda e fica de fora deste cupom.',
     );
-    const monthlyOnly = { ...BEMVINDO20, planCodes: ['PRO_MONTHLY_STRIPE'], uncoveredPlanCodes: yearly };
+    // Sem a leitura da Stripe (`uncoveredPlanCodes` nulo) o período gravado no cupom continua valendo.
+    const monthlyOnly = { ...BEMVINDO20, uncoveredPlanCodes: null, plansPeriod: 'MONTHLY' as const };
     expect(openCodeMessage('X', monthlyOnly)).toContain('assinar qualquer plano mensal (');
     expect(shareMessage({ code: 'X', coupon: monthlyOnly })).toContain('em qualquer plano mensal: ');
     expect(uncoveredNote([], true)).toBeNull();

@@ -96,7 +96,7 @@ export function durationLabel(months: number | null): string {
   return months === 1 ? '1 mês' : `${months} meses`;
 }
 
-type PlanCoverage = Partial<Pick<AdminCoupon, 'allPlans' | 'planCodes' | 'uncoveredPlanCodes'>>;
+type PlanCoverage = Partial<Pick<AdminCoupon, 'allPlans' | 'plansPeriod'>>;
 type DurationFields = Partial<Pick<AdminCoupon, 'duration' | 'durationMonths'>>;
 
 /** Cupom antigo não traz `duration`: era sempre por meses. */
@@ -203,16 +203,13 @@ export function uncoveredNote(
 }
 
 /** `MONTHLY` em `PRO_MONTHLY_STRIPE`. */
-function periodOf(planCode: string): string | undefined {
+export function periodOf(planCode: string): string | undefined {
   return planCode.split('_')[1];
 }
 
-/** "mensal" ou "anual" quando o cupom de todos os planos deixou o outro período de fora. */
+/** "mensal" ou "anual" quando o cupom de todos os planos foi criado só para um dos períodos. */
 export function coveredPeriod(coupon: PlanCoverage): string | null {
-  const covered = new Set((coupon.planCodes ?? []).map(periodOf));
-  const [only] = covered;
-  const leftOut = (coupon.uncoveredPlanCodes ?? []).some((code) => periodOf(code) !== only);
-  return covered.size === 1 && leftOut ? (PERIOD_LABEL[only ?? ''] ?? null) : null;
+  return coupon.plansPeriod ? PERIOD_LABEL[coupon.plansPeriod] : null;
 }
 
 /** "qualquer plano", ou "qualquer plano mensal". */

@@ -23,8 +23,38 @@ export const DURATION_OPTIONS: readonly SegmentedTabsOption<CouponDuration>[] = 
   { value: 'FOREVER', label: 'Para sempre', testId: 'coupon-duration-forever' },
 ];
 
-export const DURATION_HINT: Record<CouponDuration, string> = {
-  ONCE: 'O desconto entra só na próxima fatura do cliente.',
-  REPEATING: `De 1 a ${MAX_MONTHS} meses. O desconto começa na próxima fatura do cliente.`,
-  FOREVER: 'O desconto começa na próxima fatura e vale em todas, até você desativar o cupom.',
+/** Código que só vale em plano anual: o servidor aceita este número de meses e nenhum outro. */
+export const YEARLY_CODE_MONTHS = 12;
+
+interface MonthsRule {
+  min: number;
+  max: number;
+  error: string;
+}
+
+export const ANY_MONTHS: MonthsRule = { min: 1, max: MAX_MONTHS, error: `De 1 a ${MAX_MONTHS} meses.` };
+export const YEARLY_CODE_ONLY: MonthsRule = {
+  min: YEARLY_CODE_MONTHS,
+  max: YEARLY_CODE_MONTHS,
+  error: `Código para plano anual precisa durar ${YEARLY_CODE_MONTHS} meses.`,
 };
+
+/**
+ * `yearlyOnly` = o cupom só cobre planos anuais. No código aberto a regra é certa; na empresa, só a
+ * prévia diz se vira código ou desconto direto na assinatura, então a dica avisa dos dois casos.
+ */
+export function durationHint(duration: CouponDuration, yearlyOnly: boolean, open: boolean): string {
+  switch (duration) {
+    case 'ONCE':
+      return 'O desconto entra só na próxima fatura do cliente.';
+    case 'FOREVER':
+      return 'O desconto começa na próxima fatura e vale em todas, até você desativar o cupom.';
+    default: {
+      const start = 'O desconto começa na próxima fatura do cliente.';
+      if (!yearlyOnly) return `${ANY_MONTHS.error} ${start}`;
+      return open
+        ? `${YEARLY_CODE_ONLY.error} ${start}`
+        : `${ANY_MONTHS.error} Se virar código, plano anual precisa de ${YEARLY_CODE_MONTHS}. ${start}`;
+    }
+  }
+}

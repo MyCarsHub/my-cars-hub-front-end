@@ -261,6 +261,13 @@ describe('Detalhe — todos os planos', () => {
     expect(q(el, 'detail-price-note')?.textContent).toContain('No mensal, vale nas 3 próximas faturas');
   });
 
+  it('cupom só dos mensais: a nota não promete nada no anual', () => {
+    const { el } = mountDetail({ ...BEMVINDO20, plansPeriod: 'MONTHLY', uncoveredPlanCodes: null });
+    expect(q(el, 'detail-price-note')?.textContent?.trim()).toBe(
+      'Começa na próxima fatura do cliente e vale nas 3 próximas faturas.',
+    );
+  });
+
   it('o botão Compartilhar avisa a página', () => {
     const { fixture, el } = mountDetail(BEMVINDO20);
     const share = vi.fn();

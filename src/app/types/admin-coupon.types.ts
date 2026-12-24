@@ -91,6 +91,8 @@ export interface AdminCoupon {
    * Stripe não respondeu.
    */
   uncoveredPlanCodes?: string[] | null;
+  /** Só todos os planos: o período escolhido na criação, gravado no cupom. `null` = mensal e anual. */
+  plansPeriod?: CouponPlansPeriod | null;
   duration?: CouponDuration;
 }
 
