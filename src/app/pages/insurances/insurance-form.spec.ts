@@ -154,4 +154,17 @@ describe.each(LOOKS)('InsuranceForm — prêmio com máscara de milhar (FIX-0261
       'Informe o início da vigência.',
     );
   });
+
+  it('o que falta inclui a franquia inválida e o fim antes do início, que também travam o salvar', async () => {
+    await setup();
+    const { form, missing } = fixture.componentInstance as unknown as {
+      form: { patchValue(value: Record<string, unknown>): void };
+      missing: () => string[];
+    };
+    expect(missing()).toEqual([]);
+    form.patchValue({ deductibleAmount: -1, endDate: '2025-12-31' });
+    expect(missing()).toEqual(['franquia válida', 'fim da vigência depois do início']);
+    api().submit();
+    expect(update).not.toHaveBeenCalled();
+  });
 });

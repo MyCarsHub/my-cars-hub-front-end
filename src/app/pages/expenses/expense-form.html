@@ -178,7 +178,7 @@
       </ng-template>
       <ng-template #description>
         <app-form-field
-          class="md:col-span-2"
+          [class.md:col-span-2]="!next()"
           label="Descrição"
           controlId="expense-description"
           [required]="true"

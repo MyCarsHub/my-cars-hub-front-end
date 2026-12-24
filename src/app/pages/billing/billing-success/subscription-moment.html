@@ -21,7 +21,7 @@
               }
             </span>
           } @else {
-            Sua assinatura foi ativada com sucesso.
+            {{ justStarted() ? 'Sua assinatura foi ativada com sucesso.' : 'Sua assinatura está ativa.' }}
           }
         </p>
         <a routerLink="/dashboard" class="rise go wide" style="--i: 6">

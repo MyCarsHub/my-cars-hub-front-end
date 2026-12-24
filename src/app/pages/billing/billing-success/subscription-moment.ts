@@ -67,6 +67,12 @@ export class SubscriptionMoment implements OnInit {
     return start ? formatFullDate(start) : null;
   });
 
+  /** O período acabou de começar. Fora disso a página foi só reaberta, e ela não anuncia pagamento. */
+  protected readonly justStarted = computed(() => {
+    const start = parseServerTime(this.subscription().currentPeriodStart)?.getTime();
+    return start !== undefined && Date.now() - start < SAME_PAYMENT_MS;
+  });
+
   /** Uma bolinha por vaga: acesa a livre, apagada a que já tem carro. */
   protected readonly slots = computed(() => {
     const usage = this.summary()?.usage;

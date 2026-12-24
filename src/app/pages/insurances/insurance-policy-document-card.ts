@@ -15,22 +15,12 @@ import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { ApiErrorService } from '../../services/api-error.service';
+import { MAX_DOCUMENT_BYTES, MAX_DOCUMENT_LABEL } from '../../components/documents/document-file-rules';
 import { DocumentPreviewService } from '../../components/document-preview/document-preview.service';
 import { NotificationService } from '../../services/notification.service';
 import { UiNext } from '../../services/ui-next.service';
 import { InsurancesService } from '../../services/insurances.service';
 import { InsurancePolicyDocument } from '../../types/insurance.types';
-
-/**
- * Teto de upload do cliente, alinhado ao do servidor
- * (`InsurancePolicyDocumentService.MAX_PDF_BYTES` = 10MB, e ao
- * `spring.servlet.multipart.max-file-size`). Um teto menor aqui barraria no
- * navegador um PDF que o servidor aceitaria, citando um limite que não existe.
- */
-const MAX_POLICY_BYTES = 20 * 1024 * 1024;
-
-/** Rótulo do teto usado nas mensagens — um só lugar para não divergir de novo. */
-const MAX_POLICY_LABEL = '10MB';
 
 /**
  * Apólice em PDF de um seguro: anexar, abrir (via signed URL) e remover.
@@ -251,9 +241,10 @@ export class InsurancePolicyDocumentCard implements OnDestroy {
       this.error.set('Formato não suportado. A apólice precisa ser um arquivo PDF.');
       return;
     }
-    if (file.size > MAX_POLICY_BYTES) {
+    // O teto é o do bucket, menor que o do backend: acima dele o envio só cairia no storage.
+    if (file.size > MAX_DOCUMENT_BYTES) {
       this.error.set(
-        `O arquivo tem ${formatSize(file.size)} e o limite é ${MAX_POLICY_LABEL}. ` +
+        `O arquivo tem ${formatSize(file.size)} e o limite é ${MAX_DOCUMENT_LABEL}. ` +
           'Comprima o PDF (ou reduza a qualidade do scan) e envie de novo.',
       );
       return;
@@ -286,7 +277,7 @@ export class InsurancePolicyDocumentCard implements OnDestroy {
     this.apiErrors.claim(err);
     if (err.status === 0) return null;
     if (err.status === 413) {
-      return `O arquivo passou do limite de ${MAX_POLICY_LABEL}. Comprima o PDF e envie de novo.`;
+      return `O arquivo passou do limite de ${MAX_DOCUMENT_LABEL}. Comprima o PDF e envie de novo.`;
     }
     return this.apiErrors.messageFor(err, 'Não foi possível enviar a apólice.');
   }

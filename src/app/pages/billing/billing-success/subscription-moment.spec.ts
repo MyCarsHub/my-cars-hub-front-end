@@ -83,6 +83,14 @@ describe('SubscriptionMoment', () => {
     expect(render().text('[data-moment-paid]')).toContain('Pago em 24/12/2026');
   });
 
+  it('só anuncia a ativação quando o período acabou de começar; reaberta depois, diz que está ativa', () => {
+    expect(render().text('.lead')).toBe('Sua assinatura foi ativada com sucesso.');
+    TestBed.resetTestingModule();
+    expect(render({}, null, { currentPeriodStart: '2026-12-10T15:00:00' }).text('.lead')).toBe('Sua assinatura está ativa.');
+    TestBed.resetTestingModule();
+    expect(render({}, null, { currentPeriodStart: null }).text('.lead')).toBe('Sua assinatura está ativa.');
+  });
+
   it('uma bolinha por vaga, com o bônus, e apagadas as que já têm carro', () => {
     const { el, text } = render({ usage: { vehicles: 3, vehicleLimit: 25, bonusVehicles: 5 } });
     expect(text('.slots')).toBe('30 vagas para carros27 livres');

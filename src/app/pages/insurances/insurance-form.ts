@@ -121,8 +121,10 @@ export class InsuranceForm implements OnInit {
       ...(c.policyNumber.valid ? [] : ['número da apólice']),
       ...(c.coverageType.valid ? [] : ['cobertura']),
       ...(c.premiumAmount.valid ? [] : ['prêmio']),
+      ...(c.deductibleAmount.valid ? [] : ['franquia válida']),
       ...(c.startDate.valid ? [] : ['início da vigência']),
       ...(c.endDate.valid ? [] : ['fim da vigência']),
+      ...(this.form.hasError('insuranceDateRange') ? ['fim da vigência depois do início'] : []),
     ];
   });
   /** As parcelas geradas não acompanham o prêmio: quem muda um precisa conferir as outras. */

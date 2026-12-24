@@ -5,6 +5,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { InsurancePolicyDocumentCard } from './insurance-policy-document-card';
+import { MAX_DOCUMENT_BYTES, MAX_DOCUMENT_LABEL } from '../../components/documents/document-file-rules';
 import { InsurancesService } from '../../services/insurances.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { DocumentPreviewService } from '../../components/document-preview/document-preview.service';
@@ -166,26 +167,24 @@ describe('InsurancePolicyDocumentCard', () => {
     expect(api().error()).toContain('PDF');
   });
 
-  it('recusa arquivo acima de 10MB sem chamar a API', async () => {
+  /**
+   * O teto é o `file_size_limit` do bucket, menor que o do backend: um arquivo entre os dois
+   * passava aqui e no backend, e o envio só caía no storage. O texto e a guarda saem da mesma regra.
+   */
+  it('recusa arquivo um byte acima do teto do bucket, sem chamar a API, e diz o teto', async () => {
     await setup(null);
 
-    api().onFileSelected(fileEvent(pdf('grande.pdf', 21 * 1024 * 1024)));
+    api().onFileSelected(fileEvent(pdf('grande.pdf', MAX_DOCUMENT_BYTES + 1)));
     fixture.detectChanges();
 
     expect(uploadPolicyDocument).not.toHaveBeenCalled();
-    expect(api().error()).toContain('10MB');
+    expect(api().error()).toContain(MAX_DOCUMENT_LABEL);
   });
 
-  /**
-   * O teto do cliente espelha o do servidor
-   * (`InsurancePolicyDocumentService.MAX_PDF_BYTES` = 10MB). Antes o cliente
-   * parava em 10MB e barrava no navegador um PDF de 12MB que o servidor
-   * aceitaria — citando um limite que não era o real.
-   */
-  it('aceita PDF de 12MB, que o servidor aceita', async () => {
+  it('aceita o PDF do tamanho exato do teto', async () => {
     await setup(null);
 
-    api().onFileSelected(fileEvent(pdf('scan.pdf', 12 * 1024 * 1024)));
+    api().onFileSelected(fileEvent(pdf('scan.pdf', MAX_DOCUMENT_BYTES)));
     fixture.detectChanges();
 
     expect(uploadPolicyDocument).toHaveBeenCalledTimes(1);
@@ -201,7 +200,7 @@ describe('InsurancePolicyDocumentCard', () => {
     api().onFileSelected(fileEvent(pdf()));
     fixture.detectChanges();
 
-    expect(api().error()).toContain('10MB');
+    expect(api().error()).toContain(MAX_DOCUMENT_LABEL);
     expect(api().uploading()).toBe(false);
   });
 
