@@ -12,6 +12,9 @@ export type CouponDuration = 'ONCE' | 'REPEATING' | 'FOREVER';
 /** `planCode` de um cupom que vale em todos os planos (STARTER, PRO e SCALE). */
 export const ALL_PLANS_CODE = 'ALL';
 
+/** Em todos os planos, o cupom pode valer só nos mensais ou só nos anuais. */
+export type CouponPlansPeriod = 'MONTHLY' | 'YEARLY';
+
 /** `POST /admin/billing/coupons/preview` e a criação. Exatamente um dos dois descontos. */
 export interface AdminCouponRequest {
   /** Omitido no código aberto: ele não é de ninguém. */
@@ -20,6 +23,8 @@ export interface AdminCouponRequest {
   planCode: string | null;
   /** `true` = STARTER, PRO e SCALE, mensal e anual; o ENTERPRISE fica de fora. */
   allPlans?: boolean;
+  /** Só com `allPlans: true`; ausente = mensal e anual. */
+  plansPeriod?: CouponPlansPeriod;
   amountOffCents: number | null;
   percentOff: number | null;
   duration: CouponDuration;
@@ -50,7 +55,7 @@ export interface AdminCouponPreview {
   allPlans?: boolean;
   /** Todos os planos: um item por plano coberto. Um plano só: um item. Backend antigo: ausente. */
   plans?: CouponPreviewPlan[];
-  /** Todos os planos: planos que ficam de fora (hoje, os que não estão à venda). `null` num plano só. */
+  /** Todos os planos: planos que ficam de fora (os do outro período e os que não estão à venda). `null` num plano só. */
   uncoveredPlanCodes?: string[] | null;
   listAmountCents: number;
   discountedAmountCents: number;

@@ -125,6 +125,14 @@ describe('planos que ficam de fora', () => {
   });
 
   it('lista vazia ou nula: sem nota', () => {
+    const yearly = ['STARTER_YEARLY_STRIPE', 'PRO_YEARLY_STRIPE'];
+    expect(uncoveredNote(yearly, true, 'MONTHLY')).toBeNull();
+    expect(uncoveredNote([...yearly, 'SCALE_MONTHLY_STRIPE'], true, 'MONTHLY')).toBe(
+      'O plano Scale mensal não está à venda e fica de fora deste cupom.',
+    );
+    const monthlyOnly = { ...BEMVINDO20, planCodes: ['PRO_MONTHLY_STRIPE'], uncoveredPlanCodes: yearly };
+    expect(openCodeMessage('X', monthlyOnly)).toContain('assinar qualquer plano mensal (');
+    expect(shareMessage({ code: 'X', coupon: monthlyOnly })).toContain('em qualquer plano mensal: ');
     expect(uncoveredNote([], true)).toBeNull();
     expect(uncoveredNote(null, false)).toBeNull();
     expect(uncoveredNote(undefined, true)).toBeNull();

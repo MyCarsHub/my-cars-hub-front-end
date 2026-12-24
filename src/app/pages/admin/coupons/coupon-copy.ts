@@ -7,6 +7,7 @@ import {
   AdminCoupon,
   AdminCouponMode,
   CouponDuration,
+  CouponPlansPeriod,
 } from '../../../types/admin-coupon.types';
 import { formatBrl } from '../../../pipes/brl.pipe';
 import { planTierOf } from '../../../utils/plan-features';
@@ -95,6 +96,7 @@ export function durationLabel(months: number | null): string {
   return months === 1 ? '1 mês' : `${months} meses`;
 }
 
+type PlanCoverage = Partial<Pick<AdminCoupon, 'allPlans' | 'planCodes' | 'uncoveredPlanCodes'>>;
 type DurationFields = Partial<Pick<AdminCoupon, 'duration' | 'durationMonths'>>;
 
 /** Cupom antigo não traz `duration`: era sempre por meses. */
@@ -134,15 +136,19 @@ export function durationBenefit(coupon: DurationFields): string {
 }
 
 /** Quando o desconto começa e até quando vale: a nota abaixo dos valores por plano. */
-export function durationNote(coupon: DurationFields): string {
+export function durationNote(coupon: DurationFields, period: CouponPlansPeriod | 'BOTH' = 'BOTH'): string {
   switch (couponDuration(coupon)) {
     case 'ONCE':
-      return 'Vale só na próxima fatura, no mensal ou no anual. O cliente escolhe o plano na hora de assinar.';
+      return `Vale só na próxima fatura${period === 'BOTH' ? ', no mensal ou no anual' : ''}. O cliente escolhe o plano na hora de assinar.`;
     case 'FOREVER':
       return 'Começa na próxima fatura e vale em todas, até você desativar o cupom.';
     default: {
       const months = coupon.durationMonths ?? 1;
       const monthly = months === 1 ? 'vale na próxima fatura' : `vale nas ${months} próximas faturas`;
+      if (period === 'MONTHLY') return `Começa na próxima fatura do cliente e ${monthly}.`;
+      if (period === 'YEARLY') {
+        return 'Começa na próxima fatura do cliente: a do ano já sai com o desconto.';
+      }
       return `Começa na próxima fatura do cliente. No mensal, ${monthly}. No anual, a próxima fatura do ano já sai com o desconto.`;
     }
   }
@@ -172,9 +178,16 @@ export function isAllPlans(coupon: Partial<Pick<AdminCoupon, 'planCode' | 'allPl
  * Nota neutra dos planos que ficam de fora de um cupom de todos os planos.
  * `notOnSale` = na prévia, onde o motivo é sempre esse; no detalhe o plano pode ter
  * saído de venda ou mudado de produto na Stripe, então a nota não diz o porquê.
+ * `period` = o período escolhido na folha: o plano do outro ficou de fora por essa escolha, que a
+ * própria folha já diz, e não por estar fora de venda.
  */
-export function uncoveredNote(codes: readonly string[] | null | undefined, notOnSale: boolean): string | null {
-  if (!codes?.length) return null;
+export function uncoveredNote(
+  uncovered: readonly string[] | null | undefined,
+  notOnSale: boolean,
+  period: CouponPlansPeriod | 'BOTH' = 'BOTH',
+): string | null {
+  const codes = (uncovered ?? []).filter((code) => period === 'BOTH' || periodOf(code) === period);
+  if (!codes.length) return null;
   const names = codes.map((code) => couponPlanLabel(code));
   const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`;
   const one = names.length === 1;
@@ -187,6 +200,25 @@ export function uncoveredNote(codes: readonly string[] | null | undefined, notOn
   return one
     ? `${subject} fica de fora deste cupom. Para cobri-lo, crie outro cupom.`
     : `${subject} ficam de fora deste cupom. Para cobri-los, crie outro cupom.`;
+}
+
+/** `MONTHLY` em `PRO_MONTHLY_STRIPE`. */
+function periodOf(planCode: string): string | undefined {
+  return planCode.split('_')[1];
+}
+
+/** "mensal" ou "anual" quando o cupom de todos os planos deixou o outro período de fora. */
+export function coveredPeriod(coupon: PlanCoverage): string | null {
+  const covered = new Set((coupon.planCodes ?? []).map(periodOf));
+  const [only] = covered;
+  const leftOut = (coupon.uncoveredPlanCodes ?? []).some((code) => periodOf(code) !== only);
+  return covered.size === 1 && leftOut ? (PERIOD_LABEL[only ?? ''] ?? null) : null;
+}
+
+/** "qualquer plano", ou "qualquer plano mensal". */
+function anyPlan(coupon: PlanCoverage): string {
+  const period = coveredPeriod(coupon);
+  return period ? `qualquer plano ${period}` : 'qualquer plano';
 }
 
 /** "Starter, Pro e Scale" (ou "Starter, Pro ou Scale"). */
@@ -346,13 +378,13 @@ export async function copyCouponCode(view: Window | null, notify: NotificationSe
 export function openCodeMessage(
   code: string,
   coupon: Pick<AdminCoupon, 'planCode' | 'amountOffCents' | 'percentOff'> &
-    Partial<Pick<AdminCoupon, 'allPlans'>> &
+    PlanCoverage &
     DurationFields,
   /** Um plano só: o preço com desconto da prévia, para dizer quanto o cliente paga. */
   discountedAmountCents: number | null = null,
 ): string {
   if (isAllPlans(coupon)) {
-    return `Use o código ${code} na hora de assinar qualquer plano (${allPlansNames('ou')}) e ganhe ${discountLabel(coupon)} de desconto ${durationBenefit(coupon)}.`;
+    return `Use o código ${code} na hora de assinar ${anyPlan(coupon)} (${allPlansNames('ou')}) e ganhe ${discountLabel(coupon)} de desconto ${durationBenefit(coupon)}.`;
   }
   const plan = `o plano ${couponPlanName(coupon.planCode)}`;
   if (discountedAmountCents !== null) {
@@ -365,7 +397,7 @@ export function openCodeMessage(
 export interface ShareMessageInput {
   code: string;
   coupon: Pick<AdminCoupon, 'mode' | 'planCode' | 'amountOffCents' | 'percentOff' | 'expiresAt'> &
-    Partial<Pick<AdminCoupon, 'allPlans'>> &
+    PlanCoverage &
     DurationFields;
   /** Nome da empresa do código de empresa; ausente no código aberto. */
   company?: string | null;
@@ -384,7 +416,7 @@ export function shareMessage({ code, coupon, company }: ShareMessageInput): stri
       ? 'no plano que vocês escolherem'
       : plan
     : all
-      ? `em qualquer plano: ${allPlansNames('ou')}`
+      ? `em ${anyPlan(coupon)}: ${allPlansNames('ou')}`
       : plan;
   const opening = companyName
     ? `Oi! Separei um desconto só para a ${companyName} no MyCarsHub.`

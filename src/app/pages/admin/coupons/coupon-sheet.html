@@ -136,30 +136,15 @@
           }
         }
 
-        <!-- Plano -->
-        <label class="flex flex-col gap-1">
-          <span class="text-sm font-medium text-fg-muted">Plano</span>
-          <select
-            [formControl]="planControl"
-            data-testid="coupon-plan"
-            class="min-h-12 rounded-xl border border-edge-field bg-surface px-3 text-base text-fg
-                   focus:outline-none focus:ring-2 focus:ring-primary-400"
-          >
-            <option value="" disabled>Escolha o plano</option>
-            <option [value]="allPlansCode" data-testid="coupon-plan-all">{{ allPlansLabel }}</option>
-            @for (option of planOptions(); track option.code) {
-              <option [value]="option.code">{{ option.label }}</option>
-            }
-          </select>
-          @if (allPlans()) {
-            <span class="text-xs text-fg-subtle" data-testid="coupon-plan-all-hint">
-              Vale no mensal e no anual. O Enterprise fica de fora: ele é sob consulta.
-            </span>
-          }
-        </label>
-        @if (plansError(); as err) {
-          <app-alert-banner variant="error" [message]="err" />
-        }
+        <app-coupon-plan-field
+          [control]="planControl"
+          [options]="planOptions()"
+          [allPlans]="allPlans()"
+          [period]="plansPeriod()"
+          [periodError]="periodError()"
+          [error]="plansError()"
+          (periodChange)="setPlansPeriod($event)"
+        />
 
         <!-- Desconto -->
         <div class="flex flex-col gap-2">
