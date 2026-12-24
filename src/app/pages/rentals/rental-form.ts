@@ -1310,8 +1310,6 @@ export class RentalForm implements OnInit {
       const control = this.form.controls[o.field];
       control.setErrors({ ...(control.errors ?? {}), [SERVER_ERROR_KEY]: { message: o.message } });
       control.markAsTouched();
-      // Travado, ele não revalida: a próxima conferência limpa.
-      if (control.disabled) this.preflightMarked = new Set([...this.preflightMarked, o.field]);
     }
     this.error.set(null);
     this.revealFirstProblem();
@@ -1508,11 +1506,11 @@ export class RentalForm implements OnInit {
         if (this.claimPreflightError(err)) return;
         if (this.claimOpenRentalConflict(err)) return;
         if (this.claimFeeBelowChargeError(err)) return;
-        const { formMessage } = this.apiErrors.handleForm(
-          err,
-          this.form,
-          'Não foi possível salvar as alterações.',
-        );
+        const fallback = 'Não foi possível salvar as alterações.';
+        const { formMessage, applied } = this.apiErrors.handleForm(err, this.form, fallback);
+        // Campo travado não muda de valor, então a recusa não sai sozinha: a próxima conferência limpa.
+        const locked = applied.filter((name) => this.form.get(name)?.disabled);
+        this.preflightMarked = new Set([...this.preflightMarked, ...locked]);
         this.error.set(formMessage);
       },
     });
