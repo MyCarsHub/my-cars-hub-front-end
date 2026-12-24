@@ -334,7 +334,7 @@ export class VehicleForm implements OnInit {
   protected readonly pathLeading = onboardingStepLabel(2);
   protected readonly pathTrailing = ONBOARDING_STEPS[1];
   protected readonly pathText = onboardingStepText(2);
-  protected readonly pathProgress = createProgress([true, false, false, false]);
+  protected readonly pathProgress = createProgress([true, false]);
   /** O POST deste formulário passou: o detalhe abre com o cartão de próximo passo. */
   private createdHere = false;
   private readonly celebrate = injectSavedMoment();

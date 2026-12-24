@@ -108,10 +108,10 @@ describe('VehicleForm no visual novo', () => {
 
   it('1º carro: a barra de etapas é a do app, em verde, com o passo pelo nome', () => {
     const bar = open(true, null, { ativacao: '1' }).el.querySelector('app-step-progress')!;
-    expect(bar.textContent).toContain('Passo 2 de 4: Cadastrar o 1º carro');
-    expect(bar.textContent).toContain('25% concluído');
+    expect(bar.textContent).toContain('Passo 2 de 2: Cadastrar o 1º carro');
+    expect(bar.textContent).toContain('50% concluído');
     expect(bar.classList.contains('rc-evo--list')).toBe(false);
-    expect(bar.getAttribute('aria-valuetext')).toBe('Passo 2 de 4: Cadastrar o 1º carro');
+    expect(bar.getAttribute('aria-valuetext')).toBe('Passo 2 de 2: Cadastrar o 1º carro');
   });
 
   it('enquanto o carro não chega: o esqueleto dos cartões, anunciado e sem "Carregando"', () => {

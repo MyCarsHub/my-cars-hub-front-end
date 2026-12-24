@@ -1,11 +1,10 @@
 <!-- Full-screen backdrop -->
-<div class="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 dark:bg-canvas backdrop-blur-md p-4" @backdropFade
-  role="presentation">
+<div class="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 dark:bg-canvas backdrop-blur-md p-4 next:items-stretch next:bg-canvas next:p-0 next:backdrop-blur-none" @backdropFade role="presentation"> <!-- gate-ok: fe-handmade-overlay existing onboarding window, not a new overlay -->
   <!-- Card -->
-  <div class="onboarding-card bg-surface rounded-2xl w-full max-w-[500px] max-h-[92vh] supports-[height:100dvh]:max-h-[92dvh] flex flex-col shadow-2xl"
+  <div class="onboarding-card bg-surface rounded-2xl w-full max-w-[500px] max-h-[92vh] supports-[height:100dvh]:max-h-[92dvh] flex flex-col shadow-2xl next:h-full next:max-h-full next:max-w-none next:rounded-none next:bg-canvas next:shadow-none"
     @cardEnter role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
     <!-- Header: logo, "Sair" and the 4-step bar. No divider line (canvas OnbUnConta). -->
-    <div class="px-5 sm:px-8 pt-6 sm:pt-7 pb-4">
+    <div class="px-5 sm:px-8 pt-6 sm:pt-7 pb-4 next:mx-auto next:w-full next:max-w-5xl next:pt-[max(1rem,env(safe-area-inset-top))]">
       <div class="flex items-center gap-2 mb-5 min-h-6">
         <img src="svg/logo-my-cars-hub.svg" alt="" aria-hidden="true" class="h-5" />
         <span class="text-base font-bold text-gray-900 dark:text-fg" id="onboarding-title">MyCarsHub</span>
@@ -59,6 +58,7 @@
 
     <!-- Scrollable content -->
     <div class="flex-1 overflow-y-auto px-5 sm:px-8 py-5 relative">
+      <div class="next:mx-auto next:w-full" [class]="next() && phase() === 'account' ? 'next:max-w-5xl next:grid next:items-start next:gap-6 next:lg:grid-cols-2' : 'next:max-w-xl'">
 
       <!-- Saving overlay (shows while a POST is in flight) -->
       @if (busy() && loaded()) {
@@ -111,27 +111,43 @@
       </div>
       }
       @case ('account') {
-      <div class="step-animate-forward">
+      @if (next()) {
+      <app-painted-card tone="orange" data-account-preview>
+        <span class="grid size-12 place-items-center rounded-full bg-black text-lg" aria-hidden="true">{{ preview().initial }}</span>
+        <span class="text-2xl font-medium wrap-break-word">{{ preview().company }}</span>
+        <span class="text-sm">{{ preview().person }}</span>
+        <span class="flex flex-wrap gap-6 text-lg">
+          <span>14 dias<small class="block text-xs">grátis, até {{ trial().until }}</small></span>
+          <span>{{ trial().vehicles }} carros<small class="block text-xs">no teste</small></span>
+        </span>
+      </app-painted-card>
+      }
+      <div class="step-animate-forward next:rounded-card next:bg-surface next:p-card">
         <app-step-account [initialData]="formData()" [googleName]="googleName()"
           (formChange)="onStepFormChange($event)" (isValid)="onStepValidityChange($event)" />
       </div>
       }
       @case ('welcome') {
       <div class="step-animate-forward">
+        @if (next()) {
+        <app-welcome-ready [trialUntil]="trial().until" [trialVehicles]="trial().vehicles" (choose)="onWelcomeChoice($event)" />
+        } @else {
         <app-step-welcome [trialUntil]="trial().until" [trialVehicles]="trial().vehicles"
           (choose)="onWelcomeChoice($event)" />
+        }
       </div>
       }
       }
       }
+      </div>
     </div>
 
     <!-- Footer of the form: the trial, why the button is blocked, and "Criar conta".
          The welcome screen has its own actions and no footer. -->
     @if (phase() === 'account' || phase() === 'driver') {
-    <div class="px-5 sm:px-8 py-4 sm:py-5">
+    <div class="px-5 sm:px-8 py-4 sm:py-5 next:mx-auto next:w-full next:max-w-xl next:pb-[max(1rem,env(safe-area-inset-bottom))]">
       @if (phase() === 'account') {
-      <app-onboarding-trial-line class="mb-3" [until]="trial().until" [vehicles]="trial().vehicles" />
+      <app-onboarding-trial-line class="mb-3 next:hidden" [until]="trial().until" [vehicles]="trial().vehicles" />
       }
 
       @if (nextBlockedReason(); as blockedReason) {
@@ -152,7 +168,7 @@
         </button>
         }
         <button type="button" data-onboarding-create
-          class="flex items-center gap-2 min-h-11 px-5 py-2.5 rounded-lg text-sm font-semibold
+          class="flex items-center gap-2 min-h-11 px-5 py-2.5 rounded-lg text-sm font-semibold next:min-h-action next:flex-1 next:justify-center next:rounded-button
                  text-white transition-all duration-200 focus:outline-none
                  focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
           [class]="stepValid() && !busy() && loaded()
