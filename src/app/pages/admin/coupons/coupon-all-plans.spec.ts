@@ -125,6 +125,15 @@ describe('planos que ficam de fora', () => {
   });
 
   it('lista vazia ou nula: sem nota', () => {
+    const yearly = ['STARTER_YEARLY_STRIPE', 'PRO_YEARLY_STRIPE'];
+    expect(uncoveredNote(yearly, true, 'MONTHLY')).toBeNull();
+    expect(uncoveredNote([...yearly, 'SCALE_MONTHLY_STRIPE'], true, 'MONTHLY')).toBe(
+      'O plano Scale mensal não está à venda e fica de fora deste cupom.',
+    );
+    // Sem a leitura da Stripe (`uncoveredPlanCodes` nulo) o período gravado no cupom continua valendo.
+    const monthlyOnly = { ...BEMVINDO20, uncoveredPlanCodes: null, plansPeriod: 'MONTHLY' as const };
+    expect(openCodeMessage('X', monthlyOnly)).toContain('assinar qualquer plano mensal (');
+    expect(shareMessage({ code: 'X', coupon: monthlyOnly })).toContain('em qualquer plano mensal: ');
     expect(uncoveredNote([], true)).toBeNull();
     expect(uncoveredNote(null, false)).toBeNull();
     expect(uncoveredNote(undefined, true)).toBeNull();
@@ -198,6 +207,14 @@ describe('mensagens', () => {
         'Use o código:\nMCH-7KQ2M9XA\n\n' +
         'É de uso único e vale até 13/12/2026. Assine em mycarshub.app.br',
     );
+  });
+
+  it.each([
+    ['MONTHLY' as const, 'no plano mensal que vocês escolherem.'],
+    ['YEARLY' as const, 'no plano anual que vocês escolherem.'],
+  ])('código de uma empresa só para um período (%s): a mensagem diz qual', (plansPeriod, where) => {
+    const coupon: AdminCoupon = { ...BEMVINDO20, mode: 'PROMOTION_CODE', companyId: 'co', plansPeriod };
+    expect(shareMessage({ code: 'X', coupon, company: 'Alfa Rent a Car' })).toContain(where);
   });
 
   it('um plano só nomeia o plano; sem validade, não inventa data', () => {

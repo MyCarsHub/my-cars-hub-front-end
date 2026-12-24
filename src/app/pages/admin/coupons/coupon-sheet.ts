@@ -27,7 +27,8 @@ import {
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
 import { PaintedCard } from '../../../components/core/painted-card/painted-card';
-import { SegmentedTabs, SegmentedTabsOption } from '../../../components/core/segmented-tabs/segmented-tabs';
+import { SegmentedTabs } from '../../../components/core/segmented-tabs/segmented-tabs';
+import { parseApiError } from '../../../services/api-error';
 import { NotificationService } from '../../../services/notification.service';
 import {
   ALL_PLANS_CODE,
@@ -42,25 +43,34 @@ import { applyPtBrMoneyMaskToControl } from '../../../utils/ptbr-money-mask';
 import { parsePtBrMoneyCents, parsePtBrNumber } from '../../../utils/ptbr-number';
 import { AdminCouponsService } from './admin-coupons.service';
 import {
-  ALL_PLANS_TIERS,
-  allPlansNames,
   copyCouponCode,
   copyCouponMessage,
   couponDate,
   couponErrorMessage,
-  couponPlanLabel,
   createOutcomeUnknown,
-  discountLabel,
   durationNote,
   modeCopy,
   offerHeadline,
   openCodeMessage,
+  periodOf,
   shareMessage,
   uncoveredNote,
 } from './coupon-copy';
 import { PlanPriceRow, planPriceRows } from './coupon-plan-prices';
+import { CouponPeriodChoice, CouponPlanField } from './coupon-plan-field';
 import { CouponPlanPricesTable } from './coupon-plan-prices-table';
-import { planTierOf } from '../../../utils/plan-features';
+import {
+  ANY_MONTHS,
+  AUDIENCE_OPTIONS,
+  Audience,
+  DURATION_OPTIONS,
+  DiscountKind,
+  KIND_OPTIONS,
+  YEARLY_CODE_MONTHS,
+  YEARLY_CODE_ONLY,
+  durationHint,
+} from './coupon-sheet-options';
+import { cheapestPlan, overLimitText, planOption, wholeNumber } from './coupon-sheet-rules';
 
 export const PREVIEW_DEBOUNCE_MS = 350;
 export const CREATE_TIMEOUT_MS = 20000;
@@ -69,39 +79,12 @@ const MIN_SEARCH_LENGTH = 2;
 const PERCENT_DECIMALS = 2;
 const STRIPE_GATEWAY = 'stripe';
 
-type DiscountKind = 'AMOUNT' | 'PERCENT';
-type Audience = 'COMPANY' | 'OPEN';
-
 export const DEFAULT_EXPIRES_IN_DAYS = 30;
 export const DEFAULT_MAX_REDEMPTIONS = 1;
 const MAX_DAYS = 365;
-/** Teto de meses do servidor (`AdminCouponService.MAX_MONTHS`). */
-export const MAX_MONTHS = 36;
 const MAX_USES = 1000;
 /** Letras, números e hífen, de 4 a 30: a mesma regra do servidor. */
 const CODE_PATTERN = /^[A-Za-z0-9-]{4,30}$/;
-
-const AUDIENCE_OPTIONS: readonly SegmentedTabsOption<Audience>[] = [
-  { value: 'COMPANY', label: 'Uma empresa', testId: 'coupon-audience-company' },
-  { value: 'OPEN', label: 'Qualquer pessoa', testId: 'coupon-audience-open' },
-];
-
-const KIND_OPTIONS: readonly SegmentedTabsOption<DiscountKind>[] = [
-  { value: 'AMOUNT', label: 'Em R$', testId: 'coupon-kind-amount' },
-  { value: 'PERCENT', label: 'Em %', testId: 'coupon-kind-percent' },
-];
-
-const DURATION_OPTIONS: readonly SegmentedTabsOption<CouponDuration>[] = [
-  { value: 'ONCE', label: 'Uma vez', testId: 'coupon-duration-once' },
-  { value: 'REPEATING', label: 'Por meses', testId: 'coupon-duration-repeating' },
-  { value: 'FOREVER', label: 'Para sempre', testId: 'coupon-duration-forever' },
-];
-
-const DURATION_HINT: Record<CouponDuration, string> = {
-  ONCE: 'O desconto entra só na próxima fatura do cliente.',
-  REPEATING: `De 1 a ${MAX_MONTHS} meses. O desconto começa na próxima fatura do cliente.`,
-  FOREVER: 'O desconto começa na próxima fatura e vale em todas, até você desativar o cupom.',
-};
 
 /** 100% para sempre é liberado, mas deixa o plano grátis: o botão só pede uma confirmação. */
 const FREE_FOREVER_PERCENT = 100;
@@ -114,7 +97,7 @@ const FREE_FOREVER_PERCENT = 100;
 @Component({
   selector: 'app-coupon-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, AlertBanner, BottomSheet, CouponPlanPricesTable, PaintedCard, SegmentedTabs],
+  imports: [ReactiveFormsModule, AlertBanner, BottomSheet, CouponPlanField, CouponPlanPricesTable, PaintedCard, SegmentedTabs],
   templateUrl: './coupon-sheet.html',
 })
 export class CouponSheet implements OnInit {
@@ -133,9 +116,6 @@ export class CouponSheet implements OnInit {
   protected readonly audienceOptions = AUDIENCE_OPTIONS;
   protected readonly kindOptions = KIND_OPTIONS;
   protected readonly durationOptions = DURATION_OPTIONS;
-  protected readonly allPlansCode = ALL_PLANS_CODE;
-  protected readonly allPlansLabel = `Todos os planos (${allPlansNames()})`;
-  protected readonly maxMonths = MAX_MONTHS;
 
   protected readonly searchControl = new FormControl('', { nonNullable: true });
   protected readonly planControl = new FormControl('', { nonNullable: true });
@@ -164,6 +144,9 @@ export class CouponSheet implements OnInit {
   protected readonly selected = signal<CouponCompany | null>(null);
   protected readonly kind = signal<DiscountKind>('AMOUNT');
   protected readonly duration = signal<CouponDuration>('REPEATING');
+  protected readonly plansPeriod = signal<CouponPeriodChoice>('BOTH');
+  protected readonly periodError = signal<string | null>(null);
+  private readonly monthsRefusal = signal<string | null>(null);
   /** O admin tocou em criar um cupom de 100% para sempre e falta confirmar. */
   protected readonly confirmingFree = signal(false);
   protected readonly results = signal<CouponCompany[]>([]);
@@ -192,16 +175,7 @@ export class CouponSheet implements OnInit {
     ),
   );
 
-  protected readonly planOptions = computed(() =>
-    this.onSale()
-      .map((plan) => ({
-        code: plan.code,
-        label: `${couponPlanLabel(plan.code)} · ${discountLabel({
-          amountOffCents: Math.round(plan.price * 100),
-          percentOff: null,
-        })}`,
-      })),
-  );
+  protected readonly planOptions = computed(() => this.onSale().map(planOption));
 
   private readonly discount = computed<Pick<AdminCouponRequest, 'amountOffCents' | 'percentOff'> | null>(() => {
     if (this.kind() === 'AMOUNT') {
@@ -221,21 +195,14 @@ export class CouponSheet implements OnInit {
   protected readonly isOpen = computed(() => this.audience() === 'OPEN');
   protected readonly allPlans = computed(() => this.planValue() === ALL_PLANS_CODE);
   protected readonly isRepeating = computed(() => this.duration() === 'REPEATING');
-  protected readonly durationHint = computed(() => DURATION_HINT[this.duration()]);
+  private readonly yearlyOnly = computed(
+    () => (this.allPlans() ? this.plansPeriod() : periodOf(this.planValue())) === 'YEARLY',
+  );
+  /** Código aberto, por meses, só em plano anual: os meses são fixos. */
+  private readonly yearlyCode = computed(() => this.isOpen() && this.isRepeating() && this.yearlyOnly());
+  protected readonly durationHint = computed(() => durationHint(this.duration(), this.yearlyOnly(), this.isOpen()));
 
-  /**
-   * O plano mais barato que "todos os planos" cobre: um desconto em R$ do tamanho dele
-   * deixaria esse plano de graça. O servidor confere de novo com a tabela de planos.
-   */
-  protected readonly cheapest = computed(() => {
-    const covered = this.onSale().filter((plan) =>
-      (ALL_PLANS_TIERS as readonly string[]).includes(planTierOf(plan.name) ?? ''),
-    );
-    const plan = covered.reduce<PlanResponse | null>((min, p) => (!min || p.price < min.price ? p : min), null);
-    if (!plan) return null;
-    const cents = Math.round(plan.price * 100);
-    return { cents, plan: couponPlanLabel(plan.code), price: discountLabel({ amountOffCents: cents, percentOff: null }) };
-  });
+  protected readonly cheapest = computed(() => cheapestPlan(this.onSale(), this.plansPeriod()));
 
   /** Em R$ e todos os planos: o limite aparece antes de digitar. */
   protected readonly amountLimitHint = computed(() => {
@@ -248,18 +215,15 @@ export class CouponSheet implements OnInit {
   protected readonly amountOverLimit = computed(() => {
     const cheapest = this.cheapest();
     const cents = this.discount()?.amountOffCents ?? null;
-    if (!this.allPlans() || this.kind() !== 'AMOUNT' || !cheapest || cents === null || cents < cheapest.cents) {
-      return null;
-    }
-    const typed = discountLabel({ amountOffCents: cents, percentOff: null });
-    const relation = cents === cheapest.cents ? 'é o preço do' : 'é mais que o';
-    return `${typed} ${relation} ${cheapest.plan} (${cheapest.price}), o plano mais barato. Use um valor menor ou escolha um plano só.`;
+    if (!this.allPlans() || this.kind() !== 'AMOUNT' || !cheapest || cents === null) return null;
+    return overLimitText(cents, cheapest);
   });
 
-  private readonly months = computed(() => wholeNumber(this.monthsValue(), 1, MAX_MONTHS));
-  /** Vazio ainda não é erro; o botão só espera. */
-  protected readonly monthsInvalid = computed(
-    () => this.isRepeating() && this.monthsValue().trim() !== '' && this.months() === null,
+  private readonly monthsRule = computed(() => (this.yearlyCode() ? YEARLY_CODE_ONLY : ANY_MONTHS));
+  private readonly months = computed(() => wholeNumber(this.monthsValue(), this.monthsRule().min, this.monthsRule().max));
+  /** Fora da faixa, ou a recusa do servidor aos meses. Vazio ainda não é erro; o botão só espera. */
+  protected readonly monthsError = computed(() =>
+    this.monthsValue().trim() !== '' && this.months() === null ? this.monthsRule().error : this.monthsRefusal(),
   );
 
   private readonly code = computed(() => this.codeValue().trim().toUpperCase());
@@ -270,6 +234,11 @@ export class CouponSheet implements OnInit {
   protected readonly daysInvalid = computed(() => this.days() === null);
   protected readonly usesInvalid = computed(() => this.uses() === null);
 
+  private readonly allPlansRequest = computed<Pick<AdminCouponRequest, 'planCode' | 'allPlans' | 'plansPeriod'>>(() => {
+    const period = this.plansPeriod();
+    return { planCode: null, allPlans: true, ...(period === 'BOTH' ? {} : { plansPeriod: period }) };
+  });
+
   private readonly draft = computed<AdminCouponRequest | null>(() => {
     const planCode = this.planValue();
     const discount = this.discount();
@@ -277,7 +246,7 @@ export class CouponSheet implements OnInit {
     const duration = this.duration();
     const durationMonths = duration === 'REPEATING' ? this.months() : null;
     if (duration === 'REPEATING' && durationMonths === null) return null;
-    const plan = planCode === ALL_PLANS_CODE ? { planCode: null, allPlans: true } : { planCode };
+    const plan = planCode === ALL_PLANS_CODE ? this.allPlansRequest() : { planCode };
     const base = { ...plan, ...discount, duration, durationMonths, reason: '' };
     if (this.isOpen()) {
       const days = this.days();
@@ -354,13 +323,13 @@ export class CouponSheet implements OnInit {
     );
   });
 
-  /** Todos os planos: o plano que não está à venda fica de fora, e o admin sabe antes de criar. */
+  /** O plano do período escolhido que não está à venda fica de fora, e o admin sabe antes de criar. */
   protected readonly uncovered = computed(() =>
-    this.allPlans() ? uncoveredNote(this.preview()?.uncoveredPlanCodes, true) : null,
+    this.allPlans() ? uncoveredNote(this.preview()?.uncoveredPlanCodes, true, this.plansPeriod()) : null,
   );
 
   protected readonly priceNote = computed(() =>
-    durationNote({ duration: this.duration(), durationMonths: this.months() }),
+    durationNote({ duration: this.duration(), durationMonths: this.months() }, this.plansPeriod()),
   );
 
   protected readonly title = computed(() => {
@@ -384,6 +353,7 @@ export class CouponSheet implements OnInit {
       ...coupon,
       planCode: coupon.planCode ?? (this.allPlans() ? ALL_PLANS_CODE : this.planValue()),
       allPlans: coupon.allPlans ?? this.allPlans(),
+      plansPeriod: coupon.plansPeriod ?? this.allPlansRequest().plansPeriod,
       duration: coupon.duration ?? this.duration(),
       durationMonths: coupon.durationMonths ?? this.months(),
     };
@@ -485,6 +455,11 @@ export class CouponSheet implements OnInit {
     this.refreshPreview();
   }
 
+  protected setPlansPeriod(period: CouponPeriodChoice): void {
+    this.plansPeriod.set(period);
+    this.refreshPreview();
+  }
+
   protected onAmountInput(event: Event): void {
     applyPtBrMoneyMaskToControl(event, this.amountControl);
   }
@@ -499,10 +474,13 @@ export class CouponSheet implements OnInit {
 
   /** Qualquer mudança invalida a prévia na hora: é ela que libera o botão. */
   protected refreshPreview(): void {
+    this.presetYearlyMonths();
     this.confirmingFree.set(false);
     const request = this.draft();
     this.preview.set(null);
     this.previewError.set(null);
+    this.periodError.set(null);
+    this.monthsRefusal.set(null);
     this.previewLoading.set(request !== null);
     this.previewRequests.next(request);
   }
@@ -516,10 +494,33 @@ export class CouponSheet implements OnInit {
       }),
       catchError((err: unknown) => {
         this.previewLoading.set(false);
-        this.previewError.set(couponErrorMessage(err, 'preview'));
+        if (!this.refusedField(err)) this.previewError.set(couponErrorMessage(err, 'preview'));
         return of(null);
       }),
     );
+  }
+
+  /** A recusa do período ou dos meses aparece no campo, com o texto do servidor, e não no aviso geral. */
+  private refusedField(err: unknown): boolean {
+    const { fieldErrors } = parseApiError(err);
+    this.periodError.set(fieldErrors['plansPeriod'] ?? null);
+    this.monthsRefusal.set(this.isRepeating() ? (fieldErrors['durationMonths'] ?? null) : null);
+    return this.periodError() !== null || this.monthsRefusal() !== null;
+  }
+
+  private wasYearlyCode = false;
+  private monthsWerePreset = false;
+
+  /** Ao virar código só de plano anual, os meses vazios já vêm certos; ao deixar de ser, o que a folha pôs sai. */
+  private presetYearlyMonths(): void {
+    const fixed = this.yearlyCode();
+    if (fixed === this.wasYearlyCode) return;
+    this.wasYearlyCode = fixed;
+    const value = this.monthsControl.value;
+    const leaving = !fixed && this.monthsWerePreset && value === String(YEARLY_CODE_MONTHS);
+    this.monthsWerePreset = fixed && value === '';
+    if (this.monthsWerePreset) this.monthsControl.setValue(String(YEARLY_CODE_MONTHS));
+    else if (leaving) this.monthsControl.setValue('');
   }
 
   /** 100% e para sempre: nada bloqueia, só uma confirmação neutra antes. */
@@ -559,7 +560,7 @@ export class CouponSheet implements OnInit {
       },
       error: (err: unknown) => {
         this.creating.set(false);
-        this.createError.set(couponErrorMessage(err, 'create'));
+        if (!this.refusedField(err)) this.createError.set(couponErrorMessage(err, 'create'));
         if (createOutcomeUnknown(err)) this.listMayHaveChanged.emit();
       },
     });
@@ -581,11 +582,4 @@ export class CouponSheet implements OnInit {
   protected finish(): void {
     this.sheet().requestClose(true);
   }
-}
-
-/** Inteiro dentro da faixa, ou `null`: `1e2` e `3,5` não passam. */
-function wholeNumber(raw: string, min: number, max: number): number | null {
-  if (!/^\d+$/.test(raw.trim())) return null;
-  const value = Number(raw);
-  return value >= min && value <= max ? value : null;
 }

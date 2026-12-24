@@ -166,6 +166,17 @@ describe('Cupons — todos os planos na lista e compartilhar', () => {
     expect(direct.querySelector('[data-testid="coupon-discount"]')?.textContent).toContain('uma vez');
   });
 
+  it.each([
+    ['MONTHLY' as const, 'Todos os planos mensais'],
+    ['YEARLY' as const, 'Todos os planos anuais'],
+  ])('cupom só de um período (%s): a lista diz em quais planos vale', (plansPeriod, label) => {
+    service['list'].mockReturnValue(of([{ ...BEMVINDO20, plansPeriod }]));
+    const { el } = mount();
+    for (const item of [card(el, 'BEMVINDO20'), row(el, 'BEMVINDO20')]) {
+      expect(item.querySelector('[data-testid="coupon-summary"]')?.textContent?.trim()).toBe(label);
+    }
+  });
+
   it('no computador: a coluna Desconto traz a duração e o desconto por mês', () => {
     const { el } = mount();
     const discount = row(el, 'BEMVINDO20').querySelector('[data-testid="coupon-discount"]') as HTMLElement;
@@ -259,6 +270,14 @@ describe('Detalhe — todos os planos', () => {
     expect(rows[0]).toEqual(['Starter', 'R$ 63,92', 'era R$ 79,90', 'R$ 639,20', 'era R$ 799,00']);
     expect(rows[2]).toEqual(['Scale', 'R$ 239,20', 'era R$ 299,00', 'R$ 2.392,00', 'era R$ 2.990,00']);
     expect(q(el, 'detail-price-note')?.textContent).toContain('No mensal, vale nas 3 próximas faturas');
+  });
+
+  it('cupom só dos mensais: o plano diz isso e a nota não promete nada no anual', () => {
+    const { el } = mountDetail({ ...BEMVINDO20, plansPeriod: 'MONTHLY', uncoveredPlanCodes: null });
+    expect(q(el, 'detail-plan')?.textContent?.trim()).toBe('Todos os planos mensais · qualquer pessoa');
+    expect(q(el, 'detail-price-note')?.textContent?.trim()).toBe(
+      'Começa na próxima fatura do cliente e vale nas 3 próximas faturas.',
+    );
   });
 
   it('o botão Compartilhar avisa a página', () => {

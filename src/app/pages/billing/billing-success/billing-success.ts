@@ -3,6 +3,7 @@ import {
   Component,
   OnDestroy,
   OnInit,
+  computed,
   inject,
   signal,
 } from '@angular/core';
@@ -20,12 +21,14 @@ import { CompanySelectionService } from '../../../services/company-selection.ser
 import { SessionService } from '../../../services/session.service';
 import { LayoutStore } from '../../../components/core/layouts/layout.store';
 import { switchMap, throwIfEmpty } from 'rxjs';
+import { UiNext } from '../../../services/ui-next.service';
 import { SubscriptionResponse } from '../../../types/billing.types';
 import {
   ADD_COMPANY_RETURN_KEY,
   AddCompanyReturnNote,
   parseAddCompanyReturnNote,
 } from '../../../services/add-company-return-note';
+import { SubscriptionMoment } from './subscription-moment';
 
 /**
  * `unconfirmed` is deliberately NOT called "abandoned": from the browser we can
@@ -74,7 +77,7 @@ export const COMPANY_QUERY_PARAM = 'company';
 
 @Component({
   selector: 'app-billing-success',
-  imports: [CommonModule, RouterLink, DefaultPageLayout, PageLoader],
+  imports: [CommonModule, RouterLink, DefaultPageLayout, PageLoader, SubscriptionMoment],
   templateUrl: './billing-success.html',
   styleUrl: './billing-success.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -95,6 +98,11 @@ export class BillingSuccess implements OnInit, OnDestroy {
    */
   protected readonly addedCompany = signal<AddCompanyReturnNote | null>(null);
   protected readonly subscription = this.billingService.subscription;
+  private readonly next = inject(UiNext).on;
+  /** New look: the full-screen moment, only once the payment is confirmed. */
+  protected readonly moment = computed(() =>
+    this.next() && this.state() === 'active' ? this.subscription() : null,
+  );
 
   private timeoutHandle: ReturnType<typeof setTimeout> | null = null;
   private intervalHandle: ReturnType<typeof setInterval> | null = null;
@@ -268,7 +276,8 @@ export class BillingSuccess implements OnInit, OnDestroy {
           if (this.addedCompany()) this.session.removeItem(ADD_COMPANY_RETURN_KEY);
           this.access.refresh().subscribe({
             next: () => {
-              if (!this.access.isBlocked() && !this.addedCompany()) {
+              // The full-screen moment is a page to read too: its own button leaves it.
+              if (!this.access.isBlocked() && !this.addedCompany() && !this.moment()) {
                 this.router.navigate(['/dashboard']);
               }
             },

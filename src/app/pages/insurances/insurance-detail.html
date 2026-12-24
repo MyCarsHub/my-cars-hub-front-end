@@ -1,4 +1,18 @@
-<app-default-page-layout title="Detalhes da apólice">
+<app-default-page-layout
+  [title]="next() ? (insurance()?.insurer ?? 'Apólice') : 'Detalhes da apólice'"
+  [description]="next() ? (vehicleLine() ?? '') : ''"
+>
+  @if (next()) {
+    <app-back-link pageBack placement="top" link="/seguros" label="Seguros" />
+  }
+  @if (next() && insurance()) {
+    <div pageBadge class="flex flex-wrap gap-2">
+      <app-status-chip [colorClass]="statusBadge().chip">{{ statusBadge().label }}</app-status-chip>
+      @if (expiryBadge(); as badge) {
+        <app-status-chip [colorClass]="badge.chip" data-expiry>{{ badge.label }}</app-status-chip>
+      }
+    </div>
+  }
   @if (!loading() && !error() && insurance(); as i) {
     <app-detail-actions
       pageActions
@@ -28,6 +42,29 @@
       <a routerLink="/seguros" class="inline-block text-sm text-primary-700 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-400 font-medium">
         Voltar para lista
       </a>
+    </div>
+  } @else if (next() && insurance(); as i) {
+    <div class="space-y-stack">
+      @if (actionError(); as actionMessage) {
+        <app-alert-banner variant="error" [message]="actionMessage" />
+      }
+      <div class="grid items-start gap-stack lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_23.75rem]">
+        <app-insurance-installments-card
+          [insuranceId]="i.id"
+          [premiumAmount]="i.premiumAmount"
+          [schedule]="i.installments"
+          (changed)="onInstallmentsChanged($event)"
+        />
+        <div class="min-w-0 space-y-stack">
+          <app-insurance-facts [insurance]="i" />
+          <app-insurance-policy-document-card
+            [insuranceId]="i.id"
+            [policyDocument]="i.policyDocument"
+            (changed)="onPolicyDocumentChanged($event)"
+          />
+          <app-insurance-side [insurance]="i" />
+        </div>
+      </div>
     </div>
   } @else if (insurance(); as i) {
     <div class="space-y-4 sm:space-y-6">

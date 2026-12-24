@@ -1,4 +1,7 @@
-<app-default-page-layout [title]="expense()?.description ?? 'Detalhes do gasto'">
+<app-default-page-layout [title]="expense()?.description ?? 'Detalhes do gasto'" [description]="next() ? subtitle() : ''">
+  @if (next() && expense(); as e) {
+    <app-status-chip pageBadge tone="neutral" data-expense-category>{{ e.categoryLabel }}</app-status-chip>
+  }
   <a
     pageBack
     appDockBack="Gastos"
@@ -14,7 +17,7 @@
       menu
       label="Ações do gasto"
       [heading]="e.description"
-      [subtitle]="(e.vehicleId ? 'Gasto do veículo' : 'Gasto da locadora') + ', ' + date(e.expenseDate)"
+      [subtitle]="subtitle()"
       [editRouterLink]="['/gastos', e.id, 'editar']"
       (delete)="askDelete()"
     />
@@ -30,6 +33,13 @@
       <a routerLink="/gastos" class="inline-flex items-center min-h-11 text-sm text-primary-700 dark:text-primary-400 font-medium">
         Voltar para a lista
       </a>
+    </div>
+  } @else if (next() && expense(); as e) {
+    <div class="space-y-stack">
+      @if (actionError(); as actionMessage) {
+        <app-alert-banner variant="error" [message]="actionMessage" />
+      }
+      <app-expense-detail-board [expense]="e" />
     </div>
   } @else if (expense(); as e) {
     <div class="space-y-4 sm:space-y-6">

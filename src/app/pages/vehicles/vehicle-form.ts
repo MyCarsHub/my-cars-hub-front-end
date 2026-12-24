@@ -57,7 +57,6 @@ import {
   summarizeIpva,
 } from '../../components/vehicles/ipva-installments-fields/ipva-series';
 import { VehicleIpvaService } from '../../services/vehicle-ipva.service';
-import { toCents } from '../../components/vehicles/financing-form-fields/financing-utils';
 import { applyPtBrMoneyMaskToControl } from '../../utils/ptbr-money-mask';
 import { formatPtBrMoney } from '../../utils/ptbr-number';
 import { ptBrMoneyCents, ptBrMoneyValidator } from '../../utils/validators/ptbr-money.validator';
@@ -695,7 +694,7 @@ export class VehicleForm implements OnInit {
       policyNumber: ['', [Validators.required, Validators.maxLength(60)]],
       coverageType: ['' as InsuranceCoverage | '', [Validators.required]],
       premiumAmount: ['', [ptBrMoneyValidator({ minCents: 1 })]],
-      deductibleAmount: [null as number | null, [Validators.min(0)]],
+      deductibleAmount: ['', [ptBrMoneyValidator({ optional: true })]],
       startDate: ['', [Validators.required]],
       endDate: ['', [Validators.required]],
       paymentMethod: ['' as InsurancePaymentMethod | ''],
@@ -1746,7 +1745,7 @@ export class VehicleForm implements OnInit {
       policyNumber: raw.policyNumber.trim(),
       coverageType: raw.coverageType as InsuranceCoverage,
       premiumAmount: ptBrMoneyCents(raw.premiumAmount) ?? 0,
-      deductibleAmount: raw.deductibleAmount != null ? toCents(Number(raw.deductibleAmount)) : null,
+      deductibleAmount: ptBrMoneyCents(raw.deductibleAmount),
       startDate: raw.startDate,
       endDate: raw.endDate,
       // `''` (opção "Não informada") vira null — o enum do backend não aceita

@@ -11,25 +11,17 @@ import {
   signal,
 } from '@angular/core';
 import { Subscription } from 'rxjs';
+import { Button } from '../../components/core/button/button';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { ApiErrorService } from '../../services/api-error.service';
+import { MAX_DOCUMENT_BYTES, MAX_DOCUMENT_LABEL } from '../../components/documents/document-file-rules';
 import { DocumentPreviewService } from '../../components/document-preview/document-preview.service';
 import { NotificationService } from '../../services/notification.service';
+import { UiNext } from '../../services/ui-next.service';
 import { InsurancesService } from '../../services/insurances.service';
 import { InsurancePolicyDocument } from '../../types/insurance.types';
-
-/**
- * Teto de upload do cliente, alinhado ao do servidor
- * (`InsurancePolicyDocumentService.MAX_PDF_BYTES` = 10MB, e ao
- * `spring.servlet.multipart.max-file-size`). Um teto menor aqui barraria no
- * navegador um PDF que o servidor aceitaria, citando um limite que não existe.
- */
-const MAX_POLICY_BYTES = 20 * 1024 * 1024;
-
-/** Rótulo do teto usado nas mensagens — um só lugar para não divergir de novo. */
-const MAX_POLICY_LABEL = '10MB';
 
 /**
  * Apólice em PDF de um seguro: anexar, abrir (via signed URL) e remover.
@@ -44,7 +36,7 @@ const MAX_POLICY_LABEL = '10MB';
   selector: 'app-insurance-policy-document-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  imports: [PageCard, ConfirmDialog, AlertBanner],
+  imports: [Button, PageCard, ConfirmDialog, AlertBanner],
   template: `
     <app-page-card title="Apólice em PDF">
       <div class="p-4 sm:p-6 space-y-4">
@@ -64,11 +56,10 @@ const MAX_POLICY_LABEL = '10MB';
             </p>
             <button
               type="button"
+              appButton="outline"
+              small
+              class="w-full sm:w-auto"
               (click)="cancelUpload()"
-              class="w-full sm:w-auto inline-flex items-center justify-center px-4 rounded-xl
-                     border border-edge-strong bg-surface text-sm font-medium text-fg-soft
-                     hover:bg-surface-muted transition-colors min-h-[44px]
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
             >
               Cancelar envio
             </button>
@@ -76,7 +67,7 @@ const MAX_POLICY_LABEL = '10MB';
         } @else if (document(); as doc) {
           <div
             class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl
-                   border border-edge bg-surface p-3"
+                   border border-edge bg-surface p-3 next:flex-col next:items-stretch next:border-0 next:p-0"
           >
             <div class="flex items-center gap-3 min-w-0">
               <span
@@ -102,42 +93,36 @@ const MAX_POLICY_LABEL = '10MB';
               <div class="min-w-0">
                 <p class="text-sm font-semibold text-fg">Apólice (PDF)</p>
                 <p class="text-xs text-fg-subtle tabular-nums">
-                  {{ sizeText() }} · Enviada {{ uploadedAtText() }}
+                  {{ sizeText() }}{{ next() ? ', enviada em' : ' · Enviada' }} {{ uploadedAtText() }}
                 </p>
               </div>
             </div>
-            <div class="flex flex-col sm:flex-row gap-2 shrink-0">
+            <div class="flex flex-col sm:flex-row next:flex-col next:*:w-full gap-2 shrink-0">
               <button
                 type="button"
+                appButton
+                small
+                class="w-full sm:w-auto"
                 (click)="openDocument()"
-                class="w-full sm:w-auto inline-flex items-center justify-center px-4 rounded-xl
-                       bg-primary-700 hover:bg-primary-800 text-white text-sm font-semibold
-                       shadow-sm transition-colors min-h-[44px]
-                       disabled:opacity-60 disabled:cursor-not-allowed
-                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600
-                       focus-visible:ring-offset-2"
               >
                 Abrir apólice
               </button>
               <button
                 type="button"
+                appButton="outline"
+                small
+                class="w-full sm:w-auto"
                 (click)="picker.click()"
-                class="w-full sm:w-auto inline-flex items-center justify-center px-4 rounded-xl
-                       border border-edge-strong text-fg-soft text-sm font-medium
-                       hover:bg-surface-muted transition-colors min-h-[44px]
-                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
               >
                 Substituir
               </button>
               <button
                 type="button"
-                (click)="askDelete()"
+                appButton="outline"
+                small
+                class="w-full sm:w-auto text-danger!"
                 [disabled]="deleting()"
-                class="w-full sm:w-auto inline-flex items-center justify-center px-4 rounded-xl
-                       border border-rose-300 dark:border-rose-500/40 text-rose-700 dark:text-rose-300 text-sm font-medium
-                       hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors min-h-[44px]
-                       disabled:opacity-60 disabled:cursor-not-allowed
-                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                (click)="askDelete()"
               >
                 Remover
               </button>
@@ -153,12 +138,9 @@ const MAX_POLICY_LABEL = '10MB';
             </p>
             <button
               type="button"
+              appButton
+              class="w-full sm:w-auto"
               (click)="picker.click()"
-              class="w-full sm:w-auto inline-flex items-center justify-center px-5 rounded-xl
-                     bg-primary-700 hover:bg-primary-800 text-white text-sm font-semibold
-                     shadow-sm transition-colors min-h-[48px]
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600
-                     focus-visible:ring-offset-2"
             >
               Anexar apólice em PDF
             </button>
@@ -194,6 +176,7 @@ export class InsurancePolicyDocumentCard implements OnDestroy {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   private readonly preview = inject(DocumentPreviewService);
+  protected readonly next = inject(UiNext).on;
 
   readonly insuranceId = input.required<string>();
   /** Documento vindo do `GET /v1/insurances/{id}`. `null` = nada anexado. */
@@ -249,9 +232,10 @@ export class InsurancePolicyDocumentCard implements OnDestroy {
       this.error.set('Formato não suportado. A apólice precisa ser um arquivo PDF.');
       return;
     }
-    if (file.size > MAX_POLICY_BYTES) {
+    // O teto é o do bucket, menor que o do backend: acima dele o envio só cairia no storage.
+    if (file.size > MAX_DOCUMENT_BYTES) {
       this.error.set(
-        `O arquivo tem ${formatSize(file.size)} e o limite é ${MAX_POLICY_LABEL}. ` +
+        `O arquivo tem ${formatSize(file.size)} e o limite é ${MAX_DOCUMENT_LABEL}. ` +
           'Comprima o PDF (ou reduza a qualidade do scan) e envie de novo.',
       );
       return;
@@ -284,7 +268,7 @@ export class InsurancePolicyDocumentCard implements OnDestroy {
     this.apiErrors.claim(err);
     if (err.status === 0) return null;
     if (err.status === 413) {
-      return `O arquivo passou do limite de ${MAX_POLICY_LABEL}. Comprima o PDF e envie de novo.`;
+      return `O arquivo passou do limite de ${MAX_DOCUMENT_LABEL}. Comprima o PDF e envie de novo.`;
     }
     return this.apiErrors.messageFor(err, 'Não foi possível enviar a apólice.');
   }

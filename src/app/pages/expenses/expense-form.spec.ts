@@ -6,6 +6,7 @@ import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorService } from '../../services/api-error.service';
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { ExpensesService } from '../../services/expenses.service';
 import { NotificationService } from '../../services/notification.service';
 import { VehiclesService } from '../../services/vehicles.service';
@@ -41,13 +42,14 @@ describe('ExpenseForm', () => {
   let update: ReturnType<typeof vi.fn>;
   let navigate: ReturnType<typeof vi.fn>;
 
-  function setup(id: string | null = null, existing?: Expense) {
+  function setup(id: string | null = null, existing?: Expense, next = false) {
     TestBed.resetTestingModule();
     create = vi.fn().mockReturnValue(of(SAVED));
     update = vi.fn().mockReturnValue(of(SAVED));
     TestBed.configureTestingModule({
       imports: [ExpenseForm],
       providers: [
+        ...lookProviders(next),
         provideRouter([]),
         ApiErrorService,
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => id } } } },
@@ -172,6 +174,13 @@ describe('ExpenseForm', () => {
       expect(c.className).toContain('text-base');
       expect(c.className).not.toMatch(/\btext-(xs|sm)\b/);
     }
+  });
+
+  it.each(LOOKS)('a descrição só ocupa duas colunas na grade que tem duas ($look)', ({ next }) => {
+    const { el } = setup(null, undefined, next);
+    const field = el.querySelector('#expense-description')!.closest('app-form-field')!;
+    expect(field.classList.contains('md:col-span-2')).toBe(!next);
+    expect(field.parentElement!.classList.contains('md:grid-cols-2')).toBe(!next);
   });
 
   it('data num mês futuro (IPVA agendado) é aceita e vai ao back-end como está', () => {

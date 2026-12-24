@@ -10,6 +10,7 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { ExpensesService } from '../../services/expenses.service';
 import { NotificationService } from '../../services/notification.service';
+import { lookProviders } from '../../services/ui-next.testing';
 import { Expense } from '../../types/expense.types';
 import { ExpenseDetail } from './expense-detail';
 
@@ -31,12 +32,13 @@ describe('ExpenseDetail', () => {
   let remove: ReturnType<typeof vi.fn>;
   let navigate: ReturnType<typeof vi.fn>;
 
-  function setup(getOne = of(E)) {
+  function setup(getOne = of(E), next = false) {
     TestBed.resetTestingModule();
     remove = vi.fn().mockReturnValue(of(void 0));
     TestBed.configureTestingModule({
       imports: [ExpenseDetail],
       providers: [
+        ...lookProviders(next),
         provideRouter([]),
         provideNoopAnimations(),
         ApiErrorService,
@@ -62,6 +64,16 @@ describe('ExpenseDetail', () => {
     expect(text(el)).toContain('− R$ 250,00');
     expect(text(el)).toContain('Saída em 08/11/2026');
     expect(text(el)).toContain('Rentabilidade do carro');
+  });
+
+  it('visual novo: título, categoria, a linha do gasto e o quadro; excluir pelo menu', () => {
+    const { el } = setup(of(E), true);
+    expect(text(el.querySelector('h1'))).toContain(E.description);
+    expect(text(el.querySelector('[data-expense-category]'))).toBe('Abastecimento');
+    expect(text(el.querySelector('header'))).toContain('Gasto do veículo, 08/11/2026');
+    expect(el.querySelector('app-expense-detail-board')).not.toBeNull();
+    expect(el.querySelector('[data-actions-top]')).toBeNull();
+    expect(el.querySelector('app-detail-actions')).not.toBeNull();
   });
 
   it('gasto sem veículo diz que é da locadora toda', () => {

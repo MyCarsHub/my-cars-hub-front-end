@@ -4,6 +4,7 @@ import { AdminCoupon } from '../../../types/admin-coupon.types';
 import {
   SIGNUP_HOST,
   allPlansNames,
+  coveredPeriod,
   couponDate,
   couponPlanName,
   durationBenefit,
@@ -60,9 +61,14 @@ function amountHeadline(cents: number): string {
   return `R$ ${text}`;
 }
 
+/** "Planos Starter, Pro e Scale", ou só os mensais (ou anuais) deles. */
+function allPlansLine(period: string | null): string {
+  return `Planos ${allPlansNames()}${period === 'mensal' ? ', só mensais' : period ? ', só anuais' : ''}`;
+}
+
 export function cardContent(
   coupon: Pick<AdminCoupon, 'planCode' | 'amountOffCents' | 'percentOff' | 'expiresAt'> &
-    Partial<Pick<AdminCoupon, 'allPlans' | 'duration' | 'durationMonths'>>,
+    Partial<Pick<AdminCoupon, 'allPlans' | 'duration' | 'durationMonths' | 'plansPeriod'>>,
   code: string,
 ): CardContent {
   const off =
@@ -73,7 +79,7 @@ export function cardContent(
   return {
     headline: `${off} OFF`,
     benefit: durationBenefit(coupon),
-    plans: isAllPlans(coupon) ? `Planos ${allPlansNames()}` : `Plano ${couponPlanName(coupon.planCode)}`,
+    plans: isAllPlans(coupon) ? allPlansLine(coveredPeriod(coupon)) : `Plano ${couponPlanName(coupon.planCode)}`,
     code,
     validity: date !== '—' ? `Válido até ${date}` : null,
     host: SIGNUP_HOST,

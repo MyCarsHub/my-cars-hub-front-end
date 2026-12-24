@@ -19,10 +19,12 @@ import { DefaultPageLayout } from '../../components/layout/default-page-layout/d
 import { ApiErrorService } from '../../services/api-error.service';
 import { ExpensesService } from '../../services/expenses.service';
 import { NotificationService } from '../../services/notification.service';
+import { UiNext } from '../../services/ui-next.service';
 import { formatBRL } from '../../types/dashboard.types';
 import { Expense } from '../../types/expense.types';
 import { formatPlate } from '../../utils/display-format';
 import { monthName, monthOf } from '../../utils/expenses-view';
+import { ExpenseDetailBoard } from './components/expense-detail-board';
 
 /** Detalhe do gasto: valor em cartão laranja, depois o gasto, o veículo e o efeito no painel. */
 @Component({
@@ -37,6 +39,7 @@ import { monthName, monthOf } from '../../utils/expenses-view';
     DetailActions,
     ConfirmDialog,
     AlertBanner,
+    ExpenseDetailBoard,
   ],
   templateUrl: './expense-detail.html',
 })
@@ -46,6 +49,8 @@ export class ExpenseDetail implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+
+  protected readonly next = inject(UiNext).on;
 
   protected readonly expense = signal<Expense | null>(null);
   protected readonly loading = signal(false);
@@ -57,6 +62,12 @@ export class ExpenseDetail implements OnInit {
   protected readonly monthLabel = computed(() => {
     const e = this.expense();
     return e ? monthName(monthOf(e.expenseDate)) : '';
+  });
+
+  protected readonly subtitle = computed(() => {
+    const e = this.expense();
+    if (!e) return '';
+    return `${e.vehicleId ? 'Gasto do veículo' : 'Gasto da locadora'}, ${this.date(e.expenseDate)}`;
   });
 
   ngOnInit(): void {

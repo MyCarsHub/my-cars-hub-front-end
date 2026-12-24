@@ -7,7 +7,8 @@ import { NotificationService } from '../../../services/notification.service';
 import { AdminCoupon, AdminCouponPreview, CouponCompany } from '../../../types/admin-coupon.types';
 import { PlanResponse } from '../../../types/billing.types';
 import { AdminCouponsService } from './admin-coupons.service';
-import { CouponSheet, MAX_MONTHS, PREVIEW_DEBOUNCE_MS } from './coupon-sheet';
+import { CouponSheet, PREVIEW_DEBOUNCE_MS } from './coupon-sheet';
+import { MAX_MONTHS } from './coupon-sheet-options';
 
 const plan = (over: Partial<PlanResponse>): PlanResponse => ({
   id: 'p',
@@ -213,6 +214,125 @@ describe('CouponSheet — todos os planos e duração', () => {
         durationMonths: null,
         reason: '',
       });
+    });
+  });
+
+  describe('período dos planos', () => {
+    it('começa nos dois e não manda plansPeriod: o servidor de hoje atende igual', async () => {
+      await fillOpenAllPlans();
+      expect('plansPeriod' in lastBody()).toBe(false);
+      expect(q('coupon-plan-all-hint').textContent).toContain('Vale no mensal e no anual.');
+    });
+
+    it('Só mensais e Só anuais vão na prévia e na criação', async () => {
+      await fillOpenAllPlans();
+      click('coupon-period-yearly');
+      type('coupon-months', '12');
+      await settle();
+      expect(lastBody()).toMatchObject({ allPlans: true, plansPeriod: 'YEARLY', durationMonths: 12 });
+      click('coupon-period-monthly');
+      await settle();
+      expect(lastBody()).toMatchObject({ allPlans: true, plansPeriod: 'MONTHLY' });
+      expect(q('coupon-plan-all-hint').textContent).toContain('Quem assina o anual paga o preço cheio');
+      type('coupon-reason', 'Campanha');
+      click('coupon-submit');
+      expect(service['create'].mock.calls[0][0]).toMatchObject({ plansPeriod: 'MONTHLY' });
+    });
+
+    it('um plano só: a escolha some e o período não vai', async () => {
+      await fillOpenAllPlans();
+      click('coupon-period-monthly');
+      choosePlan('PRO_MONTHLY_STRIPE');
+      await settle();
+      expect(q('coupon-period-monthly')).toBeNull();
+      expect('plansPeriod' in lastBody()).toBe(false);
+    });
+
+    it('os anuais deixados de fora pela escolha não viram "não estão à venda"', async () => {
+      service['preview'].mockReturnValue(
+        of({ ...ALL_PREVIEW, uncoveredPlanCodes: ['STARTER_YEARLY_STRIPE', 'PRO_YEARLY_STRIPE'] }),
+      );
+      await fillOpenAllPlans();
+      click('coupon-period-monthly');
+      await settle();
+      expect(q('coupon-uncovered')).toBeNull();
+    });
+
+    it('só anuais: o limite em R$ é o do anual mais barato', () => {
+      render();
+      choosePlan('ALL');
+      type('coupon-amount', '100,00');
+      expect(q('coupon-amount-limit-error')).not.toBeNull();
+      click('coupon-period-yearly');
+      expect(q('coupon-amount-limit-error')).toBeNull();
+      expect(q('coupon-amount-limit').textContent).toContain('Starter anual');
+    });
+
+    it('a recusa do período aparece no campo, uma vez só', async () => {
+      service['preview'].mockReturnValue(
+        throwError(() => apiError(400, 'COUPON_INVALID', 'plansPeriod', 'Período dos planos inválido.')),
+      );
+      await fillOpenAllPlans();
+      expect(q('coupon-period-error').textContent?.trim()).toBe('Período dos planos inválido.');
+      expect(el().querySelectorAll('app-alert-banner').length).toBe(0);
+    });
+  });
+
+  describe('código só de plano anual', () => {
+    const openYearly = (): void => {
+      render();
+      click('coupon-audience-open');
+      click('coupon-kind-percent');
+      type('coupon-percent', '20');
+      choosePlan('ALL');
+      click('coupon-period-yearly');
+    };
+
+    it('os meses já vêm 12, a dica diz só 12, e o que a folha pôs sai ao trocar o período', async () => {
+      openYearly();
+      expect(q<HTMLInputElement>('coupon-months').value).toBe('12');
+      expect(q('coupon-duration-hint').textContent).toContain('precisa durar 12 meses');
+      expect(q('coupon-duration-hint').textContent).not.toContain('36');
+      await settle();
+      expect(lastBody()).toMatchObject({ plansPeriod: 'YEARLY', durationMonths: 12 });
+      click('coupon-period-monthly');
+      expect(q<HTMLInputElement>('coupon-months').value).toBe('');
+      expect(q('coupon-duration-hint').textContent).toContain('De 1 a 36 meses');
+    });
+
+    it('um plano anual só segue a mesma regra', () => {
+      render();
+      click('coupon-audience-open');
+      choosePlan('STARTER_YEARLY_STRIPE');
+      expect(q<HTMLInputElement>('coupon-months').value).toBe('12');
+    });
+
+    it('meses já digitados não são trocados: o erro diz 12 e nada é perguntado', async () => {
+      await fillOpenAllPlans();
+      service['preview'].mockClear();
+      click('coupon-period-yearly');
+      await settle();
+      expect(q<HTMLInputElement>('coupon-months').value).toBe('3');
+      expect(q('coupon-months-error').textContent).toContain('precisa durar 12 meses');
+      expect(service['preview']).not.toHaveBeenCalled();
+    });
+
+    it('na empresa quem decide é o servidor: a recusa dos meses aparece no campo, com o texto dele', async () => {
+      const text = 'Código para plano anual precisa durar 12 meses.';
+      service['preview'].mockReturnValue(
+        throwError(() => apiError(400, 'COUPON_NO_INVOICE_IN_WINDOW', 'durationMonths', text)),
+      );
+      render(COMPANY);
+      choosePlan('STARTER_YEARLY_STRIPE');
+      type('coupon-amount', '10,00');
+      type('coupon-months', '3');
+      expect(q('coupon-duration-hint').textContent).toContain('Se virar código, plano anual precisa de 12.');
+      await settle();
+      expect(q('coupon-months-error').textContent?.trim()).toBe(text);
+      expect(el().textContent).not.toContain('Aumente a duração');
+      expect(el().querySelectorAll('app-alert-banner').length).toBe(0);
+      type('coupon-months', '12');
+      expect(q('coupon-months-error')).toBeNull();
     });
   });
 

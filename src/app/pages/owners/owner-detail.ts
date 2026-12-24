@@ -23,7 +23,7 @@ import { OwnersService } from '../../services/owners.service';
 import { UiNext } from '../../services/ui-next.service';
 import { formatBRL } from '../../types/dashboard.types';
 import type { PeriodStatement } from '../../types/owner-period.types';
-import { OwnerDetail as Detail, OwnerPayoutRow } from '../../types/owner.types';
+import { Owner, OwnerDetail as Detail, OwnerPayoutRow } from '../../types/owner.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import {
   carCountLabel,
@@ -42,6 +42,7 @@ import { formatPhoneDisplay } from '../../utils/phone-mask';
 import { OwnerAccessCard } from './owner-access-card';
 import { OwnerCars } from './owner-cars';
 import { OwnerPayoutNow } from './owner-payout-now';
+import { OwnerRemoveStored } from './owner-remove-stored';
 import { OwnerStatementEmailCard } from './owner-statement-email-card';
 import { OwnerPayoutHistory } from './payouts/owner-payout-history';
 
@@ -61,6 +62,7 @@ import { OwnerPayoutHistory } from './payouts/owner-payout-history';
     ConfirmDialog,
     OwnerAccessCard,
     OwnerCars,
+    OwnerRemoveStored,
     OwnerStatementEmailCard,
     NotesPanel,
     OwnerPayoutHistory,
@@ -98,6 +100,7 @@ export class OwnerDetail implements OnInit {
   protected readonly loading = signal(true);
   /** O repasse em foco no visual novo: a ação principal e as datas são dele. */
   protected readonly payout = viewChild(OwnerPayoutNow);
+  protected readonly removeStored = viewChild(OwnerRemoveStored);
   private readonly statement = signal<PeriodStatement | null>(null);
   /** O que cada carro rendeu no período em foco. */
   protected readonly carAmounts = computed(
@@ -196,6 +199,11 @@ export class OwnerDetail implements OnInit {
             this.apiErrors.messageFor(err, 'Foi salvo, mas os totais não atualizaram. Recarregue a página.'),
           ),
       });
+  }
+
+  /** O cadastro como ficou depois de "Remover"; os carros são os mesmos. */
+  protected stored(owner: Owner): void {
+    this.detail.update((d) => (d ? { ...d, owner } : d));
   }
 
   protected confirmDelete(): void {
