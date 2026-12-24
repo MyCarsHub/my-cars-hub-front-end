@@ -12,6 +12,7 @@ import {
   type DataListMenuHeader,
 } from '../../../components/lists/data-list/data-list';
 import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
+import type { DataListNote } from '../../../components/lists/data-list/data-list-state';
 import { ListCount } from '../../../components/lists/list-count';
 import {
   VehicleThumb,
@@ -51,6 +52,8 @@ export class FineRecords {
   readonly loading = input(false);
   readonly error = input<string | null>(null);
   readonly filtered = input(false);
+  /** O que dizer quando não há nenhuma multa: depende da busca automática (`lookupEmpty`). */
+  readonly empty = input<DataListNote | null>(null);
   readonly page = input(0);
   readonly totalPages = input(1);
   readonly total = input<number | null>(null);

@@ -43,7 +43,9 @@ import { fineName } from './fine-write';
 import { FineTileKey, FinesKpis } from './fines-kpis';
 import { FinesListRows } from './fines-list-rows';
 import { fineRowView, todayIso } from './fine-row';
+import { FineLookupBlock } from './lookup/fine-lookup-block';
 import { FineLookupCard } from './lookup/fine-lookup-card';
+import { FineLookupInvite } from './lookup/fine-lookup-invite';
 import { FineUnlistedCard } from './lookup/fine-unlisted-card';
 import { FineResponsibilitySheet } from './responsibility/fine-responsibility-sheet';
 import { fineDriverId } from './responsibility/fine-responsibility';
@@ -85,7 +87,9 @@ const DELETE_WORDS = {
     FilterSheet,
     FinesKpis,
     FinesListRows,
+    FineLookupBlock,
     FineLookupCard,
+    FineLookupInvite,
     FineUnlistedCard,
     VehicleFineLookupCard,
     FineResponsibilitySheet,
@@ -106,6 +110,11 @@ export class FinesList implements OnInit {
   private readonly router = inject(Router);
   private readonly life = inject(DestroyRef);
   private readonly kpis = viewChild(FinesKpis);
+  protected readonly lookup = viewChild(FineLookupBlock);
+  /** A busca automática abre a página e tem a ação laranja; antes de o bloco existir, também. */
+  protected readonly lookupLeads = computed(
+    () => !this.vehicleIdPrefilter() && (this.lookup()?.leads() ?? true),
+  );
   protected readonly ui = inject(UiNext);
 
   /**

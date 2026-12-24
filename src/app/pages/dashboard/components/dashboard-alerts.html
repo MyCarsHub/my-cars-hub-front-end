@@ -37,6 +37,9 @@
                         (chipClick)="onAlertClick('/multas')"
                     />
                 }
+                @if (invited()) {
+                    <app-alert-chip data-lookup-chip label="Busca de multas desligada" (chipClick)="onAlertClick('/multas?buscar=ligar')" />
+                }
             </ng-template>
             @if (isOperator() && s.alerts.overdueCharges; as overdue) {
                 @if (overdue.count > 0) {

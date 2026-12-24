@@ -22,9 +22,9 @@ import { Icon } from '../../core/icon/icon';
   host: { class: 'block shrink-0', '[class.hidden]': 'inBar()' },
   template: `
     @if (link(); as to) {
-      <a appButton [routerLink]="to" [attr.aria-label]="label()"><app-icon name="plus" /> {{ short() }}</a>
+      <a [appButton]="tone()" [routerLink]="to" [attr.aria-label]="spoken()"><app-icon name="plus" /> {{ short() }}</a>
     } @else {
-      <button type="button" appButton [attr.aria-label]="label()" (click)="pressed.emit()">
+      <button type="button" [appButton]="tone()" [attr.aria-label]="spoken()" (click)="pressed.emit()">
         <app-icon name="plus" /> {{ short() }}
       </button>
     }
@@ -34,12 +34,19 @@ export class ListCreate {
   /** `null`: the action needs an answer first (which car?), and the page asks on `pressed`. */
   readonly link = input<string | null>(null);
   readonly label = input.required<string>();
+  /** `neutral` while the orange action of the page is another one; the bar's round button follows. */
+  readonly tone = input<'primary' | 'neutral'>('primary');
+  /** What is written on the button when "Novo" does not say it ("Cadastrar à mão"). */
+  readonly text = input<string | null>(null);
   readonly pressed = output<void>();
   /** Only "Novo" is drawn: the page title already says of what. The full label is the spoken name. */
-  protected readonly short = computed(() => this.label().split(' ', 1)[0]);
+  protected readonly short = computed(() => this.text() ?? this.label().split(' ', 1)[0]);
+  protected readonly spoken = computed(() => (this.text() ? null : this.label()));
 
   private readonly dock = inject(DockStore);
-  private readonly offered = computed(() => this.dock.head() === 'detail' || !this.link());
+  private readonly offered = computed(
+    () => this.dock.head() === 'detail' || !this.link() || this.tone() === 'neutral',
+  );
   protected readonly inBar = computed(() => this.dock.visible() && this.offered());
 
   constructor() {
@@ -53,6 +60,7 @@ export class ListCreate {
         else this.pressed.emit();
       },
       'plus',
+      () => this.tone() === 'neutral',
     );
   }
 }

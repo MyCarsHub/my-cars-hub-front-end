@@ -26,8 +26,6 @@ export const LOOKUPS_PER_MONTH: Record<FineLookupFrequency, string> = {
   WEEKLY: '4 a 5 buscas por veículo',
 };
 
-const MULTIPLIER: Record<FineLookupFrequency, number> = { MONTHLY: 1, BIWEEKLY: 2, WEEKLY: 4 };
-
 /** O preço por busca de um veículo: o campo novo, ou o da frequência quando o servidor ainda não o manda. */
 export function unitPrice(settings: FineLookupSettings, frequency?: FineLookupFrequency): number | null {
   const own = frequency ? settings.priceCents[frequency] : undefined;
@@ -39,13 +37,9 @@ export function estimateVehicles(settings: FineLookupSettings): number | null {
   return typeof settings.estimateVehicles === 'number' ? settings.estimateVehicles : null;
 }
 
-/** Total mensal estimado da frequência: o do servidor; senão preço × veículos × buscas. */
+/** Total mensal estimado da frequência, só o do servidor: sem ele mostra-se o preço por veículo. */
 export function monthlyTotalCents(settings: FineLookupSettings, frequency: FineLookupFrequency): number | null {
-  const fromServer = settings.estimatedMonthlyCents?.[frequency];
-  if (typeof fromServer === 'number') return fromServer;
-  const unit = unitPrice(settings, frequency);
-  const n = estimateVehicles(settings);
-  return unit === null || n === null ? null : unit * n * MULTIPLIER[frequency];
+  return settings.estimatedMonthlyCents?.[frequency] ?? null;
 }
 
 /** Dica da opção: preço por veículo e total da frota por mês. */

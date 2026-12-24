@@ -23,6 +23,8 @@ export interface DockAction {
   readonly route?: string;
   /** Sem ele o botão é o de criar (o mais). */
   readonly icon?: IconName;
+  /** A ação laranja da página é outra: este fica cinza, no mesmo lugar e do mesmo tamanho. */
+  readonly neutral?: boolean;
 }
 
 /** Os itens de menu marcados com `dock`, na ordem do menu, vistos da página `url`. Um lugar aceso só. */
@@ -114,7 +116,7 @@ const PLACE_OFF = `${PLACE} min-w-0 flex-1 text-fg-soft hover:text-fg`;
         @if (act.route; as route) {
           <a
             [routerLink]="route"
-            [class]="actionClass"
+            [class]="actionClass()"
             [attr.aria-label]="act.label"
             data-dock-action
           >
@@ -123,7 +125,7 @@ const PLACE_OFF = `${PLACE} min-w-0 flex-1 text-fg-soft hover:text-fg`;
         } @else {
           <button
             type="button"
-            [class]="actionClass"
+            [class]="actionClass()"
             [attr.aria-label]="act.label"
             (click)="actionClick.emit()"
             data-dock-action
@@ -201,8 +203,12 @@ export class Dock {
 
   protected readonly on = PLACE_ON;
   protected readonly off = PLACE_OFF;
-  protected readonly actionClass =
-    'press pointer-events-auto grid size-15.5 shrink-0 place-items-center rounded-full bg-primary-500 ' +
-    'text-white shadow-xl hover:bg-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 ' +
-    'focus-visible:outline-primary-400';
+  protected readonly actionClass = computed(
+    () =>
+      'press pointer-events-auto grid size-15.5 shrink-0 place-items-center rounded-full shadow-xl ' +
+      'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 ' +
+      (this.action()?.neutral
+        ? 'bg-surface-strong text-fg'
+        : 'bg-primary-500 text-white hover:bg-primary-600'),
+  );
 }

@@ -16,7 +16,8 @@ import { missingRenavam } from '../../../types/fine-lookup-pending-fields';
 import { carsLabel, foundText } from './fine-lookup-batch-plan';
 import { LookupNowClosed, LookupNowStep } from './fine-lookup-now-modal';
 
-export type FineLookupSheetKind = 'frequency' | 'usage' | 'renavam' | 'now';
+/** `turn-on` quem desenha é o bloco da página Multas (`FineLookupBlock`), não `app-fine-lookup-sheets`. */
+export type FineLookupSheetKind = 'frequency' | 'usage' | 'renavam' | 'now' | 'turn-on';
 
 /**
  * A busca de multas da empresa e as folhas dela (configurar, uso do mês, "Buscar agora" e
@@ -124,6 +125,11 @@ export class FineLookupSheetsController {
     this.sheet.set('frequency');
   }
 
+  /** Escolher e confirmar antes de ligar: nada é pedido ao servidor ao abrir. */
+  openTurnOn(): void {
+    this.sheet.set('turn-on');
+  }
+
   openUsage(): void {
     this.sheet.set('usage');
   }
@@ -183,6 +189,12 @@ export class FineLookupSheetsController {
   onSaved(next: FineLookupSettings): void {
     this.settings.set(next);
     this.toasts.success(this.savedToast);
+    this.loadUsage();
+  }
+
+  /** Ligou pela folha de ligar, que tem a própria cena de sucesso: sem toast. */
+  onTurnedOn(next: FineLookupSettings): void {
+    this.settings.set(next);
     this.loadUsage();
   }
 

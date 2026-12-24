@@ -31,7 +31,7 @@ import {
 import { buildCsv, downloadCsv, type CsvColumn } from './data-list-csv';
 import { DataListFitMeter, joinPt } from './data-list-fit';
 import { DataListPager } from './data-list-pager';
-import { DataListSkeleton, DataListState, type DataListStateKind } from './data-list-state';
+import { DataListSkeleton, DataListState, type DataListStateKind, type DataListWords } from './data-list-state';
 
 export type { DataListColumn, DataListMenuHeader } from './data-list-column';
 export { fitLayout, joinPt, type DataListFit } from './data-list-fit';
@@ -374,7 +374,7 @@ export class DataList<T = unknown> {
   /** Stable id of a row, for `track`. Defaults to the row index. */
   readonly rowId = input<(row: T, index: number) => string | number>((_, i) => i);
   readonly loading = input(false);
-  readonly emptyText = input('Nada por aqui.');
+  readonly emptyText = input<DataListWords>('Nada por aqui.');
   /** The load failed: the message, in place of the rows. `null` (default) = no error. */
   readonly error = input<string | null>(null);
   /** A search or filter is on, so no rows means "nothing matches", not "nothing exists yet". */

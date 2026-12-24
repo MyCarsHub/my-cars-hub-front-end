@@ -158,6 +158,8 @@ export class BottomSheet implements OnInit, OnDestroy {
    * Cantos de 28 px, janela de 480 px a partir de 1024 px, entrada em mola (novidade v2).
    */
   readonly variant = input<'default' | 'bare'>('default');
+  /** Só `bare`, no visual novo: 756px no tablet e 940px no computador (`app-painted-sheet`). */
+  readonly bareWide = input(false, { transform: booleanAttribute });
   /** Id do título que o conteúdo desenha (só `bare`). */
   readonly labelledBy = input<string | null>(null);
   /** `alertdialog`: interrompe e espera uma resposta (o confirmar). */
@@ -175,7 +177,8 @@ export class BottomSheet implements OnInit, OnDestroy {
   readonly edge = input(false, { transform: booleanAttribute });
   protected readonly bare = computed(() => this.variant() === 'bare');
   protected readonly panelClass = computed(() => {
-    const { panel, bare, framed, width } = this.look();
+    const { panel, bare, bareWide, framed, width } = this.look();
+    if (this.bareWide() && bareWide) return `${panel} ${bareWide}`;
     return this.bare() ? `${panel} ${bare}` : `${panel} ${framed} ${width[this.size()]}`;
   });
   readonly closed = output<void>();

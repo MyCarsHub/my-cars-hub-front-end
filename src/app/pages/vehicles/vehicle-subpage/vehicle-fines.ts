@@ -28,6 +28,7 @@ import type { GerenciaFinesChunk } from '../../../types/gerencia-summary.types';
 import { brlFromCents } from '../../../utils/fine-display';
 import { todayIso } from '../../fines/fine-row';
 import { fineDriverId } from '../../fines/responsibility/fine-responsibility';
+import { FineLookupInvite } from '../../fines/lookup/fine-lookup-invite';
 import { VehicleFineLookupCard } from '../../fines/lookup/vehicle-fine-lookup-card';
 import {
   VEHICLE_FINES_FILTERS,
@@ -59,6 +60,7 @@ export const VEHICLE_FINES_PAGE = 100;
     FilterChipGroup,
     KpiCard,
     VehicleFineLookupCard,
+    FineLookupInvite,
   ],
   host: { class: 'flex flex-col gap-4 min-w-0' },
   template: `
@@ -67,6 +69,7 @@ export const VEHICLE_FINES_PAGE = 100;
       [plate]="plate()"
       (searched)="reload()"
     />
+    <app-fine-lookup-invite text="A busca automática está desligada" />
 
     @if (!denied()) {
       <div class="grid gap-2" [class.grid-cols-2]="!openDenied()" data-fines-money>

@@ -8,10 +8,12 @@ import { ListCreate } from './list-create';
 
 @Component({
   imports: [ListCreate],
-  template: `<app-list-create [link]="link()" label="Nova vistoria" (pressed)="pressed()" />`,
+  template: `<app-list-create [link]="link()" label="Nova vistoria" [tone]="tone()" [text]="text()" (pressed)="pressed()" />`,
 })
 class Page {
   readonly link = signal<string | null>(null);
+  readonly tone = signal<'primary' | 'neutral'>('primary');
+  readonly text = signal<string | null>(null);
   readonly pressed = vi.fn();
 }
 
@@ -60,5 +62,24 @@ describe('ListCreate', () => {
     fixture.detectChanges();
     expect(dock.offer()!.label()).toBe('Nova vistoria');
     expect(host.classList).toContain('hidden');
+  });
+
+  it('neutral: its own words, no orange, and the round button of the bar follows', () => {
+    const { fixture, host, page, dock } = open('/multas/novo');
+    expect(host.querySelector('a')!.className).toContain('bg-primary');
+    page.tone.set('neutral');
+    page.text.set('Cadastrar à mão');
+    fixture.detectChanges();
+    const link = host.querySelector('a')!;
+    expect(link.className).not.toContain('bg-primary');
+    expect(link.textContent!.trim()).toBe('Cadastrar à mão');
+    expect(link.hasAttribute('aria-label')).toBe(false);
+    dock.visible.set(true);
+    dock.head.set('place');
+    fixture.detectChanges();
+    expect(dock.offer()!.neutral!()).toBe(true);
+    page.tone.set('primary');
+    fixture.detectChanges();
+    expect(dock.offer()).toBeNull();
   });
 });
