@@ -10,6 +10,7 @@ import { BillingAccessService } from '../../../services/billing-access.service';
 import { SessionService } from '../../../services/session.service';
 import { CompanySelectionService } from '../../../services/company-selection.service';
 import { LayoutStore } from '../../../components/core/layouts/layout.store';
+import { UiNext } from '../../../services/ui-next.service';
 import { SubscriptionResponse } from '../../../types/billing.types';
 
 const sub = (over: Partial<SubscriptionResponse>): SubscriptionResponse => ({
@@ -40,7 +41,11 @@ type Probe = {
 describe('BillingSuccess', () => {
   let store: Record<string, string>;
   let subscriptionSignal: ReturnType<typeof signal<SubscriptionResponse | null>>;
-  let billing: { subscription: unknown; loadSubscription: ReturnType<typeof vi.fn> };
+  let billing: {
+    subscription: unknown;
+    loadSubscription: ReturnType<typeof vi.fn>;
+    loadSummary?: ReturnType<typeof vi.fn>;
+  };
   let access: {
     invalidate: ReturnType<typeof vi.fn>;
     refresh: ReturnType<typeof vi.fn>;
@@ -465,5 +470,36 @@ describe('BillingSuccess', () => {
     expect(store['billingCheckoutPending']).toBeUndefined();
 
     c.ngOnDestroy();
+  });
+
+  describe('visual novo', () => {
+    beforeEach(() => {
+      billing.loadSummary = vi.fn(() => NEVER);
+      TestBed.overrideProvider(UiNext, { useValue: { on: signal(true) } });
+      store['billingCheckoutPlanCode'] = 'PRO_MONTHLY_STRIPE';
+    });
+
+    it('pago: a tela cheia fica até a pessoa sair por ela', () => {
+      subscriptionSignal.set(sub({}));
+      const fixture = TestBed.createComponent(BillingSuccess);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('app-subscription-moment')).not.toBeNull();
+      expect(access.refresh).toHaveBeenCalled();
+      expect(router.navigate).not.toHaveBeenCalled();
+      fixture.destroy();
+    });
+
+    it('ainda não confirmado, demorou ou sem plano: nunca aparece', () => {
+      subscriptionSignal.set(sub({ pendingPlanCode: 'PRO_MONTHLY_STRIPE' }));
+      const fixture = TestBed.createComponent(BillingSuccess);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('app-subscription-moment')).toBeNull();
+      vi.advanceTimersByTime(31000);
+      fixture.detectChanges();
+      expect(el.textContent).toContain('Ainda processando');
+      expect(el.querySelector('app-subscription-moment')).toBeNull();
+      fixture.destroy();
+    });
   });
 });
