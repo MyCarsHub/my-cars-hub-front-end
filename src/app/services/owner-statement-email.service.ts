@@ -15,7 +15,8 @@ const API = environment.apiUrl;
 /**
  * Prestação de contas por e-mail (`OwnerStatementEmailController`). As leituras levam
  * `OWNED_HTTP_ERRORS`: o cartão é dono do desfecho e some em silêncio se a leitura falha,
- * sem toast por cima da tela. As escritas ficam de fora: o erro chega à tela, que o reivindica.
+ * sem toast por cima da tela. O envio também leva: sem resposta, o e-mail pode ter chegado, e só a
+ * tela diz isso. As outras escritas ficam de fora: o erro chega à tela, que o reivindica.
  */
 @Injectable({ providedIn: 'root' })
 export class OwnerStatementEmailService {
@@ -62,6 +63,7 @@ export class OwnerStatementEmailService {
     return this.http.post<StatementEmailSend>(
       `${API}/owners/${ownerId}/payout-periods/${period}/statement-email`,
       null,
+      this.owned,
     );
   }
 }
