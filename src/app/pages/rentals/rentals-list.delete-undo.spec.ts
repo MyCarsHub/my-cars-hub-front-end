@@ -138,4 +138,19 @@ describe('RentalsList: delete with undo', () => {
     fixture.destroy();
     expect(deletes()).toHaveLength(1);
   });
+
+  it('the actions that wait for the server say so on the button, and send once', () => {
+    fixture.componentInstance['cancelDialog']();
+    fixture.componentInstance['askAction']('cancel', row('r-1', 'Beatriz Modelo') as never);
+    fixture.detectChanges();
+    pass(100);
+    button('Cancelar aluguel').click();
+    fixture.detectChanges();
+    const waiting = $(
+      'app-confirm-dialog [data-phase="busy"], app-confirm-dialog [aria-busy="true"]',
+    );
+    expect(waiting).not.toBeNull();
+    waiting!.click();
+    expect(http.match((q) => q.method !== 'GET')).toHaveLength(1);
+  });
 });

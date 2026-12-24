@@ -16,6 +16,8 @@ type RowId = string | number;
 /** Pranchas `LuxoExcluir`: a linha sai para o lado e as outras fecham o espaço, juntas. */
 const EASE = 'cubic-bezier(0.2, 0.9, 0.25, 1)';
 const OPTIONS: KeyframeAnimationOptions = { duration: 350, easing: EASE, fill: 'both' };
+/** A saída espera o diálogo que a confirmou sumir: antes disso ela aconteceria atrás dele. */
+const LEAVE: KeyframeAnimationOptions = { ...OPTIONS, delay: 200 };
 const ASIDE = 'translateX(-2.875rem)';
 const RECORD = '[data-record]';
 
@@ -61,7 +63,7 @@ export class DataListExit {
     row.style.display = '';
     row.inert = true;
     const moving = [
-      row.animate([{}, { opacity: 0, transform: ASIDE }], OPTIONS),
+      row.animate([{}, { opacity: 0, transform: ASIDE }], LEAVE),
       ...this.slide((key) => (after.get(key) ?? 0) - (before.get(key) ?? 0), 'out', id),
     ];
     this.leaving.set(id, moving);
@@ -105,7 +107,7 @@ export class DataListExit {
       const distance = key === String(except) ? 0 : by(key);
       if (!distance || !row.animate) return [];
       const moved = { transform: `translateY(${distance}px)` };
-      return [row.animate(way === 'out' ? [{}, moved] : [moved, {}], OPTIONS)];
+      return [way === 'out' ? row.animate([{}, moved], LEAVE) : row.animate([moved, {}], OPTIONS)];
     });
   }
 

@@ -302,6 +302,7 @@
 
 <app-confirm-dialog
   [open]="dialogOpen()"
+  [busy]="ui.on() && actionBusy()"
   [title]="dialogTitle()"
   [message]="dialogMessage()"
   [confirmLabel]="dialogConfirmLabel()"
