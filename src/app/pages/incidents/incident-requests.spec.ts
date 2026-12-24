@@ -4,7 +4,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, Router, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
 import { NotificationService } from '../../services/notification.service';
@@ -222,6 +222,39 @@ describe.each(LOOKS)('Sinistro, o que vai ao servidor ($look)', ({ next }) => {
     first.flush({});
     expect(writes(http)).toHaveLength(0);
     expect(go).not.toHaveBeenCalled();
+  });
+
+  describe('com a sessão mudada', () => {
+    afterEach(() => TestBed.inject(SessionService).clear());
+
+    it.each([
+      ['trocou de empresa', () => TestBed.inject(SessionService).setItem('selectedCompanyId', 'outra')],
+      ['saiu da conta', () => TestBed.inject(SessionService).clear()],
+    ])('%s: ninguém ouve que o carro não foi parado', (_, change) => {
+      const { http, f } = stopping();
+      const warned = vi.spyOn(TestBed.inject(NotificationService), 'warning');
+      change();
+      f.destroy();
+      http.expectOne((r) => r.method === 'POST').flush({ ...INCIDENT, id: 'novo', vehicleTakenOutOfService: false });
+      expect(warned).not.toHaveBeenCalled();
+    });
+  });
+
+  /** O registro que pede para parar o carro, já enviado. */
+  function stopping(): { http: HttpTestingController; f: ComponentFixture<IncidentForm> } {
+    const open = filled();
+    (open.f.componentInstance as unknown as FormPage).form.patchValue({ takeVehicleOutOfService: true });
+    save(open.f);
+    return open;
+  }
+
+  it('o carro não foi parado e a pessoa já saiu: o aviso diz de qual sinistro é', () => {
+    const { http, f } = stopping();
+    const warned = vi.spyOn(TestBed.inject(NotificationService), 'warning');
+    f.destroy();
+    http.expectOne((r) => r.method === 'POST').flush({ ...INCIDENT, id: 'novo', vehicleTakenOutOfService: false });
+    expect(warned).toHaveBeenCalledTimes(1);
+    expect(warned.mock.calls[0][0]).toMatch(/Sinistro de 07\/12.*NÃO foi parado/);
   });
 
   it('a resposta se perdeu: a tela não diz que não registrou, e leva à lista para conferir', () => {

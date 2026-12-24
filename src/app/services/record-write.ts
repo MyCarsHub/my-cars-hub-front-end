@@ -1,10 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { MonoTypeOperatorFunction, NEVER, defer, finalize, tap } from 'rxjs';
+import { EMPTY, MonoTypeOperatorFunction, NEVER, catchError, defer, filter, finalize, throwError } from 'rxjs';
 
 import { ApiErrorService } from './api-error.service';
 import { NotificationService } from './notification.service';
 import { RentalVisit } from './rental-visit';
+import { injectSameSession } from './still-here';
 
 /** O que cada escrita diz quando falha. */
 export interface WriteWords {
@@ -26,8 +27,9 @@ export function clip(text: string, max = 60): string {
 
 /**
  * As escritas da tela de um registro. A resposta de um registro que já não está aberto não age na
- * tela; a falha, sim, é avisada, com o nome do registro. Os pedidos usam `ownedErrors()`, para o
- * erro ter uma mensagem só. Criar num contexto de injeção:
+ * tela; a falha, sim, é avisada, com o nome do registro, só a quem ainda está na mesma conta e na
+ * mesma empresa. Os pedidos usam `ownedErrors()`, para o erro ter uma mensagem só. Criar num
+ * contexto de injeção:
  *
  *   private readonly writes = new RecordWrites(this.visit);
  *   service.pay(id).pipe(this.writes.answer('Multa X, de 11/11', words)).subscribe({
@@ -37,6 +39,7 @@ export function clip(text: string, max = 60): string {
 export class RecordWrites {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
+  private readonly sameSession = injectSameSession();
 
   constructor(private readonly visit = new RentalVisit()) {}
 
@@ -52,13 +55,20 @@ export class RecordWrites {
     return (source) =>
       defer(() => {
         const watch = this.watch();
+        const same = this.sameSession();
         return source.pipe(
-          tap({
-            error: (err: unknown) => {
-              // A sessão vencida já tem o aviso dela.
-              if (!watch.left() || (err instanceof HttpErrorResponse && err.status === 401)) return;
+          // Outra conta ou outra empresa: a resposta não é de quem está na tela.
+          filter(() => same()),
+          catchError((err: unknown) => {
+            if (!same()) {
+              this.apiErrors.claim(err);
+              return EMPTY;
+            }
+            // A sessão vencida já tem o aviso dela.
+            if (watch.left() && !(err instanceof HttpErrorResponse && err.status === 401)) {
               this.notifications.error(`${name}: ${this.failure(err, words, 'Confira antes de repetir.')}`);
-            },
+            }
+            return throwError(() => err);
           }),
           finalize(() => watch.stop()),
           this.visit.ifStillOpen(),

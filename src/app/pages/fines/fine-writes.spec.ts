@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
@@ -6,8 +6,10 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { BehaviorSubject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { errorInterceptor } from '../../services/error.interceptor';
 import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
 import { NotificationService } from '../../services/notification.service';
+import { SessionService } from '../../services/session.service';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import type { Fine } from '../../types/fine.types';
 import type { FineAppeal } from '../../types/fine-appeal.types';
@@ -45,7 +47,7 @@ describe.each(LOOKS)('Multas, a resposta de cada escrita ($look)', ({ next }) =>
     params = new BehaviorSubject(convertToParamMap({}));
     TestBed.configureTestingModule({
       providers: [
-        ...lookProviders(next), provideRouter([]), provideNoopAnimations(), provideHttpClient(), provideHttpClientTesting(),
+        ...lookProviders(next), provideRouter([]), provideNoopAnimations(), provideHttpClient(withInterceptors([errorInterceptor])), provideHttpClientTesting(),
         { provide: NotificationService, useValue: toasts },
         {
           provide: ActivatedRoute,
@@ -184,6 +186,17 @@ describe.each(LOOKS)('Multas, a resposta de cada escrita ($look)', ({ next }) =>
       const said = String(toasts.error.mock.lastCall?.[0]);
       expect(said).toContain('Avançar o sinal');
       expect(said).toContain('Motivo do servidor.');
+    });
+
+    it('a recusa que chega em outra empresa não diz o nome de ninguém', () => {
+      const f = SHEETS[name]();
+      const sent = write();
+      const session = TestBed.inject(SessionService);
+      session.setItem('selectedCompanyId', 'outra');
+      f.destroy();
+      sent.flush({ message: 'Motivo do servidor.' }, { status: 409, statusText: 'x' });
+      session.clear();
+      expect(toasts.error).not.toHaveBeenCalled();
     });
 
     it('a resposta perdida depois de sair diz que pode ter sido feito', () => {

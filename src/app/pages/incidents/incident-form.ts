@@ -275,9 +275,14 @@ export class IncidentForm implements OnInit {
       vehicleId: raw.vehicleId,
       takeVehicleOutOfService: raw.takeVehicleOutOfService,
     };
-    const created$ = this.incidentsService
-      .create(payload, ownedErrors())
-      .pipe(tap((incident) => this.onCreated(incident, raw.takeVehicleOutOfService)));
+    const watch = this.writes.watch();
+    const same = this.sameSession();
+    const created$ = this.incidentsService.create(payload, ownedErrors()).pipe(
+      tap((incident) => {
+        if (same()) this.onCreated(incident, raw.takeVehicleOutOfService, watch.left());
+      }),
+      finalize(() => watch.stop()),
+    );
     this.save(created$, raw.occurredAt).subscribe({
       next: (incident) => this.onSaved(incident.id, 'Sinistro registrado.'),
       error: (err: HttpErrorResponse) => this.handleError(err),
@@ -307,17 +312,17 @@ export class IncidentForm implements OnInit {
     );
   }
 
-  private onCreated(incident: VehicleIncident, asked: boolean): void {
+  private onCreated(incident: VehicleIncident, asked: boolean, left: boolean): void {
     // O backend só para o veículo se ele estava AVAILABLE; quando o pedido
     // não pôde ser atendido o usuário precisa saber, ou vai supor que o
     // carro saiu de circulação e ele continua alugável.
     if (asked && incident.vehicleTakenOutOfService === false) {
       this.notifications.warning(
-        'Sinistro registrado, mas o veículo NÃO foi parado: ele não estava disponível ' +
+        `${left ? `${incidentName(incident.occurredAt)}: s` : 'S'}inistro registrado, mas o veículo NÃO foi parado: ele não estava disponível ` +
           '(alugado ou já em manutenção). Ajuste o status do veículo manualmente.',
       );
     }
-    if (this.files.waiting().length === 0) return;
+    if (left || this.files.waiting().length === 0) return;
     // Daqui em diante salvar de novo é edição: um anexo que falhou não pode registrar outro sinistro.
     this.editingId.set(incident.id);
     this.form.controls.vehicleId.disable();
