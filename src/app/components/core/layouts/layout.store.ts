@@ -69,12 +69,15 @@ export class LayoutStore {
   /** Currently selected tenant */
   readonly selectedTenant = signal<Tenant>(this.loadSelectedTenantFromStorage(this.tenants()));
 
-  private readonly _leavingCompany = signal(false);
+  /** The trip of a company switch, from the commit until home opened. One object per trip. */
+  private readonly trip = signal<object | null>(null);
+  private readonly pageKey = signal(0);
   /**
-   * The company already changed and the page on screen is still of the previous one: the guards of
-   * the pivot ask the server first. The shell hides that page (its cards hold their own numbers).
+   * Key of the shell's page: none while the company changes, a new one after. The page of the
+   * previous company is destroyed at once (its cards hold their own numbers) and can never come
+   * back, whatever happens to the navigation.
    */
-  readonly leavingCompany = this._leavingCompany.asReadonly();
+  readonly pageKeys = computed<readonly number[]>(() => (this.trip() ? [] : [this.pageKey()]));
 
   /** Id da empresa cuja troca está em voo, ou `null` quando nada está pendente. */
   private readonly _switchingTenantId = signal<string | null>(null);
@@ -223,7 +226,10 @@ export class LayoutStore {
   constructor() {
     // Quem sai e entra de novo no meio de uma troca: a resposta dela não chega mais aqui, e sem isto
     // o seletor ficaria travado na sessão nova.
-    inject(SessionResetRegistry).register(() => this._switchingTenantId.set(null));
+    inject(SessionResetRegistry).register(() => {
+      this._switchingTenantId.set(null);
+      this.trip.set(null);
+    });
   }
 
   /** Lists the memberships once per session; the shell calls this on start. */
@@ -262,7 +268,6 @@ export class LayoutStore {
     // estado local só muda DEPOIS do token — e, se o servidor recusar, nada muda.
     this.companySelection.select(tenant.id).subscribe({
       next: () => {
-        this._switchingTenantId.set(null);
         this.commitTenant(tenant);
         // FIX-0363 — a troca é o momento em que a lista pode ter mudado (um
         // convite aceito desde o login). Best-effort de propósito: a troca JÁ
@@ -352,16 +357,34 @@ export class LayoutStore {
      * sem efeito pretendido passaria a ter o custo de um recarregamento.
      */
     if (companyChanged) {
-      this._leavingCompany.set(true);
-      const pivot = this.router.navigateByUrl('/trocando-empresa', { skipLocationChange: true });
-      pivot
-        .finally(() => this._leavingCompany.set(false))
-        .catch(() => undefined); // só o fim interessa aqui: a falha continua na promessa abaixo
-      pivot.then(() => this.router.navigate([homeRouteFor(tenant.role)]));
+      this.leaveForHome(tenant);
       return;
     }
 
+    this._switchingTenantId.set(null);
     this.router.navigate([homeRouteFor(tenant.role)]);
+  }
+
+  /**
+   * Pivot, then home. A cancelled or failed pivot still goes home, and the switcher stays locked
+   * until the end. Signing out (or a newer trip) in the middle ends this one without navigating.
+   */
+  private leaveForHome(tenant: Tenant): void {
+    const trip = {};
+    const mine = () => this.trip() === trip;
+    this.trip.set(trip);
+    this._switchingTenantId.set(tenant.id);
+    this.router
+      .navigateByUrl('/trocando-empresa', { skipLocationChange: true })
+      .catch(() => false)
+      .then(() => (mine() ? this.router.navigate([homeRouteFor(tenant.role)]) : false))
+      .catch(() => false)
+      .then(() => {
+        if (!mine()) return;
+        this.pageKey.update((key) => key + 1);
+        this.trip.set(null);
+        this._switchingTenantId.set(null);
+      });
   }
 
   /**

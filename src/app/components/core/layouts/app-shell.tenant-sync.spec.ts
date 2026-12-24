@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { of } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
@@ -12,6 +12,15 @@ import { BillingAccessService } from '../../../services/billing-access.service';
 import { SessionService } from '../../../services/session.service';
 import { NotificationFeedService } from '../../../services/notification-feed.service';
 import { ImpersonationService } from '../../../services/impersonation.service';
+
+@Component({ template: '' })
+class Blank {}
+
+/** Holds the company it was born in, like the cards of a page. */
+@Component({ template: '<p data-company-page>{{ company }}</p>' })
+class CompanyPage {
+  protected readonly company = inject(SessionService).getItem('selectedCompanyId');
+}
 
 /**
  * The LayoutStore is a root singleton that used to read `userCompanies` ONCE, at construction.
@@ -46,6 +55,7 @@ describe('AppShell — sidebar company after a login without reload', () => {
             isOnboardingCompleted: () => false,
             isPlatformAdmin: () => false,
             getCompanyRoleFromToken: () => null,
+            getCompanyIdFromToken: () => null,
           },
         },
         { provide: ImpersonationService, useValue: { active: signal(false) } },
@@ -150,7 +160,7 @@ describe('AppShell — sidebar company after a login without reload', () => {
     expect(sidebarText(host)).toContain('Sem Empresa');
   });
 
-  it('while the company changes, nothing of the page of the previous one can be seen or touched', async () => {
+  it('a tap during the switch: the page of the previous company is destroyed at once and never comes back', async () => {
     TestBed.overrideProvider(CompanySelectionService, {
       useValue: { select: () => of('token'), refreshCompaniesFromMe: () => of([]) },
     });
@@ -161,24 +171,37 @@ describe('AppShell — sidebar company after a login without reload', () => {
       ],
       'c-own',
     );
+    let guards!: (ok: boolean) => void;
     const router = TestBed.inject(Router);
-    let open!: (ok: boolean) => void;
-    vi.spyOn(router, 'navigateByUrl').mockReturnValueOnce(new Promise((resolve) => (open = resolve)));
-    vi.spyOn(router, 'navigate').mockResolvedValue(true);
-
+    // The person is already at home: the hardest case, because going home changes no address.
+    router.resetConfig([
+      { path: 'trocando-empresa', canActivate: [() => new Promise<boolean>((r) => (guards = r))], component: Blank },
+      { path: 'dashboard', component: CompanyPage },
+    ]);
     const fixture = TestBed.createComponent(AppShell);
     fixture.detectChanges();
-    const page = (fixture.nativeElement as HTMLElement).querySelector('[data-main-scroller]')!;
-    expect(page.classList).not.toContain('invisible');
+    await router.navigateByUrl('/dashboard');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const page = () => host.querySelector('[data-company-page]')?.textContent;
+    const shell = () => host.querySelector('[data-shell]')!;
+    expect(page()).toBe('c-own');
+    expect(shell().hasAttribute('inert')).toBe(false);
 
     const store = TestBed.inject(LayoutStore);
     store.selectTenant(store.tenants().find((tenant) => tenant.id === 'c-tst')!);
     fixture.detectChanges();
-    expect(page.classList).toContain('invisible');
+    expect(page()).toBeUndefined();
+    expect(shell().hasAttribute('inert')).toBe(true);
 
-    open(true);
-    await new Promise((resolve) => setTimeout(resolve));
-    fixture.detectChanges();
-    expect(page.classList).not.toContain('invisible');
+    await vi.waitFor(() => expect(guards).toBeDefined());
+    // Cancels the pivot.
+    void router.navigateByUrl('/dashboard');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(page()).toBe('c-tst');
+    });
+    expect(shell().hasAttribute('inert')).toBe(false);
+    expect(router.url).toBe('/dashboard');
   });
 });

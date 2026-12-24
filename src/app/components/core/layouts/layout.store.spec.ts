@@ -6,7 +6,7 @@ import { Router, provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { LayoutStore } from './layout.store';
+import { LayoutStore, type Tenant } from './layout.store';
 import { SessionService } from '../../../services/session.service';
 import { SessionResetRegistry } from '../../../services/session-reset.registry';
 import { NotificationFeedService } from '../../../services/notification-feed.service';
@@ -17,6 +17,11 @@ import { VehiclesService } from '../../../services/vehicles.service';
 import { MembershipsService } from '../../../services/memberships.service';
 import { IMPERSONATION_STATE_KEY } from '../../../services/impersonation.context';
 import { environment } from '../../../../environments/environment';
+
+/** Pivot, home and the unlock: a chain of promises, with no timer (some blocks fake the clock). */
+async function tripEnded(): Promise<void> {
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+}
 
 /**
  * CRÍTICO: a troca de empresa só navega para `/dashboard` — o AppShell (e o
@@ -156,7 +161,7 @@ describe('LayoutStore — troca de tenant', () => {
     expect(layout.selectedTenant().id).toBe('company-b');
     expect(layout.isTenantOpen()).toBe(false);
     // O destino chega DEPOIS do pivo, entao a asserticao espera a promessa assentar.
-    await Promise.resolve();
+    await tripEnded();
     expect(navigate).toHaveBeenCalledWith(['/dashboard']);
   });
 
@@ -180,7 +185,7 @@ describe('LayoutStore — troca de tenant', () => {
     );
     expect(store['token']).toBe('jwt-da-company-b');
     // O destino agora vem DEPOIS do pivo, entao `navigate` roda num microtask.
-    await Promise.resolve();
+    await tripEnded();
     expect(tokenAoNavegar).toBe('jwt-da-company-b');
   });
 
@@ -250,8 +255,10 @@ describe('LayoutStore — troca de tenant', () => {
 
     emit!({ token: 'jwt-da-company-b' });
 
+    // The lock holds until home opens: a second switch cannot start on top of this one.
+    expect(layout.switchingTenantId()).toBe('company-b');
+    await tripEnded();
     expect(layout.switchingTenantId()).toBeNull();
-    await Promise.resolve();
     expect(navigate).toHaveBeenCalledWith(['/dashboard']);
   });
 
@@ -383,7 +390,7 @@ describe('LayoutStore — troca de tenant', () => {
       layout.selectTenant({ id: 'company-b', name: 'Beta', role: 'MANAGER', initial: 'B' });
 
       expect(store['selectedCompanyId']).toBe('company-b');
-      await Promise.resolve();
+      await tripEnded();
       expect(navigate).toHaveBeenCalledWith(['/dashboard']);
       expect(layout.tenants().map((t) => t.id)).toEqual(['company-a', 'company-b']);
     });
@@ -496,7 +503,7 @@ describe('LayoutStore durante uma sessão de impersonação', () => {
 
     expect(store['selectedCompanyId']).toBe('admin-co-2');
     expect(store['token']).toBe('jwt-da-admin-co-2');
-    await Promise.resolve();
+    await tripEnded();
     expect(navigate).toHaveBeenCalledWith(['/dashboard']);
   });
 
@@ -517,7 +524,7 @@ describe('LayoutStore durante uma sessão de impersonação', () => {
    */
   it('a troca passa pelo PIVO antes do destino, para recriar as telas', async () => {
     layout.selectTenant({ id: 'company-b', name: 'Beta', role: 'MANAGER', initial: 'B' });
-    await Promise.resolve();
+    await tripEnded();
 
     expect(navigateByUrl).toHaveBeenCalledWith('/trocando-empresa', {
       skipLocationChange: true,
@@ -542,7 +549,7 @@ describe('LayoutStore durante uma sessão de impersonação', () => {
     });
 
     layout.selectTenant({ id: 'company-b', name: 'Beta', role: 'MANAGER', initial: 'B' });
-    await Promise.resolve();
+    await tripEnded();
 
     expect(ordem).toEqual(['pivo:/trocando-empresa', 'destino:/dashboard']);
   });
@@ -551,17 +558,58 @@ describe('LayoutStore durante uma sessão de impersonação', () => {
    * QA in production (24/12, A1): until the pivot opens, the guards ask the server about the new
    * company, and the page of the previous one stayed on screen with its cards.
    */
-  it('says the page belongs to the previous company until the pivot opens, even if it never does', async () => {
-    let open!: (ok: boolean) => void;
-    navigateByUrl.mockImplementation(() => new Promise<boolean>((resolve) => (open = resolve)));
-    expect(layout.leavingCompany()).toBe(false);
+  describe('the page of the previous company', () => {
+    const beta: Tenant = { id: 'company-b', name: 'Beta', role: 'MANAGER', initial: 'B' };
+    let pivot: { resolve: (ok: boolean) => void; reject: (reason: unknown) => void };
+    let home: (ok: boolean) => void;
+    const settle = () => new Promise((resolve) => setTimeout(resolve));
 
-    layout.selectTenant({ id: 'company-b', name: 'Beta', role: 'MANAGER', initial: 'B' });
-    expect(layout.leavingCompany()).toBe(true);
+    beforeEach(() => {
+      navigateByUrl.mockImplementation(
+        () => new Promise<boolean>((resolve, reject) => (pivot = { resolve, reject })),
+      );
+      navigate.mockImplementation(() => new Promise<boolean>((resolve) => (home = resolve)));
+    });
 
-    open(false);
-    await new Promise((resolve) => setTimeout(resolve));
-    expect(layout.leavingCompany()).toBe(false);
+    it.each([
+      ['the pivot opens', () => pivot.resolve(true)],
+      ['another navigation cancels the pivot', () => pivot.resolve(false)],
+      ['a guard of the pivot fails', () => pivot.reject(new Error('guard'))],
+    ])('%s: no page and no other switch until home opens, and then a new page', async (_, end) => {
+      const [before] = layout.pageKeys();
+      layout.selectTenant(beta);
+      expect(layout.pageKeys()).toEqual([]);
+      expect(layout.switchingTenantId()).toBe('company-b');
+
+      end();
+      await settle();
+      expect(navigate).toHaveBeenCalledExactlyOnceWith(['/dashboard']);
+      expect(layout.pageKeys()).toEqual([]);
+
+      home(true);
+      await settle();
+      expect(layout.pageKeys()).toHaveLength(1);
+      expect(layout.pageKeys()[0]).not.toBe(before);
+      expect(layout.switchingTenantId()).toBeNull();
+    });
+
+    it('a second switch cannot start while the first one is leaving', () => {
+      layout.selectTenant(beta);
+      httpPost.mockClear();
+      layout.selectTenant({ id: 'company-c', name: 'Gama', role: 'OWNER', initial: 'G' });
+      expect(httpPost).not.toHaveBeenCalled();
+      expect(store['selectedCompanyId']).toBe('company-b');
+    });
+
+    it('signing out in the middle: no navigation home, and nothing stays empty or locked', async () => {
+      layout.selectTenant(beta);
+      TestBed.inject(SessionResetRegistry).run();
+      expect(layout.pageKeys()).toHaveLength(1);
+      pivot.resolve(false);
+      await settle();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(layout.switchingTenantId()).toBeNull();
+    });
   });
 
   /**
@@ -572,10 +620,10 @@ describe('LayoutStore durante uma sessão de impersonação', () => {
   it('reselecionar a mesma empresa nao passa pelo pivo', async () => {
     // Neste describe a empresa corrente e `admin-co` (ver o `store` do beforeEach).
     layout.selectTenant({ id: 'admin-co', name: 'Admin Co', role: 'OWNER', initial: 'A' });
-    await Promise.resolve();
+    await tripEnded();
 
     expect(navigateByUrl).not.toHaveBeenCalled();
-    expect(layout.leavingCompany()).toBe(false);
+    expect(layout.pageKeys()).toHaveLength(1);
   });
 });
 

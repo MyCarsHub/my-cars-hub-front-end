@@ -73,11 +73,13 @@ describe('LayoutStore — features acompanha a troca de empresa', () => {
     expect(flags.companyAchievements()).toBe(false);
   });
 
-  it('e de volta para a liberada: a chave liga sem recarregar a página', () => {
+  it('e de volta para a liberada: a chave liga sem recarregar a página', async () => {
     switchTo('co-b', 'Beta');
     http.expectOne(ME).flush({ companies, features: [] });
     expect(flags.companyAchievements()).toBe(false);
 
+    // The switcher only unlocks when home of the new company opens.
+    await vi.waitFor(() => expect(layout.switchingTenantId()).toBeNull());
     switchTo('co-a', 'Alpha');
     http.expectOne(ME).flush({ companies, features: ['COMPANY_ACHIEVEMENTS', 'CHARGES_FLEX'] });
     expect(flags.companyAchievements()).toBe(true);
