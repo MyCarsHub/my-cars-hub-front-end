@@ -38,8 +38,13 @@
     >
     <!-- No celular o modelo fica na página da multa: a foto já diz qual carro é. -->
     @if (!card) {
-      <span class="block mt-1 text-xs font-normal text-fg-subtle">{{ r.model }}</span>
+      <span class="block mt-1 xl:min-w-40 text-xs font-normal text-fg-subtle">{{ r.model }}</span>
     }
+  </ng-template>
+
+  <!-- No computador o nome fica em duas linhas; quem cede espaço é a infração. -->
+  <ng-template dataListCell="driver" let-row>
+    <span class="block xl:min-w-28">{{ asRow(row).driver }}</span>
   </ng-template>
 
   <ng-template dataListCell="status" let-row let-card="card">
