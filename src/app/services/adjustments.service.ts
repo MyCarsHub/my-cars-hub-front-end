@@ -57,10 +57,11 @@ export class AdjustmentsService {
   }
 
   /** O copia-e-cola do Pix do ajuste (a cobrança dele no aluguel do motorista). */
-  pix(rentalId: string, chargeId: string): Observable<string> {
+  pix(rentalId: string, chargeId: string, context?: HttpContext): Observable<string> {
     return this.http
       .get<unknown>(
         `${RENTALS}/${encodeURIComponent(rentalId)}/charges/${encodeURIComponent(chargeId)}/pix`,
+        { context },
       )
       .pipe(
         map((raw) => {

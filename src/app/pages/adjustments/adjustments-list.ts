@@ -7,8 +7,10 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { filter, takeUntil } from 'rxjs';
 
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
@@ -40,6 +42,8 @@ import {
 } from '../../utils/adjustments-view';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { monthName, monthTitle, shiftMonth } from '../../utils/expenses-view';
+import { UiNext } from '../../services/ui-next.service';
+import { MonthAdjustments } from './components/month-adjustments';
 
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -64,6 +68,7 @@ const SEARCH_DEBOUNCE_MS = 300;
     ActionsMenu,
     AlertBanner,
     DockCreate,
+    MonthAdjustments,
   ],
   templateUrl: './adjustments-list.html',
 })
@@ -73,6 +78,10 @@ export class AdjustmentsList implements OnInit {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
+
+  /** The whole page is `app-month-adjustments` then; a request of today still on its way is dropped. */
+  protected readonly newLook = inject(UiNext).on;
+  private readonly handedOver = toObservable(this.newLook).pipe(filter(Boolean));
 
   protected readonly today = todayInBusinessTz();
   private readonly currentMonth = this.today.slice(0, 7);
@@ -133,6 +142,7 @@ export class AdjustmentsList implements OnInit {
   );
 
   ngOnInit(): void {
+    if (this.newLook()) return;
     this.destroyRef.onDestroy(() => {
       if (this.searchTimer) clearTimeout(this.searchTimer);
     });
@@ -156,6 +166,7 @@ export class AdjustmentsList implements OnInit {
         page: this.page(),
         size: PAGE_SIZE,
       })
+      .pipe(takeUntil(this.handedOver))
       .subscribe({
         next: (res) => {
           if (seq !== this.requestSeq) return; // resposta de um filtro que já saiu da tela

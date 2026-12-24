@@ -1,0 +1,71 @@
+<app-default-page-layout title="Ajustes" description="Cobranças avulsas ao motorista, pagas por Pix">
+  @if (dock.head() === 'place') {
+    <p pageSubtitle class="mt-1 max-w-70 text-base sm:max-w-none text-fg-muted">
+      Cobranças avulsas ao motorista, pagas por Pix
+    </p>
+  }
+  <app-list-create pageActions link="/ajustes/novo" label="Novo ajuste" />
+
+  <div class="space-y-stack max-sm:space-y-4">
+    <app-list-toolbar
+      searchLabel="Buscar por motorista ou motivo"
+      searchPlaceholder="Motorista ou motivo"
+      [searchDebounce]="300"
+      [query]="query()"
+      (queryChange)="onQuery($event)"
+      [statusOptions]="tabs()"
+      [status]="status()"
+      (statusChange)="onStatus($event)"
+      [filtersActive]="filtered()"
+      (clearFilters)="clearFilters()"
+      [resultCount]="filtered() && !loading() && !error() ? total() : null"
+      [resultNoun]="noun"
+    >
+      <app-period-stepper
+        listPeriod
+        pill
+        [title]="month.title()"
+        [swapKey]="month.value()"
+        [canNext]="month.canNext()"
+        [canGoCurrent]="false"
+        [direction]="month.direction()"
+        (prev)="step(-1)"
+        (next)="step(1)"
+      />
+      <label listFilters>Motorista <select listFilterSelect (change)="driverId.set($any($event.target).value); reload()">
+        <option value="" [selected]="!driverId()">Todos</option>
+        @for (d of drivers(); track d.id) {
+          <option [value]="d.id" [selected]="d.id === driverId()">{{ d.name | personName }}</option>
+        }
+      </select></label>
+      <app-list-kpis
+        listSummary
+        ariaLabel="Resumo dos ajustes do mês"
+        [cards]="cards()"
+        [loading]="loading() && !data()"
+      />
+    </app-list-toolbar>
+
+    <app-adjustment-records
+      [rows]="rows()"
+      [emptyText]="emptyText()"
+      [loading]="loading()"
+      [error]="error()"
+      [filtered]="filtered()"
+      [copying]="copying()"
+      [page]="page()"
+      [totalPages]="totalPages()"
+      [total]="total()"
+      (copyPix)="copyPix($event)"
+      (pageChange)="reload($event)"
+      (retry)="retry()"
+      (clearFilters)="clearFilters()"
+    />
+
+    @if (rows().length && totalPages() === 1) {
+      <p data-adjustments-count class="px-1 text-sm text-fg-subtle tabular-nums">
+        {{ total() }} {{ noun[total() === 1 ? 0 : 1] }}
+      </p>
+    }
+  </div>
+</app-default-page-layout>
