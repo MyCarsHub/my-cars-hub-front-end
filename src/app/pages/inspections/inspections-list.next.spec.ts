@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { dialogButtons, expectListRecipe, openListPage } from '../../components/lists/list-page.testing';
+import { dialogButtons, expectFailedList, expectListRecipe, openListPage } from '../../components/lists/list-page.testing';
 import { InspectionScheduleService } from '../../services/inspection-schedule.service';
 import { InspectionsService } from '../../services/inspections.service';
 import { SessionService } from '../../services/session.service';
@@ -197,5 +197,17 @@ describe('Vistorias, new look', () => {
     expect(service.summary).not.toHaveBeenCalled();
     expect(cars.list).not.toHaveBeenCalled();
     vi.restoreAllMocks();
+  });
+
+  it('a list that failed says no total, and trying again reads its numbers too', async () => {
+    const opened = await open('/lista?status=APPROVED');
+    await expectFailedList(opened, opened.service.error, opened.service.summary);
+  });
+
+  it('a photo count that is not complete stands out, in the table and on the phone', async () => {
+    const { el } = await open();
+    const strong = [...el.querySelectorAll('[data-photos-missing]')].map((n) => n.textContent!.trim());
+    expect(strong).toEqual(expect.arrayContaining(['0 de 18', '0 de 18 fotos']));
+    expect(strong.every((text) => text.startsWith('0 de 18'))).toBe(true);
   });
 });

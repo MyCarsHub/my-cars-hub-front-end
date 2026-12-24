@@ -46,9 +46,26 @@
     @let r = asRow(row);
     <app-status-chip size="sm" [tone]="r.status.tone" data-inspection-status>{{ r.status.label }}</app-status-chip>
     @if (card) {
-      <span data-inspection-note class="block mt-1 tabular-nums">{{ r.note }}</span>
+      <span data-inspection-note class="block mt-1 tabular-nums"
+        >{{ r.note }}@if (r.photosNote) {<ng-container>, </ng-container
+        ><ng-container [ngTemplateOutlet]="count" [ngTemplateOutletContext]="{ r, text: r.photosNote }" />}</span
+      >
     }
   </ng-template>
+
+  <ng-template dataListCell="photos" let-row>
+    @let r = asRow(row);
+    <ng-container [ngTemplateOutlet]="count" [ngTemplateOutletContext]="{ r, text: r.photos }" />
+  </ng-template>
+
+  <!-- Photos still missing stand out. -->
+  <ng-template #count let-r="r" let-text="text"
+    ><span
+      [attr.data-photos-missing]="r.photosMissing ? '' : null"
+      [class]="r.photosMissing ? 'font-medium text-amber-700 dark:text-amber-300' : ''"
+      >{{ text }}</span
+    ></ng-template
+  >
 
   <ng-template dataListActions let-row>
     @let r = asRow(row);

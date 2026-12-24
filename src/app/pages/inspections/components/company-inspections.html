@@ -13,7 +13,7 @@
       (statusChange)="onTab($event)"
       [filtersActive]="filtered()"
       (clearFilters)="clearFilters()"
-      [resultCount]="filtered() && !loading() ? total() : null"
+      [resultCount]="filtered() && !loading() && !error() ? total() : null"
       [resultNoun]="noun"
     >
       <label listFilters>Tipo <select listFilterSelect (change)="kind.set($any($event.target).value); reload()">

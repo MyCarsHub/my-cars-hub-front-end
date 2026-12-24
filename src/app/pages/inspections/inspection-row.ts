@@ -18,8 +18,12 @@ export interface InspectionRowView {
   readonly day: string;
   /** "18 de 18", or a dash when the server did not send the count. */
   readonly photos: string;
-  /** The line under the chip on the phone: "Frota, 19/12, 18 de 18 fotos". */
+  /** Photos still missing: the count stands out, like today. */
+  readonly photosMissing: boolean;
+  /** The line under the chip on the phone: "Frota, 19/12", then `photosNote`. */
   readonly note: string;
+  /** "18 de 18 fotos"; empty when the count is not known or the row waits for a new inspection. */
+  readonly photosNote: string;
   /** "Revisar vistoria" only for the one that waits for a decision. */
   readonly action: string;
   /** The front photo of the inspection; without it, the car as it is in the fleet. */
@@ -42,7 +46,7 @@ export function inspectionRowView(
   const card = toCardView(item);
   const day = nearDay(item.performedAt, today);
   const photos = card.photos ? `${card.photos.got} de ${card.photos.total}` : '—';
-  const last = item.status === 'REJECTED' ? 'aguarda nova' : card.photos && `${photos} fotos`;
+  const rejected = item.status === 'REJECTED';
   return {
     id: item.id,
     plate: formatPlate(item.vehiclePlate?.trim(), { empty: 'Veículo não identificado' }),
@@ -51,7 +55,9 @@ export function inspectionRowView(
     kind: card.kind,
     day: item.performedAt?.slice(0, 10).split('-').reverse().join('/') || '—',
     photos,
-    note: [card.kind, day === '—' ? null : day, last].filter(Boolean).join(', '),
+    photosMissing: card.photos?.incomplete ?? false,
+    note: [card.kind, day === '—' ? null : day, rejected && 'aguarda nova'].filter(Boolean).join(', '),
+    photosNote: card.photos && !rejected ? `${photos} fotos` : '',
     action: item.status === 'SUBMITTED' ? 'Revisar vistoria' : 'Ver detalhes',
     picture: {
       photoUrl: card.frontPhotoUrl ?? car?.photoUrl ?? null,

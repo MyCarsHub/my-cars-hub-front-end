@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
@@ -27,6 +28,7 @@ import type { InspectionRowView } from '../inspection-row';
     DataListLeading,
     DataListMenuItem,
     ListCount,
+    NgTemplateOutlet,
     RouterLink,
     StatusChip,
     VehicleThumb,

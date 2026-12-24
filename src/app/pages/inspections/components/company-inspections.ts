@@ -172,7 +172,6 @@ export class CompanyInspections implements OnInit {
 
   protected retry(): void {
     this.list.retry();
-    this.loadTotals();
   }
 
   protected onQuery(text: string): void {
