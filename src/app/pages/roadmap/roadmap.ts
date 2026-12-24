@@ -8,18 +8,13 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
-import {
-  FormBuilder,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
+import { FormBuilder, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { DetailDialog } from '../../components/core/detail-dialog/detail-dialog';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
-import { FieldControl, FormField } from '../../components/form-field/form-field';
 import {
   SegmentedToggle,
   SegmentedToggleOption,
@@ -27,6 +22,12 @@ import {
 import { FeedbackService } from '../../services/feedback.service';
 import { SessionService } from '../../services/session.service';
 import { NewsTabs } from '../../components/news-tabs/news-tabs';
+import { UiNext } from '../../services/ui-next.service';
+import { Button } from '../../components/core/button/button';
+import { DockActionOffer } from '../../components/core/dock/dock.store';
+import { Icon } from '../../components/core/icon/icon';
+import { RoadmapRejectDialog, RoadmapTaskDialog } from './roadmap-dialogs';
+import { NEXT_STATUS_LABELS, RoadmapNext } from './roadmap-next';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { clearServerErrors } from '../../services/api-error';
@@ -100,14 +101,17 @@ const SORT_OPTIONS: readonly SegmentedToggleOption<FeedbackSort>[] = [
   selector: 'app-roadmap',
   imports: [
     CommonModule,
-    ReactiveFormsModule,
     DefaultPageLayout,
     PageCard,
     ConfirmDialog,
     DetailDialog,
     AlertBanner,
-    FormField,
-    FieldControl,
+    Button,
+    DockActionOffer,
+    Icon,
+    RoadmapNext,
+    RoadmapTaskDialog,
+    RoadmapRejectDialog,
     SegmentedToggle,
     NewsTabs,
   ],
@@ -122,6 +126,11 @@ export class Roadmap implements OnInit {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
 
+  protected readonly next = inject(UiNext).on;
+  /** A tela nova é a da locadora; o motorista segue na de sempre. */
+  protected readonly paged = computed(() => this.next() && !this.readOnly());
+  protected readonly canEditTask = (task: FeedbackTaskResponse) => this.canEdit(task);
+  protected readonly canDeleteTask = (task: FeedbackTaskResponse) => this.canDelete(task);
   protected readonly columns = BOARD_COLUMNS;
   protected readonly statusOptions = ADMIN_STATUS_OPTIONS;
   protected readonly sortOptions = SORT_OPTIONS;
@@ -164,7 +173,7 @@ export class Roadmap implements OnInit {
   protected readonly detailTitle = computed(() => this.detailTask()?.title ?? '');
   protected readonly detailSubtitle = computed(() => {
     const task = this.detailTask();
-    return task ? STATUS_LABELS[task.status] : '';
+    return task ? this.statusLabel(task.status) : '';
   });
 
   protected readonly currentUserId = computed(() =>
@@ -256,18 +265,17 @@ export class Roadmap implements OnInit {
   }
 
   private filterByStatus(status: FeedbackStatus): FeedbackTaskResponse[] {
-    const list = this.tasks().filter((t) => t.status === status);
-    const sorted = [...list];
-    if (this.sort() === 'fuel') {
-      sorted.sort((a, b) => b.fuelCount - a.fuelCount);
-    } else {
-      sorted.sort(
-        (a, b) =>
-          new Date(b.createdDate).getTime() - new Date(a.createdDate).getTime(),
-      );
-    }
-    return sorted;
+    return this.sortedTasks().filter((t) => t.status === status);
   }
+
+  protected readonly sortedTasks = computed(() => {
+    const byFuel = this.sort() === 'fuel';
+    return [...this.tasks()].sort((a, b) =>
+      byFuel
+        ? b.fuelCount - a.fuelCount
+        : new Date(b.createdDate).getTime() - new Date(a.createdDate).getTime(),
+    );
+  });
 
   protected columnTasksFor(status: FeedbackStatus): FeedbackTaskResponse[] {
     switch (status) {
@@ -352,7 +360,7 @@ export class Roadmap implements OnInit {
   }
 
   protected statusLabel(status: FeedbackStatus): string {
-    return STATUS_LABELS[status];
+    return (this.paged() ? NEXT_STATUS_LABELS : STATUS_LABELS)[status];
   }
 
   protected openCreate(): void {
@@ -476,27 +484,28 @@ export class Roadmap implements OnInit {
   protected onAdminStatusChange(task: FeedbackTaskResponse, event: Event): void {
     const value = (event.target as HTMLSelectElement).value as FeedbackStatus;
     if (!value || value === task.status) return;
+    const select = event.target as HTMLSelectElement;
+    if (value === 'REJECTED') select.value = task.status;
+    this.moveTo(task, value, () => (select.value = task.status));
+  }
+
+  protected moveTo(task: FeedbackTaskResponse, value: FeedbackStatus, undo?: () => void): void {
     if (value === 'REJECTED') {
       this.rejectTaskId.set(task.id);
       this.rejectNote.set('');
       this.showRejectDialog.set(true);
-      (event.target as HTMLSelectElement).value = task.status;
       return;
     }
     this.actionError.set(null);
     this.feedbackService.updateStatus(task.id, value).subscribe({
       next: () => this.notifications.success('Status atualizado.'),
       error: (err: HttpErrorResponse) => {
-        (event.target as HTMLSelectElement).value = task.status;
+        undo?.();
         this.actionError.set(
           this.apiErrors.messageFor(err, 'Não foi possível atualizar o status.'),
         );
       },
     });
-  }
-
-  protected onRejectNoteInput(event: Event): void {
-    this.rejectNote.set((event.target as HTMLTextAreaElement).value);
   }
 
   protected confirmReject(): void {

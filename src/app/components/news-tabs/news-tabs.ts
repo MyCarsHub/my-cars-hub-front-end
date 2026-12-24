@@ -23,7 +23,7 @@ const NEWS_ROLES: readonly string[] = ['OWNER', 'MANAGER', 'DRIVER'];
     @if (visible()) {
       <nav
         aria-label="Novidades e Roadmap"
-        class="grid w-full max-w-sm grid-cols-2 rounded-xl bg-surface-sunken p-[3px]"
+        class="grid w-full max-w-sm grid-cols-2 rounded-xl bg-surface-sunken p-[3px] next:rounded-full next:bg-surface next:p-1"
         data-news-tabs
       >
         <a
@@ -58,9 +58,9 @@ export class NewsTabs {
     const base =
       'flex min-h-11 items-center justify-center rounded-[9px] text-[15px] font-semibold ' +
       'transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset ' +
-      'focus-visible:ring-primary-400 motion-reduce:transition-none';
+      'focus-visible:ring-primary-400 motion-reduce:transition-none next:rounded-full';
     return this.active() === tab
-      ? `${base} bg-primary-500 text-white`
+      ? `${base} bg-primary-500 text-white next:bg-fg next:text-canvas`
       : `${base} text-fg-muted hover:text-fg`;
   }
 }
