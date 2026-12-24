@@ -13,12 +13,13 @@ import { FailedChargeNotices } from './failed-charge-notices';
     selector: 'app-dashboard-alerts',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [AlertChip, FailedChargeNotices, NgTemplateOutlet],
-    host: { class: 'contents' },
     templateUrl: './dashboard-alerts.html',
 })
 export class DashboardAlerts {
     readonly summary = input.required<DashboardSummaryDto | null>();
     readonly isOperator = input.required<boolean>();
+    /** Still reading: the new look holds the row's place, so it does not push the cards when it comes. */
+    readonly pending = input(false);
 
     private readonly router = inject(Router);
     private readonly bell = inject(NotificationBellStore);

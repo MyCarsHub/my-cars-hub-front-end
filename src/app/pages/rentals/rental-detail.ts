@@ -393,7 +393,7 @@ export class RentalDetail implements OnInit {
     return this.next() && name !== '—' ? formatPersonName(name) : 'Detalhes do aluguel';
   });
   protected readonly pageLine = computed(() =>
-    this.next() ? this.vehicleLine() : this.pageDescription,
+    this.next() ? this.vehicleLine() || '\u00a0' : this.pageDescription,
   );
   /** Os passos e as anotações da página, para o menu de 3 pontos abrir os dois. */
   protected readonly checklist = viewChild(RentalProgressChecklist);
