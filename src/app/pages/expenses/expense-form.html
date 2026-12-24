@@ -99,6 +99,7 @@
           [control]="form.controls.category"
           [messages]="categoryMessages"
         >
+          <app-field-box select>
           <select
             appFieldControl
             formControlName="category"
@@ -109,6 +110,7 @@
               <option [value]="opt.value">{{ opt.label }}</option>
             }
           </select>
+          </app-field-box>
         </app-form-field>
       </ng-template>
       <ng-template #amount>
@@ -159,6 +161,7 @@
           hint="Opcional. Com veículo entra na rentabilidade do carro; sem veículo, só no total da locadora."
           [control]="form.controls.vehicleId"
         >
+          <app-field-box select>
           <select
             appFieldControl
             formControlName="vehicleId"
@@ -170,6 +173,7 @@
               <option [value]="v.id">{{ vehicleOption(v) }}</option>
             }
           </select>
+          </app-field-box>
         </app-form-field>
       </ng-template>
       <ng-template #description>

@@ -29,8 +29,8 @@ import { fullDate } from '../../../utils/owners-view';
 
         <app-list-group heading="O que muda no painel" headInside flushTop data-card="effect">
           <dl appKvList dense>
-            <div><dt>Despesas de {{ month() }}</dt><dd class="tabular-nums">+ {{ e.amountCents | brl }}</dd></div>
-            <div><dt>Lucro de {{ month() }}</dt><dd class="tabular-nums">− {{ e.amountCents | brl }}</dd></div>
+            <div><dt>Despesas de {{ month() }}</dt><dd class="tabular-nums whitespace-nowrap">+ {{ e.amountCents | brl }}</dd></div>
+            <div><dt>Lucro de {{ month() }}</dt><dd class="tabular-nums whitespace-nowrap">− {{ e.amountCents | brl }}</dd></div>
             <div><dt>Calendário financeiro</dt><dd>Saída em {{ date() }}</dd></div>
             <div><dt>Entra em</dt><dd>{{ e.vehicleId ? 'Rentabilidade do carro' : 'Só no total da locadora' }}</dd></div>
           </dl>

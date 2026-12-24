@@ -21,6 +21,7 @@ import { KvList } from '../../components/core/kv-list/kv-list';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { StepMark } from '../../components/core/form-board/step-mark';
+import { FieldBox } from '../../components/form-field/field-box';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { clearServerErrors } from '../../services/api-error';
@@ -65,7 +66,7 @@ import { injectExpenseLaunched } from './expense-launched';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule, NgTemplateOutlet, LoadFailed, DefaultPageLayout, PageCard, AlertBanner,
-    FormField, FieldControl, BackLink, FormBoard, KvList, StepMark,
+    FormField, FieldBox, FieldControl, BackLink, FormBoard, KvList, StepMark,
   ],
   templateUrl: './expense-form.html',
 })
