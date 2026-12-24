@@ -153,7 +153,7 @@ const PAST_DUE_SNOOZE_MS = 24 * 60 * 60 * 1000;
           conteúdo. Sem ele, o bloco de referência é o <main>, que corta e não rola: focar esse
           campo empurra o <main> e a tela some.
         -->
-        <div #mainScroller class="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip next:pb-[var(--dock-h,0px)] next:*:block" data-main-scroller>
+        <div #mainScroller class="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip next:pb-[var(--dock-h,0px)] next:*:block" [class.invisible]="layout.leavingCompany()" [attr.aria-busy]="layout.leavingCompany() || null" data-main-scroller>
           @if (cornerInPage()) {
             <!-- Visual novo, computador: tema e sino na linha do título, rolando com a página
                  (\`--page-header-end\` guarda o lugar deles). Página sem o cabeçalho comum: faixa própria. -->

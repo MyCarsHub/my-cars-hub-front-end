@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { signal } from '@angular/core';
 import { of } from 'rxjs';
@@ -7,6 +7,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { AppShell } from './app-shell';
 import { LayoutStore } from './layout.store';
+import { CompanySelectionService } from '../../../services/company-selection.service';
 import { BillingAccessService } from '../../../services/billing-access.service';
 import { SessionService } from '../../../services/session.service';
 import { NotificationFeedService } from '../../../services/notification-feed.service';
@@ -70,6 +71,7 @@ describe('AppShell — sidebar company after a login without reload', () => {
             refreshUnreadCount: vi.fn().mockReturnValue(of({ count: 0 })),
             startPolling: vi.fn(),
             stopPolling: vi.fn(),
+            syncTenant: vi.fn(),
           },
         },
       ],
@@ -146,5 +148,37 @@ describe('AppShell — sidebar company after a login without reload', () => {
 
     expect(store.selectedTenant().name).toBe('Sem Empresa');
     expect(sidebarText(host)).toContain('Sem Empresa');
+  });
+
+  it('while the company changes, nothing of the page of the previous one can be seen or touched', async () => {
+    TestBed.overrideProvider(CompanySelectionService, {
+      useValue: { select: () => of('token'), refreshCompaniesFromMe: () => of([]) },
+    });
+    login(
+      [
+        { companyId: 'c-own', companyName: 'Mycarshub', role: 'OWNER' },
+        { companyId: 'c-tst', companyName: 'Teste', role: 'OWNER' },
+      ],
+      'c-own',
+    );
+    const router = TestBed.inject(Router);
+    let open!: (ok: boolean) => void;
+    vi.spyOn(router, 'navigateByUrl').mockReturnValueOnce(new Promise((resolve) => (open = resolve)));
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const fixture = TestBed.createComponent(AppShell);
+    fixture.detectChanges();
+    const page = (fixture.nativeElement as HTMLElement).querySelector('[data-main-scroller]')!;
+    expect(page.classList).not.toContain('invisible');
+
+    const store = TestBed.inject(LayoutStore);
+    store.selectTenant(store.tenants().find((tenant) => tenant.id === 'c-tst')!);
+    fixture.detectChanges();
+    expect(page.classList).toContain('invisible');
+
+    open(true);
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+    expect(page.classList).not.toContain('invisible');
   });
 });

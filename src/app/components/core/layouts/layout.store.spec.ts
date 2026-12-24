@@ -548,6 +548,23 @@ describe('LayoutStore durante uma sessão de impersonação', () => {
   });
 
   /**
+   * QA in production (24/12, A1): until the pivot opens, the guards ask the server about the new
+   * company, and the page of the previous one stayed on screen with its cards.
+   */
+  it('says the page belongs to the previous company until the pivot opens, even if it never does', async () => {
+    let open!: (ok: boolean) => void;
+    navigateByUrl.mockImplementation(() => new Promise<boolean>((resolve) => (open = resolve)));
+    expect(layout.leavingCompany()).toBe(false);
+
+    layout.selectTenant({ id: 'company-b', name: 'Beta', role: 'MANAGER', initial: 'B' });
+    expect(layout.leavingCompany()).toBe(true);
+
+    open(false);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(layout.leavingCompany()).toBe(false);
+  });
+
+  /**
    * CONTRAPESO: reselecionar a MESMA empresa nao e troca e nao pode custar uma recriacao de
    * tudo. O `commitTenant` ja protegia o descarte de cache com essa condicao; o pivo nao
    * pode escapar dela.
@@ -558,6 +575,7 @@ describe('LayoutStore durante uma sessão de impersonação', () => {
     await Promise.resolve();
 
     expect(navigateByUrl).not.toHaveBeenCalled();
+    expect(layout.leavingCompany()).toBe(false);
   });
 });
 

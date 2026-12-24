@@ -69,6 +69,13 @@ export class LayoutStore {
   /** Currently selected tenant */
   readonly selectedTenant = signal<Tenant>(this.loadSelectedTenantFromStorage(this.tenants()));
 
+  private readonly _leavingCompany = signal(false);
+  /**
+   * The company already changed and the page on screen is still of the previous one: the guards of
+   * the pivot ask the server first. The shell hides that page (its cards hold their own numbers).
+   */
+  readonly leavingCompany = this._leavingCompany.asReadonly();
+
   /** Id da empresa cuja troca está em voo, ou `null` quando nada está pendente. */
   private readonly _switchingTenantId = signal<string | null>(null);
   readonly switchingTenantId = this._switchingTenantId.asReadonly();
@@ -345,9 +352,12 @@ export class LayoutStore {
      * sem efeito pretendido passaria a ter o custo de um recarregamento.
      */
     if (companyChanged) {
-      this.router
-        .navigateByUrl('/trocando-empresa', { skipLocationChange: true })
-        .then(() => this.router.navigate([homeRouteFor(tenant.role)]));
+      this._leavingCompany.set(true);
+      const pivot = this.router.navigateByUrl('/trocando-empresa', { skipLocationChange: true });
+      pivot
+        .finally(() => this._leavingCompany.set(false))
+        .catch(() => undefined); // só o fim interessa aqui: a falha continua na promessa abaixo
+      pivot.then(() => this.router.navigate([homeRouteFor(tenant.role)]));
       return;
     }
 
