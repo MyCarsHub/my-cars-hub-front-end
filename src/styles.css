@@ -1255,6 +1255,10 @@ body.has-consent-banner {
     transform: translate3d(0, 0, 0);
   }
 }
+/* Visual novo: depois que a tela entrou (`ScreenEntrance`), a linha que um filtro traz só aparece. */
+.ui-next [data-settled] :is(tr, article, [role='row'], [data-card]).enter-up {
+  animation: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .press,
   .press:active:not(:disabled) {

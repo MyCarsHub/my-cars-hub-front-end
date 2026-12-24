@@ -5,6 +5,8 @@
 -->
 <div
   #panel
+  appPopupMotion="popup"
+  [popupFrom]="trigger()"
   appClickOutside
   (appClickOutside)="onClickOutside($event)"
   (keydown.escape)="closeAndFocusTrigger()"

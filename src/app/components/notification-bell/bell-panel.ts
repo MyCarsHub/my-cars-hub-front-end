@@ -19,6 +19,7 @@ import { ClickOutsideDirective } from '../../utils/directives/click-outside.dire
 import { NotificationFeedService } from '../../services/notification-feed.service';
 import { SessionService } from '../../services/session.service';
 import { NotificationItem } from '../../types/notification-feed.types';
+import { PopupMotion } from '../core/popup-motion/popup-motion';
 import { BellIcon, bellIcon, bellRelativeTime, bellSections } from './bell-row';
 import { BellView, DUE_ALERTS_ROLES, NotificationBellStore } from './notification-bell.store';
 
@@ -42,7 +43,7 @@ const PANEL_SIZE = 10;
 @Component({
   selector: 'app-bell-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ClickOutsideDirective, NgComponentOutlet],
+  imports: [ClickOutsideDirective, NgComponentOutlet, PopupMotion],
   templateUrl: './bell-panel.html',
   host: { class: 'contents' },
   styles: `

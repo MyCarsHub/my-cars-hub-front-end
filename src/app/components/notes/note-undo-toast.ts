@@ -20,7 +20,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
   template: `
     <div class="toast pointer-events-auto flex h-14 w-full max-w-sm items-center justify-between gap-2 rounded-2xl bg-surface pl-4 pr-2
                 text-sm text-fg shadow-[0_12px_30px_rgb(0_0_0/0.45)]"
-         role="status" data-note-undo-toast>
+         role="status" data-note-undo-toast data-popup-panel>
       <span class="min-w-0 truncate">{{ message() }}</span>
       <button type="button" data-note-undo
               class="press min-h-11 shrink-0 rounded-lg px-3 text-sm font-semibold text-primary-700 dark:text-primary-400

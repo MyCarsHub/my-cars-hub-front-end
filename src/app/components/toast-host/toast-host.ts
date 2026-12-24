@@ -69,6 +69,15 @@ const KIND_STYLES: Record<NotificationKind, ToastStyle> = {
   `,
   animations: [
     trigger('toast', [
+      // Visual novo (pranchas Luxo, `brinde`): sobe com um pulo curto e sai para baixo.
+      transition('void => next', [
+        style({ opacity: 0, transform: 'translateY(80px) scale(0.94)' }),
+        animate('350ms cubic-bezier(0.3, 1.3, 0.5, 1)', style({ opacity: 1, transform: 'none' })),
+      ]),
+      transition('next => void', [
+        animate('200ms ease-in', style({ opacity: 0, transform: 'translateY(40px)' })),
+      ]),
+      transition('void => still, still => void', []),
       transition(':enter', [
         style({ opacity: 0, transform: 'translateY(12px)' }),
         animate('180ms cubic-bezier(0.4, 0, 0.2, 1)', style({ opacity: 1, transform: 'translateY(0)' })),
@@ -82,6 +91,7 @@ const KIND_STYLES: Record<NotificationKind, ToastStyle> = {
 export class ToastHost {
   private readonly notificationService = inject(NotificationService);
   private readonly impersonation = inject(ImpersonationService);
+  private readonly document = inject(DOCUMENT);
   private readonly layer = viewChild.required<ElementRef<HTMLElement>>('layer');
 
   /**
@@ -98,19 +108,28 @@ export class ToastHost {
     this.impersonation.active() ? 'sm:top-18' : 'sm:top-4',
   );
 
-  protected readonly toasts = computed(() =>
-    this.notificationService.notifications().map((n) => ({
+  protected readonly toasts = computed(() => {
+    const move = this.move();
+    return this.notificationService.notifications().map((n) => ({
       ...n,
       styles: KIND_STYLES[n.kind],
-    })),
-  );
+      move,
+    }));
+  });
+
+  /** Lê a classe do `<html>`, e não o `UiNext`: este componente está no pacote inicial. */
+  private move(): 'next' | 'still' | null {
+    const { documentElement, defaultView } = this.document;
+    if (!documentElement.classList.contains('ui-next')) return null;
+    return defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'still' : 'next';
+  }
 
   constructor() {
     afterRenderEffect(() => {
       if (this.toasts().length > 0) raiseAboveAll(this.layer().nativeElement, TOP_RANK.toast);
     });
     inject(DestroyRef).onDestroy(
-      stayAbove(inject(DOCUMENT), TOP_RANK.toast, () =>
+      stayAbove(this.document, TOP_RANK.toast, () =>
         this.toasts().length > 0 ? this.layer().nativeElement : null,
       ),
     );
