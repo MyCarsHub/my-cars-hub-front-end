@@ -323,7 +323,7 @@ describe('IncidentDocumentsCard', () => {
     confirmar?.click();
     fixture.detectChanges();
 
-    expect(deleteDocument).toHaveBeenCalledWith(INCIDENT_ID, 'doc-1');
+    expect(deleteDocument).toHaveBeenCalledWith(INCIDENT_ID, 'doc-1', expect.anything());
     expect(state().documents()).toHaveLength(0);
     expect(successToast).toHaveBeenCalledWith('Anexo removido.');
   });

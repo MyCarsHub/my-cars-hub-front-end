@@ -7,9 +7,10 @@ export function hasTopLayer(): boolean {
   return typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype;
 }
 
-/** Sobe, por cima de quem já está lá. */
+/** Sobe, por cima de quem já está lá. Quem não é `popover` fica onde está. */
 export function raise(layer: HTMLElement): void {
-  if (hasTopLayer() && layer.isConnected && !layer.matches(':popover-open')) layer.showPopover();
+  if (!hasTopLayer() || !layer.hasAttribute('popover') || !layer.isConnected) return;
+  if (!layer.matches(':popover-open')) layer.showPopover();
 }
 
 /** Volta para o lugar dela na página, no z-index da classe. */

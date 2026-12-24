@@ -22,7 +22,7 @@ import { DriverResponse, LicenseCategory } from '../../../../types/driver.types'
 /** The categories of the driver form (same list, same order). */
 const CATEGORIES: readonly LicenseCategory[] = ['A', 'B', 'C', 'D', 'E', 'AB', 'AC', 'AD', 'AE'];
 const INPUT =
-  'w-full min-h-12 bg-surface-muted border rounded-xl px-4 py-3 text-base text-fg-body ' +
+  'w-full min-h-12 bg-surface-muted border rounded-field px-4 py-3 text-base text-fg-body ' +
   'focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors';
 
 /**
@@ -51,7 +51,7 @@ const INPUT =
         }
         @if (loadFailed()) {
           <button type="button" (click)="load()" data-testid="cnh-retry"
-            class="min-h-11 self-start rounded-xl px-4 text-base font-semibold text-primary-700 dark:text-primary-400 hover:bg-surface-muted">
+            class="min-h-11 self-start rounded-button px-4 text-base font-semibold text-primary-700 dark:text-primary-400 hover:bg-surface-muted">
             Tentar de novo
           </button>
         }
@@ -79,11 +79,11 @@ const INPUT =
       </form>
       <div sheetFooter class="flex flex-col-reverse gap-2 lg:flex-row lg:justify-end">
         <button type="button" (click)="cancel()" data-testid="cnh-cancel"
-          class="min-h-12 w-full lg:w-auto rounded-xl px-5 text-base font-semibold text-fg-muted hover:bg-surface-muted">
+          class="min-h-12 w-full lg:w-auto rounded-button px-5 text-base font-semibold text-fg-muted hover:bg-surface-muted">
           Cancelar
         </button>
         <button type="button" (click)="save()" [disabled]="saving() || loading() || loadFailed()" data-testid="cnh-save"
-          class="min-h-12 w-full lg:w-auto rounded-xl bg-primary-500 px-6 text-base font-semibold text-white
+          class="min-h-12 w-full lg:w-auto rounded-button bg-primary-500 px-6 text-base font-semibold text-white
                  hover:bg-primary-600 disabled:opacity-60 disabled:cursor-not-allowed">
           {{ saving() ? 'Salvando…' : 'Salvar CNH' }}
         </button>

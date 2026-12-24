@@ -2,6 +2,7 @@ import { PaidByBadge } from '../../components/paid-by/paid-by-badge';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnInit,
   computed,
   inject,
@@ -9,13 +10,17 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import type { Observable } from 'rxjs';
 import { BackLink } from '../../components/core/back-link/back-link';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { DetailActions } from '../../components/core/detail-actions/detail-actions';
+import { DetailLoading } from '../../components/core/detail-loading/detail-loading';
 import { Icon } from '../../components/core/icon/icon';
+import { LoadFailed } from '../../components/core/load-failed/load-failed';
+import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { DataListMenuItem } from '../../components/lists/data-list/data-list-menu-item';
 import { vehicleLine } from '../../utils/display-format';
 import {
@@ -23,6 +28,7 @@ import {
   VehicleSummaryChip,
 } from '../../components/vehicles/vehicle-summary-chip/vehicle-summary-chip';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { BannerInView } from '../../components/alert-banner/banner-in-view';
 import {
   ConcludeMaintenanceDialog,
   isInputRejection,
@@ -32,14 +38,23 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { MaintenancesService } from '../../services/maintenances.service';
 import { VehiclesService } from '../../services/vehicles.service';
+import { ownedErrors } from '../../services/http-errors.context';
+import { RecordWrites, type WriteWords } from '../../services/record-write';
+import { routeIds } from '../../services/route-ids';
+import { UiNext } from '../../services/ui-next.service';
 import {
   MAINTENANCE_STATUS_OPTIONS,
   MAINTENANCE_TYPE_OPTIONS,
   Maintenance,
   MaintenanceStatus,
 } from '../../types/maintenance.types';
+import type { Vehicle } from '../../types/vehicle.types';
 import { licensingBadge } from '../../utils/status-maps';
+import { RentalVisit } from '../../services/rental-visit';
+import { titleSize } from '../../utils/title-size';
+import { MaintenanceDetailBoard } from './detail/maintenance-detail-board';
 import { formatQuantity } from './maintenance-cost';
+import { MAINTENANCE_WRITES, maintenanceName } from './maintenance-words';
 
 /** Transições de status disponíveis (backend: `/conclude`, `/cancel`). */
 type MaintenanceTransition = 'conclude' | 'cancel';
@@ -62,8 +77,13 @@ const TRANSITIONABLE: readonly MaintenanceStatus[] = ['SCHEDULED', 'IN_PROGRESS'
     Icon,
     VehicleSummaryChip,
     AlertBanner,
+    BannerInView,
     MaintenanceDocumentsCard,
     PaidByBadge,
+    LoadFailed,
+    MaintenanceDetailBoard,
+    DetailLoading,
+    StatusChip,
   ],
   templateUrl: './maintenance-detail.html',
 })
@@ -74,11 +94,16 @@ export class MaintenanceDetail implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  protected readonly next = inject(UiNext).on;
 
   protected readonly item = signal<Maintenance | null>(null);
-  protected readonly vehicle = signal<VehicleSummary | null>(null);
+  protected readonly car = signal<Vehicle | null>(null);
+  protected readonly vehicle = computed<VehicleSummary | null>(() => this.car());
   /** O carro, embaixo do título do menu de ações. */
   protected readonly vehicleLine = computed(() => vehicleLine(this.vehicle()));
+  /** A descrição comprida para em 3 linhas no título; inteira, ela fica em "Serviço". */
+  protected readonly titleSize = computed(() => (this.next() ? titleSize(this.item()?.description ?? '') : ''));
   protected readonly loading = signal(false);
   /** Load failure — replaces the page body. */
   protected readonly error = signal<string | null>(null);
@@ -137,21 +162,42 @@ export class MaintenanceDetail implements OnInit {
     const badge = licensingBadge(iso);
     // Only surface urgency states for the "próxima manutenção" chip — "Em dia"
     // is redundant next to the plain date.
-    if (badge.label === 'Vencido' || badge.label.startsWith('Vence em')) {
-      return badge;
-    }
-    return null;
+    if (badge.label !== 'Vencido' && !badge.label.startsWith('Vence em')) return null;
+    if (!this.next()) return badge;
+    const near = { 'Vence em 0 dias': 'Vence hoje', 'Vence em 1 dias': 'Vence amanhã' }[badge.label];
+    return near ? { ...badge, label: near } : badge;
   });
 
+  /** O endereço pode ir de uma manutenção para outra sem recriar a página: nada da primeira age na segunda. */
+  private readonly visit = new RentalVisit();
+  private readonly writes = new RecordWrites(this.visit);
+
+  constructor() {
+    this.visit.startsOver(
+      this.item, this.car, this.loading, this.error, this.actionError, this.deleteOpen, this.deleting,
+      this.pendingAction, this.actionBusy, this.concludeError,
+    );
+  }
+
   ngOnInit(): void {
-    const id = this.route.snapshot.paramMap.get('id');
-    if (id) this.load(id);
+    routeIds(this.route).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((id) => {
+      this.visit.leave();
+      if (id) this.load(id);
+    });
+  }
+
+  protected retry(): void {
+    this.load(this.route.snapshot.paramMap.get('id') ?? '');
+  }
+
+  protected leave(): void {
+    void this.router.navigate(['/manutencoes']);
   }
 
   private load(id: string): void {
     this.loading.set(true);
     this.error.set(null);
-    this.maintenancesService.getOne(id).subscribe({
+    this.maintenancesService.getOne(id, this.next() ? ownedErrors() : undefined).pipe(this.visit.whileOpen()).subscribe({
       next: (m) => {
         this.item.set(m);
         this.loading.set(false);
@@ -165,18 +211,11 @@ export class MaintenanceDetail implements OnInit {
   }
 
   private loadVehicle(id: string): void {
-    this.vehiclesService.getOne(id).subscribe({
-      next: (v) =>
-        this.vehicle.set({
-          id: v.id,
-          plate: v.plate,
-          brand: v.brand,
-          model: v.model,
-          type: v.type,
-          hodometer: v.hodometer,
-          licensingExpiration: v.licensingExpiration,
-        }),
-      error: () => this.vehicle.set(null),
+    // A foto só entra no visual novo; o de hoje faz o mesmo pedido de sempre.
+    const read = this.next() ? this.vehiclesService.getOne(id, { includePhoto: true }) : this.vehiclesService.getOne(id);
+    read.pipe(this.visit.whileOpen()).subscribe({
+      next: (v) => this.car.set(v),
+      error: () => this.car.set(null),
     });
   }
 
@@ -189,10 +228,10 @@ export class MaintenanceDetail implements OnInit {
   }
   protected confirmDelete(): void {
     const m = this.item();
-    if (!m) return;
+    if (!m || this.deleting()) return;
     this.actionError.set(null);
     this.deleting.set(true);
-    this.maintenancesService.remove(m.id).subscribe({
+    this.maintenancesService.remove(m.id, ownedErrors()).pipe(this.writes.answer(maintenanceName(m.description), MAINTENANCE_WRITES.remove)).subscribe({
       next: () => {
         this.notifications.success('Manutenção removida.');
         this.router.navigate(['/manutencoes']);
@@ -200,7 +239,7 @@ export class MaintenanceDetail implements OnInit {
       error: (err: HttpErrorResponse) => {
         this.deleting.set(false);
         this.deleteOpen.set(false);
-        this.actionError.set(this.apiErrors.messageFor(err, 'Não foi possível excluir.'));
+        this.actionError.set(this.writes.failure(err, MAINTENANCE_WRITES.remove));
       },
     });
   }
@@ -225,9 +264,10 @@ export class MaintenanceDetail implements OnInit {
     if (!m || this.actionBusy()) return;
     this.concludeError.set(null);
     this.runTransition(
-      this.maintenancesService.conclude(m.id, { hodometerReading }),
+      this.maintenancesService.conclude(m.id, { hodometerReading }, ownedErrors()),
+      m,
       'Manutenção concluída.',
-      'Não foi possível concluir a manutenção.',
+      MAINTENANCE_WRITES.conclude,
       // 400/422 = leitura recusada; corrigível no próprio campo do diálogo.
       (message) => this.concludeError.set(message),
     );
@@ -237,9 +277,10 @@ export class MaintenanceDetail implements OnInit {
     const m = this.item();
     if (!m || this.actionBusy()) return;
     this.runTransition(
-      this.maintenancesService.cancel(m.id),
+      this.maintenancesService.cancel(m.id, ownedErrors()),
+      m,
       'Manutenção cancelada.',
-      'Não foi possível cancelar a manutenção.',
+      MAINTENANCE_WRITES.cancel,
     );
   }
 
@@ -254,13 +295,14 @@ export class MaintenanceDetail implements OnInit {
    */
   private runTransition(
     request: Observable<Maintenance>,
+    { description }: Maintenance,
     successMessage: string,
-    fallbackError: string,
+    words: WriteWords,
     onFieldError?: (message: string) => void,
   ): void {
     this.actionError.set(null);
     this.actionBusy.set(true);
-    request.subscribe({
+    request.pipe(this.writes.answer(maintenanceName(description), words)).subscribe({
       next: (updated) => {
         this.actionBusy.set(false);
         this.pendingAction.set(null);
@@ -270,7 +312,7 @@ export class MaintenanceDetail implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         this.actionBusy.set(false);
-        const message = this.apiErrors.messageFor(err, fallbackError);
+        const message = this.writes.failure(err, words);
         if (onFieldError && isInputRejection(err)) {
           onFieldError(message);
           return;

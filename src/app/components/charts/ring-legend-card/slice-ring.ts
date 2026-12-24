@@ -107,19 +107,21 @@ export class SliceRing {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block min-w-0' },
   template: `
-    <div data-split-bar role="img" class="flex h-4 gap-[3px] rounded-full empty:bg-surface-strong" [attr.aria-label]="summary()">
+    <div data-split-bar role="img" class="flex gap-[3px] rounded-full empty:bg-surface-strong" [class]="plain() ? 'h-3 overflow-hidden' : 'h-4'" [attr.aria-label]="summary()">
       @for (row of rows(); track row.label) {
         @if (row.value > 0) {
-          <i class="min-w-1.5 basis-0 rounded-full" [style.flex-grow]="row.value" [style.background-color]="row.color"></i>
+          <i class="min-w-1.5 basis-0" [class.rounded-full]="!plain()" [style.flex-grow]="row.value" [style.background-color]="row.color"></i>
         }
       }
     </div>
     <ul class="mt-5 space-y-3.5" aria-label="Legenda">
       @for (row of rows(); track row.label) {
         <li data-legend-row class="flex min-w-0 items-center gap-3 text-base/6">
-          <i class="size-3 shrink-0 rounded-full" aria-hidden="true" [style.background-color]="row.color"></i>
+          <i class="size-3 shrink-0" [class]="plain() ? 'rounded-[3px]' : 'rounded-full'" aria-hidden="true" [style.background-color]="row.color"></i>
           <span data-legend-label class="min-w-0 flex-1 break-words text-fg-body">{{ row.label }}</span>
-          <span class="shrink-0 text-sm tabular-nums text-fg-muted">{{ row.pct }}%</span>
+          @if (!plain()) {
+            <span class="shrink-0 text-sm tabular-nums text-fg-muted">{{ row.pct }}%</span>
+          }
           <span class="shrink-0 tabular-nums text-fg">{{ row.text }}</span>
         </li>
       } @empty {
@@ -129,6 +131,8 @@ export class SliceRing {
   `,
 })
 export class SliceBar {
+  /** Square marks and no percent; the bar is one pill cut in pieces. */
+  readonly plain = input(false);
   readonly emptyText = input('Sem dados no período.');
   readonly rows = input.required<readonly SliceRow[]>();
   readonly summary = input.required<string>();

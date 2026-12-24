@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { SearchSelect, SearchSelectOption } from '../../../../components/search-select/search-select';
+import { UiNext } from '../../../../services/ui-next.service';
 import { CompleteLink, lostText } from '../../rental-readiness';
 
 /** "Faltam dados do motorista: …" under a picker, with its "Completar" (prancha AlugFaltaCard). */
@@ -36,10 +37,10 @@ export interface PickerWarning {
       <app-search-select
         label="Motorista"
         [required]="true"
-        placeholder="Selecione o motorista"
+        [placeholder]="next() && driversLoading() ? 'Carregando…' : 'Selecione o motorista'"
         searchPlaceholder="Buscar pelo nome"
         [foundWords]="['motorista encontrado', 'motoristas encontrados']"
-        emptyText="Nenhum motorista encontrado."
+        [emptyText]="next() && driversLoading() ? 'Carregando…' : 'Nenhum motorista encontrado.'"
         testId="driver"
         [options]="drivers()"
         [value]="driverId()"
@@ -64,10 +65,10 @@ export interface PickerWarning {
       <app-search-select
         label="Veículo"
         [required]="true"
-        placeholder="Selecione o veículo"
+        [placeholder]="next() && vehiclesLoading() ? 'Carregando…' : 'Selecione o veículo'"
         searchPlaceholder="Buscar pela placa ou modelo"
         [foundWords]="['veículo encontrado', 'veículos encontrados']"
-        emptyText="Nenhum veículo encontrado."
+        [emptyText]="next() && vehiclesLoading() ? 'Carregando…' : 'Nenhum veículo encontrado.'"
         testId="vehicle"
         [options]="vehicles()"
         [value]="vehicleId()"
@@ -105,6 +106,10 @@ export class CardDriverVehicle {
   readonly driverWarning = input<PickerWarning | null>(null);
   readonly vehicleWarning = input<PickerWarning | null>(null);
   readonly failed = input(false);
+  /** A lista ainda não chegou: não é "nenhum encontrado". Só o visual novo diz. */
+  readonly driversLoading = input(false);
+  readonly vehiclesLoading = input(false);
+  protected readonly next = inject(UiNext).on;
 
   protected readonly driverLostText = computed(() => lostText('DRIVER', this.driverLostPhrase()));
   protected readonly vehicleLostText = computed(() => lostText('VEHICLE', this.vehicleLostPhrase()));

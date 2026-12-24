@@ -1,17 +1,159 @@
 <app-default-page-layout
   [title]="isEdit() ? 'Editar sinistro' : 'Registrar sinistro'"
-  description="Colisão, roubo, dano ou pane com um veículo da frota."
+  [description]="next() ? '' : 'Colisão, roubo, dano ou pane com um veículo da frota.'"
 >
-  @if (loading()) {
+  @if (next()) {
+    <app-back-link pageBack placement="top" [link]="isEdit() ? ['/sinistros', editingId()] : '/sinistros'" [label]="isEdit() ? 'Sinistro' : 'Sinistros'" />
+  }
+  @if (loading() && next()) {
+    <app-form-loading label="Abrindo o sinistro." [cards]="[[1, 2, 3, 4], [1], [1, 2, 3]]" />
+  } @else if (loading()) {
     <div class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm">Carregando…</div>
   } @else if (loadError(); as reason) {
     <app-load-failed [message]="reason" (retry)="load()" (back)="cancel()" />
   } @else {
-    <form [formGroup]="form" (ngSubmit)="submit()" novalidate class="space-y-4 sm:space-y-6">
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate [class]="next() ? 'block space-y-stack' : 'space-y-4 sm:space-y-6'">
       @if (error(); as formError) {
-        <app-alert-banner variant="error" [message]="formError" />
+        <app-alert-banner appInView variant="error" [message]="formError">
+          @if (lost()) {
+            <a [routerLink]="isEdit() ? ['/sinistros', editingId()] : '/sinistros'" data-action="check"
+              class="mt-1 flex min-h-11 w-fit items-center font-semibold underline underline-offset-4 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-current">
+              {{ isEdit() ? 'Abrir o sinistro' : 'Abrir a lista de sinistros' }}
+            </a>
+          }
+        </app-alert-banner>
       }
 
+      <!-- Cada campo dos dois visuais é escrito UMA vez; só muda o lugar dele. -->
+      <ng-template #driver>
+        <app-form-field label="Motorista envolvido" [control]="form.controls.driverId">
+          <app-field-box select>
+          <select
+            appFieldControl
+            formControlName="driverId"
+            class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+                   focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+          >
+            <option value="">Nenhum / não se aplica</option>
+            @for (d of drivers(); track d.id) {
+              <option [value]="d.id">{{ d.name | personName }}</option>
+            }
+          </select>
+          </app-field-box>
+        </app-form-field>
+      </ng-template>
+      <ng-template #location>
+        <app-form-field label="Local" [control]="form.controls.location">
+          <input
+            appFieldControl
+            type="text"
+            formControlName="location"
+            maxlength="200"
+            [placeholder]="next() ? 'Rua e número' : 'Av. Paulista, 1000 — São Paulo/SP'"
+            class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+                   focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+          />
+        </app-form-field>
+      </ng-template>
+      <ng-template #description>
+        <app-form-field
+          class="md:col-span-2"
+          label="Descrição"
+          [control]="form.controls.description"
+          [messages]="descriptionMessages"
+          [required]="true"
+        >
+          <textarea
+            appFieldControl
+            formControlName="description"
+            rows="4"
+            maxlength="1000"
+            [placeholder]="next() ? 'Conte em poucas palavras o que aconteceu' : 'Descreva o ocorrido: como aconteceu, o que foi danificado, se houve vítimas.'"
+            class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+                   focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+          ></textarea>
+        </app-form-field>
+      </ng-template>
+      <ng-template #thirdName>
+        <app-form-field label="Nome" [control]="form.controls.thirdPartyName">
+          <input
+            appFieldControl
+            type="text"
+            formControlName="thirdPartyName"
+            [placeholder]="next() ? 'Nome completo' : ''"
+            maxlength="150"
+            autocomplete="off"
+            class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+                   focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+          />
+        </app-form-field>
+      </ng-template>
+      <ng-template #thirdDocument>
+        <app-form-field label="Documento" [control]="form.controls.thirdPartyDocument">
+          <input
+            appFieldControl
+            type="text"
+            formControlName="thirdPartyDocument"
+            [placeholder]="next() ? 'CPF ou RG' : ''"
+            maxlength="30"
+            autocomplete="off"
+            class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+                   focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+          />
+        </app-form-field>
+      </ng-template>
+      <ng-template #thirdPhone>
+        <app-form-field label="Telefone" [control]="form.controls.thirdPartyPhone">
+          <input
+            appFieldControl
+            type="tel"
+            formControlName="thirdPartyPhone"
+            [placeholder]="next() ? '(00) 00000-0000' : ''"
+            maxlength="30"
+            autocomplete="off"
+            class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+                   focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+          />
+        </app-form-field>
+      </ng-template>
+      <ng-template #thirdPlate>
+        <app-form-field
+          [label]="next() ? 'Placa do carro dele' : 'Placa do veículo do terceiro'"
+          [control]="form.controls.thirdPartyPlate"
+        >
+          <input
+            appFieldControl
+            type="text"
+            formControlName="thirdPartyPlate"
+            [placeholder]="next() ? 'AAA-0A00' : ''"
+            maxlength="10"
+            autocomplete="off"
+            class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body uppercase next:placeholder:normal-case
+                   focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+          />
+        </app-form-field>
+      </ng-template>
+      <ng-template #notes>
+        <app-form-field label="Notas internas" [control]="form.controls.notes">
+          <textarea
+            appFieldControl
+            formControlName="notes"
+            [placeholder]="next() ? 'Só para você e sua equipe' : ''"
+            rows="3"
+            class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
+                   focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
+          ></textarea>
+        </app-form-field>
+      </ng-template>
+      <ng-template #paidBy>
+        <app-paid-by-field class="md:col-span-2" [control]="form.controls.paidBy" />
+      </ng-template>
+
+      @if (next()) {
+        <app-incident-form-board [parts]="{ driver, location, description, paidBy, thirdName, thirdDocument, thirdPhone, thirdPlate, notes }"
+          [form]="form" [files]="files" [vehicles]="vehicles()" [driver]="driverName()" [latest]="maxOccurredAt.slice(0, 10)" [creating]="creating()" [saved]="isEdit()"
+          [saving]="saving()" (save)="submit()" (cancelled)="cancel()" (fileRefused)="error.set($event)" />
+      } @else {
       <app-page-card title="O que aconteceu">
         <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
           <app-form-field
@@ -70,35 +212,9 @@
             />
           </app-form-field>
 
-          <app-form-field label="Local" [control]="form.controls.location">
-            <input
-              appFieldControl
-              type="text"
-              formControlName="location"
-              maxlength="200"
-              placeholder="Av. Paulista, 1000 — São Paulo/SP"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-            />
-          </app-form-field>
+          <ng-container [ngTemplateOutlet]="location" />
 
-          <app-form-field
-            class="md:col-span-2"
-            label="Descrição"
-            [control]="form.controls.description"
-            [messages]="descriptionMessages"
-            [required]="true"
-          >
-            <textarea
-              appFieldControl
-              formControlName="description"
-              rows="4"
-              maxlength="1000"
-              placeholder="Descreva o ocorrido: como aconteceu, o que foi danificado, se houve vítimas."
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-            ></textarea>
-          </app-form-field>
+          <ng-container [ngTemplateOutlet]="description" />
 
           <app-form-field
             label="Quem responde"
@@ -117,19 +233,7 @@
             </select>
           </app-form-field>
 
-          <app-form-field label="Motorista envolvido" [control]="form.controls.driverId">
-            <select
-              appFieldControl
-              formControlName="driverId"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-            >
-              <option value="">Nenhum / não se aplica</option>
-              @for (d of drivers(); track d.id) {
-                <option [value]="d.id">{{ d.name | personName }}</option>
-              }
-            </select>
-          </app-form-field>
+          <ng-container [ngTemplateOutlet]="driver" />
         </div>
       </app-page-card>
 
@@ -169,7 +273,7 @@
             />
           </app-form-field>
 
-          <app-paid-by-field class="md:col-span-2" [control]="form.controls.paidBy" />
+          <ng-container [ngTemplateOutlet]="paidBy" />
         </div>
       </app-page-card>
 
@@ -181,70 +285,19 @@
             eles nunca aparecem na listagem, só nesta ficha.
           </app-alert-banner>
 
-          <app-form-field label="Nome" [control]="form.controls.thirdPartyName">
-            <input
-              appFieldControl
-              type="text"
-              formControlName="thirdPartyName"
-              maxlength="150"
-              autocomplete="off"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-            />
-          </app-form-field>
+          <ng-container [ngTemplateOutlet]="thirdName" />
 
-          <app-form-field label="Documento" [control]="form.controls.thirdPartyDocument">
-            <input
-              appFieldControl
-              type="text"
-              formControlName="thirdPartyDocument"
-              maxlength="30"
-              autocomplete="off"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-            />
-          </app-form-field>
+          <ng-container [ngTemplateOutlet]="thirdDocument" />
 
-          <app-form-field label="Telefone" [control]="form.controls.thirdPartyPhone">
-            <input
-              appFieldControl
-              type="tel"
-              formControlName="thirdPartyPhone"
-              maxlength="30"
-              autocomplete="off"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-            />
-          </app-form-field>
+          <ng-container [ngTemplateOutlet]="thirdPhone" />
 
-          <app-form-field
-            label="Placa do veículo do terceiro"
-            [control]="form.controls.thirdPartyPlate"
-          >
-            <input
-              appFieldControl
-              type="text"
-              formControlName="thirdPartyPlate"
-              maxlength="10"
-              autocomplete="off"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body uppercase
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-            />
-          </app-form-field>
+          <ng-container [ngTemplateOutlet]="thirdPlate" />
         </div>
       </app-page-card>
 
       <app-page-card title="Observações">
         <div class="p-4 sm:p-6 grid grid-cols-1 gap-4 sm:gap-6">
-          <app-form-field label="Notas internas" [control]="form.controls.notes">
-            <textarea
-              appFieldControl
-              formControlName="notes"
-              rows="3"
-              class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
-            ></textarea>
-          </app-form-field>
+          <ng-container [ngTemplateOutlet]="notes" />
 
           @if (!isEdit()) {
             <div class="rounded-xl border border-edge bg-surface-muted p-3">
@@ -298,6 +351,7 @@
           }
         </button>
       </div>
+      }
     </form>
   }
 </app-default-page-layout>

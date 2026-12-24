@@ -570,8 +570,8 @@ export const routes: Routes = [
                                 canActivate: [roleGuard(['OWNER', 'MANAGER'])],
                                 loadComponent: () =>
                                     import(
-                                        './pages/rentals/rental-form'
-                                    ).then((m) => m.RentalForm),
+                                        './pages/rentals/rental-form-page'
+                                    ).then((m) => m.RentalFormPage),
                                 data: { pageTitle: 'Editar aluguel' },
                             },
                         ],

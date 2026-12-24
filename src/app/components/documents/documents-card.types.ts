@@ -12,6 +12,8 @@ export interface DocumentSlotDef {
   label: string;
   hint: string;
   required: boolean;
+  /** Visual novo: o que o essencial vazio diz, em cinza, no lugar do vermelho "Falta enviar". */
+  missingNote?: string;
   /** Ícone do slot nas linhas. Ausente = documento. */
   icon?: 'image';
   /** Portão fechado: veda envio novo; o slot só aparece se JÁ tem arquivo. */
@@ -49,6 +51,8 @@ export interface DocumentsCardOps {
   upload: (kind: string, file: File) => Observable<DocumentLike>;
   remove: (doc: DocumentLike) => Observable<unknown>;
   signedUrl: (doc: DocumentLike) => Observable<{ url: string }>;
+  /** `upload` e `remove` levam `ownedErrors()`: a falha delas só é dita aqui, inclusive a sem resposta. */
+  ownsErrors?: boolean;
 }
 
 /** Um tipo de documento e o arquivo anexado sob ele. */
@@ -57,6 +61,7 @@ export interface DocumentSlot {
   label: string;
   hint: string;
   required: boolean;
+  missingNote?: string;
   icon?: 'image';
   /**
    * A REGRA DE PRODUTO é `maxPerKind` (1 por padrão — a CNH é um arquivo só,

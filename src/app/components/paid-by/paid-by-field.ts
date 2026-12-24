@@ -3,11 +3,14 @@ import {
   Component,
   ViewEncapsulation,
   computed,
+  inject,
   input,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
 import { map, startWith, switchMap } from 'rxjs';
+import { UiNext } from '../../services/ui-next.service';
+import { type OptionCard, OptionGroup } from '../option-group/option-group';
 import {
   SegmentedToggle,
   SegmentedToggleOption,
@@ -50,6 +53,18 @@ const BRAND_OPTIONS: readonly SegmentedToggleOption<ExpensePaidBy>[] = EXPENSE_P
   }),
 );
 
+/** Visual novo: os cartões com explicação, no lugar da pílula e da frase embaixo dela. */
+const CARD_HINTS: Readonly<Record<ExpensePaidBy, string>> = {
+  COMPANY: 'Entra nas suas despesas',
+  DRIVER: 'Não entra nas despesas',
+  OWNER: 'Pago pelo dono do carro',
+};
+const CARDS: readonly OptionCard[] = EXPENSE_PAID_BY_VALUES.map((value) => ({
+  value,
+  label: EXPENSE_PAID_BY_LABELS[value],
+  hint: CARD_HINTS[value],
+}));
+
 let nextId = 0;
 
 /**
@@ -61,7 +76,7 @@ let nextId = 0;
 @Component({
   selector: 'app-paid-by-field',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SegmentedToggle],
+  imports: [OptionGroup, SegmentedToggle],
   host: { class: 'block' },
   // Sem encapsulamento: as regras do tom `brand` alcançam o trilho do `app-segmented-toggle`
   // (outra view). Ficam presas à classe `paid-by-seg`, que só o tom `brand` usa.
@@ -76,34 +91,39 @@ let nextId = 0;
     .paid-by-seg [role='radio'] { justify-content: center; border-radius: 9px; padding-inline: 4px; }
   `,
   template: `
-    @if (!labelledby()) {
-      <p class="block text-sm font-medium text-fg-soft mb-1.5" [id]="labelId">Quem pagou?</p>
-    }
-    @if (tone() === 'brand') {
-      <app-segmented-toggle
-        class="paid-by-seg"
-        data-testid="paid-by"
-        [options]="brandOptions"
-        [value]="value()"
-        [ariaLabelledby]="groupLabelledby()"
-        containerClass="border border-edge-field"
-        activeClass="text-white"
-        inactiveClass="text-fg-muted hover:text-fg"
-        textClass="text-base"
-        (selectionChange)="select($event)"
-      />
-      <p class="text-sm text-fg-subtle mt-1">{{ hint() }}</p>
+    @if (next()) {
+      <app-option-group data-testid="paid-by" [label]="labelledby() ? '' : 'Quem pagou?'" ariaLabel="Quem pagou?" testId="paid-by"
+        [options]="cards" [columns]="3" [value]="[value()]" (valueChange)="pick($event)" />
     } @else {
-      <app-segmented-toggle
-        class="w-full sm:w-auto"
-        [options]="options"
-        [value]="value()"
-        [ariaLabelledby]="groupLabelledby()"
-        activeClass="text-fg"
-        textClass="text-base"
-        (selectionChange)="select($event)"
-      />
-      <p class="text-xs text-fg-muted mt-1">{{ hint() }}</p>
+      @if (!labelledby()) {
+        <p class="block text-sm font-medium text-fg-soft mb-1.5" [id]="labelId">Quem pagou?</p>
+      }
+      @if (tone() === 'brand') {
+        <app-segmented-toggle
+          class="paid-by-seg"
+          data-testid="paid-by"
+          [options]="brandOptions"
+          [value]="value()"
+          [ariaLabelledby]="groupLabelledby()"
+          containerClass="border border-edge-field"
+          activeClass="text-white"
+          inactiveClass="text-fg-muted hover:text-fg"
+          textClass="text-base"
+          (selectionChange)="select($event)"
+        />
+        <p class="text-sm text-fg-subtle mt-1">{{ hint() }}</p>
+      } @else {
+        <app-segmented-toggle
+          class="w-full sm:w-auto"
+          [options]="options"
+          [value]="value()"
+          [ariaLabelledby]="groupLabelledby()"
+          activeClass="text-fg"
+          textClass="text-base"
+          (selectionChange)="select($event)"
+        />
+        <p class="text-xs text-fg-muted mt-1">{{ hint() }}</p>
+      }
     }
   `,
 })
@@ -120,6 +140,8 @@ export class PaidByField {
    */
   readonly labelledby = input<string | null>(null);
 
+  protected readonly next = inject(UiNext).on;
+  protected readonly cards = CARDS;
   protected readonly options = OPTIONS;
   protected readonly brandOptions = BRAND_OPTIONS;
   protected readonly labelId = `paid-by-label-${++nextId}`;
@@ -143,6 +165,10 @@ export class PaidByField {
         return 'Pago pela locadora: entra como despesa no faturamento.';
     }
   });
+
+  protected pick([chosen]: readonly string[]): void {
+    if (chosen) this.select(chosen as ExpensePaidBy);
+  }
 
   protected select(next: ExpensePaidBy): void {
     const control = this.control();

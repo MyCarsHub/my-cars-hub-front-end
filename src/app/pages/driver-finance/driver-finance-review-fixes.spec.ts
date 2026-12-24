@@ -23,7 +23,7 @@ import { homeCalendar, homeHero } from './home/driver-home.model';
 import { DriverGoalsPage } from './driver-goals';
 import { DriverRentalContext, LedgerItem } from './driver-finance.types';
 import { FakeFinanceSource, TODAY, expense, income } from './driver-finance.testing';
-import { parseHours, saveErrorMessage } from './ledger-entry-sheet';
+import { parseHours, saveErrorMessage } from './ledger-entry-state';
 import { FAB } from './driver-finance.ui';
 
 /** One spec per finding of the cold review of 2026-10-21 (items 4–7, 10–14, 16). */
@@ -130,7 +130,7 @@ describe('driver finance — review fixes', () => {
       expect(saveErrorMessage(new HttpErrorResponse({ status: 400 }), 'salvar')).toContain(
         'Confira os valores',
       );
-      expect(saveErrorMessage(new HttpErrorResponse({ status: 0 }), 'salvar')).toContain('conexão');
+      expect(saveErrorMessage(new HttpErrorResponse({ status: 404 }), 'salvar')).toContain('não existe mais');
       source.writeError = new HttpErrorResponse({ status: 400 });
       const fixture = mount(DriverEarnings);
       q('[data-action="first"]')!.click();

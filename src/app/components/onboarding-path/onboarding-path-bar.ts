@@ -82,10 +82,24 @@ export type OnboardingPathBarVariant = 'page' | 'card' | 'onboarding';
     .ob-h span:last-child { font-size: 14px; line-height: 20px; color: var(--color-fg-body); text-align: right; }
     .ob-h b { font-weight: 700; }
     .ob-b { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-    .ob-b i { display: block; height: 10px; border-radius: 5px; background: var(--color-surface); }
-    :host(.ob-bar--card) .ob-b i { height: 8px; border-radius: 4px; background: var(--color-canvas); }
+    .ob-b i { display: block; height: 10px; border-radius: 5px; background: var(--ob-track, var(--color-surface)); }
+    /* A cor do vazio vai por variável: escrita aqui, venceria a do feito e a do atual. */
+    :host(.ob-bar--card) { --ob-track: var(--color-canvas); }
+    :host(.ob-bar--card) .ob-b i { height: 8px; border-radius: 4px; }
     .ob-b i.done { background: var(--color-success-500); }
     .ob-b i.current { background: var(--color-primary-500); }
+    /* Visual novo: os feitos e o atual se enchem, um depois do outro (a barra de 4 da prancha FolhaEnviando). */
+    :host-context(.ui-next) .ob-b i:is(.done, .current) {
+      transform-origin: left center;
+      animation: bar-grow 340ms var(--ease-ios) backwards;
+    }
+    :host-context(.ui-next) .ob-b i:nth-child(1) { animation-delay: 160ms; }
+    :host-context(.ui-next) .ob-b i:nth-child(2) { animation-delay: 230ms; }
+    :host-context(.ui-next) .ob-b i:nth-child(3) { animation-delay: 300ms; }
+    :host-context(.ui-next) .ob-b i:nth-child(n + 4) { animation-delay: 370ms; }
+    @media (prefers-reduced-motion: reduce) {
+      :host-context(.ui-next) .ob-b i:is(.done, .current) { animation: none; }
+    }
   `,
 })
 export class OnboardingPathBar {

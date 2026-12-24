@@ -164,7 +164,7 @@ export function nextFace(s: KpiFaceState): KpiFace {
       (s.selected ? ` ${SELECTED_RING[green ? 'emerald-dark' : s.variant]}` : ''),
     label: `${size.label} ${compact || !plain ? paint.text : 'text-fg'}`,
     labelText: 'min-w-0 break-words',
-    icon: s.ring ? 'hidden' : size.icon + (compact ? '' : paint.circle),
+    icon: s.ring ? 'hidden' : size.icon + (compact ? '' : s.plainIcon ? 'bg-black text-white' : paint.circle),
     tag: size.tag + (paint.pill || 'bg-chip-neutral text-fg'),
     value:
       `${s.words ? size.words : size.value} ${paint.number || (s.tone === 'muted' ? 'text-fg-muted' : 'text-fg')}` +

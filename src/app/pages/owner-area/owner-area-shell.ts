@@ -16,6 +16,7 @@ import { DOCUMENT, NgOptimizedImage } from '@angular/common';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { LayoutStore, SwitcherEntry } from '../../components/core/layouts/layout.store';
+import { PopupMotion } from '../../components/core/popup-motion/popup-motion';
 import { AuthService } from '../../services/auth.service';
 import { SessionService } from '../../services/session.service';
 import { holdDarkWhileAlive } from '../../services/theme.service';
@@ -38,7 +39,7 @@ import { OwnerNavIcon } from './owner-nav-icon';
   selector: 'app-owner-area-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
-  imports: [NgOptimizedImage, RouterOutlet, RouterLink, RouterLinkActive, OwnerNavIcon],
+  imports: [NgOptimizedImage, RouterOutlet, RouterLink, RouterLinkActive, OwnerNavIcon, PopupMotion],
   host: {
     class: 'owner-area dark block min-h-dvh bg-canvas text-fg antialiased',
   },
@@ -127,12 +128,15 @@ import { OwnerNavIcon } from './owner-nav-icon';
     -->
     @if (accountOpen()) {
       <div
+        appPopupMotion="veil"
         class="owner-backdrop fixed inset-0 z-40 bg-black/45 backdrop-blur-sm lg:bg-transparent lg:backdrop-blur-none"
         aria-hidden="true"
         (click)="closeAccount(true)"
       ></div>
       <div
         #accountMenu
+        appPopupMotion="popup"
+        [popupFrom]="accountTrigger"
         id="owner-account-menu"
         role="dialog"
         [attr.aria-modal]="menuModal() ? 'true' : null"

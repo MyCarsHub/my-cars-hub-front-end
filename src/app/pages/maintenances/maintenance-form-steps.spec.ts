@@ -68,6 +68,7 @@ function setup(existing: Maintenance | null = null, next = false) {
       {
         provide: VehiclesService,
         useValue: {
+          getOne: vi.fn(() => of({ id: 'veh-1', plate: 'ABC1D23', brand: 'Fiat', model: 'Argo' })),
           list: vi.fn().mockReturnValue(
             of({
               content: [{ id: 'veh-1', plate: 'ABC1D23', brand: 'Fiat', model: 'Argo' }],
@@ -193,6 +194,7 @@ describe.each(LOOKS)('MaintenanceForm — datas ($look)', ({ next }) => {
     host.querySelector('form')!.dispatchEvent(new Event('submit'));
     expect(TestBed.inject(MaintenancesService).create).toHaveBeenCalledWith(
       expect.objectContaining({ serviceDate: '2026-08-10', nextServiceDate: '2027-02-10' }),
+      expect.anything(),
     );
   });
 });

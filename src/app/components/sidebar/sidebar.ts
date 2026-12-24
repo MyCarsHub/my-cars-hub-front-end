@@ -20,6 +20,7 @@ import { filter, map, startWith } from 'rxjs';
 import { signal } from '@angular/core';
 import { LayoutStore, Tenant } from '../core/layouts/layout.store';
 import { SessionService } from '../../services/session.service';
+import { PopupMotion } from '../core/popup-motion/popup-motion';
 import { CompanySwitcher } from './company-switcher';
 import { companyRoleLabel } from '../../utils/role-labels';
 import { NavIcon } from './nav-icon';
@@ -71,6 +72,7 @@ function initialsOf(name: string): string {
     ClickOutsideDirective,
     NgComponentOutlet,
     NavIcon,
+    PopupMotion,
   ],
   host: { '(document:keydown.escape)': 'onEscape()', '[@.disabled]': 'reducedMotion' },
   templateUrl: './sidebar.html',

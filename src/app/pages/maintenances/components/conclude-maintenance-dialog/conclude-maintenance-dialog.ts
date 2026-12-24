@@ -15,7 +15,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { BottomSheet } from '../../../../components/core/bottom-sheet/bottom-sheet';
 import { Button } from '../../../../components/core/button/button';
+import { FieldBox } from '../../../../components/form-field/field-box';
 import { UiNext } from '../../../../services/ui-next.service';
+import { parsePtBrNumber } from '../../../../utils/ptbr-number';
+import { HODOMETER_DECIMALS, hodometerText } from '../../maintenance-hodometer';
 
 /** Só dígitos: `Number('51.000')` seria 51 e o usuário nunca saberia. */
 const DIGITS_ONLY = /^\d+$/;
@@ -40,7 +43,7 @@ export function isInputRejection(error: unknown): boolean {
 @Component({
   selector: 'app-conclude-maintenance-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, Button, NgTemplateOutlet],
+  imports: [BottomSheet, Button, FieldBox, NgTemplateOutlet],
   templateUrl: './conclude-maintenance-dialog.html',
   host: {
     '(document:keydown.escape)': 'onEscape($event)',
@@ -102,6 +105,8 @@ export class ConcludeMaintenanceDialog {
 
   protected readonly parsed = computed(() => {
     const raw = this.value().trim();
+    // No visual novo o campo mostra o ponto de milhar, então ele também o lê.
+    if (this.next()) return parsePtBrNumber(raw, HODOMETER_DECIMALS).scaled;
     if (!raw || !DIGITS_ONLY.test(raw)) return null;
     const n = Number(raw);
     if (!Number.isSafeInteger(n) || n < 0) return null;
@@ -138,7 +143,7 @@ export class ConcludeMaintenanceDialog {
       }
       if (this.touched()) return;
       const suggested = this.defaultValue();
-      this.value.set(suggested == null ? '' : String(suggested));
+      this.value.set(this.next() ? hodometerText(suggested) : suggested == null ? '' : String(suggested));
     });
 
     // O campo é o único conteúdo acionável relevante: leva o foco pra dentro do

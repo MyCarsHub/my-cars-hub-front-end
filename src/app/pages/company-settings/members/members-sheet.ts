@@ -13,6 +13,8 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { PopupMotion } from '../../../components/core/popup-motion/popup-motion';
+
 const FOCUSABLE_SELECTOR = [
   'a[href]',
   'button:not([disabled])',
@@ -36,6 +38,7 @@ let nextSheetId = 0;
 @Component({
   selector: 'app-members-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [PopupMotion],
   /*
    * iOS-like entrance: the panel rises from the bottom on phones and pops in on wider
    * screens; the scrim fades. `backwards`, never `both`: a transform left on the panel would
@@ -58,12 +61,14 @@ let nextSheetId = 0;
   template: `
     @if (open()) {
       <div
+        appPopupMotion="veil"
         class="ms-scrim fixed inset-0 z-40 backdrop-blur-sm"
         [class]="scrimClass()"
         (click)="closed.emit()"
         aria-hidden="true"
       ></div>
       <div
+        appPopupMotion="popup"
         role="dialog"
         aria-modal="true"
         [attr.aria-labelledby]="titleId"
@@ -72,6 +77,7 @@ let nextSheetId = 0;
       >
         <div
           #panel
+          data-popup-panel
           tabindex="-1"
           class="ms-panel bg-surface rounded-t-2xl sm:rounded-2xl shadow-2xl border border-edge-soft w-full
                  max-h-[calc(100dvh-1.5rem)] flex flex-col pointer-events-auto

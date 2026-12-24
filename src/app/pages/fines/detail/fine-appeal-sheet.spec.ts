@@ -215,7 +215,7 @@ describe('FineDetail — Recorrer (FEAT-0674/0675)', () => {
     fixture.detectChanges();
     expect(q('[data-file-name]')?.textContent).toContain('recurso.pdf');
     await click('[data-action="confirm-appeal"]');
-    expect(uploadDocument).toHaveBeenCalledWith('fine-1', 'ap-1', pdf);
+    expect(uploadDocument).toHaveBeenCalledWith('fine-1', 'ap-1', pdf, expect.anything());
     expect(q('[data-appeal="ap-1"] [data-file-row]')?.textContent).toContain('recurso.pdf');
   });
 

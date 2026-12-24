@@ -2,6 +2,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { SearchSelect, SearchSelectOption } from './search-select';
 
 const DRIVERS: SearchSelectOption[] = [
@@ -185,5 +186,14 @@ describe('SearchSelect — lista com busca', () => {
     fixture.componentInstance.value.set('v1');
     await render();
     expect(trigger().textContent).toContain('RDC-4A21 · Chevrolet Onix 1.0');
+  });
+
+  it('visual novo: o carro escolhido tem vírgula, e não ponto no meio', async () => {
+    TestBed.configureTestingModule({ providers: [provideUiNextOn()] });
+    await mount();
+    fixture.componentInstance.options.set([{ id: 'v1', title: 'RDC-4A21', subtitle: 'Chevrolet Onix 1.0' }]);
+    fixture.componentInstance.value.set('v1');
+    await render();
+    expect(trigger().textContent).toContain('RDC-4A21, Chevrolet Onix 1.0');
   });
 });

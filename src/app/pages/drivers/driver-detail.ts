@@ -39,7 +39,7 @@ import { NotesPanel } from '../../components/notes/notes-panel';
 import { DriverResponse, DriverStatus } from '../../types/driver.types';
 import { driverStatusMeta, rentalStatusMeta } from '../../utils/status-maps';
 import { RentalService } from '../rentals/rental.service';
-import { RentalVisit } from '../rentals/rental-visit';
+import { RentalVisit } from '../../services/rental-visit';
 import { UiNext } from '../../services/ui-next.service';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { formatPhoneDisplay } from '../../utils/phone-mask';

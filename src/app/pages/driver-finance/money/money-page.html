@@ -1,0 +1,195 @@
+<app-default-page-layout [title]="copy().title" [description]="copy().lead">
+  @if (!ledger.firstUse() && !dock.visible()) {
+    <!-- With the dock on screen, its + does this. -->
+    <button pageActions type="button" appButton data-action="new" (click)="add()">
+      <app-icon name="plus" [size]="20" /> Lançar
+    </button>
+  }
+
+  <div class="space-y-stack">
+    <app-money-nav [current]="copy().screen" />
+
+    @if (ledger.stale()) {
+      <div class="grid justify-items-start gap-3" data-stale>
+        <app-alert-banner
+          class="w-full"
+          variant="error"
+          message="Não foi possível atualizar a página. O que aparece aqui é de antes."
+        />
+        <button type="button" appButton="neutral" (click)="ledger.refresh()">Tentar de novo</button>
+      </div>
+    }
+
+    @if (ledger.firstUse()) {
+      <div dataListState="empty" [text]="copy().empty" data-state="empty">
+        <button
+          type="button"
+          [appButton]="dock.visible() ? 'neutral' : 'primary'"
+          data-action="first"
+          (click)="add()"
+        >
+          {{ copy().first }}
+        </button>
+      </div>
+    } @else {
+      <app-list-toolbar
+        [searchLabel]="copy().search"
+        [searchPlaceholder]="copy().search"
+        [query]="ledger.query()"
+        (queryChange)="ledger.search($event)"
+        [resultCount]="ledger.filtered() && ready() ? ledger.total() : null"
+        [resultNoun]="noun"
+        [filtersActive]="ledger.filtered()"
+        (clearFilters)="ledger.clear()"
+      >
+        <select
+          #period
+          listPeriod
+          aria-label="Período"
+          data-period
+          (change)="setPeriod(period.value)"
+        >
+          @for (p of periods; track p.value) {
+            <option [value]="p.value" [selected]="p.value === ledger.period()">
+              {{ p.label }}
+            </option>
+          }
+        </select>
+        <label listFilters
+          >{{ copy().group }}
+          <select #group listFilterSelect data-group (change)="ledger.setTab(group.value)">
+            @for (o of options(); track o.value) {
+              <option [value]="o.value" [selected]="o.value === ledger.tab()">{{ o.label }}</option>
+            }
+          </select></label
+        >
+        <label listFilters
+          >Ordenar por
+          <select #order listFilterSelect="sort" data-order (change)="setOrder(order.value)">
+            @for (o of orders; track o.value) {
+              <option [value]="o.value" [selected]="o.value === ledger.order()">
+                {{ o.label }}
+              </option>
+            }
+          </select></label
+        >
+        @if (ledger.state() !== 'error') {
+          <app-list-kpis
+            listSummary
+            [ariaLabel]="copy().summary"
+            [cards]="kpis()"
+            [loading]="ledger.loading()"
+          />
+        }
+      </app-list-toolbar>
+
+      @if (ledger.state() !== 'error') {
+        <app-filter-chip-group
+          class="block"
+          [ariaLabel]="copy().group"
+          [options]="tabs()"
+          [value]="ledger.tab()"
+          [scrollable]="true"
+          (selectionChange)="ledger.setTab($event)"
+        />
+      }
+
+      <div
+        class="grid items-start gap-stack"
+        [class]="
+          ledger.state() === 'error'
+            ? ''
+            : 'lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_23.75rem]'
+        "
+      >
+        <app-money-records
+          [type]="type()"
+          [today]="ledger.today()"
+          [rows]="ledger.rows()"
+          [loading]="ledger.loading()"
+          [error]="ledger.state() === 'error' ? copy().failed : null"
+          [filtered]="ledger.filtered()"
+          [page]="ledger.page()"
+          [totalPages]="ledger.pages()"
+          [total]="ledger.total()"
+          (edit)="sheet().openEdit($event)"
+          (remove)="sheet().askRemove($event)"
+          (pageChange)="ledger.setPage($event)"
+          (retry)="ledger.load()"
+          (clearFilters)="ledger.clear()"
+        />
+
+        @if (ledger.state() === 'ready') {
+          <div class="grid min-w-0 items-start gap-stack md:grid-cols-2 lg:grid-cols-1" data-side>
+            @if (!ledger.dash()) {
+              <div class="grid justify-items-start gap-3" data-numbers-failed>
+                <app-alert-banner
+                  class="w-full"
+                  variant="error"
+                  message="Não foi possível carregar os números deste período."
+                />
+                <button type="button" appButton="neutral" (click)="ledger.load()">
+                  Tentar de novo
+                </button>
+              </div>
+            }
+            @if (bars(); as b) {
+              <app-money-bars
+                [heading]="b.heading"
+                [subtitle]="b.subtitle"
+                [bars]="b.rows"
+                [note]="b.note"
+                [tone]="type() === 'INCOME' ? 'in' : 'out'"
+              />
+            }
+            @if (split(); as s) {
+              <app-ring-legend-card
+                class="block"
+                [title]="s.title"
+                [subtitle]="s.note"
+                [slices]="s.slices"
+                valueFormat="brl-cents"
+                layout="bar"
+                plain
+                data-split
+              />
+            }
+            @if (rates(); as rows) {
+              <div class="min-w-0 space-y-stack">
+                <app-list-group [heading]="ledger.words().group" [flushTop]="true">
+                  <dl appKvList dense data-rates>
+                    @for (row of rows; track row.label) {
+                      <div>
+                        <dt>{{ row.label }}</dt>
+                        <dd>{{ row.value }}</dd>
+                      </div>
+                    }
+                  </dl>
+                </app-list-group>
+                @if (rent(); as r) {
+                  <app-list-group [heading]="r.heading" [flushTop]="true">
+                    <a appListRow [routerLink]="r.link" data-rent>
+                      <app-icon name="key" [size]="24" class="shrink-0" />
+                      <span class="t"
+                        ><b>{{ r.label }}</b><small>{{ r.text }}</small></span
+                      >
+                      <span class="v">{{ r.value }}</span>
+                      <app-list-chevron />
+                    </a>
+                  </app-list-group>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+</app-default-page-layout>
+
+<app-ledger-entry-sheet
+  [lastOdometer]="lastOdometer()"
+  (saved)="ledger.refresh()"
+  (removed)="ledger.refresh()"
+  (check)="ledger.refresh()"
+/>

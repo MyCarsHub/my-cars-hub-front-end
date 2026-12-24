@@ -10,6 +10,7 @@ import { CompanyService } from '../../services/company.service';
 import { SessionService } from '../../services/session.service';
 import { NotificationService } from '../../services/notification.service';
 import { ApiErrorService } from '../../services/api-error.service';
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { SERVER_ERROR_KEY } from '../../services/validation-messages';
 import type { CompanyFullResponse } from '../../types/company-full-response.type';
 import type { UpdateCompanyRequest } from '../../types/company-settings.types';
@@ -826,6 +827,21 @@ describe('CompanySettings — edição dos dados da empresa', () => {
      * usuário nunca viu. Mesma recusa de `company-contact`.
      */
     describe('sem dados carregados não há edição', () => {
+      it.each(LOOKS)('$look: só o visual novo guarda o lugar das linhas enquanto lê', ({ next }) => {
+        const answer = new Subject<CompanyFullResponse>();
+        getInfoCompany = vi.fn().mockReturnValue(answer);
+        configure();
+        TestBed.configureTestingModule({ providers: [...lookProviders(next)] });
+        const fixture = TestBed.createComponent(CompanySettings);
+        fixture.detectChanges();
+        const held = () => host(fixture).querySelectorAll('[data-company-pending]').length;
+        expect(held()).toBe(next ? 3 : 0);
+
+        answer.next(COMPANY_CPF);
+        fixture.detectChanges();
+        expect(held()).toBe(0);
+      });
+
       it('GET que falha não oferece o gatilho "Editar"', () => {
         getInfoCompany = vi
           .fn()

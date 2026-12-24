@@ -26,6 +26,7 @@ import { NoteActions } from '../../components/notes/note-actions';
 import { NoteLoadGate } from '../../components/notes/note-load-gate';
 import { planStep } from '../../components/notes/note-move';
 import { NoteResolveSheet, NoteResolved } from '../../components/notes/note-resolve-sheet';
+import { PopupMotion } from '../../components/core/popup-motion/popup-motion';
 import { NoteUndoToast } from '../../components/notes/note-undo-toast';
 import { NotesCalendar, monthTotals } from '../../components/notes/notes-calendar';
 import { NotesCounters } from '../../components/notes/notes-counters';
@@ -102,6 +103,7 @@ export function longDay(day: string): string {
     NoteBoard,
     NoteResolveSheet,
     NoteUndoToast,
+    PopupMotion,
     NotesToday,
     PageCard,
     NoteFormSheet,

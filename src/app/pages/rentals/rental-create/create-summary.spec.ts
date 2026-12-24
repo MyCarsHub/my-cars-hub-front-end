@@ -108,6 +108,26 @@ describe('Confira antes de criar (pranchas FimF3/F4)', () => {
   });
 });
 
+describe('Visual novo: vírgula no lugar do ponto do meio', () => {
+  const values = (minimum: boolean) => confirmModel({ ...BASE, minimum }, true).rows.slice(0, 2).map((r) => r.value);
+
+  it('Confira', () => {
+    expect(values(false)).toEqual(['João Pedro Alves, RDC-4A21', '24/11 a 22/12, 4 semanas']);
+    expect(values(true)[1]).toBe('24/11 a 22/12, no mínimo 4 semanas');
+  });
+
+  it('Aluguel criado', () => {
+    const m = createdModel(
+      {
+        driverName: 'João Pedro Alves', plate: 'RDC-4A21', startDate: '2026-11-24', endDate: '2026-12-22',
+        automatic: true, preview: PREVIEW, useContractTemplate: true, sync: null,
+      },
+      true,
+    );
+    expect(m.subtitle).toBe('João Pedro Alves, RDC-4A21, 24/11 a 22/12');
+  });
+});
+
 describe('Aluguel criado (prancha FimF6)', () => {
   it('o subtítulo, quantas cobranças, a 1ª e o contrato; falhas da sincronização', () => {
     const m = createdModel({
