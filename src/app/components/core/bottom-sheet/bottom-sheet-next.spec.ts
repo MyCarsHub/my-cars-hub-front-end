@@ -27,6 +27,7 @@ const SETTLED_MS = 2000;
         [busy]="busy()"
         [comesBack]="refuses()"
         [shape]="shape()"
+        [inPlace]="inPlace()"
         (closed)="close()"
       >
         <button type="button" id="a">a</button>
@@ -47,6 +48,7 @@ class Host {
   readonly busy = signal(false);
   readonly refuses = signal(false);
   readonly shape = signal<SheetShape>('sheet');
+  readonly inPlace = signal(false);
   closed = 0;
   close(): void {
     this.closed++;
@@ -220,6 +222,21 @@ describe('BottomSheet no visual novo', () => {
       wait(SETTLED_MS);
       expect(dialogs()[0].style.transform).toBe('');
     });
+  });
+
+  it('inPlace: aparece onde fica, sem subir, e o Fechar no meio da entrada ainda desce a folha', () => {
+    host.inPlace.set(true);
+    show('first');
+    wait(48);
+    const panel = dialogs()[0];
+    expect(Number(panel.style.opacity)).toBeGreaterThan(0);
+    expect(panel.style.transform).toBe('');
+    press('Escape');
+    wait(48);
+    expect(panel.style.opacity).toBe('');
+    expect(panel.style.transform).toContain('translate3d');
+    wait(SETTLED_MS);
+    expect(host.closed).toBe(1);
   });
 
   describe('dedo', () => {

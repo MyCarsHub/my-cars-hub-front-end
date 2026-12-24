@@ -126,6 +126,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const apiErrors = inject(ApiErrorService);
   const impersonation = inject(ImpersonationService);
   const driverIdentity = inject(DriverIdentityRecoveryService);
+  const clears = session.clears;
 
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
@@ -250,6 +251,11 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         );
       }
 
+      // A sessão deste pedido já acabou (outro 401 chegou antes, ou a pessoa saiu): limpar de novo
+      // apagaria o aviso que está na tela, ou derrubaria a sessão de quem entrou depois.
+      const sessionDropped = status === 401 || isTokenExpired(error, backendMessage);
+      if (sessionDropped && session.clears !== clears) return throwError(() => error);
+
       // A sessão CAIU sem o usuário pedir: `clearForExpiry` derruba tudo como `clear()`, mas
       // os rascunhos (Novo aluguel) ficam e a tela de agora volta depois do login. O "Sair"
       // do usuário continua limpando tudo.
@@ -262,8 +268,9 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         // no meio de um formulário continua limpando a sessão e indo para o
         // /login, mesmo quando a tela é dona dos erros de negócio.
         if (!req.url.includes('/auth/login')) {
-          notifications.warning('Sessão inválida. Faça login novamente.');
+          // Limpar apaga os avisos da tela: o desta queda vem depois.
           session.clearForExpiry(router.url);
+          notifications.warning('Sessão inválida. Faça login novamente.');
           router.navigate(['/login'], { replaceUrl: true });
         }
       } else if (req.context.get(OWNED_HTTP_ERRORS)) {

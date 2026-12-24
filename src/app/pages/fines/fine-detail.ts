@@ -9,7 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -25,6 +25,7 @@ import { DefaultPageLayout } from '../../components/layout/default-page-layout/d
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
 import { BottomSheet } from '../../components/core/bottom-sheet/bottom-sheet';
+import { injectSavedMoment } from '../../components/core/result-sheet/saved-moment';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { BannerInView } from '../../components/alert-banner/banner-in-view';
@@ -56,6 +57,8 @@ import { FinePaySheet } from './detail/fine-pay-sheet';
 import { FINE_DETAIL_ACTION_QUERY } from './fine-row';
 import { RecordWrites, clip } from '../../services/record-write';
 import { fineLoadFallback, fineName } from './fine-write';
+import { nationalPhone } from '../../utils/phone-mask';
+import { finePaid } from './fine-moment';
 import { driverChargeRow, fineDriverId } from './responsibility/fine-responsibility';
 import { fineBoardStatus } from './detail/fine-board-model';
 import { FineDetailBoard } from './detail/fine-detail-board';
@@ -121,6 +124,7 @@ export class FineDetail implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
   protected readonly next = inject(UiNext).on;
   protected readonly today = todayInBusinessTz();
 
@@ -130,6 +134,8 @@ export class FineDetail implements OnInit {
   protected readonly driverName = signal<string | null>(null);
   /** Quem o servidor cobra: o motorista do aluguel, que pode não ser o escrito na multa. */
   private readonly rentalDriverName = signal<string | null>(null);
+  /** O WhatsApp de cada motorista lido, pelo id. */
+  private readonly phones = signal<Record<string, string | null>>({});
   protected readonly payerName = computed(() => {
     const f = this.fine();
     return f && fineDriverId(f) !== f.driverId ? this.rentalDriverName() : this.driverName();
@@ -194,13 +200,14 @@ export class FineDetail implements OnInit {
 
   /** O endereço pode ir de uma multa para outra sem recriar a página: nada da primeira age na segunda. */
   private readonly visit = new RentalVisit();
+  private readonly celebrate = injectSavedMoment();
   private readonly writes = new RecordWrites(this.visit);
 
   constructor() {
     this.visit.startsOver(
       this.fine, this.car, this.driverName, this.rentalDriverName, this.loading, this.error, this.actionError,
       this.payError, this.deleteOpen, this.deleting, this.payOpen, this.paying, this.payDate, this.appealOpen,
-      this.responsibilitySheet,
+      this.responsibilitySheet, this.phones,
     );
   }
 
@@ -265,7 +272,10 @@ export class FineDetail implements OnInit {
 
   private loadDriver(id: string, name: WritableSignal<string | null>): void {
     this.driverService.getOne(id, ownedErrors()).pipe(this.visit.whileOpen()).subscribe({
-      next: (d) => name.set(d.name),
+      next: (d) => {
+        name.set(d.name);
+        this.phones.update((known) => ({ ...known, [id]: nationalPhone(d.contact?.phone) }));
+      },
       error: () => name.set(null),
     });
   }
@@ -368,7 +378,7 @@ export class FineDetail implements OnInit {
       next: (updated) => {
         // `paying` fica até a folha sair (`onPayClosed`): um segundo toque pagaria de novo.
         this.fine.set(updated);
-        this.notifications.success('Multa marcada como paga.');
+        if (!this.celebratePaid(updated)) this.notifications.success('Multa marcada como paga.');
         this.paySheet()?.requestClose(true);
       },
       error: (err: HttpErrorResponse) => {
@@ -377,6 +387,17 @@ export class FineDetail implements OnInit {
         this.payError.set(this.writes.failure(err, words));
       },
     });
+  }
+
+  private celebratePaid(paid: Fine): boolean {
+    const payer = fineDriverId(paid);
+    const phone = payer ? this.phones()[payer] : null;
+    const facts = { car: this.car(), driverName: this.payerName(), canMessage: !!phone };
+    const stay = { then: () => undefined };
+    const list = { go: () => this.router.navigate(['/multas']) };
+    const message = { stay: () => void this.document.defaultView?.open(`https://wa.me/55${phone}`, '_blank', 'noopener') };
+    const ways = phone ? { action: message, secondary: list } : { action: list, secondary: stay };
+    return this.celebrate(() => finePaid(paid, facts), { ...ways, closed: stay });
   }
 
   /** As folhas salvaram: a multa volta do servidor como ficou. */

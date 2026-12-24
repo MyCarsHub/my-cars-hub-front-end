@@ -55,6 +55,9 @@ const KIND_STYLES: Record<NotificationKind, ToastStyle> = {
   },
 };
 
+/** Visual novo: com mais texto que isto, o botão ao lado o espremeria em quatro linhas no celular. */
+const ACTION_BESIDE_MAX = 32;
+
 @Component({
   selector: 'app-toast-host',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -119,6 +122,7 @@ export class ToastHost {
     return this.notificationService.notifications().map((n) => ({
       ...n,
       styles: KIND_STYLES[n.kind],
+      stacked: !!n.action && n.message.length > ACTION_BESIDE_MAX,
       move,
     }));
   });

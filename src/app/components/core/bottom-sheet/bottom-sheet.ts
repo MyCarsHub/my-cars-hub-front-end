@@ -171,6 +171,8 @@ export class BottomSheet implements OnInit, OnDestroy {
   readonly comesBack = input(false, { transform: booleanAttribute });
   /** O bloqueio de acesso: nada que abra depois fica por cima dele, só o aviso. Só no visual novo. */
   readonly pinned = input(false, { transform: booleanAttribute });
+  /** No celular abre onde fica, sem subir: o conteúdo tem a entrada dele. Só no visual novo. */
+  readonly inPlace = input(false, { transform: booleanAttribute });
   /** Encostada nas bordas de baixo, larga e quase da altura da tela (o Menu). Só no visual novo. */
   readonly edge = input(false, { transform: booleanAttribute });
   protected readonly bare = computed(() => this.variant() === 'bare');
@@ -285,6 +287,7 @@ export class BottomSheet implements OnInit, OnDestroy {
         panel: this.panel().nativeElement,
         body: this.body().nativeElement,
         alert: this.shape() === 'alert',
+        inPlace: this.inPlace(),
         pinned: this.pinned(),
         busy: () => this.busy(),
         close: (velocity) => this.close(false, velocity),

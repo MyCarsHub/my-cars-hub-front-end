@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -15,7 +16,7 @@ type CopyState = 'idle' | 'copied' | 'failed';
 let nextShareId = 0;
 
 const ACTION =
-  'min-h-12 w-full px-5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 ' +
+  'min-h-12 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 ' +
   'border border-edge bg-surface text-fg-body hover:bg-surface-muted ' +
   'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2';
 
@@ -38,6 +39,7 @@ const ACTION =
 @Component({
   selector: 'app-invite-share',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [NgTemplateOutlet],
   host: { class: 'block' },
   template: `
     <div class="space-y-3" data-invite-share>
@@ -45,6 +47,7 @@ const ACTION =
         <label [for]="fieldId" class="block text-xs font-semibold text-fg-soft mb-1">
           Link do convite
         </label>
+        <div class="flex gap-2">
         <input
           [id]="fieldId"
           data-share-link
@@ -52,13 +55,18 @@ const ACTION =
           readonly
           [value]="link()"
           (focus)="selectAll($event)"
-          class="w-full min-h-[44px] bg-surface-muted border border-edge-field rounded-xl px-3 text-base
+          class="w-full min-w-0 min-h-[44px] bg-surface-muted border border-edge-field rounded-xl px-3 text-base
                  text-fg-body truncate focus:outline-none focus:ring-2 focus:ring-primary-400
                  focus:border-primary-400"
         />
+        @if (canShare && inScene()) {
+          <ng-container [ngTemplateOutlet]="shareButton" />
+        }
+        </div>
       </div>
 
       <div class="flex flex-col gap-2">
+        @if (!inScene()) {
         <button type="button" data-copy-link (click)="copy()" [class]="action">
           <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
@@ -71,6 +79,7 @@ const ACTION =
           </svg>
           {{ state() === 'copied' ? 'Link copiado' : 'Copiar link' }}
         </button>
+        }
 
         <a
           data-whatsapp-link
@@ -89,16 +98,8 @@ const ACTION =
           Enviar pelo WhatsApp
         </a>
 
-        @if (canShare) {
-          <button type="button" data-native-share (click)="shareNative()" [class]="action">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-              aria-hidden="true">
-              <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
-              <line x1="8.6" y1="13.5" x2="15.4" y2="17.5" /><line x1="15.4" y1="6.5" x2="8.6" y2="10.5" />
-            </svg>
-            Compartilhar
-          </button>
+        @if (canShare && !inScene()) {
+          <ng-container [ngTemplateOutlet]="shareButton" />
         }
       </div>
 
@@ -109,7 +110,7 @@ const ACTION =
         role="status"
         aria-live="polite"
         class="text-xs leading-relaxed min-h-4"
-        [class]="state() === 'failed' ? 'text-rose-700 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-300'"
+        [class]="statusClass()"
       >
         {{ statusText() }}
       </p>
@@ -119,6 +120,17 @@ const ACTION =
         convidada.
       </p>
     </div>
+    <ng-template #shareButton>
+      <button type="button" data-native-share (click)="shareNative()" [class]="shareClass()">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+          aria-hidden="true">
+          <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
+          <line x1="8.6" y1="13.5" x2="15.4" y2="17.5" /><line x1="15.4" y1="6.5" x2="8.6" y2="10.5" />
+        </svg>
+        Compartilhar
+      </button>
+    </ng-template>
   `,
 })
 export class InviteShare {
@@ -130,7 +142,14 @@ export class InviteShare {
   /** Named in the WhatsApp / share text when the session knows it. */
   readonly companyName = input<string | null>(null);
 
-  protected readonly action = ACTION;
+  /**
+   * Inside a success scene: its card is white in both themes, its main button calls `copy()`, and
+   * "Compartilhar" sits beside the link so that everything fits a phone.
+   */
+  readonly inScene = input(false);
+
+  protected readonly action = `${ACTION} w-full px-5`;
+  protected readonly shareClass = computed(() => `${ACTION} ${this.inScene() ? 'shrink-0 px-4' : 'w-full px-5'}`);
   protected readonly fieldId = `invite-share-link-${++nextShareId}`;
   protected readonly canShare = this.share.canNativeShare();
 
@@ -153,6 +172,12 @@ export class InviteShare {
     }
   });
 
+  protected readonly statusClass = computed(() => {
+    const failed = this.state() === 'failed';
+    if (this.inScene()) return failed ? 'text-rose-700' : 'text-emerald-700';
+    return failed ? 'text-rose-700 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-300';
+  });
+
   constructor() {
     // A new link is a new thing to copy: yesterday's "copiado" must not describe it.
     effect(() => {
@@ -162,12 +187,14 @@ export class InviteShare {
     });
   }
 
-  protected async copy(): Promise<void> {
+  /** `true` when the link really went to the clipboard. The notice and the failure are told here. */
+  async copy(): Promise<boolean> {
     this.shareError.set(null);
     const ok = await this.share.copy(this.link());
     this.state.set(ok ? 'copied' : 'failed');
     if (ok) this.notifications.success('Link copiado');
     else this.notifications.error('Não foi possível copiar o link.');
+    return ok;
   }
 
   protected async shareNative(): Promise<void> {

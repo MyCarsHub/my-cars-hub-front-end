@@ -14,6 +14,7 @@ import { FleetActivationService } from '../../services/fleet-activation.service'
 import { FipeService } from '../../services/fipe.service';
 import { VEHICLE_LOOKUPS } from './vehicle-lookups.flags';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { openSaved, savedMoment } from '../../components/core/result-sheet/saved-moment.testing';
 
 /**
  * Pilot for the feedback standard (phase 1):
@@ -765,7 +766,9 @@ describe.each(LOOKS)('VehicleForm — documentos no cadastro ($look)', ({ next }
     expect(uploadDocument).toHaveBeenCalledTimes(2);
     expect(uploadDocument.mock.calls[0]).toEqual([NEW_ID, 'CRLV', crlvFile]);
     expect(uploadDocument.mock.calls[1]).toEqual([NEW_ID, 'OTHER', fotoFile]);
-    expect(notifySuccess).toHaveBeenCalledWith('2 documentos anexados ao veículo.');
+    if (next) expect(savedMoment()!.textContent).toContain('2 documentos');
+    else expect(notifySuccess).toHaveBeenCalledWith('2 documentos anexados ao veículo.');
+    openSaved(next);
     expect(navigate).toHaveBeenCalledWith(['/veiculos', NEW_ID], { state: { onboardingNextStep: true } });
   });
 
@@ -809,6 +812,7 @@ describe.each(LOOKS)('VehicleForm — documentos no cadastro ($look)', ({ next }
     expect(update.mock.calls[0][0]).toBe(NEW_ID);
     expect(uploadDocument).toHaveBeenCalledTimes(3);
     expect(uploadDocument.mock.calls[2]).toEqual([NEW_ID, 'OTHER', fotoFile]);
+    openSaved(next);
     expect(navigate).toHaveBeenCalledWith(['/veiculos', NEW_ID], { state: { onboardingNextStep: true } });
   });
 
@@ -1086,6 +1090,7 @@ describe.each(LOOKS)('VehicleForm — valor total do veículo (FEAT-0059) ($look
 
     expect(create).toHaveBeenCalledTimes(1);
     expect(create.mock.calls[0][0]).toMatchObject({ purchasePrice: 4_500_050 });
+    openSaved(next);
     expect(navigate).toHaveBeenCalledWith(['/veiculos', 'veh-novo'], { state: { onboardingNextStep: true } });
   });
 
@@ -1538,6 +1543,7 @@ describe.each(LOOKS)('VehicleForm — gate de ativação (FEAT-0080) ($look)', (
     expect(create).toHaveBeenCalledTimes(1);
     expect(markHasVehicles).toHaveBeenCalledTimes(1);
     // O detalhe abre com o cartão "Próximo passo" (onboarding v2).
+    openSaved(next);
     expect(navigate).toHaveBeenCalledWith(['/veiculos', 'v-9'], {
       state: { onboardingNextStep: true },
     });

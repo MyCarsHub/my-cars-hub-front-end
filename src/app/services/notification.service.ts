@@ -1,4 +1,6 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
+
+import { TenantResetRegistry } from './tenant-reset.registry';
 
 export type NotificationKind = 'info' | 'success' | 'warning' | 'error';
 
@@ -28,9 +30,19 @@ const DEFAULT_DURATION_MS = 5000;
 @Injectable({ providedIn: 'root' })
 export class NotificationService {
   private nextId = 1;
+  /** Alertas mandados nesta mesma volta do navegador. */
+  private readonly fresh = new Set<number>();
   private readonly _notifications = signal<Notification[]>([]);
 
   readonly notifications = this._notifications.asReadonly();
+
+  constructor() {
+    // Sair da conta ou trocar de empresa: o que está na tela pode citar motorista, placa ou valor da
+    // anterior. Só fica o alerta mandado neste mesmo instante, que é o motivo da saída: na entrada de
+    // uma rota e na volta do Google, o interceptor avisa e quem chamou limpa em seguida. Um "salvo"
+    // sai sempre: ele fala do registro, não da saída.
+    inject(TenantResetRegistry).register(() => this._notifications.update((list) => list.filter((n) => this.fresh.has(n.id))));
+  }
 
   push(
     kind: NotificationKind,
@@ -41,6 +53,10 @@ export class NotificationService {
     const id = this.nextId++;
     const toast = { id, kind, message, duration, ...(action ? { action } : {}) };
     this._notifications.update((list) => [...list, toast]);
+    if (kind === 'warning' || kind === 'error') {
+      this.fresh.add(id);
+      queueMicrotask(() => this.fresh.delete(id));
+    }
     if (duration > 0 && typeof window !== 'undefined') {
       window.setTimeout(() => this.dismiss(id), duration);
     }

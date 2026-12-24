@@ -5,6 +5,8 @@ import { SHEET_CENTERED } from './sheet-look';
 const SHEET_IN: SpringMove = { response: 0.46, damping: 0.86 };
 const SHEET_OUT: SpringMove = { response: 0.4, damping: 1 };
 const SHEET_BACK: SpringMove = { response: 0.42, damping: 0.84 };
+/** Rápida: a cor da cena começa a descer junto. */
+const APPEAR_IN: SpringMove = { response: 0.22, damping: 1 };
 const DIALOG_IN: SpringMove = { response: 0.36, damping: 0.8 };
 const DIALOG_OUT: SpringMove = { response: 0.24, damping: 1 };
 /** A mola anda de 0 (aberta) a 1 (fora da tela): 0,0005 de uma folha é menos de meio pixel. */
@@ -39,6 +41,8 @@ export interface SheetMotionParts {
   readonly veil: HTMLElement;
   /** O alerta: cresce no centro também no celular, e o dedo não o arrasta. */
   readonly alwaysCentered: boolean;
+  /** No celular a folha aparece onde fica, sem subir: quem se move é a cena dentro dela. */
+  readonly inPlace?: boolean;
   /** Uma ação está em voo: o dedo sente o elástico, mas a folha não fecha. */
   locked(): boolean;
   /** O quanto da folha está na tela, de 0 a 1. */
@@ -56,6 +60,8 @@ export class SheetMotion {
   private readonly hidden = new Spring(1, () => this.paint(), PRECISION);
   private readonly wide: MediaQueryList | null;
   private centered = false;
+  /** A entrada `inPlace` está no meio: a mola é a opacidade, não a altura. */
+  private appearing = false;
   private height = 0;
   private under = 0;
   private grabbedAt = 0;
@@ -80,7 +86,12 @@ export class SheetMotion {
 
   enter(): void {
     this.measure();
+    this.appearing = !!this.parts.inPlace && !this.centered;
     this.hidden.jump(1);
+    if (this.appearing) {
+      this.hidden.to(0, { ...APPEAR_IN, onRest: () => (this.appearing = false) });
+      return;
+    }
     this.hidden.to(0, this.centered ? DIALOG_IN : SHEET_IN);
   }
 
@@ -93,6 +104,7 @@ export class SheetMotion {
 
   /** Sai da tela e avisa UMA vez. Chamada de novo no meio do caminho, só troca quem é avisado. */
   leave(gone: () => void, velocity?: number): void {
+    this.settleIn();
     const already = this.gone !== null;
     this.gone = gone;
     if (already) return;
@@ -140,7 +152,15 @@ export class SheetMotion {
     gone?.();
   }
 
+  /** O dedo ou o Fechar chegaram com a folha ainda aparecendo: ela sai de onde está, inteira. */
+  private settleIn(): void {
+    if (!this.appearing) return;
+    this.appearing = false;
+    this.hidden.jump(0);
+  }
+
   private grab(): void {
+    this.settleIn();
     if (this.hidden.value === 0) this.measure();
     this.grabbedAt = this.hidden.value * this.travel;
     this.hidden.stop();
@@ -166,12 +186,12 @@ export class SheetMotion {
     const { panel, veil } = this.parts;
     const away = this.hidden.value;
     const y = away * this.travel;
-    const shown = clamp(this.centered || !this.height ? 1 - away : 1 - y / this.height);
+    const shown = clamp(this.centered || this.appearing || !this.height ? 1 - away : 1 - y / this.height);
     const moves: string[] = [];
     if (this.under > 0) {
       moves.push(`translateY(${-UNDER_PX * this.under}px) scale(${1 - UNDER_SCALE * this.under})`);
     }
-    if (away !== 0) {
+    if (away !== 0 && !this.appearing) {
       moves.push(
         this.centered
           ? `translateY(${away * DIALOG_FROM_PX}px) scale(${1 - away * (1 - DIALOG_FROM_SCALE)})`
@@ -181,7 +201,7 @@ export class SheetMotion {
     // Parada, a folha não tem `transform`: um menu `fixed` dentro dela continua medindo pela tela.
     panel.style.transform = moves.join(' ');
     panel.style.willChange = moves.length ? 'transform' : '';
-    panel.style.opacity = this.centered && away > 0 ? `${clamp((1 - away) * DIALOG_FADE)}` : '';
+    panel.style.opacity = (this.centered || this.appearing) && away > 0 ? `${clamp((1 - away) * DIALOG_FADE)}` : '';
     veil.style.opacity = `${shown * (this.centered ? DIALOG_VEIL : SHEET_VEIL)}`;
     this.parts.progress(shown);
     // Passou da borda: ninguém vê o resto da mola, então não se espera por ela.

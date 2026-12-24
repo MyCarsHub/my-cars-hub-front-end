@@ -48,6 +48,8 @@ import {
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PlatePipe } from '../../pipes/plate.pipe';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
+import { injectSavedMoment } from '../../components/core/result-sheet/saved-moment';
+import { incidentSaved } from './incident-moment';
 
 /**
  * Registro e correção de um sinistro.
@@ -83,6 +85,7 @@ export class IncidentForm implements OnInit {
   /** Saiu da tela com o pedido no caminho: a resposta não leva a pessoa de volta. */
   private readonly visit = new RentalVisit();
   private readonly writes = new RecordWrites(this.visit);
+  private readonly celebrate = injectSavedMoment();
   private readonly sameSession = injectSameSession();
   private readonly destroyRef = inject(DestroyRef);
 
@@ -284,7 +287,7 @@ export class IncidentForm implements OnInit {
       finalize(() => watch.stop()),
     );
     this.save(created$, raw.occurredAt).subscribe({
-      next: (incident) => this.onSaved(incident.id, 'Sinistro registrado.'),
+      next: (incident) => this.onRegistered(incident, raw.takeVehicleOutOfService),
       error: (err: HttpErrorResponse) => this.handleError(err),
     });
   }
@@ -316,7 +319,9 @@ export class IncidentForm implements OnInit {
     // O backend só para o veículo se ele estava AVAILABLE; quando o pedido
     // não pôde ser atendido o usuário precisa saber, ou vai supor que o
     // carro saiu de circulação e ele continua alugável.
-    if (asked && incident.vehicleTakenOutOfService === false) {
+    // No visual novo a folha "Sinistro registrado" diz isso, se ela for aparecer.
+    const told = this.next() && !left && this.files.waiting().length === 0;
+    if (asked && incident.vehicleTakenOutOfService === false && !told) {
       this.notifications.warning(
         `${left ? `${incidentName(incident.occurredAt)}: s` : 'S'}inistro registrado, mas o veículo NÃO foi parado: ele não estava disponível ` +
           '(alugado ou já em manutenção). Ajuste o status do veículo manualmente.',
@@ -353,6 +358,18 @@ export class IncidentForm implements OnInit {
         return EMPTY;
       }),
     );
+  }
+
+  private onRegistered(incident: VehicleIncident, asked: boolean): void {
+    const shown = this.celebrate(() => incidentSaved(incident, asked, this.vehicles().find((v) => v.id === incident.vehicleId) ?? null), {
+      page: ['/sinistros', incident.id],
+      list: ['/sinistros'],
+      stayed: () => {
+        this.nowEditing(incident.id);
+        this.saving.set(false);
+      },
+    });
+    if (!shown) this.onSaved(incident.id, 'Sinistro registrado.');
   }
 
   private onSaved(id: string, message: string): void {

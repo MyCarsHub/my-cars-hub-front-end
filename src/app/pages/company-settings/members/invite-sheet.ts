@@ -22,12 +22,14 @@ import { clearServerErrors } from '../../../services/api-error';
 import { inviteErrorCopy } from '../../../services/invite-errors';
 import { InvitesService } from '../../../services/invites.service';
 import { SessionService } from '../../../services/session.service';
+import { UiNext } from '../../../services/ui-next.service';
 import {
   CreateInviteRequest,
   CreateInviteResponse,
   INVITE_TTL_LABEL,
   InvitableDriver,
   InviteResponse,
+  ListedInviteRole,
   withoutAcceptUrl,
 } from '../../../types/invite.types';
 import {
@@ -41,6 +43,7 @@ import { companyRoleLabel } from '../../../utils/role-labels';
 import { cpfValidator } from '../../../utils/validators/cpf.validator';
 import { InvitableDrivers } from './invitable-drivers';
 import { InviteRoleOption } from './invite-role-option';
+import { InviteSentScene } from './invite-sent-scene';
 import { MembersIcon } from './members-icon';
 import { MembersSheet } from './members-sheet';
 import { OwnerInviteForm } from './owner-invite-form';
@@ -65,6 +68,8 @@ export type InviteStart = { step: 'role' } | { step: 'owner'; ownerId: string | 
  */
 interface SentInvite {
   email: string;
+  name: string;
+  role: ListedInviteRole;
   link: string;
   companyName: string | null;
 }
@@ -104,6 +109,7 @@ interface SentInvite {
     InviteShare,
     InvitableDrivers,
     InviteRoleOption,
+    InviteSentScene,
     MembersIcon,
     MembersSheet,
     OwnerInvitePicker,
@@ -111,7 +117,7 @@ interface SentInvite {
   ],
   template: `
     <app-members-sheet
-      [open]="open()"
+      [open]="open() && !scene()"
       [title]="sheetTitle()"
       [subtitle]="sheetSubtitle()"
       [showBack]="step() === 'manager' || step() === 'owner' || step() === 'ownerEmail'"
@@ -266,6 +272,10 @@ interface SentInvite {
         }
       </div>
     </app-members-sheet>
+    @if (scene(); as invite) {
+      <app-invite-sent-scene [email]="invite.email" [name]="invite.name" [role]="invite.role" [link]="invite.link"
+        [companyName]="invite.companyName" (another)="another()" (closed)="closed.emit()" />
+    }
   `,
 })
 export class InviteSheet {
@@ -302,6 +312,9 @@ export class InviteSheet {
   protected readonly invitableError = signal<string | null>(null);
   protected readonly sendingDriverId = signal<string | null>(null);
   protected readonly ttlLabel = INVITE_TTL_LABEL;
+  private readonly next = inject(UiNext).on;
+  /** New look: "Convite enviado" takes the whole screen (board `LuxoConvite`). */
+  readonly scene = computed(() => (this.next() && this.open() ? this.sentInvite() : null));
 
   protected readonly managerLabel = companyRoleLabel('MANAGER');
   protected readonly sheetTitle = computed(() => {
@@ -437,7 +450,7 @@ export class InviteSheet {
       this.invites.resend(expiredId).subscribe({
         next: (response) => {
           this.sendingDriverId.set(null);
-          this.onResent(email, response?.acceptUrl);
+          this.onResent({ email, name: driver.name }, response?.acceptUrl);
         },
         error: (err: HttpErrorResponse) => {
           this.sendingDriverId.set(null);
@@ -467,15 +480,17 @@ export class InviteSheet {
     });
   }
 
-  private onResent(email: string, acceptUrl: string | null | undefined): void {
+  private onResent({ email, name }: { email: string; name: string }, acceptUrl: string | null | undefined): void {
     const link = acceptUrl?.trim();
-    this.resent.emit(email);
     if (link) {
       const company = this.session.getItem('selectedCompanyName')?.trim();
-      this.sentInvite.set({ email, link, companyName: company || null });
-      this.step.set('sent');
+      this.sentInvite.set({ email, name, role: 'DRIVER', link, companyName: company || null });
+      // New look: the form leaves as it was, under the scene.
+      if (!this.next()) this.step.set('sent');
+      this.resent.emit(email);
       return;
     }
+    this.resent.emit(email);
     this.step.set('role');
     this.driverChosen.set(false);
     this.closed.emit();
@@ -487,8 +502,9 @@ export class InviteSheet {
     const stored = withoutAcceptUrl(invite);
     if (link) {
       const company = this.session.getItem('selectedCompanyName')?.trim();
-      this.sentInvite.set({ email: invite.email, link, companyName: company || null });
-      this.step.set('sent');
+      const name = (invite.name ?? invite.vehicleOwnerName ?? '').trim();
+      this.sentInvite.set({ email: invite.email, name, role: invite.role, link, companyName: company || null });
+      if (!this.next()) this.step.set('sent');
       this.sent.emit(stored);
       return;
     }
@@ -497,6 +513,14 @@ export class InviteSheet {
     this.driverChosen.set(false);
     this.sent.emit(stored);
     this.closed.emit();
+  }
+
+  /** "Convidar outra pessoa": back to the access levels, without the link that was on screen. */
+  protected another(): void {
+    this.sentInvite.set(null);
+    this.driverChosen.set(false);
+    this.step.set('role');
+    if (!this.canInviteManager()) this.chooseDriver();
   }
 
   protected chooseManager(): void {

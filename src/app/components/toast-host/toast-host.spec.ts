@@ -1,3 +1,4 @@
+import { provideHttpClient } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideAnimations } from '@angular/platform-browser/animations';
@@ -6,6 +7,8 @@ import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 import { ToastHost } from './toast-host';
 import { NotificationService } from '../../services/notification.service';
 import { ImpersonationService } from '../../services/impersonation.service';
+import { SessionService } from '../../services/session.service';
+import { TenantCachesService } from '../../services/tenant-caches.service';
 
 describe('ToastHost', () => {
   let fixture: ComponentFixture<ToastHost>;
@@ -16,6 +19,7 @@ describe('ToastHost', () => {
       imports: [ToastHost],
       providers: [
         provideAnimations(),
+        provideHttpClient(),
         { provide: ImpersonationService, useValue: { active: signal(false) } },
       ],
     }).compileComponents();
@@ -76,6 +80,30 @@ describe('ToastHost', () => {
     fixture.detectChanges();
     expect(undone).toBe(1);
     expect(notifications.notifications().map((n) => n.message)).toEqual(['Sem ação']);
+  });
+
+  it('no visual novo, texto comprido põe o botão embaixo; texto curto o deixa ao lado', () => {
+    const action = { label: 'Desfazer', run: () => undefined };
+    notifications.push('success', 'Multa paga', 0, action);
+    notifications.push('success', 'Convite do proprietário cancelado, e o acesso dele terminou.', 0, action);
+    fixture.detectChanges();
+    const [short, long] = renderedToasts();
+    const button = (toast: HTMLElement) => toast.querySelector('[data-toast-action]')!.classList;
+    expect(short.classList).not.toContain('next:flex-wrap');
+    expect(button(short)).not.toContain('next:order-1');
+    expect(long.classList).toContain('next:flex-wrap');
+    expect(button(long)).toContain('next:order-1');
+  });
+
+  it('sair da conta e trocar de empresa tiram da tela os avisos da anterior; o que vem depois fica', () => {
+    const caches = TestBed.inject(TenantCachesService);
+    notifications.push('success', 'Motorista Exemplo salvo', 0);
+    caches.resetAll();
+    expect(notifications.notifications()).toEqual([]);
+    notifications.push('success', 'Motorista Exemplo salvo', 0);
+    TestBed.inject(SessionService).clear();
+    notifications.push('warning', 'Entre de novo', 0);
+    expect(notifications.notifications().map((n) => n.message)).toEqual(['Entre de novo']);
   });
 
   it('dismisses a toast when the close button is clicked', () => {

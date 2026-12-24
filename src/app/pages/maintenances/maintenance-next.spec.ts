@@ -68,6 +68,17 @@ describe('Manutenção no visual novo', () => {
     expect(short.service).not.toContain('Troca de óleo');
   });
 
+  it('só agendada: ninguém pagou ainda, então pergunta quem vai pagar', () => {
+    setup(null);
+    const f = TestBed.createComponent(MaintenanceForm);
+    f.detectChanges();
+    const title = () => (f.nativeElement as HTMLElement).querySelector('[data-card="paid-by"]')!.textContent;
+    expect(title()).toContain('Quem vai pagar?');
+    (f.componentInstance as unknown as { form: { patchValue(v: object): void } }).form.patchValue({ status: 'DONE' });
+    f.detectChanges();
+    expect(title()).toContain('Quem pagou?');
+  });
+
   it('o cadastro que só tem arquivo por enviar diz Salvar, e não Cadastrar', () => {
     const http = setup(null);
     const f = TestBed.createComponent(MaintenanceForm);
@@ -77,7 +88,7 @@ describe('Manutenção no visual novo', () => {
       form: { patchValue(v: object): void };
       onDocFilePicked(picked: { kind: string; file: File }): void;
     };
-    page.form.patchValue({ vehicleId: 'v1', serviceDate: '2026-12-10', description: 'Revisão' });
+    page.form.patchValue({ vehicleId: 'v1', serviceDate: '2026-12-10', description: 'Revisão', labourReais: '10,00' });
     page.onDocFilePicked({ kind: 'NOTA_FISCAL', file: new File(['x'], 'nota.pdf', { type: 'application/pdf' }) });
     f.detectChanges();
     const bar = () => dom.querySelector('app-sticky-action-bar')!.textContent;

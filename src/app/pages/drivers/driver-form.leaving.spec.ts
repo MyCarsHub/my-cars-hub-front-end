@@ -12,6 +12,7 @@ import { SessionService } from '../../services/session.service';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import type { DriverDocument, DriverResponse } from '../../types/driver.types';
 import { DriverForm } from './driver-form';
+import { savedMoment } from '../../components/core/result-sheet/saved-moment.testing';
 
 /** O salvar que termina depois de sair: não envia o resto dos anexos, não avisa e não navega. */
 describe.each(LOOKS)('DriverForm: o salvar que termina depois de sair ($look)', ({ next }) => {
@@ -71,6 +72,7 @@ describe.each(LOOKS)('DriverForm: o salvar que termina depois de sair ($look)', 
       uploads[i].complete();
     };
     const quiet = () => {
+      expect(savedMoment()).toBeNull();
       for (const say of Object.values(toast)) expect(say).not.toHaveBeenCalled();
       expect(navigate).not.toHaveBeenCalled();
     };
@@ -88,7 +90,9 @@ describe.each(LOOKS)('DriverForm: o salvar que termina depois de sair ($look)', 
     s.sent(0);
     s.sent(1);
     expect(s.uploadDocument).toHaveBeenCalledTimes(2);
-    expect(s.toast.success).toHaveBeenCalledTimes(1);
+    TestBed.tick();
+    expect(s.toast.success).toHaveBeenCalledTimes(next ? 0 : 1);
+    expect(savedMoment() !== null).toBe(next);
   });
 
   it.each(leavings)('%s antes de o cadastro responder: nenhum anexo sobe', (_, leave) => {

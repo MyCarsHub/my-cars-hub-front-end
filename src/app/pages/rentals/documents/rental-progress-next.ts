@@ -19,6 +19,7 @@ import {
   VehicleThumb,
   VehicleThumbSource,
 } from '../../../components/vehicles/vehicle-thumb/vehicle-thumb';
+import type { RentalStatus } from '../../../types/rental.types';
 import {
   PhotoCount,
   ProgressFacts,
@@ -37,6 +38,17 @@ export interface StepPanelContext {
   readonly $implicit: Step;
   readonly view: InspectionView | null;
 }
+
+/**
+ * The height the block has once it is read: a reserved rental opens the step that is missing, a
+ * closed one opens none. Without it the whole page below jumps.
+ */
+const RESERVED_SPACE: Record<RentalStatus, string> = {
+  RESERVED: 'h-302 md:h-254 xl:h-196',
+  ACTIVE: 'h-220 md:h-190 lg:h-154 xl:h-134',
+  COMPLETED: 'h-172 md:h-153 lg:h-134 xl:h-120',
+  CANCELED: 'h-158 md:h-144 lg:h-119 xl:h-108',
+};
 
 /**
  * The progress of the rental in the new look: the blue panel says what is missing now, the track
@@ -59,7 +71,7 @@ export interface StepPanelContext {
   host: { class: 'block' },
   template: `
     @if (loading()) {
-      <div class="h-220 rounded-card bg-placeholder-fill motion-safe:animate-pulse lg:h-134" role="status">
+      <div class="rounded-card bg-placeholder-fill motion-safe:animate-pulse" [class]="reserved()" role="status">
         <span class="sr-only">Buscando o progresso do aluguel</span>
       </div>
     } @else {
@@ -216,6 +228,9 @@ export interface StepPanelContext {
 export class RentalProgressNext {
   /** Documents and photos not here yet: nothing is said to be missing before they answer. */
   readonly loading = input(false);
+  /** Only for the space kept while it loads. */
+  readonly status = input.required<RentalStatus>();
+  protected readonly reserved = computed(() => RESERVED_SPACE[this.status()]);
   readonly steps = input.required<Step[]>();
   readonly facts = input.required<ProgressFacts>();
   readonly open = input.required<ReadonlySet<StepKey>>();

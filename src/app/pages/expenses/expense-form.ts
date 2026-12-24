@@ -20,6 +20,9 @@ import { clearServerErrors } from '../../services/api-error';
 import { ApiErrorService } from '../../services/api-error.service';
 import { ExpensesService } from '../../services/expenses.service';
 import { NotificationService } from '../../services/notification.service';
+import { RecordWrites } from '../../services/record-write';
+import { injectSameSession, injectStillHere } from '../../services/still-here';
+import { UiNext } from '../../services/ui-next.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { formatBRL } from '../../types/dashboard.types';
 import {
@@ -43,6 +46,7 @@ import {
 import { applyPtBrMoneyMaskToControl } from '../../utils/ptbr-money-mask';
 import { formatPtBrMoney } from '../../utils/ptbr-number';
 import { ptBrMoneyCents } from '../../utils/validators/ptbr-money.validator';
+import { injectExpenseLaunched } from './expense-launched';
 
 /**
  * Lançar / editar gasto (FEAT-0425). Valor é TEXTO pt-BR mascarado no controle e centavos
@@ -62,6 +66,11 @@ export class ExpenseForm implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly next = inject(UiNext).on;
+  private readonly stillHere = injectStillHere();
+  private readonly sameSession = injectSameSession();
+  private readonly writes = new RecordWrites();
+  private readonly launched = injectExpenseLaunched();
 
   protected readonly categoryOptions = EXPENSE_CATEGORY_OPTIONS;
   protected readonly descriptionMax = EXPENSE_DESCRIPTION_MAX;
@@ -189,11 +198,29 @@ export class ExpenseForm implements OnInit {
     clearServerErrors(this.form);
     const payload = this.buildPayload();
     const id = this.editingId();
+    const here = this.stillHere();
+    const same = this.sameSession();
     const call = id
       ? this.expensesService.update(id, payload)
       : this.expensesService.create(payload);
     call.subscribe({
       next: (e) => {
+        // Visual novo: quem já saiu da tela não é puxado de volta, mas fica sabendo (e pode desfazer).
+        if (this.next() && !here()) {
+          if (!same()) return;
+          if (id) this.notifications.success('Gasto salvo.');
+          else this.launched(e);
+          return;
+        }
+        if (this.next() && !id) {
+          this.launched(e);
+          this.writes.open(['/gastos'], () => {
+            // O gasto existe: salvar de novo atualiza ele, nunca lança outro.
+            this.editingId.set(e.id);
+            this.saving.set(false);
+          });
+          return;
+        }
         this.notifications.success('Gasto salvo.');
         this.router.navigate(['/gastos', e.id]);
       },

@@ -145,6 +145,8 @@ export class FormBoard {
     const missing = this.missing();
     if (!missing.length) return this.ready();
     const count = missing.length === 1 ? 'Falta 1 campo' : `Faltam ${missing.length} campos`;
-    return { label: count, text: sentence(missing) };
+    // A lista inteira não cabe na barra: o primeiro campo diz por onde começar; o Resumo diz todos.
+    const text = missing.length > 2 ? `${sentence(missing.slice(0, 1))} e mais ${missing.length - 1}` : sentence(missing);
+    return { label: count, text };
   });
 }
