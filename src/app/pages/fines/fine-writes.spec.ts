@@ -4,11 +4,12 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { errorInterceptor } from '../../services/error.interceptor';
 import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
 import { NotificationService } from '../../services/notification.service';
+import { RecordWrites } from '../../services/record-write';
 import { SessionService } from '../../services/session.service';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import type { Fine } from '../../types/fine.types';
@@ -215,6 +216,84 @@ describe.each(LOOKS)('Multas, a resposta de cada escrita ($look)', ({ next }) =>
       f.detectChanges();
       expect(toasts.error).not.toHaveBeenCalled();
       expect(all(f)).toContain('pode ter sido');
+    });
+  });
+
+  describe('o anexo do recurso novo', () => {
+    afterEach(() => TestBed.inject(SessionService).clear());
+
+    interface Sheet { file: { set(f: File): void }; saving(): boolean; confirm(): void }
+    /** "Registrar recurso" com um arquivo, já enviado; `answer` devolve o recurso criado. */
+    function filing() {
+      const f = TestBed.createComponent(FineAppealSheet);
+      f.componentRef.setInput('fine', FINE);
+      f.detectChanges();
+      const page = f.componentInstance as unknown as Sheet;
+      page.file.set(new File(['x'], 'recurso.pdf', { type: 'application/pdf' }));
+      click(f, '[data-action="confirm-appeal"]');
+      const sent = write();
+      return { f, page, answer: () => sent.flush({ ...FINE, appeals: [APPEAL] }) };
+    }
+
+    it('trocou de empresa: não sobe, e a pessoa fica sabendo sem nome nenhum', () => {
+      const { answer } = filing();
+      TestBed.inject(SessionService).setItem('selectedCompanyId', 'outra');
+      answer();
+      http.expectNone((r) => r.method !== 'GET');
+      expect(toasts.success).not.toHaveBeenCalled();
+      expect(toasts.warning).toHaveBeenCalledExactlyOnceWith('Você trocou de empresa e 1 arquivo não terminou de subir.');
+    });
+
+    it('saiu da conta: não sobe e não diz nada', () => {
+      const { answer } = filing();
+      TestBed.inject(SessionService).clear();
+      answer();
+      http.expectNone((r) => r.method !== 'GET');
+      for (const toast of Object.values(toasts)) expect(toast).not.toHaveBeenCalled();
+    });
+
+    it('a sessão venceu no anexo: só o aviso dela', () => {
+      const { answer } = filing();
+      answer();
+      write().flush(null, { status: 401, statusText: 'x' });
+      const said = Object.values(toasts).flatMap((toast) => toast.mock.calls.map((call) => String(call[0])));
+      expect(said).toEqual([expect.stringMatching(/^Sessão inválida/)]);
+    });
+
+    it('recusado depois de sair: o aviso diz de qual multa é', () => {
+      const { f, answer } = filing();
+      f.destroy();
+      answer();
+      write().flush(null, { status: 400, statusText: 'x' });
+      expect(toasts.warning).toHaveBeenCalledTimes(1);
+      expect(String(toasts.warning.mock.lastCall?.[0])).toMatch(/Avançar o sinal.*anexo não foi enviado/);
+    });
+
+    it('registrado, e a folha ainda saindo: outro toque não registra de novo', () => {
+      const { page, answer } = filing();
+      answer();
+      write().flush({ id: 'doc' });
+      expect(toasts.success).toHaveBeenCalledTimes(1);
+      expect(page.saving()).toBe(true);
+      page.confirm();
+      http.expectNone((r) => r.method !== 'GET');
+    });
+
+    it('cada tentativa solta a espera dela quando termina', () => {
+      const stops: ReturnType<typeof vi.fn>[] = [];
+      const original = RecordWrites.prototype.watch;
+      const watch = vi.spyOn(RecordWrites.prototype, 'watch').mockImplementation(function (this: RecordWrites) {
+        const one = original.call(this);
+        const stop = vi.fn(one.stop);
+        stops.push(stop);
+        return { left: one.left, stop };
+      });
+      const { answer } = filing();
+      answer();
+      write().flush({ id: 'doc' });
+      watch.mockRestore();
+      expect(stops.length).toBeGreaterThan(0);
+      for (const stop of stops) expect(stop).toHaveBeenCalledTimes(1);
     });
   });
 
